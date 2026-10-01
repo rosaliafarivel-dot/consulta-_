@@ -1,0 +1,11 @@
+{
+  "equipos": [
+    { "eqp_id": 1, "eqp_nombre": "Equipo de Rayos X Digital",      "eqp_tipo": "radiografia",  "eqp_marca": "Siemens",  "eqp_modelo": "MULTIX Select DR",      "eqp_sala": "Sala Rx-1",  "eqp_estado": "operativo" },
+    { "eqp_id": 2, "eqp_nombre": "Ultrasonido General",             "eqp_tipo": "ecografia",    "eqp_marca": "Mindray", "eqp_modelo": "DC-60 Pro",              "eqp_sala": "Sala Eco-1", "eqp_estado": "operativo" },
+    { "eqp_id": 3, "eqp_nombre": "Ultrasonido Obstétrico",          "eqp_tipo": "ecografia",    "eqp_marca": "GE",       "eqp_modelo": "Voluson E10",            "eqp_sala": "Sala Eco-2", "eqp_estado": "operativo" },
+    { "eqp_id": 4, "eqp_nombre": "Tomógrafo Computarizado 64 Cortes","eqp_tipo": "tomografia",  "eqp_marca": "Philips", "eqp_modelo": "Brilliance CT 64-Ch",    "eqp_sala": "Sala TAC",   "eqp_estado": "operativo" },
+    { "eqp_id": 5, "eqp_nombre": "Resonancia Magnética 1.5T",       "eqp_tipo": "resonancia",   "eqp_marca": "GE",       "eqp_modelo": "SIGNA Creator 1.5T",    "eqp_sala": "Sala RMN",   "eqp_estado": "mantenimiento" },
+    { "eqp_id": 6, "eqp_nombre": "Mamógrafo Digital",               "eqp_tipo": "mamografia",   "eqp_marca": "Hologic", "eqp_modelo": "Selenia Dimensions",     "eqp_sala": "Sala Mamo",  "eqp_estado": "operativo" },
+    { "eqp_id": 7, "eqp_nombre": "Fluoroscopio",                    "eqp_tipo": "fluoroscopia", "eqp_marca": "Shimadzu","eqp_modelo": "RADspeed Pro",           "eqp_sala": "Sala Rx-2",  "eqp_estado": "fuera_servicio" }
+  ]
+}

@@ -1,0 +1,105 @@
+jest.mock('../../config/prisma-client', () => ({
+  persona: { findUnique: jest.fn() },
+  relacionFamiliar: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+  auditoriaAfiliacion: { create: jest.fn(), createMany: jest.fn() },
+  usuario: { findUnique: jest.fn() },
+}));
+
+const prisma = require('../../config/prisma-client');
+const service = require('./relaciones-familiares.service');
+
+const titularConAfiliacion = {
+  id: 1, nombres: 'Juan', primerApellido: 'Mamani', segundoApellido: 'Quispe',
+  afiliaciones: [{ id: 1, estado: 'ACTIVA', fechaFin: null }],
+};
+const beneficiario = { id: 4, nombres: 'Rosa', primerApellido: 'Mamani', segundoApellido: 'Chura' };
+
+const datosValidos = {
+  titularPersonaId: 1, beneficiarioPersonaId: 4, parentesco: 'CONYUGE', fechaInicio: '2026-01-01',
+};
+
+describe('relaciones-familiares.service.crear', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.persona.findUnique
+      .mockResolvedValueOnce(titularConAfiliacion)
+      .mockResolvedValueOnce(beneficiario);
+    prisma.relacionFamiliar.findMany.mockResolvedValue([]);
+    prisma.relacionFamiliar.create.mockResolvedValue({
+      id: 1, ...datosValidos, estado: 'PENDIENTE', fechaFin: null, documentoRespaldoId: null,
+    });
+    prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
+  });
+
+  it('rechaza que una persona sea beneficiaria de sí misma', async () => {
+    await expect(service.crear({ ...datosValidos, beneficiarioPersonaId: 1 }))
+      .rejects.toMatchObject({ status: 400, code: 'relacion_invalida' });
+  });
+
+  it('rechaza un parentesco fuera del catálogo', async () => {
+    await expect(service.crear({ ...datosValidos, parentesco: 'PRIMO' }))
+      .rejects.toMatchObject({ status: 400, code: 'parentesco_invalido' });
+  });
+
+  it('exige que el titular tenga afiliación vigente', async () => {
+    prisma.persona.findUnique.mockReset();
+    prisma.persona.findUnique
+      .mockResolvedValueOnce({ ...titularConAfiliacion, afiliaciones: [] })
+      .mockResolvedValueOnce(beneficiario);
+    await expect(service.crear(datosValidos))
+      .rejects.toMatchObject({ status: 409, code: 'titular_sin_afiliacion' });
+  });
+
+  it('Regla 4: rechaza un segundo cónyuge vigente', async () => {
+    prisma.relacionFamiliar.findMany.mockResolvedValue([{
+      titularPersonaId: 99, beneficiarioPersonaId: 4, parentesco: 'CONYUGE', fechaFin: null,
+      titular: { nombres: 'Otro', primerApellido: 'Titular', segundoApellido: null },
+    }]);
+    await expect(service.crear(datosValidos))
+      .rejects.toMatchObject({ status: 409, code: 'relacion_incompatible' });
+  });
+
+  it('Regla 4: rechaza duplicar el mismo vínculo con el mismo titular', async () => {
+    prisma.relacionFamiliar.findMany.mockResolvedValue([{
+      titularPersonaId: 1, beneficiarioPersonaId: 4, parentesco: 'CONYUGE', fechaFin: null,
+      titular: titularConAfiliacion,
+    }]);
+    await expect(service.crear(datosValidos))
+      .rejects.toMatchObject({ status: 409, code: 'relacion_duplicada' });
+  });
+
+  it('sin documento de respaldo el vínculo nace PENDIENTE', async () => {
+    await service.crear(datosValidos);
+    expect(prisma.relacionFamiliar.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ estado: 'PENDIENTE' }),
+    }));
+  });
+});
+
+describe('relaciones-familiares.service — saneamiento y cierre', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
+  });
+
+  it('no permite validar un vínculo sin documento que lo acredite', async () => {
+    prisma.relacionFamiliar.findUnique.mockResolvedValue({ id: 1, estado: 'PENDIENTE', documentoRespaldoId: null });
+    await expect(service.cambiarEstado(1, { estado: 'VALIDADA' }))
+      .rejects.toMatchObject({ status: 409, code: 'documento_requerido' });
+  });
+
+  it('terminar exige motivo y cierra con fecha en vez de borrar', async () => {
+    prisma.relacionFamiliar.findUnique.mockResolvedValue({ id: 1, estado: 'VALIDADA', fechaFin: null });
+    await expect(service.terminar(1, {})).rejects.toMatchObject({ status: 400, code: 'motivo_requerido' });
+
+    prisma.relacionFamiliar.update.mockResolvedValue({
+      id: 1, estado: 'TERMINADA', fechaFin: new Date('2026-09-30'), parentesco: 'HIJO',
+      fechaInicio: new Date('2020-01-01'), titularPersonaId: 1, beneficiarioPersonaId: 4,
+    });
+    await service.terminar(1, { motivo: 'Mayoría de edad', fechaFin: '2026-09-30' });
+
+    expect(prisma.relacionFamiliar.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ estado: 'TERMINADA' }),
+    }));
+  });
+});

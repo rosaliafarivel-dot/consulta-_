@@ -1,0 +1,73 @@
+<ion-content class="login-content" fullscreen>
+  <div class="login-bg"></div>
+  <div class="login-container">
+
+    <div class="login-header">
+      <ion-icon name="shield-checkmark" class="logo-icon"></ion-icon>
+      <h1 class="sistema-titulo">INTEGRA</h1>
+      <p class="sistema-subtitulo">Sistema Integral de Gestión Asistencial Hospitalaria</p>
+      <p class="sistema-entidad">Seguridad Social de Corto Plazo · Bolivia</p>
+    </div>
+
+    <div class="login-form">
+      <p class="form-titulo">Iniciar sesión</p>
+
+      <ion-item class="input-item" lines="full">
+        <ion-icon name="person-outline" slot="start" color="medium"></ion-icon>
+        <ion-input
+          label="Usuario"
+          labelPlacement="floating"
+          type="text"
+          [(ngModel)]="usuario"
+          autocomplete="username"
+          (keyup.enter)="ingresar()">
+        </ion-input>
+      </ion-item>
+
+      <ion-item class="input-item" lines="full">
+        <ion-icon name="lock-closed-outline" slot="start" color="medium"></ion-icon>
+        <ion-input
+          label="Contraseña"
+          labelPlacement="floating"
+          [type]="mostrarContrasena ? 'text' : 'password'"
+          [(ngModel)]="contrasena"
+          (keyup.enter)="ingresar()">
+        </ion-input>
+        <ion-icon
+          slot="end"
+          [name]="mostrarContrasena ? 'eye-off-outline' : 'eye-outline'"
+          (click)="alternarContrasena()"
+          class="toggle-pass">
+        </ion-icon>
+      </ion-item>
+
+      <ion-item class="input-item" lines="full">
+        <ion-icon name="medkit-outline" slot="start" color="medium"></ion-icon>
+        <ion-select
+          label="Establecimiento de Salud"
+          labelPlacement="floating"
+          placeholder="Seleccione un establecimiento"
+          interface="action-sheet"
+          [(ngModel)]="establecimientoSeleccionado">
+          <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">
+            {{ e.stb_nombre }} — {{ e.stb_ciudad }}
+          </ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-button expand="block" class="btn-ingresar" (click)="ingresar()">
+        <ion-icon name="log-in-outline" slot="start"></ion-icon>
+        Ingresar al sistema
+      </ion-button>
+
+      <div class="credenciales-hint">
+        <p>Requiera sus credenciales al administrador del sistema</p>
+      </div>
+    </div>
+
+    <div class="login-footer">
+      <p>ASUSS · Estado Plurinacional de Bolivia</p>
+      <p>v2.0 · 2026</p>
+    </div>
+  </div>
+</ion-content>

@@ -1,0 +1,330 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  Design System Integra 2.0 — Token architecture
+//  Layer A: primitives (raw values)  →  Layer B: semantic (consumed by UI)
+//  →  Ionic color mappings  →  legacy --app-* aliases (retained for migration)
+//  Dark mode lives under .ion-palette-dark (toggled by ThemeService).
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ─── Layer A · Primitives ──────────────────────────────────────────────────
+:root {
+  // Brand / blue ramp
+  --ref-blue-900: #0A3E9C;
+  --ref-blue-800: #0B4FC4;
+  --ref-blue-700: #1E5FD0;
+  --ref-blue-400: #5B9BFF;
+  --ref-blue-200: #BFD3FA;
+  --ref-blue-050: #EAF1FE;
+
+  // Teal ramp (secondary / clinical accent)
+  --ref-teal-800: #0D5F58;
+  --ref-teal-700: #0F766E;
+  --ref-teal-400: #2DD4BF;
+  --ref-teal-050: #E6F5F3;
+
+  // Violet ramp (tertiary — historia clínica)
+  --ref-violet-800: #5B21B6;
+  --ref-violet-400: #A78BFA;
+  --ref-violet-050: #F1EBFB;
+
+  // Status ramps
+  --ref-green-700: #04724D;   --ref-green-400: #34B892;   --ref-green-050: #E5F4EE;
+  --ref-amber-700: #9A5B00;   --ref-amber-400: #E0A11B;   --ref-amber-050: #FBF1E0;
+  --ref-red-700:   #B42318;   --ref-red-400:   #F87166;   --ref-red-050:   #FDEBE9;
+
+  // Neutral ramp
+  --ref-neutral-950: #0F1A2B;
+  --ref-neutral-800: #1B2738;
+  --ref-neutral-700: #2A3647;
+  --ref-neutral-600: #48566B;
+  --ref-neutral-500: #5E6B80;
+  --ref-neutral-400: #8695AB;
+  --ref-neutral-300: #B7C0CE;
+  --ref-neutral-200: #DCE2EC;
+  --ref-neutral-100: #EAEEF6;
+  --ref-neutral-050: #F4F6FB;
+  --ref-white:       #FFFFFF;
+
+  // ─── Layer A · Type scale (rem so browser zoom works) ────────────────────
+  //  -apple-system/BlinkMacSystemFont lead the stack so macOS/iOS render true
+  //  San Francisco (SF Pro) — Apple's font isn't licensed for self-hosting,
+  //  so this is how the app gets the real thing on Apple devices, with
+  //  Segoe UI / Roboto as honest equivalents elsewhere.
+  --font-family-base: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+
+  --fs-caption: 0.75rem;   // 12px  ← hard floor, nothing smaller
+  --fs-body-sm: 0.8125rem; // 13px
+  --fs-body:    0.875rem;  // 14px  ← default
+  --fs-body-lg: 1rem;      // 16px
+  --fs-h4:      1.125rem;  // 18px
+  --fs-h3:      1.375rem;  // 22px
+  --fs-h2:      1.75rem;   // 28px
+  --fs-h1:      2.125rem;  // 34px  ← iOS "large title"
+
+  --lh-tight:   1.25;
+  --lh-normal:  1.5;
+
+  // Letter-spacing — SF Pro tracks tighter than Inter at large sizes
+  --ls-tight:   -0.01em;  // h3/h4
+  --ls-tighter: -0.02em;  // h1/h2, large titles
+
+  --fw-regular:  400;
+  --fw-medium:   500;
+  --fw-semibold: 600;
+  --fw-bold:     700;
+
+  // ─── Layer A · Spacing scale ─────────────────────────────────────────────
+  --space-1:  4px;   --space-2:  8px;   --space-3:  12px;  --space-4:  16px;
+  --space-5:  20px;  --space-6:  24px;  --space-8:  32px;  --space-10: 40px;
+  --space-12: 48px;
+
+  // ─── Layer A · Radius ────────────────────────────────────────────────────
+  //  Generous, continuous-feeling radii (iOS26/macOS26 "concentric" corners —
+  //  larger containers get proportionally larger radii).
+  --radius-sm:  10px;
+  --radius-md:  14px;
+  --radius-lg:  20px;
+  --radius-xl:  28px;
+  --radius-2xl: 34px;  // sheets, modals, large glass panels
+  --radius-pill: 999px;
+
+  // ─── Layer A · Motion ────────────────────────────────────────────────────
+  --motion-fast:   120ms;
+  --motion-base:   200ms;
+  --motion-slow:   320ms;
+  --motion-spring: 420ms;
+  --ease-standard:   cubic-bezier(.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(.3, 0, 0, 1);
+  --ease-spring:     cubic-bezier(.34, 1.56, .64, 1); // iOS press/settle bounce
+
+  // ─── Layer A · Breakpoints (referenced by BreakpointService) ─────────────
+  --bp-sm: 768px;
+  --bp-md: 1024px;
+  --bp-lg: 1280px;
+
+  // ─── Layer A · Safe area (iOS notch / home indicator / rounded corners) ──
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+
+  // ═══ Layer B · Semantic tokens — LIGHT (consumed by components) ═══════════
+  --brand-primary:        var(--ref-blue-800);
+  --brand-primary-strong: var(--ref-blue-900);
+  --brand-secondary:      var(--ref-teal-700);
+  --brand-tertiary:       var(--ref-violet-800);
+
+  --status-success: var(--ref-green-700);
+  --status-warning: var(--ref-amber-700);
+  --status-danger:  var(--ref-red-700);
+  --status-info:    var(--ref-blue-800);
+
+  --status-success-soft: var(--ref-green-050);
+  --status-warning-soft: var(--ref-amber-050);
+  --status-danger-soft:  var(--ref-red-050);
+  --status-info-soft:    var(--ref-blue-050);
+
+  --surface-canvas: var(--ref-neutral-050);
+  --surface-raised: var(--ref-white);
+  --surface-sunken: var(--ref-neutral-100);
+
+  --border-subtle: var(--ref-neutral-200);
+  --border-strong: var(--ref-neutral-300);
+
+  --text-primary:   var(--ref-neutral-950);
+  --text-secondary: var(--ref-neutral-600);
+  --text-tertiary:  var(--ref-neutral-500);
+  --text-on-brand:  var(--ref-white);
+
+  // Elevation — soft, large-radius, low-opacity ambient shadows (dark-aware
+  // overrides below). Liquid Glass favors diffuse depth over hard shadows.
+  --elevation-1: 0 1px 2px rgba(15,26,43,.05),  0 1px 1px rgba(15,26,43,.04);
+  --elevation-2: 0 6px 16px rgba(15,26,43,.08), 0 1px 3px rgba(15,26,43,.05);
+  --elevation-3: 0 14px 34px rgba(15,26,43,.10),0 3px 8px rgba(15,26,43,.05);
+  --elevation-4: 0 24px 56px rgba(15,26,43,.14),0 6px 14px rgba(15,26,43,.06);
+
+  // Focus ring
+  --focus-ring: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--brand-primary);
+
+  // ═══ Layer B · Liquid Glass materials (iOS26 / macOS26) ═══════════════════
+  //  A "material" = translucency + blur + a hairline specular edge. Apply via
+  //  the .glass utility classes in global.scss, which pair background +
+  //  backdrop-filter + border consistently (see global.scss).
+  --glass-blur:            24px;
+  --glass-blur-strong:     40px;
+  --glass-saturate:        180%;
+  --glass-surface:         rgba(255,255,255,.62); // cards, panels, sheets
+  --glass-surface-strong:  rgba(255,255,255,.78); // nav bars, toolbars, tab bars
+  --glass-surface-subtle:  rgba(255,255,255,.38); // hover/pressed washes
+  --glass-border:      rgba(255,255,255,.55); // top specular hairline
+  --glass-border-soft: rgba(15,26,43,.07);    // outer hairline vs. canvas
+  --glass-specular: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%);
+  --glass-shadow:          0 8px 32px rgba(15,26,43,.14), 0 1px 2px rgba(15,26,43,.06);
+  --glass-shadow-floating: 0 16px 40px rgba(15,26,43,.18), 0 2px 10px rgba(15,26,43,.08);
+
+  // ═══ Ionic color mappings (derive from semantic) ═════════════════════════
+  --ion-color-primary:          var(--brand-primary);
+  --ion-color-primary-rgb:      11, 79, 196;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade:    #0a46ac;
+  --ion-color-primary-tint:     #2360ca;
+
+  --ion-color-secondary:          var(--brand-secondary);
+  --ion-color-secondary-rgb:      15, 118, 110;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade:    #0d6862;
+  --ion-color-secondary-tint:     #278079;
+
+  --ion-color-tertiary:          var(--brand-tertiary);
+  --ion-color-tertiary-rgb:      91, 33, 182;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade:    #501da0;
+  --ion-color-tertiary-tint:     #6b37bd;
+
+  --ion-color-success:          var(--status-success);
+  --ion-color-success-rgb:      4, 114, 77;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade:    #046544;
+  --ion-color-success-tint:     #1d8060;
+
+  --ion-color-warning:          var(--status-warning);
+  --ion-color-warning-rgb:      154, 91, 0;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade:    #885000;
+  --ion-color-warning-tint:     #a46b1a;
+
+  --ion-color-danger:          var(--status-danger);
+  --ion-color-danger-rgb:      180, 35, 24;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade:    #9e1f15;
+  --ion-color-danger-tint:     #bc3930;
+
+  --ion-color-dark:            var(--ref-neutral-950);
+  --ion-color-dark-rgb:        15, 26, 43;
+  --ion-color-dark-contrast:   #ffffff;
+  --ion-color-dark-contrast-rgb: 255, 255, 255;
+  --ion-color-dark-shade:      #0d1725;
+  --ion-color-dark-tint:       #293244;
+
+  --ion-color-medium:          var(--ref-neutral-600);
+  --ion-color-medium-rgb:      72, 86, 107;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade:    #3f4c5e;
+  --ion-color-medium-tint:     #5a677a;
+
+  --ion-color-light:           var(--ref-neutral-100);
+  --ion-color-light-rgb:       234, 238, 246;
+  --ion-color-light-contrast:  #0f1a2b;
+  --ion-color-light-contrast-rgb: 15, 26, 43;
+  --ion-color-light-shade:     #ced1d8;
+  --ion-color-light-tint:      #eceff6;
+
+  // ═══ Ionic global overrides ══════════════════════════════════════════════
+  --ion-background-color:     var(--surface-canvas);
+  --ion-background-color-rgb: 244, 246, 251;
+  --ion-text-color:           var(--text-primary);
+  --ion-text-color-rgb:       15, 26, 43;
+  --ion-item-background:      var(--surface-raised);
+  --ion-font-family:          var(--font-family-base);
+  // Default toolbar is a glass material, not a solid brand-color bar — pages
+  // that still set color="primary|tertiary|..." explicitly are unaffected.
+  --ion-toolbar-color:        var(--text-primary);
+  --ion-toolbar-background:   var(--glass-surface-strong);
+  --ion-border-color:         var(--border-subtle);
+
+  // ═══ Legacy aliases — keep old --app-* names pointing at new semantics ═══
+  //  so the 82 not-yet-migrated pages keep rendering during migration.
+  --app-bg:        var(--surface-canvas);
+  --app-card-bg:   var(--surface-raised);
+  --app-border:    var(--border-subtle);
+  --app-text-1:    var(--text-primary);
+  --app-text-2:    var(--text-secondary);
+  --app-text-3:    var(--text-tertiary);
+  --app-radius-sm: var(--radius-sm);
+  --app-radius-md: var(--radius-md);
+  --app-radius-lg: var(--radius-lg);
+  --app-radius-xl: var(--radius-xl);
+  --app-shadow-sm: var(--elevation-1);
+  --app-shadow-md: var(--elevation-2);
+  --app-shadow-lg: var(--elevation-3);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Dark mode — semantic overrides only. Ionic component internals handled by
+//  dark.class.css (imported in global.scss). Toggled via ThemeService.
+// ═══════════════════════════════════════════════════════════════════════════
+.ion-palette-dark {
+  --brand-primary:        var(--ref-blue-400);
+  --brand-primary-strong: #7DB0FF;
+  --brand-secondary:      var(--ref-teal-400);
+  --brand-tertiary:       var(--ref-violet-400);
+
+  --status-success: var(--ref-green-400);
+  --status-warning: var(--ref-amber-400);
+  --status-danger:  var(--ref-red-400);
+  --status-info:    var(--ref-blue-400);
+
+  --status-success-soft: rgba(52,184,146,.16);
+  --status-warning-soft: rgba(224,161,27,.16);
+  --status-danger-soft:  rgba(248,113,102,.16);
+  --status-info-soft:    rgba(91,155,255,.16);
+
+  --surface-canvas: #0E141F;
+  --surface-raised: #182231;
+  --surface-sunken: #0A0F18;
+
+  --border-subtle: #2A3647;
+  --border-strong: #3C4A5E;
+
+  --text-primary:   #EAF0F8;
+  --text-secondary: #AEBBCD;
+  --text-tertiary:  #8695AB;
+  --text-on-brand:  #0E141F;
+
+  --elevation-1: 0 1px 2px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.25);
+  --elevation-2: 0 6px 16px rgba(0,0,0,.40),0 1px 3px rgba(0,0,0,.28);
+  --elevation-3: 0 14px 34px rgba(0,0,0,.46),0 3px 8px rgba(0,0,0,.30);
+  --elevation-4: 0 24px 56px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.35);
+
+  // Liquid Glass materials — dark
+  --glass-surface:         rgba(24,34,49,.62);
+  --glass-surface-strong:  rgba(24,34,49,.80);
+  --glass-surface-subtle:  rgba(24,34,49,.42);
+  --glass-border:      rgba(255,255,255,.10);
+  --glass-border-soft: rgba(0,0,0,.35);
+  --glass-specular: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 45%);
+  --glass-shadow:          0 8px 32px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.30);
+  --glass-shadow-floating: 0 16px 40px rgba(0,0,0,.55), 0 2px 10px rgba(0,0,0,.35);
+
+  // Ionic mappings that need lightened brand + rgb for rgba() consumers
+  --ion-color-primary-rgb: 91, 155, 255;
+  --ion-color-success-rgb: 52, 184, 146;
+  --ion-color-warning-rgb: 224, 161, 27;
+  --ion-color-danger-rgb:  248, 113, 102;
+
+  --ion-background-color:     var(--surface-canvas);
+  --ion-background-color-rgb: 14, 20, 31;
+  --ion-text-color:           var(--text-primary);
+  --ion-text-color-rgb:       234, 240, 248;
+  --ion-item-background:      var(--surface-raised);
+  --ion-border-color:         var(--border-subtle);
+  --ion-toolbar-background:   var(--glass-surface-strong);
+  --ion-toolbar-color:        var(--text-primary);
+}
+
+// ─── Ionic color helper classes (required for color="..." attribute) ────────
+.ion-color-primary   { --ion-color-base: var(--ion-color-primary);   --ion-color-base-rgb: var(--ion-color-primary-rgb);   --ion-color-contrast: var(--ion-color-primary-contrast);   --ion-color-contrast-rgb: var(--ion-color-primary-contrast-rgb);   --ion-color-shade: var(--ion-color-primary-shade);   --ion-color-tint: var(--ion-color-primary-tint); }
+.ion-color-secondary { --ion-color-base: var(--ion-color-secondary); --ion-color-base-rgb: var(--ion-color-secondary-rgb); --ion-color-contrast: var(--ion-color-secondary-contrast); --ion-color-contrast-rgb: var(--ion-color-secondary-contrast-rgb); --ion-color-shade: var(--ion-color-secondary-shade); --ion-color-tint: var(--ion-color-secondary-tint); }
+.ion-color-tertiary  { --ion-color-base: var(--ion-color-tertiary);  --ion-color-base-rgb: var(--ion-color-tertiary-rgb);  --ion-color-contrast: var(--ion-color-tertiary-contrast);  --ion-color-contrast-rgb: var(--ion-color-tertiary-contrast-rgb);  --ion-color-shade: var(--ion-color-tertiary-shade);  --ion-color-tint: var(--ion-color-tertiary-tint); }
+.ion-color-success   { --ion-color-base: var(--ion-color-success);   --ion-color-base-rgb: var(--ion-color-success-rgb);   --ion-color-contrast: var(--ion-color-success-contrast);   --ion-color-contrast-rgb: var(--ion-color-success-contrast-rgb);   --ion-color-shade: var(--ion-color-success-shade);   --ion-color-tint: var(--ion-color-success-tint); }
+.ion-color-warning   { --ion-color-base: var(--ion-color-warning);   --ion-color-base-rgb: var(--ion-color-warning-rgb);   --ion-color-contrast: var(--ion-color-warning-contrast);   --ion-color-contrast-rgb: var(--ion-color-warning-contrast-rgb);   --ion-color-shade: var(--ion-color-warning-shade);   --ion-color-tint: var(--ion-color-warning-tint); }
+.ion-color-danger    { --ion-color-base: var(--ion-color-danger);    --ion-color-base-rgb: var(--ion-color-danger-rgb);    --ion-color-contrast: var(--ion-color-danger-contrast);    --ion-color-contrast-rgb: var(--ion-color-danger-contrast-rgb);    --ion-color-shade: var(--ion-color-danger-shade);    --ion-color-tint: var(--ion-color-danger-tint); }
+.ion-color-dark      { --ion-color-base: var(--ion-color-dark);      --ion-color-base-rgb: var(--ion-color-dark-rgb);      --ion-color-contrast: var(--ion-color-dark-contrast);      --ion-color-contrast-rgb: var(--ion-color-dark-contrast-rgb);      --ion-color-shade: var(--ion-color-dark-shade);      --ion-color-tint: var(--ion-color-dark-tint); }
+.ion-color-medium    { --ion-color-base: var(--ion-color-medium);    --ion-color-base-rgb: var(--ion-color-medium-rgb);    --ion-color-contrast: var(--ion-color-medium-contrast);    --ion-color-contrast-rgb: var(--ion-color-medium-contrast-rgb);    --ion-color-shade: var(--ion-color-medium-shade);    --ion-color-tint: var(--ion-color-medium-tint); }
+.ion-color-light     { --ion-color-base: var(--ion-color-light);     --ion-color-base-rgb: var(--ion-color-light-rgb);     --ion-color-contrast: var(--ion-color-light-contrast);     --ion-color-contrast-rgb: var(--ion-color-light-contrast-rgb);     --ion-color-shade: var(--ion-color-light-shade);     --ion-color-tint: var(--ion-color-light-tint); }

@@ -1,0 +1,143 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Camas Internación</h1>
+    <p class="page-subtitulo">Disponibilidad y estado de las camas del servicio</p>
+  </div>
+</div>
+
+<div *ngIf="!cargando" class="resumen-barra">
+  <div class="resumen-item">
+    <span class="resumen-valor success">{{ resumen.disponibles }}</span>
+    <span class="resumen-label">Disponibles</span>
+  </div>
+  <div class="resumen-item">
+    <span class="resumen-valor danger">{{ resumen.ocupadas }}</span>
+    <span class="resumen-label">Ocupadas</span>
+  </div>
+  <div class="resumen-item">
+    <span class="resumen-valor warning">{{ resumen.mantenimiento }}</span>
+    <span class="resumen-label">Mantenimiento</span>
+  </div>
+  <div class="resumen-item">
+    <span class="resumen-valor">{{ resumen.total }}</span>
+    <span class="resumen-label">Total</span>
+  </div>
+</div>
+
+<div class="filtros-chips">
+  <ion-chip *ngFor="let e of estados"
+    [color]="filtroEstado === e ? 'primary' : 'medium'"
+    [outline]="filtroEstado !== e"
+    (click)="cambiarFiltro(e)">
+    {{ e | titlecase }}
+  </ion-chip>
+</div>
+
+<ion-segment [(ngModel)]="vista" class="segmento-vista">
+  <ion-segment-button value="mapa">
+    <ion-icon name="grid-outline"></ion-icon>
+    <ion-label>Mapa de camas</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="lista">
+    <ion-icon name="list-outline"></ion-icon>
+    <ion-label>Lista</ion-label>
+  </ion-segment-button>
+</ion-segment>
+
+<div *ngIf="cargando" class="cargando-contenedor">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<ng-container *ngIf="!cargando">
+
+  <!-- ── Mapa de camas: distribución real por piso/sala ─────────── -->
+  <div class="mapa-camas" *ngIf="vista === 'mapa'">
+    <div class="mapa-piso" *ngFor="let piso of gruposPiso">
+      <h3 class="mapa-piso-titulo">Piso {{ piso.piso }}</h3>
+      <div class="mapa-sala" *ngFor="let sala of piso.salas">
+        <div class="mapa-sala-etiqueta">{{ sala.sala }}</div>
+        <div class="mapa-camas-grid">
+          <div class="cama-icono" *ngFor="let c of sala.camas" [ngClass]="'estado-' + colorEstado(c.cms_estado)"
+            [title]="'Cama ' + c.cms_numero + ' — ' + (c.cms_tipo | titlecase) + ' — ' + (c.cms_estado | titlecase)">
+            <ion-icon [name]="iconoTipo(c.cms_tipo)"></ion-icon>
+            <span class="cama-icono-numero">{{ c.cms_numero }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sin-resultados" *ngIf="gruposPiso.length === 0">
+      <ion-icon name="bed-outline"></ion-icon>
+      <p>Sin camas con el filtro seleccionado</p>
+    </div>
+
+    <div class="mapa-leyenda">
+      <span class="leyenda-item" *ngFor="let e of ['disponible','ocupada','mantenimiento','reservada']">
+        <span class="leyenda-punto" [ngClass]="'estado-' + colorEstado(e)"></span>{{ e | titlecase }}
+      </span>
+    </div>
+  </div>
+
+  <!-- ── Tabla desktop ─────────────────────────────── -->
+  <div class="lista-tabla" *ngIf="vista === 'lista'">
+    <table class="camas-table">
+      <thead>
+        <tr>
+          <th class="col-numero">Número</th>
+          <th class="col-servicio">Servicio</th>
+          <th class="col-piso">Piso</th>
+          <th class="col-tipo">Tipo</th>
+          <th class="col-estado">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of filtradas" class="cama-row">
+          <td class="col-numero">
+            <div class="cama-cell">
+              <ion-icon [name]="iconoTipo(c.cms_tipo)" [color]="colorEstado(c.cms_estado)"></ion-icon>
+              <span class="dato-principal">Cama {{ c.cms_numero }}</span>
+            </div>
+          </td>
+          <td class="col-servicio">{{ c.cms_servicio }} — {{ c.cms_sala }}</td>
+          <td class="col-piso">{{ c.cms_piso }}</td>
+          <td class="col-tipo">{{ c.cms_tipo }}</td>
+          <td class="col-estado">
+            <span class="estado-badge" [ngClass]="'estado-' + colorEstado(c.cms_estado)">{{ c.cms_estado }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="sin-resultados-tabla" *ngIf="filtradas.length === 0">
+      <ion-icon name="bed-outline"></ion-icon>
+      <p>Sin camas con el filtro seleccionado</p>
+    </div>
+  </div>
+
+  <!-- ── Cards móvil ───────────────────────────────── -->
+  <div class="lista-cards" *ngIf="vista === 'lista'">
+    <div class="cama-card" *ngFor="let c of filtradas">
+      <ion-icon [name]="iconoTipo(c.cms_tipo)" [color]="colorEstado(c.cms_estado)"></ion-icon>
+      <div class="cama-card-body">
+        <div class="cama-card-top">
+          <span class="dato-principal">Cama {{ c.cms_numero }}</span>
+          <span class="estado-badge" [ngClass]="'estado-' + colorEstado(c.cms_estado)">{{ c.cms_estado }}</span>
+        </div>
+        <span>{{ c.cms_servicio }} — {{ c.cms_sala }}</span>
+        <div class="cama-card-meta">
+          <span>Piso {{ c.cms_piso }}</span>
+          <span>Tipo: {{ c.cms_tipo }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sin-resultados" *ngIf="filtradas.length === 0">
+      <ion-icon name="bed-outline"></ion-icon>
+      <p>Sin camas con el filtro seleccionado</p>
+    </div>
+  </div>
+
+</ng-container>
+
+</ion-content>

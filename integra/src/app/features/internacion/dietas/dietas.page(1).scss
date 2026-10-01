@@ -1,0 +1,13 @@
+.dieta-edicion { background: rgba(var(--ion-color-primary-rgb), .05); border: 1.5px solid var(--ion-color-primary); border-radius: var(--app-radius-md); padding: 2px 0; }
+
+.historial-contenedor {
+  background: var(--ion-color-light);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ion-color-light-shade);
+}
+.historial-titulo { margin: 0 0 8px; font-size: .8rem; font-weight: 600; color: var(--ion-color-medium-shade); text-transform: uppercase; }
+.historial-entrada { padding: 6px 0; border-top: 1px solid var(--ion-color-light-shade); }
+.historial-entrada:first-child { border-top: none; }
+.historial-fecha { font-size: .75rem; color: var(--ion-color-medium); margin-right: 8px; }
+.historial-usuario { font-size: .75rem; font-weight: 600; }
+.historial-detalle { margin: 2px 0 0; font-size: .85rem; }

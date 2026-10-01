@@ -1,0 +1,10 @@
+// El formulario real vive dentro de <app-admision-form> (shared/components); se
+// sobreescribe su ancho solo para este módulo con ::ng-deep, sin afectar a los
+// demás módulos que reutilizan ese mismo componente.
+::ng-deep app-admision-form .form-panel {
+  width: 80%;
+  max-width: none;
+  margin: 0 auto;
+
+  @media (max-width: 600px) { width: 100%; }
+}

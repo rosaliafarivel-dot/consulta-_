@@ -1,0 +1,9 @@
+<div class="stat-tarjeta" [class]="'tono-' + tono">
+  <div class="stat-insignia" *ngIf="icono">
+    <ion-icon [name]="icono" aria-hidden="true"></ion-icon>
+  </div>
+  <div class="stat-datos">
+    <span class="num-tabular stat-valor">{{ valor }}</span>
+    <span class="stat-etiqueta">{{ etiqueta }}</span>
+  </div>
+</div>

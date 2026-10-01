@@ -1,0 +1,61 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Flota y Ambulancias</h1>
+      <p class="page-subtitulo">Gestión unificada de transporte asistencial y administrativo</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  </div>
+
+  <ng-container *ngIf="!cargando && resumen">
+    <app-stat-row>
+      <app-stat-card [valor]="resumen.por_estado.disponible" etiqueta="Disponibles" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="resumen.por_estado.asignado" etiqueta="Asignados" icono="person-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="resumen.por_estado.en_mantenimiento" etiqueta="En mantenimiento" icono="build-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="resumen.por_estado.fuera_de_servicio" etiqueta="Fuera de servicio" icono="close-circle-outline" tono="danger"></app-stat-card>
+    </app-stat-row>
+
+    <app-stat-row>
+      <app-stat-card [valor]="resumen.total_vehiculos" etiqueta="Total de vehículos" icono="car-outline" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="ambulancias.length" etiqueta="Ambulancias" icono="medkit-outline" tono="danger"></app-stat-card>
+      <app-stat-card [valor]="ambulanciasConUbicacion" etiqueta="Con ubicación GPS" icono="location-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="resumen.asignaciones_activas" etiqueta="Asignaciones activas" icono="link-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="resumen.salidas_en_curso" etiqueta="Salidas en curso" icono="navigate-outline" tono="warning"></app-stat-card>
+    </app-stat-row>
+
+    <app-stat-row>
+      <app-stat-card [valor]="resumen.mantenimientos_en_proceso" etiqueta="Mantenimientos en proceso" icono="build-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="resumen.repuestos_stock_critico" etiqueta="Repuestos con stock crítico" icono="cube-outline" [tono]="resumen.repuestos_stock_critico > 0 ? 'danger' : 'success'"></app-stat-card>
+    </app-stat-row>
+
+    <div class="aviso aviso-warning" *ngIf="resumen.mantenimientos_prolongados > 0">
+      <ion-icon name="time"></ion-icon>
+      {{ resumen.mantenimientos_prolongados }} mantenimiento(s) llevan {{ resumen.dias_mantenimiento_prolongado }} días o más en proceso.
+    </div>
+    <div class="aviso aviso-danger" *ngIf="resumen.licencias_vencidas > 0">
+      <ion-icon name="alert-circle"></ion-icon>
+      {{ resumen.licencias_vencidas }} conductor(es) activo(s) con la licencia vencida.
+    </div>
+    <div class="aviso aviso-warning" *ngIf="resumen.licencias_por_vencer > 0">
+      <ion-icon name="warning"></ion-icon>
+      {{ resumen.licencias_por_vencer }} licencia(s) vencen en los próximos {{ resumen.dias_aviso_licencia }} días.
+    </div>
+
+    <div class="accesos-rapidos">
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/flota')"><ion-icon slot="start" name="car-outline"></ion-icon>Flota</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/flota?vista=ambulancias')"><ion-icon slot="start" name="medkit-outline"></ion-icon>Ambulancias</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/rastreo')"><ion-icon slot="start" name="location-outline"></ion-icon>Rastreo GPS</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/conductores')"><ion-icon slot="start" name="people-outline"></ion-icon>Conductores</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/asignaciones')"><ion-icon slot="start" name="link-outline"></ion-icon>Asignaciones</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/salidas')"><ion-icon slot="start" name="swap-horizontal-outline"></ion-icon>Salidas y entradas</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/mantenimiento')"><ion-icon slot="start" name="build-outline"></ion-icon>Mantenimiento</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/talleres')"><ion-icon slot="start" name="construct-outline"></ion-icon>Talleres</ion-button>
+      <ion-button fill="outline" size="small" (click)="irA('/vehiculos/repuestos')"><ion-icon slot="start" name="cube-outline"></ion-icon>Repuestos</ion-button>
+    </div>
+  </ng-container>
+
+  <app-empty-state *ngIf="!cargando && !resumen" icono="car-outline" titulo="No se pudo cargar el resumen"></app-empty-state>
+</ion-content>

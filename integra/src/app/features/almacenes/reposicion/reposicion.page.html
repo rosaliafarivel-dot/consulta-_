@@ -1,0 +1,84 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Reposición</h1>
+      <p class="page-subtitulo">{{ filas.length }} medicamento(s) por debajo del mínimo</p>
+    </div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-select [(ngModel)]="filtroAlmacen" (ionChange)="recargar()" interface="popover" placeholder="Todos los almacenes">
+      <ion-select-option value="todos">Todos los almacenes</ion-select-option>
+      <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+    </ion-select>
+    <ion-segment [(ngModel)]="pestana">
+      <ion-segment-button value="reposicion"><ion-label>Por reponer</ion-label></ion-segment-button>
+      <ion-segment-button value="minimos"><ion-label>Mínimos configurados</ion-label></ion-segment-button>
+    </ion-segment>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <!-- POR REPONER -->
+  <div class="panel" *ngIf="!cargando && pestana === 'reposicion'">
+    <app-empty-state *ngIf="filas.length === 0" icono="checkmark-circle-outline" titulo="Todo en orden"
+      subtitulo="Ningún medicamento con mínimo configurado está por debajo de su nivel. Define mínimos en la otra pestaña."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length > 0">
+      <table class="tabla">
+        <thead>
+          <tr><th>Medicamento</th><th>Almacén</th><th class="num">Utilizable</th><th class="num">Mínimo</th><th class="num">Falta</th>
+              <th class="num">Reponer</th><th>Origen sugerido</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of filas" [class.vencido]="f.sin_stock" [class.por-vencer]="!f.sin_stock">
+            <td>{{ f.medicamento }}<div class="sec">{{ f.medicamento_codigo }}</div></td>
+            <td>{{ f.almacen }}</td>
+            <td class="num">{{ f.existencia_utilizable }} <app-status-chip *ngIf="f.sin_stock" tono="danger" texto="Sin stock"></app-status-chip></td>
+            <td class="num">{{ f.smn_minimo }}</td>
+            <td class="num">{{ f.faltante }}</td>
+            <td class="num"><strong>{{ f.cantidad_sugerida }}</strong></td>
+            <td>
+              <ng-container *ngIf="f.origen_sugerido">{{ f.origen_sugerido.nombre }}<div class="sec">disponible {{ f.origen_sugerido.disponible }}</div></ng-container>
+              <span class="sec" *ngIf="!f.origen_sugerido">Sin stock en central: requiere compra</span>
+            </td>
+            <td><ion-button size="small" [disabled]="!f.origen_sugerido" (click)="crearTransferencia(f)">Transferir {{ f.cantidad_transferible }}</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MÍNIMOS -->
+  <ng-container *ngIf="!cargando && pestana === 'minimos'">
+    <div class="form-grid">
+      <ion-select [(ngModel)]="form.almacenId" interface="popover" placeholder="Almacén *">
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="form.medicamentoId" interface="action-sheet" placeholder="Medicamento *">
+        <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }}</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="form.minimo" type="number" min="0" placeholder="Mínimo *"></ion-input>
+      <ion-input [(ngModel)]="form.maximo" type="number" min="0" placeholder="Máximo (opcional)"></ion-input>
+      <ion-button color="success" (click)="guardarMinimo()"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar</ion-button>
+    </div>
+    <div class="aviso">El stock utilizable no cuenta lotes vencidos. Sin máximo, se sugiere reponer hasta el doble del mínimo.</div>
+    <div class="panel">
+      <app-empty-state *ngIf="minimos.length === 0" icono="options-outline" titulo="Sin mínimos configurados"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="minimos.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Medicamento</th><th>Almacén</th><th class="num">Mínimo</th><th class="num">Máximo</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let m of minimos">
+              <td>{{ m.medicamento }}<div class="sec">{{ m.medicamento_codigo }}</div></td><td>{{ m.almacen }}</td>
+              <td class="num">{{ m.smn_minimo }}</td><td class="num">{{ m.smn_maximo ?? '—' }}</td>
+              <td>
+                <ion-button size="small" fill="clear" (click)="editar(m)">Editar</ion-button>
+                <ion-button size="small" fill="clear" color="danger" (click)="eliminar(m)">Quitar</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

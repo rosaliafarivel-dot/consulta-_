@@ -1,0 +1,146 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Catálogo de Vacunas</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Catálogo de Vacunas</h1>
+      <p class="page-subtitulo">{{ vacunas.length }} vacuna(s) registrada(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirForm()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva vacuna
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Cargando catálogo...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+
+    <!-- ── Tabla desktop ─────────────────────────────── -->
+    <div class="lista-tabla">
+      <table class="vacunas-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Fabricante</th>
+            <th>Enfermedad prevenida</th>
+            <th>Dosis requeridas</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let v of vacunas">
+            <td><span class="dato-principal">{{ v.vac_nombre }}</span></td>
+            <td>{{ v.vac_fabricante }}</td>
+            <td>{{ v.vac_enfermedad_prevenida }}</td>
+            <td>{{ v.vac_dosis_requeridas }}</td>
+            <td>
+              <ion-select
+                [(ngModel)]="v.vac_estado"
+                (ionChange)="cambiarEstado(v, v.vac_estado)"
+                interface="popover"
+                class="select-estado">
+                <ion-select-option value="activo">Activo</ion-select-option>
+                <ion-select-option value="inactivo">Inactivo</ion-select-option>
+              </ion-select>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sin-resultados-tabla" *ngIf="vacunas.length === 0">
+        <ion-icon name="medkit-outline"></ion-icon>
+        <p>Sin vacunas registradas todavía</p>
+      </div>
+    </div>
+
+    <!-- ── Cards móvil ───────────────────────────────── -->
+    <div class="lista-cards">
+      <div class="vacuna-card" *ngFor="let v of vacunas">
+        <div class="vacuna-card-top">
+          <span class="dato-principal">{{ v.vac_nombre }}</span>
+          <span class="estado-badge" [ngClass]="'estado-' + colorEstado(v.vac_estado)">{{ v.vac_estado }}</span>
+        </div>
+        <div class="vacuna-card-meta">
+          <span><ion-icon name="business-outline"></ion-icon> {{ v.vac_fabricante }}</span>
+          <span><ion-icon name="shield-outline"></ion-icon> {{ v.vac_enfermedad_prevenida }}</span>
+          <span><ion-icon name="layers-outline"></ion-icon> {{ v.vac_dosis_requeridas }} dosis</span>
+        </div>
+        <ion-select
+          [(ngModel)]="v.vac_estado"
+          (ionChange)="cambiarEstado(v, v.vac_estado)"
+          interface="action-sheet"
+          class="select-estado">
+          <ion-select-option value="activo">Activo</ion-select-option>
+          <ion-select-option value="inactivo">Inactivo</ion-select-option>
+        </ion-select>
+      </div>
+
+      <div class="sin-resultados" *ngIf="vacunas.length === 0">
+        <ion-icon name="medkit-outline"></ion-icon>
+        <p>Sin vacunas registradas todavía</p>
+      </div>
+    </div>
+
+  </ng-container>
+
+  <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+    <ion-fab-button (click)="abrirForm()" color="primary">
+      <ion-icon name="add"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+
+  <!-- ══════════════════ MODAL NUEVA VACUNA ══════════════════ -->
+  <ion-modal [isOpen]="mostrarForm" (didDismiss)="cerrarForm()">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar color="primary">
+          <ion-title>Nueva vacuna</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="cerrarForm()">
+              <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre *</ion-label>
+            <ion-input [(ngModel)]="form.vac_nombre" placeholder="Ej. BCG"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fabricante *</ion-label>
+            <ion-input [(ngModel)]="form.vac_fabricante" placeholder="Ej. Serum Institute"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Enfermedad prevenida *</ion-label>
+            <ion-input [(ngModel)]="form.vac_enfermedad_prevenida" placeholder="Ej. Tuberculosis"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Dosis requeridas *</ion-label>
+            <ion-input [(ngModel)]="form.vac_dosis_requeridas" type="number" min="1"></ion-input>
+          </ion-item>
+        </ion-list>
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!formValido() || guardando">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Registrar vacuna
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="cerrarForm()">
+            Cancelar
+          </ion-button>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+</ion-content>

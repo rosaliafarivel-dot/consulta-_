@@ -1,0 +1,159 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-buttons slot="start" *ngIf="vista!=='listado'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista==='listado' ? 'Catálogo' : vista==='nuevo' ? 'Nuevo medicamento' : 'Detalle medicamento' }}</ion-title>
+    <ion-buttons slot="end" *ngIf="vista==='listado'">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar *ngIf="vista==='listado'" color="tertiary">
+    <ion-searchbar placeholder="Buscar medicamento o principio activo..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista==='listado'">
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando catálogo...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <p class="seccion-titulo">{{ filtrados.length }} medicamento(s)</p>
+      <ion-list *ngIf="filtrados.length>0">
+        <ion-item *ngFor="let m of filtrados" button detail (click)="verDetalle(m)">
+          <ion-icon name="medical-outline" slot="start" color="tertiary"></ion-icon>
+          <ion-label>
+            <h2>
+              <ion-badge class="badge-outline">{{ m.mdm_codigo }}</ion-badge>
+              {{ m.mdm_nombre_comercial }}
+            </h2>
+            <p>{{ m.mdm_principio_activo }} · {{ m.mdm_concentracion }}</p>
+            <p>Vía: {{ m.mdm_via_administracion | titlecase }}</p>
+          </ion-label>
+          <ion-badge slot="end" [color]="colorForma(m.mdm_forma_farmaceutica)">{{ m.mdm_forma_farmaceutica | titlecase }}</ion-badge>
+        </ion-item>
+      </ion-list>
+      <div class="sin-resultados" *ngIf="filtrados.length===0">
+        <ion-icon name="medical-outline"></ion-icon>
+        <p>Sin resultados</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="detalle-header-medicamento">
+      <ion-icon name="medical-outline" class="detalle-header-medicamento-icono"></ion-icon>
+      <div>
+        <h2>{{ seleccionado.mdm_nombre_comercial }}</h2>
+        <p>Código: {{ seleccionado.mdm_codigo }} · {{ seleccionado.mdm_principio_activo }}</p>
+      </div>
+    </div>
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Cambios guardados</p>
+    </div>
+    <ng-container *ngIf="!guardado">
+      <p class="form-seccion">Datos del medicamento</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Código</ion-label>
+          <ion-input [(ngModel)]="form.mdm_codigo"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nombre comercial</ion-label>
+          <ion-input [(ngModel)]="form.mdm_nombre_comercial"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Principio activo</ion-label>
+          <ion-input [(ngModel)]="form.mdm_principio_activo"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Concentración</ion-label>
+          <ion-input [(ngModel)]="form.mdm_concentracion" placeholder="Ej: 500mg"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Forma farmacéutica</ion-label>
+          <ion-select [(ngModel)]="form.mdm_forma_farmaceutica">
+            <ion-select-option *ngFor="let f of formas" [value]="f">{{ f | titlecase }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Vía de administración</ion-label>
+          <ion-select [(ngModel)]="form.mdm_via_administracion">
+            <ion-select-option *ngFor="let v of vias" [value]="v">{{ v | titlecase }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Grupo terapéutico</ion-label>
+          <ion-input [(ngModel)]="form.mdm_grupo_terapeutico"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label>Estado activo</ion-label>
+          <ion-toggle slot="end" [checked]="form.mdm_estado==='activo'" (ionChange)="form.mdm_estado=$event.detail.checked?'activo':'inactivo'"></ion-toggle>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="tertiary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+        </ion-button>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- NUEVO -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Medicamento registrado</p>
+    </div>
+    <ng-container *ngIf="!guardado">
+      <p class="form-seccion">Nuevo medicamento</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Código *</ion-label>
+          <ion-input [(ngModel)]="form.mdm_codigo" placeholder="Ej: MED001"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nombre comercial *</ion-label>
+          <ion-input [(ngModel)]="form.mdm_nombre_comercial" placeholder="Ej: Amoxicilina 500mg"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Principio activo *</ion-label>
+          <ion-input [(ngModel)]="form.mdm_principio_activo" placeholder="Ej: Amoxicilina trihidrato"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Concentración</ion-label>
+          <ion-input [(ngModel)]="form.mdm_concentracion" placeholder="Ej: 500mg"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Forma farmacéutica</ion-label>
+          <ion-select [(ngModel)]="form.mdm_forma_farmaceutica">
+            <ion-select-option *ngFor="let f of formas" [value]="f">{{ f | titlecase }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Vía de administración</ion-label>
+          <ion-select [(ngModel)]="form.mdm_via_administracion">
+            <ion-select-option *ngFor="let v of vias" [value]="v">{{ v | titlecase }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Grupo terapéutico</ion-label>
+          <ion-input [(ngModel)]="form.mdm_grupo_terapeutico" placeholder="Ej: Antibióticos"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="tertiary" (click)="guardar()" [disabled]="!form.mdm_codigo||!form.mdm_nombre_comercial||!form.mdm_principio_activo||guardando">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar medicamento
+        </ion-button>
+      </div>
+    </ng-container>
+  </ng-container>
+
+</ion-content>

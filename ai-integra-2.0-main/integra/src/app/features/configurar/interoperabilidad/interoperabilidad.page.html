@@ -1,0 +1,167 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Interoperabilidad</h1>
+    <p class="page-subtitulo">Transporte HL7 v2 (MLLP) y recepción DICOM (STOW-RS) hacia/desde sistemas externos</p>
+  </div>
+</div>
+
+<ion-segment [(ngModel)]="pestania" class="segmento-tabs">
+  <ion-segment-button value="hl7">
+    <ion-icon name="pulse-outline"></ion-icon>
+    <ion-label>HL7 / LIS</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="dicom">
+    <ion-icon name="images-outline"></ion-icon>
+    <ion-label>PACS / DICOM</ion-label>
+  </ion-segment-button>
+</ion-segment>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando configuración...</p>
+</div>
+
+<ng-container *ngIf="!cargando">
+
+  <!-- ═══ HL7 / LIS ═══ -->
+  <ng-container *ngIf="pestania === 'hl7'">
+    <div class="detalle-seccion">
+      <h2 class="detalle-seccion-titulo">Receptor MLLP</h2>
+      <p class="seccion-ayuda">
+        Al habilitar el envío, cada evento clínico (admisión, triaje, orden de laboratorio, prescripción, resultado)
+        se transmite en tiempo real por HL7 v2 al host y puerto configurados.
+      </p>
+      <ion-list>
+        <ion-item>
+          <ion-label>Habilitar envío HL7</ion-label>
+          <ion-toggle slot="end" [(ngModel)]="form.hl7Habilitado"></ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Host del receptor <ion-text color="danger" *ngIf="form.hl7Habilitado">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.hl7Host" placeholder="Ej: 192.168.1.50 o lis.hospital.local"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Puerto <ion-text color="danger" *ngIf="form.hl7Habilitado">*</ion-text></ion-label>
+          <ion-input type="number" [(ngModel)]="form.hl7Puerto" placeholder="Ej: 6661"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Timeout (ms)</ion-label>
+          <ion-input type="number" [(ngModel)]="form.hl7TimeoutMs"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" [disabled]="!formValido || guardando" (click)="guardar()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar configuración
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="detalle-seccion">
+      <h2 class="detalle-seccion-titulo">Bitácora de mensajes HL7</h2>
+
+      <div class="lista-tabla" *ngIf="mensajes.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Entidad</th>
+              <th>Estado</th>
+              <th>Intentos</th>
+              <th>Creado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let m of mensajes">
+              <td>{{ m.hl7_tipo }}</td>
+              <td>{{ m.hl7_entidad_tipo }} #{{ m.hl7_entidad_id }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="'estado-' + m.hl7_estado">{{ m.hl7_estado }}</span>
+                <div class="mensaje-error" *ngIf="m.hl7_ultimo_error">{{ m.hl7_ultimo_error }}</div>
+              </td>
+              <td>{{ m.hl7_intentos }}</td>
+              <td>{{ m.hl7_creado_en | date:'short' }}</td>
+              <td>
+                <ion-button size="small" fill="outline" color="warning"
+                  *ngIf="m.hl7_estado === 'fallido'"
+                  [disabled]="reenviando === m.hl7_id"
+                  (click)="reenviar(m)">
+                  <ion-icon name="refresh-outline" slot="start"></ion-icon>Reenviar
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sin-resultados" *ngIf="mensajes.length === 0">
+        <ion-icon name="pulse-outline"></ion-icon>
+        <p>Aún no se generó ningún mensaje HL7</p>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ═══ PACS / DICOM ═══ -->
+  <ng-container *ngIf="pestania === 'dicom'">
+    <div class="detalle-seccion">
+      <h2 class="detalle-seccion-titulo">PACS / DICOM</h2>
+      <p class="seccion-ayuda">
+        Al habilitar la recepción, este servidor acepta estudios DICOM enviados por STOW-RS desde una
+        modalidad o PACS externo. La recuperación (WADO-RS) y la consulta de metadata (QIDO-RS) siempre
+        están disponibles, se habilite o no la recepción.
+      </p>
+      <ion-list>
+        <ion-item>
+          <ion-label>Habilitar recepción DICOM (STOW-RS)</ion-label>
+          <ion-toggle slot="end" [(ngModel)]="form.dicomHabilitado"></ion-toggle>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">AE Title local</ion-label>
+          <ion-input [(ngModel)]="form.dicomAeTitleLocal" placeholder="Ej: INTEGRA_PACS"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" [disabled]="!formValido || guardando" (click)="guardar()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar configuración
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="detalle-seccion">
+      <h2 class="detalle-seccion-titulo">Bitácora DICOM (STOW-RS)</h2>
+
+      <div class="lista-tabla" *ngIf="eventosDicom.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Study UID</th>
+              <th>SOP UID</th>
+              <th>Estado</th>
+              <th>Emparejado</th>
+              <th>Creado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let e of eventosDicom">
+              <td class="col-uid">{{ e.evd_study_instance_uid ?? '—' }}</td>
+              <td class="col-uid">{{ e.evd_sop_instance_uid ?? '—' }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="e.evd_estado === 'recibido' ? 'estado-enviado' : 'estado-fallido'">{{ e.evd_estado }}</span>
+                <div class="mensaje-error" *ngIf="e.evd_motivo">{{ e.evd_motivo }}</div>
+              </td>
+              <td>{{ e.evd_emparejado ? 'Sí' : 'No' }}</td>
+              <td>{{ e.evd_creado_en | date:'short' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sin-resultados" *ngIf="eventosDicom.length === 0">
+        <ion-icon name="images-outline"></ion-icon>
+        <p>Aún no se recibió ningún estudio DICOM</p>
+      </div>
+    </div>
+  </ng-container>
+
+</ng-container>
+</ion-content>

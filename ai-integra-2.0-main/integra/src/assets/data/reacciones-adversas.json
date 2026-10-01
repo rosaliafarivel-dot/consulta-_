@@ -1,0 +1,9 @@
+{
+  "reacciones": [
+    { "rva_id": 1, "rva_paciente": "García López, María", "rva_medicamento_id": 3, "rva_reaccion": "Urticaria generalizada", "rva_gravedad": "moderada", "rva_descripcion": "Aparición 2h post-dosis. Manejado con antihistamínico.", "rva_fecha": "2026-06-09", "rva_estado": "investigando", "rva_notas_seguimiento": "" },
+    { "rva_id": 2, "rva_paciente": "Quispe Mamani, Juan", "rva_medicamento_id": 2, "rva_reaccion": "Náuseas y vómitos", "rva_gravedad": "leve", "rva_descripcion": "Malestar gástrico post-dosis. Se indicó tomar con alimentos.", "rva_fecha": "2026-06-10", "rva_estado": "cerrado", "rva_notas_seguimiento": "Resuelto con ajuste de horario." },
+    { "rva_id": 3, "rva_paciente": "Mamani Flores, Rosa", "rva_medicamento_id": 4, "rva_reaccion": "Hipoglucemia severa", "rva_gravedad": "grave", "rva_descripcion": "Glucemia 38 mg/dL. Requirió glucosa IV urgente.", "rva_fecha": "2026-06-11", "rva_estado": "reportado", "rva_notas_seguimiento": "" },
+    { "rva_id": 4, "rva_paciente": "Condori Huanca, Pedro", "rva_medicamento_id": 5, "rva_reaccion": "Tos seca persistente", "rva_gravedad": "leve", "rva_descripcion": "Tos seca característica de IECA. Considerar cambio a ARA-II.", "rva_fecha": "2026-06-08", "rva_estado": "investigando", "rva_notas_seguimiento": "" },
+    { "rva_id": 5, "rva_paciente": "Vargas Quispe, Ana", "rva_medicamento_id": 1, "rva_reaccion": "Reacción alérgica leve", "rva_gravedad": "leve", "rva_descripcion": "Erupción cutánea localizada. Suspensión del fármaco.", "rva_fecha": "2026-06-07", "rva_estado": "cerrado", "rva_notas_seguimiento": "Caso documentado y cerrado." }
+  ]
+}

@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.ff-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ff-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  line-height: var(--lh-tight);
+}
+
+.ff-required {
+  color: var(--status-danger);
+  font-weight: var(--fw-semibold);
+}
+
+.ff-control {
+  display: block;
+  width: 100%;
+}
+
+.ff-hint {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-tertiary);
+  line-height: var(--lh-tight);
+}
+
+.ff-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--status-danger);
+  line-height: var(--lh-tight);
+
+  ion-icon {
+    font-size: var(--fs-body);
+    flex-shrink: 0;
+  }
+}

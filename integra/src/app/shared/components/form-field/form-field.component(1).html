@@ -1,0 +1,25 @@
+<div class="ff-wrapper" [attr.aria-invalid]="invalido">
+  <label class="ff-label" *ngIf="label">
+    {{ label }}
+    <span class="ff-required" *ngIf="required" aria-hidden="true">*</span>
+  </label>
+
+  <div class="ff-control">
+    <ng-content></ng-content>
+  </div>
+
+  <p
+    class="ff-hint"
+    *ngIf="hint && !invalido">
+    {{ hint }}
+  </p>
+
+  <p
+    class="ff-error"
+    role="alert"
+    [id]="errorId"
+    *ngIf="invalido">
+    <ion-icon name="alert-circle" aria-hidden="true"></ion-icon>
+    <span>{{ errorTexto }}</span>
+  </p>
+</div>

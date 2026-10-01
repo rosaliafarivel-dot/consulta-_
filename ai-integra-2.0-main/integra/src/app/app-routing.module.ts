@@ -1,0 +1,50 @@
+import { NgModule } from '@angular/core';
+import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
+import { AuthGuard } from './core/guards/auth.guard';
+import { AppShellComponent } from './shell/components/app-shell/app-shell.component';
+
+const routes: Routes = [
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
+  {
+    path: 'login',
+    loadChildren: () => import('./features/auth/login/login.module').then(m => m.LoginModule)
+  },
+  // Todas las rutas autenticadas viven dentro del shell global.
+  {
+    path: '',
+    component: AppShellComponent,
+    canActivate: [AuthGuard],
+    children: [
+      { path: 'landing', loadChildren: () => import('./features/landing/landing.module').then(m => m.LandingModule) },
+      { path: 'seguridad', loadChildren: () => import('./features/seguridad/seguridad.module').then(m => m.SeguridadModule) },
+      { path: 'afiliacion', loadChildren: () => import('./features/afiliacion/afiliacion.module').then(m => m.AfiliacionModule) },
+      { path: 'reserva-fichas', loadChildren: () => import('./features/reserva-fichas/reserva-fichas.module').then(m => m.ReservaFichasModule) },
+      { path: 'consulta-externa', loadChildren: () => import('./features/consulta-externa/consulta-externa.module').then(m => m.ConsultaExternaModule) },
+      { path: 'farmacia', loadChildren: () => import('./features/farmacia/farmacia.module').then(m => m.FarmaciaModule) },
+      { path: 'examenes-diagnostico/laboratorio', loadChildren: () => import('./features/laboratorio/laboratorio.module').then(m => m.LaboratorioModule) },
+      { path: 'examenes-diagnostico/imagenologia', loadChildren: () => import('./features/imagenologia/imagenologia.module').then(m => m.ImagenologiaModule) },
+      { path: 'examenes-diagnostico', redirectTo: 'examenes-diagnostico/laboratorio', pathMatch: 'full' },
+      { path: 'emergencias', loadChildren: () => import('./features/emergencias/emergencias.module').then(m => m.EmergenciasModule) },
+      { path: 'internacion', loadChildren: () => import('./features/internacion/internacion.module').then(m => m.InternacionModule) },
+      { path: 'quirurgico', loadChildren: () => import('./features/quirurgico/quirurgico.module').then(m => m.QuirurgicoModule) },
+      { path: 'uti', loadChildren: () => import('./features/uti/uti.module').then(m => m.UtiModule) },
+      { path: 'historia-clinica', loadChildren: () => import('./features/historia-clinica/historia-clinica.module').then(m => m.HistoriaClinicaModule) },
+      { path: 'asuss', loadChildren: () => import('./features/asuss/asuss.module').then(m => m.AsussModule) },
+      { path: 'almacenes', loadChildren: () => import('./features/almacenes/almacenes.module').then(m => m.AlmacenesModule) },
+      { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },
+      { path: 'ambulancias', loadChildren: () => import('./features/ambulancias/ambulancias.module').then(m => m.AmbulanciasModule) },
+      { path: 'trabajo-social', loadChildren: () => import('./features/trabajo-social/trabajo-social.module').then(m => m.TrabajoSocialModule) },
+      { path: 'configurar', loadChildren: () => import('./features/configurar/configurar.module').then(m => m.ConfigurarModule) },
+      { path: 'vacunacion', loadChildren: () => import('./features/vacunacion/vacunacion.module').then(m => m.VacunacionModule) },
+      { path: 'banco-sangre', loadChildren: () => import('./features/banco-sangre/banco-sangre.module').then(m => m.BancoSangreModule) },
+      { path: 'epidemiologia', loadChildren: () => import('./features/epidemiologia/epidemiologia.module').then(m => m.EpidemiologiaModule) }
+    ]
+  },
+  { path: '**', redirectTo: 'login' }
+];
+
+@NgModule({
+  imports: [RouterModule.forRoot(routes, { preloadingStrategy: PreloadAllModules })],
+  exports: [RouterModule]
+})
+export class AppRoutingModule {}

@@ -1,0 +1,26 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Pedidos</h1><p class="page-subtitulo">{{ pedidos.length }} en cola</p></div>
+    <div class="page-header-actions"><ion-button fill="outline" (click)="recargar()"><ion-icon name="refresh-outline" slot="start"></ion-icon>Actualizar</ion-button></div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <app-empty-state *ngIf="!cargando && pedidos.length === 0" icono="checkmark-done-outline" titulo="Sin pedidos pendientes"></app-empty-state>
+
+  <div class="cola" *ngIf="!cargando">
+    <article class="pedido" *ngFor="let p of pedidos">
+      <header>
+        <strong>#{{ p.vnt_id }}</strong>
+        <app-status-chip [tono]="p.vnt_estado === 'pendiente' ? 'warning' : 'info'"
+                         [texto]="p.vnt_estado === 'pendiente' ? 'Pendiente' : 'En preparación'"></app-status-chip>
+      </header>
+      <p class="meta">{{ p.vnt_tipo_entrega === 'mesa' ? 'Mesa ' + p.vnt_numero_mesa : 'Para llevar' }} · {{ p.vnt_fecha | date:'HH:mm' }}</p>
+      <ul><li *ngFor="let d of p.detalles">{{ d.dtv_cantidad }} × {{ d.articulo.art_nombre }}</li></ul>
+      <div class="acciones">
+        <ion-button *ngIf="p.vnt_estado === 'pendiente'" color="primary" (click)="mover(p, 'en_preparacion')">Preparar</ion-button>
+        <ion-button *ngIf="p.vnt_estado === 'en_preparacion'" color="success" (click)="mover(p, 'entregado')">Entregado</ion-button>
+        <ion-button fill="outline" color="danger" (click)="mover(p, 'cancelado')">Cancelar</ion-button>
+      </div>
+    </article>
+  </div>
+</ion-content>

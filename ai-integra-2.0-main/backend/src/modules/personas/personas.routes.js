@@ -1,0 +1,18 @@
+const { Router } = require('express');
+const { authJwt, requireRole } = require('../../middleware/auth-jwt');
+const controller = require('./personas.controller');
+
+const router = Router();
+
+// Escritura del padrón restringida a afiliación/administración. Las rutas
+// antiguas de asegurados/beneficiarios no tenían ninguna restricción de rol.
+const puedeEscribir = requireRole('admin', 'recepcionista');
+
+router.get('/', authJwt, controller.listar);
+router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
+router.get('/:id', authJwt, controller.obtener);
+router.get('/:id/beneficiarios', authJwt, controller.beneficiarios);
+router.post('/', authJwt, puedeEscribir, controller.crear);
+router.put('/:id', authJwt, puedeEscribir, controller.actualizar);
+
+module.exports = router;

@@ -1,0 +1,44 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Proveedores</h1><p class="page-subtitulo">{{ filas.length }} proveedor(es)</p></div>
+    <div class="page-header-actions"><ion-button color="primary" (click)="nuevo()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo proveedor</ion-button></div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-input [(ngModel)]="busqueda" placeholder="Buscar por nombre"></ion-input>
+    <ion-item lines="none"><ion-checkbox [(ngModel)]="mostrarInactivos" (ionChange)="recargar()" labelPlacement="end">Mostrar inactivos</ion-checkbox></ion-item>
+  </div>
+
+  <ng-container *ngIf="formVisible">
+    <div class="form-grid">
+      <ion-input [(ngModel)]="form.prv_nombre" placeholder="Nombre *"></ion-input>
+      <ion-input [(ngModel)]="form.prv_direccion" placeholder="Dirección"></ion-input>
+      <ion-input [(ngModel)]="form.prv_telefono" placeholder="Teléfono"></ion-input>
+      <ion-input [(ngModel)]="form.prv_correo" type="email" placeholder="Correo"></ion-input>
+    </div>
+    <div class="acciones">
+      <ion-button color="success" (click)="guardar()">{{ editandoId ? 'Guardar cambios' : 'Crear proveedor' }}</ion-button>
+      <ion-button fill="outline" (click)="formVisible = false">Cancelar</ion-button>
+    </div>
+  </ng-container>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="filas.length === 0" icono="business-outline" titulo="Sin proveedores"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length > 0">
+      <table class="tabla">
+        <thead><tr><th>Nombre</th><th>Dirección</th><th>Teléfono</th><th>Correo</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let p of filas">
+            <td><strong>{{ p.prv_nombre }}</strong></td><td>{{ p.prv_direccion || '—' }}</td><td>{{ p.prv_telefono || '—' }}</td><td>{{ p.prv_correo || '—' }}</td>
+            <td><app-status-chip [tono]="p.prv_activo ? 'success' : 'neutral'" [texto]="p.prv_activo ? 'Activo' : 'Inactivo'"></app-status-chip></td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="editar(p)">Editar</ion-button>
+              <ion-button size="small" fill="clear" [color]="p.prv_activo ? 'danger' : 'success'" (click)="alternarActivo(p)">{{ p.prv_activo ? 'Desactivar' : 'Activar' }}</ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>

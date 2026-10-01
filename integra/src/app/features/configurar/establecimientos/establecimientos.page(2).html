@@ -1,0 +1,34 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Establecimientos de Salud</h1>
+    <p class="page-subtitulo">Centros, hospitales y clínicas del Ente Gestor</p>
+  </div>
+  <div class="page-header-right">
+    <ion-button routerLink="/configurar/establecimientos/nuevo" color="primary">
+      <ion-icon name="add-outline" slot="start"></ion-icon>Nuevo Establecimiento
+    </ion-button>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando establecimientos...</p>
+</div>
+
+<ion-list *ngIf="!cargando && establecimientos.length>0">
+  <ion-item *ngFor="let e of establecimientos">
+    <ion-icon name="business-outline" slot="start" [color]="colorEstado(e.stb_estado)"></ion-icon>
+    <ion-label>
+      <h2>{{ e.stb_nombre }}</h2>
+      <p>{{ e.stb_tipo | titlecase }} · {{ e.stb_ciudad }}, {{ e.stb_departamento }}</p>
+      <p>Ente Gestor: {{ e.stb_ente_gestor }} · Nivel {{ e.stb_nivel }}</p>
+    </ion-label>
+    <ion-badge slot="end" [color]="colorEstado(e.stb_estado)">{{ e.stb_estado | titlecase }}</ion-badge>
+  </ion-item>
+</ion-list>
+
+<div class="sin-resultados" *ngIf="!cargando && establecimientos.length===0">
+  <ion-icon name="business-outline"></ion-icon>
+  <p>No hay establecimientos registrados</p>
+</div>
+</ion-content>

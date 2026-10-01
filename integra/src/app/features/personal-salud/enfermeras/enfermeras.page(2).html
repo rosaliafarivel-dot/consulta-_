@@ -1,0 +1,252 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Enfermeras</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ filas.length }} enfermera(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="vista = 'nuevo'">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Enfermera
+        </ion-button>
+      </div>
+    </div>
+
+    <!-- Búsqueda + filtros -->
+    <div class="barra-filtros">
+      <ion-searchbar
+        [(ngModel)]="terminoBusqueda"
+        (ionInput)="filtrar($event)"
+        placeholder="Buscar nombre, CI, registro..."
+        mode="md"
+        [debounce]="250"
+        class="search-input">
+      </ion-searchbar>
+      <ion-select
+        [(ngModel)]="filtroArea"
+        (ionChange)="aplicarFiltros()"
+        interface="popover"
+        placeholder="Área"
+        class="filtro-select">
+        <ion-select-option value="todas">Todas las áreas</ion-select-option>
+        <ion-select-option *ngFor="let a of areas" [value]="a">{{ a }}</ion-select-option>
+      </ion-select>
+      <ion-select
+        [(ngModel)]="filtroEstado"
+        (ionChange)="aplicarFiltros()"
+        interface="popover"
+        placeholder="Estado"
+        class="filtro-select filtro-estado">
+        <ion-select-option value="todos">Todos</ion-select-option>
+        <ion-select-option value="activo">Activas</ion-select-option>
+        <ion-select-option value="inactivo">Inactivas</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando enfermeras...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <!-- ── Tabla desktop ─────────────────────────────── -->
+      <div class="lista-tabla">
+        <table class="enfermeras-table">
+          <thead>
+            <tr>
+              <th class="col-enfermera">Enfermera</th>
+              <th class="col-ci">CI</th>
+              <th class="col-reg">Reg. Profesional</th>
+              <th class="col-area">Área</th>
+              <th class="col-usr">Usuario sistema</th>
+              <th class="col-est">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasFiltradas" class="enfermera-row">
+              <td class="col-enfermera">
+                <div class="enfermera-cell">
+                  <div class="avatar" [ngClass]="f['enf_estado'] === 'activo' ? 'avatar-activa' : 'avatar-inactiva'">
+                    {{ iniciales(f['enf_nombre'], f['enf_apellido_paterno']) }}
+                  </div>
+                  <div class="enfermera-info">
+                    <span class="enfermera-nombre">{{ f['nombre_completo'] }}</span>
+                    <span class="enfermera-sub">{{ f['enf_email'] || f['enf_telefono'] || '—' }}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="col-ci">
+                <span class="dato-principal">{{ f['enf_ci'] }}</span>
+              </td>
+              <td class="col-reg">
+                <span class="dato-principal">{{ f['enf_registro_profesional'] || '—' }}</span>
+              </td>
+              <td class="col-area">
+                <span class="chip-area">{{ f['enf_area'] }}</span>
+              </td>
+              <td class="col-usr">
+                <div class="usuario-cell" [ngClass]="f['enf_usuario_id'] ? 'tiene-cuenta' : 'sin-cuenta'">
+                  <ion-icon [name]="f['enf_usuario_id'] ? 'person-circle' : 'person-circle-outline'"></ion-icon>
+                  <span>{{ f['usuario_nombre'] }}</span>
+                </div>
+              </td>
+              <td class="col-est">
+                <span class="estado-badge" [ngClass]="f['enf_estado'] === 'activo' ? 'estado-activo' : 'estado-inactivo'">
+                  {{ f['estado_label'] }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados-tabla" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin enfermeras para los filtros seleccionados</p>
+          <ion-button fill="clear" size="small"
+            (click)="terminoBusqueda=''; filtroArea='todas'; filtroEstado='todos'; aplicarFiltros()">
+            Limpiar filtros
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- ── Cards móvil ───────────────────────────────── -->
+      <div class="lista-cards">
+        <div class="enfermera-card" *ngFor="let f of filasFiltradas">
+          <div class="enfermera-card-avatar" [ngClass]="f['enf_estado'] === 'activo' ? 'avatar-activa' : 'avatar-inactiva'">
+            {{ iniciales(f['enf_nombre'], f['enf_apellido_paterno']) }}
+          </div>
+          <div class="enfermera-card-body">
+            <div class="enfermera-card-top">
+              <span class="enfermera-nombre">{{ f['nombre_completo'] }}</span>
+              <span class="estado-badge" [ngClass]="f['enf_estado'] === 'activo' ? 'estado-activo' : 'estado-inactivo'">
+                {{ f['estado_label'] }}
+              </span>
+            </div>
+            <span class="chip-area">{{ f['enf_area'] }}</span>
+            <div class="enfermera-card-meta">
+              <span><ion-icon name="card-outline"></ion-icon> {{ f['enf_ci'] }}</span>
+              <span><ion-icon name="ribbon-outline"></ion-icon> {{ f['enf_registro_profesional'] || '—' }}</span>
+              <span [ngClass]="f['enf_usuario_id'] ? 'tiene-cuenta' : 'sin-cuenta'">
+                <ion-icon [name]="f['enf_usuario_id'] ? 'person-circle' : 'person-circle-outline'"></ion-icon>
+                {{ f['usuario_nombre'] }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin enfermeras para los filtros seleccionados</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="vista = 'nuevo'" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="bandage-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nueva Enfermera</h2>
+        <p>Complete los datos de la profesional</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos personales</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI *</ion-label>
+            <ion-input [(ngModel)]="form.enf_ci" placeholder="Ej. 7890123"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Nombre(s) *</ion-label>
+            <ion-input [(ngModel)]="form.enf_nombre" placeholder="Ej. Ana María"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Apellido paterno *</ion-label>
+            <ion-input [(ngModel)]="form.enf_apellido_paterno" placeholder="Ej. Flores"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Apellido materno</ion-label>
+            <ion-input [(ngModel)]="form.enf_apellido_materno" placeholder="Ej. Salinas"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos profesionales</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Registro profesional</ion-label>
+            <ion-input [(ngModel)]="form.enf_registro_profesional" placeholder="Ej. RE-10001"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Área de trabajo *</ion-label>
+            <ion-select [(ngModel)]="form.enf_area" placeholder="Seleccionar área" interface="action-sheet">
+              <ion-select-option value="" disabled>— Seleccionar —</ion-select-option>
+              <ion-select-option *ngFor="let area of areas" [value]="area">{{ area }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Teléfono</ion-label>
+            <ion-input [(ngModel)]="form.enf_telefono" type="tel" placeholder="Ej. 76789012"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Email</ion-label>
+            <ion-input [(ngModel)]="form.enf_email" type="email" placeholder="Ej. enfermera@integra.gob.bo"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Cuenta de sistema</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Usuario del sistema</ion-label>
+            <ion-select [(ngModel)]="form.enf_usuario_id" placeholder="Sin cuenta asignada" interface="action-sheet">
+              <ion-select-option [value]="0">Sin cuenta asignada</ion-select-option>
+              <ion-select-option *ngFor="let u of usuariosSinEnfermera" [value]="u.srs_id">
+                {{ u.srs_usuario }} — {{ u.srs_nombre }} {{ u.srs_apellido }}
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.enf_estado" interface="action-sheet">
+              <ion-select-option value="activo">Activo</ion-select-option>
+              <ion-select-option value="inactivo">Inactivo</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()"
+          [disabled]="!form.enf_ci || !form.enf_nombre || !form.enf_apellido_paterno || !form.enf_area || guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Enfermera
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

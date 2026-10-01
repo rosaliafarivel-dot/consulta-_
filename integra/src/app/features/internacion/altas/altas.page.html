@@ -1,0 +1,93 @@
+<ion-content>
+<div class="page-header" *ngIf="!seleccionada">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Altas Hospitalarias</h1>
+    <p class="page-subtitulo">Solicitudes de alta pendientes de procesar</p>
+  </div>
+</div>
+
+<div *ngIf="cargando" class="cargando-contenedor">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<!-- LISTADO DE PENDIENTES -->
+<div *ngIf="!cargando && !seleccionada">
+  <div class="cabecera-accion">
+    <ion-note>{{ solicitudes.length }} alta(s) pendiente(s)</ion-note>
+  </div>
+
+  <ion-list *ngIf="solicitudes.length > 0">
+    <ion-item *ngFor="let s of solicitudes" button detail (click)="procesar(s)">
+      <ion-icon name="exit-outline" slot="start" [color]="s.estadoAlta === 'pendiente' ? 'warning' : 'success'"></ion-icon>
+      <ion-label>
+        <h2>{{ s.nombre }}</h2>
+        <p>Cama {{ s.cama }} — {{ s.diagnostico }}</p>
+        <p>Ingreso: {{ s.fechaIngreso | date:'dd/MM/yyyy' }} ({{ s.diasInternado }} día/s) — {{ s.medico }}</p>
+      </ion-label>
+      <ion-badge slot="end" [color]="s.estadoAlta === 'pendiente' ? 'warning' : 'success'">
+        {{ s.estadoAlta }}
+      </ion-badge>
+    </ion-item>
+  </ion-list>
+
+  <div *ngIf="solicitudes.length === 0" class="sin-resultados">
+    <ion-icon name="checkmark-circle-outline" color="success"></ion-icon>
+    <p>Sin altas pendientes</p>
+  </div>
+</div>
+
+<!-- FORMULARIO DE ALTA -->
+<div *ngIf="seleccionada && !procesada">
+  <div class="cabecera-accion">
+    <strong>Alta — {{ seleccionada.nombre }}</strong>
+    <ion-button fill="clear" size="small" (click)="volver()">
+      <ion-icon name="arrow-back-outline" slot="icon-only"></ion-icon>
+    </ion-button>
+  </div>
+
+  <div class="paciente-resumen">
+    <p><strong>Diagnóstico:</strong> {{ seleccionada.diagnostico }}</p>
+    <p><strong>Días internado:</strong> {{ seleccionada.diasInternado }}</p>
+    <p><strong>Médico:</strong> {{ seleccionada.medico }}</p>
+  </div>
+
+  <ion-list lines="full">
+    <ion-list-header><ion-label>Datos del Alta</ion-label></ion-list-header>
+    <ion-item>
+      <ion-label position="stacked">Tipo de Alta <ion-text color="danger">*</ion-text></ion-label>
+      <ion-select [(ngModel)]="form.tipoAlta" interface="action-sheet">
+        <ion-select-option *ngFor="let t of tiposAlta" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Condición de egreso</ion-label>
+      <ion-select [(ngModel)]="form.condicionEgreso" interface="action-sheet">
+        <ion-select-option *ngFor="let c of condicionesEgreso" [value]="c">{{ c | titlecase }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Epicrisis <ion-text color="danger">*</ion-text></ion-label>
+      <ion-textarea [(ngModel)]="form.epicrisis" rows="4" autoGrow placeholder="Resumen de la hospitalización..."></ion-textarea>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Indicaciones al egreso</ion-label>
+      <ion-textarea [(ngModel)]="form.indicaciones" rows="3" autoGrow placeholder="Medicación, cuidados, controles..."></ion-textarea>
+    </ion-item>
+  </ion-list>
+
+  <div class="botones-accion">
+    <ion-button expand="block" color="primary" (click)="confirmarAlta()" [disabled]="!form.epicrisis || procesando">
+      <ion-icon name="exit-outline" slot="start"></ion-icon>Confirmar Alta
+    </ion-button>
+  </div>
+</div>
+
+<!-- ÉXITO -->
+<div *ngIf="procesada" class="exito-contenedor">
+  <ion-icon name="checkmark-circle" color="success"></ion-icon>
+  <h2>Alta Procesada</h2>
+  <p>{{ seleccionada?.nombre }}</p>
+  <ion-button expand="block" (click)="volver()">Ver Pendientes</ion-button>
+</div>
+
+</ion-content>

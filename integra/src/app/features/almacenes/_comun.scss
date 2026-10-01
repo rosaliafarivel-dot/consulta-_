@@ -1,0 +1,32 @@
+// Estilos compartidos de las páginas de Almacenes añadidas en la fase 7.
+.filtros-fila {
+  display: flex; gap: 8px; padding: 4px 16px 12px; flex-wrap: wrap; align-items: center;
+  ion-select, ion-input {
+    flex: 1; min-width: 150px; border: 1px solid var(--ion-color-medium-tint); border-radius: 8px;
+    --padding-start: 12px; background: var(--ion-background-color); min-height: 40px; font-size: 0.875rem;
+  }
+}
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 0 16px 12px; }
+.panel { padding: 0 16px 24px; }
+.tabla-wrap {
+  overflow-x: auto; border-radius: 12px; border: 1px solid var(--ion-color-light-shade);
+  background: var(--ion-item-background, var(--ion-background-color)); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+.tabla {
+  width: 100%; border-collapse: collapse; font-size: 0.875rem;
+  th { padding: 12px 14px; text-align: left; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+       color: var(--ion-color-medium); background: var(--ion-color-light); border-bottom: 2px solid var(--ion-color-light-shade); white-space: nowrap; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--ion-color-light); vertical-align: middle; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sec { color: var(--ion-color-medium); font-size: 0.8rem; }
+  tr.fila-click { cursor: pointer; &:hover { background: var(--ion-color-light); } }
+  tr.vencido td:first-child { box-shadow: inset 3px 0 0 var(--ion-color-danger); }
+  tr.por-vencer td:first-child { box-shadow: inset 3px 0 0 var(--ion-color-warning); }
+}
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; padding: 0 16px 12px; }
+.form-grid ion-input, .form-grid ion-select, .form-grid ion-textarea {
+  border: 1px solid var(--ion-color-medium-tint); border-radius: 8px; --padding-start: 12px; min-height: 40px; font-size: 0.875rem;
+}
+.acciones { display: flex; gap: 8px; padding: 0 16px 16px; flex-wrap: wrap; }
+.aviso { margin: 0 16px 12px; padding: 10px 14px; border-radius: 8px; background: var(--ion-color-light); font-size: 0.85rem; }
+.entrada-recibida { width: 90px; margin-left: auto; text-align: right; border: 1px solid var(--ion-color-medium-tint); border-radius: 8px; --padding-start: 8px; --padding-end: 8px; min-height: 36px; }

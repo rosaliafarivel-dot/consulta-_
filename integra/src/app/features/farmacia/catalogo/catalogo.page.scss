@@ -1,0 +1,36 @@
+.badge-outline {
+  --background: transparent;
+  --color: var(--ion-color-tertiary);
+  border: 1px solid var(--ion-color-tertiary);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.detalle-header-medicamento {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  background: var(--ion-color-tertiary);
+
+  .detalle-header-medicamento-icono {
+    font-size: 40px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: var(--fs-body-lg);
+    font-weight: var(--fw-bold);
+    color: #fff;
+  }
+
+  p {
+    margin: 0;
+    font-size: var(--fs-body-sm);
+    color: rgba(255, 255, 255, .8);
+  }
+}

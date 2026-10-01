@@ -1,0 +1,93 @@
+{
+  "medicos": [
+    {
+      "mdc_id": 1,
+      "mdc_ci": "4567890",
+      "mdc_nombre": "Carlos Alberto",
+      "mdc_apellido_paterno": "Mendoza",
+      "mdc_apellido_materno": "Quiroga",
+      "mdc_registro_profesional": "MP-12345",
+      "mdc_especialidad_id": 4,
+      "mdc_establecimiento_id": 1,
+      "mdc_telefono": "71234567",
+      "mdc_email": "cmendoza@integra.gob.bo",
+      "mdc_usuario_id": 2,
+      "mdc_estado": "activo",
+      "mdc_costo_hora": 220
+    },
+    {
+      "mdc_id": 2,
+      "mdc_ci": "3456789",
+      "mdc_nombre": "Lucía Patricia",
+      "mdc_apellido_paterno": "Rojas",
+      "mdc_apellido_materno": "Vega",
+      "mdc_registro_profesional": "MP-23456",
+      "mdc_especialidad_id": 2,
+      "mdc_establecimiento_id": 1,
+      "mdc_telefono": "72345678",
+      "mdc_email": "lrojas@integra.gob.bo",
+      "mdc_usuario_id": 0,
+      "mdc_estado": "activo",
+      "mdc_costo_hora": 190
+    },
+    {
+      "mdc_id": 3,
+      "mdc_ci": "2345678",
+      "mdc_nombre": "Roberto",
+      "mdc_apellido_paterno": "Alvarado",
+      "mdc_apellido_materno": "Lima",
+      "mdc_registro_profesional": "MP-34567",
+      "mdc_especialidad_id": 1,
+      "mdc_establecimiento_id": 2,
+      "mdc_telefono": "73456789",
+      "mdc_email": "ralvarado@integra.gob.bo",
+      "mdc_usuario_id": 0,
+      "mdc_estado": "activo",
+      "mdc_costo_hora": 175
+    },
+    {
+      "mdc_id": 4,
+      "mdc_ci": "5678901",
+      "mdc_nombre": "María Elena",
+      "mdc_apellido_paterno": "Gutiérrez",
+      "mdc_apellido_materno": "Pardo",
+      "mdc_registro_profesional": "MP-45678",
+      "mdc_especialidad_id": 3,
+      "mdc_establecimiento_id": 1,
+      "mdc_telefono": "74567890",
+      "mdc_email": "mgutierrez@integra.gob.bo",
+      "mdc_usuario_id": 0,
+      "mdc_estado": "activo",
+      "mdc_costo_hora": 200
+    },
+    {
+      "mdc_id": 5,
+      "mdc_ci": "6789012",
+      "mdc_nombre": "Jorge Luis",
+      "mdc_apellido_paterno": "Quispe",
+      "mdc_apellido_materno": "Mamani",
+      "mdc_registro_profesional": "MP-56789",
+      "mdc_especialidad_id": 5,
+      "mdc_establecimiento_id": 1,
+      "mdc_telefono": "75678901",
+      "mdc_email": "jquispe@integra.gob.bo",
+      "mdc_usuario_id": 0,
+      "mdc_estado": "inactivo"
+    },
+    {
+      "mdc_id": 6,
+      "mdc_ci": "6712345",
+      "mdc_nombre": "Patricia",
+      "mdc_apellido_paterno": "Céspedes",
+      "mdc_apellido_materno": "Villarroel",
+      "mdc_registro_profesional": "MP-67120",
+      "mdc_especialidad_id": 15,
+      "mdc_establecimiento_id": 1,
+      "mdc_telefono": "70654321",
+      "mdc_email": "pcespedes@integra.gob.bo",
+      "mdc_usuario_id": null,
+      "mdc_estado": "activo",
+      "mdc_costo_hora": 200
+    }
+  ]
+}

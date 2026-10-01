@@ -1,0 +1,303 @@
+<app-section-card titulo="Agudeza visual">
+  <div class="ojos">
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OD (derecho)"></app-status-chip>
+      <app-form-field label="Sin corrección" hint="Ej. 20/40 o cuenta dedos">
+        <ion-input
+          type="text"
+          placeholder="20/20"
+          [disabled]="soloLectura"
+          [ngModel]="datos.avScOd"
+          (ngModelChange)="editarTexto('avScOd', $event)"></ion-input>
+      </app-form-field>
+      <app-form-field label="Con corrección">
+        <ion-input
+          type="text"
+          placeholder="20/20"
+          [disabled]="soloLectura"
+          [ngModel]="datos.avCcOd"
+          (ngModelChange)="editarTexto('avCcOd', $event)"></ion-input>
+      </app-form-field>
+    </section>
+
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OI (izquierdo)"></app-status-chip>
+      <app-form-field label="Sin corrección" hint="Ej. 20/40 o cuenta dedos">
+        <ion-input
+          type="text"
+          placeholder="20/20"
+          [disabled]="soloLectura"
+          [ngModel]="datos.avScOi"
+          (ngModelChange)="editarTexto('avScOi', $event)"></ion-input>
+      </app-form-field>
+      <app-form-field label="Con corrección">
+        <ion-input
+          type="text"
+          placeholder="20/20"
+          [disabled]="soloLectura"
+          [ngModel]="datos.avCcOi"
+          (ngModelChange)="editarTexto('avCcOi', $event)"></ion-input>
+      </app-form-field>
+    </section>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Refracción">
+  <div class="ojos">
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OD (derecho)"></app-status-chip>
+      <div class="ojo-rejilla">
+        <app-form-field label="Esfera" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="-0.75"
+            [disabled]="soloLectura"
+            [ngModel]="datos.esferaOd"
+            (ngModelChange)="editarNumero('esferaOd', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Cilindro" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="-1.00"
+            [disabled]="soloLectura"
+            [ngModel]="datos.cilindroOd"
+            (ngModelChange)="editarNumero('cilindroOd', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Eje" hint="0 a 180 grados">
+          <ion-input
+            type="number"
+            step="1"
+            min="0"
+            max="180"
+            inputmode="numeric"
+            placeholder="90"
+            [disabled]="soloLectura"
+            [ngModel]="datos.ejeOd"
+            (ngModelChange)="editarNumero('ejeOd', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Adición" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="+2.00"
+            [disabled]="soloLectura"
+            [ngModel]="datos.adicionOd"
+            (ngModelChange)="editarNumero('adicionOd', $event)"></ion-input>
+        </app-form-field>
+      </div>
+    </section>
+
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OI (izquierdo)"></app-status-chip>
+      <div class="ojo-rejilla">
+        <app-form-field label="Esfera" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="-0.75"
+            [disabled]="soloLectura"
+            [ngModel]="datos.esferaOi"
+            (ngModelChange)="editarNumero('esferaOi', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Cilindro" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="-1.00"
+            [disabled]="soloLectura"
+            [ngModel]="datos.cilindroOi"
+            (ngModelChange)="editarNumero('cilindroOi', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Eje" hint="0 a 180 grados">
+          <ion-input
+            type="number"
+            step="1"
+            min="0"
+            max="180"
+            inputmode="numeric"
+            placeholder="90"
+            [disabled]="soloLectura"
+            [ngModel]="datos.ejeOi"
+            (ngModelChange)="editarNumero('ejeOi', $event)"></ion-input>
+        </app-form-field>
+        <app-form-field label="Adición" hint="Dioptrías">
+          <ion-input
+            type="number"
+            step="0.25"
+            inputmode="decimal"
+            placeholder="+2.00"
+            [disabled]="soloLectura"
+            [ngModel]="datos.adicionOi"
+            (ngModelChange)="editarNumero('adicionOi', $event)"></ion-input>
+        </app-form-field>
+      </div>
+    </section>
+  </div>
+
+  <div class="binocular">
+    <app-form-field label="Distancia pupilar (mm)" hint="Única, no depende del ojo">
+      <ion-input
+        type="number"
+        step="0.5"
+        min="40"
+        max="80"
+        inputmode="decimal"
+        placeholder="63"
+        [disabled]="soloLectura"
+        [ngModel]="datos.distanciaPupilar"
+        (ngModelChange)="editarNumero('distanciaPupilar', $event)"></ion-input>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Examen ocular">
+  <div class="ojos">
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OD (derecho)"></app-status-chip>
+      <app-form-field *ngFor="let s of segmentos" [label]="s.etiqueta">
+        <ion-input
+          type="text"
+          [disabled]="soloLectura"
+          [ngModel]="valorExamen('examenOd', s.clave)"
+          (ngModelChange)="editarExamen('examenOd', s.clave, $event)"></ion-input>
+      </app-form-field>
+    </section>
+
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OI (izquierdo)"></app-status-chip>
+      <app-form-field *ngFor="let s of segmentos" [label]="s.etiqueta">
+        <ion-input
+          type="text"
+          [disabled]="soloLectura"
+          [ngModel]="valorExamen('examenOi', s.clave)"
+          (ngModelChange)="editarExamen('examenOi', s.clave, $event)"></ion-input>
+      </app-form-field>
+    </section>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Presión intraocular">
+  <div class="ojos">
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OD (derecho)"></app-status-chip>
+      <app-form-field label="PIO (mmHg)">
+        <ion-input
+          type="number"
+          step="0.5"
+          min="0"
+          max="80"
+          inputmode="decimal"
+          placeholder="14"
+          [disabled]="soloLectura"
+          [ngModel]="datos.pioOd"
+          (ngModelChange)="editarNumero('pioOd', $event)"></ion-input>
+      </app-form-field>
+    </section>
+
+    <section class="ojo">
+      <app-status-chip tono="info" icono="eye" texto="OI (izquierdo)"></app-status-chip>
+      <app-form-field label="PIO (mmHg)">
+        <ion-input
+          type="number"
+          step="0.5"
+          min="0"
+          max="80"
+          inputmode="decimal"
+          placeholder="14"
+          [disabled]="soloLectura"
+          [ngModel]="datos.pioOi"
+          (ngModelChange)="editarNumero('pioOi', $event)"></ion-input>
+      </app-form-field>
+    </section>
+  </div>
+
+  <div class="binocular">
+    <app-form-field label="Método de medición">
+      <ion-select
+        interface="popover"
+        placeholder="Seleccione"
+        [disabled]="soloLectura"
+        [ngModel]="datos.pioMetodo"
+        (ngModelChange)="editarTexto('pioMetodo', $event)">
+        <ion-select-option value="Goldmann">Tonometría de Goldmann</ion-select-option>
+        <ion-select-option value="Neumática">Tonometría neumática (aire)</ion-select-option>
+        <ion-select-option value="iCare">Tonometría de rebote (iCare)</ion-select-option>
+        <ion-select-option value="Digital">Palpación digital</ion-select-option>
+      </ion-select>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Motilidad ocular">
+  <div class="binocular binocular--rejilla">
+    <app-form-field label="Movimientos oculares" hint="Nueve posiciones de la mirada">
+      <ion-input
+        type="text"
+        placeholder="Conservados en todas las posiciones"
+        [disabled]="soloLectura"
+        [ngModel]="datos.movimientosOculares"
+        (ngModelChange)="editarTexto('movimientosOculares', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Alineación">
+      <ion-input
+        type="text"
+        placeholder="Ortoforia, endotropía, exotropía…"
+        [disabled]="soloLectura"
+        [ngModel]="datos.alineacion"
+        (ngModelChange)="editarTexto('alineacion', $event)"></ion-input>
+    </app-form-field>
+
+    <div class="interruptor">
+      <ion-toggle
+        labelPlacement="end"
+        [disabled]="soloLectura"
+        [ngModel]="datos.diplopia"
+        (ngModelChange)="editarBooleano('diplopia', $event)">Diplopía</ion-toggle>
+    </div>
+
+    <app-form-field class="campo-ancho" label="Campos visuales">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="2"
+        placeholder="Por confrontación o campimetría: defectos, cuadrantes comprometidos"
+        [disabled]="soloLectura"
+        [ngModel]="datos.camposVisuales"
+        (ngModelChange)="editarTexto('camposVisuales', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Diagnóstico">
+  <div class="binocular binocular--rejilla">
+    <app-form-field label="Lateralidad" [required]="true">
+      <ion-select
+        interface="popover"
+        placeholder="Seleccione"
+        [disabled]="soloLectura"
+        [ngModel]="datos.diagnosticoLateralidad"
+        (ngModelChange)="editarLateralidad($event)">
+        <ion-select-option value="od">OD (derecho)</ion-select-option>
+        <ion-select-option value="oi">OI (izquierdo)</ion-select-option>
+        <ion-select-option value="bilateral">Bilateral</ion-select-option>
+      </ion-select>
+    </app-form-field>
+
+    <app-form-field class="campo-ancho" label="Detalle del diagnóstico">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="3"
+        placeholder="Diagnóstico oftalmológico y conducta"
+        [disabled]="soloLectura"
+        [ngModel]="datos.diagnosticoDetalle"
+        (ngModelChange)="editarTexto('diagnosticoDetalle', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>

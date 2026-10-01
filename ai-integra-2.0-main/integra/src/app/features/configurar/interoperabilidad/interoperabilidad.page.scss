@@ -1,0 +1,105 @@
+.segmento-tabs {
+  margin: 0 16px 20px;
+  max-width: 360px;
+}
+
+.detalle-seccion {
+  margin: 0 16px 24px;
+
+  .detalle-seccion-titulo {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ion-color-medium);
+    margin: 0 0 8px;
+    padding-left: 4px;
+  }
+
+  .seccion-ayuda {
+    font-size: 0.85rem;
+    color: var(--ion-color-medium);
+    margin: 0 0 12px;
+    padding-left: 4px;
+  }
+}
+
+.botones-accion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 8px;
+}
+
+// ── Tabla de bitácora ─────────────────────────────────────────────
+.lista-tabla {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--ion-item-background, var(--ion-background-color));
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  }
+
+  thead tr {
+    background: var(--ion-color-light);
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ion-color-medium);
+      border-bottom: 1px solid var(--ion-color-light-shade);
+      white-space: nowrap;
+    }
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--ion-color-light);
+    &:last-child { border-bottom: none; }
+  }
+
+  td { padding: 12px 14px; vertical-align: middle; }
+}
+
+.estado-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+}
+
+.estado-enviado { background: rgba(76,175,80,0.12); color: #2e7d32; }
+.estado-fallido { background: rgba(244,67,54,0.12); color: #c62828; }
+.estado-pendiente { background: rgba(158,158,158,0.15); color: #616161; }
+
+@media (prefers-color-scheme: dark) {
+  .estado-enviado { background: rgba(76,175,80,0.2); color: #81C784; }
+  .estado-fallido { background: rgba(244,67,54,0.2); color: #ef9a9a; }
+  .estado-pendiente { background: rgba(158,158,158,0.25); color: #cfcfcf; }
+}
+
+.mensaje-error {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--ion-color-danger);
+  max-width: 260px;
+  white-space: normal;
+}
+
+.col-uid {
+  font-family: monospace;
+  font-size: 0.78rem;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

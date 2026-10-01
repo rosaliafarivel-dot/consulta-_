@@ -1,0 +1,72 @@
+@use '../campos' as campos;
+
+:host {
+  display: block;
+}
+
+// ── Dos columnas paralelas OD | OI ────────────────────────────────
+// La lateralidad es el eje de toda la ficha: cada dato se lee en la columna de
+// su ojo. Por debajo de 720px no entran dos columnas legibles, así que se
+// apilan — cada una conserva su rótulo, de modo que nunca se pierde de vista
+// a qué ojo corresponde lo que se escribe.
+.ojos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4, 16px);
+
+  @include campos.margen-en-tarjeta;
+  @include campos.caja-de-campo;
+
+  padding-block-end: var(--space-3, 12px);
+
+  @media (max-width: 720px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ojo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  min-width: 0;
+  padding: var(--space-3, 12px);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .10));
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-sunken, rgba(0, 0, 0, .02));
+}
+
+.ojo-rejilla {
+  @include campos.rejilla-de-campos(120px);
+}
+
+// Datos que no son por ojo (distancia pupilar, método, motilidad, diagnóstico).
+.binocular {
+  @include campos.margen-en-tarjeta;
+  @include campos.caja-de-campo;
+
+  padding-block-end: var(--space-3, 12px);
+  max-width: 320px;
+}
+
+.binocular--rejilla {
+  @include campos.rejilla-de-campos(230px);
+
+  max-width: none;
+}
+
+.campo-ancho {
+  @include campos.campo-ancho;
+}
+
+.interruptor {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  align-self: end;
+  padding-block: var(--space-2, 8px);
+
+  ion-toggle {
+    font-size: 14.5px;
+    --ion-item-background: transparent;
+  }
+}

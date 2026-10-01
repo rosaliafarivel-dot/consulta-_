@@ -1,0 +1,178 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Solicitudes de Transfusión</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ solicitudes.length }} solicitud(es)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Solicitud
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select
+        [(ngModel)]="filtroEstado"
+        (ionChange)="aplicarFiltro()"
+        interface="popover"
+        placeholder="Estado"
+        class="filtro-select">
+        <ion-select-option value="todos">Todos los estados</ion-select-option>
+        <ion-select-option value="pendiente">Pendiente</ion-select-option>
+        <ion-select-option value="autorizada">Autorizada</ion-select-option>
+        <ion-select-option value="transfundida">Transfundida</ion-select-option>
+        <ion-select-option value="cancelada">Cancelada</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando solicitudes...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <div class="lista-tabla">
+        <table class="solicitudes-table">
+          <thead>
+            <tr>
+              <th>Paciente</th>
+              <th>Tipo / Componente</th>
+              <th>Unidades</th>
+              <th>Urgente</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of filasFiltradas">
+              <td>
+                <span class="dato-principal">{{ s.sot_paciente }}</span>
+                <div class="dato-secundario">CI: {{ s.sot_ci }}</div>
+              </td>
+              <td>
+                <span class="chip-tipo">{{ s.sot_tipo_sangre_requerido }}</span>
+                {{ etiquetaComponente(s.sot_componente_requerido) }}
+              </td>
+              <td>{{ s.sot_cantidad_unidades }}</td>
+              <td>
+                <ion-icon *ngIf="s.sot_urgente" name="alert-circle" color="danger"></ion-icon>
+                <span *ngIf="!s.sot_urgente">—</span>
+              </td>
+              <td>
+                <span class="estado-badge" [ngClass]="claseEstado(s.sot_estado)">{{ s.sot_estado }}</span>
+              </td>
+              <td class="col-acciones">
+                <ion-button
+                  *ngIf="s.sot_estado === 'pendiente'"
+                  fill="clear" color="primary" size="small"
+                  [disabled]="procesandoId === s.sot_id"
+                  (click)="autorizar(s)">
+                  Autorizar
+                </ion-button>
+                <ion-button
+                  *ngIf="s.sot_estado === 'autorizada'"
+                  fill="clear" color="success" size="small"
+                  [disabled]="procesandoId === s.sot_id"
+                  (click)="transfundir(s)">
+                  Transfundir
+                </ion-button>
+                <ion-button
+                  *ngIf="s.sot_estado === 'pendiente' || s.sot_estado === 'autorizada'"
+                  fill="clear" color="danger" size="small"
+                  [disabled]="procesandoId === s.sot_id"
+                  (click)="cancelarSolicitud(s)">
+                  Cancelar
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="water-outline"></ion-icon>
+          <p>Sin solicitudes para el filtro seleccionado</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVA SOLICITUD ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="water-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nueva Solicitud de Transfusión</h2>
+        <p>Registra el requerimiento de sangre para un paciente</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del paciente</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI *</ion-label>
+            <ion-input [(ngModel)]="form.ci" placeholder="Ej: 1234567"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Paciente *</ion-label>
+            <ion-input [(ngModel)]="form.paciente" placeholder="Nombre completo"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Requerimiento</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Tipo de sangre requerido *</ion-label>
+            <ion-select [(ngModel)]="form.tipoSangreRequerido" interface="action-sheet">
+              <ion-select-option *ngFor="let t of tiposSangre" [value]="t">{{ t }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Componente *</ion-label>
+            <ion-select [(ngModel)]="form.componenteRequerido" interface="action-sheet">
+              <ion-select-option *ngFor="let c of componentes" [value]="c.valor">{{ c.etiqueta }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Cantidad de unidades *</ion-label>
+            <ion-input type="number" min="1" [(ngModel)]="form.cantidadUnidades"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label>Urgente</ion-label>
+            <ion-toggle slot="end" [(ngModel)]="form.urgente"></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Solicitud
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

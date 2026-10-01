@@ -1,0 +1,64 @@
+{
+  "usuarios": [
+    {
+      "srs_id": 1,
+      "srs_nombre": "Administrador",
+      "srs_apellido": "Sistema",
+      "srs_email": "admin@integra.gob.bo",
+      "srs_usuario": "admin",
+      "srs_contrasena": "Admin@2026",
+      "srs_rol_id": 1,
+      "srs_establecimiento_id": 1,
+      "srs_estado": "activo",
+      "srs_creado_en": "2026-01-01T00:00:00"
+    },
+    {
+      "srs_id": 2,
+      "srs_nombre": "Carlos Alberto",
+      "srs_apellido": "Mendoza Quiroga",
+      "srs_email": "cmendoza@integra.gob.bo",
+      "srs_usuario": "cmendoza",
+      "srs_contrasena": "Medico@2026",
+      "srs_rol_id": 2,
+      "srs_establecimiento_id": 1,
+      "srs_estado": "activo",
+      "srs_creado_en": "2026-01-15T08:00:00"
+    },
+    {
+      "srs_id": 3,
+      "srs_nombre": "Ana María",
+      "srs_apellido": "Flores Salinas",
+      "srs_email": "aflores@integra.gob.bo",
+      "srs_usuario": "aflores",
+      "srs_contrasena": "Enfermera@2026",
+      "srs_rol_id": 3,
+      "srs_establecimiento_id": 1,
+      "srs_estado": "activo",
+      "srs_creado_en": "2026-01-20T08:00:00"
+    },
+    {
+      "srs_id": 4,
+      "srs_nombre": "Roberto",
+      "srs_apellido": "Vargas Pinto",
+      "srs_email": "rvargas@integra.gob.bo",
+      "srs_usuario": "rvargas",
+      "srs_contrasena": "Farmacia@2026",
+      "srs_rol_id": 4,
+      "srs_establecimiento_id": 1,
+      "srs_estado": "activo",
+      "srs_creado_en": "2026-02-01T08:00:00"
+    },
+    {
+      "srs_id": 5,
+      "srs_nombre": "Supervisora",
+      "srs_apellido": "ASUSS Nacional",
+      "srs_email": "supervisor@asuss.gob.bo",
+      "srs_usuario": "asuss",
+      "srs_contrasena": "Asuss@2026",
+      "srs_rol_id": 5,
+      "srs_establecimiento_id": null,
+      "srs_estado": "activo",
+      "srs_creado_en": "2026-01-01T00:00:00"
+    }
+  ]
+}

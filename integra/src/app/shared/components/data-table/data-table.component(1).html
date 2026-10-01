@@ -1,0 +1,42 @@
+<div class="dt__scroll">
+  <table class="dt">
+    <thead class="dt__head">
+      <tr>
+        <th
+          *ngFor="let col of columnas"
+          class="dt__th"
+          [class.dt__th--end]="alineacion(col) === 'end'"
+          [class.dt__th--center]="alineacion(col) === 'center'"
+          scope="col">
+          {{ col.titulo }}
+        </th>
+      </tr>
+    </thead>
+
+    <tbody class="dt__body">
+      <tr
+        *ngFor="let fila of filas"
+        class="dt__row"
+        [class.dt__row--clicable]="filasClicables"
+        [attr.tabindex]="filasClicables ? 0 : null"
+        [attr.role]="filasClicables ? 'button' : null"
+        (click)="seleccionar(fila)"
+        (keydown)="alPresionarTecla($event, fila)">
+        <td
+          *ngFor="let col of columnas"
+          class="dt__td"
+          [class.dt__td--end]="alineacion(col) === 'end'"
+          [class.dt__td--center]="alineacion(col) === 'center'"
+          [class.num-tabular]="col.numerico">
+          {{ fila[col.clave] }}
+        </td>
+      </tr>
+
+      <tr *ngIf="filas.length === 0" class="dt__row dt__row--vacio">
+        <td class="dt__td dt__td--vacio" [attr.colspan]="columnas.length || 1">
+          {{ mensajeVacio }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>

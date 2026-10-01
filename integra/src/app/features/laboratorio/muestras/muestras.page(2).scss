@@ -1,0 +1,63 @@
+.estados-scroll {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.estados-scroll-inner {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.chip-tipo {
+  height: 20px;
+  font-size: 11px;
+  --padding-start: 6px;
+  --padding-end: 6px;
+}
+
+.detalle-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  background: var(--ion-color-warning);
+
+  ion-icon {
+    font-size: 40px;
+    color: var(--text-on-brand);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--text-on-brand);
+    font-size: var(--fs-h4);
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-on-brand);
+    opacity: .85;
+    font-size: var(--fs-caption);
+  }
+}
+
+.item-lbl {
+  font-size: var(--fs-caption);
+  color: var(--ion-color-medium);
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+.badge-wrap {
+  margin-top: 4px;
+}
+
+.exito-contenedor--compacto {
+  margin-top: var(--space-2);
+}

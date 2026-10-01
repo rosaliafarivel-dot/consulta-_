@@ -1,0 +1,37 @@
+@use '../campos' as campos;
+
+:host { display: block; }
+
+.rejilla {
+  @include campos.rejilla-de-campos(200px);
+  @include campos.caja-de-campo;
+  @include campos.margen-en-tarjeta;
+}
+
+.rejilla--ancha { grid-template-columns: 1fr; }
+
+// Lo que el sistema deduce de la FUM; se distingue de lo que el médico carga.
+.derivados {
+  margin: var(--space-3) 0;
+  padding-inline: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-3);
+
+  div {
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface-sunken, rgba(0, 0, 0, .04));
+    border-radius: var(--radius-md, 10px);
+  }
+
+  dt { font-size: var(--fs-caption); color: var(--text-secondary); margin-bottom: 2px; }
+  dd { margin: 0; font-size: 15px; font-weight: var(--fw-semibold, 600); }
+}
+
+.interruptores {
+  padding-inline: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.grafico-contenedor { padding-inline: var(--space-4); }

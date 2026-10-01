@@ -1,0 +1,60 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Internación</h1>
+      <p class="page-subtitulo">Indicadores generales del servicio</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando indicadores...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando && indicadores">
+    <app-stat-row>
+      <app-stat-card [valor]="indicadores.pacientesActivos" etiqueta="Pacientes internados" icono="bed-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="(indicadores.tasaOcupacion*100 | number:'1.0-0') + '%'" etiqueta="Ocupación de camas" icono="speedometer-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="indicadores.camasDisponibles" etiqueta="Camas disponibles" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="indicadores.solicitudesAltaPendientes" etiqueta="Altas pendientes" icono="exit-outline" tono="danger"></app-stat-card>
+    </app-stat-row>
+
+    <app-stat-row>
+      <app-stat-card [valor]="indicadores.camasTotal" etiqueta="Camas totales" icono="grid-outline" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="indicadores.camasMantenimiento" etiqueta="Camas en mantenimiento" icono="build-outline" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="indicadores.promedioDiasEstancia" etiqueta="Promedio días de estancia" icono="calendar-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="indicadores.pacientesLargaEstancia" etiqueta="Estancia prolongada (7+ días)" icono="alert-circle-outline" tono="warning"></app-stat-card>
+    </app-stat-row>
+
+    <div class="detalle-seccion" *ngIf="porServicio.length > 0">
+      <h3 class="detalle-seccion-titulo">Pacientes internados por servicio</h3>
+      <div class="vista-mobile">
+        <div class="card-item" *ngFor="let f of porServicio">
+          <div class="card-item-titulo">{{ f.servicio }}</div>
+          <div class="card-item-sub">{{ f.pacientes }} paciente(s)</div>
+        </div>
+      </div>
+      <div class="vista-table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Servicio</th>
+              <th>Pacientes internados</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of porServicio">
+              <td><span class="td-principal">{{ f.servicio }}</span></td>
+              <td><span class="td-secondary">{{ f.pacientes }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sin-resultados" *ngIf="porServicio.length === 0">
+      <ion-icon name="bed-outline"></ion-icon>
+      <p>No hay pacientes internados actualmente</p>
+    </div>
+  </ng-container>
+</ion-content>

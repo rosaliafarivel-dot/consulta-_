@@ -1,0 +1,80 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Historial de movimientos</h1>
+      <p class="page-subtitulo">Consulta los movimientos mensuales ya cargados por sucursal.</p>
+    </div>
+    <div class="page-header-right" *ngIf="detalle">
+      <ion-button fill="outline" (click)="volver()"><ion-icon name="arrow-back-outline" slot="start"></ion-icon>Volver</ion-button>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="!cargando && detalle">
+    <app-section-card [titulo]="(detalle.movimiento.fdm_sucursal_nombre || '') + ' · ' + periodo(detalle.movimiento.fdm_mes, detalle.movimiento.fdm_anio)">
+      <div class="meta">
+        <app-status-chip [tono]="estados[detalle.movimiento.fdm_estado].tono" [texto]="estados[detalle.movimiento.fdm_estado].texto" [icono]="estados[detalle.movimiento.fdm_estado].icono"></app-status-chip>
+        <span>Creado por: {{ detalle.movimiento.fdm_creado_por_nombre || '—' }}</span>
+        <span>Enviado: {{ fechaCorta(detalle.movimiento.fdm_fecha_envio) }}</span>
+        <span *ngIf="detalle.movimiento.fdm_validado_por_nombre">Validado por {{ detalle.movimiento.fdm_validado_por_nombre }} el {{ fechaCorta(detalle.movimiento.fdm_validado_en) }}</span>
+      </div>
+      <div class="aviso-rechazo" *ngIf="detalle.movimiento.fdm_comentario_rechazo && detalle.movimiento.fdm_estado !== 'validado'">
+        <strong>Motivo de devolución:</strong> {{ detalle.movimiento.fdm_comentario_rechazo }}
+      </div>
+      <div class="tabla-scroll">
+        <table class="tabla-kardex">
+          <thead><tr><th>Insumo</th><th>Unidad</th><th class="num">Saldo anterior</th><th class="num">Ingresos</th><th class="num">Egresos</th><th class="num">Saldo actual</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of detalle.lineas">
+              <td>{{ l.fdi_nombre }}</td><td>{{ l.fdi_unidad_medida }}</td>
+              <td class="num">{{ l.fdl_saldo_anterior | number:'1.0-2' }}</td>
+              <td class="num">{{ l.fdl_ingresos | number:'1.0-2' }}</td>
+              <td class="num">{{ l.fdl_egresos | number:'1.0-2' }}</td>
+              <td class="num"><strong>{{ l.fdl_saldo_actual | number:'1.0-2' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+  </ng-container>
+
+  <!-- LISTADO -->
+  <ng-container *ngIf="!cargando && !detalle && historial">
+    <div class="filtros-fila">
+      <ion-select *ngIf="historial.sucursales.length" [(ngModel)]="sucursalId" (ionChange)="recargar()" interface="popover" label="Sucursal" labelPlacement="stacked">
+        <ion-select-option *ngFor="let s of historial.sucursales" [value]="s.fds_id">{{ s.fds_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="anio" (ionChange)="recargar()" interface="popover" label="Año" labelPlacement="stacked">
+        <ion-select-option *ngFor="let a of anios" [value]="a">{{ a }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="mes" (ionChange)="recargar()" interface="popover" label="Mes" labelPlacement="stacked">
+        <ion-select-option [value]="null">Todos</ion-select-option>
+        <ion-select-option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</ion-select-option>
+      </ion-select>
+    </div>
+
+    <app-empty-state *ngIf="!historial.sucursal" icono="business-outline" titulo="Sin sucursal" subtitulo="No hay una sucursal disponible para consultar."></app-empty-state>
+    <app-empty-state *ngIf="historial.sucursal && historial.movimientos.length === 0" icono="folder-open-outline" titulo="Sin movimientos" subtitulo="No hay movimientos para el filtro elegido."></app-empty-state>
+
+    <app-section-card *ngIf="historial.movimientos.length" [titulo]="historial.sucursal?.fds_nombre || ''">
+      <div class="tabla-scroll">
+        <table class="tabla-kardex">
+          <thead><tr><th>Período</th><th>Estado</th><th class="num">Insumos</th><th class="num">Ingresos</th><th class="num">Egresos</th><th>Enviado</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let m of historial.movimientos">
+              <td>{{ periodo(m.fdm_mes, m.fdm_anio) }}</td>
+              <td><app-status-chip [tono]="estados[m.fdm_estado].tono" [texto]="estados[m.fdm_estado].texto" [icono]="estados[m.fdm_estado].icono"></app-status-chip></td>
+              <td class="num">{{ m.fdm_total_lineas }}</td>
+              <td class="num">{{ m.fdm_total_ingresos | number:'1.0-2' }}</td>
+              <td class="num">{{ m.fdm_total_egresos | number:'1.0-2' }}</td>
+              <td>{{ fechaCorta(m.fdm_fecha_envio) }}</td>
+              <td><ion-button size="small" fill="clear" [routerLink]="['/farmadoc/historial', m.fdm_id]">Ver detalle</ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+  </ng-container>
+</ion-content>

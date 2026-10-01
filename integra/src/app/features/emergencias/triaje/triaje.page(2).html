@@ -1,0 +1,167 @@
+<ion-content>
+
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Triaje</h1>
+        <p class="page-subtitulo">Clasificación y priorización de pacientes en emergencia</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo triaje
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="resumen-barra">
+      <div class="resumen-item">
+        <span class="resumen-valor danger">{{ enEspera() }}</span>
+        <span class="resumen-label">En espera</span>
+      </div>
+      <div class="resumen-item">
+        <span class="resumen-valor">{{ pacientes.length }}</span>
+        <span class="resumen-label">Total hoy</span>
+      </div>
+    </div>
+
+    <div class="filtros-chips">
+      <ion-chip *ngFor="let e of estados" [color]="filtroEstado===e?'danger':'medium'" [outline]="filtroEstado!==e" (click)="cambiarFiltro(e)">
+        {{ etiquetaEstado(e) }}
+      </ion-chip>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando triaje...</p>
+    </div>
+
+    <ion-list *ngIf="!cargando && filtrados.length>0">
+      <ion-item *ngFor="let p of filtrados" button detail (click)="verDetalle(p)">
+        <div slot="start" class="nivel-badge nivel-{{ p.color }}">{{ p.nivel }}</div>
+        <ion-label>
+          <h2>{{ p.nombre }} <span class="edad-genero">{{ p.edad }}a. · {{ p.genero }}</span></h2>
+          <p>{{ p.motivo }}</p>
+          <p><ion-icon name="time-outline" size="small"></ion-icon> {{ p.horaIngreso }}</p>
+        </ion-label>
+        <ion-badge slot="end" [color]="colorEstado(p.estado)">{{ etiquetaEstado(p.estado) }}</ion-badge>
+      </ion-item>
+    </ion-list>
+
+    <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+      <ion-icon name="checkmark-circle-outline"></ion-icon>
+      <p>Sin pacientes en este estado</p>
+    </div>
+  </ng-container>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="cabecera-volver cabecera-triaje">
+      <div class="nivel-badge nivel-{{ seleccionado.color }} nivel-badge-lg">{{ seleccionado.nivel }}</div>
+      <div>
+        <h2 class="cabecera-nombre">{{ seleccionado.nombre }}</h2>
+        <p class="cabecera-motivo">{{ seleccionado.edad }} años · {{ seleccionado.genero }}</p>
+      </div>
+    </div>
+    <ion-list>
+      <ion-item>
+        <ion-icon name="medical-outline" slot="start" color="danger"></ion-icon>
+        <ion-label><h3>Motivo de consulta</h3><p>{{ seleccionado.motivo }}</p></ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="time-outline" slot="start" color="danger"></ion-icon>
+        <ion-label><p>Ingreso: {{ seleccionado.horaIngreso }}</p></ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="pulse-outline" slot="start" color="danger"></ion-icon>
+        <ion-label><p>Estado: <strong>{{ etiquetaEstado(seleccionado.estado) }}</strong></p></ion-label>
+        <ion-badge slot="end" [color]="colorEstado(seleccionado.estado)">{{ etiquetaEstado(seleccionado.estado) }}</ion-badge>
+      </ion-item>
+    </ion-list>
+
+    <ng-container *ngIf="seleccionado.estado === 'espera'">
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="atender()" [disabled]="atendiendo">
+          <ion-icon name="pulse-outline" slot="start"></ion-icon>Atender
+        </ion-button>
+      </div>
+    </ng-container>
+
+    <ng-container *ngIf="seleccionado.estado === 'espera' || seleccionado.estado === 'en_atencion'">
+      <p class="form-seccion">Mover a Observación</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Cama</ion-label>
+          <ion-input [(ngModel)]="formObservacion.cama" placeholder="Ej. OBS-3"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Médico</ion-label>
+          <ion-input [(ngModel)]="formObservacion.medico" placeholder="Nombre del médico"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="tertiary" (click)="moverAObservacion()" [disabled]="!formObservacion.cama || !formObservacion.medico">
+          <ion-icon name="bed-outline" slot="start"></ion-icon>Mover a Observación
+        </ion-button>
+      </div>
+    </ng-container>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="danger" (click)="volver()">
+        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>Volver al listado
+      </ion-button>
+    </div>
+  </ng-container>
+
+  <!-- NUEVO -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Paciente registrado en triaje</p>
+      <div class="botones-accion">
+        <ion-button expand="block" (click)="volver()">Ver triaje</ion-button>
+      </div>
+    </div>
+    <ng-container *ngIf="!guardado">
+      <p class="form-seccion">Datos del paciente</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre completo *</ion-label>
+          <ion-input [(ngModel)]="form.nombre" placeholder="Nombre del paciente"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">CI *</ion-label>
+          <ion-input [(ngModel)]="form.ci" placeholder="Ej. 4567890"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Edad</ion-label>
+          <ion-input type="number" [(ngModel)]="form.edad" min="0" max="120" placeholder="Años"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Género</ion-label>
+          <ion-select [(ngModel)]="form.genero">
+            <ion-select-option value="M">Masculino</ion-select-option>
+            <ion-select-option value="F">Femenino</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Motivo de consulta *</ion-label>
+          <ion-textarea [(ngModel)]="form.motivo" rows="3" placeholder="Describir el motivo..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nivel de triaje *</ion-label>
+          <ion-select [(ngModel)]="form.nivel" (ngModelChange)="onNivelChange()" interface="action-sheet">
+            <ion-select-option *ngFor="let n of niveles" [value]="n.valor">{{ n.label }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="danger" (click)="guardar()" [disabled]="!form.nombre||!form.ci||!form.motivo||guardando">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>Registrar en triaje
+        </ion-button>
+      </div>
+    </ng-container>
+  </ng-container>
+
+</ion-content>

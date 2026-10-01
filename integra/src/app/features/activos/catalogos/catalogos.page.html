@@ -1,0 +1,39 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Catálogos de activos</h1>
+      <p class="page-subtitulo">Categorías, zonas y áreas</p>
+    </div>
+  </div>
+  <div class="form-panel">
+    <ion-segment [(ngModel)]="tab" (ionChange)="cambiarTab()">
+      <ion-segment-button value="categorias"><ion-label>Categorías</ion-label></ion-segment-button>
+      <ion-segment-button value="zonas"><ion-label>Zonas</ion-label></ion-segment-button>
+      <ion-segment-button value="areas"><ion-label>Áreas</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <app-section-card [titulo]="editandoId ? 'Editar' : 'Agregar a ' + titulos[tab]">
+      <ion-item><ion-label position="stacked">Nombre</ion-label><ion-input [(ngModel)]="form.nombre"></ion-input></ion-item>
+      <ng-container *ngIf="tab === 'areas'">
+        <ion-item><ion-label position="stacked">Ubicación</ion-label><ion-input [(ngModel)]="form.ubicacion"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-input [(ngModel)]="form.observaciones"></ion-input></ion-item>
+      </ng-container>
+      <ion-button (click)="guardar()">Guardar</ion-button>
+      <ion-button *ngIf="editandoId" fill="outline" (click)="cancelar()">Cancelar</ion-button>
+    </app-section-card>
+
+    <app-section-card [titulo]="titulos[tab] + ' (' + items.length + ')'">
+      <app-loading-state *ngIf="cargando" texto="Cargando…"></app-loading-state>
+      <ion-list *ngIf="!cargando">
+        <ion-item *ngFor="let i of items">
+          <ion-label>
+            <h3>{{ i.nombre }}</h3>
+            <p *ngIf="i.ubicacion">{{ i.ubicacion }}</p>
+          </ion-label>
+          <ion-button slot="end" fill="clear" size="small" (click)="editar(i)">Editar</ion-button>
+          <ion-button slot="end" fill="clear" size="small" color="danger" (click)="eliminar(i)">Eliminar</ion-button>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+  </div>
+</ion-content>

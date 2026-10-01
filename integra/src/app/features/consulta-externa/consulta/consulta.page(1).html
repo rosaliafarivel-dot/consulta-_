@@ -1,0 +1,104 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Consulta Médica</h1>
+    <p class="page-subtitulo">{{ paciente ? ('Registro SOAP para ' + paciente.nombreCompleto) : 'Registro SOAP y diagnóstico' }}</p>
+  </div>
+</div>
+
+<div class="voz-alerta" *ngIf="!paciente">
+  <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
+  No hay paciente en atención. La consulta se registrará sin paciente identificado.
+</div>
+
+<div class="voz-alerta" *ngIf="camposFaltantes.length > 0 && !procesandoVoz">
+  <ion-icon name="information-circle-outline" color="warning"></ion-icon>
+  Faltan datos: <strong>{{ camposFaltantes.join(', ') }}</strong>. Puedes seguir dictando.
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando diagnósticos...</p>
+</div>
+
+<ng-container *ngIf="!cargando && !guardado">
+  <div class="form-panel">
+    <app-section-card titulo="Notas SOAP">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">S — Subjetivo (motivo de consulta)</ion-label>
+          <ion-textarea [(ngModel)]="form.subjetivo" rows="3" autoGrow placeholder="Lo que refiere el paciente..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">O — Objetivo (examen físico)</ion-label>
+          <ion-textarea [(ngModel)]="form.objetivo" rows="3" autoGrow placeholder="Hallazgos al examen..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">A — Análisis</ion-label>
+          <ion-textarea [(ngModel)]="form.analisis" rows="3" autoGrow placeholder="Interpretación clínica..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">P — Plan</ion-label>
+          <ion-textarea [(ngModel)]="form.plan" rows="3" autoGrow placeholder="Plan de manejo..."></ion-textarea>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <app-section-card titulo="Diagnóstico CIE-10">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Diagnóstico</ion-label>
+          <ion-select [(ngModel)]="form.diagnosticoId" placeholder="Seleccionar diagnóstico" interface="action-sheet">
+            <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
+              {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label>Tipo de diagnóstico</ion-label>
+          <ion-select [(ngModel)]="form.diagnosticoTipo" interface="popover" slot="end">
+            <ion-select-option value="definitivo">Definitivo</ion-select-option>
+            <ion-select-option value="presuntivo">Presuntivo</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <app-section-card titulo="Indicaciones">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Indicaciones al paciente</ion-label>
+          <ion-textarea [(ngModel)]="form.indicaciones" rows="3" autoGrow placeholder="Cuidados, reposo, dieta..."></ion-textarea>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.subjetivo||!form.diagnosticoId">
+        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar consulta
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<div class="exito-contenedor" *ngIf="guardado">
+  <ion-icon name="checkmark-circle"></ion-icon>
+  <p>Consulta guardada</p>
+  <small *ngIf="form.diagnosticoId">{{ nombreDiagnostico(form.diagnosticoId) }}</small>
+  <div class="botones-accion">
+    <ion-button expand="block" color="primary" (click)="continuarAPrescripcion()">
+      <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Prescripción
+    </ion-button>
+    <ion-button expand="block" fill="outline" (click)="finalizarAtencion()">
+      <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Finalizar atención
+    </ion-button>
+    <ion-button expand="block" fill="clear" (click)="nueva()">Nueva consulta</ion-button>
+  </div>
+</div>
+
+<app-dictado-voz
+  [disabled]="cargando || guardado"
+  [procesando]="procesandoVoz"
+  (transcripcion)="procesarTranscripcion($event)"
+  (error)="onErrorVoz($event)">
+</app-dictado-voz>
+</ion-content>

@@ -1,0 +1,18 @@
+<div class="voz-escuchando" *ngIf="modoVoz === 'escuchando'">
+  <ion-icon name="mic" color="danger" class="pulsando"></ion-icon>
+  Escuchando... haz clic en el micrófono para detener.
+</div>
+
+<ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-voz">
+  <ion-fab-button
+    color="tertiary"
+    [disabled]="disabled || modoVoz === 'procesando'"
+    (click)="activarVoz()"
+    title="{{ modoVoz === 'escuchando' ? 'Detener grabación' : 'Dictar por voz' }}">
+    <ion-icon *ngIf="modoVoz === 'inactivo'" name="mic-outline"></ion-icon>
+    <div class="waveform" *ngIf="modoVoz === 'escuchando'">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <ion-spinner *ngIf="modoVoz === 'procesando'" name="crescent"></ion-spinner>
+  </ion-fab-button>
+</ion-fab>

@@ -1,0 +1,13 @@
+{
+  "detalles": [
+    { "rmd_id": 1,  "rmd_cabecera_id": 1, "rmd_medicamento_id": 1, "rmd_cantidad": 20,  "rmd_lote": "LC2026-001" },
+    { "rmd_id": 2,  "rmd_cabecera_id": 1, "rmd_medicamento_id": 2, "rmd_cantidad": 15,  "rmd_lote": "LC2026-002" },
+    { "rmd_id": 3,  "rmd_cabecera_id": 1, "rmd_medicamento_id": 4, "rmd_cantidad": 8,   "rmd_lote": "LC2026-001" },
+    { "rmd_id": 4,  "rmd_cabecera_id": 2, "rmd_medicamento_id": 3, "rmd_cantidad": 5,   "rmd_lote": "LC2026-001" },
+    { "rmd_id": 5,  "rmd_cabecera_id": 2, "rmd_medicamento_id": 5, "rmd_cantidad": 10,  "rmd_lote": "LC2026-004" },
+    { "rmd_id": 6,  "rmd_cabecera_id": 3, "rmd_medicamento_id": 2, "rmd_cantidad": 12,  "rmd_lote": "LC2024-002" },
+    { "rmd_id": 7,  "rmd_cabecera_id": 3, "rmd_medicamento_id": 6, "rmd_cantidad": 6,   "rmd_lote": "LC2024-004" },
+    { "rmd_id": 8,  "rmd_cabecera_id": 4, "rmd_medicamento_id": 1, "rmd_cantidad": 3,   "rmd_lote": "LC2026-005" },
+    { "rmd_id": 9,  "rmd_cabecera_id": 4, "rmd_medicamento_id": 3, "rmd_cantidad": 2,   "rmd_lote": "LC2026-003" }
+  ]
+}

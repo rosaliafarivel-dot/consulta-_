@@ -1,0 +1,132 @@
+.form-panel {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+
+  @media (min-width: 1024px) {
+    padding-top: var(--space-6);
+  }
+}
+
+.hint-disponibilidad {
+  margin: var(--space-1) 0 0;
+  font-size: 0.8rem;
+  color: var(--ion-color-warning-shade);
+}
+
+.mensaje-no-encontrado {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--ion-color-danger-rgb), .1);
+  color: var(--ion-color-danger);
+
+  ion-icon { font-size: 20px; flex-shrink: 0; }
+  p { margin: 0; font-size: 0.85rem; }
+}
+
+.persona-encontrada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1.5px solid var(--ion-color-primary);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--ion-color-primary-rgb), .06);
+}
+
+.persona-encontrada-info {
+  h3 { margin: 0 0 2px; font-size: 0.95rem; font-weight: 700; }
+  p { margin: 0 0 6px; font-size: 0.82rem; color: var(--app-text-2); }
+}
+
+.selector-dias {
+  width: 100%;
+  padding: var(--space-2) 0;
+}
+
+.dia-chip {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 62px;
+  height: 56px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--app-border);
+  background: transparent;
+  color: var(--app-text-2);
+  cursor: pointer;
+  font-family: inherit;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  &.dia-chip-ocupada {
+    text-decoration: line-through;
+    background: var(--ion-color-light, rgba(0,0,0,.04));
+  }
+
+  &.dia-chip-activo {
+    border-color: var(--ion-color-primary);
+    background: var(--ion-color-primary);
+    color: var(--text-on-brand);
+  }
+}
+
+.dia-chip-dow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+
+.dia-chip-num {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.bloques-dia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) 0;
+}
+
+.bloque-medico {
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-3);
+}
+
+.bloque-medico-nombre {
+  margin: 0 0 2px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--app-text-1);
+}
+
+.bloque-medico-cupos {
+  margin: 0 0 var(--space-2);
+  font-size: 0.75rem;
+  color: var(--app-text-2);
+}
+
+.exito-acciones {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: var(--space-3);
+}

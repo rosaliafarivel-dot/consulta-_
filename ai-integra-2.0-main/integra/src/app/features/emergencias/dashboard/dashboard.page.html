@@ -1,0 +1,81 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Emergencias</h1>
+    <p class="page-subtitulo">Panorama en tiempo real de la sala de urgencias</p>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<ng-container *ngIf="!cargando">
+  <app-stat-row>
+    <app-stat-card [valor]="enEspera" etiqueta="En espera" icono="time-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="enAtencion" etiqueta="En atención" icono="pulse-outline" tono="primary"></app-stat-card>
+    <app-stat-card [valor]="enObservacionActivos.length" etiqueta="En observación" icono="eye-outline" tono="neutral"></app-stat-card>
+    <app-stat-card [valor]="urgentes" etiqueta="Urgentes" icono="alert-circle-outline" tono="danger"></app-stat-card>
+  </app-stat-row>
+
+  <div class="accesos-rapidos">
+    <ion-button fill="outline" size="small" (click)="irA('/emergencias/triaje')">
+      <ion-icon slot="start" name="clipboard-outline"></ion-icon>Triaje
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/emergencias/atencion')">
+      <ion-icon slot="start" name="pulse-outline"></ion-icon>Atención
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/emergencias/observacion')">
+      <ion-icon slot="start" name="eye-outline"></ion-icon>Observación
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/emergencias/recursos')">
+      <ion-icon slot="start" name="medkit-outline"></ion-icon>Recursos
+    </ion-button>
+  </div>
+
+  <div class="alerta-recursos" *ngIf="recursosCriticos.length > 0">
+    <ion-icon name="warning-outline"></ion-icon>
+    <div>
+      <strong>Recursos en nivel crítico:</strong>
+      <span *ngFor="let r of recursosCriticos; let last = last">{{ r.nombre }} ({{ r.disponible }}/{{ r.total }}){{ !last ? ', ' : '' }}</span>
+    </div>
+  </div>
+
+  <div class="detalle-seccion">
+    <h3 class="detalle-seccion-titulo">Sala de espera y atención ({{ worklistTriaje.length }})</h3>
+
+    <div class="paciente-fila" *ngFor="let p of worklistTriaje" (click)="irA('/emergencias/triaje')">
+      <span class="nivel-chip" [ngClass]="'color-' + colorNivel(p.color)">{{ p.nivel }}</span>
+      <div class="paciente-datos">
+        <div class="paciente-top">
+          <span class="paciente-nombre">{{ p.nombre }}</span>
+          <ion-icon *ngIf="p.urgente" name="alert-circle" color="danger" title="Urgente"></ion-icon>
+          <span class="estado-badge" [ngClass]="'estado-' + colorEstado(p.estado)">{{ p.estado === 'espera' ? 'En espera' : 'En atención' }}</span>
+        </div>
+        <p class="paciente-motivo">{{ p.edad }} años · {{ p.motivo }}</p>
+      </div>
+      <span class="paciente-hora">{{ p.horaIngreso }}</span>
+    </div>
+
+    <div class="sin-resultados" *ngIf="worklistTriaje.length === 0">
+      <ion-icon name="checkmark-circle-outline"></ion-icon>
+      <p>Nadie en espera ni en atención en este momento</p>
+    </div>
+  </div>
+
+  <div class="detalle-seccion" *ngIf="enObservacionActivos.length > 0">
+    <h3 class="detalle-seccion-titulo">En observación ({{ enObservacionActivos.length }})</h3>
+    <div class="paciente-fila" *ngFor="let o of enObservacionActivos" (click)="irA('/emergencias/observacion')">
+      <ion-icon name="bed-outline" [color]="colorEstadoObs(o.estado)"></ion-icon>
+      <div class="paciente-datos">
+        <div class="paciente-top">
+          <span class="paciente-nombre">{{ o.nombre }}</span>
+          <span class="estado-badge" [ngClass]="'estado-' + colorEstadoObs(o.estado)">{{ o.estado }}</span>
+        </div>
+        <p class="paciente-motivo">Cama {{ o.cama }} · {{ o.diagnostico }} · {{ o.horasEnObservacion }}h en observación</p>
+      </div>
+      <ion-icon name="chevron-forward"></ion-icon>
+    </div>
+  </div>
+</ng-container>
+</ion-content>

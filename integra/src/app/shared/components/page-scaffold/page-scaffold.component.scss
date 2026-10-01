@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  width: 100%;
+  background: var(--surface-canvas);
+}
+
+.scaffold {
+  width: 100%;
+  padding: var(--space-4);
+  // Room for the floating glass tab bar (phone only) so the last list item
+  // never sits behind it.
+  padding-bottom: calc(var(--space-4) + 76px + var(--safe-bottom));
+  box-sizing: border-box;
+}
+
+.scaffold__inner {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.scaffold__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.scaffold__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.scaffold__title {
+  margin: 0;
+  // iOS "large title" on phone, shrinking to a denser macOS-style section
+  // title on desktop — same content, platform-appropriate scale.
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-tighter);
+  line-height: var(--lh-tight);
+  color: var(--text-primary);
+}
+
+.scaffold__subtitle {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+  line-height: var(--lh-normal);
+}
+
+.scaffold__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scaffold__filtros:empty {
+  display: none;
+}
+
+.scaffold__body {
+  min-width: 0;
+}
+
+// Full-bleed padding on phone
+@media (min-width: 768px) {
+  .scaffold {
+    padding: var(--space-6);
+    padding-bottom: var(--space-6); // no floating tab bar past phone width
+  }
+  .scaffold__title {
+    font-size: var(--fs-h2);
+  }
+}
+
+// Denser macOS-style section title once there's room for a sidebar
+@media (min-width: 1024px) {
+  .scaffold__title {
+    font-size: var(--fs-h3);
+    letter-spacing: var(--ls-tight);
+  }
+}

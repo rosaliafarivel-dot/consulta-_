@@ -1,0 +1,26 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Validar movimientos</h1>
+      <p class="page-subtitulo">Movimientos enviados por las sucursales, pendientes de revisión.</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando">
+    <app-empty-state *ngIf="pendientes.length === 0" icono="checkmark-done-outline" titulo="Todo al día" subtitulo="No hay movimientos esperando validación."></app-empty-state>
+
+    <app-section-card *ngFor="let m of pendientes" [titulo]="(m.fdm_sucursal_nombre || '') + ' · ' + periodo(m.fdm_mes, m.fdm_anio)">
+      <div class="meta">
+        <span>Departamento: {{ m.fdm_departamento_nombre || '—' }}</span>
+        <span>Enviado por {{ m.fdm_creado_por_nombre || '—' }} el {{ fechaCorta(m.fdm_fecha_envio) }}</span>
+      </div>
+      <div class="acciones">
+        <ion-button fill="outline" size="small" [routerLink]="['/farmadoc/historial', m.fdm_id]"><ion-icon name="eye-outline" slot="start"></ion-icon>Revisar</ion-button>
+        <ion-button color="success" size="small" [disabled]="procesando === m.fdm_id" (click)="validar(m)"><ion-icon name="checkmark-outline" slot="start"></ion-icon>Validar</ion-button>
+        <ion-button color="danger" fill="outline" size="small" [disabled]="procesando === m.fdm_id" (click)="rechazar(m)"><ion-icon name="return-down-back-outline" slot="start"></ion-icon>Devolver</ion-button>
+      </div>
+    </app-section-card>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,140 @@
+<app-section-card titulo="Responsable del paciente">
+  <p class="responsable" *ngIf="responsable; else sinResponsable">
+    <strong>{{ responsable.nombre }}</strong>
+    <span class="responsable-parentesco">{{ responsable.parentesco }}</span>
+  </p>
+  <ng-template #sinResponsable>
+    <p class="aviso">Este paciente no tiene un titular registrado en el padrón.</p>
+  </ng-template>
+
+  <div class="rejilla">
+    <app-form-field label="Acompañante en esta consulta"
+      hint="Si no es el responsable registrado">
+      <ion-input type="text" [ngModel]="datos.responsableNombre"
+        (ngModelChange)="actualizar('responsableNombre', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Parentesco del acompañante">
+      <ion-input type="text" [ngModel]="datos.responsableParentesco"
+        (ngModelChange)="actualizar('responsableParentesco', $event)"></ion-input>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Crecimiento">
+  <p class="aviso" *ngIf="!tablas">Cargando las tablas de referencia…</p>
+  <p class="aviso" *ngIf="tablas && !mediciones.length">
+    Todavía no hay mediciones. Registre peso, talla y perímetro cefálico en Signos Vitales.
+  </p>
+
+  <ng-container *ngIf="tablas && mediciones.length">
+    <div class="selector-curva">
+      <button type="button" *ngFor="let c of curvas"
+        [class.activo]="c.clave === curvaActiva"
+        (click)="curvaActiva = c.clave">{{ c.titulo }}</button>
+    </div>
+
+    <div class="grafico-contenedor" *ngIf="curva as c">
+      <app-curva-crecimiento
+        [titulo]="c.titulo"
+        [etiquetaY]="c.etiquetaY"
+        [tabla]="c.tabla"
+        [mediciones]="c.puntos"></app-curva-crecimiento>
+    </div>
+  </ng-container>
+</app-section-card>
+
+<app-section-card titulo="Desarrollo">
+  <div class="rejilla">
+    <app-form-field label="Desarrollo motor">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.desarrolloMotor"
+        (ngModelChange)="actualizar('desarrolloMotor', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Lenguaje">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.desarrolloLenguaje"
+        (ngModelChange)="actualizar('desarrolloLenguaje', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Desarrollo social">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.desarrolloSocial"
+        (ngModelChange)="actualizar('desarrolloSocial', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Desarrollo cognitivo">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.desarrolloCognitivo"
+        (ngModelChange)="actualizar('desarrolloCognitivo', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+  <div class="rejilla rejilla--ancha">
+    <app-form-field label="Hitos alcanzados">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.hitosAlcanzados"
+        (ngModelChange)="actualizar('hitosAlcanzados', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Nutrición">
+  <div class="rejilla">
+    <app-form-field label="Lactancia">
+      <ion-input type="text" placeholder="Materna exclusiva, mixta…" [ngModel]="datos.lactancia"
+        (ngModelChange)="actualizar('lactancia', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Alimentación complementaria">
+      <ion-input type="text" [ngModel]="datos.alimentacionComplementaria"
+        (ngModelChange)="actualizar('alimentacionComplementaria', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Alimentación actual">
+      <ion-input type="text" [ngModel]="datos.alimentacionActual"
+        (ngModelChange)="actualizar('alimentacionActual', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Evaluación nutricional">
+      <ion-input type="text" [ngModel]="datos.evaluacionNutricional"
+        (ngModelChange)="actualizar('evaluacionNutricional', $event)"></ion-input>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Inmunizaciones">
+  <p class="aviso" *ngIf="inmunizaciones === null">
+    No se puede verificar el esquema: el paciente no tiene documento registrado.
+  </p>
+  <p class="aviso" *ngIf="inmunizaciones && !inmunizaciones.length">
+    Sin vacunas registradas para este paciente.
+  </p>
+  <ul class="vacunas" *ngIf="inmunizaciones?.length">
+    <li *ngFor="let i of inmunizaciones">
+      <span class="vacuna-nombre">{{ i.vacuna }}</span>
+      <span class="vacuna-dosis">{{ i.aplicadas }} de {{ i.requeridas }} dosis</span>
+      <app-status-chip
+        [tono]="faltantes(i) === 0 ? 'success' : 'warning'"
+        [texto]="faltantes(i) === 0 ? 'Completa' : faltantes(i) + ' pendiente(s)'"></app-status-chip>
+    </li>
+  </ul>
+</app-section-card>
+
+<app-section-card titulo="Antecedentes perinatales">
+  <div class="rejilla">
+    <app-form-field label="Prematuridad">
+      <ion-select interface="popover" placeholder="No" [ngModel]="datos.prematuridad"
+        (ngModelChange)="actualizar('prematuridad', $event)">
+        <ion-select-option [value]="false">No</ion-select-option>
+        <ion-select-option [value]="true">Sí</ion-select-option>
+      </ion-select>
+    </app-form-field>
+    <app-form-field label="Semanas de gestación al nacer" *ngIf="datos.prematuridad">
+      <ion-input type="number" [ngModel]="datos.semanasGestacionNacer"
+        (ngModelChange)="actualizar('semanasGestacionNacer', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Peso al nacer (kg)">
+      <ion-input type="number" step="0.01" [ngModel]="datos.pesoNacer"
+        (ngModelChange)="actualizar('pesoNacer', $event)"></ion-input>
+    </app-form-field>
+  </div>
+  <div class="rejilla rejilla--ancha">
+    <app-form-field label="Complicaciones neonatales">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.complicacionesNeonatales"
+        (ngModelChange)="actualizar('complicacionesNeonatales', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Hospitalizaciones">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.hospitalizaciones"
+        (ngModelChange)="actualizar('hospitalizaciones', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>

@@ -1,0 +1,69 @@
+<p class="odontograma-ayuda" *ngIf="mostrarAyuda && !soloLectura">
+  Toca una pieza para cambiar su estado de forma cíclica: sano → caries → obturado → ausente → extracción indicada.
+</p>
+
+<div class="odontograma" [class.odontograma--solo-lectura]="soloLectura">
+  <div class="odontograma-arcada odontograma-arcada--superior">
+    <div class="odontograma-cuadrante">
+      <button type="button" class="diente diente--superior"
+        [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+        *ngFor="let p of superiorDerecho"
+        [disabled]="soloLectura"
+        (click)="ciclarPieza(p)"
+        [title]="nombrePieza(p)"
+        [attr.aria-label]="nombrePieza(p) + ': ' + etiquetaEstado[estadoPieza(p)]">
+        <span class="diente-numero">{{ p }}</span>
+      </button>
+    </div>
+    <div class="odontograma-linea-media"></div>
+    <div class="odontograma-cuadrante">
+      <button type="button" class="diente diente--superior"
+        [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+        *ngFor="let p of superiorIzquierdo"
+        [disabled]="soloLectura"
+        (click)="ciclarPieza(p)"
+        [title]="nombrePieza(p)"
+        [attr.aria-label]="nombrePieza(p) + ': ' + etiquetaEstado[estadoPieza(p)]">
+        <span class="diente-numero">{{ p }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="odontograma-etiquetas">
+    <span>Derecha</span>
+    <span class="odontograma-etiquetas-centro">del paciente</span>
+    <span>Izquierda</span>
+  </div>
+
+  <div class="odontograma-arcada odontograma-arcada--inferior">
+    <div class="odontograma-cuadrante">
+      <button type="button" class="diente diente--inferior"
+        [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+        *ngFor="let p of inferiorDerecho"
+        [disabled]="soloLectura"
+        (click)="ciclarPieza(p)"
+        [title]="nombrePieza(p)"
+        [attr.aria-label]="nombrePieza(p) + ': ' + etiquetaEstado[estadoPieza(p)]">
+        <span class="diente-numero">{{ p }}</span>
+      </button>
+    </div>
+    <div class="odontograma-linea-media"></div>
+    <div class="odontograma-cuadrante">
+      <button type="button" class="diente diente--inferior"
+        [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+        *ngFor="let p of inferiorIzquierdo"
+        [disabled]="soloLectura"
+        (click)="ciclarPieza(p)"
+        [title]="nombrePieza(p)"
+        [attr.aria-label]="nombrePieza(p) + ': ' + etiquetaEstado[estadoPieza(p)]">
+        <span class="diente-numero">{{ p }}</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="odontograma-leyenda" *ngIf="mostrarLeyenda">
+  <span class="leyenda-item" *ngFor="let e of estadosDisponibles">
+    <span class="leyenda-punto" [ngClass]="'pieza-' + e"></span>{{ etiquetaEstado[e] }}
+  </span>
+</div>

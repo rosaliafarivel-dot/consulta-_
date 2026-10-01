@@ -1,0 +1,7 @@
+{
+  "ausencias": [
+    { "aus_id": 1, "aus_medico_id": 1, "aus_fecha_desde": "2026-06-18", "aus_fecha_hasta": "2026-06-20", "aus_tipo": "permiso", "aus_motivo": "Vacaciones anuales" },
+    { "aus_id": 2, "aus_medico_id": 2, "aus_fecha_desde": "2026-06-19", "aus_fecha_hasta": "2026-06-19", "aus_tipo": "capacitacion", "aus_motivo": "Congreso médico internacional" },
+    { "aus_id": 3, "aus_medico_id": 3, "aus_fecha_desde": "2026-06-16", "aus_fecha_hasta": "2026-06-16", "aus_tipo": "enfermedad", "aus_motivo": "Consulta médica personal" }
+  ]
+}

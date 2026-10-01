@@ -1,0 +1,48 @@
+{
+  "relaciones_familiares": [
+    {
+      "rlf_id": 1,
+      "rlf_titular_persona_id": 1,
+      "rlf_beneficiario_persona_id": 4,
+      "rlf_parentesco": "CONYUGE",
+      "rlf_fecha_inicio": "2019-03-10",
+      "rlf_fecha_fin": null,
+      "rlf_estado": "VALIDADA",
+      "rlf_documento_respaldo_id": 1,
+      "rlf_observacion": null
+    },
+    {
+      "rlf_id": 2,
+      "rlf_titular_persona_id": 1,
+      "rlf_beneficiario_persona_id": 5,
+      "rlf_parentesco": "HIJO",
+      "rlf_fecha_inicio": "2019-03-10",
+      "rlf_fecha_fin": null,
+      "rlf_estado": "VALIDADA",
+      "rlf_documento_respaldo_id": 2,
+      "rlf_observacion": null
+    },
+    {
+      "rlf_id": 3,
+      "rlf_titular_persona_id": 2,
+      "rlf_beneficiario_persona_id": 6,
+      "rlf_parentesco": "HIJO",
+      "rlf_fecha_inicio": "2020-06-22",
+      "rlf_fecha_fin": null,
+      "rlf_estado": "VALIDADA",
+      "rlf_documento_respaldo_id": 3,
+      "rlf_observacion": null
+    },
+    {
+      "rlf_id": 4,
+      "rlf_titular_persona_id": 1,
+      "rlf_beneficiario_persona_id": 10,
+      "rlf_parentesco": "HIJO",
+      "rlf_fecha_inicio": "2026-08-30",
+      "rlf_fecha_fin": null,
+      "rlf_estado": "PENDIENTE",
+      "rlf_documento_respaldo_id": null,
+      "rlf_observacion": "Recién nacida sin certificado de nacimiento presentado"
+    }
+  ]
+}

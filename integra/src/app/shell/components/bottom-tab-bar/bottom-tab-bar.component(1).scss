@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+// iOS26-style floating glass tab bar — detached from the edges, not a full
+// bleed bar. The active tab gets a tinted glass capsule behind it.
+.tabs {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(var(--space-3) + var(--safe-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 60px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-floating);
+}
+
+.tabs__item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  border-radius: var(--radius-pill);
+  padding: var(--space-1);
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard),
+              background var(--motion-fast) var(--ease-standard),
+              transform var(--motion-fast) var(--ease-spring);
+
+  &:hover { color: var(--text-secondary); }
+  &:active { transform: scale(.90); }
+  &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+}
+
+.tabs__item--activo {
+  color: var(--brand-primary);
+  background: rgba(var(--ion-color-primary-rgb), .14);
+}
+
+.tabs__icono {
+  font-size: 22px;
+}
+
+.tabs__label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

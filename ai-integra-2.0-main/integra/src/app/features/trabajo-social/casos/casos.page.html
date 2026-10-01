@@ -1,0 +1,242 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Trabajo Social</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ casos.length }} caso(s) social(es)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Caso
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-searchbar
+        [(ngModel)]="terminoBusqueda"
+        (ionInput)="filtrar($event)"
+        placeholder="Buscar motivo, trabajador social..."
+        mode="md"
+        [debounce]="250"
+        class="search-input">
+      </ion-searchbar>
+      <ion-select
+        [(ngModel)]="filtroEstado"
+        (ionChange)="cambiarFiltroEstado()"
+        interface="popover"
+        placeholder="Estado"
+        class="filtro-select">
+        <ion-select-option value="todos">Todos</ion-select-option>
+        <ion-select-option value="abierto">Abierto</ion-select-option>
+        <ion-select-option value="en_seguimiento">En seguimiento</ion-select-option>
+        <ion-select-option value="cerrado">Cerrado</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando casos sociales...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-cards">
+        <div class="caso-card" *ngFor="let c of filasFiltradas" (click)="verDetalle(c)">
+          <div class="caso-card-top">
+            <span class="chip-vulnerabilidad">{{ etiquetaVulnerabilidad[c.cst_tipo_vulnerabilidad] }}</span>
+            <span class="estado-badge" [ngClass]="'estado-' + colorEstado(c.cst_estado)">{{ c.cst_estado.replace('_', ' ') }}</span>
+          </div>
+          <p class="caso-motivo">{{ c.cst_motivo }}</p>
+          <div class="caso-card-meta">
+            <span><ion-icon name="person-outline"></ion-icon> {{ c.cst_trabajador_social }}</span>
+            <span><ion-icon name="calendar-outline"></ion-icon> {{ c.cst_fecha_apertura }}</span>
+            <span><ion-icon name="document-text-outline"></ion-icon> {{ c.seguimientos.length }} seguimiento(s)</span>
+            <span><ion-icon name="git-branch-outline"></ion-icon> {{ c.derivaciones.length }} derivación(es)</span>
+          </div>
+        </div>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin casos sociales para los filtros seleccionados</p>
+        </div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ DETALLE ══════════════════ -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionado as c">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="people-circle-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ etiquetaVulnerabilidad[c.cst_tipo_vulnerabilidad] }}</h2>
+        <p>{{ c.cst_motivo }}</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del caso</h3>
+        <ion-list>
+          <ion-item><ion-label>Estado</ion-label>
+            <ion-note slot="end"><span class="estado-badge" [ngClass]="'estado-' + colorEstado(c.cst_estado)">{{ c.cst_estado.replace('_', ' ') }}</span></ion-note>
+          </ion-item>
+          <ion-item><ion-label>Trabajador(a) social</ion-label><ion-note slot="end">{{ c.cst_trabajador_social }}</ion-note></ion-item>
+          <ion-item><ion-label>Fecha de apertura</ion-label><ion-note slot="end">{{ c.cst_fecha_apertura }}</ion-note></ion-item>
+          <ion-item *ngIf="c.cst_fecha_cierre"><ion-label>Fecha de cierre</ion-label><ion-note slot="end">{{ c.cst_fecha_cierre }}</ion-note></ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion" *ngIf="c.cst_valoracion_socioeconomica || c.cst_valoracion_familiar">
+        <h3 class="detalle-seccion-titulo">Valoración</h3>
+        <ion-list>
+          <ion-item *ngIf="c.cst_valoracion_socioeconomica">
+            <ion-label class="ion-text-wrap"><p class="dato-lbl">Socioeconómica</p><h3>{{ c.cst_valoracion_socioeconomica }}</h3></ion-label>
+          </ion-item>
+          <ion-item *ngIf="c.cst_valoracion_familiar">
+            <ion-label class="ion-text-wrap"><p class="dato-lbl">Familiar</p><h3>{{ c.cst_valoracion_familiar }}</h3></ion-label>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Seguimiento</h3>
+        <div class="seguimiento-item" *ngFor="let s of c.seguimientos">
+          <span class="seguimiento-fecha">{{ s.css_fecha }} — {{ s.css_trabajador_social }}</span>
+          <p>{{ s.css_nota }}</p>
+        </div>
+        <p class="sin-resultados" *ngIf="c.seguimientos.length === 0">Sin notas de seguimiento todavía</p>
+
+        <ion-item *ngIf="c.cst_estado !== 'cerrado'">
+          <ion-label position="stacked">Nueva nota de seguimiento</ion-label>
+          <ion-textarea [(ngModel)]="formSeguimiento.nota" placeholder="Describe la evolución del caso, visita realizada, etc."></ion-textarea>
+        </ion-item>
+        <ion-button expand="block" fill="outline" color="primary" *ngIf="c.cst_estado !== 'cerrado'"
+          [disabled]="!formSeguimiento.nota.trim()" (click)="agregarSeguimiento()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar seguimiento
+        </ion-button>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Derivaciones a redes de apoyo</h3>
+        <div class="derivacion-item" *ngFor="let d of c.derivaciones">
+          <div class="derivacion-top">
+            <span class="derivacion-institucion">{{ d.csd_institucion }}</span>
+            <span class="estado-badge" [ngClass]="d.csd_estado === 'atendida' ? 'estado-success' : 'estado-warning'">{{ d.csd_estado }}</span>
+          </div>
+          <p>{{ d.csd_motivo }}</p>
+          <span class="derivacion-fecha">{{ d.csd_fecha }}</span>
+          <ion-button size="small" fill="clear" color="success" *ngIf="d.csd_estado === 'pendiente'" (click)="marcarDerivacionAtendida(d.csd_id)">
+            Marcar como atendida
+          </ion-button>
+        </div>
+        <p class="sin-resultados" *ngIf="c.derivaciones.length === 0">Sin derivaciones registradas</p>
+
+        <ng-container *ngIf="c.cst_estado !== 'cerrado'">
+          <ion-item>
+            <ion-label position="stacked">Institución / red de apoyo</ion-label>
+            <ion-input [(ngModel)]="formDerivacion.institucion" placeholder="Ej. SLIM, Defensoría de la Niñez"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Motivo de la derivación</ion-label>
+            <ion-input [(ngModel)]="formDerivacion.motivo"></ion-input>
+          </ion-item>
+          <ion-button expand="block" fill="outline" color="tertiary"
+            [disabled]="!formDerivacion.institucion.trim() || !formDerivacion.motivo.trim()" (click)="crearDerivacion()">
+            <ion-icon slot="start" name="git-branch-outline"></ion-icon>Registrar derivación
+          </ion-button>
+        </ng-container>
+      </div>
+
+      <div class="detalle-seccion">
+        <div class="botones-accion">
+          <ion-button expand="block" color="success" *ngIf="c.cst_estado !== 'cerrado'" (click)="cerrarCaso()">
+            <ion-icon slot="start" name="checkmark-done-outline"></ion-icon>Cerrar caso
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="warning" *ngIf="c.cst_estado === 'cerrado'" (click)="reabrirCaso()">
+            <ion-icon slot="start" name="refresh-outline"></ion-icon>Reabrir caso
+          </ion-button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="people-circle-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo Caso Social</h2>
+        <p>Valoración inicial y datos del paciente</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Paciente / asegurado</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI del asegurado *</ion-label>
+            <ion-input [(ngModel)]="ciPaciente" (ionBlur)="buscarPaciente()" placeholder="CI del paciente"></ion-input>
+          </ion-item>
+        </ion-list>
+        <p class="titular-encontrado" *ngIf="pacienteEncontrado">Paciente: {{ pacienteEncontrado.nombreCompleto }}</p>
+        <p class="titular-no-encontrado" *ngIf="ciPaciente && !pacienteEncontrado">No se encontró ninguna persona con ese CI</p>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del caso</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Tipo de vulnerabilidad *</ion-label>
+            <ion-select [(ngModel)]="form.cst_tipo_vulnerabilidad" interface="action-sheet">
+              <ion-select-option value="abandono">Abandono</ion-select-option>
+              <ion-select-option value="violencia_intrafamiliar">Violencia intrafamiliar</ion-select-option>
+              <ion-select-option value="discapacidad">Discapacidad</ion-select-option>
+              <ion-select-option value="pobreza_extrema">Pobreza extrema</ion-select-option>
+              <ion-select-option value="adulto_mayor">Adulto mayor en riesgo</ion-select-option>
+              <ion-select-option value="otro">Otro</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Motivo *</ion-label>
+            <ion-textarea [(ngModel)]="form.cst_motivo" placeholder="Describe el motivo de apertura del caso"></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Valoración socioeconómica</ion-label>
+            <ion-textarea [(ngModel)]="form.cst_valoracion_socioeconomica"></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Valoración familiar</ion-label>
+            <ion-textarea [(ngModel)]="form.cst_valoracion_familiar"></ion-textarea>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando || !pacienteEncontrado || !form.cst_motivo.trim()">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Caso
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

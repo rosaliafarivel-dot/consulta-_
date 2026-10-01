@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+.stat-fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+// Asegura que las tarjetas proyectadas ocupen su celda completa.
+.stat-fila ::ng-deep app-stat-card {
+  display: block;
+}

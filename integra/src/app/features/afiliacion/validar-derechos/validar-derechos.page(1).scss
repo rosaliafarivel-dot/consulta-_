@@ -1,0 +1,76 @@
+.tarjeta-consulta {
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+  margin: 0 var(--space-4);
+
+  @media (min-width: 768px) {
+    margin: 0 auto;
+    max-width: 600px;
+  }
+}
+
+.lista-derechos {
+  margin-top: var(--space-4);
+}
+
+.tc-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) 0;
+
+  ion-icon { font-size: 22px; color: var(--brand-primary); }
+  h3 { margin: 0; font-size: var(--fs-body); font-weight: var(--fw-semibold); color: var(--text-primary); }
+}
+
+.tc-cuerpo {
+  padding: var(--space-2) 0;
+
+  ion-item {
+    --border-color: transparent;
+    --padding-start: var(--space-4);
+    --inner-padding-end: var(--space-4);
+  }
+}
+
+.tc-acciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+
+  ion-button {
+    --border-radius: var(--radius-md);
+    height: 48px;
+    font-size: var(--fs-body);
+    font-weight: var(--fw-semibold);
+  }
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+  }
+}
+
+.resultado-valido, .resultado-invalido {
+  margin: var(--space-4);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+
+  @media (min-width: 1024px) {
+    max-width: 600px;
+    margin: var(--space-4) auto;
+  }
+
+  h3 { margin: var(--space-2) 0 var(--space-1); font-size: var(--fs-h4); font-weight: var(--fw-bold); }
+  p.resultado-msg { color: var(--text-secondary); font-size: var(--fs-body); margin: 0; }
+}
+.resultado-valido { background: rgba(var(--ion-color-success-rgb), .08); border: 1px solid rgba(var(--ion-color-success-rgb), .3); h3 { color: var(--ion-color-success); } }
+.resultado-invalido { background: rgba(var(--ion-color-danger-rgb), .08); border: 1px solid rgba(var(--ion-color-danger-rgb), .3); h3 { color: var(--ion-color-danger); } }
+.resultado-icono-ok ion-icon { font-size: 52px; color: var(--ion-color-success); }
+.resultado-icono-err ion-icon { font-size: 52px; color: var(--ion-color-danger); }

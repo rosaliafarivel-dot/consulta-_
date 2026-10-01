@@ -1,0 +1,135 @@
+<ion-content>
+<div class="worklist-cabecera">
+  <div class="wc-titulo">
+    <ion-icon name="today-outline"></ion-icon>
+    <div>
+      <h1>Agenda de la jornada</h1>
+      <p *ngIf="jornada">{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
+    </div>
+  </div>
+  <div class="wc-contadores">
+    <div class="wc-stat">
+      <span class="wc-num">{{ totalPendientes }}</span>
+      <span class="wc-lbl">En espera</span>
+    </div>
+    <div class="wc-stat">
+      <span class="wc-num">{{ total }}</span>
+      <span class="wc-lbl">Total</span>
+    </div>
+  </div>
+</div>
+
+<app-stat-row *ngIf="indicadoresDia">
+  <app-stat-card [valor]="indicadoresDia.citasAtendidas" etiqueta="Atendidas hoy" icono="checkmark-done-outline" tono="success"></app-stat-card>
+  <app-stat-card [valor]="indicadoresDia.inasistencias" etiqueta="Inasistencias hoy" icono="close-circle-outline" tono="danger"></app-stat-card>
+  <app-stat-card [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'" etiqueta="Ocupación de la jornada" icono="speedometer-outline" tono="primary"></app-stat-card>
+</app-stat-row>
+
+<ion-segment [(ngModel)]="filtro" mode="md">
+  <ion-segment-button value="pendientes">
+    <ion-label>En espera ({{ totalPendientes }})</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="todas">
+    <ion-label>Todas ({{ total }})</ion-label>
+  </ion-segment-button>
+</ion-segment>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner>
+  <p>Cargando agenda…</p>
+</div>
+
+<div class="sin-resultados" *ngIf="!cargando && filasFiltradas.length === 0">
+  <ion-icon name="calendar-clear-outline"></ion-icon>
+  <p>Sin pacientes en esta vista</p>
+  <p class="sin-subtitulo">No hay reservas que coincidan con el filtro seleccionado</p>
+</div>
+
+<div class="worklist vista-mobile" *ngIf="!cargando && filasFiltradas.length > 0">
+  <div class="wl-fila" *ngFor="let f of filasFiltradas" (click)="atender(f)">
+    <div class="wl-hora">
+      <ion-icon name="time-outline"></ion-icon>
+      <span>{{ f.hora }}</span>
+    </div>
+    <div class="wl-avatar" [class.femenino]="f.genero === 'F'">
+      <ion-icon [name]="f.genero === 'F' ? 'woman' : 'man'"></ion-icon>
+    </div>
+    <div class="wl-datos">
+      <div class="wl-nombre-linea">
+        <span class="wl-nombre">{{ f.nombre }}</span>
+        <ion-badge [color]="colorEstado(f.estado)">
+          <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
+          {{ textoEstado(f.estado) }}
+        </ion-badge>
+      </div>
+      <div class="wl-meta">
+        <span *ngIf="f.edad !== null">{{ f.edad }} años</span>
+        <span class="wl-sep" *ngIf="f.edad !== null">·</span>
+        <span class="wl-esp">{{ f.especialidad }}</span>
+        <span class="wl-sep">·</span>
+        <span>{{ f.medico }}</span>
+      </div>
+      <p class="wl-motivo" *ngIf="f.motivo">
+        <ion-icon name="document-text-outline"></ion-icon>{{ f.motivo }}
+      </p>
+    </div>
+    <ion-button
+      *ngIf="puedeMarcarInasistencia(f.estado)"
+      fill="clear"
+      color="medium"
+      class="wl-accion"
+      (click)="marcarInasistencia(f); $event.stopPropagation()">
+      No asistió
+    </ion-button>
+    <ion-button fill="clear" class="wl-accion" (click)="atender(f); $event.stopPropagation()">
+      Atender
+      <ion-icon name="arrow-forward" slot="end"></ion-icon>
+    </ion-button>
+  </div>
+</div>
+
+<div class="vista-table" *ngIf="!cargando && filasFiltradas.length > 0">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Hora</th>
+        <th>Paciente</th>
+        <th>Edad</th>
+        <th>Especialidad</th>
+        <th>Médico</th>
+        <th>Estado</th>
+        <th class="th-acciones">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let f of filasFiltradas" (click)="atender(f)">
+        <td><span class="td-principal">{{ f.hora }}</span></td>
+        <td class="td-paciente">
+          <div class="td-icono"><ion-icon [name]="f.genero === 'F' ? 'woman' : 'man'"></ion-icon></div>
+          <div><span class="td-principal">{{ f.nombre }}</span></div>
+        </td>
+        <td><span class="td-secondary">{{ f.edad !== null ? f.edad + ' años' : '—' }}</span></td>
+        <td><span class="td-secondary">{{ f.especialidad }}</span></td>
+        <td><span class="td-secondary">{{ f.medico }}</span></td>
+        <td>
+          <ion-badge [color]="colorEstado(f.estado)">
+            <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
+            {{ textoEstado(f.estado) }}
+          </ion-badge>
+        </td>
+        <td class="td-acciones">
+          <ion-button
+            *ngIf="puedeMarcarInasistencia(f.estado)"
+            fill="clear"
+            size="small"
+            color="medium"
+            (click)="marcarInasistencia(f); $event.stopPropagation()">
+            No asistió
+          </ion-button>
+          <ion-icon name="arrow-forward"></ion-icon>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</ion-content>

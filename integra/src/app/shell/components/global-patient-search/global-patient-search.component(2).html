@@ -1,0 +1,38 @@
+<div class="buscar" role="search">
+  <div class="buscar__campo">
+    <ion-icon class="buscar__lupa" name="search-outline" aria-hidden="true"></ion-icon>
+    <input
+      #entrada
+      type="search"
+      class="buscar__input"
+      autocomplete="off"
+      aria-label="Buscar paciente por CI o nombre"
+      placeholder="Buscar por CI"
+      [value]="consulta()"
+      (input)="alEscribir(entrada.value)"
+      (focus)="alEnfocar()"
+      (blur)="cerrarDiferido()"
+      (keydown.enter)="alEnter()" />
+  </div>
+
+  <ul
+    class="buscar__resultados"
+    *ngIf="abierto() && resultados().length"
+    role="listbox"
+    aria-label="Resultados de pacientes">
+    <li
+      *ngFor="let a of resultados()"
+      class="buscar__opcion"
+      role="option"
+      (mousedown)="seleccionar(a)">
+      <span class="buscar__nombre">{{ nombreDe(a) }}</span>
+      <span class="buscar__ci">CI {{ a.sgr_ci }}</span>
+    </li>
+  </ul>
+
+  <div
+    class="buscar__vacio"
+    *ngIf="abierto() && !resultados().length && consulta().length >= 2">
+    Sin coincidencias
+  </div>
+</div>

@@ -1,0 +1,251 @@
+<app-section-card titulo="Antecedentes ginecológicos">
+  <div class="ficha-gin-campos">
+    <app-form-field label="Edad de menarquia" hint="Años cumplidos a la primera menstruación">
+      <ion-input
+        type="number"
+        inputmode="numeric"
+        min="5"
+        max="25"
+        placeholder="Ej. 12"
+        [disabled]="soloLectura"
+        [ngModel]="datos.menarquiaEdad"
+        (ngModelChange)="editarNumero('menarquiaEdad', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="FUM" hint="Fecha de la última menstruación">
+      <ion-input
+        type="date"
+        [disabled]="soloLectura"
+        [ngModel]="datos.fum"
+        (ngModelChange)="editarTexto('fum', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Duración del ciclo (días)" hint="Días de sangrado">
+      <ion-input
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max="15"
+        placeholder="Ej. 5"
+        [disabled]="soloLectura"
+        [ngModel]="datos.cicloDuracionDias"
+        (ngModelChange)="editarNumero('cicloDuracionDias', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Frecuencia del ciclo (días)" hint="Entre el inicio de una y otra">
+      <ion-input
+        type="number"
+        inputmode="numeric"
+        min="15"
+        max="90"
+        placeholder="Ej. 28"
+        [disabled]="soloLectura"
+        [ngModel]="datos.cicloFrecuenciaDias"
+        (ngModelChange)="editarNumero('cicloFrecuenciaDias', $event)"></ion-input>
+    </app-form-field>
+
+    <div class="ficha-gin-interruptor">
+      <ion-toggle
+        labelPlacement="end"
+        [disabled]="soloLectura"
+        [ngModel]="datos.cicloRegular"
+        (ngModelChange)="editarBooleano('cicloRegular', $event)">Ciclo regular</ion-toggle>
+    </div>
+
+    <div class="ficha-gin-interruptor">
+      <ion-toggle
+        labelPlacement="end"
+        [disabled]="soloLectura"
+        [ngModel]="datos.menopausia"
+        (ngModelChange)="editarMenopausia($event)">Menopausia</ion-toggle>
+    </div>
+
+    <app-form-field label="Edad de menopausia" *ngIf="datos.menopausia">
+      <ion-input
+        type="number"
+        inputmode="numeric"
+        min="25"
+        max="70"
+        placeholder="Ej. 49"
+        [disabled]="soloLectura"
+        [ngModel]="datos.edadMenopausia"
+        (ngModelChange)="editarNumero('edadMenopausia', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Características del sangrado">
+      <ion-input
+        type="text"
+        placeholder="Escaso / moderado / abundante, coágulos…"
+        [disabled]="soloLectura"
+        [ngModel]="datos.caracteristicasSangrado"
+        (ngModelChange)="editarTexto('caracteristicasSangrado', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Dismenorrea">
+      <ion-input
+        type="text"
+        placeholder="Ausente / leve / moderada / severa"
+        [disabled]="soloLectura"
+        [ngModel]="datos.dismenorrea"
+        (ngModelChange)="editarTexto('dismenorrea', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Método anticonceptivo">
+      <ion-input
+        type="text"
+        placeholder="Ninguno, DIU, oral, inyectable…"
+        [disabled]="soloLectura"
+        [ngModel]="datos.metodoAnticonceptivo"
+        (ngModelChange)="editarTexto('metodoAnticonceptivo', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field class="campo-ancho" label="Antecedentes ginecológicos">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="2"
+        placeholder="Cirugías, miomas, quistes, patología cervical…"
+        [disabled]="soloLectura"
+        [ngModel]="datos.antecedentesGinecologicos"
+        (ngModelChange)="editarTexto('antecedentesGinecologicos', $event)"></ion-textarea>
+    </app-form-field>
+
+    <app-form-field class="campo-ancho" label="Antecedentes de ITS">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="2"
+        placeholder="Infecciones de transmisión sexual previas y tratamiento"
+        [disabled]="soloLectura"
+        [ngModel]="datos.antecedentesIts"
+        (ngModelChange)="editarTexto('antecedentesIts', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Examen ginecológico">
+  <div class="ficha-gin-campos">
+    <app-form-field label="Inspección genital">
+      <ion-input
+        type="text"
+        [disabled]="soloLectura"
+        [ngModel]="datos.inspeccionGenital"
+        (ngModelChange)="editarTexto('inspeccionGenital', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Especuloscopía">
+      <ion-input
+        type="text"
+        [disabled]="soloLectura"
+        [ngModel]="datos.especuloscopia"
+        (ngModelChange)="editarTexto('especuloscopia', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Cuello uterino">
+      <ion-input
+        type="text"
+        [disabled]="soloLectura"
+        [ngModel]="datos.cuelloUterino"
+        (ngModelChange)="editarTexto('cuelloUterino', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Flujo vaginal">
+      <ion-input
+        type="text"
+        placeholder="Aspecto, color, olor"
+        [disabled]="soloLectura"
+        [ngModel]="datos.flujoVaginal"
+        (ngModelChange)="editarTexto('flujoVaginal', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Tacto vaginal">
+      <ion-input
+        type="text"
+        [disabled]="soloLectura"
+        [ngModel]="datos.tactoVaginal"
+        (ngModelChange)="editarTexto('tactoVaginal', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Útero y anexos">
+      <ion-input
+        type="text"
+        placeholder="Tamaño, movilidad, dolor a la movilización"
+        [disabled]="soloLectura"
+        [ngModel]="datos.uteroAnexos"
+        (ngModelChange)="editarTexto('uteroAnexos', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field class="campo-ancho" label="Hallazgos">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="3"
+        placeholder="Resumen del examen y hallazgos relevantes"
+        [disabled]="soloLectura"
+        [ngModel]="datos.hallazgos"
+        (ngModelChange)="editarTexto('hallazgos', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Tamizajes y procedimientos">
+  <div class="ficha-gin-campos">
+    <app-form-field label="PAP — fecha">
+      <ion-input
+        type="date"
+        [disabled]="soloLectura"
+        [ngModel]="datos.papFecha"
+        (ngModelChange)="editarTexto('papFecha', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="PAP — resultado">
+      <ion-input
+        type="text"
+        placeholder="Ej. NILM"
+        [disabled]="soloLectura"
+        [ngModel]="datos.papResultado"
+        (ngModelChange)="editarTexto('papResultado', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="HPV — fecha">
+      <ion-input
+        type="date"
+        [disabled]="soloLectura"
+        [ngModel]="datos.hpvFecha"
+        (ngModelChange)="editarTexto('hpvFecha', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="HPV — resultado">
+      <ion-input
+        type="text"
+        placeholder="Negativo / positivo (genotipo)"
+        [disabled]="soloLectura"
+        [ngModel]="datos.hpvResultado"
+        (ngModelChange)="editarTexto('hpvResultado', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Mamografía — fecha">
+      <ion-input
+        type="date"
+        [disabled]="soloLectura"
+        [ngModel]="datos.mamografiaFecha"
+        (ngModelChange)="editarTexto('mamografiaFecha', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field label="Mamografía — resultado">
+      <ion-input
+        type="text"
+        placeholder="Ej. BI-RADS 1"
+        [disabled]="soloLectura"
+        [ngModel]="datos.mamografiaResultado"
+        (ngModelChange)="editarTexto('mamografiaResultado', $event)"></ion-input>
+    </app-form-field>
+
+    <app-form-field class="campo-ancho" label="Procedimientos">
+      <ion-textarea
+        [autoGrow]="true"
+        rows="2"
+        placeholder="Colposcopía, biopsia, colocación de DIU, crioterapia…"
+        [disabled]="soloLectura"
+        [ngModel]="datos.procedimientos"
+        (ngModelChange)="editarTexto('procedimientos', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>

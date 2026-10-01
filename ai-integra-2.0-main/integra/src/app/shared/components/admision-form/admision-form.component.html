@@ -1,0 +1,83 @@
+<div class="cargando-contenedor" *ngIf="buscando && !paciente">
+  <ion-spinner name="crescent"></ion-spinner><p>Buscando paciente...</p>
+</div>
+
+<ng-container *ngIf="!buscando || paciente">
+  <div class="form-panel" *ngIf="!paciente && !yaAdmitido">
+    <app-section-card titulo="Buscar paciente">
+      <ion-list>
+        <ion-item>
+          <ion-icon name="card-outline" slot="start" color="primary"></ion-icon>
+          <ion-label position="stacked">Cédula de Identidad</ion-label>
+          <ion-input type="text" [(ngModel)]="ci" placeholder="Ej. 1234567" (keyup.enter)="buscar()"></ion-input>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="buscar()" [disabled]="buscando || !ci.trim()">
+        <ion-spinner name="crescent" *ngIf="buscando" class="spinner-inline"></ion-spinner>
+        <ion-icon slot="start" name="search-outline" *ngIf="!buscando"></ion-icon>
+        {{ buscando ? 'Buscando...' : 'Buscar paciente' }}
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="sin-resultados" *ngIf="noEncontrado && !paciente">
+    <ion-icon name="person-outline"></ion-icon>
+    <p>No se encontró ninguna persona con CI "{{ ci }}"</p>
+    <p class="sin-subtitulo">Verifique el número o registre a la persona en el padrón</p>
+    <div class="botones-accion">
+      <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
+      </ion-button>
+    </div>
+  </div>
+
+  <ng-container *ngIf="paciente && !yaAdmitido">
+    <div class="detalle-header">
+      <div class="detalle-header-icono">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ paciente.nombreCompleto }}</h2>
+        <p>
+          {{ paciente.edad }} años · {{ paciente.sexo === 'M' ? 'Masculino' : 'Femenino' }}
+          <span *ngIf="paciente.grupoSanguineo"> · GS: {{ paciente.grupoSanguineo }}</span>
+        </p>
+        <ion-badge [color]="colorDerechos(paciente)">
+          {{ paciente.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos vigentes' }}
+        </ion-badge>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <app-section-card titulo="Datos del paciente">
+        <div class="detalle-info-row"><span class="detalle-info-label">Derechos</span><span class="detalle-info-valor">{{ paciente.derechos.motivo }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Rol</span><span class="detalle-info-valor">{{ rolLegible(paciente) }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Edad</span><span class="detalle-info-valor">{{ paciente.edad }} años</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Sexo</span><span class="detalle-info-valor">{{ paciente.sexo === 'M' ? 'Masculino' : 'Femenino' }}</span></div>
+      </app-section-card>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" [disabled]="!paciente.derechos.vigente" (click)="admitir()">
+          <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>{{ textoBotonAdmitir }}
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <div class="exito-contenedor" *ngIf="yaAdmitido && paciente">
+    <ion-icon name="checkmark-circle"></ion-icon>
+    <p>Paciente admitido</p>
+    <small>{{ paciente.nombreCompleto }}</small>
+    <div class="botones-accion">
+      <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva admisión
+      </ion-button>
+    </div>
+  </div>
+</ng-container>

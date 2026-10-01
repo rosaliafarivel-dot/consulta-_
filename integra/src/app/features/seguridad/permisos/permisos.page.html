@@ -1,0 +1,70 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Permisos por rol</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div *ngIf="cargando" class="cargando-contenedor">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando permisos...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+
+    <!-- Mobile: cards -->
+    <div class="permisos-cards">
+      <div class="permiso-card" *ngFor="let fila of filas">
+        <div class="permiso-card-header">
+          <div class="permiso-card-icono" [style.background]="fila.modulo.mdl_color + '18'">
+            <ion-icon [name]="fila.modulo.mdl_icono" [style.color]="fila.modulo.mdl_color"></ion-icon>
+          </div>
+          <span class="permiso-card-nombre">{{ fila.modulo.mdl_nombre }}</span>
+        </div>
+        <div class="permiso-card-roles">
+          <span
+            class="permiso-chip"
+            *ngFor="let rol of roles; let i = index"
+            [class.permiso-chip--activo]="fila.accesos[i]"
+            [class.permiso-chip--inactivo]="!fila.accesos[i]"
+            (click)="alternar(fila.modulo.mdl_id, rol.rls_id)">
+            <ion-icon
+              [name]="fila.accesos[i] ? 'checkmark-circle' : 'close-circle'"
+              [style.color]="fila.accesos[i] ? 'var(--status-success)' : 'var(--text-tertiary)'">
+            </ion-icon>
+            <span>{{ rol.rls_nombre }}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desktop: tabla -->
+    <div class="permisos-tabla-wrapper">
+      <table class="permisos-tabla">
+        <thead>
+          <tr>
+            <th class="col-modulo">Módulo</th>
+            <th *ngFor="let rol of roles" class="col-rol">
+              <span>{{ rol.rls_nombre }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let fila of filas">
+            <td class="col-modulo">
+              <ion-icon [name]="fila.modulo.mdl_icono" [style.color]="fila.modulo.mdl_color"></ion-icon>
+              {{ fila.modulo.mdl_nombre }}
+            </td>
+            <td *ngFor="let tiene of fila.accesos; let i = index" class="col-acceso">
+              <ion-checkbox
+                [checked]="tiene"
+                (ionChange)="alternar(fila.modulo.mdl_id, roles[i].rls_id)">
+              </ion-checkbox>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </ng-container>
+</ion-content>

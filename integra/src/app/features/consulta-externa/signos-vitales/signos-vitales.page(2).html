@@ -1,0 +1,128 @@
+<ion-content>
+
+<div class="voz-alerta" *ngIf="!paciente">
+  <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
+  No hay paciente en atención. Los datos se registrarán sin paciente identificado.
+</div>
+
+<div class="voz-alerta" *ngIf="camposFaltantes.length > 0 && modoVoz === 'inactivo'">
+  <ion-icon name="information-circle-outline" color="warning"></ion-icon>
+  Faltan datos: <strong>{{ camposFaltantes.join(', ') }}</strong>. Puedes seguir dictando.
+</div>
+
+<div class="voz-escuchando" *ngIf="modoVoz === 'escuchando'">
+  <ion-icon name="mic" color="danger" class="pulsando"></ion-icon>
+  Escuchando... haz clic en el micrófono para detener.
+</div>
+
+<app-page-scaffold
+  titulo="Signos vitales"
+  [subtitulo]="paciente ? ('Registrando para ' + paciente.nombreCompleto) : 'Registre las mediciones del paciente en contexto'">
+
+  <ng-container *ngIf="!guardado; else exito">
+    <form [formGroup]="form">
+
+      <app-section-card titulo="Antropometría">
+        <app-form-field label="Peso (kg)" [control]="form.controls['peso']" hint="0.5 – 400 kg">
+          <ion-input type="number" inputmode="decimal" step="0.1" formControlName="peso" placeholder="Ej: 70.5"></ion-input>
+        </app-form-field>
+
+        <app-form-field label="Talla (cm)" [control]="form.controls['talla']" hint="20 – 250 cm">
+          <ion-input type="number" inputmode="numeric" formControlName="talla" placeholder="Ej: 170"></ion-input>
+        </app-form-field>
+
+        <div class="imc-fila" *ngIf="imc">
+          <ion-icon name="body-outline" aria-hidden="true"></ion-icon>
+          <span>IMC <strong class="num-tabular">{{ imc }}</strong></span>
+          <app-status-chip [tono]="clasificacionImc().tono" [texto]="clasificacionImc().texto"></app-status-chip>
+        </div>
+      </app-section-card>
+
+      <app-section-card titulo="Signos vitales">
+        <app-form-field label="Temperatura (°C)" [control]="form.controls['temperatura']" hint="Normal 36 – 37.5 °C">
+          <ion-input type="number" inputmode="decimal" step="0.1" formControlName="temperatura" placeholder="Ej: 36.5"></ion-input>
+        </app-form-field>
+        <div class="sev-fila" *ngIf="severidad('temp', form.value.temperatura) as t">
+          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+        </div>
+
+        <app-form-field label="Presión arterial" [control]="form.controls['presionArterial']" hint="Formato sistólica/diastólica, ej. 120/80">
+          <ion-input type="text" inputmode="numeric" appMask="bp" formControlName="presionArterial" placeholder="120/80"></ion-input>
+        </app-form-field>
+        <div class="sev-fila" *ngIf="severidadPA() as t">
+          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+        </div>
+
+        <app-form-field label="Saturación O₂ (%)" [control]="form.controls['saturacion']" hint="Normal ≥ 95 %">
+          <ion-input type="number" inputmode="numeric" formControlName="saturacion" placeholder="Ej: 98"></ion-input>
+        </app-form-field>
+        <div class="sev-fila" *ngIf="severidad('sato2', form.value.saturacion) as t">
+          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+        </div>
+
+        <app-form-field label="Frecuencia cardíaca (lpm)" [control]="form.controls['frecuenciaCardiaca']" hint="Normal 60 – 100 lpm">
+          <ion-input type="number" inputmode="numeric" formControlName="frecuenciaCardiaca" placeholder="Ej: 72"></ion-input>
+        </app-form-field>
+        <div class="sev-fila" *ngIf="severidad('fc', form.value.frecuenciaCardiaca) as t">
+          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+        </div>
+
+        <app-form-field label="Frecuencia respiratoria (rpm)" [control]="form.controls['frecuenciaRespiratoria']" hint="Normal 12 – 20 rpm">
+          <ion-input type="number" inputmode="numeric" formControlName="frecuenciaRespiratoria" placeholder="Ej: 16"></ion-input>
+        </app-form-field>
+        <div class="sev-fila" *ngIf="severidad('fr', form.value.frecuenciaRespiratoria) as t">
+          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+        </div>
+      </app-section-card>
+
+      <div class="botones-accion">
+        <ion-button expand="block" (click)="guardar()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar signos vitales
+        </ion-button>
+        <ion-button expand="block" fill="clear" (click)="nuevo()">Limpiar</ion-button>
+      </div>
+
+    </form>
+  </ng-container>
+
+  <ng-template #exito>
+    <app-success-inline
+      titulo="Signos registrados"
+      subtitulo="Las mediciones se guardaron para el paciente en contexto.">
+      <app-stat-row>
+        <app-stat-card *ngIf="form.value.peso" [valor]="form.value.peso" etiqueta="Peso (kg)" icono="scale-outline"></app-stat-card>
+        <app-stat-card *ngIf="imc" [valor]="imc" etiqueta="IMC" [tono]="clasificacionImc().tono === 'neutral' ? 'primary' : clasificacionImc().tono" icono="body-outline"></app-stat-card>
+        <app-stat-card *ngIf="form.value.temperatura" [valor]="form.value.temperatura + '°'" etiqueta="Temperatura" [tono]="severidad('temp', form.value.temperatura) === 'success' ? 'success' : (severidad('temp', form.value.temperatura) || 'primary')" icono="thermometer-outline"></app-stat-card>
+        <app-stat-card *ngIf="form.value.presionArterial" [valor]="form.value.presionArterial" etiqueta="Presión arterial" [tono]="severidadPA() || 'primary'" icono="pulse-outline"></app-stat-card>
+        <app-stat-card *ngIf="form.value.saturacion" [valor]="form.value.saturacion + '%'" etiqueta="SatO₂" [tono]="severidad('sato2', form.value.saturacion) || 'primary'" icono="water-outline"></app-stat-card>
+        <app-stat-card *ngIf="form.value.frecuenciaCardiaca" [valor]="form.value.frecuenciaCardiaca" etiqueta="FC (lpm)" [tono]="severidad('fc', form.value.frecuenciaCardiaca) || 'primary'" icono="heart-outline"></app-stat-card>
+        <app-stat-card *ngIf="form.value.frecuenciaRespiratoria" [valor]="form.value.frecuenciaRespiratoria" etiqueta="FR (rpm)" [tono]="severidad('fr', form.value.frecuenciaRespiratoria) || 'primary'" icono="fitness-outline"></app-stat-card>
+      </app-stat-row>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="continuarAConsulta()">
+          <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Consulta
+        </ion-button>
+        <ion-button expand="block" fill="outline" (click)="nuevo()">
+          <ion-icon name="add-outline" slot="start"></ion-icon>Nuevo registro
+        </ion-button>
+      </div>
+    </app-success-inline>
+  </ng-template>
+
+</app-page-scaffold>
+
+<ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-voz">
+  <ion-fab-button
+    color="tertiary"
+    [disabled]="modoVoz === 'procesando' || guardado"
+    (click)="activarVoz()"
+    title="{{ modoVoz === 'escuchando' ? 'Detener grabación' : 'Dictar por voz' }}">
+    <ion-icon *ngIf="modoVoz === 'inactivo'" name="mic-outline"></ion-icon>
+    <div class="waveform" *ngIf="modoVoz === 'escuchando'">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <ion-spinner *ngIf="modoVoz === 'procesando'" name="crescent"></ion-spinner>
+  </ion-fab-button>
+</ion-fab>
+</ion-content>

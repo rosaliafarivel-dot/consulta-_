@@ -1,0 +1,40 @@
+<!-- Pantallas anchas: lista + detalle lado a lado -->
+<div class="md md--ancho" *ngIf="bp.esAncho()">
+  <aside class="md__lista">
+    <ng-content select="[lista]"></ng-content>
+  </aside>
+  <section class="md__detalle">
+    <ng-container *ngIf="seleccionActiva; else placeholderTpl">
+      <ng-content select="[detalle]"></ng-content>
+    </ng-container>
+    <ng-template #placeholderTpl>
+      <div class="md__placeholder">
+        <ng-content select="[placeholder]"></ng-content>
+        <p class="md__placeholder-msg">Seleccione un elemento</p>
+      </div>
+    </ng-template>
+  </section>
+</div>
+
+<!-- Teléfono: sólo lista o sólo detalle -->
+<div class="md md--movil" *ngIf="bp.esTelefono()">
+  <div class="md__pane" *ngIf="!seleccionActiva">
+    <ng-content select="[lista]"></ng-content>
+  </div>
+
+  <div class="md__pane" *ngIf="seleccionActiva">
+    <div class="md__barra">
+      <button
+        type="button"
+        class="md__volver"
+        (click)="volver.emit()"
+        aria-label="Volver">
+        <ion-icon name="chevron-back" aria-hidden="true"></ion-icon>
+        <span class="md__volver-txt" *ngIf="tituloDetalleMovil">{{ tituloDetalleMovil }}</span>
+      </button>
+    </div>
+    <div class="md__detalle-movil">
+      <ng-content select="[detalle]"></ng-content>
+    </div>
+  </div>
+</div>

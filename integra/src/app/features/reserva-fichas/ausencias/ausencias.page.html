@@ -1,0 +1,190 @@
+<ion-content>
+<ng-container *ngIf="vista==='listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Ausencias</h1>
+      <p class="page-subtitulo">{{ filtrados.length }} ausencia(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nueva Ausencia
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-barra" *ngIf="vista==='listado'">
+    <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar médico..." mode="md" class="barra-busqueda" [debounce]="300"></ion-searchbar>
+    <ion-item class="filtro-item" lines="none">
+      <ion-label position="stacked">Desde</ion-label>
+      <ion-input type="date" [(ngModel)]="fechaFiltro" (ngModelChange)="filtrar()"></ion-input>
+    </ion-item>
+    <ion-item class="filtro-item" lines="none">
+      <ion-label>Tipo</ion-label>
+      <ion-select [(ngModel)]="filtroTipo" (ngModelChange)="filtrar()" interface="popover">
+        <ion-select-option value="">Todos</ion-select-option>
+        <ion-select-option value="permiso">Permiso</ion-select-option>
+        <ion-select-option value="enfermedad">Enfermedad</ion-select-option>
+        <ion-select-option value="capacitacion">Capacitación</ion-select-option>
+        <ion-select-option value="otro">Otro</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-button *ngIf="fechaFiltro !== hoy()" fill="clear" size="small" (click)="fechaFiltro = hoy(); filtrar()">
+      <ion-icon slot="start" name="today-outline"></ion-icon>Hoy
+    </ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando ausencias...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargando && filtrados.length > 0">
+    <div class="card-item" *ngFor="let a of filtrados" (click)="verDetalle(a)">
+      <div class="card-item-inner">
+        <div class="card-item-badge badge-{{ a.aus_tipo }}">{{ a.aus_tipo }}</div>
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon [name]="a.aus_tipo==='enfermedad'?'medkit-outline':a.aus_tipo==='permiso'?'briefcase-outline':a.aus_tipo==='capacitacion'?'school-outline':'ellipsis-horizontal-outline'"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ a.aus_fecha_desde | date:'dd/MM/yyyy' }} — {{ a.aus_fecha_hasta | date:'dd/MM/yyyy' }}</h3>
+            <p class="card-item-sub">{{ a.medico_nombre }}</p>
+            <p class="card-item-meta">{{ a.aus_motivo }}</p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista-table" *ngIf="!cargando && filtrados.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Médico</th>
+          <th>Desde</th>
+          <th>Hasta</th>
+          <th>Tipo</th>
+          <th>Motivo</th>
+          <th class="th-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of filtrados" (click)="verDetalle(a)">
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+            <div>
+              <span class="td-principal">{{ a.medico_nombre }}</span>
+            </div>
+          </td>
+          <td><span class="td-principal">{{ a.aus_fecha_desde | date:'dd/MM/yyyy' }}</span></td>
+          <td><span class="td-principal">{{ a.aus_fecha_hasta | date:'dd/MM/yyyy' }}</span></td>
+          <td><span class="td-badge-tipo">{{ a.aus_tipo }}</span></td>
+          <td><span class="td-secondary">{{ a.aus_motivo }}</span></td>
+          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+    <ion-icon name="calendar-outline"></ion-icon>
+    <p>Sin resultados</p>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='detalle' && seleccionado">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon [name]="seleccionado.aus_tipo==='enfermedad'?'medkit-outline':seleccionado.aus_tipo==='permiso'?'briefcase-outline':seleccionado.aus_tipo==='capacitacion'?'school-outline':'ellipsis-horizontal-outline'"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>Ausencia — {{ seleccionado.aus_tipo }}</h2>
+      <p>{{ seleccionado.medico_nombre }}</p>
+      <ion-badge color="warning">{{ seleccionado.aus_tipo }}</ion-badge>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Período</h3>
+      <div class="detalle-info-row"><span class="detalle-info-label">Desde</span><span class="detalle-info-valor">{{ seleccionado.aus_fecha_desde | date:'dd/MM/yyyy' }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Hasta</span><span class="detalle-info-valor">{{ seleccionado.aus_fecha_hasta | date:'dd/MM/yyyy' }}</span></div>
+    </div>
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Motivo</h3>
+      <p class="detalle-texto-largo">{{ seleccionado.aus_motivo }}</p>
+    </div>
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="editar()">
+        <ion-icon slot="start" name="create-outline"></ion-icon>Editar
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="danger" (click)="eliminar()">
+        <ion-icon slot="start" name="trash-outline"></ion-icon>Eliminar
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='nuevo' || vista==='editar'">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="calendar-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ vista==='nuevo' ? 'Nueva ausencia' : 'Editar ausencia' }}</h2>
+      <p>Complete los datos del período</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>{{ vista==='nuevo' ? 'Ausencia creada' : 'Cambios guardados' }}</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos de la ausencia</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Médico *</ion-label>
+            <ion-select [(ngModel)]="form.aus_medico_id" placeholder="Seleccionar médico">
+              <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">Dr. {{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo *</ion-label>
+            <ion-select [(ngModel)]="form.aus_tipo" placeholder="Seleccionar tipo">
+              <ion-select-option value="permiso">Permiso</ion-select-option>
+              <ion-select-option value="enfermedad">Enfermedad</ion-select-option>
+              <ion-select-option value="capacitacion">Capacitación</ion-select-option>
+              <ion-select-option value="otro">Otro</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de inicio *</ion-label>
+            <ion-input type="date" [(ngModel)]="form.aus_fecha_desde"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de fin *</ion-label>
+            <ion-input type="date" [(ngModel)]="form.aus_fecha_hasta"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Motivo</ion-label>
+            <ion-textarea [(ngModel)]="form.aus_motivo" rows="3" placeholder="Describa el motivo..."></ion-textarea>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.aus_medico_id||!form.aus_tipo||!form.aus_fecha_desde||!form.aus_fecha_hasta">
+          <ion-icon slot="start" name="save-outline"></ion-icon>{{ vista==='nuevo' ? 'Crear ausencia' : 'Guardar cambios' }}
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+</ion-content>

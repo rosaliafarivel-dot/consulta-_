@@ -1,0 +1,8 @@
+{
+  "quirofanos": [
+    { "qrf_id": 1, "qrf_nombre": "Quirófano 1 - General", "qrf_establecimiento_id": 1, "qrf_tipo_cirugia": "Cirugía General", "qrf_estado": "disponible", "qrf_activo": true, "eliminado": false },
+    { "qrf_id": 2, "qrf_nombre": "Quirófano 2 - Traumatología", "qrf_establecimiento_id": 1, "qrf_tipo_cirugia": "Traumatología", "qrf_estado": "en_uso", "qrf_activo": true, "eliminado": false },
+    { "qrf_id": 3, "qrf_nombre": "Quirófano 3 - Emergencias", "qrf_establecimiento_id": 1, "qrf_tipo_cirugia": "Emergencias", "qrf_estado": "disponible", "qrf_activo": true, "eliminado": false },
+    { "qrf_id": 4, "qrf_nombre": "Quirófano 4 - Ginecología", "qrf_establecimiento_id": 1, "qrf_tipo_cirugia": "Ginecología", "qrf_estado": "mantenimiento", "qrf_activo": false, "eliminado": false }
+  ]
+}

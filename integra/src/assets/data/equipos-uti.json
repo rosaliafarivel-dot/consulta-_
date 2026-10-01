@@ -1,0 +1,14 @@
+{
+  "equipos": [
+    { "id": 1, "nombre": "Ventilador mecánico adulto", "tipo": "Ventilación", "marca": "Dräger Evita V300", "cama": "UTI-03", "estado": "en_uso", "cantidad": 1, "numeroSerie": "DRG-EV300-0417", "eliminado": false },
+    { "id": 2, "nombre": "Ventilador mecánico adulto", "tipo": "Ventilación", "marca": "Hamilton C6", "cama": null, "estado": "operativo", "cantidad": 1, "numeroSerie": "HAM-C6-1029", "eliminado": false },
+    { "id": 3, "nombre": "Ventilador neonatal", "tipo": "Ventilación", "marca": "SLE5000", "cama": "NEO-01", "estado": "en_uso", "cantidad": 1, "numeroSerie": "SLE-5000-2288", "eliminado": false },
+    { "id": 4, "nombre": "Monitor multiparamétrico", "tipo": "Monitoreo", "marca": "Philips IntelliVue MX700", "cama": "UTI-01", "estado": "en_uso", "cantidad": 1, "numeroSerie": "PHI-MX700-5541", "eliminado": false },
+    { "id": 5, "nombre": "Monitor multiparamétrico", "tipo": "Monitoreo", "marca": "Nihon Kohden BSM-6301", "cama": "UTI-03", "estado": "en_uso", "cantidad": 1, "numeroSerie": "NKD-6301-3312", "eliminado": false },
+    { "id": 6, "nombre": "Bomba de infusión", "tipo": "Infusión", "marca": "B.Braun Infusomat", "cama": "UTI-01", "estado": "en_uso", "cantidad": 2, "numeroSerie": "BBR-INF-7701", "eliminado": false },
+    { "id": 7, "nombre": "Bomba de infusión", "tipo": "Infusión", "marca": "B.Braun Infusomat", "cama": null, "estado": "operativo", "cantidad": 3, "numeroSerie": "BBR-INF-7702", "eliminado": false },
+    { "id": 8, "nombre": "Desfibrilador bifásico", "tipo": "Emergencia", "marca": "Zoll R Series", "cama": null, "estado": "operativo", "cantidad": 1, "numeroSerie": "ZOL-RSER-9081", "eliminado": false },
+    { "id": 9, "nombre": "Incubadora neonatal", "tipo": "Neonatal", "marca": "Dräger Caleo", "cama": "NEO-01", "estado": "en_uso", "cantidad": 1, "numeroSerie": "DRG-CALEO-6650", "eliminado": false },
+    { "id": 10, "nombre": "Carro de paro", "tipo": "Emergencia", "marca": "Skytron", "cama": null, "estado": "operativo", "cantidad": 1, "numeroSerie": "SKY-CARRO-4423", "eliminado": false }
+  ]
+}

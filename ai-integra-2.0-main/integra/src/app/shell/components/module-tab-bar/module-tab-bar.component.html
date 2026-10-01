@@ -1,0 +1,20 @@
+<nav class="mtabs" aria-label="Módulos" *ngIf="modulos().length">
+  <ul class="mtabs__lista">
+    <li *ngFor="let m of modulos(); let i = index" [class.mtabs__grupo-inicio]="esNuevoGrupo(i)" [attr.title]="esNuevoGrupo(i) ? m.mdl_grupo : null">
+      <button
+        type="button"
+        class="mtabs__item"
+        [class.mtabs__item--activo]="esActivo(m.mdl_ruta)"
+        [attr.aria-current]="esActivo(m.mdl_ruta) ? 'page' : null"
+        (click)="ir(m.mdl_ruta)">
+        <ion-icon
+          class="mtabs__icono"
+          [name]="m.mdl_icono"
+          [style.color]="esActivo(m.mdl_ruta) ? m.mdl_color : null"
+          aria-hidden="true">
+        </ion-icon>
+        <span class="mtabs__label">{{ m.mdl_nombre }}</span>
+      </button>
+    </li>
+  </ul>
+</nav>

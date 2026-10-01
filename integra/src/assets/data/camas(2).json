@@ -1,0 +1,11 @@
+{
+  "camas": [
+    { "cms_id": 1, "cms_numero": "101-A", "cms_servicio": "Medicina Interna", "cms_tipo": "basica", "cms_establecimiento_id": 1, "cms_piso": 1, "cms_sala": "Sala 101", "cms_estado": "disponible" },
+    { "cms_id": 2, "cms_numero": "101-B", "cms_servicio": "Medicina Interna", "cms_tipo": "basica", "cms_establecimiento_id": 1, "cms_piso": 1, "cms_sala": "Sala 101", "cms_estado": "ocupada" },
+    { "cms_id": 3, "cms_numero": "102-A", "cms_servicio": "Pediatría", "cms_tipo": "pediatrica", "cms_establecimiento_id": 1, "cms_piso": 1, "cms_sala": "Sala 102", "cms_estado": "disponible" },
+    { "cms_id": 4, "cms_numero": "201-A", "cms_servicio": "Cirugía", "cms_tipo": "intermedia", "cms_establecimiento_id": 1, "cms_piso": 2, "cms_sala": "Sala 201", "cms_estado": "disponible" },
+    { "cms_id": 5, "cms_numero": "UTI-01", "cms_servicio": "UTI Adultos", "cms_tipo": "critica", "cms_establecimiento_id": 1, "cms_piso": 3, "cms_sala": "UTI", "cms_estado": "ocupada" },
+    { "cms_id": 6, "cms_numero": "UTI-02", "cms_servicio": "UTI Adultos", "cms_tipo": "critica", "cms_establecimiento_id": 1, "cms_piso": 3, "cms_sala": "UTI", "cms_estado": "disponible" },
+    { "cms_id": 7, "cms_numero": "103-A", "cms_servicio": "Ginecología", "cms_tipo": "basica", "cms_establecimiento_id": 1, "cms_piso": 1, "cms_sala": "Sala 103", "cms_estado": "mantenimiento" }
+  ]
+}

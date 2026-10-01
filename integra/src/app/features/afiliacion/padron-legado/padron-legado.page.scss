@@ -1,0 +1,33 @@
+.filtros { display: flex; flex-wrap: wrap; gap: var(--space-1, 4px); margin-bottom: var(--space-2, 8px); }
+.ayuda {
+  margin: var(--space-2, 8px) 0 var(--space-3, 12px);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+.buscador { margin-bottom: var(--space-3, 12px); }
+
+.lista { list-style: none; margin: 0; padding: 0; }
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+
+  &:last-child { border-bottom: none; }
+  @media (max-width: 720px) { flex-direction: column; align-items: flex-start; }
+}
+.fila-datos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fila-meta { font-size: var(--fs-caption); color: var(--text-secondary); }
+.dato { font-variant-numeric: tabular-nums; color: var(--text-primary, inherit); }
+
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}

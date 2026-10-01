@@ -1,0 +1,121 @@
+<ion-content>
+
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Asignaciones</h1>
+        <p class="page-subtitulo">Vehículo en manos de un conductor</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile" *ngIf="puedeGestionar">
+        <ion-button (click)="abrirNueva()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Asignación</ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" placeholder="Estado" interface="popover" aria-label="Filtrar por estado">
+        <ion-select-option value="">Todas</ion-select-option>
+        <ion-select-option value="activa">Activas</ion-select-option>
+        <ion-select-option value="finalizada">Finalizadas</ion-select-option>
+      </ion-select>
+    </div>
+
+    <!-- Panel de cierre -->
+    <div class="panel-accion" *ngIf="cerrando">
+      <h3>Cerrar asignación de {{ cerrando.veh_placa }} ({{ cerrando.cnd_nombre_completo }})</h3>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Estado en que queda el vehículo</ion-label>
+          <ion-select [(ngModel)]="formCierre.asv_estado_vehiculo" interface="action-sheet">
+            <ion-select-option value="disponible">Disponible</ion-select-option>
+            <ion-select-option value="en_mantenimiento">En mantenimiento</ion-select-option>
+            <ion-select-option value="fuera_de_servicio">Fuera de servicio</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Observaciones</ion-label>
+          <ion-textarea [(ngModel)]="formCierre.asv_observaciones_cierre" maxlength="500" rows="2"></ion-textarea>
+        </ion-item>
+      </ion-list>
+      <div class="panel-botones">
+        <ion-button fill="outline" (click)="cerrando = null">Cancelar</ion-button>
+        <ion-button color="danger" (click)="confirmarCierre()" [disabled]="guardando">{{ guardando ? 'Cerrando...' : 'Cerrar asignación' }}</ion-button>
+      </div>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando asignaciones...</p></div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="tabla-veh">
+          <thead><tr><th>Vehículo</th><th>Conductor</th><th>Inicio</th><th>Fin</th><th>Estado</th><th *ngIf="puedeGestionar"></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let a of asignaciones">
+              <td><span class="dato-principal">{{ a.veh_placa }}</span><span class="dato-secundario">{{ a.veh_marca }} {{ a.veh_modelo }}</span></td>
+              <td>{{ a.cnd_nombre_completo }}<span class="dato-secundario">CI {{ a.cnd_ci }}</span></td>
+              <td>{{ a.asv_fecha_inicio | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ a.asv_fecha_fin ? (a.asv_fecha_fin | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+              <td><span class="estado-badge" [ngClass]="a.asv_estado === 'activa' ? 'estado-primary' : 'estado-neutral'">{{ a.asv_estado === 'activa' ? 'Activa' : 'Finalizada' }}</span></td>
+              <td *ngIf="puedeGestionar">
+                <ion-button size="small" fill="outline" color="danger" *ngIf="a.asv_estado === 'activa'" (click)="abrirCierre(a)">Cerrar</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sin-resultados" *ngIf="asignaciones.length === 0"><ion-icon name="link-outline"></ion-icon><p>Sin asignaciones</p></div>
+      </div>
+
+      <div class="lista-cards">
+        <div class="card-veh" *ngFor="let a of asignaciones">
+          <div class="card-veh-top">
+            <span class="dato-principal">{{ a.veh_placa }}</span>
+            <span class="estado-badge" [ngClass]="a.asv_estado === 'activa' ? 'estado-primary' : 'estado-neutral'">{{ a.asv_estado === 'activa' ? 'Activa' : 'Finalizada' }}</span>
+          </div>
+          <div>{{ a.cnd_nombre_completo }}</div>
+          <div class="card-veh-meta"><span>Desde {{ a.asv_fecha_inicio | date:'dd/MM/yyyy' }}</span></div>
+          <ion-button size="small" fill="outline" color="danger" *ngIf="puedeGestionar && a.asv_estado === 'activa'" (click)="abrirCierre(a)">Cerrar</ion-button>
+        </div>
+        <div class="sin-resultados" *ngIf="asignaciones.length === 0"><ion-icon name="link-outline"></ion-icon><p>Sin asignaciones</p></div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil" *ngIf="puedeGestionar">
+      <ion-fab-button (click)="abrirNueva()" aria-label="Nueva asignación"><ion-icon name="add"></ion-icon></ion-fab-button>
+    </ion-fab>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'nueva'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="link-outline"></ion-icon></div>
+      <div class="detalle-header-texto"><h2>Nueva Asignación</h2><p>Sólo vehículos disponibles y conductores activos con licencia vigente</p></div>
+    </div>
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Vehículo *</ion-label>
+            <ion-select [(ngModel)]="form.asv_vehiculo_id" interface="action-sheet" placeholder="Selecciona un vehículo">
+              <ion-select-option *ngFor="let v of vehiculosDisponibles" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Conductor *</ion-label>
+            <ion-select [(ngModel)]="form.asv_conductor_id" interface="action-sheet" placeholder="Selecciona un conductor">
+              <ion-select-option *ngFor="let c of conductoresDisponibles" [value]="c.cnd_id">{{ c.cnd_nombre_completo }} (Cat. {{ c.cnd_categoria_licencia }})</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones</ion-label>
+            <ion-textarea [(ngModel)]="form.asv_observaciones_inicio" maxlength="500" rows="2"></ion-textarea>
+          </ion-item>
+        </ion-list>
+        <p class="dato-secundario" *ngIf="vehiculosDisponibles.length === 0">No hay vehículos disponibles.</p>
+        <p class="dato-secundario" *ngIf="conductoresDisponibles.length === 0">No hay conductores disponibles.</p>
+      </div>
+      <div class="panel-botones">
+        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
+        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Asignar' }}</ion-button>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

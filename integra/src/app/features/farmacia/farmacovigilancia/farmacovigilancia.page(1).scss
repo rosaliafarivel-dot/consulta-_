@@ -1,0 +1,56 @@
+.badge-outline {
+  --background: transparent;
+  --color: var(--ion-color-tertiary);
+  border: 1px solid var(--ion-color-tertiary);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.detalle-header-rva {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-4);
+  background: var(--ion-color-warning);
+  color: white;
+
+  h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; color: white; }
+  p  { margin: 0; font-size: 14px; color: rgba(255,255,255,0.85); }
+
+  &[data-gravedad="grave"]    { background: var(--ion-color-danger); }
+  &[data-gravedad="moderada"] { background: var(--ion-color-warning); }
+  &[data-gravedad="leve"]     { background: var(--ion-color-success); }
+}
+
+.icono-rva {
+  font-size: 40px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.item-label {
+  font-size: 12px;
+  color: var(--ion-color-medium);
+  margin-bottom: 2px;
+}
+
+.badges-columna {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.descripcion-texto {
+  white-space: normal;
+}
+
+.gravedad-badge-wrap {
+  margin-top: var(--space-1);
+}
+
+.boton-ver-reportes {
+  margin-top: var(--space-4);
+}

@@ -1,0 +1,64 @@
+{
+  "establecimientos": [
+    {
+      "stb_id": 1,
+      "stb_nombre": "Hospital Central CNS La Paz",
+      "stb_tipo": "hospital",
+      "stb_departamento": "La Paz",
+      "stb_ciudad": "La Paz",
+      "stb_direccion": "Av. Brasil 239",
+      "stb_telefono": "22421919",
+      "stb_nivel": "tercer nivel",
+      "stb_ente_gestor": "CNS",
+      "stb_estado": "activo"
+    },
+    {
+      "stb_id": 2,
+      "stb_nombre": "Policlínico CNS Sopocachi",
+      "stb_tipo": "policlinico",
+      "stb_departamento": "La Paz",
+      "stb_ciudad": "La Paz",
+      "stb_direccion": "Av. 6 de Agosto 2874",
+      "stb_telefono": "22412050",
+      "stb_nivel": "segundo nivel",
+      "stb_ente_gestor": "CNS",
+      "stb_estado": "activo"
+    },
+    {
+      "stb_id": 3,
+      "stb_nombre": "Hospital Obrero Cochabamba",
+      "stb_tipo": "hospital",
+      "stb_departamento": "Cochabamba",
+      "stb_ciudad": "Cochabamba",
+      "stb_direccion": "Av. Aniceto Arce 0-1",
+      "stb_telefono": "44221234",
+      "stb_nivel": "tercer nivel",
+      "stb_ente_gestor": "CNS",
+      "stb_estado": "activo"
+    },
+    {
+      "stb_id": 4,
+      "stb_nombre": "Clínica CNS Santa Cruz",
+      "stb_tipo": "clinica",
+      "stb_departamento": "Santa Cruz",
+      "stb_ciudad": "Santa Cruz de la Sierra",
+      "stb_direccion": "Av. Cristo Redentor 1234",
+      "stb_telefono": "33451122",
+      "stb_nivel": "segundo nivel",
+      "stb_ente_gestor": "CNS",
+      "stb_estado": "activo"
+    },
+    {
+      "stb_id": 5,
+      "stb_nombre": "Clínica CNS Sucre",
+      "stb_tipo": "clinica",
+      "stb_departamento": "Chuquisaca",
+      "stb_ciudad": "Sucre",
+      "stb_direccion": "Calle España 456",
+      "stb_telefono": "64453322",
+      "stb_nivel": "segundo nivel",
+      "stb_ente_gestor": "CNS",
+      "stb_estado": "activo"
+    }
+  ]
+}

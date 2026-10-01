@@ -1,0 +1,12 @@
+{
+  "diagnosticos": [
+    { "dgn_id": 1, "dgn_codigo_cie10": "I10", "dgn_nombre": "Hipertensión esencial (primaria)", "dgn_categoria": "Enfermedades del sistema circulatorio", "dgn_activo": true },
+    { "dgn_id": 2, "dgn_codigo_cie10": "E11", "dgn_nombre": "Diabetes mellitus tipo 2", "dgn_categoria": "Enfermedades endocrinas", "dgn_activo": true },
+    { "dgn_id": 3, "dgn_codigo_cie10": "J06", "dgn_nombre": "Infección aguda de las vías respiratorias superiores", "dgn_categoria": "Enfermedades respiratorias", "dgn_activo": true },
+    { "dgn_id": 4, "dgn_codigo_cie10": "K29", "dgn_nombre": "Gastritis y duodenitis", "dgn_categoria": "Enfermedades digestivas", "dgn_activo": true },
+    { "dgn_id": 5, "dgn_codigo_cie10": "M54", "dgn_nombre": "Dorsalgia", "dgn_categoria": "Enfermedades musculoesqueléticas", "dgn_activo": true },
+    { "dgn_id": 6, "dgn_codigo_cie10": "J45", "dgn_nombre": "Asma", "dgn_categoria": "Enfermedades respiratorias", "dgn_activo": true },
+    { "dgn_id": 7, "dgn_codigo_cie10": "N39", "dgn_nombre": "Infección de vías urinarias", "dgn_categoria": "Enfermedades genitourinarias", "dgn_activo": true },
+    { "dgn_id": 8, "dgn_codigo_cie10": "A09", "dgn_nombre": "Gastroenteritis", "dgn_categoria": "Enfermedades infecciosas", "dgn_activo": true }
+  ]
+}

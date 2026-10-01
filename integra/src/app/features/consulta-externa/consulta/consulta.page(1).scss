@@ -1,0 +1,17 @@
+.form-panel {
+  width: 80%;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+
+  @media (min-width: 768px) { padding: 0 var(--space-4) var(--space-6); }
+  @media (max-width: 600px) { width: 100%; }
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+// Estilos de dictado por voz (.fab-voz, .waveform, .voz-alerta, .voz-escuchando,
+// .pulsando) centralizados en global.scss — compartidos con Signos Vitales y Prescripción.

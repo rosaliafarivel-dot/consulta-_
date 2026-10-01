@@ -1,0 +1,185 @@
+<ion-header>
+  <ion-toolbar color="warning">
+    <ion-buttons slot="start" *ngIf="vista === 'detalle'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista === 'listado' ? 'Resultados Laboratorio' : 'Detalle del Resultado' }}</ion-title>
+  </ion-toolbar>
+  <ion-toolbar *ngIf="vista === 'listado'" color="warning">
+    <ion-searchbar
+      placeholder="Buscar por paciente, CI o estudio..."
+      (ionInput)="filtrar($event)"
+      debounce="300">
+    </ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <!-- ===== LISTADO ===== -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="resumen-barra">
+        <div class="resumen-item">
+          <span class="resumen-valor">{{ resultados.length }}</span>
+          <span class="resumen-label">Total</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor success">{{ completos() }}</span>
+          <span class="resumen-label">Completos</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor warning">{{ pendientes() }}</span>
+          <span class="resumen-label">Pendientes</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor danger">{{ totalAlertas() }}</span>
+          <span class="resumen-label">Alertas</span>
+        </div>
+      </div>
+
+      <div class="estados-scroll">
+        <div class="estados-scroll-inner">
+          <ion-chip
+            *ngFor="let e of estados"
+            [color]="filtroEstado === e ? 'primary' : 'medium'"
+            [outline]="filtroEstado !== e"
+            (click)="cambiarFiltro(e)">
+            {{ etiquetaEstado(e) }}
+          </ion-chip>
+        </div>
+      </div>
+
+      <p class="seccion-titulo">{{ filtrados.length }} resultado(s)</p>
+
+      <ion-list *ngIf="filtrados.length > 0">
+        <ion-item
+          *ngFor="let r of filtrados"
+          button
+          detail
+          (click)="verDetalle(r)">
+          <ion-icon name="document-text-outline" slot="start" [color]="colorEstado(r.estado)"></ion-icon>
+          <ion-label>
+            <h2>
+              {{ r.paciente }}
+              <ion-badge
+                *ngIf="alertasCount(r) > 0"
+                color="danger"
+                class="badge-inline">
+                {{ alertasCount(r) }} alerta(s)
+              </ion-badge>
+            </h2>
+            <p>{{ r.estudio }}</p>
+            <p>{{ r.fecha | date:'dd/MM/yyyy' }} — {{ r.medicoSolicitante }}</p>
+          </ion-label>
+          <ion-badge slot="end" [color]="colorEstado(r.estado)">{{ etiquetaEstado(r.estado) }}</ion-badge>
+        </ion-item>
+      </ion-list>
+
+      <div *ngIf="filtrados.length === 0" class="sin-resultados">
+        <ion-icon name="document-text-outline"></ion-icon>
+        <p>Sin resultados para los filtros seleccionados</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- ===== DETALLE ===== -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionado">
+    <div class="detalle-header-resultado" [attr.data-estado]="seleccionado.estado">
+      <ion-icon name="document-text-outline"></ion-icon>
+      <div>
+        <h2>{{ seleccionado.paciente }}</h2>
+        <p>CI: {{ seleccionado.ci }}</p>
+      </div>
+    </div>
+
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Estudio</p>
+          <h3>{{ seleccionado.estudio }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Médico solicitante</p>
+          <h3>{{ seleccionado.medicoSolicitante }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Fecha</p>
+          <h3>{{ seleccionado.fecha | date:'dd/MM/yyyy' }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Estado</p>
+          <div class="badge-wrap">
+            <ion-badge [color]="colorEstado(seleccionado.estado)">{{ etiquetaEstado(seleccionado.estado) }}</ion-badge>
+          </div>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <!-- Tabla de valores -->
+    <ng-container *ngIf="seleccionado.valores.length > 0">
+      <p class="form-seccion">
+        Valores obtenidos
+        <ion-badge *ngIf="alertasCount(seleccionado) > 0" color="danger" class="badge-inline badge-inline--lg">
+          {{ alertasCount(seleccionado) }} fuera de rango
+        </ion-badge>
+      </p>
+
+      <div class="tabla-contenedor">
+        <table class="tabla-valores">
+          <thead>
+            <tr>
+              <th>Parámetro</th>
+              <th>Valor</th>
+              <th>Referencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let v of seleccionado.valores" [class.fila-alerta]="v.alerta">
+              <td>{{ v.parametro }}</td>
+              <td class="celda-valor">
+                <span>{{ v.valor }}</span>
+                <ion-icon *ngIf="v.alerta" name="warning" color="danger"></ion-icon>
+              </td>
+              <td class="celda-ref">{{ v.referencia }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <div *ngIf="seleccionado.valores.length === 0" class="sin-resultados sin-resultados--compacto">
+      <ion-icon name="time-outline" color="medium"></ion-icon>
+      <p>Resultados pendientes de carga</p>
+    </div>
+
+    <!-- Cambiar estado -->
+    <p class="form-seccion">Actualizar estado</p>
+    <div class="botones-accion">
+      <ion-button
+        *ngIf="seleccionado.estado !== 'completo'"
+        expand="block"
+        color="success"
+        [disabled]="validando"
+        (click)="validar()">
+        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
+        Validar y marcar como completo
+      </ion-button>
+      <div *ngIf="seleccionado.estado === 'completo'" class="exito-contenedor exito-contenedor--compacto">
+        <ion-icon name="checkmark-circle" color="success"></ion-icon>
+        <p>Resultado completo</p>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

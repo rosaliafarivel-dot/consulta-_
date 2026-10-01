@@ -1,0 +1,31 @@
+{
+  "prescripciones": [
+    {
+      "prs_id": 1,
+      "prs_codigo": "RX-2026-00123",
+      "prs_paciente_id": 1,
+      "prs_paciente_nombre": "García López, María",
+      "prs_medico_nombre": "Dr. Mendoza C.",
+      "prs_diagnostico_id": 1,
+      "prs_fecha": "2026-07-20",
+      "prs_estado": "emitida",
+      "prs_items": [
+        { "itp_medicamento_id": 1, "itp_medicamento_nombre": "Amoxicilina 500mg", "itp_dosis": "1 cápsula", "itp_frecuencia": "Cada 8 horas", "itp_duracion": "7 días", "itp_via": "Oral" },
+        { "itp_medicamento_id": 2, "itp_medicamento_nombre": "Ibuprofeno 400mg", "itp_dosis": "1 tableta", "itp_frecuencia": "Cada 8 horas", "itp_duracion": "5 días", "itp_via": "Oral" }
+      ]
+    },
+    {
+      "prs_id": 2,
+      "prs_codigo": "RX-2026-00124",
+      "prs_paciente_id": 2,
+      "prs_paciente_nombre": "Mamani Quispe, Juan",
+      "prs_medico_nombre": "Dr. Vargas R.",
+      "prs_diagnostico_id": 2,
+      "prs_fecha": "2026-07-21",
+      "prs_estado": "emitida",
+      "prs_items": [
+        { "itp_medicamento_id": 3, "itp_medicamento_nombre": "Metformina 850mg", "itp_dosis": "1 tableta", "itp_frecuencia": "Dos veces al día", "itp_duracion": "30 días", "itp_via": "Oral" }
+      ]
+    }
+  ]
+}

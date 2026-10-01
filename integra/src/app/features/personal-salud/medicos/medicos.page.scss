@@ -1,0 +1,268 @@
+// ── Barra de búsqueda + filtros ──────────────────────────────────
+.barra-filtros {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 12px;
+  flex-wrap: wrap;
+
+  .search-input {
+    flex: 1;
+    min-width: 200px;
+    --border-radius: 8px;
+    padding: 0;
+  }
+
+  .filtro-select {
+    flex: 0 0 auto;
+    min-width: 170px;
+    border: 1px solid var(--ion-color-medium-tint);
+    border-radius: 8px;
+    --padding-start: 12px;
+    background: var(--ion-background-color);
+    height: 44px;
+    font-size: 0.9rem;
+  }
+
+  .filtro-estado { min-width: 120px; }
+
+  @media (max-width: 600px) {
+    .filtro-select { min-width: 0; flex: 1; }
+  }
+}
+
+// ── Tabla desktop ─────────────────────────────────────────────────
+.lista-tabla {
+  padding: 0 16px 16px;
+  overflow-x: auto;
+
+  @media (max-width: 768px) { display: none; }
+}
+
+.medicos-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+
+  thead tr {
+    background: var(--ion-color-light);
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ion-color-medium);
+      border-bottom: 1px solid var(--ion-color-light-shade);
+      white-space: nowrap;
+    }
+  }
+
+  tbody .medico-row {
+    border-bottom: 1px solid var(--ion-color-light);
+    transition: background 0.15s;
+    &:last-child { border-bottom: none; }
+    &:hover { background: var(--ion-color-light); }
+
+    td {
+      padding: 12px 14px;
+      vertical-align: middle;
+    }
+  }
+
+  // anchos de columna
+  .col-medico { min-width: 220px; }
+  .col-ci     { min-width: 90px; }
+  .col-reg    { min-width: 130px; }
+  .col-esp    { min-width: 150px; }
+  .col-usr    { min-width: 150px; }
+  .col-est    { min-width: 90px; }
+}
+
+// ── Celda médico (avatar + nombre + email) ────────────────────────
+.medico-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.medico-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.medico-nombre {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ion-text-color);
+  line-height: 1.2;
+}
+
+.medico-email {
+  font-size: 0.78rem;
+  color: var(--ion-color-medium);
+  line-height: 1.2;
+}
+
+// ── Avatar con iniciales ──────────────────────────────────────────
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.avatar-activo  { background: #00897B; color: #fff; }
+.avatar-inactivo { background: var(--ion-color-medium-tint); color: var(--ion-color-medium); }
+
+// ── Chip especialidad ─────────────────────────────────────────────
+.chip-especialidad {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  background: rgba(0, 137, 123, 0.12);
+  color: #00695C;
+  white-space: nowrap;
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(0, 137, 123, 0.2);
+    color: #4DB6AC;
+  }
+}
+
+// ── Celda usuario sistema ─────────────────────────────────────────
+.usuario-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+
+  ion-icon { font-size: 1rem; flex-shrink: 0; }
+}
+
+.tiene-cuenta { color: #00897B; font-weight: 500; }
+.sin-cuenta   { color: var(--ion-color-medium); }
+
+// ── Dato principal ────────────────────────────────────────────────
+.dato-principal {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ion-text-color);
+}
+
+// ── Estado badge ──────────────────────────────────────────────────
+.estado-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.estado-activo  { background: rgba(76,175,80,0.12); color: #2e7d32; }
+.estado-inactivo { background: rgba(158,158,158,0.15); color: var(--ion-color-medium); }
+
+@media (prefers-color-scheme: dark) {
+  .estado-activo  { background: rgba(76,175,80,0.2); color: #81C784; }
+  .estado-inactivo { background: rgba(158,158,158,0.2); }
+}
+
+// ── Sin resultados (tabla) ────────────────────────────────────────
+.sin-resultados-tabla {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+  p { margin: 0 0 12px; font-size: 0.95rem; }
+}
+
+// ── Cards móvil ───────────────────────────────────────────────────
+.lista-cards {
+  display: none;
+  padding: 8px 12px 80px;
+
+  @media (max-width: 768px) { display: block; }
+}
+
+.medico-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+
+  .medico-card-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .medico-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .medico-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .medico-nombre {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .medico-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+
+    span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      ion-icon { font-size: 0.85rem; }
+    }
+  }
+}
+
+// ── FAB ──────────────────────────────────────────────────────────
+.fab-movil { display: none; }
+@media (max-width: 768px) { .fab-movil { display: block; } }
+
+// ── Detalle header ────────────────────────────────────────────────
+.detalle-header-icono { background: #00897B; }

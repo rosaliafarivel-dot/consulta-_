@@ -1,0 +1,36 @@
+// Grilla compacta: varias tarjetas de indicador por fila para maximizar cuántas entran en pantalla.
+.indicadores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  padding: 4px 14px 14px;
+}
+
+.tarjeta-indicador {
+  padding: 10px 12px;
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--glass-shadow);
+  min-width: 0;
+}
+.ind-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 6px; h3 { margin: 0 0 3px; font-size: 12.5px; font-weight: 700; color: var(--text-primary); line-height: 1.25; } }
+.ind-categoria { font-size: 9.5px; color: var(--text-tertiary); background: var(--ion-color-light); padding: 1px 6px; border-radius: var(--radius-pill); font-weight: 600; }
+.icono-tendencia { font-size: 16px; flex-shrink: 0; }
+.ind-valores { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.ind-valor-actual { font-size: 19px; font-weight: 800; &.cumple { color: var(--ion-color-success); } &.no-cumple { color: var(--ion-color-danger); } }
+.ind-unidad { font-size: 11px; color: var(--text-tertiary); font-weight: 400; }
+.ind-meta { font-size: 11px; color: var(--text-tertiary); }
+.ind-descripcion {
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  margin: 5px 0;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chip-cumple { height: 20px; font-size: 10px; margin: 0; }

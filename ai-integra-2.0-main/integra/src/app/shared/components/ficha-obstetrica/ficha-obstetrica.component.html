@@ -1,0 +1,152 @@
+<app-section-card titulo="Antecedentes obstétricos">
+  <div class="rejilla">
+    <app-form-field label="Gestaciones">
+      <ion-input type="number" min="0" [ngModel]="datos.gestaciones"
+        (ngModelChange)="actualizar('gestaciones', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Partos">
+      <ion-input type="number" min="0" [ngModel]="datos.partos"
+        (ngModelChange)="actualizar('partos', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Cesáreas">
+      <ion-input type="number" min="0" [ngModel]="datos.cesareas"
+        (ngModelChange)="actualizar('cesareas', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Abortos">
+      <ion-input type="number" min="0" [ngModel]="datos.abortos"
+        (ngModelChange)="actualizar('abortos', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Hijos vivos">
+      <ion-input type="number" min="0" [ngModel]="datos.hijosVivos"
+        (ngModelChange)="actualizar('hijosVivos', $event)"></ion-input>
+    </app-form-field>
+  </div>
+  <div class="rejilla rejilla--ancha">
+    <app-form-field label="Complicaciones obstétricas previas">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.complicacionesPrevias"
+        (ngModelChange)="actualizar('complicacionesPrevias', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Embarazo actual">
+  <div class="rejilla">
+    <app-form-field label="Fecha de última menstruación">
+      <ion-input type="date" [ngModel]="datos.fum" (ngModelChange)="actualizar('fum', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Tipo de embarazo">
+      <ion-select interface="popover" placeholder="Seleccione" [ngModel]="datos.tipoEmbarazo"
+        (ngModelChange)="actualizar('tipoEmbarazo', $event)">
+        <ion-select-option *ngFor="let t of tiposEmbarazo" [value]="t">{{ t }}</ion-select-option>
+      </ion-select>
+    </app-form-field>
+    <app-form-field label="Número de controles">
+      <ion-input type="number" min="0" [ngModel]="datos.numeroControles"
+        (ngModelChange)="actualizar('numeroControles', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Grupo y Rh">
+      <ion-input type="text" placeholder="Ej. O+" [ngModel]="datos.grupoRh"
+        (ngModelChange)="actualizar('grupoRh', $event)"></ion-input>
+    </app-form-field>
+  </div>
+
+  <!-- Derivado de la FUM; al guardar lo recalcula el servidor. -->
+  <dl class="derivados">
+    <div><dt>Edad gestacional</dt><dd>{{ edadGestacional }}</dd></div>
+    <div><dt>Fecha probable de parto</dt><dd>{{ fpp }}</dd></div>
+  </dl>
+
+  <div class="rejilla">
+    <app-form-field label="Embarazo de riesgo">
+      <ion-select interface="popover" placeholder="No" [ngModel]="datos.embarazoRiesgo"
+        (ngModelChange)="actualizar('embarazoRiesgo', $event)">
+        <ion-select-option [value]="false">No</ion-select-option>
+        <ion-select-option [value]="true">Sí</ion-select-option>
+      </ion-select>
+    </app-form-field>
+    <app-form-field label="Motivo del riesgo" *ngIf="datos.embarazoRiesgo">
+      <ion-input type="text" [ngModel]="datos.motivoRiesgo"
+        (ngModelChange)="actualizar('motivoRiesgo', $event)"></ion-input>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Control prenatal de hoy">
+  <div class="rejilla">
+    <app-form-field label="Peso (kg)">
+      <ion-input type="number" step="0.1" [ngModel]="datos.peso"
+        (ngModelChange)="actualizar('peso', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Presión arterial">
+      <ion-input type="text" placeholder="120/80" [ngModel]="datos.presionArterial"
+        (ngModelChange)="actualizar('presionArterial', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Altura uterina (cm)">
+      <ion-input type="number" step="0.5" [ngModel]="datos.alturaUterina"
+        (ngModelChange)="actualizar('alturaUterina', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Frecuencia cardíaca fetal (lpm)">
+      <ion-input type="number" [ngModel]="datos.frecuenciaCardiacaFetal"
+        (ngModelChange)="actualizar('frecuenciaCardiacaFetal', $event)"></ion-input>
+    </app-form-field>
+    <app-form-field label="Presentación fetal">
+      <ion-select interface="popover" placeholder="Seleccione" [ngModel]="datos.presentacionFetal"
+        (ngModelChange)="actualizar('presentacionFetal', $event)">
+        <ion-select-option *ngFor="let p of presentaciones" [value]="p">{{ p }}</ion-select-option>
+      </ion-select>
+    </app-form-field>
+    <app-form-field label="Edema">
+      <ion-input type="text" [ngModel]="datos.edema" (ngModelChange)="actualizar('edema', $event)"></ion-input>
+    </app-form-field>
+  </div>
+
+  <div class="interruptores">
+    <ion-item lines="none">
+      <ion-label>Movimientos fetales</ion-label>
+      <ion-toggle [ngModel]="datos.movimientosFetales"
+        (ngModelChange)="actualizar('movimientosFetales', $event)"></ion-toggle>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-label>Sangrado</ion-label>
+      <ion-toggle [ngModel]="datos.sangrado" (ngModelChange)="actualizar('sangrado', $event)"></ion-toggle>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-label>Contracciones</ion-label>
+      <ion-toggle [ngModel]="datos.contracciones" (ngModelChange)="actualizar('contracciones', $event)"></ion-toggle>
+    </ion-item>
+  </div>
+
+  <div class="rejilla rejilla--ancha">
+    <app-form-field label="Signos de alarma">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.signosAlarma"
+        (ngModelChange)="actualizar('signosAlarma', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Evolución del embarazo" *ngIf="serieAlturaUterina.length">
+  <div class="grafico-contenedor">
+    <app-grafico-lineas
+      titulo="Altura uterina por edad gestacional"
+      [series]="serieAlturaUterina"
+      [ejeX]="ejeX"
+      [ejeY]="ejeY"></app-grafico-lineas>
+  </div>
+</app-section-card>
+
+<app-section-card titulo="Estudios">
+  <div class="rejilla rejilla--ancha">
+    <app-form-field label="Laboratorio">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.laboratorios"
+        (ngModelChange)="actualizar('laboratorios', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Ecografía obstétrica">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.ecografia"
+        (ngModelChange)="actualizar('ecografia', $event)"></ion-textarea>
+    </app-form-field>
+    <app-form-field label="Tamizajes">
+      <ion-textarea rows="2" autoGrow [ngModel]="datos.tamizajes"
+        (ngModelChange)="actualizar('tamizajes', $event)"></ion-textarea>
+    </app-form-field>
+  </div>
+</app-section-card>

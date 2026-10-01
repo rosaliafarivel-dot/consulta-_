@@ -1,0 +1,266 @@
+<!-- ── LISTADO ── -->
+<ng-container *ngIf="vista === 'listado'">
+  <ion-content>
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Quirófanos</h1>
+        <p class="page-subtitulo">Catálogo de salas quirúrgicas</p>
+      </div>
+      <div class="page-header-actions">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Quirófano
+        </ion-button>
+      </div>
+    </div>
+
+    <ion-searchbar placeholder="Buscar quirófano o tipo..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+
+    <div *ngIf="terminoBusqueda.length > 0 && terminoBusqueda.length < 4" class="hint-busqueda">
+      <ion-icon name="information-circle-outline"></ion-icon>
+      Ingrese al menos 4 caracteres para filtrar
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando quirófanos...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="resumen-barra">
+        <div class="resumen-item">
+          <span class="resumen-valor success">{{ disponibles() }}</span>
+          <span class="resumen-label">Disponibles</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor danger">{{ filtrados.length - disponibles() }}</span>
+          <span class="resumen-label">No disponibles</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor">{{ filtrados.length }}</span>
+          <span class="resumen-label">Total</span>
+        </div>
+      </div>
+
+      <div class="sin-resultados" *ngIf="filtrados.length === 0">
+        <ion-icon name="business-outline"></ion-icon>
+        <p>No hay quirófanos registrados</p>
+      </div>
+
+      <ion-segment [(ngModel)]="subvista" class="segmento-vista" *ngIf="filtrados.length > 0">
+        <ion-segment-button value="mapa">
+          <ion-icon name="grid-outline"></ion-icon>
+          <ion-label>Mapa</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="lista">
+          <ion-icon name="list-outline"></ion-icon>
+          <ion-label>Lista</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+
+      <!-- Mapa de quirófanos: distribución real por especialidad del ala quirúrgica -->
+      <div class="mapa-quirofanos" *ngIf="filtrados.length > 0 && subvista === 'mapa'">
+        <div class="mapa-especialidad" *ngFor="let g of gruposEspecialidad()">
+          <div class="mapa-especialidad-etiqueta">{{ g.tipo }}</div>
+          <div class="mapa-quirofanos-grid">
+            <button type="button" class="quirofano-icono" *ngFor="let q of g.quirofanos" [ngClass]="'estado-' + colorEstado(q.qrf_estado)"
+              (click)="verDetalle(q)"
+              [title]="q.qrf_nombre + ' — ' + etiquetaEstado(q.qrf_estado) + (!q.qrf_activo ? ' (inactivo)' : '')">
+              <ion-icon name="business-outline"></ion-icon>
+              <span class="quirofano-icono-nombre">{{ q.qrf_nombre }}</span>
+              <ion-icon name="pause-circle" class="quirofano-icono-inactivo" *ngIf="!q.qrf_activo" title="Inactivo"></ion-icon>
+            </button>
+          </div>
+        </div>
+        <div class="mapa-leyenda">
+          <span class="leyenda-item" *ngFor="let e of estadosOp">
+            <span class="leyenda-punto" [ngClass]="'estado-' + colorEstado(e)"></span>{{ etiquetaEstado(e) }}
+          </span>
+        </div>
+      </div>
+
+      <ion-list *ngIf="filtrados.length > 0 && subvista === 'lista'">
+        <ion-item *ngFor="let q of filtrados" button detail (click)="verDetalle(q)">
+          <ion-icon slot="start" name="business-outline" [color]="colorEstado(q.qrf_estado)"></ion-icon>
+          <ion-label>
+            <h2>{{ q.qrf_nombre }}</h2>
+            <p>{{ q.qrf_tipo_cirugia }}</p>
+            <p *ngIf="!q.qrf_activo" class="texto-inactivo">Inactivo</p>
+          </ion-label>
+          <ion-chip slot="end" [color]="colorEstado(q.qrf_estado)">{{ etiquetaEstado(q.qrf_estado) }}</ion-chip>
+        </ion-item>
+      </ion-list>
+    </ng-container>
+  </ion-content>
+</ng-container>
+
+<!-- ── DETALLE ── -->
+<ng-container *ngIf="vista === 'detalle' && seleccionado">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="volver()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+      </ion-button>
+      <h3>{{ seleccionado.qrf_nombre }}</h3>
+    </div>
+
+    <div *ngIf="guardadoEditar" class="exito-editar">
+      <ion-icon name="checkmark-circle-outline" color="success"></ion-icon>
+      Cambios guardados correctamente
+    </div>
+
+    <div class="detalle-header">
+      <ion-icon name="business-outline" class="detalle-header-icono"></ion-icon>
+      <div class="detalle-header-texto">
+        <h2>{{ seleccionado.qrf_nombre }}</h2>
+        <p>{{ seleccionado.qrf_tipo_cirugia }}</p>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <ion-badge [color]="colorEstado(seleccionado.qrf_estado)">{{ etiquetaEstado(seleccionado.qrf_estado) }}</ion-badge>
+          <ion-badge [color]="seleccionado.qrf_activo ? 'success' : 'medium'">{{ seleccionado.qrf_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
+        </div>
+      </div>
+    </div>
+
+    <ion-list lines="full">
+      <ion-item>
+        <ion-icon name="business-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Nombre</p>
+          <h3>{{ seleccionado.qrf_nombre }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="cut-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Tipo de cirugía</p>
+          <h3>{{ seleccionado.qrf_tipo_cirugia }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="pulse-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Estado operativo</p>
+          <h3>{{ etiquetaEstado(seleccionado.qrf_estado) }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="checkmark-circle-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Estado</p>
+          <h3>{{ seleccionado.qrf_activo ? 'Activo' : 'Inactivo' }}</h3>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <div class="confirmar-eliminar" *ngIf="confirmandoEliminar">
+      <ion-icon name="warning-outline" color="danger"></ion-icon>
+      <p>¿Eliminar este quirófano del sistema?</p>
+      <div class="botones-confirmar">
+        <ion-button color="danger" (click)="softDelete()">Sí, eliminar</ion-button>
+        <ion-button fill="outline" color="medium" (click)="confirmandoEliminar = false">Cancelar</ion-button>
+      </div>
+    </div>
+
+    <div class="botones-detalle">
+      <ion-button expand="block" fill="outline" color="primary" (click)="abrirEditar()">
+        <ion-icon name="create-outline" slot="start"></ion-icon>Editar
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="danger" (click)="confirmandoEliminar = true" *ngIf="!confirmandoEliminar">
+        <ion-icon name="trash-outline" slot="start"></ion-icon>Eliminar
+      </ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── EDITAR ── -->
+<ng-container *ngIf="vista === 'editar' && seleccionado">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="cancelarEditar()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Cancelar
+      </ion-button>
+      <h3>Editar Quirófano</h3>
+    </div>
+    <ion-list lines="full">
+      <ion-list-header><ion-label>Datos del Quirófano</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Nombre <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="formEditar.qrf_nombre" placeholder="Ej: Quirófano 5 - Cardiología" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Tipo de cirugía</ion-label>
+        <ion-select [(ngModel)]="formEditar.qrf_tipo_cirugia" interface="popover">
+          <ion-select-option *ngFor="let t of tipos" [value]="t">{{ t }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Estado operativo</ion-label>
+        <ion-select [(ngModel)]="formEditar.qrf_estado" interface="popover">
+          <ion-select-option *ngFor="let e of estadosOp" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label>Activo</ion-label>
+        <ion-toggle slot="end" [(ngModel)]="formEditar.qrf_activo"></ion-toggle>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarEditar()" [disabled]="!formEditarValido() || procesando">
+        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar Cambios
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="medium" (click)="cancelarEditar()">Cancelar</ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── NUEVO ── -->
+<ng-container *ngIf="vista === 'nuevo' && !guardado">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="volver()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+      </ion-button>
+      <h3>Nuevo Quirófano</h3>
+    </div>
+    <ion-list lines="full">
+      <ion-list-header><ion-label>Nuevo Quirófano</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Nombre <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="form.qrf_nombre" placeholder="Ej: Quirófano 5 - Cardiología" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Tipo de cirugía</ion-label>
+        <ion-select [(ngModel)]="form.qrf_tipo_cirugia" interface="popover">
+          <ion-select-option *ngFor="let t of tipos" [value]="t">{{ t }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Estado operativo</ion-label>
+        <ion-select [(ngModel)]="form.qrf_estado" interface="popover">
+          <ion-select-option *ngFor="let e of estadosOp" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label>Activo</ion-label>
+        <ion-toggle slot="end" [(ngModel)]="form.qrf_activo"></ion-toggle>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarNuevo()" [disabled]="!formValido() || procesando">
+        <ion-icon name="save-outline" slot="start"></ion-icon>Registrar Quirófano
+      </ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── NUEVO ÉXITO ── -->
+<ng-container *ngIf="vista === 'nuevo' && guardado">
+  <ion-content>
+    <div class="exito-contenedor">
+      <ion-icon name="checkmark-circle" color="success"></ion-icon>
+      <h2>Quirófano Registrado</h2>
+      <ion-button expand="block" (click)="volver()">Ver Listado</ion-button>
+      <ion-button expand="block" fill="outline" (click)="abrirNuevo()">Registrar Otro</ion-button>
+    </div>
+  </ion-content>
+</ng-container>

@@ -1,0 +1,70 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Asignación múltiple</h1>
+      <p class="page-subtitulo">Asignar varios activos a un mismo custodio</p>
+    </div>
+  </div>
+
+  <div class="form-panel" *ngIf="catalogo">
+    <div class="dos-col">
+      <app-section-card titulo="1. Buscar y elegir activos">
+        <ion-item>
+          <ion-label position="stacked">Código, nombre, serie o custodio actual</ion-label>
+          <ion-input [(ngModel)]="q" (keyup.enter)="buscar()"></ion-input>
+        </ion-item>
+        <ion-button (click)="buscar()" [disabled]="buscando"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
+        <ion-list>
+          <ion-item *ngFor="let a of resultados" button (click)="alternar(a)">
+            <ion-checkbox slot="start" [checked]="seleccionados.has(a.id)"></ion-checkbox>
+            <ion-label>
+              <h3>{{ a.codigo }} — {{ a.nombre }}</h3>
+              <p>{{ a.custodio?.nombreCompleto || 'Sin custodio' }} · {{ textoEstado(a.estado) }}</p>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+        <app-empty-state *ngIf="!buscando && resultados.length === 0" icono="search-outline" titulo="Busque activos para seleccionarlos"></app-empty-state>
+      </app-section-card>
+
+      <app-section-card [titulo]="'2. Destino (' + seleccionados.size + ' seleccionados)'">
+        <ion-list>
+          <ion-item *ngFor="let a of lista">
+            <ion-label>{{ a.codigo }} — {{ a.nombre }}</ion-label>
+            <ion-button slot="end" fill="clear" size="small" (click)="alternar(a)">Quitar</ion-button>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Custodio destino <span class="requerido">*</span></ion-label>
+            <ion-select [(ngModel)]="custodioId" interface="popover">
+              <ion-select-option *ngFor="let c of catalogo.custodios" [value]="c.id">{{ c.nombreCompleto }} — {{ c.area || 'sin área' }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo</ion-label>
+            <ion-select [(ngModel)]="tipo" interface="popover">
+              <ion-select-option *ngFor="let t of catalogo.tiposAsignacion" [value]="t">{{ textoEstado(t) }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones</ion-label>
+            <ion-textarea [(ngModel)]="observaciones" rows="2"></ion-textarea>
+          </ion-item>
+        </ion-list>
+        <div class="acciones">
+          <ion-button [disabled]="guardando || seleccionados.size === 0" (click)="confirmar()">Asignar</ion-button>
+        </div>
+      </app-section-card>
+    </div>
+
+    <app-section-card *ngIf="resultado" titulo="Resultado">
+      <p>{{ resultado.asignados }} activo(s) asignados.</p>
+      <ion-list *ngIf="resultado.omitidos.length">
+        <ion-item *ngFor="let o of resultado.omitidos">
+          <ion-label>{{ o.codigo || '#' + o.id }} — no se asignó: {{ o.motivo }}</ion-label>
+        </ion-item>
+      </ion-list>
+      <ion-button *ngIf="ultimosAsignados.length" fill="outline" (click)="generarActa()">
+        <ion-icon name="document-text-outline" slot="start"></ion-icon>Generar acta PDF
+      </ion-button>
+    </app-section-card>
+  </div>
+</ion-content>

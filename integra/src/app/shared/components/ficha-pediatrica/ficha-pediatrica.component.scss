@@ -1,0 +1,73 @@
+@use '../campos' as campos;
+
+:host { display: block; }
+
+.rejilla {
+  @include campos.rejilla-de-campos(220px);
+  @include campos.caja-de-campo;
+  @include campos.margen-en-tarjeta;
+}
+
+.rejilla--ancha { grid-template-columns: 1fr; }
+
+.responsable {
+  margin: 0 0 var(--space-3);
+  padding-inline: var(--space-4);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.responsable-parentesco,
+.aviso {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.aviso { margin: 0 0 var(--space-2); padding-inline: var(--space-4); }
+
+.selector-curva {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  padding-inline: var(--space-4);
+  margin-bottom: var(--space-3);
+
+  button {
+    border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .12));
+    background: transparent;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill, 999px);
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    &.activo {
+      border-color: var(--brand-primary);
+      color: var(--brand-primary);
+      font-weight: var(--fw-semibold, 600);
+    }
+  }
+}
+
+.grafico-contenedor { padding-inline: var(--space-4); }
+
+.vacunas {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-4);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+    &:last-child { border-bottom: none; }
+  }
+}
+
+.vacuna-nombre { flex: 1 1 auto; font-weight: var(--fw-medium, 500); }
+.vacuna-dosis { font-size: var(--fs-caption); color: var(--text-secondary); }

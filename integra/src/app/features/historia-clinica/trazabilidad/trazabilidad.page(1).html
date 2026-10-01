@@ -1,0 +1,34 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/historia-clinica"></ion-back-button></ion-buttons>
+    <ion-title>Trazabilidad</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="filtros-chips">
+    <ion-chip *ngFor="let t of tipos" [color]="filtroTipo===t?'tertiary':''" (click)="cambiarFiltro(t)">{{ t | titlecase }}</ion-chip>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando trazabilidad...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+    <ion-icon name="list-outline"></ion-icon>
+    <p>No hay eventos registrados</p>
+  </div>
+
+  <ion-list *ngIf="!cargando && filtrados.length>0">
+    <ion-item *ngFor="let e of filtrados">
+      <ion-icon slot="start" [name]="iconoTipo(e.tipo)" [color]="colorTipo(e.tipo)"></ion-icon>
+      <ion-label>
+        <h2>{{ e.accion }} — {{ e.modulo }}</h2>
+        <p>{{ e.detalle }}</p>
+        <p>{{ e.usuario }} · {{ e.ip }}</p>
+        <p>{{ e.fecha | date:'dd/MM/yyyy' }} {{ e.hora }}</p>
+      </ion-label>
+      <ion-chip slot="end" [color]="colorTipo(e.tipo)">{{ e.tipo }}</ion-chip>
+    </ion-item>
+  </ion-list>
+</ion-content>

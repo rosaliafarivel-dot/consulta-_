@@ -1,0 +1,167 @@
+<ion-content>
+  <div class="back-link" routerLink="/historia-clinica/buscar">
+    <ion-icon name="chevron-back"></ion-icon> Volver
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando historia clínica...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando && historia">
+    <div class="detalle-header cabecera-paciente" [attr.data-genero]="historia.asegurado.sgr_genero">
+      <div class="detalle-header-icono avatar-grande">{{ historia.asegurado.sgr_nombre.charAt(0) }}{{ historia.asegurado.sgr_apellido_paterno.charAt(0) }}</div>
+      <div class="detalle-header-texto datos-principales">
+        <h2>{{ nombreCompleto() }}</h2>
+        <p>{{ historia.numero_historia }} · {{ calcularEdad(historia.asegurado.sgr_fecha_nacimiento) }} años · {{ historia.asegurado.sgr_genero === 'M' ? 'Masculino' : 'Femenino' }}</p>
+        <ion-chip [color]="colorEstado(historia.asegurado.sgr_estado)" class="chip-estado">{{ historia.asegurado.sgr_estado }}</ion-chip>
+      </div>
+    </div>
+
+    <div class="resumen-chips">
+      <ion-chip color="primary" *ngIf="historia.ultima_consulta">
+        <ion-icon name="medical-outline"></ion-icon> Última prescripción: {{ historia.ultima_consulta | date:'dd/MM/yyyy' }}
+      </ion-chip>
+      <ion-chip [color]="historia.internaciones_activas>0?'warning':'medium'">
+        <ion-icon name="bed-outline"></ion-icon> Internaciones activas: {{ historia.internaciones_activas }}
+      </ion-chip>
+      <ion-chip color="medium">
+        <ion-icon name="document-text-outline"></ion-icon> Prescripciones vigentes: {{ historia.prescripciones_vigentes }}
+      </ion-chip>
+    </div>
+
+    <div *ngIf="historia.alergias.length>0" class="alergias-bloque">
+      <ion-icon name="alert-circle" color="danger"></ion-icon>
+      <strong>Alergias:</strong>
+      <ion-chip color="danger" *ngFor="let al of historia.alergias" class="chip-alergia">{{ al }}</ion-chip>
+    </div>
+
+    <ion-segment [(ngModel)]="seccionActiva" scrollable>
+      <ion-segment-button *ngFor="let s of secciones" [value]="s.id">
+        <ion-icon [name]="s.icon"></ion-icon>
+        <ion-label>{{ s.label }}</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+
+    <div class="detalle-body seccion-contenido">
+      <ng-container [ngSwitch]="seccionActiva">
+        <div *ngSwitchCase="'datos'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Datos personales</h3>
+          <ion-list>
+            <ion-item><ion-label><p>CI</p><h3>{{ historia.asegurado.sgr_ci }} {{ historia.asegurado.sgr_ci_expedicion }}</h3></ion-label></ion-item>
+            <ion-item><ion-label><p>Fecha de nacimiento</p><h3>{{ historia.asegurado.sgr_fecha_nacimiento | date:'dd/MM/yyyy' }}</h3></ion-label></ion-item>
+            <ion-item><ion-label><p>Teléfono</p><h3>{{ historia.asegurado.sgr_telefono }}</h3></ion-label></ion-item>
+            <ion-item><ion-label><p>Dirección</p><h3>{{ historia.asegurado.sgr_direccion }}</h3></ion-label></ion-item>
+            <ion-item><ion-label><p>Tipo de asegurado</p><h3>{{ historia.asegurado.sgr_tipo_asegurado | titlecase }}</h3></ion-label></ion-item>
+            <ion-item *ngIf="historia.asegurado.sgr_grupo_sanguineo"><ion-label><p>Grupo sanguíneo</p><h3>{{ historia.asegurado.sgr_grupo_sanguineo }}</h3></ion-label></ion-item>
+          </ion-list>
+        </div>
+        <div *ngSwitchCase="'consultas'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Consultas</h3>
+          <ion-list *ngIf="historia.diagnosticos.length > 0">
+            <ion-item *ngFor="let d of historia.diagnosticos">
+              <ion-icon name="document-text-outline" slot="start" color="tertiary"></ion-icon>
+              <ion-label><p>{{ d.dgn_codigo_cie10 }}</p><h3>{{ d.dgn_nombre }}</h3></ion-label>
+            </ion-item>
+          </ion-list>
+          <div class="sin-datos-seccion" *ngIf="historia.diagnosticos.length === 0">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>Sin diagnósticos registrados</p>
+          </div>
+        </div>
+
+        <div *ngSwitchCase="'internaciones'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Internaciones</h3>
+          <ion-list *ngIf="historia.encuentros.length > 0">
+            <ion-item *ngFor="let e of historia.encuentros">
+              <ion-icon name="bed-outline" slot="start" color="warning"></ion-icon>
+              <ion-label>
+                <p>{{ e.tipo === 'internacion' ? 'Internación' : e.tipo === 'emergencia_observacion' ? 'Observación (Emergencias)' : 'Triaje (Emergencias)' }}<ng-container *ngIf="e.fecha"> — {{ e.fecha | date:'dd/MM/yyyy' }}</ng-container></p>
+                <h3>{{ e.detalle }}</h3>
+              </ion-label>
+              <ion-badge slot="end" color="medium">{{ e.estado }}</ion-badge>
+            </ion-item>
+          </ion-list>
+          <div class="sin-datos-seccion" *ngIf="historia.encuentros.length === 0">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>Sin internaciones ni episodios de emergencia registrados</p>
+          </div>
+        </div>
+
+        <div *ngSwitchCase="'prescripciones'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Prescripciones</h3>
+          <ion-list *ngIf="historia.prescripciones.length > 0">
+            <ion-item *ngFor="let p of historia.prescripciones">
+              <ion-icon name="medkit-outline" slot="start" color="primary"></ion-icon>
+              <ion-label>
+                <p>{{ p.prs_codigo }} — {{ p.prs_fecha | date:'dd/MM/yyyy' }}</p>
+                <h3>{{ p.prs_medico_nombre }}</h3>
+                <p *ngFor="let item of p.prs_items">{{ item.itp_medicamento_nombre }} · {{ item.itp_dosis }} · {{ item.itp_frecuencia }}</p>
+              </ion-label>
+              <ion-badge slot="end" [color]="p.prs_estado === 'dispensada' ? 'success' : 'medium'">{{ p.prs_estado }}</ion-badge>
+            </ion-item>
+          </ion-list>
+          <div class="sin-datos-seccion" *ngIf="historia.prescripciones.length === 0">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>Sin prescripciones registradas</p>
+          </div>
+        </div>
+
+        <div *ngSwitchCase="'resultados'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Lab/Imagen</h3>
+          <ion-list *ngIf="historia.resultados_laboratorio.length > 0 || historia.informes_imagen.length > 0">
+            <ion-item *ngFor="let r of historia.resultados_laboratorio">
+              <ion-icon name="flask-outline" slot="start" color="tertiary"></ion-icon>
+              <ion-label><p>Laboratorio — {{ r.fecha | date:'dd/MM/yyyy' }}</p><h3>{{ r.estudio }}</h3></ion-label>
+              <ion-badge slot="end" [color]="r.estado === 'completo' ? 'success' : 'medium'">{{ r.estado }}</ion-badge>
+            </ion-item>
+            <ion-item *ngFor="let i of historia.informes_imagen">
+              <ion-icon name="scan-outline" slot="start" color="tertiary"></ion-icon>
+              <ion-label><p>Imagenología — {{ i.fecha | date:'dd/MM/yyyy' }}</p><h3>{{ i.estudio }}</h3></ion-label>
+              <ion-badge slot="end" [color]="i.estado === 'firmado' ? 'success' : 'medium'">{{ i.estado }}</ion-badge>
+            </ion-item>
+          </ion-list>
+          <div class="sin-datos-seccion" *ngIf="historia.resultados_laboratorio.length === 0 && historia.informes_imagen.length === 0">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>Sin resultados de laboratorio ni informes de imagen</p>
+          </div>
+        </div>
+
+        <div *ngSwitchCase="'social'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Trabajo Social</h3>
+          <ion-list *ngIf="historia.casos_sociales.length > 0">
+            <ion-item *ngFor="let c of historia.casos_sociales">
+              <ion-icon name="people-circle-outline" slot="start" color="tertiary"></ion-icon>
+              <ion-label>
+                <p>{{ c.cst_tipo_vulnerabilidad }} — {{ c.cst_fecha_apertura | date:'dd/MM/yyyy' }}</p>
+                <h3>{{ c.cst_motivo }}</h3>
+                <p>{{ c.cst_trabajador_social }}</p>
+              </ion-label>
+              <ion-badge slot="end" color="tertiary">{{ c.cst_estado.replace('_', ' ') }}</ion-badge>
+            </ion-item>
+          </ion-list>
+          <div class="sin-datos-seccion" *ngIf="historia.casos_sociales.length === 0">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>Sin casos sociales registrados</p>
+          </div>
+        </div>
+
+        <div *ngSwitchDefault>
+          <div class="sin-datos-seccion">
+            <ion-icon name="document-outline"></ion-icon>
+            <p>No hay registros disponibles</p>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+  </ng-container>
+
+  <div class="sin-resultados" *ngIf="errorIdInvalido">
+    <ion-icon name="alert-circle-outline"></ion-icon>
+    <p>No se pudo identificar al paciente. El enlace no incluye un identificador válido.</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && !historia && !errorIdInvalido">
+    <ion-icon name="alert-circle-outline"></ion-icon>
+    <p>No se encontró la historia clínica</p>
+  </div>
+</ion-content>

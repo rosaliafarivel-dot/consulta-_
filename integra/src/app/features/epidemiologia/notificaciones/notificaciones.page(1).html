@@ -1,0 +1,165 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Notificaciones Epidemiológicas</h1>
+        <p class="page-subtitulo">{{ notificaciones.length }} notificación(es) registrada(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Notificación
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-input
+        [(ngModel)]="terminoBusquedaCi"
+        placeholder="Buscar por CI del paciente..."
+        class="search-input"
+        (keyup.enter)="buscar()">
+      </ion-input>
+      <ion-select [(ngModel)]="filtroEstado" interface="popover" placeholder="Todos los estados" class="select-estado" (ionChange)="buscar()">
+        <ion-select-option value="">Todos los estados</ion-select-option>
+        <ion-select-option value="notificada">Notificada</ion-select-option>
+        <ion-select-option value="confirmada">Confirmada</ion-select-option>
+        <ion-select-option value="descartada">Descartada</ion-select-option>
+      </ion-select>
+      <ion-button fill="outline" (click)="buscar()">
+        <ion-icon slot="start" name="search-outline"></ion-icon>Buscar
+      </ion-button>
+      <ion-button fill="clear" color="medium" (click)="limpiarBusqueda()">
+        Limpiar
+      </ion-button>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando notificaciones...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <div class="lista-tabla">
+        <table class="notificaciones-table">
+          <thead>
+            <tr>
+              <th>CI</th>
+              <th>Paciente</th>
+              <th>Enfermedad</th>
+              <th>Fecha diagnóstico</th>
+              <th>Estado</th>
+              <th>Cambiar estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let n of notificaciones">
+              <td><span class="dato-principal">{{ n.noe_ci }}</span></td>
+              <td>{{ n.noe_paciente }}</td>
+              <td>
+                {{ n.noe_enfermedad_nombre || nombreEnfermedad(n.noe_enfermedad_id) }}
+                <span class="chip-especialidad" *ngIf="n.noe_enfermedad_codigo_cie10">{{ n.noe_enfermedad_codigo_cie10 }}</span>
+              </td>
+              <td>{{ n.noe_fecha_diagnostico }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="'estado-' + colorEstado(n.noe_estado)">
+                  {{ n.noe_estado }}
+                </span>
+              </td>
+              <td>
+                <div class="botones-accion">
+                  <ion-button size="small" fill="outline" color="primary" (click)="cambiarEstado(n, 'notificada')" [disabled]="n.noe_estado === 'notificada'">Notificada</ion-button>
+                  <ion-button size="small" fill="outline" color="success" (click)="cambiarEstado(n, 'confirmada')" [disabled]="n.noe_estado === 'confirmada'">Confirmada</ion-button>
+                  <ion-button size="small" fill="outline" color="danger" (click)="cambiarEstado(n, 'descartada')" [disabled]="n.noe_estado === 'descartada'">Descartada</ion-button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="notificaciones.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin notificaciones para los filtros seleccionados</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="analytics-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nueva Notificación</h2>
+        <p>Registro de enfermedad de notificación obligatoria</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del paciente</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI *</ion-label>
+            <ion-input [(ngModel)]="form.noe_ci" placeholder="Ej. 1234567 LP"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Nombre del paciente *</ion-label>
+            <ion-input [(ngModel)]="form.noe_paciente" placeholder="Nombre completo"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos clínicos</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Enfermedad notificable *</ion-label>
+            <ion-select [(ngModel)]="form.noe_enfermedad_id" interface="action-sheet">
+              <ion-select-option *ngFor="let e of enfermedades" [value]="e.enn_id">{{ e.enn_nombre }} ({{ e.enn_codigo_cie10 }})</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de diagnóstico *</ion-label>
+            <ion-input [(ngModel)]="form.noe_fecha_diagnostico" type="date"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Médico</ion-label>
+            <ion-select [(ngModel)]="form.noe_medico_id" interface="action-sheet">
+              <ion-select-option [value]="null">Sin especificar</ion-select-option>
+              <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">{{ m.mdc_nombre }} {{ m.mdc_apellido_paterno }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones</ion-label>
+            <ion-textarea [(ngModel)]="form.noe_observaciones" placeholder="Observaciones adicionales" auto-grow="true"></ion-textarea>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Notificación
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

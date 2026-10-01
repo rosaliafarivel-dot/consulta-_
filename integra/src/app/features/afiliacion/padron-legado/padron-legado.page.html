@@ -1,0 +1,80 @@
+<ion-content>
+  <app-page-scaffold
+    titulo="Padrón anterior"
+    subtitulo="Filas del sistema anterior que no entraron a personas. Se conservan tal como estaban; corrija el dato en el origen y vuelva a ejecutar el importador.">
+
+    <app-section-card *ngIf="resumen" titulo="Importación">
+      <app-stat-row>
+        <app-stat-card etiqueta="Filas leídas" [valor]="resumen.total"></app-stat-card>
+        <app-stat-card etiqueta="Importadas" tono="success" [valor]="resumen.importadas"></app-stat-card>
+        <app-stat-card etiqueta="Por corregir" tono="warning" [valor]="resumen.rechazadas"></app-stat-card>
+      </app-stat-row>
+    </app-section-card>
+
+    <app-section-card titulo="Filas por corregir">
+      <div class="filtros">
+        <ion-chip [outline]="motivo !== ''" [color]="motivo === '' ? 'primary' : 'medium'" (click)="filtrar('')">
+          Todas<span *ngIf="resumen"> ({{ resumen.rechazadas }})</span>
+        </ion-chip>
+        <ion-chip
+          *ngFor="let m of resumen?.rechazadasPorMotivo"
+          [outline]="motivo !== m.motivo"
+          [color]="motivo === m.motivo ? 'primary' : 'medium'"
+          (click)="filtrar(m.motivo)">
+          {{ etiquetaMotivo(m.motivo) }} ({{ m.cantidad }})
+        </ion-chip>
+      </div>
+
+      <p class="ayuda" *ngIf="ayudaMotivo">{{ ayudaMotivo }}</p>
+
+      <ion-item class="buscador">
+        <ion-label position="stacked">Buscar por CI, nombre, apellido, matrícula anterior o nº de fila</ion-label>
+        <ion-input [(ngModel)]="busqueda" (keyup.enter)="buscar()" placeholder="Ej. 1234567 o QUISPE"></ion-input>
+        <ion-button slot="end" fill="clear" (click)="buscar()" aria-label="Buscar">
+          <ion-icon name="search-outline" slot="icon-only"></ion-icon>
+        </ion-button>
+      </ion-item>
+
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+
+      <app-empty-state
+        *ngIf="error && !cargando"
+        icono="cloud-offline-outline"
+        titulo="No se pudo cargar"
+        subtitulo="Esta pantalla es solo para administración. Si ya lo es, intente de nuevo."></app-empty-state>
+
+      <app-empty-state
+        *ngIf="!cargando && !error && !filas.length"
+        icono="checkmark-done-outline"
+        titulo="Nada por corregir"
+        subtitulo="No hay filas rechazadas con ese filtro."></app-empty-state>
+
+      <ul class="lista" *ngIf="!cargando && filas.length">
+        <li *ngFor="let f of filas" class="fila">
+          <div class="fila-datos">
+            <strong>{{ f.apellidos || '—' }}, {{ f.nombres || '—' }}</strong>
+            <span class="fila-meta">
+              CI <span class="dato">{{ f.cedula || '—' }}</span>
+              · Nac. <span class="dato">{{ f.fechaNacimiento || '—' }}</span>
+              · Sexo <span class="dato">{{ f.sexo || '—' }}</span>
+            </span>
+            <span class="fila-meta">
+              Fila #{{ f.legadoId }}
+              <ng-container *ngIf="f.matriculaLegada"> · Matrícula anterior <span class="dato">{{ f.matriculaLegada }}</span></ng-container>
+              <ng-container *ngIf="f.tipoAfiliado"> · {{ f.tipoAfiliado }}</ng-container>
+              <ng-container *ngIf="f.estadoLegado"> ({{ f.estadoLegado }})</ng-container>
+            </span>
+            <span class="fila-meta" *ngIf="f.detalle">{{ f.detalle }}</span>
+          </div>
+          <app-status-chip tono="warning" [texto]="etiquetaMotivo(f.motivo)"></app-status-chip>
+        </li>
+      </ul>
+
+      <div class="paginacion" *ngIf="total > 0">
+        <ion-button size="small" fill="outline" (click)="irAPagina(pagina - 1)" [disabled]="pagina <= 1 || cargando">Anterior</ion-button>
+        <span>Página {{ pagina }} de {{ totalPaginas }} · {{ total }} filas</span>
+        <ion-button size="small" fill="outline" (click)="irAPagina(pagina + 1)" [disabled]="pagina >= totalPaginas || cargando">Siguiente</ion-button>
+      </div>
+    </app-section-card>
+  </app-page-scaffold>
+</ion-content>

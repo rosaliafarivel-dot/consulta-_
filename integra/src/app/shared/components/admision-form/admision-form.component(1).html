@@ -1,0 +1,81 @@
+<div class="cargando-contenedor" *ngIf="buscando && !asegurado">
+  <ion-spinner name="crescent"></ion-spinner><p>Buscando paciente...</p>
+</div>
+
+<ng-container *ngIf="!buscando || asegurado">
+  <div class="form-panel" *ngIf="!asegurado && !yaAdmitido">
+    <app-section-card titulo="Buscar paciente">
+      <ion-list>
+        <ion-item>
+          <ion-icon name="card-outline" slot="start" color="primary"></ion-icon>
+          <ion-label position="stacked">Cédula de Identidad</ion-label>
+          <ion-input type="text" [(ngModel)]="ci" placeholder="Ej. 1234567" (keyup.enter)="buscar()"></ion-input>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="buscar()" [disabled]="buscando || !ci.trim()">
+        <ion-spinner name="crescent" *ngIf="buscando" class="spinner-inline"></ion-spinner>
+        <ion-icon slot="start" name="search-outline" *ngIf="!buscando"></ion-icon>
+        {{ buscando ? 'Buscando...' : 'Buscar paciente' }}
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="sin-resultados" *ngIf="noEncontrado && !asegurado">
+    <ion-icon name="person-outline"></ion-icon>
+    <p>No se encontró asegurado con CI "{{ ci }}"</p>
+    <p class="sin-subtitulo">Verifique el número o registre al asegurado</p>
+    <div class="botones-accion">
+      <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
+      </ion-button>
+    </div>
+  </div>
+
+  <ng-container *ngIf="asegurado && !yaAdmitido">
+    <div class="detalle-header">
+      <div class="detalle-header-icono">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ nombreCompleto(asegurado) }}</h2>
+        <p>
+          {{ edadAsegurado(asegurado.sgr_fecha_nacimiento) }} años · {{ asegurado.sgr_genero === 'M' ? 'Masculino' : 'Femenino' }}
+          <span *ngIf="asegurado.sgr_grupo_sanguineo"> · GS: {{ asegurado.sgr_grupo_sanguineo }}</span>
+        </p>
+        <ion-badge [color]="colorEstado(asegurado.sgr_estado)">{{ asegurado.sgr_estado | titlecase }}</ion-badge>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <app-section-card titulo="Datos del asegurado">
+        <div class="detalle-info-row"><span class="detalle-info-label">Estado</span><span class="detalle-info-valor">{{ asegurado.sgr_estado | titlecase }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Tipo</span><span class="detalle-info-valor">{{ asegurado.sgr_tipo_asegurado | titlecase }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Edad</span><span class="detalle-info-valor">{{ edadAsegurado(asegurado.sgr_fecha_nacimiento) }} años</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Género</span><span class="detalle-info-valor">{{ asegurado.sgr_genero === 'M' ? 'Masculino' : 'Femenino' }}</span></div>
+      </app-section-card>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" [disabled]="asegurado.sgr_estado!=='activo'" (click)="admitir()">
+          <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>{{ textoBotonAdmitir }}
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <div class="exito-contenedor" *ngIf="yaAdmitido && asegurado">
+    <ion-icon name="checkmark-circle"></ion-icon>
+    <p>Paciente admitido</p>
+    <small>{{ nombreCompleto(asegurado) }}</small>
+    <div class="botones-accion">
+      <ion-button expand="block" fill="outline" color="medium" (click)="nueva()">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva admisión
+      </ion-button>
+    </div>
+  </div>
+</ng-container>

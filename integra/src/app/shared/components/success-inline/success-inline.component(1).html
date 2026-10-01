@@ -1,0 +1,10 @@
+<div class="exito-linea" role="status" aria-live="polite">
+  <ion-icon class="exito-icono" name="checkmark-circle" aria-hidden="true"></ion-icon>
+  <div class="exito-cuerpo">
+    <p class="exito-titulo">{{ titulo }}</p>
+    <p class="exito-subtitulo" *ngIf="subtitulo">{{ subtitulo }}</p>
+    <div class="exito-acciones">
+      <ng-content></ng-content>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,154 @@
+{
+  "especialidades": [
+    {
+      "spc_id": 1,
+      "spc_nombre": "Medicina General",
+      "spc_codigo": "MG",
+      "spc_descripcion": "Atención médica general",
+      "spc_duracion_consulta": 15,
+      "spc_fichas_virtuales": 10,
+      "spc_fichas_presenciales": 20,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 2,
+      "spc_nombre": "Pediatría",
+      "spc_codigo": "PED",
+      "spc_descripcion": "Atención médica pediátrica",
+      "spc_duracion_consulta": 20,
+      "spc_fichas_virtuales": 8,
+      "spc_fichas_presenciales": 15,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 3,
+      "spc_nombre": "Ginecología",
+      "spc_codigo": "GIN",
+      "spc_descripcion": "Salud reproductiva femenina",
+      "spc_duracion_consulta": 25,
+      "spc_fichas_virtuales": 6,
+      "spc_fichas_presenciales": 12,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 4,
+      "spc_nombre": "Cardiología",
+      "spc_codigo": "CAR",
+      "spc_descripcion": "Enfermedades cardiovasculares",
+      "spc_duracion_consulta": 30,
+      "spc_fichas_virtuales": 5,
+      "spc_fichas_presenciales": 10,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 5,
+      "spc_nombre": "Neurología",
+      "spc_codigo": "NEU",
+      "spc_descripcion": "Enfermedades del sistema nervioso",
+      "spc_duracion_consulta": 40,
+      "spc_fichas_virtuales": 4,
+      "spc_fichas_presenciales": 8,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 6,
+      "spc_nombre": "Traumatología",
+      "spc_codigo": "TRA",
+      "spc_descripcion": "Lesiones del sistema músculo-esquelético",
+      "spc_duracion_consulta": 25,
+      "spc_fichas_virtuales": 5,
+      "spc_fichas_presenciales": 10,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 7,
+      "spc_nombre": "Oftalmología",
+      "spc_codigo": "OFT",
+      "spc_descripcion": "Enfermedades oculares",
+      "spc_duracion_consulta": 20,
+      "spc_fichas_virtuales": 6,
+      "spc_fichas_presenciales": 10,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 8,
+      "spc_nombre": "Dermatología",
+      "spc_codigo": "DER",
+      "spc_descripcion": "Enfermedades de la piel",
+      "spc_duracion_consulta": 20,
+      "spc_fichas_virtuales": 5,
+      "spc_fichas_presenciales": 10,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 9,
+      "spc_nombre": "Endocrinología",
+      "spc_codigo": "END",
+      "spc_descripcion": "Trastornos hormonales y metabólicos",
+      "spc_duracion_consulta": 30,
+      "spc_fichas_virtuales": 4,
+      "spc_fichas_presenciales": 8,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 10,
+      "spc_nombre": "Nefrología",
+      "spc_codigo": "NEF",
+      "spc_descripcion": "Enfermedades renales",
+      "spc_duracion_consulta": 30,
+      "spc_fichas_virtuales": 3,
+      "spc_fichas_presenciales": 7,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 11,
+      "spc_nombre": "Oncología",
+      "spc_codigo": "ONC",
+      "spc_descripcion": "Diagnóstico y tratamiento del cáncer",
+      "spc_duracion_consulta": 40,
+      "spc_fichas_virtuales": 4,
+      "spc_fichas_presenciales": 6,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 12,
+      "spc_nombre": "Cirugía General",
+      "spc_codigo": "CIR",
+      "spc_descripcion": "Procedimientos quirúrgicos generales",
+      "spc_duracion_consulta": 30,
+      "spc_fichas_virtuales": 3,
+      "spc_fichas_presenciales": 8,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 13,
+      "spc_nombre": "Medicina Familiar",
+      "spc_codigo": "MF",
+      "spc_descripcion": "Atención integral familiar",
+      "spc_duracion_consulta": 20,
+      "spc_fichas_virtuales": 8,
+      "spc_fichas_presenciales": 15,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 14,
+      "spc_nombre": "Obstetricia",
+      "spc_codigo": "OBS",
+      "spc_descripcion": "Control prenatal y parto",
+      "spc_duracion_consulta": 25,
+      "spc_fichas_virtuales": 6,
+      "spc_fichas_presenciales": 12,
+      "spc_activa": true
+    },
+    {
+      "spc_id": 15,
+      "spc_nombre": "Odontología",
+      "spc_codigo": "ODO",
+      "spc_descripcion": "Atención odontológica y salud bucal",
+      "spc_duracion_consulta": 30,
+      "spc_fichas_virtuales": 0,
+      "spc_fichas_presenciales": 12,
+      "spc_activa": true
+    }
+  ]
+}

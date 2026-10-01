@@ -1,0 +1,110 @@
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+const { requiereRepresentanteLegal } = require('../../utils/empresa');
+
+async function listar() {
+  const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
+  return registros.map(mapEmpresa);
+}
+
+async function crear(datos) {
+  const creada = await prisma.empresa.create({ data: datosDesdeEntrada(datos) });
+  return mapEmpresa(creada);
+}
+
+async function actualizar(id, datos) {
+  const existente = await prisma.empresa.findUnique({ where: { id: Number(id) } });
+  if (!existente) {
+    throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
+  }
+  const actualizada = await prisma.empresa.update({
+    where: { id: Number(id) },
+    data: datosDesdeEntrada(datos, true, existente),
+  });
+  return mapEmpresa(actualizada);
+}
+
+/** Texto de un campo opcional: en blanco significa "sin dato", o sea NULL, no ''. */
+function textoOpcional(valor) {
+  const t = String(valor ?? '').trim();
+  return t === '' ? null : t;
+}
+
+/** Fecha de un campo opcional; en blanco es NULL. Rechaza lo que no sea una fecha. */
+function fechaOpcional(valor, campo) {
+  if (valor === null || valor === undefined || String(valor).trim() === '') return null;
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) {
+    throw new ApiError(400, 'datos_invalidos', `${campo} no es una fecha válida`);
+  }
+  return fecha;
+}
+
+/**
+ * @param d         cuerpo de la petición (nombres con prefijo mpr_)
+ * @param parcial   true en una actualización: sólo se tocan los campos enviados
+ * @param existente fila actual, para resolver reglas que dependen de campos que
+ *                  esta petición quizá no manda (el tipo de empleador)
+ */
+function datosDesdeEntrada(d, parcial = false, existente = null) {
+  const data = {};
+  const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
+  if (d.mpr_razon_social !== undefined) set('razonSocial', d.mpr_razon_social);
+  if (d.mpr_nit !== undefined) set('nit', d.mpr_nit);
+  if (d.mpr_tipo_empleador !== undefined) set('tipoEmpleador', d.mpr_tipo_empleador);
+  if (d.mpr_direccion !== undefined) set('direccion', d.mpr_direccion);
+  if (d.mpr_telefono !== undefined) set('telefono', d.mpr_telefono);
+  if (d.mpr_sector !== undefined) set('sector', d.mpr_sector);
+  if (d.mpr_estado !== undefined) set('estado', d.mpr_estado);
+  if (d.mpr_fecha_afiliacion !== undefined) set('fechaAfiliacion', new Date(d.mpr_fecha_afiliacion));
+  if (d.mpr_nro_resolucion_asuss !== undefined) {
+    set('nroResolucionAsuss', textoOpcional(d.mpr_nro_resolucion_asuss));
+  }
+  if (d.mpr_fecha_emision_licencia !== undefined) {
+    set('fechaEmisionLicencia', fechaOpcional(d.mpr_fecha_emision_licencia, 'La fecha de emisión de la licencia de funcionamiento'));
+  }
+
+  // El representante legal depende del tipo de empleador, que puede venir en
+  // esta petición o estar sólo en la fila guardada.
+  const tipoEfectivo = data.tipoEmpleador ?? existente?.tipoEmpleador;
+  if (!requiereRepresentanteLegal(tipoEfectivo)) {
+    // Un independiente no tiene representante: si el cliente mandó uno igual,
+    // se descarta, y si el tipo cambió a independiente se limpia el anterior.
+    data.representanteLegal = null;
+  } else if (d.mpr_representante_legal !== undefined) {
+    const representante = textoOpcional(d.mpr_representante_legal);
+    // No se exige al editar (el padrón viejo no lo tiene), pero sí se impide
+    // borrarlo: mandarlo vacío es distinto de no mandarlo.
+    if (representante === null && parcial) {
+      throw new ApiError(400, 'datos_invalidos', 'El representante legal no puede quedar vacío para este tipo de empleador');
+    }
+    set('representanteLegal', representante);
+  }
+
+  if (!parcial) {
+    data.estado = data.estado ?? 'activo';
+    data.fechaAfiliacion = data.fechaAfiliacion ?? new Date();
+  }
+  return data;
+}
+
+function mapEmpresa(e) {
+  return {
+    mpr_id: e.id,
+    mpr_razon_social: e.razonSocial,
+    mpr_nit: e.nit,
+    mpr_tipo_empleador: e.tipoEmpleador,
+    mpr_direccion: e.direccion,
+    mpr_telefono: e.telefono,
+    mpr_sector: e.sector,
+    mpr_estado: e.estado,
+    mpr_fecha_afiliacion: e.fechaAfiliacion.toISOString().slice(0, 10),
+    mpr_nro_resolucion_asuss: e.nroResolucionAsuss ?? null,
+    mpr_fecha_emision_licencia: e.fechaEmisionLicencia
+      ? e.fechaEmisionLicencia.toISOString().slice(0, 10)
+      : null,
+    mpr_representante_legal: e.representanteLegal ?? null,
+  };
+}
+
+module.exports = { listar, crear, actualizar, mapEmpresa };
