@@ -1,0 +1,237 @@
+<ion-content>
+
+  <!-- ══════════════ LISTADO ══════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Flota y Ambulancias</h1>
+        <p class="page-subtitulo">{{ vehiculosFiltrados.length }} unidad(es) en esta vista</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile" *ngIf="puedeGestionar">
+        <ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>{{ filtroCategoria === 'ambulancias' ? 'Nueva Ambulancia' : 'Nuevo Vehículo' }}</ion-button>
+        <ion-button fill="outline" (click)="verMapa()"><ion-icon slot="start" name="map-outline"></ion-icon>GPS de toda la flota</ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-searchbar [(ngModel)]="busqueda" (ionInput)="cargar()" [debounce]="300" mode="md"
+        placeholder="Buscar placa, marca, modelo..." class="search-input"></ion-searchbar>
+      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" placeholder="Estado" interface="popover" aria-label="Filtrar por estado">
+        <ion-select-option value="">Todos los estados</ion-select-option>
+        <ion-select-option *ngFor="let e of estados" [value]="e.valor">{{ e.etiqueta }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="filtroCategoria" (ionChange)="cambiarCategoria($event)" placeholder="Categoría" interface="popover" aria-label="Filtrar por flota o ambulancias">
+        <ion-select-option value="todos">Toda la flota</ion-select-option>
+        <ion-select-option value="flota">Solo flota</ion-select-option>
+        <ion-select-option value="ambulancias">Solo ambulancias</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando flota...</p></div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="tabla-veh">
+          <thead><tr><th>Placa</th><th>Vehículo</th><th>Clasificación</th><th>GPS</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let v of vehiculosFiltrados" class="fila-clickeable" (click)="verRegistro(v)">
+              <td><span class="dato-principal">{{ v.veh_placa }}</span></td>
+              <td>{{ v.veh_marca }} {{ v.veh_modelo }} <span class="dato-secundario">{{ v.veh_anio }}<ng-container *ngIf="v.veh_color"> · {{ v.veh_color }}</ng-container></span></td>
+              <td><span class="chip-clasificacion" [class.chip-ambulancia]="v.veh_tipo === 'ambulancia'">{{ v.veh_tipo === 'ambulancia' ? 'Ambulancia' : etiquetaTipo(v.veh_tipo) }}</span></td>
+              <td>
+                <span *ngIf="v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null" class="gps-ubicacion">
+                  {{ v.veh_ubicacion_lat | number:'1.4-4' }}, {{ v.veh_ubicacion_lng | number:'1.4-4' }}
+                </span>
+                <span *ngIf="v.veh_ubicacion_lat == null || v.veh_ubicacion_lng == null" class="gps-sin-ubicacion">Sin ubicación</span>
+                <span class="dato-secundario" *ngIf="v.veh_ubicacion_actualizada_en">{{ v.veh_ubicacion_actualizada_en | date:'short' }}</span>
+              </td>
+              <td><span class="estado-badge" [ngClass]="'estado-' + tonoEstado(v.veh_estado)">{{ etiquetaEstado(v.veh_estado) }}</span></td>
+              <td><ion-button size="small" fill="clear" (click)="registrarUbicacion(v, $event)" aria-label="Registrar ubicación actual">
+                <ion-icon slot="start" name="locate-outline"></ion-icon>Reportar GPS
+              </ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sin-resultados" *ngIf="vehiculosFiltrados.length === 0"><ion-icon name="search-outline"></ion-icon><p>Sin unidades para los filtros seleccionados</p></div>
+      </div>
+
+      <div class="lista-cards">
+        <div class="card-veh" *ngFor="let v of vehiculosFiltrados" (click)="verRegistro(v)">
+          <div class="card-veh-top">
+            <span class="dato-principal">{{ v.veh_placa }}</span>
+            <span class="estado-badge" [ngClass]="'estado-' + tonoEstado(v.veh_estado)">{{ etiquetaEstado(v.veh_estado) }}</span>
+          </div>
+          <div>{{ v.veh_marca }} {{ v.veh_modelo }} ({{ v.veh_anio }})</div>
+          <div class="card-veh-meta"><span>{{ v.veh_tipo === 'ambulancia' ? 'Ambulancia' : etiquetaTipo(v.veh_tipo) }}</span><span>{{ v.veh_kilometraje | number:'1.0-0' }} km</span></div>
+          <div class="gps-ubicacion" *ngIf="v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null">GPS: {{ v.veh_ubicacion_lat | number:'1.4-4' }}, {{ v.veh_ubicacion_lng | number:'1.4-4' }}</div>
+          <div class="gps-sin-ubicacion" *ngIf="v.veh_ubicacion_lat == null || v.veh_ubicacion_lng == null">Sin ubicación GPS reportada</div>
+          <ion-button size="small" fill="outline" (click)="registrarUbicacion(v, $event)"><ion-icon slot="start" name="locate-outline"></ion-icon>Reportar ubicación actual</ion-button>
+        </div>
+        <div class="sin-resultados" *ngIf="vehiculosFiltrados.length === 0"><ion-icon name="search-outline"></ion-icon><p>Sin unidades</p></div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil" *ngIf="puedeGestionar">
+      <ion-fab-button (click)="abrirNuevo()" aria-label="Nuevo vehículo"><ion-icon name="add"></ion-icon></ion-fab-button>
+    </ion-fab>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'mapa'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver a la tabla</div>
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">GPS de toda la flota</h1>
+        <p class="page-subtitulo">Vehículos y ambulancias comparten el mismo mapa. {{ vehiculosFiltrados.length - vehiculosSinGps.length }} con ubicación; {{ vehiculosSinGps.length }} pendientes de reporte.</p>
+      </div>
+      <div class="page-header-actions"><ion-button fill="outline" (click)="cargar()"><ion-icon slot="start" name="refresh-outline"></ion-icon>Actualizar</ion-button></div>
+    </div>
+    <div class="leyenda-gps"><span><i class="gps-punto gps-punto-flota"></i>Flota</span><span><i class="gps-punto gps-punto-ambulancia"></i>Ambulancias</span></div>
+    <div id="mapa-flota-unificada" class="mapa-flota-unificada"></div>
+    <div class="panel-sin-gps" *ngIf="vehiculosSinGps.length">
+      <h2>Unidades sin ubicación reportada</h2>
+      <p>Captura la ubicación desde un dispositivo con permisos GPS para que aparezcan en el mapa.</p>
+      <div class="sin-gps-fila" *ngFor="let v of vehiculosSinGps">
+        <span><strong>{{ v.veh_placa }}</strong> · {{ v.veh_marca }} {{ v.veh_modelo }} <small>{{ v.veh_tipo === 'ambulancia' ? 'Ambulancia' : etiquetaTipo(v.veh_tipo) }}</small></span>
+        <ion-button size="small" fill="outline" (click)="registrarUbicacion(v, $event)"><ion-icon slot="start" name="locate-outline"></ion-icon>Reportar posición</ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════ DETALLE ══════════════ -->
+  <ng-container *ngIf="vista === 'detalle' && detalle">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="car-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ detalle.veh_placa }}</h2>
+        <p>{{ detalle.veh_marca }} {{ detalle.veh_modelo }} · {{ etiquetaTipo(detalle.veh_tipo) }}</p>
+      </div>
+      <span class="estado-badge" [ngClass]="'estado-' + tonoEstado(detalle.veh_estado)">{{ etiquetaEstado(detalle.veh_estado) }}</span>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">{{ detalle.veh_tipo === 'ambulancia' ? 'Datos de la ambulancia' : 'Datos del vehículo' }}</h3>
+        <div class="detalle-fila"><span>Año</span><span>{{ detalle.veh_anio }}</span></div>
+        <div class="detalle-fila"><span>Color</span><span>{{ detalle.veh_color || '—' }}</span></div>
+        <div class="detalle-fila"><span>Kilometraje</span><span>{{ detalle.veh_kilometraje | number:'1.0-0' }} km</span></div>
+        <div class="detalle-fila"><span>Capacidad</span><span>{{ detalle.veh_capacidad_pasajeros ? detalle.veh_capacidad_pasajeros + ' pasajeros' : '—' }}</span></div>
+        <div class="detalle-fila"><span>N° motor</span><span>{{ detalle.veh_numero_motor || '—' }}</span></div>
+        <div class="detalle-fila"><span>N° chasis</span><span>{{ detalle.veh_numero_chasis || '—' }}</span></div>
+        <div class="detalle-fila"><span>Adquisición</span><span>{{ detalle.veh_fecha_adquisicion || '—' }}</span></div>
+        <div class="detalle-fila"><span>Establecimiento</span><span>{{ nombreEstablecimiento(detalle.veh_establecimiento_id) }}</span></div>
+      </div>
+
+      <div class="detalle-seccion" *ngIf="detalle.ambulancia_detalle as ambulancia">
+        <h3 class="detalle-seccion-titulo">Datos operativos de ambulancia</h3>
+        <div class="detalle-fila"><span>Tipo</span><span>{{ ambulancia.tipo === 'avanzada' ? 'Avanzada' : 'Básica' }}</span></div>
+        <div class="detalle-fila"><span>Capacidad de pacientes</span><span>{{ ambulancia.capacidad_pacientes }}</span></div>
+        <div class="detalle-fila"><span>Último mantenimiento</span><span>{{ ambulancia.fecha_ultimo_mantenimiento || '—' }}</span></div>
+        <div class="detalle-fila"><span>Próximo mantenimiento</span><span>{{ ambulancia.fecha_proximo_mantenimiento || '—' }}</span></div>
+        <div class="detalle-fila" *ngFor="let equipo of ambulancia.equipamiento"><span>Equipamiento</span><span>{{ equipo }}</span></div>
+        <div class="detalle-fila" *ngIf="ambulancia.equipamiento.length === 0"><span>Equipamiento</span><span>Sin especificar</span></div>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Asignación actual</h3>
+        <p *ngIf="!detalle.asignacion_activa" class="dato-secundario">Sin conductor asignado.</p>
+        <div class="detalle-fila" *ngIf="detalle.asignacion_activa">
+          <span>Conductor</span><span>{{ detalle.asignacion_activa.cnd_nombre_completo }}</span>
+        </div>
+        <div class="detalle-fila" *ngIf="detalle.asignacion_activa">
+          <span>Desde</span><span>{{ detalle.asignacion_activa.asv_fecha_inicio | date:'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+      </div>
+
+      <div class="detalle-seccion" *ngIf="detalle.mantenimiento_abierto">
+        <h3 class="detalle-seccion-titulo">Mantenimiento en proceso</h3>
+        <div class="detalle-fila"><span>Tipo</span><span>{{ detalle.mantenimiento_abierto.mtv_tipo === 'preventivo' ? 'Preventivo' : 'Correctivo' }}</span></div>
+        <div class="detalle-fila"><span>Taller</span><span>{{ detalle.mantenimiento_abierto.tlv_nombre }}</span></div>
+        <div class="detalle-fila"><span>Ingreso</span><span>{{ detalle.mantenimiento_abierto.mtv_fecha_ingreso | date:'dd/MM/yyyy HH:mm' }}</span></div>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Últimas salidas</h3>
+        <p *ngIf="detalle.ultimas_salidas.length === 0" class="dato-secundario">Este vehículo aún no registra salidas.</p>
+        <div class="detalle-fila" *ngFor="let s of detalle.ultimas_salidas">
+          <span>{{ s.slv_fecha_hora_salida | date:'dd/MM/yyyy HH:mm' }}</span>
+          <span>{{ s.slv_destino }} · {{ s.slv_estado === 'en_curso' ? 'en curso' : (s.etv_kilometraje_entrada! - s.slv_kilometraje_salida) + ' km' }}</span>
+        </div>
+      </div>
+
+      <div class="panel-botones" *ngIf="puedeGestionar">
+        <ion-button fill="outline" (click)="abrirEdicion()"><ion-icon slot="start" name="create-outline"></ion-icon>Editar</ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════ FORMULARIO ══════════════ -->
+  <ng-container *ngIf="vista === 'form'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="car-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ editandoId ? 'Editar Vehículo' : 'Nuevo Vehículo' }}</h2>
+        <p>Datos de identificación y operación</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Identificación</h3>
+        <ion-list>
+          <ion-item><ion-label position="stacked">Placa *</ion-label><ion-input [(ngModel)]="form.veh_placa" placeholder="Ej. 1234-ABC"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Marca *</ion-label><ion-input [(ngModel)]="form.veh_marca"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Modelo *</ion-label><ion-input [(ngModel)]="form.veh_modelo"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Año *</ion-label><ion-input type="number" [(ngModel)]="form.veh_anio"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Color</ion-label><ion-input [(ngModel)]="form.veh_color"></ion-input></ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo</ion-label>
+            <ion-select [(ngModel)]="form.veh_tipo" interface="action-sheet">
+              <ion-select-option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos técnicos y operación</h3>
+        <ion-list>
+          <ion-item><ion-label position="stacked">N° motor</ion-label><ion-input [(ngModel)]="form.veh_numero_motor"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">N° chasis</ion-label><ion-input [(ngModel)]="form.veh_numero_chasis"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Capacidad de pasajeros</ion-label><ion-input type="number" [(ngModel)]="form.veh_capacidad_pasajeros"></ion-input></ion-item>
+          <ion-item>
+            <ion-label position="stacked">Kilometraje{{ editandoId ? ' (no puede bajar)' : '' }}</ion-label>
+            <ion-input type="number" [(ngModel)]="form.veh_kilometraje"></ion-input>
+          </ion-item>
+          <ion-item><ion-label position="stacked">Fecha de adquisición</ion-label><ion-input type="date" [(ngModel)]="form.veh_fecha_adquisicion"></ion-input></ion-item>
+          <ion-item>
+            <ion-label position="stacked">Establecimiento</ion-label>
+            <ion-select [(ngModel)]="form.veh_establecimiento_id" interface="action-sheet">
+              <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item *ngIf="editandoId && detalle?.veh_estado !== 'asignado' && !detalle?.mantenimiento_abierto">
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.veh_estado" interface="action-sheet">
+              <ion-select-option value="disponible">Disponible</ion-select-option>
+              <ion-select-option value="en_mantenimiento">En mantenimiento</ion-select-option>
+              <ion-select-option value="fuera_de_servicio">Fuera de servicio</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+        <p class="dato-secundario" *ngIf="editandoId && detalle?.veh_estado === 'asignado'">
+          El estado «Asignado» se libera cerrando la asignación en el módulo de Asignaciones.
+        </p>
+        <p class="dato-secundario" *ngIf="editandoId && detalle?.mantenimiento_abierto">
+          Este vehículo tiene un mantenimiento en proceso: su estado se libera al cerrarlo en el módulo de Mantenimiento.
+        </p>
+      </div>
+
+      <div class="panel-botones">
+        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
+        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar' }}</ion-button>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

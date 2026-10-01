@@ -1,0 +1,183 @@
+<ion-content>
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Programación de Flota</h1>
+        <p class="page-subtitulo">Agenda salidas por fecha y conserva los turnos semanales</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()" [disabled]="!vehiculoSeleccionadoId">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Programar salida
+        </ion-button>
+      </div>
+    </div>
+
+    <section class="filtros-flota">
+      <ion-segment [(ngModel)]="tipoUnidad" (ionChange)="cambiarFiltrosVehiculo()" value="todos" aria-label="Tipo de unidad">
+        <ion-segment-button value="todos"><ion-label>Todos</ion-label></ion-segment-button>
+        <ion-segment-button value="flota"><ion-label>Flota</ion-label></ion-segment-button>
+        <ion-segment-button value="ambulancia"><ion-label>Ambulancias</ion-label></ion-segment-button>
+      </ion-segment>
+
+      <ion-searchbar [(ngModel)]="busquedaVehiculo" (ionInput)="cambiarBusquedaVehiculo()"
+        placeholder="Buscar placa, marca o modelo" debounce="200" aria-label="Buscar vehículo"></ion-searchbar>
+
+      <div class="filtros-secundarios">
+        <ion-select [(ngModel)]="filtroTipo" (ionChange)="cambiarTipoVehiculo()" interface="popover" aria-label="Tipo de vehículo">
+          <ion-select-option *ngFor="let t of opcionesTipo" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+        </ion-select>
+        <ion-select [(ngModel)]="filtroEstado" (ionChange)="cambiarEstadoVehiculo()" interface="popover" aria-label="Estado del vehículo">
+          <ion-select-option *ngFor="let e of estadosVehiculo" [value]="e.valor">{{ e.etiqueta }}</ion-select-option>
+        </ion-select>
+        <ion-select [(ngModel)]="vehiculoSeleccionadoId" (ionChange)="cambiarVehiculo()" interface="popover"
+          placeholder="Seleccionar unidad" class="selector-vehiculo" [disabled]="vehiculosFiltrados.length === 0">
+          <ion-select-option *ngFor="let v of vehiculosFiltrados" [value]="v.veh_id">
+            {{ v.veh_placa }} · {{ v.veh_marca }} {{ v.veh_modelo }} · {{ estadoDeVehiculo(v.veh_estado) }}
+          </ion-select-option>
+        </ion-select>
+      </div>
+      <p class="resultado-filtros">{{ vehiculosFiltrados.length }} unidades encontradas</p>
+    </section>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando calendario...</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && vehiculos.length === 0">
+      <ion-icon name="car-outline"></ion-icon><p>Registra primero un vehículo en Flota</p>
+    </div>
+    <div class="sin-resultados" *ngIf="!cargando && vehiculos.length > 0 && vehiculosFiltrados.length === 0">
+      <ion-icon name="search-outline"></ion-icon><p>No hay unidades que coincidan con esos filtros</p>
+    </div>
+
+    <section class="calendario-contenedor" *ngIf="!cargando && vehiculoSeleccionadoId">
+      <div class="calendario-toolbar">
+        <div>
+          <h2>{{ etiquetaMes | titlecase }}</h2>
+          <p>{{ vehiculoSeleccionado?.veh_placa }} · {{ vehiculoSeleccionado?.veh_marca }} {{ vehiculoSeleccionado?.veh_modelo }}</p>
+        </div>
+        <div class="calendario-controles">
+          <ion-button fill="clear" aria-label="Mes anterior" (click)="moverMes(-1)"><ion-icon slot="icon-only" name="chevron-back-outline"></ion-icon></ion-button>
+          <ion-button fill="outline" size="small" (click)="irAHoy()">Hoy</ion-button>
+          <ion-button fill="clear" aria-label="Mes siguiente" (click)="moverMes(1)"><ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon></ion-button>
+        </div>
+      </div>
+
+      <div class="calendario-grid">
+        <div class="nombre-dia" *ngFor="let d of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']">{{ d }}</div>
+        <button type="button" class="celda-dia" *ngFor="let dia of calendario"
+          [class.otro-mes]="!dia.delMes" [class.hoy]="dia.hoy" [class.seleccionado]="dia.seleccionado"
+          (click)="seleccionarFecha(dia)" [attr.aria-label]="dia.clave + ', ' + dia.cantidad + ' programaciones'">
+          <span class="numero-dia">{{ dia.numero }}</span>
+          <span class="marcador-eventos" *ngIf="dia.cantidad">
+            <span class="punto-evento"></span>{{ dia.cantidad }} {{ dia.cantidad === 1 ? 'salida' : 'salidas' }}
+          </span>
+        </button>
+      </div>
+      <p class="leyenda-calendario"><span class="punto-evento"></span> Incluye salidas de fecha fija y horarios semanales recurrentes</p>
+    </section>
+
+    <section class="agenda-dia" *ngIf="!cargando && vehiculoSeleccionadoId">
+      <div class="agenda-dia-header">
+        <div><h2>Agenda del día</h2><p>{{ etiquetaFechaSeleccionada | titlecase }}</p></div>
+        <ion-button size="small" (click)="abrirNuevo(fechaSeleccionada)">
+          <ion-icon slot="start" name="add-outline"></ion-icon>Programar
+        </ion-button>
+      </div>
+      <div class="agenda-vacia" *ngIf="programacionDelDia.length === 0">No hay salidas ni horarios para esta fecha.</div>
+      <article class="agenda-card" *ngFor="let p of programacionDelDia" [class.inactiva]="!p.apg_activo">
+        <div class="agenda-hora"><ion-icon name="time-outline"></ion-icon><strong>{{ p.apg_hora_inicio }} – {{ p.apg_hora_fin }}</strong></div>
+        <div class="agenda-detalle">
+          <span class="tipo-programacion">{{ p.apg_fecha ? 'Salida programada' : 'Horario semanal' }}</span>
+          <span *ngIf="p.apg_destino"><strong>Destino:</strong> {{ p.apg_destino }}</span>
+          <span *ngIf="p.apg_motivo"><strong>Motivo:</strong> {{ p.apg_motivo }}</span>
+          <div class="turno-personal" *ngIf="p.apg_personal_ids?.length">
+            <span class="chip-personal" *ngFor="let pid of p.apg_personal_ids">{{ nombrePersonal(pid) }}</span>
+          </div>
+        </div>
+        <ion-button fill="clear" size="small" color="danger" (click)="eliminar(p)" aria-label="Eliminar programación">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-button>
+      </article>
+    </section>
+
+    <section class="horarios-semanales" *ngIf="!cargando && programacionSemanal.length">
+      <h2>Horarios recurrentes</h2>
+      <p>Se repiten cada semana hasta que los desactives o elimines.</p>
+      <div class="horario-recurrente" *ngFor="let p of programacionSemanal" [class.inactiva]="!p.apg_activo">
+        <span>{{ etiquetaDia[p.apg_dia_semana] }} · {{ p.apg_hora_inicio }}–{{ p.apg_hora_fin }}</span>
+        <span class="turno-personal" *ngIf="p.apg_personal_ids?.length">
+          <span class="chip-personal" *ngFor="let pid of p.apg_personal_ids">{{ nombrePersonal(pid) }}</span>
+        </span>
+        <ion-button fill="clear" size="small" color="danger" (click)="eliminar(p)" aria-label="Eliminar horario semanal">
+          <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+        </ion-button>
+      </div>
+    </section>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()"><ion-icon name="chevron-back"></ion-icon> Volver al calendario</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="calendar-outline"></ion-icon></div>
+      <div class="detalle-header-texto"><h2>Nueva programación</h2><p>{{ vehiculoSeleccionado?.veh_placa }} · {{ vehiculoSeleccionado?.veh_marca }} {{ vehiculoSeleccionado?.veh_modelo }}</p></div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">¿Qué deseas programar?</h3>
+        <ion-segment [(ngModel)]="modoProgramacion">
+          <ion-segment-button value="fecha"><ion-label>Salida en una fecha</ion-label></ion-segment-button>
+          <ion-segment-button value="semanal"><ion-label>Horario semanal</ion-label></ion-segment-button>
+        </ion-segment>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Horario</h3>
+        <ion-list>
+          <ion-item *ngIf="modoProgramacion === 'fecha'">
+            <ion-label position="stacked">Fecha de salida *</ion-label>
+            <ion-input [(ngModel)]="form.apg_fecha" type="date"></ion-input>
+          </ion-item>
+          <ion-item *ngIf="modoProgramacion === 'semanal'">
+            <ion-label position="stacked">Día de la semana *</ion-label>
+            <ion-select [(ngModel)]="form.apg_dia_semana" interface="action-sheet">
+              <ion-select-option *ngFor="let d of dias" [value]="d">{{ etiquetaDia[d] }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item><ion-label position="stacked">Hora de salida *</ion-label><ion-input [(ngModel)]="form.apg_hora_inicio" type="time"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Hora de retorno estimada *</ion-label><ion-input [(ngModel)]="form.apg_hora_fin" type="time"></ion-input></ion-item>
+          <ion-item><ion-label>Activo</ion-label><ion-toggle [(ngModel)]="form.apg_activo"></ion-toggle></ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion" *ngIf="modoProgramacion === 'fecha'">
+        <h3 class="detalle-seccion-titulo">Datos de la salida</h3>
+        <ion-list>
+          <ion-item><ion-label position="stacked">Destino *</ion-label><ion-input [(ngModel)]="form.apg_destino" placeholder="Lugar de destino"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Motivo *</ion-label><ion-input [(ngModel)]="form.apg_motivo" placeholder="Motivo de la salida"></ion-input></ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion" *ngIf="esAmbulanciaSeleccionada">
+        <h3 class="detalle-seccion-titulo">Tripulación *</h3>
+        <div class="lista-personal-seleccionable">
+          <div class="personal-opcion" *ngFor="let p of personal" [class.seleccionado]="personalSeleccionado(p.pam_id)" (click)="togglePersonal(p.pam_id)">
+            <ion-icon [name]="personalSeleccionado(p.pam_id) ? 'checkmark-circle' : 'ellipse-outline'"></ion-icon>
+            <div><span class="personal-nombre">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }}</span>
+              <span class="personal-tipo">{{ p.pam_tipo === 'chofer' ? 'Chofer' : p.pam_tipo === 'chofer_paramedico' ? 'Chofer y Paramédico' : p.pam_tipo === 'paramedico' ? 'Solo Paramédico' : 'Otro' }}</span>
+            </div>
+          </div>
+          <p class="sin-resultados" *ngIf="personal.length === 0">No hay personal activo registrado</p>
+        </div>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>{{ modoProgramacion === 'fecha' ? 'Guardar salida programada' : 'Guardar horario semanal' }}
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">Cancelar</ion-button>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>
