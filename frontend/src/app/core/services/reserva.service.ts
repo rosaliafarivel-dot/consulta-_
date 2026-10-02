@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, ReplaySubject } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -66,7 +66,33 @@ export class ReservaService {
       motivoNoAsignada: detalle?.motivoNoAsignada
     }).pipe(
       map(() => undefined),
-      tap(() => this.refrescar())
+      // Sin caché creada (p.ej. el cambio se hizo desde el calendario, que no la usa) no hay nada que
+      // refrescar: `refrescar()` escribe en `_reservas$` y fallaría con TypeError si fuera null.
+      tap(() => this._reservas$ && this.refrescar())
+    );
+  }
+
+  /**
+   * Reservas de un rango de fechas (ambos extremos incluidos), directo del backend y
+   * sin pasar por la caché: el calendario pide solo el mes o la semana que muestra.
+   */
+  reservasEnRango(desde: string, hasta: string): Observable<Reserva[]> {
+    const params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    return this.http.get<{ data: Reserva[] }>(`${environment.apiUrl}/reservas`, { params }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  /**
+   * Mueve una reserva pendiente o confirmada a otro bloque planificado y/u otra hora.
+   * El backend toma el cupo del bloque nuevo y libera el del anterior de forma atómica.
+   */
+  reprogramar(reservaId: number, planificacionId: number, hora: string): Observable<Reserva> {
+    return this.http.patch<{ data: Reserva }>(`${environment.apiUrl}/reservas/${reservaId}/reprogramar`, {
+      planificacionId, hora
+    }).pipe(
+      map(({ data }) => data),
+      tap(() => this._reservas$ && this.refrescar())
     );
   }
 

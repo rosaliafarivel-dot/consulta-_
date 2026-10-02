@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivoService } from '../../../core/services/activo.service';
 import { ActivoCatalogoItem, ActivoCustodio } from '../../../core/models/activo.model';
-import { ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
+import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
 import { ConfirmService } from '../../../shared/services/confirm.service';
@@ -23,19 +23,38 @@ export class CustodiosPage implements OnInit {
   editandoId: number | null = null;
   form: Partial<ActivoCustodio> = {};
 
-  columnas: ColumnaTabla[] = [
+  private readonly columnasBase: ColumnaTabla[] = [
     { clave: 'nombreCompleto', titulo: 'Custodio' },
     { clave: 'ci', titulo: 'CI' },
     { clave: 'cargo', titulo: 'Cargo' },
-    { clave: 'area', titulo: 'Área' },
-    { clave: 'usuario', titulo: 'Usuario INTEGRA' }
+    { clave: 'area', titulo: 'Área' }
+  ];
+  private readonly columnasConUsuario: ColumnaTabla[] = [...this.columnasBase, { clave: 'usuario', titulo: 'Usuario INTEGRA' }];
+
+  /** La columna «Usuario INTEGRA» sólo aparece si al menos un custodio tiene usuario vinculado (si no, es una columna de «—»). */
+  get columnas(): ColumnaTabla[] {
+    return this.items.some(c => c.usuarioId) ? this.columnasConUsuario : this.columnasBase;
+  }
+
+  readonly acciones: AccionTabla[] = [
+    { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary' },
+    { id: 'informe', icono: 'document-text-outline', titulo: 'Informe de activos asignados (PDF)', tono: 'medium' },
+    { id: 'quitar', icono: 'trash-outline', titulo: 'Quitar custodio', tono: 'danger' }
   ];
 
   constructor(private activos: ActivoService, private toast: ToastService, private confirmService: ConfirmService, private pdf: PdfActivosService) {}
 
+  ejecutarAccion(ev: { accion: string; fila: Record<string, any> }): void {
+    const c = this.items.find(x => x.id === ev.fila['id']);
+    if (!c) return;
+    if (ev.accion === 'editar') this.editar(ev.fila);
+    else if (ev.accion === 'informe') this.informeAsignados(c);
+    else if (ev.accion === 'quitar') this.quitar(c.id);
+  }
+
   /** INFORME DE ACTIVOS ASIGNADOS: todo lo que el custodio tiene a su cargo. */
-  informeAsignados(): void {
-    const c = this.items.find(x => x.id === this.editandoId);
+  informeAsignados(custodio?: ActivoCustodio): void {
+    const c = custodio ?? this.items.find(x => x.id === this.editandoId);
     if (!c) return;
     this.activos.listar({ custodioId: c.id, porPagina: 200 }).subscribe({
       next: r => {
@@ -94,15 +113,15 @@ export class CustodiosPage implements OnInit {
     });
   }
 
-  async quitar(): Promise<void> {
-    if (!this.editandoId) return;
+  async quitar(id: number | null = this.editandoId): Promise<void> {
+    if (!id) return;
     const ok = await this.confirmService.confirmar({
       titulo: 'Quitar custodio',
       mensaje: 'Si tiene historial se dejará inactivo; si tiene activos a su cargo no se podrá quitar.',
       textoConfirmar: 'Quitar', peligroso: true
     });
     if (!ok) return;
-    this.activos.eliminarCustodio(this.editandoId).subscribe({
+    this.activos.eliminarCustodio(id).subscribe({
       next: r => { this.toast.exito(r.desactivado ? 'Custodio desactivado (tiene historial)' : 'Custodio eliminado'); this.vista = 'listado'; this.buscar(); },
       error: e => this.toast.error(mensajeError(e))
     });

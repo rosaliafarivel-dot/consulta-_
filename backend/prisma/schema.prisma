@@ -26,7 +26,7 @@ model Rol {
   moduloRoles ModuloRol[]
 
   farmadocPermisos FarmadocPermiso[]
-  menuRoles MenuRol[]
+  menuRoles        MenuRol[]
 
   @@map("roles")
 }
@@ -45,10 +45,15 @@ model Usuario {
 
   rol Rol @relation(fields: [rolId], references: [id])
 
-  farmadocPerfil                FarmadocPerfil?
-  farmadocMovimientosCreados    FarmadocMovimiento[]    @relation("FarmadocMovimientoCreadoPor")
-  farmadocMovimientosValidados  FarmadocMovimiento[]    @relation("FarmadocMovimientoValidadoPor")
-  farmadocNotificaciones        FarmadocNotificacion[]
+  farmadocPerfil               FarmadocPerfil?
+  farmadocMovimientosCreados   FarmadocMovimiento[]        @relation("FarmadocMovimientoCreadoPor")
+  farmadocMovimientosValidados FarmadocMovimiento[]        @relation("FarmadocMovimientoValidadoPor")
+  farmadocNotificaciones       FarmadocNotificacion[]
+  notasEnfermeria              NotaEnfermeria[]
+  balancesHidricos             BalanceHidrico[]
+  valoracionesEnfermeria       ValoracionEnfermeria[]
+  administracionesMedicamento  AdministracionMedicamento[]
+  turnosEnfermeria             AsignacionTurnoEnfermeria[]
 
   @@map("usuarios")
 }
@@ -84,10 +89,10 @@ model ModuloRol {
 
 model MenuRol {
   menuId Int @map("mns_id")
-  rolId Int @map("rls_id")
+  rolId  Int @map("rls_id")
 
   menu ItemMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
-  rol Rol @relation(fields: [rolId], references: [id], onDelete: Cascade)
+  rol  Rol      @relation(fields: [rolId], references: [id], onDelete: Cascade)
 
   @@id([menuId, rolId])
   @@map("menu_rol")
@@ -104,8 +109,8 @@ model ItemMenu {
   activo   Boolean @default(true) @map("mns_activo")
   grupo    String? @map("mns_grupo")
 
-  modulo Modulo @relation(fields: [moduloId], references: [id], onDelete: Cascade)
-  roles MenuRol[]
+  modulo Modulo    @relation(fields: [moduloId], references: [id], onDelete: Cascade)
+  roles  MenuRol[]
 
   @@map("menus")
 }
@@ -259,8 +264,8 @@ model Medicamento {
   ingresosDetalle    IngresoDetalle[]
   remisionesDetalle  RemisionDetalle[]
 
-  lotesAlmacen       LoteAlmacen[]
-  movimientosAlmacen MovimientoAlmacen[]
+  lotesAlmacen          LoteAlmacen[]
+  movimientosAlmacen    MovimientoAlmacen[]
   transferenciasDetalle TransferenciaDetalle[]
   bajasDetalle          BajaDetalle[]
   stockMinimos          StockMinimoAlmacen[]
@@ -280,8 +285,8 @@ model Almacen {
   remisionesCabecera  RemisionCabecera[] @relation("RemisionAlmacenOrigen")
   remisionesRecibidas RemisionCabecera[] @relation("RemisionFarmaciaDestino")
 
-  lotes               LoteAlmacen[]
-  movimientos         MovimientoAlmacen[]
+  lotes                 LoteAlmacen[]
+  movimientos           MovimientoAlmacen[]
   transferenciasSalida  TransferenciaCabecera[] @relation("TransferenciaOrigen")
   transferenciasEntrada TransferenciaCabecera[] @relation("TransferenciaDestino")
   bajas                 BajaCabecera[]
@@ -308,15 +313,15 @@ model Empresa {
 
   /// Resolución de la ASUSS que autoriza a la empresa. Opcional: no todas la
   /// tienen al momento de registrarse.
-  nroResolucionAsuss     String?   @map("mpr_nro_resolucion_asuss")
+  nroResolucionAsuss   String?   @map("mpr_nro_resolucion_asuss")
   /// Fecha de emisión de la licencia de funcionamiento. Obligatoria para
   /// registrar una empresa nueva; es nullable porque el padrón anterior a la
   /// regla no la tiene y no se puede inventar.
-  fechaEmisionLicencia   DateTime? @map("mpr_fecha_emision_licencia") @db.Date
+  fechaEmisionLicencia DateTime? @map("mpr_fecha_emision_licencia") @db.Date
   /// Representante legal. Sólo aplica a personas jurídicas: un empleador
   /// INDEPENDIENTE se representa a sí mismo, así que ahí va NULL.
   /// Ver `utils/empresa.js` → requiereRepresentanteLegal().
-  representanteLegal     String?   @map("mpr_representante_legal")
+  representanteLegal   String?   @map("mpr_representante_legal")
 
   afiliaciones Afiliacion[]
   planillas    PlanillaCotizacion[]
@@ -416,30 +421,35 @@ model Persona {
   creadoEn        DateTime @default(now()) @map("per_creado_en")
   actualizadoEn   DateTime @updatedAt @map("per_actualizado_en")
 
-  afiliaciones             Afiliacion[]
-  relacionesComoTitular    RelacionFamiliar[]            @relation("RelacionTitular")
-  relacionComoBeneficiario RelacionFamiliar[]            @relation("RelacionBeneficiario")
-  validaciones             ValidacionIdentidad[]
-  bajas                    Baja[]
-  documentos               DocumentoRespaldo[]
-  reservas                 Reserva[]
-  interconsultas           Interconsulta[]
-  prescripciones           Prescripcion[]
-  casosSociales            CasoSocial[]
-  consentimientos          ConsentimientoAcceso[]
-  notasConsulta            NotaConsulta[]
-  evoluciones              EvolucionMedica[]
-  solicitudesAlta          SolicitudAlta[]
-  aplicacionesVacuna       AplicacionVacuna[]
-  consultasOdontologicas   ConsultaOdontologica[]
-  fichasGinecologicas      FichaGinecologica[]
-  fichasObstetricas        FichaObstetrica[]
-  fichasPediatricas        FichaPediatrica[]
-  fichasOftalmologicas     FichaOftalmologica[]
-  solicitudesTransfusion   SolicitudTransfusion[]
-  notificacionesEpi        NotificacionEpidemiologica[]
-  consentimientosProc      ConsentimientoProcedimiento[]
-  padronLegado              PadronLegado?
+  afiliaciones                Afiliacion[]
+  relacionesComoTitular       RelacionFamiliar[]            @relation("RelacionTitular")
+  relacionComoBeneficiario    RelacionFamiliar[]            @relation("RelacionBeneficiario")
+  validaciones                ValidacionIdentidad[]
+  bajas                       Baja[]
+  documentos                  DocumentoRespaldo[]
+  reservas                    Reserva[]
+  interconsultas              Interconsulta[]
+  prescripciones              Prescripcion[]
+  casosSociales               CasoSocial[]
+  consentimientos             ConsentimientoAcceso[]
+  notasConsulta               NotaConsulta[]
+  evoluciones                 EvolucionMedica[]
+  solicitudesAlta             SolicitudAlta[]
+  aplicacionesVacuna          AplicacionVacuna[]
+  consultasOdontologicas      ConsultaOdontologica[]
+  fichasGinecologicas         FichaGinecologica[]
+  fichasObstetricas           FichaObstetrica[]
+  fichasPediatricas           FichaPediatrica[]
+  fichasOftalmologicas        FichaOftalmologica[]
+  solicitudesTransfusion      SolicitudTransfusion[]
+  notificacionesEpi           NotificacionEpidemiologica[]
+  consentimientosProc         ConsentimientoProcedimiento[]
+  padronLegado                PadronLegado?
+  notasEnfermeria             NotaEnfermeria[]
+  planesCuidados              PlanCuidados[]
+  balancesHidricos            BalanceHidrico[]
+  valoracionesEnfermeria      ValoracionEnfermeria[]
+  administracionesMedicamento AdministracionMedicamento[]
 
   /// Regla 1 de duplicidad: una persona por documento.
   @@unique([tipoDocumento, numeroDocumento, complemento])
@@ -449,19 +459,19 @@ model Persona {
 
 /// Conserva el origen y el resultado de procesar cada fila del padrón legado.
 model PadronLegado {
-  id                   Int       @id @default(autoincrement()) @map("pld_id")
-  legadoId             Int       @unique @map("pld_legado_id")
-  personaId            Int?      @unique @map("pld_persona_id")
-  estadoImportacion    String    @map("pld_estado_importacion")
-  motivoRechazo        String?   @map("pld_motivo_rechazo")
-  detalleRechazo       String?   @map("pld_detalle_rechazo")
-  coincideConPersonaId Int?      @map("pld_coincide_con_persona_id")
-  matriculaLegada      String?   @map("pld_matricula_legada")
-  tipoAfiliado         String?   @map("pld_tipo_afiliado")
-  estadoLegado         String?   @map("pld_estado_legado")
-  datos                Json      @map("pld_datos")
-  importadoEn          DateTime  @default(now()) @map("pld_importado_en")
-  persona              Persona?  @relation(fields: [personaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  id                   Int      @id @default(autoincrement()) @map("pld_id")
+  legadoId             Int      @unique @map("pld_legado_id")
+  personaId            Int?     @unique @map("pld_persona_id")
+  estadoImportacion    String   @map("pld_estado_importacion")
+  motivoRechazo        String?  @map("pld_motivo_rechazo")
+  detalleRechazo       String?  @map("pld_detalle_rechazo")
+  coincideConPersonaId Int?     @map("pld_coincide_con_persona_id")
+  matriculaLegada      String?  @map("pld_matricula_legada")
+  tipoAfiliado         String?  @map("pld_tipo_afiliado")
+  estadoLegado         String?  @map("pld_estado_legado")
+  datos                Json     @map("pld_datos")
+  importadoEn          DateTime @default(now()) @map("pld_importado_en")
+  persona              Persona? @relation(fields: [personaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([matriculaLegada])
   @@index([estadoImportacion, motivoRechazo])
@@ -471,33 +481,33 @@ model PadronLegado {
 /// Inscripción del titular ante un ente gestor. Historial: nunca se actualiza
 /// en sitio — un cambio de empleador cierra la fila vigente y abre otra.
 model Afiliacion {
-  id             Int       @id @default(autoincrement()) @map("afl_id")
-  personaId      Int       @map("afl_persona_id")
-  enteGestor     String    @map("afl_ente_gestor")
-  empleadorId    Int?      @map("afl_empleador_id")
-  condicion      String    @map("afl_condicion")
+  id               Int       @id @default(autoincrement()) @map("afl_id")
+  personaId        Int       @map("afl_persona_id")
+  enteGestor       String    @map("afl_ente_gestor")
+  empleadorId      Int?      @map("afl_empleador_id")
+  condicion        String    @map("afl_condicion")
   /// Qué es ese "otro": sólo aplica cuando la condición es OTROS, y en
   /// cualquier otra queda NULL. Ver `afiliaciones.service.js` →
   /// detalleSegunCondicion().
-  condicionDetalle String? @map("afl_condicion_detalle")
-  numeroPatronal String?   @map("afl_numero_patronal")
+  condicionDetalle String?   @map("afl_condicion_detalle")
+  numeroPatronal   String?   @map("afl_numero_patronal")
   /// Total ganado: el salario bruto declarado para esta afiliación. Opcional,
   /// porque el padrón anterior no lo tiene y no todo afiliado percibe sueldo.
   /// Decimal y no Float: es dinero y se suma. Se corrige sin abrir un período
   /// nuevo, porque el sueldo cambia sin que cambie la afiliación.
-  totalGanado    Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
-  cargo          String?   @map("afl_cargo")
-  regional       String?   @map("afl_regional")
-  fechaInicio    DateTime  @map("afl_fecha_inicio") @db.Date
-  fechaFin       DateTime? @map("afl_fecha_fin") @db.Date
-  estado         String    @default("PENDIENTE") @map("afl_estado")
+  totalGanado      Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
+  cargo            String?   @map("afl_cargo")
+  regional         String?   @map("afl_regional")
+  fechaInicio      DateTime  @map("afl_fecha_inicio") @db.Date
+  fechaFin         DateTime? @map("afl_fecha_fin") @db.Date
+  estado           String    @default("PENDIENTE") @map("afl_estado")
   /// Hasta cuándo el dado de baja conserva derecho a prestaciones en especie.
   /// Se fija al registrar la baja y vive acá, no en Baja, porque es lo que el
   /// cálculo de derechos necesita mirar — también el de sus beneficiarios, que
   /// leen la afiliación del titular. NULL = sin cesantía.
-  cesantiaHasta  DateTime? @map("afl_cesantia_hasta") @db.Date
-  motivo         String?   @map("afl_motivo")
-  creadoEn       DateTime  @default(now()) @map("afl_creado_en")
+  cesantiaHasta    DateTime? @map("afl_cesantia_hasta") @db.Date
+  motivo           String?   @map("afl_motivo")
+  creadoEn         DateTime  @default(now()) @map("afl_creado_en")
 
   persona   Persona  @relation(fields: [personaId], references: [id])
   empleador Empresa? @relation(fields: [empleadorId], references: [id])
@@ -549,7 +559,7 @@ model DocumentoRespaldo {
 
   /// Un documento puede respaldar un trámite de baja (AVC-04, finiquito,
   /// sentencia de divorcio, certificado de estudios…).
-  bajaId           Int?      @map("dcr_baja_id")
+  bajaId Int? @map("dcr_baja_id")
 
   persona    Persona?           @relation(fields: [personaId], references: [id])
   baja       Baja?              @relation(fields: [bajaId], references: [id], onDelete: Cascade)
@@ -573,37 +583,37 @@ model DocumentoRespaldo {
 /// `bajaOrigenId` apuntando a la del titular: sin eso, un beneficiario
 /// perdería cobertura sin ningún registro que explique por qué.
 model Baja {
-  id                  Int      @id @default(autoincrement()) @map("baj_id")
-  personaId           Int      @map("baj_persona_id")
+  id                  Int       @id @default(autoincrement()) @map("baj_id")
+  personaId           Int       @map("baj_persona_id")
   /// TITULAR o BENEFICIARIO; ver `utils/baja.js` → TIPOS.
-  tipo                String   @map("baj_tipo")
+  tipo                String    @map("baj_tipo")
   /// Ver `utils/baja.js` → CAUSALES, que también define qué documentos exige.
-  causal              String   @map("baj_causal")
+  causal              String    @map("baj_causal")
   /// Obligatorio con la causal OTRO, como en la condición de la afiliación.
-  causalDetalle       String?  @map("baj_causal_detalle")
+  causalDetalle       String?   @map("baj_causal_detalle")
   /// El hecho que origina la baja: último día trabajado, fecha de la sentencia
   /// de divorcio, cumpleaños que supera el límite de edad.
-  fechaHechoGenerador DateTime @map("baj_fecha_hecho_generador") @db.Date
+  fechaHechoGenerador DateTime  @map("baj_fecha_hecho_generador") @db.Date
   /// Cuándo se presentó el trámite. Contra el hecho generador se mide el plazo
   /// de 30 días calendario que tiene la empresa para reportar.
-  fechaPresentacion   DateTime @map("baj_fecha_presentacion") @db.Date
-  empresaId           Int?     @map("baj_empresa_id")
+  fechaPresentacion   DateTime  @map("baj_fecha_presentacion") @db.Date
+  empresaId           Int?      @map("baj_empresa_id")
   /// Afiliación cerrada (titular) o relación familiar cerrada (beneficiario).
-  afiliacionId        Int?     @map("baj_afiliacion_id")
-  relacionId          Int?     @map("baj_relacion_id")
+  afiliacionId        Int?      @map("baj_afiliacion_id")
+  relacionId          Int?      @map("baj_relacion_id")
   /// Meses cotizados, declarados por quien registra: de ellos depende que
   /// corresponda cesantía. No se deducen de las planillas, que son por empresa
   /// y no dicen quién cotizó.
-  mesesCotizados      Int?     @map("baj_meses_cotizados")
+  mesesCotizados      Int?      @map("baj_meses_cotizados")
   /// Copia de la cesantía concedida. La que manda para los derechos es la de
   /// la afiliación; ésta queda como constancia de lo resuelto en el trámite.
   cesantiaHasta       DateTime? @map("baj_cesantia_hasta") @db.Date
   /// La baja del titular que arrastró a este beneficiario.
-  bajaOrigenId        Int?     @map("baj_baja_origen_id")
-  estado              String   @default("REGISTRADA") @map("baj_estado")
-  observacion         String?  @map("baj_observacion")
-  usuarioId           Int?     @map("baj_usuario_id")
-  creadoEn            DateTime @default(now()) @map("baj_creado_en")
+  bajaOrigenId        Int?      @map("baj_baja_origen_id")
+  estado              String    @default("REGISTRADA") @map("baj_estado")
+  observacion         String?   @map("baj_observacion")
+  usuarioId           Int?      @map("baj_usuario_id")
+  creadoEn            DateTime  @default(now()) @map("baj_creado_en")
 
   persona     Persona             @relation(fields: [personaId], references: [id])
   empresa     Empresa?            @relation(fields: [empresaId], references: [id])
@@ -790,8 +800,9 @@ model ItemPrescripcion {
   duracion          String @map("itp_duracion")
   via               String @map("itp_via")
 
-  prescripcion Prescripcion @relation(fields: [prescripcionId], references: [id], onDelete: Cascade)
-  medicamento  Medicamento? @relation(fields: [medicamentoId], references: [id])
+  prescripcion     Prescripcion                @relation(fields: [prescripcionId], references: [id], onDelete: Cascade)
+  medicamento      Medicamento?                @relation(fields: [medicamentoId], references: [id])
+  administraciones AdministracionMedicamento[]
 
   @@map("prescripcion_items")
 }
@@ -857,8 +868,8 @@ model IngresoDetalle {
   cabecera    IngresoCabecera @relation(fields: [cabeceraId], references: [id], onDelete: Cascade)
   medicamento Medicamento     @relation(fields: [medicamentoId], references: [id])
 
-  costoUnitario    Decimal  @default(0) @map("igd_costo_unitario") @db.Decimal(12, 2)
-  ubicacionRack    String   @default("") @map("igd_ubicacion_rack")
+  costoUnitario Decimal @default(0) @map("igd_costo_unitario") @db.Decimal(12, 2)
+  ubicacionRack String  @default("") @map("igd_ubicacion_rack")
 
   @@map("ingresos_detalle")
 }
@@ -1495,17 +1506,17 @@ model PersonalAmbulancia {
 }
 
 model AmbulanciaProgramacion {
-  id           Int     @id @default(autoincrement()) @map("apg_id")
-  ambulanciaId Int?    @map("apg_ambulancia_id")
-  vehiculoId   Int?    @map("apg_vehiculo_id")
-  diaSemana    String  @map("apg_dia_semana") // lunes..domingo
+  id           Int       @id @default(autoincrement()) @map("apg_id")
+  ambulanciaId Int?      @map("apg_ambulancia_id")
+  vehiculoId   Int?      @map("apg_vehiculo_id")
+  diaSemana    String    @map("apg_dia_semana") // lunes..domingo
   fecha        DateTime? @map("apg_fecha") @db.Date
-  horaInicio   String  @map("apg_hora_inicio")
-  horaFin      String  @map("apg_hora_fin")
-  destino      String? @map("apg_destino")
-  motivo       String? @map("apg_motivo")
-  personalIds  Int[]   @default([]) @map("apg_personal_ids")
-  activo       Boolean @default(true) @map("apg_activo")
+  horaInicio   String    @map("apg_hora_inicio")
+  horaFin      String    @map("apg_hora_fin")
+  destino      String?   @map("apg_destino")
+  motivo       String?   @map("apg_motivo")
+  personalIds  Int[]     @default([]) @map("apg_personal_ids")
+  activo       Boolean   @default(true) @map("apg_activo")
 
   ambulancia Ambulancia? @relation(fields: [ambulanciaId], references: [id], onDelete: Cascade)
   vehiculo   Vehiculo?   @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
@@ -1519,27 +1530,27 @@ model AmbulanciaProgramacion {
 // ambulancias. Los datos clínico-operativos específicos siguen en Ambulancia.
 
 model Vehiculo {
-  id                 Int       @id @default(autoincrement()) @map("veh_id")
-  placa              String    @unique @map("veh_placa")
-  marca              String    @map("veh_marca")
-  modelo             String    @map("veh_modelo")
-  anio               Int       @map("veh_anio")
-  color              String?   @map("veh_color")
-  tipo               String    @default("automovil") @map("veh_tipo") // ambulancia | automovil | camioneta | motocicleta | furgon | otro
-  numeroMotor        String?   @map("veh_numero_motor")
-  numeroChasis       String?   @map("veh_numero_chasis")
-  capacidadPasajeros Int?      @map("veh_capacidad_pasajeros")
-  kilometraje        Int       @default(0) @map("veh_kilometraje")
-  estado             String    @default("disponible") @map("veh_estado") // disponible | asignado | en_mantenimiento | fuera_de_servicio
-  fechaAdquisicion   DateTime? @map("veh_fecha_adquisicion") @db.Date
-  establecimientoId  Int?      @map("veh_establecimiento_id")
-  ubicacionLat       Float?    @map("veh_ubicacion_lat")
-  ubicacionLng       Float?    @map("veh_ubicacion_lng")
+  id                     Int       @id @default(autoincrement()) @map("veh_id")
+  placa                  String    @unique @map("veh_placa")
+  marca                  String    @map("veh_marca")
+  modelo                 String    @map("veh_modelo")
+  anio                   Int       @map("veh_anio")
+  color                  String?   @map("veh_color")
+  tipo                   String    @default("automovil") @map("veh_tipo") // ambulancia | automovil | camioneta | motocicleta | furgon | otro
+  numeroMotor            String?   @map("veh_numero_motor")
+  numeroChasis           String?   @map("veh_numero_chasis")
+  capacidadPasajeros     Int?      @map("veh_capacidad_pasajeros")
+  kilometraje            Int       @default(0) @map("veh_kilometraje")
+  estado                 String    @default("disponible") @map("veh_estado") // disponible | asignado | en_mantenimiento | fuera_de_servicio
+  fechaAdquisicion       DateTime? @map("veh_fecha_adquisicion") @db.Date
+  establecimientoId      Int?      @map("veh_establecimiento_id")
+  ubicacionLat           Float?    @map("veh_ubicacion_lat")
+  ubicacionLng           Float?    @map("veh_ubicacion_lng")
   ubicacionActualizadaEn DateTime? @map("veh_ubicacion_actualizada_en")
-  creadoEn           DateTime  @default(now()) @map("veh_creado_en")
-  actualizadoEn      DateTime  @updatedAt @map("veh_actualizado_en")
+  creadoEn               DateTime  @default(now()) @map("veh_creado_en")
+  actualizadoEn          DateTime  @updatedAt @map("veh_actualizado_en")
 
-  establecimiento Establecimiento?      @relation(fields: [establecimientoId], references: [id])
+  establecimiento Establecimiento?         @relation(fields: [establecimientoId], references: [id])
   ambulancia      Ambulancia?
   programacion    AmbulanciaProgramacion[]
   asignaciones    AsignacionVehiculo[]
@@ -2231,24 +2242,24 @@ model Proveedor {
 }
 
 model LoteAlmacen {
-  id                Int       @id @default(autoincrement()) @map("lta_id")
-  almacenId         Int       @map("lta_almacen_id")
-  medicamentoId     Int       @map("lta_medicamento_id")
-  proveedorId       Int?      @map("lta_proveedor_id")
-  ingresoDetalleId  Int?      @map("lta_ingreso_detalle_id")
-  lote              String    @map("lta_lote")
-  cantidadInicial   Int       @map("lta_cantidad_inicial")
-  existencia        Int       @map("lta_existencia")
-  costoUnitario     Decimal   @default(0) @map("lta_costo_unitario") @db.Decimal(12, 2)
-  fechaFabricacion  DateTime? @map("lta_fecha_fabricacion") @db.Date
-  fechaVencimiento  DateTime  @map("lta_fecha_vencimiento") @db.Date
-  ubicacionRack     String    @default("") @map("lta_ubicacion_rack")
-  creadoEn          DateTime  @default(now()) @map("lta_creado_en")
+  id               Int       @id @default(autoincrement()) @map("lta_id")
+  almacenId        Int       @map("lta_almacen_id")
+  medicamentoId    Int       @map("lta_medicamento_id")
+  proveedorId      Int?      @map("lta_proveedor_id")
+  ingresoDetalleId Int?      @map("lta_ingreso_detalle_id")
+  lote             String    @map("lta_lote")
+  cantidadInicial  Int       @map("lta_cantidad_inicial")
+  existencia       Int       @map("lta_existencia")
+  costoUnitario    Decimal   @default(0) @map("lta_costo_unitario") @db.Decimal(12, 2)
+  fechaFabricacion DateTime? @map("lta_fecha_fabricacion") @db.Date
+  fechaVencimiento DateTime  @map("lta_fecha_vencimiento") @db.Date
+  ubicacionRack    String    @default("") @map("lta_ubicacion_rack")
+  creadoEn         DateTime  @default(now()) @map("lta_creado_en")
 
-  almacen     Almacen     @relation(fields: [almacenId], references: [id])
-  medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
-  proveedor   Proveedor?  @relation(fields: [proveedorId], references: [id])
-  movimientos MovimientoAlmacen[]
+  almacen      Almacen             @relation(fields: [almacenId], references: [id])
+  medicamento  Medicamento         @relation(fields: [medicamentoId], references: [id])
+  proveedor    Proveedor?          @relation(fields: [proveedorId], references: [id])
+  movimientos  MovimientoAlmacen[]
   bajasDetalle BajaDetalle[]
 
   @@unique([almacenId, medicamentoId, lote], map: "lotes_almacen_alm_med_lote_key")
@@ -2269,8 +2280,8 @@ model MovimientoAlmacen {
   usuario       String   @default("") @map("mva_usuario")
   observaciones String   @default("") @map("mva_observaciones")
 
-  almacen     Almacen     @relation(fields: [almacenId], references: [id])
-  medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
+  almacen     Almacen      @relation(fields: [almacenId], references: [id])
+  medicamento Medicamento  @relation(fields: [medicamentoId], references: [id])
   lote        LoteAlmacen? @relation(fields: [loteId], references: [id])
 
   @@index([medicamentoId, fecha])
@@ -2279,21 +2290,21 @@ model MovimientoAlmacen {
 }
 
 model TransferenciaCabecera {
-  id                Int       @id @default(autoincrement()) @map("trc_id")
-  codigo            String    @unique @map("trc_codigo")
-  fecha             DateTime  @default(now()) @map("trc_fecha")
-  almacenOrigenId   Int       @map("trc_almacen_origen_id")
-  almacenDestinoId  Int       @map("trc_almacen_destino_id")
-  usuario           String    @default("") @map("trc_usuario")
-  observaciones     String    @default("") @map("trc_observaciones")
-  estado            String    @default("pendiente") @map("trc_estado")
-  despachadaEn      DateTime? @map("trc_despachada_en")
-  despachadaPor     String    @default("") @map("trc_despachada_por")
-  recibidaEn        DateTime? @map("trc_recibida_en")
-  recibidaPor       String    @default("") @map("trc_recibida_por")
-  anuladaEn         DateTime? @map("trc_anulada_en")
-  anuladaPor        String    @default("") @map("trc_anulada_por")
-  motivoAnulacion   String    @default("") @map("trc_motivo_anulacion")
+  id               Int       @id @default(autoincrement()) @map("trc_id")
+  codigo           String    @unique @map("trc_codigo")
+  fecha            DateTime  @default(now()) @map("trc_fecha")
+  almacenOrigenId  Int       @map("trc_almacen_origen_id")
+  almacenDestinoId Int       @map("trc_almacen_destino_id")
+  usuario          String    @default("") @map("trc_usuario")
+  observaciones    String    @default("") @map("trc_observaciones")
+  estado           String    @default("pendiente") @map("trc_estado")
+  despachadaEn     DateTime? @map("trc_despachada_en")
+  despachadaPor    String    @default("") @map("trc_despachada_por")
+  recibidaEn       DateTime? @map("trc_recibida_en")
+  recibidaPor      String    @default("") @map("trc_recibida_por")
+  anuladaEn        DateTime? @map("trc_anulada_en")
+  anuladaPor       String    @default("") @map("trc_anulada_por")
+  motivoAnulacion  String    @default("") @map("trc_motivo_anulacion")
 
   origen   Almacen                @relation("TransferenciaOrigen", fields: [almacenOrigenId], references: [id])
   destino  Almacen                @relation("TransferenciaDestino", fields: [almacenDestinoId], references: [id])
@@ -2351,10 +2362,10 @@ model BajaDetalle {
 }
 
 model StockMinimoAlmacen {
-  id            Int @id @default(autoincrement()) @map("smn_id")
-  almacenId     Int @map("smn_almacen_id")
-  medicamentoId Int @map("smn_medicamento_id")
-  minimo        Int @map("smn_minimo")
+  id            Int  @id @default(autoincrement()) @map("smn_id")
+  almacenId     Int  @map("smn_almacen_id")
+  medicamentoId Int  @map("smn_medicamento_id")
+  minimo        Int  @map("smn_minimo")
   maximo        Int? @map("smn_maximo")
 
   almacen     Almacen     @relation(fields: [almacenId], references: [id])
@@ -2366,7 +2377,7 @@ model StockMinimoAlmacen {
 
 model FarmadocDepartamento {
   id          Int      @id @default(autoincrement()) @map("fdd_id")
-  nombre      String  @unique @map("fdd_nombre")
+  nombre      String   @unique @map("fdd_nombre")
   descripcion String?  @map("fdd_descripcion")
   activo      Boolean  @default(true) @map("fdd_activo")
   creadoEn    DateTime @default(now()) @map("fdd_creado_en")
@@ -2387,8 +2398,8 @@ model FarmadocSucursal {
   departamento FarmadocDepartamento @relation(fields: [departamentoId], references: [id])
   movimientos  FarmadocMovimiento[]
   perfiles     FarmadocPerfil[]
-  @@unique([nombre, departamentoId])
 
+  @@unique([nombre, departamentoId])
   @@map("farmadoc_sucursales")
 }
 
@@ -2410,10 +2421,10 @@ model FarmadocInsumo {
   stockMinimo  Decimal @default(0) @map("fdi_stock_minimo") @db.Decimal(12, 2)
   activo       Boolean @default(true) @map("fdi_activo")
 
-  categoria FarmadocCategoria       @relation(fields: [categoriaId], references: [id])
+  categoria FarmadocCategoria         @relation(fields: [categoriaId], references: [id])
   lineas    FarmadocMovimientoLinea[]
-  @@unique([nombre, categoriaId])
 
+  @@unique([nombre, categoriaId])
   @@map("farmadoc_insumos")
 }
 
@@ -2472,12 +2483,12 @@ model FarmadocPermiso {
 }
 
 model FarmadocPerfil {
-  usuarioId           Int       @id @map("fdu_usuario_id")
-  sucursalId          Int?      @map("fdu_sucursal_id")
-  legadoId            Int?      @unique @map("fdu_legado_id")
-  cargoLegadoId       Int?      @map("fdu_cargo_legado_id")
-  fotoPerfil          String?   @map("fdu_foto_perfil")
-  debeCambiarPassword Boolean   @default(false) @map("fdu_debe_cambiar_password")
+  usuarioId           Int     @id @map("fdu_usuario_id")
+  sucursalId          Int?    @map("fdu_sucursal_id")
+  legadoId            Int?    @unique @map("fdu_legado_id")
+  cargoLegadoId       Int?    @map("fdu_cargo_legado_id")
+  fotoPerfil          String? @map("fdu_foto_perfil")
+  debeCambiarPassword Boolean @default(false) @map("fdu_debe_cambiar_password")
 
   usuario  Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   sucursal FarmadocSucursal? @relation(fields: [sucursalId], references: [id])
@@ -2486,15 +2497,15 @@ model FarmadocPerfil {
 }
 
 model FarmadocNotificacion {
-  id         Int      @id @default(autoincrement()) @map("fdn_id")
-  usuarioId  Int      @map("fdn_usuario_id")
-  tipo       String?  @map("fdn_tipo")
-  periodoMes  Int?    @map("fdn_periodo_mes")
-  periodoAnio Int?    @map("fdn_periodo_anio")
-  mensaje    String   @map("fdn_mensaje")
-  urlDestino String?  @map("fdn_url_destino")
-  leida      Boolean  @default(false) @map("fdn_leida")
-  creadoEn   DateTime @default(now()) @map("fdn_creado_en")
+  id          Int      @id @default(autoincrement()) @map("fdn_id")
+  usuarioId   Int      @map("fdn_usuario_id")
+  tipo        String?  @map("fdn_tipo")
+  periodoMes  Int?     @map("fdn_periodo_mes")
+  periodoAnio Int?     @map("fdn_periodo_anio")
+  mensaje     String   @map("fdn_mensaje")
+  urlDestino  String?  @map("fdn_url_destino")
+  leida       Boolean  @default(false) @map("fdn_leida")
+  creadoEn    DateTime @default(now()) @map("fdn_creado_en")
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
@@ -2790,4 +2801,109 @@ model ActivoSalida {
   @@index([activoId])
   @@index([fechaRetornoReal])
   @@map("activos_salidas")
+}
+
+// ── Enfermería (Moscow integrado sobre los catálogos de INTEGRA) ─────
+// Paciente, usuario y prescripción reutilizan las entidades existentes: no se
+// duplican los padrones, usuarios, signos vitales ni el catálogo farmacéutico.
+model NotaEnfermeria {
+  id            Int      @id @default(autoincrement()) @map("nen_id")
+  personaId     Int      @map("nen_persona_id")
+  usuarioId     Int?     @map("nen_usuario_id")
+  tipo          String   @default("evolucion") @map("nen_tipo")
+  contenido     String   @map("nen_contenido")
+  turno         String?  @map("nen_turno")
+  creadoEn      DateTime @default(now()) @map("nen_creado_en")
+  actualizadoEn DateTime @updatedAt @map("nen_actualizado_en")
+  persona       Persona  @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  usuario       Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([personaId, creadoEn])
+  @@map("enfermeria_notas")
+}
+
+model PlanCuidados {
+  id                Int      @id @default(autoincrement()) @map("plc_id")
+  personaId         Int      @map("plc_persona_id")
+  diagnostico       String   @map("plc_diagnostico")
+  factores          String?  @map("plc_factores")
+  resultadosNoc     Json     @default("[]") @map("plc_resultados_noc")
+  intervencionesNic Json     @default("[]") @map("plc_intervenciones_nic")
+  evaluacion        String?  @map("plc_evaluacion")
+  estado            String   @default("activo") @map("plc_estado")
+  creadoEn          DateTime @default(now()) @map("plc_creado_en")
+  actualizadoEn     DateTime @updatedAt @map("plc_actualizado_en")
+  persona           Persona  @relation(fields: [personaId], references: [id], onDelete: Restrict)
+
+  @@index([personaId, estado])
+  @@map("enfermeria_planes_cuidado")
+}
+
+model BalanceHidrico {
+  id           Int      @id @default(autoincrement()) @map("bhi_id")
+  personaId    Int      @map("bhi_persona_id")
+  usuarioId    Int?     @map("bhi_usuario_id")
+  tipo         String   @map("bhi_tipo")
+  via          String?  @map("bhi_via")
+  volumenMl    Float    @map("bhi_volumen_ml")
+  observacion  String?  @map("bhi_observacion")
+  registradoEn DateTime @default(now()) @map("bhi_registrado_en")
+  persona      Persona  @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  usuario      Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([personaId, registradoEn])
+  @@map("enfermeria_balance_hidrico")
+}
+
+model ValoracionEnfermeria {
+  id          Int      @id @default(autoincrement()) @map("ven_id")
+  personaId   Int      @map("ven_persona_id")
+  usuarioId   Int?     @map("ven_usuario_id")
+  escala      String   @map("ven_escala")
+  respuestas  Json     @default("{}") @map("ven_respuestas")
+  puntaje     Float?   @map("ven_puntaje")
+  nivel       String?  @map("ven_nivel")
+  observacion String?  @map("ven_observacion")
+  creadoEn    DateTime @default(now()) @map("ven_creado_en")
+  persona     Persona  @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  usuario     Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([personaId, creadoEn])
+  @@map("enfermeria_valoraciones")
+}
+
+model AdministracionMedicamento {
+  id                 Int              @id @default(autoincrement()) @map("adm_id")
+  personaId          Int              @map("adm_persona_id")
+  itemPrescripcionId Int              @map("adm_item_prescripcion_id")
+  usuarioId          Int?             @map("adm_usuario_id")
+  programadaPara     DateTime?        @map("adm_programada_para")
+  administradaEn     DateTime?        @map("adm_administrada_en")
+  estado             String           @default("pendiente") @map("adm_estado")
+  lote               String?          @map("adm_lote")
+  observacion        String?          @map("adm_observacion")
+  verificacion       Json             @default("{}") @map("adm_verificacion")
+  creadoEn           DateTime         @default(now()) @map("adm_creado_en")
+  persona            Persona          @relation(fields: [personaId], references: [id], onDelete: Restrict)
+  itemPrescripcion   ItemPrescripcion @relation(fields: [itemPrescripcionId], references: [id], onDelete: Restrict)
+  usuario            Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([personaId, programadaPara])
+  @@index([itemPrescripcionId, estado])
+  @@map("enfermeria_administraciones")
+}
+
+model AsignacionTurnoEnfermeria {
+  id          Int      @id @default(autoincrement()) @map("ate_id")
+  usuarioId   Int      @map("ate_usuario_id")
+  fecha       DateTime @map("ate_fecha") @db.Date
+  turno       String   @map("ate_turno")
+  area        String?  @map("ate_area")
+  observacion String?  @map("ate_observacion")
+  estado      String   @default("programado") @map("ate_estado")
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, fecha, turno])
+  @@index([fecha, turno])
+  @@map("enfermeria_asignaciones_turno")
 }

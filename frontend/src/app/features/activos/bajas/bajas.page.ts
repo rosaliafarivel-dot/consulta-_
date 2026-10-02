@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivoService } from '../../../core/services/activo.service';
 import { ActivoFijo } from '../../../core/models/activo.model';
-import { ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
+import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
 import { formatearFecha, mensajeError } from '../activos.util';
@@ -25,7 +25,19 @@ export class BajasActivosPage implements OnInit {
     { clave: 'motivo', titulo: 'Motivo' }
   ];
 
+  readonly acciones: AccionTabla[] = [
+    { id: 'acta', icono: 'document-text-outline', titulo: 'Acta de baja (PDF)', tono: 'primary' },
+    { id: 'qr', icono: 'qr-code-outline', titulo: 'Sacar código QR', tono: 'medium' }
+  ];
+
   constructor(private activos: ActivoService, private toast: ToastService, private pdf: PdfActivosService) {}
+
+  ejecutarAccion(ev: { accion: string; fila: Record<string, any> }): void {
+    const activo = this.items.find(a => a.id === ev.fila['id']);
+    if (!activo) return;
+    if (ev.accion === 'qr') this.pdf.etiquetaQr(activo);
+    else this.pdf.actaBaja(activo);
+  }
 
   actaBaja(fila: Record<string, any>): void {
     const activo = this.items.find(a => a.id === fila['id']);

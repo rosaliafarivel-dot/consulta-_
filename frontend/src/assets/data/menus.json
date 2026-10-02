@@ -1180,6 +1180,227 @@
       "mns_padre_id": null,
       "mns_orden": 7,
       "mns_activo": true
+    },
+    {
+      "mns_id": 2701,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Notas de enfermería",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/enfermeria/notas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2702,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Planes de cuidados",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/enfermeria/cuidados",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2703,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Signos vitales",
+      "mns_icono": "pulse-outline",
+      "mns_ruta": "/enfermeria/signos-vitales",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2704,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Balance hídrico",
+      "mns_icono": "water-outline",
+      "mns_ruta": "/enfermeria/balance",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2705,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Valoraciones",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/enfermeria/valoraciones",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2706,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Administración de medicamentos",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/enfermeria/medicacion",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2707,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Turnos",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/enfermeria/turnos",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2708,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Alertas clínicas",
+      "mns_icono": "alert-circle-outline",
+      "mns_ruta": "/enfermeria/alertas",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 208,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Padrón anterior",
+      "mns_icono": "archive-outline",
+      "mns_ruta": "/afiliacion/padron-legado",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 308,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Calendario",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/reserva-fichas/calendario",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2503,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Caja",
+      "mns_icono": "wallet-outline",
+      "mns_ruta": "/cafeteria/caja",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2504,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Catálogo",
+      "mns_icono": "albums-outline",
+      "mns_ruta": "/cafeteria/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2505,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/cafeteria/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        12
+      ]
+    },
+    {
+      "mns_id": 2506,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Clientes",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/cafeteria/clientes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2507,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Promociones",
+      "mns_icono": "pricetag-outline",
+      "mns_ruta": "/cafeteria/promociones",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2508,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Reportes",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/cafeteria/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
     }
   ]
 }

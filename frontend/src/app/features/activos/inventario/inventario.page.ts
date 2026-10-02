@@ -1,11 +1,13 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription, from, of } from 'rxjs';
+import { catchError, map, mergeMap, switchMap } from 'rxjs/operators';
 import { ActivoService } from '../../../core/services/activo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
   ActivoCatalogo, ActivoDetalle, ActivoFoto, ActivoFijo, ActivoFiltros, ActivoNuevo, CalidadActivo,
   MotivoSalida, MOTIVO_SALIDA_UI, TipoAsignacion
 } from '../../../core/models/activo.model';
-import { ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
+import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
@@ -38,6 +40,11 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   form: ActivoNuevo = FORM_VACIO();
   editandoId: number | null = null;
+  filtrosAbiertos = false;
+  /** Miniaturas en el listado: opcionales porque cada una es una petición (la foto se pide con sesión). */
+  fotosVisibles = false;
+  private miniaturas = new Map<number, string>();
+  private cargaMiniaturas?: Subscription;
 
   detalle: ActivoDetalle | null = null;
   fotos: (ActivoFoto & { url: string })[] = [];
@@ -53,7 +60,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   readonly textoCalidad = textoCalidad;
   readonly tonoCalidad = tonoCalidad;
 
-  columnas: ColumnaTabla[] = [
+  private readonly columnasBase: ColumnaTabla[] = [
     { clave: 'codigo', titulo: 'Código' },
     { clave: 'nombre', titulo: 'Activo' },
     { clave: 'categoria', titulo: 'Categoría' },
@@ -62,6 +69,20 @@ export class InventarioPage implements OnInit, OnDestroy {
     { clave: 'area', titulo: 'Área' },
     { clave: 'calidad', titulo: 'Calidad' },
     { clave: 'estado', titulo: 'Estado' }
+  ];
+  private readonly columnasConFoto: ColumnaTabla[] = [{ clave: 'foto', titulo: 'Foto', imagen: true }, ...this.columnasBase];
+
+  get columnas(): ColumnaTabla[] { return this.fotosVisibles ? this.columnasConFoto : this.columnasBase; }
+
+  /** Botones de icono de cada fila, como en la lista de activos de SIACFI. */
+  readonly acciones: AccionTabla[] = [
+    { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary', visible: f => f['_estado'] !== 'BAJA' },
+    { id: 'historial', icono: 'time-outline', titulo: 'Históricos del activo (PDF)', tono: 'medium' },
+    { id: 'transferir', icono: 'swap-horizontal-outline', titulo: 'Asignar / transferir', tono: 'success', visible: f => this.libre(f) },
+    { id: 'devolver', icono: 'return-down-back-outline', titulo: 'Acta de devolución', tono: 'warning', visible: f => f['_estado'] !== 'BAJA' },
+    { id: 'salida', icono: 'exit-outline', titulo: 'Registrar salida', tono: 'medium', visible: f => this.libre(f) },
+    { id: 'qr', icono: 'qr-code-outline', titulo: 'Sacar código QR', tono: 'primary' },
+    { id: 'baja', icono: 'trash-outline', titulo: 'Dar de baja', tono: 'danger', visible: f => this.esAdmin && this.libre(f) }
   ];
 
   constructor(
@@ -79,6 +100,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   get filas() {
     return this.items.map(a => ({
       id: a.id,
+      foto: this.miniaturas.get(a.id) ?? '',
       codigo: a.codigo,
       nombre: a.nombre,
       categoria: a.categoria ?? '—',
@@ -86,7 +108,8 @@ export class InventarioPage implements OnInit, OnDestroy {
       custodio: a.custodio?.nombreCompleto ?? 'Sin custodio',
       area: a.custodio?.area ?? '—',
       calidad: textoCalidad(a.calidad),
-      estado: textoEstado(a.estado)
+      estado: textoEstado(a.estado),
+      _estado: a.estado
     }));
   }
 
@@ -106,7 +129,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     this.filtros.pagina = pagina;
     this.cargando = true;
     this.activos.listar(this.filtros).subscribe({
-      next: r => { this.items = r.items; this.total = r.total; this.cargando = false; },
+      next: r => { this.items = r.items; this.total = r.total; this.cargando = false; this.cargarMiniaturas(); },
       error: e => { this.cargando = false; this.toast.error(mensajeError(e, 'No se pudo cargar el inventario')); }
     });
   }
@@ -135,14 +158,70 @@ export class InventarioPage implements OnInit, OnDestroy {
     this.cargarDetalle(fila['id']);
   }
 
-  private cargarDetalle(id: number): void {
+  /** Ni dado de baja ni fuera de la institución: se puede asignar, sacar o dar de baja. */
+  private libre(fila: Record<string, any>): boolean {
+    return fila['_estado'] !== 'BAJA' && fila['_estado'] !== 'EN_SALIDA';
+  }
+
+  /** Botón de icono de una fila del listado. */
+  ejecutarAccion(ev: { accion: string; fila: Record<string, any> }): void {
+    const id = ev.fila['id'] as number;
+    const item = this.items.find(a => a.id === id);
+    if (!item) return;
+    switch (ev.accion) {
+      case 'qr': this.pdf.etiquetaQr(item); break;
+      case 'historial':
+        this.activos.obtener(id).subscribe({
+          next: d => this.pdf.historialActivo(d, d.asignaciones),
+          error: e => this.toast.error(mensajeError(e, 'No se pudo cargar el historial'))
+        });
+        break;
+      case 'devolver':
+        this.activos.obtener(id).subscribe({
+          next: d => this.actaDevolucion(d),
+          error: e => this.toast.error(mensajeError(e, 'No se pudo cargar el activo'))
+        });
+        break;
+      case 'editar': this.cargarDetalle(id, () => this.editar()); break;
+      case 'transferir': this.cargarDetalle(id, () => { this.accion = 'asignar'; }); break;
+      case 'salida': this.cargarDetalle(id, () => { this.accion = 'salida'; }); break;
+      case 'baja': this.cargarDetalle(id, () => { this.accion = 'baja'; }); break;
+    }
+  }
+
+  private cargarDetalle(id: number, despues?: () => void): void {
     this.activos.obtener(id).subscribe({
-      next: d => { this.detalle = d; this.accion = null; this.vista = 'ficha'; this.cargarFotos(id); },
+      next: d => { this.detalle = d; this.accion = null; this.vista = 'ficha'; this.cargarFotos(id); despues?.(); },
       error: e => this.toast.error(mensajeError(e, 'No se pudo abrir la ficha'))
     });
   }
 
-  ngOnDestroy(): void { this.liberarFotos(); }
+  ngOnDestroy(): void { this.liberarFotos(); this.liberarMiniaturas(); }
+
+  // ── Miniaturas del listado ───────────────────────────────────
+  alternarFotos(): void {
+    this.fotosVisibles = !this.fotosVisibles;
+    if (this.fotosVisibles) this.cargarMiniaturas(); else this.liberarMiniaturas();
+  }
+
+  private liberarMiniaturas(): void {
+    this.cargaMiniaturas?.unsubscribe();
+    this.miniaturas.forEach(url => url && URL.revokeObjectURL(url));
+    this.miniaturas.clear();
+  }
+
+  /** Pide la primera foto de cada activo de la página (4 a la vez) y la muestra al llegar. */
+  private cargarMiniaturas(): void {
+    this.liberarMiniaturas();
+    if (!this.fotosVisibles) return;
+    this.cargaMiniaturas = from(this.items).pipe(
+      mergeMap(a => this.activos.listarFotos(a.id).pipe(
+        switchMap(fs => (fs.length ? this.activos.fotoBlob(fs[0].id) : of(null))),
+        catchError(() => of(null)),
+        map(blob => ({ id: a.id, blob }))
+      ), 4)
+    ).subscribe(({ id, blob }) => this.miniaturas.set(id, blob ? URL.createObjectURL(blob) : ''));
+  }
 
   // ── Fotos ────────────────────────────────────────────────────
   private liberarFotos(): void {
@@ -346,8 +425,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   }
 
   /** ACTA DE DEVOLUCION: el custodio anterior es el de la última custodia ya cerrada. */
-  actaDevolucion(): void {
-    const d = this.detalle;
+  actaDevolucion(d: ActivoDetalle | null = this.detalle): void {
     if (!d) return;
     const vigente = d.asignaciones.find(a => !a.fechaDevolucion);
     const anterior = d.asignaciones.find(a => !!a.fechaDevolucion);

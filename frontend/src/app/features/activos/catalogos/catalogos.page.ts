@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { ActivoService } from '../../../core/services/activo.service';
 import { ActivoCatalogoItem, NombreCatalogo } from '../../../core/models/activo.model';
+import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ConfirmService } from '../../../shared/services/confirm.service';
 import { mensajeError } from '../activos.util';
@@ -18,7 +19,28 @@ export class CatalogosActivosPage implements OnInit {
   form: Partial<ActivoCatalogoItem> = { nombre: '' };
   readonly titulos: Record<NombreCatalogo, string> = { categorias: 'Categorías', zonas: 'Zonas', areas: 'Áreas' };
 
+  private readonly columnasSimples: ColumnaTabla[] = [{ clave: 'nombre', titulo: 'Nombre' }];
+  private readonly columnasAreas: ColumnaTabla[] = [{ clave: 'nombre', titulo: 'Nombre' }, { clave: 'ubicacion', titulo: 'Ubicación' }];
+  readonly acciones: AccionTabla[] = [
+    { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary' },
+    { id: 'eliminar', icono: 'trash-outline', titulo: 'Eliminar', tono: 'danger' }
+  ];
+
   constructor(private activos: ActivoService, private toast: ToastService, private confirmService: ConfirmService) {}
+
+  get columnas(): ColumnaTabla[] { return this.tab === 'areas' ? this.columnasAreas : this.columnasSimples; }
+  get filas() { return this.items.map(i => ({ id: i.id, nombre: i.nombre, ubicacion: i.ubicacion ?? '—' })); }
+
+  ejecutarAccion(ev: { accion: string; fila: Record<string, any> }): void {
+    const item = this.items.find(i => i.id === ev.fila['id']);
+    if (!item) return;
+    if (ev.accion === 'editar') this.editar(item); else this.eliminar(item);
+  }
+
+  editarFila(fila: Record<string, any>): void {
+    const item = this.items.find(i => i.id === fila['id']);
+    if (item) this.editar(item);
+  }
 
   ngOnInit(): void { this.cargar(); }
 

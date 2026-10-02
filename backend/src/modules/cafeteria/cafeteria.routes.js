@@ -35,6 +35,7 @@ router.post('/clientes', authJwt, venta, c.crearCliente);
 // Caja
 router.get('/caja/turno-activo', authJwt, venta, c.turnoActivo);
 router.get('/caja/resumen', authJwt, venta, c.resumenTurnoActivo);
+router.get('/caja/historial', authJwt, venta, c.historialCajas);
 router.post('/caja/abrir', authJwt, venta, c.abrirCaja);
 router.post('/caja/:id/cerrar', authJwt, venta, c.cerrarCaja);
 
@@ -49,8 +50,14 @@ router.post('/ventas', authJwt, venta, c.crearVenta);
 router.get('/ventas/pendientes', authJwt, ambos, c.listarPendientes);
 router.patch('/ventas/:id/estado', authJwt, ambos, estadoSegunRol, c.cambiarEstadoVenta);
 
+// Reportes
+router.get('/reportes/ventas', authJwt, gestion, c.reporteVentas);
+router.get('/reportes/stock-bajo', authJwt, requireRole(u.ROL_ADMIN, u.ROL_COCINA), c.articulosStockBajo);
+
 // Notificaciones
 router.get('/notificaciones', authJwt, ambos, c.listarNotificaciones);
+router.get('/notificaciones/contador', authJwt, ambos, c.contarNotificaciones);
 router.post('/notificaciones/leidas', authJwt, ambos, c.marcarNotificacionesLeidas);
+router.post('/notificaciones/:id/leida', authJwt, ambos, c.marcarNotificacionLeida);
 
 module.exports = router;

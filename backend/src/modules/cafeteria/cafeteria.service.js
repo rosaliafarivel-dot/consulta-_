@@ -255,6 +255,15 @@ async function cerrarCaja(usuarioId, cajaId, body) {
   return { caja: mapCaja(await prisma.cafCaja.findUnique({ where: { id: caja.id } })), resumen };
 }
 
+async function historialCajas(usuarioId, esAdmin) {
+  const r = await prisma.cafCaja.findMany({
+    where: esAdmin ? {} : { usuarioId },
+    orderBy: { abiertaEn: 'desc' },
+    take: 50,
+  });
+  return r.map(mapCaja);
+}
+
 // ── Promociones ──────────────────────────────────────────────────────
 async function listarPromociones() {
   const r = await prisma.cafPromocion.findMany({ orderBy: { fechaInicio: 'desc' } });
@@ -387,9 +396,14 @@ async function crearVenta(usuarioId, body) {
 
     await tx.cafNotificacion.create({ data: { rolDestino: u.ROL_COCINA, tipo: 'pedido_nuevo', mensaje: `Nuevo pedido #${venta.id} listo para preparar` } });
     if (stockBajo.length > 0) {
-      await tx.cafNotificacion.createMany({
-        data: stockBajo.flatMap((n) => [u.ROL_ADMIN, u.ROL_COCINA].map((rol) => ({ rolDestino: rol, tipo: 'stock_bajo', mensaje: `Stock bajo: ${n}` }))),
-      });
+      // Una alerta por artículo y rol mientras siga sin leerse: sin esto, cada venta de un
+      // artículo en el mínimo agregaría otra notificación idéntica.
+      const sinLeer = await tx.cafNotificacion.findMany({ where: { tipo: 'stock_bajo', leida: false } });
+      const yaAvisado = new Set(sinLeer.map((n) => `${n.rolDestino}|${n.mensaje}`));
+      const nuevas = stockBajo
+        .flatMap((n) => [u.ROL_ADMIN, u.ROL_COCINA].map((rol) => ({ rolDestino: rol, tipo: 'stock_bajo', mensaje: `Stock bajo: ${n}` })))
+        .filter((n) => !yaAvisado.has(`${n.rolDestino}|${n.mensaje}`));
+      if (nuevas.length > 0) await tx.cafNotificacion.createMany({ data: nuevas });
     }
     return mapVenta(venta);
   });
@@ -437,6 +451,22 @@ async function listarPendientes() {
   return r.map(mapVenta);
 }
 
+// ── Reportes ─────────────────────────────────────────────────────────
+async function reporteVentas({ desde, hasta }) {
+  const { inicio, fin } = u.rangoDias(desde, hasta);
+  const ventas = await prisma.cafVenta.findMany({
+    where: { estado: { not: 'cancelado' }, fecha: { gte: inicio, lte: fin } },
+    include: { detalles: { include: { articulo: { select: { nombre: true } } } } },
+  });
+  return { desde, hasta, ...u.agruparVentas(ventas) };
+}
+
+async function articulosStockBajo() {
+  // Prisma no compara dos columnas entre sí: se filtra en memoria (catálogo pequeño).
+  const r = await prisma.cafArticulo.findMany({ where: { activo: true } });
+  return r.filter((a) => a.stock <= a.stockMinimo).map(mapArticulo);
+}
+
 // ── Notificaciones (por código de rol del usuario autenticado) ───────
 async function listarNotificaciones(rolCodigo, { soloNoLeidas = true } = {}) {
   const r = await prisma.cafNotificacion.findMany({
@@ -444,6 +474,18 @@ async function listarNotificaciones(rolCodigo, { soloNoLeidas = true } = {}) {
     orderBy: { fecha: 'desc' }, take: 50,
   });
   return r.map((n) => ({ ntc_id: n.id, ntc_tipo: n.tipo, ntc_mensaje: n.mensaje, ntc_leida: n.leida, ntc_fecha: n.fecha }));
+}
+
+async function contarNotificaciones(rolCodigo) {
+  return { no_leidas: await prisma.cafNotificacion.count({ where: { rolDestino: rolCodigo, leida: false } }) };
+}
+
+async function marcarNotificacionLeida(rolCodigo, id) {
+  const nid = u.entero(id, 'id', { min: 1 });
+  // El filtro por rol impide marcar notificaciones de otro rol aunque se adivine el id.
+  const { count } = await prisma.cafNotificacion.updateMany({ where: { id: nid, rolDestino: rolCodigo }, data: { leida: true } });
+  if (count === 0) throw noEncontrado('notificacion_no_encontrada', 'La notificación no existe');
+  return { marcadas: count };
 }
 
 async function marcarNotificacionesLeidas(rolCodigo) {
@@ -455,8 +497,9 @@ module.exports = {
   listarCategorias, crearCategoria, actualizarCategoria,
   listarArticulos, crearArticulo, actualizarArticulo, ajustarStock, listarMovimientos,
   buscarClientes, crearCliente,
-  turnoActivo, abrirCaja, resumenTurnoActivo, cerrarCaja,
+  turnoActivo, abrirCaja, resumenTurnoActivo, cerrarCaja, historialCajas,
   listarPromociones, crearPromocion, actualizarPromocion, promocionesAplicables,
   crearVenta, cambiarEstadoVenta, listarPendientes,
-  listarNotificaciones, marcarNotificacionesLeidas,
+  reporteVentas, articulosStockBajo,
+  listarNotificaciones, contarNotificaciones, marcarNotificacionLeida, marcarNotificacionesLeidas,
 };

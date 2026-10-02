@@ -20,11 +20,24 @@
   <ng-container *ngIf="vista === 'listado'">
     <div class="form-panel">
       <app-section-card titulo="Buscar">
-        <div class="filtros" *ngIf="catalogo">
-          <ion-item>
-            <ion-label position="stacked">Código, nombre, serie, custodio…</ion-label>
-            <ion-input [(ngModel)]="filtros.q" (keyup.enter)="buscar()" placeholder="Buscar"></ion-input>
+        <!-- Barra compacta: el texto ocupa lo justo y los filtros avanzados se despliegan aparte. -->
+        <div class="buscador" *ngIf="catalogo">
+          <ion-item class="buscador__texto">
+            <ion-icon name="search-outline" slot="start" aria-hidden="true"></ion-icon>
+            <ion-input [(ngModel)]="filtros.q" (keyup.enter)="buscar()" placeholder="Código, nombre, serie o custodio…" aria-label="Buscar activos"></ion-input>
           </ion-item>
+          <ion-button class="buscador__boton" (click)="buscar()"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
+          <ion-button class="buscador__boton" fill="outline" (click)="filtrosAbiertos = !filtrosAbiertos">
+            <ion-icon [name]="filtrosAbiertos ? 'chevron-up-outline' : 'options-outline'" slot="start"></ion-icon>
+            Filtros<ng-container *ngIf="filtrosActivos"> ({{ filtrosActivos }})</ng-container>
+          </ion-button>
+          <ion-button class="buscador__boton" fill="outline" [color]="fotosVisibles ? 'primary' : 'medium'" (click)="alternarFotos()">
+            <ion-icon name="image-outline" slot="start"></ion-icon>Fotos
+          </ion-button>
+          <ion-button class="buscador__boton" fill="clear" (click)="limpiarFiltros()">Limpiar</ion-button>
+        </div>
+
+        <div class="filtros" *ngIf="catalogo && filtrosAbiertos">
           <ion-item>
             <ion-label position="stacked">Estado</ion-label>
             <ion-select [(ngModel)]="filtros.estado" interface="popover">
@@ -71,14 +84,13 @@
             <ion-checkbox [(ngModel)]="filtros.sinCustodio" labelPlacement="end">Sin custodio</ion-checkbox>
           </ion-item>
         </div>
-        <ion-button (click)="buscar()"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
-        <ion-button fill="clear" (click)="limpiarFiltros()">Limpiar<ng-container *ngIf="filtrosActivos"> ({{ filtrosActivos }})</ng-container></ion-button>
       </app-section-card>
 
       <app-section-card [titulo]="'Activos (' + total + ')'">
         <app-loading-state *ngIf="cargando" texto="Cargando activos…"></app-loading-state>
         <ng-container *ngIf="!cargando">
           <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+            [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
             mensajeVacio="No hay activos con esos filtros" (filaSeleccionada)="abrirFicha($event)">
           </app-data-table>
           <div class="paginacion">

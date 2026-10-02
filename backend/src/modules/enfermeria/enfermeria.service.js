@@ -1,0 +1,90 @@
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+
+function idPersona(value) {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, 'datos_invalidos', 'Seleccione un paciente válido');
+  return id;
+}
+function filtroPersona(value) { return value == null || value === '' ? {} : { personaId: idPersona(value) }; }
+function texto(value, campo, max = 10000) {
+  const v = String(value ?? '').trim();
+  if (!v) throw new ApiError(400, 'datos_invalidos', `${campo} es obligatorio`);
+  if (v.length > max) throw new ApiError(400, 'datos_invalidos', `${campo} excede el límite permitido`);
+  return v;
+}
+async function existePersona(id) {
+  if (!await prisma.persona.findUnique({ where: { id }, select: { id: true } })) throw new ApiError(404, 'paciente_no_encontrado', 'No se encontró el paciente');
+}
+async function pacientes(q = '') {
+  const termino = String(q || '').trim();
+  const where = termino ? { OR: [
+    { nombres: { contains: termino, mode: 'insensitive' } }, { primerApellido: { contains: termino, mode: 'insensitive' } },
+    { segundoApellido: { contains: termino, mode: 'insensitive' } }, { numeroDocumento: { contains: termino, mode: 'insensitive' } }
+  ] } : {};
+  const rows = await prisma.persona.findMany({ where, take: 50, orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }], select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, fechaNacimiento: true, sexo: true } });
+  return rows.map(p => ({ ...p, nombreCompleto: [p.nombres, p.primerApellido, p.segundoApellido].filter(Boolean).join(' ') }));
+}
+async function signosVitales(personaId) {
+  // NotaConsulta enlaza al padrón mediante `pacienteId`; los nuevos modelos
+  // de enfermería usan `personaId`.
+  const where = personaId == null || personaId === '' ? {} : { pacienteId: idPersona(personaId) };
+  const [rows, persona, monitoreos] = await Promise.all([
+    prisma.notaConsulta.findMany({ where, include: { paciente: personaClinica }, orderBy: { fecha: 'desc' }, take: 200 }),
+    personaId ? prisma.persona.findUnique({ where: { id: idPersona(personaId) }, select: { id: true, numeroDocumento: true } }) : Promise.resolve(null),
+    prisma.monitoreoUti.findMany({ orderBy: { id: 'desc' }, take: 200 })
+  ]);
+  const consulta = rows.filter(x => x.temperatura != null || x.presionArterial || x.saturacion != null || x.frecuenciaCardiaca != null || x.frecuenciaRespiratoria != null || x.peso != null || x.talla != null).map(x => ({
+    id: `consulta-${x.id}`, origen: 'Consulta', pacienteId: x.pacienteId, paciente: x.paciente ? [x.paciente.nombres, x.paciente.primerApellido, x.paciente.segundoApellido].filter(Boolean).join(' ') : '', fecha: x.fecha,
+    presionArterial: x.presionArterial, frecuenciaCardiaca: x.frecuenciaCardiaca, frecuenciaRespiratoria: x.frecuenciaRespiratoria, temperatura: x.temperatura, saturacion: x.saturacion, peso: x.peso, talla: x.talla, alertas: []
+  }));
+  const limpiarCi = value => String(value || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+  const uti = monitoreos.filter(m => !personaId || (persona?.numeroDocumento && limpiarCi(m.ci) === limpiarCi(persona.numeroDocumento))).map(m => ({
+    id: `uti-${m.id}`, origen: 'UTI', pacienteId: personaId || null, paciente: m.paciente, fecha: m.ultimaActualizacion,
+    presionArterial: m.pa, frecuenciaCardiaca: m.fc, frecuenciaRespiratoria: m.fr, temperatura: m.temp, saturacion: m.spo2, peso: null, talla: null,
+    alertas: m.alertas || [], observacion: `Cama ${m.cama} · Glasgow ${m.glasgow} · Diuresis ${m.diuresis}`
+  }));
+  const millis = value => { const parsed = Date.parse(value); return Number.isFinite(parsed) ? parsed : 0; };
+  return [...consulta, ...uti].sort((a, b) => millis(b.fecha) - millis(a.fecha));
+}
+// Umbrales de alerta heredados de Moscow. Deben confirmarse con el responsable
+// clínico antes de tratarlos como protocolo institucional.
+const UMBRALES_MOSCOW = { saturacionO2Min: 90, frecuenciaCardiacaMax: 130, temperaturaMax: 39 };
+async function alertasClinicas(personaId) {
+  const rows = await signosVitales(personaId);
+  return rows.map(n => {
+    const alertas = [...(n.alertas || [])];
+    if (n.saturacion != null && n.saturacion < UMBRALES_MOSCOW.saturacionO2Min) alertas.push(`Saturación de oxígeno baja: ${n.saturacion}%`);
+    if (n.frecuenciaCardiaca != null && n.frecuenciaCardiaca > UMBRALES_MOSCOW.frecuenciaCardiacaMax) alertas.push(`Frecuencia cardiaca elevada: ${n.frecuenciaCardiaca} lpm`);
+    if (n.temperatura != null && n.temperatura > UMBRALES_MOSCOW.temperaturaMax) alertas.push(`Temperatura elevada: ${n.temperatura} °C`);
+    return { id: n.id, origen: n.origen, personaId: n.pacienteId, paciente: n.paciente || 'Paciente', fecha: n.fecha, alertas };
+  }).filter(x => x.alertas.length);
+}
+async function crearSignosVitales(d, usuarioId) {
+  const pacienteId = idPersona(d.personaId);
+  await existePersona(pacienteId);
+  const numberOrNull = v => v === '' || v == null ? null : Number(v);
+  const n = await prisma.notaConsulta.create({ data: { pacienteId, temperatura: numberOrNull(d.temperatura), presionArterial: d.presionArterial || null, saturacion: numberOrNull(d.saturacion), frecuenciaCardiaca: numberOrNull(d.frecuenciaCardiaca), frecuenciaRespiratoria: numberOrNull(d.frecuenciaRespiratoria), peso: numberOrNull(d.peso), talla: numberOrNull(d.talla), objetivo: 'Registro de signos vitales de enfermería' } });
+  return { ...n, registradoPor: usuarioId };
+}
+async function prescripciones(personaId) {
+  const rows = await prisma.prescripcion.findMany({ where: personaId ? { pacienteId: idPersona(personaId), estado: { not: 'anulada' } } : { estado: { not: 'anulada' } }, include: { items: true }, orderBy: { fecha: 'desc' }, take: 100 });
+  return rows;
+}
+const personaClinica = { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true } };
+async function listarNotas(personaId) { return prisma.notaEnfermeria.findMany({ where: filtroPersona(personaId), include: { persona: personaClinica }, orderBy: { creadoEn: 'desc' }, take: 200 }); }
+async function crearNota(d, usuarioId) { const personaId = idPersona(d.personaId); await existePersona(personaId); return prisma.notaEnfermeria.create({ data: { personaId, usuarioId, tipo: texto(d.tipo || 'evolucion', 'Tipo'), turno: d.turno || null, contenido: texto(d.contenido, 'Nota') } }); }
+async function listarPlanes(personaId) { return prisma.planCuidados.findMany({ where: filtroPersona(personaId), include: { persona: personaClinica }, orderBy: { actualizadoEn: 'desc' }, take: 200 }); }
+async function crearPlan(d) { const personaId = idPersona(d.personaId); await existePersona(personaId); return prisma.planCuidados.create({ data: { personaId, diagnostico: texto(d.diagnostico, 'Diagnóstico'), factores: d.factores || null, resultadosNoc: Array.isArray(d.resultadosNoc) ? d.resultadosNoc : [], intervencionesNic: Array.isArray(d.intervencionesNic) ? d.intervencionesNic : [], evaluacion: d.evaluacion || null } }); }
+async function actualizarPlan(id, d) { return prisma.planCuidados.update({ where: { id: Number(id) }, data: { ...(d.evaluacion !== undefined ? { evaluacion: d.evaluacion || null } : {}), ...(d.estado ? { estado: texto(d.estado, 'Estado', 30) } : {}), ...(d.resultadosNoc ? { resultadosNoc: d.resultadosNoc } : {}), ...(d.intervencionesNic ? { intervencionesNic: d.intervencionesNic } : {}) } }); }
+async function listarBalances(personaId) { return prisma.balanceHidrico.findMany({ where: filtroPersona(personaId), include: { persona: personaClinica }, orderBy: { registradoEn: 'desc' }, take: 300 }); }
+async function crearBalance(d, usuarioId) { const personaId = idPersona(d.personaId); await existePersona(personaId); const volumenMl = Number(d.volumenMl); if (!Number.isFinite(volumenMl) || volumenMl <= 0) throw new ApiError(400, 'datos_invalidos', 'El volumen debe ser mayor que cero'); return prisma.balanceHidrico.create({ data: { personaId, usuarioId, tipo: texto(d.tipo, 'Tipo', 30), via: d.via || null, volumenMl, observacion: d.observacion || null } }); }
+async function listarValoraciones(personaId) { return prisma.valoracionEnfermeria.findMany({ where: filtroPersona(personaId), include: { persona: personaClinica }, orderBy: { creadoEn: 'desc' }, take: 200 }); }
+async function crearValoracion(d, usuarioId) { const personaId = idPersona(d.personaId); await existePersona(personaId); return prisma.valoracionEnfermeria.create({ data: { personaId, usuarioId, escala: texto(d.escala, 'Escala', 100), respuestas: d.respuestas && typeof d.respuestas === 'object' ? d.respuestas : {}, puntaje: d.puntaje == null || d.puntaje === '' ? null : Number(d.puntaje), nivel: d.nivel || null, observacion: d.observacion || null } }); }
+async function listarAdministraciones(personaId) { return prisma.administracionMedicamento.findMany({ where: filtroPersona(personaId), include: { persona: personaClinica, itemPrescripcion: { include: { prescripcion: { select: { id: true, codigo: true, fecha: true, estado: true } }, medicamento: true } }, usuario: { select: { id: true, nombre: true, apellido: true, usuario: true } } }, orderBy: [{ programadaPara: 'asc' }, { creadoEn: 'desc' }], take: 300 }); }
+async function crearAdministracion(d, usuarioId) { const personaId = idPersona(d.personaId); const itemPrescripcionId = Number(d.itemPrescripcionId); if (!Number.isInteger(itemPrescripcionId) || itemPrescripcionId <= 0) throw new ApiError(400, 'datos_invalidos', 'Seleccione un medicamento prescrito'); await existePersona(personaId); const item = await prisma.itemPrescripcion.findUnique({ where: { id: itemPrescripcionId }, include: { prescripcion: true } }); if (!item || item.prescripcion.pacienteId !== personaId) throw new ApiError(404, 'prescripcion_no_encontrada', 'La prescripción no pertenece al paciente seleccionado'); const derechos = ['paciente', 'medicamento', 'dosis', 'via', 'hora']; const verificacion = d.verificacion && typeof d.verificacion === 'object' ? d.verificacion : {}; if (derechos.some(k => verificacion[k] !== true)) throw new ApiError(400, 'verificacion_incompleta', 'Confirme los cinco correctos antes de programar la administración'); return prisma.administracionMedicamento.create({ data: { personaId, itemPrescripcionId, usuarioId, programadaPara: d.programadaPara ? new Date(d.programadaPara) : null, lote: d.lote || null, observacion: d.observacion || null, verificacion } }); }
+async function actualizarAdministracion(id, d, usuarioId) { const estados = ['administrado', 'omitido', 'rechazado']; if (!estados.includes(d.estado)) throw new ApiError(400, 'datos_invalidos', 'Estado de administración no válido'); const existente = await prisma.administracionMedicamento.findUnique({ where: { id: Number(id) } }); if (!existente) throw new ApiError(404, 'administracion_no_encontrada', 'No se encontró la administración'); if (d.estado === 'administrado' && ['paciente', 'medicamento', 'dosis', 'via', 'hora'].some(k => existente.verificacion?.[k] !== true)) throw new ApiError(409, 'verificacion_incompleta', 'No se puede confirmar: faltan los cinco correctos'); return prisma.administracionMedicamento.update({ where: { id: existente.id }, data: { estado: d.estado, usuarioId, administradaEn: d.estado === 'administrado' ? new Date() : null, ...(d.observacion !== undefined ? { observacion: d.observacion || null } : {}), ...(d.lote !== undefined ? { lote: d.lote || null } : {}) } }); }
+async function listarTurnos(desde, hasta) { const where = {}; if (desde || hasta) where.fecha = { ...(desde ? { gte: new Date(`${desde}T00:00:00`) } : {}), ...(hasta ? { lte: new Date(`${hasta}T23:59:59`) } : {}) }; return prisma.asignacionTurnoEnfermeria.findMany({ where, include: { usuario: { select: { id: true, nombre: true, apellido: true, usuario: true } } }, orderBy: [{ fecha: 'asc' }, { turno: 'asc' }] }); }
+async function crearTurno(d) { const usuarioId = Number(d.usuarioId); if (!Number.isInteger(usuarioId) || usuarioId <= 0) throw new ApiError(400, 'datos_invalidos', 'Seleccione un miembro del personal'); return prisma.asignacionTurnoEnfermeria.create({ data: { usuarioId, fecha: new Date(`${texto(d.fecha, 'Fecha', 20)}T00:00:00`), turno: texto(d.turno, 'Turno', 30), area: d.area || null, observacion: d.observacion || null } }); }
+async function actualizarTurno(id, d) { return prisma.asignacionTurnoEnfermeria.update({ where: { id: Number(id) }, data: { ...(d.estado ? { estado: texto(d.estado, 'Estado', 30) } : {}), ...(d.area !== undefined ? { area: d.area || null } : {}), ...(d.observacion !== undefined ? { observacion: d.observacion || null } : {}) } }); }
+module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno };

@@ -1,0 +1,71 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Caja</h1><p class="page-subtitulo">Turno, cuadre de efectivo e historial</p></div>
+    <div class="page-header-actions"><ion-button fill="outline" (click)="recargar()"><ion-icon name="refresh-outline" slot="start"></ion-icon>Actualizar</ion-button></div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <!-- Resultado del último cierre -->
+  <div class="aviso" *ngIf="cierre">
+    <strong>Turno #{{ cierre.caja.cja_id }} cerrado.</strong>
+    Esperado Bs {{ cierre.caja.cja_monto_cierre_sistema }} · contado Bs {{ cierre.caja.cja_monto_cierre_real }} ·
+    diferencia <app-status-chip [tono]="tonoDiferencia(cierre.caja.cja_diferencia)" [texto]="'Bs ' + cierre.caja.cja_diferencia"></app-status-chip>
+  </div>
+
+  <!-- Sin turno -->
+  <div class="panel" *ngIf="!cargando && !turno">
+    <app-empty-state icono="lock-closed-outline" titulo="No tienes un turno de caja abierto" subtitulo="Ábrelo para poder registrar ventas"></app-empty-state>
+    <div class="form-grid">
+      <ion-input type="number" min="0" [(ngModel)]="montoApertura" placeholder="Efectivo inicial en caja (Bs)"></ion-input>
+    </div>
+    <div class="acciones"><ion-button color="primary" [disabled]="guardando" (click)="abrir()">Abrir turno</ion-button></div>
+  </div>
+
+  <!-- Turno abierto -->
+  <ng-container *ngIf="!cargando && turno && resumen">
+    <div class="aviso">Turno #{{ turno.cja_id }} abierto el {{ turno.cja_abierta_en | date:'dd/MM/yyyy HH:mm' }} · apertura Bs {{ turno.cja_monto_apertura }}</div>
+    <div class="kpi-grid">
+      <div class="kpi"><span>Ventas</span><strong>{{ resumen.total_ventas }}</strong></div>
+      <div class="kpi"><span>Efectivo</span><strong>Bs {{ resumen.total_efectivo }}</strong></div>
+      <div class="kpi"><span>Tarjeta</span><strong>Bs {{ resumen.total_tarjeta }}</strong></div>
+      <div class="kpi"><span>Transferencia</span><strong>Bs {{ resumen.total_transferencia }}</strong></div>
+      <div class="kpi destacado"><span>Total vendido</span><strong>Bs {{ resumen.total_general }}</strong></div>
+      <div class="kpi destacado"><span>Efectivo esperado</span><strong>Bs {{ efectivoEsperado | number:'1.2-2' }}</strong></div>
+    </div>
+
+    <h2 class="subtitulo">Cerrar turno</h2>
+    <div class="form-grid">
+      <ion-input type="number" min="0" [(ngModel)]="montoReal" placeholder="Efectivo contado en el cajón (Bs) *"></ion-input>
+      <ion-input [(ngModel)]="observaciones" placeholder="Observaciones"></ion-input>
+    </div>
+    <div class="aviso" *ngIf="diferenciaPrevista !== null">
+      Diferencia prevista: <app-status-chip [tono]="tonoDiferencia(diferenciaPrevista)" [texto]="'Bs ' + (diferenciaPrevista | number:'1.2-2')"></app-status-chip>
+      <small>(el cuadre cuenta solo efectivo)</small>
+    </div>
+    <div class="acciones"><ion-button color="danger" [disabled]="guardando" (click)="cerrar()">Cerrar turno</ion-button></div>
+  </ng-container>
+
+  <!-- Historial -->
+  <h2 class="subtitulo">Historial de turnos</h2>
+  <div class="panel">
+    <app-empty-state *ngIf="historial.length === 0" icono="time-outline" titulo="Sin turnos registrados"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="historial.length > 0">
+      <table class="tabla">
+        <thead><tr><th>#</th><th>Apertura</th><th>Cierre</th><th class="num">Inicial</th><th class="num">Esperado</th><th class="num">Contado</th><th>Diferencia</th><th>Estado</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of historial">
+            <td>{{ c.cja_id }}</td>
+            <td>{{ c.cja_abierta_en | date:'dd/MM/yy HH:mm' }}</td>
+            <td>{{ c.cja_cerrada_en ? (c.cja_cerrada_en | date:'dd/MM/yy HH:mm') : '—' }}</td>
+            <td class="num">{{ c.cja_monto_apertura }}</td>
+            <td class="num">{{ c.cja_monto_cierre_sistema || '—' }}</td>
+            <td class="num">{{ c.cja_monto_cierre_real || '—' }}</td>
+            <td><app-status-chip *ngIf="c.cja_diferencia !== null" [tono]="tonoDiferencia(c.cja_diferencia)" [texto]="c.cja_diferencia!"></app-status-chip><span *ngIf="c.cja_diferencia === null">—</span></td>
+            <td><app-status-chip [tono]="c.cja_estado === 'abierta' ? 'info' : 'neutral'" [texto]="c.cja_estado === 'abierta' ? 'Abierta' : 'Cerrada'"></app-status-chip></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>

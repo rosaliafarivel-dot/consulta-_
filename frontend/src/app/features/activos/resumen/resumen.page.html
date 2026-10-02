@@ -5,8 +5,8 @@
       <p class="page-subtitulo">Estado general del inventario</p>
     </div>
     <div class="page-header-right" *ngIf="resumen">
-      <ion-button fill="outline" (click)="pdfPorGrupo()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF por grupo</ion-button>
-      <ion-button fill="outline" (click)="pdfPorArea()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF por área</ion-button>
+      <ion-button (click)="pdfPorGrupo()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir resumen por grupo</ion-button>
+      <ion-button fill="outline" (click)="pdfPorArea()"><ion-icon name="print-outline" slot="start"></ion-icon>Por área</ion-button>
     </div>
   </div>
 
@@ -34,12 +34,14 @@
       </app-section-card>
       <app-section-card titulo="Por categoría (sin bajas)">
         <app-data-table [columnas]="columnasCategoria" [filas]="resumen.porCategoria" mensajeVacio="Sin categorías"></app-data-table>
+        <ion-button fill="clear" size="small" (click)="pdfPorGrupo()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
       </app-section-card>
       <app-section-card titulo="Por zona (sin bajas)">
         <app-data-table [columnas]="columnasZona" [filas]="resumen.porZona" mensajeVacio="Sin zonas"></app-data-table>
       </app-section-card>
       <app-section-card titulo="Por área del custodio">
         <app-data-table [columnas]="columnasArea" [filas]="porArea" mensajeVacio="Sin asignaciones"></app-data-table>
+        <ion-button fill="clear" size="small" (click)="pdfPorArea()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
       </app-section-card>
     </div>
   </ng-container>

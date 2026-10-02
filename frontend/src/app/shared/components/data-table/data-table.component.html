@@ -10,6 +10,7 @@
           scope="col">
           {{ col.titulo }}
         </th>
+        <th *ngIf="acciones.length" class="dt__th dt__th--center" scope="col">Acciones</th>
       </tr>
     </thead>
 
@@ -28,12 +29,27 @@
           [class.dt__td--end]="alineacion(col) === 'end'"
           [class.dt__td--center]="alineacion(col) === 'center'"
           [class.num-tabular]="col.numerico">
-          {{ fila[col.clave] }}
+          <ng-container *ngIf="col.imagen; else texto">
+            <span class="dt__miniatura">
+              <img *ngIf="fila[col.clave]; else sinFoto" [src]="fila[col.clave]" alt="" loading="lazy" />
+              <ng-template #sinFoto><ion-icon name="image-outline" aria-hidden="true"></ion-icon></ng-template>
+            </span>
+          </ng-container>
+          <ng-template #texto>{{ fila[col.clave] }}</ng-template>
+        </td>
+        <td *ngIf="acciones.length" class="dt__td dt__td--acciones">
+          <div class="dt__acciones">
+            <button *ngFor="let a of accionesDe(fila)" type="button" class="dt__accion"
+              [ngClass]="'dt__accion--' + (a.tono || 'medium')"
+              [attr.title]="a.titulo" [attr.aria-label]="a.titulo" (click)="ejecutar($event, a, fila)">
+              <ion-icon [name]="a.icono"></ion-icon>
+            </button>
+          </div>
         </td>
       </tr>
 
       <tr *ngIf="filas.length === 0" class="dt__row dt__row--vacio">
-        <td class="dt__td dt__td--vacio" [attr.colspan]="columnas.length || 1">
+        <td class="dt__td dt__td--vacio" [attr.colspan]="(columnas.length || 1) + (acciones.length ? 1 : 0)">
           {{ mensajeVacio }}
         </td>
       </tr>

@@ -1,58 +1,95 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  CafArticulo, CafCaja, CafCategoria, CafCliente, CafEstadoVenta, CafNuevaVenta,
-  CafPromocionAplicable, CafVenta
+  CafArticulo, CafCaja, CafCajaCompleta, CafCategoria, CafCierreCaja, CafCliente, CafEstadoVenta,
+  CafMovimiento, CafNotificacion, CafNuevaVenta, CafPromocion, CafPromocionAplicable, CafReporteVentas,
+  CafResumenCaja, CafTipoAjuste, CafVenta
 } from '../models/cafeteria.model';
+
+type Envoltorio<T> = { data: T };
 
 @Injectable({ providedIn: 'root' })
 export class CafeteriaService {
-  private readonly base = `${environment.apiUrl}/cafeteria`;
+  private readonly api = `${environment.apiUrl}/cafeteria`;
 
   constructor(private http: HttpClient) {}
 
-  // Catálogo
-  listarCategorias(): Observable<CafCategoria[]> {
-    return this.http.get<{ data: CafCategoria[] }>(`${this.base}/categorias`).pipe(map(({ data }) => data));
+  private get<T>(ruta: string, params?: Record<string, string | undefined>): Observable<T> {
+    let p = new HttpParams();
+    Object.entries(params ?? {}).forEach(([k, v]) => { if (v) { p = p.set(k, v); } });
+    return this.http.get<Envoltorio<T>>(`${this.api}${ruta}`, { params: p }).pipe(map(r => r.data));
+  }
+  private post<T>(ruta: string, cuerpo: unknown): Observable<T> {
+    return this.http.post<Envoltorio<T>>(`${this.api}${ruta}`, cuerpo).pipe(map(r => r.data));
+  }
+  private put<T>(ruta: string, cuerpo: unknown): Observable<T> {
+    return this.http.put<Envoltorio<T>>(`${this.api}${ruta}`, cuerpo).pipe(map(r => r.data));
+  }
+  private patch<T>(ruta: string, cuerpo: unknown): Observable<T> {
+    return this.http.patch<Envoltorio<T>>(`${this.api}${ruta}`, cuerpo).pipe(map(r => r.data));
   }
 
-  listarArticulos(): Observable<CafArticulo[]> {
-    return this.http.get<{ data: CafArticulo[] }>(`${this.base}/articulos`).pipe(map(({ data }) => data));
+  // ── Catálogo ──────────────────────────────────────────────────
+  listarCategorias(incluirInactivas = false): Observable<CafCategoria[]> {
+    return this.get('/categorias', { inactivas: incluirInactivas ? '1' : undefined });
   }
+  crearCategoria(datos: { ctg_nombre: string }): Observable<CafCategoria> { return this.post('/categorias', datos); }
+  actualizarCategoria(id: number, datos: Partial<CafCategoria>): Observable<CafCategoria> { return this.put(`/categorias/${id}`, datos); }
 
-  // Clientes
-  buscarClientes(termino: string): Observable<CafCliente[]> {
-    return this.http.get<{ data: CafCliente[] }>(`${this.base}/clientes`, { params: { q: termino } }).pipe(map(({ data }) => data));
+  listarArticulos(incluirInactivos = false): Observable<CafArticulo[]> {
+    return this.get('/articulos', { inactivos: incluirInactivos ? '1' : undefined });
   }
+  crearArticulo(datos: Partial<CafArticulo>): Observable<CafArticulo> { return this.post('/articulos', datos); }
+  actualizarArticulo(id: number, datos: Partial<CafArticulo>): Observable<CafArticulo> { return this.put(`/articulos/${id}`, datos); }
 
-  // Caja
-  turnoActivo(): Observable<CafCaja | null> {
-    return this.http.get<{ data: CafCaja | null }>(`${this.base}/caja/turno-activo`).pipe(map(({ data }) => data));
+  // ── Inventario ────────────────────────────────────────────────
+  ajustarStock(id: number, datos: { tipo: CafTipoAjuste; cantidad: number; motivo?: string }): Observable<CafArticulo> {
+    return this.post(`/articulos/${id}/stock`, datos);
   }
+  listarMovimientos(id: number): Observable<CafMovimiento[]> { return this.get(`/articulos/${id}/movimientos`); }
+  stockBajo(): Observable<CafArticulo[]> { return this.get('/reportes/stock-bajo'); }
 
-  abrirCaja(montoApertura: number): Observable<CafCaja> {
-    return this.http.post<{ data: CafCaja }>(`${this.base}/caja/abrir`, { montoApertura }).pipe(map(({ data }) => data));
+  // ── Clientes ──────────────────────────────────────────────────
+  buscarClientes(termino: string): Observable<CafCliente[]> { return this.get('/clientes', { q: termino }); }
+  crearCliente(datos: Partial<CafCliente>): Observable<CafCliente> { return this.post('/clientes', datos); }
+
+  // ── Caja ──────────────────────────────────────────────────────
+  turnoActivo(): Observable<CafCaja | null> { return this.get('/caja/turno-activo'); }
+  abrirCaja(montoApertura: number): Observable<CafCaja> { return this.post('/caja/abrir', { montoApertura }); }
+  resumenTurno(): Observable<{ caja: CafCajaCompleta; resumen: CafResumenCaja }> { return this.get('/caja/resumen'); }
+  cerrarCaja(id: number, datos: { montoCierreReal: number; observaciones?: string }): Observable<CafCierreCaja> {
+    return this.post(`/caja/${id}/cerrar`, datos);
   }
+  historialCajas(): Observable<CafCajaCompleta[]> { return this.get('/caja/historial'); }
 
-  // Ventas
+  // ── Promociones ───────────────────────────────────────────────
+  listarPromociones(): Observable<CafPromocion[]> { return this.get('/promociones'); }
+  crearPromocion(datos: Partial<CafPromocion>): Observable<CafPromocion> { return this.post('/promociones', datos); }
+  alternarPromocion(id: number, activo: boolean): Observable<CafPromocion> { return this.patch(`/promociones/${id}`, { prm_activo: activo }); }
   promocionesAplicables(articuloIds: number[], subtotal: number, hayCliente: boolean): Observable<CafPromocionAplicable[]> {
-    return this.http.post<{ data: CafPromocionAplicable[] }>(`${this.base}/promociones/aplicables`, {
-      articuloIds, subtotal, hayCliente
-    }).pipe(map(({ data }) => data));
+    return this.post('/promociones/aplicables', { articuloIds, subtotal, hayCliente });
   }
 
-  crearVenta(venta: CafNuevaVenta): Observable<CafVenta> {
-    return this.http.post<{ data: CafVenta }>(`${this.base}/ventas`, venta).pipe(map(({ data }) => data));
-  }
-
-  listarPendientes(): Observable<CafVenta[]> {
-    return this.http.get<{ data: CafVenta[] }>(`${this.base}/ventas/pendientes`).pipe(map(({ data }) => data));
-  }
-
+  // ── Ventas ────────────────────────────────────────────────────
+  crearVenta(venta: CafNuevaVenta): Observable<CafVenta> { return this.post('/ventas', venta); }
+  listarPendientes(): Observable<CafVenta[]> { return this.get('/ventas/pendientes'); }
   cambiarEstado(ventaId: number, estado: CafEstadoVenta): Observable<CafVenta> {
-    return this.http.patch<{ data: CafVenta }>(`${this.base}/ventas/${ventaId}/estado`, { estado }).pipe(map(({ data }) => data));
+    return this.patch(`/ventas/${ventaId}/estado`, { estado });
+  }
+
+  // ── Notificaciones ────────────────────────────────────────────
+  listarNotificaciones(incluirLeidas = false): Observable<CafNotificacion[]> {
+    return this.get('/notificaciones', { todas: incluirLeidas ? '1' : undefined });
+  }
+  contarNotificaciones(): Observable<{ no_leidas: number }> { return this.get('/notificaciones/contador'); }
+  marcarNotificacionLeida(id: number): Observable<{ marcadas: number }> { return this.post(`/notificaciones/${id}/leida`, {}); }
+  marcarNotificacionesLeidas(): Observable<{ marcadas: number }> { return this.post('/notificaciones/leidas', {}); }
+
+  // ── Reportes ──────────────────────────────────────────────────
+  reporteVentas(desde: string, hasta: string): Observable<CafReporteVentas> {
+    return this.get('/reportes/ventas', { desde, hasta });
   }
 }

@@ -1,3 +1,24 @@
-.dos-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.dos-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; align-items: start; }
 .requerido { color: var(--ion-color-danger); }
-.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+.barra { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.barra__texto { flex: 1 1 auto; }
+.barra__boton { flex: 0 0 auto; margin: 0; }
+
+.cabecera-lista { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--ion-color-medium); }
+
+.lista-scroll { max-height: 340px; overflow-y: auto; border: 1px solid var(--glass-border-soft); border-radius: var(--radius-md, 8px); padding: 0; margin: 4px 0 8px; }
+.lista-scroll--corta { max-height: 190px; }
+
+.vacio { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px 8px; color: var(--ion-color-medium); font-size: 0.9rem; margin: 0; }
+.vacio ion-icon { font-size: 20px; }
+
+.rotulo { margin: 12px 0 4px; font-size: 0.8rem; color: var(--ion-color-medium); }
+.custodio-elegido {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px;
+  border: 1px solid rgba(var(--ion-color-primary-rgb), .45); border-radius: var(--radius-md, 8px);
+  background: rgba(var(--ion-color-primary-rgb), .08); margin-bottom: 8px;
+}
+.custodio-elegido div { display: flex; flex-direction: column; }
+.custodio-elegido span { font-size: 0.8rem; color: var(--ion-color-medium); }

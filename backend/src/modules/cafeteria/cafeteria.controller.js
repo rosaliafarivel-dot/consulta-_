@@ -27,6 +27,7 @@ module.exports = {
   abrirCaja: ok((req) => service.abrirCaja(uid(req), req.body || {}), 201),
   resumenTurnoActivo: ok((req) => service.resumenTurnoActivo(uid(req))),
   cerrarCaja: ok((req) => service.cerrarCaja(uid(req), req.params.id, req.body || {})),
+  historialCajas: ok((req) => service.historialCajas(uid(req), req.usuario.rolCodigo === 'admin')),
 
   // Promociones
   listarPromociones: ok(() => service.listarPromociones()),
@@ -39,7 +40,13 @@ module.exports = {
   cambiarEstadoVenta: ok((req) => service.cambiarEstadoVenta(uid(req), req.params.id, req.body || {})),
   listarPendientes: ok(() => service.listarPendientes()),
 
+  // Reportes
+  reporteVentas: ok((req) => service.reporteVentas({ desde: req.query.desde, hasta: req.query.hasta })),
+  articulosStockBajo: ok(() => service.articulosStockBajo()),
+
   // Notificaciones
   listarNotificaciones: ok((req) => service.listarNotificaciones(req.usuario.rolCodigo, { soloNoLeidas: req.query.todas !== '1' })),
+  contarNotificaciones: ok((req) => service.contarNotificaciones(req.usuario.rolCodigo)),
+  marcarNotificacionLeida: ok((req) => service.marcarNotificacionLeida(req.usuario.rolCodigo, req.params.id)),
   marcarNotificacionesLeidas: ok((req) => service.marcarNotificacionesLeidas(req.usuario.rolCodigo)),
 };

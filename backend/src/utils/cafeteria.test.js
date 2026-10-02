@@ -60,3 +60,42 @@ describe('utils/cafeteria', () => {
     expect(u.transicionValida('cancelado', 'pendiente')).toBe(false);
   });
 });
+
+describe('utils/cafeteria · reportes', () => {
+  test('diaLocal usa hora de Bolivia (UTC-4)', () => {
+    expect(u.diaLocal('2026-10-02T02:00:00.000Z')).toBe('2026-10-01'); // 22:00 del 1 en La Paz
+    expect(u.diaLocal('2026-10-02T04:00:00.000Z')).toBe('2026-10-02');
+  });
+
+  test('rangoDias cubre el día completo y valida límites', () => {
+    const r = u.rangoDias('2026-10-01', '2026-10-01');
+    expect(r.inicio.toISOString()).toBe('2026-10-01T04:00:00.000Z');
+    expect(r.fin.toISOString()).toBe('2026-10-02T03:59:59.999Z');
+    expect(() => u.rangoDias('2026-10-02', '2026-10-01')).toThrow('anterior');
+    expect(() => u.rangoDias('2024-01-01', '2026-01-01')).toThrow('366 días');
+  });
+
+  test('agruparVentas totaliza por día, método y producto', () => {
+    const det = (id, n, c, sub) => ({ articuloId: id, cantidad: c, subtotal: sub, articulo: { nombre: n } });
+    const r = u.agruparVentas([
+      { fecha: '2026-10-01T15:00:00.000Z', total: '20.00', metodoPago: 'efectivo', detalles: [det(1, 'Café', 2, '20.00')] },
+      { fecha: '2026-10-01T16:00:00.000Z', total: '15.50', metodoPago: 'tarjeta', detalles: [det(1, 'Café', 1, '10.00'), det(2, 'Té', 1, '5.50')] },
+      { fecha: '2026-10-02T15:00:00.000Z', total: '5.50', metodoPago: 'efectivo', detalles: [det(2, 'Té', 1, '5.50')] },
+    ]);
+    expect(r.total_ventas).toBe(3);
+    expect(r.total_general).toBe('41.00');
+    expect(r.ticket_promedio).toBe('13.67');
+    expect(r.por_dia.length).toBe(2);
+    expect(r.por_dia[0].total).toBe('35.50');
+    expect(r.por_metodo[0].metodo).toBe('efectivo');
+    expect(r.por_metodo[0].total).toBe('25.50');
+    expect(r.top_productos[0].nombre).toBe('Café');
+    expect(r.top_productos[0].cantidad).toBe(3);
+  });
+
+  test('agruparVentas sin ventas devuelve ceros', () => {
+    const r = u.agruparVentas([]);
+    expect(r.total_general).toBe('0.00');
+    expect(r.ticket_promedio).toBe('0.00');
+  });
+});

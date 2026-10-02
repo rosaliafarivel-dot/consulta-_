@@ -395,6 +395,22 @@
       ],
       "mdl_grupo": "Administración",
       "mdl_activo": true
+    },
+    {
+      "mdl_id": 27,
+      "mdl_nombre": "Enfermería",
+      "mdl_descripcion": "Cuidados, seguimiento clínico, balances y administración de medicamentos",
+      "mdl_icono": "heart-circle-outline",
+      "mdl_ruta": "/enfermeria",
+      "mdl_orden": 13,
+      "mdl_color": "#00897B",
+      "mdl_roles": [
+        1,
+        2,
+        3
+      ],
+      "mdl_grupo": "Salud Pública",
+      "mdl_activo": true
     }
   ]
 }

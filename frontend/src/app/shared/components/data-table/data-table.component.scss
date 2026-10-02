@@ -95,3 +95,44 @@
 .dt__row--vacio:nth-of-type(odd) .dt__td {
   background: transparent;
 }
+
+// ─── Botones de icono por fila ─────────────────────────────────────────────
+.dt__td--acciones { width: 1%; white-space: nowrap; }
+
+.dt__acciones {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+.dt__accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--glass-border-soft);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 17px;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.dt__accion:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+
+.dt__accion--primary:hover { background: var(--ion-color-primary); color: #fff; border-color: var(--ion-color-primary); }
+.dt__accion--success:hover { background: var(--ion-color-success); color: #fff; border-color: var(--ion-color-success); }
+.dt__accion--warning:hover { background: var(--ion-color-warning); color: #000; border-color: var(--ion-color-warning); }
+.dt__accion--danger:hover  { background: var(--ion-color-danger);  color: #fff; border-color: var(--ion-color-danger); }
+.dt__accion--medium:hover  { background: var(--ion-color-medium);  color: #fff; border-color: var(--ion-color-medium); }
+
+// ─── Miniatura de foto ─────────────────────────────────────────────────────
+.dt__miniatura {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
+  background: var(--surface-sunken); color: var(--text-tertiary); font-size: 20px;
+}
+.dt__miniatura img { width: 100%; height: 100%; object-fit: cover; }

@@ -3,7 +3,8 @@ const ApiError = require('../../utils/api-error');
 const service = require('./reservas.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const data = await service.listar();
+  const { desde, hasta } = req.query;
+  const data = await service.listar({ desde, hasta });
   res.json({ data });
 });
 
@@ -25,4 +26,13 @@ const actualizarEstado = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
-module.exports = { listar, crear, actualizarEstado };
+const reprogramar = asyncHandler(async (req, res) => {
+  const { planificacionId, hora } = req.body || {};
+  if (!planificacionId || !hora) {
+    throw new ApiError(400, 'datos_invalidos', 'planificacionId y hora son requeridos');
+  }
+  const data = await service.reprogramar(req.params.id, { planificacionId, hora });
+  res.json({ data });
+});
+
+module.exports = { listar, crear, actualizarEstado, reprogramar };

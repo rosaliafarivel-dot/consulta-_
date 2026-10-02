@@ -20,6 +20,8 @@ export class AsignacionMultiplePage implements OnInit {
   tipo: TipoAsignacion = 'ASIGNACION';
   observaciones = '';
   buscando = false;
+  yaBusco = false;
+  busquedaCustodio = '';
   guardando = false;
   resultado: ResultadoAsignacionMultiple | null = null;
   ultimoCustodio: ActivoCustodio | null = null;
@@ -40,6 +42,7 @@ export class AsignacionMultiplePage implements OnInit {
   buscar(): void {
     if (!this.q.trim()) return;
     this.buscando = true;
+    this.yaBusco = true;
     this.activos.listar({ q: this.q, porPagina: 50 }).subscribe({
       next: r => { this.resultados = r.items.filter(a => a.estado !== 'BAJA' && a.estado !== 'EN_SALIDA'); this.buscando = false; },
       error: e => { this.buscando = false; this.toast.error(mensajeError(e)); }
@@ -51,6 +54,24 @@ export class AsignacionMultiplePage implements OnInit {
   }
 
   get lista(): ActivoFijo[] { return [...this.seleccionados.values()]; }
+
+  seleccionarTodos(): void { this.resultados.forEach(a => this.seleccionados.set(a.id, a)); }
+
+  // ── Custodio destino con búsqueda (hay cientos: un desplegable plano no sirve) ──
+  get custodioElegido(): ActivoCustodio | null {
+    return this.custodioId ? this.catalogo?.custodios.find(c => c.id === this.custodioId) ?? null : null;
+  }
+
+  get custodiosFiltrados(): ActivoCustodio[] {
+    const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const q = norm(this.busquedaCustodio.trim());
+    const todos = this.catalogo?.custodios ?? [];
+    const coinciden = q ? todos.filter(c => norm(`${c.nombreCompleto} ${c.ci ?? ''} ${c.area ?? ''} ${c.cargo ?? ''}`).includes(q)) : todos;
+    return coinciden.slice(0, 40);
+  }
+
+  elegirCustodio(c: ActivoCustodio): void { this.custodioId = c.id; this.busquedaCustodio = ''; }
+  cambiarCustodio(): void { this.custodioId = null; }
 
   confirmar(): void {
     if (!this.custodioId) { this.toast.advertencia('Elija el custodio destino'); return; }

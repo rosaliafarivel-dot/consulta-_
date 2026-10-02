@@ -18,7 +18,7 @@ const path = require('path');
 const fs = require('fs');
 const { sincronizarRolesDeMenu } = require('./menu-roles');
 
-const DATA_DIR = path.resolve(__dirname, '../../integra/src/assets/data');
+const DATA_DIR = path.resolve(__dirname, '../../frontend/src/assets/data');
 const ARCHIVO_ACTIVOS = path.resolve(__dirname, 'data/activos.json');
 
 const ROLES_ACTIVOS = ['encargado_activos', 'custodio_activos'];

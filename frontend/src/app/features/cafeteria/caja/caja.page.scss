@@ -1,0 +1,11 @@
+@use '../comun';
+
+.subtitulo { margin: 8px 16px; font-size: 1rem; font-weight: 700; }
+.kpi {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px;
+  border: 1px solid var(--ion-color-light-shade); background: var(--ion-item-background, var(--ion-background-color));
+  span { font-size: 0.75rem; color: var(--ion-color-medium); text-transform: uppercase; letter-spacing: 0.05em; }
+  strong { font-size: 1.15rem; }
+  &.destacado { border-color: var(--ion-color-primary); }
+}
+.aviso small { margin-left: 6px; opacity: 0.7; }

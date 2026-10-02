@@ -85,12 +85,13 @@ describe('carnet.util — textos', () => {
 describe('carnet.util — datos del titular', () => {
   it('toma empresa del empleador, patronal y regional de la afiliación', () => {
     const d = datosCarnetTitular(persona(), afiliacion({ regional: 'COCHABAMBA' }), HOY);
-    expect(d).toEqual(jasmine.objectContaining({
+    const esperado: Partial<typeof d> = {
       tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null,
       empresa: 'SERVICIO NACIONAL DE CAMINOS', numeroPatronal: '01-123456-7', regional: 'COCHABAMBA',
       matricula: '1980-5510-QMM', documento: '1234567 LP', grupoSanguineo: 'O+',
       emitido: '2026 / 09 / 30', valido: '2031 / 09 / 30', qrTexto: '1980-5510-QMM',
-    }));
+    };
+    (Object.keys(esperado) as (keyof typeof d)[]).forEach(k => expect(d[k]).toEqual(esperado[k]!));
   });
 
   it('sin regional en la afiliación usa la regional por defecto', () => {
@@ -139,7 +140,7 @@ describe('carnet.util — datos del beneficiario', () => {
 describe('carnet.util — QR', () => {
   it('genera un SVG escalable con módulos', () => {
     const svg = svgQr('1980-5510-QMM');
-    expect(svg.startsWith('<svg')).toBeTrue();
+    expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).toContain('viewBox="0 0 ');
     expect(svg).toContain('<path d="M');
   });

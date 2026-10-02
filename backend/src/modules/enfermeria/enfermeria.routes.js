@@ -1,0 +1,28 @@
+const { Router } = require('express');
+const { authJwt, requireRole } = require('../../middleware/auth-jwt');
+const controller = require('./enfermeria.controller');
+
+const router = Router();
+router.use(authJwt);
+const puedeAtender = requireRole('admin', 'medico', 'enfermeria');
+router.get('/pacientes', controller.pacientes);
+router.get('/signos-vitales', controller.signosVitales);
+router.post('/signos-vitales', puedeAtender, controller.crearSignosVitales);
+router.get('/alertas', controller.alertasClinicas);
+router.get('/prescripciones', controller.prescripciones);
+router.get('/notas', controller.listarNotas);
+router.post('/notas', puedeAtender, controller.crearNota);
+router.get('/planes', controller.listarPlanes);
+router.post('/planes', puedeAtender, controller.crearPlan);
+router.patch('/planes/:id', puedeAtender, controller.actualizarPlan);
+router.get('/balances', controller.listarBalances);
+router.post('/balances', puedeAtender, controller.crearBalance);
+router.get('/valoraciones', controller.listarValoraciones);
+router.post('/valoraciones', puedeAtender, controller.crearValoracion);
+router.get('/administraciones', controller.listarAdministraciones);
+router.post('/administraciones', puedeAtender, controller.crearAdministracion);
+router.patch('/administraciones/:id', puedeAtender, controller.actualizarAdministracion);
+router.get('/turnos', controller.listarTurnos);
+router.post('/turnos', puedeAtender, controller.crearTurno);
+router.patch('/turnos/:id', puedeAtender, controller.actualizarTurno);
+module.exports = router;

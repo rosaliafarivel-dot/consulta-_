@@ -24,16 +24,9 @@
 
     <app-section-card [titulo]="titulos[tab] + ' (' + items.length + ')'">
       <app-loading-state *ngIf="cargando" texto="Cargando…"></app-loading-state>
-      <ion-list *ngIf="!cargando">
-        <ion-item *ngFor="let i of items">
-          <ion-label>
-            <h3>{{ i.nombre }}</h3>
-            <p *ngIf="i.ubicacion">{{ i.ubicacion }}</p>
-          </ion-label>
-          <ion-button slot="end" fill="clear" size="small" (click)="editar(i)">Editar</ion-button>
-          <ion-button slot="end" fill="clear" size="small" color="danger" (click)="eliminar(i)">Eliminar</ion-button>
-        </ion-item>
-      </ion-list>
+      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+        [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)" (filaSeleccionada)="editarFila($event)"
+        mensajeVacio="No hay elementos"></app-data-table>
     </app-section-card>
   </div>
 </ion-content>

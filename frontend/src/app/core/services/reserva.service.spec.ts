@@ -132,6 +132,66 @@ describe('ReservaService', () => {
     });
   });
 
+  describe('actualizarEstado sin caché', () => {
+    it('no intenta refrescar una caché que nunca se creó (p.ej. al cambiar el estado desde el calendario)', () => {
+      service.actualizarEstado(1, 'cancelada').subscribe();
+
+      httpMock.expectOne(`${environment.apiUrl}/reservas/1/estado`).flush({ data: {} });
+      // httpMock.verify() en afterEach falla si hubiera salido un GET /reservas.
+    });
+  });
+
+  describe('reservasEnRango', () => {
+    it('pide solo el rango al backend y no crea la caché global', () => {
+      let resultado: Reserva[] | undefined;
+      service.reservasEnRango('2026-09-28', '2026-11-01').subscribe(r => (resultado = r));
+
+      const req = httpMock.expectOne(r => r.url === `${environment.apiUrl}/reservas`);
+      expect(req.request.method).toBe('GET');
+      expect(req.request.params.get('desde')).toBe('2026-09-28');
+      expect(req.request.params.get('hasta')).toBe('2026-11-01');
+      const fila = reserva({ rsr_id: 7, rsr_medico_id: 1, rsr_fecha: '2026-10-05', rsr_hora: '08:00', rsr_estado: 'confirmada' });
+      req.flush({ data: [fila] });
+
+      expect(resultado).toEqual([fila]);
+    });
+  });
+
+  describe('reprogramar', () => {
+    it('hace PATCH con el bloque y la hora nuevos y devuelve la reserva movida', () => {
+      let movida: Reserva | undefined;
+      service.reprogramar(5, 20, '09:00').subscribe(r => (movida = r));
+
+      const req = httpMock.expectOne(`${environment.apiUrl}/reservas/5/reprogramar`);
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ planificacionId: 20, hora: '09:00' });
+      const fila = reserva({ rsr_id: 5, rsr_medico_id: 2, rsr_fecha: '2026-10-05', rsr_hora: '09:00', rsr_estado: 'confirmada' });
+      req.flush({ data: fila });
+
+      expect(movida).toEqual(fila);
+    });
+
+    it('refresca la caché solo si ya estaba cargada', () => {
+      service.listarReservas().subscribe();
+      httpMock.expectOne(`${environment.apiUrl}/reservas`).flush({ data: [] });
+
+      service.reprogramar(5, 20, '09:00').subscribe();
+      httpMock.expectOne(`${environment.apiUrl}/reservas/5/reprogramar`).flush({ data: {} });
+
+      httpMock.expectOne(`${environment.apiUrl}/reservas`).flush({ data: [] });
+    });
+
+    it('propaga el error del backend (p.ej. 409 sin cupos) para que la pantalla lo muestre', () => {
+      let error: { status: number } | undefined;
+      service.reprogramar(5, 20, '09:00').subscribe({ error: e => (error = e) });
+
+      httpMock.expectOne(`${environment.apiUrl}/reservas/5/reprogramar`)
+        .flush({ error: { code: 'sin_cupos_modalidad' } }, { status: 409, statusText: 'Conflict' });
+
+      expect(error?.status).toBe(409);
+    });
+  });
+
   describe('filtros derivados de listarReservas', () => {
     const mockReservas = [
       reserva({ rsr_id: 1, rsr_medico_id: 1, rsr_persona_id: 1, rsr_fecha: '2026-06-15', rsr_hora: '09:00', rsr_estado: 'confirmada' }),

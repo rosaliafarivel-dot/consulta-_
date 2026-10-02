@@ -28,11 +28,14 @@
   transition: background var(--motion-fast) var(--ease-standard),
               color var(--motion-fast) var(--ease-standard);
 
-  &:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  /* El hover aclara (no oscurece): en el tema oscuro --surface-sunken se veía como una segunda
+     opción seleccionada junto a la sección activa. */
+  &:hover { background: rgba(var(--ion-color-primary-rgb), .07); color: var(--text-primary); }
   &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 }
 
-.mnav__item--activo {
+.mnav__item--activo,
+.mnav__item--activo:hover {
   background: rgba(var(--ion-color-primary-rgb), .14);
   color: var(--brand-primary);
   font-weight: var(--fw-semibold);

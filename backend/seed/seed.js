@@ -9,7 +9,7 @@ const { sembrarVehiculos } = require('./datos-vehiculos');
 const { sembrarMantenimiento } = require('./datos-mantenimiento');
 
 const prisma = new PrismaClient();
-const DATA_DIR = path.resolve(__dirname, '../../integra/src/assets/data');
+const DATA_DIR = path.resolve(__dirname, '../../frontend/src/assets/data');
 
 function leerJson(archivo) {
   const contenido = fs.readFileSync(path.join(DATA_DIR, archivo), 'utf-8');

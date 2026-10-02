@@ -4,9 +4,16 @@ import { SharedModule } from '../../shared/shared.module';
 import { CafeteriaPage } from './cafeteria.page';
 import { VentasCafPage } from './ventas/ventas.page';
 import { PedidosCafPage } from './pedidos/pedidos.page';
+import { CajaCafPage } from './caja/caja.page';
+import { CatalogoCafPage } from './catalogo/catalogo.page';
+import { InventarioCafPage } from './inventario/inventario.page';
+import { ClientesCafPage } from './clientes/clientes.page';
+import { PromocionesCafPage } from './promociones/promociones.page';
+import { ReportesCafPage } from './reportes/reportes.page';
+import { NotificacionesCafComponent } from './notificaciones/notificaciones.component';
 
-// Pendientes de portar desde PHP: caja (cierre/historial), catálogo, inventario,
-// clientes, promociones y reportes. Se añaden aquí como hijos de la misma ruta.
+// Cada ruta coincide con un menú de cafeteria-navegacion.json (2501–2508).
+// El acceso por rol lo controla el menú (menu_rol) y, en definitiva, la API (requireRole).
 const routes: Routes = [
   {
     path: '',
@@ -14,6 +21,12 @@ const routes: Routes = [
     children: [
       { path: 'ventas', component: VentasCafPage },
       { path: 'pedidos', component: PedidosCafPage },
+      { path: 'caja', component: CajaCafPage },
+      { path: 'catalogo', component: CatalogoCafPage },
+      { path: 'inventario', component: InventarioCafPage },
+      { path: 'clientes', component: ClientesCafPage },
+      { path: 'promociones', component: PromocionesCafPage },
+      { path: 'reportes', component: ReportesCafPage },
       { path: '', redirectTo: 'ventas', pathMatch: 'full' },
       { path: '**', redirectTo: 'ventas' }
     ]
@@ -21,7 +34,10 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [CafeteriaPage, VentasCafPage, PedidosCafPage],
+  declarations: [
+    CafeteriaPage, VentasCafPage, PedidosCafPage, CajaCafPage, CatalogoCafPage,
+    InventarioCafPage, ClientesCafPage, PromocionesCafPage, ReportesCafPage, NotificacionesCafComponent
+  ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class CafeteriaModule {}

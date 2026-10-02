@@ -14,21 +14,8 @@
 
     <app-loading-state *ngIf="cargando" texto="Cargando salidas…"></app-loading-state>
     <app-section-card *ngIf="!cargando" [titulo]="'Salidas (' + items.length + ')'">
-      <ion-list>
-        <ion-item *ngFor="let s of items">
-          <ion-label>
-            <h3>{{ s.activo?.codigo }} — {{ s.activo?.nombre }}</h3>
-            <p>{{ motivos[s.motivo] }} → {{ s.destino }} · salió {{ formatearFecha(s.fechaSalida) }}</p>
-            <p>Custodio: {{ s.activo?.custodio?.nombreCompleto || '—' }} · Registró: {{ s.registradoPor || '—' }}</p>
-            <p *ngIf="s.fechaRetornoEstimada">Retorno estimado: {{ formatearFecha(s.fechaRetornoEstimada, true) }}</p>
-            <p *ngIf="s.fechaRetornoReal">Retornó: {{ formatearFecha(s.fechaRetornoReal) }}</p>
-          </ion-label>
-          <app-status-chip slot="end" *ngIf="s.abierta" [tono]="s.vencida ? 'danger' : 'warning'" [texto]="s.vencida ? 'Vencida' : 'Abierta'"></app-status-chip>
-          <ion-button slot="end" size="small" fill="outline" (click)="comprobante(s)">Comprobante</ion-button>
-          <ion-button slot="end" size="small" *ngIf="s.abierta" (click)="retornar(s)">Retorno</ion-button>
-        </ion-item>
-      </ion-list>
-      <app-empty-state *ngIf="items.length === 0" icono="exit-outline" titulo="No hay salidas en esta vista"></app-empty-state>
+      <app-data-table [columnas]="columnas" [filas]="filas" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
+        mensajeVacio="No hay salidas en esta vista"></app-data-table>
     </app-section-card>
   </div>
 </ion-content>

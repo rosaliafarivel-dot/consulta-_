@@ -75,3 +75,69 @@ export interface CafNuevaVenta {
   clienteId?: number | null;
   promocionId?: number | null;
 }
+
+// ── Fase 2: caja, inventario, promociones y reportes ──────────────
+export interface CafCajaCompleta extends CafCaja {
+  cja_monto_cierre_sistema: string | null;
+  cja_monto_cierre_real: string | null;
+  cja_diferencia: string | null;
+  cja_cerrada_en: string | null;
+  cja_observaciones: string | null;
+}
+
+export interface CafResumenCaja {
+  total_ventas: number;
+  total_efectivo: string;
+  total_tarjeta: string;
+  total_transferencia: string;
+  total_general: string;
+}
+
+export interface CafCierreCaja {
+  caja: CafCajaCompleta;
+  resumen: CafResumenCaja;
+}
+
+export type CafTipoAjuste = 'entrada' | 'salida' | 'ajuste';
+
+export interface CafMovimiento {
+  mvi_id: number;
+  mvi_tipo: CafTipoAjuste | 'venta' | 'devolucion';
+  mvi_cantidad: number;
+  mvi_motivo: string | null;
+  mvi_fecha: string;
+}
+
+export interface CafPromocion {
+  prm_id: number;
+  prm_nombre: string;
+  prm_tipo: 'porcentaje' | 'monto_fijo';
+  prm_valor: string;
+  prm_articulo_id: number | null;
+  prm_monto_minimo_compra: string | null;
+  prm_solo_clientes_frecuentes: boolean;
+  prm_fecha_inicio: string;
+  prm_fecha_fin: string;
+  prm_activo: boolean;
+}
+
+export interface CafReporteVentas {
+  desde: string;
+  hasta: string;
+  total_ventas: number;
+  total_general: string;
+  ticket_promedio: string;
+  por_dia: { dia: string; ventas: number; total: string }[];
+  por_metodo: { metodo: CafMetodoPago; ventas: number; total: string }[];
+  top_productos: { articulo_id: number; nombre: string; cantidad: number; total: string }[];
+}
+
+// ── Fase 3: notificaciones ────────────────────────────────────────
+/** Se reparten por ROL (no por usuario): todos los de cocina ven las mismas alertas. */
+export interface CafNotificacion {
+  ntc_id: number;
+  ntc_tipo: 'pedido_nuevo' | 'stock_bajo' | string;
+  ntc_mensaje: string;
+  ntc_leida: boolean;
+  ntc_fecha: string;
+}

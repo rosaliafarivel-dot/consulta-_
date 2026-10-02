@@ -20,7 +20,7 @@ const path = require('path');
 const prisma = require('../src/config/prisma-client');
 const { sincronizarRolesDeMenu } = require('../seed/menu-roles');
 
-const DIR = path.join(__dirname, '../../../integra/src/assets/data');
+const DIR = path.join(__dirname, '../../frontend/src/assets/data');
 const ruta = (f) => path.join(DIR, f);
 const leer = (f) => JSON.parse(fs.readFileSync(ruta(f), 'utf8'));
 const escribir = (f, datos) => fs.writeFileSync(ruta(f), `${JSON.stringify(datos, null, 2)}\n`);
@@ -100,6 +100,10 @@ async function datosDemo() {
 }
 
 async function main() {
+  const [{ base }] = await prisma.$queryRaw`SELECT current_database() AS base`;
+  if (base !== 'integra') {
+    throw new Error(`Se esperaba la base integra; conexión actual: ${base}. No se modificó la base.`);
+  }
   fusionarJson();
   await instalarEnBase();
   if (process.argv.includes('--demo')) await datosDemo();

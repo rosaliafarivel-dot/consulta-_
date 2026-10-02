@@ -1,0 +1,72 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Inventario</h1><p class="page-subtitulo">{{ articulos.length }} artículo(s) · {{ totalBajos }} con stock bajo</p></div>
+    <div class="page-header-actions"><ion-button fill="outline" (click)="recargar()"><ion-icon name="refresh-outline" slot="start"></ion-icon>Actualizar</ion-button></div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-input [(ngModel)]="busqueda" placeholder="Buscar artículo"></ion-input>
+    <ion-item lines="none"><ion-checkbox [(ngModel)]="soloBajos" labelPlacement="end">Solo stock bajo</ion-checkbox></ion-item>
+  </div>
+
+  <!-- Ajuste de stock -->
+  <ng-container *ngIf="seleccionado">
+    <div class="aviso">Ajustar stock de <strong>{{ seleccionado.art_nombre }}</strong> (actual: {{ seleccionado.art_stock }})</div>
+    <div class="form-grid">
+      <ion-select [(ngModel)]="tipo" interface="popover" label="Tipo">
+        <ion-select-option value="entrada">Entrada (compra / reposición)</ion-select-option>
+        <ion-select-option value="salida">Salida (merma / consumo)</ion-select-option>
+        <ion-select-option value="ajuste">Ajuste (conteo físico)</ion-select-option>
+      </ion-select>
+      <ion-input type="number" min="0" [(ngModel)]="cantidad" [placeholder]="etiquetaCantidad"></ion-input>
+      <ion-input [(ngModel)]="motivo" placeholder="Motivo (opcional)"></ion-input>
+    </div>
+    <div class="acciones">
+      <ion-button color="success" [disabled]="guardando" (click)="guardarAjuste()">Registrar</ion-button>
+      <ion-button fill="outline" (click)="seleccionado = null">Cancelar</ion-button>
+    </div>
+  </ng-container>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="filas.length === 0" icono="cube-outline" titulo="Sin artículos"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length > 0">
+      <table class="tabla">
+        <thead><tr><th>Artículo</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let a of filas" [class.por-vencer]="a.art_activo && estaBajo(a) && a.art_stock > 0" [class.vencido]="a.art_activo && a.art_stock === 0">
+            <td><strong>{{ a.art_nombre }}</strong><span class="sec" *ngIf="!a.art_activo"> · inactivo</span></td>
+            <td class="num">{{ a.art_stock }}</td>
+            <td class="num">{{ a.art_stock_minimo }}</td>
+            <td><app-status-chip [tono]="tonoStock(a)" [texto]="a.art_stock === 0 ? 'Agotado' : estaBajo(a) ? 'Stock bajo' : 'Normal'"></app-status-chip></td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="abrirAjuste(a)">Ajustar</ion-button>
+              <ion-button size="small" fill="clear" (click)="abrirKardex(a)">Kardex</ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Kardex -->
+  <ng-container *ngIf="verKardexDe">
+    <h2 class="subtitulo">Kardex de {{ verKardexDe.art_nombre }} <ion-button size="small" fill="clear" (click)="verKardexDe = null">Cerrar</ion-button></h2>
+    <div class="panel">
+      <app-empty-state *ngIf="movimientos.length === 0" icono="document-text-outline" titulo="Sin movimientos"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="movimientos.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Fecha</th><th>Tipo</th><th class="num">Cantidad</th><th>Motivo</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let m of movimientos">
+              <td>{{ m.mvi_fecha | date:'dd/MM/yy HH:mm' }}</td>
+              <td><app-status-chip [tono]="tonoMovimiento(m.mvi_tipo)" [texto]="etiquetaMovimiento(m.mvi_tipo)"></app-status-chip></td>
+              <td class="num">{{ m.mvi_cantidad }}</td>
+              <td>{{ m.mvi_motivo || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>
