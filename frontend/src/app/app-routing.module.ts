@@ -22,7 +22,10 @@ const routes: Routes = [
       { path: 'consulta-externa', loadChildren: () => import('./features/consulta-externa/consulta-externa.module').then(m => m.ConsultaExternaModule) },
       { path: 'farmacia', loadChildren: () => import('./features/farmacia/farmacia.module').then(m => m.FarmaciaModule) },
       { path: 'cafeteria', loadChildren: () => import('./features/cafeteria/cafeteria.module').then(m => m.CafeteriaModule) },
-      { path: 'farmadoc', loadChildren: () => import('./features/farmadoc/farmadoc.module').then(m => m.FarmadocModule) },
+      // Farmadoc ahora vive dentro de Farmacia; se mantienen estas rutas para enlaces y notificaciones antiguos.
+      { path: 'farmadoc/historial/:id', redirectTo: 'farmacia/historial/:id' },
+      { path: 'farmadoc/:seccion', redirectTo: 'farmacia/:seccion' },
+      { path: 'farmadoc', redirectTo: 'farmacia/inicio', pathMatch: 'full' },
       { path: 'vehiculos', loadChildren: () => import('./features/vehiculos/vehiculos.module').then(m => m.VehiculosModule) },
       { path: 'activos', loadChildren: () => import('./features/activos/activos.module').then(m => m.ActivosModule) },
       { path: 'examenes-diagnostico/laboratorio', loadChildren: () => import('./features/laboratorio/laboratorio.module').then(m => m.LaboratorioModule) },

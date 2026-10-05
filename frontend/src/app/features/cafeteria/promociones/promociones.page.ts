@@ -15,6 +15,7 @@ export class PromocionesCafPage implements OnInit {
   articulos: CafArticulo[] = [];
 
   formVisible = false;
+  editandoId: number | null = null;
   guardando = false;
   form = this.vacio();
 
@@ -54,7 +55,18 @@ export class PromocionesCafPage implements OnInit {
     return { texto: 'Vigente', tono: 'success' };
   }
 
-  nueva(): void { this.form = this.vacio(); this.formVisible = true; }
+  nueva(): void { this.editandoId = null; this.form = this.vacio(); this.formVisible = true; }
+
+  editar(p: CafPromocion): void {
+    this.editandoId = p.prm_id;
+    this.form = {
+      prm_nombre: p.prm_nombre, prm_tipo: p.prm_tipo, prm_valor: Number(p.prm_valor), prm_articulo_id: p.prm_articulo_id,
+      prm_monto_minimo_compra: p.prm_monto_minimo_compra ? Number(p.prm_monto_minimo_compra) : null,
+      prm_solo_clientes_frecuentes: p.prm_solo_clientes_frecuentes,
+      prm_fecha_inicio: p.prm_fecha_inicio, prm_fecha_fin: p.prm_fecha_fin
+    };
+    this.formVisible = true;
+  }
 
   guardar(): void {
     const f = this.form;
@@ -65,14 +77,16 @@ export class PromocionesCafPage implements OnInit {
     if (f.prm_fecha_fin < f.prm_fecha_inicio) { this.toast.advertencia('La fecha fin no puede ser anterior al inicio'); return; }
 
     this.guardando = true;
-    this.cafService.crearPromocion({
+    const datos = {
       prm_nombre: f.prm_nombre.trim(), prm_tipo: f.prm_tipo, prm_valor: String(f.prm_valor),
       prm_articulo_id: f.prm_articulo_id, prm_monto_minimo_compra: f.prm_monto_minimo_compra ? String(f.prm_monto_minimo_compra) : null,
       prm_solo_clientes_frecuentes: f.prm_solo_clientes_frecuentes,
       prm_fecha_inicio: f.prm_fecha_inicio, prm_fecha_fin: f.prm_fecha_fin
-    }).subscribe({
-      next: () => { this.guardando = false; this.toast.exito('Promoción creada'); this.formVisible = false; this.recargar(); },
-      error: err => { this.guardando = false; this.toast.error(err?.error?.error?.message ?? 'No se pudo crear la promoción'); }
+    };
+    const peticion = this.editandoId ? this.cafService.editarPromocion(this.editandoId, datos) : this.cafService.crearPromocion(datos);
+    peticion.subscribe({
+      next: () => { this.guardando = false; this.toast.exito(this.editandoId ? 'Promoción actualizada' : 'Promoción creada'); this.formVisible = false; this.recargar(); },
+      error: err => { this.guardando = false; this.toast.error(err?.error?.error?.message ?? 'No se pudo guardar la promoción'); }
     });
   }
 

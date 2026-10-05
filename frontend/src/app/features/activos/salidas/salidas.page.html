@@ -14,7 +14,8 @@
 
     <app-loading-state *ngIf="cargando" texto="Cargando salidas…"></app-loading-state>
     <app-section-card *ngIf="!cargando" [titulo]="'Salidas (' + items.length + ')'">
-      <app-data-table [columnas]="columnas" [filas]="filas" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
+      <app-data-table [columnas]="columnas" [filas]="filas" [acciones]="acciones"
+        [buscable]="true" placeholderBusqueda="Buscar por código, activo, destino o custodio…" [porPagina]="50" (accionEjecutada)="ejecutarAccion($event)"
         mensajeVacio="No hay salidas en esta vista"></app-data-table>
     </app-section-card>
   </div>

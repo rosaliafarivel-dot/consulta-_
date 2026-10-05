@@ -12,6 +12,7 @@ import { TransferenciasPage } from './transferencias/transferencias.page';
 import { ProveedoresPage } from './proveedores/proveedores.page';
 import { BajasPage } from './bajas/bajas.page';
 import { ReposicionPage } from './reposicion/reposicion.page';
+import { InventarioPage } from './inventario/inventario.page';
 
 const routes: Routes = [
   {
@@ -27,6 +28,7 @@ const routes: Routes = [
       { path: 'proveedores',    component: ProveedoresPage },
       { path: 'bajas',          component: BajasPage },
       { path: 'reposicion',     component: ReposicionPage },
+      { path: 'inventario',     component: InventarioPage },
       { path: 'reportes',   component: ReportesAlmacenesPage },
       { path: '',           redirectTo: 'gestion', pathMatch: 'full' },
       { path: '**',         redirectTo: 'gestion' }
@@ -37,7 +39,7 @@ const routes: Routes = [
 @NgModule({
   declarations: [
     AlmacenesPage, GestionPage, IngresosPage, RemisionesPage, ReportesAlmacenesPage,
-    StockPage, KardexPage, TransferenciasPage, ProveedoresPage, BajasPage, ReposicionPage
+    StockPage, KardexPage, TransferenciasPage, ProveedoresPage, BajasPage, ReposicionPage, InventarioPage
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })

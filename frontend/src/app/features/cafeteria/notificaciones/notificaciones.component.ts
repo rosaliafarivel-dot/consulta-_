@@ -73,10 +73,17 @@ export class NotificacionesCafComponent implements OnInit, OnDestroy {
   }
 
   icono(tipo: string): string {
-    return tipo === 'pedido_nuevo' ? 'restaurant-outline' : tipo === 'stock_bajo' ? 'warning-outline' : 'notifications-outline';
+    const iconos: Record<string, string> = {
+      pedido_nuevo: 'restaurant-outline', stock_bajo: 'warning-outline',
+      pedido_listo: 'checkmark-done-outline', pedido_cancelado: 'close-circle-outline'
+    };
+    return iconos[tipo] ?? 'notifications-outline';
   }
 
-  /** Pantalla a la que lleva cada tipo de alerta (null = solo marcar como leída). */
+  /**
+   * Pantalla a la que lleva cada alerta (null = solo se marca como leída).
+   * «Listo» y «cancelado» no llevan a Pedidos: esos pedidos ya salieron de la cola.
+   */
   private destino(tipo: string): string | null {
     return tipo === 'pedido_nuevo' ? '/cafeteria/pedidos' : tipo === 'stock_bajo' ? '/cafeteria/inventario' : null;
   }

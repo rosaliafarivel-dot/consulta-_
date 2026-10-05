@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ARCHIVO = path.resolve(__dirname, '../../integra/src/assets/data/menus.json');
+const ARCHIVO = path.resolve(__dirname, '../../frontend/src/assets/data/menus.json');
 const MODULO_ALMACENES = 15;
 
 function menusDeAlmacenes(ruta = ARCHIVO) {

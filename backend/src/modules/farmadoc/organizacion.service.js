@@ -157,8 +157,43 @@ async function cambiarEstadoSucursal(id, activo) {
   return mapSucursal(s);
 }
 
+/**
+ * Datos del mapa de inicio: departamentos activos con sus sucursales activas y el estado del
+ * reporte del mes en curso de cada sucursal (null = todavía no hay movimiento cargado).
+ * No exige permiso de Organización: lo ve cualquier usuario con acceso a Farmacia (como el
+ * menú de inicio de Farmadoc).
+ */
+async function mapaSucursales(hoy = new Date()) {
+  const mes = hoy.getMonth() + 1;
+  const anio = hoy.getFullYear();
+  const [departamentos, movimientos] = await Promise.all([
+    prisma.farmadocDepartamento.findMany({
+      where: { activo: true },
+      orderBy: { nombre: 'asc' },
+      include: { sucursales: { where: { activo: true }, orderBy: { nombre: 'asc' } } },
+    }),
+    prisma.farmadocMovimiento.findMany({ where: { mes, anio }, select: { sucursalId: true, estado: true } }),
+  ]);
+  const estadoPorSucursal = new Map(movimientos.map((m) => [m.sucursalId, m.estado]));
+  return {
+    periodo: { mes, anio },
+    departamentos: departamentos
+      .filter((d) => d.sucursales.length > 0)
+      .map((d) => ({
+        fdd_id: d.id,
+        fdd_nombre: d.nombre,
+        sucursales: d.sucursales.map((s) => ({
+          fds_id: s.id,
+          fds_nombre: s.nombre,
+          fds_direccion: s.direccion,
+          fds_estado_periodo: estadoPorSucursal.get(s.id) ?? null,
+        })),
+      })),
+  };
+}
+
 module.exports = {
   listarDepartamentos, crearDepartamento, editarDepartamento, cambiarEstadoDepartamento,
   listarSucursales, crearSucursal, editarSucursal, cambiarEstadoSucursal,
-  mapDepartamento, mapSucursal,
+  mapDepartamento, mapSucursal, mapaSucursales,
 };

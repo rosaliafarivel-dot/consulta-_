@@ -7,7 +7,15 @@ const ok = (fn, status = 200) => asyncHandler(async (req, res) => {
   res.status(status).json({ data: await fn(req) });
 });
 
+// La imagen se sirve como archivo (no JSON). Solo se llega aquí con JWT válido.
+const verImagenArticulo = asyncHandler(async (req, res) => {
+  const { rutaAbsoluta, mime } = await service.rutaImagenArticulo(req.params.id);
+  res.set({ 'Content-Type': mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+  res.sendFile(rutaAbsoluta);
+});
+
 module.exports = {
+  verImagenArticulo,
   // Catálogo
   listarCategorias: ok((req) => service.listarCategorias({ incluirInactivas: req.query.inactivas === '1' })),
   crearCategoria: ok((req) => service.crearCategoria(uid(req), req.body || {}), 201),
@@ -15,11 +23,14 @@ module.exports = {
   listarArticulos: ok((req) => service.listarArticulos({ incluirInactivos: req.query.inactivos === '1' })),
   crearArticulo: ok((req) => service.crearArticulo(uid(req), req.body || {}), 201),
   actualizarArticulo: ok((req) => service.actualizarArticulo(req.params.id, req.body || {})),
+  subirImagenArticulo: ok((req) => service.subirImagenArticulo(req.params.id, req.file), 201),
+  quitarImagenArticulo: ok((req) => service.quitarImagenArticulo(req.params.id)),
   ajustarStock: ok((req) => service.ajustarStock(uid(req), req.params.id, req.body || {})),
   listarMovimientos: ok((req) => service.listarMovimientos(req.params.id)),
 
   // Clientes
   buscarClientes: ok((req) => service.buscarClientes(req.query.q)),
+  actualizarCliente: ok((req) => service.actualizarCliente(req.params.id, req.body || {})),
   crearCliente: ok((req) => service.crearCliente(uid(req), req.body || {}), 201),
 
   // Caja
@@ -32,12 +43,13 @@ module.exports = {
   // Promociones
   listarPromociones: ok(() => service.listarPromociones()),
   crearPromocion: ok((req) => service.crearPromocion(uid(req), req.body || {}), 201),
+  editarPromocion: ok((req) => service.editarPromocion(req.params.id, req.body || {})),
   actualizarPromocion: ok((req) => service.actualizarPromocion(req.params.id, req.body || {})),
   promocionesAplicables: ok((req) => service.promocionesAplicables(req.body || {})),
 
   // Ventas
   crearVenta: ok((req) => service.crearVenta(uid(req), req.body || {}), 201),
-  cambiarEstadoVenta: ok((req) => service.cambiarEstadoVenta(uid(req), req.params.id, req.body || {})),
+  cambiarEstadoVenta: ok((req) => service.cambiarEstadoVenta(uid(req), req.usuario.rolCodigo, req.params.id, req.body || {})),
   listarPendientes: ok(() => service.listarPendientes()),
 
   // Reportes

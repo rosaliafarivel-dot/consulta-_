@@ -173,6 +173,36 @@ function agruparVentas(ventas) {
   };
 }
 
+// ── Imágenes de artículos ────────────────────────────────────────────
+const IMAGEN_MAX_BYTES = 2 * 1024 * 1024;
+const IMAGEN_TIPOS = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+// Nombre generado por el servidor: UUID + extensión. Cualquier otro valor en la base se rechaza al servir.
+const NOMBRE_IMAGEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+
+/** Tipo real de la imagen por sus primeros bytes (no se confía en el mimetype ni en la extensión del cliente). */
+function detectarImagen(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { ext: 'jpg', mime: IMAGEN_TIPOS.jpg };
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { ext: 'png', mime: IMAGEN_TIPOS.png };
+  if (buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return { ext: 'webp', mime: IMAGEN_TIPOS.webp };
+  return null;
+}
+
+function nombreImagenValido(nombre) {
+  return typeof nombre === 'string' && NOMBRE_IMAGEN.test(nombre);
+}
+
+function mimeDeImagen(nombre) {
+  return IMAGEN_TIPOS[String(nombre).split('.').pop()] ?? null;
+}
+
+/** Email opcional: devuelve null si viene vacío; lanza si no tiene forma de correo. */
+function emailOpcional(valor, campo) {
+  const e = textoOpcional(valor, campo, 120);
+  if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw invalido(`${campo} no es un correo válido`);
+  return e;
+}
+
 module.exports = {
   ROL_ADMIN, ROL_CAJERO, ROL_COCINA,
   ROLES_VENTA, ROLES_COCINA, ROLES_VENTA_O_COCINA, ROLES_GESTION,
@@ -180,4 +210,5 @@ module.exports = {
   aCentavos, deCentavos, monto, entero, textoRequerido, textoOpcional, enumerado, fechaDia,
   descuentoDePromocion, puntosPorCompra, promocionAplica, transicionValida,
   diaLocal, rangoDias, agruparVentas,
+  IMAGEN_MAX_BYTES, IMAGEN_TIPOS, detectarImagen, nombreImagenValido, mimeDeImagen, emailOpcional,
 };

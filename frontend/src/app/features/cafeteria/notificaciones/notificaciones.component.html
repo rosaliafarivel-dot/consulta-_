@@ -17,7 +17,7 @@
   <ul class="panel-notif__lista" *ngIf="!cargando && lista.length > 0">
     <li *ngFor="let n of lista">
       <button type="button" class="item" (click)="abrirNotificacion(n)">
-        <ion-icon [name]="icono(n.ntc_tipo)" [class.alerta]="n.ntc_tipo === 'stock_bajo'"></ion-icon>
+        <ion-icon [name]="icono(n.ntc_tipo)" [class.alerta]="n.ntc_tipo === 'stock_bajo' || n.ntc_tipo === 'pedido_cancelado'"></ion-icon>
         <span class="item__texto">
           <span class="item__mensaje">{{ n.ntc_mensaje }}</span>
           <small>{{ hace(n.ntc_fecha) }}</small>

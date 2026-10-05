@@ -1,3 +1,6 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const u = require('../../utils/cafeteria');
@@ -12,6 +15,10 @@ const u = require('../../utils/cafeteria');
  *  - Los estados solo avanzan en orden; no se puede «des-entregar» ni cancelar lo entregado.
  *  - Un solo turno de caja abierto por usuario (índice único parcial en la migración).
  */
+
+// backend/uploads/cafeteria — fuera de cualquier ruta estática: las imágenes solo salen por la API, con JWT.
+const IMAGENES_DIR = path.resolve(__dirname, '../../../uploads/cafeteria');
+const DIAS_RETENCION_NOTIFICACIONES = 30;
 
 const noEncontrado = (code, mensaje) => new ApiError(404, code, mensaje);
 const conflicto = (code, mensaje) => new ApiError(409, code, mensaje);
@@ -102,7 +109,6 @@ async function crearArticulo(usuarioId, body) {
         categoriaId, usuarioId,
         nombre: u.textoRequerido(body.art_nombre, 'art_nombre', 100),
         descripcion: u.textoOpcional(body.art_descripcion, 'art_descripcion', 500),
-        imagen: u.textoOpcional(body.art_imagen, 'art_imagen'),
         precio: u.monto(body.art_precio, 'art_precio'),
         stock,
         stockMinimo: u.entero(body.art_stock_minimo ?? 5, 'art_stock_minimo'),
@@ -122,13 +128,57 @@ async function actualizarArticulo(id, body) {
   const data = {};
   if (body.art_nombre !== undefined) data.nombre = u.textoRequerido(body.art_nombre, 'art_nombre', 100);
   if (body.art_descripcion !== undefined) data.descripcion = u.textoOpcional(body.art_descripcion, 'art_descripcion', 500);
-  if (body.art_imagen !== undefined) data.imagen = u.textoOpcional(body.art_imagen, 'art_imagen');
+  // La imagen NO se edita como texto: solo con subirImagenArticulo / quitarImagenArticulo.
   if (body.art_precio !== undefined) data.precio = u.monto(body.art_precio, 'art_precio');
   if (body.art_stock_minimo !== undefined) data.stockMinimo = u.entero(body.art_stock_minimo, 'art_stock_minimo');
   if (body.art_categoria_id !== undefined) data.categoriaId = u.entero(body.art_categoria_id, 'art_categoria_id', { min: 1 });
   if (typeof body.art_activo === 'boolean') data.activo = body.art_activo;
   // El stock NO se edita aquí: solo cambia con ajustarStock (deja rastro en el kardex).
   return mapArticulo(await prisma.cafArticulo.update({ where: { id: existente.id }, data }));
+}
+
+// ── Imagen del artículo ──────────────────────────────────────────────
+async function subirImagenArticulo(articuloId, archivo) {
+  if (!archivo?.buffer) throw new ApiError(400, 'imagen_invalida', 'Falta la imagen (campo «imagen»)');
+  if (archivo.buffer.length > u.IMAGEN_MAX_BYTES) throw new ApiError(413, 'imagen_muy_grande', 'La imagen no puede superar 2 MB');
+  const tipo = u.detectarImagen(archivo.buffer);
+  if (!tipo) throw new ApiError(400, 'imagen_invalida', 'Solo se aceptan imágenes JPG, PNG o WebP');
+
+  const art = await prisma.cafArticulo.findUnique({ where: { id: Number(articuloId) } });
+  if (!art) throw noEncontrado('articulo_no_encontrado', 'El artículo no existe');
+
+  const nombre = `${crypto.randomUUID()}.${tipo.ext}`;
+  await fs.promises.mkdir(IMAGENES_DIR, { recursive: true });
+  await fs.promises.writeFile(path.join(IMAGENES_DIR, nombre), archivo.buffer);
+  let actualizado;
+  try {
+    actualizado = await prisma.cafArticulo.update({ where: { id: art.id }, data: { imagen: nombre } });
+  } catch (e) {
+    fs.promises.unlink(path.join(IMAGENES_DIR, nombre)).catch(() => {});
+    throw e;
+  }
+  borrarArchivoImagen(art.imagen);
+  return mapArticulo(actualizado);
+}
+
+async function quitarImagenArticulo(articuloId) {
+  const art = await prisma.cafArticulo.findUnique({ where: { id: Number(articuloId) } });
+  if (!art) throw noEncontrado('articulo_no_encontrado', 'El artículo no existe');
+  const actualizado = await prisma.cafArticulo.update({ where: { id: art.id }, data: { imagen: null } });
+  borrarArchivoImagen(art.imagen);
+  return mapArticulo(actualizado);
+}
+
+/** Borra del disco solo nombres generados por el servidor; cualquier otro valor se ignora. */
+function borrarArchivoImagen(nombre) {
+  if (u.nombreImagenValido(nombre)) fs.promises.unlink(path.join(IMAGENES_DIR, nombre)).catch(() => {});
+}
+
+/** Ruta absoluta y tipo para servir la imagen; nunca devuelve rutas fuera de IMAGENES_DIR. */
+async function rutaImagenArticulo(articuloId) {
+  const art = await prisma.cafArticulo.findUnique({ where: { id: Number(articuloId) } });
+  if (!art || !u.nombreImagenValido(art.imagen)) throw noEncontrado('imagen_no_encontrada', 'El artículo no tiene imagen');
+  return { rutaAbsoluta: path.join(IMAGENES_DIR, art.imagen), mime: u.mimeDeImagen(art.imagen) };
 }
 
 /** Entrada, salida o ajuste manual de stock, siempre con su renglón de kardex. */
@@ -174,16 +224,27 @@ async function buscarClientes(q) {
 }
 
 async function crearCliente(usuarioId, body) {
-  const email = u.textoOpcional(body.cli_email, 'cli_email', 120);
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(400, 'datos_invalidos', 'cli_email no es un correo válido');
   return mapCliente(await prisma.cafCliente.create({
     data: {
-      usuarioId, email,
+      usuarioId,
+      email: u.emailOpcional(body.cli_email, 'cli_email'),
       nombre: u.textoRequerido(body.cli_nombre, 'cli_nombre', 120),
       apellido: u.textoOpcional(body.cli_apellido, 'cli_apellido', 120),
       telefono: u.textoOpcional(body.cli_telefono, 'cli_telefono', 30),
     },
   }));
+}
+
+/** Edita datos de contacto. Los puntos NO se tocan aquí: solo cambian con compras y cancelaciones. */
+async function actualizarCliente(id, body) {
+  const existente = await prisma.cafCliente.findUnique({ where: { id: Number(id) } });
+  if (!existente) throw noEncontrado('cliente_no_encontrado', 'El cliente no existe');
+  const data = {};
+  if (body.cli_nombre !== undefined) data.nombre = u.textoRequerido(body.cli_nombre, 'cli_nombre', 120);
+  if (body.cli_apellido !== undefined) data.apellido = u.textoOpcional(body.cli_apellido, 'cli_apellido', 120);
+  if (body.cli_telefono !== undefined) data.telefono = u.textoOpcional(body.cli_telefono, 'cli_telefono', 30);
+  if (body.cli_email !== undefined) data.email = u.emailOpcional(body.cli_email, 'cli_email');
+  return mapCliente(await prisma.cafCliente.update({ where: { id: existente.id }, data }));
 }
 
 // ── Caja ─────────────────────────────────────────────────────────────
@@ -270,7 +331,8 @@ async function listarPromociones() {
   return r.map(mapPromocion);
 }
 
-async function crearPromocion(usuarioId, body) {
+/** Valida el cuerpo completo de una promoción y devuelve los datos listos para Prisma. */
+async function datosDePromocion(body) {
   const tipo = u.enumerado(body.prm_tipo, u.TIPOS_PROMOCION, 'prm_tipo');
   const valor = u.monto(body.prm_valor, 'prm_valor', { permitirCero: false });
   if (tipo === 'porcentaje' && valor > 100) throw new ApiError(400, 'datos_invalidos', 'prm_valor no puede superar 100%');
@@ -281,14 +343,23 @@ async function crearPromocion(usuarioId, body) {
   if (articuloId && !(await prisma.cafArticulo.findUnique({ where: { id: articuloId } }))) {
     throw noEncontrado('articulo_no_encontrado', 'El artículo no existe');
   }
-  const minimo = body.prm_monto_minimo_compra ? u.monto(body.prm_monto_minimo_compra, 'prm_monto_minimo_compra') : null;
-  return mapPromocion(await prisma.cafPromocion.create({
-    data: {
-      usuarioId, tipo, valor, fechaInicio, fechaFin, articuloId, montoMinimoCompra: minimo,
-      nombre: u.textoRequerido(body.prm_nombre, 'prm_nombre', 120),
-      soloClientesFrecuentes: body.prm_solo_clientes_frecuentes === true,
-    },
-  }));
+  return {
+    tipo, valor, fechaInicio, fechaFin, articuloId,
+    montoMinimoCompra: body.prm_monto_minimo_compra ? u.monto(body.prm_monto_minimo_compra, 'prm_monto_minimo_compra') : null,
+    nombre: u.textoRequerido(body.prm_nombre, 'prm_nombre', 120),
+    soloClientesFrecuentes: body.prm_solo_clientes_frecuentes === true,
+  };
+}
+
+async function crearPromocion(usuarioId, body) {
+  return mapPromocion(await prisma.cafPromocion.create({ data: { usuarioId, ...(await datosDePromocion(body)) } }));
+}
+
+/** Reemplaza los datos de la promoción (PUT). Las ventas ya hechas conservan el descuento que se les aplicó. */
+async function editarPromocion(id, body) {
+  const existente = await prisma.cafPromocion.findUnique({ where: { id: Number(id) } });
+  if (!existente) throw noEncontrado('promocion_no_encontrada', 'La promoción no existe');
+  return mapPromocion(await prisma.cafPromocion.update({ where: { id: existente.id }, data: await datosDePromocion(body) }));
 }
 
 async function actualizarPromocion(id, body) {
@@ -409,7 +480,7 @@ async function crearVenta(usuarioId, body) {
   });
 }
 
-async function cambiarEstadoVenta(usuarioId, ventaId, body) {
+async function cambiarEstadoVenta(usuarioId, rolCodigo, ventaId, body) {
   const nuevo = body.estado;
   if (!Object.keys(u.TRANSICIONES).includes(nuevo)) throw new ApiError(400, 'datos_invalidos', 'estado no es válido');
 
@@ -436,6 +507,14 @@ async function cambiarEstadoVenta(usuarioId, ventaId, body) {
           await tx.cafCliente.update({ where: { id: cli.id }, data: { puntos: Math.max(0, cli.puntos - puntos) } });
         }
       }
+    }
+    // Avisos al otro lado del mostrador. Quien hace el cambio no se notifica a sí mismo.
+    const donde = venta.tipoEntrega === 'mesa' ? `mesa ${venta.numeroMesa}` : 'para llevar';
+    if (nuevo === 'entregado') {
+      await tx.cafNotificacion.create({ data: { rolDestino: u.ROL_CAJERO, tipo: 'pedido_listo', mensaje: `Pedido #${venta.id} entregado por cocina (${donde})` } });
+    } else if (nuevo === 'cancelado') {
+      const destinos = [u.ROL_CAJERO, u.ROL_COCINA].filter((r) => r !== rolCodigo);
+      await tx.cafNotificacion.createMany({ data: destinos.map((rol) => ({ rolDestino: rol, tipo: 'pedido_cancelado', mensaje: `Pedido #${venta.id} cancelado (${donde})` })) });
     }
     return mapVenta(await tx.cafVenta.findUnique({ where: { id: venta.id }, include: { detalles: { include: { articulo: { select: { nombre: true } } } } } }));
   });
@@ -490,15 +569,19 @@ async function marcarNotificacionLeida(rolCodigo, id) {
 
 async function marcarNotificacionesLeidas(rolCodigo) {
   const { count } = await prisma.cafNotificacion.updateMany({ where: { rolDestino: rolCodigo, leida: false }, data: { leida: true } });
+  // Limpieza oportunista: las ya leídas con más de 30 días no sirven para nada y la tabla no crece sin fin.
+  const limite = new Date(Date.now() - DIAS_RETENCION_NOTIFICACIONES * 86400000);
+  await prisma.cafNotificacion.deleteMany({ where: { leida: true, fecha: { lt: limite } } });
   return { marcadas: count };
 }
 
 module.exports = {
   listarCategorias, crearCategoria, actualizarCategoria,
   listarArticulos, crearArticulo, actualizarArticulo, ajustarStock, listarMovimientos,
-  buscarClientes, crearCliente,
+  subirImagenArticulo, quitarImagenArticulo, rutaImagenArticulo,
+  buscarClientes, crearCliente, actualizarCliente,
   turnoActivo, abrirCaja, resumenTurnoActivo, cerrarCaja, historialCajas,
-  listarPromociones, crearPromocion, actualizarPromocion, promocionesAplicables,
+  listarPromociones, crearPromocion, editarPromocion, actualizarPromocion, promocionesAplicables,
   crearVenta, cambiarEstadoVenta, listarPendientes,
   reporteVentas, articulosStockBajo,
   listarNotificaciones, contarNotificaciones, marcarNotificacionLeida, marcarNotificacionesLeidas,

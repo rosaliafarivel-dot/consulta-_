@@ -7,6 +7,7 @@ import {
   ActivoCatalogo, ActivoDetalle, ActivoFoto, ActivoFijo, ActivoFiltros, ActivoNuevo, CalidadActivo,
   MotivoSalida, MOTIVO_SALIDA_UI, TipoAsignacion
 } from '../../../core/models/activo.model';
+import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -41,6 +42,10 @@ export class InventarioPage implements OnInit, OnDestroy {
   form: ActivoNuevo = FORM_VACIO();
   editandoId: number | null = null;
   filtrosAbiertos = false;
+  accionesAbiertas = false;
+  /** Custodios como opciones del desplegable con buscador (se arma una vez al cargar el catálogo). */
+  custodiosOpc: OpcionBuscable[] = [];
+  readonly porPagina = 50;
   /** Miniaturas en el listado: opcionales porque cada una es una petición (la foto se pide con sesión). */
   fotosVisibles = false;
   private miniaturas = new Map<number, string>();
@@ -114,12 +119,18 @@ export class InventarioPage implements OnInit, OnDestroy {
   }
 
   get totalPaginas(): number {
-    return Math.max(1, Math.ceil(this.total / (this.filtros.porPagina || 20)));
+    return Math.max(1, Math.ceil(this.total / (this.filtros.porPagina || 50)));
   }
 
   ngOnInit(): void {
     this.activos.obtenerCatalogo().subscribe({
-      next: c => { this.catalogo = c; this.buscar(); },
+      next: c => {
+        this.catalogo = c;
+        this.custodiosOpc = c.custodios.map(x => ({
+          valor: x.id, etiqueta: x.nombreCompleto, detalle: [x.area, x.ci ? `CI ${x.ci}` : null].filter(Boolean).join(' · ') || null
+        }));
+        this.buscar();
+      },
       error: e => { this.cargando = false; this.toast.error(mensajeError(e, 'No se pudo cargar el catálogo')); }
     });
   }
@@ -134,13 +145,19 @@ export class InventarioPage implements OnInit, OnDestroy {
     });
   }
 
+  /** El buscador de la tabla emite (con retraso) lo escrito: se vuelve a la página 1. */
+  alBuscarTexto(texto: string): void {
+    this.filtros.q = texto;
+    this.buscar(1);
+  }
+
   cambiarPagina(delta: number): void {
     const nueva = (this.filtros.pagina || 1) + delta;
     if (nueva >= 1 && nueva <= this.totalPaginas) this.buscar(nueva);
   }
 
   private filtrosVacios(): ActivoFiltros {
-    return { q: '', estado: '', calidad: '', categoriaId: null, zonaId: null, areaId: null, custodioId: null, sinCustodio: false, pagina: 1, porPagina: 20 };
+    return { q: '', estado: '', calidad: '', categoriaId: null, zonaId: null, areaId: null, custodioId: null, sinCustodio: false, pagina: 1, porPagina: 50 };
   }
 
   limpiarFiltros(): void {
@@ -191,7 +208,7 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   private cargarDetalle(id: number, despues?: () => void): void {
     this.activos.obtener(id).subscribe({
-      next: d => { this.detalle = d; this.accion = null; this.vista = 'ficha'; this.cargarFotos(id); despues?.(); },
+      next: d => { this.detalle = d; this.accion = null; this.accionesAbiertas = false; this.vista = 'ficha'; this.cargarFotos(id); despues?.(); },
       error: e => this.toast.error(mensajeError(e, 'No se pudo abrir la ficha'))
     });
   }

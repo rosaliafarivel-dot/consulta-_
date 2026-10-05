@@ -10,18 +10,10 @@
   </div>
 
   <div class="form-panel" *ngIf="vista === 'listado'">
-    <app-section-card titulo="Buscar">
-      <div class="buscador">
-        <ion-item class="buscador__texto">
-          <ion-icon name="search-outline" slot="start" aria-hidden="true"></ion-icon>
-          <ion-input [(ngModel)]="q" (keyup.enter)="buscar()" placeholder="Nombre, CI o cargo…" aria-label="Buscar custodios"></ion-input>
-        </ion-item>
-        <ion-button class="buscador__boton" (click)="buscar()"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
-      </div>
-    </app-section-card>
     <app-section-card [titulo]="'Custodios (' + items.length + ')'">
       <app-loading-state *ngIf="cargando" texto="Cargando custodios…"></app-loading-state>
-      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
+      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+        [buscable]="true" placeholderBusqueda="Buscar por nombre, CI, cargo o área…" [porPagina]="50" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
         mensajeVacio="No hay custodios" (filaSeleccionada)="editar($event)"></app-data-table>
     </app-section-card>
   </div>

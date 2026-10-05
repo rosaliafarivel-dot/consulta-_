@@ -1,0 +1,85 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Farmacia · Inicio</h1>
+      <p class="page-subtitulo">Elige un departamento en el mapa para ver sus sucursales.</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando mapa...</p></div>
+  <div class="aviso-error" *ngIf="!cargando && error">{{ error }}</div>
+
+  <ng-container *ngIf="!cargando && !error">
+    <p class="resumen">
+      {{ totalDeptosActivos }} departamentos con sucursales · {{ totalSucursales }} sucursales activas · Período {{ periodoTexto }}
+    </p>
+
+    <div class="mapa-grid">
+      <!-- MAPA -->
+      <div class="mapa-panel" #mapaPanel>
+        <svg class="bo-map" [attr.viewBox]="viewBox" role="img" aria-label="Mapa de Bolivia con departamentos seleccionables">
+          <path *ngFor="let d of deptos"
+                [attr.d]="d.d"
+                [attr.data-active]="d.activo"
+                [class.is-selected]="seleccionado?.slug === d.slug"
+                tabindex="0" role="button"
+                [attr.aria-label]="etiquetaAria(d)"
+                [attr.aria-pressed]="seleccionado?.slug === d.slug"
+                (mouseenter)="mostrarEtiqueta(d, $event)"
+                (mousemove)="moverEtiqueta($event)"
+                (mouseleave)="ocultarEtiqueta()"
+                (focus)="mostrarEtiqueta(d, $event)"
+                (blur)="ocultarEtiqueta()"
+                (click)="elegir(d)"
+                (keydown)="alTecla($event, d)"></path>
+        </svg>
+
+        <div class="hover-tag" [class.is-visible]="etiqueta.visible" [style.left.px]="etiqueta.x" [style.top.px]="etiqueta.y">
+          <span class="hover-code">{{ etiqueta.code }}</span><span>{{ etiqueta.nombre }}</span>
+        </div>
+
+        <ul class="leyenda">
+          <li><span class="punto punto-base"></span>Con sucursales</li>
+          <li><span class="punto punto-sel"></span>Seleccionado</li>
+          <li><span class="punto punto-off"></span>Sin datos aún</li>
+        </ul>
+      </div>
+
+      <!-- PANEL DESPLEGABLE -->
+      <div class="lista-panel" #detalle aria-live="polite">
+        <div class="vacio" *ngIf="!seleccionado">
+          <ion-icon name="location-outline"></ion-icon>
+          <p>Selecciona un departamento en el mapa para ver sus sucursales.</p>
+        </div>
+
+        <div class="depto-bloque" *ngIf="seleccionado" [class.sin-datos]="!seleccionado.activo">
+          <p class="eyebrow">{{ seleccionado.code }} · SEDE</p>
+          <h2>{{ seleccionado.nombre }}</h2>
+
+          <p *ngIf="!seleccionado.activo" class="texto-suave">
+            Todavía no hay sucursales registradas para este departamento. Se puede habilitar desde Organización.
+          </p>
+
+          <ng-container *ngIf="seleccionado.activo">
+            <p class="insignia">{{ seleccionado.sucursales.length }} {{ seleccionado.sucursales.length === 1 ? 'sucursal' : 'sucursales' }}</p>
+            <ul class="sucursales">
+              <li *ngFor="let s of seleccionado.sucursales">
+                <span class="s-punto"></span>
+                <span class="s-info">
+                  <span class="s-nombre">{{ s.fds_nombre }}</span>
+                  <span class="s-direccion" [class.vacia]="!s.fds_direccion">{{ s.fds_direccion || 'Sin dirección registrada' }}</span>
+                </span>
+                <app-status-chip
+                  [tono]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].tono : 'neutral'"
+                  [texto]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].texto : 'Sin reporte'"></app-status-chip>
+              </li>
+            </ul>
+            <ion-button *ngIf="puedeEditar" size="small" fill="clear" routerLink="/farmacia/organizacion">
+              <ion-icon name="create-outline" slot="start"></ion-icon>Editar en Organización
+            </ion-button>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

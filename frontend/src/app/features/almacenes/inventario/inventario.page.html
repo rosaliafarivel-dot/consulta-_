@@ -1,0 +1,118 @@
+<ion-content>
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Inventario físico</h1><p class="page-subtitulo">Conteo de lotes y ajuste de diferencias por kardex</p></div>
+      <div class="page-header-actions"><ion-button color="primary" (click)="abrirNuevo()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo inventario</ion-button></div>
+    </div>
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+    <div class="panel" *ngIf="!cargando">
+      <app-empty-state *ngIf="inventarios.length === 0" icono="clipboard-outline" titulo="Sin inventarios" subtitulo="Abre un inventario para contar el stock de un almacén."></app-empty-state>
+      <div class="tabla-wrap" *ngIf="inventarios.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Documento</th><th>Fecha</th><th>Almacén</th><th>Estado</th><th class="num">Contados</th><th class="num">Con diferencia</th><th class="num">Valor faltante</th><th class="num">Valor sobrante</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let i of inventarios" class="fila-click" (click)="abrirDetalle(i)">
+              <td><strong>{{ i.ifc_codigo }}</strong><div class="sec" *ngIf="i.ifc_ciego">conteo ciego</div></td>
+              <td>{{ i.ifc_fecha | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ i.almacen }}</td>
+              <td><app-status-chip [tono]="tonoEstado(i.ifc_estado)" [texto]="etiquetaEstado(i.ifc_estado)"></app-status-chip></td>
+              <td class="num">{{ i.resumen.contadas }} / {{ i.resumen.lineas }}</td>
+              <td class="num">{{ i.resumen.con_diferencia ?? '—' }}</td>
+              <td class="num">{{ i.resumen.valor_faltante === null ? '—' : (i.resumen.valor_faltante | number:'1.2-2') }}</td>
+              <td class="num">{{ i.resumen.valor_sobrante === null ? '—' : (i.resumen.valor_sobrante | number:'1.2-2') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- NUEVO -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Nuevo inventario físico</h1>
+        <p class="page-subtitulo">Se congela la existencia actual de cada lote del almacén. Solo puede haber un inventario abierto por almacén.</p></div>
+      <div class="page-header-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button></div>
+    </div>
+    <div class="form-grid">
+      <ion-select [(ngModel)]="almacenId" interface="popover" placeholder="Almacén *">
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="observaciones" placeholder="Observaciones"></ion-input>
+    </div>
+    <div class="aviso">
+      <ion-checkbox [(ngModel)]="ciego" labelPlacement="end">Conteo ciego</ion-checkbox>
+      <div class="sec">Quien cuenta no ve la existencia del sistema ni las diferencias hasta cerrar el inventario.</div>
+    </div>
+    <div class="acciones"><ion-button color="success" [disabled]="guardando" (click)="iniciar()"><ion-icon name="clipboard-outline" slot="start"></ion-icon>Abrir inventario</ion-button></div>
+  </ng-container>
+
+  <!-- CONTEO / DETALLE -->
+  <ng-container *ngIf="vista === 'conteo' && actual">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">{{ actual.ifc_codigo }}</h1>
+        <p class="page-subtitulo">{{ actual.almacen }} · {{ actual.ifc_fecha | date:'dd/MM/yyyy HH:mm' }} · {{ contadas }} de {{ total }} lotes contados</p>
+      </div>
+      <div class="page-header-actions">
+        <app-status-chip [tono]="tonoEstado(actual.ifc_estado)" [texto]="etiquetaEstado(actual.ifc_estado)"></app-status-chip>
+        <ion-button fill="outline" (click)="volver()">Volver</ion-button>
+      </div>
+    </div>
+
+    <div class="aviso" *ngIf="actual.ifc_observaciones">{{ actual.ifc_observaciones }}</div>
+    <div class="aviso" *ngIf="actual.ifc_ciego && editable">Conteo ciego: la existencia del sistema se muestra al cerrar.</div>
+
+    <div class="kpi-grid" *ngIf="!editable && actual.ifc_estado === 'cerrado'">
+      <app-stat-card [valor]="actual.resumen.con_diferencia ?? 0" etiqueta="Lotes con diferencia" icono="git-compare-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="actual.resumen.faltante_unidades ?? 0" etiqueta="Unidades faltantes" icono="arrow-down-circle-outline" tono="danger"></app-stat-card>
+      <app-stat-card [valor]="actual.resumen.sobrante_unidades ?? 0" etiqueta="Unidades sobrantes" icono="arrow-up-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="(actual.resumen.valor_faltante | number:'1.2-2') ?? ''" etiqueta="Valor faltante" icono="cash-outline" tono="neutral"></app-stat-card>
+    </div>
+
+    <div class="filtros-fila">
+      <ion-input [(ngModel)]="busqueda" placeholder="Buscar medicamento, código o lote"></ion-input>
+      <ion-item lines="none" *ngIf="editable"><ion-checkbox [(ngModel)]="soloPendientes" labelPlacement="end">Solo sin contar</ion-checkbox></ion-item>
+    </div>
+
+    <div class="panel">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead>
+            <tr><th>Medicamento</th><th>Lote</th><th>Vence</th><th>Rack</th>
+                <th class="num" *ngIf="actual.ifc_estado !== 'abierto' || !actual.ifc_ciego">Sistema</th>
+                <th class="num">Contado</th>
+                <th class="num" *ngIf="actual.ifc_estado !== 'abierto' || !actual.ifc_ciego">Diferencia</th>
+                <th>Observación</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of filas" [class.vencido]="!editable && (d.diferencia ?? 0) < 0" [class.por-vencer]="!editable && (d.diferencia ?? 0) > 0">
+              <td>{{ d.medicamento }}<div class="sec">{{ d.medicamento_codigo }}</div></td>
+              <td>{{ d.lote }}</td><td>{{ d.vencimiento }}</td><td class="sec">{{ d.rack || '—' }}</td>
+              <td class="num" *ngIf="actual.ifc_estado !== 'abierto' || !actual.ifc_ciego">{{ d.ifd_existencia_sistema }}</td>
+              <td class="num">
+                <ion-input *ngIf="editable" [(ngModel)]="conteo[d.ifd_id]" type="number" min="0" class="entrada-recibida" aria-label="Cantidad contada"></ion-input>
+                <ng-container *ngIf="!editable">{{ d.ifd_existencia_contada ?? 'sin contar' }}</ng-container>
+              </td>
+              <td class="num" *ngIf="actual.ifc_estado !== 'abierto' || !actual.ifc_ciego">
+                <ng-container *ngIf="editable">{{ diferenciaEnVivo(d) ?? '' }}</ng-container>
+                <ng-container *ngIf="!editable"><strong>{{ d.diferencia ?? '' }}</strong></ng-container>
+              </td>
+              <td>
+                <ion-input *ngIf="editable" [(ngModel)]="notas[d.ifd_id]" placeholder="Observación"></ion-input>
+                <span class="sec" *ngIf="!editable">{{ d.ifd_observaciones }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sec" *ngIf="actual.ifc_estado === 'cerrado'">Cerrado por {{ actual.ifc_cerrado_por }} el {{ actual.ifc_cerrado_en | date:'dd/MM/yyyy HH:mm' }}. Los ajustes están en el kardex con el documento {{ actual.ifc_codigo }}.</p>
+    </div>
+
+    <div class="acciones" *ngIf="editable">
+      <ion-button fill="outline" [disabled]="guardando" (click)="guardar()"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar conteos</ion-button>
+      <ion-button color="success" [disabled]="guardando || contadas === 0" (click)="cerrar()"><ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Cerrar y ajustar</ion-button>
+      <ion-button color="danger" fill="outline" [disabled]="guardando" (click)="anular()"><ion-icon name="close-circle-outline" slot="start"></ion-icon>Anular</ion-button>
+    </div>
+  </ng-container>
+</ion-content>

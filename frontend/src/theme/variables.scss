@@ -316,6 +316,34 @@
   --ion-border-color:         var(--border-subtle);
   --ion-toolbar-background:   var(--glass-surface-strong);
   --ion-toolbar-color:        var(--text-primary);
+  // ─── Paleta Ionic neutra (light / medium / dark) para el tema oscuro ──────
+  //  Sin esto, :root deja light/medium/dark con los valores CLAROS y todo lo
+  //  que usa var(--ion-color-light) (cabeceras de tabla, hover, bordes, paneles)
+  //  se ve blanco sobre el fondo oscuro.
+  --ion-color-light:              #1E293B;
+  --ion-color-light-rgb:          30, 41, 59;
+  --ion-color-light-contrast:     #EAF0F8;
+  --ion-color-light-contrast-rgb: 234, 240, 248;
+  --ion-color-light-shade:        #2A3647;
+  --ion-color-light-tint:         #263449;
+
+  --ion-color-medium:             #8695AB;
+  --ion-color-medium-rgb:         134, 149, 171;
+  --ion-color-medium-contrast:    #0E141F;
+  --ion-color-medium-contrast-rgb: 14, 20, 31;
+  --ion-color-medium-shade:       #7685A0;
+  --ion-color-medium-tint:        #3C4A5E;
+
+  --ion-color-dark:               #EAF0F8;
+  --ion-color-dark-rgb:           234, 240, 248;
+  --ion-color-dark-contrast:      #0E141F;
+  --ion-color-dark-contrast-rgb:  14, 20, 31;
+  --ion-color-dark-shade:         #CED5E0;
+  --ion-color-dark-tint:          #F0F4FA;
+
+  // Fondo de fila de tabla / tarjeta clicable bajo el cursor: un poco más
+  // claro que la superficie, nunca blanco.
+  --fila-hover:                   #243247;
 }
 
 // ─── Ionic color helper classes (required for color="..." attribute) ────────

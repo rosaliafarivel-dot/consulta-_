@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const prisma = require('../src/config/prisma-client');
 
-const DIR_DATOS = path.join(__dirname, '../../../integra/src/assets/data');
+const DIR_DATOS = path.join(__dirname, '../../frontend/src/assets/data');
 const RUTA_JSON = path.join(DIR_DATOS, 'modulos.json');
 const RUTA_JSON_MENUS = path.join(DIR_DATOS, 'menus.json');
 

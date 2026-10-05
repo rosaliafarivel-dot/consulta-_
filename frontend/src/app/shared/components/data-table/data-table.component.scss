@@ -136,3 +136,16 @@
   background: var(--surface-sunken); color: var(--text-tertiary); font-size: 20px;
 }
 .dt__miniatura img { width: 100%; height: 100%; object-fit: cover; }
+
+// ─── Buscador integrado en la cabecera de la tabla ─────────────────────────
+.dt__barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--glass-border-soft); }
+.dt__buscar {
+  display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 380px; height: 36px; padding: 0 10px;
+  border: 1px solid var(--glass-border-soft); border-radius: 999px; background: var(--surface-sunken);
+}
+.dt__buscar:focus-within { border-color: var(--brand-primary); box-shadow: var(--focus-ring); }
+.dt__buscar > ion-icon { flex: 0 0 auto; font-size: 16px; color: var(--text-tertiary, var(--text-secondary)); }
+.dt__buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-body-sm, .85rem); }
+.dt__limpiar { display: inline-flex; padding: 0; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 16px; }
+.dt__contador { font-size: .75rem; color: var(--text-secondary); }
+.dt__extra { display: flex; align-items: center; gap: 8px; margin-left: auto; }

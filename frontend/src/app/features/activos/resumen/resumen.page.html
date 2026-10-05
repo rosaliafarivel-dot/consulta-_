@@ -22,7 +22,8 @@
     </div>
 
     <div class="aviso" *ngIf="resumen.sinCustodio > 0">
-      <app-status-chip tono="warning" [texto]="resumen.sinCustodio + ' activos no tienen custodio vigente: asígnelos desde Inventario o Asignación múltiple'"></app-status-chip>
+      <app-status-chip tono="warning" [texto]="resumen.sinCustodio + ' activos no tienen custodio vigente'"></app-status-chip>
+      <a class="aviso__enlace" routerLink="/activos/asignacion" [queryParams]="{ sinCustodio: 1 }">Asignarlos ahora →</a>
     </div>
 
     <div class="paneles">
@@ -33,14 +34,14 @@
         <app-data-table [columnas]="columnasConteo" [filas]="filasCalidad"></app-data-table>
       </app-section-card>
       <app-section-card titulo="Por categoría (sin bajas)">
-        <app-data-table [columnas]="columnasCategoria" [filas]="resumen.porCategoria" mensajeVacio="Sin categorías"></app-data-table>
+        <app-data-table [porPagina]="50" [columnas]="columnasCategoria" [filas]="resumen.porCategoria" mensajeVacio="Sin categorías"></app-data-table>
         <ion-button fill="clear" size="small" (click)="pdfPorGrupo()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
       </app-section-card>
       <app-section-card titulo="Por zona (sin bajas)">
-        <app-data-table [columnas]="columnasZona" [filas]="resumen.porZona" mensajeVacio="Sin zonas"></app-data-table>
+        <app-data-table [porPagina]="50" [columnas]="columnasZona" [filas]="resumen.porZona" mensajeVacio="Sin zonas"></app-data-table>
       </app-section-card>
       <app-section-card titulo="Por área del custodio">
-        <app-data-table [columnas]="columnasArea" [filas]="porArea" mensajeVacio="Sin asignaciones"></app-data-table>
+        <app-data-table [porPagina]="50" [columnas]="columnasArea" [filas]="porArea" mensajeVacio="Sin asignaciones"></app-data-table>
         <ion-button fill="clear" size="small" (click)="pdfPorArea()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
       </app-section-card>
     </div>

@@ -9,7 +9,8 @@ import {
   RemisionCabecera, RemisionDetalle,
   LoteAlmacen, ResumenStock, ReporteVencimientos, Kardex,
   Transferencia, TransferenciaCabecera, Proveedor,
-  EstadoTransferencia, MotivoBaja, Baja, BajaCabecera, StockMinimo, FilaReposicion
+  EstadoTransferencia, MotivoBaja, Baja, BajaCabecera, StockMinimo, FilaReposicion,
+  EstadoInventario, InventarioFisico, InventarioFisicoCabecera
 } from '../models/almacen.model';
 
 @Injectable({ providedIn: 'root' })
@@ -229,6 +230,31 @@ export class AlmacenService {
 
   reposicion(almacenId?: number): Observable<FilaReposicion[]> {
     return this.http.get<{ data: FilaReposicion[] }>(`${environment.apiUrl}/almacenes/stock/reposicion`, { params: this.params({ almacenId }) }).pipe(map(({ data }) => data));
+  }
+
+  // ── Inventario físico ─────────────────────────────────────────
+  listarInventarios(filtros: { almacenId?: number; estado?: EstadoInventario } = {}): Observable<InventarioFisicoCabecera[]> {
+    return this.http.get<{ data: InventarioFisicoCabecera[] }>(`${environment.apiUrl}/almacenes/inventarios`, { params: this.params(filtros) }).pipe(map(({ data }) => data));
+  }
+
+  obtenerInventario(id: number): Observable<InventarioFisico> {
+    return this.http.get<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}`).pipe(map(({ data }) => data));
+  }
+
+  abrirInventario(datos: { ifc_almacen_id: number; ifc_medicamento_id?: number; ifc_ciego?: boolean; ifc_observaciones?: string }): Observable<InventarioFisico> {
+    return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios`, datos).pipe(map(({ data }) => data));
+  }
+
+  guardarConteos(id: number, items: { ifd_id: number; cantidad: number | null; observaciones?: string }[]): Observable<InventarioFisico> {
+    return this.http.put<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}/conteos`, { items }).pipe(map(({ data }) => data));
+  }
+
+  cerrarInventario(id: number): Observable<InventarioFisico> {
+    return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}/cerrar`, {}).pipe(map(({ data }) => data));
+  }
+
+  anularInventario(id: number, motivo: string): Observable<InventarioFisico> {
+    return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}/anular`, { motivo }).pipe(map(({ data }) => data));
   }
 
   // ── Proveedores ───────────────────────────────────────────────

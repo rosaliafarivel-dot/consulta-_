@@ -237,8 +237,12 @@
       "mns_icono": "list-outline",
       "mns_ruta": "/farmacia/catalogo",
       "mns_padre_id": null,
-      "mns_orden": 1,
-      "mns_activo": true
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
     },
     {
       "mns_id": 502,
@@ -247,8 +251,12 @@
       "mns_icono": "layers-outline",
       "mns_ruta": "/farmacia/inventario",
       "mns_padre_id": null,
-      "mns_orden": 2,
-      "mns_activo": true
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
     },
     {
       "mns_id": 503,
@@ -257,8 +265,12 @@
       "mns_icono": "hand-right-outline",
       "mns_ruta": "/farmacia/dispensacion",
       "mns_padre_id": null,
-      "mns_orden": 3,
-      "mns_activo": true
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
     },
     {
       "mns_id": 504,
@@ -267,8 +279,12 @@
       "mns_icono": "warning-outline",
       "mns_ruta": "/farmacia/farmacovigilancia",
       "mns_padre_id": null,
-      "mns_orden": 4,
-      "mns_activo": true
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
     },
     {
       "mns_id": 505,
@@ -277,8 +293,12 @@
       "mns_icono": "bar-chart-outline",
       "mns_ruta": "/farmacia/reportes",
       "mns_padre_id": null,
-      "mns_orden": 5,
-      "mns_activo": true
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
     },
     {
       "mns_id": 601,
@@ -901,6 +921,16 @@
       "mns_activo": true
     },
     {
+      "mns_id": 1511,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Inventario físico",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/almacenes/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 11,
+      "mns_activo": true
+    },
+    {
       "mns_id": 2301,
       "mns_modulo_id": 23,
       "mns_nombre": "Flota y Ambulancias",
@@ -1113,72 +1143,72 @@
     },
     {
       "mns_id": 2601,
-      "mns_modulo_id": 26,
-      "mns_nombre": "Movimiento mensual",
+      "mns_modulo_id": 5,
+      "mns_nombre": "Kardex mensual",
       "mns_icono": "create-outline",
-      "mns_ruta": "/farmadoc/movimiento-mensual",
+      "mns_ruta": "/farmacia/movimiento-mensual",
       "mns_padre_id": null,
-      "mns_orden": 1,
+      "mns_orden": 7,
       "mns_activo": true
     },
     {
       "mns_id": 2602,
-      "mns_modulo_id": 26,
-      "mns_nombre": "Historial",
+      "mns_modulo_id": 5,
+      "mns_nombre": "Historial de reportes",
       "mns_icono": "time-outline",
-      "mns_ruta": "/farmadoc/historial",
+      "mns_ruta": "/farmacia/historial",
       "mns_padre_id": null,
-      "mns_orden": 2,
+      "mns_orden": 8,
       "mns_activo": true
     },
     {
       "mns_id": 2603,
-      "mns_modulo_id": 26,
-      "mns_nombre": "Validar movimientos",
+      "mns_modulo_id": 5,
+      "mns_nombre": "Validar reportes",
       "mns_icono": "checkmark-done-outline",
-      "mns_ruta": "/farmadoc/validar",
+      "mns_ruta": "/farmacia/validar",
       "mns_padre_id": null,
-      "mns_orden": 3,
+      "mns_orden": 9,
       "mns_activo": true
     },
     {
       "mns_id": 2604,
-      "mns_modulo_id": 26,
-      "mns_nombre": "Dashboard",
+      "mns_modulo_id": 5,
+      "mns_nombre": "Dashboard Kardex",
       "mns_icono": "stats-chart-outline",
-      "mns_ruta": "/farmadoc/dashboard",
+      "mns_ruta": "/farmacia/dashboard",
       "mns_padre_id": null,
-      "mns_orden": 4,
+      "mns_orden": 10,
       "mns_activo": true
     },
     {
       "mns_id": 2605,
-      "mns_modulo_id": 26,
+      "mns_modulo_id": 5,
       "mns_nombre": "Catálogo de insumos",
       "mns_icono": "cube-outline",
-      "mns_ruta": "/farmadoc/insumos",
+      "mns_ruta": "/farmacia/insumos",
       "mns_padre_id": null,
-      "mns_orden": 5,
+      "mns_orden": 11,
       "mns_activo": true
     },
     {
       "mns_id": 2606,
-      "mns_modulo_id": 26,
+      "mns_modulo_id": 5,
       "mns_nombre": "Organización",
       "mns_icono": "business-outline",
-      "mns_ruta": "/farmadoc/organizacion",
+      "mns_ruta": "/farmacia/organizacion",
       "mns_padre_id": null,
-      "mns_orden": 6,
+      "mns_orden": 12,
       "mns_activo": true
     },
     {
       "mns_id": 2607,
-      "mns_modulo_id": 26,
+      "mns_modulo_id": 5,
       "mns_nombre": "Notificaciones",
       "mns_icono": "notifications-outline",
-      "mns_ruta": "/farmadoc/notificaciones",
+      "mns_ruta": "/farmacia/notificaciones",
       "mns_padre_id": null,
-      "mns_orden": 7,
+      "mns_orden": 13,
       "mns_activo": true
     },
     {
@@ -1401,6 +1431,16 @@
       "mns_roles": [
         1
       ]
+    },
+    {
+      "mns_id": 506,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Inicio (mapa)",
+      "mns_icono": "map-outline",
+      "mns_ruta": "/farmacia/inicio",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
     }
   ]
 }

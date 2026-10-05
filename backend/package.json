@@ -13,10 +13,13 @@
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
     "seed:enfermeria-demo": "node seed/importar-moscow-demo.js",
+    "seed:almacenes": "node scripts/sembrar-datos-almacenes.js",
     "test": "jest",
     "farmadoc:importar": "node scripts/importar-farmadoc.js",
     "farmadoc:recordatorio": "node scripts/farmadoc-recordatorio-cierre.js",
-    "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js"
+    "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js",
+    "farmacia:fusionar-menu": "node scripts/fusionar-farmacia-farmadoc.js",
+    "farmacia:demo": "node seed/datos-prueba-farmacia.js"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

@@ -245,14 +245,15 @@
     {
       "mdl_id": 5,
       "mdl_nombre": "Farmacia",
-      "mdl_descripcion": "Dispensación, inventario y control farmacológico",
+      "mdl_descripcion": "Dispensación, inventario, control farmacológico y Kardex mensual por sucursal",
       "mdl_icono": "medkit-outline",
       "mdl_ruta": "/farmacia",
       "mdl_orden": 16,
       "mdl_color": "#E91E63",
       "mdl_roles": [
         1,
-        4
+        4,
+        13
       ],
       "mdl_grupo": "Farmacia",
       "mdl_activo": true
@@ -362,22 +363,6 @@
         10
       ],
       "mdl_grupo": "Administración",
-      "mdl_activo": true
-    },
-    {
-      "mdl_id": 26,
-      "mdl_nombre": "Farmadoc",
-      "mdl_descripcion": "Reporte mensual de movimientos de insumos (Kardex) por sucursal, validación y seguimiento",
-      "mdl_icono": "file-tray-full-outline",
-      "mdl_ruta": "/farmadoc",
-      "mdl_orden": 18,
-      "mdl_color": "#AD1457",
-      "mdl_roles": [
-        1,
-        4,
-        13
-      ],
-      "mdl_grupo": "Farmacia",
       "mdl_activo": true
     },
     {

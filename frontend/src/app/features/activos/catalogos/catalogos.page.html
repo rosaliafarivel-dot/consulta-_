@@ -25,6 +25,7 @@
     <app-section-card [titulo]="titulos[tab] + ' (' + items.length + ')'">
       <app-loading-state *ngIf="cargando" texto="Cargando…"></app-loading-state>
       <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+        [buscable]="true" [placeholderBusqueda]="'Buscar en ' + titulos[tab].toLowerCase() + '…'" [porPagina]="50"
         [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)" (filaSeleccionada)="editarFila($event)"
         mensajeVacio="No hay elementos"></app-data-table>
     </app-section-card>

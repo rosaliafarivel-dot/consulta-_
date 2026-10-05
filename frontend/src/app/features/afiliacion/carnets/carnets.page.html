@@ -5,7 +5,7 @@
     <div class="page-header">
       <div class="page-header-left">
         <h1 class="page-titulo">Generación de Carnets</h1>
-        <p class="page-subtitulo">Busque un asegurado por CI para generar su carnet de afiliación</p>
+        <p class="page-subtitulo">Busque un asegurado por CI, matrícula o nombre para generar su carnet en PDF</p>
       </div>
     </div>
 
@@ -118,6 +118,11 @@
           Beneficiarios ({{ beneficiarios.length }})
         </div>
 
+        <ion-button expand="block" fill="outline" color="primary" (click)="generarGrupoFamiliar()" style="margin-bottom:8px">
+          <ion-icon name="people-outline" slot="start"></ion-icon>
+          Carnets del grupo familiar ({{ beneficiarios.length + 1 }}) en un PDF
+        </ion-button>
+
         <ion-card class="registro-card" *ngFor="let b of beneficiarios">
           <ion-card-content>
             <div class="registro-info">
@@ -151,29 +156,80 @@
   </ng-container>
 
   <!-- ───── VISTA CARNET ───── -->
-  <ng-container *ngIf="vista === 'carnet' && carnet">
+  <ng-container *ngIf="vista === 'carnet'">
 
-    <div class="carnet-toolbar no-print">
+    <div class="carnet-toolbar">
       <div class="back-link" (click)="volverBusqueda()">
         <ion-icon name="chevron-back"></ion-icon> Volver
       </div>
-      <ion-button color="primary" (click)="imprimir()">
-        <ion-icon name="print-outline" slot="start"></ion-icon>
-        Imprimir
-      </ion-button>
+      <div class="carnet-acciones">
+        <ion-button fill="outline" (click)="descargar()" [disabled]="!pdfUrl || generando">
+          <ion-icon name="download-outline" slot="start"></ion-icon>
+          Descargar PDF
+        </ion-button>
+        <ion-button color="primary" (click)="imprimir()" [disabled]="!pdfUrl || generando">
+          <ion-icon name="print-outline" slot="start"></ion-icon>
+          Imprimir
+        </ion-button>
+      </div>
     </div>
 
     <div class="carnet-wrapper">
-      <p class="nota-estado no-print" *ngIf="sinDerechos">
+      <h2 class="carnet-titulo">{{ tituloCarnet }}</h2>
+
+      <ion-segment [value]="variante" (ionChange)="cambiarVariante($any($event.detail.value))" class="carnet-variante">
+        <ion-segment-button value="normal"><ion-label>Letra normal</ion-label></ion-segment-button>
+        <ion-segment-button value="grande"><ion-label>Letra grande</ion-label></ion-segment-button>
+      </ion-segment>
+
+      <p class="nota-estado" *ngFor="let aviso of avisos">
+        <ion-icon name="warning-outline"></ion-icon> {{ aviso }}
+      </p>
+      <p class="nota-estado" *ngIf="sinDerechos.length">
         <ion-icon name="alert-circle-outline"></ion-icon>
-        Esta persona figura sin derechos vigentes en el padrón.
+        Sin derechos vigentes en el padrón: {{ sinDerechos.join(', ') }}.
       </p>
 
-      <iframe #marco class="carnet-marco" title="Vista previa del carnet" [srcdoc]="documento"></iframe>
+      <!-- Foto: solo cuando el PDF es de una persona -->
+      <div class="foto-bloque" *ngIf="personaUnica">
+        <div class="foto-miniatura">
+          <img *ngIf="fotoActual" [src]="fotoActual" alt="Foto del carnet">
+          <ion-icon *ngIf="!fotoActual" name="person-outline"></ion-icon>
+        </div>
+        <div class="foto-texto">
+          <strong>{{ fotoActual ? 'Foto del carnet' : 'Sin foto' }}</strong>
+          <small *ngIf="puedeEditarFoto">Se recorta al marco del carnet y queda guardada para los próximos.</small>
+          <small *ngIf="!puedeEditarFoto">Solo afiliación o administración pueden cambiar la foto.</small>
+        </div>
+        <div class="foto-botones" *ngIf="puedeEditarFoto">
+          <input #archivoFoto type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="fotoElegida($event)">
+          <ion-button size="small" fill="outline" (click)="elegirFoto()" [disabled]="subiendoFoto || generando">
+            <ion-spinner name="crescent" slot="start" *ngIf="subiendoFoto"></ion-spinner>
+            {{ fotoActual ? 'Cambiar foto' : 'Agregar foto' }}
+          </ion-button>
+          <ion-button size="small" fill="clear" color="danger" (click)="quitarFoto()" *ngIf="fotoActual" [disabled]="subiendoFoto || generando">
+            Quitar
+          </ion-button>
+        </div>
+      </div>
 
-      <p class="carnet-nota no-print">
+      <div class="cargando-contenedor" *ngIf="generando">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p>Generando el PDF...</p>
+      </div>
+
+      <div class="sin-resultados" *ngIf="errorPdf && !generando">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        <p>{{ errorPdf }}</p>
+        <ion-button fill="outline" size="small" (click)="volverBusqueda()">Volver</ion-button>
+      </div>
+
+      <iframe #marco *ngIf="pdfUrl && !generando" class="carnet-marco" title="Vista previa del carnet (PDF)" [src]="pdfUrl"></iframe>
+
+      <p class="carnet-nota" *ngIf="pdfUrl && !generando">
         <ion-icon name="information-circle-outline"></ion-icon>
-        Se imprimen dos hojas de 86 × 54 mm: frente y reverso. Elija el tamaño de papel del carnet al imprimir.
+        El PDF tiene dos hojas de 86 × 54 mm por carnet (frente y reverso). Si su navegador no muestra la vista previa,
+        use «Descargar PDF».
       </p>
     </div>
   </ng-container>

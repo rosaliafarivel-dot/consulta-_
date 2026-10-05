@@ -31,6 +31,7 @@
       <div class="grid-articulos">
         <button type="button" class="tarjeta-articulo" *ngFor="let a of articulosFiltrados"
                 [disabled]="a.art_stock === 0" (click)="agregar(a)">
+          <span class="foto"><app-caf-imagen [articuloId]="a.art_id" [archivo]="a.art_imagen" [alt]="a.art_nombre"></app-caf-imagen></span>
           <strong>{{ a.art_nombre }}</strong>
           <span class="precio">Bs {{ a.art_precio | number:'1.2-2' }}</span>
           <app-status-chip [tono]="a.art_stock === 0 ? 'danger' : a.art_stock <= a.art_stock_minimo ? 'warning' : 'success'"

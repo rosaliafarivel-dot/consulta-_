@@ -6,7 +6,7 @@ import { environment } from '../../../environments/environment';
 import {
   CargaMovimiento, Dashboard, DetalleMovimiento, FarmadocCategoria, FarmadocDepartamento, FarmadocInsumo,
   FarmadocMovimiento, FarmadocSucursal, GuardarCargaPayload, Historial, ListaNotificaciones, MatrizPermisos,
-  MisPermisos, RolFarmadoc
+  MisPermisos, RolFarmadoc, MapaSucursales
 } from '../models/farmadoc.model';
 
 type Params = Record<string, string | number | null | undefined>;
@@ -77,6 +77,9 @@ export class FarmadocService {
   listarInsumos(): Observable<FarmadocInsumo[]> { return this.get('/insumos'); }
   crearInsumo(d: Partial<FarmadocInsumo>): Observable<FarmadocInsumo> { return this.enviar('post', '/insumos', d); }
   editarInsumo(id: number, d: Partial<FarmadocInsumo>): Observable<FarmadocInsumo> { return this.enviar('put', `/insumos/${id}`, d); }
+
+  // ── Mapa de inicio ──────────────────────────────────────────────
+  mapa(): Observable<MapaSucursales> { return this.get('/mapa'); }
 
   // ── Organización ────────────────────────────────────────────────
   listarDepartamentos(): Observable<FarmadocDepartamento[]> { return this.get('/departamentos'); }

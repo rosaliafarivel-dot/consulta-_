@@ -182,3 +182,21 @@ export interface RolFarmadoc {
   solo_lectura: boolean;
   permisos: MatrizPermisos;
 }
+
+// ── Mapa de inicio ──────────────────────────────────────────────
+export interface MapaSucursal {
+  fds_id: number;
+  fds_nombre: string;
+  fds_direccion: string | null;
+  /** Estado del reporte del mes en curso; null = todavía sin movimiento cargado. */
+  fds_estado_periodo: EstadoMovimiento | null;
+}
+export interface MapaDepartamento {
+  fdd_id: number;
+  fdd_nombre: string;
+  sucursales: MapaSucursal[];
+}
+export interface MapaSucursales {
+  periodo: { mes: number; anio: number };
+  departamentos: MapaDepartamento[];
+}

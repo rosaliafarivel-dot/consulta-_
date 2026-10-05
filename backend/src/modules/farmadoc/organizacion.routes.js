@@ -7,6 +7,9 @@ const roles = require('./roles.controller');
 // La baja/alta usa el permiso 'editar', igual que en Farmadoc.
 const router = Router();
 
+// Mapa de inicio: sin permiso de Organización (sólo sesión).
+router.get('/mapa', c.mapa);
+
 router.get('/departamentos', requierePermiso('organizacion', 'ver'), c.listarDepartamentos);
 router.post('/departamentos', requierePermiso('organizacion', 'crear'), c.crearDepartamento);
 router.put('/departamentos/:id', requierePermiso('organizacion', 'editar'), c.editarDepartamento);

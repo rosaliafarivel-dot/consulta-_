@@ -6,22 +6,15 @@
     </div>
   </div>
   <div class="form-panel">
-    <app-section-card titulo="Buscar">
-      <ion-item>
-        <ion-label position="stacked">Código o nombre</ion-label>
-        <ion-input [(ngModel)]="q" (keyup.enter)="buscar()"></ion-input>
-      </ion-item>
-      <ion-button (click)="buscar()">Buscar</ion-button>
-    </app-section-card>
     <app-section-card [titulo]="'Bajas (' + total + ')'">
-      <app-loading-state *ngIf="cargando" texto="Cargando bajas…"></app-loading-state>
-      <ng-container *ngIf="!cargando">
-        <p class="page-subtitulo">Toque una fila o el icono <ion-icon name="document-text-outline"></ion-icon> para abrir su acta de baja; con <ion-icon name="qr-code-outline"></ion-icon> se imprime su etiqueta QR.</p>
-        <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)" mensajeVacio="No hay activos dados de baja" (filaSeleccionada)="actaBaja($event)"></app-data-table>
-        <ion-button fill="outline" size="small" [disabled]="pagina === 1" (click)="buscar(pagina - 1)">Anterior</ion-button>
-        <span> Página {{ pagina }} de {{ totalPaginas }} </span>
-        <ion-button fill="outline" size="small" [disabled]="pagina === totalPaginas" (click)="buscar(pagina + 1)">Siguiente</ion-button>
-      </ng-container>
+      <ion-progress-bar *ngIf="cargando" type="indeterminate"></ion-progress-bar>
+      <p class="page-subtitulo ayuda">Toque una fila o <ion-icon name="document-text-outline"></ion-icon> para abrir el acta de baja; con <ion-icon name="qr-code-outline"></ion-icon> se imprime la etiqueta QR.</p>
+      <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true" [acciones]="acciones"
+        [buscable]="true" placeholderBusqueda="Buscar por código o nombre…" [textoBusqueda]="q"
+        [servidor]="true" [total]="total" [paginaActual]="pagina" [porPagina]="porPagina"
+        (busqueda)="alBuscarTexto($event)" (paginaCambio)="buscar($event)"
+        (accionEjecutada)="ejecutarAccion($event)" mensajeVacio="No hay activos dados de baja" (filaSeleccionada)="actaBaja($event)">
+      </app-data-table>
     </app-section-card>
   </div>
 </ion-content>

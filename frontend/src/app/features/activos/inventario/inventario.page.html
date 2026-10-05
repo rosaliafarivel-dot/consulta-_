@@ -19,25 +19,24 @@
   <!-- LISTADO -->
   <ng-container *ngIf="vista === 'listado'">
     <div class="form-panel">
-      <app-section-card titulo="Buscar">
-        <!-- Barra compacta: el texto ocupa lo justo y los filtros avanzados se despliegan aparte. -->
-        <div class="buscador" *ngIf="catalogo">
-          <ion-item class="buscador__texto">
-            <ion-icon name="search-outline" slot="start" aria-hidden="true"></ion-icon>
-            <ion-input [(ngModel)]="filtros.q" (keyup.enter)="buscar()" placeholder="Código, nombre, serie o custodio…" aria-label="Buscar activos"></ion-input>
-          </ion-item>
-          <ion-button class="buscador__boton" (click)="buscar()"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
-          <ion-button class="buscador__boton" fill="outline" (click)="filtrosAbiertos = !filtrosAbiertos">
-            <ion-icon [name]="filtrosAbiertos ? 'chevron-up-outline' : 'options-outline'" slot="start"></ion-icon>
-            Filtros<ng-container *ngIf="filtrosActivos"> ({{ filtrosActivos }})</ng-container>
-          </ion-button>
-          <ion-button class="buscador__boton" fill="outline" [color]="fotosVisibles ? 'primary' : 'medium'" (click)="alternarFotos()">
-            <ion-icon name="image-outline" slot="start"></ion-icon>Fotos
-          </ion-button>
-          <ion-button class="buscador__boton" fill="clear" (click)="limpiarFiltros()">Limpiar</ion-button>
-        </div>
-
-        <div class="filtros" *ngIf="catalogo && filtrosAbiertos">
+      <app-section-card [titulo]="'Activos (' + total + ')'">
+        <ion-progress-bar *ngIf="cargando" type="indeterminate" class="progreso"></ion-progress-bar>
+        <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+          [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
+          [buscable]="true" placeholderBusqueda="Buscar por código, nombre, serie o custodio…" [textoBusqueda]="filtros.q || ''"
+          [servidor]="true" [total]="total" [paginaActual]="filtros.pagina || 1" [porPagina]="porPagina"
+          (busqueda)="alBuscarTexto($event)" (paginaCambio)="buscar($event)"
+          mensajeVacio="No hay activos con esos filtros" (filaSeleccionada)="abrirFicha($event)">
+          <ng-container ngProjectAs="[tablaControles]">
+            <ion-button size="small" fill="outline" (click)="filtrosAbiertos = !filtrosAbiertos">
+              <ion-icon [name]="filtrosAbiertos ? 'chevron-up-outline' : 'options-outline'" slot="start"></ion-icon>
+              Filtros<ng-container *ngIf="filtrosActivos"> ({{ filtrosActivos }})</ng-container>
+            </ion-button>
+            <ion-button size="small" fill="outline" [color]="fotosVisibles ? 'primary' : 'medium'" (click)="alternarFotos()">
+              <ion-icon name="image-outline" slot="start"></ion-icon>Fotos
+            </ion-button>
+          </ng-container>
+        <div class="filtros" tablaFiltros *ngIf="catalogo && filtrosAbiertos">
           <ion-item>
             <ion-label position="stacked">Estado</ion-label>
             <ion-select [(ngModel)]="filtros.estado" interface="popover">
@@ -75,30 +74,17 @@
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Custodio</ion-label>
-            <ion-select [(ngModel)]="filtros.custodioId" interface="popover">
-              <ion-select-option [value]="null">Todos</ion-select-option>
-              <ion-select-option *ngFor="let c of catalogo.custodios" [value]="c.id">{{ c.nombreCompleto }}</ion-select-option>
-            </ion-select>
+            <app-select-buscable [(ngModel)]="filtros.custodioId" [opciones]="custodiosOpc" textoVacio="Todos" placeholderBusqueda="Buscar custodio…"></app-select-buscable>
           </ion-item>
           <ion-item lines="none">
             <ion-checkbox [(ngModel)]="filtros.sinCustodio" labelPlacement="end">Sin custodio</ion-checkbox>
           </ion-item>
-        </div>
-      </app-section-card>
-
-      <app-section-card [titulo]="'Activos (' + total + ')'">
-        <app-loading-state *ngIf="cargando" texto="Cargando activos…"></app-loading-state>
-        <ng-container *ngIf="!cargando">
-          <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true"
-            [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
-            mensajeVacio="No hay activos con esos filtros" (filaSeleccionada)="abrirFicha($event)">
-          </app-data-table>
-          <div class="paginacion">
-            <ion-button fill="outline" size="small" [disabled]="filtros.pagina === 1" (click)="cambiarPagina(-1)">Anterior</ion-button>
-            <span>Página {{ filtros.pagina }} de {{ totalPaginas }}</span>
-            <ion-button fill="outline" size="small" [disabled]="filtros.pagina === totalPaginas" (click)="cambiarPagina(1)">Siguiente</ion-button>
+          <div class="filtros__acciones">
+            <ion-button size="small" (click)="buscar()"><ion-icon name="funnel-outline" slot="start"></ion-icon>Aplicar filtros</ion-button>
+            <ion-button size="small" fill="clear" (click)="limpiarFiltros()">Limpiar todo</ion-button>
           </div>
-        </ng-container>
+        </div>
+        </app-data-table>
       </app-section-card>
     </div>
   </ng-container>
@@ -143,10 +129,8 @@
           </ion-item>
           <ion-item *ngIf="!editandoId">
             <ion-label position="stacked">Custodio inicial (opcional)</ion-label>
-            <ion-select [(ngModel)]="form.custodioId" interface="popover" placeholder="Área ACTIVOS FIJOS por defecto">
-              <ion-select-option [value]="null">Por defecto (área ACTIVOS FIJOS)</ion-select-option>
-              <ion-select-option *ngFor="let c of catalogo.custodios" [value]="c.id">{{ c.nombreCompleto }} — {{ c.area || 'sin área' }}</ion-select-option>
-            </ion-select>
+            <app-select-buscable [(ngModel)]="form.custodioId" [opciones]="custodiosOpc" textoVacio="Por defecto (área ACTIVOS FIJOS)"
+              placeholderBusqueda="Buscar custodio por nombre, CI o área…"></app-select-buscable>
           </ion-item>
         </ion-list>
         <div class="acciones">
@@ -183,18 +167,37 @@
           <ion-button size="small" (click)="registrarRetorno(s.id)">Registrar retorno</ion-button>
         </div>
 
-        <div class="acciones">
-          <ion-button *ngIf="puedeEditar" fill="outline" (click)="editar()"><ion-icon name="create-outline" slot="start"></ion-icon>Editar</ion-button>
-          <ion-button *ngIf="puedeAsignar" fill="outline" (click)="abrirAccion('asignar')"><ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>Asignar / transferir</ion-button>
-          <ion-button *ngIf="puedeSalir" fill="outline" (click)="abrirAccion('salida')"><ion-icon name="exit-outline" slot="start"></ion-icon>Registrar salida</ion-button>
-          <ion-button fill="outline" (click)="etiquetaQr()"><ion-icon name="qr-code-outline" slot="start"></ion-icon>Etiqueta QR</ion-button>
-          <ion-button fill="outline" (click)="codigoBarras()"><ion-icon name="barcode-outline" slot="start"></ion-icon>Código de barras</ion-button>
-          <ion-button fill="outline" *ngIf="detalle.custodio && detalle.estado !== 'BAJA'" (click)="actaAsignacion()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Acta de asignación</ion-button>
-          <ion-button fill="outline" *ngIf="detalle.estado !== 'BAJA'" (click)="actaDevolucion()"><ion-icon name="return-down-back-outline" slot="start"></ion-icon>Acta de devolución</ion-button>
-          <ion-button fill="outline" *ngIf="detalle.estado === 'BAJA'" (click)="actaBaja()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Acta de baja</ion-button>
-          <ion-button fill="outline" (click)="historialPdf()"><ion-icon name="time-outline" slot="start"></ion-icon>Historial PDF</ion-button>
-          <ion-button *ngIf="esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA'" color="danger" fill="outline" (click)="abrirAccion('baja')"><ion-icon name="trash-outline" slot="start"></ion-icon>Dar de baja</ion-button>
-          <ion-button *ngIf="esAdmin" color="danger" fill="clear" (click)="eliminar()">Eliminar</ion-button>
+        <div class="barra-acciones">
+          <ion-button *ngIf="puedeEditar" size="small" fill="outline" (click)="editar()"><ion-icon name="create-outline" slot="start"></ion-icon>Editar</ion-button>
+          <ion-button *ngIf="puedeAsignar" size="small" (click)="abrirAccion('asignar')"><ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>Asignar / transferir</ion-button>
+          <ion-button size="small" fill="outline" (click)="etiquetaQr()"><ion-icon name="qr-code-outline" slot="start"></ion-icon>Etiqueta QR</ion-button>
+          <ion-button size="small" fill="clear" class="barra-acciones__mas" [attr.aria-expanded]="accionesAbiertas" (click)="accionesAbiertas = !accionesAbiertas">
+            {{ accionesAbiertas ? 'Ocultar acciones' : 'Mostrar todas las acciones' }}
+            <ion-icon [name]="accionesAbiertas ? 'chevron-up-outline' : 'chevron-down-outline'" slot="end"></ion-icon>
+          </ion-button>
+        </div>
+
+        <div class="acciones-grupos" *ngIf="accionesAbiertas">
+          <section *ngIf="puedeAsignar || puedeSalir || (esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA')">
+            <h4>Movimientos</h4>
+            <button type="button" class="accion-item" *ngIf="puedeAsignar" (click)="abrirAccion('asignar')"><ion-icon name="swap-horizontal-outline"></ion-icon>Asignar / transferir</button>
+            <button type="button" class="accion-item" *ngIf="puedeSalir" (click)="abrirAccion('salida')"><ion-icon name="exit-outline"></ion-icon>Registrar salida</button>
+            <button type="button" class="accion-item accion-item--peligro" *ngIf="esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA'" (click)="abrirAccion('baja')"><ion-icon name="trash-outline"></ion-icon>Dar de baja</button>
+          </section>
+          <section>
+            <h4>Documentos e impresión</h4>
+            <button type="button" class="accion-item" (click)="etiquetaQr()"><ion-icon name="qr-code-outline"></ion-icon>Etiqueta QR</button>
+            <button type="button" class="accion-item" (click)="codigoBarras()"><ion-icon name="barcode-outline"></ion-icon>Código de barras</button>
+            <button type="button" class="accion-item" *ngIf="detalle.custodio && detalle.estado !== 'BAJA'" (click)="actaAsignacion()"><ion-icon name="document-text-outline"></ion-icon>Acta de asignación</button>
+            <button type="button" class="accion-item" *ngIf="detalle.estado !== 'BAJA'" (click)="actaDevolucion()"><ion-icon name="return-down-back-outline"></ion-icon>Acta de devolución</button>
+            <button type="button" class="accion-item" *ngIf="detalle.estado === 'BAJA'" (click)="actaBaja()"><ion-icon name="document-text-outline"></ion-icon>Acta de baja</button>
+            <button type="button" class="accion-item" (click)="historialPdf()"><ion-icon name="time-outline"></ion-icon>Historial PDF</button>
+          </section>
+          <section *ngIf="puedeEditar || esAdmin">
+            <h4>Administración</h4>
+            <button type="button" class="accion-item" *ngIf="puedeEditar" (click)="editar()"><ion-icon name="create-outline"></ion-icon>Editar datos</button>
+            <button type="button" class="accion-item accion-item--peligro" *ngIf="esAdmin" (click)="eliminar()"><ion-icon name="close-circle-outline"></ion-icon>Eliminar activo</button>
+          </section>
         </div>
 
         <!-- Asignar -->
@@ -202,9 +205,8 @@
           <ion-list>
             <ion-item>
               <ion-label position="stacked">Nuevo custodio <span class="requerido">*</span></ion-label>
-              <ion-select [(ngModel)]="asignar.custodioId" interface="popover">
-                <ion-select-option *ngFor="let c of catalogo.custodios" [value]="c.id">{{ c.nombreCompleto }} — {{ c.area || 'sin área' }}</ion-select-option>
-              </ion-select>
+              <app-select-buscable [(ngModel)]="asignar.custodioId" [opciones]="custodiosOpc" placeholder="Elegir custodio…"
+                placeholderBusqueda="Buscar custodio por nombre, CI o área…"></app-select-buscable>
             </ion-item>
             <ion-item>
               <ion-label position="stacked">Tipo</ion-label>

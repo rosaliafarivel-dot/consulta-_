@@ -13,7 +13,10 @@ const editarSucursal = asyncHandler(async (req, res) => res.json({ data: await s
 const cambiarEstadoSucursal = asyncHandler(async (req, res) =>
   res.json({ data: await service.cambiarEstadoSucursal(req.params.id, (req.body || {}).fds_activo) }));
 
+const mapa = asyncHandler(async (req, res) => res.json({ data: await service.mapaSucursales() }));
+
 module.exports = {
+  mapa,
   listarDepartamentos, crearDepartamento, editarDepartamento, cambiarEstadoDepartamento,
   listarSucursales, crearSucursal, editarSucursal, cambiarEstadoSucursal,
 };

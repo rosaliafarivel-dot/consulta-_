@@ -1,10 +1,22 @@
 const { Router } = require('express');
+const multer = require('multer');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const ApiError = require('../../utils/api-error');
 const u = require('../../utils/cafeteria');
 const c = require('./cafeteria.controller');
 
 const router = Router();
+
+// Imágenes: en memoria (se validan los bytes antes de escribir nada en disco), máx. 2 MB, un solo archivo.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: u.IMAGEN_MAX_BYTES, files: 1 } });
+function recibirImagen(req, res, next) {
+  upload.single('imagen')(req, res, (err) => {
+    if (!err) return next();
+    const muyGrande = err.code === 'LIMIT_FILE_SIZE';
+    return next(new ApiError(muyGrande ? 413 : 400, muyGrande ? 'imagen_muy_grande' : 'imagen_invalida',
+      muyGrande ? 'La imagen no puede superar 2 MB' : 'No se pudo leer la imagen (campo «imagen»)'));
+  });
+}
 const venta = requireRole(...u.ROLES_VENTA);
 const cocina = requireRole(...u.ROLES_COCINA);
 const ambos = requireRole(...u.ROLES_VENTA_O_COCINA);
@@ -25,12 +37,16 @@ router.put('/categorias/:id', authJwt, gestion, c.actualizarCategoria);
 router.get('/articulos', authJwt, ambos, c.listarArticulos);
 router.post('/articulos', authJwt, gestion, c.crearArticulo);
 router.put('/articulos/:id', authJwt, gestion, c.actualizarArticulo);
+router.get('/articulos/:id/imagen', authJwt, ambos, c.verImagenArticulo);
+router.post('/articulos/:id/imagen', authJwt, gestion, recibirImagen, c.subirImagenArticulo);
+router.delete('/articulos/:id/imagen', authJwt, gestion, c.quitarImagenArticulo);
 router.post('/articulos/:id/stock', authJwt, requireRole(u.ROL_ADMIN, u.ROL_COCINA), c.ajustarStock);
 router.get('/articulos/:id/movimientos', authJwt, requireRole(u.ROL_ADMIN, u.ROL_COCINA), c.listarMovimientos);
 
 // Clientes
 router.get('/clientes', authJwt, venta, c.buscarClientes);
 router.post('/clientes', authJwt, venta, c.crearCliente);
+router.put('/clientes/:id', authJwt, venta, c.actualizarCliente);
 
 // Caja
 router.get('/caja/turno-activo', authJwt, venta, c.turnoActivo);
@@ -42,6 +58,7 @@ router.post('/caja/:id/cerrar', authJwt, venta, c.cerrarCaja);
 // Promociones
 router.get('/promociones', authJwt, gestion, c.listarPromociones);
 router.post('/promociones', authJwt, gestion, c.crearPromocion);
+router.put('/promociones/:id', authJwt, gestion, c.editarPromocion);
 router.patch('/promociones/:id', authJwt, gestion, c.actualizarPromocion);
 router.post('/promociones/aplicables', authJwt, venta, c.promocionesAplicables);
 

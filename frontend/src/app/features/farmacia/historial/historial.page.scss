@@ -1,0 +1,22 @@
+.filtros-fila { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; ion-select { min-width: 160px; flex: 1 1 160px; max-width: 260px; } }
+.estado-fila { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; .nota { color: var(--app-text-2); font-size: var(--fs-body-sm); } }
+.tabla-scroll { overflow-x: auto; }
+.tabla-kardex {
+  width: 100%; border-collapse: collapse; min-width: 640px;
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--app-border); vertical-align: middle; }
+  th { font-size: var(--fs-body-sm); color: var(--app-text-2); font-weight: var(--fw-semibold); white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  ion-input { max-width: 110px; margin-left: auto; --padding-start: 8px; --padding-end: 8px; border: 1px solid var(--app-border); border-radius: 8px; text-align: right; }
+  .insumo-nombre { font-weight: var(--fw-medium); }
+  .insumo-cat { font-size: var(--fs-body-sm); color: var(--app-text-3); }
+  .saldo { font-weight: var(--fw-semibold); }
+  .saldo-bajo { color: var(--ion-color-warning-shade); }
+  .fila-error { background: rgba(var(--ion-color-danger-rgb), .08); }
+  .error-linea { color: var(--ion-color-danger); font-size: var(--fs-body-sm); font-weight: 400; }
+}
+.acciones { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+.aviso { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; ion-icon { font-size: 20px; flex: none; margin-top: 1px; } }
+.aviso-info { background: rgba(var(--ion-color-primary-rgb), .08); }
+.aviso-rechazo { background: rgba(var(--ion-color-danger-rgb), .10); border: 1px solid rgba(var(--ion-color-danger-rgb), .35); }
+.meta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 12px; color: var(--app-text-2); font-size: var(--fs-body-sm); }
+.aviso-rechazo { padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; background: rgba(var(--ion-color-danger-rgb), .10); }

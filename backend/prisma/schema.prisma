@@ -269,6 +269,7 @@ model Medicamento {
   transferenciasDetalle TransferenciaDetalle[]
   bajasDetalle          BajaDetalle[]
   stockMinimos          StockMinimoAlmacen[]
+  inventariosFisicosDetalle InventarioFisicoDetalle[]
 
   @@map("medicamentos")
 }
@@ -291,6 +292,7 @@ model Almacen {
   transferenciasEntrada TransferenciaCabecera[] @relation("TransferenciaDestino")
   bajas                 BajaCabecera[]
   stockMinimos          StockMinimoAlmacen[]
+  inventariosFisicos InventarioFisicoCabecera[]
 
   @@map("almacenes")
 }
@@ -445,6 +447,7 @@ model Persona {
   notificacionesEpi           NotificacionEpidemiologica[]
   consentimientosProc         ConsentimientoProcedimiento[]
   padronLegado                PadronLegado?
+  foto                        FotoPersona?
   notasEnfermeria             NotaEnfermeria[]
   planesCuidados              PlanCuidados[]
   balancesHidricos            BalanceHidrico[]
@@ -455,6 +458,19 @@ model Persona {
   @@unique([tipoDocumento, numeroDocumento, complemento])
   @@index([primerApellido, nombres])
   @@map("personas")
+}
+
+model FotoPersona {
+  personaId      Int      @id @map("fot_persona_id")
+  /// image/jpeg | image/png | image/webp, verificado por los bytes y no por lo que declare el cliente.
+  mime           String   @map("fot_mime")
+  datos          Bytes    @map("fot_datos")
+  actualizadoEn  DateTime @updatedAt @map("fot_actualizado_en")
+  actualizadoPor Int?     @map("fot_actualizado_por")
+
+  persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@map("personas_fotos")
 }
 
 /// Conserva el origen y el resultado de procesar cada fila del padrón legado.
@@ -2261,6 +2277,7 @@ model LoteAlmacen {
   proveedor    Proveedor?          @relation(fields: [proveedorId], references: [id])
   movimientos  MovimientoAlmacen[]
   bajasDetalle BajaDetalle[]
+  inventariosFisicosDetalle InventarioFisicoDetalle[]
 
   @@unique([almacenId, medicamentoId, lote], map: "lotes_almacen_alm_med_lote_key")
   @@index([almacenId, medicamentoId, fechaVencimiento], map: "lotes_almacen_alm_med_venc_idx")
@@ -2906,4 +2923,41 @@ model AsignacionTurnoEnfermeria {
   @@unique([usuarioId, fecha, turno])
   @@index([fecha, turno])
   @@map("enfermeria_asignaciones_turno")
+}
+
+model InventarioFisicoCabecera {
+  id            Int       @id @default(autoincrement()) @map("ifc_id")
+  codigo        String    @unique @map("ifc_codigo")
+  fecha         DateTime  @default(now()) @map("ifc_fecha")
+  almacenId     Int       @map("ifc_almacen_id")
+  estado        String    @default("abierto") @map("ifc_estado")
+  ciego         Boolean   @default(false) @map("ifc_ciego")
+  observaciones String    @default("") @map("ifc_observaciones")
+  usuario       String    @default("") @map("ifc_usuario")
+  cerradoEn     DateTime? @map("ifc_cerrado_en")
+  cerradoPor    String    @default("") @map("ifc_cerrado_por")
+
+  almacen  Almacen                    @relation(fields: [almacenId], references: [id])
+  detalles InventarioFisicoDetalle[]
+
+  @@index([almacenId, estado])
+  @@map("inventarios_fisicos_cabecera")
+}
+
+model InventarioFisicoDetalle {
+  id               Int     @id @default(autoincrement()) @map("ifd_id")
+  cabeceraId       Int     @map("ifd_cabecera_id")
+  loteId           Int     @map("ifd_lote_id")
+  medicamentoId    Int     @map("ifd_medicamento_id")
+  existenciaSistema Int    @map("ifd_existencia_sistema")
+  existenciaContada Int?   @map("ifd_existencia_contada")
+  costoUnitario    Decimal @default(0) @map("ifd_costo_unitario") @db.Decimal(12, 2)
+  observaciones    String  @default("") @map("ifd_observaciones")
+
+  cabecera    InventarioFisicoCabecera @relation(fields: [cabeceraId], references: [id], onDelete: Cascade)
+  lote        LoteAlmacen              @relation(fields: [loteId], references: [id])
+  medicamento Medicamento              @relation(fields: [medicamentoId], references: [id])
+
+  @@unique([cabeceraId, loteId], map: "inv_fisico_det_cab_lote_key")
+  @@map("inventarios_fisicos_detalle")
 }

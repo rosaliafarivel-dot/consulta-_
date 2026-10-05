@@ -1,6 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
-const { MOTIVOS_RECHAZO } = require('../../utils/padron-legado');
+const { MOTIVOS_RECHAZO, parsearTelefono } = require('../../utils/padron-legado');
 
 const LIMITE_MAXIMO = 100;
 const MOTIVOS = Object.values(MOTIVOS_RECHAZO);
@@ -95,16 +95,23 @@ async function listarRechazadas({ motivo, q, page = 1, limit = 25 } = {}) {
   return { total, page: pagina, limit: tomar, items: filas.map(mapRechazada) };
 }
 
-/** Rastro legado de una persona ya importada (matrícula anterior, tipo y estado). */
+/**
+ * Rastro legado de una persona ya importada: matrícula anterior, tipo y estado, y
+ * el teléfono de contacto de emergencia (`numref` del sistema anterior), que
+ * `personas` no modela y el carnet imprime. Solo se devuelve si es un teléfono
+ * válido; lo demás (`N/A`, basura) es "sin contacto".
+ */
 async function dePersona(personaId) {
   const fila = await prisma.padronLegado.findUnique({ where: { personaId: Number(personaId) } });
   if (!fila) throw new ApiError(404, 'sin_rastro_legado', 'La persona no proviene del padrón legado');
+  const { telefono, telefonoMovil } = parsearTelefono(fila.datos?.numref);
   return {
     legadoId: fila.legadoId,
     matriculaLegada: fila.matriculaLegada,
     tipoAfiliado: fila.tipoAfiliado,
     estadoLegado: fila.estadoLegado,
     importadoEn: fila.importadoEn,
+    telefonoEmergencia: telefonoMovil ?? telefono ?? null,
   };
 }
 

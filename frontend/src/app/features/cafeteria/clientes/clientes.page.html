@@ -16,7 +16,7 @@
       <ion-input type="email" [(ngModel)]="form.cli_email" placeholder="Correo"></ion-input>
     </div>
     <div class="acciones">
-      <ion-button color="success" [disabled]="guardando" (click)="guardar()">Registrar cliente</ion-button>
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()">{{ editandoId ? 'Guardar cambios' : 'Registrar cliente' }}</ion-button>
       <ion-button fill="outline" (click)="formVisible = false">Cancelar</ion-button>
     </div>
   </ng-container>
@@ -26,13 +26,14 @@
     <app-empty-state *ngIf="clientes.length === 0" icono="people-outline" titulo="Sin clientes" subtitulo="Prueba con otra búsqueda o registra uno nuevo"></app-empty-state>
     <div class="tabla-wrap" *ngIf="clientes.length > 0">
       <table class="tabla">
-        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Correo</th><th class="num">Puntos</th></tr></thead>
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Correo</th><th class="num">Puntos</th><th></th></tr></thead>
         <tbody>
           <tr *ngFor="let c of clientes">
             <td><strong>{{ c.cli_nombre }} {{ c.cli_apellido }}</strong></td>
             <td>{{ c.cli_telefono || '—' }}</td>
             <td>{{ c.cli_email || '—' }}</td>
             <td class="num"><app-status-chip tono="info" [texto]="c.cli_puntos + ' pts'"></app-status-chip></td>
+            <td><ion-button size="small" fill="clear" (click)="editar(c)">Editar</ion-button></td>
           </tr>
         </tbody>
       </table>

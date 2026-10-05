@@ -617,3 +617,32 @@ ion-progress-bar {
   p  { margin: 0; font-size: 14px; text-transform: capitalize; font-weight: 500; color: var(--app-text-2); }
   .ec-sub { font-size: 12px; margin-top: 8px; font-weight: 400; color: var(--app-text-3); }
 }
+
+// ─── Tema oscuro · hover de tablas y filas ──────────────────────────────────
+//  Al pasar el cursor, la fila se aclara un poco (--fila-hover) en vez de
+//  volverse blanca. Solo aplica con .ion-palette-dark; el tema claro no cambia.
+//  !important: los estilos de cada página llevan atributos de encapsulación
+//  de Angular y ganarían por especificidad.
+.ion-palette-dark {
+  table tbody tr:hover,
+  table tbody tr:hover > td,
+  table tbody tr:hover > th,
+  tr.fila-click:hover,
+  tr.fila-click:hover > td,
+  .fila-clickeable:hover,
+  .fila-click:hover,
+  .dt__row--clicable:hover .dt__td {
+    background: var(--fila-hover) !important;
+    background-color: var(--fila-hover) !important;
+  }
+
+  @media (min-width: 1024px) {
+    ion-item[button]:hover,
+    .tarjeta[data-clickable]:hover,
+    .card-item:hover {
+      --background: var(--fila-hover);
+      --background-hover: var(--fila-hover);
+      background: var(--fila-hover);
+    }
+  }
+}

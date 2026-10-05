@@ -22,7 +22,7 @@
     </div>
     <div class="filtros-fila"><ion-item lines="none"><ion-checkbox [(ngModel)]="form.prm_solo_clientes_frecuentes" labelPlacement="end">Solo para clientes frecuentes</ion-checkbox></ion-item></div>
     <div class="acciones">
-      <ion-button color="success" [disabled]="guardando" (click)="guardar()">Crear promoción</ion-button>
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()">{{ editandoId ? 'Guardar cambios' : 'Crear promoción' }}</ion-button>
       <ion-button fill="outline" (click)="formVisible = false">Cancelar</ion-button>
     </div>
   </ng-container>
@@ -45,7 +45,10 @@
             </td>
             <td>{{ p.prm_fecha_inicio | date:'dd/MM/yy' }} – {{ p.prm_fecha_fin | date:'dd/MM/yy' }}</td>
             <td><app-status-chip [tono]="estado(p).tono" [texto]="estado(p).texto"></app-status-chip></td>
-            <td><ion-button size="small" fill="clear" [color]="p.prm_activo ? 'danger' : 'success'" (click)="alternar(p)">{{ p.prm_activo ? 'Desactivar' : 'Activar' }}</ion-button></td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="editar(p)">Editar</ion-button>
+              <ion-button size="small" fill="clear" [color]="p.prm_activo ? 'danger' : 'success'" (click)="alternar(p)">{{ p.prm_activo ? 'Desactivar' : 'Activar' }}</ion-button>
+            </td>
           </tr>
         </tbody>
       </table>

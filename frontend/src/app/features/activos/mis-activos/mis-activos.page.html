@@ -15,7 +15,7 @@
       subtitulo="Pida al encargado de activos que enlace su usuario en Custodios.">
     </app-empty-state>
     <app-section-card *ngIf="!cargando && custodio" [titulo]="custodio.nombreCompleto + ' — ' + total + ' activos'">
-      <app-data-table [columnas]="columnas" [filas]="filas" mensajeVacio="No tiene activos a su cargo"></app-data-table>
+      <app-data-table [columnas]="columnas" [filas]="filas" [buscable]="true" placeholderBusqueda="Buscar entre mis activos…" [porPagina]="50" mensajeVacio="No tiene activos a su cargo"></app-data-table>
     </app-section-card>
   </div>
 </ion-content>

@@ -43,6 +43,19 @@ export class CafeteriaService {
     return this.get('/articulos', { inactivos: incluirInactivos ? '1' : undefined });
   }
   crearArticulo(datos: Partial<CafArticulo>): Observable<CafArticulo> { return this.post('/articulos', datos); }
+
+  // Imagen: viaja como multipart y se descarga como blob porque la API exige JWT (un <img src> directo no lo envía).
+  subirImagen(id: number, archivo: File): Observable<CafArticulo> {
+    const datos = new FormData();
+    datos.append('imagen', archivo);
+    return this.http.post<Envoltorio<CafArticulo>>(`${this.api}/articulos/${id}/imagen`, datos).pipe(map(r => r.data));
+  }
+  quitarImagen(id: number): Observable<CafArticulo> {
+    return this.http.delete<Envoltorio<CafArticulo>>(`${this.api}/articulos/${id}/imagen`).pipe(map(r => r.data));
+  }
+  obtenerImagen(id: number): Observable<Blob> {
+    return this.http.get(`${this.api}/articulos/${id}/imagen`, { responseType: 'blob' });
+  }
   actualizarArticulo(id: number, datos: Partial<CafArticulo>): Observable<CafArticulo> { return this.put(`/articulos/${id}`, datos); }
 
   // ── Inventario ────────────────────────────────────────────────
@@ -55,6 +68,7 @@ export class CafeteriaService {
   // ── Clientes ──────────────────────────────────────────────────
   buscarClientes(termino: string): Observable<CafCliente[]> { return this.get('/clientes', { q: termino }); }
   crearCliente(datos: Partial<CafCliente>): Observable<CafCliente> { return this.post('/clientes', datos); }
+  actualizarCliente(id: number, datos: Partial<CafCliente>): Observable<CafCliente> { return this.put(`/clientes/${id}`, datos); }
 
   // ── Caja ──────────────────────────────────────────────────────
   turnoActivo(): Observable<CafCaja | null> { return this.get('/caja/turno-activo'); }
@@ -68,6 +82,7 @@ export class CafeteriaService {
   // ── Promociones ───────────────────────────────────────────────
   listarPromociones(): Observable<CafPromocion[]> { return this.get('/promociones'); }
   crearPromocion(datos: Partial<CafPromocion>): Observable<CafPromocion> { return this.post('/promociones', datos); }
+  editarPromocion(id: number, datos: Partial<CafPromocion>): Observable<CafPromocion> { return this.put(`/promociones/${id}`, datos); }
   alternarPromocion(id: number, activo: boolean): Observable<CafPromocion> { return this.patch(`/promociones/${id}`, { prm_activo: activo }); }
   promocionesAplicables(articuloIds: number[], subtotal: number, hayCliente: boolean): Observable<CafPromocionAplicable[]> {
     return this.post('/promociones/aplicables', { articuloIds, subtotal, hayCliente });

@@ -21,6 +21,8 @@ import { FormFieldComponent } from './components/form-field/form-field.component
 import { PageScaffoldComponent } from './components/page-scaffold/page-scaffold.component';
 import { MasterDetailComponent } from './components/master-detail/master-detail.component';
 import { DataTableComponent } from './components/data-table/data-table.component';
+import { SelectBuscableComponent } from './components/select-buscable/select-buscable.component';
+import { PaginadorComponent } from './components/paginador/paginador.component';
 import { MaskDirective } from './directives/mask.directive';
 import { AdmisionFormComponent } from './components/admision-form/admision-form.component';
 import { CamaSelectorComponent } from './components/cama-selector/cama-selector.component';
@@ -48,6 +50,8 @@ const LIBRERIA = [
   PageScaffoldComponent,
   MasterDetailComponent,
   DataTableComponent,
+  SelectBuscableComponent,
+  PaginadorComponent,
   MaskDirective,
   AdmisionFormComponent,
   CamaSelectorComponent,

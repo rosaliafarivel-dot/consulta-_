@@ -4,6 +4,7 @@ import { LoadingController, AlertController } from '@ionic/angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
 import { Establecimiento } from '../../../core/models/medico.model';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: false,
@@ -12,6 +13,7 @@ import { Establecimiento } from '../../../core/models/medico.model';
   styleUrls: ['./login.page.scss']
 })
 export class LoginPage implements OnInit {
+  readonly esProduccion = environment.production;
   usuario = '';
   contrasena = '';
   mostrarContrasena = false;

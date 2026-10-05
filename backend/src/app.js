@@ -64,6 +64,7 @@ const epidemiologiaRoutes = require('./modules/epidemiologia/epidemiologia.route
 const consentimientosProcedimientoRoutes = require('./modules/consentimientos-procedimiento/consentimientos-procedimiento.routes');
 const enfermeriaRoutes = require('./modules/enfermeria/enfermeria.routes');
 const bajasAlmacenRoutes = require('./modules/almacenes/bajas.routes');
+const inventarioFisicoRoutes = require('./modules/almacenes/inventario-fisico.routes');
 const farmadocRoutes = require('./modules/farmadoc/farmadoc.routes');
 const activosRoutes = require('./modules/activos/activos.routes');
 const cafeteriaRoutes = require('./modules/cafeteria/cafeteria.routes');
@@ -145,6 +146,7 @@ app.use('/api/epidemiologia', epidemiologiaRoutes);
 app.use('/api/consentimientos-procedimiento', consentimientosProcedimientoRoutes);
 app.use('/api/enfermeria', enfermeriaRoutes);
 app.use('/api/almacenes/bajas', bajasAlmacenRoutes);
+app.use('/api/almacenes/inventarios', inventarioFisicoRoutes);
 app.use('/api/farmadoc', farmadocRoutes);
 app.use('/api/activos', activosRoutes);
 app.use('/api/cafeteria', cafeteriaRoutes);

@@ -29,6 +29,21 @@
         <ion-input *ngIf="!artEditandoId" type="number" min="0" [(ngModel)]="artForm.art_stock" placeholder="Stock inicial"></ion-input>
         <ion-input [(ngModel)]="artForm.art_descripcion" placeholder="Descripción"></ion-input>
       </div>
+      <div class="imagen-campo">
+        <div class="miniatura">
+          <img *ngIf="vistaPrevia" [src]="vistaPrevia" alt="Vista previa" />
+          <app-caf-imagen *ngIf="!vistaPrevia && !quitarImagenAlGuardar && articuloEditado" [articuloId]="articuloEditado.art_id" [archivo]="articuloEditado.art_imagen"></app-caf-imagen>
+          <ion-icon *ngIf="!vistaPrevia && (quitarImagenAlGuardar || !articuloEditado)" name="image-outline" class="vacio"></ion-icon>
+        </div>
+        <div class="imagen-acciones">
+          <label class="boton-archivo">
+            Elegir imagen
+            <input type="file" accept="image/jpeg,image/png,image/webp" (change)="alElegirImagen($event)" hidden />
+          </label>
+          <ion-button size="small" fill="clear" color="danger" *ngIf="vistaPrevia || (articuloEditado?.art_imagen && !quitarImagenAlGuardar)" (click)="quitarImagen()">Quitar</ion-button>
+          <small class="sec">JPG, PNG o WebP · máx. 2 MB</small>
+        </div>
+      </div>
       <div class="aviso" *ngIf="artEditandoId">El stock se modifica desde Inventario, para que quede registrado en el kardex.</div>
       <div class="acciones">
         <ion-button color="success" (click)="guardarArticulo()">{{ artEditandoId ? 'Guardar cambios' : 'Crear artículo' }}</ion-button>
@@ -43,7 +58,12 @@
           <thead><tr><th>Artículo</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th></th></tr></thead>
           <tbody>
             <tr *ngFor="let a of articulosFiltrados">
-              <td><strong>{{ a.art_nombre }}</strong><div class="sec" *ngIf="a.art_descripcion">{{ a.art_descripcion }}</div></td>
+              <td>
+                <div class="celda-articulo">
+                  <span class="mini"><app-caf-imagen [articuloId]="a.art_id" [archivo]="a.art_imagen"></app-caf-imagen></span>
+                  <span><strong>{{ a.art_nombre }}</strong><div class="sec" *ngIf="a.art_descripcion">{{ a.art_descripcion }}</div></span>
+                </div>
+              </td>
               <td>{{ nombreCategoria(a.art_categoria_id) }}</td>
               <td class="num">Bs {{ a.art_precio }}</td>
               <td class="num">{{ a.art_stock }}</td>

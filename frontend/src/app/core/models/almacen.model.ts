@@ -225,3 +225,49 @@ export interface FilaReposicion extends StockMinimo {
   origen_sugerido: { id: number; nombre: string; disponible: number } | null;
   cantidad_transferible: number;
 }
+
+export type EstadoInventario = 'abierto' | 'cerrado' | 'anulado';
+
+export interface ResumenInventario {
+  lineas: number;
+  contadas: number;
+  sin_contar: number;
+  con_diferencia: number | null;
+  faltante_unidades: number | null;
+  sobrante_unidades: number | null;
+  valor_faltante: number | null;
+  valor_sobrante: number | null;
+}
+
+export interface InventarioFisicoCabecera {
+  ifc_id: number;
+  ifc_codigo: string;
+  ifc_fecha: string;
+  ifc_almacen_id: number;
+  almacen: string | null;
+  ifc_estado: EstadoInventario;
+  ifc_ciego: boolean;
+  ifc_observaciones: string;
+  ifc_usuario: string;
+  ifc_cerrado_en: string | null;
+  ifc_cerrado_por: string;
+  resumen: ResumenInventario;
+}
+
+export interface InventarioFisicoDetalle {
+  ifd_id: number;
+  ifd_lote_id: number;
+  ifd_medicamento_id: number;
+  medicamento: string;
+  medicamento_codigo: string;
+  lote: string;
+  vencimiento: string;
+  rack: string;
+  ifd_existencia_sistema: number | null;
+  ifd_existencia_contada: number | null;
+  diferencia: number | null;
+  valor_diferencia: number | null;
+  ifd_observaciones: string;
+}
+
+export interface InventarioFisico extends InventarioFisicoCabecera { detalles: InventarioFisicoDetalle[]; }

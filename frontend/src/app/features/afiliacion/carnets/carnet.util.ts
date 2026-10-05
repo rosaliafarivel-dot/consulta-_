@@ -1,16 +1,15 @@
 import qrcode from 'qrcode-generator';
 import { Afiliacion, Paciente } from '../../../core/models/persona.model';
 import { ETIQUETA_PARENTESCO } from '../estados-afiliacion';
-import { FIRMANTES, REGIONAL_POR_DEFECTO, VIGENCIA_ANIOS } from './carnet.config';
+import {
+  CampoQr, FIRMANTES, QR_CAMPOS, QR_CONTENIDO, QR_CORRECCION, REGIONAL_POR_DEFECTO, VIGENCIA_ANIOS,
+} from './carnet.config';
 
 /**
- * Carnet de afiliado de 86 × 54 mm (frente y reverso).
+ * Datos del carnet de afiliado (86 × 54 mm, frente y reverso).
  *
- * Todo lo de este archivo es puro —sin Angular ni DOM— para poder probarlo y
- * para que la vista previa y la impresión salgan del MISMO documento HTML: el
- * carnet se arma una vez (`htmlCarnet`) y se muestra en un iframe, que también
- * es lo que se imprime. Así el `@page` de 86 × 54 mm no pelea con el resto de
- * la aplicación Ionic.
+ * Todo lo de este archivo es puro —sin Angular ni DOM—: arma QUÉ se imprime.
+ * El dibujo del PDF está en `carnet-pdf.ts`.
  */
 
 export interface DatosCarnet {
@@ -25,21 +24,24 @@ export interface DatosCarnet {
   empresa: string | null;
   numeroPatronal: string | null;
   direccion: string | null;
-  /** Sólo en el carnet de beneficiario. */
+  /** Contacto de emergencia (el `numref` del padrón anterior). Si no hay, la línea no se imprime. */
+  telefonoEmergencia: string | null;
+  /** Solo en el carnet de beneficiario. */
   titularNombre: string | null;
   emitido: string;
   valido: string;
   /** Lo que codifica el QR; null si la persona no tiene matrícula ni documento. */
   qrTexto: string | null;
-  /** Reservado: foto de la persona (data URL o ruta). Sin foto, el marco queda en blanco. */
-  fotoUrl: string | null;
+  /** Lo que se rotula bajo el QR: lo mismo que un humano usaría para buscar a la persona. */
+  qrEtiqueta: string | null;
+  /** Foto como data URL (JPEG o PNG); null deja en blanco el marco del fondo. */
+  fotoDataUrl: string | null;
 }
 
-export interface RecursosCarnet {
-  /** URLs absolutas: el documento del iframe no hereda la base de la aplicación. */
-  frente: string;
-  reverso: string;
-  fuentes: { regular: string; light: string; semibold: string; bold: string };
+/** Datos que no vienen de la persona y se resuelven aparte (rastro legado, foto). */
+export interface ComplementosCarnet {
+  telefonoEmergencia?: string | null;
+  fotoDataUrl?: string | null;
 }
 
 // ── Datos ────────────────────────────────────────────────────────────
@@ -71,181 +73,117 @@ export function nombreParaCarnet(p: Pick<Paciente, 'nombres' | 'primerApellido' 
   return [p.nombres, p.primerApellido, p.segundoApellido].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Lo que lleva el QR. Es un identificador, no un dato personal: la matrícula, o
- * el documento si aún no tiene. Quien lo lee lo pega en el buscador de personas,
- * que busca por ambos. No hay un portal público de verificación.
- */
-export function textoQr(p: Pick<Paciente, 'matricula' | 'numeroDocumento' | 'complemento'>): string | null {
+/** Identificador corto de la persona: la matrícula, o el documento si aún no tiene. */
+export function identificador(p: Pick<Paciente, 'matricula' | 'numeroDocumento' | 'complemento'>): string | null {
   if (p.matricula) return p.matricula;
   if (p.numeroDocumento) return p.complemento ? `${p.numeroDocumento}-${p.complemento}` : p.numeroDocumento;
   return null;
 }
 
-const comunes = (p: Paciente, afiliacion: Afiliacion | null, empleador: string | null, hoy: Date) => ({
-  nombreCompleto: nombreParaCarnet(p),
-  matricula: p.matricula ?? null,
-  documento: formatearDocumento(p),
-  regional: afiliacion?.regional?.trim() || REGIONAL_POR_DEFECTO,
-  grupoSanguineo: p.grupoSanguineo ?? null,
-  empresa: empleador,
-  numeroPatronal: afiliacion?.numeroPatronal ?? null,
-  direccion: p.direccion?.trim() || null,
-  emitido: fechaCarnet(hoy),
-  valido: fechaCarnet(sumarAnios(hoy, VIGENCIA_ANIOS)),
-  qrTexto: textoQr(p),
-  fotoUrl: null,
-});
+/**
+ * Contenido del QR según `QR_CONTENIDO`. En modo 'completo' va una línea por cada campo de
+ * `QR_CAMPOS` (como el sistema anterior); las líneas sin dato se omiten en vez de imprimir "null".
+ */
+export function contenidoQr(
+  d: Omit<DatosCarnet, 'qrTexto' | 'qrEtiqueta'>, telefono: string | null,
+  modo = QR_CONTENIDO, campos: ReadonlyArray<CampoQr> = QR_CAMPOS,
+): string | null {
+  if (!(d.matricula ?? d.documento)) return null;
+  if (modo === 'matricula') return d.matricula ?? d.documento;
 
-export function datosCarnetTitular(p: Paciente, afiliacion: Afiliacion | null, hoy = new Date()): DatosCarnet {
-  return {
-    tipo: 'asegurado',
-    rotulo: 'TITULAR',
-    titularNombre: null,
-    ...comunes(p, afiliacion, p.empleador?.razonSocial ?? afiliacion?.empleador?.razonSocial ?? null, hoy),
+  const lineas: Record<CampoQr, [string, string | null]> = {
+    nombre: ['Nombre', d.nombreCompleto],
+    matricula: ['Matrícula', d.matricula],
+    documento: ['C.I.', d.documento],
+    regional: ['Regional', d.regional],
+    sangre: ['T. de sangre', d.grupoSanguineo],
+    direccion: ['Dirección', d.direccion],
+    telefono: ['Contacto', telefono],
   };
+  return campos.map(c => lineas[c]).filter(([, v]) => !!v).map(([k, v]) => `${k}: ${v}`).join('\n');
+}
+
+/** Teléfono propio de la persona (celular antes que fijo). */
+const telefonoDe = (p: Pick<Paciente, 'telefono' | 'telefonoMovil'>): string | null => p.telefonoMovil || p.telefono || null;
+
+function armar(
+  base: Pick<DatosCarnet, 'tipo' | 'rotulo' | 'titularNombre'>,
+  p: Paciente, afiliacion: Afiliacion | null, empleador: string | null, hoy: Date, c: ComplementosCarnet,
+): DatosCarnet {
+  const sinQr = {
+    ...base,
+    nombreCompleto: nombreParaCarnet(p),
+    matricula: p.matricula ?? null,
+    documento: formatearDocumento(p),
+    regional: afiliacion?.regional?.trim() || REGIONAL_POR_DEFECTO,
+    grupoSanguineo: p.grupoSanguineo ?? null,
+    empresa: empleador,
+    numeroPatronal: afiliacion?.numeroPatronal ?? null,
+    direccion: p.direccion?.trim() || null,
+    telefonoEmergencia: c.telefonoEmergencia ?? null,
+    emitido: fechaCarnet(hoy),
+    valido: fechaCarnet(sumarAnios(hoy, VIGENCIA_ANIOS)),
+    fotoDataUrl: c.fotoDataUrl ?? null,
+  };
+  return { ...sinQr, qrTexto: contenidoQr(sinQr, telefonoDe(p)), qrEtiqueta: identificador(p) };
+}
+
+export function datosCarnetTitular(
+  p: Paciente, afiliacion: Afiliacion | null, hoy = new Date(), complementos: ComplementosCarnet = {},
+): DatosCarnet {
+  const empleador = p.empleador?.razonSocial ?? afiliacion?.empleador?.razonSocial ?? null;
+  return armar({ tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null }, p, afiliacion, empleador, hoy, complementos);
 }
 
 /** El beneficiario no tiene empleador ni número patronal propios: son los del titular. */
 export function datosCarnetBeneficiario(
-  b: Paciente, titular: Paciente, afiliacionTitular: Afiliacion | null, hoy = new Date(),
+  b: Paciente, titular: Paciente, afiliacionTitular: Afiliacion | null, hoy = new Date(), complementos: ComplementosCarnet = {},
 ): DatosCarnet {
   const parentesco = b.parentesco ? (ETIQUETA_PARENTESCO[b.parentesco] ?? b.parentesco) : 'Beneficiario';
-  return {
-    tipo: 'beneficiario',
-    rotulo: parentesco.toUpperCase(),
-    titularNombre: nombreParaCarnet(titular),
-    ...comunes(b, afiliacionTitular, titular.empleador?.razonSocial ?? afiliacionTitular?.empleador?.razonSocial ?? null, hoy),
-  };
+  const empleador = titular.empleador?.razonSocial ?? afiliacionTitular?.empleador?.razonSocial ?? null;
+  return armar(
+    { tipo: 'beneficiario', rotulo: parentesco.toUpperCase(), titularNombre: nombreParaCarnet(titular) },
+    b, afiliacionTitular, empleador, hoy, complementos,
+  );
 }
 
 // ── QR ───────────────────────────────────────────────────────────────
 
-/** SVG escalable del QR (nivel de corrección M), sin depender del tamaño de celda. */
-export function svgQr(texto: string): string {
-  const qr = qrcode(0, 'M');
-  qr.addData(texto);
-  qr.make();
-  const n = qr.getModuleCount();
-  let trazo = '';
-  for (let f = 0; f < n; f += 1) {
-    for (let c = 0; c < n; c += 1) {
-      if (qr.isDark(f, c)) trazo += `M${c},${f}h1v1h-1z`;
-    }
+/**
+ * Matriz de módulos del QR (true = oscuro). El tamaño de versión lo elige la
+ * librería según el contenido. El texto se codifica en UTF-8 para que las tildes
+ * de "Matrícula" o "Dirección" lleguen bien al lector.
+ */
+export function matrizQr(texto: string, correccion: 'L' | 'M' = QR_CORRECCION): boolean[][] {
+  // La librería codifica en ISO-8859-1 por defecto y es un ajuste GLOBAL: se pone UTF-8 solo durante
+  // esta llamada (síncrona) y se restaura, para no alterar los otros QR de la aplicación.
+  const anterior = qrcode.stringToBytes;
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  try {
+    const qr = qrcode(0, correccion);
+    qr.addData(texto, 'Byte');
+    qr.make();
+    const n = qr.getModuleCount();
+    return Array.from({ length: n }, (_, f) => Array.from({ length: n }, (_, c) => qr.isDark(f, c)));
+  } finally {
+    qrcode.stringToBytes = anterior;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges">`
-    + `<path d="${trazo}" fill="#000"/></svg>`;
 }
 
-// ── Documento HTML ───────────────────────────────────────────────────
-
-export function escaparHtml(valor: string | null | undefined): string {
-  return String(valor ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+/** Tramos horizontales contiguos de módulos oscuros: menos rectángulos y sin costuras entre vecinos. */
+export function tramosQr(matriz: boolean[][]): { fila: number; col: number; largo: number }[] {
+  const tramos: { fila: number; col: number; largo: number }[] = [];
+  matriz.forEach((fila, f) => {
+    let inicio = -1;
+    fila.forEach((oscuro, c) => {
+      if (oscuro && inicio < 0) inicio = c;
+      if ((!oscuro || c === fila.length - 1) && inicio >= 0) {
+        tramos.push({ fila: f, col: inicio, largo: (oscuro ? c + 1 : c) - inicio });
+        inicio = -1;
+      }
+    });
+  });
+  return tramos;
 }
 
-const CSS = (r: RecursosCarnet): string => `
-@font-face { font-family: 'Saira'; font-weight: 400; src: url('${r.fuentes.regular}') format('truetype'); }
-@font-face { font-family: 'Saira'; font-weight: 300; src: url('${r.fuentes.light}') format('truetype'); }
-@font-face { font-family: 'Saira'; font-weight: 600; src: url('${r.fuentes.semibold}') format('truetype'); }
-@font-face { font-family: 'Saira'; font-weight: 700; src: url('${r.fuentes.bold}') format('truetype'); }
-
-@page { size: 86mm 54mm; margin: 0; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { background: #fff; }
-body { font-family: 'Saira', 'Arial Narrow', sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-.hoja { position: relative; width: 86mm; height: 54mm; overflow: hidden; background-size: 100% 100%; background-repeat: no-repeat; break-after: page; page-break-after: always; }
-.hoja:last-child { break-after: auto; page-break-after: auto; }
-.frente { background-image: url('${r.frente}'); }
-.reverso { background-image: url('${r.reverso}'); }
-.abs { position: absolute; }
-
-.titulo { left: 3%; top: 5.2%; font-weight: 700; font-size: 15pt; line-height: 1; color: #2a3a63; letter-spacing: .1mm; white-space: nowrap; }
-.rotulo { left: 3%; top: 17%; font-weight: 600; font-size: 10.5pt; line-height: 1; color: #2a3a63; }
-
-.datos { left: 3%; top: 28%; width: 66%; }
-.fila { display: flex; align-items: baseline; gap: 3mm; min-height: 4.1mm; white-space: nowrap; }
-.par { display: flex; align-items: baseline; gap: 1mm; min-width: 0; }
-.par.crece { flex: 1; }
-.et { font-weight: 600; font-size: 7.5pt; color: #2a3a63; }
-.et.rojo { color: #961515; }
-.val { font-weight: 400; font-size: 7.5pt; overflow: hidden; text-overflow: ellipsis; }
-.val.chico { font-size: 6.3pt; white-space: normal; line-height: 1.05; }
-.val.sin { color: #888; }
-
-.foto { left: 72.9%; top: 38.9%; width: 21.6%; height: 32.3%; border-radius: 3mm; overflow: hidden; }
-.foto img { width: 100%; height: 100%; object-fit: cover; }
-
-.r-nombre { left: 25%; top: 51.5%; width: 72%; }
-.r-nombre .et { font-size: 9pt; }
-.r-nombre .val { font-size: 10pt; font-weight: 700; }
-.r-linea { display: flex; align-items: baseline; gap: 1.5mm; white-space: nowrap; margin-bottom: 1.2mm; }
-.r-linea .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.firma { width: 30%; text-align: center; top: 38.5%; }
-.firma .n { font-weight: 400; font-size: 7.5pt; line-height: 1.1; }
-.firma .c { font-weight: 600; font-size: 7pt; color: #2a3a63; line-height: 1.1; }
-.qr { left: 3%; top: 50%; width: 17mm; height: 17mm; background: #fff; padding: 1mm; border-radius: 1.2mm; }
-.qr svg { display: block; width: 100%; height: 100%; }
-.qr-mat { left: 3%; top: 82%; width: 17mm; text-align: center; font-weight: 600; font-size: 6.5pt; line-height: 1; color: #2a3a63; }
-
-@media screen {
-  html, body { background: #e6e9ee; }
-  body { padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
-  .hoja { zoom: 1.7; box-shadow: 0 2px 10px rgba(0,0,0,.28); border-radius: 2mm; }
-}
-@media screen and (max-width: 620px) { .hoja { zoom: 1.05; } body { padding: 8px; } }
-@media print {
-  html, body { width: 86mm; }
-}`;
-
-const fila = (contenido: string): string => `<div class="fila">${contenido}</div>`;
-const par = (etiqueta: string, valor: string | null, opciones: { rojo?: boolean; chico?: boolean; crece?: boolean } = {}): string =>
-  `<span class="par${opciones.crece ? ' crece' : ''}"><span class="et${opciones.rojo ? ' rojo' : ''}">${escaparHtml(etiqueta)}</span>`
-  + (valor
-    ? `<span class="val${opciones.chico ? ' chico' : ''}">${escaparHtml(valor)}</span>`
-    : '<span class="val sin">—</span>')
-  + '</span>';
-
-/** Documento completo (frente + reverso) listo para iframe o impresión. */
-export function htmlCarnet(d: DatosCarnet, recursos: RecursosCarnet): string {
-  const titulo = d.tipo === 'asegurado' ? 'CARNET DE ASEGURADO' : 'CARNET DE BENEFICIARIO';
-
-  const frente = `
-<section class="hoja frente">
-  <div class="abs titulo">${titulo}</div>
-  <div class="abs rotulo">${escaparHtml(d.rotulo)}</div>
-  <div class="abs datos">
-    ${fila(par('Nombre:', d.nombreCompleto, { crece: true }))}
-    ${fila(par('Matrícula:', d.matricula) + par('C.I.:', d.documento, { crece: true }))}
-    ${fila(par('Regional:', d.regional) + par('T. de sangre:', d.grupoSanguineo, { rojo: true }))}
-    ${fila(par('Empresa:', d.empresa, { crece: true }))}
-    ${fila(par('Nº patronal:', d.numeroPatronal, { crece: true }))}
-    ${fila(par('Dirección:', d.direccion, { chico: true, crece: true }))}
-    ${fila(par('Emitido:', d.emitido) + par('Válido:', d.valido))}
-  </div>
-  <div class="abs foto">${d.fotoUrl ? `<img src="${escaparHtml(d.fotoUrl)}" alt="">` : ''}</div>
-</section>`;
-
-  const firmas = FIRMANTES.map((f, i) => `
-  <div class="abs firma" style="left:${i === 0 ? 33 : 63}%">
-    <div class="n">${escaparHtml(f.nombre)}</div>
-    <div class="c">${escaparHtml(f.cargo)}</div>
-  </div>`).join('');
-
-  const reverso = `
-<section class="hoja reverso">
-  <div class="abs r-nombre">
-    <div class="r-linea"><span class="et">${d.tipo === 'asegurado' ? 'Nombre del titular:' : 'Beneficiario:'}</span><span class="val">${escaparHtml(d.nombreCompleto)}</span></div>
-    ${d.titularNombre ? `<div class="r-linea"><span class="et">Titular:</span><span class="val">${escaparHtml(d.titularNombre)}</span></div>` : ''}
-  </div>
-  ${firmas}
-  ${d.qrTexto ? `<div class="abs qr">${svgQr(d.qrTexto)}</div><div class="abs qr-mat">${escaparHtml(d.qrTexto)}</div>` : ''}
-</section>`;
-
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carnet</title><style>${CSS(recursos)}</style></head><body>${frente}${reverso}</body></html>`;
-}
+export { FIRMANTES };

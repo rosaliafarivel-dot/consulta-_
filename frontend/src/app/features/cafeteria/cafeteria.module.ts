@@ -11,6 +11,7 @@ import { ClientesCafPage } from './clientes/clientes.page';
 import { PromocionesCafPage } from './promociones/promociones.page';
 import { ReportesCafPage } from './reportes/reportes.page';
 import { NotificacionesCafComponent } from './notificaciones/notificaciones.component';
+import { CafImagenComponent } from './imagen/imagen.component';
 
 // Cada ruta coincide con un menú de cafeteria-navegacion.json (2501–2508).
 // El acceso por rol lo controla el menú (menu_rol) y, en definitiva, la API (requireRole).
@@ -36,7 +37,7 @@ const routes: Routes = [
 @NgModule({
   declarations: [
     CafeteriaPage, VentasCafPage, PedidosCafPage, CajaCafPage, CatalogoCafPage,
-    InventarioCafPage, ClientesCafPage, PromocionesCafPage, ReportesCafPage, NotificacionesCafComponent
+    InventarioCafPage, ClientesCafPage, PromocionesCafPage, ReportesCafPage, NotificacionesCafComponent, CafImagenComponent
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })

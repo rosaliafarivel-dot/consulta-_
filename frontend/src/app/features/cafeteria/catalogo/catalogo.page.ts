@@ -20,6 +20,12 @@ export class CatalogoCafPage implements OnInit {
   artFormVisible = false;
   artEditandoId: number | null = null;
   artForm = this.artVacio();
+  // Imagen
+  archivoElegido: File | null = null;
+  vistaPrevia: string | null = null;
+  quitarImagenAlGuardar = false;
+  private static readonly TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+  private static readonly MAX_BYTES = 2 * 1024 * 1024;
 
   // Categoría
   catFormVisible = false;
@@ -51,10 +57,38 @@ export class CatalogoCafPage implements OnInit {
   }
 
   // ── Artículos ──
-  nuevoArticulo(): void { this.artEditandoId = null; this.artForm = this.artVacio(); this.artFormVisible = true; }
+  nuevoArticulo(): void {
+    this.artEditandoId = null; this.artForm = this.artVacio(); this.artFormVisible = true; this.limpiarImagen();
+  }
+
+  private limpiarImagen(): void {
+    if (this.vistaPrevia) { URL.revokeObjectURL(this.vistaPrevia); }
+    this.archivoElegido = null; this.vistaPrevia = null; this.quitarImagenAlGuardar = false;
+  }
+
+  get articuloEditado(): CafArticulo | undefined {
+    return this.artEditandoId ? this.articulos.find(a => a.art_id === this.artEditandoId) : undefined;
+  }
+
+  alElegirImagen(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = ''; // permite volver a elegir el mismo archivo
+    if (!f) { return; }
+    if (!CatalogoCafPage.TIPOS.includes(f.type)) { this.toast.advertencia('Solo se aceptan imágenes JPG, PNG o WebP'); return; }
+    if (f.size > CatalogoCafPage.MAX_BYTES) { this.toast.advertencia('La imagen no puede superar 2 MB'); return; }
+    this.limpiarImagen();
+    this.archivoElegido = f;
+    this.vistaPrevia = URL.createObjectURL(f);
+  }
+
+  quitarImagen(): void {
+    if (this.archivoElegido) { this.limpiarImagen(); } else { this.quitarImagenAlGuardar = true; }
+  }
 
   editarArticulo(a: CafArticulo): void {
     this.artEditandoId = a.art_id;
+    this.limpiarImagen();
     this.artForm = {
       art_categoria_id: a.art_categoria_id, art_nombre: a.art_nombre, art_descripcion: a.art_descripcion ?? '',
       art_precio: Number(a.art_precio), art_stock: a.art_stock, art_stock_minimo: a.art_stock_minimo
@@ -76,9 +110,30 @@ export class CatalogoCafPage implements OnInit {
       ? this.cafService.actualizarArticulo(this.artEditandoId, base)
       : this.cafService.crearArticulo({ ...base, art_stock: Number(f.art_stock) });
     peticion.subscribe({
-      next: () => { this.toast.exito('Artículo guardado'); this.artFormVisible = false; this.recargar(); },
+      next: a => this.aplicarImagen(a.art_id),
       error: err => this.toast.error(err?.error?.error?.message ?? 'No se pudo guardar el artículo')
     });
+  }
+
+  /** Tras guardar los datos: sube la imagen nueva o quita la actual, según lo elegido. */
+  private aplicarImagen(id: number): void {
+    const terminar = (mensaje: string, esAdvertencia = false) => {
+      if (esAdvertencia) { this.toast.advertencia(mensaje); } else { this.toast.exito(mensaje); }
+      this.artFormVisible = false; this.limpiarImagen(); this.recargar();
+    };
+    if (this.archivoElegido) {
+      this.cafService.subirImagen(id, this.archivoElegido).subscribe({
+        next: () => terminar('Artículo guardado'),
+        error: err => terminar(`Artículo guardado, pero la imagen falló: ${err?.error?.error?.message ?? 'error al subirla'}`, true)
+      });
+    } else if (this.quitarImagenAlGuardar) {
+      this.cafService.quitarImagen(id).subscribe({
+        next: () => terminar('Artículo guardado'),
+        error: () => terminar('Artículo guardado, pero no se pudo quitar la imagen', true)
+      });
+    } else {
+      terminar('Artículo guardado');
+    }
   }
 
   alternarArticulo(a: CafArticulo): void {

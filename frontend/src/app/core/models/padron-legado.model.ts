@@ -38,6 +38,8 @@ export interface RastroLegado {
   tipoAfiliado: string | null;
   estadoLegado: string | null;
   importadoEn: string;
+  /** Contacto de emergencia del padrón anterior (`numref`); null si no era un teléfono válido. */
+  telefonoEmergencia: string | null;
 }
 
 /** Qué significa cada motivo y qué hacer; es lo que lee quien sanea. */

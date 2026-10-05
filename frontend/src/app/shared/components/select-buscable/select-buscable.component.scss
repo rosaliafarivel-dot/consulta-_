@@ -1,0 +1,31 @@
+:host { display: block; width: 100%; }
+
+.sb__campo {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 40px; padding: 6px 0;
+  background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sb__campo:disabled { opacity: .5; cursor: default; }
+.sb__campo:focus-visible { outline: 2px solid var(--brand-primary, var(--ion-color-primary)); outline-offset: 2px; border-radius: 4px; }
+.sb__texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb__texto--vacio { color: var(--ion-color-medium); }
+.sb__campo ion-icon { flex: 0 0 auto; font-size: 16px; color: var(--ion-color-medium); }
+
+/* El panel vive en <body>: los estilos del componente le siguen por el atributo de encapsulación. */
+.sb__panel {
+  position: fixed; z-index: 10000; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-raised, #182231); color: var(--text-primary, inherit);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, .12)); border-radius: var(--radius-md, 10px);
+  box-shadow: var(--glass-shadow-floating, 0 16px 40px rgba(0, 0, 0, .45));
+}
+.sb__buscar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--glass-border-soft, rgba(255, 255, 255, .08)); flex: 0 0 auto; }
+.sb__buscar ion-icon { font-size: 18px; color: var(--ion-color-medium); }
+.sb__buscar input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: inherit; font: inherit; }
+
+.sb__lista { list-style: none; margin: 0; padding: 4px; overflow-y: auto; flex: 1 1 auto; }
+.sb__opcion { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.sb__opcion--activa { background: rgba(var(--ion-color-primary-rgb), .14); }
+.sb__opcion--elegida .sb__etiqueta { color: var(--brand-primary, var(--ion-color-primary)); font-weight: 600; }
+.sb__etiqueta { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb__detalle { font-size: .75rem; color: var(--ion-color-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb__aviso { padding: 10px; font-size: .8rem; color: var(--ion-color-medium); text-align: center; }

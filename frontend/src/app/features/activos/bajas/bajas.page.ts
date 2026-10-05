@@ -9,7 +9,8 @@ import { formatearFecha, mensajeError } from '../activos.util';
 @Component({
   standalone: false,
   selector: 'app-bajas-activos',
-  templateUrl: './bajas.page.html'
+  templateUrl: './bajas.page.html',
+  styleUrls: ['./bajas.page.scss']
 })
 export class BajasActivosPage implements OnInit {
   q = '';
@@ -51,14 +52,16 @@ export class BajasActivosPage implements OnInit {
     }));
   }
 
-  get totalPaginas(): number { return Math.max(1, Math.ceil(this.total / 20)); }
+  readonly porPagina = 50;
+
+  alBuscarTexto(texto: string): void { this.q = texto; this.buscar(1); }
 
   ngOnInit(): void { this.buscar(); }
 
   buscar(pagina = 1): void {
     this.pagina = pagina;
     this.cargando = true;
-    this.activos.listar({ estado: 'BAJA', q: this.q, pagina, porPagina: 20 }).subscribe({
+    this.activos.listar({ estado: 'BAJA', q: this.q, pagina, porPagina: this.porPagina }).subscribe({
       next: r => { this.items = r.items; this.total = r.total; this.cargando = false; },
       error: e => { this.cargando = false; this.toast.error(mensajeError(e)); }
     });
