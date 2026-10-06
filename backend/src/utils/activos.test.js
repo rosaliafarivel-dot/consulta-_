@@ -47,3 +47,27 @@ describe('reglas de activos fijos', () => {
     expect(a.validarActivo({ calidad: 'BUENO' }, { parcial: true })).toEqual([]);
   });
 });
+
+describe('devolución a Activos Fijos', () => {
+  test('el encargado recibe antes que un auxiliar; a igualdad, el de menor id', () => {
+    const auxiliar = { id: 85, cargo: 'AUXILIAR I' };
+    const encargado = { id: 3, cargo: 'Encargado de Activos fijos' };
+    expect(a.elegirEncargado([auxiliar, encargado]).id).toBe(3);
+    expect(a.elegirEncargado([{ id: 8, cargo: 'AUXILIAR' }, { id: 5, cargo: 'AUXILIAR' }]).id).toBe(5);
+    expect(a.elegirEncargado([])).toBeNull();
+  });
+
+  test('sólo se intercala la devolución si ni el actual ni el destino son de Activos Fijos', () => {
+    const farmacia = { area: { nombre: 'FARMACIA' } };
+    const activos = { area: { nombre: 'Activos Fijos' } };
+    expect(a.requiereDevolucion(farmacia, { area: { nombre: 'SISTEMAS' } })).toBe(true);
+    expect(a.requiereDevolucion(activos, farmacia)).toBe(false);
+    expect(a.requiereDevolucion(farmacia, activos)).toBe(false);
+    expect(a.requiereDevolucion(null, farmacia)).toBe(false);
+  });
+
+  test('DEVUELTO cuenta como estado con custodio (lo tiene el encargado)', () => {
+    expect(a.ESTADOS_CON_CUSTODIO).toContain('DEVUELTO');
+    expect(a.puedeAsignar('DEVUELTO')).toBe(true);
+  });
+});

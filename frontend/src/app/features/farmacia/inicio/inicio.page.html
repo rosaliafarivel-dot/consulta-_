@@ -1,4 +1,4 @@
-<ion-content>
+<ion-content class="pagina-farmacia">
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Farmacia · Inicio</h1>
@@ -63,15 +63,67 @@
           <ng-container *ngIf="seleccionado.activo">
             <p class="insignia">{{ seleccionado.sucursales.length }} {{ seleccionado.sucursales.length === 1 ? 'sucursal' : 'sucursales' }}</p>
             <ul class="sucursales">
-              <li *ngFor="let s of seleccionado.sucursales">
-                <span class="s-punto"></span>
-                <span class="s-info">
-                  <span class="s-nombre">{{ s.fds_nombre }}</span>
-                  <span class="s-direccion" [class.vacia]="!s.fds_direccion">{{ s.fds_direccion || 'Sin dirección registrada' }}</span>
-                </span>
-                <app-status-chip
-                  [tono]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].tono : 'neutral'"
-                  [texto]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].texto : 'Sin reporte'"></app-status-chip>
+              <li *ngFor="let s of seleccionado.sucursales" [class.abierta]="sucursalAbierta === s.fds_id">
+                <button type="button" class="s-fila" (click)="abrirSucursal(s)"
+                        [attr.aria-expanded]="sucursalAbierta === s.fds_id">
+                  <span class="s-punto"></span>
+                  <span class="s-info">
+                    <span class="s-nombre">{{ s.fds_nombre }}</span>
+                    <span class="s-direccion" [class.vacia]="!s.fds_direccion">{{ s.fds_direccion || 'Sin dirección registrada' }}</span>
+                  </span>
+                  <app-status-chip
+                    [tono]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].tono : 'neutral'"
+                    [texto]="s.fds_estado_periodo ? estadoMov[s.fds_estado_periodo].texto : 'Sin reporte'"></app-status-chip>
+                  <ion-icon class="s-flecha" [name]="sucursalAbierta === s.fds_id ? 'chevron-up' : 'chevron-down'"></ion-icon>
+                </button>
+
+                <!-- Existencias de la sucursal -->
+                <div class="stock" *ngIf="sucursalAbierta === s.fds_id">
+                  <div class="stock-estado" *ngIf="cargandoStock"><ion-spinner name="dots"></ion-spinner> Cargando existencias...</div>
+                  <p class="stock-error" *ngIf="errorStock">{{ errorStock }}
+                    <a (click)="reintentarStock(s)">Reintentar</a></p>
+
+                  <ng-container *ngIf="stock && !cargandoStock && !errorStock">
+                    <p class="stock-vacio" *ngIf="!stock.periodo">
+                      Esta sucursal todavía no tiene reportes enviados, así que aún no hay existencias para mostrar.
+                    </p>
+
+                    <ng-container *ngIf="stock.periodo">
+                      <p class="stock-resumen">
+                        Saldo al cierre de <strong>{{ periodoStock }}</strong>
+                        <app-status-chip *ngIf="stock.estado" [tono]="estadoMov[stock.estado].tono" [texto]="estadoMov[stock.estado].texto"></app-status-chip>
+                        <span class="stock-cuenta">{{ stock.insumos.length }} insumos ·
+                          <span [class.alerta]="bajosMinimo > 0">{{ bajosMinimo }} bajo el mínimo</span></span>
+                      </p>
+
+                      <div class="stock-filtros">
+                        <ion-searchbar [(ngModel)]="busquedaStock" (ionInput)="filtrarStock()" debounce="200"
+                                       placeholder="Buscar medicamento o insumo..."></ion-searchbar>
+                        <ion-segment [(ngModel)]="filtroStock" (ionChange)="filtrarStock()">
+                          <ion-segment-button value="todos">Todos</ion-segment-button>
+                          <ion-segment-button value="bajos">Bajo el mínimo</ion-segment-button>
+                        </ion-segment>
+                      </div>
+
+                      <p class="stock-vacio" *ngIf="grupos.length === 0">No hay insumos que coincidan con el filtro.</p>
+
+                      <div class="stock-grupo" *ngFor="let g of grupos">
+                        <p class="stock-categoria">{{ g.categoria }}</p>
+                        <table class="stock-tabla">
+                          <thead><tr><th>Insumo</th><th class="num">Existencia</th><th class="num mini">Mínimo</th></tr></thead>
+                          <tbody>
+                            <tr *ngFor="let i of g.items" [class.bajo]="i.bajo_minimo">
+                              <td>{{ i.fdi_nombre }}<span class="badge-bajo" *ngIf="i.bajo_minimo">Bajo mínimo</span></td>
+                              <td class="num"><strong>{{ i.fdl_saldo_actual | number:'1.0-2' }}</strong> <span class="unidad">{{ i.fdi_unidad_medida }}</span></td>
+                              <td class="num mini">{{ i.fdi_stock_minimo | number:'1.0-2' }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <p class="stock-nota">Es el saldo de cierre del último reporte enviado, no un inventario en tiempo real.</p>
+                    </ng-container>
+                  </ng-container>
+                </div>
               </li>
             </ul>
             <ion-button *ngIf="puedeEditar" size="small" fill="clear" routerLink="/farmacia/organizacion">

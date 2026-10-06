@@ -2,6 +2,8 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
 import { EnfermeriaPage } from './enfermeria.page';
+import { ProduccionEnfermeriaPage } from './produccion/produccion.page';
+import { PedidosEnfermeriaPage } from './pedidos/pedidos.page';
 
 const routes: Routes = [
   { path: '', redirectTo: 'notas', pathMatch: 'full' },
@@ -13,8 +15,10 @@ const routes: Routes = [
   { path: 'medicacion', component: EnfermeriaPage, data: { seccion: 'medicacion' } },
   { path: 'alertas', component: EnfermeriaPage, data: { seccion: 'alertas' } },
   { path: 'turnos', component: EnfermeriaPage, data: { seccion: 'turnos' } },
+  { path: 'produccion', component: ProduccionEnfermeriaPage },
+  { path: 'pedidos', component: PedidosEnfermeriaPage },
   { path: '**', redirectTo: 'notas' }
 ];
 
-@NgModule({ declarations: [EnfermeriaPage], imports: [SharedModule, RouterModule.forChild(routes)] })
+@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage], imports: [SharedModule, RouterModule.forChild(routes)] })
 export class EnfermeriaModule {}

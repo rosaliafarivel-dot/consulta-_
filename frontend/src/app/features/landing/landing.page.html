@@ -1,54 +1,96 @@
-<ion-content class="landing-content">
+<ion-content class="landing-content" [fullscreen]="true">
+  <div class="landing-page">
+    <section class="welcome-hero" aria-label="Bienvenida">
+      <img class="welcome-photo" src="assets/login/hospital.jpg" alt="">
+      <div class="welcome-shade" aria-hidden="true"></div>
 
-  <div class="bienvenida-banner">
-    <div class="bienvenida-interior">
-      <div class="bienvenida-top">
-        <div class="bienvenida-texto">
-          <p class="saludo">Bienvenido/a</p>
-          <h1 class="nombre-usuario">{{ nombreCompleto }}</h1>
-          <ion-badge>{{ sesion?.rol?.rls_nombre }}</ion-badge>
+      <div class="welcome-content">
+        <div class="welcome-copy">
+          <div class="server-status">
+            <span class="server-status__dot" aria-hidden="true"></span>
+            {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+          </div>
+          <p class="welcome-eyebrow">Bienvenido/a</p>
+          <h1>{{ nombreCompleto || 'A INTEGRA' }}</h1>
+          <ion-badge class="role-badge">{{ sesion?.rol?.rls_nombre || 'Usuario' }}</ion-badge>
+          <p class="welcome-date">
+            <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+            <span>{{ fechaActual | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</span>
+          </p>
         </div>
-        <div class="avatar-circulo">
-          <ion-icon name="person"></ion-icon>
+
+        <div class="welcome-account" aria-label="Sesión activa">
+          <span class="account-avatar">{{ iniciales }}</span>
+          <span class="account-caption">Sesión activa</span>
         </div>
       </div>
-      <div class="fecha-row">
-        <ion-icon name="calendar-outline"></ion-icon>
-        <span>{{ fechaActual | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</span>
-      </div>
-    </div>
-  </div>
+    </section>
 
-  <section class="modulos-seccion">
-    <div class="modulos-interior">
-      <h2 class="modulos-titulo">Módulos del sistema</h2>
+    <section class="modules-panel" aria-labelledby="modules-title">
+      <header class="modules-heading">
+        <div>
+          <p class="section-eyebrow">Tu espacio de trabajo</p>
+          <h2 id="modules-title">Módulos del sistema</h2>
+          <p class="modules-description">Elige un módulo para continuar con tus tareas.</p>
+        </div>
+        <span class="module-total">
+          <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+          {{ modulos.length }} módulos
+        </span>
+      </header>
 
-      <div class="grupo-modulos" *ngFor="let grupo of grupos">
+      <section class="module-group" *ngFor="let grupo of grupos; let i = index">
         <button
           type="button"
-          class="grupo-header"
+          class="group-toggle"
           [attr.aria-expanded]="gruposExpandido[grupo.nombre]"
+          [attr.aria-controls]="'module-group-' + i"
           (click)="alternarGrupo(grupo.nombre)">
-          <h3 class="grupo-titulo">{{ grupo.nombre }}</h3>
+          <span class="group-title-wrap">
+            <span class="group-marker" aria-hidden="true"></span>
+            <span class="group-title">{{ grupo.nombre }}</span>
+            <span class="group-count">{{ grupo.modulos.length }}</span>
+          </span>
           <ion-icon
-            class="grupo-chevron"
-            [name]="gruposExpandido[grupo.nombre] ? 'chevron-up-outline' : 'chevron-down-outline'">
+            class="group-chevron"
+            [name]="gruposExpandido[grupo.nombre] ? 'chevron-up-outline' : 'chevron-down-outline'"
+            aria-hidden="true">
           </ion-icon>
         </button>
-        <div class="modulos-grid" *ngIf="gruposExpandido[grupo.nombre]">
-          <button class="modulo-card" *ngFor="let modulo of grupo.modulos" (click)="accederModulo(modulo)">
-            <div class="modulo-icono" [style.background]="modulo.mdl_color + '18'">
-              <ion-icon [name]="modulo.mdl_icono" [style.color]="modulo.mdl_color"></ion-icon>
-            </div>
-            <div class="modulo-info">
-              <h3>{{ modulo.mdl_nombre }}</h3>
-              <p>{{ modulo.mdl_descripcion }}</p>
-            </div>
-            <ion-icon name="chevron-forward-outline" class="modulo-arrow" [style.color]="modulo.mdl_color"></ion-icon>
+
+        <div class="module-grid" *ngIf="gruposExpandido[grupo.nombre]" [id]="'module-group-' + i">
+          <button
+            type="button"
+            class="module-card"
+            *ngFor="let modulo of grupo.modulos"
+            [style.--module-accent]="modulo.mdl_color"
+            [attr.aria-label]="'Abrir módulo ' + modulo.mdl_nombre"
+            (click)="accederModulo(modulo)">
+            <span class="module-available" aria-label="Disponible">
+              <ion-icon name="checkmark" aria-hidden="true"></ion-icon>
+            </span>
+            <span class="module-icon-wrap" aria-hidden="true">
+              <ion-icon [name]="modulo.mdl_icono"></ion-icon>
+            </span>
+            <span class="module-copy">
+              <span class="module-name">{{ modulo.mdl_nombre }}</span>
+              <span class="module-description">{{ modulo.mdl_descripcion }}</span>
+            </span>
+            <ion-icon class="module-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
           </button>
         </div>
-      </div>
-    </div>
-  </section>
+      </section>
 
+      <div class="empty-modules" *ngIf="!modulos.length">
+        <span class="empty-icon"><ion-icon name="grid-outline" aria-hidden="true"></ion-icon></span>
+        <h3>No hay módulos disponibles</h3>
+        <p>Los módulos asignados a tu cuenta aparecerán aquí.</p>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <span>INTEGRA · ASUSS</span>
+      <span>Estado Plurinacional de Bolivia</span>
+    </footer>
+  </div>
 </ion-content>

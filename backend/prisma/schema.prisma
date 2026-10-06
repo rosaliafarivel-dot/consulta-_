@@ -2925,6 +2925,57 @@ model AsignacionTurnoEnfermeria {
   @@map("enfermeria_asignaciones_turno")
 }
 
+model ProduccionEnfermeriaDiaria {
+  id          Int      @id @default(autoincrement()) @map("ped_id")
+  fecha       DateTime @db.Date @map("ped_fecha")
+  servicio    String   @map("ped_servicio")
+  tipoAtencion String  @map("ped_tipo_atencion")
+  cantidad    Int      @default(0) @map("ped_cantidad")
+  detalles    Json     @default("[]") @map("ped_detalles")
+  observacion String?  @map("ped_observacion")
+  usuarioId   Int?     @map("ped_usuario_id")
+  creadoEn    DateTime @default(now()) @map("ped_creado_en")
+  actualizadoEn DateTime @updatedAt @map("ped_actualizado_en")
+
+  @@unique([fecha, servicio, tipoAtencion])
+  @@index([fecha, servicio])
+  @@map("enfermeria_produccion_diaria")
+}
+
+model PedidoEnfermeria {
+  id             Int      @id @default(autoincrement()) @map("pen_id")
+  departamento   String   @map("pen_departamento")
+  fecha          DateTime @db.Date @map("pen_fecha")
+  solicitante    String   @map("pen_solicitante")
+  totalBs        Decimal  @default(0) @db.Decimal(12, 2) @map("pen_total_bs")
+  aprobadoPor    String?  @map("pen_aprobado_por")
+  autorizadoPor  String?  @map("pen_autorizado_por")
+  recibidoConforme String? @map("pen_recibido_conforme")
+  estado         String   @default("pendiente") @map("pen_estado")
+  usuarioId      Int?     @map("pen_usuario_id")
+  creadoEn       DateTime @default(now()) @map("pen_creado_en")
+  detalles       DetallePedidoEnfermeria[]
+
+  @@index([fecha, departamento])
+  @@map("enfermeria_pedidos")
+}
+
+model DetallePedidoEnfermeria {
+  id                Int     @id @default(autoincrement()) @map("dpe_id")
+  pedidoId          Int     @map("dpe_pedido_id")
+  cantidadPedido    Float   @map("dpe_cantidad_pedido")
+  cantidadEntregada Float   @default(0) @map("dpe_cantidad_entregada")
+  unidad            String  @map("dpe_unidad")
+  articulo          String  @map("dpe_articulo")
+  codigo            String? @map("dpe_codigo")
+  valorUnitario     Decimal @default(0) @db.Decimal(12, 2) @map("dpe_valor_unitario")
+  total             Decimal @default(0) @db.Decimal(12, 2) @map("dpe_total")
+  pedido            PedidoEnfermeria @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  @@index([pedidoId])
+  @@map("enfermeria_pedidos_detalle")
+}
+
 model InventarioFisicoCabecera {
   id            Int       @id @default(autoincrement()) @map("ifc_id")
   codigo        String    @unique @map("ifc_codigo")

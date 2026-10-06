@@ -4,15 +4,16 @@ import { catchError, map, mergeMap, switchMap } from 'rxjs/operators';
 import { ActivoService } from '../../../core/services/activo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
-  ActivoCatalogo, ActivoDetalle, ActivoFoto, ActivoFijo, ActivoFiltros, ActivoNuevo, CalidadActivo,
+  ActivoAsignacion, ActivoCatalogo, ActivoDetalle, ActivoFoto, ActivoFijo, ActivoFiltros, ActivoNuevo, CalidadActivo,
   MotivoSalida, MOTIVO_SALIDA_UI, TipoAsignacion
 } from '../../../core/models/activo.model';
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
+import { ActivoParaActa } from '../../../shared/services/pdf-activos.service';
 import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
-import { formatearFecha, mensajeError, textoCalidad, textoEstado, tonoCalidad, tonoEstado } from '../activos.util';
+import { formatearFecha, mensajeError, textoCalidad, textoEstado, tonoCalidad, tonoEstado, actasDeDevolucion } from '../activos.util';
 
 type Vista = 'listado' | 'formulario' | 'ficha';
 type Accion = null | 'asignar' | 'salida' | 'baja';
@@ -43,6 +44,8 @@ export class InventarioPage implements OnInit, OnDestroy {
   editandoId: number | null = null;
   filtrosAbiertos = false;
   accionesAbiertas = false;
+  /** Actas del último movimiento hecho desde esta pantalla, para volver a abrirlas sin repetirlo. */
+  ultimoMovimiento: { activoId: number; abrir: () => void } | null = null;
   /** Custodios como opciones del desplegable con buscador (se arma una vez al cargar el catálogo). */
   custodiosOpc: OpcionBuscable[] = [];
   readonly porPagina = 50;
@@ -84,7 +87,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary', visible: f => f['_estado'] !== 'BAJA' },
     { id: 'historial', icono: 'time-outline', titulo: 'Históricos del activo (PDF)', tono: 'medium' },
     { id: 'transferir', icono: 'swap-horizontal-outline', titulo: 'Asignar / transferir', tono: 'success', visible: f => this.libre(f) },
-    { id: 'devolver', icono: 'return-down-back-outline', titulo: 'Acta de devolución', tono: 'warning', visible: f => f['_estado'] !== 'BAJA' },
+    { id: 'devolver', icono: 'return-down-back-outline', titulo: 'Devolver a Activos Fijos', tono: 'warning', visible: f => this.libre(f) && !f['_sinCustodio'] && !f['_enActivosFijos'] },
     { id: 'salida', icono: 'exit-outline', titulo: 'Registrar salida', tono: 'medium', visible: f => this.libre(f) },
     { id: 'qr', icono: 'qr-code-outline', titulo: 'Sacar código QR', tono: 'primary' },
     { id: 'baja', icono: 'trash-outline', titulo: 'Dar de baja', tono: 'danger', visible: f => this.esAdmin && this.libre(f) }
@@ -114,7 +117,9 @@ export class InventarioPage implements OnInit, OnDestroy {
       area: a.custodio?.area ?? '—',
       calidad: textoCalidad(a.calidad),
       estado: textoEstado(a.estado),
-      _estado: a.estado
+      _estado: a.estado,
+      _enActivosFijos: (a.custodio?.area ?? '').trim().toUpperCase() === 'ACTIVOS FIJOS',
+      _sinCustodio: !a.custodio
     }));
   }
 
@@ -193,12 +198,7 @@ export class InventarioPage implements OnInit, OnDestroy {
           error: e => this.toast.error(mensajeError(e, 'No se pudo cargar el historial'))
         });
         break;
-      case 'devolver':
-        this.activos.obtener(id).subscribe({
-          next: d => this.actaDevolucion(d),
-          error: e => this.toast.error(mensajeError(e, 'No se pudo cargar el activo'))
-        });
-        break;
+      case 'devolver': this.devolverActivo(item); break;
       case 'editar': this.cargarDetalle(id, () => this.editar()); break;
       case 'transferir': this.cargarDetalle(id, () => { this.accion = 'asignar'; }); break;
       case 'salida': this.cargarDetalle(id, () => { this.accion = 'salida'; }); break;
@@ -369,19 +369,68 @@ export class InventarioPage implements OnInit, OnDestroy {
   }
 
   confirmarAsignacion(): void {
-    if (!this.detalle || !this.asignar.custodioId) { this.toast.advertencia('Elija un custodio'); return; }
+    const antes = this.detalle;
+    if (!antes || !this.asignar.custodioId) { this.toast.advertencia('Elija un custodio'); return; }
+    const destino = this.catalogo?.custodios.find(c => c.id === this.asignar.custodioId) ?? null;
+    const { tipo, observaciones } = this.asignar;
     this.guardando = true;
-    this.activos.asignar(this.detalle.id, {
-      custodioId: this.asignar.custodioId, tipo: this.asignar.tipo, observaciones: this.asignar.observaciones
-    }).subscribe({
-      next: () => {
+    this.activos.asignar(antes.id, { custodioId: this.asignar.custodioId, tipo, observaciones }).subscribe({
+      next: r => {
         this.guardando = false;
-        this.toast.exito('Asignación registrada');
         this.asignar = { custodioId: null, tipo: 'TRANSFERENCIA', observaciones: '' };
-        this.cargarDetalle(this.detalle!.id);
+        if (r.advertencia) this.toast.advertencia(r.advertencia);
+        this.toast.exito(r.devolucion ? 'Asignación registrada: el activo volvió antes a Activos Fijos' : 'Asignación registrada');
+        // Las actas salen al hacer la asignación: devolución del custodio anterior (si la hubo) + asignación al nuevo.
+        if (destino) {
+          const devoluciones = r.devolucion ? actasDeDevolucion([r.devolucion], new Map([[antes.id, antes]]), { observaciones }) : [];
+          const abrir = () => this.pdf.actasDeMovimiento(devoluciones, { custodio: destino, activos: [{ ...antes, fechaAsignacion: null }], opciones: { tipo, observaciones } }, `actas_${antes.codigo}.pdf`);
+          this.ultimoMovimiento = { activoId: antes.id, abrir };
+          abrir();
+        }
+        this.cargarDetalle(antes.id);
       },
       error: e => { this.guardando = false; this.toast.error(mensajeError(e)); }
     });
+  }
+
+  /** Devuelve el activo al encargado de Activos Fijos y abre el acta de devolución. */
+  async devolverActivo(a: Pick<ActivoFijo, 'id' | 'codigo' | 'estado' | 'custodio'> & ActivoParaActa): Promise<void> {
+    const quien = a.custodio?.nombreCompleto ?? 'su custodio actual';
+    const ok = await this.confirmService.confirmar({
+      titulo: 'Devolver a Activos Fijos',
+      mensaje: `${a.codigo} dejará de estar a cargo de ${quien} y pasará al encargado de Activos Fijos. Se generará el acta de devolución.`,
+      textoConfirmar: 'Devolver'
+    });
+    if (!ok) return;
+    this.activos.devolver(a.id).subscribe({
+      next: r => {
+        this.toast.exito('Activo devuelto a Activos Fijos');
+        const actas = r.devolucion ? actasDeDevolucion([r.devolucion], new Map([[a.id, a]])) : [];
+        const abrir = () => this.pdf.actasDeMovimiento(actas, null, `devolucion_${a.codigo}.pdf`);
+        this.ultimoMovimiento = { activoId: a.id, abrir };
+        abrir();
+        if (this.vista === 'ficha' && this.detalle?.id === a.id) this.cargarDetalle(a.id); else this.buscar(this.filtros.pagina || 1);
+      },
+      error: e => this.toast.error(mensajeError(e))
+    });
+  }
+
+  /** Reimprime el acta de UN movimiento del historial (la de ese momento, no una inventada ahora). */
+  reimprimirActa(m: ActivoAsignacion): void {
+    const d = this.detalle;
+    if (!d || !m.custodio) return;
+    const activo = { ...d, fechaAsignacion: m.fechaAsignacion };
+    if (m.tipo === 'DEVOLUCION') {
+      const anterior = m.custodioAnterior ?? '';
+      const corte = anterior.lastIndexOf(' - ');
+      this.pdf.actaDevolucion({
+        activos: [activo], custodioAnterior: corte > 0 ? anterior.slice(0, corte) : anterior || null,
+        area: corte > 0 ? anterior.slice(corte + 3) : null, encargado: m.custodio.nombreCompleto,
+        tipo: 'ASIGNACION', fecha: m.fechaAsignacion, observaciones: m.observaciones
+      });
+    } else {
+      this.pdf.actaAsignacion(m.custodio, [activo], { tipo: m.tipo, fecha: m.fechaAsignacion, observaciones: m.observaciones });
+    }
   }
 
   confirmarSalida(): void {
@@ -429,32 +478,6 @@ export class InventarioPage implements OnInit, OnDestroy {
     if (this.detalle) this.pdf.etiquetaQr(this.detalle);
   }
 
-  /** ACTA DE ASIGNACION con la custodia vigente (tipo, fecha y observaciones del último movimiento). */
-  actaAsignacion(): void {
-    const d = this.detalle;
-    if (!d?.custodio) { this.toast.advertencia('El activo no tiene custodio vigente'); return; }
-    const vigente = d.asignaciones.find(a => !a.fechaDevolucion);
-    this.pdf.actaAsignacion(d.custodio, [{ ...d, fechaAsignacion: vigente?.fechaAsignacion ?? null }], {
-      tipo: vigente?.tipo ?? d.estado,
-      fecha: vigente?.fechaAsignacion ?? null,
-      observaciones: vigente?.observaciones ?? null
-    });
-  }
-
-  /** ACTA DE DEVOLUCION: el custodio anterior es el de la última custodia ya cerrada. */
-  actaDevolucion(d: ActivoDetalle | null = this.detalle): void {
-    if (!d) return;
-    const vigente = d.asignaciones.find(a => !a.fechaDevolucion);
-    const anterior = d.asignaciones.find(a => !!a.fechaDevolucion);
-    const nombreAnterior = anterior?.custodio?.nombreCompleto ?? vigente?.custodioAnterior ?? null;
-    if (!nombreAnterior) { this.toast.advertencia('Este activo no tiene un custodio anterior'); return; }
-    const encargado = this.catalogo?.custodios.find(c => (c.area || '').toUpperCase() === 'ACTIVOS FIJOS')?.nombreCompleto ?? null;
-    this.pdf.actaDevolucion({
-      activo: d, custodioAnterior: nombreAnterior, encargado, area: d.custodio?.area ?? null,
-      tipo: vigente?.tipo ?? d.estado, fecha: vigente?.fechaAsignacion ?? null, observaciones: vigente?.observaciones ?? null
-    });
-  }
-
   actaBaja(): void {
     if (this.detalle) this.pdf.actaBaja(this.detalle);
   }
@@ -469,6 +492,10 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   get puedeAsignar(): boolean { return !!this.detalle && !['BAJA', 'EN_SALIDA'].includes(this.detalle.estado); }
   get puedeSalir(): boolean { return this.puedeAsignar; }
+  /** Se puede devolver si tiene custodio vigente que no sea ya de Activos Fijos. */
+  get puedeDevolver(): boolean {
+    return this.puedeAsignar && !!this.detalle?.custodio && (this.detalle.custodio.area ?? '').trim().toUpperCase() !== 'ACTIVOS FIJOS';
+  }
   get puedeEditar(): boolean { return !!this.detalle && this.detalle.estado !== 'BAJA'; }
   get salidaAbierta() { return this.detalle?.salidas.find(s => s.abierta) ?? null; }
   calidades: CalidadActivo[] = ['BUENO', 'REGULAR', 'MALO'];

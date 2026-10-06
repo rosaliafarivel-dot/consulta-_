@@ -83,7 +83,10 @@
     <div class="page-header">
       <div class="page-header-left"><h1 class="page-titulo">{{ seleccionada.baj_codigo }}</h1>
         <p class="page-subtitulo">{{ seleccionada.almacen }} · {{ seleccionada.motivo_label }} · {{ seleccionada.baj_fecha | date:'dd/MM/yyyy HH:mm' }}</p></div>
-      <div class="page-header-actions"><ion-button fill="outline" (click)="volver()">Volver</ion-button></div>
+      <div class="page-header-actions">
+        <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Acta PDF</ion-button>
+        <ion-button fill="outline" (click)="volver()">Volver</ion-button>
+      </div>
     </div>
     <div class="aviso" *ngIf="seleccionada.baj_observaciones">{{ seleccionada.baj_observaciones }}</div>
     <div class="panel">

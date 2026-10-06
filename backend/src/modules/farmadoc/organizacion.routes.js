@@ -9,6 +9,7 @@ const router = Router();
 
 // Mapa de inicio: sin permiso de Organización (sólo sesión).
 router.get('/mapa', c.mapa);
+router.get('/mapa/sucursales/:id/stock', c.stockSucursal);
 
 router.get('/departamentos', requierePermiso('organizacion', 'ver'), c.listarDepartamentos);
 router.post('/departamentos', requierePermiso('organizacion', 'crear'), c.crearDepartamento);

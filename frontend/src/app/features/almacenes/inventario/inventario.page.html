@@ -56,6 +56,7 @@
       </div>
       <div class="page-header-actions">
         <app-status-chip [tono]="tonoEstado(actual.ifc_estado)" [texto]="etiquetaEstado(actual.ifc_estado)"></app-status-chip>
+        <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>{{ editable ? 'Hoja de conteo' : 'Acta PDF' }}</ion-button>
         <ion-button fill="outline" (click)="volver()">Volver</ion-button>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { AlmacenService } from '../../../core/services/almacen.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { AlmacenPdfService } from '../almacen-pdf.service';
 import { Almacen, EstadoInventario, InventarioFisico, InventarioFisicoCabecera } from '../../../core/models/almacen.model';
 
 @Component({
@@ -33,7 +34,8 @@ export class InventarioPage implements OnInit {
   constructor(
     private almacenService: AlmacenService,
     private toastService: ToastService,
-    private alertController: AlertController
+    private alertController: AlertController,
+    private pdf: AlmacenPdfService
   ) {}
 
   ngOnInit(): void {
@@ -151,6 +153,9 @@ export class InventarioPage implements OnInit {
       error: err => { this.guardando = false; this.toastService.error(err?.error?.error?.message ?? 'No se pudieron guardar los conteos'); }
     });
   }
+
+  /** Abierto: hoja de conteo para llevar al almacén. Cerrado: acta con diferencias. */
+  imprimir(): void { if (this.actual) this.pdf.actaInventario(this.actual); }
 
   async anular(): Promise<void> {
     if (!this.actual) return;

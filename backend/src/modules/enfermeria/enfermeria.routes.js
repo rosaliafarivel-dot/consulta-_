@@ -25,4 +25,8 @@ router.patch('/administraciones/:id', puedeAtender, controller.actualizarAdminis
 router.get('/turnos', controller.listarTurnos);
 router.post('/turnos', puedeAtender, controller.crearTurno);
 router.patch('/turnos/:id', puedeAtender, controller.actualizarTurno);
+router.get('/produccion', controller.listarProduccion);
+router.post('/produccion', puedeAtender, controller.guardarProduccion);
+router.get('/pedidos', controller.listarPedidos);
+router.post('/pedidos', puedeAtender, controller.crearPedido);
 module.exports = router;

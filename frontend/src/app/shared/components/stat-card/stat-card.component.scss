@@ -55,7 +55,7 @@
 // Tono → color del valor + insignia (fondo suave / icono fuerte)
 .tono-primary {
   .stat-valor { color: var(--brand-primary); }
-  .stat-insignia { background: var(--status-info-soft); ion-icon { color: var(--brand-primary); } }
+  .stat-insignia { background: var(--brand-primary-soft); ion-icon { color: var(--brand-primary); } }
 }
 
 .tono-success {

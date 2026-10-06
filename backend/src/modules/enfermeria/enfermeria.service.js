@@ -87,4 +87,50 @@ async function actualizarAdministracion(id, d, usuarioId) { const estados = ['ad
 async function listarTurnos(desde, hasta) { const where = {}; if (desde || hasta) where.fecha = { ...(desde ? { gte: new Date(`${desde}T00:00:00`) } : {}), ...(hasta ? { lte: new Date(`${hasta}T23:59:59`) } : {}) }; return prisma.asignacionTurnoEnfermeria.findMany({ where, include: { usuario: { select: { id: true, nombre: true, apellido: true, usuario: true } } }, orderBy: [{ fecha: 'asc' }, { turno: 'asc' }] }); }
 async function crearTurno(d) { const usuarioId = Number(d.usuarioId); if (!Number.isInteger(usuarioId) || usuarioId <= 0) throw new ApiError(400, 'datos_invalidos', 'Seleccione un miembro del personal'); return prisma.asignacionTurnoEnfermeria.create({ data: { usuarioId, fecha: new Date(`${texto(d.fecha, 'Fecha', 20)}T00:00:00`), turno: texto(d.turno, 'Turno', 30), area: d.area || null, observacion: d.observacion || null } }); }
 async function actualizarTurno(id, d) { return prisma.asignacionTurnoEnfermeria.update({ where: { id: Number(id) }, data: { ...(d.estado ? { estado: texto(d.estado, 'Estado', 30) } : {}), ...(d.area !== undefined ? { area: d.area || null } : {}), ...(d.observacion !== undefined ? { observacion: d.observacion || null } : {}) } }); }
-module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno };
+
+async function listarProduccion(fecha) {
+  const dia = fecha ? new Date(`${texto(fecha, 'Fecha', 10)}T00:00:00`) : new Date();
+  const rows = await prisma.produccionEnfermeriaDiaria.findMany({ where: { fecha: dia }, orderBy: [{ servicio: 'asc' }, { tipoAtencion: 'asc' }] });
+  return rows.map(row => ({ ...row, cantidad: Array.isArray(row.detalles) && row.detalles.length ? row.detalles.reduce((sum, detalle) => sum + Number(detalle.cantidad || 0), 0) : row.cantidad }));
+}
+async function guardarProduccion(d, usuarioId) {
+  const fecha = new Date(`${texto(d.fecha, 'Fecha', 10)}T00:00:00`);
+  if (!Number.isFinite(fecha.getTime())) throw new ApiError(400, 'datos_invalidos', 'Fecha no válida');
+  const servicio = texto(d.servicio, 'Servicio', 120);
+  const tipoAtencion = texto(d.tipoAtencion, 'Tipo de atención', 20);
+  if (!['consulta', 'internacion'].includes(tipoAtencion)) throw new ApiError(400, 'datos_invalidos', 'Tipo de atención no válido');
+  const cantidad = Number(d.cantidad);
+  if (!Number.isInteger(cantidad) || cantidad < 0) throw new ApiError(400, 'datos_invalidos', 'La cantidad debe ser un entero igual o mayor que cero');
+  const detalles = Array.isArray(d.detalles) ? d.detalles.filter(x => x && String(x.concepto || '').trim()).map(x => {
+    const cantidadDetalle = Number(x.cantidad);
+    if (!Number.isInteger(cantidadDetalle) || cantidadDetalle < 0) throw new ApiError(400, 'datos_invalidos', 'La cantidad de cada atención debe ser un entero igual o mayor que cero');
+    return { concepto: texto(x.concepto, 'Atención', 120), cantidad: cantidadDetalle };
+  }) : [];
+  if (detalles.reduce((sum, item) => sum + item.cantidad, 0) !== cantidad) throw new ApiError(400, 'datos_invalidos', 'El total debe coincidir con la suma de las atenciones detalladas');
+  return prisma.produccionEnfermeriaDiaria.upsert({
+    where: { fecha_servicio_tipoAtencion: { fecha, servicio, tipoAtencion } },
+    create: { fecha, servicio, tipoAtencion, cantidad, detalles, observacion: d.observacion || null, usuarioId },
+    update: { cantidad, detalles, observacion: d.observacion || null, usuarioId }
+  });
+}
+async function listarPedidos() {
+  return prisma.pedidoEnfermeria.findMany({ include: { detalles: true }, orderBy: [{ fecha: 'desc' }, { id: 'desc' }], take: 200 });
+}
+async function crearPedido(d, usuarioId) {
+  const departamento = texto(d.departamento, 'Departamento', 160);
+  const fecha = new Date(`${texto(d.fecha, 'Fecha', 10)}T00:00:00`);
+  if (!Number.isFinite(fecha.getTime())) throw new ApiError(400, 'datos_invalidos', 'Fecha no válida');
+  const solicitante = texto(d.solicitante, 'Solicitante', 160);
+  if (!Array.isArray(d.detalles) || !d.detalles.length) throw new ApiError(400, 'datos_invalidos', 'Agregue al menos un artículo al pedido');
+  const detalles = d.detalles.filter(x => x && String(x.articulo || '').trim()).map(x => {
+    const cantidadPedido = Number(x.cantidadPedido);
+    const cantidadEntregada = Number(x.cantidadEntregada || 0);
+    const valorUnitario = Number(x.valorUnitario || 0);
+    if (![cantidadPedido, cantidadEntregada, valorUnitario].every(Number.isFinite) || cantidadPedido <= 0 || cantidadEntregada < 0 || cantidadEntregada > cantidadPedido || valorUnitario < 0) throw new ApiError(400, 'datos_invalidos', 'La cantidad solicitada debe ser mayor a cero y la cantidad entregada no puede superarla');
+    return { cantidadPedido, cantidadEntregada, unidad: texto(x.unidad, 'Unidad', 60), articulo: texto(x.articulo, 'Artículo', 180), codigo: x.codigo || null, valorUnitario, total: cantidadPedido * valorUnitario };
+  });
+  if (!detalles.length) throw new ApiError(400, 'datos_invalidos', 'Agregue al menos un artículo válido al pedido');
+  const totalBs = detalles.reduce((sum, row) => sum + row.total, 0);
+  return prisma.pedidoEnfermeria.create({ data: { departamento, fecha, solicitante, totalBs, aprobadoPor: d.aprobadoPor || null, autorizadoPor: d.autorizadoPor || null, recibidoConforme: d.recibidoConforme || null, usuarioId, detalles: { create: detalles } }, include: { detalles: true } });
+}
+module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno, listarProduccion, guardarProduccion, listarPedidos, crearPedido };

@@ -129,23 +129,23 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 
-  &.tipo-dispensacion { background: rgba(33,150,243,0.12);  color: #1565C0; }
+  &.tipo-dispensacion { background: rgba(0,137,123,0.12);  color: #00695C; }
   &.tipo-devolucion   { background: rgba(255,152,0,0.12);   color: #E65100; }
   &.tipo-merma        { background: rgba(255,152,0,0.12);   color: #E65100; }
   &.tipo-dano         { background: rgba(244,67,54,0.12);   color: #C62828; }
   &.tipo-vencimiento  { background: rgba(96,125,139,0.12);  color: #37474F; }
   &.tipo-ajuste       { background: rgba(96,125,139,0.12);  color: #37474F; }
-  &.tipo-compra       { background: rgba(33,150,243,0.12);  color: #1565C0; }
+  &.tipo-compra       { background: rgba(0,137,123,0.12);  color: #00695C; }
   &.tipo-traspaso     { background: rgba(156,39,176,0.12);  color: #6A1B9A; }
 
   @media (prefers-color-scheme: dark) {
-    &.tipo-dispensacion { background: rgba(33,150,243,0.2);  color: #64B5F6; }
+    &.tipo-dispensacion { background: rgba(0,137,123,0.2);  color: #4DB6AC; }
     &.tipo-devolucion   { background: rgba(255,152,0,0.2);   color: #FFCC80; }
     &.tipo-merma        { background: rgba(255,152,0,0.2);   color: #FFCC80; }
     &.tipo-dano         { background: rgba(244,67,54,0.2);   color: #EF9A9A; }
     &.tipo-vencimiento  { background: rgba(96,125,139,0.2);  color: #B0BEC5; }
     &.tipo-ajuste       { background: rgba(96,125,139,0.2);  color: #B0BEC5; }
-    &.tipo-compra       { background: rgba(33,150,243,0.2);  color: #64B5F6; }
+    &.tipo-compra       { background: rgba(0,137,123,0.2);  color: #4DB6AC; }
     &.tipo-traspaso     { background: rgba(156,39,176,0.2);  color: #CE93D8; }
   }
 }

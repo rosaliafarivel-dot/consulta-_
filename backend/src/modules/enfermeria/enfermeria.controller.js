@@ -26,4 +26,8 @@ const actualizarAdministracion = wrap((req) => service.actualizarAdministracion(
 const listarTurnos = wrap((req) => service.listarTurnos(req.query.desde, req.query.hasta));
 const crearTurno = wrap((req) => service.crearTurno(req.body));
 const actualizarTurno = wrap((req) => service.actualizarTurno(req.params.id, req.body));
-module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno };
+const listarProduccion = wrap((req) => service.listarProduccion(req.query.fecha));
+const guardarProduccion = wrap((req) => service.guardarProduccion(req.body, quien(req)));
+const listarPedidos = wrap(() => service.listarPedidos());
+const crearPedido = wrap((req) => service.crearPedido(req.body, quien(req)));
+module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno, listarProduccion, guardarProduccion, listarPedidos, crearPedido };

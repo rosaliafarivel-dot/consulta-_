@@ -256,6 +256,54 @@ async function resumen({ almacenId } = {}) {
   return r;
 }
 
+/**
+ * Consulta rápida por código (equivale a qr-api.php del PHP). Acepta:
+ *  - el contenido de la etiqueta QR de un lote:  LOTE:<id>
+ *  - el código del lote (el impreso en el envase)
+ *  - el código del medicamento
+ * Devuelve los lotes con saldo en orden FIFO, el total y el próximo vencimiento.
+ */
+async function buscarPorCodigo({ codigo, almacenId } = {}) {
+  const texto = String(codigo ?? '').trim();
+  if (!texto) throw new ApiError(400, 'datos_invalidos', 'El código es obligatorio');
+  const porQr = /^LOTE:(\d+)$/i.exec(texto);
+  const filtroAlmacen = almacenId ? { almacenId: Number(almacenId) } : {};
+  const ref = hoy();
+
+  let where;
+  let tipo;
+  if (porQr) {
+    where = { id: Number(porQr[1]), ...filtroAlmacen };
+    tipo = 'lote';
+  } else {
+    where = {
+      ...filtroAlmacen,
+      OR: [
+        { lote: { equals: texto, mode: 'insensitive' } },
+        { medicamento: { codigo: { equals: texto, mode: 'insensitive' } } },
+      ],
+    };
+  }
+  const lotes = await prisma.loteAlmacen.findMany({
+    where, include: INCLUDE_LOTE, orderBy: [{ fechaVencimiento: 'asc' }, { id: 'asc' }],
+  });
+  if (!porQr) tipo = lotes.length && lotes.every((l) => l.lote.toLowerCase() === texto.toLowerCase()) ? 'lote' : 'medicamento';
+  if (lotes.length === 0) throw new ApiError(404, 'codigo_no_encontrado', `No se encontró ningún lote ni medicamento con el código «${texto}»`);
+
+  const filas = lotes.map((l) => mapLote(l, ref));
+  const vigentes = filas.filter((f) => f.lta_existencia > 0 && f.estado !== 'vencido');
+  return {
+    tipo,
+    codigo: texto,
+    medicamento: filas[0].medicamento,
+    medicamento_codigo: filas[0].medicamento_codigo,
+    total_existencia: filas.reduce((s, f) => s + f.lta_existencia, 0),
+    existencia_utilizable: vigentes.reduce((s, f) => s + f.lta_existencia, 0),
+    proximo_vencimiento: vigentes.length ? vigentes[0].lta_fecha_vencimiento : null,
+    lotes: filas,
+  };
+}
+
 // ── Stock mínimo y reposición ─────────────────────────────────────
 
 const mapMinimo = (m) => ({
@@ -470,5 +518,5 @@ module.exports = {
   TIPOS_ENTRADA, TIPOS_SALIDA, hoy, nombreUsuario,
   registrarMovimiento, ingresarLote, descontarFIFO,
   listarStock, resumen, reporteVencimientos, kardex, ajustarLote, mapLote,
-  listarMinimos, guardarMinimo, eliminarMinimo, reposicion,
+  listarMinimos, guardarMinimo, eliminarMinimo, reposicion, buscarPorCodigo,
 };

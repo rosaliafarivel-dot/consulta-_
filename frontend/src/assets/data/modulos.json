@@ -201,7 +201,7 @@
       "mdl_icono": "flask-outline",
       "mdl_ruta": "/examenes-diagnostico/laboratorio",
       "mdl_orden": 13,
-      "mdl_color": "#00BCD4",
+      "mdl_color": "#0E8F6E",
       "mdl_roles": [
         1,
         2,
@@ -217,7 +217,7 @@
       "mdl_icono": "scan-outline",
       "mdl_ruta": "/examenes-diagnostico/imagenologia",
       "mdl_orden": 14,
-      "mdl_color": "#5C6BC0",
+      "mdl_color": "#7B1FA2",
       "mdl_roles": [
         1,
         2,
@@ -265,7 +265,7 @@
       "mdl_icono": "shield-checkmark-outline",
       "mdl_ruta": "/seguridad",
       "mdl_orden": 19,
-      "mdl_color": "#2196F3",
+      "mdl_color": "#689F38",
       "mdl_roles": [
         1
       ],
@@ -279,7 +279,7 @@
       "mdl_icono": "bar-chart-outline",
       "mdl_ruta": "/asuss",
       "mdl_orden": 20,
-      "mdl_color": "#3F51B5",
+      "mdl_color": "#AD1457",
       "mdl_roles": [
         1,
         5

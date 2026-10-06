@@ -102,7 +102,7 @@
 }
 
 .estado-success { background: rgba(76,175,80,0.14); color: #2e7d32; }
-.estado-primary { background: rgba(56,128,255,0.14); color: #1a56cc; }
+.estado-primary { background: color-mix(in srgb, var(--brand-primary) 12%, transparent); color: var(--brand-primary-strong); }
 .estado-warning { background: rgba(255,193,7,0.18); color: #a06800; }
 .estado-danger  { background: rgba(244,67,54,0.14); color: #c62828; }
 .estado-tertiary{ background: rgba(156,39,176,0.14); color: #7b1fa2; }
@@ -110,7 +110,7 @@
 
 @media (prefers-color-scheme: dark) {
   .estado-success { background: rgba(76,175,80,0.22); color: #81C784; }
-  .estado-primary { background: rgba(56,128,255,0.22); color: #82b1ff; }
+  .estado-primary { background: rgba(255,161,74,0.2); color: #FFB874; }
   .estado-warning { background: rgba(255,193,7,0.22); color: #ffd54f; }
   .estado-danger  { background: rgba(244,67,54,0.22); color: #ef9a9a; }
   .estado-tertiary{ background: rgba(156,39,176,0.22); color: #ce93d8; }

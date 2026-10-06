@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { AlmacenService } from '../../../core/services/almacen.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { AlmacenPdfService } from '../almacen-pdf.service';
 import { Almacen, Baja, BajaCabecera, LoteAlmacen, MotivoBaja } from '../../../core/models/almacen.model';
 
 interface LineaBaja { lote: LoteAlmacen; cantidad: number; }
@@ -33,7 +34,8 @@ export class BajasPage implements OnInit {
   constructor(
     private almacenService: AlmacenService,
     private toastService: ToastService,
-    private alertController: AlertController
+    private alertController: AlertController,
+    private pdf: AlmacenPdfService
   ) {}
 
   ngOnInit(): void {
@@ -140,6 +142,8 @@ export class BajasPage implements OnInit {
       }
     });
   }
+
+  imprimir(): void { if (this.seleccionada) this.pdf.actaBaja(this.seleccionada); }
 
   abrirDetalle(b: BajaCabecera): void {
     this.almacenService.obtenerBaja(b.baj_id).subscribe({

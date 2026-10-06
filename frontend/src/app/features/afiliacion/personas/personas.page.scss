@@ -482,7 +482,7 @@
 // afiliado va a dictar y que se imprime en el carnet. No es un input: es un
 // valor derivado, así que va en <output> y no se puede editar.
 // El tinte se compone con color-mix desde el token de marca, para que el modo
-// oscuro (donde --brand-primary es un azul claro) funcione sin regla aparte.
+// oscuro (donde --brand-primary es un naranja claro) funcione sin regla aparte.
 .matricula-bloque {
   margin: var(--space-4) var(--space-4) 0;
   padding: var(--space-3);

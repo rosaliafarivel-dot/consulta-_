@@ -192,8 +192,44 @@ async function mapaSucursales(hoy = new Date()) {
   };
 }
 
+/**
+ * Existencias de una sucursal según su último reporte ENVIADO o VALIDADO (los borradores no cuentan:
+ * todavía no son oficiales). Es el saldo de cierre de ese mes, no un inventario en tiempo real.
+ * Lo ve cualquier usuario con sesión, igual que el mapa.
+ */
+async function stockSucursal(id) {
+  const idNum = idPositivo(id, 'Sucursal inválida.');
+  const sucursal = await prisma.farmadocSucursal.findUnique({ where: { id: idNum } });
+  if (!sucursal) throw new ApiError(404, 'no_encontrado', 'La sucursal no existe.');
+  const mov = await prisma.farmadocMovimiento.findFirst({
+    where: { sucursalId: idNum, estado: { in: ['enviado', 'validado'] } },
+    orderBy: [{ anio: 'desc' }, { mes: 'desc' }],
+    include: { lineas: { include: { insumo: { include: { categoria: true } } } } },
+  });
+  const base = { fds_id: sucursal.id, fds_nombre: sucursal.nombre };
+  if (!mov) return { ...base, periodo: null, estado: null, insumos: [] };
+  const insumos = mov.lineas
+    .map((l) => {
+      const saldo = Number(l.saldoActual);
+      const minimo = Number(l.insumo.stockMinimo);
+      return {
+        fdi_id: l.insumo.id,
+        fdi_nombre: l.insumo.nombre,
+        fdi_categoria: l.insumo.categoria.nombre,
+        fdi_unidad_medida: l.insumo.unidadMedida,
+        fdi_stock_minimo: minimo,
+        fdl_ingresos: Number(l.ingresos),
+        fdl_egresos: Number(l.egresos),
+        fdl_saldo_actual: saldo,
+        bajo_minimo: minimo > 0 && saldo < minimo,
+      };
+    })
+    .sort((a, b) => a.fdi_categoria.localeCompare(b.fdi_categoria, 'es') || a.fdi_nombre.localeCompare(b.fdi_nombre, 'es'));
+  return { ...base, periodo: { mes: mov.mes, anio: mov.anio }, estado: mov.estado, insumos };
+}
+
 module.exports = {
   listarDepartamentos, crearDepartamento, editarDepartamento, cambiarEstadoDepartamento,
   listarSucursales, crearSucursal, editarSucursal, cambiarEstadoSucursal,
-  mapDepartamento, mapSucursal, mapaSucursales,
+  mapDepartamento, mapSucursal, mapaSucursales, stockSucursal,
 };

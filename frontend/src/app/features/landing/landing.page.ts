@@ -6,6 +6,7 @@ import { SesionUsuario } from '../../core/models/usuario.model';
 import { AuthService } from '../../core/services/auth.service';
 import { ModuloService } from '../../core/services/modulo.service';
 import { GrupoModulos, agruparModulos, estadoInicialAcordeon } from '../../core/utils/agrupar-modulos';
+import { environment } from '../../../environments/environment';
 
 @Component({
   standalone: false,
@@ -17,9 +18,9 @@ export class LandingPage implements OnInit {
   sesion: SesionUsuario | null = null;
   modulos: Modulo[] = [];
   grupos: GrupoModulos[] = [];
-  /** Estado del acordeón: solo "EMR" arranca expandido. */
   gruposExpandido: Record<string, boolean> = {};
   fechaActual = new Date();
+  readonly esProduccion = environment.production;
 
   constructor(
     private authService: AuthService,
@@ -30,9 +31,7 @@ export class LandingPage implements OnInit {
 
   ngOnInit(): void {
     this.sesion = this.authService.obtenerSesion();
-    if (this.sesion) {
-      this.cargarModulos();
-    }
+    if (this.sesion) this.cargarModulos();
   }
 
   private cargarModulos(): void {
@@ -73,6 +72,12 @@ export class LandingPage implements OnInit {
   get nombreCompleto(): string {
     if (!this.sesion) return '';
     const u = this.sesion.usuario;
-    return `${u.srs_nombre} ${u.srs_apellido}`;
+    return `${u.srs_nombre} ${u.srs_apellido}`.trim();
+  }
+
+  get iniciales(): string {
+    const nombre = this.nombreCompleto;
+    if (!nombre) return 'IN';
+    return nombre.split(/\s+/).slice(0, 2).map(parte => parte[0]).join('').toUpperCase();
   }
 }

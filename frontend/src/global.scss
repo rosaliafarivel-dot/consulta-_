@@ -618,31 +618,96 @@ ion-progress-bar {
   .ec-sub { font-size: 12px; margin-top: 8px; font-weight: 400; color: var(--app-text-3); }
 }
 
-// ─── Tema oscuro · hover de tablas y filas ──────────────────────────────────
-//  Al pasar el cursor, la fila se aclara un poco (--fila-hover) en vez de
-//  volverse blanca. Solo aplica con .ion-palette-dark; el tema claro no cambia.
-//  !important: los estilos de cada página llevan atributos de encapsulación
-//  de Angular y ganarían por especificidad.
-.ion-palette-dark {
-  table tbody tr:hover,
-  table tbody tr:hover > td,
-  table tbody tr:hover > th,
-  tr.fila-click:hover,
-  tr.fila-click:hover > td,
-  .fila-clickeable:hover,
-  .fila-click:hover,
-  .dt__row--clicable:hover .dt__td {
-    background: var(--fila-hover) !important;
-    background-color: var(--fila-hover) !important;
-  }
 
-  @media (min-width: 1024px) {
-    ion-item[button]:hover,
-    .tarjeta[data-clickable]:hover,
-    .card-item:hover {
-      --background: var(--fila-hover);
-      --background-hover: var(--fila-hover);
-      background: var(--fila-hover);
-    }
+// ═══════════════════════════════════════════════════════════════════════════
+//  Rediseño INTEGRA — línea visual del login
+//  Superficies sólidas con borde fino, controles de 14px de radio, acento
+//  naranja (--ion-color-primary) y títulos en el color de texto principal.
+//  Va al final para ganar a las reglas "glass" anteriores sin tocarlas.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Botones: rectángulo redondeado (como "Iniciar sesión en INTEGRA"), no cápsula.
+ion-button {
+  --border-radius: var(--radius-md);
+  --box-shadow: none;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+  &[size="small"] { --border-radius: var(--radius-sm); }
+  &[size="large"] { font-size: var(--fs-body-lg); }
+  &[fill="outline"] { --border-width: 1px; --border-color: var(--border-strong); }
+}
+ion-fab-button { --box-shadow: var(--elevation-3); }
+
+// Barra superior de páginas: superficie sólida + línea inferior (sin blur).
+ion-header ion-toolbar {
+  --background: var(--surface-raised);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+}
+ion-header ion-title { color: var(--text-primary); }
+
+// Buscador y segmentos: mismo lenguaje que los campos del login.
+ion-searchbar {
+  --background: var(--surface-raised);
+  --border-radius: var(--radius-md);
+  --box-shadow: inset 0 0 0 1px var(--border-strong);
+  --icon-color: var(--text-secondary);
+  padding: 10px 12px 4px;
+}
+ion-segment {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+ion-segment-button {
+  --border-radius: var(--radius-sm);
+  border-radius: var(--radius-sm);
+  --indicator-color: var(--surface-raised);
+  --color-checked: var(--brand-primary);
+}
+
+// Tarjetas y acordeones
+ion-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elevation-2);
+}
+ion-accordion-group ion-accordion {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+}
+
+// Ventanas emergentes con la misma esquina de las tarjetas
+ion-modal { --border-radius: var(--radius-xl); }
+ion-alert { --backdrop-opacity: .5; }
+ion-alert::part(content) { border-radius: var(--radius-xl); }
+
+// Campos de formulario de Ionic dentro de cualquier página
+ion-input, ion-select, ion-textarea {
+  --placeholder-color: var(--text-secondary);
+  --placeholder-opacity: 1;
+}
+
+// Enlaces/botones de texto en el acento (versión legible sobre fondo claro/oscuro)
+ion-button[fill="clear"]:not([color]) { --color: var(--brand-primary); }
+ion-back-button { --color: var(--brand-primary); }
+// Pantallas de Farmacia con margen uniforme para el contenido del módulo.
+ion-content.pagina-farmacia {
+  --padding-start: var(--space-4);
+  --padding-end: var(--space-4);
+  --padding-top: var(--space-4);
+  --padding-bottom: var(--space-8);
+
+  .page-header { padding: 0 0 var(--space-4); }
+
+  @media (min-width: 768px) {
+    --padding-start: var(--space-8);
+    --padding-end: var(--space-8);
+    --padding-top: var(--space-6);
+    --padding-bottom: var(--space-10);
   }
 }

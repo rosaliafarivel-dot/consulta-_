@@ -4,6 +4,7 @@ import { AlertController } from '@ionic/angular';
 import { AlmacenService } from '../../../core/services/almacen.service';
 import { ClinicoService } from '../../../core/services/clinico.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { AlmacenPdfService } from '../almacen-pdf.service';
 import {
   Almacen, EstadoTransferencia, LoteAlmacen, Transferencia, TransferenciaCabecera
 } from '../../../core/models/almacen.model';
@@ -54,7 +55,8 @@ export class TransferenciasPage implements OnInit {
     private clinicoService: ClinicoService,
     private toastService: ToastService,
     private alertController: AlertController,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private pdf: AlmacenPdfService
   ) {}
 
   ngOnInit(): void {
@@ -226,6 +228,8 @@ export class TransferenciasPage implements OnInit {
       this.hayFaltantesEnRecepcion ? 'Recepción registrada con faltantes' : 'Transferencia recibida: el stock entró al destino'
     );
   }
+
+  imprimir(): void { if (this.seleccionada) this.pdf.actaTransferencia(this.seleccionada); }
 
   async anular(): Promise<void> {
     if (!this.seleccionada) return;

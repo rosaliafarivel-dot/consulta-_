@@ -16,4 +16,8 @@ export class EnfermeriaService {
   prescripciones(personaId?: number): Observable<any[]> { let params = new HttpParams(); if (personaId) params = params.set('personaId', personaId); return this.data(this.http.get<{data: any[]}>(`${this.url}/prescripciones`, { params })); }
   usuarios(): Observable<any[]> { return this.data(this.http.get<{data: any[]}>(`${environment.apiUrl}/usuarios`)); }
   alertas(personaId?: number): Observable<any[]> { return this.listar<any>('alertas', personaId); }
+  produccion(fecha: string): Observable<any[]> { return this.data(this.http.get<{data: any[]}>(`${this.url}/produccion`, { params: { fecha } })); }
+  guardarProduccion(payload: unknown): Observable<any> { return this.data(this.http.post<{data: any}>(`${this.url}/produccion`, payload)); }
+  pedidos(): Observable<any[]> { return this.data(this.http.get<{data: any[]}>(`${this.url}/pedidos`)); }
+  crearPedido(payload: unknown): Observable<any> { return this.data(this.http.post<{data: any}>(`${this.url}/pedidos`, payload)); }
 }

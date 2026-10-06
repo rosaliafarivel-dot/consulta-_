@@ -200,3 +200,24 @@ export interface MapaSucursales {
   periodo: { mes: number; anio: number };
   departamentos: MapaDepartamento[];
 }
+
+/** Existencia de un insumo en una sucursal: saldo de cierre de su último reporte enviado/validado. */
+export interface StockInsumo {
+  fdi_id: number;
+  fdi_nombre: string;
+  fdi_categoria: string;
+  fdi_unidad_medida: string;
+  fdi_stock_minimo: number;
+  fdl_ingresos: number;
+  fdl_egresos: number;
+  fdl_saldo_actual: number;
+  bajo_minimo: boolean;
+}
+export interface StockSucursal {
+  fds_id: number;
+  fds_nombre: string;
+  /** null = la sucursal todavía no tiene ningún reporte enviado ni validado. */
+  periodo: { mes: number; anio: number } | null;
+  estado: EstadoMovimiento | null;
+  insumos: StockInsumo[];
+}

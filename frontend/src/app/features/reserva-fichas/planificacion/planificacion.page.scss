@@ -46,10 +46,10 @@
   color: var(--app-text-2);
 }
 
-// `--ion-color-primary-tint` es el azul de marca un 10% más claro, no un tinte
+// `--ion-color-primary-tint` es el naranja de marca un 10% más claro, no un tinte
 // pálido: usarlo de fondo con el texto en `--ion-color-primary` daba 1,23:1.
 // El tinte se compone acá, y sale del token de marca para que el modo oscuro
-// (donde `--brand-primary` es un azul claro) funcione sin regla aparte.
+// (donde `--brand-primary` es un naranja claro) funcione sin regla aparte.
 .hora-chip {
   display: inline-block;
   padding: 4px 10px;

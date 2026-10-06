@@ -40,3 +40,9 @@
 .accion-item--peligro { color: var(--ion-color-danger); }
 .accion-item--peligro ion-icon { color: var(--ion-color-danger); }
 .accion-item--peligro:hover { background: rgba(var(--ion-color-danger-rgb), .12); }
+
+.aviso-actas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border-radius: var(--radius-md, 8px);
+  background: rgba(var(--ion-color-success-rgb), .12); color: var(--text-primary); font-size: .85rem; }
+.aviso-actas ion-icon { font-size: 18px; color: var(--ion-color-success); }
+.mov { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: .68rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.mov--dev { background: rgba(var(--ion-color-warning-rgb), .2); color: var(--ion-color-warning); }

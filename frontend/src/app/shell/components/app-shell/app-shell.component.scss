@@ -8,12 +8,7 @@
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  // A faint ambient color wash — Liquid Glass needs something behind it to
-  // refract. Kept subtle enough to stay a hospital app, not a wallpaper.
-  background:
-    radial-gradient(1200px 600px at 15% -10%, rgba(var(--ion-color-primary-rgb), .07), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(var(--ion-color-tertiary-rgb), .05), transparent 55%),
-    var(--surface-canvas);
+  background: var(--surface-canvas);
   overflow: hidden;
 }
 

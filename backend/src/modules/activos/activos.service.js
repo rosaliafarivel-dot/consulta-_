@@ -319,6 +319,8 @@ async function obtenerCatalogo() {
     calidades: reglas.CALIDADES,
     tiposAsignacion: reglas.TIPOS_ASIGNACION,
     motivosSalida: reglas.MOTIVOS_SALIDA,
+    /** Quién recibe las devoluciones (para mostrarlo antes de confirmar). */
+    encargadoDevolucionId: (await buscarEncargado())?.id ?? null,
   };
 }
 
@@ -543,17 +545,66 @@ async function eliminar(id) {
   });
 }
 
+/** «Nombre - ÁREA», como guardaba SIACFI al anotar quién tenía el activo antes. */
+function etiquetaCustodio(c) {
+  return [nombreCompleto(c), c.area?.nombre].filter(Boolean).join(' - ');
+}
+
+/** Quien recibe las devoluciones: el indicado (debe ser de Activos Fijos) o el que elige `reglas.elegirEncargado`. */
+async function buscarEncargado(encargadoId) {
+  if (encargadoId) {
+    const c = await prisma.activoCustodio.findUnique({ where: { id: Number(encargadoId) }, include: { area: true } });
+    if (!c || !c.activo || !reglas.esAreaActivosFijos(c.area?.nombre)) {
+      throw new ApiError(400, 'encargado_invalido', 'El encargado debe ser un custodio activo del área ACTIVOS FIJOS');
+    }
+    return c;
+  }
+  const candidatos = await prisma.activoCustodio.findMany({
+    where: { activo: true, area: { nombre: { equals: reglas.AREA_ALTA_AUTOMATICA, mode: 'insensitive' } } },
+    include: { area: true },
+    orderBy: { id: 'asc' },
+  });
+  return reglas.elegirEncargado(candidatos ?? []);
+}
+
+function mapDevolucion(activo, de, encargado) {
+  return { activoId: activo.id, codigo: activo.codigo, de: mapCustodio(de), a: mapCustodio(encargado) };
+}
+
 /**
  * Cierra la custodia vigente (si hay) y abre una nueva, todo dentro de `tx`.
- * `custodioAnterior` se arma «Nombre - ÁREA» como lo guardaba SIACFI.
+ *
+ * Si el activo lo tenía alguien que no es de Activos Fijos, antes de pasar al nuevo custodio se registra su
+ * DEVOLUCIÓN al encargado de Activos Fijos (fila `tipo = DEVOLUCION`, abierta y cerrada en el mismo instante):
+ * así el historial dice «A devolvió → Activos Fijos → B recibió» y se pueden emitir las dos actas.
+ * Devuelve la devolución hecha (o null).
  */
-async function asignarDentro(tx, activo, custodio, { tipo, observaciones, fecha, usuarioId }) {
+async function asignarDentro(tx, activo, custodio, { tipo, observaciones, fecha, usuarioId, encargado }) {
   const vigente = activo.asignaciones?.[0] ?? null;
   let custodioAnterior = null;
+  let devolucion = null;
   if (vigente) {
     await tx.activoAsignacion.update({ where: { id: vigente.id }, data: { fechaDevolucion: fecha } });
     const previo = vigente.custodio;
-    if (previo) custodioAnterior = [nombreCompleto(previo), previo.area?.nombre].filter(Boolean).join(' - ');
+    const etiquetaPrevio = previo ? etiquetaCustodio(previo) : null;
+    if (encargado && previo && reglas.requiereDevolucion(previo, custodio)) {
+      await tx.activoAsignacion.create({
+        data: {
+          activoId: activo.id,
+          custodioId: encargado.id,
+          custodioAnterior: etiquetaPrevio,
+          tipo: reglas.TIPO_DEVOLUCION,
+          observaciones: null,
+          fechaAsignacion: fecha,
+          fechaDevolucion: fecha,
+          usuarioId: usuarioId ?? null,
+        },
+      });
+      custodioAnterior = etiquetaCustodio(encargado);
+      devolucion = mapDevolucion(activo, previo, encargado);
+    } else {
+      custodioAnterior = etiquetaPrevio;
+    }
   }
   await tx.activoAsignacion.create({
     data: {
@@ -570,6 +621,7 @@ async function asignarDentro(tx, activo, custodio, { tipo, observaciones, fecha,
     where: { id: activo.id },
     data: { estado: tipo, fechaTransferencia: fecha },
   });
+  return devolucion;
 }
 
 function validarAsignacion({ custodioId, tipo }) {
@@ -580,10 +632,13 @@ function validarAsignacion({ custodioId, tipo }) {
 }
 
 async function cargarCustodioActivo(custodioId) {
-  const custodio = await prisma.activoCustodio.findUnique({ where: { id: Number(custodioId) } });
+  const custodio = await prisma.activoCustodio.findUnique({ where: { id: Number(custodioId) }, include: { area: true } });
   if (!custodio || !custodio.activo) throw new ApiError(400, 'custodio_invalido', 'El custodio indicado no existe o está inactivo');
   return custodio;
 }
+
+const AVISO_SIN_ENCARGADO =
+  'No hay custodios activos en el área ACTIVOS FIJOS: se transfirió sin la devolución intermedia. Registre un encargado para que las devoluciones queden documentadas.';
 
 async function asignar(id, datos, { usuarioId } = {}) {
   validarAsignacion(datos);
@@ -593,10 +648,16 @@ async function asignar(id, datos, { usuarioId } = {}) {
   }
   const custodio = await cargarCustodioActivo(datos.custodioId);
   const fecha = aFechaHora(datos.fechaAsignacion);
-  await prisma.$transaction((tx) =>
-    asignarDentro(tx, activo, custodio, { tipo: datos.tipo, observaciones: datos.observaciones, fecha, usuarioId }),
+  const hayQueDevolver = reglas.requiereDevolucion(activo.asignaciones?.[0]?.custodio, custodio);
+  const encargado = hayQueDevolver ? await buscarEncargado(datos.encargadoId) : null;
+  const devolucion = await prisma.$transaction((tx) =>
+    asignarDentro(tx, activo, custodio, { tipo: datos.tipo, observaciones: datos.observaciones, fecha, usuarioId, encargado }),
   );
-  return mapActivo(await cargarActivo(activo.id));
+  return {
+    ...mapActivo(await cargarActivo(activo.id)),
+    devolucion,
+    advertencia: hayQueDevolver && !encargado ? AVISO_SIN_ENCARGADO : null,
+  };
 }
 
 /** Asigna varios activos a un mismo custodio; los que no se pueden asignar se devuelven aparte. */
@@ -620,13 +681,60 @@ async function asignarMultiple(datos, { usuarioId } = {}) {
     else validos.push(a);
   }
 
+  const hayQueDevolver = validos.some((a) => reglas.requiereDevolucion(a.asignaciones?.[0]?.custodio, custodio));
+  const encargado = hayQueDevolver ? await buscarEncargado(datos.encargadoId) : null;
+
+  const devoluciones = [];
   await prisma.$transaction(async (tx) => {
     for (const a of validos) {
-      await asignarDentro(tx, a, custodio, { tipo: datos.tipo, observaciones: datos.observaciones, fecha, usuarioId });
+      const d = await asignarDentro(tx, a, custodio, { tipo: datos.tipo, observaciones: datos.observaciones, fecha, usuarioId, encargado });
+      if (d) devoluciones.push(d);
     }
   });
 
-  return { asignados: validos.length, omitidos };
+  return {
+    asignados: validos.length,
+    omitidos,
+    devoluciones,
+    advertencia: hayQueDevolver && !encargado ? AVISO_SIN_ENCARGADO : null,
+  };
+}
+
+/**
+ * Devolución explícita (el botón «Devolver» de SIACFI): el custodio vigente entrega el activo y pasa al
+ * encargado de Activos Fijos con estado DEVUELTO, a la espera de una nueva asignación.
+ */
+async function devolver(id, datos = {}, { usuarioId } = {}) {
+  const activo = await cargarActivo(id);
+  if (!reglas.puedeAsignar(activo.estado)) {
+    throw new ApiError(409, 'estado_invalido', `No se puede devolver un activo en estado ${activo.estado}`);
+  }
+  const vigente = activo.asignaciones?.[0] ?? null;
+  if (!vigente) throw new ApiError(409, 'sin_custodio', 'El activo no tiene custodio vigente: no hay nada que devolver');
+  if (reglas.esAreaActivosFijos(vigente.custodio?.area?.nombre)) {
+    throw new ApiError(409, 'ya_devuelto', 'El activo ya está a cargo de Activos Fijos');
+  }
+  const encargado = await buscarEncargado(datos.encargadoId);
+  if (!encargado) {
+    throw new ApiError(409, 'sin_encargado', 'No hay custodios activos en el área ACTIVOS FIJOS para recibir la devolución');
+  }
+  const fecha = aFechaHora(datos.fecha);
+  await prisma.$transaction(async (tx) => {
+    await tx.activoAsignacion.update({ where: { id: vigente.id }, data: { fechaDevolucion: fecha } });
+    await tx.activoAsignacion.create({
+      data: {
+        activoId: activo.id,
+        custodioId: encargado.id,
+        custodioAnterior: etiquetaCustodio(vigente.custodio),
+        tipo: reglas.TIPO_DEVOLUCION,
+        observaciones: limpio(datos.observaciones) ?? null,
+        fechaAsignacion: fecha,
+        usuarioId: usuarioId ?? null,
+      },
+    });
+    await tx.activoFijo.update({ where: { id: activo.id }, data: { estado: ESTADOS.DEVUELTO, fechaTransferencia: fecha } });
+  });
+  return { ...mapActivo(await cargarActivo(activo.id)), devolucion: mapDevolucion(activo, vigente.custodio, encargado) };
 }
 
 async function registrarSalida(id, datos, { usuarioId } = {}) {
@@ -856,6 +964,7 @@ module.exports = {
   eliminar,
   asignar,
   asignarMultiple,
+  devolver,
   registrarSalida,
   registrarRetorno,
   listarSalidas,

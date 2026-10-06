@@ -57,3 +57,7 @@
 }
 .atajo:hover { border-color: var(--brand-primary); color: var(--brand-primary); }
 .atajo--activo { background: rgba(var(--ion-color-warning-rgb), .18); border-color: var(--ion-color-warning); color: var(--ion-color-warning); font-weight: 600; }
+
+.nota-devolucion { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: var(--radius-md, 8px);
+  background: rgba(var(--ion-color-warning-rgb), .12); font-size: .8rem; line-height: 1.35; }
+.nota-devolucion ion-icon { flex: 0 0 auto; font-size: 18px; margin-top: 1px; color: var(--ion-color-warning); }

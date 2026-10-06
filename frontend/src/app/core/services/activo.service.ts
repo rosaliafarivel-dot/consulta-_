@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  ActivoCatalogo, ActivoCatalogoItem, ActivoFoto, ActivoCustodio, ActivoDetalle, ActivoFijo, ActivoFiltros,
+  ActivoCatalogo, ActivoCatalogoItem, ActivoFoto, ActivoCustodio, ActivoDetalle, ActivoConDevolucion, ActivoFijo, ActivoFiltros,
   ActivoNuevo, ActivoPagina, ActivoReporteArea, ActivoResumen, ActivoSalida, NombreCatalogo,
   ResultadoAsignacionMultiple, TipoAsignacion, MotivoSalida
 } from '../models/activo.model';
@@ -73,8 +73,12 @@ export class ActivoService {
   actualizar(id: number, datos: Partial<ActivoNuevo>): Observable<ActivoFijo> { return this.put(`/${id}`, datos); }
   eliminar(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/${id}`); }
 
-  asignar(id: number, datos: { custodioId: number; tipo: TipoAsignacion; observaciones?: string }): Observable<ActivoFijo> {
+  asignar(id: number, datos: { custodioId: number; tipo: TipoAsignacion; observaciones?: string }): Observable<ActivoConDevolucion> {
     return this.post(`/${id}/asignar`, datos);
+  }
+  /** Devuelve el activo al encargado de Activos Fijos (queda DEVUELTO, a la espera de otra asignación). */
+  devolver(id: number, datos: { observaciones?: string; encargadoId?: number } = {}): Observable<ActivoConDevolucion> {
+    return this.post(`/${id}/devolver`, datos);
   }
   asignarMultiple(datos: { activoIds: number[]; custodioId: number; tipo: TipoAsignacion; observaciones?: string }): Observable<ResultadoAsignacionMultiple> {
     return this.post('/asignar-multiple', datos);

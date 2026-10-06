@@ -77,6 +77,10 @@ const asignar = asyncHandler(async (req, res) => {
   res.json({ data: await service.asignar(req.params.id, req.body || {}, ctx(req)) });
 });
 
+const devolver = asyncHandler(async (req, res) => {
+  res.json({ data: await service.devolver(req.params.id, req.body || {}, ctx(req)) });
+});
+
 const asignarMultiple = asyncHandler(async (req, res) => {
   res.json({ data: await service.asignarMultiple(req.body || {}, ctx(req)) });
 });
@@ -143,6 +147,7 @@ module.exports = {
   eliminar,
   asignar,
   asignarMultiple,
+  devolver,
   registrarSalida,
   registrarRetorno,
   listarSalidas,

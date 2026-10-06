@@ -8,7 +8,7 @@
   padding: 0 16px 16px; overflow-x: auto;
   @media (max-width: 768px) { display: none; }
 }
-.chip-clasificacion { display: inline-block; padding: 4px 9px; border-radius: 999px; background: rgba(21,101,192,.1); color: #1565C0; font-size: .78rem; font-weight: 600; }
+.chip-clasificacion { display: inline-block; padding: 4px 9px; border-radius: 999px; background: rgba(0,121,107,.1); color: #00796B; font-size: .78rem; font-weight: 600; }
 .chip-ambulancia { background: rgba(198,40,40,.1); color: #C62828; }
 .gps-ubicacion { display: block; color: var(--ion-color-success-shade); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .gps-sin-ubicacion { display: block; color: var(--ion-color-medium); font-size: .8rem; }
@@ -16,7 +16,7 @@
 .leyenda-gps { display: flex; gap: 18px; padding: 0 18px 10px; color: var(--ion-color-medium); font-size: .82rem; }
 .leyenda-gps span { display: inline-flex; align-items: center; gap: 6px; }
 .gps-punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
-.gps-punto-flota { background: #1565C0; }
+.gps-punto-flota { background: #00796B; }
 .gps-punto-ambulancia { background: #C62828; }
 .panel-sin-gps { margin: 0 16px 24px; padding: 16px; border: 1px solid var(--ion-color-light-shade); border-radius: 12px; background: var(--ion-item-background, var(--ion-background-color)); }
 .panel-sin-gps h2 { margin: 0 0 6px; font-size: 1rem; }
@@ -44,13 +44,13 @@
 
 .estado-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
 .estado-success { background: rgba(76,175,80,0.12); color: #2e7d32; }
-.estado-primary { background: rgba(56,128,255,0.12); color: #1a56cc; }
+.estado-primary { background: color-mix(in srgb, var(--brand-primary) 12%, transparent); color: var(--brand-primary-strong); }
 .estado-warning { background: rgba(255,193,7,0.15); color: #a06800; }
 .estado-danger  { background: rgba(244,67,54,0.12); color: #c62828; }
 .estado-neutral { background: rgba(120,120,120,0.14); color: #555; }
 @media (prefers-color-scheme: dark) {
   .estado-success { background: rgba(76,175,80,0.2); color: #81C784; }
-  .estado-primary { background: rgba(56,128,255,0.2); color: #82b1ff; }
+  .estado-primary { background: rgba(255,161,74,0.2); color: #FFB874; }
   .estado-warning { background: rgba(255,193,7,0.2); color: #ffd54f; }
   .estado-danger  { background: rgba(244,67,54,0.2); color: #ef9a9a; }
   .estado-neutral { background: rgba(200,200,200,0.16); color: #ccc; }

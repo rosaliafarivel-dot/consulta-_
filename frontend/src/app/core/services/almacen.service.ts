@@ -10,7 +10,7 @@ import {
   LoteAlmacen, ResumenStock, ReporteVencimientos, Kardex,
   Transferencia, TransferenciaCabecera, Proveedor,
   EstadoTransferencia, MotivoBaja, Baja, BajaCabecera, StockMinimo, FilaReposicion,
-  EstadoInventario, InventarioFisico, InventarioFisicoCabecera
+  EstadoInventario, InventarioFisico, InventarioFisicoCabecera, ConsultaCodigo
 } from '../models/almacen.model';
 
 @Injectable({ providedIn: 'root' })
@@ -158,6 +158,11 @@ export class AlmacenService {
 
   ajustarLote(datos: { lta_id: number; delta: number; motivo: string }): Observable<LoteAlmacen> {
     return this.http.post<{ data: LoteAlmacen }>(`${environment.apiUrl}/almacenes/stock/ajustes`, datos).pipe(map(({ data }) => data));
+  }
+
+  /** Busca por contenido de etiqueta QR (LOTE:<id>), código de lote o código de medicamento. */
+  buscarPorCodigo(codigo: string, almacenId?: number): Observable<ConsultaCodigo> {
+    return this.http.get<{ data: ConsultaCodigo }>(`${environment.apiUrl}/almacenes/stock/buscar`, { params: this.params({ codigo, almacenId }) }).pipe(map(({ data }) => data));
   }
 
   // ── Transferencias entre almacenes ────────────────────────────

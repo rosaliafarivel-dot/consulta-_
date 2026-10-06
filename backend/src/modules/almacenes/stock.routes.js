@@ -8,6 +8,7 @@ router.get('/', authJwt, controller.listar);
 router.get('/resumen', authJwt, controller.resumen);
 router.get('/vencimientos', authJwt, controller.vencimientos);
 router.get('/kardex', authJwt, controller.kardex);
+router.get('/buscar', authJwt, controller.buscar);
 router.get('/reposicion', authJwt, controller.reposicion);
 router.get('/minimos', authJwt, controller.listarMinimos);
 router.put('/minimos', authJwt, requireRole('admin', 'farmaceutico'), controller.guardarMinimo);

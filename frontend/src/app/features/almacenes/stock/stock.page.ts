@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { AlmacenService } from '../../../core/services/almacen.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { AlmacenPdfService } from '../almacen-pdf.service';
 import { Almacen, EstadoLote, LoteAlmacen, ResumenStock } from '../../../core/models/almacen.model';
 
 @Component({
@@ -23,7 +24,8 @@ export class StockPage implements OnInit {
   constructor(
     private almacenService: AlmacenService,
     private toastService: ToastService,
-    private alertController: AlertController
+    private alertController: AlertController,
+    private pdf: AlmacenPdfService
   ) {}
 
   ngOnInit(): void {
@@ -44,6 +46,11 @@ export class StockPage implements OnInit {
   get filas(): LoteAlmacen[] {
     return this.lotes.filter(l => this.filtroEstado === 'todos' || l.estado === this.filtroEstado);
   }
+
+  exportarCsv(): void { this.pdf.csvLotes('stock-por-lote', this.filas); }
+  reportePdf(): void { this.pdf.reporteStock(this.filas, this.resumen); }
+  etiquetas(): void { if (this.filas.length) this.pdf.etiquetasLotes(this.filas); }
+  etiquetaDe(l: LoteAlmacen): void { this.pdf.etiquetasLotes([l]); }
 
   etiquetaEstado(l: LoteAlmacen): string {
     if (l.estado === 'vencido') return `Vencido hace ${Math.abs(l.dias_para_vencer)} d`;

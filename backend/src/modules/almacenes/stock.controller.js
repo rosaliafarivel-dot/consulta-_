@@ -48,4 +48,8 @@ const reposicion = asyncHandler(async (req, res) => {
   res.json({ data: await service.reposicion({ almacenId: req.query.almacenId }) });
 });
 
-module.exports = { listar, resumen, vencimientos, kardex, ajustar, listarMinimos, guardarMinimo, eliminarMinimo, reposicion };
+const buscar = asyncHandler(async (req, res) => {
+  res.json({ data: await service.buscarPorCodigo({ codigo: req.query.codigo, almacenId: req.query.almacenId }) });
+});
+
+module.exports = { listar, resumen, vencimientos, kardex, ajustar, listarMinimos, guardarMinimo, eliminarMinimo, reposicion, buscar };

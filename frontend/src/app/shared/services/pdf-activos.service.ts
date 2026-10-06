@@ -31,6 +31,20 @@ export interface ActivoParaEtiqueta {
   custodio?: { nombreCompleto: string; area?: string | null } | null;
 }
 
+export interface OpcionesActaAsignacion { tipo?: string | null; fecha?: string | Date | null; observaciones?: string | null }
+
+/** Un acta de devolución agrupa los activos que entrega un mismo custodio anterior. */
+export interface DatosActaDevolucion {
+  activos: ActivoParaActa[];
+  custodioAnterior: string | null;
+  encargado: string | null;
+  /** Unidad/regional del custodio que devuelve. */
+  area: string | null;
+  tipo?: string | null;
+  fecha?: string | Date | null;
+  observaciones?: string | null;
+}
+
 const FINALIDAD_CUSTODIA =
   'Para informar a la Unidad de Activos Fijos quien sera el funcionario Responsable de los bienes detallados y cual sera su ' +
   'ubicacion fisica dentro de la CSC(Dependencia Especifica) y cual sera su Ubicacion Fisica dentro de la CSC(Dependencia Especifica).';
@@ -78,81 +92,94 @@ export class PdfActivosService {
   // ── Formularios ──────────────────────────────────────────────
 
   /** ACTA DE ASIGNACION: lo que recibe un custodio (uno o varios activos). */
-  actaAsignacion(
-    custodio: ActivoCustodio,
-    activos: ActivoParaActa[],
-    opciones: { tipo?: string | null; fecha?: string | Date | null; observaciones?: string | null } = {}
-  ): Promise<void> {
+  actaAsignacion(custodio: ActivoCustodio, activos: ActivoParaActa[], opciones: OpcionesActaAsignacion = {}): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
-      let y = this.encabezado(doc, 'ACTA DE ASIGNACION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
-      y = this.fechaYMotivo(doc, y, opciones.fecha, 'MOTIVO DE LA ASIGNACION DEL BIEN', opciones.tipo);
-      y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
-      y = this.campos(doc, y, [
-        ['NOMBRE DEL CUSTODIO:', custodio.nombreCompleto, 80],
-        ['C.I. DEL CUSTODIO:', custodio.ci || '—', 60],
-        ['UNIDAD/REGIONAL:', custodio.area || '—', 80]
-      ]);
-      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
-      y = this.tabla(doc, y, [
-        { titulo: 'N#', ancho: 10, alinear: 'center' },
-        { titulo: 'CODIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
-        { titulo: 'DESCRIPCION DEL BIEN', ancho: 60 },
-        { titulo: 'NUMERO DE SERIE', ancho: 35, alinear: 'center' },
-        { titulo: 'ESTADO DEL BIEN', ancho: 20, alinear: 'center' },
-        { titulo: 'OBSERVACIONES', ancho: 45, alinear: 'center' }
-      ], activos.map((a, i) => [String(i + 1), a.codigo, this.descripcion(a), a.serie || '', a.calidad, opciones.observaciones || '']));
-      y = this.observaciones(doc, y, null);
-      y = this.glosa(doc, y);
-      this.firmas(doc, y, [
-        { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
-        { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
-        { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
-      ]);
+      this.pintarAsignacion(doc, custodio, activos, opciones);
       this.entregar(doc, `reporte_asignacion_${activos[0]?.codigo ?? ''}.pdf`);
     });
   }
 
-  /** ACTA DE DEVOLUCION: el custodio anterior devuelve el bien. */
-  actaDevolucion(datos: {
-    activo: ActivoParaActa;
-    custodioAnterior: string | null;
-    encargado: string | null;
-    area: string | null;
-    tipo?: string | null;
-    fecha?: string | Date | null;
-    observaciones?: string | null;
-  }): Promise<void> {
+  /** ACTA DE DEVOLUCION: el custodio anterior devuelve el bien (o varios) al encargado de Activos Fijos. */
+  actaDevolucion(datos: DatosActaDevolucion): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
-      let y = this.encabezado(doc, 'ACTA DE DEVOLUCION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
-      y = this.fechaYMotivo(doc, y, datos.fecha, 'MOTIVO DE LA DEVOLUCION DEL BIEN', datos.tipo);
-      y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
-      y = this.campos(doc, y, [
-        ['NOMBRE DEL CUSTODIO ANTERIOR:', datos.custodioAnterior || '—', 80],
-        ['NOMBRE DEL ENCARGADO DE ACTIVOS:', datos.encargado || '—', 60],
-        ['UNIDAD/REGIONAL DEL CUSTODIO:', datos.area || '—', 60]
-      ], 52);
-      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
-      y = this.tabla(doc, y, [
-        { titulo: 'ID', ancho: 10, alinear: 'center' },
-        { titulo: 'CODIGO ACTIVO', ancho: 20, alinear: 'center' },
-        { titulo: 'DESCRIPCION', ancho: 45 },
-        { titulo: 'MARCA', ancho: 25, alinear: 'center' },
-        { titulo: 'MODELO', ancho: 25, alinear: 'center' },
-        { titulo: 'SERIE', ancho: 25, alinear: 'center' },
-        { titulo: 'ESTADO', ancho: 20, alinear: 'center' },
-        { titulo: 'OBSERVACIONES', ancho: 20, alinear: 'center' }
-      ], [['1', datos.activo.codigo, this.descripcion(datos.activo), datos.activo.marca || '', datos.activo.modelo || '', datos.activo.serie || '', datos.activo.calidad, datos.observaciones || '']]);
-      y = this.observaciones(doc, y, null);
-      y = this.glosa(doc, y);
-      this.firmas(doc, y, [
-        { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
-        { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
-        { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
-      ]);
-      this.entregar(doc, `reporte_asignacion_${datos.activo.codigo}.pdf`);
+      this.pintarDevolucion(doc, datos);
+      this.entregar(doc, `reporte_devolucion_${datos.activos[0]?.codigo ?? ''}.pdf`);
     });
+  }
+
+  /**
+   * Las actas de un movimiento en UN solo PDF: primero la de devolución de cada custodio anterior (a Activos
+   * Fijos) y al final la de asignación al nuevo custodio. Un solo archivo = una sola ventana y una sola
+   * impresión (el navegador bloquea abrir varias pestañas de una vez).
+   */
+  actasDeMovimiento(devoluciones: DatosActaDevolucion[], asignacion: { custodio: ActivoCustodio; activos: ActivoParaActa[]; opciones?: OpcionesActaAsignacion } | null, nombreArchivo = 'actas_movimiento.pdf'): Promise<void> {
+    return this.generar(async () => {
+      if (!devoluciones.length && !asignacion) return;
+      const doc = await this.nuevoDocumento();
+      let primera = true;
+      const nuevaHoja = () => { if (!primera) { doc.addPage(); this.marcaDeAguaSync(doc); } primera = false; };
+      for (const d of devoluciones) { nuevaHoja(); this.pintarDevolucion(doc, d); }
+      if (asignacion) { nuevaHoja(); this.pintarAsignacion(doc, asignacion.custodio, asignacion.activos, asignacion.opciones ?? {}); }
+      this.entregar(doc, nombreArchivo);
+    });
+  }
+
+  private pintarAsignacion(doc: jsPDF, custodio: ActivoCustodio, activos: ActivoParaActa[], opciones: OpcionesActaAsignacion): void {
+    let y = this.encabezado(doc, 'ACTA DE ASIGNACION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
+    y = this.fechaYMotivo(doc, y, opciones.fecha, 'MOTIVO DE LA ASIGNACION DEL BIEN', opciones.tipo);
+    y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
+    y = this.campos(doc, y, [
+      ['NOMBRE DEL CUSTODIO:', custodio.nombreCompleto, 80],
+      ['C.I. DEL CUSTODIO:', custodio.ci || '—', 60],
+      ['UNIDAD/REGIONAL:', custodio.area || '—', 80]
+    ]);
+    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+    y = this.tabla(doc, y, [
+      { titulo: 'N#', ancho: 10, alinear: 'center' },
+      { titulo: 'CODIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
+      { titulo: 'DESCRIPCION DEL BIEN', ancho: 60 },
+      { titulo: 'NUMERO DE SERIE', ancho: 35, alinear: 'center' },
+      { titulo: 'ESTADO DEL BIEN', ancho: 20, alinear: 'center' },
+      { titulo: 'OBSERVACIONES', ancho: 45, alinear: 'center' }
+    ], activos.map((a, i) => [String(i + 1), a.codigo, this.descripcion(a), a.serie || '', a.calidad, opciones.observaciones || '']));
+    y = this.observaciones(doc, y, null);
+    y = this.glosa(doc, y);
+    this.firmas(doc, y, [
+      { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
+      { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
+      { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
+    ]);
+  }
+
+  private pintarDevolucion(doc: jsPDF, datos: DatosActaDevolucion): void {
+    let y = this.encabezado(doc, 'ACTA DE DEVOLUCION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
+    y = this.fechaYMotivo(doc, y, datos.fecha, 'MOTIVO DE LA DEVOLUCION DEL BIEN', datos.tipo);
+    y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
+    y = this.campos(doc, y, [
+      ['NOMBRE DEL CUSTODIO ANTERIOR:', datos.custodioAnterior || '—', 80],
+      ['NOMBRE DEL ENCARGADO DE ACTIVOS:', datos.encargado || '—', 60],
+      ['UNIDAD/REGIONAL DEL CUSTODIO:', datos.area || '—', 60]
+    ], 52);
+    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+    y = this.tabla(doc, y, [
+      { titulo: 'ID', ancho: 10, alinear: 'center' },
+      { titulo: 'CODIGO ACTIVO', ancho: 20, alinear: 'center' },
+      { titulo: 'DESCRIPCION', ancho: 40 },
+      { titulo: 'MARCA', ancho: 25, alinear: 'center' },
+      { titulo: 'MODELO', ancho: 25, alinear: 'center' },
+      { titulo: 'SERIE', ancho: 25, alinear: 'center' },
+      { titulo: 'ESTADO', ancho: 20, alinear: 'center' },
+      { titulo: 'OBSERVACIONES', ancho: 25, alinear: 'center' }
+    ], datos.activos.map((a, i) => [String(i + 1), a.codigo, this.descripcion(a), a.marca || '', a.modelo || '', a.serie || '', a.calidad, datos.observaciones || '']));
+    y = this.observaciones(doc, y, null);
+    y = this.glosa(doc, y);
+    this.firmas(doc, y, [
+      { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
+      { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
+      { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
+    ]);
   }
 
   /** ACTA DE BAJA DE ACTIVO. */

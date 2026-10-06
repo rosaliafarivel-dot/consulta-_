@@ -153,7 +153,7 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     conUbicacion.forEach(v => {
       const ambulancia = v.veh_tipo === 'ambulancia';
       L.circleMarker([v.veh_ubicacion_lat!, v.veh_ubicacion_lng!], {
-        radius: 9, color: ambulancia ? '#C62828' : '#1565C0', fillOpacity: 0.9
+        radius: 9, color: ambulancia ? '#C62828' : '#00796B', fillOpacity: 0.9
       }).addTo(this.mapa as L.Map)
         .bindPopup(`<strong>${v.veh_placa}</strong><br>${v.veh_marca} ${v.veh_modelo}<br>${ambulancia ? 'Ambulancia' : this.etiquetaTipo(v.veh_tipo)} · ${this.etiquetaEstado(v.veh_estado)}`);
     });

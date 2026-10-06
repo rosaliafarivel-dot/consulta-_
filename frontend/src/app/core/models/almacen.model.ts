@@ -271,3 +271,14 @@ export interface InventarioFisicoDetalle {
 }
 
 export interface InventarioFisico extends InventarioFisicoCabecera { detalles: InventarioFisicoDetalle[]; }
+
+export interface ConsultaCodigo {
+  tipo: 'lote' | 'medicamento';
+  codigo: string;
+  medicamento: string | null;
+  medicamento_codigo: string | null;
+  total_existencia: number;
+  existencia_utilizable: number;
+  proximo_vencimiento: string | null;
+  lotes: LoteAlmacen[];
+}

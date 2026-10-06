@@ -4,6 +4,11 @@
       <h1 class="page-titulo">Stock por lote</h1>
       <p class="page-subtitulo">{{ filas.length }} lote(s) con existencia</p>
     </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="exportarCsv()"><ion-icon name="download-outline" slot="start"></ion-icon>CSV</ion-button>
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="reportePdf()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="etiquetas()"><ion-icon name="qr-code-outline" slot="start"></ion-icon>Etiquetas QR</ion-button>
+    </div>
   </div>
 
   <div class="kpi-grid" *ngIf="resumen">
@@ -52,7 +57,10 @@
             <td>{{ l.lta_fecha_vencimiento }}</td>
             <td><app-status-chip [tono]="tonoEstado(l)" [texto]="etiquetaEstado(l)"></app-status-chip></td>
             <td class="sec">{{ l.lta_ubicacion_rack || '—' }}</td>
-            <td><ion-button size="small" fill="clear" (click)="ajustar(l)">Ajustar</ion-button></td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="ajustar(l)">Ajustar</ion-button>
+              <ion-button size="small" fill="clear" (click)="etiquetaDe(l)" aria-label="Etiqueta QR del lote"><ion-icon name="qr-code-outline" slot="icon-only"></ion-icon></ion-button>
+            </td>
           </tr>
         </tbody>
       </table>

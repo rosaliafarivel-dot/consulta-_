@@ -88,6 +88,13 @@
               <div><dt>Activos</dt><dd>{{ seleccionados.size }}</dd></div>
             </dl>
 
+            <p class="nota-devolucion" *ngIf="aDevolver > 0">
+              <ion-icon name="return-down-back-outline"></ion-icon>
+              <span><strong>{{ aDevolver }}</strong> de los activos tienen custodio actual: se devolverán primero a
+                <strong>{{ encargado?.nombreCompleto || 'Activos Fijos' }}</strong> (Activos Fijos) y de ahí pasarán al nuevo custodio.
+                Las actas de devolución y de asignación salen al confirmar.</span>
+            </p>
+
             <p class="rotulo">Tipo de asignación</p>
             <ion-segment [(ngModel)]="tipo" class="segmento">
               <ion-segment-button *ngFor="let t of catalogo.tiposAsignacion" [value]="t"><ion-label>{{ textoEstado(t) }}</ion-label></ion-segment-button>
@@ -110,12 +117,12 @@
 
         <app-section-card *ngIf="resultado" titulo="Resultado">
           <div class="paso">
-            <p><strong>{{ resultado.asignados }}</strong> activo(s) asignados.</p>
+            <p><strong>{{ resultado.asignados }}</strong> activo(s) asignados<ng-container *ngIf="resultado.devoluciones.length">; {{ resultado.devoluciones.length }} pasaron antes por Activos Fijos (devolución)</ng-container>.</p>
             <ul class="omitidos" *ngIf="resultado.omitidos.length">
               <li *ngFor="let o of resultado.omitidos">{{ o.codigo || '#' + o.id }} — no se asignó: {{ o.motivo }}</li>
             </ul>
-            <ion-button *ngIf="ultimosAsignados.length" expand="block" fill="outline" (click)="generarActa()">
-              <ion-icon name="document-text-outline" slot="start"></ion-icon>Generar acta PDF
+            <ion-button *ngIf="abrirActas" expand="block" fill="outline" (click)="abrirActas()">
+              <ion-icon name="document-text-outline" slot="start"></ion-icon>Abrir actas de nuevo
             </ion-button>
           </div>
         </app-section-card>

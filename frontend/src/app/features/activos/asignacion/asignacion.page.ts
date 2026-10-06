@@ -5,7 +5,7 @@ import { ActivoCatalogo, ActivoCustodio, ActivoFijo, ResultadoAsignacionMultiple
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
-import { mensajeError, textoEstado } from '../activos.util';
+import { actasDeDevolucion, mensajeError, textoEstado } from '../activos.util';
 
 @Component({
   standalone: false,
@@ -29,10 +29,8 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
   soloSinCustodio = false;
   guardando = false;
   resultado: ResultadoAsignacionMultiple | null = null;
-  ultimoCustodio: ActivoCustodio | null = null;
-  ultimosAsignados: ActivoFijo[] = [];
-  ultimoTipo: TipoAsignacion = 'ASIGNACION';
-  ultimaObservacion = '';
+  /** Vuelve a abrir las actas (devolución + asignación) de la última operación. */
+  abrirActas: (() => void) | null = null;
   readonly textoEstado = textoEstado;
   private temporizador?: ReturnType<typeof setTimeout>;
 
@@ -95,33 +93,45 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
   seleccionarTodos(): void { this.resultados.forEach(a => this.seleccionados.set(a.id, a)); }
   vaciarSeleccion(): void { this.seleccionados.clear(); }
 
+  private esActivosFijos(area?: string | null): boolean { return (area ?? '').trim().toUpperCase() === 'ACTIVOS FIJOS'; }
+
+  /** Encargado de Activos Fijos que recibirá las devoluciones. */
+  get encargado(): ActivoCustodio | null {
+    return this.catalogo?.custodios.find(c => c.id === this.catalogo?.encargadoDevolucionId) ?? null;
+  }
+
+  /** Cuántos de los elegidos tienen hoy un custodio de otra área y pasarán primero por Activos Fijos. */
+  get aDevolver(): number {
+    if (this.esActivosFijos(this.custodioElegido?.area)) return 0;
+    return this.lista.filter(a => a.custodio && !this.esActivosFijos(a.custodio.area)).length;
+  }
+
   confirmar(): void {
-    if (!this.custodioId) { this.toast.advertencia('Elija el custodio destino'); return; }
+    const destino = this.custodioElegido;
+    if (!this.custodioId || !destino) { this.toast.advertencia('Elija el custodio destino'); return; }
     if (this.seleccionados.size === 0) { this.toast.advertencia('Seleccione al menos un activo'); return; }
     this.guardando = true;
     const enviados = this.lista;
-    this.activos.asignarMultiple({
-      activoIds: enviados.map(a => a.id), custodioId: this.custodioId, tipo: this.tipo, observaciones: this.observaciones
-    }).subscribe({
+    const { tipo, observaciones } = this;
+    this.activos.asignarMultiple({ activoIds: enviados.map(a => a.id), custodioId: this.custodioId, tipo, observaciones }).subscribe({
       next: r => {
         this.guardando = false;
         this.resultado = r;
         const omitidos = new Set(r.omitidos.map(o => o.id));
-        this.ultimosAsignados = enviados.filter(a => !omitidos.has(a.id));
-        this.ultimoCustodio = this.custodioElegido;
-        this.ultimoTipo = this.tipo;
-        this.ultimaObservacion = this.observaciones;
+        const asignados = enviados.filter(a => !omitidos.has(a.id));
         this.seleccionados.clear();
         this.resultados = [];
-        this.toast.exito(`${r.asignados} activo(s) asignados`);
+        if (r.advertencia) this.toast.advertencia(r.advertencia);
+        this.toast.exito(`${r.asignados} activo(s) asignados${r.devoluciones.length ? ` (${r.devoluciones.length} pasaron antes por Activos Fijos)` : ''}`);
+        if (asignados.length) {
+          // Las actas salen al asignar: una de devolución por cada custodio que entregó + la de asignación.
+          const devoluciones = actasDeDevolucion(r.devoluciones, new Map(asignados.map(a => [a.id, a])), { observaciones });
+          const abrir = () => this.pdf.actasDeMovimiento(devoluciones, { custodio: destino, activos: asignados, opciones: { tipo, observaciones } }, 'actas_asignacion.pdf');
+          this.abrirActas = abrir;
+          abrir();
+        }
       },
       error: e => { this.guardando = false; this.toast.error(mensajeError(e)); }
     });
-  }
-
-  generarActa(): void {
-    if (this.ultimoCustodio && this.ultimosAsignados.length) {
-      this.pdf.actaAsignacion(this.ultimoCustodio, this.ultimosAsignados, { tipo: this.ultimoTipo, observaciones: this.ultimaObservacion });
-    }
   }
 }

@@ -55,6 +55,7 @@ router.get('/:id', ...lectura, controller.obtener);
 router.put('/:id', ...gestion, controller.actualizar);
 router.delete('/:id', ...soloAdmin, controller.eliminar);
 router.post('/:id/asignar', ...gestion, controller.asignar);
+router.post('/:id/devolver', ...gestion, controller.devolver);
 router.post('/:id/salidas', ...gestion, controller.registrarSalida);
 router.post('/:id/baja', ...soloAdmin, controller.darDeBaja);
 router.get('/:id/fotos', ...lectura, controller.listarFotos);

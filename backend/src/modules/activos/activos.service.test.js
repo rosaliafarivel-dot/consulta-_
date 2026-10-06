@@ -8,7 +8,7 @@ jest.mock('../../config/prisma-client', () => {
     activoFijo: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), update: jest.fn() },
     activoAsignacion: { count: jest.fn() },
     activoSalida: { findUnique: jest.fn(), count: jest.fn() },
-    activoCustodio: { findUnique: jest.fn(), findFirst: jest.fn() },
+    activoCustodio: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
     usuario: { findUnique: jest.fn() },
     $transaction: jest.fn(async (fn) => fn(tx)),
     __tx: tx,
@@ -294,5 +294,131 @@ describe('fotos', () => {
     await expect(service.listarFotos(10, { usuario: { id: 8, rolCodigo: 'custodio_activos' } })).rejects.toMatchObject({ status: 403 });
     prisma.activoCustodio.findUnique.mockResolvedValue(custodio(1));
     await expect(service.listarFotos(10, { usuario: { id: 8, rolCodigo: 'custodio_activos' } })).resolves.toEqual([]);
+  });
+});
+
+// ── Devolución al encargado de Activos Fijos ─────────────────────────
+const encargado = (extra = {}) => custodio(9, { nombre: 'Valdemar', apellido: 'Irahola', cargo: 'Encargado de Activos fijos', area: { nombre: 'ACTIVOS FIJOS' }, ...extra });
+
+describe('asignar con devolución automática', () => {
+  beforeEach(() => {
+    prisma.activoCustodio.findMany.mockResolvedValue([encargado()]);
+  });
+
+  test('si lo tenía alguien de otra área, primero vuelve a Activos Fijos y de ahí pasa al nuevo custodio', async () => {
+    prisma.activoFijo.findUnique
+      .mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] }))
+      .mockResolvedValueOnce(activoCon({ estado: 'TRANSFERENCIA' }));
+    prisma.activoCustodio.findUnique.mockResolvedValue(custodio(2, { nombre: 'Luis', area: { nombre: 'SISTEMAS' } }));
+
+    const r = await service.asignar(10, { custodioId: 2, tipo: 'TRANSFERENCIA' }, { usuarioId: 5 });
+
+    expect(tx.activoAsignacion.update).toHaveBeenCalledWith({ where: { id: 77 }, data: { fechaDevolucion: expect.any(Date) } });
+    expect(tx.activoAsignacion.create).toHaveBeenCalledTimes(2);
+    expect(tx.activoAsignacion.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({
+        custodioId: 9, custodioAnterior: 'Ana Rojas - FARMACIA', tipo: 'DEVOLUCION', fechaDevolucion: expect.any(Date), usuarioId: 5,
+      }),
+    });
+    expect(tx.activoAsignacion.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({ custodioId: 2, custodioAnterior: 'Valdemar Irahola - ACTIVOS FIJOS', tipo: 'TRANSFERENCIA' }),
+    });
+    expect(r.devolucion).toMatchObject({ activoId: 10, codigo: '11-0001', de: { id: 1 }, a: { id: 9 } });
+    expect(r.advertencia).toBeNull();
+  });
+
+  test('no hay devolución intermedia si ya lo tiene Activos Fijos', async () => {
+    prisma.activoFijo.findUnique
+      .mockResolvedValueOnce(activoCon({ asignaciones: [vigente({ custodio: encargado() })] }))
+      .mockResolvedValueOnce(activoCon());
+    prisma.activoCustodio.findUnique.mockResolvedValue(custodio(2));
+
+    const r = await service.asignar(10, { custodioId: 2, tipo: 'ASIGNACION' });
+
+    expect(tx.activoAsignacion.create).toHaveBeenCalledTimes(1);
+    expect(tx.activoAsignacion.create).toHaveBeenCalledWith({ data: expect.objectContaining({ custodioAnterior: 'Valdemar Irahola - ACTIVOS FIJOS', tipo: 'ASIGNACION' }) });
+    expect(r.devolucion).toBeNull();
+  });
+
+  test('no hay devolución intermedia si el destino ya es Activos Fijos', async () => {
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] })).mockResolvedValueOnce(activoCon());
+    prisma.activoCustodio.findUnique.mockResolvedValue(encargado());
+
+    const r = await service.asignar(10, { custodioId: 9, tipo: 'ASIGNACION' });
+
+    expect(tx.activoAsignacion.create).toHaveBeenCalledTimes(1);
+    expect(r.devolucion).toBeNull();
+  });
+
+  test('sin encargado en Activos Fijos transfiere igual pero avisa', async () => {
+    prisma.activoCustodio.findMany.mockResolvedValue([]);
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] })).mockResolvedValueOnce(activoCon());
+    prisma.activoCustodio.findUnique.mockResolvedValue(custodio(2, { area: { nombre: 'SISTEMAS' } }));
+
+    const r = await service.asignar(10, { custodioId: 2, tipo: 'TRANSFERENCIA' });
+
+    expect(tx.activoAsignacion.create).toHaveBeenCalledTimes(1);
+    expect(r.devolucion).toBeNull();
+    expect(r.advertencia).toMatch(/ACTIVOS FIJOS/);
+  });
+
+  test('asignación múltiple: devuelve una devolución por cada activo que tenía custodio fuera de Activos Fijos', async () => {
+    prisma.activoCustodio.findUnique.mockResolvedValue(custodio(2, { area: { nombre: 'SISTEMAS' } }));
+    prisma.activoFijo.findMany.mockResolvedValue([
+      activoCon({ id: 1, codigo: 'A-1', asignaciones: [vigente({ id: 71 })] }),
+      activoCon({ id: 2, codigo: 'A-2', asignaciones: [vigente({ id: 72, custodio: encargado() })] }),
+      activoCon({ id: 3, codigo: 'A-3', asignaciones: [] }),
+    ]);
+
+    const r = await service.asignarMultiple({ activoIds: [1, 2, 3], custodioId: 2, tipo: 'ASIGNACION' });
+
+    expect(r.asignados).toBe(3);
+    expect(r.devoluciones).toHaveLength(1);
+    expect(r.devoluciones[0]).toMatchObject({ codigo: 'A-1', de: { id: 1 }, a: { id: 9 } });
+    // 3 asignaciones nuevas + 1 devolución intermedia
+    expect(tx.activoAsignacion.create).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('devolver', () => {
+  beforeEach(() => {
+    prisma.activoCustodio.findMany.mockResolvedValue([encargado()]);
+  });
+
+  test('pasa el activo al encargado con estado DEVUELTO y deja constancia de quién lo entregó', async () => {
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] })).mockResolvedValueOnce(activoCon({ estado: 'DEVUELTO' }));
+
+    const r = await service.devolver(10, { observaciones: 'ya no lo usa' }, { usuarioId: 5 });
+
+    expect(tx.activoAsignacion.update).toHaveBeenCalledWith({ where: { id: 77 }, data: { fechaDevolucion: expect.any(Date) } });
+    expect(tx.activoAsignacion.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ custodioId: 9, custodioAnterior: 'Ana Rojas - FARMACIA', tipo: 'DEVOLUCION', observaciones: 'ya no lo usa', usuarioId: 5 }),
+    });
+    expect(tx.activoFijo.update).toHaveBeenCalledWith({ where: { id: 10 }, data: { estado: 'DEVUELTO', fechaTransferencia: expect.any(Date) } });
+    expect(r.devolucion).toMatchObject({ de: { id: 1 }, a: { id: 9 } });
+  });
+
+  test('rechaza lo que ya está en Activos Fijos, lo que no tiene custodio y lo dado de baja', async () => {
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente({ custodio: encargado() })] }));
+    await expect(service.devolver(10)).rejects.toMatchObject({ status: 409, code: 'ya_devuelto' });
+
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [] }));
+    await expect(service.devolver(10)).rejects.toMatchObject({ status: 409, code: 'sin_custodio' });
+
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ estado: 'BAJA' }));
+    await expect(service.devolver(10)).rejects.toMatchObject({ status: 409, code: 'estado_invalido' });
+    expect(tx.activoAsignacion.create).not.toHaveBeenCalled();
+  });
+
+  test('sin encargado disponible no devuelve', async () => {
+    prisma.activoCustodio.findMany.mockResolvedValue([]);
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] }));
+    await expect(service.devolver(10)).rejects.toMatchObject({ status: 409, code: 'sin_encargado' });
+  });
+
+  test('el encargado indicado debe ser de Activos Fijos', async () => {
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] }));
+    prisma.activoCustodio.findUnique.mockResolvedValue(custodio(4, { area: { nombre: 'FARMACIA' } }));
+    await expect(service.devolver(10, { encargadoId: 4 })).rejects.toMatchObject({ status: 400, code: 'encargado_invalido' });
   });
 });

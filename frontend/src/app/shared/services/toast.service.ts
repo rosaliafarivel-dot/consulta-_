@@ -26,9 +26,9 @@ export class ToastService {
     return this.mostrar(mensaje, 'warning', 'warning', 2600);
   }
 
-  /** Notificación informativa (azul, information-circle). */
+  /** Notificación informativa (neutro, information-circle). */
   info(mensaje: string): Promise<void> {
-    return this.mostrar(mensaje, 'primary', 'information-circle', 2600);
+    return this.mostrar(mensaje, 'medium', 'information-circle', 2600);
   }
 
   private async mostrar(

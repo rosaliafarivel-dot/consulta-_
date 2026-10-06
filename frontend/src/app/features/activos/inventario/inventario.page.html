@@ -167,6 +167,11 @@
           <ion-button size="small" (click)="registrarRetorno(s.id)">Registrar retorno</ion-button>
         </div>
 
+        <div class="aviso-actas" *ngIf="ultimoMovimiento && ultimoMovimiento.activoId === detalle.id">
+          <ion-icon name="document-text-outline"></ion-icon>
+          <span>Las actas del último movimiento ya se generaron.</span>
+          <ion-button size="small" fill="outline" (click)="ultimoMovimiento.abrir()">Abrir de nuevo</ion-button>
+        </div>
         <div class="barra-acciones">
           <ion-button *ngIf="puedeEditar" size="small" fill="outline" (click)="editar()"><ion-icon name="create-outline" slot="start"></ion-icon>Editar</ion-button>
           <ion-button *ngIf="puedeAsignar" size="small" (click)="abrirAccion('asignar')"><ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>Asignar / transferir</ion-button>
@@ -178,9 +183,10 @@
         </div>
 
         <div class="acciones-grupos" *ngIf="accionesAbiertas">
-          <section *ngIf="puedeAsignar || puedeSalir || (esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA')">
+          <section *ngIf="puedeAsignar || puedeSalir || puedeDevolver || (esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA')">
             <h4>Movimientos</h4>
             <button type="button" class="accion-item" *ngIf="puedeAsignar" (click)="abrirAccion('asignar')"><ion-icon name="swap-horizontal-outline"></ion-icon>Asignar / transferir</button>
+            <button type="button" class="accion-item" *ngIf="puedeDevolver" (click)="devolverActivo(detalle)"><ion-icon name="return-down-back-outline"></ion-icon>Devolver a Activos Fijos</button>
             <button type="button" class="accion-item" *ngIf="puedeSalir" (click)="abrirAccion('salida')"><ion-icon name="exit-outline"></ion-icon>Registrar salida</button>
             <button type="button" class="accion-item accion-item--peligro" *ngIf="esAdmin && detalle.estado !== 'BAJA' && detalle.estado !== 'EN_SALIDA'" (click)="abrirAccion('baja')"><ion-icon name="trash-outline"></ion-icon>Dar de baja</button>
           </section>
@@ -188,8 +194,6 @@
             <h4>Documentos e impresión</h4>
             <button type="button" class="accion-item" (click)="etiquetaQr()"><ion-icon name="qr-code-outline"></ion-icon>Etiqueta QR</button>
             <button type="button" class="accion-item" (click)="codigoBarras()"><ion-icon name="barcode-outline"></ion-icon>Código de barras</button>
-            <button type="button" class="accion-item" *ngIf="detalle.custodio && detalle.estado !== 'BAJA'" (click)="actaAsignacion()"><ion-icon name="document-text-outline"></ion-icon>Acta de asignación</button>
-            <button type="button" class="accion-item" *ngIf="detalle.estado !== 'BAJA'" (click)="actaDevolucion()"><ion-icon name="return-down-back-outline"></ion-icon>Acta de devolución</button>
             <button type="button" class="accion-item" *ngIf="detalle.estado === 'BAJA'" (click)="actaBaja()"><ion-icon name="document-text-outline"></ion-icon>Acta de baja</button>
             <button type="button" class="accion-item" (click)="historialPdf()"><ion-icon name="time-outline"></ion-icon>Historial PDF</button>
           </section>
@@ -280,11 +284,19 @@
         <ion-list>
           <ion-item *ngFor="let a of detalle.asignaciones">
             <ion-label>
-              <h3>{{ a.custodio?.nombreCompleto || 'Custodio #' + a.custodioId }} <ng-container *ngIf="a.custodio?.area">· {{ a.custodio?.area }}</ng-container></h3>
+              <h3>
+                <span class="mov mov--dev" *ngIf="a.tipo === 'DEVOLUCION'">Devolución a Activos Fijos</span>
+                {{ a.custodio?.nombreCompleto || 'Custodio #' + a.custodioId }} <ng-container *ngIf="a.custodio?.area">· {{ a.custodio?.area }}</ng-container>
+              </h3>
               <p>Desde {{ formatearFecha(a.fechaAsignacion) }} · {{ a.fechaDevolucion ? 'hasta ' + formatearFecha(a.fechaDevolucion) : 'vigente' }}</p>
               <p *ngIf="a.custodioAnterior">Antes: {{ a.custodioAnterior }}</p>
               <p *ngIf="a.observaciones">{{ a.observaciones }}</p>
             </ion-label>
+            <ion-button slot="end" fill="clear" size="small" (click)="reimprimirActa(a)"
+              [attr.aria-label]="a.tipo === 'DEVOLUCION' ? 'Reimprimir acta de devolución' : 'Reimprimir acta de asignación'"
+              [title]="a.tipo === 'DEVOLUCION' ? 'Reimprimir acta de devolución' : 'Reimprimir acta de asignación'">
+              <ion-icon name="document-text-outline" slot="icon-only"></ion-icon>
+            </ion-button>
           </ion-item>
         </ion-list>
         <app-empty-state *ngIf="detalle.asignaciones.length === 0" icono="people-outline" titulo="Sin historial de custodia"></app-empty-state>

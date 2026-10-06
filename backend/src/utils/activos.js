@@ -11,6 +11,8 @@ const ESTADOS = {
   ASIGNACION: 'ASIGNACION',
   TRANSFERENCIA: 'TRANSFERENCIA',
   MANTENIMIENTO: 'MANTENIMIENTO',
+  /** El activo volvió a Activos Fijos (lo tiene un encargado) y espera nueva asignación. */
+  DEVUELTO: 'DEVUELTO',
   EN_SALIDA: 'EN_SALIDA',
   BAJA: 'BAJA',
 };
@@ -23,10 +25,42 @@ const TIPOS_ASIGNACION = ['ASIGNACION', 'NUEVA_ADQUISICION', 'TRANSFERENCIA', 'M
 const MOTIVOS_SALIDA = ['MANTENIMIENTO', 'REPARACION_EXTERNA', 'PRESTAMO_EVENTO', 'CALIBRACION', 'OTRO'];
 
 /** Estados en los que el activo debería tener un custodio vigente. */
-const ESTADOS_CON_CUSTODIO = ['ASIGNACION', 'TRANSFERENCIA', 'MANTENIMIENTO', 'EN_SALIDA'];
+const ESTADOS_CON_CUSTODIO = ['ASIGNACION', 'TRANSFERENCIA', 'MANTENIMIENTO', 'DEVUELTO', 'EN_SALIDA'];
+
+/** `tipo` de la fila de historial que registra la devolución al encargado de Activos Fijos. */
+const TIPO_DEVOLUCION = 'DEVOLUCION';
 
 /** Nombre del área a la que se asigna un activo recién dado de alta (como en SIACFI). */
 const AREA_ALTA_AUTOMATICA = 'ACTIVOS FIJOS';
+
+/** ¿El área es la de Activos Fijos (los encargados que reciben las devoluciones)? */
+function esAreaActivosFijos(nombre) {
+  return String(nombre ?? '').trim().toUpperCase() === AREA_ALTA_AUTOMATICA;
+}
+
+/**
+ * Entre los custodios activos del área ACTIVOS FIJOS, quien recibe las devoluciones: primero el que tiene
+ * cargo de «Encargado»; a igualdad, el de menor id. Es determinista (SIACFI lo sorteaba al azar, y el
+ * acta salía con un encargado distinto cada vez).
+ */
+function elegirEncargado(candidatos = []) {
+  const ordenados = [...candidatos].sort((a, b) => {
+    const ea = /ENCARGAD/i.test(a.cargo ?? '') ? 0 : 1;
+    const eb = /ENCARGAD/i.test(b.cargo ?? '') ? 0 : 1;
+    return ea - eb || a.id - b.id;
+  });
+  return ordenados[0] ?? null;
+}
+
+/**
+ * Al reasignar un activo cuyo custodio vigente no es de Activos Fijos, primero vuelve a Activos Fijos
+ * (devolución) y de ahí pasa al nuevo custodio. No hace falta si ya lo tiene Activos Fijos o si el destino
+ * es Activos Fijos (en ese caso la propia asignación ya es la devolución).
+ */
+function requiereDevolucion(custodioVigente, custodioDestino) {
+  if (!custodioVigente) return false;
+  return !esAreaActivosFijos(custodioVigente.area?.nombre) && !esAreaActivosFijos(custodioDestino?.area?.nombre);
+}
 
 /** Roles con acceso al módulo. `custodio_activos` sólo ve lo que tiene a su cargo. */
 const ROLES_GESTION = ['admin', 'encargado_activos'];
@@ -96,6 +130,10 @@ module.exports = {
   MOTIVOS_SALIDA,
   ESTADOS_CON_CUSTODIO,
   AREA_ALTA_AUTOMATICA,
+  TIPO_DEVOLUCION,
+  esAreaActivosFijos,
+  elegirEncargado,
+  requiereDevolucion,
   ROLES_GESTION,
   ROLES_SOLO_ADMIN,
   ROL_CUSTODIO,
