@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const stock = require('./stock.service');
+const bitacora = require('./bitacora.service');
 
 /**
  * Transferencias entre almacenes con flujo (ampliación del transfer-add.php del PHP):
@@ -53,7 +54,7 @@ async function cargarCabecera(tx, id) {
 }
 
 /** pendiente → en_transito: saca el stock del origen y reparte cada línea por lotes. */
-async function despacharTx(tx, cab, usuario) {
+async function despacharTx(tx, cab, usuario, actor) {
   const t = await tx.transferenciaCabecera.updateMany({
     where: { id: cab.id, estado: 'pendiente' },
     data: { estado: 'en_transito', despachadaEn: new Date(), despachadaPor: usuario },
@@ -61,6 +62,7 @@ async function despacharTx(tx, cab, usuario) {
   if (t.count === 0) {
     throw new ApiError(409, 'estado_invalido', 'Solo una transferencia pendiente puede despacharse');
   }
+  const despachado = [];
   for (const linea of cab.detalles.filter((d) => d.loteOrigenId === null)) {
     const consumidos = await stock.descontarFIFO(tx, {
       almacenId: cab.almacenOrigenId, medicamentoId: linea.medicamentoId, cantidad: linea.cantidad,
@@ -68,6 +70,7 @@ async function despacharTx(tx, cab, usuario) {
     });
     for (let i = 0; i < consumidos.length; i += 1) {
       const { lote, tomado } = consumidos[i];
+      despachado.push({ medicamentoId: linea.medicamentoId, lote: lote.lote, cantidad: tomado });
       const datos = { loteOrigenId: lote.id, cantidad: tomado, costoUnitario: lote.costoUnitario };
       if (i === 0) {
         await tx.transferenciaDetalle.update({ where: { id: linea.id }, data: datos });
@@ -76,10 +79,15 @@ async function despacharTx(tx, cab, usuario) {
       }
     }
   }
+  await bitacora.registrar(tx, {
+    actor, usuario, accion: 'transferencia.despachar', entidad: 'transferencia', entidadId: cab.id, documento: cab.codigo, almacenId: cab.almacenOrigenId,
+    resumen: `Transferencia ${cab.codigo} despachada: salieron ${despachado.reduce((s, x) => s + x.cantidad, 0)} unidad(es) de ${cab.origen.nombre} hacia ${cab.destino.nombre}`,
+    datos: { origen: cab.origen.nombre, destino: cab.destino.nombre, lotes: despachado },
+  });
 }
 
 /** en_transito → completada: mete al destino lo recibido (por defecto, todo lo despachado). */
-async function recibirTx(tx, cab, usuario, recibidas = new Map()) {
+async function recibirTx(tx, cab, usuario, recibidas = new Map(), actor) {
   const t = await tx.transferenciaCabecera.updateMany({
     where: { id: cab.id, estado: 'en_transito' },
     data: { estado: 'completada', recibidaEn: new Date(), recibidaPor: usuario },
@@ -88,6 +96,7 @@ async function recibirTx(tx, cab, usuario, recibidas = new Map()) {
     throw new ApiError(409, 'estado_invalido', 'Solo una transferencia en tránsito puede recibirse');
   }
   const lineas = await tx.transferenciaDetalle.findMany({ where: { cabeceraId: cab.id }, orderBy: { id: 'asc' } });
+  const recepcion = [];
   for (const d of lineas) {
     const recibida = recibidas.has(d.id) ? recibidas.get(d.id) : d.cantidad;
     if (!Number.isInteger(recibida) || recibida < 0 || recibida > d.cantidad) {
@@ -106,7 +115,14 @@ async function recibirTx(tx, cab, usuario, recibidas = new Map()) {
       loteDestinoId = destino.id;
     }
     await tx.transferenciaDetalle.update({ where: { id: d.id }, data: { cantidadRecibida: recibida, loteDestinoId } });
+    recepcion.push({ medicamentoId: d.medicamentoId, despachado: d.cantidad, recibido: recibida, faltante: d.cantidad - recibida });
   }
+  const faltante = recepcion.reduce((s, x) => s + x.faltante, 0);
+  await bitacora.registrar(tx, {
+    actor, usuario, accion: 'transferencia.recibir', entidad: 'transferencia', entidadId: cab.id, documento: cab.codigo, almacenId: cab.almacenDestinoId,
+    resumen: `Transferencia ${cab.codigo} recibida en ${cab.destino.nombre}${faltante ? ` con ${faltante} unidad(es) faltante(s)` : ' completa'}`,
+    datos: { origen: cab.origen.nombre, destino: cab.destino.nombre, lineas: recepcion },
+  });
 }
 
 async function crear({ almacenOrigenId, almacenDestinoId, observaciones, items, directa = false, usuarioId }) {
@@ -119,6 +135,7 @@ async function crear({ almacenOrigenId, almacenDestinoId, observaciones, items, 
     throw new ApiError(400, 'datos_invalidos', 'El almacén origen y destino no pueden ser iguales');
   }
   const porMedicamento = normalizarItems(items);
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
 
   const id = await prisma.$transaction(async (tx) => {
@@ -154,11 +171,16 @@ async function crear({ almacenOrigenId, almacenDestinoId, observaciones, items, 
     for (const [medicamentoId, cantidad] of porMedicamento) {
       await tx.transferenciaDetalle.create({ data: { cabeceraId: cabecera.id, medicamentoId, cantidad } });
     }
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: 'transferencia.crear', entidad: 'transferencia', entidadId: cabecera.id, documento: codigo, almacenId: origenId,
+      resumen: `Transferencia ${codigo} creada de ${origen.nombre} a ${destino.nombre} (${porMedicamento.size} medicamento(s))${directa ? ', directa' : ''}`,
+      datos: { origen: origen.nombre, destino: destino.nombre, directa: Boolean(directa), observaciones: observaciones ?? '', items: [...porMedicamento].map(([medicamentoId, cantidad]) => ({ medicamentoId, cantidad })) },
+    });
 
     if (directa) {
       const completa = await cargarCabecera(tx, cabecera.id);
-      await despacharTx(tx, completa, usuario);
-      await recibirTx(tx, await cargarCabecera(tx, cabecera.id), usuario);
+      await despacharTx(tx, completa, usuario, actor);
+      await recibirTx(tx, await cargarCabecera(tx, cabecera.id), usuario, new Map(), actor);
     }
     return cabecera.id;
   }, { timeout: 30000 });
@@ -167,22 +189,24 @@ async function crear({ almacenOrigenId, almacenDestinoId, observaciones, items, 
 }
 
 async function despachar(id, usuarioId) {
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
   await prisma.$transaction(async (tx) => {
-    await despacharTx(tx, await cargarCabecera(tx, id), usuario);
+    await despacharTx(tx, await cargarCabecera(tx, id), usuario, actor);
   }, { timeout: 30000 });
   return obtener(id);
 }
 
 /** @param recibidas lista opcional [{ trt_id, cantidad }]; las líneas no listadas se reciben completas. */
 async function recibir(id, recibidas, usuarioId) {
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
   const mapa = new Map();
   for (const r of Array.isArray(recibidas) ? recibidas : []) {
     mapa.set(Number(r.trt_id), Number(r.cantidad));
   }
   await prisma.$transaction(async (tx) => {
-    await recibirTx(tx, await cargarCabecera(tx, id), usuario, mapa);
+    await recibirTx(tx, await cargarCabecera(tx, id), usuario, mapa, actor);
   }, { timeout: 30000 });
   return obtener(id);
 }
@@ -192,6 +216,7 @@ async function anular(id, motivo, usuarioId) {
   if (!motivo || !String(motivo).trim()) {
     throw new ApiError(400, 'datos_invalidos', 'El motivo de la anulación es obligatorio');
   }
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
   await prisma.$transaction(async (tx) => {
     const cab = await cargarCabecera(tx, id);
@@ -215,6 +240,11 @@ async function anular(id, motivo, usuarioId) {
         });
       }
     }
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: 'transferencia.anular', entidad: 'transferencia', entidadId: cab.id, documento: cab.codigo, almacenId: cab.almacenOrigenId,
+      resumen: `Transferencia ${cab.codigo} anulada (estaba ${cab.estado === 'en_transito' ? 'en tránsito; el stock volvió al origen' : 'pendiente'}): ${String(motivo).trim()}`,
+      datos: { estadoAnterior: cab.estado, motivo: String(motivo).trim() },
+    });
   }, { timeout: 30000 });
   return obtener(id);
 }

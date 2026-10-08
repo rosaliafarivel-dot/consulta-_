@@ -20,6 +20,23 @@
 
     <!-- LISTADO -->
     <ng-container *ngIf="vista === 'listado'">
+      <div class="form-panel" *ngIf="resumen">
+        <app-section-card titulo="Alertas de stock">
+          <ion-list *ngIf="alertas.length > 0">
+            <ion-item *ngFor="let a of alertas" button detail [routerLink]="[a.ruta]">
+              <ion-icon [name]="a.icono" [color]="a.tono" slot="start"></ion-icon>
+              <ion-label>
+                <h3>{{ a.texto }}</h3>
+                <p>{{ a.detalle }}</p>
+              </ion-label>
+            </ion-item>
+          </ion-list>
+          <p class="sin-alertas" *ngIf="alertas.length === 0">
+            <ion-icon name="checkmark-circle-outline" color="success"></ion-icon>
+            Sin alertas: {{ resumen.unidades }} unidades en {{ resumen.lotes }} lotes, valor {{ resumen.valor_total | number:'1.2-2' }}.
+          </p>
+        </app-section-card>
+      </div>
       <div class="form-panel">
         <app-section-card titulo="Almacenes registrados">
           <app-data-table

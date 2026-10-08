@@ -3,9 +3,38 @@
   <ng-container *ngIf="vista === 'listado'">
     <div class="page-header">
       <div class="page-header-left"><h1 class="page-titulo">Inventario físico</h1><p class="page-subtitulo">Conteo de lotes y ajuste de diferencias por kardex</p></div>
-      <div class="page-header-actions"><ion-button color="primary" (click)="abrirNuevo()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo inventario</ion-button></div>
+      <div class="page-header-actions">
+        <ion-button fill="outline" color="primary" (click)="abrirProgramacionMensual()"><ion-icon name="calendar-outline" slot="start"></ion-icon>Programar inventario mensual</ion-button>
+        <ion-button color="primary" (click)="abrirNuevo()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo inventario puntual</ion-button>
+      </div>
     </div>
     <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+    <div class="panel corte-mensual" *ngIf="!cargando">
+      <div class="panel-cabecera">
+        <div><h2>Inventario mensual</h2><p>Programa el conteo, registra todos los lotes y consulta o imprime el corte cerrado.</p></div>
+        <ion-input type="month" [(ngModel)]="periodoMes" (ionChange)="actualizarFechaProgramada(); cargarMensuales()" aria-label="Mes del inventario"></ion-input>
+      </div>
+      <div class="tabla-wrap" *ngIf="inventariosMensuales.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Documento</th><th>Almacén</th><th>Fecha programada</th><th>Estado</th><th class="num">Conteo</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let i of inventariosMensuales">
+              <td><strong>{{ i.ifc_codigo }}</strong></td><td>{{ i.almacen }}</td>
+              <td>{{ i.ifc_fecha_programada | date:'dd/MM/yyyy' }}</td>
+              <td><app-status-chip [tono]="tonoEstado(i.ifc_estado)" [texto]="etiquetaEstado(i.ifc_estado)"></app-status-chip></td>
+              <td class="num">{{ i.resumen.contadas }} / {{ i.resumen.lineas }}</td>
+              <td>
+                <ion-button *ngIf="i.ifc_estado === 'programado'" size="small" fill="outline" (click)="iniciarProgramado(i)">Iniciar conteo</ion-button>
+                <ion-button *ngIf="i.ifc_estado === 'abierto'" size="small" fill="outline" (click)="abrirDetalle(i)">Continuar</ion-button>
+                <ion-button *ngIf="i.ifc_estado === 'cerrado'" size="small" fill="outline" (click)="imprimirCorte(i)"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir corte</ion-button>
+                <span class="sec" *ngIf="i.ifc_estado === 'anulado'">Sin acciones</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <app-empty-state *ngIf="inventariosMensuales.length === 0" icono="calendar-outline" titulo="Sin inventario para este mes" subtitulo="Programa el conteo mensual para iniciar el seguimiento y el corte de stock."></app-empty-state>
+    </div>
     <div class="panel" *ngIf="!cargando">
       <app-empty-state *ngIf="inventarios.length === 0" icono="clipboard-outline" titulo="Sin inventarios" subtitulo="Abre un inventario para contar el stock de un almacén."></app-empty-state>
       <div class="tabla-wrap" *ngIf="inventarios.length > 0">
@@ -24,6 +53,31 @@
           </tbody>
         </table>
       </div>
+    </div>
+  </ng-container>
+
+  <!-- PROGRAMACIÓN MENSUAL -->
+  <ng-container *ngIf="vista === 'programar'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Programar inventario mensual</h1>
+        <p class="page-subtitulo">Elige el almacén, el mes y el día del conteo. El saldo del sistema se guardará al iniciar ese día.</p></div>
+      <div class="page-header-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button></div>
+    </div>
+    <div class="panel">
+      <div class="form-grid">
+        <ion-select [(ngModel)]="almacenId" interface="popover" placeholder="Almacén *" aria-label="Almacén">
+          <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+        </ion-select>
+        <ion-input type="month" [(ngModel)]="periodoMes" (ionChange)="actualizarFechaProgramada()" aria-label="Mes que se contará"></ion-input>
+        <ion-input type="date" [(ngModel)]="fechaProgramada" aria-label="Fecha del conteo"></ion-input>
+      </div>
+      <div class="aviso">
+        <ion-checkbox [(ngModel)]="ciego" labelPlacement="end">Conteo ciego</ion-checkbox>
+        <div class="sec">La persona que cuente no verá las cantidades del sistema hasta cerrar el inventario.</div>
+      </div>
+      <ion-input [(ngModel)]="observaciones" placeholder="Observaciones (opcional)"></ion-input>
+      <div class="aviso">Para generar el corte mensual se deben contar todos los lotes. Al cerrar se registran las diferencias en el kardex.</div>
+      <div class="acciones"><ion-button color="success" [disabled]="guardando || !almacenId || !periodoMes || !fechaProgramada" (click)="programarMensual()"><ion-icon name="calendar-outline" slot="start"></ion-icon>Guardar programación</ion-button></div>
     </div>
   </ng-container>
 
@@ -56,6 +110,7 @@
       </div>
       <div class="page-header-actions">
         <app-status-chip [tono]="tonoEstado(actual.ifc_estado)" [texto]="etiquetaEstado(actual.ifc_estado)"></app-status-chip>
+        <ion-button fill="outline" [routerLink]="['/almacenes/bitacora']" [queryParams]="{ entidad: 'inventario', entidadId: actual.ifc_id }"><ion-icon name="time-outline" slot="start"></ion-icon>Historial</ion-button>
         <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>{{ editable ? 'Hoja de conteo' : 'Acta PDF' }}</ion-button>
         <ion-button fill="outline" (click)="volver()">Volver</ion-button>
       </div>

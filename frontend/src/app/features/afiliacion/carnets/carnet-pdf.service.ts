@@ -32,12 +32,14 @@ export class CarnetPdfService {
         return respuesta.arrayBuffer();
       };
       const f = RECURSOS_CARNET.fuentes;
-      const [frente, reverso, regular, semibold, bold] = await Promise.all([
-        bajar(RECURSOS_CARNET.frente), bajar(RECURSOS_CARNET.reverso), bajar(f.regular), bajar(f.semibold), bajar(f.bold),
+      const [frente, reverso, logo, regular, semibold, bold] = await Promise.all([
+        bajar(RECURSOS_CARNET.frente), bajar(RECURSOS_CARNET.reverso), bajar(RECURSOS_CARNET.logo),
+        bajar(f.regular), bajar(f.semibold), bajar(f.bold),
       ]);
       return {
         fondoFrente: `data:image/jpeg;base64,${aBase64(frente)}`,
         fondoReverso: `data:image/jpeg;base64,${aBase64(reverso)}`,
+        logoCaja: `data:image/png;base64,${aBase64(logo)}`,
         fuentes: { regular: aBase64(regular), semibold: aBase64(semibold), bold: aBase64(bold) },
       };
     })().catch(err => {

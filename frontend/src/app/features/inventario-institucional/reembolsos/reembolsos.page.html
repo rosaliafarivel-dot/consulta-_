@@ -1,0 +1,44 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Reembolsos de medicamentos</h1><p class="page-subtitulo">Registra las compras externas respaldadas por facturas y genera la liquidación mensual. Este trámite no cambia el stock del almacén.</p></div>
+    <div class="page-header-actions"><ion-button *ngIf="!abierto" (click)="abrir()"><ion-icon name="add-outline" slot="start"></ion-icon>Registrar reembolso</ion-button><ion-button *ngIf="abierto" fill="outline" (click)="abierto = false">Cancelar</ion-button></div>
+  </div>
+
+  <div class="tarjeta ayuda"><strong>¿Qué se registra aquí?</strong><p>Una línea por medicamento comprado fuera del almacén. En “Paciente / factura” escribe a quién corresponde y el número de su factura. Si el mismo medicamento aparece en varias facturas, el sistema calculará el costo promedio para el comprobante.</p></div>
+
+  <div class="tarjeta" *ngIf="abierto">
+    <h2 class="titulo-seccion">Nuevo reembolso mensual</h2>
+    <div class="form-grid">
+      <label class="etq">Fecha *<input class="campo" type="date" [(ngModel)]="fecha" /></label>
+      <label class="etq">Almacén que registra *<select class="campo" [(ngModel)]="almacenId"><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option></select></label>
+      <label class="etq">Responsable *<input class="campo" [(ngModel)]="responsable" maxlength="255" placeholder="Nombre de quien prepara la liquidación" /></label>
+      <label class="etq">Observaciones<input class="campo" [(ngModel)]="observacion" maxlength="2000" /></label>
+    </div>
+
+    <h3 class="titulo-seccion">Facturas y medicamentos</h3>
+    <div class="typeahead">
+      <input class="campo" type="search" placeholder="Busca medicamento por nombre o código (mínimo 2 letras)" [ngModel]="consulta" (ngModelChange)="buscarProducto($event)" (focus)="mostrarResultados = true" />
+      <div class="opciones" *ngIf="mostrarResultados && consulta.trim().length >= 2"><div class="vacio" *ngIf="buscando">Buscando…</div><div class="vacio" *ngIf="!buscando && !resultados.length">No se encontraron medicamentos.</div>
+        <button type="button" class="opcion" *ngFor="let p of resultados" (click)="agregar(p)"><strong>{{ p.codigo }}</strong> · {{ p.nombre }} <span class="sec">{{ p.concentracion }} · {{ p.unidad_presentacion }}</span></button>
+      </div>
+    </div>
+    <app-empty-state *ngIf="!lineas.length" icono="receipt-outline" titulo="Todavía no agregaste facturas" subtitulo="Busca un medicamento para comenzar el detalle."></app-empty-state>
+    <div class="tabla-wrap lineas" *ngIf="lineas.length"><table class="tabla">
+      <thead><tr><th>Medicamento</th><th>Paciente / N.º factura *</th><th class="num">Cantidad *</th><th class="num">Precio unitario (Bs) *</th><th class="num">Subtotal</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let l of lineas; let i = index"><td><strong>{{ l.producto.codigo }}</strong><br>{{ l.producto.nombre }} <span class="sec">{{ l.producto.concentracion }}</span></td><td><input class="campo" [(ngModel)]="l.referencia" placeholder="Paciente o factura" maxlength="255" /></td><td><input class="campo num" type="number" min="1" step="1" [(ngModel)]="l.cantidad" /></td><td><input class="campo num" type="number" min="0" step="0.01" [(ngModel)]="l.precio" /></td><td class="num">{{ importe(l) | number:'1.2-2' }} Bs</td><td><ion-button size="small" fill="clear" color="danger" (click)="quitar(i)" aria-label="Quitar factura"><ion-icon name="trash-outline" slot="icon-only"></ion-icon></ion-button></td></tr></tbody>
+    </table></div>
+    <div class="totales" *ngIf="lineas.length"><span>{{ lineas.length }} factura(s) · {{ lineas.length }} detalle(s)</span><strong>Total a liquidar: {{ totalImporte | number:'1.2-2' }} Bs</strong></div>
+    <div class="acciones" *ngIf="lineas.length"><ion-button [disabled]="guardando" (click)="guardar()"><ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando…' : 'Registrar y generar comprobante' }}</ion-button><ion-button fill="outline" (click)="abierto = false">Cancelar</ion-button></div>
+  </div>
+
+  <div class="barra"><input class="campo buscar" type="search" placeholder="Buscar por número, responsable, paciente o factura" [ngModel]="buscar" (ngModelChange)="alBuscar($event)" /><label class="etq">Desde<input class="campo corto" type="date" [(ngModel)]="desde" (change)="cargar()" /></label><label class="etq">Hasta<input class="campo corto" type="date" [(ngModel)]="hasta" (change)="cargar()" /></label><ion-button fill="outline" (click)="cargar()">Buscar</ion-button></div>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando…</p></div>
+  <div class="panel" *ngIf="!cargando"><app-empty-state *ngIf="!filas.length" icono="receipt-outline" titulo="No hay reembolsos registrados"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length"><table class="tabla"><thead><tr><th>N.º</th><th>Fecha</th><th>Almacén</th><th>Responsable</th><th class="num">Facturas</th><th class="num">Total</th><th>Acción</th></tr></thead>
+      <tbody><tr *ngFor="let r of filas"><td><strong>{{ r.numero }}</strong></td><td>{{ r.fecha | date:'dd/MM/yyyy' }}</td><td>{{ r.almacen }}</td><td>{{ r.responsable }}</td><td class="num">{{ r.detalles.length }}</td><td class="num">{{ r.total | number:'1.2-2' }} Bs</td><td><ion-button size="small" fill="clear" (click)="abrirDetalle(r)"><ion-icon name="document-text-outline" slot="start"></ion-icon>Ver / imprimir</ion-button></td></tr></tbody>
+    </table></div>
+    <app-paginador [pagina]="pagina" [total]="total" [porPagina]="30" (paginaCambio)="cambiarPagina($event)"></app-paginador>
+  </div>
+
+  <div class="tarjeta" *ngIf="detalle"><div class="barra"><h2 class="titulo-seccion">Comprobante {{ detalle.numero }}</h2><div><ion-button (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir comprobante</ion-button><ion-button fill="outline" (click)="detalle = null">Cerrar</ion-button></div></div><p>{{ detalle.fecha | date:'dd/MM/yyyy' }} · {{ detalle.almacen }} · Responsable: {{ detalle.responsable }}</p><h3 class="titulo-seccion">Resumen por medicamento · costo promedio ponderado</h3><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Código</th><th>Medicamento</th><th class="num">Cantidad</th><th class="num">CPP (Bs)</th><th class="num">Importe (Bs)</th></tr></thead><tbody><tr *ngFor="let c of detalle.consolidados"><td>{{ c.codigo }}</td><td>{{ c.producto }}</td><td class="num">{{ c.cantidad }}</td><td class="num">{{ c.cpp | number:'1.2-4' }}</td><td class="num">{{ c.importe | number:'1.2-2' }}</td></tr></tbody><tfoot><tr><th colspan="4" class="num">TOTAL</th><th class="num">{{ detalle.total | number:'1.2-2' }} Bs</th></tr></tfoot></table></div><h3 class="titulo-seccion">Detalle por paciente / factura</h3><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Paciente / factura</th><th>Medicamento</th><th class="num">Cantidad</th><th class="num">P. unitario (Bs)</th><th class="num">Subtotal (Bs)</th></tr></thead><tbody><tr *ngFor="let d of detalle.detalles"><td>{{ d.referencia }}</td><td>{{ d.producto }}</td><td class="num">{{ d.cantidad }}</td><td class="num">{{ d.precio_unitario | number:'1.2-2' }}</td><td class="num">{{ d.importe | number:'1.2-2' }}</td></tr></tbody></table></div><p *ngIf="detalle.observacion">{{ detalle.observacion }}</p></div>
+</ion-content>

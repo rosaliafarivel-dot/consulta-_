@@ -158,7 +158,9 @@ export function matrizQr(texto: string, correccion: 'L' | 'M' = QR_CORRECCION): 
   // La librería codifica en ISO-8859-1 por defecto y es un ajuste GLOBAL: se pone UTF-8 solo durante
   // esta llamada (síncrona) y se restaura, para no alterar los otros QR de la aplicación.
   const anterior = qrcode.stringToBytes;
-  qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+  // qrcode-generator 2.x no siempre registra el alias UTF-8 en stringToBytesFuncs.
+  // TextEncoder codifica correctamente tildes y otros caracteres Unicode en todos los navegadores modernos.
+  qrcode.stringToBytes = (valor: string) => Array.from(new TextEncoder().encode(valor));
   try {
     const qr = qrcode(0, correccion);
     qr.addData(texto, 'Byte');

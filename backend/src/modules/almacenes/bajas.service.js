@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const stock = require('./stock.service');
+const bitacora = require('./bitacora.service');
 
 /**
  * Bajas de stock: documento formal (acta) que retira lotes del almacén por vencimiento,
@@ -31,6 +32,7 @@ async function crear({ almacenId, motivo, observaciones, items, incluirVencidos 
   if (motivoFinal === 'otro' && !String(observaciones ?? '').trim()) {
     throw new ApiError(400, 'datos_invalidos', 'Con motivo «otro» las observaciones son obligatorias');
   }
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
 
   const id = await prisma.$transaction(async (tx) => {
@@ -63,6 +65,7 @@ async function crear({ almacenId, motivo, observaciones, items, incluirVencidos 
     const codigo = `BAJ-${new Date().getFullYear()}-${String(cabecera.id).padStart(5, '0')}`;
     await tx.bajaCabecera.update({ where: { id: cabecera.id }, data: { codigo } });
 
+    const retirado = [];
     for (const [loteId, cantidad] of retiros) {
       const lote = await tx.loteAlmacen.findUnique({ where: { id: loteId } });
       if (!lote || lote.almacenId !== almId) {
@@ -78,7 +81,15 @@ async function crear({ almacenId, motivo, observaciones, items, incluirVencidos 
       await tx.bajaDetalle.create({
         data: { cabeceraId: cabecera.id, medicamentoId: lote.medicamentoId, loteId: lote.id, cantidad, costoUnitario: lote.costoUnitario },
       });
+      retirado.push({ loteId: lote.id, lote: lote.lote, medicamentoId: lote.medicamentoId, cantidad, costoUnitario: Number(lote.costoUnitario) });
     }
+    const unidades = retirado.reduce((s, x) => s + x.cantidad, 0);
+    const valor = redondear(retirado.reduce((s, x) => s + x.cantidad * x.costoUnitario, 0));
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: 'baja.crear', entidad: 'baja', entidadId: cabecera.id, documento: codigo, almacenId: almId,
+      resumen: `Baja ${codigo} en ${almacen.nombre}: ${unidades} unidad(es), valor ${valor.toFixed(2)}, motivo ${MOTIVOS[motivoFinal]}`,
+      datos: { motivo: motivoFinal, observaciones: observaciones ?? '', todosLosVencidos: incluirVencidos === true, valor, lotes: retirado },
+    });
     return cabecera.id;
   }, { timeout: 30000 });
 

@@ -1,0 +1,27 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Accesos por almacén</h1>
+      <p class="page-subtitulo">Cada usuario ve y opera solo los almacenes marcados · {{ datos?.estricto ? 'Modo estricto: sin marcar = ningún almacén' : 'Sin marcar = todos los almacenes (se vuelve estricto con IIN_ALMACEN_ESTRICTO=1 en el .env)' }}</p></div>
+  </div>
+  <div class="barra"><input class="campo buscar" type="search" placeholder="Buscar usuario…" [(ngModel)]="buscar" aria-label="Buscar usuario" /></div>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando && datos">
+    <app-empty-state *ngIf="!usuarios.length" icono="key-outline" titulo="Sin usuarios" subtitulo="Asigna a los usuarios un rol del inventario (encargado, auxiliar o consulta) desde Seguridad."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="usuarios.length">
+      <table class="tabla">
+        <thead><tr><th>Usuario</th><th>Rol</th><th>Almacenes</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let u of usuarios">
+            <td><strong>{{ u.nombre }}</strong><br><span class="sec">{{ u.usuario }}</span></td><td>{{ u.rol }}</td>
+            <td>
+              <label *ngFor="let a of datos.almacenes" style="display:inline-flex;align-items:center;gap:4px;margin:2px 14px 2px 0;font-size:.82rem;cursor:pointer">
+                <input type="checkbox" [checked]="tiene(u, a.id)" (change)="alternar(u, a.id)" /> {{ a.nombre }}
+              </label>
+            </td>
+            <td><ion-button size="small" [disabled]="guardando === u.id" (click)="guardar(u)"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>

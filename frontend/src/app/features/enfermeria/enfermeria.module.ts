@@ -4,6 +4,8 @@ import { SharedModule } from '../../shared/shared.module';
 import { EnfermeriaPage } from './enfermeria.page';
 import { ProduccionEnfermeriaPage } from './produccion/produccion.page';
 import { PedidosEnfermeriaPage } from './pedidos/pedidos.page';
+import { CensoEnfermeriaPage } from './censo.page';
+import { AlmacenMedicamentosEnfermeriaPage } from './almacen-medicamentos/almacen-medicamentos.page';
 
 const routes: Routes = [
   { path: '', redirectTo: 'notas', pathMatch: 'full' },
@@ -17,8 +19,10 @@ const routes: Routes = [
   { path: 'turnos', component: EnfermeriaPage, data: { seccion: 'turnos' } },
   { path: 'produccion', component: ProduccionEnfermeriaPage },
   { path: 'pedidos', component: PedidosEnfermeriaPage },
+  { path: 'censo', component: CensoEnfermeriaPage },
+  { path: 'almacen-medicamentos', component: AlmacenMedicamentosEnfermeriaPage },
   { path: '**', redirectTo: 'notas' }
 ];
 
-@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage], imports: [SharedModule, RouterModule.forChild(routes)] })
+@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage, CensoEnfermeriaPage, AlmacenMedicamentosEnfermeriaPage], imports: [SharedModule, RouterModule.forChild(routes)] })
 export class EnfermeriaModule {}

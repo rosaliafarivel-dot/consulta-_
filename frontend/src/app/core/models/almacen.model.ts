@@ -1,4 +1,4 @@
-export type TipoAlmacen = 'central' | 'quirofano' | 'uti' | 'ala' | 'dispensacion' | 'publico';
+export type TipoAlmacen = 'central' | 'enfermeria' | 'quirofano' | 'uti' | 'ala' | 'dispensacion' | 'publico';
 export type TipoIngreso  = 'ajuste' | 'compra' | 'traspaso' | 'devolucion';
 export type TipoRemision = 'dispensacion' | 'devolucion' | 'merma' | 'dano' | 'vencimiento' | 'ajuste';
 
@@ -226,7 +226,7 @@ export interface FilaReposicion extends StockMinimo {
   cantidad_transferible: number;
 }
 
-export type EstadoInventario = 'abierto' | 'cerrado' | 'anulado';
+export type EstadoInventario = 'programado' | 'abierto' | 'cerrado' | 'anulado';
 
 export interface ResumenInventario {
   lineas: number;
@@ -246,6 +246,8 @@ export interface InventarioFisicoCabecera {
   ifc_almacen_id: number;
   almacen: string | null;
   ifc_estado: EstadoInventario;
+  ifc_periodo_mes: string | null;
+  ifc_fecha_programada: string | null;
   ifc_ciego: boolean;
   ifc_observaciones: string;
   ifc_usuario: string;
@@ -281,4 +283,35 @@ export interface ConsultaCodigo {
   existencia_utilizable: number;
   proximo_vencimiento: string | null;
   lotes: LoteAlmacen[];
+}
+
+export interface EventoBitacora {
+  bta_id: number;
+  bta_fecha: string;
+  bta_usuario_id: number | null;
+  bta_usuario: string;
+  bta_accion: string;
+  bta_entidad: string;
+  bta_entidad_id: number | null;
+  bta_documento: string;
+  bta_almacen_id: number | null;
+  bta_resumen: string;
+  bta_datos: unknown;
+  bta_origen: 'integra' | 'nsiaf';
+  bta_ip: string;
+}
+
+export interface PaginaBitacora {
+  data: EventoBitacora[];
+  total: number;
+  pagina: number;
+  tamano: number;
+  paginas: number;
+}
+
+export interface FiltrosBitacoraDisponibles {
+  acciones: string[];
+  entidades: string[];
+  usuarios: string[];
+  origenes: string[];
 }

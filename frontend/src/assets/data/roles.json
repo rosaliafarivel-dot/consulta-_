@@ -90,6 +90,27 @@
       "rls_codigo": "supervisor_farmacia",
       "rls_descripcion": "Supervisión y validación de movimientos de insumos por sucursal (Farmadoc)",
       "rls_estado": "activo"
+    },
+    {
+      "rls_id": 14,
+      "rls_nombre": "Encargado de Almacén Institucional",
+      "rls_codigo": "encargado_inventario",
+      "rls_descripcion": "Registra ingresos, salidas y cierres mensuales del almacén institucional",
+      "rls_estado": "activo"
+    },
+    {
+      "rls_id": 15,
+      "rls_nombre": "Auxiliar de Almacén Institucional",
+      "rls_codigo": "auxiliar_inventario",
+      "rls_descripcion": "Apoya el registro de ingresos y salidas del almacén institucional",
+      "rls_estado": "activo"
+    },
+    {
+      "rls_id": 16,
+      "rls_nombre": "Consulta de Almacén Institucional",
+      "rls_codigo": "consulta_inventario",
+      "rls_descripcion": "Consulta inventario, kardex, notas y cierres del almacén institucional (solo lectura)",
+      "rls_estado": "activo"
     }
   ]
 }

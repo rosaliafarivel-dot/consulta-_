@@ -1,0 +1,66 @@
+<ion-content class="rrhh-content">
+  <main class="rrhh-page">
+    <header class="page-head"><div><span class="eyebrow">ADMINISTRACIÓN · PERSONAL</span><h1>Recursos Humanos</h1><p>Personal, contratos, asistencia y vacaciones en un solo lugar.</p></div><ion-button *ngIf="!formulario" (click)="nuevo()">Nuevo registro</ion-button></header>
+    <ion-segment [value]="seccion" (ionChange)="cambiar($any($event.detail.value || 'personal'))">
+      <ion-segment-button value="personal"><ion-label>Personal</ion-label></ion-segment-button>
+      <ion-segment-button value="contratos"><ion-label>Contratos</ion-label></ion-segment-button>
+      <ion-segment-button value="asistencia"><ion-label>Asistencia</ion-label></ion-segment-button>
+      <ion-segment-button value="vacaciones"><ion-label>Vacaciones</ion-label></ion-segment-button>
+    </ion-segment>
+    <p class="feedback" *ngIf="mensaje">{{ mensaje }} <button (click)="mensaje=''">Cerrar</button></p>
+    <section class="form-card" *ngIf="formulario">
+      <h2>{{ seccion === 'personal' ? (editandoId ? 'Actualizar datos del empleado' : 'Registrar empleado') : seccion === 'contratos' ? 'Registrar contrato' : seccion === 'asistencia' ? 'Registrar asistencia' : 'Solicitar vacaciones' }}</h2>
+      <ng-container *ngIf="seccion === 'personal'">
+        <div class="fields"><ion-input label="Código" labelPlacement="stacked" [(ngModel)]="formulario.codigo"></ion-input><ion-input label="Nombres" labelPlacement="stacked" [(ngModel)]="formulario.nombres"></ion-input><ion-input label="Apellidos" labelPlacement="stacked" [(ngModel)]="formulario.apellidos"></ion-input><ion-input label="Cédula de identidad" labelPlacement="stacked" [(ngModel)]="formulario.ci"></ion-input><ion-input label="Cargo" labelPlacement="stacked" [(ngModel)]="formulario.cargo"></ion-input><ion-input label="Servicio o área" labelPlacement="stacked" [(ngModel)]="formulario.servicio"></ion-input><ion-input type="date" label="Fecha de ingreso" labelPlacement="stacked" [(ngModel)]="formulario.fechaIngreso"></ion-input><ion-select label="Estado" labelPlacement="stacked" [(ngModel)]="formulario.estado"><ion-select-option value="activo">Activo</ion-select-option><ion-select-option value="inactivo">Inactivo</ion-select-option></ion-select></div>
+      </ng-container>
+      <ng-container *ngIf="seccion === 'contratos'"><div class="fields"><div class="employee-picker">
+  <button type="button" class="employee-picker-trigger" (click)="abrirSelectorEmpleado()">
+    {{ empleadoElegido() ? nombre(empleadoElegido()) + ' · ' + empleadoElegido()?.servicio : 'Buscar y seleccionar empleado' }}
+  </button>
+  <div class="employee-picker-panel" *ngIf="selectorEmpleadoAbierto">
+    <ion-searchbar placeholder="Escribe nombre, CI, cargo o servicio" [(ngModel)]="qEmpleadoSelector" [debounce]="120"></ion-searchbar>
+    <div class="employee-picker-list">
+      <button type="button" class="employee-option" *ngFor="let e of empleadosParaSelector" (click)="seleccionarEmpleado(e)">
+        <strong>{{ nombre(e) }}</strong><small>{{ e.ci }} · {{ e.cargo }} · {{ e.servicio }}</small>
+      </button>
+      <p class="empty" *ngIf="!empleadosParaSelector.length">No hay coincidencias. Cambia las palabras de búsqueda.</p>
+    </div>
+  </div>
+</div><ion-select label="Tipo de contrato" labelPlacement="stacked" [(ngModel)]="formulario.tipo"><ion-select-option value="Plazo fijo">Plazo fijo</ion-select-option><ion-select-option value="Indefinido">Indefinido</ion-select-option><ion-select-option value="Consultoría">Consultoría</ion-select-option></ion-select><ion-input label="Número" labelPlacement="stacked" [(ngModel)]="formulario.numero"></ion-input><ion-input type="date" label="Inicio" labelPlacement="stacked" [(ngModel)]="formulario.fechaInicio"></ion-input><ion-input type="date" label="Fin (opcional)" labelPlacement="stacked" [(ngModel)]="formulario.fechaFin"></ion-input><ion-input type="number" label="Salario mensual (Bs)" labelPlacement="stacked" [(ngModel)]="formulario.salario"></ion-input></div></ng-container>
+      <ng-container *ngIf="seccion === 'asistencia'"><div class="fields"><div class="employee-picker">
+  <button type="button" class="employee-picker-trigger" (click)="abrirSelectorEmpleado()">
+    {{ empleadoElegido() ? nombre(empleadoElegido()) + ' · ' + empleadoElegido()?.servicio : 'Buscar y seleccionar empleado' }}
+  </button>
+  <div class="employee-picker-panel" *ngIf="selectorEmpleadoAbierto">
+    <ion-searchbar placeholder="Escribe nombre, CI, cargo o servicio" [(ngModel)]="qEmpleadoSelector" [debounce]="120"></ion-searchbar>
+    <div class="employee-picker-list">
+      <button type="button" class="employee-option" *ngFor="let e of empleadosParaSelector" (click)="seleccionarEmpleado(e)">
+        <strong>{{ nombre(e) }}</strong><small>{{ e.ci }} · {{ e.cargo }} · {{ e.servicio }}</small>
+      </button>
+      <p class="empty" *ngIf="!empleadosParaSelector.length">No hay coincidencias. Cambia las palabras de búsqueda.</p>
+    </div>
+  </div>
+</div><ion-input type="date" label="Fecha" labelPlacement="stacked" [(ngModel)]="formulario.fecha"></ion-input><ion-input type="time" label="Hora de entrada" labelPlacement="stacked" [(ngModel)]="formulario.horaEntrada"></ion-input><ion-input type="time" label="Hora de salida" labelPlacement="stacked" [(ngModel)]="formulario.horaSalida"></ion-input><ion-input label="Observación" labelPlacement="stacked" [(ngModel)]="formulario.observaciones"></ion-input></div></ng-container>
+      <ng-container *ngIf="seccion === 'vacaciones'"><div class="fields"><div class="employee-picker">
+  <button type="button" class="employee-picker-trigger" (click)="abrirSelectorEmpleado()">
+    {{ empleadoElegido() ? nombre(empleadoElegido()) + ' · ' + empleadoElegido()?.servicio : 'Buscar y seleccionar empleado' }}
+  </button>
+  <div class="employee-picker-panel" *ngIf="selectorEmpleadoAbierto">
+    <ion-searchbar placeholder="Escribe nombre, CI, cargo o servicio" [(ngModel)]="qEmpleadoSelector" [debounce]="120"></ion-searchbar>
+    <div class="employee-picker-list">
+      <button type="button" class="employee-option" *ngFor="let e of empleadosParaSelector" (click)="seleccionarEmpleado(e)">
+        <strong>{{ nombre(e) }}</strong><small>{{ e.ci }} · {{ e.cargo }} · {{ e.servicio }}</small>
+      </button>
+      <p class="empty" *ngIf="!empleadosParaSelector.length">No hay coincidencias. Cambia las palabras de búsqueda.</p>
+    </div>
+  </div>
+</div><ion-input type="date" label="Desde" labelPlacement="stacked" [(ngModel)]="formulario.fechaInicio"></ion-input><ion-input type="date" label="Hasta" labelPlacement="stacked" [(ngModel)]="formulario.fechaFin"></ion-input><ion-input label="Motivo (opcional)" labelPlacement="stacked" [(ngModel)]="formulario.motivo"></ion-input></div></ng-container>
+      <div class="actions"><ion-button fill="outline" (click)="cancelar()">Cancelar</ion-button><ion-button (click)="guardar()">Guardar</ion-button></div>
+    </section>
+    <section class="list-card" *ngIf="seccion === 'personal'"><div class="list-head"><h2>Personal registrado</h2><ion-searchbar placeholder="Buscar por nombre, CI o área" [(ngModel)]="q" (ionInput)="cargar()" [debounce]="250"></ion-searchbar></div><p *ngIf="cargando">Cargando registros…</p><div class="table-wrap"><table><thead><tr><th>Nombre</th><th>CI</th><th>Cargo</th><th>Servicio</th><th>Ingreso</th><th>Estado</th><th>Acción</th></tr></thead><tbody><tr *ngFor="let e of empleados"><td>{{ nombre(e) }}</td><td>{{ e.ci }}</td><td>{{ e.cargo }}</td><td>{{ e.servicio }}</td><td>{{ e.fechaIngreso | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ e.estado }}</td><td><ion-button fill="clear" size="small" (click)="editar(e)">Editar</ion-button></td></tr></tbody></table></div><p class="empty" *ngIf="!cargando && !empleados.length">No hay personal registrado. Usa “Nuevo registro” para agregar el primero.</p></section>
+    <section class="list-card" *ngIf="seccion === 'contratos'"><div class="list-head"><h2>Contratos registrados</h2><ion-searchbar placeholder="Buscar empleado, CI, tipo o número" [(ngModel)]="qContrato" [debounce]="120"></ion-searchbar></div><div class="table-wrap"><table><thead><tr><th>Empleado</th><th>Tipo</th><th>Número</th><th>Vigencia</th><th>Salario mensual</th><th>Estado</th></tr></thead><tbody><tr *ngFor="let c of contratosFiltrados"><td>{{ nombre(c.empleado) }}</td><td>{{ c.tipo }}</td><td>{{ c.numero || '—' }}</td><td>{{ c.fechaInicio | date:'dd/MM/yyyy':'UTC' }} – {{ c.fechaFin ? (c.fechaFin | date:'dd/MM/yyyy':'UTC') : 'Sin fecha de fin' }}</td><td>{{ c.salario ? (c.salario | number:'1.2-2') + ' Bs' : '—' }}</td><td>{{ c.estado }}</td></tr></tbody></table></div></section>
+    <section class="list-card" *ngIf="seccion === 'asistencia'"><div class="list-head"><h2>Asistencia del personal</h2><ion-searchbar placeholder="Buscar nombre, CI, servicio o fecha" [(ngModel)]="qAsistencia" [debounce]="120"></ion-searchbar></div><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Empleado</th><th>Servicio</th><th>Entrada</th><th>Salida</th><th>Observaciones</th></tr></thead><tbody><tr *ngFor="let a of asistenciasFiltradas"><td>{{ a.fecha | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ nombre(a.empleado) }}</td><td>{{ a.empleado.servicio }}</td><td>{{ a.horaEntrada | date:'HH:mm':'UTC' }}</td><td>{{ a.horaSalida ? (a.horaSalida | date:'HH:mm':'UTC') : 'Pendiente' }}</td><td>{{ a.observaciones || '—' }}</td></tr></tbody></table></div></section>
+    <section class="list-card" *ngIf="seccion === 'vacaciones'"><div class="list-head"><h2>Solicitudes de vacaciones</h2><ion-searchbar placeholder="Buscar empleado, CI, motivo o estado" [(ngModel)]="qVacaciones" [debounce]="120"></ion-searchbar></div><div class="table-wrap"><table><thead><tr><th>Empleado</th><th>Fechas</th><th>Días</th><th>Disponibles</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody><tr *ngFor="let v of vacacionesFiltradas"><td>{{ nombre(v.empleado) }}</td><td>{{ v.fechaInicio | date:'dd/MM/yyyy':'UTC' }} – {{ v.fechaFin | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ v.diasSolicitados }}</td><td>{{ ((v.empleado.saldosVacacion?.[0]?.diasAsignados || 0) - (v.empleado.saldosVacacion?.[0]?.diasUsados || 0)) }}</td><td>{{ v.motivo || '—' }}</td><td>{{ v.estado }}</td><td *ngIf="v.estado === 'pendiente'"><ion-button size="small" (click)="resolver(v.id,'aprobada')">Aprobar</ion-button><ion-button size="small" color="medium" (click)="resolver(v.id,'rechazada')">Rechazar</ion-button></td><td *ngIf="v.estado !== 'pendiente'">—</td></tr></tbody></table></div></section>
+  </main>
+</ion-content>
+

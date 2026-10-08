@@ -14,11 +14,14 @@ import { Almacen, EstadoInventario, InventarioFisico, InventarioFisicoCabecera }
 export class InventarioPage implements OnInit {
   cargando = true;
   guardando = false;
-  vista: 'listado' | 'nuevo' | 'conteo' = 'listado';
+  vista: 'listado' | 'nuevo' | 'programar' | 'conteo' = 'listado';
 
   almacenes: Almacen[] = [];
   inventarios: InventarioFisicoCabecera[] = [];
+  inventariosMensuales: InventarioFisicoCabecera[] = [];
   actual: InventarioFisico | null = null;
+  periodoMes = '';
+  fechaProgramada = '';
 
   // nuevo
   almacenId: number | null = null;
@@ -39,8 +42,24 @@ export class InventarioPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.periodoMes = this.mesActual();
+    this.actualizarFechaProgramada();
     this.almacenService.listarAlmacenes().subscribe(a => (this.almacenes = a));
     this.recargar();
+  }
+
+  private mesActual(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+  }
+
+  private fechaFinalDelMes(mes: string): string {
+    const [anio, numeroMes] = mes.split('-').map(Number);
+    return new Date(Date.UTC(anio, numeroMes, 0)).toISOString().slice(0, 10);
+  }
+
+  actualizarFechaProgramada(): void {
+    if (!/^\d{4}-\d{2}$/.test(this.periodoMes)) return;
+    this.fechaProgramada = this.fechaFinalDelMes(this.periodoMes);
   }
 
   recargar(): void {
@@ -49,13 +68,60 @@ export class InventarioPage implements OnInit {
       next: i => { this.inventarios = i; this.cargando = false; },
       error: () => { this.cargando = false; this.toastService.error('No se pudieron cargar los inventarios'); }
     });
+    this.cargarMensuales();
   }
 
-  etiquetaEstado(e: EstadoInventario): string { return { abierto: 'Abierto', cerrado: 'Cerrado', anulado: 'Anulado' }[e]; }
-  tonoEstado(e: EstadoInventario): 'warning' | 'success' | 'danger' { return ({ abierto: 'warning', cerrado: 'success', anulado: 'danger' } as const)[e]; }
+  cargarMensuales(): void {
+    if (!this.periodoMes) return;
+    this.almacenService.listarInventarios({ periodoMes: this.periodoMes }).subscribe({
+      next: lista => this.inventariosMensuales = lista,
+      error: () => this.toastService.error('No se pudo cargar el inventario mensual')
+    });
+  }
+
+  etiquetaEstado(e: EstadoInventario): string { return { programado: 'Programado', abierto: 'En conteo', cerrado: 'Cerrado', anulado: 'Anulado' }[e]; }
+  tonoEstado(e: EstadoInventario): 'warning' | 'success' | 'danger' { return ({ programado: 'warning', abierto: 'warning', cerrado: 'success', anulado: 'danger' } as const)[e]; }
 
   abrirNuevo(): void { this.almacenId = null; this.ciego = false; this.observaciones = ''; this.vista = 'nuevo'; }
+  abrirProgramacionMensual(): void { this.almacenId = null; this.ciego = false; this.observaciones = ''; this.actualizarFechaProgramada(); this.vista = 'programar'; }
   volver(): void { this.vista = 'listado'; this.actual = null; this.recargar(); }
+
+  programarMensual(): void {
+    if (!this.almacenId) { this.toastService.advertencia('Selecciona el almacén'); return; }
+    this.guardando = true;
+    this.almacenService.programarInventarioMensual({
+      almacenId: this.almacenId, periodoMes: this.periodoMes, fechaProgramada: this.fechaProgramada,
+      ciego: this.ciego, observaciones: this.observaciones
+    }).subscribe({
+      next: inv => { this.guardando = false; this.toastService.exito(`Conteo de ${this.periodoMes} programado`); this.vista = 'listado'; this.cargarMensuales(); },
+      error: err => { this.guardando = false; this.toastService.error(err?.error?.error?.message ?? 'No se pudo programar el conteo'); }
+    });
+  }
+
+  async iniciarProgramado(i: InventarioFisicoCabecera): Promise<void> {
+    const alerta = await this.alertController.create({
+      header: `Iniciar ${i.ifc_codigo}`,
+      message: 'Al iniciar se guardará el saldo de cada lote como referencia. Haz el conteo físico ese día para que el corte mensual sea correcto.',
+      buttons: [
+        { text: 'Ahora no', role: 'cancel' },
+        { text: 'Iniciar conteo', handler: () => {
+          this.guardando = true;
+          this.almacenService.iniciarInventarioProgramado(i.ifc_id).subscribe({
+            next: inv => { this.guardando = false; this.toastService.exito('Conteo mensual iniciado'); this.mostrar(inv); },
+            error: err => { this.guardando = false; this.toastService.error(err?.error?.error?.message ?? 'No se pudo iniciar el conteo'); }
+          });
+        } }
+      ]
+    });
+    await alerta.present();
+  }
+
+  imprimirCorte(i: InventarioFisicoCabecera): void {
+    this.almacenService.obtenerInventario(i.ifc_id).subscribe({
+      next: inv => this.pdf.actaInventario(inv),
+      error: () => this.toastService.error('No se pudo abrir el corte mensual')
+    });
+  }
 
   iniciar(): void {
     if (!this.almacenId) { this.toastService.advertencia('Selecciona el almacén'); return; }
@@ -67,6 +133,7 @@ export class InventarioPage implements OnInit {
   }
 
   abrirDetalle(i: InventarioFisicoCabecera): void {
+    if (i.ifc_estado === 'programado') { this.toastService.advertencia('Inicia el conteo en la fecha programada para registrar los lotes'); return; }
     this.almacenService.obtenerInventario(i.ifc_id).subscribe({
       next: inv => this.mostrar(inv),
       error: () => this.toastService.error('No se pudo abrir el inventario')

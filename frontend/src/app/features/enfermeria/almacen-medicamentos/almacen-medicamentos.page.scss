@@ -1,0 +1,35 @@
+.almacen-enfermeria-page { --padding-start: 24px; --padding-end: 24px; --padding-top: 24px; --padding-bottom: 36px; }
+.page-header { margin-bottom: 20px; }
+.eyebrow { color: var(--ion-color-primary); font-size: .76rem; font-weight: 700; letter-spacing: .12em; }
+.page-subtitulo { max-width: 760px; }
+.panel { border: 1px solid var(--ion-color-step-150, #d9dce2); border-radius: 16px; background: var(--ion-card-background, var(--ion-background-color)); padding: 20px; }
+.resumen { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.resumen-icono { display: grid; place-items: center; flex: 0 0 54px; height: 54px; border-radius: 14px; color: var(--ion-color-primary); background: color-mix(in srgb, var(--ion-color-primary) 12%, transparent); font-size: 28px; }
+.resumen h2, .nota h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.resumen p, .nota p, .paso p { margin: 0; color: var(--ion-color-medium); line-height: 1.55; }
+.resumen-contenido { flex: 1; }
+.resumen-contenido ion-button { margin: 14px 0 0; }
+.tabla-almacenes { width: 100%; margin-top: 14px; overflow-x: auto; border: 1px solid var(--ion-color-step-150, #d9dce2); border-radius: 10px; }
+.tabla-almacenes table { width: 100%; min-width: 520px; border-collapse: collapse; }
+.tabla-almacenes th, .tabla-almacenes td { padding: 11px 13px; border-bottom: 1px solid var(--ion-color-step-150, #d9dce2); text-align: left; }
+.tabla-almacenes th { color: var(--ion-color-medium); font-size: .78rem; font-weight: 700; }
+.tabla-almacenes tbody tr:last-child td { border-bottom: 0; }
+.estado-activo { display: inline-block; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ion-color-success) 15%, transparent); color: var(--ion-color-success-shade); font-size: .8rem; }
+.formulario { display: grid; gap: 14px; margin-bottom: 14px; }
+.formulario h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.formulario > div:first-child p, .codigo-ayuda { margin: 0; color: var(--ion-color-medium); line-height: 1.5; }
+.codigo-ayuda { font-size: .9rem; }
+.acciones-formulario { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aviso { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 28px; background: color-mix(in srgb, var(--ion-color-primary) 7%, var(--ion-background-color)); }
+.aviso ion-icon { flex: 0 0 auto; color: var(--ion-color-primary); font-size: 22px; }
+.aviso p { margin: 0; line-height: 1.5; }
+.seccion-titulo { margin: 0 0 14px; font-size: 1.2rem; }
+.pasos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.paso { display: flex; gap: 14px; }
+.paso-numero { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); font-weight: 700; }
+.paso-contenido > ion-icon { color: var(--ion-color-primary); font-size: 24px; }
+.paso h3 { margin: 8px 0; font-size: 1rem; }
+.paso p { min-height: 50px; }
+.paso ion-button { margin: 14px 0 0; }
+.nota { margin-top: 14px; }
+@media (max-width: 760px) { .almacen-enfermeria-page { --padding-start: 14px; --padding-end: 14px; } .pasos-grid { grid-template-columns: 1fr; } .paso p { min-height: 0; } }

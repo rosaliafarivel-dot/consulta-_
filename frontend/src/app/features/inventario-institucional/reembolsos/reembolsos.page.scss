@@ -1,0 +1,8 @@
+.ayuda { border-left: 4px solid var(--ion-color-primary); margin-bottom: 16px; }
+.ayuda p { margin: 6px 0 0; color: var(--ion-color-medium); }
+.typeahead { position: relative; max-width: 760px; margin-bottom: 14px; }
+.opciones { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; max-height: 280px; overflow: auto; background: var(--ion-card-background, #fff); border: 1px solid var(--ion-color-step-200); border-radius: 8px; box-shadow: 0 8px 24px #0002; }
+.opcion { display: block; width: 100%; padding: 10px 12px; border: 0; text-align: left; background: transparent; color: inherit; }
+.opcion:hover { background: var(--ion-color-step-100); }
+.vacio { padding: 12px; color: var(--ion-color-medium); }
+.lineas { margin-top: 8px; }

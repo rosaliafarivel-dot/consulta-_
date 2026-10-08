@@ -72,10 +72,14 @@ export class AlmacenPdfService {
   actaInventario(inv: InventarioFisico): void {
     const doc = new jsPDF({ orientation: 'landscape' });
     const abierto = inv.ifc_estado === 'abierto';
-    const titulo = abierto ? 'Hoja de conteo de inventario físico' : 'Acta de inventario físico';
+    const mensual = Boolean(inv.ifc_periodo_mes);
+    const titulo = mensual
+      ? (abierto ? 'Hoja de conteo de inventario mensual' : 'Corte mensual de inventario físico')
+      : (abierto ? 'Hoja de conteo de inventario físico' : 'Acta de inventario físico');
     let y = this.encabezado(doc, titulo, inv.ifc_codigo);
     y = this.pares(doc, y, [
-      ['Almacén', inv.almacen ?? '—'], ['Fecha', this.fechaHora(inv.ifc_fecha)],
+      ['Almacén', inv.almacen ?? '—'], ...(mensual ? [['Periodo', inv.ifc_periodo_mes!] as [string, string]] : []),
+      ['Fecha', this.fechaHora(inv.ifc_fecha)], ...(inv.ifc_fecha_programada ? [['Conteo programado', inv.ifc_fecha_programada] as [string, string]] : []),
       ['Abierto por', inv.ifc_usuario || '—'], ['Estado', inv.ifc_estado],
       ['Cerrado por', inv.ifc_cerrado_por || '—'], ['Observaciones', inv.ifc_observaciones || '—']
     ]);
@@ -100,7 +104,7 @@ export class AlmacenPdfService {
       y = this.texto(doc, y + 2, `Lotes con diferencia: ${r.con_diferencia ?? 0} · faltante ${r.faltante_unidades ?? 0} u. (${this.dinero(r.valor_faltante ?? 0)}) · sobrante ${r.sobrante_unidades ?? 0} u. (${this.dinero(r.valor_sobrante ?? 0)}) · sin contar ${r.sin_contar}`, true);
     }
     this.firmas(doc, y, [['Contó', ''], ['Supervisó', inv.ifc_cerrado_por], ['Jefatura', '']]);
-    this.guardar(doc, `${abierto ? 'conteo' : 'acta'}-${inv.ifc_codigo}`);
+    this.guardar(doc, `${abierto ? 'conteo' : mensual ? 'corte-mensual' : 'acta'}-${inv.ifc_codigo}`);
   }
 
   // ── Reportes ────────────────────────────────────────────────

@@ -1,0 +1,88 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Bitácora de Almacenes</h1>
+      <p class="page-subtitulo">{{ total }} registro(s) · quién hizo qué, sobre qué documento y con qué detalle. Solo lectura.</p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" [disabled]="exportando || total === 0" (click)="exportarCsv()">
+        <ion-spinner *ngIf="exportando" name="dots" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!exportando" name="download-outline" slot="start"></ion-icon>CSV
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="form-grid">
+    <ion-input [(ngModel)]="f.desde" type="date" aria-label="Desde" placeholder="Desde"></ion-input>
+    <ion-input [(ngModel)]="f.hasta" type="date" aria-label="Hasta" placeholder="Hasta"></ion-input>
+    <ion-input [(ngModel)]="f.q" (keyup.enter)="consultar(1)" placeholder="Buscar en documento, resumen o usuario"></ion-input>
+    <ion-select [(ngModel)]="f.accion" interface="popover" placeholder="Acción">
+      <ion-select-option value="todos">Todas las acciones</ion-select-option>
+      <ion-select-option *ngFor="let a of disponibles.acciones" [value]="a">{{ etiqueta(a) }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="f.entidad" interface="popover" placeholder="Tipo de documento">
+      <ion-select-option value="todos">Todos los tipos</ion-select-option>
+      <ion-select-option *ngFor="let e of disponibles.entidades" [value]="e">{{ e }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="f.usuario" interface="popover" placeholder="Usuario">
+      <ion-select-option value="todos">Todos los usuarios</ion-select-option>
+      <ion-select-option *ngFor="let u of disponibles.usuarios" [value]="u">{{ u }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="f.almacenId" interface="popover" placeholder="Almacén">
+      <ion-select-option value="todos">Todos los almacenes</ion-select-option>
+      <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="f.origen" interface="popover" placeholder="Origen">
+      <ion-select-option value="todos">INTEGRA y sistema anterior</ion-select-option>
+      <ion-select-option value="integra">Solo INTEGRA</ion-select-option>
+      <ion-select-option value="nsiaf">Solo sistema anterior</ion-select-option>
+    </ion-select>
+  </div>
+  <div class="acciones">
+    <ion-button (click)="consultar(1)"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
+    <ion-button fill="outline" *ngIf="hayFiltros" (click)="limpiar()">Limpiar filtros</ion-button>
+  </div>
+  <div class="aviso" *ngIf="f.documento || f.entidadId">
+    Mostrando el historial de <strong>{{ f.documento || (f.entidad + ' #' + f.entidadId) }}</strong>.
+    <ion-button size="small" fill="clear" (click)="limpiar()">Ver todo</ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="eventos.length === 0" icono="document-text-outline" titulo="Sin registros" subtitulo="No hay eventos con esos filtros."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="eventos.length > 0">
+      <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Documento</th><th>Detalle</th><th>Origen</th><th></th></tr></thead>
+        <tbody>
+          <ng-container *ngFor="let e of eventos">
+            <tr class="fila-click" (click)="alternar(e)">
+              <td class="nowrap">{{ e.bta_fecha | date:'dd/MM/yyyy HH:mm:ss' }}</td>
+              <td>{{ e.bta_usuario || '—' }}<div class="sec" *ngIf="e.bta_ip">{{ e.bta_ip }}</div></td>
+              <td><app-status-chip [tono]="tono(e.bta_accion)" [texto]="etiqueta(e.bta_accion)"></app-status-chip></td>
+              <td>
+                <a *ngIf="e.bta_documento" class="enlace" (click)="verDocumento(e); $event.stopPropagation()">{{ e.bta_documento }}</a>
+                <span *ngIf="!e.bta_documento" class="sec">—</span>
+              </td>
+              <td>{{ e.bta_resumen }}</td>
+              <td><span class="sec">{{ e.bta_origen === 'nsiaf' ? 'sistema anterior' : 'INTEGRA' }}</span></td>
+              <td><ion-icon [name]="abierto === e.bta_id ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon></td>
+            </tr>
+            <tr *ngIf="abierto === e.bta_id" class="fila-detalle">
+              <td colspan="7">
+                <pre *ngIf="e.bta_datos">{{ e.bta_datos | json }}</pre>
+                <span class="sec" *ngIf="!e.bta_datos">Sin datos adicionales.</span>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="paginacion" *ngIf="paginas > 1">
+      <ion-button size="small" fill="outline" [disabled]="pagina <= 1" (click)="consultar(pagina - 1)">Anterior</ion-button>
+      <span>Página {{ pagina }} de {{ paginas }}</span>
+      <ion-button size="small" fill="outline" [disabled]="pagina >= paginas" (click)="consultar(pagina + 1)">Siguiente</ion-button>
+    </div>
+  </div>
+</ion-content>

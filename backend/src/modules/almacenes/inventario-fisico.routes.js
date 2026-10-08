@@ -6,6 +6,8 @@ const router = Router();
 const puedeOperar = requireRole('admin', 'farmaceutico');
 
 router.get('/', authJwt, controller.listar);
+router.post('/mensual', authJwt, puedeOperar, controller.programarMensual);
+router.post('/:id/iniciar', authJwt, puedeOperar, controller.iniciarProgramado);
 router.get('/:id', authJwt, controller.obtener);
 router.post('/', authJwt, puedeOperar, controller.abrir);
 router.put('/:id/conteos', authJwt, puedeOperar, controller.conteos);

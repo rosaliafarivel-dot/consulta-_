@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const bitacora = require('./bitacora.service');
 
 const map = (p) => ({
   prv_id: p.id, prv_nombre: p.nombre, prv_direccion: p.direccion,
@@ -33,7 +34,13 @@ async function crear(body) {
   if (await prisma.proveedor.findUnique({ where: { nombre: datos.nombre } })) {
     throw new ApiError(409, 'nombre_duplicado', 'Ya existe un proveedor con ese nombre');
   }
-  return map(await prisma.proveedor.create({ data: datos }));
+  const actor = bitacora.actor();
+  const creado = await prisma.proveedor.create({ data: datos });
+  await bitacora.registrar(prisma, {
+    actor, accion: 'proveedor.crear', entidad: 'proveedor', entidadId: creado.id, documento: creado.nombre,
+    resumen: `Proveedor «${creado.nombre}» creado`, datos: { ...datos },
+  });
+  return map(creado);
 }
 
 async function actualizar(id, body) {
@@ -44,16 +51,34 @@ async function actualizar(id, body) {
     throw new ApiError(409, 'nombre_duplicado', 'Ya existe un proveedor con ese nombre');
   }
   if (typeof body.prv_activo === 'boolean') datos.activo = body.prv_activo;
-  return map(await prisma.proveedor.update({ where: { id: existente.id }, data: datos }));
+  const actor = bitacora.actor();
+  const actualizado = await prisma.proveedor.update({ where: { id: existente.id }, data: datos });
+  const cambios = {};
+  for (const k of ['nombre', 'direccion', 'telefono', 'correo', 'activo']) {
+    if (existente[k] !== actualizado[k]) cambios[k] = { antes: existente[k], despues: actualizado[k] };
+  }
+  const activacion = 'activo' in cambios ? (actualizado.activo ? 'activado' : 'desactivado') : null;
+  await bitacora.registrar(prisma, {
+    actor, accion: 'proveedor.actualizar', entidad: 'proveedor', entidadId: actualizado.id, documento: actualizado.nombre,
+    resumen: `Proveedor «${actualizado.nombre}» ${activacion ?? 'actualizado'}${Object.keys(cambios).length ? ` (${Object.keys(cambios).join(', ')})` : ' (sin cambios)'}`,
+    datos: { cambios },
+  });
+  return map(actualizado);
 }
 
 /** Busca por nombre exacto (sin distinguir mayúsculas) o lo crea: lo usan los ingresos, que traen el proveedor como texto. */
-async function obtenerOCrearPorNombre(tx, nombre) {
+async function obtenerOCrearPorNombre(tx, nombre, { actor, usuario, documento } = {}) {
   const limpio = String(nombre ?? '').trim();
   if (!limpio) return null;
   const existente = await tx.proveedor.findFirst({ where: { nombre: { equals: limpio, mode: 'insensitive' } } });
   if (existente) return existente;
-  return tx.proveedor.create({ data: { nombre: limpio } });
+  const creado = await tx.proveedor.create({ data: { nombre: limpio } });
+  await bitacora.registrar(tx, {
+    actor, usuario, accion: 'proveedor.crear', entidad: 'proveedor', entidadId: creado.id, documento: creado.nombre,
+    resumen: `Proveedor «${creado.nombre}» creado automáticamente${documento ? ` al confirmar ${documento}` : ''}`,
+    datos: { automatico: true, documento: documento ?? '' },
+  });
+  return creado;
 }
 
 module.exports = { listar, crear, actualizar, obtenerOCrearPorNombre, map };

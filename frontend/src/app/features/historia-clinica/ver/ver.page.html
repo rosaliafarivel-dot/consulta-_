@@ -29,10 +29,12 @@
       </ion-chip>
     </div>
 
-    <div *ngIf="historia.alergias.length>0" class="alergias-bloque">
-      <ion-icon name="alert-circle" color="danger"></ion-icon>
+    <div *ngIf="alergiasActivas().length > 0" class="alergias-bloque" role="alert">
+      <ion-icon name="alert-circle" color="danger" aria-hidden="true"></ion-icon>
       <strong>Alergias:</strong>
-      <ion-chip color="danger" *ngFor="let al of historia.alergias" class="chip-alergia">{{ al }}</ion-chip>
+      <ion-chip [color]="colorGravedad(al.gravedad)" *ngFor="let al of alergiasActivas()" class="chip-alergia">
+        {{ al.sustancia }}<ng-container *ngIf="al.gravedad === 'grave'"> · grave</ng-container>
+      </ion-chip>
     </div>
 
     <!-- Los diagnósticos de toda la historia, sin repetir: es la lista de
@@ -45,7 +47,7 @@
       </ion-chip>
     </div>
 
-    <ion-segment [(ngModel)]="seccionActiva" scrollable>
+    <ion-segment [ngModel]="seccionActiva" (ngModelChange)="alCambiarSeccion($event)" scrollable>
       <ion-segment-button *ngFor="let s of secciones" [value]="s.id">
         <ion-icon [name]="s.icon"></ion-icon>
         <ion-label>{{ s.label }}</ion-label>
@@ -65,6 +67,241 @@
             <ion-item *ngIf="historia.asegurado.grupoSanguineo"><ion-label><p>Grupo sanguíneo</p><h3>{{ historia.asegurado.grupoSanguineo }}</h3></ion-label></ion-item>
           </ion-list>
         </div>
+        <div *ngSwitchCase="'alertas'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Alergias</h3>
+
+          <ion-list *ngIf="historia.alergias.length > 0">
+            <ion-item *ngFor="let a of historia.alergias" [class.fila-inactiva]="a.estado === 'inactiva'">
+              <ion-icon name="alert-circle-outline" slot="start" [color]="colorGravedad(a.gravedad)"></ion-icon>
+              <ion-label>
+                <p>{{ a.tipo }} · {{ a.gravedad }}<ng-container *ngIf="a.estado === 'inactiva'"> · dada de baja</ng-container></p>
+                <h3>{{ a.sustancia }}</h3>
+                <p *ngIf="a.reaccion">Reacción: {{ a.reaccion }}</p>
+              </ion-label>
+              <ion-button slot="end" fill="clear" size="small" [disabled]="guardando"
+                          *ngIf="a.estado === 'activa'" (click)="cambiarEstadoAlergia(a, 'inactiva')">Dar de baja</ion-button>
+              <ion-button slot="end" fill="clear" size="small" [disabled]="guardando"
+                          *ngIf="a.estado === 'inactiva'" (click)="cambiarEstadoAlergia(a, 'activa')">Reactivar</ion-button>
+            </ion-item>
+          </ion-list>
+          <p class="texto-vacio" *ngIf="historia.alergias.length === 0">
+            Sin alergias registradas. Esto no confirma que el paciente no tenga: confírmelo con él.
+          </p>
+
+          <form class="form-alta" (ngSubmit)="guardarAlergia()" #formAlergia="ngForm">
+            <h4>Registrar alergia</h4>
+            <ion-item>
+              <ion-select label="Tipo" labelPlacement="stacked" name="tipoAlergia" [(ngModel)]="nuevaAlergia.tipo">
+                <ion-select-option *ngFor="let t of tiposAlergia" [value]="t.valor">{{ t.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Sustancia" labelPlacement="stacked" name="sustancia" required
+                         placeholder="Ej. Penicilina" [(ngModel)]="nuevaAlergia.sustancia"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Reacción (opcional)" labelPlacement="stacked" name="reaccion"
+                         placeholder="Ej. Urticaria, anafilaxia" [(ngModel)]="nuevaAlergia.reaccion"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-select label="Gravedad" labelPlacement="stacked" name="gravedadAlergia" [(ngModel)]="nuevaAlergia.gravedad">
+                <ion-select-option *ngFor="let g of gravedades" [value]="g.valor">{{ g.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <p class="texto-alerta" *ngIf="errorAlergia">{{ errorAlergia }}</p>
+            <ion-button type="submit" expand="block" [disabled]="guardando || !nuevaAlergia.sustancia.trim()">Guardar alergia</ion-button>
+          </form>
+
+          <h3 class="detalle-seccion-titulo">Antecedentes</h3>
+          <ng-container *ngFor="let cat of categoriasAntecedente">
+            <ng-container *ngIf="antecedentesDe(cat.valor).length > 0">
+              <h4 class="categoria-antecedente">{{ cat.label }}</h4>
+              <ion-list>
+                <ion-item *ngFor="let a of antecedentesDe(cat.valor)" [class.fila-inactiva]="a.estado === 'resuelto'">
+                  <ion-label>
+                    <h3>{{ a.descripcion }}</h3>
+                    <p>
+                      <ng-container *ngIf="a.parentesco">{{ a.parentesco }}</ng-container>
+                      <ng-container *ngIf="a.parentesco && a.anioInicio"> · </ng-container>
+                      <ng-container *ngIf="a.anioInicio">desde {{ a.anioInicio }}</ng-container>
+                      <ng-container *ngIf="a.estado === 'resuelto'"> · resuelto</ng-container>
+                    </p>
+                  </ion-label>
+                  <ion-button slot="end" fill="clear" size="small" [disabled]="guardando"
+                              *ngIf="a.estado === 'activo'" (click)="cambiarEstadoAntecedente(a, 'resuelto')">Marcar resuelto</ion-button>
+                  <ion-button slot="end" fill="clear" size="small" [disabled]="guardando"
+                              *ngIf="a.estado === 'resuelto'" (click)="cambiarEstadoAntecedente(a, 'activo')">Reactivar</ion-button>
+                </ion-item>
+              </ion-list>
+            </ng-container>
+          </ng-container>
+          <p class="texto-vacio" *ngIf="historia.antecedentes.length === 0">Sin antecedentes registrados.</p>
+
+          <form class="form-alta" (ngSubmit)="guardarAntecedente()" #formAntecedente="ngForm">
+            <h4>Registrar antecedente</h4>
+            <ion-item>
+              <ion-select label="Categoría" labelPlacement="stacked" name="categoriaAnt" [(ngModel)]="nuevoAntecedente.categoria">
+                <ion-select-option *ngFor="let c of categoriasAntecedente" [value]="c.valor">{{ c.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Descripción" labelPlacement="stacked" name="descripcionAnt" required
+                         placeholder="Ej. Hipertensión arterial" [(ngModel)]="nuevoAntecedente.descripcion"></ion-input>
+            </ion-item>
+            <ion-item *ngIf="nuevoAntecedente.categoria === 'familiar'">
+              <ion-input label="Parentesco" labelPlacement="stacked" name="parentescoAnt"
+                         placeholder="Ej. Madre, padre, hermano" [(ngModel)]="nuevoAntecedente.parentesco"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Año de inicio (opcional)" labelPlacement="stacked" name="anioAnt" type="number"
+                         inputmode="numeric" placeholder="Ej. 2015" [(ngModel)]="nuevoAntecedente.anioInicio"></ion-input>
+            </ion-item>
+            <p class="texto-alerta" *ngIf="errorAntecedente">{{ errorAntecedente }}</p>
+            <ion-button type="submit" expand="block" [disabled]="guardando || !nuevoAntecedente.descripcion.trim()">Guardar antecedente</ion-button>
+          </form>
+        </div>
+
+        <div *ngSwitchCase="'linea'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Línea de tiempo</h3>
+
+          <div class="filtros-linea">
+            <ion-item>
+              <ion-select label="Tipo" labelPlacement="stacked" [(ngModel)]="filtroTipo" (ionChange)="cargarLineaTiempo()">
+                <ion-select-option value="">Todos</ion-select-option>
+                <ion-select-option *ngFor="let t of tiposEvento" [value]="t.valor">{{ t.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Desde" labelPlacement="stacked" type="date" [(ngModel)]="filtroDesde" (ionChange)="cargarLineaTiempo()"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-input label="Hasta" labelPlacement="stacked" type="date" [(ngModel)]="filtroHasta" (ionChange)="cargarLineaTiempo()"></ion-input>
+            </ion-item>
+            <ion-button fill="clear" size="small" (click)="limpiarFiltrosLinea()"
+                        *ngIf="filtroTipo || filtroDesde || filtroHasta">Limpiar filtros</ion-button>
+          </div>
+
+          <p class="texto-alerta" *ngIf="lineaError">{{ lineaError }}</p>
+          <ion-spinner *ngIf="lineaCargando" name="dots"></ion-spinner>
+
+          <ng-container *ngIf="lineaTiempo && !lineaCargando">
+            <p class="texto-vacio" *ngIf="lineaTiempo.eventos.length === 0">No hay registros para estos filtros.</p>
+            <ol class="linea-tiempo" *ngIf="lineaTiempo.eventos.length > 0">
+              <li *ngFor="let e of lineaTiempo.eventos" class="evento">
+                <ion-icon [name]="iconoEvento(e.tipo)" aria-hidden="true"></ion-icon>
+                <div class="evento-cuerpo">
+                  <time class="evento-fecha">{{ e.fecha | date:'dd/MM/yyyy' }}</time>
+                  <strong>{{ e.titulo }}</strong>
+                  <span class="evento-detalle" *ngIf="e.detalle">{{ e.detalle }}</span>
+                  <ion-badge color="medium" *ngIf="e.estado">{{ e.estado }}</ion-badge>
+                </div>
+              </li>
+            </ol>
+            <p class="texto-vacio" *ngIf="lineaTiempo.total > lineaTiempo.eventos.length">
+              Se muestran los {{ lineaTiempo.eventos.length }} más recientes de {{ lineaTiempo.total }}. Use los filtros para acotar.
+            </p>
+          </ng-container>
+        </div>
+
+        <div *ngSwitchCase="'especialidades'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Fichas de especialidad</h3>
+          <ng-container *ngTemplateOutlet="estadoExpediente"></ng-container>
+          <ng-container *ngIf="expediente">
+            <p class="texto-vacio" *ngIf="expediente.fichas.length === 0">Sin fichas de especialidad registradas.</p>
+            <div class="tarjeta-registro" *ngFor="let f of expediente.fichas">
+              <div class="tarjeta-titulo"><strong>Ficha {{ f.nombre | lowercase }}</strong><time>{{ f.fecha | date:'dd/MM/yyyy' }}</time></div>
+              <dl class="campos">
+                <ng-container *ngFor="let c of f.campos">
+                  <dt>{{ c.etiqueta }}</dt><dd>{{ c.valor }}</dd>
+                </ng-container>
+              </dl>
+              <p class="texto-vacio" *ngIf="f.campos.length === 0">Ficha sin datos cargados.</p>
+            </div>
+          </ng-container>
+        </div>
+
+        <div *ngSwitchCase="'cirugias'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Cirugías</h3>
+          <ng-container *ngTemplateOutlet="estadoExpediente"></ng-container>
+          <ng-container *ngIf="expediente">
+            <p class="texto-vacio" *ngIf="expediente.cirugias.length === 0">Sin cirugías registradas.</p>
+            <div class="tarjeta-registro" *ngFor="let c of expediente.cirugias">
+              <div class="tarjeta-titulo"><strong>{{ c.procedimiento }}</strong><time>{{ c.fecha | date:'dd/MM/yyyy' }} {{ c.hora }}</time></div>
+              <p>{{ c.diagnostico }}</p>
+              <p class="detalle-menor">{{ c.cirujano }} · {{ c.quirofano }} · {{ c.tipo }} · <ion-badge color="medium">{{ c.estado }}</ion-badge></p>
+              <dl class="campos" *ngIf="c.nota_operatoria as n">
+                <dt>Hallazgos</dt><dd>{{ n.hallazgos || '—' }}</dd>
+                <dt>Técnica</dt><dd>{{ n.tecnica || '—' }}</dd>
+                <dt>Anestesia</dt><dd>{{ n.anestesia || '—' }}</dd>
+                <dt>Incidentes</dt><dd>{{ n.incidentes || 'Sin incidentes registrados' }}</dd>
+                <ng-container *ngIf="n.duracion_min"><dt>Duración</dt><dd>{{ n.duracion_min }} min</dd></ng-container>
+              </dl>
+              <p class="detalle-menor" *ngIf="!c.nota_operatoria">Sin nota operatoria registrada.</p>
+            </div>
+
+            <h3 class="detalle-seccion-titulo" *ngIf="expediente.consentimientos_procedimiento.length > 0">Consentimientos de procedimiento</h3>
+            <ion-list *ngIf="expediente.consentimientos_procedimiento.length > 0">
+              <ion-item *ngFor="let k of expediente.consentimientos_procedimiento">
+                <ion-label>
+                  <h3>{{ k.procedimiento }}</h3>
+                  <p>{{ k.fecha | date:'dd/MM/yyyy' }} · {{ k.estado }}</p>
+                </ion-label>
+              </ion-item>
+            </ion-list>
+          </ng-container>
+        </div>
+
+        <div *ngSwitchCase="'interconsultas'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Interconsultas</h3>
+          <ng-container *ngTemplateOutlet="estadoExpediente"></ng-container>
+          <ng-container *ngIf="expediente">
+            <p class="texto-vacio" *ngIf="expediente.interconsultas.length === 0">Sin interconsultas registradas.</p>
+            <div class="tarjeta-registro" *ngFor="let i of expediente.interconsultas">
+              <div class="tarjeta-titulo">
+                <strong>{{ i.especialidad || 'Interconsulta' }}</strong>
+                <time>{{ i.fecha | date:'dd/MM/yyyy' }}</time>
+              </div>
+              <p>{{ i.motivo }}</p>
+              <p class="detalle-menor">
+                {{ i.medico_solicitante }} · <ion-badge color="medium">{{ i.estado }}</ion-badge>
+                <ion-badge color="danger" *ngIf="i.urgente">urgente</ion-badge>
+              </p>
+              <dl class="campos" *ngIf="i.respuesta">
+                <dt>Respuesta<ng-container *ngIf="i.fecha_respuesta"> ({{ i.fecha_respuesta | date:'dd/MM/yyyy' }})</ng-container></dt>
+                <dd>{{ i.respuesta }}</dd>
+              </dl>
+            </div>
+          </ng-container>
+        </div>
+
+        <div *ngSwitchCase="'otros'" class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Transfusiones</h3>
+          <ng-container *ngTemplateOutlet="estadoExpediente"></ng-container>
+          <ng-container *ngIf="expediente">
+            <p class="texto-vacio" *ngIf="expediente.transfusiones.length === 0">Sin solicitudes de transfusión.</p>
+            <ion-list *ngIf="expediente.transfusiones.length > 0">
+              <ion-item *ngFor="let t of expediente.transfusiones">
+                <ion-label>
+                  <h3>{{ t.componente }} {{ t.tipo_sangre }} × {{ t.unidades }}</h3>
+                  <p>{{ t.fecha | date:'dd/MM/yyyy' }} · {{ t.estado }}<ng-container *ngIf="t.urgente"> · urgente</ng-container></p>
+                </ion-label>
+              </ion-item>
+            </ion-list>
+
+            <h3 class="detalle-seccion-titulo">Notificaciones epidemiológicas</h3>
+            <p class="texto-vacio" *ngIf="expediente.notificaciones_epidemiologicas.length === 0">Sin notificaciones registradas.</p>
+            <ion-list *ngIf="expediente.notificaciones_epidemiologicas.length > 0">
+              <ion-item *ngFor="let n of expediente.notificaciones_epidemiologicas">
+                <ion-label>
+                  <h3>{{ n.enfermedad }}<ng-container *ngIf="n.codigo_cie10"> ({{ n.codigo_cie10 }})</ng-container></h3>
+                  <p>{{ n.fecha | date:'dd/MM/yyyy' }} · {{ n.estado }}</p>
+                  <p *ngIf="n.observaciones">{{ n.observaciones }}</p>
+                </ion-label>
+              </ion-item>
+            </ion-list>
+          </ng-container>
+        </div>
+
         <div *ngSwitchCase="'consultas'" class="detalle-seccion">
           <h3 class="detalle-seccion-titulo">Consultas</h3>
 
@@ -235,7 +472,24 @@
     </ion-button>
   </div>
 
-  <div class="sin-resultados" *ngIf="!cargando && !historia && !errorIdInvalido">
+  <ng-template #estadoExpediente>
+    <ion-spinner *ngIf="expedienteCargando" name="dots"></ion-spinner>
+    <div *ngIf="expedienteError">
+      <p class="texto-alerta">{{ expedienteError }}</p>
+      <ion-button fill="outline" size="small" (click)="cargarExpediente()">Reintentar</ion-button>
+    </div>
+  </ng-template>
+
+  <div class="sin-resultados" *ngIf="sinAutorizacion">
+    <ion-icon name="lock-closed-outline"></ion-icon>
+    <p>Esta historia clínica requiere la autorización vigente del paciente.</p>
+    <ion-button fill="outline" [routerLink]="['/historia-clinica/solicitar-acceso']" [queryParams]="{ id: personaIdActual() }">
+      <ion-icon slot="start" name="qr-code-outline"></ion-icon>
+      Solicitar autorización
+    </ion-button>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && !historia && !errorIdInvalido && !sinAutorizacion">
     <ion-icon name="alert-circle-outline"></ion-icon>
     <p>No se encontró la historia clínica</p>
   </div>

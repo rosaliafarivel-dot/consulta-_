@@ -11,6 +11,7 @@ const trabajoSocial = require('../trabajo-social/trabajo-social.service');
 const vacunacion = require('../vacunacion/vacunacion.service');
 const odontologia = require('../odontologia/odontologia.service');
 const notasConsulta = require('../notas-consulta/notas-consulta.service');
+const alertas = require('./alertas.service');
 
 async function listarTrazabilidad() {
   const registros = await prisma.eventoTrazabilidad.findMany({ orderBy: { id: 'asc' } });
@@ -22,8 +23,8 @@ async function listarTrazabilidad() {
  * existentes (internación, emergencias, prescripciones, laboratorio,
  * imagenología) filtrando por el CI del asegurado — reemplaza los valores
  * hardcodeados que tenía el frontend (obtenerResumenHistoria simulaba todo).
- * No hay todavía un registro de alergias en el sistema: se documenta como tal
- * en vez de inventar datos.
+ * Las alergias y los antecedentes vienen de su propio registro (alertas.service),
+ * por id de persona: entran siempre, tenga o no documento.
  */
 async function obtenerResumenClinico(personaId) {
   const asegurado = await personas.obtenerPaciente(personaId);
@@ -47,6 +48,7 @@ async function obtenerResumenClinico(personaId) {
     prescripcionesPaciente, listaDiagnosticos, notasPaciente,
     resultadosPaciente, informesPaciente, casosSocialesPaciente,
     vacunasPaciente, consultasOdontologicasPaciente,
+    alergiasPaciente, antecedentesPaciente,
   ] = await Promise.all([
     porDocumento(() => internacion.listarPacientes({ ci })),
     porDocumento(() => emergencias.listarObservacion({ ci })),
@@ -60,6 +62,8 @@ async function obtenerResumenClinico(personaId) {
     trabajoSocial.listar({ personaId }),
     porDocumento(() => vacunacion.listarAplicaciones({ ci })),
     porDocumento(() => odontologia.listarConsultas({ ci })),
+    alertas.listarAlergias(personaId, { incluirInactivas: true }),
+    alertas.listarAntecedentes(personaId),
   ]);
 
   const encuentros = [
@@ -105,7 +109,8 @@ async function obtenerResumenClinico(personaId) {
     ultima_consulta: ultimaConsulta,
     internaciones_activas: internacionesPaciente.filter((p) => p.estado === 'activa').length,
     prescripciones_vigentes: prescripcionesPaciente.filter((p) => p.prs_estado === 'emitida').length,
-    alergias: [], // sin registro de alergias implementado todavía en el sistema
+    alergias: alergiasPaciente,
+    antecedentes: antecedentesPaciente,
     encuentros,
     consultas,
     diagnosticos: diagnosticosPaciente,
@@ -125,14 +130,22 @@ const DURACION_CONSENTIMIENTO_MINUTOS = 5;
 const ESTADOS_CONSENTIMIENTO = ['pendiente', 'otorgado', 'rechazado', 'expirado'];
 
 /** Formaliza el flujo QR "Solicitar Autorización": crea un registro real de consentimiento pendiente. */
-async function crearConsentimiento({ personaId, otorgadoPor, alcance }) {
+async function crearConsentimiento({ personaId, otorgadoPor, alcance, solicitanteId }) {
   const persona = await prisma.persona.findUnique({ where: { id: Number(personaId) } });
   if (!persona) {
     throw new ApiError(404, 'persona_no_encontrada', 'La persona no existe');
   }
   const expiracion = new Date(Date.now() + DURACION_CONSENTIMIENTO_MINUTOS * 60 * 1000);
   const creado = await prisma.consentimientoAcceso.create({
-    data: { personaId: persona.id, otorgadoPor, alcance: alcance || 'consulta_externa', expiracion, estado: 'pendiente' },
+    data: {
+      personaId: persona.id,
+      otorgadoPor,
+      alcance: alcance || 'consulta_externa',
+      expiracion,
+      estado: 'pendiente',
+      // Quién pidió el acceso: es a quien después habilita verificarAcceso().
+      solicitanteId: solicitanteId ? Number(solicitanteId) : null,
+    },
   });
   return mapConsentimiento(creado);
 }
@@ -170,6 +183,7 @@ async function actualizarEstadoConsentimiento(id, estado, opciones = {}) {
     data.otorgadoPor = opciones.usuarioId
       ? `Identidad verificada en persona (CI) — operador #${opciones.usuarioId}`
       : 'Identidad verificada en persona (CI)';
+    data.otorgadoEn = new Date();
   }
 
   const actualizado = await prisma.consentimientoAcceso.update({ where: { id: Number(id) }, data });

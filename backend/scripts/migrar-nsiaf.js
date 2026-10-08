@@ -2,7 +2,7 @@
 /**
  * Migra a INTEGRA los datos del módulo PHP/MySQL «nsiaf» (almacén médico) leyendo su dump SQL.
  *
- *   node scripts/migrar-nsiaf.js <pharmacy.sql> [--aplicar] [--costo unitario|total]
+ *   node scripts/migrar-nsiaf.js <pharmacy.sql> [--aplicar] [--costo auto|unitario|total]
  *                                [--mapa-almacenes '{"1":1,"3":6}']
  *
  * Sin --aplicar solo muestra el plan (no escribe nada). Es idempotente: un lote que ya existe
@@ -92,11 +92,99 @@ const fechaISO = (v) => (v ? String(v).slice(0, 10) : null);
 const dinero = (n) => Math.round(Number(n) * 100) / 100;
 
 /**
+ * Empareja cada renglón de transferencia con su lote de origen (por ORDEN: purchase.p_id) y con el lote
+ * que la transferencia creó en el destino (fila con p_id = 0 del mismo almacén, medicamento y cantidad,
+ * en orden de id). Un mismo lote destino no se usa dos veces.
+ */
+function emparejarTransferencias(dump) {
+  const compras = dump.purchase ?? [];
+  const porOrden = new Map(compras.filter((c) => c.p_id > 0).map((c) => [c.p_id, c]));
+  const usados = new Set();
+  const porItem = new Map();
+  const origenDeDestino = new Map();
+  for (const t of dump.transfers ?? []) {
+    for (const it of (dump.transfer_items ?? []).filter((i) => i.transfer_id === t.id)) {
+      const compraOrigen = porOrden.get(it.source_lot_id);
+      const compraDestino = compras.find((c) => c.p_id === 0 && !usados.has(c.id)
+        && c.warehouse_id === t.to_warehouse_id && c.med_id === it.med_id && c.p_qty === it.quantity);
+      if (compraDestino) {
+        usados.add(compraDestino.id);
+        if (compraOrigen) origenDeDestino.set(compraDestino.id, compraOrigen);
+      }
+      porItem.set(it.id, { compraOrigen, compraDestino });
+    }
+  }
+  return { porItem, origenDeDestino };
+}
+
+const mediana = (xs) => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+};
+
+/**
+ * Costo unitario de cada compra del PHP. Los datos del PHP son contradictorios: el formulario dice
+ * «costo unitario», pero el tablero de finanzas SUMA p_cost como gasto de la orden, y en los pedidos reales
+ * p_cost / cantidad cae cerca del precio de venta (p. ej. 500 u. a 450 → 0,90 c/u; 200 u. a 1200 → 6,00 c/u),
+ * mientras que tomarlo como unitario daría 1000 por unidad de un medicamento que se vende a 1,25.
+ *   - 'auto' (por defecto): total si como unitario sería >10× el precio de venta y dividido entre la
+ *     cantidad sí es verosímil; unitario en cualquier otro caso.
+ *   - los lotes que creó una transferencia (p_id = 0) traen copiado el p_cost de la orden de origen (un total
+ *     para otra cantidad), así que NO se interpretan: heredan el costo unitario del lote de origen y, si no se
+ *     conoce, la mediana de las compras del mismo medicamento o, en último término, su precio de venta.
+ */
+function crearCalculadorDeCosto(dump, modo, origenDeDestino, medsPorId) {
+  const stats = { total: 0, unitario: 0, inconsistente: 0, heredado: 0, mediana: 0, precioVenta: 0 };
+  const cache = new Map();
+  const precioDe = (medId) => Number(medsPorId.get(medId)?.med_price ?? 0);
+
+  /** { tipo: 'total'|'unitario'|'inconsistente', valor } de una compra con orden real (p_id > 0). */
+  const interpretar = (p) => {
+    const precio = precioDe(p.med_id);
+    const unitSiTotal = p.p_qty > 0 ? p.p_cost / p.p_qty : p.p_cost;
+    if (modo === 'total') return { tipo: 'total', valor: unitSiTotal };
+    if (modo === 'unitario') return { tipo: 'unitario', valor: p.p_cost };
+    if (!(precio > 0) || p.p_cost <= precio * 10) return { tipo: 'unitario', valor: p.p_cost };
+    // como unitario sería >10× el precio de venta: ¿tiene sentido como total?
+    if (unitSiTotal <= precio * 10) return { tipo: 'total', valor: unitSiTotal };
+    return { tipo: 'inconsistente', valor: null }; // ni como unitario ni como total es verosímil
+  };
+
+  const medianaDeCompras = (medId, excluirId) => mediana((dump.purchase ?? [])
+    .filter((c) => c.p_id > 0 && c.id !== excluirId && c.med_id === medId && c.p_qty > 0)
+    .map(interpretar).filter((x) => x.valor !== null).map((x) => x.valor));
+
+  const respaldo = (p) => {
+    const m = medianaDeCompras(p.med_id, p.id);
+    if (m !== null) { stats.mediana += 1; return dinero(m); }
+    stats.precioVenta += 1;
+    return dinero(precioDe(p.med_id));
+  };
+
+  const costoDe = (p) => {
+    if (cache.has(p.id)) return cache.get(p.id);
+    let c;
+    if (p.p_id > 0) {
+      const r = interpretar(p);
+      if (r.tipo === 'inconsistente') { stats.inconsistente += 1; c = respaldo(p); } else { stats[r.tipo] += 1; c = dinero(r.valor); }
+    } else if (origenDeDestino.has(p.id)) {
+      c = costoDe(origenDeDestino.get(p.id));
+      stats.heredado += 1;
+    } else {
+      c = respaldo(p);
+    }
+    cache.set(p.id, c);
+    return c;
+  };
+  return { costoDe, stats };
+}
+
+/**
  * @param dump      resultado de parsearDump
  * @param catalogo  { almacenes:[{id,codigo}], medicamentos:[{id,codigo,nombreComercial}], proveedores:[{id,nombre}] }
- * @param opciones  { costo: 'unitario'|'total', mapaAlmacenes: {phpId: integraId} }
+ * @param opciones  { costo: 'auto'|'unitario'|'total', mapaAlmacenes: {phpId: integraId} }
  */
-function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } = {}) {
+function planificar(dump, catalogo, { costo = 'auto', mapaAlmacenes = {} } = {}) {
   const advertencias = [];
   const warehouses = dump.warehouses ?? [];
   const suppliers = dump.suppliers ?? [];
@@ -143,8 +231,9 @@ function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } =
   const medsPorId = new Map(meds.map((m) => [m.med_id, m]));
 
   // Lotes: manda purchase.remaining_qty; sin compras se usa meds como lote de apertura.
+  const emparejado = emparejarTransferencias(dump);
+  const { costoDe, stats: statsCosto } = crearCalculadorDeCosto(dump, costo, emparejado.origenDeDestino, medsPorId);
   const lotes = [];
-  const costosSospechosos = [];
   const agotados = [];
   const aperturas = [];
   const compradosPorMed = new Set();
@@ -155,11 +244,7 @@ function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } =
     const codigo = p.p_id > 0 ? `OC-${p.p_id}` : `TRF-L${p.id}`; // P_ID=0: lote creado por una transferencia del PHP
     if (!alm) { advertencias.push(`Compra ${p.id}: almacén PHP #${p.warehouse_id} no existe; se omite`); continue; }
     if (!med) { advertencias.push(`Compra ${p.id}: medicamento PHP #${p.med_id} no existe; se omite`); continue; }
-    const costoUnitario = costo === 'total' && p.p_qty > 0 ? dinero(p.p_cost / p.p_qty) : dinero(p.p_cost);
-    const precioVenta = Number(medsPorId.get(p.med_id)?.med_price ?? 0);
-    if (costo === 'unitario' && precioVenta > 0 && costoUnitario > precioVenta * 10) {
-      costosSospechosos.push({ compra: p.id, costo: costoUnitario, precioVenta });
-    }
+    const costoUnitario = costoDe(p);
     const destinoLista = p.remaining_qty > 0 ? lotes : agotados; // agotado: sin saldo; solo se migra si una transferencia lo cita
     destinoLista.push({
       soloReferencia: !(p.remaining_qty > 0),
@@ -182,11 +267,14 @@ function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } =
     });
     aperturas.push(m.med_id);
   }
-  if (costosSospechosos.length) {
-    const e = costosSospechosos[0];
-    advertencias.push(`${costosSospechosos.length} compra(s) tienen un costo >10× el precio de venta (p. ej. compra ${e.compra}: ${e.costo} vs ${e.precioVenta}). `
-      + 'El formulario PHP decía «costo unitario», pero parecen totales: si es así, migre con --costo total.');
-  }
+  const partes = [];
+  if (statsCosto.total) partes.push(`${statsCosto.total} compra(s) con costo TOTAL de la orden (se divide entre la cantidad)`);
+  if (statsCosto.unitario) partes.push(`${statsCosto.unitario} con costo unitario`);
+  if (statsCosto.inconsistente) partes.push(`${statsCosto.inconsistente} compra(s) con un costo que no es verosímil ni como unitario ni como total: se usó el costo típico del mismo medicamento (revise)`);
+  if (statsCosto.heredado) partes.push(`${statsCosto.heredado} lote(s) por transferencia heredan el costo unitario del lote de origen`);
+  if (statsCosto.mediana) partes.push(`${statsCosto.mediana} lote(s) toman la mediana de las compras del mismo medicamento`);
+  if (statsCosto.precioVenta) partes.push(`${statsCosto.precioVenta} lote(s) sin ninguna referencia usan el precio de venta`);
+  if (partes.length) advertencias.push(`Costos (modo «${costo}»): ${partes.join('; ')}.`);
   if (aperturas.length) {
     advertencias.push(`${aperturas.length} medicamento(s) no tenían compras y se migraron como lote de apertura desde meds (ids ${aperturas.join(', ')}); `
       + 'su costo es el precio de VENTA porque el PHP no guardaba el costo.');
@@ -199,10 +287,72 @@ function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } =
     .filter((m) => sumaLotes.has(m.med_id) && sumaLotes.get(m.med_id) !== m.med_qty)
     .map((m) => ({ phpMedId: m.med_id, nombre: m.med_name, medQty: m.med_qty, sumaLotes: sumaLotes.get(m.med_id), diferencia: sumaLotes.get(m.med_id) - m.med_qty }));
 
-  const { transferencias, referenciados } = planificarTransferencias(dump, [...lotes, ...agotados], almacenPhp, medPhp, advertencias);
+  const { transferencias, referenciados } = planificarTransferencias(dump, [...lotes, ...agotados], almacenPhp, medPhp, advertencias, emparejado);
   // Un lote agotado se conserva (con existencia 0) solo si el historial de transferencias lo necesita.
   for (const l of agotados) if (referenciados.has(l.phpPurchaseId)) lotes.push(l);
-  return { almacenes, proveedores, medicamentos, lotes, transferencias, advertencias, descuadres };
+  const bitacora = planificarBitacora(dump);
+  return { almacenes, proveedores, medicamentos, lotes, transferencias, bitacora: bitacora.migrar, bitacoraOmitida: bitacora.omitidas, advertencias, descuadres };
+}
+
+/** Las fechas del PHP no llevan zona: eran la hora local del servidor (Bolivia, UTC-4, sin horario de verano). */
+const fechaDelPhp = (v) => `${String(v).replace(' ', 'T')}-04:00`;
+
+const MAPA_BITACORA = {
+  inventory: { entidad: 'medicamento', acciones: { CREATE: 'medicamento.crear', UPDATE: 'medicamento.actualizar', DELETE: 'medicamento.eliminar' } },
+  suppliers: { entidad: 'proveedor', acciones: { CREATE: 'proveedor.crear', UPDATE: 'proveedor.actualizar', DELETE: 'proveedor.eliminar' } },
+  purchases: { entidad: 'ingreso', acciones: { CREATE: 'ingreso.crear' } },
+  transfers: { entidad: 'transferencia', acciones: { TRANSFER: 'transferencia.crear' } },
+};
+const CLAVE_SENSIBLE = /pass|pwd|token|secret|hash|clave/i;
+
+/** El PHP guardó los valores como JSON dentro de JSON (a veces dos veces): se desenvuelve hasta obtener el objeto. */
+function desenvolverJson(valor) {
+  let v = valor;
+  for (let i = 0; i < 4 && typeof v === 'string'; i += 1) {
+    try { v = JSON.parse(v); } catch { return v; }
+  }
+  return v;
+}
+
+function sinSecretos(v) {
+  if (Array.isArray(v)) return v.map(sinSecretos);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).filter(([k]) => !CLAVE_SENSIBLE.test(k)).map(([k, x]) => [k, sinSecretos(x)]));
+  }
+  return v;
+}
+
+/**
+ * Bitácora (audit_log) del PHP. Solo se migra lo que es de almacén: inventario, proveedores, compras y
+ * transferencias. Se omiten los inicios de sesión (INTEGRA tiene los suyos), usuarios/empleados/clientes
+ * (datos personales y credenciales) y ventas (POS descartado). Los valores se limpian de claves sensibles.
+ */
+function planificarBitacora(dump) {
+  const filas = dump.audit_log ?? [];
+  const migrar = [];
+  const omitidas = {};
+  for (const f of filas) {
+    const mapa = MAPA_BITACORA[f.module];
+    if (!mapa) { omitidas[f.module] = (omitidas[f.module] ?? 0) + 1; continue; }
+    const accion = mapa.acciones[f.action] ?? `${mapa.entidad}.${String(f.action).toLowerCase()}`;
+    const antes = sinSecretos(desenvolverJson(f.old_values));
+    const despues = sinSecretos(desenvolverJson(f.new_values));
+    const registro = f.record_id == null ? '' : String(f.record_id);
+    let documento = registro;
+    if (f.module === 'purchases' && registro) documento = `OC-${registro}`;
+    if (f.module === 'transfers' && /^\d+$/.test(registro)) documento = `TRF-NSIAF-${registro.padStart(5, '0')}`;
+    const nombre = [despues, antes].map((o) => o && typeof o === 'object' && (o.name ?? o.med_name ?? o.sup_name)).find(Boolean);
+    migrar.push({
+      origenId: String(f.id),
+      fecha: fechaDelPhp(f.created_at),
+      usuario: `${f.user_id} (${f.user_role})`,
+      accion, entidad: mapa.entidad, documento,
+      resumen: `[sistema anterior] ${accion}${documento ? ` · ${documento}` : ''}${nombre ? ` · ${nombre}` : ''}`,
+      datos: { moduloPhp: f.module, accionPhp: f.action, antes: antes ?? null, despues: despues ?? null },
+      ip: f.ip_address ?? '',
+    });
+  }
+  return { migrar, omitidas };
 }
 
 /**
@@ -212,13 +362,10 @@ function planificar(dump, catalogo, { costo = 'unitario', mapaAlmacenes = {} } =
  * Donde el dato del PHP no permite saber el lote (test con source_lot_id 0 o 1) el renglón se migra
  * igual, sin lote: el documento y las cantidades se conservan.
  */
-function planificarTransferencias(dump, lotes, almacenPhp, medPhp, advertencias) {
+function planificarTransferencias(dump, lotes, almacenPhp, medPhp, advertencias, emparejado = emparejarTransferencias(dump)) {
   const transfers = dump.transfers ?? [];
   const items = dump.transfer_items ?? [];
-  const compras = dump.purchase ?? [];
-  const usados = new Set();
   const referenciados = new Set();
-  const porOrden = new Map(compras.filter((c) => c.p_id > 0).map((c) => [c.p_id, c]));
   const loteDeCompra = (c) => (c ? lotes.find((l) => l.phpPurchaseId === c.id) : undefined);
   const resultado = [];
   let sinLote = 0;
@@ -231,24 +378,23 @@ function planificarTransferencias(dump, lotes, almacenPhp, medPhp, advertencias)
     for (const it of items.filter((i) => i.transfer_id === t.id)) {
       const med = medPhp.get(it.med_id);
       if (!med) { advertencias.push(`Transferencia ${t.id}: medicamento PHP #${it.med_id} no existe; renglón omitido`); continue; }
-      const compraOrigen = porOrden.get(it.source_lot_id);
-      const compraDestino = compras.find((c) => c.p_id === 0 && !usados.has(c.id)
-        && c.warehouse_id === t.to_warehouse_id && c.med_id === it.med_id && c.p_qty === it.quantity);
-      if (compraDestino) usados.add(compraDestino.id);
+      const { compraOrigen, compraDestino } = emparejado.porItem.get(it.id) ?? {};
       const lOrigen = loteDeCompra(compraOrigen);
       const lDestino = loteDeCompra(compraDestino);
       if (compraOrigen && lOrigen) referenciados.add(compraOrigen.id);
       if (compraDestino && lDestino) referenciados.add(compraDestino.id);
       if (!lOrigen || !lDestino) sinLote += 1;
       detalles.push({
-        phpMedId: it.med_id, cantidad: it.quantity, costoUnitario: dinero(it.price ?? 0),
+        phpMedId: it.med_id, cantidad: it.quantity,
+        // el `price` del PHP es el p_cost copiado de la orden de origen; se usa el costo unitario ya resuelto del lote
+        costoUnitario: lOrigen ? lOrigen.costoUnitario : (lDestino ? lDestino.costoUnitario : dinero(it.price ?? 0)),
         loteOrigen: lOrigen ? lOrigen.lote : null, loteDestino: lDestino ? lDestino.lote : null,
         phpAlmacenOrigen: t.from_warehouse_id, phpAlmacenDestino: t.to_warehouse_id,
       });
     }
     if (detalles.length === 0) continue;
     resultado.push({
-      phpId: t.id, codigo: `TRF-NSIAF-${String(t.id).padStart(5, '0')}`, fecha: String(t.transfer_date).replace(' ', 'T') + 'Z',
+      phpId: t.id, codigo: `TRF-NSIAF-${String(t.id).padStart(5, '0')}`, fecha: fechaDelPhp(t.transfer_date),
       phpAlmacenOrigen: t.from_warehouse_id, phpAlmacenDestino: t.to_warehouse_id,
       observaciones: t.notes ?? '', detalles,
     });
@@ -260,7 +406,7 @@ function planificarTransferencias(dump, lotes, almacenPhp, medPhp, advertencias)
 // ── Aplicación ───────────────────────────────────────────────────
 
 async function aplicar(prisma, plan) {
-  const r = { almacenes: 0, proveedores: 0, medicamentos: 0, lotes: 0, lotesOmitidos: 0, unidades: 0, lotesHistoricos: 0, transferencias: 0, transferenciasOmitidas: 0 };
+  const r = { almacenes: 0, proveedores: 0, medicamentos: 0, lotes: 0, lotesOmitidos: 0, unidades: 0, lotesHistoricos: 0, transferencias: 0, transferenciasOmitidas: 0, bitacora: 0 };
   await prisma.$transaction(async (tx) => {
     for (const a of plan.almacenes) {
       if (a.accion === 'crear') {
@@ -339,6 +485,27 @@ async function aplicar(prisma, plan) {
       }
       r.transferencias += 1;
     }
+
+    // Bitácora del sistema anterior: idempotente (único por origen + id de fila original).
+    if (plan.bitacora.length) {
+      const res = await tx.bitacoraAlmacen.createMany({
+        data: plan.bitacora.map((b) => ({
+          fecha: new Date(b.fecha), usuario: b.usuario, accion: b.accion, entidad: b.entidad, documento: b.documento,
+          resumen: b.resumen, datos: b.datos, origen: 'nsiaf', origenId: b.origenId, ip: b.ip,
+        })),
+        skipDuplicates: true,
+      });
+      r.bitacora = res.count;
+    }
+    if (r.lotes + r.transferencias + r.bitacora + r.almacenes + r.proveedores + r.medicamentos > 0) {
+      await tx.bitacoraAlmacen.create({
+        data: {
+          usuario: 'migración nsiaf', accion: 'migracion.nsiaf', entidad: 'migracion',
+          resumen: `Migración del sistema PHP: ${r.lotes} lote(s) con saldo, ${r.transferencias} transferencia(s), ${r.bitacora} renglón(es) de bitácora, ${r.almacenes} almacén(es), ${r.proveedores} proveedor(es), ${r.medicamentos} medicamento(s)`,
+          datos: { ...r }, origen: 'integra',
+        },
+      });
+    }
   }, { timeout: 120000 });
   return r;
 }
@@ -346,7 +513,7 @@ async function aplicar(prisma, plan) {
 // ── CLI ──────────────────────────────────────────────────────────
 
 function leerArgs(argv) {
-  const args = { ruta: null, aplicar: false, costo: 'unitario', mapaAlmacenes: {} };
+  const args = { ruta: null, aplicar: false, costo: 'auto', mapaAlmacenes: {} };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--aplicar') args.aplicar = true;
@@ -355,8 +522,8 @@ function leerArgs(argv) {
     else if (!a.startsWith('--') && !args.ruta) args.ruta = a;
     else throw new Error(`Argumento desconocido: ${a}`);
   }
-  if (!args.ruta) throw new Error('Uso: node scripts/migrar-nsiaf.js <pharmacy.sql> [--aplicar] [--costo unitario|total] [--mapa-almacenes \'{"1":1}\']');
-  if (!['unitario', 'total'].includes(args.costo)) throw new Error('--costo debe ser "unitario" o "total"');
+  if (!args.ruta) throw new Error('Uso: node scripts/migrar-nsiaf.js <pharmacy.sql> [--aplicar] [--costo auto|unitario|total] [--mapa-almacenes \'{"1":1}\']');
+  if (!['auto', 'unitario', 'total'].includes(args.costo)) throw new Error('--costo debe ser "auto", "unitario" o "total"');
   return args;
 }
 
@@ -373,6 +540,8 @@ function imprimirPlan(plan) {
   const vencidos = conSaldo.filter((l) => l.fechaVencimiento < hoy);
   console.log(`Lotes:         ${conSaldo.length} con saldo (${unidades} unidades, valor ${dinero(valor)})`);
   console.log(`               ${vencidos.length} ya vencidos (${vencidos.reduce((s, l) => s + l.existencia, 0)} unidades): quedarán como «vencido» para dar de baja`);
+  const omitidas = Object.entries(plan.bitacoraOmitida).map(([m, n]) => `${m}: ${n}`).join(', ');
+  console.log(`Bitácora del PHP: ${plan.bitacora.length} renglón(es) de almacén a migrar${omitidas ? ` (se omiten, por no ser de almacén o contener credenciales: ${omitidas})` : ''}`);
   console.log(`Transferencias históricas: ${plan.transferencias.length} (${plan.transferencias.reduce((n, t) => n + t.detalles.length, 0)} renglones)`);
   if (plan.descuadres.length) {
     console.log('\nDescuadres del sistema PHP (meds.MED_QTY ≠ suma de lotes; se migra la suma de lotes):');
@@ -399,7 +568,7 @@ async function main() {
     imprimirPlan(plan);
     if (!args.aplicar) { console.log('\n(Simulación: no se escribió nada. Agregue --aplicar para migrar.)'); return; }
     const r = await aplicar(prisma, plan);
-    console.log(`\nMigrado: ${r.almacenes} almacenes, ${r.proveedores} proveedores, ${r.medicamentos} medicamentos, ${r.lotes} lotes con saldo (${r.unidades} unidades) + ${r.lotesHistoricos} lotes agotados citados por transferencias, ${r.transferencias} transferencias históricas; ${r.lotesOmitidos} lotes y ${r.transferenciasOmitidas} transferencias ya existían.`);
+    console.log(`\nMigrado: ${r.almacenes} almacenes, ${r.proveedores} proveedores, ${r.medicamentos} medicamentos, ${r.lotes} lotes con saldo (${r.unidades} unidades) + ${r.lotesHistoricos} lotes agotados citados por transferencias, ${r.transferencias} transferencias históricas y ${r.bitacora} renglones de bitácora; ${r.lotesOmitidos} lotes y ${r.transferenciasOmitidas} transferencias ya existían.`);
   } finally {
     await prisma.$disconnect();
   }
@@ -409,4 +578,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(`Error: ${err.message}`); process.exit(1); });
 }
 
-module.exports = { parsearDump, planificar, aplicar, norm };
+module.exports = { parsearDump, planificar, aplicar, norm, desenvolverJson, sinSecretos };

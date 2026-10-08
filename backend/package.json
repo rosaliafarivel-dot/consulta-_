@@ -12,6 +12,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
+    "seed:ejemplo": "node seed/datos-ejemplo.js",
+    "seed:personal-demo": "node seed/datos-demo-rrhh.js",
+    "rrhh:menu": "node scripts/sincronizar-menu-rrhh.js",
     "seed:menu-consulta-almacenes": "node seed/seed-consulta-almacenes-menu.js",
     "seed:menus-nuevas-funciones": "node seed/seed-consulta-almacenes-menu.js",
     "seed:enfermeria-demo": "node seed/importar-moscow-demo.js",
@@ -21,6 +24,7 @@
     "farmadoc:recordatorio": "node scripts/farmadoc-recordatorio-cierre.js",
     "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js",
     "farmacia:fusionar-menu": "node scripts/fusionar-farmacia-farmadoc.js",
+    "enfermeria:almacen-menu": "node scripts/sincronizar-menu-almacen-enfermeria.js",
     "farmacia:demo": "node seed/datos-prueba-farmacia.js"
   },
   "dependencies": {

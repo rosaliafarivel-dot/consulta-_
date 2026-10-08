@@ -1,5 +1,6 @@
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./enfermeria.service');
+const censo = require('./censo.service');
 
 const wrap = (fn) => asyncHandler(async (req, res) => {
   const data = await fn(req);
@@ -30,4 +31,9 @@ const listarProduccion = wrap((req) => service.listarProduccion(req.query.fecha)
 const guardarProduccion = wrap((req) => service.guardarProduccion(req.body, quien(req)));
 const listarPedidos = wrap(() => service.listarPedidos());
 const crearPedido = wrap((req) => service.crearPedido(req.body, quien(req)));
-module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno, listarProduccion, guardarProduccion, listarPedidos, crearPedido };
+const obtenerCenso = wrap((req) => censo.obtenerCenso(req.query.fecha));
+const actualizarFichaCenso = wrap((req) => censo.actualizarFicha(req.params.id, req.body || {}));
+const registrarMovimientoCenso = wrap((req) => censo.registrarMovimiento(req.body || {}, quien(req)));
+const cerrarCenso = wrap((req) => censo.cerrarCenso(req.body?.fecha, quien(req)));
+const listarCierresCenso = wrap((req) => censo.listarCierres(req.query.fecha));
+module.exports = { pacientes, signosVitales, alertasClinicas, crearSignosVitales, prescripciones, listarNotas, crearNota, listarPlanes, crearPlan, actualizarPlan, listarBalances, crearBalance, listarValoraciones, crearValoracion, listarAdministraciones, crearAdministracion, actualizarAdministracion, listarTurnos, crearTurno, actualizarTurno, listarProduccion, guardarProduccion, listarPedidos, crearPedido, obtenerCenso, actualizarFichaCenso, registrarMovimientoCenso, cerrarCenso, listarCierresCenso };

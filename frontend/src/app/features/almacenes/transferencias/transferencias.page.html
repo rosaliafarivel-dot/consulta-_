@@ -102,6 +102,7 @@
       </div>
       <div class="page-header-actions">
         <app-status-chip [tono]="tonoEstado(seleccionada.trc_estado)" [texto]="etiquetaEstado(seleccionada.trc_estado)"></app-status-chip>
+        <ion-button fill="outline" [routerLink]="['/almacenes/bitacora']" [queryParams]="{ entidad: 'transferencia', entidadId: seleccionada.trc_id }"><ion-icon name="time-outline" slot="start"></ion-icon>Historial</ion-button>
         <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Acta PDF</ion-button>
         <ion-button fill="outline" (click)="volver()">Volver</ion-button>
       </div>

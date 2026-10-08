@@ -84,6 +84,7 @@
       <div class="page-header-left"><h1 class="page-titulo">{{ seleccionada.baj_codigo }}</h1>
         <p class="page-subtitulo">{{ seleccionada.almacen }} · {{ seleccionada.motivo_label }} · {{ seleccionada.baj_fecha | date:'dd/MM/yyyy HH:mm' }}</p></div>
       <div class="page-header-actions">
+        <ion-button fill="outline" [routerLink]="['/almacenes/bitacora']" [queryParams]="{ entidad: 'baja', entidadId: seleccionada.baj_id }"><ion-icon name="time-outline" slot="start"></ion-icon>Historial</ion-button>
         <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Acta PDF</ion-button>
         <ion-button fill="outline" (click)="volver()">Volver</ion-button>
       </div>

@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const stock = require('./stock.service');
+const bitacora = require('./bitacora.service');
 
 const ESTADOS_VALIDOS = ['pendiente', 'confirmada', 'anulada'];
 
@@ -19,11 +20,12 @@ async function crear({ rmc_almacen_id, rmc_tipo, rmc_fecha, rmc_destino, rmc_far
     throw new ApiError(400, 'datos_invalidos', 'La remisión debe tener al menos una línea de detalle');
   }
 
+  const actor = bitacora.actor();
   const cabecera = await prisma.$transaction(async (tx) => {
     const total = await tx.remisionCabecera.count();
     const codigo = `REM-${new Date().getFullYear()}-${String(total + 1).padStart(3, '0')}`;
 
-    return tx.remisionCabecera.create({
+    const creada = await tx.remisionCabecera.create({
       data: {
         codigo,
         almacenId: rmc_almacen_id,
@@ -43,6 +45,12 @@ async function crear({ rmc_almacen_id, rmc_tipo, rmc_fecha, rmc_destino, rmc_far
       },
       include: { detalles: true },
     });
+    await bitacora.registrar(tx, {
+      actor, accion: 'remision.crear', entidad: 'remision', entidadId: creada.id, documento: creada.codigo, almacenId: creada.almacenId,
+      resumen: `Remisión ${creada.codigo} creada (${rmc_tipo}, ${items.length} línea(s)) hacia ${rmc_destino || 'destino sin indicar'}`,
+      datos: { tipo: rmc_tipo, destino: rmc_destino ?? '', farmaciaDestinoId: rmc_farmacia_destino_id ?? null, lineas: items.length },
+    });
+    return creada;
   });
 
   return mapCabecera(cabecera);
@@ -67,6 +75,7 @@ async function actualizarEstado(id, estado, usuarioId) {
     throw new ApiError(409, 'estado_invalido', 'Solo una remisión pendiente puede cambiar de estado');
   }
 
+  const actor = bitacora.actor();
   const usuario = estado === 'confirmada' ? await stock.nombreUsuario(usuarioId) : '';
   const actualizada = await prisma.$transaction(async (tx) => {
     // Verificación y transición atómicas: dos confirmaciones concurrentes de la misma
@@ -80,6 +89,7 @@ async function actualizarEstado(id, estado, usuarioId) {
       throw new ApiError(409, 'estado_invalido', 'Solo una remisión pendiente puede cambiar de estado');
     }
 
+    const despachado = [];
     if (estado === 'confirmada') {
       for (const detalle of existente.detalles) {
         const consumidos = await stock.descontarFIFO(tx, {
@@ -92,6 +102,7 @@ async function actualizarEstado(id, estado, usuarioId) {
           usuario,
           observaciones: existente.destino ? `Destino: ${existente.destino}` : '',
         });
+        for (const c of consumidos) despachado.push({ medicamentoId: detalle.medicamentoId, lote: c.lote.lote, cantidad: c.tomado });
         if (!existente.farmaciaDestinoId) continue;
 
         for (const { lote: origen, tomado } of consumidos) {
@@ -117,6 +128,14 @@ async function actualizarEstado(id, estado, usuarioId) {
         }
       }
     }
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: estado === 'confirmada' ? 'remision.confirmar' : 'remision.anular', entidad: 'remision',
+      entidadId: existente.id, documento: existente.codigo, almacenId: existente.almacenId,
+      resumen: estado === 'confirmada'
+        ? `Remisión ${existente.codigo} confirmada: salieron ${despachado.reduce((s, x) => s + x.cantidad, 0)} unidad(es) hacia ${existente.destino || 'destino sin indicar'}`
+        : `Remisión ${existente.codigo} anulada`,
+      datos: { destino: existente.destino, farmaciaDestinoId: existente.farmaciaDestinoId, lotes: despachado },
+    });
     return tx.remisionCabecera.findUnique({ where: { id: existente.id }, include: { detalles: true } });
   }, { timeout: 20000 });
 
@@ -132,8 +151,17 @@ async function agregarDetalle(cabeceraId, { rmd_medicamento_id, rmd_cantidad, rm
   if (cabecera.estado !== 'pendiente') {
     throw new ApiError(409, 'estado_invalido', 'Solo se pueden agregar líneas a una remisión pendiente');
   }
-  const creado = await prisma.remisionDetalle.create({
-    data: { cabeceraId: cabecera.id, medicamentoId: rmd_medicamento_id, cantidad: rmd_cantidad, lote: rmd_lote ?? '' },
+  const actor = bitacora.actor();
+  const creado = await prisma.$transaction(async (tx) => {
+    const d = await tx.remisionDetalle.create({
+      data: { cabeceraId: cabecera.id, medicamentoId: rmd_medicamento_id, cantidad: rmd_cantidad, lote: rmd_lote ?? '' },
+    });
+    await bitacora.registrar(tx, {
+      actor, accion: 'remision.linea_agregar', entidad: 'remision', entidadId: cabecera.id, documento: cabecera.codigo, almacenId: cabecera.almacenId,
+      resumen: `Línea agregada a la remisión ${cabecera.codigo}: ${rmd_cantidad} u. del medicamento #${rmd_medicamento_id}`,
+      datos: { medicamentoId: rmd_medicamento_id, cantidad: rmd_cantidad, lote: rmd_lote ?? '' },
+    });
+    return d;
   });
   return mapDetalle(creado);
 }
@@ -147,7 +175,15 @@ async function eliminarDetalle(detalleId) {
   if (detalle.cabecera.estado !== 'pendiente') {
     throw new ApiError(409, 'estado_invalido', 'Solo se pueden eliminar líneas de una remisión pendiente');
   }
-  await prisma.remisionDetalle.delete({ where: { id: detalle.id } });
+  const actor = bitacora.actor();
+  await prisma.$transaction(async (tx) => {
+    await tx.remisionDetalle.delete({ where: { id: detalle.id } });
+    await bitacora.registrar(tx, {
+      actor, accion: 'remision.linea_eliminar', entidad: 'remision', entidadId: detalle.cabeceraId, documento: detalle.cabecera.codigo, almacenId: detalle.cabecera.almacenId,
+      resumen: `Línea eliminada de la remisión ${detalle.cabecera.codigo}: ${detalle.cantidad} u. del medicamento #${detalle.medicamentoId}`,
+      datos: { medicamentoId: detalle.medicamentoId, cantidad: detalle.cantidad, lote: detalle.lote },
+    });
+  });
 }
 
 function mapCabecera(c) {

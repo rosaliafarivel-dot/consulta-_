@@ -1,0 +1,23 @@
+.rrhh-content { --background: var(--ion-background-color, #f5f6f8); }
+.rrhh-page { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.page-head { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:18px; }
+.page-head h1 { margin:4px 0; font-size:1.8rem; }.page-head p { margin:0; color:var(--ion-color-medium); }
+.eyebrow { color:var(--ion-color-primary); font-size:.72rem; letter-spacing:.12em; }
+ion-segment { max-width:700px; margin:14px 0 20px; }
+.list-card,.form-card { background:var(--ion-card-background, #fff); border-radius:16px; padding:20px; box-shadow:0 3px 14px #10182812; margin-bottom:18px; }
+.list-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }.list-head ion-searchbar { max-width:360px; }
+h2 { font-size:1.12rem; margin:0 0 16px; }.fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+.actions { display:flex; justify-content:flex-end; gap:8px; margin-top:18px; }.table-wrap { overflow:auto; }
+table { border-collapse:collapse; width:100%; min-width:720px; }th,td { text-align:left; padding:12px 10px; border-bottom:1px solid var(--ion-color-light-shade,#e7e9ed); }th { color:var(--ion-color-medium); font-size:.78rem; text-transform:uppercase; }
+.empty,.feedback { padding:12px; color:var(--ion-color-medium); }.feedback { background:#fff4e8; border-radius:10px; }.feedback button { float:right; }
+.list-head ion-searchbar { flex:0 1 420px; min-width:250px; }
+.employee-picker { position:relative; min-width:0; }
+.employee-picker-trigger { width:100%; min-height:48px; padding:10px 14px; border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:10px; background:var(--ion-background-color,#fff); color:var(--ion-text-color,#222); text-align:left; cursor:pointer; }
+.employee-picker-trigger::after { content:'⌄'; float:right; color:var(--ion-color-medium); }
+.employee-picker-panel { position:absolute; z-index:20; top:calc(100% + 4px); left:0; width:min(460px,90vw); padding:8px; border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:12px; background:var(--ion-card-background,#fff); box-shadow:0 12px 30px #1018282b; }
+.employee-picker-panel ion-searchbar { padding:0 0 8px; }
+.employee-picker-list { max-height:260px; overflow:auto; }
+.employee-option { display:flex; width:100%; flex-direction:column; gap:3px; padding:10px 12px; border:0; border-bottom:1px solid var(--ion-color-light-shade,#e7e9ed); background:transparent; color:var(--ion-text-color,#222); text-align:left; cursor:pointer; }
+.employee-option:hover,.employee-option:focus-visible { background:rgba(var(--ion-color-primary-rgb),.1); outline:none; }
+.employee-option small { color:var(--ion-color-medium); }
+@media(max-width:650px) { .rrhh-page{padding:14px}.page-head{align-items:flex-start; flex-direction:column}.list-head{align-items:stretch; flex-direction:column} }

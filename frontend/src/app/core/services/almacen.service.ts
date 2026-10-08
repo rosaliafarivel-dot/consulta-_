@@ -10,7 +10,8 @@ import {
   LoteAlmacen, ResumenStock, ReporteVencimientos, Kardex,
   Transferencia, TransferenciaCabecera, Proveedor,
   EstadoTransferencia, MotivoBaja, Baja, BajaCabecera, StockMinimo, FilaReposicion,
-  EstadoInventario, InventarioFisico, InventarioFisicoCabecera, ConsultaCodigo
+  EstadoInventario, InventarioFisico, InventarioFisicoCabecera, ConsultaCodigo,
+  PaginaBitacora, FiltrosBitacoraDisponibles
 } from '../models/almacen.model';
 
 @Injectable({ providedIn: 'root' })
@@ -238,8 +239,16 @@ export class AlmacenService {
   }
 
   // ── Inventario físico ─────────────────────────────────────────
-  listarInventarios(filtros: { almacenId?: number; estado?: EstadoInventario } = {}): Observable<InventarioFisicoCabecera[]> {
+  listarInventarios(filtros: { almacenId?: number; estado?: EstadoInventario; periodoMes?: string } = {}): Observable<InventarioFisicoCabecera[]> {
     return this.http.get<{ data: InventarioFisicoCabecera[] }>(`${environment.apiUrl}/almacenes/inventarios`, { params: this.params(filtros) }).pipe(map(({ data }) => data));
+  }
+
+  programarInventarioMensual(datos: { almacenId: number; periodoMes: string; fechaProgramada: string; ciego?: boolean; observaciones?: string }): Observable<InventarioFisico> {
+    return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/mensual`, datos).pipe(map(({ data }) => data));
+  }
+
+  iniciarInventarioProgramado(id: number): Observable<InventarioFisico> {
+    return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}/iniciar`, {}).pipe(map(({ data }) => data));
   }
 
   obtenerInventario(id: number): Observable<InventarioFisico> {
@@ -260,6 +269,18 @@ export class AlmacenService {
 
   anularInventario(id: number, motivo: string): Observable<InventarioFisico> {
     return this.http.post<{ data: InventarioFisico }>(`${environment.apiUrl}/almacenes/inventarios/${id}/anular`, { motivo }).pipe(map(({ data }) => data));
+  }
+
+  // ── Bitácora ──────────────────────────────────────────────────
+  listarBitacora(filtros: {
+    desde?: string; hasta?: string; usuario?: string; accion?: string; entidad?: string; entidadId?: number;
+    almacenId?: number; documento?: string; origen?: string; q?: string; pagina?: number; tamano?: number;
+  } = {}): Observable<PaginaBitacora> {
+    return this.http.get<PaginaBitacora>(`${environment.apiUrl}/almacenes/bitacora`, { params: this.params(filtros) });
+  }
+
+  filtrosBitacora(): Observable<FiltrosBitacoraDisponibles> {
+    return this.http.get<{ data: FiltrosBitacoraDisponibles }>(`${environment.apiUrl}/almacenes/bitacora/filtros`).pipe(map(({ data }) => data));
   }
 
   // ── Proveedores ───────────────────────────────────────────────

@@ -68,7 +68,7 @@ export const LETRAS: Record<VarianteLetra, { etiqueta: number; valor: number }> 
 };
 
 /** Marco de la foto sobre el fondo del frente, en milímetros (medido sobre la imagen). */
-export const MARCO_FOTO = { x: 62.57, y: 20.78, ancho: 18.67, alto: 18.09, radio: 2.6 } as const;
+export const MARCO_FOTO = { x: 64.1, y: 19.2, ancho: 18.3, alto: 19.2, radio: 0.2 } as const;
 
 /** Tamaño al que el navegador recorta y reduce la foto antes de subirla (mismo aspecto que el marco). */
 export const FOTO_SUBIDA = {
@@ -79,8 +79,9 @@ export const FOTO_SUBIDA = {
 
 /** Rutas de los recursos del carnet, relativas a la raíz de la aplicación. */
 export const RECURSOS_CARNET = {
-  frente: 'assets/carnet/carnet-frente.jpg',
+  frente: 'assets/carnet/carnet-frente-v2.jpg',
   reverso: 'assets/carnet/carnet-reverso.jpg',
+  logo: 'assets/login/simbolo-caja.png',
   fuentes: {
     regular: 'assets/carnet/fonts/SairaExtraCondensed-Regular.ttf',
     semibold: 'assets/carnet/fonts/SairaExtraCondensed-SemiBold.ttf',

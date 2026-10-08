@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { AlmacenService } from '../../../core/services/almacen.service';
 import { ToastService } from '../../../shared/services/toast.service';
-import { Almacen, TipoAlmacen } from '../../../core/models/almacen.model';
+import { Almacen, ResumenStock, TipoAlmacen } from '../../../core/models/almacen.model';
 import { ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 
 @Component({
@@ -15,6 +15,7 @@ export class GestionPage implements OnInit {
   vista: 'listado' | 'nuevo' = 'listado';
 
   almacenes: Almacen[] = [];
+  resumen: ResumenStock | null = null;
   columnas: ColumnaTabla[] = [
     { clave: 'alm_codigo',    titulo: 'Código' },
     { clave: 'alm_nombre',    titulo: 'Nombre' },
@@ -26,6 +27,7 @@ export class GestionPage implements OnInit {
 
   readonly tiposAlmacen: { valor: TipoAlmacen; label: string }[] = [
     { valor: 'central',      label: 'Central' },
+    { valor: 'enfermeria',   label: 'Enfermería' },
     { valor: 'quirofano',    label: 'Quirófano' },
     { valor: 'uti',          label: 'UTI' },
     { valor: 'ala',          label: 'Ala' },
@@ -46,7 +48,20 @@ export class GestionPage implements OnInit {
     private toastService: ToastService
   ) {}
 
+  /** Lo que requiere atención ahora, con el lugar donde resolverlo. Vacío = todo en orden. */
+  get alertas(): { texto: string; detalle: string; tono: 'danger' | 'warning' | 'primary'; icono: string; ruta: string }[] {
+    const r = this.resumen;
+    if (!r) return [];
+    const a: { texto: string; detalle: string; tono: 'danger' | 'warning' | 'primary'; icono: string; ruta: string }[] = [];
+    if (r.lotes_vencidos) a.push({ texto: `${r.lotes_vencidos} lote(s) vencido(s) con stock`, detalle: `${r.unidades_vencidas} unidades · valor ${r.valor_vencido.toFixed(2)}. No se pueden despachar: dalos de baja.`, tono: 'danger', icono: 'alert-circle-outline', ruta: '/almacenes/bajas' });
+    if (r.lotes_por_vencer) a.push({ texto: `${r.lotes_por_vencer} lote(s) vencen en los próximos 90 días`, detalle: `${r.unidades_por_vencer} unidades · valor ${r.valor_por_vencer.toFixed(2)}`, tono: 'warning', icono: 'time-outline', ruta: '/almacenes/stock' });
+    if (r.bajo_minimo) a.push({ texto: `${r.bajo_minimo} medicamento(s) bajo el stock mínimo`, detalle: 'Revisa la reposición sugerida', tono: 'warning', icono: 'trending-down-outline', ruta: '/almacenes/reposicion' });
+    if (r.transferencias_en_transito) a.push({ texto: `${r.transferencias_en_transito} transferencia(s) en tránsito`, detalle: 'Pendientes de recibir en el destino', tono: 'primary', icono: 'swap-horizontal-outline', ruta: '/almacenes/transferencias' });
+    return a;
+  }
+
   ngOnInit(): void {
+    this.almacenService.resumenStock().subscribe({ next: r => (this.resumen = r), error: () => (this.resumen = null) });
     this.almacenService.listarTodos().subscribe(lista => {
       this.almacenes = lista;
       this.filas = lista.map(a => ({

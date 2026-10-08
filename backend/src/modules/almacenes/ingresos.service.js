@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const stock = require('./stock.service');
 const proveedores = require('./proveedores.service');
+const bitacora = require('./bitacora.service');
 
 const ESTADOS_VALIDOS = ['pendiente', 'confirmado', 'anulado'];
 
@@ -20,11 +21,12 @@ async function crear({ igc_almacen_id, igc_tipo, igc_fecha, igc_proveedor, igc_o
     throw new ApiError(400, 'datos_invalidos', 'El ingreso debe tener al menos una línea de detalle');
   }
 
+  const actor = bitacora.actor();
   const cabecera = await prisma.$transaction(async (tx) => {
     const total = await tx.ingresoCabecera.count();
     const codigo = `ING-${new Date().getFullYear()}-${String(total + 1).padStart(3, '0')}`;
 
-    return tx.ingresoCabecera.create({
+    const creada = await tx.ingresoCabecera.create({
       data: {
         codigo,
         almacenId: igc_almacen_id,
@@ -46,6 +48,12 @@ async function crear({ igc_almacen_id, igc_tipo, igc_fecha, igc_proveedor, igc_o
       },
       include: { detalles: true },
     });
+    await bitacora.registrar(tx, {
+      actor, accion: 'ingreso.crear', entidad: 'ingreso', entidadId: creada.id, documento: creada.codigo, almacenId: creada.almacenId,
+      resumen: `Ingreso ${creada.codigo} creado (${igc_tipo}, ${items.length} línea(s))`,
+      datos: { tipo: igc_tipo, proveedor: igc_proveedor ?? '', lineas: items.length },
+    });
+    return creada;
   });
 
   return mapCabecera(cabecera);
@@ -69,6 +77,7 @@ async function actualizarEstado(id, estado, usuarioId) {
   }
   if (estado === 'pendiente') return mapCabecera(existente);
 
+  const actor = bitacora.actor();
   const usuario = await stock.nombreUsuario(usuarioId);
   const actualizada = await prisma.$transaction(async (tx) => {
     // Transición atómica: dos confirmaciones concurrentes no pueden sumar el stock dos veces.
@@ -80,12 +89,14 @@ async function actualizarEstado(id, estado, usuarioId) {
       throw new ApiError(409, 'estado_invalido', 'Solo un ingreso pendiente puede cambiar de estado');
     }
 
+    let lineas = [];
     if (estado === 'confirmado') {
       const detalles = await tx.ingresoDetalle.findMany({ where: { cabeceraId: existente.id }, orderBy: { id: 'asc' } });
       if (detalles.length === 0) {
         throw new ApiError(409, 'ingreso_vacio', 'No se puede confirmar un ingreso sin líneas de detalle');
       }
-      const proveedor = await proveedores.obtenerOCrearPorNombre(tx, existente.proveedor);
+      lineas = detalles.map((d) => ({ medicamentoId: d.medicamentoId, lote: d.lote || `SL-${d.id}`, cantidad: d.cantidad }));
+      const proveedor = await proveedores.obtenerOCrearPorNombre(tx, existente.proveedor, { actor, usuario, documento: existente.codigo });
       for (const d of detalles) {
         await stock.ingresarLote(tx, {
           almacenId: existente.almacenId,
@@ -104,6 +115,14 @@ async function actualizarEstado(id, estado, usuarioId) {
         });
       }
     }
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: estado === 'confirmado' ? 'ingreso.confirmar' : 'ingreso.anular', entidad: 'ingreso',
+      entidadId: existente.id, documento: existente.codigo, almacenId: existente.almacenId,
+      resumen: estado === 'confirmado'
+        ? `Ingreso ${existente.codigo} confirmado: entró stock de ${lineas.length} línea(s)`
+        : `Ingreso ${existente.codigo} anulado`,
+      datos: { proveedor: existente.proveedor, lineas },
+    });
     return tx.ingresoCabecera.findUnique({ where: { id: existente.id } });
   }, { timeout: 20000 });
 
@@ -119,16 +138,25 @@ async function agregarDetalle(cabeceraId, { igd_medicamento_id, igd_cantidad, ig
   if (cabecera.estado !== 'pendiente') {
     throw new ApiError(409, 'estado_invalido', 'Solo se pueden agregar líneas a un ingreso pendiente');
   }
-  const creado = await prisma.ingresoDetalle.create({
-    data: {
-      cabeceraId: cabecera.id,
-      medicamentoId: igd_medicamento_id,
-      cantidad: igd_cantidad,
-      lote: igd_lote ?? '',
-      fechaVencimiento: new Date(igd_fecha_vencimiento),
-      costoUnitario: costoValido(igd_costo_unitario),
-      ubicacionRack: igd_ubicacion_rack ?? '',
-    },
+  const actor = bitacora.actor();
+  const creado = await prisma.$transaction(async (tx) => {
+    const d = await tx.ingresoDetalle.create({
+      data: {
+        cabeceraId: cabecera.id,
+        medicamentoId: igd_medicamento_id,
+        cantidad: igd_cantidad,
+        lote: igd_lote ?? '',
+        fechaVencimiento: new Date(igd_fecha_vencimiento),
+        costoUnitario: costoValido(igd_costo_unitario),
+        ubicacionRack: igd_ubicacion_rack ?? '',
+      },
+    });
+    await bitacora.registrar(tx, {
+      actor, accion: 'ingreso.linea_agregar', entidad: 'ingreso', entidadId: cabecera.id, documento: cabecera.codigo, almacenId: cabecera.almacenId,
+      resumen: `Línea agregada al ingreso ${cabecera.codigo}: ${igd_cantidad} u. del medicamento #${igd_medicamento_id}`,
+      datos: { medicamentoId: igd_medicamento_id, cantidad: igd_cantidad, lote: igd_lote ?? '' },
+    });
+    return d;
   });
   return mapDetalle(creado);
 }
@@ -142,7 +170,15 @@ async function eliminarDetalle(detalleId) {
   if (detalle.cabecera.estado !== 'pendiente') {
     throw new ApiError(409, 'estado_invalido', 'Solo se pueden eliminar líneas de un ingreso pendiente');
   }
-  await prisma.ingresoDetalle.delete({ where: { id: detalle.id } });
+  const actor = bitacora.actor();
+  await prisma.$transaction(async (tx) => {
+    await tx.ingresoDetalle.delete({ where: { id: detalle.id } });
+    await bitacora.registrar(tx, {
+      actor, accion: 'ingreso.linea_eliminar', entidad: 'ingreso', entidadId: detalle.cabeceraId, documento: detalle.cabecera.codigo, almacenId: detalle.cabecera.almacenId,
+      resumen: `Línea eliminada del ingreso ${detalle.cabecera.codigo}: ${detalle.cantidad} u. del medicamento #${detalle.medicamentoId}`,
+      datos: { medicamentoId: detalle.medicamentoId, cantidad: detalle.cantidad, lote: detalle.lote },
+    });
+  });
 }
 
 function costoValido(valor) {

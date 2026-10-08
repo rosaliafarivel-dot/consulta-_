@@ -396,6 +396,23 @@
       ],
       "mdl_grupo": "Salud Pública",
       "mdl_activo": true
+    },
+    {
+      "mdl_id": 28,
+      "mdl_nombre": "Inventario Institucional",
+      "mdl_descripcion": "Almacén central: existencias por lote, notas de ingreso y salida, kardex y cierre mensual valorado",
+      "mdl_icono": "file-tray-stacked-outline",
+      "mdl_ruta": "/inventario-institucional",
+      "mdl_orden": 27,
+      "mdl_color": "#0B3D62",
+      "mdl_roles": [
+        1,
+        14,
+        15,
+        16
+      ],
+      "mdl_grupo": "Administración",
+      "mdl_activo": true
     }
   ]
 }

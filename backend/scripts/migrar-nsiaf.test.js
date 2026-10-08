@@ -66,9 +66,59 @@ describe('migrar-nsiaf.planificar', () => {
     expect(plan.lotes[0].costoUnitario).toBe(7.5); // 1500 / 200
   });
 
-  it('resume los costos sospechosos en una sola advertencia', () => {
+  it('resume la interpretación de costos en una sola advertencia', () => {
     const plan = planificar(dump(), vacio);
-    expect(plan.advertencias.filter((w) => w.includes('--costo total'))).toHaveLength(1);
+    expect(plan.advertencias.filter((w) => w.startsWith('Costos'))).toHaveLength(1);
+  });
+
+});
+
+describe('migrar-nsiaf: interpretación del costo de compra', () => {
+  const med = (id, price) => ({ med_id: id, warehouse_id: 1, med_code: id, med_name: `M${id}`, med_concen: '', med_qty: 0, category: 'Tablet', med_price: price });
+  const compra = (id, pid, medId, qty, cost, wh = 1) => ({
+    id, p_id: pid, sup_id: 0, med_id: medId, warehouse_id: wh, p_qty: qty, remaining_qty: qty, p_cost: cost,
+    pur_date: '2026-01-01', mfg_date: '2025-01-01', exp_date: '2028-01-01',
+  });
+  const dump = (compras, extra = {}) => ({
+    warehouses: [{ id: 1, code: 'A1', name: 'Central', type: 'Central', address: null, status: 1 }, { id: 2, code: 'A2', name: 'UTI', type: 'UTI', address: null, status: 1 }],
+    suppliers: [], meds: [med(100, 6)], purchase: compras, ...extra,
+  });
+  const vacio = { almacenes: [], medicamentos: [], proveedores: [] };
+  const costos = (plan) => Object.fromEntries(plan.lotes.map((l) => [l.lote, l.costoUnitario]));
+
+  it('auto: un costo muy superior al precio de venta se toma como total de la orden y se divide entre la cantidad', () => {
+    const plan = planificar(dump([compra(1, 1005, 100, 200, 1200)]), vacio); // 1200/200 = 6, igual al precio
+    expect(costos(plan)).toEqual({ 'OC-1005': 6 });
+  });
+
+  it('auto: un costo verosímil como unitario se respeta tal cual', () => {
+    const plan = planificar(dump([compra(1, 1005, 100, 200, 4.5)]), vacio);
+    expect(costos(plan)).toEqual({ 'OC-1005': 4.5 });
+  });
+
+  it('auto: un costo inverosímil de las dos formas usa el costo típico de las demás compras del medicamento', () => {
+    const plan = planificar(dump([compra(1, 1005, 100, 200, 1200), compra(2, 7, 100, 12, 1500)]), vacio); // 1500/12 = 125 > 60
+    expect(costos(plan)['OC-7']).toBe(6);
+    expect(plan.advertencias.find((w) => w.startsWith('Costos'))).toMatch(/no es verosímil/);
+  });
+
+  it('--costo unitario / total fuerzan la interpretación en las compras con orden', () => {
+    const d = dump([compra(1, 1005, 100, 200, 1200)]);
+    expect(costos(planificar(d, vacio, { costo: 'unitario' }))['OC-1005']).toBe(1200);
+    expect(costos(planificar(d, vacio, { costo: 'total' }))['OC-1005']).toBe(6);
+  });
+
+  it('un lote creado por una transferencia hereda el costo unitario del lote de origen, no el p_cost copiado', () => {
+    const d = dump(
+      [compra(1, 1005, 100, 200, 1200), compra(2, 0, 100, 12, 1200, 2)], // el lote 2 trae copiado el total de 1200 para 12 u.
+      {
+        transfers: [{ id: 1, transfer_date: '2026-04-06 10:00:00', from_warehouse_id: 1, to_warehouse_id: 2, notes: '' }],
+        transfer_items: [{ id: 1, transfer_id: 1, source_lot_id: 1005, med_id: 100, quantity: 12, price: 1200 }],
+      },
+    );
+    const plan = planificar(d, vacio, { costo: 'total' });
+    expect(costos(plan)).toEqual({ 'OC-1005': 6, 'TRF-L2': 6 });
+    expect(plan.transferencias[0].detalles[0].costoUnitario).toBe(6);
   });
 });
 
@@ -109,7 +159,7 @@ describe('migrar-nsiaf: lotes creados por transferencias y su historial', () => 
   it('liga cada transferencia con su lote de origen (por orden) y su lote creado en destino (por cantidad)', () => {
     const plan = planificar(base(), vacio);
     const [t1, t2] = plan.transferencias;
-    expect(t1).toMatchObject({ codigo: 'TRF-NSIAF-00001', fecha: '2026-04-06T14:49:04Z', observaciones: 'a' });
+    expect(t1).toMatchObject({ codigo: 'TRF-NSIAF-00001', fecha: '2026-04-06T14:49:04-04:00', observaciones: 'a' });
     expect(t1.detalles[0]).toMatchObject({ cantidad: 12, loteOrigen: 'OC-1004', loteDestino: 'TRF-L11' });
     expect(t2.detalles[0]).toMatchObject({ cantidad: 30, loteOrigen: 'OC-1004', loteDestino: 'TRF-L12' });
   });
@@ -128,6 +178,9 @@ describe('migrar-nsiaf.aplicar', () => {
       almacen: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 50 }) },
       proveedor: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 60 }) },
       medicamento: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValueOnce({ id: 70 }).mockResolvedValueOnce({ id: 71 }).mockResolvedValue({ id: 72 }) },
+      transferenciaCabecera: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 90 }) },
+      transferenciaDetalle: { create: jest.fn().mockResolvedValue({}) },
+      bitacoraAlmacen: { createMany: jest.fn().mockResolvedValue({ count: 0 }), create: jest.fn().mockResolvedValue({}) },
       loteAlmacen: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 80 }) },
       movimientoAlmacen: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -155,5 +208,60 @@ describe('migrar-nsiaf.aplicar', () => {
     expect(r).toMatchObject({ lotes: 0, lotesOmitidos: 1 });
     expect(tx.loteAlmacen.create).not.toHaveBeenCalled();
     expect(tx.movimientoAlmacen.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('migrar-nsiaf: bitácora del PHP', () => {
+  const fila = (id, modulo, accion, extra = {}) => ({
+    id, user_id: 'admin', user_role: 'admin', action: accion, module: modulo, record_id: '123001',
+    old_values: null, new_values: null, ip_address: '::1', user_agent: 'Mozilla', created_at: '2026-04-06 20:36:20', ...extra,
+  });
+  const vacio = { almacenes: [], medicamentos: [], proveedores: [] };
+  const plan = (filas) => planificar({ warehouses: [], suppliers: [], meds: [], purchase: [], audit_log: filas }, vacio);
+
+  it('migra solo lo de almacén y cuenta lo omitido por módulo', () => {
+    const p = plan([fila(1, 'inventory', 'CREATE'), fila(2, 'auth', 'LOGIN_SUCCESS'), fila(3, 'auth', 'LOGIN_SUCCESS'), fila(4, 'users', 'UPDATE'), fila(5, 'sales', 'SALE'), fila(6, 'suppliers', 'UPDATE')]);
+    expect(p.bitacora.map((b) => b.accion)).toEqual(['medicamento.crear', 'proveedor.actualizar']);
+    expect(p.bitacoraOmitida).toEqual({ auth: 2, users: 1, sales: 1 });
+  });
+
+  it('interpreta la fecha como hora de Bolivia, arma el documento y conserva solo datos útiles del usuario', () => {
+    const p = plan([fila(9, 'transfers', 'TRANSFER', { record_id: '7' }), fila(10, 'purchases', 'CREATE', { record_id: '1004' })]);
+    expect(p.bitacora[0]).toMatchObject({
+      origenId: '9', fecha: '2026-04-06T20:36:20-04:00', usuario: 'admin (admin)', accion: 'transferencia.crear', entidad: 'transferencia',
+      documento: 'TRF-NSIAF-00007', ip: '::1',
+    });
+    expect(p.bitacora[1].documento).toBe('OC-1004');
+    expect(JSON.stringify(p.bitacora)).not.toContain('Mozilla'); // el user-agent no se migra
+  });
+
+  it('desenvuelve el JSON guardado dos veces y NUNCA migra contraseñas ni claves', () => {
+    const doble = JSON.stringify(JSON.stringify({ med_name: 'Dolo', E_PASS: 'secreto', anidado: { password: 'x', token: 't', ok: 1 } }));
+    const p = plan([fila(1, 'inventory', 'UPDATE', { old_values: doble, new_values: JSON.stringify({ name: 'Dolo 2', pwd: 'z' }) })]);
+    expect(p.bitacora[0].datos.antes).toEqual({ med_name: 'Dolo', anidado: { ok: 1 } });
+    expect(p.bitacora[0].datos.despues).toEqual({ name: 'Dolo 2' });
+    expect(JSON.stringify(p.bitacora)).not.toMatch(/secreto|E_PASS|password|token/);
+    expect(p.bitacora[0].resumen).toContain('Dolo 2');
+  });
+
+  it('aplicar inserta la bitácora de forma idempotente (skipDuplicates) y deja constancia de la migración', async () => {
+    const tx = {
+      almacen: { findUnique: jest.fn(), create: jest.fn() }, proveedor: { findUnique: jest.fn(), create: jest.fn() },
+      medicamento: { findUnique: jest.fn(), create: jest.fn() }, loteAlmacen: { findFirst: jest.fn(), create: jest.fn() },
+      movimientoAlmacen: { create: jest.fn() }, transferenciaCabecera: { findUnique: jest.fn(), create: jest.fn() }, transferenciaDetalle: { create: jest.fn() },
+      bitacoraAlmacen: { createMany: jest.fn().mockResolvedValue({ count: 2 }), create: jest.fn().mockResolvedValue({}) },
+    };
+    const p = plan([fila(1, 'inventory', 'CREATE'), fila(2, 'inventory', 'UPDATE')]);
+    const r = await aplicar({ $transaction: (fn) => fn(tx) }, p);
+    expect(r.bitacora).toBe(2);
+    expect(tx.bitacoraAlmacen.createMany.mock.calls[0][0]).toMatchObject({ skipDuplicates: true });
+    expect(tx.bitacoraAlmacen.createMany.mock.calls[0][0].data[0]).toMatchObject({ origen: 'nsiaf', origenId: '1', accion: 'medicamento.crear' });
+    expect(tx.bitacoraAlmacen.create.mock.calls[0][0].data).toMatchObject({ accion: 'migracion.nsiaf', usuario: 'migración nsiaf' });
+  });
+
+  it('si no hay nada nuevo que migrar no deja constancia vacía', async () => {
+    const tx = { bitacoraAlmacen: { createMany: jest.fn().mockResolvedValue({ count: 0 }), create: jest.fn() } };
+    await aplicar({ $transaction: (fn) => fn(tx) }, { almacenes: [], proveedores: [], medicamentos: [], lotes: [], transferencias: [], bitacora: [] });
+    expect(tx.bitacoraAlmacen.create).not.toHaveBeenCalled();
   });
 });

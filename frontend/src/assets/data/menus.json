@@ -923,7 +923,7 @@
     {
       "mns_id": 1511,
       "mns_modulo_id": 15,
-      "mns_nombre": "Inventario físico",
+      "mns_nombre": "Inventario físico y mensual",
       "mns_icono": "clipboard-outline",
       "mns_ruta": "/almacenes/inventario",
       "mns_padre_id": null,
@@ -1212,6 +1212,21 @@
       "mns_activo": true
     },
     {
+      "mns_id": 2711,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Almacén de medicamentos",
+      "mns_icono": "file-tray-stacked-outline",
+      "mns_ruta": "/enfermeria/almacen-medicamentos",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
       "mns_id": 2701,
       "mns_modulo_id": 27,
       "mns_nombre": "Notas de enfermería",
@@ -1461,6 +1476,172 @@
       "mns_padre_id": null,
       "mns_orden": 12,
       "mns_activo": true
+    },
+    {
+      "mns_id": 1513,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Bitácora",
+      "mns_icono": "time-outline",
+      "mns_ruta": "/almacenes/bitacora",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2801,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/inventario-institucional/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2802,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Ingresos",
+      "mns_icono": "download-outline",
+      "mns_ruta": "/inventario-institucional/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2803,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Salidas",
+      "mns_icono": "share-outline",
+      "mns_ruta": "/inventario-institucional/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2804,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Kardex",
+      "mns_icono": "swap-vertical-outline",
+      "mns_ruta": "/inventario-institucional/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2805,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Cierre mensual",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/inventario-institucional/cierre-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2709,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Censo diario",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/enfermeria/censo",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2806,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Bajas y ajustes",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/inventario-institucional/ajustes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2807,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Transferencias",
+      "mns_icono": "git-compare-outline",
+      "mns_ruta": "/inventario-institucional/transferencias",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2808,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Accesos por almacén",
+      "mns_icono": "key-outline",
+      "mns_ruta": "/inventario-institucional/accesos",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2809,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Reembolsos",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/inventario-institucional/reembolsos",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
     }
   ]
 }

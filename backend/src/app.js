@@ -5,6 +5,7 @@ const morgan = require('morgan');
 const env = require('./config/env');
 const { errorHandler, notFoundHandler } = require('./middleware/error-handler');
 const { auditoria } = require('./middleware/auditoria');
+const { contextoSolicitud } = require('./middleware/contexto-solicitud');
 
 const authRoutes = require('./modules/auth/auth.routes');
 const modulosRoutes = require('./modules/modulos/modulos.routes');
@@ -68,6 +69,8 @@ const consentimientosProcedimientoRoutes = require('./modules/consentimientos-pr
 const enfermeriaRoutes = require('./modules/enfermeria/enfermeria.routes');
 const bajasAlmacenRoutes = require('./modules/almacenes/bajas.routes');
 const inventarioFisicoRoutes = require('./modules/almacenes/inventario-fisico.routes');
+const bitacoraAlmacenRoutes = require('./modules/almacenes/bitacora.routes');
+const inventarioInstitucionalRoutes = require('./modules/inventario-institucional/inventario-institucional.routes');
 const farmadocRoutes = require('./modules/farmadoc/farmadoc.routes');
 const activosRoutes = require('./modules/activos/activos.routes');
 const cafeteriaRoutes = require('./modules/cafeteria/cafeteria.routes');
@@ -78,6 +81,7 @@ const salidasVehiculoRoutes = require('./modules/salidas-vehiculo/salidas-vehicu
 const talleresVehiculoRoutes = require('./modules/talleres-vehiculo/talleres-vehiculo.routes');
 const repuestosVehiculoRoutes = require('./modules/repuestos-vehiculo/repuestos-vehiculo.routes');
 const mantenimientosVehiculoRoutes = require('./modules/mantenimientos-vehiculo/mantenimientos-vehiculo.routes');
+const rrhhRoutes = require('./modules/rrhh/rrhh.routes');
 
 const app = express();
 
@@ -88,6 +92,7 @@ app.use(morgan('dev'));
 
 app.get('/api/health', (req, res) => res.json({ data: { ok: true } }));
 
+app.use(contextoSolicitud);
 app.use(auditoria);
 
 app.use('/api/auth', authRoutes);
@@ -153,6 +158,8 @@ app.use('/api/consentimientos-procedimiento', consentimientosProcedimientoRoutes
 app.use('/api/enfermeria', enfermeriaRoutes);
 app.use('/api/almacenes/bajas', bajasAlmacenRoutes);
 app.use('/api/almacenes/inventarios', inventarioFisicoRoutes);
+app.use('/api/almacenes/bitacora', bitacoraAlmacenRoutes);
+app.use('/api/inventario-institucional', inventarioInstitucionalRoutes);
 app.use('/api/farmadoc', farmadocRoutes);
 app.use('/api/activos', activosRoutes);
 app.use('/api/cafeteria', cafeteriaRoutes);
@@ -166,6 +173,7 @@ app.use('/api/salidas-vehiculo', salidasVehiculoRoutes);
 app.use('/api/talleres-vehiculo', talleresVehiculoRoutes);
 app.use('/api/repuestos-vehiculo', repuestosVehiculoRoutes);
 app.use('/api/mantenimientos-vehiculo', mantenimientosVehiculoRoutes);
+app.use('/api/rrhh', rrhhRoutes);
 app.use('/fhir', (req, res, next) => {
   res.type('application/fhir+json');
   next();

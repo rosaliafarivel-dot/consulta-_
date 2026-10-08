@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const bitacora = require('./bitacora.service');
 
 /**
  * Stock real de los almacenes: existencias por lote, kardex y ajustes.
@@ -339,11 +340,20 @@ async function guardarMinimo({ almacenId, medicamentoId, minimo, maximo }) {
   ]);
   if (!almacen) throw new ApiError(404, 'almacen_no_encontrado', 'El almacén no existe');
   if (!medicamento) throw new ApiError(404, 'medicamento_no_encontrado', 'El medicamento no existe');
+  const actor = bitacora.actor();
+  const previo = await prisma.stockMinimoAlmacen.findUnique({
+    where: { almacenId_medicamentoId: { almacenId: almacen.id, medicamentoId: medicamento.id } },
+  });
   const registro = await prisma.stockMinimoAlmacen.upsert({
     where: { almacenId_medicamentoId: { almacenId: almacen.id, medicamentoId: medicamento.id } },
     create: { almacenId: almacen.id, medicamentoId: medicamento.id, minimo: min, maximo: max },
     update: { minimo: min, maximo: max },
     include: { almacen: true, medicamento: true },
+  });
+  await bitacora.registrar(prisma, {
+    actor, accion: 'stock.minimo_guardar', entidad: 'minimo', entidadId: registro.id, documento: medicamento.codigo, almacenId: almacen.id,
+    resumen: `Mínimo de ${medicamento.nombreComercial} en ${almacen.nombre}: ${previo ? `${previo.minimo} → ${min}` : `definido en ${min}`}${max !== null ? ` (máximo ${max})` : ''}`,
+    datos: { medicamentoId: medicamento.id, antes: previo ? { minimo: previo.minimo, maximo: previo.maximo } : null, despues: { minimo: min, maximo: max } },
   });
   return mapMinimo(registro);
 }
@@ -351,7 +361,13 @@ async function guardarMinimo({ almacenId, medicamentoId, minimo, maximo }) {
 async function eliminarMinimo(id) {
   const existe = await prisma.stockMinimoAlmacen.findUnique({ where: { id: Number(id) } });
   if (!existe) throw new ApiError(404, 'minimo_no_encontrado', 'El registro no existe');
+  const actor = bitacora.actor();
   await prisma.stockMinimoAlmacen.delete({ where: { id: existe.id } });
+  await bitacora.registrar(prisma, {
+    actor, accion: 'stock.minimo_eliminar', entidad: 'minimo', entidadId: existe.id, almacenId: existe.almacenId,
+    resumen: `Mínimo eliminado (medicamento #${existe.medicamentoId}, era ${existe.minimo})`,
+    datos: { medicamentoId: existe.medicamentoId, minimo: existe.minimo, maximo: existe.maximo },
+  });
 }
 
 /**
@@ -494,23 +510,32 @@ async function ajustarLote({ loteId, delta, motivo, usuarioId }) {
   if (!motivo || !String(motivo).trim()) {
     throw new ApiError(400, 'datos_invalidos', 'El motivo del ajuste es obligatorio');
   }
+  const actor = bitacora.actor();
   const usuario = await nombreUsuario(usuarioId);
   return prisma.$transaction(async (tx) => {
     const lote = await tx.loteAlmacen.findUnique({ where: { id: Number(loteId) } });
     if (!lote) throw new ApiError(404, 'lote_no_encontrado', 'El lote no existe');
     const documento = `AJUSTE lote ${lote.lote}`;
+    let resultado;
     if (d > 0) {
-      return mapLote(await ingresarLote(tx, {
+      resultado = mapLote(await ingresarLote(tx, {
         almacenId: lote.almacenId, medicamentoId: lote.medicamentoId, lote: lote.lote,
         cantidad: d, fechaVencimiento: lote.fechaVencimiento, tipo: 'ajuste_entrada',
         documento, usuario, observaciones: String(motivo).trim(),
       }), hoy());
+    } else {
+      await descontarFIFO(tx, {
+        almacenId: lote.almacenId, medicamentoId: lote.medicamentoId, cantidad: -d, lote: lote.lote,
+        tipo: 'ajuste_salida', documento, usuario, observaciones: String(motivo).trim(), incluirVencidos: true,
+      });
+      resultado = mapLote(await tx.loteAlmacen.findUnique({ where: { id: lote.id }, include: INCLUDE_LOTE }), hoy());
     }
-    await descontarFIFO(tx, {
-      almacenId: lote.almacenId, medicamentoId: lote.medicamentoId, cantidad: -d, lote: lote.lote,
-      tipo: 'ajuste_salida', documento, usuario, observaciones: String(motivo).trim(), incluirVencidos: true,
+    await bitacora.registrar(tx, {
+      actor, usuario, accion: 'stock.ajuste', entidad: 'lote', entidadId: lote.id, documento, almacenId: lote.almacenId,
+      resumen: `Ajuste del lote ${lote.lote}: ${d > 0 ? '+' : ''}${d} unidad(es) (de ${lote.existencia} a ${lote.existencia + d}). Motivo: ${String(motivo).trim()}`,
+      datos: { medicamentoId: lote.medicamentoId, lote: lote.lote, antes: lote.existencia, delta: d, despues: lote.existencia + d, motivo: String(motivo).trim() },
     });
-    return mapLote(await tx.loteAlmacen.findUnique({ where: { id: lote.id }, include: INCLUDE_LOTE }), hoy());
+    return resultado;
   });
 }
 

@@ -32,13 +32,172 @@ export interface ConsultaHistoria extends NotaConsulta {
   diagnostico: Diagnostico | null;
 }
 
+export type TipoAlergia = 'medicamento' | 'alimento' | 'ambiental' | 'otro';
+export type GravedadAlergia = 'leve' | 'moderada' | 'grave';
+export type CategoriaAntecedente = 'personal' | 'familiar' | 'quirurgico' | 'cronico' | 'habito' | 'medicacion_habitual';
+
+export interface AlergiaPaciente {
+  id: number;
+  personaId: number;
+  tipo: TipoAlergia;
+  sustancia: string;
+  reaccion: string | null;
+  gravedad: GravedadAlergia;
+  estado: 'activa' | 'inactiva';
+  observaciones: string | null;
+  creadoEn: string;
+}
+
+export interface AntecedentePaciente {
+  id: number;
+  personaId: number;
+  categoria: CategoriaAntecedente;
+  descripcion: string;
+  parentesco: string | null;
+  anioInicio: number | null;
+  estado: 'activo' | 'resuelto';
+  observaciones: string | null;
+  creadoEn: string;
+}
+
+export interface NuevaAlergia {
+  tipo: TipoAlergia;
+  sustancia: string;
+  reaccion?: string;
+  gravedad: GravedadAlergia;
+}
+
+export interface NuevoAntecedente {
+  categoria: CategoriaAntecedente;
+  descripcion: string;
+  parentesco?: string;
+  anioInicio?: number | null;
+}
+
+export type TipoEvento =
+  | 'consulta' | 'internacion' | 'prescripcion' | 'laboratorio' | 'imagen' | 'vacuna'
+  | 'odontologia' | 'trabajo_social' | 'cirugia' | 'interconsulta' | 'transfusion'
+  | 'ficha' | 'notificacion_epi';
+
+export interface EventoTiempo {
+  id: string;
+  tipo: TipoEvento;
+  fecha: string;
+  titulo: string;
+  detalle: string | null;
+  estado: string | null;
+}
+
+export interface LineaTiempo {
+  /** Total que cumple los filtros; `eventos` puede traer menos si se alcanzó el límite. */
+  total: number;
+  eventos: EventoTiempo[];
+}
+
+export interface FiltrosLineaTiempo {
+  tipos?: TipoEvento[];
+  desde?: string;
+  hasta?: string;
+}
+
+export interface FichaEspecialidad {
+  id: number;
+  tipo: 'ginecologica' | 'obstetrica' | 'pediatrica' | 'oftalmologica';
+  nombre: string;
+  fecha: string;
+  campos: { etiqueta: string; valor: string }[];
+}
+
+export interface CirugiaPaciente {
+  id: number;
+  fecha: string;
+  hora: string;
+  procedimiento: string;
+  diagnostico: string;
+  cirujano: string;
+  quirofano: string;
+  tipo: string;
+  estado: string;
+  nota_operatoria: {
+    hallazgos: string | null; tecnica: string | null; incidentes: string | null;
+    anestesia: string | null; duracion_min: number | null;
+  } | null;
+}
+
+export interface ConsentimientoProcedimientoPaciente {
+  id: number;
+  fecha: string;
+  origen: string;
+  procedimiento: string;
+  estado: string;
+}
+
+export interface InterconsultaPaciente {
+  id: number;
+  fecha: string;
+  especialidad: string | null;
+  medico_solicitante: string;
+  motivo: string;
+  urgente: boolean;
+  estado: string;
+  fecha_respuesta: string | null;
+  respuesta: string | null;
+}
+
+export interface TransfusionPaciente {
+  id: number;
+  fecha: string;
+  tipo_sangre: string;
+  componente: string;
+  unidades: number;
+  urgente: boolean;
+  estado: string;
+}
+
+export interface NotificacionEpiPaciente {
+  id: number;
+  fecha: string;
+  enfermedad: string | null;
+  codigo_cie10: string | null;
+  estado: string;
+  observaciones: string | null;
+}
+
+export interface ExpedientePaciente {
+  fichas: FichaEspecialidad[];
+  cirugias: CirugiaPaciente[];
+  consentimientos_procedimiento: ConsentimientoProcedimientoPaciente[];
+  interconsultas: InterconsultaPaciente[];
+  transfusiones: TransfusionPaciente[];
+  notificaciones_epidemiologicas: NotificacionEpiPaciente[];
+}
+
+export interface PacienteReciente {
+  consentimiento_id: number;
+  persona_id: number;
+  nombre: string;
+  documento: string | null;
+  otorgado_en: string;
+  /** Hasta cuándo puede volver a abrir la historia sin pedir otra autorización. */
+  vigente_hasta: string;
+  activa: boolean;
+}
+
+export interface DashboardHistoria {
+  ventana_horas: number;
+  resumen: { accesos_activos: number; autorizaciones_hoy: number; pacientes_hoy: number };
+  recientes: PacienteReciente[];
+}
+
 export interface ResumenHistoria {
   numero_historia: string;
   asegurado: Paciente;
   ultima_consulta: string | null;
   internaciones_activas: number;
   prescripciones_vigentes: number;
-  alergias: string[];
+  /** Incluye las inactivas (el banner de la cabecera muestra sólo las activas). */
+  alergias: AlergiaPaciente[];
+  antecedentes: AntecedentePaciente[];
   encuentros: EncuentroClinico[];
   consultas: ConsultaHistoria[];
   diagnosticos: Diagnostico[];
@@ -110,6 +269,69 @@ export class HistoriaClinicaService {
    *  físicamente antes de otorgar el acceso — el backend valida que coincida. */
   otorgarConsentimiento(id: number, ci: string): Observable<ConsentimientoAcceso> {
     return this.http.patch<{ data: ConsentimientoAcceso }>(`${environment.apiUrl}/historia-clinica/consentimientos/${id}/otorgar`, { ci }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  // ── Alergias y antecedentes (requieren autorización vigente del paciente) ──
+
+  listarAlergias(personaId: number): Observable<AlergiaPaciente[]> {
+    return this.http.get<{ data: AlergiaPaciente[] }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/alergias`).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  crearAlergia(personaId: number, alergia: NuevaAlergia): Observable<AlergiaPaciente> {
+    return this.http.post<{ data: AlergiaPaciente }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/alergias`, alergia).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  /** Las alergias no se borran: se dan de baja (`inactiva`) o se reactivan. */
+  cambiarEstadoAlergia(id: number, estado: 'activa' | 'inactiva'): Observable<AlergiaPaciente> {
+    return this.http.patch<{ data: AlergiaPaciente }>(`${environment.apiUrl}/historia-clinica/alergias/${id}`, { estado }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  listarAntecedentes(personaId: number): Observable<AntecedentePaciente[]> {
+    return this.http.get<{ data: AntecedentePaciente[] }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/antecedentes`).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  crearAntecedente(personaId: number, antecedente: NuevoAntecedente): Observable<AntecedentePaciente> {
+    return this.http.post<{ data: AntecedentePaciente }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/antecedentes`, antecedente).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  cambiarEstadoAntecedente(id: number, estado: 'activo' | 'resuelto'): Observable<AntecedentePaciente> {
+    return this.http.patch<{ data: AntecedentePaciente }>(`${environment.apiUrl}/historia-clinica/antecedentes/${id}`, { estado }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  // ── Expediente completo y línea de tiempo (requieren autorización vigente) ──
+
+  obtenerExpediente(personaId: number): Observable<ExpedientePaciente> {
+    return this.http.get<{ data: ExpedientePaciente }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/expediente`).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  obtenerLineaTiempo(personaId: number, filtros: FiltrosLineaTiempo = {}): Observable<LineaTiempo> {
+    const params: Record<string, string> = {};
+    if (filtros.tipos?.length) params['tipos'] = filtros.tipos.join(',');
+    if (filtros.desde) params['desde'] = filtros.desde;
+    if (filtros.hasta) params['hasta'] = filtros.hasta;
+    return this.http.get<{ data: LineaTiempo }>(`${environment.apiUrl}/historia-clinica/pacientes/${personaId}/linea-tiempo`, { params }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  obtenerDashboard(): Observable<DashboardHistoria> {
+    return this.http.get<{ data: DashboardHistoria }>(`${environment.apiUrl}/historia-clinica/dashboard`).pipe(
       map(({ data }) => data)
     );
   }

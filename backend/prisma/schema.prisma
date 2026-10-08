@@ -1,13 +1,18 @@
-// Fase 0: fundaciones (auth, roles, módulos, permisos, menús)
-// Fase 1: catálogos base de solo lectura (establecimientos, especialidades,
-// consultorios, médicos, enfermeras, diagnósticos, medicamentos, almacenes,
+// Fase 0: fundaciones (auth, roles, mÃ³dulos, permisos, menÃºs)
+// Fase 1: catÃ¡logos base de solo lectura (establecimientos, especialidades,
+// consultorios, mÃ©dicos, enfermeras, diagnÃ³sticos, medicamentos, almacenes,
 // empresas, asegurados, beneficiarios).
 // Las tablas de fases posteriores (reservas, farmacia con escritura,
-// internación/emergencias/quirúrgico/laboratorio/imagenología/uti, etc.)
-// se añaden en fases siguientes de la reingeniería.
+// internaciÃ³n/emergencias/quirÃºrgico/laboratorio/imagenologÃ­a/uti, etc.)
+// se aÃ±aden en fases siguientes de la reingenierÃ­a.
 
 generator client {
   provider = "prisma-client-js"
+}
+
+generator rrhhClient {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/rrhh-client"
 }
 
 datasource db {
@@ -115,7 +120,7 @@ model ItemMenu {
   @@map("menus")
 }
 
-// ── Fase 1: catálogos base ─────────────────────────────────────────
+// â”€â”€ Fase 1: catÃ¡logos base â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Establecimiento {
   id             Int    @id @default(autoincrement()) @map("stb_id")
@@ -147,7 +152,7 @@ model Especialidad {
   id                 Int     @id @default(autoincrement()) @map("spc_id")
   nombre             String  @map("spc_nombre")
   /// Identificador de negocio estable. El frontend lo usa para decidir si una
-  /// especialidad necesita un formulario propio (p. ej. ODO → odontograma), en
+  /// especialidad necesita un formulario propio (p. ej. ODO â†’ odontograma), en
   /// vez de depender del id autoincremental o del nombre.
   codigo             String? @unique @map("spc_codigo")
   descripcion        String  @map("spc_descripcion")
@@ -297,9 +302,9 @@ model Almacen {
   @@map("almacenes")
 }
 
-// ── Afiliación (normativa ASUSS / BDPA) ─────────────────────────────
+// â”€â”€ AfiliaciÃ³n (normativa ASUSS / BDPA) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //
-// Persona, afiliación y relación familiar son dimensiones separadas, cada una
+// Persona, afiliaciÃ³n y relaciÃ³n familiar son dimensiones separadas, cada una
 // con su propio estado. Ver los enums al pie de este bloque.
 
 model Empresa {
@@ -313,16 +318,16 @@ model Empresa {
   estado          String   @default("activo") @map("mpr_estado")
   fechaAfiliacion DateTime @map("mpr_fecha_afiliacion")
 
-  /// Resolución de la ASUSS que autoriza a la empresa. Opcional: no todas la
+  /// ResoluciÃ³n de la ASUSS que autoriza a la empresa. Opcional: no todas la
   /// tienen al momento de registrarse.
   nroResolucionAsuss   String?   @map("mpr_nro_resolucion_asuss")
-  /// Fecha de emisión de la licencia de funcionamiento. Obligatoria para
-  /// registrar una empresa nueva; es nullable porque el padrón anterior a la
+  /// Fecha de emisiÃ³n de la licencia de funcionamiento. Obligatoria para
+  /// registrar una empresa nueva; es nullable porque el padrÃ³n anterior a la
   /// regla no la tiene y no se puede inventar.
   fechaEmisionLicencia DateTime? @map("mpr_fecha_emision_licencia") @db.Date
-  /// Representante legal. Sólo aplica a personas jurídicas: un empleador
-  /// INDEPENDIENTE se representa a sí mismo, así que ahí va NULL.
-  /// Ver `utils/empresa.js` → requiereRepresentanteLegal().
+  /// Representante legal. SÃ³lo aplica a personas jurÃ­dicas: un empleador
+  /// INDEPENDIENTE se representa a sÃ­ mismo, asÃ­ que ahÃ­ va NULL.
+  /// Ver `utils/empresa.js` â†’ requiereRepresentanteLegal().
   representanteLegal   String?   @map("mpr_representante_legal")
 
   afiliaciones Afiliacion[]
@@ -333,11 +338,11 @@ model Empresa {
 }
 
 /// Planilla de cotizaciones que una empresa presenta por un mes devengado.
-/// Es sólo lo **declarado**: no registra si se pagó ni cuándo.
+/// Es sÃ³lo lo **declarado**: no registra si se pagÃ³ ni cuÃ¡ndo.
 ///
 /// Los montos viven en el detalle, uno por tipo de asegurado; el total de la
-/// planilla se calcula sumándolos y no se guarda, para que no puedan
-/// contradecirse. `numeroEmpleados` sí es un dato declarado aparte,
+/// planilla se calcula sumÃ¡ndolos y no se guarda, para que no puedan
+/// contradecirse. `numeroEmpleados` sÃ­ es un dato declarado aparte,
 /// justamente para poder contrastarlo contra la suma del detalle.
 model PlanillaCotizacion {
   id              Int      @id @default(autoincrement()) @map("plc_id")
@@ -345,7 +350,7 @@ model PlanillaCotizacion {
   /// Mes devengado al que corresponde el aporte, distinto de fechaRegistro.
   periodoGestion  Int      @map("plc_periodo_gestion")
   periodoMes      Int      @map("plc_periodo_mes")
-  /// Fecha en que la empresa presentó la planilla.
+  /// Fecha en que la empresa presentÃ³ la planilla.
   fechaRegistro   DateTime @map("plc_fecha_registro") @db.Date
   /// Empleados declarados en la cabecera.
   numeroEmpleados Int      @map("plc_numero_empleados")
@@ -360,12 +365,12 @@ model PlanillaCotizacion {
   @@map("planillas_cotizacion")
 }
 
-/// Un renglón de la planilla por tipo de asegurado. Una planilla genera tantos
-/// como tipos tenga la empresa: de ahí que sea más de un registro.
+/// Un renglÃ³n de la planilla por tipo de asegurado. Una planilla genera tantos
+/// como tipos tenga la empresa: de ahÃ­ que sea mÃ¡s de un registro.
 ///
-/// El tipo reusa las condiciones de la afiliación (TRABAJADOR, RENTISTA,
+/// El tipo reusa las condiciones de la afiliaciÃ³n (TRABAJADOR, RENTISTA,
 /// OTROS) para no abrir un vocabulario paralelo; ver
-/// `modules/afiliaciones/afiliaciones.service.js` → CONDICIONES.
+/// `modules/afiliaciones/afiliaciones.service.js` â†’ CONDICIONES.
 ///
 /// Los montos son Decimal, no Float como el resto del esquema: es dinero y se
 /// suma, y el redondeo binario del Float se acumula en los totales.
@@ -391,8 +396,8 @@ model DetallePlanillaCotizacion {
 model Persona {
   id              Int       @id @default(autoincrement()) @map("per_id")
   tipoDocumento   String    @default("CI") @map("per_tipo_documento")
-  /// Opcional: un recién nacido se afilia antes de tener CI. Postgres trata los
-  /// NULL como distintos, así que el @@unique de abajo no los colisiona entre sí.
+  /// Opcional: un reciÃ©n nacido se afilia antes de tener CI. Postgres trata los
+  /// NULL como distintos, asÃ­ que el @@unique de abajo no los colisiona entre sÃ­.
   numeroDocumento String?   @map("per_numero_documento")
   complemento     String?   @map("per_complemento")
   lugarExpedicion String?   @map("per_lugar_expedicion")
@@ -403,9 +408,9 @@ model Persona {
   sexo            String    @map("per_sexo")
   nacionalidad    String?   @map("per_nacionalidad")
   estadoCivil     String?   @map("per_estado_civil")
-  /// Matrícula del asegurado (CNS), formato AAAA-MMDD-XYZ. Se asigna una sola
-  /// vez, al registrar a la persona: editar sus datos después NO la cambia.
-  /// Opcional porque el padrón anterior a la regla no la tiene.
+  /// MatrÃ­cula del asegurado (CNS), formato AAAA-MMDD-XYZ. Se asigna una sola
+  /// vez, al registrar a la persona: editar sus datos despuÃ©s NO la cambia.
+  /// Opcional porque el padrÃ³n anterior a la regla no la tiene.
   matricula       String?   @unique @map("per_matricula")
   fechaDefuncion  DateTime? @map("per_fecha_defuncion") @db.Date
 
@@ -417,8 +422,8 @@ model Persona {
   /// `modules/personas/personas.service.js`, que es quien lo valida.
   grupoSanguineo String? @map("per_grupo_sanguineo")
 
-  /// Valor vigente derivado de la última ValidacionIdentidad. Solo lo escribe
-  /// el servicio de validación de identidad.
+  /// Valor vigente derivado de la Ãºltima ValidacionIdentidad. Solo lo escribe
+  /// el servicio de validaciÃ³n de identidad.
   estadoIdentidad String   @default("PENDIENTE") @map("per_estado_identidad")
   creadoEn        DateTime @default(now()) @map("per_creado_en")
   actualizadoEn   DateTime @updatedAt @map("per_actualizado_en")
@@ -434,6 +439,8 @@ model Persona {
   prescripciones              Prescripcion[]
   casosSociales               CasoSocial[]
   consentimientos             ConsentimientoAcceso[]
+  alergias                    AlergiaPaciente[]
+  antecedentes                AntecedentePaciente[]
   notasConsulta               NotaConsulta[]
   evoluciones                 EvolucionMedica[]
   solicitudesAlta             SolicitudAlta[]
@@ -473,7 +480,7 @@ model FotoPersona {
   @@map("personas_fotos")
 }
 
-/// Conserva el origen y el resultado de procesar cada fila del padrón legado.
+/// Conserva el origen y el resultado de procesar cada fila del padrÃ³n legado.
 model PadronLegado {
   id                   Int      @id @default(autoincrement()) @map("pld_id")
   legadoId             Int      @unique @map("pld_legado_id")
@@ -494,33 +501,33 @@ model PadronLegado {
   @@map("padron_legado")
 }
 
-/// Inscripción del titular ante un ente gestor. Historial: nunca se actualiza
-/// en sitio — un cambio de empleador cierra la fila vigente y abre otra.
+/// InscripciÃ³n del titular ante un ente gestor. Historial: nunca se actualiza
+/// en sitio â€” un cambio de empleador cierra la fila vigente y abre otra.
 model Afiliacion {
   id               Int       @id @default(autoincrement()) @map("afl_id")
   personaId        Int       @map("afl_persona_id")
   enteGestor       String    @map("afl_ente_gestor")
   empleadorId      Int?      @map("afl_empleador_id")
   condicion        String    @map("afl_condicion")
-  /// Qué es ese "otro": sólo aplica cuando la condición es OTROS, y en
-  /// cualquier otra queda NULL. Ver `afiliaciones.service.js` →
+  /// QuÃ© es ese "otro": sÃ³lo aplica cuando la condiciÃ³n es OTROS, y en
+  /// cualquier otra queda NULL. Ver `afiliaciones.service.js` â†’
   /// detalleSegunCondicion().
   condicionDetalle String?   @map("afl_condicion_detalle")
   numeroPatronal   String?   @map("afl_numero_patronal")
-  /// Total ganado: el salario bruto declarado para esta afiliación. Opcional,
-  /// porque el padrón anterior no lo tiene y no todo afiliado percibe sueldo.
-  /// Decimal y no Float: es dinero y se suma. Se corrige sin abrir un período
-  /// nuevo, porque el sueldo cambia sin que cambie la afiliación.
+  /// Total ganado: el salario bruto declarado para esta afiliaciÃ³n. Opcional,
+  /// porque el padrÃ³n anterior no lo tiene y no todo afiliado percibe sueldo.
+  /// Decimal y no Float: es dinero y se suma. Se corrige sin abrir un perÃ­odo
+  /// nuevo, porque el sueldo cambia sin que cambie la afiliaciÃ³n.
   totalGanado      Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
   cargo            String?   @map("afl_cargo")
   regional         String?   @map("afl_regional")
   fechaInicio      DateTime  @map("afl_fecha_inicio") @db.Date
   fechaFin         DateTime? @map("afl_fecha_fin") @db.Date
   estado           String    @default("PENDIENTE") @map("afl_estado")
-  /// Hasta cuándo el dado de baja conserva derecho a prestaciones en especie.
-  /// Se fija al registrar la baja y vive acá, no en Baja, porque es lo que el
-  /// cálculo de derechos necesita mirar — también el de sus beneficiarios, que
-  /// leen la afiliación del titular. NULL = sin cesantía.
+  /// Hasta cuÃ¡ndo el dado de baja conserva derecho a prestaciones en especie.
+  /// Se fija al registrar la baja y vive acÃ¡, no en Baja, porque es lo que el
+  /// cÃ¡lculo de derechos necesita mirar â€” tambiÃ©n el de sus beneficiarios, que
+  /// leen la afiliaciÃ³n del titular. NULL = sin cesantÃ­a.
   cesantiaHasta    DateTime? @map("afl_cesantia_hasta") @db.Date
   motivo           String?   @map("afl_motivo")
   creadoEn         DateTime  @default(now()) @map("afl_creado_en")
@@ -532,8 +539,8 @@ model Afiliacion {
   @@map("afiliaciones")
 }
 
-/// Relación titular ↔ beneficiario. Esta entidad ES la inscripción del
-/// beneficiario: su ente gestor se deriva de la afiliación vigente del titular.
+/// RelaciÃ³n titular â†” beneficiario. Esta entidad ES la inscripciÃ³n del
+/// beneficiario: su ente gestor se deriva de la afiliaciÃ³n vigente del titular.
 model RelacionFamiliar {
   id                    Int       @id @default(autoincrement()) @map("rlf_id")
   titularPersonaId      Int       @map("rlf_titular_persona_id")
@@ -543,8 +550,8 @@ model RelacionFamiliar {
   fechaFin              DateTime? @map("rlf_fecha_fin") @db.Date
   estado                String    @default("PENDIENTE") @map("rlf_estado")
   documentoRespaldoId   Int?      @map("rlf_documento_respaldo_id")
-  /// Hijo mayor de 19 con certificado de estudios vigente: hasta cuándo se le
-  /// extiende el beneficio, con tope a los 25 años. NULL = sin prórroga.
+  /// Hijo mayor de 19 con certificado de estudios vigente: hasta cuÃ¡ndo se le
+  /// extiende el beneficio, con tope a los 25 aÃ±os. NULL = sin prÃ³rroga.
   prorrogaEstudiosHasta DateTime? @map("rlf_prorroga_estudios_hasta") @db.Date
   observacion           String?   @map("rlf_observacion")
   creadoEn              DateTime  @default(now()) @map("rlf_creado_en")
@@ -559,7 +566,7 @@ model RelacionFamiliar {
 }
 
 /// Documento que respalda un registro (certificado de nacimiento, matrimonio,
-/// formulario de afiliación…). El archivo digital va en ArchivoAdjunto con
+/// formulario de afiliaciÃ³nâ€¦). El archivo digital va en ArchivoAdjunto con
 /// entidadTipo = "documento_respaldo".
 model DocumentoRespaldo {
   id               Int       @id @default(autoincrement()) @map("dcr_id")
@@ -573,8 +580,8 @@ model DocumentoRespaldo {
   usuarioRegistro  Int?      @map("dcr_usuario_registro")
   fechaRegistro    DateTime  @default(now()) @map("dcr_fecha_registro")
 
-  /// Un documento puede respaldar un trámite de baja (AVC-04, finiquito,
-  /// sentencia de divorcio, certificado de estudios…).
+  /// Un documento puede respaldar un trÃ¡mite de baja (AVC-04, finiquito,
+  /// sentencia de divorcio, certificado de estudiosâ€¦).
   bajaId Int? @map("dcr_baja_id")
 
   persona    Persona?           @relation(fields: [personaId], references: [id])
@@ -585,46 +592,46 @@ model DocumentoRespaldo {
   @@map("documentos_respaldo")
 }
 
-/// Trámite de baja: la desvinculación de un titular o la exclusión de un
+/// TrÃ¡mite de baja: la desvinculaciÃ³n de un titular o la exclusiÃ³n de un
 /// beneficiario, con sus requisitos y plazos.
 ///
-/// La baja **no reemplaza** el cierre de la afiliación: lo envuelve. Al
-/// registrarse cierra la afiliación vigente del titular (o la relación
-/// familiar del beneficiario) y, si corresponde, fija la cesantía en la
-/// afiliación cerrada, que es donde el cálculo de derechos la mira.
+/// La baja **no reemplaza** el cierre de la afiliaciÃ³n: lo envuelve. Al
+/// registrarse cierra la afiliaciÃ³n vigente del titular (o la relaciÃ³n
+/// familiar del beneficiario) y, si corresponde, fija la cesantÃ­a en la
+/// afiliaciÃ³n cerrada, que es donde el cÃ¡lculo de derechos la mira.
 ///
 /// Dar de baja a un titular **arrastra a todos sus beneficiarios**: su derecho
 /// depende de la vigencia laboral del titular. Por eso cada beneficiario
 /// arrastrado recibe su propia fila, con causal ARRASTRE_TITULAR y
 /// `bajaOrigenId` apuntando a la del titular: sin eso, un beneficiario
-/// perdería cobertura sin ningún registro que explique por qué.
+/// perderÃ­a cobertura sin ningÃºn registro que explique por quÃ©.
 model Baja {
   id                  Int       @id @default(autoincrement()) @map("baj_id")
   personaId           Int       @map("baj_persona_id")
-  /// TITULAR o BENEFICIARIO; ver `utils/baja.js` → TIPOS.
+  /// TITULAR o BENEFICIARIO; ver `utils/baja.js` â†’ TIPOS.
   tipo                String    @map("baj_tipo")
-  /// Ver `utils/baja.js` → CAUSALES, que también define qué documentos exige.
+  /// Ver `utils/baja.js` â†’ CAUSALES, que tambiÃ©n define quÃ© documentos exige.
   causal              String    @map("baj_causal")
-  /// Obligatorio con la causal OTRO, como en la condición de la afiliación.
+  /// Obligatorio con la causal OTRO, como en la condiciÃ³n de la afiliaciÃ³n.
   causalDetalle       String?   @map("baj_causal_detalle")
-  /// El hecho que origina la baja: último día trabajado, fecha de la sentencia
-  /// de divorcio, cumpleaños que supera el límite de edad.
+  /// El hecho que origina la baja: Ãºltimo dÃ­a trabajado, fecha de la sentencia
+  /// de divorcio, cumpleaÃ±os que supera el lÃ­mite de edad.
   fechaHechoGenerador DateTime  @map("baj_fecha_hecho_generador") @db.Date
-  /// Cuándo se presentó el trámite. Contra el hecho generador se mide el plazo
-  /// de 30 días calendario que tiene la empresa para reportar.
+  /// CuÃ¡ndo se presentÃ³ el trÃ¡mite. Contra el hecho generador se mide el plazo
+  /// de 30 dÃ­as calendario que tiene la empresa para reportar.
   fechaPresentacion   DateTime  @map("baj_fecha_presentacion") @db.Date
   empresaId           Int?      @map("baj_empresa_id")
-  /// Afiliación cerrada (titular) o relación familiar cerrada (beneficiario).
+  /// AfiliaciÃ³n cerrada (titular) o relaciÃ³n familiar cerrada (beneficiario).
   afiliacionId        Int?      @map("baj_afiliacion_id")
   relacionId          Int?      @map("baj_relacion_id")
   /// Meses cotizados, declarados por quien registra: de ellos depende que
-  /// corresponda cesantía. No se deducen de las planillas, que son por empresa
-  /// y no dicen quién cotizó.
+  /// corresponda cesantÃ­a. No se deducen de las planillas, que son por empresa
+  /// y no dicen quiÃ©n cotizÃ³.
   mesesCotizados      Int?      @map("baj_meses_cotizados")
-  /// Copia de la cesantía concedida. La que manda para los derechos es la de
-  /// la afiliación; ésta queda como constancia de lo resuelto en el trámite.
+  /// Copia de la cesantÃ­a concedida. La que manda para los derechos es la de
+  /// la afiliaciÃ³n; Ã©sta queda como constancia de lo resuelto en el trÃ¡mite.
   cesantiaHasta       DateTime? @map("baj_cesantia_hasta") @db.Date
-  /// La baja del titular que arrastró a este beneficiario.
+  /// La baja del titular que arrastrÃ³ a este beneficiario.
   bajaOrigenId        Int?      @map("baj_baja_origen_id")
   estado              String    @default("REGISTRADA") @map("baj_estado")
   observacion         String?   @map("baj_observacion")
@@ -642,7 +649,7 @@ model Baja {
   @@map("bajas")
 }
 
-/// Un registro por intento de contrastación. Es el historial; el valor vigente
+/// Un registro por intento de contrastaciÃ³n. Es el historial; el valor vigente
 /// se denormaliza en Persona.estadoIdentidad.
 model ValidacionIdentidad {
   id               Int      @id @default(autoincrement()) @map("vld_id")
@@ -662,9 +669,9 @@ model ValidacionIdentidad {
   @@map("validaciones_identidad")
 }
 
-/// Auditoría a nivel de campo del módulo de afiliación. Se crea aparte de
-/// EventoAuditoria/EventoTrazabilidad porque aquéllas tienen granularidad de día,
-/// usuario como texto y ningún vínculo a entidad ni valor anterior.
+/// AuditorÃ­a a nivel de campo del mÃ³dulo de afiliaciÃ³n. Se crea aparte de
+/// EventoAuditoria/EventoTrazabilidad porque aquÃ©llas tienen granularidad de dÃ­a,
+/// usuario como texto y ningÃºn vÃ­nculo a entidad ni valor anterior.
 model AuditoriaAfiliacion {
   id                  Int      @id @default(autoincrement()) @map("ada_id")
   fechaHora           DateTime @default(now()) @map("ada_fecha_hora")
@@ -683,11 +690,11 @@ model AuditoriaAfiliacion {
   @@map("auditoria_afiliacion")
 }
 
-// ── Fase 2: módulos con escritura real ──────────────────────────────
+// â”€â”€ Fase 2: mÃ³dulos con escritura real â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Reserva {
   id                 Int      @id @default(autoincrement()) @map("rsr_id")
-  /// La persona atendida. Antes había un doble id (titular + beneficiario) más
+  /// La persona atendida. Antes habÃ­a un doble id (titular + beneficiario) mÃ¡s
   /// un booleano; ahora esto siempre es el paciente, sea titular o beneficiario.
   personaId          Int      @map("rsr_persona_id")
   medicoId           Int      @map("rsr_medico_id")
@@ -718,9 +725,9 @@ model Reserva {
   establecimiento        Establecimiento        @relation(fields: [establecimientoId], references: [id])
   planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id])
 
-  // Red de seguridad a nivel de BD contra el doble-booking del mismo médico en el
-  // mismo horario (el chequeo de aplicación en reservas.service.js.crear() ya lo
-  // valida, pero no es atómico frente a dos solicitudes concurrentes).
+  // Red de seguridad a nivel de BD contra el doble-booking del mismo mÃ©dico en el
+  // mismo horario (el chequeo de aplicaciÃ³n en reservas.service.js.crear() ya lo
+  // valida, pero no es atÃ³mico frente a dos solicitudes concurrentes).
   @@unique([medicoId, fecha, hora])
   @@map("reservas")
 }
@@ -738,9 +745,9 @@ model Ausencia {
   @@map("ausencias")
 }
 
-/// Bloque de agenda planificado para un médico: fecha + rango horario en un consultorio,
+/// Bloque de agenda planificado para un mÃ©dico: fecha + rango horario en un consultorio,
 /// con cupos separados por modalidad (presencial/virtual). Fuente real de disponibilidad
-/// para "Nueva Reserva" (reemplaza la lista fija de horas que existía antes).
+/// para "Nueva Reserva" (reemplaza la lista fija de horas que existÃ­a antes).
 model PlanificacionMedica {
   id                        Int      @id @default(autoincrement()) @map("pln_id")
   establecimientoId         Int      @map("pln_establecimiento_id")
@@ -921,10 +928,10 @@ model RemisionDetalle {
   @@map("remisiones_detalle")
 }
 
-// ── Fase 3: internación, emergencias, quirúrgico, laboratorio, imagenología, uti ──
-// Catálogos con JSON real: prefijo ya establecido. Colecciones que antes eran
+// â”€â”€ Fase 3: internaciÃ³n, emergencias, quirÃºrgico, laboratorio, imagenologÃ­a, uti â”€â”€
+// CatÃ¡logos con JSON real: prefijo ya establecido. Colecciones que antes eran
 // mock hardcodeado en el servicio (sin JSON real) y los 3 JSON en camelCase
-// (camas-uti, equipos-uti, programacion-quirurgica) se normalizan aquí con
+// (camas-uti, equipos-uti, programacion-quirurgica) se normalizan aquÃ­ con
 // columnas snake_case reales y, cuando aplica, historial como jsonb append-only.
 
 model Cama {
@@ -1010,6 +1017,7 @@ model CamaUti {
   temp          Float   @default(0) @map("cut_temp")
   fr            Int     @default(0) @map("cut_fr")
   eliminado     Boolean @default(false) @map("cut_eliminado")
+  esRecienNacido Boolean @default(false) @map("cut_es_recien_nacido")
 
   @@map("camas_uti")
 }
@@ -1123,8 +1131,40 @@ model PacienteInternado {
   observacionId Int?      @map("ntr_observacion_id")
   triajeId      Int?      @map("ntr_triaje_id")
   fechaAlta     DateTime? @map("ntr_fecha_alta")
+  esRecienNacido Boolean   @default(false) @map("ntr_es_recien_nacido")
+  observacionCenso String? @map("ntr_observacion_censo")
 
   @@map("pacientes_internados")
+}
+
+model MovimientoCensoEnfermeria {
+  id              Int      @id @default(autoincrement()) @map("mce_id")
+  fecha           DateTime @default(now()) @map("mce_fecha")
+  pacienteId      Int?     @map("mce_paciente_id")
+  paciente        String   @map("mce_paciente")
+  ci              String   @default("") @map("mce_ci")
+  tipo            String   @map("mce_tipo")
+  servicioOrigen  String   @default("") @map("mce_servicio_origen")
+  camaOrigen      String   @default("") @map("mce_cama_origen")
+  servicioDestino String?  @map("mce_servicio_destino")
+  camaDestino     String?  @map("mce_cama_destino")
+  observacion     String?  @map("mce_observacion")
+  usuarioId       Int      @map("mce_usuario_id")
+
+  @@index([fecha, servicioOrigen], map: "mce_fecha_servicio_idx")
+  @@index([pacienteId, fecha], map: "mce_paciente_fecha_idx")
+  @@map("movimientos_censo_enfermeria")
+}
+
+model CierreCensoEnfermeria {
+  id        Int      @id @default(autoincrement()) @map("cce_id")
+  fecha     DateTime @map("cce_fecha") @db.Date
+  cerradoEn DateTime @default(now()) @map("cce_cerrado_en")
+  usuarioId Int      @map("cce_usuario_id")
+  detalle   Json     @map("cce_detalle")
+
+  @@index([fecha, cerradoEn], map: "cce_fecha_cierre_idx")
+  @@map("cierres_censo_enfermeria")
 }
 
 model EvolucionMedica {
@@ -1315,8 +1355,8 @@ model EstudioDicom {
   @@map("estudios_dicom")
 }
 
-// Archivos DICOM reales recibidos por STOW-RS (ver dicom/stow.js) — un estudio
-// puede tener varias instancias/imágenes. Los bytes viven en disco bajo
+// Archivos DICOM reales recibidos por STOW-RS (ver dicom/stow.js) â€” un estudio
+// puede tener varias instancias/imÃ¡genes. Los bytes viven en disco bajo
 // backend/uploads/dicom/, esta tabla solo guarda la ruta relativa.
 model InstanciaDicom {
   id                Int      @id @default(autoincrement()) @map("ind_id")
@@ -1332,9 +1372,9 @@ model InstanciaDicom {
   @@map("instancias_dicom")
 }
 
-/// Bitácora de cada intento de recepción STOW-RS (éxito o rechazo) — antes los
-/// rechazos (archivo corrupto/mal formado) no quedaban registrados en ningún
-/// lado, solo se devolvían en la respuesta HTTP del momento y se perdían.
+/// BitÃ¡cora de cada intento de recepciÃ³n STOW-RS (Ã©xito o rechazo) â€” antes los
+/// rechazos (archivo corrupto/mal formado) no quedaban registrados en ningÃºn
+/// lado, solo se devolvÃ­an en la respuesta HTTP del momento y se perdÃ­an.
 model EventoDicom {
   id               Int      @id @default(autoincrement()) @map("evd_id")
   studyInstanceUid String?  @map("evd_study_instance_uid")
@@ -1390,7 +1430,7 @@ model EventoTrazabilidad {
   @@map("eventos_trazabilidad")
 }
 
-// ── Fase 4: reportes ASUSS, seguridad, adjuntos ─────────────────────
+// â”€â”€ Fase 4: reportes ASUSS, seguridad, adjuntos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model IndicadorAsuss {
   id          Int     @id @default(autoincrement()) @map("ind_id")
@@ -1445,7 +1485,7 @@ model ArchivoAdjunto {
   @@map("archivos_adjuntos")
 }
 
-// ── Fase 6: gestión de ambulancias ──────────────────────────────────
+// â”€â”€ Fase 6: gestiÃ³n de ambulancias â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Ambulancia {
   id                        Int       @id @default(autoincrement()) @map("amb_id")
@@ -1478,8 +1518,8 @@ model Ambulancia {
 }
 
 /// Registro real de cada salida de una ambulancia (emergencia atendida, traslado
-/// interhospitalario, etc.) — antes Ambulancias no dejaba ningún rastro de a qué
-/// paciente/emergencia atendió cada unidad, solo existía como catálogo de flota.
+/// interhospitalario, etc.) â€” antes Ambulancias no dejaba ningÃºn rastro de a quÃ©
+/// paciente/emergencia atendiÃ³ cada unidad, solo existÃ­a como catÃ¡logo de flota.
 model ServicioAmbulancia {
   id            Int       @id @default(autoincrement()) @map("sva_id")
   ambulanciaId  Int       @map("sva_ambulancia_id")
@@ -1540,10 +1580,10 @@ model AmbulanciaProgramacion {
   @@map("ambulancia_programacion")
 }
 
-// ── Gestión de vehículos: flota, conductores y operaciones ──────────
+// â”€â”€ GestiÃ³n de vehÃ­culos: flota, conductores y operaciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Integrado desde el sistema PHP/MySQL "modulovehiculos" (ERS: M2 Flota y
-// M3 Operaciones). Es el registro común de toda la flota, incluidas las
-// ambulancias. Los datos clínico-operativos específicos siguen en Ambulancia.
+// M3 Operaciones). Es el registro comÃºn de toda la flota, incluidas las
+// ambulancias. Los datos clÃ­nico-operativos especÃ­ficos siguen en Ambulancia.
 
 model Vehiculo {
   id                     Int       @id @default(autoincrement()) @map("veh_id")
@@ -1593,9 +1633,9 @@ model Conductor {
   @@map("conductores")
 }
 
-/// Un vehículo en manos de un conductor. Regla: un vehículo y un conductor sólo
-/// pueden tener UNA asignación activa a la vez (se garantiza en el service con
-/// bloqueo de filas, no con un índice, para que Prisma no detecte deriva).
+/// Un vehÃ­culo en manos de un conductor. Regla: un vehÃ­culo y un conductor sÃ³lo
+/// pueden tener UNA asignaciÃ³n activa a la vez (se garantiza en el service con
+/// bloqueo de filas, no con un Ã­ndice, para que Prisma no detecte deriva).
 model AsignacionVehiculo {
   id                  Int       @id @default(autoincrement()) @map("asv_id")
   vehiculoId          Int       @map("asv_vehiculo_id")
@@ -1617,7 +1657,7 @@ model AsignacionVehiculo {
   @@map("asignaciones_vehiculo")
 }
 
-/// Salida de un vehículo (por su asignación activa). Se cierra con una `EntradaVehiculo`.
+/// Salida de un vehÃ­culo (por su asignaciÃ³n activa). Se cierra con una `EntradaVehiculo`.
 model SalidaVehiculo {
   id                Int      @id @default(autoincrement()) @map("slv_id")
   asignacionId      Int      @map("slv_asignacion_id")
@@ -1655,9 +1695,9 @@ model EntradaVehiculo {
   @@map("entradas_vehiculo")
 }
 
-// ── Gestión de vehículos: mantenimiento, talleres y repuestos ────────
+// â”€â”€ GestiÃ³n de vehÃ­culos: mantenimiento, talleres y repuestos â”€â”€â”€â”€â”€â”€â”€â”€
 // Integrado desde el sistema PHP/MySQL "modulovehiculos" (ERS: M4 Mantenimiento).
-// Prefijos `tlv_`, `rpv_`, `mtv_`, `mrv_` ("v" de vehículo): `rpt_` ya lo usa otra tabla.
+// Prefijos `tlv_`, `rpv_`, `mtv_`, `mrv_` ("v" de vehÃ­culo): `rpt_` ya lo usa otra tabla.
 
 model Taller {
   id             Int      @id @default(autoincrement()) @map("tlv_id")
@@ -1675,7 +1715,7 @@ model Taller {
   @@map("talleres")
 }
 
-/// Catálogo de repuestos de la flota. El stock se descuenta al registrarlos en un mantenimiento.
+/// CatÃ¡logo de repuestos de la flota. El stock se descuenta al registrarlos en un mantenimiento.
 model Repuesto {
   id            Int      @id @default(autoincrement()) @map("rpv_id")
   codigo        String   @unique @map("rpv_codigo")
@@ -1695,7 +1735,7 @@ model Repuesto {
   @@map("repuestos")
 }
 
-/// Ingreso de un vehículo a un taller. Mientras está `en_proceso` el vehículo queda
+/// Ingreso de un vehÃ­culo a un taller. Mientras estÃ¡ `en_proceso` el vehÃ­culo queda
 /// `en_mantenimiento`; al cerrarlo vuelve a `disponible` o `fuera_de_servicio`.
 model Mantenimiento {
   id                 Int       @id @default(autoincrement()) @map("mtv_id")
@@ -1721,8 +1761,8 @@ model Mantenimiento {
   @@map("mantenimientos")
 }
 
-/// Un repuesto usado en un mantenimiento (una sola línea por repuesto). Guarda el costo
-/// unitario del momento, para que cambiar el precio del catálogo no altere el histórico.
+/// Un repuesto usado en un mantenimiento (una sola lÃ­nea por repuesto). Guarda el costo
+/// unitario del momento, para que cambiar el precio del catÃ¡logo no altere el histÃ³rico.
 model MantenimientoRepuesto {
   mantenimientoId      Int      @map("mrv_mantenimiento_id")
   repuestoId           Int      @map("mrv_repuesto_id")
@@ -1738,11 +1778,11 @@ model MantenimientoRepuesto {
   @@map("mantenimiento_repuestos")
 }
 
-// ── Interoperabilidad: HL7 v2 (outbox + transporte MLLP real) ───────
-// Bitácora de mensajes HL7 v2 generados internamente (ADT/ORM/ORU/RDE).
-// Si ConfiguracionInteroperabilidad.hl7Habilitado está activo, cada mensaje
+// â”€â”€ Interoperabilidad: HL7 v2 (outbox + transporte MLLP real) â”€â”€â”€â”€â”€â”€â”€
+// BitÃ¡cora de mensajes HL7 v2 generados internamente (ADT/ORM/ORU/RDE).
+// Si ConfiguracionInteroperabilidad.hl7Habilitado estÃ¡ activo, cada mensaje
 // se intenta enviar por MLLP real (ver hl7/mllp-client.js) y su resultado
-// (enviado/fallido) queda registrado aquí.
+// (enviado/fallido) queda registrado aquÃ­.
 model HL7Mensaje {
   id          Int       @id @default(autoincrement()) @map("hl7_id")
   tipo        String    @map("hl7_tipo") // ej. "ADT^A01"
@@ -1758,7 +1798,7 @@ model HL7Mensaje {
   @@map("hl7_mensajes")
 }
 
-/// Configuración única del transporte MLLP saliente de HL7 (host/puerto del receptor).
+/// ConfiguraciÃ³n Ãºnica del transporte MLLP saliente de HL7 (host/puerto del receptor).
 model ConfiguracionInteroperabilidad {
   id                Int      @id @default(autoincrement()) @map("cfi_id")
   hl7Habilitado     Boolean  @default(false) @map("cfi_hl7_habilitado")
@@ -1773,7 +1813,7 @@ model ConfiguracionInteroperabilidad {
   @@map("configuracion_interoperabilidad")
 }
 
-// ── Trabajo Social ────────────────────────────────────────────────
+// â”€â”€ Trabajo Social â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model CasoSocial {
   id                       Int       @id @default(autoincrement()) @map("cst_id")
@@ -1821,28 +1861,32 @@ model CasoSocialDerivacion {
   @@map("caso_social_derivaciones")
 }
 
-// ── HIE: consentimiento de acceso (formaliza el flujo QR de Historia Clínica) ──
+// â”€â”€ HIE: consentimiento de acceso (formaliza el flujo QR de Historia ClÃ­nica) â”€â”€
 
 model ConsentimientoAcceso {
   id          Int      @id @default(autoincrement()) @map("cac_id")
   personaId   Int      @map("cac_persona_id")
-  otorgadoPor String   @map("cac_otorgado_por") // médico/usuario que solicita el acceso
+  otorgadoPor String   @map("cac_otorgado_por") // mÃ©dico/usuario que solicita el acceso
   alcance     String   @map("cac_alcance") // ej. "consulta_externa"
   expiracion  DateTime @map("cac_expiracion")
   estado      String   @default("pendiente") @map("cac_estado") // pendiente | otorgado | rechazado | expirado
   creadoEn    DateTime @default(now()) @map("cac_creado_en")
-
+  /// Usuario que pidió el acceso; el permiso se concede a esa cuenta.
+  solicitanteId Int?     @map("cac_solicitante_id")
+  /// Inicio de la ventana efectiva de acceso.
+  otorgadoEn    DateTime? @map("cac_otorgado_en")
   persona Persona @relation(fields: [personaId], references: [id])
+  @@index([personaId, solicitanteId, estado])
 
   @@map("consentimientos_acceso")
 }
 
-// ── Consulta Externa: nota clínica (SOAP) + signos vitales de la atención ──
+// â”€â”€ Consulta Externa: nota clÃ­nica (SOAP) + signos vitales de la atenciÃ³n â”€â”€
 // Registro liviano sin relaciones pesadas (mismo estilo que EvolucionMedica en
-// Internación): la atención puede venir de una reserva del worklist (reservaId)
-// o de admisión directa; pacienteId referencia a Persona. Se guarda una fila
-// desde signos-vitales (solo vitales) y otra desde consulta (SOAP + diagnóstico);
-// no se fuerza un único registro por atención porque cada pantalla persiste en
+// InternaciÃ³n): la atenciÃ³n puede venir de una reserva del worklist (reservaId)
+// o de admisiÃ³n directa; pacienteId referencia a Persona. Se guarda una fila
+// desde signos-vitales (solo vitales) y otra desde consulta (SOAP + diagnÃ³stico);
+// no se fuerza un Ãºnico registro por atenciÃ³n porque cada pantalla persiste en
 // el momento en que el usuario la completa.
 model NotaConsulta {
   id                   Int                   @id @default(autoincrement()) @map("ntc_id")
@@ -1866,7 +1910,7 @@ model NotaConsulta {
 
   peso                   Float?  @map("ntc_peso")
   talla                  Float?  @map("ntc_talla")
-  /// Antropometría pediátrica; se toma en signos vitales y se grafica contra OMS.
+  /// AntropometrÃ­a pediÃ¡trica; se toma en signos vitales y se grafica contra OMS.
   perimetroCefalico      Float?  @map("ntc_perimetro_cefalico")
   temperatura            Float?  @map("ntc_temperatura")
   presionArterial        String? @map("ntc_presion_arterial")
@@ -1877,7 +1921,7 @@ model NotaConsulta {
   @@map("notas_consulta")
 }
 
-// ── Vacunación ────────────────────────────────────────────────────────
+// â”€â”€ VacunaciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Vacuna {
   id                  Int    @id @default(autoincrement()) @map("vac_id")
@@ -1913,16 +1957,16 @@ model AplicacionVacuna {
   @@map("aplicaciones_vacuna")
 }
 
-// ── Odontología ───────────────────────────────────────────────────────
+// â”€â”€ OdontologÃ­a â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model ConsultaOdontologica {
   id                       Int           @id @default(autoincrement()) @map("cod_id")
   personaId                Int?          @map("cod_persona_id")
   persona                  Persona?      @relation(fields: [personaId], references: [id])
-  /// Atención agendada de la que surge. Opcional: también puede registrarse suelta.
+  /// AtenciÃ³n agendada de la que surge. Opcional: tambiÃ©n puede registrarse suelta.
   reservaId                Int?          @map("cod_reserva_id")
   reserva                  Reserva?      @relation(fields: [reservaId], references: [id])
-  /// Nota clínica que acompaña. Único: un doble submit no puede duplicarla.
+  /// Nota clÃ­nica que acompaÃ±a. Ãšnico: un doble submit no puede duplicarla.
   notaConsultaId           Int?          @unique @map("cod_nota_consulta_id")
   notaConsulta             NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
   ci                       String        @map("cod_ci")
@@ -1940,7 +1984,7 @@ model ConsultaOdontologica {
   @@map("consultas_odontologicas")
 }
 
-// ── Banco de Sangre ───────────────────────────────────────────────────
+// â”€â”€ Banco de Sangre â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model DonanteSangre {
   id                  Int       @id @default(autoincrement()) @map("dsg_id")
@@ -1993,7 +2037,7 @@ model SolicitudTransfusion {
   @@map("solicitudes_transfusion")
 }
 
-// ── Vigilancia Epidemiológica ─────────────────────────────────────────
+// â”€â”€ Vigilancia EpidemiolÃ³gica â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model EnfermedadNotificable {
   id               Int     @id @default(autoincrement()) @map("enn_id")
@@ -2029,11 +2073,11 @@ model NotificacionEpidemiologica {
   @@map("notificaciones_epidemiologicas")
 }
 
-// ── Consentimiento informado de procedimientos ───────────────────────
-// Distinto del ConsentimientoAcceso (acceso a Historia Clínica): este es el
-// consentimiento informado del propio procedimiento/cirugía. Mismo patrón de
-// re-verificación de CI que ConsentimientoAcceso, en vez de una firma digital
-// real (fuera de alcance: no hay infraestructura de firma electrónica).
+// â”€â”€ Consentimiento informado de procedimientos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Distinto del ConsentimientoAcceso (acceso a Historia ClÃ­nica): este es el
+// consentimiento informado del propio procedimiento/cirugÃ­a. Mismo patrÃ³n de
+// re-verificaciÃ³n de CI que ConsentimientoAcceso, en vez de una firma digital
+// real (fuera de alcance: no hay infraestructura de firma electrÃ³nica).
 model ConsentimientoProcedimiento {
   id                       Int       @id @default(autoincrement()) @map("cop_id")
   personaId                Int?      @map("cop_persona_id")
@@ -2055,9 +2099,9 @@ model ConsentimientoProcedimiento {
   @@map("consentimientos_procedimiento")
 }
 
-// ── Fichas clínicas por especialidad ────────────────────────────────
+// â”€â”€ Fichas clÃ­nicas por especialidad â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 //
-// Una fila por atención. Acompañan a la NotaConsulta (no la reemplazan) y se
+// Una fila por atenciÃ³n. AcompaÃ±an a la NotaConsulta (no la reemplazan) y se
 // vinculan con `@unique`, de modo que un doble submit no pueda duplicarlas.
 // Misma forma que ConsultaOdontologica, que fue el primer caso.
 
@@ -2124,7 +2168,7 @@ model FichaObstetrica {
   complicacionesPrevias String? @map("fob_complicaciones_previas")
 
   fum                    DateTime? @map("fob_fum") @db.Date
-  /// Instantánea al momento del control: un control viejo debe seguir diciendo
+  /// InstantÃ¡nea al momento del control: un control viejo debe seguir diciendo
   /// lo mismo, no recalcularse contra la fecha de hoy. La calcula el servidor.
   edadGestacionalSemanas Int?      @map("fob_eg_semanas")
   edadGestacionalDias    Int?      @map("fob_eg_dias")
@@ -2595,8 +2639,8 @@ model CafCaja {
 
   ventas CafVenta[]
 
-  // «Un solo turno abierto por usuario» lo garantiza un índice único PARCIAL
-  // (caf_cajas_un_turno_abierto_uq) creado en la migración SQL; Prisma no lo expresa.
+  // Â«Un solo turno abierto por usuarioÂ» lo garantiza un Ã­ndice Ãºnico PARCIAL
+  // (caf_cajas_un_turno_abierto_uq) creado en la migraciÃ³n SQL; Prisma no lo expresa.
   @@index([usuarioId, estado], map: "caf_cajas_usuario_estado_idx")
   @@map("caf_cajas")
 }
@@ -2677,7 +2721,7 @@ model CafMovimiento {
 
 model CafNotificacion {
   id         Int      @id @default(autoincrement()) @map("ntc_id")
-  /// Código de rol de INTEGRA que la recibe: admin | cajero_cafeteria | cocina_cafeteria.
+  /// CÃ³digo de rol de INTEGRA que la recibe: admin | cajero_cafeteria | cocina_cafeteria.
   rolDestino String   @map("ntc_rol_destino")
   tipo       String   @map("ntc_tipo")
   mensaje    String   @map("ntc_mensaje")
@@ -2718,7 +2762,7 @@ model ActivoArea {
 }
 
 /// Quien tiene a su cargo los bienes (el `empleados` de SIACFI). No es un
-/// médico ni un usuario: puede ser cualquier funcionario del área.
+/// mÃ©dico ni un usuario: puede ser cualquier funcionario del Ã¡rea.
 model ActivoCustodio {
   id              Int       @id @default(autoincrement()) @map("cus_id")
   areaId          Int?      @map("cus_area_id")
@@ -2731,8 +2775,8 @@ model ActivoCustodio {
   fechaRegistro   DateTime? @map("cus_fecha_registro") @db.Date
   observaciones   String?   @map("cus_observaciones")
   activo          Boolean   @default(true) @map("cus_activo")
-  /// Usuario de INTEGRA que corresponde a este custodio (para «Mis activos»).
-  /// Sin FK, como `baj_usuario_id`: el módulo no toca la tabla usuarios.
+  /// Usuario de INTEGRA que corresponde a este custodio (para Â«Mis activosÂ»).
+  /// Sin FK, como `baj_usuario_id`: el mÃ³dulo no toca la tabla usuarios.
   usuarioId       Int?      @unique @map("cus_usuario_id")
 
   area         ActivoArea?        @relation(fields: [areaId], references: [id])
@@ -2749,16 +2793,16 @@ model ActivoFijo {
   marca              String?   @map("act_marca")
   modelo             String?   @map("act_modelo")
   serie              String?   @map("act_serie")
-  /// BUENO | REGULAR | MALO. Ver `utils/activos.js` → CALIDADES.
+  /// BUENO | REGULAR | MALO. Ver `utils/activos.js` â†’ CALIDADES.
   calidad            String    @default("REGULAR") @map("act_calidad")
   descripcion        String?   @map("act_descripcion")
   categoriaId        Int?      @map("act_categoria_id")
   zonaId             Int?      @map("act_zona_id")
-  /// Ver `utils/activos.js` → ESTADOS y TRANSICIONES.
+  /// Ver `utils/activos.js` â†’ ESTADOS y TRANSICIONES.
   estado             String    @default("NUEVA_ADQUISICION") @map("act_estado")
-  /// Cuándo se dio de alta en el sistema (el `date` de SIACFI).
+  /// CuÃ¡ndo se dio de alta en el sistema (el `date` de SIACFI).
   fechaAlta          DateTime  @default(now()) @map("act_fecha_alta")
-  /// Última asignación o transferencia de custodio.
+  /// Ãšltima asignaciÃ³n o transferencia de custodio.
   fechaTransferencia DateTime? @map("act_fecha_transferencia")
   fechaBaja          DateTime? @map("act_fecha_baja")
   motivoBaja         String?   @map("act_motivo_baja")
@@ -2775,14 +2819,14 @@ model ActivoFijo {
 }
 
 /// Cada custodia de un activo. La vigente es la que no tiene `fechaDevolucion`;
-/// el servicio garantiza que haya como máximo una por activo.
+/// el servicio garantiza que haya como mÃ¡ximo una por activo.
 model ActivoAsignacion {
   id               Int       @id @default(autoincrement()) @map("asg_id")
   activoId         Int       @map("asg_activo_id")
   custodioId       Int       @map("asg_custodio_id")
-  /// Texto libre con quién lo tenía antes («Nombre - ÁREA»), tal como lo guardaba SIACFI.
+  /// Texto libre con quiÃ©n lo tenÃ­a antes (Â«Nombre - ÃREAÂ»), tal como lo guardaba SIACFI.
   custodioAnterior String?   @map("asg_custodio_anterior")
-  /// ASIGNACION | NUEVA_ADQUISICION | TRANSFERENCIA | MANTENIMIENTO: lo que se marcó en el acta.
+  /// ASIGNACION | NUEVA_ADQUISICION | TRANSFERENCIA | MANTENIMIENTO: lo que se marcÃ³ en el acta.
   tipo             String?   @map("asg_tipo")
   observaciones    String?   @map("asg_observaciones")
   fechaAsignacion  DateTime  @map("asg_fecha_asignacion")
@@ -2797,8 +2841,8 @@ model ActivoAsignacion {
   @@map("activos_asignaciones")
 }
 
-/// Salida temporal de un activo (reparación, calibración, préstamo…). Mientras
-/// está abierta el activo queda EN_SALIDA; al retornar vuelve a `estadoAnterior`.
+/// Salida temporal de un activo (reparaciÃ³n, calibraciÃ³n, prÃ©stamoâ€¦). Mientras
+/// estÃ¡ abierta el activo queda EN_SALIDA; al retornar vuelve a `estadoAnterior`.
 model ActivoSalida {
   id                   Int       @id @default(autoincrement()) @map("sld_id")
   activoId             Int       @map("sld_activo_id")
@@ -2809,7 +2853,7 @@ model ActivoSalida {
   fechaRetornoReal     DateTime? @map("sld_fecha_retorno_real")
   estadoAnterior       String?   @map("sld_estado_anterior")
   observaciones        String?   @map("sld_observaciones")
-  /// Nombre de quien registró, como en SIACFI; `usuarioId` es el usuario de INTEGRA.
+  /// Nombre de quien registrÃ³, como en SIACFI; `usuarioId` es el usuario de INTEGRA.
   registradoPor        String?   @map("sld_registrado_por")
   usuarioId            Int?      @map("sld_usuario_id")
 
@@ -2820,9 +2864,9 @@ model ActivoSalida {
   @@map("activos_salidas")
 }
 
-// ── Enfermería (Moscow integrado sobre los catálogos de INTEGRA) ─────
-// Paciente, usuario y prescripción reutilizan las entidades existentes: no se
-// duplican los padrones, usuarios, signos vitales ni el catálogo farmacéutico.
+// â”€â”€ EnfermerÃ­a (Moscow integrado sobre los catÃ¡logos de INTEGRA) â”€â”€â”€â”€â”€
+// Paciente, usuario y prescripciÃ³n reutilizan las entidades existentes: no se
+// duplican los padrones, usuarios, signos vitales ni el catÃ¡logo farmacÃ©utico.
 model NotaEnfermeria {
   id            Int      @id @default(autoincrement()) @map("nen_id")
   personaId     Int      @map("nen_persona_id")
@@ -2982,6 +3026,8 @@ model InventarioFisicoCabecera {
   fecha         DateTime  @default(now()) @map("ifc_fecha")
   almacenId     Int       @map("ifc_almacen_id")
   estado        String    @default("abierto") @map("ifc_estado")
+  periodoMes    String?   @map("ifc_periodo_mes") @db.VarChar(7)
+  fechaProgramada DateTime? @map("ifc_fecha_programada") @db.Date
   ciego         Boolean   @default(false) @map("ifc_ciego")
   observaciones String    @default("") @map("ifc_observaciones")
   usuario       String    @default("") @map("ifc_usuario")
@@ -2992,6 +3038,8 @@ model InventarioFisicoCabecera {
   detalles InventarioFisicoDetalle[]
 
   @@index([almacenId, estado])
+  @@unique([almacenId, periodoMes], map: "inv_fisico_almacen_periodo_key")
+  @@index([periodoMes, estado], map: "inv_fisico_periodo_estado_idx")
   @@map("inventarios_fisicos_cabecera")
 }
 
@@ -3011,4 +3059,527 @@ model InventarioFisicoDetalle {
 
   @@unique([cabeceraId, loteId], map: "inv_fisico_det_cab_lote_key")
   @@map("inventarios_fisicos_detalle")
+}
+
+model BitacoraAlmacen {
+  id        Int      @id @default(autoincrement()) @map("bta_id")
+  fecha     DateTime @default(now()) @map("bta_fecha")
+  usuarioId Int?     @map("bta_usuario_id")
+  usuario   String   @default("") @map("bta_usuario")
+  accion    String   @map("bta_accion")
+  entidad   String   @map("bta_entidad")
+  entidadId Int?     @map("bta_entidad_id")
+  documento String   @default("") @map("bta_documento")
+  almacenId Int?     @map("bta_almacen_id")
+  resumen   String   @default("") @map("bta_resumen")
+  datos     Json?    @map("bta_datos")
+  origen    String   @default("integra") @map("bta_origen")
+  origenId  String?  @map("bta_origen_id")
+  ip        String   @default("") @map("bta_ip")
+
+  @@unique([origen, origenId], map: "bitacora_almacen_origen_key")
+  @@index([fecha], map: "bitacora_almacen_fecha_idx")
+  @@index([entidad, entidadId], map: "bitacora_almacen_entidad_idx")
+  @@index([documento], map: "bitacora_almacen_documento_idx")
+  @@index([usuario], map: "bitacora_almacen_usuario_idx")
+  @@index([almacenId, fecha], map: "bitacora_almacen_alm_fecha_idx")
+  @@map("bitacora_almacen")
+}
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Inventario Institucional (almacÃ©n central: ingresos con lote, salidas, kardex,
+// cierre mensual). Portado del mÃ³dulo PHP/Laravel Â«inventario-cajasaludÂ».
+// Tablas con prefijo iin_ para no chocar con Â«AlmacenesÂ» (almacenes_*, lotes_almacenâ€¦).
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Inventario Institucional (almacÃ©n central: ingresos con lote, salidas, kardex,
+// cierre mensual). Portado del mÃ³dulo PHP/Laravel Â«inventario-cajasaludÂ».
+// Tablas con prefijo iin_ para no chocar con Â«AlmacenesÂ» (almacenes_*, lotes_almacenâ€¦).
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+// AlmacÃ©n fÃ­sico (p. ej. REGIONAL LA PAZ). Cada lote pertenece a UN almacÃ©n: el stock, las salidas,
+// el kardex y el cierre mensual se calculan por almacÃ©n.
+model IinAlmacen {
+  id     Int     @id @default(autoincrement()) @map("alm_id")
+  nombre String  @unique @map("alm_nombre")
+  activo Boolean @default(true) @map("alm_activo")
+
+  ingresos IinIngreso[]
+  salidas  IinSalida[]
+  lotes    IinLote[]
+  minimos  IinStockMinimo[]
+  accesos  IinUsuarioAlmacen[]
+  transferenciasOrigen  IinTransferencia[] @relation("TransferenciaOrigen")
+  transferenciasDestino IinTransferencia[] @relation("TransferenciaDestino")
+  reembolsos IinReembolso[]
+
+  @@map("iin_almacenes")
+}
+
+model IinPartida {
+  id     Int     @id @default(autoincrement()) @map("par_id")
+  codigo String  @unique @map("par_codigo")
+  nombre String  @map("par_nombre")
+  activo Boolean @default(true) @map("par_activo")
+
+  productos IinProducto[]
+
+  @@map("iin_partidas")
+}
+
+model IinProducto {
+  id                 Int      @id @default(autoincrement()) @map("prd_id")
+  codigo             String   @unique @map("prd_codigo")
+  partidaId          Int?     @map("prd_partida_id")
+  nombre             String   @map("prd_nombre")
+  tipoProducto       String   @default("MEDICAMENTOS E INSUMOS MEDICOS") @map("prd_tipo_producto")
+  grupoProducto      String?  @map("prd_grupo_producto")
+  concentracion      String?  @map("prd_concentracion")
+  formaFarmaceutica  String?  @map("prd_forma_farmaceutica")
+  unidadPresentacion String   @default("Unidad") @map("prd_unidad_presentacion")
+  stockMinimo        Int      @default(0) @map("prd_stock_minimo")
+  descripcion        String?  @map("prd_descripcion")
+  activo             Boolean  @default(true) @map("prd_activo")
+  creadoEn           DateTime @default(now()) @map("prd_creado_en")
+  actualizadoEn      DateTime @updatedAt @map("prd_actualizado_en")
+
+  partida IinPartida? @relation(fields: [partidaId], references: [id])
+  lotes   IinLote[]
+  minimos IinStockMinimo[]
+  reembolsos IinReembolsoDetalle[]
+
+  @@index([nombre], map: "iin_productos_nombre_idx")
+  @@map("iin_productos")
+}
+
+model IinProveedor {
+  id        Int      @id @default(autoincrement()) @map("prv_id")
+  nombre    String   @map("prv_nombre")
+  nit       String?  @map("prv_nit")
+  contacto  String?  @map("prv_contacto")
+  telefono  String?  @map("prv_telefono")
+  direccion String?  @map("prv_direccion")
+  activo    Boolean  @default(true) @map("prv_activo")
+  creadoEn  DateTime @default(now()) @map("prv_creado_en")
+
+  ingresos IinIngreso[]
+  lotes    IinLote[]
+
+  // Unicidad sin distinguir mayÃºsculas: Ã­ndice funcional en la migraciÃ³n (lower(prv_nombre)).
+  @@map("iin_proveedores")
+}
+
+model IinUnidad {
+  id     Int     @id @default(autoincrement()) @map("uni_id")
+  nombre String  @unique @map("uni_nombre")
+  sigla  String? @map("uni_sigla")
+  tipo   String? @map("uni_tipo")
+  activo Boolean @default(true) @map("uni_activo")
+
+  salidas IinSalida[]
+
+  @@map("iin_unidades")
+}
+
+model IinIngreso {
+  id                Int      @id @default(autoincrement()) @map("ing_id")
+  proveedorId       Int      @map("ing_proveedor_id")
+  usuarioId         Int?     @map("ing_usuario_id")
+  almacen           String   @map("ing_almacen") // etiqueta (copia del nombre del almacÃ©n al registrar)
+  almacenId         Int      @map("ing_almacen_id")
+  fechaIngreso      DateTime @map("ing_fecha_ingreso") @db.Date
+  numeroNota        String?  @unique @map("ing_numero_nota")
+  numeroRemision    String?  @map("ing_numero_remision")
+  numeroFactura     String?  @map("ing_numero_factura")
+  numeroOrdenCompra String?  @map("ing_numero_orden_compra")
+  tipoIngreso       String   @default("compra_local") @map("ing_tipo_ingreso")
+  observacion       String?  @map("ing_observacion")
+  recibidoPor       String   @map("ing_recibido_por")
+  autorizadoPor     String   @default("CAJA NACIONAL DE CAMINOS") @map("ing_autorizado_por")
+  creadoEn          DateTime @default(now()) @map("ing_creado_en")
+
+  proveedor IinProveedor @relation(fields: [proveedorId], references: [id])
+  almacenRef IinAlmacen  @relation(fields: [almacenId], references: [id])
+  lotes     IinLote[]
+
+  @@index([fechaIngreso], map: "iin_ingresos_fecha_idx")
+  @@map("iin_ingresos")
+}
+
+model IinLote {
+  id             Int       @id @default(autoincrement()) @map("lot_id")
+  productoId     Int       @map("lot_producto_id")
+  ingresoId      Int?      @map("lot_ingreso_id")
+  proveedorId    Int?      @map("lot_proveedor_id")
+  almacenId      Int       @map("lot_almacen_id")
+  transferenciaId Int?     @map("lot_transferencia_id") // lote creado por una transferencia entre almacenes
+  codigoLote     String    @map("lot_codigo")
+  fechaVencimiento DateTime? @map("lot_fecha_vencimiento") @db.Date
+  cantidadInicial Int      @map("lot_cantidad_inicial")
+  cantidadActual Int       @map("lot_cantidad_actual")
+  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 2)
+  importeTotal   Decimal   @default(0) @map("lot_importe_total") @db.Decimal(14, 2)
+  creadoEn       DateTime  @default(now()) @map("lot_creado_en")
+
+  producto  IinProducto  @relation(fields: [productoId], references: [id])
+  ingreso   IinIngreso?  @relation(fields: [ingresoId], references: [id])
+  proveedor IinProveedor? @relation(fields: [proveedorId], references: [id])
+  almacen   IinAlmacen   @relation(fields: [almacenId], references: [id])
+  transferencia IinTransferencia? @relation("LotesDeTransferencia", fields: [transferenciaId], references: [id])
+  transferenciasOrigen  IinTransferenciaDetalle[] @relation("DetalleLoteOrigen")
+  transferenciasDestino IinTransferenciaDetalle[] @relation("DetalleLoteDestino")
+  salidas   IinSalidaDetalle[]
+  ajustes   IinAjuste[]
+
+  // CHECK (lot_cantidad_actual >= 0) vive en la migraciÃ³n: la base nunca acepta stock negativo.
+  @@index([productoId, cantidadActual], map: "iin_lotes_producto_stock_idx")
+  @@index([almacenId, productoId], map: "iin_lotes_almacen_idx")
+  @@map("iin_lotes")
+}
+
+model IinSalida {
+  id            Int      @id @default(autoincrement()) @map("sal_id")
+  numeroSalida  Int?     @unique @map("sal_numero")
+  fechaSalida   DateTime @map("sal_fecha") @db.Date
+  almacenOrigen String   @map("sal_almacen_origen")
+  almacenId     Int      @map("sal_almacen_id")
+  numeroPedido  String?  @map("sal_numero_pedido")
+  unidadId      Int      @map("sal_unidad_id")
+  solicitadoPor String   @map("sal_solicitado_por")
+  entregadoA    String?  @map("sal_entregado_a")
+  observaciones String?  @map("sal_observaciones")
+  estado        String   @default("ACTIVA") @map("sal_estado") // ACTIVA | ANULADA
+  usuarioId     Int      @map("sal_usuario_id")
+  creadoEn      DateTime @default(now()) @map("sal_creado_en")
+  motivoAnulacion String? @map("sal_motivo_anulacion")
+  anuladaEn     DateTime? @map("sal_anulada_en")
+  anuladaPor    Int?     @map("sal_anulada_por")
+
+  unidad   IinUnidad @relation(fields: [unidadId], references: [id])
+  almacenRef IinAlmacen @relation(fields: [almacenId], references: [id])
+  detalles IinSalidaDetalle[]
+
+  @@index([fechaSalida], map: "iin_salidas_fecha_idx")
+  @@map("iin_salidas")
+}
+
+model IinSalidaDetalle {
+  id       Int @id @default(autoincrement()) @map("sdt_id")
+  salidaId Int @map("sdt_salida_id")
+  loteId   Int @map("sdt_lote_id")
+  cantidad Int @map("sdt_cantidad")
+
+  salida IinSalida @relation(fields: [salidaId], references: [id], onDelete: Cascade)
+  lote   IinLote   @relation(fields: [loteId], references: [id])
+
+  @@index([loteId], map: "iin_salida_detalles_lote_idx")
+  @@map("iin_salida_detalles")
+}
+
+model IinCierre {
+  id                           Int       @id @default(autoincrement()) @map("cie_id")
+  almacen                      String    @default("REGIONAL LA PAZ") @map("cie_almacen")
+  periodo                      DateTime  @map("cie_periodo") @db.Date // primer dÃ­a del mes cerrado
+  fechaDesde                   DateTime  @map("cie_fecha_desde") @db.Date
+  fechaHasta                   DateTime  @map("cie_fecha_hasta") @db.Date
+  usuarioId                    Int?      @map("cie_usuario_id")
+  estado                       String    @default("CERRADO") @map("cie_estado")
+  totalItems                   Int       @default(0) @map("cie_total_items")
+  importeSaldoAnterior         Decimal   @default(0) @map("cie_importe_saldo_anterior") @db.Decimal(16, 2)
+  importeIngresosTransferencia Decimal   @default(0) @map("cie_importe_ing_transferencia") @db.Decimal(16, 2)
+  importeIngresosCompraLocal   Decimal   @default(0) @map("cie_importe_ing_compra_local") @db.Decimal(16, 2)
+  importeTotalIngresos         Decimal   @default(0) @map("cie_importe_total_ingresos") @db.Decimal(16, 2)
+  importeEgresos               Decimal   @default(0) @map("cie_importe_egresos") @db.Decimal(16, 2)
+  importeSaldoMes              Decimal   @default(0) @map("cie_importe_saldo_mes") @db.Decimal(16, 2)
+  observacion                  String?   @map("cie_observacion")
+  cerradoEn                    DateTime? @map("cie_cerrado_en")
+  creadoEn                     DateTime  @default(now()) @map("cie_creado_en")
+
+  detalles IinCierreDetalle[]
+
+  @@unique([almacen, periodo], map: "iin_cierres_almacen_periodo_key")
+  @@map("iin_cierres")
+}
+
+model IinCierreDetalle {
+  id                    Int     @id @default(autoincrement()) @map("cid_id")
+  cierreId              Int     @map("cid_cierre_id")
+  productoId            Int?    @map("cid_producto_id")
+  partidaCodigo         String? @map("cid_partida_codigo")
+  codigo                String? @map("cid_codigo")
+  descripcion           String  @map("cid_descripcion")
+  formaFarmaceutica     String? @map("cid_forma_farmaceutica")
+  grupoProducto         String? @map("cid_grupo_producto")
+  saldoAnteriorCantidad Decimal @default(0) @map("cid_saldo_ant_cantidad") @db.Decimal(16, 3)
+  saldoAnteriorPrecio   Decimal @default(0) @map("cid_saldo_ant_precio") @db.Decimal(16, 6)
+  saldoAnteriorImporte  Decimal @default(0) @map("cid_saldo_ant_importe") @db.Decimal(16, 2)
+  transferenciaCantidad Decimal @default(0) @map("cid_transf_cantidad") @db.Decimal(16, 3)
+  transferenciaPrecio   Decimal @default(0) @map("cid_transf_precio") @db.Decimal(16, 6)
+  transferenciaImporte  Decimal @default(0) @map("cid_transf_importe") @db.Decimal(16, 2)
+  compraLocalCantidad   Decimal @default(0) @map("cid_compra_cantidad") @db.Decimal(16, 3)
+  compraLocalPrecio     Decimal @default(0) @map("cid_compra_precio") @db.Decimal(16, 6)
+  compraLocalImporte    Decimal @default(0) @map("cid_compra_importe") @db.Decimal(16, 2)
+  totalIngresosCantidad Decimal @default(0) @map("cid_ingresos_cantidad") @db.Decimal(16, 3)
+  totalIngresosPrecio   Decimal @default(0) @map("cid_ingresos_precio") @db.Decimal(16, 6)
+  totalIngresosImporte  Decimal @default(0) @map("cid_ingresos_importe") @db.Decimal(16, 2)
+  egresoCantidad        Decimal @default(0) @map("cid_egreso_cantidad") @db.Decimal(16, 3)
+  egresoImporte         Decimal @default(0) @map("cid_egreso_importe") @db.Decimal(16, 2)
+  saldoMesCantidad      Decimal @default(0) @map("cid_saldo_cantidad") @db.Decimal(16, 3)
+  saldoMesPrecio        Decimal @default(0) @map("cid_saldo_precio") @db.Decimal(16, 6)
+  saldoMesImporte       Decimal @default(0) @map("cid_saldo_importe") @db.Decimal(16, 2)
+
+  cierre IinCierre @relation(fields: [cierreId], references: [id], onDelete: Cascade)
+
+  @@index([cierreId], map: "iin_cierre_detalles_cierre_idx")
+  @@map("iin_cierre_detalles")
+}
+
+// Bajas y ajustes que DISMINUYEN stock (vencimiento, merma, daÃ±o, diferencia de conteo). Un sobrante se
+// registra como ingreso (tipo Â«otroÂ»), para que siempre quede un documento de respaldo.
+model IinAjuste {
+  id        Int      @id @default(autoincrement()) @map("aju_id")
+  loteId    Int      @map("aju_lote_id")
+  tipo      String   @map("aju_tipo") // VENCIMIENTO | MERMA | DANO | CONTEO
+  cantidad  Int      @map("aju_cantidad")
+  motivo    String   @map("aju_motivo")
+  fecha     DateTime @map("aju_fecha") @db.Date
+  usuarioId Int      @map("aju_usuario_id")
+  creadoEn  DateTime @default(now()) @map("aju_creado_en")
+
+  lote IinLote @relation(fields: [loteId], references: [id])
+
+  @@index([fecha], map: "iin_ajustes_fecha_idx")
+  @@index([loteId], map: "iin_ajustes_lote_idx")
+  @@map("iin_ajustes")
+}
+
+// Stock mÃ­nimo por producto y almacÃ©n. Si no hay fila, rige el mÃ­nimo general del producto (prd_stock_minimo).
+model IinStockMinimo {
+  id         Int @id @default(autoincrement()) @map("smi_id")
+  productoId Int @map("smi_producto_id")
+  almacenId  Int @map("smi_almacen_id")
+  minimo     Int @map("smi_minimo")
+
+  producto IinProducto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  almacen  IinAlmacen  @relation(fields: [almacenId], references: [id], onDelete: Cascade)
+
+  @@unique([productoId, almacenId], map: "iin_stock_minimos_producto_almacen_key")
+  @@map("iin_stock_minimos")
+}
+
+// Almacenes que puede ver y operar cada usuario. Sin ninguna fila = todos (transiciÃ³n); ver IIN_ALMACEN_ESTRICTO.
+// El admin siempre ve todos. usuarioId referencia usuarios.srs_id (sin FK, igual que el resto del mÃ³dulo).
+model IinUsuarioAlmacen {
+  id        Int @id @default(autoincrement()) @map("ual_id")
+  usuarioId Int @map("ual_usuario_id")
+  almacenId Int @map("ual_almacen_id")
+
+  almacen IinAlmacen @relation(fields: [almacenId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, almacenId], map: "iin_usuario_almacenes_usuario_almacen_key")
+  @@index([usuarioId], map: "iin_usuario_almacenes_usuario_idx")
+  @@map("iin_usuario_almacenes")
+}
+
+// Movimiento Ãºnico Â«sale de A â†’ entra a BÂ»: descuenta los lotes de origen y crea los de destino con el mismo
+// lote, vencimiento y precio. En el cierre cuenta como egreso en A y como ingreso Â«TransferenciaÂ» en B.
+model IinTransferencia {
+  id              Int       @id @default(autoincrement()) @map("trf_id")
+  numero          Int?      @unique @map("trf_numero")
+  fecha           DateTime  @map("trf_fecha") @db.Date
+  origenId        Int       @map("trf_origen_id")
+  destinoId       Int       @map("trf_destino_id")
+  observaciones   String?   @map("trf_observaciones")
+  estado          String    @default("ACTIVA") @map("trf_estado") // ACTIVA | ANULADA
+  usuarioId       Int       @map("trf_usuario_id")
+  creadoEn        DateTime  @default(now()) @map("trf_creado_en")
+  motivoAnulacion String?   @map("trf_motivo_anulacion")
+  anuladaEn       DateTime? @map("trf_anulada_en")
+  anuladaPor      Int?      @map("trf_anulada_por")
+
+  origen   IinAlmacen @relation("TransferenciaOrigen", fields: [origenId], references: [id])
+  destino  IinAlmacen @relation("TransferenciaDestino", fields: [destinoId], references: [id])
+  detalles IinTransferenciaDetalle[]
+  lotes    IinLote[] @relation("LotesDeTransferencia")
+
+  @@index([fecha], map: "iin_transferencias_fecha_idx")
+  @@map("iin_transferencias")
+}
+
+model IinTransferenciaDetalle {
+  id            Int  @id @default(autoincrement()) @map("tdt_id")
+  transferenciaId Int @map("tdt_transferencia_id")
+  loteOrigenId  Int  @map("tdt_lote_origen_id")
+  loteDestinoId Int? @map("tdt_lote_destino_id")
+  cantidad      Int  @map("tdt_cantidad")
+
+  transferencia IinTransferencia @relation(fields: [transferenciaId], references: [id], onDelete: Cascade)
+  loteOrigen    IinLote  @relation("DetalleLoteOrigen", fields: [loteOrigenId], references: [id])
+  loteDestino   IinLote? @relation("DetalleLoteDestino", fields: [loteDestinoId], references: [id], onDelete: SetNull)
+
+  @@index([transferenciaId], map: "iin_transferencia_detalles_trf_idx")
+  @@index([loteOrigenId], map: "iin_transferencia_detalles_origen_idx")
+  @@map("iin_transferencia_detalles")
+}
+
+// Compras externas de medicamentos realizadas por pacientes. No altera stock fÃ­sico.
+model IinReembolso {
+  id          Int      @id @default(autoincrement()) @map("rmb_id")
+  numero      String   @unique @map("rmb_numero")
+  almacenId   Int      @map("rmb_almacen_id")
+  fecha       DateTime @map("rmb_fecha") @db.Date
+  responsable String   @map("rmb_responsable")
+  observacion String?  @map("rmb_observacion")
+  usuarioId   Int      @map("rmb_usuario_id")
+  creadoEn    DateTime @default(now()) @map("rmb_creado_en")
+
+  almacen  IinAlmacen              @relation(fields: [almacenId], references: [id])
+  detalles IinReembolsoDetalle[]
+
+  @@index([almacenId, fecha], map: "iin_reembolsos_almacen_fecha_idx")
+  @@map("iin_reembolsos")
+}
+
+model IinReembolsoDetalle {
+  id             Int      @id @default(autoincrement()) @map("rbd_id")
+  reembolsoId    Int      @map("rbd_reembolso_id")
+  productoId     Int      @map("rbd_producto_id")
+  referencia     String   @map("rbd_referencia")
+  cantidad       Int      @map("rbd_cantidad")
+  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 2)
+  creadoEn       DateTime @default(now()) @map("rbd_creado_en")
+
+  reembolso IinReembolso @relation(fields: [reembolsoId], references: [id], onDelete: Cascade)
+  producto  IinProducto  @relation(fields: [productoId], references: [id])
+
+  @@index([reembolsoId], map: "iin_reembolso_detalles_reembolso_idx")
+  @@index([productoId], map: "iin_reembolso_detalles_producto_idx")
+  @@map("iin_reembolso_detalles")
+}
+
+model AlergiaPaciente {
+  id            Int      @id @default(autoincrement()) @map("alg_id")
+  personaId     Int      @map("alg_persona_id")
+  tipo          String   @map("alg_tipo") // medicamento | alimento | ambiental | otro
+  sustancia     String   @map("alg_sustancia")
+  reaccion      String?  @map("alg_reaccion")
+  gravedad      String   @default("leve") @map("alg_gravedad") // leve | moderada | grave
+  estado        String   @default("activa") @map("alg_estado") // activa | inactiva
+  observaciones String?  @map("alg_observaciones")
+  registradoPor Int?     @map("alg_registrado_por")
+  creadoEn      DateTime @default(now()) @map("alg_creado_en")
+  actualizadoEn DateTime @updatedAt @map("alg_actualizado_en")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@index([personaId, estado])
+  @@map("alergias_paciente")
+}
+
+model AntecedentePaciente {
+  id            Int      @id @default(autoincrement()) @map("ant_id")
+  personaId     Int      @map("ant_persona_id")
+  categoria     String   @map("ant_categoria") // personal | familiar | quirurgico | cronico | habito | medicacion_habitual
+  descripcion   String   @map("ant_descripcion")
+  /// SÃ³lo para categoria = familiar (madre, padre, hermano/a, abuelo/a...).
+  parentesco    String?  @map("ant_parentesco")
+  anioInicio    Int?     @map("ant_anio_inicio")
+  estado        String   @default("activo") @map("ant_estado") // activo | resuelto
+  observaciones String?  @map("ant_observaciones")
+  registradoPor Int?     @map("ant_registrado_por")
+  creadoEn      DateTime @default(now()) @map("ant_creado_en")
+  actualizadoEn DateTime @updatedAt @map("ant_actualizado_en")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@index([personaId, categoria])
+  @@map("antecedentes_paciente")
+}
+
+// Gestión de personal institucional. Se mantiene separado de médicos,
+// enfermeras y personal de ambulancias, que tienen funciones clínicas propias.
+model PersonalEmpleado {
+  id              Int      @id @default(autoincrement()) @map("pem_id")
+  codigo          String   @unique @map("pem_codigo")
+  nombres         String   @map("pem_nombres")
+  apellidos       String   @map("pem_apellidos")
+  ci              String   @unique @map("pem_ci")
+  cargo           String   @map("pem_cargo")
+  servicio        String   @map("pem_servicio")
+  telefono        String?  @map("pem_telefono")
+  correo          String?  @map("pem_correo")
+  fechaNacimiento DateTime? @map("pem_fecha_nacimiento") @db.Date
+  fechaIngreso    DateTime @map("pem_fecha_ingreso") @db.Date
+  estado          String   @default("activo") @map("pem_estado")
+  creadoEn        DateTime @default(now()) @map("pem_creado_en")
+  actualizadoEn   DateTime @updatedAt @map("pem_actualizado_en")
+  contratos       ContratoPersonal[]
+  asistencias     AsistenciaPersonal[]
+  saldosVacacion  SaldoVacacionPersonal[]
+  solicitudes     SolicitudVacacionPersonal[]
+
+  @@index([apellidos, nombres])
+  @@index([servicio, estado])
+  @@map("rrhh_empleados")
+}
+
+model ContratoPersonal {
+  id           Int      @id @default(autoincrement()) @map("cpe_id")
+  empleadoId   Int      @map("cpe_empleado_id")
+  tipo         String   @map("cpe_tipo")
+  numero       String?  @map("cpe_numero")
+  fechaInicio  DateTime @map("cpe_fecha_inicio") @db.Date
+  fechaFin     DateTime? @map("cpe_fecha_fin") @db.Date
+  salario      Decimal? @map("cpe_salario") @db.Decimal(12, 2)
+  estado       String   @default("vigente") @map("cpe_estado")
+  observaciones String? @map("cpe_observaciones")
+  creadoEn     DateTime @default(now()) @map("cpe_creado_en")
+  empleado     PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@index([empleadoId, fechaFin])
+  @@map("rrhh_contratos")
+}
+
+model AsistenciaPersonal {
+  id            Int      @id @default(autoincrement()) @map("asp_id")
+  empleadoId    Int      @map("asp_empleado_id")
+  fecha         DateTime @map("asp_fecha") @db.Date
+  horaEntrada   DateTime? @map("asp_hora_entrada") @db.Time(0)
+  horaSalida    DateTime? @map("asp_hora_salida") @db.Time(0)
+  observaciones String?  @map("asp_observaciones")
+  registradoEn  DateTime @default(now()) @map("asp_registrado_en")
+  empleado      PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@unique([empleadoId, fecha])
+  @@index([fecha])
+  @@map("rrhh_asistencias")
+}
+
+model SaldoVacacionPersonal {
+  id            Int      @id @default(autoincrement()) @map("svp_id")
+  empleadoId    Int      @map("svp_empleado_id")
+  anio          Int      @map("svp_anio")
+  diasAsignados Int      @default(15) @map("svp_dias_asignados")
+  diasUsados    Int      @default(0) @map("svp_dias_usados")
+  empleado      PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@unique([empleadoId, anio])
+  @@map("rrhh_saldos_vacacion")
+}
+
+model SolicitudVacacionPersonal {
+  id              Int      @id @default(autoincrement()) @map("svp_id")
+  empleadoId      Int      @map("svp_empleado_id")
+  fechaInicio     DateTime @map("svp_fecha_inicio") @db.Date
+  fechaFin        DateTime @map("svp_fecha_fin") @db.Date
+  diasSolicitados Int      @map("svp_dias_solicitados")
+  estado          String   @default("pendiente") @map("svp_estado")
+  motivo          String?  @map("svp_motivo")
+  solicitadoEn   DateTime @default(now()) @map("svp_solicitado_en")
+  empleado        PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@index([empleadoId, estado])
+  @@map("rrhh_solicitudes_vacacion")
 }
