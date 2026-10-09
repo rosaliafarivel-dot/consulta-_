@@ -59,6 +59,9 @@ model Usuario {
   valoracionesEnfermeria       ValoracionEnfermeria[]
   administracionesMedicamento  AdministracionMedicamento[]
   turnosEnfermeria             AsignacionTurnoEnfermeria[]
+  foto                         UsuarioFoto?
+  zonas                        UsuarioZona[]
+  modulosPersonalizados        UsuarioModulo[]
 
   @@map("usuarios")
 }
@@ -76,6 +79,7 @@ model Modulo {
 
   menus       ItemMenu[]
   moduloRoles ModuloRol[]
+  usuarioModulos UsuarioModulo[]
 
   @@map("modulos")
 }
@@ -2746,6 +2750,7 @@ model ActivoZona {
   nombre String @unique @map("azn_nombre")
 
   activos ActivoFijo[]
+  usuarios UsuarioZona[]
 
   @@map("activos_zonas")
 }
@@ -3582,4 +3587,48 @@ model SolicitudVacacionPersonal {
 
   @@index([empleadoId, estado])
   @@map("rrhh_solicitudes_vacacion")
+}
+
+/// Foto de perfil de un usuario del sistema. Una por usuario, guardada en la base (igual que FotoPersona).
+model UsuarioFoto {
+  usuarioId     Int      @id @map("ufo_usuario_id")
+  /// image/jpeg | image/png | image/webp, verificado por los bytes y no por lo que declare el cliente.
+  mime          String   @map("ufo_mime")
+  datos         Bytes    @map("ufo_datos")
+  actualizadoEn DateTime @updatedAt @map("ufo_actualizado_en")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@map("usuarios_fotos")
+}
+
+/// Zonas de activos fijos a las que está asignado un usuario. Un usuario que no es admin y tiene
+/// zonas asignadas sólo ve los activos (y sus reportes) de esas zonas.
+model UsuarioZona {
+  id        Int @id @default(autoincrement()) @map("uzn_id")
+  usuarioId Int @map("uzn_usuario_id")
+  zonaId    Int @map("uzn_zona_id")
+
+  usuario Usuario    @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  zona    ActivoZona @relation(fields: [zonaId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, zonaId], map: "usuarios_zonas_usuario_zona_key")
+  @@index([zonaId], map: "usuarios_zonas_zona_idx")
+  @@map("usuarios_zonas")
+}
+
+/// Excepción de acceso a un módulo para un usuario concreto, sobre lo que le da su rol:
+/// permitido=true le da el módulo aunque el rol no lo tenga; permitido=false se lo quita.
+/// Sin fila, vale lo que diga el rol (tabla modulo_rol).
+model UsuarioModulo {
+  id        Int     @id @default(autoincrement()) @map("umo_id")
+  usuarioId Int     @map("umo_usuario_id")
+  moduloId  Int     @map("umo_modulo_id")
+  permitido Boolean @map("umo_permitido")
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  modulo  Modulo  @relation(fields: [moduloId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, moduloId], map: "usuarios_modulos_usuario_modulo_key")
+  @@map("usuarios_modulos")
 }

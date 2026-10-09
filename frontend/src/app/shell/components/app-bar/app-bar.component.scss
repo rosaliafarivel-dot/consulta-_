@@ -42,10 +42,8 @@
   object-position: left center;
 }
 
-.bar__buscar {
+.bar__espacio {
   flex: 1 1 auto;
-  display: flex;
-  justify-content: center;
   min-width: 0;
 }
 
@@ -91,17 +89,49 @@
   background: var(--glass-surface-subtle);
 }
 
-.chip__avatar {
+.chip__foto {
+  position: relative;
   display: inline-flex;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: .6;
+  }
+
+  // Ícono de cámara que aparece al pasar el cursor: indica que la foto se puede cambiar.
+  &:hover .chip__camara,
+  &:focus-visible .chip__camara {
+    opacity: 1;
+  }
+}
+
+.chip__camara {
+  position: absolute;
+  inset: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
   border-radius: var(--radius-pill);
-  background: var(--brand-primary);
-  color: var(--text-on-brand);
-  font-size: var(--fs-body-sm);
-  font-weight: var(--fw-bold);
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  ion-icon { font-size: 18px; }
+}
+
+.chip__archivo {
+  display: none;
 }
 
 .chip__datos {

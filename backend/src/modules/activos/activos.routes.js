@@ -29,7 +29,7 @@ router.get('/resumen', ...gestion, controller.resumen);
 router.get('/reportes/por-area', ...gestion, controller.reportePorArea);
 router.get('/mis-activos', ...lectura, controller.misActivos);
 router.get('/fotos/:fotoId', ...lectura, controller.verFoto);
-router.delete('/fotos/:fotoId', ...gestion, controller.eliminarFoto);
+router.delete('/fotos/:fotoId', ...gestion, controller.zonaDeLaFoto, controller.eliminarFoto);
 
 // Catálogos simples: categorías, zonas y áreas comparten forma.
 for (const nombre of ['categorias', 'zonas', 'areas']) {
@@ -45,20 +45,20 @@ router.put('/custodios/:id', ...gestion, controller.actualizarCustodio);
 router.delete('/custodios/:id', ...gestion, controller.eliminarCustodio);
 
 router.get('/salidas', ...gestion, controller.listarSalidas);
-router.post('/salidas/:salidaId/retorno', ...gestion, controller.registrarRetorno);
+router.post('/salidas/:salidaId/retorno', ...gestion, controller.zonaDeLaSalida, controller.registrarRetorno);
 
 router.post('/asignar-multiple', ...gestion, controller.asignarMultiple);
 
 router.get('/', ...gestion, controller.listar);
 router.post('/', ...gestion, controller.crear);
 router.get('/:id', ...lectura, controller.obtener);
-router.put('/:id', ...gestion, controller.actualizar);
-router.delete('/:id', ...soloAdmin, controller.eliminar);
-router.post('/:id/asignar', ...gestion, controller.asignar);
-router.post('/:id/devolver', ...gestion, controller.devolver);
-router.post('/:id/salidas', ...gestion, controller.registrarSalida);
-router.post('/:id/baja', ...soloAdmin, controller.darDeBaja);
+router.put('/:id', ...gestion, controller.zonaDelActivo, controller.actualizar);
+router.delete('/:id', ...soloAdmin, controller.zonaDelActivo, controller.eliminar);
+router.post('/:id/asignar', ...gestion, controller.zonaDelActivo, controller.asignar);
+router.post('/:id/devolver', ...gestion, controller.zonaDelActivo, controller.devolver);
+router.post('/:id/salidas', ...gestion, controller.zonaDelActivo, controller.registrarSalida);
+router.post('/:id/baja', ...soloAdmin, controller.zonaDelActivo, controller.darDeBaja);
 router.get('/:id/fotos', ...lectura, controller.listarFotos);
-router.post('/:id/fotos', ...gestion, subida.single('file'), controller.subirFoto);
+router.post('/:id/fotos', ...gestion, controller.zonaDelActivo, subida.single('file'), controller.subirFoto);
 
 module.exports = router;

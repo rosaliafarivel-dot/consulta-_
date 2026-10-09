@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const reglas = require('../../utils/activos');
 const archivos = require('../archivos/archivos.service');
+const zonas = require('./alcance-zonas');
 
 const { ESTADOS } = reglas;
 
@@ -172,9 +173,12 @@ function catalogo(nombre) {
   return c;
 }
 
-async function listarCatalogo(nombre) {
+async function listarCatalogo(nombre, { usuario } = {}) {
   const c = catalogo(nombre);
-  return prisma[c.modelo].findMany({ orderBy: { nombre: 'asc' } });
+  const registros = await prisma[c.modelo].findMany({ orderBy: { nombre: 'asc' } });
+  if (nombre !== 'zonas') return registros;
+  const alcance = await zonas.alcanceDe(usuario);
+  return alcance ? registros.filter((z) => zonas.permite(alcance, z.id)) : registros;
 }
 
 async function crearCatalogo(nombre, datos) {
@@ -303,10 +307,10 @@ async function eliminarCustodio(id) {
 
 // ── Catálogo agregado para los formularios ───────────────────────────
 
-async function obtenerCatalogo() {
+async function obtenerCatalogo({ usuario } = {}) {
   const [categorias, zonas, areas, custodios] = await Promise.all([
     listarCatalogo('categorias'),
-    listarCatalogo('zonas'),
+    listarCatalogo('zonas', { usuario }),
     listarCatalogo('areas'),
     listarCustodios(),
   ]);
@@ -326,7 +330,7 @@ async function obtenerCatalogo() {
 
 // ── Activos: listado y consulta ──────────────────────────────────────
 
-function construirFiltro(q = {}, { custodioId, excluirBaja } = {}) {
+function construirFiltro(q = {}, { custodioId, excluirBaja, alcance } = {}) {
   const where = {};
   const and = [];
   if (q.estado) where.estado = String(q.estado);
@@ -334,6 +338,11 @@ function construirFiltro(q = {}, { custodioId, excluirBaja } = {}) {
   if (q.calidad) where.calidad = String(q.calidad);
   if (q.categoriaId) where.categoriaId = Number(q.categoriaId);
   if (q.zonaId) where.zonaId = Number(q.zonaId);
+  if (alcance) {
+    // Con zonas asignadas sólo se listan las propias; pedir una zona ajena es un error, no una lista vacía.
+    if (q.zonaId) zonas.exigir(alcance, Number(q.zonaId));
+    else where.zonaId = { in: alcance.zonaIds };
+  }
 
   const cid = custodioId ?? (q.custodioId ? Number(q.custodioId) : null);
   if (cid) and.push({ asignaciones: { some: { fechaDevolucion: null, custodioId: cid } } });
@@ -372,7 +381,8 @@ function construirFiltro(q = {}, { custodioId, excluirBaja } = {}) {
 async function listar(query = {}, opciones = {}) {
   const porPagina = Math.min(Math.max(Number(query.porPagina) || 20, 1), 200);
   const pagina = Math.max(Number(query.pagina) || 1, 1);
-  const where = construirFiltro(query, opciones);
+  const alcance = opciones.alcance !== undefined ? opciones.alcance : await zonas.alcanceDe(opciones.usuario);
+  const where = construirFiltro(query, { ...opciones, alcance });
   const [total, registros] = await Promise.all([
     prisma.activoFijo.count({ where }),
     prisma.activoFijo.findMany({
@@ -407,6 +417,7 @@ async function obtener(id, { usuario } = {}) {
     },
   });
   if (!activo) throw new ApiError(404, 'activo_no_encontrado', 'El activo no existe');
+  zonas.exigir(await zonas.alcanceDe(usuario), activo.zonaId);
 
   const vigente = activo.asignaciones.find((a) => !a.fechaDevolucion) ?? null;
 
@@ -661,7 +672,7 @@ async function asignar(id, datos, { usuarioId } = {}) {
 }
 
 /** Asigna varios activos a un mismo custodio; los que no se pueden asignar se devuelven aparte. */
-async function asignarMultiple(datos, { usuarioId } = {}) {
+async function asignarMultiple(datos, { usuarioId, usuario } = {}) {
   validarAsignacion(datos);
   const ids = [...new Set((datos.activoIds || []).map(Number).filter(Boolean))];
   if (ids.length === 0) throw new ApiError(400, 'datos_invalidos', 'activoIds debe tener al menos un activo');
@@ -672,11 +683,13 @@ async function asignarMultiple(datos, { usuarioId } = {}) {
   const porId = new Map(activos.map((a) => [a.id, a]));
   const fecha = aFechaHora(datos.fechaAsignacion);
 
+  const alcance = await zonas.alcanceDe(usuario);
   const omitidos = [];
   const validos = [];
   for (const id of ids) {
     const a = porId.get(id);
     if (!a) omitidos.push({ id, codigo: null, motivo: 'No existe' });
+    else if (!zonas.permite(alcance, a.zonaId)) omitidos.push({ id, codigo: a.codigo, motivo: 'Es de una zona a la que no tiene acceso' });
     else if (!reglas.puedeAsignar(a.estado)) omitidos.push({ id, codigo: a.codigo, motivo: `Está en estado ${a.estado}` });
     else validos.push(a);
   }
@@ -787,8 +800,13 @@ async function registrarRetorno(salidaId) {
   return mapSalida({ ...actualizada, activo: salida.activo });
 }
 
-async function listarSalidas({ estado = 'abiertas', pagina = 1, porPagina = 50 } = {}) {
-  const where = estado === 'abiertas' ? { fechaRetornoReal: null } : estado === 'cerradas' ? { fechaRetornoReal: { not: null } } : {};
+async function listarSalidas(query = {}, { usuario } = {}) {
+  const { estado = 'abiertas', pagina = 1, porPagina = 50 } = query;
+  const alcance = await zonas.alcanceDe(usuario);
+  const where = {
+    ...(estado === 'abiertas' ? { fechaRetornoReal: null } : estado === 'cerradas' ? { fechaRetornoReal: { not: null } } : {}),
+    ...(alcance ? { activo: { zonaId: { in: alcance.zonaIds } } } : {}),
+  };
   const take = Math.min(Math.max(Number(porPagina) || 50, 1), 200);
   const skip = (Math.max(Number(pagina) || 1, 1) - 1) * take;
   const [total, registros] = await Promise.all([
@@ -834,6 +852,7 @@ async function verificarAccesoActivo(activoId, usuario) {
     include: { asignaciones: INCLUDE_VIGENTE },
   });
   if (!activo) throw new ApiError(404, 'activo_no_encontrado', 'El activo no existe');
+  zonas.exigir(await zonas.alcanceDe(usuario), activo.zonaId);
   if (usuario && usuario.rolCodigo === reglas.ROL_CUSTODIO) {
     const custodio = await prisma.activoCustodio.findUnique({ where: { usuarioId: Number(usuario.id) } });
     const vigente = activo.asignaciones[0];
@@ -889,17 +908,20 @@ async function eliminarFoto(fotoId) {
 
 // ── Resumen y reportes ───────────────────────────────────────────────
 
-async function resumen() {
-  const [porEstado, porCalidad, porCategoria, porZona, categorias, zonas, salidasAbiertas, sinCustodio] = await Promise.all([
-    prisma.activoFijo.groupBy({ by: ['estado'], _count: { _all: true } }),
-    prisma.activoFijo.groupBy({ by: ['calidad'], where: { estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
-    prisma.activoFijo.groupBy({ by: ['categoriaId'], where: { estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
-    prisma.activoFijo.groupBy({ by: ['zonaId'], where: { estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
+async function resumen({ usuario } = {}) {
+  // Con zonas asignadas, todo el resumen (conteos, salidas, pendientes) se calcula sólo sobre ellas.
+  const alcance = await zonas.alcanceDe(usuario);
+  const deZonas = alcance ? { zonaId: { in: alcance.zonaIds } } : {};
+  const [porEstado, porCalidad, porCategoria, porZona, categorias, catalogoZonas, salidasAbiertas, sinCustodio] = await Promise.all([
+    prisma.activoFijo.groupBy({ by: ['estado'], where: deZonas, _count: { _all: true } }),
+    prisma.activoFijo.groupBy({ by: ['calidad'], where: { ...deZonas, estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
+    prisma.activoFijo.groupBy({ by: ['categoriaId'], where: { ...deZonas, estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
+    prisma.activoFijo.groupBy({ by: ['zonaId'], where: { ...deZonas, estado: { not: ESTADOS.BAJA } }, _count: { _all: true } }),
     prisma.activoCategoria.findMany(),
     prisma.activoZona.findMany(),
-    prisma.activoSalida.findMany({ where: { fechaRetornoReal: null } }),
+    prisma.activoSalida.findMany({ where: { fechaRetornoReal: null, ...(alcance ? { activo: deZonas } : {}) } }),
     prisma.activoFijo.count({
-      where: { estado: { in: reglas.ESTADOS_CON_CUSTODIO }, asignaciones: { none: { fechaDevolucion: null } } },
+      where: { ...deZonas, estado: { in: reglas.ESTADOS_CON_CUSTODIO }, asignaciones: { none: { fechaDevolucion: null } } },
     }),
   ]);
 
@@ -918,7 +940,7 @@ async function resumen() {
       .map((g) => ({ categoriaId: g.categoriaId, nombre: nombre(categorias, g.categoriaId), cantidad: g._count._all }))
       .sort((a, b) => b.cantidad - a.cantidad),
     porZona: porZona
-      .map((g) => ({ zonaId: g.zonaId, nombre: nombre(zonas, g.zonaId), cantidad: g._count._all }))
+      .map((g) => ({ zonaId: g.zonaId, nombre: nombre(catalogoZonas, g.zonaId), cantidad: g._count._all }))
       .sort((a, b) => b.cantidad - a.cantidad),
     salidasAbiertas: salidasAbiertas.length,
     salidasVencidas: salidasAbiertas.filter((s) => reglas.salidaVencida(s, hoy)).length,
@@ -927,9 +949,10 @@ async function resumen() {
 }
 
 /** Activos vigentes agrupados por área del custodio (el «reporte de grupos» de SIACFI). */
-async function reportePorArea() {
+async function reportePorArea({ usuario } = {}) {
+  const alcance = await zonas.alcanceDe(usuario);
   const vigentes = await prisma.activoAsignacion.findMany({
-    where: { fechaDevolucion: null, activo: { estado: { not: ESTADOS.BAJA } } },
+    where: { fechaDevolucion: null, activo: { estado: { not: ESTADOS.BAJA }, ...(alcance ? { zonaId: { in: alcance.zonaIds } } : {}) } },
     select: { custodio: { select: { area: { select: { id: true, nombre: true } } } } },
   });
   const mapa = new Map();
@@ -943,7 +966,43 @@ async function reportePorArea() {
   return [...mapa.values()].sort((a, b) => b.cantidad - a.cantidad);
 }
 
+// ── Zonas: comprobaciones previas de las rutas de escritura ──────────
+
+/** 403 si el usuario tiene zonas asignadas y el activo es de otra. 404 si el activo no existe. */
+async function exigirZonaDeActivo(activoId, usuario) {
+  const alcance = await zonas.alcanceDe(usuario);
+  if (!alcance) return;
+  const activo = await prisma.activoFijo.findUnique({ where: { id: Number(activoId) }, select: { zonaId: true } });
+  if (!activo) throw new ApiError(404, 'activo_no_encontrado', 'El activo no existe');
+  zonas.exigir(alcance, activo.zonaId);
+}
+
+async function exigirZonaDeSalida(salidaId, usuario) {
+  const alcance = await zonas.alcanceDe(usuario);
+  if (!alcance) return;
+  const salida = await prisma.activoSalida.findUnique({ where: { id: Number(salidaId) }, select: { activo: { select: { zonaId: true } } } });
+  if (!salida) throw new ApiError(404, 'salida_no_encontrada', 'La salida no existe');
+  zonas.exigir(alcance, salida.activo?.zonaId);
+}
+
+async function exigirZonaDeFoto(fotoId, usuario) {
+  const alcance = await zonas.alcanceDe(usuario);
+  if (!alcance) return;
+  const foto = await cargarFoto(fotoId);
+  await exigirZonaDeActivo(foto.entidadId, usuario);
+}
+
+/** La zona que se le pone a un activo (alta o cambio) debe ser una de las del usuario. */
+async function exigirZonaPermitida(zonaId, usuario) {
+  if (zonaId === undefined || zonaId === null || zonaId === '') return;
+  zonas.exigir(await zonas.alcanceDe(usuario), Number(zonaId));
+}
+
 module.exports = {
+  exigirZonaDeActivo,
+  exigirZonaDeSalida,
+  exigirZonaDeFoto,
+  exigirZonaPermitida,
   // catálogos
   obtenerCatalogo,
   listarCatalogo,

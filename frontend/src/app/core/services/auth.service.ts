@@ -58,4 +58,11 @@ export class AuthService {
   obtenerUsuarioActual(): Usuario | null {
     return this.obtenerSesion()?.usuario ?? null;
   }
+
+  /** Actualiza datos del usuario guardados en la sesión (p. ej. su foto) sin volver a iniciar sesión. */
+  actualizarUsuarioActual(cambios: Partial<Usuario>): void {
+    const sesion = this.obtenerSesion();
+    if (!sesion) return;
+    this.storageService.guardarSesion({ ...sesion, usuario: { ...sesion.usuario, ...cambios } });
+  }
 }

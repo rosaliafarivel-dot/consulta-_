@@ -5,12 +5,12 @@ const ctx = (req) => ({ usuarioId: req.usuario?.id, usuario: req.usuario });
 
 // ── Catálogos ────────────────────────────────────────────────────────
 const catalogo = asyncHandler(async (req, res) => {
-  res.json({ data: await service.obtenerCatalogo() });
+  res.json({ data: await service.obtenerCatalogo({ usuario: req.usuario }) });
 });
 
 const listarCatalogo = (nombre) =>
   asyncHandler(async (req, res) => {
-    res.json({ data: await service.listarCatalogo(nombre) });
+    res.json({ data: await service.listarCatalogo(nombre, { usuario: req.usuario }) });
   });
 
 const crearCatalogo = (nombre) =>
@@ -49,7 +49,7 @@ const eliminarCustodio = asyncHandler(async (req, res) => {
 
 // ── Activos ──────────────────────────────────────────────────────────
 const listar = asyncHandler(async (req, res) => {
-  res.json({ data: await service.listar(req.query) });
+  res.json({ data: await service.listar(req.query, { usuario: req.usuario }) });
 });
 
 const misActivos = asyncHandler(async (req, res) => {
@@ -61,10 +61,12 @@ const obtener = asyncHandler(async (req, res) => {
 });
 
 const crear = asyncHandler(async (req, res) => {
+  await service.exigirZonaPermitida(req.body?.zonaId, req.usuario);
   res.status(201).json({ data: await service.crear(req.body || {}, ctx(req)) });
 });
 
 const actualizar = asyncHandler(async (req, res) => {
+  await service.exigirZonaPermitida(req.body?.zonaId, req.usuario);
   res.json({ data: await service.actualizar(req.params.id, req.body || {}) });
 });
 
@@ -94,7 +96,7 @@ const registrarRetorno = asyncHandler(async (req, res) => {
 });
 
 const listarSalidas = asyncHandler(async (req, res) => {
-  res.json({ data: await service.listarSalidas(req.query) });
+  res.json({ data: await service.listarSalidas(req.query, { usuario: req.usuario }) });
 });
 
 const darDeBaja = asyncHandler(async (req, res) => {
@@ -122,14 +124,35 @@ const eliminarFoto = asyncHandler(async (req, res) => {
 
 // ── Reportes ─────────────────────────────────────────────────────────
 const resumen = asyncHandler(async (req, res) => {
-  res.json({ data: await service.resumen() });
+  res.json({ data: await service.resumen({ usuario: req.usuario }) });
 });
 
 const reportePorArea = asyncHandler(async (req, res) => {
-  res.json({ data: await service.reportePorArea() });
+  res.json({ data: await service.reportePorArea({ usuario: req.usuario }) });
+});
+
+// ── Zonas: comprobación previa por ruta ──────────────────────────────
+// Un usuario con zonas asignadas sólo opera sobre activos de ellas. Va antes del resto de la ruta
+// (incluida la subida de archivos) para no hacer nada —ni guardar una foto— si no corresponde.
+const zonaDelActivo = asyncHandler(async (req, res, next) => {
+  await service.exigirZonaDeActivo(req.params.id, req.usuario);
+  next();
+});
+
+const zonaDeLaSalida = asyncHandler(async (req, res, next) => {
+  await service.exigirZonaDeSalida(req.params.salidaId, req.usuario);
+  next();
+});
+
+const zonaDeLaFoto = asyncHandler(async (req, res, next) => {
+  await service.exigirZonaDeFoto(req.params.fotoId, req.usuario);
+  next();
 });
 
 module.exports = {
+  zonaDelActivo,
+  zonaDeLaSalida,
+  zonaDeLaFoto,
   catalogo,
   listarCatalogo,
   crearCatalogo,

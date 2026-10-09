@@ -23,6 +23,7 @@ import { MasterDetailComponent } from './components/master-detail/master-detail.
 import { DataTableComponent } from './components/data-table/data-table.component';
 import { SelectBuscableComponent } from './components/select-buscable/select-buscable.component';
 import { PaginadorComponent } from './components/paginador/paginador.component';
+import { UsuarioAvatarComponent } from './components/usuario-avatar/usuario-avatar.component';
 import { MaskDirective } from './directives/mask.directive';
 import { AdmisionFormComponent } from './components/admision-form/admision-form.component';
 import { CamaSelectorComponent } from './components/cama-selector/cama-selector.component';
@@ -52,6 +53,7 @@ const LIBRERIA = [
   DataTableComponent,
   SelectBuscableComponent,
   PaginadorComponent,
+  UsuarioAvatarComponent,
   MaskDirective,
   AdmisionFormComponent,
   CamaSelectorComponent,

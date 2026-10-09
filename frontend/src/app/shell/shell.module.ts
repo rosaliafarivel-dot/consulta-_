@@ -9,7 +9,6 @@ import { AppBarComponent } from './components/app-bar/app-bar.component';
 import { NavRailComponent } from './components/nav-rail/nav-rail.component';
 import { ModuleNavComponent } from './components/module-nav/module-nav.component';
 import { ModuleTabBarComponent } from './components/module-tab-bar/module-tab-bar.component';
-import { GlobalPatientSearchComponent } from './components/global-patient-search/global-patient-search.component';
 import { BreadcrumbsComponent } from './components/breadcrumbs/breadcrumbs.component';
 
 /**
@@ -25,7 +24,6 @@ import { BreadcrumbsComponent } from './components/breadcrumbs/breadcrumbs.compo
     NavRailComponent,
     ModuleNavComponent,
     ModuleTabBarComponent,
-    GlobalPatientSearchComponent,
     BreadcrumbsComponent
   ],
   imports: [

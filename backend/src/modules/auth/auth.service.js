@@ -7,7 +7,7 @@ const ApiError = require('../../utils/api-error');
 async function iniciarSesion({ usuario, contrasena }) {
   const registro = await prisma.usuario.findUnique({
     where: { usuario },
-    include: { rol: true },
+    include: { rol: true, foto: { select: { actualizadoEn: true } } },
   });
 
   if (!registro || registro.estado !== 'activo') {
@@ -31,7 +31,7 @@ async function iniciarSesion({ usuario, contrasena }) {
 async function obtenerUsuarioActual(usuarioId) {
   const registro = await prisma.usuario.findUnique({
     where: { id: usuarioId },
-    include: { rol: true },
+    include: { rol: true, foto: { select: { actualizadoEn: true } } },
   });
   if (!registro) {
     throw new ApiError(404, 'no_encontrado', 'Usuario no encontrado');
@@ -49,6 +49,8 @@ function mapUsuario(u) {
     srs_rol_id: u.rolId,
     srs_establecimiento_id: u.establecimientoId,
     srs_estado: u.estado,
+    srs_tiene_foto: Boolean(u.foto),
+    srs_foto_version: u.foto ? u.foto.actualizadoEn.getTime() : null,
   };
 }
 

@@ -5,9 +5,7 @@
     </a>
   </div>
 
-  <div class="bar__buscar">
-    <app-global-patient-search></app-global-patient-search>
-  </div>
+  <div class="bar__espacio"></div>
 
   <div class="bar__der">
     <button
@@ -19,7 +17,29 @@
     </button>
 
     <div class="chip">
-      <span class="chip__avatar" aria-hidden="true">{{ iniciales }}</span>
+      <button
+        type="button"
+        class="chip__foto"
+        aria-label="Cambiar foto de perfil"
+        title="Cambiar foto de perfil"
+        [disabled]="subiendoFoto"
+        (click)="archivoFoto.click()">
+        <app-usuario-avatar
+          [usuarioId]="usuarioId"
+          [iniciales]="iniciales"
+          [tieneFoto]="tieneFoto"
+          [version]="fotoVersion"
+          [tamano]="34"></app-usuario-avatar>
+        <span class="chip__camara" aria-hidden="true"><ion-icon name="camera-outline"></ion-icon></span>
+      </button>
+      <input
+        #archivoFoto
+        type="file"
+        class="chip__archivo"
+        accept="image/jpeg,image/png,image/webp"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="alElegirFoto($event)" />
       <span class="chip__datos" *ngIf="bp.esAncho()">
         <span class="chip__nombre">{{ nombreUsuario }}</span>
         <span class="chip__rol">{{ nombreRol }}</span>
