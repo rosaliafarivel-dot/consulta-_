@@ -40,10 +40,10 @@
         tabindex="-1"
         aria-hidden="true"
         (change)="alElegirFoto($event)" />
-      <span class="chip__datos" *ngIf="bp.esAncho()">
+      <a class="chip__datos" routerLink="/perfil" title="Mi perfil" aria-label="Mi perfil" *ngIf="bp.esAncho()">
         <span class="chip__nombre">{{ nombreUsuario }}</span>
         <span class="chip__rol">{{ nombreRol }}</span>
-      </span>
+      </a>
       <button
         type="button"
         class="bar__icono chip__salir"

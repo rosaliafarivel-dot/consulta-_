@@ -11,6 +11,9 @@ router.get('/', authJwt, controller.listar);
 router.post('/', ...admin, controller.crear);
 
 // Lo propio de quien inició sesión. Va antes de /:id, si no `yo` se leería como un id.
+router.get('/yo', authJwt, controller.miPerfil);
+router.put('/yo', authJwt, controller.actualizarMiPerfil);
+router.put('/yo/contrasena', authJwt, controller.cambiarMiContrasena);
 router.get('/yo/accesos', authJwt, controller.misAccesos);
 router.put('/yo/foto', authJwt, recibirFoto, controller.guardarFotoPropia);
 router.delete('/yo/foto', authJwt, controller.eliminarFotoPropia);

@@ -12,6 +12,9 @@ const MODULO_SEGURIDAD_ID = 1;
 const MIN_CONTRASENA = 8;
 const REGEX_USUARIO = /^[A-Za-z0-9._-]{3,40}$/;
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const REGEX_TELEFONO = /^[0-9+()\-\s]{6,20}$/;
+const MAX_CARGO = 80;
+const MAX_BIOGRAFIA = 300;
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -52,7 +55,49 @@ function validarUsuario(datos = {}, { parcial = false } = {}) {
     if (!Number.isInteger(rol) || rol <= 0) errores.push('El rol es requerido');
   }
   if (viene('srs_estado') && !ESTADOS.includes(datos.srs_estado)) errores.push('El estado debe ser activo o inactivo');
+  errores.push(...erroresDatosPerfil(datos));
   return errores;
+}
+
+/** Valida los campos opcionales de perfil que vengan (vacío o null = se borra el dato). */
+function erroresDatosPerfil(datos = {}) {
+  const errores = [];
+  const viene = (campo) => datos[campo] !== undefined && datos[campo] !== null && datos[campo] !== '';
+  if (datos.srs_telefono !== undefined && viene('srs_telefono')) {
+    if (typeof datos.srs_telefono !== 'string' || !REGEX_TELEFONO.test(datos.srs_telefono.trim())) {
+      errores.push('El teléfono no es válido (6 a 20 caracteres: números, +, espacios, guiones o paréntesis)');
+    }
+  }
+  if (datos.srs_cargo !== undefined && viene('srs_cargo')) {
+    if (typeof datos.srs_cargo !== 'string' || datos.srs_cargo.trim().length > MAX_CARGO) {
+      errores.push(`El cargo no puede pasar de ${MAX_CARGO} caracteres`);
+    }
+  }
+  if (datos.srs_biografia !== undefined && viene('srs_biografia')) {
+    if (typeof datos.srs_biografia !== 'string' || datos.srs_biografia.trim().length > MAX_BIOGRAFIA) {
+      errores.push(`La presentación no puede pasar de ${MAX_BIOGRAFIA} caracteres`);
+    }
+  }
+  return errores;
+}
+
+/** Campos de perfil que puede cambiar el propio usuario (el cargo y el rol los asigna un administrador). */
+const CAMPOS_PERFIL_PROPIO = ['srs_nombre', 'srs_apellido', 'srs_email', 'srs_telefono', 'srs_biografia'];
+
+/** Texto opcional normalizado: vacío o sólo espacios = null (se borra el dato). */
+function textoOpcional(valor) {
+  if (valor === undefined) return undefined;
+  const v = texto(valor);
+  return v === '' ? null : v;
+}
+
+/** Validación del cambio de contraseña propio: pide la actual y que la nueva sea distinta y válida. */
+function validarCambioContrasena({ actual, nueva } = {}) {
+  if (!actual) return 'Debe indicar su contraseña actual';
+  const e = errorContrasena(nueva);
+  if (e) return e;
+  if (actual === nueva) return 'La contraseña nueva debe ser distinta de la actual';
+  return null;
 }
 
 function errorContrasena(contrasena) {
@@ -108,7 +153,11 @@ module.exports = {
   ESTADOS,
   MODULO_SEGURIDAD_ID,
   MIN_CONTRASENA,
+  CAMPOS_PERFIL_PROPIO,
   validarUsuario,
+  erroresDatosPerfil,
+  textoOpcional,
+  validarCambioContrasena,
   errorContrasena,
   normalizarIds,
   modulosEfectivos,

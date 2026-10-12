@@ -6,6 +6,7 @@ import { ProduccionEnfermeriaPage } from './produccion/produccion.page';
 import { PedidosEnfermeriaPage } from './pedidos/pedidos.page';
 import { CensoEnfermeriaPage } from './censo.page';
 import { AlmacenMedicamentosEnfermeriaPage } from './almacen-medicamentos/almacen-medicamentos.page';
+import { GestionTurnosPage } from './gestion-turnos/gestion-turnos.page';
 
 const routes: Routes = [
   { path: '', redirectTo: 'notas', pathMatch: 'full' },
@@ -20,9 +21,15 @@ const routes: Routes = [
   { path: 'produccion', component: ProduccionEnfermeriaPage },
   { path: 'pedidos', component: PedidosEnfermeriaPage },
   { path: 'censo', component: CensoEnfermeriaPage },
+  { path: 'personal', component: GestionTurnosPage, data: { seccion: 'personal' } },
+  { path: 'rol-mensual', component: GestionTurnosPage, data: { seccion: 'rol-mensual' } },
+  { path: 'rotaciones', component: GestionTurnosPage, data: { seccion: 'rotaciones' } },
+  { path: 'permutas', component: GestionTurnosPage, data: { seccion: 'permutas' } },
+  { path: 'novedades', component: GestionTurnosPage, data: { seccion: 'novedades' } },
+  { path: 'informes-turnos', component: GestionTurnosPage, data: { seccion: 'informes-turnos' } },
   { path: 'almacen-medicamentos', component: AlmacenMedicamentosEnfermeriaPage },
   { path: '**', redirectTo: 'notas' }
 ];
 
-@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage, CensoEnfermeriaPage, AlmacenMedicamentosEnfermeriaPage], imports: [SharedModule, RouterModule.forChild(routes)] })
+@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage, CensoEnfermeriaPage, AlmacenMedicamentosEnfermeriaPage, GestionTurnosPage], imports: [SharedModule, RouterModule.forChild(routes)] })
 export class EnfermeriaModule {}

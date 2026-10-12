@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  FotoUsuarioEstado, PermisosUsuario, Rol, Usuario, ZonaAsignable
+  DatosPerfilPropio, FotoUsuarioEstado, PermisosUsuario, Rol, Usuario, ZonaAsignable
 } from '../models/usuario.model';
 
 export interface DatosNuevoUsuario {
@@ -15,6 +15,8 @@ export interface DatosNuevoUsuario {
   srs_contrasena: string;
   srs_rol_id: number;
   srs_estado?: string;
+  srs_cargo?: string | null;
+  srs_telefono?: string | null;
   /** Zonas de activos fijos a asignar al crear (opcional). */
   srs_zonas_ids?: number[];
 }
@@ -102,6 +104,20 @@ export class SeguridadService {
     return this.http.delete<{ data: FotoUsuarioEstado }>(`${environment.apiUrl}/usuarios/${usuarioId}/foto`).pipe(
       map(({ data }) => data)
     );
+  }
+
+  // ── Perfil propio ──────────────────────────────────────────────────
+
+  actualizarPerfilPropio(datos: DatosPerfilPropio): Observable<Usuario> {
+    return this.http.put<{ data: Usuario }>(`${environment.apiUrl}/usuarios/yo`, datos).pipe(map(({ data }) => data));
+  }
+
+  cambiarContrasenaPropia(contrasenaActual: string, contrasenaNueva: string): Observable<void> {
+    return this.http.put<unknown>(`${environment.apiUrl}/usuarios/yo/contrasena`, { contrasenaActual, contrasenaNueva }).pipe(map(() => undefined));
+  }
+
+  quitarFotoPropia(): Observable<FotoUsuarioEstado> {
+    return this.http.delete<{ data: FotoUsuarioEstado }>(`${environment.apiUrl}/usuarios/yo/foto`).pipe(map(({ data }) => data));
   }
 
   /** La foto de quien inició sesión: no requiere ser administrador. */

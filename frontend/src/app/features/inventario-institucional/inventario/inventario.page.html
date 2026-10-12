@@ -76,7 +76,7 @@
                     <tr *ngFor="let l of f.lotes">
                       <td>{{ l.almacen }}</td><td>{{ l.codigo_lote }}</td><td>{{ l.fecha_ingreso ? (l.fecha_ingreso | date:'dd/MM/yyyy') : '—' }}</td>
                       <td>{{ l.fecha_vencimiento ? (l.fecha_vencimiento | date:'dd/MM/yyyy') : 'No aplica' }}</td><td>{{ l.proveedor || '—' }}</td>
-                      <td class="num">{{ l.cantidad_actual | number }}</td><td class="num">{{ l.precio_unitario | number:'1.2-2' }}</td><td class="num">{{ l.valor_actual | number:'1.2-2' }}</td>
+                      <td class="num">{{ l.cantidad_actual | number }}</td><td class="num">{{ l.precio_unitario | number:'1.2-4' }}</td><td class="num">{{ l.valor_actual | number:'1.2-2' }}</td>
                     </tr>
                   </tbody>
                 </table>

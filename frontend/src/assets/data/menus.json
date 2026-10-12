@@ -1642,6 +1642,72 @@
         15,
         16
       ]
+    },
+    {
+      "mns_id": 2712,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Personal de enfermería",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/enfermeria/personal",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
+    },
+    {
+      "mns_id": 2713,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Rol mensual",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/enfermeria/rol-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 13,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
+    },
+    {
+      "mns_id": 2714,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Rotaciones",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/enfermeria/rotaciones",
+      "mns_padre_id": null,
+      "mns_orden": 14,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
+    },
+    {
+      "mns_id": 2715,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Novedades del personal",
+      "mns_icono": "alert-circle-outline",
+      "mns_ruta": "/enfermeria/novedades",
+      "mns_padre_id": null,
+      "mns_orden": 15,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
+    },
+    {
+      "mns_id": 2716,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Informes de turnos y rotación",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/enfermeria/informes-turnos",
+      "mns_padre_id": null,
+      "mns_orden": 16,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
+    },
+    {
+      "mns_id": 2717,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Permutas de turno",
+      "mns_icono": "repeat-outline",
+      "mns_ruta": "/enfermeria/permutas",
+      "mns_padre_id": null,
+      "mns_orden": 17,
+      "mns_activo": true,
+      "mns_roles": [1, 2, 3]
     }
   ]
 }

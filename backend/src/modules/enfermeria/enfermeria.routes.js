@@ -34,4 +34,6 @@ router.get('/produccion', controller.listarProduccion);
 router.post('/produccion', puedeAtender, controller.guardarProduccion);
 router.get('/pedidos', controller.listarPedidos);
 router.post('/pedidos', puedeAtender, controller.crearPedido);
+// Turnos, rol mensual y rotación del personal de enfermería (padrón propio, sin RRHH)
+router.use('/gestion', require('./turnos-personal.routes'));
 module.exports = router;

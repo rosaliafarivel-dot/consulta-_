@@ -48,7 +48,7 @@
               <app-status-chip *ngIf="vencido(l)" tono="danger" texto="Lote vencido"></app-status-chip>
             </td>
             <td class="num"><input class="campo num" type="number" min="1" step="1" [max]="lote(l)?.cantidad_actual ?? null" [(ngModel)]="l.cantidad" aria-label="Cantidad" /></td>
-            <td class="num">{{ lote(l)?.precio_unitario | number:'1.2-2' }}</td>
+            <td class="num">{{ lote(l)?.precio_unitario | number:'1.2-4' }}</td>
             <td class="num">{{ importe(l) | number:'1.2-2' }}</td>
             <td><ion-button size="small" fill="clear" color="danger" (click)="quitar(i)" aria-label="Quitar"><ion-icon name="trash-outline" slot="icon-only"></ion-icon></ion-button></td>
           </tr>

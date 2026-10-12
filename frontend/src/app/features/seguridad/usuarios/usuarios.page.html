@@ -158,6 +158,14 @@
           <ion-label position="stacked">Email</ion-label>
           <ion-input type="email" [(ngModel)]="form.srs_email"></ion-input>
         </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cargo</ion-label>
+          <ion-input [(ngModel)]="form.srs_cargo" maxlength="80" placeholder="Ej.: Jefe de Enfermería"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input type="tel" [(ngModel)]="form.srs_telefono" maxlength="20"></ion-input>
+        </ion-item>
       </ion-list>
       <p class="form-seccion">Acceso al sistema</p>
       <ion-list>
@@ -274,6 +282,14 @@
         <ion-item>
           <ion-label position="stacked">Email *</ion-label>
           <ion-input type="email" [(ngModel)]="form.srs_email" placeholder="correo@integra.gob.bo"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cargo</ion-label>
+          <ion-input [(ngModel)]="form.srs_cargo" maxlength="80" placeholder="Ej.: Jefe de Enfermería"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input type="tel" [(ngModel)]="form.srs_telefono" maxlength="20"></ion-input>
         </ion-item>
       </ion-list>
       <p class="form-seccion">Acceso al sistema</p>

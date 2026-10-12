@@ -185,17 +185,21 @@ function calcularProducto({ lotes, salidas, desde, hasta, saldoPrevio }) {
   const precioLote = new Map(lotes.map((l) => [l.id, l.precio]));
   let saq = 0; let sai = 0;
   if (saldoPrevio) { saq = saldoPrevio.cantidad; sai = saldoPrevio.importe; } else {
-    for (const l of lotes) if (l.fecha && l.fecha < desde) { saq += l.cantidad; sai += l.importe; }
-    for (const s of salidas) if (s.fecha && s.fecha < desde) { saq -= s.cantidad; sai -= s.cantidad * (precioLote.get(s.loteId) || 0); }
+    for (const l of lotes) {
+      const apertura = l.tipo === TIPO_APERTURA;
+      if (!l.virtual && l.fecha && (l.fecha < desde || (apertura && l.fecha <= hasta))) { saq += l.cantidad; sai += l.importe; }
+    }
+    for (const s of salidas) if (!s.virtual && s.fecha && s.fecha < desde) { saq -= s.cantidad; sai -= s.cantidad * (s.precio ?? precioLote.get(s.loteId) ?? 0); }
   }
   let trq = 0; let tri = 0; let clq = 0; let cli = 0; let eq = 0; let ei = 0;
   for (const l of lotes) {
+    if (l.tipo === TIPO_APERTURA) continue;
     if (!l.fecha || l.fecha < desde || l.fecha > hasta) continue;
     if (TIPOS_TRANSFERENCIA.includes(l.tipo)) { trq += l.cantidad; tri += l.importe; } else { clq += l.cantidad; cli += l.importe; }
   }
   for (const s of salidas) {
     if (!s.fecha || s.fecha < desde || s.fecha > hasta) continue;
-    eq += s.cantidad; ei += s.cantidad * (precioLote.get(s.loteId) || 0);
+    eq += s.cantidad; ei += s.cantidad * (s.precio ?? precioLote.get(s.loteId) ?? 0);
   }
   const tiq = trq + clq; const tii = tri + cli;
   const smq = Math.max(0, saq + tiq - eq); const smi = Math.max(0, sai + tii - ei);

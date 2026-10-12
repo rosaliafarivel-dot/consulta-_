@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { PreloadAllModules, RouterModule, Routes } from '@angular/router';
 import { AuthGuard } from './core/guards/auth.guard';
+import { ModuloGuard } from './core/guards/modulo.guard';
 import { AppShellComponent } from './shell/components/app-shell/app-shell.component';
 
 const routes: Routes = [
@@ -14,8 +15,10 @@ const routes: Routes = [
     path: '',
     component: AppShellComponent,
     canActivate: [AuthGuard],
+    canActivateChild: [ModuloGuard],
     children: [
       { path: 'landing', loadChildren: () => import('./features/landing/landing.module').then(m => m.LandingModule) },
+      { path: 'perfil', loadChildren: () => import('./features/perfil/perfil.module').then(m => m.PerfilModule) },
       { path: 'seguridad', loadChildren: () => import('./features/seguridad/seguridad.module').then(m => m.SeguridadModule) },
       { path: 'afiliacion', loadChildren: () => import('./features/afiliacion/afiliacion.module').then(m => m.AfiliacionModule) },
       { path: 'reserva-fichas', loadChildren: () => import('./features/reserva-fichas/reserva-fichas.module').then(m => m.ReservaFichasModule) },

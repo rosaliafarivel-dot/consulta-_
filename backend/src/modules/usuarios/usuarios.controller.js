@@ -20,6 +20,19 @@ const actualizar = asyncHandler(async (req, res) => {
   res.json({ data: await service.actualizar(req.params.id, req.body || {}, actor(req)) });
 });
 
+// ── Perfil propio ────────────────────────────────────────────────────
+const miPerfil = asyncHandler(async (req, res) => {
+  res.json({ data: await service.obtenerPerfil(req.usuario.id) });
+});
+
+const actualizarMiPerfil = asyncHandler(async (req, res) => {
+  res.json({ data: await service.actualizarPerfil(req.usuario.id, req.body || {}) });
+});
+
+const cambiarMiContrasena = asyncHandler(async (req, res) => {
+  res.json({ data: await service.cambiarContrasena(req.usuario.id, req.body || {}) });
+});
+
 // ── Zonas ────────────────────────────────────────────────────────────
 const obtenerZonas = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtenerZonas(req.params.id) });
@@ -77,6 +90,7 @@ const eliminarFotoPropia = asyncHandler(async (req, res) => {
 
 module.exports = {
   listar, obtener, crear, actualizar,
+  miPerfil, actualizarMiPerfil, cambiarMiContrasena,
   obtenerZonas, asignarZonas,
   obtenerPermisos, guardarPermisos, misAccesos,
   obtenerFoto, guardarFoto, eliminarFoto, guardarFotoPropia, eliminarFotoPropia,

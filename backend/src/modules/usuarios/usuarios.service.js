@@ -27,6 +27,9 @@ function mapUsuario(u) {
     srs_establecimiento_id: u.establecimientoId,
     srs_estado: u.estado,
     srs_creado_en: u.creadoEn.toISOString(),
+    srs_telefono: u.telefono ?? null,
+    srs_cargo: u.cargo ?? null,
+    srs_biografia: u.biografia ?? null,
     srs_tiene_foto: Boolean(u.foto),
     /** Cambia con cada foto nueva: el cliente lo usa para no mostrar una foto vieja en caché. */
     srs_foto_version: u.foto ? u.foto.actualizadoEn.getTime() : null,
@@ -130,6 +133,9 @@ async function crear(datos = {}) {
       rolId: Number(datos.srs_rol_id),
       establecimientoId: datos.srs_establecimiento_id ?? null,
       estado: datos.srs_estado ?? 'activo',
+      telefono: reglas.textoOpcional(datos.srs_telefono) ?? null,
+      cargo: reglas.textoOpcional(datos.srs_cargo) ?? null,
+      biografia: reglas.textoOpcional(datos.srs_biografia) ?? null,
       zonas: { create: zonaIds.map((zonaId) => ({ zonaId })) },
     },
     include: INCLUDE,
@@ -153,6 +159,9 @@ async function actualizar(id, datos = {}, actor = {}) {
   if (datos.srs_usuario !== undefined) data.usuario = datos.srs_usuario.trim();
   if (datos.srs_establecimiento_id !== undefined) data.establecimientoId = datos.srs_establecimiento_id;
   if (datos.srs_contrasena) data.passwordHash = await bcrypt.hash(datos.srs_contrasena, 10);
+  if (datos.srs_telefono !== undefined) data.telefono = reglas.textoOpcional(datos.srs_telefono);
+  if (datos.srs_cargo !== undefined) data.cargo = reglas.textoOpcional(datos.srs_cargo);
+  if (datos.srs_biografia !== undefined) data.biografia = reglas.textoOpcional(datos.srs_biografia);
 
   const rolCambia = datos.srs_rol_id !== undefined && Number(datos.srs_rol_id) !== existente.rolId;
   const estadoCambia = datos.srs_estado !== undefined && datos.srs_estado !== existente.estado;
@@ -185,6 +194,50 @@ async function actualizar(id, datos = {}, actor = {}) {
     if (rolCambia) await descartarExcepcionesRedundantes(tx, existente.id, rolNuevo.id);
   });
   return mapUsuario(await cargar(existente.id));
+}
+
+// ── Perfil propio ────────────────────────────────────────────────────
+
+async function obtenerPerfil(id) {
+  return mapUsuario(await cargar(id));
+}
+
+/**
+ * Lo que cada usuario puede cambiar de sí mismo: nombre, apellido, email, teléfono y presentación.
+ * Su rol, su estado, su cargo y su usuario de acceso los administra un administrador; si vienen en
+ * la petición se ignoran (no se rechaza, para que el formulario pueda enviar el objeto completo).
+ */
+async function actualizarPerfil(id, datos = {}) {
+  const existente = await cargar(id);
+  const permitidos = {};
+  for (const campo of reglas.CAMPOS_PERFIL_PROPIO) {
+    if (datos[campo] !== undefined) permitidos[campo] = datos[campo];
+  }
+  // Un email heredado con otro formato no impide editar el resto: sólo se valida si cambia.
+  if (typeof permitidos.srs_email === 'string' && permitidos.srs_email.trim() === existente.email) delete permitidos.srs_email;
+  exigirDatosValidos(permitidos, { parcial: true });
+
+  const data = {};
+  if (permitidos.srs_nombre !== undefined) data.nombre = permitidos.srs_nombre.trim();
+  if (permitidos.srs_apellido !== undefined) data.apellido = permitidos.srs_apellido.trim();
+  if (permitidos.srs_email !== undefined) data.email = permitidos.srs_email.trim();
+  if (permitidos.srs_telefono !== undefined) data.telefono = reglas.textoOpcional(permitidos.srs_telefono);
+  if (permitidos.srs_biografia !== undefined) data.biografia = reglas.textoOpcional(permitidos.srs_biografia);
+
+  if (data.email !== undefined && data.email !== existente.email) await exigirUnicos({ email: data.email }, existente.id);
+  if (Object.keys(data).length) await prisma.usuario.update({ where: { id: existente.id }, data });
+  return mapUsuario(await cargar(existente.id));
+}
+
+/** Cambio de contraseña propio: exige la actual, para que una sesión abierta no baste para robar la cuenta. */
+async function cambiarContrasena(id, { contrasenaActual, contrasenaNueva } = {}) {
+  const u = await cargar(id);
+  const error = reglas.validarCambioContrasena({ actual: contrasenaActual, nueva: contrasenaNueva });
+  if (error) throw new ApiError(400, 'datos_invalidos', error);
+  const coincide = await bcrypt.compare(String(contrasenaActual), u.passwordHash);
+  if (!coincide) throw new ApiError(403, 'contrasena_incorrecta', 'La contraseña actual no es correcta');
+  await prisma.usuario.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(contrasenaNueva, 10) } });
+  return { ok: true };
 }
 
 // ── Zonas de activos fijos ───────────────────────────────────────────
@@ -325,6 +378,9 @@ module.exports = {
   obtener,
   crear,
   actualizar,
+  obtenerPerfil,
+  actualizarPerfil,
+  cambiarContrasena,
   obtenerZonas,
   asignarZonas,
   obtenerPermisos,

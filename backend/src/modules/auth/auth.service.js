@@ -49,6 +49,9 @@ function mapUsuario(u) {
     srs_rol_id: u.rolId,
     srs_establecimiento_id: u.establecimientoId,
     srs_estado: u.estado,
+    srs_telefono: u.telefono ?? null,
+    srs_cargo: u.cargo ?? null,
+    srs_biografia: u.biografia ?? null,
     srs_tiene_foto: Boolean(u.foto),
     srs_foto_version: u.foto ? u.foto.actualizadoEn.getTime() : null,
   };

@@ -25,7 +25,8 @@ const ROL_ADMIN = 'admin';
 
 const FORM_VACIO = {
   srs_nombre: '', srs_apellido: '', srs_email: '', srs_usuario: '',
-  srs_contrasena: '', srs_rol_id: 0, srs_estado: 'activo'
+  srs_contrasena: '', srs_rol_id: 0, srs_estado: 'activo',
+  srs_cargo: '', srs_telefono: ''
 };
 
 @Component({
@@ -141,7 +142,8 @@ export class UsuariosPage implements OnInit {
     this.seleccionado = u;
     this.form = {
       srs_nombre: u.srs_nombre, srs_apellido: u.srs_apellido, srs_email: u.srs_email,
-      srs_usuario: u.srs_usuario, srs_contrasena: '', srs_rol_id: u.srs_rol_id, srs_estado: u.srs_estado
+      srs_usuario: u.srs_usuario, srs_contrasena: '', srs_rol_id: u.srs_rol_id, srs_estado: u.srs_estado,
+      srs_cargo: u.srs_cargo ?? '', srs_telefono: u.srs_telefono ?? ''
     };
     this.zonasSel = [...(u.srs_zonas_ids ?? [])];
     this.busquedaZona = '';

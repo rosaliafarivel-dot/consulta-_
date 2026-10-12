@@ -11,6 +11,10 @@ export interface Usuario {
   srs_establecimiento_id: number | null;
   srs_estado: 'activo' | 'inactivo';
   srs_creado_en: string;
+  /** Datos de perfil: los edita el propio usuario (el cargo lo asigna un administrador). */
+  srs_telefono?: string | null;
+  srs_cargo?: string | null;
+  srs_biografia?: string | null;
   srs_rol_nombre?: string | null;
   srs_rol_codigo?: string | null;
   /** ¿Tiene foto de perfil? Si no, se muestran las iniciales. */
@@ -50,6 +54,15 @@ export interface PermisosUsuario {
 export interface AccesosPropios {
   permitidos: number[];
   denegados: number[];
+}
+
+/** Lo que un usuario puede cambiar de sí mismo desde «Mi perfil». */
+export interface DatosPerfilPropio {
+  srs_nombre: string;
+  srs_apellido: string;
+  srs_email: string;
+  srs_telefono: string | null;
+  srs_biografia: string | null;
 }
 
 export interface FotoUsuarioEstado {

@@ -136,6 +136,8 @@
 
 .chip__datos {
   display: flex;
+  color: inherit;
+  text-decoration: none;
   flex-direction: column;
   line-height: var(--lh-tight);
   max-width: 180px;

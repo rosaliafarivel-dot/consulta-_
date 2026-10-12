@@ -47,6 +47,9 @@ model Usuario {
   establecimientoId Int?     @map("srs_establecimiento_id")
   estado            String   @default("activo") @map("srs_estado")
   creadoEn          DateTime @default(now()) @map("srs_creado_en")
+  telefono          String?  @map("srs_telefono")
+  cargo             String?  @map("srs_cargo")
+  biografia         String?  @map("srs_biografia")
 
   rol Rol @relation(fields: [rolId], references: [id])
 
@@ -226,20 +229,31 @@ model Medico {
 }
 
 model Enfermera {
-  id                  Int    @id @default(autoincrement()) @map("enf_id")
-  ci                  String @map("enf_ci")
-  nombre              String @map("enf_nombre")
-  apellidoPaterno     String @map("enf_apellido_paterno")
-  apellidoMaterno     String @map("enf_apellido_materno")
-  registroProfesional String @map("enf_registro_profesional")
-  area                String @map("enf_area")
-  establecimientoId   Int    @map("enf_establecimiento_id")
-  telefono            String @map("enf_telefono")
-  email               String @map("enf_email")
-  usuarioId           Int?   @map("enf_usuario_id")
-  estado              String @default("activo") @map("enf_estado")
+  id                  Int       @id @default(autoincrement()) @map("enf_id")
+  ci                  String    @map("enf_ci")
+  nombre              String    @map("enf_nombre")
+  apellidoPaterno     String    @map("enf_apellido_paterno")
+  apellidoMaterno     String?   @map("enf_apellido_materno")
+  registroProfesional String?   @map("enf_registro_profesional")
+  area                String    @map("enf_area")
+  establecimientoId   Int       @map("enf_establecimiento_id")
+  telefono            String?   @map("enf_telefono")
+  email               String?   @map("enf_email")
+  usuarioId           Int?      @map("enf_usuario_id")
+  estado              String    @default("activo") @map("enf_estado")
+  categoria           String    @default("Lic.") @map("enf_categoria")
+  vinculo             String?   @map("enf_vinculo")
+  noSabados           Boolean   @default(false) @map("enf_no_sabados")
+  fechaIngreso        DateTime? @map("enf_fecha_ingreso") @db.Date
+  fechaBaja           DateTime? @map("enf_fecha_baja") @db.Date
 
   establecimiento Establecimiento @relation(fields: [establecimientoId], references: [id])
+  gruposSupervisados GrupoEnfermeria[]
+  puestos            PuestoEnfermeria[]
+  turnosRol          RolTurnoEnfermeria[] @relation("TurnoPersonal")
+  turnosReemplazados RolTurnoEnfermeria[] @relation("TurnoReemplazaA")
+  novedades          NovedadEnfermeria[]
+  rotaciones         RotacionEnfermeria[]
 
   @@map("enfermeras")
 }
@@ -3224,7 +3238,7 @@ model IinLote {
   fechaVencimiento DateTime? @map("lot_fecha_vencimiento") @db.Date
   cantidadInicial Int      @map("lot_cantidad_inicial")
   cantidadActual Int       @map("lot_cantidad_actual")
-  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 2)
+  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 6)
   importeTotal   Decimal   @default(0) @map("lot_importe_total") @db.Decimal(14, 2)
   creadoEn       DateTime  @default(now()) @map("lot_creado_en")
 
@@ -3453,7 +3467,7 @@ model IinReembolsoDetalle {
   productoId     Int      @map("rbd_producto_id")
   referencia     String   @map("rbd_referencia")
   cantidad       Int      @map("rbd_cantidad")
-  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 2)
+  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 6)
   creadoEn       DateTime @default(now()) @map("rbd_creado_en")
 
   reembolso IinReembolso @relation(fields: [reembolsoId], references: [id], onDelete: Cascade)
@@ -3631,4 +3645,190 @@ model UsuarioModulo {
 
   @@unique([usuarioId, moduloId], map: "usuarios_modulos_usuario_modulo_key")
   @@map("usuarios_modulos")
+}
+
+model ServicioEnfermeria {
+  id     Int     @id @default(autoincrement()) @map("ens_id")
+  codigo String  @unique @map("ens_codigo")
+  nombre String  @map("ens_nombre")
+  tipo   String  @default("internacion") @map("ens_tipo")
+  orden  Int     @default(0) @map("ens_orden")
+  activo Boolean @default(true) @map("ens_activo")
+
+  puestos   PuestoEnfermeria[]
+  turnos    RolTurnoEnfermeria[]
+  origenes  RotacionEnfermeria[] @relation("RotacionOrigenServicio")
+  destinos  RotacionEnfermeria[] @relation("RotacionDestinoServicio")
+
+  @@map("enfermeria_servicios")
+}
+
+model GrupoEnfermeria {
+  id           Int       @id @default(autoincrement()) @map("eng_id")
+  codigo       String    @unique @map("eng_codigo")
+  nombre       String    @map("eng_nombre")
+  color        String    @default("#9e9e9e") @map("eng_color")
+  fechaAncla   DateTime? @map("eng_fecha_ancla") @db.Date
+  supervisorId Int?      @map("eng_supervisor_id")
+  activo       Boolean   @default(true) @map("eng_activo")
+
+  supervisor Enfermera?             @relation(fields: [supervisorId], references: [id])
+  puestos    PuestoEnfermeria[]
+  turnos     RolTurnoEnfermeria[]
+  origenes   RotacionEnfermeria[]   @relation("RotacionOrigenGrupo")
+  destinos   RotacionEnfermeria[]   @relation("RotacionDestinoGrupo")
+
+  @@map("enfermeria_grupos")
+}
+
+model TipoTurnoEnfermeria {
+  id          Int     @id @default(autoincrement()) @map("etu_id")
+  codigo      String  @unique @map("etu_codigo")
+  nombre      String  @map("etu_nombre")
+  horaIngreso String  @map("etu_hora_ingreso")
+  horaSalida  String  @map("etu_hora_salida")
+  horas       Int     @map("etu_horas")
+  activo      Boolean @default(true) @map("etu_activo")
+
+  puestos PuestoEnfermeria[]
+  turnos  RolTurnoEnfermeria[]
+
+  @@map("enfermeria_tipos_turno")
+}
+
+/// Puesto del rol: servicio + grupo + categoría. Con personalId nulo es un puesto FALTANTE.
+model PuestoEnfermeria {
+  id          Int       @id @default(autoincrement()) @map("eps_id")
+  servicioId  Int       @map("eps_servicio_id")
+  grupoId     Int?      @map("eps_grupo_id")
+  tipoTurnoId Int       @map("eps_tipo_turno_id")
+  patron      String    @default("grupo") @map("eps_patron")
+  categoria   String    @default("Lic.") @map("eps_categoria")
+  personalId  Int?      @map("eps_personal_id")
+  horaIngreso String?   @map("eps_hora_ingreso")
+  horaSalida  String?   @map("eps_hora_salida")
+  desde       DateTime  @default(now()) @map("eps_desde") @db.Date
+  hasta       DateTime? @map("eps_hasta") @db.Date
+  observacion String?   @map("eps_observacion")
+  fase        Int       @default(0) @map("eps_fase")
+
+  servicio  ServicioEnfermeria   @relation(fields: [servicioId], references: [id])
+  grupo     GrupoEnfermeria?     @relation(fields: [grupoId], references: [id])
+  tipoTurno TipoTurnoEnfermeria  @relation(fields: [tipoTurnoId], references: [id])
+  personal  Enfermera?           @relation(fields: [personalId], references: [id])
+
+  @@index([grupoId, servicioId], map: "enfermeria_puestos_grupo_servicio_idx")
+  @@index([personalId], map: "enfermeria_puestos_personal_idx")
+  @@map("enfermeria_puestos")
+}
+
+model RolMensualEnfermeria {
+  id           Int       @id @default(autoincrement()) @map("erm_id")
+  anio         Int       @map("erm_anio")
+  mes          Int       @map("erm_mes")
+  estado       String    @default("borrador") @map("erm_estado")
+  elaboradoPor Int?      @map("erm_elaborado_por")
+  aprobadoPor  String?   @map("erm_aprobado_por")
+  firmadoEn    DateTime? @map("erm_firmado_en")
+  creadoEn     DateTime  @default(now()) @map("erm_creado_en")
+
+  turnos RolTurnoEnfermeria[]
+
+  @@unique([anio, mes], map: "enfermeria_roles_mensuales_anio_mes_key")
+  @@map("enfermeria_roles_mensuales")
+}
+
+model RolTurnoEnfermeria {
+  id          Int      @id @default(autoincrement()) @map("ert_id")
+  rolId       Int      @map("ert_rol_id")
+  fecha       DateTime @map("ert_fecha") @db.Date
+  personalId  Int?     @map("ert_personal_id")
+  reemplazaAId Int?    @map("ert_reemplaza_a_id")
+  servicioId  Int      @map("ert_servicio_id")
+  grupoId     Int?     @map("ert_grupo_id")
+  tipoTurnoId Int      @map("ert_tipo_turno_id")
+  categoria   String   @default("Lic.") @map("ert_categoria")
+  estado      String   @default("cubierto") @map("ert_estado")
+  observacion String?  @map("ert_observacion")
+
+  rol        RolMensualEnfermeria @relation(fields: [rolId], references: [id], onDelete: Cascade)
+  personal   Enfermera?           @relation("TurnoPersonal", fields: [personalId], references: [id])
+  reemplazaA Enfermera?           @relation("TurnoReemplazaA", fields: [reemplazaAId], references: [id])
+  servicio   ServicioEnfermeria   @relation(fields: [servicioId], references: [id])
+  grupo      GrupoEnfermeria?     @relation(fields: [grupoId], references: [id])
+  tipoTurno  TipoTurnoEnfermeria  @relation(fields: [tipoTurnoId], references: [id])
+  permutasA  PermutaEnfermeria[]  @relation("PermutaTurnoA")
+  permutasB  PermutaEnfermeria[]  @relation("PermutaTurnoB")
+
+  @@unique([personalId, fecha], map: "enfermeria_rol_turnos_personal_fecha_key")
+  @@index([rolId, fecha], map: "enfermeria_rol_turnos_rol_fecha_idx")
+  @@index([servicioId, fecha], map: "enfermeria_rol_turnos_servicio_fecha_idx")
+  @@map("enfermeria_rol_turnos")
+}
+
+model NovedadEnfermeria {
+  id          Int      @id @default(autoincrement()) @map("eno_id")
+  personalId  Int      @map("eno_personal_id")
+  tipo        String   @map("eno_tipo")
+  desde       DateTime @map("eno_desde") @db.Date
+  hasta       DateTime @map("eno_hasta") @db.Date
+  observacion String?  @map("eno_observacion")
+  usuarioId   Int?     @map("eno_usuario_id")
+  creadoEn    DateTime @default(now()) @map("eno_creado_en")
+
+  personal Enfermera @relation(fields: [personalId], references: [id], onDelete: Cascade)
+
+  @@index([personalId, desde, hasta], map: "enfermeria_novedades_personal_fechas_idx")
+  @@map("enfermeria_novedades")
+}
+
+model RotacionEnfermeria {
+  id                Int      @id @default(autoincrement()) @map("erot_id")
+  personalId        Int      @map("erot_personal_id")
+  tipo              String   @map("erot_tipo")
+  fecha             DateTime @map("erot_fecha") @db.Date
+  origenServicioId  Int?     @map("erot_origen_servicio_id")
+  origenGrupoId     Int?     @map("erot_origen_grupo_id")
+  destinoServicioId Int?     @map("erot_destino_servicio_id")
+  destinoGrupoId    Int?     @map("erot_destino_grupo_id")
+  motivo            String?  @map("erot_motivo")
+  usuarioId         Int?     @map("erot_usuario_id")
+  creadoEn          DateTime @default(now()) @map("erot_creado_en")
+
+  personal        Enfermera           @relation(fields: [personalId], references: [id], onDelete: Cascade)
+  origenServicio  ServicioEnfermeria? @relation("RotacionOrigenServicio", fields: [origenServicioId], references: [id])
+  destinoServicio ServicioEnfermeria? @relation("RotacionDestinoServicio", fields: [destinoServicioId], references: [id])
+  origenGrupo     GrupoEnfermeria?    @relation("RotacionOrigenGrupo", fields: [origenGrupoId], references: [id])
+  destinoGrupo    GrupoEnfermeria?    @relation("RotacionDestinoGrupo", fields: [destinoGrupoId], references: [id])
+
+  @@index([personalId, fecha], map: "enfermeria_rotaciones_personal_fecha_idx")
+  @@index([fecha], map: "enfermeria_rotaciones_fecha_idx")
+  @@map("enfermeria_rotaciones")
+}
+
+model PermutaEnfermeria {
+  id            Int       @id @default(autoincrement()) @map("ept_id")
+  turnoAId      Int       @map("ept_turno_a_id")
+  turnoBId      Int       @map("ept_turno_b_id")
+  personalAId   Int       @map("ept_personal_a_id")
+  personalBId   Int       @map("ept_personal_b_id")
+  personalA     String    @map("ept_personal_a")
+  personalB     String    @map("ept_personal_b")
+  fechaA        DateTime  @map("ept_fecha_a") @db.Date
+  fechaB        DateTime  @map("ept_fecha_b") @db.Date
+  servicioA     String    @map("ept_servicio_a")
+  servicioB     String    @map("ept_servicio_b")
+  estado        String    @default("pendiente") @map("ept_estado")
+  motivo        String?   @map("ept_motivo")
+  respuesta     String?   @map("ept_respuesta")
+  solicitadoPor Int?      @map("ept_solicitado_por")
+  resueltoPor   Int?      @map("ept_resuelto_por")
+  resueltoEn    DateTime? @map("ept_resuelto_en")
+  creadoEn      DateTime  @default(now()) @map("ept_creado_en")
+
+  turnoA RolTurnoEnfermeria @relation("PermutaTurnoA", fields: [turnoAId], references: [id], onDelete: Cascade)
+  turnoB RolTurnoEnfermeria @relation("PermutaTurnoB", fields: [turnoBId], references: [id], onDelete: Cascade)
+
+  @@index([estado, creadoEn], map: "enfermeria_permutas_estado_idx")
+  @@map("enfermeria_permutas")
 }

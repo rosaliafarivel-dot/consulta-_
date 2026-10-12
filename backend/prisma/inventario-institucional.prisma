@@ -140,7 +140,7 @@ model IinReembolsoDetalle {
   productoId     Int      @map("rbd_producto_id")
   referencia     String   @map("rbd_referencia") // paciente y/o número de factura
   cantidad       Int      @map("rbd_cantidad")
-  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 2)
+  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 6)
   creadoEn       DateTime @default(now()) @map("rbd_creado_en")
 
   reembolso IinReembolso @relation(fields: [reembolsoId], references: [id], onDelete: Cascade)
@@ -162,7 +162,7 @@ model IinLote {
   fechaVencimiento DateTime? @map("lot_fecha_vencimiento") @db.Date
   cantidadInicial Int      @map("lot_cantidad_inicial")
   cantidadActual Int       @map("lot_cantidad_actual")
-  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 2)
+  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 6)
   importeTotal   Decimal   @default(0) @map("lot_importe_total") @db.Decimal(14, 2)
   creadoEn       DateTime  @default(now()) @map("lot_creado_en")
 

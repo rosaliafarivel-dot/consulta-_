@@ -1,0 +1,59 @@
+.perfil {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-5);
+}
+
+.oculto { display: none; }
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-tertiary) 100%);
+  color: #fff;
+
+  &__foto { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+  &__acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); ion-button { --color: #fff; --border-color: rgba(255,255,255,.6); } }
+  &__datos h1 { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-bold); }
+  &__usuario { margin: var(--space-1) 0 var(--space-3); opacity: .8; }
+  &__etiquetas { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+.tarjeta {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card, var(--ion-card-background, #fff));
+  border: 1px solid var(--border-subtle, rgba(0,0,0,.08));
+
+  h2 { margin: 0 0 var(--space-3); font-size: var(--fs-h5); font-weight: var(--fw-semibold); }
+  &--ancha { grid-column: 1 / -1; }
+}
+
+.acciones { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+.aviso { color: var(--ion-color-danger); font-size: var(--fs-caption); margin: var(--space-2) var(--space-4) 0; }
+.ayuda { color: var(--text-tertiary); font-size: var(--fs-body-sm); margin: 0 0 var(--space-3); }
+
+.modulos { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.modulo {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle, rgba(0,0,0,.05));
+  font-size: var(--fs-body-sm);
+}
+
+@media (max-width: 768px) {
+  .perfil { padding: var(--space-3); }
+  .cabecera { flex-direction: column; text-align: center; &__etiquetas { justify-content: center; } }
+  .rejilla { grid-template-columns: 1fr; }
+}

@@ -53,7 +53,7 @@ async function crear(usuarioId, body, alcance) {
     const referencia = texto(it.referencia, 255);
     if (!Number.isFinite(precio) || precio < 0 || precio > 100000000) throw error(400, 'datos_invalidos', `Ítem ${i + 1}: precio unitario inválido.`);
     if (!referencia) throw error(400, 'datos_invalidos', `Ítem ${i + 1}: indica paciente o número de factura.`);
-    return { productoId, cantidad, precioUnitario: u.redondear(precio), referencia };
+    return { productoId, cantidad, precioUnitario: u.redondear(precio, 6), referencia };
   });
   const productos = await prisma.iinProducto.findMany({ where: { id: { in: [...new Set(normalizados.map((x) => x.productoId))] }, activo: true }, select: { id: true } });
   const ids = new Set(productos.map((p) => p.id));

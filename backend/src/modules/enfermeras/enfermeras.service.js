@@ -38,6 +38,11 @@ function datosDesdeEntrada(d, parcial = false) {
   if (d.enf_email !== undefined) set('email', d.enf_email);
   if (d.enf_usuario_id !== undefined) set('usuarioId', d.enf_usuario_id || null);
   if (d.enf_estado !== undefined) set('estado', d.enf_estado);
+  if (d.enf_categoria !== undefined) set('categoria', d.enf_categoria);
+  if (d.enf_vinculo !== undefined) set('vinculo', d.enf_vinculo || null);
+  if (d.enf_no_sabados !== undefined) set('noSabados', !!d.enf_no_sabados);
+  if (d.enf_fecha_ingreso !== undefined) set('fechaIngreso', d.enf_fecha_ingreso ? new Date(`${String(d.enf_fecha_ingreso).slice(0, 10)}T00:00:00Z`) : null);
+  if (d.enf_fecha_baja !== undefined) set('fechaBaja', d.enf_fecha_baja ? new Date(`${String(d.enf_fecha_baja).slice(0, 10)}T00:00:00Z`) : null);
   if (!parcial) {
     data.establecimientoId = data.establecimientoId ?? 1;
     data.estado = data.estado ?? 'activo';
@@ -51,14 +56,19 @@ function mapEnfermera(e) {
     enf_ci: e.ci,
     enf_nombre: e.nombre,
     enf_apellido_paterno: e.apellidoPaterno,
-    enf_apellido_materno: e.apellidoMaterno,
-    enf_registro_profesional: e.registroProfesional,
+    enf_apellido_materno: e.apellidoMaterno ?? '',
+    enf_registro_profesional: e.registroProfesional ?? '',
     enf_area: e.area,
     enf_establecimiento_id: e.establecimientoId,
-    enf_telefono: e.telefono,
-    enf_email: e.email,
+    enf_telefono: e.telefono ?? '',
+    enf_email: e.email ?? '',
     enf_usuario_id: e.usuarioId ?? 0,
     enf_estado: e.estado,
+    enf_categoria: e.categoria,
+    enf_vinculo: e.vinculo ?? '',
+    enf_no_sabados: e.noSabados,
+    enf_fecha_ingreso: e.fechaIngreso ? e.fechaIngreso.toISOString().slice(0, 10) : null,
+    enf_fecha_baja: e.fechaBaja ? e.fechaBaja.toISOString().slice(0, 10) : null,
   };
 }
 

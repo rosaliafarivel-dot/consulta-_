@@ -74,7 +74,7 @@ async function calcular(ym, almacen) {
     loteVirtualReembolso.set(id, r);
     productoDeLote.set(id, r.productoId);
     if (!lotesPorProducto.has(r.productoId)) lotesPorProducto.set(r.productoId, []);
-    lotesPorProducto.get(r.productoId).push({ id, fecha: iso(r.reembolso.fecha), tipo: 'transferencia', cantidad: r.cantidad,
+    lotesPorProducto.get(r.productoId).push({ id, fecha: iso(r.reembolso.fecha), tipo: 'transferencia', virtual: true, cantidad: r.cantidad,
       importe: r.cantidad * num(r.precioUnitario), precio: num(r.precioUnitario) });
   }
   const salidasPorProducto = new Map();
@@ -98,7 +98,7 @@ async function calcular(ym, almacen) {
   }
   for (const [loteId, r] of loteVirtualReembolso) {
     if (!salidasPorProducto.has(r.productoId)) salidasPorProducto.set(r.productoId, []);
-    salidasPorProducto.get(r.productoId).push({ loteId, fecha: iso(r.reembolso.fecha), cantidad: r.cantidad });
+    salidasPorProducto.get(r.productoId).push({ loteId, fecha: iso(r.reembolso.fecha), virtual: true, cantidad: r.cantidad });
   }
 
   const detalles = productos.map((p) => ({

@@ -35,7 +35,7 @@ export class PdfInventarioInstitucionalService {
     y = this.parrafo(doc, y + 4, 'DETALLE POR PACIENTE / FACTURA', true);
     y = this.tabla(doc, y + 2, [
       { t: 'Paciente / factura', w: 48 }, { t: 'Medicamento', w: 68 }, { t: 'Cant.', w: 14, a: 'r' }, { t: 'P. unit. (Bs)', w: 25, a: 'r' }, { t: 'Subtotal (Bs)', w: 29, a: 'r' }
-    ], d.detalles.map(x => [x.referencia, x.producto, this.n0(x.cantidad), this.n2(x.precio_unitario), this.n2(x.importe)]), { tam: 7.5, total: ['TOTAL (Bs)', this.n2(d.total)] });
+    ], d.detalles.map(x => [x.referencia, x.producto, this.n0(x.cantidad), this.n4(x.precio_unitario), this.n2(x.importe)]), { tam: 7.5, total: ['TOTAL (Bs)', this.n2(d.total)] });
     y = this.parrafo(doc, y + 4, `Total literal: ${d.total_literal}`, true);
     y = this.parrafo(doc, y + 2, `Observaciones: ${d.observacion || 'Sin observaciones.'}`);
     this.firmas(doc, y, [[`Responsable: ${d.responsable}`], ['Farmacia / Almacenes'], ['Auditoría / Contabilidad']]);
@@ -58,7 +58,7 @@ export class PdfInventarioInstitucionalService {
       { t: 'Lote', w: 20 }, { t: 'Vencim.', w: 19 }, { t: 'Cant.', w: 11, a: 'r' }, { t: 'P. unit. (Bs)', w: 17, a: 'r' }, { t: 'Importe (Bs)', w: 20, a: 'r' }
     ];
     y = this.tabla(doc, y, cols, d.items.map(i => [i.partida || '—', i.codigo, i.descripcion, `${i.forma || ''} / ${i.unidad}`, i.lote,
-      i.vencimiento ? this.fecha(i.vencimiento) : 'No aplica', this.n0(i.cantidad), this.n2(i.precio_unitario), this.n2(i.importe)]),
+      i.vencimiento ? this.fecha(i.vencimiento) : 'No aplica', this.n0(i.cantidad), this.n4(i.precio_unitario), this.n2(i.importe)]),
       { tam: 7, total: ['TOTAL (Bs)', this.n2(d.total)] });
     y = this.parrafo(doc, y + 4, `Total literal: ${d.total_literal}`, true);
     y = this.parrafo(doc, y + 1, `Observaciones: ${d.observacion || 'Sin observaciones.'}`);
@@ -79,7 +79,7 @@ export class PdfInventarioInstitucionalService {
       { t: 'Cant.', w: 12, a: 'r' }, { t: 'P. unit. (Bs)', w: 18, a: 'r' }, { t: 'P. total (Bs)', w: 21, a: 'r' }
     ];
     y = this.tabla(doc, y, cols, d.items.map(i => [i.partida || '—', i.codigo, i.descripcion, i.lote, i.vencimiento ? this.fecha(i.vencimiento) : '—',
-      this.n0(i.cantidad), this.n2(i.precio_unitario), this.n2(i.importe)]), { tam: 7, total: ['TOTAL (Bs)', this.n2(d.total)] });
+      this.n0(i.cantidad), this.n4(i.precio_unitario), this.n2(i.importe)]), { tam: 7, total: ['TOTAL (Bs)', this.n2(d.total)] });
     y = this.parrafo(doc, y + 4, `Total literal: ${d.total_literal}`, true);
     y = this.parrafo(doc, y + 1, `Observaciones: ${d.observaciones || 'Sin observaciones.'}`);
     if (d.estado === 'ANULADA') y = this.parrafo(doc, y + 1, 'NOTA ANULADA', true);
@@ -97,7 +97,7 @@ export class PdfInventarioInstitucionalService {
       { t: 'Cant.', w: 12, a: 'r' }, { t: 'P. unit. (Bs)', w: 18, a: 'r' }, { t: 'P. total (Bs)', w: 21, a: 'r' }
     ];
     y = this.tabla(doc, y, cols, d.items.map(i => [i.partida || '—', i.codigo, i.descripcion, i.lote, i.vencimiento ? this.fecha(i.vencimiento) : '—',
-      this.n0(i.cantidad), this.n2(i.precio_unitario), this.n2(i.importe)]), { tam: 7, total: ['TOTAL (Bs)', this.n2(d.total)] });
+      this.n0(i.cantidad), this.n4(i.precio_unitario), this.n2(i.importe)]), { tam: 7, total: ['TOTAL (Bs)', this.n2(d.total)] });
     y = this.parrafo(doc, y + 4, `Total literal: ${d.total_literal}`, true);
     y = this.parrafo(doc, y + 1, `Observaciones: ${d.observaciones || 'Sin observaciones.'}`);
     if (d.estado === 'ANULADA') y = this.parrafo(doc, y + 1, `TRANSFERENCIA ANULADA${d.motivo_anulacion ? `: ${d.motivo_anulacion}` : ''}`, true);
@@ -130,7 +130,7 @@ export class PdfInventarioInstitucionalService {
     ];
     const y = await this.cabeceraSimple(doc, 'KARDEX DE MOVIMIENTOS', filtros);
     this.tabla(doc, y, cols, filas.map(f => [f.fecha ? this.fecha(f.fecha) : '—', f.tipo, f.referencia, f.codigo, f.producto, f.procedencia || '—', f.lote,
-      this.n0(f.cantidad), this.n2(f.precio_unitario), this.n2(f.total)]), { tam: 7 });
+      this.n0(f.cantidad), this.n4(f.precio_unitario), this.n2(f.total)]), { tam: 7 });
     this.pie(doc);
     doc.save(`kardex-${this.hoy()}.pdf`);
   }
@@ -301,5 +301,6 @@ export class PdfInventarioInstitucionalService {
   private fecha(iso: string): string { const [y, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}/${y}`; }
   private hoy(): string { return new Date().toISOString().slice(0, 10); }
   private n0(n: number): string { return (Number(n) || 0).toLocaleString('es-BO', { maximumFractionDigits: 3 }); }
+  private n4(n: number): string { return (Number(n) || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 4 }); }
   private n2(n: number): string { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 }

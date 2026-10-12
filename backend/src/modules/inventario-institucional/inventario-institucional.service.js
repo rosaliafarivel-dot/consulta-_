@@ -223,7 +223,7 @@ async function crearIngreso(usuarioId, rolCodigo, b, alcance) {
     const precio = Number(it.precio_unitario);
     if (!Number.isFinite(precio) || precio < 0) throw invalido(`Ítem ${n}: el precio unitario no es válido`);
     const venc = it.lote?.fecha_vencimiento ? fechaIso(it.lote.fecha_vencimiento, `Ítem ${n}: la fecha de vencimiento`) : null;
-    return { productoId: entero(it.producto_id, `Ítem ${n}: producto`), codigoLote, venc, cantidad: entero(it.cantidad, `Ítem ${n}: cantidad`), precio: u.redondear(precio) };
+    return { productoId: entero(it.producto_id, `Ítem ${n}: producto`), codigoLote, venc, cantidad: entero(it.cantidad, `Ítem ${n}: cantidad`), precio: u.redondear(precio, 6) };
   });
 
   return prisma.$transaction(async (tx) => {
