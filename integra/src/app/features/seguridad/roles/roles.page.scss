@@ -1,0 +1,187 @@
+// ─── Shared ───────────────────────────────────────────────────────────
+.item-rol {
+  --padding-start: var(--space-4);
+  --inner-padding-end: var(--space-4);
+
+  ion-label {
+    h2 { font-size: var(--fs-body); }
+    p { font-size: var(--fs-body-sm); }
+    .rol-desc { color: var(--text-tertiary); font-size: var(--fs-caption); }
+  }
+}
+
+// ─── Mobile: list items ───────────────────────────────────────────────
+.lista-roles-desktop {
+  display: none;
+}
+
+// ─── Detail header ────────────────────────────────────────────────────
+.detalle-header {
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-tertiary) 100%);
+  padding: var(--space-6) var(--space-5);
+
+  .detalle-header-interior {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+
+    .detalle-icono-fondo {
+      width: 64px; height: 64px; border-radius: var(--radius-lg);
+      background: rgba(255,255,255,.2);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      ion-icon { font-size: 36px; color: #fff; }
+    }
+
+    .detalle-info {
+      h2 {
+        font-size: var(--fs-h4);
+        font-weight: var(--fw-bold);
+        color: #fff;
+        margin: 0 0 var(--space-1);
+      }
+      p {
+        font-size: var(--fs-body-sm);
+        color: rgba(255,255,255,.7);
+        margin: 0 0 var(--space-2);
+      }
+      ion-badge {
+        font-size: var(--fs-caption);
+        --background: rgba(255,255,255,.18);
+        --color: #fff;
+        --border-radius: var(--radius-pill);
+        padding: var(--space-1) var(--space-3);
+        font-weight: var(--fw-semibold);
+      }
+    }
+  }
+}
+
+// ─── Form ─────────────────────────────────────────────────────────────
+.form-contenido {
+  max-width: 600px;
+}
+
+// ─── Desktop: table ───────────────────────────────────────────────────
+@media (min-width: 1024px) {
+  .lista-roles-mobile {
+    display: none;
+  }
+
+  .lista-roles-desktop {
+    display: block;
+  }
+
+  .tabla-roles-wrapper {
+    margin: var(--space-4);
+    background: var(--surface-raised);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elevation-1);
+    overflow: hidden;
+  }
+
+  .tabla-roles {
+    width: 100%;
+    border-collapse: collapse;
+
+    th {
+      background: var(--surface-sunken);
+      color: var(--text-secondary);
+      font-size: var(--fs-caption);
+      font-weight: var(--fw-bold);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      padding: var(--space-3) var(--space-4);
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background var(--motion-fast) var(--ease-standard);
+      &:hover { background: var(--surface-sunken); }
+      &:last-child td { border-bottom: none; }
+    }
+
+    .col-rol-nombre {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      font-weight: var(--fw-semibold);
+      color: var(--text-primary);
+      font-size: var(--fs-body);
+
+      ion-icon { font-size: 22px; flex-shrink: 0; color: var(--brand-primary); }
+    }
+
+    .col-codigo {
+      font-size: var(--fs-body-sm);
+      color: var(--text-secondary);
+      font-family: monospace;
+    }
+
+    .col-descripcion {
+      font-size: var(--fs-body-sm);
+      color: var(--text-tertiary);
+      max-width: 300px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .col-estado {
+      ion-badge {
+        font-size: var(--fs-caption);
+        font-weight: var(--fw-semibold);
+        --border-radius: var(--radius-pill);
+        padding: var(--space-1) var(--space-3);
+      }
+    }
+
+    .col-accion {
+      width: 40px;
+
+      .fila-flecha {
+        font-size: 18px;
+        color: var(--text-tertiary);
+        opacity: .4;
+        transition: opacity var(--motion-fast) var(--ease-standard);
+      }
+    }
+
+    tbody tr:hover .fila-flecha {
+      opacity: .8;
+    }
+  }
+
+  // Desktop: detail form wider
+  .detalle-header {
+    padding: var(--space-8) var(--space-6);
+
+    .detalle-header-interior {
+      gap: var(--space-5);
+
+      .detalle-icono-fondo {
+        width: 80px; height: 80px;
+        ion-icon { font-size: 44px; }
+      }
+
+      .detalle-info {
+        h2 { font-size: var(--fs-h2); }
+        p { font-size: var(--fs-body); }
+      }
+    }
+  }
+
+  .form-contenido {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: var(--space-4);
+  }
+}

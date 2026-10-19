@@ -1,0 +1,222 @@
+<!-- LISTADO -->
+<ng-container *ngIf="vista==='listado'">
+  <ion-content>
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Equipamiento UTI</h1>
+        <p class="page-subtitulo">{{ filtrados.length }} de {{ equipos.length }} equipo(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo equipo
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="resumen-barra" *ngIf="!cargando">
+      <div class="resumen-item"><span class="resumen-valor success">{{ operativos() }}</span><span class="resumen-label">Operativos</span></div>
+      <div class="resumen-item"><span class="resumen-valor warning">{{ enUso() }}</span><span class="resumen-label">En uso</span></div>
+      <div class="resumen-item"><span class="resumen-valor">{{ filtrados.length }}</span><span class="resumen-label">Mostrando</span></div>
+    </div>
+
+    <ion-searchbar *ngIf="!cargando" placeholder="Buscar equipo, tipo, marca..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+    <div *ngIf="terminoBusqueda.length > 0 && terminoBusqueda.length < 4" class="hint-busqueda">
+      <ion-icon name="information-circle-outline"></ion-icon> Ingrese al menos 4 caracteres para filtrar
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando equipos...</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+      <ion-icon name="hardware-chip-outline"></ion-icon><p>No se encontraron equipos</p>
+    </div>
+
+    <ion-list class="lista-cards" *ngIf="!cargando && filtrados.length>0">
+      <ion-item *ngFor="let e of filtrados" button (click)="verDetalle(e)">
+        <ion-icon slot="start" name="hardware-chip-outline" [color]="colorEstado(e.estado)"></ion-icon>
+        <ion-label>
+          <h2>{{ e.nombre }}</h2>
+          <p>{{ e.marca }}</p>
+          <p>{{ e.tipo }}<span *ngIf="e.cama"> · Cama: {{ e.cama }}</span></p>
+        </ion-label>
+        <span slot="end" class="estado-badge" [ngClass]="'estado-' + colorEstado(e.estado)">{{ etiquetaEstado(e.estado) }}</span>
+      </ion-item>
+    </ion-list>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  </ion-content>
+</ng-container>
+
+<!-- DETALLE -->
+<ng-container *ngIf="vista==='detalle' && seleccionado">
+  <ion-content class="ion-padding">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+
+    <div class="exito-editar" *ngIf="guardadoEditar"><ion-icon name="checkmark-circle"></ion-icon> Cambios guardados</div>
+
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="hardware-chip-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ seleccionado.nombre }}</h2>
+        <p>{{ etiquetaEstado(seleccionado.estado) }}</p>
+      </div>
+    </div>
+
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Datos del equipo</h3>
+      <ion-list>
+        <ion-item lines="full"><ion-label>Marca / Modelo</ion-label><ion-note slot="end">{{ seleccionado.marca }}</ion-note></ion-item>
+        <ion-item lines="full"><ion-label>Tipo</ion-label><ion-note slot="end">{{ seleccionado.tipo }}</ion-note></ion-item>
+        <ion-item lines="full"><ion-label>Cama asignada</ion-label><ion-note slot="end">{{ seleccionado.cama ?? 'Sin asignación' }}</ion-note></ion-item>
+        <ion-item lines="full"><ion-label>Cantidad</ion-label><ion-note slot="end">{{ seleccionado.cantidad }}</ion-note></ion-item>
+        <ion-item lines="none"><ion-label>N.º de Serie</ion-label><ion-note slot="end">{{ seleccionado.numeroSerie }}</ion-note></ion-item>
+      </ion-list>
+    </div>
+
+    <div class="botones-accion" *ngIf="!confirmandoEliminar">
+      <ion-button expand="block" color="primary" (click)="abrirEditar()"><ion-icon slot="start" name="create-outline"></ion-icon>Editar</ion-button>
+      <ion-button expand="block" fill="outline" color="danger" (click)="confirmandoEliminar=true"><ion-icon slot="start" name="trash-outline"></ion-icon>Eliminar</ion-button>
+    </div>
+    <div class="confirmar-eliminar" *ngIf="confirmandoEliminar">
+      <p>¿Eliminar <b>{{ seleccionado.nombre }}</b>?</p>
+      <ion-button expand="block" color="danger" (click)="softDelete()">Sí, eliminar</ion-button>
+      <ion-button expand="block" fill="outline" (click)="confirmandoEliminar=false">Cancelar</ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- EDITAR -->
+<ng-container *ngIf="vista==='editar' && seleccionado">
+  <ion-content class="ion-padding">
+    <div class="back-link" (click)="cancelarEditar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="create-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Editar equipo</h2>
+        <p>{{ seleccionado.nombre }}</p>
+      </div>
+    </div>
+
+    <div class="detalle-seccion">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre *</ion-label>
+          <ion-input [(ngModel)]="formEditar.nombre" placeholder="Ej. Monitor multiparamétrico"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Tipo</ion-label>
+          <ion-select [(ngModel)]="formEditar.tipo">
+            <ion-select-option *ngFor="let t of tipos" [value]="t">{{ t }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Marca / Modelo *</ion-label>
+          <ion-input [(ngModel)]="formEditar.marca" placeholder="Ej. Philips IntelliVue"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cama asignada</ion-label>
+          <ion-select [(ngModel)]="formEditar.cama" placeholder="Sin asignación">
+            <ion-select-option [value]="null">Sin asignación</ion-select-option>
+            <ion-select-option *ngFor="let n of numeroCamas()" [value]="n">{{ n }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Estado</ion-label>
+          <ion-select [(ngModel)]="formEditar.estado">
+            <ion-select-option *ngFor="let e of estadosOp" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cantidad *</ion-label>
+          <ion-input [(ngModel)]="formEditar.cantidad" type="number" min="1"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">N.º de Serie *</ion-label>
+          <ion-input [(ngModel)]="formEditar.numeroSerie" placeholder="Ej. SN-2024-0417"></ion-input>
+        </ion-item>
+      </ion-list>
+    </div>
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" [disabled]="!formEditarValido() || guardando" (click)="guardarEditar()"><ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios</ion-button>
+      <ion-button expand="block" fill="outline" (click)="cancelarEditar()">Cancelar</ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- NUEVO -->
+<ng-container *ngIf="vista==='nuevo'">
+  <ion-content class="ion-padding">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="hardware-chip-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo equipo</h2>
+        <p>Registrar equipamiento de UTI</p>
+      </div>
+    </div>
+
+    <div class="exito-editar" *ngIf="guardado"><ion-icon name="checkmark-circle"></ion-icon> Equipo registrado correctamente</div>
+
+    <div class="detalle-seccion" *ngIf="!guardado">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre *</ion-label>
+          <ion-input [(ngModel)]="form.nombre" placeholder="Ej. Bomba de infusión"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Tipo</ion-label>
+          <ion-select [(ngModel)]="form.tipo">
+            <ion-select-option *ngFor="let t of tipos" [value]="t">{{ t }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Marca / Modelo *</ion-label>
+          <ion-input [(ngModel)]="form.marca" placeholder="Ej. B.Braun Infusomat"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cama asignada</ion-label>
+          <ion-select [(ngModel)]="form.cama" placeholder="Sin asignación">
+            <ion-select-option [value]="null">Sin asignación</ion-select-option>
+            <ion-select-option *ngFor="let n of numeroCamas()" [value]="n">{{ n }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Estado inicial</ion-label>
+          <ion-select [(ngModel)]="form.estado">
+            <ion-select-option *ngFor="let e of estadosOp" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cantidad *</ion-label>
+          <ion-input [(ngModel)]="form.cantidad" type="number" min="1"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">N.º de Serie *</ion-label>
+          <ion-input [(ngModel)]="form.numeroSerie" placeholder="Ej. SN-2024-0417"></ion-input>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="botones-accion" *ngIf="!guardado">
+      <ion-button expand="block" color="primary" [disabled]="!formValido() || guardando" (click)="guardarNuevo()"><ion-icon slot="start" name="save-outline"></ion-icon>Registrar equipo</ion-button>
+      <ion-button expand="block" fill="outline" (click)="volver()">Cancelar</ion-button>
+    </div>
+    <div class="botones-accion" *ngIf="guardado">
+      <ion-button expand="block" color="medium" (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar otro</ion-button>
+      <ion-button expand="block" fill="outline" (click)="volver()">Volver al listado</ion-button>
+    </div>
+  </ion-content>
+</ng-container>

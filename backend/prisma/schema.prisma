@@ -1,0 +1,1954 @@
+// Fase 0: fundaciones (auth, roles, módulos, permisos, menús)
+// Fase 1: catálogos base de solo lectura (establecimientos, especialidades,
+// consultorios, médicos, enfermeras, diagnósticos, medicamentos, almacenes,
+// empresas, asegurados, beneficiarios).
+// Las tablas de fases posteriores (reservas, farmacia con escritura,
+// internación/emergencias/quirúrgico/laboratorio/imagenología/uti, etc.)
+// se añaden en fases siguientes de la reingeniería.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Rol {
+  id          Int     @id @default(autoincrement()) @map("rls_id")
+  nombre      String  @map("rls_nombre")
+  codigo      String  @unique @map("rls_codigo")
+  descripcion String? @map("rls_descripcion")
+  estado      String  @default("activo") @map("rls_estado")
+
+  usuarios    Usuario[]
+  moduloRoles ModuloRol[]
+
+  @@map("roles")
+}
+
+model Usuario {
+  id                Int      @id @default(autoincrement()) @map("srs_id")
+  nombre            String   @map("srs_nombre")
+  apellido          String   @map("srs_apellido")
+  email             String   @unique @map("srs_email")
+  usuario           String   @unique @map("srs_usuario")
+  passwordHash      String   @map("srs_password_hash")
+  rolId             Int      @map("srs_rol_id")
+  establecimientoId Int?     @map("srs_establecimiento_id")
+  estado            String   @default("activo") @map("srs_estado")
+  creadoEn          DateTime @default(now()) @map("srs_creado_en")
+
+  rol Rol @relation(fields: [rolId], references: [id])
+
+  @@map("usuarios")
+}
+
+model Modulo {
+  id          Int     @id @default(autoincrement()) @map("mdl_id")
+  nombre      String  @map("mdl_nombre")
+  descripcion String? @map("mdl_descripcion")
+  icono       String? @map("mdl_icono")
+  ruta        String  @map("mdl_ruta")
+  orden       Int     @default(0) @map("mdl_orden")
+  color       String? @map("mdl_color")
+  grupo       String? @map("mdl_grupo")
+  activo      Boolean @default(true) @map("mdl_activo")
+
+  menus       ItemMenu[]
+  moduloRoles ModuloRol[]
+
+  @@map("modulos")
+}
+
+// Reemplaza el array embebido mdl_roles del JSON original por una tabla puente real.
+model ModuloRol {
+  moduloId Int @map("mdl_id")
+  rolId    Int @map("rls_id")
+
+  modulo Modulo @relation(fields: [moduloId], references: [id], onDelete: Cascade)
+  rol    Rol    @relation(fields: [rolId], references: [id], onDelete: Cascade)
+
+  @@id([moduloId, rolId])
+  @@map("modulo_rol")
+}
+
+model ItemMenu {
+  id       Int     @id @default(autoincrement()) @map("mns_id")
+  moduloId Int     @map("mns_modulo_id")
+  nombre   String  @map("mns_nombre")
+  icono    String? @map("mns_icono")
+  ruta     String  @map("mns_ruta")
+  padreId  Int?    @map("mns_padre_id")
+  orden    Int     @default(0) @map("mns_orden")
+  activo   Boolean @default(true) @map("mns_activo")
+  grupo    String? @map("mns_grupo")
+
+  modulo Modulo @relation(fields: [moduloId], references: [id], onDelete: Cascade)
+
+  @@map("menus")
+}
+
+// ── Fase 1: catálogos base ─────────────────────────────────────────
+
+model Establecimiento {
+  id             Int    @id @default(autoincrement()) @map("stb_id")
+  nombre         String @map("stb_nombre")
+  tipo           String @map("stb_tipo")
+  departamento   String @map("stb_departamento")
+  ciudad         String @map("stb_ciudad")
+  direccion      String @map("stb_direccion")
+  telefono       String @map("stb_telefono")
+  nivel          String @map("stb_nivel")
+  enteGestor     String @map("stb_ente_gestor")
+  estado         String @default("activo") @map("stb_estado")
+  adminUsuarioId Int?   @map("stb_admin_usuario_id")
+
+  consultorios       Consultorio[]
+  medicos            Medico[]
+  enfermeras         Enfermera[]
+  reservas           Reserva[]
+  ambulancias        Ambulancia[]
+  personalAmbulancia PersonalAmbulancia[]
+  casosSociales      CasoSocial[]
+  planificaciones    PlanificacionMedica[]
+
+  @@map("establecimientos")
+}
+
+model Especialidad {
+  id                 Int     @id @default(autoincrement()) @map("spc_id")
+  nombre             String  @map("spc_nombre")
+  /// Identificador de negocio estable. El frontend lo usa para decidir si una
+  /// especialidad necesita un formulario propio (p. ej. ODO → odontograma), en
+  /// vez de depender del id autoincremental o del nombre.
+  codigo             String? @unique @map("spc_codigo")
+  descripcion        String  @map("spc_descripcion")
+  duracionConsulta   Int     @map("spc_duracion_consulta")
+  fichasVirtuales    Int     @map("spc_fichas_virtuales")
+  fichasPresenciales Int     @map("spc_fichas_presenciales")
+  activa             Boolean @default(true) @map("spc_activa")
+
+  consultorios    Consultorio[]
+  medicos         Medico[]
+  reservas        Reserva[]
+  interconsultas  Interconsulta[]
+  planificaciones PlanificacionMedica[]
+
+  @@map("especialidades")
+}
+
+model Consultorio {
+  id                Int     @id @default(autoincrement()) @map("cns_id")
+  nombre            String  @map("cns_nombre")
+  establecimientoId Int     @map("cns_establecimiento_id")
+  especialidadId    Int     @map("cns_especialidad_id")
+  piso              Int     @map("cns_piso")
+  numero            String  @map("cns_numero")
+  activo            Boolean @default(true) @map("cns_activo")
+
+  establecimiento Establecimiento       @relation(fields: [establecimientoId], references: [id])
+  especialidad    Especialidad          @relation(fields: [especialidadId], references: [id])
+  reservas        Reserva[]
+  planificaciones PlanificacionMedica[]
+
+  @@map("consultorios")
+}
+
+model Medico {
+  id                  Int    @id @default(autoincrement()) @map("mdc_id")
+  ci                  String @map("mdc_ci")
+  nombre              String @map("mdc_nombre")
+  apellidoPaterno     String @map("mdc_apellido_paterno")
+  apellidoMaterno     String @map("mdc_apellido_materno")
+  registroProfesional String @map("mdc_registro_profesional")
+  especialidadId      Int    @map("mdc_especialidad_id")
+  establecimientoId   Int    @map("mdc_establecimiento_id")
+  telefono            String @map("mdc_telefono")
+  email               String @map("mdc_email")
+  usuarioId           Int?   @map("mdc_usuario_id")
+  estado              String @default("activo") @map("mdc_estado")
+  costoHora           Float? @map("mdc_costo_hora")
+
+  especialidad                  Especialidad                  @relation(fields: [especialidadId], references: [id])
+  establecimiento               Establecimiento               @relation(fields: [establecimientoId], references: [id])
+  reservas                      Reserva[]
+  ausencias                     Ausencia[]
+  interconsultas                Interconsulta[]
+  solicitudesLab                SolicitudLab[]
+  resultadosLab                 ResultadoLab[]
+  solicitudesImagen             SolicitudImagen[]
+  cirugias                      Cirugia[]
+  pacientesPostop               PacientePostop[]
+  consultasOdontologicas        ConsultaOdontologica[]
+  solicitudesTransfusion        SolicitudTransfusion[]
+  notificacionesEpidemiologicas NotificacionEpidemiologica[]
+  consentimientosProcedimiento  ConsentimientoProcedimiento[]
+  planificaciones               PlanificacionMedica[]
+
+  @@map("medicos")
+}
+
+model Enfermera {
+  id                  Int    @id @default(autoincrement()) @map("enf_id")
+  ci                  String @map("enf_ci")
+  nombre              String @map("enf_nombre")
+  apellidoPaterno     String @map("enf_apellido_paterno")
+  apellidoMaterno     String @map("enf_apellido_materno")
+  registroProfesional String @map("enf_registro_profesional")
+  area                String @map("enf_area")
+  establecimientoId   Int    @map("enf_establecimiento_id")
+  telefono            String @map("enf_telefono")
+  email               String @map("enf_email")
+  usuarioId           Int?   @map("enf_usuario_id")
+  estado              String @default("activo") @map("enf_estado")
+
+  establecimiento Establecimiento @relation(fields: [establecimientoId], references: [id])
+
+  @@map("enfermeras")
+}
+
+model Diagnostico {
+  id          Int     @id @default(autoincrement()) @map("dgn_id")
+  codigoCie10 String  @map("dgn_codigo_cie10")
+  nombre      String  @map("dgn_nombre")
+  categoria   String  @map("dgn_categoria")
+  activo      Boolean @default(true) @map("dgn_activo")
+
+  prescripciones Prescripcion[]
+
+  @@map("diagnosticos")
+}
+
+model Medicamento {
+  id                Int    @id @default(autoincrement()) @map("mdm_id")
+  codigo            String @unique @map("mdm_codigo")
+  nombreComercial   String @map("mdm_nombre_comercial")
+  principioActivo   String @map("mdm_principio_activo")
+  concentracion     String @map("mdm_concentracion")
+  formaFarmaceutica String @map("mdm_forma_farmaceutica")
+  viaAdministracion String @map("mdm_via_administracion")
+  grupoTerapeutico  String @map("mdm_grupo_terapeutico")
+  estado            String @default("activo") @map("mdm_estado")
+
+  itemsPrescripcion  ItemPrescripcion[]
+  inventarios        Inventario[]
+  reaccionesAdversas ReaccionAdversa[]
+  ingresosDetalle    IngresoDetalle[]
+  remisionesDetalle  RemisionDetalle[]
+
+  @@map("medicamentos")
+}
+
+model Almacen {
+  id        Int     @id @default(autoincrement()) @map("alm_id")
+  codigo    String  @unique @map("alm_codigo")
+  nombre    String  @map("alm_nombre")
+  ubicacion String  @map("alm_ubicacion")
+  tipo      String  @map("alm_tipo")
+  activo    Boolean @default(true) @map("alm_activo")
+
+  ingresosCabecera    IngresoCabecera[]
+  remisionesCabecera  RemisionCabecera[] @relation("RemisionAlmacenOrigen")
+  remisionesRecibidas RemisionCabecera[] @relation("RemisionFarmaciaDestino")
+
+  @@map("almacenes")
+}
+
+// ── Afiliación (normativa ASUSS / BDPA) ─────────────────────────────
+//
+// Persona, afiliación y relación familiar son dimensiones separadas, cada una
+// con su propio estado. Ver los enums al pie de este bloque.
+
+model Empresa {
+  id              Int      @id @default(autoincrement()) @map("mpr_id")
+  razonSocial     String   @map("mpr_razon_social")
+  nit             String   @unique @map("mpr_nit")
+  tipoEmpleador   String   @default("PRIVADO") @map("mpr_tipo_empleador")
+  direccion       String   @map("mpr_direccion")
+  telefono        String   @map("mpr_telefono")
+  sector          String   @map("mpr_sector")
+  estado          String   @default("activo") @map("mpr_estado")
+  fechaAfiliacion DateTime @map("mpr_fecha_afiliacion")
+
+  /// Resolución de la ASUSS que autoriza a la empresa. Opcional: no todas la
+  /// tienen al momento de registrarse.
+  nroResolucionAsuss     String?   @map("mpr_nro_resolucion_asuss")
+  /// Fecha de emisión de la licencia de funcionamiento. Obligatoria para
+  /// registrar una empresa nueva; es nullable porque el padrón anterior a la
+  /// regla no la tiene y no se puede inventar.
+  fechaEmisionLicencia   DateTime? @map("mpr_fecha_emision_licencia") @db.Date
+  /// Representante legal. Sólo aplica a personas jurídicas: un empleador
+  /// INDEPENDIENTE se representa a sí mismo, así que ahí va NULL.
+  /// Ver `utils/empresa.js` → requiereRepresentanteLegal().
+  representanteLegal     String?   @map("mpr_representante_legal")
+
+  afiliaciones Afiliacion[]
+  planillas    PlanillaCotizacion[]
+  bajas        Baja[]
+
+  @@map("empresas")
+}
+
+/// Planilla de cotizaciones que una empresa presenta por un mes devengado.
+/// Es sólo lo **declarado**: no registra si se pagó ni cuándo.
+///
+/// Los montos viven en el detalle, uno por tipo de asegurado; el total de la
+/// planilla se calcula sumándolos y no se guarda, para que no puedan
+/// contradecirse. `numeroEmpleados` sí es un dato declarado aparte,
+/// justamente para poder contrastarlo contra la suma del detalle.
+model PlanillaCotizacion {
+  id              Int      @id @default(autoincrement()) @map("plc_id")
+  empresaId       Int      @map("plc_empresa_id")
+  /// Mes devengado al que corresponde el aporte, distinto de fechaRegistro.
+  periodoGestion  Int      @map("plc_periodo_gestion")
+  periodoMes      Int      @map("plc_periodo_mes")
+  /// Fecha en que la empresa presentó la planilla.
+  fechaRegistro   DateTime @map("plc_fecha_registro") @db.Date
+  /// Empleados declarados en la cabecera.
+  numeroEmpleados Int      @map("plc_numero_empleados")
+  creadoEn        DateTime @default(now()) @map("plc_creado_en")
+
+  empresa  Empresa                     @relation(fields: [empresaId], references: [id])
+  detalles DetallePlanillaCotizacion[]
+
+  /// Una sola planilla por empresa y mes devengado.
+  @@unique([empresaId, periodoGestion, periodoMes])
+  @@index([empresaId])
+  @@map("planillas_cotizacion")
+}
+
+/// Un renglón de la planilla por tipo de asegurado. Una planilla genera tantos
+/// como tipos tenga la empresa: de ahí que sea más de un registro.
+///
+/// El tipo reusa las condiciones de la afiliación (TRABAJADOR, RENTISTA,
+/// OTROS) para no abrir un vocabulario paralelo; ver
+/// `modules/afiliaciones/afiliaciones.service.js` → CONDICIONES.
+///
+/// Los montos son Decimal, no Float como el resto del esquema: es dinero y se
+/// suma, y el redondeo binario del Float se acumula en los totales.
+model DetallePlanillaCotizacion {
+  id                    Int     @id @default(autoincrement()) @map("dpc_id")
+  planillaId            Int     @map("dpc_planilla_id")
+  tipoAsegurado         String  @map("dpc_tipo_asegurado")
+  cantidadTitulares     Int     @default(0) @map("dpc_cantidad_titulares")
+  cantidadBeneficiarios Int     @default(0) @map("dpc_cantidad_beneficiarios")
+  montoTitulares        Decimal @default(0) @map("dpc_monto_titulares") @db.Decimal(14, 2)
+  montoBeneficiarios    Decimal @default(0) @map("dpc_monto_beneficiarios") @db.Decimal(14, 2)
+
+  /// Borrar la planilla se lleva sus renglones: no tienen sentido sin ella.
+  planilla PlanillaCotizacion @relation(fields: [planillaId], references: [id], onDelete: Cascade)
+
+  /// Un tipo de asegurado no se repite dentro de la misma planilla.
+  @@unique([planillaId, tipoAsegurado])
+  @@map("detalles_planilla_cotizacion")
+}
+
+/// Una fila por ser humano. No sabe si es titular o beneficiario: eso se deriva
+/// de sus filas en Afiliacion y RelacionFamiliar.
+model Persona {
+  id              Int       @id @default(autoincrement()) @map("per_id")
+  tipoDocumento   String    @default("CI") @map("per_tipo_documento")
+  /// Opcional: un recién nacido se afilia antes de tener CI. Postgres trata los
+  /// NULL como distintos, así que el @@unique de abajo no los colisiona entre sí.
+  numeroDocumento String?   @map("per_numero_documento")
+  complemento     String?   @map("per_complemento")
+  lugarExpedicion String?   @map("per_lugar_expedicion")
+  nombres         String    @map("per_nombres")
+  primerApellido  String    @map("per_primer_apellido")
+  segundoApellido String?   @map("per_segundo_apellido")
+  fechaNacimiento DateTime  @map("per_fecha_nacimiento") @db.Date
+  sexo            String    @map("per_sexo")
+  nacionalidad    String?   @map("per_nacionalidad")
+  estadoCivil     String?   @map("per_estado_civil")
+  /// Matrícula del asegurado (CNS), formato AAAA-MMDD-XYZ. Se asigna una sola
+  /// vez, al registrar a la persona: editar sus datos después NO la cambia.
+  /// Opcional porque el padrón anterior a la regla no la tiene.
+  matricula       String?   @unique @map("per_matricula")
+  fechaDefuncion  DateTime? @map("per_fecha_defuncion") @db.Date
+
+  telefono       String? @map("per_telefono")
+  /// Celular, separado del fijo: es el que sirve para avisos y recordatorios.
+  telefonoMovil  String? @map("per_telefono_movil")
+  direccion      String? @map("per_direccion")
+  /// Uno de los ocho grupos ABO/Rh; ver `GRUPOS_SANGUINEOS` en
+  /// `modules/personas/personas.service.js`, que es quien lo valida.
+  grupoSanguineo String? @map("per_grupo_sanguineo")
+
+  /// Valor vigente derivado de la última ValidacionIdentidad. Solo lo escribe
+  /// el servicio de validación de identidad.
+  estadoIdentidad String   @default("PENDIENTE") @map("per_estado_identidad")
+  creadoEn        DateTime @default(now()) @map("per_creado_en")
+  actualizadoEn   DateTime @updatedAt @map("per_actualizado_en")
+
+  afiliaciones             Afiliacion[]
+  relacionesComoTitular    RelacionFamiliar[]            @relation("RelacionTitular")
+  relacionComoBeneficiario RelacionFamiliar[]            @relation("RelacionBeneficiario")
+  validaciones             ValidacionIdentidad[]
+  bajas                    Baja[]
+  documentos               DocumentoRespaldo[]
+  reservas                 Reserva[]
+  interconsultas           Interconsulta[]
+  prescripciones           Prescripcion[]
+  casosSociales            CasoSocial[]
+  consentimientos          ConsentimientoAcceso[]
+  notasConsulta            NotaConsulta[]
+  evoluciones              EvolucionMedica[]
+  solicitudesAlta          SolicitudAlta[]
+  aplicacionesVacuna       AplicacionVacuna[]
+  consultasOdontologicas   ConsultaOdontologica[]
+  fichasGinecologicas      FichaGinecologica[]
+  fichasObstetricas        FichaObstetrica[]
+  fichasPediatricas        FichaPediatrica[]
+  fichasOftalmologicas     FichaOftalmologica[]
+  solicitudesTransfusion   SolicitudTransfusion[]
+  notificacionesEpi        NotificacionEpidemiologica[]
+  consentimientosProc      ConsentimientoProcedimiento[]
+
+  /// Regla 1 de duplicidad: una persona por documento.
+  @@unique([tipoDocumento, numeroDocumento, complemento])
+  @@index([primerApellido, nombres])
+  @@map("personas")
+}
+
+/// Inscripción del titular ante un ente gestor. Historial: nunca se actualiza
+/// en sitio — un cambio de empleador cierra la fila vigente y abre otra.
+model Afiliacion {
+  id             Int       @id @default(autoincrement()) @map("afl_id")
+  personaId      Int       @map("afl_persona_id")
+  enteGestor     String    @map("afl_ente_gestor")
+  empleadorId    Int?      @map("afl_empleador_id")
+  condicion      String    @map("afl_condicion")
+  /// Qué es ese "otro": sólo aplica cuando la condición es OTROS, y en
+  /// cualquier otra queda NULL. Ver `afiliaciones.service.js` →
+  /// detalleSegunCondicion().
+  condicionDetalle String? @map("afl_condicion_detalle")
+  numeroPatronal String?   @map("afl_numero_patronal")
+  /// Total ganado: el salario bruto declarado para esta afiliación. Opcional,
+  /// porque el padrón anterior no lo tiene y no todo afiliado percibe sueldo.
+  /// Decimal y no Float: es dinero y se suma. Se corrige sin abrir un período
+  /// nuevo, porque el sueldo cambia sin que cambie la afiliación.
+  totalGanado    Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
+  cargo          String?   @map("afl_cargo")
+  regional       String?   @map("afl_regional")
+  fechaInicio    DateTime  @map("afl_fecha_inicio") @db.Date
+  fechaFin       DateTime? @map("afl_fecha_fin") @db.Date
+  estado         String    @default("PENDIENTE") @map("afl_estado")
+  /// Hasta cuándo el dado de baja conserva derecho a prestaciones en especie.
+  /// Se fija al registrar la baja y vive acá, no en Baja, porque es lo que el
+  /// cálculo de derechos necesita mirar — también el de sus beneficiarios, que
+  /// leen la afiliación del titular. NULL = sin cesantía.
+  cesantiaHasta  DateTime? @map("afl_cesantia_hasta") @db.Date
+  motivo         String?   @map("afl_motivo")
+  creadoEn       DateTime  @default(now()) @map("afl_creado_en")
+
+  persona   Persona  @relation(fields: [personaId], references: [id])
+  empleador Empresa? @relation(fields: [empleadorId], references: [id])
+
+  @@index([personaId, fechaFin])
+  @@map("afiliaciones")
+}
+
+/// Relación titular ↔ beneficiario. Esta entidad ES la inscripción del
+/// beneficiario: su ente gestor se deriva de la afiliación vigente del titular.
+model RelacionFamiliar {
+  id                    Int       @id @default(autoincrement()) @map("rlf_id")
+  titularPersonaId      Int       @map("rlf_titular_persona_id")
+  beneficiarioPersonaId Int       @map("rlf_beneficiario_persona_id")
+  parentesco            String    @map("rlf_parentesco")
+  fechaInicio           DateTime  @map("rlf_fecha_inicio") @db.Date
+  fechaFin              DateTime? @map("rlf_fecha_fin") @db.Date
+  estado                String    @default("PENDIENTE") @map("rlf_estado")
+  documentoRespaldoId   Int?      @map("rlf_documento_respaldo_id")
+  /// Hijo mayor de 19 con certificado de estudios vigente: hasta cuándo se le
+  /// extiende el beneficio, con tope a los 25 años. NULL = sin prórroga.
+  prorrogaEstudiosHasta DateTime? @map("rlf_prorroga_estudios_hasta") @db.Date
+  observacion           String?   @map("rlf_observacion")
+  creadoEn              DateTime  @default(now()) @map("rlf_creado_en")
+
+  titular           Persona            @relation("RelacionTitular", fields: [titularPersonaId], references: [id])
+  beneficiario      Persona            @relation("RelacionBeneficiario", fields: [beneficiarioPersonaId], references: [id])
+  documentoRespaldo DocumentoRespaldo? @relation(fields: [documentoRespaldoId], references: [id])
+
+  @@index([titularPersonaId, fechaFin])
+  @@index([beneficiarioPersonaId, fechaFin])
+  @@map("relaciones_familiares")
+}
+
+/// Documento que respalda un registro (certificado de nacimiento, matrimonio,
+/// formulario de afiliación…). El archivo digital va en ArchivoAdjunto con
+/// entidadTipo = "documento_respaldo".
+model DocumentoRespaldo {
+  id               Int       @id @default(autoincrement()) @map("dcr_id")
+  personaId        Int?      @map("dcr_persona_id")
+  tipoDocumento    String    @map("dcr_tipo_documento")
+  numeroDocumento  String?   @map("dcr_numero_documento")
+  fechaEmision     DateTime? @map("dcr_fecha_emision") @db.Date
+  entidadEmisora   String?   @map("dcr_entidad_emisora")
+  estadoValidacion String    @default("PENDIENTE") @map("dcr_estado_validacion")
+  observacion      String?   @map("dcr_observacion")
+  usuarioRegistro  Int?      @map("dcr_usuario_registro")
+  fechaRegistro    DateTime  @default(now()) @map("dcr_fecha_registro")
+
+  /// Un documento puede respaldar un trámite de baja (AVC-04, finiquito,
+  /// sentencia de divorcio, certificado de estudios…).
+  bajaId           Int?      @map("dcr_baja_id")
+
+  persona    Persona?           @relation(fields: [personaId], references: [id])
+  baja       Baja?              @relation(fields: [bajaId], references: [id], onDelete: Cascade)
+  relaciones RelacionFamiliar[]
+
+  @@index([bajaId])
+  @@map("documentos_respaldo")
+}
+
+/// Trámite de baja: la desvinculación de un titular o la exclusión de un
+/// beneficiario, con sus requisitos y plazos.
+///
+/// La baja **no reemplaza** el cierre de la afiliación: lo envuelve. Al
+/// registrarse cierra la afiliación vigente del titular (o la relación
+/// familiar del beneficiario) y, si corresponde, fija la cesantía en la
+/// afiliación cerrada, que es donde el cálculo de derechos la mira.
+///
+/// Dar de baja a un titular **arrastra a todos sus beneficiarios**: su derecho
+/// depende de la vigencia laboral del titular. Por eso cada beneficiario
+/// arrastrado recibe su propia fila, con causal ARRASTRE_TITULAR y
+/// `bajaOrigenId` apuntando a la del titular: sin eso, un beneficiario
+/// perdería cobertura sin ningún registro que explique por qué.
+model Baja {
+  id                  Int      @id @default(autoincrement()) @map("baj_id")
+  personaId           Int      @map("baj_persona_id")
+  /// TITULAR o BENEFICIARIO; ver `utils/baja.js` → TIPOS.
+  tipo                String   @map("baj_tipo")
+  /// Ver `utils/baja.js` → CAUSALES, que también define qué documentos exige.
+  causal              String   @map("baj_causal")
+  /// Obligatorio con la causal OTRO, como en la condición de la afiliación.
+  causalDetalle       String?  @map("baj_causal_detalle")
+  /// El hecho que origina la baja: último día trabajado, fecha de la sentencia
+  /// de divorcio, cumpleaños que supera el límite de edad.
+  fechaHechoGenerador DateTime @map("baj_fecha_hecho_generador") @db.Date
+  /// Cuándo se presentó el trámite. Contra el hecho generador se mide el plazo
+  /// de 30 días calendario que tiene la empresa para reportar.
+  fechaPresentacion   DateTime @map("baj_fecha_presentacion") @db.Date
+  empresaId           Int?     @map("baj_empresa_id")
+  /// Afiliación cerrada (titular) o relación familiar cerrada (beneficiario).
+  afiliacionId        Int?     @map("baj_afiliacion_id")
+  relacionId          Int?     @map("baj_relacion_id")
+  /// Meses cotizados, declarados por quien registra: de ellos depende que
+  /// corresponda cesantía. No se deducen de las planillas, que son por empresa
+  /// y no dicen quién cotizó.
+  mesesCotizados      Int?     @map("baj_meses_cotizados")
+  /// Copia de la cesantía concedida. La que manda para los derechos es la de
+  /// la afiliación; ésta queda como constancia de lo resuelto en el trámite.
+  cesantiaHasta       DateTime? @map("baj_cesantia_hasta") @db.Date
+  /// La baja del titular que arrastró a este beneficiario.
+  bajaOrigenId        Int?     @map("baj_baja_origen_id")
+  estado              String   @default("REGISTRADA") @map("baj_estado")
+  observacion         String?  @map("baj_observacion")
+  usuarioId           Int?     @map("baj_usuario_id")
+  creadoEn            DateTime @default(now()) @map("baj_creado_en")
+
+  persona     Persona             @relation(fields: [personaId], references: [id])
+  empresa     Empresa?            @relation(fields: [empresaId], references: [id])
+  bajaOrigen  Baja?               @relation("BajaArrastre", fields: [bajaOrigenId], references: [id])
+  arrastradas Baja[]              @relation("BajaArrastre")
+  documentos  DocumentoRespaldo[]
+
+  @@index([personaId])
+  @@index([estado, fechaPresentacion])
+  @@map("bajas")
+}
+
+/// Un registro por intento de contrastación. Es el historial; el valor vigente
+/// se denormaliza en Persona.estadoIdentidad.
+model ValidacionIdentidad {
+  id               Int      @id @default(autoincrement()) @map("vld_id")
+  personaId        Int      @map("vld_persona_id")
+  fuente           String   @map("vld_fuente")
+  resultado        String   @map("vld_resultado")
+  estadoResultante String   @map("vld_estado_resultante")
+  camposObservados Json?    @map("vld_campos_observados")
+  respuestaCruda   Json?    @map("vld_respuesta_cruda")
+  mensaje          String?  @map("vld_mensaje")
+  usuarioId        Int?     @map("vld_usuario_id")
+  fechaConsulta    DateTime @default(now()) @map("vld_fecha_consulta")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@index([personaId, fechaConsulta])
+  @@map("validaciones_identidad")
+}
+
+/// Auditoría a nivel de campo del módulo de afiliación. Se crea aparte de
+/// EventoAuditoria/EventoTrazabilidad porque aquéllas tienen granularidad de día,
+/// usuario como texto y ningún vínculo a entidad ni valor anterior.
+model AuditoriaAfiliacion {
+  id                  Int      @id @default(autoincrement()) @map("ada_id")
+  fechaHora           DateTime @default(now()) @map("ada_fecha_hora")
+  usuarioId           Int?     @map("ada_usuario_id")
+  usuario             String   @map("ada_usuario")
+  operacion           String   @map("ada_operacion")
+  entidad             String   @map("ada_entidad")
+  entidadId           Int      @map("ada_entidad_id")
+  campo               String?  @map("ada_campo")
+  valorAnterior       String?  @map("ada_valor_anterior")
+  valorNuevo          String?  @map("ada_valor_nuevo")
+  motivo              String?  @map("ada_motivo")
+  documentoRespaldoId Int?     @map("ada_documento_respaldo_id")
+
+  @@index([entidad, entidadId])
+  @@map("auditoria_afiliacion")
+}
+
+// ── Fase 2: módulos con escritura real ──────────────────────────────
+
+model Reserva {
+  id                 Int      @id @default(autoincrement()) @map("rsr_id")
+  /// La persona atendida. Antes había un doble id (titular + beneficiario) más
+  /// un booleano; ahora esto siempre es el paciente, sea titular o beneficiario.
+  personaId          Int      @map("rsr_persona_id")
+  medicoId           Int      @map("rsr_medico_id")
+  consultorioId      Int      @map("rsr_consultorio_id")
+  especialidadId     Int      @map("rsr_especialidad_id")
+  establecimientoId  Int      @map("rsr_establecimiento_id")
+  planificacionId    Int?     @map("rsr_planificacion_id")
+  modalidad          String   @default("presencial") @map("rsr_modalidad")
+  fecha              DateTime @map("rsr_fecha") @db.Date
+  hora               String   @map("rsr_hora")
+  turno              String   @map("rsr_turno")
+  estado             String   @default("pendiente") @map("rsr_estado")
+  canal              String   @map("rsr_canal")
+  observaciones      String   @default("") @map("rsr_observaciones")
+  creadoEn           DateTime @default(now()) @map("rsr_creado_en")
+  motivoInasistencia String?  @map("rsr_motivo_inasistencia")
+  motivoNoAsignada   String?  @map("rsr_motivo_no_asignada")
+
+  persona                Persona                @relation(fields: [personaId], references: [id])
+  medico                 Medico                 @relation(fields: [medicoId], references: [id])
+  consultasOdontologicas ConsultaOdontologica[]
+  fichasGinecologicas    FichaGinecologica[]
+  fichasObstetricas      FichaObstetrica[]
+  fichasPediatricas      FichaPediatrica[]
+  fichasOftalmologicas   FichaOftalmologica[]
+  consultorio            Consultorio            @relation(fields: [consultorioId], references: [id])
+  especialidad           Especialidad           @relation(fields: [especialidadId], references: [id])
+  establecimiento        Establecimiento        @relation(fields: [establecimientoId], references: [id])
+  planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id])
+
+  // Red de seguridad a nivel de BD contra el doble-booking del mismo médico en el
+  // mismo horario (el chequeo de aplicación en reservas.service.js.crear() ya lo
+  // valida, pero no es atómico frente a dos solicitudes concurrentes).
+  @@unique([medicoId, fecha, hora])
+  @@map("reservas")
+}
+
+model Ausencia {
+  id         Int      @id @default(autoincrement()) @map("aus_id")
+  medicoId   Int      @map("aus_medico_id")
+  fechaDesde DateTime @map("aus_fecha_desde") @db.Date
+  fechaHasta DateTime @map("aus_fecha_hasta") @db.Date
+  tipo       String   @map("aus_tipo")
+  motivo     String   @map("aus_motivo")
+
+  medico Medico @relation(fields: [medicoId], references: [id])
+
+  @@map("ausencias")
+}
+
+/// Bloque de agenda planificado para un médico: fecha + rango horario en un consultorio,
+/// con cupos separados por modalidad (presencial/virtual). Fuente real de disponibilidad
+/// para "Nueva Reserva" (reemplaza la lista fija de horas que existía antes).
+model PlanificacionMedica {
+  id                        Int      @id @default(autoincrement()) @map("pln_id")
+  establecimientoId         Int      @map("pln_establecimiento_id")
+  especialidadId            Int      @map("pln_especialidad_id")
+  consultorioId             Int      @map("pln_consultorio_id")
+  medicoId                  Int      @map("pln_medico_id")
+  fecha                     DateTime @map("pln_fecha") @db.Date
+  horaInicio                String   @map("pln_hora_inicio")
+  horaFin                   String   @map("pln_hora_fin")
+  duracionCitaMinutos       Int      @map("pln_duracion_cita_minutos")
+  cuposPresenciales         Int      @map("pln_cupos_presenciales")
+  cuposPresencialesOcupados Int      @default(0) @map("pln_cupos_presenciales_ocupados")
+  cuposVirtuales            Int      @map("pln_cupos_virtuales")
+  cuposVirtualesOcupados    Int      @default(0) @map("pln_cupos_virtuales_ocupados")
+  estado                    String   @default("activo") @map("pln_estado")
+  creadoEn                  DateTime @default(now()) @map("pln_creado_en")
+
+  establecimiento Establecimiento @relation(fields: [establecimientoId], references: [id])
+  especialidad    Especialidad    @relation(fields: [especialidadId], references: [id])
+  consultorio     Consultorio     @relation(fields: [consultorioId], references: [id])
+  medico          Medico          @relation(fields: [medicoId], references: [id])
+  reservas        Reserva[]
+
+  @@map("planificaciones_medicas")
+}
+
+model Interconsulta {
+  id                Int       @id @default(autoincrement()) @map("itc_id")
+  pacienteId        Int?      @map("itc_paciente_id")
+  reservaId         Int?      @map("itc_reserva_id")
+  pacienteNombre    String    @map("itc_paciente_nombre")
+  medicoSolicitante String    @map("itc_medico_solicitante")
+  medicoId          Int?      @map("itc_medico_id")
+  especialidadId    Int       @map("itc_especialidad_id")
+  motivo            String    @map("itc_motivo")
+  urgente           Boolean   @default(false) @map("itc_urgente")
+  estado            String    @default("pendiente") @map("itc_estado")
+  fechaSolicitud    DateTime  @default(now()) @map("itc_fecha_solicitud") @db.Date
+  fechaRespuesta    DateTime? @map("itc_fecha_respuesta") @db.Date
+  respuesta         String?   @map("itc_respuesta")
+
+  paciente     Persona?     @relation(fields: [pacienteId], references: [id])
+  especialidad Especialidad @relation(fields: [especialidadId], references: [id])
+  medico       Medico?      @relation(fields: [medicoId], references: [id])
+
+  @@map("interconsultas")
+}
+
+model Prescripcion {
+  id             Int      @id @default(autoincrement()) @map("prs_id")
+  codigo         String   @unique @map("prs_codigo")
+  pacienteId     Int?     @map("prs_paciente_id")
+  pacienteNombre String   @map("prs_paciente_nombre")
+  medicoNombre   String   @map("prs_medico_nombre")
+  diagnosticoId  Int?     @map("prs_diagnostico_id")
+  fecha          DateTime @default(now()) @map("prs_fecha") @db.Date
+  estado         String   @default("emitida") @map("prs_estado")
+
+  paciente    Persona?           @relation(fields: [pacienteId], references: [id])
+  diagnostico Diagnostico?       @relation(fields: [diagnosticoId], references: [id])
+  items       ItemPrescripcion[]
+
+  @@map("prescripciones")
+}
+
+model ItemPrescripcion {
+  id                Int    @id @default(autoincrement())
+  prescripcionId    Int    @map("prs_id")
+  medicamentoId     Int?   @map("itp_medicamento_id")
+  medicamentoNombre String @map("itp_medicamento_nombre")
+  dosis             String @map("itp_dosis")
+  frecuencia        String @map("itp_frecuencia")
+  duracion          String @map("itp_duracion")
+  via               String @map("itp_via")
+
+  prescripcion Prescripcion @relation(fields: [prescripcionId], references: [id], onDelete: Cascade)
+  medicamento  Medicamento? @relation(fields: [medicamentoId], references: [id])
+
+  @@map("prescripcion_items")
+}
+
+model Inventario {
+  id               Int      @id @default(autoincrement()) @map("nvn_id")
+  medicamentoId    Int      @map("nvn_medicamento_id")
+  farmaciaId       Int      @map("nvn_farmacia_id")
+  existencia       Int      @map("nvn_existencia")
+  stockMinimo      Int      @map("nvn_stock_minimo")
+  stockMaximo      Int      @map("nvn_stock_maximo")
+  lote             String   @map("nvn_lote")
+  fechaVencimiento DateTime @map("nvn_fecha_vencimiento") @db.Date
+  proveedor        String   @map("nvn_proveedor")
+  actualizadoEn    DateTime @default(now()) @map("nvn_actualizado_en")
+
+  medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
+
+  @@map("inventarios")
+}
+
+model ReaccionAdversa {
+  id               Int      @id @default(autoincrement()) @map("rva_id")
+  paciente         String   @map("rva_paciente")
+  medicamentoId    Int      @map("rva_medicamento_id")
+  prescripcionId   Int?     @map("rva_prescripcion_id")
+  reaccion         String   @map("rva_reaccion")
+  gravedad         String   @map("rva_gravedad")
+  descripcion      String   @map("rva_descripcion")
+  fecha            DateTime @default(now()) @map("rva_fecha") @db.Date
+  estado           String   @default("reportado") @map("rva_estado")
+  notasSeguimiento String   @default("") @map("rva_notas_seguimiento")
+
+  medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
+
+  @@map("reacciones_adversas")
+}
+
+model IngresoCabecera {
+  id            Int      @id @default(autoincrement()) @map("igc_id")
+  codigo        String   @unique @map("igc_codigo")
+  almacenId     Int      @map("igc_almacen_id")
+  tipo          String   @map("igc_tipo")
+  fecha         DateTime @default(now()) @map("igc_fecha") @db.Date
+  proveedor     String   @map("igc_proveedor")
+  observaciones String   @default("") @map("igc_observaciones")
+  estado        String   @default("pendiente") @map("igc_estado")
+
+  almacen  Almacen          @relation(fields: [almacenId], references: [id])
+  detalles IngresoDetalle[]
+
+  @@map("ingresos_cabecera")
+}
+
+model IngresoDetalle {
+  id               Int      @id @default(autoincrement()) @map("igd_id")
+  cabeceraId       Int      @map("igd_cabecera_id")
+  medicamentoId    Int      @map("igd_medicamento_id")
+  cantidad         Int      @map("igd_cantidad")
+  lote             String   @map("igd_lote")
+  fechaVencimiento DateTime @map("igd_fecha_vencimiento") @db.Date
+
+  cabecera    IngresoCabecera @relation(fields: [cabeceraId], references: [id], onDelete: Cascade)
+  medicamento Medicamento     @relation(fields: [medicamentoId], references: [id])
+
+  @@map("ingresos_detalle")
+}
+
+model RemisionCabecera {
+  id                Int      @id @default(autoincrement()) @map("rmc_id")
+  codigo            String   @unique @map("rmc_codigo")
+  almacenId         Int      @map("rmc_almacen_id")
+  tipo              String   @map("rmc_tipo")
+  fecha             DateTime @default(now()) @map("rmc_fecha") @db.Date
+  destino           String   @map("rmc_destino")
+  farmaciaDestinoId Int?     @map("rmc_farmacia_destino_id")
+  observaciones     String   @default("") @map("rmc_observaciones")
+  estado            String   @default("pendiente") @map("rmc_estado")
+
+  almacen         Almacen           @relation("RemisionAlmacenOrigen", fields: [almacenId], references: [id])
+  farmaciaDestino Almacen?          @relation("RemisionFarmaciaDestino", fields: [farmaciaDestinoId], references: [id])
+  detalles        RemisionDetalle[]
+
+  @@map("remisiones_cabecera")
+}
+
+model RemisionDetalle {
+  id            Int    @id @default(autoincrement()) @map("rmd_id")
+  cabeceraId    Int    @map("rmd_cabecera_id")
+  medicamentoId Int    @map("rmd_medicamento_id")
+  cantidad      Int    @map("rmd_cantidad")
+  lote          String @map("rmd_lote")
+
+  cabecera    RemisionCabecera @relation(fields: [cabeceraId], references: [id], onDelete: Cascade)
+  medicamento Medicamento      @relation(fields: [medicamentoId], references: [id])
+
+  @@map("remisiones_detalle")
+}
+
+// ── Fase 3: internación, emergencias, quirúrgico, laboratorio, imagenología, uti ──
+// Catálogos con JSON real: prefijo ya establecido. Colecciones que antes eran
+// mock hardcodeado en el servicio (sin JSON real) y los 3 JSON en camelCase
+// (camas-uti, equipos-uti, programacion-quirurgica) se normalizan aquí con
+// columnas snake_case reales y, cuando aplica, historial como jsonb append-only.
+
+model Cama {
+  id                Int    @id @default(autoincrement()) @map("cms_id")
+  numero            String @map("cms_numero")
+  servicio          String @map("cms_servicio")
+  tipo              String @map("cms_tipo")
+  establecimientoId Int    @map("cms_establecimiento_id")
+  piso              Int    @map("cms_piso")
+  sala              String @map("cms_sala")
+  estado            String @default("disponible") @map("cms_estado")
+
+  @@map("camas")
+}
+
+model Quirofano {
+  id                Int     @id @default(autoincrement()) @map("qrf_id")
+  nombre            String  @map("qrf_nombre")
+  establecimientoId Int     @map("qrf_establecimiento_id")
+  tipoCirugia       String  @map("qrf_tipo_cirugia")
+  estado            String  @default("disponible") @map("qrf_estado")
+  activo            Boolean @default(true) @map("qrf_activo")
+  eliminado         Boolean @default(false) @map("eliminado")
+
+  @@map("quirofanos")
+}
+
+model EquipoImagen {
+  id     Int    @id @default(autoincrement()) @map("eqp_id")
+  nombre String @map("eqp_nombre")
+  tipo   String @map("eqp_tipo")
+  marca  String @map("eqp_marca")
+  modelo String @map("eqp_modelo")
+  sala   String @map("eqp_sala")
+  estado String @default("operativo") @map("eqp_estado")
+
+  @@map("equipos_imagen")
+}
+
+model EquipoLab {
+  id                        Int      @id @default(autoincrement()) @map("eql_id")
+  codigo                    String   @unique @map("eql_codigo")
+  nombre                    String   @map("eql_nombre")
+  marca                     String   @map("eql_marca")
+  modelo                    String   @map("eql_modelo")
+  serie                     String   @map("eql_serie")
+  categoria                 String   @map("eql_categoria")
+  ubicacion                 String   @map("eql_ubicacion")
+  fechaAdquisicion          DateTime @map("eql_fecha_adquisicion") @db.Date
+  fechaUltimoMantenimiento  DateTime @map("eql_fecha_ultimo_mantenimiento") @db.Date
+  fechaProximoMantenimiento DateTime @map("eql_fecha_proximo_mantenimiento") @db.Date
+  estado                    String   @default("operativo") @map("eql_estado")
+
+  @@map("equipos_lab")
+}
+
+model EstudioLab {
+  id          Int     @id @default(autoincrement()) @map("est_id")
+  codigo      String  @unique @map("est_codigo")
+  nombre      String  @map("est_nombre")
+  categoria   String  @map("est_categoria")
+  muestra     String  @map("est_muestra")
+  tiempoHoras Int     @map("est_tiempo_horas")
+  activo      Boolean @default(true) @map("est_activo")
+
+  @@map("estudios_lab")
+}
+
+/// Normaliza camas-uti.json (camelCase, sin prefijo) a columnas snake_case reales.
+model CamaUti {
+  id            Int     @id @default(autoincrement()) @map("cut_id")
+  numero        String  @map("cut_numero")
+  sector        String  @map("cut_sector")
+  paciente      String? @map("cut_paciente")
+  ci            String? @map("cut_ci")
+  diagnostico   String? @map("cut_diagnostico")
+  medico        String? @map("cut_medico")
+  diasInternado Int     @default(0) @map("cut_dias_internado")
+  estado        String  @default("disponible") @map("cut_estado")
+  pa            String  @default("-") @map("cut_pa")
+  spo2          Int     @default(0) @map("cut_spo2")
+  fc            Int     @default(0) @map("cut_fc")
+  temp          Float   @default(0) @map("cut_temp")
+  fr            Int     @default(0) @map("cut_fr")
+  eliminado     Boolean @default(false) @map("cut_eliminado")
+
+  @@map("camas_uti")
+}
+
+/// Normaliza equipos-uti.json (camelCase, sin prefijo) a columnas snake_case reales.
+model EquipoUti {
+  id          Int     @id @default(autoincrement()) @map("equ_id")
+  nombre      String  @map("equ_nombre")
+  tipo        String  @map("equ_tipo")
+  marca       String  @map("equ_marca")
+  cama        String? @map("equ_cama")
+  estado      String  @default("operativo") @map("equ_estado")
+  cantidad    Int     @default(1) @map("equ_cantidad")
+  numeroSerie String  @map("equ_numero_serie")
+  eliminado   Boolean @default(false) @map("equ_eliminado")
+
+  @@map("equipos_uti")
+}
+
+model MonitoreoUti {
+  id                  Int      @id @default(autoincrement()) @map("mtu_id")
+  paciente            String   @map("mtu_paciente")
+  cama                String   @map("mtu_cama")
+  ci                  String   @map("mtu_ci")
+  pa                  String   @map("mtu_pa")
+  spo2                Int      @map("mtu_spo2")
+  fc                  Int      @map("mtu_fc")
+  temp                Float    @map("mtu_temp")
+  fr                  Int      @map("mtu_fr")
+  vm                  Boolean  @default(false) @map("mtu_vm")
+  glasgow             Int      @map("mtu_glasgow")
+  diuresis            String   @map("mtu_diuresis")
+  ultimaActualizacion String   @map("mtu_ultima_actualizacion")
+  alertas             String[] @map("mtu_alertas")
+
+  @@map("monitoreo_uti")
+}
+
+/// Normaliza programacion-quirurgica.json (camelCase, sin prefijo) a columnas snake_case reales.
+model Cirugia {
+  id            Int      @id @default(autoincrement()) @map("crg_id")
+  paciente      String   @map("crg_paciente")
+  ci            String   @map("crg_ci")
+  quirofano     String   @map("crg_quirofano")
+  cirujano      String   @map("crg_cirujano")
+  cirujanoId    Int?     @map("crg_cirujano_id")
+  procedimiento String   @map("crg_procedimiento")
+  diagnostico   String   @map("crg_diagnostico")
+  fecha         DateTime @map("crg_fecha") @db.Date
+  hora          String   @map("crg_hora")
+  tipo          String   @map("crg_tipo")
+  estado        String   @default("programada") @map("crg_estado")
+  eliminado     Boolean  @default(false) @map("crg_eliminado")
+
+  notaHallazgos   String? @map("crg_nota_hallazgos")
+  notaTecnica     String? @map("crg_nota_tecnica")
+  notaIncidentes  String? @map("crg_nota_incidentes")
+  notaAnestesia   String? @map("crg_nota_anestesia")
+  notaDuracionMin Int?    @map("crg_nota_duracion_min")
+  notaRegistrada  Boolean @default(false) @map("crg_nota_registrada")
+
+  cirujanoMedico Medico? @relation(fields: [cirujanoId], references: [id])
+
+  @@map("programacion_quirurgica")
+}
+
+model ChecklistPreop {
+  id       Int      @id @default(autoincrement()) @map("pre_id")
+  paciente String   @map("pre_paciente")
+  ci       String   @map("pre_ci")
+  cirugia  String   @map("pre_cirugia")
+  fecha    DateTime @map("pre_fecha") @db.Date
+  items    Json     @map("pre_items")
+
+  @@map("checklist_preoperatorio")
+}
+
+model PacientePostop {
+  id            Int    @id @default(autoincrement()) @map("pop_id")
+  paciente      String @map("pop_paciente")
+  ci            String @map("pop_ci")
+  procedimiento String @map("pop_procedimiento")
+  cirujano      String @map("pop_cirujano")
+  cirujanoId    Int?   @map("pop_cirujano_id")
+  horaFin       String @map("pop_hora_fin")
+  sala          String @map("pop_sala")
+  estado        String @default("recuperacion") @map("pop_estado")
+  horasPostop   Int    @default(0) @map("pop_horas_postop")
+  pa            String @map("pop_pa")
+  spo2          Int    @map("pop_spo2")
+  fc            Int    @map("pop_fc")
+
+  cirujanoMedico Medico? @relation(fields: [cirujanoId], references: [id])
+
+  @@map("postoperatorio")
+}
+
+model PacienteInternado {
+  id            Int       @id @default(autoincrement()) @map("ntr_id")
+  nombre        String    @map("ntr_nombre")
+  ci            String    @map("ntr_ci")
+  edad          Int       @map("ntr_edad")
+  cama          String    @map("ntr_cama")
+  servicio      String    @map("ntr_servicio")
+  medico        String    @map("ntr_medico")
+  diagnostico   String    @map("ntr_diagnostico")
+  fechaIngreso  DateTime  @map("ntr_fecha_ingreso") @db.Date
+  diasInternado Int       @default(0) @map("ntr_dias_internado")
+  estado        String    @default("activa") @map("ntr_estado")
+  camaId        Int?      @map("ntr_cama_id")
+  observacionId Int?      @map("ntr_observacion_id")
+  triajeId      Int?      @map("ntr_triaje_id")
+  fechaAlta     DateTime? @map("ntr_fecha_alta")
+
+  @@map("pacientes_internados")
+}
+
+model EvolucionMedica {
+  id         Int      @id @default(autoincrement()) @map("vlc_id")
+  pacienteId Int      @map("vlc_paciente_id")
+  paciente   Persona  @relation(fields: [pacienteId], references: [id])
+  fecha      DateTime @map("vlc_fecha") @db.Date
+  hora       String   @map("vlc_hora")
+  medico     String   @map("vlc_medico")
+  subjetivo  String   @map("vlc_subjetivo")
+  objetivo   String   @map("vlc_objetivo")
+  plan       String   @map("vlc_plan")
+
+  @@map("evoluciones_medicas")
+}
+
+model AsignacionDieta {
+  id            Int      @id @default(autoincrement()) @map("dta_id")
+  nombre        String   @map("dta_nombre")
+  cama          String   @map("dta_cama")
+  dieta         String   @map("dta_dieta")
+  restricciones String   @map("dta_restricciones")
+  desde         DateTime @map("dta_desde") @db.Date
+  historial     Json     @default("[]") @map("dta_historial")
+
+  @@map("asignaciones_dieta")
+}
+
+model KardexPaciente {
+  id           Int    @id @default(autoincrement()) @map("kdx_id")
+  nombre       String @map("kdx_nombre")
+  cama         String @map("kdx_cama")
+  diagnostico  String @map("kdx_diagnostico")
+  medicamentos Json   @map("kdx_medicamentos")
+
+  @@map("kardex_pacientes")
+}
+
+model SolicitudAlta {
+  id              Int       @id @default(autoincrement()) @map("alt_id")
+  nombre          String    @map("alt_nombre")
+  ci              String    @map("alt_ci")
+  cama            String    @map("alt_cama")
+  medico          String    @map("alt_medico")
+  diagnostico     String    @map("alt_diagnostico")
+  fechaIngreso    DateTime  @map("alt_fecha_ingreso") @db.Date
+  diasInternado   Int       @map("alt_dias_internado")
+  estadoAlta      String    @default("pendiente") @map("alt_estado_alta")
+  pacienteId      Int?      @map("alt_paciente_id")
+  paciente        Persona?  @relation(fields: [pacienteId], references: [id])
+  epicrisis       String?   @map("alt_epicrisis")
+  tipoAlta        String?   @map("alt_tipo_alta")
+  condicionEgreso String?   @map("alt_condicion_egreso")
+  indicaciones    String?   @map("alt_indicaciones")
+  fechaProcesada  DateTime? @map("alt_fecha_procesada")
+
+  @@map("solicitudes_alta")
+}
+
+model Triaje {
+  id             Int     @id @default(autoincrement()) @map("trj_id")
+  nombre         String  @map("trj_nombre")
+  ci             String  @map("trj_ci")
+  edad           Int     @map("trj_edad")
+  genero         String  @map("trj_genero")
+  nivel          String  @map("trj_nivel")
+  color          String  @map("trj_color")
+  motivo         String  @map("trj_motivo")
+  horaIngreso    String  @map("trj_hora_ingreso")
+  estado         String  @default("espera") @map("trj_estado")
+  urgente        Boolean @default(false) @map("trj_urgente")
+  procedimientos String? @map("trj_procedimientos")
+  diagnosticoId  Int?    @map("trj_diagnostico_id")
+  observaciones  String? @map("trj_observaciones")
+  estadoEgreso   String? @map("trj_estado_egreso")
+
+  @@map("triaje")
+}
+
+model PacienteObservacion {
+  id                 Int       @id @default(autoincrement()) @map("obs_id")
+  triajeId           Int?      @map("obs_triaje_id")
+  nombre             String    @map("obs_nombre")
+  ci                 String    @map("obs_ci")
+  cama               String    @map("obs_cama")
+  diagnostico        String    @map("obs_diagnostico")
+  horaIngreso        String    @map("obs_hora_ingreso")
+  medico             String    @map("obs_medico")
+  estado             String    @default("estable") @map("obs_estado")
+  horasEnObservacion Int       @default(0) @map("obs_horas_en_observacion")
+  historial          Json      @default("[]") @map("obs_historial")
+  dadoDeAlta         Boolean   @default(false) @map("obs_dado_de_alta")
+  fechaAlta          DateTime? @map("obs_fecha_alta")
+
+  @@map("pacientes_observacion")
+}
+
+model RecursoEmergencia {
+  id         Int    @id @default(autoincrement()) @map("rec_id")
+  nombre     String @map("rec_nombre")
+  categoria  String @map("rec_categoria")
+  disponible Int    @map("rec_disponible")
+  total      Int    @map("rec_total")
+  unidad     String @map("rec_unidad")
+
+  @@map("recursos_emergencia")
+}
+
+model SolicitudLab {
+  id                Int      @id @default(autoincrement()) @map("sol_id")
+  paciente          String   @map("sol_paciente")
+  ci                String   @map("sol_ci")
+  estudios          String[] @map("sol_estudios")
+  medicoSolicitante String   @map("sol_medico_solicitante")
+  medicoId          Int?     @map("sol_medico_id")
+  fecha             DateTime @map("sol_fecha") @db.Date
+  hora              String   @map("sol_hora")
+  estado            String   @default("pendiente") @map("sol_estado")
+  urgente           Boolean  @default(false) @map("sol_urgente")
+
+  medico Medico? @relation(fields: [medicoId], references: [id])
+
+  @@map("solicitudes_lab")
+}
+
+model Muestra {
+  id          Int    @id @default(autoincrement()) @map("mst_id")
+  solicitudId Int    @map("mst_solicitud_id")
+  paciente    String @map("mst_paciente")
+  ci          String @map("mst_ci")
+  tipo        String @map("mst_tipo")
+  estudio     String @map("mst_estudio")
+  hora        String @map("mst_hora")
+  estado      String @default("pendiente") @map("mst_estado")
+
+  @@map("muestras_lab")
+}
+
+model ResultadoLab {
+  id                Int      @id @default(autoincrement()) @map("rsl_id")
+  solicitudId       Int?     @map("rsl_solicitud_id")
+  paciente          String   @map("rsl_paciente")
+  ci                String   @map("rsl_ci")
+  estudio           String   @map("rsl_estudio")
+  fecha             DateTime @map("rsl_fecha") @db.Date
+  valores           Json     @map("rsl_valores")
+  estado            String   @default("pendiente") @map("rsl_estado")
+  medicoSolicitante String   @map("rsl_medico_solicitante")
+  medicoId          Int?     @map("rsl_medico_id")
+
+  medico Medico? @relation(fields: [medicoId], references: [id])
+
+  @@map("resultados_lab")
+}
+
+model SolicitudImagen {
+  id                Int      @id @default(autoincrement()) @map("sim_id")
+  paciente          String   @map("sim_paciente")
+  ci                String   @map("sim_ci")
+  estudio           String   @map("sim_estudio")
+  tipo              String   @map("sim_tipo")
+  medicoSolicitante String   @map("sim_medico_solicitante")
+  medicoId          Int?     @map("sim_medico_id")
+  fecha             DateTime @map("sim_fecha") @db.Date
+  estado            String   @default("pendiente") @map("sim_estado")
+  urgente           Boolean  @default(false) @map("sim_urgente")
+
+  estudioDicom EstudioDicom?
+  medico       Medico?       @relation(fields: [medicoId], references: [id])
+
+  @@map("solicitudes_imagen")
+}
+
+model EstudioDicom {
+  id                Int      @id @default(autoincrement()) @map("edc_id")
+  solicitudImagenId Int?     @unique @map("edc_solicitud_imagen_id")
+  studyInstanceUid  String   @unique @map("edc_study_instance_uid")
+  accessionNumber   String   @unique @map("edc_accession_number")
+  modality          String   @map("edc_modality")
+  patientId         String   @map("edc_patient_id")
+  studyDate         DateTime @map("edc_study_date") @db.Date
+  studyDescription  String   @map("edc_study_description")
+  creadoEn          DateTime @default(now()) @map("edc_creado_en")
+
+  solicitud  SolicitudImagen? @relation(fields: [solicitudImagenId], references: [id])
+  instancias InstanciaDicom[]
+
+  @@map("estudios_dicom")
+}
+
+// Archivos DICOM reales recibidos por STOW-RS (ver dicom/stow.js) — un estudio
+// puede tener varias instancias/imágenes. Los bytes viven en disco bajo
+// backend/uploads/dicom/, esta tabla solo guarda la ruta relativa.
+model InstanciaDicom {
+  id                Int      @id @default(autoincrement()) @map("ind_id")
+  estudioDicomId    Int      @map("ind_estudio_dicom_id")
+  seriesInstanceUid String   @map("ind_series_instance_uid")
+  sopInstanceUid    String   @unique @map("ind_sop_instance_uid")
+  rutaArchivo       String   @map("ind_ruta_archivo")
+  tamanioBytes      Int      @map("ind_tamanio_bytes")
+  creadoEn          DateTime @default(now()) @map("ind_creado_en")
+
+  estudio EstudioDicom @relation(fields: [estudioDicomId], references: [id])
+
+  @@map("instancias_dicom")
+}
+
+/// Bitácora de cada intento de recepción STOW-RS (éxito o rechazo) — antes los
+/// rechazos (archivo corrupto/mal formado) no quedaban registrados en ningún
+/// lado, solo se devolvían en la respuesta HTTP del momento y se perdían.
+model EventoDicom {
+  id               Int      @id @default(autoincrement()) @map("evd_id")
+  studyInstanceUid String?  @map("evd_study_instance_uid")
+  sopInstanceUid   String?  @map("evd_sop_instance_uid")
+  estado           String   @map("evd_estado") // recibido | rechazado
+  emparejado       Boolean  @default(false) @map("evd_emparejado")
+  motivo           String?  @map("evd_motivo")
+  creadoEn         DateTime @default(now()) @map("evd_creado_en")
+
+  @@map("eventos_dicom")
+}
+
+model ProgramacionImagen {
+  id          Int      @id @default(autoincrement()) @map("pim_id")
+  solicitudId Int?     @map("pim_solicitud_id")
+  paciente    String   @map("pim_paciente")
+  ci          String   @map("pim_ci")
+  estudio     String   @map("pim_estudio")
+  equipo      String   @map("pim_equipo")
+  fecha       DateTime @map("pim_fecha") @db.Date
+  hora        String   @map("pim_hora")
+  estado      String   @default("programada") @map("pim_estado")
+
+  @@map("programacion_imagen")
+}
+
+model InformeImagen {
+  id          Int      @id @default(autoincrement()) @map("inf_id")
+  solicitudId Int?     @map("inf_solicitud_id")
+  paciente    String   @map("inf_paciente")
+  ci          String   @map("inf_ci")
+  estudio     String   @map("inf_estudio")
+  fecha       DateTime @map("inf_fecha") @db.Date
+  radiologo   String   @map("inf_radiologo")
+  hallazgos   String   @map("inf_hallazgos")
+  conclusion  String   @map("inf_conclusion")
+  estado      String   @default("borrador") @map("inf_estado")
+
+  @@map("informes_imagen")
+}
+
+model EventoTrazabilidad {
+  id      Int      @id @default(autoincrement()) @map("trz_id")
+  fecha   DateTime @map("trz_fecha") @db.Date
+  hora    String   @map("trz_hora")
+  usuario String   @map("trz_usuario")
+  tipo    String   @map("trz_tipo")
+  accion  String   @map("trz_accion")
+  modulo  String   @map("trz_modulo")
+  detalle String   @map("trz_detalle")
+  ip      String   @map("trz_ip")
+
+  @@map("eventos_trazabilidad")
+}
+
+// ── Fase 4: reportes ASUSS, seguridad, adjuntos ─────────────────────
+
+model IndicadorAsuss {
+  id          Int     @id @default(autoincrement()) @map("ind_id")
+  nombre      String  @map("ind_nombre")
+  valor       Float   @map("ind_valor")
+  meta        Float   @map("ind_meta")
+  unidad      String  @map("ind_unidad")
+  tendencia   String  @map("ind_tendencia")
+  categoria   String  @map("ind_categoria")
+  descripcion String  @map("ind_descripcion")
+  cumple      Boolean @map("ind_cumple")
+
+  @@map("indicadores_asuss")
+}
+
+model EventoAuditoria {
+  id          Int      @id @default(autoincrement()) @map("aud_id")
+  fecha       DateTime @map("aud_fecha") @db.Date
+  hora        String   @map("aud_hora")
+  usuario     String   @map("aud_usuario")
+  tipo        String   @map("aud_tipo")
+  modulo      String   @map("aud_modulo")
+  descripcion String   @map("aud_descripcion")
+  resultado   String   @map("aud_resultado")
+
+  @@map("eventos_auditoria")
+}
+
+model ReporteAsuss {
+  id               Int      @id @default(autoincrement()) @map("rpt_id")
+  nombre           String   @map("rpt_nombre")
+  descripcion      String   @map("rpt_descripcion")
+  categoria        String   @map("rpt_categoria")
+  formato          String   @map("rpt_formato")
+  periodicidad     String   @map("rpt_periodicidad")
+  ultimaGeneracion DateTime @map("rpt_ultima_generacion") @db.Date
+
+  @@map("reportes_asuss")
+}
+
+model ArchivoAdjunto {
+  id          Int      @id @default(autoincrement()) @map("adj_id")
+  entidadTipo String   @map("adj_entidad_tipo")
+  entidadId   Int      @map("adj_entidad_id")
+  nombre      String   @map("adj_nombre")
+  ruta        String   @map("adj_ruta")
+  mime        String   @map("adj_mime")
+  tamano      Int      @map("adj_tamano")
+  subidoPor   Int?     @map("adj_subido_por")
+  subidoEn    DateTime @default(now()) @map("adj_subido_en")
+
+  @@map("archivos_adjuntos")
+}
+
+// ── Fase 6: gestión de ambulancias ──────────────────────────────────
+
+model Ambulancia {
+  id                        Int       @id @default(autoincrement()) @map("amb_id")
+  placa                     String    @unique @map("amb_placa")
+  marca                     String    @map("amb_marca")
+  modelo                    String    @map("amb_modelo")
+  anio                      Int       @map("amb_anio")
+  tipo                      String    @map("amb_tipo") // basica | avanzada
+  establecimientoId         Int       @map("amb_establecimiento_id")
+  estado                    String    @default("disponible") @map("amb_estado") // disponible | en_servicio | mantenimiento | fuera_servicio
+  numeroChasis              String?   @map("amb_numero_chasis")
+  numeroMotor               String?   @map("amb_numero_motor")
+  capacidadPacientes        Int       @default(1) @map("amb_capacidad_pacientes")
+  equipamiento              String[]  @default([]) @map("amb_equipamiento")
+  kilometraje               Int?      @map("amb_kilometraje")
+  fechaAdquisicion          DateTime? @map("amb_fecha_adquisicion") @db.Date
+  fechaUltimoMantenimiento  DateTime? @map("amb_fecha_ultimo_mantenimiento") @db.Date
+  fechaProximoMantenimiento DateTime? @map("amb_fecha_proximo_mantenimiento") @db.Date
+  ubicacionLat              Float?    @map("amb_ubicacion_lat")
+  ubicacionLng              Float?    @map("amb_ubicacion_lng")
+  ubicacionActualizadaEn    DateTime? @map("amb_ubicacion_actualizada_en")
+
+  establecimiento Establecimiento          @relation(fields: [establecimientoId], references: [id])
+  programacion    AmbulanciaProgramacion[]
+  servicios       ServicioAmbulancia[]
+
+  @@map("ambulancias")
+}
+
+/// Registro real de cada salida de una ambulancia (emergencia atendida, traslado
+/// interhospitalario, etc.) — antes Ambulancias no dejaba ningún rastro de a qué
+/// paciente/emergencia atendió cada unidad, solo existía como catálogo de flota.
+model ServicioAmbulancia {
+  id            Int       @id @default(autoincrement()) @map("sva_id")
+  ambulanciaId  Int       @map("sva_ambulancia_id")
+  personalId    Int?      @map("sva_personal_id")
+  tipoServicio  String    @map("sva_tipo_servicio") // emergencia | traslado_interhospitalario | traslado_programado | otro
+  paciente      String    @map("sva_paciente")
+  ci            String?   @map("sva_ci")
+  triajeId      Int?      @map("sva_triaje_id")
+  origen        String    @map("sva_origen")
+  destino       String    @map("sva_destino")
+  fechaSalida   DateTime  @default(now()) @map("sva_fecha_salida")
+  fechaLlegada  DateTime? @map("sva_fecha_llegada")
+  estado        String    @default("en_curso") @map("sva_estado") // en_curso | completado | cancelado
+  observaciones String?   @map("sva_observaciones")
+  creadoEn      DateTime  @default(now()) @map("sva_creado_en")
+
+  ambulancia Ambulancia          @relation(fields: [ambulanciaId], references: [id])
+  personal   PersonalAmbulancia? @relation(fields: [personalId], references: [id])
+
+  @@map("servicios_ambulancia")
+}
+
+model PersonalAmbulancia {
+  id                Int     @id @default(autoincrement()) @map("pam_id")
+  ci                String  @unique @map("pam_ci")
+  nombre            String  @map("pam_nombre")
+  apellidoPaterno   String  @map("pam_apellido_paterno")
+  apellidoMaterno   String  @map("pam_apellido_materno")
+  tipo              String  @map("pam_tipo") // chofer | chofer_paramedico | paramedico | otro
+  especialidad      String? @map("pam_especialidad")
+  licenciaConducir  String? @map("pam_licencia_conducir")
+  telefono          String? @map("pam_telefono")
+  establecimientoId Int     @map("pam_establecimiento_id")
+  estado            String  @default("activo") @map("pam_estado")
+
+  establecimiento Establecimiento      @relation(fields: [establecimientoId], references: [id])
+  servicios       ServicioAmbulancia[]
+
+  @@map("personal_ambulancia")
+}
+
+model AmbulanciaProgramacion {
+  id           Int     @id @default(autoincrement()) @map("apg_id")
+  ambulanciaId Int     @map("apg_ambulancia_id")
+  diaSemana    String  @map("apg_dia_semana") // lunes..domingo
+  horaInicio   String  @map("apg_hora_inicio")
+  horaFin      String  @map("apg_hora_fin")
+  personalIds  Int[]   @default([]) @map("apg_personal_ids")
+  activo       Boolean @default(true) @map("apg_activo")
+
+  ambulancia Ambulancia @relation(fields: [ambulanciaId], references: [id], onDelete: Cascade)
+
+  @@map("ambulancia_programacion")
+}
+
+// ── Interoperabilidad: HL7 v2 (outbox + transporte MLLP real) ───────
+// Bitácora de mensajes HL7 v2 generados internamente (ADT/ORM/ORU/RDE).
+// Si ConfiguracionInteroperabilidad.hl7Habilitado está activo, cada mensaje
+// se intenta enviar por MLLP real (ver hl7/mllp-client.js) y su resultado
+// (enviado/fallido) queda registrado aquí.
+model HL7Mensaje {
+  id          Int       @id @default(autoincrement()) @map("hl7_id")
+  tipo        String    @map("hl7_tipo") // ej. "ADT^A01"
+  entidadTipo String    @map("hl7_entidad_tipo")
+  entidadId   Int       @map("hl7_entidad_id")
+  contenido   String    @map("hl7_contenido")
+  estado      String    @default("pendiente") @map("hl7_estado") // pendiente | enviado | fallido
+  intentos    Int       @default(0) @map("hl7_intentos")
+  ultimoError String?   @map("hl7_ultimo_error")
+  enviadoEn   DateTime? @map("hl7_enviado_en")
+  creadoEn    DateTime  @default(now()) @map("hl7_creado_en")
+
+  @@map("hl7_mensajes")
+}
+
+/// Configuración única del transporte MLLP saliente de HL7 (host/puerto del receptor).
+model ConfiguracionInteroperabilidad {
+  id                Int      @id @default(autoincrement()) @map("cfi_id")
+  hl7Habilitado     Boolean  @default(false) @map("cfi_hl7_habilitado")
+  hl7Host           String?  @map("cfi_hl7_host")
+  hl7Puerto         Int?     @map("cfi_hl7_puerto")
+  hl7TimeoutMs      Int      @default(5000) @map("cfi_hl7_timeout_ms")
+  dicomHabilitado   Boolean  @default(false) @map("cfi_dicom_habilitado")
+  dicomAeTitleLocal String?  @map("cfi_dicom_ae_title_local")
+  actualizadoEn     DateTime @updatedAt @map("cfi_actualizado_en")
+  actualizadoPor    Int?     @map("cfi_actualizado_por")
+
+  @@map("configuracion_interoperabilidad")
+}
+
+// ── Trabajo Social ────────────────────────────────────────────────
+
+model CasoSocial {
+  id                       Int       @id @default(autoincrement()) @map("cst_id")
+  personaId                Int       @map("cst_persona_id")
+  establecimientoId        Int       @map("cst_establecimiento_id")
+  fechaApertura            DateTime  @default(now()) @map("cst_fecha_apertura") @db.Date
+  motivo                   String    @map("cst_motivo")
+  tipoVulnerabilidad       String    @map("cst_tipo_vulnerabilidad") // abandono | violencia_intrafamiliar | discapacidad | pobreza_extrema | adulto_mayor | otro
+  valoracionSocioeconomica String?   @map("cst_valoracion_socioeconomica")
+  valoracionFamiliar       String?   @map("cst_valoracion_familiar")
+  trabajadorSocial         String    @map("cst_trabajador_social")
+  estado                   String    @default("abierto") @map("cst_estado") // abierto | en_seguimiento | cerrado
+  fechaCierre              DateTime? @map("cst_fecha_cierre") @db.Date
+
+  persona         Persona                 @relation(fields: [personaId], references: [id])
+  establecimiento Establecimiento         @relation(fields: [establecimientoId], references: [id])
+  seguimientos    CasoSocialSeguimiento[]
+  derivaciones    CasoSocialDerivacion[]
+
+  @@map("casos_sociales")
+}
+
+model CasoSocialSeguimiento {
+  id               Int      @id @default(autoincrement()) @map("css_id")
+  casoId           Int      @map("css_caso_id")
+  fecha            DateTime @default(now()) @map("css_fecha") @db.Date
+  nota             String   @map("css_nota")
+  trabajadorSocial String   @map("css_trabajador_social")
+
+  caso CasoSocial @relation(fields: [casoId], references: [id], onDelete: Cascade)
+
+  @@map("caso_social_seguimientos")
+}
+
+model CasoSocialDerivacion {
+  id          Int      @id @default(autoincrement()) @map("csd_id")
+  casoId      Int      @map("csd_caso_id")
+  institucion String   @map("csd_institucion")
+  motivo      String   @map("csd_motivo")
+  fecha       DateTime @default(now()) @map("csd_fecha") @db.Date
+  estado      String   @default("pendiente") @map("csd_estado") // pendiente | atendida
+
+  caso CasoSocial @relation(fields: [casoId], references: [id], onDelete: Cascade)
+
+  @@map("caso_social_derivaciones")
+}
+
+// ── HIE: consentimiento de acceso (formaliza el flujo QR de Historia Clínica) ──
+
+model ConsentimientoAcceso {
+  id          Int      @id @default(autoincrement()) @map("cac_id")
+  personaId   Int      @map("cac_persona_id")
+  otorgadoPor String   @map("cac_otorgado_por") // médico/usuario que solicita el acceso
+  alcance     String   @map("cac_alcance") // ej. "consulta_externa"
+  expiracion  DateTime @map("cac_expiracion")
+  estado      String   @default("pendiente") @map("cac_estado") // pendiente | otorgado | rechazado | expirado
+  creadoEn    DateTime @default(now()) @map("cac_creado_en")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@map("consentimientos_acceso")
+}
+
+// ── Consulta Externa: nota clínica (SOAP) + signos vitales de la atención ──
+// Registro liviano sin relaciones pesadas (mismo estilo que EvolucionMedica en
+// Internación): la atención puede venir de una reserva del worklist (reservaId)
+// o de admisión directa; pacienteId referencia a Persona. Se guarda una fila
+// desde signos-vitales (solo vitales) y otra desde consulta (SOAP + diagnóstico);
+// no se fuerza un único registro por atención porque cada pantalla persiste en
+// el momento en que el usuario la completa.
+model NotaConsulta {
+  id                   Int                   @id @default(autoincrement()) @map("ntc_id")
+  pacienteId           Int?                  @map("ntc_paciente_id")
+  paciente             Persona?              @relation(fields: [pacienteId], references: [id])
+  consultaOdontologica ConsultaOdontologica?
+  fichaGinecologica    FichaGinecologica?
+  fichaObstetrica      FichaObstetrica?
+  fichaPediatrica      FichaPediatrica?
+  fichaOftalmologica   FichaOftalmologica?
+  reservaId            Int?                  @map("ntc_reserva_id")
+  fecha                DateTime              @default(now()) @map("ntc_fecha")
+
+  subjetivo       String? @map("ntc_subjetivo")
+  objetivo        String? @map("ntc_objetivo")
+  analisis        String? @map("ntc_analisis")
+  plan            String? @map("ntc_plan")
+  diagnosticoId   Int?    @map("ntc_diagnostico_id")
+  diagnosticoTipo String? @map("ntc_diagnostico_tipo") // definitivo | presuntivo
+  indicaciones    String? @map("ntc_indicaciones")
+
+  peso                   Float?  @map("ntc_peso")
+  talla                  Float?  @map("ntc_talla")
+  /// Antropometría pediátrica; se toma en signos vitales y se grafica contra OMS.
+  perimetroCefalico      Float?  @map("ntc_perimetro_cefalico")
+  temperatura            Float?  @map("ntc_temperatura")
+  presionArterial        String? @map("ntc_presion_arterial")
+  saturacion             Float?  @map("ntc_saturacion")
+  frecuenciaCardiaca     Float?  @map("ntc_frecuencia_cardiaca")
+  frecuenciaRespiratoria Float?  @map("ntc_frecuencia_respiratoria")
+
+  @@map("notas_consulta")
+}
+
+// ── Vacunación ────────────────────────────────────────────────────────
+
+model Vacuna {
+  id                  Int    @id @default(autoincrement()) @map("vac_id")
+  nombre              String @map("vac_nombre")
+  fabricante          String @map("vac_fabricante")
+  enfermedadPrevenida String @map("vac_enfermedad_prevenida")
+  dosisRequeridas     Int    @map("vac_dosis_requeridas")
+  estado              String @default("activo") @map("vac_estado")
+
+  aplicaciones AplicacionVacuna[]
+
+  @@map("vacunas")
+}
+
+model AplicacionVacuna {
+  id                Int      @id @default(autoincrement()) @map("apv_id")
+  personaId         Int?     @map("apv_persona_id")
+  persona           Persona? @relation(fields: [personaId], references: [id])
+  ci                String   @map("apv_ci")
+  paciente          String   @map("apv_paciente")
+  vacunaId          Int      @map("apv_vacuna_id")
+  dosisNumero       Int      @map("apv_dosis_numero")
+  fechaAplicacion   DateTime @map("apv_fecha_aplicacion") @db.Date
+  lote              String   @map("apv_lote")
+  sitioAplicacion   String?  @map("apv_sitio_aplicacion")
+  establecimientoId Int?     @map("apv_establecimiento_id")
+  aplicadoPor       String   @map("apv_aplicado_por")
+  reaccionAdversa   String?  @map("apv_reaccion_adversa")
+  estado            String   @default("aplicada") @map("apv_estado") // aplicada | anulada
+
+  vacuna Vacuna @relation(fields: [vacunaId], references: [id])
+
+  @@map("aplicaciones_vacuna")
+}
+
+// ── Odontología ───────────────────────────────────────────────────────
+
+model ConsultaOdontologica {
+  id                       Int           @id @default(autoincrement()) @map("cod_id")
+  personaId                Int?          @map("cod_persona_id")
+  persona                  Persona?      @relation(fields: [personaId], references: [id])
+  /// Atención agendada de la que surge. Opcional: también puede registrarse suelta.
+  reservaId                Int?          @map("cod_reserva_id")
+  reserva                  Reserva?      @relation(fields: [reservaId], references: [id])
+  /// Nota clínica que acompaña. Único: un doble submit no puede duplicarla.
+  notaConsultaId           Int?          @unique @map("cod_nota_consulta_id")
+  notaConsulta             NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
+  ci                       String        @map("cod_ci")
+  paciente                 String        @map("cod_paciente")
+  odontologoId             Int?          @map("cod_odontologo_id")
+  fecha                    DateTime      @default(now()) @map("cod_fecha") @db.Date
+  motivo                   String        @map("cod_motivo")
+  diagnostico              String        @map("cod_diagnostico")
+  procedimientosRealizados String?       @map("cod_procedimientos_realizados")
+  odontograma              Json          @default("[]") @map("cod_odontograma") // [{ pieza: number, estado: string }]
+  estado                   String        @default("atendida") @map("cod_estado")
+
+  odontologo Medico? @relation(fields: [odontologoId], references: [id])
+
+  @@map("consultas_odontologicas")
+}
+
+// ── Banco de Sangre ───────────────────────────────────────────────────
+
+model DonanteSangre {
+  id                  Int       @id @default(autoincrement()) @map("dsg_id")
+  ci                  String    @unique @map("dsg_ci")
+  nombre              String    @map("dsg_nombre")
+  tipoSangre          String    @map("dsg_tipo_sangre")
+  telefono            String?   @map("dsg_telefono")
+  fechaUltimaDonacion DateTime? @map("dsg_fecha_ultima_donacion") @db.Date
+  apto                Boolean   @default(true) @map("dsg_apto")
+
+  unidades UnidadSangre[]
+
+  @@map("donantes_sangre")
+}
+
+model UnidadSangre {
+  id               Int      @id @default(autoincrement()) @map("uds_id")
+  codigo           String   @unique @map("uds_codigo")
+  tipoSangre       String   @map("uds_tipo_sangre")
+  componente       String   @map("uds_componente") // sangre_total | plasma | plaquetas | globulos_rojos
+  donanteId        Int?     @map("uds_donante_id")
+  fechaExtraccion  DateTime @map("uds_fecha_extraccion") @db.Date
+  fechaVencimiento DateTime @map("uds_fecha_vencimiento") @db.Date
+  estado           String   @default("disponible") @map("uds_estado") // disponible | reservada | transfundida | descartada
+
+  donante     DonanteSangre?         @relation(fields: [donanteId], references: [id])
+  solicitudes SolicitudTransfusion[]
+
+  @@map("unidades_sangre")
+}
+
+model SolicitudTransfusion {
+  id                  Int      @id @default(autoincrement()) @map("sot_id")
+  personaId           Int?     @map("sot_persona_id")
+  persona             Persona? @relation(fields: [personaId], references: [id])
+  ci                  String   @map("sot_ci")
+  paciente            String   @map("sot_paciente")
+  medicoId            Int?     @map("sot_medico_id")
+  tipoSangreRequerido String   @map("sot_tipo_sangre_requerido")
+  componenteRequerido String   @map("sot_componente_requerido")
+  cantidadUnidades    Int      @map("sot_cantidad_unidades")
+  urgente             Boolean  @default(false) @map("sot_urgente")
+  estado              String   @default("pendiente") @map("sot_estado") // pendiente | autorizada | transfundida | cancelada
+  unidadAsignadaId    Int?     @map("sot_unidad_asignada_id")
+  creadoEn            DateTime @default(now()) @map("sot_creado_en")
+
+  medico         Medico?       @relation(fields: [medicoId], references: [id])
+  unidadAsignada UnidadSangre? @relation(fields: [unidadAsignadaId], references: [id])
+
+  @@map("solicitudes_transfusion")
+}
+
+// ── Vigilancia Epidemiológica ─────────────────────────────────────────
+
+model EnfermedadNotificable {
+  id               Int     @id @default(autoincrement()) @map("enn_id")
+  codigoCie10      String  @map("enn_codigo_cie10")
+  nombre           String  @map("enn_nombre")
+  tipoNotificacion String  @map("enn_tipo_notificacion") // inmediata | semanal
+  activo           Boolean @default(true) @map("enn_activo")
+
+  notificaciones NotificacionEpidemiologica[]
+
+  @@map("enfermedades_notificables")
+}
+
+model NotificacionEpidemiologica {
+  id                Int      @id @default(autoincrement()) @map("noe_id")
+  personaId         Int?     @map("noe_persona_id")
+  persona           Persona? @relation(fields: [personaId], references: [id])
+  ci                String   @map("noe_ci")
+  paciente          String   @map("noe_paciente")
+  enfermedadId      Int      @map("noe_enfermedad_id")
+  fechaDiagnostico  DateTime @map("noe_fecha_diagnostico") @db.Date
+  establecimientoId Int?     @map("noe_establecimiento_id")
+  medicoId          Int?     @map("noe_medico_id")
+  origenTipo        String?  @map("noe_origen_tipo") // triaje | consulta | internacion | ...
+  origenId          Int?     @map("noe_origen_id")
+  estado            String   @default("notificada") @map("noe_estado") // notificada | confirmada | descartada
+  observaciones     String?  @map("noe_observaciones")
+  creadoEn          DateTime @default(now()) @map("noe_creado_en")
+
+  enfermedad EnfermedadNotificable @relation(fields: [enfermedadId], references: [id])
+  medico     Medico?               @relation(fields: [medicoId], references: [id])
+
+  @@map("notificaciones_epidemiologicas")
+}
+
+// ── Consentimiento informado de procedimientos ───────────────────────
+// Distinto del ConsentimientoAcceso (acceso a Historia Clínica): este es el
+// consentimiento informado del propio procedimiento/cirugía. Mismo patrón de
+// re-verificación de CI que ConsentimientoAcceso, en vez de una firma digital
+// real (fuera de alcance: no hay infraestructura de firma electrónica).
+model ConsentimientoProcedimiento {
+  id                       Int       @id @default(autoincrement()) @map("cop_id")
+  personaId                Int?      @map("cop_persona_id")
+  persona                  Persona?  @relation(fields: [personaId], references: [id])
+  ci                       String    @map("cop_ci")
+  paciente                 String    @map("cop_paciente")
+  origenTipo               String    @map("cop_origen_tipo") // cirugia | procedimiento_invasivo
+  origenId                 Int       @map("cop_origen_id")
+  procedimientoDescripcion String    @map("cop_procedimiento_descripcion")
+  riesgosExplicados        String?   @map("cop_riesgos_explicados")
+  medicoId                 Int?      @map("cop_medico_id")
+  ciConfirmacion           String?   @map("cop_ci_confirmacion")
+  estado                   String    @default("pendiente") @map("cop_estado") // pendiente | otorgado | rechazado
+  fechaOtorgado            DateTime? @map("cop_fecha_otorgado")
+  creadoEn                 DateTime  @default(now()) @map("cop_creado_en")
+
+  medico Medico? @relation(fields: [medicoId], references: [id])
+
+  @@map("consentimientos_procedimiento")
+}
+
+// ── Fichas clínicas por especialidad ────────────────────────────────
+//
+// Una fila por atención. Acompañan a la NotaConsulta (no la reemplazan) y se
+// vinculan con `@unique`, de modo que un doble submit no pueda duplicarlas.
+// Misma forma que ConsultaOdontologica, que fue el primer caso.
+
+model FichaGinecologica {
+  id             Int      @id @default(autoincrement()) @map("fgi_id")
+  personaId      Int?     @map("fgi_persona_id")
+  reservaId      Int?     @map("fgi_reserva_id")
+  notaConsultaId Int?     @unique @map("fgi_nota_consulta_id")
+  ci             String   @map("fgi_ci")
+  paciente       String   @map("fgi_paciente")
+  fecha          DateTime @default(now()) @map("fgi_fecha") @db.Date
+
+  menarquiaEdad             Int?      @map("fgi_menarquia_edad")
+  fum                       DateTime? @map("fgi_fum") @db.Date
+  cicloDuracionDias         Int?      @map("fgi_ciclo_duracion_dias")
+  cicloFrecuenciaDias       Int?      @map("fgi_ciclo_frecuencia_dias")
+  cicloRegular              Boolean?  @map("fgi_ciclo_regular")
+  caracteristicasSangrado   String?   @map("fgi_caracteristicas_sangrado")
+  dismenorrea               String?   @map("fgi_dismenorrea")
+  menopausia                Boolean?  @map("fgi_menopausia")
+  edadMenopausia            Int?      @map("fgi_edad_menopausia")
+  metodoAnticonceptivo      String?   @map("fgi_metodo_anticonceptivo")
+  antecedentesGinecologicos String?   @map("fgi_antecedentes_ginecologicos")
+  antecedentesIts           String?   @map("fgi_antecedentes_its")
+
+  inspeccionGenital String? @map("fgi_inspeccion_genital")
+  especuloscopia    String? @map("fgi_especuloscopia")
+  cuelloUterino     String? @map("fgi_cuello_uterino")
+  flujoVaginal      String? @map("fgi_flujo_vaginal")
+  tactoVaginal      String? @map("fgi_tacto_vaginal")
+  uteroAnexos       String? @map("fgi_utero_anexos")
+  hallazgos         String? @map("fgi_hallazgos")
+
+  papFecha            DateTime? @map("fgi_pap_fecha") @db.Date
+  papResultado        String?   @map("fgi_pap_resultado")
+  hpvFecha            DateTime? @map("fgi_hpv_fecha") @db.Date
+  hpvResultado        String?   @map("fgi_hpv_resultado")
+  mamografiaFecha     DateTime? @map("fgi_mamografia_fecha") @db.Date
+  mamografiaResultado String?   @map("fgi_mamografia_resultado")
+  procedimientos      String?   @map("fgi_procedimientos")
+
+  persona      Persona?      @relation(fields: [personaId], references: [id])
+  reserva      Reserva?      @relation(fields: [reservaId], references: [id])
+  notaConsulta NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
+
+  @@index([personaId, fecha])
+  @@map("fichas_ginecologicas")
+}
+
+model FichaObstetrica {
+  id             Int      @id @default(autoincrement()) @map("fob_id")
+  personaId      Int?     @map("fob_persona_id")
+  reservaId      Int?     @map("fob_reserva_id")
+  notaConsultaId Int?     @unique @map("fob_nota_consulta_id")
+  ci             String   @map("fob_ci")
+  paciente       String   @map("fob_paciente")
+  fecha          DateTime @default(now()) @map("fob_fecha") @db.Date
+
+  gestaciones           Int?    @map("fob_gestaciones")
+  partos                Int?    @map("fob_partos")
+  cesareas              Int?    @map("fob_cesareas")
+  abortos               Int?    @map("fob_abortos")
+  hijosVivos            Int?    @map("fob_hijos_vivos")
+  complicacionesPrevias String? @map("fob_complicaciones_previas")
+
+  fum                    DateTime? @map("fob_fum") @db.Date
+  /// Instantánea al momento del control: un control viejo debe seguir diciendo
+  /// lo mismo, no recalcularse contra la fecha de hoy. La calcula el servidor.
+  edadGestacionalSemanas Int?      @map("fob_eg_semanas")
+  edadGestacionalDias    Int?      @map("fob_eg_dias")
+  fpp                    DateTime? @map("fob_fpp") @db.Date
+  tipoEmbarazo           String?   @map("fob_tipo_embarazo")
+  embarazoRiesgo         Boolean?  @map("fob_embarazo_riesgo")
+  motivoRiesgo           String?   @map("fob_motivo_riesgo")
+  numeroControles        Int?      @map("fob_numero_controles")
+
+  peso                    Float?   @map("fob_peso")
+  presionArterial         String?  @map("fob_presion_arterial")
+  alturaUterina           Float?   @map("fob_altura_uterina")
+  frecuenciaCardiacaFetal Int?     @map("fob_fcf")
+  movimientosFetales      Boolean? @map("fob_movimientos_fetales")
+  presentacionFetal       String?  @map("fob_presentacion_fetal")
+  edema                   String?  @map("fob_edema")
+  sangrado                Boolean? @map("fob_sangrado")
+  contracciones           Boolean? @map("fob_contracciones")
+  signosAlarma            String?  @map("fob_signos_alarma")
+
+  grupoRh      String? @map("fob_grupo_rh")
+  laboratorios String? @map("fob_laboratorios")
+  ecografia    String? @map("fob_ecografia")
+  tamizajes    String? @map("fob_tamizajes")
+
+  persona      Persona?      @relation(fields: [personaId], references: [id])
+  reserva      Reserva?      @relation(fields: [reservaId], references: [id])
+  notaConsulta NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
+
+  @@index([personaId, fecha])
+  @@map("fichas_obstetricas")
+}
+
+model FichaPediatrica {
+  id             Int      @id @default(autoincrement()) @map("fpe_id")
+  personaId      Int?     @map("fpe_persona_id")
+  reservaId      Int?     @map("fpe_reserva_id")
+  notaConsultaId Int?     @unique @map("fpe_nota_consulta_id")
+  ci             String   @map("fpe_ci")
+  paciente       String   @map("fpe_paciente")
+  fecha          DateTime @default(now()) @map("fpe_fecha") @db.Date
+
+  desarrolloMotor     String? @map("fpe_desarrollo_motor")
+  desarrolloLenguaje  String? @map("fpe_desarrollo_lenguaje")
+  desarrolloSocial    String? @map("fpe_desarrollo_social")
+  desarrolloCognitivo String? @map("fpe_desarrollo_cognitivo")
+  hitosAlcanzados     String? @map("fpe_hitos_alcanzados")
+
+  lactancia                  String? @map("fpe_lactancia")
+  alimentacionComplementaria String? @map("fpe_alimentacion_complementaria")
+  alimentacionActual         String? @map("fpe_alimentacion_actual")
+  evaluacionNutricional      String? @map("fpe_evaluacion_nutricional")
+
+  prematuridad             Boolean? @map("fpe_prematuridad")
+  semanasGestacionNacer    Int?     @map("fpe_semanas_gestacion_nacer")
+  pesoNacer                Float?   @map("fpe_peso_nacer")
+  complicacionesNeonatales String?  @map("fpe_complicaciones_neonatales")
+  hospitalizaciones        String?  @map("fpe_hospitalizaciones")
+
+  responsableNombre     String? @map("fpe_responsable_nombre")
+  responsableParentesco String? @map("fpe_responsable_parentesco")
+
+  persona      Persona?      @relation(fields: [personaId], references: [id])
+  reserva      Reserva?      @relation(fields: [reservaId], references: [id])
+  notaConsulta NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
+
+  @@index([personaId, fecha])
+  @@map("fichas_pediatricas")
+}
+
+model FichaOftalmologica {
+  id             Int      @id @default(autoincrement()) @map("fof_id")
+  personaId      Int?     @map("fof_persona_id")
+  reservaId      Int?     @map("fof_reserva_id")
+  notaConsultaId Int?     @unique @map("fof_nota_consulta_id")
+  ci             String   @map("fof_ci")
+  paciente       String   @map("fof_paciente")
+  fecha          DateTime @default(now()) @map("fof_fecha") @db.Date
+
+  avScOd String? @map("fof_av_sc_od")
+  avScOi String? @map("fof_av_sc_oi")
+  avCcOd String? @map("fof_av_cc_od")
+  avCcOi String? @map("fof_av_cc_oi")
+
+  esferaOd         Float? @map("fof_esfera_od")
+  cilindroOd       Float? @map("fof_cilindro_od")
+  ejeOd            Int?   @map("fof_eje_od")
+  adicionOd        Float? @map("fof_adicion_od")
+  esferaOi         Float? @map("fof_esfera_oi")
+  cilindroOi       Float? @map("fof_cilindro_oi")
+  ejeOi            Int?   @map("fof_eje_oi")
+  adicionOi        Float? @map("fof_adicion_oi")
+  distanciaPupilar Float? @map("fof_distancia_pupilar")
+
+  /// Hallazgos por segmento, texto libre. Claves validadas con whitelist.
+  examenOd Json @default("{}") @map("fof_examen_od")
+  examenOi Json @default("{}") @map("fof_examen_oi")
+
+  pioOd     Float?  @map("fof_pio_od")
+  pioOi     Float?  @map("fof_pio_oi")
+  pioMetodo String? @map("fof_pio_metodo")
+
+  movimientosOculares String?  @map("fof_movimientos_oculares")
+  alineacion          String?  @map("fof_alineacion")
+  diplopia            Boolean? @map("fof_diplopia")
+  camposVisuales      String?  @map("fof_campos_visuales")
+
+  /// od | oi | bilateral
+  diagnosticoLateralidad String? @map("fof_diagnostico_lateralidad")
+  diagnosticoDetalle     String? @map("fof_diagnostico_detalle")
+
+  persona      Persona?      @relation(fields: [personaId], references: [id])
+  reserva      Reserva?      @relation(fields: [reservaId], references: [id])
+  notaConsulta NotaConsulta? @relation(fields: [notaConsultaId], references: [id])
+
+  @@index([personaId, fecha])
+  @@map("fichas_oftalmologicas")
+}

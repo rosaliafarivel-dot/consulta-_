@@ -1,0 +1,50 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/asuss"></ion-back-button></ion-buttons>
+    <ion-title>Tablero de Mando</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando tablero...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+    <div class="resumen-global">
+      <div class="resumen-item-global">
+        <span class="valor-global success">{{ cumplen() }}</span>
+        <span class="label-global">Cumplen meta</span>
+      </div>
+      <div class="separador"></div>
+      <div class="resumen-item-global">
+        <span class="valor-global danger">{{ noCumplen() }}</span>
+        <span class="label-global">Por mejorar</span>
+      </div>
+      <div class="separador"></div>
+      <div class="resumen-item-global">
+        <span class="valor-global">{{ indicadores.length }}</span>
+        <span class="label-global">Total indicadores</span>
+      </div>
+    </div>
+
+    <div *ngFor="let cat of categorias()" class="categoria-bloque">
+      <div class="categoria-header">
+        <h3>{{ cat }}</h3>
+        <div class="progreso-cat">
+          <ion-progress-bar [value]="porcentajeCat(cat)/100" [color]="colorPct(porcentajeCat(cat))"></ion-progress-bar>
+          <span class="pct-label" [class.success]="porcentajeCat(cat)>=80" [class.danger]="porcentajeCat(cat)<50">{{ porcentajeCat(cat) }}%</span>
+        </div>
+      </div>
+      <div class="indicadores-cat">
+        <div *ngFor="let ind of porCategoria(cat)" class="mini-indicador" [class.cumple]="ind.cumple">
+          <div class="mini-top">
+            <span class="mini-nombre">{{ ind.nombre }}</span>
+            <ion-icon [name]="ind.cumple?'checkmark-circle':'close-circle'" [color]="ind.cumple?'success':'danger'"></ion-icon>
+          </div>
+          <span class="mini-valor">{{ ind.valor }} / {{ ind.meta }} {{ ind.unidad }}</span>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

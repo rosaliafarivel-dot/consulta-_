@@ -1,0 +1,37 @@
+{
+  "documentos_respaldo": [
+    {
+      "dcr_id": 1,
+      "dcr_persona_id": 4,
+      "dcr_tipo_documento": "CERTIFICADO_MATRIMONIO",
+      "dcr_numero_documento": "MAT-2019-004512",
+      "dcr_fecha_emision": "2019-02-20",
+      "dcr_entidad_emisora": "SERECI La Paz",
+      "dcr_estado_validacion": "VALIDADO",
+      "dcr_observacion": null,
+      "dcr_usuario_registro": 1
+    },
+    {
+      "dcr_id": 2,
+      "dcr_persona_id": 5,
+      "dcr_tipo_documento": "CERTIFICADO_NACIMIENTO",
+      "dcr_numero_documento": "NAC-2010-118822",
+      "dcr_fecha_emision": "2010-10-04",
+      "dcr_entidad_emisora": "SERECI La Paz",
+      "dcr_estado_validacion": "VALIDADO",
+      "dcr_observacion": null,
+      "dcr_usuario_registro": 1
+    },
+    {
+      "dcr_id": 3,
+      "dcr_persona_id": 6,
+      "dcr_tipo_documento": "CERTIFICADO_NACIMIENTO",
+      "dcr_numero_documento": "NAC-2015-337401",
+      "dcr_fecha_emision": "2015-03-02",
+      "dcr_entidad_emisora": "SERECI Cochabamba",
+      "dcr_estado_validacion": "VALIDADO",
+      "dcr_observacion": null,
+      "dcr_usuario_registro": 1
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+@import '../../../theme/responsive-table';
+
+.conteo-fichas {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--fs-body-sm, 0.85rem);
+  color: var(--text-tertiary);
+}
+
+.form-panel {
+  width: 80%;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+
+  @media (min-width: 768px) { padding: 0 var(--space-4) var(--space-6); }
+  @media (max-width: 600px) { width: 100%; }
+}
+
+.items-receta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  @media (min-width: 768px) { display: none; }
+}
+
+.item-receta-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-1);
+}
+
+.item-receta-icono {
+  width: 40px; height: 40px; border-radius: var(--radius-sm);
+  background: rgba(var(--ion-color-primary-rgb), .12);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  ion-icon { font-size: 20px; color: var(--brand-primary); }
+}
+
+.item-receta-content {
+  flex: 1;
+  min-width: 0;
+  h4 { margin: 0 0 2px; font-size: var(--fs-body); font-weight: var(--fw-semibold); color: var(--text-primary); }
+  p { margin: 0; font-size: var(--fs-body-sm); color: var(--text-secondary); }
+}

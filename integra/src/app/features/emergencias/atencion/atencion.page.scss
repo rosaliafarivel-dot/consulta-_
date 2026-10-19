@@ -1,0 +1,43 @@
+// global patterns apply
+
+// Manchester Triage System 5-level colors — same fixed palette used in
+// triaje/triaje.page.scss (Angular emulated encapsulation means the
+// styles can't be shared across page components).
+.nivel-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  color: white;
+}
+.nivel-rojo    { background: #C81E1E; }
+.nivel-naranja { background: #C27803; }
+.nivel-amarillo{ background: #CA8A04; }
+.nivel-verde   { background: #057A55; }
+.nivel-azul    { background: #1A56DB; }
+
+.cabecera-atencion {
+  background: var(--ion-color-danger);
+}
+
+.nivel-badge-lg {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+
+.cabecera-nombre {
+  color: #fff;
+  margin: 0 0 2px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.cabecera-motivo {
+  color: rgba(255, 255, 255, .8);
+  margin: 0;
+  font-size: 13px;
+}

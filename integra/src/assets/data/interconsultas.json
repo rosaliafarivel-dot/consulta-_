@@ -1,0 +1,40 @@
+{
+  "interconsultas": [
+    {
+      "itc_id": 1,
+      "itc_paciente_id": 1,
+      "itc_paciente_nombre": "Mamani Quispe, Juan",
+      "itc_medico_solicitante": "Dr. Mendoza",
+      "itc_especialidad_id": 4,
+      "itc_motivo": "Evaluación por dolor torácico atípico",
+      "itc_urgente": true,
+      "itc_estado": "pendiente",
+      "itc_fecha_solicitud": "2026-06-10"
+    },
+    {
+      "itc_id": 2,
+      "itc_paciente_id": 2,
+      "itc_paciente_nombre": "Flores Lima, Carmen",
+      "itc_medico_solicitante": "Dra. Rojas",
+      "itc_especialidad_id": 5,
+      "itc_motivo": "Cefalea recurrente sin respuesta a tratamiento",
+      "itc_urgente": false,
+      "itc_estado": "resuelta",
+      "itc_fecha_solicitud": "2026-06-08",
+      "itc_fecha_respuesta": "2026-06-09",
+      "itc_respuesta": "Se descarta causa estructural. TAC craneal normal. Manejo con amitriptilina 10mg nocturno y control en 4 semanas."
+    },
+    {
+      "itc_id": 3,
+      "itc_paciente_id": 3,
+      "itc_paciente_nombre": "Condori Apaza, Luis",
+      "itc_medico_solicitante": "Dr. Alvarado",
+      "itc_especialidad_id": 6,
+      "itc_motivo": "Fractura de tobillo — evaluación quirúrgica",
+      "itc_urgente": false,
+      "itc_estado": "aceptada",
+      "itc_fecha_solicitud": "2026-06-11",
+      "itc_fecha_respuesta": "2026-06-11"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Preoperatorio</h1>
+      <p class="page-subtitulo">Checklists de preparación quirúrgica</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando checklists...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && checklists.length===0">
+    <ion-icon name="checkbox-outline"></ion-icon>
+    <p>No hay checklists preoperatorias</p>
+  </div>
+
+  <ion-accordion-group *ngIf="!cargando && checklists.length>0">
+    <ion-accordion *ngFor="let cl of checklists" [value]="cl.id.toString()">
+      <ion-item slot="header">
+        <ion-label>
+          <h2>{{ cl.paciente }}</h2>
+          <p>{{ cl.cirugia }}</p>
+        </ion-label>
+        <div slot="end" class="progreso-contenedor">
+          <ion-progress-bar [value]="porcentaje(cl)/100" [color]="colorProgreso(porcentaje(cl))"></ion-progress-bar>
+          <span class="progreso-texto">{{ porcentaje(cl) }}%</span>
+        </div>
+      </ion-item>
+      <div slot="content" class="checklist-items">
+        <ion-item *ngFor="let item of cl.items" (click)="toggleItem(cl, item)" button>
+          <ion-icon slot="start" [name]="item.completado?'checkmark-circle':'ellipse-outline'" [color]="item.completado?'success':'medium'"></ion-icon>
+          <ion-label>{{ item.descripcion }}</ion-label>
+        </ion-item>
+      </div>
+    </ion-accordion>
+  </ion-accordion-group>
+</ion-content>

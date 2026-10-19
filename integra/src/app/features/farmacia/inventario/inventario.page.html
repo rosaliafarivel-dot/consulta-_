@@ -1,0 +1,45 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-title>Inventario Farmacia</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-searchbar [(ngModel)]="terminoBusqueda" placeholder="Buscar medicamento..." debounce="250"></ion-searchbar>
+
+  <ion-segment [(ngModel)]="filtro" class="segmento-filtro">
+    <ion-segment-button value="todos">Todos</ion-segment-button>
+    <ion-segment-button value="alerta">
+      <ion-icon name="warning-outline" color="warning"></ion-icon> Stock bajo
+    </ion-segment-button>
+  </ion-segment>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando inventario...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+    <p class="seccion-titulo">{{ listaFiltrada.length }} ítem(s) · {{ totalAlertas() }} alerta(s)</p>
+
+    <ion-list *ngIf="listaFiltrada.length>0">
+      <ion-item *ngFor="let item of listaFiltrada">
+        <ion-icon [name]="item.alertaStock?'warning-outline':'checkmark-circle-outline'" slot="start" [color]="item.alertaStock?'warning':'success'"></ion-icon>
+        <ion-label>
+          <h2>
+            <ion-badge class="badge-outline">{{ item.medicamento?.mdm_codigo }}</ion-badge>
+            {{ item.medicamento?.mdm_nombre_comercial }}
+          </h2>
+          <p>Lote: {{ item.nvn_lote }} · Vence: {{ item.nvn_fecha_vencimiento | date:'MM/yyyy' }}</p>
+          <p>Existencia: <strong>{{ item.nvn_existencia }}</strong> (Min: {{ item.nvn_stock_minimo }} / Max: {{ item.nvn_stock_maximo }})</p>
+          <ion-progress-bar [value]="porcentajeStock(item)/100" [color]="item.alertaStock?'warning':'success'" class="barra-stock"></ion-progress-bar>
+        </ion-label>
+        <ion-badge slot="end" [color]="item.alertaStock?'warning':'success'">{{ item.nvn_existencia }}</ion-badge>
+      </ion-item>
+    </ion-list>
+
+    <div class="sin-resultados" *ngIf="listaFiltrada.length===0">
+      <ion-icon name="checkmark-circle-outline"></ion-icon>
+      <p>Sin alertas de stock</p>
+    </div>
+  </ng-container>
+</ion-content>

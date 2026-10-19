@@ -1,0 +1,58 @@
+<ion-content>
+  <div class="page-header">
+    <h1 class="page-titulo">Equipamiento de Laboratorio</h1>
+    <p class="page-subtitulo">Inventario y estado del equipamiento</p>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Cargando equipamiento...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+
+    <!-- Tarjetas de resumen -->
+    <div class="resumen-grid">
+      <div class="resumen-card">
+        <span class="resumen-valor">{{ resumen.total }}</span>
+        <span class="resumen-label">Total</span>
+      </div>
+      <div class="resumen-card resumen-card--operativo">
+        <span class="resumen-valor">{{ resumen.operativos }}</span>
+        <span class="resumen-label">Operativos</span>
+      </div>
+      <div class="resumen-card resumen-card--mantenimiento">
+        <span class="resumen-valor">{{ resumen.mantenimiento }}</span>
+        <span class="resumen-label">Mantenimiento</span>
+      </div>
+      <div class="resumen-card resumen-card--fuera">
+        <span class="resumen-valor">{{ resumen.fueraServicio }}</span>
+        <span class="resumen-label">Fuera de servicio</span>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filtros-fila">
+      <ion-select [(ngModel)]="filtroCategoria" interface="popover" placeholder="Todas las categorías">
+        <ion-select-option value="todos">Todas las categorías</ion-select-option>
+        <ion-select-option *ngFor="let c of categorias" [value]="c.valor">{{ c.label }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="filtroEstado" interface="popover" placeholder="Todos los estados">
+        <ion-select-option value="todos">Todos los estados</ion-select-option>
+        <ion-select-option *ngFor="let e of estados" [value]="e.valor">{{ e.label }}</ion-select-option>
+      </ion-select>
+    </div>
+
+    <!-- Tabla -->
+    <div class="form-panel">
+      <app-section-card titulo="Equipos registrados">
+        <app-data-table
+          [columnas]="columnas"
+          [filas]="filas"
+          mensajeVacio="No hay equipos para los filtros seleccionados">
+        </app-data-table>
+      </app-section-card>
+    </div>
+
+  </ng-container>
+</ion-content>

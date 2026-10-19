@@ -1,0 +1,103 @@
+<ion-content>
+  <app-page-scaffold
+    titulo="Verificar derechos"
+    subtitulo="Consulta por documento. Cubre titulares y beneficiarios.">
+
+    <app-section-card titulo="Consulta al padrón">
+      <div class="consulta-campos">
+        <app-form-field label="Tipo de documento">
+          <ion-select [(ngModel)]="tipoDocumento" interface="popover" placeholder="Seleccione">
+            <ion-select-option *ngFor="let t of tiposDocumento" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+          </ion-select>
+        </app-form-field>
+
+        <app-form-field label="Número de documento" [required]="true">
+          <ion-input
+            type="text"
+            [(ngModel)]="numeroDocumento"
+            placeholder="Ej. 1234567"
+            (keyup.enter)="verificar()"></ion-input>
+        </app-form-field>
+
+        <app-form-field label="Complemento" hint="Sólo si el documento lo lleva">
+          <ion-input type="text" [(ngModel)]="complemento" placeholder="Ej. 1A" (keyup.enter)="verificar()"></ion-input>
+        </app-form-field>
+      </div>
+
+      <div class="consulta-acciones">
+        <ion-button (click)="verificar()" [disabled]="verificando || !numeroDocumento.trim()">
+          <ion-spinner name="crescent" slot="start" *ngIf="verificando"></ion-spinner>
+          <ion-icon slot="start" name="shield-checkmark-outline" *ngIf="!verificando"></ion-icon>
+          {{ verificando ? 'Consultando…' : 'Verificar derechos' }}
+        </ion-button>
+        <ion-button fill="outline" color="medium" (click)="limpiar()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Limpiar
+        </ion-button>
+      </div>
+    </app-section-card>
+
+    <app-empty-state
+      *ngIf="error"
+      icono="cloud-offline-outline"
+      titulo="Error de consulta"
+      [subtitulo]="error"></app-empty-state>
+
+    <ng-container *ngIf="resultado">
+      <app-empty-state
+        *ngIf="!resultado.encontrado"
+        icono="person-remove-outline"
+        titulo="No figura en el padrón"
+        subtitulo="No existe ninguna persona registrada con ese documento."></app-empty-state>
+
+      <ng-container *ngIf="resultado.encontrado && resultado.paciente as p">
+        <!-- Veredicto operativo: sólo la afiliación decide si se puede atender. -->
+        <div class="veredicto" [class.veredicto--ok]="resultado.derechos.vigente"
+             [class.veredicto--no]="!resultado.derechos.vigente">
+          <ion-icon [name]="resultado.derechos.vigente ? 'checkmark-circle' : 'close-circle'" aria-hidden="true"></ion-icon>
+          <div>
+            <h2>{{ resultado.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos vigentes' }}</h2>
+            <p>{{ resultado.derechos.motivo }}</p>
+          </div>
+        </div>
+
+        <app-section-card titulo="Afiliado">
+          <dl class="detalle">
+            <div><dt>Nombre</dt><dd>{{ p.nombreCompleto }}</dd></div>
+            <div>
+              <dt>Documento</dt>
+              <dd>
+                {{ p.numeroDocumento || 'Sin documento' }}<span *ngIf="p.complemento">-{{ p.complemento }}</span>
+                <span *ngIf="p.lugarExpedicion"> {{ p.lugarExpedicion }}</span>
+              </dd>
+            </div>
+            <div><dt>Edad</dt><dd>{{ p.edad }} años</dd></div>
+            <div><dt>Sexo</dt><dd>{{ p.sexo === 'M' ? 'Masculino' : 'Femenino' }}</dd></div>
+            <div *ngIf="p.grupoSanguineo"><dt>Grupo sanguíneo</dt><dd>{{ p.grupoSanguineo }}</dd></div>
+            <div><dt>Condición</dt><dd>{{ p.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}</dd></div>
+            <div *ngIf="p.rol === 'BENEFICIARIO'"><dt>Parentesco</dt><dd>{{ parentescoLegible }}</dd></div>
+            <div *ngIf="p.titularNombre"><dt>Titular</dt><dd>{{ p.titularNombre }}</dd></div>
+            <div *ngIf="p.enteGestor"><dt>Ente gestor</dt><dd>{{ p.enteGestor }}</dd></div>
+            <div *ngIf="p.empleador"><dt>Entidad empleadora</dt><dd>{{ p.empleador.razonSocial }}</dd></div>
+          </dl>
+        </app-section-card>
+
+        <!-- Las tres dimensiones se muestran por separado, como exige la normativa. -->
+        <app-section-card titulo="Estados">
+          <div class="estados-fila">
+            <app-status-chip [tono]="tonoAfiliacion" [texto]="textoAfiliacion"></app-status-chip>
+            <app-status-chip [tono]="tonoIdentidad" [texto]="textoIdentidad"></app-status-chip>
+            <app-status-chip
+              *ngIf="resultado.derechos.estadoRelacion"
+              [tono]="tonoRelacion"
+              [texto]="textoRelacion"></app-status-chip>
+          </div>
+          <p class="estados-nota">
+            La identidad sin validar se informa pero no suspende la atención; sí excluye a la
+            persona del conteo de población validada que se reporta a la ASUSS.
+          </p>
+        </app-section-card>
+      </ng-container>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

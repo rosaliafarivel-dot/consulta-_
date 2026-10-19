@@ -1,0 +1,17 @@
+app-modulo-menu {
+  ion-list-header {
+    .menu-titulo {
+      font-weight: var(--fw-bold);
+      font-size: var(--fs-caption);
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+  }
+
+  .item-activo {
+    --background: rgba(var(--ion-color-success-rgb), .12);
+    --color: var(--ion-color-success);
+    font-weight: var(--fw-semibold);
+  }
+}

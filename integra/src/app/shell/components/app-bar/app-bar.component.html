@@ -1,0 +1,37 @@
+<header class="bar" role="banner">
+  <div class="bar__izq">
+    <a class="bar__marca" routerLink="/landing" aria-label="Integra — inicio">
+      <ion-icon class="bar__logo" name="pulse-outline" aria-hidden="true"></ion-icon>
+      <span class="bar__wordmark" *ngIf="bp.esAncho()">INTEGRA</span>
+    </a>
+  </div>
+
+  <div class="bar__buscar">
+    <app-global-patient-search></app-global-patient-search>
+  </div>
+
+  <div class="bar__der">
+    <button
+      type="button"
+      class="bar__icono"
+      [attr.aria-label]="theme.oscuroActivo() ? 'Activar modo claro' : 'Activar modo oscuro'"
+      (click)="alternarTema()">
+      <ion-icon [name]="theme.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+    </button>
+
+    <div class="chip">
+      <span class="chip__avatar" aria-hidden="true">{{ iniciales }}</span>
+      <span class="chip__datos" *ngIf="bp.esAncho()">
+        <span class="chip__nombre">{{ nombreUsuario }}</span>
+        <span class="chip__rol">{{ nombreRol }}</span>
+      </span>
+      <button
+        type="button"
+        class="bar__icono chip__salir"
+        aria-label="Cerrar sesión"
+        (click)="cerrarSesion()">
+        <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </div>
+  </div>
+</header>

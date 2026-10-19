@@ -1,0 +1,58 @@
+{
+  "consultorios": [
+    {
+      "cns_id": 1,
+      "cns_nombre": "Consultorio 101",
+      "cns_establecimiento_id": 1,
+      "cns_especialidad_id": 4,
+      "cns_piso": 1,
+      "cns_numero": "101",
+      "cns_activo": true
+    },
+    {
+      "cns_id": 2,
+      "cns_nombre": "Consultorio 102",
+      "cns_establecimiento_id": 1,
+      "cns_especialidad_id": 2,
+      "cns_piso": 1,
+      "cns_numero": "102",
+      "cns_activo": true
+    },
+    {
+      "cns_id": 3,
+      "cns_nombre": "Consultorio 201",
+      "cns_establecimiento_id": 1,
+      "cns_especialidad_id": 1,
+      "cns_piso": 2,
+      "cns_numero": "201",
+      "cns_activo": true
+    },
+    {
+      "cns_id": 4,
+      "cns_nombre": "Consultorio 202",
+      "cns_establecimiento_id": 1,
+      "cns_especialidad_id": 5,
+      "cns_piso": 2,
+      "cns_numero": "202",
+      "cns_activo": true
+    },
+    {
+      "cns_id": 5,
+      "cns_nombre": "Consultorio 301",
+      "cns_establecimiento_id": 2,
+      "cns_especialidad_id": 3,
+      "cns_piso": 3,
+      "cns_numero": "301",
+      "cns_activo": true
+    },
+    {
+      "cns_id": 6,
+      "cns_nombre": "Consultorio Odontología",
+      "cns_establecimiento_id": 1,
+      "cns_especialidad_id": 15,
+      "cns_piso": 1,
+      "cns_numero": "106",
+      "cns_activo": true
+    }
+  ]
+}

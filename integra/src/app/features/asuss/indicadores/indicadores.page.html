@@ -1,0 +1,54 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/asuss"></ion-back-button></ion-buttons>
+    <ion-title>Indicadores ASUSS</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="resumen-barra" *ngIf="!cargando">
+    <div class="resumen-item">
+      <span class="resumen-valor success">{{ cumplen() }}</span>
+      <span class="resumen-label">Cumplen meta</span>
+    </div>
+    <div class="resumen-item">
+      <span class="resumen-valor danger">{{ indicadores.length - cumplen() }}</span>
+      <span class="resumen-label">Por mejorar</span>
+    </div>
+    <div class="resumen-item">
+      <span class="resumen-valor">{{ indicadores.length }}</span>
+      <span class="resumen-label">Total</span>
+    </div>
+  </div>
+
+  <div class="filtros-chips">
+    <ion-chip *ngFor="let c of categorias" [color]="categoriaActiva===c?'success':''" (click)="seleccionarCategoria(c)">{{ c }}</ion-chip>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando indicadores...</p>
+  </div>
+
+  <div class="indicadores-grid">
+    <div class="tarjeta-indicador" *ngFor="let ind of filtrados">
+      <div class="ind-header">
+        <div>
+          <h3>{{ ind.nombre }}</h3>
+          <span class="ind-categoria">{{ ind.categoria }}</span>
+        </div>
+        <ion-icon [name]="iconoTendencia(ind.tendencia)" [color]="colorTendencia(ind)" class="icono-tendencia"></ion-icon>
+      </div>
+      <div class="ind-valores">
+        <div class="ind-valor-actual" [class.cumple]="ind.cumple" [class.no-cumple]="!ind.cumple">
+          {{ ind.valor }} <span class="ind-unidad">{{ ind.unidad }}</span>
+        </div>
+        <div class="ind-meta">Meta: {{ ind.meta }} {{ ind.unidad }}</div>
+      </div>
+      <ion-progress-bar [value]="ind.valor / (ind.meta * 1.2)" [color]="colorCumplimiento(ind)"></ion-progress-bar>
+      <p class="ind-descripcion">{{ ind.descripcion }}</p>
+      <ion-chip [color]="colorCumplimiento(ind)" class="chip-cumple">
+        {{ ind.cumple ? 'Cumple meta' : 'Por mejorar' }}
+      </ion-chip>
+    </div>
+  </div>
+</ion-content>

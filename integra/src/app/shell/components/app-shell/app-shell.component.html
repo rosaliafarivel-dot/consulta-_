@@ -1,0 +1,45 @@
+<div class="shell">
+  <app-app-bar></app-app-bar>
+
+  <!-- Teléfono: tabs de módulo con scroll horizontal + tabs de sección, ambos debajo del header. -->
+  <ng-container *ngIf="bp.esTelefono()">
+    <app-module-tab-bar></app-module-tab-bar>
+    <app-module-nav
+      *ngIf="moduloActivo() !== null"
+      class="shell__nav-telefono"
+      [moduloId]="moduloActivo()!.mdl_id"
+      orientacion="horizontal">
+    </app-module-nav>
+  </ng-container>
+
+  <div class="shell__cuerpo">
+    <app-nav-rail *ngIf="bp.esAncho()"></app-nav-rail>
+
+    <main class="shell__main" role="main" id="shell-content">
+      <app-patient-header></app-patient-header>
+      <app-breadcrumbs></app-breadcrumbs>
+
+      <!-- Tablet: nav de sección horizontal sobre el contenido -->
+      <app-module-nav
+        *ngIf="mostrarNavSeccion && bp.esTablet()"
+        class="shell__nav-tablet"
+        [moduloId]="moduloActivo()!.mdl_id"
+        orientacion="horizontal">
+      </app-module-nav>
+
+      <div class="shell__region">
+        <!-- Escritorio: nav de sección como columna secundaria -->
+        <app-module-nav
+          *ngIf="mostrarNavSeccion && bp.esEscritorio()"
+          class="shell__nav-lateral"
+          [moduloId]="moduloActivo()!.mdl_id"
+          orientacion="vertical">
+        </app-module-nav>
+
+        <div class="shell__outlet">
+          <ion-router-outlet></ion-router-outlet>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>

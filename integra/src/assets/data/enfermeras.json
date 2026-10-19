@@ -1,0 +1,74 @@
+{
+  "enfermeras": [
+    {
+      "enf_id": 1,
+      "enf_ci": "7890123",
+      "enf_nombre": "Ana María",
+      "enf_apellido_paterno": "Flores",
+      "enf_apellido_materno": "Salinas",
+      "enf_registro_profesional": "RE-10001",
+      "enf_area": "Consulta Externa",
+      "enf_establecimiento_id": 1,
+      "enf_telefono": "76789012",
+      "enf_email": "aflores@integra.gob.bo",
+      "enf_usuario_id": 3,
+      "enf_estado": "activo"
+    },
+    {
+      "enf_id": 2,
+      "enf_ci": "8901234",
+      "enf_nombre": "Patricia",
+      "enf_apellido_paterno": "Condori",
+      "enf_apellido_materno": "Quispe",
+      "enf_registro_profesional": "RE-10002",
+      "enf_area": "Emergencias",
+      "enf_establecimiento_id": 1,
+      "enf_telefono": "77890123",
+      "enf_email": "pcondori@integra.gob.bo",
+      "enf_usuario_id": 0,
+      "enf_estado": "activo"
+    },
+    {
+      "enf_id": 3,
+      "enf_ci": "9012345",
+      "enf_nombre": "Carmen Rosa",
+      "enf_apellido_paterno": "Vargas",
+      "enf_apellido_materno": "Torres",
+      "enf_registro_profesional": "RE-10003",
+      "enf_area": "Internación",
+      "enf_establecimiento_id": 1,
+      "enf_telefono": "78901234",
+      "enf_email": "cvargas@integra.gob.bo",
+      "enf_usuario_id": 0,
+      "enf_estado": "activo"
+    },
+    {
+      "enf_id": 4,
+      "enf_ci": "1234567",
+      "enf_nombre": "Rosa Elena",
+      "enf_apellido_paterno": "Mamani",
+      "enf_apellido_materno": "Choque",
+      "enf_registro_profesional": "RE-10004",
+      "enf_area": "UTI",
+      "enf_establecimiento_id": 1,
+      "enf_telefono": "79012345",
+      "enf_email": "rmamani@integra.gob.bo",
+      "enf_usuario_id": 0,
+      "enf_estado": "activo"
+    },
+    {
+      "enf_id": 5,
+      "enf_ci": "2345679",
+      "enf_nombre": "Silvia",
+      "enf_apellido_paterno": "Apaza",
+      "enf_apellido_materno": "Limachi",
+      "enf_registro_profesional": "RE-10005",
+      "enf_area": "Quirúrgico",
+      "enf_establecimiento_id": 2,
+      "enf_telefono": "70123456",
+      "enf_email": "sapaza@integra.gob.bo",
+      "enf_usuario_id": 0,
+      "enf_estado": "inactivo"
+    }
+  ]
+}

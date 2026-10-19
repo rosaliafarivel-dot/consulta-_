@@ -1,0 +1,176 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Emergencias Atendidas</h1>
+        <p class="page-subtitulo">{{ filtrados.length }} de {{ servicios.length }} servicio(s) de ambulancia</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar salida
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select
+        [(ngModel)]="filtroEstado"
+        (ionChange)="aplicarFiltro()"
+        interface="popover"
+        placeholder="Estado"
+        class="filtro-select">
+        <ion-select-option value="todos">Todos los estados</ion-select-option>
+        <ion-select-option value="en_curso">En curso</ion-select-option>
+        <ion-select-option value="completado">Completado</ion-select-option>
+        <ion-select-option value="cancelado">Cancelado</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando servicios...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="servicios-table">
+          <thead>
+            <tr>
+              <th>Ambulancia</th>
+              <th>Tipo</th>
+              <th>Paciente</th>
+              <th>Origen → Destino</th>
+              <th>Salida</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let s of filtrados">
+              <td><span class="dato-principal">{{ s.sva_ambulancia_placa }}</span></td>
+              <td>{{ etiquetaTipo(s.sva_tipo_servicio) }}</td>
+              <td>
+                {{ s.sva_paciente }}
+                <div class="dato-secundario" *ngIf="s.sva_ci">CI: {{ s.sva_ci }}</div>
+              </td>
+              <td class="col-ruta">{{ s.sva_origen }} → {{ s.sva_destino }}</td>
+              <td>{{ s.sva_fecha_salida | date:'short' }}</td>
+              <td><span class="estado-badge" [ngClass]="claseEstado(s.sva_estado)">{{ s.sva_estado }}</span></td>
+              <td class="col-acciones">
+                <ion-button
+                  *ngIf="s.sva_estado === 'en_curso'"
+                  fill="clear" color="success" size="small"
+                  [disabled]="procesandoId === s.sva_id"
+                  (click)="finalizarServicio(s)">
+                  Finalizar
+                </ion-button>
+                <ion-button
+                  *ngIf="s.sva_estado === 'en_curso'"
+                  fill="clear" color="danger" size="small"
+                  [disabled]="procesandoId === s.sva_id"
+                  (click)="cancelarServicio(s)">
+                  Cancelar
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="filtrados.length === 0">
+          <ion-icon name="medkit-outline"></ion-icon>
+          <p>Sin servicios de ambulancia registrados</p>
+        </div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="medkit-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Registrar Salida de Ambulancia</h2>
+        <p>Deja constancia real de a qué emergencia/traslado responde cada unidad</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Unidad</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Ambulancia disponible *</ion-label>
+            <ion-select [(ngModel)]="form.ambulanciaId" interface="action-sheet" placeholder="Seleccionar ambulancia">
+              <ion-select-option [value]="a.amb_id" *ngFor="let a of ambulanciasDisponibles">{{ a.amb_placa }} — {{ a.amb_marca }} {{ a.amb_modelo }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <div class="sin-resultados-inline" *ngIf="ambulanciasDisponibles.length === 0">
+            <ion-icon name="alert-circle-outline"></ion-icon> No hay ambulancias disponibles en este momento
+          </div>
+          <ion-item>
+            <ion-label position="stacked">Personal a bordo</ion-label>
+            <ion-select [(ngModel)]="form.personalId" interface="action-sheet" placeholder="Sin especificar">
+              <ion-select-option [value]="null">Sin especificar</ion-select-option>
+              <ion-select-option [value]="p.pam_id" *ngFor="let p of personal">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }} — {{ p.pam_tipo }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Servicio</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Tipo de servicio *</ion-label>
+            <ion-select [(ngModel)]="form.tipoServicio" interface="action-sheet">
+              <ion-select-option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Paciente *</ion-label>
+            <ion-input [(ngModel)]="form.paciente" placeholder="Nombre del paciente"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">CI</ion-label>
+            <ion-input [(ngModel)]="form.ci" placeholder="CI del paciente (si se conoce)"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Origen *</ion-label>
+            <ion-input [(ngModel)]="form.origen" placeholder="Ej: Domicilio, Av. Test 123"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Destino *</ion-label>
+            <ion-input [(ngModel)]="form.destino" placeholder="Ej: Hospital Central - Emergencias"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones</ion-label>
+            <ion-textarea [(ngModel)]="form.observaciones" placeholder="Notas adicionales"></ion-textarea>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Salida
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

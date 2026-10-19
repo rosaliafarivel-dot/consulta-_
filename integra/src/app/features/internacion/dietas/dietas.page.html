@@ -1,0 +1,79 @@
+<ion-content>
+<div class="page-header" *ngIf="!editando">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Dietas Clínicas</h1>
+    <p class="page-subtitulo">Dietas asignadas a pacientes internados</p>
+  </div>
+</div>
+
+<div *ngIf="cargando" class="cargando-contenedor">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<div *ngIf="!cargando">
+  <div class="cabecera-accion">
+    <ion-note>{{ dietas.length }} paciente(s) con dieta asignada</ion-note>
+  </div>
+
+  <ion-list *ngIf="!editando">
+    <ng-container *ngFor="let d of dietas">
+      <ion-item detail button (click)="editar(d)">
+        <ion-icon name="nutrition-outline" slot="start" color="success"></ion-icon>
+        <ion-label>
+          <h2>{{ d.nombre }}</h2>
+          <p>
+            <ion-icon name="bed-outline" size="small"></ion-icon>
+            Cama {{ d.cama }}
+          </p>
+          <p class="dieta-tipo">{{ d.dieta }}</p>
+          <p *ngIf="d.restricciones" class="restricciones">
+            <ion-icon name="warning-outline" size="small" color="warning"></ion-icon>
+            {{ d.restricciones }}
+          </p>
+        </ion-label>
+        <ion-icon
+          slot="end"
+          name="time-outline"
+          color="medium"
+          (click)="$event.stopPropagation(); alternarHistorial(d.id)">
+        </ion-icon>
+      </ion-item>
+
+      <div *ngIf="historialAbiertoId === d.id" class="historial-contenedor">
+        <p class="historial-titulo">Historial de cambios</p>
+        <div *ngFor="let h of historialInvertido(d.historial)" class="historial-entrada">
+          <span class="historial-fecha">{{ h.fecha }} {{ h.hora }}</span>
+          <span class="historial-usuario">{{ h.usuario }}</span>
+          <p class="historial-detalle">{{ h.detalle }}</p>
+        </div>
+      </div>
+    </ng-container>
+  </ion-list>
+
+  <!-- EDICIÓN INLINE -->
+  <div *ngIf="editando" class="edicion-contenedor">
+    <div class="cabecera-accion">
+      <strong>Editar Dieta — {{ editando.nombre }}</strong>
+      <ion-button fill="clear" size="small" (click)="cancelarEdicion()">Cancelar</ion-button>
+    </div>
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label position="stacked">Tipo de Dieta</ion-label>
+        <ion-select [(ngModel)]="editando.dieta" interface="action-sheet">
+          <ion-select-option *ngFor="let t of tiposDieta" [value]="t">{{ t }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Restricciones / Observaciones</ion-label>
+        <ion-input [(ngModel)]="editando.restricciones" placeholder="Ej: Sin sal, sin lactosa"></ion-input>
+      </ion-item>
+    </ion-list>
+    <div class="botones-accion">
+      <ion-button expand="block" color="success" (click)="guardarEdicion()">
+        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar Cambios
+      </ion-button>
+    </div>
+  </div>
+</div>
+
+</ion-content>

@@ -1,0 +1,225 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-buttons slot="start" *ngIf="vista!=='listado'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>
+      {{ vista==='listado' ? 'Farmacovigilancia' : vista==='detalle' ? 'Detalle del Reporte' : 'Nuevo Reporte' }}
+    </ion-title>
+    <ion-buttons slot="end" *ngIf="vista==='listado'">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar *ngIf="vista==='listado'" color="tertiary">
+    <ion-searchbar
+      placeholder="Buscar por paciente o medicamento..."
+      (ionInput)="filtrar($event)"
+      debounce="300">
+    </ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <!-- ===== LISTADO ===== -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando reportes...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="resumen-barra">
+        <div class="resumen-item">
+          <span class="resumen-valor">{{ reportes.length }}</span>
+          <span class="resumen-label">Total</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor danger">{{ graves() }}</span>
+          <span class="resumen-label">Graves</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor warning">{{ investigando() }}</span>
+          <span class="resumen-label">Investigando</span>
+        </div>
+      </div>
+
+      <div class="filtros-chips">
+        <ion-chip
+          *ngFor="let e of estados"
+          [color]="filtroEstado===e ? 'tertiary' : 'medium'"
+          [outline]="filtroEstado!==e"
+          (click)="cambiarFiltroEstado(e)">
+          {{ e === 'todos' ? 'Todos' : e | titlecase }}
+        </ion-chip>
+      </div>
+
+      <p class="seccion-titulo">{{ filtrados.length }} reporte(s)</p>
+
+      <ion-list *ngIf="filtrados.length > 0">
+        <ion-item
+          *ngFor="let r of filtrados"
+          button
+          detail
+          (click)="verDetalle(r)">
+          <ion-icon name="warning-outline" slot="start" [color]="colorGravedad(r.rva_gravedad)"></ion-icon>
+          <ion-label>
+            <h2>
+              <ion-badge class="badge-outline">{{ codigoMedicamento(r.rva_medicamento_id) }}</ion-badge>
+              {{ r.rva_paciente }}
+            </h2>
+            <p>{{ nombreMedicamento(r.rva_medicamento_id) }}</p>
+            <p>{{ r.rva_reaccion }}</p>
+            <p>{{ r.rva_fecha | date:'dd/MM/yyyy' }}</p>
+          </ion-label>
+          <div slot="end" class="badges-columna">
+            <ion-badge [color]="colorGravedad(r.rva_gravedad)">{{ r.rva_gravedad }}</ion-badge>
+            <ion-badge [color]="colorEstado(r.rva_estado)">{{ r.rva_estado }}</ion-badge>
+          </div>
+        </ion-item>
+      </ion-list>
+
+      <div class="sin-resultados" *ngIf="filtrados.length === 0">
+        <ion-icon name="warning-outline"></ion-icon>
+        <p>Sin reportes con los filtros seleccionados</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- ===== DETALLE ===== -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="detalle-header-rva" [attr.data-gravedad]="seleccionado.rva_gravedad">
+      <ion-icon name="warning" class="icono-rva"></ion-icon>
+      <div>
+        <h2>{{ seleccionado.rva_paciente }}</h2>
+        <p>{{ nombreMedicamento(seleccionado.rva_medicamento_id) }} · Código: {{ codigoMedicamento(seleccionado.rva_medicamento_id) }}</p>
+      </div>
+    </div>
+
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label>
+          <p class="item-label">Reacción adversa</p>
+          <h3>{{ seleccionado.rva_reaccion }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-label">Descripción</p>
+          <p class="descripcion-texto">{{ seleccionado.rva_descripcion }}</p>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-label">Fecha del reporte</p>
+          <h3>{{ seleccionado.rva_fecha | date:'dd/MM/yyyy' }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-label">Gravedad</p>
+          <div class="gravedad-badge-wrap">
+            <ion-badge [color]="colorGravedad(seleccionado.rva_gravedad)">{{ seleccionado.rva_gravedad }}</ion-badge>
+          </div>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <p class="form-seccion">Gestión del reporte</p>
+    <ion-list>
+      <ion-item>
+        <ion-label position="stacked">Estado actual</ion-label>
+        <ion-select [(ngModel)]="formEdicion.rva_estado" interface="action-sheet">
+          <ion-select-option value="reportado">Reportado</ion-select-option>
+          <ion-select-option value="investigando">Investigando</ion-select-option>
+          <ion-select-option value="cerrado">Cerrado</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Notas de seguimiento</ion-label>
+        <ion-textarea
+          [(ngModel)]="formEdicion.rva_notas_seguimiento"
+          rows="4"
+          placeholder="Observaciones del seguimiento..."
+          autoGrow>
+        </ion-textarea>
+      </ion-item>
+    </ion-list>
+    <div class="botones-accion">
+      <ion-button expand="block" color="tertiary" (click)="guardarCambios()" [disabled]="guardandoEdicion">
+        <ion-icon slot="start" name="save-outline"></ion-icon>
+        Guardar cambios
+      </ion-button>
+    </div>
+  </ng-container>
+
+  <!-- ===== NUEVO REPORTE ===== -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle" color="success"></ion-icon>
+      <h2>Reporte enviado</h2>
+      <p>El reporte ha sido registrado correctamente.</p>
+      <ion-button expand="block" class="boton-ver-reportes" (click)="volver()">Ver reportes</ion-button>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="voz-alerta" *ngIf="camposFaltantesVoz.length > 0 && !procesandoVoz">
+        <ion-icon name="information-circle-outline" color="warning"></ion-icon>
+        Faltan datos: <strong>{{ camposFaltantesVoz.join(', ') }}</strong>. Puedes seguir dictando.
+      </div>
+
+      <p class="form-seccion">Reportar reacción adversa</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Paciente <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.rva_paciente" placeholder="Apellidos, Nombre"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Medicamento sospechoso <ion-text color="danger">*</ion-text></ion-label>
+          <ion-select
+            [(ngModel)]="form.rva_medicamento_id"
+            placeholder="Seleccionar medicamento"
+            interface="action-sheet">
+            <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">
+              {{ m.mdm_nombre_comercial }} ({{ m.mdm_codigo }})
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Reacción adversa <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.rva_reaccion" placeholder="Descripción corta de la reacción"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Gravedad</ion-label>
+          <ion-select [(ngModel)]="form.rva_gravedad" interface="action-sheet">
+            <ion-select-option *ngFor="let g of gravedades" [value]="g.value">{{ g.label }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Descripción detallada</ion-label>
+          <ion-textarea
+            [(ngModel)]="form.rva_descripcion"
+            rows="4"
+            placeholder="Síntomas, tiempo de aparición, manejo aplicado..."
+            autoGrow>
+          </ion-textarea>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion">
+        <ion-button expand="block" color="tertiary" (click)="enviarReporte()" [disabled]="!formValido() || enviandoReporte">
+          <ion-icon slot="start" name="send-outline"></ion-icon>
+          Enviar reporte
+        </ion-button>
+      </div>
+
+      <app-dictado-voz
+        [procesando]="procesandoVoz"
+        (transcripcion)="procesarTranscripcionReaccion($event)"
+        (error)="onErrorVoz($event)">
+      </app-dictado-voz>
+    </ng-container>
+  </ng-container>
+
+</ion-content>

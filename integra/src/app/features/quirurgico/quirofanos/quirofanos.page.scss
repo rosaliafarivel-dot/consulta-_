@@ -1,0 +1,117 @@
+.texto-inactivo { color: var(--ion-color-medium); font-size: 12px; }
+
+.exito-editar {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(var(--ion-color-success-rgb), 0.1);
+  border-left: 3px solid var(--ion-color-success);
+  padding: 10px 14px; margin: 8px 0; font-size: 14px;
+  color: var(--ion-color-success-shade); border-radius: 0 6px 6px 0;
+  ion-icon { font-size: 18px; flex-shrink: 0; }
+}
+
+.confirmar-eliminar {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  background: rgba(var(--ion-color-danger-rgb), 0.08);
+  border: 1.5px solid var(--ion-color-danger);
+  border-radius: 10px; padding: 16px; margin: 12px 16px;
+  ion-icon { font-size: 28px; }
+  p { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+  .botones-confirmar { display: flex; gap: 10px; width: 100%; ion-button { flex: 1; } }
+}
+
+.botones-detalle {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px 14px;
+  ion-button { --border-radius: var(--app-radius-md); height: 48px; font-size: 15px; font-weight: 600; }
+}
+
+.dato-lbl { font-size: 11px; color: var(--app-text-3); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+
+.hint-busqueda { display: flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 13px; color: var(--ion-color-medium); ion-icon { font-size: 16px; } }
+
+// ── Segmento Mapa/Lista ────────────────────────────────────────────
+.segmento-vista { margin: 4px 16px 12px; max-width: 320px; }
+
+// ── Mapa de quirófanos: distribución real por especialidad ─────────
+.mapa-quirofanos { padding: 0 16px 16px; }
+
+.mapa-especialidad { margin-bottom: 18px; }
+
+.mapa-especialidad-etiqueta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ion-color-medium);
+  margin: 0 0 10px;
+}
+
+.mapa-quirofanos-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+// Forma de "sala/puerta": tile rectangular con esquinas redondeadas, más ancho
+// que alto, para acomodar el nombre completo del quirófano.
+.quirofano-icono {
+  position: relative;
+  width: 128px;
+  min-height: 74px;
+  border-radius: 12px;
+  border: 2px solid var(--ion-color-light-shade);
+  background: var(--ion-color-light);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  padding: 8px 6px;
+  text-align: center;
+
+  &:hover { transform: scale(1.04); z-index: 1; }
+  &:active { transform: scale(0.97); }
+
+  ion-icon:not(.quirofano-icono-inactivo) { font-size: 1.3rem; }
+  .quirofano-icono-nombre { font-size: 0.74rem; font-weight: 600; line-height: 1.2; }
+
+  .quirofano-icono-inactivo {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 1rem;
+    color: var(--ion-color-medium);
+    background: var(--ion-item-background, white);
+    border-radius: 50%;
+  }
+}
+
+.quirofano-icono.estado-success { background: rgba(76,175,80,0.14); border-color: rgba(76,175,80,0.45); color: #2e7d32; }
+.quirofano-icono.estado-warning { background: rgba(255,193,7,0.18); border-color: rgba(255,193,7,0.5); color: #a06800; }
+.quirofano-icono.estado-danger  { background: rgba(244,67,54,0.14); border-color: rgba(244,67,54,0.45); color: #c62828; }
+.quirofano-icono.estado-medium  { background: var(--ion-color-light); border-color: var(--ion-color-light-shade); color: var(--ion-color-medium); }
+
+@media (prefers-color-scheme: dark) {
+  .quirofano-icono.estado-success { background: rgba(76,175,80,0.22); color: #81C784; }
+  .quirofano-icono.estado-warning { background: rgba(255,193,7,0.22); color: #ffd54f; }
+  .quirofano-icono.estado-danger  { background: rgba(244,67,54,0.22); color: #ef9a9a; }
+}
+
+.mapa-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.78rem;
+  color: var(--ion-color-medium);
+  margin-top: 4px;
+
+  .leyenda-item { display: flex; align-items: center; gap: 6px; }
+  .leyenda-punto {
+    width: 12px; height: 12px; border-radius: 3px; display: inline-block;
+    &.estado-success { background: rgba(76,175,80,0.4); }
+    &.estado-warning { background: rgba(255,193,7,0.5); }
+    &.estado-danger { background: rgba(244,67,54,0.4); }
+    &.estado-medium { background: var(--ion-color-medium); }
+  }
+}

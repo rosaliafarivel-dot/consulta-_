@@ -1,0 +1,207 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-title>Aplicaciones de Vacunas</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Aplicaciones de Vacunas</h1>
+      <p class="page-subtitulo">{{ aplicaciones.length }} registro(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirForm()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar aplicación
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="barra-filtros">
+    <ion-input
+      [(ngModel)]="terminoBusquedaCi"
+      placeholder="Buscar por CI del paciente..."
+      class="search-input"
+      clearInput
+      (keyup.enter)="buscar()">
+    </ion-input>
+    <ion-button fill="outline" (click)="buscar()">
+      <ion-icon slot="icon-only" name="search-outline"></ion-icon>
+    </ion-button>
+    <ion-button fill="clear" color="medium" *ngIf="terminoBusquedaCi" (click)="limpiarBusqueda()">
+      Limpiar
+    </ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Cargando aplicaciones...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+
+    <!-- ── Tabla desktop ─────────────────────────────── -->
+    <div class="lista-tabla">
+      <table class="aplicaciones-table">
+        <thead>
+          <tr>
+            <th>Paciente</th>
+            <th>CI</th>
+            <th>Vacuna</th>
+            <th>Dosis</th>
+            <th>Fecha</th>
+            <th>Lote</th>
+            <th>Aplicado por</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let a of aplicaciones">
+            <td><span class="dato-principal">{{ a.apv_paciente }}</span></td>
+            <td>{{ a.apv_ci }}</td>
+            <td>{{ a.apv_vacuna_nombre ?? ('Vacuna #' + a.apv_vacuna_id) }}</td>
+            <td>{{ a.apv_dosis_numero }}</td>
+            <td>{{ a.apv_fecha_aplicacion | date:'dd/MM/yyyy' }}</td>
+            <td>{{ a.apv_lote }}</td>
+            <td>{{ a.apv_aplicado_por }}</td>
+            <td>
+              <span class="estado-badge" [ngClass]="'estado-' + colorEstado(a.apv_estado)">{{ a.apv_estado }}</span>
+            </td>
+            <td>
+              <ion-button
+                *ngIf="a.apv_estado !== 'anulada'"
+                size="small"
+                fill="clear"
+                color="danger"
+                (click)="anular(a)">
+                Anular
+              </ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="sin-resultados-tabla" *ngIf="aplicaciones.length === 0">
+        <ion-icon name="medkit-outline"></ion-icon>
+        <p>Sin aplicaciones registradas</p>
+      </div>
+    </div>
+
+    <!-- ── Cards móvil ───────────────────────────────── -->
+    <div class="lista-cards">
+      <div class="aplicacion-card" *ngFor="let a of aplicaciones">
+        <div class="aplicacion-card-top">
+          <span class="dato-principal">{{ a.apv_paciente }}</span>
+          <span class="estado-badge" [ngClass]="'estado-' + colorEstado(a.apv_estado)">{{ a.apv_estado }}</span>
+        </div>
+        <div class="aplicacion-card-meta">
+          <span><ion-icon name="card-outline"></ion-icon> CI: {{ a.apv_ci }}</span>
+          <span><ion-icon name="medkit-outline"></ion-icon> {{ a.apv_vacuna_nombre ?? ('Vacuna #' + a.apv_vacuna_id) }}</span>
+          <span><ion-icon name="layers-outline"></ion-icon> Dosis {{ a.apv_dosis_numero }}</span>
+          <span><ion-icon name="calendar-outline"></ion-icon> {{ a.apv_fecha_aplicacion | date:'dd/MM/yyyy' }}</span>
+          <span><ion-icon name="pricetag-outline"></ion-icon> Lote {{ a.apv_lote }}</span>
+        </div>
+        <ion-button
+          *ngIf="a.apv_estado !== 'anulada'"
+          size="small"
+          fill="outline"
+          color="danger"
+          (click)="anular(a)">
+          Anular
+        </ion-button>
+      </div>
+
+      <div class="sin-resultados" *ngIf="aplicaciones.length === 0">
+        <ion-icon name="medkit-outline"></ion-icon>
+        <p>Sin aplicaciones registradas</p>
+      </div>
+    </div>
+
+  </ng-container>
+
+  <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+    <ion-fab-button (click)="abrirForm()" color="primary">
+      <ion-icon name="add"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+
+  <!-- ══════════════════ MODAL REGISTRAR APLICACIÓN ══════════════════ -->
+  <ion-modal [isOpen]="mostrarForm" (didDismiss)="cerrarForm()">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar color="primary">
+          <ion-title>Registrar aplicación</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="cerrarForm()">
+              <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+            </ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI del paciente *</ion-label>
+            <ion-input
+              [value]="form.ci"
+              (ionInput)="onCiInput($event)"
+              placeholder="Ej. 7123456"
+              inputmode="numeric"
+              clearInput>
+            </ion-input>
+            <ion-spinner *ngIf="buscandoPaciente" name="crescent" slot="end" color="primary"></ion-spinner>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">
+              Nombre del paciente *
+              <ion-text *ngIf="pacienteEncontrado" color="success" class="nota-inline">(autocompletado)</ion-text>
+            </ion-label>
+            <ion-input [(ngModel)]="form.paciente" placeholder="Apellidos, Nombre" [readonly]="pacienteEncontrado"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Vacuna *</ion-label>
+            <ion-select [(ngModel)]="form.vacunaId" interface="action-sheet" placeholder="Seleccionar vacuna">
+              <ion-select-option *ngFor="let v of catalogoVacunas" [value]="v.vac_id">{{ v.vac_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">
+              Número de dosis *
+              <ion-text color="medium" class="nota-inline" *ngIf="dosisRequeridasVacunaSeleccionada() as req">
+                (requiere {{ req }} dosis)
+              </ion-text>
+            </ion-label>
+            <ion-input [(ngModel)]="form.dosisNumero" type="number" min="1"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de aplicación *</ion-label>
+            <ion-input [(ngModel)]="form.fechaAplicacion" type="date"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Lote *</ion-label>
+            <ion-input [(ngModel)]="form.lote" placeholder="Ej. L-2026-001"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Sitio de aplicación</ion-label>
+            <ion-input [(ngModel)]="form.sitioAplicacion" placeholder="Ej. Brazo izquierdo"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Aplicado por *</ion-label>
+            <ion-input [(ngModel)]="form.aplicadoPor" placeholder="Nombre del profesional"></ion-input>
+          </ion-item>
+        </ion-list>
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!formValido() || guardando">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Registrar aplicación
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="cerrarForm()">
+            Cancelar
+          </ion-button>
+        </div>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+
+</ion-content>

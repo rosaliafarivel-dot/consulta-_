@@ -1,0 +1,96 @@
+<ion-content>
+<div class="page-header" *ngIf="!pacienteSeleccionado">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Evolución Clínica</h1>
+    <p class="page-subtitulo">Notas SOAP de evolución por paciente internado</p>
+  </div>
+</div>
+
+<div *ngIf="cargando" class="cargando-contenedor">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<!-- SELECCIÓN DE PACIENTE -->
+<div *ngIf="!cargando && !pacienteSeleccionado">
+  <div class="cabecera-accion">
+    <ion-note>Seleccione un paciente</ion-note>
+  </div>
+  <ion-list>
+    <ion-item *ngFor="let p of pacientes" button detail (click)="seleccionar(p)">
+      <ion-icon name="person-outline" slot="start" color="primary"></ion-icon>
+      <ion-label>
+        <h2>{{ p.nombre }}</h2>
+        <p>Cama {{ p.cama }} — {{ p.diagnostico }}</p>
+        <p>{{ p.diasInternado }} día(s) internado — {{ p.medico }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+</div>
+
+<!-- EVOLUCIONES DEL PACIENTE -->
+<div *ngIf="pacienteSeleccionado && !mostrarFormulario">
+  <div class="paciente-header">
+    <div>
+      <h3>{{ pacienteSeleccionado.nombre }}</h3>
+      <p>Cama {{ pacienteSeleccionado.cama }} — {{ pacienteSeleccionado.diagnostico }}</p>
+    </div>
+    <div class="header-acciones">
+      <ion-button size="small" fill="solid" color="primary" (click)="mostrarFormulario = true">
+        <ion-icon name="add-outline" slot="start"></ion-icon>Nueva
+      </ion-button>
+      <ion-button size="small" fill="clear" (click)="volver()">
+        <ion-icon name="arrow-back-outline" slot="icon-only"></ion-icon>
+      </ion-button>
+    </div>
+  </div>
+
+  <div *ngIf="guardado" class="exito-fila">
+    <ion-icon name="checkmark-circle" color="success"></ion-icon>
+    <span>Evolución registrada correctamente</span>
+  </div>
+
+  <ion-list *ngIf="evoluciones.length > 0">
+    <ion-item *ngFor="let ev of evoluciones" class="evolucion-item">
+      <ion-label class="ion-text-wrap">
+        <p class="ev-fecha">{{ ev.fecha | date:'dd/MM/yyyy' }} {{ ev.hora }} — {{ ev.medico }}</p>
+        <p class="ev-seccion">S: {{ ev.subjetivo }}</p>
+        <p class="ev-seccion">O: {{ ev.objetivo }}</p>
+        <p class="ev-seccion">P: {{ ev.plan }}</p>
+      </ion-label>
+    </ion-item>
+  </ion-list>
+
+  <div *ngIf="evoluciones.length === 0" class="sin-resultados">
+    <ion-icon name="document-text-outline"></ion-icon>
+    <p>Sin evoluciones registradas</p>
+  </div>
+</div>
+
+<!-- FORMULARIO NUEVA EVOLUCIÓN -->
+<div *ngIf="mostrarFormulario">
+  <div class="cabecera-accion">
+    <strong>Nueva Evolución</strong>
+    <ion-button fill="clear" size="small" (click)="mostrarFormulario = false">Cancelar</ion-button>
+  </div>
+  <ion-list lines="full">
+    <ion-item>
+      <ion-label position="stacked">S — Subjetivo</ion-label>
+      <ion-textarea [(ngModel)]="form.subjetivo" rows="2" autoGrow placeholder="Referido por el paciente..."></ion-textarea>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">O — Objetivo</ion-label>
+      <ion-textarea [(ngModel)]="form.objetivo" rows="2" autoGrow placeholder="Signos vitales, examen físico..."></ion-textarea>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">P — Plan terapéutico</ion-label>
+      <ion-textarea [(ngModel)]="form.plan" rows="2" autoGrow placeholder="Plan para el día..."></ion-textarea>
+    </ion-item>
+  </ion-list>
+  <div class="botones-accion">
+    <ion-button expand="block" color="primary" (click)="guardar()">
+      <ion-icon name="save-outline" slot="start"></ion-icon>Guardar Evolución
+    </ion-button>
+  </div>
+</div>
+
+</ion-content>

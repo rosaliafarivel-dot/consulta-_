@@ -1,0 +1,9 @@
+// global patterns apply
+
+.botones-estado {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  text-transform: capitalize;
+}

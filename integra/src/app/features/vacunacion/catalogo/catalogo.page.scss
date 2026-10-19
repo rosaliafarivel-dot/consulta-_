@@ -1,0 +1,122 @@
+// ── Tabla desktop ─────────────────────────────────────────────────
+.lista-tabla {
+  padding: 0 16px 16px;
+  overflow-x: auto;
+
+  @media (max-width: 768px) { display: none; }
+}
+
+.vacunas-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+
+  thead tr {
+    background: var(--ion-color-light);
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ion-color-medium);
+      border-bottom: 1px solid var(--ion-color-light-shade);
+      white-space: nowrap;
+    }
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--ion-color-light);
+    &:last-child { border-bottom: none; }
+  }
+
+  td { padding: 12px 14px; vertical-align: middle; }
+}
+
+.dato-principal { font-size: 0.88rem; font-weight: 500; color: var(--ion-text-color); }
+
+.select-estado {
+  --padding-start: 8px;
+  --padding-end: 8px;
+  max-width: 140px;
+}
+
+// ── Estado badge ──────────────────────────────────────────────────
+.estado-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+}
+
+.estado-success { background: rgba(76,175,80,0.12); color: #2e7d32; }
+.estado-medium  { background: rgba(158,158,158,0.15); color: #616161; }
+
+@media (prefers-color-scheme: dark) {
+  .estado-success { background: rgba(76,175,80,0.2); color: #81C784; }
+  .estado-medium  { background: rgba(158,158,158,0.25); color: #bdbdbd; }
+}
+
+.sin-resultados-tabla {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+  p { margin: 0 0 12px; font-size: 0.95rem; }
+}
+
+// ── Cards móvil ───────────────────────────────────────────────────
+.lista-cards {
+  display: none;
+  padding: 8px 12px 80px;
+
+  @media (max-width: 768px) { display: block; }
+}
+
+.vacuna-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+
+  .vacuna-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .vacuna-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+
+    span { display: flex; align-items: center; gap: 4px; ion-icon { font-size: 0.85rem; } }
+  }
+}
+
+.sin-resultados {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+}
+
+// ── FAB ──────────────────────────────────────────────────────────
+.fab-movil { display: none; }
+@media (max-width: 768px) { .fab-movil { display: block; } }

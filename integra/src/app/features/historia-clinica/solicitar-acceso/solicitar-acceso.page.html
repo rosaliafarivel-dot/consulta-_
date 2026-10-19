@@ -1,0 +1,81 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/historia-clinica/buscar"></ion-back-button></ion-buttons>
+    <ion-title>Solicitar Autorización</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <div class="paciente-bar" *ngIf="paciente">
+    <ion-icon name="person-circle-outline"></ion-icon>
+    <div>
+      <h2>{{ paciente.nombreCompleto }}</h2>
+      <p>CI {{ paciente.numeroDocumento || 'S/D' }} {{ paciente.lugarExpedicion }}</p>
+    </div>
+  </div>
+
+  <!-- SIN PACIENTE IDENTIFICADO -->
+  <div class="solicitud-card expirado" *ngIf="estado === 'sin_paciente'">
+    <ion-icon name="person-remove-outline" class="icono-expirado"></ion-icon>
+    <h3>Ningún paciente seleccionado</h3>
+    <p>Busca o selecciona un paciente (por ejemplo desde la búsqueda por CI) antes de solicitar autorización de acceso a su historia clínica.</p>
+    <ion-button expand="block" color="tertiary" routerLink="/historia-clinica/buscar">
+      <ion-icon name="search-outline" slot="start"></ion-icon>
+      Buscar paciente
+    </ion-button>
+  </div>
+
+  <!-- ESPERANDO -->
+  <div class="solicitud-card" *ngIf="estado === 'esperando'">
+    <p class="estado-label">
+      <ion-icon name="time-outline"></ion-icon>
+      Esperando autorización del paciente — expira en {{ segundosRestantes }}s
+    </p>
+
+    <div class="qr-wrap">
+      <img [src]="qrDataUri" alt="Código QR de autorización" />
+    </div>
+
+    <div class="code-divider"><span>o el paciente ingresa este código</span></div>
+
+    <div class="codigo-grande">{{ codigo }}</div>
+
+    <div class="datos-solicitud">
+      <div class="dato"><span class="dato-label">Médico</span><span class="dato-valor">{{ medicoNombre }}<ng-container *ngIf="rolNombre"> · {{ rolNombre }}</ng-container></span></div>
+      <div class="dato"><span class="dato-label">Establecimiento</span><span class="dato-valor">{{ hospital }}</span></div>
+      <div class="dato"><span class="dato-label">Motivo</span><span class="dato-valor">{{ motivo }}</span></div>
+    </div>
+
+    <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">Cancelar</ion-button>
+
+    <div class="demo-notice">
+      <ion-icon name="construct-outline"></ion-icon>
+      <span>Sin dispositivo/portal separado del paciente todavía, el otorgamiento se registra aquí mismo — por eso el operador debe reconfirmar el CI del paciente como verificación de identidad en persona antes de otorgar.</span>
+    </div>
+
+    <ion-item class="gate-ci" lines="none">
+      <ion-label position="stacked">Reconfirme el CI del paciente para otorgar el acceso</ion-label>
+      <ion-input [(ngModel)]="ciConfirmacion" placeholder="CI del paciente" type="text" inputmode="numeric"></ion-input>
+    </ion-item>
+    <p class="error-otorgar" *ngIf="errorOtorgar">{{ errorOtorgar }}</p>
+
+    <ion-button expand="block" color="tertiary" [disabled]="!puedeOtorgar() || otorgando" (click)="simularAutorizacionRecibida()">
+      <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+      Otorgar acceso
+    </ion-button>
+  </div>
+
+  <!-- EXPIRADO -->
+  <div class="solicitud-card expirado" *ngIf="estado === 'expirado'">
+    <ion-icon name="alert-circle-outline" class="icono-expirado"></ion-icon>
+    <h3>El código expiró</h3>
+    <p>El paciente no autorizó la solicitud a tiempo. Generá un nuevo código para volver a intentarlo.</p>
+    <ion-button expand="block" color="tertiary" (click)="generarSolicitud()">
+      <ion-icon name="refresh-outline" slot="start"></ion-icon>
+      Generar nuevo código
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">Cancelar</ion-button>
+  </div>
+
+</ion-content>

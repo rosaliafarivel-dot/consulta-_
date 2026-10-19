@@ -1,0 +1,23 @@
+{
+  "name": "integra-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video promocional de 180s de INTEGRA, hecho con Remotion",
+  "scripts": {
+    "capture": "node capture/capture.mjs",
+    "studio": "remotion studio",
+    "render": "remotion render Promo out/integra-promo.mp4 --concurrency=4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.404",
+    "@remotion/google-fonts": "4.0.404",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.404"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "playwright": "1.56.1",
+    "typescript": "5.9.3"
+  }
+}

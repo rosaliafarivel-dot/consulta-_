@@ -1,0 +1,12 @@
+{
+  "medicamentos": [
+    { "mdm_id": 1, "mdm_codigo": "MED-001", "mdm_nombre_comercial": "Paracetamol 500mg", "mdm_principio_activo": "Paracetamol", "mdm_concentracion": "500mg", "mdm_forma_farmaceutica": "tableta", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "analgésico/antipirético", "mdm_estado": "activo" },
+    { "mdm_id": 2, "mdm_codigo": "MED-002", "mdm_nombre_comercial": "Ibuprofeno 400mg", "mdm_principio_activo": "Ibuprofeno", "mdm_concentracion": "400mg", "mdm_forma_farmaceutica": "tableta", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "antiinflamatorio", "mdm_estado": "activo" },
+    { "mdm_id": 3, "mdm_codigo": "MED-003", "mdm_nombre_comercial": "Amoxicilina 500mg", "mdm_principio_activo": "Amoxicilina", "mdm_concentracion": "500mg", "mdm_forma_farmaceutica": "cápsula", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "antibiótico", "mdm_estado": "activo" },
+    { "mdm_id": 4, "mdm_codigo": "MED-004", "mdm_nombre_comercial": "Metformina 850mg", "mdm_principio_activo": "Metformina", "mdm_concentracion": "850mg", "mdm_forma_farmaceutica": "tableta", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "antidiabético", "mdm_estado": "activo" },
+    { "mdm_id": 5, "mdm_codigo": "MED-005", "mdm_nombre_comercial": "Enalapril 10mg", "mdm_principio_activo": "Enalapril", "mdm_concentracion": "10mg", "mdm_forma_farmaceutica": "tableta", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "antihipertensivo", "mdm_estado": "activo" },
+    { "mdm_id": 6, "mdm_codigo": "MED-006", "mdm_nombre_comercial": "Omeprazol 20mg", "mdm_principio_activo": "Omeprazol", "mdm_concentracion": "20mg", "mdm_forma_farmaceutica": "cápsula", "mdm_via_administracion": "oral", "mdm_grupo_terapeutico": "inhibidor bomba protones", "mdm_estado": "activo" },
+    { "mdm_id": 7, "mdm_codigo": "MED-007", "mdm_nombre_comercial": "Salbutamol Inhalador", "mdm_principio_activo": "Salbutamol", "mdm_concentracion": "100mcg/dosis", "mdm_forma_farmaceutica": "aerosol", "mdm_via_administracion": "inhalada", "mdm_grupo_terapeutico": "broncodilatador", "mdm_estado": "activo" },
+    { "mdm_id": 8, "mdm_codigo": "MED-008", "mdm_nombre_comercial": "Diclofenaco 75mg/3ml", "mdm_principio_activo": "Diclofenaco", "mdm_concentracion": "75mg", "mdm_forma_farmaceutica": "ampolla", "mdm_via_administracion": "intramuscular", "mdm_grupo_terapeutico": "antiinflamatorio", "mdm_estado": "activo" }
+  ]
+}

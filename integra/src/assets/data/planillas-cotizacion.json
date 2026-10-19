@@ -1,0 +1,52 @@
+{
+  "_comentario": "Datos de demostración. Una planilla por empresa y mes devengado; el detalle lleva un renglón por tipo de asegurado (TRABAJADOR, RENTISTA, OTROS), que son las mismas condiciones de la afiliación. Los totales NO se guardan: los calcula el servidor sumando el detalle.",
+  "planillas": [
+    {
+      "plc_id": 1,
+      "plc_empresa_id": 1,
+      "plc_periodo_gestion": 2026,
+      "plc_periodo_mes": 7,
+      "plc_fecha_registro": "2026-08-05",
+      "plc_numero_empleados": 48,
+      "detalles": [
+        { "dpc_tipo_asegurado": "TRABAJADOR", "dpc_cantidad_titulares": 42, "dpc_cantidad_beneficiarios": 61, "dpc_monto_titulares": 52400.00, "dpc_monto_beneficiarios": 18300.50 },
+        { "dpc_tipo_asegurado": "RENTISTA", "dpc_cantidad_titulares": 6, "dpc_cantidad_beneficiarios": 4, "dpc_monto_titulares": 5200.00, "dpc_monto_beneficiarios": 1150.00 }
+      ]
+    },
+    {
+      "plc_id": 2,
+      "plc_empresa_id": 1,
+      "plc_periodo_gestion": 2026,
+      "plc_periodo_mes": 8,
+      "plc_fecha_registro": "2026-09-04",
+      "plc_numero_empleados": 50,
+      "detalles": [
+        { "dpc_tipo_asegurado": "TRABAJADOR", "dpc_cantidad_titulares": 44, "dpc_cantidad_beneficiarios": 63, "dpc_monto_titulares": 54800.00, "dpc_monto_beneficiarios": 19120.75 },
+        { "dpc_tipo_asegurado": "RENTISTA", "dpc_cantidad_titulares": 6, "dpc_cantidad_beneficiarios": 4, "dpc_monto_titulares": 5200.00, "dpc_monto_beneficiarios": 1150.00 }
+      ]
+    },
+    {
+      "plc_id": 3,
+      "plc_empresa_id": 2,
+      "plc_periodo_gestion": 2026,
+      "plc_periodo_mes": 8,
+      "plc_fecha_registro": "2026-09-08",
+      "plc_numero_empleados": 23,
+      "detalles": [
+        { "dpc_tipo_asegurado": "TRABAJADOR", "dpc_cantidad_titulares": 21, "dpc_cantidad_beneficiarios": 29, "dpc_monto_titulares": 24150.00, "dpc_monto_beneficiarios": 8700.25 },
+        { "dpc_tipo_asegurado": "OTROS", "dpc_cantidad_titulares": 2, "dpc_cantidad_beneficiarios": 1, "dpc_monto_titulares": 1800.00, "dpc_monto_beneficiarios": 320.00 }
+      ]
+    },
+    {
+      "plc_id": 4,
+      "plc_empresa_id": 4,
+      "plc_periodo_gestion": 2026,
+      "plc_periodo_mes": 8,
+      "plc_fecha_registro": "2026-09-10",
+      "plc_numero_empleados": 9,
+      "detalles": [
+        { "dpc_tipo_asegurado": "TRABAJADOR", "dpc_cantidad_titulares": 9, "dpc_cantidad_beneficiarios": 11, "dpc_monto_titulares": 11700.00, "dpc_monto_beneficiarios": 3410.00 }
+      ]
+    }
+  ]
+}

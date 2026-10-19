@@ -1,0 +1,44 @@
+{
+  "cabeceras": [
+    {
+      "igc_id": 1,
+      "igc_codigo": "ING-2026-001",
+      "igc_almacen_id": 1,
+      "igc_tipo": "compra",
+      "igc_fecha": "2026-01-15",
+      "igc_proveedor": "Droguería Nacional S.R.L.",
+      "igc_observaciones": "Compra mensual de medicamentos esenciales",
+      "igc_estado": "confirmado"
+    },
+    {
+      "igc_id": 2,
+      "igc_codigo": "ING-2026-002",
+      "igc_almacen_id": 2,
+      "igc_tipo": "traspaso",
+      "igc_fecha": "2026-02-03",
+      "igc_proveedor": "Almacén Central",
+      "igc_observaciones": "Traspaso desde central a quirófano",
+      "igc_estado": "confirmado"
+    },
+    {
+      "igc_id": 3,
+      "igc_codigo": "ING-2026-003",
+      "igc_almacen_id": 3,
+      "igc_tipo": "compra",
+      "igc_fecha": "2026-03-10",
+      "igc_proveedor": "Farmacéutica del Sur Ltda.",
+      "igc_observaciones": "Reposición de stock UTI",
+      "igc_estado": "pendiente"
+    },
+    {
+      "igc_id": 4,
+      "igc_codigo": "ING-2026-004",
+      "igc_almacen_id": 1,
+      "igc_tipo": "devolucion",
+      "igc_fecha": "2026-04-05",
+      "igc_proveedor": "Servicio de Internación",
+      "igc_observaciones": "Devolución de medicamentos no utilizados",
+      "igc_estado": "pendiente"
+    }
+  ]
+}

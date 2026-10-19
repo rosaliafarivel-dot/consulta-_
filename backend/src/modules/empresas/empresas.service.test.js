@@ -1,0 +1,132 @@
+jest.mock('../../config/prisma-client', () => ({
+  empresa: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+}));
+
+const prisma = require('../../config/prisma-client');
+const service = require('./empresas.service');
+
+const empresa = (extra = {}) => ({
+  id: 1,
+  razonSocial: 'Empresa Minera Nacional S.A.',
+  nit: '1023456789',
+  tipoEmpleador: 'PRIVADO',
+  direccion: 'Av. Camacho 1234, La Paz',
+  telefono: '22112233',
+  sector: 'MINERIA',
+  estado: 'activo',
+  fechaAfiliacion: new Date('2015-02-01T00:00:00.000Z'),
+  nroResolucionAsuss: null,
+  fechaEmisionLicencia: null,
+  representanteLegal: null,
+  ...extra,
+});
+
+/** Los datos que el service le pasó a Prisma en la última escritura. */
+const datosEscritos = (fn) => fn.mock.calls[0][0].data;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  prisma.empresa.findUnique.mockResolvedValue(empresa());
+  prisma.empresa.create.mockImplementation(async ({ data }) => empresa(data));
+  prisma.empresa.update.mockImplementation(async ({ data }) => empresa(data));
+});
+
+const nueva = (extra = {}) => ({
+  mpr_razon_social: 'Constructora Andina S.R.L.',
+  mpr_nit: '5566778899',
+  mpr_direccion: 'Calle Sucre 45, Oruro',
+  mpr_telefono: '52334455',
+  mpr_sector: 'CONSTRUCCION',
+  mpr_fecha_afiliacion: '2026-01-15',
+  ...extra,
+});
+
+describe('campos nuevos de la empresa', () => {
+  it('guarda resolución, licencia y representante legal', async () => {
+    await service.crear(nueva({
+      mpr_tipo_empleador: 'PRIVADO',
+      mpr_nro_resolucion_asuss: 'ASUSS/RA/0123/2026',
+      mpr_fecha_emision_licencia: '2026-01-10',
+      mpr_representante_legal: 'Juan Carlos Mamani Quispe',
+    }));
+    const data = datosEscritos(prisma.empresa.create);
+    expect(data.nroResolucionAsuss).toBe('ASUSS/RA/0123/2026');
+    expect(data.fechaEmisionLicencia).toEqual(new Date('2026-01-10'));
+    expect(data.representanteLegal).toBe('Juan Carlos Mamani Quispe');
+  });
+
+  it('los devuelve en la respuesta, con la fecha como AAAA-MM-DD', async () => {
+    prisma.empresa.findMany.mockResolvedValue([empresa({
+      nroResolucionAsuss: 'ASUSS/RA/0123/2026',
+      fechaEmisionLicencia: new Date('2026-01-10T00:00:00.000Z'),
+      representanteLegal: 'Juan Carlos Mamani Quispe',
+    })]);
+    const [e] = await service.listar();
+    expect(e.mpr_nro_resolucion_asuss).toBe('ASUSS/RA/0123/2026');
+    expect(e.mpr_fecha_emision_licencia).toBe('2026-01-10');
+    expect(e.mpr_representante_legal).toBe('Juan Carlos Mamani Quispe');
+  });
+
+  it('una empresa sin esos datos los devuelve como null, no como cadena vacía', async () => {
+    prisma.empresa.findMany.mockResolvedValue([empresa()]);
+    const [e] = await service.listar();
+    expect(e.mpr_nro_resolucion_asuss).toBeNull();
+    expect(e.mpr_fecha_emision_licencia).toBeNull();
+    expect(e.mpr_representante_legal).toBeNull();
+  });
+
+  it('una resolución en blanco se guarda como null, no como cadena vacía', async () => {
+    await service.crear(nueva({ mpr_nro_resolucion_asuss: '   ' }));
+    expect(datosEscritos(prisma.empresa.create).nroResolucionAsuss).toBeNull();
+  });
+
+  it('rechaza una fecha de licencia que no es una fecha', async () => {
+    await expect(service.crear(nueva({ mpr_fecha_emision_licencia: 'el martes' })))
+      .rejects.toMatchObject({ status: 400, code: 'datos_invalidos' });
+  });
+});
+
+describe('el tipo de empleador ya no se descarta', () => {
+  it('se guarda al crear', async () => {
+    await service.crear(nueva({ mpr_tipo_empleador: 'PUBLICO', mpr_representante_legal: 'Ana Bozo' }));
+    expect(datosEscritos(prisma.empresa.create).tipoEmpleador).toBe('PUBLICO');
+  });
+
+  it('se devuelve en la respuesta', async () => {
+    prisma.empresa.findMany.mockResolvedValue([empresa({ tipoEmpleador: 'MIXTO' })]);
+    const [e] = await service.listar();
+    expect(e.mpr_tipo_empleador).toBe('MIXTO');
+  });
+});
+
+describe('representante legal según el tipo de empleador', () => {
+  it('un INDEPENDIENTE no lo tiene: se guarda null aunque el cliente lo mande', async () => {
+    await service.crear(nueva({
+      mpr_tipo_empleador: 'INDEPENDIENTE',
+      mpr_representante_legal: 'Alguien',
+    }));
+    expect(datosEscritos(prisma.empresa.create).representanteLegal).toBeNull();
+  });
+
+  it('al pasar una empresa a INDEPENDIENTE se limpia el representante anterior', async () => {
+    prisma.empresa.findUnique.mockResolvedValue(empresa({ representanteLegal: 'Elsa Rojas' }));
+    await service.actualizar(1, { mpr_tipo_empleador: 'INDEPENDIENTE' });
+    expect(datosEscritos(prisma.empresa.update).representanteLegal).toBeNull();
+  });
+
+  it('usa el tipo guardado cuando la edición no lo manda', async () => {
+    prisma.empresa.findUnique.mockResolvedValue(empresa({ tipoEmpleador: 'INDEPENDIENTE' }));
+    await service.actualizar(1, { mpr_telefono: '70011223' });
+    expect(datosEscritos(prisma.empresa.update).representanteLegal).toBeNull();
+  });
+
+  it('no deja vaciar el representante de una persona jurídica', async () => {
+    await expect(service.actualizar(1, { mpr_representante_legal: '  ' }))
+      .rejects.toMatchObject({ status: 400, code: 'datos_invalidos' });
+  });
+
+  it('una edición que no menciona el representante no lo toca', async () => {
+    await service.actualizar(1, { mpr_telefono: '70011223' });
+    expect(datosEscritos(prisma.empresa.update)).not.toHaveProperty('representanteLegal');
+  });
+});

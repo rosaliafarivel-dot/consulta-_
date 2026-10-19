@@ -1,0 +1,4 @@
+-- Las columnas trj_procedimientos/trj_diagnostico_id/trj_observaciones/trj_estado_egreso
+-- ya fueron agregadas por la migración 20260912041426_quirurgico_nota_operatoria
+-- (dos agentes en paralelo generaron migraciones duplicadas sobre "triaje" el mismo día).
+-- Esta migración queda como no-op para no duplicar el ALTER TABLE al reconstruir desde cero.

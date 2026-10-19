@@ -1,0 +1,212 @@
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+const auditoria = require('../../utils/auditoria-afiliacion');
+const { nombreCompleto } = require('../personas/paciente.mapper');
+
+const PARENTESCOS = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', 'HERMANO', 'OTRO'];
+const ESTADOS = ['PENDIENTE', 'VALIDADA', 'OBSERVADA', 'TERMINADA'];
+
+/** Parentescos que, por normativa, solo admiten un vínculo vigente a la vez. */
+const EXCLUSIVOS = ['CONYUGE'];
+
+const soloFecha = (v) => new Date(`${String(v).slice(0, 10)}T00:00:00.000Z`);
+
+function mapRelacion(r) {
+  return {
+    id: r.id,
+    titularPersonaId: r.titularPersonaId,
+    titularNombre: r.titular ? nombreCompleto(r.titular) : null,
+    beneficiarioPersonaId: r.beneficiarioPersonaId,
+    beneficiarioNombre: r.beneficiario ? nombreCompleto(r.beneficiario) : null,
+    parentesco: r.parentesco,
+    fechaInicio: r.fechaInicio,
+    fechaFin: r.fechaFin,
+    estado: r.estado,
+    documentoRespaldoId: r.documentoRespaldoId,
+    documentoRespaldo: r.documentoRespaldo
+      ? {
+          id: r.documentoRespaldo.id,
+          tipoDocumento: r.documentoRespaldo.tipoDocumento,
+          numeroDocumento: r.documentoRespaldo.numeroDocumento,
+          estadoValidacion: r.documentoRespaldo.estadoValidacion,
+        }
+      : null,
+    observacion: r.observacion,
+    vigente: r.fechaFin === null,
+  };
+}
+
+const INCLUDE = {
+  titular: true,
+  beneficiario: true,
+  documentoRespaldo: true,
+};
+
+async function listar({ titularPersonaId, beneficiarioPersonaId, estado, soloVigentes } = {}) {
+  const where = {};
+  if (titularPersonaId) where.titularPersonaId = Number(titularPersonaId);
+  if (beneficiarioPersonaId) where.beneficiarioPersonaId = Number(beneficiarioPersonaId);
+  if (estado) where.estado = estado;
+  if (soloVigentes === 'true' || soloVigentes === true) where.fechaFin = null;
+
+  const filas = await prisma.relacionFamiliar.findMany({
+    where,
+    include: INCLUDE,
+    orderBy: { fechaInicio: 'desc' },
+  });
+  return filas.map(mapRelacion);
+}
+
+/**
+ * Regla 4: un beneficiario no puede quedar vinculado a la vez a titulares
+ * incompatibles. Se aplica en dos niveles:
+ *  - nunca dos veces al MISMO titular con el mismo parentesco vigente;
+ *  - los parentescos exclusivos (cónyuge) admiten un solo vínculo vigente.
+ */
+async function verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco }) {
+  const vigentes = await prisma.relacionFamiliar.findMany({
+    where: { beneficiarioPersonaId: Number(beneficiarioPersonaId), fechaFin: null },
+    include: { titular: true },
+  });
+
+  const duplicada = vigentes.find(
+    (r) => r.titularPersonaId === Number(titularPersonaId) && r.parentesco === parentesco,
+  );
+  if (duplicada) {
+    throw new ApiError(409, 'relacion_duplicada',
+      'Ya existe una relación vigente con ese titular y ese parentesco');
+  }
+
+  if (EXCLUSIVOS.includes(parentesco)) {
+    const conflicto = vigentes.find((r) => EXCLUSIVOS.includes(r.parentesco));
+    if (conflicto) {
+      throw new ApiError(409, 'relacion_incompatible',
+        `La persona ya figura como ${conflicto.parentesco} vigente de ${nombreCompleto(conflicto.titular)}`);
+    }
+  }
+}
+
+async function crear(datos, req) {
+  const { titularPersonaId, beneficiarioPersonaId, parentesco, fechaInicio } = datos;
+  if (!titularPersonaId || !beneficiarioPersonaId || !parentesco || !fechaInicio) {
+    throw new ApiError(400, 'datos_invalidos',
+      'titularPersonaId, beneficiarioPersonaId, parentesco y fechaInicio son requeridos');
+  }
+  if (Number(titularPersonaId) === Number(beneficiarioPersonaId)) {
+    throw new ApiError(400, 'relacion_invalida', 'Una persona no puede ser beneficiaria de sí misma');
+  }
+  if (!PARENTESCOS.includes(parentesco)) {
+    throw new ApiError(400, 'parentesco_invalido', `parentesco debe ser uno de: ${PARENTESCOS.join(', ')}`);
+  }
+
+  const [titular, beneficiario] = await Promise.all([
+    prisma.persona.findUnique({
+      where: { id: Number(titularPersonaId) },
+      include: { afiliaciones: { where: { fechaFin: null } } },
+    }),
+    prisma.persona.findUnique({ where: { id: Number(beneficiarioPersonaId) } }),
+  ]);
+  if (!titular) throw new ApiError(404, 'titular_no_encontrado', 'El titular no existe');
+  if (!beneficiario) throw new ApiError(404, 'beneficiario_no_encontrado', 'El beneficiario no existe');
+  if (!titular.afiliaciones.length) {
+    throw new ApiError(409, 'titular_sin_afiliacion',
+      'El titular no tiene una afiliación vigente a la cual asociar beneficiarios');
+  }
+
+  await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco });
+
+  // Sin documento de respaldo la relación nace PENDIENTE: la normativa exige
+  // acreditar el vínculo para considerarla validada.
+  const estado = datos.documentoRespaldoId ? (datos.estado ?? 'VALIDADA') : 'PENDIENTE';
+
+  const creada = await prisma.relacionFamiliar.create({
+    data: {
+      titularPersonaId: Number(titularPersonaId),
+      beneficiarioPersonaId: Number(beneficiarioPersonaId),
+      parentesco,
+      fechaInicio: soloFecha(fechaInicio),
+      estado,
+      documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
+      observacion: datos.observacion ?? null,
+    },
+    include: INCLUDE,
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'ALTA',
+    entidad: 'relacion_familiar',
+    entidadId: creada.id,
+    documentoRespaldoId: creada.documentoRespaldoId,
+    motivo: datos.motivo,
+  });
+  return mapRelacion(creada);
+}
+
+/** Cambia el estado (saneamiento: PENDIENTE/OBSERVADA → VALIDADA). */
+async function cambiarEstado(id, { estado, observacion, documentoRespaldoId, motivo }, req) {
+  if (!ESTADOS.includes(estado)) {
+    throw new ApiError(400, 'estado_invalido', `estado debe ser uno de: ${ESTADOS.join(', ')}`);
+  }
+  const antes = await prisma.relacionFamiliar.findUnique({ where: { id: Number(id) } });
+  if (!antes) throw new ApiError(404, 'relacion_no_encontrada', 'La relación no existe');
+  if (estado === 'TERMINADA') {
+    throw new ApiError(400, 'use_terminar', 'Para terminar una relación use el endpoint de terminación');
+  }
+  if (estado === 'VALIDADA' && !(documentoRespaldoId ?? antes.documentoRespaldoId)) {
+    throw new ApiError(409, 'documento_requerido',
+      'No se puede validar una relación sin documento de respaldo');
+  }
+
+  const despues = await prisma.relacionFamiliar.update({
+    where: { id: antes.id },
+    data: {
+      estado,
+      observacion: observacion ?? antes.observacion,
+      documentoRespaldoId: documentoRespaldoId ? Number(documentoRespaldoId) : antes.documentoRespaldoId,
+    },
+    include: INCLUDE,
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'CAMBIO_ESTADO',
+    entidad: 'relacion_familiar',
+    entidadId: antes.id,
+    campo: 'estado',
+    valorAnterior: antes.estado,
+    valorNuevo: estado,
+    documentoRespaldoId: despues.documentoRespaldoId,
+    motivo,
+  });
+  return mapRelacion(despues);
+}
+
+/** Termina la relación cerrándola con fecha de fin. Nunca borra la fila. */
+async function terminar(id, { fechaFin, motivo }, req) {
+  if (!motivo) throw new ApiError(400, 'motivo_requerido', 'Terminar una relación requiere un motivo');
+  const antes = await prisma.relacionFamiliar.findUnique({ where: { id: Number(id) } });
+  if (!antes) throw new ApiError(404, 'relacion_no_encontrada', 'La relación no existe');
+  if (antes.fechaFin) throw new ApiError(409, 'relacion_ya_terminada', 'La relación ya está terminada');
+
+  const cerrada = await prisma.relacionFamiliar.update({
+    where: { id: antes.id },
+    data: {
+      fechaFin: soloFecha(fechaFin ?? new Date().toISOString()),
+      estado: 'TERMINADA',
+      observacion: motivo,
+    },
+    include: INCLUDE,
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'TERMINACION',
+    entidad: 'relacion_familiar',
+    entidadId: antes.id,
+    campo: 'estado',
+    valorAnterior: antes.estado,
+    valorNuevo: 'TERMINADA',
+    motivo,
+  });
+  return mapRelacion(cerrada);
+}
+
+module.exports = { listar, crear, cambiarEstado, terminar, PARENTESCOS, ESTADOS };

@@ -1,0 +1,65 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Monitoreo UTI</h1>
+      <p class="page-subtitulo">{{ pacientes.length }} paciente(s) en monitoreo</p>
+    </div>
+    <div class="page-header-actions">
+      <ion-chip color="danger" *ngIf="!cargando && totalAlertas()>0">
+        <ion-icon name="alert-circle"></ion-icon>
+        {{ totalAlertas() }} alerta(s)
+      </ion-chip>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando monitoreo...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && pacientes.length===0">
+    <ion-icon name="pulse-outline"></ion-icon>
+    <p>No hay pacientes en monitoreo</p>
+  </div>
+
+  <div *ngFor="let p of pacientes" class="tarjeta-paciente" [class.tiene-alertas]="p.alertas.length>0">
+    <div class="tarjeta-header">
+      <div>
+        <h3>{{ p.paciente }}</h3>
+        <span class="cama-badge">{{ p.cama }}</span>
+        <ion-chip *ngIf="p.vm" color="warning" class="chip-vm">VM activo</ion-chip>
+      </div>
+      <span class="actualizado">{{ p.ultimaActualizacion }}</span>
+    </div>
+    <div class="signos-grid">
+      <div class="signo-item" [class.alerta]="colorSpo2(p.spo2)==='danger'">
+        <span class="signo-valor" [class.danger-text]="colorSpo2(p.spo2)==='danger'">{{ p.spo2 }}%</span>
+        <span class="signo-label">SpO₂</span>
+      </div>
+      <div class="signo-item" [class.alerta]="colorFc(p.fc)==='warning'">
+        <span class="signo-valor">{{ p.fc }}</span>
+        <span class="signo-label">FC bpm</span>
+      </div>
+      <div class="signo-item">
+        <span class="signo-valor">{{ p.pa }}</span>
+        <span class="signo-label">PA mmHg</span>
+      </div>
+      <div class="signo-item" [class.alerta]="colorTemp(p.temp)==='warning'">
+        <span class="signo-valor" [class.warning-text]="colorTemp(p.temp)==='warning'">{{ p.temp }}°C</span>
+        <span class="signo-label">Temp</span>
+      </div>
+      <div class="signo-item">
+        <span class="signo-valor">{{ p.fr }}</span>
+        <span class="signo-label">FR rpm</span>
+      </div>
+      <div class="signo-item">
+        <span class="signo-valor">{{ p.glasgow }}</span>
+        <span class="signo-label">Glasgow</span>
+      </div>
+    </div>
+    <div class="alertas-lista" *ngIf="p.alertas.length>0">
+      <ion-chip color="danger" *ngFor="let a of p.alertas" class="alerta-chip">
+        <ion-icon name="alert-circle-outline"></ion-icon> {{ a }}
+      </ion-chip>
+    </div>
+  </div>
+</ion-content>

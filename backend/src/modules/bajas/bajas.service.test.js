@@ -1,0 +1,218 @@
+jest.mock('../../config/prisma-client', () => {
+  const tx = {
+    baja: { create: jest.fn(), update: jest.fn() },
+    afiliacion: { update: jest.fn() },
+    relacionFamiliar: { update: jest.fn() },
+  };
+  return {
+    persona: { findUnique: jest.fn() },
+    afiliacion: { findFirst: jest.fn(), update: jest.fn() },
+    relacionFamiliar: { findFirst: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
+    baja: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+    auditoriaAfiliacion: { create: jest.fn(), createMany: jest.fn() },
+    usuario: { findUnique: jest.fn() },
+    $transaction: jest.fn(async (fn) => fn(tx)),
+    __tx: tx,
+  };
+});
+
+const prisma = require('../../config/prisma-client');
+const service = require('./bajas.service');
+const tx = prisma.__tx;
+
+const afiliacionVigente = {
+  id: 7, personaId: 1, estado: 'ACTIVA', empleadorId: 2,
+  fechaInicio: new Date('2020-03-01'), fechaFin: null,
+};
+
+const bajaGuardada = (extra = {}) => ({
+  id: 50, personaId: 1, tipo: 'TITULAR', causal: 'RENUNCIA', causalDetalle: null,
+  fechaHechoGenerador: new Date('2026-09-01'), fechaPresentacion: new Date('2026-09-10'),
+  empresaId: 2, afiliacionId: 7, relacionId: null, mesesCotizados: 12,
+  cesantiaHasta: new Date('2026-11-01'), bajaOrigenId: null, estado: 'REGISTRADA',
+  observacion: null, persona: null, empresa: null, documentos: [], arrastradas: [],
+  ...extra,
+});
+
+const alta = (extra = {}) => ({
+  personaId: 1, causal: 'RENUNCIA',
+  fechaHechoGenerador: '2026-09-01', fechaPresentacion: '2026-09-10',
+  mesesCotizados: 12,
+  documentos: [{ tipoDocumento: 'AVC_04' }, { tipoDocumento: 'CARTA_RENUNCIA' }],
+  ...extra,
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  prisma.persona.findUnique.mockResolvedValue({ id: 1, nombres: 'Juan' });
+  prisma.afiliacion.findFirst.mockResolvedValue(afiliacionVigente);
+  prisma.relacionFamiliar.findMany.mockResolvedValue([]);
+  prisma.relacionFamiliar.findFirst.mockResolvedValue(null);
+  prisma.baja.findUnique.mockResolvedValue(bajaGuardada());
+  tx.baja.create.mockResolvedValue(bajaGuardada());
+  tx.baja.update.mockResolvedValue(bajaGuardada());
+  tx.afiliacion.update.mockResolvedValue({});
+  tx.relacionFamiliar.update.mockResolvedValue({});
+});
+
+describe('requisitos documentales', () => {
+  it('no deja registrar una renuncia sin el AVC-04', async () => {
+    await expect(service.crear(alta({ documentos: [{ tipoDocumento: 'CARTA_RENUNCIA' }] })))
+      .rejects.toMatchObject({ status: 400, code: 'requisitos_incompletos' });
+    expect(tx.baja.create).not.toHaveBeenCalled();
+  });
+
+  it('con los obligatorios presentes registra y los guarda', async () => {
+    await service.crear(alta());
+    const data = tx.baja.create.mock.calls[0][0].data;
+    expect(data.documentos.create.map((d) => d.tipoDocumento))
+      .toEqual(['AVC_04', 'CARTA_RENUNCIA']);
+  });
+
+  it('una causal que no existe se rechaza', async () => {
+    await expect(service.crear(alta({ causal: 'ABANDONO' })))
+      .rejects.toMatchObject({ code: 'causal_invalida' });
+  });
+
+  it('el arrastre no se puede elegir a mano: lo genera el sistema', async () => {
+    await expect(service.crear(alta({ causal: 'ARRASTRE_TITULAR' })))
+      .rejects.toMatchObject({ code: 'causal_invalida' });
+  });
+
+  it('la causal OTRO exige detalle', async () => {
+    await expect(service.crear(alta({ causal: 'OTRO', documentos: [] })))
+      .rejects.toMatchObject({ code: 'detalle_requerido' });
+  });
+});
+
+describe('baja del titular', () => {
+  it('cierra la afiliación en la fecha del hecho y la marca DESAFILIADA', async () => {
+    await service.crear(alta());
+    const data = tx.afiliacion.update.mock.calls[0][0].data;
+    expect(data.estado).toBe('DESAFILIADA');
+    expect(data.fechaFin.toISOString().slice(0, 10)).toBe('2026-09-01');
+  });
+
+  it('escribe la cesantía en la afiliación, que es lo que miran los derechos', async () => {
+    await service.crear(alta());
+    const data = tx.afiliacion.update.mock.calls[0][0].data;
+    expect(data.cesantiaHasta.toISOString().slice(0, 10)).toBe('2026-11-01');
+  });
+
+  it('sin los meses cotizados mínimos no concede cesantía', async () => {
+    await service.crear(alta({ mesesCotizados: 1 }));
+    expect(tx.afiliacion.update.mock.calls[0][0].data.cesantiaHasta).toBeNull();
+  });
+
+  it('no deja dar de baja a quien no tiene afiliación vigente', async () => {
+    prisma.afiliacion.findFirst.mockResolvedValue(null);
+    await expect(service.crear(alta())).rejects.toMatchObject({ code: 'sin_afiliacion_vigente' });
+  });
+
+  it('rechaza una baja anterior al inicio de la afiliación', async () => {
+    await expect(service.crear(alta({ fechaHechoGenerador: '2019-01-01' })))
+      .rejects.toMatchObject({ code: 'fecha_invalida' });
+  });
+});
+
+describe('la baja del titular arrastra a sus beneficiarios', () => {
+  beforeEach(() => {
+    prisma.relacionFamiliar.findMany.mockResolvedValue([
+      { id: 11, beneficiarioPersonaId: 21, titularPersonaId: 1, fechaFin: null },
+      { id: 12, beneficiarioPersonaId: 22, titularPersonaId: 1, fechaFin: null },
+    ]);
+  });
+
+  it('cierra cada relación vigente', async () => {
+    await service.crear(alta());
+    expect(tx.relacionFamiliar.update).toHaveBeenCalledTimes(2);
+    expect(tx.relacionFamiliar.update.mock.calls[0][0].data.estado).toBe('BAJA');
+  });
+
+  it('deja una constancia por beneficiario, apuntando a la baja del titular', async () => {
+    await service.crear(alta());
+    // la primera creación es la del titular; las siguientes, las arrastradas
+    const arrastradas = tx.baja.create.mock.calls.slice(1).map((c) => c[0].data);
+    expect(arrastradas).toHaveLength(2);
+    arrastradas.forEach((b) => {
+      expect(b.causal).toBe('ARRASTRE_TITULAR');
+      expect(b.tipo).toBe('BENEFICIARIO');
+      expect(b.bajaOrigenId).toBe(50);
+    });
+    expect(arrastradas.map((b) => b.personaId)).toEqual([21, 22]);
+  });
+
+  it('les traslada la misma cesantía del titular', async () => {
+    await service.crear(alta());
+    const arrastrada = tx.baja.create.mock.calls[1][0].data;
+    expect(arrastrada.cesantiaHasta.toISOString().slice(0, 10)).toBe('2026-11-01');
+  });
+});
+
+describe('baja de un beneficiario con el titular activo', () => {
+  beforeEach(() => {
+    prisma.relacionFamiliar.findFirst.mockResolvedValue({
+      id: 11, beneficiarioPersonaId: 21, titularPersonaId: 1, fechaFin: null, estado: 'VALIDADA',
+    });
+    prisma.baja.findUnique.mockResolvedValue(bajaGuardada({ tipo: 'BENEFICIARIO', causal: 'DIVORCIO' }));
+  });
+
+  it('el divorcio exige la sentencia', async () => {
+    await expect(service.crear({ personaId: 21, causal: 'DIVORCIO', fechaHechoGenerador: '2026-09-01', documentos: [] }))
+      .rejects.toMatchObject({ code: 'requisitos_incompletos' });
+  });
+
+  it('con la sentencia cierra sólo su relación, sin tocar la afiliación del titular', async () => {
+    await service.crear({
+      personaId: 21, causal: 'DIVORCIO', fechaHechoGenerador: '2026-09-01',
+      documentos: [{ tipoDocumento: 'SENTENCIA_DIVORCIO' }],
+    });
+    expect(tx.relacionFamiliar.update).toHaveBeenCalledTimes(1);
+    expect(tx.afiliacion.update).not.toHaveBeenCalled();
+  });
+
+  it('no deja dar de baja a quien no es beneficiario vigente', async () => {
+    prisma.relacionFamiliar.findFirst.mockResolvedValue(null);
+    await expect(service.crear({
+      personaId: 21, causal: 'DIVORCIO', fechaHechoGenerador: '2026-09-01',
+      documentos: [{ tipoDocumento: 'SENTENCIA_DIVORCIO' }],
+    })).rejects.toMatchObject({ code: 'sin_relacion_vigente' });
+  });
+});
+
+describe('anulación', () => {
+  it('exige motivo', async () => {
+    await expect(service.anular(50, {})).rejects.toMatchObject({ code: 'motivo_requerido' });
+  });
+
+  it('reabre la afiliación y borra la cesantía', async () => {
+    prisma.baja.findUnique.mockResolvedValue({ ...bajaGuardada(), arrastradas: [] });
+    await service.anular(50, { motivo: 'Cargada por error' });
+    const data = tx.afiliacion.update.mock.calls[0][0].data;
+    expect(data.fechaFin).toBeNull();
+    expect(data.estado).toBe('ACTIVA');
+    expect(data.cesantiaHasta).toBeNull();
+  });
+
+  it('reabre también a los beneficiarios que había arrastrado', async () => {
+    prisma.baja.findUnique.mockResolvedValue({
+      ...bajaGuardada(),
+      arrastradas: [{ id: 51, relacionId: 11 }, { id: 52, relacionId: 12 }],
+    });
+    await service.anular(50, { motivo: 'Cargada por error' });
+    expect(tx.relacionFamiliar.update).toHaveBeenCalledTimes(2);
+    expect(tx.relacionFamiliar.update.mock.calls[0][0].data.fechaFin).toBeNull();
+  });
+
+  it('una baja arrastrada no se anula sola: se anula la del titular', async () => {
+    prisma.baja.findUnique.mockResolvedValue(bajaGuardada({ causal: 'ARRASTRE_TITULAR' }));
+    await expect(service.anular(51, { motivo: 'x' }))
+      .rejects.toMatchObject({ code: 'baja_arrastrada' });
+  });
+
+  it('no se anula dos veces', async () => {
+    prisma.baja.findUnique.mockResolvedValue(bajaGuardada({ estado: 'ANULADA' }));
+    await expect(service.anular(50, { motivo: 'x' }))
+      .rejects.toMatchObject({ code: 'baja_anulada' });
+  });
+});

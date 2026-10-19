@@ -1,0 +1,13 @@
+{
+  "detalles": [
+    { "igd_id": 1,  "igd_cabecera_id": 1, "igd_medicamento_id": 1, "igd_cantidad": 500, "igd_lote": "LC2026-001", "igd_fecha_vencimiento": "2028-01-10" },
+    { "igd_id": 2,  "igd_cabecera_id": 1, "igd_medicamento_id": 2, "igd_cantidad": 200, "igd_lote": "LC2026-002", "igd_fecha_vencimiento": "2027-06-15" },
+    { "igd_id": 3,  "igd_cabecera_id": 1, "igd_medicamento_id": 3, "igd_cantidad": 100, "igd_lote": "LC2026-003", "igd_fecha_vencimiento": "2027-12-01" },
+    { "igd_id": 4,  "igd_cabecera_id": 2, "igd_medicamento_id": 4, "igd_cantidad": 50,  "igd_lote": "LC2026-001", "igd_fecha_vencimiento": "2028-01-10" },
+    { "igd_id": 5,  "igd_cabecera_id": 2, "igd_medicamento_id": 5, "igd_cantidad": 30,  "igd_lote": "LC2026-004", "igd_fecha_vencimiento": "2027-09-20" },
+    { "igd_id": 6,  "igd_cabecera_id": 3, "igd_medicamento_id": 1, "igd_cantidad": 150, "igd_lote": "LC2026-005", "igd_fecha_vencimiento": "2028-03-10" },
+    { "igd_id": 7,  "igd_cabecera_id": 3, "igd_medicamento_id": 6, "igd_cantidad": 80,  "igd_lote": "LC2026-006", "igd_fecha_vencimiento": "2027-11-05" },
+    { "igd_id": 8,  "igd_cabecera_id": 4, "igd_medicamento_id": 2, "igd_cantidad": 25,  "igd_lote": "LC2025-088", "igd_fecha_vencimiento": "2027-04-15" },
+    { "igd_id": 9,  "igd_cabecera_id": 4, "igd_medicamento_id": 3, "igd_cantidad": 10,  "igd_lote": "LC2025-091", "igd_fecha_vencimiento": "2027-01-20" }
+  ]
+}

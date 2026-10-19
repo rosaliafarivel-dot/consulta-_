@@ -1,0 +1,19 @@
+{
+  "estudios": [
+    { "est_id": 1,  "est_codigo": "HMG",  "est_nombre": "Hemograma completo",            "est_categoria": "Hematología",    "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 2,  "est_codigo": "GLU",  "est_nombre": "Glucosa en ayunas",             "est_categoria": "Bioquímica",     "est_muestra": "sangre",  "est_tiempo_horas": 1,  "est_activo": true },
+    { "est_id": 3,  "est_codigo": "GLU2", "est_nombre": "Glucosa postprandial",          "est_categoria": "Bioquímica",     "est_muestra": "sangre",  "est_tiempo_horas": 1,  "est_activo": true },
+    { "est_id": 4,  "est_codigo": "HBA1", "est_nombre": "Hemoglobina glicosilada HbA1c", "est_categoria": "Bioquímica",     "est_muestra": "sangre",  "est_tiempo_horas": 4,  "est_activo": true },
+    { "est_id": 5,  "est_codigo": "UREA", "est_nombre": "Urea",                          "est_categoria": "Función renal",  "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 6,  "est_codigo": "CREA", "est_nombre": "Creatinina",                    "est_categoria": "Función renal",  "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 7,  "est_codigo": "TGO",  "est_nombre": "Transaminasa GOT/AST",          "est_categoria": "Función hepática","est_muestra": "sangre", "est_tiempo_horas": 3,  "est_activo": true },
+    { "est_id": 8,  "est_codigo": "TGP",  "est_nombre": "Transaminasa GPT/ALT",          "est_categoria": "Función hepática","est_muestra": "sangre", "est_tiempo_horas": 3,  "est_activo": true },
+    { "est_id": 9,  "est_codigo": "COL",  "est_nombre": "Colesterol total",              "est_categoria": "Lípidos",        "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 10, "est_codigo": "TGL",  "est_nombre": "Triglicéridos",                 "est_categoria": "Lípidos",        "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 11, "est_codigo": "EGO",  "est_nombre": "Examen general de orina",       "est_categoria": "Uroanálisis",    "est_muestra": "orina",   "est_tiempo_horas": 1,  "est_activo": true },
+    { "est_id": 12, "est_codigo": "UCX",  "est_nombre": "Urocultivo",                    "est_categoria": "Microbiología",  "est_muestra": "orina",   "est_tiempo_horas": 48, "est_activo": true },
+    { "est_id": 13, "est_codigo": "HCX",  "est_nombre": "Hemocultivo",                   "est_categoria": "Microbiología",  "est_muestra": "sangre",  "est_tiempo_horas": 72, "est_activo": true },
+    { "est_id": 14, "est_codigo": "PCR",  "est_nombre": "Proteína C reactiva",           "est_categoria": "Inmunología",    "est_muestra": "sangre",  "est_tiempo_horas": 2,  "est_activo": true },
+    { "est_id": 15, "est_codigo": "TSH",  "est_nombre": "TSH (hormona estimulante tiroides)","est_categoria": "Endocrinología","est_muestra": "sangre","est_tiempo_horas": 4, "est_activo": true }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "almacenes": [
+    {
+      "alm_id": 1,
+      "alm_codigo": "ALM-001",
+      "alm_nombre": "Almacén Central",
+      "alm_ubicacion": "Planta Baja, Bloque A",
+      "alm_tipo": "central",
+      "alm_activo": true
+    },
+    {
+      "alm_id": 2,
+      "alm_codigo": "ALM-002",
+      "alm_nombre": "Almacén Quirófano",
+      "alm_ubicacion": "Piso 2, Área Quirúrgica",
+      "alm_tipo": "quirofano",
+      "alm_activo": true
+    },
+    {
+      "alm_id": 3,
+      "alm_codigo": "ALM-003",
+      "alm_nombre": "Almacén UTI",
+      "alm_ubicacion": "Piso 3, Unidad de Terapia Intensiva",
+      "alm_tipo": "uti",
+      "alm_activo": true
+    },
+    {
+      "alm_id": 4,
+      "alm_codigo": "ALM-004",
+      "alm_nombre": "Almacén Ala Pediátrica",
+      "alm_ubicacion": "Piso 1, Ala Norte",
+      "alm_tipo": "ala",
+      "alm_activo": true
+    },
+    {
+      "alm_id": 5,
+      "alm_codigo": "ALM-005",
+      "alm_nombre": "Dispensación Externa",
+      "alm_ubicacion": "Planta Baja, Farmacia Ext.",
+      "alm_tipo": "dispensacion",
+      "alm_activo": true
+    },
+    {
+      "alm_id": 6,
+      "alm_codigo": "ALM-006",
+      "alm_nombre": "Botiquín Público",
+      "alm_ubicacion": "Recepción Principal",
+      "alm_tipo": "publico",
+      "alm_activo": false
+    }
+  ]
+}

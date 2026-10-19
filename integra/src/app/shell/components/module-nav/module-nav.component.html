@@ -1,0 +1,21 @@
+<nav
+  class="mnav"
+  [class.mnav--horizontal]="orientacion === 'horizontal'"
+  [class.mnav--vertical]="orientacion === 'vertical'"
+  aria-label="Secciones del módulo"
+  *ngIf="secciones().length">
+  <ul class="mnav__lista">
+    <li *ngFor="let s of secciones(); let i = index">
+      <p class="mnav__grupo-titulo" *ngIf="esNuevoGrupo(i)">{{ s.mns_grupo }}</p>
+      <button
+        type="button"
+        class="mnav__item"
+        [class.mnav__item--activo]="esActivo(s.mns_ruta)"
+        [attr.aria-current]="esActivo(s.mns_ruta) ? 'page' : null"
+        (click)="ir(s)">
+        <ion-icon class="mnav__icono" [name]="s.mns_icono" aria-hidden="true"></ion-icon>
+        <span class="mnav__label">{{ s.mns_nombre }}</span>
+      </button>
+    </li>
+  </ul>
+</nav>

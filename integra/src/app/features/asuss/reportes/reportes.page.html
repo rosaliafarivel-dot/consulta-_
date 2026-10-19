@@ -1,0 +1,36 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/asuss"></ion-back-button></ion-buttons>
+    <ion-title>Reportes ASUSS</ion-title>
+  </ion-toolbar>
+  <ion-toolbar color="success">
+    <ion-searchbar placeholder="Buscar reporte..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando reportes...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+    <ion-icon name="document-text-outline"></ion-icon>
+    <p>No se encontraron reportes</p>
+  </div>
+
+  <ion-list *ngIf="!cargando && filtrados.length>0">
+    <ion-item *ngFor="let r of filtrados" button>
+      <ion-icon slot="start" [name]="iconoFormato(r.formato)" color="success"></ion-icon>
+      <ion-label>
+        <h2>{{ r.nombre }}</h2>
+        <p>{{ r.descripcion }}</p>
+        <p>{{ r.categoria }} · {{ r.periodicidad }} · {{ r.formato }}</p>
+        <p class="ultima-gen">Última generación: {{ r.ultimaGeneracion | date:'dd/MM/yyyy' }}</p>
+      </ion-label>
+      <ion-button slot="end" fill="outline" color="success" size="small">
+        <ion-icon name="download-outline"></ion-icon>
+      </ion-button>
+    </ion-item>
+  </ion-list>
+</ion-content>

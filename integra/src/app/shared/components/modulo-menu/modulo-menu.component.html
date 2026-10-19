@@ -1,0 +1,13 @@
+<ion-list lines="none">
+  <ion-list-header>
+    <ion-label class="menu-titulo">{{ moduloNombre }}</ion-label>
+  </ion-list-header>
+  <ion-item
+    *ngFor="let item of items"
+    button
+    [class.item-activo]="esRutaActiva(item.mns_ruta)"
+    (click)="navegar(item.mns_ruta)">
+    <ion-icon [name]="item.mns_icono" slot="start"></ion-icon>
+    <ion-label>{{ item.mns_nombre }}</ion-label>
+  </ion-item>
+</ion-list>

@@ -1,0 +1,197 @@
+<ion-content>
+<ng-container *ngIf="vista==='listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Especialidades</h1>
+      <p class="page-subtitulo">{{ filtradas.length }} especialidad(es)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nueva Especialidad
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-barra" *ngIf="vista==='listado'">
+    <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar especialidad..." mode="md" class="barra-busqueda" [debounce]="300"></ion-searchbar>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando especialidades...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargando && filtradas.length > 0">
+    <div class="card-item" *ngFor="let esp of filtradas" (click)="verDetalle(esp)">
+      <div class="card-item-inner">
+        <div class="card-item-badge" [ngClass]="esp.spc_activa ? 'badge-success' : 'badge-medium'">{{ esp.spc_activa ? 'Activa' : 'Inactiva' }}</div>
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="medical-outline"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ esp.spc_nombre }}</h3>
+            <p class="card-item-sub">{{ esp.spc_descripcion }}</p>
+            <p class="card-item-meta">{{ esp.spc_duracion_consulta }} min por consulta &nbsp;·&nbsp; <ion-icon name="globe-outline"></ion-icon> {{ esp.spc_fichas_virtuales }} virtual(es) &nbsp;·&nbsp; <ion-icon name="people-outline"></ion-icon> {{ esp.spc_fichas_presenciales }} presencial(es)</p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista-table" *ngIf="!cargando && filtradas.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Descripción</th>
+          <th>Duración</th>
+          <th>Fichas Virtuales</th>
+          <th>Fichas Presenciales</th>
+          <th>Estado</th>
+          <th class="th-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let esp of filtradas" (click)="verDetalle(esp)">
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="medical-outline"></ion-icon></div>
+            <div>
+              <span class="td-principal">{{ esp.spc_nombre }}</span>
+            </div>
+          </td>
+          <td><span class="td-secondary">{{ esp.spc_descripcion }}</span></td>
+          <td><span class="td-principal">{{ esp.spc_duracion_consulta }} min</span></td>
+          <td><span class="td-principal">{{ esp.spc_fichas_virtuales }}</span></td>
+          <td><span class="td-principal">{{ esp.spc_fichas_presenciales }}</span></td>
+          <td>
+            <ion-badge [color]="esp.spc_activa?'success':'medium'">{{ esp.spc_activa ? 'Activa' : 'Inactiva' }}</ion-badge>
+          </td>
+          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtradas.length===0">
+    <ion-icon name="search-outline"></ion-icon>
+    <p>Sin resultados para "{{ terminoBusqueda }}"</p>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='detalle' && seleccionada">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="medical-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ seleccionada.spc_nombre }}</h2>
+      <p>{{ seleccionada.spc_duracion_consulta }} min por consulta</p>
+      <ion-badge [color]="seleccionada.spc_activa?'success':'medium'">{{ seleccionada.spc_activa ? 'Activa' : 'Inactiva' }}</ion-badge>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Cambios guardados</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Información de la especialidad</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre</ion-label>
+            <ion-input [(ngModel)]="form.spc_nombre"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Descripción</ion-label>
+            <ion-textarea [(ngModel)]="form.spc_descripcion" rows="3"></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Duración de consulta (minutos)</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_duracion_consulta" min="10" max="120"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fichas virtuales</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_fichas_virtuales" min="0"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fichas presenciales</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_fichas_presenciales" min="0"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label>Estado activo</ion-label>
+            <ion-toggle slot="end" [(ngModel)]="form.spc_activa"></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='nuevo'">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="medical-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>Nueva especialidad</h2>
+      <p>Complete los datos</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Especialidad creada</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Nueva especialidad</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre *</ion-label>
+            <ion-input [(ngModel)]="form.spc_nombre" placeholder="Ej. Cardiología"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Descripción</ion-label>
+            <ion-textarea [(ngModel)]="form.spc_descripcion" rows="3" placeholder="Descripción de la especialidad..."></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Duración de consulta (minutos) *</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_duracion_consulta" min="10" max="120" placeholder="20"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fichas virtuales</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_fichas_virtuales" min="0" placeholder="0"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fichas presenciales</ion-label>
+            <ion-input type="number" [(ngModel)]="form.spc_fichas_presenciales" min="0" placeholder="0"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label>Activa desde el inicio</ion-label>
+            <ion-toggle slot="end" [(ngModel)]="form.spc_activa" checked></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.spc_nombre||!form.spc_duracion_consulta">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Crear especialidad
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+</ion-content>

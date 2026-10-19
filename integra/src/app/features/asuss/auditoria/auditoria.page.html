@@ -1,0 +1,38 @@
+<ion-header>
+  <ion-toolbar color="success">
+    <ion-buttons slot="start"><ion-back-button defaultHref="/asuss"></ion-back-button></ion-buttons>
+    <ion-title>Auditoría del Sistema</ion-title>
+    <ion-buttons slot="end">
+      <ion-chip color="medium" *ngIf="!cargando && fallidos()>0">
+        <ion-icon name="alert-circle" color="danger"></ion-icon> {{ fallidos() }} fallidos
+      </ion-chip>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="filtros-chips">
+    <ion-chip *ngFor="let t of tipos" [color]="filtroTipo===t?'success':''" (click)="cambiarFiltro(t)">{{ t | titlecase }}</ion-chip>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando auditoría...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+    <ion-icon name="shield-outline"></ion-icon>
+    <p>No hay eventos de auditoría</p>
+  </div>
+
+  <ion-list *ngIf="!cargando && filtrados.length>0">
+    <ion-item *ngFor="let e of filtrados">
+      <ion-icon slot="start" [name]="iconoTipo(e.tipo)" [color]="colorTipo(e.tipo)"></ion-icon>
+      <ion-label>
+        <h2>{{ e.descripcion }}</h2>
+        <p>Módulo: {{ e.modulo }} · Usuario: {{ e.usuario }}</p>
+        <p>{{ e.fecha | date:'dd/MM/yyyy' }} {{ e.hora }}</p>
+      </ion-label>
+      <ion-chip slot="end" [color]="colorResultado(e.resultado)">{{ e.resultado }}</ion-chip>
+    </ion-item>
+  </ion-list>
+</ion-content>

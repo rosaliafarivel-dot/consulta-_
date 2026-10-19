@@ -1,0 +1,138 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO (semana) ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Programación Semanal</h1>
+        <p class="page-subtitulo">Turnos de tripulación por ambulancia</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()" [disabled]="!ambulanciaSeleccionadaId">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Turno
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select
+        [(ngModel)]="ambulanciaSeleccionadaId"
+        (ionChange)="cambiarAmbulancia()"
+        interface="popover"
+        placeholder="Ambulancia"
+        class="filtro-select filtro-ambulancia">
+        <ion-select-option *ngFor="let a of ambulancias" [value]="a.amb_id">{{ a.amb_placa }} — {{ a.amb_marca }} {{ a.amb_modelo }}</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando programación...</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && ambulancias.length === 0">
+      <ion-icon name="car-outline"></ion-icon>
+      <p>Registra primero una ambulancia en Flota</p>
+    </div>
+
+    <div class="semana-grid" *ngIf="!cargando && ambulancias.length > 0">
+      <div class="dia-columna" *ngFor="let d of dias">
+        <div class="dia-encabezado">
+          <span>{{ etiquetaDia[d] }}</span>
+          <ion-button fill="clear" size="small" (click)="abrirNuevo(d)">
+            <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+          </ion-button>
+        </div>
+
+        <div class="turno-card" *ngFor="let p of filasPorDia[d]" [class.turno-inactivo]="!p.apg_activo">
+          <div class="turno-horario">
+            <ion-icon name="time-outline"></ion-icon>
+            {{ p.apg_hora_inicio }} – {{ p.apg_hora_fin }}
+          </div>
+          <div class="turno-personal">
+            <span class="chip-personal" *ngFor="let pid of p.apg_personal_ids">{{ nombrePersonal(pid) }}</span>
+          </div>
+          <ion-button fill="clear" size="small" color="danger" (click)="eliminar(p)">
+            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+          </ion-button>
+        </div>
+
+        <p class="dia-vacio" *ngIf="filasPorDia[d].length === 0">Sin turnos</p>
+      </div>
+    </div>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary" [disabled]="!ambulanciaSeleccionadaId">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="calendar-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo Turno</h2>
+        <p>Programación semanal de tripulación</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Horario</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Día de la semana *</ion-label>
+            <ion-select [(ngModel)]="form.apg_dia_semana" interface="action-sheet">
+              <ion-select-option *ngFor="let d of dias" [value]="d">{{ etiquetaDia[d] }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Hora inicio *</ion-label>
+            <ion-input [(ngModel)]="form.apg_hora_inicio" type="time"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Hora fin *</ion-label>
+            <ion-input [(ngModel)]="form.apg_hora_fin" type="time"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Activo</ion-label>
+            <ion-toggle [(ngModel)]="form.apg_activo"></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Equipo de paramédicos / tripulación *</h3>
+        <div class="lista-personal-seleccionable">
+          <div class="personal-opcion" *ngFor="let p of personal"
+            [class.seleccionado]="personalSeleccionado(p.pam_id)"
+            (click)="togglePersonal(p.pam_id)">
+            <ion-icon [name]="personalSeleccionado(p.pam_id) ? 'checkmark-circle' : 'ellipse-outline'"></ion-icon>
+            <div>
+              <span class="personal-nombre">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }}</span>
+              <span class="personal-tipo">{{ p.pam_tipo === 'chofer' ? 'Chofer' : p.pam_tipo === 'chofer_paramedico' ? 'Chofer y Paramédico' : p.pam_tipo === 'paramedico' ? 'Solo Paramédico' : 'Otro' }}</span>
+            </div>
+          </div>
+          <p class="sin-resultados" *ngIf="personal.length === 0">No hay personal activo registrado</p>
+        </div>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar Turno
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

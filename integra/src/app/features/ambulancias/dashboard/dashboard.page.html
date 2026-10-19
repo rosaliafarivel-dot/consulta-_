@@ -1,0 +1,57 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Ambulancias</h1>
+    <p class="page-subtitulo">Estado de la flota en tiempo real</p>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent" color="primary"></ion-spinner>
+</div>
+
+<ng-container *ngIf="!cargando">
+  <app-stat-row>
+    <app-stat-card [valor]="contar('disponible')" etiqueta="Disponibles" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+    <app-stat-card [valor]="contar('en_servicio')" etiqueta="En servicio" icono="navigate-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="contar('mantenimiento')" etiqueta="Mantenimiento" icono="build-outline" tono="neutral"></app-stat-card>
+    <app-stat-card [valor]="contar('fuera_servicio')" etiqueta="Fuera de servicio" icono="close-circle-outline" tono="danger"></app-stat-card>
+  </app-stat-row>
+
+  <div class="accesos-rapidos">
+    <ion-button fill="outline" size="small" (click)="irA('/ambulancias/rastreo')">
+      <ion-icon slot="start" name="navigate-outline"></ion-icon>Ver rastreo
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/ambulancias/servicios')">
+      <ion-icon slot="start" name="medkit-outline"></ion-icon>Emergencias atendidas
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/ambulancias/flota')">
+      <ion-icon slot="start" name="car-outline"></ion-icon>Flota
+    </ion-button>
+    <ion-button fill="outline" size="small" (click)="irA('/ambulancias/programacion')">
+      <ion-icon slot="start" name="calendar-outline"></ion-icon>Programación
+    </ion-button>
+  </div>
+
+  <div class="detalle-seccion">
+    <h3 class="detalle-seccion-titulo">Servicios en curso ({{ servicios.length }})</h3>
+
+    <div class="servicio-fila" *ngFor="let s of servicios" (click)="irA('/ambulancias/servicios')">
+      <ion-icon name="medkit" color="warning"></ion-icon>
+      <div class="servicio-datos">
+        <div class="servicio-top">
+          <span class="servicio-placa">{{ s.sva_ambulancia_placa }}</span>
+          <span class="servicio-tipo">{{ etiquetaTipo(s.sva_tipo_servicio) }}</span>
+        </div>
+        <p class="servicio-ruta">{{ s.sva_paciente }} · {{ s.sva_origen }} → {{ s.sva_destino }}</p>
+      </div>
+      <ion-icon name="chevron-forward"></ion-icon>
+    </div>
+
+    <div class="sin-resultados" *ngIf="servicios.length === 0">
+      <ion-icon name="medkit-outline"></ion-icon>
+      <p>Ninguna ambulancia está en servicio en este momento</p>
+    </div>
+  </div>
+</ng-container>
+</ion-content>

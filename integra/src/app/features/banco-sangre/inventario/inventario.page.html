@@ -1,0 +1,160 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Inventario de Unidades</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ unidades.length }} unidad(es)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Ingresar Unidad
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select
+        [(ngModel)]="filtroTipo"
+        (ionChange)="aplicarFiltro()"
+        interface="popover"
+        placeholder="Tipo de sangre"
+        class="filtro-select">
+        <ion-select-option value="todos">Todos los tipos</ion-select-option>
+        <ion-select-option *ngFor="let t of tiposSangre" [value]="t">{{ t }}</ion-select-option>
+      </ion-select>
+      <ion-select
+        [(ngModel)]="filtroEstado"
+        (ionChange)="aplicarFiltro()"
+        interface="popover"
+        placeholder="Estado"
+        class="filtro-select">
+        <ion-select-option value="todos">Todos los estados</ion-select-option>
+        <ion-select-option value="disponible">Disponible</ion-select-option>
+        <ion-select-option value="reservada">Reservada</ion-select-option>
+        <ion-select-option value="transfundida">Transfundida</ion-select-option>
+        <ion-select-option value="descartada">Descartada</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando inventario...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <div class="lista-tabla">
+        <table class="unidades-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Tipo</th>
+              <th>Componente</th>
+              <th>Donante</th>
+              <th>Extracción</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let u of filasFiltradas">
+              <td><span class="dato-principal">{{ u.uds_codigo }}</span></td>
+              <td><span class="chip-tipo">{{ u.uds_tipo_sangre }}</span></td>
+              <td>{{ etiquetaComponente(u.uds_componente) }}</td>
+              <td>{{ nombreDonante(u.uds_donante_id) }}</td>
+              <td>{{ u.uds_fecha_extraccion }}</td>
+              <td>{{ u.uds_fecha_vencimiento }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="claseEstado(u.uds_estado)">{{ u.uds_estado }}</span>
+              </td>
+              <td>
+                <ion-button
+                  *ngIf="u.uds_estado === 'disponible'"
+                  fill="clear" color="danger" size="small"
+                  (click)="descartar(u)">
+                  Descartar
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="water-outline"></ion-icon>
+          <p>Sin unidades para los filtros seleccionados</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVA UNIDAD ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="water-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Ingresar Unidad</h2>
+        <p>Nueva unidad de sangre al inventario</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos de la unidad</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Tipo de sangre *</ion-label>
+            <ion-select [(ngModel)]="form.tipoSangre" interface="action-sheet">
+              <ion-select-option *ngFor="let t of tiposSangre" [value]="t">{{ t }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Componente *</ion-label>
+            <ion-select [(ngModel)]="form.componente" interface="action-sheet">
+              <ion-select-option *ngFor="let c of componentes" [value]="c.valor">{{ c.etiqueta }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Donante</ion-label>
+            <ion-select [(ngModel)]="form.donanteId" interface="action-sheet" placeholder="Sin especificar">
+              <ion-select-option [value]="null">Sin especificar</ion-select-option>
+              <ion-select-option *ngFor="let d of donantes" [value]="d.dsg_id">{{ d.dsg_nombre }} ({{ d.dsg_ci }})</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de extracción *</ion-label>
+            <ion-input [(ngModel)]="form.fechaExtraccion" type="date"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de vencimiento *</ion-label>
+            <ion-input [(ngModel)]="form.fechaVencimiento" type="date"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Ingresar Unidad
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

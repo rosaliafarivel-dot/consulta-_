@@ -1,0 +1,22 @@
+<nav class="migas" aria-label="Ruta" *ngIf="migas().length > 1">
+  <ol class="migas__lista">
+    <li class="migas__item" *ngFor="let m of migas(); let ultimo = last">
+      <a
+        *ngIf="m.ruta && !ultimo; else texto"
+        class="migas__enlace"
+        [routerLink]="m.ruta">{{ m.etiqueta }}</a>
+      <ng-template #texto>
+        <span
+          class="migas__texto"
+          [class.migas__texto--actual]="ultimo"
+          [attr.aria-current]="ultimo ? 'page' : null">{{ m.etiqueta }}</span>
+      </ng-template>
+
+      <ion-icon
+        *ngIf="!ultimo"
+        class="migas__sep"
+        name="chevron-forward-outline"
+        aria-hidden="true"></ion-icon>
+    </li>
+  </ol>
+</nav>

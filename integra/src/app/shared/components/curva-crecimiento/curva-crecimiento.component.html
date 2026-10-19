@@ -1,0 +1,20 @@
+<div class="curva">
+  <app-grafico-lineas
+    [titulo]="titulo"
+    [series]="series"
+    [bandas]="bandas"
+    [ejeX]="ejeX"
+    [ejeY]="ejeY"
+    *ngIf="tabla.length"></app-grafico-lineas>
+
+  <div class="curva-lectura" *ngIf="ultimoZ !== null">
+    <app-status-chip [tono]="tonoZ" [texto]="lecturaZ"></app-status-chip>
+    <span class="curva-detalle">
+      z = {{ ultimoZ }} · percentil {{ ultimoPercentil }}
+    </span>
+  </div>
+
+  <p class="curva-referencia" *ngIf="tabla.length">
+    Bandas de referencia OMS: P3, P15, P50, P85 y P97.
+  </p>
+</div>

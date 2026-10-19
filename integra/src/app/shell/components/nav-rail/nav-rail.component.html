@@ -1,0 +1,82 @@
+<nav
+  class="rail"
+  [class.rail--colapsado]="colapsado()"
+  aria-label="Módulos">
+
+  <button
+    type="button"
+    class="rail__toggle"
+    [attr.aria-label]="colapsado() ? 'Expandir menú de módulos' : 'Colapsar menú de módulos'"
+    [attr.aria-expanded]="!colapsado()"
+    (click)="alternarColapso()">
+    <ion-icon
+      [name]="colapsado() ? 'chevron-forward-outline' : 'chevron-back-outline'"
+      aria-hidden="true">
+    </ion-icon>
+  </button>
+
+  <!-- Riel colapsado (solo íconos): lista plana, sin acordeón (no hay espacio para encabezados). -->
+  <ul class="rail__lista" *ngIf="colapsado()">
+    <li *ngFor="let m of modulos()">
+      <ng-container *ngTemplateOutlet="itemModulo; context: { m: m }"></ng-container>
+    </li>
+  </ul>
+
+  <!-- Riel expandido: acordeón por grupo (EMR/LIS/RIS-PACS/Farmacia/Administración). -->
+  <ul class="rail__lista" *ngIf="!colapsado()">
+    <li *ngFor="let grupo of grupos()" class="rail__grupo">
+      <button
+        type="button"
+        class="rail__grupo-header"
+        [attr.aria-expanded]="estaExpandido(grupo.nombre)"
+        (click)="alternarGrupo(grupo.nombre)">
+        <span class="rail__grupo-titulo">{{ grupo.nombre }}</span>
+        <ion-icon
+          class="rail__grupo-chevron"
+          [name]="estaExpandido(grupo.nombre) ? 'chevron-down-outline' : 'chevron-forward-outline'"
+          aria-hidden="true">
+        </ion-icon>
+      </button>
+      <ul class="rail__sublista" *ngIf="estaExpandido(grupo.nombre)">
+        <li *ngFor="let m of grupo.modulos">
+          <ng-container *ngTemplateOutlet="itemModulo; context: { m: m }"></ng-container>
+        </li>
+      </ul>
+    </li>
+  </ul>
+
+  <ng-template #itemModulo let-m="m">
+    <button
+      type="button"
+      class="rail__item"
+      [class.rail__item--activo]="esActivo(m.mdl_ruta)"
+      [attr.aria-current]="esActivo(m.mdl_ruta) ? 'page' : null"
+      [attr.aria-label]="m.mdl_nombre"
+      [title]="colapsado() ? m.mdl_nombre : null"
+      (click)="ir(m.mdl_ruta)">
+      <span class="rail__accent" aria-hidden="true"></span>
+      <ion-icon
+        class="rail__icono"
+        [name]="m.mdl_icono"
+        [style.color]="m.mdl_color"
+        aria-hidden="true">
+      </ion-icon>
+      <span class="rail__label" *ngIf="!colapsado()">{{ m.mdl_nombre }}</span>
+    </button>
+  </ng-template>
+
+  <div class="rail__footer">
+    <button
+      type="button"
+      class="rail__item"
+      [class.rail__item--activo]="esActivo('/landing')"
+      [attr.aria-current]="esActivo('/landing') ? 'page' : null"
+      aria-label="Inicio"
+      [title]="colapsado() ? 'Inicio' : null"
+      (click)="ir('/landing')">
+      <span class="rail__accent" aria-hidden="true"></span>
+      <ion-icon class="rail__icono" name="home-outline" aria-hidden="true"></ion-icon>
+      <span class="rail__label" *ngIf="!colapsado()">Inicio</span>
+    </button>
+  </div>
+</nav>

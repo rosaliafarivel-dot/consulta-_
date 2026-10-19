@@ -1,0 +1,31 @@
+<nav class="tabs" aria-label="Navegación principal">
+  <button
+    type="button"
+    class="tabs__item"
+    [class.tabs__item--activo]="esActivo('/landing')"
+    [attr.aria-current]="esActivo('/landing') ? 'page' : null"
+    (click)="ir('/landing')">
+    <ion-icon class="tabs__icono" name="home-outline" aria-hidden="true"></ion-icon>
+    <span class="tabs__label">Inicio</span>
+  </button>
+
+  <button
+    *ngFor="let s of seccionesVisibles()"
+    type="button"
+    class="tabs__item"
+    [class.tabs__item--activo]="esActivo(s.mns_ruta)"
+    [attr.aria-current]="esActivo(s.mns_ruta) ? 'page' : null"
+    (click)="ir(s.mns_ruta)">
+    <ion-icon class="tabs__icono" [name]="s.mns_icono" aria-hidden="true"></ion-icon>
+    <span class="tabs__label">{{ s.mns_nombre }}</span>
+  </button>
+
+  <button
+    type="button"
+    class="tabs__item"
+    aria-label="Abrir menú del módulo"
+    (click)="abrirMenu.emit()">
+    <ion-icon class="tabs__icono" name="ellipsis-horizontal-outline" aria-hidden="true"></ion-icon>
+    <span class="tabs__label">Menú</span>
+  </button>
+</nav>

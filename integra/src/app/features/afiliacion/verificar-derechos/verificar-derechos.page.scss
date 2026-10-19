@@ -1,0 +1,77 @@
+@use '../campos' as campos;
+
+.consulta-campos,
+.consulta-acciones,
+.detalle,
+.estados-fila,
+.estados-nota {
+  @include campos.margen-en-tarjeta;
+}
+
+.consulta-campos {
+  @include campos.caja-de-campo;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.consulta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.veredicto {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-3);
+
+  ion-icon { font-size: 44px; flex: 0 0 auto; }
+  h2 { margin: 0 0 4px; font-size: var(--fs-h3); font-weight: var(--fw-bold); }
+  p { margin: 0; color: var(--text-secondary); }
+
+  &--ok {
+    background: var(--status-success-soft, rgba(15, 118, 110, .10));
+    ion-icon { color: var(--status-success, #0F766E); }
+  }
+
+  &--no {
+    background: var(--status-danger-soft, rgba(185, 28, 28, .10));
+    ion-icon { color: var(--status-danger, #B91C1C); }
+  }
+}
+
+.estados-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.estados-nota {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.detalle {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-2) var(--space-4);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: 6px 0;
+    border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+  }
+
+  dt { color: var(--text-secondary); font-size: var(--fs-caption); }
+  dd { margin: 0; font-weight: var(--fw-medium); text-align: right; }
+}

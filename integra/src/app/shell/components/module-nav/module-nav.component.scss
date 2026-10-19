@@ -1,0 +1,71 @@
+:host {
+  display: block;
+}
+
+.mnav__lista {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.mnav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard);
+
+  &:hover { background: var(--surface-sunken); color: var(--text-primary); }
+  &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+}
+
+.mnav__item--activo {
+  background: rgba(var(--ion-color-primary-rgb), .14);
+  color: var(--brand-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.mnav__grupo-titulo {
+  margin: var(--space-3) var(--space-2) var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: 11px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+li:first-child .mnav__grupo-titulo { margin-top: 0; }
+
+.mnav__icono { font-size: 20px; flex: 0 0 auto; }
+.mnav__label { overflow: hidden; text-overflow: ellipsis; }
+
+/* Tira horizontal (tablet): desplazamiento horizontal si no cabe. */
+.mnav--horizontal .mnav__lista {
+  flex-direction: row;
+  overflow-x: auto;
+}
+
+/* Columna vertical (escritorio / drawer). */
+.mnav--vertical {
+  width: 232px;
+}
+.mnav--vertical .mnav__lista {
+  flex-direction: column;
+}
+.mnav--vertical .mnav__item {
+  width: 100%;
+  text-align: left;
+}

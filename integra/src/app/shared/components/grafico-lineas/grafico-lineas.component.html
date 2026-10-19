@@ -1,0 +1,71 @@
+<figure class="grafico">
+  <figcaption class="grafico-titulo" *ngIf="titulo">{{ titulo }}</figcaption>
+
+  <svg
+    #svg
+    class="grafico-svg"
+    [attr.viewBox]="'0 0 ' + ancho + ' ' + alto"
+    preserveAspectRatio="xMidYMid meet"
+    role="img"
+    [attr.aria-label]="titulo"
+    (mousemove)="alMover($event, svg)"
+    (mouseleave)="alSalir()">
+
+    <!-- Grilla -->
+    <g class="grafico-grilla">
+      <line *ngFor="let m of marcasY()"
+        [attr.x1]="margen.izquierda" [attr.x2]="ancho - margen.derecha"
+        [attr.y1]="py(m)" [attr.y2]="py(m)" />
+    </g>
+
+    <!-- Bandas de referencia: contexto, van detrás y recesivas -->
+    <g class="grafico-bandas">
+      <path *ngFor="let b of bandas"
+        [attr.d]="ruta(b.puntos)"
+        [attr.opacity]="opacidadBanda(b)"
+        vector-effect="non-scaling-stroke" />
+    </g>
+
+    <!-- Ejes -->
+    <g class="grafico-ejes">
+      <line [attr.x1]="margen.izquierda" [attr.x2]="margen.izquierda"
+            [attr.y1]="margen.arriba" [attr.y2]="alto - margen.abajo" />
+      <line [attr.x1]="margen.izquierda" [attr.x2]="ancho - margen.derecha"
+            [attr.y1]="alto - margen.abajo" [attr.y2]="alto - margen.abajo" />
+    </g>
+
+    <g class="grafico-etiquetas">
+      <text *ngFor="let m of marcasY()"
+        [attr.x]="margen.izquierda - 8" [attr.y]="py(m) + 4" text-anchor="end">{{ etiqueta(m, ejeY) }}</text>
+      <text *ngFor="let m of marcasX()"
+        [attr.x]="px(m)" [attr.y]="alto - margen.abajo + 18" text-anchor="middle">{{ etiqueta(m, ejeX) }}</text>
+      <text class="grafico-eje-nombre" [attr.x]="ancho / 2" [attr.y]="alto - 6" text-anchor="middle">{{ ejeX.etiqueta }}</text>
+      <text class="grafico-eje-nombre" [attr.x]="12" [attr.y]="margen.arriba + 4">{{ ejeY.etiqueta }}</text>
+    </g>
+
+    <!-- Serie del paciente -->
+    <g class="grafico-series">
+      <ng-container *ngFor="let s of series">
+        <path [attr.d]="ruta(s.puntos)" vector-effect="non-scaling-stroke" />
+        <ng-container *ngIf="s.conMarcadores !== false">
+          <circle *ngFor="let p of s.puntos" [attr.cx]="px(p.x)" [attr.cy]="py(p.y)" r="4" />
+        </ng-container>
+      </ng-container>
+    </g>
+
+    <!-- Crosshair -->
+    <g class="grafico-activo" *ngIf="activo">
+      <line [attr.x1]="activo.px" [attr.x2]="activo.px"
+            [attr.y1]="margen.arriba" [attr.y2]="alto - margen.abajo" />
+      <circle [attr.cx]="activo.px" [attr.cy]="activo.py" r="6" />
+    </g>
+  </svg>
+
+  <p class="grafico-lectura" *ngIf="activo">
+    {{ ejeX.etiqueta }} {{ etiqueta(activo.x, ejeX) }} · {{ ejeY.etiqueta }}
+    <strong>{{ etiqueta(activo.y, ejeY) }}</strong>
+  </p>
+  <p class="grafico-vacio" *ngIf="!series.length || !series[0].puntos.length">
+    Sin mediciones registradas todavía.
+  </p>
+</figure>

@@ -1,0 +1,17 @@
+.segmento-filtro {
+  margin: var(--space-2) var(--space-4);
+}
+
+.badge-outline {
+  --background: transparent;
+  --color: var(--ion-color-tertiary);
+  border: 1px solid var(--ion-color-tertiary);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+  margin-right: var(--space-2);
+}
+
+.barra-stock {
+  margin-top: var(--space-1);
+}

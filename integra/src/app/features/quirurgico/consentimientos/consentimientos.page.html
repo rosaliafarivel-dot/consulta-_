@@ -1,0 +1,139 @@
+<ion-content>
+  <div class="cabecera-volver">
+    <ion-button fill="clear" size="small" (click)="volver()">
+      <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+    </ion-button>
+    <h3>Consentimiento informado</h3>
+  </div>
+
+  <!-- SIN CIRUGÍA -->
+  <div class="sin-resultados" *ngIf="!cirugiaId">
+    <ion-icon name="alert-circle-outline"></ion-icon>
+    <p>No se identificó la cirugía de origen. Vuelva a la programación e ingrese desde el detalle de una cirugía.</p>
+  </div>
+
+  <ng-container *ngIf="cirugiaId">
+    <div class="detalle-header">
+      <ion-icon name="document-text-outline" class="detalle-header-icono"></ion-icon>
+      <div class="detalle-header-texto">
+        <h2>{{ paciente }}</h2>
+        <p>CI: {{ ci }}</p>
+      </div>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando consentimientos...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="page-header">
+        <div class="page-header-left">
+          <p class="detalle-seccion-titulo" style="padding:0">Consentimientos registrados</p>
+        </div>
+        <div class="page-header-actions" *ngIf="!mostrarForm">
+          <ion-button (click)="abrirForm()">
+            <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo consentimiento
+          </ion-button>
+        </div>
+      </div>
+
+      <div class="sin-resultados" *ngIf="consentimientos.length === 0 && !mostrarForm">
+        <ion-icon name="document-text-outline"></ion-icon>
+        <p>Todavía no se registró un consentimiento informado para esta cirugía</p>
+      </div>
+
+      <!-- Listado de consentimientos existentes -->
+      <ion-list lines="full" *ngFor="let c of consentimientos">
+        <ion-list-header>
+          <ion-label>{{ c.cop_creado_en | date:'dd/MM/yyyy HH:mm' }}</ion-label>
+          <ion-badge [color]="colorEstado(c.cop_estado)">{{ etiquetaEstado(c.cop_estado) }}</ion-badge>
+        </ion-list-header>
+        <ion-item>
+          <ion-icon name="cut-outline" slot="start" color="primary"></ion-icon>
+          <ion-label class="ion-text-wrap">
+            <p class="dato-lbl">Procedimiento</p>
+            <h3>{{ c.cop_procedimiento_descripcion }}</h3>
+          </ion-label>
+        </ion-item>
+        <ion-item *ngIf="c.cop_riesgos_explicados">
+          <ion-icon name="warning-outline" slot="start" color="tertiary"></ion-icon>
+          <ion-label class="ion-text-wrap">
+            <p class="dato-lbl">Riesgos explicados</p>
+            <h3>{{ c.cop_riesgos_explicados }}</h3>
+          </ion-label>
+        </ion-item>
+        <ion-item>
+          <ion-icon name="person-outline" slot="start" color="tertiary"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Médico</p>
+            <h3>{{ nombreMedico(c.cop_medico_id) }}</h3>
+          </ion-label>
+        </ion-item>
+        <ion-item *ngIf="c.cop_estado === 'otorgado'">
+          <ion-icon name="checkmark-done-outline" slot="start" color="success"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Otorgado</p>
+            <h3>{{ c.cop_fecha_otorgado | date:'dd/MM/yyyy HH:mm' }}</h3>
+          </ion-label>
+        </ion-item>
+
+        <!-- Gate de reconfirmación de CI para otorgar -->
+        <ng-container *ngIf="c.cop_estado === 'pendiente'">
+          <div class="demo-notice">
+            <ion-icon name="construct-outline"></ion-icon>
+            <span>El operador debe reconfirmar el CI del paciente como verificación de identidad en persona antes de otorgar el consentimiento.</span>
+          </div>
+          <ion-item class="gate-ci" lines="none">
+            <ion-label position="stacked">Reconfirme el CI del paciente</ion-label>
+            <ion-input [(ngModel)]="ciConfirmacion[c.cop_id]" placeholder="CI del paciente" type="text" inputmode="numeric"></ion-input>
+          </ion-item>
+          <p class="error-otorgar" *ngIf="errorPorId[c.cop_id]">{{ errorPorId[c.cop_id] }}</p>
+
+          <div class="botones-detalle">
+            <ion-button expand="block" color="success"
+              [disabled]="!puedeOtorgar(c) || otorgandoId === c.cop_id"
+              (click)="otorgar(c)">
+              <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+              Otorgar
+            </ion-button>
+            <ion-button expand="block" fill="outline" color="danger"
+              [disabled]="rechazandoId === c.cop_id"
+              (click)="rechazar(c)">
+              <ion-icon name="close-circle-outline" slot="start"></ion-icon>
+              Rechazar
+            </ion-button>
+          </div>
+        </ng-container>
+      </ion-list>
+
+      <!-- Formulario de nuevo consentimiento -->
+      <ng-container *ngIf="mostrarForm">
+        <ion-list lines="full">
+          <ion-list-header><ion-label>Nuevo consentimiento informado</ion-label></ion-list-header>
+          <ion-item>
+            <ion-label position="stacked">Procedimiento a realizar <ion-text color="danger">*</ion-text></ion-label>
+            <ion-textarea [(ngModel)]="form.procedimientoDescripcion" placeholder="Describa el procedimiento" autoGrow></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Riesgos explicados al paciente</ion-label>
+            <ion-textarea [(ngModel)]="form.riesgosExplicados" placeholder="Riesgos, complicaciones y alternativas explicadas" autoGrow></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Médico que explica el procedimiento</ion-label>
+            <ion-select [(ngModel)]="form.medicoId" interface="popover" placeholder="Seleccionar">
+              <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">{{ m.mdc_nombre }} {{ m.mdc_apellido_paterno }} {{ m.mdc_apellido_materno }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" [disabled]="!formValido() || procesando" (click)="registrarConsentimiento()">
+            <ion-icon name="save-outline" slot="start"></ion-icon>
+            Registrar consentimiento
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="cancelarForm()">Cancelar</ion-button>
+        </div>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+</ion-content>

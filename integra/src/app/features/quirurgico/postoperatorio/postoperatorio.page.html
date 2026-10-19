@@ -1,0 +1,50 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Postoperatorio</h1>
+      <p class="page-subtitulo">Pacientes en recuperación</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando recuperación...</p>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && pacientes.length===0">
+    <ion-icon name="bed-outline"></ion-icon>
+    <p>No hay pacientes en recuperación</p>
+  </div>
+
+  <ion-list *ngIf="!cargando && pacientes.length>0">
+    <ion-item *ngFor="let p of pacientes">
+      <ion-label>
+        <h2>{{ p.paciente }}</h2>
+        <p>{{ p.procedimiento }}</p>
+        <div class="signos-row">
+          <ion-chip [color]="alertaSpo2(p.spo2)?'danger':'success'" class="chip-signo">
+            <ion-icon name="pulse-outline"></ion-icon> SpO₂ {{ p.spo2 }}%
+          </ion-chip>
+          <ion-chip color="medium" class="chip-signo">
+            <ion-icon name="heart-outline"></ion-icon> FC {{ p.fc }}
+          </ion-chip>
+          <ion-chip color="medium" class="chip-signo">
+            PA {{ p.pa }}
+          </ion-chip>
+        </div>
+        <p>Sala: {{ p.sala }} · {{ p.horasPostop }}h postop</p>
+      </ion-label>
+      <div slot="end" class="postop-acciones">
+        <ion-chip [color]="colorEstado(p.estado)">{{ etiquetaEstado(p.estado) }}</ion-chip>
+        <ion-button
+          *ngIf="p.estado !== 'alta_post'"
+          size="small"
+          fill="outline"
+          color="primary"
+          [disabled]="procesandoAlta === p.id"
+          (click)="darDeAlta(p)">
+          Dar de alta
+        </ion-button>
+      </div>
+    </ion-item>
+  </ion-list>
+</ion-content>

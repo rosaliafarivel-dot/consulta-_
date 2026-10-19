@@ -1,0 +1,133 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Catálogo de Enfermedades Notificables</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ enfermedades.length }} enfermedad(es)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Enfermedad
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-searchbar
+        [(ngModel)]="terminoBusqueda"
+        (ionInput)="filtrar($event)"
+        placeholder="Buscar por nombre o código CIE-10..."
+        mode="md"
+        [debounce]="250"
+        class="search-input">
+      </ion-searchbar>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando catálogo...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <div class="lista-tabla">
+        <table class="enfermedades-table">
+          <thead>
+            <tr>
+              <th>Código CIE-10</th>
+              <th>Nombre</th>
+              <th>Tipo de notificación</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let e of filasFiltradas">
+              <td><span class="dato-principal">{{ e.enn_codigo_cie10 }}</span></td>
+              <td>{{ e.enn_nombre }}</td>
+              <td>
+                <span class="chip-especialidad">{{ e.enn_tipo_notificacion === 'inmediata' ? 'Inmediata' : 'Semanal' }}</span>
+              </td>
+              <td>
+                <span class="estado-badge" [ngClass]="e.enn_activo ? 'estado-success' : 'estado-danger'">
+                  {{ e.enn_activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td>
+                <ion-button size="small" fill="clear" (click)="abrirEditar(e)">
+                  <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+                </ion-button>
+                <ion-button size="small" fill="clear" [color]="e.enn_activo ? 'danger' : 'success'" (click)="cambiarActivo(e)">
+                  <ion-icon slot="icon-only" [name]="e.enn_activo ? 'close-circle-outline' : 'checkmark-circle-outline'"></ion-icon>
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin enfermedades para los filtros seleccionados</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO / EDITAR ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo' || vista === 'editar'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="analytics-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ vista === 'editar' ? 'Editar Enfermedad' : 'Nueva Enfermedad Notificable' }}</h2>
+        <p>Registro en el catálogo de vigilancia epidemiológica</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos de la enfermedad</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Código CIE-10 *</ion-label>
+            <ion-input [(ngModel)]="form.enn_codigo_cie10" placeholder="Ej. A90"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Nombre *</ion-label>
+            <ion-input [(ngModel)]="form.enn_nombre" placeholder="Ej. Dengue"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo de notificación *</ion-label>
+            <ion-select [(ngModel)]="form.enn_tipo_notificacion" interface="action-sheet">
+              <ion-select-option value="inmediata">Inmediata</ion-select-option>
+              <ion-select-option value="semanal">Semanal</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>{{ vista === 'editar' ? 'Guardar Cambios' : 'Registrar Enfermedad' }}
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

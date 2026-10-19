@@ -1,0 +1,133 @@
+.chips-estudios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 16px 4px;
+
+  ion-chip {
+    font-size: 12px;
+    height: 28px;
+    --padding-start: 8px;
+    --padding-end: 6px;
+  }
+}
+
+.detalle-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--ion-color-warning);
+
+  ion-icon {
+    font-size: 36px;
+    color: var(--text-on-brand);
+    margin-right: var(--space-3);
+    flex-shrink: 0;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--text-on-brand);
+    font-size: var(--fs-h4);
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-on-brand);
+    opacity: .85;
+    font-size: var(--fs-caption);
+  }
+}
+
+.item-lbl {
+  font-size: var(--fs-caption);
+  color: var(--ion-color-medium);
+}
+
+.badge-wrap {
+  margin-top: 4px;
+}
+
+.badge-inline {
+  margin-left: 6px;
+  font-size: 10px;
+}
+
+.badge-estudio {
+  margin: 2px;
+}
+
+.boton-volver {
+  margin-top: var(--space-4);
+}
+
+.nota-inline {
+  font-size: 11px;
+  margin-left: 4px;
+}
+
+.texto-secundario {
+  font-size: var(--fs-body-sm);
+  color: var(--ion-color-medium);
+}
+
+.datetime-btn {
+  padding: var(--space-2) 0;
+}
+
+.modal-toolbar-buttons {
+  padding-right: var(--space-2);
+}
+
+.sin-resultados--compacto {
+  padding: var(--space-3) var(--space-4);
+}
+
+.lista-sugerencias {
+  margin: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ion-color-light-shade);
+  overflow: hidden;
+  box-shadow: var(--elevation-1);
+
+  ion-item {
+    --background: var(--ion-color-light);
+    --border-color: var(--ion-color-light-shade);
+    h3 { font-size: 14px; }
+    p  { font-size: 12px; }
+  }
+}
+
+.paciente-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 4px solid;
+
+  &.encontrado {
+    background: rgba(var(--ion-color-success-rgb), 0.1);
+    border-color: var(--ion-color-success);
+    .paciente-icono { color: var(--ion-color-success); }
+  }
+
+  &.no-encontrado {
+    background: rgba(var(--ion-color-warning-rgb), 0.1);
+    border-color: var(--ion-color-warning);
+    .paciente-icono { color: var(--ion-color-warning); }
+  }
+
+  .paciente-icono {
+    font-size: 36px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .paciente-datos {
+    h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+    p  { margin: 2px 0; font-size: 13px; color: var(--ion-color-medium-shade); }
+  }
+}

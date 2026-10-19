@@ -1,0 +1,102 @@
+{
+  "afiliaciones": [
+    {
+      "afl_id": 1,
+      "afl_persona_id": 1,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 1,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-001-2020",
+      "afl_cargo": "Operador de planta",
+      "afl_regional": "La Paz",
+      "afl_fecha_inicio": "2020-03-01",
+      "afl_fecha_fin": null,
+      "afl_estado": "ACTIVA",
+      "afl_motivo": null
+    },
+    {
+      "afl_id": 2,
+      "afl_persona_id": 2,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 2,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-002-2019",
+      "afl_cargo": "Supervisora de producción",
+      "afl_regional": "Cochabamba",
+      "afl_fecha_inicio": "2019-06-15",
+      "afl_fecha_fin": null,
+      "afl_estado": "ACTIVA",
+      "afl_motivo": null
+    },
+    {
+      "afl_id": 3,
+      "afl_persona_id": 3,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 3,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-003-2018",
+      "afl_cargo": "Analista",
+      "afl_regional": "Santa Cruz",
+      "afl_fecha_inicio": "2018-01-10",
+      "afl_fecha_fin": "2021-04-04",
+      "afl_estado": "INACTIVA",
+      "afl_motivo": "Cambio de entidad empleadora"
+    },
+    {
+      "afl_id": 4,
+      "afl_persona_id": 3,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 4,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-003-2021",
+      "afl_cargo": "Desarrollador de software",
+      "afl_regional": "Santa Cruz",
+      "afl_fecha_inicio": "2021-04-05",
+      "afl_fecha_fin": null,
+      "afl_estado": "ACTIVA",
+      "afl_motivo": null
+    },
+    {
+      "afl_id": 5,
+      "afl_persona_id": 7,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 1,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-007-2022",
+      "afl_cargo": "Auxiliar administrativa",
+      "afl_regional": "La Paz",
+      "afl_fecha_inicio": "2022-02-14",
+      "afl_fecha_fin": null,
+      "afl_estado": "ACTIVA",
+      "afl_motivo": null
+    },
+    {
+      "afl_id": 6,
+      "afl_persona_id": 8,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": null,
+      "afl_condicion": "RENTISTA",
+      "afl_numero_patronal": null,
+      "afl_cargo": null,
+      "afl_regional": "Santa Cruz",
+      "afl_fecha_inicio": "2023-05-01",
+      "afl_fecha_fin": null,
+      "afl_estado": "ACTIVA",
+      "afl_motivo": null
+    },
+    {
+      "afl_id": 7,
+      "afl_persona_id": 9,
+      "afl_ente_gestor": "CNS",
+      "afl_empleador_id": 2,
+      "afl_condicion": "TRABAJADOR",
+      "afl_numero_patronal": "CNS-009-2017",
+      "afl_cargo": "Costurera",
+      "afl_regional": "Cochabamba",
+      "afl_fecha_inicio": "2017-03-20",
+      "afl_fecha_fin": "2026-06-30",
+      "afl_estado": "DESAFILIADA",
+      "afl_motivo": "Retiro de la entidad empleadora"
+    }
+  ]
+}

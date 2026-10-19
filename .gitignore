@@ -1,0 +1,28 @@
+# ─── OS / Editor ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# ─── Node ──────────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ─── Environment ───────────────────────────────────────────────────────────────
+.env
+!.env.example
+
+# ─── Angular / Ionic build artefacts ──────────────────────────────────────────
+dist/
+/out-tsc/
+/tmp/
+/coverage/
+/e2e/test-output/
+.angular/
+*.tsbuildinfo
+
+# ─── Angular CLI internals ─────────────────────────────────────────────────────
+/.angular-cli.json
+/.ng/

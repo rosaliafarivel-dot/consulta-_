@@ -1,0 +1,9 @@
+{
+  "inventarios": [
+    { "nvn_id": 1, "nvn_medicamento_id": 1, "nvn_farmacia_id": 1, "nvn_existencia": 500, "nvn_stock_minimo": 100, "nvn_stock_maximo": 1000, "nvn_lote": "LOT-2026-001", "nvn_fecha_vencimiento": "2027-12-31", "nvn_proveedor": "BoliPharma S.A.", "nvn_actualizado_en": "2026-06-01T08:00:00" },
+    { "nvn_id": 2, "nvn_medicamento_id": 2, "nvn_farmacia_id": 1, "nvn_existencia": 350, "nvn_stock_minimo": 50, "nvn_stock_maximo": 500, "nvn_lote": "LOT-2026-002", "nvn_fecha_vencimiento": "2027-06-30", "nvn_proveedor": "MediBolivia S.R.L.", "nvn_actualizado_en": "2026-06-01T08:00:00" },
+    { "nvn_id": 3, "nvn_medicamento_id": 3, "nvn_farmacia_id": 1, "nvn_existencia": 80, "nvn_stock_minimo": 100, "nvn_stock_maximo": 400, "nvn_lote": "LOT-2026-003", "nvn_fecha_vencimiento": "2027-03-31", "nvn_proveedor": "BoliPharma S.A.", "nvn_actualizado_en": "2026-06-01T08:00:00" },
+    { "nvn_id": 4, "nvn_medicamento_id": 4, "nvn_farmacia_id": 1, "nvn_existencia": 600, "nvn_stock_minimo": 200, "nvn_stock_maximo": 800, "nvn_lote": "LOT-2026-004", "nvn_fecha_vencimiento": "2028-01-31", "nvn_proveedor": "FarmaAndes S.A.", "nvn_actualizado_en": "2026-06-01T08:00:00" },
+    { "nvn_id": 5, "nvn_medicamento_id": 5, "nvn_farmacia_id": 1, "nvn_existencia": 420, "nvn_stock_minimo": 100, "nvn_stock_maximo": 600, "nvn_lote": "LOT-2026-005", "nvn_fecha_vencimiento": "2027-09-30", "nvn_proveedor": "MediBolivia S.R.L.", "nvn_actualizado_en": "2026-06-01T08:00:00" }
+  ]
+}

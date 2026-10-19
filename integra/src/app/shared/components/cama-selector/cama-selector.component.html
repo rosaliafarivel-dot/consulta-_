@@ -1,0 +1,14 @@
+<ion-list *ngIf="camas.length > 0">
+  <ion-item *ngFor="let cama of camas" button (click)="seleccionar(cama)">
+    <ion-icon name="bed-outline" slot="start" color="success"></ion-icon>
+    <ion-label>
+      <h2>{{ cama.cms_numero }}</h2>
+      <p>{{ cama.cms_servicio }} · Piso {{ cama.cms_piso }} · Sala {{ cama.cms_sala }}</p>
+    </ion-label>
+  </ion-item>
+</ion-list>
+
+<div class="sin-resultados" *ngIf="camas.length === 0">
+  <ion-icon name="bed-outline"></ion-icon>
+  <p>No hay camas disponibles</p>
+</div>

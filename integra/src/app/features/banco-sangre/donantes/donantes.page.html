@@ -1,0 +1,129 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Donantes de Sangre</h1>
+        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ donantes.length }} donante(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="person-add-outline"></ion-icon>Nuevo Donante
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-searchbar
+        [(ngModel)]="terminoBusqueda"
+        (ionInput)="filtrar($event)"
+        placeholder="Buscar nombre, CI..."
+        mode="md"
+        [debounce]="250"
+        class="search-input">
+      </ion-searchbar>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando donantes...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+
+      <div class="lista-tabla">
+        <table class="donantes-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>CI</th>
+              <th>Tipo de sangre</th>
+              <th>Teléfono</th>
+              <th>Última donación</th>
+              <th>Apto</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of filasFiltradas">
+              <td><span class="dato-principal">{{ d.dsg_nombre }}</span></td>
+              <td>{{ d.dsg_ci }}</td>
+              <td><span class="chip-tipo">{{ d.dsg_tipo_sangre }}</span></td>
+              <td>{{ d.dsg_telefono || '—' }}</td>
+              <td>{{ d.dsg_fecha_ultima_donacion || '—' }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="d.dsg_apto ? 'estado-success' : 'estado-danger'">
+                  {{ d.dsg_apto ? 'Apto' : 'No apto' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
+          <ion-icon name="search-outline"></ion-icon>
+          <p>Sin donantes para los filtros seleccionados</p>
+        </div>
+      </div>
+
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="cancelar()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="person-add-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo Donante</h2>
+        <p>Registro de un nuevo donante de sangre</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del donante</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">CI *</ion-label>
+            <ion-input [(ngModel)]="form.ci" placeholder="Ej. 4567890"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Nombre completo *</ion-label>
+            <ion-input [(ngModel)]="form.nombre"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo de sangre *</ion-label>
+            <ion-select [(ngModel)]="form.tipoSangre" interface="action-sheet">
+              <ion-select-option *ngFor="let t of tiposSangre" [value]="t">{{ t }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Teléfono</ion-label>
+            <ion-input [(ngModel)]="form.telefono" type="tel"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Donante
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

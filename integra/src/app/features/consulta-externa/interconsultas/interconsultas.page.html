@@ -1,0 +1,307 @@
+<ion-content>
+<ng-container *ngIf="vista==='listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Interconsultas</h1>
+      <p class="page-subtitulo">{{ interconsultas.length }} interconsulta(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nueva Interconsulta
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargando && interconsultas.length > 0">
+    <div class="card-item" *ngFor="let ic of interconsultas" (click)="verDetalle(ic)">
+      <div class="card-item-inner">
+        <div class="card-item-badge" [ngClass]="'badge-' + ic.itc_estado">{{ etiquetaEstado(ic.itc_estado) }}</div>
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="swap-horizontal-outline"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ nombreEspecialidad(ic.itc_especialidad_id) }} <ion-badge *ngIf="ic.itc_urgente" color="danger" class="badge-urgente">URGENTE</ion-badge></h3>
+            <p class="card-item-sub">{{ ic.itc_paciente_nombre }}</p>
+            <p class="card-item-sub">{{ ic.itc_motivo }}</p>
+            <p class="card-item-meta">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista-table" *ngIf="!cargando && interconsultas.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Paciente</th>
+          <th>Especialidad</th>
+          <th>Motivo</th>
+          <th>Fecha</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let ic of interconsultas" (click)="verDetalle(ic)">
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="swap-horizontal-outline"></ion-icon></div>
+            <div>
+              <span class="td-principal">{{ ic.itc_paciente_nombre }}</span>
+              <ion-badge *ngIf="ic.itc_urgente" color="danger" class="badge-urgente badge-urgente-tabla">URGENTE</ion-badge>
+            </div>
+          </td>
+          <td><span class="td-secondary">{{ nombreEspecialidad(ic.itc_especialidad_id) }}</span></td>
+          <td><span class="td-secondary">{{ ic.itc_motivo }}</span></td>
+          <td><span class="td-principal">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</span></td>
+          <td><ion-badge [color]="colorEstado(ic.itc_estado)">{{ etiquetaEstado(ic.itc_estado) }}</ion-badge></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargando && interconsultas.length===0">
+    <ion-icon name="swap-horizontal-outline"></ion-icon>
+    <p>No hay interconsultas registradas</p>
+    <p class="sin-subtitulo">Use el botón + para solicitar una</p>
+  </div>
+
+  <div class="botones-accion hide-on-desktop" *ngIf="!cargando">
+    <ion-button expand="block" (click)="abrirNuevo()">
+      <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+      Nueva Interconsulta
+    </ion-button>
+  </div>
+</ng-container>
+
+<!-- SELECCIÓN DE PACIENTE (solo cuando no hay paciente ya en contexto) -->
+<ng-container *ngIf="vista==='seleccion-paciente'">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Nueva Interconsulta</h1>
+      <p class="page-subtitulo">Elige un paciente admitido hoy</p>
+    </div>
+  </div>
+
+  <div class="filtros-barra">
+    <ion-item class="filtro-item">
+      <ion-label position="stacked">Especialidad</ion-label>
+      <ion-select [(ngModel)]="especialidadAdmisionId" (ngModelChange)="onEspecialidadAdmisionChange()" placeholder="Seleccionar especialidad" interface="action-sheet">
+        <ion-select-option *ngFor="let esp of especialidades" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="filtro-item">
+      <ion-label position="stacked">Fecha</ion-label>
+      <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
+    </ion-item>
+  </div>
+
+  <ng-container *ngIf="especialidadAdmisionId">
+    <p class="conteo-fichas">{{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy en {{ nombreEspecialidad(especialidadAdmisionId) }}</p>
+
+    <div class="cargando-contenedor" *ngIf="cargandoPacientes">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
+    </div>
+
+    <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+      <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+        <div class="card-item-inner">
+          <div class="card-item-main">
+            <div class="card-item-icono">
+              <ion-icon name="person-outline"></ion-icon>
+            </div>
+            <div class="card-item-content">
+              <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
+              <p class="card-item-sub">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
+              <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
+            </div>
+            <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Consultorio</th>
+            <th>Hora</th>
+            <th>Paciente</th>
+            <th>CI</th>
+            <th>Tipo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+            <td><span class="td-principal">{{ p.consultorioNombre }}</span></td>
+            <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
+            <td class="td-paciente">
+              <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+              <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
+            </td>
+            <td><span class="td-secondary">{{ p.ci }}</span></td>
+            <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
+      <ion-icon name="swap-horizontal-outline"></ion-icon>
+      <p>No hay pacientes admitidos hoy en {{ nombreEspecialidad(especialidadAdmisionId) }}</p>
+    </div>
+  </ng-container>
+
+  <div class="sin-resultados" *ngIf="!especialidadAdmisionId">
+    <ion-icon name="medical-outline"></ion-icon>
+    <p>Selecciona una especialidad para ver los pacientes admitidos hoy</p>
+  </div>
+</ng-container>
+
+<!-- DETALLE -->
+<ng-container *ngIf="vista==='detalle' && seleccionada">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="swap-horizontal-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ nombreEspecialidad(seleccionada.itc_especialidad_id) }} <ion-badge *ngIf="seleccionada.itc_urgente" color="danger">URGENTE</ion-badge></h2>
+      <p>{{ seleccionada.itc_paciente_nombre }}</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="gestionGuardada">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Interconsulta actualizada</p>
+    </div>
+
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label>
+          <p class="dato-lbl">Solicitada por</p>
+          <h3>{{ seleccionada.itc_medico_solicitante }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="dato-lbl">Fecha de solicitud</p>
+          <h3>{{ seleccionada.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="dato-lbl">Motivo</p>
+          <h3>{{ seleccionada.itc_motivo }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item *ngIf="seleccionada.itc_fecha_respuesta">
+        <ion-label>
+          <p class="dato-lbl">Última respuesta</p>
+          <h3>{{ seleccionada.itc_fecha_respuesta | date:'dd/MM/yyyy' }}</h3>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <p class="form-seccion">Gestión de la interconsulta</p>
+    <ion-list>
+      <ion-item>
+        <ion-label position="stacked">Estado</ion-label>
+        <ion-select [(ngModel)]="formGestion.estado" interface="action-sheet">
+          <ion-select-option value="pendiente">Pendiente</ion-select-option>
+          <ion-select-option value="aceptada">Aceptada</ion-select-option>
+          <ion-select-option value="rechazada">Rechazada</ion-select-option>
+          <ion-select-option value="resuelta">Resuelta</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">
+          {{ formGestion.estado === 'rechazada' ? 'Motivo del rechazo' : 'Respuesta / nota clínica' }}
+        </ion-label>
+        <ion-textarea
+          [(ngModel)]="formGestion.respuesta"
+          rows="4"
+          autoGrow
+          [placeholder]="formGestion.estado === 'rechazada' ? 'Explique por qué se rechaza...' : 'Dictamen, indicaciones para el médico solicitante...'">
+        </ion-textarea>
+      </ion-item>
+    </ion-list>
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarGestion()">
+        <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<!-- NUEVO -->
+<ng-container *ngIf="vista==='nuevo'">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="swap-horizontal-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>Nueva interconsulta</h2>
+      <p>Complete los datos de la solicitud</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="enviada">
+      <ion-icon name="send"></ion-icon>
+      <p>Interconsulta enviada</p>
+      <small>{{ nombreEspecialidad(form.especialidadId) }}<span *ngIf="paciente"> — {{ paciente.nombreCompleto }}</span></small>
+      <div class="botones-accion">
+        <ion-button expand="block" (click)="volver()">Ver listado</ion-button>
+      </div>
+    </div>
+
+    <ng-container *ngIf="!enviada">
+      <div class="voz-alerta" *ngIf="!paciente">
+        <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
+        No hay paciente en atención. La interconsulta se registrará sin paciente identificado.
+      </div>
+
+      <app-section-card titulo="Solicitar interconsulta">
+        <ion-list>
+          <ion-item *ngIf="paciente" lines="none">
+            <ion-icon name="person-outline" slot="start" color="primary"></ion-icon>
+            <ion-label>
+              <p class="dato-lbl">Paciente</p>
+              <h3>{{ paciente.nombreCompleto }}</h3>
+            </ion-label>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Especialidad destino *</ion-label>
+            <ion-select [(ngModel)]="form.especialidadId" placeholder="Seleccionar especialidad" interface="action-sheet">
+              <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Motivo de la interconsulta *</ion-label>
+            <ion-textarea [(ngModel)]="form.motivo" rows="4" autoGrow placeholder="Descripción del motivo..."></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label>Marcar como urgente</ion-label>
+            <ion-toggle [(ngModel)]="form.urgente" slot="end" color="danger"></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </app-section-card>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="enviar()" [disabled]="!form.especialidadId||!form.motivo.trim()">
+          <ion-icon name="send-outline" slot="start"></ion-icon>Enviar solicitud
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+</ion-content>

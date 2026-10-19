@@ -1,0 +1,44 @@
+{
+  "cabeceras": [
+    {
+      "rmc_id": 1,
+      "rmc_codigo": "REM-2026-001",
+      "rmc_almacen_id": 1,
+      "rmc_tipo": "dispensacion",
+      "rmc_fecha": "2026-01-20",
+      "rmc_destino": "Farmacia Dispensación Externa",
+      "rmc_observaciones": "Dispensación mensual",
+      "rmc_estado": "confirmada"
+    },
+    {
+      "rmc_id": 2,
+      "rmc_codigo": "REM-2026-002",
+      "rmc_almacen_id": 2,
+      "rmc_tipo": "dispensacion",
+      "rmc_fecha": "2026-02-10",
+      "rmc_destino": "Quirófano 1",
+      "rmc_observaciones": "Para cirugías programadas de febrero",
+      "rmc_estado": "confirmada"
+    },
+    {
+      "rmc_id": 3,
+      "rmc_codigo": "REM-2026-003",
+      "rmc_almacen_id": 1,
+      "rmc_tipo": "vencimiento",
+      "rmc_fecha": "2026-03-01",
+      "rmc_destino": "Destrucción controlada",
+      "rmc_observaciones": "Medicamentos vencidos primer trimestre 2026",
+      "rmc_estado": "pendiente"
+    },
+    {
+      "rmc_id": 4,
+      "rmc_codigo": "REM-2026-004",
+      "rmc_almacen_id": 3,
+      "rmc_tipo": "merma",
+      "rmc_fecha": "2026-04-08",
+      "rmc_destino": "Baja por merma",
+      "rmc_observaciones": "Ruptura de envases en traslado",
+      "rmc_estado": "pendiente"
+    }
+  ]
+}

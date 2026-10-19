@@ -1,0 +1,10 @@
+{
+  "camas": [
+    { "id": 1, "numero": "UTI-01", "sector": "Adultos", "paciente": "Condori Apaza, Rosa", "ci": "6789012", "diagnostico": "Sepsis urinaria severa", "medico": "Dr. Alvarado", "diasInternado": 2, "estado": "ocupada", "pa": "95/60", "spo2": 92, "fc": 108, "temp": 38.9, "fr": 24, "eliminado": false },
+    { "id": 2, "numero": "UTI-02", "sector": "Adultos", "paciente": null, "ci": null, "diagnostico": null, "medico": null, "diasInternado": 0, "estado": "disponible", "pa": "-", "spo2": 0, "fc": 0, "temp": 0, "fr": 0, "eliminado": false },
+    { "id": 3, "numero": "UTI-03", "sector": "Adultos", "paciente": "Romero Chávez, Andrés", "ci": "3412890", "diagnostico": "Insuficiencia respiratoria + EPOC", "medico": "Dr. Alvarado", "diasInternado": 5, "estado": "aislamiento", "pa": "130/85", "spo2": 88, "fc": 96, "temp": 37.4, "fr": 28, "eliminado": false },
+    { "id": 4, "numero": "UTI-04", "sector": "Adultos", "paciente": null, "ci": null, "diagnostico": null, "medico": null, "diasInternado": 0, "estado": "mantenimiento", "pa": "-", "spo2": 0, "fc": 0, "temp": 0, "fr": 0, "eliminado": false },
+    { "id": 5, "numero": "NEO-01", "sector": "Neonatal", "paciente": "RN Quispe (37 sem)", "ci": null, "diagnostico": "Prematurez moderada + SDR", "medico": "Dra. Rojas", "diasInternado": 3, "estado": "ocupada", "pa": "55/35", "spo2": 94, "fc": 148, "temp": 36.8, "fr": 52, "eliminado": false },
+    { "id": 6, "numero": "NEO-02", "sector": "Neonatal", "paciente": null, "ci": null, "diagnostico": null, "medico": null, "diasInternado": 0, "estado": "disponible", "pa": "-", "spo2": 0, "fc": 0, "temp": 0, "fr": 0, "eliminado": false }
+  ]
+}

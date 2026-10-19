@@ -1,0 +1,43 @@
+<div class="patient-header" *ngIf="paciente$ | async as p" [class.con-alerta]="p.alertas.length > 0">
+  <div class="ph-avatar" [class.femenino]="p.genero === 'F'">
+    <ion-icon [name]="p.genero === 'F' ? 'woman' : 'man'"></ion-icon>
+  </div>
+
+  <div class="ph-datos">
+    <div class="ph-linea-1">
+      <span class="ph-nombre">{{ p.nombreCompleto }}</span>
+      <app-status-chip
+        [tono]="p.derechosVigentes ? 'success' : 'danger'"
+        [texto]="p.derechosVigentes ? 'Derechos vigentes' : 'Sin derechos vigentes'"></app-status-chip>
+    </div>
+
+    <div class="ph-linea-2">
+      <span>{{ p.edad }} años</span>
+      <span class="ph-sep">·</span>
+      <span>{{ p.genero === 'F' ? 'Femenino' : 'Masculino' }}</span>
+      <span class="ph-sep">·</span>
+      <span>CI {{ p.ci }}</span>
+      <ng-container *ngIf="p.grupoSanguineo">
+        <span class="ph-sep">·</span>
+        <span class="ph-grupo">{{ p.grupoSanguineo }}</span>
+      </ng-container>
+      <span class="ph-sep">·</span>
+      <span>{{ condicion(p) }}</span>
+    </div>
+
+    <div class="ph-alertas" *ngIf="p.alertas.length > 0">
+      <span class="ph-alerta" [class]="'ph-alerta-' + a.tipo" *ngFor="let a of p.alertas">
+        <ion-icon [name]="a.icono"></ion-icon>{{ a.texto }}
+      </span>
+    </div>
+  </div>
+
+  <ion-button
+    fill="clear"
+    size="small"
+    class="ph-cerrar"
+    aria-label="Quitar paciente del contexto"
+    (click)="cerrar()">
+    <ion-icon name="close" slot="icon-only"></ion-icon>
+  </ion-button>
+</div>

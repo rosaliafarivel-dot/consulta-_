@@ -1,0 +1,76 @@
+<ion-content>
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando cirugías activas...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+    <ng-container *ngIf="vista==='listado'">
+      <div class="page-header">
+        <div class="page-header-left">
+          <h1 class="page-titulo">Intraoperatorio</h1>
+          <p class="page-subtitulo">Cirugías en proceso</p>
+        </div>
+      </div>
+      <div class="sin-resultados" *ngIf="programadas.length===0">
+        <ion-icon name="medkit-outline"></ion-icon>
+        <p>No hay cirugías en proceso</p>
+      </div>
+      <ion-list *ngIf="programadas.length>0">
+        <ion-item *ngFor="let c of programadas" button (click)="seleccionar(c)">
+          <ion-icon slot="start" name="pulse-outline" color="danger"></ion-icon>
+          <ion-label>
+            <h2>{{ c.paciente }}</h2>
+            <h3>{{ c.procedimiento }}</h3>
+            <p>{{ c.quirofano }} · {{ c.hora }}</p>
+          </ion-label>
+          <ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+        </ion-item>
+      </ion-list>
+    </ng-container>
+
+    <ng-container *ngIf="vista==='registro'&&seleccionada">
+      <div class="cabecera-volver">
+        <ion-button fill="clear" size="small" (click)="vista='listado'">
+          <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+        </ion-button>
+        <h3>{{ seleccionada.paciente }}</h3>
+      </div>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Hallazgos intraoperatorios</ion-label>
+          <ion-textarea [(ngModel)]="form.hallazgos" rows="3" placeholder="Descripción de hallazgos..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Técnica quirúrgica utilizada</ion-label>
+          <ion-textarea [(ngModel)]="form.tecnica" rows="3" placeholder="Descripción de la técnica..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Incidentes / complicaciones</ion-label>
+          <ion-textarea [(ngModel)]="form.incidentes" rows="2" placeholder="Sin incidentes..."></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Anestesia utilizada</ion-label>
+          <ion-select [(ngModel)]="form.anestesia" placeholder="Seleccionar...">
+            <ion-select-option value="general">General</ion-select-option>
+            <ion-select-option value="regional">Regional</ion-select-option>
+            <ion-select-option value="local">Local</ion-select-option>
+            <ion-select-option value="sedacion">Sedación</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Duración real (minutos)</ion-label>
+          <ion-input type="number" [(ngModel)]="form.duracion_real" placeholder="0"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-accion" *ngIf="!guardado">
+        <ion-button expand="block" color="success" (click)="guardar()">
+          <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>Finalizar cirugía
+        </ion-button>
+      </div>
+      <div class="exito-contenedor" *ngIf="guardado">
+        <ion-icon name="checkmark-circle" color="success"></ion-icon>
+        <p>Registro intraoperatorio guardado</p>
+      </div>
+    </ng-container>
+  </ng-container>
+</ion-content>

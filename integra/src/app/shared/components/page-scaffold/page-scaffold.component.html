@@ -1,0 +1,21 @@
+<div class="scaffold">
+  <div class="scaffold__inner">
+    <header class="scaffold__header" *ngIf="titulo || subtitulo">
+      <div class="scaffold__titles">
+        <h1 class="scaffold__title" *ngIf="titulo">{{ titulo }}</h1>
+        <p class="scaffold__subtitle" *ngIf="subtitulo">{{ subtitulo }}</p>
+      </div>
+      <div class="scaffold__acciones">
+        <ng-content select="[acciones]"></ng-content>
+      </div>
+    </header>
+
+    <div class="scaffold__filtros">
+      <ng-content select="[filtros]"></ng-content>
+    </div>
+
+    <div class="scaffold__body">
+      <ng-content></ng-content>
+    </div>
+  </div>
+</div>

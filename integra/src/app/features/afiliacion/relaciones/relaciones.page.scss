@@ -1,0 +1,201 @@
+@use '../campos' as campos;
+
+.form-grid,
+.hallazgo,
+.nota,
+.acciones {
+  @include campos.margen-en-tarjeta;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.segmentado {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--surface-sunken, rgba(0, 0, 0, .04));
+  border-radius: var(--radius-pill, 999px);
+
+  button {
+    border: 0;
+    background: transparent;
+    padding: 7px 16px;
+    border-radius: var(--radius-pill, 999px);
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    &.activo {
+      background: var(--surface-raised, #fff);
+      color: var(--text-primary);
+      font-weight: var(--fw-semibold, 600);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .10);
+    }
+  }
+}
+
+.recuento {
+  margin: 0 0 var(--space-2);
+  padding-left: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+// Mismo criterio que el padrón: el vínculo acreditado no lleva distintivo;
+// sólo se marca el que falta acreditar.
+.vinculos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-raised, #fff);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .08));
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+}
+
+.vinculo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+  box-shadow: inset 3px 0 0 transparent;
+
+  &:last-child { border-bottom: none; }
+  &--atencion { box-shadow: inset 3px 0 0 var(--status-warning, #B45309); }
+
+  @media (max-width: 720px) { flex-wrap: wrap; }
+}
+
+.vinculo-icono {
+  flex: 0 0 auto;
+  font-size: 24px;
+  color: var(--brand-secondary, #0F766E);
+}
+
+.vinculo-cuerpo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vinculo-nombre {
+  font-size: 15px;
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text-primary);
+}
+
+.vinculo-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dato-documento { font-variant-numeric: tabular-nums; }
+
+.vinculo-aviso {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--status-warning, #B45309);
+
+  ion-icon { font-size: 15px; flex: 0 0 auto; }
+}
+
+.vinculo-acciones {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.form-grid {
+  @include campos.caja-de-campo;
+
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-2);
+
+  @media (max-width: 640px) { grid-template-columns: 1fr; }
+}
+
+.hallazgo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-body-sm, .9rem);
+  color: var(--text-secondary);
+
+  ion-icon { color: var(--status-success, #0F766E); font-size: 20px; }
+}
+
+.nota {
+  margin: var(--space-3) 0 0;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.lista { list-style: none; margin: 0; padding: 0; }
+
+.fila {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+
+  &:last-child { border-bottom: none; }
+
+  @media (max-width: 720px) { flex-wrap: wrap; }
+}
+
+.fila-icono {
+  font-size: 26px;
+  color: var(--brand-primary);
+  flex: 0 0 auto;
+}
+
+.fila-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fila-meta {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.fila-obs { font-style: italic; }
+
+.fila-acciones {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}

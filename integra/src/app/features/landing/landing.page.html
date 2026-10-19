@@ -1,0 +1,54 @@
+<ion-content class="landing-content">
+
+  <div class="bienvenida-banner">
+    <div class="bienvenida-interior">
+      <div class="bienvenida-top">
+        <div class="bienvenida-texto">
+          <p class="saludo">Bienvenido/a</p>
+          <h1 class="nombre-usuario">{{ nombreCompleto }}</h1>
+          <ion-badge>{{ sesion?.rol?.rls_nombre }}</ion-badge>
+        </div>
+        <div class="avatar-circulo">
+          <ion-icon name="person"></ion-icon>
+        </div>
+      </div>
+      <div class="fecha-row">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <span>{{ fechaActual | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="modulos-seccion">
+    <div class="modulos-interior">
+      <h2 class="modulos-titulo">Módulos del sistema</h2>
+
+      <div class="grupo-modulos" *ngFor="let grupo of grupos">
+        <button
+          type="button"
+          class="grupo-header"
+          [attr.aria-expanded]="gruposExpandido[grupo.nombre]"
+          (click)="alternarGrupo(grupo.nombre)">
+          <h3 class="grupo-titulo">{{ grupo.nombre }}</h3>
+          <ion-icon
+            class="grupo-chevron"
+            [name]="gruposExpandido[grupo.nombre] ? 'chevron-up-outline' : 'chevron-down-outline'">
+          </ion-icon>
+        </button>
+        <div class="modulos-grid" *ngIf="gruposExpandido[grupo.nombre]">
+          <button class="modulo-card" *ngFor="let modulo of grupo.modulos" (click)="accederModulo(modulo)">
+            <div class="modulo-icono" [style.background]="modulo.mdl_color + '18'">
+              <ion-icon [name]="modulo.mdl_icono" [style.color]="modulo.mdl_color"></ion-icon>
+            </div>
+            <div class="modulo-info">
+              <h3>{{ modulo.mdl_nombre }}</h3>
+              <p>{{ modulo.mdl_descripcion }}</p>
+            </div>
+            <ion-icon name="chevron-forward-outline" class="modulo-arrow" [style.color]="modulo.mdl_color"></ion-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</ion-content>

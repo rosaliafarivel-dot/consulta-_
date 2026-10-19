@@ -1,0 +1,34 @@
+@use '../campos' as campos;
+
+:host {
+  display: block;
+}
+
+.ficha-gin-campos {
+  @include campos.rejilla-de-campos(230px);
+  @include campos.margen-en-tarjeta;
+  @include campos.caja-de-campo;
+
+  padding-block-end: var(--space-3, 12px);
+}
+
+// Textos largos: una fila entera, que leer un hallazgo en una columna angosta
+// es peor que no tenerlo.
+.campo-ancho {
+  @include campos.campo-ancho;
+}
+
+// El toggle no pasa por app-form-field (trae su propia etiqueta), así que se
+// alinea a mano con la altura de los campos vecinos.
+.ficha-gin-interruptor {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  align-self: end;
+  padding-block: var(--space-2, 8px);
+
+  ion-toggle {
+    font-size: 14.5px;
+    --ion-item-background: transparent;
+  }
+}

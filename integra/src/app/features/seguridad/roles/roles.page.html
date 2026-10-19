@@ -1,0 +1,161 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start" *ngIf="vista!=='listado'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista==='listado' ? 'Roles' : vista==='nuevo' ? 'Nuevo rol' : 'Rol' }}</ion-title>
+    <ion-buttons slot="end" *ngIf="vista==='listado'">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar *ngIf="vista==='listado'" color="primary">
+    <ion-searchbar placeholder="Buscar rol..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando roles...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <p class="seccion-titulo">{{ filtrados.length }} rol(es)</p>
+
+      <div class="lista-roles-mobile">
+        <ion-item *ngFor="let r of filtrados" button detail (click)="verDetalle(r)" class="item-rol">
+          <ion-icon slot="start" name="shield-checkmark-outline" color="primary"></ion-icon>
+          <ion-label>
+            <h2>{{ r.rls_nombre }}</h2>
+            <p>{{ r.rls_codigo }}</p>
+            <p class="rol-desc">{{ r.rls_descripcion }}</p>
+          </ion-label>
+          <ion-badge slot="end" [color]="r.rls_estado==='activo'?'success':'medium'">{{ r.rls_estado }}</ion-badge>
+        </ion-item>
+      </div>
+
+      <div class="lista-roles-desktop">
+        <div class="tabla-roles-wrapper">
+          <table class="tabla-roles">
+            <thead>
+              <tr>
+                <th>Rol</th>
+                <th>Código</th>
+                <th>Descripción</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of filtrados" (click)="verDetalle(r)">
+                <td class="col-rol-nombre">
+                  <ion-icon name="shield-checkmark-outline"></ion-icon>
+                  <span>{{ r.rls_nombre }}</span>
+                </td>
+                <td class="col-codigo">{{ r.rls_codigo }}</td>
+                <td class="col-descripcion">{{ r.rls_descripcion }}</td>
+                <td class="col-estado">
+                  <ion-badge [color]="r.rls_estado==='activo'?'success':'medium'">{{ r.rls_estado }}</ion-badge>
+                </td>
+                <td class="col-accion">
+                  <ion-icon name="chevron-forward-outline" class="fila-flecha"></ion-icon>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sin-resultados" *ngIf="filtrados.length===0">
+        <ion-icon name="search-outline"></ion-icon>
+        <p>Sin resultados para "{{ terminoBusqueda }}"</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- DETALLE / EDICIÓN -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="detalle-header">
+      <div class="detalle-header-interior">
+        <div class="detalle-icono-fondo">
+          <ion-icon name="shield-checkmark"></ion-icon>
+        </div>
+        <div class="detalle-info">
+          <h2>{{ seleccionado.rls_nombre }}</h2>
+          <p>{{ seleccionado.rls_codigo }}</p>
+          <ion-badge [color]="seleccionado.rls_estado==='activo'?'success':'medium'">{{ seleccionado.rls_estado }}</ion-badge>
+        </div>
+      </div>
+    </div>
+
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Cambios guardados</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="form-contenido">
+        <p class="form-seccion">Información del rol</p>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre del rol</ion-label>
+            <ion-input [(ngModel)]="form.rls_nombre"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Código</ion-label>
+            <ion-input [(ngModel)]="form.rls_codigo" placeholder="ROL_CODIGO"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Descripción</ion-label>
+            <ion-textarea [(ngModel)]="form.rls_descripcion" rows="3"></ion-textarea>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.rls_estado">
+              <ion-select-option value="activo">Activo</ion-select-option>
+              <ion-select-option value="inactivo">Inactivo</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+          </ion-button>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- NUEVO -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Rol creado exitosamente</p>
+    </div>
+    <ng-container *ngIf="!guardado">
+      <div class="form-contenido">
+        <p class="form-seccion">Información del rol</p>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre del rol *</ion-label>
+            <ion-input [(ngModel)]="form.rls_nombre" placeholder="Ej. Médico especialista"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Código *</ion-label>
+            <ion-input [(ngModel)]="form.rls_codigo" placeholder="ROL_CODIGO"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Descripción</ion-label>
+            <ion-textarea [(ngModel)]="form.rls_descripcion" rows="3" placeholder="Descripción de las funciones..."></ion-textarea>
+          </ion-item>
+        </ion-list>
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.rls_nombre||!form.rls_codigo||guardando">
+            <ion-icon slot="start" name="add-circle-outline"></ion-icon>Crear rol
+          </ion-button>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</ion-content>

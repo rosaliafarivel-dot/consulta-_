@@ -1,0 +1,4 @@
+{
+  "_comentario": "Las bajas son movimientos, no catálogo: se generan usando el módulo /afiliacion/bajas. Este archivo existe para que la tabla TENGA semilla — sin ella, lo que se cargue se pierde en el próximo `prisma migrate reset` sin que nadie lo note. Arranca vacío a propósito: sembrar una baja cerraría la afiliación de una persona de demostración y la dejaría sin derechos.",
+  "bajas": []
+}

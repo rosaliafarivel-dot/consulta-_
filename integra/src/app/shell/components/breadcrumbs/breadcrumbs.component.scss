@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+.migas {
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-canvas);
+}
+
+.migas__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.migas__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.migas__enlace {
+  font-size: var(--fs-body-sm);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+
+  &:hover { color: var(--brand-primary); text-decoration: underline; }
+  &:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+}
+
+.migas__texto {
+  font-size: var(--fs-body-sm);
+  color: var(--text-secondary);
+}
+
+.migas__texto--actual {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+}
+
+.migas__sep {
+  font-size: 14px;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 767px) {
+  .migas { display: none; }
+}

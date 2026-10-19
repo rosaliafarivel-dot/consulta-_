@@ -1,0 +1,67 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Nuevo Establecimiento</h1>
+    <p class="page-subtitulo">Registrar centro, hospital o clínica</p>
+  </div>
+</div>
+
+<ng-container *ngIf="!enviado">
+  <div class="form-panel">
+    <app-section-card titulo="Datos del establecimiento">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.stb_nombre" placeholder="Ej: Hospital Municipal Los Andes"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Tipo</ion-label>
+          <ion-select [(ngModel)]="form.stb_tipo" interface="action-sheet">
+            <ion-select-option *ngFor="let t of tipos" [value]="t">{{ t | titlecase }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nivel de atención</ion-label>
+          <ion-select [(ngModel)]="form.stb_nivel" interface="action-sheet">
+            <ion-select-option *ngFor="let n of niveles" [value]="n">Nivel {{ n }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Ente Gestor <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.stb_ente_gestor" placeholder="Ej: CNS"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Departamento <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.stb_departamento" placeholder="Ej: La Paz"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Ciudad <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.stb_ciudad" placeholder="Ej: El Alto"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Dirección</ion-label>
+          <ion-input [(ngModel)]="form.stb_direccion" placeholder="Ej: Av. 6 de Marzo #123"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input [(ngModel)]="form.stb_telefono" type="tel" placeholder="Ej: 22345678"></ion-input>
+        </ion-item>
+      </ion-list>
+    </app-section-card>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" [disabled]="!formValido || guardando" (click)="guardar()">
+        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar establecimiento
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="medium" (click)="volver()">Cancelar</ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<div class="exito-contenedor" *ngIf="enviado">
+  <ion-icon name="checkmark-circle" color="success"></ion-icon>
+  <p>Establecimiento registrado</p>
+  <small>{{ form.stb_nombre }}</small>
+  <ion-button expand="block" (click)="volver()">Volver al listado</ion-button>
+</div>
+</ion-content>

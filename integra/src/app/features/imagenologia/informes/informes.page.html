@@ -1,0 +1,100 @@
+<ion-header>
+  <ion-toolbar color="secondary">
+    <ion-buttons slot="start" *ngIf="seleccionado || vista === 'nuevo'">
+      <ion-back-button (click)="seleccionado=null; vista='listado'" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista === 'listado' ? 'Informes Imagenología' : 'Nuevo Informe' }}</ion-title>
+    <ion-buttons slot="end" *ngIf="vista === 'listado' && !seleccionado">
+      <ion-button (click)="abrirNuevo()" [disabled]="solicitudesProgramadas.length === 0">
+        <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+<ng-container *ngIf="vista === 'listado'">
+  <div *ngIf="cargando" class="cargando-contenedor">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  </div>
+
+  <div *ngIf="!cargando">
+    <div class="resumen-barra">
+      <div class="resumen-item">
+        <span class="resumen-valor">{{ informes.length }}</span>
+        <span class="resumen-label">Informes</span>
+      </div>
+    </div>
+
+    <ion-list>
+      <ng-container *ngFor="let inf of informes">
+        <ion-item detail button (click)="verDetalle(inf)">
+          <ion-icon name="document-text-outline" slot="start" color="primary"></ion-icon>
+          <ion-label>
+            <h2>{{ inf.paciente }}</h2>
+            <p>{{ inf.estudio }}</p>
+            <p>{{ inf.fecha | date:'dd/MM/yyyy' }} — {{ inf.radiologo }}</p>
+          </ion-label>
+          <ion-badge slot="end" [color]="colorEstado(inf.estado)">{{ inf.estado }}</ion-badge>
+        </ion-item>
+
+        <div *ngIf="seleccionado?.id === inf.id" class="detalle-informe">
+          <div class="seccion-informe">
+            <h3>Hallazgos</h3>
+            <p>{{ inf.hallazgos }}</p>
+          </div>
+          <div class="seccion-informe conclusion">
+            <h3>Conclusión</h3>
+            <p>{{ inf.conclusion }}</p>
+          </div>
+          <p class="firmado-por" *ngIf="inf.estado === 'firmado'">Firmado por: {{ inf.radiologo }}</p>
+          <ion-button expand="block" color="success" *ngIf="inf.estado === 'borrador'" [disabled]="firmando" (click)="firmar(inf)">
+            <ion-icon slot="start" name="checkmark-done-outline"></ion-icon>Firmar informe
+          </ion-button>
+        </div>
+      </ng-container>
+    </ion-list>
+
+    <div *ngIf="informes.length === 0" class="sin-resultados">
+      <ion-icon name="document-text-outline"></ion-icon>
+      <p>Sin informes registrados</p>
+    </div>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+      <ion-fab-button (click)="abrirNuevo()" color="primary" [disabled]="solicitudesProgramadas.length === 0">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista === 'nuevo'">
+  <ion-list>
+    <ion-item>
+      <ion-label position="stacked">Solicitud programada *</ion-label>
+      <ion-select [(ngModel)]="form.solicitudId" interface="action-sheet">
+        <ion-select-option *ngFor="let s of solicitudesProgramadas" [value]="s.id">{{ s.paciente }} — {{ s.estudio }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Radiólogo *</ion-label>
+      <ion-input [(ngModel)]="form.radiologo"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Hallazgos *</ion-label>
+      <ion-textarea [(ngModel)]="form.hallazgos"></ion-textarea>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Conclusión *</ion-label>
+      <ion-textarea [(ngModel)]="form.conclusion"></ion-textarea>
+    </ion-item>
+  </ion-list>
+  <div class="botones-accion" style="padding: 16px;">
+    <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+      <ion-icon slot="start" name="save-outline"></ion-icon>Crear informe (borrador)
+    </ion-button>
+  </div>
+</ng-container>
+
+</ion-content>

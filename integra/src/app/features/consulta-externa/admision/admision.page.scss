@@ -1,0 +1,14 @@
+@import '../../../../app/theme/responsive-table';
+
+.conteo-fichas {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--fs-body-sm, 0.85rem);
+  color: var(--text-tertiary);
+}
+
+.fila-deshabilitada {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}

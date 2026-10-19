@@ -1,0 +1,93 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-title>Reportes de Farmacia</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner>
+    <p>Generando reporte...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando && reporte">
+    <div class="resumen-grid">
+      <div class="resumen-card">
+        <span class="resumen-valor">{{ reporte.resumen.total_medicamentos }}</span>
+        <span class="resumen-label">Medicamentos catalogados</span>
+      </div>
+      <div class="resumen-card">
+        <span class="resumen-valor">{{ reporte.resumen.total_prescripciones }}</span>
+        <span class="resumen-label">Prescripciones totales</span>
+      </div>
+      <div class="resumen-card success">
+        <span class="resumen-valor">{{ reporte.resumen.prescripciones_dispensadas }}</span>
+        <span class="resumen-label">Dispensadas</span>
+      </div>
+      <div class="resumen-card warning">
+        <span class="resumen-valor">{{ reporte.resumen.prescripciones_pendientes }}</span>
+        <span class="resumen-label">Pendientes</span>
+      </div>
+      <div class="resumen-card danger">
+        <span class="resumen-valor">{{ reporte.resumen.lotes_con_stock_bajo }}</span>
+        <span class="resumen-label">Lotes con stock bajo</span>
+      </div>
+      <div class="resumen-card warning">
+        <span class="resumen-valor">{{ reporte.resumen.lotes_proximos_a_vencer }}</span>
+        <span class="resumen-label">Próximos a vencer (90 días)</span>
+      </div>
+      <div class="resumen-card">
+        <span class="resumen-valor">{{ reporte.resumen.total_reacciones_adversas }}</span>
+        <span class="resumen-label">Reacciones adversas</span>
+      </div>
+    </div>
+
+    <div class="seccion">
+      <h3>Medicamentos más dispensados</h3>
+      <ion-list *ngIf="reporte.medicamentos_mas_dispensados.length > 0">
+        <ion-item *ngFor="let m of reporte.medicamentos_mas_dispensados">
+          <ion-label>{{ m.nombre }}</ion-label>
+          <ion-badge slot="end" color="primary">{{ m.veces }}</ion-badge>
+        </ion-item>
+      </ion-list>
+      <p class="sin-datos" *ngIf="reporte.medicamentos_mas_dispensados.length === 0">Sin dispensaciones registradas todavía</p>
+    </div>
+
+    <div class="seccion">
+      <h3>Stock bajo</h3>
+      <ion-list *ngIf="reporte.stock_bajo.length > 0">
+        <ion-item *ngFor="let s of reporte.stock_bajo">
+          <ion-label>
+            <h3>{{ s.nombre }}</h3>
+            <p>Lote {{ s.lote }}</p>
+          </ion-label>
+          <ion-note slot="end" color="danger">{{ s.existencia }} / mín. {{ s.stockMinimo }}</ion-note>
+        </ion-item>
+      </ion-list>
+      <p class="sin-datos" *ngIf="reporte.stock_bajo.length === 0">Ningún lote por debajo del mínimo</p>
+    </div>
+
+    <div class="seccion">
+      <h3>Próximos a vencer (90 días)</h3>
+      <ion-list *ngIf="reporte.proximos_a_vencer.length > 0">
+        <ion-item *ngFor="let v of reporte.proximos_a_vencer">
+          <ion-label>
+            <h3>{{ v.nombre }}</h3>
+            <p>Lote {{ v.lote }} — {{ v.existencia }} unidades</p>
+          </ion-label>
+          <ion-note slot="end" color="warning">{{ v.fechaVencimiento | date:'dd/MM/yyyy' }}</ion-note>
+        </ion-item>
+      </ion-list>
+      <p class="sin-datos" *ngIf="reporte.proximos_a_vencer.length === 0">Sin lotes próximos a vencer</p>
+    </div>
+
+    <div class="seccion">
+      <h3>Reacciones adversas por gravedad</h3>
+      <div class="chips-gravedad">
+        <ion-chip color="success">Leve: {{ reporte.reacciones_por_gravedad.leve }}</ion-chip>
+        <ion-chip color="warning">Moderada: {{ reporte.reacciones_por_gravedad.moderada }}</ion-chip>
+        <ion-chip color="danger">Grave: {{ reporte.reacciones_por_gravedad.grave }}</ion-chip>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,87 @@
+<ion-header>
+  <ion-toolbar color="secondary">
+    <ion-buttons slot="start" *ngIf="vista === 'nuevo'"><ion-back-button (click)="vista = 'listado'" text="Volver" defaultHref="."></ion-back-button></ion-buttons>
+    <ion-title>{{ vista === 'listado' ? 'Programación Estudios' : 'Programar Estudio' }}</ion-title>
+    <ion-buttons slot="end" *ngIf="vista === 'listado'">
+      <ion-button (click)="abrirNuevo()" [disabled]="solicitudesPendientes.length === 0">
+        <ion-icon slot="icon-only" name="add-circle-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+<ng-container *ngIf="vista === 'listado'">
+  <div class="resumen-barra">
+    <div class="resumen-item">
+      <span class="resumen-valor warning">{{ pendientes() }}</span>
+      <span class="resumen-label">Pendientes hoy</span>
+    </div>
+  </div>
+
+  <div *ngIf="cargando" class="cargando-contenedor">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+  </div>
+
+  <ion-list *ngIf="!cargando">
+    <ion-item *ngFor="let p of programaciones" detail>
+      <div slot="start" class="hora-bloque">
+        <span class="hora">{{ p.hora }}</span>
+      </div>
+      <ion-label>
+        <h2>{{ p.paciente }}</h2>
+        <p>{{ p.estudio }}</p>
+        <p>
+          <ion-icon name="hardware-chip-outline" size="small"></ion-icon>
+          {{ p.equipo }}
+        </p>
+        <p>{{ p.fecha | date:'dd/MM/yyyy' }}</p>
+      </ion-label>
+      <ion-badge slot="end" [color]="colorEstado(p.estado)">{{ etiquetaEstado(p.estado) }}</ion-badge>
+    </ion-item>
+  </ion-list>
+
+  <div *ngIf="!cargando && programaciones.length === 0" class="sin-resultados">
+    <ion-icon name="calendar-outline"></ion-icon>
+    <p>Sin estudios programados</p>
+  </div>
+
+  <ion-fab vertical="bottom" horizontal="end" slot="fixed">
+    <ion-fab-button (click)="abrirNuevo()" color="primary" [disabled]="solicitudesPendientes.length === 0">
+      <ion-icon name="add"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+</ng-container>
+
+<ng-container *ngIf="vista === 'nuevo'">
+  <ion-list>
+    <ion-item>
+      <ion-label position="stacked">Solicitud pendiente *</ion-label>
+      <ion-select [(ngModel)]="form.solicitudId" interface="action-sheet">
+        <ion-select-option *ngFor="let s of solicitudesPendientes" [value]="s.id">{{ s.paciente }} — {{ s.estudio }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Equipo *</ion-label>
+      <ion-select [(ngModel)]="form.equipo" interface="action-sheet">
+        <ion-select-option *ngFor="let e of equipos" [value]="e.eqp_nombre">{{ e.eqp_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Fecha</ion-label>
+      <ion-input [(ngModel)]="form.fecha" type="date"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Hora</ion-label>
+      <ion-input [(ngModel)]="form.hora" type="time"></ion-input>
+    </ion-item>
+  </ion-list>
+  <div class="botones-accion" style="padding: 16px;">
+    <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+      <ion-icon slot="start" name="calendar-outline"></ion-icon>Programar
+    </ion-button>
+  </div>
+</ng-container>
+
+</ion-content>

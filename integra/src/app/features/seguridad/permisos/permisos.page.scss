@@ -1,0 +1,144 @@
+// ─── Mobile: cards (default) ──────────────────────────────────────────
+.permisos-tabla-wrapper {
+  display: none;
+}
+
+.permisos-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.permiso-card {
+  background: var(--surface-raised);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: var(--elevation-1);
+
+  .permiso-card-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+
+    .permiso-card-icono {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      ion-icon { font-size: 22px; }
+    }
+
+    .permiso-card-nombre {
+      font-size: var(--fs-body);
+      font-weight: var(--fw-semibold);
+      color: var(--text-primary);
+    }
+  }
+
+  .permiso-card-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .permiso-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-semibold);
+    line-height: 1;
+
+    ion-icon { font-size: 16px; }
+
+    &.permiso-chip--activo {
+      background: var(--status-success-soft);
+      color: var(--status-success);
+    }
+
+    &.permiso-chip--inactivo {
+      background: var(--surface-sunken);
+      color: var(--text-tertiary);
+    }
+  }
+}
+
+// ─── Desktop: tabla ───────────────────────────────────────────────────
+@media (min-width: 1024px) {
+  .permisos-cards {
+    display: none;
+  }
+
+  .permisos-tabla-wrapper {
+    display: block;
+    margin: var(--space-4);
+    background: var(--surface-raised);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elevation-1);
+    overflow-x: auto;
+  }
+
+  .permisos-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-body-sm);
+    min-width: auto;
+
+    thead {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    th {
+      background: var(--glass-surface-strong);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+      color: var(--text-primary);
+      padding: var(--space-3) var(--space-4);
+      text-align: center;
+      font-weight: var(--fw-bold);
+      font-size: var(--fs-caption);
+      letter-spacing: .3px;
+      white-space: nowrap;
+
+      &:first-child { text-align: left; }
+    }
+
+    td {
+      padding: var(--space-2) var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: center;
+      color: var(--text-secondary);
+      vertical-align: middle;
+
+      &:first-child {
+        text-align: left;
+        font-weight: var(--fw-semibold);
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+    }
+
+    tbody tr {
+      transition: background var(--motion-fast) var(--ease-standard);
+      &:hover { background: var(--surface-sunken); }
+      &:last-child td { border-bottom: none; }
+    }
+
+    .col-acceso ion-icon {
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+  }
+}

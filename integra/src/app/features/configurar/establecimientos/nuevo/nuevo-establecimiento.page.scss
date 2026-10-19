@@ -1,0 +1,7 @@
+.form-panel {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+
+  @media (min-width: 768px) { padding: 0 var(--space-4) var(--space-6); }
+}

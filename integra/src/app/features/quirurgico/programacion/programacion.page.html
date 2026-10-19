@@ -1,0 +1,343 @@
+<!-- ── LISTADO ── -->
+<ng-container *ngIf="vista === 'listado'">
+  <ion-content>
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Programación Quirúrgica</h1>
+        <p class="page-subtitulo">Agenda de cirugías del establecimiento</p>
+      </div>
+      <div class="page-header-actions">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva Cirugía
+        </ion-button>
+      </div>
+    </div>
+
+    <ion-searchbar placeholder="Buscar paciente, CI o procedimiento..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+
+    <div *ngIf="terminoBusqueda.length > 0 && terminoBusqueda.length < 4" class="hint-busqueda">
+      <ion-icon name="information-circle-outline"></ion-icon>
+      Ingrese al menos 4 caracteres para filtrar
+    </div>
+
+    <div class="filtros-chips">
+      <ion-chip *ngFor="let e of filtrosEstado" [color]="filtroEstado === e ? colorEstado(e) : ''" (click)="cambiarFiltro(e)">
+        {{ etiquetaEstado(e) }}
+      </ion-chip>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando programación...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="resumen-barra">
+        <ion-note>{{ filtradas.length }} cirugía(s)</ion-note>
+      </div>
+
+      <div class="sin-resultados" *ngIf="filtradas.length === 0">
+        <ion-icon name="calendar-outline"></ion-icon>
+        <p>No hay cirugías programadas</p>
+      </div>
+
+      <ion-list *ngIf="filtradas.length > 0">
+        <ion-item *ngFor="let c of filtradas" button detail (click)="verDetalle(c)">
+          <ion-icon
+            [name]="c.tipo === 'emergencia' ? 'alert-circle-outline' : 'cut-outline'"
+            slot="start"
+            [color]="colorTipo(c.tipo)">
+          </ion-icon>
+          <ion-label>
+            <h2>{{ c.paciente }}</h2>
+            <h3>{{ c.procedimiento }}</h3>
+            <p>{{ c.quirofano }} · {{ c.cirujano }}</p>
+            <p>{{ c.fecha | date:'dd/MM/yyyy' }} {{ c.hora }} · <ion-badge [color]="colorTipo(c.tipo)">{{ etiquetaTipo(c.tipo) }}</ion-badge></p>
+          </ion-label>
+          <ion-badge slot="end" [color]="colorEstado(c.estado)">{{ etiquetaEstado(c.estado) }}</ion-badge>
+        </ion-item>
+      </ion-list>
+    </ng-container>
+  </ion-content>
+</ng-container>
+
+<!-- ── DETALLE ── -->
+<ng-container *ngIf="vista === 'detalle' && seleccionada">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="volver()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+      </ion-button>
+      <h3>{{ seleccionada.paciente }}</h3>
+    </div>
+
+    <div *ngIf="guardadoEditar" class="exito-editar">
+      <ion-icon name="checkmark-circle-outline" color="success"></ion-icon>
+      Cambios guardados correctamente
+    </div>
+
+    <div class="detalle-header">
+      <ion-icon [name]="seleccionada.tipo === 'emergencia' ? 'alert-circle-outline' : 'cut-outline'" class="detalle-header-icono"></ion-icon>
+      <div class="detalle-header-texto">
+        <h2>{{ seleccionada.paciente }}</h2>
+        <p>CI: {{ seleccionada.ci }}</p>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <ion-badge [color]="colorTipo(seleccionada.tipo)">{{ etiquetaTipo(seleccionada.tipo) }}</ion-badge>
+          <ion-badge [color]="colorEstado(seleccionada.estado)">{{ etiquetaEstado(seleccionada.estado) }}</ion-badge>
+        </div>
+      </div>
+    </div>
+
+    <ion-list lines="full">
+      <ion-list-header><ion-label>Procedimiento</ion-label></ion-list-header>
+      <ion-item>
+        <ion-icon name="cut-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Procedimiento</p>
+          <h3>{{ seleccionada.procedimiento }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="document-text-outline" slot="start" color="primary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Diagnóstico</p>
+          <h3>{{ seleccionada.diagnostico }}</h3>
+        </ion-label>
+      </ion-item>
+
+      <ion-list-header><ion-label>Programación</ion-label></ion-list-header>
+      <ion-item>
+        <ion-icon name="calendar-outline" slot="start" color="tertiary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Fecha y hora</p>
+          <h3>{{ seleccionada.fecha | date:'dd/MM/yyyy' }} a las {{ seleccionada.hora }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="construct-outline" slot="start" color="tertiary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Quirófano</p>
+          <h3>{{ seleccionada.quirofano }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-icon name="person-outline" slot="start" color="tertiary"></ion-icon>
+        <ion-label>
+          <p class="dato-lbl">Cirujano</p>
+          <h3>{{ seleccionada.cirujano }}</h3>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <!-- Confirmación de baja -->
+    <div class="confirmar-eliminar" *ngIf="confirmandoEliminar">
+      <ion-icon name="warning-outline" color="danger"></ion-icon>
+      <p>¿Confirmar eliminación de esta cirugía?</p>
+      <div class="botones-confirmar">
+        <ion-button color="danger" (click)="softDelete()">Sí, eliminar</ion-button>
+        <ion-button fill="outline" color="medium" (click)="confirmandoEliminar = false">Cancelar</ion-button>
+      </div>
+    </div>
+
+    <div class="botones-detalle" *ngIf="seleccionada.estado === 'programada'">
+      <ion-button expand="block" color="warning" [disabled]="procesando" (click)="iniciarCirugia()">
+        <ion-icon name="play-outline" slot="start"></ion-icon>
+        Iniciar cirugía
+      </ion-button>
+    </div>
+
+    <ng-container *ngIf="seleccionada.estado === 'en_proceso'">
+      <ion-list lines="full">
+        <ion-list-header><ion-label>Finalizar cirugía</ion-label></ion-list-header>
+        <ion-item>
+          <ion-label position="stacked">Sala de recuperación</ion-label>
+          <ion-input [(ngModel)]="formFinalizar.sala" placeholder="Ej: Recuperación 1"></ion-input>
+        </ion-item>
+      </ion-list>
+      <div class="botones-detalle">
+        <ion-button expand="block" color="success" [disabled]="procesando" (click)="finalizarCirugia()">
+          <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+          Finalizar cirugía
+        </ion-button>
+      </div>
+    </ng-container>
+
+    <div class="botones-detalle" *ngIf="seleccionada.estado === 'programada' || seleccionada.estado === 'en_proceso'">
+      <ion-button expand="block" fill="outline" color="danger" [disabled]="procesando" (click)="cancelarCirugia()">
+        <ion-icon name="close-circle-outline" slot="start"></ion-icon>
+        Cancelar cirugía
+      </ion-button>
+    </div>
+
+    <div class="botones-detalle">
+      <ion-button expand="block" fill="outline" color="tertiary" (click)="abrirConsentimientos()">
+        <ion-icon name="document-text-outline" slot="start"></ion-icon>
+        Consentimiento informado
+      </ion-button>
+    </div>
+
+    <div class="botones-detalle">
+      <ion-button expand="block" fill="outline" color="primary" (click)="abrirEditar()">
+        <ion-icon name="create-outline" slot="start"></ion-icon>
+        Editar
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="danger" (click)="confirmandoEliminar = true" *ngIf="!confirmandoEliminar">
+        <ion-icon name="trash-outline" slot="start"></ion-icon>
+        Eliminar
+      </ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── EDITAR ── -->
+<ng-container *ngIf="vista === 'editar' && seleccionada">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="cancelarEditar()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Cancelar
+      </ion-button>
+      <h3>Editar Cirugía</h3>
+    </div>
+    <ion-list lines="full">
+      <ion-list-header><ion-label>Datos del Paciente</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Paciente <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="formEditar.paciente" placeholder="Apellidos, Nombre" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">CI</ion-label>
+        <ion-input [(ngModel)]="formEditar.ci" placeholder="Ej: 4512378" clearInput></ion-input>
+      </ion-item>
+
+      <ion-list-header><ion-label>Procedimiento</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Procedimiento <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="formEditar.procedimiento" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Diagnóstico</ion-label>
+        <ion-input [(ngModel)]="formEditar.diagnostico" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Tipo de cirugía</ion-label>
+        <ion-select [(ngModel)]="formEditar.tipo" interface="popover">
+          <ion-select-option *ngFor="let t of tipos" [value]="t">{{ etiquetaTipo(t) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item lines="none">
+        <ion-label class="ion-text-wrap">
+          <p>El estado cambia solo con las acciones "Iniciar cirugía" / "Finalizar cirugía" / "Cancelar cirugía" del detalle — aquí solo se editan los datos del caso.</p>
+        </ion-label>
+      </ion-item>
+
+      <ion-list-header><ion-label>Programación</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Fecha <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input type="date" [(ngModel)]="formEditar.fecha"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Hora <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input type="time" [(ngModel)]="formEditar.hora"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Quirófano <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="formEditar.quirofano" interface="popover" placeholder="Seleccionar">
+          <ion-select-option *ngFor="let q of quirofanos" [value]="q.qrf_nombre">{{ q.qrf_nombre }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Cirujano <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="formEditar.cirujano" interface="popover" placeholder="Seleccionar">
+          <ion-select-option *ngFor="let m of medicos" [value]="nombreCompletoMedico(m)">{{ nombreCompletoMedico(m) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarEditar()" [disabled]="!formEditarValido()">
+        <ion-icon name="save-outline" slot="start"></ion-icon>
+        Guardar Cambios
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="medium" (click)="cancelarEditar()">Cancelar</ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── NUEVO ── -->
+<ng-container *ngIf="vista === 'nuevo' && !guardado">
+  <ion-content>
+    <div class="cabecera-volver">
+      <ion-button fill="clear" size="small" (click)="volver()">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+      </ion-button>
+      <h3>Nueva Cirugía</h3>
+    </div>
+    <ion-list lines="full">
+      <ion-list-header><ion-label>Datos del Paciente</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Paciente <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="form.paciente" placeholder="Apellidos, Nombre" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">CI</ion-label>
+        <ion-input [(ngModel)]="form.ci" placeholder="Ej: 4512378" clearInput></ion-input>
+      </ion-item>
+
+      <ion-list-header><ion-label>Procedimiento</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Procedimiento <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="form.procedimiento" placeholder="Ej: Apendicectomía" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Diagnóstico</ion-label>
+        <ion-input [(ngModel)]="form.diagnostico" placeholder="Ej: Apendicitis aguda" clearInput></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Tipo de cirugía</ion-label>
+        <ion-select [(ngModel)]="form.tipo" interface="popover">
+          <ion-select-option *ngFor="let t of tipos" [value]="t">{{ etiquetaTipo(t) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-list-header><ion-label>Programación</ion-label></ion-list-header>
+      <ion-item>
+        <ion-label position="stacked">Fecha <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input type="date" [(ngModel)]="form.fecha" [min]="hoy()"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Hora <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input type="time" [(ngModel)]="form.hora"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Quirófano <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="form.quirofano" interface="popover" placeholder="Seleccionar">
+          <ion-select-option *ngFor="let q of quirofanos" [value]="q.qrf_nombre">{{ q.qrf_nombre }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Cirujano <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="form.cirujano" interface="popover" placeholder="Seleccionar">
+          <ion-select-option *ngFor="let m of medicos" [value]="nombreCompletoMedico(m)">{{ nombreCompletoMedico(m) }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarNuevo()" [disabled]="!formValido()">
+        <ion-icon name="save-outline" slot="start"></ion-icon>
+        Registrar Cirugía
+      </ion-button>
+    </div>
+  </ion-content>
+</ng-container>
+
+<!-- ── NUEVO ÉXITO ── -->
+<ng-container *ngIf="vista === 'nuevo' && guardado">
+  <ion-content>
+    <div class="exito-contenedor">
+      <ion-icon name="checkmark-circle" color="success"></ion-icon>
+      <h2>Cirugía Programada</h2>
+      <ion-button expand="block" (click)="volver()">Ver Listado</ion-button>
+      <ion-button expand="block" fill="outline" (click)="abrirNuevo()">Programar Otra</ion-button>
+    </div>
+  </ion-content>
+</ng-container>

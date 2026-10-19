@@ -1,0 +1,51 @@
+<ion-header>
+  <ion-toolbar color="tertiary">
+    <ion-title>Dispensación</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <p class="form-seccion">Buscar prescripción por código</p>
+  <ion-list>
+    <ion-item>
+      <ion-icon name="document-outline" slot="start" color="tertiary"></ion-icon>
+      <ion-label position="stacked">Código de prescripción</ion-label>
+      <ion-input [(ngModel)]="codigoPrescripcion" placeholder="Ej: RX-2026-00123" (keyup.enter)="buscarPrescripcion()"></ion-input>
+    </ion-item>
+  </ion-list>
+  <div class="botones-accion">
+    <ion-button expand="block" color="tertiary" (click)="buscarPrescripcion()" [disabled]="!codigoPrescripcion.trim()">
+      <ion-icon slot="start" name="search-outline"></ion-icon>Buscar prescripción
+    </ion-button>
+  </div>
+
+  <ng-container *ngIf="prescripcion">
+    <p class="form-seccion">Paciente: {{ prescripcion.prs_paciente_nombre }} — {{ prescripcion.prs_medico_nombre }}</p>
+    <p class="form-seccion">Medicamentos a dispensar</p>
+    <ion-list>
+      <ion-item *ngFor="let item of prescripcion.prs_items">
+        <ion-icon name="medkit-outline" slot="start" color="tertiary"></ion-icon>
+        <ion-label>
+          <h2>{{ item.itp_medicamento_nombre }}</h2>
+          <p>{{ item.itp_dosis }} — {{ item.itp_frecuencia }}</p>
+          <p>{{ item.itp_duracion }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+    <div class="botones-accion">
+      <ion-button expand="block" color="success" (click)="dispensar()" *ngIf="!dispensado" [disabled]="dispensando">
+        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>Confirmar dispensación
+      </ion-button>
+    </div>
+    <div class="exito-contenedor" *ngIf="dispensado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Dispensación completada</p>
+      <ion-button expand="block" class="boton-nueva-dispensacion" (click)="nueva()">Nueva dispensación</ion-button>
+    </div>
+  </ng-container>
+
+  <div class="sin-resultados" *ngIf="noEncontrado">
+    <ion-icon name="document-outline"></ion-icon>
+    <p>No se encontró prescripción "{{ codigoPrescripcion }}"</p>
+  </div>
+</ion-content>

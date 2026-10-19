@@ -1,0 +1,147 @@
+<ion-header>
+  <ion-toolbar color="warning">
+    <ion-buttons slot="start" *ngIf="vista === 'detalle'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista === 'listado' ? 'Toma de Muestras' : 'Detalle de Muestra' }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+
+  <!-- ===== LISTADO ===== -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent" color="primary"></ion-spinner>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="resumen-barra">
+        <div class="resumen-item">
+          <span class="resumen-valor">{{ muestras.length }}</span>
+          <span class="resumen-label">Total</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor warning">{{ pendientes() }}</span>
+          <span class="resumen-label">Pendientes</span>
+        </div>
+        <div class="resumen-item">
+          <span class="resumen-valor success">{{ tomadas() }}</span>
+          <span class="resumen-label">Tomadas</span>
+        </div>
+      </div>
+
+      <div class="estados-scroll">
+        <div class="estados-scroll-inner">
+          <ion-chip
+            *ngFor="let e of estados"
+            [color]="filtroEstado === e ? 'primary' : 'medium'"
+            [outline]="filtroEstado !== e"
+            (click)="cambiarFiltro(e)">
+            {{ etiquetaEstado(e) }}
+          </ion-chip>
+        </div>
+      </div>
+
+      <p class="seccion-titulo">{{ filtradas.length }} muestra(s)</p>
+
+      <ion-list *ngIf="filtradas.length > 0">
+        <ion-item
+          *ngFor="let m of filtradas"
+          button
+          detail
+          (click)="verDetalle(m)">
+          <ion-icon
+            [name]="iconoMuestra(m.tipo)"
+            slot="start"
+            [color]="colorEstado(m.estado)">
+          </ion-icon>
+          <ion-label>
+            <h2>{{ m.paciente }}</h2>
+            <p>{{ m.estudio }}</p>
+            <p>
+              <ion-chip outline class="chip-tipo">{{ m.tipo }}</ion-chip>
+              &nbsp;Hora: {{ m.hora }}
+            </p>
+          </ion-label>
+          <ion-badge slot="end" [color]="colorEstado(m.estado)">{{ etiquetaEstado(m.estado) }}</ion-badge>
+        </ion-item>
+      </ion-list>
+
+      <div *ngIf="filtradas.length === 0" class="sin-resultados">
+        <ion-icon name="beaker-outline"></ion-icon>
+        <p>Sin muestras con el filtro seleccionado</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- ===== DETALLE ===== -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionada">
+    <div class="detalle-header">
+      <ion-icon [name]="iconoMuestra(seleccionada.tipo)"></ion-icon>
+      <div>
+        <h2>{{ seleccionada.paciente }}</h2>
+        <p>CI: {{ seleccionada.ci }}</p>
+      </div>
+    </div>
+
+    <ion-list lines="full">
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Estudio</p>
+          <h3>{{ seleccionada.estudio }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Tipo de muestra</p>
+          <h3 class="capitalize">{{ seleccionada.tipo }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Hora programada</p>
+          <h3>{{ seleccionada.hora }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-label>
+          <p class="item-lbl">Estado actual</p>
+          <div class="badge-wrap">
+            <ion-badge [color]="colorEstado(seleccionada.estado)">{{ etiquetaEstado(seleccionada.estado) }}</ion-badge>
+          </div>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <p class="form-seccion">Registrar resultado</p>
+    <div class="botones-accion">
+      <ion-button
+        *ngIf="seleccionada.estado === 'pendiente'"
+        expand="block"
+        color="success"
+        (click)="cambiarEstado('tomada')">
+        <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
+        Muestra tomada
+      </ion-button>
+      <ion-button
+        *ngIf="seleccionada.estado === 'pendiente'"
+        expand="block"
+        fill="outline"
+        color="danger"
+        (click)="cambiarEstado('rechazada')">
+        <ion-icon slot="start" name="close-circle-outline"></ion-icon>
+        Rechazar muestra
+      </ion-button>
+      <div *ngIf="seleccionada.estado === 'rechazada'" class="exito-contenedor exito-contenedor--compacto">
+        <ion-icon name="close-circle" color="danger"></ion-icon>
+        <p>Muestra rechazada</p>
+      </div>
+      <div *ngIf="seleccionada.estado === 'tomada'" class="exito-contenedor exito-contenedor--compacto">
+        <ion-icon name="checkmark-circle" color="success"></ion-icon>
+        <p>Muestra registrada correctamente</p>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

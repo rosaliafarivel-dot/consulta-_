@@ -1,0 +1,310 @@
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+const auditoria = require('../../utils/auditoria-afiliacion');
+
+const CONDICIONES = ['TRABAJADOR', 'RENTISTA', 'DERECHOHABIENTE', 'OTROS'];
+
+/** La única condición que pide explicar de qué se trata. */
+const CONDICION_CON_DETALLE = 'OTROS';
+
+/**
+ * El detalle de la condición sólo existe cuando la condición es OTROS: es lo
+ * que convierte un "otros" en un dato utilizable. En cualquier otra condición
+ * se guarda NULL, aunque el cliente haya mandado algo, para que no quede un
+ * detalle colgado describiendo una condición que ya no es la suya.
+ */
+function detalleSegunCondicion(condicion, valor) {
+  if (condicion !== CONDICION_CON_DETALLE) return null;
+  const limpio = texto(valor);
+  if (limpio === null) {
+    throw new ApiError(400, 'detalle_requerido',
+      'Con la condición OTROS hay que detallar de qué se trata');
+  }
+  return limpio;
+}
+const ESTADOS = ['PENDIENTE', 'ACTIVA', 'INACTIVA', 'DESAFILIADA'];
+
+/** Lo que admite Decimal(14, 2). */
+const TOTAL_GANADO_MAXIMO = 999999999999.99;
+
+/**
+ * Total ganado: salario bruto. Opcional — en blanco es NULL, no cero, porque
+ * "no se declaró" y "gana cero" no son lo mismo. Cero sí es un valor posible y
+ * se guarda como tal.
+ */
+function totalGanadoDesde(valor) {
+  if (valor === null || valor === undefined || String(valor).trim() === '') return null;
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new ApiError(400, 'datos_invalidos', 'totalGanado debe ser un monto mayor o igual a cero');
+  }
+  if (n > TOTAL_GANADO_MAXIMO) {
+    throw new ApiError(400, 'datos_invalidos', 'totalGanado excede el máximo admitido');
+  }
+  return Number(n.toFixed(2));
+}
+
+const soloFecha = (v) => new Date(`${String(v).slice(0, 10)}T00:00:00.000Z`);
+
+/** "Sin dato" es null, nunca la cadena vacía. */
+const texto = (v) => {
+  if (v === undefined || v === null) return null;
+  const limpio = String(v).trim();
+  return limpio === '' ? null : limpio;
+};
+
+/**
+ * `cargo` y `regional` se guardan en mayúsculas, igual que los nombres de la
+ * persona: salen impresos en listados oficiales.
+ */
+const mayusculas = (v) => {
+  const limpio = texto(v);
+  return limpio === null ? null : limpio.toUpperCase();
+};
+const diaAnterior = (fecha) => new Date(fecha.getTime() - 24 * 60 * 60 * 1000);
+
+function mapAfiliacion(a) {
+  return {
+    id: a.id,
+    personaId: a.personaId,
+    enteGestor: a.enteGestor,
+    empleadorId: a.empleadorId,
+    empleador: a.empleador ? { id: a.empleador.id, razonSocial: a.empleador.razonSocial, nit: a.empleador.nit } : null,
+    condicion: a.condicion,
+    condicionDetalle: a.condicionDetalle ?? null,
+    numeroPatronal: a.numeroPatronal,
+    totalGanado: a.totalGanado === null || a.totalGanado === undefined
+      ? null
+      : Number(Number(a.totalGanado).toFixed(2)),
+    cargo: a.cargo,
+    regional: a.regional,
+    fechaInicio: a.fechaInicio,
+    fechaFin: a.fechaFin,
+    estado: a.estado,
+    motivo: a.motivo,
+    vigente: a.fechaFin === null,
+  };
+}
+
+/** Historial completo de una persona, del más reciente al más antiguo. */
+async function historialDe(personaId) {
+  const filas = await prisma.afiliacion.findMany({
+    where: { personaId: Number(personaId) },
+    include: { empleador: true },
+    orderBy: [{ fechaInicio: 'desc' }],
+  });
+  return filas.map(mapAfiliacion);
+}
+
+async function vigenteDe(personaId) {
+  const fila = await prisma.afiliacion.findFirst({
+    where: { personaId: Number(personaId), fechaFin: null },
+    include: { empleador: true },
+  });
+  return fila ? mapAfiliacion(fila) : null;
+}
+
+function validar(d) {
+  if (!d.personaId) throw new ApiError(400, 'datos_invalidos', 'personaId es requerido');
+  if (!d.enteGestor) throw new ApiError(400, 'datos_invalidos', 'enteGestor es requerido');
+  if (!CONDICIONES.includes(d.condicion)) {
+    throw new ApiError(400, 'condicion_invalida', `condicion debe ser una de: ${CONDICIONES.join(', ')}`);
+  }
+  // Lanza si falta el detalle con la condición OTROS.
+  detalleSegunCondicion(d.condicion, d.condicionDetalle);
+  if (d.condicion === 'TRABAJADOR' && !d.empleadorId) {
+    throw new ApiError(400, 'empleador_requerido', 'Un afiliado TRABAJADOR debe tener entidad empleadora');
+  }
+  if (!d.fechaInicio) throw new ApiError(400, 'datos_invalidos', 'fechaInicio es requerida');
+}
+
+/**
+ * Alta de afiliación. Si la persona ya tiene una vigente, falla: para cambiar de
+ * empleador hay que usar `cambiarEmpleador`, que conserva la fila anterior.
+ */
+async function crear(datos, req) {
+  validar(datos);
+  const persona = await prisma.persona.findUnique({ where: { id: Number(datos.personaId) } });
+  if (!persona) throw new ApiError(404, 'persona_no_encontrada', 'La persona no existe');
+
+  const yaVigente = await prisma.afiliacion.findFirst({
+    where: { personaId: Number(datos.personaId), fechaFin: null },
+  });
+  if (yaVigente) {
+    throw new ApiError(409, 'afiliacion_vigente_existente',
+      'La persona ya tiene una afiliación vigente. Use el cambio de empleador o la desafiliación.');
+  }
+
+  const creada = await prisma.afiliacion.create({
+    data: {
+      personaId: Number(datos.personaId),
+      enteGestor: datos.enteGestor,
+      empleadorId: datos.empleadorId ? Number(datos.empleadorId) : null,
+      condicion: datos.condicion,
+      condicionDetalle: detalleSegunCondicion(datos.condicion, datos.condicionDetalle),
+      numeroPatronal: texto(datos.numeroPatronal),
+      totalGanado: totalGanadoDesde(datos.totalGanado),
+      cargo: mayusculas(datos.cargo),
+      regional: mayusculas(datos.regional),
+      fechaInicio: soloFecha(datos.fechaInicio),
+      estado: ESTADOS.includes(datos.estado) ? datos.estado : 'ACTIVA',
+      motivo: datos.motivo ?? null,
+    },
+    include: { empleador: true },
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'ALTA', entidad: 'afiliacion', entidadId: creada.id, motivo: datos.motivo,
+  });
+  return mapAfiliacion(creada);
+}
+
+/**
+ * Lo que se puede corregir sin abrir un período nuevo. Deliberadamente NO están
+ * `empleadorId`, `condicion` ni `fechaInicio`: esos definen el período, y
+ * cambiarlos in situ borraría el historial que exige la normativa. Para ellos
+ * están `cambiarEmpleador` y `desafiliar`.
+ */
+const CAMPOS_CORREGIBLES = ['enteGestor', 'numeroPatronal', 'cargo', 'regional', 'condicionDetalle', 'totalGanado'];
+
+/** Corrección de un dato mal tipeado en la afiliación vigente. */
+async function actualizar(id, datos, req) {
+  const antes = await prisma.afiliacion.findUnique({ where: { id: Number(id) } });
+  if (!antes) throw new ApiError(404, 'afiliacion_no_encontrada', 'La afiliación no existe');
+  if (antes.fechaFin !== null) {
+    throw new ApiError(409, 'afiliacion_cerrada',
+      'Una afiliación cerrada es historial y no se modifica. Abra una nueva si corresponde.');
+  }
+
+  const data = {};
+  CAMPOS_CORREGIBLES.forEach((campo) => {
+    if (datos[campo] === undefined) return;
+    if (campo === 'totalGanado') data[campo] = totalGanadoDesde(datos[campo]);
+    else if (campo === 'cargo' || campo === 'regional') data[campo] = mayusculas(datos[campo]);
+    else data[campo] = texto(datos[campo]);
+  });
+  if (data.enteGestor === null) {
+    throw new ApiError(400, 'datos_invalidos', 'enteGestor no puede quedar vacío');
+  }
+  // El detalle describe la condición guardada, que acá no cambia: se corrige
+  // sólo si la afiliación es OTROS, y no se puede dejar sin explicación.
+  if (data.condicionDetalle !== undefined) {
+    if (antes.condicion !== CONDICION_CON_DETALLE) {
+      throw new ApiError(400, 'datos_invalidos',
+        `El detalle sólo aplica a la condición ${CONDICION_CON_DETALLE}`);
+    }
+    if (data.condicionDetalle === null) {
+      throw new ApiError(400, 'detalle_requerido',
+        'Con la condición OTROS hay que detallar de qué se trata');
+    }
+  }
+  if (!Object.keys(data).length) return mapAfiliacion(antes);
+
+  const actualizada = await prisma.afiliacion.update({
+    where: { id: antes.id },
+    data,
+    include: { empleador: true },
+  });
+
+  await auditoria.registrarCambios(req, {
+    entidad: 'afiliacion',
+    entidadId: antes.id,
+    antes,
+    despues: data,
+    motivo: datos.motivo ?? 'Corrección de datos de afiliación',
+  });
+  return mapAfiliacion(actualizada);
+}
+
+/**
+ * Cambio de entidad empleadora SIN update destructivo: cierra la fila vigente y
+ * abre otra. Queda el historial completo, que es lo que exige la normativa.
+ */
+async function cambiarEmpleador(personaId, datos, req) {
+  const vigenteActual = await prisma.afiliacion.findFirst({
+    where: { personaId: Number(personaId), fechaFin: null },
+  });
+  if (!vigenteActual) {
+    throw new ApiError(404, 'sin_afiliacion_vigente', 'La persona no tiene una afiliación vigente que cerrar');
+  }
+  if (!datos.fechaInicio) throw new ApiError(400, 'datos_invalidos', 'fechaInicio de la nueva afiliación es requerida');
+
+  const inicioNuevo = soloFecha(datos.fechaInicio);
+  if (inicioNuevo <= vigenteActual.fechaInicio) {
+    throw new ApiError(400, 'fecha_invalida', 'La nueva afiliación debe iniciar después de la vigente');
+  }
+
+  const [, nueva] = await prisma.$transaction([
+    prisma.afiliacion.update({
+      where: { id: vigenteActual.id },
+      data: {
+        fechaFin: diaAnterior(inicioNuevo),
+        estado: 'INACTIVA',
+        motivo: datos.motivo ?? 'Cambio de entidad empleadora',
+      },
+    }),
+    prisma.afiliacion.create({
+      data: {
+        personaId: Number(personaId),
+        enteGestor: datos.enteGestor ?? vigenteActual.enteGestor,
+        empleadorId: datos.empleadorId ? Number(datos.empleadorId) : null,
+        condicion: datos.condicion ?? vigenteActual.condicion,
+        condicionDetalle: detalleSegunCondicion(
+          datos.condicion ?? vigenteActual.condicion,
+          datos.condicionDetalle ?? vigenteActual.condicionDetalle,
+        ),
+        numeroPatronal: texto(datos.numeroPatronal),
+        totalGanado: totalGanadoDesde(datos.totalGanado ?? vigenteActual.totalGanado),
+        cargo: mayusculas(datos.cargo),
+        regional: mayusculas(datos.regional) ?? vigenteActual.regional,
+        fechaInicio: inicioNuevo,
+        estado: 'ACTIVA',
+      },
+      include: { empleador: true },
+    }),
+  ]);
+
+  await auditoria.registrar(req, {
+    operacion: 'CAMBIO_EMPLEADOR',
+    entidad: 'afiliacion',
+    entidadId: nueva.id,
+    campo: 'empleadorId',
+    valorAnterior: vigenteActual.empleadorId,
+    valorNuevo: nueva.empleadorId,
+    motivo: datos.motivo ?? 'Cambio de entidad empleadora',
+  });
+  return mapAfiliacion(nueva);
+}
+
+/** Desafiliación: cierra la fila vigente. Nunca borra. */
+async function desafiliar(personaId, { fechaFin, motivo }, req) {
+  if (!motivo) throw new ApiError(400, 'motivo_requerido', 'La desafiliación requiere un motivo');
+  const vigenteActual = await prisma.afiliacion.findFirst({
+    where: { personaId: Number(personaId), fechaFin: null },
+  });
+  if (!vigenteActual) {
+    throw new ApiError(404, 'sin_afiliacion_vigente', 'La persona no tiene una afiliación vigente');
+  }
+
+  const cerrada = await prisma.afiliacion.update({
+    where: { id: vigenteActual.id },
+    data: { fechaFin: soloFecha(fechaFin ?? new Date().toISOString()), estado: 'DESAFILIADA', motivo },
+    include: { empleador: true },
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'DESAFILIACION',
+    entidad: 'afiliacion',
+    entidadId: cerrada.id,
+    campo: 'estado',
+    valorAnterior: vigenteActual.estado,
+    valorNuevo: 'DESAFILIADA',
+    motivo,
+  });
+  return mapAfiliacion(cerrada);
+}
+
+module.exports = {
+  historialDe, vigenteDe, crear, actualizar, cambiarEmpleador, desafiliar,
+  mapAfiliacion, CONDICIONES, ESTADOS, CAMPOS_CORREGIBLES,
+};

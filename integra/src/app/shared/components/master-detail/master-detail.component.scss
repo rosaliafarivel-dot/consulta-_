@@ -1,0 +1,118 @@
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+
+// ─── Pantallas anchas: dos paneles ─────────────────────────────────────────
+.md--ancho {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface-canvas);
+}
+
+.md__lista {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  flex: 0 0 360px;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  border-right: 1px solid var(--glass-border-soft);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.md__detalle {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface-canvas);
+}
+
+.md__placeholder {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-8);
+  text-align: center;
+}
+
+.md__placeholder-msg {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-tertiary);
+}
+
+// ─── Teléfono: un panel a la vez ───────────────────────────────────────────
+.md--movil {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface-canvas);
+}
+
+.md__pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.md__barra {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--glass-border-soft);
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.md__volver {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--brand-primary);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+
+  ion-icon {
+    font-size: 1.25rem;
+  }
+}
+
+.md__volver-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md__detalle-movil {
+  flex: 1 1 auto;
+  min-height: 0;
+}

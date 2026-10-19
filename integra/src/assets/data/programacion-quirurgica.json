@@ -1,0 +1,8 @@
+{
+  "cirugias": [
+    { "id": 1, "paciente": "Mamani Quispe, Juan", "ci": "4512378", "quirofano": "Quirófano 1 - General", "cirujano": "Dr. Carlos Mendoza", "procedimiento": "Colecistectomía laparoscópica", "diagnostico": "Colelitiasis", "fecha": "2026-06-11", "hora": "08:00", "tipo": "programada", "estado": "completada", "eliminado": false },
+    { "id": 2, "paciente": "Flores Lima, Carmen", "ci": "6789012", "quirofano": "Quirófano 2 - Traumatología", "cirujano": "Dr. Roberto Alvarado", "procedimiento": "Reducción y fijación de fractura", "diagnostico": "Fractura de fémur", "fecha": "2026-06-11", "hora": "10:00", "tipo": "mayor", "estado": "en_proceso", "eliminado": false },
+    { "id": 3, "paciente": "Vargas Ríos, Pedro", "ci": "3245678", "quirofano": "Quirófano 3 - Emergencias", "cirujano": "Dr. Carlos Mendoza", "procedimiento": "Apendicectomía", "diagnostico": "Apendicitis aguda", "fecha": "2026-06-11", "hora": "14:00", "tipo": "emergencia", "estado": "programada", "eliminado": false },
+    { "id": 4, "paciente": "Condori Apaza, Rosa", "ci": "8901234", "quirofano": "Quirófano 4 - Ginecología", "cirujano": "Dra. Lucía Rojas", "procedimiento": "Cesárea", "diagnostico": "Embarazo a término + DCP", "fecha": "2026-06-12", "hora": "08:30", "tipo": "programada", "estado": "programada", "eliminado": false }
+  ]
+}

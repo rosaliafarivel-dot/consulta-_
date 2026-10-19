@@ -1,0 +1,69 @@
+.accesos-rapidos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 16px 16px;
+}
+
+.detalle-seccion { padding: 0 16px 16px; }
+
+.detalle-seccion-titulo {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ion-color-medium);
+  margin: 0 0 10px;
+}
+
+.servicio-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+  cursor: pointer;
+
+  &:hover { background: var(--ion-color-light); }
+
+  ion-icon:first-child { font-size: 1.3rem; flex-shrink: 0; }
+  > ion-icon:last-child { color: var(--ion-color-medium); flex-shrink: 0; }
+
+  .servicio-datos { flex: 1; min-width: 0; }
+
+  .servicio-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .servicio-placa { font-weight: 700; font-size: 0.9rem; }
+
+  .servicio-tipo {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: rgba(255,193,7,0.15);
+    color: #a06800;
+  }
+
+  .servicio-ruta {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.sin-resultados {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+}
