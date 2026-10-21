@@ -33,15 +33,18 @@ export class BreadcrumbsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.moduloService.obtenerModulos()
       .pipe(takeUntil(this.destruir$))
-      .subscribe(mods => {
+      .subscribe((mods: Modulo[]) => {
         this.modulos = mods;
         this.construir(this.router.url);
       });
 
     this.construir(this.router.url);
     this.router.events
-      .pipe(filter(e => e instanceof NavigationEnd), takeUntil(this.destruir$))
-      .subscribe(e => this.construir((e as NavigationEnd).urlAfterRedirects));
+      .pipe(
+        filter((e: unknown): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntil(this.destruir$)
+      )
+      .subscribe((e: NavigationEnd) => this.construir(e.urlAfterRedirects));
   }
 
   ngOnDestroy(): void {

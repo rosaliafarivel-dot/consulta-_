@@ -38,10 +38,10 @@ export class GlobalPatientSearchComponent implements OnInit, OnDestroy {
       .pipe(
         debounceTime(250),
         distinctUntilChanged(),
-        switchMap(texto => this.padron.buscar(texto.trim(), 8).pipe(catchError(() => of([] as Paciente[])))),
+        switchMap((texto: string) => this.padron.buscar(texto.trim(), 8).pipe(catchError(() => of([] as Paciente[])))),
         takeUntil(this.destruir$)
       )
-      .subscribe(lista => {
+      .subscribe((lista: Paciente[]) => {
         this.resultados.set(lista);
         this.abierto.set(this.consulta().trim().length >= this.minimoCaracteres);
       });

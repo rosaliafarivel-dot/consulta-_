@@ -284,9 +284,17 @@ model Empresa {
   /// Ver `utils/empresa.js` → requiereRepresentanteLegal().
   representanteLegal     String?   @map("mpr_representante_legal")
 
-  afiliaciones Afiliacion[]
-  planillas    PlanillaCotizacion[]
-  bajas        Baja[]
+  afiliaciones         Afiliacion[]
+  planillas            PlanillaCotizacion[]
+  bajas                Baja[]
+  /// Nuevos modelos del Módulo de Cotizaciones y Control de Mora (CSC / DS 25714)
+  planillasSalarios    PlanillaSalarios[]
+  matrizAportes        MatrizControlAportes[]
+  notasAviso           NotaAviso[]
+  notasCargo           NotaCargo[]
+  informesCoactivos    InformeCoactivo[]
+  conveniosPago        ConvenioPago[]
+  bloqueosMore         BloqueoMora[]
 
   @@map("empresas")
 }
@@ -1951,4 +1959,391 @@ model FichaOftalmologica {
 
   @@index([personaId, fecha])
   @@map("fichas_oftalmologicas")
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MÓDULO DE COTIZACIONES, PLANILLAS Y CONTROL DE MORA — CSC / DS 25714
+// ══════════════════════════════════════════════════════════════════════════════
+//
+// Arquitectura de tablas:
+//   PlanillaSalarios      → cabecera de la planilla de salarios por empresa/mes
+//   DetalleAporte         → línea por trabajador: TG, HB, tipo de aporte, SMN
+//   MatrizControlAportes  → correlatividad empresa × mes; bloqueo si anterior mora
+//   LiquidacionMora       → cálculo UFV + intereses BCB + multas (DS 25714)
+//   SancionPlanilla       → multa 1%/mes por planilla fuera de plazo
+//   NotaAviso             → 1ª notificación (plazo 10 días)
+//   NotaCargo             → 2ª notificación (recargo 3% gastos judiciales)
+//   InformeCoactivo       → inicio de cobranza coactiva
+//   ConvenioPago          → plan de pago / convenio (30% inicial, hasta 5 años)
+//   CuotaConvenio         → cuotas individuales del convenio
+//   BloqueoMora           → bandera que restringe fichas médicas en Admisiones
+
+/// Cabecera de la planilla de salarios que una empresa presenta por un mes
+/// devengado. Separada de PlanillaCotizacion porque incluye la dimensión
+/// salarial (TG, HB, SMN, tipo de aporte) que las planillas de aportes no
+/// contemplan.
+model PlanillaSalarios {
+  id               Int      @id @default(autoincrement()) @map("pls_id")
+  empresaId        Int      @map("pls_empresa_id")
+  /// Gestión (año) devengada.
+  periodoGestion   Int      @map("pls_periodo_gestion")
+  /// Mes devengado (1-12).
+  periodoMes       Int      @map("pls_periodo_mes")
+  /// Fecha de presentación de la planilla ante la CSC.
+  fechaPresentacion DateTime @map("pls_fecha_presentacion") @db.Date
+  /// Número de empleados declarados en la cabecera.
+  numeroEmpleados  Int      @map("pls_numero_empleados")
+  /// Tipo de planilla (ACTIVO_10, PASIVO_3, DIFERENCIA_SMN).
+  /// ACTIVO_10     → Sector Activo, aporte patronal del 10 %.
+  /// PASIVO_3      → Sector Pasivo / Rentistas, aporte del 3 %.
+  /// DIFERENCIA_SMN→ Empresa que paga menos que el SMN; el aporte se
+  ///                  calcula sobre la diferencia entre el SMN y el sueldo.
+  tipoPlanilla     String   @map("pls_tipo_planilla")
+  /// Estado de la planilla: BORRADOR | PRESENTADA | OBSERVADA | APROBADA.
+  estado           String   @default("BORRADOR") @map("pls_estado")
+  /// Total general calculado (suma de aportes del detalle). No se persiste
+  /// como fuente de verdad; se calcula al vuelo. Aquí sirve de caché para
+  /// consultas rápidas sin tener que sumar el detalle.
+  totalAporte      Decimal  @default(0) @map("pls_total_aporte") @db.Decimal(14, 2)
+  /// Observaciones internas del operador de la CSC.
+  observaciones    String?  @map("pls_observaciones")
+  usuarioRegistroId Int?    @map("pls_usuario_registro_id")
+  creadoEn         DateTime @default(now()) @map("pls_creado_en")
+  actualizadoEn    DateTime @updatedAt @map("pls_actualizado_en")
+
+  empresa         Empresa            @relation(fields: [empresaId], references: [id])
+  detalles        DetalleAporte[]
+  matrizControl   MatrizControlAportes?
+  liquidaciones   LiquidacionMora[]
+  sancion         SancionPlanilla?
+
+  /// Una sola planilla de salarios por empresa y mes devengado.
+  @@unique([empresaId, periodoGestion, periodoMes])
+  @@index([empresaId, estado])
+  @@map("planillas_salarios")
+}
+
+/// Línea de aporte por trabajador o por tramo salarial dentro de una
+/// PlanillaSalarios. Soporta el cálculo del 10 %, el 3 % y la
+/// Planilla por Diferencia con el SMN.
+model DetalleAporte {
+  id                  Int     @id @default(autoincrement()) @map("dap_id")
+  planillaId          Int     @map("dap_planilla_id")
+  /// CI del trabajador (o identificador de tramo si la planilla es agregada).
+  ciTrabajador        String? @map("dap_ci_trabajador")
+  /// Nombre completo del trabajador.
+  nombreTrabajador    String? @map("dap_nombre_trabajador")
+  /// Total Ganado declarado por la empresa (salario bruto).
+  totalGanado         Decimal @map("dap_total_ganado") @db.Decimal(14, 2)
+  /// Haber Básico declarado.
+  haberBasico         Decimal @map("dap_haber_basico") @db.Decimal(14, 2)
+  /// Salario Mínimo Nacional vigente al momento del cálculo.
+  /// Valor actual: 3.300 Bs. Se persiste para historial.
+  smnVigente          Decimal @default(3300.00) @map("dap_smn_vigente") @db.Decimal(14, 2)
+  /// ¿El Total Ganado es menor al SMN? Si true → se aplica Planilla por
+  /// Diferencia: el aporte se calcula sobre (SMN − TG).
+  esPlanillaDiferencia Boolean @default(false) @map("dap_es_planilla_diferencia")
+  /// Base de cálculo efectiva: TG si >= SMN, o (SMN − TG) si es diferencia.
+  baseCalculo         Decimal @map("dap_base_calculo") @db.Decimal(14, 2)
+  /// Porcentaje de aporte aplicado (10.00 para activos, 3.00 para pasivos).
+  porcentajeAporte    Decimal @map("dap_porcentaje_aporte") @db.Decimal(5, 2)
+  /// Monto de aporte calculado = baseCalculo × porcentajeAporte / 100.
+  montoAporte         Decimal @map("dap_monto_aporte") @db.Decimal(14, 2)
+  /// Cargo u ocupación del trabajador.
+  cargo               String? @map("dap_cargo")
+  /// Observación por línea (ej. 'trabaja tiempo parcial').
+  observacion         String? @map("dap_observacion")
+
+  planilla PlanillaSalarios @relation(fields: [planillaId], references: [id], onDelete: Cascade)
+
+  @@index([planillaId])
+  @@map("detalles_aporte")
+}
+
+/// Matriz de control de aportes y correlatividad.
+/// Una fila por empresa × año × mes: registra si el periodo está al día
+/// (VIGENTE), pendiente (PENDIENTE) o en mora (EN_MORA).
+/// Regla de correlatividad: el sistema impide registrar o aprobar un período
+/// si el período inmediato anterior está PENDIENTE o EN_MORA.
+model MatrizControlAportes {
+  id               Int      @id @default(autoincrement()) @map("mca_id")
+  empresaId        Int      @map("mca_empresa_id")
+  periodoGestion   Int      @map("mca_periodo_gestion")
+  periodoMes       Int      @map("mca_periodo_mes")
+  /// PENDIENTE | VIGENTE | EN_MORA | EN_CONVENIO | COACTIVO
+  estadoAporte     String   @default("PENDIENTE") @map("mca_estado_aporte")
+  /// Fecha límite de pago sin recargo (generalmente el último día del mes
+  /// siguiente al devengado).
+  fechaVencimiento DateTime @map("mca_fecha_vencimiento") @db.Date
+  /// Fecha en que se registró el pago, si fue realizado.
+  fechaPago        DateTime? @map("mca_fecha_pago") @db.Date
+  /// FK opcional a la planilla de salarios correspondiente.
+  planillaSalariosId Int?    @unique @map("mca_planilla_salarios_id")
+  /// Monto total adeudado (aporte + mora acumulada) al cierre del período.
+  montoAdeudado    Decimal  @default(0) @map("mca_monto_adeudado") @db.Decimal(14, 2)
+  observaciones    String?  @map("mca_observaciones")
+  creadoEn         DateTime @default(now()) @map("mca_creado_en")
+  actualizadoEn    DateTime @updatedAt @map("mca_actualizado_en")
+
+  empresa         Empresa           @relation(fields: [empresaId], references: [id])
+  planillaSalarios PlanillaSalarios? @relation(fields: [planillaSalariosId], references: [id])
+
+  /// Una sola fila por empresa y período.
+  @@unique([empresaId, periodoGestion, periodoMes])
+  @@index([empresaId, estadoAporte])
+  @@map("matriz_control_aportes")
+}
+
+/// Liquidación de mora para una planilla de salarios en estado EN_MORA.
+/// Calcula: actualización UFV (Ley 2434) + intereses BCB (tasa activa bancaria)
+/// + multa del 10 % sobre los intereses por pago atrasado (DS 25714).
+model LiquidacionMora {
+  id                  Int      @id @default(autoincrement()) @map("lqm_id")
+  planillaSalariosId  Int      @map("lqm_planilla_salarios_id")
+  /// Fecha en que se practica la liquidación.
+  fechaLiquidacion    DateTime @default(now()) @map("lqm_fecha_liquidacion") @db.Date
+  /// UFV del día del vencimiento (fuente: BCB).
+  ufvVencimiento      Decimal  @map("lqm_ufv_vencimiento") @db.Decimal(14, 6)
+  /// UFV del día de la liquidación.
+  ufvLiquidacion      Decimal  @map("lqm_ufv_liquidacion") @db.Decimal(14, 6)
+  /// Factor de actualización: ufvLiquidacion / ufvVencimiento.
+  factorUfv           Decimal  @map("lqm_factor_ufv") @db.Decimal(14, 8)
+  /// Monto original del aporte adeudado.
+  montoOriginal       Decimal  @map("lqm_monto_original") @db.Decimal(14, 2)
+  /// Monto actualizado por UFV: montoOriginal × factorUfv.
+  montoActualizadoUfv Decimal  @map("lqm_monto_actualizado_ufv") @db.Decimal(14, 2)
+  /// Días de mora transcurridos.
+  diasMora            Int      @map("lqm_dias_mora")
+  /// Tasa activa bancaria promedio del BCB (%) aplicada.
+  tasaInteresBcb      Decimal  @map("lqm_tasa_interes_bcb") @db.Decimal(7, 4)
+  /// Intereses por mora = montoActualizadoUfv × (tasaInteresBcb/365) × diasMora.
+  interesesMora       Decimal  @map("lqm_intereses_mora") @db.Decimal(14, 2)
+  /// Multa del 10 % sobre los intereses (DS 25714, art. pertinente).
+  multaSobreIntereses Decimal  @map("lqm_multa_sobre_intereses") @db.Decimal(14, 2)
+  /// Total a pagar: montoActualizadoUfv + interesesMora + multaSobreIntereses.
+  totalLiquidado      Decimal  @map("lqm_total_liquidado") @db.Decimal(14, 2)
+  /// Estado de la liquidación: CALCULADA | NOTIFICADA | PAGADA | ANULADA.
+  estado              String   @default("CALCULADA") @map("lqm_estado")
+  observaciones       String?  @map("lqm_observaciones")
+  usuarioId           Int?     @map("lqm_usuario_id")
+  creadoEn            DateTime @default(now()) @map("lqm_creado_en")
+
+  planillaSalarios PlanillaSalarios @relation(fields: [planillaSalariosId], references: [id])
+  notasAviso       NotaAviso[]
+  notasCargo       NotaCargo[]
+
+  @@index([planillaSalariosId, estado])
+  @@map("liquidaciones_mora")
+}
+
+/// Multa del 1 % mensual por presentación de planilla fuera del plazo
+/// reglamentario (DS 25714). Se genera una por cada planilla presentada tarde.
+model SancionPlanilla {
+  id                 Int      @id @default(autoincrement()) @map("spl_id")
+  planillaSalariosId Int      @unique @map("spl_planilla_salarios_id")
+  /// Fecha límite de presentación sin sanción.
+  fechaLimitePresentacion DateTime @map("spl_fecha_limite_presentacion") @db.Date
+  /// Fecha real de presentación.
+  fechaPresentacion       DateTime @map("spl_fecha_presentacion") @db.Date
+  /// Meses de atraso (redondeado hacia arriba).
+  mesesAtraso             Int      @map("spl_meses_atraso")
+  /// Monto base sobre el que se aplica la multa (total de la planilla).
+  montoBase               Decimal  @map("spl_monto_base") @db.Decimal(14, 2)
+  /// Multa = montoBase × 1 % × mesesAtraso.
+  montoMulta              Decimal  @map("spl_monto_multa") @db.Decimal(14, 2)
+  /// PENDIENTE | PAGADA | CONDONADA
+  estado                  String   @default("PENDIENTE") @map("spl_estado")
+  observaciones           String?  @map("spl_observaciones")
+  creadoEn                DateTime @default(now()) @map("spl_creado_en")
+
+  planillaSalarios PlanillaSalarios @relation(fields: [planillaSalariosId], references: [id])
+
+  @@map("sanciones_planilla")
+}
+
+// ── Flujo de Cobranza Coactiva ────────────────────────────────────────────────
+
+/// Primera notificación formal al empleador moroso. Otorga un plazo de 10
+/// días hábiles para regularizar la situación antes de emitir una Nota de
+/// Cargo.
+model NotaAviso {
+  id                  Int      @id @default(autoincrement()) @map("nav_id")
+  empresaId           Int      @map("nav_empresa_id")
+  liquidacionMoraId   Int?     @map("nav_liquidacion_mora_id")
+  /// Número de nota (correlativo interno de la CSC).
+  numeroNota          String   @unique @map("nav_numero_nota")
+  fechaEmision        DateTime @map("nav_fecha_emision") @db.Date
+  /// Fecha límite para que el empleador regularice (fechaEmision + 10 días).
+  fechaVencimiento    DateTime @map("nav_fecha_vencimiento") @db.Date
+  montoNotificado     Decimal  @map("nav_monto_notificado") @db.Decimal(14, 2)
+  /// EMITIDA | NOTIFICADA | VENCIDA | REGULARIZADA | ANULADA
+  estado              String   @default("EMITIDA") @map("nav_estado")
+  /// Períodos deudores incluidos en la notificación (texto o JSON).
+  periodosDeudores    String?  @map("nav_periodos_deudores")
+  observaciones       String?  @map("nav_observaciones")
+  usuarioId           Int?     @map("nav_usuario_id")
+  creadoEn            DateTime @default(now()) @map("nav_creado_en")
+
+  empresa         Empresa          @relation(fields: [empresaId], references: [id])
+  liquidacionMora LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
+  notaCargo       NotaCargo?
+
+  @@index([empresaId, estado])
+  @@map("notas_aviso")
+}
+
+/// Segunda notificación: incluye el recargo del 3 % por gastos judiciales
+/// sobre el monto adeudado (DS 25714). Si no se paga, se emite el Informe
+/// de Proceso Coactivo.
+model NotaCargo {
+  id                  Int      @id @default(autoincrement()) @map("nca_id")
+  empresaId           Int      @map("nca_empresa_id")
+  liquidacionMoraId   Int?     @map("nca_liquidacion_mora_id")
+  notaAvisoId         Int?     @unique @map("nca_nota_aviso_id")
+  numeroNota          String   @unique @map("nca_numero_nota")
+  fechaEmision        DateTime @map("nca_fecha_emision") @db.Date
+  /// Monto base (igual al de la liquidación de mora).
+  montoBase           Decimal  @map("nca_monto_base") @db.Decimal(14, 2)
+  /// Recargo del 3 % por gastos judiciales.
+  recargo3Pct         Decimal  @map("nca_recargo_3pct") @db.Decimal(14, 2)
+  /// Total a pagar con el recargo judicial.
+  totalConRecargo     Decimal  @map("nca_total_con_recargo") @db.Decimal(14, 2)
+  /// EMITIDA | NOTIFICADA | PAGADA | ESCALADA | ANULADA
+  estado              String   @default("EMITIDA") @map("nca_estado")
+  observaciones       String?  @map("nca_observaciones")
+  usuarioId           Int?     @map("nca_usuario_id")
+  creadoEn            DateTime @default(now()) @map("nca_creado_en")
+
+  empresa          Empresa          @relation(fields: [empresaId], references: [id])
+  liquidacionMora  LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
+  notaAviso        NotaAviso?       @relation(fields: [notaAvisoId], references: [id])
+  informeCoactivo  InformeCoactivo?
+
+  @@index([empresaId, estado])
+  @@map("notas_cargo")
+}
+
+/// Informe que da inicio formal al proceso de cobranza coactiva una vez
+/// agotada la vía administrativa (Nota de Aviso + Nota de Cargo sin respuesta).
+model InformeCoactivo {
+  id              Int      @id @default(autoincrement()) @map("ipc_id")
+  empresaId       Int      @map("ipc_empresa_id")
+  notaCargoId     Int?     @unique @map("ipc_nota_cargo_id")
+  numeroInforme   String   @unique @map("ipc_numero_informe")
+  fechaEmision    DateTime @map("ipc_fecha_emision") @db.Date
+  montoCoactivo   Decimal  @map("ipc_monto_coactivo") @db.Decimal(14, 2)
+  /// EN_PROCESO | SENTENCIA | EJECUTADO | ARCHIVADO
+  estadoProceso   String   @default("EN_PROCESO") @map("ipc_estado_proceso")
+  /// Detalle de los períodos incluidos en el proceso coactivo.
+  detallePeriodos String?  @map("ipc_detalle_periodos")
+  observaciones   String?  @map("ipc_observaciones")
+  abogadoId       Int?     @map("ipc_abogado_id")
+  usuarioId       Int?     @map("ipc_usuario_id")
+  creadoEn        DateTime @default(now()) @map("ipc_creado_en")
+  actualizadoEn   DateTime @updatedAt @map("ipc_actualizado_en")
+
+  empresa    Empresa    @relation(fields: [empresaId], references: [id])
+  notaCargo  NotaCargo? @relation(fields: [notaCargoId], references: [id])
+
+  @@index([empresaId, estadoProceso])
+  @@map("informes_coactivos")
+}
+
+/// Convenio o plan de pago suscrito entre la empresa morosa y la CSC.
+/// Reglas:
+///   - Cuota inicial mínima del 30 % del monto total adeudado.
+///   - Plazo máximo de 60 cuotas (5 años).
+///   - Interés del 1 % mensual sobre el saldo insoluto.
+///   - Resolución automática si: (a) se incumplen 2 cuotas consecutivas, o
+///     (b) se descuidan los aportes corrientes durante la vigencia del convenio.
+model ConvenioPago {
+  id                  Int      @id @default(autoincrement()) @map("cvp_id")
+  empresaId           Int      @map("cvp_empresa_id")
+  numeroConvenio      String   @unique @map("cvp_numero_convenio")
+  fechaSuscripcion    DateTime @map("cvp_fecha_suscripcion") @db.Date
+  /// Monto total adeudado al momento de suscribir el convenio.
+  montoTotal          Decimal  @map("cvp_monto_total") @db.Decimal(14, 2)
+  /// Cuota inicial pagada (mínimo 30 % del montoTotal).
+  cuotaInicial        Decimal  @map("cvp_cuota_inicial") @db.Decimal(14, 2)
+  /// Saldo insoluto tras la cuota inicial: montoTotal − cuotaInicial.
+  saldoInsoluto       Decimal  @map("cvp_saldo_insoluto") @db.Decimal(14, 2)
+  /// Número de cuotas mensuales pactadas (máx. 60).
+  numeroCuotas        Int      @map("cvp_numero_cuotas")
+  /// Tasa de interés mensual sobre saldo insoluto (1.00 por defecto).
+  tasaInteresMensual  Decimal  @default(1.00) @map("cvp_tasa_interes_mensual") @db.Decimal(5, 2)
+  /// VIGENTE | INCUMPLIDO | RESUELTO | CUMPLIDO
+  estado              String   @default("VIGENTE") @map("cvp_estado")
+  /// Contador de cuotas consecutivas incumplidas; llegar a 2 resuelve el convenio.
+  cuotasIncumplidas   Int      @default(0) @map("cvp_cuotas_incumplidas")
+  /// Indica si el empleador está al día con los aportes corrientes durante
+  /// el convenio. false → causal de resolución automática.
+  aportesCorreientesAlDia Boolean @default(true) @map("cvp_aportes_corrientes_al_dia")
+  observaciones       String?  @map("cvp_observaciones")
+  usuarioId           Int?     @map("cvp_usuario_id")
+  creadoEn            DateTime @default(now()) @map("cvp_creado_en")
+  actualizadoEn       DateTime @updatedAt @map("cvp_actualizado_en")
+
+  empresa Empresa        @relation(fields: [empresaId], references: [id])
+  cuotas  CuotaConvenio[]
+
+  @@index([empresaId, estado])
+  @@map("convenios_pago")
+}
+
+/// Cuota individual de un ConvenioPago.
+model CuotaConvenio {
+  id               Int      @id @default(autoincrement()) @map("cuc_id")
+  convenioId       Int      @map("cuc_convenio_id")
+  numeroCuota      Int      @map("cuc_numero_cuota")
+  fechaVencimiento DateTime @map("cuc_fecha_vencimiento") @db.Date
+  /// Saldo insoluto al inicio de esta cuota.
+  saldoInicialCuota Decimal @map("cuc_saldo_inicial_cuota") @db.Decimal(14, 2)
+  /// Interés del 1 % sobre el saldo insoluto inicial de la cuota.
+  interesCuota     Decimal  @map("cuc_interes_cuota") @db.Decimal(14, 2)
+  /// Capital amortizado en esta cuota.
+  capitalCuota     Decimal  @map("cuc_capital_cuota") @db.Decimal(14, 2)
+  /// Total de la cuota: capitalCuota + interesCuota.
+  totalCuota       Decimal  @map("cuc_total_cuota") @db.Decimal(14, 2)
+  /// PENDIENTE | PAGADA | VENCIDA | CONDONADA
+  estado           String   @default("PENDIENTE") @map("cuc_estado")
+  fechaPago        DateTime? @map("cuc_fecha_pago") @db.Date
+  montoPagado      Decimal?  @map("cuc_monto_pagado") @db.Decimal(14, 2)
+  observaciones    String?   @map("cuc_observaciones")
+
+  convenio ConvenioPago @relation(fields: [convenioId], references: [id], onDelete: Cascade)
+
+  @@unique([convenioId, numeroCuota])
+  @@index([convenioId, estado])
+  @@map("cuotas_convenio")
+}
+
+/// Bandera de bloqueo por mora: restringe la emisión de fichas médicas en
+/// Admisiones a los asegurados de empresas en mora (solo se permiten
+/// emergencias mientras el bloqueo está activo).
+/// Se activa automáticamente cuando una empresa entra en estado EN_MORA en
+/// la MatrizControlAportes y se desactiva al regularizar la deuda.
+model BloqueoMora {
+  id                 Int      @id @default(autoincrement()) @map("blm_id")
+  empresaId          Int      @map("blm_empresa_id")
+  /// Fecha desde la que rige el bloqueo.
+  fechaInicio        DateTime @map("blm_fecha_inicio") @db.Date
+  /// Fecha en que se levantó el bloqueo (NULL si sigue activo).
+  fechaFin           DateTime? @map("blm_fecha_fin") @db.Date
+  /// ACTIVO | LEVANTADO
+  estado             String   @default("ACTIVO") @map("blm_estado")
+  /// Solo se permiten atenciones de emergencia mientras el bloqueo está activo.
+  soloEmergencias    Boolean  @default(true) @map("blm_solo_emergencias")
+  /// Motivo del bloqueo (texto libre o código de período adeudado).
+  motivoBloqueo      String?  @map("blm_motivo_bloqueo")
+  /// Motivo del levantamiento.
+  motivoLevantamiento String? @map("blm_motivo_levantamiento")
+  usuarioActivaId    Int?     @map("blm_usuario_activa_id")
+  usuarioLevantaId   Int?     @map("blm_usuario_levanta_id")
+  creadoEn           DateTime @default(now()) @map("blm_creado_en")
+  actualizadoEn      DateTime @updatedAt @map("blm_actualizado_en")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, estado])
+  @@map("bloqueos_mora")
 }

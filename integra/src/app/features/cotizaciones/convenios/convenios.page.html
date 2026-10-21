@@ -1,0 +1,216 @@
+<ion-content class="ion-padding page-container">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Convenios de Pago y Cobranza Coactiva</h1>
+      <p class="page-subtitulo">
+        Reprogramación de adeudos en cuotas (30% inicial, máx. 60 meses), condición resolutoria y títulos coactivos.
+      </p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button *ngIf="vista === 'listado'" color="primary" (click)="vista = 'nuevo-convenio'">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Suscribir Convenio de Pago
+      </ion-button>
+      <ion-button *ngIf="vista !== 'listado'" fill="outline" (click)="vista = 'listado'">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+        Volver a Convenios
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- VISTA 1: LISTADO DE CONVENIOS Y ACCIONES  -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'listado'">
+    <!-- Reglas del Convenio -->
+    <div class="normativa-card glass">
+      <div class="normativa-icon">
+        <ion-icon name="document-text-outline"></ion-icon>
+      </div>
+      <div class="normativa-text">
+        <div class="normativa-title">Parámetros Regulatorios de Convenios (ASUSS / CSC)</div>
+        <p>
+          • <strong>Cuota Inicial Mínima:</strong> 30% del saldo deudor total liquidado.
+          <br />• <strong>Plazo Máximo:</strong> Hasta 60 cuotas mensuales (5 años) con interés del 1% mensual sobre saldo insoluto.
+          <br />• <strong>Condición Resolutoria:</strong> El incumplimiento de <strong>2 cuotas consecutivas</strong> o la caída en mora de aportes corrientes anula el convenio y reactiva el <strong>bloqueo preventivo y la demanda coactiva</strong>.
+        </p>
+      </div>
+    </div>
+
+    <!-- Tabla de Convenios Vigentes -->
+    <div class="content-card glass">
+      <div class="card-header-row">
+        <div>
+          <h2 class="card-titulo">Convenios de Pago Suscritos</h2>
+          <p class="card-subtitulo">Empresas en plan de facilidades de pago</p>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>N° Convenio</th>
+              <th>Fecha Suscripción</th>
+              <th>Monto Total Deuda</th>
+              <th>Cuota Inicial (30%)</th>
+              <th>Saldo Insoluto</th>
+              <th>Plazo Cuotas</th>
+              <th>Tasa Mensual</th>
+              <th>Estado</th>
+              <th>Aportes Corrientes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of conveniosRegistrados">
+              <td><strong>{{ c.cvp_numero_convenio }}</strong></td>
+              <td>{{ c.cvp_fecha_suscripcion | date:'dd/MM/yyyy' }}</td>
+              <td class="monto-cell">Bs {{ c.cvp_monto_total | number:'1.2-2' }}</td>
+              <td>Bs {{ c.cvp_cuota_inicial | number:'1.2-2' }}</td>
+              <td>Bs {{ c.cvp_saldo_insoluto | number:'1.2-2' }}</td>
+              <td>{{ c.cvp_numero_cuotas }} meses</td>
+              <td>{{ c.cvp_tasa_interes_mensual }}%</td>
+              <td>
+                <span class="status-pill vigente">{{ c.cvp_estado }}</span>
+              </td>
+              <td>
+                <span class="badge-al-dia">
+                  <ion-icon name="checkmark-circle"></ion-icon> Al Día
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ========================================== -->
+  <!-- VISTA 2: NUEVO CONVENIO                   -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'nuevo-convenio'">
+    <div class="content-card glass">
+      <h2 class="card-titulo">Suscripción de Convenio de Pago en Cuotas</h2>
+      <p class="card-subtitulo">
+        Define los términos financieros de amortización para regularizar la mora patronal.
+      </p>
+
+      <div class="form-convenio-grid">
+        <div class="input-group">
+          <label class="input-label">Empresa Deudora:</label>
+          <select [(ngModel)]="empresaSeleccionada" class="custom-select">
+            <option *ngFor="let emp of empresas" [ngValue]="emp">
+              {{ emp.mpr_razon_social }} (NIT: {{ emp.mpr_nit }})
+            </option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Monto Total Liquidado de Mora (Bs):</label>
+          <input
+            type="number"
+            [(ngModel)]="montoTotal"
+            (ngModelChange)="recalcularInicial()"
+            class="custom-input highlight"
+            min="100" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Cuota Inicial (Mínimo 30%):</label>
+          <input
+            type="number"
+            [(ngModel)]="cuotaInicial"
+            (ngModelChange)="recalcularCuotas()"
+            class="custom-input"
+            [min]="montoTotal * 0.3" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Número de Cuotas Mensuales (Máx. 60):</label>
+          <input
+            type="number"
+            [(ngModel)]="numeroCuotas"
+            (ngModelChange)="recalcularCuotas()"
+            class="custom-input"
+            min="1"
+            max="60" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Tasa de Interés Mensual (%):</label>
+          <input
+            type="number"
+            [(ngModel)]="tasaInteresMensual"
+            (ngModelChange)="recalcularCuotas()"
+            class="custom-input"
+            step="0.1" />
+        </div>
+
+        <div class="input-group full-width">
+          <label class="input-label">Observaciones y Términos:</label>
+          <input
+            type="text"
+            [(ngModel)]="observaciones"
+            class="custom-input"
+            placeholder="Ej: Levantamiento condicional de bloqueo preventivo sujeto a pago de cuota inicial." />
+        </div>
+      </div>
+
+      <!-- Cuadro Resumen de Amortización -->
+      <div class="resumen-financiero-box glass">
+        <div class="rf-item">
+          <span class="lbl">Saldo Insoluto a Financiar:</span>
+          <span class="val">Bs {{ saldoInsoluto | number:'1.2-2' }}</span>
+        </div>
+        <div class="rf-item">
+          <span class="lbl">Cuota Mensual Estimada:</span>
+          <span class="val highlight">Bs {{ valorCuotaMensual | number:'1.2-2' }}</span>
+        </div>
+        <div class="rf-item">
+          <span class="lbl">Plazo Total:</span>
+          <span class="val">{{ numeroCuotas }} meses</span>
+        </div>
+      </div>
+
+      <!-- Tabla del Cronograma de Cuotas -->
+      <h3 class="subseccion-titulo">Cronograma Proyectado de Cuotas</h3>
+      <div class="table-responsive">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>Cuota N°</th>
+              <th>Saldo Inicial</th>
+              <th>Amortización Capital</th>
+              <th>Interés Mensual (1%)</th>
+              <th>Total Cuota</th>
+              <th>Saldo Final</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of cuotasSimuladas">
+              <td><strong>Cuota {{ c.numero }}</strong></td>
+              <td>Bs {{ c.saldoInicial | number:'1.2-2' }}</td>
+              <td>Bs {{ c.capital | number:'1.2-2' }}</td>
+              <td>Bs {{ c.interes | number:'1.2-2' }}</td>
+              <td class="monto-cell">Bs {{ c.totalCuota | number:'1.2-2' }}</td>
+              <td>Bs {{ c.saldoFinal | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="btn-guardar-row">
+        <ion-button fill="outline" color="medium" (click)="vista = 'listado'">
+          Cancelar
+        </ion-button>
+        <ion-button color="success" [disabled]="guardando" (click)="guardarConvenio()">
+          <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
+          <span *ngIf="!guardando">Suscribir Convenio y Registrar Cuotas</span>
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

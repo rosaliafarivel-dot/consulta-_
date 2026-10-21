@@ -38,8 +38,11 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
   ngOnInit(): void {
     this.urlActual.set(this.router.url);
     this.router.events
-      .pipe(filter(e => e instanceof NavigationEnd), takeUntil(this.destruir$))
-      .subscribe(e => this.urlActual.set((e as NavigationEnd).urlAfterRedirects));
+      .pipe(
+        filter((e: unknown): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntil(this.destruir$)
+      )
+      .subscribe((e: NavigationEnd) => this.urlActual.set(e.urlAfterRedirects));
   }
 
   ngOnChanges(cambios: SimpleChanges): void {
@@ -77,6 +80,6 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     }
     this.moduloService.obtenerMenusDeModulo(this.moduloId)
       .pipe(takeUntil(this.destruir$))
-      .subscribe(menus => this.secciones.set(menus));
+      .subscribe((menus: ItemMenu[]) => this.secciones.set(menus));
   }
 }

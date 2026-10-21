@@ -1,0 +1,195 @@
+.page-container {
+  --background: var(--ion-background-color, #f4f6f9);
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+
+  .page-titulo {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 0 0 4px 0;
+    color: var(--ion-color-dark, #1e293b);
+  }
+
+  .page-subtitulo {
+    font-size: 14px;
+    color: var(--ion-color-medium, #64748b);
+    margin: 0;
+  }
+}
+
+.normativa-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 5px solid #2563eb;
+  margin-bottom: 24px;
+
+  .normativa-icon ion-icon {
+    font-size: 32px;
+    color: #2563eb;
+  }
+
+  .normativa-text {
+    .normativa-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin-bottom: 4px;
+    }
+    p {
+      font-size: 13px;
+      color: #1e40af;
+      line-height: 1.5;
+      margin: 0;
+    }
+  }
+}
+
+.content-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 24px;
+  margin-bottom: 24px;
+
+  .card-header-row {
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #f1f5f9;
+
+    .card-titulo { font-size: 18px; font-weight: 600; color: #1e293b; margin: 0 0 4px 0; }
+    .card-subtitulo { font-size: 13px; color: #64748b; margin: 0; }
+  }
+}
+
+.table-responsive {
+  overflow-x: auto;
+}
+
+.custom-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+
+  th {
+    background: #f8fafc;
+    padding: 12px 14px;
+    font-weight: 600;
+    color: #475569;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: middle;
+  }
+
+  .monto-cell {
+    font-weight: 600;
+    color: #0288d1;
+  }
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+
+  &.vigente { background: #dcfce7; color: #15803d; }
+}
+
+.badge-al-dia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #16a34a;
+
+  ion-icon { font-size: 16px; }
+}
+
+.form-convenio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+
+  .full-width { grid-column: 1 / -1; }
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  .input-label { font-size: 13px; font-weight: 600; color: #475569; }
+
+  .custom-input,
+  .custom-select {
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #ffffff;
+
+    &.highlight { font-weight: 700; color: #0288d1; }
+  }
+}
+
+.resumen-financiero-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  margin-bottom: 24px;
+
+  .rf-item {
+    display: flex;
+    flex-direction: column;
+
+    .lbl { font-size: 11px; text-transform: uppercase; color: #0369a1; font-weight: 600; }
+    .val {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+
+      &.highlight { color: #0288d1; font-size: 22px; }
+    }
+  }
+}
+
+.subseccion-titulo {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 20px 0 12px 0;
+}
+
+.btn-guardar-row {
+  margin-top: 24px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

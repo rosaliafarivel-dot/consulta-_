@@ -52,7 +52,7 @@ export class NavRailComponent implements OnInit, OnDestroy {
     if (rolId != null) {
       this.moduloService.obtenerModulosPorRol(rolId)
         .pipe(takeUntil(this.destruir$))
-        .subscribe(mods => {
+        .subscribe((mods: Modulo[]) => {
           this.modulos.set(mods);
           const grupos = agruparModulos(mods);
           this.grupos.set(grupos);
@@ -62,8 +62,11 @@ export class NavRailComponent implements OnInit, OnDestroy {
 
     this.urlActual.set(this.router.url);
     this.router.events
-      .pipe(filter(e => e instanceof NavigationEnd), takeUntil(this.destruir$))
-      .subscribe(e => this.urlActual.set((e as NavigationEnd).urlAfterRedirects));
+      .pipe(
+        filter((e: unknown): e is NavigationEnd => e instanceof NavigationEnd),
+        takeUntil(this.destruir$)
+      )
+      .subscribe((e: NavigationEnd) => this.urlActual.set(e.urlAfterRedirects));
   }
 
   ngOnDestroy(): void {

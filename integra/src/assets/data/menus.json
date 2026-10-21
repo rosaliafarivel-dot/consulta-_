@@ -839,6 +839,36 @@
       "mns_padre_id": null,
       "mns_orden": 2,
       "mns_activo": true
+    },
+    {
+      "mns_id": 2301,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Gestión de Planillas",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/cotizaciones/planillas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2302,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Matriz de Mora y Aportes",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/cotizaciones/matriz",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2303,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Convenios y Cobranza",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/cotizaciones/convenios",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
     }
   ]
 }

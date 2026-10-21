@@ -37,7 +37,8 @@ const routes: Routes = [
       { path: 'configurar', loadChildren: () => import('./features/configurar/configurar.module').then(m => m.ConfigurarModule) },
       { path: 'vacunacion', loadChildren: () => import('./features/vacunacion/vacunacion.module').then(m => m.VacunacionModule) },
       { path: 'banco-sangre', loadChildren: () => import('./features/banco-sangre/banco-sangre.module').then(m => m.BancoSangreModule) },
-      { path: 'epidemiologia', loadChildren: () => import('./features/epidemiologia/epidemiologia.module').then(m => m.EpidemiologiaModule) }
+      { path: 'epidemiologia', loadChildren: () => import('./features/epidemiologia/epidemiologia.module').then(m => m.EpidemiologiaModule) },
+      { path: 'cotizaciones', loadChildren: () => import('./features/cotizaciones/cotizaciones.module').then(m => m.CotizacionesModule) }
     ]
   },
   { path: '**', redirectTo: 'login' }

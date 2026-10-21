@@ -1,0 +1,515 @@
+<ion-content class="ion-padding page-container">
+
+  <!-- Header principal -->
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Gestión de Planillas y Cotizaciones</h1>
+      <p class="page-subtitulo">
+        Cálculo del 10% patronal, verificación obligatoria contra Salario Mínimo Nacional (3.300 Bs) y control de aportes.
+      </p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button *ngIf="vista === 'listado'" fill="outline" color="primary" (click)="vista = 'simulador'">
+        <ion-icon slot="start" name="calculator-outline"></ion-icon>
+        Simulador SMN
+      </ion-button>
+      <ion-button *ngIf="vista === 'listado'" color="primary" (click)="abrirNuevaPlanilla()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nueva Planilla
+      </ion-button>
+      <ion-button *ngIf="vista !== 'listado'" fill="outline" (click)="vista = 'listado'">
+        <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+        Volver al Listado
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- Barra de selección de Empresa Empleadora -->
+  <div class="empresa-selector-card glass">
+    <div class="selector-info">
+      <ion-icon name="business-outline" class="selector-icon"></ion-icon>
+      <div>
+        <div class="selector-label">Empresa Empleadora Activa:</div>
+        <div class="selector-nombre">
+          <strong *ngIf="empresaSeleccionada">{{ empresaSeleccionada.mpr_razon_social }}</strong>
+          <span *ngIf="empresaSeleccionada" class="nit-tag">NIT: {{ empresaSeleccionada.mpr_nit }}</span>
+          <span *ngIf="!empresaSeleccionada">Selecciona una empresa...</span>
+        </div>
+      </div>
+    </div>
+    <div class="selector-action">
+      <ion-select
+        interface="popover"
+        [value]="empresaSeleccionada?.mpr_id"
+        (ionChange)="seleccionarEmpresa($event.detail.value)"
+        placeholder="Cambiar Empresa">
+        <ion-select-option *ngFor="let emp of empresas" [value]="emp">
+          {{ emp.mpr_razon_social }} (NIT: {{ emp.mpr_nit }})
+        </ion-select-option>
+      </ion-select>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- VISTA 1: LISTADO DE PLANILLAS             -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'listado'">
+    <!-- Fila de Estadísticas -->
+    <div class="stats-grid">
+      <div class="stat-card glass">
+        <div class="stat-icon-wrapper blue">
+          <ion-icon name="cash-outline"></ion-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Salario Mínimo Nacional (SMN)</div>
+          <div class="stat-value">Bs 3.300,00</div>
+          <div class="stat-sub">Base legal obligatoria ASUSS</div>
+        </div>
+      </div>
+
+      <div class="stat-card glass">
+        <div class="stat-icon-wrapper teal">
+          <ion-icon name="receipt-outline"></ion-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Planillas Declaradas</div>
+          <div class="stat-value">{{ planillas.length }}</div>
+          <div class="stat-sub">{{ empresaSeleccionada?.mpr_razon_social || 'Empresa' }}</div>
+        </div>
+      </div>
+
+      <div class="stat-card glass">
+        <div class="stat-icon-wrapper green">
+          <ion-icon name="checkmark-done-circle-outline"></ion-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Tasa Aporte Activo</div>
+          <div class="stat-value">10,00 %</div>
+          <div class="stat-sub">Patronal obligatorio Ley 065</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de Planillas de la Empresa -->
+    <div class="content-card glass">
+      <div class="card-header-row">
+        <div>
+          <h2 class="card-titulo">Historial de Planillas Salariales</h2>
+          <p class="card-subtitulo">Planillas mensuales presentadas y registradas para esta empresa</p>
+        </div>
+        <ion-button size="small" fill="clear" (click)="cargarPlanillas()">
+          <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <div *ngIf="cargandoPlanillas" class="cargando-box">
+        <ion-spinner name="crescent"></ion-spinner>
+        <p>Cargando planillas salariales...</p>
+      </div>
+
+      <div *ngIf="!cargandoPlanillas && planillas.length === 0" class="empty-box">
+        <ion-icon name="document-text-outline" class="empty-icon"></ion-icon>
+        <h3>No hay planillas registradas</h3>
+        <p>Esta empresa aún no ha presentado planillas de salarios en el sistema.</p>
+        <ion-button size="small" (click)="abrirNuevaPlanilla()">
+          Declarar Primera Planilla
+        </ion-button>
+      </div>
+
+      <div class="table-responsive" *ngIf="!cargandoPlanillas && planillas.length > 0">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Periodo</th>
+              <th>Tipo de Planilla</th>
+              <th>Trabajadores</th>
+              <th>Total Aporte Patronal</th>
+              <th>Presentación</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let p of planillas">
+              <td><strong>#{{ p.pls_id }}</strong></td>
+              <td>{{ nombreMes(p.pls_periodo_mes) }} / {{ p.pls_periodo_gestion }}</td>
+              <td>
+                <span class="tipo-badge" [ngClass]="p.pls_tipo_planilla.toLowerCase()">
+                  {{ p.pls_tipo_planilla === 'ACTIVO_10' ? 'Sector Activo (10%)' : (p.pls_tipo_planilla === 'PASIVO_3' ? 'Sector Pasivo (3%)' : 'Diferencia SMN') }}
+                </span>
+              </td>
+              <td>{{ p.pls_numero_empleados }} dependientes</td>
+              <td class="monto-cell">Bs {{ p.pls_total_aporte | number:'1.2-2' }}</td>
+              <td>{{ p.pls_fecha_presentacion | date:'dd/MM/yyyy' }}</td>
+              <td>
+                <span class="status-pill" [ngClass]="p.pls_estado.toLowerCase()">
+                  {{ p.pls_estado }}
+                </span>
+                <span *ngIf="p.sancion" class="sancion-pill" title="Presentación tardía">
+                  Multa: Bs {{ p.sancion.spl_monto_multa | number:'1.2-2' }}
+                </span>
+              </td>
+              <td>
+                <ion-button size="small" fill="outline" (click)="verDetallePlanilla(p)">
+                  <ion-icon slot="start" name="eye-outline"></ion-icon>
+                  Ver Detalle
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ========================================== -->
+  <!-- VISTA 2: FORMULARIO DE NUEVA PLANILLA     -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'nueva-planilla'">
+    <div class="content-card glass">
+      <div class="card-header-row">
+        <div>
+          <h2 class="card-titulo">Registro de Planilla de Salarios</h2>
+          <p class="card-subtitulo">
+            Empresa: <strong>{{ empresaSeleccionada?.mpr_razon_social }}</strong> · Periodo devengado
+          </p>
+        </div>
+      </div>
+
+      <!-- Cabecera de la Planilla -->
+      <div class="form-grid-header">
+        <div class="input-group">
+          <label class="input-label">Gestión (Año):</label>
+          <input type="number" [(ngModel)]="periodoGestion" class="custom-input" min="2020" max="2035" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Mes Devengado:</label>
+          <select [(ngModel)]="periodoMes" class="custom-select">
+            <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Tipo de Planilla:</label>
+          <select [(ngModel)]="tipoPlanilla" class="custom-select" (change)="lineas.forEach(recalcularLinea)">
+            <option value="ACTIVO_10">Sector Activo (10% Patronal)</option>
+            <option value="PASIVO_3">Sector Pasivo / Rentistas (3%)</option>
+            <option value="DIFERENCIA_SMN">Planilla por Diferencia SMN</option>
+          </select>
+        </div>
+
+        <div class="input-group full-width">
+          <label class="input-label">Observaciones o Justificación:</label>
+          <input type="text" [(ngModel)]="observaciones" class="custom-input" placeholder="Ej: Planilla mensual regular declarada según libro de sueldos" />
+        </div>
+      </div>
+
+      <!-- Sección de Alerta Normativa SMN -->
+      <div class="alert-box-info">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <div>
+          <strong>Regla de Salario Mínimo Nacional (3.300 Bs):</strong>
+          Si el Total Ganado de un trabajador es menor a 3.300 Bs (ej. contratos a tiempo parcial), el sistema activa automáticamente el cálculo de la <em>Planilla por Diferencia</em> sobre el saldo <code>(3.300 - Total Ganado)</code>.
+        </div>
+      </div>
+
+      <!-- Agregar Trabajador a la Planilla -->
+      <div class="agregar-box glass">
+        <h3 class="subseccion-titulo">Añadir Trabajador / Cotizante</h3>
+        <div class="trabajador-inputs-grid">
+          <div class="input-group">
+            <label class="input-label">C.I. Trabajador:</label>
+            <input type="text" [(ngModel)]="tempTrabajador.ciTrabajador" placeholder="Ej: 5493210 LP" class="custom-input" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Nombres y Apellidos:</label>
+            <input type="text" [(ngModel)]="tempTrabajador.nombreTrabajador" placeholder="Ej: Carlos Mamani Quispe" class="custom-input" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Cargo:</label>
+            <input type="text" [(ngModel)]="tempTrabajador.cargo" placeholder="Ej: Técnico de Mantenimiento" class="custom-input" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Haber Básico (Bs):</label>
+            <input type="number" [(ngModel)]="tempTrabajador.haberBasico" class="custom-input" min="0" step="10" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Total Ganado (Bs):</label>
+            <input
+              type="number"
+              [(ngModel)]="tempTrabajador.totalGanado"
+              (ngModelChange)="cambioTotalGanadoTemp()"
+              class="custom-input highlight"
+              min="0"
+              step="10" />
+          </div>
+
+          <!-- Indicador de cálculo en vivo -->
+          <div class="calculo-live-card" [class.diferencia]="tempTrabajador.esDiferenciaSMN">
+            <div class="live-label">
+              <span *ngIf="tempTrabajador.esDiferenciaSMN" class="badge-dif">Diferencia SMN (< 3.300 Bs)</span>
+              <span *ngIf="!tempTrabajador.esDiferenciaSMN" class="badge-norm">Cotización Regular (>= SMN)</span>
+            </div>
+            <div class="live-valores">
+              <span>Base: <strong>Bs {{ tempTrabajador.baseCalculo | number:'1.2-2' }}</strong></span>
+              <span>Aporte {{ tempTrabajador.porcentaje }}%: <strong class="monto-live">Bs {{ tempTrabajador.montoAporte | number:'1.2-2' }}</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="agregar-btn-row">
+          <ion-button size="small" color="success" (click)="agregarTrabajador()">
+            <ion-icon slot="start" name="person-add-outline"></ion-icon>
+            Agregar Trabajador a Planilla
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- Tabla de Trabajadores en la Planilla -->
+      <h3 class="subseccion-titulo">Nómina Declarada ({{ lineas.length }} trabajadores)</h3>
+
+      <div *ngIf="lineas.length === 0" class="empty-mini">
+        <p>Aún no has agregado trabajadores a esta planilla.</p>
+      </div>
+
+      <div class="table-responsive" *ngIf="lineas.length > 0">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>C.I.</th>
+              <th>Trabajador</th>
+              <th>Cargo</th>
+              <th>Total Ganado</th>
+              <th>Base Cálculo</th>
+              <th>% Aporte</th>
+              <th>Aporte Patronal</th>
+              <th>Tipo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let l of lineas; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ l.ciTrabajador || '-' }}</strong></td>
+              <td>{{ l.nombreTrabajador }}</td>
+              <td>{{ l.cargo || '-' }}</td>
+              <td>Bs {{ l.totalGanado | number:'1.2-2' }}</td>
+              <td>Bs {{ l.baseCalculo | number:'1.2-2' }}</td>
+              <td>{{ l.porcentaje }}%</td>
+              <td class="monto-cell">Bs {{ l.montoAporte | number:'1.2-2' }}</td>
+              <td>
+                <span *ngIf="l.esDiferenciaSMN" class="badge-dif-mini">Diferencia SMN</span>
+                <span *ngIf="!l.esDiferenciaSMN" class="badge-norm-mini">Regular</span>
+              </td>
+              <td>
+                <ion-button fill="clear" color="danger" size="small" (click)="eliminarLinea(i)">
+                  <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Resumen de Totales y Botones de Acción -->
+      <div class="totales-footer glass">
+        <div class="totales-resumen">
+          <div class="total-item">
+            <span class="label">Trabajadores:</span>
+            <span class="val">{{ lineas.length }}</span>
+          </div>
+          <div class="total-item">
+            <span class="label">Con Diferencia SMN:</span>
+            <span class="val warning">{{ totalConDiferenciaSMN }}</span>
+          </div>
+          <div class="total-item">
+            <span class="label">Total Ganado Nómina:</span>
+            <span class="val">Bs {{ totalSumaGanado | number:'1.2-2' }}</span>
+          </div>
+          <div class="total-item grand-total">
+            <span class="label">TOTAL APORTE PATRONAL:</span>
+            <span class="val">Bs {{ totalSumaAporte | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <ion-button fill="outline" color="medium" (click)="cancelarFormulario()">
+            Cancelar
+          </ion-button>
+          <ion-button color="primary" [disabled]="guardando || lineas.length === 0" (click)="guardarPlanilla()">
+            <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
+            <span *ngIf="!guardando">Declarar y Registrar Planilla</span>
+          </ion-button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ========================================== -->
+  <!-- VISTA 3: DETALLE DE PLANILLA REGISTRADA   -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'detalle-planilla' && planillaSeleccionada">
+    <div class="content-card glass">
+      <div class="card-header-row">
+        <div>
+          <h2 class="card-titulo">Planilla Salarial #{{ planillaSeleccionada.pls_id }}</h2>
+          <p class="card-subtitulo">
+            Periodo: {{ nombreMes(planillaSeleccionada.pls_periodo_mes) }} / {{ planillaSeleccionada.pls_periodo_gestion }}
+            · Presentada el {{ planillaSeleccionada.pls_fecha_presentacion | date:'dd/MM/yyyy' }}
+          </p>
+        </div>
+        <div class="header-badges">
+          <span class="status-pill" [ngClass]="planillaSeleccionada.pls_estado.toLowerCase()">
+            {{ planillaSeleccionada.pls_estado }}
+          </span>
+          <span class="tipo-badge" [ngClass]="planillaSeleccionada.pls_tipo_planilla.toLowerCase()">
+            {{ planillaSeleccionada.pls_tipo_planilla }}
+          </span>
+        </div>
+      </div>
+
+      <div class="resumen-detalle-grid">
+        <div class="mini-stat">
+          <span class="ms-lbl">Total Aporte</span>
+          <span class="ms-val">Bs {{ planillaSeleccionada.pls_total_aporte | number:'1.2-2' }}</span>
+        </div>
+        <div class="mini-stat">
+          <span class="ms-lbl">Trabajadores</span>
+          <span class="ms-val">{{ planillaSeleccionada.pls_numero_empleados }}</span>
+        </div>
+        <div class="mini-stat" *ngIf="planillaSeleccionada.sancion">
+          <span class="ms-lbl">Multa por Retraso</span>
+          <span class="ms-val danger">Bs {{ planillaSeleccionada.sancion.spl_monto_multa | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <h3 class="subseccion-titulo">Detalle por Trabajador</h3>
+      <div class="table-responsive">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>C.I.</th>
+              <th>Trabajador</th>
+              <th>Total Ganado</th>
+              <th>Haber Básico</th>
+              <th>Base Cálculo</th>
+              <th>% Aporte</th>
+              <th>Monto Aporte</th>
+              <th>Condición SMN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of planillaSeleccionada.detalles; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ d.dap_ci_trabajador || '-' }}</strong></td>
+              <td>{{ d.dap_nombre_trabajador }}</td>
+              <td>Bs {{ d.dap_total_ganado | number:'1.2-2' }}</td>
+              <td>Bs {{ d.dap_haber_basico | number:'1.2-2' }}</td>
+              <td>Bs {{ d.dap_base_calculo | number:'1.2-2' }}</td>
+              <td>{{ d.dap_porcentaje_aporte }}%</td>
+              <td class="monto-cell">Bs {{ d.dap_monto_aporte | number:'1.2-2' }}</td>
+              <td>
+                <span *ngIf="d.dap_es_planilla_diferencia" class="badge-dif-mini">Diferencia SMN</span>
+                <span *ngIf="!d.dap_es_planilla_diferencia" class="badge-norm-mini">Regular</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ========================================== -->
+  <!-- VISTA 4: SIMULADOR DE APORTE SMN          -->
+  <!-- ========================================== -->
+  <ng-container *ngIf="vista === 'simulador'">
+    <div class="content-card glass simulador-card">
+      <h2 class="card-titulo">Simulador Oficial de Aportes y Regla SMN</h2>
+      <p class="card-subtitulo">
+        Prueba cómo el motor de la Caja de Salud de Caminos calcula el aporte patronal y la planilla por diferencia.
+      </p>
+
+      <div class="simulador-grid">
+        <div class="sim-inputs">
+          <div class="input-group">
+            <label class="input-label">Total Ganado Mensual (Bs):</label>
+            <input
+              type="number"
+              [(ngModel)]="simulador.totalGanado"
+              (ngModelChange)="ejecutarSimulacion()"
+              class="custom-input large highlight"
+              min="0"
+              step="50" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Tipo de Cotizante:</label>
+            <select
+              [(ngModel)]="simulador.tipoPlanilla"
+              (change)="ejecutarSimulacion()"
+              class="custom-select">
+              <option value="ACTIVO_10">Sector Activo (10%)</option>
+              <option value="PASIVO_3">Sector Pasivo / Rentistas (3%)</option>
+            </select>
+          </div>
+
+          <div class="quick-examples">
+            <span class="qe-title">Casos de prueba:</span>
+            <ion-button size="small" fill="outline" (click)="simulador.totalGanado = 2500; ejecutarSimulacion()">
+              Menor a SMN (2.500 Bs)
+            </ion-button>
+            <ion-button size="small" fill="outline" (click)="simulador.totalGanado = 3300; ejecutarSimulacion()">
+              Exacto SMN (3.300 Bs)
+            </ion-button>
+            <ion-button size="small" fill="outline" (click)="simulador.totalGanado = 7500; ejecutarSimulacion()">
+              Mayor a SMN (7.500 Bs)
+            </ion-button>
+          </div>
+        </div>
+
+        <div class="sim-resultado glass" *ngIf="simulador.resultado">
+          <div class="resultado-header">
+            <span *ngIf="simulador.resultado.esPlanillaDiferencia" class="badge-dif">
+              APLICA PLANILLA POR DIFERENCIA
+            </span>
+            <span *ngIf="!simulador.resultado.esPlanillaDiferencia" class="badge-norm">
+              COTIZACIÓN REGULAR SOBRE TOTAL GANADO
+            </span>
+          </div>
+
+          <div class="resultado-filas">
+            <div class="res-row">
+              <span>Salario Mínimo Nacional Vigente:</span>
+              <strong>Bs {{ simulador.resultado.smnVigente | number:'1.2-2' }}</strong>
+            </div>
+            <div class="res-row">
+              <span>Total Ganado Declarado:</span>
+              <strong>Bs {{ simulador.totalGanado | number:'1.2-2' }}</strong>
+            </div>
+            <div class="res-row highlight">
+              <span>Base Imponible de Cálculo:</span>
+              <strong>Bs {{ simulador.resultado.baseCalculo | number:'1.2-2' }}</strong>
+            </div>
+            <div class="res-row">
+              <span>Porcentaje Patronal Aplicado:</span>
+              <strong>{{ simulador.resultado.porcentajeAporte }} %</strong>
+            </div>
+            <div class="res-row final">
+              <span>Monto Aporte a Pagar:</span>
+              <strong class="monto-grande">Bs {{ simulador.resultado.montoAporte | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

@@ -330,6 +330,23 @@
       ],
       "mdl_grupo": "Administración",
       "mdl_activo": true
+    },
+    {
+      "mdl_id": 23,
+      "mdl_nombre": "Cotizaciones y Mora",
+      "mdl_descripcion": "Gestión de planillas salariales, cálculo de aportes, matriz de mora y cobranza",
+      "mdl_icono": "calculator-outline",
+      "mdl_ruta": "/cotizaciones",
+      "mdl_orden": 22,
+      "mdl_color": "#0288D1",
+      "mdl_roles": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "mdl_grupo": "Administración",
+      "mdl_activo": true
     }
   ]
 }
