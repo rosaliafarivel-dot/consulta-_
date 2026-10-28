@@ -27,6 +27,14 @@
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
+
+    .btn-portal-siat {
+      --background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+      --color: #ffffff;
+      --box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
   }
 }
 
@@ -578,4 +586,914 @@
     color: #cbd5e1;
     margin-bottom: 8px;
   }
+
+  .empty-btn-group {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
 }
+
+// Atajo de Importación en Nueva Planilla
+.importar-shortcut-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, rgba(2, 136, 209, 0.08) 0%, rgba(13, 148, 136, 0.08) 100%);
+  border: 1px dashed #0288d1;
+
+  .shortcut-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    .shortcut-icon {
+      font-size: 32px;
+      color: #0288d1;
+    }
+
+    strong {
+      color: #0f172a;
+      font-size: 15px;
+    }
+
+    p {
+      margin: 2px 0 0 0;
+      font-size: 13px;
+      color: #475569;
+    }
+  }
+}
+
+// Modal Backdrop & Dialog
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+
+.modal-box {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    border-bottom: 1px solid #e2e8f0;
+
+    .modal-titulo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+
+      .modal-icon {
+        font-size: 28px;
+        color: #0288d1;
+      }
+
+      .modal-titulo {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+        color: #0f172a;
+      }
+
+      .modal-sub {
+        margin: 0;
+        font-size: 12px;
+        color: #64748b;
+      }
+    }
+  }
+
+  .modal-body {
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+
+    .modal-empresa-tag {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #334155;
+
+      ion-icon {
+        font-size: 18px;
+        color: #0288d1;
+      }
+    }
+
+    .modal-periodo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 0;
+    }
+
+    // Dropzone
+    .dropzone-area {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      background: #f8fafc;
+      transition: all 0.2s ease-in-out;
+      cursor: pointer;
+
+      &:hover,
+      &.drag-over {
+        border-color: #0288d1;
+        background: rgba(2, 136, 209, 0.04);
+      }
+
+      &.has-file {
+        border-color: #10b981;
+        background: #f0fdf4;
+        cursor: default;
+      }
+
+      .dropzone-content {
+        .upload-icon-circle {
+          width: 56px;
+          height: 56px;
+          border-radius: 50%;
+          background: #e0f2fe;
+          color: #0288d1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin: 0 auto 12px auto;
+          font-size: 28px;
+        }
+
+        h4 {
+          margin: 0 0 6px 0;
+          font-size: 15px;
+          font-weight: 600;
+          color: #0f172a;
+        }
+
+        p {
+          margin: 0 0 12px 0;
+          font-size: 13px;
+          color: #64748b;
+        }
+
+        .btn-seleccionar {
+          display: inline-block;
+          background: #0288d1;
+          color: #ffffff;
+          padding: 6px 16px;
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 500;
+        }
+      }
+
+      .file-preview-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+
+        .file-info {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          text-align: left;
+
+          .file-icon {
+            font-size: 32px;
+            color: #10b981;
+          }
+
+          .file-name {
+            display: block;
+            color: #0f172a;
+            font-size: 14px;
+          }
+
+          .file-size {
+            font-size: 12px;
+            color: #64748b;
+          }
+        }
+      }
+    }
+
+    .alert-box-info.mini {
+      font-size: 12px;
+      padding: 10px 14px;
+      margin-bottom: 0;
+
+      ion-icon {
+        font-size: 20px;
+      }
+    }
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 16px 24px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    border-radius: 0 0 16px 16px;
+  }
+}
+
+// ─── Pre-liquidación Card & KPIs ────────────────────────────────────
+.preliquidacion-card {
+  border: 2px solid #10b981;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.08);
+
+  .badge-exito-pre {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #dcfce7;
+    color: #15803d;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+
+    ion-icon {
+      font-size: 16px;
+    }
+  }
+
+  .pre-actions-top {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+
+.pre-stats-grid {
+  margin-top: 18px;
+
+  .stat-card.highlight-smn {
+    border: 1px solid #fbcfe8;
+    background: linear-gradient(135deg, #ffffff 0%, #fdf2f8 100%);
+  }
+
+  .stat-card.highlight-total {
+    border: 1px solid #bbf7d0;
+    background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
+  }
+
+  .stat-icon-wrapper.pink {
+    background: #fce7f3;
+    color: #db2777;
+  }
+
+  .danger-text {
+    color: #be185d !important;
+  }
+
+  .success-text {
+    color: #15803d !important;
+  }
+}
+
+.alerta-preliquidada {
+  border-left: 4px solid #db2777;
+  background: #fdf2f8;
+  color: #9d174d;
+}
+
+// ─── Sección Destacada: Importar Planilla OVT ───────────────────────
+.importar-destacado-card {
+  background: #ffffff;
+  border: 2px solid #0288d1;
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 28px;
+  box-shadow: 0 8px 20px rgba(2, 136, 209, 0.08);
+
+  .importar-destacado-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #e2e8f0;
+
+    .destacado-header-left {
+      max-width: 720px;
+
+      .destacado-badge-tag {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        padding: 3px 10px;
+        border-radius: 14px;
+        margin-bottom: 8px;
+      }
+
+      .destacado-titulo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 19px;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 6px 0;
+
+        ion-icon {
+          font-size: 24px;
+          color: #0288d1;
+        }
+      }
+
+      .destacado-sub {
+        font-size: 13px;
+        color: #64748b;
+        margin: 0;
+        line-height: 1.5;
+      }
+    }
+
+    .destacado-header-right {
+      .descargar-plantilla-btn {
+        --border-radius: 8px;
+        font-weight: 600;
+        --color: #0288d1;
+        --border-color: #0288d1;
+      }
+    }
+  }
+
+  .importar-destacado-body {
+    padding-top: 20px;
+
+    .import-periodo-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .dropzone-area {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 30px 20px;
+      text-align: center;
+      background: #f8fafc;
+      transition: all 0.2s ease-in-out;
+      cursor: pointer;
+      margin-bottom: 18px;
+
+      &:hover,
+      &.drag-over {
+        border-color: #0288d1;
+        background: rgba(2, 136, 209, 0.04);
+      }
+
+      &.has-file {
+        border-color: #10b981;
+        background: #f0fdf4;
+        cursor: default;
+      }
+
+      .dropzone-content {
+        .upload-icon-circle {
+          width: 58px;
+          height: 58px;
+          border-radius: 50%;
+          background: #e0f2fe;
+          color: #0288d1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          margin: 0 auto 12px auto;
+          font-size: 28px;
+        }
+
+        h4 {
+          margin: 0 0 6px 0;
+          font-size: 16px;
+          font-weight: 600;
+          color: #0f172a;
+        }
+
+        p {
+          margin: 0 0 14px 0;
+          font-size: 13px;
+          color: #64748b;
+        }
+
+        .btn-seleccionar {
+          display: inline-block;
+          background: #0288d1;
+          color: #ffffff;
+          padding: 8px 20px;
+          border-radius: 8px;
+          font-size: 13px;
+          font-weight: 600;
+          transition: background 0.15s ease;
+
+          &:hover {
+            background: #0277bd;
+          }
+        }
+      }
+
+      .file-preview-card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 14px;
+
+        .file-info {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          text-align: left;
+
+          .file-icon {
+            font-size: 34px;
+            color: #10b981;
+          }
+
+          .file-name {
+            display: block;
+            color: #0f172a;
+            font-size: 14px;
+            font-weight: 600;
+          }
+
+          .file-size {
+            font-size: 12px;
+            color: #64748b;
+          }
+        }
+      }
+    }
+
+    .import-footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+
+      .import-hint-smn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: #475569;
+        max-width: 600px;
+
+        ion-icon {
+          font-size: 18px;
+          color: #0288d1;
+          flex-shrink: 0;
+        }
+      }
+
+      .btn-subir-ovt {
+        --border-radius: 8px;
+        font-weight: 600;
+      }
+    }
+  }
+}
+
+// Separador visual "O REGISTRA LA PLANILLA MANUALMENTE"
+.separador-opcion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0;
+
+  .linea {
+    flex: 1;
+    height: 1px;
+    background: #cbd5e1;
+  }
+
+  .texto {
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+}
+
+// Fila para descargar plantilla en modal
+.modal-plantilla-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f1f5f9;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 14px;
+}
+
+// Estilos específicos para la tabla oficial del Ministerio de Trabajo
+.table-oficial-ovt {
+  th {
+    white-space: nowrap;
+    font-size: 11.5px;
+    letter-spacing: 0.3px;
+    background: #f8fafc;
+  }
+
+  td {
+    font-size: 12.5px;
+    vertical-align: middle;
+  }
+
+  .fila-diferencia {
+    background-color: rgba(245, 158, 11, 0.05);
+  }
+
+  .badge-sexo {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    background: #e2e8f0;
+    color: #334155;
+
+    &.masculino {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    &.femenino {
+      background: #fce7f3;
+      color: #be185d;
+    }
+  }
+
+  .monto-resaltado {
+    color: #1e293b;
+    font-weight: 600;
+  }
+
+  .tag-nivelado {
+    display: block;
+    font-size: 10.5px;
+    color: #d97706;
+    font-weight: 600;
+  }
+}
+
+// ─── Estilos Regla Lic. Yanine: Desglose en Dos Tablas y Liquidación ───
+.stat-card.highlight-general {
+  border: 1px solid #bae6fd;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+}
+
+.tabla-banner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 28px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border-radius: 10px;
+  border-left: 5px solid #0288d1;
+
+  &.extra-diferencia {
+    background: #fdf2f8;
+    border-left-color: #db2777;
+    margin-top: 36px;
+  }
+
+  .tbh-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    .badge-num-tabla {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 15px;
+      flex-shrink: 0;
+
+      &.primary {
+        background: #0288d1;
+        color: #ffffff;
+      }
+
+      &.warning {
+        background: #db2777;
+        color: #ffffff;
+      }
+    }
+
+    .subseccion-titulo {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+
+      &.text-diferencia {
+        color: #9d174d;
+      }
+    }
+
+    .subseccion-sub {
+      margin: 2px 0 0 0;
+      font-size: 12.5px;
+      color: #64748b;
+    }
+  }
+
+  .badge-aviso-art7 {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fce7f3;
+    color: #9d174d;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid #fbcfe8;
+
+    ion-icon {
+      font-size: 16px;
+    }
+  }
+}
+
+.fila-alerta-smn {
+  background-color: rgba(219, 39, 119, 0.04) !important;
+
+  &:hover {
+    background-color: rgba(219, 39, 119, 0.08) !important;
+  }
+}
+
+.badge-alerta-smn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fce7f3;
+  color: #be185d;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid #fbcfe8;
+
+  ion-icon {
+    font-size: 14px;
+  }
+}
+
+.table-diferencia-art7 {
+  border: 1px solid #fbcfe8;
+  border-radius: 8px;
+  overflow: hidden;
+
+  thead tr {
+    background: #fdf2f8 !important;
+
+    th {
+      color: #9d174d !important;
+      font-weight: 700;
+      border-bottom: 2px solid #fbcfe8;
+    }
+  }
+
+  tbody tr {
+    background: #ffffff;
+
+    &:hover {
+      background: #fdf2f8 !important;
+    }
+  }
+
+  .monto-declarado {
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .monto-smn {
+    font-weight: 600;
+    color: #0288d1;
+  }
+
+  .monto-diferencia {
+    font-weight: 700;
+    color: #be185d;
+  }
+
+  .monto-aporte-dif {
+    font-weight: 700;
+    color: #db2777;
+  }
+
+  .monto-total-trabajador {
+    font-weight: 800;
+    color: #15803d;
+  }
+}
+
+// Cuadro Contable Resumen de Liquidación (3 Renglones)
+.cuadro-liquidacion-contable {
+  margin-top: 28px;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 2px solid #93c5fd;
+  border-radius: 14px;
+  padding: 20px 24px;
+  box-shadow: 0 4px 16px rgba(147, 197, 253, 0.15);
+
+  .clc-titulo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1e3a8a;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #cbd5e1;
+    margin-bottom: 14px;
+
+    ion-icon {
+      font-size: 22px;
+      color: #0288d1;
+    }
+  }
+
+  .clc-renglones {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    .clc-renglon {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #334155;
+
+      .clc-concepto {
+        font-weight: 500;
+      }
+
+      .clc-monto {
+        font-size: 15px;
+        font-weight: 700;
+        color: #0288d1;
+      }
+
+      &.alerta {
+        background: #fdf2f8;
+        border: 1px dashed #fbcfe8;
+
+        .clc-concepto {
+          color: #9d174d;
+          font-weight: 600;
+        }
+
+        .clc-monto {
+          color: #be185d;
+          font-weight: 700;
+        }
+      }
+
+      &.consolidado {
+        margin-top: 6px;
+        padding-top: 14px;
+        border-top: 2px solid #3b82f6;
+        background: #f0fdf4;
+        border: 1px solid #86efac;
+
+        .clc-concepto {
+          font-size: 15px;
+          font-weight: 800;
+          color: #14532d;
+          text-transform: uppercase;
+          letter-spacing: 0.4px;
+        }
+
+        .grand-total {
+          font-size: 22px;
+          font-weight: 800;
+          color: #15803d;
+        }
+      }
+    }
+  }
+}
+
+// Sello de Ventanilla Box
+.sello-ventanilla-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+
+  .sello-icon {
+    font-size: 32px;
+    color: #16a34a;
+    flex-shrink: 0;
+  }
+
+  .sello-content {
+    flex: 1;
+
+    .sello-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+
+      .sello-fecha {
+        font-size: 12px;
+        color: #64748b;
+      }
+    }
+
+    .sello-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #14532d;
+      margin-bottom: 2px;
+    }
+
+    .sello-text {
+      font-size: 13px;
+      color: #334155;
+      font-style: italic;
+    }
+  }
+
+  .badge-sello {
+    display: inline-block;
+    background: #dcfce7;
+    color: #15803d;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+}
+

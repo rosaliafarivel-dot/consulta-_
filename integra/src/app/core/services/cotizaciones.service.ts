@@ -56,6 +56,65 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
+  preRecepcionarPlanilla(empresaId: number, datos: any): Observable<PlanillaSalarios> {
+    return this.http
+      .post<{ data: PlanillaSalarios }>(`${this.base}/empresas/${empresaId}/cotizaciones/planillas/pre-recepcion`, datos)
+      .pipe(map(res => res.data));
+  }
+
+  aprobarPlanillaVentanilla(
+    empresaId: number,
+    id: number,
+    datos: { observaciones?: string } = {}
+  ): Observable<PlanillaSalarios> {
+    return this.http
+      .post<{ data: PlanillaSalarios }>(
+        `${this.base}/empresas/${empresaId}/cotizaciones/planillas/${id}/aprobar-ventanilla`,
+        datos
+      )
+      .pipe(map(res => res.data));
+  }
+
+  descargarPlantillaOvt(
+    empresaId: number,
+    gestion?: number,
+    mes?: number
+  ): Observable<Blob> {
+    const params: Record<string, string> = {};
+    if (gestion) params['gestion'] = String(gestion);
+    if (mes) params['mes'] = String(mes);
+
+    return this.http.get(
+      `${this.base}/empresas/${empresaId}/cotizaciones/planillas/plantilla-ovt`,
+      {
+        params,
+        responseType: 'blob'
+      }
+    );
+  }
+
+  importarPlanillaExcel(
+    empresaId: number,
+    gestion: number,
+    mes: number,
+    file: File
+  ): Observable<PlanillaSalarios> {
+    const formData = new FormData();
+    formData.append('archivo', file, file.name);
+    formData.append('file', file, file.name);
+    formData.append('gestion', String(gestion));
+    formData.append('periodoGestion', String(gestion));
+    formData.append('mes', String(mes));
+    formData.append('periodoMes', String(mes));
+
+    return this.http
+      .post<{ data: PlanillaSalarios }>(
+        `${this.base}/empresas/${empresaId}/cotizaciones/planillas/importar`,
+        formData
+      )
+      .pipe(map(res => res.data));
+  }
+
   // ─── Cálculo y Simulación de Aporte SMN ─────────────────────────────
 
   calcularAporte(datos: {
@@ -147,6 +206,64 @@ export class CotizacionesService {
       .post<{ data: unknown }>(`${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/pagar`, {
         montoPagado
       })
+      .pipe(map(res => res.data));
+  }
+
+  // ─── Portal Externo del Empleador ──────────────────────────────────
+
+  autenticarPortal(credenciales: { nit?: string; numeroPatronal?: string; empresaId?: number }): Observable<any> {
+    return this.http
+      .post<{ data: any }>(`${this.base}/portal-empleador/auth`, credenciales)
+      .pipe(map(res => res.data));
+  }
+
+  listarEmpresasDemoPortal(): Observable<any[]> {
+    return this.http
+      .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas-demo`)
+      .pipe(map(res => res.data));
+  }
+
+  descargarPlantillaOvtPortal(empresaId: number, gestion?: number, mes?: number): Observable<Blob> {
+    const params: any = {};
+    if (gestion) params.gestion = gestion.toString();
+    if (mes) params.mes = mes.toString();
+
+    return this.http.get(`${this.base}/portal-empleador/empresas/${empresaId}/plantilla-ovt`, {
+      params,
+      responseType: 'blob'
+    });
+  }
+
+  preDeclararExcelPortal(empresaId: number, gestion: number, mes: number, archivo: File): Observable<any> {
+    const formData = new FormData();
+    formData.append('gestion', gestion.toString());
+    formData.append('mes', mes.toString());
+    formData.append('archivo', archivo, archivo.name);
+
+    return this.http
+      .post<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/pre-declarar-excel`, formData)
+      .pipe(map(res => res.data));
+  }
+
+  autogenerarPlanillaPortal(empresaId: number, gestion?: number, mes?: number): Observable<any> {
+    const params: any = {};
+    if (gestion) params.gestion = gestion.toString();
+    if (mes) params.mes = mes.toString();
+
+    return this.http
+      .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/autogenerar-planilla`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  declararEnLineaPortal(empresaId: number, payload: any): Observable<any> {
+    return this.http
+      .post<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/declarar-en-linea`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  listarMisDeclaracionesPortal(empresaId: number): Observable<any[]> {
+    return this.http
+      .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/mis-declaraciones`)
       .pipe(map(res => res.data));
   }
 }

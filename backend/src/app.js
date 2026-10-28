@@ -19,6 +19,7 @@ const medicamentosRoutes = require('./modules/medicamentos/medicamentos.routes')
 const almacenesRoutes = require('./modules/almacenes/almacenes.routes');
 const empresasRoutes = require('./modules/empresas/empresas.routes');
 const planillasRoutes = require('./modules/planillas/planillas.routes');
+const cotizacionesRoutes = require('./modules/cotizaciones/cotizaciones.routes');
 const bajasRoutes = require('./modules/bajas/bajas.routes');
 const personasRoutes = require('./modules/personas/personas.routes');
 const afiliacionesRoutes = require('./modules/afiliaciones/afiliaciones.routes');
@@ -84,10 +85,13 @@ app.use('/api/enfermeras', enfermerasRoutes);
 app.use('/api/diagnosticos', diagnosticosRoutes);
 app.use('/api/medicamentos', medicamentosRoutes);
 app.use('/api/almacenes', almacenesRoutes);
-// Las planillas de una empresa cuelgan de ella; el router anidado va primero
-// para que /api/empresas/:empresaId/planillas no lo capture el de empresas.
+// Las planillas y cotizaciones de una empresa cuelgan de ella; el router anidado va primero
+// para que /api/empresas/:empresaId/... no lo capture el de empresas.
+app.use('/api/empresas/:empresaId/cotizaciones', cotizacionesRoutes.porEmpresa);
 app.use('/api/empresas/:empresaId/planillas', planillasRoutes.porEmpresa);
 app.use('/api/empresas', empresasRoutes);
+app.use('/api/cotizaciones', cotizacionesRoutes.general);
+app.use('/api/portal-empleador', cotizacionesRoutes.portalEmpleador);
 app.use('/api/planillas', planillasRoutes.porId);
 app.use('/api/personas', personasRoutes);
 app.use('/api/afiliaciones', afiliacionesRoutes);

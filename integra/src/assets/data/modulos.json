@@ -17,12 +17,29 @@
       "mdl_activo": true
     },
     {
+      "mdl_id": 23,
+      "mdl_nombre": "Cotizaciones y Mora",
+      "mdl_descripcion": "Gestión de planillas salariales, cálculo de aportes, matriz de mora y cobranza",
+      "mdl_icono": "calculator-outline",
+      "mdl_ruta": "/cotizaciones",
+      "mdl_orden": 2,
+      "mdl_color": "#0288D1",
+      "mdl_roles": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "mdl_grupo": "EMR",
+      "mdl_activo": true
+    },
+    {
       "mdl_id": 3,
       "mdl_nombre": "Reserva de Fichas",
       "mdl_descripcion": "Programación y reserva de citas médicas",
       "mdl_icono": "calendar-outline",
       "mdl_ruta": "/reserva-fichas",
-      "mdl_orden": 2,
+      "mdl_orden": 3,
       "mdl_color": "#FF9800",
       "mdl_roles": [
         1,
@@ -38,7 +55,7 @@
       "mdl_descripcion": "Atención ambulatoria y consulta médica",
       "mdl_icono": "medical-outline",
       "mdl_ruta": "/consulta-externa",
-      "mdl_orden": 3,
+      "mdl_orden": 4,
       "mdl_color": "#9C27B0",
       "mdl_roles": [
         1,
@@ -54,7 +71,7 @@
       "mdl_descripcion": "Historia clínica electrónica integral",
       "mdl_icono": "document-text-outline",
       "mdl_ruta": "/historia-clinica",
-      "mdl_orden": 4,
+      "mdl_orden": 5,
       "mdl_color": "#009688",
       "mdl_roles": [
         1,
@@ -72,7 +89,7 @@
       "mdl_descripcion": "Hospitalización, camas y evolución clínica",
       "mdl_icono": "bed-outline",
       "mdl_ruta": "/internacion",
-      "mdl_orden": 5,
+      "mdl_orden": 6,
       "mdl_color": "#795548",
       "mdl_roles": [
         1,
@@ -88,7 +105,7 @@
       "mdl_descripcion": "Triaje y atención de urgencias",
       "mdl_icono": "alert-circle-outline",
       "mdl_ruta": "/emergencias",
-      "mdl_orden": 6,
+      "mdl_orden": 7,
       "mdl_color": "#F44336",
       "mdl_roles": [
         1,
@@ -104,7 +121,7 @@
       "mdl_descripcion": "Flota de ambulancias, personal y programación semanal de turnos",
       "mdl_icono": "car-outline",
       "mdl_ruta": "/ambulancias",
-      "mdl_orden": 7,
+      "mdl_orden": 8,
       "mdl_color": "#C62828",
       "mdl_roles": [
         1,
@@ -120,7 +137,7 @@
       "mdl_descripcion": "Programación y gestión quirúrgica",
       "mdl_icono": "cut-outline",
       "mdl_ruta": "/quirurgico",
-      "mdl_orden": 8,
+      "mdl_orden": 9,
       "mdl_color": "#FF5722",
       "mdl_roles": [
         1,
@@ -136,7 +153,7 @@
       "mdl_descripcion": "Unidad de Terapia Intensiva",
       "mdl_icono": "pulse-outline",
       "mdl_ruta": "/uti",
-      "mdl_orden": 9,
+      "mdl_orden": 10,
       "mdl_color": "#673AB7",
       "mdl_roles": [
         1,
@@ -152,7 +169,7 @@
       "mdl_descripcion": "Casos sociales de pacientes: valoración, seguimiento y derivación a redes de apoyo",
       "mdl_icono": "people-circle-outline",
       "mdl_ruta": "/trabajo-social",
-      "mdl_orden": 10,
+      "mdl_orden": 11,
       "mdl_color": "#5E35B1",
       "mdl_roles": [
         1,
@@ -168,7 +185,7 @@
       "mdl_descripcion": "Esquema de vacunación: catálogo de vacunas y registro de aplicaciones",
       "mdl_icono": "eyedrop-outline",
       "mdl_ruta": "/vacunacion",
-      "mdl_orden": 11,
+      "mdl_orden": 12,
       "mdl_color": "#43A047",
       "mdl_roles": [
         1,
@@ -184,7 +201,7 @@
       "mdl_descripcion": "Vigilancia epidemiológica: enfermedades notificables y notificaciones",
       "mdl_icono": "alert-circle-outline",
       "mdl_ruta": "/epidemiologia",
-      "mdl_orden": 12,
+      "mdl_orden": 13,
       "mdl_color": "#EF6C00",
       "mdl_roles": [
         1,
@@ -200,7 +217,7 @@
       "mdl_descripcion": "Laboratorio clínico: solicitudes, muestras, resultados y catálogo de estudios",
       "mdl_icono": "flask-outline",
       "mdl_ruta": "/examenes-diagnostico/laboratorio",
-      "mdl_orden": 13,
+      "mdl_orden": 14,
       "mdl_color": "#00BCD4",
       "mdl_roles": [
         1,
@@ -216,7 +233,7 @@
       "mdl_descripcion": "Radiología e imagenología: solicitudes, programación, informes y equipamiento",
       "mdl_icono": "scan-outline",
       "mdl_ruta": "/examenes-diagnostico/imagenologia",
-      "mdl_orden": 14,
+      "mdl_orden": 15,
       "mdl_color": "#5C6BC0",
       "mdl_roles": [
         1,
@@ -232,7 +249,7 @@
       "mdl_descripcion": "Donantes, inventario de unidades y solicitudes de transfusión",
       "mdl_icono": "water-outline",
       "mdl_ruta": "/banco-sangre",
-      "mdl_orden": 15,
+      "mdl_orden": 16,
       "mdl_color": "#C62828",
       "mdl_roles": [
         1,
@@ -248,7 +265,7 @@
       "mdl_descripcion": "Dispensación, inventario y control farmacológico",
       "mdl_icono": "medkit-outline",
       "mdl_ruta": "/farmacia",
-      "mdl_orden": 16,
+      "mdl_orden": 17,
       "mdl_color": "#E91E63",
       "mdl_roles": [
         1,
@@ -263,7 +280,7 @@
       "mdl_descripcion": "Gestión de usuarios, roles y permisos del sistema",
       "mdl_icono": "shield-checkmark-outline",
       "mdl_ruta": "/seguridad",
-      "mdl_orden": 17,
+      "mdl_orden": 18,
       "mdl_color": "#2196F3",
       "mdl_roles": [
         1
@@ -277,7 +294,7 @@
       "mdl_descripcion": "Indicadores regulatorios y fiscalización",
       "mdl_icono": "bar-chart-outline",
       "mdl_ruta": "/asuss",
-      "mdl_orden": 18,
+      "mdl_orden": 19,
       "mdl_color": "#3F51B5",
       "mdl_roles": [
         1,
@@ -292,7 +309,7 @@
       "mdl_descripcion": "Gestión de almacenes, ingresos y remisiones de materiales",
       "mdl_icono": "archive-outline",
       "mdl_ruta": "/almacenes",
-      "mdl_orden": 19,
+      "mdl_orden": 20,
       "mdl_color": "#FF6F00",
       "mdl_roles": [
         1,
@@ -307,7 +324,7 @@
       "mdl_descripcion": "Registro general de médicos y enfermeras del establecimiento",
       "mdl_icono": "people-circle-outline",
       "mdl_ruta": "/personal-salud",
-      "mdl_orden": 20,
+      "mdl_orden": 21,
       "mdl_color": "#00897B",
       "mdl_roles": [
         1,
@@ -323,27 +340,10 @@
       "mdl_descripcion": "Configuración de Establecimientos de Salud por Ente Gestor",
       "mdl_icono": "settings-outline",
       "mdl_ruta": "/configurar",
-      "mdl_orden": 21,
+      "mdl_orden": 22,
       "mdl_color": "#455A64",
       "mdl_roles": [
         1
-      ],
-      "mdl_grupo": "Administración",
-      "mdl_activo": true
-    },
-    {
-      "mdl_id": 23,
-      "mdl_nombre": "Cotizaciones y Mora",
-      "mdl_descripcion": "Gestión de planillas salariales, cálculo de aportes, matriz de mora y cobranza",
-      "mdl_icono": "calculator-outline",
-      "mdl_ruta": "/cotizaciones",
-      "mdl_orden": 22,
-      "mdl_color": "#0288D1",
-      "mdl_roles": [
-        1,
-        2,
-        5,
-        6
       ],
       "mdl_grupo": "Administración",
       "mdl_activo": true

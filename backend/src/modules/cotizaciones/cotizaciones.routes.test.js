@@ -1,0 +1,639 @@
+const request = require('supertest');
+const jwt = require('jsonwebtoken');
+const XLSX = require('xlsx');
+const env = require('../../config/env');
+
+jest.mock('../../config/prisma-client', () => ({
+  usuario: { findUnique: jest.fn().mockResolvedValue({ id: 1, srs_usuario: 'admin' }) },
+  eventoTrazabilidad: { create: jest.fn().mockResolvedValue({}) },
+  empresa: {
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+  },
+  planillaSalarios: {
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  detalleAporte: { deleteMany: jest.fn() },
+  afiliacion: { findMany: jest.fn() },
+  matrizControlAportes: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+    upsert: jest.fn(),
+    count: jest.fn(),
+  },
+  liquidacionMora: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  sancionPlanilla: {
+    findMany: jest.fn(),
+  },
+  bloqueoMora: {
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  convenioPago: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+  cuotaConvenio: {
+    findUnique: jest.fn(),
+    update: jest.fn(),
+    count: jest.fn(),
+  },
+  notaAviso: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  notaCargo: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  informeCoactivo: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+  },
+  $transaction: jest.fn((cb) => {
+    if (typeof cb === 'function') {
+      const tx = require('../../config/prisma-client');
+      return cb(tx);
+    }
+    return Promise.all(cb);
+  }),
+}));
+
+const prisma = require('../../config/prisma-client');
+const app = require('../../app');
+
+describe('Cotizaciones API Routes End-to-End Express Integration', () => {
+  let token;
+
+  beforeAll(() => {
+    token = jwt.sign({ sub: 1, rolId: 1, rolCodigo: 'admin' }, env.jwtSecret, { expiresIn: '1h' });
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA' });
+  });
+
+  test('POST /api/cotizaciones/calcular-aporte - devuelve simulación SMN exacta', async () => {
+    const res = await request(app)
+      .post('/api/cotizaciones/calcular-aporte')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        totalGanado: 2500,
+        haberBasico: 2500,
+        tipoPlanilla: 'ACTIVO_10',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(
+      expect.objectContaining({
+        esPlanillaDiferencia: true,
+        smnVigente: 3300,
+        baseCalculo: 800,
+        porcentajeAporte: 10,
+        montoAporte: 80,
+      })
+    );
+  });
+
+  test('GET /api/empresas/:empresaId/cotizaciones/planillas - lista planillas de la empresa', async () => {
+    prisma.planillaSalarios.findMany.mockResolvedValue([
+      {
+        id: 1,
+        empresaId: 1,
+        periodoGestion: 2026,
+        periodoMes: 1,
+        fechaPresentacion: new Date('2026-02-10'),
+        numeroEmpleados: 5,
+        tipoPlanilla: 'ACTIVO_10',
+        estado: 'PRESENTADA',
+        totalAporte: 1500,
+        observaciones: null,
+        detalles: [],
+        liquidaciones: [],
+        sancion: null,
+      },
+    ]);
+
+    const res = await request(app)
+      .get('/api/empresas/1/cotizaciones/planillas')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body.data[0].pls_id).toBe(1);
+    expect(res.body.data[0].pls_total_aporte).toBe(1500);
+  });
+
+  test('POST /api/empresas/:empresaId/cotizaciones/planillas - crea planilla con líneas', async () => {
+    prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
+
+    const fakePlanilla = {
+      id: 10,
+      empresaId: 1,
+      periodoGestion: 2026,
+      periodoMes: 2,
+      fechaPresentacion: new Date('2026-03-10'),
+      numeroEmpleados: 1,
+      tipoPlanilla: 'ACTIVO_10',
+      estado: 'PRESENTADA',
+      totalAporte: 500,
+      detalles: [],
+      liquidaciones: [],
+      sancion: null,
+    };
+
+    prisma.planillaSalarios.create.mockResolvedValue(fakePlanilla);
+    prisma.matrizControlAportes.upsert.mockResolvedValue({});
+
+    const res = await request(app)
+      .post('/api/empresas/1/cotizaciones/planillas')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        periodoGestion: 2026,
+        periodoMes: 2,
+        fechaPresentacion: '2026-03-10',
+        tipoPlanilla: 'ACTIVO_10',
+        lineas: [
+          {
+            ciTrabajador: '5544332',
+            nombreTrabajador: 'CARLOS MAMANI',
+            totalGanado: 5000,
+            haberBasico: 5000,
+          },
+        ],
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.pls_id).toBe(10);
+    expect(res.body.data.pls_total_aporte).toBe(500);
+  });
+
+  test('GET /api/empresas/:empresaId/cotizaciones/matriz - obtiene matriz anual de aportes', async () => {
+    prisma.matrizControlAportes.findMany.mockResolvedValue([
+      {
+        id: 1,
+        empresaId: 1,
+        periodoGestion: 2026,
+        periodoMes: 1,
+        estadoAporte: 'VIGENTE',
+        fechaVencimiento: new Date('2026-02-28'),
+        fechaPago: new Date('2026-02-15'),
+        montoAdeudado: 0,
+        planillaSalariosId: 1,
+      },
+    ]);
+
+    const res = await request(app)
+      .get('/api/empresas/1/cotizaciones/matriz')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].mca_estado_aporte).toBe('VIGENTE');
+    expect(res.body.data[0].mca_monto_adeudado).toBe(0);
+  });
+
+  test('POST /api/empresas/:empresaId/cotizaciones/pagos - asienta pago de aporte', async () => {
+    prisma.matrizControlAportes.upsert.mockResolvedValue({
+      id: 1,
+      empresaId: 1,
+      periodoGestion: 2026,
+      periodoMes: 1,
+      estadoAporte: 'VIGENTE',
+      fechaVencimiento: new Date('2026-02-28'),
+      fechaPago: new Date('2026-02-10'),
+      montoAdeudado: 0,
+    });
+    prisma.matrizControlAportes.count.mockResolvedValue(0);
+
+    const res = await request(app)
+      .post('/api/empresas/1/cotizaciones/pagos')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        periodoGestion: 2026,
+        periodoMes: 1,
+        fechaPago: '2026-02-10',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.ok).toBe(true);
+  });
+
+  test('POST /api/cotizaciones/planillas/:id/liquidar-mora - genera liquidación DS 25714', async () => {
+    prisma.planillaSalarios.findUnique.mockResolvedValue({
+      id: 20,
+      empresaId: 1,
+      periodoGestion: 2026,
+      periodoMes: 1,
+      totalAporte: 1000,
+      matrizControl: { fechaVencimiento: new Date('2026-02-28') },
+    });
+
+    prisma.liquidacionMora.create.mockResolvedValue({
+      id: 5,
+      planillaSalariosId: 20,
+      fechaLiquidacion: new Date('2026-04-15'),
+      ufvVencimiento: 2.4512,
+      ufvLiquidacion: 2.5184,
+      factorUfv: 1.02741514,
+      montoOriginal: 1000,
+      montoActualizadoUfv: 1027.42,
+      diasMora: 46,
+      tasaInteresBcb: 4.5,
+      interesesMora: 5.83,
+      multaSobreIntereses: 0.58,
+      totalLiquidado: 1033.83,
+      estado: 'CALCULADA',
+    });
+    prisma.matrizControlAportes.upsert.mockResolvedValue({});
+    prisma.bloqueoMora.findFirst.mockResolvedValue(null);
+    prisma.bloqueoMora.create.mockResolvedValue({ id: 1, empresaId: 1, estado: 'ACTIVO' });
+
+    const res = await request(app)
+      .post('/api/cotizaciones/planillas/20/liquidar-mora')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ufvVencimiento: 2.4512,
+        ufvLiquidacion: 2.5184,
+        tasaInteresBcb: 4.5,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.lqm_id).toBe(5);
+    expect(res.body.data.lqm_monto_total_deuda).toBe(1033.83);
+  });
+
+  test('GET /api/empresas/:empresaId/cotizaciones/bloqueo - devuelve bloqueo activo', async () => {
+    prisma.bloqueoMora.findFirst.mockResolvedValue({
+      id: 8,
+      empresaId: 1,
+      fechaInicio: new Date('2026-01-01'),
+      estado: 'ACTIVO',
+      soloEmergencias: true,
+      motivoBloqueo: 'Mora acumulada',
+    });
+
+    const res = await request(app)
+      .get('/api/empresas/1/cotizaciones/bloqueo')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.blm_estado).toBe('ACTIVO');
+    expect(res.body.data.blm_solo_emergencias).toBe(true);
+  });
+
+  test('POST /api/empresas/:empresaId/cotizaciones/bloqueo/levantar - levanta bloqueo con motivo', async () => {
+    prisma.bloqueoMora.findFirst.mockResolvedValue({ id: 8, empresaId: 1, estado: 'ACTIVO' });
+    prisma.bloqueoMora.update.mockResolvedValue({
+      id: 8,
+      empresaId: 1,
+      estado: 'LEVANTADO',
+      fechaInicio: new Date('2026-01-01'),
+      fechaFin: new Date(),
+      motivoLevantamiento: 'Acuerdo suscrito',
+      soloEmergencias: true,
+    });
+
+    const res = await request(app)
+      .post('/api/empresas/1/cotizaciones/bloqueo/levantar')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ motivoLevantamiento: 'Acuerdo suscrito' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.blm_estado).toBe('LEVANTADO');
+    expect(res.body.data.blm_motivo_levantamiento).toBe('Acuerdo suscrito');
+  });
+
+  test('POST /api/cotizaciones/convenios - crea convenio de pago', async () => {
+    prisma.convenioPago.create.mockResolvedValue({
+      id: 33,
+      empresaId: 1,
+      numeroConvenio: 'CONV-2026-999',
+      fechaSuscripcion: new Date('2026-03-01'),
+      montoTotal: 15000,
+      cuotaInicial: 4500,
+      saldoInsoluto: 10500,
+      numeroCuotas: 12,
+      tasaInteresMensual: 1,
+      estado: 'VIGENTE',
+      cuotasIncumplidas: 0,
+      aportesCorreientesAlDia: true,
+      cuotas: [],
+    });
+    prisma.matrizControlAportes.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await request(app)
+      .post('/api/cotizaciones/convenios')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        empresaId: 1,
+        montoTotal: 15000,
+        cuotaInicial: 4500,
+        numeroCuotas: 12,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.cvp_id).toBe(33);
+    expect(res.body.data.cvp_saldo_insoluto).toBe(10500);
+  });
+
+  test('POST /api/empresas/:empresaId/cotizaciones/planillas/importar - procesa archivo Excel subido por Multer', async () => {
+    const dataOvt = [
+      {
+        'CI': '1234567',
+        'Nombre': 'CARLOS FLORES',
+        'Cargo': 'CONTADOR',
+        'Total Ganado': '5000.00',
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(dataOvt);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Planilla');
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
+    prisma.planillaSalarios.create.mockResolvedValue({
+      id: 501,
+      empresaId: 1,
+      periodoGestion: 2026,
+      periodoMes: 4,
+      fechaPresentacion: new Date('2026-04-10'),
+      numeroEmpleados: 1,
+      tipoPlanilla: 'ACTIVO_10',
+      estado: 'PRESENTADA',
+      totalAporte: 500,
+      detalles: [],
+      liquidaciones: [],
+      sancion: null,
+    });
+    prisma.matrizControlAportes.upsert.mockResolvedValue({});
+
+    const res = await request(app)
+      .post('/api/empresas/1/cotizaciones/planillas/importar')
+      .set('Authorization', `Bearer ${token}`)
+      .field('gestion', '2026')
+      .field('mes', '4')
+      .attach('archivo', buffer, 'planilla_abril.xlsx');
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.pls_id).toBe(501);
+    expect(res.body.data.pls_total_aporte).toBe(500);
+  });
+
+  test('GET /api/empresas/:empresaId/cotizaciones/planillas/plantilla-ovt - descarga archivo Excel oficial OVT', async () => {
+    prisma.empresa.findUnique.mockResolvedValue({
+      id: 1,
+      razonSocial: 'EMPRESA INDUSTRIAL MINERA S.A.',
+      nit: '1028492024',
+      nroResolucionAsuss: 'ROE-MTEPS-49201',
+      representanteLegal: 'LIC. MARCELO QUISBERT FLORES',
+    });
+
+    const res = await request(app)
+      .get('/api/empresas/1/cotizaciones/planillas/plantilla-ovt?gestion=2026&mes=5')
+      .set('Authorization', `Bearer ${token}`)
+      .buffer(true)
+      .parse((r, cb) => {
+        let data = Buffer.alloc(0);
+        r.on('data', (chunk) => {
+          data = Buffer.concat([data, chunk]);
+        });
+        r.on('end', () => {
+          cb(null, data);
+        });
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    expect(res.headers['content-disposition']).toContain('Planilla_Sueldos_Ministerio_Trabajo_OVT.xlsx');
+    expect(res.body.length).toBeGreaterThan(1000);
+  });
+
+  // ─── Pruebas del Portal Externo del Empleador ──────────────────────────────
+  describe('Portal del Empleador (/api/portal-empleador)', () => {
+    test('POST /api/portal-empleador/auth - autentica empresa por NIT y genera token', async () => {
+      prisma.empresa.findFirst.mockResolvedValue({
+        id: 1,
+        razonSocial: 'MINERA BOLIVIA S.A.',
+        nit: '1028492024',
+        tipoEmpleador: 'PRIVADO',
+      });
+
+      const res = await request(app)
+        .post('/api/portal-empleador/auth')
+        .send({ nit: '1028492024' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.token).toBeDefined();
+      expect(res.body.data.empresa.nit).toBe('1028492024');
+      expect(res.body.data.empresa.numeroPatronal).toBeDefined();
+    });
+
+    test('GET /api/portal-empleador/empresas-demo - lista empresas para modo demo', async () => {
+      prisma.empresa.findMany.mockResolvedValue([
+        { id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024', sector: 'MINERIA', tipoEmpleador: 'PRIVADO' },
+      ]);
+
+      const res = await request(app).get('/api/portal-empleador/empresas-demo');
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data.length).toBeGreaterThan(0);
+    });
+
+    test('GET /api/portal-empleador/empresas/:empresaId/plantilla-ovt - descarga plantilla oficial para el empleador', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({
+        id: 1,
+        razonSocial: 'MINERA BOLIVIA S.A.',
+        nit: '1028492024',
+      });
+
+      const res = await request(app)
+        .get('/api/portal-empleador/empresas/1/plantilla-ovt?gestion=2026&mes=4')
+        .buffer(true)
+        .parse((r, cb) => {
+          let data = Buffer.alloc(0);
+          r.on('data', (chunk) => {
+            data = Buffer.concat([data, chunk]);
+          });
+          r.on('end', () => {
+            cb(null, data);
+          });
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      expect(res.body.length).toBeGreaterThan(1000);
+    });
+
+    test('POST /api/portal-empleador/empresas/:empresaId/pre-declarar-excel - pre-declara planilla en BORRADOR con código y hash', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
+
+      const workbook = XLSX.utils.book_new();
+      const worksheetData = [
+        ['MINISTERIO DE TRABAJO - LIBRO DE SUELDOS'],
+        ['N°', 'Documento de Identidad', 'Apellidos y Nombres', 'Cargo', 'Total Ganado', 'Haber Basico'],
+        [1, '1234567 LP', 'GUTIERREZ CARLOS', 'OPERARIO', 2500, 2500],
+        ['TOTALES', '', '', '', 2500, 2500],
+      ];
+      const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Sueldos');
+      const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+      prisma.planillaSalarios.findFirst.mockResolvedValue(null);
+      prisma.planillaSalarios.create.mockResolvedValue({
+        id: 999,
+        empresaId: 1,
+        periodoGestion: 2026,
+        periodoMes: 4,
+        tipoPlanilla: 'ACTIVO_10',
+        estado: 'BORRADOR',
+        totalGanado: 2500,
+        montoTotalAporte: 330,
+        numeroEmpleados: 1,
+        fechaPresentacion: new Date('2026-04-10'),
+        observaciones: 'Pre-declaración Portal Empleador',
+        detalles: [
+          {
+            id: 1,
+            ciTrabajador: '1234567 LP',
+            nombreTrabajador: 'GUTIERREZ CARLOS',
+            cargo: 'OPERARIO',
+            totalGanado: 2500,
+            haberBasico: 2500,
+            montoAporte: 330,
+          },
+        ],
+      });
+      prisma.matrizControlAportes.upsert.mockResolvedValue({});
+
+      const res = await request(app)
+        .post('/api/portal-empleador/empresas/1/pre-declarar-excel')
+        .field('gestion', '2026')
+        .field('mes', '4')
+        .attach('archivo', buffer, 'planilla_predeclaracion.xlsx');
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.pls_id).toBe(999);
+      expect(res.body.data.pls_estado).toBe('BORRADOR');
+      expect(res.body.data.codigoTramite).toBeDefined();
+      expect(res.body.data.sha256).toBeDefined();
+      expect(res.body.data.mensajeVentanilla).toContain('PRE-DECLARACIÓN REGISTRADA EN ESTADO BORRADOR');
+    });
+
+    test('GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones - lista planillas de la empresa', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.' });
+      prisma.planillaSalarios.findMany.mockResolvedValue([
+        {
+          id: 999,
+          empresaId: 1,
+          periodoGestion: 2026,
+          periodoMes: 4,
+          tipoPlanilla: 'ACTIVO_10',
+          estado: 'BORRADOR',
+          totalGanado: 2500,
+          montoTotalAporte: 330,
+          numeroEmpleados: 1,
+          fechaPresentacion: new Date('2026-04-10'),
+          detalles: [],
+        },
+      ]);
+
+      const res = await request(app).get('/api/portal-empleador/empresas/1/mis-declaraciones');
+      expect(res.status).toBe(200);
+      expect(Array.isArray(res.body.data)).toBe(true);
+      expect(res.body.data[0].pls_estado).toBe('BORRADOR');
+      expect(res.body.data[0].requiereSelloVentanilla).toBe(true);
+    });
+
+    test('GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla - genera planilla en vivo sin Excel con los 4 casos oficiales', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
+      prisma.planillaSalarios.findFirst.mockResolvedValue(null);
+      prisma.afiliacion.findMany.mockResolvedValue([]);
+
+      const res = await request(app).get('/api/portal-empleador/empresas/1/autogenerar-planilla?gestion=2026&mes=4');
+      expect(res.status).toBe(200);
+      expect(res.body.data).toBeDefined();
+      expect(res.body.data.empresa.id).toBe(1);
+      expect(res.body.data.trabajadores.length).toBe(4);
+      expect(res.body.data.totales.trabajadoresBajoSmn).toBe(1); // Lucía Condori (2.500 Bs < 3.300 Bs)
+      expect(res.body.data.tabla1_planillaGeneral).toBeDefined();
+      expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
+      expect(res.body.data.cuadroContable3Renglones).toBeDefined();
+    });
+
+    test('POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea - guarda planilla en BORRADOR y genera código de trámite', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
+      prisma.planillaSalarios.findUnique.mockResolvedValue(null);
+      prisma.planillaSalarios.create.mockResolvedValue({
+        id: 777,
+        empresaId: 1,
+        periodoGestion: 2026,
+        periodoMes: 4,
+        tipoPlanilla: 'ACTIVO_10',
+        estado: 'BORRADOR',
+        totalAporte: 2594.22,
+        numeroEmpleados: 4,
+        fechaPresentacion: new Date('2026-04-15'),
+        observaciones: 'Declaración Digital SIAT/En Línea',
+        detalles: [
+          {
+            id: 1,
+            ciTrabajador: '7821940 OR',
+            nombreTrabajador: 'CONDORI ROJAS LUCIA',
+            cargo: 'AUXILIAR DE LIMPIEZA',
+            totalGanado: 2500,
+            haberBasico: 2500,
+            smnVigente: 3300,
+            esPlanillaDiferencia: true,
+            baseCalculo: 800,
+            porcentajeAporte: 10,
+            montoAporte: 330,
+          },
+        ],
+      });
+
+      const payload = {
+        gestion: 2026,
+        mes: 4,
+        trabajadores: [
+          {
+            ci: '7821940 OR',
+            apellidosNombres: 'CONDORI ROJAS LUCIA',
+            cargo: 'AUXILIAR DE LIMPIEZA',
+            haberBasico: 2500,
+            totalGanado: 2500,
+            diasPagados: 30,
+            sexo: 'M',
+          },
+        ],
+      };
+
+      const res = await request(app)
+        .post('/api/portal-empleador/empresas/1/declarar-en-linea')
+        .send(payload);
+
+      expect(res.status).toBe(201);
+      expect(res.body.data.codigoTramite).toMatch(/^PRE-COT-2026-/);
+      expect(res.body.data.sha256).toBeDefined();
+      expect(res.body.data.pls_estado).toBe('BORRADOR');
+      expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
+    });
+  });
+});

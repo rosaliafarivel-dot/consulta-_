@@ -9,9 +9,17 @@
       </p>
     </div>
     <div class="page-header-actions">
+      <ion-button *ngIf="vista === 'listado'" fill="solid" color="success" class="btn-portal-siat" (click)="irAlPortalEmpleador()" title="Portal Digital del Empleador - Modo SIAT en Línea sin Excel">
+        <ion-icon slot="start" name="flash-outline"></ion-icon>
+        Ir al Portal Digital del Empleador (Modo SIAT / En Línea)
+      </ion-button>
       <ion-button *ngIf="vista === 'listado'" fill="outline" color="primary" (click)="vista = 'simulador'">
         <ion-icon slot="start" name="calculator-outline"></ion-icon>
         Simulador SMN
+      </ion-button>
+      <ion-button *ngIf="vista === 'listado'" fill="outline" color="secondary" (click)="abrirModalImportar()">
+        <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+        Importar Excel OVT
       </ion-button>
       <ion-button *ngIf="vista === 'listado'" color="primary" (click)="abrirNuevaPlanilla()">
         <ion-icon slot="start" name="add-circle-outline"></ion-icon>
@@ -111,9 +119,15 @@
         <ion-icon name="document-text-outline" class="empty-icon"></ion-icon>
         <h3>No hay planillas registradas</h3>
         <p>Esta empresa aún no ha presentado planillas de salarios en el sistema.</p>
-        <ion-button size="small" (click)="abrirNuevaPlanilla()">
-          Declarar Primera Planilla
-        </ion-button>
+        <div class="empty-btn-group">
+          <ion-button size="small" (click)="abrirNuevaPlanilla()">
+            Declarar Primera Planilla
+          </ion-button>
+          <ion-button size="small" color="secondary" fill="outline" (click)="abrirModalImportar()">
+            <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+            Importar desde Excel OVT
+          </ion-button>
+        </div>
       </div>
 
       <div class="table-responsive" *ngIf="!cargandoPlanillas && planillas.length > 0">
@@ -150,10 +164,21 @@
                   Multa: Bs {{ p.sancion.spl_monto_multa | number:'1.2-2' }}
                 </span>
               </td>
-              <td>
+              <td class="acciones-cell">
                 <ion-button size="small" fill="outline" (click)="verDetallePlanilla(p)">
                   <ion-icon slot="start" name="eye-outline"></ion-icon>
                   Ver Detalle
+                </ion-button>
+                <ion-button
+                  *ngIf="p.pls_estado === 'BORRADOR'"
+                  size="small"
+                  color="success"
+                  fill="solid"
+                  [disabled]="aprobandoVentanilla"
+                  (click)="aprobarEnVentanilla(p)"
+                  title="Verificar boleta física y sellar recepción oficial">
+                  <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
+                  Aprobar y Sellar en Ventanilla
                 </ion-button>
               </td>
             </tr>
@@ -167,17 +192,355 @@
   <!-- VISTA 2: FORMULARIO DE NUEVA PLANILLA     -->
   <!-- ========================================== -->
   <ng-container *ngIf="vista === 'nueva-planilla'">
-    <div class="content-card glass">
+
+    <!-- CASO A: RESUMEN PRE-LIQUIDADO TRAS IMPORTACIÓN -->
+    <div class="content-card glass preliquidacion-card" *ngIf="resumenPreliquidado">
       <div class="card-header-row">
         <div>
-          <h2 class="card-titulo">Registro de Planilla de Salarios</h2>
+          <div class="badge-exito-pre">
+            <ion-icon name="checkmark-circle"></ion-icon>
+            <span>Nómina Pre-Liquidada y Registrada Oficialmente</span>
+          </div>
+          <h2 class="card-titulo">Resumen de Pre-Liquidación · Planilla #{{ resumenPreliquidado.planilla.pls_id }}</h2>
+          <p class="card-subtitulo">
+            Periodo: <strong>{{ nombreMes(resumenPreliquidado.planilla.pls_periodo_mes) }} / {{ resumenPreliquidado.planilla.pls_periodo_gestion }}</strong>
+            · Empresa: <strong>{{ empresaSeleccionada?.mpr_razon_social }}</strong> (NIT: {{ empresaSeleccionada?.mpr_nit }})
+          </p>
+        </div>
+        <div class="pre-actions-top">
+          <ion-button fill="outline" size="small" (click)="limpiarResumenPreliquidado()">
+            <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+            Nueva Planilla
+          </ion-button>
+          <ion-button color="primary" size="small" (click)="verDetallePlanilla(resumenPreliquidado.planilla)">
+            <ion-icon slot="start" name="eye-outline"></ion-icon>
+            Ver Detalle Oficial
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- Tarjetas Superiores de Resumen Contable (Lic. Yanine) -->
+      <div class="stats-grid pre-stats-grid">
+        <div class="stat-card glass highlight-general">
+          <div class="stat-icon-wrapper blue">
+            <ion-icon name="wallet-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Aporte 10% Planilla General</div>
+            <div class="stat-value primary-text">Bs {{ resumenPreliquidado.subtotalAporteGeneral | number:'1.2-2' }}</div>
+            <div class="stat-sub">10% sobre Total Ganado declarado (Bs {{ resumenPreliquidado.totalGanado | number:'1.2-2' }})</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-smn">
+          <div class="stat-icon-wrapper pink">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">(+) Aporte 10% Diferencia SMN</div>
+            <div class="stat-value danger-text">Bs {{ resumenPreliquidado.subtotalAporteDiferenciaSmn | number:'1.2-2' }}</div>
+            <div class="stat-sub">{{ resumenPreliquidado.conDiferenciaSMN }} trabajador(es) con sueldo &lt; SMN (Art. 7)</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-total">
+          <div class="stat-icon-wrapper green">
+            <ion-icon name="cash-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">(=) Total Aporte Patronal Exigible</div>
+            <div class="stat-value success-text">Bs {{ resumenPreliquidado.totalAporteConsolidado | number:'1.2-2' }}</div>
+            <div class="stat-sub">Total consolidado a pagar (Planilla Gral. + Dif. SMN)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alerta explicativa ASUSS SMN -->
+      <div class="alert-box-info alerta-preliquidada">
+        <ion-icon name="information-circle-outline"></ion-icon>
+        <div>
+          <strong>Liquidación Oficial ASUSS / CSC (Regla Lic. Yanine):</strong>
+          Se presenta la <strong>Tabla Principal</strong> con todos los trabajadores (10% sobre su Total Ganado real) y la <strong>Tabla Extra Inferior</strong> para los <strong>{{ resumenPreliquidado.conDiferenciaSMN }}</strong> trabajador(es) con sueldo menor al SMN de 3.300 Bs (liquidando el 10% adicional sobre la diferencia de Bs 800,00).
+        </div>
+      </div>
+
+      <!-- TABLA 1: TABLA PRINCIPAL (PLANILLA GENERAL DE SUELDOS) -->
+      <div class="tabla-banner-header">
+        <div class="tbh-left">
+          <span class="badge-num-tabla primary">1</span>
+          <div>
+            <h3 class="subseccion-titulo">Tabla Principal: Planilla General de Sueldos y Salarios ({{ resumenPreliquidado.detalles.length }} Dependientes)</h3>
+            <p class="subseccion-sub">
+              Todos los trabajadores de la empresa. El aporte del 10% se liquida sobre el Total Ganado real. Quienes ganan menos del SMN están identificados con alerta.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="custom-table table-oficial-ovt">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Documento de Identidad</th>
+              <th>Apellidos y Nombres</th>
+              <th>Sexo</th>
+              <th>Ocupación</th>
+              <th>Días Pagados</th>
+              <th>(1) Haber Básico</th>
+              <th>Bonos (2 a 7)</th>
+              <th>(8) TOTAL GANADO</th>
+              <th>Aporte Patronal 10% (Planilla General)</th>
+              <th>Condición SMN (3.300 Bs)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of resumenPreliquidado.detalles; let i = index" [class.fila-alerta-smn]="esMenorSMN(d)">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ d.dap_ci_trabajador || '-' }}</strong></td>
+              <td>{{ d.dap_nombre_trabajador }}</td>
+              <td>
+                <span class="badge-sexo" [class.masculino]="obtenerSexo(d) === 'V'" [class.femenino]="obtenerSexo(d) === 'M'">
+                  {{ obtenerSexo(d) }}
+                </span>
+              </td>
+              <td>{{ d.dap_cargo || 'EMPLEADO' }}</td>
+              <td>{{ obtenerDiasPagados(d) }}</td>
+              <td>Bs {{ d.dap_haber_basico | number:'1.2-2' }}</td>
+              <td>Bs {{ obtenerTotalBonos(d) | number:'1.2-2' }}</td>
+              <td class="monto-resaltado"><strong>Bs {{ d.dap_total_ganado | number:'1.2-2' }}</strong></td>
+              <td class="monto-cell">
+                <strong>Bs {{ calcularAporteGeneral10(d) | number:'1.2-2' }}</strong>
+              </td>
+              <td>
+                <span *ngIf="esMenorSMN(d)" class="badge-alerta-smn">
+                  <ion-icon name="alert-circle"></ion-icon>
+                  &lt; SMN 3.300 Bs
+                </span>
+                <span *ngIf="!esMenorSMN(d)" class="badge-norm-mini">
+                  &gt;= SMN (Normal)
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TABLA 2: TABLA EXTRA INFERIOR (PLANILLA ADICIONAL POR DIFERENCIA AL SMN - ART. 7) -->
+      <div class="tabla-banner-header extra-diferencia" *ngIf="resumenPreliquidado.detallesDiferencia.length > 0">
+        <div class="tbh-left">
+          <span class="badge-num-tabla warning">2</span>
+          <div>
+            <h3 class="subseccion-titulo text-diferencia">
+              Tabla Extra Inferior: Planilla Adicional por Diferencia al Salario Mínimo Nacional (Bs 3.300,00 - Art. 7 Reg. Cotizaciones)
+            </h3>
+            <p class="subseccion-sub">
+              Muestra ÚNICAMENTE a los trabajadores con Total Ganado &lt; 3.300 Bs. Calcula la diferencia faltante y el 10% adicional exigible por ley.
+            </p>
+          </div>
+        </div>
+        <div class="badge-aviso-art7">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+          <span>Exigibilidad Art. 7 CSC / DS 25714</span>
+        </div>
+      </div>
+
+      <div class="table-responsive" *ngIf="resumenPreliquidado.detallesDiferencia.length > 0">
+        <table class="custom-table table-diferencia-art7">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Documento de Identidad</th>
+              <th>Apellidos y Nombres</th>
+              <th>Ocupación</th>
+              <th>Total Ganado Declarado</th>
+              <th>SMN Vigente</th>
+              <th>Diferencia al SMN (3.300 - TG)</th>
+              <th>Aporte 10% Planilla Gral.</th>
+              <th>Aporte 10% s/Diferencia SMN</th>
+              <th>Total Aporte Legal Exigible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of resumenPreliquidado.detallesDiferencia; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ d.dap_ci_trabajador || '-' }}</strong></td>
+              <td><strong>{{ d.dap_nombre_trabajador }}</strong></td>
+              <td>{{ d.dap_cargo || 'EMPLEADO' }}</td>
+              <td class="monto-declarado">Bs {{ d.dap_total_ganado | number:'1.2-2' }}</td>
+              <td class="monto-smn">Bs {{ SMN_VIGENTE | number:'1.2-2' }}</td>
+              <td class="monto-diferencia danger-text">
+                <strong>Bs {{ calcularDiferenciaSMN(d) | number:'1.2-2' }}</strong>
+              </td>
+              <td>Bs {{ calcularAporteGeneral10(d) | number:'1.2-2' }}</td>
+              <td class="monto-aporte-dif danger-text">
+                <strong>+ Bs {{ calcularAporteDiferencia10(d) | number:'1.2-2' }}</strong>
+              </td>
+              <td class="monto-total-trabajador success-text">
+                <strong>= Bs {{ calcularAporteTotalExigible(d) | number:'1.2-2' }}</strong>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CUADRO CONTABLE DE LIQUIDACIÓN DE LA PLANILLA (3 RENGLONES) -->
+      <div class="cuadro-liquidacion-contable glass">
+        <div class="clc-titulo">
+          <ion-icon name="calculator-outline"></ion-icon>
+          <span>Resumen de Liquidación Contable de la Planilla (Área de Cotizaciones)</span>
+        </div>
+
+        <div class="clc-renglones">
+          <div class="clc-renglon">
+            <span class="clc-concepto">Subtotal Aporte 10% Planilla General (sobre Total Ganado declarado):</span>
+            <span class="clc-monto">Bs {{ resumenPreliquidado.subtotalAporteGeneral | number:'1.2-2' }}</span>
+          </div>
+          <div class="clc-renglon alerta">
+            <span class="clc-concepto">(+) Subtotal Aporte 10% Planilla por Diferencia SMN (sobre diferencias a 3.300 Bs):</span>
+            <span class="clc-monto danger-text">+ Bs {{ resumenPreliquidado.subtotalAporteDiferenciaSmn | number:'1.2-2' }}</span>
+          </div>
+          <div class="clc-renglon consolidado">
+            <span class="clc-concepto">(=) TOTAL APORTE PATRONAL CONSOLIDADO A PAGAR:</span>
+            <span class="clc-monto grand-total success-text">Bs {{ resumenPreliquidado.totalAporteConsolidado | number:'1.2-2' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="totales-footer glass">
+        <div class="form-actions">
+          <ion-button fill="outline" color="medium" (click)="vista = 'listado'">
+            <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+            Volver al Historial
+          </ion-button>
+          <ion-button fill="outline" color="secondary" (click)="limpiarResumenPreliquidado()">
+            <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+            Importar Otra Planilla
+          </ion-button>
+          <ion-button color="primary" (click)="verDetallePlanilla(resumenPreliquidado.planilla)">
+            <ion-icon slot="start" name="receipt-outline"></ion-icon>
+            Ver Planilla Oficial Completa
+          </ion-button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CASO B: FORMULARIO DE REGISTRO E IMPORTACIÓN -->
+    <div class="content-card glass" *ngIf="!resumenPreliquidado">
+      <div class="card-header-row">
+        <div>
+          <h2 class="card-titulo">Registro y Declaración de Planilla de Salarios</h2>
           <p class="card-subtitulo">
             Empresa: <strong>{{ empresaSeleccionada?.mpr_razon_social }}</strong> · Periodo devengado
           </p>
         </div>
       </div>
 
-      <!-- Cabecera de la Planilla -->
+      <!-- SECCIÓN DESTACADA: IMPORTAR PLANILLA FORMATO OVT -->
+      <div class="importar-destacado-card">
+        <div class="importar-destacado-header">
+          <div class="destacado-header-left">
+            <div class="destacado-badge-tag">FORMATO OFICIAL · OVT / MTEPS</div>
+            <h3 class="destacado-titulo">
+              <ion-icon name="cloud-upload-outline"></ion-icon>
+              Importar Planilla (Formato Ministerio de Trabajo / OVT)
+            </h3>
+            <p class="destacado-sub">
+              Carga masiva directa (.xlsx, .xls, .csv). El motor de Integra ASUSS valida C.I., Nombres y Total Ganado, y liquida automáticamente la Planilla por Diferencia sobre salarios inferiores a Bs 3.300.
+            </p>
+          </div>
+          <div class="destacado-header-right">
+            <ion-button fill="outline" color="primary" class="descargar-plantilla-btn" (click)="descargarPlantillaOficialOvt()">
+              <ion-icon slot="start" name="download-outline"></ion-icon>
+              Descargar Plantilla Oficial Ministerio de Trabajo (.xlsx)
+            </ion-button>
+          </div>
+        </div>
+
+        <div class="importar-destacado-body">
+          <div class="import-periodo-row">
+            <div class="input-group">
+              <label class="input-label">Gestión (Año):</label>
+              <input type="number" [(ngModel)]="importGestion" class="custom-input" min="2020" max="2035" />
+            </div>
+
+            <div class="input-group">
+              <label class="input-label">Mes Devengado:</label>
+              <select [(ngModel)]="importMes" class="custom-select">
+                <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Selector de archivo Drag & Drop -->
+          <div
+            class="dropzone-area"
+            [class.drag-over]="esDragOver"
+            [class.has-file]="archivoSeleccionado"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)">
+
+            <input
+              type="file"
+              #fileInputInline
+              accept=".xlsx, .xls, .csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, text/csv"
+              (change)="onFileSelected($event)"
+              style="display: none;" />
+
+            <div *ngIf="!archivoSeleccionado" class="dropzone-content" (click)="fileInputInline.click()">
+              <div class="upload-icon-circle">
+                <ion-icon name="document-attach-outline"></ion-icon>
+              </div>
+              <h4>Selecciona o arrastra tu archivo Excel / CSV de nómina aquí</h4>
+              <p>Columnas oficiales: <strong>CI, NOMBRES, CARGO, HABER_BASICO, TOTAL_GANADO</strong></p>
+              <span class="btn-seleccionar">Explorar equipo (.xlsx, .xls, .csv)</span>
+            </div>
+
+            <div *ngIf="archivoSeleccionado" class="file-preview-card">
+              <div class="file-info">
+                <ion-icon name="document-text" class="file-icon"></ion-icon>
+                <div>
+                  <strong class="file-name">{{ nombreArchivo }}</strong>
+                  <span class="file-size">{{ tamanoArchivo }}</span>
+                </div>
+              </div>
+              <ion-button fill="clear" color="danger" size="small" (click)="removerArchivo()">
+                <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+              </ion-button>
+            </div>
+          </div>
+
+          <!-- Barra de acción de importación -->
+          <div class="import-footer-row">
+            <div class="import-hint-smn">
+              <ion-icon name="shield-checkmark-outline"></ion-icon>
+              <span>
+                <strong>Regla SMN:</strong> Trabajadores con salario inferior a 3.300 Bs se liquidan automáticamente con 10% sobre el saldo faltante (DIFERENCIA_SMN).
+              </span>
+            </div>
+
+            <ion-button
+              color="primary"
+              class="btn-subir-ovt"
+              [disabled]="importando || !archivoSeleccionado"
+              (click)="procesarImportacion()">
+              <ion-spinner *ngIf="importando" name="crescent"></ion-spinner>
+              <ion-icon *ngIf="!importando" slot="start" name="cloud-upload-outline"></ion-icon>
+              <span *ngIf="!importando">Subir e Importar Planilla OVT</span>
+            </ion-button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Separador visual de métodos de carga -->
+      <div class="separador-opcion">
+        <span class="linea"></span>
+        <span class="texto">O REGISTRA LA PLANILLA MANUALMENTE</span>
+        <span class="linea"></span>
+      </div>
+
+      <!-- Cabecera de la Planilla Manual -->
       <div class="form-grid-header">
         <div class="input-group">
           <label class="input-label">Gestión (Año):</label>
@@ -343,7 +706,11 @@
           <ion-button fill="outline" color="medium" (click)="cancelarFormulario()">
             Cancelar
           </ion-button>
-          <ion-button color="primary" [disabled]="guardando || lineas.length === 0" (click)="guardarPlanilla()">
+          <ion-button fill="outline" color="warning" [disabled]="guardando || lineas.length === 0" (click)="guardarPlanilla(true)">
+            <ion-icon slot="start" name="document-text-outline"></ion-icon>
+            Guardar Pre-Recepción (Borrador)
+          </ion-button>
+          <ion-button color="primary" [disabled]="guardando || lineas.length === 0" (click)="guardarPlanilla(false)">
             <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
             <span *ngIf="!guardando">Declarar y Registrar Planilla</span>
           </ion-button>
@@ -361,8 +728,9 @@
         <div>
           <h2 class="card-titulo">Planilla Salarial #{{ planillaSeleccionada.pls_id }}</h2>
           <p class="card-subtitulo">
-            Periodo: {{ nombreMes(planillaSeleccionada.pls_periodo_mes) }} / {{ planillaSeleccionada.pls_periodo_gestion }}
+            Periodo: <strong>{{ nombreMes(planillaSeleccionada.pls_periodo_mes) }} / {{ planillaSeleccionada.pls_periodo_gestion }}</strong>
             · Presentada el {{ planillaSeleccionada.pls_fecha_presentacion | date:'dd/MM/yyyy' }}
+            · Empresa: <strong>{{ empresaSeleccionada?.mpr_razon_social }}</strong>
           </p>
         </div>
         <div class="header-badges">
@@ -372,57 +740,209 @@
           <span class="tipo-badge" [ngClass]="planillaSeleccionada.pls_tipo_planilla.toLowerCase()">
             {{ planillaSeleccionada.pls_tipo_planilla }}
           </span>
+          <ion-button
+            *ngIf="planillaSeleccionada.pls_estado === 'BORRADOR'"
+            color="success"
+            size="small"
+            fill="solid"
+            [disabled]="aprobandoVentanilla"
+            (click)="aprobarEnVentanilla(planillaSeleccionada)">
+            <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
+            Aprobar y Sellar en Ventanilla
+          </ion-button>
         </div>
       </div>
 
-      <div class="resumen-detalle-grid">
-        <div class="mini-stat">
-          <span class="ms-lbl">Total Aporte</span>
-          <span class="ms-val">Bs {{ planillaSeleccionada.pls_total_aporte | number:'1.2-2' }}</span>
+      <!-- Tarjetas Superiores de Resumen Contable (3 renglones contables) -->
+      <div class="stats-grid pre-stats-grid">
+        <div class="stat-card glass highlight-general">
+          <div class="stat-icon-wrapper blue">
+            <ion-icon name="wallet-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Aporte 10% Planilla General</div>
+            <div class="stat-value primary-text">
+              Bs {{ (planillaSeleccionada.pls_subtotal_aporte_general ?? subtotalPlanillaGeneral(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">10% sobre Total Ganado declarado</div>
+          </div>
         </div>
-        <div class="mini-stat">
-          <span class="ms-lbl">Trabajadores</span>
-          <span class="ms-val">{{ planillaSeleccionada.pls_numero_empleados }}</span>
+
+        <div class="stat-card glass highlight-smn">
+          <div class="stat-icon-wrapper pink">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">(+) Aporte 10% Diferencia SMN</div>
+            <div class="stat-value danger-text">
+              Bs {{ (planillaSeleccionada.pls_subtotal_aporte_diferencia_smn ?? subtotalPlanillaDiferencia(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">
+              {{ obtenerTrabajadoresMenoresSMN(planillaSeleccionada.detalles).length }} trabajador(es) con sueldo &lt; SMN (Art. 7)
+            </div>
+          </div>
         </div>
-        <div class="mini-stat" *ngIf="planillaSeleccionada.sancion">
-          <span class="ms-lbl">Multa por Retraso</span>
-          <span class="ms-val danger">Bs {{ planillaSeleccionada.sancion.spl_monto_multa | number:'1.2-2' }}</span>
+
+        <div class="stat-card glass highlight-total">
+          <div class="stat-icon-wrapper green">
+            <ion-icon name="cash-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">(=) Total Aporte Patronal Exigible</div>
+            <div class="stat-value success-text">
+              Bs {{ (planillaSeleccionada.pls_total_aporte_consolidado ?? totalConsolidadoAporte(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Total consolidado a pagar CSC</div>
+          </div>
         </div>
       </div>
 
-      <h3 class="subseccion-titulo">Detalle por Trabajador</h3>
+      <!-- Observación o Sello de Ventanilla -->
+      <div class="sello-ventanilla-box" *ngIf="planillaSeleccionada.pls_observaciones">
+        <ion-icon name="shield-checkmark" class="sello-icon"></ion-icon>
+        <div>
+          <div class="sello-title">Constancia / Observaciones de Ventanilla CSC:</div>
+          <div class="sello-text">{{ planillaSeleccionada.pls_observaciones }}</div>
+        </div>
+      </div>
+
+      <!-- TABLA 1: TABLA PRINCIPAL (PLANILLA GENERAL DE SUELDOS) -->
+      <div class="tabla-banner-header">
+        <div class="tbh-left">
+          <span class="badge-num-tabla primary">1</span>
+          <div>
+            <h3 class="subseccion-titulo">Tabla Principal: Planilla General de Sueldos y Salarios ({{ planillaSeleccionada.detalles?.length || 0 }} Dependientes)</h3>
+            <p class="subseccion-sub">
+              Nómina general de la empresa. El aporte del 10% se calcula sobre el Total Ganado real declarado. Empleados con sueldo menor al SMN están destacados.
+            </p>
+          </div>
+        </div>
+      </div>
+
       <div class="table-responsive">
-        <table class="custom-table">
+        <table class="custom-table table-oficial-ovt">
           <thead>
             <tr>
               <th>#</th>
               <th>C.I.</th>
               <th>Trabajador</th>
-              <th>Total Ganado</th>
+              <th>Cargo</th>
+              <th>Total Ganado Declarado</th>
               <th>Haber Básico</th>
-              <th>Base Cálculo</th>
-              <th>% Aporte</th>
-              <th>Monto Aporte</th>
-              <th>Condición SMN</th>
+              <th>Aporte Patronal 10% (Planilla General)</th>
+              <th>Alerta SMN (3.300 Bs)</th>
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let d of planillaSeleccionada.detalles; let i = index">
+            <tr *ngFor="let d of planillaSeleccionada.detalles; let i = index" [class.fila-alerta-smn]="esMenorSMN(d)">
               <td>{{ i + 1 }}</td>
               <td><strong>{{ d.dap_ci_trabajador || '-' }}</strong></td>
               <td>{{ d.dap_nombre_trabajador }}</td>
-              <td>Bs {{ d.dap_total_ganado | number:'1.2-2' }}</td>
+              <td>{{ d.dap_cargo || 'EMPLEADO' }}</td>
+              <td class="monto-resaltado"><strong>Bs {{ d.dap_total_ganado | number:'1.2-2' }}</strong></td>
               <td>Bs {{ d.dap_haber_basico | number:'1.2-2' }}</td>
-              <td>Bs {{ d.dap_base_calculo | number:'1.2-2' }}</td>
-              <td>{{ d.dap_porcentaje_aporte }}%</td>
-              <td class="monto-cell">Bs {{ d.dap_monto_aporte | number:'1.2-2' }}</td>
+              <td class="monto-cell">
+                <strong>Bs {{ calcularAporteGeneral10(d) | number:'1.2-2' }}</strong>
+              </td>
               <td>
-                <span *ngIf="d.dap_es_planilla_diferencia" class="badge-dif-mini">Diferencia SMN</span>
-                <span *ngIf="!d.dap_es_planilla_diferencia" class="badge-norm-mini">Regular</span>
+                <span *ngIf="esMenorSMN(d)" class="badge-alerta-smn">
+                  <ion-icon name="alert-circle"></ion-icon>
+                  &lt; SMN 3.300 Bs
+                </span>
+                <span *ngIf="!esMenorSMN(d)" class="badge-norm-mini">
+                  &gt;= SMN (Normal)
+                </span>
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- TABLA 2: TABLA EXTRA INFERIOR (PLANILLA ADICIONAL POR DIFERENCIA AL SMN - ART. 7) -->
+      <div class="tabla-banner-header extra-diferencia" *ngIf="obtenerTrabajadoresMenoresSMN(planillaSeleccionada.detalles).length > 0">
+        <div class="tbh-left">
+          <span class="badge-num-tabla warning">2</span>
+          <div>
+            <h3 class="subseccion-titulo text-diferencia">
+              Tabla Extra Inferior: Planilla Adicional por Diferencia al Salario Mínimo Nacional (Bs 3.300,00 - Art. 7 Reg. Cotizaciones)
+            </h3>
+            <p class="subseccion-sub">
+              Muestra ÚNICAMENTE a los trabajadores con Total Ganado &lt; 3.300 Bs. Se liquida el 10% patronal sobre la diferencia para alcanzar el SMN.
+            </p>
+          </div>
+        </div>
+        <div class="badge-aviso-art7">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+          <span>Exigibilidad Art. 7 CSC / DS 25714</span>
+        </div>
+      </div>
+
+      <div class="table-responsive" *ngIf="obtenerTrabajadoresMenoresSMN(planillaSeleccionada.detalles).length > 0">
+        <table class="custom-table table-diferencia-art7">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Documento de Identidad</th>
+              <th>Apellidos y Nombres</th>
+              <th>Ocupación</th>
+              <th>Total Ganado Declarado</th>
+              <th>SMN Vigente</th>
+              <th>Diferencia al SMN (3.300 - TG)</th>
+              <th>Aporte 10% Planilla Gral.</th>
+              <th>Aporte 10% s/Diferencia SMN</th>
+              <th>Total Aporte Legal Exigible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of obtenerTrabajadoresMenoresSMN(planillaSeleccionada.detalles); let i = index">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ d.dap_ci_trabajador || '-' }}</strong></td>
+              <td><strong>{{ d.dap_nombre_trabajador }}</strong></td>
+              <td>{{ d.dap_cargo || 'EMPLEADO' }}</td>
+              <td class="monto-declarado">Bs {{ d.dap_total_ganado | number:'1.2-2' }}</td>
+              <td class="monto-smn">Bs {{ SMN_VIGENTE | number:'1.2-2' }}</td>
+              <td class="monto-diferencia danger-text">
+                <strong>Bs {{ calcularDiferenciaSMN(d) | number:'1.2-2' }}</strong>
+              </td>
+              <td>Bs {{ calcularAporteGeneral10(d) | number:'1.2-2' }}</td>
+              <td class="monto-aporte-dif danger-text">
+                <strong>+ Bs {{ calcularAporteDiferencia10(d) | number:'1.2-2' }}</strong>
+              </td>
+              <td class="monto-total-trabajador success-text">
+                <strong>= Bs {{ calcularAporteTotalExigible(d) | number:'1.2-2' }}</strong>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CUADRO CONTABLE DE LIQUIDACIÓN DE LA PLANILLA (3 RENGLONES) -->
+      <div class="cuadro-liquidacion-contable glass">
+        <div class="clc-titulo">
+          <ion-icon name="calculator-outline"></ion-icon>
+          <span>Resumen de Liquidación Contable de la Planilla (Área de Cotizaciones)</span>
+        </div>
+
+        <div class="clc-renglones">
+          <div class="clc-renglon">
+            <span class="clc-concepto">Subtotal Aporte 10% Planilla General (sobre Total Ganado declarado):</span>
+            <span class="clc-monto">
+              Bs {{ (planillaSeleccionada.pls_subtotal_aporte_general ?? subtotalPlanillaGeneral(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </span>
+          </div>
+          <div class="clc-renglon alerta">
+            <span class="clc-concepto">(+) Subtotal Aporte 10% Planilla por Diferencia SMN (sobre diferencias a 3.300 Bs):</span>
+            <span class="clc-monto danger-text">
+              + Bs {{ (planillaSeleccionada.pls_subtotal_aporte_diferencia_smn ?? subtotalPlanillaDiferencia(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </span>
+          </div>
+          <div class="clc-renglon consolidado">
+            <span class="clc-concepto">(=) TOTAL APORTE PATRONAL CONSOLIDADO A PAGAR:</span>
+            <span class="clc-monto grand-total success-text">
+              Bs {{ (planillaSeleccionada.pls_total_aporte_consolidado ?? totalConsolidadoAporte(planillaSeleccionada.detalles)) | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   </ng-container>
@@ -511,5 +1031,115 @@
       </div>
     </div>
   </ng-container>
+
+  <!-- ========================================== -->
+  <!-- MODAL: IMPORTAR PLANILLA EXCEL / OVT       -->
+  <!-- ========================================== -->
+  <div class="modal-backdrop" *ngIf="mostrarModalImportar">
+    <div class="modal-box glass">
+      <div class="modal-header">
+        <div class="modal-titulo-wrap">
+          <ion-icon name="cloud-upload-outline" class="modal-icon"></ion-icon>
+          <div>
+            <h3 class="modal-titulo">Importar Nómina Excel / OVT</h3>
+            <p class="modal-sub">Formato oficial Ministerio de Trabajo / Planilla de Sueldos</p>
+          </div>
+        </div>
+        <ion-button fill="clear" color="medium" (click)="cerrarModalImportar()">
+          <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-empresa-tag" *ngIf="empresaSeleccionada">
+          <ion-icon name="business-outline"></ion-icon>
+          <span>Empresa: <strong>{{ empresaSeleccionada.mpr_razon_social }}</strong> (NIT: {{ empresaSeleccionada.mpr_nit }})</span>
+        </div>
+
+        <div class="modal-plantilla-row">
+          <span>¿No dispones del formato de 24 columnas del Ministerio de Trabajo?</span>
+          <ion-button fill="outline" size="small" color="primary" (click)="descargarPlantillaOficialOvt()">
+            <ion-icon slot="start" name="download-outline"></ion-icon>
+            Descargar Plantilla Oficial Ministerio de Trabajo (.xlsx)
+          </ion-button>
+        </div>
+
+        <div class="form-grid-header modal-periodo-grid">
+          <div class="input-group">
+            <label class="input-label">Gestión (Año):</label>
+            <input type="number" [(ngModel)]="importGestion" class="custom-input" min="2020" max="2035" />
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Mes Devengado:</label>
+            <select [(ngModel)]="importMes" class="custom-select">
+              <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Zona Drag & Drop -->
+        <div
+          class="dropzone-area"
+          [class.drag-over]="esDragOver"
+          [class.has-file]="archivoSeleccionado"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)">
+
+          <input
+            type="file"
+            #fileInput
+            accept=".xlsx, .xls, .csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, text/csv"
+            (change)="onFileSelected($event)"
+            style="display: none;" />
+
+          <div *ngIf="!archivoSeleccionado" class="dropzone-content" (click)="fileInput.click()">
+            <div class="upload-icon-circle">
+              <ion-icon name="cloud-upload-outline"></ion-icon>
+            </div>
+            <h4>Arrastra tu archivo Excel aquí o haz clic para buscar</h4>
+            <p>Archivos admitidos: <strong>.xlsx, .xls, .csv</strong> (formato libro de sueldos OVT)</p>
+            <span class="btn-seleccionar">Explorar equipo</span>
+          </div>
+
+          <div *ngIf="archivoSeleccionado" class="file-preview-card">
+            <div class="file-info">
+              <ion-icon name="document-text" class="file-icon"></ion-icon>
+              <div>
+                <strong class="file-name">{{ nombreArchivo }}</strong>
+                <span class="file-size">{{ tamanoArchivo }}</span>
+              </div>
+            </div>
+            <ion-button fill="clear" color="danger" size="small" (click)="removerArchivo()">
+              <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+            </ion-button>
+          </div>
+        </div>
+
+        <!-- Alerta informativa de validaciones -->
+        <div class="alert-box-info mini">
+          <ion-icon name="information-circle-outline"></ion-icon>
+          <div>
+            <strong>Validación Automática en Servidor:</strong>
+            El motor de Integra validará C.I., Nombres y Total Ganado. Si un trabajador gana menos de 3.300 Bs, liquidará automáticamente la <em>Planilla por Diferencia SMN</em>.
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <ion-button fill="outline" color="medium" (click)="cerrarModalImportar()">
+          Cancelar
+        </ion-button>
+        <ion-button
+          color="primary"
+          [disabled]="importando || !archivoSeleccionado"
+          (click)="procesarImportacion()">
+          <ion-spinner *ngIf="importando" name="crescent"></ion-spinner>
+          <span *ngIf="!importando">Subir y Procesar Nómina</span>
+        </ion-button>
+      </div>
+    </div>
+  </div>
 
 </ion-content>

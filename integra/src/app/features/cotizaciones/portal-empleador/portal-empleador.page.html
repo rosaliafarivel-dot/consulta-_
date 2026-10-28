@@ -1,0 +1,899 @@
+<ion-content class="ion-padding portal-container">
+
+  <!-- ============================================================== -->
+  <!-- PANTALLA 1: ACCESO PATRONAL (LOGIN AISLADO DEL EMPLEADOR)     -->
+  <!-- ============================================================== -->
+  <div class="login-wrapper" *ngIf="pantalla === 'login'">
+    <div class="login-card glass">
+      <div class="login-header">
+        <div class="logo-circle">
+          <ion-icon name="business-outline"></ion-icon>
+        </div>
+        <div class="institucion-badge">Caja de Salud de Caminos · ASUSS</div>
+        <h1 class="portal-titulo">Portal Digital del Empleador</h1>
+        <p class="portal-subtitulo">
+          Declaración de Planillas en Línea y Liquidación de Aportes CSC (Inspirado en SIAT en Línea / SIPRUNP Gestora / Previred)
+        </p>
+      </div>
+
+      <div class="login-form">
+        <div class="input-group">
+          <label class="input-label">NIT de la Empresa Empleadora:</label>
+          <input
+            type="text"
+            [(ngModel)]="nitInput"
+            placeholder="Ej. 1028492024"
+            class="custom-input large" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">N° de Empleador CSC / Matrícula Patronal:</label>
+          <input
+            type="text"
+            [(ngModel)]="patronalInput"
+            placeholder="Ej. 01-1028492-01"
+            class="custom-input" />
+        </div>
+
+        <ion-button
+          expand="block"
+          color="primary"
+          class="btn-ingresar"
+          [disabled]="cargandoLogin"
+          (click)="ingresarConNit()">
+          <ion-spinner *ngIf="cargandoLogin" name="crescent"></ion-spinner>
+          <span *ngIf="!cargandoLogin">
+            <ion-icon slot="start" name="log-in-outline"></ion-icon>
+            Ingresar al Portal Patronal
+          </span>
+        </ion-button>
+      </div>
+
+      <!-- ACCESO RÁPIDO DEMOSTRACIÓN (1-CLIC) -->
+      <div class="demo-section">
+        <div class="demo-divider">
+          <span>O ACCEDE EN MODO DEMOSTRACIÓN CON 1 CLIC</span>
+        </div>
+        <p class="demo-hint">Seleccione una empresa registrada en el padrón para simular la declaración del contador:</p>
+        <div class="demo-buttons-grid">
+          <button
+            type="button"
+            *ngFor="let emp of empresasDemo"
+            class="demo-chip-btn"
+            (click)="ingresarDemo(emp)">
+            <ion-icon name="shield-checkmark"></ion-icon>
+            <div class="chip-info">
+              <strong>{{ emp.razonSocial }}</strong>
+              <span>NIT: {{ emp.nit }} · Patronal: {{ emp.numeroPatronal }}</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="login-footer">
+        <ion-button fill="clear" size="small" color="medium" (click)="volverAIntegra()">
+          <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
+          Volver a Ventanilla CSC (INTEGRA Central)
+        </ion-button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- PANTALLA 2: TABLERO DEL CONTADOR DE LA EMPRESA                -->
+  <!-- ============================================================== -->
+  <div class="dashboard-wrapper" *ngIf="pantalla === 'dashboard' && empresaActiva">
+
+    <!-- BARRA SUPERIOR DEL PORTAL EXTERNO -->
+    <div class="portal-nav-bar glass">
+      <div class="pnb-left">
+        <div class="portal-badge-live">
+          <span class="live-dot"></span>
+          <span>PORTAL DIGITAL DEL EMPLEADOR · MODO SIAT / EN LÍNEA</span>
+        </div>
+        <h2 class="empresa-titulo-live">{{ empresaActiva.razonSocial }}</h2>
+        <div class="empresa-datos-chips">
+          <span class="chip-tag">NIT: <strong>{{ empresaActiva.nit }}</strong></span>
+          <span class="chip-tag">N° Patronal CSC: <strong>{{ empresaActiva.numeroPatronal }}</strong></span>
+          <span class="chip-tag tipo">Sector Privado</span>
+        </div>
+      </div>
+
+      <div class="pnb-right">
+        <ion-button fill="outline" color="primary" size="small" (click)="descargarPlantilla()">
+          <ion-icon slot="start" name="download-outline"></ion-icon>
+          Plantilla OVT (.xlsx)
+        </ion-button>
+        <ion-button fill="outline" color="warning" size="small" (click)="volverAIntegra()" title="Simular atención de la Lic. Yanine en ventanilla">
+          <ion-icon slot="start" name="swap-horizontal-outline"></ion-icon>
+          Ir a Ventanilla CSC
+        </ion-button>
+        <ion-button fill="clear" color="danger" size="small" (click)="cerrarSesion()">
+          <ion-icon slot="start" name="log-out-outline"></ion-icon>
+          Salir
+        </ion-button>
+      </div>
+    </div>
+
+    <!-- SELECTOR DE MODALIDAD (MODO 1: EN LÍNEA VS MODO 2: EXCEL) -->
+    <div class="modalidad-switcher glass">
+      <div class="ms-buttons">
+        <button
+          type="button"
+          class="btn-modo"
+          [class.activo]="modoDeclaracion === 'digital'"
+          (click)="cambiarModo('digital')">
+          <ion-icon name="flash-outline"></ion-icon>
+          <div class="modo-texts">
+            <span class="modo-title">Modo 1: Declaración Digital en Línea</span>
+            <span class="modo-sub">Edición en Grilla Web en Tiempo Real (Recomendado / Tipo SIAT / Previred)</span>
+          </div>
+          <span class="badge-recomendado">RECOMENDADO</span>
+        </button>
+
+        <button
+          type="button"
+          class="btn-modo"
+          [class.activo]="modoDeclaracion === 'excel'"
+          (click)="cambiarModo('excel')">
+          <ion-icon name="document-text-outline"></ion-icon>
+          <div class="modo-texts">
+            <span class="modo-title">Modo 2: Carga Masiva con Archivo Excel</span>
+            <span class="modo-sub">Para nóminas masivas de cientos de trabajadores (.xlsx de 24 columnas)</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODO 1: DECLARACIÓN DIGITAL EN LÍNEA (GRILLA WEB INTERACTIVA)  -->
+    <!-- ============================================================== -->
+    <div class="modo-digital-container" *ngIf="modoDeclaracion === 'digital'">
+
+      <!-- BARRA DE PARÁMETROS Y AUTOGENERACIÓN EN 1 CLIC -->
+      <div class="panel-autogeneracion glass">
+        <div class="pa-periodo">
+          <div class="input-group-inline">
+            <label>Gestión:</label>
+            <input type="number" [(ngModel)]="gestion" (change)="onPeriodoChange()" class="custom-input small" min="2020" max="2035" />
+          </div>
+          <div class="input-group-inline">
+            <label>Mes:</label>
+            <select [(ngModel)]="mes" (change)="onPeriodoChange()" class="custom-select small">
+              <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pa-actions">
+          <button
+            type="button"
+            class="btn-autogenerar-hero"
+            [disabled]="cargandoAutogeneracion"
+            (click)="autogenerarPlanillaDigital()">
+            <ion-spinner *ngIf="cargandoAutogeneracion" name="crescent"></ion-spinner>
+            <ion-icon *ngIf="!cargandoAutogeneracion" name="flash"></ion-icon>
+            <span>⚡ Autogenerar Planilla desde Padrón de Afiliados / Clonar Mes Anterior</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn-agregar-trabajador"
+            (click)="agregarTrabajador()">
+            <ion-icon name="person-add-outline"></ion-icon>
+            <span>➕ Agregar Trabajador</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- BANNER DE ORIGEN DE DATOS SINCRONIZADOS -->
+      <div class="banner-origen-datos glass" *ngIf="descripcionOrigen">
+        <div class="bod-left">
+          <ion-icon name="information-circle-outline"></ion-icon>
+          <div>
+            <strong>Origen de la Nómina Digital:</strong> {{ descripcionOrigen }}
+            <span class="badge-smn-info">SMN Vigente: Bs {{ SMN_VIGENTE | number:'1.2-2' }}</span>
+          </div>
+        </div>
+        <div class="bod-right">
+          <span class="badge-alerta-count" *ngIf="totalesGrilla.trabajadoresBajoSmn > 0">
+            <ion-icon name="alert-circle"></ion-icon>
+            {{ totalesGrilla.trabajadoresBajoSmn }} empleado(s) con Total Ganado &lt; 3.300 Bs (Aplica Diferencia Lic. Yanine)
+          </span>
+        </div>
+      </div>
+
+      <!-- GRILLA WEB EDITABLE EN TIEMPO REAL (HOJA DE CÁLCULO DIGITAL) -->
+      <div class="grilla-card glass">
+        <div class="grilla-card-header">
+          <div>
+            <h3 class="grilla-titulo">
+              <ion-icon name="grid-outline"></ion-icon>
+              Grilla Web Interactiva de Sueldos y Salarios (Modo Hoja de Cálculo en Vivo)
+            </h3>
+            <p class="grilla-sub">
+              Modifique directamente los días pagados, el haber básico o los bonos en las celdas. Los aportes legales y las 2 tablas se recalculan en vivo instantáneamente.
+            </p>
+          </div>
+          <div class="grilla-counter">
+            Total Trabajadores: <strong>{{ trabajadoresGrilla.length }}</strong>
+          </div>
+        </div>
+
+        <div class="table-responsive grilla-scroll-container">
+          <table class="grilla-web-table">
+            <thead>
+              <tr class="header-superiores">
+                <th colspan="6" class="th-super-personal">DATOS DEL TRABAJADOR</th>
+                <th colspan="7" class="th-super-bonos">HABER BÁSICO Y BONOS MENSUALES (COLUMNAS 1 A 7)</th>
+                <th colspan="5" class="th-super-totales">TOTALES Y DESCUENTOS LABORALES</th>
+                <th colspan="2" class="th-super-patronal">APORTE CSC</th>
+                <th rowspan="2" class="th-accion">ACCIONES</th>
+              </tr>
+              <tr class="header-columnas">
+                <th class="col-nro">#</th>
+                <th class="col-ci">Documento C.I. *</th>
+                <th class="col-nombre">Apellidos y Nombres *</th>
+                <th class="col-sexo">Sexo</th>
+                <th class="col-cargo">Ocupación / Cargo</th>
+                <th class="col-dias">Días</th>
+
+                <th class="col-moneda">(1) Haber Básico</th>
+                <th class="col-moneda">(2) B. Antigüedad</th>
+                <th class="col-moneda">(3) B. Producción</th>
+                <th class="col-moneda">(4) Sub. Frontera</th>
+                <th class="col-moneda">(5) T. Extra</th>
+                <th class="col-moneda">(6) P. Dominical</th>
+                <th class="col-moneda">(7) Otros Bonos</th>
+
+                <th class="col-moneda highlight-tg">(8) Total Ganado</th>
+                <th class="col-moneda">AFP 12.71%</th>
+                <th class="col-moneda">RC-IVA</th>
+                <th class="col-moneda">Total Desc.</th>
+                <th class="col-moneda">Líq. Pagable</th>
+
+                <th class="col-moneda highlight-aporte">Aporte 10% CSC</th>
+                <th class="col-estado">Condición SMN</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let t of trabajadoresGrilla; let i = index" [class.fila-alerta-smn]="t.esMenorSmn">
+                <td class="cell-center">{{ i + 1 }}</td>
+                <td>
+                  <input
+                    type="text"
+                    [(ngModel)]="t.ci"
+                    placeholder="Ej. 4829102 LP"
+                    class="cell-input ci" />
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    [(ngModel)]="t.apellidosNombres"
+                    placeholder="Apellidos y Nombres completos"
+                    class="cell-input nombre" />
+                </td>
+                <td class="cell-center">
+                  <select [(ngModel)]="t.sexo" class="cell-select">
+                    <option value="V">V</option>
+                    <option value="M">M</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="text"
+                    [(ngModel)]="t.cargo"
+                    placeholder="Cargo"
+                    class="cell-input cargo" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    [(ngModel)]="t.diasPagados"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input dias" />
+                </td>
+
+                <!-- COLUMNAS DE HABER Y BONOS EDITABLES EN VIVO -->
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.haberBasico"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda money-hb" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.bonoAntiguedad"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.bonoProduccion"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.subsidioFrontera"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.trabajoExtraordinario"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.pagoDominical"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.otrosBonos"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda" />
+                </td>
+
+                <!-- COLUMNAS CALCULADAS AUTOMÁTICAMENTE -->
+                <td class="cell-moneda cell-bold tg-cell">
+                  <span [class.text-danger-bold]="t.esMenorSmn">
+                    Bs {{ t.totalGanado | number:'1.2-2' }}
+                  </span>
+                </td>
+                <td class="cell-moneda text-muted">
+                  Bs {{ t.afp | number:'1.2-2' }}
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    step="0.01"
+                    [(ngModel)]="t.rcIva"
+                    (input)="recalcularEnVivo()"
+                    class="cell-input moneda rciva" />
+                </td>
+                <td class="cell-moneda text-muted">
+                  Bs {{ t.totalDescuentos | number:'1.2-2' }}
+                </td>
+                <td class="cell-moneda text-primary-bold">
+                  Bs {{ t.liquidoPagable | number:'1.2-2' }}
+                </td>
+
+                <!-- APORTE PATRONAL 10% Y ALERTA SMN -->
+                <td class="cell-moneda cell-aporte-highlight">
+                  <strong>Bs {{ t.aporteTotalTrabajador | number:'1.2-2' }}</strong>
+                </td>
+                <td class="cell-center">
+                  <span *ngIf="t.esMenorSmn" class="badge-tag-smn-danger" title="Aplica Aporte Adicional por Diferencia a 3.300 Bs">
+                    &lt; SMN (Dif: +Bs {{ t.diferenciaSmn | number:'1.2-2' }})
+                  </span>
+                  <span *ngIf="!t.esMenorSmn" class="badge-tag-smn-ok">
+                    &gt;= SMN
+                  </span>
+                </td>
+
+                <td class="cell-center">
+                  <button
+                    type="button"
+                    class="btn-eliminar-fila"
+                    (click)="eliminarTrabajador(i)"
+                    title="Dar de baja o quitar trabajador">
+                    <ion-icon name="trash-outline"></ion-icon>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+
+            <!-- FILA DE TOTALES GLOBALES DE LA GRILLA -->
+            <tfoot>
+              <tr class="fila-totales-grilla">
+                <td colspan="6" class="totales-label">TOTALES DECLARADOS EN GRILLA:</td>
+                <td class="cell-moneda">Bs {{ totalesGrilla.totalHaberBasico | number:'1.2-2' }}</td>
+                <td class="cell-moneda">Bs {{ totalesGrilla.totalBonoAntiguedad | number:'1.2-2' }}</td>
+                <td colspan="5" class="cell-moneda">Bs {{ totalesGrilla.totalOtrosBonos | number:'1.2-2' }}</td>
+                <td class="cell-moneda cell-bold tg-total">Bs {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</td>
+                <td class="cell-moneda">Bs {{ totalesGrilla.totalAfp1271 | number:'1.2-2' }}</td>
+                <td class="cell-moneda">Bs {{ totalesGrilla.totalRcIva | number:'1.2-2' }}</td>
+                <td>-</td>
+                <td class="cell-moneda">Bs {{ totalesGrilla.totalLiquidoPagable | number:'1.2-2' }}</td>
+                <td class="cell-moneda aporte-grand-total">Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</td>
+                <td colspan="2">-</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- ============================================================== -->
+      <!-- RESULTADOS EN VIVO DE LAS 2 TABLAS Y EL CUADRO CONTABLE       -->
+      <!-- ============================================================== -->
+
+      <!-- TARJETAS SUPERIORES DE TOTALES EN TIEMPO REAL -->
+      <div class="pre-stats-grid">
+        <div class="stat-card glass highlight-general">
+          <div class="stat-icon-wrapper blue">
+            <ion-icon name="people-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">1. Aporte 10% Planilla General</div>
+            <div class="stat-value">
+              Bs {{ totalesGrilla.subtotalPlanillaGeneral | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">10% sobre Total Ganado Real ({{ trabajadoresGrilla.length }} dependientes)</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-smn">
+          <div class="stat-icon-wrapper pink">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">2. (+) Aporte 10% Diferencia SMN</div>
+            <div class="stat-value danger-text">
+              + Bs {{ totalesGrilla.subtotalPlanillaDiferencia | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Lic. Yanine / Art. 7 DS 25714 ({{ totalesGrilla.trabajadoresBajoSmn }} caso(s) &lt; 3.300 Bs)</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-total">
+          <div class="stat-icon-wrapper green">
+            <ion-icon name="cash-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">3. (=) Monto Exacto a Depositar</div>
+            <div class="stat-value success-text">
+              Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Total Líquido Exigible para Banco</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA 1: PLANILLA GENERAL DE SUELDOS (10% SOBRE TOTAL GANADO REAL) -->
+      <div class="tabla-banner-header">
+        <div class="tbh-left">
+          <span class="badge-num-tabla primary">1</span>
+          <div>
+            <h3 class="subseccion-titulo">Tabla 1: Planilla General de Sueldos y Salarios (10% General)</h3>
+            <p class="subseccion-sub">
+              Nómina completa calculada en tiempo real. El aporte patronal base del 10% se liquida sobre el Total Ganado efectivamente devengado.
+            </p>
+          </div>
+        </div>
+        <div class="tbh-right-total">
+          Subtotal Tabla 1: <strong>Bs {{ totalesGrilla.subtotalPlanillaGeneral | number:'1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="custom-table table-oficial-ovt">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>C.I.</th>
+              <th>Trabajador</th>
+              <th>Cargo</th>
+              <th>Total Ganado Real</th>
+              <th>Haber Básico</th>
+              <th>Aporte Patronal 10% (General)</th>
+              <th>Estado ante SMN</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of trabajadoresGrilla; let i = index" [class.fila-alerta-smn]="t.esMenorSmn">
+              <td>{{ i + 1 }}</td>
+              <td><strong>{{ t.ci || '-' }}</strong></td>
+              <td>{{ t.apellidosNombres }}</td>
+              <td>{{ t.cargo || 'EMPLEADO' }}</td>
+              <td class="monto-resaltado">
+                <strong [class.danger-text]="t.esMenorSmn">Bs {{ t.totalGanado | number:'1.2-2' }}</strong>
+              </td>
+              <td>Bs {{ t.haberBasico | number:'1.2-2' }}</td>
+              <td class="monto-cell">
+                <strong>Bs {{ t.aporteGeneral10 | number:'1.2-2' }}</strong>
+              </td>
+              <td>
+                <span *ngIf="t.esMenorSmn" class="badge-alerta-smn">
+                  <ion-icon name="alert-circle"></ion-icon>
+                  &lt; SMN 3.300 Bs (Aplica Tabla 2)
+                </span>
+                <span *ngIf="!t.esMenorSmn" class="badge-norm-mini">
+                  &gt;= SMN (Normal)
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- TABLA 2: PLANILLA ADICIONAL POR DIFERENCIA AL SMN (LIC. YANINE / ART. 7) -->
+      <div class="tabla-banner-header extra-diferencia" *ngIf="obtenerTrabajadoresBajoSmn().length > 0">
+        <div class="tbh-left">
+          <span class="badge-num-tabla warning">2</span>
+          <div>
+            <h3 class="subseccion-titulo text-diferencia">
+              Tabla 2 (Lic. Yanine): Planilla Adicional por Diferencia al Salario Mínimo Nacional (Bs 3.300,00)
+            </h3>
+            <p class="subseccion-sub">
+              Art. 7 Reglamento de Cotizaciones CSC / DS 25714 — Aplica <strong>exclusivamente</strong> a los trabajadores con salario inferior al mínimo nacional de 3.300 Bs.
+            </p>
+          </div>
+        </div>
+        <div class="badge-aviso-art7">
+          <ion-icon name="shield-checkmark-outline"></ion-icon>
+          <span>Exigibilidad Legal Art. 7 CSC</span>
+        </div>
+      </div>
+
+      <div class="table-responsive" *ngIf="obtenerTrabajadoresBajoSmn().length > 0">
+        <table class="custom-table table-diferencia-art7">
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Documento de Identidad</th>
+              <th>Apellidos y Nombres</th>
+              <th>Ocupación</th>
+              <th>Total Ganado Declarado</th>
+              <th>SMN Vigente</th>
+              <th>Diferencia al SMN (3.300 - TG)</th>
+              <th>Aporte 10% Planilla Gral.</th>
+              <th>Aporte 10% s/Diferencia</th>
+              <th>Total Aporte Legal Exigible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of obtenerTrabajadoresBajoSmn(); let idx = index">
+              <td>{{ idx + 1 }}</td>
+              <td><strong>{{ t.ci || '-' }}</strong></td>
+              <td><strong>{{ t.apellidosNombres }}</strong></td>
+              <td>{{ t.cargo || 'EMPLEADO' }}</td>
+              <td class="monto-declarado">Bs {{ t.totalGanado | number:'1.2-2' }}</td>
+              <td class="monto-smn">Bs {{ SMN_VIGENTE | number:'1.2-2' }}</td>
+              <td class="monto-diferencia danger-text">
+                <strong>Bs {{ t.diferenciaSmn | number:'1.2-2' }}</strong>
+              </td>
+              <td>Bs {{ t.aporteGeneral10 | number:'1.2-2' }}</td>
+              <td class="monto-aporte-dif danger-text">
+                <strong>+ Bs {{ t.aporteDiferencia10 | number:'1.2-2' }}</strong>
+              </td>
+              <td class="monto-total-trabajador success-text">
+                <strong>= Bs {{ t.aporteTotalTrabajador | number:'1.2-2' }}</strong>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CUADRO CONTABLE OFICIAL DE 3 RENGLONES -->
+      <div class="cuadro-liquidacion-contable glass">
+        <div class="clc-titulo">
+          <ion-icon name="calculator-outline"></ion-icon>
+          <span>CUADRO RESUMEN DE LIQUIDACIÓN PATRONAL CSC (MONTO OFICIAL PARA DEPÓSITO BANCARIO)</span>
+        </div>
+
+        <div class="clc-renglones">
+          <div class="clc-renglon">
+            <span class="clc-concepto">1. Subtotal Aporte Patronal 10% Planilla General de Sueldos (sobre Total Ganado real):</span>
+            <span class="clc-monto">
+              Bs {{ totalesGrilla.subtotalPlanillaGeneral | number:'1.2-2' }}
+            </span>
+          </div>
+          <div class="clc-renglon alerta">
+            <span class="clc-concepto">2. (+) Subtotal Aporte Patronal Adicional por Diferencia al SMN (10% sobre Diferencia de dependientes &lt; 3.300 Bs):</span>
+            <span class="clc-monto danger-text">
+              + Bs {{ totalesGrilla.subtotalPlanillaDiferencia | number:'1.2-2' }}
+            </span>
+          </div>
+          <div class="clc-renglon consolidado">
+            <span class="clc-concepto">3. (=) TOTAL APORTE PATRONAL CONSOLIDADO A PAGAR / DEPOSITAR EN BANCO:</span>
+            <span class="clc-monto grand-total success-text">
+              Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTÓN PRINCIPAL DE CONFIRMACIÓN DE DECLARACIÓN DIGITAL -->
+      <div class="botonera-confirmacion-digital glass">
+        <div class="bcd-info">
+          <h4>¿Listo para Pre-Declarar ante la Caja de Salud de Caminos?</h4>
+          <p>
+            Al confirmar, se registrará la planilla en estado <strong>BORRADOR</strong>, se generará el Código Único <code>PRE-COT-2026-XXXX</code> y la huella digital criptográfica SHA-256 para su apersonamiento a ventanilla.
+          </p>
+        </div>
+        <div class="bcd-action">
+          <button
+            type="button"
+            class="btn-confirmar-declaracion-hero"
+            [disabled]="declarandoEnLinea || trabajadoresGrilla.length === 0"
+            (click)="confirmarDeclaracionDigital()">
+            <ion-spinner *ngIf="declarandoEnLinea" name="crescent"></ion-spinner>
+            <span *ngIf="!declarandoEnLinea">
+              <ion-icon name="shield-checkmark"></ion-icon>
+              Confirmar Pre-Declaración Digital y Generar Ficha para Ventanilla
+            </span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- MODO 2: CARGA Y DESCARGA MASIVA EXCEL (.xlsx)                 -->
+    <!-- ============================================================== -->
+    <div class="modo-excel-container" *ngIf="modoDeclaracion === 'excel'">
+
+      <div class="flujo-grid">
+        <!-- TARJETA PASO 1: DESCARGAR PLANTILLA -->
+        <div class="flujo-card glass">
+          <div class="flujo-card-badge">PASO 1</div>
+          <div class="flujo-icon blue">
+            <ion-icon name="document-text-outline"></ion-icon>
+          </div>
+          <h3>1. Descargar Plantilla Oficial</h3>
+          <p>
+            Libro de sueldos oficial del Ministerio de Trabajo (24 columnas) preconfigurado con el membrete, NIT y Razón Social de su empresa.
+          </p>
+          <ion-button expand="block" fill="outline" color="primary" (click)="descargarPlantilla()">
+            <ion-icon slot="start" name="download-outline"></ion-icon>
+            Descargar .xlsx de 24 Columnas
+          </ion-button>
+        </div>
+
+        <!-- TARJETA PASO 2: SUBIR PLANILLA Y PRE-LIQUIDAR -->
+        <div class="flujo-card glass destacado">
+          <div class="flujo-card-badge orange">PASO 2</div>
+          <div class="flujo-icon teal">
+            <ion-icon name="cloud-upload-outline"></ion-icon>
+          </div>
+          <h3>2. Subir Planilla y Pre-Liquidar</h3>
+          <p>
+            Suba su nómina mensual en formato Excel/CSV. El sistema aplicará automáticamente la verificación contra el Salario Mínimo Nacional (3.300 Bs).
+          </p>
+
+          <div class="periodo-inputs-row">
+            <div class="input-group">
+              <label class="input-label">Gestión:</label>
+              <input type="number" [(ngModel)]="gestion" class="custom-input" min="2020" max="2035" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Mes:</label>
+              <select [(ngModel)]="mes" class="custom-select">
+                <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- ZONA DRAG & DROP -->
+          <div
+            class="portal-dropzone"
+            [class.drag-over]="esDragOver"
+            [class.has-file]="archivoSeleccionado"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)">
+
+            <input
+              type="file"
+              #fileInputPortal
+              accept=".xlsx, .xls, .csv"
+              (change)="onFileSelected($event)"
+              style="display: none;" />
+
+            <div *ngIf="!archivoSeleccionado" class="dropzone-inner" (click)="fileInputPortal.click()">
+              <ion-icon name="cloud-upload-outline" class="upload-icon-anim"></ion-icon>
+              <strong>Haga clic o arrastre su archivo Excel aquí</strong>
+              <span>Archivos .xlsx, .xls o .csv del Ministerio de Trabajo</span>
+            </div>
+
+            <div *ngIf="archivoSeleccionado" class="dropzone-file-card">
+              <div class="df-info">
+                <ion-icon name="document-text" class="df-icon"></ion-icon>
+                <div>
+                  <strong>{{ nombreArchivo }}</strong>
+                  <span>{{ tamanoArchivo }}</span>
+                </div>
+              </div>
+              <ion-button fill="clear" color="danger" size="small" (click)="removerArchivo()">
+                <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+              </ion-button>
+            </div>
+          </div>
+
+          <ion-button
+            expand="block"
+            color="success"
+            class="btn-predeclarar"
+            [disabled]="subiendoPlanilla || !archivoSeleccionado"
+            (click)="preDeclararPlanilla()">
+            <ion-spinner *ngIf="subiendoPlanilla" name="crescent"></ion-spinner>
+            <span *ngIf="!subiendoPlanilla">
+              <ion-icon slot="start" name="receipt-outline"></ion-icon>
+              Pre-Declarar Planilla y Liquidar Aporte
+            </span>
+          </ion-button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- FICHA / COMPROBANTE OFICIAL DE PRE-RECEPCIÓN DE TRÁMITE        -->
+    <!-- ============================================================== -->
+    <div class="comprobante-card glass" *ngIf="predeclaracionResultado">
+      <div class="comprobante-header">
+        <div class="ch-left">
+          <div class="badge-comprobante-ok">
+            <ion-icon name="checkmark-done-circle"></ion-icon>
+            <span>PRE-RECEPCIÓN DIGITAL EXITOSA EN EL SISTEMA</span>
+          </div>
+          <h2 class="comprobante-titulo">Comprobante de Pre-Declaración Patronal</h2>
+          <p class="comprobante-periodo">
+            Período Devengado: <strong>{{ nombreMes(predeclaracionResultado.pls_periodo_mes || mes) }} / {{ predeclaracionResultado.pls_periodo_gestion || gestion }}</strong> · Dependientes: <strong>{{ predeclaracionResultado.pls_numero_empleados || trabajadoresGrilla.length }}</strong>
+          </p>
+        </div>
+
+        <div class="ch-right">
+          <div class="tramite-box">
+            <span class="tb-label">CÓDIGO ÚNICO DE TRÁMITE:</span>
+            <span class="tb-codigo">{{ predeclaracionResultado.codigoTramite }}</span>
+            <span class="tb-estado-badge borrador">ESTADO: BORRADOR</span>
+          </div>
+          <ion-button fill="outline" color="dark" size="small" (click)="imprimirComprobante()">
+            <ion-icon slot="start" name="print-outline"></ion-icon>
+            Imprimir Comprobante
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- HASH DIGITAL SHA-256 Y AVISO NORMATIVO DE VENTANILLA -->
+      <div class="aviso-ventanilla-box">
+        <div class="avb-icon">
+          <ion-icon name="warning-outline"></ion-icon>
+        </div>
+        <div class="avb-content">
+          <h4>INSTRUCCIONES PARA EL SELLADO OFICIAL EN VENTANILLA CSC:</h4>
+          <p class="avb-texto">
+            {{ predeclaracionResultado.mensajeVentanilla }}
+          </p>
+          <div class="hash-row">
+            <span>Huella Criptográfica Digital (SHA-256):</span>
+            <code>{{ predeclaracionResultado.sha256 || predeclaracionResultado.hashDigital }}</code>
+          </div>
+        </div>
+      </div>
+
+      <!-- TARJETAS SUPERIORES RESUMEN DE LA LIQUIDACIÓN -->
+      <div class="pre-stats-grid">
+        <div class="stat-card glass highlight-general">
+          <div class="stat-icon-wrapper blue">
+            <ion-icon name="people-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">Aporte 10% Planilla General</div>
+            <div class="stat-value">
+              Bs {{ (predeclaracionResultado.totales?.subtotalPlanillaGeneral ?? predeclaracionResultado.pls_subtotal_aporte_general ?? subtotalPlanillaGeneral(predeclaracionResultado.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Sobre Total Ganado declarado</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-smn">
+          <div class="stat-icon-wrapper pink">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">+ Aporte 10% Diferencia SMN</div>
+            <div class="stat-value danger-text">
+              + Bs {{ (predeclaracionResultado.totales?.subtotalPlanillaDiferencia ?? predeclaracionResultado.pls_subtotal_aporte_diferencia_smn ?? subtotalPlanillaDiferencia(predeclaracionResultado.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Art. 7 Reg. Cotizaciones (3.300 Bs)</div>
+          </div>
+        </div>
+
+        <div class="stat-card glass highlight-total">
+          <div class="stat-icon-wrapper green">
+            <ion-icon name="cash-outline"></ion-icon>
+          </div>
+          <div class="stat-content">
+            <div class="stat-label">= Total Aporte Patronal Exigible</div>
+            <div class="stat-value success-text">
+              Bs {{ (predeclaracionResultado.totales?.totalConsolidadoAporte ?? predeclaracionResultado.pls_total_aporte_consolidado ?? totalConsolidadoAporte(predeclaracionResultado.detalles)) | number:'1.2-2' }}
+            </div>
+            <div class="stat-sub">Monto exacto a depositar en banco</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- HISTORIAL: MIS DECLARACIONES PRESENTADAS                       -->
+    <!-- ============================================================== -->
+    <div class="declaraciones-card glass">
+      <div class="card-header-row">
+        <div>
+          <h3 class="card-titulo">Mis Declaraciones Presentadas ante la Caja de Salud de Caminos</h3>
+          <p class="card-subtitulo">
+            Seguimiento en tiempo real del estado de recepción y sellado en Ventanilla CSC
+          </p>
+        </div>
+        <ion-button fill="outline" size="small" color="primary" (click)="cargarMisDeclaraciones()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Actualizar
+        </ion-button>
+      </div>
+
+      <div *ngIf="cargandoDeclaraciones" class="loading-state">
+        <ion-spinner name="crescent"></ion-spinner>
+        <span>Consultando declaraciones en el sistema...</span>
+      </div>
+
+      <div *ngIf="!cargandoDeclaraciones && misDeclaraciones.length === 0" class="empty-state">
+        <ion-icon name="folder-open-outline"></ion-icon>
+        <h4>No registra declaraciones anteriores</h4>
+        <p>Utilice la Grilla Digital en Línea para pre-declarar su planilla en 1 clic sin usar Excel.</p>
+      </div>
+
+      <div class="table-responsive" *ngIf="!cargandoDeclaraciones && misDeclaraciones.length > 0">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>Período</th>
+              <th>Fecha Presentación</th>
+              <th>Dependientes</th>
+              <th>Total Aporte Exigible</th>
+              <th>Estado Ventanilla</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let dec of misDeclaraciones">
+              <td>
+                <strong>{{ nombreMes(dec.pls_periodo_mes) }} / {{ dec.pls_periodo_gestion }}</strong>
+              </td>
+              <td>{{ dec.pls_fecha_presentacion | date:'dd/MM/yyyy' }}</td>
+              <td>{{ dec.pls_numero_empleados }}</td>
+              <td class="monto-cell">
+                <strong>Bs {{ (dec.pls_total_aporte || dec.totalAporte) | number:'1.2-2' }}</strong>
+              </td>
+              <td>
+                <span class="badge-estado" [class.borrador]="dec.pls_estado === 'BORRADOR'" [class.aprobada]="dec.pls_estado === 'APROBADA'">
+                  {{ dec.pls_estado }}
+                </span>
+                <div class="sub-estado" *ngIf="dec.requiereSelloVentanilla">
+                  Apersonarse a Ventanilla CSC con Boleta Bancaria
+                </div>
+              </td>
+              <td>
+                <ion-button fill="clear" size="small" color="primary" (click)="imprimirComprobante()">
+                  <ion-icon slot="icon-only" name="print-outline"></ion-icon>
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</ion-content>

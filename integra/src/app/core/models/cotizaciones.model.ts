@@ -17,11 +17,31 @@ export interface DetalleAporte {
   dap_haber_basico: number;
   dap_smn_vigente?: number;
   dap_es_planilla_diferencia?: boolean;
+  dap_es_menor_smn?: boolean;
   dap_base_calculo?: number;
   dap_porcentaje_aporte?: number;
   dap_monto_aporte: number;
+  dap_aporte_base_10?: number;
+  dap_diferencia_smn?: number;
+  dap_aporte_diferencia_10?: number;
+  dap_aporte_total_trabajador?: number;
   dap_cargo?: string;
   dap_observacion?: string;
+  // Aliases camelCase
+  ciTrabajador?: string;
+  nombreTrabajador?: string;
+  totalGanado?: number;
+  haberBasico?: number;
+  smnVigente?: number;
+  esPlanillaDiferencia?: boolean;
+  esMenorSmn?: boolean;
+  baseCalculo?: number;
+  porcentajeAporte?: number;
+  montoAporte?: number;
+  aporteBase10?: number;
+  diferenciaSmn?: number;
+  aporteDiferencia10?: number;
+  aporteTotalTrabajador?: number;
 }
 
 export interface PlanillaSalarios {
@@ -34,17 +54,37 @@ export interface PlanillaSalarios {
   pls_tipo_planilla: TipoPlanilla;
   pls_estado: EstadoPlanilla;
   pls_total_aporte: number;
+  pls_subtotal_aporte_general?: number;
+  pls_subtotal_aporte_diferencia_smn?: number;
+  pls_total_aporte_consolidado?: number;
+  pls_total_ganado_planilla?: number;
+  pls_total_diferencia_smn?: number;
+  pls_empleados_menores_smn?: number;
   pls_observaciones?: string | null;
   detalles?: DetalleAporte[];
   sancion?: SancionPlanilla | null;
+  // Aliases camelCase
+  subtotalAporteGeneral?: number;
+  subtotalAporteDiferenciaSmn?: number;
+  totalAporteConsolidado?: number;
+  totalGanadoPlanilla?: number;
+  totalDiferenciaSmn?: number;
+  empleadosMenoresSmn?: number;
 }
 
 export interface CalculoAporteResultado {
   esPlanillaDiferencia: boolean;
+  esMenorSmn?: boolean;
   smnVigente: number;
   baseCalculo: number;
   porcentajeAporte: number;
   montoAporte: number;
+  totalGanado?: number;
+  haberBasico?: number;
+  aporteBase10?: number;
+  diferenciaSmn?: number;
+  aporteDiferencia10?: number;
+  aporteTotalTrabajador?: number;
 }
 
 export interface MatrizControlAportes {
