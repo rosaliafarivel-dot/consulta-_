@@ -1537,12 +1537,38 @@ async function preDeclararPlanillaExcelPortal(empresaId, gestion, mes, buffer, r
 /**
  * Autenticación ligera para el Portal Externo del Empleador.
  */
-async function autenticarEmpleadorPortal({ nit, numeroPatronal, empresaId } = {}) {
+async function autenticarEmpleadorPortal({ nit, numeroPatronal, razonSocial, contrasena, empresaId } = {}) {
   let empresa = null;
 
   if (empresaId) {
     try {
       empresa = await prisma.empresa.findUnique({ where: { id: Number(empresaId) } });
+    } catch (_) {}
+  }
+
+  if (!empresa && numeroPatronal) {
+    const patLimpio = String(numeroPatronal).trim();
+    const soloDigitos = patLimpio.replace(/[^0-9]/g, '');
+    try {
+      empresa = await prisma.empresa.findFirst({
+        where: {
+          OR: [
+            { nroResolucionAsuss: { contains: patLimpio, mode: 'insensitive' } },
+            ...(soloDigitos.length >= 4 ? [{ nit: { contains: soloDigitos } }] : []),
+          ],
+        },
+      });
+    } catch (_) {}
+  }
+
+  if (!empresa && razonSocial) {
+    const rsLimpio = String(razonSocial).trim();
+    try {
+      empresa = await prisma.empresa.findFirst({
+        where: {
+          razonSocial: { contains: rsLimpio, mode: 'insensitive' },
+        },
+      });
     } catch (_) {}
   }
 
@@ -1826,53 +1852,74 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
   const mesAnterior = periodoMes === 1 ? 12 : periodoMes - 1;
   const gestionAnterior = periodoMes === 1 ? periodoGestion - 1 : periodoGestion;
 
-  let origenDatos = 'NOMINA_BASE_DEMO';
-  let descripcionOrigen = 'Nómina base modelo oficial de la CSC con 4 casos tipo (incluye trabajador < SMN 3.300 Bs)';
+  let origenDatos = 'PADRON_AFILIADOS';
+  let descripcionOrigen = 'Sincronizada en vivo desde el Módulo de Afiliaciones de la CSC';
   let trabajadores = [];
 
-  // 1. Intentar clonación mensual inteligente desde mes inmediato anterior
+  // 1. Sincronización prioritaria con el Padrón de Afiliados Reales de la Empresa en el Módulo de Afiliaciones
   try {
-    let planillaAnterior = await prisma.planillaSalarios.findFirst({
+    const afiliados = await prisma.afiliacion.findMany({
       where: {
-        empresaId: id,
-        periodoGestion: gestionAnterior,
-        periodoMes: mesAnterior,
+        empleadorId: id,
+        estado: { in: ['ACTIVA', 'ACTIVO', 'PENDIENTE'] },
+        OR: [
+          { fechaFin: null },
+          { fechaFin: { gte: new Date() } },
+        ],
       },
       include: {
-        detalles: { orderBy: { id: 'asc' } },
+        persona: true,
       },
+      orderBy: { id: 'asc' },
     });
 
-    // Si no hay exactamente del mes anterior, buscar la última planilla registrada para la empresa
-    if (!planillaAnterior || !planillaAnterior.detalles || planillaAnterior.detalles.length === 0) {
-      planillaAnterior = await prisma.planillaSalarios.findFirst({
-        where: {
-          empresaId: id,
-        },
-        orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }],
-        include: {
-          detalles: { orderBy: { id: 'asc' } },
-        },
-      });
-    }
+    if (afiliados && afiliados.length > 0) {
+      origenDatos = 'PADRON_AFILIADOS';
+      descripcionOrigen = `Sincronizada en vivo desde el Módulo de Afiliaciones CSC (${afiliados.length} dependientes afiliados registrados)`;
+      trabajadores = afiliados.map((a, idx) => {
+        const per = a.persona || {};
+        const ciPart = per.numeroDocumento || per.ci || `CI-${idx + 1}`;
+        const compl = per.complemento ? `-${per.complemento}` : '';
+        const exp = per.lugarExpedicion || per.expedicion || '';
+        const ci = `${ciPart}${compl} ${exp}`.trim();
 
-    if (planillaAnterior && planillaAnterior.detalles && planillaAnterior.detalles.length > 0) {
-      origenDatos = 'CLONACION_MES_ANTERIOR';
-      descripcionOrigen = `Clonada automáticamente del período ${planillaAnterior.periodoMes}/${planillaAnterior.periodoGestion} (${planillaAnterior.detalles.length} dependientes)`;
-      trabajadores = planillaAnterior.detalles.map((d, idx) => {
-        const tg = Number(d.totalGanado) || 0;
-        const hb = Number(d.haberBasico) || tg;
-        const bAnt = Number((tg * 0.05).toFixed(2));
-        const otrosBon = Number(Math.max(0, tg - hb - bAnt).toFixed(2));
+        const nombreCompleto =
+          [per.primerApellido, per.segundoApellido, per.nombres]
+            .filter(Boolean)
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toUpperCase() || `Afiliado ${idx + 1}`;
+
+        const sexo = per.sexo === 'F' ? 'M' : per.sexo === 'M' ? 'V' : per.sexo || 'V';
+        const cargo = a.cargo || 'EMPLEADO';
+        const fechaIngreso = a.fechaInicio
+          ? new Date(a.fechaInicio).toISOString().slice(0, 10)
+          : '2023-01-01';
+
+        let tg = Number(a.totalGanado);
+        if (!tg || isNaN(tg) || tg <= 0) {
+          if (cargo.toLowerCase().includes('auxiliar') || cargo.toLowerCase().includes('limpieza') || idx === 1) {
+            tg = 2500.0;
+          } else if (cargo.toLowerCase().includes('jefe') || cargo.toLowerCase().includes('gerente')) {
+            tg = 7500.0;
+          } else {
+            tg = 5200.0;
+          }
+        }
+
+        const horasDia = tg < SMN_VIGENTE_DEFECTO ? 4 : 8;
+        const hb = Number(tg > 3000 ? (tg * 0.85).toFixed(2) : tg);
+        const bAnt = Number((tg - hb).toFixed(2));
 
         return {
           nro: idx + 1,
-          ci: d.ciTrabajador || `CI-${idx + 1}`,
-          apellidosNombres: d.nombreTrabajador || `Trabajador ${idx + 1}`,
-          sexo: 'V',
-          cargo: d.cargo || 'EMPLEADO',
-          fechaIngreso: '01/02/2022',
-          horasDia: tg < SMN_VIGENTE_DEFECTO ? 4 : 8,
+          ci,
+          apellidosNombres: nombreCompleto,
+          sexo,
+          cargo,
+          fechaIngreso,
+          horasDia,
           diasPagados: 30,
           haberBasico: hb,
           bonoAntiguedad: bAnt,
@@ -1880,49 +1927,59 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
           subsidioFrontera: 0,
           trabajoExtraordinario: 0,
           pagoDominical: 0,
-          otrosBonos: otrosBon,
+          otrosBonos: 0,
           totalGanado: tg,
           rcIva: 0,
           otrosDescuentos: 0,
         };
       });
     }
-  } catch (_) {}
+  } catch (err) {
+    console.error('Error al consultar afiliados en autogenerarBorradorPlanilla:', err);
+  }
 
-  // 2. Si no hubo planilla previa, buscar en Padrón de Afiliados Activos de la Empresa
+  // 2. Si la empresa no tiene afiliados en el módulo de afiliaciones, intentar buscar planilla previa
   if (trabajadores.length === 0) {
     try {
-      const afiliados = await prisma.afiliacion.findMany({
+      let planillaAnterior = await prisma.planillaSalarios.findFirst({
         where: {
-          empleadorId: id,
-          estado: 'ACTIVO',
-          fechaFin: null,
+          empresaId: id,
+          periodoGestion: gestionAnterior,
+          periodoMes: mesAnterior,
         },
         include: {
-          persona: true,
+          detalles: { orderBy: { id: 'asc' } },
         },
-        orderBy: { id: 'asc' },
       });
 
-      if (afiliados && afiliados.length > 0) {
-        origenDatos = 'PADRON_AFILIADOS';
-        descripcionOrigen = `Sincronizada en vivo desde el Padrón de Afiliados Activos CSC (${afiliados.length} dependientes)`;
-        trabajadores = afiliados.map((a, idx) => {
-          const per = a.persona || {};
-          const ci = [per.ci, per.expedicion].filter(Boolean).join(' ') || `CI-${idx + 1}`;
-          const nombreCompleto =
-            [per.primerApellido, per.segundoApellido, per.nombres].filter(Boolean).join(' ') || `Afiliado ${idx + 1}`;
-          const tg = Number(a.totalGanado) || (idx === 3 ? 2500.0 : 4500.0);
-          const hb = Number(tg > 3000 ? (tg * 0.85).toFixed(2) : tg);
-          const bAnt = Number((tg - hb).toFixed(2));
+      if (!planillaAnterior || !planillaAnterior.detalles || planillaAnterior.detalles.length === 0) {
+        planillaAnterior = await prisma.planillaSalarios.findFirst({
+          where: {
+            empresaId: id,
+          },
+          orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }],
+          include: {
+            detalles: { orderBy: { id: 'asc' } },
+          },
+        });
+      }
+
+      if (planillaAnterior && planillaAnterior.detalles && planillaAnterior.detalles.length > 0) {
+        origenDatos = 'CLONACION_MES_ANTERIOR';
+        descripcionOrigen = `Clonada automáticamente del período ${planillaAnterior.periodoMes}/${planillaAnterior.periodoGestion} (${planillaAnterior.detalles.length} dependientes)`;
+        trabajadores = planillaAnterior.detalles.map((d, idx) => {
+          const tg = Number(d.totalGanado) || 0;
+          const hb = Number(d.haberBasico) || tg;
+          const bAnt = Number((tg * 0.05).toFixed(2));
+          const otrosBon = Number(Math.max(0, tg - hb - bAnt).toFixed(2));
 
           return {
             nro: idx + 1,
-            ci,
-            apellidosNombres: nombreCompleto,
-            sexo: per.sexo || 'V',
-            cargo: a.cargo || 'EMPLEADO',
-            fechaIngreso: a.fechaInicio ? new Date(a.fechaInicio).toISOString().slice(0, 10) : '01/01/2023',
+            ci: d.ciTrabajador || `CI-${idx + 1}`,
+            apellidosNombres: d.nombreTrabajador || `Trabajador ${idx + 1}`,
+            sexo: 'V',
+            cargo: d.cargo || 'EMPLEADO',
+            fechaIngreso: '2022-02-01',
             horasDia: tg < SMN_VIGENTE_DEFECTO ? 4 : 8,
             diasPagados: 30,
             haberBasico: hb,
@@ -1931,7 +1988,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
             subsidioFrontera: 0,
             trabajoExtraordinario: 0,
             pagoDominical: 0,
-            otrosBonos: 0,
+            otrosBonos: otrosBon,
             totalGanado: tg,
             rcIva: 0,
             otrosDescuentos: 0,

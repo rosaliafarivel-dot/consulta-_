@@ -6,8 +6,7 @@ import { Empresa } from '../../../core/models/persona.model';
 import {
   PlanillaSalarios,
   DetalleAporte,
-  TipoPlanilla,
-  CalculoAporteResultado
+  TipoPlanilla
 } from '../../../core/models/cotizaciones.model';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -54,7 +53,7 @@ export class PlanillasPage implements OnInit {
   planillaSeleccionada: PlanillaSalarios | null = null;
   aprobandoVentanilla = false;
 
-  vista: 'listado' | 'nueva-planilla' | 'detalle-planilla' | 'simulador' = 'listado';
+  vista: 'listado' | 'nueva-planilla' | 'detalle-planilla' = 'listado';
 
   // Formulario de Nueva Planilla
   periodoGestion = new Date().getFullYear();
@@ -67,25 +66,7 @@ export class PlanillasPage implements OnInit {
   // Trabajador temporal en edición
   tempTrabajador: LineaFormTrabajador = this.crearLineaVacia();
 
-  // Importación de Planilla Excel / OVT
-  mostrarModalImportar = false;
-  archivoSeleccionado: File | null = null;
-  nombreArchivo = '';
-  tamanoArchivo = '';
-  importGestion = new Date().getFullYear();
-  importMes = new Date().getMonth() + 1;
-  importando = false;
-  esDragOver = false;
   resumenPreliquidado: ResumenPreliquidacion | null = null;
-
-  // Simulador rápido de aporte
-  simulador = {
-    totalGanado: 2500,
-    haberBasico: 2500,
-    tipoPlanilla: 'ACTIVO_10' as TipoPlanilla,
-    resultado: null as CalculoAporteResultado | null,
-    calculando: false
-  };
 
   readonly meses = [
     { valor: 1, nombre: 'Enero' },
@@ -109,13 +90,16 @@ export class PlanillasPage implements OnInit {
     private router: Router
   ) {}
 
+  abrirPortalExterno(): void {
+    window.open('/portal-empleador', '_blank');
+  }
+
   irAlPortalEmpleador(): void {
-    this.router.navigate(['/cotizaciones/portal-empleador']);
+    this.abrirPortalExterno();
   }
 
   ngOnInit(): void {
     this.cargarEmpresas();
-    this.ejecutarSimulacion();
   }
 
   cargarEmpresas(): void {
@@ -234,16 +218,12 @@ export class PlanillasPage implements OnInit {
     this.tempTrabajador = this.crearLineaVacia();
     this.recalcularLinea(this.tempTrabajador);
     this.resumenPreliquidado = null;
-    this.removerArchivo();
-    this.importGestion = this.periodoGestion;
-    this.importMes = this.periodoMes;
   }
 
   cancelarFormulario(): void {
     this.vista = 'listado';
     this.lineas = [];
     this.resumenPreliquidado = null;
-    this.removerArchivo();
   }
 
   guardarPlanilla(esBorrador = false): void {
@@ -391,154 +371,6 @@ export class PlanillasPage implements OnInit {
     this.vista = 'detalle-planilla';
   }
 
-  // ─── Importación de Planilla Excel / OVT ────────────────────────────
-
-  abrirModalImportar(): void {
-    if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa primero');
-      return;
-    }
-    this.importGestion = this.periodoGestion;
-    this.importMes = this.periodoMes;
-    this.archivoSeleccionado = null;
-    this.nombreArchivo = '';
-    this.tamanoArchivo = '';
-    this.mostrarModalImportar = true;
-  }
-
-  cerrarModalImportar(): void {
-    this.mostrarModalImportar = false;
-    this.archivoSeleccionado = null;
-    this.nombreArchivo = '';
-    this.tamanoArchivo = '';
-    this.importando = false;
-  }
-
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.files && input.files.length > 0) {
-      this.asignarArchivo(input.files[0]);
-    }
-  }
-
-  onDragOver(event: DragEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.esDragOver = true;
-  }
-
-  onDragLeave(event: DragEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.esDragOver = false;
-  }
-
-  onDrop(event: DragEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.esDragOver = false;
-    if (event.dataTransfer?.files && event.dataTransfer.files.length > 0) {
-      this.asignarArchivo(event.dataTransfer.files[0]);
-    }
-  }
-
-  private asignarArchivo(file: File): void {
-    const nombre = file.name.toLowerCase();
-    if (!nombre.endsWith('.xlsx') && !nombre.endsWith('.xls') && !nombre.endsWith('.csv')) {
-      this.toast.advertencia('Por favor selecciona un archivo Excel (.xlsx, .xls) o CSV válido');
-      return;
-    }
-    this.archivoSeleccionado = file;
-    this.nombreArchivo = file.name;
-    const kb = (file.size / 1024).toFixed(1);
-    this.tamanoArchivo = `${kb} KB`;
-  }
-
-  removerArchivo(): void {
-    this.archivoSeleccionado = null;
-    this.nombreArchivo = '';
-    this.tamanoArchivo = '';
-  }
-
-  descargarPlantillaOficialOvt(): void {
-    const empId = this.empresaSeleccionada?.mpr_id || 1;
-    const gestion = Number(this.importGestion) || Number(this.periodoGestion) || new Date().getFullYear();
-    const mes = Number(this.importMes) || Number(this.periodoMes) || (new Date().getMonth() + 1);
-
-    this.toast.info('Descargando plantilla oficial del Ministerio de Trabajo (.xlsx)...');
-    this.cotizacionesService.descargarPlantillaOvt(empId, gestion, mes).subscribe({
-      next: (blob: Blob) => {
-        const url = URL.createObjectURL(blob);
-        const enlace = document.createElement('a');
-        enlace.href = url;
-        enlace.setAttribute('download', 'Planilla_Sueldos_Ministerio_Trabajo_OVT.xlsx');
-        document.body.appendChild(enlace);
-        enlace.click();
-        document.body.removeChild(enlace);
-        URL.revokeObjectURL(url);
-        this.toast.exito('Plantilla oficial del Ministerio de Trabajo descargada con éxito (.xlsx)');
-      },
-      error: () => {
-        this.descargarPlantillaCsvFallback();
-      }
-    });
-  }
-
-  descargarPlantillaEjemplo(): void {
-    this.descargarPlantillaOficialOvt();
-  }
-
-  private descargarPlantillaCsvFallback(): void {
-    const encabezados = [
-      'Nº',
-      'Documento de identidad',
-      'Apellidos y nombres',
-      'País de nacionalidad',
-      'Fecha de nacimiento',
-      'Sexo (V/M)',
-      'Ocupación que desempeña',
-      'Fecha de ingreso',
-      'Horas pagadas (Día)',
-      'Días pagados (Mes)',
-      '(1) Haber básico',
-      '(2) Bono de Antigüedad',
-      '(3) Bono de producción',
-      '(4) Subsidio de frontera',
-      '(5) Trabajo extraordinario y nocturno',
-      '(6) Pago dominical y domingo trabajado',
-      '(7) Otros bonos',
-      '(8) TOTAL GANADO Suma (1 a 7)',
-      '(9) Aporte a las AFPs',
-      '(10) RC-IVA',
-      '(11) Otros descuentos',
-      '(12) TOTAL DESCUENTOS Suma (9 a 11)',
-      '(13) LÍQUIDO PAGABLE (12-8)',
-      '(14) Firma'
-    ];
-    const filas = [
-      ['1', '4829102 LP', 'MAMANI CHOQUE JUAN CARLOS', 'Bolivia', '15/04/1985', 'V', 'JEFE DE OPERACIONES', '02/01/2015', '8', '30', '7500.00', '1350.00', '0.00', '0.00', '450.00', '0.00', '0.00', '9300.00', '1182.03', '150.00', '0.00', '1332.03', '7967.97', ''],
-      ['2', '6124589 SC', 'QUISPE FLORES MARIA ELENA', 'Bolivia', '22/09/1990', 'M', 'CONTADORA GENERAL', '15/03/2019', '8', '30', '5200.00', '574.20', '300.00', '0.00', '0.00', '0.00', '150.00', '6224.20', '791.10', '0.00', '50.00', '841.10', '5383.10', ''],
-      ['3', '3491823 CB', 'TORREZ VARGAS CARLOS ALBERTO', 'Bolivia', '08/11/1982', 'V', 'TECNICO DE MANTENIMIENTO', '10/06/2018', '8', '30', '3800.00', '418.00', '0.00', '0.00', '280.00', '120.00', '0.00', '4618.00', '586.95', '0.00', '0.00', '586.95', '4031.05', ''],
-      ['4', '7821940 OR', 'CONDORI ROJAS LUCIA', 'Bolivia', '30/01/1998', 'M', 'AUXILIAR DE LIMPIEZA', '01/02/2023', '4', '30', '2500.00', '0.00', '0.00', '0.00', '0.00', '0.00', '0.00', '2500.00', '317.75', '0.00', '0.00', '317.75', '2182.25', '']
-    ];
-
-    const lineasCsv = [
-      encabezados.join(','),
-      ...filas.map(f => f.map(v => `"${v}"`).join(','))
-    ];
-    const contenido = '\uFEFF' + lineasCsv.join('\r\n');
-    const blob = new Blob([contenido], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.setAttribute('download', 'Planilla_Sueldos_Ministerio_Trabajo_OVT.csv');
-    document.body.appendChild(enlace);
-    enlace.click();
-    document.body.removeChild(enlace);
-    URL.revokeObjectURL(url);
-    this.toast.info('Plantilla descargada en formato alternativo CSV con las 24 columnas');
-  }
-
   obtenerSexo(d: DetalleAporte): string {
     const match = d.dap_observacion?.match(/Sexo:\s*([VM])/i);
     return match ? match[1].toUpperCase() : 'V';
@@ -562,94 +394,5 @@ export class PlanillasPage implements OnInit {
 
   limpiarResumenPreliquidado(): void {
     this.resumenPreliquidado = null;
-    this.removerArchivo();
-  }
-
-  procesarImportacion(): void {
-    if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa empleadora primero');
-      return;
-    }
-    if (!this.archivoSeleccionado) {
-      this.toast.advertencia('Selecciona o arrastra un archivo Excel / CSV');
-      return;
-    }
-
-    this.importando = true;
-    this.cotizacionesService
-      .importarPlanillaExcel(
-        this.empresaSeleccionada.mpr_id,
-        Number(this.importGestion),
-        Number(this.importMes),
-        this.archivoSeleccionado
-      )
-      .subscribe({
-        next: planilla => {
-          this.importando = false;
-          const detalles = planilla.detalles || [];
-          const conDiferenciaSMN = detalles.filter(d => this.esMenorSMN(d)).length;
-          const totalGanado = detalles.reduce((acc, d) => acc + Number(d.dap_total_ganado ?? d.totalGanado ?? 0), 0);
-
-          const subtotalAporteGeneral =
-            planilla.pls_subtotal_aporte_general ?? this.subtotalPlanillaGeneral(detalles);
-          const subtotalAporteDiferenciaSmn =
-            planilla.pls_subtotal_aporte_diferencia_smn ?? this.subtotalPlanillaDiferencia(detalles);
-          const totalAporteConsolidado =
-            planilla.pls_total_aporte_consolidado ??
-            Number((subtotalAporteGeneral + subtotalAporteDiferenciaSmn).toFixed(2));
-
-          const detallesDiferencia = this.obtenerTrabajadoresMenoresSMN(detalles);
-
-          this.resumenPreliquidado = {
-            planilla,
-            totalEmpleados: planilla.pls_numero_empleados || detalles.length,
-            conDiferenciaSMN,
-            totalGanado,
-            subtotalAporteGeneral,
-            subtotalAporteDiferenciaSmn,
-            totalAporteConsolidado,
-            totalAporte: totalAporteConsolidado,
-            detalles,
-            detallesDiferencia,
-          };
-
-          this.toast.exito(
-            `Planilla importada y pre-liquidada con éxito: ${planilla.pls_numero_empleados} trabajadores procesados (${conDiferenciaSMN} aplicaron a Diferencia SMN de 3.300 Bs)`
-          );
-
-          if (this.mostrarModalImportar) {
-            this.cerrarModalImportar();
-            this.vista = 'nueva-planilla';
-          }
-
-          this.cargarPlanillas();
-        },
-        error: err => {
-          this.importando = false;
-          const msg = err.error?.message || 'Error al procesar el archivo Excel / CSV';
-          this.toast.error(msg);
-        }
-      });
-  }
-
-  // ─── Simulador rápido de aporte ────────────────────────────────────
-
-  ejecutarSimulacion(): void {
-    this.simulador.calculando = true;
-    this.cotizacionesService
-      .calcularAporte({
-        totalGanado: Number(this.simulador.totalGanado),
-        haberBasico: Number(this.simulador.haberBasico),
-        tipoPlanilla: this.simulador.tipoPlanilla
-      })
-      .subscribe({
-        next: res => {
-          this.simulador.resultado = res;
-          this.simulador.calculando = false;
-        },
-        error: () => {
-          this.simulador.calculando = false;
-        }
-      });
   }
 }

@@ -9,6 +9,10 @@ const routes: Routes = [
     path: 'login',
     loadChildren: () => import('./features/auth/login/login.module').then(m => m.LoginModule)
   },
+  {
+    path: 'portal-empleador',
+    loadChildren: () => import('./features/cotizaciones/portal-empleador/portal-empleador.module').then(m => m.PortalEmpleadorModule)
+  },
   // Todas las rutas autenticadas viven dentro del shell global.
   {
     path: '',

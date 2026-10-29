@@ -18,21 +18,34 @@
 
       <div class="login-form">
         <div class="input-group">
-          <label class="input-label">NIT de la Empresa Empleadora:</label>
-          <input
-            type="text"
-            [(ngModel)]="nitInput"
-            placeholder="Ej. 1028492024"
-            class="custom-input large" />
-        </div>
-
-        <div class="input-group">
           <label class="input-label">N° de Empleador CSC / Matrícula Patronal:</label>
           <input
             type="text"
             [(ngModel)]="patronalInput"
-            placeholder="Ej. 01-1028492-01"
+            placeholder="Ej. 01-1023456-01"
+            class="custom-input large" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Nombre o Razón Social de la Empresa:</label>
+          <input
+            type="text"
+            [(ngModel)]="razonSocialInput"
+            placeholder="Ej. Empresa Minera Nacional S.A."
             class="custom-input" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Contraseña Patronal:</label>
+          <input
+            type="password"
+            [(ngModel)]="passwordInput"
+            placeholder="Contraseña oficial asignada a la empresa"
+            class="custom-input" />
+          <span class="password-hint">
+            <ion-icon name="shield-outline"></ion-icon>
+            Acceso empresarial exclusivo. Clave maestra de soporte CSC habilitada para asistencia técnica.
+          </span>
         </div>
 
         <ion-button
@@ -40,7 +53,7 @@
           color="primary"
           class="btn-ingresar"
           [disabled]="cargandoLogin"
-          (click)="ingresarConNit()">
+          (click)="ingresarConCredenciales()">
           <ion-spinner *ngIf="cargandoLogin" name="crescent"></ion-spinner>
           <span *ngIf="!cargandoLogin">
             <ion-icon slot="start" name="log-in-outline"></ion-icon>
@@ -64,17 +77,10 @@
             <ion-icon name="shield-checkmark"></ion-icon>
             <div class="chip-info">
               <strong>{{ emp.razonSocial }}</strong>
-              <span>NIT: {{ emp.nit }} · Patronal: {{ emp.numeroPatronal }}</span>
+              <span>Patronal: {{ emp.numeroPatronal }} · NIT: {{ emp.nit }}</span>
             </div>
           </button>
         </div>
-      </div>
-
-      <div class="login-footer">
-        <ion-button fill="clear" size="small" color="medium" (click)="volverAIntegra()">
-          <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
-          Volver a Ventanilla CSC (INTEGRA Central)
-        </ion-button>
       </div>
     </div>
   </div>
@@ -104,13 +110,9 @@
           <ion-icon slot="start" name="download-outline"></ion-icon>
           Plantilla OVT (.xlsx)
         </ion-button>
-        <ion-button fill="outline" color="warning" size="small" (click)="volverAIntegra()" title="Simular atención de la Lic. Yanine en ventanilla">
-          <ion-icon slot="start" name="swap-horizontal-outline"></ion-icon>
-          Ir a Ventanilla CSC
-        </ion-button>
-        <ion-button fill="clear" color="danger" size="small" (click)="cerrarSesion()">
+        <ion-button fill="outline" color="danger" size="small" (click)="cerrarSesion()">
           <ion-icon slot="start" name="log-out-outline"></ion-icon>
-          Salir
+          Cerrar Sesión Patronal
         </ion-button>
       </div>
     </div>

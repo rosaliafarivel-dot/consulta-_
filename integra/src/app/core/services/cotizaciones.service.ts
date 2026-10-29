@@ -211,7 +211,13 @@ export class CotizacionesService {
 
   // ─── Portal Externo del Empleador ──────────────────────────────────
 
-  autenticarPortal(credenciales: { nit?: string; numeroPatronal?: string; empresaId?: number }): Observable<any> {
+  autenticarPortal(credenciales: {
+    nit?: string;
+    numeroPatronal?: string;
+    empresaId?: number;
+    razonSocial?: string;
+    contrasena?: string;
+  }): Observable<any> {
     return this.http
       .post<{ data: any }>(`${this.base}/portal-empleador/auth`, credenciales)
       .pipe(map(res => res.data));
