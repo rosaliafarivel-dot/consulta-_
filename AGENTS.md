@@ -58,3 +58,34 @@ Adding new feature data: add/extend a JSON file in `assets/data/`, a model in `c
 - CI config available (`"ci"` in angular.json — disables progress and watch, `singleRun` on tests).
 - TypeScript strict mode, Angular strict templates, `useDefineForClassFields: false`.
 - Spec files co-located next to source (`*.spec.ts`). No e2e tests.
+
+## Reglas Institucionales de Cotizaciones (CSCyRA & ASUSS)
+
+El subsistema de cotizaciones y planillas salariales se rige bajo la Ley Nº 924, D.S. Nº 25714, R.A. ASUSS Nº 035/2026 y el Reglamento Interno de Cotizaciones de la CSCyRA:
+
+1. **Tasa de Aporte Patronal General:**
+   - 10% obligatorio sobre el Total Ganado de los dependientes del Sector Activo.
+   - Base de cálculo: Haber Básico + Bono de Antigüedad + Producción + Frontera + Horas Extras + Dominicales + Otros Bonos cotizables (excluye aguinaldo).
+
+2. **Regla de Nivelación al Salario Mínimo Nacional (SMN):**
+   - Parámetro legal: Ninguna cotización patronal en salud puede ser inferior al 10% del SMN fijado por el Gobierno Central (valor vigente: **Bs 3.300,00**).
+   - En contratos a tiempo parcial o carga horaria diferenciada donde `Total Ganado < SMN`:
+     - Planilla General: Se cotiza el 10% sobre el Total Ganado real.
+     - Subtabla de Nivelación SMN: Se calcula la diferencia `(3.300 - Total Ganado)` y se cobra el 10% de dicha diferencia.
+     - Resultado: El empleador aporta un consolidado de **Bs 330,00** por trabajador (10% de Bs 3.300), garantizando el financiamiento y la vigencia de derechos.
+
+3. **Ciclo Transaccional y Código Único de Trámite (CUT):**
+   - **Portal del Empleador (`/portal-empleador`):**
+     - Aislado del shell médico/interno de INTEGRA.
+     - Autenticación con Número Patronal CSC (ej. `730-01-0046`) y cambio obligatorio de contraseña en primer login.
+     - Flujo guiado en 3 pasos: (1) Selección de período con clonación automática del mes previo o carga Excel MinTrabajo de 24 columnas $\rightarrow$ (2) Grilla editable MinTrabajo y Subtabla SMN reactiva $\rightarrow$ (3) Liquidación FORM-COT-01 y emisión de Código CUT.
+     - Al confirmar declaración se emite la Proforma con Código CUT y el PDF Unificado de Trámite.
+   - **Ventanilla de Cotizaciones INTEGRA (`/cotizaciones/planillas`):**
+     - El funcionario busca el trámite por CUT o N° Patronal.
+     - Coteja el depósito bancario físico (Banco, N° Comprobante, Fecha, Monto).
+     - Si el depósito es exacto: Aprueba, sella y emite Recibo Oficial con sello digital.
+     - Si hay saldo faltante por ajustes de último momento: Aprueba el pago parcial y el sistema emite automáticamente una **Boleta Complementaria** por la diferencia sin trabar la recepción.
+   - **Matriz de Control de Aportes (`/cotizaciones/matriz`):**
+     - Cronograma anual de 12 meses con semáforo (`AL DÍA`, `PRE-LIQUIDADA`, `EN MORA`).
+     - Cálculo de intereses BCB, mantenimiento de valor UFV y multa del 10% sobre interés (D.S. 25714 / Ley 2434) ante retrasos posteriores al último día hábil del mes siguiente.
+
