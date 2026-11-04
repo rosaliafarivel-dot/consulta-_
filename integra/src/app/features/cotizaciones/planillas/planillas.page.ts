@@ -3,11 +3,7 @@ import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Empresa } from '../../../core/models/persona.model';
-import {
-  PlanillaSalarios,
-  DetalleAporte,
-  TipoPlanilla
-} from '../../../core/models/cotizaciones.model';
+import { PlanillaSalarios, DetalleAporte, TipoPlanilla } from '../../../core/models/cotizaciones.model';
 import { ToastService } from '../../../shared/services/toast.service';
 
 interface LineaFormTrabajador {
@@ -22,19 +18,6 @@ interface LineaFormTrabajador {
   montoAporte: number;
 }
 
-export interface ResumenPreliquidacion {
-  planilla: PlanillaSalarios;
-  totalEmpleados: number;
-  conDiferenciaSMN: number;
-  totalGanado: number;
-  subtotalAporteGeneral: number;
-  subtotalAporteDiferenciaSmn: number;
-  totalAporteConsolidado: number;
-  totalAporte: number;
-  detalles: DetalleAporte[];
-  detallesDiferencia: DetalleAporte[];
-}
-
 @Component({
   standalone: false,
   selector: 'app-planillas',
@@ -44,29 +27,52 @@ export interface ResumenPreliquidacion {
 export class PlanillasPage implements OnInit {
   readonly SMN_VIGENTE = 3300.0;
 
+  // Navegación de 3 Vistas Especializadas
+  vistaActiva: 'ventanilla' | 'historial' | 'manual' = 'ventanilla';
+
+  // --- VISTA 1: VENTANILLA DE RECEPCIÓN (TRÁMITES CUT) ---
+  busquedaCutInput: string = '';
+  cargandoBusquedaCut: boolean = false;
+  tramiteCutEncontrado: any = null;
+  errorBusquedaCut: string = '';
+
+  // Formulario de Cotejo de Depósito Bancario
+  depositoForm = {
+    banco: 'BANCO UNIÓN S.A.',
+    nroComprobante: '',
+    fechaDeposito: new Date().toISOString().slice(0, 10),
+    montoDepositado: 0,
+    observaciones: '',
+  };
+  bancosDisponibles = [
+    'BANCO UNIÓN S.A.',
+    'BANCO MERCANTIL SANTA CRUZ S.A.',
+    'BANCO NACIONAL DE BOLIVIA S.A.',
+    'BANCO BISA S.A.',
+    'TRANSFERENCIA SIGEP / TGN',
+    'OTRA ENTIDAD AUTORIZADA'
+  ];
+  aprobandoVentanilla: boolean = false;
+  resultadoAprobacion: any = null;
+
+  // --- VISTA 2: HISTORIAL POR EMPRESA ---
   empresas: Empresa[] = [];
   empresaSeleccionada: Empresa | null = null;
-  cargandoEmpresas = false;
-
+  cargandoEmpresas: boolean = false;
   planillas: PlanillaSalarios[] = [];
-  cargandoPlanillas = false;
-  planillaSeleccionada: PlanillaSalarios | null = null;
-  aprobandoVentanilla = false;
+  cargandoPlanillas: boolean = false;
+  filtroEstado: string = 'TODAS';
+  planillaSeleccionadaDetalle: PlanillaSalarios | null = null;
+  modalDetalleAbierto: boolean = false;
 
-  vista: 'listado' | 'nueva-planilla' | 'detalle-planilla' = 'listado';
-
-  // Formulario de Nueva Planilla
+  // --- VISTA 3: DECLARACIÓN MANUAL ASISTIDA ---
   periodoGestion = new Date().getFullYear();
   periodoMes = new Date().getMonth() + 1;
   tipoPlanilla: TipoPlanilla = 'ACTIVO_10';
   observaciones = '';
   lineas: LineaFormTrabajador[] = [];
-  guardando = false;
-
-  // Trabajador temporal en edición
+  guardandoManual = false;
   tempTrabajador: LineaFormTrabajador = this.crearLineaVacia();
-
-  resumenPreliquidado: ResumenPreliquidacion | null = null;
 
   readonly meses = [
     { valor: 1, nombre: 'Enero' },
@@ -90,23 +96,101 @@ export class PlanillasPage implements OnInit {
     private router: Router
   ) {}
 
-  abrirPortalExterno(): void {
-    window.open('/portal-empleador', '_blank');
-  }
-
-  irAlPortalEmpleador(): void {
-    this.abrirPortalExterno();
-  }
-
   ngOnInit(): void {
     this.cargarEmpresas();
   }
 
+  // --- VISTA 1: BÚSQUEDA Y RECEPCIÓN CUT ---
+
+  buscarPorCut(): void {
+    const q = this.busquedaCutInput.trim();
+    if (!q) {
+      this.toast.advertencia('Ingrese el Código Único de Trámite (CUT), N° Patronal o NIT.');
+      return;
+    }
+
+    this.cargandoBusquedaCut = true;
+    this.errorBusquedaCut = '';
+    this.tramiteCutEncontrado = null;
+    this.resultadoAprobacion = null;
+
+    this.cotizacionesService.buscarPlanillaPorCut(q).subscribe({
+      next: (planilla) => {
+        this.cargandoBusquedaCut = false;
+        this.tramiteCutEncontrado = planilla;
+        const total = Number(planilla.pls_total_aporte_consolidado || planilla.pls_total_aporte || 0);
+        this.depositoForm.montoDepositado = total;
+        this.depositoForm.nroComprobante = '';
+        this.toast.exito(`Trámite encontrado: ${planilla.pls_empresa_id ? 'Empresa #' + planilla.pls_empresa_id : ''}`);
+      },
+      error: (err) => {
+        this.cargandoBusquedaCut = false;
+        this.errorBusquedaCut = err.error?.message || `No se encontró ningún trámite con la referencia: "${q}"`;
+      }
+    });
+  }
+
+  get diferenciaMontoDeposito(): number {
+    if (!this.tramiteCutEncontrado) return 0;
+    const totalExigible = Number(this.tramiteCutEncontrado.pls_total_aporte_consolidado || this.tramiteCutEncontrado.pls_total_aporte || 0);
+    return Number((totalExigible - Number(this.depositoForm.montoDepositado || 0)).toFixed(2));
+  }
+
+  confirmarAprobacionVentanilla(): void {
+    if (!this.tramiteCutEncontrado) return;
+    if (!this.depositoForm.nroComprobante.trim()) {
+      this.toast.advertencia('Debe ingresar el N° de Comprobante / Transacción de la boleta bancaria.');
+      return;
+    }
+    if (!this.depositoForm.montoDepositado || this.depositoForm.montoDepositado <= 0) {
+      this.toast.advertencia('El monto depositado debe ser mayor a cero.');
+      return;
+    }
+
+    this.aprobandoVentanilla = true;
+    const empId = this.tramiteCutEncontrado.empresaId || this.tramiteCutEncontrado.pls_empresa_id || 1;
+    const plsId = this.tramiteCutEncontrado.id || this.tramiteCutEncontrado.pls_id;
+
+    const datosAprobacion = {
+      bancoDeposito: this.depositoForm.banco,
+      nroComprobanteDeposito: this.depositoForm.nroComprobante,
+      montoDepositado: this.depositoForm.montoDepositado,
+      fechaDeposito: this.depositoForm.fechaDeposito,
+      observaciones: this.depositoForm.observaciones
+    };
+
+    this.cotizacionesService.aprobarPlanillaVentanilla(empId, plsId, datosAprobacion).subscribe({
+      next: (res) => {
+        this.aprobandoVentanilla = false;
+        this.resultadoAprobacion = res;
+        this.tramiteCutEncontrado.pls_estado = 'APROBADA';
+        this.tramiteCutEncontrado.estado = 'APROBADA';
+        this.toast.exito('Planilla aprobada y sellada oficialmente en ventanilla.');
+        if (this.empresaSeleccionada) {
+          this.cargarPlanillas();
+        }
+      },
+      error: (err) => {
+        this.aprobandoVentanilla = false;
+        this.toast.error(err.error?.message || 'Error al procesar la aprobación en ventanilla.');
+      }
+    });
+  }
+
+  limpiarBusqueda(): void {
+    this.busquedaCutInput = '';
+    this.tramiteCutEncontrado = null;
+    this.resultadoAprobacion = null;
+    this.errorBusquedaCut = '';
+  }
+
+  // --- VISTA 2: HISTORIAL POR EMPRESA ---
+
   cargarEmpresas(): void {
     this.cargandoEmpresas = true;
     this.padronService.listarEmpresas().subscribe({
-      next: empresas => {
-        this.empresas = empresas || [];
+      next: (emps) => {
+        this.empresas = emps || [];
         this.cargandoEmpresas = false;
         if (this.empresas.length > 0 && !this.empresaSeleccionada) {
           this.seleccionarEmpresa(this.empresas[0]);
@@ -119,8 +203,8 @@ export class PlanillasPage implements OnInit {
     });
   }
 
-  seleccionarEmpresa(empresa: Empresa): void {
-    this.empresaSeleccionada = empresa;
+  seleccionarEmpresa(emp: Empresa): void {
+    this.empresaSeleccionada = emp;
     this.cargarPlanillas();
   }
 
@@ -128,121 +212,106 @@ export class PlanillasPage implements OnInit {
     if (!this.empresaSeleccionada) return;
     this.cargandoPlanillas = true;
     this.cotizacionesService.listarPlanillas(this.empresaSeleccionada.mpr_id).subscribe({
-      next: data => {
-        this.planillas = data || [];
+      next: (planillas) => {
         this.cargandoPlanillas = false;
+        this.planillas = planillas || [];
       },
       error: () => {
         this.cargandoPlanillas = false;
-        this.toast.error('Error al cargar las planillas de la empresa');
       }
     });
   }
 
-  nombreMes(mes: number): string {
-    return this.meses.find(m => m.valor === mes)?.nombre ?? String(mes);
+  get planillasFiltradas(): PlanillaSalarios[] {
+    if (this.filtroEstado === 'TODAS') return this.planillas;
+    return this.planillas.filter(p => p.pls_estado === this.filtroEstado);
   }
 
-  // ─── Lógica de cálculo en vivo de aportes ──────────────────────────
+  verDetallePlanilla(p: PlanillaSalarios): void {
+    this.planillaSeleccionadaDetalle = p;
+    this.modalDetalleAbierto = true;
+  }
+
+  cerrarModalDetalle(): void {
+    this.modalDetalleAbierto = false;
+    this.planillaSeleccionadaDetalle = null;
+  }
+
+  cargarEnVentanillaDirecto(p: PlanillaSalarios): void {
+    this.vistaActiva = 'ventanilla';
+    this.busquedaCutInput = String(p.pls_id);
+    this.buscarPorCut();
+  }
+
+  irAMatriz(): void {
+    this.router.navigate(['/cotizaciones/matriz']);
+  }
+
+  abrirPortalExterno(): void {
+    window.open('/portal-empleador', '_blank');
+  }
+
+  // --- VISTA 3: ASISTENCIA MANUAL ---
+
+  abrirNuevaPlanillaManual(): void {
+    this.vistaActiva = 'manual';
+    this.lineas = [];
+    this.tempTrabajador = this.crearLineaVacia();
+  }
 
   crearLineaVacia(): LineaFormTrabajador {
     return {
       ciTrabajador: '',
       nombreTrabajador: '',
-      cargo: '',
-      haberBasico: 3300,
-      totalGanado: 3300,
+      cargo: 'EMPLEADO',
+      haberBasico: 3300.0,
+      totalGanado: 3300.0,
       esDiferenciaSMN: false,
-      baseCalculo: 3300,
-      porcentaje: 10,
-      montoAporte: 330
+      baseCalculo: 3300.0,
+      porcentaje: 10.0,
+      montoAporte: 330.0
     };
   }
 
   recalcularLinea(linea: LineaFormTrabajador): void {
     const tg = Number(linea.totalGanado) || 0;
-    const smn = this.SMN_VIGENTE;
-    const pct = this.tipoPlanilla === 'PASIVO_3' ? 3 : 10;
-    linea.porcentaje = pct;
-
-    if (this.tipoPlanilla === 'DIFERENCIA_SMN' || tg < smn) {
-      // Regla ASUSS / CSC: Si Total Ganado < SMN (3.300 Bs) -> Planilla por Diferencia
-      linea.esDiferenciaSMN = true;
-      linea.baseCalculo = Math.max(0, smn - tg);
-    } else {
-      linea.esDiferenciaSMN = false;
-      linea.baseCalculo = tg;
-    }
-
-    linea.montoAporte = Number(((linea.baseCalculo * pct) / 100).toFixed(2));
+    linea.esDiferenciaSMN = tg < this.SMN_VIGENTE;
+    linea.baseCalculo = linea.esDiferenciaSMN ? Math.max(0, this.SMN_VIGENTE - tg) : tg;
+    linea.porcentaje = 10.0;
+    linea.montoAporte = Number(((linea.baseCalculo * linea.porcentaje) / 100).toFixed(2));
   }
 
-  cambioTotalGanadoTemp(): void {
-    this.recalcularLinea(this.tempTrabajador);
-  }
-
-  agregarTrabajador(): void {
+  agregarTrabajadorManual(): void {
     if (!this.tempTrabajador.nombreTrabajador.trim()) {
-      this.toast.advertencia('Ingresa el nombre o CI del trabajador');
+      this.toast.advertencia('Ingresa el nombre o CI del trabajador.');
       return;
     }
     this.recalcularLinea(this.tempTrabajador);
     this.lineas.push({ ...this.tempTrabajador });
     this.tempTrabajador = this.crearLineaVacia();
-    this.recalcularLinea(this.tempTrabajador);
-    this.toast.exito('Trabajador añadido a la planilla');
   }
 
-  eliminarLinea(index: number): void {
-    this.lineas.splice(index, 1);
+  eliminarLinea(idx: number): void {
+    this.lineas.splice(idx, 1);
   }
 
-  // Totales de la planilla en elaboración
-  get totalSumaGanado(): number {
-    return this.lineas.reduce((acc, l) => acc + (Number(l.totalGanado) || 0), 0);
-  }
-
-  get totalSumaAporte(): number {
-    return Number(this.lineas.reduce((acc, l) => acc + (Number(l.montoAporte) || 0), 0).toFixed(2));
-  }
-
-  get totalConDiferenciaSMN(): number {
-    return this.lineas.filter(l => l.esDiferenciaSMN).length;
-  }
-
-  // ─── Guardar Planilla ──────────────────────────────────────────────
-
-  abrirNuevaPlanilla(): void {
-    this.vista = 'nueva-planilla';
-    this.lineas = [];
-    this.tempTrabajador = this.crearLineaVacia();
-    this.recalcularLinea(this.tempTrabajador);
-    this.resumenPreliquidado = null;
-  }
-
-  cancelarFormulario(): void {
-    this.vista = 'listado';
-    this.lineas = [];
-    this.resumenPreliquidado = null;
-  }
-
-  guardarPlanilla(esBorrador = false): void {
+  guardarPlanillaManual(): void {
     if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa primero');
+      this.toast.advertencia('Selecciona una empresa.');
       return;
     }
     if (this.lineas.length === 0) {
-      this.toast.advertencia('Debes añadir al menos un trabajador a la planilla');
+      this.toast.advertencia('Debes añadir al menos un trabajador.');
       return;
     }
 
-    this.guardando = true;
+    this.guardandoManual = true;
     const datos = {
       periodoGestion: Number(this.periodoGestion),
       periodoMes: Number(this.periodoMes),
       tipoPlanilla: this.tipoPlanilla,
       numeroEmpleados: this.lineas.length,
-      observaciones: this.observaciones,
+      observaciones: this.observaciones || 'Planilla registrada manualmente por funcionario en ventanilla CSC',
       lineas: this.lineas.map(l => ({
         ciTrabajador: l.ciTrabajador,
         nombreTrabajador: l.nombreTrabajador,
@@ -252,147 +321,28 @@ export class PlanillasPage implements OnInit {
       }))
     };
 
-    const peticion$ = esBorrador
-      ? this.cotizacionesService.preRecepcionarPlanilla(this.empresaSeleccionada.mpr_id, datos)
-      : this.cotizacionesService.crearPlanilla(this.empresaSeleccionada.mpr_id, datos);
-
-    peticion$.subscribe({
-      next: planilla => {
-        this.guardando = false;
-        const msg = esBorrador
-          ? `Planilla pre-recepcionada como BORRADOR (ID: #${planilla.pls_id})`
-          : `Planilla declarada con éxito (ID: #${planilla.pls_id})`;
-        this.toast.exito(msg);
-        this.vista = 'listado';
+    this.cotizacionesService.crearPlanilla(this.empresaSeleccionada.mpr_id, datos).subscribe({
+      next: (p) => {
+        this.guardandoManual = false;
+        this.toast.exito(`Planilla #${p.pls_id} creada exitosamente.`);
+        this.vistaActiva = 'historial';
         this.cargarPlanillas();
       },
-      error: err => {
-        this.guardando = false;
-        const msg = err.error?.message || 'Error al procesar y guardar la planilla';
-        this.toast.error(msg);
+      error: (err) => {
+        this.guardandoManual = false;
+        this.toast.error(err.error?.message || 'Error al guardar planilla.');
       }
     });
   }
 
-  aprobarEnVentanilla(p: PlanillaSalarios): void {
-    if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa primero');
-      return;
-    }
-    this.aprobandoVentanilla = true;
-    this.toast.info(`Aprobando y sellando planilla #${p.pls_id} en ventanilla...`);
-    this.cotizacionesService
-      .aprobarPlanillaVentanilla(this.empresaSeleccionada.mpr_id, p.pls_id, {
-        observaciones: 'Constatación física de boleta de depósito y sellado en ventanilla CSC'
-      })
-      .subscribe({
-        next: actualizada => {
-          this.aprobandoVentanilla = false;
-          p.pls_estado = actualizada.pls_estado;
-          p.pls_observaciones = actualizada.pls_observaciones;
-          this.toast.exito(`¡Planilla #${p.pls_id} APROBADA y sellada en ventanilla exitosamente!`);
-          this.cargarPlanillas();
-        },
-        error: err => {
-          this.aprobandoVentanilla = false;
-          const msg = err.error?.message || 'Error al aprobar y sellar en ventanilla';
-          this.toast.error(msg);
-        }
-      });
+  // --- Auxiliares ---
+
+  nombreMes(num?: number): string {
+    const m = this.meses.find(item => item.valor === num);
+    return m ? m.nombre : `Mes ${num || ''}`;
   }
 
-  // ─── Helpers de Desglose según regla Lic. Yanine (Dos Tablas) ─────
-
-  obtenerTrabajadoresMenoresSMN(detalles?: DetalleAporte[]): DetalleAporte[] {
-    if (!detalles) return [];
-    return detalles.filter(d =>
-      Number(d.dap_total_ganado ?? d.totalGanado ?? 0) < this.SMN_VIGENTE ||
-      !!d.dap_es_planilla_diferencia ||
-      !!d.dap_es_menor_smn
-    );
-  }
-
-  esMenorSMN(d: DetalleAporte): boolean {
-    const tg = Number(d.dap_total_ganado ?? d.totalGanado ?? 0);
-    return tg < this.SMN_VIGENTE || !!d.dap_es_planilla_diferencia || !!d.dap_es_menor_smn;
-  }
-
-  calcularAporteGeneral10(d: DetalleAporte): number {
-    if (d.dap_aporte_base_10 !== undefined && d.dap_aporte_base_10 !== null) {
-      return Number(d.dap_aporte_base_10);
-    }
-    const tg = Number(d.dap_total_ganado ?? d.totalGanado ?? 0);
-    return Number((tg * 0.10).toFixed(2));
-  }
-
-  calcularDiferenciaSMN(d: DetalleAporte): number {
-    if (d.dap_diferencia_smn !== undefined && d.dap_diferencia_smn !== null) {
-      return Number(d.dap_diferencia_smn);
-    }
-    const tg = Number(d.dap_total_ganado ?? d.totalGanado ?? 0);
-    return Math.max(0, Number((this.SMN_VIGENTE - tg).toFixed(2)));
-  }
-
-  calcularAporteDiferencia10(d: DetalleAporte): number {
-    if (d.dap_aporte_diferencia_10 !== undefined && d.dap_aporte_diferencia_10 !== null) {
-      return Number(d.dap_aporte_diferencia_10);
-    }
-    const dif = this.calcularDiferenciaSMN(d);
-    return Number((dif * 0.10).toFixed(2));
-  }
-
-  calcularAporteTotalExigible(d: DetalleAporte): number {
-    if (d.dap_aporte_total_trabajador !== undefined && d.dap_aporte_total_trabajador !== null) {
-      return Number(d.dap_aporte_total_trabajador);
-    }
-    return Number((this.calcularAporteGeneral10(d) + this.calcularAporteDiferencia10(d)).toFixed(2));
-  }
-
-  subtotalPlanillaGeneral(detalles?: DetalleAporte[]): number {
-    if (!detalles) return 0;
-    return Number(detalles.reduce((acc, d) => acc + this.calcularAporteGeneral10(d), 0).toFixed(2));
-  }
-
-  subtotalPlanillaDiferencia(detalles?: DetalleAporte[]): number {
-    if (!detalles) return 0;
-    return Number(
-      detalles
-        .reduce((acc, d) => acc + (this.esMenorSMN(d) ? this.calcularAporteDiferencia10(d) : 0), 0)
-        .toFixed(2)
-    );
-  }
-
-  totalConsolidadoAporte(detalles?: DetalleAporte[]): number {
-    return Number((this.subtotalPlanillaGeneral(detalles) + this.subtotalPlanillaDiferencia(detalles)).toFixed(2));
-  }
-
-  verDetallePlanilla(p: PlanillaSalarios): void {
-    this.planillaSeleccionada = p;
-    this.vista = 'detalle-planilla';
-  }
-
-  obtenerSexo(d: DetalleAporte): string {
-    const match = d.dap_observacion?.match(/Sexo:\s*([VM])/i);
-    return match ? match[1].toUpperCase() : 'V';
-  }
-
-  obtenerDiasPagados(d: DetalleAporte): number {
-    const match = d.dap_observacion?.match(/Días:\s*(\d+)/i);
-    return match ? Number(match[1]) : 30;
-  }
-
-  obtenerTotalBonos(d: DetalleAporte): number {
-    const tg = Number(d.dap_total_ganado) || 0;
-    const hb = Number(d.dap_haber_basico) || 0;
-    return Math.max(0, tg - hb);
-  }
-
-  obtenerBaseImponibleCSC(d: DetalleAporte): number {
-    const tg = Number(d.dap_total_ganado) || 0;
-    return d.dap_es_planilla_diferencia || tg < this.SMN_VIGENTE ? this.SMN_VIGENTE : tg;
-  }
-
-  limpiarResumenPreliquidado(): void {
-    this.resumenPreliquidado = null;
+  imprimirComprobante(): void {
+    window.print();
   }
 }

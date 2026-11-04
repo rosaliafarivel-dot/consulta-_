@@ -76,6 +76,8 @@ general.get('/planillas/plantilla-ovt', authJwt, controller.descargarPlantillaOv
 general.get('/planillas', authJwt, controller.listarPlanillas);
 general.post('/planillas/pre-recepcion', authJwt, controller.preRecepcionarPlanilla);
 general.post('/planillas/:id/aprobar-ventanilla', authJwt, controller.aprobarPlanillaVentanilla);
+general.get('/planillas/buscar-cut/:codigo', authJwt, controller.buscarPlanillaPorCut);
+general.get('/planillas/buscar-cut', authJwt, controller.buscarPlanillaPorCut);
 general.get('/planillas/:id', authJwt, controller.obtenerPlanilla);
 general.put('/planillas/:id', authJwt, controller.actualizarPlanilla);
 general.patch('/planillas/:id/estado', authJwt, controller.cambiarEstadoPlanilla);
@@ -106,6 +108,8 @@ const portalEmpleador = Router();
 
 // * POST /api/portal-empleador/auth
 portalEmpleador.post('/auth', controller.autenticarEmpleadorPortal);
+portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
+portalEmpleador.get('/tramites/:codigo', controller.buscarPlanillaPorCut);
 
 // * GET /api/portal-empleador/empresas-demo (acceso rápido modo demo)
 portalEmpleador.get('/empresas-demo', controller.listarEmpresasDemoPortal);

@@ -59,6 +59,16 @@ const importarPlanillaExcel = asyncHandler(async (req, res) => {
 
 // ─── Portal del Empleador ─────────────────────────────────────────────────────
 
+
+const buscarPlanillaPorCut = asyncHandler(async (req, res) => {
+  const codigo = req.params.codigo || req.query.cut || req.query.codigo || req.query.q;
+  res.json({ data: await service.buscarPlanillaPorCut(codigo) });
+});
+
+const cambiarPasswordPortal = asyncHandler(async (req, res) => {
+  res.json({ data: await service.cambiarPasswordPortal(req.body || {}) });
+});
+
 const autenticarEmpleadorPortal = asyncHandler(async (req, res) => {
   res.json({ data: await service.autenticarEmpleadorPortal(req.body || {}) });
 });
@@ -252,6 +262,8 @@ module.exports = {
   listarInformesCoactivos,
   crearInformeCoactivo,
   listarSanciones,
+  buscarPlanillaPorCut,
+  cambiarPasswordPortal,
   // Portal del Empleador
   autenticarEmpleadorPortal,
   listarEmpresasDemoPortal,

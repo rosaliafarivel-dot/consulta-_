@@ -272,4 +272,19 @@ export class CotizacionesService {
       .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/mis-declaraciones`)
       .pipe(map(res => res.data));
   }
+
+  buscarPlanillaPorCut(codigoCut: string): Observable<PlanillaSalarios> {
+    return this.http
+      .get<{ data: PlanillaSalarios }>(`${this.base}/cotizaciones/planillas/buscar-cut/${encodeURIComponent(codigoCut.trim())}`)
+      .pipe(map(res => res.data));
+  }
+
+  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean }> {
+    return this.http
+      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean } }>(
+        `${this.base}/portal-empleador/cambiar-password`,
+        { empresaId, passwordActual, passwordNuevo }
+      )
+      .pipe(map(res => res.data));
+  }
 }
