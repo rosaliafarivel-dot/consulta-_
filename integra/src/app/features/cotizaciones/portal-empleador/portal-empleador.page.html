@@ -691,157 +691,188 @@
             </div>
           </div>
 
-          <!-- TABLA OFICIAL DE CÁLCULO DETALLADO SEGÚN FORMATO DE CONTROL DE EMPRESAS -->
-          <div class="mora-table-wrapper">
-            <table class="mora-calc-table">
-              <thead>
-                <tr>
-                  <th style="width: 55px" class="text-center">CÓD.</th>
-                  <th>CONCEPTO LEGAL / RUBRO LIQUIDADO</th>
-                  <th class="text-right" style="width: 170px">BASE DE CÁLCULO</th>
-                  <th class="text-center" style="width: 170px">FACTOR / TASA</th>
-                  <th class="text-right" style="width: 160px">IMPORTE (BS)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <!-- 1. APORTE BASE -->
-                <tr class="row-subtotal">
-                  <td class="text-center text-bold">09</td>
-                  <td>
-                    <strong>APORTE PATRONAL DEL PERÍODO (10% TOTAL COTIZABLE)</strong>
-                    <small class="row-legal-ref">Planilla salarial general ({{ totalesGrilla.totalTrabajadores }} dep.) + Nivelación SMN ({{ trabajadoresBajoSmnLista.length }} dep.)</small>
-                  </td>
-                  <td class="text-right">Bs {{ (totalesGrilla.totalGanadoGlobal + totalesGrilla.totalDiferenciaSmn) | number:'1.2-2' }}</td>
-                  <td class="text-center">10.00 %</td>
-                  <td class="text-right text-bold">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
-                </tr>
-
-                <!-- 2. APORTE ACTUALIZADO -->
-                <tr>
-                  <td class="text-center text-muted">—</td>
-                  <td>
-                    <span>Monto Cotizable Actualizado al Día Anterior al Pago</span>
-                    <small class="row-legal-ref">Aporte Base Bs {{ aporteBaseMora | number:'1.2-2' }} &times; Factor UFV {{ factorUfvMora | number:'1.8-8' }}</small>
-                  </td>
-                  <td class="text-right text-muted">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
-                  <td class="text-center text-muted">{{ factorUfvMora | number:'1.8-8' }}</td>
-                  <td class="text-right text-muted">Bs {{ aporteActualizadoMora | number:'1.2-2' }}</td>
-                </tr>
-
-                <!-- 3. ACTUALIZACIÓN UFV (CÓD. 15) -->
-                <tr [class.highlight-row]="actualizacionMora > 0">
-                  <td class="text-center text-bold col-cod">15</td>
-                  <td>
-                    <strong>ACTUALIZACIÓN POR MANTENIMIENTO DE VALOR UFV</strong>
-                    <small class="row-legal-ref">D.S. Nº 25714 Art. 2 Parágrafo I y Ley Nº 2434 (Aporte Actualizado &minus; Aporte Base)</small>
-                  </td>
-                  <td class="text-right">Bs {{ (aporteActualizadoMora - aporteBaseMora) >= 0 ? (aporteBaseMora | number:'1.2-2') : '0.00' }}</td>
-                  <td class="text-center">UFV BCB</td>
-                  <td class="text-right val-col">
-                    <strong>Bs {{ actualizacionMora | number:'1.2-2' }}</strong>
-                  </td>
-                </tr>
-
-                <!-- 4. INTERESES (CÓD. 16) -->
-                <tr [class.highlight-row]="interesMora > 0">
-                  <td class="text-center text-bold col-cod">16</td>
-                  <td>
-                    <strong>INTERESES BANCARIOS COMERCIALES</strong>
-                    <small class="row-legal-ref">D.S. Nº 25714 Art. 2 Parág. I: Aporte Act. &times; (Tasa {{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% / 360) &times; {{ diasRetrasoMora }} días</small>
-                  </td>
-                  <td class="text-right">Bs {{ aporteActualizadoMora | number:'1.2-2' }}</td>
-                  <td class="text-center">{{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% / {{ diasRetrasoMora }} d.</td>
-                  <td class="text-right val-col">
-                    <strong>Bs {{ interesMora | number:'1.2-2' }}</strong>
-                  </td>
-                </tr>
-
-                <!-- 5. MULTA 10% SOBRE INTERESES (CÓD. 17) -->
-                <tr [class.highlight-row]="multa10InteresMora > 0">
-                  <td class="text-center text-bold col-cod">17</td>
-                  <td>
-                    <strong>MULTA DEL 10% SOBRE INTERÉS POR MORA</strong>
-                    <small class="row-legal-ref">D.S. Nº 25714 Art. 2 Parágrafo I (10% sobre el monto de intereses de CÓD. 16)</small>
-                  </td>
-                  <td class="text-right">Bs {{ interesMora | number:'1.2-2' }}</td>
-                  <td class="text-center">10.00 %</td>
-                  <td class="text-right val-col">
-                    <strong>Bs {{ multa10InteresMora | number:'1.2-2' }}</strong>
-                  </td>
-                </tr>
-
-                <!-- 6. MULTA 1% FUERA DE PLAZO (CÓD. 18) -->
-                <tr [class.highlight-row]="multa1PorcientoPlazoMora > 0">
-                  <td class="text-center text-bold col-cod">18</td>
-                  <td>
-                    <strong>MULTA DEL 1% POR PRESENTACIÓN FUERA DE PLAZO</strong>
-                    <small class="row-legal-ref">D.S. Nº 25714 Art. 2 Parágrafo II: 1% sobre Cotización Última Planilla Actualizada (Bs {{ cotizacionUltimaActualizada | number:'1.2-2' }})</small>
-                  </td>
-                  <td class="text-right">Bs {{ cotizacionUltimaActualizada | number:'1.2-2' }}</td>
-                  <td class="text-center">1.00 %</td>
-                  <td class="text-right val-col">
-                    <strong>Bs {{ multa1PorcientoPlazoMora | number:'1.2-2' }}</strong>
-                  </td>
-                </tr>
-
-                <!-- 7. TOTAL RECARGOS (CÓD. 19) -->
-                <tr class="row-recargos-total">
-                  <td class="text-center text-bold col-cod">19</td>
-                  <td>
-                    <strong>TOTAL RECARGOS POR MORA Y PRESENTACIÓN TARDÍA</strong>
-                    <small class="row-legal-ref">Consolidado CÓD. 15 (Actualización) + CÓD. 16 (Intereses) + CÓD. 17 (Multa 10%) + CÓD. 18 (Multa 1%)</small>
-                  </td>
-                  <td class="text-right text-muted">—</td>
-                  <td class="text-center text-muted">—</td>
-                  <td class="text-right val-recargos-bold">
-                    <strong>Bs {{ totalRecargosMora | number:'1.2-2' }}</strong>
-                  </td>
-                </tr>
-
-                <!-- 8. GASTOS JUDICIALES (CÓD. 20 PRE) -->
-                <tr *ngIf="gastosJudicialesMora > 0">
-                  <td class="text-center text-bold col-cod">--</td>
-                  <td>
-                    <strong>GASTOS JUDICIALES / COSTAS PROCESALES</strong>
-                  </td>
-                  <td class="text-right">—</td>
-                  <td class="text-center">—</td>
-                  <td class="text-right val-col">Bs {{ gastosJudicialesMora | number:'1.2-2' }}</td>
-                </tr>
-
-                <!-- 9. TOTAL LIQUIDACIÓN (CÓD. 20) -->
-                <tr class="row-gran-total">
-                  <td class="text-center text-bold col-gran-cod">20</td>
-                  <td>
-                    <strong class="gran-title">TOTAL GENERAL DE LIQUIDACIÓN A PAGAR</strong>
-                    <small class="row-legal-ref">Aporte Patronal Base (CÓD. 09) + Total Recargos (CÓD. 19). Se transfiere automáticamente al FORM. COT. 01.</small>
-                  </td>
-                  <td colspan="2" class="text-right gran-text-muted">IMPORTE CONSOLIDADO:</td>
-                  <td class="text-right gran-val">
-                    Bs {{ totalLiquidacionMora | number:'1.2-2' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- RESUMEN GENERAL EN 3 RECUADROS OFICIALES -->
-          <div class="mora-resumen-boxes">
-            <div class="resumen-card base">
-              <span class="rc-label">APORTE BASE PERÍODO</span>
-              <strong class="rc-val">Bs {{ aporteBaseMora | number:'1.2-2' }}</strong>
-              <small class="rc-desc">10% Patronal + Nivelación SMN</small>
+          <!-- RESUMEN VISUAL GENERAL DE LIQUIDACIÓN PATRONAL (D.S. 25714 / CSCyRA) -->
+          <div class="mora-visual-summary">
+            <div class="mvs-header">
+              <div class="mvs-title-block">
+                <div class="mvs-icon">
+                  <ion-icon name="pie-chart-outline"></ion-icon>
+                </div>
+                <div>
+                  <h4 class="mvs-title">RESUMEN GENERAL DE LIQUIDACIÓN Y RECARGOS</h4>
+                  <span class="mvs-subtitle">Desglose oficial consolidado conforme al Decreto Supremo Nº 25714 y normativa institucional CSCyRA</span>
+                </div>
+              </div>
+              <div class="mvs-badge" [class.mvs-badge-mora]="esPeriodoEnMora" [class.mvs-badge-ontime]="!esPeriodoEnMora">
+                <ion-icon [name]="esPeriodoEnMora ? 'time-outline' : 'checkmark-done-outline'"></ion-icon>
+                <span>{{ esPeriodoEnMora ? (diasRetrasoMora + ' DÍAS DE RETRASO') : 'DECLARACIÓN EN PLAZO' }}</span>
+              </div>
             </div>
-            <div class="resumen-card recargos" [class.has-recargos]="totalRecargosMora > 0">
-              <span class="rc-label">TOTAL RECARGOS D.S. 25714</span>
-              <strong class="rc-val">Bs {{ totalRecargosMora | number:'1.2-2' }}</strong>
-              <small class="rc-desc">{{ diasRetrasoMora }} días de retraso legal</small>
+
+            <!-- GRID PRINCIPAL DE 2 COLUMNAS VISUALES -->
+            <div class="mvs-grid">
+
+              <!-- COLUMNA 1: APORTE Y COTIZACIONES ORDINARIAS -->
+              <div class="mvs-card card-cotizaciones">
+                <div class="mvs-card-header">
+                  <div class="mch-tag">
+                    <span class="cod-pill">CÓD. 09</span>
+                    <span>COTIZACIONES PATRONALES</span>
+                  </div>
+                  <ion-icon name="wallet-outline"></ion-icon>
+                </div>
+
+                <div class="mvs-card-body">
+                  <div class="mvs-item-row">
+                    <div class="item-info">
+                      <span class="item-bullet blue"></span>
+                      <div>
+                        <strong>* APORTE 10%</strong>
+                        <small>Planilla general ({{ totalesGrilla.totalTrabajadores }} dep.) + Nivelación SMN ({{ trabajadoresBajoSmnLista.length }} dep.)</small>
+                      </div>
+                    </div>
+                    <span class="item-value">Bs {{ aporteBaseMora | number:'1.2-2' }}</span>
+                  </div>
+
+                  <div class="mvs-item-row subtotal-row">
+                    <div class="item-info">
+                      <strong>TOTAL COTIZACIONES</strong>
+                      <small>10% sobre Total Ganado Cotizable (Bs {{ (totalesGrilla.totalGanadoGlobal + totalesGrilla.totalDiferenciaSmn) | number:'1.2-2' }})</small>
+                    </div>
+                    <strong class="item-value-highlight blue">Bs {{ aporteBaseMora | number:'1.2-2' }}</strong>
+                  </div>
+
+                  <div class="mvs-info-pill">
+                    <ion-icon name="swap-horizontal-outline"></ion-icon>
+                    <span>Monto ajustado al Factor UFV ({{ factorUfvMora | number:'1.8-8' }}): <strong>Bs {{ aporteActualizadoMora | number:'1.2-2' }}</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- COLUMNA 2: RECARGOS Y SANCIONES LEGALES (D.S. 25714) -->
+              <div class="mvs-card card-recargos" [class.has-mora]="esPeriodoEnMora">
+                <div class="mvs-card-header">
+                  <div class="mch-tag">
+                    <span class="cod-pill" [class.orange]="esPeriodoEnMora">CÓD. 19</span>
+                    <span>RECARGOS POR MORA D.S. 25714</span>
+                  </div>
+                  <ion-icon [name]="esPeriodoEnMora ? 'alert-circle-outline' : 'shield-checkmark-outline'"></ion-icon>
+                </div>
+
+                <div class="mvs-card-body">
+                  <!-- ACTUALIZACIÓN UFV -->
+                  <div class="mvs-item-row">
+                    <div class="item-info">
+                      <span class="item-bullet purple"></span>
+                      <div>
+                        <div class="title-with-cod">
+                          <strong>* ACTUALIZACIÓN</strong>
+                          <span class="micro-cod">CÓD. 15</span>
+                        </div>
+                        <small>Mantenimiento de valor UFV (D.S. 25714 Art. 2 Parág. I / Ley 2434)</small>
+                      </div>
+                    </div>
+                    <span class="item-value" [class.text-accent]="actualizacionMora > 0">
+                      Bs {{ actualizacionMora | number:'1.2-2' }}
+                    </span>
+                  </div>
+
+                  <!-- INTERESES -->
+                  <div class="mvs-item-row">
+                    <div class="item-info">
+                      <span class="item-bullet amber"></span>
+                      <div>
+                        <div class="title-with-cod">
+                          <strong>* INTERESES</strong>
+                          <span class="micro-cod">CÓD. 16</span>
+                        </div>
+                        <small>Tasa bancaria {{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% anual · {{ diasRetrasoMora }} días de mora</small>
+                      </div>
+                    </div>
+                    <span class="item-value" [class.text-accent]="interesMora > 0">
+                      Bs {{ interesMora | number:'1.2-2' }}
+                    </span>
+                  </div>
+
+                  <!-- MULTA 10% S/ INTERESES -->
+                  <div class="mvs-item-row">
+                    <div class="item-info">
+                      <span class="item-bullet orange"></span>
+                      <div>
+                        <div class="title-with-cod">
+                          <strong>* MULTA DEL 10% SOBRE INTERESES</strong>
+                          <span class="micro-cod">CÓD. 17</span>
+                        </div>
+                        <small>10% legal aplicado sobre el importe de intereses devengados</small>
+                      </div>
+                    </div>
+                    <span class="item-value" [class.text-accent]="multa10InteresMora > 0">
+                      Bs {{ multa10InteresMora | number:'1.2-2' }}
+                    </span>
+                  </div>
+
+                  <!-- MULTA 1% FUERA DE PLAZO -->
+                  <div class="mvs-item-row">
+                    <div class="item-info">
+                      <span class="item-bullet red"></span>
+                      <div>
+                        <div class="title-with-cod">
+                          <strong>* MULTA POR LA PRESENTACIÓN DE PLLA. FUERA DE PLAZO</strong>
+                          <span class="micro-cod">CÓD. 18</span>
+                        </div>
+                        <small>1% s/ última planilla presentada actualizada (Base Bs {{ salarioCotizableUltimaPlanilla | number:'1.2-2' }})</small>
+                      </div>
+                    </div>
+                    <span class="item-value" [class.text-accent]="multa1PorcientoPlazoMora > 0">
+                      Bs {{ multa1PorcientoPlazoMora | number:'1.2-2' }}
+                    </span>
+                  </div>
+
+                  <!-- SUBTOTAL MULTAS -->
+                  <div class="mvs-item-row subtotal-row recargos-subtotal">
+                    <div class="item-info">
+                      <strong>TOTAL MULTAS</strong>
+                      <small>Consolidado CÓD. 15 + CÓD. 16 + CÓD. 17 + CÓD. 18</small>
+                    </div>
+                    <strong class="item-value-highlight orange">Bs {{ totalRecargosMora | number:'1.2-2' }}</strong>
+                  </div>
+                </div>
+              </div>
+
             </div>
-            <div class="resumen-card total">
-              <span class="rc-label">TOTAL LIQUIDACIÓN OFICIAL</span>
-              <strong class="rc-val">Bs {{ totalLiquidacionMora | number:'1.2-2' }}</strong>
-              <small class="rc-desc">{{ importeTotalEnLetras }}</small>
+
+            <!-- TARJETA HERO INFERIOR: TOTAL LIQUIDACIÓN Y TOTAL A CANCELAR -->
+            <div class="mvs-hero-total">
+              <div class="mht-top-row">
+                <div class="mht-item">
+                  <span class="mht-label">TOTAL LIQUIDACIÓN</span>
+                  <strong class="mht-val">Bs {{ (aporteBaseMora + totalRecargosMora) | number:'1.2-2' }}</strong>
+                </div>
+                <div class="mht-divider"></div>
+                <div class="mht-item">
+                  <span class="mht-label">3% GASTOS JUDICIALES</span>
+                  <strong class="mht-val muted">{{ gastosJudicialesMora > 0 ? ('Bs ' + (gastosJudicialesMora | number:'1.2-2')) : '— (Exento en vía administrativa)' }}</strong>
+                </div>
+                <div class="mht-divider"></div>
+                <div class="mht-badge">
+                  <span class="mb-cod">CÓD. 20</span>
+                  <span>IMPORTE OFICIAL FORM. COT. 01</span>
+                </div>
+              </div>
+
+              <div class="mht-main-row">
+                <div class="mht-main-label-group">
+                  <span class="main-tag">IMPORTE CONSOLIDADO A PAGAR</span>
+                  <h3 class="main-title">TOTAL A CANCELAR</h3>
+                  <p class="main-letras">SON: {{ importeTotalEnLetras }}</p>
+                </div>
+                <div class="mht-main-amount">
+                  <span class="currency-prefix">Bs</span>
+                  <strong class="main-amount-number">{{ totalLiquidacionMora | number:'1.2-2' }}</strong>
+                </div>
+              </div>
             </div>
+
           </div>
 
           <!-- RECUADRO DE FIRMAS INSTITUCIONALES -->
