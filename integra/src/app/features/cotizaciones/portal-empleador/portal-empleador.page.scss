@@ -2811,7 +2811,7 @@
 
           .item-info {
             display: flex;
-            align-items: flex-start;
+            align-items: center;
             gap: 10px;
             flex: 1;
 
@@ -2819,7 +2819,6 @@
               width: 8px;
               height: 8px;
               border-radius: 50%;
-              margin-top: 5px;
               flex-shrink: 0;
 
               &.blue { background: #2563eb; }
