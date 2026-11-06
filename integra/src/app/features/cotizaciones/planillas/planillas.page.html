@@ -124,9 +124,9 @@
           </div>
         </div>
 
-        <!-- DESGLOSE DE LIQUIDACIÓN DETERMINADA POR EL SISTEMA -->
+        <!-- DESGLOSE DE LIQUIDACIÓN DETERMINADA POR EL SISTEMA (FORM. COT. 01) -->
         <div class="desglose-box">
-          <h4>Liquidación Oficial Determinada por el Sistema</h4>
+          <h4>FORM. COT. 01 — Liquidación Oficial Determinada por el Sistema</h4>
           <div class="desglose-row">
             <span>Total Ganado de la Nómina ({{ tramiteCutEncontrado.pls_numero_empleados }} dependientes):</span>
             <strong>Bs {{ (tramiteCutEncontrado.pls_total_ganado_planilla || 0) | number:'1.2-2' }}</strong>
@@ -136,7 +136,7 @@
             <strong>Bs {{ (tramiteCutEncontrado.pls_subtotal_aporte_general || tramiteCutEncontrado.pls_total_aporte) | number:'1.2-2' }}</strong>
           </div>
           <div class="desglose-row warning" *ngIf="tramiteCutEncontrado.pls_subtotal_aporte_diferencia_smn > 0">
-            <span>Nivelación SMN ({{ tramiteCutEncontrado.pls_empleados_menores_smn || 1 }} emp. &lt; Bs 3.300):</span>
+            <span>Nivelación SMN ({{ tramiteCutEncontrado.pls_empleados_menores_smn || 1 }} emp. &lt; Bs 3.300 — R.A. ASUSS 035/2026):</span>
             <strong>+ Bs {{ tramiteCutEncontrado.pls_subtotal_aporte_diferencia_smn | number:'1.2-2' }}</strong>
           </div>
           <div class="desglose-row total">

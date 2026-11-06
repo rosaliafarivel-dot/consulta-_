@@ -833,6 +833,24 @@
           }
         }
 
+        .cell-select {
+          width: 100%;
+          border: 1px solid var(--csc-border);
+          border-radius: 4px;
+          padding: 3px 6px;
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: var(--csc-text);
+          background: #ffffff;
+          outline: none;
+          transition: all 0.15s ease;
+
+          &:focus {
+            border-color: var(--csc-accent);
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+          }
+        }
+
         .badge-sub-smn {
           display: block;
           font-size: 0.65rem;
@@ -972,143 +990,558 @@
 }
 
 // --------------------------------------------------------------
-// 6. PASO 3: LIQUIDACIÓN FORM-COT-01 & CUT
+// 6. PASO 3: FORMULARIO OFICIAL FORM. COT. 01 & CUT
 // --------------------------------------------------------------
 
-.liquidacion-summary-card {
-  border: 1px solid var(--csc-border);
+.cot01-sheet-wrapper {
+  background: #f1f5f9;
+  padding: 24px;
   border-radius: 12px;
-  overflow: hidden;
+  border: 1px solid var(--csc-border);
   margin-bottom: 24px;
+  overflow-x: auto;
+}
 
-  .lsc-header {
-    background: var(--csc-primary);
-    color: #ffffff;
-    padding: 14px 20px;
+.cot01-sheet {
+  background: #ffffff;
+  max-width: 960px;
+  margin: 0 auto;
+  border: 2px solid #0f172a;
+  border-radius: 4px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  font-family: Arial, Helvetica, sans-serif;
+  color: #0f172a;
+}
+
+.cot01-header-block {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0f172a;
+  padding: 16px 20px;
+  background: #f8fafc;
+
+  .cot01-inst-info {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: 14px;
 
-    .lsc-inst {
-      font-size: 0.88rem;
-      font-weight: 800;
+    .cot01-escudo {
+      width: 52px;
+      height: 52px;
+      border: 2px solid #0b2e59;
+      background: #0b2e59;
+      color: #ffffff;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.85rem;
       letter-spacing: 0.5px;
     }
 
-    .lsc-doc {
-      font-size: 0.78rem;
-      font-weight: 600;
-      opacity: 0.9;
+    .cot01-title-inst {
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #0b2e59;
+      margin: 0 0 2px 0;
+      letter-spacing: 0.5px;
+    }
+
+    .cot01-title-doc {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #1e293b;
+      margin: 0 0 2px 0;
+    }
+
+    .cot01-title-sub {
+      font-size: 0.75rem;
+      color: #64748b;
+      font-style: italic;
     }
   }
 
-  .lsc-empresa-grid {
-    background: #f8fafc;
-    border-bottom: 1px solid var(--csc-border);
-    padding: 14px 20px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
+  .cot01-cut-box {
+    border: 2px solid #0b2e59;
+    border-radius: 6px;
+    padding: 8px 14px;
+    text-align: center;
+    background: #ffffff;
 
-    .eg-item {
+    .cot01-form-tag {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: #0b2e59;
+      letter-spacing: 1px;
+    }
+
+    .cot01-cut-number {
+      margin: 2px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+
+      .nro-lbl {
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+
+      .nro-val {
+        font-size: 1.05rem;
+        font-weight: 900;
+        color: #2563eb;
+        letter-spacing: 0.5px;
+      }
+    }
+
+    .cot01-barcode {
+      font-family: monospace;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      color: #334155;
+    }
+
+    .cot01-cut-hint {
+      font-size: 0.65rem;
+      color: #64748b;
+    }
+  }
+}
+
+.cot01-section {
+  border-bottom: 1.5px solid #0f172a;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  .cot01-section-header {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-size: 0.82rem;
+    font-weight: 800;
+    padding: 6px 14px;
+    border-bottom: 1px solid #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+
+    .tramite-type-toggle {
+      display: flex;
+      gap: 14px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: none;
+
+      .radio-label {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+    }
+
+    .mora-indicator {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      text-transform: none;
+
+      &.al-dia {
+        background: #dcfce7;
+        color: #15803d;
+      }
+
+      &.en-mora {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+    }
+  }
+}
+
+.cot01-table-meta {
+  width: 100%;
+  border-collapse: collapse;
+
+  td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 12px;
+    font-size: 0.82rem;
+
+    .c-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #475569;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .c-value {
+      color: #0f172a;
+
+      &.highlight {
+        color: #0b2e59;
+        font-size: 0.92rem;
+      }
+    }
+
+    .cell-meta-input {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #1e293b;
+      background: #f8fafc;
+      outline: none;
+
+      &:focus {
+        border-color: #2563eb;
+        background: #ffffff;
+      }
+    }
+  }
+}
+
+.cot01-anexos-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #ffffff;
+
+  .anexo-cell {
+    border: 1px solid #cbd5e1;
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    &.full-width {
+      grid-column: span 2;
+    }
+
+    .anexo-lbl {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .anexo-inputs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+
+    .anexo-field {
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 0.8rem;
+      font-family: monospace;
+
+      &.wide {
+        width: 100%;
+      }
+    }
+  }
+}
+
+.cot01-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 10px;
+  }
+
+  th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 800;
+    font-size: 0.75rem;
+    letter-spacing: 0.3px;
+  }
+
+  .code-badge {
+    font-family: monospace;
+    font-weight: 700;
+    color: #475569;
+    background: #f8fafc;
+  }
+
+  .font-mono {
+    font-family: monospace;
+    font-size: 0.88rem;
+  }
+
+  .font-bold {
+    font-weight: 700;
+  }
+
+  .row-highlight-smn {
+    background: #fffbeb;
+
+    .smn-legal-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      padding: 1px 6px;
+      border-radius: 10px;
+      margin-left: 8px;
+    }
+  }
+
+  .row-subtotal {
+    background: #f8fafc;
+    font-weight: 800;
+
+    .subtotal-val {
+      font-size: 0.95rem;
+      color: #0b2e59;
+    }
+  }
+}
+
+.section-total-cancelar {
+  .row-grand-total {
+    background: #f0fdf4;
+    border-top: 2px solid #059669;
+
+    .cell-words {
+      padding: 10px 14px;
+
+      .words-lbl {
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #15803d;
+        display: block;
+        margin-bottom: 2px;
+      }
+
+      .words-val {
+        font-size: 0.95rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: 0.3px;
+      }
+    }
+
+    .code-badge.highlight {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 1rem;
+      font-weight: 900;
+    }
+
+    .total-final-box {
+      background: #dcfce7;
+      padding: 8px 14px;
+      color: #15803d;
+
+      .total-currency {
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin-right: 4px;
+      }
+
+      .total-final-val {
+        font-size: 1.25rem;
+        font-weight: 900;
+        font-family: monospace;
+      }
+    }
+  }
+}
+
+.section-declaracion-jurada {
+  padding: 14px 18px;
+
+  .juramento-text {
+    font-size: 0.8rem;
+    font-style: italic;
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+    border-left: 3px solid #0b2e59;
+    padding: 8px 12px;
+    margin-bottom: 16px;
+  }
+
+  .declaracion-signatures-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+
+    .sig-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+
+      &.emp-sig {
+        background: #ffffff;
+
+        .sig-space {
+          text-align: center;
+          margin-bottom: 12px;
+
+          .sig-line {
+            width: 70%;
+            margin: 30px auto 6px;
+            border-top: 1.5px solid #0f172a;
+          }
+
+          .sig-role {
+            font-size: 0.72rem;
+            color: #64748b;
+            display: block;
+          }
+
+          .sig-empresa {
+            font-size: 0.82rem;
+            color: #0f172a;
+            display: block;
+          }
+        }
+
+        .sig-meta {
+          border-top: 1px dashed #e2e8f0;
+          padding-top: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          font-size: 0.78rem;
+
+          .meta-field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            label {
+              width: 140px;
+              font-weight: 700;
+              color: #475569;
+              font-size: 0.72rem;
+            }
+
+            .sig-input {
+              flex: 1;
+              border: 1px solid #cbd5e1;
+              border-radius: 4px;
+              padding: 2px 6px;
+              font-size: 0.78rem;
+              font-weight: 600;
+            }
+
+            .sig-date {
+              font-weight: 700;
+              color: #0f172a;
+            }
+          }
+        }
+      }
+
+      &.csc-sig {
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        .csc-stamp-box {
+          border: 2px dashed #94a3b8;
+          border-radius: 8px;
+          width: 100%;
+          height: 100%;
+          min-height: 140px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 12px;
+          text-align: center;
+
+          .csc-stamp-header {
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #475569;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+          }
+
+          .csc-stamp-body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: #64748b;
+
+            ion-icon {
+              font-size: 1.8rem;
+              color: #94a3b8;
+            }
+
+            span {
+              font-size: 0.78rem;
+              font-weight: 700;
+            }
+
+            small {
+              font-size: 0.68rem;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+.bancos-callout {
+  background: #eff6ff;
+  border-top: 1px solid #bfdbfe;
+  padding: 14px 20px;
+
+  .bc-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #1e40af;
+    margin-bottom: 10px;
+  }
+
+  .bc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+
+    .bc-bank {
       display: flex;
       flex-direction: column;
       gap: 2px;
-
-      .eg-lbl {
-        font-size: 0.72rem;
-        color: var(--csc-muted);
-        text-transform: uppercase;
-        font-weight: 600;
-      }
-
-      .eg-val {
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: var(--csc-text);
-
-        &.highlight {
-          color: var(--csc-primary);
-          font-weight: 700;
-        }
-      }
-    }
-  }
-
-  .lsc-table-box {
-    padding: 20px;
-
-    .lsc-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-
-      thead th {
-        background: #f1f5f9;
-        color: var(--csc-muted);
-        padding: 8px 12px;
-        text-align: left;
-        font-size: 0.78rem;
-        font-weight: 600;
-      }
-
-      tbody td {
-        padding: 12px;
-        border-bottom: 1px solid var(--csc-border);
-
-        .detail-note {
-          font-size: 0.75rem;
-          color: var(--csc-muted);
-          margin-top: 2px;
-        }
-      }
-
-      tfoot .grand-total-row td {
-        padding: 16px 12px;
-        background: #f8fafc;
-        border-top: 2px solid var(--csc-primary);
-        font-size: 1rem;
-        font-weight: 700;
-        color: var(--csc-primary);
-
-        &.total-amount {
-          color: var(--csc-success);
-          font-size: 1.35rem;
-        }
-      }
-    }
-  }
-
-  .bancos-callout {
-    background: #eff6ff;
-    border-top: 1px solid #bfdbfe;
-    padding: 14px 20px;
-
-    .bc-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
       font-size: 0.82rem;
-      font-weight: 700;
-      color: #1e40af;
-      margin-bottom: 10px;
-    }
+      color: var(--csc-primary);
 
-    .bc-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-
-      .bc-bank {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        font-size: 0.82rem;
-        color: var(--csc-primary);
-
-        strong {
-          color: #1d4ed8;
-        }
+      strong {
+        color: #1d4ed8;
       }
     }
   }
@@ -1337,6 +1770,236 @@
     }
   }
 
+  // ESTILOS DE IMPRESIÓN OFICIAL FORM. COT. 01 (CSCyRA)
+  .print-cot01-page {
+    border: 1.5px solid #000000;
+    padding: 8px 12px;
+  }
+
+  .print-cot01-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #000000;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+
+    .pch-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .pch-escudo {
+        width: 38px;
+        height: 38px;
+        border: 2px solid #000000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 900;
+        font-size: 7.5pt;
+      }
+
+      .pch-text {
+        h2 {
+          margin: 0;
+          font-size: 10.5pt;
+          font-weight: 900;
+        }
+
+        h3 {
+          margin: 0;
+          font-size: 8.5pt;
+          font-weight: 800;
+        }
+
+        small {
+          font-size: 6.5pt;
+          font-style: italic;
+        }
+      }
+    }
+
+    .pch-right {
+      border: 1.5px solid #000000;
+      padding: 3px 8px;
+      text-align: center;
+
+      .pch-form-title {
+        font-size: 8.5pt;
+        font-weight: 900;
+      }
+
+      .pch-nro-row {
+        font-size: 8pt;
+        font-weight: 900;
+        margin: 1px 0;
+
+        .pch-nro-label { margin-right: 4px; }
+      }
+
+      .pch-barcode {
+        font-family: monospace;
+        letter-spacing: 2px;
+        font-size: 7pt;
+      }
+    }
+  }
+
+  .p-cot-section {
+    border: 1px solid #000000;
+    margin-bottom: 5px;
+
+    .p-sec-header {
+      background: #f1f5f9;
+      font-size: 7pt;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-bottom: 1px solid #000000;
+      text-transform: uppercase;
+    }
+  }
+
+  .p-table-meta {
+    width: 100%;
+    border-collapse: collapse;
+
+    td.p-meta-cell {
+      border: 1px solid #000000;
+      padding: 2px 4px;
+      font-size: 7pt;
+
+      .pm-lbl {
+        font-weight: 700;
+        margin-right: 4px;
+        font-size: 6.5pt;
+      }
+
+      .pm-val {
+        font-weight: 700;
+      }
+    }
+  }
+
+  .p-data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 7pt;
+
+    th, td {
+      border: 1px solid #000000;
+      padding: 2px 4px;
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 800;
+      font-size: 6.5pt;
+      text-align: left;
+    }
+
+    .p-row-smn {
+      background: #fdfaf6;
+    }
+
+    .p-row-total td {
+      background: #f1f5f9;
+      font-weight: 800;
+    }
+
+    .p-row-grand-total td {
+      background: #f1f5f9;
+      border-top: 1.5px solid #000000;
+      font-size: 7.5pt;
+
+      .p-son-label {
+        font-weight: 800;
+        margin-right: 4px;
+      }
+
+      .p-son-words {
+        font-weight: 800;
+      }
+
+      &.p-grand-total-val {
+        font-weight: 900;
+        font-size: 8.5pt;
+      }
+    }
+  }
+
+  .p-declaracion-section {
+    .p-juramento-body {
+      padding: 4px 6px;
+      font-size: 6.5pt;
+      font-style: italic;
+      border-bottom: 1px solid #000000;
+    }
+
+    .p-signatures-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 12px;
+
+      .p-sig-block {
+        width: 50%;
+        text-align: center;
+        font-size: 6.5pt;
+
+        .p-sig-line {
+          width: 70%;
+          border-top: 1px solid #000000;
+          margin: 18px auto 3px;
+        }
+
+        .p-sig-title {
+          display: block;
+          font-weight: 700;
+        }
+
+        .p-sig-details {
+          margin-top: 4px;
+          text-align: left;
+          font-size: 6pt;
+          line-height: 1.3;
+        }
+      }
+
+      .p-stamp-block {
+        width: 40%;
+
+        .p-stamp-border {
+          border: 1.5px dashed #000000;
+          height: 65px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+          padding: 4px;
+
+          .p-stamp-top {
+            font-size: 6.5pt;
+            font-weight: 800;
+          }
+
+          .p-stamp-hint {
+            font-size: 5.5pt;
+            color: #475569;
+          }
+        }
+      }
+    }
+  }
+
+  .print-bancos-box.compact {
+    font-size: 6.5pt;
+    padding: 3px 6px;
+    margin-top: 4px;
+    border: 1px dashed #000000;
+    text-align: center;
+  }
+
   .print-header {
     display: flex;
     justify-content: space-between;
@@ -1539,6 +2202,715 @@
         display: block;
         font-size: 6.5pt;
         color: #475569;
+      }
+    }
+  }
+
+  .print-mora-page {
+    page-break-before: always;
+  }
+}
+
+// ==============================================================
+// ESTILOS PASO 3: HOJA DE LIQUIDACIÓN DE MORA D.S. 25714
+// ==============================================================
+.stepper-4-steps {
+  .step-item {
+    flex: 1 1 0;
+  }
+}
+
+.text-danger {
+  color: #dc2626 !important;
+}
+
+.text-success {
+  color: #16a34a !important;
+}
+
+.title-with-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 6px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--csc-primary);
+  }
+
+  .mora-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+
+    ion-icon {
+      font-size: 1.1rem;
+    }
+
+    &.on-time {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+    }
+
+    &.in-mora {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+  }
+}
+
+.mora-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+  .mb-icon {
+    font-size: 2rem;
+    display: flex;
+    align-items: center;
+  }
+
+  .mb-text {
+    flex: 1;
+
+    h4 {
+      margin: 0 0 4px 0;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+  }
+
+  .mb-total {
+    text-align: right;
+    min-width: 140px;
+    padding-left: 16px;
+    border-left: 1px solid rgba(0, 0, 0, 0.1);
+
+    .mbt-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+
+    .mbt-val {
+      display: block;
+      font-size: 1.35rem;
+      font-weight: 900;
+    }
+  }
+
+  &.banner-ontime {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+
+    .mb-icon {
+      color: #16a34a;
+    }
+  }
+
+  &.banner-mora {
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+
+    .mb-icon {
+      color: #ea580c;
+    }
+  }
+}
+
+.mora-sheet-container {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+
+.mora-sheet-header {
+  padding: 18px 24px 14px;
+  background: #f8fafc;
+  border-bottom: 2px solid #0f172a;
+
+  .msh-top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 14px;
+
+    .msh-escudo {
+      width: 58px;
+      height: 58px;
+      border-radius: 8px;
+      background: var(--csc-primary);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .msh-titles {
+      flex: 1;
+
+      .msh-inst {
+        display: block;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: #475569;
+        text-transform: uppercase;
+      }
+
+      .msh-dept {
+        display: block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--csc-accent);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .msh-doc {
+        margin: 2px 0 3px 0;
+        font-size: 1.05rem;
+        font-weight: 900;
+        color: #0f172a;
+        letter-spacing: -0.01em;
+      }
+
+      .msh-norma {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #64748b;
+        letter-spacing: 0.02em;
+      }
+    }
+
+    .msh-tools {
+      display: flex;
+      gap: 8px;
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.15s ease;
+
+        ion-icon {
+          font-size: 0.95rem;
+        }
+
+        &.btn-sync-ufv {
+          background: #eff6ff;
+          color: #1d4ed8;
+          border: 1px solid #bfdbfe;
+
+          &:hover {
+            background: #dbeafe;
+          }
+        }
+
+        &.btn-print-sheet {
+          background: #f1f5f9;
+          color: #334155;
+          border: 1px solid #cbd5e1;
+
+          &:hover {
+            background: #e2e8f0;
+          }
+        }
+      }
+    }
+  }
+
+  .msh-empresa-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed #cbd5e1;
+
+    .msh-cell {
+      label {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 800;
+        color: #64748b;
+        text-transform: uppercase;
+        margin-bottom: 2px;
+      }
+
+      strong {
+        display: block;
+        font-size: 0.88rem;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .select-inline {
+        width: 100%;
+        padding: 3px 6px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #ffffff;
+        outline: none;
+      }
+
+      .msh-highlight {
+        display: inline-block;
+        padding: 2px 8px;
+        background: #e0e7ff;
+        color: #3730a3;
+        font-weight: 800;
+        font-size: 0.84rem;
+        border-radius: 4px;
+      }
+    }
+  }
+}
+
+.mora-params-panel {
+  padding: 16px 20px;
+  background: #fdfdfe;
+  border-bottom: 1px solid #e2e8f0;
+
+  .params-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 14px 0;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+
+    ion-icon {
+      font-size: 1.1rem;
+      color: var(--csc-accent);
+    }
+  }
+
+  .params-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+
+    @media (max-width: 1024px) {
+      grid-template-columns: 1fr;
+    }
+
+    .param-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+
+      .pc-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: #1e293b;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+
+        ion-icon {
+          font-size: 0.95rem;
+          color: #475569;
+        }
+      }
+
+      .pc-body {
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        .pc-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 0.78rem;
+
+          .pc-label {
+            color: #475569;
+            font-weight: 600;
+          }
+
+          .pc-val {
+            font-weight: 700;
+            color: #0f172a;
+          }
+
+          .input-param-date, .input-param-num {
+            width: 125px;
+            padding: 3px 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #ffffff;
+            text-align: right;
+            outline: none;
+
+            &:focus {
+              border-color: var(--csc-accent);
+              box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+            }
+          }
+
+          .input-with-unit {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+
+            .unit-prefix {
+              font-size: 0.74rem;
+              font-weight: 700;
+              color: #64748b;
+            }
+
+            .unit-tag {
+              font-size: 0.74rem;
+              font-weight: 700;
+              color: #2563eb;
+            }
+          }
+
+          &.highlight-ret {
+            margin-top: 4px;
+            padding-top: 6px;
+            border-top: 1px dashed #e2e8f0;
+
+            .pc-label {
+              font-weight: 800;
+              color: #0f172a;
+            }
+
+            strong {
+              font-size: 0.88rem;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+.mora-table-wrapper {
+  overflow-x: auto;
+
+  .mora-calc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+
+    thead tr {
+      background: #0f172a;
+      color: #ffffff;
+
+      th {
+        padding: 9px 12px;
+        font-weight: 800;
+        font-size: 0.72rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        border: none;
+      }
+    }
+
+    tbody tr {
+      border-bottom: 1px solid #e2e8f0;
+      transition: background 0.15s ease;
+
+      &:hover {
+        background: #f8fafc;
+      }
+
+      td {
+        padding: 10px 12px;
+        vertical-align: middle;
+
+        .row-legal-ref {
+          display: block;
+          font-size: 0.71rem;
+          color: #64748b;
+          margin-top: 2px;
+        }
+
+        &.col-cod {
+          font-family: var(--font-mono, monospace);
+          font-weight: 800;
+          color: #1e293b;
+          background: #f8fafc;
+        }
+
+        &.val-col {
+          color: #0f172a;
+        }
+      }
+
+      &.highlight-row {
+        background: #fffdf5;
+
+        td.val-col strong {
+          color: #b45309;
+        }
+      }
+
+      &.row-subtotal {
+        background: #f1f5f9;
+        font-weight: 700;
+      }
+
+      &.row-recargos-total {
+        background: #fee2e2;
+        border-top: 2px solid #ef4444;
+        border-bottom: 2px solid #ef4444;
+
+        td {
+          padding: 12px 12px;
+          color: #991b1b;
+
+          &.col-cod {
+            background: #fecaca;
+            color: #991b1b;
+          }
+
+          &.val-recargos-bold {
+            font-size: 1.05rem;
+            color: #b91c1c;
+          }
+        }
+      }
+
+      &.row-gran-total {
+        background: #0f172a;
+        color: #ffffff;
+
+        td {
+          padding: 14px 12px;
+
+          &.col-gran-cod {
+            font-size: 1.1rem;
+            color: #38bdf8;
+            background: #020617;
+          }
+
+          .gran-title {
+            font-size: 0.96rem;
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            color: #ffffff;
+          }
+
+          .row-legal-ref {
+            color: #94a3b8;
+          }
+
+          &.gran-text-muted {
+            font-weight: 800;
+            font-size: 0.85rem;
+            letter-spacing: 0.04em;
+            color: #cbd5e1;
+          }
+
+          &.gran-val {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: #38bdf8;
+            letter-spacing: -0.01em;
+          }
+        }
+      }
+    }
+  }
+}
+
+.mora-resumen-boxes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 18px 20px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+
+  .resumen-card {
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+
+    .rc-label {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
+    .rc-val {
+      display: block;
+      font-size: 1.3rem;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+
+    .rc-desc {
+      display: block;
+      font-size: 0.72rem;
+      color: #64748b;
+    }
+
+    &.recargos {
+      &.has-recargos {
+        background: #fff7ed;
+        border-color: #fdba74;
+
+        .rc-label {
+          color: #c2410c;
+        }
+
+        .rc-val {
+          color: #ea580c;
+        }
+      }
+    }
+
+    &.total {
+      background: #eff6ff;
+      border-color: #93c5fd;
+
+      .rc-label {
+        color: #1d4ed8;
+      }
+
+      .rc-val {
+        color: #1e40af;
+      }
+    }
+  }
+}
+
+.mora-signatures-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 20px;
+  background: #ffffff;
+  border-top: 1px dashed #cbd5e1;
+
+  .sig-line-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 14px;
+    text-align: center;
+    background: #fafafa;
+
+    .sig-stamp-space {
+      height: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #94a3b8;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-bottom: 1px dashed #cbd5e1;
+      margin-bottom: 8px;
+
+      ion-icon {
+        font-size: 1.6rem;
+      }
+    }
+
+    .sig-bottom {
+      strong {
+        display: block;
+        font-size: 0.82rem;
+        color: #0f172a;
+      }
+
+      span {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #475569;
+      }
+
+      small {
+        display: block;
+        font-size: 0.68rem;
+        color: #64748b;
+      }
+    }
+
+    &.csc-box {
+      border-color: #bfdbfe;
+      background: #f8fafc;
+
+      .sig-stamp-space {
+        color: var(--csc-accent);
       }
     }
   }

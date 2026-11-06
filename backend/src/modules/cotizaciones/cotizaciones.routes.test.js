@@ -630,7 +630,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
         .send(payload);
 
       expect(res.status).toBe(201);
-      expect(res.body.data.codigoTramite).toMatch(/^PRE-COT-2026-/);
+      expect(res.body.data.codigoTramite).toMatch(/^(CUT|PRE-COT)-2026-/);
       expect(res.body.data.sha256).toBeDefined();
       expect(res.body.data.pls_estado).toBe('BORRADOR');
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();

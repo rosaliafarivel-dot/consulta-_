@@ -2159,7 +2159,8 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     trabajadores: calculo.trabajadores.map((t) => ({ ci: t.ci, tg: t.totalGanado, dif: t.diferenciaSmn })),
   });
   const sha256 = crypto.createHash('sha256').update(payloadString).digest('hex');
-  const codigoTramite = `PRE-COT-${periodoGestion}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+  const mesPad = String(periodoMes).padStart(2, '0');
+  const codigoTramite = `CUT-${periodoGestion}-${mesPad}-${String(Math.floor(1000 + Math.random() * 9000))}`;
 
   // Verificar si ya existe una planilla para esta empresa y periodo
   let planillaExistente = null;

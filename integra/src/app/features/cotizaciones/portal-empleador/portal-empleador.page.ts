@@ -2,6 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { AlertController, LoadingController, ToastController } from '@ionic/angular';
+import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
+import { obtenerUfvBcb } from '../../../core/utils/ufv-bcb.util';
 
 export interface EmpresaPortal {
   emp_id: number;
@@ -13,6 +15,9 @@ export interface EmpresaPortal {
   direccion?: string;
   telefono?: string;
   sector?: string;
+  email?: string;
+  representanteLegal?: string;
+  ciRepresentante?: string;
   debeCambiarPassword?: boolean;
 }
 
@@ -22,6 +27,7 @@ export interface TrabajadorGrilla {
   apellidosNombres: string;
   sexo: string;
   cargo: string;
+  tipoPersonal?: 'PERMANENTE' | 'EVENTUAL' | 'RENTISTA';
   fechaIngreso?: string;
   horasDia?: number;
   diasPagados: number;
@@ -56,7 +62,7 @@ export class PortalEmpleadorPage implements OnInit {
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
   vistaDashboard: 'asistente' | 'historial' = 'asistente';
-  pasoActual: 1 | 2 | 3 = 1;
+  pasoActual: 1 | 2 | 3 | 4 = 1;
 
   // Acceso Patronal
   patronalInput: string = '730-01-0046';
@@ -116,6 +122,90 @@ export class PortalEmpleadorPage implements OnInit {
     totalRcIva: 0,
     totalLiquidoPagable: 0,
   };
+
+  // ==============================================================
+  // FORMULARIO OFICIAL FORM. COT. 01 (CSCyRA / D.S. 25714)
+  // ==============================================================
+  // (A) Identificación del Empleador
+  empresaZona: string = 'Sopocachi';
+  empresaCalle: string = 'Av. 20 de Octubre';
+  empresaNro: string = '2450';
+  empresaEmail: string = 'contacto@empresa.bo';
+  empresaTelefono: string = '2-2415890';
+
+  // (B) Formularios Anexos
+  tipoTramiteCot01: 'REGULAR' | 'RECTIFICATORIA' | 'INSPECCION' = 'REGULAR';
+  formCot02Nro: string = '';
+  formCot03Nro: string = '';
+  formularioInspeccion: string = '';
+
+  // (C) Determinación de la Base Cotizable (7 Filas Oficiales)
+  seccionC = {
+    permanentes: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '03', importe: 0 },
+    eventuales: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '04', importe: 0 },
+    rentistas: { nro: 0, totalPlanilla: 0, aportePct: 3, cod: '05', importe: 0 },
+    voluntarios: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '06', importe: 0 },
+    diferenciaSmn: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '07', importe: 0 },
+    otros: { nro: 0, totalPlanilla: 0, aportePct: 0, cod: '08', importe: 0 },
+    totalCotizaciones: { nro: 0, totalPlanilla: 0, cod: '09', importe: 0 },
+  };
+
+  // (D) Recargos y Liquidación de Mora (Decreto Supremo 25714 del 23/03/2000 y Ley 2434)
+  esPeriodoEnMora: boolean = false;
+  fechaLimitePresentacion: Date | null = null;
+  diasMora: number = 0;
+  mesesMora: number = 0;
+
+  // Parámetros oficiales de la Hoja de Control de Empresas CSCyRA
+  regionalMora: string = 'REGIONAL LA PAZ';
+  regionalesDisponibles: string[] = [
+    'REGIONAL LA PAZ',
+    'REGIONAL SANTA CRUZ',
+    'REGIONAL COCHABAMBA',
+    'REGIONAL ORURO',
+    'REGIONAL POTOSÍ',
+    'REGIONAL CHUQUISACA',
+    'REGIONAL TARIJA',
+    'REGIONAL BENI',
+    'REGIONAL PANDO'
+  ];
+  fechaObligacionFormalMora: string = '';
+  fechaPagoMora: string = '';
+  fechaAnteriorPagoMora: string = '';
+  diasRetrasoMora: number = 0;
+  tasaInteresAnualMora: number = 0.0999; // 9.99% anual bancaria comercial
+  ufvFechaObligacion: number = 3.35141;
+  ufvFechaAnteriorPago: number = 3.36481;
+  factorUfvMora: number = 1.0;
+  salarioCotizableUltimaPlanilla: number = 3300.00;
+  cotizacionUltimaPlanilla: number = 330.00;
+  cotizacionUltimaActualizada: number = 331.32;
+  aporteBaseMora: number = 0;
+  aporteActualizadoMora: number = 0;
+  actualizacionMora: number = 0;
+  interesMora: number = 0;
+  multa10InteresMora: number = 0;
+  multa1PorcientoPlazoMora: number = 0;
+  totalRecargosMora: number = 0;
+  gastosJudicialesMora: number = 0;
+  totalLiquidacionMora: number = 0;
+
+  seccionD = {
+    actualizacionUfv: { cod: '15', importe: 0 },
+    intereses: { cod: '16', importe: 0 },
+    multaInteres10: { cod: '17', importe: 0 },
+    multaPresentacionTardia: { cod: '18', importe: 0 },
+    totalRecargos: { cod: '19', importe: 0 },
+  };
+
+  // (E) Importe a Cancelar
+  importeTotalACancelar: number = 0;
+  importeTotalEnLetras: string = 'CERO 00/100 BS.';
+
+  // (F) Declaración Jurada (Art. 59 Inciso i D.L. 13214)
+  nombreRepresentanteLegal: string = 'GONZALO RENDON RODRIGUEZ';
+  ciRepresentanteLegal: string = '1319432 PT.';
+  fechaDeclaracionTexto: string = '';
 
   // Carga Masiva Excel
   archivoSeleccionado: File | null = null;
@@ -299,16 +389,25 @@ export class PortalEmpleadorPage implements OnInit {
     this.codigoTramiteCut = '';
   }
 
-  // --- Navegación del Asistente en 3 Pasos ---
+  // --- Navegación del Asistente en 4 Pasos ---
 
-  irAPaso(paso: 1 | 2 | 3): void {
+  irAPaso(paso: 1 | 2 | 3 | 4): void {
     if (paso === 2 && this.trabajadoresGrilla.length === 0) {
       this.autogenerarPlanillaDigital();
     }
     if (paso === 3) {
       this.recalcularEnVivo();
       if (this.trabajadoresGrilla.length === 0) {
-        this.mostrarAlerta('Nómina Vacía', 'Debe agregar al menos un dependiente antes de continuar.');
+        this.mostrarAlerta('Nómina Vacía', 'Debe agregar al menos un dependiente antes de continuar a la liquidación.');
+        return;
+      }
+      this.inicializarHojaMora();
+    }
+    if (paso === 4) {
+      this.recalcularEnVivo();
+      this.recalcularHojaMora();
+      if (this.trabajadoresGrilla.length === 0) {
+        this.mostrarAlerta('Nómina Vacía', 'Debe contar con trabajadores en la nómina para emitir el formulario FORM. COT. 01.');
         return;
       }
     }
@@ -318,6 +417,7 @@ export class PortalEmpleadorPage implements OnInit {
   onPeriodoChange(): void {
     if (this.empresaActiva) {
       this.autogenerarPlanillaDigital();
+      this.inicializarHojaMora();
     }
   }
 
@@ -498,7 +598,162 @@ export class PortalEmpleadorPage implements OnInit {
       });
   }
 
-  // --- Paso 2: Grilla y Recálculo de Subtabla SMN ---
+  // --- Paso 2 y 3: Grilla MinTrabajo, Subtabla SMN y Hoja de Mora D.S. 25714 ---
+
+  calcularUltimoDiaHabil(gestion: number, mes: number): string {
+    const sigMes = mes === 12 ? 1 : mes + 1;
+    const sigGestion = mes === 12 ? gestion + 1 : gestion;
+    const d = new Date(sigGestion, sigMes, 0);
+
+    const dayOfWeek = d.getDay();
+    if (dayOfWeek === 0) {
+      d.setDate(d.getDate() - 2);
+    } else if (dayOfWeek === 6) {
+      d.setDate(d.getDate() - 1);
+    }
+
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  inicializarHojaMora(): void {
+    // 1. Fecha formal de obligación
+    this.fechaObligacionFormalMora = this.calcularUltimoDiaHabil(this.gestion, this.mes);
+
+    // 2. Fecha de pago: por defecto hoy si no se ha fijado
+    if (!this.fechaPagoMora) {
+      const hoy = new Date();
+      const yyyy = hoy.getFullYear();
+      const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+      const dd = String(hoy.getDate()).padStart(2, '0');
+      this.fechaPagoMora = `${yyyy}-${mm}-${dd}`;
+    }
+
+    // 3. Día anterior a la fecha de pago
+    this.actualizarFechaAnteriorPago();
+
+    // 4. UFVs oficiales de referencia
+    this.ufvFechaObligacion = obtenerUfvBcb(this.fechaObligacionFormalMora);
+    this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
+
+    // 5. Salario cotizable última planilla
+    if (this.totalesGrilla && this.totalesGrilla.totalGanadoGlobal > 0) {
+      this.salarioCotizableUltimaPlanilla = this.totalesGrilla.totalGanadoGlobal;
+    } else {
+      this.salarioCotizableUltimaPlanilla = this.SMN_VIGENTE;
+    }
+
+    this.recalcularHojaMora();
+  }
+
+  actualizarFechaAnteriorPago(): void {
+    if (!this.fechaPagoMora) return;
+    const parts = this.fechaPagoMora.split('-');
+    if (parts.length === 3) {
+      const dPago = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      const dAnt = new Date(dPago);
+      dAnt.setDate(dAnt.getDate() - 1);
+      const ayyyy = dAnt.getFullYear();
+      const amm = String(dAnt.getMonth() + 1).padStart(2, '0');
+      const add = String(dAnt.getDate()).padStart(2, '0');
+      this.fechaAnteriorPagoMora = `${ayyyy}-${amm}-${add}`;
+    }
+  }
+
+  onFechaPagoMoraChange(): void {
+    this.actualizarFechaAnteriorPago();
+    this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
+    this.recalcularHojaMora();
+  }
+
+  actualizarUfvsDesdeBcb(): void {
+    if (this.fechaObligacionFormalMora) {
+      this.ufvFechaObligacion = obtenerUfvBcb(this.fechaObligacionFormalMora);
+    }
+    if (this.fechaAnteriorPagoMora) {
+      this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
+    }
+    this.recalcularHojaMora();
+    this.mostrarToast('Valores UFV sincronizados según cotización referencial del Banco Central de Bolivia.');
+  }
+
+  recalcularHojaMora(): void {
+    if (!this.fechaObligacionFormalMora || !this.fechaPagoMora) {
+      return;
+    }
+
+    const fOblig = new Date(this.fechaObligacionFormalMora + 'T00:00:00');
+    const fPago = new Date(this.fechaPagoMora + 'T00:00:00');
+
+    const diffMs = fPago.getTime() - fOblig.getTime();
+    const diffDias = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    this.diasRetrasoMora = Math.max(0, diffDias);
+    this.diasMora = this.diasRetrasoMora;
+    this.esPeriodoEnMora = this.diasRetrasoMora > 0;
+    this.fechaLimitePresentacion = fOblig;
+
+    // Factor UFV con 8 decimales de precisión
+    if (this.ufvFechaObligacion > 0) {
+      this.factorUfvMora = Number((this.ufvFechaAnteriorPago / this.ufvFechaObligacion).toFixed(8));
+    } else {
+      this.factorUfvMora = 1.0;
+    }
+
+    // Aporte Base del período actual (10% General + Diferencia SMN)
+    this.aporteBaseMora = Number((this.totalesGrilla?.totalConsolidadoAporte || 0).toFixed(2));
+
+    if (!this.esPeriodoEnMora) {
+      this.aporteActualizadoMora = this.aporteBaseMora;
+      this.actualizacionMora = 0;
+      this.interesMora = 0;
+      this.multa10InteresMora = 0;
+      this.cotizacionUltimaPlanilla = Number(((this.salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
+      this.cotizacionUltimaActualizada = this.cotizacionUltimaPlanilla;
+      this.multa1PorcientoPlazoMora = 0;
+      this.totalRecargosMora = 0;
+      this.totalLiquidacionMora = this.aporteBaseMora;
+    } else {
+      // 1. Aporte Actualizado = Aporte Base * Factor UFV
+      this.aporteActualizadoMora = Number((this.aporteBaseMora * this.factorUfvMora).toFixed(4));
+
+      // 2. Actualización UFV (CÓD. 15) = Aporte Actualizado - Aporte Base
+      this.actualizacionMora = Number((this.aporteActualizadoMora - this.aporteBaseMora).toFixed(2));
+
+      // 3. Intereses Comerciales (CÓD. 16) = Aporte Actualizado * (Tasa / 360) * Días
+      const tasaDiaria = (this.tasaInteresAnualMora || 0.0999) / 360;
+      this.interesMora = Number((this.aporteActualizadoMora * tasaDiaria * this.diasRetrasoMora).toFixed(2));
+
+      // 4. Multa 10% sobre Interés (CÓD. 17) = Intereses * 0.10
+      this.multa10InteresMora = Number((this.interesMora * 0.10).toFixed(2));
+
+      // 5. Salario Cotizable y Multa 1% Presentación Fuera de Plazo (CÓD. 18)
+      this.cotizacionUltimaPlanilla = Number(((this.salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
+      this.cotizacionUltimaActualizada = Number((this.cotizacionUltimaPlanilla * this.factorUfvMora).toFixed(2));
+      this.multa1PorcientoPlazoMora = Number((this.cotizacionUltimaActualizada * 0.01).toFixed(2));
+
+      // 6. Total Recargos (CÓD. 19)
+      this.totalRecargosMora = Number(
+        (this.actualizacionMora + this.interesMora + this.multa10InteresMora + this.multa1PorcientoPlazoMora).toFixed(2)
+      );
+
+      // 7. Total Liquidación (CÓD. 20)
+      this.totalLiquidacionMora = Number((this.aporteBaseMora + this.totalRecargosMora + (this.gastosJudicialesMora || 0)).toFixed(2));
+    }
+
+    // Sincronizar inmediatamente con Sección D de FORM. COT. 01
+    this.seccionD = {
+      actualizacionUfv: { cod: '15', importe: this.actualizacionMora },
+      intereses: { cod: '16', importe: this.interesMora },
+      multaInteres10: { cod: '17', importe: this.multa10InteresMora },
+      multaPresentacionTardia: { cod: '18', importe: this.multa1PorcientoPlazoMora },
+      totalRecargos: { cod: '19', importe: this.totalRecargosMora },
+    };
+
+    this.importeTotalACancelar = this.totalLiquidacionMora;
+    this.importeTotalEnLetras = numeroALetras(this.importeTotalACancelar);
+  }
 
   recalcularEnVivo(): void {
     let totHaber = 0;
@@ -513,8 +768,14 @@ export class PortalEmpleadorPage implements OnInit {
     let totLiq = 0;
     this.trabajadoresBajoSmnLista = [];
 
+    let nroPerm = 0, totPerm = 0, apPerm = 0;
+    let nroEvent = 0, totEvent = 0, apEvent = 0;
+    let nroRent = 0, totRent = 0, apRent = 0;
+
     this.trabajadoresGrilla.forEach((t, idx) => {
       t.nro = idx + 1;
+      t.tipoPersonal = t.tipoPersonal || 'PERMANENTE';
+
       const hb = Number(t.haberBasico) || 0;
       const bAnt = Number(t.bonoAntiguedad) || 0;
       const bProd = Number(t.bonoProduccion) || 0;
@@ -536,18 +797,35 @@ export class PortalEmpleadorPage implements OnInit {
       t.totalDescuentos = totDesc;
       t.liquidoPagable = Number(Math.max(0, tg - totDesc).toFixed(2));
 
-      // 2. Aporte Patronal General (10% sobre Total Ganado)
-      const apGral = Number((tg * 0.10).toFixed(2));
-      t.aporteGeneral10 = apGral;
+      // 2. Aporte según Tipo de Personal (10% Permanentes/Eventuales, 3% Rentistas)
+      let apBase = 0;
+      if (t.tipoPersonal === 'RENTISTA') {
+        apBase = Number((tg * 0.03).toFixed(2));
+        nroRent++;
+        totRent += tg;
+        apRent += apBase;
+      } else if (t.tipoPersonal === 'EVENTUAL') {
+        apBase = Number((tg * 0.10).toFixed(2));
+        nroEvent++;
+        totEvent += tg;
+        apEvent += apBase;
+      } else {
+        // PERMANENTE
+        apBase = Number((tg * 0.10).toFixed(2));
+        nroPerm++;
+        totPerm += tg;
+        apPerm += apBase;
+      }
+      t.aporteGeneral10 = apBase;
 
-      // 3. Regla SMN (3.300 Bs) y Nivelación
-      if (tg < this.SMN_VIGENTE) {
+      // 3. Regla SMN (3.300 Bs) y Nivelación (R.A. ASUSS 035/2026)
+      if (tg < this.SMN_VIGENTE && t.tipoPersonal !== 'RENTISTA') {
         t.esMenorSmn = true;
         const dif = Number((this.SMN_VIGENTE - tg).toFixed(2));
         const apDif = Number((dif * 0.10).toFixed(2));
         t.diferenciaSmn = dif;
         t.aporteDiferencia10 = apDif;
-        t.aporteTotalTrabajador = Number((apGral + apDif).toFixed(2));
+        t.aporteTotalTrabajador = Number((apBase + apDif).toFixed(2));
         this.trabajadoresBajoSmnLista.push(t);
 
         totDiferenciaSmn += dif;
@@ -556,18 +834,22 @@ export class PortalEmpleadorPage implements OnInit {
         t.esMenorSmn = false;
         t.diferenciaSmn = 0;
         t.aporteDiferencia10 = 0;
-        t.aporteTotalTrabajador = apGral;
+        t.aporteTotalTrabajador = apBase;
       }
 
       totHaber += hb;
       totBonoAnt += bAnt;
       totOtrosBon += (bProd + sFron + tExt + pDom + oBon);
       totGanado += tg;
-      totAporteGral10 += apGral;
+      totAporteGral10 += apBase;
       totAfp += afp;
       totRcIva += rc;
       totLiq += t.liquidoPagable;
     });
+
+    const subtotalPlanillaGeneral = Number(totAporteGral10.toFixed(2));
+    const subtotalPlanillaDiferencia = Number(totAporteDif10.toFixed(2));
+    const totalAporteBase = Number((subtotalPlanillaGeneral + subtotalPlanillaDiferencia).toFixed(2));
 
     this.totalesGrilla = {
       totalTrabajadores: this.trabajadoresGrilla.length,
@@ -576,14 +858,74 @@ export class PortalEmpleadorPage implements OnInit {
       totalBonoAntiguedad: Number(totBonoAnt.toFixed(2)),
       totalOtrosBonos: Number(totOtrosBon.toFixed(2)),
       totalGanadoGlobal: Number(totGanado.toFixed(2)),
-      subtotalPlanillaGeneral: Number(totAporteGral10.toFixed(2)),
+      subtotalPlanillaGeneral,
       totalDiferenciaSmn: Number(totDiferenciaSmn.toFixed(2)),
-      subtotalPlanillaDiferencia: Number(totAporteDif10.toFixed(2)),
-      totalConsolidadoAporte: Number((totAporteGral10 + totAporteDif10).toFixed(2)),
+      subtotalPlanillaDiferencia,
+      totalConsolidadoAporte: totalAporteBase,
       totalAfp1271: Number(totAfp.toFixed(2)),
       totalRcIva: Number(totRcIva.toFixed(2)),
       totalLiquidoPagable: Number(totLiq.toFixed(2)),
     };
+
+    // Sección (C) Base Cotizable FORM. COT. 01
+    this.seccionC = {
+      permanentes: {
+        nro: nroPerm,
+        totalPlanilla: Number(totPerm.toFixed(2)),
+        aportePct: 10,
+        cod: '03',
+        importe: Number(apPerm.toFixed(2)),
+      },
+      eventuales: {
+        nro: nroEvent,
+        totalPlanilla: Number(totEvent.toFixed(2)),
+        aportePct: 10,
+        cod: '04',
+        importe: Number(apEvent.toFixed(2)),
+      },
+      rentistas: {
+        nro: nroRent,
+        totalPlanilla: Number(totRent.toFixed(2)),
+        aportePct: 3,
+        cod: '05',
+        importe: Number(apRent.toFixed(2)),
+      },
+      voluntarios: {
+        nro: 0,
+        totalPlanilla: 0,
+        aportePct: 10,
+        cod: '06',
+        importe: 0,
+      },
+      diferenciaSmn: {
+        nro: this.trabajadoresBajoSmnLista.length,
+        totalPlanilla: Number(totDiferenciaSmn.toFixed(2)),
+        aportePct: 10,
+        cod: '07',
+        importe: subtotalPlanillaDiferencia,
+      },
+      otros: {
+        nro: 0,
+        totalPlanilla: 0,
+        aportePct: 0,
+        cod: '08',
+        importe: 0,
+      },
+      totalCotizaciones: {
+        nro: this.trabajadoresGrilla.length,
+        totalPlanilla: Number((totPerm + totEvent + totRent + totDiferenciaSmn).toFixed(2)),
+        cod: '09',
+        importe: totalAporteBase,
+      },
+    };
+
+    // Sección (D) y (E) Recargos DS 25714 y Total a Cancelar
+    this.recalcularHojaMora();
+
+    // Sección (F) Fecha Oficial de Declaración
+    const hoy = new Date();
+    const mesesNombres = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+    this.fechaDeclaracionTexto = `LA PAZ, ${String(hoy.getDate()).padStart(2, '0')} DE ${mesesNombres[hoy.getMonth()]} DE ${hoy.getFullYear()}`;
   }
 
   agregarTrabajador(): void {
@@ -593,6 +935,7 @@ export class PortalEmpleadorPage implements OnInit {
       apellidosNombres: '',
       sexo: 'V',
       cargo: 'EMPLEADO',
+      tipoPersonal: 'PERMANENTE',
       diasPagados: 30,
       haberBasico: 3300.0,
       bonoAntiguedad: 0,
@@ -632,11 +975,24 @@ export class PortalEmpleadorPage implements OnInit {
       periodoGestion: this.gestion,
       periodoMes: this.mes,
       smnVigente: this.SMN_VIGENTE,
+      tipoTramiteCot01: this.tipoTramiteCot01,
+      formCot02Nro: this.formCot02Nro,
+      formCot03Nro: this.formCot03Nro,
+      formularioInspeccion: this.formularioInspeccion,
+      seccionC: this.seccionC,
+      seccionD: this.seccionD,
+      importeTotalACancelar: this.importeTotalACancelar,
+      importeTotalEnLetras: this.importeTotalEnLetras,
+      representanteLegal: {
+        nombre: this.nombreRepresentanteLegal,
+        ci: this.ciRepresentanteLegal,
+      },
       trabajadores: this.trabajadoresGrilla.map(t => ({
         ciTrabajador: t.ci,
         nombreTrabajador: t.apellidosNombres,
         cargo: t.cargo,
         sexo: t.sexo,
+        tipoPersonal: t.tipoPersonal || 'PERMANENTE',
         diasPagados: t.diasPagados,
         haberBasico: t.haberBasico,
         bonoAntiguedad: t.bonoAntiguedad,
@@ -661,7 +1017,7 @@ export class PortalEmpleadorPage implements OnInit {
           this.declarandoEnLinea = false;
           this.declaracionFinalizada = res;
           this.codigoTramiteCut = res.codigoTramite || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
-          this.mostrarToast(`Planilla Declarada con Éxito. Código de Trámite: ${this.codigoTramiteCut}`);
+          this.mostrarToast(`FORM. COT. 01 Declarado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
         },
         error: () => {
@@ -673,16 +1029,24 @@ export class PortalEmpleadorPage implements OnInit {
             codigoTramite: this.codigoTramiteCut,
             periodoGestion: this.gestion,
             periodoMes: this.mes,
-            totalAporte: this.totalesGrilla.totalConsolidadoAporte,
+            totalAporte: this.importeTotalACancelar,
+            seccionC: this.seccionC,
+            seccionD: this.seccionD,
+            importeTotalACancelar: this.importeTotalACancelar,
+            importeTotalEnLetras: this.importeTotalEnLetras,
             pls_subtotal_aporte_general: this.totalesGrilla.subtotalPlanillaGeneral,
             pls_subtotal_aporte_diferencia_smn: this.totalesGrilla.subtotalPlanillaDiferencia,
           };
-          this.mostrarToast(`Planilla Declarada. Código de Trámite: ${this.codigoTramiteCut}`);
+          this.mostrarToast(`FORM. COT. 01 Declarado. Código Único (CUT): ${this.codigoTramiteCut}`);
         }
       });
   }
 
   descargarPdf(): void {
+    window.print();
+  }
+
+  imprimirHojaMora(): void {
     window.print();
   }
 
