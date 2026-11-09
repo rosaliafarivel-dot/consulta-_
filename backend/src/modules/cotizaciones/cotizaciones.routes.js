@@ -86,6 +86,14 @@ general.delete('/planillas/:id', authJwt, controller.eliminarPlanilla);
 // Matriz general
 general.get('/matriz', authJwt, controller.listarMatriz);
 
+// ─── Cotizaciones UFV (Banco Central de Bolivia) ─────────────────────────────
+// * POST /api/cotizaciones/ufv/sync (Fuerza sincronización mensual bajo demanda)
+general.post('/ufv/sync', controller.sincronizarUfvManual);
+// * GET  /api/cotizaciones/ufv/hoy (Consulta valor UFV del día)
+general.get('/ufv/hoy', controller.consultarUfv);
+// * GET  /api/cotizaciones/ufv/:fecha (Consulta valor UFV de una fecha específica YYYY-MM-DD)
+general.get('/ufv/:fecha', controller.consultarUfv);
+
 // * POST /api/cotizaciones/convenios
 general.post('/convenios', authJwt, controller.crearConvenio);
 general.get('/convenios', authJwt, controller.listarConvenios);

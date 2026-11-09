@@ -4,6 +4,7 @@ const XLSX = require('xlsx');
 const ExcelJS = require('exceljs');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const UfvService = require('../../services/ufv.service');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
@@ -2760,20 +2761,28 @@ async function liquidarMora(planillaId, params = {}, req = null) {
   }
 
   const fechaLiquidacion = params.fechaLiquidacion ? new Date(params.fechaLiquidacion) : new Date();
-  const ufvVencimiento = params.ufvVencimiento ? Number(params.ufvVencimiento) : 2.4512;
-  const ufvLiquidacion = params.ufvLiquidacion ? Number(params.ufvLiquidacion) : 2.5184;
+  const fechaVencimiento = planilla.matrizControl?.fechaVencimiento
+    ? new Date(planilla.matrizControl.fechaVencimiento)
+    : calcularFechaLimite(planilla.periodoGestion, planilla.periodoMes);
 
-  if (ufvVencimiento <= 0 || ufvLiquidacion <= 0) {
-    throw new ApiError(400, 'datos_invalidos', 'Los valores de UFV deben ser mayores a cero');
+  // Obtención dinámica de UFVs desde la base de datos PostgreSQL (BCB) si no vienen en params
+  let ufvVencimiento = params.ufvVencimiento ? Number(params.ufvVencimiento) : null;
+  let ufvLiquidacion = params.ufvLiquidacion ? Number(params.ufvLiquidacion) : null;
+
+  if (!ufvVencimiento || ufvVencimiento <= 0) {
+    ufvVencimiento = await UfvService.obtenerUfv(fechaVencimiento);
   }
+  if (!ufvLiquidacion || ufvLiquidacion <= 0) {
+    ufvLiquidacion = await UfvService.obtenerUfv(fechaLiquidacion);
+  }
+
+  // Fallbacks de seguridad si no hay registros cargados
+  if (!ufvVencimiento || ufvVencimiento <= 0) ufvVencimiento = 2.4512;
+  if (!ufvLiquidacion || ufvLiquidacion <= 0) ufvLiquidacion = 2.5184;
 
   const factorUfv = Number((ufvLiquidacion / ufvVencimiento).toFixed(8));
   const montoOriginal = Number(planilla.totalAporte) > 0 ? Number(planilla.totalAporte) : 3300.0;
   const montoActualizadoUfv = redondear(montoOriginal * factorUfv);
-
-  const fechaVencimiento = planilla.matrizControl?.fechaVencimiento
-    ? new Date(planilla.matrizControl.fechaVencimiento)
-    : calcularFechaLimite(planilla.periodoGestion, planilla.periodoMes);
 
   let diasMora = 45;
   if (params.diasMora) {

@@ -1,5 +1,6 @@
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./cotizaciones.service');
+const UfvService = require('../../services/ufv.service');
 const ApiError = require('../../utils/api-error');
 
 // ─── Planillas de Salarios ───────────────────────────────────────────────────
@@ -229,7 +230,30 @@ const listarSanciones = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarSanciones(req.query) });
 });
 
+const sincronizarUfvManual = asyncHandler(async (req, res) => {
+  const resultado = await UfvService.sincronizarMesCompletoBCB();
+  res.json({
+    exito: true,
+    mensaje: 'Sincronización mensual de UFVs completada exitosamente desde el Banco Central de Bolivia (BCB)',
+    data: resultado,
+  });
+});
+
+const consultarUfv = asyncHandler(async (req, res) => {
+  const fecha = req.params.fecha || req.query.fecha || new Date();
+  const valor = await UfvService.obtenerUfv(fecha);
+  res.json({
+    exito: true,
+    data: {
+      fecha,
+      valorUfv: valor,
+    },
+  });
+});
+
 module.exports = {
+  sincronizarUfvManual,
+  consultarUfv,
   listarPlanillas,
   obtenerPlanilla,
   crearPlanilla,

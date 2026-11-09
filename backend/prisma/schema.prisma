@@ -2347,3 +2347,21 @@ model BloqueoMora {
   @@index([empresaId, estado])
   @@map("bloqueos_mora")
 }
+
+/// Registro histórico y mensual de cotizaciones UFV publicadas por el Banco Central de Bolivia (BCB).
+/// Sincronizado en lote mensual (cada día 10) para el cálculo de liquidación y mora (DS 25714 / Ley 2434).
+model CotizacionUfv {
+  id            Int      @id @default(autoincrement()) @map("ufv_id")
+  /// Fecha de vigencia de la cotización UFV.
+  fecha         DateTime @unique @map("ufv_fecha") @db.Date
+  /// Valor oficial de la UFV (hasta 6 decimales).
+  valor         Decimal  @map("ufv_valor") @db.Decimal(14, 6)
+  /// Fuente de la cotización (por defecto 'BCB').
+  fuente        String   @default("BCB") @map("ufv_fuente")
+  creadoEn      DateTime @default(now()) @map("ufv_creado_en")
+  actualizadoEn DateTime @updatedAt @map("ufv_actualizado_en")
+
+  @@index([fecha])
+  @@map("cotizaciones_ufv")
+}
+
