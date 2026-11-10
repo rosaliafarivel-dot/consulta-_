@@ -5,6 +5,7 @@ import { CotizacionesPage } from './cotizaciones.page';
 import { PlanillasPage } from './planillas/planillas.page';
 import { MatrizPage } from './matriz/matriz.page';
 import { ConveniosPage } from './convenios/convenios.page';
+import { RecibosPage } from './recibos/recibos.page';
 
 const routes: Routes = [
   {
@@ -14,6 +15,7 @@ const routes: Routes = [
       { path: 'planillas', component: PlanillasPage },
       { path: 'matriz', component: MatrizPage },
       { path: 'convenios', component: ConveniosPage },
+      { path: 'recibos', component: RecibosPage },
       { path: '', redirectTo: 'planillas', pathMatch: 'full' },
       { path: '**', redirectTo: 'planillas' }
     ]
@@ -25,7 +27,8 @@ const routes: Routes = [
     CotizacionesPage,
     PlanillasPage,
     MatrizPage,
-    ConveniosPage
+    ConveniosPage,
+    RecibosPage
   ],
   imports: [
     SharedModule,

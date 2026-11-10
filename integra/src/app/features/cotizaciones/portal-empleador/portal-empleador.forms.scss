@@ -838,4 +838,268 @@
     padding-top: 12px;
   }
 
+  // ─── PASO 4 Y 5: RECIBO DE APORTES, EXCEL & PAGO ──────────────
+  .stepper-5-steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .excel-alert-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+
+    .eab-icon ion-icon {
+      font-size: 28px;
+      color: #047857;
+    }
+
+    .eab-content {
+      flex: 1;
+      min-width: 200px;
+      strong {
+        display: block;
+        color: #047857;
+        font-size: 14px;
+        margin-bottom: 2px;
+      }
+      p {
+        margin: 0;
+        font-size: 12px;
+        color: #374151;
+      }
+    }
+
+    .btn-download-excel {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      background: #047857;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s;
+      &:hover {
+        background: #065f46;
+      }
+    }
+  }
+
+  .recibo-aportes-sheet {
+    background: #ffffff;
+    border: 1px solid var(--csc-border, #e5e7eb);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+
+    .rash-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #1b365d;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+
+      .rash-inst {
+        h3 {
+          margin: 0 0 2px;
+          font-size: 16px;
+          font-weight: 800;
+          color: #1b365d;
+        }
+        span {
+          font-size: 11px;
+          color: #6b7280;
+          font-weight: 600;
+          display: block;
+          margin-bottom: 4px;
+        }
+        h4 {
+          margin: 0;
+          font-size: 13px;
+          font-weight: 700;
+          color: #374151;
+        }
+      }
+
+      .rash-meta {
+        text-align: right;
+        .rash-id-badge {
+          display: inline-block;
+          background: #1b365d;
+          color: #ffffff;
+          padding: 4px 10px;
+          border-radius: 4px;
+          font-weight: 700;
+          font-size: 12px;
+          margin-bottom: 4px;
+        }
+        .rash-status-badge {
+          font-size: 10px;
+          font-weight: 700;
+          color: #b45309;
+          &.pagado { color: #1d4ed8; }
+          &.conciliado { color: #047857; }
+        }
+      }
+    }
+
+    .rash-grid-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      background: #f9fafb;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      margin-bottom: 16px;
+      border: 1px solid #f3f4f6;
+    }
+
+    .rash-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 16px;
+
+      th {
+        background: #1b365d;
+        color: #ffffff;
+        padding: 8px 12px;
+        font-size: 11px;
+        text-align: left;
+      }
+
+      td {
+        padding: 10px 12px;
+        font-size: 12px;
+        border-bottom: 1px solid #e5e7eb;
+        small {
+          display: block;
+          color: #6b7280;
+          font-size: 11px;
+        }
+      }
+
+      .row-deduccion td {
+        background: #fef2f2;
+      }
+
+      .rash-total-row td {
+        background: #e8f0fe;
+        font-size: 13px;
+        padding: 12px;
+      }
+
+      .total-val {
+        color: #047857;
+        font-size: 15px;
+      }
+    }
+
+    .rash-literal {
+      font-size: 12px;
+      font-style: italic;
+      background: #f3f4f6;
+      padding: 8px 12px;
+      border-left: 3px solid #1b365d;
+      border-radius: 0 4px 4px 0;
+    }
+  }
+
+  .bank-account-box {
+    background: #f0f7ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 18px;
+    margin-bottom: 20px;
+
+    .bab-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: #1b365d;
+      font-size: 12px;
+      margin-bottom: 12px;
+      ion-icon { font-size: 18px; }
+    }
+
+    .bab-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      font-size: 12px;
+
+      label {
+        display: block;
+        font-size: 10px;
+        color: #64748b;
+        font-weight: 700;
+        margin-bottom: 2px;
+      }
+    }
+  }
+
+  .payment-confirmed-box {
+    display: flex;
+    gap: 18px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 20px;
+    align-items: flex-start;
+
+    .pcb-content {
+      flex: 1;
+      h3 {
+        margin: 0 0 6px;
+        color: #065f46;
+        font-size: 16px;
+      }
+      p {
+        margin: 0;
+        font-size: 13px;
+        color: #374151;
+        line-height: 1.5;
+      }
+    }
+  }
+
+  .btn-outline-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #ffffff;
+    color: #1b365d;
+    border: 1px solid #1b365d;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    &:hover {
+      background: #f0f7ff;
+    }
+  }
+
 }

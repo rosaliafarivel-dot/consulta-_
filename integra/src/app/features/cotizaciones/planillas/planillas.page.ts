@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Empresa } from '../../../core/models/persona.model';
-import { PlanillaSalarios, DetalleAporte, TipoPlanilla } from '../../../core/models/cotizaciones.model';
+import { PlanillaSalarios, DetalleAporte, TipoPlanilla, ReciboAporte, ReciboOficialCaja } from '../../../core/models/cotizaciones.model';
 import { ToastService } from '../../../shared/services/toast.service';
 
 interface LineaFormTrabajador {
@@ -27,8 +27,27 @@ interface LineaFormTrabajador {
 export class PlanillasPage implements OnInit {
   readonly SMN_VIGENTE = 3300.0;
 
-  // Navegación de 3 Vistas Especializadas
-  vistaActiva: 'ventanilla' | 'historial' | 'manual' = 'ventanilla';
+  // Navegación de 4 Vistas Especializadas (incluye Tesorería & Conciliación)
+  vistaActiva: 'ventanilla' | 'historial' | 'manual' | 'tesoreria' = 'ventanilla';
+
+  // --- VISTA 4: TESORERÍA Y CONCILIACIÓN BANCARIA BANCO UNIÓN ---
+  recibosTesoreria: ReciboAporte[] = [];
+  cargandoTesoreria = false;
+  filtroEstadoTesoreria: string = 'TODOS';
+  modalConciliarAbierto = false;
+  reciboSeleccionadoTesoreria: ReciboAporte | null = null;
+  conciliandoTesoreria = false;
+  ultimoRocEmitido: ReciboOficialCaja | null = null;
+  reciboEmitidoExitoso: ReciboAporte | null = null;
+
+  tesoreriaConciliacionForm = {
+    nroDeposito: '',
+    banco: 'BANCO UNIÓN S.A.',
+    cuentaCorriente: '10000004671158',
+    fechaDeposito: new Date().toISOString().slice(0, 10),
+    montoDepositado: 0,
+    observaciones: ''
+  };
 
   // --- VISTA 1: VENTANILLA DE RECEPCIÓN (TRÁMITES CUT) ---
   busquedaCutInput: string = '';
@@ -344,5 +363,137 @@ export class PlanillasPage implements OnInit {
 
   imprimirComprobante(): void {
     window.print();
+  }
+
+  // --- VISTA 4: MÉTODOS DE TESORERÍA Y CONCILIACIÓN BANCARIA ---
+
+  cambiarVista(vista: 'ventanilla' | 'historial' | 'manual' | 'tesoreria'): void {
+    this.vistaActiva = vista;
+    if (vista === 'tesoreria') {
+      this.cargarRecibosTesoreria();
+    }
+  }
+
+  cargarRecibosTesoreria(): void {
+    this.cargandoTesoreria = true;
+    const params = this.filtroEstadoTesoreria !== 'TODOS' ? { estado: this.filtroEstadoTesoreria } : undefined;
+    this.cotizacionesService.listarRecibosTesoreria(params).subscribe({
+      next: (res) => {
+        this.recibosTesoreria = res.recibos || [];
+        this.cargandoTesoreria = false;
+      },
+      error: () => {
+        this.cargandoTesoreria = false;
+        this.toast.error('Error al cargar la lista de comprobantes para tesorería.');
+      }
+    });
+  }
+
+  abrirModalConciliar(recibo: ReciboAporte): void {
+    this.reciboSeleccionadoTesoreria = recibo;
+    this.tesoreriaConciliacionForm = {
+      nroDeposito: recibo.nroTransaccion || '',
+      banco: 'BANCO UNIÓN S.A.',
+      cuentaCorriente: '10000004671158',
+      fechaDeposito: recibo.fechaDepositoReportada ? new Date(recibo.fechaDepositoReportada).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+      montoDepositado: Number(recibo.montoDepositadoReportado || recibo.totalLiquidado || 0),
+      observaciones: 'Conciliación bancaria verificada en Cta. Cte. Banco Unión 10000004671158.'
+    };
+    this.modalConciliarAbierto = true;
+  }
+
+  cerrarModalConciliar(): void {
+    this.modalConciliarAbierto = false;
+    this.reciboSeleccionadoTesoreria = null;
+  }
+
+  confirmarEmisionReciboOficial(): void {
+    if (!this.reciboSeleccionadoTesoreria) return;
+    if (!this.tesoreriaConciliacionForm.nroDeposito.trim()) {
+      this.toast.advertencia('Ingrese el N° de depósito o comprobante de Banco Unión.');
+      return;
+    }
+    if (this.tesoreriaConciliacionForm.montoDepositado <= 0) {
+      this.toast.advertencia('El monto depositado debe ser mayor a 0.');
+      return;
+    }
+
+    this.conciliandoTesoreria = true;
+    const payload = {
+      reciboAporteId: this.reciboSeleccionadoTesoreria.id,
+      nroDepositoTransferencia: this.tesoreriaConciliacionForm.nroDeposito,
+      banco: this.tesoreriaConciliacionForm.banco,
+      cuentaCorriente: this.tesoreriaConciliacionForm.cuentaCorriente,
+      fechaDeposito: this.tesoreriaConciliacionForm.fechaDeposito,
+      importeDepositadoBs: this.tesoreriaConciliacionForm.montoDepositado,
+      observaciones: this.tesoreriaConciliacionForm.observaciones
+    };
+
+    this.cotizacionesService.emitirReciboOficial(payload).subscribe({
+      next: (reciboActualizado) => {
+        this.conciliandoTesoreria = false;
+        this.modalConciliarAbierto = false;
+        this.reciboEmitidoExitoso = reciboActualizado;
+        this.ultimoRocEmitido = reciboActualizado.reciboOficial || null;
+        this.toast.exito(`¡Recibo Oficial de Ingreso emitido con correlativo ${this.ultimoRocEmitido?.nroReciboOficial || ''}!`);
+
+        // Descarga automática del Excel institucional con ambas hojas (RECIBO APORTES y RECIBO OFICIAL)
+        this.descargarExcel(reciboActualizado.id);
+
+        this.cargarRecibosTesoreria();
+      },
+      error: (err) => {
+        this.conciliandoTesoreria = false;
+        this.toast.error(err.error?.message || 'Error al emitir Recibo Oficial de Ingreso');
+      }
+    });
+  }
+
+  generarReciboAporteCotizaciones(planillaId: number): void {
+    this.cotizacionesService.generarReciboAporte({ planillaId }).subscribe({
+      next: (recibo) => {
+        this.toast.exito(`Recibo de Aporte N° ${recibo.id} generado exitosamente.`);
+        // Descarga automática del Excel
+        this.descargarExcel(recibo.id);
+        if (this.empresaSeleccionada) {
+          this.cargarPlanillas();
+        }
+        if (this.tramiteCutEncontrado) {
+          this.tramiteCutEncontrado.reciboAporte = recibo;
+        }
+      },
+      error: (err) => {
+        this.toast.error(err.error?.message || 'Error al generar Recibo de Aporte');
+      }
+    });
+  }
+
+  descargarExcel(reciboId: number): void {
+    this.cotizacionesService.descargarExcelRecibo(reciboId).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `RECIBOS_OFICIALES_CSCyRA_${reciboId}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+        this.toast.exito('Descarga de Excel institucional completada.');
+      },
+      error: () => {
+        this.toast.error('Error al descargar el archivo Excel institucional.');
+      }
+    });
+  }
+
+  imprimirRecibos(reciboId: number, tipo?: 'aportes' | 'caja'): void {
+    const url = this.cotizacionesService.obtenerUrlPdfRecibos(reciboId, tipo);
+    window.open(url, '_blank');
+  }
+
+  cerrarModalExitoRoc(): void {
+    this.reciboEmitidoExitoso = null;
+    this.ultimoRocEmitido = null;
   }
 }

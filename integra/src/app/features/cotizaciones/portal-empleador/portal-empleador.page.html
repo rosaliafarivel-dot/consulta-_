@@ -264,6 +264,16 @@
                 Recursos
               </span>
             </summary>
+            <button type="button" class="nav-item" [class.active]="vistaDashboard === 'recibos'" [attr.aria-current]="vistaDashboard === 'recibos' ? 'page' : null" (click)="abrirPestanaRecibosRecursos()" title="Recibos Oficiales de Respaldo (Aportes y Caja ROC)">
+              <ion-icon name="receipt-outline" aria-hidden="true">
+              </ion-icon>
+              <span class="sidebar-copy">
+                Recibos Oficiales
+                <small>
+                  Respaldo Aportes y ROC
+                </small>
+              </span>
+            </button>
             <button type="button" class="nav-item" (click)="descargarPlantilla()" title="Descargar plantilla OVT (.xlsx)">
               <ion-icon name="download-outline" aria-hidden="true">
               </ion-icon>
@@ -338,8 +348,8 @@
     <!-- ============================================================== -->
     <main class="wizard-container" *ngIf="vistaDashboard === 'asistente'">
 
-      <!-- STEPPER BAR EN 4 PASOS -->
-      <div class="stepper-bar stepper-4-steps">
+      <!-- STEPPER BAR EN 5 PASOS -->
+      <div class="stepper-bar stepper-5-steps">
         <button type="button" class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" (click)="irAPaso(1)" [attr.aria-current]="pasoActual === 1 ? 'step' : null">
           <span class="step-circle">1</span>
           <span class="step-text">
@@ -359,18 +369,24 @@
         <button type="button" class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" (click)="irAPaso(3)" [attr.aria-current]="pasoActual === 3 ? 'step' : null">
           <span class="step-circle">3</span>
           <span class="step-text">
-            <span class="step-title">Liquidación</span>
-            <span class="step-desc" [class.text-danger]="esPeriodoEnMora" [class.text-success]="!esPeriodoEnMora">
-              {{ esPeriodoEnMora ? 'En mora (' + diasRetrasoMora + ' d)' : 'En plazo legal' }}
-            </span>
+            <span class="step-title">FORM. COT. 01 & CUT</span>
+            <span class="step-desc">Declaración Jurada</span>
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 4"></div>
-        <button type="button" class="step-item" [class.active]="pasoActual === 4" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
+        <button type="button" class="step-item" [class.active]="pasoActual === 4" [class.completed]="pasoActual > 4" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
           <span class="step-circle">4</span>
           <span class="step-text">
-            <span class="step-title">Declaración y CUT</span>
-            <span class="step-desc">Declaración jurada y pago</span>
+            <span class="step-title">Recibo de Aportes</span>
+            <span class="step-desc">Liquidación 10% y 5% MinSalud</span>
+          </span>
+        </button>
+        <div class="step-line" [class.active]="pasoActual >= 5"></div>
+        <button type="button" class="step-item" [class.active]="pasoActual === 5" (click)="irAPaso(5)" [attr.aria-current]="pasoActual === 5 ? 'step' : null">
+          <span class="step-circle">5</span>
+          <span class="step-text">
+            <span class="step-title">Depósito y Pago</span>
+            <span class="step-desc">Banco Unión Cta. Cte.</span>
           </span>
         </button>
       </div>
@@ -1451,15 +1467,152 @@
                 <ion-icon name="print-outline"></ion-icon>
                 <span>Descargar / Imprimir FORM. COT. 01 Oficial (PDF)</span>
               </button>
+              <button type="button" class="btn-primary-hero btn-step4-go" style="background: #047857;" (click)="irAPaso(5)">
+                <span>Continuar a Confirmación de Depósito Bancario (Paso 5)</span>
+                <ion-icon name="arrow-forward-outline"></ion-icon>
+              </button>
             </div>
           </div>
         </div>
 
-        <div class="step-actions split" *ngIf="!codigoTramiteCut">
+        <div class="step-actions split">
           <button type="button" class="btn-secondary" (click)="irAPaso(3)">
             <ion-icon name="arrow-back-outline"></ion-icon>
             <span>Volver a la Liquidación de Mora (Paso 3)</span>
           </button>
+          <button type="button" class="btn-primary-hero" (click)="irAPaso(5)">
+            <span>Continuar a Confirmación de Depósito Bancario (Paso 5)</span>
+            <ion-icon name="arrow-forward-outline"></ion-icon>
+          </button>
+        </div>
+      </section>
+
+      <!-- ============================================================ -->
+      <!-- PASO 5: CONFIRMACIÓN DE PAGO Y DEPÓSITO BANCARIO             -->
+      <!-- ============================================================ -->
+      <section class="step-card full-width" *ngIf="pasoActual === 5">
+        <div class="card-title-group">
+          <div class="step-badge-row">
+            <span class="step-badge">PASO 5 DE 5</span>
+            <span class="reg-badge">CONCILIACIÓN Y TESORERÍA INSTITUCIONAL</span>
+          </div>
+          <h2>Confirmación de Pago y Depósito Bancario</h2>
+          <p>Registre los datos de la transferencia o depósito bancario realizado en Banco Unión para la emisión de su Recibo Oficial de Ingreso de Caja.</p>
+        </div>
+
+        <!-- CAJA INFORMATIVA DE LA CUENTA CORRIENTE OFICIAL -->
+        <div class="bank-account-box">
+          <div class="bab-header">
+            <ion-icon name="business-outline"></ion-icon>
+            <span>DATOS DE LA CUENTA CORRIENTE FISCAL AUTORIZADA</span>
+          </div>
+          <div class="bab-grid">
+            <div class="bab-item">
+              <label>ENTIDAD BANCARIA:</label>
+              <strong>BANCO UNIÓN S.A.</strong>
+            </div>
+            <div class="bab-item">
+              <label>CUENTA CORRIENTE FISCAL:</label>
+              <strong class="font-mono text-primary" style="font-size: 15px; color: #1b365d;">10000004671158</strong>
+            </div>
+            <div class="bab-item">
+              <label>TITULAR DE LA CUENTA:</label>
+              <strong>CAJA DE SALUD DE CAMINOS Y R.A.</strong>
+            </div>
+            <div class="bab-item">
+              <label>MONTO EXIGIBLE A TRANSFERIR:</label>
+              <strong class="font-mono" style="font-size: 15px; color: #047857;">Bs {{ (reciboAporteGenerado?.totalLiquidado || importeTotalACancelar) | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANTALLA CUANDO YA SE CONFIRMÓ EL PAGO -->
+        <div class="payment-confirmed-box" *ngIf="pagoConfirmadoExitoso || reciboAporteGenerado?.estado === 'PAGADO' || reciboAporteGenerado?.estado === 'CONCILIADO'">
+          <div class="pcb-icon">
+            <ion-icon name="checkmark-done-circle" style="font-size: 48px; color: #047857;"></ion-icon>
+          </div>
+          <div class="pcb-content">
+            <span class="pcb-badge" [class.conciliado]="reciboAporteGenerado?.estado === 'CONCILIADO'" style="display: inline-block; padding: 4px 8px; border-radius: 4px; font-weight: bold; background: #d1fae5; color: #047857; margin-bottom: 8px;">
+              {{ reciboAporteGenerado?.estado === 'CONCILIADO' ? 'TRÁMITE CONCILIADO — RECIBO OFICIAL EMITIDO' : 'DEPÓSITO REGISTRADO — EN ESPERA DE CONCILIACIÓN POR TESORERÍA' }}
+            </span>
+            <h3>¡Comprobante de Pago Bancario Registrado con Éxito!</h3>
+            <p>
+              Su depósito bancario N° <strong>{{ pagoForm.nroTransaccion || reciboAporteGenerado?.nroTransaccion }}</strong> por un monto de
+              <strong>Bs {{ (pagoForm.montoDepositado || reciboAporteGenerado?.totalLiquidado) | number:'1.2-2' }}</strong>
+              ha sido registrado para el código <strong>{{ codigoTramiteCut || 'CUT-' + gestion + '-' + mes }}</strong>.
+            </p>
+            <div class="pcb-buttons" style="display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
+              <button type="button" class="btn-primary-hero" (click)="descargarExcelRecibo()">
+                <ion-icon name="document-text-outline"></ion-icon>
+                <span>Descargar Libro Excel (.xlsx)</span>
+              </button>
+              <button type="button" class="btn-secondary" (click)="imprimirRecibosOficiales(undefined, 'aportes')">
+                <ion-icon name="print-outline"></ion-icon>
+                <span>Imprimir Recibo de Aportes</span>
+              </button>
+              <button
+                type="button"
+                class="btn-secondary"
+                *ngIf="reciboAporteGenerado?.estado === 'CONCILIADO'"
+                (click)="imprimirRecibosOficiales(undefined, 'caja')">
+                <ion-icon name="ribbon-outline"></ion-icon>
+                <span>Imprimir Recibo Oficial (ROC)</span>
+              </button>
+              <button type="button" class="btn-secondary" (click)="irAPaso(1)">
+                <ion-icon name="home-outline"></ion-icon>
+                <span>Nueva Declaración</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- FORMULARIO DE DEPÓSITO (SI AÚN NO REPORTÓ) -->
+        <div class="deposit-form-container" *ngIf="!pagoConfirmadoExitoso && reciboAporteGenerado?.estado !== 'PAGADO' && reciboAporteGenerado?.estado !== 'CONCILIADO'">
+          <div class="form-grid-2" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            <div class="form-group">
+              <label for="nroTransaccion" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;">N° de Depósito / Transacción Banco Unión <span style="color: #dc2626;">*</span></label>
+              <input id="nroTransaccion" type="text" [(ngModel)]="pagoForm.nroTransaccion" class="input-form" style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;" placeholder="Ej: 839472910" required />
+              <small class="help-text" style="color: #6b7280; font-size: 11px;">Ingrese el número de comprobante o transacción emitido por Banco Unión.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="fechaDeposito" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;">Fecha del Depósito <span style="color: #dc2626;">*</span></label>
+              <input id="fechaDeposito" type="date" [(ngModel)]="pagoForm.fechaDeposito" class="input-form" style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;" required />
+            </div>
+
+            <div class="form-group">
+              <label for="montoDepositado" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;">Monto Exacto Depositado (Bs.) <span style="color: #dc2626;">*</span></label>
+              <input id="montoDepositado" type="number" step="0.01" [(ngModel)]="pagoForm.montoDepositado" class="input-form font-mono font-bold" style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 15px; font-weight: bold; color: #047857;" required />
+              <small class="help-text" style="color: #6b7280; font-size: 11px;">Monto exigible liquidado: Bs {{ (reciboAporteGenerado?.totalLiquidado || importeTotalACancelar) | number:'1.2-2' }}</small>
+            </div>
+
+            <div class="form-group">
+              <label for="boletaFile" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;">Adjuntar Boleta o Comprobante (PDF / Imagen)</label>
+              <input id="boletaFile" type="file" (change)="onArchivoBoletaSeleccionado($event)" accept=".pdf,image/*" class="file-input" style="width: 100%; padding: 8px; border: 1px dashed #9ca3af; border-radius: 6px; font-size: 12px; background: #f9fafb;" />
+              <small class="help-text" *ngIf="pagoForm.archivoNombre" style="color: #047857; font-weight: bold; display: block; margin-top: 4px;">Archivo: {{ pagoForm.archivoNombre }}</small>
+              <small class="help-text" *ngIf="!pagoForm.archivoNombre" style="color: #6b7280; font-size: 11px;">Opcional: Adjunte foto o PDF de la boleta de depósito para agilizar la conciliación.</small>
+            </div>
+
+            <div class="form-group full-width" style="grid-column: 1 / -1;">
+              <label for="obsPago" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px;">Observaciones Adicionales</label>
+              <textarea id="obsPago" [(ngModel)]="pagoForm.observaciones" rows="2" class="input-form" style="width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px;" placeholder="Detalles de la transferencia, sucursal o referencia..."></textarea>
+            </div>
+          </div>
+
+          <div class="step-actions split">
+            <button type="button" class="btn-secondary" (click)="irAPaso(4)">
+              <ion-icon name="arrow-back-outline"></ion-icon>
+              <span>Volver a Liquidación y Recibo (Paso 4)</span>
+            </button>
+
+            <button type="button" class="btn-primary-hero" [disabled]="enviandoPago" (click)="confirmarYReportarPagoPaso5()">
+              <ion-spinner *ngIf="enviandoPago" name="crescent"></ion-spinner>
+              <span *ngIf="!enviandoPago">
+                <ion-icon name="cloud-upload-outline"></ion-icon>
+                Reportar y Enviar Comprobante de Pago Bancario
+              </span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1516,6 +1669,369 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================== -->
+    <!-- VISTA RECURSOS: PESTAÑA DE RECIBOS OFICIALES (APORTES Y ROC)   -->
+    <!-- (Visible una vez que el funcionario valida / imprime el recibo) -->
+    <!-- ============================================================== -->
+    <main class="wizard-container recibos-container" *ngIf="vistaDashboard === 'recibos'">
+      <section class="step-card full-width">
+        <div class="respaldo-recibos-section" style="margin-top: 0;">
+          <div class="rrs-header">
+            <div class="rrs-icon">
+              <ion-icon name="shield-checkmark"></ion-icon>
+            </div>
+            <div>
+              <h3>Comprobantes Oficiales de Respaldo Institucional (CSCyRA)</h3>
+              <p>Títulos probatorios de pago de aportes de la seguridad social a corto plazo conforme al D.S. 25714 y Ley 2024</p>
+            </div>
+            <button type="button" class="btn-check-funcionario" (click)="consultarEstadoRecibosFuncionario()" [disabled]="verificandoRecibos" title="Consultar si el funcionario ya imprimió y emitió los comprobantes">
+              <ion-icon name="refresh-outline" [class.rotating]="verificandoRecibos"></ion-icon>
+              <span>Actualizar Estado</span>
+            </button>
+          </div>
+
+          <!-- SELECTOR DE COMPROBANTES SI EXISTEN VARIOS RECIBOS IMPRESOS POR EL FUNCIONARIO -->
+          <div *ngIf="recibosImpresosPorFuncionario.length > 1" style="padding: 12px 24px; background: #f1f5f9; border-bottom: 1px solid #cbd5e1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <strong style="font-size: 12px; color: #0f172a;">Seleccionar comprobante emitido por el funcionario:</strong>
+            <button
+              type="button"
+              *ngFor="let rec of recibosImpresosPorFuncionario"
+              (click)="seleccionarReciboPortal(rec)"
+              [style.background]="reciboAporteGenerado?.id === rec.id ? '#0b2e59' : '#ffffff'"
+              [style.color]="reciboAporteGenerado?.id === rec.id ? '#ffffff' : '#1e293b'"
+              style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;">
+              Recibo N° {{ rec.id | number:'6.0-0' }} — Bs {{ rec.totalLiquidado | number:'1.2-2' }} ({{ rec.reciboOficial?.nroReciboOficial || 'VALIDADO' }})
+            </button>
+          </div>
+
+          <!-- CASO A: EL FUNCIONARIO YA IMPRIMIÓ / EMITIÓ LOS RECIBOS DE RESPALDO -->
+          <div class="rrs-available-box" *ngIf="reciboAporteGenerado && (reciboAporteGenerado.reciboOficial || reciboAporteGenerado.estado === 'CONCILIADO')">
+            <div class="rab-status-row">
+              <span class="status-chip-conciliado">
+                <ion-icon name="ribbon-outline"></ion-icon>
+                RECIBOS OFICIALES IMPRESOS Y VALIDADOS POR EL FUNCIONARIO
+              </span>
+              <span class="roc-correlativo-tag" *ngIf="reciboAporteGenerado.reciboOficial">
+                {{ reciboAporteGenerado.reciboOficial.nroReciboOficial }}
+              </span>
+            </div>
+
+            <p class="rab-desc">
+              El funcionario de la Unidad de Cotizaciones y Tesorería ha impreso y validado sus comprobantes oficiales como respaldo institucional de pago.
+              Seleccione el comprobante que desea <strong>visualizar e imprimir directamente en Media Hoja</strong> (los recibos se emiten por separado):
+            </p>
+
+            <div class="rrs-cards-grid">
+              <!-- COMPROBANTE 1: RECIBO DE PAGO DE APORTES -->
+              <div class="rrs-doc-card">
+                <div class="rdc-header">
+                  <div class="rdc-tag">FORM. REC-COT.01 (N° {{ reciboAporteGenerado.id | number:'6.0-0' }})</div>
+                  <div class="rdc-monto">Bs {{ (reciboAporteGenerado.totalLiquidado || importeTotalACancelar) | number:'1.2-2' }}</div>
+                </div>
+                <h4>1. Recibo de Pago de Aportes Oficial</h4>
+                <p>Liquidación técnica con 10% patronal, deducción legal 5% Min. Salud y recargos normativos en formato Media Hoja.</p>
+                <div class="rdc-actions">
+                  <button type="button" class="btn-rdc-view" (click)="abrirVisorReciboPortal('aportes')">
+                    <ion-icon name="eye-outline"></ion-icon>
+                    <span>Visualizar e Imprimir</span>
+                  </button>
+                  <button type="button" class="btn-rdc-print" (click)="imprimirRecibosOficiales(reciboAporteGenerado.id, 'aportes')">
+                    <ion-icon name="print-outline"></ion-icon>
+                    <span>Imprimir Directo (PDF)</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- COMPROBANTE 2: RECIBO OFICIAL DE CAJA (ROC) -->
+              <div class="rrs-doc-card roc-card" *ngIf="reciboAporteGenerado.reciboOficial">
+                <div class="rdc-header">
+                  <div class="rdc-tag roc-tag">{{ reciboAporteGenerado.reciboOficial.nroReciboOficial }}</div>
+                  <div class="rdc-monto text-success">Bs {{ (reciboAporteGenerado.reciboOficial.importeDepositadoBs || reciboAporteGenerado.totalLiquidado) | number:'1.2-2' }}</div>
+                </div>
+                <h4>2. Recibo Oficial de Ingreso de Caja (ROC)</h4>
+                <p>Acreditación legal en Banco Unión Cta. Cte. Fiscal 10000004671158 con firma y sello del Responsable de Caja en Media Hoja.</p>
+                <div class="rdc-actions">
+                  <button type="button" class="btn-rdc-view roc-view" (click)="abrirVisorReciboPortal('caja')">
+                    <ion-icon name="eye-outline"></ion-icon>
+                    <span>Visualizar e Imprimir ROC</span>
+                  </button>
+                  <button type="button" class="btn-rdc-print roc-btn" (click)="imprimirRecibosOficiales(reciboAporteGenerado.id, 'caja')">
+                    <ion-icon name="print-outline"></ion-icon>
+                    <span>Imprimir Directo (PDF)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="rrs-excel-bar">
+              <span>Archivo de Respaldo Contable:</span>
+              <button type="button" class="btn-rrs-excel" (click)="descargarExcelRecibo(reciboAporteGenerado.id)">
+                <ion-icon name="document-text-outline"></ion-icon>
+                <span>Descargar Libro Oficial en Excel (.xlsx)</span>
+              </button>
+            </div>
+
+            <!-- ============================================================== -->
+            <!-- VISUALIZADOR INTEGRADO DE RECIBOS EN PÁGINA (MEDIA HOJA)       -->
+            <!-- ============================================================== -->
+            <div class="portal-recibo-viewer" id="portalReciboVisualizador" *ngIf="reciboVisorAbierto">
+              <div class="prv-toolbar">
+                <div class="prv-toolbar-left">
+                  <div class="prv-badge">VISUALIZADOR INSTITUCIONAL EN MEDIA HOJA (CSCyRA)</div>
+                  <div class="prv-sub">
+                    Documento: <strong>{{ tabReciboVisorPortal === 'aportes' ? 'Recibo de Pago de Aportes Oficial (FORM. REC-COT.01)' : 'Recibo Oficial de Ingreso de Caja (ROC)' }}</strong>
+                  </div>
+                </div>
+
+                <!-- SELECTOR DE RECIBO SEPARADO -->
+                <div class="prv-tabs">
+                  <button
+                    type="button"
+                    class="prv-tab-btn"
+                    [class.active]="tabReciboVisorPortal === 'aportes'"
+                    (click)="tabReciboVisorPortal = 'aportes'">
+                    <ion-icon name="document-text-outline"></ion-icon>
+                    <span>1. Recibo de Pago de Aportes</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="prv-tab-btn"
+                    [class.active]="tabReciboVisorPortal === 'caja'"
+                    (click)="tabReciboVisorPortal = 'caja'">
+                    <ion-icon name="ribbon-outline"></ion-icon>
+                    <span>2. Recibo Oficial de Caja (ROC)</span>
+                  </button>
+                </div>
+
+                <!-- ACCIONES DEL VISOR -->
+                <div class="prv-toolbar-right">
+                  <button
+                    type="button"
+                    class="btn-prv-print"
+                    (click)="imprimirRecibosOficiales(reciboAporteGenerado.id, tabReciboVisorPortal)"
+                    title="Imprimir o guardar como PDF en Media Hoja">
+                    <ion-icon name="print-outline"></ion-icon>
+                    <span>{{ tabReciboVisorPortal === 'caja' ? 'Imprimir ROC (Media Hoja)' : 'Imprimir Aportes (Media Hoja)' }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- LIENZO DEL DOCUMENTO (MEDIA HOJA CARTA) -->
+              <div class="prv-canvas">
+                <!-- DOCUMENTO 1: RECIBO DE PAGO DE APORTES (FORM. REC-COT.01) -->
+                <div class="recibo-sheet" *ngIf="tabReciboVisorPortal === 'aportes'">
+                  <div class="doc-header">
+                    <div class="dh-left">
+                      <div class="inst-line-1">CAJA DE SALUD DE CAMINOS Y R.A.</div>
+                      <div class="inst-line-2">DEPARTAMENTO FINANCIERO — UNIDAD DE COTIZACIONES</div>
+                      <div class="inst-line-3">OFICINA CENTRAL / REGIONAL LA PAZ — RECAUDACIONES FISCALES</div>
+                    </div>
+                    <div class="dh-right">
+                      <div class="doc-badge-title">RECIBO DE PAGO DE APORTES</div>
+                      <div class="doc-code">FORM. REC-COT.01 (D.S. 25714 / LEY 2024)</div>
+                      <div class="doc-number">N° <strong>{{ (reciboAporteGenerado.id || 1) | number:'6.0-0' }}</strong></div>
+                    </div>
+                  </div>
+
+                  <table class="doc-meta-table">
+                    <tr>
+                      <td class="lbl">EMPRESA / RAZÓN SOCIAL:</td>
+                      <td class="val font-bold">{{ reciboAporteGenerado.planilla?.empresa?.razonSocial || empresaActiva?.razonSocial || 'Empresa Empleadora' }}</td>
+                      <td class="lbl">N° PATRONAL CSC:</td>
+                      <td class="val font-mono font-bold">{{ reciboAporteGenerado.planilla?.empresa?.nroPatronal || empresaActiva?.numeroPatronal || '730-01-0046' }}</td>
+                    </tr>
+                    <tr>
+                      <td class="lbl">NIT EMPLEADOR:</td>
+                      <td class="val font-mono">{{ reciboAporteGenerado.planilla?.empresa?.nit || empresaActiva?.nit || '1023456789' }}</td>
+                      <td class="lbl">PERÍODO COTIZADO:</td>
+                      <td class="val font-bold text-primary">{{ nombreMes(reciboAporteGenerado.planilla?.mes || mes) }} / {{ reciboAporteGenerado.planilla?.gestion || gestion }}</td>
+                    </tr>
+                    <tr>
+                      <td class="lbl">CUENTA RECEPTORA:</td>
+                      <td class="val font-mono font-bold">BANCO UNIÓN S.A. — CTA. CTE. 10000004671158</td>
+                      <td class="lbl">CÓDIGO ÚNICO (CUT):</td>
+                      <td class="val font-mono">{{ reciboAporteGenerado.planilla?.codigoTramite || codigoTramiteCut || 'CUT-2026-05-4921' }}</td>
+                    </tr>
+                  </table>
+
+                  <table class="doc-table">
+                    <thead>
+                      <tr>
+                        <th style="width: 50px;" class="text-center">CÓD.</th>
+                        <th>CONCEPTO REGLAMENTARIO (D.S. 25714 / LEY 2024 / LEY 2434)</th>
+                        <th class="text-right" style="width: 150px;">BASE DE CÁLCULO</th>
+                        <th class="text-right" style="width: 150px;">IMPORTE (BS)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td class="text-center font-mono">01</td>
+                        <td>
+                          <strong>Aporte Patronal General (10%)</strong>
+                          <div class="sub-desc">Seguro Social de Salud a Corto Plazo sobre Masa Salarial Cotizable</div>
+                        </td>
+                        <td class="text-right">Bs {{ (reciboAporteGenerado.totalSalarioCotizable || totalesGrilla?.totalGanadoGlobal || 0) | number:'1.2-2' }}</td>
+                        <td class="text-right font-bold">Bs {{ (reciboAporteGenerado.aportePatronal10 || ((totalesGrilla?.totalGanadoGlobal || 0) * 0.10)) | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr>
+                        <td class="text-center font-mono">02</td>
+                        <td>
+                          <strong>Deducción 5% Ministerio de Salud y Deportes</strong>
+                          <div class="sub-desc">Aporte reglamentario CSC retenido según normativa vigente</div>
+                        </td>
+                        <td class="text-right">Bs {{ (reciboAporteGenerado.aportePatronal10 || ((totalesGrilla?.totalGanadoGlobal || 0) * 0.10)) | number:'1.2-2' }}</td>
+                        <td class="text-right text-success font-bold">- Bs {{ (reciboAporteGenerado.deduccionMinSalud5 || (((totalesGrilla?.totalGanadoGlobal || 0) * 0.10) * 0.05)) | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr>
+                        <td class="text-center font-mono">03</td>
+                        <td>
+                          <strong>Actualización por Mantenimiento de Valor (UFV)</strong>
+                          <div class="sub-desc">Ley 2434 — Días de mora computados: {{ reciboAporteGenerado.diasMora ?? diasRetrasoMora }} días</div>
+                        </td>
+                        <td class="text-right">{{ reciboAporteGenerado.diasMora ?? diasRetrasoMora }} días mora</td>
+                        <td class="text-right font-bold">Bs {{ (reciboAporteGenerado.actualizacionUfv ?? seccionD.actualizacionUfv.importe ?? 0) | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr>
+                        <td class="text-center font-mono">04</td>
+                        <td>
+                          <strong>Interés por Mora</strong>
+                          <div class="sub-desc">Tasa reglamentaria activa según D.S. 25714</div>
+                        </td>
+                        <td class="text-right">—</td>
+                        <td class="text-right font-bold">Bs {{ (reciboAporteGenerado.interesMora ?? seccionD.intereses.importe ?? 0) | number:'1.2-2' }}</td>
+                      </tr>
+                      <tr>
+                        <td class="text-center font-mono">05</td>
+                        <td>
+                          <strong>Multas y Sanciones por Incumplimiento</strong>
+                          <div class="sub-desc">10% de recargo sobre interés de mora según reglamento CSCyRA</div>
+                        </td>
+                        <td class="text-right">—</td>
+                        <td class="text-right font-bold">Bs {{ (reciboAporteGenerado.multas ?? (seccionD.multaInteres10.importe + seccionD.multaPresentacionTardia.importe) ?? 0) | number:'1.2-2' }}</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr class="tf-total">
+                        <td colspan="3" class="text-right font-bold">TOTAL LIQUIDADO EXIGIBLE A CANCELAR (BS):</td>
+                        <td class="text-right highlight-total">Bs {{ (reciboAporteGenerado.totalLiquidado || importeTotalACancelar) | number:'1.2-2' }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  <div class="literal-box">
+                    <span class="lbl">SON:</span>
+                    <span class="val">{{ reciboAporteGenerado.totalLiquidadoLiteral || importeTotalEnLetras }}</span>
+                  </div>
+
+                  <div class="doc-signatures">
+                    <div class="sig-col">
+                      <div class="sig-space"></div>
+                      <div class="sig-line"></div>
+                      <div class="sig-title">INTERESADO / EMPLEADOR</div>
+                      <div class="sig-sub">Aclaración, Firma y C.I.</div>
+                    </div>
+                    <div class="sig-col">
+                      <div class="sig-space"></div>
+                      <div class="sig-line"></div>
+                      <div class="sig-title">LIQUIDADO POR COTIZACIONES</div>
+                      <div class="sig-sub">Firma y Sello Funcionario CSCyRA</div>
+                    </div>
+                    <div class="sig-col">
+                      <div class="sig-space"></div>
+                      <div class="sig-line"></div>
+                      <div class="sig-title">SELLO DE RECEPCIÓN Y FECHA</div>
+                      <div class="sig-sub">Unidad de Recaudaciones CSCyRA</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- DOCUMENTO 2: RECIBO OFICIAL DE INGRESO DE CAJA (ROC) -->
+                <div class="recibo-sheet roc-sheet" *ngIf="tabReciboVisorPortal === 'caja' && reciboAporteGenerado.reciboOficial">
+                  <div class="doc-header roc-header">
+                    <div class="dh-left">
+                      <div class="inst-line-1">ESTADO PLURINACIONAL DE BOLIVIA</div>
+                      <div class="inst-line-2 font-bold">CAJA DE SALUD DE CAMINOS Y R.A.</div>
+                      <div class="inst-line-3">DIRECCIÓN ADMINISTRATIVA FINANCIERA — UNIDAD DE TESORERÍA NACIONAL</div>
+                    </div>
+                    <div class="dh-right">
+                      <div class="roc-title-box">
+                        <div class="rt-label">RECIBO OFICIAL DE INGRESO DE CAJA</div>
+                        <div class="rt-number">{{ reciboAporteGenerado.reciboOficial.nroReciboOficial }}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <table class="doc-meta-table roc-table-info">
+                    <tr>
+                      <td class="lbl">RECIBÍ DE:</td>
+                      <td class="val font-bold" colspan="3">{{ reciboAporteGenerado.planilla?.empresa?.razonSocial || empresaActiva?.razonSocial }} (N° Patronal: {{ reciboAporteGenerado.planilla?.empresa?.nroPatronal || empresaActiva?.numeroPatronal }})</td>
+                    </tr>
+                    <tr>
+                      <td class="lbl">LA SUMA DE:</td>
+                      <td class="val font-bold" colspan="2">{{ reciboAporteGenerado.reciboOficial.importeLiteral || reciboAporteGenerado.totalLiquidadoLiteral || importeTotalEnLetras }}</td>
+                      <td class="val text-right"><span class="monto-box">Bs {{ (reciboAporteGenerado.reciboOficial.importeDepositadoBs || reciboAporteGenerado.totalLiquidado) | number:'1.2-2' }}</span></td>
+                    </tr>
+                    <tr>
+                      <td class="lbl">POR CONCEPTO DE:</td>
+                      <td class="val" colspan="3">Aporte Patronal Seguro Social de Salud Corto Plazo (10%), Período: {{ nombreMes(reciboAporteGenerado.planilla?.mes || mes) }} / {{ reciboAporteGenerado.planilla?.gestion || gestion }}. Formulario Oficial COT-01 N° {{ reciboAporteGenerado.planillaSalariosId || 1 }}.</td>
+                    </tr>
+                    <tr>
+                      <td class="lbl">BANCO Y CUENTA FISCAL:</td>
+                      <td class="val font-bold">BANCO UNIÓN S.A. — Cta. Cte. 10000004671158</td>
+                      <td class="lbl">N° DEPÓSITO / TRANS.:</td>
+                      <td class="val font-mono font-bold text-primary">{{ reciboAporteGenerado.reciboOficial.nroDepositoTransferencia }} (Fecha: {{ reciboAporteGenerado.reciboOficial.fechaDeposito | date:'dd/MM/yyyy' }})</td>
+                    </tr>
+                  </table>
+
+                  <div class="doc-signatures">
+                    <div class="sig-col">
+                      <div class="sig-space"></div>
+                      <div class="sig-line"></div>
+                      <div class="sig-title">INTERESADO / DEPOSITANTE</div>
+                      <div class="sig-sub">Firma y C.I.</div>
+                    </div>
+                    <div class="sig-col">
+                      <div class="sig-space"></div>
+                      <div class="sig-line"></div>
+                      <div class="sig-title">TESORERÍA Y CAJA CSCyRA</div>
+                      <div class="sig-sub">Firma Responsable de Caja</div>
+                    </div>
+                    <div class="sig-col">
+                      <div class="sig-seal-box">
+                        <div class="seal-inner">
+                          SELLO OFICIAL DE CAJA<br>
+                          CSCyRA — REGIONAL LA PAZ<br>
+                          FECHA: {{ reciboAporteGenerado.reciboOficial.fechaEmision | date:'dd/MM/yyyy' }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CASO B: EL FUNCIONARIO AÚN NO LO HA IMPRESO / VALIDADO -->
+          <div class="rrs-waiting-box" *ngIf="!reciboAporteGenerado || (!reciboAporteGenerado.reciboOficial && reciboAporteGenerado.estado !== 'CONCILIADO')">
+            <div class="rwb-icon">
+              <ion-icon name="hourglass-outline"></ion-icon>
+            </div>
+            <div class="rwb-content">
+              <h4>En espera de impresión y validación por el funcionario de la CSCyRA</h4>
+              <p>
+                Sus comprobantes oficiales de respaldo (<strong>Recibo de Pago de Aportes Oficial</strong> y <strong>Recibo Oficial de Ingreso de Caja</strong>) se mostrarán automáticamente en esta pestaña <strong>inmediatamente después de que el funcionario de Cotizaciones / Tesorería imprima el recibo oficial</strong>.
+              </p>
+              <div class="rwb-steps-hint">
+                <span>1. Presente su FORM. COT-01 con su comprobante de depósito en Banco Unión Cta. Cte. 10000004671158.</span>
+                <span>2. El funcionario verificará e imprimirá el Recibo Oficial en el módulo de Recibos Oficiales y Caja.</span>
+                <span>3. En cuanto el funcionario lo imprima, aparecerá automáticamente aquí para su respaldo y descarga.</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -2037,5 +2553,12 @@
       </table>
     </div>
   </div>
+
+  <!-- IFRAME OCULTO PARA IMPRESIÓN DIRECTA EN MEDIA HOJA EN EL PORTAL DEL EMPLEADOR -->
+  <iframe
+    id="iframeImpresionPortal"
+    title="Impresión directa de recibo oficial de respaldo"
+    style="position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0; visibility: hidden;">
+  </iframe>
 
 </ion-content>

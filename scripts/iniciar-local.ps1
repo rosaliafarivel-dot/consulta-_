@@ -12,7 +12,19 @@ function Run-Checked([string]$Executable, [string[]]$Arguments) {
 }
 
 New-Item -ItemType Directory -Path $localRoot -Force | Out-Null
-$pgBin = Split-Path -Parent (Get-Command initdb.exe -ErrorAction Stop).Source
+$pgCmd = Get-Command initdb.exe -ErrorAction SilentlyContinue
+if ($pgCmd) {
+    $pgBin = Split-Path -Parent $pgCmd.Source
+} else {
+    $candidates = @(
+        'C:\Program Files\PostgreSQL\17\bin',
+        'C:\Program Files\PostgreSQL\16\bin',
+        'C:\Program Files\PostgreSQL\15\bin'
+    )
+    $pgBin = $candidates | Where-Object { Test-Path (Join-Path $_ 'initdb.exe') } | Select-Object -First 1
+    if (!$pgBin) { throw 'No se encontró initdb.exe de PostgreSQL instalado en la máquina.' }
+    $env:PATH = "$pgBin;$env:PATH"
+}
 if (!(Test-Path -LiteralPath $configPath)) {
     $randomBytes = New-Object byte[] 32
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -30,7 +42,12 @@ $envPath = Join-Path $backendRoot '.env'
 if (Test-Path -LiteralPath $envPath) {
     $currentEnv = [IO.File]::ReadAllText($envPath)
     if (!$currentEnv.Contains($databaseUrl)) {
-        throw 'backend/.env ya tiene otra configuración. No se modificó ni se conectó a esa base de datos.'
+        if ($currentEnv.Contains('TU_CONTRASE') -or $currentEnv.Contains('5432/integra_db')) {
+            $envText = "DATABASE_URL=`"$databaseUrl`"`nPORT=3011`nJWT_SECRET=`"$($config.jwt)`"`nJWT_EXPIRES_IN=8h`nCORS_ORIGIN=http://localhost:4211`n"
+            [IO.File]::WriteAllText($envPath, $envText, $utf8)
+        } else {
+            throw 'backend/.env ya tiene otra configuración. No se modificó ni se conectó a esa base de datos.'
+        }
     }
 } else {
     $envText = "DATABASE_URL=`"$databaseUrl`"`nPORT=3011`nJWT_SECRET=`"$($config.jwt)`"`nJWT_EXPIRES_IN=8h`nCORS_ORIGIN=http://localhost:4211`n"

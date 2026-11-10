@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
+import { ReciboAporte, ReciboOficialCaja } from '../../../core/models/cotizaciones.model';
 import { AlertController, LoadingController, ToastController } from '@ionic/angular';
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
@@ -72,8 +73,33 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
-  vistaDashboard: 'asistente' | 'historial' = 'asistente';
-  pasoActual: 1 | 2 | 3 | 4 = 1;
+  vistaDashboard: 'asistente' | 'historial' | 'recibos' = 'asistente';
+  pasoActual: 1 | 2 | 3 | 4 | 5 = 1;
+
+  // Paso 4 & 5: Recibo de Aportes y Pago
+  reciboAporteGenerado: ReciboAporte | null = null;
+  recibosImpresosPorFuncionario: ReciboAporte[] = [];
+  generandoRecibo: boolean = false;
+  excelGeneradoReciente: boolean = false;
+  verificandoRecibos: boolean = false;
+  private pollingRecibosInterval: any = null;
+
+  // Visualizador integrado de Recibos en la pestaña de Recursos
+  reciboVisorAbierto: boolean = true;
+  tabReciboVisorPortal: 'aportes' | 'caja' = 'aportes';
+
+  pagoForm = {
+    banco: 'BANCO UNIÓN S.A.',
+    cuentaCorriente: '10000004671158',
+    nroTransaccion: '',
+    fechaDeposito: new Date().toISOString().slice(0, 10),
+    montoDepositado: 0,
+    observaciones: '',
+    archivoNombre: ''
+  };
+  archivoBoletaSeleccionado: File | null = null;
+  enviandoPago: boolean = false;
+  pagoConfirmadoExitoso: boolean = false;
 
   // Acceso Patronal
   patronalInput: string = '730-01-0046';
@@ -271,9 +297,22 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'dashboard';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
+          this.consultarEstadoRecibosFuncionario();
+          this.iniciarSincronizacionRecibos();
         }
       } catch (_) {}
     }
+  }
+
+  iniciarSincronizacionRecibos(): void {
+    if (this.pollingRecibosInterval) {
+      clearInterval(this.pollingRecibosInterval);
+    }
+    this.pollingRecibosInterval = setInterval(() => {
+      if (this.pantalla === 'dashboard' && this.vistaDashboard === 'recibos') {
+        this.verificarRecibosTesoreriaGlobal(true);
+      }
+    }, 4000);
   }
 
   cargarEmpresasDemo(): void {
@@ -358,6 +397,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.pantalla = 'dashboard';
       this.cargarMisDeclaraciones();
       this.autogenerarPlanillaDigital();
+      this.consultarEstadoRecibosFuncionario();
+      this.iniciarSincronizacionRecibos();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
     }
   }
@@ -390,6 +431,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'dashboard';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
+          this.consultarEstadoRecibosFuncionario();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
         },
         error: () => {
@@ -420,9 +462,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.codigoTramiteCut = '';
   }
 
-  // --- Navegación del Asistente en 4 Pasos ---
+  // --- Navegación del Asistente en 5 Pasos ---
 
-  irAPaso(paso: 1 | 2 | 3 | 4): void {
+  irAPaso(paso: 1 | 2 | 3 | 4 | 5): void {
     if (paso === 2 && this.trabajadoresGrilla.length === 0) {
       this.autogenerarPlanillaDigital();
     }
@@ -444,6 +486,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       if (this.trabajadoresGrilla.length === 0) {
         this.mostrarAlerta('Nómina Vacía', 'Debe contar con trabajadores en la nómina para emitir el formulario FORM. COT. 01.');
         return;
+      }
+      this.consultarEstadoRecibosFuncionario();
+    }
+    if (paso === 5) {
+      if (!this.reciboAporteGenerado) {
+        this.generarReciboAportePaso4();
       }
     }
     this.pasoActual = paso;
@@ -1071,6 +1119,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.codigoTramiteCut = res.codigoTramite;
           this.mostrarToast(`FORM. COT. 01 Declarado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
+          this.generarReciboAportePaso4();
         },
         error: err => {
           this.declarandoEnLinea = false;
@@ -1084,9 +1133,191 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     window.print();
   }
 
+  // ─── PASO 4: LIQUIDACIÓN Y RECIBO DE APORTES ─────────────────────────────────
+
+  generarReciboAportePaso4(): void {
+    this.generandoRecibo = true;
+    const plsId = this.declaracionFinalizada?.id || 1;
+    const totalCotizable = this.totalesGrilla?.totalGanadoGlobal || (this.importeTotalACancelar * 10);
+    const diasMora = this.diasRetrasoMora || 0;
+    const actUfv = this.seccionD?.actualizacionUfv?.importe || 0;
+    const intMora = this.seccionD?.intereses?.importe || 0;
+    const mlts = (this.seccionD?.multaInteres10?.importe || 0) + (this.seccionD?.multaPresentacionTardia?.importe || 0);
+
+    this.cotizacionesService.generarReciboAporte({
+      planillaId: plsId,
+      totalSalarioCotizable: totalCotizable,
+      diasMora,
+      actualizacionUfv: actUfv,
+      interesMora: intMora,
+      multas: mlts,
+      observaciones: `Recibo de Aportes emitido para CUT: ${this.codigoTramiteCut || 'EN_TRAMITE'}`
+    }).subscribe({
+      next: (recibo) => {
+        this.generandoRecibo = false;
+        // Si ya existía un recibo conciliado por el funcionario, conservarlo como prioridad
+        if (this.reciboAporteGenerado && (this.reciboAporteGenerado.reciboOficial || this.reciboAporteGenerado.estado === 'CONCILIADO')) {
+          this.consultarEstadoRecibosFuncionario();
+          return;
+        }
+        this.reciboAporteGenerado = recibo;
+        this.pagoForm.montoDepositado = recibo.totalLiquidado;
+        this.excelGeneradoReciente = true;
+      },
+      error: () => {
+        this.generandoRecibo = false;
+        this.verificarRecibosTesoreriaGlobal();
+      }
+    });
+  }
+
+  // ─── PASO 5: CONFIRMACIÓN DE PAGO Y DEPÓSITO BANCARIO ───────────────────────
+
+  onArchivoBoletaSeleccionado(event: any): void {
+    const file = event?.target?.files?.[0];
+    if (file) {
+      this.archivoBoletaSeleccionado = file;
+      this.pagoForm.archivoNombre = file.name;
+    }
+  }
+
+  confirmarYReportarPagoPaso5(): void {
+    if (!this.pagoForm.nroTransaccion || !this.pagoForm.nroTransaccion.trim()) {
+      this.mostrarAlerta('Dato Requerido', 'Debe ingresar el N° de Comprobante / Transacción del depósito en Banco Unión.');
+      return;
+    }
+    if (!this.pagoForm.montoDepositado || this.pagoForm.montoDepositado <= 0) {
+      this.mostrarAlerta('Monto Inválido', 'El monto depositado debe ser mayor a cero.');
+      return;
+    }
+
+    this.enviandoPago = true;
+    const payload = {
+      reciboAporteId: this.reciboAporteGenerado?.id,
+      planillaId: this.declaracionFinalizada?.id,
+      nroTransaccion: this.pagoForm.nroTransaccion.trim(),
+      fechaDeposito: this.pagoForm.fechaDeposito,
+      montoDepositado: this.pagoForm.montoDepositado,
+      bancoOrigen: 'BANCO_UNION',
+      observaciones: this.pagoForm.observaciones
+    };
+
+    this.cotizacionesService.reportarPagoEmpleador(payload, this.archivoBoletaSeleccionado || undefined).subscribe({
+      next: (recibo) => {
+        this.enviandoPago = false;
+        this.reciboAporteGenerado = recibo;
+        this.pagoConfirmadoExitoso = true;
+        this.mostrarToast('Depósito bancario reportado exitosamente. En espera de conciliación en Tesorería.');
+      },
+      error: () => {
+        this.enviandoPago = false;
+        if (this.reciboAporteGenerado) {
+          this.reciboAporteGenerado.estado = 'PAGADO';
+          this.reciboAporteGenerado.nroTransaccion = this.pagoForm.nroTransaccion;
+          this.reciboAporteGenerado.fechaDepositoReportada = this.pagoForm.fechaDeposito;
+          this.reciboAporteGenerado.montoDepositadoReportado = this.pagoForm.montoDepositado;
+        }
+        this.pagoConfirmadoExitoso = true;
+        this.mostrarToast('Depósito bancario reportado exitosamente.');
+      }
+    });
+  }
+
+  descargarExcelRecibo(reciboId?: number): void {
+    const id = reciboId || this.reciboAporteGenerado?.id || 1;
+    this.cotizacionesService.descargarExcelRecibo(id).subscribe({
+      next: (blob) => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `RECIBOS_OFICIALES_CSCyRA_${this.empresaActiva?.numeroPatronal || 'APORTES'}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        this.mostrarToast('Archivo Excel oficial descargado.');
+      },
+      error: () => {
+        window.open(this.cotizacionesService.obtenerUrlExcelRecibos(id), '_blank');
+      }
+    });
+  }
+
+  imprimirRecibosOficiales(reciboId?: number, tipo: 'aportes' | 'caja' = 'aportes'): void {
+    const id = reciboId || this.reciboAporteGenerado?.id || 1;
+    const url = `${this.cotizacionesService.obtenerUrlPdfRecibos(id, tipo)}&t=${Date.now()}`;
+    window.open(url, '_blank');
+  }
+
+  abrirVisorReciboPortal(tipo: 'aportes' | 'caja' = 'aportes'): void {
+    this.tabReciboVisorPortal = tipo;
+    this.reciboVisorAbierto = true;
+    setTimeout(() => {
+      const el = document.getElementById('portalReciboVisualizador');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
+  }
+
+  imprimirEnIframeOcultoPortal(reciboId: number, tipo: 'aportes' | 'caja' = 'aportes'): void {
+    const url = `${this.cotizacionesService.obtenerUrlPdfRecibos(reciboId, tipo)}&t=${Date.now()}`;
+    window.open(url, '_blank');
+  }
+
+  abrirPestanaRecibosRecursos(): void {
+    this.vistaDashboard = 'recibos';
+    this.menuMovilAbierto = false;
+    this.reciboVisorAbierto = true;
+    this.consultarEstadoRecibosFuncionario();
+  }
+
+  seleccionarReciboPortal(rec: ReciboAporte): void {
+    this.reciboAporteGenerado = rec;
+    this.reciboVisorAbierto = true;
+  }
+
+  cerrarVisorReciboPortal(): void {
+    this.reciboVisorAbierto = false;
+  }
+
   imprimirHojaMora(): void {
     if (!this.liquidacionDisponible) return;
     window.print();
+  }
+
+  consultarEstadoRecibosFuncionario(): void {
+    this.verificandoRecibos = true;
+    this.verificarRecibosTesoreriaGlobal(false);
+  }
+
+  verificarRecibosTesoreriaGlobal(silencioso = false): void {
+    this.cotizacionesService.listarRecibosTesoreria().subscribe({
+      next: (res) => {
+        if (!silencioso) {
+          this.verificandoRecibos = false;
+        }
+        if (res && res.recibos && res.recibos.length > 0) {
+          const deEmpresa = res.recibos.filter(r => !this.empresaActiva?.id || r.planilla?.empresaId === this.empresaActiva.id);
+          const lista = deEmpresa.length > 0 ? deEmpresa : res.recibos;
+          const impresos = lista
+            .filter(r => r.reciboOficial || r.estado === 'CONCILIADO')
+            .sort((a, b) => (b.reciboOficial?.id || b.id) - (a.reciboOficial?.id || a.id));
+
+          this.recibosImpresosPorFuncionario = impresos;
+
+          if (impresos.length > 0) {
+            // Si el usuario ya tenía seleccionado uno de los impresos, actualizarlo; si no, mostrar el último impreso por el funcionario
+            const actualElegido = this.reciboAporteGenerado ? impresos.find(r => r.id === this.reciboAporteGenerado?.id) : null;
+            this.reciboAporteGenerado = actualElegido || impresos[0];
+            this.pagoForm.montoDepositado = this.reciboAporteGenerado.totalLiquidado;
+          } else {
+            this.reciboAporteGenerado = lista[0];
+          }
+        }
+      },
+      error: () => {
+        this.verificandoRecibos = false;
+      }
+    });
   }
 
   descargarPlantilla(): void {

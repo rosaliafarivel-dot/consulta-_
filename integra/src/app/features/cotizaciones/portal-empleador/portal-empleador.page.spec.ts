@@ -48,7 +48,12 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
           previsualizarLiquidacionPortal: consultar,
-          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } }))
+          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })),
+          generarReciboAporte: () => of({}),
+          reportarPagoEmpleador: () => of({}),
+          descargarExcelRecibo: () => of(new Blob()),
+          obtenerUrlExcelRecibos: (id: number) => `/api/recibos/${id}/excel`,
+          obtenerUrlPdfRecibos: (id: number) => `/api/recibos/${id}/pdf`
         } }
       ]
     }).compileComponents();
@@ -94,16 +99,16 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.pantalla).toBe('cambio-password');
   });
 
-  it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
+  it('navega por los cinco pasos con botones nativos sin perder la nómina', fakeAsync(() => {
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');
-    expect(steps.length).toBe(4);
+    expect(steps.length).toBe(5);
     steps.forEach((button, index) => {
       expect(button.tagName).toBe('BUTTON');
       button.click();
       tick(300);
       fixture.detectChanges();
-      expect(page.pasoActual).toBe((index + 1) as 1 | 2 | 3 | 4);
+      expect(page.pasoActual).toBe((index + 1) as 1 | 2 | 3 | 4 | 5);
       expect(button.getAttribute('aria-current')).toBe('step');
       expect(page.trabajadoresGrilla.length).toBe(1);
     });

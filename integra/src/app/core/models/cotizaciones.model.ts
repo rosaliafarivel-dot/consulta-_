@@ -150,3 +150,59 @@ export interface ConvenioPago {
   cvp_cuotas_incumplidas: number;
   cvp_aportes_corrientes_al_dia: boolean;
 }
+
+export type EstadoReciboAporte = 'PENDIENTE_PAGO' | 'PAGADO' | 'CONCILIADO';
+
+export interface ReciboAporte {
+  id: number;
+  planillaSalariosId: number;
+  planillaId?: number;
+  totalSalarioCotizable: number;
+  aportePatronal10: number;
+  diasMora: number;
+  actualizacionUfv: number;
+  interesMora: number;
+  multas: number;
+  deduccionMinSalud5: number;
+  totalLiquidado: number;
+  totalLiquidadoLiteral?: string;
+  estado: EstadoReciboAporte;
+  fechaLiquidacion: string;
+  nroTransaccion?: string;
+  fechaDepositoReportada?: string;
+  montoDepositadoReportado?: number;
+  bancoOrigen?: string;
+  adjuntoComprobante?: string;
+  observaciones?: string;
+  planilla?: {
+    id: number;
+    gestion: number;
+    mes: number;
+    tipoPlanilla: string;
+    estado: string;
+    codigoTramite?: string;
+    empresaId?: number;
+    empresa?: {
+      id: number;
+      razonSocial: string;
+      nroPatronal: string;
+      nit: string;
+    };
+  };
+  reciboOficial?: ReciboOficialCaja;
+}
+
+export interface ReciboOficialCaja {
+  id: number;
+  reciboAporteId?: number;
+  nroReciboOficial: string;
+  nroDepositoTransferencia: string;
+  banco: string;
+  cuentaCorriente: string;
+  fechaDeposito: string;
+  importeDepositadoBs: number;
+  importeLiteral?: string;
+  usuarioTesoreriaId?: number;
+  fechaEmision: string;
+  observaciones?: string;
+}

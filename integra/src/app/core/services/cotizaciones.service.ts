@@ -11,7 +11,9 @@ import {
   LiquidacionMora,
   BloqueoMora,
   ConvenioPago,
-  TipoPlanilla
+  TipoPlanilla,
+  ReciboAporte,
+  ReciboOficialCaja
 } from '../models/cotizaciones.model';
 
 @Injectable({
@@ -292,5 +294,94 @@ export class CotizacionesService {
         { empresaId, passwordActual, passwordNuevo }
       )
       .pipe(map(res => res.data));
+  }
+
+  // ─── FLUJO POSTERIOR FORM. COT-01: RECIBO DE APORTES & RECIBO OFICIAL ───────
+
+  generarReciboAporte(payload: {
+    planillaId: number;
+    totalSalarioCotizable?: number;
+    diasMora?: number;
+    actualizacionUfv?: number;
+    interesMora?: number;
+    multas?: number;
+    observaciones?: string;
+  }): Observable<ReciboAporte> {
+    return this.http
+      .post<{ data: ReciboAporte }>(`${this.base}/cotizaciones/recibo-aportes/generar`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  reportarPagoEmpleador(payload: {
+    reciboAporteId?: number;
+    planillaId?: number;
+    nroTransaccion: string;
+    fechaDeposito: string;
+    montoDepositado: number;
+    bancoOrigen?: string;
+    adjuntoComprobante?: string;
+    observaciones?: string;
+  }, archivo?: File): Observable<ReciboAporte> {
+    if (archivo) {
+      const formData = new FormData();
+      Object.keys(payload).forEach(key => {
+        const val = (payload as any)[key];
+        if (val !== undefined && val !== null) {
+          formData.append(key, String(val));
+        }
+      });
+      formData.append('archivo', archivo, archivo.name);
+      return this.http
+        .post<{ data: ReciboAporte }>(`${this.base}/cotizaciones/pago/reportar`, formData)
+        .pipe(map(res => res.data));
+    }
+    return this.http
+      .post<{ data: ReciboAporte }>(`${this.base}/cotizaciones/pago/reportar`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  emitirReciboOficial(payload: {
+    reciboAporteId: number;
+    nroDepositoTransferencia?: string;
+    banco?: string;
+    cuentaCorriente?: string;
+    fechaDeposito?: string;
+    importeDepositadoBs?: number;
+    observaciones?: string;
+  }): Observable<ReciboAporte> {
+    return this.http
+      .post<{ data: ReciboAporte }>(`${this.base}/tesoreria/recibo-oficial/emitir`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  obtenerReciboPorId(reciboId: number): Observable<ReciboAporte> {
+    return this.http
+      .get<{ data: ReciboAporte }>(`${this.base}/recibos/${reciboId}`)
+      .pipe(map(res => res.data));
+  }
+
+  obtenerReciboPorPlanilla(planillaId: number): Observable<ReciboAporte> {
+    return this.http
+      .get<{ data: ReciboAporte }>(`${this.base}/recibos/planilla/${planillaId}`)
+      .pipe(map(res => res.data));
+  }
+
+  listarRecibosTesoreria(params?: { estado?: string; limit?: number; offset?: number }): Observable<{ total: number; recibos: ReciboAporte[] }> {
+    return this.http
+      .get<{ data: { total: number; recibos: ReciboAporte[] } }>(`${this.base}/tesoreria/recibos`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  obtenerUrlExcelRecibos(reciboId: number): string {
+    return `${this.base}/recibos/${reciboId}/excel`;
+  }
+
+  obtenerUrlPdfRecibos(reciboId: number, tipo?: 'aportes' | 'caja'): string {
+    const paramTipo = tipo ? `&tipo=${tipo}` : '';
+    return `${this.base}/recibos/${reciboId}/pdf?print=true${paramTipo}`;
+  }
+
+  descargarExcelRecibo(reciboId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/recibos/${reciboId}/excel`, { responseType: 'blob' });
   }
 }

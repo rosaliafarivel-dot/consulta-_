@@ -43,4 +43,5 @@ async function start(name, cwd, args, url) {
     'node_modules/@angular/cli/bin/ng.js', 'serve', '--host', '127.0.0.1', '--port', '4211'
   ], 'http://localhost:4211/portal-empleador');
   console.log('Portal: http://localhost:4211/portal-empleador');
+  setInterval(() => {}, 10000);
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
