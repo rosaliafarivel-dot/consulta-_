@@ -7,6 +7,9 @@ import { PedidosEnfermeriaPage } from './pedidos/pedidos.page';
 import { CensoEnfermeriaPage } from './censo.page';
 import { AlmacenMedicamentosEnfermeriaPage } from './almacen-medicamentos/almacen-medicamentos.page';
 import { GestionTurnosPage } from './gestion-turnos/gestion-turnos.page';
+import { CuadernoInternacionPage as LibroInternacionPage } from './libros/internacion/cuaderno-internacion.page';
+import { CuadernoEmergenciaPage as LibroEmergenciaPage } from './libros/emergencia/cuaderno-emergencia.page';
+import { InformeDiarioPage } from './libros/informe-diario/informe-diario.page';
 
 const routes: Routes = [
   { path: '', redirectTo: 'notas', pathMatch: 'full' },
@@ -21,6 +24,10 @@ const routes: Routes = [
   { path: 'produccion', component: ProduccionEnfermeriaPage },
   { path: 'pedidos', component: PedidosEnfermeriaPage },
   { path: 'censo', component: CensoEnfermeriaPage },
+  { path: 'cuaderno-internacion', component: LibroInternacionPage },
+  { path: 'cuaderno-emergencias', component: LibroEmergenciaPage },
+  { path: 'cuaderno-emergencia', component: LibroEmergenciaPage },
+  { path: 'informe-diario', component: InformeDiarioPage },
   { path: 'personal', component: GestionTurnosPage, data: { seccion: 'personal' } },
   { path: 'rol-mensual', component: GestionTurnosPage, data: { seccion: 'rol-mensual' } },
   { path: 'rotaciones', component: GestionTurnosPage, data: { seccion: 'rotaciones' } },
@@ -31,5 +38,5 @@ const routes: Routes = [
   { path: '**', redirectTo: 'notas' }
 ];
 
-@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage, CensoEnfermeriaPage, AlmacenMedicamentosEnfermeriaPage, GestionTurnosPage], imports: [SharedModule, RouterModule.forChild(routes)] })
+@NgModule({ declarations: [EnfermeriaPage, ProduccionEnfermeriaPage, PedidosEnfermeriaPage, CensoEnfermeriaPage, LibroInternacionPage, LibroEmergenciaPage, InformeDiarioPage, AlmacenMedicamentosEnfermeriaPage, GestionTurnosPage], imports: [SharedModule, RouterModule.forChild(routes)] })
 export class EnfermeriaModule {}

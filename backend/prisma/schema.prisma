@@ -65,6 +65,13 @@ model Usuario {
   foto                         UsuarioFoto?
   zonas                        UsuarioZona[]
   modulosPersonalizados        UsuarioModulo[]
+  informesDiariosCerrados      InformeDiario[]       @relation("InformeCerradoPor")
+  reportesInforme               ReporteInforme[]
+  cuadernosInternacion          CuadernoInternacion[]
+  cuadernosEmergencia           CuadernoEmergencia[]
+  auditoriasRrhh                RrhhAuditoria[]
+  empleadoRrhh                  PersonalEmpleado?
+  documentosRrhhSubidos         RrhhDocumentoEmpleado[]
 
   @@map("usuarios")
 }
@@ -333,8 +340,14 @@ model Empresa {
   direccion       String   @map("mpr_direccion")
   telefono        String   @map("mpr_telefono")
   sector          String   @map("mpr_sector")
-  estado          String   @default("activo") @map("mpr_estado")
+  /// Estado de la empresa en el padrón: alta | baja | baja_temporal.
+  /// Ver `utils/empresa.js` → ESTADOS_EMPRESA.
+  estado          String   @default("alta") @map("mpr_estado")
   fechaAfiliacion DateTime @map("mpr_fecha_afiliacion")
+  /// Fecha de constitución de la empresa. Opcional: el padrón anterior no la tiene.
+  fechaConstitucion DateTime? @map("mpr_fecha_constitucion") @db.Date
+  /// Nro. de matrícula SEPREC (Registro de Comercio). Opcional.
+  seprec          String?  @map("mpr_seprec")
 
   /// ResoluciÃ³n de la ASUSS que autoriza a la empresa. Opcional: no todas la
   /// tienen al momento de registrarse.
@@ -347,6 +360,9 @@ model Empresa {
   /// INDEPENDIENTE se representa a sÃ­ mismo, asÃ­ que ahÃ­ va NULL.
   /// Ver `utils/empresa.js` â†’ requiereRepresentanteLegal().
   representanteLegal   String?   @map("mpr_representante_legal")
+  /// Contacto del representante legal. Igual que el representante: NULL para INDEPENDIENTE.
+  telefonoRepresentante String?  @map("mpr_telefono_representante")
+  correoRepresentante   String?  @map("mpr_correo_representante")
 
   afiliaciones Afiliacion[]
   planillas    PlanillaCotizacion[]
@@ -1137,18 +1153,24 @@ model PacienteInternado {
   id            Int       @id @default(autoincrement()) @map("ntr_id")
   nombre        String    @map("ntr_nombre")
   ci            String    @map("ntr_ci")
+  asegurado     String?   @map("ntr_asegurado")
+  beneficiario  String?   @map("ntr_beneficiario")
+  distrito      String?   @map("ntr_distrito")
   edad          Int       @map("ntr_edad")
   cama          String    @map("ntr_cama")
   servicio      String    @map("ntr_servicio")
   medico        String    @map("ntr_medico")
   diagnostico   String    @map("ntr_diagnostico")
   fechaIngreso  DateTime  @map("ntr_fecha_ingreso") @db.Date
+  horaIngreso   String    @default("") @map("ntr_hora_ingreso")
   diasInternado Int       @default(0) @map("ntr_dias_internado")
   estado        String    @default("activa") @map("ntr_estado")
   camaId        Int?      @map("ntr_cama_id")
   observacionId Int?      @map("ntr_observacion_id")
   triajeId      Int?      @map("ntr_triaje_id")
   fechaAlta     DateTime? @map("ntr_fecha_alta")
+  diagnosticoEgreso String? @map("ntr_diagnostico_egreso")
+  observacionesCuaderno String? @map("ntr_observaciones_cuaderno")
   esRecienNacido Boolean   @default(false) @map("ntr_es_recien_nacido")
   observacionCenso String? @map("ntr_observacion_censo")
 
@@ -1251,6 +1273,7 @@ model Triaje {
   nivel          String  @map("trj_nivel")
   color          String  @map("trj_color")
   motivo         String  @map("trj_motivo")
+  fechaIngreso   DateTime? @map("trj_fecha_ingreso")
   horaIngreso    String  @map("trj_hora_ingreso")
   estado         String  @default("espera") @map("trj_estado")
   urgente        Boolean @default(false) @map("trj_urgente")
@@ -1270,6 +1293,7 @@ model PacienteObservacion {
   cama               String    @map("obs_cama")
   diagnostico        String    @map("obs_diagnostico")
   horaIngreso        String    @map("obs_hora_ingreso")
+  fechaIngreso       DateTime? @map("obs_fecha_ingreso")
   medico             String    @map("obs_medico")
   estado             String    @default("estable") @map("obs_estado")
   horasEnObservacion Int       @default(0) @map("obs_horas_en_observacion")
@@ -3529,6 +3553,17 @@ model PersonalEmpleado {
   servicio        String   @map("pem_servicio")
   telefono        String?  @map("pem_telefono")
   correo          String?  @map("pem_correo")
+  direccion       String?  @map("pem_direccion")
+  localizacion    String?  @map("pem_localizacion")
+  regionalId      Int?     @map("pem_regional_id")
+  tipoContratoId  Int?     @map("pem_tipo_contrato_id")
+  modalidad       String?  @map("pem_modalidad")
+  numeroContrato  String?  @map("pem_numero_contrato")
+  numeroItem      String?  @map("pem_numero_item")
+  monto           Decimal? @map("pem_monto") @db.Decimal(12, 2)
+  modalidadId     Int?     @map("pem_modalidad_id")
+  usuarioId       Int?     @unique @map("pem_usuario_id")
+  idOrigen        Int?     @unique @map("pem_id_origen")
   fechaNacimiento DateTime? @map("pem_fecha_nacimiento") @db.Date
   fechaIngreso    DateTime @map("pem_fecha_ingreso") @db.Date
   estado          String   @default("activo") @map("pem_estado")
@@ -3538,9 +3573,16 @@ model PersonalEmpleado {
   asistencias     AsistenciaPersonal[]
   saldosVacacion  SaldoVacacionPersonal[]
   solicitudes     SolicitudVacacionPersonal[]
+  regional        RrhhRegional? @relation(fields: [regionalId], references: [id], onDelete: SetNull)
+  tipoContrato    RrhhTipoContrato? @relation(fields: [tipoContratoId], references: [id], onDelete: SetNull)
+  supervisores    RrhhEmpleadoSupervisor[] @relation("EmpleadoSubordinado")
+  subordinados    RrhhEmpleadoSupervisor[] @relation("EmpleadoSupervisor")
+  documentos      RrhhDocumentoEmpleado[]
+  usuario         Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
   @@index([apellidos, nombres])
   @@index([servicio, estado])
+  @@index([regionalId])
   @@map("rrhh_empleados")
 }
 
@@ -3601,6 +3643,142 @@ model SolicitudVacacionPersonal {
 
   @@index([empleadoId, estado])
   @@map("rrhh_solicitudes_vacacion")
+}
+
+/// Catálogos institucionales del módulo de Recursos Humanos. Se incorporan de
+/// forma aditiva para conservar el padrón rrhh_* ya existente y permitir que
+/// los siguientes parches relacionen empleados, contratos y licencias.
+model RrhhRegional {
+  id             Int           @id @default(autoincrement()) @map("rrg_id")
+  codigo         String        @unique @map("rrg_codigo")
+  nombre         String        @map("rrg_nombre")
+  activo         Boolean       @default(true) @map("rrg_activo")
+  creadoEn       DateTime      @default(now()) @map("rrg_creado_en")
+  actualizadoEn  DateTime      @updatedAt @map("rrg_actualizado_en")
+  feriados       RrhhFeriado[]
+  empleados      PersonalEmpleado[]
+
+  @@map("rrhh_regionales")
+}
+
+model RrhhTipoContrato {
+  id             Int      @id @default(autoincrement()) @map("rtc_id")
+  codigo         String   @unique @map("rtc_codigo")
+  nombre         String   @map("rtc_nombre")
+  duracionMeses  Int?     @map("rtc_duracion_meses")
+  activo         Boolean  @default(true) @map("rtc_activo")
+  creadoEn       DateTime @default(now()) @map("rtc_creado_en")
+  actualizadoEn  DateTime @updatedAt @map("rtc_actualizado_en")
+  empleados      PersonalEmpleado[]
+
+  @@map("rrhh_tipos_contrato")
+}
+
+/// Relación histórica de supervisión. Un empleado puede tener más de un
+/// supervisor y una persona puede supervisar a varios empleados.
+model RrhhEmpleadoSupervisor {
+  empleadoId     Int      @map("res_empleado_id")
+  supervisorId   Int      @map("res_supervisor_id")
+  creadoEn       DateTime @default(now()) @map("res_creado_en")
+
+  empleado       PersonalEmpleado @relation("EmpleadoSubordinado", fields: [empleadoId], references: [id], onDelete: Cascade)
+  supervisor     PersonalEmpleado @relation("EmpleadoSupervisor", fields: [supervisorId], references: [id], onDelete: Cascade)
+
+  @@id([empleadoId, supervisorId])
+  @@map("rrhh_empleado_supervisores")
+}
+
+/// Documentos de la ficha del empleado. El archivo se guarda fuera de la base
+/// de datos y esta fila conserva sus metadatos y trazabilidad.
+model RrhhDocumentoEmpleado {
+  id               Int      @id @default(autoincrement()) @map("edo_id")
+  empleadoId       Int      @map("edo_empleado_id")
+  tipoDocumentoId  Int      @map("edo_tipo_documento_id")
+  nombreOriginal   String   @map("edo_nombre_original")
+  ruta             String   @map("edo_ruta")
+  mime             String?  @map("edo_mime")
+  tamano           Int?     @map("edo_tamano")
+  subidoPor        Int?     @map("edo_subido_por")
+  subidoEn         DateTime @default(now()) @map("edo_subido_en")
+  empleado         PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  tipoDocumento    RrhhTipoDocumento @relation(fields: [tipoDocumentoId], references: [id])
+  usuario          Usuario? @relation(fields: [subidoPor], references: [id], onDelete: SetNull)
+
+  @@index([empleadoId])
+  @@map("rrhh_empleado_documentos")
+}
+
+model RrhhTipoPermiso {
+  id                  Int      @id @default(autoincrement()) @map("rtp_id")
+  codigo              String   @unique @map("rtp_codigo")
+  nombre              String   @map("rtp_nombre")
+  conGoceHaberes      Boolean  @default(true) @map("rtp_con_goce_haberes")
+  descuentaVacacion   Boolean  @default(false) @map("rtp_descuenta_vacacion")
+  diasMaximos         Decimal? @map("rtp_dias_maximos") @db.Decimal(5, 1)
+  activo              Boolean  @default(true) @map("rtp_activo")
+  creadoEn            DateTime @default(now()) @map("rtp_creado_en")
+  actualizadoEn       DateTime @updatedAt @map("rtp_actualizado_en")
+
+  @@map("rrhh_tipos_permiso")
+}
+
+model RrhhTipoDocumento {
+  id             Int      @id @default(autoincrement()) @map("rtd_id")
+  codigo         String   @unique @map("rtd_codigo")
+  nombre         String   @map("rtd_nombre")
+  obligatorio    Boolean  @default(false) @map("rtd_obligatorio")
+  activo         Boolean  @default(true) @map("rtd_activo")
+  creadoEn       DateTime @default(now()) @map("rtd_creado_en")
+  actualizadoEn  DateTime @updatedAt @map("rtd_actualizado_en")
+  documentosEmpleado RrhhDocumentoEmpleado[]
+
+  @@map("rrhh_tipos_documento")
+}
+
+model RrhhFeriado {
+  id             Int           @id @default(autoincrement()) @map("rfe_id")
+  fecha          DateTime      @map("rfe_fecha") @db.Date
+  descripcion    String        @map("rfe_descripcion")
+  tipo           String        @default("nacional") @map("rfe_tipo")
+  regionalId     Int?          @map("rfe_regional_id")
+  activo         Boolean       @default(true) @map("rfe_activo")
+  creadoEn       DateTime      @default(now()) @map("rfe_creado_en")
+  actualizadoEn  DateTime      @updatedAt @map("rfe_actualizado_en")
+  regional       RrhhRegional? @relation(fields: [regionalId], references: [id], onDelete: SetNull)
+
+  @@unique([fecha, regionalId])
+  @@index([fecha, activo])
+  @@map("rrhh_feriados")
+}
+
+model RrhhConfiguracionAsistencia {
+  id                Int      @id @default(autoincrement()) @map("rca_id")
+  horaEntrada       DateTime @map("rca_hora_entrada") @db.Time(0)
+  horaSalida        DateTime @map("rca_hora_salida") @db.Time(0)
+  minutosTolerancia Int      @default(0) @map("rca_minutos_tolerancia")
+  actualizadoEn     DateTime @updatedAt @map("rca_actualizado_en")
+
+  @@map("rrhh_configuracion_asistencia")
+}
+
+/// Bitácora de dominio para conservar el detalle de administración de RRHH.
+/// Complementa eventos_trazabilidad sin reemplazar su auditoría transversal.
+model RrhhAuditoria {
+  id          Int      @id @default(autoincrement()) @map("rad_id")
+  usuarioId   Int?     @map("rad_usuario_id")
+  accion      String   @map("rad_accion")
+  entidad     String   @map("rad_entidad")
+  entidadId   Int?     @map("rad_entidad_id")
+  detalle     String?  @map("rad_detalle")
+  antes       Json?    @map("rad_antes")
+  despues     Json?    @map("rad_despues")
+  ip          String?  @map("rad_ip")
+  creadoEn    DateTime @default(now()) @map("rad_creado_en")
+  usuario     Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([entidad, entidadId])
+  @@index([creadoEn])
+  @@map("rrhh_auditoria")
 }
 
 /// Foto de perfil de un usuario del sistema. Una por usuario, guardada en la base (igual que FotoPersona).
@@ -3831,4 +4009,132 @@ model PermutaEnfermeria {
 
   @@index([estado, creadoEn], map: "enfermeria_permutas_estado_idx")
   @@map("enfermeria_permutas")
+}
+model ServicioInforme {
+  id           Int     @id @default(autoincrement()) @map("eis_id")
+  codigo       String  @unique @map("eis_codigo")
+  nombre       String  @map("eis_nombre")
+  tipo         String  @map("eis_tipo")
+  etiquetaFirma String @map("eis_etiqueta_firma")
+  orden        Int     @default(0) @map("eis_orden")
+  activo       Boolean @default(true) @map("eis_activo")
+
+  reportes    ReporteInforme[]
+  valores     ValorInforme[]
+  internaciones CuadernoInternacion[]
+
+  @@map("enfermeria_informe_servicios")
+}
+
+model ColumnaInforme {
+  id       Int     @id @default(autoincrement()) @map("eic_id")
+  codigo   String  @unique @map("eic_codigo")
+  nombre   String  @map("eic_nombre")
+  orden    Int     @default(0) @map("eic_orden")
+  activo   Boolean @default(true) @map("eic_activo")
+  validada Boolean @default(false) @map("eic_validada")
+
+  valores ValorInforme[]
+
+  @@map("enfermeria_informe_columnas")
+}
+
+model InformeDiario {
+  id          Int       @id @default(autoincrement()) @map("eid_id")
+  fecha       DateTime  @unique @map("eid_fecha") @db.Date
+  estado      String    @default("abierto") @map("eid_estado")
+  supervisora String?   @map("eid_supervisora")
+  cerradoEn   DateTime? @map("eid_cerrado_en")
+  cerradoPor  Int?      @map("eid_cerrado_por")
+  creadoEn    DateTime  @default(now()) @map("eid_creado_en")
+
+  reportes ReporteInforme[]
+  valores  ValorInforme[]
+  usuario  Usuario? @relation("InformeCerradoPor", fields: [cerradoPor], references: [id], onDelete: SetNull)
+
+  @@map("enfermeria_informes_diarios")
+}
+
+model ReporteInforme {
+  id          Int      @id @default(autoincrement()) @map("eir_id")
+  informeId   Int      @map("eir_informe_id")
+  servicioId  Int      @map("eir_servicio_id")
+  responsable String?  @map("eir_responsable")
+  observacion String?  @map("eir_observacion")
+  usuarioId   Int?     @map("eir_usuario_id")
+  reportadoEn DateTime @default(now()) @map("eir_reportado_en")
+
+  informe  InformeDiario    @relation(fields: [informeId], references: [id], onDelete: Cascade)
+  servicio ServicioInforme  @relation(fields: [servicioId], references: [id])
+  usuario  Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@unique([informeId, servicioId], map: "enfermeria_informe_reportes_informe_servicio_key")
+  @@map("enfermeria_informe_reportes")
+}
+
+model ValorInforme {
+  id         Int @id @default(autoincrement()) @map("eiv_id")
+  informeId  Int @map("eiv_informe_id")
+  servicioId Int @map("eiv_servicio_id")
+  columnaId  Int @map("eiv_columna_id")
+  valor      Int @map("eiv_valor")
+
+  informe  InformeDiario   @relation(fields: [informeId], references: [id], onDelete: Cascade)
+  servicio ServicioInforme @relation(fields: [servicioId], references: [id])
+  columna  ColumnaInforme  @relation(fields: [columnaId], references: [id])
+
+  @@unique([informeId, servicioId, columnaId], map: "enfermeria_informe_valores_unico_key")
+  @@map("enfermeria_informe_valores")
+}
+
+model CuadernoInternacion {
+  id                 Int       @id @default(autoincrement()) @map("eci_id")
+  servicioId         Int       @map("eci_servicio_id")
+  pieza              String    @map("eci_pieza")
+  asegurado          String    @map("eci_asegurado")
+  beneficiario       String?   @map("eci_beneficiario")
+  matricula          String?   @map("eci_matricula")
+  edad               Int?      @map("eci_edad")
+  telefono           String?   @map("eci_telefono")
+  fechaIngreso       DateTime  @map("eci_fecha_ingreso")
+  diagnosticoIngreso String    @map("eci_diagnostico_ingreso")
+  distrito           String?   @map("eci_distrito")
+  medicoTratante     String?   @map("eci_medico_tratante")
+  diagnosticoEgreso  String?   @map("eci_diagnostico_egreso")
+  fechaEgreso        DateTime? @map("eci_fecha_egreso")
+  tipoEgreso         String?   @map("eci_tipo_egreso")
+  observaciones      String?   @map("eci_observaciones")
+  estado             String    @default("internado") @map("eci_estado")
+  usuarioId          Int?      @map("eci_usuario_id")
+  creadoEn           DateTime  @default(now()) @map("eci_creado_en")
+
+  servicio ServicioInforme @relation(fields: [servicioId], references: [id])
+  usuario  Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([estado, servicioId], map: "enfermeria_cuaderno_internacion_estado_servicio_idx")
+  @@index([fechaIngreso], map: "enfermeria_cuaderno_internacion_ingreso_idx")
+  @@map("enfermeria_cuaderno_internacion")
+}
+
+model CuadernoEmergencia {
+  id                  Int      @id @default(autoincrement()) @map("ece_id")
+  fecha               DateTime @map("ece_fecha") @db.Date
+  hora                String   @map("ece_hora")
+  paciente            String   @map("ece_paciente")
+  edad                Int?     @map("ece_edad")
+  edadUnidad          String   @default("años") @map("ece_edad_unidad")
+  matricula           String?  @map("ece_matricula")
+  matriculaBeneficiario String? @map("ece_matricula_beneficiario")
+  empresa             String?  @map("ece_empresa")
+  diagnostico         String   @map("ece_diagnostico")
+  tratamiento         String?  @map("ece_tratamiento")
+  conducta            String   @default("ambulatorio") @map("ece_conducta")
+  medico              String?  @map("ece_medico")
+  usuarioId           Int?     @map("ece_usuario_id")
+  creadoEn            DateTime @default(now()) @map("ece_creado_en")
+
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([fecha, hora], map: "enfermeria_cuaderno_emergencia_fecha_idx")
+  @@map("enfermeria_cuaderno_emergencia")
 }

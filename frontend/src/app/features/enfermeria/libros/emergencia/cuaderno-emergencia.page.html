@@ -1,0 +1,62 @@
+<div class="turnos-page">
+  <header class="screen-heading no-print">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>Cuaderno de emergencia</h1><p>Atención de pacientes en emergencia, en el orden en que llegan.</p></div>
+    <ion-spinner *ngIf="cargando" name="crescent"></ion-spinner>
+  </header>
+
+  <section class="card no-print">
+    <div class="toolbar">
+      <ion-button size="small" fill="outline" (click)="cambiarDia(-1)" aria-label="Día anterior"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>
+      <label class="inline">Fecha<input type="date" [(ngModel)]="fecha" (change)="cargar()" /></label>
+      <ion-button size="small" fill="outline" (click)="cambiarDia(1)" aria-label="Día siguiente"><ion-icon name="chevron-forward-outline"></ion-icon></ion-button>
+      <label class="inline">Conducta<select [(ngModel)]="conductaFiltro" (change)="cargar()"><option value="">Todas</option><option *ngFor="let c of conductas | keyvalue" [value]="c.key">{{ c.value }}</option></select></label>
+      <label class="inline">Buscar<input type="search" placeholder="Paciente, matrícula o diagnóstico" [(ngModel)]="q" (keyup.enter)="cargar()" /></label>
+      <span class="spacer"></span>
+      <ion-button size="small" fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir</ion-button>
+      <ion-button size="small" fill="outline" (click)="csv()"><ion-icon name="download-outline" slot="start"></ion-icon>Excel (CSV)</ion-button>
+      <ion-button size="small" (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nueva atención</ion-button>
+    </div>
+
+    <div class="resumen">
+      <div><strong>{{ resumen.total }}</strong><span>atenciones del día</span></div>
+      <div *ngFor="let c of conductas | keyvalue" [hidden]="!resumen.porConducta[c.key]"><strong>{{ resumen.porConducta[c.key] }}</strong><span>{{ c.value }}</span></div>
+      <div *ngFor="let m of medicos"><strong>{{ m.total }}</strong><span>{{ m.nombre }}</span></div>
+    </div>
+
+    <div class="form-panel" *ngIf="form">
+      <h3>{{ form.id ? 'Editar atención' : 'Nueva atención de emergencia' }}</h3>
+      <div class="grid">
+        <label>Fecha<input type="date" [(ngModel)]="form.fecha" /></label>
+        <label>Hora *<input type="time" [(ngModel)]="form.hora" /></label>
+        <label class="ancho">Apellidos y nombres *<input [(ngModel)]="form.paciente" /></label>
+        <label>Edad<input type="number" min="0" max="130" [(ngModel)]="form.edad" /></label>
+        <label>Unidad<select [(ngModel)]="form.edadUnidad"><option value="años">años</option><option value="meses">meses</option><option value="días">días</option></select></label>
+        <label>Matrícula<input [(ngModel)]="form.matricula" placeholder="Ej.: 77-0806 GCG" /></label>
+        <label>Matrícula del beneficiario<input [(ngModel)]="form.matriculaBeneficiario" /></label>
+        <label>Empresa<input [(ngModel)]="form.empresa" /></label>
+        <label class="ancho">Diagnóstico *<input [(ngModel)]="form.diagnostico" /></label>
+        <label class="ancho">Tratamiento<input [(ngModel)]="form.tratamiento" /></label>
+        <label>Conducta<select [(ngModel)]="form.conducta"><option *ngFor="let c of conductas | keyvalue" [value]="c.key">{{ c.value }}</option></select></label>
+        <label>Médico<input [(ngModel)]="form.medico" placeholder="Dr./Dra." /></label>
+      </div>
+      <div class="acciones"><ion-button size="small" (click)="guardar()"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar</ion-button><ion-button size="small" fill="clear" (click)="form = null">Cancelar</ion-button></div>
+    </div>
+
+    <div class="tabla-scroll" *ngIf="registros.length">
+      <table>
+        <thead><tr><th>Hora</th><th>Apellidos y nombres</th><th>Edad</th><th>Matrícula</th><th>Empresa</th><th>Diagnóstico</th><th>Tratamiento</th><th>Conducta</th><th>Médico</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of registros">
+            <td>{{ r.hora }}</td><td>{{ r.paciente }}</td><td>{{ edadTexto(r) }}</td>
+            <td>{{ r.matricula }}<small class="sub-linea" *ngIf="r.matriculaBeneficiario">{{ r.matriculaBeneficiario }}</small></td>
+            <td>{{ r.empresa }}</td><td>{{ r.diagnostico }}</td><td>{{ r.tratamiento }}</td>
+            <td><span class="chip" [class.aviso]="r.conducta === 'internacion' || r.conducta === 'observacion'" [class.suave]="r.conducta === 'ambulatorio'">{{ conductas[r.conducta] }}</span></td>
+            <td>{{ r.medico }}</td>
+            <td class="fila-acciones"><ion-button size="small" fill="clear" (click)="editar(r)">Editar</ion-button><ion-button size="small" fill="clear" *ngIf="r.conducta === 'internacion'" (click)="internar(r)">Pasar a internación</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="vacio" *ngIf="!registros.length && !cargando">No hay atenciones registradas para este día.</p>
+  </section>
+</div>

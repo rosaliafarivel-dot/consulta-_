@@ -130,3 +130,62 @@ describe('representante legal según el tipo de empleador', () => {
     expect(datosEscritos(prisma.empresa.update)).not.toHaveProperty('representanteLegal');
   });
 });
+
+describe('estado, constitución, SEPREC y contacto del representante', () => {
+  it('guarda los campos nuevos y los devuelve con la fecha como AAAA-MM-DD', async () => {
+    const r = await service.crear(nueva({
+      mpr_tipo_empleador: 'PRIVADO',
+      mpr_representante_legal: 'Ana Rojas',
+      mpr_fecha_constitucion: '2010-05-20',
+      mpr_seprec: '00123456',
+      mpr_telefono_representante: '70112233',
+      mpr_correo_representante: 'ana@empresa.bo',
+      mpr_estado: 'baja_temporal',
+    }));
+    const data = datosEscritos(prisma.empresa.create);
+    expect(data.fechaConstitucion).toEqual(new Date('2010-05-20'));
+    expect(data.seprec).toBe('00123456');
+    expect(data.estado).toBe('baja_temporal');
+    expect(r.mpr_fecha_constitucion).toBe('2010-05-20');
+    expect(r.mpr_correo_representante).toBe('ana@empresa.bo');
+    expect(r.mpr_telefono_representante).toBe('70112233');
+  });
+
+  it('una empresa nueva queda en alta por defecto', async () => {
+    await service.crear(nueva({ mpr_tipo_empleador: 'PRIVADO', mpr_representante_legal: 'Ana Rojas' }));
+    expect(datosEscritos(prisma.empresa.create).estado).toBe('alta');
+  });
+
+  it('acepta los estados antiguos y los convierte', async () => {
+    await service.actualizar(1, { mpr_estado: 'inactivo' });
+    expect(datosEscritos(prisma.empresa.update).estado).toBe('baja');
+  });
+
+  it('rechaza un estado desconocido', async () => {
+    await expect(service.actualizar(1, { mpr_estado: 'suspendida' })).rejects.toMatchObject({ status: 400 });
+    expect(prisma.empresa.update).not.toHaveBeenCalled();
+  });
+
+  it('rechaza un correo mal formado', async () => {
+    await expect(service.actualizar(1, { mpr_correo_representante: 'sin-arroba' })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('un independiente no guarda contacto de representante', async () => {
+    await service.crear(nueva({
+      mpr_tipo_empleador: 'INDEPENDIENTE',
+      mpr_telefono_representante: '70112233',
+      mpr_correo_representante: 'ana@empresa.bo',
+    }));
+    const data = datosEscritos(prisma.empresa.create);
+    expect(data.telefonoRepresentante).toBeNull();
+    expect(data.correoRepresentante).toBeNull();
+  });
+
+  it('los campos opcionales en blanco se guardan como NULL', async () => {
+    await service.actualizar(1, { mpr_seprec: '  ', mpr_fecha_constitucion: '', mpr_telefono_representante: '' });
+    const data = datosEscritos(prisma.empresa.update);
+    expect(data.seprec).toBeNull();
+    expect(data.fechaConstitucion).toBeNull();
+    expect(data.telefonoRepresentante).toBeNull();
+  });
+});

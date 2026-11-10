@@ -4,7 +4,8 @@ const controller = require('./enfermeria.controller');
 
 const router = Router();
 router.use(authJwt);
-const puedeAtender = requireRole('admin', 'medico', 'enfermeria');
+// La jefatura de enfermería también registra pacientes, signos vitales y pedidos.
+const puedeAtender = requireRole('admin', 'medico', 'enfermeria', 'jefatura_enfermeria');
 router.get('/censo', controller.obtenerCenso);
 router.patch('/censo/pacientes/:id', puedeAtender, controller.actualizarFichaCenso);
 router.post('/censo/movimientos', puedeAtender, controller.registrarMovimientoCenso);
@@ -36,4 +37,6 @@ router.get('/pedidos', controller.listarPedidos);
 router.post('/pedidos', puedeAtender, controller.crearPedido);
 // Turnos, rol mensual y rotación del personal de enfermería (padrón propio, sin RRHH)
 router.use('/gestion', require('./turnos-personal.routes'));
+// Cuadernos de internación y emergencia, e informe diario por servicios.
+router.use('/libros', require('./libros.routes'));
 module.exports = router;

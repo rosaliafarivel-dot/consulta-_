@@ -1,1 +1,8 @@
 // global patterns apply
+.selector-results { margin: 0 16px 8px; border: 1px solid var(--ion-color-step-200); border-radius: 14px; overflow: hidden; }
+.selector-note { display: block; padding: 4px 30px 10px; }
+ion-searchbar { --border-radius: 22px; --box-shadow: none; width: 100%; padding: 0; }
+ion-searchbar::part(container) { border: 1px solid var(--ion-color-step-200); border-radius: 22px; box-shadow: none; }
+.search-item { --inner-padding-end: 16px; margin-bottom: 18px; }
+.search-item ion-label { margin-bottom: 8px; }
+.search-item ion-searchbar { margin-top: 8px; margin-bottom: 8px; }

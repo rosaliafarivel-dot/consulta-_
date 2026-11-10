@@ -29,7 +29,7 @@
       <div class="item-subtotal">Importe estimado de este artículo: <strong>{{ subtotal(item) | number:'1.2-2' }} Bs</strong></div>
     </div>
     <div class="order-total">Total estimado del pedido <strong>{{ totalFormulario() | number:'1.2-2' }} Bs</strong></div>
-    <div class="save-actions"><ion-button (click)="guardar()" [disabled]="guardando || !formularioValido"><ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando…' : 'Guardar pedido' }}</ion-button><span>Después de guardar, podrás imprimir la hoja para recoger las firmas.</span></div>
+    <div class="save-actions"><ion-button (click)="guardar()" [disabled]="guardando"><ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando…' : 'Guardar pedido' }}</ion-button><span>Después de guardar, podrás imprimir la hoja para recoger las firmas.</span></div>
   </section>
 
   <section class="saved-banner no-print" *ngIf="pedidoRecienGuardado"><div><strong>El pedido quedó guardado.</strong><span>Imprime esta hoja para completar las firmas.</span></div><ion-button (click)="imprimir(pedidoRecienGuardado)"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir pedido</ion-button></section>

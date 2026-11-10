@@ -5,6 +5,12 @@ const { nombreCompleto } = require('../personas/paciente.mapper');
 
 const PARENTESCOS = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', 'HERMANO', 'OTRO'];
 const ESTADOS = ['PENDIENTE', 'VALIDADA', 'OBSERVADA', 'TERMINADA'];
+const TIPOS_DOCUMENTO_RESPALDO = [
+  'CERTIFICADO_NACIMIENTO',
+  'CERTIFICADO_MATRIMONIO',
+  'SENTENCIA_JUDICIAL',
+  'OTRO',
+];
 
 /** Parentescos que, por normativa, solo admiten un vínculo vigente a la vez. */
 const EXCLUSIVOS = ['CONYUGE'];
@@ -180,6 +186,68 @@ async function cambiarEstado(id, { estado, observacion, documentoRespaldoId, mot
   return mapRelacion(despues);
 }
 
+/**
+ * Acredita un vínculo desde el mismo cuaderno de relaciones. Antes el sistema
+ * exigía un documento para marcarlo como VALIDADA, pero no daba al operador
+ * una forma de registrar ese documento; por eso quedaba bloqueado en PENDIENTE.
+ */
+async function acreditar(id, datos, req) {
+  const tipoDocumento = String(datos.tipoDocumento ?? '').trim().toUpperCase();
+  const numeroDocumento = String(datos.numeroDocumento ?? '').trim();
+
+  if (!TIPOS_DOCUMENTO_RESPALDO.includes(tipoDocumento)) {
+    throw new ApiError(400, 'documento_invalido', 'Seleccione un tipo de documento de respaldo válido');
+  }
+  if (!numeroDocumento) {
+    throw new ApiError(400, 'numero_documento_requerido', 'Debe registrar el número del documento de respaldo');
+  }
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const antes = await tx.relacionFamiliar.findUnique({ where: { id: Number(id) } });
+    if (!antes) throw new ApiError(404, 'relacion_no_encontrada', 'La relación no existe');
+    if (antes.fechaFin) throw new ApiError(409, 'relacion_terminada', 'No se puede acreditar una relación terminada');
+    if (antes.estado === 'VALIDADA') {
+      throw new ApiError(409, 'relacion_ya_validada', 'El vínculo ya se encuentra acreditado');
+    }
+
+    const documento = await tx.documentoRespaldo.create({
+      data: {
+        personaId: antes.beneficiarioPersonaId,
+        tipoDocumento,
+        numeroDocumento,
+        fechaEmision: datos.fechaEmision ? soloFecha(datos.fechaEmision) : null,
+        entidadEmisora: datos.entidadEmisora?.trim() || null,
+        estadoValidacion: 'VALIDADO',
+        observacion: datos.observacion?.trim() || null,
+        usuarioRegistro: req?.usuario?.id ?? null,
+      },
+    });
+
+    const despues = await tx.relacionFamiliar.update({
+      where: { id: antes.id },
+      data: {
+        estado: 'VALIDADA',
+        documentoRespaldoId: documento.id,
+        observacion: datos.observacion?.trim() || antes.observacion,
+      },
+      include: INCLUDE,
+    });
+    return { antes, despues };
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'ACREDITACION',
+    entidad: 'relacion_familiar',
+    entidadId: resultado.despues.id,
+    campo: 'estado',
+    valorAnterior: resultado.antes.estado,
+    valorNuevo: 'VALIDADA',
+    documentoRespaldoId: resultado.despues.documentoRespaldoId,
+    motivo: datos.motivo,
+  });
+  return mapRelacion(resultado.despues);
+}
+
 /** Termina la relación cerrándola con fecha de fin. Nunca borra la fila. */
 async function terminar(id, { fechaFin, motivo }, req) {
   if (!motivo) throw new ApiError(400, 'motivo_requerido', 'Terminar una relación requiere un motivo');
@@ -209,4 +277,7 @@ async function terminar(id, { fechaFin, motivo }, req) {
   return mapRelacion(cerrada);
 }
 
-module.exports = { listar, crear, cambiarEstado, terminar, PARENTESCOS, ESTADOS };
+module.exports = {
+  listar, crear, cambiarEstado, acreditar, terminar,
+  PARENTESCOS, ESTADOS, TIPOS_DOCUMENTO_RESPALDO,
+};

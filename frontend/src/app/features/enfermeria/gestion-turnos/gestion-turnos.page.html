@@ -7,20 +7,20 @@
   <!-- ================= PERSONAL Y PUESTOS ================= -->
   <ng-container *ngIf="seccion === 'personal'">
     <div class="tabs no-print">
-      <button [class.activo]="vista === 'personal'" (click)="vista = 'personal'">Personal</button>
-      <button [class.activo]="vista === 'puestos'" (click)="vista = 'puestos'">Puestos por servicio y grupo</button>
+      <button [class.activo]="vista === 'personal'" (click)="vista = 'personal'">1. Personal</button>
+      <button [class.activo]="vista === 'puestos'" (click)="vista = 'puestos'">2. Puestos y asignaciones</button>
     </div>
 
     <section class="card" *ngIf="vista === 'personal'">
+      <p class="nota personal-ayuda">Primero registra a cada persona. Luego entra a <strong>“Puestos y asignaciones”</strong> para indicar dónde trabaja.</p>
       <div class="toolbar">
         <input type="search" placeholder="Buscar por nombre o CI" [(ngModel)]="filtroTexto" (keyup.enter)="cargarPersonal()" />
-        <select [(ngModel)]="filtroEstado" (change)="cargarPersonal()"><option value="activo">Activos</option><option value="baja">De baja</option><option value="">Todos</option></select>
+        <label class="filtro-estado">Estado<select [(ngModel)]="filtroEstado" (change)="cargarPersonal()"><option value="activo">Activos</option><option value="baja">De baja</option><option value="">Todos</option></select></label>
         <ion-button size="small" fill="outline" (click)="cargarPersonal()"><ion-icon name="search-outline" slot="start"></ion-icon>Buscar</ion-button>
         <span class="spacer"></span>
-        <ion-button size="small" fill="outline" (click)="descargarPlantillaCsv()"><ion-icon name="download-outline" slot="start"></ion-icon>Plantilla CSV</ion-button>
-        <label class="archivo"><ion-icon name="cloud-upload-outline"></ion-icon> Importar CSV<input type="file" accept=".csv,text/csv" (change)="importarArchivo($event)" /></label>
         <ion-button size="small" (click)="nuevoPersonal()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo personal</ion-button>
       </div>
+      <details class="carga-masiva no-print"><summary>¿Necesitas registrar muchas personas?</summary><div><ion-button size="small" fill="outline" (click)="descargarPlantillaCsv()"><ion-icon name="download-outline" slot="start"></ion-icon>Descargar plantilla</ion-button><label class="archivo"><ion-icon name="cloud-upload-outline"></ion-icon> Importar archivo CSV<input type="file" accept=".csv,text/csv" (change)="importarArchivo($event)" /></label></div></details>
 
       <div class="form-panel" *ngIf="formPersonal">
         <h3>{{ formPersonal.id ? 'Editar personal' : 'Nuevo personal de enfermería' }}</h3>
@@ -46,12 +46,13 @@
         <div class="acciones"><ion-button size="small" color="danger" (click)="confirmarBaja()">Confirmar baja</ion-button><ion-button size="small" fill="clear" (click)="bajaForm = null">Cancelar</ion-button></div>
       </div>
 
+      <h3 class="tabla-titulo" *ngIf="personal.length">Personas registradas <span>{{ personal.length }}</span></h3>
       <div class="tabla-scroll" *ngIf="personal.length">
-        <table>
+        <table class="tabla-personal">
           <thead><tr><th>Nombre</th><th>CI</th><th>Categoría</th><th>Vínculo</th><th>Servicio y grupo actual</th><th>Estado</th><th></th></tr></thead>
           <tbody>
             <tr *ngFor="let p of personal">
-              <td>{{ p.nombreCompleto }}<span class="chip suave" *ngIf="p.noSabados">no asiste sábados</span></td>
+              <td class="nombre-personal">{{ p.nombreCompleto }}<span class="chip suave" *ngIf="p.noSabados">No trabaja sábados</span></td>
               <td>{{ p.ci }}</td><td>{{ p.categoria }}</td><td>{{ p.vinculo || '—' }}</td>
               <td><span *ngFor="let x of p.puestos">{{ x.servicio }}<b *ngIf="x.grupo"> · Grupo {{ x.grupo }}</b></span><span *ngIf="!p.puestos.length" class="tenue">Sin puesto</span></td>
               <td><span class="chip" [class.ok]="p.estado === 'activo'" [class.mal]="p.estado !== 'activo'">{{ p.estado }}</span></td>
@@ -64,37 +65,33 @@
     </section>
 
     <section class="card" *ngIf="vista === 'puestos'">
-      <div class="toolbar">
-        <select [(ngModel)]="filtroGrupoPuesto" (change)="cargarPuestos()"><option value="">Todos los grupos</option><option *ngFor="let g of catalogos.grupos" [value]="g.id">Grupo {{ g.codigo }}</option></select>
+      <p class="nota personal-ayuda">Indica qué turno necesita cada servicio y quién lo cubrirá. Puedes dejar una vacante y asignarla después.</p>
+      <div class="puestos-barra">
+        <label class="filtro-estado">Filtrar puestos<select [ngModel]="filtroGrupoPuesto" (ngModelChange)="cambiarFiltroGrupo($event)"><option [ngValue]="''">Todos los grupos</option><option *ngFor="let g of catalogos.grupos" [ngValue]="g.id">Grupo {{ g.codigo }}</option></select></label>
         <span class="spacer"></span>
-        <ion-button size="small" (click)="nuevoPuesto()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo puesto</ion-button>
+        <ion-button (click)="nuevoPuesto()"><ion-icon name="add-outline" slot="start"></ion-icon>Agregar puesto</ion-button>
       </div>
-      <div class="form-panel" *ngIf="formPuesto">
-        <h3>Nuevo puesto</h3>
-        <div class="grid">
-          <label>Servicio *<select [(ngModel)]="formPuesto.servicioId"><option value="">Elegir…</option><option *ngFor="let s of catalogos.servicios" [value]="s.id">{{ s.nombre }}</option></select></label>
-          <label>Patrón de turno<select [(ngModel)]="formPuesto.patron"><option *ngFor="let p of patrones" [value]="p.v">{{ p.t }}</option></select></label>
-          <label *ngIf="formPuesto.patron === 'grupo'">Grupo *<select [(ngModel)]="formPuesto.grupoId"><option value="">Elegir…</option><option *ngFor="let g of catalogos.grupos" [value]="g.id">Grupo {{ g.codigo }}</option></select></label>
-          <label>Tipo de turno *<select [(ngModel)]="formPuesto.tipoTurnoId"><option *ngFor="let t of catalogos.tiposTurno" [value]="t.id">{{ t.nombre }} ({{ t.horaIngreso }}–{{ t.horaSalida }})</option></select></label>
-          <label>Categoría<select [(ngModel)]="formPuesto.categoria"><option *ngFor="let c of categorias" [value]="c">{{ c }}</option></select></label>
-          <label *ngIf="formPuesto.patron === 'interdiario'">Días de trabajo<select [(ngModel)]="formPuesto.fase"><option [ngValue]="1">Días impares (1, 3, 5…)</option><option [ngValue]="0">Días pares (2, 4, 6…)</option></select></label>
+      <div class="form-panel puesto-form" *ngIf="formPuesto">
+        <div class="puesto-form-heading"><div><h3>Agregar puesto</h3><p>Completa los datos del turno y luego asigna a una persona.</p></div><ion-button fill="clear" size="small" (click)="formPuesto = null">Cancelar</ion-button></div>
+        <div class="puesto-grid">
+          <label>Servicio<select [(ngModel)]="formPuesto.servicioId"><option value="">Selecciona un servicio</option><option *ngFor="let s of catalogos.servicios" [value]="s.id">{{ s.nombre }}</option></select></label>
+          <label>¿Qué días se cubre?<select [(ngModel)]="formPuesto.patron"><option *ngFor="let p of patrones" [value]="p.v">{{ p.t }}</option></select></label>
+          <label>Horario<select [(ngModel)]="formPuesto.tipoTurnoId"><option *ngFor="let t of catalogos.tiposTurno" [value]="t.id">{{ t.nombre }} · {{ t.horaIngreso }} a {{ t.horaSalida }}</option></select></label>
+          <label *ngIf="formPuesto.patron === 'grupo'">Grupo de turno<select [(ngModel)]="formPuesto.grupoId"><option value="">Selecciona un grupo</option><option *ngFor="let g of catalogos.grupos" [value]="g.id">Grupo {{ g.codigo }}</option></select></label>
+          <label>Categoría del personal<select [(ngModel)]="formPuesto.categoria"><option *ngFor="let c of categorias" [value]="c">{{ c }}</option></select></label>
+          <label *ngIf="formPuesto.patron === 'interdiario'">Empieza a trabajar<select [(ngModel)]="formPuesto.fase"><option [ngValue]="1">Día impar (1, 3, 5…)</option><option [ngValue]="0">Día par (2, 4, 6…)</option></select></label>
         </div>
-        <div class="acciones"><ion-button size="small" (click)="guardarPuesto()"><ion-icon name="save-outline" slot="start"></ion-icon>Crear puesto</ion-button><ion-button size="small" fill="clear" (click)="formPuesto = null">Cancelar</ion-button></div>
+        <div class="acciones"><ion-button (click)="guardarPuesto()"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar puesto</ion-button></div>
       </div>
-      <div class="tabla-scroll" *ngIf="puestos.length">
-        <table>
-          <thead><tr><th>Servicio</th><th>Grupo</th><th>Categoría</th><th>Turno</th><th>Titular</th><th>Asignar o cambiar</th><th></th></tr></thead>
-          <tbody>
-            <tr *ngFor="let p of puestos" [class.fila-faltante]="p.faltante">
-              <td>{{ p.servicio }}</td><td>{{ p.grupo || '—' }}</td><td>{{ p.categoria }}</td><td>{{ p.tipoTurno }}</td>
-              <td><span *ngIf="p.personal">{{ p.personal }}</span><span class="chip mal" *ngIf="p.faltante">FALTANTE</span></td>
-              <td class="asignar"><select [(ngModel)]="asignacion[p.id]"><option value="">Elegir persona…</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} ({{ x.categoria }})</option></select><ion-button size="small" fill="outline" (click)="asignarPuesto(p)">{{ p.faltante ? 'Asignar' : 'Intercambiar' }}</ion-button></td>
-              <td><ion-button size="small" fill="clear" color="danger" (click)="quitarPuesto(p)">Quitar</ion-button></td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="lista-puestos" *ngIf="puestos.length">
+        <article class="puesto-item" *ngFor="let p of puestos" [class.puesto-vacante]="p.faltante">
+          <div class="puesto-datos"><h3>{{ p.servicio }}</h3><p>{{ p.patron === 'grupo' ? 'Grupo ' + p.grupo : p.patron === 'lun_vie' ? 'Lunes a viernes' : p.patron === 'interdiario' ? 'Días alternados' : 'Todos los días' }} <span>·</span> {{ p.tipoTurno }} <span>·</span> Categoría {{ p.categoria }}</p></div>
+          <div class="puesto-asignacion"><div><small>Responsable</small><strong *ngIf="p.personal">{{ p.personal }}</strong><strong class="tenue" *ngIf="p.faltante">Sin asignar</strong></div><div class="puesto-asignar"><select [(ngModel)]="asignacion[p.id]" aria-label="Seleccionar responsable"><option value="">Selecciona una persona</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }}</option></select><ion-button size="small" fill="outline" (click)="asignarPuesto(p)" [disabled]="!asignacion[p.id]">{{ p.faltante ? 'Asignar' : 'Cambiar' }}</ion-button></div></div>
+          <ion-button class="quitar-puesto" size="small" fill="clear" color="danger" (click)="quitarPuesto(p)">Quitar</ion-button>
+        </article>
       </div>
-      <p class="vacio" *ngIf="!puestos.length">Todavía no hay puestos. Crea los puestos de cada servicio y grupo para poder generar el rol.</p>
+      <div class="vacio puestos-vacio" *ngIf="!puestos.length && filtroGrupoPuesto === ''"><strong>Todavía no hay puestos</strong><span>Agrega uno para comenzar a organizar los turnos de enfermería.</span><ion-button size="small" (click)="nuevoPuesto()">Agregar primer puesto</ion-button></div>
+      <div class="vacio puestos-vacio" *ngIf="!puestos.length && filtroGrupoPuesto !== ''"><strong>No hay puestos para {{ nombreGrupoFiltro }}</strong><span>Los puestos de lunes a viernes o diarios no pertenecen a un grupo. Prueba con “Todos los grupos” o agrega un puesto para este grupo.</span><ion-button size="small" fill="outline" (click)="cambiarFiltroGrupo('')">Mostrar todos los puestos</ion-button></div>
     </section>
   </ng-container>
 
@@ -116,7 +113,7 @@
     <section class="card">
       <div class="toolbar no-print">
         <label class="inline">Mes<input type="month" [(ngModel)]="mesSel" (change)="cargarRol()" /></label>
-        <ion-button size="small" (click)="generar(false)" *ngIf="!rol || rol.estado === 'borrador'"><ion-icon name="flash-outline" slot="start"></ion-icon>{{ rol ? 'Regenerar rol' : 'Generar rol del mes' }}</ion-button>
+        <ion-button size="small" (click)="generar(false)" [disabled]="cargandoPuestos || !puestosDelMes.length" *ngIf="!rol || rol.estado === 'borrador'"><ion-icon name="flash-outline" slot="start"></ion-icon>{{ cargandoPuestos ? 'Comprobando puestos…' : (rol ? 'Regenerar rol' : 'Generar rol del mes') }}</ion-button>
         <span class="spacer"></span>
         <ng-container *ngIf="rol">
           <span class="chip" [class.ok]="rol.estado === 'firmado'" [class.aviso]="rol.estado === 'publicado'">{{ rol.estado }}</span>
@@ -127,7 +124,12 @@
         </ng-container>
       </div>
 
-      <p class="vacio" *ngIf="!rol && !cargando">No hay rol para {{ nombreMes(mesSel) }}. Pulsa “Generar rol del mes” para crearlo desde los puestos.</p>
+      <div class="preparacion-rol" *ngIf="!rol && !cargando && !cargandoPuestos && !puestosDelMes.length">
+        <div><strong>Falta un paso antes de generar el rol</strong><p>No hay puestos vigentes para {{ nombreMes(mesSel) }}. Crea los puestos por servicio y asigna al personal. Después vuelve aquí y pulsa “Generar rol del mes”.</p></div>
+        <ion-button routerLink="/enfermeria/personal"><ion-icon name="people-outline" slot="start"></ion-icon>Configurar puestos</ion-button>
+      </div>
+      <p class="vacio" *ngIf="!rol && !cargando && !cargandoPuestos && puestosDelMes.length">No hay rol para {{ nombreMes(mesSel) }}. Los puestos ya están listos; pulsa “Generar rol del mes”.</p>
+      <p class="vacio" *ngIf="!rol && cargandoPuestos">Comprobando los puestos de enfermería…</p>
 
       <ng-container *ngIf="rol">
         <div class="resumen">
@@ -178,9 +180,11 @@
   <ng-container *ngIf="seccion === 'rotaciones'">
     <section class="card no-print">
       <h3>Mover personal a otro puesto</h3>
-      <div class="grid">
-        <label>Persona *<select [(ngModel)]="rotForm.personalId"><option value="">Elegir…</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} ({{ x.categoria }})</option></select></label>
-        <label class="ancho">Puesto de destino *<select [(ngModel)]="rotForm.puestoDestinoId"><option value="">Elegir…</option><option *ngFor="let p of puestos" [value]="p.id">{{ etiquetaPuesto(p) }}</option></select></label>
+      <div class="grid rotacion-grid">
+        <label>Persona *<select [ngModel]="rotForm.personalId" (ngModelChange)="cambiarPersonaRotacion($event)"><option value="">Elegir…</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} ({{ x.categoria }})</option></select></label>
+        <label>Puesto de destino compatible *<select [(ngModel)]="rotForm.puestoDestinoId" [disabled]="!rotForm.personalId"><option value="">{{ rotForm.personalId ? 'Elegir puesto compatible…' : 'Primero elige a la persona' }}</option><option *ngFor="let p of puestosDestinoRotacion" [value]="p.id">{{ etiquetaPuesto(p) }}</option></select></label>
+        <p class="nota ancho" *ngIf="personaRotacion">Se muestran puestos de categoría <strong>{{ personaRotacion.categoria }}</strong>. Si el puesto tiene titular, el intercambio debe ser compatible para ambas personas.</p>
+        <p class="nota ancho" *ngIf="personaRotacion && !puestosDestinoRotacion.length">No hay puestos vigentes de categoría {{ personaRotacion.categoria }}.</p>
         <label>Fecha<input type="date" [(ngModel)]="rotForm.fecha" /></label>
         <label class="ancho">Motivo<input [(ngModel)]="rotForm.motivo" placeholder="Ej.: rotación semestral" /></label>
         <label class="check"><input type="checkbox" [(ngModel)]="rotForm.intercambiar" /> Si el puesto tiene titular, intercambiar a ambos</label>
@@ -198,30 +202,38 @@
 
   <!-- ================= PERMUTAS ================= -->
   <ng-container *ngIf="seccion === 'permutas'">
-    <section class="card no-print">
-      <h3>Solicitar permuta</h3>
-      <p class="nota">Cada persona debe tener un turno en el rol de esa fecha. Al aprobarse, A cubre el turno de B y B cubre el de A.</p>
-      <div class="grid">
-        <label>Persona A *<select [(ngModel)]="permForm.personalAId"><option value="">Elegir…</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} ({{ x.categoria }})</option></select></label>
-        <label>Turno de A (fecha) *<input type="date" [(ngModel)]="permForm.fechaA" /></label>
-        <label>Persona B *<select [(ngModel)]="permForm.personalBId"><option value="">Elegir…</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} ({{ x.categoria }})</option></select></label>
-        <label>Turno de B (fecha) *<input type="date" [(ngModel)]="permForm.fechaB" /></label>
-        <label class="ancho">Motivo<input [(ngModel)]="permForm.motivo" /></label>
+    <section class="card no-print permuta-form">
+      <div class="permuta-title"><div><span class="eyebrow">CAMBIO DE TURNOS</span><h3>Solicitar una permuta</h3><p class="nota">Elige a dos personas de la misma categoría y la fecha del turno que intercambiarán. Jefatura debe aprobar la solicitud.</p></div><div class="permuta-help"><span>Antes de enviar, confirma que ambas personas tengan turno en las fechas elegidas.</span><ion-button size="small" fill="outline" routerLink="/enfermeria/rol-mensual"><ion-icon name="calendar-outline" slot="start"></ion-icon>Consultar rol mensual</ion-button></div></div>
+      <div class="permuta-pasos">
+        <fieldset class="permuta-persona">
+          <legend><span>1</span> Primer turno</legend>
+          <label>¿Quién tiene el turno?<select [ngModel]="permForm.personalAId" (ngModelChange)="cambiarPersonaPermutaA($event)"><option value="">Selecciona una persona</option><option *ngFor="let x of personalActivo" [value]="x.id">{{ x.nombreCompleto }} · {{ x.categoria }}</option></select></label>
+          <label>¿Qué día trabaja?<input type="date" [(ngModel)]="permForm.fechaA" /></label>
+        </fieldset>
+        <fieldset class="permuta-persona" [class.permuta-inactiva]="!permForm.personalAId">
+          <legend><span>2</span> Segundo turno</legend>
+          <label>¿Con quién intercambia?<select [(ngModel)]="permForm.personalBId" [disabled]="!permForm.personalAId"><option value="">{{permForm.personalAId ? 'Selecciona una persona' : 'Primero elige a la persona 1'}}</option><option *ngFor="let x of personalParaPermutaB" [value]="x.id">{{ x.nombreCompleto }} · {{ x.categoria }}</option></select></label>
+          <label>¿Qué día trabaja?<input type="date" [(ngModel)]="permForm.fechaB" [disabled]="!permForm.personalBId" /></label>
+        </fieldset>
       </div>
-      <div class="acciones"><ion-button size="small" (click)="solicitarPermuta()"><ion-icon name="repeat-outline" slot="start"></ion-icon>Solicitar permuta</ion-button></div>
+      <label class="permuta-motivo">Motivo <span>(opcional)</span><input [(ngModel)]="permForm.motivo" placeholder="Por ejemplo: cambio personal de turno" /></label>
+      <div class="permuta-submit"><p *ngIf="permForm.personalAId && !personalParaPermutaB.length">No hay otra persona activa de la misma categoría para intercambiar.</p><ion-button (click)="solicitarPermuta()" [disabled]="!permutaListaValida"><ion-icon name="send-outline" slot="start"></ion-icon>Enviar solicitud</ion-button></div>
     </section>
-    <section class="card">
-      <div class="tabla-scroll" *ngIf="permutas.length"><table>
-        <thead><tr><th>A</th><th>B</th><th>Motivo</th><th>Estado</th><th>Respuesta</th><th></th></tr></thead>
-        <tbody><tr *ngFor="let p of permutas">
-          <td>{{ p.personalA }}<small class="sub-linea">{{ p.fechaA }} · {{ p.servicioA }}</small></td>
-          <td>{{ p.personalB }}<small class="sub-linea">{{ p.fechaB }} · {{ p.servicioB }}</small></td>
-          <td>{{ p.motivo }}</td>
-          <td><span class="chip" [class.ok]="p.estado === 'aprobada'" [class.mal]="p.estado === 'rechazada'" [class.aviso]="p.estado === 'pendiente'">{{ p.estado }}</span></td>
-          <td><ng-container *ngIf="p.estado === 'pendiente'; else resp"><input [(ngModel)]="respuestaPerm[p.id]" placeholder="Comentario (opcional)" /></ng-container><ng-template #resp>{{ p.respuesta }}</ng-template></td>
-          <td class="fila-acciones"><ng-container *ngIf="p.estado === 'pendiente'"><ion-button size="small" (click)="resolverPermuta(p, 'aprobar')">Aprobar</ion-button><ion-button size="small" fill="outline" color="danger" (click)="resolverPermuta(p, 'rechazar')">Rechazar</ion-button></ng-container></td>
-        </tr></tbody></table></div>
-      <p class="vacio" *ngIf="!permutas.length && !cargando">No hay permutas registradas.</p>
+    <section class="card permuta-list-section">
+      <div class="permuta-list-heading"><div><h3>Solicitudes de permuta</h3><p class="nota">Aquí puedes consultar el estado y la respuesta de cada solicitud.</p></div><span class="permuta-count">{{permutas.length}}</span></div>
+      <div class="permuta-list" *ngIf="permutas.length">
+        <article class="permuta-card" *ngFor="let p of permutas">
+          <div class="permuta-card-heading"><span class="chip" [class.ok]="p.estado === 'aprobada'" [class.mal]="p.estado === 'rechazada'" [class.aviso]="p.estado === 'pendiente'">{{ p.estado | titlecase }}</span><span *ngIf="p.motivo" class="permuta-reason">{{p.motivo}}</span></div>
+          <div class="permuta-exchange">
+            <div><span class="field-label">Primer turno</span><strong>{{p.personalA}}</strong><small>{{p.fechaA}} · {{p.servicioA || 'Servicio sin dato'}}</small></div>
+            <ion-icon name="swap-horizontal-outline" aria-label="intercambia con"></ion-icon>
+            <div><span class="field-label">Segundo turno</span><strong>{{p.personalB}}</strong><small>{{p.fechaB}} · {{p.servicioB || 'Servicio sin dato'}}</small></div>
+          </div>
+          <div class="permuta-resolution" *ngIf="p.estado === 'pendiente'; else respuestaGuardada"><label>Comentario de jefatura <span>(opcional)</span><input [(ngModel)]="respuestaPerm[p.id]" placeholder="Escribe un comentario si hace falta" /></label><div class="permuta-review-actions"><ion-button size="small" (click)="resolverPermuta(p, 'aprobar')"><ion-icon name="checkmark-outline" slot="start"></ion-icon>Aprobar</ion-button><ion-button size="small" fill="outline" color="danger" (click)="resolverPermuta(p, 'rechazar')"><ion-icon name="close-outline" slot="start"></ion-icon>Rechazar</ion-button></div></div>
+          <ng-template #respuestaGuardada><p class="saved-response" *ngIf="p.respuesta"><strong>Respuesta:</strong> {{p.respuesta}}</p></ng-template>
+        </article>
+      </div>
+      <div class="vacio permuta-empty" *ngIf="!permutas.length && !cargando"><ion-icon name="swap-horizontal-outline"></ion-icon><strong>Aún no hay solicitudes</strong><span>Cuando envíes una permuta, aparecerá aquí.</span></div>
     </section>
   </ng-container>
 

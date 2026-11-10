@@ -18,14 +18,21 @@ export interface PacienteInternado {
   id: number;
   nombre: string;
   ci: string;
+  asegurado?: string;
+  beneficiario?: string;
+  distrito?: string;
   edad: number;
   cama: string;
   servicio: string;
   medico: string;
   diagnostico: string;
   fechaIngreso: string;
+  horaIngreso?: string;
   diasInternado: number;
   estado: 'activa' | 'pendiente_alta' | 'alta_medica' | 'alta_voluntaria' | 'traslado' | 'fallecido';
+  fechaAlta?: string | null;
+  diagnosticoEgreso?: string;
+  observacionesCuaderno?: string;
 }
 
 export interface EvolucionRegistro {
@@ -139,6 +146,13 @@ export class InternacionService {
     return this._pacientesInternados.asObservable();
   }
 
+  actualizarDatosCuaderno(id: number, cambios: Partial<Pick<PacienteInternado, 'asegurado' | 'beneficiario' | 'distrito' | 'horaIngreso' | 'diagnosticoEgreso' | 'observacionesCuaderno'>>): Observable<PacienteInternado> {
+    return this.http.patch<{ data: PacienteInternado }>(`${environment.apiUrl}/internacion/pacientes/${id}/cuaderno`, cambios).pipe(
+      tap(({ data }) => this._pacientesInternados.next(this._pacientesInternados.value.map(p => p.id === id ? data : p))),
+      map(({ data }) => data)
+    );
+  }
+
   private refrescarPacientes(): void {
     this.http.get<{ data: PacienteInternado[] }>(`${environment.apiUrl}/internacion/pacientes`).subscribe({
       next: ({ data }) => this._pacientesInternados.next(data),
@@ -169,7 +183,7 @@ export class InternacionService {
   }
 
   /** Crea una internación directa (no proveniente de Emergencias): ocupa la cama seleccionada. */
-  crearIngresoDirecto(datos: { nombre: string; ci: string; edad: number; camaId: number; medico: string; diagnostico: string }): Observable<PacienteInternado> {
+  crearIngresoDirecto(datos: { nombre: string; ci: string; asegurado?: string; beneficiario?: string; distrito?: string; fechaIngreso?: string; horaIngreso?: string; observacionesCuaderno?: string; edad: number; camaId: number; medico: string; diagnostico: string }): Observable<PacienteInternado> {
     return this.http.post<{ data: PacienteInternado }>(`${environment.apiUrl}/internacion/pacientes/ingreso-directo`, datos).pipe(
       tap(() => {
         this.refrescarPacientes();
@@ -251,7 +265,7 @@ export class InternacionService {
   }
 
   /** Procesa una solicitud de alta: libera la cama y cierra la internación asociada. */
-  procesarAlta(id: number, datos: { epicrisis: string; tipoAlta: string; condicionEgreso: string; indicaciones: string }): Observable<SolicitudAlta> {
+  procesarAlta(id: number, datos: { epicrisis: string; tipoAlta: string; condicionEgreso: string; indicaciones: string; diagnosticoEgreso?: string }): Observable<SolicitudAlta> {
     return this.http.patch<{ data: SolicitudAlta }>(`${environment.apiUrl}/internacion/solicitudes-alta/${id}/procesar`, datos).pipe(
       tap(() => {
         this.pacientesCargados = false;

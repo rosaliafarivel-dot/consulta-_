@@ -1,10 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject, Subscription, of } from 'rxjs';
+import { catchError, debounceTime, map, switchMap, tap } from 'rxjs/operators';
 import { AlertController, ToastController } from '@ionic/angular';
 import { PadronService } from '../../../core/services/padron.service';
 import { Paciente, Parentesco, RelacionFamiliar } from '../../../core/models/persona.model';
 import {
   ETIQUETA_DOCUMENTO, ETIQUETA_PARENTESCO, ETIQUETA_RELACION, ICONO_PARENTESCO,
-  PARENTESCOS, TONO_RELACION,
+  PARENTESCOS, TIPOS_DOCUMENTO, TONO_RELACION,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
 
@@ -22,8 +24,9 @@ import { TonoEstado } from '../../../shared/components/status-chip/status-chip.c
   templateUrl: './relaciones.page.html',
   styleUrls: ['./relaciones.page.scss']
 })
-export class RelacionesPage implements OnInit {
+export class RelacionesPage implements OnInit, OnDestroy {
   readonly parentescos = PARENTESCOS;
+  readonly tiposDocumento = TIPOS_DOCUMENTO;
 
   relaciones: RelacionFamiliar[] = [];
   cargando = false;
@@ -40,9 +43,18 @@ export class RelacionesPage implements OnInit {
   mostrandoAlta = false;
   docTitular = '';
   docBeneficiario = '';
+  tipoDocumentoBeneficiario = 'CI';
   titular: Paciente | null = null;
   beneficiario: Paciente | null = null;
   buscandoTitular = false;
+
+  // Lista de titulares con filtro en vivo
+  titulares: Paciente[] = [];
+  listaTitularesAbierta = false;
+  cargandoTitulares = false;
+  private readonly terminoTitular$ = new Subject<string>();
+  private subTitulares?: Subscription;
+  private cierreLista?: ReturnType<typeof setTimeout>;
   buscandoBeneficiario = false;
   parentesco: Parentesco | '' = '';
   fechaInicio = new Date().toISOString().slice(0, 10);
@@ -55,7 +67,26 @@ export class RelacionesPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    // Cada pulsación se espera 250 ms; si llega otra, la petición anterior se
+    // descarta (switchMap), así una respuesta lenta nunca pisa a una más nueva.
+    this.subTitulares = this.terminoTitular$.pipe(
+      debounceTime(250),
+      tap(() => (this.cargandoTitulares = true)),
+      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, rol: 'TITULAR', limit: 10 }).pipe(
+        map(pagina => pagina.items),
+        catchError(() => of([] as Paciente[]))
+      ))
+    ).subscribe(items => {
+      this.titulares = items;
+      this.cargandoTitulares = false;
+    });
+
     this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.subTitulares?.unsubscribe();
+    clearTimeout(this.cierreLista);
   }
 
   aplicarEstado(estado: string): void {
@@ -83,15 +114,50 @@ export class RelacionesPage implements OnInit {
     this.mostrandoAlta = true;
     this.docTitular = '';
     this.docBeneficiario = '';
+    this.tipoDocumentoBeneficiario = 'CI';
     this.titular = null;
+    this.titulares = [];
+    this.listaTitularesAbierta = false;
     this.beneficiario = null;
     this.parentesco = '';
     this.fechaInicio = new Date().toISOString().slice(0, 10);
   }
 
+  // ── Lista de titulares (filtra mientras se escribe) ───────────────
+
+  /** Al enfocar el campo se muestran los primeros titulares, aunque esté vacío. */
+  abrirListaTitulares(): void {
+    clearTimeout(this.cierreLista);
+    this.listaTitularesAbierta = true;
+    this.terminoTitular$.next(this.docTitular.trim());
+  }
+
+  /** Pequeña espera para que el clic en una fila llegue antes de cerrar la lista. */
+  cerrarListaTitulares(): void {
+    this.cierreLista = setTimeout(() => (this.listaTitularesAbierta = false), 200);
+  }
+
+  alEscribirTitular(evento: Event): void {
+    const valor = String((evento as CustomEvent).detail?.value ?? '');
+    // Si cambia el texto, el titular ya elegido deja de corresponder.
+    if (this.titular && valor.trim() !== (this.titular.numeroDocumento ?? '')) this.titular = null;
+    this.listaTitularesAbierta = true;
+    this.terminoTitular$.next(valor.trim());
+  }
+
+  elegirTitular(p: Paciente): void {
+    clearTimeout(this.cierreLista);
+    this.titular = p;
+    this.docTitular = p.numeroDocumento ?? '';
+    this.listaTitularesAbierta = false;
+  }
+
+  trackPorId(_: number, p: Paciente): number { return p.id; }
+
   buscarTitular(): void {
     const doc = this.docTitular.trim();
     if (!doc) return;
+    this.listaTitularesAbierta = false;
     this.buscandoTitular = true;
     this.padron.buscarPorDocumento(doc).subscribe({
       next: p => {
@@ -108,11 +174,11 @@ export class RelacionesPage implements OnInit {
     const doc = this.docBeneficiario.trim();
     if (!doc) return;
     this.buscandoBeneficiario = true;
-    this.padron.buscarPorDocumento(doc).subscribe({
+    this.padron.buscarPorDocumentoTipo(doc, this.tipoDocumentoBeneficiario).subscribe({
       next: p => {
         this.beneficiario = p ?? null;
         this.buscandoBeneficiario = false;
-        if (!p) this.avisar('No existe una persona con ese documento. Regístrela primero en el padrón.');
+        if (!p) this.avisar(`No existe una persona con ese ${this.etiquetaTipoDocumento(this.tipoDocumentoBeneficiario).toLowerCase()}. Regístrela primero en el padrón.`);
       },
       error: () => { this.buscandoBeneficiario = false; this.avisar('Error al buscar el beneficiario'); }
     });
@@ -202,6 +268,40 @@ export class RelacionesPage implements OnInit {
     await alert.present();
   }
 
+  async acreditar(r: RelacionFamiliar): Promise<void> {
+    const tipoDocumento = this.tipoRespaldoPara(r.parentesco);
+    const alert = await this.alertCtrl.create({
+      header: 'Acreditar vínculo',
+      message: `Se registrará ${this.etiquetaDocumento(tipoDocumento).toLowerCase()} para acreditar a ${r.beneficiarioNombre}.`,
+      inputs: [
+        { name: 'numeroDocumento', type: 'text', placeholder: 'Número del documento (obligatorio)' },
+        { name: 'entidadEmisora', type: 'text', placeholder: 'Entidad emisora (opcional)' },
+      ],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Acreditar',
+          handler: (datos: { numeroDocumento: string; entidadEmisora: string }) => {
+            if (!datos.numeroDocumento?.trim()) {
+              this.avisar('Ingrese el número del documento de respaldo');
+              return false;
+            }
+            this.padron.acreditarRelacion(r.id, {
+              tipoDocumento,
+              numeroDocumento: datos.numeroDocumento,
+              entidadEmisora: datos.entidadEmisora,
+            }).subscribe({
+              next: () => { this.avisar('Vínculo acreditado correctamente'); this.cargar(); },
+              error: err => this.avisar(err?.error?.error?.message ?? 'No se pudo acreditar el vínculo')
+            });
+            return true;
+          }
+        }
+      ]
+    });
+    await alert.present();
+  }
+
   // ── Presentación ──────────────────────────────────────────────────
 
   /** Mismo criterio que el padrón: sólo se marca lo que requiere acción. */
@@ -211,6 +311,20 @@ export class RelacionesPage implements OnInit {
 
   etiquetaDocumento(tipo: string): string {
     return ETIQUETA_DOCUMENTO[tipo] ?? tipo.replace(/_/g, ' ').toLowerCase();
+  }
+
+  etiquetaTipoDocumento(tipo: string): string {
+    return this.tiposDocumento.find(t => t.valor === tipo)?.etiqueta ?? tipo;
+  }
+
+  puedeAcreditar(r: RelacionFamiliar): boolean {
+    return r.vigente && r.estado !== 'VALIDADA';
+  }
+
+  private tipoRespaldoPara(parentesco: Parentesco): string {
+    if (parentesco === 'HIJO') return 'CERTIFICADO_NACIMIENTO';
+    if (parentesco === 'CONYUGE') return 'CERTIFICADO_MATRIMONIO';
+    return 'SENTENCIA_JUDICIAL';
   }
 
   tono(r: RelacionFamiliar): TonoEstado { return TONO_RELACION[r.estado]; }

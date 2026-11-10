@@ -1,6 +1,8 @@
 jest.mock('../../config/prisma-client', () => ({
   persona: { findUnique: jest.fn() },
   relacionFamiliar: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
+  documentoRespaldo: { create: jest.fn() },
+  $transaction: jest.fn(),
   auditoriaAfiliacion: { create: jest.fn(), createMany: jest.fn() },
   usuario: { findUnique: jest.fn() },
 }));
@@ -86,6 +88,34 @@ describe('relaciones-familiares.service — saneamiento y cierre', () => {
     prisma.relacionFamiliar.findUnique.mockResolvedValue({ id: 1, estado: 'PENDIENTE', documentoRespaldoId: null });
     await expect(service.cambiarEstado(1, { estado: 'VALIDADA' }))
       .rejects.toMatchObject({ status: 409, code: 'documento_requerido' });
+  });
+
+  it('acredita un vínculo creando su documento de respaldo', async () => {
+    const antes = {
+      id: 1, estado: 'PENDIENTE', fechaFin: null, beneficiarioPersonaId: 4,
+      parentesco: 'HIJO', fechaInicio: new Date('2026-01-01'), titularPersonaId: 1,
+    };
+    const despues = { ...antes, estado: 'VALIDADA', documentoRespaldoId: 9 };
+    const tx = {
+      relacionFamiliar: {
+        findUnique: jest.fn().mockResolvedValue(antes),
+        update: jest.fn().mockResolvedValue(despues),
+      },
+      documentoRespaldo: { create: jest.fn().mockResolvedValue({ id: 9 }) },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    await service.acreditar(1, {
+      tipoDocumento: 'CERTIFICADO_NACIMIENTO',
+      numeroDocumento: '123456',
+    });
+
+    expect(tx.documentoRespaldo.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ personaId: 4, estadoValidacion: 'VALIDADO' }),
+    }));
+    expect(tx.relacionFamiliar.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ estado: 'VALIDADA', documentoRespaldoId: 9 }),
+    }));
   });
 
   it('terminar exige motivo y cierra con fecha en vez de borrar', async () => {

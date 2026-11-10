@@ -27,6 +27,11 @@ export class EmpresasPage implements OnInit {
   readonly sectores = ['SALUD', 'EDUCACION', 'CONSTRUCCION', 'COMERCIO', 'INDUSTRIA', 'MANUFACTURA',
     'SERVICIOS', 'MINERIA', 'AGROPECUARIO', 'OTRO'];
   readonly tiposEmpleador = ['PUBLICO', 'PRIVADO', 'MIXTO', 'INDEPENDIENTE'];
+  readonly estadosEmpresa = [
+    { valor: 'alta', etiqueta: 'Alta' },
+    { valor: 'baja', etiqueta: 'Baja' },
+    { valor: 'baja_temporal', etiqueta: 'Baja temporal' },
+  ];
 
   guardando = false;
 
@@ -215,7 +220,22 @@ export class EmpresasPage implements OnInit {
 
   /** Al pasar a INDEPENDIENTE se limpia el representante que ya no aplica. */
   alCambiarTipoEmpleador(): void {
-    if (!this.pideRepresentante) this.form.mpr_representante_legal = null;
+    if (!this.pideRepresentante) {
+      this.form.mpr_representante_legal = null;
+      this.form.mpr_telefono_representante = null;
+      this.form.mpr_correo_representante = null;
+    }
+  }
+
+  etiquetaEstado(estado: string): string {
+    return this.estadosEmpresa.find(x => x.valor === estado)?.etiqueta ?? estado;
+  }
+
+  /** Clase del badge del listado: verde en alta, ámbar en baja temporal, gris en baja. */
+  claseEstado(estado: string): string {
+    if (estado === 'alta') return 'estado-activo';
+    if (estado === 'baja_temporal') return 'estado-temporal';
+    return 'estado-inactivo';
   }
 
   constructor(private padron: PadronService, private toastService: ToastService) {}
@@ -308,6 +328,11 @@ export class EmpresasPage implements OnInit {
       this.toastService.advertencia('Indica el representante legal de la empresa');
       return;
     }
+    const correo = this.form.mpr_correo_representante?.trim();
+    if (this.pideRepresentante && correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      this.toastService.advertencia('El correo del representante legal no es válido');
+      return;
+    }
     this.guardando = true;
     if (this.seleccionada) {
       this.padron.actualizarEmpresa(this.seleccionada.mpr_id, this.form).subscribe({
@@ -348,8 +373,9 @@ export class EmpresasPage implements OnInit {
   private formVacio(): Partial<Empresa> {
     return {
       mpr_razon_social: '', mpr_nit: '', mpr_tipo_empleador: 'PRIVADO', mpr_direccion: '',
-      mpr_telefono: '', mpr_sector: 'SERVICIOS', mpr_fecha_afiliacion: this.hoy(), mpr_estado: 'activo',
-      mpr_nro_resolucion_asuss: '', mpr_fecha_emision_licencia: '', mpr_representante_legal: ''
+      mpr_telefono: '', mpr_sector: 'SERVICIOS', mpr_fecha_afiliacion: this.hoy(), mpr_estado: 'alta',
+      mpr_nro_resolucion_asuss: '', mpr_fecha_emision_licencia: '', mpr_representante_legal: '',
+      mpr_telefono_representante: '', mpr_correo_representante: '', mpr_fecha_constitucion: '', mpr_seprec: ''
     };
   }
 }

@@ -27,4 +27,27 @@ function requiereRepresentanteLegal(tipoEmpleador) {
   return tipo !== 'INDEPENDIENTE';
 }
 
-module.exports = { requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE };
+/** Estados de la empresa en el padrón. */
+const ESTADOS_EMPRESA = ['alta', 'baja', 'baja_temporal'];
+
+/**
+ * Valor canónico del estado. Acepta mayúsculas, espacios en lugar de guion bajo
+ * y los valores antiguos ('activo' / 'inactivo') por si un cliente aún los manda.
+ * Devuelve null si no corresponde a ningún estado.
+ */
+function normalizarEstadoEmpresa(valor) {
+  const v = String(valor ?? '').trim().toLowerCase().replace(/\s+/g, '_');
+  if (v === 'activo') return 'alta';
+  if (v === 'inactivo') return 'baja';
+  return ESTADOS_EMPRESA.includes(v) ? v : null;
+}
+
+/** Validación deliberadamente simple: algo@dominio.ext, sin espacios. */
+function correoValido(correo) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(correo ?? '').trim());
+}
+
+module.exports = {
+  requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE,
+  ESTADOS_EMPRESA, normalizarEstadoEmpresa, correoValido,
+};

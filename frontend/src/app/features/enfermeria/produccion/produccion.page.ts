@@ -48,21 +48,39 @@ export class ProduccionEnfermeriaPage implements OnInit {
   fila(servicio: string): any { return this.registros.filter(r => r.servicio === servicio); }
   totalTipo(servicio: string, tipo: string): number { return this.fila(servicio).filter((r: any) => r.tipoAtencion === tipo).reduce((n: number, r: any) => n + r.cantidad, 0); }
   totalServicio(servicio: string): number { return this.totalTipo(servicio, 'consulta') + this.totalTipo(servicio, 'internacion'); }
+  get serviciosConDatos(): string[] { return this.servicios.filter(servicio => this.fila(servicio).length > 0); }
+  get rubrosInforme(): string[] {
+    const rubros = new Set<string>();
+    for (const registro of this.registros) {
+      for (const detalle of this.detallesLista(registro)) {
+        const concepto = String(detalle.concepto || '').trim();
+        if (concepto) rubros.add(concepto);
+      }
+    }
+    return Array.from(rubros).sort((a, b) => a.localeCompare(b, 'es'));
+  }
+  cantidadRubro(servicio: string, rubro: string): number {
+    return this.fila(servicio).reduce((total: number, r: any) => total + this.detallesLista(r).filter((d: any) => String(d.concepto || '').trim() === rubro).reduce((n: number, d: any) => n + Number(d.cantidad || 0), 0), 0);
+  }
+  totalRubro(rubro: string): number { return this.servicios.reduce((total, servicio) => total + this.cantidadRubro(servicio, rubro), 0); }
+  private detallesLista(row: any): Array<{ concepto: string; cantidad: number }> { return Array.isArray(row?.detalles) ? row.detalles : []; }
   get totalConsultas(): number { return this.registros.filter(r => r.tipoAtencion === 'consulta').reduce((n, r) => n + r.cantidad, 0); }
   get totalInternacion(): number { return this.registros.filter(r => r.tipoAtencion === 'internacion').reduce((n, r) => n + r.cantidad, 0); }
   get totalDia(): number { return this.totalConsultas + this.totalInternacion; }
   detallesTexto(rows: any[]): string { return rows.reduce((parts: string[], r: any) => parts.concat((r.detalles || []).map((d: any) => `${d.concepto}: ${d.cantidad}`)), []).join(' · '); }
   imprimir(): void {
     const fecha = escaparImpresion(this.fecha.split('-').reverse().join('/'));
-    const filas = this.servicios.map(servicio => {
-      const rows = this.fila(servicio);
-      const detalle = escaparImpresion(this.detallesTexto(rows) || '');
+    const rubros = this.rubrosInforme;
+    const cabecerasRubros = rubros.map(r => `<th>${escaparImpresion(r)}</th>`).join('');
+    const filas = this.serviciosConDatos.map(servicio => {
       const consulta = this.totalTipo(servicio, 'consulta');
       const internacion = this.totalTipo(servicio, 'internacion');
       const total = consulta + internacion;
-      return `<tr><td class="left">${escaparImpresion(servicio)}</td><td>${consulta || ''}</td><td>${internacion || ''}</td><td><strong>${total || ''}</strong></td><td class="left">${detalle}</td></tr>`;
-    }).join('');
-    const cuerpo = `<main class="document"><header class="document-head"><div class="institution">CAJA DE SALUD<br>DE CAMINOS Y R.A.</div><h1>INFORME DIARIO DE PRODUCCIÓN<br>POR SERVICIOS DE ENFERMERÍA</h1><div class="brand">FECHA: ${fecha}</div></header><table class="grid report-grid"><thead><tr><th style="width:19%">SERVICIO</th><th style="width:12%">CONSULTA DIARIA</th><th style="width:12%">INTERNACIÓN</th><th style="width:9%">TOTAL</th><th>DETALLE / ACTIVIDAD REALIZADA</th></tr></thead><tbody>${filas}</tbody><tfoot><tr><td class="left">TOTAL GENERAL</td><td>${this.totalConsultas || ''}</td><td>${this.totalInternacion || ''}</td><td>${this.totalDia || ''}</td><td>Informe consolidado de ${this.registros.length} registros</td></tr></tfoot></table><div class="signatures"><div><div class="signature"></div><div class="signature-label">RESPONSABLE DEL SERVICIO</div></div><div><div class="signature"></div><div class="signature-label">SUPERVISORA GENERAL · JEFATURA DE ENFERMERÍA</div></div></div></main>`;
-    imprimirDocumento('Informe diario de producción de Enfermería', cuerpo, 'landscape');
+      const celdasRubros = rubros.map(r => `<td>${this.cantidadRubro(servicio, r) || ''}</td>`).join('');
+      return `<tr><td class="left">${escaparImpresion(servicio)}</td><td>${consulta || ''}</td><td>${internacion || ''}</td><td><strong>${total || ''}</strong></td>${celdasRubros}</tr>`;
+    }).join('') || `<tr><td colspan="${4 + rubros.length}">No hay servicios con registros para esta fecha</td></tr>`;
+    const totalesRubros = rubros.map(r => `<td><strong>${this.totalRubro(r) || ''}</strong></td>`).join('');
+    const cuerpo = `<style>@page{size:A3 landscape;margin:8mm}.report-grid th,.report-grid td{padding:3px 2px;font-size:7px;overflow-wrap:anywhere}.report-grid th:first-child,.report-grid td:first-child{width:95px}</style><main class="document"><header class="document-head"><div class="institution">CAJA DE SALUD<br>DE CAMINOS Y R.A.</div><h1>INFORME DIARIO DE PRODUCCIÓN<br>POR SERVICIOS DE ENFERMERÍA</h1><div class="brand">FECHA: ${fecha}</div></header><table class="grid report-grid"><thead><tr><th>SERVICIO</th><th>CONSULTA<br>DIARIA</th><th>INTERNACIÓN</th><th>TOTAL</th>${cabecerasRubros}</tr></thead><tbody>${filas}</tbody><tfoot><tr><td class="left">TOTAL GENERAL</td><td>${this.totalConsultas || ''}</td><td>${this.totalInternacion || ''}</td><td>${this.totalDia || ''}</td>${totalesRubros}</tr></tfoot></table><div class="signatures"><div><div class="signature"></div><div class="signature-label">RESPONSABLE DEL SERVICIO</div></div><div><div class="signature"></div><div class="signature-label">SUPERVISORA GENERAL · JEFATURA DE ENFERMERÍA</div></div></div></main>`;
+    imprimirDocumento('Informe diario de producción de Enfermería', cuerpo, 'a3-landscape');
   }
 }

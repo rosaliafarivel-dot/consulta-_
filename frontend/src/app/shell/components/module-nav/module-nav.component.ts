@@ -54,7 +54,11 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   esActivo(ruta: string): boolean {
-    const url = (this.urlActual().split('?')[0] || '').replace(/\/+$/, '');
+    const urlCompleta = this.urlActual().replace(/\/+$/, '');
+    // Las secciones de RRHH comparten /rrhh y se distinguen por query string.
+    // Si se ignora, todas quedan "activas" y parecen tarjetas seleccionadas.
+    if (ruta.includes('?')) return urlCompleta === ruta;
+    const url = (urlCompleta.split('?')[0] || '').replace(/\/+$/, '');
     const rutaBase = (ruta.split('?')[0] || '').replace(/\/+$/, '');
     return url === rutaBase || url.startsWith(rutaBase + '/');
   }

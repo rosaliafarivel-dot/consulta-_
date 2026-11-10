@@ -47,6 +47,8 @@
 .table-tools { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-width:0; flex:1; }
 .table-tools ion-searchbar { max-width:360px; padding:0; }
 .table-results-count { flex:none; color:var(--ion-color-medium); font-size:12px; white-space:nowrap; }
+.table-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:12px; color:var(--ion-color-medium); font-size:12px; }
+.table-pagination > div { display:flex; align-items:center; gap:10px; }
 .table-scroll { width:100%; overflow-x:auto; }
 .picker-table { width:100%; min-width:600px; border-collapse:collapse; }
 .patient-picker-table { min-width:520px; }
@@ -80,6 +82,7 @@ td.wrap { min-width:240px; white-space:pre-wrap; }
   .page-heading { align-items:flex-start; flex-direction:column; }
   .page-heading ion-button { margin:0; }
   .table-toolbar,.table-tools { align-items:stretch; flex-direction:column; }
+  .table-pagination { align-items:flex-start; flex-direction:column; }
   .table-tools ion-searchbar { max-width:none; }
   .form-card,.table-card { padding:14px; }
 }

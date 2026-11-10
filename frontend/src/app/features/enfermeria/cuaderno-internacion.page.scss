@@ -1,0 +1,52 @@
+:host { display:block; width:100%; max-width:100%; min-width:0; height:100%; min-height:0; overflow-x:hidden; overflow-y:auto; }
+.notebook-page { box-sizing:border-box; width:100%; max-width:1500px; min-width:0; min-height:100%; margin:0 auto; padding:24px; color:var(--ion-text-color); }
+.page-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 0 22px; }
+.page-heading > div { min-width:0; }
+.page-heading h1 { margin:0; font-size:clamp(22px,2.4vw,30px); }
+.page-heading p:not(.eyebrow) { margin:7px 0 0; color:var(--ion-color-medium); }
+.eyebrow { margin:0 0 7px; color:var(--ion-color-primary); font-size:11px; font-weight:700; letter-spacing:.12em; }
+.header-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.header-actions ion-button, .form-actions ion-button { min-height:42px; }
+.print-button { --border-radius:18px; }
+.filters { display:grid; grid-template-columns:minmax(170px,.7fr) minmax(170px,.7fr) minmax(190px,.8fr) minmax(260px,1.4fr); align-items:end; gap:14px; margin:0 0 18px; padding:16px; border:1px solid var(--ion-color-step-150); border-radius:16px; background:var(--ion-card-background,#fff); }
+.filters ion-select, .filters ion-input, .filters ion-searchbar { width:100%; min-width:0; }
+.record-search { --border-radius:22px; --box-shadow:none; padding:0; }
+.record-search::part(container), .padron-field ion-searchbar::part(container) { border:1px solid var(--ion-color-step-200); border-radius:22px; box-shadow:none; }
+.period-caption { grid-column:1/-1; margin-top:-6px; color:var(--ion-color-medium); font-size:13px; }
+.admission-list { display:grid; gap:12px; }
+.admission-card, .edit-card { min-width:0; padding:18px 20px; border:1px solid var(--ion-color-step-150); border-radius:16px; background:var(--ion-card-background,#fff); box-shadow:0 4px 14px #0000000a; }
+.admission-card { border-left:4px solid var(--ion-color-primary); }
+.admission-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.patient-heading { min-width:0; }
+.patient-heading h2 { margin:0; font-size:17px; overflow-wrap:anywhere; }
+.patient-heading p { margin:5px 0 0; color:var(--ion-color-medium); font-size:13px; }
+.admission-tags { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+.tag, .status-tag { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+.date-tag { color:var(--ion-color-medium-shade); background:var(--ion-color-step-100); white-space:nowrap; }
+.bed-tag { color:var(--ion-color-primary-contrast); background:var(--ion-color-primary); }
+.admission-info { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px 20px; margin-top:16px; padding-top:14px; border-top:1px solid var(--ion-color-step-150); }
+.field-label { display:block; margin-bottom:4px; color:var(--ion-color-medium); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.admission-info p { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.admission-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+.status-tag { color:#17663a; background:#e1f7e9; }
+.status-pending { color:#7a4b00; background:#fff1d2; }
+.edit-card { margin:0 0 18px; border-top:3px solid var(--ion-color-primary); }
+.edit-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.edit-heading h2 { margin:0; font-size:19px; }
+.edit-heading p:not(.eyebrow) { margin:4px 0 0; color:var(--ion-color-medium); }
+.close-edit { --background:var(--ion-color-primary); --color:#21170e; --border-radius:12px; font-weight:700; min-height:42px; }
+.form-hint { margin:14px 0; padding:12px 14px; border-radius:12px; background:var(--ion-color-step-100); color:var(--ion-color-medium-shade); font-size:14px; line-height:1.5; }
+.edit-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:14px; }
+.padron-field { min-width:0; position:relative; }
+.padron-field ion-searchbar { --border-radius:22px; --box-shadow:none; padding:0; }
+.padron-results { position:absolute; z-index:5; top:100%; left:0; right:0; max-height:260px; overflow-y:auto; margin:0; border:1px solid var(--ion-color-step-200); border-radius:14px; box-shadow:0 8px 24px #0003; }
+.padron-field ion-note { display:block; padding:5px 10px; color:var(--ion-color-medium); }
+.selected-insured { --border-radius:12px; border:1px solid var(--ion-color-step-200); border-radius:12px; margin-top:4px; }
+.form-actions { display:flex; justify-content:flex-end; margin-top:14px; }
+.loading { display:flex; align-items:center; justify-content:center; gap:10px; padding:36px; color:var(--ion-color-medium); }
+.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:260px; padding:30px; border:1px dashed var(--ion-color-step-250); border-radius:16px; text-align:center; }
+.empty-state ion-icon { color:var(--ion-color-medium); font-size:38px; }
+.empty-state h2 { margin:12px 0 4px; font-size:18px; }
+.empty-state p { margin:0 0 12px; color:var(--ion-color-medium); }
+@media (max-width:900px) { .filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:650px) { .notebook-page { padding:14px; } .page-heading { align-items:flex-start; flex-direction:column; } .header-actions { width:100%; } .header-actions ion-button { flex:1 1 180px; } .filters { grid-template-columns:minmax(0,1fr); padding:12px; } .period-caption { grid-column:auto; margin-top:0; } .admission-card, .edit-card { padding:15px; } .admission-heading { align-items:flex-start; flex-direction:column; } .admission-tags { justify-content:flex-start; } .admission-footer { align-items:flex-start; flex-direction:column; } .edit-fields { grid-template-columns:minmax(0,1fr); } .form-actions ion-button { width:100%; } }

@@ -207,6 +207,7 @@ export class UsuariosPage implements OnInit {
       } else if (this.seleccionado) {
         const datos: any = { ...this.form };
         if (!datos.srs_contrasena) delete datos.srs_contrasena;
+        delete datos.srs_estado; // El estado sólo cambia con «Dar de baja» / «Reactivar».
         const rolCambio = this.form.srs_rol_id !== this.seleccionado.srs_rol_id;
         await firstValueFrom(this.seguridadService.actualizarUsuario(this.seleccionado.srs_id, datos));
         this.toastService.exito('Cambios guardados');
@@ -224,6 +225,32 @@ export class UsuariosPage implements OnInit {
 
   esYo(u: Usuario | null): boolean {
     return !!u && u.srs_id === this.auth.obtenerUsuarioActual()?.srs_id;
+  }
+
+  /** Cambia el acceso de la cuenta sin eliminar sus registros. */
+  async cambiarEstado(): Promise<void> {
+    const u = this.seleccionado;
+    if (!u || (u.srs_estado === 'activo' && this.esYo(u))) return;
+    const baja = u.srs_estado === 'activo';
+    const ok = await this.confirmService.confirmar({
+      titulo: baja ? 'Dar de baja' : 'Reactivar cuenta',
+      mensaje: baja
+        ? `¿Dar de baja a ${u.srs_nombre} ${u.srs_apellido}? Ya no podrá iniciar sesión.`
+        : `¿Reactivar la cuenta de ${u.srs_nombre} ${u.srs_apellido}?`,
+      textoConfirmar: baja ? 'Dar de baja' : 'Reactivar',
+      peligroso: baja
+    });
+    if (!ok) return;
+    this.guardando = true;
+    try {
+      await firstValueFrom(this.seguridadService.actualizarUsuario(u.srs_id, { srs_estado: baja ? 'inactivo' : 'activo' }));
+      this.toastService.exito(baja ? 'Usuario dado de baja' : 'Cuenta reactivada');
+      this.cargar();
+    } catch (err) {
+      this.toastService.error(this.mensajeError(err, 'No se pudo cambiar el estado'));
+    } finally {
+      this.guardando = false;
+    }
   }
 
   /** Quien administra el sistema ve todas las zonas: asignarle zonas no cambia nada. */

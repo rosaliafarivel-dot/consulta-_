@@ -39,7 +39,7 @@ export class CensoEnfermeriaPage implements OnInit {
     this.guardando = true;
     this.api.actualizarFicha(this.pacienteEditando.pacienteId || 0, this.ficha).subscribe({ next: () => { this.guardando=false; this.pacienteEditando=null; this.toast.exito('Ficha del paciente actualizada.'); this.cargar(); }, error: e => { this.guardando=false; this.toast.error(e?.error?.error?.message || 'No se pudo actualizar la ficha.'); } });
   }
-  iniciarMovimiento(p: any): void { if (!p.pacienteId && !p.camaUtiId) { this.toast.advertencia('Esta cama no tiene un paciente activo vinculado.'); return; } this.pacienteMovimiento = p; this.movimiento = { tipo:'ALTA_MEDICA', observacion:'', camaDestinoId:null }; }
+  iniciarMovimiento(p: any): void { if (!p.pacienteId && !p.camaUtiId) { this.toast.advertencia('Esta cama no tiene un paciente activo vinculado.'); return; } this.pacienteMovimiento = p; this.movimiento = { tipo:'ALTA_MEDICA', observacion:'', camaDestinoId:null }; setTimeout(() => document.getElementById('movement-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0); }
   guardarMovimiento(): void {
     if (!this.pacienteMovimiento || this.guardando) return;
     if (this.movimiento.tipo === 'TRANSFERENCIA' && !this.movimiento.camaDestinoId) { this.toast.advertencia('Elija la cama de destino para completar la transferencia.'); return; }

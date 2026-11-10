@@ -79,11 +79,20 @@ export const PARENTESCOS: Parentesco[] = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', '
  * OTROS es la única que pide detalle: ver `CONDICION_CON_DETALLE`.
  */
 export const CONDICIONES = [
-  { valor: 'TRABAJADOR', etiqueta: 'Trabajador' },
+  { valor: 'TRABAJADOR', etiqueta: 'Titular' },
   { valor: 'RENTISTA', etiqueta: 'Rentista' },
   { valor: 'DERECHOHABIENTE', etiqueta: 'Derecho habiente' },
   { valor: 'OTROS', etiqueta: 'Otros' },
 ];
+
+/**
+ * Etiqueta visible por valor de condición. El valor guardado sigue siendo
+ * 'TRABAJADOR' (lo valida el backend); sólo cambia cómo se muestra.
+ */
+export const ETIQUETA_CONDICION: Record<string, string> = CONDICIONES.reduce(
+  (mapa, c) => { mapa[c.valor] = c.etiqueta; return mapa; },
+  {} as Record<string, string>,
+);
 
 /** La única condición que exige explicar de qué se trata. */
 export const CONDICION_CON_DETALLE = 'OTROS';
@@ -95,10 +104,14 @@ export const TIPOS_DOCUMENTO = [
   { valor: 'CIE', etiqueta: 'Cédula de identidad de extranjero' },
 ];
 
-/** Departamentos de expedición, según los códigos que usa el SEGIP. */
-export const EXPEDICIONES = ['LP', 'CB', 'SC', 'OR', 'PT', 'CH', 'TJ', 'BE', 'PD'];
+/**
+ * Departamentos de expedición, según los códigos que usa el SEGIP, más 'EX'
+ * (Extranjero/Exterior) para personas con Carnet de Extranjero o Pasaporte.
+ */
+export const EXPEDICIONES = ['LP', 'CB', 'SC', 'OR', 'PT', 'CH', 'TJ', 'BE', 'PD', 'EX'];
 
 export const ETIQUETA_DOCUMENTO: Record<string, string> = {
+  CERT_NAC: 'Certificado de nacimiento',
   CERTIFICADO_NACIMIENTO: 'Certificado de nacimiento',
   CERTIFICADO_MATRIMONIO: 'Certificado de matrimonio',
   CERTIFICADO_DEFUNCION: 'Certificado de defunción',

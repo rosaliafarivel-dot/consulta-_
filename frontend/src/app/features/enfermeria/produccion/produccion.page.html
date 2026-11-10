@@ -31,9 +31,9 @@
     <div class="report-title"><div><div class="institution">CAJA DE SALUD DE CAMINOS Y R.A.</div><div class="institution-sub">INTEGRA · ENFERMERÍA</div></div><div class="report-name">INFORME DIARIO DE PRODUCCIÓN POR SERVICIOS DE ENFERMERÍA</div><div class="report-date">FECHA: {{ fecha | date:'dd/MM/yyyy':'UTC' }}</div></div>
     <div class="summary"><span>Consulta diaria <strong>{{ totalConsultas }}</strong></span><span>Internación <strong>{{ totalInternacion }}</strong></span><span>Total del día <strong>{{ totalDia }}</strong></span></div>
     <div class="table-scroll"><table class="production-table">
-      <thead><tr><th>SERVICIO</th><th>CONSULTA<br>DIARIA</th><th>INTERNACIÓN</th><th>TOTAL</th><th>DETALLE DEL SERVICIO</th></tr></thead>
-      <tbody><tr *ngFor="let s of servicios" [class.no-data]="!fila(s).length"><td>{{ s }}</td><td>{{ totalTipo(s, 'consulta') || '—' }}</td><td>{{ totalTipo(s, 'internacion') || '—' }}</td><td>{{ totalServicio(s) || '—' }}</td><td>{{ detallesTexto(fila(s)) || '—' }}</td></tr></tbody>
-      <tfoot><tr><th>TOTAL DEL DÍA</th><th>{{ totalConsultas }}</th><th>{{ totalInternacion }}</th><th>{{ totalDia }}</th><th>Consolidado de {{ registros.length }} registros de servicio</th></tr></tfoot>
+      <thead><tr><th>SERVICIO</th><th>CONSULTA<br>DIARIA</th><th>INTERNACIÓN</th><th>TOTAL</th><th *ngFor="let r of rubrosInforme">{{r}}</th></tr></thead>
+      <tbody><tr *ngFor="let s of serviciosConDatos"><td>{{ s }}</td><td>{{ totalTipo(s, 'consulta') || '—' }}</td><td>{{ totalTipo(s, 'internacion') || '—' }}</td><td>{{ totalServicio(s) || '—' }}</td><td *ngFor="let r of rubrosInforme">{{cantidadRubro(s,r) || '—'}}</td></tr><tr *ngIf="!serviciosConDatos.length"><td [attr.colspan]="4 + rubrosInforme.length" class="empty-report">No hay servicios con registros para esta fecha.</td></tr></tbody>
+      <tfoot><tr><th>TOTAL DEL DÍA</th><th>{{ totalConsultas }}</th><th>{{ totalInternacion }}</th><th>{{ totalDia }}</th><th *ngFor="let r of rubrosInforme">{{totalRubro(r) || '—'}}</th></tr></tfoot>
     </table></div>
     <div class="signature-row"><div><span></span>RESPONSABLE DEL SERVICIO</div><div><span></span>SUPERVISORA GENERAL · JEFATURA DE ENFERMERÍA</div></div>
   </section>

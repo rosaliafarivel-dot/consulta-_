@@ -15,6 +15,8 @@ export class EnfermeriaPage implements OnInit {
   textoPaciente = '';
   textoMedicamento = '';
   textoTabla = '';
+  readonly pacientesPorPagina = 50;
+  paginaActual = 1;
   registros: any[] = [];
   prescripciones: any[] = [];
   usuarios: any[] = [];
@@ -93,6 +95,39 @@ export class EnfermeriaPage implements OnInit {
     this.mostrarResultadosPaciente = false;
     this.cambiarPaciente();
   }
+  registrarSignosDesdeFila(row: any): void {
+    const id = Number(row?.pacienteId ?? row?.personaId ?? row?.persona?.id);
+    if (Number.isInteger(id) && id > 0) {
+      this.abrirFormularioSignos(row, id);
+      return;
+    }
+    const documento = String(row?.numeroDocumento || row?.ci || '').trim();
+    if (!documento) {
+      this.toast.advertencia('No se encontró el documento del paciente para vincular este registro de UTI.');
+      return;
+    }
+    this.api.pacientes(documento).subscribe({
+      next: pacientes => {
+        const normalizarCi = (value: unknown) => String(value || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+        const paciente = pacientes.find(p => normalizarCi(p.numeroDocumento) === normalizarCi(documento));
+        if (!paciente) { this.toast.error('No se encontró al paciente en el padrón con ese documento.'); return; }
+        this.abrirFormularioSignos(row, paciente.id, paciente);
+      },
+      error: () => this.toast.error('No se pudo buscar al paciente en el padrón.')
+    });
+  }
+  private abrirFormularioSignos(row: any, id: number, paciente?: PacienteEnfermeria): void {
+    this.paginaActual = 1;
+    this.pacienteId = id;
+    this.pacienteSeleccionado = paciente || this.pacientes.find(p => p.id === id) || {
+      id,
+      nombreCompleto: this.nombrePersona(row) || row.paciente || 'Paciente',
+      numeroDocumento: row.persona?.numeroDocumento || row.numeroDocumento || row.ci || null
+    };
+    this.form = { verificacion: {} };
+    this.formularioAbierto = true;
+    this.cargar();
+  }
   limpiarPaciente(): void {
     this.pacienteId = null;
     this.pacienteSeleccionado = null;
@@ -102,7 +137,8 @@ export class EnfermeriaPage implements OnInit {
     this.cambiarPaciente();
   }
   buscarMedicamento(event: any): void { this.textoMedicamento = String(event?.detail?.value || '').trim(); }
-  buscarEnTabla(event: any): void { this.textoTabla = String(event?.detail?.value || '').trim(); }
+  buscarEnTabla(event: any): void { this.textoTabla = String(event?.detail?.value || '').trim(); this.paginaActual = 1; }
+  cambiarPagina(direccion: number): void { this.paginaActual = Math.min(this.totalPaginas, Math.max(1, this.paginaActual + direccion)); }
   buscarUsuario(event: any): void {
     this.textoUsuario = String(event?.detail?.value || '').trim();
     const query = this.normalizar(this.textoUsuario);
@@ -145,7 +181,7 @@ export class EnfermeriaPage implements OnInit {
       return;
     }
     this.api.listar<any>(cfg.recurso, this.requierePaciente ? (this.pacienteId || undefined) : undefined)
-      .subscribe({ next: x => { this.registros = x; this.cargando = false; }, error: () => this.errorCarga() });
+      .subscribe({ next: x => { this.registros = x; this.cargando = false; if (this.paginaActual > this.totalPaginas) this.paginaActual = this.totalPaginas; }, error: () => this.errorCarga() });
     if (this.seccion === 'turnos') this.cargarUsuarios();
   }
 
@@ -156,13 +192,36 @@ export class EnfermeriaPage implements OnInit {
     const recurso = this.secciones[this.seccion].recurso;
     if (this.seccion === 'cuidados') { payload.resultadosNoc = this.listado(payload.resultadosNoc); payload.intervencionesNic = this.listado(payload.intervencionesNic); }
     if (this.seccion === 'valoraciones') payload.respuestas = { observacion: payload.observacion || '' };
+    if (this.seccion === 'signos-vitales') {
+      const error = this.validarSignosVitales(payload);
+      if (error) { this.toast.advertencia(error); return; }
+    }
     if (this.seccion === 'medicacion' && !payload.itemPrescripcionId) { this.toast.error('Selecciona un medicamento prescrito'); return; }
     if (this.seccion === 'medicacion' && ['paciente', 'medicamento', 'dosis', 'via', 'hora'].some(k => payload.verificacion?.[k] !== true)) { this.toast.error('Confirma los cinco correctos antes de programar'); return; }
     this.enviando = true;
     this.api.crear<any>(recurso, payload).subscribe({
-      next: () => { this.toast.exito('Registro guardado'); this.form = { verificacion: {} }; this.formularioAbierto = false; this.usuarioSeleccionado = null; this.textoUsuario = ''; this.usuariosFiltrados = []; this.coincidenciasUsuario = 0; this.selectorPersonalAbierto = false; this.enviando = false; this.cargar(); },
+      next: (creado: any) => { if (this.seccion === 'signos-vitales' && creado?.alertas?.length) this.toast.advertencia(`Signos vitales guardados con alerta: ${creado.alertas.join(' · ')}`); else this.toast.exito(this.seccion === 'signos-vitales' ? 'Signos vitales registrados' : 'Registro guardado'); this.form = { verificacion: {} }; this.formularioAbierto = false; this.usuarioSeleccionado = null; this.textoUsuario = ''; this.usuariosFiltrados = []; this.coincidenciasUsuario = 0; this.selectorPersonalAbierto = false; this.enviando = false; this.cargar(); },
       error: e => { this.enviando = false; this.toast.error(e?.error?.error?.message || 'No se pudo guardar el registro'); }
     });
+  }
+
+  private validarSignosVitales(p: any): string | null {
+    const num = (v: unknown) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
+    const campos: [string, string, number, number][] = [
+      ['temperatura', 'Temperatura', 25, 45], ['frecuenciaCardiaca', 'Frecuencia cardiaca', 20, 300],
+      ['frecuenciaRespiratoria', 'Frecuencia respiratoria', 4, 80], ['saturacion', 'Saturación', 0, 100],
+      ['peso', 'Peso', 0.2, 500], ['talla', 'Talla', 20, 260]
+    ];
+    const pa = String(p.presionArterial ?? '').trim();
+    if (pa && !/^\d{2,3}\/\d{2,3}$/.test(pa)) return 'La presión arterial debe escribirse así: 120/80';
+    let hayDato = !!pa;
+    for (const [campo, etiqueta, min, max] of campos) {
+      const v = num(p[campo]);
+      if (v === null) continue;
+      hayDato = true;
+      if (!Number.isFinite(v) || v < min || v > max) return `${etiqueta}: el valor debe estar entre ${min} y ${max}`;
+    }
+    return hayDato ? null : 'Escribe al menos un signo vital para registrar';
   }
 
   administrar(item: any, estado: string): void {
@@ -180,7 +239,7 @@ export class EnfermeriaPage implements OnInit {
     const query = this.normalizar(this.textoTabla);
     if (!query) return rows;
     return rows.filter(row => this.normalizar([
-      this.nombrePersona(row), row.persona?.numeroDocumento, row.paciente, row.origen,
+      this.nombrePersona(row), row.persona?.numeroDocumento, row.numeroDocumento, row.ci, row.paciente, row.origen,
       row.tipo, row.turno, row.contenido, row.diagnostico, row.factores, row.evaluacion,
       row.estado, row.escala, row.puntaje, row.nivel, row.observacion, row.area,
       row.presionArterial, row.frecuenciaCardiaca, row.frecuenciaRespiratoria,
@@ -191,6 +250,12 @@ export class EnfermeriaPage implements OnInit {
       row.itemPrescripcion?.via, row.usuario?.nombre, row.usuario?.apellido,
       row.usuario?.usuario
     ].filter(value => value !== null && value !== undefined).join(' ')).includes(query));
+  }
+  get totalPaginas(): number { return Math.max(1, Math.ceil(this.registrosFiltrados.length / this.pacientesPorPagina)); }
+  get finPagina(): number { return Math.min(this.paginaActual * this.pacientesPorPagina, this.registrosFiltrados.length); }
+  get registrosPagina(): any[] {
+    const inicio = (this.paginaActual - 1) * this.pacientesPorPagina;
+    return this.registrosFiltrados.slice(inicio, inicio + this.pacientesPorPagina);
   }
   seleccionarMedicamento(item: any): void { this.form.itemPrescripcionId = item.id; }
   private normalizar(value: unknown): string { return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }

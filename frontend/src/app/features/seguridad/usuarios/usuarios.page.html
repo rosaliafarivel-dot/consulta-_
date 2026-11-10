@@ -182,19 +182,28 @@
           <app-select-buscable [(ngModel)]="form.srs_rol_id" [disabled]="esYo(seleccionado)" [opciones]="opcionesRol"
             placeholder="Seleccionar rol…" placeholderBusqueda="Buscar rol…" ariaLabel="Rol del usuario"></app-select-buscable>
         </div>
-        <ion-item>
-          <ion-label position="stacked">Estado</ion-label>
-          <ion-select [(ngModel)]="form.srs_estado" [disabled]="esYo(seleccionado)" interface="popover">
-            <ion-select-option value="activo">Activo</ion-select-option>
-            <ion-select-option value="inactivo">Inactivo</ion-select-option>
-          </ion-select>
-        </ion-item>
       </ion-list>
-      <p class="nota" *ngIf="esYo(seleccionado)">No puedes cambiar tu propio rol ni desactivar tu propio usuario.</p>
+      <p class="nota" *ngIf="esYo(seleccionado)">No puedes cambiar tu propio rol ni darte de baja.</p>
       <p class="nota" *ngIf="descripcionRol(form.srs_rol_id)">{{ descripcionRol(form.srs_rol_id) }}. Al cambiar el rol, cambian los módulos a los que accede.</p>
       <div class="botones-accion">
         <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
           <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+        </ion-button>
+      </div>
+
+      <p class="form-seccion">Estado de la cuenta</p>
+      <p class="nota" *ngIf="seleccionado.srs_estado==='activo'">
+        La cuenta está activa. Al darla de baja la persona ya no podrá iniciar sesión; sus registros se conservan y puedes reactivarla cuando quieras.
+      </p>
+      <p class="nota" *ngIf="seleccionado.srs_estado!=='activo'">
+        La cuenta está dada de baja: no puede iniciar sesión. Reactívala para devolverle el acceso.
+      </p>
+      <div class="botones-accion">
+        <ion-button *ngIf="seleccionado.srs_estado==='activo'" expand="block" fill="outline" color="danger" (click)="cambiarEstado()" [disabled]="guardando || esYo(seleccionado)">
+          <ion-icon slot="start" name="person-remove-outline"></ion-icon>Dar de baja
+        </ion-button>
+        <ion-button *ngIf="seleccionado.srs_estado!=='activo'" expand="block" fill="outline" color="success" (click)="cambiarEstado()" [disabled]="guardando">
+          <ion-icon slot="start" name="person-add-outline"></ion-icon>Reactivar cuenta
         </ion-button>
       </div>
     </div>

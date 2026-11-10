@@ -1,0 +1,19 @@
+[Unit]
+Description=INTEGRA API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=integra
+Group=www-data
+WorkingDirectory=/opt/integra/backend
+EnvironmentFile=/opt/integra/backend/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

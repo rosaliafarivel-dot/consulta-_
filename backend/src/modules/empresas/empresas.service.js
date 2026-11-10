@@ -1,6 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
-const { requiereRepresentanteLegal } = require('../../utils/empresa');
+const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido } = require('../../utils/empresa');
 
 async function listar() {
   const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
@@ -55,11 +55,21 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
   if (d.mpr_direccion !== undefined) set('direccion', d.mpr_direccion);
   if (d.mpr_telefono !== undefined) set('telefono', d.mpr_telefono);
   if (d.mpr_sector !== undefined) set('sector', d.mpr_sector);
-  if (d.mpr_estado !== undefined) set('estado', d.mpr_estado);
+  if (d.mpr_estado !== undefined) {
+    const estado = normalizarEstadoEmpresa(d.mpr_estado);
+    if (!estado) {
+      throw new ApiError(400, 'estado_invalido', 'El estado debe ser alta, baja o baja temporal');
+    }
+    set('estado', estado);
+  }
   if (d.mpr_fecha_afiliacion !== undefined) set('fechaAfiliacion', new Date(d.mpr_fecha_afiliacion));
   if (d.mpr_nro_resolucion_asuss !== undefined) {
     set('nroResolucionAsuss', textoOpcional(d.mpr_nro_resolucion_asuss));
   }
+  if (d.mpr_fecha_constitucion !== undefined) {
+    set('fechaConstitucion', fechaOpcional(d.mpr_fecha_constitucion, 'La fecha de constitución'));
+  }
+  if (d.mpr_seprec !== undefined) set('seprec', textoOpcional(d.mpr_seprec));
   if (d.mpr_fecha_emision_licencia !== undefined) {
     set('fechaEmisionLicencia', fechaOpcional(d.mpr_fecha_emision_licencia, 'La fecha de emisión de la licencia de funcionamiento'));
   }
@@ -71,18 +81,33 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     // Un independiente no tiene representante: si el cliente mandó uno igual,
     // se descarta, y si el tipo cambió a independiente se limpia el anterior.
     data.representanteLegal = null;
-  } else if (d.mpr_representante_legal !== undefined) {
-    const representante = textoOpcional(d.mpr_representante_legal);
-    // No se exige al editar (el padrón viejo no lo tiene), pero sí se impide
-    // borrarlo: mandarlo vacío es distinto de no mandarlo.
-    if (representante === null && parcial) {
-      throw new ApiError(400, 'datos_invalidos', 'El representante legal no puede quedar vacío para este tipo de empleador');
+    data.telefonoRepresentante = null;
+    data.correoRepresentante = null;
+  } else {
+    if (d.mpr_representante_legal !== undefined) {
+      const representante = textoOpcional(d.mpr_representante_legal);
+      // No se exige al editar (el padrón viejo no lo tiene), pero sí se impide
+      // borrarlo: mandarlo vacío es distinto de no mandarlo.
+      if (representante === null && parcial) {
+        throw new ApiError(400, 'datos_invalidos', 'El representante legal no puede quedar vacío para este tipo de empleador');
+      }
+      set('representanteLegal', representante);
     }
-    set('representanteLegal', representante);
+    // Contacto del representante: opcional, y el correo se valida si viene.
+    if (d.mpr_telefono_representante !== undefined) {
+      set('telefonoRepresentante', textoOpcional(d.mpr_telefono_representante));
+    }
+    if (d.mpr_correo_representante !== undefined) {
+      const correo = textoOpcional(d.mpr_correo_representante);
+      if (correo !== null && !correoValido(correo)) {
+        throw new ApiError(400, 'datos_invalidos', 'El correo del representante legal no es válido');
+      }
+      set('correoRepresentante', correo);
+    }
   }
 
   if (!parcial) {
-    data.estado = data.estado ?? 'activo';
+    data.estado = data.estado ?? 'alta';
     data.fechaAfiliacion = data.fechaAfiliacion ?? new Date();
   }
   return data;
@@ -104,6 +129,12 @@ function mapEmpresa(e) {
       ? e.fechaEmisionLicencia.toISOString().slice(0, 10)
       : null,
     mpr_representante_legal: e.representanteLegal ?? null,
+    mpr_telefono_representante: e.telefonoRepresentante ?? null,
+    mpr_correo_representante: e.correoRepresentante ?? null,
+    mpr_fecha_constitucion: e.fechaConstitucion
+      ? e.fechaConstitucion.toISOString().slice(0, 10)
+      : null,
+    mpr_seprec: e.seprec ?? null,
   };
 }
 

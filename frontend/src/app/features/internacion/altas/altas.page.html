@@ -66,6 +66,10 @@
       </ion-select>
     </ion-item>
     <ion-item>
+      <ion-label position="stacked">Diagnóstico de egreso</ion-label>
+      <ion-textarea [(ngModel)]="form.diagnosticoEgreso" rows="2" autoGrow placeholder="Diagnóstico final"></ion-textarea>
+    </ion-item>
+    <ion-item>
       <ion-label position="stacked">Epicrisis <ion-text color="danger">*</ion-text></ion-label>
       <ion-textarea [(ngModel)]="form.epicrisis" rows="4" autoGrow placeholder="Resumen de la hospitalización..."></ion-textarea>
     </ion-item>

@@ -16,6 +16,7 @@ export class AltasPage implements OnInit {
 
   form = {
     epicrisis: '',
+    diagnosticoEgreso: '',
     tipoAlta: 'alta_medica' as string,
     condicionEgreso: 'mejorado' as string,
     indicaciones: ''
@@ -65,7 +66,7 @@ export class AltasPage implements OnInit {
   volver(): void {
     this.seleccionada = null;
     this.procesada = false;
-    this.form = { epicrisis: '', tipoAlta: 'alta_medica', condicionEgreso: 'mejorado', indicaciones: '' };
+    this.form = { epicrisis: '', diagnosticoEgreso: '', tipoAlta: 'alta_medica', condicionEgreso: 'mejorado', indicaciones: '' };
     this.internacionService.listarSolicitudesAlta().subscribe(lista => this.solicitudes = lista);
   }
 }

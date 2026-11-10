@@ -24,23 +24,48 @@ export class PedidosEnfermeriaPage implements OnInit {
   subtotal(item: any): number { return Number(item.cantidadPedido || 0) * Number(item.valorUnitario || 0); }
   totalFormulario(): number { return (this.form.detalles || []).reduce((s: number, item: any) => s + this.subtotal(item), 0); }
   totalPedido(pedido: any): number { return Number(pedido.totalBs || 0); }
-  get formularioValido(): boolean {
-    const rows = (this.form.detalles || []).filter((x: ArticuloPedido) => x.articulo.trim());
-    return !!this.form.departamento.trim() && !!this.form.solicitante.trim() && rows.length > 0 && rows.every((x: ArticuloPedido) => !!x.unidad.trim() && Number(x.cantidadPedido) > 0 && Number(x.cantidadEntregada || 0) <= Number(x.cantidadPedido));
+  private txt(v: unknown): string { return String(v ?? '').trim(); }
+  /** Devuelve qué falta en el formulario (o null si está completo). */
+  private errorFormulario(): string | null {
+    if (!this.txt(this.form.departamento)) return 'Falta el servicio o departamento (paso 1)';
+    if (!this.txt(this.form.solicitante)) return 'Falta el nombre de quien solicita (paso 1)';
+    if (!this.txt(this.form.fecha)) return 'Falta la fecha del pedido (paso 1)';
+    const filas = (this.form.detalles || []).filter((x: ArticuloPedido) => this.txt(x.articulo));
+    if (!filas.length) return 'Escribe el nombre de al menos un artículo (paso 2)';
+    for (const [i, x] of filas.entries()) {
+      const n = i + 1;
+      if (!this.txt(x.unidad)) return `Artículo ${n}: falta la unidad o pieza (caja, unidad, paquete…)`;
+      if (!(Number(x.cantidadPedido) > 0)) return `Artículo ${n}: la cantidad solicitada debe ser mayor que cero`;
+      if (Number(x.cantidadEntregada || 0) > Number(x.cantidadPedido)) return `Artículo ${n}: la cantidad entregada no puede superar a la solicitada`;
+      if (Number(x.valorUnitario || 0) < 0) return `Artículo ${n}: el valor unitario no puede ser negativo`;
+    }
+    return null;
   }
   guardar(): void {
     if (this.guardando) return;
-    if (!this.form.departamento.trim() || !this.form.solicitante.trim()) { this.toast.advertencia('Completa el departamento y el nombre del solicitante'); return; }
+    const falta = this.errorFormulario();
+    if (falta) { this.toast.advertencia(falta); return; }
     const detalles = this.form.detalles.filter((x: ArticuloPedido) => x.articulo.trim());
-    if (!detalles.length || detalles.some((x: ArticuloPedido) => !x.unidad.trim() || Number(x.cantidadPedido) <= 0 || Number(x.cantidadEntregada || 0) > Number(x.cantidadPedido) || Number(x.valorUnitario || 0) < 0)) {
-      this.toast.advertencia('Revisa los artículos: cada uno necesita nombre, unidad y una cantidad solicitada mayor que cero.');
-      return;
-    }
-    const payload = { ...this.form, detalles: detalles.map((x: ArticuloPedido) => ({ ...x, cantidadPedido: Number(x.cantidadPedido), cantidadEntregada: Number(x.cantidadEntregada || 0), valorUnitario: Number(x.valorUnitario || 0) })) };
+    const payload = {
+      departamento: this.txt(this.form.departamento), fecha: this.form.fecha, solicitante: this.txt(this.form.solicitante),
+      detalles: detalles.map((x: ArticuloPedido) => ({ articulo: this.txt(x.articulo), unidad: this.txt(x.unidad), codigo: this.txt(x.codigo), cantidadPedido: Number(x.cantidadPedido), cantidadEntregada: Number(x.cantidadEntregada || 0), valorUnitario: Number(x.valorUnitario || 0) }))
+    };
     this.guardando = true;
     this.api.crearPedido(payload).subscribe({
-      next: pedido => { this.guardando = false; this.toast.exito('Pedido guardado. Ya puedes imprimirlo desde aquí o desde el historial.'); this.formularioAbierto = false; this.form = this.nuevoFormulario(); this.pedidoRecienGuardado = pedido; this.cargar(); },
-      error: e => { this.guardando = false; this.toast.error(e?.error?.error?.message || 'No se pudo guardar el pedido'); }
+      next: pedido => {
+        this.guardando = false;
+        this.toast.exito('Pedido guardado. Ya puedes imprimirlo desde aquí o desde el historial.');
+        this.formularioAbierto = false;
+        this.form = this.nuevoFormulario();
+        this.pedidoRecienGuardado = pedido;
+        this.pedidos = [pedido, ...this.pedidos.filter(p => p.id !== pedido.id)]; // aparece en la tabla de inmediato
+        this.cargar();
+      },
+      error: e => {
+        this.guardando = false;
+        const mensaje = e?.status === 403 ? 'Tu usuario no tiene permiso para registrar pedidos. Pide al administrador que revise tu rol.' : (e?.error?.error?.message || 'No se pudo guardar el pedido. Revisa tu conexión e inténtalo de nuevo.');
+        this.toast.error(mensaje);
+      }
     });
   }
   imprimir(pedido: any): void {

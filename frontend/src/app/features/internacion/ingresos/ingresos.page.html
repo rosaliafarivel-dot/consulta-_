@@ -50,13 +50,43 @@
   </div>
 
   <ion-list lines="full">
-    <ion-item>
-      <ion-label position="stacked">Nombre completo <ion-text color="danger">*</ion-text></ion-label>
-      <ion-input [(ngModel)]="form.nombre" placeholder="Ej: Apellido Paterno Apellido Materno, Nombre" clearInput></ion-input>
+    <ion-item lines="none" *ngIf="!titularSeleccionado" class="search-item">
+      <ion-label position="stacked">Buscar asegurado titular <ion-text color="danger">*</ion-text></ion-label>
+      <ion-searchbar [(ngModel)]="busquedaTitular" (ionInput)="buscarTitulares()" [debounce]="300" placeholder="Nombre, CI o matrícula"></ion-searchbar>
+    </ion-item>
+    <ion-note class="selector-note" *ngIf="buscandoTitulares">Buscando en el padrón…</ion-note>
+    <ion-list class="selector-results" *ngIf="titulares.length">
+      <ion-item button detail="false" *ngFor="let t of titulares" (click)="seleccionarTitular(t)">
+        <ion-label><h2>{{t.nombreCompleto}}</h2><p>CI: {{t.numeroDocumento || 'Sin CI'}} · Matrícula: {{t.matricula || 'Sin matrícula'}}</p></ion-label>
+      </ion-item>
+    </ion-list>
+    <ion-item *ngIf="titularSeleccionado">
+      <ion-label><h2>{{form.beneficiario ? 'Titular asegurado' : 'Titular y paciente'}}</h2><p>{{titularSeleccionado.nombreCompleto}} · CI {{titularSeleccionado.numeroDocumento || 'Sin CI'}}</p></ion-label>
+      <ion-button slot="end" fill="clear" size="small" (click)="cambiarTitular()">Cambiar</ion-button>
+    </ion-item>
+    <ion-item *ngIf="titularSeleccionado && form.beneficiario">
+      <ion-label position="stacked">Beneficiario del titular</ion-label>
+      <ion-select placeholder="El titular es el paciente" interface="action-sheet" [value]="form.beneficiario" [disabled]="cargandoBeneficiarios" (ionChange)="seleccionarBeneficiario($event.detail.value)">
+        <ion-select-option value="">El titular es el paciente</ion-select-option>
+        <ion-select-option *ngFor="let b of beneficiarios" [value]="b.nombreCompleto">{{b.nombreCompleto}} · {{b.parentesco || 'Beneficiario'}}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-note class="selector-note" *ngIf="cargandoBeneficiarios">Cargando beneficiarios registrados…</ion-note>
+    <ion-note class="selector-note" *ngIf="titularSeleccionado && !cargandoBeneficiarios && !beneficiarios.length">Este titular no tiene beneficiarios registrados.</ion-note>
+    <ion-item *ngIf="titularSeleccionado">
+      <ion-label><h2>Paciente</h2><p>{{form.nombre}} · CI {{form.ci || 'Sin CI'}} · {{form.edad ?? '—'}} años</p></ion-label>
     </ion-item>
     <ion-item>
-      <ion-label position="stacked">CI del Paciente <ion-text color="danger">*</ion-text></ion-label>
-      <ion-input [(ngModel)]="form.ci" placeholder="Ej: 4512378 LP" clearInput></ion-input>
+      <ion-label position="stacked">Distrito</ion-label>
+      <ion-input [(ngModel)]="form.distrito"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Fecha de ingreso <ion-text color="danger">*</ion-text></ion-label>
+      <ion-input type="date" [(ngModel)]="form.fechaIngreso"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Hora de ingreso <ion-text color="danger">*</ion-text></ion-label>
+      <ion-input type="time" [(ngModel)]="form.horaIngreso"></ion-input>
     </ion-item>
     <ion-item>
       <ion-label position="stacked">Edad</ion-label>
@@ -84,12 +114,12 @@
     </ion-item>
     <ion-item>
       <ion-label position="stacked">Observaciones</ion-label>
-      <ion-textarea [(ngModel)]="form.observaciones" rows="3" autoGrow></ion-textarea>
+      <ion-textarea [(ngModel)]="form.observacionesCuaderno" rows="3" autoGrow></ion-textarea>
     </ion-item>
   </ion-list>
 
   <div class="botones-accion">
-    <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.nombre||!form.ci||!form.camaId">
+    <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!titularSeleccionado||!form.nombre||!form.fechaIngreso||!form.horaIngreso||!form.camaId">
       <ion-icon name="save-outline" slot="start"></ion-icon>Registrar Ingreso
     </ion-button>
   </div>

@@ -26,12 +26,13 @@
 .summary strong { margin-left:4px; }
 .table-scroll { width:100%; overflow-x:auto; }
 .production-table { width:100%; border-collapse:collapse; }
-.production-table th,.production-table td { border:1px solid #666; padding:8px; text-align:center; vertical-align:middle; font-size:12px; }
+.production-table th,.production-table td { border:1px solid #666; padding:8px 5px; text-align:center; vertical-align:middle; font-size:11px; }
 .production-table th { background:var(--ion-color-step-100); font-weight:700; }
 .production-table th:first-child,.production-table td:first-child { min-width:175px; text-align:left; }
-.production-table th:last-child,.production-table td:last-child { min-width:280px; text-align:left; }
+.production-table th:nth-child(n+5),.production-table td:nth-child(n+5) { min-width:62px; max-width:100px; overflow-wrap:anywhere; }
 .production-table tfoot th { background:#eee; color:#222; }
 .production-table .no-data { color:#777; }
+.production-table .empty-report { text-align:center; color:var(--ion-color-medium); padding:18px; }
 .signature-row { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin:48px auto 0; max-width:900px; text-align:center; font-size:11px; }
 .signature-row span { display:block; height:28px; margin-bottom:6px; border-bottom:1px dotted #333; }
 .loading { display:flex; align-items:center; justify-content:center; gap:10px; padding:30px; color:var(--ion-color-medium); }
@@ -43,7 +44,8 @@
   .no-print,.screen-heading,.entry-card,.loading { display:none!important; }
   .report { max-width:none; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; background:#fff; }
   .report-title { grid-template-columns:1fr 2fr 1fr; }
-  .production-table th,.production-table td { padding:5px; font-size:9px; }
+  .production-table th,.production-table td { min-width:0!important; max-width:none; padding:3px 2px; font-size:7px; overflow-wrap:anywhere; }
+  .production-table th:first-child,.production-table td:first-child { min-width:90px!important; }
   .production-table th { background:#eee!important; print-color-adjust:exact; }
   .signature-row { margin-top:30px; }
 }

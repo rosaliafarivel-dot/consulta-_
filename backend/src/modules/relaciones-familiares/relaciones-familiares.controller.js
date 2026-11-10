@@ -15,6 +15,10 @@ const cambiarEstado = asyncHandler(async (req, res) => {
   res.json({ data: await service.cambiarEstado(req.params.id, req.body || {}, req) });
 });
 
+const acreditar = asyncHandler(async (req, res) => {
+  res.json({ data: await service.acreditar(req.params.id, req.body || {}, req) });
+});
+
 const terminar = asyncHandler(async (req, res) => {
   res.json({ data: await service.terminar(req.params.id, req.body || {}, req) });
 });
@@ -23,4 +27,4 @@ const auditoriaDe = asyncHandler(async (req, res) => {
   res.json({ data: await auditoria.historial({ entidad: 'relacion_familiar', entidadId: req.params.id }) });
 });
 
-module.exports = { listar, crear, cambiarEstado, terminar, auditoriaDe };
+module.exports = { listar, crear, cambiarEstado, acreditar, terminar, auditoriaDe };

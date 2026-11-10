@@ -26,6 +26,7 @@ export class GestionTurnosPage implements OnInit {
   patrones = [{ v: 'grupo', t: 'Por grupo (24 h, ciclo de grupos)' }, { v: 'lun_vie', t: 'Lunes a viernes' }, { v: 'interdiario', t: 'Días alternados' }, { v: 'diario', t: 'Todos los días' }];
   catalogos: any = { servicios: [], grupos: [], tiposTurno: [] };
   cargando = false;
+  cargandoPuestos = false;
 
   // Personal y puestos
   vista: 'personal' | 'puestos' = 'personal';
@@ -87,10 +88,28 @@ export class GestionTurnosPage implements OnInit {
   get titulo(): string { return TITULOS[this.seccion]?.titulo || 'Turnos'; }
   get ayuda(): string { return TITULOS[this.seccion]?.ayuda || ''; }
   get anioMes(): { anio: number; mes: number } { const [a, m] = this.mesSel.split('-').map(Number); return { anio: a, mes: m }; }
+  get puestosDelMes(): any[] {
+    const [anio, mes] = this.mesSel.split('-').map(Number);
+    const fin = `${anio}-${String(mes).padStart(2, '0')}-${String(new Date(anio, mes, 0).getDate()).padStart(2, '0')}`;
+    return this.puestos.filter(p => !p.desde || String(p.desde).slice(0, 10) <= fin);
+  }
   nombreMes(valor: string): string { const [a, m] = valor.split('-').map(Number); return `${MESES[m - 1]} ${a}`; }
   get rolEditable(): boolean { return !!this.rol && this.rol.estado !== 'firmado'; }
   etiquetaPuesto(p: any): string { return `${p.servicio}${p.grupo ? ' · Grupo ' + p.grupo : ''} · ${p.categoria} · ${p.personal || 'FALTANTE'}`; }
   get personalActivo(): any[] { return this.personal.filter(p => p.estado === 'activo'); }
+  get personaRotacion(): any | undefined { return this.personalActivo.find(p => String(p.id) === String(this.rotForm.personalId)); }
+  get puestosDestinoRotacion(): any[] {
+    const categoria = this.personaRotacion?.categoria;
+    return categoria ? this.puestos.filter(p => p.categoria === categoria) : this.puestos;
+  }
+  cambiarPersonaRotacion(id: string): void {
+    this.rotForm.personalId = id;
+    if (!this.puestosDestinoRotacion.some(p => String(p.id) === String(this.rotForm.puestoDestinoId))) this.rotForm.puestoDestinoId = '';
+  }
+  get nombreGrupoFiltro(): string {
+    const grupo = this.catalogos.grupos.find((g: any) => Number(g.id) === Number(this.filtroGrupoPuesto));
+    return grupo ? grupo.nombre || `Grupo ${grupo.codigo}` : 'el grupo seleccionado';
+  }
 
   cargarSeccion(): void {
     if (this.seccion === 'personal') { this.cargarPersonal(); this.cargarPuestos(); }
@@ -106,7 +125,17 @@ export class GestionTurnosPage implements OnInit {
     this.cargando = true;
     this.api.personal({ q: this.filtroTexto, estado: this.filtroEstado }).subscribe({ next: r => { this.personal = r; this.cargando = false; }, error: e => { this.cargando = false; this.error(e, 'No se pudo cargar el personal'); } });
   }
-  cargarPuestos(): void { this.api.puestos({ grupoId: this.filtroGrupoPuesto }).subscribe({ next: r => { this.puestos = r; }, error: e => this.error(e, 'No se pudieron cargar los puestos') }); }
+  cargarPuestos(): void {
+    this.cargandoPuestos = true;
+    this.api.puestos({ grupoId: this.filtroGrupoPuesto }).subscribe({
+      next: r => { this.puestos = r; this.cargandoPuestos = false; },
+      error: e => { this.cargandoPuestos = false; this.error(e, 'No se pudieron cargar los puestos'); }
+    });
+  }
+  cambiarFiltroGrupo(grupoId: number | ''): void {
+    this.filtroGrupoPuesto = grupoId === '' ? '' : Number(grupoId);
+    this.cargarPuestos();
+  }
   nuevoPersonal(): void { this.formPersonal = { ci: '', nombre: '', apellidoPaterno: '', apellidoMaterno: '', categoria: 'Lic.', vinculo: '', noSabados: false, registroProfesional: '', telefono: '', fechaIngreso: this.fechaLocal(0) }; }
   editarPersonal(p: any): void { this.formPersonal = { ...p }; }
   guardarPersonal(): void {
@@ -145,14 +174,32 @@ export class GestionTurnosPage implements OnInit {
   guardarRotacion(): void {
     const f = this.rotForm;
     if (!f.personalId || !f.puestoDestinoId) { this.toast.advertencia('Elige a la persona y el puesto de destino'); return; }
+    const destino = this.puestos.find(p => String(p.id) === String(f.puestoDestinoId));
+    if (this.personaRotacion && destino && this.personaRotacion.categoria !== destino.categoria) {
+      this.toast.advertencia('El puesto de destino debe ser de la misma categoría que la persona');
+      return;
+    }
     this.api.rotar(f).subscribe({ next: () => { this.toast.exito('Rotación registrada'); this.rotForm = this.nuevaRot(); this.cargarRotaciones(); this.cargarPuestos(); this.cargarPersonal(); }, error: e => this.error(e, 'No se pudo registrar la rotación') });
   }
 
   // ---------- permutas ----------
   cargarPermutas(): void { this.api.permutas({}).subscribe({ next: r => { this.permutas = r; }, error: e => this.error(e, 'No se pudieron cargar las permutas') }); }
+  get personalParaPermutaB(): any[] {
+    const a = this.personalActivo.find(x => String(x.id) === String(this.permForm.personalAId));
+    return a ? this.personalActivo.filter(x => x.id !== a.id && x.categoria === a.categoria) : [];
+  }
+  get permutaListaValida(): boolean {
+    const a = this.personalActivo.find(x => String(x.id) === String(this.permForm.personalAId));
+    const b = this.personalActivo.find(x => String(x.id) === String(this.permForm.personalBId));
+    return !!a && !!b && a.id !== b.id && a.categoria === b.categoria && !!this.permForm.fechaA && !!this.permForm.fechaB;
+  }
+  cambiarPersonaPermutaA(id: string): void {
+    this.permForm.personalAId = id;
+    if (!this.personalParaPermutaB.some(x => String(x.id) === String(this.permForm.personalBId))) this.permForm.personalBId = '';
+  }
   solicitarPermuta(): void {
     const f = this.permForm;
-    if (!f.personalAId || !f.personalBId || !f.fechaA || !f.fechaB) { this.toast.advertencia('Elige las dos personas y la fecha del turno de cada una'); return; }
+    if (!this.permutaListaValida) { this.toast.advertencia('Elige dos personas distintas de la misma categoría y la fecha del turno de cada una'); return; }
     this.api.solicitarPermuta(f).subscribe({ next: () => { this.toast.exito('Permuta solicitada'); this.permForm = { personalAId: '', fechaA: '', personalBId: '', fechaB: '', motivo: '' }; this.cargarPermutas(); }, error: e => this.error(e, 'No se pudo solicitar la permuta') });
   }
   resolverPermuta(p: any, decision: 'aprobar' | 'rechazar', forzar = false): void {
@@ -231,11 +278,17 @@ export class GestionTurnosPage implements OnInit {
     this.filasRol = [...mapa.values()].sort((a, b) => (a.grupo || 'Z').localeCompare(b.grupo || 'Z') || a.servicio.localeCompare(b.servicio) || a.personal.localeCompare(b.personal));
   }
   generar(regenerar = false): void {
+    if (this.cargandoPuestos) { this.toast.advertencia('Espera a que termine de comprobar los puestos'); return; }
+    if (!this.puestosDelMes.length) { this.toast.advertencia(`No hay puestos de enfermería vigentes para ${this.nombreMes(this.mesSel)}. Configúralos primero.`); return; }
     const { anio, mes } = this.anioMes;
     if (regenerar && !window.confirm('Se reemplazará el borrador actual y se perderán los cambios manuales. ¿Continuar?')) return;
     this.api.generarRol({ anio, mes, regenerar }).subscribe({
       next: r => { this.toast.exito(`Rol generado con ${r.turnos} turnos`); this.cargarRol(); },
-      error: e => { if (e?.error?.error?.code === 'rol_existente') { this.generar(true); } else { this.error(e, 'No se pudo generar el rol'); } }
+      error: e => {
+        if (e?.error?.error?.code === 'rol_existente') this.generar(true);
+        else if (e?.error?.error?.code === 'sin_puestos') this.toast.advertencia('No hay puestos de enfermería vigentes. Configúralos en Personal de enfermería y vuelve aquí.');
+        else this.error(e, 'No se pudo generar el rol');
+      }
     });
   }
   cambiarEstado(estado: string): void {

@@ -1,0 +1,70 @@
+<div class="turnos-page">
+  <header class="screen-heading no-print">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>Cuaderno de internación</h1><p>Registro de ingreso y egreso de pacientes de todos los servicios de internación.</p></div>
+    <ion-spinner *ngIf="cargando" name="crescent"></ion-spinner>
+  </header>
+
+  <section class="card no-print">
+    <div class="resumen">
+      <div><strong>{{ totalInternados }}</strong><span>internados ahora</span></div>
+      <div *ngFor="let s of resumen.servicios" [hidden]="!s.internados && !s.ingresosDia && !s.egresosDia"><strong>{{ s.internados }}</strong><span>{{ s.servicio }}<ng-container *ngIf="s.ingresosDia || s.egresosDia"> · hoy +{{ s.ingresosDia }} / −{{ s.egresosDia }}</ng-container></span></div>
+    </div>
+    <div class="toolbar">
+      <label class="inline">Estado<select [(ngModel)]="filtro.estado" (change)="cargar()"><option value="internado">Internados</option><option value="egresado">Egresados</option><option value="">Todos</option></select></label>
+      <label class="inline">Servicio<select [(ngModel)]="filtro.servicioId" (change)="cargar()"><option value="">Todos</option><option *ngFor="let s of servicios" [value]="s.id">{{ s.nombre }}</option></select></label>
+      <label class="inline">Ingreso desde<input type="date" [(ngModel)]="filtro.desde" (change)="cargar()" /></label>
+      <label class="inline">hasta<input type="date" [(ngModel)]="filtro.hasta" (change)="cargar()" /></label>
+      <label class="inline">Buscar<input type="search" placeholder="Nombre o matrícula" [(ngModel)]="filtro.q" (keyup.enter)="cargar()" /></label>
+      <span class="spacer"></span>
+      <ion-button size="small" fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir</ion-button>
+      <ion-button size="small" fill="outline" (click)="csv()"><ion-icon name="download-outline" slot="start"></ion-icon>Excel (CSV)</ion-button>
+      <ion-button size="small" (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo ingreso</ion-button>
+    </div>
+
+    <div class="form-panel" *ngIf="form">
+      <h3>{{ form.id ? 'Editar registro' : 'Nuevo ingreso' }}</h3>
+      <div class="grid">
+        <label>Servicio *<select [(ngModel)]="form.servicioId"><option value="">Elegir…</option><option *ngFor="let s of servicios" [value]="s.id">{{ s.nombre }}</option></select></label>
+        <label>Pieza / cama *<input [(ngModel)]="form.pieza" placeholder="Ej.: 4-B" /></label>
+        <label class="ancho">Asegurado *<input [(ngModel)]="form.asegurado" /></label>
+        <label class="ancho">Beneficiario<input [(ngModel)]="form.beneficiario" /></label>
+        <label>Matrícula<input [(ngModel)]="form.matricula" /></label>
+        <label>Edad<input type="number" min="0" max="130" [(ngModel)]="form.edad" /></label>
+        <label>Teléfono<input [(ngModel)]="form.telefono" /></label>
+        <label>Fecha y hora de ingreso *<input type="datetime-local" [(ngModel)]="form.fechaIngreso" /></label>
+        <label class="ancho">Diagnóstico de ingreso *<input [(ngModel)]="form.diagnosticoIngreso" /></label>
+        <label>Distrito<input [(ngModel)]="form.distrito" /></label>
+        <label>Médico tratante<input [(ngModel)]="form.medicoTratante" /></label>
+      </div>
+      <div class="acciones"><ion-button size="small" (click)="guardar()"><ion-icon name="save-outline" slot="start"></ion-icon>Guardar</ion-button><ion-button size="small" fill="clear" (click)="form = null">Cancelar</ion-button></div>
+    </div>
+
+    <div class="form-panel" *ngIf="egreso">
+      <h3>Registrar egreso de {{ egreso.paciente }}</h3>
+      <div class="grid">
+        <label>Tipo de egreso<select [(ngModel)]="egreso.tipoEgreso"><option *ngFor="let t of tiposEgreso | keyvalue" [value]="t.key">{{ t.value }}</option></select></label>
+        <label>Fecha y hora de egreso *<input type="datetime-local" [(ngModel)]="egreso.fechaEgreso" /></label>
+        <label class="ancho">Diagnóstico de egreso *<input [(ngModel)]="egreso.diagnosticoEgreso" /></label>
+        <label class="ancho">Observaciones<input [(ngModel)]="egreso.observaciones" placeholder="Ej.: Alta hospitalaria. HCl actual y placa" /></label>
+      </div>
+      <div class="acciones"><ion-button size="small" (click)="guardarEgreso()">Registrar egreso</ion-button><ion-button size="small" fill="clear" (click)="egreso = null">Cancelar</ion-button></div>
+    </div>
+
+    <div class="tabla-scroll" *ngIf="registros.length">
+      <table>
+        <thead><tr><th>Pieza</th><th>Servicio</th><th>Asegurado / beneficiario</th><th>Matrícula</th><th>Edad</th><th>Ingreso</th><th>Dx de ingreso</th><th>Distrito</th><th>Médico</th><th>Egreso</th><th>Dx de egreso</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let r of registros">
+            <td>{{ r.pieza }}</td><td>{{ r.servicio }}</td>
+            <td>{{ r.asegurado }}<small class="sub-linea" *ngIf="r.beneficiario">Benef.: {{ r.beneficiario }}</small></td>
+            <td>{{ r.matricula }}</td><td>{{ r.edad }}</td><td>{{ fh(r.fechaIngreso) }}</td><td>{{ r.diagnosticoIngreso }}</td><td>{{ r.distrito }}</td><td>{{ r.medicoTratante }}</td>
+            <td><span *ngIf="r.fechaEgreso">{{ fh(r.fechaEgreso) }}<small class="sub-linea">{{ tiposEgreso[r.tipoEgreso] }}</small></span><span class="chip aviso" *ngIf="!r.fechaEgreso">internado</span></td>
+            <td>{{ r.diagnosticoEgreso }}<small class="sub-linea" *ngIf="r.observaciones">{{ r.observaciones }}</small></td>
+            <td class="fila-acciones"><ion-button size="small" fill="clear" (click)="editar(r)">Editar</ion-button><ion-button size="small" fill="clear" *ngIf="r.estado === 'internado'" (click)="abrirEgreso(r)">Egreso</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="vacio" *ngIf="!registros.length && !cargando">No hay registros con estos filtros.</p>
+  </section>
+</div>

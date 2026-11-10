@@ -1,17 +1,25 @@
 const prisma = require('../../config/prisma-client');
 
-async function listarModulos({ rolId } = {}) {
-  const where = rolId
-    ? { activo: true, moduloRoles: { some: { rolId: Number(rolId) } } }
-    : { activo: true };
-
+async function listarModulos({ rolId, usuarioId } = {}) {
   const modulos = await prisma.modulo.findMany({
-    where,
+    where: { activo: true },
     orderBy: { orden: 'asc' },
     include: { moduloRoles: true },
   });
 
-  return modulos.map(mapModulo);
+  // Sin rolId se usa desde la matriz administrativa y se conserva el catálogo completo.
+  if (rolId === undefined || rolId === null || rolId === '') return modulos.map(mapModulo);
+  const excepciones = usuarioId
+    ? await prisma.usuarioModulo.findMany({ where: { usuarioId: Number(usuarioId) }, select: { moduloId: true, permitido: true } })
+    : [];
+  const porModulo = new Map(excepciones.map((e) => [e.moduloId, e.permitido]));
+  return modulos
+    .filter((m) => {
+      const permisoRol = m.moduloRoles.some((r) => r.rolId === Number(rolId));
+      const permisoPersonal = porModulo.get(m.id);
+      return permisoPersonal === undefined ? permisoRol : permisoPersonal;
+    })
+    .map(mapModulo);
 }
 
 /**

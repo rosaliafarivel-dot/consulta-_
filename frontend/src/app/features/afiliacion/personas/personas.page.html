@@ -177,7 +177,7 @@
               <span class="dato-documento">{{ a.fechaFin ? (a.fechaFin | date:'dd/MM/yyyy') : 'hoy' }}</span>
             </div>
             <div class="tramo-detalle">
-              {{ a.condicion | titlecase }}<span *ngIf="a.condicionDetalle"> ({{ a.condicionDetalle }})</span><span *ngIf="a.cargo">, {{ a.cargo }}</span>
+              {{ etiquetaCondicion[a.condicion] || (a.condicion | titlecase) }}<span *ngIf="a.condicionDetalle"> ({{ a.condicionDetalle }})</span><span *ngIf="a.cargo">, {{ a.cargo }}</span>
               <span *ngIf="a.numeroPatronal"> · patronal {{ a.numeroPatronal }}</span>
               <span *ngIf="a.totalGanado != null"> · Bs {{ a.totalGanado | number:'1.2-2' }}</span>
             </div>
@@ -398,7 +398,7 @@
         </app-form-field>
 
         <app-form-field label="Entidad empleadora"
-                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : 'Obligatoria para TRABAJADOR'">
+                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : 'Obligatoria para Titular'">
           <ion-select [(ngModel)]="formAfiliacion['empleadorId']" interface="popover"
                       placeholder="Seleccione" [disabled]="afiliacionBloqueada">
             <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>

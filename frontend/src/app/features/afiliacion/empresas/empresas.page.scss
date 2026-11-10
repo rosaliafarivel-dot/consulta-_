@@ -21,6 +21,16 @@
   }
 }
 
+.estado-temporal {
+  background: rgba(255, 152, 0, 0.14);
+  color: #E65100;
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(255, 152, 0, 0.22);
+    color: #FFCC80;
+  }
+}
+
 .estado-inactivo {
   background: rgba(158, 158, 158, 0.15);
   color: var(--ion-color-medium);

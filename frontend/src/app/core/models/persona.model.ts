@@ -175,6 +175,7 @@ export interface Empresa {
   mpr_telefono: string;
   mpr_sector: string;
   mpr_fecha_afiliacion: string;
+  /** alta | baja | baja_temporal */
   mpr_estado: string;
   /** Resolución de la ASUSS que autoriza a la empresa. Opcional. */
   mpr_nro_resolucion_asuss?: string | null;
@@ -184,6 +185,13 @@ export interface Empresa {
   /** Sólo en personas jurídicas; null si el empleador es INDEPENDIENTE.
    *  Ver `core/utils/empresa.util.ts`. */
   mpr_representante_legal?: string | null;
+  /** Contacto del representante legal; null si el empleador es INDEPENDIENTE. */
+  mpr_telefono_representante?: string | null;
+  mpr_correo_representante?: string | null;
+  /** Fecha de constitución de la empresa (AAAA-MM-DD). Opcional. */
+  mpr_fecha_constitucion?: string | null;
+  /** Nro. de matrícula SEPREC (Registro de Comercio). Opcional. */
+  mpr_seprec?: string | null;
 }
 
 /** Un renglón de la planilla: un tipo de asegurado con sus cantidades y montos. */

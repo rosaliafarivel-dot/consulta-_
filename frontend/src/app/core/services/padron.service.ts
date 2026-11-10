@@ -66,6 +66,17 @@ export class PadronService {
     );
   }
 
+  /** Busca por el tipo real del documento, por ejemplo CERT_NAC para recién nacidos. */
+  buscarPorDocumentoTipo(
+    numeroDocumento: string,
+    tipoDocumento: string,
+    complemento?: string
+  ): Observable<Paciente | undefined> {
+    return this.verificarDerechos(numeroDocumento, tipoDocumento, complemento).pipe(
+      map(r => r.paciente ?? undefined)
+    );
+  }
+
   /** Reemplaza a `validarDerechos`: ahora el cálculo lo hace el servidor. */
   verificarDerechos(numeroDocumento: string, tipoDocumento = 'CI', complemento?: string): Observable<ResultadoDerechos> {
     let params = new HttpParams().set('numeroDocumento', numeroDocumento).set('tipoDocumento', tipoDocumento);
@@ -159,6 +170,12 @@ export class PadronService {
 
   cambiarEstadoRelacion(id: number, datos: Record<string, unknown>): Observable<RelacionFamiliar> {
     return this.http.patch<{ data: RelacionFamiliar }>(`${this.base}/relaciones-familiares/${id}/estado`, datos).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  acreditarRelacion(id: number, datos: Record<string, unknown>): Observable<RelacionFamiliar> {
+    return this.http.post<{ data: RelacionFamiliar }>(`${this.base}/relaciones-familiares/${id}/acreditar`, datos).pipe(
       map(({ data }) => data)
     );
   }

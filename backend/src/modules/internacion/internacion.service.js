@@ -3,6 +3,10 @@ const ApiError = require('../../utils/api-error');
 const { porCi } = require('../../utils/filtro-ci');
 const hl7Service = require('../hl7/hl7.service');
 
+// Registros importados o creados por flujos anteriores usan estos estados
+// mientras el paciente todavía ocupa una cama.
+const ESTADOS_INTERNACION_ACTIVA = ['activa', 'internado', 'pendiente_alta'];
+
 async function listarCamas() {
   const registros = await prisma.cama.findMany({ orderBy: { id: 'asc' } });
   return registros.map(mapCama);
@@ -16,7 +20,23 @@ async function listarPacientes(filtro = {}) {
   return registros.map(mapPaciente);
 }
 
-async function crearDesdeEmergencia({ nombre, ci, medico, diagnostico, camaId, observacionId, triajeId }) {
+async function actualizarDatosCuaderno(id, cambios = {}) {
+  const pacienteId = Number(id);
+  const actual = await prisma.pacienteInternado.findUnique({ where: { id: pacienteId } });
+  if (!actual) throw new ApiError(404, 'paciente_no_encontrado', 'El paciente internado no existe');
+  const data = {};
+  for (const campo of ['asegurado', 'beneficiario', 'distrito', 'observacionesCuaderno', 'diagnosticoEgreso']) {
+    if (cambios[campo] !== undefined) data[campo] = String(cambios[campo] ?? '').trim() || null;
+  }
+  if (cambios.horaIngreso !== undefined) {
+    const hora = String(cambios.horaIngreso ?? '').trim();
+    if (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new ApiError(400, 'datos_invalidos', 'La hora de ingreso debe tener formato HH:mm');
+    data.horaIngreso = hora;
+  }
+  return mapPaciente(await prisma.pacienteInternado.update({ where: { id: pacienteId }, data }));
+}
+
+async function crearDesdeEmergencia({ nombre, ci, asegurado, beneficiario, distrito, horaIngreso, observacionesCuaderno, medico, diagnostico, camaId, observacionId, triajeId }) {
   const cama = await prisma.cama.findUnique({ where: { id: Number(camaId) } });
   if (!cama) {
     throw new ApiError(404, 'cama_no_encontrada', 'La cama no existe');
@@ -38,12 +58,17 @@ async function crearDesdeEmergencia({ nombre, ci, medico, diagnostico, camaId, o
       data: {
         nombre,
         ci,
+        asegurado: asegurado || null,
+        beneficiario: beneficiario || null,
+        distrito: distrito || null,
         edad: 0,
         cama: cama.numero,
         servicio: cama.servicio,
         medico,
         diagnostico,
         fechaIngreso: new Date(),
+        horaIngreso: horaIngreso || new Date().toTimeString().slice(0, 5),
+        observacionesCuaderno: observacionesCuaderno || null,
         diasInternado: 0,
         estado: 'activa',
         camaId: cama.id,
@@ -73,7 +98,11 @@ async function crearDesdeEmergencia({ nombre, ci, medico, diagnostico, camaId, o
  * abre el registro de PacienteInternado. Antes esta pantalla ("Nuevo Ingreso" en
  * /internacion/ingresos) solo fingía guardar en memoria.
  */
-async function crearIngresoDirecto({ nombre, ci, edad, camaId, medico, diagnostico }) {
+async function crearIngresoDirecto({ nombre, ci, asegurado, beneficiario, distrito, fechaIngreso, horaIngreso, observacionesCuaderno, edad, camaId, medico, diagnostico }) {
+  const fecha = fechaIngreso ? new Date(`${fechaIngreso}T00:00:00.000Z`) : new Date();
+  if (Number.isNaN(fecha.getTime())) throw new ApiError(400, 'datos_invalidos', 'La fecha de ingreso no es válida');
+  const hora = String(horaIngreso ?? new Date().toTimeString().slice(0, 5)).trim();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) throw new ApiError(400, 'datos_invalidos', 'La hora de ingreso debe tener formato HH:mm');
   const cama = await prisma.cama.findUnique({ where: { id: Number(camaId) } });
   if (!cama) {
     throw new ApiError(404, 'cama_no_encontrada', 'La cama no existe');
@@ -94,12 +123,17 @@ async function crearIngresoDirecto({ nombre, ci, edad, camaId, medico, diagnosti
       data: {
         nombre,
         ci,
+        asegurado: asegurado || null,
+        beneficiario: beneficiario || null,
+        distrito: distrito || null,
         edad: Number(edad) || 0,
         cama: cama.numero,
         servicio: cama.servicio,
         medico,
         diagnostico,
-        fechaIngreso: new Date(),
+        fechaIngreso: fecha,
+        horaIngreso: hora,
+        observacionesCuaderno: observacionesCuaderno || null,
         diasInternado: 0,
         estado: 'activa',
         camaId: cama.id,
@@ -112,7 +146,7 @@ async function crearIngresoDirecto({ nombre, ci, edad, camaId, medico, diagnosti
 }
 
 /** Procesa una solicitud de alta: libera la cama y cierra el registro de internación. */
-async function procesarAlta(id, { epicrisis, tipoAlta, condicionEgreso, indicaciones }) {
+async function procesarAlta(id, { epicrisis, tipoAlta, condicionEgreso, indicaciones, diagnosticoEgreso }) {
   const solicitud = await prisma.solicitudAlta.findUnique({ where: { id: Number(id) } });
   if (!solicitud) {
     throw new ApiError(404, 'solicitud_no_encontrada', 'La solicitud de alta no existe');
@@ -121,12 +155,47 @@ async function procesarAlta(id, { epicrisis, tipoAlta, condicionEgreso, indicaci
     throw new ApiError(409, 'ya_procesada', 'La solicitud de alta ya fue procesada');
   }
 
-  const paciente = solicitud.pacienteId
-    ? await prisma.pacienteInternado.findUnique({ where: { id: solicitud.pacienteId } })
-    : await prisma.pacienteInternado.findFirst({ where: { ci: solicitud.ci, cama: solicitud.cama, estado: 'activa' } });
+  // solicitud.pacienteId apunta a `personas`, no a `pacientes_internados`;
+  // ambos IDs pertenecen a tablas distintas. Resolver siempre el ingreso activo
+  // por CI y usar la cama como respaldo para solicitudes antiguas sin CI.
+  const paciente = (solicitud.ci
+    ? await prisma.pacienteInternado.findFirst({ where: { ci: solicitud.ci, estado: { in: ESTADOS_INTERNACION_ACTIVA } } })
+    : null) || await prisma.pacienteInternado.findFirst({ where: { cama: solicitud.cama, estado: { in: ESTADOS_INTERNACION_ACTIVA } } });
+
+  if (!paciente) {
+    throw new ApiError(409, 'paciente_internado_no_encontrado',
+      `No se encontró una internación activa para ${solicitud.nombre} (CI ${solicitud.ci}, cama ${solicitud.cama}). No se procesó el alta.`);
+  }
+
+  let cama = paciente.camaId
+    ? await prisma.cama.findUnique({ where: { id: paciente.camaId }, select: { id: true, estado: true } })
+    : null;
+  if (!cama) {
+    // Hay camas con el mismo número en servicios distintos y algunos registros
+    // antiguos no guardan camaId. Priorizar número + servicio y, si se repite,
+    // elegir la única que esté ocupada. Nunca actualizar una coincidencia al azar.
+    let candidatas = await prisma.cama.findMany({
+      where: { numero: paciente.cama, servicio: paciente.servicio },
+      select: { id: true, estado: true },
+    });
+    if (candidatas.length !== 1) {
+      const ocupadas = candidatas.filter((c) => c.estado === 'ocupada');
+      if (ocupadas.length === 1) candidatas = ocupadas;
+    }
+    if (candidatas.length !== 1 && candidatas.length === 0) {
+      candidatas = await prisma.cama.findMany({
+        where: { numero: paciente.cama, estado: 'ocupada' },
+        select: { id: true, estado: true },
+      });
+    }
+    if (candidatas.length === 1) cama = candidatas[0];
+  }
+  if (!cama) {
+    throw new ApiError(409, 'cama_no_encontrada',
+      `No se encontró la cama ${paciente.cama} de ${paciente.nombre}. No se procesó el alta.`);
+  }
 
   const ahora = new Date();
-  const advertencias = [];
   const operaciones = [
     prisma.solicitudAlta.update({
       where: { id: solicitud.id },
@@ -134,36 +203,20 @@ async function procesarAlta(id, { epicrisis, tipoAlta, condicionEgreso, indicaci
     }),
   ];
 
-  if (paciente) {
-    operaciones.push(
-      prisma.pacienteInternado.update({
-        where: { id: paciente.id },
-        data: { estado: tipoAlta || 'alta_medica', fechaAlta: ahora },
-      })
-    );
-    // Preferir siempre la FK directa (camaId) para liberar la cama: la resolución
-    // secundaria por número de cama es un mejor esfuerzo, no el camino principal —
-    // así una cama nunca queda "ocupada" para siempre solo porque el número no calzó.
-    if (paciente.camaId) {
-      operaciones.push(prisma.cama.update({ where: { id: paciente.camaId }, data: { estado: 'disponible' } }));
-    } else {
-      const cama = await prisma.cama.findFirst({ where: { numero: paciente.cama } });
-      if (cama) {
-        operaciones.push(prisma.cama.update({ where: { id: cama.id }, data: { estado: 'disponible' } }));
-      } else {
-        advertencias.push(`No se pudo resolver la cama del paciente ${paciente.nombre} (cama '${paciente.cama}') para liberarla; requiere corrección manual.`);
-        // eslint-disable-next-line no-console
-        console.warn(`[internacion.procesarAlta] cama no resuelta para paciente ${paciente.id} (cama='${paciente.cama}'), la solicitud de alta se procesa igual`);
-      }
-    }
+  operaciones.push(
+    prisma.pacienteInternado.update({
+      where: { id: paciente.id },
+      data: { estado: tipoAlta || 'alta_medica', fechaAlta: ahora, diagnosticoEgreso: diagnosticoEgreso || epicrisis || null },
+    }),
+  );
+  // Conserva estados de restricción (aislamiento/mantenimiento); solo una cama
+  // que estaba ocupada pasa a disponible. Una cama ya disponible queda igual.
+  if (cama.estado === 'ocupada') {
+    operaciones.push(prisma.cama.update({ where: { id: cama.id }, data: { estado: 'disponible' } }));
   }
 
   const [solicitudActualizada] = await prisma.$transaction(operaciones);
-  const resultado = mapSolicitudAlta(solicitudActualizada);
-  if (advertencias.length) {
-    resultado.advertencias = advertencias;
-  }
-  return resultado;
+  return mapSolicitudAlta(solicitudActualizada);
 }
 
 async function listarEvoluciones(pacienteId) {
@@ -279,7 +332,7 @@ async function actualizarKardexItem(pacienteId, medicamentoIndex, cambios, usuar
 }
 
 async function listarSolicitudesAlta() {
-  const registros = await prisma.solicitudAlta.findMany({ orderBy: { id: 'asc' } });
+  const registros = await prisma.solicitudAlta.findMany({ where: { estadoAlta: 'pendiente' }, orderBy: { id: 'asc' } });
   return registros.map(mapSolicitudAlta);
 }
 
@@ -301,18 +354,24 @@ function mapPaciente(p) {
     id: p.id,
     nombre: p.nombre,
     ci: p.ci,
+    asegurado: p.asegurado ?? '',
+    beneficiario: p.beneficiario ?? '',
+    distrito: p.distrito ?? '',
     edad: p.edad,
     cama: p.cama,
     servicio: p.servicio,
     medico: p.medico,
     diagnostico: p.diagnostico,
     fechaIngreso: p.fechaIngreso.toISOString().slice(0, 10),
+    horaIngreso: p.horaIngreso ?? '',
     diasInternado: p.diasInternado,
     estado: p.estado,
     camaId: p.camaId,
     observacionId: p.observacionId,
     triajeId: p.triajeId,
     fechaAlta: p.fechaAlta ? p.fechaAlta.toISOString() : null,
+    diagnosticoEgreso: p.diagnosticoEgreso ?? '',
+    observacionesCuaderno: p.observacionesCuaderno ?? '',
   };
 }
 
@@ -374,6 +433,7 @@ function mapSolicitudAlta(s) {
 module.exports = {
   listarCamas,
   listarPacientes,
+  actualizarDatosCuaderno,
   crearDesdeEmergencia,
   crearIngresoDirecto,
   listarEvoluciones,

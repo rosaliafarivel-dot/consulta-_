@@ -10,21 +10,25 @@ const listarPacientes = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarPacientes() });
 });
 
+const actualizarDatosCuaderno = asyncHandler(async (req, res) => {
+  res.json({ data: await service.actualizarDatosCuaderno(req.params.id, req.body || {}) });
+});
+
 const crearDesdeEmergencia = asyncHandler(async (req, res) => {
-  const { nombre, ci, medico, diagnostico, camaId, observacionId, triajeId } = req.body || {};
+  const { nombre, ci, asegurado, beneficiario, distrito, horaIngreso, observacionesCuaderno, medico, diagnostico, camaId, observacionId, triajeId } = req.body || {};
   if (!nombre || !ci || !camaId) {
     throw new ApiError(400, 'datos_invalidos', 'nombre, ci y camaId son requeridos');
   }
-  const data = await service.crearDesdeEmergencia({ nombre, ci, medico: medico ?? '', diagnostico: diagnostico ?? '', camaId, observacionId, triajeId });
+  const data = await service.crearDesdeEmergencia({ nombre, ci, asegurado, beneficiario, distrito, horaIngreso, observacionesCuaderno, medico: medico ?? '', diagnostico: diagnostico ?? '', camaId, observacionId, triajeId });
   res.status(201).json({ data });
 });
 
 const crearIngresoDirecto = asyncHandler(async (req, res) => {
-  const { nombre, ci, edad, camaId, medico, diagnostico } = req.body || {};
+  const { nombre, ci, asegurado, beneficiario, distrito, fechaIngreso, horaIngreso, observacionesCuaderno, edad, camaId, medico, diagnostico } = req.body || {};
   if (!nombre || !ci || !camaId) {
     throw new ApiError(400, 'datos_invalidos', 'nombre, ci y camaId son requeridos');
   }
-  const data = await service.crearIngresoDirecto({ nombre, ci, edad, camaId, medico: medico ?? '', diagnostico: diagnostico ?? '' });
+  const data = await service.crearIngresoDirecto({ nombre, ci, asegurado, beneficiario, distrito, fechaIngreso, horaIngreso, observacionesCuaderno, edad, camaId, medico: medico ?? '', diagnostico: diagnostico ?? '' });
   res.status(201).json({ data });
 });
 
@@ -66,17 +70,18 @@ const listarSolicitudesAlta = asyncHandler(async (req, res) => {
 });
 
 const procesarAlta = asyncHandler(async (req, res) => {
-  const { epicrisis, tipoAlta, condicionEgreso, indicaciones } = req.body || {};
+  const { epicrisis, tipoAlta, condicionEgreso, indicaciones, diagnosticoEgreso } = req.body || {};
   if (!tipoAlta) {
     throw new ApiError(400, 'datos_invalidos', 'tipoAlta es requerido');
   }
-  const data = await service.procesarAlta(req.params.id, { epicrisis, tipoAlta, condicionEgreso, indicaciones });
+  const data = await service.procesarAlta(req.params.id, { epicrisis, tipoAlta, condicionEgreso, indicaciones, diagnosticoEgreso });
   res.json({ data });
 });
 
 module.exports = {
   listarCamas,
   listarPacientes,
+  actualizarDatosCuaderno,
   crearDesdeEmergencia,
   crearIngresoDirecto,
   listarEvoluciones,

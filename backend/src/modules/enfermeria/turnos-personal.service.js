@@ -150,7 +150,7 @@ async function listarPuestos({ grupoId, servicioId, soloFaltantes } = {}) {
   return rows.map((x) => ({
     id: x.id, servicioId: x.servicioId, servicio: x.servicio.nombre, grupoId: x.grupoId, grupo: x.grupo?.codigo || null,
     tipoTurnoId: x.tipoTurnoId, tipoTurno: x.tipoTurno.codigo, patron: x.patron, categoria: x.categoria,
-    fase: x.fase, personalId: x.personalId, personal: nombreCompleto(x.personal), faltante: !x.personalId,
+    fase: x.fase, desde: iso(x.desde), personalId: x.personalId, personal: nombreCompleto(x.personal), faltante: !x.personalId,
     horaIngreso: x.horaIngreso || x.tipoTurno.horaIngreso, horaSalida: x.horaSalida || x.tipoTurno.horaSalida, observacion: x.observacion
   }));
 }
@@ -186,8 +186,13 @@ async function rotar(d, usuarioId) {
     if (destino.personalId === personalId) throw new ApiError(409, 'sin_cambio', 'La persona ya ocupa ese puesto');
     const origen = await tx.puestoEnfermeria.findFirst({ where: { personalId, hasta: null } });
     const ocupante = destino.personalId;
+    if (persona.categoria !== destino.categoria) throw new ApiError(409, 'categoria_incompatible', `La persona es categoría ${persona.categoria} y el puesto de destino es ${destino.categoria}`);
     if (ocupante && !d.intercambiar) throw new ApiError(409, 'puesto_ocupado', 'El puesto ya tiene titular. Marque "intercambiar" para permutar a ambos');
     if (ocupante && !origen) throw new ApiError(409, 'sin_origen', 'Para intercambiar, la persona debe tener un puesto actual');
+    if (ocupante && origen) {
+      const titularDestino = await tx.enfermera.findUnique({ where: { id: ocupante }, select: { categoria: true } });
+      if (!titularDestino || titularDestino.categoria !== origen.categoria) throw new ApiError(409, 'categoria_incompatible', `El titular del puesto es categoría ${titularDestino?.categoria || 'desconocida'} y el puesto de origen es ${origen.categoria}`);
+    }
     const tipo = d.tipo || (origen ? 'rotacion' : 'asignacion');
     const motivo = opcional(d.motivo);
     if (origen) await tx.puestoEnfermeria.update({ where: { id: origen.id }, data: { personalId: ocupante || null } });
@@ -195,6 +200,8 @@ async function rotar(d, usuarioId) {
     await tx.rotacionEnfermeria.create({ data: { personalId, tipo, fecha: f, origenServicioId: origen?.servicioId ?? null, origenGrupoId: origen?.grupoId ?? null, destinoServicioId: destino.servicioId, destinoGrupoId: destino.grupoId, motivo, usuarioId } });
     if (ocupante && origen) {
       await tx.rotacionEnfermeria.create({ data: { personalId: ocupante, tipo: 'rotacion', fecha: f, origenServicioId: destino.servicioId, origenGrupoId: destino.grupoId, destinoServicioId: origen.servicioId, destinoGrupoId: origen.grupoId, motivo: motivo || 'Intercambio de puestos', usuarioId } });
+    } else if (ocupante) {
+      await tx.rotacionEnfermeria.create({ data: { personalId: ocupante, tipo: 'rotacion', fecha: f, origenServicioId: destino.servicioId, origenGrupoId: destino.grupoId, motivo: motivo || 'Reemplazo de responsable del puesto', usuarioId } });
     }
     return { ok: true };
   });
@@ -278,7 +285,7 @@ async function generarRol({ anio, mes, regenerar }, usuarioId) {
   const puestos = await prisma.puestoEnfermeria.findMany({
     where: { desde: { lte: r.fin }, OR: [{ hasta: null }, { hasta: { gte: r.inicio } }] }, include: { personal: true }
   });
-  if (!puestos.length) throw bad('No hay puestos definidos. Cree primero los puestos y asigne al personal', 'sin_puestos');
+  if (!puestos.length) throw bad('No hay puestos de enfermería vigentes para este mes. Configúrelos en Personal de enfermería y vuelva a generar el rol', 'sin_puestos');
   const novedades = await prisma.novedadEnfermeria.findMany({ where: { desde: { lte: r.fin }, hasta: { gte: r.inicio } } });
   const filas = [];
   for (let d = new Date(r.inicio); d <= r.fin; d = new Date(d.getTime() + DIA_MS)) {

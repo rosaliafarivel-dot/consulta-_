@@ -1652,7 +1652,11 @@
       "mns_padre_id": null,
       "mns_orden": 12,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "mns_id": 2713,
@@ -1663,7 +1667,11 @@
       "mns_padre_id": null,
       "mns_orden": 13,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "mns_id": 2714,
@@ -1674,7 +1682,11 @@
       "mns_padre_id": null,
       "mns_orden": 14,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "mns_id": 2715,
@@ -1685,7 +1697,11 @@
       "mns_padre_id": null,
       "mns_orden": 15,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "mns_id": 2716,
@@ -1696,7 +1712,11 @@
       "mns_padre_id": null,
       "mns_orden": 16,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
     },
     {
       "mns_id": 2717,
@@ -1707,7 +1727,57 @@
       "mns_padre_id": null,
       "mns_orden": 17,
       "mns_activo": true,
-      "mns_roles": [1, 2, 3]
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2718,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Cuaderno de internación",
+      "mns_icono": "book-outline",
+      "mns_ruta": "/enfermeria/cuaderno-internacion",
+      "mns_padre_id": null,
+      "mns_orden": 18,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2719,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Cuaderno de atención en Emergencia",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/enfermeria/cuaderno-emergencias",
+      "mns_padre_id": null,
+      "mns_orden": 19,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2720,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Informe diario por servicios",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/enfermeria/informe-diario",
+      "mns_padre_id": null,
+      "mns_orden": 20,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3,
+        27
+      ]
     }
   ]
 }

@@ -1,0 +1,17 @@
+.informe-scroll { overflow-x:auto; }
+table.informe { border-collapse:separate; border-spacing:0; font-size:12px; }
+table.informe th, table.informe td { padding:3px 4px; border-bottom:1px solid var(--ion-color-step-100); text-align:center; }
+table.informe th.vert { height:128px; vertical-align:bottom; padding:4px 2px; min-width:34px; }
+table.informe th.vert span { display:inline-block; writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; font-size:11px; }
+table.informe .servicio { position:sticky; left:0; z-index:1; min-width:210px; text-align:left; padding:4px 10px; background:var(--ion-card-background,#fff); border-right:1px solid var(--ion-color-step-150); }
+table.informe .grupo td { background:var(--ion-color-step-50); text-align:left; font-weight:600; font-size:11px; letter-spacing:.06em; padding:4px 10px; }
+table.informe input.num { width:44px; padding:3px 2px; text-align:center; min-height:28px; }
+table.informe tr.sucia .servicio { box-shadow:inset 3px 0 0 var(--ion-color-warning); }
+table.informe tr.pendiente .servicio small { color:#b45309; }
+table.informe tfoot td { font-weight:700; background:var(--ion-color-step-50); }
+.servicio small { display:block; color:var(--ion-color-medium); font-size:11px; }
+.servicio input.resp { width:100%; margin-top:4px; min-height:28px; font-size:12px; }
+.aviso-columnas { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; padding:10px 14px; border-radius:10px; background:rgba(237,108,2,.12); color:#8a4b00; font-size:13px; }
+.config-lista { display:grid; gap:8px; margin:10px 0; }
+.config-lista .fila { display:grid; grid-template-columns:70px 1fr auto auto; gap:10px; align-items:center; }
+.config-lista input.orden { width:60px; }

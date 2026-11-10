@@ -23,7 +23,7 @@
         <app-form-field label="Documento del titular" [required]="true">
           <ion-input type="text" [(ngModel)]="docTitular" (keyup.enter)="buscarTitular()" placeholder="Ej. 7123456"></ion-input>
         </app-form-field>
-        <ion-button size="small" fill="outline" (click)="buscarTitular()" [disabled]="buscandoTitular">
+        <ion-button class="accion-campo" size="small" fill="outline" (click)="buscarTitular()" [disabled]="buscandoTitular">
           <ion-icon slot="start" name="search-outline"></ion-icon>Buscar titular
         </ion-button>
       </div>
@@ -32,12 +32,17 @@
         Titular: <strong>{{ titular.nombreCompleto }}</strong> — {{ titular.empleador?.razonSocial || 'sin empleador' }}
       </p>
 
-      <div class="form-grid">
-        <app-form-field label="Documento del beneficiario" [required]="true"
-                        hint="La persona debe existir en el padrón">
-          <ion-input type="text" [(ngModel)]="docBeneficiario" (keyup.enter)="buscarBeneficiario()"></ion-input>
+      <div class="form-grid form-grid--beneficiario">
+        <app-form-field label="Tipo de documento" [required]="true">
+          <ion-select [(ngModel)]="tipoDocumentoBeneficiario" interface="popover">
+            <ion-select-option *ngFor="let tipo of tiposDocumento" [value]="tipo.valor">{{ tipo.etiqueta }}</ion-select-option>
+          </ion-select>
         </app-form-field>
-        <ion-button size="small" fill="outline" (click)="buscarBeneficiario()" [disabled]="buscandoBeneficiario">
+        <app-form-field label="Número de documento" [required]="true"
+                        hint="La persona debe existir en el padrón">
+          <ion-input type="text" [(ngModel)]="docBeneficiario" (keyup.enter)="buscarBeneficiario()" placeholder="Ingrese el número"></ion-input>
+        </app-form-field>
+        <ion-button class="accion-campo" size="small" fill="outline" (click)="buscarBeneficiario()" [disabled]="buscandoBeneficiario">
           <ion-icon slot="start" name="search-outline"></ion-icon>Buscar beneficiario
         </ion-button>
       </div>
@@ -46,7 +51,7 @@
         Beneficiario: <strong>{{ beneficiario.nombreCompleto }}</strong> — {{ beneficiario.edad }} años
       </p>
 
-      <div class="form-grid">
+      <div class="form-grid form-grid--pie">
         <app-form-field label="Parentesco" [required]="true">
           <ion-select [(ngModel)]="parentesco" interface="popover" placeholder="Seleccione">
             <ion-select-option *ngFor="let p of parentescos" [value]="p">{{ etiquetaParentesco(p) }}</ion-select-option>
@@ -116,6 +121,7 @@
           </div>
 
           <div class="vinculo-acciones" *ngIf="r.vigente">
+            <ion-button *ngIf="puedeAcreditar(r)" size="small" fill="outline" (click)="acreditar(r)">Acreditar</ion-button>
             <ion-button size="small" fill="clear" (click)="observar(r)">Observar</ion-button>
             <ion-button size="small" fill="clear" color="danger" (click)="terminar(r)">Terminar</ion-button>
           </div>

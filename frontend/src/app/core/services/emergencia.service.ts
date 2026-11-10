@@ -14,6 +14,7 @@ export interface PacienteTriaje {
   nivel: 'I' | 'II' | 'III' | 'IV' | 'V';
   color: 'rojo' | 'naranja' | 'amarillo' | 'verde' | 'azul';
   motivo: string;
+  fechaIngreso?: string | null;
   horaIngreso: string;
   estado: 'espera' | 'en_atencion' | 'observacion' | 'derivado' | 'alta';
   urgente: boolean;
@@ -32,11 +33,13 @@ export interface EventoEvolucion {
 
 export interface PacienteObservacion {
   id: number;
+  triajeId?: number | null;
   nombre: string;
   ci: string;
   cama: string;
   diagnostico: string;
   horaIngreso: string;
+  fechaIngreso?: string | null;
   medico: string;
   estado: 'estable' | 'critico' | 'mejorando';
   horasEnObservacion: number;

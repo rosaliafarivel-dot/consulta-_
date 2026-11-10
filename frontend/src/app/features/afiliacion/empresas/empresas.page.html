@@ -42,7 +42,7 @@
               Registrada: {{ e.mpr_fecha_afiliacion | date:'dd/MM/yyyy' }}
             </p>
           </ion-label>
-          <span class="estado-badge" [ngClass]="e.mpr_estado==='activo' ? 'estado-activo' : 'estado-inactivo'" slot="end">{{ e.mpr_estado }}</span>
+          <span class="estado-badge" [ngClass]="claseEstado(e.mpr_estado)" slot="end">{{ etiquetaEstado(e.mpr_estado) }}</span>
           <!-- stopPropagation en el método: la fila entera abre el detalle. -->
           <ion-button slot="end" fill="clear" size="small" (click)="verPlanillas(e, $event)"
                       [attr.aria-label]="'Planillas de cotización de ' + e.mpr_razon_social"
@@ -107,11 +107,25 @@
             <ion-label position="stacked">Representante legal *</ion-label>
             <ion-input [(ngModel)]="form.mpr_representante_legal" placeholder="Nombre completo del representante"></ion-input>
           </ion-item>
+          <ng-container *ngIf="pideRepresentante">
+            <ion-item>
+              <ion-label position="stacked">Teléfono del representante legal</ion-label>
+              <ion-input type="tel" [(ngModel)]="form.mpr_telefono_representante" placeholder="Ej. 70112233"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Correo del representante legal</ion-label>
+              <ion-input type="email" [(ngModel)]="form.mpr_correo_representante" placeholder="Ej. nombre@empresa.com"></ion-input>
+            </ion-item>
+          </ng-container>
           <ion-item>
             <ion-label position="stacked">Sector</ion-label>
             <ion-select [(ngModel)]="form.mpr_sector">
               <ion-select-option *ngFor="let s of sectores" [value]="s">{{ s }}</ion-select-option>
             </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de Constitución</ion-label>
+            <ion-input type="date" [(ngModel)]="form.mpr_fecha_constitucion" [max]="hoy()"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Fecha de Afiliación</ion-label>
@@ -120,6 +134,10 @@
           <ion-item>
             <ion-label position="stacked">Nro. de Resolución ASUSS</ion-label>
             <ion-input [(ngModel)]="form.mpr_nro_resolucion_asuss" placeholder="Opcional. Ej. ASUSS/RA/0123/2026"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">SEPREC</ion-label>
+            <ion-input [(ngModel)]="form.mpr_seprec" placeholder="Opcional. Nro. de matrícula SEPREC"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Fecha de emisión de la licencia de funcionamiento *</ion-label>
@@ -131,8 +149,10 @@
             </ion-note>
           </ion-item>
           <ion-item>
-            <ion-label>Estado activo</ion-label>
-            <ion-toggle slot="end" [checked]="form.mpr_estado==='activo'" (ionChange)="form.mpr_estado=$event.detail.checked?'activo':'inactivo'"></ion-toggle>
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.mpr_estado">
+              <ion-select-option *ngFor="let est of estadosEmpresa" [value]="est.valor">{{ est.etiqueta }}</ion-select-option>
+            </ion-select>
           </ion-item>
         </ion-list>
       </div>
@@ -193,11 +213,25 @@
             <ion-label position="stacked">Representante legal *</ion-label>
             <ion-input [(ngModel)]="form.mpr_representante_legal" placeholder="Nombre completo del representante"></ion-input>
           </ion-item>
+          <ng-container *ngIf="pideRepresentante">
+            <ion-item>
+              <ion-label position="stacked">Teléfono del representante legal</ion-label>
+              <ion-input type="tel" [(ngModel)]="form.mpr_telefono_representante" placeholder="Ej. 70112233"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Correo del representante legal</ion-label>
+              <ion-input type="email" [(ngModel)]="form.mpr_correo_representante" placeholder="Ej. nombre@empresa.com"></ion-input>
+            </ion-item>
+          </ng-container>
           <ion-item>
             <ion-label position="stacked">Sector económico</ion-label>
             <ion-select [(ngModel)]="form.mpr_sector">
               <ion-select-option *ngFor="let s of sectores" [value]="s">{{ s }}</ion-select-option>
             </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de Constitución</ion-label>
+            <ion-input type="date" [(ngModel)]="form.mpr_fecha_constitucion" [max]="hoy()"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Fecha de Afiliación</ion-label>
@@ -208,8 +242,18 @@
             <ion-input [(ngModel)]="form.mpr_nro_resolucion_asuss" placeholder="Opcional. Ej. ASUSS/RA/0123/2026"></ion-input>
           </ion-item>
           <ion-item>
+            <ion-label position="stacked">SEPREC</ion-label>
+            <ion-input [(ngModel)]="form.mpr_seprec" placeholder="Opcional. Nro. de matrícula SEPREC"></ion-input>
+          </ion-item>
+          <ion-item>
             <ion-label position="stacked">Fecha de emisión de la licencia de funcionamiento *</ion-label>
             <ion-input type="date" [(ngModel)]="form.mpr_fecha_emision_licencia" [max]="hoy()"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.mpr_estado">
+              <ion-select-option *ngFor="let est of estadosEmpresa" [value]="est.valor">{{ est.etiqueta }}</ion-select-option>
+            </ion-select>
           </ion-item>
         </ion-list>
       </div>

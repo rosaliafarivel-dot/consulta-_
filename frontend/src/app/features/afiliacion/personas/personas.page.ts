@@ -7,7 +7,7 @@ import {
   Afiliacion, Empresa, Paciente, PacienteBeneficiario, ValidacionIdentidad,
 } from '../../../core/models/persona.model';
 import {
-  CONDICION_CON_DETALLE, CONDICIONES, ETIQUETA_AFILIACION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO,
+  CONDICION_CON_DETALLE, CONDICIONES, ETIQUETA_AFILIACION, ETIQUETA_CONDICION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO,
   ETIQUETA_RELACION, EXPEDICIONES, TIPOS_DOCUMENTO, TONO_AFILIACION,
   TONO_IDENTIDAD, TONO_RELACION,
 } from '../estados-afiliacion';
@@ -35,6 +35,7 @@ export class PersonasPage implements OnInit {
   readonly tiposDocumento = TIPOS_DOCUMENTO;
   readonly expediciones = EXPEDICIONES;
   readonly condiciones = CONDICIONES;
+  readonly etiquetaCondicion = ETIQUETA_CONDICION;
 
   /**
    * OTROS es la única condición que pide explicar de qué se trata; el servidor

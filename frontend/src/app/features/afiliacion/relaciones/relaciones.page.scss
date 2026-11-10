@@ -126,12 +126,63 @@
   @include campos.caja-de-campo;
 
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-3);
-  align-items: end;
-  margin-bottom: var(--space-2);
+  // `start` y no `end`: con `end`, un campo con pista (hint) empujaba a sus
+  // vecinos hacia abajo y los campos de una misma fila quedaban desnivelados.
+  align-items: start;
+  margin-bottom: var(--space-3);
 
-  @media (max-width: 640px) { grid-template-columns: 1fr; }
+  // Sin esto, un hijo con contenido largo (p. ej. el texto del select) ensancha
+  // su columna y se monta sobre el campo vecino.
+  > * { min-width: 0; }
+
+  // El texto largo del select se recorta con puntos suspensivos en lugar de
+  // desbordar la caja.
+  ion-select { overflow: hidden; }
+
+  ion-select::part(text) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+    .accion-campo { margin-top: 0; }
+  }
+}
+
+.form-grid--beneficiario {
+  // El tipo de documento lleva el texto más largo ("Cédula de identidad de
+  // extranjero"), así que recibe más ancho que el número.
+  grid-template-columns: minmax(260px, 1.4fr) minmax(150px, 1fr) auto;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    .accion-campo { grid-column: 1 / -1; justify-self: start; margin-top: 0; }
+  }
+
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    .accion-campo { margin-top: 0; }
+  }
+}
+
+// Parentesco (ancho) + fecha (ancho acotado para que no quede estrecha).
+.form-grid--pie {
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 220px);
+
+  @media (max-width: 640px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Botón de búsqueda alineado con la caja del campo (no con su etiqueta):
+// se baja lo que ocupa la etiqueta + el espacio entre etiqueta y control.
+.accion-campo {
+  margin: calc(var(--fs-body-sm) * var(--lh-tight) + var(--space-1)) 0 0;
+  height: 42px;
+  min-height: 42px;
+  white-space: nowrap;
 }
 
 .hallazgo {

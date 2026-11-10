@@ -6,6 +6,7 @@ const router = Router();
 
 router.get('/camas', authJwt, controller.listarCamas);
 router.get('/pacientes', authJwt, controller.listarPacientes);
+router.patch('/pacientes/:id/cuaderno', authJwt, controller.actualizarDatosCuaderno);
 router.post('/pacientes/desde-emergencia', authJwt, controller.crearDesdeEmergencia);
 router.post('/pacientes/ingreso-directo', authJwt, controller.crearIngresoDirecto);
 router.get('/evoluciones', authJwt, controller.listarEvoluciones);

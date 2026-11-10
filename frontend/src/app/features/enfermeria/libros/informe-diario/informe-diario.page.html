@@ -1,0 +1,77 @@
+<div class="turnos-page">
+  <header class="screen-heading no-print">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>Informe diario de producción por servicios</h1>
+      <p>Cada servicio envía todos los días su total a la supervisora general. Llena su fila, guárdala y la jefatura cierra el informe.</p></div>
+    <ion-spinner *ngIf="cargando" name="crescent"></ion-spinner>
+  </header>
+
+  <section class="card" *ngIf="datos">
+    <div class="toolbar no-print">
+      <ion-button size="small" fill="outline" (click)="cambiarDia(-1)" aria-label="Día anterior"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>
+      <label class="inline">Fecha<input type="date" [(ngModel)]="fecha" (change)="cargar()" /></label>
+      <ion-button size="small" fill="outline" (click)="cambiarDia(1)" aria-label="Día siguiente"><ion-icon name="chevron-forward-outline"></ion-icon></ion-button>
+      <span class="chip" [class.ok]="cerrado" [class.aviso]="!cerrado">{{ cerrado ? 'cerrado' : 'abierto' }}</span>
+      <span class="spacer"></span>
+      <ion-button size="small" fill="outline" (click)="abrirConfiguracion()"><ion-icon name="settings-outline" slot="start"></ion-icon>Columnas</ion-button>
+      <ion-button size="small" fill="outline" (click)="csv()"><ion-icon name="download-outline" slot="start"></ion-icon>Excel (CSV)</ion-button>
+      <ion-button size="small" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir formato</ion-button>
+    </div>
+
+    <div class="aviso-columnas no-print" *ngIf="datos.columnasSinValidar">
+      <ion-icon name="alert-circle-outline"></ion-icon>
+      <span>Hay {{ datos.columnasSinValidar }} columnas provisionales: la foto del formato no permitió leer todos los títulos. Ajústalas en “Columnas” para que coincidan con la hoja impresa y márcalas como validadas.</span>
+    </div>
+
+    <div class="form-panel no-print" *ngIf="configurar">
+      <h3>Columnas del informe</h3>
+      <p class="nota">Cambia el nombre, el orden o desactiva las columnas que no uses. Al guardar una columna queda validada.</p>
+      <div class="config-lista">
+        <div class="fila" *ngFor="let c of columnasAdmin">
+          <input class="orden" type="number" min="0" [(ngModel)]="c.orden" aria-label="Orden" />
+          <input [(ngModel)]="c.nombre" aria-label="Nombre de la columna" />
+          <label class="check"><input type="checkbox" [(ngModel)]="c.activo" /> activa</label>
+          <span><span class="chip mal" *ngIf="!c.validada">por validar</span><ion-button size="small" fill="outline" (click)="guardarColumna(c)">Guardar</ion-button></span>
+        </div>
+      </div>
+      <div class="toolbar"><input [(ngModel)]="nuevaColumna" placeholder="Nueva columna" /><ion-button size="small" fill="outline" (click)="agregarColumna()">Agregar</ion-button><span class="spacer"></span><ion-button size="small" (click)="validarTodas()">Marcar todas como validadas</ion-button></div>
+    </div>
+
+    <div class="resumen no-print">
+      <div><strong>{{ datos.filas.length - datos.pendientes.length }}/{{ datos.filas.length }}</strong><span>servicios reportaron</span></div>
+      <div class="alerta" *ngIf="datos.pendientes.length"><strong>{{ datos.pendientes.length }}</strong><span>pendientes: {{ datos.pendientes.join(', ') }}</span></div>
+    </div>
+
+    <div class="informe-scroll">
+      <table class="informe">
+        <thead><tr><th class="servicio" style="vertical-align:bottom">SERVICIOS</th><th class="vert" *ngFor="let c of datos.columnas"><span>{{ c.nombre }}</span></th><th class="vert"><span>TOTAL</span></th><th class="no-print"></th></tr></thead>
+        <tbody>
+          <tr class="grupo"><td colspan="99">CONSULTA DIARIA</td></tr>
+          <ng-container *ngTemplateOutlet="filas; context: { lista: filasConsulta }"></ng-container>
+          <tr class="grupo"><td colspan="99">INTERNACIÓN</td></tr>
+          <ng-container *ngTemplateOutlet="filas; context: { lista: filasInternacion }"></ng-container>
+        </tbody>
+        <tfoot><tr><td class="servicio">TOTAL</td><td *ngFor="let c of datos.columnas">{{ totalColumna(c.id) }}</td><td>{{ totalGeneral() }}</td><td class="no-print"></td></tr></tfoot>
+      </table>
+    </div>
+
+    <div class="toolbar no-print" style="margin-top:16px">
+      <ng-container *ngIf="!cerrado">
+        <input class="firma" [(ngModel)]="cerrar.supervisora" placeholder="Supervisora general que cierra" />
+        <ion-button size="small" (click)="cerrarDia()"><ion-icon name="lock-closed-outline" slot="start"></ion-icon>Cerrar informe del día</ion-button>
+      </ng-container>
+      <ng-container *ngIf="cerrado"><span class="nota">Cerrado por {{ datos.supervisora }}.</span><ion-button size="small" fill="outline" (click)="reabrir()">Reabrir</ion-button></ng-container>
+    </div>
+  </section>
+
+  <ng-template #filas let-lista="lista">
+    <tr *ngFor="let f of lista" [class.sucia]="edicion[f.servicioId]?.sucia" [class.pendiente]="!f.reportado">
+      <td class="servicio">
+        {{ f.servicio }}<small>{{ f.reportado ? 'reportado' : 'pendiente' }}</small>
+        <input class="resp" [(ngModel)]="edicion[f.servicioId].responsable" (ngModelChange)="marcar(f.servicioId)" [disabled]="cerrado" placeholder="Responsable" aria-label="Responsable del servicio" />
+      </td>
+      <td *ngFor="let c of datos.columnas"><input class="num" type="number" min="0" [(ngModel)]="edicion[f.servicioId].valores[c.id]" (ngModelChange)="marcar(f.servicioId)" [disabled]="cerrado" [attr.aria-label]="f.servicio + ': ' + c.nombre" /></td>
+      <td><b>{{ totalFila(f.servicioId) }}</b></td>
+      <td class="no-print fila-acciones"><ion-button size="small" fill="clear" [disabled]="cerrado" (click)="marcarSinMovimiento(f)">Sin movimiento</ion-button><ion-button size="small" [disabled]="cerrado || !edicion[f.servicioId].sucia" (click)="guardarFila(f)">Guardar</ion-button></td>
+    </tr>
+  </ng-template>
+</div>

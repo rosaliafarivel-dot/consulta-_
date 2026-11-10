@@ -1,6 +1,10 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 
+// Los signos vitales que toma enfermería se guardan en notas_consulta con esta marca,
+// para distinguirlos de los que vienen de una consulta médica.
+const MARCA_SIGNOS_ENFERMERIA = 'Registro de signos vitales de enfermería';
+
 function idPersona(value) {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, 'datos_invalidos', 'Seleccione un paciente válido');
@@ -35,12 +39,12 @@ async function signosVitales(personaId) {
     prisma.monitoreoUti.findMany({ orderBy: { id: 'desc' }, take: 200 })
   ]);
   const consulta = rows.filter(x => x.temperatura != null || x.presionArterial || x.saturacion != null || x.frecuenciaCardiaca != null || x.frecuenciaRespiratoria != null || x.peso != null || x.talla != null).map(x => ({
-    id: `consulta-${x.id}`, origen: 'Consulta', pacienteId: x.pacienteId, paciente: x.paciente ? [x.paciente.nombres, x.paciente.primerApellido, x.paciente.segundoApellido].filter(Boolean).join(' ') : '', fecha: x.fecha,
+    id: `consulta-${x.id}`, origen: String(x.objetivo || '').startsWith(MARCA_SIGNOS_ENFERMERIA) ? 'Enfermería' : 'Consulta', pacienteId: x.pacienteId, paciente: x.paciente ? [x.paciente.nombres, x.paciente.primerApellido, x.paciente.segundoApellido].filter(Boolean).join(' ') : '', fecha: x.fecha,
     presionArterial: x.presionArterial, frecuenciaCardiaca: x.frecuenciaCardiaca, frecuenciaRespiratoria: x.frecuenciaRespiratoria, temperatura: x.temperatura, saturacion: x.saturacion, peso: x.peso, talla: x.talla, alertas: []
   }));
   const limpiarCi = value => String(value || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
   const uti = monitoreos.filter(m => !personaId || (persona?.numeroDocumento && limpiarCi(m.ci) === limpiarCi(persona.numeroDocumento))).map(m => ({
-    id: `uti-${m.id}`, origen: 'UTI', pacienteId: personaId || null, paciente: m.paciente, fecha: m.ultimaActualizacion,
+    id: `uti-${m.id}`, origen: 'UTI', pacienteId: personaId || null, numeroDocumento: m.ci || null, paciente: m.paciente, fecha: m.ultimaActualizacion,
     presionArterial: m.pa, frecuenciaCardiaca: m.fc, frecuenciaRespiratoria: m.fr, temperatura: m.temp, saturacion: m.spo2, peso: null, talla: null,
     alertas: m.alertas || [], observacion: `Cama ${m.cama} · Glasgow ${m.glasgow} · Diuresis ${m.diuresis}`
   }));
@@ -50,22 +54,47 @@ async function signosVitales(personaId) {
 // Umbrales de alerta heredados de Moscow. Deben confirmarse con el responsable
 // clínico antes de tratarlos como protocolo institucional.
 const UMBRALES_MOSCOW = { saturacionO2Min: 90, frecuenciaCardiacaMax: 130, temperaturaMax: 39 };
+function alertasPorUmbral(n) {
+  const alertas = [];
+  if (n.saturacion != null && n.saturacion < UMBRALES_MOSCOW.saturacionO2Min) alertas.push(`Saturación de oxígeno baja: ${n.saturacion}%`);
+  if (n.frecuenciaCardiaca != null && n.frecuenciaCardiaca > UMBRALES_MOSCOW.frecuenciaCardiacaMax) alertas.push(`Frecuencia cardiaca elevada: ${n.frecuenciaCardiaca} lpm`);
+  if (n.temperatura != null && n.temperatura > UMBRALES_MOSCOW.temperaturaMax) alertas.push(`Temperatura elevada: ${n.temperatura} °C`);
+  return alertas;
+}
 async function alertasClinicas(personaId) {
   const rows = await signosVitales(personaId);
   return rows.map(n => {
-    const alertas = [...(n.alertas || [])];
-    if (n.saturacion != null && n.saturacion < UMBRALES_MOSCOW.saturacionO2Min) alertas.push(`Saturación de oxígeno baja: ${n.saturacion}%`);
-    if (n.frecuenciaCardiaca != null && n.frecuenciaCardiaca > UMBRALES_MOSCOW.frecuenciaCardiacaMax) alertas.push(`Frecuencia cardiaca elevada: ${n.frecuenciaCardiaca} lpm`);
-    if (n.temperatura != null && n.temperatura > UMBRALES_MOSCOW.temperaturaMax) alertas.push(`Temperatura elevada: ${n.temperatura} °C`);
+    const alertas = [...(n.alertas || []), ...alertasPorUmbral(n)];
     return { id: n.id, origen: n.origen, personaId: n.pacienteId, paciente: n.paciente || 'Paciente', fecha: n.fecha, alertas };
   }).filter(x => x.alertas.length);
+}
+// Rangos amplios: sólo descartan errores de tipeo (p. ej. 370 en lugar de 37.0).
+const RANGOS_SIGNOS = {
+  temperatura: { min: 25, max: 45, etiqueta: 'Temperatura (°C)' },
+  saturacion: { min: 0, max: 100, etiqueta: 'Saturación (%)' },
+  frecuenciaCardiaca: { min: 20, max: 300, etiqueta: 'Frecuencia cardiaca (lpm)' },
+  frecuenciaRespiratoria: { min: 4, max: 80, etiqueta: 'Frecuencia respiratoria (rpm)' },
+  peso: { min: 0.2, max: 500, etiqueta: 'Peso (kg)' },
+  talla: { min: 20, max: 260, etiqueta: 'Talla (cm)' }
+};
+function valorSigno(d, campo) {
+  const bruto = d[campo];
+  if (bruto === '' || bruto == null) return null;
+  const n = Number(String(bruto).replace(',', '.'));
+  const { min, max, etiqueta } = RANGOS_SIGNOS[campo];
+  if (!Number.isFinite(n) || n < min || n > max) throw new ApiError(400, 'datos_invalidos', `${etiqueta} debe estar entre ${min} y ${max}`);
+  return n;
 }
 async function crearSignosVitales(d, usuarioId) {
   const pacienteId = idPersona(d.personaId);
   await existePersona(pacienteId);
-  const numberOrNull = v => v === '' || v == null ? null : Number(v);
-  const n = await prisma.notaConsulta.create({ data: { pacienteId, temperatura: numberOrNull(d.temperatura), presionArterial: d.presionArterial || null, saturacion: numberOrNull(d.saturacion), frecuenciaCardiaca: numberOrNull(d.frecuenciaCardiaca), frecuenciaRespiratoria: numberOrNull(d.frecuenciaRespiratoria), peso: numberOrNull(d.peso), talla: numberOrNull(d.talla), objetivo: 'Registro de signos vitales de enfermería' } });
-  return { ...n, registradoPor: usuarioId };
+  const valores = {};
+  for (const campo of Object.keys(RANGOS_SIGNOS)) valores[campo] = valorSigno(d, campo);
+  const presionArterial = String(d.presionArterial ?? '').trim();
+  if (presionArterial && !/^\d{2,3}\/\d{2,3}$/.test(presionArterial)) throw new ApiError(400, 'datos_invalidos', 'La presión arterial debe tener el formato 120/80');
+  if (!presionArterial && Object.values(valores).every(v => v === null)) throw new ApiError(400, 'datos_invalidos', 'Registre al menos un signo vital');
+  const n = await prisma.notaConsulta.create({ data: { pacienteId, ...valores, presionArterial: presionArterial || null, objetivo: `${MARCA_SIGNOS_ENFERMERIA} (usuario ${usuarioId})` } });
+  return { ...n, registradoPor: usuarioId, alertas: alertasPorUmbral(n) };
 }
 async function prescripciones(personaId) {
   const rows = await prisma.prescripcion.findMany({ where: personaId ? { pacienteId: idPersona(personaId), estado: { not: 'anulada' } } : { estado: { not: 'anulada' } }, include: { items: true }, orderBy: { fecha: 'desc' }, take: 100 });
