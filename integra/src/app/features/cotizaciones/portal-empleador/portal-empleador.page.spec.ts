@@ -31,8 +31,10 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   });
 
   const trabajador = (): TrabajadorGrilla => ({
-    nro: 1, ci: 'PRUEBA', apellidosNombres: 'Dependiente de prueba', sexo: 'V',
-    cargo: 'Administrativo', tipoPersonal: 'PERMANENTE', diasPagados: 30,
+    nro: 1, ci: 'PRUEBA', apellidosNombres: 'Dependiente de prueba',
+    paisNacionalidad: 'Bolivia', fechaNacimiento: '15/05/1990', sexo: 'V',
+    cargo: 'Administrativo', tipoPersonal: 'PERMANENTE',
+    fechaIngreso: '01/03/2020', horasDia: 8, diasPagados: 30,
     haberBasico: 4000, bonoAntiguedad: 0, bonoProduccion: 0, subsidioFrontera: 0,
     trabajoExtraordinario: 0, pagoDominical: 0, otrosBonos: 0, totalGanado: 4000,
     rcIva: 0, otrosDescuentos: 0
@@ -48,12 +50,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
           previsualizarLiquidacionPortal: consultar,
-          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })),
-          generarReciboAporte: () => of({}),
-          reportarPagoEmpleador: () => of({}),
-          descargarExcelRecibo: () => of(new Blob()),
-          obtenerUrlExcelRecibos: (id: number) => `/api/recibos/${id}/excel`,
-          obtenerUrlPdfRecibos: (id: number) => `/api/recibos/${id}/pdf`
+          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } }))
         } }
       ]
     }).compileComponents();
@@ -88,6 +85,14 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(button.querySelector('ion-spinner')).not.toBeNull();
   });
 
+  it('muestra el logo oficial de la CSC y R.A. en la pantalla de login', () => {
+    const brand = element.querySelector('.login-brand');
+    const logo = element.querySelector<HTMLImageElement>('.login-brand img.login-brand-logo');
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('src')).toContain('assets/icon/logo-cscra.png');
+    expect(brand?.textContent).not.toContain('INTEGRA');
+  });
+
   it('conserva los tres campos del cambio obligatorio y sus validaciones', () => {
     page.pantalla = 'cambio-password';
     fixture.detectChanges();
@@ -99,16 +104,16 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.pantalla).toBe('cambio-password');
   });
 
-  it('navega por los cinco pasos con botones nativos sin perder la nómina', fakeAsync(() => {
+  it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');
-    expect(steps.length).toBe(5);
+    expect(steps.length).toBe(4);
     steps.forEach((button, index) => {
       expect(button.tagName).toBe('BUTTON');
       button.click();
       tick(300);
       fixture.detectChanges();
-      expect(page.pasoActual).toBe((index + 1) as 1 | 2 | 3 | 4 | 5);
+      expect(page.pasoActual).toBe((index + 1) as 1 | 2 | 3 | 4);
       expect(button.getAttribute('aria-current')).toBe('step');
       expect(page.trabajadoresGrilla.length).toBe(1);
     });
@@ -125,25 +130,52 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(alert).toHaveBeenCalled();
   });
 
-  it('conserva edición, cálculo reactivo, las 16 columnas y las acciones de nómina', async () => {
+  it('conserva cálculo reactivo, 24 columnas MinTrabajo + CSC, bloquea identidad y oculta alta/baja y carga Excel', async () => {
     dashboard();
+    expect(element.querySelector('.excel-import-box')).toBeNull();
     page.irAPaso(2);
     fixture.detectChanges();
     await fixture.whenStable();
+    const ciInput = element.querySelector<HTMLInputElement>('input[aria-label="CI del dependiente"]')!;
+    const nombreInput = element.querySelector<HTMLInputElement>('input[aria-label="Nombre del dependiente"]')!;
+    const paisInput = element.querySelector<HTMLInputElement>('input[aria-label="País de nacionalidad"]')!;
+    const nacInput = element.querySelector<HTMLInputElement>('input[aria-label="Fecha de nacimiento"]')!;
+    const cargoInput = element.querySelector<HTMLInputElement>('input[aria-label="Cargo del dependiente"]')!;
+    expect(ciInput.readOnly).toBeTrue();
+    expect(nombreInput.readOnly).toBeTrue();
+    expect(paisInput.readOnly).toBeTrue();
+    expect(nacInput.readOnly).toBeTrue();
+    expect(cargoInput.readOnly).toBeFalse();
+    expect(element.querySelector('select[aria-label="Tipo de personal"]')).not.toBeNull();
+
+    const headers = Array.from(element.querySelectorAll('.header-cols th')).map((el) => el.textContent?.replace(/\s+/g, ' ').trim());
+    expect(headers.length).toBe(26);
+    expect(headers[0]).toBe('Nº');
+    expect(headers[3]).toBe('País de nacionalidad');
+    expect(headers[4]).toBe('Fecha de nacimiento');
+    expect(headers[12]).toBe('(3) Bono de producción');
+    expect(headers[13]).toBe('(4) Subsidio de frontera');
+    expect(headers[14]).toBe('(5) Trabajo extraordi-nario y nocturno');
+    expect(headers[15]).toBe('(6) Pago dominical y domingo trabajado');
+    expect(headers[21]).toContain('(12) TOTAL DESCUENTOS');
+    expect(headers[23]).toBe('(14) Firma');
+
     const input = element.querySelector<HTMLInputElement>('input[aria-label="Haber básico"]')!;
     input.value = '5000';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    const bonoProdInput = element.querySelector<HTMLInputElement>('input[aria-label="Bono de producción"]')!;
+    bonoProdInput.value = '500';
+    bonoProdInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     await fixture.whenStable();
     expect(page.trabajadoresGrilla[0].haberBasico).toBe(5000);
-    expect(page.totalesGrilla.totalConsolidadoAporte).toBe(500);
-    expect(element.querySelectorAll('.header-cols th').length).toBe(16);
-    const agregar = spyOn(page, 'agregarTrabajador');
-    const eliminar = spyOn(page, 'eliminarTrabajador');
-    element.querySelector<HTMLButtonElement>('.btn-add-worker')!.click();
-    element.querySelector<HTMLButtonElement>('.btn-row-del')!.click();
-    expect(agregar).toHaveBeenCalled();
-    expect(eliminar).toHaveBeenCalledWith(0);
+    expect(page.trabajadoresGrilla[0].bonoProduccion).toBe(500);
+    expect(page.trabajadoresGrilla[0].totalGanado).toBe(5500);
+    expect(page.totalesGrilla.totalBonoProduccion).toBe(500);
+    expect(page.totalesGrilla.totalConsolidadoAporte).toBe(550);
+    expect(element.querySelector('.btn-add-worker')).toBeNull();
+    expect(element.querySelector('.btn-row-del')).toBeNull();
+    expect(element.querySelector('.toolbar-afiliacion-note')).not.toBeNull();
   });
 
   it('abre y cierra la ayuda sin eliminar su texto ni ocultar campos', () => {
@@ -152,14 +184,15 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(details.open).toBeFalse();
     details.querySelector('summary')!.click();
     expect(details.open).toBeTrue();
-    expect(details.textContent).toContain('recupera automáticamente los datos del mes anterior');
+    expect(details.textContent).toContain('Módulo de Afiliaciones de INTEGRA');
     details.querySelector('summary')!.click();
     expect(details.open).toBeFalse();
     expect(element.querySelector('select[aria-label="Gestión"]')).not.toBeNull();
   });
 
-  it('cambia entre historial y asistente conservando la descarga y la sesión', () => {
+  it('cambia entre historial y asistente sin sección de plantilla Excel y conserva la sesión', () => {
     dashboard();
+    expect(element.querySelector('.nav-resources')).toBeNull();
     const nav = element.querySelectorAll<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button');
     nav[1].click();
     fixture.detectChanges();
@@ -170,9 +203,6 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('asistente');
     expect(page.empresaActiva?.numeroPatronal).toBe('PRUEBA');
-    const descargar = spyOn(page, 'descargarPlantilla');
-    element.querySelector<HTMLButtonElement>('.nav-resources button')!.click();
-    expect(descargar).toHaveBeenCalled();
   });
 
   it('expone el estado del menú y conserva los tres documentos de impresión', () => {
