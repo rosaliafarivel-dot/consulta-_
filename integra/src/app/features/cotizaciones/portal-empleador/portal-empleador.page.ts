@@ -56,9 +56,18 @@ export interface TrabajadorGrilla {
   standalone: false,
   selector: 'app-portal-empleador',
   templateUrl: './portal-empleador.page.html',
-  styleUrls: ['./portal-empleador.page.scss']
+  styleUrls: [
+    './portal-empleador.page.scss',
+    './portal-empleador.forms.scss',
+    './portal-empleador.documents.scss',
+    './portal-empleador.responsive.scss'
+  ]
 })
 export class PortalEmpleadorPage implements OnInit {
+  // Estado exclusivamente visual del menú; no interviene en el trámite.
+  menuCompacto = false;
+  menuMovilAbierto = false;
+
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
   vistaDashboard: 'asistente' | 'historial' = 'asistente';

@@ -4,6 +4,49 @@
   <!-- 1. PANTALLA: LOGIN PATRONAL AISLADO                            -->
   <!-- ============================================================== -->
   <div class="login-wrapper" *ngIf="pantalla === 'login'">
+    <section class="login-intro" aria-label="Portal institucional">
+      <div class="login-brand">
+        <ion-icon name="pulse-outline" aria-hidden="true">
+        </ion-icon>
+        INTEGRA
+      </div>
+      <div>
+        <span class="eyebrow">
+          PORTAL DEL EMPLEADOR
+        </span>
+        <h2>
+          Sus cotizaciones.
+          <br />
+          En un solo lugar.
+        </h2>
+        <p>
+          Declaración de planillas y liquidación de aportes a la Caja de Salud de Caminos y R.A.
+        </p>
+        <ol>
+          <li>
+            <span>
+              01
+            </span>
+            Prepare su nómina
+          </li>
+          <li>
+            <span>
+              02
+            </span>
+            Revise sus aportes
+          </li>
+          <li>
+            <span>
+              03
+            </span>
+            Emita su declaración
+          </li>
+        </ol>
+      </div>
+      <span class="login-intro-footer">
+        CSCyRA · Sistema institucional
+      </span>
+    </section>
     <div class="login-card">
       <div class="login-header">
         <div class="institucion-badge">CAJA DE SALUD DE CAMINOS Y R.A.</div>
@@ -21,7 +64,7 @@
           <label>Número Patronal CSC:</label>
           <div class="input-with-icon">
             <ion-icon name="card-outline"></ion-icon>
-            <input
+            <input aria-label="Número Patronal CSC"
               type="text"
               [(ngModel)]="patronalInput"
               placeholder="Ej. 730-01-0046"
@@ -34,7 +77,7 @@
           <label>Contraseña Patronal:</label>
           <div class="input-with-icon">
             <ion-icon name="lock-closed-outline"></ion-icon>
-            <input
+            <input aria-label="Contraseña patronal"
               type="password"
               [(ngModel)]="passwordInput"
               placeholder="Contraseña asignada o personalizada"
@@ -55,7 +98,7 @@
         </button>
 
         <!-- Selector discreto de empresas para demostración rápida -->
-        <div class="demo-selector-box">
+        <details class="demo-selector-box portal-disclosure"><summary>Accesos de demostración</summary>
           <span class="demo-label">Acceso de prueba rápida:</span>
           <div class="demo-chips">
             <button
@@ -66,7 +109,7 @@
               {{ emp.razonSocial }} ({{ emp.numeroPatronal }})
             </button>
           </div>
-        </div>
+        </details>
       </div>
     </div>
   </div>
@@ -95,7 +138,7 @@
 
         <div class="form-group">
           <label>Contraseña Temporal Actual:</label>
-          <input
+          <input aria-label="Contraseña temporal actual"
             type="password"
             [(ngModel)]="passwordActual"
             placeholder="Clave inicial provista por la CSC"
@@ -104,7 +147,7 @@
 
         <div class="form-group">
           <label>Nueva Contraseña (mínimo 8 caracteres):</label>
-          <input
+          <input aria-label="Nueva contraseña, mínimo 8 caracteres"
             type="password"
             [(ngModel)]="passwordNuevo"
             placeholder="Nueva contraseña segura"
@@ -113,7 +156,7 @@
 
         <div class="form-group">
           <label>Confirmar Nueva Contraseña:</label>
-          <input
+          <input aria-label="Confirmar nueva contraseña"
             type="password"
             [(ngModel)]="passwordConfirmar"
             placeholder="Repita la nueva contraseña"
@@ -138,88 +181,198 @@
   <!-- ============================================================== -->
   <!-- 3. PANTALLA: TABLERO DEL EMPLEADOR (DASHBOARD)                 -->
   <!-- ============================================================== -->
-  <div class="dashboard-wrapper no-print" *ngIf="pantalla === 'dashboard' && empresaActiva">
+  <div class="dashboard-wrapper no-print" [class.menu-compacto]="menuCompacto" *ngIf="pantalla === 'dashboard' && empresaActiva">
 
-    <!-- BARRA SUPERIOR INSTITUCIONAL -->
     <header class="portal-header">
-      <div class="header-left">
-        <div class="csc-mark">
-          <ion-icon name="medkit"></ion-icon>
-          <div class="mark-text">
-            <span class="org">CAJA DE SALUD DE CAMINOS Y R.A.</span>
-            <span class="sub">Portal Digital del Empleador</span>
-          </div>
-        </div>
-        <div class="empresa-meta">
-          <h2 class="empresa-nombre">{{ empresaActiva.razonSocial }}</h2>
-          <div class="empresa-tags">
-            <span class="tag">N° Patronal: <strong>{{ empresaActiva.numeroPatronal }}</strong></span>
-            <span class="tag">NIT: <strong>{{ empresaActiva.nit }}</strong></span>
-            <span class="tag sector">{{ empresaActiva.sector || 'SECTOR ACTIVO' }}</span>
-          </div>
+      <div class="header-brand">
+        <button #menuToggle type="button" class="icon-button mobile-menu" (click)="menuMovilAbierto = !menuMovilAbierto" [attr.aria-expanded]="menuMovilAbierto" aria-controls="portal-navigation" aria-label="Mostrar u ocultar navegación">
+          <ion-icon [name]="menuMovilAbierto ? 'close-outline' : 'menu-outline'" aria-hidden="true">
+          </ion-icon>
+        </button>
+        <span class="brand-symbol">
+          <ion-icon name="pulse-outline" aria-hidden="true">
+          </ion-icon>
+        </span>
+        <div>
+          <strong>
+            INTEGRA
+          </strong>
+          <span>
+            CAJA DE SALUD DE CAMINOS Y R.A.
+          </span>
         </div>
       </div>
-
-      <div class="header-right">
-        <button type="button" class="btn-header-action" (click)="descargarPlantilla()" title="Descargar formato Excel oficial Ministerio de Trabajo">
-          <ion-icon name="download-outline"></ion-icon>
-          <span>Plantilla OVT (.xlsx)</span>
-        </button>
-        <button
-          type="button"
-          class="btn-header-action"
-          [class.active]="vistaDashboard === 'historial'"
-          (click)="vistaDashboard = vistaDashboard === 'asistente' ? 'historial' : 'asistente'">
-          <ion-icon name="time-outline"></ion-icon>
-          <span>{{ vistaDashboard === 'asistente' ? 'Mis Declaraciones' : 'Nueva Declaración' }}</span>
-        </button>
-        <button type="button" class="btn-header-logout" (click)="cerrarSesion()">
-          <ion-icon name="log-out-outline"></ion-icon>
-          <span>Salir</span>
+      <span class="header-section">
+        Portal del empleador
+      </span>
+      <div class="header-account">
+        <span class="account-avatar" aria-hidden="true">
+          <ion-icon name="business-outline">
+          </ion-icon>
+        </span>
+        <div class="account-info">
+          <strong>
+            {{ empresaActiva.razonSocial }}
+          </strong>
+          <span>
+            N° Patronal {{ empresaActiva.numeroPatronal }}
+          </span>
+        </div>
+        <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <ion-icon name="log-out-outline" aria-hidden="true">
+          </ion-icon>
         </button>
       </div>
     </header>
+    <div class="portal-layout">
+      <aside id="portal-navigation" class="portal-sidebar" [class.mobile-open]="menuMovilAbierto" (keydown.escape)="menuMovilAbierto = false; menuToggle.focus()" aria-label="Navegación del empleador">
+        <div class="sidebar-heading">
+          <span class="sidebar-copy">
+            ESPACIO DEL EMPLEADOR
+          </span>
+          <button type="button" class="icon-button collapse-menu" (click)="menuCompacto = !menuCompacto" [attr.aria-expanded]="!menuCompacto" [attr.aria-label]="menuCompacto ? 'Expandir menú' : 'Contraer menú'">
+            <ion-icon [name]="menuCompacto ? 'chevron-forward-outline' : 'chevron-back-outline'" aria-hidden="true">
+            </ion-icon>
+          </button>
+        </div>
+        <nav aria-label="Gestión de cotizaciones">
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="vistaDashboard = 'asistente'; menuMovilAbierto = false" title="Nueva declaración">
+            <ion-icon name="document-text-outline" aria-hidden="true">
+            </ion-icon>
+            <span class="sidebar-copy">
+              Nueva declaración
+              <small>
+                Planillas y cotizaciones
+              </small>
+            </span>
+          </button>
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="vistaDashboard = 'historial'; menuMovilAbierto = false" title="Mis declaraciones">
+            <ion-icon name="time-outline" aria-hidden="true">
+            </ion-icon>
+            <span class="sidebar-copy">
+              Mis declaraciones
+              <small>
+                Historial y comprobantes
+              </small>
+            </span>
+          </button>
+          <details class="nav-resources" open>
+            <summary>
+              <ion-icon name="folder-open-outline" aria-hidden="true">
+              </ion-icon>
+              <span class="sidebar-copy">
+                Recursos
+              </span>
+            </summary>
+            <button type="button" class="nav-item" (click)="descargarPlantilla()" title="Descargar plantilla OVT (.xlsx)">
+              <ion-icon name="download-outline" aria-hidden="true">
+              </ion-icon>
+              <span class="sidebar-copy">
+                Plantilla OVT
+                <small>
+                  Formato Excel MinTrabajo
+                </small>
+              </span>
+            </button>
+          </details>
+        </nav>
+        <div class="sidebar-company sidebar-copy">
+          <span class="eyebrow">
+            EMPRESA REGISTRADA
+          </span>
+          <strong>
+            {{ empresaActiva.razonSocial }}
+          </strong>
+          <span>
+            NIT {{ empresaActiva.nit }}
+          </span>
+          <span class="sector-label">
+            {{ empresaActiva.sector || 'SECTOR ACTIVO' }}
+          </span>
+        </div>
+        <div class="sidebar-footer">
+          <ion-icon name="shield-checkmark-outline" aria-hidden="true">
+          </ion-icon>
+          <span class="sidebar-copy">
+            Cotizaciones y recaudaciones
+            <small>
+              CSCyRA · Portal institucional
+            </small>
+          </span>
+        </div>
+      </aside>
+      <div class="portal-workspace">
+        <div class="workspace-heading">
+          <nav class="breadcrumb" aria-label="Ubicación">
+            <span>
+              Portal del empleador
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true">
+            </ion-icon>
+            <span aria-current="page">
+              {{ vistaDashboard === 'asistente' ? 'Nueva declaración' : 'Mis declaraciones' }}
+            </span>
+          </nav>
+          <div class="page-title-row">
+            <div>
+              <span class="eyebrow">
+                COTIZACIONES PATRONALES
+              </span>
+              <h1>
+                {{ vistaDashboard === 'asistente' ? 'Nueva declaración' : 'Mis declaraciones' }}
+              </h1>
+              <p>
+                {{ vistaDashboard === 'asistente' ? 'Prepare su planilla, revise los aportes y emita su declaración.' : 'Consulte sus planillas y comprobantes emitidos.' }}
+              </p>
+            </div>
+            <span class="period-context" *ngIf="vistaDashboard === 'asistente'">
+              <ion-icon name="calendar-outline" aria-hidden="true">
+              </ion-icon>
+              {{ nombreMes(mes) }} / {{ gestion }}
+            </span>
+          </div>
+        </div>
 
     <!-- ============================================================== -->
-    <!-- MODO ASISTENTE GUIADO EN 3 PASOS                               -->
+    <!-- MODO ASISTENTE GUIADO EN 4 PASOS                               -->
     <!-- ============================================================== -->
     <main class="wizard-container" *ngIf="vistaDashboard === 'asistente'">
 
       <!-- STEPPER BAR EN 4 PASOS -->
       <div class="stepper-bar stepper-4-steps">
-        <div class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" (click)="irAPaso(1)">
-          <div class="step-circle">1</div>
-          <div class="step-text">
-            <span class="step-title">1. Período y Origen</span>
+        <button type="button" class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" (click)="irAPaso(1)" [attr.aria-current]="pasoActual === 1 ? 'step' : null">
+          <span class="step-circle">1</span>
+          <span class="step-text">
+            <span class="step-title">Período y origen</span>
             <span class="step-desc">Clonación / Excel</span>
-          </div>
-        </div>
+          </span>
+        </button>
         <div class="step-line" [class.active]="pasoActual >= 2"></div>
-        <div class="step-item" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" (click)="irAPaso(2)">
-          <div class="step-circle">2</div>
-          <div class="step-text">
-            <span class="step-title">2. Nómina y SMN</span>
+        <button type="button" class="step-item" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" (click)="irAPaso(2)" [attr.aria-current]="pasoActual === 2 ? 'step' : null">
+          <span class="step-circle">2</span>
+          <span class="step-text">
+            <span class="step-title">Nómina y SMN</span>
             <span class="step-desc">Grilla MinTrabajo 24 col.</span>
-          </div>
-        </div>
+          </span>
+        </button>
         <div class="step-line" [class.active]="pasoActual >= 3"></div>
-        <div class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" (click)="irAPaso(3)">
-          <div class="step-circle">3</div>
-          <div class="step-text">
-            <span class="step-title">3. Liquidación Mora D.S. 25714</span>
+        <button type="button" class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" (click)="irAPaso(3)" [attr.aria-current]="pasoActual === 3 ? 'step' : null">
+          <span class="step-circle">3</span>
+          <span class="step-text">
+            <span class="step-title">Liquidación</span>
             <span class="step-desc" [class.text-danger]="esPeriodoEnMora" [class.text-success]="!esPeriodoEnMora">
               {{ esPeriodoEnMora ? 'En mora (' + diasRetrasoMora + ' d)' : 'En plazo legal' }}
             </span>
-          </div>
-        </div>
+          </span>
+        </button>
         <div class="step-line" [class.active]="pasoActual >= 4"></div>
-        <div class="step-item" [class.active]="pasoActual === 4" (click)="irAPaso(4)">
-          <div class="step-circle">4</div>
-          <div class="step-text">
-            <span class="step-title">4. FORM. COT. 01 y CUT</span>
+        <button type="button" class="step-item" [class.active]="pasoActual === 4" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
+          <span class="step-circle">4</span>
+          <span class="step-text">
+            <span class="step-title">Declaración y CUT</span>
             <span class="step-desc">Declaración jurada y pago</span>
-          </div>
-        </div>
+          </span>
+        </button>
       </div>
 
       <!-- ============================================================ -->
@@ -227,14 +380,14 @@
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 1">
         <div class="card-title-group">
-          <h2>1. Selección del Período y Origen de la Nómina</h2>
-          <p>Indique el mes de sueldos devengados a declarar. El sistema recupera automáticamente los datos del mes anterior para evitar retranscripciones innecesarias.</p>
+          <h2>Período de la planilla</h2>
+          <p>Seleccione el mes y la gestión que desea declarar.</p><details class="portal-disclosure"><summary>Cómo se prepara la nómina</summary><p>Indique el mes de sueldos devengados a declarar. El sistema recupera automáticamente los datos del mes anterior para evitar retranscripciones innecesarias.</p></details>
         </div>
 
         <div class="periodo-selector-grid">
           <div class="selector-box">
             <label>Gestión (Año):</label>
-            <select [(ngModel)]="gestion" (change)="onPeriodoChange()" class="select-field">
+            <select aria-label="Gestión" [(ngModel)]="gestion" (change)="onPeriodoChange()" class="select-field">
               <option [value]="2025">2025</option>
               <option [value]="2026">2026</option>
               <option [value]="2027">2027</option>
@@ -243,12 +396,18 @@
 
           <div class="selector-box">
             <label>Mes de Planilla:</label>
-            <select [(ngModel)]="mes" (change)="onPeriodoChange()" class="select-field">
+            <select aria-label="Mes de planilla" [(ngModel)]="mes" (change)="onPeriodoChange()" class="select-field">
               <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
             </select>
           </div>
         </div>
 
+        <div class="loading-inline" role="status" *ngIf="cargandoAutogeneracion"><ion-spinner name="crescent"></ion-spinner> Recuperando la nómina del período…</div>
+        <div class="overview-grid" [attr.aria-busy]="cargandoAutogeneracion">
+          <article class="overview-card"><span class="overview-icon"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span><span>Dependientes</span><strong>{{ totalesGrilla.totalTrabajadores }}</strong><small>En la nómina del período</small></article>
+          <article class="overview-card"><span class="overview-icon"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon></span><span>Total ganado</span><strong><small>Bs</small> {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</strong><small>Planilla salarial</small></article>
+          <article class="overview-card accent"><span class="overview-icon"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span><span>Aporte consolidado</span><strong><small>Bs</small> {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</strong><small>Incluye nivelación SMN</small></article>
+        </div>
         <!-- NOTIFICACIÓN DE ORIGEN INTELIGENTE -->
         <div class="info-callout">
           <div class="callout-icon">
@@ -266,7 +425,7 @@
           <div class="eib-left">
             <ion-icon name="document-attach-outline"></ion-icon>
             <div>
-              <strong>¿Nómina masiva o primera vez con muchos empleados?</strong>
+              <strong>Importar nómina desde Excel</strong>
               <p>Puede cargar el archivo Excel oficial del Ministerio de Trabajo (formato OVT de 24 columnas).</p>
             </div>
           </div>
@@ -281,7 +440,7 @@
 
         <div class="step-actions right">
           <button type="button" class="btn-primary" (click)="irAPaso(2)">
-            <span>Continuar a la Grilla de Nómina</span>
+            <span>Continuar a nómina</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
         </div>
@@ -330,11 +489,11 @@
         </div>
 
         <!-- TABLA PRINCIPAL DE NÓMINA -->
-        <div class="table-scroll-container">
+        <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
           <table class="grid-table">
             <thead>
               <tr class="header-group">
-                <th colspan="5" class="th-group personal">DATOS DEL TRABAJADOR</th>
+                <th colspan="6" class="th-group personal">DATOS DEL TRABAJADOR</th>
                 <th colspan="4" class="th-group ingresos">INGRESOS (EN BOLIVIANOS)</th>
                 <th colspan="4" class="th-group descuentos">DESCUENTOS DE LEY</th>
                 <th colspan="2" class="th-group liquidacion">CSC & LÍQUIDO</th>
@@ -365,33 +524,33 @@
               <tr *ngFor="let t of trabajadoresGrilla; let i = index" [class.row-alerta-smn]="t.esMenorSmn">
                 <td class="text-center text-muted">{{ i + 1 }}</td>
                 <td>
-                  <input type="text" [(ngModel)]="t.ci" class="cell-input" placeholder="CI" />
+                  <input aria-label="CI del dependiente" type="text" [(ngModel)]="t.ci" class="cell-input" placeholder="CI" />
                 </td>
                 <td>
-                  <input type="text" [(ngModel)]="t.apellidosNombres" class="cell-input" placeholder="Nombre completo" />
+                  <input aria-label="Nombre del dependiente" type="text" [(ngModel)]="t.apellidosNombres" class="cell-input" placeholder="Nombre completo" />
                 </td>
                 <td>
-                  <input type="text" [(ngModel)]="t.cargo" class="cell-input" placeholder="Cargo" />
+                  <input aria-label="Cargo del dependiente" type="text" [(ngModel)]="t.cargo" class="cell-input" placeholder="Cargo" />
                 </td>
                 <td>
-                  <select [(ngModel)]="t.tipoPersonal" (change)="recalcularEnVivo()" class="cell-select">
+                  <select aria-label="Tipo de personal" [(ngModel)]="t.tipoPersonal" (change)="recalcularEnVivo()" class="cell-select">
                     <option value="PERMANENTE">Permanente (10%)</option>
                     <option value="EVENTUAL">Eventual (10%)</option>
                     <option value="RENTISTA">Rentista (3%)</option>
                   </select>
                 </td>
                 <td>
-                  <input type="number" [(ngModel)]="t.diasPagados" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center" min="1" max="30" />
+                  <input aria-label="Días pagados" type="number" [(ngModel)]="t.diasPagados" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center" min="1" max="30" />
                 </td>
 
                 <td>
-                  <input type="number" [(ngModel)]="t.haberBasico" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input aria-label="Haber básico" type="number" [(ngModel)]="t.haberBasico" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input type="number" [(ngModel)]="t.bonoAntiguedad" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input aria-label="Bono de antigüedad" type="number" [(ngModel)]="t.bonoAntiguedad" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input type="number" [(ngModel)]="t.otrosBonos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input aria-label="Otros bonos" type="number" [(ngModel)]="t.otrosBonos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td class="text-right col-highlight">
                   <strong>{{ t.totalGanado | number:'1.2-2' }}</strong>
@@ -400,10 +559,10 @@
 
                 <td class="text-right text-muted">{{ t.afp | number:'1.2-2' }}</td>
                 <td>
-                  <input type="number" [(ngModel)]="t.rcIva" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
+                  <input aria-label="RC-IVA" type="number" [(ngModel)]="t.rcIva" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
                 </td>
                 <td>
-                  <input type="number" [(ngModel)]="t.otrosDescuentos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
+                  <input aria-label="Otros descuentos" type="number" [(ngModel)]="t.otrosDescuentos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
                 </td>
                 <td class="text-right">
                   <strong>{{ t.liquidoPagable | number:'1.2-2' }}</strong>
@@ -413,7 +572,7 @@
                   <strong>Bs {{ t.aporteTotalTrabajador | number:'1.2-2' }}</strong>
                 </td>
                 <td class="text-center">
-                  <button type="button" class="btn-row-del" (click)="eliminarTrabajador(i)" title="Eliminar trabajador">
+                  <button type="button" class="btn-row-del" (click)="eliminarTrabajador(i)" title="Eliminar trabajador" aria-label="Eliminar trabajador">
                     <ion-icon name="trash-outline"></ion-icon>
                   </button>
                 </td>
@@ -446,7 +605,7 @@
               <ion-icon name="shield-half-outline"></ion-icon>
               <div>
                 <h4>Subtabla de Nivelación al Salario Mínimo Nacional (SMN)</h4>
-                <p>Aplicación de la <strong>R.A. ASUSS Nº 035/2026</strong> y <strong>Art. 7 del Reglamento de Cotizaciones CSCyRA</strong>: Se nivelan los contratos de medio tiempo o carga horaria diferenciada cobrando el 10% sobre la diferencia para garantizar la cobertura total de salud.</p>
+                <details class="portal-disclosure"><summary>Normativa de nivelación SMN</summary><p>Aplicación de la <strong>R.A. ASUSS Nº 035/2026</strong> y <strong>Art. 7 del Reglamento de Cotizaciones CSCyRA</strong>: Se nivelan los contratos de medio tiempo o carga horaria diferenciada cobrando el 10% sobre la diferencia para garantizar la cobertura total de salud.</p></details>
               </div>
             </div>
             <div class="sh-right">
@@ -454,7 +613,7 @@
             </div>
           </div>
 
-          <table class="grid-table sub-table">
+          <div class="table-scroll-container" tabindex="0" role="region" aria-label="Nómina de nivelación SMN"><table class="grid-table sub-table">
             <thead>
               <tr>
                 <th style="width: 50px">N°</th>
@@ -491,7 +650,7 @@
                 </td>
               </tr>
             </tfoot>
-          </table>
+          </table></div>
         </div>
 
         <div class="step-actions split">
@@ -500,7 +659,7 @@
             <span>Volver al Paso 1</span>
           </button>
           <button type="button" class="btn-primary" (click)="irAPaso(3)">
-            <span>Continuar a Liquidación de Mora D.S. 25714</span>
+            <span>Continuar a liquidación</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
         </div>
@@ -512,7 +671,7 @@
       <section class="step-card" *ngIf="pasoActual === 3">
         <div class="card-title-group">
           <div class="title-with-badge">
-            <h2>3. Liquidación de Aportes Devengados y Presentación Fuera de Plazo</h2>
+            <h2>Liquidación de aportes y mora</h2>
             <span class="mora-status-pill" [class.in-mora]="esPeriodoEnMora" [class.on-time]="!esPeriodoEnMora">
               <ion-icon [name]="esPeriodoEnMora ? 'alert-circle' : 'checkmark-circle'"></ion-icon>
               {{ esPeriodoEnMora ? ('EN MORA (' + diasRetrasoMora + ' DÍAS DE RETRASO)') : 'DECLARACIÓN DENTRO DE PLAZO LEGAL' }}
@@ -581,7 +740,7 @@
               </div>
               <div class="msh-cell">
                 <label>REGIONAL:</label>
-                <select [(ngModel)]="regionalMora" class="select-inline">
+                <select aria-label="Regional" [(ngModel)]="regionalMora" class="select-inline">
                   <option *ngFor="let reg of regionalesDisponibles" [value]="reg">{{ reg }}</option>
                 </select>
               </div>
@@ -613,7 +772,7 @@
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">Fecha de Pago Prevista:</span>
-                    <input type="date" [(ngModel)]="fechaPagoMora" (change)="onFechaPagoMoraChange()" class="input-param-date" />
+                    <input aria-label="Fecha de pago prevista" type="date" [(ngModel)]="fechaPagoMora" (change)="onFechaPagoMoraChange()" class="input-param-date" />
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">Día Anterior a la Fecha de Pago:</span>
@@ -637,11 +796,11 @@
                 <div class="pc-body">
                   <div class="pc-row">
                     <span class="pc-label">UFV Fecha Obligación Formal:</span>
-                    <input type="number" step="0.00001" [(ngModel)]="ufvFechaObligacion" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                    <input aria-label="UFV fecha obligación formal" type="number" step="0.00001" [(ngModel)]="ufvFechaObligacion" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">UFV Día Anterior al Pago:</span>
-                    <input type="number" step="0.00001" [(ngModel)]="ufvFechaAnteriorPago" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                    <input aria-label="UFV día anterior al pago" type="number" step="0.00001" [(ngModel)]="ufvFechaAnteriorPago" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
                   </div>
                   <div class="pc-row highlight-ret">
                     <span class="pc-label">Factor UFV (UFV2 / UFV1):</span>
@@ -660,7 +819,7 @@
                   <div class="pc-row">
                     <span class="pc-label">Tasa Anual Bancaria Comercial:</span>
                     <div class="input-with-unit">
-                      <input type="number" step="0.0001" [(ngModel)]="tasaInteresAnualMora" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                      <input aria-label="Tasa anual bancaria comercial" type="number" step="0.0001" [(ngModel)]="tasaInteresAnualMora" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
                       <span class="unit-tag">({{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}%)</span>
                     </div>
                   </div>
@@ -668,7 +827,7 @@
                     <span class="pc-label">Salario Cotizable Última Planilla:</span>
                     <div class="input-with-unit">
                       <span class="unit-prefix">Bs</span>
-                      <input type="number" step="10" [(ngModel)]="salarioCotizableUltimaPlanilla" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                      <input aria-label="Salario cotizable última planilla" type="number" step="10" [(ngModel)]="salarioCotizableUltimaPlanilla" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
                     </div>
                   </div>
                   <div class="pc-row">
@@ -827,7 +986,7 @@
           </div>
 
           <!-- RECUADRO DE FIRMAS INSTITUCIONALES -->
-          <div class="mora-signatures-box">
+          <details class="portal-disclosure signature-disclosure"><summary>Firmas y recepción institucional</summary><div class="mora-signatures-box">
             <div class="sig-line-card">
               <div class="sig-stamp-space">
                 <ion-icon name="business-outline"></ion-icon>
@@ -851,7 +1010,7 @@
                 <small>Liquidación Revisada y Sellada</small>
               </div>
             </div>
-          </div>
+          </div></details>
 
         </div>
 
@@ -872,15 +1031,15 @@
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 4">
         <div class="card-title-group">
-          <h2>4. Formulario Oficial FORM. COT. 01 — Resumen Mensual de Planillas de Salarios</h2>
-          <p>
+          <h2>Revisión y declaración · FORM. COT. 01</h2>
+          <details class="portal-disclosure"><summary>Información del formulario y código CUT</summary><p>
             Formulario reglamentario de liquidación y declaración jurada mensual conforme al Decreto Supremo Nº 25714 y R.A. ASUSS Nº 035/2026.
             Al confirmar la declaración se emite el <strong>Código Único de Trámite (CUT)</strong> para pago en entidades bancarias.
-          </p>
+          </p></details>
         </div>
 
         <!-- FORMULARIO OFICIAL FORM. COT. 01 -->
-        <div class="cot01-sheet-wrapper">
+        <div class="cot01-sheet-wrapper" tabindex="0" role="region" aria-label="Formulario oficial con desplazamiento horizontal">
           <div class="cot01-sheet">
 
             <!-- ENCABEZADO INSTITUCIONAL FORM. COT. 01 -->
@@ -933,25 +1092,25 @@
                   </td>
                   <td colspan="2" class="cell-label-val">
                     <span class="c-label">E-MAIL:</span>
-                    <input type="email" [(ngModel)]="empresaEmail" class="cell-meta-input" placeholder="correo@empresa.bo" />
+                    <input aria-label="Correo de la empresa" type="email" [(ngModel)]="empresaEmail" class="cell-meta-input" placeholder="correo@empresa.bo" />
                   </td>
                   <td class="cell-label-val">
                     <span class="c-label">TELÉFONO Y/O CEL.:</span>
-                    <input type="text" [(ngModel)]="empresaTelefono" class="cell-meta-input" placeholder="Teléfono" />
+                    <input aria-label="Teléfono de la empresa" type="text" [(ngModel)]="empresaTelefono" class="cell-meta-input" placeholder="Teléfono" />
                   </td>
                 </tr>
                 <tr>
                   <td colspan="2" class="cell-label-val">
                     <span class="c-label">ZONA / BARRIO:</span>
-                    <input type="text" [(ngModel)]="empresaZona" class="cell-meta-input" placeholder="Zona o Barrio" />
+                    <input aria-label="Zona o barrio" type="text" [(ngModel)]="empresaZona" class="cell-meta-input" placeholder="Zona o Barrio" />
                   </td>
                   <td colspan="3" class="cell-label-val">
                     <span class="c-label">CALLE / AV.:</span>
-                    <input type="text" [(ngModel)]="empresaCalle" class="cell-meta-input" placeholder="Calle o Avenida" />
+                    <input aria-label="Calle o avenida" type="text" [(ngModel)]="empresaCalle" class="cell-meta-input" placeholder="Calle o Avenida" />
                   </td>
                   <td class="cell-label-val">
                     <span class="c-label">N.º:</span>
-                    <input type="text" [(ngModel)]="empresaNro" class="cell-meta-input text-center" style="max-width: 80px;" placeholder="N°" />
+                    <input aria-label="Número de domicilio" type="text" [(ngModel)]="empresaNro" class="cell-meta-input text-center" style="max-width: 80px;" placeholder="N°" />
                   </td>
                 </tr>
               </table>
@@ -978,18 +1137,18 @@
                   <span class="anexo-lbl">FORMULARIOS RECTIFICADOS:</span>
                   <div class="anexo-inputs">
                     <span>COD. 01 FORM. COT. 02 N.º:</span>
-                    <input type="text" [(ngModel)]="formCot02Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="__________" />
+                    <input aria-label="Número formulario COT 02" type="text" [(ngModel)]="formCot02Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="__________" />
                   </div>
                 </div>
                 <div class="anexo-cell">
                   <div class="anexo-inputs">
                     <span>COD. 02 FORM. COT. 03 N.º:</span>
-                    <input type="text" [(ngModel)]="formCot03Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="__________" />
+                    <input aria-label="Número formulario COT 03" type="text" [(ngModel)]="formCot03Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="__________" />
                   </div>
                 </div>
                 <div class="anexo-cell full-width">
                   <span class="anexo-lbl">(B.1) FORMULARIO POR INSPECCIÓN:</span>
-                  <input type="text" [(ngModel)]="formularioInspeccion" [disabled]="tipoTramiteCot01 !== 'INSPECCION'" class="anexo-field wide" placeholder="N° de Acta o Requerimiento de Fiscalización CSCyRA" />
+                  <input aria-label="Formulario por inspección" type="text" [(ngModel)]="formularioInspeccion" [disabled]="tipoTramiteCot01 !== 'INSPECCION'" class="anexo-field wide" placeholder="N° de Acta o Requerimiento de Fiscalización CSCyRA" />
                 </div>
               </div>
             </div>
@@ -1170,11 +1329,11 @@
                   <div class="sig-meta">
                     <div class="meta-field">
                       <label>NOMBRE COMPLETO:</label>
-                      <input type="text" [(ngModel)]="nombreRepresentanteLegal" class="sig-input" placeholder="Nombre completo" />
+                      <input aria-label="Nombre del representante legal" type="text" [(ngModel)]="nombreRepresentanteLegal" class="sig-input" placeholder="Nombre completo" />
                     </div>
                     <div class="meta-field">
                       <label>C.I.:</label>
-                      <input type="text" [(ngModel)]="ciRepresentanteLegal" class="sig-input" placeholder="N° C.I. y extensión" />
+                      <input aria-label="Cédula del representante legal" type="text" [(ngModel)]="ciRepresentanteLegal" class="sig-input" placeholder="N° C.I. y extensión" />
                     </div>
                     <div class="meta-field">
                       <label>FECHA:</label>
@@ -1274,14 +1433,15 @@
     <!-- ============================================================== -->
     <!-- VISTA SECUNDARIA: MIS DECLARACIONES ANTERIORES                 -->
     <!-- ============================================================== -->
-    <main class="wizard-container" *ngIf="vistaDashboard === 'historial'">
+    <main class="wizard-container history-container" *ngIf="vistaDashboard === 'historial'">
+      <div class="loading-inline" role="status" *ngIf="cargandoDeclaraciones"><ion-spinner name="crescent"></ion-spinner> Cargando declaraciones…</div>
       <section class="step-card full-width">
         <div class="card-title-group">
-          <h2>Historial de Declaraciones Patronales</h2>
+          <h2>Declaraciones registradas</h2>
           <p>Registro histórico de planillas declaradas y códigos CUT emitidos por su empresa ante la CSC.</p>
         </div>
 
-        <div class="table-scroll-container">
+        <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
           <table class="grid-table">
             <thead>
               <tr>
@@ -1309,12 +1469,12 @@
                   </span>
                 </td>
                 <td class="text-center">
-                  <button type="button" class="btn-table-action" (click)="descargarPdf()" title="Reimprimir Comprobante">
+                  <button type="button" class="btn-table-action" (click)="descargarPdf()" title="Reimprimir Comprobante" aria-label="Reimprimir comprobante">
                     <ion-icon name="print-outline"></ion-icon>
                   </button>
                 </td>
               </tr>
-              <tr *ngIf="misDeclaraciones.length === 0">
+              <tr *ngIf="misDeclaraciones.length === 0 && !cargandoDeclaraciones">
                 <td colspan="8" class="text-center text-muted" style="padding: 30px">
                   No cuenta con declaraciones registradas en gestiones anteriores.
                 </td>
@@ -1324,7 +1484,9 @@
         </div>
       </section>
     </main>
-
+      <footer class="workspace-footer">INTEGRA <span>Portal Digital del Empleador · CSCyRA</span></footer>
+      </div>
+    </div>
   </div>
 
   <!-- ============================================================== -->

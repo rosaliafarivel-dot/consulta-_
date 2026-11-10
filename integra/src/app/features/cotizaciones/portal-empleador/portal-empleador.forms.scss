@@ -1,0 +1,841 @@
+// Operational controls, payroll and liquidation. Component-scoped.
+@media screen {
+  // Period selection, real metrics and payroll inputs.
+  .periodo-selector-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .selector-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .selector-box label {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .select-field {
+    width: 100%;
+    height: 44px;
+    font-size: 13px;
+  }
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .overview-card {
+    position: relative;
+    border: 1px solid var(--csc-border);
+    border-top: 3px solid #c4d8f4;
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+  }
+  .overview-card > span:not(.overview-icon) {
+    font-size: 11px;
+    font-weight: 600;
+    color: #526880;
+    padding-right: 28px;
+  }
+  .overview-card > strong {
+    font-size: clamp(20px, 2vw, 27px);
+    color: var(--csc-navy);
+    font-weight: 700;
+    letter-spacing: -.7px;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .overview-card small {
+    font-size: 10px;
+    color: var(--csc-muted);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  .overview-card strong small {
+    font-size: 14px;
+    color: #526880;
+  }
+  .overview-icon {
+    position: absolute;
+    right: 16px;
+    top: 14px;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    color: var(--csc-primary);
+    background: #edf4ff;
+    border-radius: 8px;
+  }
+  .overview-card.accent {
+    border-top-color: var(--csc-accent);
+    background: #f7fcfd;
+  }
+  .overview-card.accent .overview-icon {
+    background: #e3f6f7;
+    color: #087f8c;
+  }
+  .info-callout {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px;
+    background: #f0f7fd;
+    border: 1px solid #dbeaf7;
+    border-radius: 10px;
+  }
+  .callout-icon {
+    font-size: 22px;
+    color: var(--csc-primary);
+  }
+  .callout-content h4 {
+    font-size: 13px;
+    margin: 0 0 6px;
+    color: #244e7b;
+  }
+  .callout-content p {
+    color: #526880;
+    font-size: 12px;
+    margin: 0 0 8px;
+  }
+  .badge-count {
+    font-size: 10px;
+    color: #315d85;
+    font-weight: 600;
+  }
+  .excel-import-box {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    align-items: center;
+    padding: 24px 0;
+    margin-top: 8px;
+    border-bottom: 1px solid var(--csc-border);
+  }
+  .eib-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .eib-left > ion-icon {
+    font-size: 26px;
+    color: #087f8c;
+  }
+  .eib-left strong {
+    font-size: 13px;
+  }
+  .eib-left p {
+    color: var(--csc-muted);
+    font-size: 11px;
+    margin: 5px 0 0;
+  }
+  .btn-file-upload {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #bdd0e9;
+    background: #fff;
+    border-radius: 8px;
+    color: var(--csc-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn-file-upload input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .btn-file-upload:focus-within {
+    outline: 3px solid var(--csc-primary);
+    outline-offset: 3px;
+  }
+  .btn-primary, .btn-primary-hero, .btn-secondary, .btn-add-worker, .btn-sync-ufv, .btn-print-sheet {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+  .btn-primary, .btn-primary-hero {
+    background: var(--csc-primary);
+    color: #fff;
+  }
+  .btn-primary:hover, .btn-primary-hero:hover {
+    background: var(--csc-primary-light);
+  }
+  .btn-primary-hero > span {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-secondary, .btn-add-worker, .btn-sync-ufv, .btn-print-sheet {
+    background: #fff;
+    border-color: #cdd9e8;
+    color: #355778;
+  }
+  .btn-secondary:hover, .btn-add-worker:hover, .btn-sync-ufv:hover, .btn-print-sheet:hover {
+    background: #edf4ff;
+  }
+  .step-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--csc-border);
+  }
+  .step-actions.right {
+    justify-content: flex-end;
+  }
+  .step-actions.split {
+    justify-content: space-between;
+  }
+  .live-metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .metric-item {
+    padding: 16px;
+    border: 1px solid var(--csc-border);
+    border-top: 3px solid #c4d8f4;
+    border-radius: 8px;
+    min-width: 0;
+  }
+  .m-label {
+    display: block;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #526880;
+    margin-bottom: 8px;
+  }
+  .m-val {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--csc-navy);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .metric-item.total {
+    background: #f0fafb;
+    border-top-color: var(--csc-accent);
+  }
+  .metric-item.warning {
+    border-top-color: #e3b262;
+    background: #fffcf6;
+  }
+  .grilla-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .gt-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .gt-left h3 {
+    font-size: 15px;
+    margin: 0;
+  }
+  .periodo-badge {
+    font-size: 10px;
+    padding: 6px 8px;
+  }
+  .table-scroll-container {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--csc-border);
+    border-radius: 8px;
+    scrollbar-color: #bacbdf #f4f7fb;
+    scrollbar-width: thin;
+  }
+  .grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .grid-table th {
+    padding: 12px;
+    background: #f4f7fb;
+    color: #526880;
+    font-weight: 600;
+    font-size: 10px;
+    white-space: nowrap;
+    text-align: left;
+    border-bottom: 1px solid var(--csc-border);
+  }
+  .grid-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--csc-border);
+    line-height: 1.5;
+  }
+  .grid-table tbody tr:nth-child(even) {
+    background: #fafcfe;
+  }
+  .grid-table tbody tr:hover {
+    background: #f0f6ff;
+  }
+  .grid-table .text-right {
+    text-align: right;
+  }
+  .grid-table .text-center {
+    text-align: center;
+  }
+  .grid-table .header-group th {
+    background: #eaf1f9;
+    color: #355778;
+    letter-spacing: .7px;
+    font-size: 9px;
+  }
+  .grid-table .header-group .ingresos, .grid-table .header-group .liquidacion {
+    background: #e6f5f6;
+    color: #276970;
+  }
+  .cell-input, .cell-select {
+    width: 100%;
+    min-width: 90px;
+    padding: 8px;
+    background: #fff;
+    font-size: 12px;
+    border-color: #d9e2ee;
+  }
+  .cell-input[placeholder='Nombre completo'] {
+    min-width: 230px;
+  }
+  .cell-select {
+    min-width: 155px;
+  }
+  .grid-table .col-highlight {
+    background: #f0f6ff;
+  }
+  .grid-table .col-csc {
+    background: #eef9f7;
+    color: #156456;
+  }
+  .grid-table .totals-row {
+    background: #edf3fa;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-sub-smn, .badge-cargo, .badge-smn-target, .status-badge {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 4px 7px;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .badge-sub-smn {
+    display: block;
+    margin-top: 4px;
+    background: #fff2d9;
+    color: #8f5106;
+  }
+  .badge-cargo {
+    background: #edf1f6;
+  }
+  .badge-smn-target {
+    color: #8f5106;
+    background: #fff2d9;
+    white-space: nowrap;
+  }
+  .btn-remove-worker, .btn-remove {
+    background: #fff0ef;
+    color: #b42318;
+    border: 1px solid #f5cfca;
+    border-radius: 7px;
+    width: 36px;
+    height: 36px;
+  }
+  .subtabla-smn-container {
+    margin-top: 24px;
+    border-top: 3px solid #e3b262;
+    padding-top: 16px;
+  }
+  .subtabla-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .sh-left {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .sh-left > ion-icon {
+    color: #a15b0a;
+    font-size: 22px;
+  }
+  .sh-left h4 {
+    font-size: 14px;
+    margin: 0;
+  }
+  .sh-left p {
+    font-size: 12px;
+  }
+  .sub-table {
+    min-width: 960px;
+  }
+  .highlight-diff, .highlight-subaporte {
+    background: #fffcf3;
+  }
+  .status-badge {
+    color: #8f5106;
+    background: #fff3db;
+    font-weight: 600;
+  }
+  .status-badge.aprobada {
+    color: #08775c;
+    background: #e6f7ef;
+  }
+  .btn-table-action {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid #d6e1ef;
+    background: #fff;
+    color: var(--csc-primary);
+    font-size: 18px;
+  }
+  .history-container .grid-table {
+    min-width: 860px;
+  }
+  .loading-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    color: var(--csc-primary);
+  }
+  .loading-inline ion-spinner {
+    width: 20px;
+    height: 20px;
+  }
+
+  // Liquidation: visible warnings and editable parameters; restrained summary.
+  .title-with-badge {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .mora-status-pill, .mvs-badge, .mora-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .in-mora, .mvs-badge-mora {
+    color: #9a4c0a;
+    background: #fff0dd;
+  }
+  .on-time, .mvs-badge-ontime {
+    color: #08775c;
+    background: #e7f6f0;
+  }
+  .mora-banner {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 16px;
+    border: 1px solid #cce6dc;
+    border-radius: 8px;
+    background: #f2faf6;
+    margin-bottom: 24px;
+  }
+  .mora-banner.banner-mora {
+    border-color: #f3dbb9;
+    background: #fffaf3;
+  }
+  .mb-icon {
+    font-size: 25px;
+    color: #08775c;
+  }
+  .banner-mora .mb-icon {
+    color: #a15b0a;
+  }
+  .mb-text {
+    flex: 1;
+  }
+  .mb-text h4 {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+  .mb-text p {
+    font-size: 12px;
+    margin: 0;
+    color: #526071;
+  }
+  .mb-total {
+    min-width: 125px;
+    text-align: right;
+  }
+  .mbt-label {
+    display: block;
+    font-size: 10px;
+    color: #667085;
+  }
+  .mbt-val {
+    display: block;
+    font-size: 18px;
+    margin-top: 8px;
+  }
+  .mora-sheet-container {
+    border: 1px solid var(--csc-border);
+    border-radius: 10px;
+  }
+  .mora-sheet-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--csc-border);
+  }
+  .msh-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .msh-escudo {
+    display: grid;
+    place-items: center;
+    background: var(--csc-navy);
+    color: #fff;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .msh-titles {
+    flex: 1;
+    min-width: 180px;
+  }
+  .msh-inst, .msh-dept {
+    display: block;
+    font-size: 9px;
+    color: #667085;
+    margin-bottom: 4px;
+  }
+  .msh-doc {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+    color: var(--csc-navy);
+  }
+  .msh-tools {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .msh-tools button {
+    font-size: 11px;
+    padding: 8px 12px;
+  }
+  .msh-empresa-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .msh-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .msh-cell label {
+    font-size: 9px;
+    color: #667085;
+    letter-spacing: .5px;
+  }
+  .select-inline {
+    font-size: 12px;
+    width: 100%;
+  }
+  .mora-params-panel {
+    padding: 20px;
+    background: #f8fafc;
+  }
+  .params-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .params-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+  }
+  .param-card {
+    background: #fff;
+    border: 1px solid var(--csc-border);
+    border-radius: 8px;
+    min-width: 0;
+  }
+  .pc-header {
+    padding: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--csc-border);
+    color: #365777;
+  }
+  .pc-body {
+    padding: 12px;
+  }
+  .pc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    font-size: 11px;
+  }
+  .pc-label {
+    color: #526071;
+    flex: 1;
+  }
+  .pc-val {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .input-param-num {
+    width: 102px;
+    text-align: right;
+    font-size: 12px;
+    padding: 8px;
+  }
+  .input-param-date {
+    width: 143px;
+    padding: 8px;
+    font-size: 12px;
+  }
+  .input-with-unit {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    max-width: 140px;
+  }
+  .unit-tag, .unit-prefix {
+    font-size: 10px;
+    color: #667085;
+  }
+  .highlight-ret {
+    margin-top: 4px;
+    border-top: 1px solid var(--csc-border);
+  }
+  .mora-visual-summary {
+    padding: 20px;
+  }
+  .mvs-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .mvs-title-block {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mvs-icon {
+    color: #087f8c;
+    font-size: 23px;
+  }
+  .mvs-title {
+    font-size: 12px;
+    margin: 0;
+    color: #365777;
+    letter-spacing: .7px;
+  }
+  .mvs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .mvs-card {
+    border: 1px solid var(--csc-border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .mvs-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px;
+    background: #f4f7fb;
+    font-size: 10px;
+    font-weight: 700;
+    color: #526880;
+  }
+  .mvs-card-body {
+    padding: 8px 14px;
+  }
+  .mvs-item-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 0;
+    font-size: 11px;
+    border-bottom: 1px solid #edf1f6;
+  }
+  .item-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .item-info strong {
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .item-value, .item-value-highlight {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .subtotal-row {
+    border: none;
+    color: var(--csc-navy);
+  }
+  .recargos-subtotal {
+    color: #9a4c0a;
+  }
+  .mvs-hero-total {
+    margin-top: 16px;
+    border: 1px solid #d6e5ed;
+    border-radius: 10px;
+    background: #f0f8fa;
+    overflow: hidden;
+  }
+  .mht-top-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 16px 20px;
+    border-bottom: 1px solid #d6e5ed;
+  }
+  .mht-item {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .mht-label {
+    font-size: 9px;
+    color: #526880;
+  }
+  .mht-main-row {
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    background: var(--csc-navy);
+    color: #fff;
+  }
+  .main-title {
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    color: #80e0e8;
+  }
+  .main-letras {
+    margin: 0;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #d1dfec;
+  }
+  .mht-main-amount {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .currency-prefix {
+    font-size: 15px;
+    color: #b7ccdd;
+  }
+  .main-amount-number {
+    font-size: 30px;
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .signature-disclosure {
+    margin: 0 20px 20px;
+  }
+  .mora-signatures-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
+  .sig-line-card {
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    font-size: 11px;
+    color: #667085;
+  }
+  .sig-stamp-space {
+    min-height: 60px;
+    display: grid;
+    place-items: center;
+  }
+  .sig-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid #cbd5e1;
+    padding-top: 12px;
+  }
+
+}

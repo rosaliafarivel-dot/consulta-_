@@ -1,0 +1,504 @@
+@media screen {
+  // Adapt the on-screen official form without changing its separate printed copy.
+  .cot01-sheet-wrapper {
+    background: #f7f9fc;
+    padding: 16px;
+    border-radius: 10px;
+  }
+  .cot01-sheet {
+    min-width: 800px;
+    max-width: 1100px;
+    border: 1px solid #cdd9e8;
+    border-radius: 8px;
+    box-shadow: none;
+    font-family: inherit;
+  }
+  .cot01-header-block {
+    padding: 20px;
+    border-bottom: 1px solid #cdd9e8;
+    background: #fff;
+    gap: 16px;
+  }
+  .cot01-header-block .cot01-inst-info .cot01-title-inst {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .cot01-header-block .cot01-inst-info .cot01-title-doc {
+    font-size: 12px;
+  }
+  .cot01-header-block .cot01-inst-info .cot01-title-sub {
+    font-size: 10px;
+  }
+  .cot01-header-block .cot01-cut-box {
+    border: 1px solid #cdd9e8;
+  }
+  .cot01-header-block .cot01-cut-box .cot01-cut-number .nro-val {
+    font-size: 13px;
+  }
+  .cot01-section {
+    border-bottom: 1px solid #d6e1ef;
+  }
+  .cot01-section .cot01-section-header {
+    background: #edf3fa;
+    color: #365777;
+    font-size: 10px;
+    padding: 12px;
+    border-color: #d6e1ef;
+    letter-spacing: .4px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .cot01-table-meta td, .cot01-data-table td, .cot01-data-table th {
+    padding: 10px;
+    border-color: #e3e9f1;
+    font-size: 11px;
+  }
+  .cot01-table-meta td .c-label {
+    font-size: 9px;
+  }
+  .cot01-table-meta td .cell-meta-input, .cot01-anexos-grid .anexo-cell .anexo-field, .section-declaracion-jurada .declaracion-signatures-grid .sig-card.emp-sig .sig-meta .meta-field .sig-input {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .cot01-anexos-grid .anexo-cell {
+    border-color: #e3e9f1;
+    padding: 12px;
+  }
+  .cot01-data-table .font-mono {
+    font-family: inherit;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+  .section-total-cancelar .row-grand-total .cell-words .words-val {
+    font-size: 12px;
+  }
+  .section-total-cancelar .row-grand-total .total-final-box .total-final-val {
+    font-family: inherit;
+    font-size: 19px;
+  }
+  .bancos-callout {
+    background: #f0f7fd;
+    border-color: #d6e5f7;
+  }
+  .bancos-callout .bc-title, .bancos-callout .bc-grid .bc-bank {
+    font-size: 11px;
+  }
+  .declaration-action-box {
+    padding: 24px;
+    border: 1px solid #d6e5f7;
+    background: #f5f9ff;
+    border-radius: 10px;
+  }
+  .declaration-action-box .terms-note {
+    font-size: 12px;
+    color: #526071;
+    line-height: 1.6;
+  }
+  .declaration-action-box .btn-primary-hero.wide {
+    max-width: 600px;
+  }
+  .cut-success-box {
+    border: 1px solid #a8d6c3;
+    border-left: 4px solid #08775c;
+    border-radius: 10px;
+    padding: 24px;
+  }
+  .cut-success-box .csb-content {
+    min-width: 0;
+  }
+  .cut-success-box .csb-content .cut-code-badge {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cut-success-box .csb-content .cut-code-badge .cut-value {
+    font-size: 23px;
+    overflow-wrap: anywhere;
+  }
+  .cut-success-box .csb-content .csb-buttons .btn-primary-hero {
+    height: auto;
+    min-height: 44px;
+    padding: 12px 16px;
+    background: var(--csc-primary);
+  }
+  .cut-success-box .csb-content .csb-instructions {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .btn-row-del {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: #b42318;
+    background: #fff1ef;
+    border: 1px solid #f2d4ce;
+    border-radius: 7px;
+  }
+}
+@media screen and (max-width: 1200px) {
+  .portal-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .portal-workspace {
+    padding: 24px 20px 0;
+  }
+  .header-section {
+    display: none;
+  }
+  .step-item {
+    padding: 10px 6px;
+    gap: 7px;
+  }
+  .step-title {
+    font-size: 11px;
+  }
+  .step-desc {
+    font-size: 9px;
+  }
+  .step-card {
+    padding: 20px;
+  }
+  .overview-card {
+    padding: 16px;
+  }
+  .overview-icon {
+    right: 12px;
+  }
+  .excel-import-box {
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .eib-right {
+    max-width: 220px;
+    flex-shrink: 0;
+  }
+  .mvs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media screen and (max-width: 900px) {
+  .portal-header {
+    padding: 10px 16px;
+    gap: 12px;
+    min-height: 68px;
+  }
+  .mobile-menu {
+    display: inline-flex;
+  }
+  .portal-layout, .menu-compacto .portal-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .portal-sidebar {
+    display: none;
+    position: static;
+    height: auto;
+    width: 100%;
+    padding: 16px;
+    gap: 12px;
+    border-bottom: 1px solid var(--csc-border);
+    border-right: none;
+  }
+  .portal-sidebar.mobile-open {
+    display: flex;
+  }
+  .menu-compacto .sidebar-copy {
+    display: block;
+  }
+  .menu-compacto .sidebar-company {
+    display: flex;
+  }
+  .menu-compacto .sidebar-heading, .menu-compacto .nav-item {
+    justify-content: flex-start;
+    padding-left: 12px;
+  }
+  .collapse-menu, .sidebar-footer {
+    display: none;
+  }
+  .sidebar-company, .menu-compacto .sidebar-company {
+    display: flex;
+  }
+  .nav-resources {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .menu-compacto .nav-resources summary {
+    justify-content: flex-start;
+    padding: 12px;
+    gap: 12px;
+  }
+  .portal-workspace {
+    padding: 20px;
+  }
+  .account-info {
+    max-width: 250px;
+  }
+  .login-wrapper {
+    gap: 32px;
+  }
+  .login-intro {
+    max-width: 300px;
+  }
+  .login-intro h2 {
+    font-size: 34px;
+  }
+  .login-card {
+    max-width: 400px;
+    padding: 28px;
+  }
+}
+@media screen and (max-width: 600px) {
+  .portal-header {
+    padding: 8px 12px;
+  }
+  .header-brand {
+    gap: 6px;
+  }
+  .header-brand strong {
+    font-size: 15px;
+    letter-spacing: 2px;
+  }
+  .header-brand div > span {
+    display: none;
+  }
+  .brand-symbol {
+    font-size: 25px;
+  }
+  .account-info {
+    display: none;
+  }
+  .header-account {
+    gap: 4px;
+  }
+  .account-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .portal-workspace {
+    padding: 16px 12px 0;
+  }
+  .breadcrumb {
+    font-size: 10px;
+    margin-bottom: 20px;
+  }
+  .page-title-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .page-title-row h1 {
+    font-size: 24px;
+  }
+  .page-title-row p {
+    font-size: 12px;
+  }
+  .period-context {
+    font-size: 11px;
+    padding: 7px 10px;
+  }
+  .stepper-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 16px;
+    padding: 6px;
+  }
+  .step-item {
+    min-height: 64px;
+    padding: 9px;
+  }
+  .step-circle {
+    width: 26px;
+    height: 26px;
+  }
+  .step-card {
+    padding: 16px;
+  }
+  .card-title-group h2 {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .card-title-group {
+    margin-bottom: 20px;
+  }
+  .periodo-selector-grid {
+    gap: 12px;
+  }
+  .overview-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .overview-card {
+    padding: 14px 16px;
+    gap: 6px;
+  }
+  .overview-card > strong {
+    font-size: 24px;
+  }
+  .info-callout {
+    padding: 12px;
+    gap: 10px;
+  }
+  .excel-import-box {
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .eib-right {
+    max-width: none;
+    width: 100%;
+  }
+  .step-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .step-actions button {
+    width: 100%;
+    min-height: 46px;
+  }
+  .grilla-toolbar, .subtabla-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .live-metrics-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metric-item {
+    padding: 12px;
+  }
+  .metric-item.total {
+    grid-column: 1 / -1;
+  }
+  .m-val {
+    font-size: 16px;
+  }
+  .grid-table td {
+    padding: 8px;
+  }
+  .mora-banner {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px;
+  }
+  .mb-text {
+    min-width: 180px;
+  }
+  .mb-total {
+    width: 100%;
+    text-align: left;
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+  }
+  .mbt-val {
+    margin-top: 4px;
+  }
+  .mora-sheet-header, .mora-params-panel, .mora-visual-summary {
+    padding: 12px;
+  }
+  .msh-empresa-grid {
+    grid-template-columns: 1fr;
+  }
+  .msh-tools {
+    width: 100%;
+  }
+  .msh-tools button {
+    flex: 1;
+  }
+  .msh-escudo {
+    display: none;
+  }
+  .mvs-item-row {
+    gap: 8px;
+    font-size: 10px;
+  }
+  .mht-top-row, .mht-main-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+  }
+  .main-amount-number {
+    font-size: 27px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .mht-main-amount {
+    max-width: 100%;
+  }
+  .signature-disclosure {
+    margin: 0 12px 12px;
+  }
+  .mora-signatures-box {
+    grid-template-columns: 1fr;
+  }
+  .cot01-sheet-wrapper {
+    padding: 8px;
+  }
+  .declaration-action-box {
+    padding: 16px;
+  }
+  .cut-success-box {
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+  .cut-success-box .csb-icon {
+    font-size: 28px;
+  }
+  .cut-success-box .csb-content .csb-subtitle {
+    font-size: 11px;
+  }
+  .cut-success-box .csb-content .cut-code-badge .cut-value {
+    font-size: 20px;
+  }
+  .cut-success-box .csb-content .cut-code-badge .cut-label {
+    font-size: 11px;
+  }
+  .workspace-footer {
+    flex-wrap: wrap;
+    line-height: 1.6;
+  }
+  .login-wrapper {
+    flex-direction: column;
+    gap: 24px;
+    padding: 28px 16px;
+  }
+  .login-intro {
+    max-width: 440px;
+    padding: 0;
+    align-self: center;
+    width: 100%;
+    gap: 20px;
+  }
+  .login-intro h2 {
+    font-size: 28px;
+    margin: 10px 0;
+  }
+  .login-intro h2 br {
+    display: none;
+  }
+  .login-intro p {
+    font-size: 12px;
+    margin-bottom: 0;
+  }
+  .login-intro ol, .login-intro-footer {
+    display: none;
+  }
+  .login-brand {
+    font-size: 18px;
+  }
+  .login-card {
+    max-width: 440px;
+    padding: 24px;
+  }
+  .portal-title {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
