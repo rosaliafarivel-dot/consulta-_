@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { PrevisualizacionMoraPortal } from '../models/liquidacion-portal.model';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -164,7 +165,7 @@ export class CotizacionesService {
     return this.http
       .post<{ data: LiquidacionMora }>(
         `${this.base}/cotizaciones/planillas/${planillaId}/liquidar-mora`,
-        params
+        { fechaLiquidacion: params.fechaLiquidacion, tasaInteresBcb: params.tasaInteresBcb }
       )
       .pipe(map(res => res.data));
   }
@@ -258,6 +259,11 @@ export class CotizacionesService {
 
     return this.http
       .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/autogenerar-planilla`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  previsualizarLiquidacionPortal(payload: object): Observable<PrevisualizacionMoraPortal> {
+    return this.http.post<{ data: PrevisualizacionMoraPortal }>(`${this.base}/portal-empleador/liquidacion/previsualizar`, payload)
       .pipe(map(res => res.data));
   }
 

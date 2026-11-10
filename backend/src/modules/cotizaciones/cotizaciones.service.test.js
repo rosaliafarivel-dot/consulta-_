@@ -1,3 +1,5 @@
+jest.mock('../../services/ufv.service', () => ({ obtenerUfv: jest.fn(), consultarRango: jest.fn() }));
+const UfvService = require('../../services/ufv.service');
 jest.mock('../../config/prisma-client', () => ({
   empresa: { findUnique: jest.fn() },
   planillaSalarios: {
@@ -372,11 +374,10 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
 
       prisma.planillaSalarios.findUnique.mockResolvedValue(fakePlanilla);
 
-      // Simulación de valores UFV y tasa
+      UfvService.obtenerUfv.mockResolvedValueOnce(2.4512).mockResolvedValueOnce(2.5184);
+      // Simulación de valores UFV oficiales desde el proveedor y tasa
       const params = {
         fechaLiquidacion: '2026-05-15',
-        ufvVencimiento: 2.4512,
-        ufvLiquidacion: 2.5184,
         tasaInteresBcb: 4.5,
       };
 

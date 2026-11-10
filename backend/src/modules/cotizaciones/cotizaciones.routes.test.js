@@ -1,3 +1,5 @@
+jest.mock('../../services/ufv.service', () => ({ obtenerUfv: jest.fn(), consultarRango: jest.fn() }));
+const UfvService = require('../../services/ufv.service');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const XLSX = require('xlsx');
@@ -88,6 +90,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    UfvService.consultarRango.mockResolvedValue({ registros: [], ultimaFechaDisponible: null });
     prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA' });
   });
 
@@ -237,6 +240,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
   });
 
   test('POST /api/cotizaciones/planillas/:id/liquidar-mora - genera liquidación DS 25714', async () => {
+    UfvService.obtenerUfv.mockResolvedValueOnce(2.4512).mockResolvedValueOnce(2.5184);
     prisma.planillaSalarios.findUnique.mockResolvedValue({
       id: 20,
       empresaId: 1,
@@ -270,8 +274,6 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       .post('/api/cotizaciones/planillas/20/liquidar-mora')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        ufvVencimiento: 2.4512,
-        ufvLiquidacion: 2.5184,
         tasaInteresBcb: 4.5,
       });
 
@@ -612,6 +614,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       const payload = {
         gestion: 2026,
         mes: 4,
+        fechaPago: '2026-05-28',
         trabajadores: [
           {
             ci: '7821940 OR',
@@ -634,6 +637,43 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(res.body.data.sha256).toBeDefined();
       expect(res.body.data.pls_estado).toBe('BORRADOR');
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
+      expect(res.body.data.importeTotalACancelar).toBe(330);
+      expect(prisma.planillaSalarios.create.mock.calls[0][0].data.observaciones).toContain('LIQUIDACION_PORTAL:');
     });
   });
+  test('el API rechaza UFV manipulada en previsualización, declaración y liquidación interna', async () => {
+    for (const ruta of ['/api/portal-empleador/liquidacion/previsualizar', '/api/portal-empleador/empresas/1/declarar-en-linea', '/api/cotizaciones/planillas/20/liquidar-mora']) {
+      const res = await request(app).post(ruta).set('Authorization', `Bearer ${token}`).send({ ufvLiquidacion: 999 });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('ufv_no_editable');
+    }
+    expect(prisma.planillaSalarios.create).not.toHaveBeenCalled();
+    expect(prisma.liquidacionMora.create).not.toHaveBeenCalled();
+  });
+
+  test('no guarda ni genera CUT si falta UFV requerida, aunque el navegador envíe un total', async () => {
+    const res = await request(app).post('/api/portal-empleador/empresas/1/declarar-en-linea').send({
+      gestion: 2026, mes: 8, fechaPago: '2026-10-29', importeTotalACancelar: 1,
+      trabajadores: [{ haberBasico: 4000 }]
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('ufv_no_disponible');
+    expect(prisma.planillaSalarios.create).not.toHaveBeenCalled();
+    expect(prisma.planillaSalarios.update).not.toHaveBeenCalled();
+  });
+
+  test('la previsualización respeta la base original del portal y el gráfico', async () => {
+    UfvService.consultarRango.mockResolvedValue({ registros: [
+      { fecha: '2026-09-30', valor: 3.35141 }, { fecha: '2026-10-28', valor: 3.36481 }
+    ], ultimaFechaDisponible: '2026-10-28' });
+    const res = await request(app).post('/api/portal-empleador/liquidacion/previsualizar').send({
+      gestion: 2026, mes: 8, fechaPago: '2026-10-29',
+      trabajadores: [{ haberBasico: 4000 }, { haberBasico: 0 }, { haberBasico: 2000, tipoPersonal: 'RENTISTA' }]
+    });
+    expect(res.status).toBe(200);
+    // 400 + nivelación 330 + rentista 60: no aplica nuevamente el 10%.
+    expect(res.body.data.resultado.aporteBaseMora).toBe(790);
+    expect(res.body.data.puntos.at(-1)).toMatchObject(res.body.data.resultado);
+  });
+
 });

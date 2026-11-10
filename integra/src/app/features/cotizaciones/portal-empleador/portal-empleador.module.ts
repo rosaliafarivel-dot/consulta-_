@@ -3,10 +3,12 @@ import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../../shared/shared.module';
 import { PortalEmpleadorPage } from './portal-empleador.page';
 
+import { EvolucionMoraComponent } from './evolucion-mora.component';
+
 const routes: Routes = [{ path: '', component: PortalEmpleadorPage }];
 
 @NgModule({
-  declarations: [PortalEmpleadorPage],
+  declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class PortalEmpleadorModule {}

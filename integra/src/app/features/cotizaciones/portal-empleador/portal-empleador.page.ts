@@ -1,9 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { AlertController, LoadingController, ToastController } from '@ionic/angular';
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
-import { obtenerUfvBcb } from '../../../core/utils/ufv-bcb.util';
+import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
+import { Subscription } from 'rxjs';
 
 export interface EmpresaPortal {
   emp_id: number;
@@ -60,10 +61,11 @@ export interface TrabajadorGrilla {
     './portal-empleador.page.scss',
     './portal-empleador.forms.scss',
     './portal-empleador.documents.scss',
-    './portal-empleador.responsive.scss'
+    './portal-empleador.responsive.scss',
+    './portal-empleador.liquidacion.scss'
   ]
 })
-export class PortalEmpleadorPage implements OnInit {
+export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // Estado exclusivamente visual del menú; no interviene en el trámite.
   menuCompacto = false;
   menuMovilAbierto = false;
@@ -183,8 +185,22 @@ export class PortalEmpleadorPage implements OnInit {
   fechaAnteriorPagoMora: string = '';
   diasRetrasoMora: number = 0;
   tasaInteresAnualMora: number = 0.0999; // 9.99% anual bancaria comercial
-  ufvFechaObligacion: number = 3.35141;
-  ufvFechaAnteriorPago: number = 3.36481;
+  ufvFechaObligacion: number | null = null;
+  ufvFechaAnteriorPago: number | null = null;
+  previsualizacionMora: PrevisualizacionMoraPortal | null = null;
+  cargandoUfv = false;
+  errorUfv = '';
+  liquidacionDisponible = false;
+  private consultaMora?: Subscription;
+  private claveLiquidacion = '';
+  private versionConsulta = 0;
+  private temporizadorMora?: ReturnType<typeof setTimeout>;
+
+  ngOnDestroy(): void {
+    this.consultaMora?.unsubscribe();
+    clearTimeout(this.temporizadorMora);
+  }
+
   factorUfvMora: number = 1.0;
   salarioCotizableUltimaPlanilla: number = 3300.00;
   cotizacionUltimaPlanilla: number = 330.00;
@@ -389,6 +405,12 @@ export class PortalEmpleadorPage implements OnInit {
   }
 
   cerrarSesion(): void {
+    this.consultaMora?.unsubscribe();
+    clearTimeout(this.temporizadorMora);
+    this.versionConsulta++;
+    this.claveLiquidacion = '';
+    this.liquidacionDisponible = false;
+    this.previsualizacionMora = null;
     sessionStorage.removeItem('integra_portal_empleador');
     this.empresaActiva = null;
     this.tokenPortal = null;
@@ -415,6 +437,10 @@ export class PortalEmpleadorPage implements OnInit {
     if (paso === 4) {
       this.recalcularEnVivo();
       this.recalcularHojaMora();
+      if (!this.liquidacionDisponible) {
+        this.mostrarAlerta('Liquidación pendiente', 'Espere la verificación de las UFV oficiales en el paso 3.');
+        return;
+      }
       if (this.trabajadoresGrilla.length === 0) {
         this.mostrarAlerta('Nómina Vacía', 'Debe contar con trabajadores en la nómina para emitir el formulario FORM. COT. 01.');
         return;
@@ -633,19 +659,11 @@ export class PortalEmpleadorPage implements OnInit {
 
     // 2. Fecha de pago: por defecto hoy si no se ha fijado
     if (!this.fechaPagoMora) {
-      const hoy = new Date();
-      const yyyy = hoy.getFullYear();
-      const mm = String(hoy.getMonth() + 1).padStart(2, '0');
-      const dd = String(hoy.getDate()).padStart(2, '0');
-      this.fechaPagoMora = `${yyyy}-${mm}-${dd}`;
+      this.fechaPagoMora = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     }
 
     // 3. Día anterior a la fecha de pago
     this.actualizarFechaAnteriorPago();
-
-    // 4. UFVs oficiales de referencia
-    this.ufvFechaObligacion = obtenerUfvBcb(this.fechaObligacionFormalMora);
-    this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
 
     // 5. Salario cotizable última planilla
     if (this.totalesGrilla && this.totalesGrilla.totalGanadoGlobal > 0) {
@@ -673,83 +691,92 @@ export class PortalEmpleadorPage implements OnInit {
 
   onFechaPagoMoraChange(): void {
     this.actualizarFechaAnteriorPago();
-    this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
     this.recalcularHojaMora();
   }
 
   actualizarUfvsDesdeBcb(): void {
-    if (this.fechaObligacionFormalMora) {
-      this.ufvFechaObligacion = obtenerUfvBcb(this.fechaObligacionFormalMora);
-    }
-    if (this.fechaAnteriorPagoMora) {
-      this.ufvFechaAnteriorPago = obtenerUfvBcb(this.fechaAnteriorPagoMora);
-    }
+    this.claveLiquidacion = '';
     this.recalcularHojaMora();
-    this.mostrarToast('Valores UFV sincronizados según cotización referencial del Banco Central de Bolivia.');
+  }
+
+  private parametrosLiquidacion(): object {
+    return {
+      gestion: this.gestion, mes: this.mes, fechaPago: this.fechaPagoMora,
+      tasaInteresAnualMora: this.tasaInteresAnualMora,
+      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
+      gastosJudicialesMora: this.gastosJudicialesMora,
+      trabajadores: this.trabajadoresGrilla
+    };
   }
 
   recalcularHojaMora(): void {
-    if (!this.fechaObligacionFormalMora || !this.fechaPagoMora) {
+    if (!this.fechaObligacionFormalMora || !this.fechaPagoMora || !this.trabajadoresGrilla.length) {
+      this.consultaMora?.unsubscribe();
+      clearTimeout(this.temporizadorMora);
+      this.versionConsulta++;
+      this.claveLiquidacion = '';
+      this.cargandoUfv = false;
+      this.previsualizacionMora = null;
+      this.liquidacionDisponible = false;
       return;
     }
-
+    this.actualizarFechaAnteriorPago();
     const fOblig = new Date(this.fechaObligacionFormalMora + 'T00:00:00');
-    const fPago = new Date(this.fechaPagoMora + 'T00:00:00');
-
-    const diffMs = fPago.getTime() - fOblig.getTime();
-    const diffDias = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    this.diasRetrasoMora = Math.max(0, diffDias);
+    this.diasRetrasoMora = Math.max(0, Math.floor((Date.parse(this.fechaPagoMora) - Date.parse(this.fechaObligacionFormalMora)) / 86400000));
     this.diasMora = this.diasRetrasoMora;
     this.esPeriodoEnMora = this.diasRetrasoMora > 0;
     this.fechaLimitePresentacion = fOblig;
+    const payload = this.parametrosLiquidacion();
+    const clave = JSON.stringify(payload);
+    if (clave === this.claveLiquidacion) return;
+    this.claveLiquidacion = clave;
+    const version = ++this.versionConsulta;
+    this.consultaMora?.unsubscribe();
+    clearTimeout(this.temporizadorMora);
+    this.liquidacionDisponible = false;
+    this.cargandoUfv = true;
+    this.errorUfv = '';
+    this.previsualizacionMora = null;
+    this.ufvFechaObligacion = null;
+    this.ufvFechaAnteriorPago = null;
+    // Los resultados anteriores no se presentan como vigentes mientras cambia la consulta.
+    this.temporizadorMora = setTimeout(() => {
+      this.consultaMora = this.cotizacionesService.previsualizarLiquidacionPortal(payload).subscribe({
+        next: datos => {
+          if (version !== this.versionConsulta) return;
+          this.cargandoUfv = false;
+          this.previsualizacionMora = datos;
+          this.ufvFechaObligacion = datos.ufvObligacion?.valor ?? null;
+          this.ufvFechaAnteriorPago = datos.ufvPago?.valor ?? null;
+          this.errorUfv = datos.mensaje;
+          this.liquidacionDisponible = !!datos.resultado;
+          if (datos.resultado) this.aplicarResultadoMora(datos.resultado);
+        },
+        error: err => {
+          if (version !== this.versionConsulta) return;
+          this.cargandoUfv = false;
+          this.claveLiquidacion = '';
+          this.errorUfv = err.error?.error?.message || 'No se pudo verificar la liquidación con el servidor. Reintente la consulta.';
+        }
+      });
+    }, 250);
+  }
 
-    // Factor UFV con 8 decimales de precisión
-    if (this.ufvFechaObligacion > 0) {
-      this.factorUfvMora = Number((this.ufvFechaAnteriorPago / this.ufvFechaObligacion).toFixed(8));
-    } else {
-      this.factorUfvMora = 1.0;
-    }
-
-    // Aporte Base del período actual (10% General + Diferencia SMN)
-    this.aporteBaseMora = Number((this.totalesGrilla?.totalConsolidadoAporte || 0).toFixed(2));
-
-    if (!this.esPeriodoEnMora) {
-      this.aporteActualizadoMora = this.aporteBaseMora;
-      this.actualizacionMora = 0;
-      this.interesMora = 0;
-      this.multa10InteresMora = 0;
-      this.cotizacionUltimaPlanilla = Number(((this.salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
-      this.cotizacionUltimaActualizada = this.cotizacionUltimaPlanilla;
-      this.multa1PorcientoPlazoMora = 0;
-      this.totalRecargosMora = 0;
-      this.totalLiquidacionMora = this.aporteBaseMora;
-    } else {
-      // 1. Aporte Actualizado = Aporte Base * Factor UFV
-      this.aporteActualizadoMora = Number((this.aporteBaseMora * this.factorUfvMora).toFixed(4));
-
-      // 2. Actualización UFV (CÓD. 15) = Aporte Actualizado - Aporte Base
-      this.actualizacionMora = Number((this.aporteActualizadoMora - this.aporteBaseMora).toFixed(2));
-
-      // 3. Intereses Comerciales (CÓD. 16) = Aporte Actualizado * (Tasa / 360) * Días
-      const tasaDiaria = (this.tasaInteresAnualMora || 0.0999) / 360;
-      this.interesMora = Number((this.aporteActualizadoMora * tasaDiaria * this.diasRetrasoMora).toFixed(2));
-
-      // 4. Multa 10% sobre Interés (CÓD. 17) = Intereses * 0.10
-      this.multa10InteresMora = Number((this.interesMora * 0.10).toFixed(2));
-
-      // 5. Salario Cotizable y Multa 1% Presentación Fuera de Plazo (CÓD. 18)
-      this.cotizacionUltimaPlanilla = Number(((this.salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
-      this.cotizacionUltimaActualizada = Number((this.cotizacionUltimaPlanilla * this.factorUfvMora).toFixed(2));
-      this.multa1PorcientoPlazoMora = Number((this.cotizacionUltimaActualizada * 0.01).toFixed(2));
-
-      // 6. Total Recargos (CÓD. 19)
-      this.totalRecargosMora = Number(
-        (this.actualizacionMora + this.interesMora + this.multa10InteresMora + this.multa1PorcientoPlazoMora).toFixed(2)
-      );
-
-      // 7. Total Liquidación (CÓD. 20)
-      this.totalLiquidacionMora = Number((this.aporteBaseMora + this.totalRecargosMora + (this.gastosJudicialesMora || 0)).toFixed(2));
-    }
+  private aplicarResultadoMora(resultado: ResultadoMoraPortal): void {
+    this.diasRetrasoMora = resultado.diasRetrasoMora;
+    this.diasMora = resultado.diasRetrasoMora;
+    this.esPeriodoEnMora = resultado.esPeriodoEnMora;
+    this.factorUfvMora = resultado.factorUfvMora;
+    this.aporteBaseMora = resultado.aporteBaseMora;
+    this.aporteActualizadoMora = resultado.aporteActualizadoMora;
+    this.actualizacionMora = resultado.actualizacionMora;
+    this.interesMora = resultado.interesMora;
+    this.multa10InteresMora = resultado.multa10InteresMora;
+    this.cotizacionUltimaPlanilla = resultado.cotizacionUltimaPlanilla;
+    this.cotizacionUltimaActualizada = resultado.cotizacionUltimaActualizada;
+    this.multa1PorcientoPlazoMora = resultado.multa1PorcientoPlazoMora;
+    this.totalRecargosMora = resultado.totalRecargosMora;
+    this.totalLiquidacionMora = resultado.totalLiquidacionMora;
 
     // Sincronizar inmediatamente con Sección D de FORM. COT. 01
     this.seccionD = {
@@ -977,6 +1004,10 @@ export class PortalEmpleadorPage implements OnInit {
       return;
     }
 
+    if (!this.liquidacionDisponible || this.cargandoUfv) {
+      this.mostrarAlerta('Liquidación pendiente', 'Se necesitan los valores UFV oficiales para confirmar.');
+      return;
+    }
     this.declarandoEnLinea = true;
     const payload = {
       gestion: this.gestion,
@@ -984,6 +1015,10 @@ export class PortalEmpleadorPage implements OnInit {
       periodoGestion: this.gestion,
       periodoMes: this.mes,
       smnVigente: this.SMN_VIGENTE,
+      fechaPago: this.fechaPagoMora,
+      tasaInteresAnualMora: this.tasaInteresAnualMora,
+      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
+      gastosJudicialesMora: this.gastosJudicialesMora,
       tipoTramiteCot01: this.tipoTramiteCot01,
       formCot02Nro: this.formCot02Nro,
       formCot03Nro: this.formCot03Nro,
@@ -1024,38 +1059,33 @@ export class PortalEmpleadorPage implements OnInit {
       .subscribe({
         next: (res) => {
           this.declarandoEnLinea = false;
+          if (!res.codigoTramite || !res.liquidacion?.resultado) {
+            this.mostrarAlerta('Confirmación incompleta', 'El servidor no devolvió el CUT y la liquidación verificada. Consulte el historial antes de volver a declarar.');
+            return;
+          }
+          if (res.liquidacion?.resultado) this.aplicarResultadoMora(res.liquidacion.resultado);
           this.declaracionFinalizada = res;
-          this.codigoTramiteCut = res.codigoTramite || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
+          this.previsualizacionMora = res.liquidacion;
+          this.ufvFechaObligacion = res.liquidacion.ufvObligacion?.valor ?? null;
+          this.ufvFechaAnteriorPago = res.liquidacion.ufvPago?.valor ?? null;
+          this.codigoTramiteCut = res.codigoTramite;
           this.mostrarToast(`FORM. COT. 01 Declarado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
         },
-        error: () => {
+        error: err => {
           this.declarandoEnLinea = false;
-          // Fallback con código CUT generado
-          this.codigoTramiteCut = `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
-          this.declaracionFinalizada = {
-            id: 101,
-            codigoTramite: this.codigoTramiteCut,
-            periodoGestion: this.gestion,
-            periodoMes: this.mes,
-            totalAporte: this.importeTotalACancelar,
-            seccionC: this.seccionC,
-            seccionD: this.seccionD,
-            importeTotalACancelar: this.importeTotalACancelar,
-            importeTotalEnLetras: this.importeTotalEnLetras,
-            pls_subtotal_aporte_general: this.totalesGrilla.subtotalPlanillaGeneral,
-            pls_subtotal_aporte_diferencia_smn: this.totalesGrilla.subtotalPlanillaDiferencia,
-          };
-          this.mostrarToast(`FORM. COT. 01 Declarado. Código Único (CUT): ${this.codigoTramiteCut}`);
+          this.mostrarAlerta('Declaración no registrada', err.error?.error?.message || 'No se pudo confirmar la declaración. Intente nuevamente.');
         }
       });
   }
 
   descargarPdf(): void {
+    if (!this.liquidacionDisponible) return;
     window.print();
   }
 
   imprimirHojaMora(): void {
+    if (!this.liquidacionDisponible) return;
     window.print();
   }
 

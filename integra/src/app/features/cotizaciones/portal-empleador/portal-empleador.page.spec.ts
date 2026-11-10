@@ -1,9 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { EvolucionMoraComponent } from './evolucion-mora.component';
+import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PortalEmpleadorPage, TrabajadorGrilla } from './portal-empleador.page';
 
@@ -11,6 +13,22 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   let fixture: ComponentFixture<PortalEmpleadorPage>;
   let page: PortalEmpleadorPage;
   let element: HTMLElement;
+  let consultar: jasmine.Spy;
+  const resultado: ResultadoMoraPortal = {
+    fechaPago: '2026-10-29', diasRetrasoMora: 29, esPeriodoEnMora: true,
+    factorUfvMora: 1.00399832, aporteBaseMora: 400, aporteActualizadoMora: 401.5993,
+    actualizacionMora: 1.6, interesMora: 3.23, multa10InteresMora: 0.32,
+    cotizacionUltimaPlanilla: 400, cotizacionUltimaActualizada: 401.6,
+    multa1PorcientoPlazoMora: 4.02, totalRecargosMora: 9.17, totalLiquidacionMora: 409.17
+  };
+  const respuesta = (): PrevisualizacionMoraPortal => ({
+    fechaHoy: '2026-10-29', fechaPago: '2026-10-29', fechaObligacionFormal: '2026-09-30',
+    fechaAnteriorPago: '2026-10-28', ufvHoy: null,
+    ufvObligacion: { fecha: '2026-09-30', valor: 3.35141, fuente: 'BCB', url: '', verificadoEn: null },
+    ufvPago: { fecha: '2026-10-28', valor: 3.36481, fuente: 'BCB', url: '', verificadoEn: null },
+    ultimaFechaDisponible: '2026-10-28', faltantes: [], mensaje: '', resultado,
+    puntos: [{ ...resultado, ufv: null, fechaUfv: '2026-10-28' }]
+  });
 
   const trabajador = (): TrabajadorGrilla => ({
     nro: 1, ci: 'PRUEBA', apellidosNombres: 'Dependiente de prueba', sexo: 'V',
@@ -21,13 +39,16 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   });
 
   beforeEach(async () => {
+    consultar = jasmine.createSpy('previsualizarLiquidacionPortal').and.returnValue(of(respuesta()));
     await TestBed.configureTestingModule({
-      declarations: [PortalEmpleadorPage],
+      declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
       imports: [CommonModule, FormsModule, IonicModule.forRoot({ animated: false })],
       providers: [
         { provide: Router, useValue: {} },
         { provide: CotizacionesService, useValue: {
-          listarEmpresasDemoPortal: () => of([])
+          listarEmpresasDemoPortal: () => of([]),
+          previsualizarLiquidacionPortal: consultar,
+          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } }))
         } }
       ]
     }).compileComponents();
@@ -45,6 +66,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       nit: 'PRUEBA', numeroPatronal: 'PRUEBA'
     };
     page.pantalla = 'dashboard';
+    page.gestion = 2026; page.mes = 8; page.fechaPagoMora = '2026-10-29';
     page.trabajadoresGrilla = [trabajador()];
     page.recalcularEnVivo();
     fixture.detectChanges();
@@ -72,20 +94,21 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.pantalla).toBe('cambio-password');
   });
 
-  it('navega por los cuatro pasos con botones nativos sin perder la nómina', () => {
+  it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');
     expect(steps.length).toBe(4);
     steps.forEach((button, index) => {
       expect(button.tagName).toBe('BUTTON');
       button.click();
+      tick(300);
       fixture.detectChanges();
       expect(page.pasoActual).toBe((index + 1) as 1 | 2 | 3 | 4);
       expect(button.getAttribute('aria-current')).toBe('step');
       expect(page.trabajadoresGrilla.length).toBe(1);
     });
     expect(element.querySelector('.cot01-sheet')).not.toBeNull();
-  });
+  }));
 
   it('mantiene el bloqueo de liquidación cuando la nómina está vacía', () => {
     dashboard();
@@ -161,6 +184,55 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     collapse.click();
     fixture.detectChanges();
     expect(element.querySelector('.menu-compacto')).not.toBeNull();
+    expect(element.querySelector('#seccionImpresionOficial')).toBeNull();
+    page.liquidacionDisponible = true;
+    fixture.detectChanges();
     expect(element.querySelectorAll('#seccionImpresionOficial .print-page').length).toBe(3);
   });
+  it('muestra UFV informativa y el mismo importe del servidor y del gráfico', fakeAsync(() => {
+    dashboard(); page.irAPaso(3); tick(300); fixture.detectChanges();
+    expect(page.totalLiquidacionMora).toBe(resultado.totalLiquidacionMora);
+    expect(page.previsualizacionMora!.puntos[0].totalLiquidacionMora).toBe(page.importeTotalACancelar);
+    expect(element.querySelector('input[aria-label="UFV fecha obligación formal"]')).toBeNull();
+    expect(element.querySelector('input[aria-label="UFV día anterior al pago"]')).toBeNull();
+    expect(element.querySelector('app-evolucion-mora svg')).not.toBeNull();
+    expect(consultar.calls.mostRecent().args[0].ufvFechaObligacion).toBeUndefined();
+  }));
+
+  it('bloquea la confirmación para fechas sin publicación y conserva puntos históricos', fakeAsync(() => {
+    dashboard();
+    consultar.and.returnValue(of({ ...respuesta(), resultado: null, faltantes: ['2026-12-30'], mensaje: 'UFV todavía no disponible' }));
+    page.irAPaso(3); tick(300); fixture.detectChanges();
+    expect(page.liquidacionDisponible).toBeFalse();
+    expect(element.querySelector('[role="alert"]')!.textContent).toContain('UFV todavía no disponible');
+    expect(element.querySelector('app-evolucion-mora svg')).not.toBeNull();
+    const alerta = spyOn<any>(page, 'mostrarAlerta');
+    page.irAPaso(4);
+    expect(page.pasoActual).toBe(3);
+    expect(alerta).toHaveBeenCalled();
+  }));
+
+  it('descarta la respuesta anterior cuando cambia la fecha', fakeAsync(() => {
+    dashboard();
+    const primera = new Subject<PrevisualizacionMoraPortal>();
+    const segunda = new Subject<PrevisualizacionMoraPortal>();
+    consultar.and.returnValues(primera, segunda);
+    page.irAPaso(3); tick(300);
+    page.fechaPagoMora = '2026-10-30'; page.onFechaPagoMoraChange(); tick(300);
+    segunda.next({ ...respuesta(), resultado: { ...resultado, totalLiquidacionMora: 410 } });
+    primera.next(respuesta());
+    expect(page.totalLiquidacionMora).toBe(410);
+    expect(consultar.calls.mostRecent().args[0].fechaPago).toBe('2026-10-30');
+    primera.complete(); segunda.complete();
+  }));
+
+  it('un error del servidor nunca emite un CUT simulado', fakeAsync(() => {
+    dashboard(); page.irAPaso(3); tick(300);
+    const alerta = spyOn<any>(page, 'mostrarAlerta');
+    page.declararPlanilla();
+    expect(page.codigoTramiteCut).toBe('');
+    expect(page.declaracionFinalizada).toBeNull();
+    expect(alerta).toHaveBeenCalled();
+  }));
+
 });

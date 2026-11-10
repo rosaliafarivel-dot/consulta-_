@@ -5,6 +5,8 @@ const ExcelJS = require('exceljs');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const UfvService = require('../../services/ufv.service');
+const LiquidacionPortal = require('../../services/liquidacion-portal.service');
+const { rechazarUfvManual } = require('../../services/liquidacion-portal');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
@@ -1712,7 +1714,7 @@ async function listarMisDeclaracionesPortal(empresaId) {
  * - Tabla 2 Lic. Yanine: Planilla Adicional por Diferencia al SMN (3.300 Bs)
  * - Cuadro Resumen Contable Oficial de 3 Renglones para depósito bancario
  */
-function calcularLiquidacionNominaDigital(trabajadores = []) {
+function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = false) {
   const SMN = SMN_VIGENTE_DEFECTO; // 3.300 Bs
   let totalGanadoGlobal = 0;
   let totalHaberBasico = 0;
@@ -1735,9 +1737,9 @@ function calcularLiquidacionNominaDigital(trabajadores = []) {
 
     // Total Ganado: si viene definido o suma de columnas 1 a 7
     let tg = Number(t.totalGanado ?? t.dap_total_ganado);
-    if (isNaN(tg) || tg === 0) {
+    if (reglasPortal || isNaN(tg) || tg === 0) {
       tg = Number((hb + bAnt + bProd + sFron + tExt + pDom + oBon).toFixed(2));
-      if (tg === 0 && hb > 0) tg = hb;
+      if (!reglasPortal && tg === 0 && hb > 0) tg = hb;
     }
 
     // Retención AFP 12.71%
@@ -1748,8 +1750,10 @@ function calcularLiquidacionNominaDigital(trabajadores = []) {
     const liq = Number((tg - tDesc).toFixed(2));
 
     // Cálculos de las 2 Tablas (Lic. Yanine / Art. 7 DS 25714)
-    const aporteGeneral10 = Number((tg * 0.10).toFixed(2));
-    const esMenorSmn = tg > 0 && tg < SMN;
+    // El portal ya contempla rentistas al 3% y nivelación del SMN desde cero.
+    const esRentistaPortal = reglasPortal && t.tipoPersonal === 'RENTISTA';
+    const aporteGeneral10 = Number((tg * (esRentistaPortal ? 0.03 : 0.10)).toFixed(2));
+    const esMenorSmn = reglasPortal ? tg < SMN && !esRentistaPortal : tg > 0 && tg < SMN;
     const diferenciaSmn = esMenorSmn ? Number((SMN - tg).toFixed(2)) : 0;
     const aporteDiferencia10 = esMenorSmn ? Number((diferenciaSmn * 0.10).toFixed(2)) : 0;
     const aporteTotalTrabajador = Number((aporteGeneral10 + aporteDiferencia10).toFixed(2));
@@ -1788,6 +1792,7 @@ function calcularLiquidacionNominaDigital(trabajadores = []) {
       otrosDescuentos: oDesc,
       totalDescuentos: tDesc,
       liquidoPagable: liq,
+      tipoPersonal: t.tipoPersonal || 'PERMANENTE',
       // Dimensiones de Aporte Legal CSC:
       esMenorSmn,
       smnVigente: SMN,
@@ -2136,7 +2141,17 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
  * calcula las 2 tablas de la Lic. Yanine, genera código PRE-COT-2026-XXXX + SHA-256
  * y guarda la planilla en PlanillaSalarios con estado = 'BORRADOR'.
  */
+async function previsualizarLiquidacionPortal(payload) {
+  rechazarUfvManual(payload);
+  const trabajadores = payload.trabajadores || payload.lineas || payload.detalles;
+  if (!Array.isArray(trabajadores) || !trabajadores.length || trabajadores.length > 10000) {
+    throw new ApiError(400, 'datos_invalidos', 'Debe incluir una nómina válida.');
+  }
+  return LiquidacionPortal.previsualizar(payload, calcularLiquidacionNominaDigital(trabajadores, true));
+}
+
 async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
+  rechazarUfvManual(payload);
   const id = enteroPositivo(empresaId, 'empresaId');
   const empresa = await validarEmpresa(id);
 
@@ -2149,7 +2164,16 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   }
 
   // Recalcular formalmente todas las líneas
-  const calculo = calcularLiquidacionNominaDigital(trabajadoresEntrada);
+  const calculo = calcularLiquidacionNominaDigital(trabajadoresEntrada, true);
+  const liquidacion = await LiquidacionPortal.previsualizar({ ...payload, gestion: periodoGestion, mes: periodoMes }, calculo);
+  if (!liquidacion.resultado) {
+    throw new ApiError(422, 'ufv_no_disponible', liquidacion.mensaje + ' Fechas: ' + liquidacion.faltantes.join(', ') + '. Última fecha verificada: ' + (liquidacion.ultimaFechaDisponible || 'sin registros'));
+  }
+  const referenciaLiquidacion = {
+    fechaPago: liquidacion.fechaPago, fechaObligacionFormal: liquidacion.fechaObligacionFormal,
+    ufvObligacion: liquidacion.ufvObligacion, ufvPago: liquidacion.ufvPago,
+    resultado: liquidacion.resultado,
+  };
 
   // Generar hash SHA-256 de los datos declarados y código único de trámite
   const payloadString = JSON.stringify({
@@ -2157,6 +2181,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     gestion: periodoGestion,
     mes: periodoMes,
     totales: calculo.totales,
+    liquidacion: referenciaLiquidacion,
     trabajadores: calculo.trabajadores.map((t) => ({ ci: t.ci, tg: t.totalGanado, dif: t.diferenciaSmn })),
   });
   const sha256 = crypto.createHash('sha256').update(payloadString).digest('hex');
@@ -2197,7 +2222,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
       smnVigente: t.smnVigente,
       esPlanillaDiferencia: t.esMenorSmn,
       baseCalculo: t.esMenorSmn ? t.diferenciaSmn : t.totalGanado,
-      porcentajeAporte: 10.0,
+      porcentajeAporte: t.tipoPersonal === 'RENTISTA' ? 3.0 : 10.0,
       montoAporte: t.aporteTotalTrabajador,
       observacion: `Días: ${t.diasPagados || 30} | Sexo: ${t.sexo || 'V'}${
         t.fechaIngreso ? ' | Ingreso: ' + t.fechaIngreso : ''
@@ -2224,7 +2249,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
           numeroEmpleados: lineasProcesadas.length,
           totalAporte: calculo.totales.totalConsolidadoAporte,
           estado: 'BORRADOR',
-          observaciones,
+          observaciones: observaciones + '\nLIQUIDACION_PORTAL:' + JSON.stringify(referenciaLiquidacion),
           usuarioRegistroId: usuarioId,
           detalles: {
             create: lineasProcesadas,
@@ -2246,7 +2271,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
           tipoPlanilla: 'ACTIVO_10',
           estado: 'BORRADOR',
           totalAporte: calculo.totales.totalConsolidadoAporte,
-          observaciones,
+          observaciones: observaciones + '\nLIQUIDACION_PORTAL:' + JSON.stringify(referenciaLiquidacion),
           usuarioRegistroId: usuarioId,
           detalles: {
             create: lineasProcesadas,
@@ -2272,6 +2297,8 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
       sector: empresa.sector || 'PRIVADO',
     },
     ...calculo,
+    liquidacion,
+    importeTotalACancelar: liquidacion.resultado.totalLiquidacionMora,
     mensajeVentanilla:
       'PRE-DECLARACIÓN EN LÍNEA REGISTRADA EN ESTADO BORRADOR (MODO SIAT/SIPRUNP). Imprima este comprobante con el Código Único y preséntelo en Ventanilla de Cotizaciones de la CSC junto con su Boleta de Depósito Bancario para su sellado oficial.',
   };
@@ -2750,6 +2777,7 @@ async function registrarPago(empresaId, datos, req = null) {
  * 6. Total a Pagar = montoActualizadoUfv + interesesMora + multaSobreIntereses
  */
 async function liquidarMora(planillaId, params = {}, req = null) {
+  rechazarUfvManual(params);
   const plsId = enteroPositivo(planillaId, 'planillaId');
   const planilla = await prisma.planillaSalarios.findUnique({
     where: { id: plsId },
@@ -2765,20 +2793,8 @@ async function liquidarMora(planillaId, params = {}, req = null) {
     ? new Date(planilla.matrizControl.fechaVencimiento)
     : calcularFechaLimite(planilla.periodoGestion, planilla.periodoMes);
 
-  // Obtención dinámica de UFVs desde la base de datos PostgreSQL (BCB) si no vienen en params
-  let ufvVencimiento = params.ufvVencimiento ? Number(params.ufvVencimiento) : null;
-  let ufvLiquidacion = params.ufvLiquidacion ? Number(params.ufvLiquidacion) : null;
-
-  if (!ufvVencimiento || ufvVencimiento <= 0) {
-    ufvVencimiento = await UfvService.obtenerUfv(fechaVencimiento);
-  }
-  if (!ufvLiquidacion || ufvLiquidacion <= 0) {
-    ufvLiquidacion = await UfvService.obtenerUfv(fechaLiquidacion);
-  }
-
-  // Fallbacks de seguridad si no hay registros cargados
-  if (!ufvVencimiento || ufvVencimiento <= 0) ufvVencimiento = 2.4512;
-  if (!ufvLiquidacion || ufvLiquidacion <= 0) ufvLiquidacion = 2.5184;
+  const ufvVencimiento = await UfvService.obtenerUfv(fechaVencimiento);
+  const ufvLiquidacion = await UfvService.obtenerUfv(fechaLiquidacion);
 
   const factorUfv = Number((ufvLiquidacion / ufvVencimiento).toFixed(8));
   const montoOriginal = Number(planilla.totalAporte) > 0 ? Number(planilla.totalAporte) : 3300.0;
@@ -3805,6 +3821,7 @@ module.exports = {
 
   // Liquidación de Mora
   liquidarMora,
+  previsualizarLiquidacionPortal,
   listarLiquidacionesPorPlanilla,
 
   // Bloqueo Preventivo

@@ -113,6 +113,7 @@ general.get('/sanciones', authJwt, controller.listarSanciones);
 
 // ─── Portal del Empleador (Externo / Aislado) ──────────────────────────────
 const portalEmpleador = Router();
+portalEmpleador.post('/liquidacion/previsualizar', controller.previsualizarLiquidacionPortal);
 
 // * POST /api/portal-empleador/auth
 portalEmpleador.post('/auth', controller.autenticarEmpleadorPortal);

@@ -251,7 +251,12 @@ const consultarUfv = asyncHandler(async (req, res) => {
   });
 });
 
+const previsualizarLiquidacionPortal = asyncHandler(async (req, res) => {
+  res.json({ data: await service.previsualizarLiquidacionPortal(req.body || {}) });
+});
+
 module.exports = {
+  previsualizarLiquidacionPortal,
   sincronizarUfvManual,
   consultarUfv,
   listarPlanillas,

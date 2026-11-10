@@ -1,0 +1,30 @@
+<section class="evolucion" aria-label="Evolución de la cotización y mora">
+  <header><div><h3>Evolución de la cotización y mora</h3><p>Variación del importe según los días transcurridos.</p></div>
+    <div class="leyenda"><span>Total con mora</span><span>Importe base</span></div>
+  </header>
+  <ng-container *ngIf="puntos.length; else sinDatos">
+    <svg viewBox="0 0 740 230" role="img" aria-label="Importe total en bolivianos por fecha de pago. Consulte cada punto con el control inferior.">
+      <defs><linearGradient id="areaMora" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0eaaa3" stop-opacity="0.18"/><stop offset="100%" stop-color="#0eaaa3" stop-opacity="0.01"/></linearGradient></defs>
+      <text x="86" y="14" class="unidad">Importe (Bs)</text>
+      <g *ngFor="let marca of marcas"><line x1="86" x2="696" [attr.y1]="marca.y" [attr.y2]="marca.y" class="guia"/><text x="76" [attr.y]="marca.y + 4" text-anchor="end">{{ marca.valor | number:'1.2-2' }}</text></g>
+      <path *ngFor="let s of segmentos" [attr.d]="s.area" fill="url(#areaMora)"/>
+      <line x1="86" x2="696" [attr.y1]="baseY" [attr.y2]="baseY" class="base"/>
+      <path *ngFor="let s of segmentos" [attr.d]="s.linea" class="total"/>
+      <circle *ngFor="let c of coordenadas; let i = index" [attr.cx]="c.x" [attr.cy]="c.y" [attr.r]="i === seleccion ? 5 : 2.5" (click)="seleccion = i" (mouseenter)="seleccion = i"><title>{{ c.punto.fechaPago }} · {{ c.punto.diasRetrasoMora }} días · Total Bs {{ c.punto.totalLiquidacionMora | number:'1.2-2' }}</title></circle>
+      <text *ngFor="let e of etiquetas" [attr.x]="e.x" y="216" text-anchor="middle">{{ e.fecha | date:'dd/MM/yyyy':'UTC' }}</text>
+    </svg>
+    <label class="selector" *ngIf="puntos.length > 1">Consultar fecha de pago
+      <input type="range" min="0" [max]="puntos.length - 1" [value]="seleccion" (input)="seleccionar($event)" [attr.aria-valuetext]="punto?.fechaPago" aria-label="Fecha de pago del punto consultado" />
+    </label>
+    <dl *ngIf="punto as p" class="detalle" aria-live="polite">
+      <div><dt>Fecha de pago</dt><dd>{{ p.fechaPago | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+      <div><dt>Días de mora</dt><dd>{{ p.diasRetrasoMora }}</dd></div>
+      <div><dt>UFV · {{ p.fechaUfv | date:'dd/MM/yyyy':'UTC' }}</dt><dd>{{ p.ufv ? (p.ufv.valor | number:'1.5-5') : 'No requerida' }}</dd></div>
+      <div><dt>Importe base</dt><dd>Bs {{ p.aporteBaseMora | number:'1.2-2' }}</dd></div>
+      <div><dt>Incremento por mora</dt><dd>Bs {{ p.totalRecargosMora | number:'1.2-2' }}</dd></div>
+      <div><dt>Total a pagar</dt><dd>Bs {{ p.totalLiquidacionMora | number:'1.2-2' }}</dd></div>
+    </dl>
+    <p class="nota">Solo cálculos con datos disponibles. Los intervalos sin UFV oficial quedan sin trazar.</p>
+  </ng-container>
+  <ng-template #sinDatos><p class="vacio">La evolución se mostrará cuando estén disponibles las UFV oficiales necesarias.</p></ng-template>
+</section>

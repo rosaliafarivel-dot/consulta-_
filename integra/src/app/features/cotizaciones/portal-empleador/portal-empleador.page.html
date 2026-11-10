@@ -680,6 +680,38 @@
         </div>
 
         <!-- BANNER DE ESTADO INFORMATIVO -->
+        <div class="ufv-preview" [attr.aria-busy]="cargandoUfv">
+          <div class="ufv-preview-top">
+            <div class="ufv-today">
+              <span class="ufv-eyebrow"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> UFV HOY</span>
+              <strong>{{ previsualizacionMora?.ufvHoy ? ('Bs ' + (previsualizacionMora!.ufvHoy!.valor | number:'1.5-5')) : 'Por verificar' }}</strong>
+              <span *ngIf="previsualizacionMora">{{ previsualizacionMora.fechaHoy | date:'dd/MM/yyyy':'UTC' }}</span>
+              <a href="https://www.bcb.gob.bo/librerias/indicadores/ufv/ultimo.php" target="_blank" rel="noopener noreferrer">Fuente: Banco Central de Bolivia</a>
+            </div>
+            <label class="ufv-payment-date">Fecha de pago prevista
+              <input aria-label="Fecha de pago prevista" type="date" [(ngModel)]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange()" />
+              <span>Actualización automática con UFV oficial</span>
+            </label>
+          </div>
+          <app-evolucion-mora [puntos]="previsualizacionMora?.puntos || []"></app-evolucion-mora>
+          <p class="ufv-message" role="status" *ngIf="cargandoUfv"><ion-spinner name="crescent"></ion-spinner> Consultando valores oficiales y actualizando la liquidación…</p>
+          <div class="ufv-message ufv-warning" role="alert" *ngIf="errorUfv">
+            <strong>{{ previsualizacionMora?.faltantes?.length ? 'UFV todavía no disponible' : 'Liquidación pendiente de verificación' }}</strong>
+            <p>{{ errorUfv }}</p>
+            <p *ngIf="previsualizacionMora?.faltantes?.length">Fechas requeridas: {{ previsualizacionMora!.faltantes.join(', ') }}.</p>
+            <p>Última fecha oficial verificada: {{ previsualizacionMora?.ultimaFechaDisponible ? (previsualizacionMora!.ultimaFechaDisponible | date:'dd/MM/yyyy':'UTC') : 'No disponible' }}.</p>
+            <p>La confirmación estará disponible cuando se puedan verificar los valores necesarios.</p>
+            <button type="button" class="btn-secondary" (click)="actualizarUfvsDesdeBcb()">Reintentar consulta</button>
+          </div>
+          <p class="ufv-message" *ngIf="previsualizacionMora && !previsualizacionMora.ufvHoy">No hay un valor oficial verificado para hoy. No se sustituye por una cotización de otra fecha.</p>
+          <dl class="liquidacion-compacta" *ngIf="liquidacionDisponible">
+            <div><dt>Días de mora</dt><dd>{{ diasRetrasoMora }}</dd></div>
+            <div><dt>Importe base de cotización</dt><dd>Bs {{ aporteBaseMora | number:'1.2-2' }}</dd></div>
+            <div><dt>Incremento por mora</dt><dd>Bs {{ totalRecargosMora | number:'1.2-2' }}</dd></div>
+            <div class="liquidacion-total"><dt>Total a pagar</dt><dd>Bs {{ totalLiquidacionMora | number:'1.2-2' }}</dd></div>
+          </dl>
+        </div>
+
         <div class="mora-banner" [class.banner-mora]="esPeriodoEnMora" [class.banner-ontime]="!esPeriodoEnMora">
           <div class="mb-icon">
             <ion-icon [name]="esPeriodoEnMora ? 'warning-outline' : 'shield-checkmark-outline'"></ion-icon>
@@ -701,12 +733,13 @@
           <div class="mb-total">
             <span class="mbt-label">Total Recargos:</span>
             <strong class="mbt-val" [class.text-danger]="esPeriodoEnMora">
-              Bs {{ totalRecargosMora | number:'1.2-2' }}
+              {{ liquidacionDisponible ? ('Bs ' + (totalRecargosMora | number:'1.2-2')) : 'Pendiente' }}
             </strong>
           </div>
         </div>
 
         <!-- HOJA OFICIAL DE CONTROL DE EMPRESAS CSCyRA -->
+        <details class="portal-disclosure liquidacion-detalle"><summary>Ver detalle del cálculo</summary>
         <div class="mora-sheet-container">
           <div class="mora-sheet-header">
             <div class="msh-top">
@@ -717,11 +750,11 @@
                 <h3 class="msh-doc">HOJA DE LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO</h3>
               </div>
               <div class="msh-tools">
-                <button type="button" class="btn-sync-ufv" (click)="actualizarUfvsDesdeBcb()" title="Recargar UFVs oficiales de la base referencial del BCB">
+                <button type="button" class="btn-sync-ufv" (click)="actualizarUfvsDesdeBcb()" title="Consultar nuevamente los valores oficiales del BCB" [disabled]="cargandoUfv">
                   <ion-icon name="refresh-outline"></ion-icon>
                   <span>Sincronizar UFV BCB</span>
                 </button>
-                <button type="button" class="btn-print-sheet" (click)="imprimirHojaMora()" title="Imprimir Hoja de Liquidación">
+                <button type="button" class="btn-print-sheet" (click)="imprimirHojaMora()" [disabled]="!liquidacionDisponible" title="Imprimir Hoja de Liquidación">
                   <ion-icon name="print-outline"></ion-icon>
                   <span>Imprimir Hoja</span>
                 </button>
@@ -772,7 +805,7 @@
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">Fecha de Pago Prevista:</span>
-                    <input aria-label="Fecha de pago prevista" type="date" [(ngModel)]="fechaPagoMora" (change)="onFechaPagoMoraChange()" class="input-param-date" />
+                    <strong>{{ fechaPagoMora | date:'dd/MM/yyyy':'UTC' }}</strong>
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">Día Anterior a la Fecha de Pago:</span>
@@ -796,15 +829,15 @@
                 <div class="pc-body">
                   <div class="pc-row">
                     <span class="pc-label">UFV Fecha Obligación Formal:</span>
-                    <input aria-label="UFV fecha obligación formal" type="number" step="0.00001" [(ngModel)]="ufvFechaObligacion" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                    <strong aria-label="UFV fecha obligación formal">{{ ufvFechaObligacion !== null ? (ufvFechaObligacion | number:'1.5-5') : 'No disponible' }}</strong>
                   </div>
                   <div class="pc-row">
                     <span class="pc-label">UFV Día Anterior al Pago:</span>
-                    <input aria-label="UFV día anterior al pago" type="number" step="0.00001" [(ngModel)]="ufvFechaAnteriorPago" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                    <strong aria-label="UFV día anterior al pago">{{ ufvFechaAnteriorPago !== null ? (ufvFechaAnteriorPago | number:'1.5-5') : 'No disponible' }}</strong>
                   </div>
                   <div class="pc-row highlight-ret">
                     <span class="pc-label">Factor UFV (UFV2 / UFV1):</span>
-                    <strong class="pc-val">{{ factorUfvMora | number:'1.8-8' }}</strong>
+                    <strong class="pc-val">{{ liquidacionDisponible ? (factorUfvMora | number:'1.8-8') : 'Pendiente' }}</strong>
                   </div>
                 </div>
               </div>
@@ -845,7 +878,7 @@
           </div>
 
           <!-- RESUMEN VISUAL GENERAL DE LIQUIDACIÓN PATRONAL (D.S. 25714 / CSCyRA) -->
-          <div class="mora-visual-summary">
+          <div class="mora-visual-summary" *ngIf="liquidacionDisponible">
             <div class="mvs-header">
               <div class="mvs-title-block">
                 <div class="mvs-icon">
@@ -1014,12 +1047,14 @@
 
         </div>
 
+        </details>
+
         <div class="step-actions split">
           <button type="button" class="btn-secondary" (click)="irAPaso(2)">
             <ion-icon name="arrow-back-outline"></ion-icon>
             <span>Volver a la Nómina (Paso 2)</span>
           </button>
-          <button type="button" class="btn-primary" (click)="irAPaso(4)">
+          <button type="button" class="btn-primary" (click)="irAPaso(4)" [disabled]="!liquidacionDisponible || cargandoUfv">
             <span>Continuar a FORM. COT. 01 y Código CUT (Paso 4)</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
@@ -1029,7 +1064,7 @@
       <!-- ============================================================ -->
       <!-- PASO 4: FORMULARIO OFICIAL FORM. COT. 01 Y CÓDIGO CUT          -->
       <!-- ============================================================ -->
-      <section class="step-card" *ngIf="pasoActual === 4">
+      <section class="step-card" *ngIf="pasoActual === 4 && liquidacionDisponible">
         <div class="card-title-group">
           <h2>Revisión y declaración · FORM. COT. 01</h2>
           <details class="portal-disclosure"><summary>Información del formulario y código CUT</summary><p>
@@ -1385,7 +1420,7 @@
           <button
             type="button"
             class="btn-primary-hero wide"
-            [disabled]="declarandoEnLinea"
+            [disabled]="declarandoEnLinea || !liquidacionDisponible || cargandoUfv"
             (click)="declararPlanilla()">
             <ion-spinner *ngIf="declarandoEnLinea" name="crescent"></ion-spinner>
             <span *ngIf="!declarandoEnLinea">
@@ -1492,7 +1527,7 @@
   <!-- ============================================================== -->
   <!-- SECCIÓN DE IMPRESIÓN OFICIAL (SOLO VISIBLE AL IMPRIMIR / PDF)  -->
   <!-- ============================================================== -->
-  <div id="seccionImpresionOficial" class="print-only" *ngIf="empresaActiva">
+  <div id="seccionImpresionOficial" class="print-only" *ngIf="empresaActiva && liquidacionDisponible">
 
     <!-- PÁGINA 1: FORMULARIO OFICIAL FORM. COT. 01 IMPRESO (RESUMEN MENSUAL) -->
     <div class="print-page print-cot01-page">
@@ -1906,7 +1941,7 @@
         <tr>
           <td class="p-meta-cell"><span class="lbl">UFV FECHA OBLIGACIÓN:</span> {{ ufvFechaObligacion | number:'1.5-5' }}</td>
           <td class="p-meta-cell"><span class="lbl">UFV DÍA ANTERIOR PAGO:</span> {{ ufvFechaAnteriorPago | number:'1.5-5' }}</td>
-          <td class="p-meta-cell"><span class="lbl">FACTOR UFV:</span> <strong>{{ factorUfvMora | number:'1.8-8' }}</strong></td>
+          <td class="p-meta-cell"><span class="lbl">FACTOR UFV:</span> <strong>{{ liquidacionDisponible ? (factorUfvMora | number:'1.8-8') : 'Pendiente' }}</strong></td>
         </tr>
       </table>
 
@@ -1933,7 +1968,7 @@
             <td class="text-center text-muted">—</td>
             <td>Aporte Patronal Actualizado al Día Anterior al Pago (UFV)</td>
             <td class="text-right text-muted">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
-            <td class="text-center text-muted">{{ factorUfvMora | number:'1.8-8' }}</td>
+            <td class="text-center text-muted">{{ liquidacionDisponible ? (factorUfvMora | number:'1.8-8') : 'Pendiente' }}</td>
             <td class="text-right text-muted">Bs {{ aporteActualizadoMora | number:'1.2-2' }}</td>
           </tr>
           <tr>
