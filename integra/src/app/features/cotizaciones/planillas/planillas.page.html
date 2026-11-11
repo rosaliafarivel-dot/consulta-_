@@ -14,7 +14,7 @@
 
   </div>
 
-  <!-- SEGMENTO DE NAVEGACIÓN ESPECIALIZADA EN 4 VISTAS -->
+  <!-- SEGMENTO DE NAVEGACIÓN ESPECIALIZADA EN 3 VISTAS -->
   <div class="nav-segment-bar">
     <button type="button" class="nav-tab-btn" [class.active]="vistaActiva === 'seguimiento'" (click)="cambiarVista('seguimiento')">
       <ion-icon name="list-outline"></ion-icon><span>Seguimiento de planillas</span>
@@ -34,14 +34,6 @@
       (click)="cambiarVista('historial')">
       <ion-icon name="folder-open-outline"></ion-icon>
       <span>Historial por empresa</span>
-    </button>
-    <button
-      type="button"
-      class="nav-tab-btn"
-      [class.active]="vistaActiva === 'manual'"
-      (click)="abrirNuevaPlanillaManual()">
-      <ion-icon name="create-outline"></ion-icon>
-      <span>Declaración manual</span>
     </button>
   </div>
 
@@ -365,84 +357,6 @@
       </div>
     </div>
 
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- VISTA 3: ASISTENCIA MANUAL EN VENTANILLA                       -->
-  <!-- ============================================================== -->
-  <div class="manual-container" *ngIf="vistaActiva === 'manual'">
-    <div class="table-card">
-      <div class="tc-header">
-        <div>
-          <h3>Declaración Manual de Planilla Asistida por Funcionario</h3>
-          <p>Para empleadores pequeños que se apersonan directamente a ventanilla sin acceso previo al portal.</p>
-        </div>
-      </div>
-
-      <div class="manual-grid-toolbar">
-        <div class="mgt-periodo">
-          <label>Gestión:</label>
-          <input type="number" [(ngModel)]="periodoGestion" class="input-mini" />
-          <label>Mes:</label>
-          <select [(ngModel)]="periodoMes" class="select-mini">
-            <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- FORMULARIO RÁPIDO PARA AÑADIR TRABAJADOR -->
-      <div class="add-worker-form">
-        <input type="text" [(ngModel)]="tempTrabajador.ciTrabajador" placeholder="CI Trabajador" class="form-input" />
-        <input type="text" [(ngModel)]="tempTrabajador.nombreTrabajador" placeholder="Apellidos y Nombres" class="form-input" />
-        <input type="text" [(ngModel)]="tempTrabajador.cargo" placeholder="Cargo" class="form-input" />
-        <input type="number" [(ngModel)]="tempTrabajador.haberBasico" placeholder="Haber Básico" class="form-input" />
-        <input type="number" [(ngModel)]="tempTrabajador.totalGanado" placeholder="Total Ganado" class="form-input" />
-        <button type="button" class="btn-primary" (click)="agregarTrabajadorManual()">
-          + Añadir a Nómina
-        </button>
-      </div>
-
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>N°</th>
-            <th>CI</th>
-            <th>Nombre Completo</th>
-            <th>Cargo</th>
-            <th class="text-right">Total Ganado</th>
-            <th class="text-right">Aporte 10%</th>
-            <th class="text-center">Acción</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let l of lineas; let idx = index">
-            <td>{{ idx + 1 }}</td>
-            <td>{{ l.ciTrabajador }}</td>
-            <td>{{ l.nombreTrabajador }}</td>
-            <td>{{ l.cargo }}</td>
-            <td class="text-right">Bs {{ l.totalGanado | number:'1.2-2' }}</td>
-            <td class="text-right">Bs {{ l.montoAporte | number:'1.2-2' }}</td>
-            <td class="text-center">
-              <button type="button" class="btn-row-del" (click)="eliminarLinea(idx)">
-                <ion-icon name="trash-outline"></ion-icon>
-              </button>
-            </td>
-          </tr>
-          <tr *ngIf="lineas.length === 0">
-            <td colspan="7" class="text-center text-muted" style="padding: 24px">
-              Aún no ha añadido dependientes a la nómina manual.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="manual-actions" *ngIf="lineas.length > 0">
-        <button type="button" class="btn-primary-hero" [disabled]="guardandoManual" (click)="guardarPlanillaManual()">
-          <ion-icon name="save-outline"></ion-icon>
-          <span>Guardar y Procesar Planilla Manual</span>
-        </button>
-      </div>
-    </div>
   </div>
 
   <!-- ============================================================== -->

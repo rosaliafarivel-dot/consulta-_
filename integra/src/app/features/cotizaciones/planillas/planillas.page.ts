@@ -3,20 +3,8 @@ import { RegistroSeguimiento } from './seguimiento-planillas.service';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Empresa } from '../../../core/models/persona.model';
-import { PlanillaSalarios, DetalleAporte, TipoPlanilla } from '../../../core/models/cotizaciones.model';
+import { PlanillaSalarios } from '../../../core/models/cotizaciones.model';
 import { ToastService } from '../../../shared/services/toast.service';
-
-interface LineaFormTrabajador {
-  ciTrabajador: string;
-  nombreTrabajador: string;
-  cargo: string;
-  haberBasico: number;
-  totalGanado: number;
-  esDiferenciaSMN: boolean;
-  baseCalculo: number;
-  porcentaje: number;
-  montoAporte: number;
-}
 
 @Component({
   standalone: false,
@@ -25,10 +13,8 @@ interface LineaFormTrabajador {
   styleUrls: ['./planillas.page.scss']
 })
 export class PlanillasPage implements OnInit {
-  readonly SMN_VIGENTE = 3300.0;
-
-  // Navegación de 4 Vistas Especializadas (Seguimiento, Ventanilla, Historial y Manual)
-  vistaActiva: 'seguimiento' | 'ventanilla' | 'historial' | 'manual' = 'seguimiento';
+  // Navegación de 3 Vistas Especializadas (Seguimiento, Ventanilla e Historial)
+  vistaActiva: 'seguimiento' | 'ventanilla' | 'historial' = 'seguimiento';
 
   // --- VISTA 1: VENTANILLA DE RECEPCIÓN (TRÁMITES CUT) ---
   busquedaCutInput: string = '';
@@ -64,15 +50,6 @@ export class PlanillasPage implements OnInit {
   filtroEstado: string = 'TODAS';
   planillaSeleccionadaDetalle: PlanillaSalarios | null = null;
   modalDetalleAbierto: boolean = false;
-
-  // --- VISTA 3: DECLARACIÓN MANUAL ASISTIDA ---
-  periodoGestion = new Date().getFullYear();
-  periodoMes = new Date().getMonth() + 1;
-  tipoPlanilla: TipoPlanilla = 'ACTIVO_10';
-  observaciones = '';
-  lineas: LineaFormTrabajador[] = [];
-  guardandoManual = false;
-  tempTrabajador: LineaFormTrabajador = this.crearLineaVacia();
 
   readonly meses = [
     { valor: 1, nombre: 'Enero' },
@@ -255,90 +232,6 @@ export class PlanillasPage implements OnInit {
     });
   }
 
-  // --- VISTA 3: ASISTENCIA MANUAL ---
-
-  abrirNuevaPlanillaManual(): void {
-    this.vistaActiva = 'manual';
-    this.lineas = [];
-    this.tempTrabajador = this.crearLineaVacia();
-  }
-
-  crearLineaVacia(): LineaFormTrabajador {
-    return {
-      ciTrabajador: '',
-      nombreTrabajador: '',
-      cargo: 'EMPLEADO',
-      haberBasico: 3300.0,
-      totalGanado: 3300.0,
-      esDiferenciaSMN: false,
-      baseCalculo: 3300.0,
-      porcentaje: 10.0,
-      montoAporte: 330.0
-    };
-  }
-
-  recalcularLinea(linea: LineaFormTrabajador): void {
-    const tg = Number(linea.totalGanado) || 0;
-    linea.esDiferenciaSMN = tg < this.SMN_VIGENTE;
-    linea.baseCalculo = linea.esDiferenciaSMN ? Math.max(0, this.SMN_VIGENTE - tg) : tg;
-    linea.porcentaje = 10.0;
-    linea.montoAporte = Number(((linea.baseCalculo * linea.porcentaje) / 100).toFixed(2));
-  }
-
-  agregarTrabajadorManual(): void {
-    if (!this.tempTrabajador.nombreTrabajador.trim()) {
-      this.toast.advertencia('Ingresa el nombre o CI del trabajador.');
-      return;
-    }
-    this.recalcularLinea(this.tempTrabajador);
-    this.lineas.push({ ...this.tempTrabajador });
-    this.tempTrabajador = this.crearLineaVacia();
-  }
-
-  eliminarLinea(idx: number): void {
-    this.lineas.splice(idx, 1);
-  }
-
-  guardarPlanillaManual(): void {
-    if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa.');
-      return;
-    }
-    if (this.lineas.length === 0) {
-      this.toast.advertencia('Debes añadir al menos un trabajador.');
-      return;
-    }
-
-    this.guardandoManual = true;
-    const datos = {
-      periodoGestion: Number(this.periodoGestion),
-      periodoMes: Number(this.periodoMes),
-      tipoPlanilla: this.tipoPlanilla,
-      numeroEmpleados: this.lineas.length,
-      observaciones: this.observaciones || 'Planilla registrada manualmente por funcionario en ventanilla CSC',
-      lineas: this.lineas.map(l => ({
-        ciTrabajador: l.ciTrabajador,
-        nombreTrabajador: l.nombreTrabajador,
-        cargo: l.cargo,
-        haberBasico: Number(l.haberBasico),
-        totalGanado: Number(l.totalGanado)
-      }))
-    };
-
-    this.cotizacionesService.crearPlanilla(this.empresaSeleccionada.mpr_id, datos).subscribe({
-      next: (p) => {
-        this.guardandoManual = false;
-        this.toast.exito(`Planilla #${p.pls_id} creada exitosamente.`);
-        this.vistaActiva = 'historial';
-        this.cargarPlanillas();
-      },
-      error: (err) => {
-        this.guardandoManual = false;
-        this.toast.error(err.error?.message || 'Error al guardar planilla.');
-      }
-    });
-  }
-
   // --- Auxiliares ---
 
   nombreMes(num?: number): string {
@@ -350,7 +243,7 @@ export class PlanillasPage implements OnInit {
     window.print();
   }
 
-  cambiarVista(vista: 'seguimiento' | 'ventanilla' | 'historial' | 'manual'): void {
+  cambiarVista(vista: 'seguimiento' | 'ventanilla' | 'historial'): void {
     this.vistaActiva = vista;
   }
 }
