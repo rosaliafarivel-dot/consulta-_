@@ -200,7 +200,7 @@
 
     <header class="portal-header">
       <div class="header-brand">
-        <button #menuToggle type="button" class="icon-button mobile-menu" (click)="menuMovilAbierto = !menuMovilAbierto" [attr.aria-expanded]="menuMovilAbierto" aria-controls="portal-navigation" aria-label="Mostrar u ocultar navegación">
+        <button #menuToggle type="button" class="icon-button mobile-menu" [hidden]="vistaDashboard === 'inicio'" (click)="menuMovilAbierto = !menuMovilAbierto" [attr.aria-expanded]="menuMovilAbierto" aria-controls="portal-navigation" aria-label="Mostrar u ocultar navegación">
           <ion-icon [name]="menuMovilAbierto ? 'close-outline' : 'menu-outline'" aria-hidden="true">
           </ion-icon>
         </button>
@@ -239,8 +239,8 @@
         </button>
       </div>
     </header>
-    <div class="portal-layout">
-      <aside id="portal-navigation" class="portal-sidebar" [class.mobile-open]="menuMovilAbierto" (keydown.escape)="menuMovilAbierto = false; menuToggle.focus()" aria-label="Navegación del empleador">
+    <div class="portal-layout" [class.portal-layout--inicio]="vistaDashboard === 'inicio'">
+      <aside id="portal-navigation" class="portal-sidebar" *ngIf="vistaDashboard !== 'inicio'" [class.mobile-open]="menuMovilAbierto" (keydown.escape)="menuMovilAbierto = false; menuToggle.focus()" aria-label="Navegación del empleador">
         <div class="sidebar-heading">
           <span class="sidebar-copy">
             ESPACIO DEL EMPLEADOR
@@ -251,7 +251,17 @@
           </button>
         </div>
         <nav aria-label="Gestión de cotizaciones">
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="vistaDashboard = 'asistente'; menuMovilAbierto = false" title="Nueva declaración">
+          <button type="button" class="nav-item" (click)="abrirVistaDashboard('inicio')" title="Volver al inicio del portal">
+            <ion-icon name="home-outline" aria-hidden="true">
+            </ion-icon>
+            <span class="sidebar-copy">
+              Inicio
+              <small>
+                Opciones del portal
+              </small>
+            </span>
+          </button>
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="abrirVistaDashboard('asistente')" title="Nueva declaración">
             <ion-icon name="document-text-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
@@ -261,7 +271,7 @@
               </small>
             </span>
           </button>
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="vistaDashboard = 'historial'; menuMovilAbierto = false" title="Mis declaraciones">
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="abrirVistaDashboard('historial')" title="Mis declaraciones">
             <ion-icon name="time-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
@@ -298,11 +308,11 @@
         </div>
       </aside>
       <div class="portal-workspace">
-        <div class="workspace-heading">
+        <div class="workspace-heading" *ngIf="vistaDashboard !== 'inicio'">
           <nav class="breadcrumb" aria-label="Ubicación">
-            <span>
+            <button type="button" class="breadcrumb-link" (click)="abrirVistaDashboard('inicio')">
               Portal del empleador
-            </span>
+            </button>
             <ion-icon name="chevron-forward-outline" aria-hidden="true">
             </ion-icon>
             <span aria-current="page">
@@ -328,6 +338,30 @@
             </span>
           </div>
         </div>
+
+    <!-- ============================================================== -->
+    <!-- PANTALLA INICIAL DE OPCIONES DEL PORTAL                        -->
+    <!-- ============================================================== -->
+    <main class="portal-home-hub" *ngIf="vistaDashboard === 'inicio'" aria-label="Opciones principales del portal">
+      <div class="portal-home-intro">
+        <span class="eyebrow">PORTAL DEL EMPLEADOR · {{ empresaActiva.razonSocial }}</span>
+        <h1>Seleccione una opción para continuar</h1>
+      </div>
+      <div class="portal-home-options">
+        <button type="button" class="portal-home-option" (click)="abrirVistaDashboard('asistente')">
+          <span class="portal-home-circle primary" aria-hidden="true">
+            <ion-icon name="document-text-outline"></ion-icon>
+          </span>
+          <span class="portal-home-title">Nueva declaración</span>
+        </button>
+        <button type="button" class="portal-home-option" (click)="abrirVistaDashboard('historial')">
+          <span class="portal-home-circle teal" aria-hidden="true">
+            <ion-icon name="time-outline"></ion-icon>
+          </span>
+          <span class="portal-home-title">Mis declaraciones</span>
+        </button>
+      </div>
+    </main>
 
     <!-- ============================================================== -->
     <!-- MODO ASISTENTE GUIADO EN 4 PASOS                               -->

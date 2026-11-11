@@ -193,6 +193,9 @@
     grid-template-columns: 240px minmax(0, 1fr);
     align-items: start;
   }
+  .portal-layout.portal-layout--inicio {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .portal-sidebar {
     background: #fff;
     border-right: 1px solid var(--csc-border);
@@ -330,6 +333,18 @@
   }
   .breadcrumb [aria-current] {
     color: var(--csc-text);
+  }
+  .breadcrumb-link {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--csc-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .breadcrumb-link:hover {
+    text-decoration: underline;
   }
   .page-title-row {
     display: flex;
@@ -717,5 +732,74 @@
     flex-direction: column;
     gap: 6px;
     font-size: 12px;
+  }
+  .portal-home-hub {
+    min-height: calc(100dvh - 180px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px 48px;
+    text-align: center;
+  }
+  .portal-home-intro {
+    margin-bottom: 36px;
+  }
+  .portal-home-intro h1 {
+    margin: 10px 0 0;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--csc-navy);
+    letter-spacing: -.5px;
+  }
+  .portal-home-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 32px;
+    width: 100%;
+    max-width: 600px;
+  }
+  .portal-home-option {
+    width: 240px;
+    height: 240px;
+    padding: 28px 20px;
+    background: #fff;
+    border: 1px solid var(--csc-border);
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    cursor: pointer;
+    box-shadow: 0 12px 32px rgba(23, 50, 77, .06);
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .portal-home-option:hover {
+    transform: translateY(-4px);
+    border-color: var(--csc-primary);
+    box-shadow: 0 18px 40px rgba(20, 92, 184, .14);
+  }
+  .portal-home-circle {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 42px;
+  }
+  .portal-home-circle.primary {
+    background: #eaf1fd;
+    color: var(--csc-primary);
+  }
+  .portal-home-circle.teal {
+    background: #e6f6f7;
+    color: #087f8c;
+  }
+  .portal-home-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--csc-navy);
   }
 }

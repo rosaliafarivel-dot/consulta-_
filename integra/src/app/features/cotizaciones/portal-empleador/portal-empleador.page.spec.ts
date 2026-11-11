@@ -49,11 +49,14 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
         { provide: Router, useValue: {} },
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
+          listarMisDeclaracionesPortal: () => of([]),
+          autogenerarPlanillaPortal: () => of({ trabajadores: [] }),
           previsualizarLiquidacionPortal: consultar,
           declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } }))
         } }
       ]
     }).compileComponents();
+    sessionStorage.removeItem('integra_portal_empleador');
     fixture = TestBed.createComponent(PortalEmpleadorPage);
     page = fixture.componentInstance;
     element = fixture.nativeElement;
@@ -62,12 +65,18 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    sessionStorage.removeItem('integra_portal_empleador');
+    fixture?.destroy();
+  });
+
   function dashboard(): void {
     page.empresaActiva = {
       emp_id: 1, id: 1, razonSocial: 'Empresa de prueba de interfaz',
       nit: 'PRUEBA', numeroPatronal: 'PRUEBA'
     };
     page.pantalla = 'dashboard';
+    page.vistaDashboard = 'asistente';
     page.gestion = 2026; page.mes = 8; page.fechaPagoMora = '2026-10-29';
     page.trabajadoresGrilla = [trabajador()];
     page.recalcularEnVivo();
@@ -131,6 +140,40 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.passwordActual).toBe('');
     expect(page.passwordNuevo).toBe('');
     expect(page.passwordConfirmar).toBe('');
+  });
+
+  it('muestra primero el menú de dos opciones al iniciar sesión sin llevar directo a Nueva declaración', () => {
+    page.establecerSesion({
+      token: 'ok-token',
+      empresa: { id: 1, razonSocial: 'Empresa Demo', nit: '1023456789', numeroPatronal: '730-01-0046', debeCambiarPassword: false },
+    });
+    fixture.detectChanges();
+
+    expect(page.pantalla).toBe('dashboard');
+    expect(page.vistaDashboard).toBe('inicio');
+    expect(element.querySelector('.portal-sidebar')).toBeNull();
+    expect(element.querySelector('.wizard-container')).toBeNull();
+    expect(element.querySelector('.history-container')).toBeNull();
+
+    const opciones = Array.from(element.querySelectorAll<HTMLButtonElement>('.portal-home-option'));
+    expect(opciones.length).toBe(2);
+    expect(opciones.map((o) => o.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Nueva declaración', 'Mis declaraciones']);
+
+    opciones[0].click();
+    fixture.detectChanges();
+    expect(page.vistaDashboard).toBe('asistente');
+    expect(element.querySelector('.portal-sidebar')).not.toBeNull();
+    expect(element.querySelector('.wizard-container')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button')!.click();
+    fixture.detectChanges();
+    expect(page.vistaDashboard).toBe('inicio');
+    expect(element.querySelector('.portal-sidebar')).toBeNull();
+
+    element.querySelectorAll<HTMLButtonElement>('.portal-home-option')[1].click();
+    fixture.detectChanges();
+    expect(page.vistaDashboard).toBe('historial');
+    expect(element.querySelector('.history-container')).not.toBeNull();
   });
 
   it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
@@ -229,12 +272,13 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     dashboard();
     expect(element.querySelector('.nav-resources')).toBeNull();
     const nav = element.querySelectorAll<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button');
-    nav[1].click();
+    expect(nav.length).toBe(3);
+    nav[2].click();
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('historial');
     expect(element.querySelector('.history-container')).not.toBeNull();
     expect(element.querySelectorAll('.history-container th').length).toBe(8);
-    nav[0].click();
+    nav[1].click();
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('asistente');
     expect(page.empresaActiva?.numeroPatronal).toBe('PRUEBA');

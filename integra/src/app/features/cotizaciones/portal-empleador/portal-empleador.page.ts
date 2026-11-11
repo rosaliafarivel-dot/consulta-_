@@ -75,7 +75,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
-  vistaDashboard: 'asistente' | 'historial' = 'asistente';
+  vistaDashboard: 'inicio' | 'asistente' | 'historial' = 'inicio';
   pasoActual: 1 | 2 | 3 | 4 = 1;
 
   // Acceso Patronal
@@ -272,6 +272,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'cambio-password';
         } else {
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
         }
@@ -359,6 +360,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
     } else {
       this.pantalla = 'dashboard';
+      this.vistaDashboard = 'inicio';
       this.cargarMisDeclaraciones();
       this.autogenerarPlanillaDigital();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
@@ -391,6 +393,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             empresa: this.empresaActiva
           }));
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
@@ -401,6 +404,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             this.empresaActiva.debeCambiarPassword = false;
           }
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.autogenerarPlanillaDigital();
           this.mostrarToast('Contraseña actualizada. Bienvenido.');
         }
@@ -418,9 +422,21 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.empresaActiva = null;
     this.tokenPortal = null;
     this.pantalla = 'login';
+    this.vistaDashboard = 'inicio';
     this.pasoActual = 1;
     this.declaracionFinalizada = null;
     this.codigoTramiteCut = '';
+  }
+
+  abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
+    this.vistaDashboard = vista;
+    this.menuMovilAbierto = false;
+    if (vista === 'asistente' && this.trabajadoresGrilla.length === 0) {
+      this.autogenerarPlanillaDigital();
+    }
+    if (vista === 'historial' && this.empresaActiva) {
+      this.cargarMisDeclaraciones();
+    }
   }
 
   volverALogin(): void {
