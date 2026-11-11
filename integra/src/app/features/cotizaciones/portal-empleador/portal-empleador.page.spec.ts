@@ -108,6 +108,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');
     expect(steps.length).toBe(4);
+    expect(element.querySelector('.stepper-5-steps')).toBeNull();
+    expect((page as any).generarReciboAportePaso4).toBeUndefined();
+    expect((page as any).confirmarYReportarPagoPaso5).toBeUndefined();
     steps.forEach((button, index) => {
       expect(button.tagName).toBe('BUTTON');
       button.click();
@@ -117,6 +120,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       expect(button.getAttribute('aria-current')).toBe('step');
       expect(page.trabajadoresGrilla.length).toBe(1);
     });
+    const cot01Logo = element.querySelector<HTMLImageElement>('.cot01-escudo');
+    expect(cot01Logo?.tagName).toBe('IMG');
+    expect(cot01Logo?.getAttribute('src')).toContain('assets/icon/logo-cscra.png');
     expect(element.querySelector('.cot01-sheet')).not.toBeNull();
   }));
 
@@ -223,6 +229,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     page.liquidacionDisponible = true;
     fixture.detectChanges();
     expect(element.querySelectorAll('#seccionImpresionOficial .print-page').length).toBe(3);
+    const pchLogos = element.querySelectorAll<HTMLImageElement>('#seccionImpresionOficial img.pch-escudo');
+    expect(pchLogos.length).toBe(2);
+    pchLogos.forEach((img) => expect(img.getAttribute('src')).toContain('assets/icon/logo-cscra.png'));
   });
   it('muestra UFV informativa y el mismo importe del servidor y del gráfico', fakeAsync(() => {
     dashboard(); page.irAPaso(3); tick(300); fixture.detectChanges();
@@ -230,6 +239,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.previsualizacionMora!.puntos[0].totalLiquidacionMora).toBe(page.importeTotalACancelar);
     expect(element.querySelector('input[aria-label="UFV fecha obligación formal"]')).toBeNull();
     expect(element.querySelector('input[aria-label="UFV día anterior al pago"]')).toBeNull();
+    expect(element.querySelector<HTMLImageElement>('img.msh-escudo')?.getAttribute('src')).toContain('assets/icon/logo-cscra.png');
     expect(element.querySelector('app-evolucion-mora svg')).not.toBeNull();
     expect(consultar.calls.mostRecent().args[0].ufvFechaObligacion).toBeUndefined();
   }));
