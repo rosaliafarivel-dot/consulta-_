@@ -22,29 +22,25 @@ function clasificar(empresa, planilla, matriz, hoy) {
   const maximo = periodo ? fechaCivil(calcularFechaLimite(gestion, mes)) : null;
   const individual = fechaCivil(planilla?.sancion?.fechaLimitePresentacion) || fechaCivil(matriz?.fechaVencimiento);
   const fechaLimite = individual && maximo ? (individual < maximo ? individual : maximo) : individual || maximo;
-  const recibos = planilla?.recibosAporte || [];
-  const conciliado = recibos.find(r => r.estado === 'CONCILIADO' && r.reciboOficial);
-  const alDia = matriz?.estadoAporte === 'VIGENTE' || Boolean(conciliado);
-  const reciboPendiente = recibos.find(r => ['PENDIENTE_PAGO', 'PAGADO'].includes(r.estado));
+  const alDia = matriz?.estadoAporte === 'VIGENTE';
   const deuda = matriz && Number(matriz.montoAdeudado) > 0 ? Number(matriz.montoAdeudado) : null;
-  const porPagar = Boolean(reciboPendiente || deuda || ['EN_MORA', 'EN_CONVENIO', 'COACTIVO'].includes(matriz?.estadoAporte));
+  const porPagar = Boolean(deuda || ['EN_MORA', 'EN_CONVENIO', 'COACTIVO'].includes(matriz?.estadoAporte));
   const pendiente = ['BORRADOR', 'PRESENTADA', 'OBSERVADA'].includes(planilla?.estado) || matriz?.estadoAporte === 'PENDIENTE';
   const diasRestantes = fechaLimite ? diasEntre(hoy, fechaLimite) : null;
   let categoria = alDia ? 'AL_DIA' : porPagar ? 'POR_PAGAR' : pendiente ? 'PENDIENTE' : 'SIN_CLASIFICAR';
   if (!alDia && (porPagar || pendiente) && diasRestantes !== null && diasRestantes < 0) categoria = 'FUERA_PLAZO';
-  const fechaPago = fechaCivil(matriz?.fechaPago) || (conciliado ? diaLocal(conciliado.reciboOficial.fechaDeposito) : null);
+  const fechaPago = fechaCivil(matriz?.fechaPago);
   return {
     clave: planilla ? `planilla-${planilla.id}` : matriz ? `matriz-${matriz.id}` : `empresa-${empresa.id}`,
     empresaId: empresa.id, razonSocial: empresa.razonSocial, nit: empresa.nit,
     planillaId: planilla?.id ?? null, periodo, categoria,
     estado: planilla?.estado || matriz?.estadoAporte || 'SIN PLANILLAS',
-    estadoAporte: matriz?.estadoAporte || null, estadoPago: recibos[0]?.estado || null,
+    estadoAporte: matriz?.estadoAporte || null, estadoPago: null,
     fechaRegistro: planilla?.creadoEn ? diaLocal(planilla.creadoEn) : null,
     fechaLimite, fechaPago, diasRestantes,
     diasVencidos: diasRestantes === null ? null : Math.max(0, -diasRestantes),
     regularizadaFueraPlazo: Boolean(alDia && fechaPago && fechaLimite && fechaPago > fechaLimite),
-    // Un depósito reportado no equivale a un pago conciliado ni reduce el saldo.
-    importePendiente: alDia ? null : deuda ?? (reciboPendiente?.estado === 'PENDIENTE_PAGO' ? Number(reciboPendiente.totalLiquidado) : null),
+    importePendiente: alDia ? null : deuda,
     indicador: categoria === 'PENDIENTE' && diasRestantes !== null
       ? diasRestantes === 0 ? 'Vence hoy' : diasRestantes <= 7 ? 'Próximo a vencer' : 'Pendiente'
       : null,
@@ -93,27 +89,6 @@ async function consultar(filtros) {
       planillasSalarios: { include: { sancion: true } },
     },
   });
-  let advertencia = null;
-  let recibos = [];
-  try {
-    recibos = await prisma.reciboAporte.findMany({
-      orderBy: { id: 'desc' }, include: { reciboOficial: true },
-    });
-  } catch (error) {
-    // Compatibilidad explícita con instalaciones anteriores al módulo de recibos.
-    // No ocultar fallos de conexión ni ausencia de las tablas principales.
-    if (error.code !== 'P2021' || !/recibos_aporte|recibos_oficiales_caja/.test(error.meta?.table || '')) throw error;
-    advertencia = 'Las tablas de recibos todavía no están disponibles en esta base de datos. El seguimiento usa las planillas y la matriz existentes; los pagos por recibo no se pueden verificar hasta actualizar el esquema de recibos.';
-  }
-  const porPlanilla = new Map();
-  recibos.forEach(recibo => {
-    const lista = porPlanilla.get(recibo.planillaSalariosId) || [];
-    lista.push(recibo);
-    porPlanilla.set(recibo.planillaSalariosId, lista);
-  });
-  empresas.forEach(empresa => empresa.planillasSalarios.forEach(planilla => {
-    planilla.recibosAporte = porPlanilla.get(planilla.id) || [];
-  }));
-  return { ...construirRespuesta(empresas, filtros), advertencia };
+  return { ...construirRespuesta(empresas, filtros), advertencia: null };
 }
 module.exports = { consultar, construirRespuesta, diaLocal };

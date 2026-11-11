@@ -2016,7 +2016,6 @@ model PlanillaSalarios {
   matrizControl   MatrizControlAportes?
   liquidaciones   LiquidacionMora[]
   sancion         SancionPlanilla?
-  recibosAporte   ReciboAporte[]
 
   /// Una sola planilla de salarios por empresa y mes devengado.
   @@unique([empresaId, periodoGestion, periodoMes])
@@ -2160,75 +2159,6 @@ model SancionPlanilla {
   planillaSalarios PlanillaSalarios @relation(fields: [planillaSalariosId], references: [id])
 
   @@map("sanciones_planilla")
-}
-
-/// Recibo de Liquidación y Pago de Aportes patronales vinculado a la Planilla/COT-01.
-/// Conforme a D.S. 25714, Ley 2434, Ley 2024 y reglamento CSCyRA.
-model ReciboAporte {
-  id                    Int       @id @default(autoincrement()) @map("rca_id")
-  planillaSalariosId    Int       @map("rca_planilla_salarios_id")
-  /// Masa salarial / salario cotizable total declarado
-  totalSalarioCotizable Decimal   @map("rca_total_salario_cotizable") @db.Decimal(14, 2)
-  /// Aporte patronal del 10 % (Ley 2024 / Seguro a Corto Plazo)
-  aportePatronal10      Decimal   @map("rca_aporte_patronal_10") @db.Decimal(14, 2)
-  /// Días de mora computados
-  diasMora              Int       @default(0) @map("rca_dias_mora")
-  /// Actualización por UFV (Ley 2434)
-  actualizacionUfv      Decimal   @default(0) @map("rca_actualizacion_ufv") @db.Decimal(14, 2)
-  /// Interés legal por mora (D.S. 25714)
-  interesMora           Decimal   @default(0) @map("rca_interes_mora") @db.Decimal(14, 2)
-  /// Multas (10% s/interés + 1% extemporáneo)
-  multas                Decimal   @default(0) @map("rca_multas") @db.Decimal(14, 2)
-  /// Deducción legal del 5 % para el Ministerio de Salud
-  deduccionMinSalud5    Decimal   @default(0) @map("rca_deduccion_min_salud_5") @db.Decimal(14, 2)
-  /// Total liquidado exigible
-  totalLiquidado        Decimal   @map("rca_total_liquidado") @db.Decimal(14, 2)
-  /// PENDIENTE_PAGO | PAGADO | CONCILIADO
-  estado                String    @default("PENDIENTE_PAGO") @map("rca_estado")
-  fechaLiquidacion      DateTime  @default(now()) @map("rca_fecha_liquidacion")
-  /// Datos del comprobante de depósito reportado por el empleador
-  nroTransaccion        String?   @map("rca_nro_transaccion")
-  fechaDepositoReportada DateTime? @map("rca_fecha_deposito_reportada")
-  montoDepositadoReportado Decimal? @map("rca_monto_depositado_reportado") @db.Decimal(14, 2)
-  bancoOrigen           String?   @default("BANCO_UNION") @map("rca_banco_origen")
-  adjuntoComprobante    String?   @map("rca_adjunto_comprobante")
-  observaciones         String?   @map("rca_observaciones")
-  usuarioId             Int?      @map("rca_usuario_id")
-  creadoEn              DateTime  @default(now()) @map("rca_creado_en")
-  actualizadoEn         DateTime  @updatedAt @map("rca_actualizado_en")
-
-  planillaSalarios      PlanillaSalarios   @relation(fields: [planillaSalariosId], references: [id])
-  reciboOficial         ReciboOficialCaja?
-
-  @@index([planillaSalariosId, estado])
-  @@map("recibos_aporte")
-}
-
-/// Recibo Oficial de Ingreso de Caja emitido por Tesorería de la CSCyRA
-/// tras la conciliación bancaria en la cuenta corriente Banco Unión.
-model ReciboOficialCaja {
-  id                        Int          @id @default(autoincrement()) @map("roc_id")
-  reciboAporteId            Int          @unique @map("roc_recibo_aporte_id")
-  /// Correlativo institucional único de caja (ej: ROC-2026-00001)
-  nroReciboOficial          String       @unique @map("roc_nro_recibo_oficial")
-  /// N° de depósito o transferencia bancaria verificado
-  nroDepositoTransferencia  String       @map("roc_nro_deposito_transferencia")
-  /// Entidad bancaria receptora
-  banco                     String       @default("BANCO_UNION") @map("roc_banco")
-  /// Cuenta corriente oficial institucional
-  cuentaCorriente           String       @default("10000004671158") @map("roc_cuenta_corriente")
-  fechaDeposito             DateTime     @map("roc_fecha_deposito")
-  importeDepositadoBs       Decimal      @map("roc_importe_depositado_bs") @db.Decimal(14, 2)
-  usuarioTesoreriaId        Int?         @map("roc_usuario_tesoreria_id")
-  fechaEmision              DateTime     @default(now()) @map("roc_fecha_emision")
-  observaciones             String?      @map("roc_observaciones")
-  creadoEn                  DateTime     @default(now()) @map("roc_creado_en")
-  actualizadoEn             DateTime     @updatedAt @map("roc_actualizado_en")
-
-  reciboAporte              ReciboAporte @relation(fields: [reciboAporteId], references: [id])
-
-  @@index([nroReciboOficial])
-  @@map("recibos_oficiales_caja")
 }
 
 // ── Flujo de Cobranza Coactiva ────────────────────────────────────────────────

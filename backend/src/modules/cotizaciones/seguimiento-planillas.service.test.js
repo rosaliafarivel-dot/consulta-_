@@ -1,4 +1,4 @@
-jest.mock('../../config/prisma-client', () => ({ empresa: { findMany: jest.fn() }, reciboAporte: { findMany: jest.fn().mockResolvedValue([]) } }));
+jest.mock('../../config/prisma-client', () => ({ empresa: { findMany: jest.fn() } }));
 const prisma = require('../../config/prisma-client');
 const { construirRespuesta, consultar } = require('./seguimiento-planillas.service');
 const empresa = (planillas = [], matrices = []) => ({ id: 10, razonSocial: 'Caminos del Sur', nit: '123456', planillasSalarios: planillas, matrizAportes: matrices });
@@ -27,13 +27,10 @@ describe('Seguimiento de planillas: fechas civiles y evidencia de cumplimiento',
     const matriz = { id: 1, planillaSalariosId: 1, estadoAporte: 'VIGENTE', fechaPago: '2026-12-02', fechaVencimiento: '2026-11-30' };
     expect(consultarFila(planilla(), '2026-12-03T12:00:00Z', [matriz])).toMatchObject({ categoria: 'AL_DIA', regularizadaFueraPlazo: true, fechaLimite: '2026-11-30' });
   });
-  test('un depósito reportado requiere conciliación; no se descuenta de la deuda', () => {
-    expect(consultarFila(planilla({ recibosAporte: [{ estado: 'PAGADO', montoDepositadoReportado: 100 }] }), '2026-11-10T12:00:00Z')).toMatchObject({ categoria: 'POR_PAGAR', importePendiente: null });
-  });
-  test('clasifica obligaciones financieras vencidas sin calcular recargos', () => {
-    const p = planilla({ recibosAporte: [{ estado: 'PENDIENTE_PAGO', totalLiquidado: '330.50' }] });
-    expect(consultarFila(p, '2026-11-10T12:00:00Z')).toMatchObject({ categoria: 'POR_PAGAR', importePendiente: 330.5 });
-    expect(consultarFila(p, '2026-12-10T12:00:00Z')).toMatchObject({ categoria: 'FUERA_PLAZO', importePendiente: 330.5 });
+  test('clasifica obligaciones en mora o convenio sin calcular recargos adicionales', () => {
+    const matriz = { id: 2, planillaSalariosId: 1, estadoAporte: 'EN_MORA', montoAdeudado: '330.50', fechaVencimiento: '2026-11-30' };
+    expect(consultarFila(planilla(), '2026-11-10T12:00:00Z', [matriz])).toMatchObject({ categoria: 'POR_PAGAR', importePendiente: 330.5, estadoPago: null });
+    expect(consultarFila(planilla(), '2026-12-10T12:00:00Z', [matriz])).toMatchObject({ categoria: 'FUERA_PLAZO', importePendiente: 330.5 });
   });
   test('incluye empresas sin planillas, períodos distintos y matrices sin duplicar', () => {
     const datos = [empresa([planilla(), planilla({ id: 2, periodoMes: 9 })], [{ id: 3, planillaSalariosId: 1, periodoGestion: 2026, periodoMes: 10, estadoAporte: 'PENDIENTE' }]), { ...empresa(), id: 11 }];
@@ -57,19 +54,12 @@ describe('Seguimiento de planillas: fechas civiles y evidencia de cumplimiento',
     expect(construirRespuesta(datos, { categoria: 'PENDIENTE' }, new Date('2026-11-10')).registros.map(r => r.planillaId)).toEqual([2, 1]);
     expect(construirRespuesta(datos, { categoria: 'PENDIENTE', orden: 'desc' }, new Date('2026-11-10')).registros.map(r => r.planillaId)).toEqual([1, 2]);
   });
-  test('consulta Prisma y propaga errores sin sustituirlos por datos simulados', async () => {
+  test('consulta Prisma sin depender de recibos y propaga errores sin sustituirlos', async () => {
     prisma.empresa.findMany.mockResolvedValue([empresa()]);
-    expect((await consultar({})).resumen.empresas).toBe(1);
+    const respuesta = await consultar({});
+    expect(respuesta.resumen.empresas).toBe(1);
+    expect(respuesta.advertencia).toBeNull();
     prisma.empresa.findMany.mockRejectedValueOnce(new Error('Base no disponible'));
     await expect(consultar({})).rejects.toThrow('Base no disponible');
-  });
-  test('advierte cuando falta el esquema de recibos sin inventar pagos ni ocultar otros errores', async () => {
-    prisma.empresa.findMany.mockResolvedValue([empresa([planilla()])]);
-    prisma.reciboAporte.findMany.mockRejectedValueOnce({ code: 'P2021', meta: { table: 'public.recibos_aporte' } });
-    const respuesta = await consultar({});
-    expect(respuesta.advertencia).toContain('no se pueden verificar');
-    expect(respuesta.resumen.AL_DIA).toBe(0);
-    prisma.reciboAporte.findMany.mockRejectedValueOnce(new Error('Conexión perdida'));
-    await expect(consultar({})).rejects.toThrow('Conexión perdida');
   });
 });
