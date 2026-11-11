@@ -124,6 +124,16 @@
   <!-- ============================================================== -->
   <div class="login-wrapper" *ngIf="pantalla === 'cambio-password'">
     <div class="login-card">
+      <div class="login-card-nav">
+        <button
+          type="button"
+          class="btn-back-login"
+          (click)="volverALogin()"
+          aria-label="Volver atrás al inicio de sesión">
+          <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+          <span>Atrás</span>
+        </button>
+      </div>
       <div class="login-header">
         <div class="institucion-badge">SEGURIDAD INSTITUCIONAL CSC</div>
         <div class="logo-box warning">

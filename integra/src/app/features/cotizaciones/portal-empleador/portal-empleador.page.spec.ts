@@ -104,6 +104,35 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.pantalla).toBe('cambio-password');
   });
 
+  it('permite retroceder al login desde actualización de contraseña limpiando sesión y claves', () => {
+    page.establecerSesion({
+      token: 'tmp-token',
+      empresa: { id: 1, razonSocial: 'Empresa Demo', nit: '1023456789', numeroPatronal: '730-01-0046', debeCambiarPassword: true },
+    });
+    page.patronalInput = '730-01-0046';
+    page.passwordInput = '123456';
+    page.passwordActual = '123456';
+    page.passwordNuevo = 'NuevaClave123';
+    page.passwordConfirmar = 'NuevaClave123';
+    fixture.detectChanges();
+
+    const backBtn = element.querySelector<HTMLButtonElement>('.btn-back-login');
+    expect(backBtn).not.toBeNull();
+    expect(backBtn?.textContent).toContain('Atrás');
+    backBtn!.click();
+    fixture.detectChanges();
+
+    expect(page.pantalla).toBe('login');
+    expect(sessionStorage.getItem('integra_portal_empleador')).toBeNull();
+    expect(page.empresaActiva).toBeNull();
+    expect(page.tokenPortal).toBeNull();
+    expect(page.patronalInput).toBe('730-01-0046');
+    expect(page.passwordInput).toBe('');
+    expect(page.passwordActual).toBe('');
+    expect(page.passwordNuevo).toBe('');
+    expect(page.passwordConfirmar).toBe('');
+  });
+
   it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');

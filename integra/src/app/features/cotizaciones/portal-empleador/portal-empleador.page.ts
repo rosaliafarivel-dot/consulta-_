@@ -423,6 +423,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.codigoTramiteCut = '';
   }
 
+  volverALogin(): void {
+    this.cerrarSesion();
+    this.passwordInput = '';
+    this.passwordActual = '';
+    this.passwordNuevo = '';
+    this.passwordConfirmar = '';
+    this.cargandoCambioPassword = false;
+  }
+
   // --- Navegación del Asistente en 4 Pasos ---
 
   irAPaso(paso: 1 | 2 | 3 | 4): void {

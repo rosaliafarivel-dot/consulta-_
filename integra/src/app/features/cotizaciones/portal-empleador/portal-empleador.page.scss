@@ -584,6 +584,29 @@
     box-shadow: 0 16px 48px #17324d08;
     flex-shrink: 0;
   }
+  .login-card-nav {
+    display: flex;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .btn-back-login {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: #f4f7fb;
+    border: 1px solid var(--csc-border);
+    border-radius: 8px;
+    color: #355778;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 34px;
+  }
+  .btn-back-login:hover {
+    background: #edf4ff;
+    color: var(--csc-primary);
+  }
   .login-header {
     margin-bottom: 28px;
   }
