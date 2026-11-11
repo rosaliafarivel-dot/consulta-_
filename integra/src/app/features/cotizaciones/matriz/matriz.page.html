@@ -176,19 +176,8 @@
           </div>
         </div>
 
-        <div class="mes-acciones">
+        <div class="mes-acciones" *ngIf="m.estado === 'EN_MORA'">
           <ion-button
-            *ngIf="m.estado !== 'VIGENTE'"
-            size="small"
-            fill="outline"
-            color="success"
-            (click)="abrirRegistrarPago(m)">
-            <ion-icon slot="start" name="checkmark-outline"></ion-icon>
-            Pagar
-          </ion-button>
-
-          <ion-button
-            *ngIf="m.estado === 'EN_MORA'"
             size="small"
             fill="solid"
             color="danger"
@@ -288,36 +277,6 @@
         <ion-button color="warning" routerLink="/cotizaciones/convenios">
           <ion-icon slot="start" name="document-text-outline"></ion-icon>
           Suscribir Convenio de Pago
-        </ion-button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL: REGISTRAR PAGO RÁPIDO               -->
-  <!-- ========================================== -->
-  <div class="modal-backdrop" *ngIf="mostrarModalPago">
-    <div class="modal-box glass mini">
-      <div class="modal-header">
-        <h3 class="modal-titulo">Asentar Pago de Aporte</h3>
-        <ion-button fill="clear" color="medium" (click)="mostrarModalPago = false">
-          <ion-icon slot="icon-only" name="close-outline"></ion-icon>
-        </ion-button>
-      </div>
-      <div class="modal-body">
-        <p>¿Deseas registrar el pago de <strong>{{ mesParaPago?.nombreMes }} / {{ gestion }}</strong>?</p>
-        <div class="input-group">
-          <label class="input-label">Fecha Efectiva de Pago:</label>
-          <input type="date" [(ngModel)]="fechaPagoInput" class="custom-input" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <ion-button fill="outline" color="medium" (click)="mostrarModalPago = false">
-          Cancelar
-        </ion-button>
-        <ion-button color="success" [disabled]="registrandoPago" (click)="confirmarPago()">
-          <ion-spinner *ngIf="registrandoPago" name="crescent"></ion-spinner>
-          <span *ngIf="!registrandoPago">Confirmar Pago</span>
         </ion-button>
       </div>
     </div>
