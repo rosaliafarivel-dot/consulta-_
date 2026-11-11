@@ -3799,6 +3799,7 @@ module.exports = {
   // Cálculo y Simulación
   calcularAporte,
   calcularAporteIndividual,
+  calcularFechaLimite,
 
   // Planillas de Salarios
   listarPlanillas,

@@ -63,6 +63,9 @@ porEmpresa.get('/convenios', authJwt, controller.listarConveniosPorEmpresa);
 
 // ─── Rutas directas bajo /api/cotizaciones ────────────────────────────────────
 const general = Router();
+general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-handler')(async (req, res) => {
+  res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
+}));
 
 // * POST /api/cotizaciones/recibo-aportes/generar
 general.post('/recibo-aportes/generar', recibosController.generarReciboAporte);

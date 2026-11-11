@@ -6,33 +6,26 @@
   <div class="page-header">
     <div class="page-header-left">
       <div class="header-badge">UNIDAD DE COTIZACIONES — CAJA DE SALUD DE CAMINOS Y R.A.</div>
-      <h1 class="page-titulo">Gestión de Planillas, Ventanilla y Cotizaciones</h1>
+      <h1 class="page-titulo">Gestión y seguimiento de planillas</h1>
       <p class="page-subtitulo">
-        Recepción y cotejo de depósitos bancarios por Código Único (CUT), fiscalización de nóminas y control de aportes.
+        Consulta, clasificación y seguimiento de las planillas empresariales según su estado de cumplimiento y fecha de vencimiento.
       </p>
     </div>
 
-    <div class="page-header-actions">
-      <ion-button fill="outline" color="primary" (click)="irAMatriz()" title="Ver la matriz de control de los 12 meses">
-        <ion-icon slot="start" name="grid-outline"></ion-icon>
-        Matriz de Pagos & Mora
-      </ion-button>
-      <ion-button fill="solid" color="success" (click)="abrirPortalExterno()" title="Abrir portal de empresas en nueva pestaña">
-        <ion-icon slot="start" name="open-outline"></ion-icon>
-        Portal del Empleador
-      </ion-button>
-    </div>
   </div>
 
   <!-- SEGMENTO DE NAVEGACIÓN ESPECIALIZADA EN 4 VISTAS -->
   <div class="nav-segment-bar">
+    <button type="button" class="nav-tab-btn" [class.active]="vistaActiva === 'seguimiento'" (click)="cambiarVista('seguimiento')">
+      <ion-icon name="list-outline"></ion-icon><span>Seguimiento de planillas</span>
+    </button>
     <button
       type="button"
       class="nav-tab-btn"
       [class.active]="vistaActiva === 'ventanilla'"
       (click)="cambiarVista('ventanilla')">
       <ion-icon name="barcode-outline"></ion-icon>
-      <span>1. Ventanilla de Recepción (Trámites CUT)</span>
+      <span>Ventanilla CUT</span>
     </button>
     <button
       type="button"
@@ -40,7 +33,7 @@
       [class.active]="vistaActiva === 'historial'"
       (click)="cambiarVista('historial')">
       <ion-icon name="folder-open-outline"></ion-icon>
-      <span>2. Historial de Planillas por Empresa</span>
+      <span>Historial por empresa</span>
     </button>
     <button
       type="button"
@@ -48,7 +41,7 @@
       [class.active]="vistaActiva === 'manual'"
       (click)="abrirNuevaPlanillaManual()">
       <ion-icon name="create-outline"></ion-icon>
-      <span>3. Declaración Manual en Ventanilla</span>
+      <span>Declaración manual</span>
     </button>
     <button
       type="button"
@@ -56,13 +49,15 @@
       [class.active]="vistaActiva === 'tesoreria'"
       (click)="cambiarVista('tesoreria')">
       <ion-icon name="cash-outline"></ion-icon>
-      <span>4. Tesorería & Conciliación Bancaria</span>
+      <span>Tesorería y conciliación</span>
     </button>
   </div>
 
   <!-- ============================================================== -->
   <!-- VISTA 1: BANDEJA DE VENTANILLA Y RECEPCIÓN CUT                 -->
   <!-- ============================================================== -->
+  <app-seguimiento-planillas *ngIf="vistaActiva === 'seguimiento'" (detalle)="abrirDetalleSeguimiento($event)"></app-seguimiento-planillas>
+
   <div class="ventanilla-container" *ngIf="vistaActiva === 'ventanilla'">
 
     <!-- BARRA DE BÚSQUEDA RÁPIDA POR CÓDIGO CUT -->
@@ -322,7 +317,7 @@
       <div class="eb-right">
         <select
           [ngModel]="empresaSeleccionada?.mpr_id"
-          (ngModelChange)="seleccionarEmpresa(empresas[$event - 1] || empresas[0])"
+          (ngModelChange)="seleccionarEmpresaPorId($event)"
           class="select-empresa">
           <option *ngFor="let emp of empresas" [value]="emp.mpr_id">
             {{ emp.mpr_razon_social }}

@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { RegistroSeguimiento } from './seguimiento-planillas.service';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Empresa } from '../../../core/models/persona.model';
@@ -28,7 +28,7 @@ export class PlanillasPage implements OnInit {
   readonly SMN_VIGENTE = 3300.0;
 
   // Navegación de 4 Vistas Especializadas (incluye Tesorería & Conciliación)
-  vistaActiva: 'ventanilla' | 'historial' | 'manual' | 'tesoreria' = 'ventanilla';
+  vistaActiva: 'seguimiento' | 'ventanilla' | 'historial' | 'manual' | 'tesoreria' = 'seguimiento';
 
   // --- VISTA 4: TESORERÍA Y CONCILIACIÓN BANCARIA BANCO UNIÓN ---
   recibosTesoreria: ReciboAporte[] = [];
@@ -111,8 +111,7 @@ export class PlanillasPage implements OnInit {
   constructor(
     private cotizacionesService: CotizacionesService,
     private padronService: PadronService,
-    private toast: ToastService,
-    private router: Router
+    private toast: ToastService
   ) {}
 
   ngOnInit(): void {
@@ -262,12 +261,17 @@ export class PlanillasPage implements OnInit {
     this.buscarPorCut();
   }
 
-  irAMatriz(): void {
-    this.router.navigate(['/cotizaciones/matriz']);
+  seleccionarEmpresaPorId(id: number): void {
+    const empresa = this.empresas.find(e => e.mpr_id === Number(id));
+    if (empresa) this.seleccionarEmpresa(empresa);
   }
 
-  abrirPortalExterno(): void {
-    window.open('/portal-empleador', '_blank');
+  abrirDetalleSeguimiento(registro: RegistroSeguimiento): void {
+    if (!registro.planillaId) return;
+    this.cotizacionesService.obtenerPlanilla(registro.empresaId, registro.planillaId).subscribe({
+      next: planilla => this.verDetallePlanilla(planilla),
+      error: () => this.toast.error('No se pudo cargar el detalle de la planilla.'),
+    });
   }
 
   // --- VISTA 3: ASISTENCIA MANUAL ---
@@ -367,7 +371,7 @@ export class PlanillasPage implements OnInit {
 
   // --- VISTA 4: MÉTODOS DE TESORERÍA Y CONCILIACIÓN BANCARIA ---
 
-  cambiarVista(vista: 'ventanilla' | 'historial' | 'manual' | 'tesoreria'): void {
+  cambiarVista(vista: 'seguimiento' | 'ventanilla' | 'historial' | 'manual' | 'tesoreria'): void {
     this.vistaActiva = vista;
     if (vista === 'tesoreria') {
       this.cargarRecibosTesoreria();
