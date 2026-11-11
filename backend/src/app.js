@@ -82,6 +82,11 @@ const talleresVehiculoRoutes = require('./modules/talleres-vehiculo/talleres-veh
 const repuestosVehiculoRoutes = require('./modules/repuestos-vehiculo/repuestos-vehiculo.routes');
 const mantenimientosVehiculoRoutes = require('./modules/mantenimientos-vehiculo/mantenimientos-vehiculo.routes');
 const rrhhRoutes = require('./modules/rrhh/rrhh.routes');
+const incapacidadesRoutes = require('./modules/incapacidades/incapacidades.routes');
+const apiTokensRoutes = require('./modules/api-tokens/api-tokens.routes');
+const interopRoutes = require('./modules/interop/interop.routes');
+const formulariosRoutes = require('./modules/formularios/formularios.routes');
+const lotesRoutes = require('./modules/lotes/lotes.routes');
 
 const app = express();
 
@@ -174,6 +179,11 @@ app.use('/api/talleres-vehiculo', talleresVehiculoRoutes);
 app.use('/api/repuestos-vehiculo', repuestosVehiculoRoutes);
 app.use('/api/mantenimientos-vehiculo', mantenimientosVehiculoRoutes);
 app.use('/api/rrhh', rrhhRoutes);
+app.use('/api/incapacidades', incapacidadesRoutes);
+app.use('/api/api-tokens', apiTokensRoutes);
+app.use('/interop/v1', interopRoutes);
+app.use('/api/formularios', formulariosRoutes);
+app.use('/api/lotes-desvinculacion', lotesRoutes);
 app.use('/fhir', (req, res, next) => {
   res.type('application/fhir+json');
   next();

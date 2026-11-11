@@ -1,8 +1,34 @@
-.ayuda { border-left: 4px solid var(--ion-color-primary); margin-bottom: 16px; }
-.ayuda p { margin: 6px 0 0; color: var(--ion-color-medium); }
+.ayuda { display: flex; align-items: baseline; gap: 8px; margin: 2px 16px 16px; padding: 0; color: var(--text-secondary); font-size: var(--fs-body-sm); line-height: 1.45; }
+.ayuda strong { color: var(--text-primary); white-space: nowrap; }
+.ayuda span { min-width: 0; }
 .typeahead { position: relative; max-width: 760px; margin-bottom: 14px; }
 .opciones { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; max-height: 280px; overflow: auto; background: var(--ion-card-background, #fff); border: 1px solid var(--ion-color-step-200); border-radius: 8px; box-shadow: 0 8px 24px #0002; }
 .opcion { display: block; width: 100%; padding: 10px 12px; border: 0; text-align: left; background: transparent; color: inherit; }
 .opcion:hover { background: var(--ion-color-step-100); }
 .vacio { padding: 12px; color: var(--ion-color-medium); }
 .lineas { margin-top: 8px; }
+
+/* La vista convive con dos barras laterales; no comprimimos la tabla hasta
+   volver ilegibles sus columnas. En ese caso se desplaza dentro de la página. */
+:host { display: block; }
+.page-header { padding: 18px 16px 12px; align-items: center; }
+.page-header-left { min-width: 0; }
+.page-titulo { font-size: clamp(1.25rem, 2.1vw, 1.7rem); }
+.page-subtitulo { max-width: 720px; line-height: 1.4; }
+.page-header-actions { flex: 0 0 auto; }
+.page-header-actions ion-button { margin: 0; white-space: normal; min-height: 44px; }
+.ayuda { margin: 4px 16px 16px; }
+.barra { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 14px 16px; }
+.barra .buscar { flex: 1 1 230px; min-width: 0; }
+.barra .etq { flex: 0 1 150px; min-width: 130px; }
+.barra ion-button { margin: 0; }
+.panel { margin: 0 16px 16px; min-width: 0; }
+.tabla-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla { width: 100%; min-width: 720px; border-collapse: collapse; }
+.tabla th, .tabla td { white-space: nowrap; }
+@media (max-width: 760px) {
+  .page-header { align-items: stretch; flex-direction: column; }
+  .page-header-actions ion-button { width: 100%; }
+  .barra .etq { flex: 1 1 140px; }
+  .ayuda { align-items: flex-start; flex-direction: column; gap: 2px; }
+}

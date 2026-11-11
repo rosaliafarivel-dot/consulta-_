@@ -50,8 +50,10 @@ model Usuario {
   telefono          String?  @map("srs_telefono")
   cargo             String?  @map("srs_cargo")
   biografia         String?  @map("srs_biografia")
+  empresaId         Int?     @map("srs_empresa_id")
 
   rol Rol @relation(fields: [rolId], references: [id])
+  empresa Empresa? @relation(fields: [empresaId], references: [id])
 
   farmadocPerfil               FarmadocPerfil?
   farmadocMovimientosCreados   FarmadocMovimiento[]        @relation("FarmadocMovimientoCreadoPor")
@@ -158,6 +160,7 @@ model Establecimiento {
   vehiculos          Vehiculo[]
   casosSociales      CasoSocial[]
   planificaciones    PlanificacionMedica[]
+  formulariosIncapacidad Formulario[]
 
   @@map("establecimientos")
 }
@@ -231,6 +234,9 @@ model Medico {
   notificacionesEpidemiologicas NotificacionEpidemiologica[]
   consentimientosProcedimiento  ConsentimientoProcedimiento[]
   planificaciones               PlanificacionMedica[]
+  certificadosIncapacidad       CertificadoIncapacidad[]
+  altasIncapacidad              AltaMedica[]
+  formulariosIncapacidad        Formulario[]
 
   @@map("medicos")
 }
@@ -273,6 +279,7 @@ model Diagnostico {
   activo      Boolean @default(true) @map("dgn_activo")
 
   prescripciones Prescripcion[]
+  certificadosIncapacidad CertificadoIncapacidad[]
 
   @@map("diagnosticos")
 }
@@ -367,6 +374,12 @@ model Empresa {
   afiliaciones Afiliacion[]
   planillas    PlanillaCotizacion[]
   bajas        Baja[]
+  usuarios     Usuario[]
+  certificadosIncapacidad CertificadoIncapacidad[]
+  lotesDesvinculacion LoteDesvinculacion[]
+  ausenciasLaborales AusenciaLaboral[]
+  solicitudesReconocimiento SolicitudReconocimiento[]
+  apiTokens ApiToken[]
 
   @@map("empresas")
 }
@@ -392,6 +405,8 @@ model PlanillaCotizacion {
 
   empresa  Empresa                     @relation(fields: [empresaId], references: [id])
   detalles DetallePlanillaCotizacion[]
+  pagosSubsidio PagoSubsidio[]
+  compensaciones Compensacion[]
 
   /// Una sola planilla por empresa y mes devengado.
   @@unique([empresaId, periodoGestion, periodoMes])
@@ -494,6 +509,8 @@ model Persona {
   balancesHidricos            BalanceHidrico[]
   valoracionesEnfermeria      ValoracionEnfermeria[]
   administracionesMedicamento AdministracionMedicamento[]
+  certificadosIncapacidad     CertificadoIncapacidad[]
+  detallesLoteDesvinculacion  DetalleLoteDesvinculacion[]
 
   /// Regla 1 de duplicidad: una persona por documento.
   @@unique([tipoDocumento, numeroDocumento, complemento])
@@ -617,12 +634,18 @@ model DocumentoRespaldo {
   /// Un documento puede respaldar un trÃ¡mite de baja (AVC-04, finiquito,
   /// sentencia de divorcio, certificado de estudiosâ€¦).
   bajaId Int? @map("dcr_baja_id")
+  certificadoIncapacidadId Int? @map("dcr_certificado_incapacidad_id")
+  loteDesvinculacionId Int? @map("dcr_lote_desvinculacion_id")
 
   persona    Persona?           @relation(fields: [personaId], references: [id])
   baja       Baja?              @relation(fields: [bajaId], references: [id], onDelete: Cascade)
+  certificadoIncapacidad CertificadoIncapacidad? @relation(fields: [certificadoIncapacidadId], references: [id], onDelete: Cascade)
+  loteDesvinculacion LoteDesvinculacion? @relation(fields: [loteDesvinculacionId], references: [id], onDelete: Cascade)
   relaciones RelacionFamiliar[]
 
   @@index([bajaId])
+  @@index([certificadoIncapacidadId])
+  @@index([loteDesvinculacionId])
   @@map("documentos_respaldo")
 }
 
@@ -4137,4 +4160,367 @@ model CuadernoEmergencia {
 
   @@index([fecha, hora], map: "enfermeria_cuaderno_emergencia_fecha_idx")
   @@map("enfermeria_cuaderno_emergencia")
+}
+
+model TipoContingencia {
+  id Int @id @default(autoincrement()) @map("tco_id")
+  codigo String @unique @map("tco_codigo")
+  nombre String @map("tco_nombre")
+  descripcion String? @map("tco_descripcion")
+  exigeRespaldo Boolean @default(false) @map("tco_exige_respaldo")
+  orden Int @default(0) @map("tco_orden")
+  activo Boolean @default(true) @map("tco_activo")
+  certificados CertificadoIncapacidad[]
+  reglas ReglaSubsidio[]
+  @@map("tipos_contingencia")
+}
+
+model CertificadoIncapacidad {
+  id Int @id @default(autoincrement()) @map("cit_id")
+  numeroCertificado String @unique @map("cit_numero_certificado")
+  numeroFormulario String? @map("cit_numero_formulario")
+  personaId Int @map("cit_persona_id")
+  afiliacionId Int? @map("cit_afiliacion_id")
+  empresaId Int? @map("cit_empresa_id")
+  medicoId Int @map("cit_medico_id")
+  establecimientoId Int? @map("cit_establecimiento_id")
+  tipoContingenciaId Int @map("cit_tipo_contingencia_id")
+  diagnosticoId Int? @map("cit_diagnostico_id")
+  diagnosticoTexto String? @map("cit_diagnostico_texto")
+  fechaEmision DateTime @map("cit_fecha_emision")
+  fechaInicio DateTime @map("cit_fecha_inicio") @db.Date
+  fechaFin DateTime @map("cit_fecha_fin") @db.Date
+  cantidadDias Int @map("cit_cantidad_dias")
+  fechaPresentacionVigencia DateTime? @map("cit_fecha_presentacion_vigencia")
+  fechaPresentacionEmpleador DateTime? @map("cit_fecha_presentacion_empleador")
+  estado String @default("BORRADOR") @map("cit_estado")
+  observacion String? @map("cit_observacion")
+  usuarioRegistro Int? @map("cit_usuario_registro")
+  creadoEn DateTime @default(now()) @map("cit_creado_en")
+  actualizadoEn DateTime @updatedAt @map("cit_actualizado_en")
+  persona Persona @relation(fields: [personaId], references: [id])
+  empresa Empresa? @relation(fields: [empresaId], references: [id])
+  medico Medico @relation(fields: [medicoId], references: [id])
+  tipoContingencia TipoContingencia @relation(fields: [tipoContingenciaId], references: [id])
+  diagnostico Diagnostico? @relation(fields: [diagnosticoId], references: [id])
+  transiciones TransicionIncapacidad[]
+  observaciones ObservacionIncapacidad[]
+  calculos CalculoSubsidio[]
+  ausencia AusenciaLaboral?
+  pago PagoSubsidio?
+  solicitudReconocimiento SolicitudReconocimiento?
+  formulario Formulario?
+  altaMedica AltaMedica?
+  documentos DocumentoRespaldo[]
+  @@index([personaId, fechaInicio])
+  @@index([estado])
+  @@index([empresaId])
+  @@map("certificados_incapacidad")
+}
+
+model TransicionIncapacidad {
+  id Int @id @default(autoincrement()) @map("tri_id")
+  certificadoId Int @map("tri_certificado_id")
+  accion String @map("tri_accion")
+  estadoAnterior String? @map("tri_estado_anterior")
+  estadoNuevo String @map("tri_estado_nuevo")
+  usuarioId Int? @map("tri_usuario_id")
+  usuario String @map("tri_usuario")
+  rol String? @map("tri_rol")
+  ip String? @map("tri_ip")
+  observacion String? @map("tri_observacion")
+  fechaHora DateTime @default(now()) @map("tri_fecha_hora")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  @@index([certificadoId])
+  @@map("transiciones_incapacidad")
+}
+
+model ObservacionIncapacidad {
+  id Int @id @default(autoincrement()) @map("obi_id")
+  certificadoId Int @map("obi_certificado_id")
+  tipo String @map("obi_tipo")
+  descripcion String @map("obi_descripcion")
+  estado String @default("ABIERTA") @map("obi_estado")
+  usuario String @map("obi_usuario")
+  usuarioId Int? @map("obi_usuario_id")
+  fecha DateTime @default(now()) @map("obi_fecha")
+  respuesta String? @map("obi_respuesta")
+  fechaSubsanacion DateTime? @map("obi_fecha_subsanacion")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  @@index([certificadoId, estado])
+  @@map("observaciones_incapacidad")
+}
+
+model AltaMedica {
+  id Int @id @default(autoincrement()) @map("alm_id")
+  certificadoId Int @unique @map("alm_certificado_id")
+  medicoId Int @map("alm_medico_id")
+  fechaAlta DateTime @map("alm_fecha_alta") @db.Date
+  observacion String? @map("alm_observacion")
+  usuarioId Int? @map("alm_usuario_id")
+  creadoEn DateTime @default(now()) @map("alm_creado_en")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  medico Medico @relation(fields: [medicoId], references: [id])
+  @@map("altas_medicas")
+}
+
+model ReglaSubsidio {
+  id Int @id @default(autoincrement()) @map("rsu_id")
+  tipoContingenciaId Int @map("rsu_tipo_contingencia_id")
+  vigenteDesde DateTime @map("rsu_vigente_desde") @db.Date
+  vigenteHasta DateTime? @map("rsu_vigente_hasta") @db.Date
+  diasACargoEmpleador Int @map("rsu_dias_a_cargo_empleador")
+  porcentajeSubsidio Decimal @map("rsu_porcentaje_subsidio") @db.Decimal(5,2)
+  topeSalarial Decimal? @map("rsu_tope_salarial") @db.Decimal(14,2)
+  baseLegal String? @map("rsu_base_legal")
+  observacion String? @map("rsu_observacion")
+  activa Boolean @default(true) @map("rsu_activa")
+  creadoEn DateTime @default(now()) @map("rsu_creado_en")
+  tipoContingencia TipoContingencia @relation(fields: [tipoContingenciaId], references: [id])
+  calculos CalculoSubsidio[]
+  @@index([tipoContingenciaId, vigenteDesde])
+  @@map("reglas_subsidio")
+}
+
+model CalculoSubsidio {
+  id Int @id @default(autoincrement()) @map("csu_id")
+  certificadoId Int @map("csu_certificado_id")
+  reglaSubsidioId Int @map("csu_regla_subsidio_id")
+  salarioBase Decimal @map("csu_salario_base") @db.Decimal(14,2)
+  baseCalculo Decimal @map("csu_base_calculo") @db.Decimal(14,2)
+  topeAplicado Boolean @default(false) @map("csu_tope_aplicado")
+  porcentajeAplicado Decimal @map("csu_porcentaje_aplicado") @db.Decimal(5,2)
+  diasTotales Int @map("csu_dias_totales")
+  diasEmpleador Int @map("csu_dias_empleador")
+  diasEnteGestor Int @map("csu_dias_ente_gestor")
+  montoDiario Decimal @map("csu_monto_diario") @db.Decimal(14,2)
+  montoEmpleador Decimal @map("csu_monto_empleador") @db.Decimal(14,2)
+  montoEnteGestor Decimal @map("csu_monto_ente_gestor") @db.Decimal(14,2)
+  montoTotal Decimal @map("csu_monto_total") @db.Decimal(14,2)
+  reemplazadoPorId Int? @unique @map("csu_reemplazado_por_id")
+  usuarioId Int? @map("csu_usuario_id")
+  usuario String @map("csu_usuario")
+  creadoEn DateTime @default(now()) @map("csu_creado_en")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  regla ReglaSubsidio @relation(fields: [reglaSubsidioId], references: [id])
+  reemplazadoPor CalculoSubsidio? @relation("ReemplazoSubsidio", fields: [reemplazadoPorId], references: [id])
+  reemplaza CalculoSubsidio? @relation("ReemplazoSubsidio")
+  pagos PagoSubsidio[]
+  @@index([certificadoId])
+  @@map("calculos_subsidio")
+}
+
+model AusenciaLaboral {
+  id Int @id @default(autoincrement()) @map("aul_id")
+  certificadoId Int @unique @map("aul_certificado_id")
+  empresaId Int? @map("aul_empresa_id")
+  fechaDesde DateTime @map("aul_fecha_desde") @db.Date
+  fechaHasta DateTime @map("aul_fecha_hasta") @db.Date
+  diasAusencia Int @map("aul_dias_ausencia")
+  observacion String? @map("aul_observacion")
+  usuarioId Int? @map("aul_usuario_id")
+  usuario String @map("aul_usuario")
+  creadoEn DateTime @default(now()) @map("aul_creado_en")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  empresa Empresa? @relation(fields: [empresaId], references: [id])
+  @@index([empresaId])
+  @@map("ausencias_laborales")
+}
+
+model PagoSubsidio {
+  id Int @id @default(autoincrement()) @map("psu_id")
+  certificadoId Int @unique @map("psu_certificado_id")
+  calculoSubsidioId Int @map("psu_calculo_subsidio_id")
+  fechaPago DateTime @map("psu_fecha_pago") @db.Date
+  montoPagado Decimal @map("psu_monto_pagado") @db.Decimal(14,2)
+  montoReconocible Decimal @map("psu_monto_reconocible") @db.Decimal(14,2)
+  medioPago String? @map("psu_medio_pago")
+  numeroComprobante String? @map("psu_numero_comprobante")
+  planillaId Int? @map("psu_planilla_id")
+  fechaRegistroPlanilla DateTime? @map("psu_fecha_registro_planilla")
+  observacion String? @map("psu_observacion")
+  usuarioId Int? @map("psu_usuario_id")
+  usuario String @map("psu_usuario")
+  creadoEn DateTime @default(now()) @map("psu_creado_en")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  calculo CalculoSubsidio @relation(fields: [calculoSubsidioId], references: [id])
+  planilla PlanillaCotizacion? @relation(fields: [planillaId], references: [id])
+  solicitud SolicitudReconocimiento?
+  @@index([planillaId])
+  @@map("pagos_subsidio")
+}
+
+model SolicitudReconocimiento {
+  id Int @id @default(autoincrement()) @map("sre_id")
+  numero String @unique @map("sre_numero")
+  certificadoId Int @unique @map("sre_certificado_id")
+  pagoSubsidioId Int @unique @map("sre_pago_subsidio_id")
+  empresaId Int? @map("sre_empresa_id")
+  montoSolicitado Decimal @map("sre_monto_solicitado") @db.Decimal(14,2)
+  estado String @default("BORRADOR") @map("sre_estado")
+  fechaPresentacion DateTime? @map("sre_fecha_presentacion")
+  fechaResolucion DateTime? @map("sre_fecha_resolucion")
+  motivoResolucion String? @map("sre_motivo_resolucion")
+  observacion String? @map("sre_observacion")
+  usuarioId Int? @map("sre_usuario_id")
+  usuario String @map("sre_usuario")
+  creadoEn DateTime @default(now()) @map("sre_creado_en")
+  certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
+  pago PagoSubsidio @relation(fields: [pagoSubsidioId], references: [id])
+  empresa Empresa? @relation(fields: [empresaId], references: [id])
+  observaciones ObservacionReconocimiento[]
+  compensacion Compensacion?
+  @@index([empresaId, estado])
+  @@map("solicitudes_reconocimiento")
+}
+
+model ObservacionReconocimiento {
+  id Int @id @default(autoincrement()) @map("obr_id")
+  solicitudId Int @map("obr_solicitud_id")
+  descripcion String @map("obr_descripcion")
+  estado String @default("ABIERTA") @map("obr_estado")
+  usuario String @map("obr_usuario")
+  usuarioId Int? @map("obr_usuario_id")
+  fecha DateTime @default(now()) @map("obr_fecha")
+  respuesta String? @map("obr_respuesta")
+  fechaSubsanacion DateTime? @map("obr_fecha_subsanacion")
+  solicitud SolicitudReconocimiento @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  @@index([solicitudId, estado])
+  @@map("observaciones_reconocimiento")
+}
+
+model Compensacion {
+  id Int @id @default(autoincrement()) @map("cmp_id")
+  solicitudId Int @unique @map("cmp_solicitud_id")
+  planillaId Int @map("cmp_planilla_id")
+  monto Decimal @map("cmp_monto") @db.Decimal(14,2)
+  fechaCompensacion DateTime @map("cmp_fecha_compensacion") @db.Date
+  observacion String? @map("cmp_observacion")
+  usuarioId Int? @map("cmp_usuario_id")
+  usuario String @map("cmp_usuario")
+  creadoEn DateTime @default(now()) @map("cmp_creado_en")
+  solicitud SolicitudReconocimiento @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  planilla PlanillaCotizacion @relation(fields: [planillaId], references: [id])
+  @@index([planillaId])
+  @@map("compensaciones")
+}
+
+model Formulario {
+  id Int @id @default(autoincrement()) @map("frm_id")
+  serie String @default("A") @map("frm_serie")
+  numero Int @map("frm_numero")
+  estado String @default("DISPONIBLE") @map("frm_estado")
+  medicoId Int? @map("frm_medico_id")
+  establecimientoId Int? @map("frm_establecimiento_id")
+  fechaAsignacion DateTime? @map("frm_fecha_asignacion") @db.Date
+  certificadoId Int? @unique @map("frm_certificado_id")
+  fechaUso DateTime? @map("frm_fecha_uso") @db.Date
+  motivo String? @map("frm_motivo")
+  fechaBaja DateTime? @map("frm_fecha_baja") @db.Date
+  usuarioId Int? @map("frm_usuario_id")
+  creadoEn DateTime @default(now()) @map("frm_creado_en")
+  actualizadoEn DateTime @updatedAt @map("frm_actualizado_en")
+  medico Medico? @relation(fields: [medicoId], references: [id])
+  establecimiento Establecimiento? @relation(fields: [establecimientoId], references: [id])
+  certificado CertificadoIncapacidad? @relation(fields: [certificadoId], references: [id])
+  movimientos MovimientoFormulario[]
+  @@unique([serie, numero])
+  @@index([estado])
+  @@index([medicoId, estado])
+  @@map("formularios")
+}
+
+model MovimientoFormulario {
+  id Int @id @default(autoincrement()) @map("mfr_id")
+  formularioId Int @map("mfr_formulario_id")
+  accion String @map("mfr_accion")
+  estadoAnterior String? @map("mfr_estado_anterior")
+  estadoNuevo String @map("mfr_estado_nuevo")
+  medicoId Int? @map("mfr_medico_id")
+  motivo String? @map("mfr_motivo")
+  usuarioId Int? @map("mfr_usuario_id")
+  usuario String @map("mfr_usuario")
+  fechaHora DateTime @default(now()) @map("mfr_fecha_hora")
+  formulario Formulario @relation(fields: [formularioId], references: [id], onDelete: Cascade)
+  @@index([formularioId])
+  @@map("movimientos_formulario")
+}
+
+model LoteDesvinculacion {
+  id Int @id @default(autoincrement()) @map("ldv_id")
+  numero String @unique @map("ldv_numero")
+  empresaId Int @map("ldv_empresa_id")
+  causalPorDefecto String? @map("ldv_causal_por_defecto")
+  fechaPorDefecto DateTime? @map("ldv_fecha_por_defecto") @db.Date
+  mesesCotizados Int? @map("ldv_meses_cotizados")
+  estado String @default("BORRADOR") @map("ldv_estado")
+  observacion String? @map("ldv_observacion")
+  usuarioId Int? @map("ldv_usuario_id")
+  creadoEn DateTime @default(now()) @map("ldv_creado_en")
+  procesadoEn DateTime? @map("ldv_procesado_en")
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+  detalles DetalleLoteDesvinculacion[]
+  documentos DocumentoRespaldo[]
+  @@index([empresaId, estado])
+  @@map("lotes_desvinculacion")
+}
+
+model DetalleLoteDesvinculacion {
+  id Int @id @default(autoincrement()) @map("dld_id")
+  loteId Int @map("dld_lote_id")
+  personaId Int @map("dld_persona_id")
+  causal String @map("dld_causal")
+  causalDetalle String? @map("dld_causal_detalle")
+  fechaDesvinculacion DateTime @map("dld_fecha_desvinculacion") @db.Date
+  estado String @default("PENDIENTE") @map("dld_estado")
+  error String? @map("dld_error")
+  bajaId Int? @map("dld_baja_id")
+  afiliacionCerradaId Int? @map("dld_afiliacion_cerrada_id")
+  afiliacionNuevaId Int? @map("dld_afiliacion_nueva_id")
+  altaProcesadaEn DateTime? @map("dld_alta_procesada_en")
+  altaUsuarioId Int? @map("dld_alta_usuario_id")
+  lote LoteDesvinculacion @relation(fields: [loteId], references: [id], onDelete: Cascade)
+  persona Persona @relation(fields: [personaId], references: [id])
+  @@unique([loteId, personaId])
+  @@index([estado])
+  @@map("detalles_lote_desvinculacion")
+}
+
+model ApiToken {
+  id Int @id @default(autoincrement()) @map("atk_id")
+  consumidor String @map("atk_consumidor")
+  tipo String @map("atk_tipo")
+  empresaId Int? @map("atk_empresa_id")
+  prefijo String @unique @map("atk_prefijo")
+  hash String @map("atk_hash")
+  scopes String[] @default([]) @map("atk_scopes")
+  estado String @default("activo") @map("atk_estado")
+  expiraEn DateTime? @map("atk_expira_en")
+  ultimoUsoEn DateTime? @map("atk_ultimo_uso_en")
+  notas String? @map("atk_notas")
+  creadoPor Int? @map("atk_creado_por")
+  creadoEn DateTime @default(now()) @map("atk_creado_en")
+  revocadoPor Int? @map("atk_revocado_por")
+  revocadoEn DateTime? @map("atk_revocado_en")
+  empresa Empresa? @relation(fields: [empresaId], references: [id])
+  accesos AccesoApi[]
+  @@index([estado])
+  @@map("api_tokens")
+}
+
+model AccesoApi {
+  id Int @id @default(autoincrement()) @map("aac_id")
+  tokenId Int? @map("aac_token_id")
+  fecha DateTime @default(now()) @map("aac_fecha")
+  metodo String @map("aac_metodo")
+  ruta String @map("aac_ruta")
+  scope String? @map("aac_scope")
+  status Int @map("aac_status")
+  duracionMs Int @map("aac_duracion_ms")
+  ip String @map("aac_ip")
+  userAgent String? @map("aac_user_agent")
+  token ApiToken? @relation(fields: [tokenId], references: [id])
+  @@index([tokenId, fecha])
+  @@index([fecha])
+  @@map("accesos_api")
 }

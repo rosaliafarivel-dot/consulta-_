@@ -26,7 +26,9 @@
     "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js",
     "farmacia:fusionar-menu": "node scripts/fusionar-farmacia-farmadoc.js",
     "enfermeria:almacen-menu": "node scripts/sincronizar-menu-almacen-enfermeria.js",
-    "farmacia:demo": "node seed/datos-prueba-farmacia.js"
+    "farmacia:demo": "node seed/datos-prueba-farmacia.js",
+    "incapacidades:seed": "node scripts/sembrar-incapacidades.js",
+    "incapacidades:menu": "node scripts/sincronizar-menu-incapacidades.js"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

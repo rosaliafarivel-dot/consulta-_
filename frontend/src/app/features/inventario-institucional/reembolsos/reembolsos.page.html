@@ -4,7 +4,7 @@
     <div class="page-header-actions"><ion-button *ngIf="!abierto" (click)="abrir()"><ion-icon name="add-outline" slot="start"></ion-icon>Registrar reembolso</ion-button><ion-button *ngIf="abierto" fill="outline" (click)="abierto = false">Cancelar</ion-button></div>
   </div>
 
-  <div class="tarjeta ayuda"><strong>¿Qué se registra aquí?</strong><p>Una línea por medicamento comprado fuera del almacén. En “Paciente / factura” escribe a quién corresponde y el número de su factura. Si el mismo medicamento aparece en varias facturas, el sistema calculará el costo promedio para el comprobante.</p></div>
+  <div class="ayuda" role="note"><strong>¿Qué se registra aquí?</strong><span>Una línea por medicamento comprado fuera del almacén. En “Paciente / factura” escribe a quién corresponde y el número de su factura. Si el mismo medicamento aparece en varias facturas, el sistema calculará el costo promedio para el comprobante.</span></div>
 
   <div class="tarjeta" *ngIf="abierto">
     <h2 class="titulo-seccion">Nuevo reembolso mensual</h2>

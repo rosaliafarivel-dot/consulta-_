@@ -10,6 +10,8 @@ import { SaneamientoPage } from './saneamiento/saneamiento.page';
 import { CarnetsPage } from './carnets/carnets.page';
 import { BajasPage } from './bajas/bajas.page';
 import { PadronLegadoPage } from './padron-legado/padron-legado.page';
+import { IncapacidadesPage } from './incapacidades/incapacidades.page';
+import { SubsidiosPage } from './subsidios/subsidios.page';
 
 const routes: Routes = [
   {
@@ -24,6 +26,8 @@ const routes: Routes = [
       { path: 'carnets', component: CarnetsPage },
       { path: 'bajas', component: BajasPage },
       { path: 'padron-legado', component: PadronLegadoPage },
+      { path: 'incapacidades', component: IncapacidadesPage },
+      { path: 'subsidios', component: SubsidiosPage },
       { path: '', redirectTo: 'personas', pathMatch: 'full' },
       { path: '**', redirectTo: 'personas' }
     ]
@@ -40,7 +44,9 @@ const routes: Routes = [
     SaneamientoPage,
     CarnetsPage,
     BajasPage,
-    PadronLegadoPage
+    PadronLegadoPage,
+    IncapacidadesPage
+    ,SubsidiosPage
   ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
