@@ -622,6 +622,9 @@ export class PersonasPage implements OnInit {
       telefono: p.telefono ?? '',
       telefonoMovil: p.telefonoMovil ?? '',
       direccion: p.direccion ?? '',
+      correoContacto: p.correoContacto ?? '',
+      nombreContacto: p.nombreContacto ?? '',
+      numeroContacto: p.numeroContacto ?? '',
       grupoSanguineo: p.grupoSanguineo ?? ''
     };
   }
@@ -632,6 +635,7 @@ export class PersonasPage implements OnInit {
       nombres: '', primerApellido: '', segundoApellido: '', fechaNacimiento: '',
       sexo: '', nacionalidad: 'BOLIVIANA', estadoCivil: '',
       telefono: '', telefonoMovil: '', direccion: '', grupoSanguineo: ''
+      ,correoContacto: '', nombreContacto: '', numeroContacto: ''
     };
   }
 

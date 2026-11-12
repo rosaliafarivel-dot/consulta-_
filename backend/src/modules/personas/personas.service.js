@@ -66,6 +66,18 @@ function grupoSanguineoNormalizado(valor) {
   return grupo;
 }
 
+/** El correo se valida también en el servidor: no basta con type="email". */
+function correoContactoNormalizado(valor) {
+  const correo = texto(valor);
+  if (correo === null) return null;
+  // Validación deliberadamente práctica: estructura local@dominio.ext, sin
+  // espacios. La verificación de que el buzón exista no se puede inferir aquí.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+    throw new ApiError(400, 'correo_invalido', 'Ingrese un correo electrónico válido para el contacto');
+  }
+  return correo.toLowerCase();
+}
+
 function datosDesde(d, parcial = false) {
   const data = {};
   const set = (campo, valor, porDefecto = null) => {
@@ -91,6 +103,9 @@ function datosDesde(d, parcial = false) {
   set('telefono', d.telefono);
   set('telefonoMovil', d.telefonoMovil);
   set('direccion', d.direccion);
+  if (!parcial || d.correoContacto !== undefined) data.correoContacto = correoContactoNormalizado(d.correoContacto);
+  set('nombreContacto', d.nombreContacto);
+  set('numeroContacto', d.numeroContacto);
   if (!parcial || d.grupoSanguineo !== undefined) {
     data.grupoSanguineo = grupoSanguineoNormalizado(d.grupoSanguineo);
   }

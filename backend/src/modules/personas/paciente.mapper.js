@@ -170,6 +170,9 @@ function mapPaciente(persona) {
     telefono: persona.telefono,
     telefonoMovil: persona.telefonoMovil,
     direccion: persona.direccion,
+    correoContacto: persona.correoContacto,
+    nombreContacto: persona.nombreContacto,
+    numeroContacto: persona.numeroContacto,
 
     rol: afiliacionPropia || afiliacionCerrada ? 'TITULAR' : relacion ? 'BENEFICIARIO' : null,
     parentesco: relacion?.parentesco ?? null,

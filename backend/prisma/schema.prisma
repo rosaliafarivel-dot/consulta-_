@@ -470,6 +470,9 @@ model Persona {
   /// Uno de los ocho grupos ABO/Rh; ver `GRUPOS_SANGUINEOS` en
   /// `modules/personas/personas.service.js`, que es quien lo valida.
   grupoSanguineo String? @map("per_grupo_sanguineo")
+  correoContacto String? @map("per_correo_contacto")
+  nombreContacto String? @map("per_nombre_contacto")
+  numeroContacto String? @map("per_numero_contacto")
 
   /// Valor vigente derivado de la Ãºltima ValidacionIdentidad. Solo lo escribe
   /// el servicio de validaciÃ³n de identidad.

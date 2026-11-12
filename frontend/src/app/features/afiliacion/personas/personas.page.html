@@ -148,6 +148,14 @@
           <dt>Dirección</dt>
           <dd>{{ p.direccion }}</dd>
         </div>
+        <div *ngIf="p.correoContacto">
+          <dt>Correo de contacto</dt>
+          <dd>{{ p.correoContacto }}</dd>
+        </div>
+        <div *ngIf="p.nombreContacto">
+          <dt>Persona de contacto</dt>
+          <dd>{{ p.nombreContacto }}<span *ngIf="p.numeroContacto" class="dato-anexo"> · {{ p.numeroContacto }}</span></dd>
+        </div>
       </dl>
     </app-section-card>
 
@@ -338,6 +346,18 @@
             <ion-select-option value="">Sin dato</ion-select-option>
             <ion-select-option *ngFor="let g of gruposSanguineos" [value]="g">{{ g }}</ion-select-option>
           </ion-select>
+        </app-form-field>
+
+        <app-form-field label="Correo electrónico del contacto">
+          <ion-input type="email" inputmode="email" autocomplete="email" [(ngModel)]="formPersona['correoContacto']" placeholder="nombre@correo.com"></ion-input>
+        </app-form-field>
+
+        <app-form-field label="Nombre de la persona de contacto">
+          <ion-input type="text" [(ngModel)]="formPersona['nombreContacto']" placeholder="Nombre completo"></ion-input>
+        </app-form-field>
+
+        <app-form-field label="Número de la persona de contacto">
+          <ion-input type="tel" inputmode="tel" [(ngModel)]="formPersona['numeroContacto']" placeholder="Ej. 71234567"></ion-input>
         </app-form-field>
       </div>
 

@@ -57,6 +57,9 @@ export interface Paciente {
   /** Celular, separado del fijo: es el que sirve para avisos y recordatorios. */
   telefonoMovil?: string | null;
   direccion?: string | null;
+  correoContacto?: string | null;
+  nombreContacto?: string | null;
+  numeroContacto?: string | null;
 
   rol: RolAfiliado | null;
   parentesco?: Parentesco | null;
