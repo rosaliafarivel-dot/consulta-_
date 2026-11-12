@@ -101,11 +101,13 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
   }
 
   elegir(o: OpcionBuscable): void {
+    if (this.disabled) return;
     this.valor = o.valor ?? null;
     this.alCambiar(this.valor);
     this.cambio.emit(this.valor);
     this.cerrar(true);
   }
+  identificarOpcion(_indice: number, opcion: OpcionBuscable): any { return opcion.valor; }
 
   // ── Búsqueda y teclado ──
   alEscribir(texto: string): void {

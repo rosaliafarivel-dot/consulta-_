@@ -3,7 +3,7 @@ const ApiError = require('../../utils/api-error');
 
 const CAMPOS = [
   'codigo', 'nombres', 'apellidos', 'ci', 'cargo', 'servicio', 'telefono', 'correo',
-  'direccion', 'localizacion', 'modalidadId', 'numeroContrato', 'numeroItem', 'monto',
+  'direccion', 'localizacion', 'modalidad', 'modalidadId', 'numeroContrato', 'numeroItem', 'monto',
 ];
 
 const limpio = (valor) => {
@@ -52,6 +52,7 @@ function dataEmpleado(datos, parcial = false) {
   if (data.monto !== undefined && data.monto !== null && (!Number.isFinite(data.monto) || data.monto < 0)) {
     throw new ApiError(400, 'monto_invalido', 'El monto debe ser un número positivo');
   }
+  if (data.modalidad && !['ITEM', 'EVENTUAL', 'CONSULTORIA'].includes(data.modalidad)) throw new ApiError(400, 'modalidad_invalida', 'Seleccione Ítem, Eventual o Consultoría en línea');
   return data;
 }
 
@@ -67,7 +68,7 @@ async function listar({ q = '', estado, regionalId, page = 1, limit = 50 } = {})
   try {
     const [total, items] = await Promise.all([
       prisma.personalEmpleado.count({ where }),
-      prisma.personalEmpleado.findMany({ where, include: { regional: true, tipoContrato: true }, orderBy: [{ apellidos: 'asc' }, { nombres: 'asc' }], take, skip }),
+      prisma.personalEmpleado.findMany({ where, include: { regional: true, tipoContrato: true, saldosVacacion: { where: { anio: new Date().getUTCFullYear() } } }, orderBy: [{ apellidos: 'asc' }, { nombres: 'asc' }], take, skip }),
     ]);
     return { total, page: Number(page) || 1, limit: take, items };
   } catch (error) {

@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit } from '@angular/core';
 import { AlertController, ToastController } from '@ionic/angular';
 import { Observable, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { switchMap } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
 import {
   Afiliacion, Empresa, Paciente, PacienteBeneficiario, ValidacionIdentidad,
@@ -48,12 +48,8 @@ export class PersonasPage implements OnInit {
   /** Al dejar OTROS, el detalle describía algo que ya no es: se borra. */
   alCambiarCondicion(): void {
     if (!this.condicionPideDetalle) this.formAfiliacion['condicionDetalle'] = '';
-    // Rentista, derechohabiente y otros no pertenecen a una empresa. Limpiar
-    // estos datos evita que parezca que el sistema exige empleador al rentista.
-    if (!this.condicionEsTrabajador) {
-      this.formAfiliacion['empleadorId'] = '';
-      this.formAfiliacion['numeroPatronal'] = '';
-    }
+    // Empresa y número patronal son opcionales en otras condiciones; nunca
+    // se descartan los datos que el usuario ya escribió.
   }
 
   get condicionEsTrabajador(): boolean { return this.formAfiliacion['condicion'] === 'TRABAJADOR'; }
@@ -71,9 +67,12 @@ export class PersonasPage implements OnInit {
   afiliaciones: Afiliacion[] = [];
   beneficiarios: PacienteBeneficiario[] = [];
   validaciones: ValidacionIdentidad[] = [];
-  empresas: Empresa[] = [];
-  get opcionesEmpleadores(): { valor: string; etiqueta: string; detalle: string }[] {
-    return this.empresas.map(e => ({ valor: String(e.mpr_id), etiqueta: e.mpr_razon_social, detalle: e.mpr_nit ? `NIT: ${e.mpr_nit}` : '' }));
+  private _empresas: Empresa[] = [];
+  opcionesEmpleadores: { valor: string; etiqueta: string; detalle: string }[] = [];
+  get empresas(): Empresa[] { return this._empresas; }
+  set empresas(lista: Empresa[]) {
+    this._empresas = lista;
+    this.opcionesEmpleadores = lista.map(e => ({ valor: String(e.mpr_id), etiqueta: e.mpr_razon_social, detalle: e.mpr_nit ? `NIT: ${e.mpr_nit}` : '' }));
   }
 
 
@@ -87,6 +86,8 @@ export class PersonasPage implements OnInit {
   formPersona: Record<string, string> = this.formularioVacio();
   formAfiliacion: Record<string, string> = this.afiliacionVacia();
   guardando = false;
+  errorFormulario = '';
+  intentoRegistro = false;
 
   /** El formulario es el mismo para el alta y la edición; sólo cambia a dónde escribe. */
   editandoId: number | null = null;
@@ -94,7 +95,8 @@ export class PersonasPage implements OnInit {
   constructor(
     private padron: PadronService,
     private alertCtrl: AlertController,
-    private toastCtrl: ToastController
+    private toastCtrl: ToastController,
+    private elemento: ElementRef<HTMLElement>
   ) {}
 
   ngOnInit(): void {
@@ -156,6 +158,10 @@ export class PersonasPage implements OnInit {
 
   nueva(): void {
     this.editandoId = null;
+    this.seleccionado = null;
+    this.afiliaciones = [];
+    this.errorFormulario = '';
+    this.intentoRegistro = false;
     this.formPersona = this.formularioVacio();
     this.formAfiliacion = this.afiliacionVacia();
     this.vista = 'formulario';
@@ -168,6 +174,8 @@ export class PersonasPage implements OnInit {
    */
   editar(): void {
     if (!this.seleccionado) return;
+    this.errorFormulario = '';
+    this.intentoRegistro = false;
     this.editandoId = this.seleccionado.id;
     this.formPersona = this.formularioDesde(this.seleccionado);
     this.formAfiliacion = this.afiliacionVigente
@@ -217,6 +225,8 @@ export class PersonasPage implements OnInit {
   }
 
   guardarFormulario(): void {
+    if (this.guardando) return;
+    if (!this.validarRegistro()) return;
     if (this.editandoId) this.guardarEdicion();
     else this.guardarAlta();
   }
@@ -234,8 +244,7 @@ export class PersonasPage implements OnInit {
     // en toda búsqueda por CI.
     this.padron.actualizarPersona(id, this.sinVacios(this.formPersona)).pipe(
       switchMap(persona => this.guardarAfiliacionEditada(id).pipe(
-        // La identidad ya se guardó: un fallo de la afiliación se avisa pero no
-        // descarta lo demás.
+        // Un fallo conserva la identidad registrada y el formulario para reintentar.
         switchMap(aviso => of({ persona, aviso }))
       ))
     ).subscribe({
@@ -253,7 +262,8 @@ export class PersonasPage implements OnInit {
       },
       error: err => {
         this.guardando = false;
-        this.avisar(err?.error?.error?.message ?? 'No se pudieron guardar los cambios');
+        this.errorFormulario = this.mensaje(err);
+        this.avisar(this.errorFormulario);
       }
     });
   }
@@ -270,7 +280,7 @@ export class PersonasPage implements OnInit {
   /**
    * Según el estado de la persona, la sección de afiliación corrige la vigente
    * o crea la primera. Devuelve el aviso a mostrar, o null si no hubo nada que
-   * hacer. Nunca propaga el error: la identidad ya quedó guardada.
+   * hacer. Propaga errores para conservar el formulario y permitir reintentar.
    */
   private guardarAfiliacionEditada(personaId: number): Observable<string | null> {
     const a = this.formAfiliacion;
@@ -299,7 +309,7 @@ export class PersonasPage implements OnInit {
 
       return this.padron.actualizarAfiliacion(vigente.id, correcciones).pipe(
         switchMap(() => of('Datos de identidad y afiliación actualizados')),
-        catchError(err => of(`Identidad guardada, pero la afiliación falló: ${this.mensaje(err)}`))
+        // Propagar el fallo mantiene el formulario abierto y conserva el borrador.
       );
     }
 
@@ -319,7 +329,7 @@ export class PersonasPage implements OnInit {
       fechaInicio: a['fechaInicio'] || new Date().toISOString().slice(0, 10)
     }).pipe(
       switchMap(() => of('Datos actualizados y persona afiliada')),
-      catchError(err => of(`Identidad guardada, pero la afiliación falló: ${this.mensaje(err)}`))
+      // Un fallo se corrige en este mismo formulario, sin repetir el alta.
     );
   }
 
@@ -334,7 +344,47 @@ export class PersonasPage implements OnInit {
   }
 
   private mensaje(err: unknown): string {
-    return (err as { error?: { error?: { message?: string } } })?.error?.error?.message ?? 'error';
+    const respuesta = err as { error?: { error?: { message?: string }; message?: string } };
+    return respuesta?.error?.error?.message || respuesta?.error?.message || 'No se pudieron guardar los datos. Intente nuevamente.';
+  }
+  get erroresRegistro(): Record<string, string> {
+    const errores: Record<string, string> = {};
+    const p = this.formPersona, a = this.formAfiliacion;
+    if (!p['nombres']?.trim()) errores['persona.nombres'] = 'Ingrese los nombres.';
+    if (!p['primerApellido']?.trim()) errores['persona.primerApellido'] = 'Ingrese el primer apellido.';
+    if (!p['fechaNacimiento']) errores['persona.fechaNacimiento'] = 'Ingrese la fecha de nacimiento.';
+    if (!p['sexo']) errores['persona.sexo'] = 'Seleccione el sexo.';
+    if (p['numeroDocumento']?.trim() && !p['lugarExpedicion']) errores['persona.lugarExpedicion'] = 'Seleccione el lugar de expedición del documento.';
+    const correo = p['correoContacto']?.trim();
+    if (correo && !/^[a-z0-9]+(?:\.[a-z0-9]+)*@[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(correo)) errores['persona.correoContacto'] = 'Ingrese un correo válido, por ejemplo nombre@correo.com.';
+    const afiliar = this.afiliacionBloqueada || ['condicion','empleadorId','numeroPatronal','totalGanado','cargo','regional','condicionDetalle'].some(c => String(a[c] ?? '').trim());
+    if (afiliar) {
+      if (!a['enteGestor']?.trim()) errores['afiliacion.enteGestor'] = 'Ingrese el ente gestor.';
+      if (!this.afiliacionBloqueada) {
+        if (!a['condicion']) errores['afiliacion.condicion'] = 'Seleccione la condición de afiliación.';
+        if (this.condicionEsTrabajador && !a['empleadorId']) errores['afiliacion.empleadorId'] = 'Seleccione la entidad empleadora.';
+        if (!a['fechaInicio']) errores['afiliacion.fechaInicio'] = 'Ingrese la fecha de inicio.';
+      }
+      if (this.condicionPideDetalle && !a['condicionDetalle']?.trim()) errores['afiliacion.condicionDetalle'] = 'Describa la condición Otros.';
+      if (a['totalGanado'] !== '' && (!Number.isFinite(Number(a['totalGanado'])) || Number(a['totalGanado']) < 0)) errores['afiliacion.totalGanado'] = 'Ingrese un monto mayor o igual a cero.';
+    }
+    return errores;
+  }
+
+  errorCampo(clave: string): string | null { return this.intentoRegistro ? this.erroresRegistro[clave] || null : null; }
+
+  private validarRegistro(): boolean {
+    this.intentoRegistro = true;
+    if (!Object.keys(this.erroresRegistro).length) { this.errorFormulario = ''; return true; }
+    this.errorFormulario = 'Revise los campos señalados con el icono rojo antes de registrar.';
+    setTimeout(() => {
+      const campo = this.elemento.nativeElement.querySelector<HTMLElement>('app-form-field.ff-invalido');
+      campo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const entrada = campo?.querySelector<HTMLElement & { setFocus?: () => Promise<void> }>('ion-input, ion-select, button, input');
+      if (entrada?.setFocus) void entrada.setFocus();
+      else entrada?.focus({ preventScroll: true });
+    });
+    return false;
   }
 
   private afiliacionDesde(a: Afiliacion): Record<string, string> {
@@ -374,7 +424,7 @@ export class PersonasPage implements OnInit {
   }
 
   guardarAlta(): void {
-    if (!this.altaValida || this.guardando) return;
+    if (this.guardando || !this.validarRegistro()) return;
     this.guardando = true;
 
     // Se omiten los campos vacíos para no mandar cadenas en blanco donde el
@@ -387,19 +437,25 @@ export class PersonasPage implements OnInit {
 
     this.padron.crearPersona(datos as never).subscribe({
       next: persona => {
+        // Desde este punto un reintento debe editar esta persona, no crear otra.
+        this.seleccionado = persona;
+        this.editandoId = persona.id;
+        this.afiliaciones = [];
         // La afiliación es opcional en el alta: se puede registrar a la persona
         // primero y afiliarla después (p. ej. un recién nacido).
         if (this.formAfiliacion['enteGestor'] && this.formAfiliacion['condicion']) {
           this.crearAfiliacionInicial(persona);
         } else {
           this.guardando = false;
+          this.editandoId = null;
           this.avisar('Persona registrada');
           this.abrir(persona);
         }
       },
       error: err => {
         this.guardando = false;
-        this.avisar(err?.error?.error?.message ?? 'No se pudo registrar la persona');
+        this.errorFormulario = this.mensaje(err);
+        this.avisar(this.errorFormulario);
       }
     });
   }
@@ -421,13 +477,15 @@ export class PersonasPage implements OnInit {
       next: () => {
         this.guardando = false;
         this.avisar('Persona y afiliación registradas');
-        this.padron.obtenerPaciente(persona.id).subscribe(p => this.abrir(p));
+        this.editandoId = null;
+        this.padron.obtenerPaciente(persona.id).subscribe({ next: p => this.abrir(p), error: () => this.abrir(persona) });
       },
       error: err => {
         this.guardando = false;
         // La persona sí quedó creada: hay que decirlo para que no se duplique.
-        this.avisar(`Persona creada, pero la afiliación falló: ${err?.error?.error?.message ?? 'error'}`);
-        this.abrir(persona);
+        this.errorFormulario = `La persona ya está registrada. Falta guardar su afiliación: ${this.mensaje(err)} Corrija los datos y pulse Guardar cambios.`;
+        this.avisar(this.errorFormulario);
+        this.vista = 'formulario';
       }
     });
   }

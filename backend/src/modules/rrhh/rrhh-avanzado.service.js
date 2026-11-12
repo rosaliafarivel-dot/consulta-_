@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { modalidadRrhh } = require('./rrhh-modalidad');
 
 const fecha = (valor, nombre) => {
   const v = String(valor ?? '').slice(0, 10);
@@ -15,7 +16,7 @@ const id = (valor, nombre = 'identificador', opcional = false) => {
 };
 const texto = (valor) => String(valor ?? '').trim() || null;
 const diasEntre = (inicio, fin) => Math.max(0.5, Math.floor((fin - inicio) / 86400000) + 1);
-const empleado = { select: { id: true, codigo: true, nombres: true, apellidos: true, ci: true, cargo: true, servicio: true, modalidad: true } };
+const empleado = { select: { id: true, codigo: true, nombres: true, apellidos: true, ci: true, cargo: true, servicio: true, modalidad: true, fechaNacimiento: true } };
 const periodo = (valor) => fecha(`${String(valor).slice(0, 7)}-01`, 'período');
 
 async function resumen(gestion = new Date().getUTCFullYear()) {
@@ -35,10 +36,12 @@ async function resumen(gestion = new Date().getUTCFullYear()) {
     prisma.solicitudVacacionPersonal.count({ where: { estado: 'aprobada' } }),
     prisma.contratoPersonal.findMany({ where: { fechaInicio: { gte: desde, lt: hasta } }, select: { fechaInicio: true } }),
     prisma.contratoPersonal.findMany({ select: { fechaInicio: true } }),
-    prisma.personalEmpleado.groupBy({ by: ['modalidad'], where: { estado: 'activo' }, _count: { _all: true } }),
+    prisma.personalEmpleado.findMany({ where: { estado: 'activo' }, include: { tipoContrato: true, contratos: { orderBy: { fechaInicio: 'desc' }, take: 1 } } }),
   ]);
   const mensual = Array.from({ length: 12 }, (_, indice) => ({ mes: indice + 1, total: 0 }));
   contratos.forEach((c) => { mensual[c.fechaInicio.getUTCMonth()].total += 1; });
+  const porModalidad = new Map();
+  personal.forEach(e => { const m = modalidadRrhh(e, e.contratos[0]); porModalidad.set(m, (porModalidad.get(m) || 0) + 1); });
   const gestiones = [...new Set([anio, new Date().getUTCFullYear(), ...contratosHistoricos.map((c) => c.fechaInicio.getUTCFullYear())])]
     .filter((valor) => valor >= 2000 && valor <= 2100)
     .sort((a, b) => b - a);
@@ -47,7 +50,7 @@ async function resumen(gestion = new Date().getUTCFullYear()) {
     gestiones,
     indicadores: { personalActivo, contratosPorVencer, vacacionesPendientes, vacacionesAprobadas },
     contratacionesPorMes: mensual,
-    personalPorModalidad: personal.map((x) => ({ modalidad: x.modalidad || 'SIN DEFINIR', total: x._count._all })),
+    personalPorModalidad: [...porModalidad].map(([modalidad, total]) => ({ modalidad, total })),
   };
 }
 

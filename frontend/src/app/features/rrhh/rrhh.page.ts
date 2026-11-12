@@ -1,16 +1,21 @@
 import { Component, OnInit } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { AlertController } from '@ionic/angular';
+import { AuthService } from '../../core/services/auth.service';
 
 type Empleado = {
   id: number; codigo: string; nombres: string; apellidos: string; ci: string;
   cargo: string; servicio: string; estado: string; fechaIngreso: string;
   regional?: { nombre: string } | null; modalidadId?: number | null;
   modalidad?: string | null; numeroContrato?: string | null; numeroItem?: string | null; monto?: number | null;
+  saldosVacacion?: { diasAsignados: number; diasUsados: number }[];
 };
 type Api<T> = { data: T };
-type SeccionRrhh = 'inicio' | 'personal' | 'contratos' | 'expedientes' | 'licencias' | 'cit' | 'adendas' | 'informes' | 'declaraciones' | 'asistencia' | 'vacaciones' | 'configuracion';
+type SeccionRrhh = 'inicio' | 'personal' | 'contratos' | 'expedientes' | 'licencias' | 'cit' | 'adendas' | 'informes' | 'declaraciones' | 'asistencia' | 'vacaciones' | 'configuracion' | 'consultoria';
 type TipoCatalogo = 'regionales' | 'tiposContrato' | 'tiposPermiso' | 'tiposDocumento';
 type ListaPaginada = 'declaraciones' | 'asistencia' | 'vacaciones';
 
@@ -40,6 +45,20 @@ export class RrhhPage implements OnInit {
   mensaje = '';
   formulario: any = null;
   editandoId: number | null = null;
+  fichaEmpleado: any = null;
+  accionEmpleadoId: number | null = null;
+  mesActivo: number | null = null;
+  registroDetalle: any = null;
+  guardando = false;
+  busquedaTabla = '';
+  filtroEstado = '';
+  filtroModalidad = '';
+  filtroRegimen = '';
+  filtroMes = '';
+  filtroGestion = '';
+  paginaTabla = 1;
+  licenciasAbiertas = false;
+  resumenConsultoria = { adendas: 0, informes: 0 };
   hoy = new Date().toISOString().slice(0, 10);
   catalogos: any = { regionales: [], tiposContrato: [], tiposPermiso: [], tiposDocumento: [], configuracionAsistencia: null };
   feriados: any[] = [];
@@ -103,23 +122,34 @@ export class RrhhPage implements OnInit {
   }
   get empleadosParaSelector(): Empleado[] { return this.filtrar(this.empleados.filter(e => e.estado === 'activo'), this.qEmpleadoSelector, e => `${this.nombre(e)} ${e.ci} ${e.codigo} ${e.cargo} ${e.servicio}`); }
 
-  constructor(private http: HttpClient, private route: ActivatedRoute) {}
+  constructor(private http: HttpClient, private route: ActivatedRoute, private alertCtrl: AlertController, private router: Router, private auth: AuthService) {}
+  get puedeGestionarCuentas(): boolean { return this.auth.obtenerRolActual()?.rls_codigo === 'admin'; }
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(params => {
       const seccion = params.get('seccion') as SeccionRrhh | null;
-      if (seccion && ['inicio', 'personal', 'contratos', 'expedientes', 'licencias', 'cit', 'adendas', 'informes', 'declaraciones', 'asistencia', 'vacaciones', 'configuracion'].includes(seccion)) {
+      if (seccion && ['inicio', 'personal', 'contratos', 'expedientes', 'licencias', 'cit', 'adendas', 'informes', 'declaraciones', 'asistencia', 'vacaciones', 'configuracion', 'consultoria'].includes(seccion)) {
         this.seccion = seccion;
-      }
+      } else this.seccion = 'inicio';
       this.formulario = null;
+      this.limpiarFiltros(); this.licenciasAbiertas = false;
       this.cargar();
     });
   }
   cargar(): void {
     this.paginasLista = { declaraciones: 1, asistencia: 1, vacaciones: 1 };
     this.cargando = true;
-    this.http.get<Api<Empleado[] | { items: Empleado[] }>>(`${environment.apiUrl}/rrhh/empleados`, { params: this.q ? { q: this.q } : {} }).subscribe({
+    this.http.get<Api<Empleado[] | { items: Empleado[]; total: number }>>(`${environment.apiUrl}/rrhh/empleados`, { params: { limit: '100' } }).pipe(
+      switchMap(r => {
+        if (Array.isArray(r.data)) return of(r.data);
+        const primero = r.data;
+        const paginas = Math.ceil(primero.total / 100);
+        if (paginas <= 1) return of(primero.items);
+        return forkJoin(Array.from({ length: paginas - 1 }, (_, i) => this.http.get<Api<{ items: Empleado[] }>>(`${environment.apiUrl}/rrhh/empleados`, { params: { limit: '100', page: String(i + 2) } })))
+          .pipe(map(resto => resto.reduce((items, p) => items.concat(p.data.items), primero.items)));
+      })
+    ).subscribe({
       next: r => {
-        this.empleados = Array.isArray(r.data) ? r.data : r.data.items;
+        this.empleados = r;
         this.cargarRegistros(); this.cargarFundaciones(); this.cargarAvanzado();
       }, error: e => { this.mensaje = e?.error?.message || 'No se pudo cargar el personal.'; this.cargando = false; }
     });
@@ -130,6 +160,13 @@ export class RrhhPage implements OnInit {
     this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/vacaciones`).subscribe({ next: r => { this.vacaciones = r.data; this.cargando = false; }, error: () => this.cargando = false });
   }
   private cargarAvanzado(): void {
+    if (this.seccion === 'consultoria') {
+      forkJoin([this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/adendas`), this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/consultoria/informes`)]).subscribe({
+        next: ([a, i]) => this.resumenConsultoria = { adendas: a.data.length, informes: i.data.length },
+        error: e => this.mensaje = this.errorApi(e, 'No se pudo cargar el resumen de consultoría.')
+      });
+      return;
+    }
     const api: Partial<Record<SeccionRrhh, string>> = { expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
     if (this.seccion === 'inicio') {
       this.http.get<Api<any>>(`${environment.apiUrl}/rrhh/dashboard`, { params: { gestion: String(this.gestionSeleccionada) } }).subscribe({
@@ -146,7 +183,8 @@ export class RrhhPage implements OnInit {
     });
   }
   nuevo(): void {
-    const base: Record<Exclude<SeccionRrhh, 'configuracion' | 'inicio'>, any> = {
+    this.mensaje = ''; this.selectorEmpleadoAbierto = false;
+    const base: Record<Exclude<SeccionRrhh, 'configuracion' | 'inicio' | 'consultoria'>, any> = {
       personal: { codigo: '', nombres: '', apellidos: '', ci: '', cargo: '', servicio: '', fechaIngreso: this.hoy, telefono: '', correo: '', direccion: '', localizacion: '', regionalId: '', tipoContratoId: '', numeroContrato: '', numeroItem: '', monto: '' },
       contratos: { empleadoId: '', tipo: 'Plazo fijo', fechaInicio: this.hoy, fechaFin: '', salario: '' },
       asistencia: { empleadoId: '', fecha: this.hoy, horaEntrada: '08:00', horaSalida: '', observaciones: '' },
@@ -158,7 +196,7 @@ export class RrhhPage implements OnInit {
       informes: { empleadoId: '', periodo: this.hoy.slice(0, 7), honorarios: '', observacion: '' },
       declaraciones: { empleadoId: '', gestion: new Date().getFullYear(), fechaLimite: '', regimen: 'ADMINISTRATIVO', observacion: '' }
     };
-    if (this.seccion === 'configuracion' || this.seccion === 'inicio') return;
+    if (this.seccion === 'configuracion' || this.seccion === 'inicio' || this.seccion === 'consultoria') return;
     this.editandoId = null;
     this.formulario = { ...base[this.seccion] };
   }
@@ -166,11 +204,14 @@ export class RrhhPage implements OnInit {
   reiniciarPaginaContratos(): void { this.paginaContratos = 1; }
   cambiarPaginaContratos(delta: number): void { this.paginaContratos = Math.min(this.totalPaginasContratos, Math.max(1, this.paginaContratos + delta)); }
   verExpedientes(modalidad: string): void { this.filtroExpedienteModalidad = modalidad; }
-  nuevaLicencia(): void { this.seccion = 'licencias'; this.nuevo(); }
+  nuevaLicencia(): void { this.licenciasAbiertas = true; this.paginaTabla = 1; }
   editar(e: Empleado): void {
+    this.accionEmpleadoId = e.id;
     this.http.get<Api<any>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`).subscribe({
       next: r => {
         const empleado = r.data;
+        this.accionEmpleadoId = null;
+        this.fichaEmpleado = null;
         this.seccion = 'personal'; this.editandoId = empleado.id;
         this.formulario = {
           ...empleado,
@@ -178,33 +219,45 @@ export class RrhhPage implements OnInit {
           fechaNacimiento: empleado.fechaNacimiento?.slice(0, 10),
           regionalId: empleado.regionalId ?? '', tipoContratoId: empleado.tipoContratoId ?? '',
           monto: empleado.monto ?? '',
+          modalidad: this.modalidadCanonica(empleado),
         };
       },
-      error: err => this.mensaje = err?.error?.error?.message || 'No se pudo abrir la ficha del empleado.'
+      error: err => { this.accionEmpleadoId = null; this.mensaje = this.errorApi(err, 'No se pudo abrir el empleado.'); }
     });
   }
   verFicha(e: Empleado): void {
-    // La ficha conserva todos los datos del funcionario; desde ahí también se
-    // puede pasar directamente a edición si se requiere corregir algo.
-    this.editar(e);
-  }
-  cambiarEstadoEmpleado(e: Empleado): void {
-    const activar = e.estado !== 'activo';
-    const accion = activar ? 'reactivar' : 'dar de baja';
-    if (!confirm(`¿Desea ${accion} a ${this.nombre(e)}?`)) return;
-    this.http.put<Api<Empleado>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`, { estado: activar ? 'activo' : 'inactivo' }).subscribe({
-      next: () => { this.mensaje = activar ? 'Empleado reactivado.' : 'Empleado dado de baja.'; this.cargar(); },
-      error: err => this.mensaje = err?.error?.message || `No se pudo ${accion} al empleado.`
+    this.accionEmpleadoId = e.id;
+    this.http.get<Api<any>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`).subscribe({
+      next: r => { this.fichaEmpleado = r.data; this.accionEmpleadoId = null; },
+      error: err => { this.accionEmpleadoId = null; this.mensaje = this.errorApi(err, 'No se pudo cargar la ficha.'); }
     });
   }
-  cancelar(): void { this.formulario = null; this.editandoId = null; }
+  async cambiarEstadoEmpleado(e: Empleado): Promise<void> {
+    const activar = e.estado !== 'activo';
+    const accion = activar ? 'reactivar' : 'dar de baja';
+    const alerta = await this.alertCtrl.create({
+      header: activar ? 'Reactivar empleado' : 'Dar de baja al empleado',
+      message: `¿Desea ${accion} a ${this.nombre(e)}? Se conservará su historial.`,
+      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: activar ? 'Reactivar' : 'Dar de baja', role: 'confirm' }]
+    });
+    await alerta.present();
+    if ((await alerta.onDidDismiss()).role !== 'confirm') return;
+    this.accionEmpleadoId = e.id;
+    this.http.put<Api<Empleado>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`, { estado: activar ? 'activo' : 'inactivo' }).subscribe({
+      next: () => { this.accionEmpleadoId = null; if (this.editandoId === e.id) this.cancelar(); this.mensaje = activar ? 'Empleado reactivado.' : 'Empleado dado de baja.'; this.cargar(); },
+      error: err => { this.accionEmpleadoId = null; this.mensaje = this.errorApi(err, `No se pudo ${accion} al empleado.`); }
+    });
+  }
+  cancelar(): void { if (this.guardando) return; this.formulario = null; this.editandoId = null; this.selectorEmpleadoAbierto = false; }
   guardar(): void {
+    if (this.guardando || !this.formulario) return;
+    this.guardando = true;
     const endpoint: Record<string, string> = { personal: 'empleados', contratos: 'contratos', asistencia: 'asistencias', vacaciones: 'vacaciones', expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
     const method = this.seccion === 'personal' && this.editandoId ? 'put' : 'post';
     const url = this.seccion === 'personal' && this.editandoId ? `${environment.apiUrl}/rrhh/empleados/${this.editandoId}` : `${environment.apiUrl}/rrhh/${endpoint[this.seccion]}`;
     this.http.request<Api<any>>(method, url, { body: this.formulario }).subscribe({
-      next: () => { this.formulario = null; this.editandoId = null; this.mensaje = 'Registro guardado.'; this.cargar(); },
-      error: e => this.mensaje = e?.error?.message || 'No se pudo guardar. Revisa los datos.'
+      next: () => { this.guardando = false; this.formulario = null; this.editandoId = null; this.mensaje = 'Registro guardado.'; this.cargar(); },
+      error: e => { this.guardando = false; this.mensaje = this.errorApi(e, 'No se pudo guardar. Revisa los datos.'); }
     });
   }
   resolver(id: number, estado: 'aprobada' | 'rechazada'): void {
@@ -221,29 +274,147 @@ export class RrhhPage implements OnInit {
   }
   get esAvanzado(): boolean { return ['expedientes', 'licencias', 'cit', 'adendas', 'informes', 'declaraciones'].includes(this.seccion); }
   get tituloSeccion(): string {
-    return ({ inicio: 'Panel de Recursos Humanos', personal: 'Gestión de personal', contratos: 'Gestión de contratos', expedientes: 'File y contrataciones', licencias: 'Licencias y papeletas', cit: 'Bajas médicas e incapacidad temporal', adendas: 'Adendas de consultoría', informes: 'Informes de consultoría', declaraciones: 'Declaraciones juradas', asistencia: 'Asistencia', vacaciones: 'Vacaciones anuales', configuracion: 'Configuración' } as Record<SeccionRrhh, string>)[this.seccion];
+    return ({ inicio: 'Panel de Recursos Humanos', personal: 'Nómina de personal', contratos: 'Gestión y control de contratos', expedientes: 'File y contrataciones', licencias: 'Gestión de licencias y vacaciones', cit: 'Bajas médicas y certificados de incapacidad temporal', adendas: 'Adendas de consultoría', informes: 'Verificación de informes de consultoría', declaraciones: 'Declaraciones juradas', asistencia: 'Control de asistencia', vacaciones: 'Vacaciones anuales', configuracion: 'Configuración de Recursos Humanos', consultoria: 'Consultoría en línea' } as Record<SeccionRrhh, string>)[this.seccion];
   }
-  get maxContrataciones(): number { return Math.max(1, ...(this.dashboard?.contratacionesPorMes || []).map((x: any) => x.total)); }
+  get maxContrataciones(): number { const max = Math.max(1, ...(this.dashboard?.contratacionesPorMes || []).map((x: any) => x.total)); return Math.ceil(max / 4) * 4; }
+  get marcasGrafico(): number[] { return [0, 1, 2, 3, 4].map(n => this.maxContrataciones * n / 4); }
+  get totalContrataciones(): number { return (this.dashboard?.contratacionesPorMes || []).reduce((total: number, x: any) => total + x.total, 0); }
+  readonly meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  get areaGrafico(): string { return `52,192 ${this.puntosGrafico} 1130,192`; }
   porcentajeMes(valor: number): number { return Math.max(4, Math.round((valor / this.maxContrataciones) * 100)); }
   cambiarGestion(gestion: number): void { this.gestionSeleccionada = Number(gestion); this.dashboard = null; this.cargando = true; this.cargarAvanzado(); }
-  xMes(indice: number): number { return 52 + (indice * 98); }
+  xMes(indice: number): number { return 52 + (indice * 1078 / 11); }
   yMes(total: number): number { return 192 - ((total / this.maxContrataciones) * 145); }
   get puntosGrafico(): string { return (this.dashboard?.contratacionesPorMes || []).map((dato: any, indice: number) => `${this.xMes(indice)},${this.yMes(dato.total)}`).join(' '); }
-  cambiar(seccion: string): void { this.seccion = seccion as SeccionRrhh; this.formulario = null; this.mensaje = ''; this.q = ''; this.cargar(); }
+  cambiar(seccion: string): void { void this.router.navigate([], { relativeTo: this.route, queryParams: { seccion } }); }
   nombre(e: any): string { return `${e?.nombres ?? ''} ${e?.apellidos ?? ''}`.trim(); }
   modalidadEmpleado(e: Empleado): string {
-    const modalidad = String(e.modalidad || '').trim().toUpperCase();
-    if (modalidad) return modalidad === 'CONSULTORIA' ? 'CONSULTOR' : modalidad;
-    if (e.numeroItem) return 'ÍTEM';
-    if (e.numeroContrato) return 'EVENTUAL';
-    return '—';
+    const modalidad = this.modalidadCanonica(e);
+    return modalidad === 'CONSULTORIA' ? 'CONSULTOR' : modalidad === 'ITEM' ? 'ÍTEM' : modalidad || '—';
   }
   modalidadContrato(contrato: any): string {
-    const valor = String(contrato?.empleado?.modalidad || contrato?.tipo || '').trim().toUpperCase();
-    if (valor.includes('CONSULT')) return 'CONSULTOR';
-    if (valor.includes('ITEM') || valor.includes('ÍTEM') || valor.includes('INDEFIN')) return 'ITEM';
-    return 'EVENTUAL';
+    const modalidad = this.modalidadCanonica(contrato?.empleado || {}, contrato);
+    return modalidad === 'CONSULTORIA' ? 'CONSULTOR' : modalidad || 'SIN DEFINIR';
   }
+  private modalidadCanonica(e: any, contrato: any = {}): string {
+    for (const valor of [contrato.modalidad, contrato.tipo, e.modalidad, e.modalidadId, e.tipoContrato?.nombre]) {
+      const v = this.normalizar(String(valor ?? '')).toUpperCase();
+      if (v === '3' || /CONSULT|EN LINEA|PRODUCTO/.test(v)) return 'CONSULTORIA';
+      if (v === '1' || /ITEM|INDEFIN|PERMANENTE/.test(v)) return 'ITEM';
+      if (v === '2' || /EVENTUAL|PLAZO|LABORAL/.test(v)) return 'EVENTUAL';
+    }
+    const numero = String(contrato.numero || e.numeroContrato || '').toUpperCase();
+    return /^CON[-/]/.test(numero) ? 'CONSULTORIA' : /^LAB[-/]/.test(numero) ? 'EVENTUAL' : e.numeroItem ? 'ITEM' : '';
+  }
+  private errorApi(err: any, alternativa: string): string { return err?.error?.error?.message || err?.error?.message || alternativa; }
+  get iconoSeccion(): string {
+    return ({ inicio: 'grid-outline', personal: 'people-outline', contratos: 'document-text-outline', expedientes: 'folder-open-outline', licencias: 'calendar-outline', cit: 'medkit-outline', adendas: 'document-attach-outline', informes: 'shield-checkmark-outline', declaraciones: 'ribbon-outline', asistencia: 'time-outline', vacaciones: 'sunny-outline', configuracion: 'settings-outline', consultoria: 'briefcase-outline' })[this.seccion];
+  }
+  get descripcionSeccion(): string {
+    return ({ inicio: 'Indicadores de personal y seguimiento de la gestión.', personal: 'Personal por ítem, laboral eventual y consultoría en un solo padrón.', contratos: 'Consulte vigencias, montos y modalidad contractual de cada funcionario.', expedientes: 'Expedientes organizados por modalidad de contratación.', licencias: 'Seleccione el trámite que necesita gestionar.', cit: 'Reposos médicos, contingencias y recepción física de certificados.', adendas: 'Ampliaciones de plazo y montos de contratos de consultoría.', informes: 'Revisión de los documentos y honorarios de cada período.', declaraciones: 'Seguimiento de fechas de presentación y entrega por gestión.', asistencia: 'Entradas, salidas y observaciones del personal.', vacaciones: 'Solicitudes, días disponibles y aprobación de descansos.', configuracion: 'Catálogos y parámetros institucionales compartidos.', consultoria: 'Contratos, adendas e informes mensuales de consultores en línea.' })[this.seccion];
+  }
+  get textoNuevo(): string { return ({ personal: 'Nuevo funcionario', contratos: 'Registrar contrato', cit: 'Registrar CIT', adendas: 'Nueva adenda', informes: 'Registrar informe', declaraciones: 'Programar declaración', asistencia: 'Registrar asistencia', vacaciones: 'Solicitar vacaciones', licencias: 'Registrar licencia', expedientes: 'Nuevo expediente' } as any)[this.seccion] || 'Nuevo registro'; }
+  get tituloModal(): string { return this.seccion === 'personal' && this.editandoId ? 'Editar datos del funcionario' : this.textoNuevo; }
+  get mostrarListado(): boolean {
+    return !['inicio', 'configuracion', 'consultoria'].includes(this.seccion)
+      && (this.seccion !== 'licencias' || this.licenciasAbiertas)
+      && (this.seccion !== 'expedientes' || this.filtroExpedienteModalidad !== 'TODOS');
+  }
+  private get datosActuales(): any[] {
+    if (this.seccion === 'personal') return this.empleados;
+    if (this.seccion === 'contratos') return this.contratosFiltrados;
+    if (this.seccion === 'asistencia') return this.asistencias;
+    if (this.seccion === 'vacaciones') return this.vacaciones;
+    if (this.seccion === 'expedientes') return this.expedientesFiltrados;
+    return this.registrosAvanzados;
+  }
+  get estadosTabla(): string[] { return [...new Set(this.datosActuales.map(r => String(r.estado || '')).filter(Boolean))].sort(); }
+  get gestionesTabla(): number[] { return [...new Set(this.datosActuales.map(r => Number(r.gestion)).filter(Boolean))].sort((a, b) => b - a); }
+  get registrosFiltrados(): any[] {
+    const buscados = this.filtrar(this.datosActuales, this.busquedaTabla, r => {
+      const e = this.seccion === 'personal' ? r : r.empleado;
+      return `${this.nombre(e)} ${e?.ci || ''} ${e?.cargo || ''} ${e?.servicio || ''} ${r.numero || r.codigo || ''} ${r.motivo || r.observacion || ''} ${r.fecha || ''} ${r.diagnostico || ''}`;
+    });
+    return buscados.filter(r => {
+      const e = this.seccion === 'personal' ? r : r.empleado;
+      return (!this.filtroEstado || r.estado === this.filtroEstado)
+        && (!this.filtroModalidad || this.modalidadCanonica(e || {}) === this.filtroModalidad)
+        && (!this.filtroRegimen || r.regimen === this.filtroRegimen)
+        && (!this.filtroGestion || String(r.gestion) === String(this.filtroGestion))
+        && (!this.filtroMes || Number(String(e?.fechaNacimiento || '').slice(5, 7)) === Number(this.filtroMes));
+    });
+  }
+  get paginacionActual(): { total: number; pagina: number; paginas: number; inicio: number; fin: number } {
+    const total = this.registrosFiltrados.length, paginas = Math.max(1, Math.ceil(total / 10)), pagina = Math.min(Math.max(this.paginaTabla, 1), paginas);
+    return { total, pagina, paginas, inicio: total ? (pagina - 1) * 10 + 1 : 0, fin: Math.min(pagina * 10, total) };
+  }
+  get filasActuales(): any[] { const p = this.paginacionActual; return this.registrosFiltrados.slice((p.pagina - 1) * 10, p.pagina * 10); }
+  paginaActual(delta: number): void { const p = this.paginacionActual; this.paginaTabla = Math.min(p.paginas, Math.max(1, p.pagina + delta)); }
+  filtrarTabla(): void { this.paginaTabla = 1; }
+  limpiarFiltros(): void { this.busquedaTabla = ''; this.filtroEstado = ''; this.filtroModalidad = ''; this.filtroRegimen = ''; this.filtroMes = ''; this.filtroGestion = ''; this.paginaTabla = 1; }
+  saldoEmpleado(e: Empleado): string { const s = e.saldosVacacion?.[0]; return s ? `${s.diasAsignados - s.diasUsados} días` : 'Sin saldo registrado'; }
+  iniciales(e: any): string { return `${e?.nombres?.[0] || ''}${e?.apellidos?.[0] || ''}`.toUpperCase(); }
+  etiquetaEstado(valor: string): string { return String(valor || 'Sin estado').replace(/_/g, ' ').toLowerCase(); }
+  tonoEstado(valor: string): string {
+    const v = String(valor).toUpperCase();
+    return /ANUL|RECHAZ|INACTIV/.test(v) ? 'danger' : /PENDIENTE|BORRADOR|REVISION/.test(v) ? 'warning' : /APROBAD|VIGENTE|ACTIV|PRESENTADO|RECIBIDO|COMPLET/.test(v) ? 'success' : 'medium';
+  }
+  get columnasTramite(): { clave: string; titulo: string }[] {
+    const pares: Record<string, string[][]> = {
+      contratos: [['numero','N° contrato'], ['modalidad','Modalidad'], ['fechaInicio','Inicio'], ['fechaFin','Fin'], ['salario','Monto mensual']],
+      cit: [['numero','N° CIT'], ['reposo','Período de reposo'], ['dias','Días'], ['diagnostico','Diagnóstico / contingencia'], ['centroMedico','Centro médico'], ['recepcionFisica','Recepción física']],
+      adendas: [['numero','N° adenda'], ['contrato','Contrato de origen'], ['reposo','Ampliación de plazo'], ['montoAjustado','Monto ajustado']],
+      declaraciones: [['cumpleanos','Cumpleaños'], ['cargo','Cargo / unidad'], ['regimen','Régimen'], ['gestion','Gestión'], ['fechaLimite','Fecha programada'], ['fechaEntrega','Entrega RR.HH.']],
+      informes: [['periodo','Período'], ['honorarios','Honorarios'], ['documentos','Documentos registrados']],
+      asistencia: [['fecha','Fecha'], ['servicio','Servicio / unidad'], ['horaEntrada','Entrada'], ['horaSalida','Salida'], ['observaciones','Observaciones']],
+      vacaciones: [['reposo','Fechas'], ['diasSolicitados','Días'], ['saldo','Saldo disponible'], ['motivo','Motivo']],
+      licencias: [['tipoPermiso','Tipo de licencia'], ['reposo','Período'], ['dias','Días'], ['motivo','Motivo'], ['recibidoFisico','Recepción física']],
+      expedientes: [['codigo','Código'], ['modalidad','Modalidad'], ['etapa','Etapa'], ['observacion','Observación']],
+    };
+    return (pares[this.seccion] || []).map(([clave, titulo]) => ({ clave, titulo }));
+  }
+  fechaTexto(valor: any): string { return valor ? new Intl.DateTimeFormat('es-BO', { timeZone: 'UTC' }).format(new Date(valor)) : '—'; }
+  valorTramite(r: any, clave: string): string {
+    if (['fechaInicio','fechaFin','fecha','fechaLimite','fechaEntrega'].includes(clave)) return this.fechaTexto(r[clave]);
+    if (clave === 'reposo') return `${this.fechaTexto(r.fechaInicio)} – ${this.fechaTexto(r.fechaFin)}`;
+    if (clave === 'cumpleanos') return this.fechaTexto(r.empleado?.fechaNacimiento);
+    if (clave === 'periodo') return r.periodo ? new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(r.periodo)) : '—';
+    if (['salario','montoAjustado','honorarios'].includes(clave)) return r[clave] != null ? `Bs. ${Number(r[clave]).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—';
+    if (clave === 'horaEntrada' || clave === 'horaSalida') return r[clave] ? String(r[clave]).slice(11,16) : '—';
+    if (clave === 'contrato') return r.contrato?.numero || 'Sin vincular';
+    if (clave === 'tipoPermiso') return r.tipoPermiso?.nombre || 'Sin clasificar';
+    if (clave === 'cargo' || clave === 'servicio') return r.empleado?.[clave] || '—';
+    if (clave === 'recibidoFisico') return r.recibidoFisico ? 'RECIBIDO' : 'PENDIENTE';
+    if (clave === 'modalidad') return this.seccion === 'contratos' ? this.modalidadContrato(r) : r.modalidad;
+    if (clave === 'documentos') return `${Array.isArray(r.documentos) ? r.documentos.length : 0} documento(s)`;
+    if (clave === 'saldo') { const s = r.empleado?.saldosVacacion?.[0]; return s ? String(s.diasAsignados - s.diasUsados) : '—'; }
+    return r[clave] == null || r[clave] === '' ? '—' : String(r[clave]).replace(/_/g, ' ');
+  }
+  get indicadoresTramite(): { etiqueta: string; valor: number; icono: string }[] {
+    const lista = this.registrosAvanzados;
+    if (this.seccion === 'adendas') return [
+      { etiqueta: 'Total de adendas', valor: lista.length, icono: 'documents-outline' },
+      { etiqueta: 'Vigentes', valor: lista.filter(r => r.estado === 'VIGENTE').length, icono: 'checkmark-circle-outline' },
+      { etiqueta: 'Concluidas / cerradas', valor: lista.filter(r => ['CONCLUIDA','CERRADA','FINALIZADA'].includes(r.estado)).length, icono: 'archive-outline' },
+      { etiqueta: 'Consultores con adenda', valor: new Set(lista.map(r => r.empleadoId)).size, icono: 'people-outline' },
+    ];
+    return [];
+  }
+  async confirmarTramite(r: any, estado: string): Promise<void> {
+    const alerta = await this.alertCtrl.create({ header: 'Confirmar actualización', message: `Se registrará el estado ${this.etiquetaEstado(estado)} para ${this.nombre(r.empleado)}.`, buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Confirmar', role: 'confirm' }] });
+    await alerta.present();
+    if ((await alerta.onDidDismiss()).role !== 'confirm') return;
+    if (this.seccion === 'vacaciones') this.resolver(r.id, estado as 'aprobada' | 'rechazada');
+    else this.resolverAvanzado(r.id, estado);
+  }
+  async recibirDocumento(r: any): Promise<void> {
+    const esCit = this.seccion === 'cit';
+    const alerta = await this.alertCtrl.create({ header: 'Recepción física', message: '¿Confirma que recibió el documento original en Recursos Humanos?', buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Sí, recibido', role: 'confirm' }] });
+    await alerta.present(); if ((await alerta.onDidDismiss()).role !== 'confirm') return;
+    this.http.put(`${environment.apiUrl}/rrhh/${esCit ? 'cit' : 'licencias'}/${r.id}/estado`, { estado: r.estado, ...(esCit ? { recepcionFisica: 'RECIBIDO' } : { recibidoFisico: true }) }).subscribe({ next: () => { this.mensaje = 'Recepción registrada.'; this.cargar(); }, error: e => this.mensaje = this.errorApi(e, 'No se pudo registrar la recepción.') });
+  }
+  documentosInforme(r: any): any[] { return Array.isArray(r?.documentos) ? r.documentos : []; }
+  nombreDocumento(d: any): string { const nombre = typeof d === 'string' ? d : d?.nombre || d?.nombreOriginal || d?.tipo || d?.titulo || 'Documento registrado'; return String(nombre).split(/[\\/]/).pop() || 'Documento registrado'; }
   private filtrar<T>(lista: T[], texto: string, valor: (fila: T) => string): T[] {
     const busqueda = this.normalizar(texto);
     return busqueda ? lista.filter(fila => this.normalizar(valor(fila)).includes(busqueda)) : lista;

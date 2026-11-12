@@ -118,9 +118,8 @@ function validar(d) {
   if (!d.fechaInicio) throw new ApiError(400, 'datos_invalidos', 'fechaInicio es requerida');
 }
 
-/** Sólo un trabajador depende de una entidad empleadora o número patronal. */
+/** El empleador es obligatorio para trabajador y opcional para las demás condiciones. */
 function datosLaboralesSegunCondicion(condicion, datos, anterior = {}) {
-  if (condicion !== 'TRABAJADOR') return { empleadorId: null, numeroPatronal: null };
   return {
     empleadorId: datos.empleadorId === undefined ? (anterior.empleadorId ?? null) : (datos.empleadorId ? Number(datos.empleadorId) : null),
     numeroPatronal: datos.numeroPatronal === undefined ? (anterior.numeroPatronal ?? null) : texto(datos.numeroPatronal),
@@ -270,7 +269,6 @@ async function cambiarEmpleador(personaId, datos, req) {
           condicionNueva,
           datos.condicionDetalle ?? vigenteActual.condicionDetalle,
         ),
-        numeroPatronal: texto(datos.numeroPatronal),
         totalGanado: totalGanadoDesde(datos.totalGanado ?? vigenteActual.totalGanado),
         cargo: mayusculas(datos.cargo),
         regional: mayusculas(datos.regional) ?? vigenteActual.regional,

@@ -29,6 +29,18 @@
   width: 100%;
 }
 
+.ff-indicador-error {
+  color: var(--status-danger, var(--ion-color-danger, #dc2626));
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+:host(.ff-invalido) .ff-control {
+  border-radius: var(--radius-md, 10px);
+  outline: 1px solid var(--status-danger, var(--ion-color-danger, #dc2626));
+  outline-offset: 1px;
+}
+
 .ff-hint {
   margin: 0;
   font-size: var(--fs-caption);
@@ -43,7 +55,7 @@
   margin: 0;
   font-size: var(--fs-caption);
   font-weight: var(--fw-medium);
-  color: var(--status-danger);
+  color: var(--status-danger, var(--ion-color-danger, #dc2626));
   line-height: var(--lh-tight);
 
   ion-icon {

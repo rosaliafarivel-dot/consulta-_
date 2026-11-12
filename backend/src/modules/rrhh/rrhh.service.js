@@ -1,5 +1,5 @@
-const { PrismaClient } = require('../../../node_modules/.prisma/rrhh-client');
-const prisma = new PrismaClient();
+const prisma = require('../../config/prisma-client');
+const { modalidadRrhh } = require('./rrhh-modalidad');
 const ApiError = require('../../utils/api-error');
 
 const fecha = (valor, campo) => {
@@ -44,7 +44,8 @@ async function actualizarEmpleado(id, d) {
   return prisma.personalEmpleado.update({ where: { id: empleadoId }, data });
 }
 async function listarContratos({ empleadoId }) {
-  return prisma.contratoPersonal.findMany({ where: empleadoId ? { empleadoId: entero(empleadoId, 'empleado') } : {}, include: { empleado: true }, orderBy: { fechaInicio: 'desc' } });
+  const contratos = await prisma.contratoPersonal.findMany({ where: empleadoId ? { empleadoId: entero(empleadoId, 'empleado') } : {}, include: { empleado: true }, orderBy: { fechaInicio: 'desc' } });
+  return contratos.map(c => ({ ...c, modalidad: modalidadRrhh(c.empleado, c) }));
 }
 async function crearContrato(d) {
   return prisma.contratoPersonal.create({ data: {

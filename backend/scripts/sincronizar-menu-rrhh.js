@@ -13,12 +13,13 @@ async function main() {
     { ruta: '/rrhh?seccion=expedientes', nombre: 'File y contrataciones', icono: 'folder-open-outline', orden: 4, grupo: 'GESTIÓN LABORAL' },
     { ruta: '/rrhh?seccion=licencias', nombre: 'Licencias y papeletas', icono: 'calendar-outline', orden: 5, grupo: 'GESTIÓN LABORAL' },
     { ruta: '/rrhh?seccion=cit', nombre: 'Bajas médicas (CIT)', icono: 'medkit-outline', orden: 6, grupo: 'GESTIÓN LABORAL' },
-    { ruta: '/rrhh?seccion=adendas', nombre: 'Adendas de consultoría', icono: 'document-attach-outline', orden: 7, grupo: 'CONSULTORÍA' },
-    { ruta: '/rrhh?seccion=informes', nombre: 'Informes de consultoría', icono: 'clipboard-outline', orden: 8, grupo: 'CONSULTORÍA' },
-    { ruta: '/rrhh?seccion=declaraciones', nombre: 'Declaraciones juradas', icono: 'ribbon-outline', orden: 9, grupo: 'CUMPLIMIENTO' },
-    { ruta: '/rrhh?seccion=asistencia', nombre: 'Asistencia', icono: 'time-outline', orden: 10, grupo: 'GESTIÓN LABORAL' },
-    { ruta: '/rrhh?seccion=vacaciones', nombre: 'Vacaciones anuales', icono: 'sunny-outline', orden: 11, grupo: 'GESTIÓN LABORAL' },
-    { ruta: '/rrhh?seccion=configuracion', nombre: 'Configuración', icono: 'settings-outline', orden: 12, grupo: 'CONFIGURACIÓN' },
+    { ruta: '/rrhh?seccion=consultoria', nombre: 'Consultoría en línea', icono: 'briefcase-outline', orden: 7, grupo: 'CONSULTORÍA' },
+    { ruta: '/rrhh?seccion=adendas', nombre: 'Adendas de consultoría', icono: 'document-attach-outline', orden: 8, grupo: 'CONSULTORÍA' },
+    { ruta: '/rrhh?seccion=informes', nombre: 'Informes de consultoría', icono: 'clipboard-outline', orden: 9, grupo: 'CONSULTORÍA' },
+    { ruta: '/rrhh?seccion=declaraciones', nombre: 'Declaraciones juradas', icono: 'ribbon-outline', orden: 10, grupo: 'CUMPLIMIENTO' },
+    { ruta: '/rrhh?seccion=asistencia', nombre: 'Asistencia', icono: 'time-outline', orden: 11, grupo: 'GESTIÓN LABORAL' },
+    { ruta: '/rrhh?seccion=vacaciones', nombre: 'Vacaciones anuales', icono: 'sunny-outline', orden: 12, grupo: 'GESTIÓN LABORAL' },
+    { ruta: '/rrhh?seccion=configuracion', nombre: 'Configuración', icono: 'settings-outline', orden: 13, grupo: 'CONFIGURACIÓN' },
   ];
   // Desactiva el acceso anterior sin query para no duplicar Gestión de personal.
   await prisma.itemMenu.updateMany({ where: { moduloId: modulo.id, ruta: '/rrhh' }, data: { activo: false } });

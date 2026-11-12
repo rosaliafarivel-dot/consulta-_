@@ -266,21 +266,21 @@
 
     <app-section-card titulo="Identificación">
       <div class="form-grid">
-        <app-form-field label="Tipo de documento">
+        <app-form-field [error]="errorCampo('persona.tipoDocumento')" data-campo="persona.tipoDocumento" label="Tipo de documento">
           <ion-select [(ngModel)]="formPersona['tipoDocumento']" interface="popover">
             <ion-select-option *ngFor="let t of tiposDocumento" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Número de documento" hint="Puede quedar vacío en un recién nacido">
+        <app-form-field [error]="errorCampo('persona.numeroDocumento')" data-campo="persona.numeroDocumento" label="Número de documento" hint="Puede quedar vacío en un recién nacido">
           <ion-input type="text" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['numeroDocumento']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Complemento">
+        <app-form-field [error]="errorCampo('persona.complemento')" data-campo="persona.complemento" label="Complemento">
           <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['complemento']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Lugar de expedición" hint="Obligatorio si hay documento">
+        <app-form-field [error]="errorCampo('persona.lugarExpedicion')" data-campo="persona.lugarExpedicion" label="Lugar de expedición" hint="Obligatorio si hay documento">
           <ion-select [(ngModel)]="formPersona['lugarExpedicion']" interface="popover" placeholder="Seleccione">
             <ion-select-option *ngFor="let e of expediciones" [value]="e">{{ e }}</ion-select-option>
           </ion-select>
@@ -290,30 +290,30 @@
 
     <app-section-card titulo="Datos personales">
       <div class="form-grid">
-        <app-form-field label="Nombres" [required]="true">
+        <app-form-field [error]="errorCampo('persona.nombres')" data-campo="persona.nombres" label="Nombres" [required]="true">
           <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nombres']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Primer apellido" [required]="true">
+        <app-form-field [error]="errorCampo('persona.primerApellido')" data-campo="persona.primerApellido" label="Primer apellido" [required]="true">
           <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['primerApellido']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Segundo apellido">
+        <app-form-field [error]="errorCampo('persona.segundoApellido')" data-campo="persona.segundoApellido" label="Segundo apellido">
           <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['segundoApellido']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Fecha de nacimiento" [required]="true">
+        <app-form-field [error]="errorCampo('persona.fechaNacimiento')" data-campo="persona.fechaNacimiento" label="Fecha de nacimiento" [required]="true">
           <ion-input type="date" [(ngModel)]="formPersona['fechaNacimiento']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Sexo" [required]="true">
+        <app-form-field [error]="errorCampo('persona.sexo')" data-campo="persona.sexo" label="Sexo" [required]="true">
           <ion-select [(ngModel)]="formPersona['sexo']" interface="popover" placeholder="Seleccione">
             <ion-select-option value="M">Masculino</ion-select-option>
             <ion-select-option value="F">Femenino</ion-select-option>
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Estado civil">
+        <app-form-field [error]="errorCampo('persona.estadoCivil')" data-campo="persona.estadoCivil" label="Estado civil">
           <ion-select [(ngModel)]="formPersona['estadoCivil']" interface="popover" placeholder="Seleccione">
             <ion-select-option value="SOLTERO">Soltero/a</ion-select-option>
             <ion-select-option value="CASADO">Casado/a</ion-select-option>
@@ -322,41 +322,41 @@
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Nacionalidad">
+        <app-form-field [error]="errorCampo('persona.nacionalidad')" data-campo="persona.nacionalidad" label="Nacionalidad">
           <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nacionalidad']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Teléfono">
+        <app-form-field [error]="errorCampo('persona.telefono')" data-campo="persona.telefono" label="Teléfono">
           <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['telefono']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Teléfono móvil">
+        <app-form-field [error]="errorCampo('persona.telefonoMovil')" data-campo="persona.telefonoMovil" label="Teléfono móvil">
           <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['telefonoMovil']"
                      placeholder="Ej. 71234567"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Dirección">
+        <app-form-field [error]="errorCampo('persona.direccion')" data-campo="persona.direccion" label="Dirección">
           <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['direccion']"></ion-input>
         </app-form-field>
 
         <!-- Era texto libre; es un dato clínico que se imprime en el carnet, así
              que ahora se elige de los ocho grupos y el servidor los valida. -->
-        <app-form-field label="Tipo de sangre">
+        <app-form-field [error]="errorCampo('persona.grupoSanguineo')" data-campo="persona.grupoSanguineo" label="Tipo de sangre">
           <ion-select [(ngModel)]="formPersona['grupoSanguineo']" interface="popover" placeholder="Seleccione">
             <ion-select-option value="">Sin dato</ion-select-option>
             <ion-select-option *ngFor="let g of gruposSanguineos" [value]="g">{{ g }}</ion-select-option>
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Correo electrónico">
+        <app-form-field [error]="errorCampo('persona.correoContacto')" data-campo="persona.correoContacto" label="Correo electrónico">
           <ion-input type="email" inputmode="email" autocomplete="email" appMask="correo" [(ngModel)]="formPersona['correoContacto']" placeholder="nombre@correo.com"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Nombre de la persona de contacto">
+        <app-form-field [error]="errorCampo('persona.nombreContacto')" data-campo="persona.nombreContacto" label="Nombre de la persona de contacto">
           <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nombreContacto']" placeholder="NOMBRE COMPLETO"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Número de la persona de contacto">
+        <app-form-field [error]="errorCampo('persona.numeroContacto')" data-campo="persona.numeroContacto" label="Número de la persona de contacto">
           <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['numeroContacto']" placeholder="Ej. 71234567"></ion-input>
         </app-form-field>
       </div>
@@ -397,11 +397,11 @@
       </div>
 
       <div class="form-grid">
-        <app-form-field label="Ente gestor">
+        <app-form-field [error]="errorCampo('afiliacion.enteGestor')" data-campo="afiliacion.enteGestor" label="Ente gestor">
           <ion-input type="text" [(ngModel)]="formAfiliacion['enteGestor']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Condición" [hint]="afiliacionBloqueada ? 'Sólo por cambio de afiliación' : ''">
+        <app-form-field [error]="errorCampo('afiliacion.condicion')" data-campo="afiliacion.condicion" label="Condición" [hint]="afiliacionBloqueada ? 'Sólo por cambio de afiliación' : ''">
           <ion-select [(ngModel)]="formAfiliacion['condicion']" interface="popover"
                       placeholder="Sin afiliar" [disabled]="afiliacionBloqueada"
                       (ionChange)="alCambiarCondicion()">
@@ -411,40 +411,40 @@
 
         <!-- "Otros" no dice nada por sí solo: con esa condición hay que
              explicarla, y el servidor la exige. En las demás no se muestra. -->
-        <app-form-field label="Detalle otro" *ngIf="condicionPideDetalle" [required]="true"
+        <app-form-field [error]="errorCampo('afiliacion.condicionDetalle')" data-campo="afiliacion.condicionDetalle" label="Detalle otro" *ngIf="condicionPideDetalle" [required]="true"
                         [hint]="afiliacionBloqueada ? 'Se puede corregir' : ''">
           <ion-input type="text" [(ngModel)]="formAfiliacion['condicionDetalle']"
                      placeholder="Ej. Becario de investigación"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Entidad empleadora" [required]="condicionEsTrabajador"
-                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : condicionEsTrabajador ? 'Obligatoria para trabajador' : 'Se habilita con la condición Trabajador'">
+        <app-form-field [error]="errorCampo('afiliacion.empleadorId')" data-campo="afiliacion.empleadorId" label="Entidad empleadora" [required]="condicionEsTrabajador"
+                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : condicionEsTrabajador ? 'Obligatoria para trabajador' : 'Opcional para las demás condiciones'">
           <app-select-buscable [(ngModel)]="formAfiliacion['empleadorId']" [opciones]="opcionesEmpleadores"
                                placeholder="Seleccione entidad empleadora" placeholderBusqueda="Buscar por nombre o NIT"
-                               ariaLabel="Entidad empleadora" [disabled]="afiliacionBloqueada || !condicionEsTrabajador">
+                               ariaLabel="Entidad empleadora" [disabled]="afiliacionBloqueada">
           </app-select-buscable>
         </app-form-field>
 
-        <app-form-field label="Nro. patronal" [hint]="condicionEsTrabajador ? '' : 'Se habilita con la condición Trabajador'">
-          <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']" [disabled]="!condicionEsTrabajador"></ion-input>
+        <app-form-field [error]="errorCampo('afiliacion.numeroPatronal')" data-campo="afiliacion.numeroPatronal" label="Nro. patronal">
+          <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']"></ion-input>
         </app-form-field>
 
         <!-- Salario bruto. Se corrige sin abrir un período nuevo: el sueldo
              cambia sin que cambie la afiliación. -->
-        <app-form-field [label]="condicionEsRentista ? 'Monto de renta' : 'Total ganado'" [hint]="condicionEsRentista ? 'Renta mensual en Bs' : 'Salario bruto en Bs'">
+        <app-form-field [error]="errorCampo('afiliacion.totalGanado')" data-campo="afiliacion.totalGanado" [label]="condicionEsRentista ? 'Monto de renta' : 'Total ganado'" [hint]="condicionEsRentista ? 'Renta mensual en Bs' : 'Salario bruto en Bs'">
           <ion-input type="number" inputmode="decimal" min="0" step="0.01"
                      [(ngModel)]="formAfiliacion['totalGanado']" placeholder="Ej. 4500.00"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Cargo">
+        <app-form-field [error]="errorCampo('afiliacion.cargo')" data-campo="afiliacion.cargo" label="Cargo">
           <ion-input type="text" appMask="mayusculas" [(ngModel)]="formAfiliacion['cargo']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Regional">
+        <app-form-field [error]="errorCampo('afiliacion.regional')" data-campo="afiliacion.regional" label="Regional">
           <ion-input type="text" appMask="mayusculas" [(ngModel)]="formAfiliacion['regional']"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Fecha de inicio"
+        <app-form-field [error]="errorCampo('afiliacion.fechaInicio')" data-campo="afiliacion.fechaInicio" label="Fecha de inicio"
                         [hint]="afiliacionBloqueada ? 'Inicio del período vigente' : ''">
           <ion-input type="date" [(ngModel)]="formAfiliacion['fechaInicio']"
                      [disabled]="afiliacionBloqueada"></ion-input>
@@ -452,8 +452,9 @@
       </div>
     </app-section-card>
 
+    <div class="aviso-revalidacion" *ngIf="errorFormulario" role="alert"><ion-icon name="alert-circle-outline"></ion-icon><span>{{ errorFormulario }}</span></div>
     <div class="acciones-alta">
-      <ion-button (click)="guardarFormulario()" [disabled]="!altaValida || guardando">
+      <ion-button (click)="guardarFormulario()" [disabled]="guardando">
         <ion-spinner name="crescent" slot="start" *ngIf="guardando"></ion-spinner>
         <ion-icon slot="start" name="save-outline" *ngIf="!guardando"></ion-icon>
         {{ editandoId ? 'Guardar cambios' : 'Registrar' }}

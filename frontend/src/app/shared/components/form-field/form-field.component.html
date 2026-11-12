@@ -2,6 +2,7 @@
   <label class="ff-label" *ngIf="label">
     {{ label }}
     <span class="ff-required" *ngIf="required" aria-hidden="true">*</span>
+    <ion-icon *ngIf="invalido" class="ff-indicador-error" name="alert-circle" aria-hidden="true"></ion-icon>
   </label>
 
   <div class="ff-control">
@@ -19,7 +20,6 @@
     role="alert"
     [id]="errorId"
     *ngIf="invalido">
-    <ion-icon name="alert-circle" aria-hidden="true"></ion-icon>
     <span>{{ errorTexto }}</span>
   </p>
 </div>
