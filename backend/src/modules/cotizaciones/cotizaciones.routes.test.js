@@ -580,8 +580,44 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(res.body.data.cuadroContable3Renglones).toBeDefined();
     });
 
-    test('POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea - guarda planilla en BORRADOR y genera código de trámite', async () => {
-      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
+    test('GET /api/portal-empleador/empresas/:empresaId/periodos-sugeridos - detecta mora y período sugerido', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({
+        id: 1,
+        razonSocial: 'MINERA BOLIVIA S.A.',
+        nit: '1028492024',
+        fechaAfiliacion: new Date('2026-09-01'),
+      });
+      prisma.planillaSalarios.findMany.mockResolvedValue([]);
+      prisma.matrizControlAportes.findMany.mockResolvedValue([
+        { empresaId: 1, periodoGestion: 2026, periodoMes: 9, estadoAporte: 'EN_MORA' },
+      ]);
+
+      const res = await request(app).get('/api/portal-empleador/empresas/1/periodos-sugeridos');
+      expect(res.status).toBe(200);
+      expect(res.body.data.enMoraCount).toBeGreaterThanOrEqual(1);
+      expect(res.body.data.periodoSugerido).toEqual(
+        expect.objectContaining({ gestion: 2026, mes: 9, estadoPeriodo: 'EN_MORA' })
+      );
+    });
+
+    test('POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea - guarda planilla en PRESENTADA y genera código de trámite', async () => {
+      UfvService.consultarRango.mockResolvedValue({
+        registros: [
+          { fecha: '2026-05-29', valor: 3.35141 },
+          { fecha: '2026-05-27', valor: 3.35141 },
+        ],
+        ultimaFechaDisponible: '2026-05-27',
+      });
+      prisma.empresa.findUnique.mockResolvedValue({
+        id: 1,
+        razonSocial: 'MINERA BOLIVIA S.A.',
+        nit: '1028492024',
+        fechaAfiliacion: new Date('2026-04-01'),
+      });
+      prisma.planillaSalarios.findMany.mockResolvedValue([]);
+      prisma.matrizControlAportes.findMany.mockResolvedValue([]);
+      prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
+      prisma.matrizControlAportes.upsert.mockResolvedValue({});
       prisma.planillaSalarios.findUnique.mockResolvedValue(null);
       prisma.planillaSalarios.create.mockResolvedValue({
         id: 777,
@@ -589,7 +625,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
         periodoGestion: 2026,
         periodoMes: 4,
         tipoPlanilla: 'ACTIVO_10',
-        estado: 'BORRADOR',
+        estado: 'PRESENTADA',
         totalAporte: 2594.22,
         numeroEmpleados: 4,
         fechaPresentacion: new Date('2026-04-15'),
@@ -635,7 +671,9 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(res.status).toBe(201);
       expect(res.body.data.codigoTramite).toMatch(/^(CUT|PRE-COT)-2026-/);
       expect(res.body.data.sha256).toBeDefined();
-      expect(res.body.data.pls_estado).toBe('BORRADOR');
+      expect(res.body.data.pls_estado).toBe('PRESENTADA');
+      expect(prisma.planillaSalarios.create.mock.calls[0][0].data.estado).toBe('PRESENTADA');
+      expect(prisma.matrizControlAportes.upsert).toHaveBeenCalled();
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
       expect(res.body.data.importeTotalACancelar).toBe(330);
       expect(prisma.planillaSalarios.create.mock.calls[0][0].data.observaciones).toContain('LIQUIDACION_PORTAL:');

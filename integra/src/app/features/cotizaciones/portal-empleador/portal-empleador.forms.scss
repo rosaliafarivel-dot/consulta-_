@@ -403,9 +403,171 @@
     background: #fff3db;
     font-weight: 600;
   }
-  .status-badge.aprobada {
+  .status-badge.aprobada,
+  .status-badge.vigente {
     color: #08775c;
     background: #e6f7ef;
+  }
+  .status-badge.presentada {
+    color: #1e40af;
+    background: #e0edff;
+  }
+  .status-badge.en_mora,
+  .status-badge.observada,
+  .status-badge.rechazada {
+    color: #991b1b;
+    background: #fee2e2;
+  }
+  .status-badge.en_curso,
+  .status-badge.pendiente {
+    color: #8f5106;
+    background: #fff3db;
+  }
+  .rechazo-nota {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #991b1b;
+    max-width: 240px;
+    white-space: normal;
+  }
+  .periodo-diagnostico-panel {
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #0d6e5b;
+    background: #f0fdf9;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .periodo-diagnostico-panel.is-mora,
+  .periodo-diagnostico-panel.is-rechazo {
+    border-color: #fecaca;
+    border-left-color: #b91c1c;
+    background: #fef2f2;
+  }
+  .periodo-diagnostico-panel .diag-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .periodo-diagnostico-panel .diag-header ion-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: #0d6e5b;
+  }
+  .periodo-diagnostico-panel.is-mora .diag-header ion-icon,
+  .periodo-diagnostico-panel.is-rechazo .diag-header ion-icon {
+    color: #b91c1c;
+  }
+  .periodo-diagnostico-panel .diag-sub {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #7f1d1d;
+  }
+  .diag-counters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .diag-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .diag-pill.danger {
+    color: #991b1b;
+    background: #fee2e2;
+  }
+  .diag-pill.warn {
+    color: #8f5106;
+    background: #fef3c7;
+  }
+  .periodo-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .periodo-card {
+    text-align: left;
+    border: 1.5px solid #d6e1ef;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .periodo-card:hover:not(.locked) {
+    border-color: var(--csc-primary);
+  }
+  .periodo-card.selected {
+    border-color: var(--csc-primary);
+    background: #f5f9ff;
+    box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.14);
+  }
+  .periodo-card.locked {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #64748b;
+    cursor: not-allowed;
+  }
+  .periodo-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .periodo-card-top strong {
+    font-size: 14px;
+    color: var(--csc-navy);
+  }
+  .periodo-card-meta {
+    font-size: 11px;
+    color: #526880;
+  }
+  .periodo-card-note {
+    font-size: 11px;
+    font-weight: 600;
+    color: #08775c;
+  }
+  .periodo-card-lock {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 11px;
+    color: #64748b;
+  }
+  .periodo-toggle-more {
+    margin-bottom: 16px;
+  }
+  .btn-link-inline {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--csc-primary);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .periodo-fallback-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid #d6e1ef;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 13px;
+    margin-bottom: 18px;
   }
   .btn-table-action {
     width: 40px;

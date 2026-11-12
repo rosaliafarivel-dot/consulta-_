@@ -1,6 +1,10 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
-import { CotizacionesService } from '../../../core/services/cotizaciones.service';
+import {
+  CotizacionesService,
+  DiagnosticoPeriodosPortal,
+  PeriodoSugeridoPortal
+} from '../../../core/services/cotizaciones.service';
 import { AlertController, LoadingController, ToastController } from '@ionic/angular';
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
@@ -96,9 +100,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   empresaActiva: EmpresaPortal | null = null;
   tokenPortal: string | null = null;
 
-  // Parámetros de Período
-  gestion: number = 2026;
-  mes: number = 5;
+  // Parámetros de Período (se calculan según la fecha civil de Bolivia o el diagnóstico del servidor)
+  private readonly hoyBoliviaIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+  gestion: number = Number(this.hoyBoliviaIso.slice(0, 4));
+  mes: number = Number(this.hoyBoliviaIso.slice(5, 7));
+  diagnosticoPeriodos: DiagnosticoPeriodosPortal | null = null;
+  cargandoPeriodos: boolean = false;
+  mostrarTodosPeriodos: boolean = false;
   meses = [
     { valor: 1, nombre: 'Enero' },
     { valor: 2, nombre: 'Febrero' },
@@ -274,7 +287,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'dashboard';
           this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
-          this.autogenerarPlanillaDigital();
+          this.cargarPeriodosSugeridos();
         }
       } catch (_) {}
     }
@@ -362,7 +375,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.pantalla = 'dashboard';
       this.vistaDashboard = 'inicio';
       this.cargarMisDeclaraciones();
-      this.autogenerarPlanillaDigital();
+      this.cargarPeriodosSugeridos();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
     }
   }
@@ -395,7 +408,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'dashboard';
           this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
-          this.autogenerarPlanillaDigital();
+          this.cargarPeriodosSugeridos();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
         },
         error: () => {
@@ -405,7 +418,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           }
           this.pantalla = 'dashboard';
           this.vistaDashboard = 'inicio';
-          this.autogenerarPlanillaDigital();
+          this.cargarPeriodosSugeridos();
           this.mostrarToast('Contraseña actualizada. Bienvenido.');
         }
       });
@@ -424,6 +437,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.pantalla = 'login';
     this.vistaDashboard = 'inicio';
     this.pasoActual = 1;
+    this.diagnosticoPeriodos = null;
+    this.cargandoPeriodos = false;
+    this.mostrarTodosPeriodos = false;
     this.declaracionFinalizada = null;
     this.codigoTramiteCut = '';
   }
@@ -431,8 +447,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
     this.vistaDashboard = vista;
     this.menuMovilAbierto = false;
-    if (vista === 'asistente' && this.trabajadoresGrilla.length === 0) {
-      this.autogenerarPlanillaDigital();
+    if (vista === 'asistente') {
+      if (this.declaracionFinalizada) {
+        this.pasoActual = 1;
+        this.declaracionFinalizada = null;
+        this.codigoTramiteCut = '';
+        this.cargarPeriodosSugeridos();
+      } else if (this.empresaActiva && !this.diagnosticoPeriodos) {
+        this.cargarPeriodosSugeridos();
+      } else if (this.trabajadoresGrilla.length === 0) {
+        this.autogenerarPlanillaDigital();
+      }
     }
     if (vista === 'historial' && this.empresaActiva) {
       this.cargarMisDeclaraciones();
@@ -451,6 +476,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // --- Navegación del Asistente en 4 Pasos ---
 
   irAPaso(paso: 1 | 2 | 3 | 4): void {
+    if (paso > 1 && !this.esPeriodoActualDeclarable()) {
+      const msg =
+        this.diagnosticoPeriodos?.sinPendientes
+          ? 'Su empresa se encuentra al día hasta el período actual. No tiene declaraciones pendientes.'
+          : this.periodoSeleccionadoInfo()?.motivoBloqueo || 'Seleccione el período habilitado por correlatividad antes de continuar.';
+      this.mostrarAlerta('Período no habilitado', msg);
+      return;
+    }
     if (paso === 2 && this.trabajadoresGrilla.length === 0) {
       this.autogenerarPlanillaDigital();
     }
@@ -481,6 +514,110 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (this.empresaActiva) {
       this.autogenerarPlanillaDigital();
       this.inicializarHojaMora();
+    }
+  }
+
+  cargarPeriodosSugeridos(preservarPeriodoEnPantalla = false): void {
+    if (!this.empresaActiva) return;
+    if (!this.cotizacionesService.obtenerPeriodosSugeridosPortal) {
+      if (!preservarPeriodoEnPantalla) this.autogenerarPlanillaDigital();
+      return;
+    }
+
+    this.cargandoPeriodos = true;
+    this.cotizacionesService.obtenerPeriodosSugeridosPortal(this.empresaActiva.id).subscribe({
+      next: (diag) => {
+        this.cargandoPeriodos = false;
+        this.diagnosticoPeriodos = diag;
+        this.mostrarTodosPeriodos = false;
+        if (preservarPeriodoEnPantalla) return;
+        if (diag?.periodoSugerido) {
+          this.gestion = diag.periodoSugerido.gestion;
+          this.mes = diag.periodoSugerido.mes;
+          this.onPeriodoChange();
+        } else if (diag?.mesActualCivil) {
+          this.gestion = diag.mesActualCivil.gestion;
+          this.mes = diag.mesActualCivil.mes;
+          this.autogenerarPlanillaDigital();
+        }
+      },
+      error: () => {
+        this.cargandoPeriodos = false;
+        this.diagnosticoPeriodos = null;
+        if (!preservarPeriodoEnPantalla) this.autogenerarPlanillaDigital();
+      }
+    });
+  }
+
+  get periodosVisiblesSelector(): PeriodoSugeridoPortal[] {
+    const lista = this.diagnosticoPeriodos?.periodos || [];
+    if (this.mostrarTodosPeriodos || lista.length <= 6) {
+      return lista;
+    }
+    return lista.slice(0, 6);
+  }
+
+  periodoSeleccionadoInfo(): PeriodoSugeridoPortal | null {
+    return (
+      this.diagnosticoPeriodos?.periodos.find((p) => p.gestion === this.gestion && p.mes === this.mes) || null
+    );
+  }
+
+  esPeriodoActualDeclarable(): boolean {
+    if (!this.diagnosticoPeriodos) return true;
+    if (this.diagnosticoPeriodos.sinPendientes) return false;
+    const info = this.periodoSeleccionadoInfo();
+    return info ? info.habilitado : true;
+  }
+
+  seleccionarPeriodoGuiado(item: PeriodoSugeridoPortal): void {
+    if (!item.habilitado) {
+      this.mostrarAlerta('Período bloqueado', item.motivoBloqueo || 'Por correlatividad, debe regularizar primero el período sugerido.');
+      return;
+    }
+    this.gestion = item.gestion;
+    this.mes = item.mes;
+    this.pasoActual = 1;
+    this.declaracionFinalizada = null;
+    this.codigoTramiteCut = '';
+    this.onPeriodoChange();
+  }
+
+  corregirDeclaracionDesdeHistorial(dec: any): void {
+    const gestionObj = Number(dec.periodoGestion ?? dec.pls_periodo_gestion);
+    const mesObj = Number(dec.periodoMes ?? dec.pls_periodo_mes);
+    if (!gestionObj || !mesObj) return;
+    this.vistaDashboard = 'asistente';
+    this.menuMovilAbierto = false;
+    this.pasoActual = 1;
+    this.declaracionFinalizada = null;
+    this.codigoTramiteCut = '';
+    this.gestion = gestionObj;
+    this.mes = mesObj;
+    this.onPeriodoChange();
+  }
+
+  etiquetaEstadoPeriodo(estado: string): string {
+    switch (String(estado || '').toUpperCase()) {
+      case 'EN_MORA':
+        return 'EN MORA';
+      case 'OBSERVADA':
+        return 'OBSERVADA';
+      case 'RECHAZADA':
+        return 'RECHAZADA';
+      case 'PENDIENTE':
+        return 'PENDIENTE (EN PLAZO)';
+      case 'EN_CURSO':
+        return 'PERÍODO EN CURSO';
+      case 'BORRADOR':
+        return 'BORRADOR';
+      case 'PRESENTADA':
+        return 'PRESENTADA (EN REVISIÓN)';
+      case 'APROBADA':
+      case 'VIGENTE':
+        return 'APROBADA / AL DÍA';
+      default:
+        return estado;
     }
   }
 
@@ -1049,8 +1186,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.ufvFechaObligacion = res.liquidacion.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = res.liquidacion.ufvPago?.valor ?? null;
           this.codigoTramiteCut = res.codigoTramite;
-          this.mostrarToast(`FORM. COT. 01 Declarado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
+          this.mostrarToast(`FORM. COT. 01 Presentado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
+          this.cargarPeriodosSugeridos(true);
         },
         error: err => {
           this.declarandoEnLinea = false;

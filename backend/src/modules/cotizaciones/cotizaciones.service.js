@@ -10,6 +10,7 @@ const { rechazarUfvManual } = require('../../services/liquidacion-portal');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
+const portalPeriodosService = require('./portal-empleador-periodos.service');
 
 /**
  * Módulo de Cotizaciones, Planillas y Control de Mora (CSC / ASUSS / DS 25714).
@@ -1696,16 +1697,31 @@ async function listarEmpresasDemoPortal() {
 async function listarMisDeclaracionesPortal(empresaId) {
   const id = enteroPositivo(empresaId, 'empresaId');
   const planillas = await listarPlanillas(id);
-  return planillas.map((p) => ({
-    ...p,
-    estadoDescripcion:
-      p.pls_estado === 'BORRADOR'
-        ? 'Pendiente de apersonarse a Ventanilla CSC para sello físico'
-        : p.pls_estado === 'APROBADA'
-        ? 'Aprobada y sellada en Ventanilla'
-        : 'Pagada / Regularizada',
-    requiereSelloVentanilla: p.pls_estado === 'BORRADOR',
-  }));
+  return planillas.map((p) => {
+    const estado = String(p.pls_estado || p.estado || '').toUpperCase();
+    const codigoTramite = portalPeriodosService.extraerCodigoCut(p);
+    const motivoRechazo = portalPeriodosService.extraerMotivoRechazo(p);
+
+    let estadoDescripcion = 'Regularizada';
+    if (estado === 'BORRADOR') {
+      estadoDescripcion = 'Borrador pendiente de envío definitivo';
+    } else if (estado === 'PRESENTADA') {
+      estadoDescripcion = 'Presentada — En revisión documental en Ventanilla CSC';
+    } else if (estado === 'OBSERVADA' || estado === 'RECHAZADA') {
+      estadoDescripcion = 'Observada / Rechazada — Requiere corrección y reenvío';
+    } else if (estado === 'APROBADA') {
+      estadoDescripcion = 'Aprobada y sellada en Ventanilla';
+    }
+
+    return {
+      ...p,
+      codigoTramite,
+      motivoRechazo,
+      editableEnPortal: ['BORRADOR', 'OBSERVADA', 'RECHAZADA'].includes(estado),
+      estadoDescripcion,
+      requiereSelloVentanilla: estado === 'BORRADOR' || estado === 'PRESENTADA',
+    };
+  });
 }
 
 function formatearFechaOvt(valor, defecto = '') {
@@ -2288,7 +2304,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     });
   } catch (_) {}
 
-  // Si existe pero ya está APROBADA, rechazar
+  // Si existe pero ya está APROBADA o PRESENTADA (en revisión), rechazar
   if (planillaExistente && planillaExistente.estado === 'APROBADA') {
     throw new ApiError(
       400,
@@ -2296,6 +2312,16 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
       `La planilla del período ${periodoMes}/${periodoGestion} ya fue APROBADA en ventanilla y no puede modificarse.`
     );
   }
+  if (planillaExistente && planillaExistente.estado === 'PRESENTADA') {
+    throw new ApiError(
+      409,
+      'planilla_en_revision',
+      `La planilla del período ${periodoMes}/${periodoGestion} ya fue PRESENTADA y está en revisión en Ventanilla CSC.`
+    );
+  }
+
+  // Validar regla de correlatividad estricta y tope calendario en servidor
+  await portalPeriodosService.validarPeriodoDeclarablePortal(id, periodoGestion, periodoMes);
 
   // Mapear líneas para DetalleAporte
   const lineasProcesadas = calculo.trabajadores.map((t) => {
@@ -2326,15 +2352,16 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
 
   let planillaGuardada;
   if (planillaExistente) {
-    // Actualizar la existente (que estaba en BORRADOR u OBSERVADA)
+    // Re-enviar una planilla que estaba en BORRADOR, OBSERVADA o RECHAZADA
     planillaGuardada = await prisma.$transaction(async (tx) => {
       await tx.detalleAporte.deleteMany({ where: { planillaId: planillaExistente.id } });
-      return await tx.planillaSalarios.update({
+      const actualizada = await tx.planillaSalarios.update({
         where: { id: planillaExistente.id },
         data: {
+          fechaPresentacion: new Date(),
           numeroEmpleados: lineasProcesadas.length,
           totalAporte: calculo.totales.totalConsolidadoAporte,
-          estado: 'BORRADOR',
+          estado: 'PRESENTADA',
           observaciones: observaciones + '\nLIQUIDACION_PORTAL:' + JSON.stringify(referenciaLiquidacion),
           usuarioRegistroId: usuarioId,
           detalles: {
@@ -2343,11 +2370,22 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
         },
         include: includePlanilla,
       });
+
+      await portalPeriodosService.sincronizarMatrizPortalTx(tx, {
+        empresaId: id,
+        periodoGestion,
+        periodoMes,
+        planillaSalariosId: actualizada.id,
+        montoAdeudado: calculo.totales.totalConsolidadoAporte,
+        observacion: `Re-enviada desde Portal (${codigoTramite})`,
+      });
+
+      return actualizada;
     });
   } else {
-    // Crear nueva planilla en BORRADOR
+    // Crear nueva planilla en PRESENTADA para que entre a Seguimiento de Gestión de Planillas
     planillaGuardada = await prisma.$transaction(async (tx) => {
-      return await tx.planillaSalarios.create({
+      const creada = await tx.planillaSalarios.create({
         data: {
           empresaId: id,
           periodoGestion,
@@ -2355,7 +2393,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
           fechaPresentacion: new Date(),
           numeroEmpleados: lineasProcesadas.length,
           tipoPlanilla: 'ACTIVO_10',
-          estado: 'BORRADOR',
+          estado: 'PRESENTADA',
           totalAporte: calculo.totales.totalConsolidadoAporte,
           observaciones: observaciones + '\nLIQUIDACION_PORTAL:' + JSON.stringify(referenciaLiquidacion),
           usuarioRegistroId: usuarioId,
@@ -2365,6 +2403,17 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
         },
         include: includePlanilla,
       });
+
+      await portalPeriodosService.sincronizarMatrizPortalTx(tx, {
+        empresaId: id,
+        periodoGestion,
+        periodoMes,
+        planillaSalariosId: creada.id,
+        montoAdeudado: calculo.totales.totalConsolidadoAporte,
+        observacion: `Declarada en Portal (${codigoTramite})`,
+      });
+
+      return creada;
     });
   }
 
@@ -2386,7 +2435,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     liquidacion,
     importeTotalACancelar: liquidacion.resultado.totalLiquidacionMora,
     mensajeVentanilla:
-      'PRE-DECLARACIÓN EN LÍNEA REGISTRADA EN ESTADO BORRADOR (MODO SIAT/SIPRUNP). Imprima este comprobante con el Código Único y preséntelo en Ventanilla de Cotizaciones de la CSC junto con su Boleta de Depósito Bancario para su sellado oficial.',
+      'DECLARACIÓN EN LÍNEA PRESENTADA (MODO SIAT/SIPRUNP). Imprima este comprobante con el Código Único y preséntelo en Ventanilla de Cotizaciones de la CSC junto con su Boleta de Depósito Bancario para su verificación y sellado oficial.',
   };
 }
 

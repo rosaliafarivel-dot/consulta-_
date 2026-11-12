@@ -265,7 +265,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(details.textContent).toContain('Módulo de Afiliaciones de INTEGRA');
     details.querySelector('summary')!.click();
     expect(details.open).toBeFalse();
-    expect(element.querySelector('select[aria-label="Gestión"]')).not.toBeNull();
+    expect(element.querySelector('.periodo-fallback-badge')).not.toBeNull();
   });
 
   it('cambia entre historial y asistente sin sección de plantilla Excel y conserva la sesión', () => {
@@ -343,6 +343,103 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(consultar.calls.mostRecent().args[0].fechaPago).toBe('2026-10-30');
     primera.complete(); segunda.complete();
   }));
+
+  it('detecta meses en mora, preselecciona el más antiguo y bloquea los posteriores por correlatividad', () => {
+    dashboard();
+    page.diagnosticoPeriodos = {
+      empresaId: 1,
+      fechaConsulta: '2026-11-12',
+      mesActualCivil: { gestion: 2026, mes: 11, label: 'Noviembre 2026' },
+      alDia: false,
+      sinPendientes: false,
+      tieneRechazos: false,
+      enMoraCount: 2,
+      pendientesCount: 1,
+      rechazadasCount: 0,
+      periodoSugerido: { gestion: 2026, mes: 8, estadoPeriodo: 'EN_MORA', label: 'Agosto 2026' },
+      motivoSugerencia: 'MORA_MAS_ANTIGUA',
+      mensajeResumen: 'Tiene 2 período(s) vencido(s). Por correlatividad, debe declarar primero Agosto 2026.',
+      periodos: [
+        {
+          gestion: 2026, mes: 8, nombreMes: 'Agosto', label: 'Agosto 2026',
+          estadoPeriodo: 'EN_MORA', estadoPlanilla: null, estadoMatriz: 'EN_MORA',
+          fechaLimite: '2026-09-30', diasVencidos: 43, codigoTramite: null, motivoRechazo: null,
+          habilitado: true, esSugerido: true, motivoBloqueo: null
+        },
+        {
+          gestion: 2026, mes: 9, nombreMes: 'Septiembre', label: 'Septiembre 2026',
+          estadoPeriodo: 'EN_MORA', estadoPlanilla: null, estadoMatriz: 'EN_MORA',
+          fechaLimite: '2026-10-31', diasVencidos: 12, codigoTramite: null, motivoRechazo: null,
+          habilitado: false, esSugerido: false, motivoBloqueo: 'Correlatividad obligatoria: declare primero Agosto 2026.'
+        }
+      ]
+    };
+    fixture.detectChanges();
+
+    expect(element.querySelector('.periodo-diagnostico-panel.is-mora')?.textContent).toContain('Agosto 2026');
+    const cards = element.querySelectorAll<HTMLButtonElement>('.periodo-card');
+    expect(cards.length).toBe(2);
+    expect(cards[0].classList.contains('selected')).toBeTrue();
+    expect(cards[1].classList.contains('locked')).toBeTrue();
+
+    const alerta = spyOn<any>(page, 'mostrarAlerta');
+    cards[1].click();
+    expect(alerta).toHaveBeenCalled();
+    expect(page.mes).toBe(8);
+  });
+
+  it('muestra estado al día sin pendientes y deshabilita avanzar a nómina', () => {
+    dashboard();
+    page.diagnosticoPeriodos = {
+      empresaId: 1,
+      fechaConsulta: '2026-11-12',
+      mesActualCivil: { gestion: 2026, mes: 11, label: 'Noviembre 2026' },
+      alDia: true,
+      sinPendientes: true,
+      tieneRechazos: false,
+      enMoraCount: 0,
+      pendientesCount: 0,
+      rechazadasCount: 0,
+      periodoSugerido: null,
+      motivoSugerencia: 'AL_DIA_SIN_PENDIENTES',
+      mensajeResumen: 'Su empresa está al día hasta Noviembre 2026. No tiene declaraciones pendientes.',
+      periodos: []
+    };
+    fixture.detectChanges();
+
+    const btnContinuar = element.querySelector<HTMLButtonElement>('.step-actions .btn-primary')!;
+    expect(btnContinuar.disabled).toBeTrue();
+    expect(btnContinuar.textContent).toContain('Sin períodos pendientes');
+  });
+
+  it('muestra declaraciones observadas con su motivo y permite corregir desde Mis declaraciones', () => {
+    dashboard();
+    page.vistaDashboard = 'historial';
+    page.misDeclaraciones = [
+      {
+        codigoTramite: 'CUT-2026-09-1234',
+        periodoGestion: 2026,
+        periodoMes: 9,
+        numeroEmpleados: 3,
+        subtotalAporteGeneral: 1000,
+        subtotalAporteDiferenciaSmn: 0,
+        totalAporteConsolidado: 1000,
+        estado: 'OBSERVADA',
+        motivoRechazo: 'Falta sello bancario en boleta de depósito.',
+        editableEnPortal: true
+      }
+    ];
+    fixture.detectChanges();
+
+    expect(element.querySelector('.history-container .rechazo-nota')?.textContent).toContain('Falta sello bancario');
+    const btnEditar = element.querySelector<HTMLButtonElement>('button[aria-label="Corregir y re-enviar declaración"]')!;
+    expect(btnEditar).not.toBeNull();
+    btnEditar.click();
+    fixture.detectChanges();
+    expect(page.vistaDashboard).toBe('asistente');
+    expect(page.gestion).toBe(2026);
+    expect(page.mes).toBe(9);
+  });
 
   it('un error del servidor nunca emite un CUT simulado', fakeAsync(() => {
     dashboard(); page.irAPaso(3); tick(300);

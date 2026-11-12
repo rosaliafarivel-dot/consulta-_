@@ -109,6 +109,12 @@ const listarMisDeclaracionesPortal = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarMisDeclaracionesPortal(empresaId) });
 });
 
+const obtenerPeriodosSugeridosPortal = asyncHandler(async (req, res) => {
+  const empresaId = req.params.empresaId || req.query.empresaId;
+  const portalPeriodos = require('./portal-empleador-periodos.service');
+  res.json({ data: await portalPeriodos.obtenerPeriodosSugeridos(empresaId) });
+});
+
 const actualizarPlanilla = asyncHandler(async (req, res) => {
   res.json({ data: await service.actualizarPlanilla(req.params.id, req.body || {}, req) });
 });
@@ -300,4 +306,5 @@ module.exports = {
   declararPlanillaEnLineaPortal,
   preDeclararPlanillaExcelPortal,
   listarMisDeclaracionesPortal,
+  obtenerPeriodosSugeridosPortal,
 };

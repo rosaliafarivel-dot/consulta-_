@@ -14,6 +14,47 @@ import {
   TipoPlanilla
 } from '../models/cotizaciones.model';
 
+export interface PeriodoSugeridoPortal {
+  gestion: number;
+  mes: number;
+  nombreMes: string;
+  label: string;
+  estadoPeriodo: 'EN_MORA' | 'PENDIENTE' | 'EN_CURSO' | 'BORRADOR' | 'PRESENTADA' | 'OBSERVADA' | 'RECHAZADA' | 'APROBADA' | 'VIGENTE';
+  estadoPlanilla: string | null;
+  estadoMatriz: string | null;
+  fechaLimite: string;
+  diasVencidos: number;
+  codigoTramite: string | null;
+  motivoRechazo: string | null;
+  habilitado: boolean;
+  esSugerido: boolean;
+  motivoBloqueo: string | null;
+}
+
+export interface DiagnosticoPeriodosPortal {
+  empresaId: number;
+  fechaConsulta: string;
+  mesActualCivil: { gestion: number; mes: number; label: string };
+  alDia: boolean;
+  sinPendientes: boolean;
+  tieneRechazos: boolean;
+  enMoraCount: number;
+  pendientesCount: number;
+  rechazadasCount: number;
+  periodoSugerido: {
+    gestion: number;
+    mes: number;
+    estadoPeriodo: string;
+    label: string;
+    fechaLimite?: string;
+    diasVencidos?: number;
+    motivoRechazo?: string | null;
+  } | null;
+  motivoSugerencia: string;
+  mensajeResumen: string;
+  periodos: PeriodoSugeridoPortal[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -276,6 +317,12 @@ export class CotizacionesService {
   listarMisDeclaracionesPortal(empresaId: number): Observable<any[]> {
     return this.http
       .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/mis-declaraciones`)
+      .pipe(map(res => res.data));
+  }
+
+  obtenerPeriodosSugeridosPortal(empresaId: number): Observable<DiagnosticoPeriodosPortal> {
+    return this.http
+      .get<{ data: DiagnosticoPeriodosPortal }>(`${this.base}/portal-empleador/empresas/${empresaId}/periodos-sugeridos`)
       .pipe(map(res => res.data));
   }
 

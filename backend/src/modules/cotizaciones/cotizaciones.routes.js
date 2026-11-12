@@ -146,6 +146,10 @@ portalEmpleador.post(
 );
 portalEmpleador.post('/pre-declarar-excel', procesarSubidaArchivo, controller.preDeclararPlanillaExcelPortal);
 
+// * GET /api/portal-empleador/empresas/:empresaId/periodos-sugeridos (Detector de mora y correlatividad)
+portalEmpleador.get('/empresas/:empresaId/periodos-sugeridos', controller.obtenerPeriodosSugeridosPortal);
+portalEmpleador.get('/periodos-sugeridos', controller.obtenerPeriodosSugeridosPortal);
+
 // * GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);
 

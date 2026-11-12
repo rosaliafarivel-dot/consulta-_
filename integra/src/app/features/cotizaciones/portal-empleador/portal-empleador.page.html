@@ -406,30 +406,94 @@
       </div>
 
       <!-- ============================================================ -->
-      <!-- PASO 1: SELECCIÓN DE PERÍODO Y CARGA DE NÓMINA               -->
+      <!-- PASO 1: SELECCIÓN INTELIGENTE DE PERÍODO Y MORA              -->
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 1">
         <div class="card-title-group">
-          <h2>Período de la planilla</h2>
-          <p>Seleccione el mes y la gestión que desea declarar.</p><details class="portal-disclosure"><summary>Cómo se prepara la nómina</summary><p>Indique el mes de sueldos devengados a declarar. El sistema autorrellena automáticamente la nómina desde el Módulo de Afiliaciones de INTEGRA para evitar cargas manuales en Excel.</p></details>
+          <h2>Período sugerido de declaración</h2>
+          <p>El sistema verifica automáticamente sus períodos en mora, observados y vigentes según correlatividad institucional.</p><details class="portal-disclosure"><summary>Cómo se determina el período y la nómina</summary><p>Por correlatividad, debe regularizarse primero el período observado o vencido más antiguo; una planilla presentada en línea con CUT habilita el mes siguiente, y el sistema autorrellena automáticamente la nómina desde el Módulo de Afiliaciones de INTEGRA.</p></details>
         </div>
 
-        <div class="periodo-selector-grid">
-          <div class="selector-box">
-            <label>Gestión (Año):</label>
-            <select aria-label="Gestión" [(ngModel)]="gestion" (change)="onPeriodoChange()" class="select-field">
-              <option [value]="2025">2025</option>
-              <option [value]="2026">2026</option>
-              <option [value]="2027">2027</option>
-            </select>
+        <div class="loading-inline" role="status" *ngIf="cargandoPeriodos">
+          <ion-spinner name="crescent"></ion-spinner> Verificando historial de aportes y períodos en mora…
+        </div>
+
+        <div
+          class="periodo-diagnostico-panel"
+          *ngIf="diagnosticoPeriodos as diag"
+          [ngClass]="{
+            'is-rechazo': diag.tieneRechazos,
+            'is-mora': !diag.tieneRechazos && !diag.alDia,
+            'is-aldia': diag.alDia && diag.sinPendientes,
+            'is-encurso': diag.alDia && !diag.sinPendientes
+          }"
+          role="status">
+          <div class="diag-header">
+            <ion-icon
+              [name]="diag.tieneRechazos ? 'alert-circle-outline' : (!diag.alDia ? 'warning-outline' : 'checkmark-circle-outline')"
+              aria-hidden="true">
+            </ion-icon>
+            <div>
+              <strong>{{ diag.mensajeResumen }}</strong>
+              <p class="diag-sub" *ngIf="diag.periodoSugerido?.motivoRechazo as motivo">
+                Motivo registrado en Ventanilla: {{ motivo }}
+              </p>
+            </div>
           </div>
 
-          <div class="selector-box">
-            <label>Mes de Planilla:</label>
-            <select aria-label="Mes de planilla" [(ngModel)]="mes" (change)="onPeriodoChange()" class="select-field">
-              <option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</option>
-            </select>
+          <div class="diag-counters" *ngIf="diag.enMoraCount > 0 || diag.rechazadasCount > 0 || diag.pendientesCount > 0">
+            <span class="diag-pill danger" *ngIf="diag.rechazadasCount > 0">{{ diag.rechazadasCount }} observado(s)</span>
+            <span class="diag-pill danger" *ngIf="diag.enMoraCount > 0">{{ diag.enMoraCount }} en mora</span>
+            <span class="diag-pill warn" *ngIf="diag.pendientesCount > 0">{{ diag.pendientesCount }} pendiente(s) / en curso</span>
           </div>
+        </div>
+
+        <div class="periodo-cards-grid" *ngIf="diagnosticoPeriodos && diagnosticoPeriodos.periodos.length > 0" role="group" aria-label="Períodos detectados de la empresa">
+          <button
+            type="button"
+            class="periodo-card"
+            *ngFor="let p of periodosVisiblesSelector"
+            [class.selected]="p.gestion === gestion && p.mes === mes"
+            [class.suggested]="p.esSugerido"
+            [class.locked]="!p.habilitado"
+            [attr.aria-pressed]="p.gestion === gestion && p.mes === mes"
+            [title]="p.motivoBloqueo || p.label"
+            (click)="seleccionarPeriodoGuiado(p)">
+            <div class="periodo-card-top">
+              <strong>{{ p.label }}</strong>
+              <span class="status-badge" [ngClass]="p.estadoPeriodo.toLowerCase()">
+                {{ etiquetaEstadoPeriodo(p.estadoPeriodo) }}
+              </span>
+            </div>
+            <div class="periodo-card-meta">
+              <span *ngIf="p.diasVencidos > 0 && p.estadoPeriodo !== 'APROBADA' && p.estadoPeriodo !== 'VIGENTE'">
+                Vencido hace {{ p.diasVencidos }} día(s) · Límite {{ p.fechaLimite }}
+              </span>
+              <span *ngIf="p.diasVencidos === 0 && (p.estadoPeriodo === 'PENDIENTE' || p.estadoPeriodo === 'EN_CURSO')">
+                Vence {{ p.fechaLimite }}
+              </span>
+              <span *ngIf="p.codigoTramite && (p.estadoPeriodo === 'PRESENTADA' || p.estadoPeriodo === 'APROBADA' || p.estadoPeriodo === 'BORRADOR' || p.estadoPeriodo === 'OBSERVADA' || p.estadoPeriodo === 'RECHAZADA')">
+                {{ p.codigoTramite }}
+              </span>
+            </div>
+            <small class="periodo-card-note" *ngIf="p.esSugerido && p.habilitado">
+              Período sugerido por el sistema
+            </small>
+            <small class="periodo-card-lock" *ngIf="!p.habilitado">
+              <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> {{ p.motivoBloqueo }}
+            </small>
+          </button>
+        </div>
+
+        <div class="periodo-toggle-more" *ngIf="diagnosticoPeriodos && diagnosticoPeriodos.periodos.length > 6">
+          <button type="button" class="btn-link-inline" (click)="mostrarTodosPeriodos = !mostrarTodosPeriodos">
+            {{ mostrarTodosPeriodos ? 'Mostrar menos períodos' : 'Ver todos los períodos (' + diagnosticoPeriodos.periodos.length + ')' }}
+          </button>
+        </div>
+
+        <div class="periodo-fallback-badge" *ngIf="!diagnosticoPeriodos && !cargandoPeriodos">
+          <span>Período activo:</span>
+          <strong>{{ nombreMes(mes) }} {{ gestion }}</strong>
         </div>
 
         <div class="loading-inline" role="status" *ngIf="cargandoAutogeneracion"><ion-spinner name="crescent"></ion-spinner> Recuperando la nómina del período…</div>
@@ -451,8 +515,8 @@
         </div>
 
         <div class="step-actions right">
-          <button type="button" class="btn-primary" (click)="irAPaso(2)">
-            <span>Continuar a nómina</span>
+          <button type="button" class="btn-primary" [disabled]="!esPeriodoActualDeclarable()" (click)="irAPaso(2)">
+            <span>{{ diagnosticoPeriodos?.sinPendientes ? 'Sin períodos pendientes' : 'Continuar a nómina' }}</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
         </div>
@@ -1567,11 +1631,21 @@
                 <td class="text-right">Bs {{ dec.subtotalAporteDiferenciaSmn | number:'1.2-2' }}</td>
                 <td class="text-right"><strong>Bs {{ dec.totalAporteConsolidado | number:'1.2-2' }}</strong></td>
                 <td>
-                  <span class="status-badge" [ngClass]="dec.estado.toLowerCase()">
-                    {{ dec.estado === 'APROBADA' ? 'APROBADA / SELLADA' : 'PRE-LIQUIDADA (PENDIENTE BANCO)' }}
+                  <span class="status-badge" [ngClass]="(dec.estado || '').toLowerCase()">
+                    {{ etiquetaEstadoPeriodo(dec.estado) }}
                   </span>
+                  <small class="rechazo-nota" *ngIf="dec.motivoRechazo">{{ dec.motivoRechazo }}</small>
                 </td>
                 <td class="text-center">
+                  <button
+                    *ngIf="dec.editableEnPortal"
+                    type="button"
+                    class="btn-table-action"
+                    (click)="corregirDeclaracionDesdeHistorial(dec)"
+                    title="Corregir y re-enviar declaración"
+                    aria-label="Corregir y re-enviar declaración">
+                    <ion-icon name="create-outline"></ion-icon>
+                  </button>
                   <button type="button" class="btn-table-action" (click)="descargarPdf()" title="Reimprimir Comprobante" aria-label="Reimprimir comprobante">
                     <ion-icon name="print-outline"></ion-icon>
                   </button>
