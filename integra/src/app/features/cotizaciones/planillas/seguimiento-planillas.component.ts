@@ -1,72 +1,42 @@
-import { Component, EventEmitter, HostListener, inject, OnDestroy, OnInit, Output } from '@angular/core';
-import { Subscription } from 'rxjs';
-import { RegistroSeguimiento, RespuestaSeguimiento, SeguimientoPlanillasService } from './seguimiento-planillas.service';
+import { Component, EventEmitter, inject, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
+import { Subject, Subscription } from 'rxjs';
+import { debounceTime, takeUntil } from 'rxjs/operators';
+import { GestionPlanillasService } from './gestion-planillas.service';
+import { ConsultaGestion, DeclaracionGestion, EmpresaGestion, FiltrosGestion } from './gestion-planillas.model';
 
-@Component({
-  standalone: false,
-  selector: 'app-seguimiento-planillas',
-  templateUrl: './seguimiento-planillas.component.html',
-  styleUrls: ['./seguimiento-planillas.component.scss'],
-})
-export class SeguimientoPlanillasComponent implements OnInit, OnDestroy {
-  @Output() detalle = new EventEmitter<RegistroSeguimiento>();
-  consulta = '';
-  categoria = 'PENDIENTE';
-  orden = 'asc';
+@Component({ standalone: false, selector: 'app-seguimiento-planillas', templateUrl: './seguimiento-planillas.component.html', styleUrls: ['./seguimiento-planillas.component.scss'] })
+export class SeguimientoPlanillasComponent implements OnInit, OnChanges, OnDestroy {
+  @Input() historial = false;
+  @Input() empresa: EmpresaGestion | null = null;
+  @Input() actualizacion = 0;
+  @Output() abrir = new EventEmitter<string>();
+  private readonly api = inject(GestionPlanillasService);
+  private readonly destruir = new Subject<void>();
+  private readonly busquedas = new Subject<void>();
+  private peticion?: Subscription;
+  private iniciado = false;
+  datos: ConsultaGestion | null = null;
   cargando = false;
   error = '';
-  datos: RespuestaSeguimiento | null = null;
-  seleccionado: RegistroSeguimiento | null = null;
-  private peticion?: Subscription;
-  private temporizador?: ReturnType<typeof setInterval>;
-  readonly categorias = [
-    { clave: 'PENDIENTE', nombre: 'Pendientes' },
-    { clave: 'POR_PAGAR', nombre: 'Por pagar' },
-    { clave: 'AL_DIA', nombre: 'Al día' },
-    { clave: 'FUERA_PLAZO', nombre: 'Fuera de plazo' },
-  ] as const;
-
-  private servicio = inject(SeguimientoPlanillasService);
-  ngOnInit(): void {
-    this.cargar();
-    this.temporizador = setInterval(() => {
-      if (!document.hidden && !this.cargando) this.cargar(this.datos?.pagina || 1);
-    }, 60000);
-  }
-  ngOnDestroy(): void {
+  filtros: FiltrosGestion = { q: '', categoria: 'todos', fechas: 'todas', desde: '', hasta: '', periodo: '', pagina: 1, orden: 'desc', estado: '' };
+  ngOnInit() { this.iniciado = true; this.busquedas.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargar()); this.cargar(); }
+  ngOnChanges(cambios: SimpleChanges) { if (!this.iniciado) return; if (cambios['empresa']) { this.limpiar(); return; } this.cargar(); }
+  ngOnDestroy() { this.peticion?.unsubscribe(); this.destruir.next(); this.destruir.complete(); }
+  buscar() { this.filtros.pagina = 1; this.peticion?.unsubscribe(); this.busquedas.next(); }
+  cambiar() { this.filtros.pagina = 1; this.cargar(); }
+  categoria(valor: string) { this.filtros.categoria = valor; this.cambiar(); }
+  limpiar() { this.filtros = { q: '', categoria: 'todos', fechas: 'todas', desde: '', hasta: '', periodo: '', pagina: 1, orden: 'desc', estado: '' }; this.cargar(); }
+  pagina(salto: number) { this.filtros.pagina += salto; this.cargar(); }
+  cargar() {
     this.peticion?.unsubscribe();
-    clearInterval(this.temporizador);
+    if (this.historial && !this.empresa) { this.datos = null; return; }
+    this.error = ''; this.cargando = true;
+    const filtros = { ...this.filtros, empresaId: this.historial ? this.empresa?.id : undefined };
+    if (filtros.fechas !== 'rango') { filtros.desde = ''; filtros.hasta = ''; }
+    this.peticion = this.api.listar(filtros).subscribe({ next: datos => { this.datos = datos; this.filtros.pagina = datos.pagina; this.cargando = false; },
+      error: e => { this.datos = null; this.cargando = false; this.error = e.error?.error?.message || 'No se pudo consultar el servidor. Reintente la consulta.'; } });
   }
-  @HostListener('document:visibilitychange')
-  actualizarAlVolver(): void {
-    if (!document.hidden) this.cargar(this.datos?.pagina || 1);
-  }
-  cargar(pagina = 1): void {
-    this.peticion?.unsubscribe();
-    this.cargando = true;
-    this.error = '';
-    this.seleccionado = null;
-    this.peticion = this.servicio.consultar(this.consulta.trim(), this.categoria, this.orden, pagina).subscribe({
-      next: datos => { this.datos = datos; this.cargando = false; },
-      error: () => {
-        this.datos = null;
-        this.cargando = false;
-        this.error = 'No se pudo consultar el seguimiento de planillas. Reintente la conexión con el servidor.';
-      },
-    });
-  }
-  cambiarCategoria(categoria: string): void {
-    this.categoria = categoria;
-    this.orden = 'asc';
-    this.cargar();
-  }
-  buscarEnTodas(): void { this.categoria = 'TODAS'; this.cargar(); }
-  limpiar(): void { this.consulta = ''; this.categoria = 'PENDIENTE'; this.orden = 'asc'; this.cargar(); }
-  nombreCategoria(clave: string): string {
-    return this.categorias.find(c => c.clave === clave)?.nombre || 'Sin clasificación';
-  }
-  fecha(valor: string | null): string {
-    return valor ? valor.split('-').reverse().join('/') : 'No registrada';
-  }
-  identificar(_indice: number, fila: RegistroSeguimiento): string { return fila.clave; }
+  bs(valor: string) { return `Bs ${Number(valor).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+  estado(d: DeclaracionGestion) { return d.estado === 'PENDIENTE' ? 'Pendiente de aprobación' : d.estado === 'APROBADA' ? 'Aprobado' : d.estado === 'RECHAZADA' ? 'Rechazado' : d.estado === 'BORRADOR' ? 'En preparación' : 'Presentada · Registro de origen'; }
+  identidad(_i: number, d: DeclaracionGestion) { return d.id; }
 }

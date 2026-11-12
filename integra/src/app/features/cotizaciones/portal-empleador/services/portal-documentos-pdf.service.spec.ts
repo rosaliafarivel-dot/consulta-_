@@ -8,7 +8,7 @@ describe('PortalDocumentosPdfService', () => {
   let service: PortalDocumentosPdfService;
 
   const baseDatos = (enMora: boolean, conBajoSmn = true): DatosDocumentosPortalPdf => ({
-    codigoTramiteCut: 'CUT-2026-08-1234',
+    codigoTramiteCut: 'NTC-LP-26-000001',
     gestion: 2026,
     mes: 8,
     nombreMes: 'Agosto',
@@ -139,15 +139,15 @@ describe('PortalDocumentosPdfService', () => {
     datos.trabajadores = muchos;
 
     const planilla = await service.construirPlanillaSueldosDoc(datos);
-    expect(planilla.nombreArchivo).toBe('Planilla_Sueldos_CUT-2026-08-1234_2026-08.pdf');
+    expect(planilla.nombreArchivo).toBe('Planilla_Sueldos_NTC-LP-26-000001_2026-08.pdf');
     expect(planilla.doc.getNumberOfPages()).toBeGreaterThan(1);
 
     const liquidacion = await service.construirLiquidacionMoraDoc(datos);
-    expect(liquidacion.nombreArchivo).toBe('Liquidacion_Fuera_Plazo_CUT-2026-08-1234_2026-08.pdf');
+    expect(liquidacion.nombreArchivo).toBe('Liquidacion_Fuera_Plazo_NTC-LP-26-000001_2026-08.pdf');
     expect(liquidacion.doc.getNumberOfPages()).toBe(1);
 
     const cot01 = await service.construirCot01Doc(datos);
-    expect(cot01.nombreArchivo).toBe('FORM_COT01_CUT-2026-08-1234_2026-08.pdf');
+    expect(cot01.nombreArchivo).toBe('FORM_COT01_NTC-LP-26-000001_2026-08.pdf');
     expect(cot01.doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
   });
 });

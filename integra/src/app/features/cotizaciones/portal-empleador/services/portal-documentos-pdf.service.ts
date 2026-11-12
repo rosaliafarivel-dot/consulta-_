@@ -696,7 +696,7 @@ export class PortalDocumentosPdfService {
 
     doc.setFontSize(7.8);
     doc.setTextColor(15, 23, 42);
-    doc.text(`CUT: ${cfg.codigoCut}`, cajaX + cajaDerAncho / 2, 21.8, { align: 'center' });
+    doc.text(`NTC: ${cfg.codigoCut}`, cajaX + cajaDerAncho / 2, 21.8, { align: 'center' });
 
     if (cfg.estadoExtra) {
       doc.setFontSize(7);
@@ -913,7 +913,7 @@ export class PortalDocumentosPdfService {
       doc.setFontSize(6.8);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        `Portal del Empleador CSCyRA · Presentar en Edificio Gaby, Av. 6 de Agosto · CUT: ${codigoCut}`,
+        `Portal del Empleador CSCyRA · Presentar en Edificio Gaby, Av. 6 de Agosto · NTC: ${codigoCut}`,
         14,
         alto - 7
       );

@@ -1,421 +1,52 @@
-<ion-content class="ion-padding page-container">
-
-  <!-- ============================================================== -->
-  <!-- CABECERA INSTITUCIONAL INTEGRA - COTIZACIONES                 -->
-  <!-- ============================================================== -->
-  <div class="page-header">
-    <div class="page-header-left">
-      <div class="header-badge">UNIDAD DE COTIZACIONES — CAJA DE SALUD DE CAMINOS Y R.A.</div>
-      <h1 class="page-titulo">Gestión y seguimiento de planillas</h1>
-      <p class="page-subtitulo">
-        Consulta, clasificación y seguimiento de las planillas empresariales según su estado de cumplimiento y fecha de vencimiento.
-      </p>
-    </div>
-
-  </div>
-
-  <!-- SEGMENTO DE NAVEGACIÓN ESPECIALIZADA EN 3 VISTAS -->
-  <div class="nav-segment-bar">
-    <button type="button" class="nav-tab-btn" [class.active]="vistaActiva === 'seguimiento'" (click)="cambiarVista('seguimiento')">
-      <ion-icon name="list-outline"></ion-icon><span>Seguimiento de planillas</span>
-    </button>
-    <button
-      type="button"
-      class="nav-tab-btn"
-      [class.active]="vistaActiva === 'ventanilla'"
-      (click)="cambiarVista('ventanilla')">
-      <ion-icon name="barcode-outline"></ion-icon>
-      <span>Ventanilla CUT</span>
-    </button>
-    <button
-      type="button"
-      class="nav-tab-btn"
-      [class.active]="vistaActiva === 'historial'"
-      (click)="cambiarVista('historial')">
-      <ion-icon name="folder-open-outline"></ion-icon>
-      <span>Historial por empresa</span>
-    </button>
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- VISTA 1: BANDEJA DE VENTANILLA Y RECEPCIÓN CUT                 -->
-  <!-- ============================================================== -->
-  <app-seguimiento-planillas *ngIf="vistaActiva === 'seguimiento'" (detalle)="abrirDetalleSeguimiento($event)"></app-seguimiento-planillas>
-
-  <div class="ventanilla-container" *ngIf="vistaActiva === 'ventanilla'">
-
-    <!-- BARRA DE BÚSQUEDA RÁPIDA POR CÓDIGO CUT -->
-    <div class="search-cut-card">
-      <div class="sc-header">
-        <ion-icon name="search-circle-outline"></ion-icon>
-        <div>
-          <h3>Búsqueda Rápida de Trámite Patronal</h3>
-          <p>Ingrese o escanee el Código Único de Trámite (CUT), Número Patronal CSC o NIT del empleador.</p>
-        </div>
-      </div>
-
-      <div class="sc-input-row">
-        <div class="input-wrapper">
-          <ion-icon name="qr-code-outline"></ion-icon>
-          <input
-            type="text"
-            [(ngModel)]="busquedaCutInput"
-            (keyup.enter)="buscarPorCut()"
-            placeholder="Ej: CUT-2026-05-4921 o 730-01-0046 o 1023456789"
-            class="cut-input" />
-        </div>
-        <button
-          type="button"
-          class="btn-buscar-cut"
-          [disabled]="cargandoBusquedaCut"
-          (click)="buscarPorCut()">
-          <ion-spinner *ngIf="cargandoBusquedaCut" name="crescent"></ion-spinner>
-          <span *ngIf="!cargandoBusquedaCut">
-            <ion-icon name="search-outline"></ion-icon>
-            Buscar Trámite
-          </span>
-        </button>
-        <button
-          type="button"
-          class="btn-limpiar"
-          *ngIf="tramiteCutEncontrado"
-          (click)="limpiarBusqueda()">
-          Nueva Búsqueda
-        </button>
-      </div>
-
-      <div class="error-banner" *ngIf="errorBusquedaCut">
-        <ion-icon name="alert-circle-outline"></ion-icon>
-        <span>{{ errorBusquedaCut }}</span>
-      </div>
-    </div>
-
-    <!-- FICHA DE COTEJO DE DEPÓSITO Y APROBACIÓN (SI SE ENCONTRÓ TRÁMITE) -->
-    <div class="tramite-review-grid" *ngIf="tramiteCutEncontrado">
-
-      <!-- COLUMNA IZQUIERDA: RESUMEN DE LA PLANILLA ENVIADA -->
-      <div class="card-tramite-left">
-        <div class="ctl-header">
-          <span class="status-pill" [ngClass]="tramiteCutEncontrado.pls_estado.toLowerCase()">
-            {{ tramiteCutEncontrado.pls_estado === 'APROBADA' ? 'PLANILLA APROBADA / SELLADA' : 'PRE-LIQUIDADA (PENDIENTE DE DEPÓSITO)' }}
-          </span>
-          <span class="cut-chip">CUT: {{ tramiteCutEncontrado.codigoTramite || busquedaCutInput }}</span>
-        </div>
-
-        <div class="meta-section">
-          <h2 class="emp-razon">{{ tramiteCutEncontrado.empresa?.razonSocial || 'Empresa Empleadora' }}</h2>
-          <div class="emp-pills">
-            <span>N° Patronal: <strong>{{ tramiteCutEncontrado.empresa?.numeroPatronal || '730-01-0046' }}</strong></span>
-            <span>NIT: <strong>{{ tramiteCutEncontrado.empresa?.nit || '1023456789' }}</strong></span>
-            <span>Período: <strong>{{ nombreMes(tramiteCutEncontrado.pls_periodo_mes) }} / {{ tramiteCutEncontrado.pls_periodo_gestion }}</strong></span>
-          </div>
-        </div>
-
-        <!-- DESGLOSE DE LIQUIDACIÓN DETERMINADA POR EL SISTEMA (FORM. COT. 01) -->
-        <div class="desglose-box">
-          <h4>FORM. COT. 01 — Liquidación Oficial Determinada por el Sistema</h4>
-          <div class="desglose-row">
-            <span>Total Ganado de la Nómina ({{ tramiteCutEncontrado.pls_numero_empleados }} dependientes):</span>
-            <strong>Bs {{ (tramiteCutEncontrado.pls_total_ganado_planilla || 0) | number:'1.2-2' }}</strong>
-          </div>
-          <div class="desglose-row">
-            <span>Aporte Patronal General (10%):</span>
-            <strong>Bs {{ (tramiteCutEncontrado.pls_subtotal_aporte_general || tramiteCutEncontrado.pls_total_aporte) | number:'1.2-2' }}</strong>
-          </div>
-          <div class="desglose-row warning" *ngIf="tramiteCutEncontrado.pls_subtotal_aporte_diferencia_smn > 0">
-            <span>Nivelación SMN ({{ tramiteCutEncontrado.pls_empleados_menores_smn || 1 }} emp. &lt; Bs 3.300 — R.A. ASUSS 035/2026):</span>
-            <strong>+ Bs {{ tramiteCutEncontrado.pls_subtotal_aporte_diferencia_smn | number:'1.2-2' }}</strong>
-          </div>
-          <div class="desglose-row total">
-            <span>TOTAL EXIGIBLE A DEPOSITAR (CSC):</span>
-            <span class="monto-exigible">Bs {{ (tramiteCutEncontrado.pls_total_aporte_consolidado || tramiteCutEncontrado.pls_total_aporte) | number:'1.2-2' }}</span>
-          </div>
-        </div>
-
-        <div class="ctl-actions">
-          <button type="button" class="btn-inspect-nomina" (click)="verDetallePlanilla(tramiteCutEncontrado)">
-            <ion-icon name="list-outline"></ion-icon>
-            <span>Ver Nómina Completa de Trabajadores</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- COLUMNA DERECHA: FORMULARIO DE COTEJO DE DEPÓSITO BANCARIO -->
-      <div class="card-tramite-right">
-        <div class="ctr-header">
-          <ion-icon name="cash-outline"></ion-icon>
-          <h3>Cotejo del Comprobante Bancario Físico</h3>
-        </div>
-
-        <div class="ctr-form" *ngIf="tramiteCutEncontrado.pls_estado !== 'APROBADA'">
-          <div class="form-field">
-            <label>Entidad Bancaria Receptora:</label>
-            <select [(ngModel)]="depositoForm.banco" class="form-input">
-              <option *ngFor="let b of bancosDisponibles" [value]="b">{{ b }}</option>
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label>N° de Comprobante / Transacción de Depósito:</label>
-            <input
-              type="text"
-              [(ngModel)]="depositoForm.nroComprobante"
-              placeholder="Ej. DEP-9482104"
-              class="form-input" />
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-field">
-              <label>Fecha de Pago:</label>
-              <input
-                type="date"
-                [(ngModel)]="depositoForm.fechaDeposito"
-                class="form-input" />
-            </div>
-
-            <div class="form-field">
-              <label>Monto Físico Depositado (Bs):</label>
-              <input
-                type="number"
-                [(ngModel)]="depositoForm.montoDepositado"
-                class="form-input text-right highlight-monto"
-                step="0.10" />
-            </div>
-          </div>
-
-          <!-- EVALUACIÓN EN TIEMPO REAL DE DIFERENCIA BANCARIA -->
-          <div class="evaluacion-deposito-box">
-            <div class="edb-exacto" *ngIf="diferenciaMontoDeposito === 0">
-              <ion-icon name="checkmark-circle"></ion-icon>
-              <span>El depósito bancario coincide exactamente con la liquidación oficial. Listo para sellado oficial.</span>
-            </div>
-
-            <div class="edb-menor" *ngIf="diferenciaMontoDeposito > 0">
-              <ion-icon name="alert-circle"></ion-icon>
-              <div>
-                <strong>Diferencia detectada: Faltan Bs {{ diferenciaMontoDeposito | number:'1.2-2' }}.</strong>
-                <p>Conforme a la regla institucional acordada, se aprobará el pago parcial recibido y el sistema emitirá automáticamente una <strong>Boleta Complementaria</strong> por el saldo restante para no perjudicar al empleador ni trabar la recepción.</p>
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera"><div><p class="eyebrow">COTIZACIONES / CONTROL DOCUMENTAL</p><h1>Gestión de Planillas</h1><p>Recepción, revisión y seguimiento de declaraciones patronales.</p></div><button type="button" *ngIf="puedeRevisar" [disabled]="sincronizando || guardando" (click)="sincronizar()">{{ sincronizando ? 'Actualizando…' : 'Actualizar recibidas' }}</button></header>
+    <p class="sincronizacion" role="status">{{ conectado ? '● Actualización automática conectada' : 'Reconectando · Consulta automática de respaldo activa' }}</p><p class="advertencia" *ngIf="actualizacionPendiente">Hay cambios confirmados en el servidor. Termine o guarde su revisión y actualice el expediente.</p>
+    <nav class="pestanas" aria-label="Gestión de Planillas"><button type="button" [attr.aria-current]="vista === 'seguimiento' ? 'page' : null" (click)="cambiarVista('seguimiento')">Seguimiento de Planillas</button><button type="button" [attr.aria-current]="vista === 'revision' ? 'page' : null" (click)="cambiarVista('revision')">Búsqueda General de Declaratoria</button><button type="button" [attr.aria-current]="vista === 'historial' ? 'page' : null" (click)="cambiarVista('historial')">Historial de Empresa</button></nav>
+    <div class="mensaje exito" role="status" *ngIf="mensaje">{{ mensaje }}</div><div class="mensaje error" role="alert" *ngIf="error && !confirmacion">{{ error }} <button type="button" *ngIf="declaracion" [disabled]="guardando" (click)="cargar(declaracion.id)">Actualizar expediente</button></div>
+    <section [hidden]="vista !== 'seguimiento'"><h2>Seguimiento de Planillas</h2><app-seguimiento-planillas [actualizacion]="actualizacion" (abrir)="abrir($event, 'seguimiento')"></app-seguimiento-planillas></section>
+    <section [hidden]="vista !== 'revision'">
+      <h2>Búsqueda General de Declaratoria</h2>
+      <form class="buscar-codigo" (ngSubmit)="cargar()"><label>Código COT-01 exacto<input name="codigo" type="search" [(ngModel)]="codigo" placeholder="Ingrese el código completo de la declaración" [disabled]="guardando" maxlength="120"></label><button type="submit" class="primario" [disabled]="cargando || guardando || !codigo.trim()">Buscar declaración</button></form>
+      <p class="ayuda">Consulta por código de declaración, incluidos los códigos CUT conservados en registros anteriores.</p>
+      <p class="mensaje" role="status" *ngIf="cargando">Cargando expediente y documentación…</p>
+      <p class="vacio" *ngIf="!declaracion && !cargando">Introduzca un código COT-01 o abra una declaración desde Seguimiento o Historial.</p>
+      <ng-container *ngIf="declaracion as d">
+        <div class="acciones"><button type="button" (click)="cambiarVista(origen)">Volver a {{ origen === 'seguimiento' ? 'Seguimiento' : 'Historial' }}</button><button type="button" [disabled]="guardando" (click)="cargar(d.id)">Actualizar expediente</button></div>
+        <article class="panel identidad"><div class="titulo-expediente"><div><p class="eyebrow">{{ d.codigo || 'C?digo no disponible' }}</p><h2>{{ d.datos.razonSocial }}</h2></div><span class="etiqueta" [class.aprobado]="d.estado === 'APROBADA'" [class.rechazado]="d.estado === 'RECHAZADA'" [class.pendiente]="d.estado === 'PENDIENTE'">{{ d.estado === 'PENDIENTE' ? 'Pendiente de aprobación' : d.estado === 'APROBADA' ? 'Aprobado · Solo consulta' : d.estado === 'RECHAZADA' ? 'Rechazado · Solo consulta' : d.estado === 'BORRADOR' ? 'En preparación · Solo consulta' : 'Registro de origen · Solo consulta' }}</span></div>
+          <dl class="datos"><div><dt>Código patronal</dt><dd>{{ d.datos.codigoPatronal || 'No registrado' }}</dd></div><div><dt>Periodo declarado</dt><dd>{{ d.periodo }}</dd></div><div><dt>Dependientes</dt><dd>{{ d.datos.dependientes }}</dd></div><div><dt>Creación</dt><dd>{{ d.datos.creadoEn ? (d.datos.creadoEn | date:'dd/MM/yyyy HH:mm':'-0400') : 'No registrada' }}</dd></div><div><dt>Recepción (Bolivia)</dt><dd>{{ d.recibidoEn | date:'dd/MM/yyyy':'-0400' }} {{ d.datos.horaRecepcionDisponible ? (d.recibidoEn | date:'HH:mm':'-0400') : '· Hora no registrada' }}</dd></div><div><dt>Presentación digital (Bolivia)</dt><dd>{{ d.datos.presentadoEn ? (d.datos.presentadoEn | date:'dd/MM/yyyy':'-0400') : (d.diaPresentacion | date:'dd/MM/yyyy':'UTC') }} {{ d.datos.horaPresentacionDisponible ? (d.datos.presentadoEn | date:'HH:mm':'-0400') : '· Hora no registrada' }}</dd></div><div><dt>Fecha límite de cumplimiento</dt><dd>{{ d.fechaLimite | date:'dd/MM/yyyy':'UTC' }}</dd></div></dl>
+          <p class="advertencia" *ngIf="d.datos.advertencia">{{ d.datos.advertencia }}</p><p class="ayuda" *ngIf="d.datos.codigoAsignadoInternamente">Código COT-01 asignado internamente al registro legado; el origen no contenía un código de declaración.</p>
+          <div class="plazos" *ngIf="d.estado !== 'BORRADOR'"><span [class.mora]="d.situacion.presentacionTardia">{{ d.situacion.presentacionTardia ? 'Presentación fuera del plazo' : 'Presentación dentro del plazo' }}</span><span [class.mora]="d.situacion.pagoTardio">{{ d.situacion.pago }}</span></div>
+          <dl class="economia"><div><dt>Aporte patronal registrado</dt><dd>{{ bs(d.datos.aporte) }}</dd></div><div><dt>Complementarios</dt><dd>{{ bs(d.datos.complementarios) }}</dd></div><div><dt>Recargos / actualización</dt><dd>{{ bs(d.datos.recargos) }}</dd></div><div class="total"><dt>Total declarado</dt><dd>{{ bs(d.total) }}</dd></div><div><dt>Total calculado en origen</dt><dd>{{ bs(d.datos.totalCalculado) }}</dd></div></dl>
+          <details *ngIf="d.datos.liquidacion as l"><summary>Liquidación y UFV registradas</summary><p>UFV vencimiento: {{ l.ufvVencimiento }} · UFV liquidación: {{ l.ufvLiquidacion }}</p><p>Intereses: {{ bs(l.interesesMora) }} · Multa: {{ bs(l.multaSobreIntereses) }} · Total: {{ bs(l.totalLiquidado) }}</p></details>
+          <details *ngIf="d.datos.detalles?.length"><summary>Consultar nómina registrada ({{ d.datos.detalles?.length }} filas)</summary><div class="tabla-scroll"><table><thead><tr><th>CI</th><th>Trabajador / Cargo</th><th>Haber básico</th><th>Total ganado</th><th>Aporte</th></tr></thead><tbody><tr *ngFor="let t of d.datos.detalles"><td>{{ t.ciTrabajador || 'No registrado' }}</td><td>{{ t.nombreTrabajador }}<small>{{ t.cargo }}</small></td><td>{{ bs(t.haberBasico) }}</td><td>{{ bs(t.totalGanado) }}</td><td>{{ bs(t.montoAporte) }}</td></tr></tbody></table></div></details>
+        </article>
+        <article class="panel" *ngIf="d.requisitos.length"><h2>Verificación de documentación presentada</h2><p class="ayuda">Verifique cada requisito manualmente. Una copia digital no confirma el pago en el banco ni reemplaza la presentación presencial.</p><p class="advertencia" *ngIf="!d.permisos.revisar">Su usuario tiene acceso de consulta. No está autorizado para verificar, aprobar o rechazar.</p>
+          <div class="documento" [class.verificado]="r.verificado" [class.observado]="r.verificacion?.inconsistencia || r.verificacion?.faltante" *ngFor="let r of d.requisitos; let i = index">
+            <div class="documento-titulo"><span class="numero">{{ i + 1 }}</span><div><h3>{{ r.nombre }}</h3><p>{{ r.origen === 'DIGITAL' ? 'Documentación digital' : 'Presentación presencial obligatoria' }}</p></div><span class="disponibilidad">{{ estadoRequisito(r) }}</span></div>
+            <p class="ayuda" *ngIf="!r.aplica">No aplica — Declaración dentro del plazo.</p>
+            <ng-container *ngIf="r.aplica">
+              <div class="archivos"><button type="button" *ngIf="r.fuenteDisponible" (click)="fuenteAbierta = fuenteAbierta === r.tipo ? null : r.tipo">Consultar datos declarados · {{ r.nombre }}</button><button type="button" *ngFor="let a of r.archivos" (click)="abrirArchivo(a)">{{ a.nombre }} <small>{{ a.origen === 'PORTAL' ? 'Recibido del portal' : 'Copia interna' }} · Abrir archivo</small></button><p class="ayuda" *ngIf="!r.archivos.length">{{ r.origen === 'DIGITAL' ? 'No hay un archivo asociado. Puede verificar el documento presentado físicamente.' : 'Este documento se corrobora presencialmente; no se presume enviado por el portal.' }}</p></div>
+              <div class="fuente-digital" *ngIf="fuenteAbierta === r.tipo && d.datos.portal"><h3>Consulta de datos confirmados en el Portal</h3><p>{{ d.codigo }} · {{ d.datos.razonSocial }} · Periodo {{ d.periodo }}</p><p>Aporte: {{ bs(d.datos.aporte) }} · Total declarado: {{ bs(d.total) }}</p><ng-container *ngIf="r.tipo === 'PLANILLAS'"><p *ngFor="let t of d.datos.detalles">{{ t.ciTrabajador }} · {{ t.nombreTrabajador }} · Total ganado: {{ bs(t.totalGanado) }} · Aporte: {{ bs(t.montoAporte) }}</p></ng-container><ng-container *ngIf="r.tipo === 'LIQUIDACION'"><p>UFV obligación: {{ d.datos.portal.liquidacion.ufvObligacion?.valor ?? 'No disponible' }} · UFV pago: {{ d.datos.portal.liquidacion.ufvPago?.valor ?? 'No disponible' }}</p><p>Recargos registrados: {{ bs(d.datos.recargos) }}</p></ng-container><p class="ayuda">Consulta del registro digital original. No es un recibo ni una acreditación de pago.</p></div>
+              <fieldset *ngIf="r.tipo === 'PAGO'" [disabled]="!editable"><legend>Datos del comprobante corroborado presencialmente</legend><div class="form-grid"><label>Banco<input [(ngModel)]="pago.banco" maxlength="120"></label><label>Número de comprobante<input [(ngModel)]="pago.comprobante" maxlength="120"></label><label>Fecha de pago bancario<input type="date" [(ngModel)]="pago.fechaPago"></label><label>Fecha de presentación presencial<input type="date" [(ngModel)]="pago.fechaPresencial"></label><label>Importe del comprobante (Bs)<input type="text" inputmode="decimal" [(ngModel)]="pago.monto" placeholder="0.00"></label></div><p class="ayuda">Se guardan al verificar este requisito. No equivalen a una confirmación directa del banco.</p></fieldset>
+              <div class="verificacion"><label class="check"><input type="checkbox" [checked]="r.verificado" [disabled]="!editable || !!inconsistencias[r.tipo] || !!faltantes[r.tipo]" (change)="cambiarCheck(r, $event)">{{ r.tipo === 'PAGO' ? 'Comprobante de pago presentado y verificado presencialmente' : r.origen === 'PRESENCIAL' ? 'Documento presentado y verificado presencialmente' : 'He revisado este documento digital o presencialmente' }}</label>
+                <label>Observaciones<textarea rows="2" maxlength="2000" [(ngModel)]="observaciones[r.tipo]" [disabled]="!editable" placeholder="Incidencias o aclaraciones del requisito"></textarea></label><label class="check"><input type="checkbox" [(ngModel)]="inconsistencias[r.tipo]" [disabled]="!editable">Inconsistencia obligatoria sin resolver</label><label class="check"><input type="checkbox" [(ngModel)]="faltantes[r.tipo]" [disabled]="!editable">Documento no presentado</label><button type="button" *ngIf="editable" (click)="verificar(r, inconsistencias[r.tipo] || faltantes[r.tipo] ? false : r.verificado)">Guardar observación y revisión</button>
+                <small *ngIf="r.verificacion">Último registro: {{ r.verificacion.funcionario }} · {{ r.verificacion.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }} · {{ r.verificacion.verificado ? 'Verificado' : 'Pendiente' }}</small>
               </div>
-            </div>
-
-            <div class="edb-mayor" *ngIf="diferenciaMontoDeposito < 0">
-              <ion-icon name="information-circle"></ion-icon>
-              <span>El depósito supera el importe exigible por Bs {{ (-diferenciaMontoDeposito) | number:'1.2-2' }} (saldo a favor del empleador).</span>
-            </div>
+            </ng-container>
           </div>
-
-          <div class="form-field">
-            <label>Observaciones de Recepción en Ventanilla (Opcional):</label>
-            <textarea
-              [(ngModel)]="depositoForm.observaciones"
-              rows="2"
-              placeholder="Ej. Se verificó boleta bancaria original sellada. Sin observaciones."
-              class="form-input"></textarea>
-          </div>
-
-          <button
-            type="button"
-            class="btn-aprobar-sellar"
-            [class.complementaria]="diferenciaMontoDeposito > 0"
-            [disabled]="aprobandoVentanilla"
-            (click)="confirmarAprobacionVentanilla()">
-            <ion-spinner *ngIf="aprobandoVentanilla" name="crescent"></ion-spinner>
-            <span *ngIf="!aprobandoVentanilla">
-              <ion-icon name="checkmark-done-circle-outline"></ion-icon>
-              {{ diferenciaMontoDeposito > 0 ? 'Aprobar Pago Base y Emitir Boleta Complementaria' : 'Aprobar, Sellar y Emitir Recibo Oficial' }}
-            </span>
-          </button>
-        </div>
-
-        <!-- SELLO DIGITAL SI YA ESTÁ APROBADA -->
-        <div class="sello-digital-box" *ngIf="tramiteCutEncontrado.pls_estado === 'APROBADA'">
-          <div class="sello-circle">
-            <ion-icon name="ribbon-outline"></ion-icon>
-            <span>SELLADO OFICIAL</span>
-          </div>
-          <div class="sello-info">
-            <h4>Planilla Salarial Verificada y Aprobada Oficialmente</h4>
-            <p>La cotización patronal se encuentra registrada y conciliada en el sistema. Los trabajadores de esta empresa cuentan con vigencia de derechos activa.</p>
-            <div class="sello-meta">
-              <span>Recibo Oficial: <strong>REC-{{ tramiteCutEncontrado.pls_id }}-2026</strong></span>
-              <span>Estado de Matriz: <strong>AL DÍA (VIGENTE)</strong></span>
-            </div>
-            <button type="button" class="btn-print-recibo" (click)="imprimirComprobante()">
-              <ion-icon name="print-outline"></ion-icon>
-              <span>Imprimir Recibo Oficial Sellado</span>
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-    </div>
-
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- VISTA 2: HISTORIAL DE PLANILLAS POR EMPRESA                    -->
-  <!-- ============================================================== -->
-  <div class="historial-container" *ngIf="vistaActiva === 'historial'">
-
-    <!-- SELECTOR DE EMPRESA -->
-    <div class="empresa-bar">
-      <div class="eb-left">
-        <ion-icon name="business-outline"></ion-icon>
-        <div>
-          <span class="eb-label">Empresa Patronal Seleccionada:</span>
-          <h3 class="eb-name">{{ empresaSeleccionada?.mpr_razon_social || 'Seleccione una empresa' }}</h3>
-          <span class="eb-meta" *ngIf="empresaSeleccionada">NIT: {{ empresaSeleccionada.mpr_nit }} | Sector: {{ empresaSeleccionada.mpr_sector }}</span>
-        </div>
-      </div>
-      <div class="eb-right">
-        <select
-          [ngModel]="empresaSeleccionada?.mpr_id"
-          (ngModelChange)="seleccionarEmpresaPorId($event)"
-          class="select-empresa">
-          <option *ngFor="let emp of empresas" [value]="emp.mpr_id">
-            {{ emp.mpr_razon_social }}
-          </option>
-        </select>
-      </div>
-    </div>
-
-    <!-- TABLA DE HISTORIAL DE PLANILLAS -->
-    <div class="table-card">
-      <div class="tc-header">
-        <div>
-          <h3>Historial de Planillas Salariales Registradas</h3>
-          <p>Nóminas presentadas por la empresa ante la CSC</p>
-        </div>
-        <div class="tc-filters">
-          <label>Filtrar por estado:</label>
-          <select [(ngModel)]="filtroEstado" class="select-small">
-            <option value="TODAS">Todas</option>
-            <option value="APROBADA">Aprobadas</option>
-            <option value="BORRADOR">Borrador / Pre-liquidadas</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="table-responsive">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ID / CUT</th>
-              <th>Período</th>
-              <th>Dependientes</th>
-              <th>Total Ganado</th>
-              <th>Aporte General (10%)</th>
-              <th>Nivelación SMN</th>
-              <th>Total Aporte Exigible</th>
-              <th>Estado</th>
-              <th class="text-center">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let p of planillasFiltradas">
-              <td><strong>#{{ p.pls_id }}</strong></td>
-              <td>{{ nombreMes(p.pls_periodo_mes) }} / {{ p.pls_periodo_gestion }}</td>
-              <td>{{ p.pls_numero_empleados }} emp.</td>
-              <td>Bs {{ (p.pls_total_ganado_planilla || (p.pls_total_aporte * 10)) | number:'1.2-2' }}</td>
-              <td>Bs {{ (p.pls_subtotal_aporte_general || p.pls_total_aporte) | number:'1.2-2' }}</td>
-              <td>
-                <span *ngIf="p.pls_subtotal_aporte_diferencia_smn && p.pls_subtotal_aporte_diferencia_smn > 0" class="badge-smn-table">
-                  + Bs {{ p.pls_subtotal_aporte_diferencia_smn | number:'1.2-2' }}
-                </span>
-                <span *ngIf="!p.pls_subtotal_aporte_diferencia_smn || p.pls_subtotal_aporte_diferencia_smn <= 0" class="text-muted">—</span>
-              </td>
-              <td><strong>Bs {{ (p.pls_total_aporte_consolidado || p.pls_total_aporte) | number:'1.2-2' }}</strong></td>
-              <td>
-                <span class="status-badge" [ngClass]="p.pls_estado.toLowerCase()">
-                  {{ p.pls_estado === 'APROBADA' ? 'APROBADA' : 'PRE-LIQUIDADA' }}
-                </span>
-              </td>
-              <td class="text-center">
-                <button type="button" class="btn-action-outline" (click)="verDetallePlanilla(p)" title="Ver nómina de trabajadores">
-                  <ion-icon name="eye-outline"></ion-icon>
-                  <span>Nómina</span>
-                </button>
-                <button
-                  type="button"
-                  *ngIf="p.pls_estado !== 'APROBADA'"
-                  class="btn-action-solid"
-                  (click)="cargarEnVentanillaDirecto(p)"
-                  title="Cotejar boleta y aprobar en ventanilla">
-                  <ion-icon name="checkmark-done-outline"></ion-icon>
-                  <span>Cotejar Depósito</span>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="planillasFiltradas.length === 0">
-              <td colspan="9" class="text-center text-muted" style="padding: 30px">
-                No se registran planillas salariales bajo este criterio.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- ============================================================== -->
-  <!-- MODAL DE DETALLE DE NÓMINA Y SUBTABLA SMN                     -->
-  <!-- ============================================================== -->
-  <div class="modal-backdrop" *ngIf="modalDetalleAbierto && planillaSeleccionadaDetalle">
-    <div class="modal-box">
-      <div class="mb-header">
-        <div>
-          <h3>Detalle de Nómina Salarial — Planilla #{{ planillaSeleccionadaDetalle.pls_id }}</h3>
-          <p>{{ nombreMes(planillaSeleccionadaDetalle.pls_periodo_mes) }} / {{ planillaSeleccionadaDetalle.pls_periodo_gestion }} — {{ planillaSeleccionadaDetalle.pls_numero_empleados }} dependientes</p>
-        </div>
-        <button type="button" class="btn-close-modal" (click)="cerrarModalDetalle()">
-          <ion-icon name="close-outline"></ion-icon>
-        </button>
-      </div>
-
-      <div class="mb-body">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>N°</th>
-              <th>CI</th>
-              <th>Nombre Completo</th>
-              <th>Cargo</th>
-              <th class="text-right">Haber Básico</th>
-              <th class="text-right">Total Ganado</th>
-              <th class="text-right">Aporte General 10%</th>
-              <th class="text-right">Nivelación SMN</th>
-              <th class="text-right">Aporte Total CSC</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let d of (planillaSeleccionadaDetalle.detalles || []); let i = index">
-              <td>{{ i + 1 }}</td>
-              <td><strong>{{ d.dap_ci_trabajador || d.ciTrabajador }}</strong></td>
-              <td>{{ d.dap_nombre_trabajador || d.nombreTrabajador }}</td>
-              <td>{{ d.dap_cargo || 'Dependiente' }}</td>
-              <td class="text-right">Bs {{ (d.dap_haber_basico || d.haberBasico || 0) | number:'1.2-2' }}</td>
-              <td class="text-right"><strong>Bs {{ (d.dap_total_ganado || d.totalGanado || 0) | number:'1.2-2' }}</strong></td>
-              <td class="text-right">Bs {{ (d.dap_aporte_base_10 || ((d.dap_total_ganado || 0) * 0.10)) | number:'1.2-2' }}</td>
-              <td class="text-right">
-                <span *ngIf="d.esMenorSmn || d.dap_es_menor_smn" class="badge-smn-table">
-                  + Bs {{ (d.dap_aporte_diferencia_10 || 0) | number:'1.2-2' }}
-                </span>
-                <span *ngIf="!(d.esMenorSmn || d.dap_es_menor_smn)" class="text-muted">—</span>
-              </td>
-              <td class="text-right">
-                <strong>Bs {{ (d.dap_monto_aporte || d.montoAporte || 0) | number:'1.2-2' }}</strong>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="mb-footer">
-        <button type="button" class="btn-secondary" (click)="cerrarModalDetalle()">Cerrar</button>
-      </div>
-    </div>
-  </div>
-
+        </article>
+        <article class="panel resultado" *ngIf="d.requisitos.length"><h2>Resultado de verificación</h2><strong>{{ verificados }} de {{ aplicables }} requisitos verificados</strong><ng-container *ngIf="d.estado === 'PENDIENTE'"><p class="advertencia" *ngIf="cambiosSinGuardar">Hay cambios sin guardar. Guarde la revisión del requisito correspondiente antes de aprobar.</p><p *ngIf="d.impedimentos.length">Impiden aprobar:</p><ul><li *ngFor="let r of problemasDocumentales">{{ r.nombre }}: {{ estadoRequisito(r) }}<small *ngIf="r.verificacion?.observaciones">{{ r.verificacion?.observaciones }}</small></li><li *ngFor="let problema of problemasFinancieros">{{ problema }}</li></ul><div class="acciones"><button type="button" class="primario" [disabled]="!aprobarHabilitado" (click)="prepararDecision('APROBADA')">APROBAR DECLARACIÓN</button><button type="button" class="rechazar" [disabled]="!editable" (click)="prepararDecision('RECHAZADA')">RECHAZAR DECLARACIÓN</button></div></ng-container>
+          <div *ngIf="d.decision as decision"><p><strong>{{ decision.tipo === 'APROBADA' ? 'Aprobado' : 'Rechazado' }} por {{ decision.funcionario }}</strong> · {{ decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</p><p *ngIf="decision.motivo">Justificación / observaciones: {{ decision.motivo }}</p><p class="ayuda">Decisión definitiva. El responsable y la revisión histórica no pueden modificarse.</p><button type="button" disabled>Constancia institucional · Formato pendiente</button><small *ngIf="decision.recibo">{{ decision.recibo.numero }} · {{ bs(decision.recibo.total) }} · Emisión {{ decision.recibo.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></div>
+          <p class="advertencia" *ngIf="(d.estado === 'APROBADA' || d.estado === 'RECHAZADA') && !d.decision">Estado final del registro legado. No consta una decisión trazable ni un recibo original en esta fuente; no se atribuye un responsable ni se genera una aprobación retroactiva.</p>
+        </article>
+        <article class="panel" *ngIf="!d.id.startsWith('fuente:')"><button type="button" (click)="cargarAuditoria()" [disabled]="cargandoAuditoria">Consultar auditoría del expediente</button><div *ngIf="auditoriaAbierta"><p *ngIf="cargandoAuditoria">Cargando auditoría…</p><ol class="auditoria"><li *ngFor="let e of eventos"><strong>{{ e.operacion }}</strong> · {{ e.resultado }}<small>{{ e.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }} · {{ e.usuarioId ? 'Usuario #' + e.usuarioId : 'Recepción del sistema' }}</small></li></ol><div class="acciones"><button type="button" [disabled]="paginaAuditoria <= 1 || cargandoAuditoria" (click)="cargarAuditoria(paginaAuditoria - 1)">Anterior</button><span>Página {{ paginaAuditoria }}</span><button type="button" [disabled]="eventos.length < 25 || cargandoAuditoria" (click)="cargarAuditoria(paginaAuditoria + 1)">Siguiente</button></div></div></article>
+      </ng-container>
+    </section>
+    <section [hidden]="vista !== 'historial'"><h2>Historial de Empresa</h2><div class="selector-empresa"><div class="autocompletar"><label for="empresa-busqueda">Razón social, NIT o código patronal</label><input id="empresa-busqueda" role="combobox" autocomplete="off" aria-autocomplete="list" aria-controls="empresas-opciones" [attr.aria-expanded]="sugerenciasAbiertas" [attr.aria-activedescendant]="indiceEmpresa >= 0 ? 'empresa-opcion-' + indiceEmpresa : null" [(ngModel)]="textoEmpresa" (ngModelChange)="buscarEmpresas()" (keydown)="teclaEmpresa($event)" (focus)="sugerenciasAbiertas = !empresa" placeholder="Escriba al menos dos caracteres">
+      <div class="sugerencias" *ngIf="sugerenciasAbiertas"><ul id="empresas-opciones" role="listbox"><li *ngFor="let e of empresas; let i = index" role="option" [id]="'empresa-opcion-' + i" [attr.aria-selected]="i === indiceEmpresa" [class.activa]="i === indiceEmpresa" (mousedown)="$event.preventDefault()" (click)="seleccionarEmpresa(e)">{{ e.razonSocial }}<small>NIT {{ e.nit }} · Patronal {{ e.accesoPortal?.numeroPatronal || 'No registrado' }}</small></li></ul><p role="status">{{ cargandoEmpresas ? 'Buscando…' : textoEmpresa.trim().length < 2 ? 'Escriba al menos dos caracteres.' : !empresas.length ? 'No se encontraron empresas.' : '' }}</p></div></div><button type="button" (click)="limpiarEmpresa()">Limpiar selección</button></div><p class="error" *ngIf="errorEmpresas">{{ errorEmpresas }}</p><p *ngIf="empresa">Empresa seleccionada: <strong>{{ empresa.razonSocial }}</strong> · NIT {{ empresa.nit }}</p>
+      <app-seguimiento-planillas [historial]="true" [empresa]="empresa" [actualizacion]="actualizacion" (abrir)="abrir($event, 'historial')"></app-seguimiento-planillas></section>
+  </main>
+  <ion-modal [isOpen]="!!confirmacion" [backdropDismiss]="false" (didDismiss)="confirmacion = null" class="decision-modal"><ng-template><ion-header><ion-toolbar><ion-title>Confirmar decisión institucional</ion-title></ion-toolbar></ion-header><ion-content><div class="modal-contenido" *ngIf="declaracion as d"><p class="eyebrow">{{ confirmacion === 'APROBADA' ? 'APROBACIÓN' : 'RECHAZO' }}</p><h2>{{ d.datos.razonSocial }}</h2><dl class="datos"><div><dt>COT-01</dt><dd>{{ d.codigo }}</dd></div><div><dt>Periodo</dt><dd>{{ d.periodo }}</dd></div><div><dt>Total</dt><dd>{{ bs(d.total) }}</dd></div><div><dt>Funcionario responsable</dt><dd>{{ d.funcionarioActual }}</dd></div></dl><label>{{ confirmacion === 'RECHAZADA' ? 'Motivo obligatorio del rechazo / documentos faltantes' : 'Observaciones de aprobación (opcional)' }}<textarea rows="4" maxlength="3000" [(ngModel)]="motivo" [disabled]="guardando"></textarea></label><label class="check"><input type="checkbox" [(ngModel)]="confirmarRevision" [disabled]="guardando">Confirmo la empresa, el periodo, el importe y el resultado de la revisión. La decisión será definitiva.</label><p role="alert" class="mensaje error" *ngIf="error">{{ error }}</p><div class="acciones"><button type="button" [disabled]="guardando" (click)="confirmacion = null">Cancelar</button><button type="button" class="primario" [disabled]="guardando || !confirmarRevision || (confirmacion === 'RECHAZADA' && !motivo.trim())" (click)="confirmar()">{{ guardando ? 'Guardando…' : 'Confirmar decisión definitiva' }}</button></div></div></ion-content></ng-template></ion-modal>
+  <ion-modal [isOpen]="!!visor" (didDismiss)="cerrarVisor()" class="visor-modal"><ng-template><ion-header><ion-toolbar><ion-title>Vista documental</ion-title><ion-buttons slot="end"><ion-button (click)="cerrarVisor()">Cerrar</ion-button></ion-buttons></ion-toolbar></ion-header><ion-content><div class="visor-contenido" *ngIf="visor as v"><h3>{{ v.nombre }}</h3><div class="acciones"><button type="button" (click)="descargar()">Descargar archivo</button><button type="button" (click)="imprimir()">Abrir para imprimir</button><button type="button" (click)="errorVisor()">No puedo visualizar el documento</button></div><p class="ayuda">Para imprimir, abra el archivo y utilice la opción Imprimir del visor del navegador.</p><iframe *ngIf="v.mime === 'application/pdf'" [src]="v.segura" title="Documento PDF" sandbox="allow-same-origin allow-scripts allow-downloads" (error)="errorVisor()"></iframe><img *ngIf="v.mime !== 'application/pdf'" [src]="v.url" [alt]="v.nombre" (error)="errorVisor()"></div></ion-content></ng-template></ion-modal>
 </ion-content>

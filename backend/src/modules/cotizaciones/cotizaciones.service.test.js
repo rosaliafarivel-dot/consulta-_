@@ -2,6 +2,7 @@ jest.mock('../../services/ufv.service', () => ({ obtenerUfv: jest.fn(), consulta
 const UfvService = require('../../services/ufv.service');
 jest.mock('../../config/prisma-client', () => ({
   empresa: { findUnique: jest.fn() },
+  accesoPortal: { findUnique: jest.fn().mockResolvedValue(null) },
   planillaSalarios: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),

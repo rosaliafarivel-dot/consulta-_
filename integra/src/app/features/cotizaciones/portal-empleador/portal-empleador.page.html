@@ -102,19 +102,7 @@
           </span>
         </button>
 
-        <!-- Selector discreto de empresas para demostración rápida -->
-        <details class="demo-selector-box portal-disclosure"><summary>Accesos de demostración</summary>
-          <span class="demo-label">Acceso de prueba rápida:</span>
-          <div class="demo-chips">
-            <button
-              type="button"
-              *ngFor="let emp of empresasDemo"
-              class="chip-demo"
-              (click)="ingresarDemo(emp)">
-              {{ emp.razonSocial }} ({{ emp.numeroPatronal }})
-            </button>
-          </div>
-        </details>
+
       </div>
     </div>
   </div>
@@ -1697,29 +1685,34 @@
           <table class="grid-table">
             <thead>
               <tr>
-                <th>Código Trámite (CUT)</th>
+                <th>Número de Trámite (NTC)</th>
                 <th>Período</th>
                 <th>Trabajadores</th>
                 <th class="text-right">Aporte General 10%</th>
                 <th class="text-right">Nivelación SMN</th>
                 <th class="text-right">Total Aporte</th>
                 <th>Estado</th>
+                <th class="text-center">Decisión institucional</th>
                 <th class="text-center">Acciones</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let dec of misDeclaraciones">
-                <td><strong>{{ dec.codigoTramite }}</strong></td>
+                <td><strong>{{ dec.codigoTramite || 'No disponible' }}</strong></td>
                 <td>{{ nombreMes(dec.periodoMes) }} / {{ dec.periodoGestion }}</td>
                 <td>{{ dec.numeroEmpleados }} empleados</td>
-                <td class="text-right">Bs {{ dec.subtotalAporteGeneral | number:'1.2-2' }}</td>
-                <td class="text-right">Bs {{ dec.subtotalAporteDiferenciaSmn | number:'1.2-2' }}</td>
+                <td class="text-right">{{ dec.subtotalAporteGeneral == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteGeneral | number:'1.2-2') }}</td>
+                <td class="text-right">{{ dec.subtotalAporteDiferenciaSmn == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteDiferenciaSmn | number:'1.2-2') }}</td>
                 <td class="text-right"><strong>Bs {{ dec.totalAporteConsolidado | number:'1.2-2' }}</strong></td>
                 <td>
                   <span class="status-badge" [ngClass]="(dec.estado || '').toLowerCase()">
-                    {{ etiquetaEstadoPeriodo(dec.estado) }}
+                    {{ dec.estadoDescripcion || etiquetaEstadoPeriodo(dec.estado) }}
                   </span>
                   <small class="rechazo-nota" *ngIf="dec.motivoRechazo">{{ dec.motivoRechazo }}</small>
+                </td>
+                <td class="text-center">
+                  <span>{{ dec.decision?.fecha ? (dec.decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'Sin decisión' }}</span>
+                  <p *ngIf="dec.decision?.tipo === 'RECHAZADA'" class="rechazo-nota">{{ dec.decision.motivo }}</p>
                 </td>
                 <td class="text-center">
                   <button
@@ -1743,7 +1736,7 @@
                 </td>
               </tr>
               <tr *ngIf="misDeclaraciones.length === 0 && !cargandoDeclaraciones">
-                <td colspan="8" class="text-center text-muted" style="padding: 30px">
+                <td colspan="9" class="text-center text-muted" style="padding: 30px">
                   No cuenta con declaraciones registradas en gestiones anteriores.
                 </td>
               </tr>
@@ -1752,7 +1745,7 @@
         </div>
       </section>
     </main>
-      <footer class="workspace-footer">INTEGRA <span>Portal Digital del Empleador · CSCyRA</span></footer>
+      <p class="workspace-footer" role="status">{{ conectadoPortal ? 'Actualización automática conectada' : 'Reconectando · Recuperación automática activa' }}</p><p role="alert" *ngIf="errorDeclaraciones">{{ errorDeclaraciones }}</p><footer class="workspace-footer">INTEGRA <span>Portal Digital del Empleador · CSCyRA</span></footer>
       </div>
     </div>
   </div>

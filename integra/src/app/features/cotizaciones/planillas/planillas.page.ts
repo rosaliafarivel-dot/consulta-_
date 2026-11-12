@@ -1,249 +1,175 @@
-import { Component, OnInit } from '@angular/core';
-import { RegistroSeguimiento } from './seguimiento-planillas.service';
-import { CotizacionesService } from '../../../core/services/cotizaciones.service';
-import { PadronService } from '../../../core/services/padron.service';
-import { Empresa } from '../../../core/models/persona.model';
-import { PlanillaSalarios } from '../../../core/models/cotizaciones.model';
-import { ToastService } from '../../../shared/services/toast.service';
+import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { firstValueFrom, Subject, Subscription } from 'rxjs';
+import { debounceTime, takeUntil } from 'rxjs/operators';
+import { GestionPlanillasService } from './gestion-planillas.service';
+import { ArchivoGestion, DeclaracionGestion, EmpresaGestion, EventoGestion, PagoGestion, RequisitoGestion, TipoRequisito } from './gestion-planillas.model';
 
-@Component({
-  standalone: false,
-  selector: 'app-planillas',
-  templateUrl: './planillas.page.html',
-  styleUrls: ['./planillas.page.scss']
-})
-export class PlanillasPage implements OnInit {
-  // Navegación de 3 Vistas Especializadas (Seguimiento, Ventanilla e Historial)
-  vistaActiva: 'seguimiento' | 'ventanilla' | 'historial' = 'seguimiento';
+@Component({ standalone: false, selector: 'app-planillas', templateUrl: './planillas.page.html', styleUrls: ['./planillas.page.scss'] })
+export class PlanillasPage implements OnInit, OnDestroy {
+  private readonly tiempoReal = inject(TiempoRealPlanillasService);
+  conectado = false;
+  actualizacionPendiente = false;
+  sugerenciasAbiertas = false;
+  indiceEmpresa = -1;
+  fuenteAbierta: TipoRequisito | null = null;
+  faltantes: Partial<Record<TipoRequisito, boolean>> = {};
+  private readonly api = inject(GestionPlanillasService);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly destruir = new Subject<void>();
+  private readonly busquedaEmpresas = new Subject<void>();
+  private consulta?: Subscription;
+  private consultaEmpresas?: Subscription;
+  vista: 'seguimiento' | 'revision' | 'historial' = 'seguimiento';
+  origen: 'seguimiento' | 'historial' = 'seguimiento';
+  codigo = '';
+  declaracion: DeclaracionGestion | null = null;
+  empresas: EmpresaGestion[] = [];
+  empresa: EmpresaGestion | null = null;
+  textoEmpresa = '';
+  cargandoEmpresas = false;
+  errorEmpresas = '';
+  puedeRevisar = false;
+  cargando = false;
+  guardando = false;
+  sincronizando = false;
+  error = '';
+  mensaje = '';
+  actualizacion = 0;
+  observaciones: Partial<Record<TipoRequisito, string>> = {};
+  inconsistencias: Partial<Record<TipoRequisito, boolean>> = {};
+  pago: PagoGestion = { banco: '', comprobante: '', fechaPago: '', fechaPresencial: '', monto: '' };
+  confirmacion: 'APROBADA' | 'RECHAZADA' | null = null;
+  motivo = '';
+  confirmarRevision = false;
+  claveOperacion = '';
+  eventos: EventoGestion[] = [];
+  paginaAuditoria = 1;
+  auditoriaAbierta = false;
+  cargandoAuditoria = false;
+  visor: { url: string; segura: SafeResourceUrl; nombre: string; mime: string } | null = null;
+  private visorArchivo: ArchivoGestion | null = null;
+  private visorSecuencia = 0;
+  private destruido = false;
 
-  // --- VISTA 1: VENTANILLA DE RECEPCIÓN (TRÁMITES CUT) ---
-  busquedaCutInput: string = '';
-  cargandoBusquedaCut: boolean = false;
-  tramiteCutEncontrado: any = null;
-  errorBusquedaCut: string = '';
-
-  // Formulario de Cotejo de Depósito Bancario
-  depositoForm = {
-    banco: 'BANCO UNIÓN S.A.',
-    nroComprobante: '',
-    fechaDeposito: new Date().toISOString().slice(0, 10),
-    montoDepositado: 0,
-    observaciones: '',
-  };
-  bancosDisponibles = [
-    'BANCO UNIÓN S.A.',
-    'BANCO MERCANTIL SANTA CRUZ S.A.',
-    'BANCO NACIONAL DE BOLIVIA S.A.',
-    'BANCO BISA S.A.',
-    'TRANSFERENCIA SIGEP / TGN',
-    'OTRA ENTIDAD AUTORIZADA'
-  ];
-  aprobandoVentanilla: boolean = false;
-  resultadoAprobacion: any = null;
-
-  // --- VISTA 2: HISTORIAL POR EMPRESA ---
-  empresas: Empresa[] = [];
-  empresaSeleccionada: Empresa | null = null;
-  cargandoEmpresas: boolean = false;
-  planillas: PlanillaSalarios[] = [];
-  cargandoPlanillas: boolean = false;
-  filtroEstado: string = 'TODAS';
-  planillaSeleccionadaDetalle: PlanillaSalarios | null = null;
-  modalDetalleAbierto: boolean = false;
-
-  readonly meses = [
-    { valor: 1, nombre: 'Enero' },
-    { valor: 2, nombre: 'Febrero' },
-    { valor: 3, nombre: 'Marzo' },
-    { valor: 4, nombre: 'Abril' },
-    { valor: 5, nombre: 'Mayo' },
-    { valor: 6, nombre: 'Junio' },
-    { valor: 7, nombre: 'Julio' },
-    { valor: 8, nombre: 'Agosto' },
-    { valor: 9, nombre: 'Septiembre' },
-    { valor: 10, nombre: 'Octubre' },
-    { valor: 11, nombre: 'Noviembre' },
-    { valor: 12, nombre: 'Diciembre' }
-  ];
-
-  constructor(
-    private cotizacionesService: CotizacionesService,
-    private padronService: PadronService,
-    private toast: ToastService
-  ) {}
-
-  ngOnInit(): void {
-    this.cargarEmpresas();
-  }
-
-  // --- VISTA 1: BÚSQUEDA Y RECEPCIÓN CUT ---
-
-  buscarPorCut(): void {
-    const q = this.busquedaCutInput.trim();
-    if (!q) {
-      this.toast.advertencia('Ingrese el Código Único de Trámite (CUT), N° Patronal o NIT.');
-      return;
-    }
-
-    this.cargandoBusquedaCut = true;
-    this.errorBusquedaCut = '';
-    this.tramiteCutEncontrado = null;
-    this.resultadoAprobacion = null;
-
-    this.cotizacionesService.buscarPlanillaPorCut(q).subscribe({
-      next: (planilla) => {
-        this.cargandoBusquedaCut = false;
-        this.tramiteCutEncontrado = planilla;
-        const total = Number(planilla.pls_total_aporte_consolidado || planilla.pls_total_aporte || 0);
-        this.depositoForm.montoDepositado = total;
-        this.depositoForm.nroComprobante = '';
-        this.toast.exito(`Trámite encontrado: ${planilla.pls_empresa_id ? 'Empresa #' + planilla.pls_empresa_id : ''}`);
-      },
-      error: (err) => {
-        this.cargandoBusquedaCut = false;
-        this.errorBusquedaCut = err.error?.message || `No se encontró ningún trámite con la referencia: "${q}"`;
-      }
+  ngOnInit() {
+    this.api.sesion().pipe(takeUntil(this.destruir)).subscribe({ next: s => { this.puedeRevisar = s.puedeRevisar; }, error: e => this.mostrarError(e) });
+    this.busquedaEmpresas.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargarEmpresas());
+    this.tiempoReal.observar().pipe(takeUntil(this.destruir)).subscribe(e => {
+      this.conectado = e.conectado;
+      if (!e.cambio) return;
+      this.actualizacion++;
+      const d = this.declaracion;
+      if (!d || this.cargando) return;
+      if (this.guardando) return;
+      this.consulta?.unsubscribe();
+      this.consulta = this.api.detalle(d.id).subscribe({ next: nuevo => {
+        if (this.declaracion?.id !== d.id) return;
+        if (nuevo.revision === this.declaracion.revision && nuevo.estado === this.declaracion.estado) return;
+        if (this.guardando || this.confirmacion || this.cambiosSinGuardar) { this.actualizacionPendiente = true; return; }
+        this.recibir(nuevo);
+      }, error: e => this.mostrarError(e) });
     });
   }
-
-  get diferenciaMontoDeposito(): number {
-    if (!this.tramiteCutEncontrado) return 0;
-    const totalExigible = Number(this.tramiteCutEncontrado.pls_total_aporte_consolidado || this.tramiteCutEncontrado.pls_total_aporte || 0);
-    return Number((totalExigible - Number(this.depositoForm.montoDepositado || 0)).toFixed(2));
+  ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
+  cambiarVista(vista: 'seguimiento' | 'revision' | 'historial') { if (!this.guardando && !this.confirmacion) this.vista = vista; }
+  abrir(id: string, origen: 'seguimiento' | 'historial') { this.origen = origen; this.vista = 'revision'; this.cargar(id); }
+  cargar(id?: string) {
+    if (this.guardando) return;
+    if (!id && !this.codigo.trim()) { this.error = 'Introduzca el código COT-01 completo.'; return; }
+    this.consulta?.unsubscribe(); this.cerrarVisor(); this.error = ''; this.mensaje = ''; this.cargando = true; this.declaracion = null; this.auditoriaAbierta = false; this.confirmacion = null; this.motivo = ''; this.eventos = []; this.observaciones = {}; this.inconsistencias = {}; this.faltantes = {}; this.fuenteAbierta = null;
+    this.consulta = (id ? this.api.detalle(id) : this.api.buscar(this.codigo.trim())).subscribe({ next: d => { this.recibir(d); this.cargando = false; }, error: e => { this.mostrarError(e); this.cargando = false; } });
   }
-
-  confirmarAprobacionVentanilla(): void {
-    if (!this.tramiteCutEncontrado) return;
-    if (!this.depositoForm.nroComprobante.trim()) {
-      this.toast.advertencia('Debe ingresar el N° de Comprobante / Transacción de la boleta bancaria.');
-      return;
-    }
-    if (!this.depositoForm.montoDepositado || this.depositoForm.montoDepositado <= 0) {
-      this.toast.advertencia('El monto depositado debe ser mayor a cero.');
-      return;
-    }
-
-    this.aprobandoVentanilla = true;
-    const empId = this.tramiteCutEncontrado.empresaId || this.tramiteCutEncontrado.pls_empresa_id || 1;
-    const plsId = this.tramiteCutEncontrado.id || this.tramiteCutEncontrado.pls_id;
-
-    const datosAprobacion = {
-      bancoDeposito: this.depositoForm.banco,
-      nroComprobanteDeposito: this.depositoForm.nroComprobante,
-      montoDepositado: this.depositoForm.montoDepositado,
-      fechaDeposito: this.depositoForm.fechaDeposito,
-      observaciones: this.depositoForm.observaciones
-    };
-
-    this.cotizacionesService.aprobarPlanillaVentanilla(empId, plsId, datosAprobacion).subscribe({
-      next: (res) => {
-        this.aprobandoVentanilla = false;
-        this.resultadoAprobacion = res;
-        this.tramiteCutEncontrado.pls_estado = 'APROBADA';
-        this.tramiteCutEncontrado.estado = 'APROBADA';
-        this.toast.exito('Planilla aprobada y sellada oficialmente en ventanilla.');
-        if (this.empresaSeleccionada) {
-          this.cargarPlanillas();
-        }
-      },
-      error: (err) => {
-        this.aprobandoVentanilla = false;
-        this.toast.error(err.error?.message || 'Error al procesar la aprobación en ventanilla.');
-      }
-    });
+  private recibir(d: DeclaracionGestion) {
+    this.declaracion = d; this.codigo = d.codigo || ''; this.observaciones = {}; this.inconsistencias = {}; this.faltantes = {}; this.actualizacionPendiente = false;
+    d.requisitos.forEach(r => { this.observaciones[r.tipo] = r.verificacion?.observaciones || ''; this.inconsistencias[r.tipo] = r.verificacion?.inconsistencia || false; this.faltantes[r.tipo] = r.verificacion?.faltante || false; });
+    this.pago = d.pagoVerificado ? { ...d.pagoVerificado } : { banco: '', comprobante: '', fechaPago: '', fechaPresencial: '', monto: '' };
   }
-
-  limpiarBusqueda(): void {
-    this.busquedaCutInput = '';
-    this.tramiteCutEncontrado = null;
-    this.resultadoAprobacion = null;
-    this.errorBusquedaCut = '';
+  get editable() { return this.declaracion?.estado === 'PENDIENTE' && this.declaracion.permisos.revisar && !this.guardando; }
+  get verificados() { return this.declaracion?.requisitos.filter(r => r.aplica && r.verificado).length || 0; }
+  get aplicables() { return this.declaracion?.requisitos.filter(r => r.aplica).length || 0; }
+  get cambiosSinGuardar() {
+    return !!this.declaracion && (this.declaracion.requisitos.some(r => (this.observaciones[r.tipo] || '') !== (r.verificacion?.observaciones || '') || !!this.inconsistencias[r.tipo] !== !!r.verificacion?.inconsistencia || !!this.faltantes[r.tipo] !== !!r.verificacion?.faltante)
+      || (['banco', 'comprobante', 'fechaPago', 'fechaPresencial', 'monto'] as const).some(k => this.pago[k] !== (this.declaracion?.pagoVerificado?.[k] || '')));
   }
-
-  // --- VISTA 2: HISTORIAL POR EMPRESA ---
-
-  cargarEmpresas(): void {
+  get aprobarHabilitado() { return this.editable && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
+  cambiarCheck(r: RequisitoGestion, evento: Event) {
+    const input = evento.target as HTMLInputElement; const valor = input.checked; input.checked = r.verificado; this.verificar(r, valor);
+  }
+  verificar(r: RequisitoGestion, valor: boolean) {
+    if (!this.declaracion || !this.editable) return;
+    this.guardando = true; this.error = '';
+    const otrasObservaciones = { ...this.observaciones }, otrasIncidencias = { ...this.inconsistencias }, otrosFaltantes = { ...this.faltantes }, pago = { ...this.pago };
+    this.api.verificar(this.declaracion, r.tipo, valor, this.observaciones[r.tipo] || '', this.inconsistencias[r.tipo] || false, r.tipo === 'PAGO' ? this.pago : undefined, this.faltantes[r.tipo] || false)
+      .pipe(takeUntil(this.destruir)).subscribe({ next: d => { this.recibir(d); d.requisitos.filter(item => item.tipo !== r.tipo).forEach(item => { this.observaciones[item.tipo] = otrasObservaciones[item.tipo]; this.inconsistencias[item.tipo] = otrasIncidencias[item.tipo]; this.faltantes[item.tipo] = otrosFaltantes[item.tipo]; }); if (r.tipo !== 'PAGO') this.pago = pago; this.guardando = false; this.actualizacion++; this.mensaje = 'Verificación guardada con usuario y fecha.'; }, error: e => { this.guardando = false; this.mostrarError(e); } });
+  }
+  async abrirArchivo(a: ArchivoGestion) {
+    if (!this.declaracion) return;
+    this.error = ''; const secuencia = ++this.visorSecuencia; const id = this.declaracion.id;
+    try { const blob = await firstValueFrom(this.api.archivo(id, a.id)); if (secuencia === this.visorSecuencia && !this.destruido) { this.mostrarVisor(blob, a.nombre); this.visorArchivo = a; } }
+    catch (e) { this.mostrarError(e); }
+  }
+  private mostrarVisor(blob: Blob, nombre: string) {
+    this.cerrarVisor();
+    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Formato no compatible.');
+    const url = URL.createObjectURL(blob);
+    // Sólo URLs blob creadas desde el endpoint autenticado, nunca URLs del usuario.
+    this.visor = { url, segura: this.sanitizer.bypassSecurityTrustResourceUrl(url), nombre, mime: blob.type };
+  }
+  cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorArchivo = null; }
+  errorVisor() { this.cerrarVisor(); this.error = 'No se pudo visualizar el archivo. Puede reintentar; su revisión presencial no se ha modificado.'; }
+  descargar() { if (!this.visor) return; const a = document.createElement('a'); a.href = this.visor.url; a.download = this.visor.nombre; a.click(); }
+  imprimir() { if (this.visor) window.open(this.visor.url, '_blank', 'noopener,noreferrer'); }
+  prepararDecision(tipo: 'APROBADA' | 'RECHAZADA') {
+    if (!this.editable || (tipo === 'APROBADA' && !this.aprobarHabilitado)) return;
+    this.confirmacion = tipo; this.motivo = ''; this.confirmarRevision = false; this.claveOperacion = crypto.randomUUID(); this.error = '';
+  }
+  confirmar() {
+    if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || this.guardando || (this.confirmacion === 'RECHAZADA' && !this.motivo.trim())) return;
+    this.guardando = true; this.error = '';
+    this.api.decidir(this.declaracion, this.confirmacion, this.motivo, this.claveOperacion).pipe(takeUntil(this.destruir)).subscribe({ next: d => {
+      this.recibir(d); this.guardando = false; this.confirmacion = null; this.actualizacion++;
+      this.mensaje = d.avisoRecibo || `Declaración ${d.estado === 'APROBADA' ? 'aprobada' : 'rechazada'}. Decisión definitiva registrada.`;
+    }, error: e => { this.guardando = false; this.mostrarError(e); if (e.status === 409) this.confirmacion = null; } });
+  }
+  get problemasFinancieros() { return (this.declaracion?.impedimentos || []).filter(p => !this.declaracion?.requisitos.some(r => p.startsWith(r.nombre + ':'))); }
+  get problemasDocumentales() { return (this.declaracion?.requisitos || []).filter(r => r.aplica && !r.verificado); }
+  estadoRequisito(r: RequisitoGestion) {
+    return !r.aplica ? 'No aplica' : r.verificado ? 'Verificado' : r.verificacion?.inconsistencia ? 'Documento observado' : r.verificacion?.faltante ? 'No presentado' : 'Pendiente de verificación';
+  }
+  buscarEmpresas() {
+    this.empresa = null; this.empresas = []; this.indiceEmpresa = -1; this.sugerenciasAbiertas = true;
+    this.consultaEmpresas?.unsubscribe(); this.busquedaEmpresas.next();
+  }
+  cargarEmpresas() {
+    this.consultaEmpresas?.unsubscribe(); this.errorEmpresas = '';
+    if (this.textoEmpresa.trim().length < 2) { this.empresas = []; this.cargandoEmpresas = false; return; }
     this.cargandoEmpresas = true;
-    this.padronService.listarEmpresas().subscribe({
-      next: (emps) => {
-        this.empresas = emps || [];
-        this.cargandoEmpresas = false;
-        if (this.empresas.length > 0 && !this.empresaSeleccionada) {
-          this.seleccionarEmpresa(this.empresas[0]);
-        }
-      },
-      error: () => {
-        this.cargandoEmpresas = false;
-        this.toast.error('No se pudo cargar la lista de empresas');
-      }
-    });
+    this.consultaEmpresas = this.api.empresas(this.textoEmpresa).subscribe({ next: empresas => { this.empresas = empresas; this.cargandoEmpresas = false; }, error: e => { this.empresas = []; this.cargandoEmpresas = false; this.errorEmpresas = this.textoError(e); } });
   }
-
-  seleccionarEmpresa(emp: Empresa): void {
-    this.empresaSeleccionada = emp;
-    this.cargarPlanillas();
+  seleccionarEmpresa(empresa: EmpresaGestion) { this.empresa = empresa; this.textoEmpresa = empresa.razonSocial; this.sugerenciasAbiertas = false; this.indiceEmpresa = -1; }
+  limpiarEmpresa() { this.consultaEmpresas?.unsubscribe(); this.empresa = null; this.textoEmpresa = ''; this.empresas = []; this.sugerenciasAbiertas = false; this.indiceEmpresa = -1; }
+  teclaEmpresa(e: KeyboardEvent) {
+    if (e.key === 'Escape') { this.sugerenciasAbiertas = false; return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); this.sugerenciasAbiertas = true;
+      this.indiceEmpresa = Math.max(0, Math.min(this.empresas.length - 1, this.indiceEmpresa + (e.key === 'ArrowDown' ? 1 : -1)));
+    }
+    if (e.key === 'Enter' && this.sugerenciasAbiertas && this.empresas[this.indiceEmpresa]) { e.preventDefault(); this.seleccionarEmpresa(this.empresas[this.indiceEmpresa]); }
   }
-
-  cargarPlanillas(): void {
-    if (!this.empresaSeleccionada) return;
-    this.cargandoPlanillas = true;
-    this.cotizacionesService.listarPlanillas(this.empresaSeleccionada.mpr_id).subscribe({
-      next: (planillas) => {
-        this.cargandoPlanillas = false;
-        this.planillas = planillas || [];
-      },
-      error: () => {
-        this.cargandoPlanillas = false;
-      }
-    });
+  async sincronizar() {
+    this.sincronizando = true; this.error = ''; let total = 0; const incidencias = new Set<string>();
+    try { let mas = true; while (mas && !this.destruido) { const r = await firstValueFrom(this.api.sincronizar()); total += r.incorporadas; mas = r.hayMas; (r.incidencias || []).forEach(i => incidencias.add(i)); }
+      this.mensaje = `${total} declaraciones incorporadas. Los borradores no se incluyen.`; this.error = [...incidencias].join(' '); this.actualizacion++; }
+    catch (e) { this.mostrarError(e); } finally { this.sincronizando = false; }
   }
-
-  get planillasFiltradas(): PlanillaSalarios[] {
-    if (this.filtroEstado === 'TODAS') return this.planillas;
-    return this.planillas.filter(p => p.pls_estado === this.filtroEstado);
+  cargarAuditoria(pagina = 1) {
+    if (!this.declaracion) return;
+    this.cargandoAuditoria = true; this.auditoriaAbierta = true; const id = this.declaracion.id;
+    this.api.auditoria(id, pagina).pipe(takeUntil(this.destruir)).subscribe({ next: eventos => { if (this.declaracion?.id === id) { this.eventos = eventos; this.paginaAuditoria = pagina; } this.cargandoAuditoria = false; }, error: e => { this.cargandoAuditoria = false; this.mostrarError(e); } });
   }
-
-  verDetallePlanilla(p: PlanillaSalarios): void {
-    this.planillaSeleccionadaDetalle = p;
-    this.modalDetalleAbierto = true;
-  }
-
-  cerrarModalDetalle(): void {
-    this.modalDetalleAbierto = false;
-    this.planillaSeleccionadaDetalle = null;
-  }
-
-  cargarEnVentanillaDirecto(p: PlanillaSalarios): void {
-    this.vistaActiva = 'ventanilla';
-    this.busquedaCutInput = String(p.pls_id);
-    this.buscarPorCut();
-  }
-
-  seleccionarEmpresaPorId(id: number): void {
-    const empresa = this.empresas.find(e => e.mpr_id === Number(id));
-    if (empresa) this.seleccionarEmpresa(empresa);
-  }
-
-  abrirDetalleSeguimiento(registro: RegistroSeguimiento): void {
-    if (!registro.planillaId) return;
-    this.cotizacionesService.obtenerPlanilla(registro.empresaId, registro.planillaId).subscribe({
-      next: planilla => this.verDetallePlanilla(planilla),
-      error: () => this.toast.error('No se pudo cargar el detalle de la planilla.'),
-    });
-  }
-
-  // --- Auxiliares ---
-
-  nombreMes(num?: number): string {
-    const m = this.meses.find(item => item.valor === num);
-    return m ? m.nombre : `Mes ${num || ''}`;
-  }
-
-  imprimirComprobante(): void {
-    window.print();
-  }
-
-  cambiarVista(vista: 'seguimiento' | 'ventanilla' | 'historial'): void {
-    this.vistaActiva = vista;
-  }
+  bs(valor: string | undefined) { return valor === undefined ? 'No registrado' : `Bs ${Number(valor).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+  private mostrarError(e: unknown) { this.error = this.textoError(e); }
+  private textoError(e: unknown) { const error = e as { error?: { error?: { message?: string } } }; return error?.error?.error?.message || 'No se pudo completar la operación. Verifique la conexión y reintente.'; }
 }

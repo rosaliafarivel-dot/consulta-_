@@ -332,9 +332,9 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
-  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean }> {
+  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string }> {
     return this.http
-      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean } }>(
+      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string } }>(
         `${this.base}/portal-empleador/cambiar-password`,
         { empresaId, passwordActual, passwordNuevo }
       )

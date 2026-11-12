@@ -1,3 +1,5 @@
+import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
+import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -46,7 +48,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     await TestBed.configureTestingModule({
       declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
       imports: [CommonModule, FormsModule, IonicModule.forRoot({ animated: false })],
-      providers: [
+      providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },
         { provide: Router, useValue: {} },
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
@@ -278,7 +280,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('historial');
     expect(element.querySelector('.history-container')).not.toBeNull();
-    expect(element.querySelectorAll('.history-container th').length).toBe(8);
+    expect(element.querySelectorAll('.history-container th').length).toBe(9);
     nav[1].click();
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('asistente');

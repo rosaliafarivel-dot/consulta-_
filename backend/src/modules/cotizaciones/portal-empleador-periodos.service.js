@@ -50,16 +50,74 @@ function clavePeriodo(gestion, mes) {
   return `${gestion}-${String(mes).padStart(2, '0')}`;
 }
 
+const MAPA_REGIONALES = {
+  'LA PAZ': 'LP',
+  'REGIONAL LA PAZ': 'LP',
+  'SANTA CRUZ': 'SC',
+  'REGIONAL SANTA CRUZ': 'SC',
+  'COCHABAMBA': 'CB',
+  'REGIONAL COCHABAMBA': 'CB',
+  'ORURO': 'OR',
+  'REGIONAL ORURO': 'OR',
+  'POTOSI': 'PT',
+  'POTOSÍ': 'PT',
+  'REGIONAL POTOSÍ': 'PT',
+  'REGIONAL POTOSI': 'PT',
+  'CHUQUISACA': 'CH',
+  'REGIONAL CHUQUISACA': 'CH',
+  'SUCRE': 'CH',
+  'TARIJA': 'TJ',
+  'REGIONAL TARIJA': 'TJ',
+  'BENI': 'BN',
+  'REGIONAL BENI': 'BN',
+  'PANDO': 'PA',
+  'REGIONAL PANDO': 'PA',
+};
+
+function normalizarSiglaRegional(texto, defecto = 'LP') {
+  if (!texto) return defecto;
+  const limpio = String(texto).trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(limpio)) return limpio;
+  return MAPA_REGIONALES[limpio] || defecto;
+}
+
+async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Date().getFullYear() } = {}) {
+  const reg = normalizarSiglaRegional(regional);
+  const yy = String(gestion).slice(-2);
+  const prefijo = `NTC-${reg}-${yy}-`;
+
+  const ultima = await tx.planillaSalarios.findFirst({
+    where: {
+      codigoTramite: { startsWith: prefijo },
+    },
+    orderBy: { codigoTramite: 'desc' },
+    select: { codigoTramite: true },
+  });
+
+  let siguienteNumero = 1;
+  if (ultima?.codigoTramite) {
+    const match = ultima.codigoTramite.match(/NTC-[A-Z]{2}-\d{2}-(\d{6})/);
+    if (match) {
+      siguienteNumero = parseInt(match[1], 10) + 1;
+    }
+  }
+  return `${prefijo}${String(siguienteNumero).padStart(6, '0')}`;
+}
+
 function extraerCodigoCut(planilla) {
   if (!planilla) return null;
   if (planilla.codigoTramite) return String(planilla.codigoTramite).trim();
   if (planilla.codigoCut) return String(planilla.codigoCut).trim();
   const obs = String(planilla.observaciones || '');
-  const match = obs.match(/\b(CUT-\d{4}-\d{2}-\d{4,})\b/i);
-  if (match) return match[1].toUpperCase();
-  const gestion = planilla.periodoGestion || new Date().getFullYear();
-  const mes = String(planilla.periodoMes || 1).padStart(2, '0');
-  return `CUT-${gestion}-${mes}-${String(planilla.id || 0).padStart(4, '0')}`;
+  const matchNtc = obs.match(/\b(NTC-[A-Z]{2}-\d{2}-\d{6})\b/i);
+  if (matchNtc) return matchNtc[1].toUpperCase();
+  const matchCut = obs.match(/\b(CUT-\d{4}-\d{2}-\d{4,})\b/i);
+  if (matchCut) return matchCut[1].toUpperCase();
+  const matchCot = obs.match(/\b(COT-01-[A-Z0-9-]+)\b/i);
+  if (matchCot) return matchCot[1].toUpperCase();
+  const reg = normalizarSiglaRegional(planilla.regional || planilla.regionalMora || 'LP');
+  const yy = String(planilla.periodoGestion || new Date().getFullYear()).slice(-2);
+  return `NTC-${reg}-${yy}-${String(planilla.id || 0).padStart(6, '0')}`;
 }
 
 function limpiarObservacionesInternas(texto) {
@@ -444,7 +502,10 @@ module.exports = {
   ESTADOS_EN_REVISION,
   ESTADOS_INMUTABLES,
   ESTADOS_MATRIZ_REGULARIZADOS,
+  MAPA_REGIONALES,
   diaLocalBolivia,
+  normalizarSiglaRegional,
+  generarSiguienteCodigoNtc,
   calcularFechaLimiteCalendario,
   extraerCodigoCut,
   extraerMotivoRechazo,

@@ -295,6 +295,9 @@ model Empresa {
   informesCoactivos    InformeCoactivo[]
   conveniosPago        ConvenioPago[]
   bloqueosMore         BloqueoMora[]
+  declaracionesGestion DeclaracionGestion[]
+
+  accesoPortal AccesoPortal?
 
   @@map("empresas")
 }
@@ -1983,6 +1986,11 @@ model FichaOftalmologica {
 /// salarial (TG, HB, SMN, tipo de aporte) que las planillas de aportes no
 /// contemplan.
 model PlanillaSalarios {
+  codigoTramite String? @unique
+  portalDatos Json?
+  presentadaEn DateTime?
+  clavePresentacion String? @unique
+  versionPortal Int @default(0)
   id               Int      @id @default(autoincrement()) @map("pls_id")
   empresaId        Int      @map("pls_empresa_id")
   /// Gestión (año) devengada.
@@ -2016,6 +2024,7 @@ model PlanillaSalarios {
   matrizControl   MatrizControlAportes?
   liquidaciones   LiquidacionMora[]
   sancion         SancionPlanilla?
+  declaracionesGestion DeclaracionGestion[]
 
   /// Una sola planilla de salarios por empresa y mes devengado.
   @@unique([empresaId, periodoGestion, periodoMes])
@@ -2365,3 +2374,122 @@ model CotizacionUfv {
   @@map("cotizaciones_ufv")
 }
 
+
+// Expediente institucional aislado del estado mutable de la planilla del portal.
+model DeclaracionGestion {
+  id String @id @default(uuid())
+  envioId String @unique
+  codigo String? @unique
+  empresaId Int
+  planillaId Int?
+  periodo String
+  recibidoEn DateTime
+  diaPresentacion String
+  fechaLimite String
+  fueraPlazo Boolean @default(false)
+  estado String @default("PENDIENTE")
+  revision Int @default(0)
+  total Decimal @db.Decimal(14, 2)
+  datos Json
+  pagoVerificado Json?
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  planilla PlanillaSalarios? @relation(fields: [planillaId], references: [id], onDelete: Restrict)
+  documentos DocumentoGestion[]
+  verificaciones VerificacionGestion[]
+  decision DecisionGestion?
+  eventos EventoGestion[]
+  @@index([estado, recibidoEn])
+  @@index([estado, fueraPlazo, recibidoEn])
+  @@index([empresaId, periodo, recibidoEn])
+  @@index([planillaId])
+  @@map("gestion_declaraciones")
+}
+
+model DocumentoGestion {
+  id String @id @default(uuid())
+  declaracionId String
+  tipo String
+  origen String
+  nombre String
+  mime String
+  sha256 String
+  contenido Bytes
+  usuarioId Int?
+  creadoEn DateTime @default(now())
+  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  @@unique([declaracionId, tipo, sha256])
+  @@map("gestion_documentos")
+}
+
+model VerificacionGestion {
+  faltante Boolean @default(false)
+  id String @id @default(uuid())
+  declaracionId String
+  tipo String
+  verificado Boolean
+  inconsistencia Boolean @default(false)
+  observaciones String
+  usuarioId Int
+  funcionario String
+  fecha DateTime @default(now())
+  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  @@index([declaracionId, tipo, fecha])
+  @@map("gestion_verificaciones")
+}
+
+model DecisionGestion {
+  id String @id @default(uuid())
+  declaracionId String @unique
+  claveOperacion String @unique
+  tipo String
+  usuarioId Int
+  funcionario String
+  fecha DateTime @default(now())
+  motivo String
+  checklist Json
+  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  recibo ReciboGestion?
+  @@map("gestion_decisiones")
+}
+
+model ReciboGestion {
+  id String @id @default(uuid())
+  decisionId String @unique
+  numero String @unique
+  fecha DateTime @default(now())
+  total Decimal @db.Decimal(14, 2)
+  contenido Bytes?
+  decision DecisionGestion @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  @@map("gestion_recibos")
+}
+
+model EventoGestion {
+  id String @id @default(uuid())
+  declaracionId String?
+  usuarioId Int?
+  operacion String
+  resultado String
+  fecha DateTime @default(now())
+  declaracion DeclaracionGestion? @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  @@index([declaracionId, fecha])
+  @@map("gestion_eventos")
+}
+
+/// Acceso provisionado por la institución; nunca se deduce el patronal del NIT o ASUSS.
+model AccesoPortal {
+  empresaId Int @id
+  numeroPatronal String @unique
+  passwordHash String
+  debeCambiarPassword Boolean @default(true)
+  activo Boolean @default(true)
+  version Int @default(1)
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  @@map("portal_accesos")
+}
+
+/// Revisión durable por empresa, actualizada en la misma transacción de los datos.
+model SincronizacionPortal {
+  empresaId Int @id
+  version BigInt @default(0)
+  @@map("portal_sincronizacion")
+}

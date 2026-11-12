@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
+import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
 import {
   CotizacionesService,
@@ -80,6 +81,21 @@ export interface TrabajadorGrilla {
   ]
 })
 export class PortalEmpleadorPage implements OnInit, OnDestroy {
+  @HostListener('window:portal-sesion-expirada') sesionExpirada(): void { this.cerrarSesion(); this.mostrarAlerta('Sesión finalizada', 'Inicie sesión nuevamente con sus credenciales patronales.'); }
+  private readonly tiempoRealPortal = inject(TiempoRealPlanillasService);
+  private canalPortal?: Subscription;
+  conectadoPortal = false;
+  versionPortal = 0;
+  private clavePresentacion = '';
+  errorDeclaraciones = '';
+  private consultaHistorial?: Subscription;
+  iniciarTiempoReal(): void {
+    this.canalPortal?.unsubscribe();
+    this.canalPortal = this.tiempoRealPortal.observar(true).subscribe(e => {
+      this.conectadoPortal = e.conectado;
+      if (e.cambio && this.pantalla === 'dashboard' && !this.cargandoDeclaraciones) this.cargarMisDeclaraciones();
+    });
+  }
   // Estado exclusivamente visual del menú; no interviene en el trámite.
   menuCompacto = false;
   menuMovilAbierto = false;
@@ -95,7 +111,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   nitInput: string = '1023456789';
   passwordInput: string = '';
   cargandoLogin: boolean = false;
-  empresasDemo: any[] = [];
 
   // Cambio forzoso de clave
   passwordActual: string = '';
@@ -226,6 +241,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private temporizadorMora?: ReturnType<typeof setTimeout>;
 
   ngOnDestroy(): void {
+    this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe();
     this.consultaMora?.unsubscribe();
     clearTimeout(this.temporizadorMora);
   }
@@ -273,18 +289,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   documentoHistorialSeleccionado: DatosDocumentosPortalPdf | null = null;
 
   readonly SMN_VIGENTE = 3300.0;
+  private readonly cotizacionesService = inject(CotizacionesService);
+  private readonly router = inject(Router);
+  private readonly alertCtrl = inject(AlertController);
+  private readonly loadingCtrl = inject(LoadingController);
+  private readonly toastCtrl = inject(ToastController);
   private readonly pdfDocumentosService = inject(PortalDocumentosPdfService);
 
-  constructor(
-    private cotizacionesService: CotizacionesService,
-    private router: Router,
-    private alertCtrl: AlertController,
-    private loadingCtrl: LoadingController,
-    private toastCtrl: ToastController
-  ) {}
+  constructor() {}
 
   ngOnInit(): void {
-    this.cargarEmpresasDemo();
     const sesionGuardada = sessionStorage.getItem('integra_portal_empleador');
     if (sesionGuardada) {
       try {
@@ -298,24 +312,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.cargarPeriodosSugeridos();
+          this.iniciarTiempoReal();
+          this.autogenerarPlanillaDigital();
         }
       } catch (_) {}
     }
-  }
-
-  cargarEmpresasDemo(): void {
-    this.cotizacionesService.listarEmpresasDemoPortal().subscribe({
-      next: (demos) => {
-        this.empresasDemo = demos;
-      },
-      error: () => {
-        this.empresasDemo = [
-          { emp_id: 1, id: 1, razonSocial: 'Empresa Minera Nacional S.A.', nit: '1023456789', numeroPatronal: '730-01-0046', sector: 'MINERIA' },
-          { emp_id: 2, id: 2, razonSocial: 'CONSTRUCTORA SAN ANDRES S.R.L.', nit: '3491029015', numeroPatronal: '400-01-0012', sector: 'CONSTRUCCION' },
-          { emp_id: 3, id: 3, razonSocial: 'TRANSPORTE Y LOGISTICA ORIENTE S.A.', nit: '4928104018', numeroPatronal: '800-03-0089', sector: 'TRANSPORTE' }
-        ];
-      }
-    });
   }
 
   // --- Autenticación Patronal ---
@@ -341,29 +342,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         },
         error: () => {
           this.cargandoLogin = false;
-          // Fallback seguro de desarrollo
-          const emp = this.empresasDemo[0];
-          this.establecerSesion({
-            token: 'token-dev-portal',
-            empresa: {
-              emp_id: emp.id,
-              id: emp.id,
-              razonSocial: emp.razonSocial,
-              nit: emp.nit,
-              numeroPatronal: emp.numeroPatronal,
-              debeCambiarPassword: !this.passwordInput || this.passwordInput === '123456'
-            }
-          });
+          this.mostrarAlerta('No se pudo iniciar sesión', 'Verifique sus credenciales y que el acceso patronal esté habilitado.');
         }
       });
-  }
-
-  ingresarDemo(emp: any): void {
-    this.patronalInput = emp.numeroPatronal;
-    this.razonSocialInput = emp.razonSocial;
-    this.nitInput = emp.nit;
-    this.passwordInput = '123456';
-    this.ingresarConCredenciales();
   }
 
   establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean }): void {
@@ -386,6 +367,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.vistaDashboard = 'inicio';
       this.cargarMisDeclaraciones();
       this.cargarPeriodosSugeridos();
+      this.iniciarTiempoReal();
+      this.autogenerarPlanillaDigital();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
     }
   }
@@ -401,12 +384,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
 
     this.cargandoCambioPassword = true;
-    const empId = this.empresaActiva?.id || 1;
+    const empId = this.empresaActiva?.id;
+    if (!empId) { this.cargandoCambioPassword = false; return; }
 
     this.cotizacionesService
       .cambiarPasswordPortal(empId, this.passwordActual, this.passwordNuevo)
       .subscribe({
-        next: () => {
+        next: (res) => {
+          this.tokenPortal = res.token;
           this.cargandoCambioPassword = false;
           if (this.empresaActiva) {
             this.empresaActiva.debeCambiarPassword = false;
@@ -419,22 +404,19 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.cargarPeriodosSugeridos();
+          this.iniciarTiempoReal();
+          this.autogenerarPlanillaDigital();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
         },
         error: () => {
           this.cargandoCambioPassword = false;
-          if (this.empresaActiva) {
-            this.empresaActiva.debeCambiarPassword = false;
-          }
-          this.pantalla = 'dashboard';
-          this.vistaDashboard = 'inicio';
-          this.cargarPeriodosSugeridos();
-          this.mostrarToast('Contraseña actualizada. Bienvenido.');
+          this.mostrarAlerta('Contraseña no actualizada', 'Compruebe su contraseña actual y la conexión. No se ha habilitado el acceso.');
         }
       });
   }
 
   cerrarSesion(): void {
+    this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe(); this.misDeclaraciones = []; this.clavePresentacion = ''; this.conectadoPortal = false;
     this.consultaMora?.unsubscribe();
     clearTimeout(this.temporizadorMora);
     this.versionConsulta++;
@@ -472,6 +454,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
     if (vista === 'historial' && this.empresaActiva) {
       this.cargarMisDeclaraciones();
+      this.iniciarTiempoReal();
     }
   }
 
@@ -643,15 +626,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       .subscribe({
         next: (data) => {
           this.cargandoAutogeneracion = false;
+          this.versionPortal = data.versionPortal || 0;
           this.origenAutogeneracion = data.origenDatos || 'PADRON_AFILIADOS';
           this.descripcionOrigen = data.descripcionOrigen || 'Nómina autorrellenada desde el Módulo de Afiliaciones de INTEGRA.';
           this.trabajadoresGrilla = (data.trabajadores || []).map((t: any, idx: number) => ({
             ...t,
             nro: idx + 1,
-            paisNacionalidad: t.paisNacionalidad || 'Bolivia',
+            paisNacionalidad: t.paisNacionalidad || '',
             fechaNacimiento: t.fechaNacimiento || '',
-            sexo: t.sexo || 'V',
-            fechaIngreso: t.fechaIngreso || '01/02/2022',
+            sexo: t.sexo || '',
+            fechaIngreso: t.fechaIngreso || '',
             horasDia: Number(t.horasDia) || 8,
             tipoPersonal: t.tipoPersonal || 'PERMANENTE',
             haberBasico: Number(t.haberBasico) || 0,
@@ -670,106 +654,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         },
         error: () => {
           this.cargandoAutogeneracion = false;
-          this.cargarFallbackLocal();
+          this.trabajadoresGrilla = []; this.descripcionOrigen = 'No se pudo consultar la nómina real. Reintente cuando se restablezca la conexión.';
         }
       });
   }
 
-  cargarFallbackLocal(): void {
-    this.origenAutogeneracion = 'PADRON_AFILIADOS';
-    this.descripcionOrigen = 'Nómina precargada con datos de referencia de la empresa (incluye dependiente con sueldo menor al SMN).';
-    this.trabajadoresGrilla = [
-      {
-        nro: 1,
-        ci: '4829102 LP',
-        apellidosNombres: 'MAMANI CHOQUE JUAN CARLOS',
-        paisNacionalidad: 'Bolivia',
-        fechaNacimiento: '12/04/1985',
-        sexo: 'V',
-        cargo: 'JEFE DE OPERACIONES',
-        fechaIngreso: '02/01/2015',
-        horasDia: 8,
-        diasPagados: 30,
-        haberBasico: 8500.0,
-        bonoAntiguedad: 890.0,
-        bonoProduccion: 0.0,
-        subsidioFrontera: 0.0,
-        trabajoExtraordinario: 450.0,
-        pagoDominical: 0.0,
-        otrosBonos: 0.0,
-        totalGanado: 9840.0,
-        rcIva: 120.0,
-        otrosDescuentos: 0.0,
-      },
-      {
-        nro: 2,
-        ci: '3948192 SC',
-        apellidosNombres: 'RODRIGUEZ PAZ CARLOS ALBERTO',
-        paisNacionalidad: 'Bolivia',
-        fechaNacimiento: '22/09/1990',
-        sexo: 'V',
-        cargo: 'MECANICO INDUSTRIAL',
-        fechaIngreso: '15/03/2019',
-        horasDia: 8,
-        diasPagados: 30,
-        haberBasico: 4800.0,
-        bonoAntiguedad: 320.0,
-        bonoProduccion: 200.0,
-        subsidioFrontera: 0.0,
-        trabajoExtraordinario: 0.0,
-        pagoDominical: 0.0,
-        otrosBonos: 0.0,
-        totalGanado: 5320.0,
-        rcIva: 0.0,
-        otrosDescuentos: 0.0,
-      },
-      {
-        nro: 3,
-        ci: '6129481 CB',
-        apellidosNombres: 'VARGAS FLORES MARCELA',
-        paisNacionalidad: 'Bolivia',
-        fechaNacimiento: '08/11/1982',
-        sexo: 'M',
-        cargo: 'SECRETARIA ADMINISTRATIVA',
-        fechaIngreso: '01/06/2021',
-        horasDia: 8,
-        diasPagados: 30,
-        haberBasico: 3600.0,
-        bonoAntiguedad: 0.0,
-        bonoProduccion: 0.0,
-        subsidioFrontera: 0.0,
-        trabajoExtraordinario: 0.0,
-        pagoDominical: 0.0,
-        otrosBonos: 150.0,
-        totalGanado: 3750.0,
-        rcIva: 0.0,
-        otrosDescuentos: 0.0,
-      },
-      {
-        nro: 4,
-        ci: '7821940 OR',
-        apellidosNombres: 'CONDORI ROJAS LUCIA',
-        paisNacionalidad: 'Bolivia',
-        fechaNacimiento: '30/01/1998',
-        sexo: 'M',
-        cargo: 'AUXILIAR DE LIMPIEZA (MEDIO TIEMPO)',
-        fechaIngreso: '01/02/2023',
-        horasDia: 4,
-        diasPagados: 30,
-        haberBasico: 2500.0,
-        bonoAntiguedad: 0.0,
-        bonoProduccion: 0.0,
-        subsidioFrontera: 0.0,
-        trabajoExtraordinario: 0.0,
-        pagoDominical: 0.0,
-        otrosBonos: 0.0,
-        totalGanado: 2500.0,
-        rcIva: 0.0,
-        otrosDescuentos: 0.0,
-      },
-    ];
-    this.recalcularEnVivo();
-  }
 
   // --- Paso 2 y 3: Grilla MinTrabajo, Subtabla SMN y Hoja de Mora D.S. 25714 ---
 
@@ -1137,7 +1026,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       return;
     }
     this.declarandoEnLinea = true;
+    this.clavePresentacion ||= crypto.randomUUID();
     const payload = {
+      presentar: true, claveOperacion: this.clavePresentacion, versionPortal: this.versionPortal,
       gestion: this.gestion,
       mes: this.mes,
       periodoGestion: this.gestion,
@@ -1171,6 +1062,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         ciTrabajador: t.ci,
         nombreTrabajador: t.apellidosNombres,
         cargo: t.cargo,
+        paisNacionalidad: t.paisNacionalidad, fechaNacimiento: t.fechaNacimiento, fechaIngreso: t.fechaIngreso, horasDia: t.horasDia, rcIva: t.rcIva, otrosDescuentos: t.otrosDescuentos,
         sexo: t.sexo,
         tipoPersonal: t.tipoPersonal || 'PERMANENTE',
         diasPagados: t.diasPagados,
@@ -1200,14 +1092,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             return;
           }
           if (res.liquidacion?.resultado) this.aplicarResultadoMora(res.liquidacion.resultado);
-          this.declaracionFinalizada = res;
+          this.declaracionFinalizada = res; this.versionPortal = res.versionPortal; this.clavePresentacion = '';
           this.previsualizacionMora = res.liquidacion;
           this.ufvFechaObligacion = res.liquidacion.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = res.liquidacion.ufvPago?.valor ?? null;
           this.codigoTramiteCut = res.codigoTramite;
-          this.mostrarToast(`FORM. COT. 01 Presentado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
+          this.mostrarToast(`FORM. COT. 01 Presentado con Éxito. Número de Trámite (NTC): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
           this.cargarPeriodosSugeridos(true);
+          this.iniciarTiempoReal();
         },
         error: err => {
           this.declarandoEnLinea = false;
@@ -1529,16 +1422,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   cargarMisDeclaraciones(): void {
     if (!this.empresaActiva) return;
-    this.cargandoDeclaraciones = true;
-    this.cotizacionesService
+    this.cargandoDeclaraciones = true; this.errorDeclaraciones = '';
+    const empresaConsultada = this.empresaActiva.id;
+    this.consultaHistorial?.unsubscribe();
+    this.consultaHistorial = this.cotizacionesService
       .listarMisDeclaracionesPortal(this.empresaActiva.id)
       .subscribe({
         next: (decs) => {
           this.cargandoDeclaraciones = false;
-          this.misDeclaraciones = decs || [];
+          if (this.empresaActiva?.id === empresaConsultada) this.misDeclaraciones = decs || [];
         },
         error: () => {
-          this.cargandoDeclaraciones = false;
+          this.cargandoDeclaraciones = false; this.errorDeclaraciones = 'No se pudo actualizar el historial. Se conservan los últimos datos confirmados.';
         }
       });
   }

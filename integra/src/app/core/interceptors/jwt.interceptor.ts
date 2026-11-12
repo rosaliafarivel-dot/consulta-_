@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import {
   HttpEvent,
   HttpHandler,
@@ -21,16 +21,27 @@ import { AuthService } from '../services/auth.service';
 @Injectable()
 export class JwtInterceptor implements HttpInterceptor {
 
-  constructor(
-    private authService: AuthService,
-    private router: Router
-  ) {}
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     if (!req.url.startsWith(environment.apiUrl) && !req.url.startsWith('/dicomweb')) {
       return next.handle(req);
     }
 
+    if (req.url.startsWith(`${environment.apiUrl}/portal-empleador/`)) {
+      let token: string | undefined;
+      try { token = JSON.parse(sessionStorage.getItem('integra_portal_empleador') || 'null')?.token; } catch { /* Sin sesión patronal válida. */ }
+      const peticionPortal = token && !req.url.endsWith('/auth') ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+      // Una sesión patronal no cierra ni sustituye la sesión institucional de otra pestaña.
+      return next.handle(peticionPortal).pipe(catchError(error => {
+        if (error?.status === 401 && !req.url.endsWith('/auth')) {
+          sessionStorage.removeItem('integra_portal_empleador');
+          window.dispatchEvent(new Event('portal-sesion-expirada'));
+        }
+        return throwError(() => error);
+      }));
+    }
     const sesion = this.authService.obtenerSesion();
     const peticion = sesion
       ? req.clone({ setHeaders: { Authorization: `Bearer ${sesion.token}` } })
