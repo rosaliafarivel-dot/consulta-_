@@ -117,15 +117,23 @@ general.get('/sanciones', authJwt, controller.listarSanciones);
 
 // ─── Portal del Empleador (Externo / Aislado) ──────────────────────────────
 const portalEmpleador = Router();
-portalEmpleador.post('/liquidacion/previsualizar', controller.previsualizarLiquidacionPortal);
+
 
 // * POST /api/portal-empleador/auth
-portalEmpleador.post('/auth', controller.autenticarEmpleadorPortal);
+const acceso = require('../gestion-planillas/acceso-portal');
+portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmpleadorPortal);
+const asyncPortal = require('../../middleware/async-handler');
+portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
+portalEmpleador.param('empresaId', (req, res, next) => acceso.limitarEmpresa(req, res, next));
+portalEmpleador.post('/liquidacion/previsualizar', controller.previsualizarLiquidacionPortal);
+portalEmpleador.get('/eventos', asyncPortal((req, res) => require('../gestion-planillas/tiempo-real').emitir(req, res, async () => (await acceso.identidad(acceso.tokenDe(req))).empresaId)));
+portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data: { revision: await require('../gestion-planillas/tiempo-real').revision(req.portal.empresaId) } })));
+
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
-portalEmpleador.get('/tramites/:codigo', controller.buscarPlanillaPorCut);
+portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
 
 // * GET /api/portal-empleador/empresas-demo (acceso rápido modo demo)
-portalEmpleador.get('/empresas-demo', controller.listarEmpresasDemoPortal);
+
 
 // * GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla (Modo Digital SIAT / Sin Excel)
 portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', controller.autogenerarPlanillaPortal);
@@ -142,10 +150,10 @@ portalEmpleador.get('/plantilla-ovt', controller.descargarPlantillaOvt);
 // * POST /api/portal-empleador/empresas/:empresaId/pre-declarar-excel
 portalEmpleador.post(
   '/empresas/:empresaId/pre-declarar-excel',
-  procesarSubidaArchivo,
+  procesarSubidaArchivo, acceso.limitarEmpresa,
   controller.preDeclararPlanillaExcelPortal
 );
-portalEmpleador.post('/pre-declarar-excel', procesarSubidaArchivo, controller.preDeclararPlanillaExcelPortal);
+portalEmpleador.post('/pre-declarar-excel', procesarSubidaArchivo, acceso.limitarEmpresa, controller.preDeclararPlanillaExcelPortal);
 
 // * GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);

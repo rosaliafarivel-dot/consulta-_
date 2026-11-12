@@ -2,7 +2,7 @@
 const habilitado = process.env.GESTION_INTEGRATION === '1';
 const suite = habilitado ? describe : describe.skip;
 suite('Gestión documental: transacciones PostgreSQL y API', () => {
-  let p, admin, s, recibirEnvio, app, token, esquema, control;
+  let p, admin, s, recibirEnvio, app, token, basePruebas;
   const request = require('supertest');
   const { PDFDocument } = require('pdf-lib');
   const crypto = require('crypto');
@@ -10,22 +10,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   const consulta = { id: 910002 };
   let pdf;
   beforeAll(async () => {
-    const { PrismaClient } = require('@prisma/client');
-    const fs = require('fs'), path = require('path');
-    control = new PrismaClient();
-    esquema = `gp_test_${crypto.randomBytes(8).toString('hex')}`;
-    await control.$executeRawUnsafe(`CREATE SCHEMA "${esquema}"`);
-    const url = new URL(process.env.DATABASE_URL); url.searchParams.set('schema', esquema); process.env.DATABASE_URL = url.toString();
-    p = require('../../config/prisma-client');
-    for (const tabla of ['roles', 'usuarios', 'empresas', 'modulos', 'modulo_rol', 'planillas_salarios', 'detalles_aporte', 'liquidaciones_mora']) {
-      await p.$executeRawUnsafe(`CREATE TABLE "${esquema}"."${tabla}" (LIKE public."${tabla}" INCLUDING ALL)`);
-    }
-    const sql = fs.readFileSync(path.join(__dirname, '../../..', 'prisma/migrations/20261111120000_gestion_planillas_documental/migration.sql'), 'utf8');
-    let inicio = 0, bloque = false;
-    for (const m of sql.matchAll(/\$\$|;/g)) {
-      if (m[0] === '$$') bloque = !bloque;
-      else if (!bloque) { await p.$executeRawUnsafe(sql.slice(inicio, m.index + 1)); inicio = m.index + 1; }
-    }
+    basePruebas = await require('./base-pruebas').preparar(); p = basePruebas.p;
     await p.rol.createMany({ data: [{ id: 910001, codigo: 'admin', nombre: 'Admin QA' }, { id: 910002, codigo: 'asuss', nombre: 'Consulta QA' }] });
     await p.usuario.createMany({ data: [
       { id: 910001, nombre: 'Revisor', apellido: 'QA', usuario: 'gp_qa_admin', email: 'gp-admin@example.invalid', passwordHash: 'NO_LOGIN', rolId: 910001 },
@@ -40,11 +25,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     const doc = await PDFDocument.create(); doc.addPage().drawText('DOCUMENTO DE PRUEBA'); pdf = Buffer.from(await doc.save());
     admin = responsable;
   }, 60000);
-  afterAll(async () => {
-    if (p) await p.$disconnect();
-    if (control && /^gp_test_[a-f0-9]{16}$/.test(esquema)) await control.$executeRawUnsafe(`DROP SCHEMA "${esquema}" CASCADE`);
-    if (control) await control.$disconnect();
-  });
+  afterAll(async () => { if (basePruebas) await basePruebas.cerrar(); });
   async function crear(extra = {}) {
     const id = crypto.randomUUID().toUpperCase();
     const envio = { envioId: id, codigo: `COT-01-${id}`, empresaId: 910001, estado: 'PRESENTADA', gestion: 2026, mes: 9,
@@ -53,7 +34,6 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   }
   async function completar(id) {
     let d = await s.detalle(id, admin);
-    for (const tipo of ['COT01', 'PLANILLAS']) d = await s.adjuntar(id, { revision: d.revision, tipo }, { buffer: pdf, originalname: `${tipo}.pdf` }, admin);
     for (const tipo of ['COT01', 'PLANILLAS', 'PAGO', 'GESTORA', 'PAGO_GESTORA']) {
       d = await s.verificar(id, { revision: d.revision, tipo, verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-1', fechaPago: '2026-10-31', fechaPresencial: '2026-11-01', monto: '330.01' } }, admin);
     }
@@ -64,7 +44,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   test('API exige autenticación y el servidor rechaza permisos insuficientes', async () => {
     expect((await request(app).get('/gp/declaraciones')).status).toBe(401);
     const tokenPortal = require('jsonwebtoken').sign({ sub: 'empleador-910001', rolCodigo: 'PORTAL_EMPLEADOR' }, require('../../config/env').jwtSecret);
-    expect((await request(app).get('/gp/declaraciones').set('Authorization', `Bearer ${tokenPortal}`)).status).toBe(401);
+    expect((await request(app).get('/gp/declaraciones').set('Authorization', `Bearer ${tokenPortal}`)).status).toBe(403);
     expect((await request(app).get('/gp/declaraciones?q[]=invalido').set('Authorization', `Bearer ${token}`)).status).toBe(400);
     const d = await crear();
     const t = require('jsonwebtoken').sign({ sub: consulta.id, rolCodigo: 'admin' }, require('../../config/env').jwtSecret);
@@ -105,17 +85,15 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     await expect(s.verificar(d.id, { revision: r.revision, tipo: 'GESTORA', verificado: true }, admin)).rejects.toMatchObject({ status: 409 });
     await expect(p.decisionGestion.update({ where: { declaracionId: d.id }, data: { funcionario: 'Otro' } })).rejects.toThrow('inmutable');
   });
-  test('aprobación completa conserva centavos, reimpresión y claves de idempotencia', async () => {
+  test('aprobación sin archivos ni recibo provisional, idempotencia y consulta histórica', async () => {
     const nuevo = await crear(); const d = await completar(nuevo.id); expect(d.impedimentos).toEqual([]);
     const operacion = decision(d); const r = await s.decidir(d.id, operacion, admin);
-    expect(r.estado).toBe('APROBADA'); expect(r.decision.recibo.total).toBe('330.01');
-    const a = await s.recuperarRecibo(d.id, admin), b = await s.recuperarRecibo(d.id, admin);
-    expect(a.numero).toBe(b.numero); expect(a.fecha).toEqual(b.fecha); expect(a.contenido.equals(b.contenido)).toBe(true);
-    expect((await PDFDocument.load(a.contenido)).getPageCount()).toBeGreaterThan(0);
-    expect((await s.decidir(d.id, operacion, admin)).decision.recibo.id).toBe(r.decision.recibo.id);
+    expect(r.estado).toBe('APROBADA'); expect(r.decision.recibo).toBeNull();
+    expect((await s.decidir(d.id, operacion, admin)).decision.fecha).toBe(r.decision.fecha);
+    expect(await p.reciboGestion.count()).toBe(0);
+    await expect(s.recuperarRecibo(d.id, admin)).rejects.toMatchObject({ status: 501 });
     expect((await s.listar({ q: d.codigo }, admin)).total).toBe(0);
     expect((await s.listar({ empresaId: 910001, estado: 'APROBADA' }, consulta)).registros.some(x => x.id === d.id)).toBe(true);
-    await expect(p.reciboGestion.update({ where: { id: a.id }, data: { total: '1.00' } })).rejects.toThrow('original');
   });
   test('dos decisiones simultáneas: sólo una gana y la otra recibe conflicto', async () => {
     const nuevo = await crear(); const d = await completar(nuevo.id);
@@ -146,17 +124,18 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   });
   test('archivo corrupto no se incorpora ni verifica; una inconsistencia bloquea aprobación', async () => {
     const nuevo = await crear(); let d = await completar(nuevo.id);
-    await expect(s.adjuntar(d.id, { revision: d.revision, tipo: 'COT01' }, { buffer: Buffer.from('%PDF-invalido'), originalname: 'roto.pdf' }, admin)).rejects.toThrow('corrupto');
+    await expect(s.validarArchivo({ buffer: Buffer.from('%PDF-invalido'), originalname: 'roto.pdf' })).rejects.toThrow('corrupto');
     d = await s.verificar(d.id, { revision: d.revision, tipo: 'GESTORA', verificado: false, inconsistencia: true, observaciones: 'No coincide' }, admin);
     await expect(s.decidir(d.id, decision(d), admin)).rejects.toMatchObject({ status: 422 });
   });
-  test('fallo PDF recuperable sin duplicar decisión ni modificar emisión', async () => {
-    const nuevo = await crear(); const d = await completar(nuevo.id);
-    const update = jest.spyOn(p.reciboGestion, 'updateMany').mockRejectedValueOnce(new Error('Falla de almacenamiento simulada'));
-    const r = await s.decidir(d.id, decision(d), admin); update.mockRestore();
-    expect(r.estado).toBe('APROBADA'); expect(r.avisoRecibo).toContain('pendiente');
-    const recuperado = await s.recuperarRecibo(d.id, admin);
-    expect(recuperado.numero).toBe(r.decision.recibo.numero); expect(recuperado.fecha.toISOString()).toBe(r.decision.recibo.fecha);
-    expect(await p.decisionGestion.count({ where: { declaracionId: d.id } })).toBe(1);
+  test('motivos documentales pertenecen al expediente y no inventan faltantes', async () => {
+    const nuevo = await crear(); let d = await completar(nuevo.id);
+    expect(d.impedimentos).toEqual([]);
+    d = await s.verificar(d.id, { revision: d.revision, tipo: 'GESTORA', verificado: false, faltante: true }, admin);
+    expect(d.impedimentos).toEqual(['Formulario de la Gestora: no presentado']);
+    expect(d.requisitos.find(r => r.tipo === 'LIQUIDACION').estadoRevision).toBe('NO_APLICA');
+    const otro = await crear(); expect((await s.detalle(otro.id, admin)).requisitos.every(r => !r.verificacion?.faltante)).toBe(true);
+    d = await s.verificar(d.id, { revision: d.revision, tipo: 'GESTORA', verificado: true }, admin);
+    expect(d.impedimentos).toEqual([]);
   });
 });

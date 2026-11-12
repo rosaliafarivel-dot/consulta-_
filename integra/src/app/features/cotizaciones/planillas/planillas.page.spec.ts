@@ -1,8 +1,10 @@
+import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
+import { EMPTY } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { PlanillasPage } from './planillas.page';
 import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
 import { GestionPlanillasService } from './gestion-planillas.service';
@@ -14,9 +16,33 @@ describe('Gestión de Planillas: revisión', () => {
     api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
-    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: GestionPlanillasService, useValue: api }] });
+    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('permite verificación presencial sin selector de archivos y no confirma un fallo de red', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
+    const r = { tipo: 'COT01' as const, nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
+    c.declaracion = { ...declaracion(), requisitos: [r] }; fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input[type=file]')).toBeNull();
+    const checkbox = fixture.nativeElement.querySelector('.verificacion input[type=checkbox]') as HTMLInputElement;
+    expect(checkbox.disabled).toBeFalse();
+    api.verificar.and.returnValue(throwError(() => ({ status: 503 })));
+    checkbox.click(); fixture.detectChanges();
+    expect(api.verificar).toHaveBeenCalled(); expect(c.verificados).toBe(0); expect(checkbox.checked).toBeFalse(); expect(c.error).toBeTruthy(); fixture.destroy();
+  });
+  it('selecciona empresas con teclado y permite limpiar sin conservar el historial anterior', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
+    c.empresas = [{ id: 4, razonSocial: 'Empresa real QA', nit: 'QA' }]; c.sugerenciasAbiertas = true;
+    c.teclaEmpresa(new KeyboardEvent('keydown', { key: 'ArrowDown' })); c.teclaEmpresa(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(c.empresa?.id).toBe(4); expect(c.sugerenciasAbiertas).toBeFalse();
+    c.limpiarEmpresa(); expect(c.empresa).toBeNull(); expect(c.textoEmpresa).toBe(''); fixture.destroy();
+  });
+  it('al abrir otro expediente limpia confirmación, motivos y observaciones anteriores', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
+    c.declaracion = declaracion(); c.confirmacion = 'RECHAZADA'; c.motivo = 'Incidencia de otro expediente'; c.observaciones.COT01 = 'Anterior';
+    api.detalle.and.returnValue(of({ ...declaracion(), id: 'otro', requisitos: [] })); c.cargar('otro');
+    expect(c.confirmacion).toBeNull(); expect(c.motivo).toBe(''); expect(c.observaciones).toEqual({}); expect(c.problemasDocumentales).toEqual([]); fixture.destroy();
+  });
   it('renderiza sólo las tres pestañas solicitadas y transfiere el identificador sin otra búsqueda', () => {
     const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.pestanas button').length).toBe(3);

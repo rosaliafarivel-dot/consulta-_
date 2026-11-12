@@ -1,3 +1,4 @@
+import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, Subject, Subscription } from 'rxjs';
@@ -7,6 +8,13 @@ import { ArchivoGestion, DeclaracionGestion, EmpresaGestion, EventoGestion, Pago
 
 @Component({ standalone: false, selector: 'app-planillas', templateUrl: './planillas.page.html', styleUrls: ['./planillas.page.scss'] })
 export class PlanillasPage implements OnInit, OnDestroy {
+  private readonly tiempoReal = inject(TiempoRealPlanillasService);
+  conectado = false;
+  actualizacionPendiente = false;
+  sugerenciasAbiertas = false;
+  indiceEmpresa = -1;
+  fuenteAbierta: TipoRequisito | null = null;
+  faltantes: Partial<Record<TipoRequisito, boolean>> = {};
   private readonly api = inject(GestionPlanillasService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destruir = new Subject<void>();
@@ -48,7 +56,21 @@ export class PlanillasPage implements OnInit, OnDestroy {
   ngOnInit() {
     this.api.sesion().pipe(takeUntil(this.destruir)).subscribe({ next: s => { this.puedeRevisar = s.puedeRevisar; }, error: e => this.mostrarError(e) });
     this.busquedaEmpresas.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargarEmpresas());
-    this.cargarEmpresas();
+    this.tiempoReal.observar().pipe(takeUntil(this.destruir)).subscribe(e => {
+      this.conectado = e.conectado;
+      if (!e.cambio) return;
+      this.actualizacion++;
+      const d = this.declaracion;
+      if (!d || this.cargando) return;
+      if (this.guardando) return;
+      this.consulta?.unsubscribe();
+      this.consulta = this.api.detalle(d.id).subscribe({ next: nuevo => {
+        if (this.declaracion?.id !== d.id) return;
+        if (nuevo.revision === this.declaracion.revision && nuevo.estado === this.declaracion.estado) return;
+        if (this.guardando || this.confirmacion || this.cambiosSinGuardar) { this.actualizacionPendiente = true; return; }
+        this.recibir(nuevo);
+      }, error: e => this.mostrarError(e) });
+    });
   }
   ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
   cambiarVista(vista: 'seguimiento' | 'revision' | 'historial') { if (!this.guardando && !this.confirmacion) this.vista = vista; }
@@ -56,19 +78,19 @@ export class PlanillasPage implements OnInit, OnDestroy {
   cargar(id?: string) {
     if (this.guardando) return;
     if (!id && !this.codigo.trim()) { this.error = 'Introduzca el código COT-01 completo.'; return; }
-    this.consulta?.unsubscribe(); this.cerrarVisor(); this.error = ''; this.mensaje = ''; this.cargando = true; this.declaracion = null; this.auditoriaAbierta = false;
+    this.consulta?.unsubscribe(); this.cerrarVisor(); this.error = ''; this.mensaje = ''; this.cargando = true; this.declaracion = null; this.auditoriaAbierta = false; this.confirmacion = null; this.motivo = ''; this.eventos = []; this.observaciones = {}; this.inconsistencias = {}; this.faltantes = {}; this.fuenteAbierta = null;
     this.consulta = (id ? this.api.detalle(id) : this.api.buscar(this.codigo.trim())).subscribe({ next: d => { this.recibir(d); this.cargando = false; }, error: e => { this.mostrarError(e); this.cargando = false; } });
   }
   private recibir(d: DeclaracionGestion) {
-    this.declaracion = d; this.codigo = d.codigo; this.observaciones = {}; this.inconsistencias = {};
-    d.requisitos.forEach(r => { this.observaciones[r.tipo] = r.verificacion?.observaciones || ''; this.inconsistencias[r.tipo] = r.verificacion?.inconsistencia || false; });
+    this.declaracion = d; this.codigo = d.codigo || ''; this.observaciones = {}; this.inconsistencias = {}; this.faltantes = {}; this.actualizacionPendiente = false;
+    d.requisitos.forEach(r => { this.observaciones[r.tipo] = r.verificacion?.observaciones || ''; this.inconsistencias[r.tipo] = r.verificacion?.inconsistencia || false; this.faltantes[r.tipo] = r.verificacion?.faltante || false; });
     this.pago = d.pagoVerificado ? { ...d.pagoVerificado } : { banco: '', comprobante: '', fechaPago: '', fechaPresencial: '', monto: '' };
   }
   get editable() { return this.declaracion?.estado === 'PENDIENTE' && this.declaracion.permisos.revisar && !this.guardando; }
   get verificados() { return this.declaracion?.requisitos.filter(r => r.aplica && r.verificado).length || 0; }
   get aplicables() { return this.declaracion?.requisitos.filter(r => r.aplica).length || 0; }
   get cambiosSinGuardar() {
-    return !!this.declaracion && (this.declaracion.requisitos.some(r => (this.observaciones[r.tipo] || '') !== (r.verificacion?.observaciones || '') || !!this.inconsistencias[r.tipo] !== !!r.verificacion?.inconsistencia)
+    return !!this.declaracion && (this.declaracion.requisitos.some(r => (this.observaciones[r.tipo] || '') !== (r.verificacion?.observaciones || '') || !!this.inconsistencias[r.tipo] !== !!r.verificacion?.inconsistencia || !!this.faltantes[r.tipo] !== !!r.verificacion?.faltante)
       || (['banco', 'comprobante', 'fechaPago', 'fechaPresencial', 'monto'] as const).some(k => this.pago[k] !== (this.declaracion?.pagoVerificado?.[k] || '')));
   }
   get aprobarHabilitado() { return this.editable && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
@@ -78,23 +100,15 @@ export class PlanillasPage implements OnInit, OnDestroy {
   verificar(r: RequisitoGestion, valor: boolean) {
     if (!this.declaracion || !this.editable) return;
     this.guardando = true; this.error = '';
-    const otrasObservaciones = { ...this.observaciones }, otrasIncidencias = { ...this.inconsistencias }, pago = { ...this.pago };
-    this.api.verificar(this.declaracion, r.tipo, valor, this.observaciones[r.tipo] || '', this.inconsistencias[r.tipo] || false, r.tipo === 'PAGO' ? this.pago : undefined)
-      .pipe(takeUntil(this.destruir)).subscribe({ next: d => { this.recibir(d); d.requisitos.filter(item => item.tipo !== r.tipo).forEach(item => { this.observaciones[item.tipo] = otrasObservaciones[item.tipo]; this.inconsistencias[item.tipo] = otrasIncidencias[item.tipo]; }); if (r.tipo !== 'PAGO') this.pago = pago; this.guardando = false; this.actualizacion++; this.mensaje = 'Verificación guardada con usuario y fecha.'; }, error: e => { this.guardando = false; this.mostrarError(e); } });
-  }
-  adjuntar(r: RequisitoGestion, evento: Event) {
-    const input = evento.target as HTMLInputElement; const archivo = input.files?.[0]; input.value = '';
-    if (!archivo || !this.declaracion || !this.editable) return;
-    if (this.cambiosSinGuardar) { this.error = 'Guarde los cambios de revisión antes de adjuntar otro archivo.'; return; }
-    if (archivo.size > 15 * 1024 * 1024) { this.error = 'El archivo supera los 15 MB.'; return; }
-    this.guardando = true; this.error = '';
-    this.api.adjuntar(this.declaracion, r.tipo, archivo).pipe(takeUntil(this.destruir)).subscribe({ next: d => { this.recibir(d); this.guardando = false; this.mensaje = 'Copia interna guardada. Verifique manualmente el requisito completo.'; }, error: e => { this.guardando = false; this.mostrarError(e); } });
+    const otrasObservaciones = { ...this.observaciones }, otrasIncidencias = { ...this.inconsistencias }, otrosFaltantes = { ...this.faltantes }, pago = { ...this.pago };
+    this.api.verificar(this.declaracion, r.tipo, valor, this.observaciones[r.tipo] || '', this.inconsistencias[r.tipo] || false, r.tipo === 'PAGO' ? this.pago : undefined, this.faltantes[r.tipo] || false)
+      .pipe(takeUntil(this.destruir)).subscribe({ next: d => { this.recibir(d); d.requisitos.filter(item => item.tipo !== r.tipo).forEach(item => { this.observaciones[item.tipo] = otrasObservaciones[item.tipo]; this.inconsistencias[item.tipo] = otrasIncidencias[item.tipo]; this.faltantes[item.tipo] = otrosFaltantes[item.tipo]; }); if (r.tipo !== 'PAGO') this.pago = pago; this.guardando = false; this.actualizacion++; this.mensaje = 'Verificación guardada con usuario y fecha.'; }, error: e => { this.guardando = false; this.mostrarError(e); } });
   }
   async abrirArchivo(a: ArchivoGestion) {
     if (!this.declaracion) return;
     this.error = ''; const secuencia = ++this.visorSecuencia; const id = this.declaracion.id;
     try { const blob = await firstValueFrom(this.api.archivo(id, a.id)); if (secuencia === this.visorSecuencia && !this.destruido) { this.mostrarVisor(blob, a.nombre); this.visorArchivo = a; } }
-    catch (e) { this.mostrarError(e); if (this.editable && this.declaracion.id === id) { const r = this.declaracion.requisitos.find(item => item.tipo === a.tipo); if (r?.verificado) this.verificar(r, false); } }
+    catch (e) { this.mostrarError(e); }
   }
   private mostrarVisor(blob: Blob, nombre: string) {
     this.cerrarVisor();
@@ -104,11 +118,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     this.visor = { url, segura: this.sanitizer.bypassSecurityTrustResourceUrl(url), nombre, mime: blob.type };
   }
   cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorArchivo = null; }
-  errorVisor() {
-    const archivo = this.visorArchivo; this.cerrarVisor(); this.error = 'El documento no pudo visualizarse. No debe considerarse verificado.';
-    const r = this.declaracion?.requisitos.find(item => item.tipo === archivo?.tipo);
-    if (r && this.editable) { this.observaciones[r.tipo] = 'No se pudo visualizar el documento.'; this.inconsistencias[r.tipo] = true; this.verificar(r, false); }
-  }
+  errorVisor() { this.cerrarVisor(); this.error = 'No se pudo visualizar el archivo. Puede reintentar; su revisión presencial no se ha modificado.'; }
   descargar() { if (!this.visor) return; const a = document.createElement('a'); a.href = this.visor.url; a.download = this.visor.nombre; a.click(); }
   imprimir() { if (this.visor) window.open(this.visor.url, '_blank', 'noopener,noreferrer'); }
   prepararDecision(tipo: 'APROBADA' | 'RECHAZADA') {
@@ -123,16 +133,30 @@ export class PlanillasPage implements OnInit, OnDestroy {
       this.mensaje = d.avisoRecibo || `Declaración ${d.estado === 'APROBADA' ? 'aprobada' : 'rechazada'}. Decisión definitiva registrada.`;
     }, error: e => { this.guardando = false; this.mostrarError(e); if (e.status === 409) this.confirmacion = null; } });
   }
-  async reimprimir() {
-    if (!this.declaracion?.decision?.recibo || this.guardando) return;
-    this.guardando = true; this.error = '';
-    try { const b = await firstValueFrom(this.api.recibo(this.declaracion.id)); if (!this.destruido) this.mostrarVisor(b, `${this.declaracion.decision.recibo.numero}.pdf`); }
-    catch (e) { this.mostrarError(e); } finally { this.guardando = false; }
+  get problemasFinancieros() { return (this.declaracion?.impedimentos || []).filter(p => !this.declaracion?.requisitos.some(r => p.startsWith(r.nombre + ':'))); }
+  get problemasDocumentales() { return (this.declaracion?.requisitos || []).filter(r => r.aplica && !r.verificado); }
+  estadoRequisito(r: RequisitoGestion) {
+    return !r.aplica ? 'No aplica' : r.verificado ? 'Verificado' : r.verificacion?.inconsistencia ? 'Documento observado' : r.verificacion?.faltante ? 'No presentado' : 'Pendiente de verificación';
   }
-  buscarEmpresas() { this.consultaEmpresas?.unsubscribe(); this.busquedaEmpresas.next(); }
+  buscarEmpresas() {
+    this.empresa = null; this.empresas = []; this.indiceEmpresa = -1; this.sugerenciasAbiertas = true;
+    this.consultaEmpresas?.unsubscribe(); this.busquedaEmpresas.next();
+  }
   cargarEmpresas() {
-    this.consultaEmpresas?.unsubscribe(); this.cargandoEmpresas = true; this.errorEmpresas = '';
+    this.consultaEmpresas?.unsubscribe(); this.errorEmpresas = '';
+    if (this.textoEmpresa.trim().length < 2) { this.empresas = []; this.cargandoEmpresas = false; return; }
+    this.cargandoEmpresas = true;
     this.consultaEmpresas = this.api.empresas(this.textoEmpresa).subscribe({ next: empresas => { this.empresas = empresas; this.cargandoEmpresas = false; }, error: e => { this.empresas = []; this.cargandoEmpresas = false; this.errorEmpresas = this.textoError(e); } });
+  }
+  seleccionarEmpresa(empresa: EmpresaGestion) { this.empresa = empresa; this.textoEmpresa = empresa.razonSocial; this.sugerenciasAbiertas = false; this.indiceEmpresa = -1; }
+  limpiarEmpresa() { this.consultaEmpresas?.unsubscribe(); this.empresa = null; this.textoEmpresa = ''; this.empresas = []; this.sugerenciasAbiertas = false; this.indiceEmpresa = -1; }
+  teclaEmpresa(e: KeyboardEvent) {
+    if (e.key === 'Escape') { this.sugerenciasAbiertas = false; return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); this.sugerenciasAbiertas = true;
+      this.indiceEmpresa = Math.max(0, Math.min(this.empresas.length - 1, this.indiceEmpresa + (e.key === 'ArrowDown' ? 1 : -1)));
+    }
+    if (e.key === 'Enter' && this.sugerenciasAbiertas && this.empresas[this.indiceEmpresa]) { e.preventDefault(); this.seleccionarEmpresa(this.empresas[this.indiceEmpresa]); }
   }
   async sincronizar() {
     this.sincronizando = true; this.error = ''; let total = 0; const incidencias = new Set<string>();

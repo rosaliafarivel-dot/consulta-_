@@ -9,7 +9,7 @@
   <ng-container *ngIf="!historial || empresa">
     <div class="filtros">
       <label class="buscador" *ngIf="!historial">Buscar pendientes<input type="search" [(ngModel)]="filtros.q" (ngModelChange)="buscar()" placeholder="Buscar empresa, código COT-01 o declaración pendiente..."></label>
-      <label *ngIf="historial">Decisión<select [(ngModel)]="filtros.estado" (change)="cambiar()"><option value="">Todas</option><option value="PENDIENTE">Pendiente</option><option value="APROBADA">Aprobada</option><option value="RECHAZADA">Rechazada</option></select></label>
+      <label *ngIf="historial">Decisión<select [(ngModel)]="filtros.estado" (change)="cambiar()"><option value="">Todas</option><option value="BORRADOR">En preparación</option><option value="PENDIENTE">Pendiente</option><option value="APROBADA">Aprobada</option><option value="RECHAZADA">Rechazada</option></select></label>
       <label>Fecha de recepción<select [(ngModel)]="filtros.fechas" (change)="cambiar()"><option value="todas">Todas las fechas</option><option value="hoy">Hoy</option><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="rango">Rango personalizado</option></select></label>
       <label *ngIf="filtros.fechas === 'rango'">Desde<input type="date" [(ngModel)]="filtros.desde" (change)="cambiar()"></label><label *ngIf="filtros.fechas === 'rango'">Hasta<input type="date" [(ngModel)]="filtros.hasta" (change)="cambiar()"></label>
       <label>Periodo declarado<input type="month" [(ngModel)]="filtros.periodo" (change)="cambiar()"></label>
@@ -20,10 +20,10 @@
     <div class="tabla-scroll" tabindex="0" aria-label="Tabla de declaraciones con desplazamiento horizontal" *ngIf="datos">
       <table><caption>{{ historial ? 'Historial cronológico de la empresa' : 'Declaraciones pendientes de decisión' }} · {{ datos.total }} resultados</caption>
         <thead><tr><th>Código COT-01</th><th *ngIf="!historial">Empresa / Patronal</th><th>Periodo</th><th *ngIf="!historial">Recepción (Bolivia)</th><th>Dependientes</th><th>Importes</th><th>Estado</th><th *ngIf="historial">Decisión por / Fecha</th><th>Acción</th></tr></thead>
-        <tbody><tr *ngFor="let d of datos.registros; trackBy: identidad"><td><strong>{{ d.codigo }}</strong></td><td *ngIf="!historial">{{ d.datos.razonSocial }}<small>{{ d.datos.codigoPatronal || 'Patronal no registrado' }}</small></td><td>{{ d.periodo }}</td>
+        <tbody><tr *ngFor="let d of datos.registros; trackBy: identidad"><td><strong>{{ d.codigo || 'No disponible' }}</strong></td><td *ngIf="!historial">{{ d.datos.razonSocial }}<small>{{ d.datos.codigoPatronal || 'Patronal no registrado' }}</small></td><td>{{ d.periodo }}</td>
           <td *ngIf="!historial">{{ d.recibidoEn | date:'dd/MM/yyyy':'-0400' }}<small>{{ d.datos.horaRecepcionDisponible ? (d.recibidoEn | date:'HH:mm':'-0400') : 'Hora no registrada' }}</small></td><td>{{ d.datos.dependientes }}</td>
           <td><strong>{{ bs(d.total) }}</strong><details *ngIf="historial"><summary>Desglose</summary><small>Aporte: {{ bs(d.datos.aporte) }}</small><small>Complementarios: {{ bs(d.datos.complementarios) }}</small><small>Recargos: {{ bs(d.datos.recargos) }}</small></details></td>
-          <td><span class="estado" [class.resuelta]="d.estado !== 'PENDIENTE'">{{ estado(d) }}</span><small [class.mora]="d.situacion.fueraPlazo">{{ d.situacion.fueraPlazo ? 'En mora / Fuera del plazo' : 'Dentro del plazo' }}</small><small>{{ d.situacion.pago }}</small></td>
+          <td><span class="estado" [class.aprobada]="d.estado === 'APROBADA'" [class.rechazada]="d.estado === 'RECHAZADA'">{{ estado(d) }}</span><small [class.mora]="d.situacion.fueraPlazo">{{ d.estado === 'BORRADOR' ? 'No presentada' : d.situacion.fueraPlazo ? 'En mora / Fuera del plazo' : 'Dentro del plazo' }}</small><small>{{ d.situacion.pago }}</small></td>
           <td *ngIf="historial">{{ d.decision?.funcionario || 'Sin decisión registrada' }}<small *ngIf="d.decision">{{ d.decision.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></td>
           <td><button type="button" class="abrir" (click)="abrir.emit(d.id)">{{ historial ? 'Ir a declaratoria' : 'Ir a declaración' }}</button></td>
         </tr><tr *ngIf="!datos.registros.length"><td colspan="9" class="vacio">No hay declaraciones que coincidan con los filtros.</td></tr></tbody>

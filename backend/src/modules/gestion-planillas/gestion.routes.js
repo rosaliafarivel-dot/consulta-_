@@ -1,5 +1,4 @@
 const { Router } = require('express');
-const multer = require('multer');
 const { z } = require('zod');
 const { authJwt } = require('../../middleware/auth-jwt');
 const asyncHandler = require('../../middleware/async-handler');
@@ -13,7 +12,7 @@ const consulta = z.object({
   categoria: z.enum(['todos', 'dentro', 'mora']).optional(), orden: z.enum(['asc', 'desc']).optional(),
   fechas: z.enum(['todas', 'hoy', 'semana', 'mes', 'rango']).optional(),
   desde: z.string().max(10).optional(), hasta: z.string().max(10).optional(), periodo: z.string().max(7).optional(),
-  estado: z.enum(['PENDIENTE', 'APROBADA', 'RECHAZADA']).optional(),
+  estado: z.enum(['BORRADOR', 'PENDIENTE', 'PRESENTADA', 'OBSERVADA', 'APROBADA', 'RECHAZADA']).optional(),
 }).strict();
 router.use((req, res, next) => {
   if (!consulta.safeParse(req.query).success) return next(new ApiError(400, 'filtros_invalidos', 'Los filtros de consulta no son válidos.'));
@@ -27,22 +26,20 @@ const validar = esquema => (req, res, next) => {
   req.body = resultado.data; next();
 };
 const verificacion = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['COT01', 'PLANILLAS', 'LIQUIDACION', 'PAGO', 'GESTORA', 'PAGO_GESTORA']),
-  verificado: z.boolean(), inconsistencia: z.boolean().optional(), observaciones: z.string().max(2000).optional(),
+  verificado: z.boolean(), faltante: z.boolean().optional(), inconsistencia: z.boolean().optional(), observaciones: z.string().max(2000).optional(),
   pago: z.object({ banco: z.string().max(120), comprobante: z.string().max(120), fechaPago: z.string(), fechaPresencial: z.string(), monto: z.string() }).optional() });
 const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80) });
-router.get('/sesion', json(r => s.actor(r.usuario)));
+router.get('/eventos', asyncHandler(async (req, res) => require('./tiempo-real').emitir(req, res, async () => { require('jsonwebtoken').verify(require('./acceso-portal').tokenDe(req), require('../../config/env').jwtSecret); await s.actor(req.usuario); return null; })));
+router.get('/cambios', json(async r => { await s.actor(r.usuario); return { revision: await require('./tiempo-real').revision() }; }));
+router.get('/sesion', json(async r => { const actor = await s.actor(r.usuario); const historico = await require('./recepcion').sincronizarHistorico(r.usuario); return { ...actor, historico }; }));
 router.get('/declaraciones', json(r => s.listar(r.query, r.usuario)));
 router.get('/empresas', json(r => s.empresas(r.query.q, r.usuario)));
 router.get('/buscar', json(r => s.buscar(r.query.codigo || '', r.usuario)));
-router.post('/sincronizar', json(r => require('./recepcion').sincronizar(r.usuario)));
+router.post('/sincronizar', json(r => require('./recepcion').sincronizarHistorico(r.usuario)));
 router.get('/:id', json(r => s.detalle(r.params.id, r.usuario)));
 router.get('/:id/auditoria', json(r => s.auditoria(r.params.id, r.query.pagina, r.usuario)));
 router.post('/:id/verificaciones', validar(verificacion), json(r => s.verificar(r.params.id, r.body, r.usuario)));
 router.post('/:id/decision', validar(decision), json(r => s.decidir(r.params.id, r.body, r.usuario)));
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 2 } }).single('archivo');
-router.post('/:id/documentos', asyncHandler(async (req, res, next) => { await s.actor(req.usuario, true); next(); }),
-  (req, res, next) => upload(req, res, err => next(err ? new ApiError(400, 'archivo_invalido', 'Adjunte un archivo de hasta 15 MB.') : undefined)),
-  json(r => s.adjuntar(r.params.id, r.body, r.file, r.usuario)));
 router.get('/:id/documentos/:archivoId', asyncHandler(async (req, res) => {
   const a = await s.archivo(req.params.id, req.params.archivoId, req.usuario);
   res.set('Content-Security-Policy', "default-src 'none'; sandbox");

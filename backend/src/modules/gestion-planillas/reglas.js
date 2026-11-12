@@ -33,14 +33,15 @@ function requisitos(d) {
     const archivos = (d.documentos || []).filter(a => a.tipo === tipo);
     const verificacion = (d.verificaciones || []).find(v => v.tipo === tipo);
     const aplica = tipo !== 'LIQUIDACION' || mora;
-    return { tipo, nombre: NOMBRES[i], origen: i < 3 ? 'DIGITAL' : 'PRESENCIAL', aplica, archivos,
-      verificacion: verificacion || null, verificado: Boolean(verificacion?.verificado && !verificacion.inconsistencia),
-      disponible: i >= 3 || archivos.length > 0 };
+    const verificado = Boolean(verificacion?.verificado && !verificacion.inconsistencia && !verificacion.faltante);
+    const estadoRevision = !aplica ? 'NO_APLICA' : verificado ? 'VERIFICADO' : verificacion?.inconsistencia ? 'OBSERVADO' : verificacion?.faltante ? 'FALTANTE' : 'PENDIENTE';
+    return { tipo, nombre: NOMBRES[i], origen: i < 3 ? 'DIGITAL' : 'PRESENCIAL', aplica, archivos, estadoRevision,
+      verificacion: verificacion || null, verificado,
+      fuenteDisponible: i < 3 && Boolean(d.datos?.portal), disponible: true };
   });
 }
 function impedimentos(d) {
-  const pendientes = requisitos(d).filter(r => r.aplica && (!r.verificado || !r.disponible)).map(r => r.nombre);
-  if (!d.pagoVerificado) pendientes.push('Fecha e importe de pago presencial pendientes de verificación');
+  const pendientes = requisitos(d).filter(r => r.aplica && !r.verificado).map(r => `${r.nombre}: ${r.estadoRevision === 'OBSERVADO' ? 'documento observado' : r.estadoRevision === 'FALTANTE' ? 'no presentado' : 'pendiente de verificación'}`);
   if (d.pagoVerificado && !new Prisma.Decimal(d.pagoVerificado.monto).equals(d.total)) pendientes.push('El pago verificado no coincide con el total declarado');
   if (d.datos.inconsistencias?.length) pendientes.push(...d.datos.inconsistencias);
   if (d.estado !== 'PENDIENTE') pendientes.push('La declaración ya tiene una decisión definitiva');

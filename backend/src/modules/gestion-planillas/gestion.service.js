@@ -2,7 +2,6 @@ const crypto = require('crypto');
 const { Prisma } = require('@prisma/client');
 const { PDFDocument } = require('pdf-lib');
 const prisma = require('../../config/prisma-client');
-const { generarRecibo } = require('./recibo');
 const { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, dinero, situacion, requisitos, impedimentos } = require('./reglas');
 
 const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mime: true, sha256: true, creadoEn: true };
@@ -28,12 +27,13 @@ async function evento(tx, id, u, operacion, resultado = 'OK') {
 }
 async function detalle(id, usuario) {
   const u = await actor(usuario);
+  if (id.startsWith('fuente:')) return require('./historial-fuentes').detalleFuente(id, u);
   const d = await prisma.declaracionGestion.findUnique({ where: { id }, include });
   if (!d) falla('Declaración no encontrada.', 404);
   return presentar(d, u);
 }
 function presentar(d, u) {
-  return { ...json(d), situacion: situacion(d, d.pagoVerificado), requisitos: requisitos(d), impedimentos: impedimentos(d),
+  return { ...json(d), total: d.total.toFixed(2), situacion: situacion(d, d.pagoVerificado), requisitos: requisitos(d), impedimentos: impedimentos(d),
     permisos: { revisar: u.puedeRevisar }, funcionarioActual: u.nombre };
 }
 async function buscar(codigo, usuario) {
@@ -76,6 +76,7 @@ async function listar(q, usuario) {
   const u = await actor(usuario);
   const historial = Boolean(q.empresaId);
   const base = filtros(q, historial);
+  if (historial) return require('./historial-fuentes').listarHistorial(q, base, u, presentar);
   const where = { ...base, ...(!historial && ['dentro', 'mora'].includes(q.categoria) ? { fueraPlazo: q.categoria === 'mora' } : {}) };
   const orden = q.orden === 'asc' ? 'asc' : 'desc';
   const paginaSolicitada = Math.max(1, Math.min(1000000, Math.floor(Number(q.pagina) || 1)));
@@ -103,8 +104,9 @@ async function listar(q, usuario) {
 async function empresas(q, usuario) {
   await actor(usuario);
   const texto = String(q || '').trim().slice(0, 120);
-  return prisma.empresa.findMany({ where: texto ? { OR: [{ razonSocial: { contains: texto, mode: 'insensitive' } }, { nit: { contains: texto } }] } : {},
-    select: { id: true, razonSocial: true, nit: true }, orderBy: { razonSocial: 'asc' }, take: 30 });
+  if (texto.length < 2) return [];
+  return prisma.empresa.findMany({ where: texto ? { OR: [{ razonSocial: { contains: texto, mode: 'insensitive' } }, { nit: { contains: texto } }, { accesoPortal: { numeroPatronal: { contains: texto, mode: 'insensitive' } } }] } : {},
+    select: { id: true, razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } }, orderBy: { razonSocial: 'asc' }, take: 30 });
 }
 async function transaccion(id, revision, usuario, accion) {
   const u = await actor(usuario, true);
@@ -122,14 +124,14 @@ async function transaccion(id, revision, usuario, accion) {
   }
 }
 async function verificar(id, body, usuario) {
-  const { tipo, verificado, inconsistencia = false } = body;
-  if (!TIPOS.includes(tipo) || typeof verificado !== 'boolean' || typeof inconsistencia !== 'boolean') falla('Verificación inválida.');
+  const { tipo, verificado, inconsistencia = false, faltante = false } = body;
+  if (!TIPOS.includes(tipo) || typeof verificado !== 'boolean' || typeof inconsistencia !== 'boolean' || typeof faltante !== 'boolean') falla('Verificación inválida.');
   const observaciones = String(body.observaciones || '').trim();
   if (observaciones.length > 2000) falla('La observación no debe superar 2000 caracteres.');
   if (inconsistencia && !observaciones) falla('Describa la inconsistencia documental.');
   await transaccion(id, body.revision, usuario, async (tx, d, u) => {
     const r = requisitos(d).find(item => item.tipo === tipo);
-    if (!r.aplica || (verificado && (!r.disponible || inconsistencia))) falla('No se puede verificar un requisito ausente, no aplicable o inconsistente.');
+    if (!r.aplica || (verificado && (inconsistencia || faltante))) falla('Un requisito observado, faltante o no aplicable no puede marcarse como verificado.');
     if (tipo === 'PAGO') {
       let pago = null;
       if (verificado) {
@@ -142,7 +144,7 @@ async function verificar(id, body, usuario) {
       }
       await tx.declaracionGestion.update({ where: { id }, data: { pagoVerificado: pago || Prisma.DbNull, fueraPlazo: situacion(d, pago).fueraPlazo } });
     }
-    await tx.verificacionGestion.create({ data: { declaracionId: id, tipo, verificado, inconsistencia, observaciones, usuarioId: u.id, funcionario: u.nombre } });
+    await tx.verificacionGestion.create({ data: { declaracionId: id, tipo, verificado, inconsistencia, faltante, observaciones, usuarioId: u.id, funcionario: u.nombre } });
     await evento(tx, id, u, `VERIFICAR_${tipo}`, verificado ? 'VERIFICADO' : 'PENDIENTE');
   });
   return detalle(id, usuario);
@@ -170,18 +172,6 @@ async function validarArchivo(file) {
   return { mime, nombre: String(file.originalname || 'documento').replace(/[\x00-\x1f\\/]/g, '_').slice(0, 160),
     contenido: file.buffer, sha256: crypto.createHash('sha256').update(file.buffer).digest('hex') };
 }
-async function adjuntar(id, body, file, usuario) {
-  await actor(usuario, true);
-  if (!TIPOS.includes(body.tipo)) falla('Tipo de documento inválido.');
-  const archivo = await validarArchivo(file);
-  await transaccion(id, Number(body.revision), usuario, async (tx, d, u) => {
-    if (d.documentos.some(a => a.tipo === body.tipo && a.sha256 === archivo.sha256)) return;
-    await tx.documentoGestion.create({ data: { ...archivo, declaracionId: id, tipo: body.tipo, origen: 'COPIA_INTERNA', usuarioId: u.id } });
-    await tx.verificacionGestion.create({ data: { declaracionId: id, tipo: body.tipo, verificado: false, observaciones: 'Se añadió un archivo. Revisar nuevamente el requisito completo.', usuarioId: u.id, funcionario: u.nombre } });
-    await evento(tx, id, u, 'ADJUNTAR_COPIA_INTERNA');
-  });
-  return detalle(id, usuario);
-}
 async function archivo(id, archivoId, usuario) {
   const u = await actor(usuario);
   const a = await prisma.documentoGestion.findFirst({ where: { id: archivoId, declaracionId: id } });
@@ -204,33 +194,18 @@ async function decidir(id, body, usuario) {
       const decision = await tx.decisionGestion.create({ data: { declaracionId: id, claveOperacion: body.claveOperacion, tipo: body.tipo,
         usuarioId: responsable.id, funcionario: responsable.nombre, motivo, checklist: json(requisitos(d)) } });
       await tx.declaracionGestion.update({ where: { id }, data: { estado: body.tipo } });
-      if (body.tipo === 'APROBADA') await tx.reciboGestion.create({ data: { decisionId: decision.id, numero: `GP-${decision.id.toUpperCase()}`, fecha: decision.fecha, total: d.total } });
       await evento(tx, id, responsable, body.tipo);
     });
   }
-  let avisoRecibo = null;
-  if (body.tipo === 'APROBADA') {
-    try { await recuperarRecibo(id, usuario, false); }
-    catch { avisoRecibo = 'La aprobación quedó guardada. La emisión PDF está pendiente; use Recuperar recibo para reintentar con el mismo número.'; }
-  }
-  return { ...await detalle(id, usuario), avisoRecibo };
+  return { ...await detalle(id, usuario), avisoRecibo: null };
 }
-async function recuperarRecibo(id, usuario, auditar = true) {
-  const u = await actor(usuario, true);
-  const d = await prisma.declaracionGestion.findUnique({ where: { id }, include: { decision: { include: { recibo: true } } } });
-  if (d?.estado !== 'APROBADA' || !d.decision?.recibo) falla('No hay un recibo de aprobación registrado para esta declaración.', 404);
-  let r = d.decision.recibo;
-  if (!r.contenido) {
-    const contenido = await generarRecibo(d, d.decision, r);
-    await prisma.reciboGestion.updateMany({ where: { id: r.id, contenido: null }, data: { contenido } });
-    r = await prisma.reciboGestion.findUnique({ where: { id: r.id } });
-  }
-  if (auditar) await evento(prisma, id, u, 'REIMPRIMIR_RECIBO');
-  return r;
+async function recuperarRecibo(id, usuario) {
+  await actor(usuario);
+  falla('La emisión de constancias está pendiente del formato institucional definitivo.', 501);
 }
 async function auditoria(id, pagina, usuario) {
   await actor(usuario);
   const p = Math.max(1, Math.floor(Number(pagina) || 1));
   return prisma.eventoGestion.findMany({ where: { declaracionId: id }, orderBy: [{ fecha: 'desc' }, { id: 'desc' }], skip: (p - 1) * 25, take: 25 });
 }
-module.exports = { actor, detalle, buscar, listar, empresas, verificar, adjuntar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, filtros };
+module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, filtros };

@@ -1,14 +1,15 @@
-export type EstadoDeclaracion = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+export type EstadoDeclaracion = 'BORRADOR' | 'PRESENTADA' | 'OBSERVADA' | 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
 export type TipoRequisito = 'COT01' | 'PLANILLAS' | 'LIQUIDACION' | 'PAGO' | 'GESTORA' | 'PAGO_GESTORA';
 export interface ArchivoGestion { id: string; tipo: TipoRequisito; nombre: string; mime: string; origen: string; }
-export interface VerificacionGestion { tipo: TipoRequisito; verificado: boolean; inconsistencia: boolean; observaciones: string; funcionario: string; fecha: string; }
-export interface RequisitoGestion { tipo: TipoRequisito; nombre: string; origen: string; aplica: boolean; disponible: boolean; verificado: boolean; archivos: ArchivoGestion[]; verificacion: VerificacionGestion | null; }
+export interface VerificacionGestion { tipo: TipoRequisito; verificado: boolean; inconsistencia: boolean; faltante?: boolean; observaciones: string; funcionario: string; fecha: string; }
+export interface RequisitoGestion { tipo: TipoRequisito; nombre: string; origen: string; aplica: boolean; disponible: boolean; verificado: boolean; estadoRevision?: string; fuenteDisponible?: boolean; archivos: ArchivoGestion[]; verificacion: VerificacionGestion | null; }
 export interface PagoGestion { banco: string; comprobante: string; fechaPago: string; fechaPresencial: string; monto: string; }
-export interface EmpresaGestion { id: number; razonSocial: string; nit: string; }
+export interface EmpresaGestion { id: number; razonSocial: string; nit: string; accesoPortal?: { numeroPatronal: string } | null; }
 export interface DatosGestion {
   razonSocial: string; codigoPatronal: string | null; dependientes: number; aporte: string; complementarios: string; recargos: string;
   creadoEn?: string; presentadoEn?: string; horaPresentacionDisponible?: boolean; horaRecepcionDisponible?: boolean; codigoAsignadoInternamente?: boolean; advertencia?: string; totalCalculado?: string;
   detalles?: { ciTrabajador?: string; nombreTrabajador?: string; cargo?: string; haberBasico: string; totalGanado: string; montoAporte: string }[];
+  portal?: { liquidacion: { fechaObligacionFormal: string; ufvObligacion?: { valor: number }; ufvPago?: { valor: number }; resultado: Record<string, number | string> } };
   liquidacion?: { ufvVencimiento: string; ufvLiquidacion: string; interesesMora: string; multaSobreIntereses: string; totalLiquidado: string } | null;
 }
 export interface DeclaracionGestion {

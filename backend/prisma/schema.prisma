@@ -297,6 +297,8 @@ model Empresa {
   bloqueosMore         BloqueoMora[]
   declaracionesGestion DeclaracionGestion[]
 
+  accesoPortal AccesoPortal?
+
   @@map("empresas")
 }
 
@@ -1984,6 +1986,11 @@ model FichaOftalmologica {
 /// salarial (TG, HB, SMN, tipo de aporte) que las planillas de aportes no
 /// contemplan.
 model PlanillaSalarios {
+  codigoTramite String? @unique
+  portalDatos Json?
+  presentadaEn DateTime?
+  clavePresentacion String? @unique
+  versionPortal Int @default(0)
   id               Int      @id @default(autoincrement()) @map("pls_id")
   empresaId        Int      @map("pls_empresa_id")
   /// Gestión (año) devengada.
@@ -2372,7 +2379,7 @@ model CotizacionUfv {
 model DeclaracionGestion {
   id String @id @default(uuid())
   envioId String @unique
-  codigo String @unique
+  codigo String? @unique
   empresaId Int
   planillaId Int?
   periodo String
@@ -2415,6 +2422,7 @@ model DocumentoGestion {
 }
 
 model VerificacionGestion {
+  faltante Boolean @default(false)
   id String @id @default(uuid())
   declaracionId String
   tipo String
@@ -2465,4 +2473,23 @@ model EventoGestion {
   declaracion DeclaracionGestion? @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
   @@index([declaracionId, fecha])
   @@map("gestion_eventos")
+}
+
+/// Acceso provisionado por la institución; nunca se deduce el patronal del NIT o ASUSS.
+model AccesoPortal {
+  empresaId Int @id
+  numeroPatronal String @unique
+  passwordHash String
+  debeCambiarPassword Boolean @default(true)
+  activo Boolean @default(true)
+  version Int @default(1)
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  @@map("portal_accesos")
+}
+
+/// Revisión durable por empresa, actualizada en la misma transacción de los datos.
+model SincronizacionPortal {
+  empresaId Int @id
+  version BigInt @default(0)
+  @@map("portal_sincronizacion")
 }

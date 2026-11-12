@@ -15,11 +15,11 @@ describe('Gestión de Planillas: reglas institucionales', () => {
     const d = { estado: 'PENDIENTE', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', datos: {}, documentos: [{ tipo: 'COT01' }], verificaciones: [] };
     expect(requisitos(d).filter(r => r.aplica)).toHaveLength(5);
     expect(requisitos(d)[0].verificado).toBe(false);
-    expect(impedimentos(d)).toContain('Formulario COT-01');
+    expect(impedimentos(d)).toContain('Formulario COT-01: pendiente de verificación');
     expect(requisitos({ ...d, diaPresentacion: '2026-11-01' }).filter(r => r.aplica)).toHaveLength(6);
   });
   test('adaptador legado no inventa recibos, funcionarios ni pagos y preserva total', () => {
-    const d = desdePlanilla({ id: 3, empresaId: 2, empresa: { razonSocial: 'Empresa', nit: '12' }, periodoGestion: 2026, periodoMes: 9,
+    const d = desdePlanilla({ id: 3, observaciones: 'Trámite: CUT-REAL-3', empresaId: 2, empresa: { razonSocial: 'Empresa', nit: '12' }, periodoGestion: 2026, periodoMes: 9,
       fechaPresentacion: new Date('2026-10-31'), creadoEn: new Date('2026-10-15'), numeroEmpleados: 1, estado: 'PRESENTADA', totalAporte: '330.01', detalles: [] });
     expect(d).toMatchObject({ estado: 'PENDIENTE', total: '330.01', fueraPlazo: false, datos: { codigoPatronal: null, horaRecepcionDisponible: false } });
     expect(d.pagoVerificado).toBeUndefined(); expect(d.decision).toBeUndefined();

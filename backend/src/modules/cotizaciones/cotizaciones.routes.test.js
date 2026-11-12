@@ -6,6 +6,9 @@ const XLSX = require('xlsx');
 const env = require('../../config/env');
 
 jest.mock('../../config/prisma-client', () => ({
+  accesoPortal: { findUnique: jest.fn(), findFirst: jest.fn() },
+  declaracionGestion: { count: jest.fn().mockResolvedValue(0) },
+  $queryRaw: jest.fn().mockResolvedValue([]),
   usuario: { findUnique: jest.fn().mockResolvedValue({ id: 1, srs_usuario: 'admin' }) },
   eventoTrazabilidad: { create: jest.fn().mockResolvedValue({}) },
   empresa: {
@@ -82,14 +85,17 @@ const prisma = require('../../config/prisma-client');
 const app = require('../../app');
 
 describe('Cotizaciones API Routes End-to-End Express Integration', () => {
-  let token;
+  let token, tokenPortal, acceso;
 
   beforeAll(() => {
+    acceso = { empresaId: 1, numeroPatronal: 'QA-1', activo: true, version: 1, debeCambiarPassword: false, passwordHash: require('bcrypt').hashSync('ClaveFixture123!', 4), empresa: { id: 1, estado: 'activo', nit: '1028492024', razonSocial: 'Empresa QA' } };
+    tokenPortal = jwt.sign({ sub: 'empleador-1', empresaId: 1, version: 1, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { audience: 'portal-empleador' });
     token = jwt.sign({ sub: 1, rolId: 1, rolCodigo: 'admin' }, env.jwtSecret, { expiresIn: '1h' });
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.accesoPortal.findUnique.mockResolvedValue(acceso); prisma.accesoPortal.findFirst.mockResolvedValue(acceso);
     UfvService.consultarRango.mockResolvedValue({ registros: [], ultimaFechaDisponible: null });
     prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA' });
   });
@@ -439,8 +445,8 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       });
 
       const res = await request(app)
-        .post('/api/portal-empleador/auth')
-        .send({ nit: '1028492024' });
+        .post('/api/portal-empleador/auth').set('Authorization', `Bearer ${tokenPortal}`)
+        .send({ nit: '1028492024', contrasena: 'ClaveFixture123!' });
 
       expect(res.status).toBe(200);
       expect(res.body.data.token).toBeDefined();
@@ -448,15 +454,9 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(res.body.data.empresa.numeroPatronal).toBeDefined();
     });
 
-    test('GET /api/portal-empleador/empresas-demo - lista empresas para modo demo', async () => {
-      prisma.empresa.findMany.mockResolvedValue([
-        { id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024', sector: 'MINERIA', tipoEmpleador: 'PRIVADO' },
-      ]);
-
-      const res = await request(app).get('/api/portal-empleador/empresas-demo');
-      expect(res.status).toBe(200);
-      expect(Array.isArray(res.body.data)).toBe(true);
-      expect(res.body.data.length).toBeGreaterThan(0);
+    test('GET /api/portal-empleador/empresas-demo - no publica un padrón de demostración', async () => {
+      const res = await request(app).get('/api/portal-empleador/empresas-demo').set('Authorization', `Bearer ${tokenPortal}`);
+      expect(res.status).toBe(404);
     });
 
     test('GET /api/portal-empleador/empresas/:empresaId/plantilla-ovt - descarga plantilla oficial para el empleador', async () => {
@@ -467,7 +467,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       });
 
       const res = await request(app)
-        .get('/api/portal-empleador/empresas/1/plantilla-ovt?gestion=2026&mes=4')
+        .get('/api/portal-empleador/empresas/1/plantilla-ovt?gestion=2026&mes=4').set('Authorization', `Bearer ${tokenPortal}`)
         .buffer(true)
         .parse((r, cb) => {
           let data = Buffer.alloc(0);
@@ -526,7 +526,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       prisma.matrizControlAportes.upsert.mockResolvedValue({});
 
       const res = await request(app)
-        .post('/api/portal-empleador/empresas/1/pre-declarar-excel')
+        .post('/api/portal-empleador/empresas/1/pre-declarar-excel').set('Authorization', `Bearer ${tokenPortal}`)
         .field('gestion', '2026')
         .field('mes', '4')
         .attach('archivo', buffer, 'planilla_predeclaracion.xlsx');
@@ -550,31 +550,31 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
           tipoPlanilla: 'ACTIVO_10',
           estado: 'BORRADOR',
           totalGanado: 2500,
-          montoTotalAporte: 330,
+          montoTotalAporte: 330, totalAporte: 330, declaracionesGestion: [],
           numeroEmpleados: 1,
           fechaPresentacion: new Date('2026-04-10'),
           detalles: [],
         },
       ]);
 
-      const res = await request(app).get('/api/portal-empleador/empresas/1/mis-declaraciones');
+      const res = await request(app).get('/api/portal-empleador/empresas/1/mis-declaraciones').set('Authorization', `Bearer ${tokenPortal}`);
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body.data)).toBe(true);
       expect(res.body.data[0].pls_estado).toBe('BORRADOR');
-      expect(res.body.data[0].requiereSelloVentanilla).toBe(true);
+      expect(res.body.data[0].estadoDescripcion).toContain('No presentada');
     });
 
-    test('GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla - genera planilla en vivo sin Excel con los 4 casos oficiales', async () => {
+    test('GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla - no inventa dependientes si las fuentes están vacías', async () => {
       prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
       prisma.planillaSalarios.findFirst.mockResolvedValue(null);
       prisma.afiliacion.findMany.mockResolvedValue([]);
 
-      const res = await request(app).get('/api/portal-empleador/empresas/1/autogenerar-planilla?gestion=2026&mes=4');
+      const res = await request(app).get('/api/portal-empleador/empresas/1/autogenerar-planilla?gestion=2026&mes=4').set('Authorization', `Bearer ${tokenPortal}`);
       expect(res.status).toBe(200);
       expect(res.body.data).toBeDefined();
       expect(res.body.data.empresa.id).toBe(1);
-      expect(res.body.data.trabajadores.length).toBe(4);
-      expect(res.body.data.totales.trabajadoresBajoSmn).toBe(1); // Lucía Condori (2.500 Bs < 3.300 Bs)
+      expect(res.body.data.trabajadores.length).toBe(0);
+      expect(res.body.data.totales.trabajadoresBajoSmn).toBe(0);
       expect(res.body.data.tabla1_planillaGeneral).toBeDefined();
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
       expect(res.body.data.cuadroContable3Renglones).toBeDefined();
@@ -583,33 +583,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     test('POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea - guarda planilla en BORRADOR y genera código de trámite', async () => {
       prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
       prisma.planillaSalarios.findUnique.mockResolvedValue(null);
-      prisma.planillaSalarios.create.mockResolvedValue({
-        id: 777,
-        empresaId: 1,
-        periodoGestion: 2026,
-        periodoMes: 4,
-        tipoPlanilla: 'ACTIVO_10',
-        estado: 'BORRADOR',
-        totalAporte: 2594.22,
-        numeroEmpleados: 4,
-        fechaPresentacion: new Date('2026-04-15'),
-        observaciones: 'Declaración Digital SIAT/En Línea',
-        detalles: [
-          {
-            id: 1,
-            ciTrabajador: '7821940 OR',
-            nombreTrabajador: 'CONDORI ROJAS LUCIA',
-            cargo: 'AUXILIAR DE LIMPIEZA',
-            totalGanado: 2500,
-            haberBasico: 2500,
-            smnVigente: 3300,
-            esPlanillaDiferencia: true,
-            baseCalculo: 800,
-            porcentajeAporte: 10,
-            montoAporte: 330,
-          },
-        ],
-      });
+      prisma.planillaSalarios.create.mockImplementation(async ({ data }) => ({ ...data, id: 777, creadoEn: new Date(), detalles: data.detalles.create }));
 
       const payload = {
         gestion: 2026,
@@ -629,11 +603,11 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       };
 
       const res = await request(app)
-        .post('/api/portal-empleador/empresas/1/declarar-en-linea')
+        .post('/api/portal-empleador/empresas/1/declarar-en-linea').set('Authorization', `Bearer ${tokenPortal}`)
         .send(payload);
 
       expect(res.status).toBe(201);
-      expect(res.body.data.codigoTramite).toMatch(/^(CUT|PRE-COT)-2026-/);
+      expect(res.body.data.codigoTramite).toMatch(/^COT-01-/);
       expect(res.body.data.sha256).toBeDefined();
       expect(res.body.data.pls_estado).toBe('BORRADOR');
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
@@ -643,7 +617,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
   });
   test('el API rechaza UFV manipulada en previsualización, declaración y liquidación interna', async () => {
     for (const ruta of ['/api/portal-empleador/liquidacion/previsualizar', '/api/portal-empleador/empresas/1/declarar-en-linea', '/api/cotizaciones/planillas/20/liquidar-mora']) {
-      const res = await request(app).post(ruta).set('Authorization', `Bearer ${token}`).send({ ufvLiquidacion: 999 });
+      const res = await request(app).post(ruta).set('Authorization', `Bearer ${ruta.includes('portal-empleador') ? tokenPortal : token}`).send({ ufvLiquidacion: 999 });
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('ufv_no_editable');
     }
@@ -652,7 +626,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
   });
 
   test('no guarda ni genera CUT si falta UFV requerida, aunque el navegador envíe un total', async () => {
-    const res = await request(app).post('/api/portal-empleador/empresas/1/declarar-en-linea').send({
+    const res = await request(app).post('/api/portal-empleador/empresas/1/declarar-en-linea').set('Authorization', `Bearer ${tokenPortal}`).send({
       gestion: 2026, mes: 8, fechaPago: '2026-10-29', importeTotalACancelar: 1,
       trabajadores: [{ haberBasico: 4000 }]
     });
@@ -666,7 +640,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     UfvService.consultarRango.mockResolvedValue({ registros: [
       { fecha: '2026-09-30', valor: 3.35141 }, { fecha: '2026-10-28', valor: 3.36481 }
     ], ultimaFechaDisponible: '2026-10-28' });
-    const res = await request(app).post('/api/portal-empleador/liquidacion/previsualizar').send({
+    const res = await request(app).post('/api/portal-empleador/liquidacion/previsualizar').set('Authorization', `Bearer ${tokenPortal}`).send({
       gestion: 2026, mes: 8, fechaPago: '2026-10-29',
       trabajadores: [{ haberBasico: 4000 }, { haberBasico: 0 }, { haberBasico: 2000, tipoPersonal: 'RENTISTA' }]
     });
@@ -684,7 +658,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       ['post', '/api/portal-empleador/recibo-aportes/generar'],
       ['post', '/api/portal-empleador/pago/reportar'],
     ]) {
-      const res = await request(app)[metodo](ruta).set('Authorization', `Bearer ${token}`);
+      const res = await request(app)[metodo](ruta).set('Authorization', `Bearer ${ruta.includes('portal-empleador') ? tokenPortal : token}`);
       expect(res.status).toBe(404);
     }
   });

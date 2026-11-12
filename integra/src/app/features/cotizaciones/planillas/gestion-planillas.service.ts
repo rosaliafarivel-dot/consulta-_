@@ -18,12 +18,8 @@ export class GestionPlanillasService {
   buscar(codigo: string) { return this.http.get<{ data: DeclaracionGestion }>(`${this.base}/buscar`, { params: { codigo } }).pipe(map(r => r.data)); }
   detalle(id: string) { return this.http.get<{ data: DeclaracionGestion }>(`${this.base}/${encodeURIComponent(id)}`).pipe(map(r => r.data)); }
   sincronizar() { return this.http.post<{ data: { incorporadas: number; hayMas: boolean; incidencias: string[] } }>(`${this.base}/sincronizar`, {}).pipe(map(r => r.data)); }
-  verificar(d: DeclaracionGestion, tipo: TipoRequisito, verificado: boolean, observaciones: string, inconsistencia: boolean, pago?: PagoGestion) {
-    return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/verificaciones`, { revision: d.revision, tipo, verificado, observaciones, inconsistencia, pago }).pipe(map(r => r.data));
-  }
-  adjuntar(d: DeclaracionGestion, tipo: TipoRequisito, archivo: File) {
-    const form = new FormData(); form.append('tipo', tipo); form.append('revision', String(d.revision)); form.append('archivo', archivo);
-    return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/documentos`, form).pipe(map(r => r.data));
+  verificar(d: DeclaracionGestion, tipo: TipoRequisito, verificado: boolean, observaciones: string, inconsistencia: boolean, pago?: PagoGestion, faltante = false) {
+    return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/verificaciones`, { revision: d.revision, tipo, verificado, observaciones, inconsistencia, pago, faltante }).pipe(map(r => r.data));
   }
   archivo(id: string, archivo: string) { return this.http.get(`${this.base}/${id}/documentos/${archivo}`, { responseType: 'blob' }); }
   decidir(d: DeclaracionGestion, tipo: string, motivo: string, claveOperacion: string) {

@@ -102,19 +102,7 @@
           </span>
         </button>
 
-        <!-- Selector discreto de empresas para demostración rápida -->
-        <details class="demo-selector-box portal-disclosure"><summary>Accesos de demostración</summary>
-          <span class="demo-label">Acceso de prueba rápida:</span>
-          <div class="demo-chips">
-            <button
-              type="button"
-              *ngFor="let emp of empresasDemo"
-              class="chip-demo"
-              (click)="ingresarDemo(emp)">
-              {{ emp.razonSocial }} ({{ emp.numeroPatronal }})
-            </button>
-          </div>
-        </details>
+
       </div>
     </div>
   </div>
@@ -1555,26 +1543,24 @@
                 <th class="text-right">Nivelación SMN</th>
                 <th class="text-right">Total Aporte</th>
                 <th>Estado</th>
-                <th class="text-center">Acciones</th>
+                <th class="text-center">Decisión institucional</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let dec of misDeclaraciones">
-                <td><strong>{{ dec.codigoTramite }}</strong></td>
+                <td><strong>{{ dec.codigoTramite || 'No disponible' }}</strong></td>
                 <td>{{ nombreMes(dec.periodoMes) }} / {{ dec.periodoGestion }}</td>
                 <td>{{ dec.numeroEmpleados }} empleados</td>
-                <td class="text-right">Bs {{ dec.subtotalAporteGeneral | number:'1.2-2' }}</td>
-                <td class="text-right">Bs {{ dec.subtotalAporteDiferenciaSmn | number:'1.2-2' }}</td>
+                <td class="text-right">{{ dec.subtotalAporteGeneral == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteGeneral | number:'1.2-2') }}</td>
+                <td class="text-right">{{ dec.subtotalAporteDiferenciaSmn == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteDiferenciaSmn | number:'1.2-2') }}</td>
                 <td class="text-right"><strong>Bs {{ dec.totalAporteConsolidado | number:'1.2-2' }}</strong></td>
                 <td>
                   <span class="status-badge" [ngClass]="dec.estado.toLowerCase()">
-                    {{ dec.estado === 'APROBADA' ? 'APROBADA / SELLADA' : 'PRE-LIQUIDADA (PENDIENTE BANCO)' }}
+                    {{ dec.estadoDescripcion }}
                   </span>
                 </td>
                 <td class="text-center">
-                  <button type="button" class="btn-table-action" (click)="descargarPdf()" title="Reimprimir Comprobante" aria-label="Reimprimir comprobante">
-                    <ion-icon name="print-outline"></ion-icon>
-                  </button>
+                  <span>{{ dec.decision?.fecha ? (dec.decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'Sin decisión' }}</span><p *ngIf="dec.decision?.tipo === 'RECHAZADA'">{{ dec.decision.motivo }}</p>
                 </td>
               </tr>
               <tr *ngIf="misDeclaraciones.length === 0 && !cargandoDeclaraciones">
@@ -1587,7 +1573,7 @@
         </div>
       </section>
     </main>
-      <footer class="workspace-footer">INTEGRA <span>Portal Digital del Empleador · CSCyRA</span></footer>
+      <p class="workspace-footer" role="status">{{ conectadoPortal ? 'Actualización automática conectada' : 'Reconectando · Recuperación automática activa' }}</p><p role="alert" *ngIf="errorDeclaraciones">{{ errorDeclaraciones }}</p><footer class="workspace-footer">INTEGRA <span>Portal Digital del Empleador · CSCyRA</span></footer>
       </div>
     </div>
   </div>

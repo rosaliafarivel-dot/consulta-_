@@ -12,6 +12,7 @@ function authJwt(req, res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwtSecret);
+    if (payload.rolCodigo === 'PORTAL_EMPLEADOR') return next(new ApiError(403, 'sesion_institucional_requerida', 'El acceso patronal no autoriza operaciones institucionales'));
     req.usuario = { id: payload.sub, rolId: payload.rolId, rolCodigo: payload.rolCodigo };
     return next();
   } catch (err) {

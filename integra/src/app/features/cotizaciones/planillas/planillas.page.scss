@@ -11,3 +11,23 @@ button, input, select, textarea { font: inherit; color: inherit; border: 1px sol
 fieldset { border: 1px solid #dce4eb; border-radius: 7px; padding: 15px; margin: 15px 0; min-width: 0; } legend { font-size: 12px; padding: 0 5px; } .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; } .resultado li { font-size: 13px; line-height: 1.7; } details { margin: 14px 0; } summary { cursor: pointer; padding: 8px 0; font-size: 13px; font-weight: 600; } .tabla-scroll { overflow: auto; max-height: 400px; } table { width: 100%; border-collapse: collapse; font-size: 12px; } th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e1e8ee; white-space: nowrap; } .auditoria { padding-left: 20px; } .auditoria li { margin: 12px 0; font-size: 12px; }
 .decision-modal { --width: 650px; --height: min(720px, 90vh); } .visor-modal { --width: min(1100px, 96vw); --height: 94vh; } .modal-contenido, .visor-contenido { padding: 24px; } .visor-contenido iframe { width: 100%; height: 65vh; border: 1px solid #d0dce5; border-radius: 7px; } .visor-contenido img { max-width: 100%; display: block; margin: auto; } .visor-contenido h3 { overflow-wrap: anywhere; }
 @media (max-width: 650px) { .gestion { padding: 18px 12px 40px; } h1 { font-size: 24px; } .cabecera { align-items: start; flex-direction: column; } .pestanas { gap: 2px; } .pestanas button { padding: 10px 5px; font-size: 11px; line-height: 1.4; } .panel { padding: 16px 12px; } .datos, .economia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .disponibilidad { margin-left: 41px; } .acciones button { flex: 1 1 150px; } .modal-contenido, .visor-contenido { padding: 16px; } .decision-modal { --width: 96vw; --height: 94vh; } .documento-titulo { gap: 8px; } }
+.sincronizacion { font-size: 12px; color: var(--ref-teal-800, #0d5f58); }
+.etiqueta.aprobado, .documento.verificado .disponibilidad { background: var(--ref-green-050, #e5f4ee); color: var(--ref-green-700, #04724d); }
+.etiqueta.pendiente, .disponibilidad { background: var(--ref-amber-050, #fbf1e0); color: var(--ref-amber-700, #9a5b00); }
+.etiqueta.rechazado, .documento.observado .disponibilidad, .plazos .mora { background: var(--ref-red-050, #fdebe9); color: var(--ref-red-700, #b42318); }
+.documento { border-left: 4px solid var(--ref-amber-400, #e0a11b); padding: 18px; margin: 14px 0; border-radius: 8px; background: #fffcf6; }
+.documento.verificado { border-left-color: var(--ref-green-700, #04724d); background: #f5fbf8; }
+.documento.observado { border-left-color: var(--ref-red-700, #b42318); background: #fff8f7; }
+.check { min-height: 44px; align-items: center; }
+.check input { appearance: auto; width: 24px; height: 24px; min-height: 24px; accent-color: var(--ref-green-700, #04724d); opacity: 1; cursor: pointer; }
+.check input:disabled { cursor: default; }
+.primario { background: var(--ref-blue-800, #0b4fc4); border-color: var(--ref-blue-800, #0b4fc4); }
+.rechazar { border-color: var(--ref-red-700, #b42318); color: var(--ref-red-700, #b42318); }
+.autocompletar { position: relative; flex: 1 1 300px; min-width: 0; }
+.autocompletar input { margin-top: 8px; }
+.sugerencias { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; max-height: 300px; overflow-y: auto; background: white; border: 1px solid #b7c0ce; border-radius: 8px; box-shadow: 0 8px 24px #0f1a2b22; }
+.sugerencias ul { padding: 0; margin: 0; list-style: none; }
+.sugerencias li { padding: 12px; cursor: pointer; overflow-wrap: anywhere; border-bottom: 1px solid #eaeef6; }
+.sugerencias li:hover, .sugerencias li.activa { background: var(--ref-blue-050, #eaf1fe); color: var(--ref-blue-900, #0a3e9c); }
+.sugerencias p { margin: 8px 12px; font-size: 12px; }
+.fuente-digital { padding: 16px; margin: 12px 0; background: white; border: 1px solid #b7c0ce; border-radius: 8px; max-height: 360px; overflow: auto; font-size: 13px; }

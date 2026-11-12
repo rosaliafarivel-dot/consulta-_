@@ -6,7 +6,7 @@ const ApiError = require('../../utils/api-error');
 // ─── Planillas de Salarios ───────────────────────────────────────────────────
 
 const listarPlanillas = asyncHandler(async (req, res) => {
-  const empresaId = req.params.empresaId || req.query.empresaId;
+  const empresaId = req.params.empresaId || req.portal?.empresaId || req.query.empresaId;
   res.json({ data: await service.listarPlanillas(empresaId, req.query) });
 });
 
@@ -37,7 +37,8 @@ const descargarPlantillaOvt = asyncHandler(async (req, res) => {
   const gestion = req.query.gestion || req.query.periodoGestion || new Date().getFullYear();
   const mes = req.query.mes || req.query.periodoMes || new Date().getMonth() + 1;
 
-  const buffer = await service.generarPlantillaOvtExcel(empresaId, gestion, mes);
+  const buffer = req.portal ? await require('../gestion-planillas/plantilla-portal').generar(req.portal.empresaId, gestion, mes)
+    : await service.generarPlantillaOvtExcel(empresaId, gestion, mes);
 
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', 'attachment; filename="Planilla_Sueldos_Ministerio_Trabajo_OVT.xlsx"');
@@ -67,7 +68,7 @@ const buscarPlanillaPorCut = asyncHandler(async (req, res) => {
 });
 
 const cambiarPasswordPortal = asyncHandler(async (req, res) => {
-  res.json({ data: await service.cambiarPasswordPortal(req.body || {}) });
+  res.json({ data: await service.cambiarPasswordPortal(req.body || {}, require('../gestion-planillas/acceso-portal').tokenDe(req)) });
 });
 
 const autenticarEmpleadorPortal = asyncHandler(async (req, res) => {

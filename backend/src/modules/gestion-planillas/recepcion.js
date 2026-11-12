@@ -7,8 +7,8 @@ const { dinero, vencimiento, falla, situacion } = require('./reglas');
 // Adaptador de lectura del legado. No presenta borradores, calcula aportes,
 // acredita pagos, transforma resoluciones ASUSS en códigos patronales ni escribe al portal.
 function desdePlanilla(p) {
-  const codigoOrigen = /(?:Trámite:|COT-01:)\s*([A-Z0-9-]+)/i.exec(p.observaciones || '')?.[1]?.toUpperCase();
-  const codigo = codigoOrigen || `COT-01-LEG-${p.id}`;
+  const codigoOrigen = p.codigoTramite || /(?:Trámite:|COT-01:)\s*([A-Z0-9-]+)/i.exec(p.observaciones || '')?.[1]?.toUpperCase();
+  const codigo = codigoOrigen || null;
   const fechaLimite = vencimiento(p.periodoGestion, p.periodoMes);
   const diaPresentacion = p.fechaPresentacion.toISOString().slice(0, 10);
   const aporte = dinero(p.totalAporte.toString());
@@ -30,15 +30,15 @@ function desdePlanilla(p) {
     datos: { razonSocial: p.empresa.razonSocial, nit: p.empresa.nit, codigoPatronal: null,
       dependientes: p.numeroEmpleados, creadoEn: p.creadoEn.toISOString(), presentadoEn: `${diaPresentacion}T00:00:00-04:00`, horaPresentacionDisponible: false, aporte, complementarios: '0.00', recargos: recargos.toFixed(2),
       totalCalculado: liquidacion ? liquidacion.totalLiquidado.toString() : total, inconsistencias, fuente: 'Planilla de salarios existente', horaRecepcionDisponible: false,
-      codigoAsignadoInternamente: !codigoOrigen, estadoOrigen: p.estado,
+      codigoAsignadoInternamente: false, codigoNoDisponible: !codigoOrigen, estadoOrigen: p.estado,
       advertencia: 'Expediente importado del registro existente. Sin archivos originales ni acreditación de pago inferida. El código patronal y la hora de recepción no constan en esta fuente.',
       detalles: JSON.parse(JSON.stringify(p.detalles || [])), liquidacion: liquidacion ? JSON.parse(JSON.stringify(liquidacion)) : null },
   };
 }
-async function sincronizar(usuario) {
-  const u = await actor(usuario, true);
+async function sincronizar(usuario, cursor = 0) {
+  const u = await actor(usuario);
   const origen = await prisma.planillaSalarios.findMany({
-    where: { estado: { in: ['PRESENTADA', 'OBSERVADA', 'APROBADA', 'RECHAZADA'] }, declaracionesGestion: { none: {} } },
+    where: { id: { gt: cursor }, estado: { in: ['PRESENTADA', 'OBSERVADA', 'APROBADA', 'RECHAZADA'] }, declaracionesGestion: { none: {} } },
     include: { empresa: true, detalles: true, liquidaciones: { where: { estado: { not: 'ANULADA' } }, orderBy: { creadoEn: 'desc' }, take: 1 } },
     orderBy: { id: 'asc' }, take: 100,
   });
@@ -54,7 +54,7 @@ async function sincronizar(usuario) {
     try { await prisma.$transaction(async tx => {
       const existente = await tx.declaracionGestion.findUnique({ where: { envioId: data.envioId } });
       if (existente) return;
-      const colision = await tx.declaracionGestion.findUnique({ where: { codigo: data.codigo } });
+      const colision = data.codigo ? await tx.declaracionGestion.findUnique({ where: { codigo: data.codigo } }) : null;
       if (colision) falla(`Código duplicado ${data.codigo}. Se requiere aclaración del registro de origen.`, 409);
       const d = await tx.declaracionGestion.create({ data });
       await tx.eventoGestion.create({ data: { declaracionId: d.id, usuarioId: u.id, operacion: 'RECEPCION_LEGADO', resultado: 'Sin verificaciones inferidas' } });
@@ -65,7 +65,7 @@ async function sincronizar(usuario) {
       throw error;
     }
   }
-  return { incorporadas, hayMas: origen.length === 100 && incorporadas > 0, incidencias };
+  return { incorporadas, hayMas: origen.length === 100, cursor: origen.at(-1)?.id || cursor, incidencias };
 }
 
 // Contrato interno de la futura API: invocar sólo desde un transporte autenticado de confianza.
@@ -116,4 +116,9 @@ async function recibirEnvio(envio, documentos = [], opcionesInstitucionales = {}
     throw error;
   }
 }
-module.exports = { desdePlanilla, sincronizar, recibirEnvio };
+async function sincronizarHistorico(usuario) {
+  let cursor = 0, hayMas = true, incorporadas = 0; const incidencias = [];
+  while (hayMas) { const r = await sincronizar(usuario, cursor); cursor = r.cursor; hayMas = r.hayMas; incorporadas += r.incorporadas; incidencias.push(...r.incidencias); }
+  return { incorporadas, incidencias };
+}
+module.exports = { desdePlanilla, sincronizar, sincronizarHistorico, recibirEnvio };
