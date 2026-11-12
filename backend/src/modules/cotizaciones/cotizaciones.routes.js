@@ -63,6 +63,7 @@ porEmpresa.get('/convenios', authJwt, controller.listarConveniosPorEmpresa);
 
 // ─── Rutas directas bajo /api/cotizaciones ────────────────────────────────────
 const general = Router();
+general.use('/gestion-planillas', require('../gestion-planillas/gestion.routes'));
 general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-handler')(async (req, res) => {
   res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
 }));

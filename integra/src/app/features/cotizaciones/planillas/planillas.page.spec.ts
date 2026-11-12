@@ -1,0 +1,57 @@
+import { TestBed } from '@angular/core/testing';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { IonicModule } from '@ionic/angular';
+import { of } from 'rxjs';
+import { PlanillasPage } from './planillas.page';
+import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
+import { GestionPlanillasService } from './gestion-planillas.service';
+import { DeclaracionGestion } from './gestion-planillas.model';
+
+describe('Gestión de Planillas: revisión', () => {
+  let api: jasmine.SpyObj<GestionPlanillasService>;
+  beforeEach(() => {
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir']);
+    api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
+    api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
+    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: GestionPlanillasService, useValue: api }] });
+  });
+  const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('renderiza sólo las tres pestañas solicitadas y transfiere el identificador sin otra búsqueda', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.pestanas button').length).toBe(3);
+    api.detalle.and.returnValue(of(declaracion())); fixture.componentInstance.abrir('exacto', 'seguimiento'); fixture.detectChanges();
+    expect(api.detalle).toHaveBeenCalledWith('exacto'); expect(api.buscar).not.toHaveBeenCalled(); expect(fixture.componentInstance.vista).toBe('revision');
+    expect(fixture.nativeElement.textContent).toContain('Empresa QA'); fixture.destroy();
+  });
+  it('bloquea aprobar incompletas pero permite confirmar un rechazo con motivo', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = declaracion();
+    expect(c.aprobarHabilitado).toBeFalse(); c.prepararDecision('RECHAZADA'); c.confirmarRevision = true; c.confirmar(); expect(api.decidir).not.toHaveBeenCalled();
+    c.motivo = 'Falta COT-01'; api.decidir.and.returnValue(of({ ...declaracion(), estado: 'RECHAZADA' })); c.confirmar(); expect(api.decidir).toHaveBeenCalled(); expect(c.confirmacion).toBeNull(); fixture.destroy();
+  });
+  it('no permite revisar una decisión final ni aprobar con cambios de pago sin guardar', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = { ...declaracion(), impedimentos: [] };
+    expect(c.aprobarHabilitado).toBeTrue(); c.pago.banco = 'Cambio no guardado'; expect(c.aprobarHabilitado).toBeFalse();
+    c.declaracion.estado = 'APROBADA'; expect(c.editable).toBeFalse(); c.prepararDecision('RECHAZADA'); expect(c.confirmacion).toBeNull(); fixture.destroy();
+  });
+  it('mantiene accesibles las tres pestañas y contiene el ancho de las pantallas', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges(); await fixture.whenStable();
+    const elemento = fixture.nativeElement as HTMLElement;
+    elemento.style.display = 'block'; elemento.style.width = `${window.innerWidth}px`; elemento.style.height = '900px';
+    await customElements.whenDefined('ion-content');
+    const contenido = elemento.querySelector('ion-content') as HTMLElement & { componentOnReady: () => Promise<unknown> };
+    await contenido.componentOnReady();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    for (const vista of ['seguimiento', 'revision', 'historial'] as const) {
+      fixture.componentInstance.vista = vista;
+      if (vista === 'revision') fixture.componentInstance.declaracion = declaracion();
+      fixture.detectChanges(); await fixture.whenStable();
+      const gestion = elemento.querySelector('.gestion') as HTMLElement;
+      expect(gestion.scrollWidth).withContext(`${vista} en ${window.innerWidth}px`).toBeLessThanOrEqual(gestion.clientWidth + 1);
+      elemento.querySelectorAll('.pestanas button').forEach(b => {
+        const r = b.getBoundingClientRect(); expect(r.width).toBeGreaterThan(75); expect(r.height).toBeGreaterThanOrEqual(42);
+      });
+    }
+    fixture.destroy();
+  });
+});
