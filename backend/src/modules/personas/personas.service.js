@@ -47,7 +47,10 @@ function texto(valor) {
  * cada operador. Se normaliza acá y no sólo en el formulario, para que valga
  * por cualquier vía de entrada.
  */
-const EN_MAYUSCULAS = new Set(['complemento', 'nombres', 'primerApellido', 'segundoApellido']);
+const EN_MAYUSCULAS = new Set([
+  'complemento', 'nombres', 'primerApellido', 'segundoApellido',
+  'nombreContacto', 'nacionalidad', 'direccion',
+]);
 
 /**
  * Grupo sanguíneo. Hasta hace poco entraba como texto libre, así que se valida
@@ -70,12 +73,32 @@ function grupoSanguineoNormalizado(valor) {
 function correoContactoNormalizado(valor) {
   const correo = texto(valor);
   if (correo === null) return null;
-  // Validación deliberadamente práctica: estructura local@dominio.ext, sin
-  // espacios. La verificación de que el buzón exista no se puede inferir aquí.
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+  // Sólo un @ y punto como separador de dominio. La existencia real del buzón
+  // se comprueba al enviar una notificación, no por la forma del texto.
+  if (!/^[a-z0-9]+(?:\.[a-z0-9]+)*@[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(correo)) {
     throw new ApiError(400, 'correo_invalido', 'Ingrese un correo electrónico válido para el contacto');
   }
   return correo.toLowerCase();
+}
+
+/** Teléfonos y números de contacto no admiten letras ni separadores. */
+function numeroContactoNormalizado(valor, etiqueta) {
+  const numero = texto(valor);
+  if (numero === null) return null;
+  if (!/^\d+$/.test(numero)) {
+    throw new ApiError(400, 'numero_invalido', `${etiqueta} debe contener únicamente números`);
+  }
+  return numero;
+}
+
+function textoSinSimbolos(valor, etiqueta, admiteNumeros = false) {
+  const limpio = texto(valor);
+  if (limpio === null) return null;
+  const patron = admiteNumeros ? /^[\p{L}\d\s]+$/u : /^[\p{L}\s]+$/u;
+  if (!patron.test(limpio)) {
+    throw new ApiError(400, 'texto_invalido', `${etiqueta} no admite símbolos`);
+  }
+  return limpio.toUpperCase();
 }
 
 function datosDesde(d, parcial = false) {
@@ -89,23 +112,28 @@ function datosDesde(d, parcial = false) {
       data[campo] = normalizado;
     }
   };
+  const setSinSimbolos = (campo, etiqueta, admiteNumeros = false, porDefecto = null) => {
+    if (parcial && d[campo] === undefined) return;
+    data[campo] = textoSinSimbolos(d[campo], etiqueta, admiteNumeros) ?? porDefecto;
+  };
   set('tipoDocumento', d.tipoDocumento, 'CI');
-  set('numeroDocumento', d.numeroDocumento);
-  set('complemento', d.complemento);
+  if (data.tipoDocumento !== undefined && data.tipoDocumento !== null) data.tipoDocumento = data.tipoDocumento.toUpperCase();
+  setSinSimbolos('numeroDocumento', 'Número de documento', true);
+  setSinSimbolos('complemento', 'Complemento', true);
   set('lugarExpedicion', d.lugarExpedicion);
-  set('nombres', d.nombres);
-  set('primerApellido', d.primerApellido);
-  set('segundoApellido', d.segundoApellido);
+  setSinSimbolos('nombres', 'Nombres');
+  setSinSimbolos('primerApellido', 'Primer apellido');
+  setSinSimbolos('segundoApellido', 'Segundo apellido');
   if (!parcial || d.fechaNacimiento !== undefined) data.fechaNacimiento = new Date(d.fechaNacimiento);
   set('sexo', d.sexo);
-  set('nacionalidad', d.nacionalidad);
+  setSinSimbolos('nacionalidad', 'Nacionalidad');
   set('estadoCivil', d.estadoCivil);
-  set('telefono', d.telefono);
-  set('telefonoMovil', d.telefonoMovil);
-  set('direccion', d.direccion);
+  if (!parcial || d.telefono !== undefined) data.telefono = numeroContactoNormalizado(d.telefono, 'Teléfono');
+  if (!parcial || d.telefonoMovil !== undefined) data.telefonoMovil = numeroContactoNormalizado(d.telefonoMovil, 'Teléfono móvil');
+  setSinSimbolos('direccion', 'Dirección', true);
   if (!parcial || d.correoContacto !== undefined) data.correoContacto = correoContactoNormalizado(d.correoContacto);
-  set('nombreContacto', d.nombreContacto);
-  set('numeroContacto', d.numeroContacto);
+  setSinSimbolos('nombreContacto', 'Nombre de la persona de contacto');
+  if (!parcial || d.numeroContacto !== undefined) data.numeroContacto = numeroContactoNormalizado(d.numeroContacto, 'Número de la persona de contacto');
   if (!parcial || d.grupoSanguineo !== undefined) {
     data.grupoSanguineo = grupoSanguineoNormalizado(d.grupoSanguineo);
   }
@@ -149,10 +177,13 @@ function camposDeIdentidadCambiados(antes, data) {
 
 /** Regla 1 de duplicidad: una persona por (tipoDocumento, numeroDocumento, complemento). */
 async function buscarDuplicado({ tipoDocumento = 'CI', numeroDocumento, complemento = null }, excluirId = null) {
-  const documento = texto(numeroDocumento);
+  const documento = texto(numeroDocumento)?.toUpperCase();
   if (!documento) return null; // sin documento no hay clave que comparar
   const existente = await prisma.persona.findFirst({
-    where: { tipoDocumento: texto(tipoDocumento) ?? 'CI', numeroDocumento: documento, complemento: texto(complemento) },
+    // El complemento complementa el dato impreso, pero no crea otra identidad:
+    // dos personas no pueden compartir tipo y número de documento aunque uno
+    // haya sido cargado con complemento y otro sin él.
+    where: { tipoDocumento: (texto(tipoDocumento) ?? 'CI').toUpperCase(), numeroDocumento: documento },
   });
   return existente && existente.id !== excluirId ? existente : null;
 }
@@ -300,18 +331,28 @@ const matriculaTomada = async (matricula) =>
 
 async function crear(datos, req) {
   validarAlta(datos);
-  const duplicado = await buscarDuplicado(datos);
+  const data = datosDesde(datos);
+  const duplicado = await buscarDuplicado(data);
   if (duplicado) {
     throw new ApiError(409, 'persona_duplicada', `Ya existe una persona con ese documento (id ${duplicado.id})`);
   }
 
-  const data = datosDesde(datos);
   // La matrícula se calcula del dato ya normalizado (mayúsculas, sin espacios)
   // y sólo acá: es un identificador que se asigna una vez y no se recalcula.
   // Nunca se toma del cuerpo de la petición.
   data.matricula = await generarMatriculaUnica(data, matriculaTomada);
 
-  const creada = await prisma.persona.create({ data });
+  let creada;
+  try {
+    creada = await prisma.persona.create({ data });
+  } catch (error) {
+    // La consulta previa mejora el mensaje; esta barrera cubre dos clics o dos
+    // operadores que intenten registrar el mismo documento al mismo tiempo.
+    if (error?.code === 'P2002') {
+      throw new ApiError(409, 'persona_duplicada', 'Ya existe una persona con ese documento');
+    }
+    throw error;
+  }
   await auditoria.registrar(req, {
     operacion: 'ALTA',
     entidad: 'persona',
@@ -344,7 +385,15 @@ async function actualizar(id, datos, req) {
   // ya está impresa en carnets y referida en otros registros.
   delete data.matricula;
   const cambiosDeIdentidad = camposDeIdentidadCambiados(antes, data);
-  const despues = await prisma.persona.update({ where: { id: antes.id }, data });
+  let despues;
+  try {
+    despues = await prisma.persona.update({ where: { id: antes.id }, data });
+  } catch (error) {
+    if (error?.code === 'P2002') {
+      throw new ApiError(409, 'persona_duplicada', 'Ya existe otra persona con ese documento');
+    }
+    throw error;
+  }
   await auditoria.registrarCambios(req, {
     entidad: 'persona',
     entidadId: antes.id,

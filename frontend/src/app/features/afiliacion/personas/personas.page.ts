@@ -48,7 +48,16 @@ export class PersonasPage implements OnInit {
   /** Al dejar OTROS, el detalle describía algo que ya no es: se borra. */
   alCambiarCondicion(): void {
     if (!this.condicionPideDetalle) this.formAfiliacion['condicionDetalle'] = '';
+    // Rentista, derechohabiente y otros no pertenecen a una empresa. Limpiar
+    // estos datos evita que parezca que el sistema exige empleador al rentista.
+    if (!this.condicionEsTrabajador) {
+      this.formAfiliacion['empleadorId'] = '';
+      this.formAfiliacion['numeroPatronal'] = '';
+    }
   }
+
+  get condicionEsTrabajador(): boolean { return this.formAfiliacion['condicion'] === 'TRABAJADOR'; }
+  get condicionEsRentista(): boolean { return this.formAfiliacion['condicion'] === 'RENTISTA'; }
 
   vista: Vista = 'listado';
   cargando = false;

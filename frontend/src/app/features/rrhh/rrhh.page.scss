@@ -52,3 +52,28 @@ table { border-collapse:collapse; width:100%; min-width:720px; }th,td { text-ali
 
 /* ── Campos del formulario de empleado (mismo estilo que Afiliación) ── */
 .campos-visibles { align-items: start; gap: 16px 12px; @include campos.caja-de-campo; }
+
+/* Tablero operativo de RR.HH. Se apoya en las variables del tema de INTEGRA. */
+.dashboard { display:grid; gap:18px; }
+.metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.metric-grid article, .chart-card, .modality-card { background:var(--ion-card-background, var(--ion-color-step-50)); border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:14px; padding:18px; }
+.metric-grid span { display:block; color:var(--ion-color-medium); font-size:.86rem; }
+.metric-grid strong { display:block; margin-top:8px; color:var(--ion-color-primary); font-size:2rem; line-height:1; }
+.chart-card h2, .modality-card h2 { margin:0; font-size:1.05rem; }
+.year-picker { display:flex; overflow:auto; border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:8px; }
+.year-picker button { min-width:52px; padding:7px 10px; border:0; border-right:1px solid var(--ion-color-light-shade,#d9dde4); background:transparent; color:var(--ion-color-medium); cursor:pointer; font:inherit; font-size:.78rem; }
+.year-picker button:last-child { border-right:0; }
+.year-picker button.active { background:var(--ion-color-primary); color:var(--ion-color-primary-contrast); font-weight:700; }
+.line-chart-wrap { min-height:260px; margin-top:14px; overflow-x:auto; }
+.line-chart { width:100%; min-width:650px; height:250px; display:block; }
+.grid-line { stroke:var(--ion-color-light-shade,#d9dde4); stroke-width:1; stroke-dasharray:3 4; }
+.axis-line { stroke:var(--ion-color-light-shade,#d9dde4); stroke-width:1; }
+.trend-line { fill:none; stroke:var(--ion-color-primary); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.trend-dot { fill:var(--ion-color-primary); stroke:var(--ion-card-background,white); stroke-width:2; }
+.value-label, .month-label { fill:var(--ion-color-medium); font-size:12px; text-anchor:middle; font-family:inherit; }
+.value-label { fill:var(--ion-text-color); font-weight:700; }
+.modality-list { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.modality-list span { display:flex; gap:12px; align-items:center; border-radius:999px; padding:8px 12px; background:rgba(var(--ion-color-primary-rgb),.09); color:var(--ion-color-primary); }
+.modality-list em { font-style:normal; font-weight:700; }
+@media(max-width:900px) { .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:500px) { .metric-grid { grid-template-columns:1fr; } .year-picker button { min-width:48px; padding:7px 8px; } }

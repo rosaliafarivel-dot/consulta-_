@@ -273,11 +273,11 @@
         </app-form-field>
 
         <app-form-field label="Número de documento" hint="Puede quedar vacío en un recién nacido">
-          <ion-input type="text" [(ngModel)]="formPersona['numeroDocumento']"></ion-input>
+          <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['numeroDocumento']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Complemento">
-          <ion-input type="text" appMask="mayusculas" [(ngModel)]="formPersona['complemento']"></ion-input>
+          <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['complemento']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Lugar de expedición" hint="Obligatorio si hay documento">
@@ -291,15 +291,15 @@
     <app-section-card titulo="Datos personales">
       <div class="form-grid">
         <app-form-field label="Nombres" [required]="true">
-          <ion-input type="text" appMask="mayusculas" [(ngModel)]="formPersona['nombres']"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nombres']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Primer apellido" [required]="true">
-          <ion-input type="text" appMask="mayusculas" [(ngModel)]="formPersona['primerApellido']"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['primerApellido']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Segundo apellido">
-          <ion-input type="text" appMask="mayusculas" [(ngModel)]="formPersona['segundoApellido']"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['segundoApellido']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Fecha de nacimiento" [required]="true">
@@ -323,20 +323,20 @@
         </app-form-field>
 
         <app-form-field label="Nacionalidad">
-          <ion-input type="text" [(ngModel)]="formPersona['nacionalidad']"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nacionalidad']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Teléfono">
-          <ion-input type="tel" [(ngModel)]="formPersona['telefono']"></ion-input>
+          <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['telefono']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Teléfono móvil">
-          <ion-input type="tel" inputmode="tel" [(ngModel)]="formPersona['telefonoMovil']"
+          <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['telefonoMovil']"
                      placeholder="Ej. 71234567"></ion-input>
         </app-form-field>
 
         <app-form-field label="Dirección">
-          <ion-input type="text" [(ngModel)]="formPersona['direccion']"></ion-input>
+          <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['direccion']"></ion-input>
         </app-form-field>
 
         <!-- Era texto libre; es un dato clínico que se imprime en el carnet, así
@@ -348,16 +348,16 @@
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Correo electrónico del contacto">
-          <ion-input type="email" inputmode="email" autocomplete="email" [(ngModel)]="formPersona['correoContacto']" placeholder="nombre@correo.com"></ion-input>
+        <app-form-field label="Correo electrónico">
+          <ion-input type="email" inputmode="email" autocomplete="email" appMask="correo" [(ngModel)]="formPersona['correoContacto']" placeholder="nombre@correo.com"></ion-input>
         </app-form-field>
 
         <app-form-field label="Nombre de la persona de contacto">
-          <ion-input type="text" [(ngModel)]="formPersona['nombreContacto']" placeholder="Nombre completo"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nombreContacto']" placeholder="NOMBRE COMPLETO"></ion-input>
         </app-form-field>
 
         <app-form-field label="Número de la persona de contacto">
-          <ion-input type="tel" inputmode="tel" [(ngModel)]="formPersona['numeroContacto']" placeholder="Ej. 71234567"></ion-input>
+          <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['numeroContacto']" placeholder="Ej. 71234567"></ion-input>
         </app-form-field>
       </div>
 
@@ -417,21 +417,21 @@
                      placeholder="Ej. Becario de investigación"></ion-input>
         </app-form-field>
 
-        <app-form-field label="Entidad empleadora"
-                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : 'Obligatoria para Titular'">
+        <app-form-field *ngIf="condicionEsTrabajador" label="Entidad empleadora" [required]="true"
+                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : 'Obligatoria para trabajador'">
           <ion-select [(ngModel)]="formAfiliacion['empleadorId']" interface="popover"
                       placeholder="Seleccione" [disabled]="afiliacionBloqueada">
             <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>
           </ion-select>
         </app-form-field>
 
-        <app-form-field label="Número patronal">
+        <app-form-field *ngIf="condicionEsTrabajador" label="Número patronal">
           <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']"></ion-input>
         </app-form-field>
 
         <!-- Salario bruto. Se corrige sin abrir un período nuevo: el sueldo
              cambia sin que cambie la afiliación. -->
-        <app-form-field label="Total ganado" [hint]="'Salario bruto en Bs'">
+        <app-form-field [label]="condicionEsRentista ? 'Monto de renta' : 'Total ganado'" [hint]="condicionEsRentista ? 'Renta mensual en Bs' : 'Salario bruto en Bs'">
           <ion-input type="number" inputmode="decimal" min="0" step="0.01"
                      [(ngModel)]="formAfiliacion['totalGanado']" placeholder="Ej. 4500.00"></ion-input>
         </app-form-field>

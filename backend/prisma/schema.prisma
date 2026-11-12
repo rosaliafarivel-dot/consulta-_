@@ -3604,6 +3604,12 @@ model PersonalEmpleado {
   supervisores    RrhhEmpleadoSupervisor[] @relation("EmpleadoSubordinado")
   subordinados    RrhhEmpleadoSupervisor[] @relation("EmpleadoSupervisor")
   documentos      RrhhDocumentoEmpleado[]
+  expedientes     RrhhExpediente[]
+  permisos        RrhhPermiso[]
+  certificadosCit RrhhCertificadoCit[]
+  adendas         RrhhAdendaConsultoria[]
+  informesConsultoria RrhhInformeConsultoria[]
+  declaracionesJuradas RrhhDeclaracionJurada[]
   usuario         Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
 
   @@index([apellidos, nombres])
@@ -3624,6 +3630,7 @@ model ContratoPersonal {
   observaciones String? @map("cpe_observaciones")
   creadoEn     DateTime @default(now()) @map("cpe_creado_en")
   empleado     PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  adendas      RrhhAdendaConsultoria[]
 
   @@index([empleadoId, fechaFin])
   @@map("rrhh_contratos")
@@ -3744,6 +3751,7 @@ model RrhhTipoPermiso {
   activo              Boolean  @default(true) @map("rtp_activo")
   creadoEn            DateTime @default(now()) @map("rtp_creado_en")
   actualizadoEn       DateTime @updatedAt @map("rtp_actualizado_en")
+  permisos            RrhhPermiso[]
 
   @@map("rrhh_tipos_permiso")
 }
@@ -3805,6 +3813,109 @@ model RrhhAuditoria {
   @@index([entidad, entidadId])
   @@index([creadoEn])
   @@map("rrhh_auditoria")
+}
+
+/// Expediente administrativo de contratación, separado de la ficha para que
+/// su revisión documental tenga trazabilidad propia.
+model RrhhExpediente {
+  id          Int      @id @default(autoincrement()) @map("rxe_id")
+  empleadoId  Int?     @map("rxe_empleado_id")
+  codigo      String   @unique @map("rxe_codigo")
+  modalidad   String   @map("rxe_modalidad")
+  estado      String   @default("BORRADOR") @map("rxe_estado")
+  etapa       String   @default("RECEPCION") @map("rxe_etapa")
+  observacion String?  @map("rxe_observacion")
+  requisitos  Json?    @map("rxe_requisitos")
+  creadoEn    DateTime @default(now()) @map("rxe_creado_en")
+  actualizadoEn DateTime @updatedAt @map("rxe_actualizado_en")
+  empleado    PersonalEmpleado? @relation(fields: [empleadoId], references: [id], onDelete: SetNull)
+  @@index([modalidad, estado])
+  @@map("rrhh_expedientes")
+}
+
+/// Papeletas, licencias y permisos distintos de la vacación anual.
+model RrhhPermiso {
+  id              Int      @id @default(autoincrement()) @map("rpe_id")
+  empleadoId      Int      @map("rpe_empleado_id")
+  tipoPermisoId   Int?     @map("rpe_tipo_permiso_id")
+  fechaInicio     DateTime @map("rpe_fecha_inicio") @db.Date
+  fechaFin        DateTime @map("rpe_fecha_fin") @db.Date
+  dias            Decimal  @map("rpe_dias") @db.Decimal(5, 1)
+  motivo          String?  @map("rpe_motivo")
+  estado          String   @default("PENDIENTE") @map("rpe_estado")
+  recibidoFisico  Boolean  @default(false) @map("rpe_recibido_fisico")
+  creadoEn        DateTime @default(now()) @map("rpe_creado_en")
+  empleado        PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  tipoPermiso     RrhhTipoPermiso? @relation(fields: [tipoPermisoId], references: [id], onDelete: SetNull)
+  @@index([empleadoId, estado])
+  @@map("rrhh_permisos")
+}
+
+/// Certificado de incapacidad temporal del funcionario para recepción y
+/// control administrativo de RR.HH.; no reemplaza la historia clínica.
+model RrhhCertificadoCit {
+  id                Int      @id @default(autoincrement()) @map("rct_id")
+  empleadoId        Int      @map("rct_empleado_id")
+  numero            String   @unique @map("rct_numero")
+  fechaInicio       DateTime @map("rct_fecha_inicio") @db.Date
+  fechaFin          DateTime @map("rct_fecha_fin") @db.Date
+  dias              Decimal  @map("rct_dias") @db.Decimal(5, 1)
+  diagnostico       String?  @map("rct_diagnostico")
+  contingencia      String?  @map("rct_contingencia")
+  centroMedico      String?  @map("rct_centro_medico")
+  recepcionFisica   String   @default("PENDIENTE") @map("rct_recepcion_fisica")
+  estado            String   @default("REGISTRADA") @map("rct_estado")
+  observacion       String?  @map("rct_observacion")
+  creadoEn          DateTime @default(now()) @map("rct_creado_en")
+  empleado          PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  @@index([empleadoId, estado])
+  @@map("rrhh_certificados_cit")
+}
+
+model RrhhAdendaConsultoria {
+  id              Int      @id @default(autoincrement()) @map("rac_id")
+  empleadoId      Int      @map("rac_empleado_id")
+  contratoId      Int?     @map("rac_contrato_id")
+  numero          String   @unique @map("rac_numero")
+  fechaInicio     DateTime @map("rac_fecha_inicio") @db.Date
+  fechaFin        DateTime @map("rac_fecha_fin") @db.Date
+  montoAjustado   Decimal? @map("rac_monto_ajustado") @db.Decimal(12, 2)
+  estado          String   @default("VIGENTE") @map("rac_estado")
+  observacion     String?  @map("rac_observacion")
+  creadoEn        DateTime @default(now()) @map("rac_creado_en")
+  empleado        PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  contrato        ContratoPersonal? @relation(fields: [contratoId], references: [id], onDelete: SetNull)
+  @@index([empleadoId, estado])
+  @@map("rrhh_adendas_consultoria")
+}
+
+model RrhhInformeConsultoria {
+  id          Int      @id @default(autoincrement()) @map("ric_id")
+  empleadoId  Int      @map("ric_empleado_id")
+  periodo     DateTime @map("ric_periodo") @db.Date
+  honorarios  Decimal? @map("ric_honorarios") @db.Decimal(12, 2)
+  estado      String   @default("PENDIENTE_REVISION") @map("ric_estado")
+  documentos  Json?    @map("ric_documentos")
+  observacion String?  @map("ric_observacion")
+  creadoEn    DateTime @default(now()) @map("ric_creado_en")
+  empleado    PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  @@unique([empleadoId, periodo])
+  @@map("rrhh_informes_consultoria")
+}
+
+model RrhhDeclaracionJurada {
+  id            Int      @id @default(autoincrement()) @map("rdj_id")
+  empleadoId    Int      @map("rdj_empleado_id")
+  gestion       Int      @map("rdj_gestion")
+  fechaLimite   DateTime? @map("rdj_fecha_limite") @db.Date
+  fechaEntrega  DateTime? @map("rdj_fecha_entrega") @db.Date
+  regimen       String   @map("rdj_regimen")
+  estado        String   @default("PENDIENTE") @map("rdj_estado")
+  observacion   String?  @map("rdj_observacion")
+  creadoEn      DateTime @default(now()) @map("rdj_creado_en")
+  empleado      PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  @@unique([empleadoId, gestion])
+  @@map("rrhh_declaraciones_juradas")
 }
 
 /// Foto de perfil de un usuario del sistema. Una por usuario, guardada en la base (igual que FotoPersona).

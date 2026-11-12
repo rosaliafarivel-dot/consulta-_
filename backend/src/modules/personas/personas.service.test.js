@@ -77,10 +77,10 @@ describe('personas.service — "sin dato" es null, no cadena vacía', () => {
     }));
   });
 
-  it('no toca los campos que no son de identidad impresa', async () => {
-    await service.actualizar(1, { direccion: 'av. montes 456', telefono: '77012345' }, {});
+  it('normaliza los datos de contacto sin símbolos', async () => {
+    await service.actualizar(1, { direccion: 'av montes 456', telefono: '77012345' }, {});
     expect(prisma.persona.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { direccion: 'av. montes 456', telefono: '77012345' },
+      data: { direccion: 'AV MONTES 456', telefono: '77012345' },
     }));
   });
 

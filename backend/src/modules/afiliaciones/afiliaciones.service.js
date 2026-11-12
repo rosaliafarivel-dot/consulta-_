@@ -118,6 +118,15 @@ function validar(d) {
   if (!d.fechaInicio) throw new ApiError(400, 'datos_invalidos', 'fechaInicio es requerida');
 }
 
+/** Sólo un trabajador depende de una entidad empleadora o número patronal. */
+function datosLaboralesSegunCondicion(condicion, datos, anterior = {}) {
+  if (condicion !== 'TRABAJADOR') return { empleadorId: null, numeroPatronal: null };
+  return {
+    empleadorId: datos.empleadorId === undefined ? (anterior.empleadorId ?? null) : (datos.empleadorId ? Number(datos.empleadorId) : null),
+    numeroPatronal: datos.numeroPatronal === undefined ? (anterior.numeroPatronal ?? null) : texto(datos.numeroPatronal),
+  };
+}
+
 /**
  * Alta de afiliación. Si la persona ya tiene una vigente, falla: para cambiar de
  * empleador hay que usar `cambiarEmpleador`, que conserva la fila anterior.
@@ -135,23 +144,30 @@ async function crear(datos, req) {
       'La persona ya tiene una afiliación vigente. Use el cambio de empleador o la desafiliación.');
   }
 
-  const creada = await prisma.afiliacion.create({
-    data: {
-      personaId: Number(datos.personaId),
-      enteGestor: datos.enteGestor,
-      empleadorId: datos.empleadorId ? Number(datos.empleadorId) : null,
-      condicion: datos.condicion,
-      condicionDetalle: detalleSegunCondicion(datos.condicion, datos.condicionDetalle),
-      numeroPatronal: texto(datos.numeroPatronal),
-      totalGanado: totalGanadoDesde(datos.totalGanado),
-      cargo: mayusculas(datos.cargo),
-      regional: mayusculas(datos.regional),
-      fechaInicio: soloFecha(datos.fechaInicio),
-      estado: ESTADOS.includes(datos.estado) ? datos.estado : 'ACTIVA',
-      motivo: datos.motivo ?? null,
-    },
-    include: { empleador: true },
-  });
+  let creada;
+  try {
+    creada = await prisma.afiliacion.create({
+      data: {
+        personaId: Number(datos.personaId),
+        enteGestor: datos.enteGestor,
+        ...datosLaboralesSegunCondicion(datos.condicion, datos),
+        condicion: datos.condicion,
+        condicionDetalle: detalleSegunCondicion(datos.condicion, datos.condicionDetalle),
+        totalGanado: totalGanadoDesde(datos.totalGanado),
+        cargo: mayusculas(datos.cargo),
+        regional: mayusculas(datos.regional),
+        fechaInicio: soloFecha(datos.fechaInicio),
+        estado: ESTADOS.includes(datos.estado) ? datos.estado : 'ACTIVA',
+        motivo: datos.motivo ?? null,
+      },
+      include: { empleador: true },
+    });
+  } catch (error) {
+    if (error?.code === 'P2002') {
+      throw new ApiError(409, 'afiliacion_vigente_existente', 'La persona ya tiene una afiliación vigente.');
+    }
+    throw error;
+  }
 
   await auditoria.registrar(req, {
     operacion: 'ALTA', entidad: 'afiliacion', entidadId: creada.id, motivo: datos.motivo,
@@ -234,6 +250,7 @@ async function cambiarEmpleador(personaId, datos, req) {
     throw new ApiError(400, 'fecha_invalida', 'La nueva afiliación debe iniciar después de la vigente');
   }
 
+  const condicionNueva = datos.condicion ?? vigenteActual.condicion;
   const [, nueva] = await prisma.$transaction([
     prisma.afiliacion.update({
       where: { id: vigenteActual.id },
@@ -247,10 +264,10 @@ async function cambiarEmpleador(personaId, datos, req) {
       data: {
         personaId: Number(personaId),
         enteGestor: datos.enteGestor ?? vigenteActual.enteGestor,
-        empleadorId: datos.empleadorId ? Number(datos.empleadorId) : null,
-        condicion: datos.condicion ?? vigenteActual.condicion,
+        ...datosLaboralesSegunCondicion(condicionNueva, datos, vigenteActual),
+        condicion: condicionNueva,
         condicionDetalle: detalleSegunCondicion(
-          datos.condicion ?? vigenteActual.condicion,
+          condicionNueva,
           datos.condicionDetalle ?? vigenteActual.condicionDetalle,
         ),
         numeroPatronal: texto(datos.numeroPatronal),
@@ -306,5 +323,5 @@ async function desafiliar(personaId, { fechaFin, motivo }, req) {
 
 module.exports = {
   historialDe, vigenteDe, crear, actualizar, cambiarEmpleador, desafiliar,
-  mapAfiliacion, CONDICIONES, ESTADOS, CAMPOS_CORREGIBLES,
+  mapAfiliacion, CONDICIONES, ESTADOS, CAMPOS_CORREGIBLES, datosLaboralesSegunCondicion,
 };

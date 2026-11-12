@@ -10,16 +10,19 @@ type Empleado = {
   numeroContrato?: string | null; numeroItem?: string | null; monto?: number | null;
 };
 type Api<T> = { data: T };
-type SeccionRrhh = 'personal' | 'contratos' | 'asistencia' | 'vacaciones' | 'configuracion';
+type SeccionRrhh = 'inicio' | 'personal' | 'contratos' | 'expedientes' | 'licencias' | 'cit' | 'adendas' | 'informes' | 'declaraciones' | 'asistencia' | 'vacaciones' | 'configuracion';
 type TipoCatalogo = 'regionales' | 'tiposContrato' | 'tiposPermiso' | 'tiposDocumento';
 
 @Component({ selector: 'app-rrhh', templateUrl: './rrhh.page.html', styleUrls: ['./rrhh.page.scss'], standalone: false })
 export class RrhhPage implements OnInit {
-  seccion: SeccionRrhh = 'personal';
+  seccion: SeccionRrhh = 'inicio';
   empleados: Empleado[] = [];
   contratos: any[] = [];
   asistencias: any[] = [];
   vacaciones: any[] = [];
+  registrosAvanzados: any[] = [];
+  dashboard: any = null;
+  gestionSeleccionada = new Date().getFullYear();
   q = '';
   qContrato = '';
   qAsistencia = '';
@@ -49,7 +52,7 @@ export class RrhhPage implements OnInit {
   ngOnInit(): void {
     this.route.queryParamMap.subscribe(params => {
       const seccion = params.get('seccion') as SeccionRrhh | null;
-      if (seccion && ['personal', 'contratos', 'asistencia', 'vacaciones', 'configuracion'].includes(seccion)) {
+      if (seccion && ['inicio', 'personal', 'contratos', 'expedientes', 'licencias', 'cit', 'adendas', 'informes', 'declaraciones', 'asistencia', 'vacaciones', 'configuracion'].includes(seccion)) {
         this.seccion = seccion;
       }
       this.formulario = null;
@@ -61,7 +64,7 @@ export class RrhhPage implements OnInit {
     this.http.get<Api<Empleado[] | { items: Empleado[] }>>(`${environment.apiUrl}/rrhh/empleados`, { params: this.q ? { q: this.q } : {} }).subscribe({
       next: r => {
         this.empleados = Array.isArray(r.data) ? r.data : r.data.items;
-        this.cargarRegistros(); this.cargarFundaciones();
+        this.cargarRegistros(); this.cargarFundaciones(); this.cargarAvanzado();
       }, error: e => { this.mensaje = e?.error?.message || 'No se pudo cargar el personal.'; this.cargando = false; }
     });
   }
@@ -70,9 +73,36 @@ export class RrhhPage implements OnInit {
     this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/asistencias`).subscribe(r => this.asistencias = r.data);
     this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/vacaciones`).subscribe({ next: r => { this.vacaciones = r.data; this.cargando = false; }, error: () => this.cargando = false });
   }
+  private cargarAvanzado(): void {
+    const api: Partial<Record<SeccionRrhh, string>> = { expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
+    if (this.seccion === 'inicio') {
+      this.http.get<Api<any>>(`${environment.apiUrl}/rrhh/dashboard`, { params: { gestion: String(this.gestionSeleccionada) } }).subscribe({
+        next: r => { this.dashboard = r.data; this.cargando = false; },
+        error: e => { this.dashboard = null; this.mensaje = e?.error?.message || 'No se pudo cargar el tablero de Recursos Humanos.'; this.cargando = false; }
+      });
+      return;
+    }
+    const destino = api[this.seccion];
+    if (!destino) return;
+    this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/${destino}`).subscribe({
+      next: r => { this.registrosAvanzados = r.data; this.cargando = false; },
+      error: e => { this.mensaje = e?.error?.message || 'No se pudo cargar esta sección.'; this.cargando = false; }
+    });
+  }
   nuevo(): void {
-    const base: Record<Exclude<SeccionRrhh, 'configuracion'>, any> = { personal: { codigo: '', nombres: '', apellidos: '', ci: '', cargo: '', servicio: '', fechaIngreso: this.hoy, telefono: '', correo: '', direccion: '', localizacion: '', regionalId: '', tipoContratoId: '', numeroContrato: '', numeroItem: '', monto: '' }, contratos: { empleadoId: '', tipo: 'Plazo fijo', fechaInicio: this.hoy, fechaFin: '', salario: '' }, asistencia: { empleadoId: '', fecha: this.hoy, horaEntrada: '08:00', horaSalida: '', observaciones: '' }, vacaciones: { empleadoId: '', fechaInicio: this.hoy, fechaFin: this.hoy, motivo: '' } };
-    if (this.seccion === 'configuracion') return;
+    const base: Record<Exclude<SeccionRrhh, 'configuracion' | 'inicio'>, any> = {
+      personal: { codigo: '', nombres: '', apellidos: '', ci: '', cargo: '', servicio: '', fechaIngreso: this.hoy, telefono: '', correo: '', direccion: '', localizacion: '', regionalId: '', tipoContratoId: '', numeroContrato: '', numeroItem: '', monto: '' },
+      contratos: { empleadoId: '', tipo: 'Plazo fijo', fechaInicio: this.hoy, fechaFin: '', salario: '' },
+      asistencia: { empleadoId: '', fecha: this.hoy, horaEntrada: '08:00', horaSalida: '', observaciones: '' },
+      vacaciones: { empleadoId: '', fechaInicio: this.hoy, fechaFin: this.hoy, motivo: '' },
+      expedientes: { empleadoId: '', codigo: '', modalidad: 'ITEM', etapa: 'RECEPCION', observacion: '' },
+      licencias: { empleadoId: '', tipoPermisoId: '', fechaInicio: this.hoy, fechaFin: this.hoy, dias: '', motivo: '' },
+      cit: { empleadoId: '', numero: '', fechaInicio: this.hoy, fechaFin: this.hoy, dias: '', diagnostico: '', contingencia: 'ENFERMEDAD_COMUN', centroMedico: '', observacion: '' },
+      adendas: { empleadoId: '', contratoId: '', numero: '', fechaInicio: this.hoy, fechaFin: this.hoy, montoAjustado: '', observacion: '' },
+      informes: { empleadoId: '', periodo: this.hoy.slice(0, 7), honorarios: '', observacion: '' },
+      declaraciones: { empleadoId: '', gestion: new Date().getFullYear(), fechaLimite: '', regimen: 'ADMINISTRATIVO', observacion: '' }
+    };
+    if (this.seccion === 'configuracion' || this.seccion === 'inicio') return;
     this.editandoId = null;
     this.formulario = { ...base[this.seccion] };
   }
@@ -94,7 +124,7 @@ export class RrhhPage implements OnInit {
   }
   cancelar(): void { this.formulario = null; this.editandoId = null; }
   guardar(): void {
-    const endpoint: Record<string, string> = { personal: 'empleados', contratos: 'contratos', asistencia: 'asistencias', vacaciones: 'vacaciones' };
+    const endpoint: Record<string, string> = { personal: 'empleados', contratos: 'contratos', asistencia: 'asistencias', vacaciones: 'vacaciones', expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
     const method = this.seccion === 'personal' && this.editandoId ? 'put' : 'post';
     const url = this.seccion === 'personal' && this.editandoId ? `${environment.apiUrl}/rrhh/empleados/${this.editandoId}` : `${environment.apiUrl}/rrhh/${endpoint[this.seccion]}`;
     this.http.request<Api<any>>(method, url, { body: this.formulario }).subscribe({
@@ -105,6 +135,25 @@ export class RrhhPage implements OnInit {
   resolver(id: number, estado: 'aprobada' | 'rechazada'): void {
     this.http.put(`${environment.apiUrl}/rrhh/vacaciones/${id}`, { estado }).subscribe({ next: () => this.cargar(), error: e => this.mensaje = e?.error?.message || 'No se pudo actualizar la solicitud.' });
   }
+  resolverAvanzado(id: number, estado: string): void {
+    const endpoint: Partial<Record<SeccionRrhh, string>> = { licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
+    const destino = endpoint[this.seccion];
+    if (!destino) return;
+    this.http.put(`${environment.apiUrl}/rrhh/${destino}/${id}/estado`, { estado }).subscribe({
+      next: () => { this.mensaje = 'Estado actualizado.'; this.cargar(); },
+      error: e => this.mensaje = e?.error?.message || 'No se pudo actualizar el estado.'
+    });
+  }
+  get esAvanzado(): boolean { return ['expedientes', 'licencias', 'cit', 'adendas', 'informes', 'declaraciones'].includes(this.seccion); }
+  get tituloSeccion(): string {
+    return ({ inicio: 'Panel de Recursos Humanos', personal: 'Gestión de personal', contratos: 'Gestión de contratos', expedientes: 'File y contrataciones', licencias: 'Licencias y papeletas', cit: 'Bajas médicas e incapacidad temporal', adendas: 'Adendas de consultoría', informes: 'Informes de consultoría', declaraciones: 'Declaraciones juradas', asistencia: 'Asistencia', vacaciones: 'Vacaciones anuales', configuracion: 'Configuración' } as Record<SeccionRrhh, string>)[this.seccion];
+  }
+  get maxContrataciones(): number { return Math.max(1, ...(this.dashboard?.contratacionesPorMes || []).map((x: any) => x.total)); }
+  porcentajeMes(valor: number): number { return Math.max(4, Math.round((valor / this.maxContrataciones) * 100)); }
+  cambiarGestion(gestion: number): void { this.gestionSeleccionada = Number(gestion); this.dashboard = null; this.cargando = true; this.cargarAvanzado(); }
+  xMes(indice: number): number { return 52 + (indice * 98); }
+  yMes(total: number): number { return 192 - ((total / this.maxContrataciones) * 145); }
+  get puntosGrafico(): string { return (this.dashboard?.contratacionesPorMes || []).map((dato: any, indice: number) => `${this.xMes(indice)},${this.yMes(dato.total)}`).join(' '); }
   cambiar(seccion: string): void { this.seccion = seccion as SeccionRrhh; this.formulario = null; this.mensaje = ''; this.q = ''; this.cargar(); }
   nombre(e: any): string { return `${e?.nombres ?? ''} ${e?.apellidos ?? ''}`.trim(); }
   private filtrar<T>(lista: T[], texto: string, valor: (fila: T) => string): T[] {
