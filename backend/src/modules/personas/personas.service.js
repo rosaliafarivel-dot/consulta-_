@@ -180,10 +180,14 @@ async function buscarDuplicado({ tipoDocumento = 'CI', numeroDocumento, compleme
   const documento = texto(numeroDocumento)?.toUpperCase();
   if (!documento) return null; // sin documento no hay clave que comparar
   const existente = await prisma.persona.findFirst({
-    // El complemento complementa el dato impreso, pero no crea otra identidad:
-    // dos personas no pueden compartir tipo y número de documento aunque uno
-    // haya sido cargado con complemento y otro sin él.
-    where: { tipoDocumento: (texto(tipoDocumento) ?? 'CI').toUpperCase(), numeroDocumento: documento },
+    // El complemento es parte de la identidad del documento: permite
+    // distinguir, por ejemplo, CI 2059273 de CI 2059273-1B. Lo que nunca se
+    // permite es repetir la misma combinación completa.
+    where: {
+      tipoDocumento: (texto(tipoDocumento) ?? 'CI').toUpperCase(),
+      numeroDocumento: documento,
+      complemento: texto(complemento)?.toUpperCase() ?? null,
+    },
   });
   return existente && existente.id !== excluirId ? existente : null;
 }
