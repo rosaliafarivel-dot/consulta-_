@@ -2,7 +2,6 @@ const { Router } = require('express');
 const multer = require('multer');
 const { authJwt } = require('../../middleware/auth-jwt');
 const controller = require('./cotizaciones.controller');
-const recibosController = require('./recibos.controller');
 
 // Configuración de Multer para procesamiento de planillas Excel/CSV en memoria
 const upload = multer({
@@ -67,13 +66,6 @@ general.use('/gestion-planillas', require('../gestion-planillas/gestion.routes')
 general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-handler')(async (req, res) => {
   res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
 }));
-
-// * POST /api/cotizaciones/recibo-aportes/generar
-general.post('/recibo-aportes/generar', recibosController.generarReciboAporte);
-general.post('/recibo-aportes/generar-portal', recibosController.generarReciboAporte);
-
-// * POST /api/cotizaciones/pago/reportar
-general.post('/pago/reportar', procesarSubidaArchivo, recibosController.reportarPago);
 
 // * POST /api/cotizaciones/calcular-aporte
 general.post('/calcular-aporte', authJwt, controller.calcularAporte);
@@ -157,10 +149,5 @@ portalEmpleador.post('/pre-declarar-excel', procesarSubidaArchivo, controller.pr
 
 // * GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);
-
-// Flujo Recibo de Aportes y Pago
-portalEmpleador.post('/recibo-aportes/generar', recibosController.generarReciboAporte);
-portalEmpleador.post('/pago/reportar', procesarSubidaArchivo, recibosController.reportarPago);
-portalEmpleador.get('/recibos/planilla/:planillaId', recibosController.obtenerReciboPorPlanilla);
 
 module.exports = { porEmpresa, general, portalEmpleador };

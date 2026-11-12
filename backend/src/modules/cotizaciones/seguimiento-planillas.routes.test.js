@@ -1,4 +1,4 @@
-jest.mock('../../config/prisma-client', () => ({ empresa: { findMany: jest.fn() }, reciboAporte: { findMany: jest.fn().mockResolvedValue([]) } }));
+jest.mock('../../config/prisma-client', () => ({ empresa: { findMany: jest.fn() } }));
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');

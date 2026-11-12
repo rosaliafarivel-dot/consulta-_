@@ -676,4 +676,17 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     expect(res.body.data.puntos.at(-1)).toMatchObject(res.body.data.resultado);
   });
 
+  test('bloquea rutas de recibos oficiales y tesorería retiradas de main', async () => {
+    for (const [metodo, ruta] of [
+      ['get', '/api/tesoreria/recibos'],
+      ['get', '/api/recibos/1'],
+      ['post', '/api/cotizaciones/recibo-aportes/generar'],
+      ['post', '/api/portal-empleador/recibo-aportes/generar'],
+      ['post', '/api/portal-empleador/pago/reportar'],
+    ]) {
+      const res = await request(app)[metodo](ruta).set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(404);
+    }
+  });
+
 });

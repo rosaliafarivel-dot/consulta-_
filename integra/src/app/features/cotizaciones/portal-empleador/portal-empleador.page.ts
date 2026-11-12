@@ -1,7 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
-import { ReciboAporte, ReciboOficialCaja } from '../../../core/models/cotizaciones.model';
 import { AlertController, LoadingController, ToastController } from '@ionic/angular';
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
@@ -27,6 +26,8 @@ export interface TrabajadorGrilla {
   nro: number;
   ci: string;
   apellidosNombres: string;
+  paisNacionalidad?: string;
+  fechaNacimiento?: string;
   sexo: string;
   cargo: string;
   tipoPersonal?: 'PERMANENTE' | 'EVENTUAL' | 'RENTISTA';
@@ -46,6 +47,7 @@ export interface TrabajadorGrilla {
   otrosDescuentos?: number;
   totalDescuentos?: number;
   liquidoPagable?: number;
+  firma?: string;
   esMenorSmn?: boolean;
   diferenciaSmn?: number;
   aporteGeneral10?: number;
@@ -73,33 +75,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
-  vistaDashboard: 'asistente' | 'historial' | 'recibos' = 'asistente';
-  pasoActual: 1 | 2 | 3 | 4 | 5 = 1;
-
-  // Paso 4 & 5: Recibo de Aportes y Pago
-  reciboAporteGenerado: ReciboAporte | null = null;
-  recibosImpresosPorFuncionario: ReciboAporte[] = [];
-  generandoRecibo: boolean = false;
-  excelGeneradoReciente: boolean = false;
-  verificandoRecibos: boolean = false;
-  private pollingRecibosInterval: any = null;
-
-  // Visualizador integrado de Recibos en la pestaña de Recursos
-  reciboVisorAbierto: boolean = true;
-  tabReciboVisorPortal: 'aportes' | 'caja' = 'aportes';
-
-  pagoForm = {
-    banco: 'BANCO UNIÓN S.A.',
-    cuentaCorriente: '10000004671158',
-    nroTransaccion: '',
-    fechaDeposito: new Date().toISOString().slice(0, 10),
-    montoDepositado: 0,
-    observaciones: '',
-    archivoNombre: ''
-  };
-  archivoBoletaSeleccionado: File | null = null;
-  enviandoPago: boolean = false;
-  pagoConfirmadoExitoso: boolean = false;
+  vistaDashboard: 'inicio' | 'asistente' | 'historial' = 'inicio';
+  pasoActual: 1 | 2 | 3 | 4 = 1;
 
   // Acceso Patronal
   patronalInput: string = '730-01-0046';
@@ -150,6 +127,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     trabajadoresBajoSmn: 0,
     totalHaberBasico: 0,
     totalBonoAntiguedad: 0,
+    totalBonoProduccion: 0,
+    totalSubsidioFrontera: 0,
+    totalTrabajoExtraordinario: 0,
+    totalPagoDominical: 0,
     totalOtrosBonos: 0,
     totalGanadoGlobal: 0,
     subtotalPlanillaGeneral: 0,
@@ -157,6 +138,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     totalConsolidadoAporte: 0,
     totalAfp1271: 0,
     totalRcIva: 0,
+    totalOtrosDescuentos: 0,
+    totalDescuentosGlobal: 0,
     totalLiquidoPagable: 0,
   };
 
@@ -258,12 +241,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   ciRepresentanteLegal: string = '1319432 PT.';
   fechaDeclaracionTexto: string = '';
 
-  // Carga Masiva Excel
-  archivoSeleccionado: File | null = null;
-  nombreArchivo: string = '';
-  tamanoArchivo: string = '';
-  subiendoPlanilla: boolean = false;
-
   // Resultado de Declaración y Código CUT
   declaracionFinalizada: any = null;
   codigoTramiteCut: string = '';
@@ -295,24 +272,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.pantalla = 'cambio-password';
         } else {
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
-          this.consultarEstadoRecibosFuncionario();
-          this.iniciarSincronizacionRecibos();
         }
       } catch (_) {}
     }
-  }
-
-  iniciarSincronizacionRecibos(): void {
-    if (this.pollingRecibosInterval) {
-      clearInterval(this.pollingRecibosInterval);
-    }
-    this.pollingRecibosInterval = setInterval(() => {
-      if (this.pantalla === 'dashboard' && this.vistaDashboard === 'recibos') {
-        this.verificarRecibosTesoreriaGlobal(true);
-      }
-    }, 4000);
   }
 
   cargarEmpresasDemo(): void {
@@ -395,10 +360,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
     } else {
       this.pantalla = 'dashboard';
+      this.vistaDashboard = 'inicio';
       this.cargarMisDeclaraciones();
       this.autogenerarPlanillaDigital();
-      this.consultarEstadoRecibosFuncionario();
-      this.iniciarSincronizacionRecibos();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
     }
   }
@@ -429,9 +393,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             empresa: this.empresaActiva
           }));
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.cargarMisDeclaraciones();
           this.autogenerarPlanillaDigital();
-          this.consultarEstadoRecibosFuncionario();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
         },
         error: () => {
@@ -440,6 +404,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             this.empresaActiva.debeCambiarPassword = false;
           }
           this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
           this.autogenerarPlanillaDigital();
           this.mostrarToast('Contraseña actualizada. Bienvenido.');
         }
@@ -457,14 +422,35 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.empresaActiva = null;
     this.tokenPortal = null;
     this.pantalla = 'login';
+    this.vistaDashboard = 'inicio';
     this.pasoActual = 1;
     this.declaracionFinalizada = null;
     this.codigoTramiteCut = '';
   }
 
-  // --- Navegación del Asistente en 5 Pasos ---
+  abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
+    this.vistaDashboard = vista;
+    this.menuMovilAbierto = false;
+    if (vista === 'asistente' && this.trabajadoresGrilla.length === 0) {
+      this.autogenerarPlanillaDigital();
+    }
+    if (vista === 'historial' && this.empresaActiva) {
+      this.cargarMisDeclaraciones();
+    }
+  }
 
-  irAPaso(paso: 1 | 2 | 3 | 4 | 5): void {
+  volverALogin(): void {
+    this.cerrarSesion();
+    this.passwordInput = '';
+    this.passwordActual = '';
+    this.passwordNuevo = '';
+    this.passwordConfirmar = '';
+    this.cargandoCambioPassword = false;
+  }
+
+  // --- Navegación del Asistente en 4 Pasos ---
+
+  irAPaso(paso: 1 | 2 | 3 | 4): void {
     if (paso === 2 && this.trabajadoresGrilla.length === 0) {
       this.autogenerarPlanillaDigital();
     }
@@ -487,12 +473,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         this.mostrarAlerta('Nómina Vacía', 'Debe contar con trabajadores en la nómina para emitir el formulario FORM. COT. 01.');
         return;
       }
-      this.consultarEstadoRecibosFuncionario();
-    }
-    if (paso === 5) {
-      if (!this.reciboAporteGenerado) {
-        this.generarReciboAportePaso4();
-      }
     }
     this.pasoActual = paso;
   }
@@ -504,7 +484,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  // --- Paso 1: Carga Inteligente & Clonación ---
+  // --- Paso 1: Sincronización con Módulo de Afiliaciones ---
 
   autogenerarPlanillaDigital(): void {
     if (!this.empresaActiva) return;
@@ -515,11 +495,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       .subscribe({
         next: (data) => {
           this.cargandoAutogeneracion = false;
-          this.origenAutogeneracion = data.origenDatos || 'CLONACION_MES_ANTERIOR';
-          this.descripcionOrigen = data.descripcionOrigen || 'Nómina clonada del período anterior para agilizar la presentación.';
+          this.origenAutogeneracion = data.origenDatos || 'PADRON_AFILIADOS';
+          this.descripcionOrigen = data.descripcionOrigen || 'Nómina autorrellenada desde el Módulo de Afiliaciones de INTEGRA.';
           this.trabajadoresGrilla = (data.trabajadores || []).map((t: any, idx: number) => ({
             ...t,
             nro: idx + 1,
+            paisNacionalidad: t.paisNacionalidad || 'Bolivia',
+            fechaNacimiento: t.fechaNacimiento || '',
+            sexo: t.sexo || 'V',
+            fechaIngreso: t.fechaIngreso || '01/02/2022',
+            horasDia: Number(t.horasDia) || 8,
+            tipoPersonal: t.tipoPersonal || 'PERMANENTE',
             haberBasico: Number(t.haberBasico) || 0,
             bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
             bonoProduccion: Number(t.bonoProduccion) || 0,
@@ -530,6 +516,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             diasPagados: Number(t.diasPagados) || 30,
             rcIva: Number(t.rcIva) || 0,
             otrosDescuentos: Number(t.otrosDescuentos) || 0,
+            firma: t.firma || '',
           }));
           this.recalcularEnVivo();
         },
@@ -541,13 +528,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   cargarFallbackLocal(): void {
-    this.origenAutogeneracion = 'CLONACION_MES_ANTERIOR';
+    this.origenAutogeneracion = 'PADRON_AFILIADOS';
     this.descripcionOrigen = 'Nómina precargada con datos de referencia de la empresa (incluye dependiente con sueldo menor al SMN).';
     this.trabajadoresGrilla = [
       {
         nro: 1,
         ci: '4829102 LP',
         apellidosNombres: 'MAMANI CHOQUE JUAN CARLOS',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '12/04/1985',
         sexo: 'V',
         cargo: 'JEFE DE OPERACIONES',
         fechaIngreso: '02/01/2015',
@@ -568,6 +557,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         nro: 2,
         ci: '3948192 SC',
         apellidosNombres: 'RODRIGUEZ PAZ CARLOS ALBERTO',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '22/09/1990',
         sexo: 'V',
         cargo: 'MECANICO INDUSTRIAL',
         fechaIngreso: '15/03/2019',
@@ -588,6 +579,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         nro: 3,
         ci: '6129481 CB',
         apellidosNombres: 'VARGAS FLORES MARCELA',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '08/11/1982',
         sexo: 'M',
         cargo: 'SECRETARIA ADMINISTRATIVA',
         fechaIngreso: '01/06/2021',
@@ -608,6 +601,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         nro: 4,
         ci: '7821940 OR',
         apellidosNombres: 'CONDORI ROJAS LUCIA',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '30/01/1998',
         sexo: 'M',
         cargo: 'AUXILIAR DE LIMPIEZA (MEDIO TIEMPO)',
         fechaIngreso: '01/02/2023',
@@ -626,59 +621,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       },
     ];
     this.recalcularEnVivo();
-  }
-
-  // --- Carga de Archivo Excel ---
-
-  onArchivoSeleccionado(event: any): void {
-    const file = event.target?.files?.[0];
-    if (file) {
-      this.procesarArchivo(file);
-    }
-  }
-
-  procesarArchivo(file: File): void {
-    this.archivoSeleccionado = file;
-    this.nombreArchivo = file.name;
-    this.tamanoArchivo = (file.size / 1024).toFixed(1) + ' KB';
-
-    if (!this.empresaActiva) return;
-    this.subiendoPlanilla = true;
-
-    this.cotizacionesService
-      .preDeclararExcelPortal(this.empresaActiva.id, this.gestion, this.mes, file)
-      .subscribe({
-        next: (res) => {
-          this.subiendoPlanilla = false;
-          if (res.detalles && res.detalles.length > 0) {
-            this.trabajadoresGrilla = res.detalles.map((d: any, idx: number) => ({
-              nro: idx + 1,
-              ci: d.ciTrabajador || d.dap_ci_trabajador || `CI-${idx + 1}`,
-              apellidosNombres: d.nombreTrabajador || d.dap_nombre_trabajador || `Trabajador ${idx + 1}`,
-              sexo: 'V',
-              cargo: d.cargo || d.dap_cargo || 'Dependiente',
-              diasPagados: 30,
-              haberBasico: Number(d.haberBasico || d.dap_haber_basico) || 0,
-              bonoAntiguedad: 0,
-              bonoProduccion: 0,
-              subsidioFrontera: 0,
-              trabajoExtraordinario: 0,
-              pagoDominical: 0,
-              otrosBonos: 0,
-              totalGanado: Number(d.totalGanado || d.dap_total_ganado) || 0,
-              rcIva: 0,
-              otrosDescuentos: 0,
-            }));
-            this.recalcularEnVivo();
-            this.mostrarToast(`Excel procesado: ${this.trabajadoresGrilla.length} trabajadores importados.`);
-            this.irAPaso(2);
-          }
-        },
-        error: () => {
-          this.subiendoPlanilla = false;
-          this.mostrarAlerta('Error en Archivo', 'No se pudo procesar el archivo Excel. Asegúrese de que cumple el formato oficial del Ministerio de Trabajo.');
-        }
-      });
   }
 
   // --- Paso 2 y 3: Grilla MinTrabajo, Subtabla SMN y Hoja de Mora D.S. 25714 ---
@@ -842,6 +784,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   recalcularEnVivo(): void {
     let totHaber = 0;
     let totBonoAnt = 0;
+    let totBonoProd = 0;
+    let totSubFron = 0;
+    let totTrabExt = 0;
+    let totPagoDom = 0;
     let totOtrosBon = 0;
     let totGanado = 0;
     let totAporteGral10 = 0;
@@ -849,6 +795,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     let totAporteDif10 = 0;
     let totAfp = 0;
     let totRcIva = 0;
+    let totOtrosDesc = 0;
+    let totDescGlobal = 0;
     let totLiq = 0;
     this.trabajadoresBajoSmnLista = [];
 
@@ -858,6 +806,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     this.trabajadoresGrilla.forEach((t, idx) => {
       t.nro = idx + 1;
+      t.paisNacionalidad = t.paisNacionalidad || 'Bolivia';
       t.tipoPersonal = t.tipoPersonal || 'PERMANENTE';
 
       const hb = Number(t.haberBasico) || 0;
@@ -868,7 +817,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       const pDom = Number(t.pagoDominical) || 0;
       const oBon = Number(t.otrosBonos) || 0;
 
-      // 1. Total Ganado (suma de componentes de ingreso)
+      // 1. Total Ganado (suma de componentes 1 a 7)
       const tg = Number((hb + bAnt + bProd + sFron + tExt + pDom + oBon).toFixed(2));
       t.totalGanado = tg;
 
@@ -923,11 +872,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
       totHaber += hb;
       totBonoAnt += bAnt;
-      totOtrosBon += (bProd + sFron + tExt + pDom + oBon);
+      totBonoProd += bProd;
+      totSubFron += sFron;
+      totTrabExt += tExt;
+      totPagoDom += pDom;
+      totOtrosBon += oBon;
       totGanado += tg;
       totAporteGral10 += apBase;
       totAfp += afp;
       totRcIva += rc;
+      totOtrosDesc += otros;
+      totDescGlobal += totDesc;
       totLiq += t.liquidoPagable;
     });
 
@@ -940,6 +895,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       trabajadoresBajoSmn: this.trabajadoresBajoSmnLista.length,
       totalHaberBasico: Number(totHaber.toFixed(2)),
       totalBonoAntiguedad: Number(totBonoAnt.toFixed(2)),
+      totalBonoProduccion: Number(totBonoProd.toFixed(2)),
+      totalSubsidioFrontera: Number(totSubFron.toFixed(2)),
+      totalTrabajoExtraordinario: Number(totTrabExt.toFixed(2)),
+      totalPagoDominical: Number(totPagoDom.toFixed(2)),
       totalOtrosBonos: Number(totOtrosBon.toFixed(2)),
       totalGanadoGlobal: Number(totGanado.toFixed(2)),
       subtotalPlanillaGeneral,
@@ -948,6 +907,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       totalConsolidadoAporte: totalAporteBase,
       totalAfp1271: Number(totAfp.toFixed(2)),
       totalRcIva: Number(totRcIva.toFixed(2)),
+      totalOtrosDescuentos: Number(totOtrosDesc.toFixed(2)),
+      totalDescuentosGlobal: Number(totDescGlobal.toFixed(2)),
       totalLiquidoPagable: Number(totLiq.toFixed(2)),
     };
 
@@ -1010,35 +971,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const hoy = new Date();
     const mesesNombres = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
     this.fechaDeclaracionTexto = `LA PAZ, ${String(hoy.getDate()).padStart(2, '0')} DE ${mesesNombres[hoy.getMonth()]} DE ${hoy.getFullYear()}`;
-  }
-
-  agregarTrabajador(): void {
-    const nuevo: TrabajadorGrilla = {
-      nro: this.trabajadoresGrilla.length + 1,
-      ci: '',
-      apellidosNombres: '',
-      sexo: 'V',
-      cargo: 'EMPLEADO',
-      tipoPersonal: 'PERMANENTE',
-      diasPagados: 30,
-      haberBasico: 3300.0,
-      bonoAntiguedad: 0,
-      bonoProduccion: 0,
-      subsidioFrontera: 0,
-      trabajoExtraordinario: 0,
-      pagoDominical: 0,
-      otrosBonos: 0,
-      totalGanado: 3300.0,
-      rcIva: 0,
-      otrosDescuentos: 0,
-    };
-    this.trabajadoresGrilla.push(nuevo);
-    this.recalcularEnVivo();
-  }
-
-  eliminarTrabajador(index: number): void {
-    this.trabajadoresGrilla.splice(index, 1);
-    this.recalcularEnVivo();
   }
 
   // --- Paso 3: Declaración Final & Emisión CUT ---
@@ -1119,7 +1051,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.codigoTramiteCut = res.codigoTramite;
           this.mostrarToast(`FORM. COT. 01 Declarado con Éxito. Código Único (CUT): ${this.codigoTramiteCut}`);
           this.cargarMisDeclaraciones();
-          this.generarReciboAportePaso4();
         },
         error: err => {
           this.declarandoEnLinea = false;
@@ -1133,210 +1064,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     window.print();
   }
 
-  // ─── PASO 4: LIQUIDACIÓN Y RECIBO DE APORTES ─────────────────────────────────
-
-  generarReciboAportePaso4(): void {
-    this.generandoRecibo = true;
-    const plsId = this.declaracionFinalizada?.id || 1;
-    const totalCotizable = this.totalesGrilla?.totalGanadoGlobal || (this.importeTotalACancelar * 10);
-    const diasMora = this.diasRetrasoMora || 0;
-    const actUfv = this.seccionD?.actualizacionUfv?.importe || 0;
-    const intMora = this.seccionD?.intereses?.importe || 0;
-    const mlts = (this.seccionD?.multaInteres10?.importe || 0) + (this.seccionD?.multaPresentacionTardia?.importe || 0);
-
-    this.cotizacionesService.generarReciboAporte({
-      planillaId: plsId,
-      totalSalarioCotizable: totalCotizable,
-      diasMora,
-      actualizacionUfv: actUfv,
-      interesMora: intMora,
-      multas: mlts,
-      observaciones: `Recibo de Aportes emitido para CUT: ${this.codigoTramiteCut || 'EN_TRAMITE'}`
-    }).subscribe({
-      next: (recibo) => {
-        this.generandoRecibo = false;
-        // Si ya existía un recibo conciliado por el funcionario, conservarlo como prioridad
-        if (this.reciboAporteGenerado && (this.reciboAporteGenerado.reciboOficial || this.reciboAporteGenerado.estado === 'CONCILIADO')) {
-          this.consultarEstadoRecibosFuncionario();
-          return;
-        }
-        this.reciboAporteGenerado = recibo;
-        this.pagoForm.montoDepositado = recibo.totalLiquidado;
-        this.excelGeneradoReciente = true;
-      },
-      error: () => {
-        this.generandoRecibo = false;
-        this.verificarRecibosTesoreriaGlobal();
-      }
-    });
-  }
-
-  // ─── PASO 5: CONFIRMACIÓN DE PAGO Y DEPÓSITO BANCARIO ───────────────────────
-
-  onArchivoBoletaSeleccionado(event: any): void {
-    const file = event?.target?.files?.[0];
-    if (file) {
-      this.archivoBoletaSeleccionado = file;
-      this.pagoForm.archivoNombre = file.name;
-    }
-  }
-
-  confirmarYReportarPagoPaso5(): void {
-    if (!this.pagoForm.nroTransaccion || !this.pagoForm.nroTransaccion.trim()) {
-      this.mostrarAlerta('Dato Requerido', 'Debe ingresar el N° de Comprobante / Transacción del depósito en Banco Unión.');
-      return;
-    }
-    if (!this.pagoForm.montoDepositado || this.pagoForm.montoDepositado <= 0) {
-      this.mostrarAlerta('Monto Inválido', 'El monto depositado debe ser mayor a cero.');
-      return;
-    }
-
-    this.enviandoPago = true;
-    const payload = {
-      reciboAporteId: this.reciboAporteGenerado?.id,
-      planillaId: this.declaracionFinalizada?.id,
-      nroTransaccion: this.pagoForm.nroTransaccion.trim(),
-      fechaDeposito: this.pagoForm.fechaDeposito,
-      montoDepositado: this.pagoForm.montoDepositado,
-      bancoOrigen: 'BANCO_UNION',
-      observaciones: this.pagoForm.observaciones
-    };
-
-    this.cotizacionesService.reportarPagoEmpleador(payload, this.archivoBoletaSeleccionado || undefined).subscribe({
-      next: (recibo) => {
-        this.enviandoPago = false;
-        this.reciboAporteGenerado = recibo;
-        this.pagoConfirmadoExitoso = true;
-        this.mostrarToast('Depósito bancario reportado exitosamente. En espera de conciliación en Tesorería.');
-      },
-      error: () => {
-        this.enviandoPago = false;
-        if (this.reciboAporteGenerado) {
-          this.reciboAporteGenerado.estado = 'PAGADO';
-          this.reciboAporteGenerado.nroTransaccion = this.pagoForm.nroTransaccion;
-          this.reciboAporteGenerado.fechaDepositoReportada = this.pagoForm.fechaDeposito;
-          this.reciboAporteGenerado.montoDepositadoReportado = this.pagoForm.montoDepositado;
-        }
-        this.pagoConfirmadoExitoso = true;
-        this.mostrarToast('Depósito bancario reportado exitosamente.');
-      }
-    });
-  }
-
-  descargarExcelRecibo(reciboId?: number): void {
-    const id = reciboId || this.reciboAporteGenerado?.id || 1;
-    this.cotizacionesService.descargarExcelRecibo(id).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `RECIBOS_OFICIALES_CSCyRA_${this.empresaActiva?.numeroPatronal || 'APORTES'}.xlsx`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        this.mostrarToast('Archivo Excel oficial descargado.');
-      },
-      error: () => {
-        window.open(this.cotizacionesService.obtenerUrlExcelRecibos(id), '_blank');
-      }
-    });
-  }
-
-  imprimirRecibosOficiales(reciboId?: number, tipo: 'aportes' | 'caja' = 'aportes'): void {
-    const id = reciboId || this.reciboAporteGenerado?.id || 1;
-    const url = `${this.cotizacionesService.obtenerUrlPdfRecibos(id, tipo)}&t=${Date.now()}`;
-    window.open(url, '_blank');
-  }
-
-  abrirVisorReciboPortal(tipo: 'aportes' | 'caja' = 'aportes'): void {
-    this.tabReciboVisorPortal = tipo;
-    this.reciboVisorAbierto = true;
-    setTimeout(() => {
-      const el = document.getElementById('portalReciboVisualizador');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 100);
-  }
-
-  imprimirEnIframeOcultoPortal(reciboId: number, tipo: 'aportes' | 'caja' = 'aportes'): void {
-    const url = `${this.cotizacionesService.obtenerUrlPdfRecibos(reciboId, tipo)}&t=${Date.now()}`;
-    window.open(url, '_blank');
-  }
-
-  abrirPestanaRecibosRecursos(): void {
-    this.vistaDashboard = 'recibos';
-    this.menuMovilAbierto = false;
-    this.reciboVisorAbierto = true;
-    this.consultarEstadoRecibosFuncionario();
-  }
-
-  seleccionarReciboPortal(rec: ReciboAporte): void {
-    this.reciboAporteGenerado = rec;
-    this.reciboVisorAbierto = true;
-  }
-
-  cerrarVisorReciboPortal(): void {
-    this.reciboVisorAbierto = false;
-  }
-
   imprimirHojaMora(): void {
     if (!this.liquidacionDisponible) return;
     window.print();
-  }
-
-  consultarEstadoRecibosFuncionario(): void {
-    this.verificandoRecibos = true;
-    this.verificarRecibosTesoreriaGlobal(false);
-  }
-
-  verificarRecibosTesoreriaGlobal(silencioso = false): void {
-    this.cotizacionesService.listarRecibosTesoreria().subscribe({
-      next: (res) => {
-        if (!silencioso) {
-          this.verificandoRecibos = false;
-        }
-        if (res && res.recibos && res.recibos.length > 0) {
-          const deEmpresa = res.recibos.filter(r => !this.empresaActiva?.id || r.planilla?.empresaId === this.empresaActiva.id);
-          const lista = deEmpresa.length > 0 ? deEmpresa : res.recibos;
-          const impresos = lista
-            .filter(r => r.reciboOficial || r.estado === 'CONCILIADO')
-            .sort((a, b) => (b.reciboOficial?.id || b.id) - (a.reciboOficial?.id || a.id));
-
-          this.recibosImpresosPorFuncionario = impresos;
-
-          if (impresos.length > 0) {
-            // Si el usuario ya tenía seleccionado uno de los impresos, actualizarlo; si no, mostrar el último impreso por el funcionario
-            const actualElegido = this.reciboAporteGenerado ? impresos.find(r => r.id === this.reciboAporteGenerado?.id) : null;
-            this.reciboAporteGenerado = actualElegido || impresos[0];
-            this.pagoForm.montoDepositado = this.reciboAporteGenerado.totalLiquidado;
-          } else {
-            this.reciboAporteGenerado = lista[0];
-          }
-        }
-      },
-      error: () => {
-        this.verificandoRecibos = false;
-      }
-    });
-  }
-
-  descargarPlantilla(): void {
-    if (!this.empresaActiva) return;
-    this.cotizacionesService
-      .descargarPlantillaOvtPortal(this.empresaActiva.id, this.gestion, this.mes)
-      .subscribe({
-        next: (blob) => {
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `Plantilla_MinTrabajo_OVT_${this.gestion}_${this.mes}.xlsx`;
-          a.click();
-          window.URL.revokeObjectURL(url);
-        },
-        error: () => {
-          this.mostrarToast('Descargando plantilla estándar del Ministerio de Trabajo...');
-        }
-      });
   }
 
   cargarMisDeclaraciones(): void {

@@ -1708,6 +1708,21 @@ async function listarMisDeclaracionesPortal(empresaId) {
   }));
 }
 
+function formatearFechaOvt(valor, defecto = '') {
+  if (!valor) return defecto;
+  if (valor instanceof Date) {
+    if (isNaN(valor.getTime())) return defecto;
+    const d = String(valor.getUTCDate()).padStart(2, '0');
+    const m = String(valor.getUTCMonth() + 1).padStart(2, '0');
+    const y = valor.getUTCFullYear();
+    return `${d}/${m}/${y}`;
+  }
+  const s = String(valor).trim();
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+  return s || defecto;
+}
+
 /**
  * Realiza el cálculo formal de nómina digital:
  * - Tabla 1: Planilla General de Sueldos (10% sobre Total Ganado real)
@@ -1718,12 +1733,19 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
   const SMN = SMN_VIGENTE_DEFECTO; // 3.300 Bs
   let totalGanadoGlobal = 0;
   let totalHaberBasico = 0;
+  let totalBonoAntiguedad = 0;
+  let totalBonoProduccion = 0;
+  let totalSubsidioFrontera = 0;
+  let totalTrabajoExtraordinario = 0;
+  let totalPagoDominical = 0;
+  let totalOtrosBonos = 0;
   let totalAporteGeneral10 = 0;
   let totalDiferenciaSmn = 0;
   let totalAporteDiferencia10 = 0;
   let totalAfp1271 = 0;
   let totalRcIva = 0;
   let totalOtrosDesc = 0;
+  let totalDescuentosGlobal = 0;
   let totalLiquidoPagable = 0;
 
   const trabajadoresCalculados = trabajadores.map((t, idx) => {
@@ -1760,12 +1782,19 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
 
     totalGanadoGlobal += tg;
     totalHaberBasico += hb;
+    totalBonoAntiguedad += bAnt;
+    totalBonoProduccion += bProd;
+    totalSubsidioFrontera += sFron;
+    totalTrabajoExtraordinario += tExt;
+    totalPagoDominical += pDom;
+    totalOtrosBonos += oBon;
     totalAporteGeneral10 += aporteGeneral10;
     totalDiferenciaSmn += diferenciaSmn;
     totalAporteDiferencia10 += aporteDiferencia10;
     totalAfp1271 += afp;
     totalRcIva += rcIva;
     totalOtrosDesc += oDesc;
+    totalDescuentosGlobal += tDesc;
     totalLiquidoPagable += liq;
 
     return {
@@ -1774,9 +1803,11 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       apellidosNombres: String(
         t.apellidosNombres || t.nombreTrabajador || t.dap_nombre_trabajador || `Trabajador ${idx + 1}`
       ).trim(),
+      paisNacionalidad: String(t.paisNacionalidad || t.pais || 'BOLIVIA').trim(),
+      fechaNacimiento: formatearFechaOvt(t.fechaNacimiento || t.fNac, ''),
       sexo: String(t.sexo || 'V').trim().toUpperCase(),
       cargo: String(t.cargo || t.dap_cargo || 'EMPLEADO').trim(),
-      fechaIngreso: t.fechaIngreso || '01/02/2022',
+      fechaIngreso: formatearFechaOvt(t.fechaIngreso || t.fIng, '01/02/2022'),
       horasDia: Number(t.horasDia) || (esMenorSmn ? 4 : 8),
       diasPagados: Number(t.diasPagados) || 30,
       haberBasico: hb,
@@ -1792,6 +1823,7 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       otrosDescuentos: oDesc,
       totalDescuentos: tDesc,
       liquidoPagable: liq,
+      firma: String(t.firma || '').trim(),
       tipoPersonal: t.tipoPersonal || 'PERMANENTE',
       // Dimensiones de Aporte Legal CSC:
       esMenorSmn,
@@ -1849,6 +1881,12 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       totalTrabajadores: trabajadoresCalculados.length,
       trabajadoresBajoSmn: trabajadoresMenoresSmn.length,
       totalHaberBasico: Number(totalHaberBasico.toFixed(2)),
+      totalBonoAntiguedad: Number(totalBonoAntiguedad.toFixed(2)),
+      totalBonoProduccion: Number(totalBonoProduccion.toFixed(2)),
+      totalSubsidioFrontera: Number(totalSubsidioFrontera.toFixed(2)),
+      totalTrabajoExtraordinario: Number(totalTrabajoExtraordinario.toFixed(2)),
+      totalPagoDominical: Number(totalPagoDominical.toFixed(2)),
+      totalOtrosBonos: Number(totalOtrosBonos.toFixed(2)),
       totalGanadoGlobal: Number(totalGanadoGlobal.toFixed(2)),
       subtotalPlanillaGeneral,
       subtotalPlanillaDiferencia,
@@ -1856,6 +1894,7 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       totalAfp1271: Number(totalAfp1271.toFixed(2)),
       totalRcIva: Number(totalRcIva.toFixed(2)),
       totalOtrosDesc: Number(totalOtrosDesc.toFixed(2)),
+      totalDescuentosGlobal: Number(totalDescuentosGlobal.toFixed(2)),
       totalLiquidoPagable: Number(totalLiquidoPagable.toFixed(2)),
     },
   };
@@ -1891,6 +1930,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
       where: {
         empleadorId: id,
         estado: { in: ['ACTIVA', 'ACTIVO', 'PENDIENTE'] },
+        condicion: { in: ['TRABAJADOR', 'RENTISTA', 'OTROS'] },
         OR: [
           { fechaFin: null },
           { fechaFin: { gte: new Date() } },
@@ -1903,8 +1943,23 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
     });
 
     if (afiliados && afiliados.length > 0) {
+      // Enriquecer con desglose salarial previo por trabajador si existiera planilla declarada
+      const mapaSalariosPrevios = new Map();
+      try {
+        const planillaPrevia = await prisma.planillaSalarios.findFirst({
+          where: { empresaId: id },
+          orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }],
+          include: { detalles: { orderBy: { id: 'asc' } } },
+        });
+        for (const det of planillaPrevia?.detalles || []) {
+          if (det.ciTrabajador) {
+            mapaSalariosPrevios.set(String(det.ciTrabajador).trim().toUpperCase(), det);
+          }
+        }
+      } catch (_) {}
+
       origenDatos = 'PADRON_AFILIADOS';
-      descripcionOrigen = `Sincronizada en vivo desde el Módulo de Afiliaciones CSC (${afiliados.length} dependientes afiliados registrados)`;
+      descripcionOrigen = `Sincronizada en vivo desde el Módulo de Afiliaciones INTEGRA (${afiliados.length} dependientes habilitados)`;
       trabajadores = afiliados.map((a, idx) => {
         const per = a.persona || {};
         const ciPart = per.numeroDocumento || per.ci || `CI-${idx + 1}`;
@@ -1920,13 +1975,23 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
             .trim()
             .toUpperCase() || `Afiliado ${idx + 1}`;
 
-        const sexo = per.sexo === 'F' ? 'M' : per.sexo === 'M' ? 'V' : per.sexo || 'V';
-        const cargo = a.cargo || 'EMPLEADO';
-        const fechaIngreso = a.fechaInicio
-          ? new Date(a.fechaInicio).toISOString().slice(0, 10)
-          : '2023-01-01';
+        const prev = mapaSalariosPrevios.get(ci.toUpperCase())
+          || mapaSalariosPrevios.get(String(ciPart).trim().toUpperCase())
+          || null;
 
-        let tg = Number(a.totalGanado);
+        const sexo = per.sexo === 'F' ? 'M' : per.sexo === 'M' ? 'V' : per.sexo || 'V';
+        const paisNacionalidad = per.nacionalidad ? String(per.nacionalidad).trim() : 'Bolivia';
+        const fechaNacimiento = formatearFechaOvt(per.fechaNacimiento, '01/01/1990');
+        const cargo = prev?.cargo || a.cargo || 'EMPLEADO';
+        const tipoPersonal =
+          a.condicion === 'RENTISTA' || Number(prev?.porcentajeAporte) === 3
+            ? 'RENTISTA'
+            : 'PERMANENTE';
+        const fechaIngreso = formatearFechaOvt(a.fechaInicio, '01/01/2023');
+
+        let tg = prev && Number(prev.totalGanado) > 0
+          ? Number(prev.totalGanado)
+          : Number(a.totalGanado);
         if (!tg || isNaN(tg) || tg <= 0) {
           if (cargo.toLowerCase().includes('auxiliar') || cargo.toLowerCase().includes('limpieza') || idx === 1) {
             tg = 2500.0;
@@ -1938,15 +2003,25 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         }
 
         const horasDia = tg < SMN_VIGENTE_DEFECTO ? 4 : 8;
-        const hb = Number(tg > 3000 ? (tg * 0.85).toFixed(2) : tg);
-        const bAnt = Number((tg - hb).toFixed(2));
+        let hb;
+        let bAnt;
+        if (prev && Number(prev.haberBasico) > 0) {
+          hb = Number(Math.min(tg, Number(prev.haberBasico)).toFixed(2));
+          bAnt = Number(Math.max(0, tg - hb).toFixed(2));
+        } else {
+          hb = Number((tg > 3000 ? tg * 0.85 : tg).toFixed(2));
+          bAnt = Number(Math.max(0, tg - hb).toFixed(2));
+        }
 
         return {
           nro: idx + 1,
           ci,
           apellidosNombres: nombreCompleto,
+          paisNacionalidad,
+          fechaNacimiento,
           sexo,
           cargo,
+          tipoPersonal,
           fechaIngreso,
           horasDia,
           diasPagados: 30,
@@ -1998,17 +2073,20 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         descripcionOrigen = `Clonada automáticamente del período ${planillaAnterior.periodoMes}/${planillaAnterior.periodoGestion} (${planillaAnterior.detalles.length} dependientes)`;
         trabajadores = planillaAnterior.detalles.map((d, idx) => {
           const tg = Number(d.totalGanado) || 0;
-          const hb = Number(d.haberBasico) || tg;
-          const bAnt = Number((tg * 0.05).toFixed(2));
-          const otrosBon = Number(Math.max(0, tg - hb - bAnt).toFixed(2));
+          const hb = Number(d.haberBasico) > 0 ? Number(Math.min(tg, Number(d.haberBasico)).toFixed(2)) : tg;
+          const bAnt = Number(Math.max(0, tg - hb).toFixed(2));
+          const tipoPersonal = Number(d.porcentajeAporte) === 3 ? 'RENTISTA' : 'PERMANENTE';
 
           return {
             nro: idx + 1,
             ci: d.ciTrabajador || `CI-${idx + 1}`,
             apellidosNombres: d.nombreTrabajador || `Trabajador ${idx + 1}`,
+            paisNacionalidad: 'Bolivia',
+            fechaNacimiento: '01/01/1990',
             sexo: 'V',
             cargo: d.cargo || 'EMPLEADO',
-            fechaIngreso: '2022-02-01',
+            tipoPersonal,
+            fechaIngreso: '01/02/2022',
             horasDia: tg < SMN_VIGENTE_DEFECTO ? 4 : 8,
             diasPagados: 30,
             haberBasico: hb,
@@ -2017,7 +2095,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
             subsidioFrontera: 0,
             trabajoExtraordinario: 0,
             pagoDominical: 0,
-            otrosBonos: otrosBon,
+            otrosBonos: 0,
             totalGanado: tg,
             rcIva: 0,
             otrosDescuentos: 0,
@@ -2037,6 +2115,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         nro: 1,
         ci: '4829102 LP',
         apellidosNombres: 'MAMANI CHOQUE JUAN CARLOS',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '12/04/1985',
         sexo: 'V',
         cargo: 'JEFE DE OPERACIONES',
         fechaIngreso: '02/01/2015',
@@ -2057,6 +2137,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         nro: 2,
         ci: '6124589 SC',
         apellidosNombres: 'QUISPE FLORES MARIA ELENA',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '22/09/1990',
         sexo: 'M',
         cargo: 'CONTADORA GENERAL',
         fechaIngreso: '15/03/2019',
@@ -2077,6 +2159,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         nro: 3,
         ci: '3491823 CB',
         apellidosNombres: 'TORREZ VARGAS CARLOS ALBERTO',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '08/11/1982',
         sexo: 'V',
         cargo: 'TECNICO DE MANTENIMIENTO',
         fechaIngreso: '10/06/2018',
@@ -2097,6 +2181,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         nro: 4,
         ci: '7821940 OR',
         apellidosNombres: 'CONDORI ROJAS LUCIA',
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '30/01/1998',
         sexo: 'M',
         cargo: 'AUXILIAR DE LIMPIEZA',
         fechaIngreso: '01/02/2023',
@@ -2116,8 +2202,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
     ];
   }
 
-  // Realizar el cálculo contable completo en vivo
-  const liquidacion = calcularLiquidacionNominaDigital(trabajadores);
+  // Realizar el cálculo contable completo en vivo aplicando las reglas oficiales del portal (incluye Rentistas 3%)
+  const liquidacion = calcularLiquidacionNominaDigital(trabajadores, true);
 
   return {
     empresa: {

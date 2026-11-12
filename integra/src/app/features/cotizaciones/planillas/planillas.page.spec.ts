@@ -24,6 +24,19 @@ describe('Gestión de Planillas: revisión', () => {
     expect(api.detalle).toHaveBeenCalledWith('exacto'); expect(api.buscar).not.toHaveBeenCalled(); expect(fixture.componentInstance.vista).toBe('revision');
     expect(fixture.nativeElement.textContent).toContain('Empresa QA'); fixture.destroy();
   });
+  it('conserva la navegación local y el retiro remoto de declaración manual y tesorería', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
+    const elemento = fixture.nativeElement as HTMLElement;
+    const tabs = Array.from(elemento.querySelectorAll<HTMLButtonElement>('.pestanas button'));
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Seguimiento de Planillas', 'Búsqueda General de Declaratoria', 'Historial de Empresa']);
+    const pagina = fixture.componentInstance as unknown as Record<string, unknown>;
+    for (const metodo of ['abrirNuevaPlanillaManual', 'guardarPlanillaManual', 'cargarRecibosTesoreria', 'confirmarEmisionReciboOficial']) expect(pagina[metodo]).toBeUndefined();
+    expect(elemento.querySelector('.manual-container, .tesoreria-container')).toBeNull();
+    tabs[1].click(); fixture.detectChanges(); expect(fixture.componentInstance.vista).toBe('revision');
+    expect(elemento.querySelector('.buscar-codigo')).not.toBeNull();
+    tabs[2].click(); fixture.detectChanges(); expect(fixture.componentInstance.vista).toBe('historial');
+    fixture.destroy();
+  });
   it('bloquea aprobar incompletas pero permite confirmar un rechazo con motivo', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = declaracion();
     expect(c.aprobarHabilitado).toBeFalse(); c.prepararDecision('RECHAZADA'); c.confirmarRevision = true; c.confirmar(); expect(api.decidir).not.toHaveBeenCalled();

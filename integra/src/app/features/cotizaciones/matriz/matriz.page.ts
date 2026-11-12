@@ -58,12 +58,6 @@ export class MatrizPage implements OnInit {
   motivoLevantamiento = '';
   levantandoBloqueo = false;
 
-  // Registrar pago rápido
-  mostrarModalPago = false;
-  mesParaPago: MesMatrizView | null = null;
-  fechaPagoInput = new Date().toISOString().slice(0, 10);
-  registrandoPago = false;
-
   readonly nombresMeses = [
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
@@ -252,40 +246,6 @@ export class MatrizPage implements OnInit {
     this.mostrarModalLiquidacion = false;
     this.mesEnLiquidacion = null;
     this.liquidacionResultado = null;
-  }
-
-  // ─── Registrar Pago Rápido ──────────────────────────────────────────
-
-  abrirRegistrarPago(mes: MesMatrizView): void {
-    this.mesParaPago = mes;
-    this.fechaPagoInput = new Date().toISOString().slice(0, 10);
-    this.mostrarModalPago = true;
-  }
-
-  confirmarPago(): void {
-    if (!this.empresaSeleccionada || !this.mesParaPago) return;
-    this.registrandoPago = true;
-
-    this.cotizacionesService
-      .registrarPago(
-        this.empresaSeleccionada.mpr_id,
-        Number(this.gestion),
-        this.mesParaPago.mesNumero,
-        this.fechaPagoInput
-      )
-      .subscribe({
-        next: () => {
-          this.registrandoPago = false;
-          this.mostrarModalPago = false;
-          this.toast.exito(`Pago de ${this.mesParaPago?.nombreMes} registrado con éxito`);
-          this.cargarMatriz();
-          this.consultarBloqueo();
-        },
-        error: () => {
-          this.registrandoPago = false;
-          this.toast.error('Error al asentar el pago en la matriz');
-        }
-      });
   }
 
   // ─── Levantar Bloqueo Preventivo ────────────────────────────────────

@@ -4,10 +4,14 @@ jest.mock('../../config/prisma-client', () => ({
   empresa: { findUnique: jest.fn() },
   planillaSalarios: {
     findUnique: jest.fn(),
+    findFirst: jest.fn(),
     findMany: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+  },
+  afiliacion: {
+    findMany: jest.fn(),
   },
   detalleAporte: { deleteMany: jest.fn() },
   matrizControlAportes: {
@@ -849,6 +853,97 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
       expect(grilla[2].nombreMes).toBe('Marzo');
       expect(grilla[2].estadoAporte).toBe('PENDIENTE');
       expect(grilla[11].nombreMes).toBe('Diciembre');
+    });
+  });
+
+  describe('Autogeneración desde Módulo de Afiliaciones (Portal del Empleador)', () => {
+    test('Filtra derechohabientes, asigna Rentistas al 3% y enriquece salarios previos sin inflar totales', async () => {
+      prisma.empresa.findUnique.mockResolvedValue({
+        id: 1,
+        razonSocial: 'MINERA NACIONAL S.A.',
+        nit: '1023456789',
+        sector: 'MINERIA',
+      });
+
+      prisma.afiliacion.findMany.mockResolvedValue([
+        {
+          id: 10,
+          condicion: 'TRABAJADOR',
+          cargo: 'OPERADOR',
+          totalGanado: '4500.00',
+          fechaInicio: new Date('2024-01-10'),
+          persona: {
+            numeroDocumento: '4829102',
+            lugarExpedicion: 'LP',
+            primerApellido: 'MAMANI',
+            segundoApellido: 'CHOQUE',
+            nombres: 'JUAN CARLOS',
+            nacionalidad: 'BOLIVIANA',
+            fechaNacimiento: new Date('1985-03-15'),
+            sexo: 'M',
+          },
+        },
+        {
+          id: 11,
+          condicion: 'RENTISTA',
+          cargo: 'CONSULTOR PASIVO',
+          totalGanado: '3000.00',
+          fechaInicio: new Date('2025-03-01'),
+          persona: {
+            numeroDocumento: '3948192',
+            lugarExpedicion: 'SC',
+            primerApellido: 'RODRIGUEZ',
+            nombres: 'CARLOS',
+            sexo: 'M',
+          },
+        },
+      ]);
+
+      prisma.planillaSalarios.findFirst.mockResolvedValue({
+        periodoGestion: 2026,
+        periodoMes: 9,
+        detalles: [
+          {
+            ciTrabajador: '4829102 LP',
+            cargo: 'JEFE DE OPERACIONES',
+            totalGanado: '6000.00',
+            haberBasico: '5200.00',
+            porcentajeAporte: '10.00',
+          },
+        ],
+      });
+
+      const res = await service.autogenerarBorradorPlanilla(1, 2026, 10);
+
+      expect(prisma.afiliacion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            empleadorId: 1,
+            condicion: { in: ['TRABAJADOR', 'RENTISTA', 'OTROS'] },
+          }),
+        })
+      );
+      expect(res.origenDatos).toBe('PADRON_AFILIADOS');
+      expect(res.trabajadores.length).toBe(2);
+      expect(res.trabajadores[0]).toMatchObject({
+        ci: '4829102 LP',
+        paisNacionalidad: 'BOLIVIANA',
+        fechaNacimiento: '15/03/1985',
+        sexo: 'V',
+        fechaIngreso: '10/01/2024',
+        cargo: 'JEFE DE OPERACIONES',
+        tipoPersonal: 'PERMANENTE',
+        haberBasico: 5200,
+        bonoAntiguedad: 800,
+        totalGanado: 6000,
+      });
+      expect(res.trabajadores[1]).toMatchObject({
+        ci: '3948192 SC',
+        tipoPersonal: 'RENTISTA',
+        totalGanado: 3000,
+      });
+      // Rentista 3% sobre 3000 (90 Bs, sin nivelación SMN) + Permanente 10% sobre 6000 (600 Bs) = 690 Bs
+      expect(res.totales.totalConsolidadoAporte).toBe(690);
     });
   });
 });
