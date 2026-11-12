@@ -1190,6 +1190,7 @@
       <!-- PASO 4: FORMULARIO OFICIAL FORM. COT. 01 Y CÓDIGO CUT          -->
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 4 && liquidacionDisponible">
+        <ng-container *ngIf="!codigoTramiteCut">
         <div class="card-title-group">
           <h2>Revisión y declaración · FORM. COT. 01</h2>
           <details class="portal-disclosure"><summary>Información del formulario y código CUT</summary><p>
@@ -1544,8 +1545,8 @@
           </div>
         </div>
 
-        <!-- ACCIONES DE DECLARACIÓN O DESCARGA -->
-        <div class="declaration-action-box" *ngIf="!codigoTramiteCut">
+        <!-- ACCIONES DE DECLARACIÓN -->
+        <div class="declaration-action-box">
           <p class="terms-note">
             Al presionar <strong>"Confirmar Declaración y Emitir FORM. COT. 01"</strong>, el resumen adquiere plena validez jurídica conforme al Art. 59 del D.L. 13214 y se generará el Código Único de Trámite (CUT).
           </p>
@@ -1562,36 +1563,85 @@
           </button>
         </div>
 
-        <!-- RESULTADO CON CÓDIGO CUT Y BOTÓN DE DESCARGA PDF -->
-        <div class="cut-success-box" *ngIf="codigoTramiteCut">
-          <div class="csb-icon">
-            <ion-icon name="checkmark-circle"></ion-icon>
-          </div>
-          <div class="csb-content">
-            <span class="csb-subtitle">FORM. COT. 01 Emitido Exitosamente con Código CUT</span>
-            <div class="cut-code-badge">
-              <span class="cut-label">CÓDIGO ÚNICO DE TRÁMITE (CUT):</span>
-              <strong class="cut-value">{{ codigoTramiteCut }}</strong>
-            </div>
-            <p class="csb-instructions">
-              1. Descargue o imprima el <strong>FORM. COT. 01</strong> con sus planillas anexas.<br />
-              2. Realice el depósito bancario de <strong>Bs {{ importeTotalACancelar | number:'1.2-2' }}</strong> consignando su código CUT.<br />
-              3. Apersónese a Ventanilla de Cotizaciones de la CSC con este formulario y el comprobante de depósito original para su sellado oficial.
-            </p>
-            <div class="csb-buttons">
-              <button type="button" class="btn-primary-hero" (click)="descargarPdf()">
-                <ion-icon name="print-outline"></ion-icon>
-                <span>Descargar / Imprimir FORM. COT. 01 Oficial (PDF)</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="step-actions split" *ngIf="!codigoTramiteCut">
+        <div class="step-actions split">
           <button type="button" class="btn-secondary" (click)="irAPaso(3)">
             <ion-icon name="arrow-back-outline"></ion-icon>
             <span>Volver a la Liquidación de Mora (Paso 3)</span>
           </button>
+        </div>
+        </ng-container>
+
+        <!-- VISTA DE DECLARACIÓN CONFIRMADA Y DESCARGA DE DOCUMENTOS PDF -->
+        <div class="cut-success-view" *ngIf="codigoTramiteCut">
+          <div class="csv-header">
+            <div class="csb-icon">
+              <ion-icon name="checkmark-circle"></ion-icon>
+            </div>
+            <div>
+              <span class="csb-subtitle">Declaración Presentada Exitosamente · Período {{ nombreMes(mes) }} / {{ gestion }}</span>
+              <h2>Documentos listos para descargar e imprimir</h2>
+              <div class="cut-summary-pills">
+                <div class="cut-code-badge">
+                  <span class="cut-label">CÓDIGO ÚNICO DE TRÁMITE (CUT):</span>
+                  <strong class="cut-value">{{ codigoTramiteCut }}</strong>
+                </div>
+                <div class="cut-total-badge">
+                  <span>TOTAL A DEPOSITAR:</span>
+                  <strong>Bs {{ importeTotalACancelar | number:'1.2-2' }}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="csv-office-notice">
+            <ion-icon name="business-outline"></ion-icon>
+            <div>
+              <strong>Presentación presencial en Ventanilla de Cotizaciones CSCyRA:</strong>
+              <p>
+                Descargue e imprima todos los documentos detallados abajo, realice el depósito de
+                <strong>Bs {{ importeTotalACancelar | number:'1.2-2' }}</strong> consignando su código CUT
+                (Banco Unión Cta. Fiscal <code>1-0000004928124</code> o BMSC <code>4010294812</code>) y presente los impresos junto con el
+                comprobante original de depósito en nuestras oficinas del <strong>Edificio Gaby, Av. 6 de Agosto</strong> para su archivo y sellado oficial.
+              </p>
+            </div>
+          </div>
+
+          <ol class="pdf-download-list">
+            <li class="pdf-download-item" *ngFor="let doc of documentosDescargaPaso4">
+              <div class="pdf-item-info">
+                <span class="pdf-item-num">{{ doc.numero }}</span>
+                <div>
+                  <strong>{{ doc.etiqueta }}</strong>
+                  <small>{{ doc.descripcion }}</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-primary-hero btn-download-pdf"
+                [disabled]="generandoPdf"
+                (click)="descargarDocumentoPdf(doc.tipo)">
+                <ion-icon name="download-outline"></ion-icon>
+                <span>Descargar PDF</span>
+              </button>
+            </li>
+          </ol>
+
+          <div class="cut-next-actions">
+            <button type="button" class="btn-secondary btn-compact" (click)="descargarPdf()">
+              <ion-icon name="print-outline"></ion-icon>
+              <span>Imprimir todo (vista navegador)</span>
+            </button>
+            <div class="cut-nav-group">
+              <button type="button" class="btn-secondary" (click)="irAHistorialDesdeConfirmacion()">
+                <ion-icon name="albums-outline"></ion-icon>
+                <span>Ir a Mis Declaraciones</span>
+              </button>
+              <button type="button" class="btn-primary-hero" (click)="iniciarOtraDeclaracion()">
+                <ion-icon name="add-circle-outline"></ion-icon>
+                <span>Declarar otro período</span>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1606,6 +1656,41 @@
         <div class="card-title-group">
           <h2>Declaraciones registradas</h2>
           <p>Registro histórico de planillas declaradas y códigos CUT emitidos por su empresa ante la CSC.</p>
+        </div>
+
+        <div class="history-docs-panel" *ngIf="documentoHistorialSeleccionado">
+          <div class="hdp-header">
+            <div>
+              <span class="hdp-eyebrow">DOCUMENTOS DE DECLARACIÓN PRESENTADA</span>
+              <h3>
+                {{ documentoHistorialSeleccionado.nombreMes }} / {{ documentoHistorialSeleccionado.gestion }}
+                · CUT: <strong>{{ documentoHistorialSeleccionado.codigoTramiteCut }}</strong>
+              </h3>
+            </div>
+            <button type="button" class="btn-secondary btn-compact" (click)="cerrarDocumentosHistorial()">
+              <ion-icon name="close-outline"></ion-icon>
+              <span>Cerrar</span>
+            </button>
+          </div>
+          <ol class="pdf-download-list">
+            <li class="pdf-download-item" *ngFor="let doc of documentosDescargaHistorial">
+              <div class="pdf-item-info">
+                <span class="pdf-item-num">{{ doc.numero }}</span>
+                <div>
+                  <strong>{{ doc.etiqueta }}</strong>
+                  <small>{{ doc.descripcion }}</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-primary-hero btn-download-pdf"
+                [disabled]="generandoPdf"
+                (click)="descargarDocumentoPdf(doc.tipo, true)">
+                <ion-icon name="download-outline"></ion-icon>
+                <span>Descargar PDF</span>
+              </button>
+            </li>
+          </ol>
         </div>
 
         <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
@@ -1646,8 +1731,14 @@
                     aria-label="Corregir y re-enviar declaración">
                     <ion-icon name="create-outline"></ion-icon>
                   </button>
-                  <button type="button" class="btn-table-action" (click)="descargarPdf()" title="Reimprimir Comprobante" aria-label="Reimprimir comprobante">
-                    <ion-icon name="print-outline"></ion-icon>
+                  <button
+                    *ngIf="puedeDescargarDocumentosHistorial(dec)"
+                    type="button"
+                    class="btn-table-action btn-table-pdf"
+                    (click)="abrirDocumentosHistorial(dec)"
+                    title="Descargar documentos PDF"
+                    aria-label="Descargar documentos PDF">
+                    <ion-icon name="document-text-outline"></ion-icon>
                   </button>
                 </td>
               </tr>

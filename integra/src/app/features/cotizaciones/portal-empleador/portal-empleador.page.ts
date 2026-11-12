@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   CotizacionesService,
@@ -9,6 +9,13 @@ import { AlertController, LoadingController, ToastController } from '@ionic/angu
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { Subscription } from 'rxjs';
+import {
+  DatosDocumentosPortalPdf,
+  DocumentoPortalPdfItem,
+  PortalDocumentosPdfService,
+  TipoDocumentoPortalPdf,
+  TrabajadorPdfItem,
+} from './services/portal-documentos-pdf.service';
 
 export interface EmpresaPortal {
   emp_id: number;
@@ -258,12 +265,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   declaracionFinalizada: any = null;
   codigoTramiteCut: string = '';
   fechaDeclaracion: string = new Date().toLocaleDateString('es-BO');
+  generandoPdf: boolean = false;
 
   // Historial
   misDeclaraciones: any[] = [];
   cargandoDeclaraciones: boolean = false;
+  documentoHistorialSeleccionado: DatosDocumentosPortalPdf | null = null;
 
   readonly SMN_VIGENTE = 3300.0;
+  private readonly pdfDocumentosService = inject(PortalDocumentosPdfService);
 
   constructor(
     private cotizacionesService: CotizacionesService,
@@ -447,6 +457,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
     this.vistaDashboard = vista;
     this.menuMovilAbierto = false;
+    this.documentoHistorialSeleccionado = null;
     if (vista === 'asistente') {
       if (this.declaracionFinalizada) {
         this.pasoActual = 1;
@@ -1140,6 +1151,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       formCot02Nro: this.formCot02Nro,
       formCot03Nro: this.formCot03Nro,
       formularioInspeccion: this.formularioInspeccion,
+      regionalMora: this.regionalMora,
+      empresaContacto: {
+        email: this.empresaEmail,
+        telefono: this.empresaTelefono,
+        zona: this.empresaZona,
+        calle: this.empresaCalle,
+        nro: this.empresaNro,
+      },
       seccionC: this.seccionC,
       seccionD: this.seccionD,
       importeTotalACancelar: this.importeTotalACancelar,
@@ -1205,6 +1224,307 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   imprimirHojaMora(): void {
     if (!this.liquidacionDisponible) return;
     window.print();
+  }
+
+  get documentosDescargaPaso4(): DocumentoPortalPdfItem[] {
+    if (!this.empresaActiva || !this.codigoTramiteCut) return [];
+    return this.pdfDocumentosService.obtenerDocumentosDisponibles(this.construirDatosPdfActual());
+  }
+
+  get documentosDescargaHistorial(): DocumentoPortalPdfItem[] {
+    if (!this.documentoHistorialSeleccionado) return [];
+    return this.pdfDocumentosService.obtenerDocumentosDisponibles(this.documentoHistorialSeleccionado);
+  }
+
+  async descargarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
+    const datos = desdeHistorial
+      ? this.documentoHistorialSeleccionado
+      : this.construirDatosPdfActual();
+    if (!datos || this.generandoPdf) return;
+    this.generandoPdf = true;
+    try {
+      const archivo = await this.pdfDocumentosService.descargarDocumento(tipo, datos);
+      this.mostrarToast(`PDF descargado: ${archivo}`);
+    } catch {
+      this.mostrarAlerta('Error al generar PDF', 'No se pudo generar el documento PDF. Puede utilizar "Imprimir todo" como alternativa.');
+    } finally {
+      this.generandoPdf = false;
+    }
+  }
+
+  irAHistorialDesdeConfirmacion(): void {
+    this.abrirVistaDashboard('historial');
+  }
+
+  iniciarOtraDeclaracion(): void {
+    this.declaracionFinalizada = null;
+    this.codigoTramiteCut = '';
+    this.pasoActual = 1;
+    this.cargarPeriodosSugeridos(false);
+  }
+
+  puedeDescargarDocumentosHistorial(dec: any): boolean {
+    const estado = String(dec?.estado || dec?.pls_estado || '').toUpperCase();
+    return ['PRESENTADA', 'APROBADA', 'PARCIAL', 'VIGENTE'].includes(estado);
+  }
+
+  abrirDocumentosHistorial(dec: any): void {
+    if (!this.empresaActiva || !dec) return;
+    if (Array.isArray(dec.detalles) && dec.detalles.length > 0) {
+      this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
+      return;
+    }
+    const refCut = String(dec.codigoTramite || dec.id || '');
+    if (!refCut || !this.cotizacionesService.buscarPlanillaPorCut) {
+      this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
+      return;
+    }
+    this.cotizacionesService.buscarPlanillaPorCut(refCut).subscribe({
+      next: (planillaCompleta) => {
+        this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial({
+          ...dec,
+          ...planillaCompleta,
+        });
+      },
+      error: () => {
+        this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
+      }
+    });
+  }
+
+  cerrarDocumentosHistorial(): void {
+    this.documentoHistorialSeleccionado = null;
+  }
+
+  private construirDatosPdfActual(): DatosDocumentosPortalPdf {
+    const emp = this.empresaActiva!;
+    const cut = this.codigoTramiteCut || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-PROV`;
+    const mapTrabajador = (t: TrabajadorGrilla): TrabajadorPdfItem => ({
+      ci: t.ci,
+      apellidosNombres: t.apellidosNombres,
+      cargo: t.cargo,
+      diasPagados: Number(t.diasPagados) || 30,
+      haberBasico: Number(t.haberBasico) || 0,
+      bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
+      otrosBonos: Number(t.otrosBonos) || 0,
+      totalGanado: Number(t.totalGanado) || 0,
+      afp: Number(t.afp) || 0,
+      liquidoPagable: Number(t.liquidoPagable) || 0,
+      esMenorSmn: Boolean(t.esMenorSmn),
+      diferenciaSmn: Number(t.diferenciaSmn) || 0,
+      aporteDiferencia10: Number(t.aporteDiferencia10) || 0,
+      aporteTotalTrabajador: Number(t.aporteTotalTrabajador) || 0,
+    });
+
+    return {
+      codigoTramiteCut: cut,
+      gestion: this.gestion,
+      mes: this.mes,
+      nombreMes: this.nombreMes(this.mes),
+      fechaDeclaracionTexto: this.fechaDeclaracionTexto || this.fechaDeclaracion,
+      empresa: {
+        razonSocial: emp.razonSocial,
+        numeroPatronal: emp.numeroPatronal,
+        nit: emp.nit,
+        email: this.empresaEmail,
+        telefono: this.empresaTelefono,
+        zona: this.empresaZona,
+        calle: this.empresaCalle,
+        nro: this.empresaNro,
+      },
+      representanteLegal: {
+        nombre: this.nombreRepresentanteLegal,
+        ci: this.ciRepresentanteLegal,
+      },
+      tipoTramiteCot01: this.tipoTramiteCot01,
+      formCot02Nro: this.formCot02Nro,
+      formCot03Nro: this.formCot03Nro,
+      formularioInspeccion: this.formularioInspeccion,
+      smnVigente: this.SMN_VIGENTE,
+      trabajadores: this.trabajadoresGrilla.map(mapTrabajador),
+      trabajadoresBajoSmn: this.trabajadoresBajoSmnLista.map(mapTrabajador),
+      totales: {
+        totalHaberBasico: Number(this.totalesGrilla.totalHaberBasico) || 0,
+        totalBonoAntiguedad: Number(this.totalesGrilla.totalBonoAntiguedad) || 0,
+        totalOtrosBonos: Number(this.totalesGrilla.totalOtrosBonos) || 0,
+        totalGanadoGlobal: Number(this.totalesGrilla.totalGanadoGlobal) || 0,
+        totalDiferenciaSmn: Number(this.totalesGrilla.totalDiferenciaSmn) || 0,
+        subtotalPlanillaDiferencia: Number(this.totalesGrilla.subtotalPlanillaDiferencia) || 0,
+        totalAfp1271: Number(this.totalesGrilla.totalAfp1271) || 0,
+        totalLiquidoPagable: Number(this.totalesGrilla.totalLiquidoPagable) || 0,
+      },
+      seccionC: this.seccionC,
+      mora: {
+        esPeriodoEnMora: this.esPeriodoEnMora,
+        regionalMora: this.regionalMora,
+        fechaObligacionFormal: this.fechaObligacionFormalMora,
+        fechaPago: this.fechaPagoMora,
+        fechaAnteriorPago: this.fechaAnteriorPagoMora,
+        diasRetraso: this.diasRetrasoMora,
+        tasaInteresAnual: this.tasaInteresAnualMora,
+        ufvFechaObligacion: this.ufvFechaObligacion,
+        ufvFechaAnteriorPago: this.ufvFechaAnteriorPago,
+        factorUfv: this.factorUfvMora,
+        aporteBase: this.aporteBaseMora,
+        aporteActualizado: this.aporteActualizadoMora,
+        actualizacionUfv: this.actualizacionMora,
+        intereses: this.interesMora,
+        multa10Interes: this.multa10InteresMora,
+        cotizacionUltimaActualizada: this.cotizacionUltimaActualizada,
+        multa1PorcientoPlazo: this.multa1PorcientoPlazoMora,
+        totalRecargos: this.totalRecargosMora,
+        totalLiquidacion: this.totalLiquidacionMora,
+      },
+      importeTotalACancelar: this.importeTotalACancelar,
+      importeTotalEnLetras: this.importeTotalEnLetras,
+    };
+  }
+
+  private construirDatosPdfDesdeHistorial(dec: any): DatosDocumentosPortalPdf {
+    const emp = this.empresaActiva!;
+    const gestionHist = Number(dec.periodoGestion ?? dec.pls_periodo_gestion ?? this.gestion);
+    const mesHist = Number(dec.periodoMes ?? dec.pls_periodo_mes ?? this.mes);
+    const cutHist =
+      dec.codigoTramite ||
+      `CUT-${gestionHist}-${String(mesHist).padStart(2, '0')}-${String(dec.id || 0).padStart(4, '0')}`;
+
+    const trabajadores: TrabajadorPdfItem[] = (dec.detalles || []).map((d: any) => {
+      const obs = String(d.observacion || '');
+      const diasMatch = obs.match(/D[ií]as:\s*(\d+)/i);
+      const diasPagados = diasMatch ? Number(diasMatch[1]) : 30;
+      const tg = Number(d.totalGanado) || 0;
+      const hb = Number(d.haberBasico) || tg;
+      const otrosBonos = Math.max(0, Number((tg - hb).toFixed(2)));
+      const afp = Number((tg * 0.1271).toFixed(2));
+      const esMenorSmn = Boolean(d.esMenorSmn || d.esPlanillaDiferencia);
+      return {
+        ci: String(d.ciTrabajador || ''),
+        apellidosNombres: String(d.nombreTrabajador || ''),
+        cargo: String(d.cargo || 'EMPLEADO'),
+        diasPagados,
+        haberBasico: hb,
+        bonoAntiguedad: 0,
+        otrosBonos,
+        totalGanado: tg,
+        afp,
+        liquidoPagable: Number(Math.max(0, tg - afp).toFixed(2)),
+        esMenorSmn,
+        diferenciaSmn: Number(d.diferenciaSmn) || 0,
+        aporteDiferencia10: Number(d.aporteDiferencia10) || 0,
+        aporteTotalTrabajador: Number(d.aporteTotalTrabajador ?? d.montoAporte) || 0,
+      };
+    });
+
+    const trabajadoresBajoSmn = trabajadores.filter((t) => t.esMenorSmn);
+    const totalGanadoGlobal = trabajadores.reduce((acc, t) => acc + t.totalGanado, 0);
+    const totalHaberBasico = trabajadores.reduce((acc, t) => acc + t.haberBasico, 0);
+    const totalOtrosBonos = trabajadores.reduce((acc, t) => acc + t.otrosBonos, 0);
+    const totalAfp1271 = trabajadores.reduce((acc, t) => acc + t.afp, 0);
+    const totalLiquidoPagable = trabajadores.reduce((acc, t) => acc + t.liquidoPagable, 0);
+    const totalDiferenciaSmn = trabajadoresBajoSmn.reduce((acc, t) => acc + t.diferenciaSmn, 0);
+    const subtotalPlanillaDiferencia = trabajadoresBajoSmn.reduce((acc, t) => acc + t.aporteDiferencia10, 0);
+    const subtotalPlanillaGeneral = Number(dec.subtotalAporteGeneral ?? trabajadores.reduce((a, t) => a + t.totalGanado * 0.1, 0));
+
+    const liqPortal = dec.liquidacionPortal || null;
+    const resPortal = liqPortal?.resultado || null;
+    const cot01 = liqPortal?.cot01 || {};
+    const liqDb = Array.isArray(dec.liquidaciones) && dec.liquidaciones.length > 0 ? dec.liquidaciones[0] : null;
+    const sancionDb = dec.sancion || null;
+
+    const aporteBase = Number(resPortal?.aporteBaseMora ?? dec.totalAporteConsolidado ?? dec.totalAporte ?? (subtotalPlanillaGeneral + subtotalPlanillaDiferencia));
+    const actualizacionUfv = Number(resPortal?.actualizacionMora ?? (liqDb ? Math.max(0, Number(liqDb.montoActualizadoUfv) - Number(liqDb.montoOriginal)) : 0));
+    const intereses = Number(resPortal?.interesMora ?? liqDb?.interesesMora ?? 0);
+    const multa10Interes = Number(resPortal?.multa10InteresMora ?? liqDb?.multaSobreIntereses ?? 0);
+    const multa1PorcientoPlazo = Number(resPortal?.multa1PorcientoPlazoMora ?? sancionDb?.montoMulta ?? 0);
+    const totalRecargos = Number(resPortal?.totalRecargosMora ?? (actualizacionUfv + intereses + multa10Interes + multa1PorcientoPlazo));
+    const totalLiquidacion = Number(resPortal?.totalLiquidacionMora ?? (aporteBase + totalRecargos));
+    const diasRetraso = Number(resPortal?.diasRetrasoMora ?? liqDb?.diasMora ?? 0);
+    const esPeriodoEnMora = Boolean(resPortal?.esPeriodoEnMora ?? (diasRetraso > 0 || totalRecargos > 0));
+
+    const seccionC = cot01.seccionC || {
+      permanentes: {
+        nro: trabajadores.length,
+        totalPlanilla: Number(totalGanadoGlobal.toFixed(2)),
+        importe: Number(subtotalPlanillaGeneral.toFixed(2)),
+      },
+      eventuales: { nro: 0, totalPlanilla: 0, importe: 0 },
+      rentistas: { nro: 0, totalPlanilla: 0, importe: 0 },
+      voluntarios: { nro: 0, totalPlanilla: 0, importe: 0 },
+      diferenciaSmn: {
+        nro: trabajadoresBajoSmn.length,
+        totalPlanilla: Number(totalDiferenciaSmn.toFixed(2)),
+        importe: Number(subtotalPlanillaDiferencia.toFixed(2)),
+      },
+      otros: { nro: 0, totalPlanilla: 0, importe: 0 },
+      totalCotizaciones: {
+        nro: trabajadores.length,
+        totalPlanilla: Number((totalGanadoGlobal + totalDiferenciaSmn).toFixed(2)),
+        importe: Number(aporteBase.toFixed(2)),
+      },
+    };
+
+    return {
+      codigoTramiteCut: cutHist,
+      gestion: gestionHist,
+      mes: mesHist,
+      nombreMes: this.nombreMes(mesHist),
+      fechaDeclaracionTexto: dec.fechaPresentacion ? `LA PAZ, ${dec.fechaPresentacion}` : this.fechaDeclaracionTexto || this.fechaDeclaracion,
+      empresa: {
+        razonSocial: emp.razonSocial,
+        numeroPatronal: emp.numeroPatronal,
+        nit: emp.nit,
+        email: cot01.empresaContacto?.email ?? this.empresaEmail,
+        telefono: cot01.empresaContacto?.telefono ?? this.empresaTelefono,
+        zona: cot01.empresaContacto?.zona ?? this.empresaZona,
+        calle: cot01.empresaContacto?.calle ?? this.empresaCalle,
+        nro: cot01.empresaContacto?.nro ?? this.empresaNro,
+      },
+      representanteLegal: {
+        nombre: cot01.representanteLegal?.nombre || this.nombreRepresentanteLegal,
+        ci: cot01.representanteLegal?.ci || this.ciRepresentanteLegal,
+      },
+      tipoTramiteCot01: cot01.tipoTramiteCot01 || 'REGULAR',
+      formCot02Nro: cot01.formCot02Nro || '',
+      formCot03Nro: cot01.formCot03Nro || '',
+      formularioInspeccion: cot01.formularioInspeccion || '',
+      smnVigente: this.SMN_VIGENTE,
+      trabajadores,
+      trabajadoresBajoSmn,
+      totales: {
+        totalHaberBasico: Number(totalHaberBasico.toFixed(2)),
+        totalBonoAntiguedad: 0,
+        totalOtrosBonos: Number(totalOtrosBonos.toFixed(2)),
+        totalGanadoGlobal: Number(totalGanadoGlobal.toFixed(2)),
+        totalDiferenciaSmn: Number(totalDiferenciaSmn.toFixed(2)),
+        subtotalPlanillaDiferencia: Number(subtotalPlanillaDiferencia.toFixed(2)),
+        totalAfp1271: Number(totalAfp1271.toFixed(2)),
+        totalLiquidoPagable: Number(totalLiquidoPagable.toFixed(2)),
+      },
+      seccionC,
+      mora: {
+        esPeriodoEnMora,
+        regionalMora: cot01.regionalMora || this.regionalMora,
+        fechaObligacionFormal: liqPortal?.fechaObligacionFormal || '',
+        fechaPago: liqPortal?.fechaPago || dec.fechaPresentacion || '',
+        fechaAnteriorPago: liqPortal?.fechaAnteriorPago || '',
+        diasRetraso,
+        tasaInteresAnual: Number(liqDb?.tasaInteresBcb ?? this.tasaInteresAnualMora),
+        ufvFechaObligacion: liqPortal?.ufvObligacion?.valor ?? liqDb?.ufvVencimiento ?? null,
+        ufvFechaAnteriorPago: liqPortal?.ufvPago?.valor ?? liqDb?.ufvLiquidacion ?? null,
+        factorUfv: Number(resPortal?.factorUfvMora ?? liqDb?.factorUfv ?? 1),
+        aporteBase,
+        aporteActualizado: Number(resPortal?.aporteActualizadoMora ?? liqDb?.montoActualizadoUfv ?? aporteBase),
+        actualizacionUfv,
+        intereses,
+        multa10Interes,
+        cotizacionUltimaActualizada: Number(resPortal?.cotizacionUltimaActualizada ?? liqDb?.montoActualizadoUfv ?? aporteBase),
+        multa1PorcientoPlazo,
+        totalRecargos,
+        totalLiquidacion,
+      },
+      importeTotalACancelar: Number(totalLiquidacion.toFixed(2)),
+      importeTotalEnLetras: cot01.importeTotalEnLetras || numeroALetras(totalLiquidacion),
+    };
   }
 
   cargarMisDeclaraciones(): void {

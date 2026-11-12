@@ -8,6 +8,7 @@ import { EvolucionMoraComponent } from './evolucion-mora.component';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PortalEmpleadorPage, TrabajadorGrilla } from './portal-empleador.page';
+import { PortalDocumentosPdfService } from './services/portal-documentos-pdf.service';
 
 describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => {
   let fixture: ComponentFixture<PortalEmpleadorPage>;
@@ -449,5 +450,85 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.declaracionFinalizada).toBeNull();
     expect(alerta).toHaveBeenCalled();
   }));
+
+  it('al emitir el CUT en Paso 4 reemplaza el formulario por la lista de descargas PDF', fakeAsync(() => {
+    dashboard();
+    page.irAPaso(3);
+    tick(300);
+    page.irAPaso(4);
+    fixture.detectChanges();
+
+    const pdfSrv = TestBed.inject(PortalDocumentosPdfService);
+    const spyPdf = spyOn(pdfSrv, 'descargarDocumento').and.resolveTo('archivo.pdf');
+
+    page.codigoTramiteCut = 'CUT-2026-08-9999';
+    fixture.detectChanges();
+
+    expect(element.querySelector('.cot01-sheet-wrapper')).toBeNull();
+    const view = element.querySelector('.cut-success-view')!;
+    expect(view).not.toBeNull();
+    expect(view.textContent).toContain('Edificio Gaby, Av. 6 de Agosto');
+
+    let items = element.querySelectorAll('.cut-success-view .pdf-download-item');
+    expect(items.length).toBe(3);
+    expect(items[0].textContent).toContain('Descargar planilla de sueldos');
+    expect(items[1].textContent).toContain('Descargar liquidación y planillas fuera de plazo');
+    expect(items[2].textContent).toContain('Descargar COT.01');
+
+    items[2].querySelector<HTMLButtonElement>('.btn-download-pdf')!.click();
+    expect(spyPdf).toHaveBeenCalledWith('COT_01', jasmine.any(Object));
+
+    page.esPeriodoEnMora = false;
+    page.totalRecargosMora = 0;
+    page.diasRetrasoMora = 0;
+    fixture.detectChanges();
+    items = element.querySelectorAll('.cut-success-view .pdf-download-item');
+    expect(items.length).toBe(2);
+    expect(items[1].textContent).toContain('Descargar COT.01');
+  }));
+
+  it('permite abrir y descargar los PDFs desde Mis declaraciones para trámites presentados', () => {
+    dashboard();
+    page.vistaDashboard = 'historial';
+    page.misDeclaraciones = [
+      {
+        id: 55,
+        codigoTramite: 'CUT-2026-07-4455',
+        periodoGestion: 2026,
+        periodoMes: 7,
+        numeroEmpleados: 1,
+        subtotalAporteGeneral: 400,
+        subtotalAporteDiferenciaSmn: 0,
+        totalAporteConsolidado: 400,
+        estado: 'PRESENTADA',
+        editableEnPortal: false,
+        detalles: [
+          {
+            ciTrabajador: '123456 LP',
+            nombreTrabajador: 'Dependiente de prueba',
+            cargo: 'Técnico',
+            haberBasico: 4000,
+            totalGanado: 4000,
+            esMenorSmn: false,
+            diferenciaSmn: 0,
+            aporteDiferencia10: 0,
+            aporteTotalTrabajador: 400,
+            observacion: 'Días: 30 | Sexo: V',
+          },
+        ],
+      },
+    ];
+    fixture.detectChanges();
+
+    const btnPdf = element.querySelector<HTMLButtonElement>('button[aria-label="Descargar documentos PDF"]')!;
+    expect(btnPdf).not.toBeNull();
+    btnPdf.click();
+    fixture.detectChanges();
+
+    const panel = element.querySelector('.history-docs-panel')!;
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain('CUT-2026-07-4455');
+    expect(panel.querySelectorAll('.pdf-download-item').length).toBe(2);
+  });
 
 });

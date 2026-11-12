@@ -676,7 +676,9 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(prisma.matrizControlAportes.upsert).toHaveBeenCalled();
       expect(res.body.data.tabla2_diferenciaSmn).toBeDefined();
       expect(res.body.data.importeTotalACancelar).toBe(330);
-      expect(prisma.planillaSalarios.create.mock.calls[0][0].data.observaciones).toContain('LIQUIDACION_PORTAL:');
+      const obsGuardada = prisma.planillaSalarios.create.mock.calls[0][0].data.observaciones;
+      expect(obsGuardada).toContain('LIQUIDACION_PORTAL:');
+      expect(obsGuardada).toContain('"cot01"');
     });
   });
   test('el API rechaza UFV manipulada en previsualización, declaración y liquidación interna', async () => {

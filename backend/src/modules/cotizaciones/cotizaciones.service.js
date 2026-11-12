@@ -2272,9 +2272,22 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     throw new ApiError(422, 'ufv_no_disponible', liquidacion.mensaje + ' Fechas: ' + liquidacion.faltantes.join(', ') + '. Última fecha verificada: ' + (liquidacion.ultimaFechaDisponible || 'sin registros'));
   }
   const referenciaLiquidacion = {
-    fechaPago: liquidacion.fechaPago, fechaObligacionFormal: liquidacion.fechaObligacionFormal,
-    ufvObligacion: liquidacion.ufvObligacion, ufvPago: liquidacion.ufvPago,
+    fechaPago: liquidacion.fechaPago,
+    fechaObligacionFormal: liquidacion.fechaObligacionFormal,
+    ufvObligacion: liquidacion.ufvObligacion,
+    ufvPago: liquidacion.ufvPago,
     resultado: liquidacion.resultado,
+    cot01: {
+      regionalMora: payload.regionalMora || 'REGIONAL LA PAZ',
+      tipoTramiteCot01: payload.tipoTramiteCot01 || 'REGULAR',
+      formCot02Nro: payload.formCot02Nro || '',
+      formCot03Nro: payload.formCot03Nro || '',
+      formularioInspeccion: payload.formularioInspeccion || '',
+      representanteLegal: payload.representanteLegal || null,
+      empresaContacto: payload.empresaContacto || null,
+      seccionC: payload.seccionC || null,
+      importeTotalEnLetras: payload.importeTotalEnLetras || null,
+    },
   };
 
   // Generar hash SHA-256 de los datos declarados y código único de trámite
@@ -3607,10 +3620,23 @@ function mapDetalleAporte(d) {
   };
 }
 
+function extraerLiquidacionPortal(observaciones) {
+  const txt = String(observaciones || '');
+  const marcador = 'LIQUIDACION_PORTAL:';
+  const idx = txt.indexOf(marcador);
+  if (idx === -1) return null;
+  try {
+    return JSON.parse(txt.slice(idx + marcador.length).trim());
+  } catch (_) {
+    return null;
+  }
+}
+
 function mapPlanillaSalarios(p) {
   const detalles = (p.detalles || []).map(mapDetalleAporte);
   const totalAporte = aNumero(p.totalAporte);
   const fechaPres = aIsoFecha(p.fechaPresentacion);
+  const liquidacionPortal = extraerLiquidacionPortal(p.observaciones);
 
   let subtotalAporteGeneral = 0;
   let subtotalAporteDiferenciaSmn = 0;
@@ -3667,6 +3693,7 @@ function mapPlanillaSalarios(p) {
     pls_empleados_menores_smn: empleadosMenoresSmn,
     observaciones: p.observaciones || null,
     pls_observaciones: p.observaciones || null,
+    liquidacionPortal,
     detalles,
     sancion: p.sancion ? mapSancion(p.sancion) : null,
     liquidaciones: (p.liquidaciones || []).map(mapLiquidacionMora),

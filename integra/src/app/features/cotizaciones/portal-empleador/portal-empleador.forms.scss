@@ -984,4 +984,171 @@
     padding-top: 12px;
   }
 
+  .cut-success-view {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .csv-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 20px;
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    border-radius: 10px;
+  }
+  .csv-header .csb-icon {
+    font-size: 38px;
+    color: #08775c;
+    flex-shrink: 0;
+  }
+  .csv-header h2 {
+    margin: 4px 0 10px;
+    font-size: 1.2rem;
+    color: #0f172a;
+  }
+  .cut-summary-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .cut-total-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+    color: #334155;
+  }
+  .cut-total-badge strong {
+    font-size: 14px;
+    color: #0b2e59;
+  }
+  .csv-office-notice {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 14px 16px;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #1d4ed8;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 13px;
+  }
+  .csv-office-notice ion-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .csv-office-notice p {
+    margin: 4px 0 0;
+    line-height: 1.5;
+  }
+  .pdf-download-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pdf-download-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    flex-wrap: wrap;
+  }
+  .pdf-item-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 240px;
+  }
+  .pdf-item-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #0b2e59;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .pdf-item-info strong {
+    display: block;
+    font-size: 14px;
+    color: #0f172a;
+  }
+  .pdf-item-info small {
+    display: block;
+    font-size: 12px;
+    color: #475569;
+    margin-top: 2px;
+  }
+  .btn-download-pdf {
+    min-width: 170px;
+  }
+  .cut-next-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+  }
+  .cut-nav-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .btn-compact {
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  .history-docs-panel {
+    margin-bottom: 18px;
+    padding: 16px;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #0b2e59;
+    border-radius: 10px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hdp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .hdp-eyebrow {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #0b2e59;
+  }
+  .hdp-header h3 {
+    margin: 4px 0 0;
+    font-size: 15px;
+    color: #0f172a;
+  }
+  .btn-table-pdf {
+    color: #0b2e59;
+  }
+
 }
