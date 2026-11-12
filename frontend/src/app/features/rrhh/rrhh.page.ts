@@ -12,6 +12,7 @@ type Empleado = {
 type Api<T> = { data: T };
 type SeccionRrhh = 'inicio' | 'personal' | 'contratos' | 'expedientes' | 'licencias' | 'cit' | 'adendas' | 'informes' | 'declaraciones' | 'asistencia' | 'vacaciones' | 'configuracion';
 type TipoCatalogo = 'regionales' | 'tiposContrato' | 'tiposPermiso' | 'tiposDocumento';
+type ListaPaginada = 'declaraciones' | 'asistencia' | 'vacaciones';
 
 @Component({ selector: 'app-rrhh', templateUrl: './rrhh.page.html', styleUrls: ['./rrhh.page.scss'], standalone: false })
 export class RrhhPage implements OnInit {
@@ -26,6 +27,10 @@ export class RrhhPage implements OnInit {
   q = '';
   qContrato = '';
   filtroContratoModalidad = 'TODOS';
+  paginaContratos = 1;
+  readonly porPaginaContratos = 10;
+  readonly porPaginaLista = 10;
+  paginasLista: Record<ListaPaginada, number> = { declaraciones: 1, asistencia: 1, vacaciones: 1 };
   filtroExpedienteModalidad = 'TODOS';
   qAsistencia = '';
   qVacaciones = '';
@@ -49,6 +54,14 @@ export class RrhhPage implements OnInit {
     const filtrados = this.filtrar(this.contratos, this.qContrato, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.tipo} ${x.numero ?? ''} ${x.estado} ${this.modalidadContrato(x)}`);
     return this.filtroContratoModalidad === 'TODOS' ? filtrados : filtrados.filter(x => this.modalidadContrato(x) === this.filtroContratoModalidad);
   }
+  get totalPaginasContratos(): number { return Math.max(1, Math.ceil(this.contratosFiltrados.length / this.porPaginaContratos)); }
+  get contratosPaginados(): any[] {
+    const pagina = Math.min(this.paginaContratos, this.totalPaginasContratos);
+    const inicio = (pagina - 1) * this.porPaginaContratos;
+    return this.contratosFiltrados.slice(inicio, inicio + this.porPaginaContratos);
+  }
+  get inicioContratoMostrado(): number { return this.contratosFiltrados.length ? ((this.paginaContratos - 1) * this.porPaginaContratos) + 1 : 0; }
+  get finContratoMostrado(): number { return Math.min(this.paginaContratos * this.porPaginaContratos, this.contratosFiltrados.length); }
   get resumenContratos(): { modalidad: string; etiqueta: string; total: number; icono: string; color: string }[] {
     const tipos = [
       { modalidad: 'ITEM', etiqueta: 'Personal por ítem', icono: 'person-circle-outline', color: 'success' },
@@ -70,6 +83,24 @@ export class RrhhPage implements OnInit {
   get licenciasPendientes(): number { return this.registrosAvanzados.filter(x => ['PENDIENTE', 'PENDIENTE_REVISION', 'REGISTRADA'].includes(String(x.estado || '').toUpperCase())).length; }
   get asistenciasFiltradas(): any[] { return this.filtrar(this.asistencias, this.qAsistencia, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.empleado?.servicio ?? ''} ${x.fecha ?? ''} ${x.observaciones ?? ''}`); }
   get vacacionesFiltradas(): any[] { return this.filtrar(this.vacaciones, this.qVacaciones, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.empleado?.servicio ?? ''} ${x.fechaInicio ?? ''} ${x.fechaFin ?? ''} ${x.motivo ?? ''} ${x.estado}`); }
+  private datosLista(tipo: ListaPaginada): any[] {
+    return tipo === 'asistencia' ? this.asistenciasFiltradas : tipo === 'vacaciones' ? this.vacacionesFiltradas : this.registrosAvanzados;
+  }
+  paginacionLista(tipo: ListaPaginada): { total: number; paginas: number; pagina: number; inicio: number; fin: number } {
+    const total = this.datosLista(tipo).length;
+    const paginas = Math.max(1, Math.ceil(total / this.porPaginaLista));
+    const pagina = Math.min(paginas, Math.max(1, this.paginasLista[tipo]));
+    return { total, paginas, pagina, inicio: total ? (pagina - 1) * this.porPaginaLista + 1 : 0, fin: Math.min(pagina * this.porPaginaLista, total) };
+  }
+  filasLista(tipo: ListaPaginada): any[] {
+    const { pagina } = this.paginacionLista(tipo);
+    const inicio = (pagina - 1) * this.porPaginaLista;
+    return this.datosLista(tipo).slice(inicio, inicio + this.porPaginaLista);
+  }
+  cambiarPaginaLista(tipo: ListaPaginada, delta: number): void {
+    const p = this.paginacionLista(tipo);
+    this.paginasLista[tipo] = Math.min(p.paginas, Math.max(1, p.pagina + delta));
+  }
   get empleadosParaSelector(): Empleado[] { return this.filtrar(this.empleados.filter(e => e.estado === 'activo'), this.qEmpleadoSelector, e => `${this.nombre(e)} ${e.ci} ${e.codigo} ${e.cargo} ${e.servicio}`); }
 
   constructor(private http: HttpClient, private route: ActivatedRoute) {}
@@ -84,6 +115,7 @@ export class RrhhPage implements OnInit {
     });
   }
   cargar(): void {
+    this.paginasLista = { declaraciones: 1, asistencia: 1, vacaciones: 1 };
     this.cargando = true;
     this.http.get<Api<Empleado[] | { items: Empleado[] }>>(`${environment.apiUrl}/rrhh/empleados`, { params: this.q ? { q: this.q } : {} }).subscribe({
       next: r => {
@@ -93,7 +125,7 @@ export class RrhhPage implements OnInit {
     });
   }
   private cargarRegistros(): void {
-    this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/contratos`).subscribe(r => this.contratos = r.data);
+    this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/contratos`).subscribe(r => { this.contratos = r.data; this.paginaContratos = 1; });
     this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/asistencias`).subscribe(r => this.asistencias = r.data);
     this.http.get<Api<any[]>>(`${environment.apiUrl}/rrhh/vacaciones`).subscribe({ next: r => { this.vacaciones = r.data; this.cargando = false; }, error: () => this.cargando = false });
   }
@@ -130,7 +162,9 @@ export class RrhhPage implements OnInit {
     this.editandoId = null;
     this.formulario = { ...base[this.seccion] };
   }
-  filtrarContratos(modalidad: string): void { this.filtroContratoModalidad = modalidad; }
+  filtrarContratos(modalidad: string): void { this.filtroContratoModalidad = modalidad; this.paginaContratos = 1; }
+  reiniciarPaginaContratos(): void { this.paginaContratos = 1; }
+  cambiarPaginaContratos(delta: number): void { this.paginaContratos = Math.min(this.totalPaginasContratos, Math.max(1, this.paginaContratos + delta)); }
   verExpedientes(modalidad: string): void { this.filtroExpedienteModalidad = modalidad; }
   nuevaLicencia(): void { this.seccion = 'licencias'; this.nuevo(); }
   editar(e: Empleado): void {
