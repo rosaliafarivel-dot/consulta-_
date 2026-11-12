@@ -102,6 +102,28 @@
           </span>
         </button>
 
+        <div class="demo-selector-box" style="margin-top: 18px;">
+          <label class="demo-label" style="font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+            Acceso Rápido Demostración (1 Clic)
+          </label>
+          <div class="demo-chips">
+            <button
+              type="button"
+              class="chip-demo"
+              (click)="accesoRapidoDemo('730-01-0046', '12345678')">
+              <strong>Empresa Minera Nacional S.A.</strong><br>
+              <span>Patronal: <code>730-01-0046</code> · NIT: <code>1023456789</code></span>
+            </button>
+            <button
+              type="button"
+              class="chip-demo"
+              (click)="accesoRapidoDemo('730-02-0012', '123456')">
+              <strong>Industrias Textiles Bolivia S.R.L.</strong><br>
+              <span>Patronal: <code>730-02-0012</code> · NIT: <code>2034567890</code></span>
+            </button>
+          </div>
+        </div>
+
 
       </div>
     </div>

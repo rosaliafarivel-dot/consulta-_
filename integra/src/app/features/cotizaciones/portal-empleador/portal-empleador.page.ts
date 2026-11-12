@@ -321,6 +321,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // --- Autenticación Patronal ---
 
+  accesoRapidoDemo(patronal: string, contrasena: string = '12345678'): void {
+    this.patronalInput = patronal;
+    this.passwordInput = contrasena;
+    this.ingresarConCredenciales();
+  }
+
   ingresarConCredenciales(): void {
     if (!this.patronalInput && !this.nitInput) {
       this.mostrarAlerta('Dato Requerido', 'Por favor ingrese su Número Patronal CSC o NIT.');
@@ -361,6 +367,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     if (this.empresaActiva?.debeCambiarPassword) {
       this.pantalla = 'cambio-password';
+      this.passwordActual = this.passwordInput || '123456';
+      this.passwordNuevo = '';
+      this.passwordConfirmar = '';
       this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
     } else {
       this.pantalla = 'dashboard';
