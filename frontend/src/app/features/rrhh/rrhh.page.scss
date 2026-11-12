@@ -42,13 +42,19 @@ table { border-collapse:collapse; width:100%; min-width:720px; }th,td { text-ali
 .personal-table .emp-row:last-child td { border-bottom:none; }
 .personal-table .emp-row:hover { background:rgba(var(--ion-color-primary-rgb),.03); }
 .personal-table .col-emp { min-width:210px; }
-.personal-table .col-fec, .personal-table .col-sta { white-space:nowrap; }
+.personal-table .col-fec, .personal-table .col-sta, .personal-table .col-acc { white-space:nowrap; }
+.personal-table .col-monto { min-width:100px; }
+.personal-table .col-mod { min-width:96px; }
 .emp-cell { display:flex; align-items:flex-start; gap:10px; }
 .emp-icono { width:38px; height:38px; border-radius:10px; flex-shrink:0; background:rgba(var(--ion-color-primary-rgb),.1); display:flex; align-items:center; justify-content:center; }
 .emp-icono ion-icon { font-size:1.25rem; color:var(--ion-color-primary); }
 .personal-table .dato-principal { display:block; font-size:.875rem; font-weight:600; color:var(--ion-text-color); }
 .personal-table .dato-sub { display:block; font-size:.775rem; color:var(--ion-color-medium); margin-top:2px; }
 .chip-dato { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.72rem; font-weight:500; background:rgba(var(--ion-color-primary-rgb),.1); color:var(--ion-color-primary); margin:2px 4px 2px 0; }
+.monto-dato { color:var(--ion-color-success-shade, #16824c); font-weight:700; white-space:nowrap; }
+.modalidad-dato { display:inline-block; padding:3px 8px; border-radius:5px; background:var(--ion-color-primary); color:var(--ion-color-primary-contrast); font-size:.7rem; font-weight:700; white-space:nowrap; }
+.employee-actions { display:flex; flex-wrap:wrap; gap:5px; min-width:126px; }
+.employee-actions ion-button { --padding-start:7px; --padding-end:7px; min-height:30px; margin:0; }
 
 /* ── Campos del formulario de empleado (mismo estilo que Afiliación) ── */
 .campos-visibles { align-items: start; gap: 16px 12px; @include campos.caja-de-campo; }
@@ -77,3 +83,33 @@ table { border-collapse:collapse; width:100%; min-width:720px; }th,td { text-ali
 .modality-list em { font-style:normal; font-weight:700; }
 @media(max-width:900px) { .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:500px) { .metric-grid { grid-template-columns:1fr; } .year-picker button { min-width:48px; padding:7px 8px; } }
+
+/* Vistas operativas RR.HH.: mantienen la navegación de INTEGRA pero priorizan
+   elecciones claras por modalidad, como en el sistema institucional original. */
+.rrhh-choice-page, .contracts-page { display:grid; gap:18px; }
+.choice-heading { display:flex; align-items:flex-start; gap:10px; }
+.choice-heading > ion-icon { color:var(--ion-color-primary); font-size:2rem; margin-top:3px; }
+.choice-heading h2 { margin:0; color:var(--ion-text-color); font-size:1.55rem; }
+.choice-heading p { margin:4px 0 0; color:var(--ion-color-medium); }
+.choice-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.choice-grid.leave-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.choice-card { min-height:255px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:28px 22px; border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:16px; background:var(--ion-card-background,#fff); box-shadow:0 3px 14px #10182812; text-align:center; }
+.choice-card h3 { margin:0; color:var(--ion-color-primary); font-size:1.12rem; text-transform:uppercase; }
+.choice-card p { max-width:360px; min-height:42px; margin:0; color:var(--ion-color-medium); line-height:1.45; }
+.choice-icon { display:flex; align-items:center; justify-content:center; width:74px; height:74px; border-radius:50%; background:rgba(var(--ion-color-primary-rgb),.09); }
+.choice-icon ion-icon { color:var(--ion-color-primary); font-size:2.35rem; }
+.choice-card ion-button { width:min(260px,100%); margin-top:4px; }
+.choice-note { display:flex; gap:10px; align-items:flex-start; padding:15px 17px; border:1px solid rgba(var(--ion-color-primary-rgb),.25); border-radius:10px; background:rgba(var(--ion-color-primary-rgb),.07); color:var(--ion-text-color); line-height:1.45; }
+.choice-note ion-icon { flex:0 0 auto; color:var(--ion-color-primary); font-size:1.3rem; margin-top:1px; }
+.compact-list { margin:0; }
+
+.contracts-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.contract-summary { display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center; padding:17px; border:1px solid var(--ion-color-light-shade,#d9dde4); border-left:4px solid var(--ion-color-primary); border-radius:12px; background:var(--ion-card-background,#fff); box-shadow:0 2px 9px #1018280d; }
+.contract-summary.success { border-left-color:var(--ion-color-success); }.contract-summary.primary { border-left-color:var(--ion-color-primary); }.contract-summary.warning { border-left-color:var(--ion-color-warning); }
+.contract-summary > ion-icon { color:var(--ion-color-primary); font-size:1.7rem; }.contract-summary.success > ion-icon { color:var(--ion-color-success); }.contract-summary.warning > ion-icon { color:var(--ion-color-warning); }
+.contract-summary h3 { margin:0; color:var(--ion-text-color); font-size:.92rem; text-transform:uppercase; }.contract-summary p { margin:3px 0 0; color:var(--ion-color-medium); font-size:.8rem; }.contract-summary strong { display:grid; min-width:34px; min-height:34px; place-items:center; border-radius:999px; background:var(--ion-color-primary); color:var(--ion-color-primary-contrast); }.contract-summary.success strong { background:var(--ion-color-success); color:var(--ion-color-success-contrast); }.contract-summary.warning strong { background:var(--ion-color-warning); color:var(--ion-color-warning-contrast); }
+.contract-filters { display:grid; gap:13px; padding:16px; border:1px solid var(--ion-color-light-shade,#d9dde4); border-radius:14px; background:var(--ion-card-background,#fff); box-shadow:0 2px 9px #1018280d; }
+.filter-title, .contract-search { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }.filter-title > ion-icon { color:var(--ion-color-primary); }.filter-title > span { font-size:.9rem; color:var(--ion-color-medium); }.filter-title ion-button { margin:0; text-transform:none; }.filter-title ion-badge { margin-left:5px; }
+.contract-search ion-searchbar { flex:1 1 340px; min-width:250px; padding:0; }.contract-search ion-button { margin:0; }.contract-search span { margin-left:auto; color:var(--ion-color-medium); font-size:.82rem; }
+.contract-table { margin:0; }.contract-table table { min-width:1030px; }.contract-table td { vertical-align:middle; }.contract-table td:nth-child(4) { min-width:230px; }
+@media(max-width:980px) { .choice-grid, .contracts-summary { grid-template-columns:1fr; }.choice-grid.leave-grid { grid-template-columns:1fr; } }

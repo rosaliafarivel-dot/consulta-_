@@ -56,6 +56,7 @@ async function crearExpediente(d) {
   const cantidad = await prisma.rrhhExpediente.count();
   return prisma.rrhhExpediente.create({ data: { codigo: texto(d.codigo) || `EXP-${new Date().getUTCFullYear()}-${String(cantidad + 1).padStart(5, '0')}`, empleadoId: id(d.empleadoId, 'empleado', true), modalidad: texto(d.modalidad) || 'ITEM', etapa: texto(d.etapa) || 'RECEPCION', observacion: texto(d.observacion), requisitos: Array.isArray(d.requisitos) ? d.requisitos : [] }, include: { empleado } });
 }
+async function estadoExpediente(idRegistro, estado) { return prisma.rrhhExpediente.update({ where: { id: id(idRegistro, 'expediente') }, data: { estado: String(estado).toUpperCase() }, include: { empleado } }); }
 
 async function listarPermisos() { return prisma.rrhhPermiso.findMany({ include: { empleado, tipoPermiso: true }, orderBy: { creadoEn: 'desc' } }); }
 async function crearPermiso(d) {
@@ -91,4 +92,4 @@ async function listarDeclaraciones(gestion) { return prisma.rrhhDeclaracionJurad
 async function crearDeclaracion(d) { return prisma.rrhhDeclaracionJurada.create({ data: { empleadoId: id(d.empleadoId, 'empleado'), gestion: Number(d.gestion || new Date().getUTCFullYear()), fechaLimite: d.fechaLimite ? fecha(d.fechaLimite, 'límite') : null, fechaEntrega: d.fechaEntrega ? fecha(d.fechaEntrega, 'entrega') : null, regimen: texto(d.regimen) || 'ADMINISTRATIVO', observacion: texto(d.observacion), estado: d.fechaEntrega ? 'PRESENTADO' : 'PENDIENTE' }, include: { empleado } }); }
 async function estadoDeclaracion(idRegistro, estado) { return prisma.rrhhDeclaracionJurada.update({ where: { id: id(idRegistro, 'declaración') }, data: { estado: String(estado).toUpperCase(), ...(String(estado).toUpperCase() === 'PRESENTADO' ? { fechaEntrega: new Date() } : {}) }, include: { empleado } }); }
 
-module.exports = { resumen, listarExpedientes, crearExpediente, listarPermisos, crearPermiso, estadoPermiso, listarCit, crearCit, estadoCit, listarAdendas, crearAdenda, estadoAdenda, listarInformes, crearInforme, estadoInforme, listarDeclaraciones, crearDeclaracion, estadoDeclaracion };
+module.exports = { resumen, listarExpedientes, crearExpediente, estadoExpediente, listarPermisos, crearPermiso, estadoPermiso, listarCit, crearCit, estadoCit, listarAdendas, crearAdenda, estadoAdenda, listarInformes, crearInforme, estadoInforme, listarDeclaraciones, crearDeclaracion, estadoDeclaracion };

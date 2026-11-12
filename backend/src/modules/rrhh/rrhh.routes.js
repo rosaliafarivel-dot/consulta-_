@@ -24,6 +24,7 @@ router.get('/auditoria', fundaciones.listarAuditoria);
 router.get('/dashboard', avanzado.resumen);
 router.get('/expedientes', avanzado.listarExpedientes);
 router.post('/expedientes', avanzado.crearExpediente);
+router.put('/expedientes/:id/estado', avanzado.estadoExpediente);
 router.get('/licencias', avanzado.listarPermisos);
 router.post('/licencias', avanzado.crearPermiso);
 router.put('/licencias/:id/estado', avanzado.estadoPermiso);

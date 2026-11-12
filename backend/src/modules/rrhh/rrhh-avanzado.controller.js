@@ -8,6 +8,7 @@ const cambiar = (metodo, entidad, extra = false) => route(async (req, res) => { 
 exports.resumen = route(async (req, res) => responder(res, await service.resumen(req.query.gestion)));
 exports.listarExpedientes = route(async (_req, res) => responder(res, await service.listarExpedientes()));
 exports.crearExpediente = crear('crearExpediente', 'expediente');
+exports.estadoExpediente = cambiar('estadoExpediente', 'expediente');
 exports.listarPermisos = route(async (_req, res) => responder(res, await service.listarPermisos()));
 exports.crearPermiso = crear('crearPermiso', 'permiso');
 exports.estadoPermiso = cambiar('estadoPermiso', 'permiso', 'recibidoFisico');

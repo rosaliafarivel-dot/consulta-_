@@ -273,7 +273,7 @@
         </app-form-field>
 
         <app-form-field label="Número de documento" hint="Puede quedar vacío en un recién nacido">
-          <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['numeroDocumento']"></ion-input>
+          <ion-input type="text" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['numeroDocumento']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Complemento">

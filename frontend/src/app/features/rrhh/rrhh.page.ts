@@ -7,7 +7,7 @@ type Empleado = {
   id: number; codigo: string; nombres: string; apellidos: string; ci: string;
   cargo: string; servicio: string; estado: string; fechaIngreso: string;
   regional?: { nombre: string } | null; modalidadId?: number | null;
-  numeroContrato?: string | null; numeroItem?: string | null; monto?: number | null;
+  modalidad?: string | null; numeroContrato?: string | null; numeroItem?: string | null; monto?: number | null;
 };
 type Api<T> = { data: T };
 type SeccionRrhh = 'inicio' | 'personal' | 'contratos' | 'expedientes' | 'licencias' | 'cit' | 'adendas' | 'informes' | 'declaraciones' | 'asistencia' | 'vacaciones' | 'configuracion';
@@ -25,6 +25,8 @@ export class RrhhPage implements OnInit {
   gestionSeleccionada = new Date().getFullYear();
   q = '';
   qContrato = '';
+  filtroContratoModalidad = 'TODOS';
+  filtroExpedienteModalidad = 'TODOS';
   qAsistencia = '';
   qVacaciones = '';
   qEmpleadoSelector = '';
@@ -43,7 +45,29 @@ export class RrhhPage implements OnInit {
   mostrandoCatalogo = false;
   mostrandoFeriado = false;
 
-  get contratosFiltrados(): any[] { return this.filtrar(this.contratos, this.qContrato, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.tipo} ${x.numero ?? ''} ${x.estado}`); }
+  get contratosFiltrados(): any[] {
+    const filtrados = this.filtrar(this.contratos, this.qContrato, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.tipo} ${x.numero ?? ''} ${x.estado} ${this.modalidadContrato(x)}`);
+    return this.filtroContratoModalidad === 'TODOS' ? filtrados : filtrados.filter(x => this.modalidadContrato(x) === this.filtroContratoModalidad);
+  }
+  get resumenContratos(): { modalidad: string; etiqueta: string; total: number; icono: string; color: string }[] {
+    const tipos = [
+      { modalidad: 'ITEM', etiqueta: 'Personal por ítem', icono: 'person-circle-outline', color: 'success' },
+      { modalidad: 'EVENTUAL', etiqueta: 'Laboral eventual', icono: 'briefcase-outline', color: 'primary' },
+      { modalidad: 'CONSULTOR', etiqueta: 'Consultores', icono: 'document-text-outline', color: 'warning' },
+    ];
+    return tipos.map(tipo => ({ ...tipo, total: this.contratos.filter(c => this.modalidadContrato(c) === tipo.modalidad).length }));
+  }
+  get expedientesFiltrados(): any[] {
+    return this.filtroExpedienteModalidad === 'TODOS' ? this.registrosAvanzados : this.registrosAvanzados.filter(x => String(x.modalidad || '').toUpperCase() === this.filtroExpedienteModalidad);
+  }
+  get resumenExpedientes(): { modalidad: string; etiqueta: string; descripcion: string; icono: string; total: number }[] {
+    return [
+      { modalidad: 'ITEM', etiqueta: 'Personal por ítem', descripcion: 'Personal contratado bajo modalidad ÍTEM.', icono: 'id-card-outline' },
+      { modalidad: 'EVENTUAL', etiqueta: 'Laboral eventual', descripcion: 'Personal contratado a plazo o modalidad eventual.', icono: 'briefcase-outline' },
+      { modalidad: 'CONSULTORIA', etiqueta: 'Consultores', descripcion: 'Personal contratado por consultoría en línea.', icono: 'document-text-outline' },
+    ].map(tipo => ({ ...tipo, total: this.registrosAvanzados.filter(x => String(x.modalidad || '').toUpperCase() === tipo.modalidad).length }));
+  }
+  get licenciasPendientes(): number { return this.registrosAvanzados.filter(x => ['PENDIENTE', 'PENDIENTE_REVISION', 'REGISTRADA'].includes(String(x.estado || '').toUpperCase())).length; }
   get asistenciasFiltradas(): any[] { return this.filtrar(this.asistencias, this.qAsistencia, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.empleado?.servicio ?? ''} ${x.fecha ?? ''} ${x.observaciones ?? ''}`); }
   get vacacionesFiltradas(): any[] { return this.filtrar(this.vacaciones, this.qVacaciones, (x) => `${this.nombre(x.empleado)} ${x.empleado?.ci ?? ''} ${x.empleado?.servicio ?? ''} ${x.fechaInicio ?? ''} ${x.fechaFin ?? ''} ${x.motivo ?? ''} ${x.estado}`); }
   get empleadosParaSelector(): Empleado[] { return this.filtrar(this.empleados.filter(e => e.estado === 'activo'), this.qEmpleadoSelector, e => `${this.nombre(e)} ${e.ci} ${e.codigo} ${e.cargo} ${e.servicio}`); }
@@ -106,6 +130,9 @@ export class RrhhPage implements OnInit {
     this.editandoId = null;
     this.formulario = { ...base[this.seccion] };
   }
+  filtrarContratos(modalidad: string): void { this.filtroContratoModalidad = modalidad; }
+  verExpedientes(modalidad: string): void { this.filtroExpedienteModalidad = modalidad; }
+  nuevaLicencia(): void { this.seccion = 'licencias'; this.nuevo(); }
   editar(e: Empleado): void {
     this.http.get<Api<any>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`).subscribe({
       next: r => {
@@ -122,6 +149,20 @@ export class RrhhPage implements OnInit {
       error: err => this.mensaje = err?.error?.error?.message || 'No se pudo abrir la ficha del empleado.'
     });
   }
+  verFicha(e: Empleado): void {
+    // La ficha conserva todos los datos del funcionario; desde ahí también se
+    // puede pasar directamente a edición si se requiere corregir algo.
+    this.editar(e);
+  }
+  cambiarEstadoEmpleado(e: Empleado): void {
+    const activar = e.estado !== 'activo';
+    const accion = activar ? 'reactivar' : 'dar de baja';
+    if (!confirm(`¿Desea ${accion} a ${this.nombre(e)}?`)) return;
+    this.http.put<Api<Empleado>>(`${environment.apiUrl}/rrhh/empleados/${e.id}`, { estado: activar ? 'activo' : 'inactivo' }).subscribe({
+      next: () => { this.mensaje = activar ? 'Empleado reactivado.' : 'Empleado dado de baja.'; this.cargar(); },
+      error: err => this.mensaje = err?.error?.message || `No se pudo ${accion} al empleado.`
+    });
+  }
   cancelar(): void { this.formulario = null; this.editandoId = null; }
   guardar(): void {
     const endpoint: Record<string, string> = { personal: 'empleados', contratos: 'contratos', asistencia: 'asistencias', vacaciones: 'vacaciones', expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
@@ -136,7 +177,7 @@ export class RrhhPage implements OnInit {
     this.http.put(`${environment.apiUrl}/rrhh/vacaciones/${id}`, { estado }).subscribe({ next: () => this.cargar(), error: e => this.mensaje = e?.error?.message || 'No se pudo actualizar la solicitud.' });
   }
   resolverAvanzado(id: number, estado: string): void {
-    const endpoint: Partial<Record<SeccionRrhh, string>> = { licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
+    const endpoint: Partial<Record<SeccionRrhh, string>> = { expedientes: 'expedientes', licencias: 'licencias', cit: 'cit', adendas: 'adendas', informes: 'consultoria/informes', declaraciones: 'declaraciones-juradas' };
     const destino = endpoint[this.seccion];
     if (!destino) return;
     this.http.put(`${environment.apiUrl}/rrhh/${destino}/${id}/estado`, { estado }).subscribe({
@@ -156,6 +197,19 @@ export class RrhhPage implements OnInit {
   get puntosGrafico(): string { return (this.dashboard?.contratacionesPorMes || []).map((dato: any, indice: number) => `${this.xMes(indice)},${this.yMes(dato.total)}`).join(' '); }
   cambiar(seccion: string): void { this.seccion = seccion as SeccionRrhh; this.formulario = null; this.mensaje = ''; this.q = ''; this.cargar(); }
   nombre(e: any): string { return `${e?.nombres ?? ''} ${e?.apellidos ?? ''}`.trim(); }
+  modalidadEmpleado(e: Empleado): string {
+    const modalidad = String(e.modalidad || '').trim().toUpperCase();
+    if (modalidad) return modalidad === 'CONSULTORIA' ? 'CONSULTOR' : modalidad;
+    if (e.numeroItem) return 'ÍTEM';
+    if (e.numeroContrato) return 'EVENTUAL';
+    return '—';
+  }
+  modalidadContrato(contrato: any): string {
+    const valor = String(contrato?.empleado?.modalidad || contrato?.tipo || '').trim().toUpperCase();
+    if (valor.includes('CONSULT')) return 'CONSULTOR';
+    if (valor.includes('ITEM') || valor.includes('ÍTEM') || valor.includes('INDEFIN')) return 'ITEM';
+    return 'EVENTUAL';
+  }
   private filtrar<T>(lista: T[], texto: string, valor: (fila: T) => string): T[] {
     const busqueda = this.normalizar(texto);
     return busqueda ? lista.filter(fila => this.normalizar(valor(fila)).includes(busqueda)) : lista;
