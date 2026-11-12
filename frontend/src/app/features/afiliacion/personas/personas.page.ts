@@ -72,6 +72,9 @@ export class PersonasPage implements OnInit {
   beneficiarios: PacienteBeneficiario[] = [];
   validaciones: ValidacionIdentidad[] = [];
   empresas: Empresa[] = [];
+  get opcionesEmpleadores(): { valor: string; etiqueta: string; detalle: string }[] {
+    return this.empresas.map(e => ({ valor: String(e.mpr_id), etiqueta: e.mpr_razon_social, detalle: e.mpr_nit ? `NIT: ${e.mpr_nit}` : '' }));
+  }
 
 
   /**

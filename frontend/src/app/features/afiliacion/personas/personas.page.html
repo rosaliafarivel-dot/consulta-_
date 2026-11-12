@@ -417,16 +417,16 @@
                      placeholder="Ej. Becario de investigación"></ion-input>
         </app-form-field>
 
-        <app-form-field *ngIf="condicionEsTrabajador" label="Entidad empleadora" [required]="true"
-                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : 'Obligatoria para trabajador'">
-          <ion-select [(ngModel)]="formAfiliacion['empleadorId']" interface="popover"
-                      placeholder="Seleccione" [disabled]="afiliacionBloqueada">
-            <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>
-          </ion-select>
+        <app-form-field label="Entidad empleadora" [required]="condicionEsTrabajador"
+                        [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : condicionEsTrabajador ? 'Obligatoria para trabajador' : 'Se habilita con la condición Trabajador'">
+          <app-select-buscable [(ngModel)]="formAfiliacion['empleadorId']" [opciones]="opcionesEmpleadores"
+                               placeholder="Seleccione entidad empleadora" placeholderBusqueda="Buscar por nombre o NIT"
+                               ariaLabel="Entidad empleadora" [disabled]="afiliacionBloqueada || !condicionEsTrabajador">
+          </app-select-buscable>
         </app-form-field>
 
-        <app-form-field *ngIf="condicionEsTrabajador" label="Número patronal">
-          <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']"></ion-input>
+        <app-form-field label="Nro. patronal" [hint]="condicionEsTrabajador ? '' : 'Se habilita con la condición Trabajador'">
+          <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']" [disabled]="!condicionEsTrabajador"></ion-input>
         </app-form-field>
 
         <!-- Salario bruto. Se corrige sin abrir un período nuevo: el sueldo
