@@ -169,6 +169,46 @@
   }
 }
 
+// Selector con búsqueda gradual para titular y beneficiario. Al enfocarlo
+// muestra cinco personas; al escribir consulta el padrón sin asumir un tipo
+// de documento, por lo que sirve también para certificados, pasaportes y C.E.
+.buscador-persona {
+  @include campos.margen-en-tarjeta;
+  margin-bottom: var(--space-3);
+}
+
+.resultados-persona {
+  position: relative;
+  margin-top: calc(var(--space-2) * -1);
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--ion-background-color, #1c1712);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .14));
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .14);
+
+  button {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .08));
+    background: transparent;
+    color: var(--text-primary);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+
+    &:last-child { border-bottom: 0; }
+    &:hover, &:focus-visible { background: var(--surface-sunken, rgba(0, 0, 0, .05)); }
+    span { color: var(--text-secondary); font-size: var(--fs-caption); }
+  }
+}
+
+.resultado-vacio { padding: 12px; color: var(--text-secondary); font-size: var(--fs-body-sm); }
+
 // Parentesco (ancho) + fecha (ancho acotado para que no quede estrecha).
 .form-grid--pie {
   grid-template-columns: minmax(0, 1fr) minmax(170px, 220px);

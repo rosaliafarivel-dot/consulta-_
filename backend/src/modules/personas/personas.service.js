@@ -172,7 +172,12 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, lim
   if (termino) {
     condiciones.push({
       OR: [
-        { numeroDocumento: { startsWith: termino } },
+        // El número se busca parcialmente y sin importar si se trata de CI,
+        // certificado de nacimiento, pasaporte o carnet de extranjero. Antes
+        // `startsWith` hacía que un dato con prefijo o formato distinto no se
+        // encontrara desde los selectores de vínculos familiares.
+        { numeroDocumento: { contains: termino, mode: 'insensitive' } },
+        { tipoDocumento: { contains: termino, mode: 'insensitive' } },
         { nombres: { contains: termino, mode: 'insensitive' } },
         { primerApellido: { contains: termino, mode: 'insensitive' } },
         { segundoApellido: { contains: termino, mode: 'insensitive' } },

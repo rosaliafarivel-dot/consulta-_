@@ -19,32 +19,36 @@
 
     <!-- Alta -->
     <app-section-card *ngIf="mostrandoAlta" titulo="Nuevo vínculo familiar">
-      <div class="form-grid">
-        <app-form-field label="Documento del titular" [required]="true">
-          <ion-input type="text" [(ngModel)]="docTitular" (keyup.enter)="buscarTitular()" placeholder="Ej. 7123456"></ion-input>
+      <div class="buscador-persona">
+        <app-form-field label="Buscar titular" [required]="true" hint="CI, certificado de nacimiento, pasaporte, C.E. o nombre">
+          <ion-input type="text" [(ngModel)]="docTitular" (ionFocus)="abrirListaTitulares()" (ionBlur)="cerrarListaTitulares()" (ionInput)="alEscribirTitular($event)" placeholder="Escriba nombre o documento"></ion-input>
         </app-form-field>
-        <ion-button class="accion-campo" size="small" fill="outline" (click)="buscarTitular()" [disabled]="buscandoTitular">
-          <ion-icon slot="start" name="search-outline"></ion-icon>Buscar titular
-        </ion-button>
+        <div class="resultados-persona" *ngIf="listaTitularesAbierta">
+          <div class="resultado-vacio" *ngIf="cargandoTitulares">Buscando titulares…</div>
+          <button type="button" *ngFor="let p of titulares" (mousedown)="$event.preventDefault()" (click)="elegirTitular(p)">
+            <strong>{{ p.nombreCompleto }}</strong>
+            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }} · {{ p.rol === 'TITULAR' ? 'Titular vigente' : 'Sin afiliación titular' }}</span>
+          </button>
+          <div class="resultado-vacio" *ngIf="!cargandoTitulares && !titulares.length">No se encontró un titular con esos datos.</div>
+        </div>
       </div>
       <p class="hallazgo" *ngIf="titular">
         <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>
         Titular: <strong>{{ titular.nombreCompleto }}</strong> — {{ titular.empleador?.razonSocial || 'sin empleador' }}
       </p>
 
-      <div class="form-grid form-grid--beneficiario">
-        <app-form-field label="Tipo de documento" [required]="true">
-          <ion-select [(ngModel)]="tipoDocumentoBeneficiario" interface="popover">
-            <ion-select-option *ngFor="let tipo of tiposDocumento" [value]="tipo.valor">{{ tipo.etiqueta }}</ion-select-option>
-          </ion-select>
+      <div class="buscador-persona">
+        <app-form-field label="Buscar beneficiario" [required]="true" hint="CI, certificado de nacimiento, pasaporte, C.E. o nombre">
+          <ion-input type="text" [(ngModel)]="docBeneficiario" (ionFocus)="abrirListaBeneficiarios()" (ionBlur)="cerrarListaBeneficiarios()" (ionInput)="alEscribirBeneficiario($event)" placeholder="Escriba nombre o documento"></ion-input>
         </app-form-field>
-        <app-form-field label="Número de documento" [required]="true"
-                        hint="La persona debe existir en el padrón">
-          <ion-input type="text" [(ngModel)]="docBeneficiario" (keyup.enter)="buscarBeneficiario()" placeholder="Ingrese el número"></ion-input>
-        </app-form-field>
-        <ion-button class="accion-campo" size="small" fill="outline" (click)="buscarBeneficiario()" [disabled]="buscandoBeneficiario">
-          <ion-icon slot="start" name="search-outline"></ion-icon>Buscar beneficiario
-        </ion-button>
+        <div class="resultados-persona" *ngIf="listaBeneficiariosAbierta">
+          <div class="resultado-vacio" *ngIf="cargandoBeneficiarios">Buscando personas…</div>
+          <button type="button" *ngFor="let p of beneficiarios" (mousedown)="$event.preventDefault()" (click)="elegirBeneficiario(p)">
+            <strong>{{ p.nombreCompleto }}</strong>
+            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }}</span>
+          </button>
+          <div class="resultado-vacio" *ngIf="!cargandoBeneficiarios && !beneficiarios.length">No se encontró una persona con esos datos.</div>
+        </div>
       </div>
       <p class="hallazgo" *ngIf="beneficiario">
         <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>

@@ -54,8 +54,16 @@ export class RelacionesPage implements OnInit, OnDestroy {
   cargandoTitulares = false;
   private readonly terminoTitular$ = new Subject<string>();
   private subTitulares?: Subscription;
-  private cierreLista?: ReturnType<typeof setTimeout>;
-  buscandoBeneficiario = false;
+  private cierreListaTitulares?: ReturnType<typeof setTimeout>;
+
+  // El beneficiario usa el mismo patrón que el titular: cinco resultados al
+  // abrir y búsqueda gradual por nombre o por CUALQUIER tipo de documento.
+  beneficiarios: Paciente[] = [];
+  listaBeneficiariosAbierta = false;
+  cargandoBeneficiarios = false;
+  private readonly terminoBeneficiario$ = new Subject<string>();
+  private subBeneficiarios?: Subscription;
+  private cierreListaBeneficiarios?: ReturnType<typeof setTimeout>;
   parentesco: Parentesco | '' = '';
   fechaInicio = new Date().toISOString().slice(0, 10);
   guardando = false;
@@ -72,7 +80,10 @@ export class RelacionesPage implements OnInit, OnDestroy {
     this.subTitulares = this.terminoTitular$.pipe(
       debounceTime(250),
       tap(() => (this.cargandoTitulares = true)),
-      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, rol: 'TITULAR', limit: 10 }).pipe(
+      // No filtramos aquí por rol: así también se pueden encontrar personas
+      // con CIE/EX cargadas con la estructura anterior. Al elegir se informa
+      // claramente si todavía no poseen afiliación como titular.
+      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, limit: 5 }).pipe(
         map(pagina => pagina.items),
         catchError(() => of([] as Paciente[]))
       ))
@@ -81,12 +92,26 @@ export class RelacionesPage implements OnInit, OnDestroy {
       this.cargandoTitulares = false;
     });
 
+    this.subBeneficiarios = this.terminoBeneficiario$.pipe(
+      debounceTime(250),
+      tap(() => (this.cargandoBeneficiarios = true)),
+      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, limit: 5 }).pipe(
+        map(pagina => pagina.items),
+        catchError(() => of([] as Paciente[]))
+      ))
+    ).subscribe(items => {
+      this.beneficiarios = items;
+      this.cargandoBeneficiarios = false;
+    });
+
     this.cargar();
   }
 
   ngOnDestroy(): void {
     this.subTitulares?.unsubscribe();
-    clearTimeout(this.cierreLista);
+    this.subBeneficiarios?.unsubscribe();
+    clearTimeout(this.cierreListaTitulares);
+    clearTimeout(this.cierreListaBeneficiarios);
   }
 
   aplicarEstado(estado: string): void {
@@ -119,6 +144,8 @@ export class RelacionesPage implements OnInit, OnDestroy {
     this.titulares = [];
     this.listaTitularesAbierta = false;
     this.beneficiario = null;
+    this.beneficiarios = [];
+    this.listaBeneficiariosAbierta = false;
     this.parentesco = '';
     this.fechaInicio = new Date().toISOString().slice(0, 10);
   }
@@ -127,14 +154,14 @@ export class RelacionesPage implements OnInit, OnDestroy {
 
   /** Al enfocar el campo se muestran los primeros titulares, aunque esté vacío. */
   abrirListaTitulares(): void {
-    clearTimeout(this.cierreLista);
+    clearTimeout(this.cierreListaTitulares);
     this.listaTitularesAbierta = true;
     this.terminoTitular$.next(this.docTitular.trim());
   }
 
   /** Pequeña espera para que el clic en una fila llegue antes de cerrar la lista. */
   cerrarListaTitulares(): void {
-    this.cierreLista = setTimeout(() => (this.listaTitularesAbierta = false), 200);
+    this.cierreListaTitulares = setTimeout(() => (this.listaTitularesAbierta = false), 200);
   }
 
   alEscribirTitular(evento: Event): void {
@@ -146,7 +173,11 @@ export class RelacionesPage implements OnInit, OnDestroy {
   }
 
   elegirTitular(p: Paciente): void {
-    clearTimeout(this.cierreLista);
+    clearTimeout(this.cierreListaTitulares);
+    if (p.rol !== 'TITULAR') {
+      this.avisar(`${p.nombreCompleto} fue encontrado, pero no tiene una afiliación vigente como titular.`);
+      return;
+    }
     this.titular = p;
     this.docTitular = p.numeroDocumento ?? '';
     this.listaTitularesAbierta = false;
@@ -170,17 +201,40 @@ export class RelacionesPage implements OnInit, OnDestroy {
     });
   }
 
+  abrirListaBeneficiarios(): void {
+    clearTimeout(this.cierreListaBeneficiarios);
+    this.listaBeneficiariosAbierta = true;
+    this.terminoBeneficiario$.next(this.docBeneficiario.trim());
+  }
+
+  cerrarListaBeneficiarios(): void {
+    this.cierreListaBeneficiarios = setTimeout(() => (this.listaBeneficiariosAbierta = false), 200);
+  }
+
+  alEscribirBeneficiario(evento: Event): void {
+    const valor = String((evento as CustomEvent).detail?.value ?? '');
+    if (this.beneficiario && valor.trim() !== (this.beneficiario.numeroDocumento ?? '')) this.beneficiario = null;
+    this.listaBeneficiariosAbierta = true;
+    this.terminoBeneficiario$.next(valor.trim());
+  }
+
+  elegirBeneficiario(p: Paciente): void {
+    clearTimeout(this.cierreListaBeneficiarios);
+    this.beneficiario = p;
+    this.docBeneficiario = p.numeroDocumento ?? '';
+    this.tipoDocumentoBeneficiario = p.tipoDocumento;
+    this.listaBeneficiariosAbierta = false;
+  }
+
   buscarBeneficiario(): void {
     const doc = this.docBeneficiario.trim();
     if (!doc) return;
-    this.buscandoBeneficiario = true;
     this.padron.buscarPorDocumentoTipo(doc, this.tipoDocumentoBeneficiario).subscribe({
       next: p => {
         this.beneficiario = p ?? null;
-        this.buscandoBeneficiario = false;
         if (!p) this.avisar(`No existe una persona con ese ${this.etiquetaTipoDocumento(this.tipoDocumentoBeneficiario).toLowerCase()}. Regístrela primero en el padrón.`);
       },
-      error: () => { this.buscandoBeneficiario = false; this.avisar('Error al buscar el beneficiario'); }
+      error: () => this.avisar('Error al buscar el beneficiario')
     });
   }
 
