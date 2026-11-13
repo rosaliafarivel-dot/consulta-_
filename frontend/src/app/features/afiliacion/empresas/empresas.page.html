@@ -83,117 +83,18 @@
     </ng-container>
   </ng-container>
 
-  <!-- DETALLE -->
-  <ng-container *ngIf="vista==='detalle' && seleccionada">
-    <div class="back-link" (click)="volver()">
-      <ion-icon name="chevron-back"></ion-icon> Volver
-    </div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="business-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>{{ seleccionada.mpr_razon_social }}</h2>
-        <p>NIT: {{ seleccionada.mpr_nit }} · {{ seleccionada.mpr_tipo_empleador | titlecase }}</p>
-      </div>
-    </div>
-
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Datos de la empresa</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Razón social</ion-label>
-            <ion-input appMask="letras" [(ngModel)]="form.mpr_razon_social"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">NIT</ion-label>
-            <ion-input inputmode="numeric" appMask="digitos" [(ngModel)]="form.mpr_nit"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Dirección</ion-label>
-            <ion-input [(ngModel)]="form.mpr_direccion"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Teléfono</ion-label>
-            <ion-input type="tel" inputmode="numeric" appMask="digitos" [(ngModel)]="form.mpr_telefono"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Tipo de empleador</ion-label>
-            <ion-select [(ngModel)]="form.mpr_tipo_empleador" (ionChange)="alCambiarTipoEmpleador()">
-              <ion-select-option *ngFor="let t of tiposEmpleador" [value]="t">{{ t | titlecase }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <!-- Sólo personas jurídicas: un INDEPENDIENTE se representa a sí mismo. -->
-          <ion-item *ngIf="pideRepresentante">
-            <ion-label position="stacked">Representante legal *</ion-label>
-            <ion-input [(ngModel)]="form.mpr_representante_legal" placeholder="Nombre completo del representante"></ion-input>
-          </ion-item>
-          <ng-container *ngIf="pideRepresentante">
-            <ion-item>
-              <ion-label position="stacked">Teléfono del representante legal</ion-label>
-              <ion-input type="tel" inputmode="numeric" appMask="digitos" [(ngModel)]="form.mpr_telefono_representante" placeholder="Ej. 70112233"></ion-input>
-            </ion-item>
-            <ion-item>
-              <ion-label position="stacked">Correo del representante legal</ion-label>
-              <ion-input type="email" autocomplete="email" [(ngModel)]="form.mpr_correo_representante" placeholder="Ej. nombre@empresa.com"></ion-input>
-            </ion-item>
-          </ng-container>
-          <ion-item>
-            <ion-label position="stacked">Sector</ion-label>
-            <ion-select [(ngModel)]="form.mpr_sector">
-              <ion-select-option *ngFor="let s of sectores" [value]="s">{{ s }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Fecha de Constitución</ion-label>
-            <ion-input type="date" [(ngModel)]="form.mpr_fecha_constitucion" [max]="hoy()"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Fecha de Afiliación</ion-label>
-            <ion-input type="date" [(ngModel)]="form.mpr_fecha_afiliacion" [max]="hoy()"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Nro. de Resolución ASUSS</ion-label>
-            <ion-input appMask="codigo-registro" [(ngModel)]="form.mpr_nro_resolucion_asuss" placeholder="Opcional. Ej. ASUSS/RA/0123/2026"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">SEPREC</ion-label>
-            <ion-input appMask="codigo-registro" [(ngModel)]="form.mpr_seprec" placeholder="Ej. 00123456-2026"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Fecha de emisión de la licencia de funcionamiento *</ion-label>
-            <ion-input type="date" [(ngModel)]="form.mpr_fecha_emision_licencia" [max]="hoy()"></ion-input>
-            <!-- El padrón anterior a esta regla no la tiene: se avisa, pero no
-                 se bloquea el guardado de los demás datos. -->
-            <ion-note slot="helper" color="warning" *ngIf="!seleccionada?.mpr_fecha_emision_licencia">
-              Dato pendiente en esta empresa: complétalo cuando tengas la licencia a mano.
-            </ion-note>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Estado</ion-label>
-            <ion-select [(ngModel)]="form.mpr_estado">
-              <ion-select-option *ngFor="let est of estadosEmpresa" [value]="est.valor">{{ est.etiqueta }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
-          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
-        </ion-button>
-      </div>
-    </div>
-  </ng-container>
-
-  <!-- NUEVO -->
-  <div class="empresa-nueva" *ngIf="vista==='nuevo'">
+  <!-- ALTA Y EDICIÓN -->
+  <div class="empresa-editor" *ngIf="vista === 'nuevo' || (vista === 'detalle' && seleccionada)">
     <ion-button class="empresa-volver" fill="clear" (click)="volver()" [disabled]="guardando">
       <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Empresas
     </ion-button>
 
     <header class="detalle-header">
       <div class="detalle-header-icono"><ion-icon name="business-outline" aria-hidden="true"></ion-icon></div>
-      <h1>Nueva empresa</h1>
+      <div class="empresa-titulo">
+        <h1>{{ seleccionada ? 'Editar empresa' : 'Nueva empresa' }}</h1>
+        <p *ngIf="seleccionada as empresa">{{ empresa.mpr_razon_social }} · NIT {{ empresa.mpr_nit }}</p>
+      </div>
     </header>
 
     <form class="empresa-formulario" #registroEmpresa="ngForm"
@@ -215,17 +116,17 @@
               <ion-select-option *ngFor="let t of tiposEmpleador" [value]="t">{{ t | titlecase }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Sector económico" [required]="true" [control]="sector.control">
-            <ion-select name="sector" #sector="ngModel" aria-label="Sector económico" required interface="popover" [(ngModel)]="form.mpr_sector">
+          <app-form-field label="Sector económico" [required]="!seleccionada" [control]="sector.control">
+            <ion-select name="sector" #sector="ngModel" aria-label="Sector económico" [required]="!seleccionada" interface="popover" [(ngModel)]="form.mpr_sector">
               <ion-select-option *ngFor="let s of sectores" [value]="s">{{ s }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Dirección" [required]="true" [control]="direccion.control">
-            <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" required
+          <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
+            <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" [required]="!seleccionada"
                        [(ngModel)]="form.mpr_direccion" placeholder="Dirección de la empresa"></ion-input>
           </app-form-field>
-          <app-form-field label="Teléfono" [required]="true" [control]="telefono.control">
-            <ion-input name="telefono" #telefono="ngModel" aria-label="Teléfono" required type="tel" inputmode="numeric"
+          <app-form-field label="Teléfono" [required]="!seleccionada" [control]="telefono.control">
+            <ion-input name="telefono" #telefono="ngModel" aria-label="Teléfono" [required]="!seleccionada" type="tel" inputmode="numeric"
                        appMask="digitos" [(ngModel)]="form.mpr_telefono" placeholder="Ej. 2123456"></ion-input>
           </app-form-field>
         </div>
@@ -234,8 +135,9 @@
       <section class="empresa-panel" *ngIf="pideRepresentante" aria-labelledby="representante-empresa-nueva">
         <h2 id="representante-empresa-nueva">Representante legal</h2>
         <div class="empresa-campos">
-          <app-form-field label="Nombre completo" [required]="true" [control]="representante.control">
-            <ion-input name="representante" #representante="ngModel" aria-label="Nombre completo del representante" required
+          <app-form-field label="Nombre completo" [required]="!seleccionada || !!seleccionada.mpr_representante_legal" [control]="representante.control">
+            <ion-input name="representante" #representante="ngModel" aria-label="Nombre completo del representante"
+                       [required]="!seleccionada || !!seleccionada.mpr_representante_legal"
                        [(ngModel)]="form.mpr_representante_legal"></ion-input>
           </app-form-field>
           <app-form-field label="Teléfono">
@@ -244,7 +146,7 @@
           </app-form-field>
           <app-form-field label="Correo electrónico" [control]="correo.control">
             <ion-input name="correoRepresentante" #correo="ngModel" aria-label="Correo del representante"
-                       type="email" email autocomplete="email" [(ngModel)]="form.mpr_correo_representante"
+                       type="email" [email]="!seleccionada" autocomplete="email" [(ngModel)]="form.mpr_correo_representante"
                        placeholder="Ej. nombre@empresa.com"></ion-input>
           </app-form-field>
         </div>
@@ -262,9 +164,12 @@
               <ion-select-option *ngFor="let est of estadosEmpresa" [value]="est.valor">{{ est.etiqueta }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Fecha de emisión de la licencia" [required]="true" [control]="fechaLicencia.control">
+          <app-form-field label="Fecha de emisión de la licencia" [required]="!seleccionada || !!seleccionada.mpr_fecha_emision_licencia"
+                          [control]="fechaLicencia.control"
+                          [hint]="seleccionada && !form.mpr_fecha_emision_licencia ? 'Pendiente en el padrón. Puedes completarla más adelante.' : undefined">
             <ion-input name="fechaLicencia" #fechaLicencia="ngModel" aria-label="Fecha de emisión de la licencia de funcionamiento"
-                       required type="date" [(ngModel)]="form.mpr_fecha_emision_licencia" [max]="hoy()"></ion-input>
+                       [required]="!seleccionada || !!seleccionada.mpr_fecha_emision_licencia"
+                       type="date" [(ngModel)]="form.mpr_fecha_emision_licencia" [max]="hoy()"></ion-input>
           </app-form-field>
         </div>
 
@@ -290,8 +195,8 @@
       <div class="empresa-formulario-acciones">
         <ion-button type="button" fill="outline" (click)="volver()" [disabled]="guardando">Cancelar</ion-button>
         <ion-button type="submit" [disabled]="guardando">
-          <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>
-          {{ guardando ? 'Registrando…' : 'Registrar empresa' }}
+          <ion-icon slot="start" [name]="seleccionada ? 'save-outline' : 'add-circle-outline'" aria-hidden="true"></ion-icon>
+          {{ guardando ? 'Guardando…' : (seleccionada ? 'Guardar cambios' : 'Registrar empresa') }}
         </ion-button>
       </div>
     </form>

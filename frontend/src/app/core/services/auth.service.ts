@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Location } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -18,7 +19,8 @@ export class AuthService {
 
   constructor(
     private http: HttpClient,
-    private storageService: StorageService
+    private storageService: StorageService,
+    private location: Location
   ) {}
 
   iniciarSesion(nombreUsuario: string, contrasena: string, establecimiento?: Establecimiento): Observable<SesionUsuario> {
@@ -41,6 +43,12 @@ export class AuthService {
 
   cerrarSesion(): void {
     this.storageService.cerrarSesion();
+  }
+
+  salirAlLogin(): void {
+    this.cerrarSesion();
+    // Reinicia el estado en memoria, incluidas las vistas y los menús de la cuenta anterior.
+    window.location.replace(this.location.prepareExternalUrl('/login'));
   }
 
   obtenerSesion(): SesionUsuario | null {

@@ -7,6 +7,10 @@ const listar = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
+const listarEnfermeria = asyncHandler(async (req, res) => {
+  res.json({ data: await service.listar('enfermeria') });
+});
+
 const crear = asyncHandler(async (req, res) => {
   const { alm_codigo, alm_nombre, alm_ubicacion, alm_tipo } = req.body || {};
   if (!alm_codigo || !alm_nombre || !alm_ubicacion || !alm_tipo) {
@@ -20,4 +24,4 @@ const obtenerReporte = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtenerReporte() });
 });
 
-module.exports = { listar, crear, obtenerReporte };
+module.exports = { listar, listarEnfermeria, crear, obtenerReporte };

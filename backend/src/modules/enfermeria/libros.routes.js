@@ -2,11 +2,12 @@ const { Router } = require('express');
 const { requireRole } = require('../../middleware/auth-jwt');
 const asyncHandler = require('../../middleware/async-handler');
 const s = require('./libros.service');
+const { ROL_ENFERMERIA_EXCLUSIVA } = require('../../middleware/enfermeria-exclusiva');
 
 const router = Router();
-const lectura = requireRole('admin', 'jefatura_enfermeria', 'enfermeria', 'medico');
-const registro = requireRole('admin', 'jefatura_enfermeria', 'enfermeria', 'medico');
-const jefatura = requireRole('admin', 'jefatura_enfermeria');
+const lectura = requireRole('admin', 'jefatura_enfermeria', 'enfermeria', 'medico', ROL_ENFERMERIA_EXCLUSIVA);
+const registro = lectura;
+const jefatura = requireRole('admin', 'jefatura_enfermeria', ROL_ENFERMERIA_EXCLUSIVA);
 const quien = (req) => Number(req.usuario.id);
 const h = (fn) => asyncHandler(async (req, res) => {
   const data = await fn(req);

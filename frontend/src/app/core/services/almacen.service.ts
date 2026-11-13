@@ -24,14 +24,16 @@ export class AlmacenService {
     );
   }
 
-  listarTodos(): Observable<Almacen[]> {
-    return this.http.get<{ data: Almacen[] }>(`${environment.apiUrl}/almacenes`).pipe(
+  listarTodos(soloEnfermeria = false): Observable<Almacen[]> {
+    const ruta = soloEnfermeria ? '/enfermeria/almacenes' : '/almacenes';
+    return this.http.get<{ data: Almacen[] }>(`${environment.apiUrl}${ruta}`).pipe(
       map(({ data }) => data)
     );
   }
 
-  crearAlmacen(datos: Omit<Almacen, 'alm_id'>): Observable<Almacen> {
-    return this.http.post<{ data: Almacen }>(`${environment.apiUrl}/almacenes`, datos).pipe(
+  crearAlmacen(datos: Omit<Almacen, 'alm_id'>, soloEnfermeria = false): Observable<Almacen> {
+    const ruta = soloEnfermeria ? '/enfermeria/almacenes' : '/almacenes';
+    return this.http.post<{ data: Almacen }>(`${environment.apiUrl}${ruta}`, datos).pipe(
       map(({ data }) => data)
     );
   }

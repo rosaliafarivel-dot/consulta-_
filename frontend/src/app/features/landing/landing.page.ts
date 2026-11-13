@@ -60,8 +60,7 @@ export class LandingPage implements OnInit {
         {
           text: 'Salir',
           handler: () => {
-            this.authService.cerrarSesion();
-            this.router.navigateByUrl('/login', { replaceUrl: true });
+            this.authService.salirAlLogin();
           }
         }
       ]

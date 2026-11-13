@@ -6,6 +6,7 @@ const env = require('./config/env');
 const { errorHandler, notFoundHandler } = require('./middleware/error-handler');
 const { auditoria } = require('./middleware/auditoria');
 const { contextoSolicitud } = require('./middleware/contexto-solicitud');
+const { restringirEnfermeriaExclusiva } = require('./middleware/enfermeria-exclusiva');
 
 const authRoutes = require('./modules/auth/auth.routes');
 const modulosRoutes = require('./modules/modulos/modulos.routes');
@@ -99,6 +100,7 @@ app.get('/api/health', (req, res) => res.json({ data: { ok: true } }));
 
 app.use(contextoSolicitud);
 app.use(auditoria);
+app.use(restringirEnfermeriaExclusiva);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/modulos', modulosRoutes);

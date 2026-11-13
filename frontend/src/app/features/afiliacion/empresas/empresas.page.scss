@@ -183,13 +183,20 @@
   padding: 16px 0 32px;
 }
 
-.empresa-nueva {
+.empresa-editor {
   max-width: 72rem;
   margin-inline: auto;
   padding: clamp(12px, 2.5vw, 24px);
 
   .detalle-header { padding: 0 0 12px; }
   h1 { margin: 0; font-size: clamp(1.2rem, 2.5vw, 1.55rem); font-weight: 700; }
+}
+
+.empresa-titulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  p { margin: 4px 0 0; color: var(--text-secondary); font-size: .875rem; }
 }
 
 .empresa-volver { margin: 0 0 12px; }

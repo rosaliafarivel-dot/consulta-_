@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Almacen } from '../../../core/models/almacen.model';
 import { AlmacenService } from '../../../core/services/almacen.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
@@ -24,10 +25,14 @@ export class AlmacenMedicamentosEnfermeriaPage implements OnInit {
     { numero: '3', titulo: 'Contar existencias cada mes', detalle: 'Programa un conteo para comparar los medicamentos que hay con los registrados.', ruta: '/almacenes/inventario', accion: 'Inventario mensual', icono: 'calendar-outline' }
   ];
 
-  constructor(private almacenService: AlmacenService, private toastService: ToastService) {}
+  constructor(private almacenService: AlmacenService, private toastService: ToastService, private auth: AuthService) {}
+
+  get soloEnfermeria(): boolean {
+    return this.auth.obtenerRolActual()?.rls_codigo === 'enfermeria_exclusiva';
+  }
 
   ngOnInit(): void {
-    this.almacenService.listarTodos().subscribe({
+    this.almacenService.listarTodos(this.soloEnfermeria).subscribe({
       next: almacenes => {
         this.almacenesEnfermeria = almacenes.filter(a => a.alm_tipo === 'enfermeria' && a.alm_activo);
         this.codigoSugerido = this.siguienteCodigo(almacenes);
@@ -64,7 +69,7 @@ export class AlmacenMedicamentosEnfermeriaPage implements OnInit {
       alm_activo: true
     };
 
-    this.almacenService.crearAlmacen(datos).subscribe({
+    this.almacenService.crearAlmacen(datos, this.soloEnfermeria).subscribe({
       next: almacen => {
         this.almacenesEnfermeria = [...this.almacenesEnfermeria, almacen];
         this.mostrarFormulario = false;

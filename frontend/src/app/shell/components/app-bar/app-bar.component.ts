@@ -1,5 +1,4 @@
 import { Component } from '@angular/core';
-import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BreakpointService } from '../../../core/services/breakpoint.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -23,7 +22,6 @@ export class AppBarComponent {
     public bp: BreakpointService,
     public theme: ThemeService,
     private auth: AuthService,
-    private router: Router,
     private seguridad: SeguridadService,
     private fotos: UsuarioFotoService,
     private toast: ToastService
@@ -92,7 +90,6 @@ export class AppBarComponent {
   }
 
   cerrarSesion(): void {
-    this.auth.cerrarSesion();
-    this.router.navigateByUrl('/login');
+    this.auth.salirAlLogin();
   }
 }

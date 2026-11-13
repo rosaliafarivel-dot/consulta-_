@@ -317,6 +317,7 @@ export class EmpresasPage implements OnInit {
   }
 
   abrirNuevo(): void {
+    this.seleccionada = null;
     this.form = this.formVacio();
     this.vista = 'nuevo';
   }
@@ -345,7 +346,14 @@ export class EmpresasPage implements OnInit {
     }
     this.guardando = true;
     if (this.seleccionada) {
-      this.padron.actualizarEmpresa(this.seleccionada.mpr_id, this.form).subscribe({
+      const cambios = { ...this.form };
+      if (!this.seleccionada.mpr_fecha_emision_licencia && !cambios.mpr_fecha_emision_licencia) {
+        delete cambios.mpr_fecha_emision_licencia;
+      }
+      if (!this.seleccionada.mpr_representante_legal?.trim() && !cambios.mpr_representante_legal?.trim()) {
+        delete cambios.mpr_representante_legal;
+      }
+      this.padron.actualizarEmpresa(this.seleccionada.mpr_id, cambios).subscribe({
         next: () => this.finalizarGuardado('Empresa actualizada correctamente'),
         error: err => {
           this.guardando = false;

@@ -25,7 +25,12 @@ export class ModuloGuard implements CanActivateChild {
 
   canActivateChild(_ruta: ActivatedRouteSnapshot, estado: RouterStateSnapshot): Observable<boolean | UrlTree> {
     const url = normalizar(estado.url);
-    const rolId = this.auth.obtenerRolActual()?.rls_id;
+    const rol = this.auth.obtenerRolActual();
+    if (rol?.rls_codigo === 'enfermeria_exclusiva') {
+      return of(['/enfermeria', '/landing', '/perfil'].some(ruta => cubre(ruta, url))
+        ? true : this.router.parseUrl('/enfermeria'));
+    }
+    const rolId = rol?.rls_id;
     if (!rolId) return of(true);
 
     return combineLatest([this.modulos.obtenerModulos(), this.modulos.obtenerModulosPorRol(rolId)]).pipe(

@@ -2,8 +2,8 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const bitacora = require('./bitacora.service');
 
-async function listar() {
-  const registros = await prisma.almacen.findMany({ orderBy: { id: 'asc' } });
+async function listar(tipo) {
+  const registros = await prisma.almacen.findMany({ ...(tipo ? { where: { tipo } } : {}), orderBy: { id: 'asc' } });
   return registros.map(mapAlmacen);
 }
 
