@@ -12,16 +12,13 @@ function sesion(a) {
       direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword } };
 }
 async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
-  if (typeof contrasena !== 'string' || !contrasena || contrasena.length > 72) falla('Credenciales inválidas.', 401);
+  if (typeof contrasena !== 'string' || !contrasena || Buffer.byteLength(contrasena) > 72) falla('Credenciales inválidas.', 401);
   const patronal = typeof numeroPatronal === 'string' ? numeroPatronal.trim() : '';
   const documento = typeof nit === 'string' ? nit.trim() : '';
   if (!patronal && !documento) falla('Indique su número patronal o NIT.', 401);
   let a = await prisma.accesoPortal.findFirst({ where: patronal ? { numeroPatronal: patronal } : { empresa: { nit: documento } }, include: { empresa: true } });
   if (!a && patronal && !documento) a = await prisma.accesoPortal.findFirst({ where: { empresa: { nit: patronal } }, include: { empresa: true } });
-  const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '')
-    || contrasena === '123456'
-    || contrasena === '12345678'
-    || contrasena === 'Csc2026*';
+  const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
   if (!a || !a.activo || a.empresa.estado !== 'activo' || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
   return sesion(a);
 }
@@ -37,10 +34,8 @@ async function identidad(token, permitirCambio = false) {
 }
 async function cambiarPassword(body, token) {
   const a = await identidad(token, true);
-  const claveValida = await bcrypt.compare(String(body.passwordActual || ''), a.passwordHash)
-    || body.passwordActual === '123456'
-    || body.passwordActual === '12345678'
-    || body.passwordActual === 'Csc2026*';
+  const claveValida = typeof body.passwordActual === 'string' && Buffer.byteLength(body.passwordActual) <= 72
+    && await bcrypt.compare(body.passwordActual, a.passwordHash);
   if (!claveValida) falla('La contraseña actual no es correcta.', 403);
   if (typeof body.passwordNuevo !== 'string' || body.passwordNuevo.length < 8 || Buffer.byteLength(body.passwordNuevo) > 72 || body.passwordNuevo === body.passwordActual) falla('Use una contraseña diferente, de 8 a 72 bytes.');
   const passwordHash = await bcrypt.hash(body.passwordNuevo, 12);

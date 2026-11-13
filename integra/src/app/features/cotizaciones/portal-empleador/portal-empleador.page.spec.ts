@@ -96,6 +96,29 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(button.disabled).toBeTrue();
     expect(button.querySelector('ion-spinner')).not.toBeNull();
   });
+  it('no ofrece contraseñas universales ni envía un acceso con contraseña vacía', () => {
+    const alerta = spyOn(page, 'mostrarAlerta').and.resolveTo();
+    page.patronalInput = 'PATRONAL-QA'; page.passwordInput = '';
+    page.ingresarConCredenciales();
+    expect(alerta).toHaveBeenCalledWith('Contraseña requerida', jasmine.any(String));
+    expect(element.querySelector('.demo-selector-box')).toBeNull();
+    expect(page.cargandoLogin).toBeFalse();
+  });
+  it('no inventa una sesión ante un cambio de contraseña sin token confirmado', () => {
+    page.empresaActiva = { id: 1, emp_id: 1, razonSocial: 'QA', nit: 'QA', numeroPatronal: 'QA' };
+    page.pantalla = 'cambio-password'; page.passwordActual = 'AnteriorQA!'; page.passwordNuevo = page.passwordConfirmar = 'NuevaClaveQA!';
+    Object.assign(TestBed.inject(CotizacionesService), { cambiarPasswordPortal: () => of({ ok: true, mensaje: 'Éxito' }) });
+    spyOn(page, 'mostrarAlerta').and.resolveTo();
+    page.cambiarContrasenaPatronal();
+    expect(page.pantalla).toBe('cambio-password');
+    expect(sessionStorage.getItem('integra_portal_empleador')).toBeNull();
+    expect(page.cargandoCambioPassword).toBeFalse();
+  });
+  it('los parámetros institucionales de mora se muestran como solo lectura', fakeAsync(() => {
+    dashboard(); page.irAPaso(3); tick(400); fixture.detectChanges();
+    const inputs = element.querySelectorAll<HTMLInputElement>('input[aria-label="Tasa anual institucional"], input[aria-label="Salario cotizable calculado por el servidor"]');
+    expect(inputs.length).toBe(2); inputs.forEach(input => expect(input.readOnly).toBeTrue());
+  }));
 
   it('muestra el logo oficial de la CSC y R.A. en la pantalla de login', () => {
     const brand = element.querySelector('.login-brand');

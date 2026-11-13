@@ -6,7 +6,7 @@ const { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, dinero, situacion, re
 
 const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mime: true, sha256: true, creadoEn: true };
 const include = { documentos: { select: documentosSelect }, verificaciones: { orderBy: { fecha: 'desc' } },
-  decision: { include: { recibo: { select: { id: true, numero: true, fecha: true, total: true } } } } };
+  decision: { include: { recibo: { select: { id: true, numero: true, fecha: true, total: true, numeroComplementaria: true, datos: true } } } } };
 const json = valor => JSON.parse(JSON.stringify(valor));
 
 async function actor(usuario, escritura = false) {
@@ -185,23 +185,47 @@ async function decidir(id, body, usuario) {
   const motivo = String(body.motivo || '').trim();
   if ((body.tipo === 'RECHAZADA' && !motivo) || motivo.length > 3000) falla('El rechazo requiere una justificación de hasta 3000 caracteres.');
   const previa = await prisma.decisionGestion.findUnique({ where: { declaracionId: id } });
+  const mismoIntento = decision => decision && decision.claveOperacion === body.claveOperacion && decision.usuarioId === u.id && decision.tipo === body.tipo && decision.motivo === motivo;
   if (previa) {
-    if (previa.claveOperacion !== body.claveOperacion || previa.usuarioId !== u.id || previa.tipo !== body.tipo) falla('La declaración ya fue resuelta por otro intento. Actualice el expediente.', 409);
+    if (!mismoIntento(previa)) falla('La declaración ya fue resuelta por otro intento. Actualice el expediente.', 409);
   } else {
+    try {
     await transaccion(id, body.revision, usuario, async (tx, d, responsable) => {
       const faltantes = impedimentos(d);
       if (body.tipo === 'APROBADA' && faltantes.length) falla(`No se puede aprobar: ${faltantes.join('; ')}.`, 422);
       const decision = await tx.decisionGestion.create({ data: { declaracionId: id, claveOperacion: body.claveOperacion, tipo: body.tipo,
         usuarioId: responsable.id, funcionario: responsable.nombre, motivo, checklist: json(requisitos(d)) } });
       await tx.declaracionGestion.update({ where: { id }, data: { estado: body.tipo } });
+      if (d.planillaId) await tx.planillaSalarios.update({ where: { id: d.planillaId }, data: { estado: body.tipo } });
+      if (body.tipo === 'APROBADA') {
+        const recibo = await require('./recibos').emitir(tx, d, decision, responsable.nombre);
+        const [gestion, mes] = d.periodo.split('-').map(Number);
+        const saldo = new Prisma.Decimal(d.total).minus(d.pagoVerificado.monto);
+        const valores = { estadoAporte: saldo.isZero() ? 'VIGENTE' : diaBolivia() > d.fechaLimite ? 'EN_MORA' : 'PENDIENTE',
+          fechaPago: new Date(d.pagoVerificado.fechaPago), montoAdeudado: saldo,
+          observaciones: `Recibo ${recibo.numero}${recibo.numeroComplementaria ? ' | Saldo: ' + recibo.numeroComplementaria : ''}` };
+        await tx.matrizControlAportes.upsert({ where: { empresaId_periodoGestion_periodoMes: { empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes } },
+          create: { ...valores, empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes, planillaSalariosId: d.planillaId, fechaVencimiento: new Date(d.fechaLimite) },
+          update: valores });
+      }
       await evento(tx, id, responsable, body.tipo);
     });
+    } catch (error) {
+      // Un doble envío puede haber esperado el bloqueo y encontrar la decisión ya confirmada.
+      // Sólo se recupera el mismo contenido, usuario y clave; otros intentos siguen en conflicto.
+      if (error.status !== 409 || !mismoIntento(await prisma.decisionGestion.findUnique({ where: { declaracionId: id } }))) throw error;
+    }
   }
   return { ...await detalle(id, usuario), avisoRecibo: null };
 }
-async function recuperarRecibo(id, usuario) {
+async function recuperarRecibo(id, usuario, complementaria = false) {
   await actor(usuario);
-  falla('La emisión de constancias está pendiente del formato institucional definitivo.', 501);
+  const recibo = await prisma.reciboGestion.findFirst({ where: { decision: { declaracionId: id } } });
+  if (!recibo) falla('Este expediente no tiene un recibo emitido. Los registros históricos no se acreditan retroactivamente.', 404);
+  require('./recibos').verificarSello(recibo);
+  const contenido = complementaria ? recibo.complementaria : recibo.contenido;
+  if (!contenido) falla('No existe ese documento para esta declaración.', 404);
+  return { numero: complementaria ? recibo.numeroComplementaria : recibo.numero, contenido };
 }
 async function auditoria(id, pagina, usuario) {
   await actor(usuario);

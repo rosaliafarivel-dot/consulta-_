@@ -19,6 +19,13 @@ describe('Gestión de Planillas: revisión', () => {
     TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('informa el saldo complementario antes de confirmar un pago parcial', () => {
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
+    c.declaracion = { ...declaracion(), total: '330.00', impedimentos: [], pagoVerificado: { banco: 'QA', comprobante: 'QA', fechaPago: '2026-10-30', fechaPresencial: '2026-10-30', monto: '300.00' } };
+    c.pago = { ...c.declaracion.pagoVerificado! };
+    expect(c.saldoPorCompletar).toBe(30); expect(c.aprobarHabilitado).toBeTrue();
+    c.prepararDecision('APROBADA'); expect(c.confirmacion).toBe('APROBADA'); fixture.destroy();
+  });
   it('permite verificación presencial sin selector de archivos y no confirma un fallo de red', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
     const r = { tipo: 'COT01' as const, nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };

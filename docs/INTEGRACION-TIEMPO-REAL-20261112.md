@@ -1,5 +1,7 @@
 # Gestión de Planillas y Portal — implementación y validación
 
+> Actualización del 13/11/2026: ver [correcciones y pruebas de confiabilidad](CONFIABILIDAD-PORTAL-PLANILLAS-20261113.md). Ese informe sustituye las limitaciones anteriores sobre autenticación demo, rectificaciones, pagos parciales y emisión de recibos.
+
 Fecha: 12 de noviembre de 2026. Base: merge `51edcad`. Implementación en la rama `integracion/portal-y-planillas-20261111`. La publicación del código en GitHub es independiente del despliegue en un servidor; las verificaciones de este informe corresponden al entorno local.
 
 ## Funcionamiento implementado

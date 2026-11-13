@@ -50,7 +50,7 @@ function calcularHojaMora({ fechaPago, fechaObligacionFormal, aporteBase, salari
   if (esPeriodoEnMora) {
     aporteActualizadoMora = Number((aporteBaseMora * factorUfvMora).toFixed(4));
     actualizacionMora = Number((aporteActualizadoMora - aporteBaseMora).toFixed(2));
-    const tasaDiaria = (tasaInteresAnualMora || 0.0999) / 360;
+    const tasaDiaria = (tasaInteresAnualMora ?? 0.0999) / 360;
     interesMora = Number((aporteActualizadoMora * tasaDiaria * diasRetrasoMora).toFixed(2));
     multa10InteresMora = Number((interesMora * 0.10).toFixed(2));
     cotizacionUltimaActualizada = Number((cotizacionUltimaPlanilla * factorUfvMora).toFixed(2));

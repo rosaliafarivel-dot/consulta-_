@@ -8,6 +8,7 @@ const env = require('../../config/env');
 jest.mock('../../config/prisma-client', () => ({
   accesoPortal: { findUnique: jest.fn(), findFirst: jest.fn() },
   declaracionGestion: {
+    findUnique: jest.fn().mockResolvedValue(null),
     count: jest.fn().mockResolvedValue(0),
     create: jest.fn().mockResolvedValue({ id: 100, codigo: 'NTC-LP-26-000001', total: '330.00' }),
     findFirst: jest.fn().mockResolvedValue(null),
@@ -627,6 +628,9 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       prisma.matrizControlAportes.upsert.mockResolvedValue({});
       prisma.planillaSalarios.findUnique.mockResolvedValue(null);
       let mockGuardada = null;
+      let mockExpediente = null;
+      prisma.declaracionGestion.create.mockImplementation(async ({ data }) => (mockExpediente = { ...data, id: 'expediente-qa' }));
+      prisma.declaracionGestion.findUnique.mockImplementation(async ({ where }) => mockExpediente?.envioId === where.envioId ? mockExpediente : null);
       prisma.planillaSalarios.create.mockImplementation(async ({ data }) => {
         mockGuardada = {
           ...data,

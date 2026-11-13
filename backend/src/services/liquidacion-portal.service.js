@@ -21,9 +21,10 @@ async function previsualizar(payload, nomina) {
   const ufvPago = porFecha.get(fechaAnteriorPago) || null;
   const parametros = {
     fechaPago, fechaObligacionFormal, aporteBase: nomina.totales.totalConsolidadoAporte,
-    salarioCotizableUltimaPlanilla: parametroNumero(payload.salarioCotizableUltimaPlanilla, nomina.totales.totalGanadoGlobal || 3300, 'Salario cotizable'),
-    tasaInteresAnualMora: parametroNumero(payload.tasaInteresAnualMora, 0.0999, 'Tasa anual'),
-    gastosJudicialesMora: parametroNumero(payload.gastosJudicialesMora, 0, 'Gastos judiciales'),
+    // El navegador no fija parámetros financieros institucionales.
+    salarioCotizableUltimaPlanilla: nomina.totales.totalGanadoGlobal,
+    tasaInteresAnualMora: parametroNumero(process.env.TASA_INTERES_ANUAL_MORA, 0.0999, 'Tasa anual institucional'),
+    gastosJudicialesMora: 0,
   };
   const faltantes = fechaPago > fechaObligacionFormal
     ? [!ufvObligacion && fechaObligacionFormal, !ufvPago && fechaAnteriorPago].filter(Boolean) : [];
@@ -40,6 +41,7 @@ async function previsualizar(payload, nomina) {
     fechaHoy: hoy, fechaPago, fechaObligacionFormal, fechaAnteriorPago,
     ufvHoy: porFecha.get(hoy) || null, ufvObligacion, ufvPago,
     ultimaFechaDisponible: datos.ultimaFechaDisponible, faltantes, resultado, puntos,
+    parametrosInstitucionales: { tasaInteresAnualMora: parametros.tasaInteresAnualMora, salarioCotizableUltimaPlanilla: parametros.salarioCotizableUltimaPlanilla, gastosJudicialesMora: parametros.gastosJudicialesMora },
     mensaje: faltantes.length
       ? (datos.falloProveedor ? 'No se pudieron verificar todas las UFV oficiales. Reintente la consulta.' : 'UFV todavía no disponible. La liquidación definitiva requiere los valores oficiales de las fechas indicadas.')
       : '',

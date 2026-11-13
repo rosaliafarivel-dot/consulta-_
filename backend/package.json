@@ -12,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
-    "test": "jest"
+    "test": "jest",
+    "test:integration": "node scripts/probar-integracion.cjs"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

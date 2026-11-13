@@ -2459,6 +2459,10 @@ model ReciboGestion {
   fecha DateTime @default(now())
   total Decimal @db.Decimal(14, 2)
   contenido Bytes?
+  datos Json?
+  sello String?
+  complementaria Bytes?
+  numeroComplementaria String? @unique
   decision DecisionGestion @relation(fields: [decisionId], references: [id], onDelete: Restrict)
   @@map("gestion_recibos")
 }
