@@ -1,10 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import {
   FilaRechazadaLegado, MOTIVOS_LEGADO, MotivoRechazoLegado, ResumenPadronLegado,
 } from '../../../core/models/padron-legado.model';
 import { PadronLegadoService } from '../../../core/services/padron-legado.service';
-
-const POR_PAGINA = 25;
 
 /**
  * Cola de filas del padrón anterior que no entraron a `personas`.
@@ -18,8 +17,10 @@ const POR_PAGINA = 25;
   templateUrl: './padron-legado.page.html',
   styleUrls: ['./padron-legado.page.scss']
 })
-export class PadronLegadoPage implements OnInit {
+export class PadronLegadoPage implements OnInit, OnDestroy {
   readonly motivos = MOTIVOS_LEGADO;
+  readonly porPagina = 10;
+  private consultaFilas?: Subscription;
 
   resumen: ResumenPadronLegado | null = null;
   filas: FilaRechazadaLegado[] = [];
@@ -29,6 +30,7 @@ export class PadronLegadoPage implements OnInit {
   busqueda = '';
   cargando = false;
   error = false;
+  errorResumen = false;
 
   ngOnInit(): void {
     this.cargarResumen();
@@ -38,21 +40,23 @@ export class PadronLegadoPage implements OnInit {
   constructor(private legado: PadronLegadoService) {}
 
   get totalPaginas(): number {
-    return Math.max(1, Math.ceil(this.total / POR_PAGINA));
+    return Math.max(1, Math.ceil(this.total / this.porPagina));
   }
 
   get ayudaMotivo(): string | null {
-    return this.motivo ? this.motivos[this.motivo].ayuda : null;
+    return this.motivo ? this.motivos[this.motivo]?.ayuda ?? null : null;
   }
 
   cargarResumen(): void {
-    this.legado.resumen().subscribe({ next: r => (this.resumen = r), error: () => (this.error = true) });
+    this.errorResumen = false;
+    this.legado.resumen().subscribe({ next: r => (this.resumen = r), error: () => (this.errorResumen = true) });
   }
 
   cargar(): void {
+    this.consultaFilas?.unsubscribe();
     this.cargando = true;
     this.error = false;
-    this.legado.rechazadas({ motivo: this.motivo, q: this.busqueda.trim(), page: this.pagina, limit: POR_PAGINA }).subscribe({
+    this.consultaFilas = this.legado.rechazadas({ motivo: this.motivo, q: this.busqueda.trim(), page: this.pagina, limit: this.porPagina }).subscribe({
       next: p => { this.filas = p.items; this.total = p.total; this.cargando = false; },
       error: () => { this.cargando = false; this.error = true; }
     });
@@ -64,7 +68,8 @@ export class PadronLegadoPage implements OnInit {
     this.cargar();
   }
 
-  buscar(): void {
+  buscar(busqueda: string): void {
+    this.busqueda = busqueda;
     this.pagina = 1;
     this.cargar();
   }
@@ -79,7 +84,7 @@ export class PadronLegadoPage implements OnInit {
     return this.motivos[m]?.etiqueta ?? m;
   }
 
-  cantidadDe(m: MotivoRechazoLegado): number {
-    return this.resumen?.rechazadasPorMotivo.find(x => x.motivo === m)?.cantidad ?? 0;
+  ngOnDestroy(): void {
+    this.consultaFilas?.unsubscribe();
   }
 }

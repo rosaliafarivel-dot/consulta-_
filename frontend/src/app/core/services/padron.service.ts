@@ -29,6 +29,7 @@ export class PadronService {
     q?: string; rol?: 'TITULAR' | 'BENEFICIARIO'; estadoIdentidad?: string;
     /** Sólo quienes no cuentan como población validada (para saneamiento). */
     conObservaciones?: boolean;
+    paraBaja?: boolean;
     page?: number; limit?: number;
   } = {}): Observable<Pagina<Paciente>> {
     let params = new HttpParams();

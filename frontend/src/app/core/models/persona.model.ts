@@ -62,6 +62,7 @@ export interface Paciente {
   numeroContacto?: string | null;
 
   rol: RolAfiliado | null;
+  tiposBaja?: ('TITULAR' | 'BENEFICIARIO')[];
   parentesco?: Parentesco | null;
   titularPersonaId?: number | null;
   titularNombre?: string | null;

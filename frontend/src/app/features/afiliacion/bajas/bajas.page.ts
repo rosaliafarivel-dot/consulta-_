@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Subscription, switchMap, timer } from 'rxjs';
+import { AlertController } from '@ionic/angular';
 import {
   Baja, CatalogoBajas, CausalBaja, Paciente, VencimientoEdad, Vencimientos,
 } from '../../../core/models/persona.model';
@@ -20,13 +22,19 @@ type Vista = 'listado' | 'nueva' | 'detalle' | 'vencimientos';
   templateUrl: './bajas.page.html',
   styleUrls: ['./bajas.page.scss'],
 })
-export class BajasPage implements OnInit {
+export class BajasPage implements OnInit, OnDestroy {
   vista: Vista = 'listado';
   cargando = false;
   guardando = false;
 
   catalogo: CatalogoBajas | null = null;
   bajas: Baja[] = [];
+  cargandoListado = false;
+  readonly bajasPorPagina = 10;
+  paginaBajas = 1;
+  errorListado = false;
+  private consultaListado?: Subscription;
+  @ViewChild('tablaBajas') private tablaBajas?: ElementRef<HTMLDivElement>;
   seleccionada: Baja | null = null;
   vencimientos: Vencimientos = { vencidos: [], porVencer: [] };
 
@@ -38,6 +46,9 @@ export class BajasPage implements OnInit {
   persona: Paciente | null = null;
   resultados: Paciente[] = [];
   buscando = false;
+  errorBusquedaPersona = false;
+  busquedaPersonaRealizada = false;
+  private consultaPersona?: Subscription;
   terminoPersona = '';
 
   causal = '';
@@ -49,7 +60,7 @@ export class BajasPage implements OnInit {
   /** Tipos de documento marcados como presentados, con su número si lo tiene. */
   presentados: Record<string, { marcado: boolean; numero: string }> = {};
 
-  constructor(private padron: PadronService, private toast: ToastService) {}
+  constructor(private padron: PadronService, private toast: ToastService, private alertas: AlertController) {}
 
   ngOnInit(): void {
     this.padron.catalogoBajas().subscribe({
@@ -59,6 +70,11 @@ export class BajasPage implements OnInit {
     this.cargar();
   }
 
+  ngOnDestroy(): void {
+    this.consultaListado?.unsubscribe();
+    this.consultaPersona?.unsubscribe();
+  }
+
   hoy(): string {
     return new Date().toISOString().slice(0, 10);
   }
@@ -66,18 +82,35 @@ export class BajasPage implements OnInit {
   // ── Listado ─────────────────────────────────────────────────────────
 
   cargar(): void {
-    this.cargando = true;
-    this.padron.listarBajas({
+    this.consultaListado?.unsubscribe();
+    this.cargandoListado = true;
+    this.errorListado = false;
+    this.consultaListado = this.padron.listarBajas({
       estado: this.filtroEstado, tipo: this.filtroTipo, q: this.termino,
     }).subscribe({
-      next: lista => { this.bajas = lista; this.cargando = false; },
-      error: () => { this.cargando = false; this.toast.error('No se pudieron cargar las bajas'); },
+      next: lista => {
+        this.bajas = lista;
+        this.paginaBajas = Math.min(this.paginaBajas, Math.max(1, Math.ceil(lista.length / this.bajasPorPagina)));
+        this.cargandoListado = false;
+      },
+      error: () => { this.cargandoListado = false; this.errorListado = true; },
     });
   }
 
-  filtrar(evento: Event): void {
-    this.termino = (evento.target as HTMLIonSearchbarElement).value ?? '';
+  filtrar(termino = this.termino): void {
+    this.termino = termino;
+    this.cambiarPaginaBajas(1);
     this.cargar();
+  }
+
+  get bajasEnPagina(): Baja[] {
+    const inicio = (this.paginaBajas - 1) * this.bajasPorPagina;
+    return this.bajas.slice(inicio, inicio + this.bajasPorPagina);
+  }
+
+  cambiarPaginaBajas(pagina: number): void {
+    this.paginaBajas = pagina;
+    if (this.tablaBajas) this.tablaBajas.nativeElement.scrollTop = 0;
   }
 
   verDetalle(b: Baja): void {
@@ -85,7 +118,12 @@ export class BajasPage implements OnInit {
     this.vista = 'detalle';
   }
 
+  documentoRegistrado(baja: Baja, tipo: string): boolean {
+    return baja.documentos.some(documento => documento.dcr_tipo_documento === tipo);
+  }
+
   volver(): void {
+    this.consultaPersona?.unsubscribe();
     this.vista = 'listado';
     this.seleccionada = null;
   }
@@ -107,6 +145,7 @@ export class BajasPage implements OnInit {
     this.persona = {
       id: v.beneficiarioPersonaId, nombreCompleto: v.beneficiario,
       numeroDocumento: v.numeroDocumento,
+      tiposBaja: ['BENEFICIARIO'],
     } as Paciente;
     this.causal = 'LIMITE_EDAD';
     this.fechaHechoGenerador = v.fechaLimite;
@@ -114,17 +153,24 @@ export class BajasPage implements OnInit {
     this.alCambiarCausal();
   }
 
-  prorrogar(v: VencimientoEdad): void {
-    const hasta = prompt(
-      `Certificado de estudios de ${v.beneficiario}.\n`
-      + `¿Hasta qué fecha se extiende el beneficio? (AAAA-MM-DD)`,
-      this.hoy(),
-    );
-    if (!hasta) return;
-    this.padron.prorrogarPorEstudios(v.rlf_id, hasta).subscribe({
-      next: () => { this.toast.exito('Prórroga registrada'); this.verVencimientos(); },
-      error: err => this.toast.error(this.mensaje(err)),
+  async prorrogar(v: VencimientoEdad): Promise<void> {
+    const alerta = await this.alertas.create({
+      header: 'Prorrogar por estudios',
+      message: 'Indica hasta qué fecha se extiende el beneficio.',
+      inputs: [{ name: 'hasta', type: 'date', value: this.hoy(), attributes: { 'aria-label': 'Fecha de prórroga' } }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Guardar', handler: ({ hasta }: { hasta: string }) => {
+          if (!hasta) { this.toast.advertencia('Indica la fecha de prórroga'); return false; }
+          this.padron.prorrogarPorEstudios(v.rlf_id, hasta).subscribe({
+            next: () => { this.toast.exito('Prórroga registrada'); this.verVencimientos(); },
+            error: err => this.toast.error(this.mensaje(err)),
+          });
+          return true;
+        } },
+      ],
     });
+    await alerta.present();
   }
 
   // ── Alta ────────────────────────────────────────────────────────────
@@ -132,8 +178,7 @@ export class BajasPage implements OnInit {
   nuevaBaja(): void {
     this.vista = 'nueva';
     this.persona = null;
-    this.resultados = [];
-    this.terminoPersona = '';
+    this.reiniciarBusquedaPersona();
     this.causal = '';
     this.causalDetalle = '';
     this.fechaHechoGenerador = this.hoy();
@@ -143,25 +188,58 @@ export class BajasPage implements OnInit {
     this.presentados = {};
   }
 
-  buscarPersona(evento: Event): void {
-    const t = (evento.target as HTMLIonSearchbarElement).value ?? '';
-    this.terminoPersona = t;
-    if (t.trim().length < 3) { this.resultados = []; return; }
+  abrirBusquedaPersona(): void {
+    if (!this.buscando && !this.busquedaPersonaRealizada) this.buscarPersona(this.terminoPersona);
+  }
+
+  buscarPersona(termino: string): void {
+    this.consultaPersona?.unsubscribe();
+    this.terminoPersona = termino;
+    this.resultados = [];
+    this.errorBusquedaPersona = false;
+    this.busquedaPersonaRealizada = false;
     this.buscando = true;
-    this.padron.buscar(t).subscribe({
-      next: r => { this.resultados = r; this.buscando = false; },
-      error: () => { this.buscando = false; },
+    this.consultaPersona = timer(250).pipe(
+      switchMap(() => this.padron.buscarPacientes({ q: termino.trim() || undefined, paraBaja: true, limit: 5 }))
+    ).subscribe({
+      next: pagina => {
+        this.resultados = pagina.items.slice(0, 5);
+        this.busquedaPersonaRealizada = true;
+        this.buscando = false;
+      },
+      error: () => { this.buscando = false; this.errorBusquedaPersona = true; },
     });
   }
 
   elegirPersona(p: Paciente): void {
     this.persona = p;
+    if (!this.causalElegida) {
+      this.causal = '';
+      this.alCambiarCausal();
+    }
+    this.reiniciarBusquedaPersona();
+  }
+
+  cambiarPersona(): void {
+    this.persona = null;
+    this.buscarPersona('');
+  }
+
+  private reiniciarBusquedaPersona(): void {
+    this.consultaPersona?.unsubscribe();
     this.resultados = [];
     this.terminoPersona = '';
+    this.buscando = false;
+    this.errorBusquedaPersona = false;
+    this.busquedaPersonaRealizada = false;
   }
 
   get causalElegida(): CausalBaja | null {
-    return this.catalogo?.causales.find(c => c.valor === this.causal) ?? null;
+    return this.causalesDisponibles.find(c => c.valor === this.causal) ?? null;
+  }
+
+  get causalesDisponibles(): CausalBaja[] {
+    return (this.catalogo?.causales ?? []).filter(c => this.persona?.tiposBaja?.includes(c.tipo));
   }
 
   /** Cambiar de causal cambia los documentos que se piden: se reinicia la lista. */
@@ -203,12 +281,13 @@ export class BajasPage implements OnInit {
   }
 
   get formValido(): boolean {
-    return !!this.persona && !!this.causal && !!this.fechaHechoGenerador
+    return !!this.persona && !!this.causalElegida && !!this.fechaHechoGenerador
       && !this.faltantes.length
       && (!this.causalElegida?.exigeDetalle || !!this.causalDetalle.trim());
   }
 
   registrar(): void {
+    if (this.guardando) return;
     if (!this.formValido) {
       this.toast.advertencia('Faltan datos o documentos obligatorios');
       return;
@@ -239,16 +318,37 @@ export class BajasPage implements OnInit {
     });
   }
 
-  anular(b: Baja): void {
-    const motivo = prompt('¿Por qué se anula esta baja? Se reabre la afiliación y, si arrastró beneficiarios, también sus vínculos.');
-    if (!motivo?.trim()) return;
+  async anular(b: Baja): Promise<void> {
+    if (this.guardando) return;
+    const alerta = await this.alertas.create({
+      header: 'Anular baja',
+      message: b.baj_tipo === 'TITULAR'
+        ? 'Se reabrirá la afiliación y los vínculos de los beneficiarios dados de baja con ella.'
+        : 'Se reabrirá el vínculo del beneficiario.',
+      inputs: [{ name: 'motivo', type: 'textarea', placeholder: 'Motivo de la anulación', attributes: { 'aria-label': 'Motivo de la anulación' } }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Anular baja', role: 'destructive', handler: (datos: { motivo?: string }) => {
+          const motivo = datos.motivo?.trim();
+          if (!motivo) { this.toast.advertencia('Escribe el motivo de la anulación'); return false; }
+          this.confirmarAnulacion(b, motivo);
+          return true;
+        } },
+      ],
+    });
+    await alerta.present();
+  }
+
+  private confirmarAnulacion(b: Baja, motivo: string): void {
+    this.guardando = true;
     this.padron.anularBaja(b.baj_id, motivo).subscribe({
       next: actualizada => {
+        this.guardando = false;
         this.toast.exito('Baja anulada');
         this.seleccionada = actualizada;
         this.cargar();
       },
-      error: err => this.toast.error(this.mensaje(err)),
+      error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
     });
   }
 

@@ -78,10 +78,10 @@ describe('padron-legado.service', () => {
       });
     });
 
-    it('filtra por motivo', async () => {
-      await service.listarRechazadas({ motivo: 'FECHA_INVALIDA' });
+    it.each(['FECHA_INVALIDA', 'DATOS_INCOMPLETOS'])('filtra por motivo %s', async (motivo) => {
+      await service.listarRechazadas({ motivo });
       const { where } = prisma.padronLegado.findMany.mock.calls[0][0];
-      expect(where.AND).toContainEqual({ motivoRechazo: 'FECHA_INVALIDA' });
+      expect(where.AND).toContainEqual({ motivoRechazo: motivo });
     });
 
     it('un término numérico también busca por id del legado', async () => {

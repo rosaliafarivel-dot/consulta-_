@@ -34,7 +34,27 @@ describe('personas.service.listar — búsqueda por matrícula', () => {
 
   it('conserva la búsqueda por documento y por nombre', async () => {
     const or = await alternativas('rada');
-    expect(or).toContainEqual({ numeroDocumento: { startsWith: 'rada' } });
+    expect(or).toContainEqual({ numeroDocumento: { contains: 'rada', mode: 'insensitive' } });
     expect(or).toContainEqual({ primerApellido: { contains: 'rada', mode: 'insensitive' } });
+  });
+
+  it('filtra vínculos abiertos antes de limitar resultados y devuelve los tipos de baja posibles', async () => {
+    prisma.persona.findMany.mockResolvedValue([
+      { id: 1, nombres: 'ANA', primerApellido: 'PÉREZ', fechaNacimiento: new Date('1990-01-01'),
+        _count: { afiliaciones: 1, relacionComoBeneficiario: 0 } },
+      { id: 2, nombres: 'LUIS', primerApellido: 'PÉREZ', fechaNacimiento: new Date('2012-01-01'),
+        _count: { afiliaciones: 0, relacionComoBeneficiario: 1 } },
+    ]);
+
+    const resultado = await service.listar({ q: 'Pérez', paraBaja: 'true', limit: 5 });
+    const consulta = prisma.persona.findMany.mock.calls[0][0];
+    expect(consulta.where.AND).toHaveLength(2);
+    expect(consulta.where.AND[1]).toEqual({ OR: [
+      { afiliaciones: { some: { fechaFin: null } } },
+      { relacionComoBeneficiario: { some: { fechaFin: null } } },
+    ] });
+    expect(prisma.persona.count).toHaveBeenCalledWith({ where: consulta.where });
+    expect(consulta.take).toBe(5);
+    expect(resultado.items.map(p => p.tiposBaja)).toEqual([['TITULAR'], ['BENEFICIARIO']]);
   });
 });

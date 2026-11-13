@@ -183,6 +183,64 @@
   padding: 16px 0 32px;
 }
 
+.empresa-nueva {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(12px, 2.5vw, 24px);
+
+  .detalle-header { padding: 0 0 12px; }
+  h1 { margin: 0; font-size: clamp(1.2rem, 2.5vw, 1.55rem); font-weight: 700; }
+}
+
+.empresa-volver { margin: 0 0 12px; }
+
+.empresa-formulario { display: grid; gap: 12px; }
+
+.empresa-panel {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 14px;
+
+  h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+}
+
+.empresa-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 10px 14px;
+
+  > * { min-width: 0; }
+
+  ion-input, ion-select {
+    min-width: 0;
+    min-height: 40px;
+    --padding-start: 10px;
+    --padding-end: 10px;
+    --background: var(--surface-sunken);
+    border: 1px solid var(--glass-border-soft);
+    border-radius: 8px;
+  }
+
+  ion-select::part(text) { white-space: normal; }
+}
+
+.empresa-opcionales {
+  margin-top: 12px;
+  border-top: 1px solid var(--glass-border-soft);
+
+  summary { padding-block: 10px 2px; color: var(--ion-color-primary); cursor: pointer; font-size: .875rem; }
+  &[open] .empresa-campos { margin-top: 10px; }
+}
+
+.empresa-formulario-acciones {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 // ── Planillas de cotización ───────────────────────────────────────
 // Una tarjeta por planilla; adentro, la tabla del detalle por tipo
 // de asegurado, que en pantalla angosta se desplaza en horizontal.

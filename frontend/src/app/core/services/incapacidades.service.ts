@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
-export interface Incapacidad { id: number; numeroCertificado: string; estado: string; fechaInicio: string; fechaFin: string; cantidadDias: number; asegurado?: { nombreCompleto: string; documento?: string | null }; empresa?: { razonSocial: string } | null; contingencia?: { nombre: string } | null; accionesPosibles: string[]; }
+export interface Incapacidad { id: number; numeroCertificado: string; estado: string; fechaInicio: string; fechaFin: string; cantidadDias: number; asegurado?: { nombreCompleto: string; documento?: string | null; matricula?: string | null } | null; empresa?: { razonSocial: string } | null; contingencia?: { nombre: string } | null; accionesPosibles: string[]; }
 export interface CatalogoIncapacidad { contingencias: Array<{ id: number; codigo: string; nombre: string }>; medicos: Array<{ id: number; nombre: string; apellidoPaterno: string; apellidoMaterno: string }>; empresas: Array<{ id: number; razonSocial: string }>; }
 
 @Injectable({ providedIn: 'root' })

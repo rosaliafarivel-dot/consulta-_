@@ -209,7 +209,7 @@ async function obtenerPaciente(id) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -240,6 +240,14 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, lim
   }
   if (rol === 'TITULAR') condiciones.push({ afiliaciones: { some: { fechaFin: null } } });
   if (rol === 'BENEFICIARIO') condiciones.push({ relacionComoBeneficiario: { some: { fechaFin: null } } });
+  const buscarParaBaja = paraBaja === 'true' || paraBaja === true;
+  const abierto = { fechaFin: null };
+  if (buscarParaBaja) {
+    condiciones.push({ OR: [
+      { afiliaciones: { some: abierto } },
+      { relacionComoBeneficiario: { some: abierto } },
+    ] });
+  }
 
   // "Con observaciones" = todo lo que impide contar a la persona como población
   // validada: identidad no validada, o ninguna cobertura vigente.
@@ -263,14 +271,28 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, lim
     prisma.persona.count({ where }),
     prisma.persona.findMany({
       where,
-      include: INCLUDE_PACIENTE,
+      include: buscarParaBaja ? {
+        ...INCLUDE_PACIENTE,
+        _count: { select: {
+          afiliaciones: { where: abierto },
+          relacionComoBeneficiario: { where: abierto },
+        } },
+      } : INCLUDE_PACIENTE,
       orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }],
       skip: saltar,
       take: tomar,
     }),
   ]);
 
-  return { total, page: Number(page) || 1, limit: tomar, items: filas.map(mapPaciente) };
+  const items = filas.map(fila => {
+    const paciente = mapPaciente(fila);
+    if (!buscarParaBaja) return paciente;
+    const tiposBaja = [];
+    if (fila._count.afiliaciones) tiposBaja.push('TITULAR');
+    if (fila._count.relacionComoBeneficiario) tiposBaja.push('BENEFICIARIO');
+    return { ...paciente, tiposBaja };
+  });
+  return { total, page: Number(page) || 1, limit: tomar, items };
 }
 
 const sinDerechos = (motivo) => ({

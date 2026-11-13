@@ -3,6 +3,7 @@ export type MotivoRechazoLegado =
   | 'FECHA_INVALIDA'
   | 'SEXO_INVALIDO'
   | 'NOMBRE_INCOMPLETO'
+  | 'DATOS_INCOMPLETOS'
   | 'EXPEDICION_FALTANTE'
   | 'DOCUMENTO_ILEGIBLE'
   | 'DOCUMENTO_DUPLICADO';
@@ -69,5 +70,9 @@ export const MOTIVOS_LEGADO: Record<MotivoRechazoLegado, { etiqueta: string; ayu
   NOMBRE_INCOMPLETO: {
     etiqueta: 'Nombre incompleto',
     ayuda: 'Falta el nombre o el apellido.',
+  },
+  DATOS_INCOMPLETOS: {
+    etiqueta: 'Datos incompletos',
+    ayuda: 'Consulta el detalle de la fila para identificar el dato que falta en el padrón de origen.',
   },
 };

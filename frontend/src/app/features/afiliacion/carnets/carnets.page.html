@@ -15,26 +15,36 @@
       <ion-item>
         <ion-label position="stacked">CI, matrícula o nombre</ion-label>
         <ion-input
-          [(ngModel)]="termino"
+          [value]="termino"
           placeholder="Ej. 7123456, 1980-0510-ABC o Quispe"
           type="text"
-          (keyup.enter)="buscar()">
+          (ionFocus)="abrirSugerencias()"
+          (ionInput)="buscar($event.detail.value ?? '')">
         </ion-input>
       </ion-item>
 
-      <div *ngIf="termino.trim().length > 0 && !terminoValido" class="hint-busqueda">
-        <ion-icon name="information-circle-outline"></ion-icon>
-        Ingrese al menos 3 caracteres para buscar
+      <p *ngIf="buscando" class="hint-busqueda" role="status">
+        <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
+        Consultando el padrón…
+      </p>
+
+      <div class="lista-resultados" *ngIf="estadoBusqueda === 'elegir'" role="group" aria-label="Asegurados encontrados">
+        <ion-item *ngFor="let c of coincidencias" button detail (click)="seleccionar(c)">
+          <ion-label class="ion-text-wrap">
+            <h3>{{ c.nombreCompleto }}</h3>
+            <p>
+              {{ c.numeroDocumento || 'Sin documento' }} {{ c.lugarExpedicion }}
+              <span *ngIf="c.matricula"> · Mat. {{ c.matricula }}</span>
+              <span *ngIf="c.rol"> · {{ c.rol | titlecase }}</span>
+            </p>
+          </ion-label>
+        </ion-item>
       </div>
 
-      <div class="botones-accion" style="margin-top:16px">
-        <ion-button expand="block" color="primary" (click)="buscar()" [disabled]="!terminoValido || buscando">
-          <ion-icon name="search-outline" slot="start" *ngIf="!buscando"></ion-icon>
-          <ion-spinner name="crescent" slot="start" *ngIf="buscando"></ion-spinner>
-          {{ buscando ? 'Buscando...' : 'Buscar' }}
-        </ion-button>
-        <ion-button expand="block" fill="outline" color="medium" (click)="limpiar()" *ngIf="estadoBusqueda !== 'idle' || errorBusqueda">
-          Limpiar
+      <div class="botones-accion" *ngIf="errorBusqueda || estadoBusqueda === 'encontrado'">
+        <ion-button *ngIf="errorBusqueda" fill="outline" (click)="buscar(termino)">Reintentar búsqueda</ion-button>
+        <ion-button *ngIf="estadoBusqueda === 'encontrado'" fill="outline" color="medium" (click)="buscar('')">
+          Buscar otro asegurado
         </ion-button>
       </div>
     </div>
@@ -48,34 +58,8 @@
     <!-- No encontrado -->
     <div class="sin-resultados" *ngIf="estadoBusqueda === 'no_encontrado'">
       <ion-icon name="person-remove-outline"></ion-icon>
-      <p>No se encontró a nadie con <strong>{{ termino }}</strong></p>
-    </div>
-
-    <!-- Varias coincidencias -->
-    <div class="lista-resultados" *ngIf="estadoBusqueda === 'elegir'">
-      <div class="seccion-titulo">Coincidencias ({{ coincidencias.length }})</div>
-      <ion-card class="registro-card" *ngFor="let c of coincidencias">
-        <ion-card-content>
-          <div class="registro-info">
-            <div class="avatar-iniciales" [class.avatar-beneficiario]="c.rol === 'BENEFICIARIO'">
-              {{ c.nombres[0] }}{{ c.primerApellido[0] }}
-            </div>
-            <div class="datos-persona">
-              <h3>{{ c.nombreCompleto }}</h3>
-              <p>
-                CI: {{ c.numeroDocumento || 'sin documento' }} {{ c.lugarExpedicion }}
-                <span *ngIf="c.matricula"> · Mat. {{ c.matricula }}</span>
-              </p>
-              <p>
-                <ion-badge [color]="c.rol === 'BENEFICIARIO' ? 'tertiary' : 'primary'">{{ c.rol || 'SIN ROL' }}</ion-badge>
-              </p>
-            </div>
-          </div>
-          <ion-button expand="block" fill="outline" (click)="seleccionar(c)" [disabled]="buscando">
-            Elegir
-          </ion-button>
-        </ion-card-content>
-      </ion-card>
+      <p *ngIf="termino.trim(); else sinAsegurados">No se encontró a nadie con <strong>{{ termino }}</strong></p>
+      <ng-template #sinAsegurados><p>No hay asegurados para mostrar.</p></ng-template>
     </div>
 
     <!-- Resultados -->

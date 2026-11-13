@@ -1,8 +1,8 @@
 import { Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { AlertController } from '@ionic/angular';
-import { combineLatest, firstValueFrom, forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { combineLatest, firstValueFrom, forkJoin, of, Subscription, timer } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { Afiliacion, Paciente, PacienteBeneficiario } from '../../../core/models/persona.model';
 import { PadronService } from '../../../core/services/padron.service';
 import { PadronLegadoService } from '../../../core/services/padron-legado.service';
@@ -17,7 +17,7 @@ import {
 } from './carnet.util';
 import { blobADataUrl, recortarFoto, validarArchivoFoto } from './foto.util';
 
-const MINIMO_BUSQUEDA = 3;
+const LIMITE_COINCIDENCIAS = 5;
 /** Roles que pueden cambiar fotos: los mismos que el servidor deja escribir en el padrón. */
 const ROLES_QUE_EDITAN = ['admin', 'recepcionista'];
 
@@ -41,6 +41,7 @@ export class CarnetsPage implements OnDestroy {
   buscando = false;
   estadoBusqueda: 'idle' | 'encontrado' | 'no_encontrado' | 'elegir' = 'idle';
   errorBusqueda = false;
+  private consulta?: Subscription;
 
   coincidencias: Paciente[] = [];
   /** Titular de la selección; si se eligió un beneficiario, es el titular de éste. */
@@ -81,11 +82,8 @@ export class CarnetsPage implements OnDestroy {
   ) {}
 
   ngOnDestroy(): void {
+    this.consulta?.unsubscribe();
     this.liberarPdf();
-  }
-
-  get terminoValido(): boolean {
-    return this.termino.trim().length >= MINIMO_BUSQUEDA;
   }
 
   get puedeEditarFoto(): boolean {
@@ -107,23 +105,22 @@ export class CarnetsPage implements OnDestroy {
 
   // ── Búsqueda ───────────────────────────────────────────────────────
 
-  buscar(): void {
-    if (!this.terminoValido) return;
-    this.buscando = true;
-    this.errorBusqueda = false;
-    this.estadoBusqueda = 'idle';
-    this.asegurado = null;
-    this.elegidoBeneficiario = null;
-    this.beneficiarios = [];
-    this.coincidencias = [];
+  abrirSugerencias(): void {
+    if (!this.buscando && this.estadoBusqueda === 'idle' && !this.errorBusqueda) this.buscar(this.termino);
+  }
 
-    this.padron.buscarPacientes({ q: this.termino.trim(), limit: 10 }).subscribe({
+  buscar(termino: string): void {
+    this.limpiar();
+    this.termino = termino;
+    this.buscando = true;
+
+    this.consulta = timer(250).pipe(
+      switchMap(() => this.padron.buscarPacientes({ q: termino.trim() || undefined, limit: LIMITE_COINCIDENCIAS }))
+    ).subscribe({
       next: pagina => {
         this.buscando = false;
-        this.coincidencias = pagina.items;
-        if (pagina.items.length === 0) { this.estadoBusqueda = 'no_encontrado'; return; }
-        if (pagina.items.length === 1) { this.seleccionar(pagina.items[0]); return; }
-        this.estadoBusqueda = 'elegir';
+        this.coincidencias = pagina.items.slice(0, LIMITE_COINCIDENCIAS);
+        this.estadoBusqueda = this.coincidencias.length ? 'elegir' : 'no_encontrado';
       },
       error: () => { this.buscando = false; this.errorBusqueda = true; }
     });
@@ -131,12 +128,15 @@ export class CarnetsPage implements OnDestroy {
 
   /** Carga lo que el carnet necesita: beneficiarios y afiliación del titular. */
   seleccionar(persona: Paciente): void {
+    this.consulta?.unsubscribe();
+    this.coincidencias = [];
+    this.estadoBusqueda = 'idle';
     this.buscando = true;
     const esBeneficiario = persona.rol === 'BENEFICIARIO' && !!persona.titularPersonaId;
     const titular$ = esBeneficiario ? this.padron.obtenerPaciente(persona.titularPersonaId as number) : of(persona);
     const titularId = esBeneficiario ? (persona.titularPersonaId as number) : persona.id;
 
-    combineLatest([
+    this.consulta = combineLatest([
       titular$,
       this.padron.beneficiariosDe(titularId),
       this.padron.historialAfiliaciones(titularId)
@@ -154,6 +154,8 @@ export class CarnetsPage implements OnDestroy {
   }
 
   limpiar(): void {
+    this.consulta?.unsubscribe();
+    this.buscando = false;
     this.termino = '';
     this.asegurado = null;
     this.elegidoBeneficiario = null;
