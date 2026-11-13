@@ -43,6 +43,19 @@
       "mpr_estado": "activo",
       "mpr_fecha_afiliacion": "2021-04-05",
       "mpr_tipo_empleador": "PRIVADO"
+    },
+    {
+      "mpr_id": 5,
+      "mpr_razon_social": "S Y C",
+      "mpr_nit": "100010000",
+      "mpr_direccion": "CALLE ALTO",
+      "mpr_telefono": "67349447",
+      "mpr_sector": "SERVICIOS",
+      "mpr_estado": "activo",
+      "mpr_fecha_afiliacion": "2026-08-01",
+      "mpr_tipo_empleador": "PRIVADO",
+      "mpr_numero_patronal": "730-01-0005",
+      "mpr_representante_legal": "MARIO CUNO MAMANI"
     }
   ]
 }
