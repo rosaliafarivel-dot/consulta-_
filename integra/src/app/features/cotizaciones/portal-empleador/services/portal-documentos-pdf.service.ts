@@ -88,6 +88,8 @@ export interface DatosDocumentosPortalPdf {
     fechaAnteriorPago: string;
     diasRetraso: number;
     tasaInteresAnual: number;
+    salarioCotizableUltimaPlanilla?: number;
+    cotizacionUltimaPlanilla?: number;
     ufvFechaObligacion: number | null;
     ufvFechaAnteriorPago: number | null;
     factorUfv: number;
@@ -325,142 +327,421 @@ export class PortalDocumentosPdfService {
   }
 
   async construirLiquidacionMoraDoc(datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const logo = await this.obtenerLogoCscra();
-    const margenX = 14;
+    const anchoPagina = doc.internal.pageSize.getWidth(); // 297 mm
+    const margenX = 9.5;
 
-    let y = this.dibujarEncabezadoInstitucional(doc, {
-      titulo: 'CAJA DE SALUD DE CAMINOS Y R.A.',
-      subtitulo: `DEPARTAMENTO DE CONTROL DE EMPRESAS — ${datos.mora.regionalMora}`,
-      nota: 'LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO (D.S. 25714 / LEY 2434)',
-      etiquetaDerecha: 'D.S. 25714',
-      codigoCut: datos.codigoTramiteCut,
-      estadoExtra: datos.mora.esPeriodoEnMora ? `EN MORA (${datos.mora.diasRetraso} DÍAS)` : 'EN TÉRMINO LEGAL',
-      logo,
-    });
+    // 1. Encabezado institucional superior
+    let y = 8;
+    if (logo) {
+      try {
+        doc.addImage(logo, 'PNG', margenX, y, 15, 15);
+      } catch {}
+    }
 
-    y = this.dibujarGrillaMetadatos(doc, margenX, y, [
-      [
-        { etiqueta: 'NOMBRE O RAZÓN SOCIAL', valor: datos.empresa.razonSocial, ancho: 94 },
-        { etiqueta: 'N.º PATRONAL', valor: datos.empresa.numeroPatronal, ancho: 44 },
-        { etiqueta: 'NIT', valor: datos.empresa.nit, ancho: 44 },
-      ],
-      [
-        { etiqueta: 'PERÍODO COTIZADO', valor: `${datos.nombreMes.toUpperCase()} / ${datos.gestion}`, ancho: 62 },
-        { etiqueta: 'FECHA OBLIGACIÓN FORMAL', valor: this.formatearFechaCorta(datos.mora.fechaObligacionFormal), ancho: 60 },
-        { etiqueta: 'FECHA EFECTIVA PAGO', valor: this.formatearFechaCorta(datos.mora.fechaPago), ancho: 60 },
-      ],
-      [
-        { etiqueta: 'DÍA ANTERIOR AL PAGO', valor: this.formatearFechaCorta(datos.mora.fechaAnteriorPago), ancho: 62 },
-        { etiqueta: 'DÍAS RETRASO', valor: `${datos.mora.diasRetraso} días`, ancho: 60 },
-        { etiqueta: 'TASA INTERÉS BANCARIA', valor: `${(datos.mora.tasaInteresAnual * 100).toFixed(2)}% anual`, ancho: 60 },
-      ],
-      [
-        { etiqueta: 'UFV FECHA OBLIGACIÓN', valor: this.formatearNumero(datos.mora.ufvFechaObligacion, 5), ancho: 62 },
-        { etiqueta: 'UFV DÍA ANTERIOR PAGO', valor: this.formatearNumero(datos.mora.ufvFechaAnteriorPago, 5), ancho: 60 },
-        { etiqueta: 'FACTOR UFV', valor: this.formatearNumero(datos.mora.factorUfv, 8), ancho: 60 },
-      ],
-    ]);
+    const inicioTextoX = logo ? margenX + 18 : margenX;
+    doc.setTextColor(11, 46, 89);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text('CAJA DE SALUD DE CAMINOS Y R.A.', inicioTextoX, y + 4);
 
-    y += 4;
-    const columnas: ColumnaTablaPdf[] = [
-      { titulo: 'CÓD.', ancho: 14, alineacion: 'center' },
-      { titulo: 'CONCEPTO LEGAL / RUBRO LIQUIDADO', ancho: 86, alineacion: 'left' },
-      { titulo: 'BASE DE CÁLCULO', ancho: 28, alineacion: 'right' },
-      { titulo: 'FACTOR / TASA', ancho: 26, alineacion: 'center' },
-      { titulo: 'IMPORTE (BS)', ancho: 28, alineacion: 'right' },
+    doc.setFontSize(7.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text('DEPARTAMENTO NACIONAL DE SEGUROS - COTIZACIONES', inicioTextoX, y + 8);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`REGIONAL: ${datos.mora.regionalMora || 'OFICINA NACIONAL'}`, inicioTextoX, y + 12);
+
+    // Etiqueta oficial derecha
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Oficial para envio a las regionales 29/09/22', anchoPagina - margenX, y + 3.5, { align: 'right' });
+
+    // Cajetín CUT / NTC
+    const cajaCutW = 58;
+    const cajaCutX = anchoPagina - margenX - cajaCutW;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(11, 46, 89);
+    doc.setLineWidth(0.25);
+    doc.rect(cajaCutX, y + 5, cajaCutW, 9.5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(11, 46, 89);
+    doc.text(`NTC: ${datos.codigoTramiteCut}`, cajaCutX + cajaCutW / 2, y + 9, { align: 'center' });
+    doc.setFontSize(6.5);
+    doc.setTextColor(180, 83, 9);
+    doc.text(datos.mora.esPeriodoEnMora ? `EN MORA (${datos.mora.diasRetraso} DÍAS)` : 'EN TÉRMINO LEGAL', cajaCutX + cajaCutW / 2, y + 12.8, { align: 'center' });
+
+    // 2. Títulos Centrales Oficiales (D.S. 25714 y Ley 2434)
+    y = 23;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(11, 46, 89);
+    doc.text('LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO', anchoPagina / 2, y, { align: 'center' });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text('( D.S. 25714 de 23 de marzo de 2000 y LEY 2434 de 21 de diciembre de 2002)', anchoPagina / 2, y + 3.8, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    doc.text('(Expresado en bolivianos)', anchoPagina / 2, y + 7.2, { align: 'center' });
+
+    // 3. Parámetros y Datos de Cabecera (Idéntico al Excel oficial)
+    y = 33;
+    const altoMeta = 5.2;
+    doc.setDrawColor(148, 163, 184);
+    doc.setFillColor(255, 255, 255);
+    doc.setLineWidth(0.2);
+
+    const tasaNominal = (datos.mora.tasaInteresAnual || 0.0999);
+    const salarioCotizUltima = datos.mora.salarioCotizableUltimaPlanilla ?? datos.totales.totalGanadoGlobal ?? 3300;
+    const cotizUltimaBase = datos.mora.cotizacionUltimaPlanilla ?? Number((salarioCotizUltima * 0.1).toFixed(2));
+    const baseCotizableTotal = datos.seccionC?.totalCotizaciones?.totalPlanilla || (datos.totales.totalGanadoGlobal + datos.totales.totalDiferenciaSmn);
+
+    // Fila 1 de metadatos (278 mm total)
+    doc.rect(margenX, y, 95, altoMeta, 'FD');
+    doc.rect(margenX + 95, y, 128, altoMeta, 'FD');
+    doc.rect(margenX + 223, y, 55, altoMeta, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.2);
+    doc.setTextColor(71, 85, 105);
+    doc.text('TASA DE INTERES ACTIVA BANCARIA COMERCIAL ANUAL:', margenX + 2, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${tasaNominal.toFixed(4)} (${(tasaNominal * 100).toFixed(2)}%)`, margenX + 66, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('EMPRESA:', margenX + 97, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`${datos.empresa.razonSocial} (NIT: ${datos.empresa.nit} · N° Patr: ${datos.empresa.numeroPatronal})`, margenX + 111, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('REGIONAL:', margenX + 225, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(datos.mora.regionalMora || 'LA PAZ', margenX + 239, y + 3.6);
+
+    // Fila 2 de metadatos (5 columnas)
+    y += altoMeta;
+    doc.rect(margenX, y, 52, altoMeta, 'FD');
+    doc.rect(margenX + 52, y, 57, altoMeta, 'FD');
+    doc.rect(margenX + 109, y, 54, altoMeta, 'FD');
+    doc.rect(margenX + 163, y, 62, altoMeta, 'FD');
+    doc.rect(margenX + 225, y, 53, altoMeta, 'FD');
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('FECHA DE PAGO:', margenX + 2, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(this.formatearFechaCorta(datos.mora.fechaPago), margenX + 24, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('FECHA ANT. AL PAGO:', margenX + 54, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(this.formatearFechaCorta(datos.mora.fechaAnteriorPago), margenX + 82, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('UFV ANT. AL PAGO:', margenX + 111, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(this.formatearNumero(datos.mora.ufvFechaAnteriorPago, 5), margenX + 137, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('SALARIO COTIZ. ÚLTIMA:', margenX + 165, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Bs ${this.formatearMonto(salarioCotizUltima)}`, margenX + 196, y + 3.6);
+
+    doc.setTextColor(71, 85, 105);
+    doc.text('COTIZ. ÚLTIMA (10%):', margenX + 227, y + 3.6);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Bs ${this.formatearMonto(cotizUltimaBase)}`, margenX + 256, y + 3.6);
+
+    // 4. Grilla de 16 Columnas con Super-Encabezados
+    y += altoMeta + 2;
+    const anchosCols = [
+      12, // 0: GESTIÓN
+      7,  // 1: MES
+      18, // 2: MES (LITERAL)
+      22, // 3: FECHA LÍMITE
+      11, // 4: DÍAS RETRASO
+      17, // 5: UFV OBLIGACIÓN
+      23, // 6: SALARIO COTIZABLE
+      20, // 7: APORTE 10%
+      20, // 8: APORTE ACTUALIZADO
+      17, // 9: ACTUALIZACIÓN
+      17, // 10: INTERES
+      15, // 11: MULTA S/INT. 10%
+      17, // 12: COTIZACIÓN ÚLTIMA
+      17, // 13: ACTUALIZACIÓN ÚLTIMA
+      15, // 14: MULTA 1%
+      30  // 15: TOTAL A CANCELAR
     ];
 
-    const baseCotizableTotal = datos.seccionC.totalCotizaciones.totalPlanilla || datos.totales.totalGanadoGlobal + datos.totales.totalDiferenciaSmn;
-    const filas: FilaTablaPdf[] = [
-      {
-        celdas: [
-          '09',
-          'APORTE PATRONAL DEL PERÍODO (10% TOTAL COTIZABLE)',
-          `Bs ${this.formatearMonto(baseCotizableTotal)}`,
-          '10.00 %',
-          `Bs ${this.formatearMonto(datos.mora.aporteBase)}`,
-        ],
-      },
-      {
-        celdas: [
-          '—',
-          'Aporte Patronal Actualizado al Día Anterior al Pago (UFV)',
-          `Bs ${this.formatearMonto(datos.mora.aporteBase)}`,
-          this.formatearNumero(datos.mora.factorUfv, 8),
-          `Bs ${this.formatearMonto(datos.mora.aporteActualizado)}`,
-        ],
-      },
-      {
-        celdas: [
-          '15',
-          'ACTUALIZACIÓN POR MANTENIMIENTO DE VALOR UFV (D.S. 25714 / LEY 2434)',
-          'Diferencia UFV',
-          'UFV BCB',
-          `Bs ${this.formatearMonto(datos.mora.actualizacionUfv)}`,
-        ],
-      },
-      {
-        celdas: [
-          '16',
-          `INTERESES BANCARIOS COMERCIALES (${(datos.mora.tasaInteresAnual * 100).toFixed(2)}% / 360 × ${datos.mora.diasRetraso} DÍAS)`,
-          `Bs ${this.formatearMonto(datos.mora.aporteActualizado)}`,
-          `${(datos.mora.tasaInteresAnual * 100).toFixed(2)}% anual`,
-          `Bs ${this.formatearMonto(datos.mora.intereses)}`,
-        ],
-      },
-      {
-        celdas: [
-          '17',
-          'MULTA DEL 10% SOBRE INTERÉS POR MORA (D.S. 25714 ART. 2 PARÁG. I)',
-          `Bs ${this.formatearMonto(datos.mora.intereses)}`,
-          '10.00 %',
-          `Bs ${this.formatearMonto(datos.mora.multa10Interes)}`,
-        ],
-      },
-      {
-        celdas: [
-          '18',
-          'MULTA 1% POR PRESENTACIÓN FUERA DE PLAZO (D.S. 25714 ART. 2 PARÁG. II)',
-          `Bs ${this.formatearMonto(datos.mora.cotizacionUltimaActualizada)}`,
-          '1.00 %',
-          `Bs ${this.formatearMonto(datos.mora.multa1PorcientoPlazo)}`,
-        ],
-      },
-      {
-        esTotal: true,
-        celdas: [
-          '19',
-          'TOTAL RECARGOS LIQUIDADOS (CÓD. 15 + CÓD. 16 + CÓD. 17 + CÓD. 18)',
-          '',
-          '',
-          `Bs ${this.formatearMonto(datos.mora.totalRecargos)}`,
-        ],
-      },
-      {
-        esTotal: true,
-        esDestacado: true,
-        celdas: [
-          '20',
-          'TOTAL GENERAL DE LIQUIDACIÓN A PAGAR (APORTE BASE + RECARGOS)',
-          '',
-          '',
-          `Bs ${this.formatearMonto(datos.mora.totalLiquidacion)}`,
-        ],
-      },
+    const xTab = margenX;
+
+    // Fila Superheader (alto 5.2 mm)
+    // Bloque 1: Cols 0-7 (129 mm)
+    doc.setFillColor(241, 245, 249);
+    doc.setDrawColor(100, 116, 139);
+    doc.rect(xTab, y, 130, 5.2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.2);
+    doc.setTextColor(30, 41, 59);
+    doc.text('OBLIGACIÓN PATRONAL FORMAL', xTab + 130 / 2, y + 3.6, { align: 'center' });
+
+    // Bloque 2: Cols 8-11 (69 mm)
+    doc.setFillColor(224, 238, 255);
+    doc.rect(xTab + 130, y, 69, 5.2, 'FD');
+    doc.setTextColor(11, 46, 89);
+    doc.text('MULTA POR PAGO DE APORTE FUERA DE PLAZO', xTab + 130 + 34.5, y + 3.6, { align: 'center' });
+
+    // Bloque 3: Cols 12-14 (49 mm)
+    doc.setFillColor(254, 243, 199);
+    doc.rect(xTab + 199, y, 49, 5.2, 'FD');
+    doc.setTextColor(146, 64, 14);
+    doc.setFontSize(5.5);
+    doc.text('MULTA PRESENTACIÓN FUERA PLAZO (DS 25714, Art 2)', xTab + 199 + 24.5, y + 3.6, { align: 'center' });
+
+    // Bloque 4: Col 15 (30 mm)
+    doc.setFillColor(226, 232, 240);
+    doc.rect(xTab + 248, y, 30, 5.2, 'FD');
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(6.2);
+    doc.text('TOTAL A CANCELAR', xTab + 248 + 15, y + 3.6, { align: 'center' });
+
+    // Fila Subheaders (alto 6.8 mm)
+    y += 5.2;
+    const titulosSub: Array<{ texto: string; alig?: 'center' | 'right' | 'left' }> = [
+      { texto: 'GESTIÓN', alig: 'center' },
+      { texto: 'MES', alig: 'center' },
+      { texto: 'MES (LITERAL)', alig: 'left' },
+      { texto: 'FECHA LÍMITE', alig: 'center' },
+      { texto: 'DÍAS RETR.', alig: 'center' },
+      { texto: 'UFV DÍA OBLIG.', alig: 'right' },
+      { texto: 'SALARIO COTIZ.', alig: 'right' },
+      { texto: 'APORTE 10%', alig: 'right' },
+      { texto: 'APORTE ACTUALIZ.', alig: 'right' },
+      { texto: 'ACTUALIZACIÓN', alig: 'right' },
+      { texto: 'INTERES', alig: 'right' },
+      { texto: 'MULTA 10%', alig: 'right' },
+      { texto: 'COTIZ. ÚLT. PLLA.', alig: 'right' },
+      { texto: 'ACT. ÚLT. PLLA.', alig: 'right' },
+      { texto: 'MULTA 1%', alig: 'right' },
+      { texto: 'TOTAL A PAGAR', alig: 'right' },
     ];
 
-    y = this.dibujarTabla(doc, margenX, y, columnas, filas);
-    y = this.dibujarCajaSonLetras(doc, margenX, y + 4, 182, datos.importeTotalEnLetras);
-    this.dibujarFirmasDobleColumna(
-      doc,
-      margenX,
-      y + 12,
-      datos.representanteLegal,
-      'DEPTO. CONTROL DE EMPRESAS',
-      'CAJA DE SALUD DE CAMINOS Y R.A.',
-      'SELLO OFICIAL DE LIQUIDACIÓN'
+    // Subheaders Paso 1: Fondo de celdas (gris muy claro limpio)
+    let cx = xTab;
+    doc.setDrawColor(100, 116, 139);
+    for (let i = 0; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      doc.setFillColor(241, 245, 249);
+      doc.rect(cx, y, w, 6.8, 'FD');
+      cx += w;
+    }
+
+    // Subheaders Paso 2: Textos sobre celdas
+    cx = xTab;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.4);
+    doc.setTextColor(30, 41, 59);
+    for (let i = 0; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      const tx = titulosSub[i].alig === 'right' ? cx + w - 1 : titulosSub[i].alig === 'center' ? cx + w / 2 : cx + 1;
+      const partes = doc.splitTextToSize(titulosSub[i].texto, w - 1.5);
+      doc.text(partes, tx, y + (partes.length > 1 ? 2.8 : 4.5), { align: titulosSub[i].alig || 'left' });
+      cx += w;
+    }
+
+    // Filas de Datos (alto 5.8 mm) - Celdas con fondo BLANCO puro
+    y += 6.8;
+    const celdasFila = [
+      String(datos.gestion),
+      String(datos.mes),
+      datos.nombreMes.toUpperCase(),
+      this.formatearFechaCorta(datos.mora.fechaObligacionFormal),
+      String(datos.mora.diasRetraso),
+      this.formatearNumero(datos.mora.ufvFechaObligacion, 5),
+      this.formatearMonto(baseCotizableTotal),
+      this.formatearMonto(datos.mora.aporteBase),
+      this.formatearMonto(datos.mora.aporteActualizado),
+      this.formatearMonto(datos.mora.actualizacionUfv),
+      this.formatearMonto(datos.mora.intereses),
+      this.formatearMonto(datos.mora.multa10Interes),
+      this.formatearMonto(cotizUltimaBase),
+      this.formatearMonto(datos.mora.cotizacionUltimaActualizada),
+      this.formatearMonto(datos.mora.multa1PorcientoPlazo),
+      this.formatearMonto(datos.mora.totalLiquidacion)
+    ];
+
+    // Datos Paso 1: Dibujar rectángulos con fondo BLANCO PURO (#FFFFFF) para todas las 16 columnas
+    cx = xTab;
+    doc.setDrawColor(148, 163, 184);
+    for (let i = 0; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      doc.setFillColor(255, 255, 255);
+      doc.rect(cx, y, w, 5.8, 'FD');
+      cx += w;
+    }
+
+    // Datos Paso 2: Dibujar textos sobre fondo blanco (negro slate para cálculos, rojo para inputs según plantilla)
+    cx = xTab;
+    doc.setFontSize(6.2);
+    for (let i = 0; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      const alig = titulosSub[i].alig;
+      const tx = alig === 'right' ? cx + w - 1.2 : alig === 'center' ? cx + w / 2 : cx + 1.2;
+      if (i === 0 || i === 1 || i === 6) {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(185, 28, 28); // Rojo oficial para variables de entrada
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(15, 23, 42); // Gris oscuro slate (#0f172a) nítido sobre blanco para cálculos
+      }
+      doc.text(celdasFila[i], tx, y + 4.1, { align: alig || 'left' });
+      cx += w;
+    }
+
+    // Fila TOTALES (alto 6.2 mm)
+    y += 5.8;
+    const wTotalesLabel = anchosCols.slice(0, 6).reduce((a, b) => a + b, 0); // 87 mm
+
+    // Totales Paso 1: Fondos
+    doc.setFillColor(241, 245, 249);
+    doc.setDrawColor(100, 116, 139);
+    doc.rect(xTab, y, wTotalesLabel, 6.2, 'FD');
+
+    cx = xTab + wTotalesLabel;
+    for (let i = 6; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      // Fondo blanco en totales, excepto total final con suave realce
+      doc.setFillColor(i === 15 ? 238 : 255, i === 15 ? 242 : 255, 255);
+      doc.rect(cx, y, w, 6.2, 'FD');
+      cx += w;
+    }
+
+    // Totales Paso 2: Textos
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('TOTALES', xTab + wTotalesLabel / 2, y + 4.3, { align: 'center' });
+
+    cx = xTab + wTotalesLabel;
+    doc.setFontSize(6.2);
+    for (let i = 6; i < anchosCols.length; i++) {
+      const w = anchosCols[i];
+      doc.setTextColor(i === 15 ? 11 : 15, i === 15 ? 46 : 23, i === 15 ? 89 : 42);
+      const tx = cx + w - 1.2;
+      doc.text(celdasFila[i], tx, y + 4.3, { align: 'right' });
+      cx += w;
+    }
+
+    // 5. Caja Son Letras
+    y += 7.5;
+    doc.setDrawColor(148, 163, 184);
+    doc.setFillColor(248, 250, 252);
+    doc.rect(xTab, y, 278, 6.5, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(15, 23, 42);
+    doc.text(`Son: ${datos.importeTotalEnLetras}`, xTab + 3, y + 4.4);
+
+    // 6. Sección Inferior: Resumen General (Izquierda) y Firmas + Sello (Derecha)
+    y += 9.5;
+    const yBloqueInf = y;
+
+    // Resumen General (Tabla Izquierda: 125 mm)
+    const wRes = 125;
+    doc.setFillColor(11, 46, 89);
+    doc.rect(xTab, y, wRes, 5.2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(255, 255, 255);
+    doc.text('RESUMEN GENERAL', xTab + 3, y + 3.8);
+
+    const filasResumen = [
+      { c1: '* APORTE 10%', c2: this.formatearMonto(datos.mora.aporteBase), bold: false, fill: 255, highlight: false },
+      { c1: 'TOTAL COTIZACIONES', c2: this.formatearMonto(datos.mora.aporteBase), bold: true, fill: 248, highlight: false },
+      { c1: '* ACTUALIZACIÓN POR UFV (LEY 2434)', c2: this.formatearMonto(datos.mora.actualizacionUfv), bold: false, fill: 255, highlight: false },
+      { c1: '* INTERESES POR MORA (TASA BCB)', c2: this.formatearMonto(datos.mora.intereses), bold: false, fill: 255, highlight: false },
+      { c1: '* MULTA DEL 10% SOBRE INTERESES (D.S. 25714)', c2: this.formatearMonto(datos.mora.multa10Interes), bold: false, fill: 255, highlight: false },
+      { c1: '* MULTA POR PRESENTACIÓN DE PLLA. FUERA DE PLAZO (1%)', c2: this.formatearMonto(datos.mora.multa1PorcientoPlazo), bold: false, fill: 255, highlight: false },
+      { c1: 'TOTAL MULTAS Y RECARGOS', c2: this.formatearMonto(datos.mora.totalRecargos), bold: true, fill: 241, highlight: false },
+      { c1: 'TOTAL LIQUIDACIÓN A CANCELAR', c2: this.formatearMonto(datos.mora.totalLiquidacion), bold: true, fill: 224, highlight: true }
+    ];
+
+    let yr = y + 5.2;
+    for (const fr of filasResumen) {
+      doc.setDrawColor(148, 163, 184);
+      doc.setFillColor(fr.fill, fr.highlight ? 238 : fr.fill, fr.highlight ? 255 : fr.fill);
+      doc.rect(xTab, yr, wRes - 35, 4.8, 'FD');
+      doc.setFillColor(fr.fill, fr.highlight ? 238 : fr.fill, fr.highlight ? 255 : fr.fill);
+      doc.rect(xTab + wRes - 35, yr, 35, 4.8, 'FD');
+
+      doc.setFont('helvetica', fr.bold ? 'bold' : 'normal');
+      doc.setFontSize(6.2);
+      doc.setTextColor(fr.highlight ? 11 : 30, fr.highlight ? 46 : 41, fr.highlight ? 89 : 59);
+      doc.text(fr.c1, xTab + 2, yr + 3.4);
+      doc.text(`Bs ${fr.c2}`, xTab + wRes - 2, yr + 3.4, { align: 'right' });
+      yr += 4.8;
+    }
+
+    // Bloque Derecho: Firmas, Lugar, Fecha y Nota Legal (X = 145 mm, W = 142 mm)
+    const xDer = xTab + wRes + 10;
+    const wDer = 278 - wRes - 10;
+
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Elaborado por: Sello, nombre y firma', xDer, yBloqueInf + 3.5);
+
+    const yFirmas = yBloqueInf + 17;
+    // Firma 1: Empleador
+    doc.setDrawColor(100, 116, 139);
+    doc.line(xDer + 4, yFirmas, xDer + 64, yFirmas);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.setTextColor(15, 23, 42);
+    doc.text(datos.representanteLegal.nombre, xDer + 34, yFirmas + 3.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.2);
+    doc.text(`C.I. ${datos.representanteLegal.ci}`, xDer + 34, yFirmas + 6.8, { align: 'center' });
+    doc.text('Firma Empleador / Representante', xDer + 34, yFirmas + 10, { align: 'center' });
+
+    // Firma 2: CSCyRA
+    doc.line(xDer + 76, yFirmas, xDer + 136, yFirmas);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.8);
+    doc.text('DEPTO. CONTROL DE EMPRESAS', xDer + 106, yFirmas + 3.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.2);
+    doc.text('CAJA DE SALUD DE CAMINOS Y R.A.', xDer + 106, yFirmas + 6.8, { align: 'center' });
+    doc.text('Sello y Firma de Recepción Oficial', xDer + 106, yFirmas + 10, { align: 'center' });
+
+    // Lugar y Fecha
+    const fechaTexto = `${datos.mora.regionalMora || 'La Paz'}, ${this.formatearFechaTexto(datos.mora.fechaPago)}`;
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.8);
+    doc.setTextColor(71, 85, 105);
+    doc.text(fechaTexto, xDer + wDer, yFirmas + 18, { align: 'right' });
+
+    // Nota Oficial inferior
+    doc.setFillColor(254, 242, 242);
+    doc.setDrawColor(239, 68, 68);
+    doc.rect(xDer, yFirmas + 21, wDer, 7, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(5.8);
+    doc.setTextColor(185, 28, 28);
+    doc.text(
+      'NOTA: SÓLO DEBERÁ MODIFICAR LAS COLUMNAS Y CELDAS DE COLOR ROJO, LAS DEMÁS COLUMNAS Y CELDAS CONTIENEN FÓRMULAS.',
+      xDer + 2,
+      yFirmas + 25.5
     );
+
     this.aplicarPiesDePagina(doc, datos.codigoTramiteCut);
 
     const mesPad = String(datos.mes).padStart(2, '0');
@@ -762,13 +1043,17 @@ export class PortalDocumentosPdfService {
     const dibujarCabecera = () => {
       let cx = x;
       const altoHeader = 7;
-      doc.setFillColor(226, 232, 240);
       doc.setDrawColor(100, 116, 139);
+      for (const col of columnas) {
+        doc.setFillColor(226, 232, 240);
+        doc.rect(cx, cursorY, col.ancho, altoHeader, 'FD');
+        cx += col.ancho;
+      }
+      cx = x;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(6.8);
       doc.setTextColor(15, 23, 42);
       for (const col of columnas) {
-        doc.rect(cx, cursorY, col.ancho, altoHeader, 'FD');
         const tx =
           col.alineacion === 'right'
             ? cx + col.ancho - 1.5
@@ -798,10 +1083,11 @@ export class PortalDocumentosPdfService {
         dibujarCabecera();
       }
 
+      // Paso 1: Fondos de celda limpios (blanco / destacado / total)
       let cx = x;
+      doc.setDrawColor(148, 163, 184);
       for (let idx = 0; idx < columnas.length; idx++) {
         const col = columnas[idx];
-        doc.setDrawColor(148, 163, 184);
         if (fila.esDestacado) {
           doc.setFillColor(238, 242, 255);
         } else if (fila.esTotal) {
@@ -810,10 +1096,16 @@ export class PortalDocumentosPdfService {
           doc.setFillColor(255, 255, 255);
         }
         doc.rect(cx, cursorY, col.ancho, altoFila, 'FD');
+        cx += col.ancho;
+      }
 
-        doc.setFont('helvetica', fila.esTotal ? 'bold' : 'normal');
-        doc.setFontSize(7);
-        doc.setTextColor(15, 23, 42);
+      // Paso 2: Textos sobre celdas
+      cx = x;
+      doc.setFont('helvetica', fila.esTotal ? 'bold' : 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(15, 23, 42);
+      for (let idx = 0; idx < columnas.length; idx++) {
+        const col = columnas[idx];
         const tx =
           col.alineacion === 'right'
             ? cx + col.ancho - 1.5
@@ -938,5 +1230,20 @@ export class PortalDocumentosPdfService {
     const match = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (match) return `${match[3]}/${match[2]}/${match[1]}`;
     return fecha;
+  }
+
+  private formatearFechaTexto(fechaIso: string): string {
+    if (!fechaIso) return 'fecha actual';
+    const partes = String(fechaIso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!partes) return fechaIso;
+    const anio = partes[1];
+    const mesNum = parseInt(partes[2], 10);
+    const dia = parseInt(partes[3], 10);
+    const meses = [
+      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+    ];
+    const nombreMes = meses[mesNum - 1] || 'mes';
+    return `${dia} de ${nombreMes} de ${anio}`;
   }
 }
