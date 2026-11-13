@@ -6,11 +6,13 @@ import { NgControl } from '@angular/forms';
  * tanto en el FormControl como en el elemento nativo para que Ionic refleje el
  * valor. Soporta:
  *   - 'ci': solo dígitos, máximo 10.
+ *   - 'digitos': solo dígitos.
  *   - 'bp': dígitos y una sola '/', autoinsertada tras 3 dígitos → NNN/NNN.
  *   - 'mayusculas': texto en mayúsculas, conservando tildes y ñ.
  *   - 'letras': sólo letras y espacios, en mayúsculas.
  *   - 'alfanumerico': letras, números y espacios, en mayúsculas.
  *   - 'correo': letras/números, punto y un único @.
+ *   - 'codigo-registro': letras, dígitos, guion, barra y punto.
  * Escucha `ionInput` (web components de Ionic) e `input` (inputs nativos).
  */
 @Directive({
@@ -18,7 +20,7 @@ import { NgControl } from '@angular/forms';
   selector: '[appMask]'
 })
 export class MaskDirective {
-  @Input('appMask') tipo: 'ci' | 'bp' | 'mayusculas' | 'letras' | 'alfanumerico' | 'correo' = 'ci';
+  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'mayusculas' | 'letras' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
 
   constructor(
     private readonly el: ElementRef<HTMLElement>,
@@ -49,6 +51,8 @@ export class MaskDirective {
       case 'letras': return this.sanearLetras(bruto);
       case 'alfanumerico': return this.sanearAlfanumerico(bruto);
       case 'correo': return this.sanearCorreo(bruto);
+      case 'digitos': return bruto.replace(/\D/g, '');
+      case 'codigo-registro': return bruto.replace(/[^\p{L}0-9./-]/gu, '');
       default: return this.sanearCi(bruto);
     }
   }

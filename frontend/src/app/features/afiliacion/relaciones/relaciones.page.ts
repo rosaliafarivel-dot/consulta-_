@@ -46,7 +46,6 @@ export class RelacionesPage implements OnInit, OnDestroy {
   tipoDocumentoBeneficiario = 'CI';
   titular: Paciente | null = null;
   beneficiario: Paciente | null = null;
-  buscandoTitular = false;
 
   // Lista de titulares con filtro en vivo
   titulares: Paciente[] = [];
@@ -80,10 +79,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
     this.subTitulares = this.terminoTitular$.pipe(
       debounceTime(250),
       tap(() => (this.cargandoTitulares = true)),
-      // No filtramos aquí por rol: así también se pueden encontrar personas
-      // con CIE/EX cargadas con la estructura anterior. Al elegir se informa
-      // claramente si todavía no poseen afiliación como titular.
-      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, limit: 5 }).pipe(
+      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, rol: 'TITULAR', limit: 5 }).pipe(
         map(pagina => pagina.items),
         catchError(() => of([] as Paciente[]))
       ))
@@ -184,22 +180,6 @@ export class RelacionesPage implements OnInit, OnDestroy {
   }
 
   trackPorId(_: number, p: Paciente): number { return p.id; }
-
-  buscarTitular(): void {
-    const doc = this.docTitular.trim();
-    if (!doc) return;
-    this.listaTitularesAbierta = false;
-    this.buscandoTitular = true;
-    this.padron.buscarPorDocumento(doc).subscribe({
-      next: p => {
-        this.titular = p ?? null;
-        this.buscandoTitular = false;
-        if (!p) this.avisar('No existe una persona con ese documento');
-        else if (p.rol !== 'TITULAR') this.avisar('Esa persona no tiene una afiliación vigente como titular');
-      },
-      error: () => { this.buscandoTitular = false; this.avisar('Error al buscar el titular'); }
-    });
-  }
 
   abrirListaBeneficiarios(): void {
     clearTimeout(this.cierreListaBeneficiarios);

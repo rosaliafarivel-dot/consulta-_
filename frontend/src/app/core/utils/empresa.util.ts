@@ -20,3 +20,7 @@ export function requiereRepresentanteLegal(tipoEmpleador: string | null | undefi
   if (!tipo) return true;
   return tipo !== 'INDEPENDIENTE';
 }
+
+export function correoValido(correo: string): boolean {
+  return /^[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(correo);
+}

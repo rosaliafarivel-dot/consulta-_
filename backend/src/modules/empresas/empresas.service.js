@@ -30,6 +30,18 @@ function textoOpcional(valor) {
   return t === '' ? null : t;
 }
 
+const soloDigitos = /^[0-9]+$/;
+const codigoRegistro = /^[\p{L}0-9./-]+$/u;
+
+function textoValidado(valor, anterior, patron, mensaje, opcional = false) {
+  if (valor === anterior) return undefined;
+  if (typeof valor === 'string' || (opcional && valor === null)) {
+    const texto = textoOpcional(valor);
+    if (texto === null ? opcional : patron.test(texto)) return texto;
+  }
+  throw new ApiError(400, 'datos_invalidos', mensaje);
+}
+
 /** Fecha de un campo opcional; en blanco es NULL. Rechaza lo que no sea una fecha. */
 function fechaOpcional(valor, campo) {
   if (valor === null || valor === undefined || String(valor).trim() === '') return null;
@@ -49,11 +61,18 @@ function fechaOpcional(valor, campo) {
 function datosDesdeEntrada(d, parcial = false, existente = null) {
   const data = {};
   const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
-  if (d.mpr_razon_social !== undefined) set('razonSocial', d.mpr_razon_social);
-  if (d.mpr_nit !== undefined) set('nit', d.mpr_nit);
+  if (d.mpr_razon_social !== undefined) {
+    set('razonSocial', textoValidado(d.mpr_razon_social, existente?.razonSocial, /^[\p{L} ]+$/u,
+      'La razón social solo puede contener letras y espacios'));
+  }
+  if (d.mpr_nit !== undefined) {
+    set('nit', textoValidado(d.mpr_nit, existente?.nit, soloDigitos, 'El NIT solo puede contener números'));
+  }
   if (d.mpr_tipo_empleador !== undefined) set('tipoEmpleador', d.mpr_tipo_empleador);
   if (d.mpr_direccion !== undefined) set('direccion', d.mpr_direccion);
-  if (d.mpr_telefono !== undefined) set('telefono', d.mpr_telefono);
+  if (d.mpr_telefono !== undefined) {
+    set('telefono', textoValidado(d.mpr_telefono, existente?.telefono, soloDigitos, 'El teléfono solo puede contener números'));
+  }
   if (d.mpr_sector !== undefined) set('sector', d.mpr_sector);
   if (d.mpr_estado !== undefined) {
     const estado = normalizarEstadoEmpresa(d.mpr_estado);
@@ -64,12 +83,16 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
   }
   if (d.mpr_fecha_afiliacion !== undefined) set('fechaAfiliacion', new Date(d.mpr_fecha_afiliacion));
   if (d.mpr_nro_resolucion_asuss !== undefined) {
-    set('nroResolucionAsuss', textoOpcional(d.mpr_nro_resolucion_asuss));
+    set('nroResolucionAsuss', textoValidado(d.mpr_nro_resolucion_asuss, existente?.nroResolucionAsuss, codigoRegistro,
+      'La resolución ASUSS solo admite letras, números, guion, barra y punto', true));
   }
   if (d.mpr_fecha_constitucion !== undefined) {
     set('fechaConstitucion', fechaOpcional(d.mpr_fecha_constitucion, 'La fecha de constitución'));
   }
-  if (d.mpr_seprec !== undefined) set('seprec', textoOpcional(d.mpr_seprec));
+  if (d.mpr_seprec !== undefined) {
+    set('seprec', textoValidado(d.mpr_seprec, existente?.seprec, codigoRegistro,
+      'La matrícula SEPREC solo admite letras, números, guion, barra y punto', true));
+  }
   if (d.mpr_fecha_emision_licencia !== undefined) {
     set('fechaEmisionLicencia', fechaOpcional(d.mpr_fecha_emision_licencia, 'La fecha de emisión de la licencia de funcionamiento'));
   }
@@ -95,12 +118,14 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     }
     // Contacto del representante: opcional, y el correo se valida si viene.
     if (d.mpr_telefono_representante !== undefined) {
-      set('telefonoRepresentante', textoOpcional(d.mpr_telefono_representante));
+      set('telefonoRepresentante', textoValidado(d.mpr_telefono_representante, existente?.telefonoRepresentante,
+        soloDigitos, 'El teléfono del representante solo puede contener números', true));
     }
     if (d.mpr_correo_representante !== undefined) {
-      const correo = textoOpcional(d.mpr_correo_representante);
+      const valor = d.mpr_correo_representante;
+      const correo = typeof valor === 'string' ? textoOpcional(valor) : valor;
       if (correo !== null && !correoValido(correo)) {
-        throw new ApiError(400, 'datos_invalidos', 'El correo del representante legal no es válido');
+        throw new ApiError(400, 'datos_invalidos', 'Escribe un correo válido para el representante, como nombre@empresa.com');
       }
       set('correoRepresentante', correo);
     }

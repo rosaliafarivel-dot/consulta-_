@@ -1,6 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
-import { requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
+import { correoValido, requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
 import { PadronService } from '../../../core/services/padron.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -13,13 +13,16 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class EmpresasPage implements OnInit {
   empresas: Empresa[] = [];
   filtradas: Empresa[] = [];
+  readonly empresasPorPagina = 10;
+  paginaEmpresas = 1;
+  @ViewChild('tablaEmpresas') private tablaEmpresas?: ElementRef<HTMLDivElement>;
   cargando = false;
   cargado = false;
+  errorCarga = false;
   modoUltimas = false;
   terminoBusqueda = '';
   vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' = 'listado';
   seleccionada: Empresa | null = null;
-  guardado = false;
 
   form: Partial<Empresa> = this.formVacio();
 
@@ -240,15 +243,25 @@ export class EmpresasPage implements OnInit {
 
   constructor(private padron: PadronService, private toastService: ToastService) {}
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    this.cargar();
+  }
 
-  private cargar(): void {
+  cargar(): void {
+    if (this.cargando) return;
     this.cargando = true;
-    this.padron.listarEmpresas().subscribe(lista => {
-      this.empresas = lista;
-      this.filtradas = lista;
-      this.cargando = false;
-      this.cargado = true;
+    this.errorCarga = false;
+    this.padron.listarEmpresas().subscribe({
+      next: lista => {
+        this.empresas = lista;
+        this.cargando = false;
+        this.cargado = true;
+        this.aplicarVista();
+      },
+      error: () => {
+        this.cargando = false;
+        this.errorCarga = true;
+      }
     });
   }
 
@@ -256,63 +269,60 @@ export class EmpresasPage implements OnInit {
   verUltimas5(): void {
     this.modoUltimas = true;
     this.terminoBusqueda = '';
+    this.cambiarPaginaEmpresas(1);
     if (this.cargado) {
-      this.aplicarUltimas5();
+      this.aplicarVista();
       return;
     }
-    this.cargando = true;
-    this.padron.listarEmpresas().subscribe(lista => {
-      this.empresas = lista;
-      this.cargando = false;
-      this.cargado = true;
-      this.aplicarUltimas5();
-    });
+    this.cargar();
   }
 
-  private aplicarUltimas5(): void {
-    this.filtradas = [...this.empresas].sort((a, b) => b.mpr_id - a.mpr_id).slice(0, 5);
-  }
-
-  filtrar(evento: Event): void {
+  filtrar(termino: string): void {
     this.modoUltimas = false;
-    const t = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
-    this.terminoBusqueda = t;
-    if (t.length < 4) {
-      this.filtradas = this.cargado ? [...this.empresas] : [];
-      return;
-    }
-    if (!this.cargado) {
-      this.padron.listarEmpresas().subscribe(lista => {
-        this.empresas = lista;
-        this.cargado = true;
-        this.aplicarFiltro(t);
-      });
-      return;
-    }
-    this.aplicarFiltro(t);
+    this.terminoBusqueda = termino;
+    this.cambiarPaginaEmpresas(1);
+    this.aplicarVista();
   }
 
-  private aplicarFiltro(t: string): void {
-    this.filtradas = this.empresas.filter(e =>
-      e.mpr_razon_social.toLowerCase().includes(t) ||
-      e.mpr_nit.includes(t)
-    );
+  get empresasEnPagina(): Empresa[] {
+    const inicio = (this.paginaEmpresas - 1) * this.empresasPorPagina;
+    return this.filtradas.slice(inicio, inicio + this.empresasPorPagina);
+  }
+
+  cambiarPaginaEmpresas(pagina: number): void {
+    this.paginaEmpresas = pagina;
+    if (this.tablaEmpresas) this.tablaEmpresas.nativeElement.scrollTop = 0;
+  }
+
+  private aplicarVista(): void {
+    const termino = this.terminoBusqueda.trim().toLowerCase();
+    if (this.modoUltimas) {
+      this.filtradas = [...this.empresas].sort((a, b) => b.mpr_id - a.mpr_id).slice(0, 5);
+    } else if (!termino) {
+      this.filtradas = this.empresas;
+    } else {
+      this.filtradas = this.empresas.filter(e =>
+        e.mpr_razon_social.toLowerCase().includes(termino) || e.mpr_nit.includes(termino)
+      );
+    }
+
+    const ultimaPagina = Math.max(1, Math.ceil(this.filtradas.length / this.empresasPorPagina));
+    this.paginaEmpresas = Math.min(this.paginaEmpresas, ultimaPagina);
   }
 
   verDetalle(e: Empresa): void {
     this.seleccionada = e;
     this.form = { ...e };
-    this.guardado = false;
     this.vista = 'detalle';
   }
 
   abrirNuevo(): void {
     this.form = this.formVacio();
-    this.guardado = false;
     this.vista = 'nuevo';
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (!this.form.mpr_razon_social || !this.form.mpr_nit) {
       this.toastService.advertencia('Completa los campos requeridos');
       return;
@@ -329,21 +339,14 @@ export class EmpresasPage implements OnInit {
       return;
     }
     const correo = this.form.mpr_correo_representante?.trim();
-    if (this.pideRepresentante && correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      this.toastService.advertencia('El correo del representante legal no es válido');
+    if (this.pideRepresentante && correo && !correoValido(correo)) {
+      this.toastService.advertencia('Escribe un correo válido para el representante, como nombre@empresa.com');
       return;
     }
     this.guardando = true;
     if (this.seleccionada) {
       this.padron.actualizarEmpresa(this.seleccionada.mpr_id, this.form).subscribe({
-        next: actualizada => {
-          this.guardando = false;
-          this.seleccionada = actualizada;
-          this.form = { ...actualizada };
-          if (this.cargado) this.cargar();
-          this.guardado = true;
-          this.toastService.exito('Empresa actualizada correctamente');
-        },
+        next: () => this.finalizarGuardado('Empresa actualizada correctamente'),
         error: err => {
           this.guardando = false;
           this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar la empresa');
@@ -351,12 +354,7 @@ export class EmpresasPage implements OnInit {
       });
     } else {
       this.padron.crearEmpresa(this.form).subscribe({
-        next: () => {
-          this.guardando = false;
-          this.guardado = true;
-          if (this.cargado) this.cargar();
-          this.toastService.exito('Empresa registrada correctamente');
-        },
+        next: () => this.finalizarGuardado('Empresa registrada correctamente'),
         error: err => {
           this.guardando = false;
           this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la empresa');
@@ -364,7 +362,18 @@ export class EmpresasPage implements OnInit {
       });
     }
   }
-  volver(): void { this.vista = 'listado'; this.seleccionada = null; this.guardado = false; }
+  private finalizarGuardado(mensaje: string): void {
+    this.guardando = false;
+    this.volver();
+    this.cargar();
+    this.toastService.exito(mensaje);
+  }
+
+  volver(): void {
+    if (this.guardando) return;
+    this.vista = 'listado';
+    this.seleccionada = null;
+  }
 
   hoy(): string {
     return new Date().toISOString().split('T')[0];

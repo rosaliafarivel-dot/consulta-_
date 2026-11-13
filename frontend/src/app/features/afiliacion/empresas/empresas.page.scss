@@ -1,6 +1,84 @@
 // ── Page header ───────────────────────────────────────────────────
 .hide-on-mobile { @media (max-width: 768px) { display: none; } }
 
+.empresas-listado {
+  margin: 8px 16px 16px;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-raised);
+
+  app-paginador { border-top: 1px solid var(--glass-border-soft); }
+}
+
+.empresas-desplazamiento {
+  max-height: clamp(12rem, 52dvh, 34rem);
+  overflow: auto;
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible {
+    outline: 2px solid var(--ion-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.empresas-tabla {
+  width: 100%;
+  min-width: 42rem;
+  border-spacing: 0;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+
+  th, td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--glass-border-soft);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover, &:focus-within { background: var(--surface-sunken); }
+    &:last-child > * { border-bottom: 0; }
+  }
+
+  tbody th { font-weight: 600; }
+
+  tbody th, .empresa-direccion { overflow-wrap: anywhere; }
+
+  td:nth-child(2), td:nth-child(4) { white-space: nowrap; }
+}
+
+.empresa-direccion {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.empresa-acciones {
+  display: flex;
+  gap: 2px;
+
+  ion-button {
+    margin: 0;
+    min-width: 34px;
+    min-height: 34px;
+    --padding-start: 6px;
+    --padding-end: 6px;
+  }
+}
+
 // ── Badge de estado ───────────────────────────────────────────────
 .estado-badge {
   display: inline-block;

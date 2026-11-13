@@ -25,9 +25,9 @@
         </app-form-field>
         <div class="resultados-persona" *ngIf="listaTitularesAbierta">
           <div class="resultado-vacio" *ngIf="cargandoTitulares">Buscando titulares…</div>
-          <button type="button" *ngFor="let p of titulares" (mousedown)="$event.preventDefault()" (click)="elegirTitular(p)">
+          <button type="button" *ngFor="let p of titulares; trackBy: trackPorId" (mousedown)="$event.preventDefault()" (click)="elegirTitular(p)">
             <strong>{{ p.nombreCompleto }}</strong>
-            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }} · {{ p.rol === 'TITULAR' ? 'Titular vigente' : 'Sin afiliación titular' }}</span>
+            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }} · Titular vigente</span>
           </button>
           <div class="resultado-vacio" *ngIf="!cargandoTitulares && !titulares.length">No se encontró un titular con esos datos.</div>
         </div>

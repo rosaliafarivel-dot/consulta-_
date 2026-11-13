@@ -32,13 +32,42 @@ beforeEach(() => {
 });
 
 const nueva = (extra = {}) => ({
-  mpr_razon_social: 'Constructora Andina S.R.L.',
+  mpr_razon_social: 'Constructora Andina SRL',
   mpr_nit: '5566778899',
   mpr_direccion: 'Calle Sucre 45, Oruro',
   mpr_telefono: '52334455',
   mpr_sector: 'CONSTRUCCION',
   mpr_fecha_afiliacion: '2026-01-15',
   ...extra,
+});
+
+describe('formato de los campos de empresa', () => {
+  it.each([
+    ['mpr_razon_social', 'Empresa 1'],
+    ['mpr_razon_social', 'Empresa S.A.'],
+    ['mpr_nit', '00A123'],
+    ['mpr_telefono', '+59171234567'],
+    ['mpr_telefono_representante', '70A11223'],
+    ['mpr_seprec', '00123456;'],
+    ['mpr_nro_resolucion_asuss', 'ASUSS/RA/0123;'],
+  ])('rechaza un valor inválido en %s al crear o editar', async (campo, valor) => {
+    await expect(service.crear(nueva({ [campo]: valor }))).rejects.toMatchObject({ status: 400 });
+    await expect(service.actualizar(1, { [campo]: valor })).rejects.toMatchObject({ status: 400 });
+    expect(prisma.empresa.create).not.toHaveBeenCalled();
+    expect(prisma.empresa.update).not.toHaveBeenCalled();
+  });
+
+  it('conserva los ceros iniciales y los separadores admitidos en SEPREC', async () => {
+    await service.crear(nueva({ mpr_razon_social: 'Compañía Íntegra', mpr_nit: '00123', mpr_seprec: 'LP-001/2026.1' }));
+    expect(datosEscritos(prisma.empresa.create)).toMatchObject({
+      razonSocial: 'Compañía Íntegra', nit: '00123', seprec: 'LP-001/2026.1',
+    });
+  });
+
+  it('permite editar otros datos de una empresa con una razón social histórica', async () => {
+    await service.actualizar(1, { mpr_razon_social: empresa().razonSocial, mpr_direccion: 'Av. Sucre' });
+    expect(datosEscritos(prisma.empresa.update)).toEqual({ direccion: 'Av. Sucre' });
+  });
 });
 
 describe('campos nuevos de la empresa', () => {
@@ -166,8 +195,9 @@ describe('estado, constitución, SEPREC y contacto del representante', () => {
     expect(prisma.empresa.update).not.toHaveBeenCalled();
   });
 
-  it('rechaza un correo mal formado', async () => {
-    await expect(service.actualizar(1, { mpr_correo_representante: 'sin-arroba' })).rejects.toMatchObject({ status: 400 });
+  it.each(['sin-arroba', 'nombre@@empresa.com', 'nombre@empresa', 'nombre@.com', ['nombre@empresa.com']])('rechaza el correo inválido %j', async (correo) => {
+    await expect(service.crear(nueva({ mpr_correo_representante: correo }))).rejects.toMatchObject({ status: 400 });
+    await expect(service.actualizar(1, { mpr_correo_representante: correo })).rejects.toMatchObject({ status: 400 });
   });
 
   it('un independiente no guarda contacto de representante', async () => {

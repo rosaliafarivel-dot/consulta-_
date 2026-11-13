@@ -42,9 +42,8 @@ function normalizarEstadoEmpresa(valor) {
   return ESTADOS_EMPRESA.includes(v) ? v : null;
 }
 
-/** Validación deliberadamente simple: algo@dominio.ext, sin espacios. */
 function correoValido(correo) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(correo ?? '').trim());
+  return typeof correo === 'string' && /^[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(correo.trim());
 }
 
 module.exports = {
