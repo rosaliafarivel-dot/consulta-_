@@ -666,6 +666,21 @@
     line-height: 1.25;
   }
 
+  // La impresión del navegador debe conservar el mismo contraste que los PDF,
+  // incluso con gráficos de fondo activados o estilos de pantalla heredados.
+  .print-only,
+  .print-only *,
+  .print-only *::before,
+  .print-only *::after {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    color-scheme: light;
+  }
+
   .print-page {
     page-break-after: always;
 

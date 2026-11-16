@@ -86,6 +86,33 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
   }
 
+  it('aplica fondo blanco y texto negro a los formularios al imprimir, incluso con fondos activados', () => {
+    dashboard();
+    page.liquidacionDisponible = true;
+    fixture.detectChanges();
+    const impresion = element.querySelector<HTMLElement>('#seccionImpresionOficial')!;
+    expect(impresion).not.toBeNull();
+    const reglas: CSSMediaRule[] = [];
+    for (const hoja of Array.from(document.styleSheets)) {
+      for (const regla of Array.from(hoja.cssRules)) {
+        if (regla instanceof CSSMediaRule && regla.media.mediaText === 'print' && regla.cssText.includes('.print-only')) reglas.push(regla);
+      }
+    }
+    expect(reglas.length).toBeGreaterThan(0);
+    try {
+      // Activar el bloque print durante la prueba permite verificar el resultado
+      // de la cascada real, incluidos fondos y colores inline de la liquidación.
+      reglas.forEach(regla => regla.media.mediaText = 'all');
+      for (const nodo of [impresion, ...Array.from(impresion.querySelectorAll<HTMLElement>('th, td, h2, h3, h4, strong, small, span'))]) {
+        const estilo = getComputedStyle(nodo);
+        expect(estilo.backgroundColor).withContext(nodo.tagName).toBe('rgb(255, 255, 255)');
+        expect(estilo.color).withContext(nodo.tagName).toBe('rgb(0, 0, 0)');
+      }
+    } finally {
+      reglas.forEach(regla => regla.media.mediaText = 'print');
+    }
+  });
+
   for (const datos of ['{sesion incompleta', 'null', '{}', '{"token":"","empresa":{"id":1}}', '{"token":"qa","empresa":null}']) {
     it(`descarta una sesión patronal dañada o incompleta: ${datos}`, () => {
       sessionStorage.setItem('integra_portal_empleador', datos);

@@ -150,4 +150,63 @@ describe('PortalDocumentosPdfService', () => {
     expect(cot01.nombreArchivo).toBe('FORM_COT01_NTC-LP-26-000001_2026-08.pdf');
     expect(cot01.doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
   });
+
+  for (const cantidad of [0, 1, 120]) {
+    it(`imprime casillas blancas y textos y bordes negros con ${cantidad} trabajadores`, async () => {
+      const datos = baseDatos(true);
+      datos.trabajadores = Array.from({ length: cantidad }, (_, i) => ({ ...datos.trabajadores[0], ci: `QA-${String(i + 1).padStart(4, '0')}` }));
+      datos.trabajadoresBajoSmn = datos.trabajadores;
+      const documentos = await Promise.all([
+        service.construirPlanillaSueldosDoc(datos),
+        service.construirLiquidacionMoraDoc(datos),
+        service.construirCot01Doc(datos),
+      ]);
+      for (const { doc, nombreArchivo } of documentos) {
+        const paginas = (doc.internal as unknown as { pages: string[][] }).pages;
+        let casillas = 0;
+        for (const pagina of paginas.filter(Boolean)) {
+          let relleno = [0], borde = [0];
+          const pila: Array<{ relleno: number[]; borde: number[] }> = [];
+          for (const linea of pagina.join('\n').split('\n')) {
+            const color = linea.match(/^([\d.]+(?: [\d.]+){0,2}) (g|rg|G|RG)$/);
+            if (color) {
+              const valores = color[1].split(' ').map(Number);
+              if (color[2] === color[2].toLowerCase()) relleno = valores;
+              else borde = valores;
+            }
+            if (linea === 'q') pila.push({ relleno, borde });
+            if (linea === 'Q') { const previo = pila.pop(); if (previo) ({ relleno, borde } = previo); }
+            if (['B', 'B*', 'f', 'f*'].includes(linea)) {
+              casillas++;
+              expect(relleno.every(c => c === 1)).withContext(`${nombreArchivo}: casilla con fondo oscuro`).toBeTrue();
+            }
+            if (linea.endsWith(' Tj') || linea.endsWith(' TJ')) {
+              expect(relleno.every(c => c === 0)).withContext(`${nombreArchivo}: texto de bajo contraste`).toBeTrue();
+            }
+            if (['B', 'B*', 'S'].includes(linea)) {
+              expect(borde.every(c => c === 0)).withContext(`${nombreArchivo}: borde no negro`).toBeTrue();
+            }
+          }
+        }
+        expect(casillas).withContext(nombreArchivo).toBeGreaterThan(0);
+      }
+    });
+  }
+
+  it('conserva completa una razón social extensa en el COT.01', async () => {
+    const datos = baseDatos(true);
+    datos.empresa.razonSocial = 'EMPRESA CONSTRUCTORA Y CONSULTORA DE CAMINOS DEL ALTIPLANO SOCIEDAD DE RESPONSABILIDAD LIMITADA';
+    const { doc } = await service.construirCot01Doc(datos);
+    expect(doc.output()).toContain('LIMITADA');
+    expect(doc.output()).toContain('RESPONSABILIDAD');
+  });
+
+  it('conserva todos los documentos de identidad en una nómina de 120 trabajadores', async () => {
+    const datos = baseDatos(false, false);
+    datos.trabajadores = Array.from({ length: 120 }, (_, i) => ({ ...datos.trabajadores[0], ci: `QA-${String(i + 1).padStart(4, '0')}` }));
+    const { doc } = await service.construirPlanillaSueldosDoc(datos);
+    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
+    const contenido = doc.output();
+    for (const trabajador of datos.trabajadores) expect(contenido).toContain(trabajador.ci);
+  });
 });

@@ -19,7 +19,7 @@ async function documento(datos, sello, complementaria = false) {
   const escribir = (valor, size = 11, fuerte = false) => {
     const f = fuerte ? bold : font;
     const palabras = texto(valor).split(/\s+/); let linea = '';
-    const pintar = () => { if (y < 65) nuevaPagina(); page.drawText(linea, { x: 48, y, font: f, size, color: rgb(0.07, 0.16, 0.25) }); y -= size + 7; };
+    const pintar = () => { if (y < 65) nuevaPagina(); page.drawText(linea, { x: 48, y, font: f, size, color: rgb(0, 0, 0) }); y -= size + 7; };
     for (let palabra of palabras) {
       // Divide también códigos o nombres sin espacios para evitar recortes.
       while (f.widthOfTextAtSize(palabra, size) > 495) {
