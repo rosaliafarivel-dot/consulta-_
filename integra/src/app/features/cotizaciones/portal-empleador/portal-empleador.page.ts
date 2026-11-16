@@ -196,13 +196,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // (C) Determinación de la Base Cotizable (7 Filas Oficiales)
   seccionC = {
-    permanentes: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '03', importe: 0 },
-    eventuales: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '04', importe: 0 },
-    rentistas: { nro: 0, totalPlanilla: 0, aportePct: 3, cod: '05', importe: 0 },
-    voluntarios: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '06', importe: 0 },
+    permanentes: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '02', importe: 0 },
+    eventuales: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '03', importe: 0 },
+    rentistas: { nro: 0, totalPlanilla: 0, aportePct: 3, cod: '04', importe: 0 },
+    voluntarios: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '05', importe: 0 },
+    transferencia: { nro: 0, totalPlanilla: 0, aportePct: 0, cod: '06', importe: 0 },
     diferenciaSmn: { nro: 0, totalPlanilla: 0, aportePct: 10, cod: '07', importe: 0 },
-    otros: { nro: 0, totalPlanilla: 0, aportePct: 0, cod: '08', importe: 0 },
-    totalCotizaciones: { nro: 0, totalPlanilla: 0, cod: '09', importe: 0 },
+    totalCotizaciones: { nro: 0, totalPlanilla: 0, cod: '08', importe: 0 },
+    get otros() { return this.transferencia; },
   };
 
   // (D) Recargos y Liquidación de Mora (Decreto Supremo 25714 del 23/03/2000 y Ley 2434)
@@ -261,11 +262,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   totalLiquidacionMora: number = 0;
 
   seccionD = {
-    actualizacionUfv: { cod: '15', importe: 0 },
-    intereses: { cod: '16', importe: 0 },
-    multaInteres10: { cod: '17', importe: 0 },
-    multaPresentacionTardia: { cod: '18', importe: 0 },
-    totalRecargos: { cod: '19', importe: 0 },
+    actualizacionUfv: { cod: '14', importe: 0 },
+    intereses: { cod: '15', importe: 0 },
+    multaInteres10: { cod: '16', importe: 0 },
+    multaPresentacionTardia: { cod: '17', importe: 0 },
+    totalRecargos: { cod: '18', importe: 0 },
   };
 
   // (E) Importe a Cancelar
@@ -273,8 +274,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   importeTotalEnLetras: string = 'CERO 00/100 BS.';
 
   // (F) Declaración Jurada (Art. 59 Inciso i D.L. 13214)
-  nombreRepresentanteLegal: string = 'GONZALO RENDON RODRIGUEZ';
-  ciRepresentanteLegal: string = '1319432 PT.';
+  nombreRepresentanteLegal: string = '';
+  ciRepresentanteLegal: string = '';
   fechaDeclaracionTexto: string = '';
 
   // Resultado de Declaración y Código CUT
@@ -310,6 +311,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         }
         this.empresaActiva = parsed.empresa;
         this.tokenPortal = parsed.token;
+        this.sincronizarRepresentanteLegal();
         if (this.empresaActiva?.debeCambiarPassword) {
           this.pantalla = 'cambio-password';
         } else {
@@ -369,6 +371,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean }): void {
     this.tokenPortal = data.token;
     this.empresaActiva = data.empresa;
+    this.sincronizarRepresentanteLegal();
     if (this.empresaActiva && data.debeCambiarPassword !== undefined) {
       this.empresaActiva.debeCambiarPassword = data.debeCambiarPassword;
     }
@@ -392,6 +395,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.iniciarTiempoReal();
       this.autogenerarPlanillaDigital();
       this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
+    }
+  }
+
+  private sincronizarRepresentanteLegal(): void {
+    if (this.empresaActiva) {
+      this.nombreRepresentanteLegal = this.empresaActiva.representanteLegal || this.empresaActiva.razonSocial || '';
+      this.ciRepresentanteLegal = this.empresaActiva.ciRepresentante || '';
     }
   }
 
@@ -840,11 +850,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     // Sincronizar inmediatamente con Sección D de FORM. COT. 01
     this.seccionD = {
-      actualizacionUfv: { cod: '15', importe: this.actualizacionMora },
-      intereses: { cod: '16', importe: this.interesMora },
-      multaInteres10: { cod: '17', importe: this.multa10InteresMora },
-      multaPresentacionTardia: { cod: '18', importe: this.multa1PorcientoPlazoMora },
-      totalRecargos: { cod: '19', importe: this.totalRecargosMora },
+      actualizacionUfv: { cod: '14', importe: this.actualizacionMora },
+      intereses: { cod: '15', importe: this.interesMora },
+      multaInteres10: { cod: '16', importe: this.multa10InteresMora },
+      multaPresentacionTardia: { cod: '17', importe: this.multa1PorcientoPlazoMora },
+      totalRecargos: { cod: '18', importe: this.totalRecargosMora },
     };
 
     this.importeTotalACancelar = this.totalLiquidacionMora;
@@ -988,27 +998,34 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         nro: nroPerm,
         totalPlanilla: Number(totPerm.toFixed(2)),
         aportePct: 10,
-        cod: '03',
+        cod: '02',
         importe: Number(apPerm.toFixed(2)),
       },
       eventuales: {
         nro: nroEvent,
         totalPlanilla: Number(totEvent.toFixed(2)),
         aportePct: 10,
-        cod: '04',
+        cod: '03',
         importe: Number(apEvent.toFixed(2)),
       },
       rentistas: {
         nro: nroRent,
         totalPlanilla: Number(totRent.toFixed(2)),
         aportePct: 3,
-        cod: '05',
+        cod: '04',
         importe: Number(apRent.toFixed(2)),
       },
       voluntarios: {
         nro: 0,
         totalPlanilla: 0,
         aportePct: 10,
+        cod: '05',
+        importe: 0,
+      },
+      transferencia: {
+        nro: 0,
+        totalPlanilla: 0,
+        aportePct: 0,
         cod: '06',
         importe: 0,
       },
@@ -1019,19 +1036,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         cod: '07',
         importe: subtotalPlanillaDiferencia,
       },
-      otros: {
-        nro: 0,
-        totalPlanilla: 0,
-        aportePct: 0,
-        cod: '08',
-        importe: 0,
-      },
       totalCotizaciones: {
         nro: this.trabajadoresGrilla.length,
         totalPlanilla: Number((totPerm + totEvent + totRent + totDiferenciaSmn).toFixed(2)),
-        cod: '09',
+        cod: '08',
         importe: totalAporteBase,
       },
+      get otros() { return this.transferencia; },
     };
 
     // Sección (D) y (E) Recargos DS 25714 y Total a Cancelar
@@ -1389,22 +1400,24 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const diasRetraso = Number(resPortal?.diasRetrasoMora ?? liqDb?.diasMora ?? 0);
     const esPeriodoEnMora = Boolean(resPortal?.esPeriodoEnMora ?? (diasRetraso > 0 || totalRecargos > 0));
 
-    const seccionC = cot01.seccionC || {
-      permanentes: {
+    const transObj = cot01.seccionC?.transferencia || cot01.seccionC?.otros || { nro: 0, totalPlanilla: 0, importe: 0 };
+    const seccionC = {
+      permanentes: cot01.seccionC?.permanentes || {
         nro: trabajadores.length,
         totalPlanilla: Number(totalGanadoGlobal.toFixed(2)),
         importe: Number(subtotalPlanillaGeneral.toFixed(2)),
       },
-      eventuales: { nro: 0, totalPlanilla: 0, importe: 0 },
-      rentistas: { nro: 0, totalPlanilla: 0, importe: 0 },
-      voluntarios: { nro: 0, totalPlanilla: 0, importe: 0 },
-      diferenciaSmn: {
+      eventuales: cot01.seccionC?.eventuales || { nro: 0, totalPlanilla: 0, importe: 0 },
+      rentistas: cot01.seccionC?.rentistas || { nro: 0, totalPlanilla: 0, importe: 0 },
+      voluntarios: cot01.seccionC?.voluntarios || { nro: 0, totalPlanilla: 0, importe: 0 },
+      transferencia: transObj,
+      diferenciaSmn: cot01.seccionC?.diferenciaSmn || {
         nro: trabajadoresBajoSmn.length,
         totalPlanilla: Number(totalDiferenciaSmn.toFixed(2)),
         importe: Number(subtotalPlanillaDiferencia.toFixed(2)),
       },
-      otros: { nro: 0, totalPlanilla: 0, importe: 0 },
-      totalCotizaciones: {
+      otros: transObj,
+      totalCotizaciones: cot01.seccionC?.totalCotizaciones || {
         nro: trabajadores.length,
         totalPlanilla: Number((totalGanadoGlobal + totalDiferenciaSmn).toFixed(2)),
         importe: Number(aporteBase.toFixed(2)),

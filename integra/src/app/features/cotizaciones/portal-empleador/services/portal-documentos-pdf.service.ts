@@ -76,8 +76,9 @@ export interface DatosDocumentosPortalPdf {
     eventuales: FilaSeccionCPdf;
     rentistas: FilaSeccionCPdf;
     voluntarios: FilaSeccionCPdf;
+    transferencia?: FilaSeccionCPdf;
     diferenciaSmn: FilaSeccionCPdf;
-    otros: FilaSeccionCPdf;
+    otros?: FilaSeccionCPdf;
     totalCotizaciones: FilaSeccionCPdf;
   };
   mora: {
@@ -773,9 +774,8 @@ export class PortalDocumentosPdfService {
     y = this.dibujarBarraSeccion(doc, margenX, y, `(B) FORMULARIOS ANEXOS — TRÁMITE: ${datos.tipoTramiteCot01}`, 182);
     y = this.dibujarGrillaMetadatos(doc, margenX, y, [
       [
-        { etiqueta: 'COD. 01 FORM. COT. 02 N.º', valor: datos.formCot02Nro || '—', ancho: 60 },
-        { etiqueta: 'COD. 02 FORM. COT. 03 N.º', valor: datos.formCot03Nro || '—', ancho: 60 },
-        { etiqueta: '(B.1) FORMULARIO INSPECCIÓN', valor: datos.formularioInspeccion || '—', ancho: 62 },
+        { etiqueta: 'COD. 01 FORM. COT. 02 N.º', valor: datos.formCot02Nro || '—', ancho: 91 },
+        { etiqueta: '(B.1) FORMULARIO INSPECCIÓN', valor: datos.formularioInspeccion || '—', ancho: 91 },
       ],
     ]);
 
@@ -790,19 +790,26 @@ export class PortalDocumentosPdfService {
       { titulo: 'CÓD.', ancho: 12, alineacion: 'center' },
       { titulo: 'IMPORTE (BS)', ancho: 26, alineacion: 'right' },
     ];
+
+    const celdaBlanco = (val: number | null | undefined, esMoneda = true): string => {
+      if (!val || val === 0) return '';
+      return esMoneda ? this.formatearMonto(val) : String(val);
+    };
+
+    const transObj = datos.seccionC.transferencia || datos.seccionC.otros || { nro: 0, totalPlanilla: 0, importe: 0 };
     const filasC: FilaTablaPdf[] = [
-      { celdas: ['1', 'PERMANENTES', String(datos.seccionC.permanentes.nro), this.formatearMonto(datos.seccionC.permanentes.totalPlanilla), '10 %', '03', this.formatearMonto(datos.seccionC.permanentes.importe)] },
-      { celdas: ['2', 'EVENTUALES', String(datos.seccionC.eventuales.nro), this.formatearMonto(datos.seccionC.eventuales.totalPlanilla), '10 %', '04', this.formatearMonto(datos.seccionC.eventuales.importe)] },
-      { celdas: ['3', 'RENTISTAS', String(datos.seccionC.rentistas.nro), this.formatearMonto(datos.seccionC.rentistas.totalPlanilla), '3 %', '05', this.formatearMonto(datos.seccionC.rentistas.importe)] },
-      { celdas: ['4', 'APORTES VOLUNTARIOS', String(datos.seccionC.voluntarios.nro), this.formatearMonto(datos.seccionC.voluntarios.totalPlanilla), '10 %', '06', this.formatearMonto(datos.seccionC.voluntarios.importe)] },
+      { celdas: ['1', 'PERMANENTES', celdaBlanco(datos.seccionC.permanentes.nro, false), celdaBlanco(datos.seccionC.permanentes.totalPlanilla), '10 %', '02', celdaBlanco(datos.seccionC.permanentes.importe)] },
+      { celdas: ['2', 'EVENTUALES', celdaBlanco(datos.seccionC.eventuales.nro, false), celdaBlanco(datos.seccionC.eventuales.totalPlanilla), '10 %', '03', celdaBlanco(datos.seccionC.eventuales.importe)] },
+      { celdas: ['3', 'RENTISTAS', celdaBlanco(datos.seccionC.rentistas.nro, false), celdaBlanco(datos.seccionC.rentistas.totalPlanilla), '3 %', '04', celdaBlanco(datos.seccionC.rentistas.importe)] },
+      { celdas: ['4', 'APORTES VOLUNTARIOS', celdaBlanco(datos.seccionC.voluntarios.nro, false), celdaBlanco(datos.seccionC.voluntarios.totalPlanilla), '10 %', '05', celdaBlanco(datos.seccionC.voluntarios.importe)] },
+      { celdas: ['5', 'TRANSFERENCIA', celdaBlanco(transObj.nro, false), celdaBlanco(transObj.totalPlanilla), '—', '06', celdaBlanco(transObj.importe)] },
       {
         esDestacado: true,
-        celdas: ['5', 'DIFERENCIA SMN (R.A. ASUSS 035/2026)', String(datos.seccionC.diferenciaSmn.nro), this.formatearMonto(datos.seccionC.diferenciaSmn.totalPlanilla), '10 %', '07', this.formatearMonto(datos.seccionC.diferenciaSmn.importe)],
+        celdas: ['6', 'DIFERENCIA SMN (R.A. ASUSS 035/2026)', celdaBlanco(datos.seccionC.diferenciaSmn.nro, false), celdaBlanco(datos.seccionC.diferenciaSmn.totalPlanilla), '10 %', '07', celdaBlanco(datos.seccionC.diferenciaSmn.importe)],
       },
-      { celdas: ['6', 'OTROS', String(datos.seccionC.otros.nro), this.formatearMonto(datos.seccionC.otros.totalPlanilla), '—', '08', this.formatearMonto(datos.seccionC.otros.importe)] },
       {
         esTotal: true,
-        celdas: ['7', 'TOTAL COTIZACIONES (C03+C04+C05+C06+C07+C08)', String(datos.seccionC.totalCotizaciones.nro), this.formatearMonto(datos.seccionC.totalCotizaciones.totalPlanilla), '', '09', this.formatearMonto(datos.seccionC.totalCotizaciones.importe)],
+        celdas: ['7', 'TOTAL COTIZACIONES (C02+C03+C04+C05+C06+C07)', celdaBlanco(datos.seccionC.totalCotizaciones.nro, false), this.formatearMonto(datos.seccionC.totalCotizaciones.totalPlanilla), '', '08', this.formatearMonto(datos.seccionC.totalCotizaciones.importe)],
       },
     ];
     y = this.dibujarTabla(doc, margenX, y, colsC, filasC);
@@ -816,11 +823,11 @@ export class PortalDocumentosPdfService {
       { titulo: 'IMPORTE (BS)', ancho: 26, alineacion: 'right' },
     ];
     const filasD: FilaTablaPdf[] = [
-      { celdas: ['13', 'ACTUALIZACIÓN', '15', this.formatearMonto(datos.mora.actualizacionUfv)] },
-      { celdas: ['14', 'INTERESES', '16', this.formatearMonto(datos.mora.intereses)] },
-      { celdas: ['15', 'MULTA DEL 10% SOBRE INTERESES', '17', this.formatearMonto(datos.mora.multa10Interes)] },
-      { celdas: ['16', 'MULTA POR PRESENTACIÓN DE PLANILLAS SALARIALES FUERA DE PLAZO', '18', this.formatearMonto(datos.mora.multa1PorcientoPlazo)] },
-      { esTotal: true, celdas: ['17', 'TOTAL RECARGOS GENERADOS (E15+E16+E17+E18)', '19', this.formatearMonto(datos.mora.totalRecargos)] },
+      { celdas: ['8', 'ACTUALIZACIÓN', '14', celdaBlanco(datos.mora.actualizacionUfv)] },
+      { celdas: ['9', 'INTERESES', '15', celdaBlanco(datos.mora.intereses)] },
+      { celdas: ['10', 'MULTA DEL 10% SOBRE INTERESES', '16', celdaBlanco(datos.mora.multa10Interes)] },
+      { celdas: ['11', 'MULTA POR PRESENTACIÓN DE PLANILLAS SALARIALES FUERA DE PLAZO', '17', celdaBlanco(datos.mora.multa1PorcientoPlazo)] },
+      { esTotal: true, celdas: ['12', 'TOTAL RECARGOS GENERADOS (E14+E15+E16+E17)', '18', celdaBlanco(datos.mora.totalRecargos)] },
     ];
     y = this.dibujarTabla(doc, margenX, y, colsD, filasD);
 
@@ -833,7 +840,7 @@ export class PortalDocumentosPdfService {
       { titulo: 'TOTAL BS', ancho: 26, alineacion: 'right' },
     ];
     y = this.dibujarTabla(doc, margenX, y, colsE, [
-      { esTotal: true, esDestacado: true, celdas: ['18', `SON: ${datos.importeTotalEnLetras}`, '20', `Bs ${this.formatearMonto(datos.importeTotalACancelar)}`] },
+      { esTotal: true, esDestacado: true, celdas: ['13', `SON: ${datos.importeTotalEnLetras}`, '19', `Bs ${this.formatearMonto(datos.importeTotalACancelar)}`] },
     ]);
 
     if (y > 225) {
@@ -857,7 +864,7 @@ export class PortalDocumentosPdfService {
       margenX,
       y,
       datos.representanteLegal,
-      'SELLO Y FECHA DE RECEPCIÓN CSCyRA',
+      'SELLO Y FECHA DE RECEPCIÓN DE LA C.S.C. y R.A.',
       'Ventanilla de Cotizaciones',
       datos.fechaDeclaracionTexto
     );
