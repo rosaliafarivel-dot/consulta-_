@@ -89,3 +89,24 @@ El subsistema de cotizaciones y planillas salariales se rige bajo la Ley Nº 924
      - Cronograma anual de 12 meses con semáforo (`AL DÍA`, `PRE-LIQUIDADA`, `EN MORA`).
      - Cálculo de intereses BCB, mantenimiento de valor UFV y multa del 10% sobre interés (D.S. 25714 / Ley 2434) ante retrasos posteriores al último día hábil del mes siguiente.
 
+## Skills Especializadas del Proyecto (Compatibles con Antigravity y Codex)
+
+El repositorio incluye 10 skills modulares en `.agents/skills/` y `.codex/skills/` para estandarizar el desarrollo entre colaboradores que usen **Antigravity** o **Codex**:
+
+| Skill | Nivel | Propósito / Activación |
+|---|---|---|
+| `module-planner` | ⭐⭐⭐⭐⭐ | Analiza y planifica nuevos módulos antes de desarrollarlos (historias de usuario, DTOs, fases). |
+| `module-architect` | ⭐⭐⭐⭐⭐ | Define cómo integrar nuevos módulos con la arquitectura existente (Angular NgModule, Ionic MD, Express/Prisma). |
+| `api-integration` | ⭐⭐⭐⭐⭐ | Conexión con APIs y servicios (endpoints Express, clientes HTTP Angular, DTOs, manejo de errores). |
+| `database-management` | ⭐⭐⭐⭐⭐ | Gestión de BD PostgreSQL con Prisma ORM (modelos en `schema.prisma`, migraciones, transacciones ACID). |
+| `testing-qa` | ⭐⭐⭐⭐⭐ | Pruebas automatizadas y aseguramiento de calidad (`ng test --configuration=ci`, Karma/Jasmine, tests API). |
+| `code-review` | ⭐⭐⭐⭐ | Revisión de código, detección de malas prácticas, memory leaks RxJS, control de tipos estrictos. |
+| `security-audit` | ⭐⭐⭐⭐ | Auditoría de permisos, RBAC, autenticación bcrypt/JWT, AuthGuard y protección de datos patronales. |
+| `documentation` | ⭐⭐⭐ | Documentación técnica en Markdown, especificación de endpoints y diagramas Mermaid. |
+| `refactoring` | ⭐⭐⭐ | Refactorización de código sin alterar su comportamiento, respaldada siempre por tests en verde. |
+| `git-workflow` | ⭐⭐⭐ | Gestión de ramas (`main`, `develop`, `feat/*`), commits semánticos y sincronización de remotos. |
+
+### Cómo invocar las skills:
+- **En Antigravity:** Indicar en el prompt `"Usa la skill <nombre-skill>"`, usar el prefijo `@skill:<nombre-skill>`, o solicitar la tarea directamente (activación automática por contexto).
+- **En Codex:** Mencionar la skill explícitamente en el prompt (`"Usa module-architect para..."` o `"Como testing-qa, valida..."`). Codex leerá la definición correspondiente en `.codex/skills/<nombre-skill>/SKILL.md` o las directivas de este `AGENTS.md`.
+
