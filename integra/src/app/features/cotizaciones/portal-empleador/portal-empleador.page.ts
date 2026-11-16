@@ -328,6 +328,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // --- Autenticación Patronal ---
 
+  mostrarDemo = false;
+
+  accesoRapidoDemo(patronal: string, contrasena: string = '12345678'): void {
+    this.patronalInput = patronal;
+    this.passwordInput = contrasena;
+    this.ingresarConCredenciales();
+  }
 
   ingresarConCredenciales(): void {
     if (!this.passwordInput) {

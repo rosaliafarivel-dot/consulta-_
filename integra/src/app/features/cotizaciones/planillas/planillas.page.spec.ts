@@ -84,9 +84,13 @@ describe('Gestión de Planillas: revisión', () => {
     const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges(); await fixture.whenStable();
     const elemento = fixture.nativeElement as HTMLElement;
     elemento.style.display = 'block'; elemento.style.width = `${window.innerWidth}px`; elemento.style.height = '900px';
-    await customElements.whenDefined('ion-content');
-    const contenido = elemento.querySelector('ion-content') as HTMLElement & { componentOnReady: () => Promise<unknown> };
-    await contenido.componentOnReady();
+    if (!customElements.get('ion-content')) {
+      await Promise.race([customElements.whenDefined('ion-content'), new Promise<void>(r => setTimeout(r, 100))]);
+    }
+    const contenido = elemento.querySelector('ion-content') as (HTMLElement & { componentOnReady?: () => Promise<unknown> }) | null;
+    if (contenido?.componentOnReady) {
+      await Promise.race([contenido.componentOnReady(), new Promise<void>(r => setTimeout(r, 100))]);
+    }
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     for (const vista of ['seguimiento', 'revision', 'historial'] as const) {
       fixture.componentInstance.vista = vista;

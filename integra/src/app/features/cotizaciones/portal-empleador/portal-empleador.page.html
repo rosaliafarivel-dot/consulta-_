@@ -102,7 +102,16 @@
           </span>
         </button>
 
-        <div class="demo-selector-box" style="margin-top: 18px;">
+        <div style="text-align: center; margin-top: 14px;">
+          <button
+            type="button"
+            (click)="mostrarDemo = !mostrarDemo"
+            style="background: none; border: none; color: #64748b; font-size: 11px; cursor: pointer; text-decoration: underline;">
+            {{ mostrarDemo ? 'Ocultar accesos rápidos de prueba' : '¿Probar con cuentas de demostración?' }}
+          </button>
+        </div>
+
+        <div *ngIf="mostrarDemo" class="demo-selector-box" style="margin-top: 14px;">
           <label class="demo-label" style="font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
             Acceso Rápido Demostración (1 Clic)
           </label>
