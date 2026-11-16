@@ -303,12 +303,12 @@ export class RelacionesPage implements OnInit, OnDestroy {
   }
 
   async acreditar(r: RelacionFamiliar): Promise<void> {
-    const tipoDocumento = this.tipoRespaldoPara(r.parentesco);
+    const { tipoDocumento, numeroDocumento } = this.respaldoPara(r);
     const alert = await this.alertCtrl.create({
       header: 'Acreditar vínculo',
       message: `Se registrará ${this.etiquetaDocumento(tipoDocumento).toLowerCase()} para acreditar a ${r.beneficiarioNombre}.`,
       inputs: [
-        { name: 'numeroDocumento', type: 'text', placeholder: 'Número del documento (obligatorio)' },
+        { name: 'numeroDocumento', type: 'text', value: numeroDocumento, placeholder: 'Número del documento (obligatorio)' },
         { name: 'entidadEmisora', type: 'text', placeholder: 'Entidad emisora (opcional)' },
       ],
       buttons: [
@@ -355,10 +355,20 @@ export class RelacionesPage implements OnInit, OnDestroy {
     return r.vigente && r.estado !== 'VALIDADA';
   }
 
-  private tipoRespaldoPara(parentesco: Parentesco): string {
-    if (parentesco === 'HIJO') return 'CERTIFICADO_NACIMIENTO';
-    if (parentesco === 'CONYUGE') return 'CERTIFICADO_MATRIMONIO';
-    return 'SENTENCIA_JUDICIAL';
+  private respaldoPara(r: RelacionFamiliar): { tipoDocumento: string; numeroDocumento: string } {
+    if (r.parentesco === 'HIJO') {
+      const tipo = r.beneficiarioTipoDocumento?.trim().toUpperCase();
+      const numero = r.beneficiarioNumeroDocumento?.trim();
+      if (numero && (tipo === 'CI' || tipo === 'PAS' || tipo === 'CIE')) {
+        return { tipoDocumento: tipo, numeroDocumento: numero };
+      }
+      return { tipoDocumento: 'CERTIFICADO_NACIMIENTO', numeroDocumento: tipo === 'CERT_NAC' ? numero ?? '' : '' };
+    }
+
+    return {
+      tipoDocumento: r.parentesco === 'CONYUGE' ? 'CERTIFICADO_MATRIMONIO' : 'SENTENCIA_JUDICIAL',
+      numeroDocumento: '',
+    };
   }
 
   tono(r: RelacionFamiliar): TonoEstado { return TONO_RELACION[r.estado]; }

@@ -90,7 +90,7 @@ describe('relaciones-familiares.service — saneamiento y cierre', () => {
       .rejects.toMatchObject({ status: 409, code: 'documento_requerido' });
   });
 
-  it('acredita un vínculo creando su documento de respaldo', async () => {
+  it.each(['CERTIFICADO_NACIMIENTO', 'CI', 'PAS', 'CIE'])('acredita un vínculo con %s', async (tipoDocumento) => {
     const antes = {
       id: 1, estado: 'PENDIENTE', fechaFin: null, beneficiarioPersonaId: 4,
       parentesco: 'HIJO', fechaInicio: new Date('2026-01-01'), titularPersonaId: 1,
@@ -106,16 +106,24 @@ describe('relaciones-familiares.service — saneamiento y cierre', () => {
     prisma.$transaction.mockImplementation((callback) => callback(tx));
 
     await service.acreditar(1, {
-      tipoDocumento: 'CERTIFICADO_NACIMIENTO',
+      tipoDocumento,
       numeroDocumento: '123456',
     });
 
     expect(tx.documentoRespaldo.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ personaId: 4, estadoValidacion: 'VALIDADO' }),
+      data: expect.objectContaining({ personaId: 4, tipoDocumento, numeroDocumento: '123456', estadoValidacion: 'VALIDADO' }),
     }));
     expect(tx.relacionFamiliar.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ estado: 'VALIDADA', documentoRespaldoId: 9 }),
     }));
+  });
+
+  it('incluye el tipo y número del documento de la persona beneficiaria', async () => {
+    prisma.relacionFamiliar.findMany.mockResolvedValue([{
+      beneficiario: { ...beneficiario, tipoDocumento: 'CI', numeroDocumento: '001234' },
+    }]);
+    const [relacion] = await service.listar();
+    expect(relacion).toMatchObject({ beneficiarioTipoDocumento: 'CI', beneficiarioNumeroDocumento: '001234' });
   });
 
   it('terminar exige motivo y cierra con fecha en vez de borrar', async () => {

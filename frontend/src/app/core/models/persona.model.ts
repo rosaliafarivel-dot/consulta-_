@@ -106,6 +106,8 @@ export interface RelacionFamiliar {
   titularNombre: string | null;
   beneficiarioPersonaId: number;
   beneficiarioNombre: string | null;
+  beneficiarioTipoDocumento?: string | null;
+  beneficiarioNumeroDocumento?: string | null;
   parentesco: Parentesco;
   fechaInicio: string;
   fechaFin: string | null;

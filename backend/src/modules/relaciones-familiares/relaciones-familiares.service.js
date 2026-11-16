@@ -6,6 +6,9 @@ const { nombreCompleto } = require('../personas/paciente.mapper');
 const PARENTESCOS = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', 'HERMANO', 'OTRO'];
 const ESTADOS = ['PENDIENTE', 'VALIDADA', 'OBSERVADA', 'TERMINADA'];
 const TIPOS_DOCUMENTO_RESPALDO = [
+  'CI',
+  'PAS',
+  'CIE',
   'CERTIFICADO_NACIMIENTO',
   'CERTIFICADO_MATRIMONIO',
   'SENTENCIA_JUDICIAL',
@@ -24,6 +27,8 @@ function mapRelacion(r) {
     titularNombre: r.titular ? nombreCompleto(r.titular) : null,
     beneficiarioPersonaId: r.beneficiarioPersonaId,
     beneficiarioNombre: r.beneficiario ? nombreCompleto(r.beneficiario) : null,
+    beneficiarioTipoDocumento: r.beneficiario?.tipoDocumento ?? null,
+    beneficiarioNumeroDocumento: r.beneficiario?.numeroDocumento ?? null,
     parentesco: r.parentesco,
     fechaInicio: r.fechaInicio,
     fechaFin: r.fechaFin,

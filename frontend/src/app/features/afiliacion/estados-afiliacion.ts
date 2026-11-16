@@ -111,6 +111,9 @@ export const TIPOS_DOCUMENTO = [
 export const EXPEDICIONES = ['LP', 'CB', 'SC', 'OR', 'PT', 'CH', 'TJ', 'BE', 'PD', 'EX'];
 
 export const ETIQUETA_DOCUMENTO: Record<string, string> = {
+  CI: 'Cédula de identidad',
+  PAS: 'Pasaporte',
+  CIE: 'Cédula de identidad de extranjero',
   CERT_NAC: 'Certificado de nacimiento',
   CERTIFICADO_NACIMIENTO: 'Certificado de nacimiento',
   CERTIFICADO_MATRIMONIO: 'Certificado de matrimonio',
