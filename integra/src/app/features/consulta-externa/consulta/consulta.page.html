@@ -218,7 +218,7 @@
   [disabled]="cargando || guardado"
   [procesando]="procesandoVoz"
   (transcripcion)="procesarTranscripcion($event)"
-  (error)="onErrorVoz($event)">
+  (errorVoz)="onErrorVoz($event)">
 </app-dictado-voz>
 </ng-container>
 </ion-content>

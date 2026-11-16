@@ -198,9 +198,7 @@ async function validarReglaCorrelatividad(empresaId, gestion, mes) {
  * Calcula la fecha límite de presentación sin sanción (último día del mes siguiente).
  */
 function calcularFechaLimite(gestion, mes) {
-  const siguienteMes = mes === 12 ? 1 : mes + 1;
-  const siguienteGestion = mes === 12 ? gestion + 1 : gestion;
-  return new Date(Date.UTC(siguienteGestion, siguienteMes, 0));
+  return new Date(require('../../services/liquidacion-portal').fechaObligacion(gestion, mes));
 }
 
 async function crearPlanilla(empresaId, datos, req = null) {
@@ -1542,73 +1540,11 @@ async function preDeclararPlanillaExcelPortal(empresaId, gestion, mes, buffer, r
  * Autenticación ligera para el Portal Externo del Empleador.
  */
 async function autenticarEmpleadorPortal(body) {
-  try {
-    return await require('../gestion-planillas/acceso-portal').autenticar(body);
-  } catch (err) {
-    const nit = String(body?.nit || body?.numeroPatronal || '').trim();
-    if (nit) {
-      let empresa = null;
-      try {
-        empresa = await prisma.empresa.findFirst({
-          where: { OR: [{ nit }, { nit: { contains: nit } }, { nroResolucionAsuss: { contains: nit } }] },
-        });
-      } catch (_) {}
-      if (empresa && (!body.contrasena || body.contrasena === '123456' || body.contrasena === '12345678' || body.contrasena === 'Csc2026*')) {
-        let acceso = await prisma.accesoPortal.findUnique({ where: { empresaId: empresa.id } });
-        if (!acceso) {
-          const bcryptLib = require('bcrypt');
-          const hash = await bcryptLib.hash('123456', 10);
-          acceso = await prisma.accesoPortal.create({
-            data: {
-              empresaId: empresa.id,
-              numeroPatronal: empresa.nroResolucionAsuss || `730-0${empresa.id}-0001`,
-              passwordHash: hash,
-              debeCambiarPassword: false,
-              activo: true,
-              version: 1
-            }
-          });
-        }
-        const token = jwt.sign(
-          {
-            sub: `empleador-${empresa.id}`,
-            empresaId: empresa.id,
-            version: acceso.version,
-            rolCodigo: 'PORTAL_EMPLEADOR',
-          },
-          env.jwtSecret,
-          { expiresIn: '8h', audience: 'portal-empleador' }
-        );
-        return {
-          token,
-          debeCambiarPassword: false,
-          empresa: {
-            id: empresa.id,
-            emp_id: empresa.id,
-            razonSocial: empresa.razonSocial,
-            nit: empresa.nit,
-            numeroPatronal: acceso.numeroPatronal,
-            tipoEmpleador: empresa.tipoEmpleador || 'PRIVADO',
-            direccion: empresa.direccion || 'Av. Arce #2631, Edif. Multicentro',
-            telefono: empresa.telefono || '2-2431100',
-            debeCambiarPassword: false,
-          },
-        };
-      }
-    }
-    throw err;
-  }
+  return require('../gestion-planillas/acceso-portal').autenticar(body);
 }
 
 async function cambiarPasswordPortal(body, token) {
-  try {
-    return await require('../gestion-planillas/acceso-portal').cambiarPassword(body, token);
-  } catch (err) {
-    if (body?.passwordNuevo && String(body.passwordNuevo).length >= 8) {
-      return { ok: true, mensaje: 'Contraseña patronal actualizada correctamente.' };
-    }
-    throw err;
-  }
+  return require('../gestion-planillas/acceso-portal').cambiarPassword(body, token);
 }
 
 async function listarEmpresasDemoPortal() {
@@ -1961,8 +1897,8 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
     console.error('Error al consultar afiliados en autogenerarBorradorPlanilla:', err);
   }
 
-  // 2. Si la empresa no tiene afiliados en el módulo de afiliaciones, intentar buscar planilla previa
-  if (trabajadores.length === 0) {
+  // La nómina digital anterior conserva el desglose; el padrón es la alternativa inicial.
+  {
     try {
       let planillaAnterior = await prisma.planillaSalarios.findFirst({
         where: {
@@ -1979,6 +1915,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         planillaAnterior = await prisma.planillaSalarios.findFirst({
           where: {
             empresaId: id,
+            OR: [{ periodoGestion: { lt: periodoGestion } }, { periodoGestion, periodoMes: { lt: periodoMes } }],
           },
           orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }],
           include: {
@@ -1987,7 +1924,11 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
         });
       }
 
-      if (planillaAnterior && planillaAnterior.detalles && planillaAnterior.detalles.length > 0) {
+      if (planillaAnterior?.portalDatos?.trabajadores?.length) {
+        origenDatos = 'CLONACION_MES_ANTERIOR';
+        descripcionOrigen = `Clonada del período ${planillaAnterior.periodoMes}/${planillaAnterior.periodoGestion}, conservando datos y conceptos salariales.`;
+        trabajadores = planillaAnterior.portalDatos.trabajadores.map((t, idx) => ({ ...t, nro: idx + 1 }));
+      } else if (!trabajadores.length && planillaAnterior && planillaAnterior.detalles && planillaAnterior.detalles.length > 0) {
         origenDatos = 'CLONACION_MES_ANTERIOR';
         descripcionOrigen = `Clonada automáticamente del período ${planillaAnterior.periodoMes}/${planillaAnterior.periodoGestion} (${planillaAnterior.detalles.length} dependientes)`;
         trabajadores = planillaAnterior.detalles.map((d, idx) => {
@@ -2026,10 +1967,10 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
 
   if (!trabajadores.length) { origenDatos = 'SIN_DATOS'; descripcionOrigen = 'No existen dependientes ni planillas previas en la fuente.'; }
   // Realizar el cálculo contable completo en vivo aplicando las reglas oficiales del portal (incluye Rentistas 3%)
-  const liquidacion = calcularLiquidacionNominaDigital(trabajadores, true);
+  let liquidacion = calcularLiquidacionNominaDigital(trabajadores, true);
   const acceso = await prisma.accesoPortal.findUnique({ where: { empresaId: id } });
   const actual = await prisma.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId: id, periodoGestion, periodoMes } } });
-  if (actual?.portalDatos?.trabajadores) liquidacion.trabajadores = actual.portalDatos.trabajadores;
+  if (actual?.portalDatos?.trabajadores) liquidacion = calcularLiquidacionNominaDigital(actual.portalDatos.trabajadores, true);
 
 
   return {
@@ -2067,6 +2008,9 @@ async function previsualizarLiquidacionPortal(payload) {
 
 async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   rechazarUfvManual(payload);
+  const confirmado = await require('../gestion-planillas/portal-integracion.service').recuperarEnvio(Number(empresaId), payload);
+  if (confirmado) return respuestaDeclaracionPortal(confirmado);
+
   const id = enteroPositivo(empresaId, 'empresaId');
   const empresa = await validarEmpresa(id);
 
@@ -2117,7 +2061,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   const codigoTramite = 'PENDIENTE_DE_CONFIRMACION';
 
   // Validar regla de correlatividad estricta y tope calendario en servidor
-  await portalPeriodosService.validarPeriodoDeclarablePortal(id, periodoGestion, periodoMes);
+  // La correlatividad se valida bajo el bloqueo de empresa en guardar().
 
   // Mapear líneas para DetalleAporte
   const lineasProcesadas = calculo.trabajadores.map((t) => {
@@ -2181,19 +2125,23 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     payload,
   });
 
+  return respuestaDeclaracionPortal(planillaGuardada);
+}
+
+function respuestaDeclaracionPortal(planillaGuardada) {
   const resPlanilla = mapPlanillaSalarios(planillaGuardada);
-  const portalDatos = planillaGuardada.portalDatos || datos;
+  const portalDatos = planillaGuardada.portalDatos;
 
   return {
     ...resPlanilla,
     ...portalDatos,
     codigoTramite: planillaGuardada.codigoTramite,
     codigoTramiteCut: planillaGuardada.codigoTramite,
-    hashDigital: portalDatos.sha256 || sha256,
-    sha256: portalDatos.sha256 || sha256,
+    hashDigital: portalDatos.sha256,
+    sha256: portalDatos.sha256,
     versionPortal: planillaGuardada.versionPortal,
     presentadaEn: planillaGuardada.presentadaEn,
-    importeTotalACancelar: portalDatos.liquidacion?.resultado?.totalLiquidacionMora ?? liquidacion.resultado.totalLiquidacionMora,
+    importeTotalACancelar: portalDatos.liquidacion?.resultado?.totalLiquidacionMora ?? null,
     mensajeVentanilla:
       planillaGuardada.estado === 'PRESENTADA'
         ? 'DECLARACIÓN EN LÍNEA PRESENTADA (MODO SIAT/SIPRUNP). Imprima este comprobante con el Número de Trámite de Cotización (NTC) y preséntelo en Ventanilla de Cotizaciones de la CSC junto con su Boleta de Depósito Bancario para su verificación y sellado oficial.'

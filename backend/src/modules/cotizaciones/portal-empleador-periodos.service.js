@@ -27,9 +27,7 @@ function fechaCivilIso(valor) {
 }
 
 function calcularFechaLimiteCalendario(gestion, mes) {
-  const sigMes = mes === 12 ? 1 : mes + 1;
-  const sigGestion = mes === 12 ? gestion + 1 : gestion;
-  return new Date(Date.UTC(sigGestion, sigMes, 0)).toISOString().slice(0, 10);
+  return require('../../services/liquidacion-portal').fechaObligacion(gestion, mes);
 }
 
 function aIndicePeriodo(gestion, mes) {
@@ -86,6 +84,10 @@ async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Da
   const yy = String(gestion).slice(-2);
   const prefijo = `NTC-${reg}-${yy}-`;
 
+  // El correlativo pertenece a la regional/gestión, no a una empresa.
+  // El bloqueo transaccional se libera al confirmar o revertir la declaración.
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext(${prefijo}))::text`;
+
   const ultima = await tx.planillaSalarios.findFirst({
     where: {
       codigoTramite: { startsWith: prefijo },
@@ -93,14 +95,17 @@ async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Da
     orderBy: { codigoTramite: 'desc' },
     select: { codigoTramite: true },
   });
+  const expediente = await tx.declaracionGestion.findFirst({ where: { codigo: { startsWith: prefijo } }, orderBy: { codigo: 'desc' }, select: { codigo: true } });
+  const ultimoCodigo = [ultima?.codigoTramite, expediente?.codigo].filter(Boolean).sort().at(-1);
 
   let siguienteNumero = 1;
-  if (ultima?.codigoTramite) {
-    const match = ultima.codigoTramite.match(/NTC-[A-Z]{2}-\d{2}-(\d{6})/);
+  if (ultimoCodigo) {
+    const match = ultimoCodigo.match(/NTC-[A-Z]{2}-\d{2}-(\d{6})$/);
     if (match) {
       siguienteNumero = parseInt(match[1], 10) + 1;
     }
   }
+  if (siguienteNumero > 999999) throw new ApiError(409, 'correlativo_agotado', 'Se agotó el correlativo de la regional y gestión.');
   return `${prefijo}${String(siguienteNumero).padStart(6, '0')}`;
 }
 
@@ -146,13 +151,13 @@ function extraerMotivoRechazo(planilla) {
   return limpio || 'Planilla observada en revisión documental. Corrija los datos y vuelva a presentarla.';
 }
 
-async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
+async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = prisma) {
   const id = Number(empresaId);
   if (!Number.isInteger(id) || id <= 0) {
     throw new ApiError(400, 'empresa_invalida', 'El identificador de empresa debe ser un entero positivo.');
   }
 
-  const empresa = await prisma.empresa.findUnique({
+  const empresa = await db.empresa.findUnique({
     where: { id },
     select: { id: true, razonSocial: true, nit: true, fechaAfiliacion: true },
   });
@@ -161,17 +166,18 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
   }
 
   const [planillasRaw, matricesRaw] = await Promise.all([
-    prisma.planillaSalarios.findMany({
+    db.planillaSalarios.findMany({
       where: { empresaId: id },
       orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
+      include: { declaracionesGestion: { orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }], take: 1, select: { decision: { select: { motivo: true } } } } },
     }),
-    prisma.matrizControlAportes.findMany({
+    db.matrizControlAportes.findMany({
       where: { empresaId: id },
       orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
     }),
   ]);
 
-  const planillas = Array.isArray(planillasRaw) ? planillasRaw : [];
+  const planillas = Array.isArray(planillasRaw) ? planillasRaw.map(p => ({ ...p, motivoRechazo: p.declaracionesGestion?.[0]?.decision?.motivo || p.motivoRechazo })) : [];
   const matrices = Array.isArray(matricesRaw) ? matricesRaw : [];
 
   const hoyIso = diaLocalBolivia(ahora);
@@ -247,7 +253,10 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
     let cubiertoParaSiguiente = false;
     let editable = false;
 
-    if (p && ESTADOS_INMUTABLES.has(estadoP)) {
+    if (p && ESTADOS_INMUTABLES.has(estadoP) && m && Number(m.montoAdeudado) > 0) {
+      estadoPeriodo = 'SALDO_PENDIENTE';
+      cubiertoParaSiguiente = true;
+    } else if (p && ESTADOS_INMUTABLES.has(estadoP)) {
       estadoPeriodo = 'APROBADA';
       cubiertoParaSiguiente = true;
     } else if (m && ESTADOS_MATRIZ_REGULARIZADOS.has(estadoM)) {
@@ -297,6 +306,7 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
   const primeroRechazado = periodosBase.find((item) => ESTADOS_RECHAZO.has(item.estadoPeriodo)) || null;
   const primeroNoCubierto = periodosBase.find((item) => !item.cubiertoParaSiguiente) || null;
   const primerBorrador = periodosBase.find((item) => item.estadoPeriodo === 'BORRADOR') || null;
+  const saldosPendientes = periodosBase.filter((item) => item.estadoPeriodo === 'SALDO_PENDIENTE');
 
   const periodoObjetivo = primeroRechazado || primeroNoCubierto || primerBorrador || null;
 
@@ -313,7 +323,9 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
     let habilitado = false;
     let motivoBloqueo = null;
 
-    if (item.estadoPeriodo === 'APROBADA' || item.estadoPeriodo === 'VIGENTE') {
+    if (item.estadoPeriodo === 'SALDO_PENDIENTE') {
+      motivoBloqueo = 'Declaración aprobada con pago parcial. Complete el saldo con la boleta complementaria en ventanilla.';
+    } else if (item.estadoPeriodo === 'APROBADA' || item.estadoPeriodo === 'VIGENTE') {
       habilitado = false;
       motivoBloqueo = 'Período aprobado e inmutable.';
     } else if (item.estadoPeriodo === 'PRESENTADA') {
@@ -376,6 +388,10 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
     motivoSugerencia = 'BORRADOR_ABIERTO';
     mensajeResumen = `Tiene una pre-declaración en borrador para ${primerBorrador.label} pendiente de envío definitivo.`;
   }
+  if (saldosPendientes.length) {
+    motivoSugerencia = 'SALDO_PENDIENTE';
+    mensajeResumen = `Tiene ${saldosPendientes.length} período(s) aprobado(s) con saldo pendiente de pago. Consulte las boletas complementarias en Mis declaraciones.${periodoObjetivo ? ` Próximo período para declarar: ${periodoObjetivo.label}.` : ''}`;
+  }
 
   return {
     empresaId: id,
@@ -385,8 +401,8 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
       mes: hoyMes,
       label: `${NOMBRES_MESES[hoyMes - 1]} ${hoyGestion}`,
     },
-    alDia: enMoraCount === 0 && rechazadasCount === 0,
-    sinPendientes: !periodoObjetivo,
+    alDia: enMoraCount === 0 && rechazadasCount === 0 && saldosPendientes.length === 0,
+    sinPendientes: !periodoObjetivo && saldosPendientes.length === 0,
     tieneRechazos: rechazadasCount > 0,
     enMoraCount,
     pendientesCount,
@@ -408,8 +424,8 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date()) {
   };
 }
 
-async function validarPeriodoDeclarablePortal(empresaId, gestion, mes, ahora = new Date()) {
-  const diagnostico = await obtenerPeriodosSugeridos(empresaId, ahora);
+async function validarPeriodoDeclarablePortal(empresaId, gestion, mes, ahora = new Date(), db = prisma) {
+  const diagnostico = await obtenerPeriodosSugeridos(empresaId, ahora, db);
   const targetIdx = aIndicePeriodo(gestion, mes);
   const actualIdx = aIndicePeriodo(diagnostico.mesActualCivil.gestion, diagnostico.mesActualCivil.mes);
 

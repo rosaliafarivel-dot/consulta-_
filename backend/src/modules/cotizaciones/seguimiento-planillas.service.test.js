@@ -13,7 +13,7 @@ describe('Seguimiento de planillas: fechas civiles y evidencia de cumplimiento',
     expect(consultarFila(p, '2026-12-01T04:00:00Z')).toMatchObject({ categoria: 'FUERA_PLAZO', diasVencidos: 1, fechaLimite: '2026-11-30' });
     expect(p.estado).toBe('PRESENTADA');
   });
-  test.each([[2024, 1, '2024-02-29'], [2025, 1, '2025-02-28'], [2026, 12, '2027-01-31']])('respeta calendario %i/%i', (periodoGestion, periodoMes, fechaLimite) => {
+  test.each([[2024, 1, '2024-02-29'], [2025, 1, '2025-02-28'], [2026, 12, '2027-01-29']])('respeta calendario %i/%i', (periodoGestion, periodoMes, fechaLimite) => {
     expect(consultarFila(planilla({ periodoGestion, periodoMes }), '2024-01-01T12:00:00Z').fechaLimite).toBe(fechaLimite);
   });
   test('usa el plazo individual sin extender el máximo y conserva fechas civiles UTC', () => {

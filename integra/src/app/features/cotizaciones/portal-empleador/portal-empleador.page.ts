@@ -93,7 +93,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.canalPortal?.unsubscribe();
     this.canalPortal = this.tiempoRealPortal.observar(true).subscribe(e => {
       this.conectadoPortal = e.conectado;
-      if (e.cambio && this.pantalla === 'dashboard' && !this.cargandoDeclaraciones) this.cargarMisDeclaraciones();
+      if (e.cambio && this.pantalla === 'dashboard' && !this.cargandoDeclaraciones) { this.cargarMisDeclaraciones(); this.cargarPeriodosSugeridos(true); }
     });
   }
   // Estado exclusivamente visual del menú; no interviene en el trámite.
@@ -106,7 +106,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   pasoActual: 1 | 2 | 3 | 4 = 1;
 
   // Acceso Patronal
-  patronalInput: string = '730-01-0046';
+  patronalInput: string = '';
   razonSocialInput: string = 'Empresa Minera Nacional S.A.';
   nitInput: string = '1023456789';
   passwordInput: string = '';
@@ -303,6 +303,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (sesionGuardada) {
       try {
         const parsed = JSON.parse(sesionGuardada);
+        if (typeof parsed?.token !== 'string' || !parsed.token.trim()
+          || !Number.isInteger(parsed.empresa?.id) || parsed.empresa.id <= 0) {
+          this.cerrarSesion();
+          return;
+        }
         this.empresaActiva = parsed.empresa;
         this.tokenPortal = parsed.token;
         if (this.empresaActiva?.debeCambiarPassword) {
@@ -315,19 +320,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.iniciarTiempoReal();
           this.autogenerarPlanillaDigital();
         }
-      } catch (_) {}
+      } catch {
+        this.cerrarSesion();
+      }
     }
   }
 
   // --- Autenticación Patronal ---
 
-  accesoRapidoDemo(patronal: string, contrasena: string = '12345678'): void {
-    this.patronalInput = patronal;
-    this.passwordInput = contrasena;
-    this.ingresarConCredenciales();
-  }
 
   ingresarConCredenciales(): void {
+    if (!this.passwordInput) {
+      this.mostrarAlerta('Contraseña requerida', 'Ingrese su contraseña patronal.');
+      return;
+    }
     if (!this.patronalInput && !this.nitInput) {
       this.mostrarAlerta('Dato Requerido', 'Por favor ingrese su Número Patronal CSC o NIT.');
       return;
@@ -367,7 +373,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     if (this.empresaActiva?.debeCambiarPassword) {
       this.pantalla = 'cambio-password';
-      this.passwordActual = this.passwordInput || '123456';
+      this.passwordActual = this.passwordInput;
       this.passwordNuevo = '';
       this.passwordConfirmar = '';
       this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
@@ -400,8 +406,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       .cambiarPasswordPortal(empId, this.passwordActual, this.passwordNuevo)
       .subscribe({
         next: (res) => {
-          this.tokenPortal = res.token;
           this.cargandoCambioPassword = false;
+          if (!res.token || !res.empresa || res.debeCambiarPassword !== false) {
+            this.mostrarAlerta('Cambio no confirmado', 'El servidor no confirmó el cambio de contraseña. Inicie sesión nuevamente.');
+            return;
+          }
+          this.tokenPortal = res.token;
           if (this.empresaActiva) {
             this.empresaActiva.debeCambiarPassword = false;
           }
@@ -602,6 +612,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   etiquetaEstadoPeriodo(estado: string): string {
     switch (String(estado || '').toUpperCase()) {
+      case 'SALDO_PENDIENTE':
+        return 'APROBADA · SALDO PENDIENTE';
       case 'EN_MORA':
         return 'EN MORA';
       case 'OBSERVADA':
@@ -782,6 +794,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           if (version !== this.versionConsulta) return;
           this.cargandoUfv = false;
           this.previsualizacionMora = datos;
+          if (datos.parametrosInstitucionales) {
+            this.tasaInteresAnualMora = datos.parametrosInstitucionales.tasaInteresAnualMora;
+            this.salarioCotizableUltimaPlanilla = datos.parametrosInstitucionales.salarioCotizableUltimaPlanilla;
+            this.gastosJudicialesMora = datos.parametrosInstitucionales.gastosJudicialesMora;
+          }
           this.ufvFechaObligacion = datos.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = datos.ufvPago?.valor ?? null;
           this.errorUfv = datos.mensaje;
@@ -1152,6 +1169,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     } finally {
       this.generandoPdf = false;
     }
+  }
+  descargarDocumentoPago(dec: { codigoTramite: string }, complementaria = false): void {
+    this.cotizacionesService.documentoPagoPortal(dec.codigoTramite, complementaria).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a'); enlace.href = url;
+        enlace.download = `${complementaria ? 'Complementaria' : 'Recibo'}_${dec.codigoTramite}.pdf`;
+        enlace.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.mostrarAlerta('Documento no disponible', 'No se pudo recuperar el documento confirmado. Actualice el historial y vuelva a intentar.')
+    });
   }
 
   irAHistorialDesdeConfirmacion(): void {

@@ -11,7 +11,14 @@ export class StorageService {
 
   obtener<T>(clave: string): T | null {
     const datos = localStorage.getItem(clave);
-    return datos ? JSON.parse(datos) as T : null;
+    if (!datos) return null;
+    try {
+      return JSON.parse(datos) as T;
+    } catch {
+      // Una escritura incompleta o datos de otra versión no deben bloquear la app.
+      this.eliminar(clave);
+      return null;
+    }
   }
 
   eliminar(clave: string): void {

@@ -165,7 +165,7 @@
 
       <div class="detalle-seccion">
         <h3 class="detalle-seccion-titulo">Ubicación GPS</h3>
-        <div id="mapa-detalle" class="mapa-contenedor mapa-detalle" *ngIf="a.amb_ubicacion_lat != null; else sinUbicacion"></div>
+        <div id="mapa-detalle" class="mapa-contenedor mapa-detalle" *ngIf="a.amb_ubicacion_lat !== null && a.amb_ubicacion_lat !== undefined; else sinUbicacion"></div>
         <ng-template #sinUbicacion><p class="sin-resultados">Sin ubicación reportada todavía</p></ng-template>
         <p class="ubicacion-meta" *ngIf="a.amb_ubicacion_actualizada_en">
           Última actualización: {{ a.amb_ubicacion_actualizada_en | date:'medium' }}

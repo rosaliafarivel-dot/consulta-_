@@ -110,6 +110,18 @@ export class PlanillasPage implements OnInit, OnDestroy {
     try { const blob = await firstValueFrom(this.api.archivo(id, a.id)); if (secuencia === this.visorSecuencia && !this.destruido) { this.mostrarVisor(blob, a.nombre); this.visorArchivo = a; } }
     catch (e) { this.mostrarError(e); }
   }
+  async abrirRecibo(complementaria = false) {
+    if (!this.declaracion?.decision?.recibo) return;
+    const d = this.declaracion;
+    const secuencia = ++this.visorSecuencia;
+    try {
+      const blob = await firstValueFrom(complementaria ? this.api.complementaria(d.id) : this.api.recibo(d.id));
+      if (secuencia === this.visorSecuencia && !this.destruido) this.mostrarVisor(blob, `${complementaria ? d.decision?.recibo?.numeroComplementaria : d.decision?.recibo?.numero}.pdf`);
+    } catch (e) { this.mostrarError(e); }
+  }
+  get saldoPorCompletar() {
+    return Math.max(0, Number(this.declaracion?.total || 0) - Number(this.declaracion?.pagoVerificado?.monto || 0));
+  }
   private mostrarVisor(blob: Blob, nombre: string) {
     this.cerrarVisor();
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Formato no compatible.');

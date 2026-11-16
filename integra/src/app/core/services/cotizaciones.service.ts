@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PrevisualizacionMoraPortal } from '../models/liquidacion-portal.model';
@@ -19,7 +19,7 @@ export interface PeriodoSugeridoPortal {
   mes: number;
   nombreMes: string;
   label: string;
-  estadoPeriodo: 'EN_MORA' | 'PENDIENTE' | 'EN_CURSO' | 'BORRADOR' | 'PRESENTADA' | 'OBSERVADA' | 'RECHAZADA' | 'APROBADA' | 'VIGENTE';
+  estadoPeriodo: 'EN_MORA' | 'PENDIENTE' | 'EN_CURSO' | 'BORRADOR' | 'PRESENTADA' | 'OBSERVADA' | 'RECHAZADA' | 'APROBADA' | 'VIGENTE' | 'SALDO_PENDIENTE';
   estadoPlanilla: string | null;
   estadoMatriz: string | null;
   fechaLimite: string;
@@ -61,7 +61,7 @@ export interface DiagnosticoPeriodosPortal {
 export class CotizacionesService {
   private readonly base = environment.apiUrl;
 
-  constructor(private http: HttpClient) {}
+  private readonly http = inject(HttpClient);
 
   // ─── Planillas de Salarios ──────────────────────────────────────────
 
@@ -332,12 +332,15 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
-  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string }> {
+  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: unknown }> {
     return this.http
-      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string } }>(
+      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: unknown } }>(
         `${this.base}/portal-empleador/cambiar-password`,
         { empresaId, passwordActual, passwordNuevo }
       )
       .pipe(map(res => res.data));
+  }
+  documentoPagoPortal(codigo: string, complementaria = false): Observable<Blob> {
+    return this.http.get(`${this.base}/portal-empleador/tramites/${encodeURIComponent(codigo)}/${complementaria ? 'complementaria' : 'recibo'}`, { responseType: 'blob' });
   }
 }

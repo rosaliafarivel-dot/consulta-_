@@ -12,7 +12,7 @@ export class DictadoVozComponent {
   /** El host la pone en true mientras procesa la transcripción (ej. llamada a DeepSeek). */
   @Input() procesando = false;
   @Output() transcripcion = new EventEmitter<string>();
-  @Output() error = new EventEmitter<string>();
+  @Output() errorVoz = new EventEmitter<string>();
 
   escuchando = false;
 
@@ -32,7 +32,7 @@ export class DictadoVozComponent {
     if (this.procesando) return;
 
     if (!this.vozService.disponible) {
-      this.error.emit('Micrófono no disponible en este navegador.');
+      this.errorVoz.emit('Micrófono no disponible en este navegador.');
       return;
     }
 
@@ -46,7 +46,7 @@ export class DictadoVozComponent {
       error: err => {
         this.escuchando = false;
         const msg = typeof err === 'string' ? err : 'Error al capturar audio';
-        this.error.emit(msg);
+        this.errorVoz.emit(msg);
       }
     });
   }

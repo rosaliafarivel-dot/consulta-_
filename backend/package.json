@@ -12,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
-    "test": "jest"
+    "test": "jest",
+    "test:integration": "node scripts/probar-integracion.cjs"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
@@ -29,8 +30,8 @@
     "multer": "^2.3.0",
     "node-cron": "^4.6.0",
     "pdf-lib": "^1.17.1",
-    "xlsx": "^0.18.5",
-    "zod": "^3.23.8"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "jest": "^29.7.0",
@@ -39,6 +40,9 @@
     "supertest": "^7.0.0"
   },
   "overrides": {
-    "qs": "^6.16.0"
+    "qs": "^6.16.1",
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
   }
 }

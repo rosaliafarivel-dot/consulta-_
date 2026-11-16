@@ -994,7 +994,7 @@
                   <div class="pc-row">
                     <span class="pc-label">Tasa Anual Bancaria Comercial:</span>
                     <div class="input-with-unit">
-                      <input aria-label="Tasa anual bancaria comercial" type="number" step="0.0001" [(ngModel)]="tasaInteresAnualMora" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                      <input aria-label="Tasa anual institucional" type="number" [value]="tasaInteresAnualMora" readonly class="input-param-num" />
                       <span class="unit-tag">({{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}%)</span>
                     </div>
                   </div>
@@ -1002,7 +1002,7 @@
                     <span class="pc-label">Salario Cotizable Última Planilla:</span>
                     <div class="input-with-unit">
                       <span class="unit-prefix">Bs</span>
-                      <input aria-label="Salario cotizable última planilla" type="number" step="10" [(ngModel)]="salarioCotizableUltimaPlanilla" (ngModelChange)="recalcularHojaMora()" class="input-param-num" />
+                      <input aria-label="Salario cotizable calculado por el servidor" type="number" [value]="salarioCotizableUltimaPlanilla" readonly class="input-param-num" />
                     </div>
                   </div>
                   <div class="pc-row">
@@ -1730,8 +1730,8 @@
                 <td><strong>{{ dec.codigoTramite || 'No disponible' }}</strong></td>
                 <td>{{ nombreMes(dec.periodoMes) }} / {{ dec.periodoGestion }}</td>
                 <td>{{ dec.numeroEmpleados }} empleados</td>
-                <td class="text-right">{{ dec.subtotalAporteGeneral == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteGeneral | number:'1.2-2') }}</td>
-                <td class="text-right">{{ dec.subtotalAporteDiferenciaSmn == null ? 'No disponible' : 'Bs ' + (dec.subtotalAporteDiferenciaSmn | number:'1.2-2') }}</td>
+                <td class="text-right">{{ dec.subtotalAporteGeneral === null || dec.subtotalAporteGeneral === undefined ? 'No disponible' : 'Bs ' + (dec.subtotalAporteGeneral | number:'1.2-2') }}</td>
+                <td class="text-right">{{ dec.subtotalAporteDiferenciaSmn === null || dec.subtotalAporteDiferenciaSmn === undefined ? 'No disponible' : 'Bs ' + (dec.subtotalAporteDiferenciaSmn | number:'1.2-2') }}</td>
                 <td class="text-right"><strong>Bs {{ dec.totalAporteConsolidado | number:'1.2-2' }}</strong></td>
                 <td>
                   <span class="status-badge" [ngClass]="(dec.estado || '').toLowerCase()">
@@ -1742,6 +1742,9 @@
                 <td class="text-center">
                   <span>{{ dec.decision?.fecha ? (dec.decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'Sin decisión' }}</span>
                   <p *ngIf="dec.decision?.tipo === 'RECHAZADA'" class="rechazo-nota">{{ dec.decision.motivo }}</p>
+                  <p *ngIf="dec.decision?.recibo?.numeroComplementaria">Saldo pendiente: Bs {{ dec.decision.recibo.datos.saldo | number:'1.2-2' }}</p>
+                  <button type="button" *ngIf="dec.decision?.recibo" (click)="descargarDocumentoPago(dec)">Descargar recibo</button>
+                  <button type="button" *ngIf="dec.decision?.recibo?.numeroComplementaria" (click)="descargarDocumentoPago(dec, true)">Boleta complementaria</button>
                 </td>
                 <td class="text-center">
                   <button

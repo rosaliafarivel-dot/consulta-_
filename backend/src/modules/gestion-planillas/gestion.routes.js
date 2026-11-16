@@ -51,4 +51,9 @@ router.post('/:id/recibo', asyncHandler(async (req, res) => {
   res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);
   res.type('application/pdf').send(r.contenido);
 }));
+router.get('/:id/complementaria', asyncHandler(async (req, res) => {
+  const r = await s.recuperarRecibo(req.params.id, req.usuario, true);
+  res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);
+  res.type('application/pdf').send(r.contenido);
+}));
 module.exports = router;

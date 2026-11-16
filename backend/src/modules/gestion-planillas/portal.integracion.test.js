@@ -15,7 +15,7 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     await p.usuario.create({ data: { id: 920001, nombre: 'Revisor', apellido: 'Prueba', usuario: 'portal_qa', email: 'portal-qa@example.invalid', passwordHash: 'NO_LOGIN', rolId: 920001 } });
     const passwordHash = await require('bcrypt').hash('AccesoDePrueba123!', 4);
     for (const id of [920001, 920002]) {
-      await p.empresa.create({ data: { id, razonSocial: `Empresa de prueba aislada ${id}`, nit: `QA-${id}`, direccion: 'QA', telefono: 'QA', sector: 'QA', fechaAfiliacion: new Date() } });
+      await p.empresa.create({ data: { id, razonSocial: `Empresa de prueba aislada ${id}`, nit: `QA-${id}`, direccion: 'QA', telefono: 'QA', sector: 'QA', fechaAfiliacion: new Date('2026-01-01') } });
       await p.accesoPortal.create({ data: { empresaId: id, numeroPatronal: `QA-${id}`, passwordHash, debeCambiarPassword: false } });
     }
     const express = require('express'); app = express(); app.use(express.json());
@@ -79,16 +79,16 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     expect(rs[0].body.data.codigoTramite).toBe(rs[1].body.data.codigoTramite);
     expect(await p.declaracionGestion.count({ where: { periodo: '2026-02' } })).toBe(1);
   });
-  test('aprobación documental sin adjuntos llega al portal, sin emitir recibo ni auditoría interna', async () => {
+  test('aprobación documental llega al portal con recibo y sin auditoría interna', async () => {
     const d0 = await p.declaracionGestion.findFirst({ where: { periodo: '2026-01' } }); const d = await completar(d0.id);
     const r = await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/decision`).set(cabecera(tokenAdmin)).send({ revision: d.revision, tipo: 'APROBADA', motivo: '', confirmado: true, claveOperacion: clave() });
     expect(r.status).toBe(200); expect(await p.documentoGestion.count({ where: { declaracionId: d.id } })).toBe(0);
-    expect(await p.reciboGestion.count()).toBe(0);
+    expect(await p.reciboGestion.count()).toBe(1);
     const h = (await request(app).get('/api/portal-empleador/empresas/920001/mis-declaraciones').set(cabecera(token))).body.data.find(p => p.codigoTramite === d.codigo);
     expect(h.estado).toBe('APROBADA'); expect(h.decision.fecha).toBe(r.body.data.decision.fecha);
     expect(h.decision.funcionario).toBeUndefined(); expect(h.decision.checklist).toBeUndefined();
     expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/documentos`).set(cabecera(tokenAdmin)).send({})).status).toBe(404);
-    expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/recibo`).set(cabecera(tokenAdmin)).send({})).status).toBe(501);
+    expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/recibo`).set(cabecera(tokenAdmin)).send({})).status).toBe(200);
   });
   test('rechazo muestra motivo y hora exclusivamente a su empresa, y queda inmutable', async () => {
     const d = await p.declaracionGestion.findFirst({ where: { periodo: '2026-02' } });
@@ -98,6 +98,12 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     expect(h.estado).toBe('RECHAZADA'); expect(h.decision).toMatchObject({ motivo, fecha: r.decision.fecha });
     expect((await request(app).get(`/api/portal-empleador/tramites/${d.codigo}`).set(cabecera(tokenOtra))).status).toBe(404);
     expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/decision`).set(cabecera(token)).send({ tipo: 'APROBADA' })).status).toBe(403);
+    const fuente = await p.planillaSalarios.findUnique({ where: { id: d.planillaId } });
+    const corregida = await declarar(2, { versionPortal: fuente.versionPortal });
+    expect(corregida.status).toBe(201);
+    expect(corregida.body.data.codigoTramite).not.toBe(d.codigo);
+    expect((await servicio.detalle(d.id, { id: 920001 })).estado).toBe('RECHAZADA');
+
   });
   test('SSE simultáneo, revisión durable y recuperación tras desconexión', async () => {
     const abrir = async (ruta, t) => {

@@ -29,13 +29,13 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   async function crear(extra = {}) {
     const id = crypto.randomUUID().toUpperCase();
     const envio = { envioId: id, codigo: `COT-01-${id}`, empresaId: 910001, estado: 'PRESENTADA', gestion: 2026, mes: 9,
-      presentadoEn: '2026-10-31T18:30:00-04:00', creadoEn: '2026-10-30T10:00:00-04:00', dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00', total: '330.01', ...extra };
+      presentadoEn: '2026-10-30T18:30:00-04:00', creadoEn: '2026-10-30T10:00:00-04:00', dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00', total: '330.01', ...extra };
     return recibirEnvio(envio, [], { recibidoEn: new Date(envio.presentadoEn) });
   }
   async function completar(id) {
     let d = await s.detalle(id, admin);
     for (const tipo of ['COT01', 'PLANILLAS', 'PAGO', 'GESTORA', 'PAGO_GESTORA']) {
-      d = await s.verificar(id, { revision: d.revision, tipo, verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-1', fechaPago: '2026-10-31', fechaPresencial: '2026-11-01', monto: '330.01' } }, admin);
+      d = await s.verificar(id, { revision: d.revision, tipo, verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-1', fechaPago: '2026-10-30', fechaPresencial: '2026-11-01', monto: '330.01' } }, admin);
     }
     return d;
   }
@@ -61,7 +61,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   });
   test('reintentos del mismo envío no duplican y cambios en el archivo se detectan', async () => {
     const envio = { envioId: crypto.randomUUID(), codigo: `COT-01-${crypto.randomUUID().toUpperCase()}`, empresaId: 910001, estado: 'PRESENTADA', gestion: 2026, mes: 9,
-      presentadoEn: '2026-10-31T18:00:00-04:00', creadoEn: '2026-10-30', dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00', total: '330.01' };
+      presentadoEn: '2026-10-30T18:00:00-04:00', creadoEn: '2026-10-30', dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00', total: '330.01' };
     const archivos = [{ tipo: 'COT01', originalname: 'cot.pdf', buffer: pdf }];
     const primero = await recibirEnvio(envio, archivos); const repetido = await recibirEnvio(envio, archivos); expect(repetido.id).toBe(primero.id);
     await expect(recibirEnvio({ ...envio, total: '331.00' }, archivos)).rejects.toMatchObject({ status: 409 });
@@ -73,7 +73,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     d = await s.verificar(d.id, { revision: d.revision, tipo: 'PAGO', verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-2', fechaPago: '2026-11-01', fechaPresencial: '2026-11-01', monto: '300.00' } }, admin);
     expect(d.situacion).toMatchObject({ presentacionTardia: false, pagoTardio: true });
     expect(d.requisitos.find(r => r.tipo === 'LIQUIDACION').aplica).toBe(true);
-    expect(d.impedimentos).toContain('El pago verificado no coincide con el total declarado');
+    expect(d.impedimentos).toContain('Liquidación de aportes devengados: pendiente de verificación');
     await expect(s.decidir(d.id, decision(d), admin)).rejects.toMatchObject({ status: 422 });
   });
   test('bloquea expediente incompleto; rechazo justificado se conserva sin recibo', async () => {
@@ -85,13 +85,13 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     await expect(s.verificar(d.id, { revision: r.revision, tipo: 'GESTORA', verificado: true }, admin)).rejects.toMatchObject({ status: 409 });
     await expect(p.decisionGestion.update({ where: { declaracionId: d.id }, data: { funcionario: 'Otro' } })).rejects.toThrow('inmutable');
   });
-  test('aprobación sin archivos ni recibo provisional, idempotencia y consulta histórica', async () => {
+  test('aprobación con recibo inmutable, idempotencia y consulta histórica', async () => {
     const nuevo = await crear(); const d = await completar(nuevo.id); expect(d.impedimentos).toEqual([]);
     const operacion = decision(d); const r = await s.decidir(d.id, operacion, admin);
-    expect(r.estado).toBe('APROBADA'); expect(r.decision.recibo).toBeNull();
+    expect(r.estado).toBe('APROBADA'); expect(r.decision.recibo.numero).toMatch(/^REC-/);
     expect((await s.decidir(d.id, operacion, admin)).decision.fecha).toBe(r.decision.fecha);
-    expect(await p.reciboGestion.count()).toBe(0);
-    await expect(s.recuperarRecibo(d.id, admin)).rejects.toMatchObject({ status: 501 });
+    expect(await p.reciboGestion.count()).toBe(1);
+    expect((await s.recuperarRecibo(d.id, admin)).contenido.subarray(0, 5).toString()).toBe('%PDF-');
     expect((await s.listar({ q: d.codigo }, admin)).total).toBe(0);
     expect((await s.listar({ empresaId: 910001, estado: 'APROBADA' }, consulta)).registros.some(x => x.id === d.id)).toBe(true);
   });
@@ -115,7 +115,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     await p.declaracionGestion.createMany({ data: Array.from({ length: 27 }, (_, i) => ({
       envioId: `PAGINACION-${i}`, codigo: `COT-01-PAGINACION-${String(i).padStart(2, '0')}`, empresaId: 910001,
       periodo: base.periodo, recibidoEn: new Date(`2026-10-${String(i + 1).padStart(2, '0')}T10:00:00-04:00`),
-      diaPresentacion: '2026-10-01', fechaLimite: '2026-10-31', total: base.total, datos: base.datos,
+      diaPresentacion: '2026-10-01', fechaLimite: '2026-10-30', total: base.total, datos: base.datos,
     })) });
     const primera = await s.listar({ q: 'COT-01-PAGINACION', pagina: 1 }, admin), segunda = await s.listar({ q: 'COT-01-PAGINACION', pagina: 2 }, admin);
     expect(primera.total).toBe(27); expect(primera.registros).toHaveLength(25); expect(segunda.registros).toHaveLength(2);

@@ -131,9 +131,13 @@ portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data:
 
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
-
-// * GET /api/portal-empleador/empresas-demo (acceso rápido modo demo)
-
+for (const tipo of ['recibo', 'complementaria']) {
+  portalEmpleador.get(`/tramites/:codigo/${tipo}`, asyncPortal(async (req, res) => {
+    const doc = await require('../gestion-planillas/recibos').documentoPropio(req.params.codigo, req.portal.empresaId, tipo === 'complementaria');
+    res.set('Content-Disposition', `attachment; filename="${doc.numero}.pdf"`);
+    res.type('application/pdf').send(doc.contenido);
+  }));
+}
 
 // * GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla (Modo Digital SIAT / Sin Excel)
 portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', controller.autogenerarPlanillaPortal);

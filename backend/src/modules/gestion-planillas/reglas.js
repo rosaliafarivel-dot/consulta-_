@@ -15,7 +15,7 @@ function fechaCivil(valor) {
 function vencimiento(gestion, mes, excepcion) {
   if (!Number.isInteger(gestion) || gestion < 1900 || gestion > 2200 || !Number.isInteger(mes) || mes < 1 || mes > 12) falla('Periodo inválido.');
   // Política de este módulo. No modifica el calendario de liquidación financiera.
-  return excepcion ? fechaCivil(excepcion) : new Date(Date.UTC(gestion, mes + 1, 0)).toISOString().slice(0, 10);
+  return excepcion ? fechaCivil(excepcion) : require('../../services/liquidacion-portal').fechaObligacion(gestion, mes);
 }
 function dinero(valor) {
   if (!/^\d{1,12}(\.\d{1,2})?$/.test(String(valor))) falla('Importe inválido: máximo dos decimales, sin negativos.');
@@ -42,7 +42,7 @@ function requisitos(d) {
 }
 function impedimentos(d) {
   const pendientes = requisitos(d).filter(r => r.aplica && !r.verificado).map(r => `${r.nombre}: ${r.estadoRevision === 'OBSERVADO' ? 'documento observado' : r.estadoRevision === 'FALTANTE' ? 'no presentado' : 'pendiente de verificación'}`);
-  if (d.pagoVerificado && !new Prisma.Decimal(d.pagoVerificado.monto).equals(d.total)) pendientes.push('El pago verificado no coincide con el total declarado');
+  if (d.pagoVerificado && (new Prisma.Decimal(d.pagoVerificado.monto).lte(0) || new Prisma.Decimal(d.pagoVerificado.monto).gt(d.total))) pendientes.push('El pago debe ser positivo y no superar el total declarado');
   if (d.datos.inconsistencias?.length) pendientes.push(...d.datos.inconsistencias);
   if (d.estado !== 'PENDIENTE') pendientes.push('La declaración ya tiene una decisión definitiva');
   return pendientes;
