@@ -92,6 +92,11 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
     const impresion = element.querySelector<HTMLElement>('#seccionImpresionOficial')!;
     expect(impresion).not.toBeNull();
+    // Dar al fixture un contenedor propio conectado al DOM: la limpieza de
+    // raíces de TestBed/Ionic entre suites puede dejarlo desconectado.
+    const contenedor = document.createElement('div');
+    document.body.appendChild(contenedor);
+    contenedor.appendChild(element);
     const reglas: CSSMediaRule[] = [];
     for (const hoja of Array.from(document.styleSheets)) {
       for (const regla of Array.from(hoja.cssRules)) {
@@ -110,7 +115,38 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       }
     } finally {
       reglas.forEach(regla => regla.media.mediaText = 'print');
+      contenedor.remove();
     }
+  });
+
+  it('incluye producción, frontera, extras y dominicales en los otros ingresos del PDF', () => {
+    dashboard();
+    page.trabajadoresGrilla = [{ ...trabajador(), haberBasico: 2500, bonoAntiguedad: 100,
+      bonoProduccion: 200, subsidioFrontera: 50, trabajoExtraordinario: 150, pagoDominical: 25, otrosBonos: 75,
+      rcIva: 10, otrosDescuentos: 20 }];
+    page.recalcularEnVivo();
+    const datos = (page as any).construirDatosPdfActual();
+    expect(datos.trabajadores[0].otrosBonos).toBe(500);
+    expect(datos.totales.totalOtrosBonos).toBe(500);
+    expect(datos.trabajadores[0].haberBasico + datos.trabajadores[0].bonoAntiguedad + datos.trabajadores[0].otrosBonos).toBe(datos.trabajadores[0].totalGanado);
+  });
+
+  it('el PDF del historial conserva bonos, descuentos y nivelación de la nómina digital presentada', () => {
+    dashboard();
+    page.trabajadoresGrilla = [{ ...trabajador(), haberBasico: 2500, bonoAntiguedad: 100,
+      bonoProduccion: 200, subsidioFrontera: 50, trabajoExtraordinario: 150, pagoDominical: 25, otrosBonos: 75,
+      rcIva: 10, otrosDescuentos: 20 }];
+    page.recalcularEnVivo();
+    const t = page.trabajadoresGrilla[0];
+    const datos = (page as any).construirDatosPdfDesdeHistorial({ codigoTramite: 'NTC-QA', periodoGestion: 2026, periodoMes: 10,
+      detalles: [{ ciTrabajador: t.ci, haberBasico: t.haberBasico, totalGanado: t.totalGanado }],
+      portalDatos: { trabajadores: [t], formulario: { representanteLegal: { nombre: 'REPRESENTANTE QA', ci: 'QA-1' } } } });
+    expect(datos.trabajadores[0].bonoAntiguedad).toBe(100);
+    expect(datos.trabajadores[0].otrosBonos).toBe(500);
+    expect(datos.trabajadores[0].liquidoPagable).toBe(t.liquidoPagable);
+    expect(datos.totales.totalBonoAntiguedad).toBe(100);
+    expect(datos.totales.totalDiferenciaSmn).toBe(200);
+    expect(datos.representanteLegal.nombre).toBe('REPRESENTANTE QA');
   });
 
   for (const datos of ['{sesion incompleta', 'null', '{}', '{"token":"","empresa":{"id":1}}', '{"token":"qa","empresa":null}']) {

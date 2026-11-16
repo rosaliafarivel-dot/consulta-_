@@ -219,7 +219,7 @@ export class PortalDocumentosPdfService {
       { titulo: 'Días', ancho: 11, alineacion: 'center' },
       { titulo: 'Haber Básico', ancho: 23, alineacion: 'right' },
       { titulo: 'Bono Antig.', ancho: 21, alineacion: 'right' },
-      { titulo: 'Otros Bonos', ancho: 21, alineacion: 'right' },
+      { titulo: 'Otros ingresos', ancho: 21, alineacion: 'right' },
       { titulo: 'TOTAL GANADO', ancho: 25, alineacion: 'right' },
       { titulo: 'Gestora 12.71%', ancho: 23, alineacion: 'right' },
       { titulo: 'Líquido Pag.', ancho: 24, alineacion: 'right' },

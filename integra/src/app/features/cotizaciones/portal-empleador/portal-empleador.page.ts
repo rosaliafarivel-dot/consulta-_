@@ -1233,17 +1233,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.documentoHistorialSeleccionado = null;
   }
 
-  private construirDatosPdfActual(): DatosDocumentosPortalPdf {
-    const emp = this.empresaActiva!;
-    const cut = this.codigoTramiteCut || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-PROV`;
-    const mapTrabajador = (t: TrabajadorGrilla): TrabajadorPdfItem => ({
+  private mapTrabajadorPdf(t: TrabajadorGrilla): TrabajadorPdfItem {
+    return {
       ci: t.ci,
       apellidosNombres: t.apellidosNombres,
       cargo: t.cargo,
       diasPagados: Number(t.diasPagados) || 30,
       haberBasico: Number(t.haberBasico) || 0,
       bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
-      otrosBonos: Number(t.otrosBonos) || 0,
+      otrosBonos: Number([t.bonoProduccion, t.subsidioFrontera, t.trabajoExtraordinario, t.pagoDominical, t.otrosBonos]
+        .reduce((suma, importe) => suma + (Number(importe) || 0), 0).toFixed(2)),
       totalGanado: Number(t.totalGanado) || 0,
       afp: Number(t.afp) || 0,
       liquidoPagable: Number(t.liquidoPagable) || 0,
@@ -1251,7 +1250,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       diferenciaSmn: Number(t.diferenciaSmn) || 0,
       aporteDiferencia10: Number(t.aporteDiferencia10) || 0,
       aporteTotalTrabajador: Number(t.aporteTotalTrabajador) || 0,
-    });
+    };
+  }
+
+  private construirDatosPdfActual(): DatosDocumentosPortalPdf {
+    const emp = this.empresaActiva!;
+    const cut = this.codigoTramiteCut || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-PROV`;
+    const trabajadores = this.trabajadoresGrilla.map(t => this.mapTrabajadorPdf(t));
 
     return {
       codigoTramiteCut: cut,
@@ -1278,12 +1283,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       formCot03Nro: this.formCot03Nro,
       formularioInspeccion: this.formularioInspeccion,
       smnVigente: this.SMN_VIGENTE,
-      trabajadores: this.trabajadoresGrilla.map(mapTrabajador),
-      trabajadoresBajoSmn: this.trabajadoresBajoSmnLista.map(mapTrabajador),
+      trabajadores,
+      trabajadoresBajoSmn: this.trabajadoresBajoSmnLista.map(t => this.mapTrabajadorPdf(t)),
       totales: {
         totalHaberBasico: Number(this.totalesGrilla.totalHaberBasico) || 0,
         totalBonoAntiguedad: Number(this.totalesGrilla.totalBonoAntiguedad) || 0,
-        totalOtrosBonos: Number(this.totalesGrilla.totalOtrosBonos) || 0,
+        totalOtrosBonos: Number(trabajadores.reduce((suma, t) => suma + t.otrosBonos, 0).toFixed(2)),
         totalGanadoGlobal: Number(this.totalesGrilla.totalGanadoGlobal) || 0,
         totalDiferenciaSmn: Number(this.totalesGrilla.totalDiferenciaSmn) || 0,
         subtotalPlanillaDiferencia: Number(this.totalesGrilla.subtotalPlanillaDiferencia) || 0,
@@ -1327,7 +1332,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       dec.codigoTramite ||
       `CUT-${gestionHist}-${String(mesHist).padStart(2, '0')}-${String(dec.id || 0).padStart(4, '0')}`;
 
-    const trabajadores: TrabajadorPdfItem[] = (dec.detalles || []).map((d: any) => {
+    const nominaDigital = dec.portalDatos?.trabajadores;
+    const trabajadores: TrabajadorPdfItem[] = Array.isArray(nominaDigital)
+      ? nominaDigital.map((t: TrabajadorGrilla) => this.mapTrabajadorPdf(t))
+      : (dec.detalles || []).map((d: any) => {
       const obs = String(d.observacion || '');
       const diasMatch = obs.match(/D[ií]as:\s*(\d+)/i);
       const diasPagados = diasMatch ? Number(diasMatch[1]) : 30;
@@ -1356,6 +1364,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     const trabajadoresBajoSmn = trabajadores.filter((t) => t.esMenorSmn);
     const totalGanadoGlobal = trabajadores.reduce((acc, t) => acc + t.totalGanado, 0);
+    const totalBonoAntiguedad = trabajadores.reduce((acc, t) => acc + t.bonoAntiguedad, 0);
     const totalHaberBasico = trabajadores.reduce((acc, t) => acc + t.haberBasico, 0);
     const totalOtrosBonos = trabajadores.reduce((acc, t) => acc + t.otrosBonos, 0);
     const totalAfp1271 = trabajadores.reduce((acc, t) => acc + t.afp, 0);
@@ -1364,9 +1373,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const subtotalPlanillaDiferencia = trabajadoresBajoSmn.reduce((acc, t) => acc + t.aporteDiferencia10, 0);
     const subtotalPlanillaGeneral = Number(dec.subtotalAporteGeneral ?? trabajadores.reduce((a, t) => a + t.totalGanado * 0.1, 0));
 
-    const liqPortal = dec.liquidacionPortal || null;
+    const liqPortal = dec.portalDatos?.liquidacion || dec.liquidacionPortal || null;
     const resPortal = liqPortal?.resultado || null;
-    const cot01 = liqPortal?.cot01 || {};
+    const cot01 = dec.portalDatos?.formulario || liqPortal?.cot01 || {};
     const liqDb = Array.isArray(dec.liquidaciones) && dec.liquidaciones.length > 0 ? dec.liquidaciones[0] : null;
     const sancionDb = dec.sancion || null;
 
@@ -1431,7 +1440,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       trabajadoresBajoSmn,
       totales: {
         totalHaberBasico: Number(totalHaberBasico.toFixed(2)),
-        totalBonoAntiguedad: 0,
+        totalBonoAntiguedad: Number(totalBonoAntiguedad.toFixed(2)),
         totalOtrosBonos: Number(totalOtrosBonos.toFixed(2)),
         totalGanadoGlobal: Number(totalGanadoGlobal.toFixed(2)),
         totalDiferenciaSmn: Number(totalDiferenciaSmn.toFixed(2)),
