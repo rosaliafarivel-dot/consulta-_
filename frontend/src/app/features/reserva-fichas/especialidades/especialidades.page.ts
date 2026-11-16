@@ -12,6 +12,13 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class EspecialidadesPage implements OnInit {
   especialidades: Especialidad[] = [];
   filtradas: Especialidad[] = [];
+  readonly porPagina = 10;
+  pagina = 1;
+
+  get filasPagina(): Especialidad[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtradas.slice(inicio, inicio + this.porPagina);
+  }
   terminoBusqueda = '';
   cargando = true;
   vista: 'listado' | 'detalle' | 'nuevo' = 'listado';
@@ -33,11 +40,13 @@ export class EspecialidadesPage implements OnInit {
     this.medicoService.listarEspecialidades().subscribe(lista => {
       this.especialidades = lista;
       this.filtradas = lista;
+      this.pagina = 1;
       this.cargando = false;
     });
   }
 
   filtrar(evento: Event): void {
+    this.pagina = 1;
     const t = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
     this.terminoBusqueda = t;
     this.filtradas = this.especialidades.filter(e =>

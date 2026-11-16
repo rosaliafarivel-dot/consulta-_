@@ -8,6 +8,7 @@ import { TriajePage } from './triaje/triaje.page';
 import { AtencionEmergenciaPage } from './atencion/atencion.page';
 import { ObservacionEmergenciaPage } from './observacion/observacion.page';
 import { RecursosEmergenciaPage } from './recursos/recursos.page';
+import { FiltrarPacientesEmergenciasPipe } from './filtrar-pacientes.pipe';
 
 const routes: Routes = [
   {
@@ -27,7 +28,10 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [EmergenciasPage, DashboardPage, AdmisionEmergenciaPage, TriajePage, AtencionEmergenciaPage, ObservacionEmergenciaPage, RecursosEmergenciaPage],
+  declarations: [
+    EmergenciasPage, DashboardPage, AdmisionEmergenciaPage, TriajePage, AtencionEmergenciaPage,
+    ObservacionEmergenciaPage, RecursosEmergenciaPage, FiltrarPacientesEmergenciasPipe
+  ],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class EmergenciasModule {}

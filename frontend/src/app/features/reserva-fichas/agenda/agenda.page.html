@@ -40,7 +40,7 @@
   </div>
 
   <div class="vista-mobile" *ngIf="!cargando && filtradas.length > 0">
-    <div class="card-item" *ngFor="let r of filtradas" (click)="verDetalle(r)">
+    <div class="card-item" *ngFor="let r of filasPagina" (click)="verDetalle(r)">
       <div class="card-item-inner">
         <div class="card-item-badge" [ngClass]="'badge-' + r.rsr_estado">{{ r.rsr_estado }}</div>
         <div class="card-item-main">
@@ -60,28 +60,28 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargando && filtradas.length > 0">
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Agenda médica" *ngIf="!cargando && filtradas.length > 0">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Asegurado</th>
-          <th>Fecha</th>
-          <th>Hora</th>
-          <th>Especialidad</th>
-          <th>Médico</th>
-          <th>Estado</th>
-          <th class="th-acciones">Acciones</th>
+          <th scope="col">Asegurado</th>
+          <th scope="col">Fecha</th>
+          <th scope="col">Hora</th>
+          <th scope="col">Especialidad</th>
+          <th scope="col">Médico</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acciones</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let r of filtradas" (click)="verDetalle(r)">
-          <td class="td-paciente">
+        <tr *ngFor="let r of filasPagina" (click)="verDetalle(r)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
             <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
             <div class="td-paciente-datos">
               <span class="td-principal">{{ nombrePaciente(r.rsr_persona_id) }}</span>
               <span class="td-secondary">{{ documentoPaciente(r.rsr_persona_id) }}</span>
             </div>
-          </td>
+          </div></td>
           <td><span class="td-principal">{{ r.rsr_fecha | date:'dd/MM/yyyy' }}</span></td>
           <td><span class="td-principal">{{ r.rsr_hora }}</span></td>
           <td><span class="td-secondary">{{ nombreEspecialidad(r.rsr_especialidad_id) }}</span></td>
@@ -89,11 +89,16 @@
           <td>
             <ion-badge [color]="colorEstado(r.rsr_estado)">{{ etiquetaEstado(r.rsr_estado) }}</ion-badge>
           </td>
-          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(r)">Ver detalle</ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtradas.length"
+                 [pagina]="pagina" [total]="filtradas.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
 
   <div class="sin-resultados" *ngIf="!cargando && filtradas.length===0">
     <ion-icon name="calendar-outline"></ion-icon>

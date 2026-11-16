@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { combineLatest } from 'rxjs';
 import { Especialidad, Medico, Consultorio, Establecimiento } from '../../../core/models/medico.model';
 import { PlanificacionMedica, DisponibilidadPlanificacion } from '../../../core/models/reserva.model';
@@ -23,6 +23,9 @@ export class PlanificacionPage implements OnInit {
   medicosFiltrados: Medico[] = [];
   consultoriosFiltrados: Consultorio[] = [];
   terminoBusqueda = '';
+  readonly porPagina = 10;
+  pagina = 1;
+  @ViewChild('tablaBloques') private tablaBloques?: ElementRef<HTMLDivElement>;
   cargando = true;
   guardando = false;
 
@@ -87,24 +90,41 @@ export class PlanificacionPage implements OnInit {
       this.medicoService.listarEstablecimientos()
     ]).subscribe(([planificaciones, especialidades, medicos, consultorios, establecimientos]) => {
       this.planificaciones = planificaciones;
-      this.filtradas = planificaciones;
       this.especialidades = especialidades;
       this.medicos = medicos;
       this.consultorios = consultorios;
       this.establecimientos = establecimientos;
+      this.aplicarBusqueda();
       this.form.establecimientoId = this.authService.obtenerUsuarioActual()?.srs_establecimiento_id ?? establecimientos[0]?.stb_id ?? 0;
       this.cargando = false;
     });
   }
 
-  filtrar(evento: Event): void {
-    const t = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
-    this.terminoBusqueda = t;
+  get bloquesEnPagina(): PlanificacionMedica[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtradas.slice(inicio, inicio + this.porPagina);
+  }
+
+  filtrar(termino: string): void {
+    this.terminoBusqueda = termino;
+    this.cambiarPagina(1);
+    this.aplicarBusqueda();
+  }
+
+  cambiarPagina(pagina: number): void {
+    this.pagina = pagina;
+    if (this.tablaBloques) this.tablaBloques.nativeElement.scrollTop = 0;
+  }
+
+  private aplicarBusqueda(): void {
+    const t = this.terminoBusqueda.trim().toLowerCase();
     this.filtradas = this.planificaciones.filter(p =>
       this.nombreMedico(p.pln_medico_id).toLowerCase().includes(t) ||
       this.nombreEspecialidad(p.pln_especialidad_id).toLowerCase().includes(t) ||
-      p.pln_fecha.includes(t)
+      p.pln_fecha.includes(t) ||
+      p.pln_fecha.slice(0, 10).split('-').reverse().join('/').includes(t)
     );
+    this.pagina = Math.min(this.pagina, Math.max(1, Math.ceil(this.filtradas.length / this.porPagina)));
   }
 
   onEspecialidadChange(): void {

@@ -12,6 +12,8 @@ $estados: (
 }
 .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--estado, var(--ion-color-medium)); flex-shrink: 0; }
 
+.cal-contenido { min-width: 0; margin: 0 var(--space-4) var(--space-4); }
+
 // ── Barra y filtros ────────────────────────────────────────────────
 .cal-barra {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
@@ -25,9 +27,17 @@ $estados: (
 }
 .cal-vistas { max-width: 300px; }
 
-.cal-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-.cal-busqueda { flex: 1 1 220px; padding: 0; }
-.cal-filtro { flex: 1 1 170px; --background: transparent; }
+.cal-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cal-busqueda { flex: 2 1 15rem; min-width: 0; padding: 0; --box-shadow: none; --border-radius: 10px; }
+.cal-filtro {
+  flex: 1 1 9rem;
+  min-width: 0;
+  --background: var(--surface-raised);
+  --border-width: 0;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 10px;
+  ion-select { width: 100%; min-width: 0; }
+}
 
 .cal-leyenda { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 12px; font-size: 12px; color: var(--ion-color-medium); }
 .cal-leyenda-item { display: inline-flex; align-items: center; gap: 5px; }
@@ -51,19 +61,19 @@ $estados: (
 .cal-cita-sub { flex: 0 0 100%; font-size: 11px; color: var(--ion-color-medium); }
 
 // ── Mes ────────────────────────────────────────────────────────────
-.cal-mes { border: 1px solid var(--ion-color-step-150, #d7d8da); border-radius: 8px; overflow: hidden; }
+.cal-mes { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-raised); }
 .cal-mes-cabecera, .cal-mes-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-mes-cabecera {
-  background: var(--ion-color-step-50, #f4f5f8);
+  background: var(--surface-sunken);
   div { padding: 6px 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--ion-color-medium); }
 }
 .cal-celda {
   display: flex; flex-direction: column; align-items: stretch;
-  min-height: 112px; padding: 4px; border-top: 1px solid var(--ion-color-step-150, #d7d8da);
-  border-left: 1px solid var(--ion-color-step-150, #d7d8da); min-width: 0;
+  min-height: 112px; padding: 4px; border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle); min-width: 0;
 
   &:first-child { border-left: 0; }
-  &.fuera { background: var(--ion-color-step-50, #f4f5f8); .cal-celda-dia { color: var(--ion-color-medium); } }
+  &.fuera { background: var(--surface-sunken); .cal-celda-dia { color: var(--text-secondary); } }
   &.hoy .cal-celda-dia { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast, #fff); }
 }
 .cal-celda-dia {
@@ -78,22 +88,22 @@ $estados: (
 }
 
 // ── Semana / día ───────────────────────────────────────────────────
-.cal-horas { --cal-columnas: 7; border: 1px solid var(--ion-color-step-150, #d7d8da); border-radius: 8px; overflow-x: auto; }
+.cal-horas { --cal-columnas: 7; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: auto; background: var(--surface-raised); }
 .cal-horas-cabecera, .cal-horas-fila {
   display: grid; grid-template-columns: 56px repeat(var(--cal-columnas), minmax(110px, 1fr));
 }
-.cal-horas-cabecera { background: var(--ion-color-step-50, #f4f5f8); position: sticky; top: 0; z-index: 1; }
+.cal-horas-cabecera { background: var(--surface-sunken); position: sticky; top: 0; z-index: 1; }
 .cal-horas-dia {
-  padding: 6px 8px; text-align: center; border-left: 1px solid var(--ion-color-step-150, #d7d8da);
+  padding: 6px 8px; text-align: center; border-left: 1px solid var(--border-subtle);
   button {
     display: block; width: 100%; text-align: center;
     border: 0; background: transparent; font: inherit; font-weight: 600; text-transform: capitalize; cursor: pointer; color: inherit;
   }
   &.hoy button { color: var(--ion-color-primary); }
 }
-.cal-horas-fila { border-top: 1px solid var(--ion-color-step-150, #d7d8da); min-height: 44px; }
+.cal-horas-fila { border-top: 1px solid var(--border-subtle); min-height: 44px; }
 .cal-horas-etiqueta { padding: 6px; font-size: 12px; color: var(--ion-color-medium); font-variant-numeric: tabular-nums; }
-.cal-horas-celda { padding: 3px; border-left: 1px solid var(--ion-color-step-150, #d7d8da); min-width: 0; }
+.cal-horas-celda { padding: 3px; border-left: 1px solid var(--border-subtle); min-width: 0; }
 
 // ── Modales ────────────────────────────────────────────────────────
 .cal-fila-cita {

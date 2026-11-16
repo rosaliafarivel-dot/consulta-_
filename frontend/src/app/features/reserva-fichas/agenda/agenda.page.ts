@@ -19,6 +19,13 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class AgendaPage implements OnInit {
   reservas: Reserva[] = [];
   filtradas: Reserva[] = [];
+  readonly porPagina = 10;
+  pagina = 1;
+
+  get filasPagina(): Reserva[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtradas.slice(inicio, inicio + this.porPagina);
+  }
   medicos: Medico[] = [];
   especialidades: Especialidad[] = [];
   cargando = true;
@@ -70,6 +77,7 @@ export class AgendaPage implements OnInit {
   }
 
   filtrar(evento?: Event): void {
+    this.pagina = 1;
     const t = evento
       ? (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? ''
       : this.terminoBusqueda.toLowerCase();

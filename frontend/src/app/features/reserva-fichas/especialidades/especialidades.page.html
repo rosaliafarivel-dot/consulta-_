@@ -22,7 +22,7 @@
   </div>
 
   <div class="vista-mobile" *ngIf="!cargando && filtradas.length > 0">
-    <div class="card-item" *ngFor="let esp of filtradas" (click)="verDetalle(esp)">
+    <div class="card-item" *ngFor="let esp of filasPagina" (click)="verDetalle(esp)">
       <div class="card-item-inner">
         <div class="card-item-badge" [ngClass]="esp.spc_activa ? 'badge-success' : 'badge-medium'">{{ esp.spc_activa ? 'Activa' : 'Inactiva' }}</div>
         <div class="card-item-main">
@@ -40,27 +40,27 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargando && filtradas.length > 0">
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Especialidades" *ngIf="!cargando && filtradas.length > 0">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Nombre</th>
-          <th>Descripción</th>
-          <th>Duración</th>
-          <th>Fichas Virtuales</th>
-          <th>Fichas Presenciales</th>
-          <th>Estado</th>
-          <th class="th-acciones">Acciones</th>
+          <th scope="col">Nombre</th>
+          <th scope="col">Descripción</th>
+          <th scope="col">Duración</th>
+          <th scope="col">Fichas Virtuales</th>
+          <th scope="col">Fichas Presenciales</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acciones</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let esp of filtradas" (click)="verDetalle(esp)">
-          <td class="td-paciente">
+        <tr *ngFor="let esp of filasPagina" (click)="verDetalle(esp)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
             <div class="td-icono"><ion-icon name="medical-outline"></ion-icon></div>
             <div>
               <span class="td-principal">{{ esp.spc_nombre }}</span>
             </div>
-          </td>
+          </div></td>
           <td><span class="td-secondary">{{ esp.spc_descripcion }}</span></td>
           <td><span class="td-principal">{{ esp.spc_duracion_consulta }} min</span></td>
           <td><span class="td-principal">{{ esp.spc_fichas_virtuales }}</span></td>
@@ -68,11 +68,16 @@
           <td>
             <ion-badge [color]="esp.spc_activa?'success':'medium'">{{ esp.spc_activa ? 'Activa' : 'Inactiva' }}</ion-badge>
           </td>
-          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(esp)">Ver detalle</ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtradas.length"
+                 [pagina]="pagina" [total]="filtradas.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
 
   <div class="sin-resultados" *ngIf="!cargando && filtradas.length===0">
     <ion-icon name="search-outline"></ion-icon>

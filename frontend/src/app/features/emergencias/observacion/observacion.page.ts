@@ -13,6 +13,9 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class ObservacionEmergenciaPage implements OnInit {
   pacientes: PacienteObservacion[] = [];
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
 
   vista: 'listado' | 'detalle' | 'alta' = 'listado';
   seleccionado: PacienteObservacion | null = null;
@@ -33,7 +36,12 @@ export class ObservacionEmergenciaPage implements OnInit {
       this.cargando = false;
       // Mantener seleccionado sincronizado si sigue en la lista (tras mutaciones).
       if (this.seleccionado) {
-        this.seleccionado = this.pacientes.find(p => p.id === this.seleccionado!.id) ?? null;
+        const id = this.seleccionado.id;
+        this.seleccionado = this.pacientes.find(p => p.id === id) ?? null;
+        if (!this.seleccionado) {
+          this.pagina = 1;
+          this.volver();
+        }
       }
     });
   }
@@ -49,6 +57,12 @@ export class ObservacionEmergenciaPage implements OnInit {
   }
 
   ocupadas(): number { return this.pacientes.length; }
+
+  etiquetaEstado(estado: string): string {
+    return estado === 'critico' ? 'Crítico' : estado.charAt(0).toUpperCase() + estado.slice(1);
+  }
+
+  volverAlDetalle(): void { this.vista = 'detalle'; }
 
   verDetalle(p: PacienteObservacion): void {
     this.seleccionado = p;

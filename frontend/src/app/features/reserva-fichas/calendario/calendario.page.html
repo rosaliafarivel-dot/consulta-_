@@ -7,6 +7,7 @@
   </div>
 
   <!-- Barra: período + vista -->
+  <div class="cal-contenido">
   <div class="cal-barra">
     <div class="cal-nav">
       <ion-button fill="outline" size="small" (click)="mover(-1)" aria-label="Anterior">
@@ -31,21 +32,21 @@
       [(ngModel)]="filtros.texto" (ionInput)="filtrar()" [debounce]="250"
       placeholder="Paciente, documento o médico" mode="md" class="cal-busqueda"></ion-searchbar>
     <ion-item class="cal-filtro">
-      <ion-label>Médico</ion-label>
+      <ion-label position="stacked">Médico</ion-label>
       <ion-select [(ngModel)]="filtros.medicoId" (ngModelChange)="filtrar()" interface="popover">
         <ion-select-option [value]="null">Todos</ion-select-option>
         <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">{{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="cal-filtro">
-      <ion-label>Especialidad</ion-label>
+      <ion-label position="stacked">Especialidad</ion-label>
       <ion-select [(ngModel)]="filtros.especialidadId" (ngModelChange)="filtrar()" interface="popover">
         <ion-select-option [value]="null">Todas</ion-select-option>
         <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="cal-filtro">
-      <ion-label>Estado</ion-label>
+      <ion-label position="stacked">Estado</ion-label>
       <ion-select [(ngModel)]="filtros.estado" (ngModelChange)="filtrar()" interface="popover">
         <ion-select-option *ngFor="let e of estados" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
       </ion-select>
@@ -121,6 +122,7 @@
       No hay citas en este período{{ hayFiltros ? ' con los filtros aplicados' : '' }}.
     </p>
   </ng-container>
+  </div>
 </ion-content>
 
 <!-- "+N más": citas del día desplegadas -->

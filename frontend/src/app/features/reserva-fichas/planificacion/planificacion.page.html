@@ -24,7 +24,9 @@
 
   <ng-container *ngIf="subvista === 'bloques'">
     <div class="filtros-barra">
-      <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar médico, especialidad o fecha..." mode="md" class="barra-busqueda" [debounce]="300"></ion-searchbar>
+      <ion-searchbar [value]="terminoBusqueda" (ionInput)="filtrar($event.detail.value ?? '')"
+                     placeholder="Buscar médico, especialidad o fecha" aria-label="Buscar bloques planificados"
+                     mode="md" class="barra-busqueda"></ion-searchbar>
     </div>
 
     <div class="cargando-contenedor" *ngIf="cargando">
@@ -32,7 +34,7 @@
     </div>
 
     <div class="vista-mobile" *ngIf="!cargando && filtradas.length > 0">
-    <div class="card-item" *ngFor="let p of filtradas" (click)="verDetalle(p)">
+    <div class="card-item" *ngFor="let p of bloquesEnPagina" (click)="verDetalle(p)">
       <div class="card-item-inner">
         <div class="card-item-badge" [ngClass]="p.pln_estado === 'activo' ? 'badge-success' : 'badge-medium'">{{ p.pln_estado === 'activo' ? 'Activo' : 'Suspendido' }}</div>
         <div class="card-item-main">
@@ -53,42 +55,47 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargando && filtradas.length > 0">
+  <div #tablaBloques class="vista-table bloques-tabla" *ngIf="!cargando && filtradas.length > 0"
+       tabindex="0" role="region" aria-label="Bloques de agenda planificados">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Fecha</th>
-          <th>Horario</th>
-          <th>Médico</th>
-          <th>Especialidad</th>
-          <th>Consultorio</th>
-          <th>Cupos presenciales</th>
-          <th>Cupos virtuales</th>
-          <th>Estado</th>
-          <th class="th-acciones">Acciones</th>
+          <th scope="col">Fecha y horario</th>
+          <th scope="col">Médico y especialidad</th>
+          <th scope="col">Consultorio</th>
+          <th scope="col">Cupos libres / total</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acción</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let p of filtradas" (click)="verDetalle(p)">
-          <td><span class="td-principal">{{ p.pln_fecha | date:'dd/MM/yyyy' }}</span></td>
-          <td><span class="td-principal">{{ p.pln_hora_inicio }} - {{ p.pln_hora_fin }}</span></td>
-          <td><span class="td-secondary">{{ nombreMedico(p.pln_medico_id) }}</span></td>
-          <td><span class="td-secondary">{{ nombreEspecialidad(p.pln_especialidad_id) }}</span></td>
+        <tr *ngFor="let p of bloquesEnPagina" (click)="verDetalle(p)">
+          <td><strong>{{ p.pln_fecha | date:'dd/MM/yyyy' }}</strong><small>{{ p.pln_hora_inicio }} – {{ p.pln_hora_fin }}</small></td>
+          <td class="medico-bloque"><strong>{{ nombreMedico(p.pln_medico_id) }}</strong><small>{{ nombreEspecialidad(p.pln_especialidad_id) }}</small></td>
           <td><span class="td-secondary">{{ nombreConsultorio(p.pln_consultorio_id) }}</span></td>
-          <td><span class="td-principal">{{ p.pln_cupos_presenciales - p.pln_cupos_presenciales_ocupados }}/{{ p.pln_cupos_presenciales }}</span></td>
-          <td><span class="td-principal">{{ p.pln_cupos_virtuales - p.pln_cupos_virtuales_ocupados }}/{{ p.pln_cupos_virtuales }}</span></td>
+          <td>
+            <div>Presencial <strong>{{ p.pln_cupos_presenciales - p.pln_cupos_presenciales_ocupados }}/{{ p.pln_cupos_presenciales }}</strong></div>
+            <div>Virtual <strong>{{ p.pln_cupos_virtuales - p.pln_cupos_virtuales_ocupados }}/{{ p.pln_cupos_virtuales }}</strong></div>
+          </td>
           <td>
             <ion-badge [color]="p.pln_estado==='activo'?'success':'medium'">{{ p.pln_estado==='activo' ? 'Activo' : 'Suspendido' }}</ion-badge>
           </td>
-          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+          <td class="td-acciones">
+            <ion-button fill="clear" size="small" [attr.aria-label]="'Ver detalle del bloque de ' + nombreMedico(p.pln_medico_id)"
+                        (click)="$event.stopPropagation(); verDetalle(p)">Ver detalle</ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
 
+  <app-paginador class="bloques-paginador" *ngIf="!cargando && filtradas.length"
+                 [pagina]="pagina" [total]="filtradas.length" [porPagina]="porPagina"
+                 (paginaCambio)="cambiarPagina($event)"></app-paginador>
+
   <div class="sin-resultados" *ngIf="!cargando && filtradas.length===0">
     <ion-icon name="calendar-outline"></ion-icon>
-    <p>Sin bloques planificados</p>
+    <p>{{ terminoBusqueda.trim() ? 'No hay bloques que coincidan con la búsqueda' : 'Sin bloques planificados' }}</p>
   </div>
   </ng-container>
 

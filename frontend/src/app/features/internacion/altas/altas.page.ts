@@ -12,6 +12,9 @@ export class AltasPage implements OnInit {
   solicitudes: SolicitudAlta[] = [];
   seleccionada: SolicitudAlta | null = null;
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   procesada = false;
 
   form = {
@@ -64,6 +67,7 @@ export class AltasPage implements OnInit {
   }
 
   volver(): void {
+    if (this.procesada) this.pagina = 1;
     this.seleccionada = null;
     this.procesada = false;
     this.form = { epicrisis: '', diagnosticoEgreso: '', tipoAlta: 'alta_medica', condicionEgreso: 'mejorado', indicaciones: '' };

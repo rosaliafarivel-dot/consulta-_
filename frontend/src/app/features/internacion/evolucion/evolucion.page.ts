@@ -12,7 +12,12 @@ export class EvolucionPage implements OnInit {
   pacientes: PacienteInternado[] = [];
   pacienteSeleccionado: PacienteInternado | null = null;
   evoluciones: EvolucionRegistro[] = [];
+  cargandoEvoluciones = false;
+  errorEvoluciones = false;
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   mostrarFormulario = false;
   guardado = false;
 
@@ -35,7 +40,20 @@ export class EvolucionPage implements OnInit {
     this.evoluciones = [];
     this.mostrarFormulario = false;
     this.guardado = false;
-    this.internacionService.listarEvoluciones(p.id).subscribe(ev => this.evoluciones = ev.reverse());
+    this.cargandoEvoluciones = true;
+    this.errorEvoluciones = false;
+    this.internacionService.listarEvoluciones(p.id).subscribe({
+      next: evoluciones => {
+        if (this.pacienteSeleccionado !== p) return;
+        this.evoluciones = [...evoluciones].reverse();
+        this.cargandoEvoluciones = false;
+      },
+      error: () => {
+        if (this.pacienteSeleccionado !== p) return;
+        this.cargandoEvoluciones = false;
+        this.errorEvoluciones = true;
+      }
+    });
   }
 
   guardar(): void {

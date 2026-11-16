@@ -11,6 +11,9 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class DietasPage implements OnInit {
   dietas: AsignacionDieta[] = [];
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   editando: AsignacionDieta | null = null;
   historialAbiertoId: number | null = null;
 

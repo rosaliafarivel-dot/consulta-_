@@ -1,177 +1,135 @@
-<ion-header>
-  <ion-toolbar color="secondary">
-    <ion-buttons slot="start" *ngIf="vista !== 'listado'">
-      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
-    </ion-buttons>
-    <ion-title>{{ vista === 'listado' ? 'Solicitudes Imagenología' : 'Nueva Solicitud' }}</ion-title>
-  </ion-toolbar>
-</ion-header>
-
 <ion-content>
-
-<!-- ===== LISTADO ===== -->
-<ng-container *ngIf="vista === 'listado'">
-  <div class="filtros-chips">
-    <ion-chip *ngFor="let e of estados" [color]="filtroEstado === e ? 'primary' : 'medium'" [outline]="filtroEstado !== e" (click)="cambiarFiltro(e)">
-      {{ etiquetaEstado(e) }}
-    </ion-chip>
-  </div>
-
-  <div *ngIf="cargando" class="cargando-contenedor">
-    <ion-spinner name="crescent" color="primary"></ion-spinner>
-  </div>
-
-  <div *ngIf="!cargando">
-    <div class="resumen-barra">
-      <div class="resumen-item">
-        <span class="resumen-valor">{{ filtradas.length }}</span>
-        <span class="resumen-label">Solicitudes</span>
+  <app-page-scaffold titulo="Solicitudes de imagenología" subtitulo="Consulta y registra solicitudes de estudios.">
+    <ion-button acciones *ngIf="vista === 'listado' && !cargando && !errorCarga" (click)="abrirNuevo()">
+      <ion-icon name="add-outline" slot="start" aria-hidden="true"></ion-icon>Nueva solicitud
+    </ion-button>
+    <ng-container *ngIf="vista === 'listado'">
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div *ngIf="errorCarga" class="panel aviso aviso-acciones" role="status">
+        <span>No se pudieron cargar las solicitudes.</span>
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
       </div>
-      <ion-button size="small" fill="solid" color="light" class="boton-nueva-solicitud" (click)="abrirNuevo()">
-        <ion-icon name="add-outline" slot="start"></ion-icon>Nueva
-      </ion-button>
-    </div>
+      <ng-container *ngIf="!cargando && !errorCarga">
+        <div class="panel controles" role="group" aria-label="Buscar y filtrar solicitudes">
+          <ion-searchbar aria-label="Buscar por paciente, CI, estudio o médico" placeholder="Buscar por paciente, CI, estudio o médico" [value]="filtro"
+                         (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+          <ion-select label="Estado" labelPlacement="stacked" interface="action-sheet" [value]="filtroEstado"
+                      (ionChange)="cambiarFiltro($event.detail.value)">
+            <ion-select-option *ngFor="let e of estados" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+          </ion-select>
+        </div>
+        <section class="panel" aria-labelledby="tabla-imagen">
+          <ng-container *ngIf="filtradas | filtrarImagen:filtro:['paciente', 'ci', 'estudio', 'medicoSolicitante'] as filas">
+            <header class="panel-cabecera">
+              <h2 id="tabla-imagen">Solicitudes registradas</h2>
+              <span class="contador" role="status">{{ filas.length }} de {{ solicitudes.length }}</span>
+            </header>
+            <ng-container *ngIf="filas.length; else listaVacia">
+              <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="tabla-imagen">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Paciente</th>
+                      <th scope="col">Estudio</th>
+                      <th scope="col">Solicitante</th>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let fila of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                      <th scope="row"><strong>{{ fila.paciente }}</strong><small *ngIf="fila.ci">CI {{ fila.ci }}</small></th>
+                      <td>{{ fila.estudio }}<span class="urgente" *ngIf="fila.urgente">Urgente</span></td>
+                      <td>{{ fila.medicoSolicitante || '—' }}</td>
+                      <td class="fecha">{{ fila.fecha | date:'dd/MM/yyyy' }}</td>
+                      <td><span class="estado" [attr.data-color]="colorEstado(fila.estado)">{{ etiquetaEstado(fila.estado) }}</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                             (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+            </ng-container>
+            <ng-template #listaVacia>
+              <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin solicitudes en el estado seleccionado.' }}</p>
+            </ng-template>
+          </ng-container>
+        </section>
+      </ng-container>
+    </ng-container>
 
-    <ion-list *ngIf="filtradas.length > 0">
-      <ion-item *ngFor="let s of filtradas" detail button>
-        <ion-icon [name]="iconoTipo(s.tipo)" slot="start" [color]="s.urgente ? 'danger' : 'primary'"></ion-icon>
-        <ion-label>
-          <h2>
-            {{ s.paciente }}
-            <ion-badge *ngIf="s.urgente" color="danger" class="urgente-badge">URGENTE</ion-badge>
-          </h2>
-          <p>CI: {{ s.ci }} — {{ s.medicoSolicitante }}</p>
-          <p>{{ s.estudio }}</p>
-          <p>{{ s.fecha | date:'dd/MM/yyyy' }}</p>
-        </ion-label>
-        <ion-badge slot="end" [color]="colorEstado(s.estado)">{{ etiquetaEstado(s.estado) }}</ion-badge>
-      </ion-item>
-    </ion-list>
+    <ng-container *ngIf="vista === 'nuevo'">
+      <section class="panel confirmacion" *ngIf="guardado" role="status">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <h2>Solicitud registrada</h2>
+        <ion-button fill="outline" (click)="volver()">Ver solicitudes</ion-button>
+      </section>
 
-    <div *ngIf="filtradas.length === 0" class="sin-resultados">
-      <ion-icon name="scan-outline"></ion-icon>
-      <p>Sin solicitudes con el filtro seleccionado</p>
-    </div>
-  </div>
-</ng-container>
+      <section class="panel formulario" *ngIf="!guardado" aria-labelledby="nueva-solicitud">
+        <header class="panel-cabecera">
+          <h2 id="nueva-solicitud">Nueva solicitud</h2>
+          <ion-button size="small" fill="outline" (click)="volver()" [disabled]="guardando">Volver al listado</ion-button>
+        </header>
 
-<!-- ===== NUEVO ===== -->
-<ng-container *ngIf="vista === 'nuevo'">
-  <div class="exito-contenedor" *ngIf="guardado">
-    <ion-icon name="checkmark-circle" color="success"></ion-icon>
-    <h2>Solicitud registrada</h2>
-    <p>La solicitud ha sido creada con estado "Pendiente".</p>
-    <ion-button expand="block" class="boton-volver" (click)="volver()">Ver solicitudes</ion-button>
-  </div>
+        <p class="aviso voz-aviso" *ngIf="camposFaltantesVoz.length && !procesandoVoz" role="status">
+          Faltan datos: <strong>{{ camposFaltantesVoz.join(', ') }}</strong>. Puedes seguir dictando.
+        </p>
 
-  <ng-container *ngIf="!guardado">
-    <div class="voz-alerta" *ngIf="camposFaltantesVoz.length > 0 && !procesandoVoz">
-      <ion-icon name="information-circle-outline" color="warning"></ion-icon>
-      Faltan datos: <strong>{{ camposFaltantesVoz.join(', ') }}</strong>. Puedes seguir dictando.
-    </div>
+        <section class="seccion-formulario" aria-labelledby="paciente-solicitud">
+          <h3 id="paciente-solicitud">Paciente</h3>
+          <div class="campos">
+            <ion-input label="CI del asegurado *" labelPlacement="stacked" [value]="form.ci" (ionInput)="onCiInput($event)"
+                       placeholder="Ej. 7123456" inputmode="numeric" clearInput required>
+              <ion-spinner *ngIf="buscandoPaciente" name="crescent" slot="end" aria-label="Buscando paciente"></ion-spinner>
+            </ion-input>
+            <ion-input *ngIf="estadoBusqueda !== 'idle'" label="Nombre completo *" labelPlacement="stacked"
+                       [(ngModel)]="form.paciente" placeholder="Apellidos, Nombre" [readonly]="estadoBusqueda === 'encontrado'" required></ion-input>
+          </div>
+          <p class="nota-formulario" *ngIf="estadoBusqueda === 'encontrado' && pacienteEncontrado as paciente" role="status"
+             [class.alerta]="!paciente.derechos.vigente">
+            {{ paciente.derechos.vigente ? 'Derechos vigentes' : paciente.derechos.motivo }}
+          </p>
+          <p class="nota-formulario alerta" *ngIf="estadoBusqueda === 'no_encontrado'" role="status">
+            CI no registrado en el padrón. Ingresa el nombre manualmente.
+          </p>
+        </section>
 
-    <p class="form-seccion">Datos del paciente</p>
-    <ion-list>
-      <ion-item>
-        <ion-label position="stacked">CI del asegurado <ion-text color="danger">*</ion-text></ion-label>
-        <ion-input
-          [value]="form.ci"
-          (ionInput)="onCiInput($event)"
-          placeholder="Ej: 7123456"
-          type="text"
-          inputmode="numeric"
-          clearInput>
-        </ion-input>
-        <ion-spinner *ngIf="buscandoPaciente" name="crescent" slot="end" color="primary"></ion-spinner>
-      </ion-item>
-    </ion-list>
+        <section class="seccion-formulario" aria-labelledby="datos-solicitud">
+          <h3 id="datos-solicitud">Datos de la solicitud</h3>
+          <div class="campos">
+            <div class="campo-medico">
+              <ion-input *ngIf="!medicoEncontrado" label="Médico solicitante *" labelPlacement="stacked"
+                         [value]="terminoBusquedaMedico" (ionInput)="onBusquedaMedicoInput($event)" placeholder="Buscar por CI o nombre"></ion-input>
+              <ion-input *ngIf="medicoEncontrado" label="Médico solicitante *" labelPlacement="stacked" [value]="terminoBusquedaMedico" readonly></ion-input>
+              <ion-button size="small" fill="clear" *ngIf="medicoEncontrado" (click)="limpiarMedico()">Cambiar médico</ion-button>
+              <p class="nota-formulario" *ngIf="medicoEncontrado?.mdc_registro_profesional">Registro profesional {{ medicoEncontrado?.mdc_registro_profesional }}</p>
+              <ul class="sugerencias" *ngIf="medicosSugeridos.length" aria-label="Médicos encontrados">
+                <li *ngFor="let m of medicosSugeridos">
+                  <button type="button" (click)="seleccionarMedico(m)">
+                    <strong>{{ m.mdc_apellido_paterno }} {{ m.mdc_apellido_materno }}, {{ m.mdc_nombre }}</strong>
+                    <small *ngIf="m.mdc_ci">CI {{ m.mdc_ci }}</small>
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <ion-select label="Estudio *" labelPlacement="stacked" [(ngModel)]="form.estudio" placeholder="Seleccionar estudio"
+                          interface="action-sheet" aria-required="true">
+                <ion-select-option *ngFor="let e of catalogoEstudios" [value]="e.nombre">{{ e.nombre }}</ion-select-option>
+              </ion-select>
+              <ion-toggle class="urgencia-control" [(ngModel)]="form.urgente" color="danger">Marcar como urgente</ion-toggle>
+            </div>
+          </div>
+        </section>
 
-    <div *ngIf="estadoBusqueda === 'encontrado' && pacienteEncontrado" class="paciente-card encontrado">
-      <ion-icon name="person-circle-outline" class="paciente-icono"></ion-icon>
-      <div class="paciente-datos">
-        <h3>{{ pacienteEncontrado.nombreCompleto }}</h3>
-        <p><ion-badge [color]="pacienteEncontrado.derechos.vigente ? 'success' : 'danger'">{{ pacienteEncontrado.derechos.vigente ? 'Derechos vigentes' : pacienteEncontrado.derechos.motivo }}</ion-badge></p>
-      </div>
-    </div>
-
-    <div *ngIf="estadoBusqueda === 'no_encontrado'" class="paciente-card no-encontrado">
-      <ion-icon name="alert-circle-outline" class="paciente-icono"></ion-icon>
-      <div>
-        <p><strong>CI no registrado en el padrón.</strong></p>
-        <p>Ingrese el nombre manualmente.</p>
-      </div>
-    </div>
-
-    <ion-list *ngIf="estadoBusqueda !== 'idle'">
-      <ion-item>
-        <ion-label position="stacked">
-          Nombre completo <ion-text color="danger">*</ion-text>
-          <ion-text *ngIf="estadoBusqueda === 'encontrado'" color="success" class="nota-inline">(autocompletado)</ion-text>
-        </ion-label>
-        <ion-input [(ngModel)]="form.paciente" placeholder="Apellidos, Nombre" [readonly]="estadoBusqueda === 'encontrado'" clearInput></ion-input>
-      </ion-item>
-    </ion-list>
-
-    <p class="form-seccion">Datos de la solicitud</p>
-
-    <ion-list>
-      <ion-item>
-        <ion-label position="stacked">Médico solicitante <ion-text color="danger">*</ion-text></ion-label>
-        <ion-input *ngIf="!medicoEncontrado" [value]="terminoBusquedaMedico" (ionInput)="onBusquedaMedicoInput($event)" placeholder="Buscar por CI o nombre..." type="text" clearInput></ion-input>
-        <ion-input *ngIf="medicoEncontrado" [value]="terminoBusquedaMedico" readonly></ion-input>
-        <ion-button *ngIf="medicoEncontrado" fill="clear" size="small" slot="end" color="medium" (click)="limpiarMedico()">
-          <ion-icon name="close-outline" slot="icon-only"></ion-icon>
-        </ion-button>
-      </ion-item>
-    </ion-list>
-
-    <ion-list *ngIf="medicosSugeridos.length > 0" class="lista-sugerencias">
-      <ion-item *ngFor="let m of medicosSugeridos" button (click)="seleccionarMedico(m)">
-        <ion-icon name="medical-outline" slot="start" color="primary"></ion-icon>
-        <ion-label>
-          <h3>{{ m.mdc_apellido_paterno }} {{ m.mdc_apellido_materno }}, {{ m.mdc_nombre }}</h3>
-          <p>CI: {{ m.mdc_ci }}</p>
-        </ion-label>
-      </ion-item>
-    </ion-list>
-
-    <div *ngIf="medicoEncontrado" class="paciente-card encontrado">
-      <ion-icon name="medical-outline" class="paciente-icono"></ion-icon>
-      <div class="paciente-datos">
-        <h3>Dr. {{ medicoEncontrado.mdc_apellido_paterno }} {{ medicoEncontrado.mdc_apellido_materno }}, {{ medicoEncontrado.mdc_nombre }}</h3>
-        <p>Reg. Prof.: {{ medicoEncontrado.mdc_registro_profesional }}</p>
-      </div>
-    </div>
-
-    <ion-list>
-      <ion-item>
-        <ion-label position="stacked">Estudio <ion-text color="danger">*</ion-text></ion-label>
-        <ion-select [(ngModel)]="form.estudio" placeholder="Seleccionar estudio" interface="action-sheet">
-          <ion-select-option *ngFor="let e of catalogoEstudios" [value]="e.nombre">{{ e.nombre }}</ion-select-option>
-        </ion-select>
-      </ion-item>
-    </ion-list>
-
-    <ion-list>
-      <ion-item>
-        <ion-label>Urgente</ion-label>
-        <ion-toggle [(ngModel)]="form.urgente" color="danger" slot="end"></ion-toggle>
-      </ion-item>
-    </ion-list>
-
-    <div class="botones-accion">
-      <ion-button expand="block" color="secondary" (click)="guardar()" [disabled]="!formValido() || guardando">
-        <ion-icon slot="start" name="scan-outline"></ion-icon>
-        Registrar solicitud
-      </ion-button>
-    </div>
-
-    <app-dictado-voz
-      [procesando]="procesandoVoz"
-      (transcripcion)="procesarTranscripcionSolicitud($event)"
-      (error)="onErrorVoz($event)">
-    </app-dictado-voz>
-  </ng-container>
-</ng-container>
-
+        <footer class="panel-pie">
+          <ion-button (click)="guardar()" [disabled]="!formValido() || guardando">
+            <ion-icon slot="start" name="save-outline" aria-hidden="true"></ion-icon>Registrar solicitud
+          </ion-button>
+        </footer>
+      </section>
+      <app-dictado-voz *ngIf="!guardado" [procesando]="procesandoVoz"
+                       (transcripcion)="procesarTranscripcionSolicitud($event)" (error)="onErrorVoz($event)"></app-dictado-voz>
+    </ng-container>
+  </app-page-scaffold>
 </ion-content>

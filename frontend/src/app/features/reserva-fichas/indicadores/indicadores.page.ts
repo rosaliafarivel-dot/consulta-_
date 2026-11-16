@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { combineLatest } from 'rxjs';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { combineLatest, forkJoin, Subscription, take } from 'rxjs';
 import {
   ProductividadService,
   IndicadoresPeriodo,
@@ -29,8 +29,21 @@ const ETIQUETAS_MOTIVO: Record<MotivoInasistencia | 'sin_especificar', string> =
   templateUrl: './indicadores.page.html',
   styleUrls: ['./indicadores.page.scss']
 })
-export class IndicadoresPage implements OnInit {
+export class IndicadoresPage implements OnInit, OnDestroy {
   cargando = true;
+  error = false;
+  private inicio?: Subscription;
+  private consulta?: Subscription;
+
+  readonly metricas = [
+    { clave: 'atendidas', etiqueta: 'Atendidas' },
+    { clave: 'inasistencias', etiqueta: 'Inasistencias' },
+    { clave: 'noAsignadas', etiqueta: 'No asignadas' },
+  ] as const;
+  metrica: 'atendidas' | 'inasistencias' | 'noAsignadas' = 'atendidas';
+  medicoGrafico: number | null = null;
+  motivoGrafico: InasistenciaPorMotivo | null = null;
+  filasProductividad: Record<string, unknown>[] = [];
 
   desde = '';
   hasta = '';
@@ -63,12 +76,24 @@ export class IndicadoresPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    combineLatest({
+    this.inicializar();
+  }
+
+  ngOnDestroy(): void {
+    this.inicio?.unsubscribe();
+    this.consulta?.unsubscribe();
+  }
+
+  inicializar(): void {
+    this.inicio?.unsubscribe();
+    this.cargando = true;
+    this.error = false;
+    this.inicio = combineLatest({
       reservas: this.reservaSrv.listarReservas(),
       medicos: this.medicoSrv.listarMedicos(),
       especialidades: this.medicoSrv.listarEspecialidades(),
       establecimientos: this.medicoSrv.listarEstablecimientos()
-    }).subscribe(({ reservas, medicos, especialidades, establecimientos }) => {
+    }).pipe(take(1)).subscribe({ next: ({ reservas, medicos, especialidades, establecimientos }) => {
       this.medicos = medicos;
       this.especialidades = especialidades;
       this.establecimientos = establecimientos;
@@ -76,15 +101,26 @@ export class IndicadoresPage implements OnInit {
       // Rango por defecto: todo el período con datos, para no mostrar un panel
       // vacío cuando la fecha del sistema no coincide con la data estática.
       const fechas = [...new Set(reservas.map(r => r.rsr_fecha))].sort();
-      this.desde = fechas[0] ?? '';
-      this.hasta = fechas[fechas.length - 1] ?? '';
+      const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts().filter(p => p.type !== 'literal');
+      const fechaActual = ['year', 'month', 'day'].map(tipo => hoy.find(p => p.type === tipo)?.value).join('-');
+      this.desde = fechas[0]?.slice(0, 10) ?? fechaActual;
+      this.hasta = fechas[fechas.length - 1]?.slice(0, 10) ?? fechaActual;
 
       this.aplicarFiltros();
-    });
+    }, error: () => this.mostrarError() });
   }
 
   aplicarFiltros(): void {
-    if (!this.desde || !this.hasta) return;
+    this.consulta?.unsubscribe();
+    this.error = false;
+    this.indicadores = null;
+    this.medicoGrafico = null;
+    this.motivoGrafico = null;
+    if (!this.desde || !this.hasta || this.desde > this.hasta) {
+      this.cargando = false;
+      return;
+    }
     this.cargando = true;
 
     const filtro: FiltroProductividad = {
@@ -93,32 +129,54 @@ export class IndicadoresPage implements OnInit {
       establecimientoId: this.establecimientoId ?? undefined
     };
 
-    combineLatest({
-      indicadores: this.productividadSrv.indicadoresPeriodo(this.desde, this.hasta, filtro),
-      productividad: this.productividadSrv.productividadPorMedico(this.desde, this.hasta, filtro),
-      motivos: this.productividadSrv.inasistenciasPorMotivo(this.desde, this.hasta, filtro)
-    }).subscribe(({ indicadores, productividad, motivos }) => {
+    this.consulta = forkJoin([
+      this.productividadSrv.indicadoresPeriodo(this.desde, this.hasta, filtro),
+      this.productividadSrv.productividadPorMedico(this.desde, this.hasta, filtro),
+      this.productividadSrv.inasistenciasPorMotivo(this.desde, this.hasta, filtro)
+    ]).subscribe({ next: ([indicadores, productividad, motivos]) => {
       this.indicadores = indicadores;
       this.productividadMedicos = productividad;
       this.inasistenciasPorMotivo = motivos;
+      this.actualizarTabla();
       this.cargando = false;
-    });
+    }, error: () => this.mostrarError() });
   }
 
-  get filasProductividad(): Record<string, any>[] {
-    return this.productividadMedicos.map(p => ({
+  get medicosGrafico(): ProductividadMedico[] {
+    return [...this.productividadMedicos].filter(p => p[this.metrica] > 0)
+      .sort((a, b) => b[this.metrica] - a[this.metrica]).slice(0, 8);
+  }
+
+  get maximoGrafico(): number {
+    return Math.max(1, ...this.productividadMedicos.map(p => p[this.metrica]));
+  }
+
+  get totalMotivos(): number {
+    return this.inasistenciasPorMotivo.reduce((total, motivo) => total + motivo.cantidad, 0);
+  }
+
+  elegirMedico(id: number | null): void {
+    this.medicoGrafico = this.medicoGrafico === id ? null : id;
+    this.actualizarTabla();
+  }
+
+  cambiarMetrica(metrica: typeof this.metrica): void {
+    this.metrica = metrica;
+    this.elegirMedico(null);
+  }
+
+  private actualizarTabla(): void {
+    this.filasProductividad = this.productividadMedicos.filter(p => this.medicoGrafico === null || p.medicoId === this.medicoGrafico).map(p => ({
       ...p,
+      id: p.medicoId,
       _capacidad: p.capacidadInstalada,
-      _ocupacion: `${Math.round(p.tasaOcupacion * 100)}%`
+      _ocupacion: this.porcentaje(p.tasaOcupacion)
     }));
   }
 
-  get maxInasistenciasMotivo(): number {
-    return Math.max(1, ...this.inasistenciasPorMotivo.map(m => m.cantidad));
-  }
-
-  porcentajeMotivo(cantidad: number): number {
-    return Math.round((cantidad / this.maxInasistenciasMotivo) * 100);
+  private mostrarError(): void {
+    this.cargando = false;
+    this.error = true;
   }
 
   etiquetaMotivo(motivo: MotivoInasistencia | 'sin_especificar'): string {
@@ -126,7 +184,7 @@ export class IndicadoresPage implements OnInit {
   }
 
   porcentaje(valor: number): string {
-    return `${Math.round(valor * 100)}%`;
+    return new Intl.NumberFormat('es-BO', { style: 'percent', maximumFractionDigits: 2 }).format(valor);
   }
 
   tonoOcupacion(): TonoStat {

@@ -22,7 +22,7 @@
   </div>
 
   <div class="vista-mobile" *ngIf="!cargando && filtrados.length > 0">
-    <div class="card-item" *ngFor="let c of filtrados" (click)="verDetalle(c)">
+    <div class="card-item" *ngFor="let c of filasPagina" (click)="verDetalle(c)">
       <div class="card-item-inner">
         <div class="card-item-badge" [ngClass]="c.cns_activo ? 'badge-success' : 'badge-medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</div>
         <div class="card-item-main">
@@ -40,37 +40,42 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargando && filtrados.length > 0">
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Consultorios" *ngIf="!cargando && filtrados.length > 0">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Nombre</th>
-          <th>Número</th>
-          <th>Piso</th>
-          <th>Especialidad</th>
-          <th>Estado</th>
-          <th class="th-acciones">Acciones</th>
+          <th scope="col">Nombre</th>
+          <th scope="col">Número</th>
+          <th scope="col">Piso</th>
+          <th scope="col">Especialidad</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acciones</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let c of filtrados" (click)="verDetalle(c)">
-          <td class="td-paciente">
+        <tr *ngFor="let c of filasPagina" (click)="verDetalle(c)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
             <div class="td-icono"><ion-icon name="business-outline"></ion-icon></div>
             <div>
               <span class="td-principal">{{ c.cns_nombre }}</span>
             </div>
-          </td>
+          </div></td>
           <td><span class="td-principal">{{ c.cns_numero }}</span></td>
           <td><span class="td-principal">{{ c.cns_piso }}</span></td>
           <td><span class="td-secondary">{{ nombreEspecialidad(c.cns_especialidad_id) }}</span></td>
           <td>
             <ion-badge [color]="c.cns_activo?'success':'medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
           </td>
-          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(c)">Ver detalle</ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtrados.length"
+                 [pagina]="pagina" [total]="filtrados.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
 
   <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
     <ion-icon name="search-outline"></ion-icon>

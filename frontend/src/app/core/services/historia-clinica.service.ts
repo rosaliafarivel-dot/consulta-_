@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { PadronService } from './padron.service';
-import { Paciente } from '../models/persona.model';
+import { Paciente, Pagina } from '../models/persona.model';
 import { NotaConsulta } from './clinico.service';
 import { Diagnostico } from '../models/clinico.model';
 import { Prescripcion } from '../models/farmacia.model';
@@ -237,6 +237,10 @@ export class HistoriaClinicaService {
   /** Búsqueda del padrón (titulares y beneficiarios) resuelta en el servidor. */
   buscarPaciente(termino: string): Observable<Paciente[]> {
     return this.padron.buscar(termino);
+  }
+
+  buscarPacientes(q: string, page: number, limit: number): Observable<Pagina<Paciente>> {
+    return this.padron.buscarPacientes({ q, page, limit });
   }
 
   /** Resumen clínico real, agregado en el backend a partir de internación/emergencias/prescripciones/lab/imagen. */

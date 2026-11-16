@@ -10,15 +10,26 @@ import { EmergenciaService, RecursoEmergencia } from '../../../core/services/eme
 export class RecursosEmergenciaPage implements OnInit {
   recursos: RecursoEmergencia[] = [];
   cargando = true;
+  errorCarga = false;
 
   readonly categorias = ['camilla', 'equipo'];
 
   constructor(private emergenciaService: EmergenciaService) {}
 
-  ngOnInit(): void {
-    this.emergenciaService.listarRecursos().subscribe(lista => {
-      this.recursos = lista;
-      this.cargando = false;
+  ngOnInit(): void { this.cargar(); }
+
+  cargar(): void {
+    this.cargando = true;
+    this.errorCarga = false;
+    this.emergenciaService.consultarRecursos().subscribe({
+      next: lista => {
+        this.recursos = lista;
+        this.cargando = false;
+      },
+      error: () => {
+        this.errorCarga = true;
+        this.cargando = false;
+      }
     });
   }
 
@@ -37,7 +48,7 @@ export class RecursosEmergenciaPage implements OnInit {
   }
 
   porcentaje(r: RecursoEmergencia): number {
-    return Math.round((r.disponible / r.total) * 100);
+    return r.total > 0 ? Math.round((r.disponible / r.total) * 100) : 0;
   }
 
   colorDisponibilidad(r: RecursoEmergencia): string {

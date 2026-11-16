@@ -14,6 +14,10 @@ export class InformesImagenPage implements OnInit {
   solicitudesProgramadas: SolicitudImagen[] = [];
   seleccionado: InformeImagen | null = null;
   cargando = true;
+  errorCarga = false;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   guardando = false;
   firmando = false;
 
@@ -26,19 +30,27 @@ export class InformesImagenPage implements OnInit {
     this.cargar();
   }
 
-  private cargar(): void {
+  cargar(): void {
+    this.cargando = true;
+    this.errorCarga = false;
     combineLatest([
       this.imagenService.listarInformes(),
       this.imagenService.listarSolicitudes()
-    ]).subscribe(([informes, solicitudes]) => {
-      this.informes = informes;
-      this.solicitudesProgramadas = solicitudes.filter(s => s.estado === 'programada');
-      this.cargando = false;
+    ]).subscribe({
+      next: ([informes, solicitudes]) => {
+        this.informes = informes;
+        this.solicitudesProgramadas = solicitudes.filter(s => s.estado === 'programada');
+        this.cargando = false;
+      },
+      error: () => {
+        this.errorCarga = true;
+        this.cargando = false;
+      }
     });
   }
 
   verDetalle(inf: InformeImagen): void {
-    this.seleccionado = this.seleccionado?.id === inf.id ? null : inf;
+    this.seleccionado = inf;
   }
 
   abrirNuevo(): void {
@@ -47,6 +59,7 @@ export class InformesImagenPage implements OnInit {
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (!this.form.solicitudId || !this.form.radiologo.trim() || !this.form.hallazgos.trim() || !this.form.conclusion.trim()) {
       this.toastService.advertencia('Completa todos los campos del informe');
       return;
@@ -58,6 +71,7 @@ export class InformesImagenPage implements OnInit {
       next: () => {
         this.guardando = false;
         this.toastService.exito('Informe creado como borrador');
+        this.pagina = 1;
         this.cargar();
         this.vista = 'listado';
       },
@@ -69,6 +83,7 @@ export class InformesImagenPage implements OnInit {
   }
 
   firmar(inf: InformeImagen): void {
+    if (this.firmando || inf.estado !== 'borrador') return;
     this.firmando = true;
     this.imagenService.firmarInforme(inf.id).subscribe({
       next: actualizado => {

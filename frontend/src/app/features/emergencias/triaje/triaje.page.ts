@@ -11,8 +11,10 @@ import { ToastService } from '../../../shared/services/toast.service';
 })
 export class TriajePage implements OnInit {
   pacientes: PacienteTriaje[] = [];
-  filtrados: PacienteTriaje[] = [];
   filtroEstado = 'todos';
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   cargando = true;
   vista: 'listado' | 'detalle' | 'nuevo' = 'listado';
   seleccionado: PacienteTriaje | null = null;
@@ -33,6 +35,7 @@ export class TriajePage implements OnInit {
   formObservacion = { cama: '', medico: '' };
 
   atendiendo = false;
+  moviendo = false;
 
   constructor(
     private emergenciaService: EmergenciaService,
@@ -42,15 +45,14 @@ export class TriajePage implements OnInit {
 
   ngOnInit(): void {
     this.emergenciaService.listarTriaje().subscribe(lista => {
-      this.pacientes = lista.sort((a, b) => a.nivel.localeCompare(b.nivel));
-      this.filtrados = this.pacientes;
+      this.pacientes = [...lista].sort((a, b) => a.nivel.localeCompare(b.nivel));
       this.cargando = false;
     });
   }
 
   cambiarFiltro(estado: string): void {
     this.filtroEstado = estado;
-    this.filtrados = estado === 'todos' ? this.pacientes : this.pacientes.filter(p => p.estado === estado);
+    this.pagina = 1;
   }
 
   verDetalle(p: PacienteTriaje): void {
@@ -62,7 +64,7 @@ export class TriajePage implements OnInit {
 
   /** Pasa el paciente seleccionado de 'espera' a 'en_atencion' y navega a la pantalla de Atención. */
   atender(): void {
-    if (!this.seleccionado) return;
+    if (!this.seleccionado || this.atendiendo || this.moviendo) return;
     this.atendiendo = true;
     this.emergenciaService.iniciarAtencion(this.seleccionado.id).subscribe({
       next: () => {
@@ -78,13 +80,19 @@ export class TriajePage implements OnInit {
   }
 
   moverAObservacion(): void {
-    if (!this.seleccionado) return;
+    if (!this.seleccionado || this.moviendo || this.atendiendo) return;
+    this.moviendo = true;
     this.emergenciaService.moverAObservacion(this.seleccionado.id, this.formObservacion.cama, this.formObservacion.medico).subscribe({
       next: () => {
+        this.moviendo = false;
+        this.pagina = 1;
         this.toastService.exito('Paciente movido a Observación');
         this.volver();
       },
-      error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo mover a Observación')
+      error: err => {
+        this.moviendo = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo mover a Observación');
+      }
     });
   }
 
@@ -122,11 +130,6 @@ export class TriajePage implements OnInit {
   volver(): void { this.vista = 'listado'; this.seleccionado = null; this.guardado = false; }
 
   enEspera(): number { return this.pacientes.filter(p => p.estado === 'espera').length; }
-
-  colorNivel(color: string): string {
-    const m: Record<string, string> = { rojo: 'danger', naranja: 'warning', amarillo: 'medium', verde: 'success', azul: 'primary' };
-    return m[color] ?? 'medium';
-  }
 
   etiquetaEstado(estado: string): string {
     const m: Record<string, string> = { todos: 'Todos', espera: 'En espera', en_atencion: 'En atención', observacion: 'Observación', derivado: 'Derivado', alta: 'Alta' };

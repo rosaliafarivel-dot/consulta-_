@@ -17,6 +17,13 @@ type Ausencia = AusenciaBase & { medico_nombre?: string };
 export class AusenciasPage implements OnInit {
   ausencias: Ausencia[] = [];
   filtrados: Ausencia[] = [];
+  readonly porPagina = 10;
+  pagina = 1;
+
+  get filasPagina(): Ausencia[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtrados.slice(inicio, inicio + this.porPagina);
+  }
   medicos: Medico[] = [];
   cargando = true;
   vista: 'listado' | 'detalle' | 'nuevo' | 'editar' = 'listado';
@@ -55,6 +62,7 @@ export class AusenciasPage implements OnInit {
   }
 
   filtrar(evento?: Event): void {
+    this.pagina = 1;
     if (evento) {
       this.terminoBusqueda = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
     }

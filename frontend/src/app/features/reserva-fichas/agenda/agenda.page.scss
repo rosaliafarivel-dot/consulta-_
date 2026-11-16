@@ -1,4 +1,5 @@
 @use '../../../../app/theme/responsive-table';
+@use '../tablas-reservas';
 
 // Nombre y documento del paciente apilados en la celda del asegurado.
 .td-paciente-datos {

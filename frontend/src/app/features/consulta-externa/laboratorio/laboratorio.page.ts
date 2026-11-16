@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { combineLatest, Subscription, switchMap, timer } from 'rxjs';
 import { LaboratorioService, SolicitudLab, EstudioLab } from '../../../core/services/laboratorio.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
@@ -6,7 +7,6 @@ import { MedicoService } from '../../../core/services/medico.service';
 import { Medico } from '../../../core/models/medico.model';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
-import { combineLatest } from 'rxjs';
 
 @Component({
   standalone: false,
@@ -14,19 +14,30 @@ import { combineLatest } from 'rxjs';
   templateUrl: './laboratorio.page.html',
   styleUrls: ['./laboratorio.page.scss']
 })
-export class CeLaboratorioPage implements OnInit {
+export class CeLaboratorioPage implements OnInit, OnDestroy {
 
   vista: 'listado' | 'nuevo' = 'listado';
   solicitudes: SolicitudLab[] = [];
   catalogoEstudios: EstudioLab[] = [];
   medicosLista: Medico[] = [];
   cargando = true;
-  enviada = false;
+  errorListado = false;
+  cargandoCatalogos = true;
+  errorCatalogos = false;
+  enviando = false;
+  readonly porPagina = 10;
+  pagina = 1;
+  filtro = '';
+  filtroEstado = '';
+  readonly estados = ['pendiente', 'en_proceso', 'completada', 'cancelada'];
+  private consultaPaciente?: Subscription;
+  private consultaListado?: Subscription;
+  private consultaCatalogos?: Subscription;
 
   // Búsqueda de paciente
   buscandoPaciente = false;
   pacienteEncontrado: Paciente | null = null;
-  estadoBusqueda: 'idle' | 'encontrado' | 'no_encontrado' = 'idle';
+  estadoBusqueda: 'idle' | 'encontrado' | 'no_encontrado' | 'error' = 'idle';
 
   // Búsqueda de médico
   terminoBusquedaMedico = '';
@@ -39,16 +50,9 @@ export class CeLaboratorioPage implements OnInit {
 
   form: {
     paciente: string; ci: string; medicoSolicitante: string;
-    fecha: string; hora: string; urgente: boolean;
+    urgente: boolean;
     estudiosSeleccionados: string[];
-    observaciones: string;
   } = this.formVacio();
-
-  readonly horas = [
-    '07:00','07:30','08:00','08:30','09:00','09:30','10:00','10:30',
-    '11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30',
-    '15:00','15:30','16:00','16:30','17:00','17:30'
-  ];
 
   constructor(
     private labService: LaboratorioService,
@@ -59,19 +63,62 @@ export class CeLaboratorioPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    combineLatest([
-      this.labService.listarSolicitudes(),
-      this.labService.listarCatalogo(),
-      this.medicoService.listarMedicos()
-    ]).subscribe(([solicitudes, catalogo, medicos]) => {
-      this.solicitudes = solicitudes;
-      this.catalogoEstudios = catalogo;
-      this.medicosLista = medicos;
-      this.cargando = false;
+    this.cargarListado();
+    this.cargarCatalogos();
+  }
+
+  ngOnDestroy(): void {
+    this.consultaPaciente?.unsubscribe();
+    this.consultaListado?.unsubscribe();
+    this.consultaCatalogos?.unsubscribe();
+  }
+
+  cargarListado(): void {
+    this.consultaListado?.unsubscribe();
+    this.cargando = true;
+    this.errorListado = false;
+    this.consultaListado = this.labService.consultarSolicitudes().subscribe({
+      next: solicitudes => {
+        this.solicitudes = solicitudes;
+        this.pagina = Math.min(this.pagina, Math.max(1, Math.ceil(this.filtradas.length / this.porPagina)));
+        this.cargando = false;
+      },
+      error: () => { this.cargando = false; this.errorListado = true; },
     });
   }
 
+  cargarCatalogos(): void {
+    this.consultaCatalogos?.unsubscribe();
+    this.cargandoCatalogos = true;
+    this.errorCatalogos = false;
+    this.consultaCatalogos = combineLatest([
+      this.labService.listarCatalogo(),
+      this.medicoService.listarMedicos()
+    ]).subscribe({
+      next: ([catalogo, medicos]) => {
+        this.catalogoEstudios = catalogo;
+        this.medicosLista = medicos;
+        this.cargandoCatalogos = false;
+      },
+      error: () => { this.cargandoCatalogos = false; this.errorCatalogos = true; },
+    });
+  }
+
+  get filtradas(): SolicitudLab[] {
+    const termino = this.normalizar(this.filtro.trim());
+    return this.solicitudes.filter(s =>
+      (!this.filtroEstado || s.estado === this.filtroEstado) &&
+      (!termino || this.normalizar([s.paciente, s.ci, s.medicoSolicitante, ...s.estudios].join(' ')).includes(termino))
+    );
+  }
+
+  private normalizar(texto: string): string {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
   abrirNuevo(): void {
+    this.consultaPaciente?.unsubscribe();
+    this.buscandoPaciente = false;
     this.form = this.formVacio();
     this.pacienteEncontrado = null;
     this.estadoBusqueda = 'idle';
@@ -80,7 +127,6 @@ export class CeLaboratorioPage implements OnInit {
     this.terminoBusquedaMedico = '';
     this.estudiosSugeridos = [];
     this.terminoBusquedaEstudio = '';
-    this.enviada = false;
     this.vista = 'nuevo';
 
     // Si hay un paciente en atención (admitido desde el dashboard/admisión), se precarga
@@ -90,7 +136,7 @@ export class CeLaboratorioPage implements OnInit {
       this.form.ci = paciente.ci;
       this.form.paciente = paciente.nombreCompleto;
       this.estadoBusqueda = 'encontrado';
-      this.padron.buscarPorDocumento(paciente.ci).subscribe({
+      this.consultaPaciente = this.padron.buscarPorDocumento(paciente.ci).subscribe({
         next: encontrado => (this.pacienteEncontrado = encontrado ?? null),
         error: () => (this.pacienteEncontrado = null)
       });
@@ -98,22 +144,22 @@ export class CeLaboratorioPage implements OnInit {
   }
 
   volver(): void {
+    if (this.enviando) return;
+    this.consultaPaciente?.unsubscribe();
     this.vista = 'listado';
-    this.enviada = false;
   }
 
   // Búsqueda paciente por CI
-  onCiInput(event: any): void {
-    const ci = (event.detail.value ?? '').trim();
+  buscarPorCi(valor: string): void {
+    this.consultaPaciente?.unsubscribe();
+    const ci = valor.trim();
     this.form.ci = ci;
-    if (ci.length < 6) {
-      this.estadoBusqueda = 'idle';
-      this.pacienteEncontrado = null;
-      this.form.paciente = '';
-      return;
-    }
-    this.buscandoPaciente = true;
-    this.padron.buscarPorDocumento(ci).subscribe({
+    this.estadoBusqueda = 'idle';
+    this.pacienteEncontrado = null;
+    this.form.paciente = '';
+    this.buscandoPaciente = ci.length >= 6;
+    if (!this.buscandoPaciente) return;
+    this.consultaPaciente = timer(250).pipe(switchMap(() => this.padron.buscarPorDocumento(ci))).subscribe({
       next: encontrado => {
         this.buscandoPaciente = false;
         if (encontrado) {
@@ -128,25 +174,20 @@ export class CeLaboratorioPage implements OnInit {
       },
       error: () => {
         this.buscandoPaciente = false;
-        this.pacienteEncontrado = null;
-        this.estadoBusqueda = 'no_encontrado';
-        this.form.paciente = '';
+        this.estadoBusqueda = 'error';
       }
     });
   }
 
   // Búsqueda médico solicitante
-  onBusquedaMedicoInput(event: any): void {
-    const t = (event.detail.value ?? '').trim().toLowerCase();
-    this.terminoBusquedaMedico = event.detail.value ?? '';
+  buscarMedico(termino: string): void {
+    const t = this.normalizar(termino.trim());
+    this.terminoBusquedaMedico = termino;
     this.medicoEncontrado = null;
     this.form.medicoSolicitante = '';
-    if (t.length < 2) { this.medicosSugeridos = []; return; }
     this.medicosSugeridos = this.medicosLista.filter(m =>
-      m.mdc_ci.includes(t) ||
-      m.mdc_apellido_paterno.toLowerCase().includes(t) ||
-      m.mdc_nombre.toLowerCase().includes(t)
-    );
+      this.normalizar([m.mdc_nombre, m.mdc_apellido_paterno, m.mdc_apellido_materno, m.mdc_ci].join(' ')).includes(t)
+    ).slice(0, 5);
   }
 
   seleccionarMedico(m: Medico): void {
@@ -164,16 +205,13 @@ export class CeLaboratorioPage implements OnInit {
   }
 
   // Búsqueda de estudios
-  onBusquedaEstudioInput(event: any): void {
-    const t = (event.detail.value ?? '').trim().toLowerCase();
-    this.terminoBusquedaEstudio = event.detail.value ?? '';
-    if (t.length < 2) { this.estudiosSugeridos = []; return; }
+  buscarEstudio(termino: string): void {
+    const t = this.normalizar(termino.trim());
+    this.terminoBusquedaEstudio = termino;
     this.estudiosSugeridos = this.catalogoEstudios.filter(e =>
       !this.form.estudiosSeleccionados.includes(e.est_nombre) &&
-      (e.est_nombre.toLowerCase().includes(t) ||
-       e.est_categoria.toLowerCase().includes(t) ||
-       e.est_codigo.toLowerCase().includes(t))
-    );
+      this.normalizar([e.est_nombre, e.est_categoria, e.est_codigo].join(' ')).includes(t)
+    ).slice(0, 5);
   }
 
   agregarEstudio(e: EstudioLab): void {
@@ -193,6 +231,7 @@ export class CeLaboratorioPage implements OnInit {
   }
 
   enviar(): void {
+    if (this.enviando) return;
     if (!this.formValido()) {
       this.toastService.advertencia('Complete todos los campos requeridos y agregue al menos un estudio');
       return;
@@ -201,15 +240,25 @@ export class CeLaboratorioPage implements OnInit {
       paciente: this.form.paciente,
       ci: this.form.ci,
       medicoSolicitante: this.form.medicoSolicitante,
+      medicoId: this.medicoEncontrado?.mdc_id,
       urgente: this.form.urgente,
       estudios: [...this.form.estudiosSeleccionados]
     };
+    this.enviando = true;
     this.labService.agregarSolicitud(nueva).subscribe({
-      next: () => {
-        this.enviada = true;
+      next: solicitud => {
+        this.consultaListado?.unsubscribe();
+        this.solicitudes = [solicitud, ...this.solicitudes.filter(s => s.id !== solicitud.id)];
+        this.enviando = false;
+        this.pagina = 1;
+        this.filtro = '';
+        this.filtroEstado = '';
+        this.volver();
+        if (this.cargando || this.errorListado) this.cargarListado();
         this.toastService.exito('Solicitud de laboratorio registrada');
       },
       error: err => {
+        this.enviando = false;
         this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la solicitud de laboratorio');
       }
     });
@@ -226,10 +275,8 @@ export class CeLaboratorioPage implements OnInit {
   private formVacio() {
     return {
       paciente: '', ci: '', medicoSolicitante: '',
-      fecha: new Date().toISOString().split('T')[0],
-      hora: '08:00', urgente: false,
+      urgente: false,
       estudiosSeleccionados: [] as string[],
-      observaciones: ''
     };
   }
 }

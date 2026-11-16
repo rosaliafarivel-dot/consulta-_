@@ -108,10 +108,15 @@ export class EmergenciaService {
   }
 
   listarRecursos(): Observable<RecursoEmergencia[]> {
-    this.http.get<{ data: RecursoEmergencia[] }>(`${environment.apiUrl}/emergencias/recursos`).pipe(
-      tap(({ data }) => this._recursos.next(data))
-    ).subscribe();
+    this.consultarRecursos().subscribe();
     return this.recursos$;
+  }
+
+  consultarRecursos(): Observable<RecursoEmergencia[]> {
+    return this.http.get<{ data: RecursoEmergencia[] }>(`${environment.apiUrl}/emergencias/recursos`).pipe(
+      map(({ data }) => data),
+      tap(data => this._recursos.next(data))
+    );
   }
 
   /** Registra un triaje completo capturado directamente por el personal (nivel/color/motivo/urgencia ya evaluados). */

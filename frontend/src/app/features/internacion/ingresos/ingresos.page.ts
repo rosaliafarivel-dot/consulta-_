@@ -19,14 +19,20 @@ export class IngresosPage implements OnInit {
   medicos: Medico[] = [];
   pacientesActivos: PacienteInternado[] = [];
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   vistaActiva: 'listado' | 'nuevo' = 'listado';
   guardado = false;
   busquedaTitular = '';
   titulares: Paciente[] = [];
   titularSeleccionado: Paciente | null = null;
   beneficiarios: PacienteBeneficiario[] = [];
+  beneficiarioId: number | null = null;
   buscandoTitulares = false;
   cargandoBeneficiarios = false;
+  errorBeneficiarios = false;
+  private busquedaActual = 0;
 
   form = {
     nombre: '',
@@ -88,42 +94,65 @@ export class IngresosPage implements OnInit {
 
   nuevo(): void {
     this.form = { nombre: '', ci: '', asegurado: '', beneficiario: '', distrito: '', fechaIngreso: this.fechaLocal(), horaIngreso: this.horaLocal(), observacionesCuaderno: '', edad: null, camaId: null, medicoId: null, diagnostico: '', servicio: '', observaciones: '' };
-    this.busquedaTitular = '';
-    this.titulares = [];
-    this.titularSeleccionado = null;
-    this.beneficiarios = [];
+    this.cambiarTitular();
     this.guardado = false;
     this.vistaActiva = 'nuevo';
   }
 
-  buscarTitulares(): void {
-    const q = this.busquedaTitular.trim();
-    if (q.length < 3) { this.titulares = []; return; }
+  buscarTitulares(valor: string): void {
+    this.busquedaTitular = valor;
+    const q = valor.trim();
+    const solicitud = ++this.busquedaActual;
+    this.titulares = [];
+    this.buscandoTitulares = false;
+    if (q.length < 3) return;
     this.buscandoTitulares = true;
     this.padron.buscarPacientes({ q, rol: 'TITULAR', limit: 20 }).subscribe({
-      next: page => { this.titulares = page.items.filter(p => p.derechos?.vigente); this.buscandoTitulares = false; },
-      error: () => { this.buscandoTitulares = false; this.toastService.error('No se pudo buscar titulares en el padrón.'); }
+      next: page => {
+        if (solicitud !== this.busquedaActual) return;
+        this.titulares = page.items.filter(p => p.derechos?.vigente);
+        this.buscandoTitulares = false;
+      },
+      error: () => {
+        if (solicitud !== this.busquedaActual) return;
+        this.buscandoTitulares = false;
+        this.toastService.error('No se pudo buscar titulares en el padrón.');
+      }
     });
   }
 
   seleccionarTitular(persona: Paciente): void {
+    this.busquedaActual++;
+    this.buscandoTitulares = false;
     this.titularSeleccionado = persona;
     this.busquedaTitular = persona.nombreCompleto;
     this.form.asegurado = persona.nombreCompleto;
     this.form.beneficiario = '';
+    this.beneficiarioId = null;
     this.form.nombre = persona.nombreCompleto;
     this.form.ci = persona.numeroDocumento || '';
     this.form.edad = persona.edad;
     this.titulares = [];
     this.cargandoBeneficiarios = true;
+    this.errorBeneficiarios = false;
     this.padron.beneficiariosDe(persona.id).subscribe({
-      next: rows => { this.beneficiarios = rows.filter(p => p.derechos?.vigente); this.cargandoBeneficiarios = false; },
-      error: () => { this.beneficiarios = []; this.cargandoBeneficiarios = false; this.toastService.error('No se pudieron cargar los beneficiarios del titular.'); }
+      next: rows => {
+        if (this.titularSeleccionado !== persona) return;
+        this.beneficiarios = rows.filter(p => p.derechos?.vigente);
+        this.cargandoBeneficiarios = false;
+      },
+      error: () => {
+        if (this.titularSeleccionado !== persona) return;
+        this.cargandoBeneficiarios = false;
+        this.errorBeneficiarios = true;
+        this.toastService.error('No se pudieron cargar los beneficiarios del titular.');
+      }
     });
   }
 
-  seleccionarBeneficiario(nombreCompleto: string): void {
-    const persona = this.beneficiarios.find(b => b.nombreCompleto === nombreCompleto) || null;
+  seleccionarBeneficiario(id: number | null): void {
+    const persona = this.beneficiarios.find(b => b.id === id);
+    this.beneficiarioId = persona?.id ?? null;
     this.form.beneficiario = persona?.nombreCompleto || '';
     const paciente = persona || this.titularSeleccionado;
     if (!paciente) return;
@@ -133,7 +162,12 @@ export class IngresosPage implements OnInit {
   }
 
   cambiarTitular(): void {
+    this.busquedaActual++;
+    this.buscandoTitulares = false;
+    this.cargandoBeneficiarios = false;
+    this.errorBeneficiarios = false;
     this.titularSeleccionado = null;
+    this.beneficiarioId = null;
     this.titulares = [];
     this.beneficiarios = [];
     this.busquedaTitular = '';
@@ -144,7 +178,11 @@ export class IngresosPage implements OnInit {
     this.form.edad = null;
   }
 
-  volver(): void { this.vistaActiva = 'listado'; this.guardado = false; }
+  volver(): void {
+    this.cambiarTitular();
+    this.vistaActiva = 'listado';
+    this.guardado = false;
+  }
 
   nombreMedico(id: number): string {
     const m = this.medicos.find(x => x.mdc_id === id);

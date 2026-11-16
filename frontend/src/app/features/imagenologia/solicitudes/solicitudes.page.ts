@@ -19,12 +19,17 @@ export class SolicitudesImagenPage implements OnInit {
   solicitudes: SolicitudImagen[] = [];
   filtradas: SolicitudImagen[] = [];
   filtroEstado = 'todas';
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   cargando = true;
+  errorCarga = false;
 
   vista: 'listado' | 'nuevo' = 'listado';
   guardado = false;
 
   buscandoPaciente = false;
+  private consultaPaciente = 0;
   pacienteEncontrado: Paciente | null = null;
   estadoBusqueda: 'idle' | 'encontrado' | 'no_encontrado' = 'idle';
 
@@ -68,16 +73,29 @@ export class SolicitudesImagenPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.imagenService.listarSolicitudes().subscribe(lista => {
-      this.solicitudes = lista;
-      this.filtradas = lista;
-      this.cargando = false;
-    });
+    this.cargar();
     this.medicoService.listarMedicos().subscribe(lista => this.medicosLista = lista);
+  }
+
+  cargar(): void {
+    this.cargando = true;
+    this.errorCarga = false;
+    this.imagenService.listarSolicitudes().subscribe({
+      next: solicitudes => {
+        this.solicitudes = solicitudes;
+        this.cambiarFiltro(this.filtroEstado);
+        this.cargando = false;
+      },
+      error: () => {
+        this.errorCarga = true;
+        this.cargando = false;
+      }
+    });
   }
 
   cambiarFiltro(estado: string): void {
     this.filtroEstado = estado;
+    this.pagina = 1;
     this.filtradas = estado === 'todas'
       ? this.solicitudes
       : this.solicitudes.filter(s => s.estado === estado);
@@ -93,11 +111,6 @@ export class SolicitudesImagenPage implements OnInit {
     return m[estado] ?? estado;
   }
 
-  iconoTipo(tipo: string): string {
-    const m: Record<string, string> = { radiografia: 'scan-outline', ecografia: 'pulse-outline', tomografia: 'layers-outline', resonancia: 'magnet-outline', mamografia: 'heart-outline', fluoroscopia: 'videocam-outline' };
-    return m[tipo] ?? 'image-outline';
-  }
-
   abrirNuevo(): void {
     this.form = {
       paciente: '', ci: '', medicoSolicitante: '',
@@ -105,6 +118,7 @@ export class SolicitudesImagenPage implements OnInit {
       urgente: false, estudio: ''
     };
     this.guardado = false;
+    this.buscandoPaciente = false;
     this.pacienteEncontrado = null;
     this.estadoBusqueda = 'idle';
     this.medicoEncontrado = null;
@@ -115,24 +129,23 @@ export class SolicitudesImagenPage implements OnInit {
   }
 
   volver(): void {
+    this.consultaPaciente++;
     this.vista = 'listado';
     this.guardado = false;
   }
 
   onCiInput(event: any): void {
     const ci = (event.detail.value ?? '').trim();
+    const consulta = ++this.consultaPaciente;
     this.form.ci = ci;
-
-    if (ci.length < 6) {
-      this.estadoBusqueda = 'idle';
-      this.pacienteEncontrado = null;
-      this.form.paciente = '';
-      return;
-    }
-
-    this.buscandoPaciente = true;
+    this.estadoBusqueda = 'idle';
+    this.pacienteEncontrado = null;
+    this.form.paciente = '';
+    this.buscandoPaciente = ci.length >= 6;
+    if (!this.buscandoPaciente) return;
     this.padron.buscarPorDocumento(ci).subscribe({
       next: encontrado => {
+        if (consulta !== this.consultaPaciente) return;
         this.buscandoPaciente = false;
         if (encontrado) {
           this.pacienteEncontrado = encontrado;
@@ -145,6 +158,7 @@ export class SolicitudesImagenPage implements OnInit {
         }
       },
       error: () => {
+        if (consulta !== this.consultaPaciente) return;
         this.buscandoPaciente = false;
         this.pacienteEncontrado = null;
         this.estadoBusqueda = 'no_encontrado';
@@ -187,12 +201,13 @@ export class SolicitudesImagenPage implements OnInit {
   }
 
   formValido(): boolean {
-    return !!(this.form.paciente && this.form.ci && this.form.medicoSolicitante && this.form.estudio);
+    return !this.buscandoPaciente && !!(this.form.paciente && this.form.ci && this.form.medicoSolicitante && this.form.estudio);
   }
 
   guardando = false;
 
   guardar(): void {
+    if (this.guardando || !this.formValido()) return;
     const estudioCat = this.catalogoEstudios.find(e => e.nombre === this.form.estudio);
     this.guardando = true;
     this.imagenService.crear({

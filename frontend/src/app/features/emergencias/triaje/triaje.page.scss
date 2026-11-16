@@ -1,47 +1,29 @@
-// Manchester Triage System 5-level colors — kept as fixed clinical
-// vocabulary; the 4-value --status-* token set can't represent the
-// naranja/amarillo distinction without losing clinical meaning.
-.nivel-badge {
+@use '../pantallas-emergencias';
+
+.tabla-scroll { --ancho-tabla: 43rem; }
+
+.filtros {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  color: white;
-}
-.nivel-rojo    { background: #C81E1E; }
-.nivel-naranja { background: #C27803; }
-.nivel-amarillo{ background: #CA8A04; }
-.nivel-verde   { background: #057A55; }
-.nivel-azul    { background: #1A56DB; }
-.badge-nivel   { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 5px; }
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 
-.edad-genero {
-  font-weight: 400;
-  color: var(--ion-color-medium);
-}
+  button {
+    min-height: 34px;
+    padding: 5px 12px;
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    color: var(--text-secondary);
+    font-size: .8125rem;
+    cursor: pointer;
 
-.cabecera-triaje {
-  background: var(--ion-color-danger);
-}
+    &:hover, &[aria-pressed='true'] {
+      background: var(--brand-primary-soft);
+      color: var(--brand-primary);
+    }
 
-.nivel-badge-lg {
-  width: 48px;
-  height: 48px;
-  font-size: 18px;
-}
-
-.cabecera-nombre {
-  color: #fff;
-  margin: 0 0 4px;
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.cabecera-motivo {
-  color: rgba(255, 255, 255, .8);
-  margin: 0;
-  font-size: 13px;
+    &[aria-pressed='true'] { border-color: var(--brand-primary); }
+    &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  }
 }

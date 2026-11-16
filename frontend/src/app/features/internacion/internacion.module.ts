@@ -9,6 +9,7 @@ import { EvolucionPage } from './evolucion/evolucion.page';
 import { DietasPage } from './dietas/dietas.page';
 import { KardexPage } from './kardex/kardex.page';
 import { AltasPage } from './altas/altas.page';
+import { FiltrarInternacionPipe } from './filtrar-internacion.pipe';
 
 const routes: Routes = [
   {
@@ -29,7 +30,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [InternacionPage, DashboardPage, CamasPage, IngresosPage, EvolucionPage, DietasPage, KardexPage, AltasPage],
+  declarations: [InternacionPage, DashboardPage, CamasPage, IngresosPage, EvolucionPage, DietasPage, KardexPage, AltasPage, FiltrarInternacionPipe],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class InternacionModule {}

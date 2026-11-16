@@ -80,9 +80,10 @@
   </div>
 
   <!-- Tabla -->
-  <div class="rep-tabla-marco" *ngIf="!cargando && !error && filas.length > 0">
+  <div class="rep-tabla-marco" *ngIf="!cargando && !error && filas.length > 0"
+       role="region" tabindex="0" aria-label="Reporte de citas">
     <table class="rep-tabla">
-      <thead><tr><th *ngFor="let c of columnas">{{ c.titulo }}</th></tr></thead>
+      <thead><tr><th scope="col" *ngFor="let c of columnas">{{ c.titulo }}</th></tr></thead>
       <tbody>
         <tr *ngFor="let f of filasPagina">
           <td *ngFor="let c of columnas" [attr.data-et]="c.titulo">{{ f[c.clave] }}</td>

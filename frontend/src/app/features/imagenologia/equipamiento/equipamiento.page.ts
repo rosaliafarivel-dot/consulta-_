@@ -9,28 +9,36 @@ import { ImagenologiaService, EquipoImagen } from '../../../core/services/imagen
 })
 export class EquipamientoPage implements OnInit {
   equipos: EquipoImagen[] = [];
-  filtrados: EquipoImagen[] = [];
-  terminoBusqueda = '';
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
+  filtroEstado = 'todos';
+  readonly estados = ['todos', 'operativo', 'mantenimiento', 'fuera_servicio'];
   cargando = true;
+  errorCarga = false;
 
   constructor(private imagenService: ImagenologiaService) {}
 
-  ngOnInit(): void {
-    this.imagenService.listarEquipos().subscribe(lista => {
-      this.equipos = lista;
-      this.filtrados = lista;
-      this.cargando = false;
+  ngOnInit(): void { this.cargar(); }
+
+  cargar(): void {
+    this.cargando = true;
+    this.errorCarga = false;
+    this.imagenService.listarEquipos().subscribe({
+      next: equipos => {
+        this.equipos = equipos;
+        this.pagina = 1;
+        this.cargando = false;
+      },
+      error: () => {
+        this.errorCarga = true;
+        this.cargando = false;
+      }
     });
   }
 
-  filtrar(evento: Event): void {
-    const termino = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
-    this.terminoBusqueda = termino;
-    this.filtrados = this.equipos.filter(e =>
-      e.eqp_nombre.toLowerCase().includes(termino) ||
-      e.eqp_tipo.toLowerCase().includes(termino) ||
-      e.eqp_sala.toLowerCase().includes(termino)
-    );
+  get filtradosPorEstado(): EquipoImagen[] {
+    return this.filtroEstado === 'todos' ? this.equipos : this.equipos.filter(e => e.eqp_estado === this.filtroEstado);
   }
 
   colorEstado(estado: string): string {
@@ -39,7 +47,7 @@ export class EquipamientoPage implements OnInit {
   }
 
   etiquetaEstado(estado: string): string {
-    const m: Record<string, string> = { operativo: 'Operativo', mantenimiento: 'Mantenimiento', fuera_servicio: 'Fuera de servicio' };
+    const m: Record<string, string> = { todos: 'Todos los estados', operativo: 'Operativo', mantenimiento: 'Mantenimiento', fuera_servicio: 'Fuera de servicio' };
     return m[estado] ?? estado;
   }
 
@@ -48,6 +56,7 @@ export class EquipamientoPage implements OnInit {
     return m[tipo] ?? 'hardware-chip-outline';
   }
 
-  operativos(): number { return this.equipos.filter(e => e.eqp_estado === 'operativo').length; }
-  enMantenimiento(): number { return this.equipos.filter(e => e.eqp_estado === 'mantenimiento').length; }
+  contar(estado: EquipoImagen['eqp_estado']): number {
+    return this.equipos.filter(e => e.eqp_estado === estado).length;
+  }
 }

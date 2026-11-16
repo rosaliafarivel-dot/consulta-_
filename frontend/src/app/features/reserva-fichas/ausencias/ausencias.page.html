@@ -39,7 +39,7 @@
   </div>
 
   <div class="vista-mobile" *ngIf="!cargando && filtrados.length > 0">
-    <div class="card-item" *ngFor="let a of filtrados" (click)="verDetalle(a)">
+    <div class="card-item" *ngFor="let a of filasPagina" (click)="verDetalle(a)">
       <div class="card-item-inner">
         <div class="card-item-badge badge-{{ a.aus_tipo }}">{{ a.aus_tipo }}</div>
         <div class="card-item-main">
@@ -57,35 +57,40 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargando && filtrados.length > 0">
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Ausencias médicas" *ngIf="!cargando && filtrados.length > 0">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Médico</th>
-          <th>Desde</th>
-          <th>Hasta</th>
-          <th>Tipo</th>
-          <th>Motivo</th>
-          <th class="th-acciones">Acciones</th>
+          <th scope="col">Médico</th>
+          <th scope="col">Desde</th>
+          <th scope="col">Hasta</th>
+          <th scope="col">Tipo</th>
+          <th scope="col">Motivo</th>
+          <th scope="col" class="th-acciones">Acciones</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let a of filtrados" (click)="verDetalle(a)">
-          <td class="td-paciente">
+        <tr *ngFor="let a of filasPagina" (click)="verDetalle(a)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
             <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
             <div>
               <span class="td-principal">{{ a.medico_nombre }}</span>
             </div>
-          </td>
+          </div></td>
           <td><span class="td-principal">{{ a.aus_fecha_desde | date:'dd/MM/yyyy' }}</span></td>
           <td><span class="td-principal">{{ a.aus_fecha_hasta | date:'dd/MM/yyyy' }}</span></td>
           <td><span class="td-badge-tipo">{{ a.aus_tipo }}</span></td>
           <td><span class="td-secondary">{{ a.aus_motivo }}</span></td>
-          <td class="td-acciones"><ion-icon name="eye-outline"></ion-icon></td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(a)">Ver detalle</ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtrados.length"
+                 [pagina]="pagina" [total]="filtrados.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
 
   <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
     <ion-icon name="calendar-outline"></ion-icon>

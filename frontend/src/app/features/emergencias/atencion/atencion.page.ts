@@ -16,6 +16,10 @@ export class AtencionEmergenciaPage implements OnInit {
   pacienteSeleccionado: PacienteTriaje | null = null;
   cargando = true;
   guardado = false;
+  guardando = false;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
 
   form = {
     motivo: '',
@@ -49,12 +53,19 @@ export class AtencionEmergenciaPage implements OnInit {
 
   seleccionar(p: PacienteTriaje): void {
     this.pacienteSeleccionado = p;
-    this.form.motivo = p.motivo;
+    this.form = {
+      motivo: p.motivo,
+      procedimientos: p.procedimientos ?? '',
+      diagnosticoId: p.diagnosticoId ?? null,
+      estadoEgreso: p.estadoEgreso ?? '',
+      observaciones: p.observaciones ?? ''
+    };
     this.guardado = false;
   }
 
   guardar(): void {
-    if (!this.pacienteSeleccionado) return;
+    if (!this.pacienteSeleccionado || this.guardando) return;
+    this.guardando = true;
     this.emergenciaService.registrarAtencion(this.pacienteSeleccionado.id, {
       motivo: this.form.motivo,
       procedimientos: this.form.procedimientos,
@@ -62,8 +73,15 @@ export class AtencionEmergenciaPage implements OnInit {
       estadoEgreso: this.form.estadoEgreso,
       observaciones: this.form.observaciones
     }).subscribe({
-      next: () => { this.guardado = true; },
-      error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la atención')
+      next: () => {
+        this.guardando = false;
+        this.guardado = true;
+        this.pagina = 1;
+      },
+      error: err => {
+        this.guardando = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la atención');
+      }
     });
   }
 
@@ -72,8 +90,4 @@ export class AtencionEmergenciaPage implements OnInit {
     this.guardado = false;
   }
 
-  colorNivel(color: string): string {
-    const m: Record<string, string> = { rojo: 'danger', naranja: 'warning', amarillo: 'medium', verde: 'success', azul: 'primary' };
-    return m[color] ?? 'medium';
-  }
 }

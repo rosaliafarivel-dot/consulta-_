@@ -14,6 +14,10 @@ export class ProgramacionImagenPage implements OnInit {
   solicitudesPendientes: SolicitudImagen[] = [];
   equipos: EquipoImagen[] = [];
   cargando = true;
+  errorCarga = false;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   guardando = false;
 
   vista: 'listado' | 'nuevo' = 'listado';
@@ -26,16 +30,26 @@ export class ProgramacionImagenPage implements OnInit {
     this.cargar();
   }
 
-  private cargar(): void {
+  cargar(): void {
+    this.cargando = true;
+    this.errorCarga = false;
     combineLatest([
       this.imagenService.listarProgramacion(),
       this.imagenService.listarSolicitudes(),
       this.imagenService.listarEquipos()
-    ]).subscribe(([programaciones, solicitudes, equipos]) => {
-      this.programaciones = programaciones.sort((a, b) => a.hora.localeCompare(b.hora));
-      this.solicitudesPendientes = solicitudes.filter(s => s.estado === 'pendiente');
-      this.equipos = equipos;
-      this.cargando = false;
+    ]).subscribe({
+      next: ([programaciones, solicitudes, equipos]) => {
+        this.programaciones = [...programaciones].sort((a, b) =>
+          a.fecha.localeCompare(b.fecha) || a.hora.localeCompare(b.hora));
+        this.solicitudesPendientes = solicitudes.filter(s => s.estado === 'pendiente');
+        this.equipos = equipos;
+        this.pagina = 1;
+        this.cargando = false;
+      },
+      error: () => {
+        this.errorCarga = true;
+        this.cargando = false;
+      }
     });
   }
 
@@ -45,6 +59,7 @@ export class ProgramacionImagenPage implements OnInit {
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (!this.form.solicitudId || !this.form.equipo) {
       this.toastService.advertencia('Selecciona una solicitud y un equipo');
       return;

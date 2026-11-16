@@ -73,10 +73,16 @@ export class LaboratorioService {
   }
 
   private refrescarSolicitudes(): void {
-    this.http.get<{ data: SolicitudLab[] }>(`${environment.apiUrl}/laboratorio/solicitudes`).subscribe({
-      next: ({ data }) => this._solicitudes.next(data),
+    this.consultarSolicitudes().subscribe({
+      next: data => this._solicitudes.next(data),
       error: () => (this.solicitudesCargadas = false)
     });
+  }
+
+  consultarSolicitudes(): Observable<SolicitudLab[]> {
+    return this.http.get<{ data: SolicitudLab[] }>(`${environment.apiUrl}/laboratorio/solicitudes`).pipe(
+      map(({ data }) => data)
+    );
   }
 
   agregarSolicitud(s: Omit<SolicitudLab, 'id' | 'fecha' | 'hora' | 'estado'>): Observable<SolicitudLab> {

@@ -7,6 +7,7 @@ import { SolicitudesImagenPage } from './solicitudes/solicitudes.page';
 import { ProgramacionImagenPage } from './programacion/programacion.page';
 import { InformesImagenPage } from './informes/informes.page';
 import { EquipamientoPage } from './equipamiento/equipamiento.page';
+import { FiltrarImagenPipe } from './filtrar-imagen.pipe';
 
 const routes: Routes = [
   {
@@ -25,7 +26,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [ImagenologiaPage, DashboardPage, SolicitudesImagenPage, ProgramacionImagenPage, InformesImagenPage, EquipamientoPage],
+  declarations: [ImagenologiaPage, DashboardPage, SolicitudesImagenPage, ProgramacionImagenPage, InformesImagenPage, EquipamientoPage, FiltrarImagenPipe],
   imports: [SharedModule, RouterModule.forChild(routes)]
 })
 export class ImagenologiaModule {}

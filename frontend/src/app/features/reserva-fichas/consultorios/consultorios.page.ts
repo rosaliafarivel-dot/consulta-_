@@ -14,6 +14,13 @@ import { AuthService } from '../../../core/services/auth.service';
 export class ConsultoriosPage implements OnInit {
   consultorios: Consultorio[] = [];
   filtrados: Consultorio[] = [];
+  readonly porPagina = 10;
+  pagina = 1;
+
+  get filasPagina(): Consultorio[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtrados.slice(inicio, inicio + this.porPagina);
+  }
   especialidades: Especialidad[] = [];
   terminoBusqueda = '';
   cargando = true;
@@ -40,6 +47,7 @@ export class ConsultoriosPage implements OnInit {
     ]).subscribe(([consultorios, especialidades]) => {
       this.consultorios = consultorios;
       this.filtrados = consultorios;
+      this.pagina = 1;
       this.especialidades = especialidades;
       this.form.cns_especialidad_id = especialidades[0]?.spc_id ?? 0;
       this.cargando = false;
@@ -47,6 +55,7 @@ export class ConsultoriosPage implements OnInit {
   }
 
   filtrar(evento: Event): void {
+    this.pagina = 1;
     const t = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
     this.terminoBusqueda = t;
     this.filtrados = this.consultorios.filter(c =>

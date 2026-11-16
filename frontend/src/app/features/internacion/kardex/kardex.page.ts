@@ -10,13 +10,20 @@ import { ToastService } from '../../../shared/services/toast.service';
 })
 export class KardexPage implements OnInit {
   kardexList: KardexPaciente[] = [];
-  seleccionado: KardexPaciente | null = null;
+  private seleccionadoId: number | null = null;
   cargando = true;
+  filtro = '';
+  pagina = 1;
+  readonly porPagina = 10;
   editando: { pacienteId: number; index: number } | null = null;
   formEditar: Partial<KardexItem> = {};
   historialAbierto: { pacienteId: number; index: number } | null = null;
 
   constructor(private internacionService: InternacionService, private toastService: ToastService) {}
+
+  get seleccionado(): KardexPaciente | null {
+    return this.kardexList.find(paciente => paciente.id === this.seleccionadoId) ?? null;
+  }
 
   ngOnInit(): void {
     this.internacionService.listarKardex().subscribe(lista => {
@@ -26,15 +33,9 @@ export class KardexPage implements OnInit {
   }
 
   seleccionar(k: KardexPaciente): void {
-    this.seleccionado = this.seleccionado?.id === k.id ? null : k;
-  }
-
-  turnosActivos(med: any): string[] {
-    const t: string[] = [];
-    if (med.manana) t.push('Mañana');
-    if (med.tarde) t.push('Tarde');
-    if (med.noche) t.push('Noche');
-    return t;
+    this.seleccionadoId = this.seleccionadoId === k.id ? null : k.id;
+    this.editando = null;
+    this.historialAbierto = null;
   }
 
   editarItem(pacienteId: number, index: number, item: KardexItem): void {
