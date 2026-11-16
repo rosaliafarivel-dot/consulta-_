@@ -303,6 +303,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (sesionGuardada) {
       try {
         const parsed = JSON.parse(sesionGuardada);
+        if (typeof parsed?.token !== 'string' || !parsed.token.trim()
+          || !Number.isInteger(parsed.empresa?.id) || parsed.empresa.id <= 0) {
+          this.cerrarSesion();
+          return;
+        }
         this.empresaActiva = parsed.empresa;
         this.tokenPortal = parsed.token;
         if (this.empresaActiva?.debeCambiarPassword) {
@@ -315,7 +320,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.iniciarTiempoReal();
           this.autogenerarPlanillaDigital();
         }
-      } catch (_) {}
+      } catch {
+        this.cerrarSesion();
+      }
     }
   }
 

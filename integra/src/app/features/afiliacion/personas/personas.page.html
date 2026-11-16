@@ -179,7 +179,7 @@
             <div class="tramo-detalle">
               {{ a.condicion | titlecase }}<span *ngIf="a.condicionDetalle"> ({{ a.condicionDetalle }})</span><span *ngIf="a.cargo">, {{ a.cargo }}</span>
               <span *ngIf="a.numeroPatronal"> · patronal {{ a.numeroPatronal }}</span>
-              <span *ngIf="a.totalGanado != null"> · Bs {{ a.totalGanado | number:'1.2-2' }}</span>
+              <span *ngIf="a.totalGanado !== null && a.totalGanado !== undefined"> · Bs {{ a.totalGanado | number:'1.2-2' }}</span>
             </div>
             <p class="tramo-motivo" *ngIf="a.motivo">{{ a.motivo }}</p>
           </div>

@@ -25,17 +25,24 @@ export class JwtInterceptor implements HttpInterceptor {
   private readonly router = inject(Router);
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    if (!req.url.startsWith(environment.apiUrl) && !req.url.startsWith('/dicomweb')) {
+    const ruta = req.url.split(/[?#]/, 1)[0];
+    const api = environment.apiUrl.replace(/\/$/, '');
+    const pertenece = (base: string) => ruta === base || ruta.startsWith(`${base}/`);
+    if (!pertenece(api) && !pertenece('/dicomweb')) {
       return next.handle(req);
     }
 
-    if (req.url.startsWith(`${environment.apiUrl}/portal-empleador/`)) {
-      let token: string | undefined;
-      try { token = JSON.parse(sessionStorage.getItem('integra_portal_empleador') || 'null')?.token; } catch { /* Sin sesión patronal válida. */ }
-      const peticionPortal = token && !req.url.endsWith('/auth') ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+    if (pertenece(`${api}/portal-empleador`)) {
+      const tokenActual = (): string | undefined => {
+        try { return JSON.parse(sessionStorage.getItem('integra_portal_empleador') || 'null')?.token; }
+        catch { return undefined; }
+      };
+      const esLogin = ruta === `${api}/portal-empleador/auth`;
+      const token = tokenActual();
+      const peticionPortal = token && !esLogin ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
       // Una sesión patronal no cierra ni sustituye la sesión institucional de otra pestaña.
       return next.handle(peticionPortal).pipe(catchError(error => {
-        if (error?.status === 401 && !req.url.endsWith('/auth')) {
+        if (error?.status === 401 && !esLogin && token && tokenActual() === token) {
           sessionStorage.removeItem('integra_portal_empleador');
           window.dispatchEvent(new Event('portal-sesion-expirada'));
         }
@@ -49,7 +56,7 @@ export class JwtInterceptor implements HttpInterceptor {
 
     return next.handle(peticion).pipe(
       catchError(error => {
-        if (error?.status === 401) {
+        if (error?.status === 401 && sesion?.token && this.authService.obtenerSesion()?.token === sesion.token) {
           this.authService.cerrarSesion();
           this.router.navigate(['/login']);
         }

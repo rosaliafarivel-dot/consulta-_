@@ -86,6 +86,37 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
   }
 
+  for (const datos of ['{sesion incompleta', 'null', '{}', '{"token":"","empresa":{"id":1}}', '{"token":"qa","empresa":null}']) {
+    it(`descarta una sesión patronal dañada o incompleta: ${datos}`, () => {
+      sessionStorage.setItem('integra_portal_empleador', datos);
+      (page.ngOnInit as jasmine.Spy).and.callThrough();
+      expect(() => page.ngOnInit()).not.toThrow();
+      expect(page.pantalla).toBe('login');
+      expect(page.empresaActiva).toBeNull();
+      expect(page.tokenPortal).toBeNull();
+      expect(sessionStorage.getItem('integra_portal_empleador')).toBeNull();
+    });
+  }
+
+  for (const debeCambiarPassword of [true, false]) {
+    it(`restaura una sesión válida y respeta el cambio obligatorio: ${debeCambiarPassword}`, () => {
+      const empresa = { id: 1, razonSocial: 'Empresa QA', debeCambiarPassword };
+      const datos = JSON.stringify({ token: 'token-patronal-qa', empresa });
+      sessionStorage.setItem('integra_portal_empleador', datos);
+      spyOn(page, 'cargarMisDeclaraciones');
+      spyOn(page, 'cargarPeriodosSugeridos');
+      spyOn(page, 'iniciarTiempoReal');
+      spyOn(page, 'autogenerarPlanillaDigital');
+      (page.ngOnInit as jasmine.Spy).and.callThrough();
+      page.ngOnInit();
+      expect(page.pantalla).toBe(debeCambiarPassword ? 'cambio-password' : 'dashboard');
+      expect(page.empresaActiva).toEqual(jasmine.objectContaining(empresa));
+      expect(page.tokenPortal).toBe('token-patronal-qa');
+      expect(sessionStorage.getItem('integra_portal_empleador')).toBe(datos);
+      expect(page.cargarMisDeclaraciones).toHaveBeenCalledTimes(debeCambiarPassword ? 0 : 1);
+    });
+  }
+
   it('mantiene el evento de acceso y el estado de carga', () => {
     const ingresar = spyOn(page, 'ingresarConCredenciales');
     const button = element.querySelector<HTMLButtonElement>('.btn-primary-hero')!;

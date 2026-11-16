@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
 import { requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
 import { PadronService } from '../../../core/services/padron.service';
@@ -10,7 +10,7 @@ import { ToastService } from '../../../shared/services/toast.service';
   templateUrl: './empresas.page.html',
   styleUrls: ['./empresas.page.scss']
 })
-export class EmpresasPage implements OnInit {
+export class EmpresasPage {
   empresas: Empresa[] = [];
   filtradas: Empresa[] = [];
   cargando = false;
@@ -219,8 +219,6 @@ export class EmpresasPage implements OnInit {
   }
 
   constructor(private padron: PadronService, private toastService: ToastService) {}
-
-  ngOnInit(): void {}
 
   private cargar(): void {
     this.cargando = true;
