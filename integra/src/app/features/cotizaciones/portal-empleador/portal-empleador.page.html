@@ -870,7 +870,7 @@
             </p>
             <p *ngIf="esPeriodoEnMora">
               El plazo legal formal venció el <strong>{{ fechaObligacionFormalMora | date:'dd/MM/yyyy' }}</strong>
-              (último día hábil del mes posterior). Con la fecha de pago prevista <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong>,
+              (último día calendario del mes posterior). Con la fecha de pago prevista <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong>,
               se liquidan <strong>{{ diasRetrasoMora }} días calendario</strong> de retraso con actualización UFV, interés bancario activo ({{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% anual) y multas reglamentarias.
             </p>
           </div>

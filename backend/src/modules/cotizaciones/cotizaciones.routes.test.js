@@ -611,7 +611,7 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     test('POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea - guarda planilla en PRESENTADA y genera código de trámite', async () => {
       UfvService.consultarRango.mockResolvedValue({
         registros: [
-          { fecha: '2026-05-29', valor: 3.35141 },
+          { fecha: '2026-05-31', valor: 3.35141 },
           { fecha: '2026-05-27', valor: 3.35141 },
         ],
         ultimaFechaDisponible: '2026-05-27',

@@ -128,7 +128,12 @@ export class MatrizPage implements OnInit {
 
   construirMatriz12Meses(): void {
     const filtrados = this.matrizOriginal.filter(m => m.periodoGestion === Number(this.gestion));
-    const hoy = new Date();
+    const hoyIso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/La_Paz',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
 
     this.mesesMatriz = this.nombresMeses.map((nombre, idx) => {
       const mesNum = idx + 1;
@@ -147,10 +152,10 @@ export class MatrizPage implements OnInit {
       }
 
       // Si aún no hay registro en la BD para este mes de la gestión:
-      // Calculamos vencimiento estándar: último día hábil del mes siguiente
-      const fechaVenc = new Date(this.gestion, mesNum, 0); // fin del mes correspondiente
+      // Vencimiento estándar: último día calendario del mes siguiente (sin retroceder fines de semana ni feriados)
+      const fechaVenc = new Date(Date.UTC(Number(this.gestion), mesNum + 1, 0));
       const fechaVencStr = fechaVenc.toISOString().slice(0, 10);
-      const enMora = fechaVenc < hoy;
+      const enMora = hoyIso > fechaVencStr;
 
       return {
         mesNumero: mesNum,

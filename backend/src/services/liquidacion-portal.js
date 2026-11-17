@@ -19,10 +19,9 @@ function fechaObligacion(gestion, mes) {
   if (!Number.isInteger(gestion) || gestion < 2001 || gestion > 2100 || !Number.isInteger(mes) || mes < 1 || mes > 12) {
     throw new ApiError(400, 'periodo_invalido', 'Seleccione un período válido.');
   }
-  // Misma regla del portal: último día del mes siguiente, retrocediendo sábado/domingo.
+  // Último día calendario del mes siguiente, sin retroceder sábados, domingos ni feriados.
+  // La mora empieza a contar desde el día 1 del mes subsiguiente.
   const fecha = new Date(Date.UTC(gestion, mes + 1, 0));
-  if (fecha.getUTCDay() === 0) fecha.setUTCDate(fecha.getUTCDate() - 2);
-  else if (fecha.getUTCDay() === 6) fecha.setUTCDate(fecha.getUTCDate() - 1);
   return fecha.toISOString().slice(0, 10);
 }
 function rechazarUfvManual(params) {

@@ -23,9 +23,21 @@ describe('Regresión de la fórmula original de la hoja de mora del portal', () 
   test('con mora no admite una UFV ausente', () => {
     expect(() => calcularHojaMora({ fechaPago: '2026-10-01', fechaObligacionFormal: '2026-09-30', aporteBase: 330 })).toThrow('Faltan valores UFV');
   });
-  test('mantiene el vencimiento del mes siguiente y el ajuste de fin de semana', () => {
-    expect(fechaObligacion(2026, 9)).toBe('2026-10-30');
-    expect(fechaObligacion(2026, 12)).toBe('2027-01-29');
+  test('usa el último día calendario del mes siguiente sin retroceder sábados, domingos ni feriados', () => {
+    expect(fechaObligacion(2026, 9)).toBe('2026-10-31'); // Sábado: se mantiene 31/10
+    expect(fechaObligacion(2026, 1)).toBe('2026-02-28'); // Sábado: se mantiene 28/02
+    expect(fechaObligacion(2024, 1)).toBe('2024-02-29'); // Año bisiesto
+    expect(fechaObligacion(2026, 12)).toBe('2027-01-31'); // Domingo: se mantiene 31/01
+  });
+  test('septiembre 2026 vence el 31/10 (sábado) y la mora cuenta desde el 01/11', () => {
+    const limite = fechaObligacion(2026, 9);
+    expect(limite).toBe('2026-10-31');
+    const enPlazo = calcularHojaMora({ fechaPago: '2026-10-31', fechaObligacionFormal: limite, aporteBase: 1000, salarioCotizableUltimaPlanilla: 10000 }, 3.35141, 3.35141);
+    expect(enPlazo.diasRetrasoMora).toBe(0);
+    expect(enPlazo.esPeriodoEnMora).toBe(false);
+    const primerDiaMora = calcularHojaMora({ fechaPago: '2026-11-01', fechaObligacionFormal: limite, aporteBase: 1000, salarioCotizableUltimaPlanilla: 10000 }, 3.35141, 3.35141);
+    expect(primerDiaMora.diasRetrasoMora).toBe(1);
+    expect(primerDiaMora.esPeriodoEnMora).toBe(true);
   });
   test('rechaza fechas imposibles y valores UFV del navegador', () => {
     expect(() => fechaIso('2026-02-30')).toThrow();

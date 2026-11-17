@@ -700,17 +700,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // --- Paso 2 y 3: Grilla MinTrabajo, Subtabla SMN y Hoja de Mora D.S. 25714 ---
 
-  calcularUltimoDiaHabil(gestion: number, mes: number): string {
+  /**
+   * Calcula la fecha de obligación formal: último día calendario del mes siguiente,
+   * sin importar si cae sábado, domingo o feriado. La mora empieza el día 1 del mes subsiguiente.
+   */
+  calcularUltimoDiaMesSiguiente(gestion: number, mes: number): string {
     const sigMes = mes === 12 ? 1 : mes + 1;
     const sigGestion = mes === 12 ? gestion + 1 : gestion;
     const d = new Date(sigGestion, sigMes, 0);
-
-    const dayOfWeek = d.getDay();
-    if (dayOfWeek === 0) {
-      d.setDate(d.getDate() - 2);
-    } else if (dayOfWeek === 6) {
-      d.setDate(d.getDate() - 1);
-    }
 
     const yyyy = d.getFullYear();
     const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -718,9 +715,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     return `${yyyy}-${mm}-${dd}`;
   }
 
+  calcularUltimoDiaHabil(gestion: number, mes: number): string {
+    return this.calcularUltimoDiaMesSiguiente(gestion, mes);
+  }
+
   inicializarHojaMora(): void {
-    // 1. Fecha formal de obligación
-    this.fechaObligacionFormalMora = this.calcularUltimoDiaHabil(this.gestion, this.mes);
+    // 1. Fecha formal de obligación (último día calendario del mes siguiente)
+    this.fechaObligacionFormalMora = this.calcularUltimoDiaMesSiguiente(this.gestion, this.mes);
 
     // 2. Fecha de pago: por defecto hoy si no se ha fijado
     if (!this.fechaPagoMora) {
@@ -815,6 +816,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             this.tasaInteresAnualMora = datos.parametrosInstitucionales.tasaInteresAnualMora;
             this.salarioCotizableUltimaPlanilla = datos.parametrosInstitucionales.salarioCotizableUltimaPlanilla;
             this.gastosJudicialesMora = datos.parametrosInstitucionales.gastosJudicialesMora;
+          }
+          if (datos.fechaObligacionFormal) {
+            this.fechaObligacionFormalMora = datos.fechaObligacionFormal;
+            this.fechaLimitePresentacion = new Date(datos.fechaObligacionFormal + 'T00:00:00');
           }
           this.ufvFechaObligacion = datos.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = datos.ufvPago?.valor ?? null;
@@ -1138,6 +1143,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           if (res.liquidacion?.resultado) this.aplicarResultadoMora(res.liquidacion.resultado);
           this.declaracionFinalizada = res; this.versionPortal = res.versionPortal; this.clavePresentacion = '';
           this.previsualizacionMora = res.liquidacion;
+          if (res.liquidacion.fechaObligacionFormal) {
+            this.fechaObligacionFormalMora = res.liquidacion.fechaObligacionFormal;
+            this.fechaLimitePresentacion = new Date(res.liquidacion.fechaObligacionFormal + 'T00:00:00');
+          }
           this.ufvFechaObligacion = res.liquidacion.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = res.liquidacion.ufvPago?.valor ?? null;
           this.codigoTramiteCut = res.codigoTramite;

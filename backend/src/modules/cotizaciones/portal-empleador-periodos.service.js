@@ -505,6 +505,9 @@ async function sincronizarMatrizPortalTx(tx, { empresaId, periodoGestion, period
     },
     update: {
       estadoAporte,
+      ...(matrizPrevia?.estadoAporte === 'VIGENTE'
+        ? {}
+        : { fechaVencimiento: new Date(`${fechaLimiteIso}T00:00:00.000Z`) }),
       planillaSalariosId,
       montoAdeudado,
       observaciones: observacion,

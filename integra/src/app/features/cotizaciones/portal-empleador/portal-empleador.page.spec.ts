@@ -650,4 +650,25 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(panel.querySelectorAll('.pdf-download-item').length).toBe(2);
   });
 
+  it('usa el último día calendario del mes siguiente como fecha de obligación formal sin retroceder fines de semana', () => {
+    expect(page.calcularUltimoDiaMesSiguiente(2026, 9)).toBe('2026-10-31'); // Sábado
+    expect(page.calcularUltimoDiaMesSiguiente(2026, 1)).toBe('2026-02-28'); // Sábado
+    expect(page.calcularUltimoDiaMesSiguiente(2024, 1)).toBe('2024-02-29'); // Bisiesto
+    expect(page.calcularUltimoDiaMesSiguiente(2026, 12)).toBe('2027-01-31'); // Domingo
+
+    dashboard();
+    page.gestion = 2026;
+    page.mes = 9;
+    page.fechaPagoMora = '2026-10-31';
+    page.inicializarHojaMora();
+    expect(page.fechaObligacionFormalMora).toBe('2026-10-31');
+    expect(page.diasRetrasoMora).toBe(0);
+    expect(page.esPeriodoEnMora).toBeFalse();
+
+    page.fechaPagoMora = '2026-11-01';
+    page.onFechaPagoMoraChange();
+    expect(page.diasRetrasoMora).toBe(1);
+    expect(page.esPeriodoEnMora).toBeTrue();
+  });
+
 });
