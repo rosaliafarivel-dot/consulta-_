@@ -1,6 +1,6 @@
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { EMPTY } from 'rxjs';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
@@ -13,12 +13,24 @@ import { DeclaracionGestion } from './gestion-planillas.model';
 describe('Gestión de Planillas: revisión', () => {
   let api: jasmine.SpyObj<GestionPlanillasService>;
   beforeEach(() => {
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir']);
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
     TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('descarga el Excel del recibo emitido y libera la URL temporal', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    c.declaracion = { ...declaracion(), estado: 'APROBADA', decision: { tipo: 'APROBADA', funcionario: 'Revisor', fecha: '2026-11-17', motivo: '', recibo: { id: 'r1', numero: 'REC-001', fecha: '2026-11-17', total: '330.01', datos: { saldo: '0.00', af06: {} } } } };
+    const blob = new Blob(['recibo'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    api.reciboExcel.and.returnValue(of(blob));
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:recibo-af06');
+    spyOn(URL, 'revokeObjectURL');
+    const click = spyOn(HTMLAnchorElement.prototype, 'click');
+    void c.descargarReciboExcel(); flushMicrotasks();
+    expect(api.reciboExcel).toHaveBeenCalledWith('exacto'); expect(click).toHaveBeenCalled();
+    tick(1000); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recibo-af06'); fixture.destroy();
+  }));
   it('informa el saldo complementario antes de confirmar un pago parcial', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
     c.declaracion = { ...declaracion(), total: '330.00', impedimentos: [], pagoVerificado: { banco: 'QA', comprobante: 'QA', fechaPago: '2026-10-30', fechaPresencial: '2026-10-30', monto: '300.00' } };

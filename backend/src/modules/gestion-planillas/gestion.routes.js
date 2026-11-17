@@ -51,6 +51,11 @@ router.post('/:id/recibo', asyncHandler(async (req, res) => {
   res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);
   res.type('application/pdf').send(r.contenido);
 }));
+router.get('/:id/recibo.xlsx', asyncHandler(async (req, res) => {
+  const r = await s.recuperarRecibo(req.params.id, req.usuario, false, 'xlsx');
+  res.set('Content-Disposition', `attachment; filename="${r.numero}.xlsx"`);
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(r.contenido);
+}));
 router.get('/:id/complementaria', asyncHandler(async (req, res) => {
   const r = await s.recuperarRecibo(req.params.id, req.usuario, true);
   res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);

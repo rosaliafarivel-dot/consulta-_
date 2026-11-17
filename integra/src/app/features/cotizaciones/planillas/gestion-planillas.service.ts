@@ -26,6 +26,7 @@ export class GestionPlanillasService {
     return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/decision`, { revision: d.revision, tipo, motivo, claveOperacion, confirmado: true }).pipe(map(r => r.data));
   }
   recibo(id: string) { return this.http.post(`${this.base}/${id}/recibo`, {}, { responseType: 'blob' }); }
+  reciboExcel(id: string) { return this.http.get(`${this.base}/${id}/recibo.xlsx`, { responseType: 'blob' }); }
   complementaria(id: string) { return this.http.get(`${this.base}/${id}/complementaria`, { responseType: 'blob' }); }
   auditoria(id: string, pagina: number) { return this.http.get<{ data: EventoGestion[] }>(`${this.base}/${id}/auditoria`, { params: { pagina } }).pipe(map(r => r.data)); }
 }

@@ -122,6 +122,19 @@ export class PlanillasPage implements OnInit, OnDestroy {
   get saldoPorCompletar() {
     return Math.max(0, Number(this.declaracion?.total || 0) - Number(this.declaracion?.pagoVerificado?.monto || 0));
   }
+  async descargarReciboExcel() {
+    const d = this.declaracion;
+    if (!d?.decision?.recibo) return;
+    this.error = '';
+    try {
+      const blob = await firstValueFrom(this.api.reciboExcel(d.id));
+      if (this.destruido) return;
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement('a');
+      enlace.href = url; enlace.download = `${d.decision.recibo.numero}.xlsx`; enlace.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { this.mostrarError(e); }
+  }
   private mostrarVisor(blob: Blob, nombre: string) {
     this.cerrarVisor();
     if (!['application/pdf', 'image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Formato no compatible.');

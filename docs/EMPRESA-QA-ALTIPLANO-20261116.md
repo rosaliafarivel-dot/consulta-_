@@ -55,3 +55,19 @@ La prueba con bonos detectó y corrigió dos fallos: el PDF actual omitía produ
 Para revisar manualmente: entrar en `/login` con el usuario de Cotizaciones, abrir `/cotizaciones/planillas` y buscar **NTC-LP-26-000002** o la razón social. Para declarar noviembre: entrar en `/portal-empleador` con patronal **730-99-9001**, seleccionar noviembre y revisar la nómina clonada antes de confirmar.
 
 Los datos permanecen en la base local de esta máquina. Subir código a GitHub no replica esa base ni publica las credenciales. Los archivos entregables están en `outputs/empresa-qa-altiplano-20261116/`; el estado técnico y los accesos locales están en `.local/empresa-qa/`.
+
+## 5. Recrear las cuentas de pruebas desde main
+
+El repositorio incluye `backend/scripts/preparar-empresa-qa.cjs`, ejecutable desde `integra/` mediante `npm.cmd --prefix ../backend run seed:qa`. Requiere PostgreSQL local con migraciones y seed inicial aplicados, y la API local encendida en el puerto 3011.
+
+Proporcionar `QA_ADMIN_USUARIO` (por defecto `admin`) y `QA_ADMIN_PASSWORD` como variables de entorno de la terminal. También puede reutilizar una sesión administrativa local en `.local/empresa-qa/sesion-admin.json`. No guardar estos valores en archivos versionados.
+
+El script registra por las API existentes los usuarios `qa_altiplano_afiliaciones` y `qa_altiplano_cotizaciones`, la empresa, sus ocho trabajadores y afiliaciones. Habilita el acceso patronal `730-99-9001`, verifica el cambio inicial de contraseña y comprueba la nómina autogenerada. Las contraseñas aleatorias se guardan únicamente en `.local/empresa-qa/accesos.json`, ignorado por Git. Para repetirlo en la misma base se conserva el estado local; no restablece contraseñas ni sobrescribe cuentas ajenas. Para una base nueva se utiliza un checkout limpio, sin copiar el estado `.local/` de otra base.
+
+No presenta declaraciones, no verifica depósitos ni aprueba expedientes automáticamente. Los Excel y PDF sintéticos de `outputs/empresa-qa-altiplano-20261116/` permiten reproducir la carga de la nómina de octubre con bonos y nivelación SMN. El script deja además los trabajadores preparados en el estado local para los flujos de prueba.
+
+## 6. Recibo AF-06
+
+Las nuevas aprobaciones de Gestión de Planillas emiten el recibo con la plantilla institucional de 165 × 215 mm. El PDF y la descarga Excel utilizan los datos capturados al aprobar: cotizante, número patronal, período, salario real, trabajadores, aportes, nivelación, recargos y depósito cotejado. El monto literal corresponde al importe recibido. Los pagos parciales identifican el saldo y mantienen la boleta complementaria. Los datos ausentes figuran como no registrados; las firmas manuscritas conservan su espacio.
+
+Los recibos anteriores mantienen su PDF original. No se generan recibos retroactivos ni se completa con datos actuales un documento histórico. La descarga Excel AF-06 sólo está disponible cuando el recibo conserva el nuevo desglose firmado por el sistema.

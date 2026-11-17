@@ -218,11 +218,15 @@ async function decidir(id, body, usuario) {
   }
   return { ...await detalle(id, usuario), avisoRecibo: null };
 }
-async function recuperarRecibo(id, usuario, complementaria = false) {
+async function recuperarRecibo(id, usuario, complementaria = false, formato = 'pdf') {
   await actor(usuario);
   const recibo = await prisma.reciboGestion.findFirst({ where: { decision: { declaracionId: id } } });
   if (!recibo) falla('Este expediente no tiene un recibo emitido. Los registros históricos no se acreditan retroactivamente.', 404);
   require('./recibos').verificarSello(recibo);
+  if (formato === 'xlsx') {
+    if (complementaria || !recibo.datos.af06) falla('Este recibo histórico no conserva el desglose AF-06. Consulte su PDF original.', 404);
+    return { numero: recibo.numero, contenido: await require('./af06').excel(recibo.datos, recibo.sello) };
+  }
   const contenido = complementaria ? recibo.complementaria : recibo.contenido;
   if (!contenido) falla('No existe ese documento para esta declaración.', 404);
   return { numero: complementaria ? recibo.numeroComplementaria : recibo.numero, contenido };

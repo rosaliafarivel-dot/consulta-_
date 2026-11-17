@@ -23,3 +23,5 @@
 *.webm binary
 *.zip binary
 *.gz binary
+*.pdf binary
+*.xlsx binary

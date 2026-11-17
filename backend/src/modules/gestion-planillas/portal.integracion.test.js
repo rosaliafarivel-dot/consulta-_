@@ -89,6 +89,17 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     expect(h.decision.funcionario).toBeUndefined(); expect(h.decision.checklist).toBeUndefined();
     expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/documentos`).set(cabecera(tokenAdmin)).send({})).status).toBe(404);
     expect((await request(app).post(`/api/cotizaciones/gestion-planillas/${d.id}/recibo`).set(cabecera(tokenAdmin)).send({})).status).toBe(200);
+    const recibo = await p.reciboGestion.findFirst({ where: { decision: { declaracionId: d.id } } });
+    expect(recibo.datos.af06).toMatchObject({ salario: '2500.00', general: '250.00', nivelacion: '80.00', trabajadores: 1 });
+    const excel = await request(app).get(`/api/cotizaciones/gestion-planillas/${d.id}/recibo.xlsx`).set(cabecera(tokenAdmin)).buffer(true).parse((res, cb) => {
+      const partes = []; res.on('data', parte => partes.push(parte)); res.on('end', () => cb(null, Buffer.concat(partes)));
+    });
+    expect(excel.status).toBe(200);
+    expect(excel.headers['content-type']).toContain('spreadsheetml.sheet');
+    const w = new (require('exceljs').Workbook)(); await w.xlsx.load(excel.body);
+    expect(w.worksheets[0].getCell('L13').value).toBe(2500);
+    expect((await request(app).get(`/api/cotizaciones/gestion-planillas/${d.id}/recibo.xlsx`).set(cabecera(tokenOtra))).status).toBe(403);
+    expect((await request(app).get(`/api/cotizaciones/gestion-planillas/${d.id}/recibo.xlsx`)).status).toBe(401);
   });
   test('rechazo muestra motivo y hora exclusivamente a su empresa, y queda inmutable', async () => {
     const d = await p.declaracionGestion.findFirst({ where: { periodo: '2026-02' } });

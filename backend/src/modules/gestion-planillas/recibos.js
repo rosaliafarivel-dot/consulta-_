@@ -10,6 +10,7 @@ const firma = datos => crypto.createHmac('sha256', process.env.RECIBO_SELLADO_CL
 const texto = v => String(v ?? '').replace(/[^\x20-\x7e\xa0-\xff]/g, ' ').trim();
 
 async function documento(datos, sello, complementaria = false) {
+  if (datos.af06 && !complementaria) return require('./af06').documento(datos, sello);
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -62,7 +63,7 @@ async function emitir(tx, d, decision, funcionario) {
   if (pagado.lte(0) || saldo.lt(0)) falla('El pago debe ser positivo y no superar el total liquidado.', 422);
   const numero = `REC-${decision.id.toUpperCase()}`;
   const numeroComplementaria = saldo.gt(0) ? `COMP-${decision.id.toUpperCase()}` : null;
-  const datos = { version: 1, numero, numeroComplementaria, fecha: decision.fecha.toISOString(),
+  const datos = { version: 2, af06: require('./af06-datos').capturar(d), numero, numeroComplementaria, fecha: decision.fecha.toISOString(),
     decisionId: decision.id, declaracionId: d.id, codigo: d.codigo, empresaId: d.empresaId,
     razonSocial: d.datos.razonSocial, nit: d.datos.nit || null, patronal: d.datos.codigoPatronal || null,
     periodo: d.periodo, totalDeclarado: new Prisma.Decimal(d.total).toFixed(2), pagado: pagado.toFixed(2), saldo: saldo.toFixed(2),
