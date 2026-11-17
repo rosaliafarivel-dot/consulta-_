@@ -18,6 +18,7 @@ export interface DeclaracionGestion {
   situacion: { fueraPlazo: boolean; presentacionTardia: boolean; pagoTardio: boolean; pago: string };
   requisitos: RequisitoGestion[]; impedimentos: string[]; permisos: { revisar: boolean }; funcionarioActual: string;
   verificaciones: VerificacionGestion[]; avisoRecibo?: string | null;
+  parametrosPago?: { banco: string; fechaServidor: string };
   decision: { tipo: string; funcionario: string; fecha: string; motivo: string; recibo?: { id: string; numero: string; total: string; fecha: string; numeroComplementaria?: string | null; datos?: { saldo: string; af06?: object } } | null } | null;
 }
 export interface ConsultaGestion { registros: DeclaracionGestion[]; total: number; pagina: number; paginas: number;

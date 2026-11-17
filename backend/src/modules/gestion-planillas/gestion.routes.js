@@ -27,7 +27,7 @@ const validar = esquema => (req, res, next) => {
 };
 const verificacion = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['COT01', 'PLANILLAS', 'LIQUIDACION', 'PAGO', 'GESTORA', 'PAGO_GESTORA']),
   verificado: z.boolean(), faltante: z.boolean().optional(), inconsistencia: z.boolean().optional(), observaciones: z.string().max(2000).optional(),
-  pago: z.object({ banco: z.string().max(120), comprobante: z.string().max(120), fechaPago: z.string(), fechaPresencial: z.string(), monto: z.string() }).optional() });
+  pago: z.object({ banco: z.string().max(120).optional(), comprobante: z.string().max(120), fechaPago: z.string(), fechaPresencial: z.string().optional(), monto: z.string() }).optional() });
 const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80) });
 router.get('/eventos', asyncHandler(async (req, res) => require('./tiempo-real').emitir(req, res, async () => { require('jsonwebtoken').verify(require('./acceso-portal').tokenDe(req), require('../../config/env').jwtSecret); await s.actor(req.usuario); return null; })));
 router.get('/cambios', json(async r => { await s.actor(r.usuario); return { revision: await require('./tiempo-real').revision() }; }));

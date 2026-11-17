@@ -69,7 +69,7 @@ async function preparar(datos, sello) {
   observaciones.forEach((v, i) => unir(`B${24 + i}:AB${24 + i}`, v, i === 4 ? 8 : 9, i >= 3));
   unir('F29:AB31', enLetras(datos.pagado), 10, true);
   unir('K33:AB34', `Depósito Nro: ${datos.pago.comprobante} | Banco: ${datos.pago.banco}`, 9);
-  unir('K35:AB36', `Fecha depósito: ${datos.pago.fechaPago} | Monto: Bs ${moneda(datos.pagado)}`, 9);
+  unir('K35:AB36', `Fecha depósito: ${datos.pago.fechaPago} | Presentación presencial: ${datos.pago.fechaPresencial || 'No registrada'} | Monto: Bs ${moneda(datos.pagado)}`, 9);
   unir('D39:N39', datos.funcionario, 8);
   unir('B42:AB42', 'Sello de integridad INTEGRA (HMAC-SHA256):', 7);
   unir('B43:AB43', sello, 7);

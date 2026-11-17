@@ -876,7 +876,7 @@ export class PortalDocumentosPdfService {
     doc.setFontSize(7.2);
     doc.setTextColor(0);
     doc.text(
-      'Cuentas Fiscales Recaudadoras CSC: Banco Unión S.A. Cta. Fiscal N° 1-0000004928124 | Banco Mercantil Santa Cruz Cta. Cte. N° 4010294812',
+      'Cuenta Fiscal Recaudadora CSC: Banco Unión S.A. Cta. Fiscal N° 1-0000004928124',
       margenX + 3,
       yBancos + 4.2
     );

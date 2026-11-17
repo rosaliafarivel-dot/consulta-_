@@ -1,7 +1,7 @@
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { firstValueFrom, Subject, Subscription } from 'rxjs';
+import { firstValueFrom, interval, Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { GestionPlanillasService } from './gestion-planillas.service';
 import { ArchivoGestion, DeclaracionGestion, EmpresaGestion, EventoGestion, PagoGestion, RequisitoGestion, TipoRequisito } from './gestion-planillas.model';
@@ -17,6 +17,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
   faltantes: Partial<Record<TipoRequisito, boolean>> = {};
   private readonly api = inject(GestionPlanillasService);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly zona = inject(NgZone);
   private readonly destruir = new Subject<void>();
   private readonly busquedaEmpresas = new Subject<void>();
   private consulta?: Subscription;
@@ -39,7 +40,8 @@ export class PlanillasPage implements OnInit, OnDestroy {
   actualizacion = 0;
   observaciones: Partial<Record<TipoRequisito, string>> = {};
   inconsistencias: Partial<Record<TipoRequisito, boolean>> = {};
-  pago: PagoGestion = { banco: '', comprobante: '', fechaPago: '', fechaPresencial: '', monto: '' };
+  private desfaseReloj = 0;
+  pago: PagoGestion = this.nuevoPago();
   confirmacion: 'APROBADA' | 'RECHAZADA' | null = null;
   motivo = '';
   confirmarRevision = false;
@@ -54,6 +56,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private destruido = false;
 
   ngOnInit() {
+    this.zona.runOutsideAngular(() => interval(1000).pipe(takeUntil(this.destruir)).subscribe(() => {
+      const hoy = this.fechaHoyBolivia();
+      if (!this.declaracion?.pagoVerificado && this.pago.fechaPresencial !== hoy) {
+        this.zona.run(() => { this.pago.fechaPresencial = hoy; });
+      }
+    }));
     this.api.sesion().pipe(takeUntil(this.destruir)).subscribe({ next: s => { this.puedeRevisar = s.puedeRevisar; }, error: e => this.mostrarError(e) });
     this.busquedaEmpresas.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargarEmpresas());
     this.tiempoReal.observar().pipe(takeUntil(this.destruir)).subscribe(e => {
@@ -84,14 +92,18 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private recibir(d: DeclaracionGestion) {
     this.declaracion = d; this.codigo = d.codigo || ''; this.observaciones = {}; this.inconsistencias = {}; this.faltantes = {}; this.actualizacionPendiente = false;
     d.requisitos.forEach(r => { this.observaciones[r.tipo] = r.verificacion?.observaciones || ''; this.inconsistencias[r.tipo] = r.verificacion?.inconsistencia || false; this.faltantes[r.tipo] = r.verificacion?.faltante || false; });
-    this.pago = d.pagoVerificado ? { ...d.pagoVerificado } : { banco: '', comprobante: '', fechaPago: '', fechaPresencial: '', monto: '' };
+    const fechaServidor = Date.parse(d.parametrosPago?.fechaServidor || '');
+    this.desfaseReloj = Number.isFinite(fechaServidor) ? fechaServidor - Date.now() : 0;
+    this.pago = d.pagoVerificado ? { ...d.pagoVerificado } : this.nuevoPago();
   }
+  private fechaHoyBolivia() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' }).format(new Date(Date.now() + this.desfaseReloj)); }
+  private nuevoPago(): PagoGestion { return { banco: this.declaracion?.parametrosPago?.banco || 'Banco Unión S.A.', comprobante: '', fechaPago: '', fechaPresencial: this.fechaHoyBolivia(), monto: '' }; }
   get editable() { return this.declaracion?.estado === 'PENDIENTE' && this.declaracion.permisos.revisar && !this.guardando; }
   get verificados() { return this.declaracion?.requisitos.filter(r => r.aplica && r.verificado).length || 0; }
   get aplicables() { return this.declaracion?.requisitos.filter(r => r.aplica).length || 0; }
   get cambiosSinGuardar() {
     return !!this.declaracion && (this.declaracion.requisitos.some(r => (this.observaciones[r.tipo] || '') !== (r.verificacion?.observaciones || '') || !!this.inconsistencias[r.tipo] !== !!r.verificacion?.inconsistencia || !!this.faltantes[r.tipo] !== !!r.verificacion?.faltante)
-      || (['banco', 'comprobante', 'fechaPago', 'fechaPresencial', 'monto'] as const).some(k => this.pago[k] !== (this.declaracion?.pagoVerificado?.[k] || '')));
+      || (['comprobante', 'fechaPago', 'monto'] as const).some(k => this.pago[k] !== (this.declaracion?.pagoVerificado?.[k] || '')));
   }
   get aprobarHabilitado() { return this.editable && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
   cambiarCheck(r: RequisitoGestion, evento: Event) {

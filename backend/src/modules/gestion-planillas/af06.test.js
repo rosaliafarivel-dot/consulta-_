@@ -7,7 +7,7 @@ const { emitir, verificarSello } = require('./recibos');
 const af06 = require('./af06');
 
 const declaracion = () => ({ id: 'd1', empresaId: 1, codigo: 'CUT-2026-001', periodo: '2026-10', total: '690.00',
-  pagoVerificado: { monto: '600.00', banco: 'BANCO DE PRUEBA', comprobante: 'DEP-123', fechaPago: '2026-11-16' },
+  pagoVerificado: { monto: '600.00', banco: 'Banco Unión S.A.', comprobante: 'DEP-123', fechaPago: '2026-11-16', fechaPresencial: '2026-11-17' },
   datos: { razonSocial: 'EMPRESA DE PRUEBA', nit: '123456', codigoPatronal: '730-99-9001', dependientes: 2,
     aporte: '660.00', complementarios: '0.00', recargos: '30.00', detalles: [{ totalGanado: '2500' }, { totalGanado: '3300' }],
     portal: { totales: { totalGanadoGlobal: 5800, subtotalPlanillaGeneral: 580, subtotalPlanillaDiferencia: 80 },
@@ -44,6 +44,8 @@ describe('Recibo AF-06 desde la plantilla institucional', () => {
     expect(s.getCell('B25').text).toContain('80,00');
     expect(s.getCell('B27').text).toContain('PAGO RECIBIDO');
     expect(s.getCell('F29').text).toBe(enLetras(monto));
+    expect(s.getCell('K33').text).toContain('Banco Unión S.A.');
+    expect(s.getCell('K35').text).toContain('Fecha depósito: 2026-11-16 | Presentación presencial: 2026-11-17');
     expect(s.getCell('A1').value).toBeNull(); expect(s.getImages()).toHaveLength(1);
     const zip = await JSZip.loadAsync(xlsx);
     expect(await zip.file('xl/worksheets/sheet1.xml').async('string')).toContain('paperWidth="165mm" paperHeight="215mm"');

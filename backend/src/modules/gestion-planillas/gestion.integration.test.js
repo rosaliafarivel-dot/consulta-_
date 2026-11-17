@@ -59,6 +59,28 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
     const codigo = await s.buscar(d.codigo, admin); expect(codigo.id).toBe(d.id);
     await expect(s.buscar(d.codigo.slice(0, -1), admin)).rejects.toMatchObject({ status: 404 });
   });
+  test('la API fija banco y recepción en Bolivia, ignora valores del cliente y conserva la recepción original', async () => {
+    jest.useFakeTimers({ now: new Date('2026-11-18T02:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'performance', 'hrtime'] });
+    try {
+      const nuevo = await crear();
+      let d = await s.detalle(nuevo.id, admin);
+      const enviar = async pago => request(app).post(`/gp/${d.id}/verificaciones`).set('Authorization', `Bearer ${token}`)
+        .send({ revision: d.revision, tipo: 'PAGO', verificado: true, pago });
+      const r = await enviar({ banco: 'Banco no autorizado', fechaPresencial: '1900-01-01', comprobante: 'FECHA-QA', fechaPago: '2026-11-16', monto: '330.01' });
+      expect(r.status).toBe(200); d = r.body.data;
+      expect(d.pagoVerificado).toMatchObject({ banco: 'Banco Unión S.A.', fechaPresencial: '2026-11-17', fechaPago: '2026-11-16' });
+      expect(d.parametrosPago).toMatchObject({ banco: 'Banco Unión S.A.', fechaServidor: '2026-11-18T02:00:00.000Z' });
+      jest.setSystemTime(new Date('2026-11-19T02:00:00Z'));
+      const consulta = await s.buscar(d.codigo, admin);
+      expect(consulta.pagoVerificado.fechaPresencial).toBe('2026-11-17');
+      const segunda = await enviar({ comprobante: 'FECHA-QA', fechaPago: '2026-11-16', monto: '330.01' });
+      expect(segunda.status).toBe(200); d = segunda.body.data;
+      expect(d.pagoVerificado.fechaPresencial).toBe('2026-11-17');
+      const futura = await enviar({ comprobante: 'FECHA-QA', fechaPago: '2026-11-20', monto: '330.01' });
+      expect(futura.status).toBe(400);
+      expect((await s.detalle(d.id, admin)).pagoVerificado.fechaPago).toBe('2026-11-16');
+    } finally { jest.useRealTimers(); }
+  });
   test('reintentos del mismo envío no duplican y cambios en el archivo se detectan', async () => {
     const envio = { envioId: crypto.randomUUID(), codigo: `COT-01-${crypto.randomUUID().toUpperCase()}`, empresaId: 910001, estado: 'PRESENTADA', gestion: 2026, mes: 9,
       presentadoEn: '2026-10-30T18:00:00-04:00', creadoEn: '2026-10-30', dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00', total: '330.01' };

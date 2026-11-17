@@ -8,6 +8,7 @@ const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mim
 const include = { documentos: { select: documentosSelect }, verificaciones: { orderBy: { fecha: 'desc' } },
   decision: { include: { recibo: { select: { id: true, numero: true, fecha: true, total: true, numeroComplementaria: true, datos: true } } } } };
 const json = valor => JSON.parse(JSON.stringify(valor));
+const BANCO_HABILITADO = 'Banco Unión S.A.';
 
 async function actor(usuario, escritura = false) {
   const id = Number(usuario?.id);
@@ -34,7 +35,8 @@ async function detalle(id, usuario) {
 }
 function presentar(d, u) {
   return { ...json(d), total: d.total.toFixed(2), situacion: situacion(d, d.pagoVerificado), requisitos: requisitos(d), impedimentos: impedimentos(d),
-    permisos: { revisar: u.puedeRevisar }, funcionarioActual: u.nombre };
+    permisos: { revisar: u.puedeRevisar }, funcionarioActual: u.nombre,
+    parametrosPago: { banco: BANCO_HABILITADO, fechaServidor: new Date().toISOString() } };
 }
 async function buscar(codigo, usuario) {
   await actor(usuario);
@@ -136,11 +138,14 @@ async function verificar(id, body, usuario) {
       let pago = null;
       if (verificado) {
         const p = body.pago || {};
-        fechaCivil(p.fechaPago); fechaCivil(p.fechaPresencial);
-        if (p.fechaPago > diaBolivia() || p.fechaPresencial > diaBolivia() || p.fechaPresencial < p.fechaPago) falla('Revise las fechas del comprobante presencial.');
-        if (!String(p.banco || '').trim() || !String(p.comprobante || '').trim()) falla('Indique banco y número de comprobante.');
-        pago = { banco: String(p.banco).trim().slice(0, 120), comprobante: String(p.comprobante).trim().slice(0, 120),
-          fechaPago: p.fechaPago, fechaPresencial: p.fechaPresencial, monto: dinero(p.monto), usuarioId: u.id, funcionario: u.nombre, verificadoEn: new Date().toISOString() };
+        const ahora = new Date(), hoy = diaBolivia(ahora);
+        // La recepción la fija el sistema; una consulta o nueva revisión no cambia su día original.
+        const fechaPresencial = d.pagoVerificado?.fechaPresencial || hoy;
+        fechaCivil(p.fechaPago);
+        if (p.fechaPago > hoy || p.fechaPago > fechaPresencial) falla('La fecha del depósito no puede ser posterior a hoy ni a su presentación presencial.');
+        if (!String(p.comprobante || '').trim()) falla('Indique el número de comprobante.');
+        pago = { banco: d.pagoVerificado?.banco || BANCO_HABILITADO, comprobante: String(p.comprobante).trim().slice(0, 120),
+          fechaPago: p.fechaPago, fechaPresencial, monto: dinero(p.monto), usuarioId: u.id, funcionario: u.nombre, verificadoEn: ahora.toISOString() };
       }
       await tx.declaracionGestion.update({ where: { id }, data: { pagoVerificado: pago || Prisma.DbNull, fueraPlazo: situacion(d, pago).fueraPlazo } });
     }

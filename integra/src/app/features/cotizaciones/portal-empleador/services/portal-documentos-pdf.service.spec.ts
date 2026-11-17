@@ -200,6 +200,13 @@ describe('PortalDocumentosPdfService', () => {
     expect(doc.output()).toContain('LIMITADA');
     expect(doc.output()).toContain('RESPONSABILIDAD');
   });
+  it('imprime únicamente la cuenta habilitada de Banco Unión en el COT.01', async () => {
+    const { doc } = await service.construirCot01Doc(baseDatos(false));
+    const contenido = doc.output();
+    expect(contenido).toContain('1-0000004928124');
+    expect(contenido).not.toContain('4010294812');
+    expect(contenido).not.toContain('Mercantil');
+  });
 
   it('conserva todos los documentos de identidad en una nómina de 120 trabajadores', async () => {
     const datos = baseDatos(false, false);

@@ -45,6 +45,7 @@ async function documento(datos, sello, complementaria = false) {
   escribir(`Saldo pendiente: Bs ${datos.saldo}`, 12, true); y -= 14;
   escribir(`Banco: ${datos.pago.banco}`);
   escribir(`Comprobante: ${datos.pago.comprobante} | Fecha de depósito: ${datos.pago.fechaPago}`);
+  if (datos.pago.fechaPresencial) escribir(`Fecha de presentación presencial: ${datos.pago.fechaPresencial}`);
   escribir(`Verificado por: ${datos.funcionario}`);
   escribir(`Decisión: ${datos.decisionId}`); y -= 14;
   escribir(complementaria

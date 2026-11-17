@@ -38,6 +38,26 @@ describe('Gestión de Planillas: revisión', () => {
     expect(c.saldoPorCompletar).toBe(30); expect(c.aprobarHabilitado).toBeTrue();
     c.prepararDecision('APROBADA'); expect(c.confirmacion).toBe('APROBADA'); fixture.destroy();
   });
+  it('muestra banco y fecha presencial bloqueados usando el día del servidor en Bolivia', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const r = { tipo: 'PAGO' as const, nombre: 'Boleta bancaria', origen: 'PRESENCIAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
+    api.detalle.and.returnValue(of({ ...declaracion(), requisitos: [r], parametrosPago: { banco: 'Banco Unión S.A.', fechaServidor: '2026-11-18T03:59:59Z' } }));
+    c.cargar('exacto'); fixture.detectChanges();
+    const campos = fixture.nativeElement.querySelectorAll('fieldset input') as NodeListOf<HTMLInputElement>;
+    expect(campos[0].value).toBe('Banco Unión S.A.'); expect(campos[0].readOnly).toBeTrue();
+    expect(campos[3].value).toBe('2026-11-17'); expect(campos[3].readOnly).toBeTrue();
+    expect(campos[2].readOnly).toBeFalse(); expect(c.cambiosSinGuardar).toBeFalse();
+    tick(2000); fixture.detectChanges();
+    expect(campos[3].value).toBe('2026-11-18'); expect(c.cambiosSinGuardar).toBeFalse();
+    fixture.destroy();
+  }));
+  it('conserva el banco y la fecha de un comprobante ya recibido al consultarlo otro día', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const registrado = { banco: 'Banco histórico', fechaPago: '2026-10-29', fechaPresencial: '2026-10-30', comprobante: 'ORIGINAL', monto: '330.01' };
+    api.detalle.and.returnValue(of({ ...declaracion(), pagoVerificado: registrado, parametrosPago: { banco: 'Banco Unión S.A.', fechaServidor: '2026-11-18T03:59:59Z' } }));
+    c.cargar('exacto'); fixture.detectChanges(); tick(2000);
+    expect(c.pago).toEqual(registrado); expect(c.cambiosSinGuardar).toBeFalse(); fixture.destroy();
+  }));
   it('permite verificación presencial sin selector de archivos y no confirma un fallo de red', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
     const r = { tipo: 'COT01' as const, nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
@@ -89,7 +109,7 @@ describe('Gestión de Planillas: revisión', () => {
   });
   it('no permite revisar una decisión final ni aprobar con cambios de pago sin guardar', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = { ...declaracion(), impedimentos: [] };
-    expect(c.aprobarHabilitado).toBeTrue(); c.pago.banco = 'Cambio no guardado'; expect(c.aprobarHabilitado).toBeFalse();
+    expect(c.aprobarHabilitado).toBeTrue(); c.pago.comprobante = 'Cambio no guardado'; expect(c.aprobarHabilitado).toBeFalse();
     c.declaracion.estado = 'APROBADA'; expect(c.editable).toBeFalse(); c.prepararDecision('RECHAZADA'); expect(c.confirmacion).toBeNull(); fixture.destroy();
   });
   it('mantiene accesibles las tres pestañas y contiene el ancho de las pantallas', async () => {
