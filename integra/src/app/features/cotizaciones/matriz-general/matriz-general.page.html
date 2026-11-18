@@ -1,0 +1,19 @@
+<ion-content>
+  <main class="matriz-general">
+    <header class="cabecera">
+      <p class="eyebrow">COTIZACIONES</p>
+      <h1>Matriz General</h1>
+    </header>
+
+    <nav class="pestanas" aria-label="Secciones de Matriz General">
+      <a routerLink="estado-ingresos" routerLinkActive="activa" ariaCurrentWhenActive="page">Estado de Ingresos</a>
+      <a routerLink="matriz" routerLinkActive="activa" ariaCurrentWhenActive="page">Matriz</a>
+      <a routerLink="kardex" routerLinkActive="activa" ariaCurrentWhenActive="page">Kardex</a>
+      <a routerLink="detalle-mora" routerLinkActive="activa" ariaCurrentWhenActive="page">Detalle Mora</a>
+    </nav>
+
+    <div class="panel">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+</ion-content>

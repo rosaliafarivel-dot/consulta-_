@@ -853,9 +853,9 @@
     {
       "mns_id": 2302,
       "mns_modulo_id": 23,
-      "mns_nombre": "Matriz de Mora y Aportes",
+      "mns_nombre": "Matriz General",
       "mns_icono": "calendar-outline",
-      "mns_ruta": "/cotizaciones/matriz",
+      "mns_ruta": "/cotizaciones/matriz-general",
       "mns_padre_id": null,
       "mns_orden": 2,
       "mns_activo": true

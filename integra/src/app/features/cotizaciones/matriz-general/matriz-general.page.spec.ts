@@ -1,0 +1,81 @@
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { ModuloService } from '../../../core/services/modulo.service';
+
+@Component({ standalone: false, template: '<router-outlet></router-outlet>' })
+class ContenedorPruebaComponent {}
+
+describe('Matriz General: navegación del módulo real', () => {
+  let fixture: ComponentFixture<ContenedorPruebaComponent>;
+  let router: Router;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [ContenedorPruebaComponent],
+      imports: [
+        HttpClientTestingModule,
+        RouterTestingModule.withRoutes([{
+          path: 'cotizaciones',
+          loadChildren: () => import('../cotizaciones.module').then(m => m.CotizacionesModule)
+        }])
+      ],
+      providers: [{ provide: ModuloService, useValue: {
+        obtenerModulos: () => of([]),
+        obtenerMenusDeModulo: () => of([])
+      } }]
+    }).compileComponents();
+    router = TestBed.inject(Router);
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ContenedorPruebaComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    http.verify();
+    fixture.destroy();
+  });
+
+  async function navegar(url: string): Promise<void> {
+    await fixture.ngZone!.run(() => router.navigateByUrl(url));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('redirige la entrada anterior y muestra cuatro enlaces sin consultar datos financieros', async () => {
+    await navegar('/cotizaciones/matriz');
+    expect(router.url).toBe('/cotizaciones/matriz-general/estado-ingresos');
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('h1')?.textContent).toBe('Matriz General');
+    expect(element.querySelectorAll('nav[aria-label="Secciones de Matriz General"] a').length).toBe(4);
+    expect(element.querySelector('a[aria-current="page"]')?.textContent).toBe('Estado de Ingresos');
+    http.expectNone(req => req.url.includes('/cotizaciones') || req.url.includes('/empresas'));
+  });
+
+  it('abre cada URL de sección y permite cambiar mediante sus enlaces', async () => {
+    const secciones = [
+      ['estado-ingresos', 'Estado de Ingresos'],
+      ['matriz', 'Matriz'],
+      ['kardex', 'Kardex'],
+      ['detalle-mora', 'Detalle Mora']
+    ];
+    for (const [ruta, titulo] of secciones) {
+      await navegar(`/cotizaciones/matriz-general/${ruta}`);
+      const element: HTMLElement = fixture.nativeElement;
+      expect(element.querySelector('.panel h2')?.textContent).toBe(titulo);
+      expect(element.querySelector('.panel p')?.textContent).toBe('Esta sección está preparada para su implementación.');
+      expect(element.querySelector('a[aria-current="page"]')?.textContent).toBe(titulo);
+      expect(element.querySelectorAll('.panel table, .panel form, .panel input').length).toBe(0);
+    }
+    const enlace = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('nav a');
+    fixture.ngZone!.run(() => enlace!.click());
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url).toBe('/cotizaciones/matriz-general/estado-ingresos');
+  });
+});

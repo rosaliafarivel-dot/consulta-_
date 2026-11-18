@@ -33,6 +33,9 @@ export class ModuloService {
     return this.http.get<{ data: ItemMenu[] }>(`${environment.apiUrl}/modulos/${moduloId}/menus`).pipe(
       map(({ data }) => data
         .filter(m => m.mns_activo)
+        .map(m => ['/cotizaciones/matriz', '/cotizaciones/matriz-general'].includes(m.mns_ruta)
+          ? { ...m, mns_nombre: 'Matriz General', mns_ruta: '/cotizaciones/matriz-general' }
+          : m)
         .sort((a, b) => a.mns_orden - b.mns_orden)
       )
     );

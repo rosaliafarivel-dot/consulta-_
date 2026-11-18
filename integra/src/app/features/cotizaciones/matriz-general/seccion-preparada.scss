@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+section {
+  padding: 36px 16px;
+  text-align: center;
+}
+
+h2 {
+  margin: 0 0 12px;
+  color: #243746;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+  color: #5d7180;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 650px) {
+  section {
+    padding: 28px 8px;
+  }
+}
