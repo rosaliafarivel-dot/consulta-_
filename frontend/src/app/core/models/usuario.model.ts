@@ -71,10 +71,13 @@ export interface FotoUsuarioEstado {
 }
 
 export interface SesionUsuario {
+  alcanceDatos?: 'sede' | 'global_local';
+  soloLectura?: boolean;
   usuario: Usuario;
   rol: Rol;
   token: string;
   establecimientoSeleccionado?: Establecimiento;
+  establecimientoOperacion?: Establecimiento;
 }
 
 export interface Rol {

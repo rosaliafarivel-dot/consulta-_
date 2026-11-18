@@ -11,6 +11,7 @@ import { Reserva, MotivoInasistencia, MotivoNoAsignada, ModalidadCita } from '..
  * ya que ahora la hora debe caer dentro de un bloque de agenda planificado.
  */
 export interface DatosNuevaReserva {
+  personaId?: number;
   ci: string;
   planificacionId: number;
   hora: string;

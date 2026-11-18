@@ -25,8 +25,8 @@ async function permisosDeRol(rolId, rolCodigo) {
 
 /**
  * Middleware (después de authJwt): deja en `req.farmadoc` los permisos del rol y la
- * sucursal asignada. `verTodos` reproduce la regla original: quien tiene 'eliminar'
- * sobre movimientos puede ver/elegir cualquier sucursal y los borradores ajenos.
+ * sucursal de la sede de sesión. `verTodos` permite gestionar borradores ajenos
+ * dentro de esa sede; no evita el filtro obligatorio del cliente Prisma.
  */
 async function cargarContexto(req, res, next) {
   try {
@@ -36,12 +36,15 @@ async function cargarContexto(req, res, next) {
       permisosDeRol(rolId, rolCodigo),
       prisma.farmadocPerfil.findUnique({ where: { usuarioId: id } }),
     ]);
+    const sedeOperacion = req.sedeOperacionId ?? req.usuario.establecimientoId;
+    const sucursalSesion = sedeOperacion > 0
+      ? await prisma.farmadocSucursal.findFirst({ where: { activo: true, sedeId: sedeOperacion } }) : null;
     req.farmadoc = {
       usuarioId: id,
       rolId,
       rolCodigo,
       permisos,
-      sucursalId: perfil?.sucursalId ?? null,
+      sucursalId: sucursalSesion?.id ?? (req.usuario.establecimientoId ? null : perfil?.sucursalId ?? null),
       debeCambiarPassword: perfil?.debeCambiarPassword ?? false,
       verTodos: permisos.movimientos.eliminar,
     };

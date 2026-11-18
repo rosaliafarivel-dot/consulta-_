@@ -1,0 +1,1184 @@
+[
+  {
+    "modelo": "Rol",
+    "tabla": "roles",
+    "alcance": "catalogo_compartido",
+    "motivo": "Seguridad institucional"
+  },
+  {
+    "modelo": "Usuario",
+    "tabla": "usuarios",
+    "alcance": "catalogo_compartido",
+    "motivo": "Identidad de acceso; permisos y perfil no dependen de cambiar la sede de sesión"
+  },
+  {
+    "modelo": "Modulo",
+    "tabla": "modulos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Navegación"
+  },
+  {
+    "modelo": "ModuloRol",
+    "tabla": "modulo_rol",
+    "alcance": "catalogo_compartido",
+    "motivo": "Permisos"
+  },
+  {
+    "modelo": "MenuRol",
+    "tabla": "menu_rol",
+    "alcance": "catalogo_compartido",
+    "motivo": "Permisos"
+  },
+  {
+    "modelo": "ItemMenu",
+    "tabla": "menus",
+    "alcance": "catalogo_compartido",
+    "motivo": "Navegación"
+  },
+  {
+    "modelo": "Establecimiento",
+    "tabla": "establecimientos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo necesario para elegir sede al ingresar"
+  },
+  {
+    "modelo": "Especialidad",
+    "tabla": "especialidades",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo clínico"
+  },
+  {
+    "modelo": "Consultorio",
+    "tabla": "consultorios",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Medico",
+    "tabla": "medicos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Enfermera",
+    "tabla": "enfermeras",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Diagnostico",
+    "tabla": "diagnosticos",
+    "alcance": "catalogo_compartido",
+    "motivo": "CIE"
+  },
+  {
+    "modelo": "Medicamento",
+    "tabla": "medicamentos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo farmacéutico"
+  },
+  {
+    "modelo": "Almacen",
+    "tabla": "almacenes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Empresa",
+    "tabla": "empresas",
+    "alcance": "catalogo_compartido",
+    "motivo": "Identidad legal del empleador por NIT; afiliados y planillas quedan separados por sede"
+  },
+  {
+    "modelo": "PlanillaCotizacion",
+    "tabla": "planillas_cotizacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "DetallePlanillaCotizacion",
+    "tabla": "detalles_planilla_cotizacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Persona",
+    "tabla": "personas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FotoPersona",
+    "tabla": "personas_fotos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PadronLegado",
+    "tabla": "padron_legado",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Afiliacion",
+    "tabla": "afiliaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RelacionFamiliar",
+    "tabla": "relaciones_familiares",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "DocumentoRespaldo",
+    "tabla": "documentos_respaldo",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Baja",
+    "tabla": "bajas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ValidacionIdentidad",
+    "tabla": "validaciones_identidad",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AuditoriaAfiliacion",
+    "tabla": "auditoria_afiliacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Reserva",
+    "tabla": "reservas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Ausencia",
+    "tabla": "ausencias",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PlanificacionMedica",
+    "tabla": "planificaciones_medicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Interconsulta",
+    "tabla": "interconsultas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Prescripcion",
+    "tabla": "prescripciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ItemPrescripcion",
+    "tabla": "prescripcion_items",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Inventario",
+    "tabla": "inventarios",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ReaccionAdversa",
+    "tabla": "reacciones_adversas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IngresoCabecera",
+    "tabla": "ingresos_cabecera",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IngresoDetalle",
+    "tabla": "ingresos_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RemisionCabecera",
+    "tabla": "remisiones_cabecera",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RemisionDetalle",
+    "tabla": "remisiones_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Cama",
+    "tabla": "camas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Quirofano",
+    "tabla": "quirofanos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EquipoImagen",
+    "tabla": "equipos_imagen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EquipoLab",
+    "tabla": "equipos_lab",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EstudioLab",
+    "tabla": "estudios_lab",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de estudios"
+  },
+  {
+    "modelo": "CamaUti",
+    "tabla": "camas_uti",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EquipoUti",
+    "tabla": "equipos_uti",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "MonitoreoUti",
+    "tabla": "monitoreo_uti",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Cirugia",
+    "tabla": "programacion_quirurgica",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ChecklistPreop",
+    "tabla": "checklist_preoperatorio",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PacientePostop",
+    "tabla": "postoperatorio",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PacienteInternado",
+    "tabla": "pacientes_internados",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "MovimientoCensoEnfermeria",
+    "tabla": "movimientos_censo_enfermeria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CierreCensoEnfermeria",
+    "tabla": "cierres_censo_enfermeria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EvolucionMedica",
+    "tabla": "evoluciones_medicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AsignacionDieta",
+    "tabla": "asignaciones_dieta",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "KardexPaciente",
+    "tabla": "kardex_pacientes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudAlta",
+    "tabla": "solicitudes_alta",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Triaje",
+    "tabla": "triaje",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PacienteObservacion",
+    "tabla": "pacientes_observacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RecursoEmergencia",
+    "tabla": "recursos_emergencia",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudLab",
+    "tabla": "solicitudes_lab",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Muestra",
+    "tabla": "muestras_lab",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ResultadoLab",
+    "tabla": "resultados_lab",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudImagen",
+    "tabla": "solicitudes_imagen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EstudioDicom",
+    "tabla": "estudios_dicom",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "InstanciaDicom",
+    "tabla": "instancias_dicom",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EventoDicom",
+    "tabla": "eventos_dicom",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ProgramacionImagen",
+    "tabla": "programacion_imagen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "InformeImagen",
+    "tabla": "informes_imagen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EventoTrazabilidad",
+    "tabla": "eventos_trazabilidad",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IndicadorAsuss",
+    "tabla": "indicadores_asuss",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EventoAuditoria",
+    "tabla": "eventos_auditoria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ReporteAsuss",
+    "tabla": "reportes_asuss",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ArchivoAdjunto",
+    "tabla": "archivos_adjuntos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Ambulancia",
+    "tabla": "ambulancias",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ServicioAmbulancia",
+    "tabla": "servicios_ambulancia",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PersonalAmbulancia",
+    "tabla": "personal_ambulancia",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AmbulanciaProgramacion",
+    "tabla": "ambulancia_programacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Vehiculo",
+    "tabla": "vehiculos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Conductor",
+    "tabla": "conductores",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AsignacionVehiculo",
+    "tabla": "asignaciones_vehiculo",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SalidaVehiculo",
+    "tabla": "salidas_vehiculo",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EntradaVehiculo",
+    "tabla": "entradas_vehiculo",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Taller",
+    "tabla": "talleres",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Repuesto",
+    "tabla": "repuestos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Mantenimiento",
+    "tabla": "mantenimientos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "MantenimientoRepuesto",
+    "tabla": "mantenimiento_repuestos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "HL7Mensaje",
+    "tabla": "hl7_mensajes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ConfiguracionInteroperabilidad",
+    "tabla": "configuracion_interoperabilidad",
+    "alcance": "catalogo_compartido",
+    "motivo": "Configuración del servidor"
+  },
+  {
+    "modelo": "CasoSocial",
+    "tabla": "casos_sociales",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CasoSocialSeguimiento",
+    "tabla": "caso_social_seguimientos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CasoSocialDerivacion",
+    "tabla": "caso_social_derivaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ConsentimientoAcceso",
+    "tabla": "consentimientos_acceso",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "NotaConsulta",
+    "tabla": "notas_consulta",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Vacuna",
+    "tabla": "vacunas",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de vacunas"
+  },
+  {
+    "modelo": "AplicacionVacuna",
+    "tabla": "aplicaciones_vacuna",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ConsultaOdontologica",
+    "tabla": "consultas_odontologicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "DonanteSangre",
+    "tabla": "donantes_sangre",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "UnidadSangre",
+    "tabla": "unidades_sangre",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudTransfusion",
+    "tabla": "solicitudes_transfusion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "EnfermedadNotificable",
+    "tabla": "enfermedades_notificables",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo epidemiológico"
+  },
+  {
+    "modelo": "NotificacionEpidemiologica",
+    "tabla": "notificaciones_epidemiologicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ConsentimientoProcedimiento",
+    "tabla": "consentimientos_procedimiento",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FichaGinecologica",
+    "tabla": "fichas_ginecologicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FichaObstetrica",
+    "tabla": "fichas_obstetricas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FichaPediatrica",
+    "tabla": "fichas_pediatricas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FichaOftalmologica",
+    "tabla": "fichas_oftalmologicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Proveedor",
+    "tabla": "proveedores",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de proveedores"
+  },
+  {
+    "modelo": "LoteAlmacen",
+    "tabla": "lotes_almacen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "MovimientoAlmacen",
+    "tabla": "movimientos_almacen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "TransferenciaCabecera",
+    "tabla": "transferencias_cabecera",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "TransferenciaDetalle",
+    "tabla": "transferencias_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "BajaCabecera",
+    "tabla": "bajas_cabecera",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "BajaDetalle",
+    "tabla": "bajas_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "StockMinimoAlmacen",
+    "tabla": "stock_minimo_almacen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FarmadocDepartamento",
+    "tabla": "farmadoc_departamentos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo geográfico"
+  },
+  {
+    "modelo": "FarmadocSucursal",
+    "tabla": "farmadoc_sucursales",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FarmadocCategoria",
+    "tabla": "farmadoc_categorias",
+    "alcance": "catalogo_compartido",
+    "motivo": "Clasificador de insumos"
+  },
+  {
+    "modelo": "FarmadocInsumo",
+    "tabla": "farmadoc_insumos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de insumos"
+  },
+  {
+    "modelo": "FarmadocMovimiento",
+    "tabla": "farmadoc_movimientos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FarmadocMovimientoLinea",
+    "tabla": "farmadoc_movimiento_lineas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "FarmadocPermiso",
+    "tabla": "farmadoc_permisos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Permisos institucionales"
+  },
+  {
+    "modelo": "FarmadocPerfil",
+    "tabla": "farmadoc_perfiles",
+    "alcance": "catalogo_compartido",
+    "motivo": "Perfil de la cuenta; la sucursal operativa se resuelve desde la sede de sesión"
+  },
+  {
+    "modelo": "FarmadocNotificacion",
+    "tabla": "farmadoc_notificaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafCategoria",
+    "tabla": "caf_categorias",
+    "alcance": "catalogo_compartido",
+    "motivo": "Clasificador de artículos"
+  },
+  {
+    "modelo": "CafArticulo",
+    "tabla": "caf_articulos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafCliente",
+    "tabla": "caf_clientes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafCaja",
+    "tabla": "caf_cajas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafPromocion",
+    "tabla": "caf_promociones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafVenta",
+    "tabla": "caf_ventas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafDetalleVenta",
+    "tabla": "caf_detalle_ventas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafMovimiento",
+    "tabla": "caf_movimientos_inventario",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CafNotificacion",
+    "tabla": "caf_notificaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ActivoCategoria",
+    "tabla": "activos_categorias",
+    "alcance": "catalogo_compartido",
+    "motivo": "Clasificador de activos"
+  },
+  {
+    "modelo": "ActivoZona",
+    "tabla": "activos_zonas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ActivoArea",
+    "tabla": "activos_areas",
+    "alcance": "sede_y_participacion_en_activos_locales"
+  },
+  {
+    "modelo": "ActivoCustodio",
+    "tabla": "activos_custodios",
+    "alcance": "sede_y_participacion_en_activos_locales"
+  },
+  {
+    "modelo": "ActivoFijo",
+    "tabla": "activos_fijos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ActivoAsignacion",
+    "tabla": "activos_asignaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ActivoSalida",
+    "tabla": "activos_salidas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "NotaEnfermeria",
+    "tabla": "enfermeria_notas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PlanCuidados",
+    "tabla": "enfermeria_planes_cuidado",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "BalanceHidrico",
+    "tabla": "enfermeria_balance_hidrico",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ValoracionEnfermeria",
+    "tabla": "enfermeria_valoraciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AdministracionMedicamento",
+    "tabla": "enfermeria_administraciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AsignacionTurnoEnfermeria",
+    "tabla": "enfermeria_asignaciones_turno",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ProduccionEnfermeriaDiaria",
+    "tabla": "enfermeria_produccion_diaria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PedidoEnfermeria",
+    "tabla": "enfermeria_pedidos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "DetallePedidoEnfermeria",
+    "tabla": "enfermeria_pedidos_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "InventarioFisicoCabecera",
+    "tabla": "inventarios_fisicos_cabecera",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "InventarioFisicoDetalle",
+    "tabla": "inventarios_fisicos_detalle",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "BitacoraAlmacen",
+    "tabla": "bitacora_almacen",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinAlmacen",
+    "tabla": "iin_almacenes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinPartida",
+    "tabla": "iin_partidas",
+    "alcance": "catalogo_compartido",
+    "motivo": "Clasificador presupuestario"
+  },
+  {
+    "modelo": "IinProducto",
+    "tabla": "iin_productos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de productos"
+  },
+  {
+    "modelo": "IinProveedor",
+    "tabla": "iin_proveedores",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de proveedores"
+  },
+  {
+    "modelo": "IinUnidad",
+    "tabla": "iin_unidades",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de unidades"
+  },
+  {
+    "modelo": "IinIngreso",
+    "tabla": "iin_ingresos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinLote",
+    "tabla": "iin_lotes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinSalida",
+    "tabla": "iin_salidas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinSalidaDetalle",
+    "tabla": "iin_salida_detalles",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinCierre",
+    "tabla": "iin_cierres",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinCierreDetalle",
+    "tabla": "iin_cierre_detalles",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinAjuste",
+    "tabla": "iin_ajustes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinStockMinimo",
+    "tabla": "iin_stock_minimos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinUsuarioAlmacen",
+    "tabla": "iin_usuario_almacenes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinTransferencia",
+    "tabla": "iin_transferencias",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinTransferenciaDetalle",
+    "tabla": "iin_transferencia_detalles",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinReembolso",
+    "tabla": "iin_reembolsos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "IinReembolsoDetalle",
+    "tabla": "iin_reembolso_detalles",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AlergiaPaciente",
+    "tabla": "alergias_paciente",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AntecedentePaciente",
+    "tabla": "antecedentes_paciente",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PersonalEmpleado",
+    "tabla": "rrhh_empleados",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ContratoPersonal",
+    "tabla": "rrhh_contratos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AsistenciaPersonal",
+    "tabla": "rrhh_asistencias",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SaldoVacacionPersonal",
+    "tabla": "rrhh_saldos_vacacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudVacacionPersonal",
+    "tabla": "rrhh_solicitudes_vacacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhRegional",
+    "tabla": "rrhh_regionales",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo geográfico"
+  },
+  {
+    "modelo": "RrhhTipoContrato",
+    "tabla": "rrhh_tipos_contrato",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo laboral"
+  },
+  {
+    "modelo": "RrhhEmpleadoSupervisor",
+    "tabla": "rrhh_empleado_supervisores",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhDocumentoEmpleado",
+    "tabla": "rrhh_empleado_documentos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhTipoPermiso",
+    "tabla": "rrhh_tipos_permiso",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo laboral"
+  },
+  {
+    "modelo": "RrhhTipoDocumento",
+    "tabla": "rrhh_tipos_documento",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo documental"
+  },
+  {
+    "modelo": "RrhhFeriado",
+    "tabla": "rrhh_feriados",
+    "alcance": "catalogo_compartido",
+    "motivo": "Calendario institucional"
+  },
+  {
+    "modelo": "RrhhConfiguracionAsistencia",
+    "tabla": "rrhh_configuracion_asistencia",
+    "alcance": "catalogo_compartido",
+    "motivo": "Configuración institucional"
+  },
+  {
+    "modelo": "RrhhAuditoria",
+    "tabla": "rrhh_auditoria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhExpediente",
+    "tabla": "rrhh_expedientes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhPermiso",
+    "tabla": "rrhh_permisos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhCertificadoCit",
+    "tabla": "rrhh_certificados_cit",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhAdendaConsultoria",
+    "tabla": "rrhh_adendas_consultoria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhInformeConsultoria",
+    "tabla": "rrhh_informes_consultoria",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RrhhDeclaracionJurada",
+    "tabla": "rrhh_declaraciones_juradas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "UsuarioFoto",
+    "tabla": "usuarios_fotos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Perfil de la cuenta"
+  },
+  {
+    "modelo": "UsuarioZona",
+    "tabla": "usuarios_zonas",
+    "alcance": "catalogo_compartido",
+    "motivo": "Permisos por usuario; no sustituyen el filtro obligatorio de sede"
+  },
+  {
+    "modelo": "UsuarioModulo",
+    "tabla": "usuarios_modulos",
+    "alcance": "catalogo_compartido",
+    "motivo": "Permisos"
+  },
+  {
+    "modelo": "ServicioEnfermeria",
+    "tabla": "enfermeria_servicios",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de servicios"
+  },
+  {
+    "modelo": "GrupoEnfermeria",
+    "tabla": "enfermeria_grupos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "TipoTurnoEnfermeria",
+    "tabla": "enfermeria_tipos_turno",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de tipos de turno"
+  },
+  {
+    "modelo": "PuestoEnfermeria",
+    "tabla": "enfermeria_puestos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RolMensualEnfermeria",
+    "tabla": "enfermeria_roles_mensuales",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RolTurnoEnfermeria",
+    "tabla": "enfermeria_rol_turnos",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "NovedadEnfermeria",
+    "tabla": "enfermeria_novedades",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "RotacionEnfermeria",
+    "tabla": "enfermeria_rotaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PermutaEnfermeria",
+    "tabla": "enfermeria_permutas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ServicioInforme",
+    "tabla": "enfermeria_informe_servicios",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo de servicios de informes"
+  },
+  {
+    "modelo": "ColumnaInforme",
+    "tabla": "enfermeria_informe_columnas",
+    "alcance": "catalogo_compartido",
+    "motivo": "Estructura de informes"
+  },
+  {
+    "modelo": "InformeDiario",
+    "tabla": "enfermeria_informes_diarios",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ReporteInforme",
+    "tabla": "enfermeria_informe_reportes",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ValorInforme",
+    "tabla": "enfermeria_informe_valores",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CuadernoInternacion",
+    "tabla": "enfermeria_cuaderno_internacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "CuadernoEmergencia",
+    "tabla": "enfermeria_cuaderno_emergencia",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "TipoContingencia",
+    "tabla": "tipos_contingencia",
+    "alcance": "catalogo_compartido",
+    "motivo": "Catálogo institucional"
+  },
+  {
+    "modelo": "CertificadoIncapacidad",
+    "tabla": "certificados_incapacidad",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "TransicionIncapacidad",
+    "tabla": "transiciones_incapacidad",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ObservacionIncapacidad",
+    "tabla": "observaciones_incapacidad",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AltaMedica",
+    "tabla": "altas_medicas",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ReglaSubsidio",
+    "tabla": "reglas_subsidio",
+    "alcance": "catalogo_compartido",
+    "motivo": "Normativa de cálculo"
+  },
+  {
+    "modelo": "CalculoSubsidio",
+    "tabla": "calculos_subsidio",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AusenciaLaboral",
+    "tabla": "ausencias_laborales",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "PagoSubsidio",
+    "tabla": "pagos_subsidio",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "SolicitudReconocimiento",
+    "tabla": "solicitudes_reconocimiento",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ObservacionReconocimiento",
+    "tabla": "observaciones_reconocimiento",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Compensacion",
+    "tabla": "compensaciones",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "Formulario",
+    "tabla": "formularios",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "MovimientoFormulario",
+    "tabla": "movimientos_formulario",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "LoteDesvinculacion",
+    "tabla": "lotes_desvinculacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "DetalleLoteDesvinculacion",
+    "tabla": "detalles_lote_desvinculacion",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "ApiToken",
+    "tabla": "api_tokens",
+    "alcance": "sede_obligatoria"
+  },
+  {
+    "modelo": "AccesoApi",
+    "tabla": "accesos_api",
+    "alcance": "sede_obligatoria"
+  }
+]

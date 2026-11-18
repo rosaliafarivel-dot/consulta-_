@@ -89,6 +89,20 @@ describe('jobs.recordatorioCierre (HU4.4)', () => {
 });
 
 describe('jobs.alertaAtrasados (HU6.2)', () => {
+  it('separa las notificaciones del director por sede sin mezclar sucursales', async () => {
+    prisma.farmadocSucursal.findMany.mockResolvedValue([
+      { id: 4, nombre: 'Sucursal Santa Cruz', sedeId: 20 }, { id: 5, nombre: 'Sucursal Potosí', sedeId: 22 },
+    ]);
+    prisma.farmadocPermiso.findMany.mockResolvedValue([{ rolId: 1 }]);
+    prisma.usuario.findMany.mockResolvedValue([{ id: 1001 }]);
+    prisma.farmadocPerfil.findMany.mockResolvedValue([]);
+    await jobs.alertaAtrasados({ hoy: new Date(2026, 9, 3) });
+    const notificaciones = prisma.farmadocNotificacion.createMany.mock.calls.map(c => c[0].data[0]);
+    expect(notificaciones).toHaveLength(2);
+    expect(notificaciones.find(n => n.sedeId === 20).mensaje).toContain('Sucursal Santa Cruz');
+    expect(notificaciones.find(n => n.sedeId === 20).mensaje).not.toContain('Potosí');
+    expect(notificaciones.find(n => n.sedeId === 22).mensaje).not.toContain('Santa Cruz');
+  });
   it('revisa siempre el MES ANTERIOR (en enero, diciembre del año previo)', async () => {
     prisma.farmadocSucursal.findMany.mockResolvedValue([]);
     const r = await jobs.alertaAtrasados({ hoy: new Date(2027, 0, 8) });

@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
+const { esClavePrimaria } = require('../../utils/conflicto-unico');
 
 const CONDICIONES = ['TRABAJADOR', 'RENTISTA', 'DERECHOHABIENTE', 'OTROS'];
 
@@ -104,8 +105,8 @@ async function vigenteDe(personaId) {
   return fila ? mapAfiliacion(fila) : null;
 }
 
-function validar(d) {
-  if (!d.personaId) throw new ApiError(400, 'datos_invalidos', 'personaId es requerido');
+function validar(d, { requierePersona = true } = {}) {
+  if (requierePersona && !d.personaId) throw new ApiError(400, 'datos_invalidos', 'personaId es requerido');
   if (!d.enteGestor) throw new ApiError(400, 'datos_invalidos', 'enteGestor es requerido');
   if (!CONDICIONES.includes(d.condicion)) {
     throw new ApiError(400, 'condicion_invalida', `condicion debe ser una de: ${CONDICIONES.join(', ')}`);
@@ -123,6 +124,22 @@ function datosLaboralesSegunCondicion(condicion, datos, anterior = {}) {
   return {
     empleadorId: datos.empleadorId === undefined ? (anterior.empleadorId ?? null) : (datos.empleadorId ? Number(datos.empleadorId) : null),
     numeroPatronal: datos.numeroPatronal === undefined ? (anterior.numeroPatronal ?? null) : texto(datos.numeroPatronal),
+  };
+}
+
+/** Datos de un período inicial, reutilizados por el alta atómica de persona. */
+function datosIniciales(datos) {
+  validar(datos, { requierePersona: false });
+  const fechaInicio = soloFecha(datos.fechaInicio);
+  if (!Number.isFinite(fechaInicio.getTime()) || fechaInicio.toISOString().slice(0, 10) !== String(datos.fechaInicio).slice(0, 10)) {
+    throw new ApiError(400, 'fecha_invalida', 'La fecha de inicio de afiliación no es válida');
+  }
+  return {
+    enteGestor: texto(datos.enteGestor),
+    ...datosLaboralesSegunCondicion(datos.condicion, datos),
+    condicion: datos.condicion, condicionDetalle: detalleSegunCondicion(datos.condicion, datos.condicionDetalle),
+    totalGanado: totalGanadoDesde(datos.totalGanado), cargo: mayusculas(datos.cargo), regional: mayusculas(datos.regional),
+    fechaInicio, estado: 'ACTIVA', motivo: texto(datos.motivo),
   };
 }
 
@@ -162,6 +179,9 @@ async function crear(datos, req) {
       include: { empleador: true },
     });
   } catch (error) {
+    if (error?.code === 'P2002' && esClavePrimaria(error)) {
+      throw new ApiError(409, 'secuencia_desactualizada', 'El contador de afiliaciones está desactualizado. El administrador debe ejecutar la reparación de secuencias.');
+    }
     if (error?.code === 'P2002') {
       throw new ApiError(409, 'afiliacion_vigente_existente', 'La persona ya tiene una afiliación vigente.');
     }
@@ -321,5 +341,5 @@ async function desafiliar(personaId, { fechaFin, motivo }, req) {
 
 module.exports = {
   historialDe, vigenteDe, crear, actualizar, cambiarEmpleador, desafiliar,
-  mapAfiliacion, CONDICIONES, ESTADOS, CAMPOS_CORREGIBLES, datosLaboralesSegunCondicion,
+  datosIniciales, mapAfiliacion, CONDICIONES, ESTADOS, CAMPOS_CORREGIBLES, datosLaboralesSegunCondicion,
 };

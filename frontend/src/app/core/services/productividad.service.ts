@@ -22,6 +22,7 @@ export interface IndicadoresPeriodo {
   citasEnEspera: number;
   citasNoAsignadas: number;
   capacidadPerdidaPorAusencias: number;
+  diasAusenciaMedica: number;
   inasistencias: number;
   tasaOcupacion: number;
   tasaInasistencia: number;
@@ -29,6 +30,8 @@ export interface IndicadoresPeriodo {
 }
 
 export interface ProductividadMedico {
+  diasAusencia: number;
+  capacidadPerdidaPorAusencias: number;
   medicoId: number;
   medico: string;
   especialidad: string;

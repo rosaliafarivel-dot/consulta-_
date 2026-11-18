@@ -62,6 +62,45 @@
       </div>
     </form>
 
+    <section class="panel formulario" *ngIf="vista === 'lotes' && loteAbierto as borrador">
+      <div class="lote-cabecera">
+        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ borrador.causalPorDefecto }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy' }}</p></div>
+        <ion-button fill="clear" [disabled]="guardando" (click)="loteAbierto = null">Cerrar detalle</ion-button>
+      </div>
+      <ng-container *ngIf="borrador.estado === 'BORRADOR'">
+        <h3>Agregar trabajadores</h3>
+        <p class="ayuda">Se muestran únicamente trabajadores con afiliación activa en esta empresa y sucursal. Seleccione los que incluirá en el borrador.</p>
+        <ion-searchbar aria-label="Buscar trabajadores de la empresa" placeholder="Buscar por nombre o documento" [debounce]="300"
+          [value]="candidatosBusqueda" (ionInput)="candidatosBusqueda = $event.detail.value ?? ''; candidatosPagina = 1; buscarCandidatos()"></ion-searchbar>
+        <p *ngIf="cargandoCandidatos" role="status">Cargando trabajadores…</p>
+        <p *ngIf="errorCandidatos" role="alert">{{ errorCandidatos }} <ion-button size="small" fill="clear" (click)="buscarCandidatos()">Reintentar</ion-button></p>
+        <div class="lote-candidatos" *ngIf="!cargandoCandidatos && !errorCandidatos">
+          <ion-item *ngFor="let persona of candidatos">
+            <ion-checkbox slot="start" [disabled]="guardando" [checked]="seleccionados.has(persona.id)" (ionChange)="marcarTrabajador(persona.id, $event.detail.checked)"
+              [attr.aria-label]="'Seleccionar a ' + persona.nombres + ' ' + persona.primerApellido"></ion-checkbox>
+            <ion-label>{{ persona.primerApellido }} {{ persona.segundoApellido }} {{ persona.nombres }}<p>Documento: {{ persona.numeroDocumento || 'Sin documento' }}</p></ion-label>
+          </ion-item>
+          <p class="ayuda" *ngIf="!candidatos.length">No hay trabajadores disponibles para esta búsqueda.</p>
+        </div>
+        <app-paginador *ngIf="candidatosTotal" [pagina]="candidatosPagina" [total]="candidatosTotal" [porPagina]="20"
+          (paginaCambio)="candidatosPagina = $event; buscarCandidatos()"></app-paginador>
+        <div class="acciones"><ion-button [disabled]="guardando || !seleccionados.size" (click)="agregarTrabajadores()">Agregar seleccionados ({{ seleccionados.size }})</ion-button></div>
+      </ng-container>
+      <h3>Trabajadores incluidos ({{ borrador.detalles.length }})</h3>
+      <div class="tabla-desplazamiento" tabindex="0" role="region" aria-label="Trabajadores incluidos en el lote">
+        <table><thead><tr><th>Trabajador</th><th>Documento</th><th>Causal</th><th>Fecha</th><th>Acción</th></tr></thead>
+          <tbody><tr *ngFor="let detalle of borrador.detalles">
+            <td>{{ detalle.persona.primerApellido }} {{ detalle.persona.segundoApellido }} {{ detalle.persona.nombres }}</td>
+            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ detalle.causal }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy' }}</td>
+            <td><ion-button *ngIf="borrador.estado === 'BORRADOR'" fill="clear" color="danger" size="small" [disabled]="guardando" (click)="quitarTrabajador(detalle.id)">Retirar</ion-button></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p class="ayuda" *ngIf="!borrador.detalles.length">El borrador aún no tiene trabajadores.</p>
+      <ion-button fill="outline" [disabled]="guardando" (click)="revisarLote()">Revisar borrador</ion-button>
+      <p role="status" *ngIf="revisionLote">{{ revisionLote }}</p>
+    </section>
+
     <section class="panel listado" aria-labelledby="titulo-subsidios-listado">
       <div class="controles">
         <h2 id="titulo-subsidios-listado">{{ secciones[vista].titulo }}</h2>
@@ -88,6 +127,7 @@
                     <th scope="col">{{ secciones[vista].columna }}</th>
                     <th scope="col">{{ secciones[vista].detalle }}</th>
                     <th scope="col">Estado</th>
+                    <th scope="col" *ngIf="vista === 'lotes'">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -97,6 +137,7 @@
                     <td *ngIf="fila.monto != null; else textoDetalle" class="monto">Bs {{ fila.monto | number:'1.2-2' }}</td>
                     <ng-template #textoDetalle><td>{{ fila.detalle ?? '—' }}</td></ng-template>
                     <td><span class="etiqueta">{{ etiquetaEstado(fila.estado) }}</span></td>
+                    <td *ngIf="vista === 'lotes'"><ion-button *ngIf="fila.lote as lote" size="small" fill="outline" (click)="abrirLote(lote)">Ver detalle</ion-button></td>
                   </tr>
                 </tbody>
               </table>

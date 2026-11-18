@@ -1,3 +1,4 @@
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const prisma = require('../../config/prisma-client');
 const u = require('../../utils/inventario-institucional');
 const { exigir, permite, filtroId } = require('./alcance');
@@ -126,7 +127,7 @@ async function anular(usuarioId, rolCodigo, id, body, alcance) {
     for (const d of f.detalles) {
       if (d.loteDestinoId) {
         // El lote de destino solo se retira si NADIE lo tocó (cantidad actual = cantidad inicial).
-        const borrados = await tx.$executeRaw`DELETE FROM iin_lotes WHERE lot_id = ${d.loteDestinoId} AND lot_cantidad_actual = lot_cantidad_inicial`;
+        const borrados = await sqlDeRegistro(tx, 'iinLote', { id: d.loteDestinoId }, () => tx.$executeRaw`DELETE FROM iin_lotes WHERE lot_id = ${d.loteDestinoId} AND lot_cantidad_actual = lot_cantidad_inicial`);
         if (borrados === 0) throw conflicto('destino_ya_consumido', `El stock llegado a ${f.destino.nombre} ya se usó (salida, baja o transferencia). Devuélvelo con una nueva transferencia en sentido contrario.`);
       }
       await tx.iinLote.update({ where: { id: d.loteOrigenId }, data: { cantidadActual: { increment: d.cantidad } } });

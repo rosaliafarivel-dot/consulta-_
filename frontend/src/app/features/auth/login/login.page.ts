@@ -29,8 +29,11 @@ export class LoginPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.establecimientoService.listarEstablecimientos().subscribe(lista => {
+    this.establecimientoService.listarEstablecimientosParaLogin().subscribe(lista => {
       this.establecimientos = lista.filter(e => e.stb_estado === 'activo');
+      // Un servidor con una sola sede no requiere elegirla manualmente.
+      this.establecimientoSeleccionado = this.establecimientos.length === 1
+        ? this.establecimientos[0].stb_id : null;
     });
   }
 
@@ -50,9 +53,9 @@ export class LoginPage implements OnInit {
         await loading.dismiss();
         await this.router.navigateByUrl('/landing', { replaceUrl: true });
       },
-      error: async () => {
+      error: async (error) => {
         await loading.dismiss();
-        await this.mostrarAlerta('Acceso denegado', 'Usuario o contraseña incorrectos');
+        await this.mostrarAlerta('Acceso denegado', error?.error?.error?.message || 'Usuario o contraseña incorrectos');
       }
     });
   }

@@ -6,6 +6,8 @@ import { filter, takeUntil } from 'rxjs/operators';
 import { BreakpointService } from '../../../core/services/breakpoint.service';
 import { ModuloService } from '../../../core/services/modulo.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { EstablecimientoService } from '../../../core/services/establecimiento.service';
+import { Establecimiento } from '../../../core/models/medico.model';
 import { Modulo } from '../../../core/models/modulo.model';
 
 /**
@@ -22,6 +24,8 @@ import { Modulo } from '../../../core/models/modulo.model';
   styleUrls: ['./app-shell.component.scss']
 })
 export class AppShellComponent implements OnInit, OnDestroy {
+  sedesOperacion: Establecimiento[] = [];
+  errorSedes = false;
   private readonly modulos = signal<Modulo[]>([]);
   /** Módulo cuya ruta hace prefijo con la URL actual (o null en /landing). */
   readonly moduloActivo = signal<Modulo | null>(null);
@@ -32,10 +36,17 @@ export class AppShellComponent implements OnInit, OnDestroy {
     public bp: BreakpointService,
     private router: Router,
     private moduloService: ModuloService,
-    private auth: AuthService
+    private auth: AuthService,
+    private establecimientos: EstablecimientoService
   ) {}
 
   ngOnInit(): void {
+    if (this.vistaPrincipal) {
+      this.establecimientos.listarEstablecimientos().pipe(takeUntil(this.destruir$)).subscribe({
+        next: sedes => this.sedesOperacion = sedes.filter(s => s.stb_id > 0 && s.stb_estado === 'activo'),
+        error: () => this.errorSedes = true
+      });
+    }
     const rolId = this.auth.obtenerSesion()?.rol.rls_id;
     if (rolId != null) {
       this.moduloService.obtenerModulosPorRol(rolId)
@@ -59,6 +70,25 @@ export class AppShellComponent implements OnInit, OnDestroy {
   /** true cuando hay un módulo activo con secciones y la pantalla es ancha. */
   get mostrarNavSeccion(): boolean {
     return this.bp.esAncho() && this.moduloActivo() !== null;
+  }
+
+  get vistaPrincipal(): boolean {
+    return this.auth.obtenerSesion()?.alcanceDatos === 'global_local';
+  }
+
+  get sedeOperacionId(): number | undefined {
+    return this.auth.obtenerEstablecimientoOperacion()?.stb_id;
+  }
+
+  seleccionarSedeOperacion(id: unknown): void {
+    const nuevoId = Number(id);
+    if (nuevoId === (this.sedeOperacionId ?? 0)) return;
+    const sede = this.sedesOperacion.find(s => s.stb_id === nuevoId);
+    if (nuevoId !== 0 && !sede) return;
+    this.auth.seleccionarEstablecimientoOperacion(sede);
+    // Reiniciar también vistas de Ionic retenidas y cachés de servicios de todos
+    // los módulos: no dejar datos de la sucursal anterior visibles en memoria.
+    window.location.reload();
   }
 
   private recalcularModulo(url: string): void {

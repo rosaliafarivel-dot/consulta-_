@@ -112,3 +112,8 @@ table {
   font-size: .75rem;
   font-weight: 600;
 }
+
+.lote-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.lote-candidatos { max-height: 20rem; overflow: auto; }
+.lote-candidatos ion-item { --background: var(--surface-raised); }
+.lote-candidatos ion-label { white-space: normal; }

@@ -1,11 +1,24 @@
 <ion-content>
+<div #avisoRegistro *ngIf="errorRegistro" class="aviso-planificacion aviso-planificacion--error"
+     role="alert" tabindex="-1" aria-labelledby="error-registro-planificacion">
+  <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+  <div><strong id="error-registro-planificacion">No se guardaron los cambios</strong><p>{{ errorRegistro }}</p></div>
+</div>
+<div *ngIf="errorActualizacion" class="aviso-planificacion" role="status">
+  <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+  <div><strong>No se pudo actualizar la información</strong><p>Reintenta para consultar los bloques y las ausencias vigentes.</p></div>
+  <ion-button size="small" fill="outline" (click)="cargar()">Actualizar</ion-button>
+</div>
 <ng-container *ngIf="vista==='listado'">
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Planificación</h1>
       <p class="page-subtitulo">{{ filtradas.length }} bloque(s) de agenda planificados</p>
     </div>
-    <div class="page-header-actions hide-on-mobile">
+    <div class="page-header-actions">
+      <ion-button fill="outline" (click)="cargar(); consultarDisponibilidad()">
+        <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>Actualizar
+      </ion-button>
       <ion-button (click)="abrirNuevo()">
         <ion-icon slot="start" name="add-circle-outline"></ion-icon>
         Nuevo Bloque
@@ -130,7 +143,11 @@
       </div>
     </div>
 
-    <div class="sin-resultados" *ngIf="!cargandoDisponibilidad && disponibilidadFecha.length === 0">
+    <div class="aviso-planificacion" *ngIf="errorDisponibilidad" role="status">
+      No se pudo consultar la disponibilidad.
+      <ion-button size="small" fill="outline" (click)="consultarDisponibilidad()">Reintentar</ion-button>
+    </div>
+    <div class="sin-resultados" *ngIf="!cargandoDisponibilidad && !errorDisponibilidad && disponibilidadFecha.length === 0">
       <ion-icon name="calendar-outline"></ion-icon>
       <p>Sin fichas libres para el {{ fechaDisponibilidad | date:'dd/MM/yyyy' }}</p>
     </div>
@@ -159,10 +176,10 @@
     </div>
 
     <div class="botones-accion">
-      <ion-button *ngIf="seleccionada.pln_estado==='activo'" expand="block" color="warning" (click)="cambiarEstado('suspendido')">
+      <ion-button *ngIf="seleccionada.pln_estado==='activo'" expand="block" color="warning" [disabled]="guardando" (click)="cambiarEstado('suspendido')">
         <ion-icon slot="start" name="pause-circle-outline"></ion-icon>Suspender bloque
       </ion-button>
-      <ion-button *ngIf="seleccionada.pln_estado==='suspendido'" expand="block" color="success" (click)="cambiarEstado('activo')">
+      <ion-button *ngIf="seleccionada.pln_estado==='suspendido'" expand="block" color="success" [disabled]="guardando" (click)="cambiarEstado('activo')">
         <ion-icon slot="start" name="play-circle-outline"></ion-icon>Reactivar bloque
       </ion-button>
     </div>
@@ -185,7 +202,7 @@
       <ion-list>
         <ion-item>
           <ion-label position="stacked">Establecimiento <ion-text color="danger">*</ion-text></ion-label>
-          <ion-select [(ngModel)]="form.establecimientoId" interface="action-sheet">
+          <ion-select [(ngModel)]="form.establecimientoId" (ngModelChange)="onEspecialidadChange()" interface="action-sheet">
             <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option>
           </ion-select>
         </ion-item>
@@ -198,7 +215,7 @@
         <ion-item [disabled]="!form.especialidadId">
           <ion-label position="stacked">Médico <ion-text color="danger">*</ion-text></ion-label>
           <ion-select [(ngModel)]="form.medicoId" placeholder="Seleccionar médico" interface="action-sheet">
-            <ion-select-option *ngFor="let m of medicosFiltrados" [value]="m.mdc_id">{{ 'Dr. ' + m.mdc_apellido_paterno + ', ' + m.mdc_nombre }}</ion-select-option>
+            <ion-select-option *ngFor="let m of medicosFiltrados" [value]="m.mdc_id" [disabled]="!!ausenciaMedico(m.mdc_id)">{{ 'Dr. ' + m.mdc_apellido_paterno + ', ' + m.mdc_nombre }}{{ ausenciaMedico(m.mdc_id) ? ' · Ausente en esta fecha' : '' }}</ion-select-option>
           </ion-select>
           <p class="hint-disponibilidad" *ngIf="form.especialidadId && medicosFiltrados.length===0">No hay médicos de esta especialidad en el establecimiento seleccionado.</p>
         </ion-item>
@@ -209,6 +226,10 @@
           </ion-select>
         </ion-item>
       </ion-list>
+      <p class="hint-disponibilidad" role="status" *ngIf="ausenciaMedico(form.medicoId) as ausencia">
+        Médico ausente del {{ ausencia.aus_fecha_desde | date:'dd/MM/yyyy' }} al {{ ausencia.aus_fecha_hasta | date:'dd/MM/yyyy' }}.
+        {{ ausencia.aus_motivo }}. Selecciona otra fecha o médico.
+      </p>
     </div>
 
     <div class="detalle-seccion">

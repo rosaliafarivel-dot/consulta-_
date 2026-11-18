@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { SubsidiosService } from '../../../core/services/subsidios.service';
+import { SubsidiosService, LoteDesvinculacion, PersonaLote } from '../../../core/services/subsidios.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -14,6 +14,7 @@ const SECCIONES = {
 type Vista = keyof typeof SECCIONES;
 
 interface FilaSubsidio {
+  lote?: LoteDesvinculacion;
   referencia: string;
   estado: string;
   nombre: string;
@@ -39,6 +40,16 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   errorListado = false;
   guardando = false;
   private consulta?: Subscription;
+  private consultaCandidatos?: Subscription;
+  loteAbierto: LoteDesvinculacion | null = null;
+  candidatos: PersonaLote[] = [];
+  candidatosTotal = 0;
+  candidatosPagina = 1;
+  candidatosBusqueda = '';
+  cargandoCandidatos = false;
+  errorCandidatos = '';
+  seleccionados = new Set<number>();
+  revisionLote = '';
 
   empresas: OpcionBuscable[] = [];
   cargandoEmpresas = false;
@@ -58,6 +69,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.consulta?.unsubscribe();
+    this.consultaCandidatos?.unsubscribe();
   }
 
   get filasFiltradas(): FilaSubsidio[] {
@@ -91,6 +103,8 @@ export class SubsidiosPage implements OnInit, OnDestroy {
 
   cambiar(vista: Vista): void {
     if (vista === this.vista || this.guardando) return;
+    this.loteAbierto = null;
+    this.consultaCandidatos?.unsubscribe();
     this.vista = vista;
     this.filas = [];
     this.buscar('');
@@ -126,7 +140,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
       case 'lotes':
         this.consulta = this.api.lotes().subscribe({
           next: filas => siguiente(filas.map(l => ({
-            referencia: l.numero, estado: l.estado, nombre: l.empresa?.razonSocial || 'Sin empresa',
+            lote: l, referencia: l.numero, estado: l.estado, nombre: l.empresa?.razonSocial || 'Sin empresa',
             detalle: l.detalles.length,
           }))), error,
         });
@@ -170,8 +184,9 @@ export class SubsidiosPage implements OnInit, OnDestroy {
 
     this.guardando = true;
     this.api.crearLote({ empresaId: this.empresaId, causalPorDefecto: this.causal.trim(), fechaPorDefecto: this.fecha }).subscribe({
-      next: () => {
+      next: lote => {
         this.guardando = false;
+        this.abrirLote(lote);
         this.empresaId = null;
         this.toast.exito('Lote creado en borrador');
         this.buscar('');
@@ -181,6 +196,65 @@ export class SubsidiosPage implements OnInit, OnDestroy {
         this.guardando = false;
         this.toast.error(e?.error?.error?.message ?? 'No se pudo crear el lote');
       },
+    });
+  }
+
+  abrirLote(lote: LoteDesvinculacion): void {
+    this.loteAbierto = lote;
+    this.candidatosPagina = 1;
+    this.candidatosBusqueda = '';
+    this.seleccionados.clear();
+    this.revisionLote = '';
+    this.buscarCandidatos();
+  }
+
+  buscarCandidatos(): void {
+    if (!this.loteAbierto) return;
+    this.consultaCandidatos?.unsubscribe();
+    this.cargandoCandidatos = true;
+    this.errorCandidatos = '';
+    this.consultaCandidatos = this.api.candidatosLote(this.loteAbierto.id, this.candidatosBusqueda, this.candidatosPagina).subscribe({
+      next: r => { this.candidatos = r.items; this.candidatosTotal = r.total; this.cargandoCandidatos = false; },
+      error: e => { this.cargandoCandidatos = false; this.errorCandidatos = e?.error?.error?.message ?? 'No se pudieron cargar los trabajadores'; }
+    });
+  }
+
+  marcarTrabajador(id: number, marcado: boolean): void {
+    if (marcado) this.seleccionados.add(id); else this.seleccionados.delete(id);
+  }
+
+  agregarTrabajadores(): void {
+    if (!this.loteAbierto || !this.seleccionados.size || this.guardando) return;
+    this.guardando = true;
+    this.api.agregarTrabajadores(this.loteAbierto.id, [...this.seleccionados]).subscribe({
+      next: lote => {
+        this.guardando = false; this.abrirLote(lote); this.cargar();
+        this.toast.exito('Trabajadores agregados al borrador');
+      },
+      error: e => { this.guardando = false; this.toast.error(e?.error?.error?.message ?? 'No se pudieron agregar los trabajadores'); }
+    });
+  }
+
+  quitarTrabajador(detalleId: number): void {
+    if (!this.loteAbierto || this.guardando) return;
+    const lote = this.loteAbierto;
+    this.guardando = true;
+    this.api.quitarTrabajador(lote.id, detalleId).subscribe({
+      next: () => { this.guardando = false; this.abrirLote({ ...lote, detalles: lote.detalles.filter(d => d.id !== detalleId) }); this.cargar(); },
+      error: e => { this.guardando = false; this.toast.error(e?.error?.error?.message ?? 'No se pudo retirar el trabajador'); }
+    });
+  }
+
+  revisarLote(): void {
+    if (!this.loteAbierto || this.guardando) return;
+    this.guardando = true;
+    this.api.revisarLote(this.loteAbierto.id).subscribe({
+      next: r => {
+        this.guardando = false; this.loteAbierto = r.lote;
+        this.revisionLote = r.advertencias.length ? r.advertencias.map(a => a.mensaje).join('. ') :
+          r.listoParaProcesar ? 'Borrador revisado. Los trabajadores seleccionados mantienen su afiliación activa. Aún no se ejecutó ninguna baja.' : 'Agregue trabajadores para revisar el borrador.';
+      },
+      error: e => { this.guardando = false; this.toast.error(e?.error?.error?.message ?? 'No se pudo revisar el lote'); }
     });
   }
 

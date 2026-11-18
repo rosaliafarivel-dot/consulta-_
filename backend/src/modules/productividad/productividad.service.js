@@ -9,11 +9,11 @@ const DURACION_CONSULTA_DEFECTO = 30;
 
 function diasEnRango(desde, hasta) {
   const dias = [];
-  const cursor = new Date(`${desde}T00:00:00`);
-  const fin = new Date(`${hasta}T00:00:00`);
+  const cursor = new Date(`${desde}T00:00:00Z`);
+  const fin = new Date(`${hasta}T00:00:00Z`);
   while (cursor <= fin) {
     dias.push(cursor.toISOString().split('T')[0]);
-    cursor.setDate(cursor.getDate() + 1);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return dias;
 }
@@ -22,7 +22,7 @@ function medicosFiltrados(medicos, filtro) {
   return medicos.filter(m =>
     (!filtro.medicoId || m.id === filtro.medicoId) &&
     (!filtro.especialidadId || m.especialidadId === filtro.especialidadId) &&
-    (!filtro.establecimientoId || m.establecimientoId === filtro.establecimientoId)
+    (!filtro.establecimientoId || (m.sedeId ?? m.establecimientoId) === filtro.establecimientoId)
   );
 }
 
@@ -36,7 +36,7 @@ function reservasFiltradas(reservas, desde, hasta, filtro = {}) {
     return f >= desde && f <= hasta &&
       (!filtro.medicoId || r.medicoId === filtro.medicoId) &&
       (!filtro.especialidadId || r.especialidadId === filtro.especialidadId) &&
-      (!filtro.establecimientoId || r.establecimientoId === filtro.establecimientoId);
+      (!filtro.establecimientoId || (r.sedeId ?? r.establecimientoId) === filtro.establecimientoId);
   });
 }
 
@@ -100,6 +100,7 @@ async function indicadoresPeriodo(desde, hasta, filtro = {}) {
     medicosActivos: medicosF.length,
     capacidadInstalada: capInstalada,
     capacidadPerdidaPorAusencias: capacidadTeorica - capInstalada,
+    diasAusenciaMedica: (capacidadTeorica - capInstalada) / HORAS_DISPONIBLES_LEN,
     citasProgramadas: citasAtendidas + inasistencias + citasEnEspera,
     citasAtendidas,
     citasEnEspera,
@@ -131,6 +132,8 @@ async function productividadPorMedico(desde, hasta, filtro = {}) {
         medico: `Dr(a). ${m.apellidoPaterno}, ${m.nombre}`,
         especialidad: especialidad?.nombre ?? '—',
         capacidadInstalada: capInstalada,
+        diasAusencia: dias.length - diasDisponiblesPorMedico(m.id, dias, ausencias),
+        capacidadPerdidaPorAusencias: dias.length * HORAS_DISPONIBLES_LEN - capInstalada,
         atendidas,
         inasistencias: inasistenciasM,
         noAsignadas,

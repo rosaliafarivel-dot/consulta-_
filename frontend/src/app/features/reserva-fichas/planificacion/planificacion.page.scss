@@ -1,5 +1,33 @@
 @use '../../../../app/theme/responsive-table';
 
+.aviso-planificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+
+  > ion-icon { flex-shrink: 0; font-size: 1.25rem; }
+  > div { flex: 1 1 15rem; min-width: 0; }
+  p { margin: 4px 0 0; }
+
+  &--error {
+    border-color: var(--ion-color-danger);
+    background: color-mix(in srgb, var(--surface-raised) 92%, var(--ion-color-danger));
+
+    > ion-icon, strong { color: var(--ion-color-danger); }
+  }
+
+  &:focus-visible { outline: 2px solid var(--ion-color-danger); outline-offset: 2px; }
+}
+
 .bloques-tabla {
   margin-inline: var(--space-4);
   max-height: clamp(12rem, 54dvh, 36rem);

@@ -1,3 +1,4 @@
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const prisma = require('../../config/prisma-client');
 const {
   invalido, noEncontrado, conflicto,
@@ -130,7 +131,7 @@ async function crear(entrada = {}, { usuarioId }) {
   const kilometrajeIngreso = entero(entrada.mtv_kilometraje_ingreso, 'El kilometraje de ingreso');
 
   const id = await prisma.$transaction(async (tx) => {
-    const [vehiculo] = await tx.$queryRaw`SELECT veh_id, veh_estado, veh_kilometraje FROM vehiculos WHERE veh_id = ${vehiculoId} FOR UPDATE`;
+    const [vehiculo] = await sqlDeRegistro(tx, 'vehiculo', { id: vehiculoId }, () => tx.$queryRaw`SELECT veh_id, veh_estado, veh_kilometraje FROM vehiculos WHERE veh_id = ${vehiculoId} FOR UPDATE`);
     if (!vehiculo) throw noEncontrado('vehiculo_no_encontrado', 'El vehículo seleccionado ya no existe');
     if (vehiculo.veh_estado === 'asignado') {
       throw conflicto('vehiculo_asignado', 'Este vehículo tiene una asignación activa; no puede entrar a mantenimiento');
@@ -170,13 +171,13 @@ async function registrarRepuesto(id, entrada = {}, { usuarioId }) {
   const cantidad = entero(entrada.mrv_cantidad, 'La cantidad', { min: 1 });
 
   await prisma.$transaction(async (tx) => {
-    const [mant] = await tx.$queryRaw`SELECT mtv_id, mtv_estado FROM mantenimientos WHERE mtv_id = ${mantenimientoId} FOR UPDATE`;
+    const [mant] = await sqlDeRegistro(tx, 'mantenimiento', { id: mantenimientoId }, () => tx.$queryRaw`SELECT mtv_id, mtv_estado FROM mantenimientos WHERE mtv_id = ${mantenimientoId} FOR UPDATE`);
     if (!mant) throw noEncontrado('mantenimiento_no_encontrado', 'El mantenimiento seleccionado ya no existe');
     if (mant.mtv_estado !== 'en_proceso') {
       throw conflicto('mantenimiento_cerrado', 'Este mantenimiento ya fue finalizado; no se le pueden agregar repuestos');
     }
 
-    const [rep] = await tx.$queryRaw`SELECT rpv_id, rpv_nombre, rpv_stock_actual, rpv_costo_unitario, rpv_estado FROM repuestos WHERE rpv_id = ${repuestoId} FOR UPDATE`;
+    const [rep] = await sqlDeRegistro(tx, 'repuesto', { id: repuestoId }, () => tx.$queryRaw`SELECT rpv_id, rpv_nombre, rpv_stock_actual, rpv_costo_unitario, rpv_estado FROM repuestos WHERE rpv_id = ${repuestoId} FOR UPDATE`);
     if (!rep) throw noEncontrado('repuesto_no_encontrado', 'El repuesto seleccionado ya no existe');
     if (rep.rpv_estado !== 'activo') throw conflicto('repuesto_inactivo', 'Este repuesto está inactivo');
     if (cantidad > rep.rpv_stock_actual) {
@@ -210,11 +211,11 @@ async function cerrar(id, entrada = {}) {
     : decimalNoNegativo(entrada.mtv_costo_mano_obra, 'El costo de mano de obra');
 
   await prisma.$transaction(async (tx) => {
-    const [mant] = await tx.$queryRaw`SELECT mtv_id, mtv_vehiculo_id, mtv_estado FROM mantenimientos WHERE mtv_id = ${mantenimientoId} FOR UPDATE`;
+    const [mant] = await sqlDeRegistro(tx, 'mantenimiento', { id: mantenimientoId }, () => tx.$queryRaw`SELECT mtv_id, mtv_vehiculo_id, mtv_estado FROM mantenimientos WHERE mtv_id = ${mantenimientoId} FOR UPDATE`);
     if (!mant) throw noEncontrado('mantenimiento_no_encontrado', 'El mantenimiento seleccionado ya no existe');
     if (mant.mtv_estado !== 'en_proceso') throw conflicto('mantenimiento_cerrado', 'Este mantenimiento ya fue finalizado');
 
-    await tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${mant.mtv_vehiculo_id} FOR UPDATE`;
+    await sqlDeRegistro(tx, 'vehiculo', { id: mant.mtv_vehiculo_id }, () => tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${mant.mtv_vehiculo_id} FOR UPDATE`);
 
     await tx.mantenimiento.update({
       where: { id: mantenimientoId },

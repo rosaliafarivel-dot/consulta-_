@@ -971,7 +971,6 @@ async function reportePorArea({ usuario } = {}) {
 /** 403 si el usuario tiene zonas asignadas y el activo es de otra. 404 si el activo no existe. */
 async function exigirZonaDeActivo(activoId, usuario) {
   const alcance = await zonas.alcanceDe(usuario);
-  if (!alcance) return;
   const activo = await prisma.activoFijo.findUnique({ where: { id: Number(activoId) }, select: { zonaId: true } });
   if (!activo) throw new ApiError(404, 'activo_no_encontrado', 'El activo no existe');
   zonas.exigir(alcance, activo.zonaId);
@@ -979,7 +978,6 @@ async function exigirZonaDeActivo(activoId, usuario) {
 
 async function exigirZonaDeSalida(salidaId, usuario) {
   const alcance = await zonas.alcanceDe(usuario);
-  if (!alcance) return;
   const salida = await prisma.activoSalida.findUnique({ where: { id: Number(salidaId) }, select: { activo: { select: { zonaId: true } } } });
   if (!salida) throw new ApiError(404, 'salida_no_encontrada', 'La salida no existe');
   zonas.exigir(alcance, salida.activo?.zonaId);
@@ -987,7 +985,6 @@ async function exigirZonaDeSalida(salidaId, usuario) {
 
 async function exigirZonaDeFoto(fotoId, usuario) {
   const alcance = await zonas.alcanceDe(usuario);
-  if (!alcance) return;
   const foto = await cargarFoto(fotoId);
   await exigirZonaDeActivo(foto.entidadId, usuario);
 }

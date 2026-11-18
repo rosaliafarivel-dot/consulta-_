@@ -76,6 +76,15 @@ async function registrarCambios(req, { entidad, entidadId, antes, despues, motiv
 }
 
 async function historial({ entidad, entidadId }) {
+  const { solicitudActual } = require('../middleware/contexto-solicitud');
+  if (solicitudActual()) {
+    const modelos = { persona: 'persona', afiliacion: 'afiliacion', relacion_familiar: 'relacionFamiliar', baja: 'baja' };
+    const modelo = modelos[entidad];
+    if (!modelo || !await prisma[modelo].findUnique({ where: { id: Number(entidadId) }, select: { id: true } })) {
+      const ApiError = require('./api-error');
+      throw new ApiError(404, 'registro_no_encontrado', 'El registro no existe en la sede de la sesión');
+    }
+  }
   return prisma.auditoriaAfiliacion.findMany({
     where: { entidad, entidadId: Number(entidadId) },
     orderBy: { fechaHora: 'desc' },

@@ -156,7 +156,7 @@
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Médico *</ion-label>
-            <ion-select [(ngModel)]="form.aus_medico_id" placeholder="Seleccionar médico">
+            <ion-select [disabled]="vista === 'editar'" [(ngModel)]="form.aus_medico_id" placeholder="Seleccionar médico">
               <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">Dr. {{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
             </ion-select>
           </ion-item>
@@ -171,7 +171,7 @@
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Fecha de inicio *</ion-label>
-            <ion-input type="date" [(ngModel)]="form.aus_fecha_desde"></ion-input>
+            <ion-input [readonly]="vista === 'editar'" type="date" [(ngModel)]="form.aus_fecha_desde"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Fecha de fin *</ion-label>
@@ -185,7 +185,7 @@
       </div>
 
       <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.aus_medico_id||!form.aus_tipo||!form.aus_fecha_desde||!form.aus_fecha_hasta">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando || !form.aus_medico_id||!form.aus_tipo||!form.aus_fecha_desde||!form.aus_fecha_hasta">
           <ion-icon slot="start" name="save-outline"></ion-icon>{{ vista==='nuevo' ? 'Crear ausencia' : 'Guardar cambios' }}
         </ion-button>
       </div>

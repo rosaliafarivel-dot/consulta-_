@@ -228,3 +228,33 @@ describe('teléfono móvil y tipo de sangre', () => {
     expect(datosDeEdicion()).not.toHaveProperty('grupoSanguineo');
   });
 });
+
+
+describe('alta con afiliación inicial', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.persona.findFirst.mockResolvedValue(null);
+    prisma.persona.count.mockResolvedValue(0);
+    prisma.persona.create.mockResolvedValue(persona());
+    prisma.persona.findUnique.mockResolvedValue(persona());
+    prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
+  });
+  it('envía persona y afiliación a una sola escritura anidada, conservando condición y patronal', async () => {
+    await service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '1980-05-10', sexo: 'F',
+      afiliacionInicial: { enteGestor: 'CNS', condicion: 'RENTISTA', numeroPatronal: ' 00123 ', fechaInicio: '2026-11-18' } }, {});
+    expect(prisma.persona.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      afiliaciones: { create: expect.objectContaining({ condicion: 'RENTISTA', numeroPatronal: '00123' }) }
+    }) });
+  });
+  it('si falta el empleador del trabajador no crea una persona parcial', async () => {
+    await expect(service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '1980-05-10', sexo: 'F',
+      afiliacionInicial: { enteGestor: 'CNS', condicion: 'TRABAJADOR', fechaInicio: '2026-11-18' } }, {})).rejects.toMatchObject({ code: 'empleador_requerido' });
+    expect(prisma.persona.create).not.toHaveBeenCalled();
+  });
+  it('busca CN sin imponer CI cuando se usa la búsqueda automática', async () => {
+    prisma.persona.findMany.mockResolvedValue([persona({ tipoDocumento: 'CN', numeroDocumento: '4546878' })]);
+    const r = await service.verificarDerechos({ tipoDocumento: 'AUTO', numeroDocumento: '4546878' });
+    expect(prisma.persona.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { numeroDocumento: '4546878' } }));
+    expect(r.paciente.tipoDocumento).toBe('CN');
+  });
+});

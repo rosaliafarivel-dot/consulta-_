@@ -114,7 +114,7 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
       if (representante === null && parcial) {
         throw new ApiError(400, 'datos_invalidos', 'El representante legal no puede quedar vacío para este tipo de empleador');
       }
-      set('representanteLegal', representante);
+      set('representanteLegal', representante?.toUpperCase() ?? null);
     }
     // Contacto del representante: opcional, y el correo se valida si viene.
     if (d.mpr_telefono_representante !== undefined) {

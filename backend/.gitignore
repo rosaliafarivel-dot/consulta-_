@@ -6,3 +6,4 @@ npm-debug.log*
 
 # Datos migrados de SIACFI (llevan CI y fechas de nacimiento): se generan localmente
 seed/data/
+backups/

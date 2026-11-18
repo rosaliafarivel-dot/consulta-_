@@ -1,3 +1,4 @@
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const mantenimientos = require('../mantenimientos-vehiculo/mantenimientos-vehiculo.service');
@@ -319,7 +320,7 @@ async function actualizarUbicacion(id, lat, lng) {
 }
 
 function bloquearVehiculo(tx, id) {
-  return tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${Number(id)} FOR UPDATE`;
+  return sqlDeRegistro(tx, 'vehiculo', { id: Number(id) }, () => tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${Number(id)} FOR UPDATE`);
 }
 
 // ── Resumen para el dashboard ───────────────────────────────────────

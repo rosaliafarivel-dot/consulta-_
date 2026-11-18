@@ -127,7 +127,7 @@ export class CasosPage implements OnInit {
       return;
     }
     this.guardando = true;
-    const establecimientoId = this.authService.obtenerSesion()?.establecimientoSeleccionado?.stb_id ?? 1;
+    const establecimientoId = this.authService.obtenerEstablecimientoOperacion()?.stb_id;
     const datos = {
       cst_persona_id: this.pacienteEncontrado.id,
       cst_establecimiento_id: establecimientoId,

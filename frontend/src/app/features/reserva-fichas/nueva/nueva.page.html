@@ -17,10 +17,16 @@
       <ng-container *ngIf="!personaEncontrada">
         <ion-list>
           <ion-item>
-            <ion-label position="stacked">CI <ion-text color="danger">*</ion-text></ion-label>
-            <ion-input [(ngModel)]="ciBusqueda" placeholder="Ej: 1234567" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
+            <ion-label position="stacked">Tipo de documento</ion-label>
+            <ion-select [(ngModel)]="tipoDocumento" (ngModelChange)="cambiarPaciente()" interface="popover">
+              <ion-select-option *ngFor="let tipo of tiposDocumento" [value]="tipo.valor">{{ tipo.etiqueta }}</ion-select-option>
+            </ion-select>
           </ion-item>
           <ion-item>
+            <ion-label position="stacked">Número de documento <ion-text color="danger">*</ion-text></ion-label>
+            <ion-input [(ngModel)]="ciBusqueda" placeholder="Ej: 1234567" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
+          </ion-item>
+          <ion-item *ngIf="tipoDocumento === 'CI'">
             <ion-label position="stacked">Complemento</ion-label>
             <ion-input [(ngModel)]="complementoBusqueda" placeholder="Ej: 1A (opcional)" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
           </ion-item>
@@ -41,7 +47,7 @@
         <div class="persona-encontrada-info">
           <h3>{{ personaEncontrada.nombreCompleto }}</h3>
           <p>
-            CI: {{ personaEncontrada.numeroDocumento || 'S/D' }}{{ personaEncontrada.complemento ? '-' + personaEncontrada.complemento : '' }}
+            {{ personaEncontrada.tipoDocumento }}: {{ personaEncontrada.numeroDocumento || 'S/D' }}{{ personaEncontrada.complemento ? '-' + personaEncontrada.complemento : '' }}
             &nbsp;·&nbsp; {{ personaEncontrada.edad }} años
             &nbsp;·&nbsp; {{ personaEncontrada.sexo === 'M' ? 'Masculino' : 'Femenino' }}
           </p>

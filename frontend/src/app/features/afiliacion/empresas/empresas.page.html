@@ -138,7 +138,7 @@
           <app-form-field label="Nombre completo" [required]="!seleccionada || !!seleccionada.mpr_representante_legal" [control]="representante.control">
             <ion-input name="representante" #representante="ngModel" aria-label="Nombre completo del representante"
                        [required]="!seleccionada || !!seleccionada.mpr_representante_legal"
-                       [(ngModel)]="form.mpr_representante_legal"></ion-input>
+                       [(ngModel)]="form.mpr_representante_legal" (ngModelChange)="form.mpr_representante_legal = $event.toUpperCase()"></ion-input>
           </app-form-field>
           <app-form-field label="Teléfono">
             <ion-input name="telefonoRepresentante" aria-label="Teléfono del representante" type="tel" inputmode="numeric"

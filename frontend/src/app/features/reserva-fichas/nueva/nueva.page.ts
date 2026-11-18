@@ -8,6 +8,7 @@ import { PlanificacionService } from '../../../core/services/planificacion.servi
 import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
+import { TIPOS_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
 
 @Component({
   standalone: false,
@@ -19,7 +20,9 @@ export class NuevaReservaPage implements OnInit {
   especialidades: Especialidad[] = [];
   cargando = true;
 
-  /** Paso 1: identificación del paciente por CI (+ complemento opcional para verificar identidad). */
+  readonly tiposDocumento = [{ valor: 'AUTO', etiqueta: 'Todos los documentos (CI, CN, CE…)' }, ...TIPOS_DOCUMENTO];
+  tipoDocumento = 'AUTO';
+  private consultaPersona = 0;
   ciBusqueda = '';
   complementoBusqueda = '';
   buscandoPersona = false;
@@ -72,41 +75,50 @@ export class NuevaReservaPage implements OnInit {
 
   /** Una sola búsqueda en el padrón: titulares y beneficiarios son la misma entidad. */
   buscarPersona(): void {
-    const ci = this.ciBusqueda.trim();
+    const entrada = this.ciBusqueda.trim();
+    const prefijo = /^(CI|CN|CE)\s+(\S+)$/i.exec(entrada);
+    const ci = prefijo ? prefijo[2] : entrada;
+    if (prefijo) this.tipoDocumento = prefijo[1].toUpperCase();
     if (!ci) return;
     this.buscandoPersona = true;
     this.personaEncontrada = null;
     this.mensajeNoEncontrado = '';
 
     const complemento = this.complementoBusqueda.trim();
+    const consulta = ++this.consultaPersona;
+    const tipoDocumento = this.tipoDocumento;
 
     // El complemento va al servidor: filtrarlo sólo acá dejaba fuera a quien lo
     // tuviera registrado, porque la consulta exigía complemento nulo.
-    this.padron.verificarDerechos(ci, 'CI', complemento || undefined).subscribe({
+    this.padron.verificarDerechos(ci, tipoDocumento, tipoDocumento === 'CI' ? complemento || undefined : undefined).subscribe({
       next: resultado => {
+        if (consulta !== this.consultaPersona) return;
         this.buscandoPersona = false;
         if (!resultado.paciente) {
           // Con varias coincidencias el servidor explica que falta el
           // complemento; ese mensaje es más útil que "no se encontró".
           this.mensajeNoEncontrado = resultado.requiereComplemento
             ? resultado.derechos.motivo
-            : `No se encontró ninguna persona con CI ${ci}`;
+            : `No se encontró ninguna persona con documento ${tipoDocumento} ${ci}`;
           return;
         }
-        if (complemento && (resultado.paciente.complemento ?? '') !== complemento) {
+        if (tipoDocumento === 'CI' && complemento && (resultado.paciente.complemento ?? '') !== complemento) {
           this.mensajeNoEncontrado = 'El complemento ingresado no coincide con el registrado para ese CI';
           return;
         }
         this.personaEncontrada = resultado.paciente;
       },
       error: () => {
+        if (consulta !== this.consultaPersona) return;
         this.buscandoPersona = false;
-        this.mensajeNoEncontrado = `No se pudo consultar el padrón para el CI ${ci}`;
+        this.mensajeNoEncontrado = `No se pudo consultar el padrón para el documento ${tipoDocumento} ${ci}`;
       }
     });
   }
 
   cambiarPaciente(): void {
+    this.consultaPersona++;
+    this.buscandoPersona = false;
     this.ciBusqueda = '';
     this.complementoBusqueda = '';
     this.personaEncontrada = null;
@@ -162,6 +174,7 @@ export class NuevaReservaPage implements OnInit {
     }
     this.guardando = true;
     this.reservaService.crear({
+      personaId: this.personaEncontrada.id,
       ci: this.personaEncontrada.numeroDocumento ?? '',
       planificacionId: this.bloqueSeleccionado.pln_id,
       hora: this.form.hora,

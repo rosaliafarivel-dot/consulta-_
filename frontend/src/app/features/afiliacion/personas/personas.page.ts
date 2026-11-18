@@ -429,63 +429,32 @@ export class PersonasPage implements OnInit {
 
     // Se omiten los campos vacíos para no mandar cadenas en blanco donde el
     // backend espera null.
-    const datos: Record<string, string> = {};
+    const datos: Record<string, unknown> = {};
     Object.keys(this.formPersona).forEach(clave => {
       const valor = this.formPersona[clave];
       if (valor !== '' && valor !== null && valor !== undefined) datos[clave] = valor;
     });
 
+    if (this.formAfiliacion['condicion']) {
+      const a = this.formAfiliacion;
+      datos['afiliacionInicial'] = {
+        enteGestor: a['enteGestor'], condicion: a['condicion'], condicionDetalle: a['condicionDetalle'] || null,
+        empleadorId: a['empleadorId'] ? Number(a['empleadorId']) : null, numeroPatronal: a['numeroPatronal'] || null,
+        totalGanado: a['totalGanado'] === '' ? null : Number(a['totalGanado']), cargo: a['cargo'] || null,
+        regional: a['regional'] || null, fechaInicio: a['fechaInicio']
+      };
+    }
     this.padron.crearPersona(datos as never).subscribe({
       next: persona => {
-        // Desde este punto un reintento debe editar esta persona, no crear otra.
-        this.seleccionado = persona;
-        this.editandoId = persona.id;
-        this.afiliaciones = [];
-        // La afiliación es opcional en el alta: se puede registrar a la persona
-        // primero y afiliarla después (p. ej. un recién nacido).
-        if (this.formAfiliacion['enteGestor'] && this.formAfiliacion['condicion']) {
-          this.crearAfiliacionInicial(persona);
-        } else {
-          this.guardando = false;
-          this.editandoId = null;
-          this.avisar('Persona registrada');
-          this.abrir(persona);
-        }
+        this.guardando = false;
+        this.editandoId = null;
+        this.avisar(datos['afiliacionInicial'] ? 'Persona y afiliación registradas' : 'Persona registrada');
+        this.abrir(persona);
       },
       error: err => {
         this.guardando = false;
         this.errorFormulario = this.mensaje(err);
         this.avisar(this.errorFormulario);
-      }
-    });
-  }
-
-  private crearAfiliacionInicial(persona: Paciente): void {
-    const a = this.formAfiliacion;
-    this.padron.crearAfiliacion({
-      personaId: persona.id,
-      enteGestor: a['enteGestor'],
-      condicion: a['condicion'],
-      condicionDetalle: a['condicionDetalle'] || null,
-      empleadorId: a['empleadorId'] ? Number(a['empleadorId']) : null,
-      numeroPatronal: a['numeroPatronal'] || null,
-      totalGanado: a['totalGanado'] === '' ? null : Number(a['totalGanado']),
-      cargo: a['cargo'] || null,
-      regional: a['regional'] || null,
-      fechaInicio: a['fechaInicio'] || new Date().toISOString().slice(0, 10)
-    }).subscribe({
-      next: () => {
-        this.guardando = false;
-        this.avisar('Persona y afiliación registradas');
-        this.editandoId = null;
-        this.padron.obtenerPaciente(persona.id).subscribe({ next: p => this.abrir(p), error: () => this.abrir(persona) });
-      },
-      error: err => {
-        this.guardando = false;
-        // La persona sí quedó creada: hay que decirlo para que no se duplique.
-        this.errorFormulario = `La persona ya está registrada. Falta guardar su afiliación: ${this.mensaje(err)} Corrija los datos y pulse Guardar cambios.`;
-        this.avisar(this.errorFormulario);
-        this.vista = 'formulario';
       }
     });
   }

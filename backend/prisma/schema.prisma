@@ -161,6 +161,8 @@ model Establecimiento {
   casosSociales      CasoSocial[]
   planificaciones    PlanificacionMedica[]
   formulariosIncapacidad Formulario[]
+  personas Persona[]
+  padronesLegado PadronLegado[]
 
   @@map("establecimientos")
 }
@@ -188,6 +190,8 @@ model Especialidad {
 }
 
 model Consultorio {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int     @id @default(autoincrement()) @map("cns_id")
   nombre            String  @map("cns_nombre")
   establecimientoId Int     @map("cns_establecimiento_id")
@@ -202,9 +206,12 @@ model Consultorio {
   planificaciones PlanificacionMedica[]
 
   @@map("consultorios")
+  @@index([sedeId], map: "sede_consultorios_idx")
 }
 
 model Medico {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int    @id @default(autoincrement()) @map("mdc_id")
   ci                  String @map("mdc_ci")
   nombre              String @map("mdc_nombre")
@@ -239,9 +246,12 @@ model Medico {
   formulariosIncapacidad        Formulario[]
 
   @@map("medicos")
+  @@index([sedeId], map: "sede_medicos_idx")
 }
 
 model Enfermera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int       @id @default(autoincrement()) @map("enf_id")
   ci                  String    @map("enf_ci")
   nombre              String    @map("enf_nombre")
@@ -269,6 +279,7 @@ model Enfermera {
   rotaciones         RotacionEnfermeria[]
 
   @@map("enfermeras")
+  @@index([sedeId], map: "sede_enfermeras_idx")
 }
 
 model Diagnostico {
@@ -312,6 +323,8 @@ model Medicamento {
 }
 
 model Almacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id        Int     @id @default(autoincrement()) @map("alm_id")
   codigo    String  @unique @map("alm_codigo")
   nombre    String  @map("alm_nombre")
@@ -332,6 +345,7 @@ model Almacen {
   inventariosFisicos InventarioFisicoCabecera[]
 
   @@map("almacenes")
+  @@index([sedeId], map: "sede_almacenes_idx")
 }
 
 // â”€â”€ AfiliaciÃ³n (normativa ASUSS / BDPA) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -392,6 +406,8 @@ model Empresa {
 /// contradecirse. `numeroEmpleados` sÃ­ es un dato declarado aparte,
 /// justamente para poder contrastarlo contra la suma del detalle.
 model PlanillaCotizacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("plc_id")
   empresaId       Int      @map("plc_empresa_id")
   /// Mes devengado al que corresponde el aporte, distinto de fechaRegistro.
@@ -412,6 +428,7 @@ model PlanillaCotizacion {
   @@unique([empresaId, periodoGestion, periodoMes])
   @@index([empresaId])
   @@map("planillas_cotizacion")
+  @@index([sedeId], map: "sede_planillas_cotizacion_idx")
 }
 
 /// Un renglÃ³n de la planilla por tipo de asegurado. Una planilla genera tantos
@@ -424,6 +441,8 @@ model PlanillaCotizacion {
 /// Los montos son Decimal, no Float como el resto del esquema: es dinero y se
 /// suma, y el redondeo binario del Float se acumula en los totales.
 model DetallePlanillaCotizacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                    Int     @id @default(autoincrement()) @map("dpc_id")
   planillaId            Int     @map("dpc_planilla_id")
   tipoAsegurado         String  @map("dpc_tipo_asegurado")
@@ -438,12 +457,15 @@ model DetallePlanillaCotizacion {
   /// Un tipo de asegurado no se repite dentro de la misma planilla.
   @@unique([planillaId, tipoAsegurado])
   @@map("detalles_planilla_cotizacion")
+  @@index([sedeId], map: "sede_detalles_planilla_cotizacion_idx")
 }
 
 /// Una fila por ser humano. No sabe si es titular o beneficiario: eso se deriva
 /// de sus filas en Afiliacion y RelacionFamiliar.
 model Persona {
   id              Int       @id @default(autoincrement()) @map("per_id")
+  establecimientoId Int? @map("per_establecimiento_id")
+  establecimiento Establecimiento? @relation(fields: [establecimientoId], references: [id], onDelete: Restrict)
   tipoDocumento   String    @default("CI") @map("per_tipo_documento")
   /// Opcional: un reciÃ©n nacido se afilia antes de tener CI. Postgres trata los
   /// NULL como distintos, asÃ­ que el @@unique de abajo no los colisiona entre sÃ­.
@@ -517,11 +539,14 @@ model Persona {
 
   /// Regla 1 de duplicidad: una persona por documento.
   @@unique([tipoDocumento, numeroDocumento, complemento])
+  @@index([establecimientoId, primerApellido, nombres], map: "personas_sede_apellidos_nombres_idx")
   @@index([primerApellido, nombres])
   @@map("personas")
 }
 
 model FotoPersona {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   personaId      Int      @id @map("fot_persona_id")
   /// image/jpeg | image/png | image/webp, verificado por los bytes y no por lo que declare el cliente.
   mime           String   @map("fot_mime")
@@ -532,11 +557,14 @@ model FotoPersona {
   persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
 
   @@map("personas_fotos")
+  @@index([sedeId], map: "sede_personas_fotos_idx")
 }
 
 /// Conserva el origen y el resultado de procesar cada fila del padrÃ³n legado.
 model PadronLegado {
   id                   Int      @id @default(autoincrement()) @map("pld_id")
+  establecimientoId Int? @map("pld_establecimiento_id")
+  establecimiento Establecimiento? @relation(fields: [establecimientoId], references: [id], onDelete: Restrict)
   legadoId             Int      @unique @map("pld_legado_id")
   personaId            Int?     @unique @map("pld_persona_id")
   estadoImportacion    String   @map("pld_estado_importacion")
@@ -551,6 +579,7 @@ model PadronLegado {
   persona              Persona? @relation(fields: [personaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([matriculaLegada])
+  @@index([establecimientoId])
   @@index([estadoImportacion, motivoRechazo])
   @@map("padron_legado")
 }
@@ -558,6 +587,8 @@ model PadronLegado {
 /// InscripciÃ³n del titular ante un ente gestor. Historial: nunca se actualiza
 /// en sitio â€” un cambio de empleador cierra la fila vigente y abre otra.
 model Afiliacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int       @id @default(autoincrement()) @map("afl_id")
   personaId        Int       @map("afl_persona_id")
   enteGestor       String    @map("afl_ente_gestor")
@@ -591,11 +622,14 @@ model Afiliacion {
 
   @@index([personaId, fechaFin])
   @@map("afiliaciones")
+  @@index([sedeId], map: "sede_afiliaciones_idx")
 }
 
 /// RelaciÃ³n titular â†” beneficiario. Esta entidad ES la inscripciÃ³n del
 /// beneficiario: su ente gestor se deriva de la afiliaciÃ³n vigente del titular.
 model RelacionFamiliar {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                    Int       @id @default(autoincrement()) @map("rlf_id")
   titularPersonaId      Int       @map("rlf_titular_persona_id")
   beneficiarioPersonaId Int       @map("rlf_beneficiario_persona_id")
@@ -617,12 +651,15 @@ model RelacionFamiliar {
   @@index([titularPersonaId, fechaFin])
   @@index([beneficiarioPersonaId, fechaFin])
   @@map("relaciones_familiares")
+  @@index([sedeId], map: "sede_relaciones_familiares_idx")
 }
 
 /// Documento que respalda un registro (certificado de nacimiento, matrimonio,
 /// formulario de afiliaciÃ³nâ€¦). El archivo digital va en ArchivoAdjunto con
 /// entidadTipo = "documento_respaldo".
 model DocumentoRespaldo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int       @id @default(autoincrement()) @map("dcr_id")
   personaId        Int?      @map("dcr_persona_id")
   tipoDocumento    String    @map("dcr_tipo_documento")
@@ -650,6 +687,7 @@ model DocumentoRespaldo {
   @@index([certificadoIncapacidadId])
   @@index([loteDesvinculacionId])
   @@map("documentos_respaldo")
+  @@index([sedeId], map: "sede_documentos_respaldo_idx")
 }
 
 /// TrÃ¡mite de baja: la desvinculaciÃ³n de un titular o la exclusiÃ³n de un
@@ -666,6 +704,8 @@ model DocumentoRespaldo {
 /// `bajaOrigenId` apuntando a la del titular: sin eso, un beneficiario
 /// perderÃ­a cobertura sin ningÃºn registro que explique por quÃ©.
 model Baja {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int       @id @default(autoincrement()) @map("baj_id")
   personaId           Int       @map("baj_persona_id")
   /// TITULAR o BENEFICIARIO; ver `utils/baja.js` â†’ TIPOS.
@@ -707,11 +747,14 @@ model Baja {
   @@index([personaId])
   @@index([estado, fechaPresentacion])
   @@map("bajas")
+  @@index([sedeId], map: "sede_bajas_idx")
 }
 
 /// Un registro por intento de contrastaciÃ³n. Es el historial; el valor vigente
 /// se denormaliza en Persona.estadoIdentidad.
 model ValidacionIdentidad {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("vld_id")
   personaId        Int      @map("vld_persona_id")
   fuente           String   @map("vld_fuente")
@@ -727,12 +770,15 @@ model ValidacionIdentidad {
 
   @@index([personaId, fechaConsulta])
   @@map("validaciones_identidad")
+  @@index([sedeId], map: "sede_validaciones_identidad_idx")
 }
 
 /// AuditorÃ­a a nivel de campo del mÃ³dulo de afiliaciÃ³n. Se crea aparte de
 /// EventoAuditoria/EventoTrazabilidad porque aquÃ©llas tienen granularidad de dÃ­a,
 /// usuario como texto y ningÃºn vÃ­nculo a entidad ni valor anterior.
 model AuditoriaAfiliacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int      @id @default(autoincrement()) @map("ada_id")
   fechaHora           DateTime @default(now()) @map("ada_fecha_hora")
   usuarioId           Int?     @map("ada_usuario_id")
@@ -748,11 +794,14 @@ model AuditoriaAfiliacion {
 
   @@index([entidad, entidadId])
   @@map("auditoria_afiliacion")
+  @@index([sedeId], map: "sede_auditoria_afiliacion_idx")
 }
 
 // â”€â”€ Fase 2: mÃ³dulos con escritura real â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Reserva {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int      @id @default(autoincrement()) @map("rsr_id")
   /// La persona atendida. Antes habÃ­a un doble id (titular + beneficiario) mÃ¡s
   /// un booleano; ahora esto siempre es el paciente, sea titular o beneficiario.
@@ -790,9 +839,12 @@ model Reserva {
   // valida, pero no es atÃ³mico frente a dos solicitudes concurrentes).
   @@unique([medicoId, fecha, hora])
   @@map("reservas")
+  @@index([sedeId], map: "sede_reservas_idx")
 }
 
 model Ausencia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int      @id @default(autoincrement()) @map("aus_id")
   medicoId   Int      @map("aus_medico_id")
   fechaDesde DateTime @map("aus_fecha_desde") @db.Date
@@ -803,12 +855,15 @@ model Ausencia {
   medico Medico @relation(fields: [medicoId], references: [id])
 
   @@map("ausencias")
+  @@index([sedeId], map: "sede_ausencias_idx")
 }
 
 /// Bloque de agenda planificado para un mÃ©dico: fecha + rango horario en un consultorio,
 /// con cupos separados por modalidad (presencial/virtual). Fuente real de disponibilidad
 /// para "Nueva Reserva" (reemplaza la lista fija de horas que existÃ­a antes).
 model PlanificacionMedica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                        Int      @id @default(autoincrement()) @map("pln_id")
   establecimientoId         Int      @map("pln_establecimiento_id")
   especialidadId            Int      @map("pln_especialidad_id")
@@ -832,9 +887,12 @@ model PlanificacionMedica {
   reservas        Reserva[]
 
   @@map("planificaciones_medicas")
+  @@index([sedeId], map: "sede_planificaciones_medicas_idx")
 }
 
 model Interconsulta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int       @id @default(autoincrement()) @map("itc_id")
   pacienteId        Int?      @map("itc_paciente_id")
   reservaId         Int?      @map("itc_reserva_id")
@@ -854,9 +912,12 @@ model Interconsulta {
   medico       Medico?      @relation(fields: [medicoId], references: [id])
 
   @@map("interconsultas")
+  @@index([sedeId], map: "sede_interconsultas_idx")
 }
 
 model Prescripcion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("prs_id")
   codigo         String   @unique @map("prs_codigo")
   pacienteId     Int?     @map("prs_paciente_id")
@@ -871,9 +932,12 @@ model Prescripcion {
   items       ItemPrescripcion[]
 
   @@map("prescripciones")
+  @@index([sedeId], map: "sede_prescripciones_idx")
 }
 
 model ItemPrescripcion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int    @id @default(autoincrement())
   prescripcionId    Int    @map("prs_id")
   medicamentoId     Int?   @map("itp_medicamento_id")
@@ -888,9 +952,12 @@ model ItemPrescripcion {
   administraciones AdministracionMedicamento[]
 
   @@map("prescripcion_items")
+  @@index([sedeId], map: "sede_prescripcion_items_idx")
 }
 
 model Inventario {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("nvn_id")
   medicamentoId    Int      @map("nvn_medicamento_id")
   farmaciaId       Int      @map("nvn_farmacia_id")
@@ -905,9 +972,12 @@ model Inventario {
   medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
 
   @@map("inventarios")
+  @@index([sedeId], map: "sede_inventarios_idx")
 }
 
 model ReaccionAdversa {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("rva_id")
   paciente         String   @map("rva_paciente")
   medicamentoId    Int      @map("rva_medicamento_id")
@@ -922,9 +992,12 @@ model ReaccionAdversa {
   medicamento Medicamento @relation(fields: [medicamentoId], references: [id])
 
   @@map("reacciones_adversas")
+  @@index([sedeId], map: "sede_reacciones_adversas_idx")
 }
 
 model IngresoCabecera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("igc_id")
   codigo        String   @unique @map("igc_codigo")
   almacenId     Int      @map("igc_almacen_id")
@@ -938,9 +1011,12 @@ model IngresoCabecera {
   detalles IngresoDetalle[]
 
   @@map("ingresos_cabecera")
+  @@index([sedeId], map: "sede_ingresos_cabecera_idx")
 }
 
 model IngresoDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("igd_id")
   cabeceraId       Int      @map("igd_cabecera_id")
   medicamentoId    Int      @map("igd_medicamento_id")
@@ -955,9 +1031,12 @@ model IngresoDetalle {
   ubicacionRack String  @default("") @map("igd_ubicacion_rack")
 
   @@map("ingresos_detalle")
+  @@index([sedeId], map: "sede_ingresos_detalle_idx")
 }
 
 model RemisionCabecera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("rmc_id")
   codigo            String   @unique @map("rmc_codigo")
   almacenId         Int      @map("rmc_almacen_id")
@@ -973,9 +1052,12 @@ model RemisionCabecera {
   detalles        RemisionDetalle[]
 
   @@map("remisiones_cabecera")
+  @@index([sedeId], map: "sede_remisiones_cabecera_idx")
 }
 
 model RemisionDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int    @id @default(autoincrement()) @map("rmd_id")
   cabeceraId    Int    @map("rmd_cabecera_id")
   medicamentoId Int    @map("rmd_medicamento_id")
@@ -986,6 +1068,7 @@ model RemisionDetalle {
   medicamento Medicamento      @relation(fields: [medicamentoId], references: [id])
 
   @@map("remisiones_detalle")
+  @@index([sedeId], map: "sede_remisiones_detalle_idx")
 }
 
 // â”€â”€ Fase 3: internaciÃ³n, emergencias, quirÃºrgico, laboratorio, imagenologÃ­a, uti â”€â”€
@@ -995,6 +1078,8 @@ model RemisionDetalle {
 // columnas snake_case reales y, cuando aplica, historial como jsonb append-only.
 
 model Cama {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int    @id @default(autoincrement()) @map("cms_id")
   numero            String @map("cms_numero")
   servicio          String @map("cms_servicio")
@@ -1005,9 +1090,12 @@ model Cama {
   estado            String @default("disponible") @map("cms_estado")
 
   @@map("camas")
+  @@index([sedeId], map: "sede_camas_idx")
 }
 
 model Quirofano {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int     @id @default(autoincrement()) @map("qrf_id")
   nombre            String  @map("qrf_nombre")
   establecimientoId Int     @map("qrf_establecimiento_id")
@@ -1017,9 +1105,12 @@ model Quirofano {
   eliminado         Boolean @default(false) @map("eliminado")
 
   @@map("quirofanos")
+  @@index([sedeId], map: "sede_quirofanos_idx")
 }
 
 model EquipoImagen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id     Int    @id @default(autoincrement()) @map("eqp_id")
   nombre String @map("eqp_nombre")
   tipo   String @map("eqp_tipo")
@@ -1029,9 +1120,12 @@ model EquipoImagen {
   estado String @default("operativo") @map("eqp_estado")
 
   @@map("equipos_imagen")
+  @@index([sedeId], map: "sede_equipos_imagen_idx")
 }
 
 model EquipoLab {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                        Int      @id @default(autoincrement()) @map("eql_id")
   codigo                    String   @unique @map("eql_codigo")
   nombre                    String   @map("eql_nombre")
@@ -1046,6 +1140,7 @@ model EquipoLab {
   estado                    String   @default("operativo") @map("eql_estado")
 
   @@map("equipos_lab")
+  @@index([sedeId], map: "sede_equipos_lab_idx")
 }
 
 model EstudioLab {
@@ -1062,6 +1157,8 @@ model EstudioLab {
 
 /// Normaliza camas-uti.json (camelCase, sin prefijo) a columnas snake_case reales.
 model CamaUti {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int     @id @default(autoincrement()) @map("cut_id")
   numero        String  @map("cut_numero")
   sector        String  @map("cut_sector")
@@ -1080,10 +1177,13 @@ model CamaUti {
   esRecienNacido Boolean @default(false) @map("cut_es_recien_nacido")
 
   @@map("camas_uti")
+  @@index([sedeId], map: "sede_camas_uti_idx")
 }
 
 /// Normaliza equipos-uti.json (camelCase, sin prefijo) a columnas snake_case reales.
 model EquipoUti {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int     @id @default(autoincrement()) @map("equ_id")
   nombre      String  @map("equ_nombre")
   tipo        String  @map("equ_tipo")
@@ -1095,9 +1195,12 @@ model EquipoUti {
   eliminado   Boolean @default(false) @map("equ_eliminado")
 
   @@map("equipos_uti")
+  @@index([sedeId], map: "sede_equipos_uti_idx")
 }
 
 model MonitoreoUti {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int      @id @default(autoincrement()) @map("mtu_id")
   paciente            String   @map("mtu_paciente")
   cama                String   @map("mtu_cama")
@@ -1114,10 +1217,13 @@ model MonitoreoUti {
   alertas             String[] @map("mtu_alertas")
 
   @@map("monitoreo_uti")
+  @@index([sedeId], map: "sede_monitoreo_uti_idx")
 }
 
 /// Normaliza programacion-quirurgica.json (camelCase, sin prefijo) a columnas snake_case reales.
 model Cirugia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("crg_id")
   paciente      String   @map("crg_paciente")
   ci            String   @map("crg_ci")
@@ -1142,9 +1248,12 @@ model Cirugia {
   cirujanoMedico Medico? @relation(fields: [cirujanoId], references: [id])
 
   @@map("programacion_quirurgica")
+  @@index([sedeId], map: "sede_programacion_quirurgica_idx")
 }
 
 model ChecklistPreop {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id       Int      @id @default(autoincrement()) @map("pre_id")
   paciente String   @map("pre_paciente")
   ci       String   @map("pre_ci")
@@ -1153,9 +1262,12 @@ model ChecklistPreop {
   items    Json     @map("pre_items")
 
   @@map("checklist_preoperatorio")
+  @@index([sedeId], map: "sede_checklist_preoperatorio_idx")
 }
 
 model PacientePostop {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int    @id @default(autoincrement()) @map("pop_id")
   paciente      String @map("pop_paciente")
   ci            String @map("pop_ci")
@@ -1173,9 +1285,12 @@ model PacientePostop {
   cirujanoMedico Medico? @relation(fields: [cirujanoId], references: [id])
 
   @@map("postoperatorio")
+  @@index([sedeId], map: "sede_postoperatorio_idx")
 }
 
 model PacienteInternado {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int       @id @default(autoincrement()) @map("ntr_id")
   nombre        String    @map("ntr_nombre")
   ci            String    @map("ntr_ci")
@@ -1201,9 +1316,12 @@ model PacienteInternado {
   observacionCenso String? @map("ntr_observacion_censo")
 
   @@map("pacientes_internados")
+  @@index([sedeId], map: "sede_pacientes_internados_idx")
 }
 
 model MovimientoCensoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("mce_id")
   fecha           DateTime @default(now()) @map("mce_fecha")
   pacienteId      Int?     @map("mce_paciente_id")
@@ -1220,9 +1338,12 @@ model MovimientoCensoEnfermeria {
   @@index([fecha, servicioOrigen], map: "mce_fecha_servicio_idx")
   @@index([pacienteId, fecha], map: "mce_paciente_fecha_idx")
   @@map("movimientos_censo_enfermeria")
+  @@index([sedeId], map: "sede_movimientos_censo_enfermeria_idx")
 }
 
 model CierreCensoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id        Int      @id @default(autoincrement()) @map("cce_id")
   fecha     DateTime @map("cce_fecha") @db.Date
   cerradoEn DateTime @default(now()) @map("cce_cerrado_en")
@@ -1231,9 +1352,12 @@ model CierreCensoEnfermeria {
 
   @@index([fecha, cerradoEn], map: "cce_fecha_cierre_idx")
   @@map("cierres_censo_enfermeria")
+  @@index([sedeId], map: "sede_cierres_censo_enfermeria_idx")
 }
 
 model EvolucionMedica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int      @id @default(autoincrement()) @map("vlc_id")
   pacienteId Int      @map("vlc_paciente_id")
   paciente   Persona  @relation(fields: [pacienteId], references: [id])
@@ -1245,9 +1369,12 @@ model EvolucionMedica {
   plan       String   @map("vlc_plan")
 
   @@map("evoluciones_medicas")
+  @@index([sedeId], map: "sede_evoluciones_medicas_idx")
 }
 
 model AsignacionDieta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("dta_id")
   nombre        String   @map("dta_nombre")
   cama          String   @map("dta_cama")
@@ -1257,9 +1384,12 @@ model AsignacionDieta {
   historial     Json     @default("[]") @map("dta_historial")
 
   @@map("asignaciones_dieta")
+  @@index([sedeId], map: "sede_asignaciones_dieta_idx")
 }
 
 model KardexPaciente {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int    @id @default(autoincrement()) @map("kdx_id")
   nombre       String @map("kdx_nombre")
   cama         String @map("kdx_cama")
@@ -1267,9 +1397,12 @@ model KardexPaciente {
   medicamentos Json   @map("kdx_medicamentos")
 
   @@map("kardex_pacientes")
+  @@index([sedeId], map: "sede_kardex_pacientes_idx")
 }
 
 model SolicitudAlta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int       @id @default(autoincrement()) @map("alt_id")
   nombre          String    @map("alt_nombre")
   ci              String    @map("alt_ci")
@@ -1288,9 +1421,12 @@ model SolicitudAlta {
   fechaProcesada  DateTime? @map("alt_fecha_procesada")
 
   @@map("solicitudes_alta")
+  @@index([sedeId], map: "sede_solicitudes_alta_idx")
 }
 
 model Triaje {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int     @id @default(autoincrement()) @map("trj_id")
   nombre         String  @map("trj_nombre")
   ci             String  @map("trj_ci")
@@ -1309,9 +1445,12 @@ model Triaje {
   estadoEgreso   String? @map("trj_estado_egreso")
 
   @@map("triaje")
+  @@index([sedeId], map: "sede_triaje_idx")
 }
 
 model PacienteObservacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int       @id @default(autoincrement()) @map("obs_id")
   triajeId           Int?      @map("obs_triaje_id")
   nombre             String    @map("obs_nombre")
@@ -1328,9 +1467,12 @@ model PacienteObservacion {
   fechaAlta          DateTime? @map("obs_fecha_alta")
 
   @@map("pacientes_observacion")
+  @@index([sedeId], map: "sede_pacientes_observacion_idx")
 }
 
 model RecursoEmergencia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int    @id @default(autoincrement()) @map("rec_id")
   nombre     String @map("rec_nombre")
   categoria  String @map("rec_categoria")
@@ -1339,9 +1481,12 @@ model RecursoEmergencia {
   unidad     String @map("rec_unidad")
 
   @@map("recursos_emergencia")
+  @@index([sedeId], map: "sede_recursos_emergencia_idx")
 }
 
 model SolicitudLab {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("sol_id")
   paciente          String   @map("sol_paciente")
   ci                String   @map("sol_ci")
@@ -1356,9 +1501,12 @@ model SolicitudLab {
   medico Medico? @relation(fields: [medicoId], references: [id])
 
   @@map("solicitudes_lab")
+  @@index([sedeId], map: "sede_solicitudes_lab_idx")
 }
 
 model Muestra {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int    @id @default(autoincrement()) @map("mst_id")
   solicitudId Int    @map("mst_solicitud_id")
   paciente    String @map("mst_paciente")
@@ -1369,9 +1517,12 @@ model Muestra {
   estado      String @default("pendiente") @map("mst_estado")
 
   @@map("muestras_lab")
+  @@index([sedeId], map: "sede_muestras_lab_idx")
 }
 
 model ResultadoLab {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("rsl_id")
   solicitudId       Int?     @map("rsl_solicitud_id")
   paciente          String   @map("rsl_paciente")
@@ -1386,9 +1537,12 @@ model ResultadoLab {
   medico Medico? @relation(fields: [medicoId], references: [id])
 
   @@map("resultados_lab")
+  @@index([sedeId], map: "sede_resultados_lab_idx")
 }
 
 model SolicitudImagen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("sim_id")
   paciente          String   @map("sim_paciente")
   ci                String   @map("sim_ci")
@@ -1404,9 +1558,12 @@ model SolicitudImagen {
   medico       Medico?       @relation(fields: [medicoId], references: [id])
 
   @@map("solicitudes_imagen")
+  @@index([sedeId], map: "sede_solicitudes_imagen_idx")
 }
 
 model EstudioDicom {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("edc_id")
   solicitudImagenId Int?     @unique @map("edc_solicitud_imagen_id")
   studyInstanceUid  String   @unique @map("edc_study_instance_uid")
@@ -1421,12 +1578,15 @@ model EstudioDicom {
   instancias InstanciaDicom[]
 
   @@map("estudios_dicom")
+  @@index([sedeId], map: "sede_estudios_dicom_idx")
 }
 
 // Archivos DICOM reales recibidos por STOW-RS (ver dicom/stow.js) â€” un estudio
 // puede tener varias instancias/imÃ¡genes. Los bytes viven en disco bajo
 // backend/uploads/dicom/, esta tabla solo guarda la ruta relativa.
 model InstanciaDicom {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("ind_id")
   estudioDicomId    Int      @map("ind_estudio_dicom_id")
   seriesInstanceUid String   @map("ind_series_instance_uid")
@@ -1438,12 +1598,15 @@ model InstanciaDicom {
   estudio EstudioDicom @relation(fields: [estudioDicomId], references: [id])
 
   @@map("instancias_dicom")
+  @@index([sedeId], map: "sede_instancias_dicom_idx")
 }
 
 /// BitÃ¡cora de cada intento de recepciÃ³n STOW-RS (Ã©xito o rechazo) â€” antes los
 /// rechazos (archivo corrupto/mal formado) no quedaban registrados en ningÃºn
 /// lado, solo se devolvÃ­an en la respuesta HTTP del momento y se perdÃ­an.
 model EventoDicom {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("evd_id")
   studyInstanceUid String?  @map("evd_study_instance_uid")
   sopInstanceUid   String?  @map("evd_sop_instance_uid")
@@ -1453,9 +1616,12 @@ model EventoDicom {
   creadoEn         DateTime @default(now()) @map("evd_creado_en")
 
   @@map("eventos_dicom")
+  @@index([sedeId], map: "sede_eventos_dicom_idx")
 }
 
 model ProgramacionImagen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("pim_id")
   solicitudId Int?     @map("pim_solicitud_id")
   paciente    String   @map("pim_paciente")
@@ -1467,9 +1633,12 @@ model ProgramacionImagen {
   estado      String   @default("programada") @map("pim_estado")
 
   @@map("programacion_imagen")
+  @@index([sedeId], map: "sede_programacion_imagen_idx")
 }
 
 model InformeImagen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("inf_id")
   solicitudId Int?     @map("inf_solicitud_id")
   paciente    String   @map("inf_paciente")
@@ -1482,9 +1651,12 @@ model InformeImagen {
   estado      String   @default("borrador") @map("inf_estado")
 
   @@map("informes_imagen")
+  @@index([sedeId], map: "sede_informes_imagen_idx")
 }
 
 model EventoTrazabilidad {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id      Int      @id @default(autoincrement()) @map("trz_id")
   fecha   DateTime @map("trz_fecha") @db.Date
   hora    String   @map("trz_hora")
@@ -1496,11 +1668,14 @@ model EventoTrazabilidad {
   ip      String   @map("trz_ip")
 
   @@map("eventos_trazabilidad")
+  @@index([sedeId], map: "sede_eventos_trazabilidad_idx")
 }
 
 // â”€â”€ Fase 4: reportes ASUSS, seguridad, adjuntos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model IndicadorAsuss {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int     @id @default(autoincrement()) @map("ind_id")
   nombre      String  @map("ind_nombre")
   valor       Float   @map("ind_valor")
@@ -1512,9 +1687,12 @@ model IndicadorAsuss {
   cumple      Boolean @map("ind_cumple")
 
   @@map("indicadores_asuss")
+  @@index([sedeId], map: "sede_indicadores_asuss_idx")
 }
 
 model EventoAuditoria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("aud_id")
   fecha       DateTime @map("aud_fecha") @db.Date
   hora        String   @map("aud_hora")
@@ -1525,9 +1703,12 @@ model EventoAuditoria {
   resultado   String   @map("aud_resultado")
 
   @@map("eventos_auditoria")
+  @@index([sedeId], map: "sede_eventos_auditoria_idx")
 }
 
 model ReporteAsuss {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("rpt_id")
   nombre           String   @map("rpt_nombre")
   descripcion      String   @map("rpt_descripcion")
@@ -1537,9 +1718,12 @@ model ReporteAsuss {
   ultimaGeneracion DateTime @map("rpt_ultima_generacion") @db.Date
 
   @@map("reportes_asuss")
+  @@index([sedeId], map: "sede_reportes_asuss_idx")
 }
 
 model ArchivoAdjunto {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("adj_id")
   entidadTipo String   @map("adj_entidad_tipo")
   entidadId   Int      @map("adj_entidad_id")
@@ -1551,11 +1735,14 @@ model ArchivoAdjunto {
   subidoEn    DateTime @default(now()) @map("adj_subido_en")
 
   @@map("archivos_adjuntos")
+  @@index([sedeId], map: "sede_archivos_adjuntos_idx")
 }
 
 // â”€â”€ Fase 6: gestiÃ³n de ambulancias â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model Ambulancia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                        Int       @id @default(autoincrement()) @map("amb_id")
   placa                     String    @unique @map("amb_placa")
   marca                     String    @map("amb_marca")
@@ -1583,12 +1770,15 @@ model Ambulancia {
   servicios       ServicioAmbulancia[]
 
   @@map("ambulancias")
+  @@index([sedeId], map: "sede_ambulancias_idx")
 }
 
 /// Registro real de cada salida de una ambulancia (emergencia atendida, traslado
 /// interhospitalario, etc.) â€” antes Ambulancias no dejaba ningÃºn rastro de a quÃ©
 /// paciente/emergencia atendiÃ³ cada unidad, solo existÃ­a como catÃ¡logo de flota.
 model ServicioAmbulancia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int       @id @default(autoincrement()) @map("sva_id")
   ambulanciaId  Int       @map("sva_ambulancia_id")
   personalId    Int?      @map("sva_personal_id")
@@ -1608,9 +1798,12 @@ model ServicioAmbulancia {
   personal   PersonalAmbulancia? @relation(fields: [personalId], references: [id])
 
   @@map("servicios_ambulancia")
+  @@index([sedeId], map: "sede_servicios_ambulancia_idx")
 }
 
 model PersonalAmbulancia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int     @id @default(autoincrement()) @map("pam_id")
   ci                String  @unique @map("pam_ci")
   nombre            String  @map("pam_nombre")
@@ -1627,9 +1820,12 @@ model PersonalAmbulancia {
   servicios       ServicioAmbulancia[]
 
   @@map("personal_ambulancia")
+  @@index([sedeId], map: "sede_personal_ambulancia_idx")
 }
 
 model AmbulanciaProgramacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int       @id @default(autoincrement()) @map("apg_id")
   ambulanciaId Int?      @map("apg_ambulancia_id")
   vehiculoId   Int?      @map("apg_vehiculo_id")
@@ -1646,6 +1842,7 @@ model AmbulanciaProgramacion {
   vehiculo   Vehiculo?   @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
 
   @@map("ambulancia_programacion")
+  @@index([sedeId], map: "sede_ambulancia_programacion_idx")
 }
 
 // â”€â”€ GestiÃ³n de vehÃ­culos: flota, conductores y operaciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1654,6 +1851,8 @@ model AmbulanciaProgramacion {
 // ambulancias. Los datos clÃ­nico-operativos especÃ­ficos siguen en Ambulancia.
 
 model Vehiculo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                     Int       @id @default(autoincrement()) @map("veh_id")
   placa                  String    @unique @map("veh_placa")
   marca                  String    @map("veh_marca")
@@ -1681,9 +1880,12 @@ model Vehiculo {
   mantenimientos  Mantenimiento[]
 
   @@map("vehiculos")
+  @@index([sedeId], map: "sede_vehiculos_idx")
 }
 
 model Conductor {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                       Int      @id @default(autoincrement()) @map("cnd_id")
   nombreCompleto           String   @map("cnd_nombre_completo")
   ci                       String   @unique @map("cnd_ci")
@@ -1699,12 +1901,15 @@ model Conductor {
   asignaciones AsignacionVehiculo[]
 
   @@map("conductores")
+  @@index([sedeId], map: "sede_conductores_idx")
 }
 
 /// Un vehÃ­culo en manos de un conductor. Regla: un vehÃ­culo y un conductor sÃ³lo
 /// pueden tener UNA asignaciÃ³n activa a la vez (se garantiza en el service con
 /// bloqueo de filas, no con un Ã­ndice, para que Prisma no detecte deriva).
 model AsignacionVehiculo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int       @id @default(autoincrement()) @map("asv_id")
   vehiculoId          Int       @map("asv_vehiculo_id")
   conductorId         Int       @map("asv_conductor_id")
@@ -1723,10 +1928,13 @@ model AsignacionVehiculo {
   @@index([vehiculoId, estado])
   @@index([conductorId, estado])
   @@map("asignaciones_vehiculo")
+  @@index([sedeId], map: "sede_asignaciones_vehiculo_idx")
 }
 
 /// Salida de un vehÃ­culo (por su asignaciÃ³n activa). Se cierra con una `EntradaVehiculo`.
 model SalidaVehiculo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("slv_id")
   asignacionId      Int      @map("slv_asignacion_id")
   fechaHoraSalida   DateTime @default(now()) @map("slv_fecha_hora_salida")
@@ -1747,9 +1955,12 @@ model SalidaVehiculo {
 
   @@index([asignacionId, estado])
   @@map("salidas_vehiculo")
+  @@index([sedeId], map: "sede_salidas_vehiculo_idx")
 }
 
 model EntradaVehiculo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int      @id @default(autoincrement()) @map("etv_id")
   salidaId           Int      @unique @map("etv_salida_id")
   fechaHoraEntrada   DateTime @default(now()) @map("etv_fecha_hora_entrada")
@@ -1761,6 +1972,7 @@ model EntradaVehiculo {
   salida SalidaVehiculo @relation(fields: [salidaId], references: [id], onDelete: Cascade)
 
   @@map("entradas_vehiculo")
+  @@index([sedeId], map: "sede_entradas_vehiculo_idx")
 }
 
 // â”€â”€ GestiÃ³n de vehÃ­culos: mantenimiento, talleres y repuestos â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1768,6 +1980,8 @@ model EntradaVehiculo {
 // Prefijos `tlv_`, `rpv_`, `mtv_`, `mrv_` ("v" de vehÃ­culo): `rpt_` ya lo usa otra tabla.
 
 model Taller {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("tlv_id")
   nombre         String   @map("tlv_nombre")
   tipo           String   @default("interno") @map("tlv_tipo") // interno | externo
@@ -1781,10 +1995,13 @@ model Taller {
   mantenimientos Mantenimiento[]
 
   @@map("talleres")
+  @@index([sedeId], map: "sede_talleres_idx")
 }
 
 /// CatÃ¡logo de repuestos de la flota. El stock se descuenta al registrarlos en un mantenimiento.
 model Repuesto {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("rpv_id")
   codigo        String   @unique @map("rpv_codigo")
   nombre        String   @map("rpv_nombre")
@@ -1801,11 +2018,14 @@ model Repuesto {
   usos MantenimientoRepuesto[]
 
   @@map("repuestos")
+  @@index([sedeId], map: "sede_repuestos_idx")
 }
 
 /// Ingreso de un vehÃ­culo a un taller. Mientras estÃ¡ `en_proceso` el vehÃ­culo queda
 /// `en_mantenimiento`; al cerrarlo vuelve a `disponible` o `fuera_de_servicio`.
 model Mantenimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int       @id @default(autoincrement()) @map("mtv_id")
   vehiculoId         Int       @map("mtv_vehiculo_id")
   tallerId           Int       @map("mtv_taller_id")
@@ -1827,11 +2047,14 @@ model Mantenimiento {
   @@index([vehiculoId, estado])
   @@index([estado, fechaIngreso])
   @@map("mantenimientos")
+  @@index([sedeId], map: "sede_mantenimientos_idx")
 }
 
 /// Un repuesto usado en un mantenimiento (una sola lÃ­nea por repuesto). Guarda el costo
 /// unitario del momento, para que cambiar el precio del catÃ¡logo no altere el histÃ³rico.
 model MantenimientoRepuesto {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   mantenimientoId      Int      @map("mrv_mantenimiento_id")
   repuestoId           Int      @map("mrv_repuesto_id")
   cantidad             Int      @map("mrv_cantidad")
@@ -1844,6 +2067,7 @@ model MantenimientoRepuesto {
 
   @@id([mantenimientoId, repuestoId])
   @@map("mantenimiento_repuestos")
+  @@index([sedeId], map: "sede_mantenimiento_repuestos_idx")
 }
 
 // â”€â”€ Interoperabilidad: HL7 v2 (outbox + transporte MLLP real) â”€â”€â”€â”€â”€â”€â”€
@@ -1852,6 +2076,8 @@ model MantenimientoRepuesto {
 // se intenta enviar por MLLP real (ver hl7/mllp-client.js) y su resultado
 // (enviado/fallido) queda registrado aquÃ­.
 model HL7Mensaje {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int       @id @default(autoincrement()) @map("hl7_id")
   tipo        String    @map("hl7_tipo") // ej. "ADT^A01"
   entidadTipo String    @map("hl7_entidad_tipo")
@@ -1864,6 +2090,7 @@ model HL7Mensaje {
   creadoEn    DateTime  @default(now()) @map("hl7_creado_en")
 
   @@map("hl7_mensajes")
+  @@index([sedeId], map: "sede_hl7_mensajes_idx")
 }
 
 /// ConfiguraciÃ³n Ãºnica del transporte MLLP saliente de HL7 (host/puerto del receptor).
@@ -1884,6 +2111,8 @@ model ConfiguracionInteroperabilidad {
 // â”€â”€ Trabajo Social â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model CasoSocial {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                       Int       @id @default(autoincrement()) @map("cst_id")
   personaId                Int       @map("cst_persona_id")
   establecimientoId        Int       @map("cst_establecimiento_id")
@@ -1902,9 +2131,12 @@ model CasoSocial {
   derivaciones    CasoSocialDerivacion[]
 
   @@map("casos_sociales")
+  @@index([sedeId], map: "sede_casos_sociales_idx")
 }
 
 model CasoSocialSeguimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("css_id")
   casoId           Int      @map("css_caso_id")
   fecha            DateTime @default(now()) @map("css_fecha") @db.Date
@@ -1914,9 +2146,12 @@ model CasoSocialSeguimiento {
   caso CasoSocial @relation(fields: [casoId], references: [id], onDelete: Cascade)
 
   @@map("caso_social_seguimientos")
+  @@index([sedeId], map: "sede_caso_social_seguimientos_idx")
 }
 
 model CasoSocialDerivacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("csd_id")
   casoId      Int      @map("csd_caso_id")
   institucion String   @map("csd_institucion")
@@ -1927,11 +2162,14 @@ model CasoSocialDerivacion {
   caso CasoSocial @relation(fields: [casoId], references: [id], onDelete: Cascade)
 
   @@map("caso_social_derivaciones")
+  @@index([sedeId], map: "sede_caso_social_derivaciones_idx")
 }
 
 // â”€â”€ HIE: consentimiento de acceso (formaliza el flujo QR de Historia ClÃ­nica) â”€â”€
 
 model ConsentimientoAcceso {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("cac_id")
   personaId   Int      @map("cac_persona_id")
   otorgadoPor String   @map("cac_otorgado_por") // mÃ©dico/usuario que solicita el acceso
@@ -1947,6 +2185,7 @@ model ConsentimientoAcceso {
   @@index([personaId, solicitanteId, estado])
 
   @@map("consentimientos_acceso")
+  @@index([sedeId], map: "sede_consentimientos_acceso_idx")
 }
 
 // â”€â”€ Consulta Externa: nota clÃ­nica (SOAP) + signos vitales de la atenciÃ³n â”€â”€
@@ -1957,6 +2196,8 @@ model ConsentimientoAcceso {
 // no se fuerza un Ãºnico registro por atenciÃ³n porque cada pantalla persiste en
 // el momento en que el usuario la completa.
 model NotaConsulta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                   Int                   @id @default(autoincrement()) @map("ntc_id")
   pacienteId           Int?                  @map("ntc_paciente_id")
   paciente             Persona?              @relation(fields: [pacienteId], references: [id])
@@ -1987,6 +2228,7 @@ model NotaConsulta {
   frecuenciaRespiratoria Float?  @map("ntc_frecuencia_respiratoria")
 
   @@map("notas_consulta")
+  @@index([sedeId], map: "sede_notas_consulta_idx")
 }
 
 // â”€â”€ VacunaciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2005,6 +2247,8 @@ model Vacuna {
 }
 
 model AplicacionVacuna {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("apv_id")
   personaId         Int?     @map("apv_persona_id")
   persona           Persona? @relation(fields: [personaId], references: [id])
@@ -2023,11 +2267,14 @@ model AplicacionVacuna {
   vacuna Vacuna @relation(fields: [vacunaId], references: [id])
 
   @@map("aplicaciones_vacuna")
+  @@index([sedeId], map: "sede_aplicaciones_vacuna_idx")
 }
 
 // â”€â”€ OdontologÃ­a â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model ConsultaOdontologica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                       Int           @id @default(autoincrement()) @map("cod_id")
   personaId                Int?          @map("cod_persona_id")
   persona                  Persona?      @relation(fields: [personaId], references: [id])
@@ -2050,11 +2297,14 @@ model ConsultaOdontologica {
   odontologo Medico? @relation(fields: [odontologoId], references: [id])
 
   @@map("consultas_odontologicas")
+  @@index([sedeId], map: "sede_consultas_odontologicas_idx")
 }
 
 // â”€â”€ Banco de Sangre â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 model DonanteSangre {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int       @id @default(autoincrement()) @map("dsg_id")
   ci                  String    @unique @map("dsg_ci")
   nombre              String    @map("dsg_nombre")
@@ -2066,9 +2316,12 @@ model DonanteSangre {
   unidades UnidadSangre[]
 
   @@map("donantes_sangre")
+  @@index([sedeId], map: "sede_donantes_sangre_idx")
 }
 
 model UnidadSangre {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("uds_id")
   codigo           String   @unique @map("uds_codigo")
   tipoSangre       String   @map("uds_tipo_sangre")
@@ -2082,9 +2335,12 @@ model UnidadSangre {
   solicitudes SolicitudTransfusion[]
 
   @@map("unidades_sangre")
+  @@index([sedeId], map: "sede_unidades_sangre_idx")
 }
 
 model SolicitudTransfusion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int      @id @default(autoincrement()) @map("sot_id")
   personaId           Int?     @map("sot_persona_id")
   persona             Persona? @relation(fields: [personaId], references: [id])
@@ -2103,6 +2359,7 @@ model SolicitudTransfusion {
   unidadAsignada UnidadSangre? @relation(fields: [unidadAsignadaId], references: [id])
 
   @@map("solicitudes_transfusion")
+  @@index([sedeId], map: "sede_solicitudes_transfusion_idx")
 }
 
 // â”€â”€ Vigilancia EpidemiolÃ³gica â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2120,6 +2377,8 @@ model EnfermedadNotificable {
 }
 
 model NotificacionEpidemiologica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("noe_id")
   personaId         Int?     @map("noe_persona_id")
   persona           Persona? @relation(fields: [personaId], references: [id])
@@ -2139,6 +2398,7 @@ model NotificacionEpidemiologica {
   medico     Medico?               @relation(fields: [medicoId], references: [id])
 
   @@map("notificaciones_epidemiologicas")
+  @@index([sedeId], map: "sede_notificaciones_epidemiologicas_idx")
 }
 
 // â”€â”€ Consentimiento informado de procedimientos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2147,6 +2407,8 @@ model NotificacionEpidemiologica {
 // re-verificaciÃ³n de CI que ConsentimientoAcceso, en vez de una firma digital
 // real (fuera de alcance: no hay infraestructura de firma electrÃ³nica).
 model ConsentimientoProcedimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                       Int       @id @default(autoincrement()) @map("cop_id")
   personaId                Int?      @map("cop_persona_id")
   persona                  Persona?  @relation(fields: [personaId], references: [id])
@@ -2165,6 +2427,7 @@ model ConsentimientoProcedimiento {
   medico Medico? @relation(fields: [medicoId], references: [id])
 
   @@map("consentimientos_procedimiento")
+  @@index([sedeId], map: "sede_consentimientos_procedimiento_idx")
 }
 
 // â”€â”€ Fichas clÃ­nicas por especialidad â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2174,6 +2437,8 @@ model ConsentimientoProcedimiento {
 // Misma forma que ConsultaOdontologica, que fue el primer caso.
 
 model FichaGinecologica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("fgi_id")
   personaId      Int?     @map("fgi_persona_id")
   reservaId      Int?     @map("fgi_reserva_id")
@@ -2217,9 +2482,12 @@ model FichaGinecologica {
 
   @@index([personaId, fecha])
   @@map("fichas_ginecologicas")
+  @@index([sedeId], map: "sede_fichas_ginecologicas_idx")
 }
 
 model FichaObstetrica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("fob_id")
   personaId      Int?     @map("fob_persona_id")
   reservaId      Int?     @map("fob_reserva_id")
@@ -2268,9 +2536,12 @@ model FichaObstetrica {
 
   @@index([personaId, fecha])
   @@map("fichas_obstetricas")
+  @@index([sedeId], map: "sede_fichas_obstetricas_idx")
 }
 
 model FichaPediatrica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("fpe_id")
   personaId      Int?     @map("fpe_persona_id")
   reservaId      Int?     @map("fpe_reserva_id")
@@ -2305,9 +2576,12 @@ model FichaPediatrica {
 
   @@index([personaId, fecha])
   @@map("fichas_pediatricas")
+  @@index([sedeId], map: "sede_fichas_pediatricas_idx")
 }
 
 model FichaOftalmologica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("fof_id")
   personaId      Int?     @map("fof_persona_id")
   reservaId      Int?     @map("fof_reserva_id")
@@ -2354,6 +2628,7 @@ model FichaOftalmologica {
 
   @@index([personaId, fecha])
   @@map("fichas_oftalmologicas")
+  @@index([sedeId], map: "sede_fichas_oftalmologicas_idx")
 }
 
 model Proveedor {
@@ -2370,6 +2645,8 @@ model Proveedor {
 }
 
 model LoteAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int       @id @default(autoincrement()) @map("lta_id")
   almacenId        Int       @map("lta_almacen_id")
   medicamentoId    Int       @map("lta_medicamento_id")
@@ -2394,9 +2671,12 @@ model LoteAlmacen {
   @@unique([almacenId, medicamentoId, lote], map: "lotes_almacen_alm_med_lote_key")
   @@index([almacenId, medicamentoId, fechaVencimiento], map: "lotes_almacen_alm_med_venc_idx")
   @@map("lotes_almacen")
+  @@index([sedeId], map: "sede_lotes_almacen_idx")
 }
 
 model MovimientoAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("mva_id")
   fecha         DateTime @default(now()) @map("mva_fecha")
   almacenId     Int      @map("mva_almacen_id")
@@ -2416,9 +2696,12 @@ model MovimientoAlmacen {
   @@index([medicamentoId, fecha])
   @@index([almacenId, fecha])
   @@map("movimientos_almacen")
+  @@index([sedeId], map: "sede_movimientos_almacen_idx")
 }
 
 model TransferenciaCabecera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int       @id @default(autoincrement()) @map("trc_id")
   codigo           String    @unique @map("trc_codigo")
   fecha            DateTime  @default(now()) @map("trc_fecha")
@@ -2441,9 +2724,12 @@ model TransferenciaCabecera {
 
   @@index([estado, almacenDestinoId])
   @@map("transferencias_cabecera")
+  @@index([sedeId], map: "sede_transferencias_cabecera_idx")
 }
 
 model TransferenciaDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int     @id @default(autoincrement()) @map("trt_id")
   cabeceraId       Int     @map("trt_cabecera_id")
   medicamentoId    Int     @map("trt_medicamento_id")
@@ -2457,9 +2743,12 @@ model TransferenciaDetalle {
   medicamento Medicamento           @relation(fields: [medicamentoId], references: [id])
 
   @@map("transferencias_detalle")
+  @@index([sedeId], map: "sede_transferencias_detalle_idx")
 }
 
 model BajaCabecera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("baj_id")
   codigo        String   @unique @map("baj_codigo")
   fecha         DateTime @default(now()) @map("baj_fecha")
@@ -2473,9 +2762,12 @@ model BajaCabecera {
 
   @@index([almacenId, fecha])
   @@map("bajas_cabecera")
+  @@index([sedeId], map: "sede_bajas_cabecera_idx")
 }
 
 model BajaDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int     @id @default(autoincrement()) @map("bjd_id")
   cabeceraId    Int     @map("bjd_cabecera_id")
   medicamentoId Int     @map("bjd_medicamento_id")
@@ -2488,9 +2780,12 @@ model BajaDetalle {
   lote        LoteAlmacen  @relation(fields: [loteId], references: [id])
 
   @@map("bajas_detalle")
+  @@index([sedeId], map: "sede_bajas_detalle_idx")
 }
 
 model StockMinimoAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int  @id @default(autoincrement()) @map("smn_id")
   almacenId     Int  @map("smn_almacen_id")
   medicamentoId Int  @map("smn_medicamento_id")
@@ -2502,6 +2797,7 @@ model StockMinimoAlmacen {
 
   @@unique([almacenId, medicamentoId], map: "stock_minimo_alm_med_key")
   @@map("stock_minimo_almacen")
+  @@index([sedeId], map: "sede_stock_minimo_almacen_idx")
 }
 
 model FarmadocDepartamento {
@@ -2517,6 +2813,8 @@ model FarmadocDepartamento {
 }
 
 model FarmadocSucursal {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("fds_id")
   nombre         String   @map("fds_nombre")
   direccion      String?  @map("fds_direccion")
@@ -2530,6 +2828,7 @@ model FarmadocSucursal {
 
   @@unique([nombre, departamentoId])
   @@map("farmadoc_sucursales")
+  @@index([sedeId], map: "sede_farmadoc_sucursales_idx")
 }
 
 model FarmadocCategoria {
@@ -2558,6 +2857,8 @@ model FarmadocInsumo {
 }
 
 model FarmadocMovimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int       @id @default(autoincrement()) @map("fdm_id")
   sucursalId        Int       @map("fdm_sucursal_id")
   creadoPorId       Int       @map("fdm_creado_por_id")
@@ -2579,9 +2880,12 @@ model FarmadocMovimiento {
   @@index([anio, mes])
   @@index([estado])
   @@map("farmadoc_movimientos")
+  @@index([sedeId], map: "sede_farmadoc_movimientos_idx")
 }
 
 model FarmadocMovimientoLinea {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int     @id @default(autoincrement()) @map("fdl_id")
   movimientoId  Int     @map("fdl_movimiento_id")
   insumoId      Int     @map("fdl_insumo_id")
@@ -2595,6 +2899,7 @@ model FarmadocMovimientoLinea {
 
   @@unique([movimientoId, insumoId], map: "farmadoc_lineas_mov_insumo_key")
   @@map("farmadoc_movimiento_lineas")
+  @@index([sedeId], map: "sede_farmadoc_movimiento_lineas_idx")
 }
 
 model FarmadocPermiso {
@@ -2626,6 +2931,8 @@ model FarmadocPerfil {
 }
 
 model FarmadocNotificacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("fdn_id")
   usuarioId   Int      @map("fdn_usuario_id")
   tipo        String?  @map("fdn_tipo")
@@ -2638,9 +2945,10 @@ model FarmadocNotificacion {
 
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
-  @@unique([usuarioId, tipo, periodoMes, periodoAnio], map: "farmadoc_notif_dedupe_key")
+  @@unique([usuarioId, tipo, periodoMes, periodoAnio, sedeId], map: "farmadoc_notif_sede_dedupe_key")
   @@index([usuarioId, leida])
   @@map("farmadoc_notificaciones")
+  @@index([sedeId], map: "sede_farmadoc_notificaciones_idx")
 }
 
 model CafCategoria {
@@ -2656,6 +2964,8 @@ model CafCategoria {
 }
 
 model CafArticulo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("art_id")
   categoriaId   Int      @map("art_categoria_id")
   usuarioId     Int      @map("art_usuario_id")
@@ -2676,9 +2986,12 @@ model CafArticulo {
 
   @@index([categoriaId], map: "caf_articulos_categoria_idx")
   @@map("caf_articulos")
+  @@index([sedeId], map: "sede_caf_articulos_idx")
 }
 
 model CafCliente {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int      @id @default(autoincrement()) @map("cli_id")
   usuarioId    Int      @map("cli_usuario_id")
   nombre       String   @map("cli_nombre")
@@ -2691,9 +3004,12 @@ model CafCliente {
   ventas CafVenta[]
 
   @@map("caf_clientes")
+  @@index([sedeId], map: "sede_caf_clientes_idx")
 }
 
 model CafCaja {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int       @id @default(autoincrement()) @map("cja_id")
   usuarioId          Int       @map("cja_usuario_id")
   montoApertura      Decimal   @default(0) @map("cja_monto_apertura") @db.Decimal(10, 2)
@@ -2711,9 +3027,12 @@ model CafCaja {
   // (caf_cajas_un_turno_abierto_uq) creado en la migraciÃ³n SQL; Prisma no lo expresa.
   @@index([usuarioId, estado], map: "caf_cajas_usuario_estado_idx")
   @@map("caf_cajas")
+  @@index([sedeId], map: "sede_caf_cajas_idx")
 }
 
 model CafPromocion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                     Int      @id @default(autoincrement()) @map("prm_id")
   usuarioId              Int      @map("prm_usuario_id")
   nombre                 String   @map("prm_nombre")
@@ -2730,9 +3049,12 @@ model CafPromocion {
   ventas   CafVenta[]
 
   @@map("caf_promociones")
+  @@index([sedeId], map: "sede_caf_promociones_idx")
 }
 
 model CafVenta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("vnt_id")
   clienteId   Int?     @map("vnt_cliente_id")
   usuarioId   Int      @map("vnt_usuario_id")
@@ -2755,9 +3077,12 @@ model CafVenta {
   @@index([estado, fecha], map: "caf_ventas_estado_fecha_idx")
   @@index([cajaId], map: "caf_ventas_caja_idx")
   @@map("caf_ventas")
+  @@index([sedeId], map: "sede_caf_ventas_idx")
 }
 
 model CafDetalleVenta {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int     @id @default(autoincrement()) @map("dtv_id")
   ventaId        Int     @map("dtv_venta_id")
   articuloId     Int     @map("dtv_articulo_id")
@@ -2770,9 +3095,12 @@ model CafDetalleVenta {
 
   @@index([ventaId], map: "caf_detalle_ventas_venta_idx")
   @@map("caf_detalle_ventas")
+  @@index([sedeId], map: "sede_caf_detalle_ventas_idx")
 }
 
 model CafMovimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int      @id @default(autoincrement()) @map("mvi_id")
   articuloId Int      @map("mvi_articulo_id")
   usuarioId  Int      @map("mvi_usuario_id")
@@ -2785,9 +3113,12 @@ model CafMovimiento {
 
   @@index([articuloId, fecha], map: "caf_movimientos_articulo_fecha_idx")
   @@map("caf_movimientos_inventario")
+  @@index([sedeId], map: "sede_caf_movimientos_inventario_idx")
 }
 
 model CafNotificacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int      @id @default(autoincrement()) @map("ntc_id")
   /// CÃ³digo de rol de INTEGRA que la recibe: admin | cajero_cafeteria | cocina_cafeteria.
   rolDestino String   @map("ntc_rol_destino")
@@ -2798,6 +3129,7 @@ model CafNotificacion {
 
   @@index([rolDestino, leida], map: "caf_notificaciones_rol_leida_idx")
   @@map("caf_notificaciones")
+  @@index([sedeId], map: "sede_caf_notificaciones_idx")
 }
 
 model ActivoCategoria {
@@ -2810,6 +3142,8 @@ model ActivoCategoria {
 }
 
 model ActivoZona {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id     Int    @id @default(autoincrement()) @map("azn_id")
   nombre String @unique @map("azn_nombre")
 
@@ -2817,9 +3151,12 @@ model ActivoZona {
   usuarios UsuarioZona[]
 
   @@map("activos_zonas")
+  @@index([sedeId], map: "sede_activos_zonas_idx")
 }
 
 model ActivoArea {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int     @id @default(autoincrement()) @map("aar_id")
   nombre        String  @unique @map("aar_nombre")
   ubicacion     String? @map("aar_ubicacion")
@@ -2828,11 +3165,14 @@ model ActivoArea {
   custodios ActivoCustodio[]
 
   @@map("activos_areas")
+  @@index([sedeId], map: "sede_activos_areas_idx")
 }
 
 /// Quien tiene a su cargo los bienes (el `empleados` de SIACFI). No es un
 /// mÃ©dico ni un usuario: puede ser cualquier funcionario del Ã¡rea.
 model ActivoCustodio {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int       @id @default(autoincrement()) @map("cus_id")
   areaId          Int?      @map("cus_area_id")
   nombre          String    @map("cus_nombre")
@@ -2853,9 +3193,12 @@ model ActivoCustodio {
 
   @@index([areaId])
   @@map("activos_custodios")
+  @@index([sedeId], map: "sede_activos_custodios_idx")
 }
 
 model ActivoFijo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int       @id @default(autoincrement()) @map("act_id")
   codigo             String    @unique @map("act_codigo")
   nombre             String    @map("act_nombre")
@@ -2885,11 +3228,14 @@ model ActivoFijo {
   @@index([categoriaId])
   @@index([zonaId])
   @@map("activos_fijos")
+  @@index([sedeId], map: "sede_activos_fijos_idx")
 }
 
 /// Cada custodia de un activo. La vigente es la que no tiene `fechaDevolucion`;
 /// el servicio garantiza que haya como mÃ¡ximo una por activo.
 model ActivoAsignacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int       @id @default(autoincrement()) @map("asg_id")
   activoId         Int       @map("asg_activo_id")
   custodioId       Int       @map("asg_custodio_id")
@@ -2908,11 +3254,14 @@ model ActivoAsignacion {
   @@index([activoId, fechaDevolucion])
   @@index([custodioId])
   @@map("activos_asignaciones")
+  @@index([sedeId], map: "sede_activos_asignaciones_idx")
 }
 
 /// Salida temporal de un activo (reparaciÃ³n, calibraciÃ³n, prÃ©stamoâ€¦). Mientras
 /// estÃ¡ abierta el activo queda EN_SALIDA; al retornar vuelve a `estadoAnterior`.
 model ActivoSalida {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                   Int       @id @default(autoincrement()) @map("sld_id")
   activoId             Int       @map("sld_activo_id")
   motivo               String    @map("sld_motivo")
@@ -2931,12 +3280,15 @@ model ActivoSalida {
   @@index([activoId])
   @@index([fechaRetornoReal])
   @@map("activos_salidas")
+  @@index([sedeId], map: "sede_activos_salidas_idx")
 }
 
 // â”€â”€ EnfermerÃ­a (Moscow integrado sobre los catÃ¡logos de INTEGRA) â”€â”€â”€â”€â”€
 // Paciente, usuario y prescripciÃ³n reutilizan las entidades existentes: no se
 // duplican los padrones, usuarios, signos vitales ni el catÃ¡logo farmacÃ©utico.
 model NotaEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("nen_id")
   personaId     Int      @map("nen_persona_id")
   usuarioId     Int?     @map("nen_usuario_id")
@@ -2950,9 +3302,12 @@ model NotaEnfermeria {
 
   @@index([personaId, creadoEn])
   @@map("enfermeria_notas")
+  @@index([sedeId], map: "sede_enfermeria_notas_idx")
 }
 
 model PlanCuidados {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("plc_id")
   personaId         Int      @map("plc_persona_id")
   diagnostico       String   @map("plc_diagnostico")
@@ -2967,9 +3322,12 @@ model PlanCuidados {
 
   @@index([personaId, estado])
   @@map("enfermeria_planes_cuidado")
+  @@index([sedeId], map: "sede_enfermeria_planes_cuidado_idx")
 }
 
 model BalanceHidrico {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int      @id @default(autoincrement()) @map("bhi_id")
   personaId    Int      @map("bhi_persona_id")
   usuarioId    Int?     @map("bhi_usuario_id")
@@ -2983,9 +3341,12 @@ model BalanceHidrico {
 
   @@index([personaId, registradoEn])
   @@map("enfermeria_balance_hidrico")
+  @@index([sedeId], map: "sede_enfermeria_balance_hidrico_idx")
 }
 
 model ValoracionEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("ven_id")
   personaId   Int      @map("ven_persona_id")
   usuarioId   Int?     @map("ven_usuario_id")
@@ -3000,9 +3361,12 @@ model ValoracionEnfermeria {
 
   @@index([personaId, creadoEn])
   @@map("enfermeria_valoraciones")
+  @@index([sedeId], map: "sede_enfermeria_valoraciones_idx")
 }
 
 model AdministracionMedicamento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int              @id @default(autoincrement()) @map("adm_id")
   personaId          Int              @map("adm_persona_id")
   itemPrescripcionId Int              @map("adm_item_prescripcion_id")
@@ -3021,9 +3385,12 @@ model AdministracionMedicamento {
   @@index([personaId, programadaPara])
   @@index([itemPrescripcionId, estado])
   @@map("enfermeria_administraciones")
+  @@index([sedeId], map: "sede_enfermeria_administraciones_idx")
 }
 
 model AsignacionTurnoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("ate_id")
   usuarioId   Int      @map("ate_usuario_id")
   fecha       DateTime @map("ate_fecha") @db.Date
@@ -3036,9 +3403,12 @@ model AsignacionTurnoEnfermeria {
   @@unique([usuarioId, fecha, turno])
   @@index([fecha, turno])
   @@map("enfermeria_asignaciones_turno")
+  @@index([sedeId], map: "sede_enfermeria_asignaciones_turno_idx")
 }
 
 model ProduccionEnfermeriaDiaria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("ped_id")
   fecha       DateTime @db.Date @map("ped_fecha")
   servicio    String   @map("ped_servicio")
@@ -3053,9 +3423,12 @@ model ProduccionEnfermeriaDiaria {
   @@unique([fecha, servicio, tipoAtencion])
   @@index([fecha, servicio])
   @@map("enfermeria_produccion_diaria")
+  @@index([sedeId], map: "sede_enfermeria_produccion_diaria_idx")
 }
 
 model PedidoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("pen_id")
   departamento   String   @map("pen_departamento")
   fecha          DateTime @db.Date @map("pen_fecha")
@@ -3071,9 +3444,12 @@ model PedidoEnfermeria {
 
   @@index([fecha, departamento])
   @@map("enfermeria_pedidos")
+  @@index([sedeId], map: "sede_enfermeria_pedidos_idx")
 }
 
 model DetallePedidoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int     @id @default(autoincrement()) @map("dpe_id")
   pedidoId          Int     @map("dpe_pedido_id")
   cantidadPedido    Float   @map("dpe_cantidad_pedido")
@@ -3087,9 +3463,12 @@ model DetallePedidoEnfermeria {
 
   @@index([pedidoId])
   @@map("enfermeria_pedidos_detalle")
+  @@index([sedeId], map: "sede_enfermeria_pedidos_detalle_idx")
 }
 
 model InventarioFisicoCabecera {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int       @id @default(autoincrement()) @map("ifc_id")
   codigo        String    @unique @map("ifc_codigo")
   fecha         DateTime  @default(now()) @map("ifc_fecha")
@@ -3110,9 +3489,12 @@ model InventarioFisicoCabecera {
   @@unique([almacenId, periodoMes], map: "inv_fisico_almacen_periodo_key")
   @@index([periodoMes, estado], map: "inv_fisico_periodo_estado_idx")
   @@map("inventarios_fisicos_cabecera")
+  @@index([sedeId], map: "sede_inventarios_fisicos_cabecera_idx")
 }
 
 model InventarioFisicoDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int     @id @default(autoincrement()) @map("ifd_id")
   cabeceraId       Int     @map("ifd_cabecera_id")
   loteId           Int     @map("ifd_lote_id")
@@ -3128,9 +3510,12 @@ model InventarioFisicoDetalle {
 
   @@unique([cabeceraId, loteId], map: "inv_fisico_det_cab_lote_key")
   @@map("inventarios_fisicos_detalle")
+  @@index([sedeId], map: "sede_inventarios_fisicos_detalle_idx")
 }
 
 model BitacoraAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id        Int      @id @default(autoincrement()) @map("bta_id")
   fecha     DateTime @default(now()) @map("bta_fecha")
   usuarioId Int?     @map("bta_usuario_id")
@@ -3153,6 +3538,7 @@ model BitacoraAlmacen {
   @@index([usuario], map: "bitacora_almacen_usuario_idx")
   @@index([almacenId, fecha], map: "bitacora_almacen_alm_fecha_idx")
   @@map("bitacora_almacen")
+  @@index([sedeId], map: "sede_bitacora_almacen_idx")
 }
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -3171,6 +3557,8 @@ model BitacoraAlmacen {
 // AlmacÃ©n fÃ­sico (p. ej. REGIONAL LA PAZ). Cada lote pertenece a UN almacÃ©n: el stock, las salidas,
 // el kardex y el cierre mensual se calculan por almacÃ©n.
 model IinAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id     Int     @id @default(autoincrement()) @map("alm_id")
   nombre String  @unique @map("alm_nombre")
   activo Boolean @default(true) @map("alm_activo")
@@ -3185,6 +3573,7 @@ model IinAlmacen {
   reembolsos IinReembolso[]
 
   @@map("iin_almacenes")
+  @@index([sedeId], map: "sede_iin_almacenes_idx")
 }
 
 model IinPartida {
@@ -3253,6 +3642,8 @@ model IinUnidad {
 }
 
 model IinIngreso {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("ing_id")
   proveedorId       Int      @map("ing_proveedor_id")
   usuarioId         Int?     @map("ing_usuario_id")
@@ -3275,9 +3666,12 @@ model IinIngreso {
 
   @@index([fechaIngreso], map: "iin_ingresos_fecha_idx")
   @@map("iin_ingresos")
+  @@index([sedeId], map: "sede_iin_ingresos_idx")
 }
 
 model IinLote {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int       @id @default(autoincrement()) @map("lot_id")
   productoId     Int       @map("lot_producto_id")
   ingresoId      Int?      @map("lot_ingreso_id")
@@ -3306,9 +3700,12 @@ model IinLote {
   @@index([productoId, cantidadActual], map: "iin_lotes_producto_stock_idx")
   @@index([almacenId, productoId], map: "iin_lotes_almacen_idx")
   @@map("iin_lotes")
+  @@index([sedeId], map: "sede_iin_lotes_idx")
 }
 
 model IinSalida {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("sal_id")
   numeroSalida  Int?     @unique @map("sal_numero")
   fechaSalida   DateTime @map("sal_fecha") @db.Date
@@ -3332,9 +3729,12 @@ model IinSalida {
 
   @@index([fechaSalida], map: "iin_salidas_fecha_idx")
   @@map("iin_salidas")
+  @@index([sedeId], map: "sede_iin_salidas_idx")
 }
 
 model IinSalidaDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id       Int @id @default(autoincrement()) @map("sdt_id")
   salidaId Int @map("sdt_salida_id")
   loteId   Int @map("sdt_lote_id")
@@ -3345,9 +3745,12 @@ model IinSalidaDetalle {
 
   @@index([loteId], map: "iin_salida_detalles_lote_idx")
   @@map("iin_salida_detalles")
+  @@index([sedeId], map: "sede_iin_salida_detalles_idx")
 }
 
 model IinCierre {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                           Int       @id @default(autoincrement()) @map("cie_id")
   almacen                      String    @default("REGIONAL LA PAZ") @map("cie_almacen")
   periodo                      DateTime  @map("cie_periodo") @db.Date // primer dÃ­a del mes cerrado
@@ -3370,9 +3773,12 @@ model IinCierre {
 
   @@unique([almacen, periodo], map: "iin_cierres_almacen_periodo_key")
   @@map("iin_cierres")
+  @@index([sedeId], map: "sede_iin_cierres_idx")
 }
 
 model IinCierreDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                    Int     @id @default(autoincrement()) @map("cid_id")
   cierreId              Int     @map("cid_cierre_id")
   productoId            Int?    @map("cid_producto_id")
@@ -3403,11 +3809,14 @@ model IinCierreDetalle {
 
   @@index([cierreId], map: "iin_cierre_detalles_cierre_idx")
   @@map("iin_cierre_detalles")
+  @@index([sedeId], map: "sede_iin_cierre_detalles_idx")
 }
 
 // Bajas y ajustes que DISMINUYEN stock (vencimiento, merma, daÃ±o, diferencia de conteo). Un sobrante se
 // registra como ingreso (tipo Â«otroÂ»), para que siempre quede un documento de respaldo.
 model IinAjuste {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id        Int      @id @default(autoincrement()) @map("aju_id")
   loteId    Int      @map("aju_lote_id")
   tipo      String   @map("aju_tipo") // VENCIMIENTO | MERMA | DANO | CONTEO
@@ -3422,10 +3831,13 @@ model IinAjuste {
   @@index([fecha], map: "iin_ajustes_fecha_idx")
   @@index([loteId], map: "iin_ajustes_lote_idx")
   @@map("iin_ajustes")
+  @@index([sedeId], map: "sede_iin_ajustes_idx")
 }
 
 // Stock mÃ­nimo por producto y almacÃ©n. Si no hay fila, rige el mÃ­nimo general del producto (prd_stock_minimo).
 model IinStockMinimo {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int @id @default(autoincrement()) @map("smi_id")
   productoId Int @map("smi_producto_id")
   almacenId  Int @map("smi_almacen_id")
@@ -3436,11 +3848,14 @@ model IinStockMinimo {
 
   @@unique([productoId, almacenId], map: "iin_stock_minimos_producto_almacen_key")
   @@map("iin_stock_minimos")
+  @@index([sedeId], map: "sede_iin_stock_minimos_idx")
 }
 
 // Almacenes que puede ver y operar cada usuario. Sin ninguna fila = todos (transiciÃ³n); ver IIN_ALMACEN_ESTRICTO.
 // El admin siempre ve todos. usuarioId referencia usuarios.srs_id (sin FK, igual que el resto del mÃ³dulo).
 model IinUsuarioAlmacen {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id        Int @id @default(autoincrement()) @map("ual_id")
   usuarioId Int @map("ual_usuario_id")
   almacenId Int @map("ual_almacen_id")
@@ -3450,11 +3865,14 @@ model IinUsuarioAlmacen {
   @@unique([usuarioId, almacenId], map: "iin_usuario_almacenes_usuario_almacen_key")
   @@index([usuarioId], map: "iin_usuario_almacenes_usuario_idx")
   @@map("iin_usuario_almacenes")
+  @@index([sedeId], map: "sede_iin_usuario_almacenes_idx")
 }
 
 // Movimiento Ãºnico Â«sale de A â†’ entra a BÂ»: descuenta los lotes de origen y crea los de destino con el mismo
 // lote, vencimiento y precio. En el cierre cuenta como egreso en A y como ingreso Â«TransferenciaÂ» en B.
 model IinTransferencia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int       @id @default(autoincrement()) @map("trf_id")
   numero          Int?      @unique @map("trf_numero")
   fecha           DateTime  @map("trf_fecha") @db.Date
@@ -3475,9 +3893,12 @@ model IinTransferencia {
 
   @@index([fecha], map: "iin_transferencias_fecha_idx")
   @@map("iin_transferencias")
+  @@index([sedeId], map: "sede_iin_transferencias_idx")
 }
 
 model IinTransferenciaDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int  @id @default(autoincrement()) @map("tdt_id")
   transferenciaId Int @map("tdt_transferencia_id")
   loteOrigenId  Int  @map("tdt_lote_origen_id")
@@ -3491,10 +3912,13 @@ model IinTransferenciaDetalle {
   @@index([transferenciaId], map: "iin_transferencia_detalles_trf_idx")
   @@index([loteOrigenId], map: "iin_transferencia_detalles_origen_idx")
   @@map("iin_transferencia_detalles")
+  @@index([sedeId], map: "sede_iin_transferencia_detalles_idx")
 }
 
 // Compras externas de medicamentos realizadas por pacientes. No altera stock fÃ­sico.
 model IinReembolso {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("rmb_id")
   numero      String   @unique @map("rmb_numero")
   almacenId   Int      @map("rmb_almacen_id")
@@ -3509,9 +3933,12 @@ model IinReembolso {
 
   @@index([almacenId, fecha], map: "iin_reembolsos_almacen_fecha_idx")
   @@map("iin_reembolsos")
+  @@index([sedeId], map: "sede_iin_reembolsos_idx")
 }
 
 model IinReembolsoDetalle {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id             Int      @id @default(autoincrement()) @map("rbd_id")
   reembolsoId    Int      @map("rbd_reembolso_id")
   productoId     Int      @map("rbd_producto_id")
@@ -3526,9 +3953,12 @@ model IinReembolsoDetalle {
   @@index([reembolsoId], map: "iin_reembolso_detalles_reembolso_idx")
   @@index([productoId], map: "iin_reembolso_detalles_producto_idx")
   @@map("iin_reembolso_detalles")
+  @@index([sedeId], map: "sede_iin_reembolso_detalles_idx")
 }
 
 model AlergiaPaciente {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("alg_id")
   personaId     Int      @map("alg_persona_id")
   tipo          String   @map("alg_tipo") // medicamento | alimento | ambiental | otro
@@ -3545,9 +3975,12 @@ model AlergiaPaciente {
 
   @@index([personaId, estado])
   @@map("alergias_paciente")
+  @@index([sedeId], map: "sede_alergias_paciente_idx")
 }
 
 model AntecedentePaciente {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("ant_id")
   personaId     Int      @map("ant_persona_id")
   categoria     String   @map("ant_categoria") // personal | familiar | quirurgico | cronico | habito | medicacion_habitual
@@ -3565,11 +3998,14 @@ model AntecedentePaciente {
 
   @@index([personaId, categoria])
   @@map("antecedentes_paciente")
+  @@index([sedeId], map: "sede_antecedentes_paciente_idx")
 }
 
 // Gestión de personal institucional. Se mantiene separado de médicos,
 // enfermeras y personal de ambulancias, que tienen funciones clínicas propias.
 model PersonalEmpleado {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("pem_id")
   codigo          String   @unique @map("pem_codigo")
   nombres         String   @map("pem_nombres")
@@ -3616,9 +4052,12 @@ model PersonalEmpleado {
   @@index([servicio, estado])
   @@index([regionalId])
   @@map("rrhh_empleados")
+  @@index([sedeId], map: "sede_rrhh_empleados_idx")
 }
 
 model ContratoPersonal {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int      @id @default(autoincrement()) @map("cpe_id")
   empleadoId   Int      @map("cpe_empleado_id")
   tipo         String   @map("cpe_tipo")
@@ -3634,9 +4073,12 @@ model ContratoPersonal {
 
   @@index([empleadoId, fechaFin])
   @@map("rrhh_contratos")
+  @@index([sedeId], map: "sede_rrhh_contratos_idx")
 }
 
 model AsistenciaPersonal {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("asp_id")
   empleadoId    Int      @map("asp_empleado_id")
   fecha         DateTime @map("asp_fecha") @db.Date
@@ -3649,9 +4091,12 @@ model AsistenciaPersonal {
   @@unique([empleadoId, fecha])
   @@index([fecha])
   @@map("rrhh_asistencias")
+  @@index([sedeId], map: "sede_rrhh_asistencias_idx")
 }
 
 model SaldoVacacionPersonal {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("svp_id")
   empleadoId    Int      @map("svp_empleado_id")
   anio          Int      @map("svp_anio")
@@ -3661,9 +4106,12 @@ model SaldoVacacionPersonal {
 
   @@unique([empleadoId, anio])
   @@map("rrhh_saldos_vacacion")
+  @@index([sedeId], map: "sede_rrhh_saldos_vacacion_idx")
 }
 
 model SolicitudVacacionPersonal {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("svp_id")
   empleadoId      Int      @map("svp_empleado_id")
   fechaInicio     DateTime @map("svp_fecha_inicio") @db.Date
@@ -3676,6 +4124,7 @@ model SolicitudVacacionPersonal {
 
   @@index([empleadoId, estado])
   @@map("rrhh_solicitudes_vacacion")
+  @@index([sedeId], map: "sede_rrhh_solicitudes_vacacion_idx")
 }
 
 /// Catálogos institucionales del módulo de Recursos Humanos. Se incorporan de
@@ -3710,6 +4159,8 @@ model RrhhTipoContrato {
 /// Relación histórica de supervisión. Un empleado puede tener más de un
 /// supervisor y una persona puede supervisar a varios empleados.
 model RrhhEmpleadoSupervisor {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   empleadoId     Int      @map("res_empleado_id")
   supervisorId   Int      @map("res_supervisor_id")
   creadoEn       DateTime @default(now()) @map("res_creado_en")
@@ -3719,11 +4170,14 @@ model RrhhEmpleadoSupervisor {
 
   @@id([empleadoId, supervisorId])
   @@map("rrhh_empleado_supervisores")
+  @@index([sedeId], map: "sede_rrhh_empleado_supervisores_idx")
 }
 
 /// Documentos de la ficha del empleado. El archivo se guarda fuera de la base
 /// de datos y esta fila conserva sus metadatos y trazabilidad.
 model RrhhDocumentoEmpleado {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id               Int      @id @default(autoincrement()) @map("edo_id")
   empleadoId       Int      @map("edo_empleado_id")
   tipoDocumentoId  Int      @map("edo_tipo_documento_id")
@@ -3739,6 +4193,7 @@ model RrhhDocumentoEmpleado {
 
   @@index([empleadoId])
   @@map("rrhh_empleado_documentos")
+  @@index([sedeId], map: "sede_rrhh_empleado_documentos_idx")
 }
 
 model RrhhTipoPermiso {
@@ -3798,6 +4253,8 @@ model RrhhConfiguracionAsistencia {
 /// Bitácora de dominio para conservar el detalle de administración de RRHH.
 /// Complementa eventos_trazabilidad sin reemplazar su auditoría transversal.
 model RrhhAuditoria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("rad_id")
   usuarioId   Int?     @map("rad_usuario_id")
   accion      String   @map("rad_accion")
@@ -3813,11 +4270,14 @@ model RrhhAuditoria {
   @@index([entidad, entidadId])
   @@index([creadoEn])
   @@map("rrhh_auditoria")
+  @@index([sedeId], map: "sede_rrhh_auditoria_idx")
 }
 
 /// Expediente administrativo de contratación, separado de la ficha para que
 /// su revisión documental tenga trazabilidad propia.
 model RrhhExpediente {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("rxe_id")
   empleadoId  Int?     @map("rxe_empleado_id")
   codigo      String   @unique @map("rxe_codigo")
@@ -3831,10 +4291,13 @@ model RrhhExpediente {
   empleado    PersonalEmpleado? @relation(fields: [empleadoId], references: [id], onDelete: SetNull)
   @@index([modalidad, estado])
   @@map("rrhh_expedientes")
+  @@index([sedeId], map: "sede_rrhh_expedientes_idx")
 }
 
 /// Papeletas, licencias y permisos distintos de la vacación anual.
 model RrhhPermiso {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("rpe_id")
   empleadoId      Int      @map("rpe_empleado_id")
   tipoPermisoId   Int?     @map("rpe_tipo_permiso_id")
@@ -3849,11 +4312,14 @@ model RrhhPermiso {
   tipoPermiso     RrhhTipoPermiso? @relation(fields: [tipoPermisoId], references: [id], onDelete: SetNull)
   @@index([empleadoId, estado])
   @@map("rrhh_permisos")
+  @@index([sedeId], map: "sede_rrhh_permisos_idx")
 }
 
 /// Certificado de incapacidad temporal del funcionario para recepción y
 /// control administrativo de RR.HH.; no reemplaza la historia clínica.
 model RrhhCertificadoCit {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("rct_id")
   empleadoId        Int      @map("rct_empleado_id")
   numero            String   @unique @map("rct_numero")
@@ -3870,9 +4336,12 @@ model RrhhCertificadoCit {
   empleado          PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
   @@index([empleadoId, estado])
   @@map("rrhh_certificados_cit")
+  @@index([sedeId], map: "sede_rrhh_certificados_cit_idx")
 }
 
 model RrhhAdendaConsultoria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id              Int      @id @default(autoincrement()) @map("rac_id")
   empleadoId      Int      @map("rac_empleado_id")
   contratoId      Int?     @map("rac_contrato_id")
@@ -3887,9 +4356,12 @@ model RrhhAdendaConsultoria {
   contrato        ContratoPersonal? @relation(fields: [contratoId], references: [id], onDelete: SetNull)
   @@index([empleadoId, estado])
   @@map("rrhh_adendas_consultoria")
+  @@index([sedeId], map: "sede_rrhh_adendas_consultoria_idx")
 }
 
 model RrhhInformeConsultoria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("ric_id")
   empleadoId  Int      @map("ric_empleado_id")
   periodo     DateTime @map("ric_periodo") @db.Date
@@ -3901,9 +4373,12 @@ model RrhhInformeConsultoria {
   empleado    PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
   @@unique([empleadoId, periodo])
   @@map("rrhh_informes_consultoria")
+  @@index([sedeId], map: "sede_rrhh_informes_consultoria_idx")
 }
 
 model RrhhDeclaracionJurada {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int      @id @default(autoincrement()) @map("rdj_id")
   empleadoId    Int      @map("rdj_empleado_id")
   gestion       Int      @map("rdj_gestion")
@@ -3916,6 +4391,7 @@ model RrhhDeclaracionJurada {
   empleado      PersonalEmpleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
   @@unique([empleadoId, gestion])
   @@map("rrhh_declaraciones_juradas")
+  @@index([sedeId], map: "sede_rrhh_declaraciones_juradas_idx")
 }
 
 /// Foto de perfil de un usuario del sistema. Una por usuario, guardada en la base (igual que FotoPersona).
@@ -3979,6 +4455,8 @@ model ServicioEnfermeria {
 }
 
 model GrupoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int       @id @default(autoincrement()) @map("eng_id")
   codigo       String    @unique @map("eng_codigo")
   nombre       String    @map("eng_nombre")
@@ -3994,6 +4472,7 @@ model GrupoEnfermeria {
   destinos   RotacionEnfermeria[]   @relation("RotacionDestinoGrupo")
 
   @@map("enfermeria_grupos")
+  @@index([sedeId], map: "sede_enfermeria_grupos_idx")
 }
 
 model TipoTurnoEnfermeria {
@@ -4013,6 +4492,8 @@ model TipoTurnoEnfermeria {
 
 /// Puesto del rol: servicio + grupo + categoría. Con personalId nulo es un puesto FALTANTE.
 model PuestoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int       @id @default(autoincrement()) @map("eps_id")
   servicioId  Int       @map("eps_servicio_id")
   grupoId     Int?      @map("eps_grupo_id")
@@ -4035,9 +4516,12 @@ model PuestoEnfermeria {
   @@index([grupoId, servicioId], map: "enfermeria_puestos_grupo_servicio_idx")
   @@index([personalId], map: "enfermeria_puestos_personal_idx")
   @@map("enfermeria_puestos")
+  @@index([sedeId], map: "sede_enfermeria_puestos_idx")
 }
 
 model RolMensualEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id           Int       @id @default(autoincrement()) @map("erm_id")
   anio         Int       @map("erm_anio")
   mes          Int       @map("erm_mes")
@@ -4051,9 +4535,12 @@ model RolMensualEnfermeria {
 
   @@unique([anio, mes], map: "enfermeria_roles_mensuales_anio_mes_key")
   @@map("enfermeria_roles_mensuales")
+  @@index([sedeId], map: "sede_enfermeria_roles_mensuales_idx")
 }
 
 model RolTurnoEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("ert_id")
   rolId       Int      @map("ert_rol_id")
   fecha       DateTime @map("ert_fecha") @db.Date
@@ -4079,9 +4566,12 @@ model RolTurnoEnfermeria {
   @@index([rolId, fecha], map: "enfermeria_rol_turnos_rol_fecha_idx")
   @@index([servicioId, fecha], map: "enfermeria_rol_turnos_servicio_fecha_idx")
   @@map("enfermeria_rol_turnos")
+  @@index([sedeId], map: "sede_enfermeria_rol_turnos_idx")
 }
 
 model NovedadEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("eno_id")
   personalId  Int      @map("eno_personal_id")
   tipo        String   @map("eno_tipo")
@@ -4095,9 +4585,12 @@ model NovedadEnfermeria {
 
   @@index([personalId, desde, hasta], map: "enfermeria_novedades_personal_fechas_idx")
   @@map("enfermeria_novedades")
+  @@index([sedeId], map: "sede_enfermeria_novedades_idx")
 }
 
 model RotacionEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                Int      @id @default(autoincrement()) @map("erot_id")
   personalId        Int      @map("erot_personal_id")
   tipo              String   @map("erot_tipo")
@@ -4119,9 +4612,12 @@ model RotacionEnfermeria {
   @@index([personalId, fecha], map: "enfermeria_rotaciones_personal_fecha_idx")
   @@index([fecha], map: "enfermeria_rotaciones_fecha_idx")
   @@map("enfermeria_rotaciones")
+  @@index([sedeId], map: "sede_enfermeria_rotaciones_idx")
 }
 
 model PermutaEnfermeria {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id            Int       @id @default(autoincrement()) @map("ept_id")
   turnoAId      Int       @map("ept_turno_a_id")
   turnoBId      Int       @map("ept_turno_b_id")
@@ -4146,6 +4642,7 @@ model PermutaEnfermeria {
 
   @@index([estado, creadoEn], map: "enfermeria_permutas_estado_idx")
   @@map("enfermeria_permutas")
+  @@index([sedeId], map: "sede_enfermeria_permutas_idx")
 }
 model ServicioInforme {
   id           Int     @id @default(autoincrement()) @map("eis_id")
@@ -4177,6 +4674,8 @@ model ColumnaInforme {
 }
 
 model InformeDiario {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int       @id @default(autoincrement()) @map("eid_id")
   fecha       DateTime  @unique @map("eid_fecha") @db.Date
   estado      String    @default("abierto") @map("eid_estado")
@@ -4190,9 +4689,12 @@ model InformeDiario {
   usuario  Usuario? @relation("InformeCerradoPor", fields: [cerradoPor], references: [id], onDelete: SetNull)
 
   @@map("enfermeria_informes_diarios")
+  @@index([sedeId], map: "sede_enfermeria_informes_diarios_idx")
 }
 
 model ReporteInforme {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id          Int      @id @default(autoincrement()) @map("eir_id")
   informeId   Int      @map("eir_informe_id")
   servicioId  Int      @map("eir_servicio_id")
@@ -4207,9 +4709,12 @@ model ReporteInforme {
 
   @@unique([informeId, servicioId], map: "enfermeria_informe_reportes_informe_servicio_key")
   @@map("enfermeria_informe_reportes")
+  @@index([sedeId], map: "sede_enfermeria_informe_reportes_idx")
 }
 
 model ValorInforme {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id         Int @id @default(autoincrement()) @map("eiv_id")
   informeId  Int @map("eiv_informe_id")
   servicioId Int @map("eiv_servicio_id")
@@ -4222,9 +4727,12 @@ model ValorInforme {
 
   @@unique([informeId, servicioId, columnaId], map: "enfermeria_informe_valores_unico_key")
   @@map("enfermeria_informe_valores")
+  @@index([sedeId], map: "sede_enfermeria_informe_valores_idx")
 }
 
 model CuadernoInternacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                 Int       @id @default(autoincrement()) @map("eci_id")
   servicioId         Int       @map("eci_servicio_id")
   pieza              String    @map("eci_pieza")
@@ -4251,9 +4759,12 @@ model CuadernoInternacion {
   @@index([estado, servicioId], map: "enfermeria_cuaderno_internacion_estado_servicio_idx")
   @@index([fechaIngreso], map: "enfermeria_cuaderno_internacion_ingreso_idx")
   @@map("enfermeria_cuaderno_internacion")
+  @@index([sedeId], map: "sede_enfermeria_cuaderno_internacion_idx")
 }
 
 model CuadernoEmergencia {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id                  Int      @id @default(autoincrement()) @map("ece_id")
   fecha               DateTime @map("ece_fecha") @db.Date
   hora                String   @map("ece_hora")
@@ -4274,6 +4785,7 @@ model CuadernoEmergencia {
 
   @@index([fecha, hora], map: "enfermeria_cuaderno_emergencia_fecha_idx")
   @@map("enfermeria_cuaderno_emergencia")
+  @@index([sedeId], map: "sede_enfermeria_cuaderno_emergencia_idx")
 }
 
 model TipoContingencia {
@@ -4290,6 +4802,8 @@ model TipoContingencia {
 }
 
 model CertificadoIncapacidad {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("cit_id")
   numeroCertificado String @unique @map("cit_numero_certificado")
   numeroFormulario String? @map("cit_numero_formulario")
@@ -4330,9 +4844,12 @@ model CertificadoIncapacidad {
   @@index([estado])
   @@index([empresaId])
   @@map("certificados_incapacidad")
+  @@index([sedeId], map: "sede_certificados_incapacidad_idx")
 }
 
 model TransicionIncapacidad {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("tri_id")
   certificadoId Int @map("tri_certificado_id")
   accion String @map("tri_accion")
@@ -4347,9 +4864,12 @@ model TransicionIncapacidad {
   certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
   @@index([certificadoId])
   @@map("transiciones_incapacidad")
+  @@index([sedeId], map: "sede_transiciones_incapacidad_idx")
 }
 
 model ObservacionIncapacidad {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("obi_id")
   certificadoId Int @map("obi_certificado_id")
   tipo String @map("obi_tipo")
@@ -4363,9 +4883,12 @@ model ObservacionIncapacidad {
   certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
   @@index([certificadoId, estado])
   @@map("observaciones_incapacidad")
+  @@index([sedeId], map: "sede_observaciones_incapacidad_idx")
 }
 
 model AltaMedica {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("alm_id")
   certificadoId Int @unique @map("alm_certificado_id")
   medicoId Int @map("alm_medico_id")
@@ -4376,6 +4899,7 @@ model AltaMedica {
   certificado CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Cascade)
   medico Medico @relation(fields: [medicoId], references: [id])
   @@map("altas_medicas")
+  @@index([sedeId], map: "sede_altas_medicas_idx")
 }
 
 model ReglaSubsidio {
@@ -4397,6 +4921,8 @@ model ReglaSubsidio {
 }
 
 model CalculoSubsidio {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("csu_id")
   certificadoId Int @map("csu_certificado_id")
   reglaSubsidioId Int @map("csu_regla_subsidio_id")
@@ -4422,9 +4948,12 @@ model CalculoSubsidio {
   pagos PagoSubsidio[]
   @@index([certificadoId])
   @@map("calculos_subsidio")
+  @@index([sedeId], map: "sede_calculos_subsidio_idx")
 }
 
 model AusenciaLaboral {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("aul_id")
   certificadoId Int @unique @map("aul_certificado_id")
   empresaId Int? @map("aul_empresa_id")
@@ -4439,9 +4968,12 @@ model AusenciaLaboral {
   empresa Empresa? @relation(fields: [empresaId], references: [id])
   @@index([empresaId])
   @@map("ausencias_laborales")
+  @@index([sedeId], map: "sede_ausencias_laborales_idx")
 }
 
 model PagoSubsidio {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("psu_id")
   certificadoId Int @unique @map("psu_certificado_id")
   calculoSubsidioId Int @map("psu_calculo_subsidio_id")
@@ -4462,9 +4994,12 @@ model PagoSubsidio {
   solicitud SolicitudReconocimiento?
   @@index([planillaId])
   @@map("pagos_subsidio")
+  @@index([sedeId], map: "sede_pagos_subsidio_idx")
 }
 
 model SolicitudReconocimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("sre_id")
   numero String @unique @map("sre_numero")
   certificadoId Int @unique @map("sre_certificado_id")
@@ -4486,9 +5021,12 @@ model SolicitudReconocimiento {
   compensacion Compensacion?
   @@index([empresaId, estado])
   @@map("solicitudes_reconocimiento")
+  @@index([sedeId], map: "sede_solicitudes_reconocimiento_idx")
 }
 
 model ObservacionReconocimiento {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("obr_id")
   solicitudId Int @map("obr_solicitud_id")
   descripcion String @map("obr_descripcion")
@@ -4501,9 +5039,12 @@ model ObservacionReconocimiento {
   solicitud SolicitudReconocimiento @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
   @@index([solicitudId, estado])
   @@map("observaciones_reconocimiento")
+  @@index([sedeId], map: "sede_observaciones_reconocimiento_idx")
 }
 
 model Compensacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("cmp_id")
   solicitudId Int @unique @map("cmp_solicitud_id")
   planillaId Int @map("cmp_planilla_id")
@@ -4517,9 +5058,12 @@ model Compensacion {
   planilla PlanillaCotizacion @relation(fields: [planillaId], references: [id])
   @@index([planillaId])
   @@map("compensaciones")
+  @@index([sedeId], map: "sede_compensaciones_idx")
 }
 
 model Formulario {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("frm_id")
   serie String @default("A") @map("frm_serie")
   numero Int @map("frm_numero")
@@ -4542,9 +5086,12 @@ model Formulario {
   @@index([estado])
   @@index([medicoId, estado])
   @@map("formularios")
+  @@index([sedeId], map: "sede_formularios_idx")
 }
 
 model MovimientoFormulario {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("mfr_id")
   formularioId Int @map("mfr_formulario_id")
   accion String @map("mfr_accion")
@@ -4558,9 +5105,12 @@ model MovimientoFormulario {
   formulario Formulario @relation(fields: [formularioId], references: [id], onDelete: Cascade)
   @@index([formularioId])
   @@map("movimientos_formulario")
+  @@index([sedeId], map: "sede_movimientos_formulario_idx")
 }
 
 model LoteDesvinculacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("ldv_id")
   numero String @unique @map("ldv_numero")
   empresaId Int @map("ldv_empresa_id")
@@ -4577,9 +5127,12 @@ model LoteDesvinculacion {
   documentos DocumentoRespaldo[]
   @@index([empresaId, estado])
   @@map("lotes_desvinculacion")
+  @@index([sedeId], map: "sede_lotes_desvinculacion_idx")
 }
 
 model DetalleLoteDesvinculacion {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("dld_id")
   loteId Int @map("dld_lote_id")
   personaId Int @map("dld_persona_id")
@@ -4598,9 +5151,12 @@ model DetalleLoteDesvinculacion {
   @@unique([loteId, personaId])
   @@index([estado])
   @@map("detalles_lote_desvinculacion")
+  @@index([sedeId], map: "sede_detalles_lote_desvinculacion_idx")
 }
 
 model ApiToken {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("atk_id")
   consumidor String @map("atk_consumidor")
   tipo String @map("atk_tipo")
@@ -4620,9 +5176,12 @@ model ApiToken {
   accesos AccesoApi[]
   @@index([estado])
   @@map("api_tokens")
+  @@index([sedeId], map: "sede_api_tokens_idx")
 }
 
 model AccesoApi {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("aac_id")
   tokenId Int? @map("aac_token_id")
   fecha DateTime @default(now()) @map("aac_fecha")
@@ -4637,4 +5196,5 @@ model AccesoApi {
   @@index([tokenId, fecha])
   @@index([fecha])
   @@map("accesos_api")
+  @@index([sedeId], map: "sede_accesos_api_idx")
 }

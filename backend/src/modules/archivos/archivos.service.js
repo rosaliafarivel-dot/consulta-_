@@ -2,11 +2,45 @@ const fs = require('fs');
 const path = require('path');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { solicitudActual } = require('../../middleware/contexto-solicitud');
+const { Prisma } = require('@prisma/client');
+const { campoSede } = require('../../middleware/sede-afiliacion');
+
+const ENTIDADES_AFILIACION = {
+  persona: 'persona', afiliacion: 'afiliacion', relacion_familiar: 'relacionFamiliar',
+  documento_respaldo: 'documentoRespaldo', baja: 'baja',
+  certificado_incapacidad: 'certificadoIncapacidad', validacion_identidad: 'validacionIdentidad',
+};
+// El adjunto es polimórfico: no hay una FK con la que Prisma pueda comprobar
+// automáticamente su registro padre. Cubrir también Activos y los demás módulos.
+for (const modelo of Prisma.dmmf.datamodel.models) {
+  if (!campoSede(modelo.name) || !modelo.fields.some(f => f.name === 'id' && f.isId && f.type === 'Int')) continue;
+  const delegado = modelo.name[0].toLowerCase() + modelo.name.slice(1);
+  const alias = modelo.name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  for (const tipo of [alias, modelo.name.toLowerCase(), modelo.dbName]) {
+    if (tipo) ENTIDADES_AFILIACION[tipo] = delegado;
+  }
+}
+
+async function comprobarEntidad(entidadTipo, entidadId) {
+  const modelo = ENTIDADES_AFILIACION[entidadTipo];
+  if (!solicitudActual() || !modelo) return;
+  if (!Number.isSafeInteger(Number(entidadId)) || Number(entidadId) < 1) {
+    throw new ApiError(400, 'entidad_requerida', 'Seleccione el registro al que pertenece el archivo');
+  }
+  if (!await prisma[modelo].findUnique({ where: { id: Number(entidadId) }, select: { id: true } })) {
+    throw new ApiError(404, 'archivo_no_encontrado', 'El archivo no existe en la sede de la sesión');
+  }
+}
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../../uploads');
 
 async function listar({ entidadTipo, entidadId }) {
   const where = {};
+  await comprobarEntidad(entidadTipo, entidadId);
+  if (solicitudActual() && !entidadTipo) {
+    where.entidadTipo = { notIn: Object.keys(ENTIDADES_AFILIACION) };
+  }
   if (entidadTipo) where.entidadTipo = entidadTipo;
   if (entidadId) where.entidadId = Number(entidadId);
   const registros = await prisma.archivoAdjunto.findMany({ where, orderBy: { id: 'asc' } });
@@ -20,6 +54,7 @@ async function subir({ entidadTipo, entidadId, subidoPor, archivo }) {
   if (!entidadTipo || !entidadId) {
     throw new ApiError(400, 'datos_invalidos', 'entidadTipo y entidadId son requeridos');
   }
+  await comprobarEntidad(entidadTipo, entidadId);
 
   const creado = await prisma.archivoAdjunto.create({
     data: {
@@ -40,6 +75,7 @@ async function obtenerRuta(id) {
   if (!registro) {
     throw new ApiError(404, 'archivo_no_encontrado', 'El archivo no existe');
   }
+  await comprobarEntidad(registro.entidadTipo, registro.entidadId);
   return { rutaAbsoluta: path.join(UPLOADS_DIR, registro.ruta), nombre: registro.nombre, mime: registro.mime };
 }
 
@@ -48,6 +84,7 @@ async function eliminar(id) {
   if (!registro) {
     throw new ApiError(404, 'archivo_no_encontrado', 'El archivo no existe');
   }
+  await comprobarEntidad(registro.entidadTipo, registro.entidadId);
   await prisma.archivoAdjunto.delete({ where: { id: Number(id) } });
   const rutaAbsoluta = path.join(UPLOADS_DIR, registro.ruta);
   fs.promises.unlink(rutaAbsoluta).catch(() => {});

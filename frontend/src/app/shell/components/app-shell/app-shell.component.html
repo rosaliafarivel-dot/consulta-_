@@ -18,6 +18,15 @@
     <main class="shell__main" role="main" id="shell-content">
       <app-patient-header></app-patient-header>
       <app-breadcrumbs></app-breadcrumbs>
+      <div *ngIf="vistaPrincipal" class="shell__principal" role="status">
+        <span>Servidor principal · {{ sedeOperacionId ? 'Consulta por sucursal' : 'Todas las sucursales' }}</span>
+        <ion-select aria-label="Sucursal para consultar y operar" interface="popover" placeholder="Todas las sucursales"
+          [value]="sedeOperacionId ?? 0" (ionChange)="seleccionarSedeOperacion($event.detail.value)">
+          <ion-select-option [value]="0">Todas las sucursales</ion-select-option>
+          <ion-select-option *ngFor="let sede of sedesOperacion" [value]="sede.stb_id">{{ sede.stb_nombre }}</ion-select-option>
+        </ion-select>
+        <small>{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.' : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
+      </div>
 
       <!-- Tablet: nav de sección horizontal sobre el contenido -->
       <app-module-nav

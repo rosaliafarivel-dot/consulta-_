@@ -11,11 +11,14 @@ export interface FormularioFisico {
   establecimiento: string | null;
 }
 
+export interface PersonaLote {
+  id: number; nombres: string; primerApellido: string; segundoApellido: string | null; numeroDocumento: string | null;
+}
 export interface LoteDesvinculacion {
-  numero: string;
-  estado: string;
+  id: number; numero: string; estado: string; empresaId: number;
+  causalPorDefecto: string | null; fechaPorDefecto: string | null;
   empresa?: { razonSocial: string };
-  detalles: { id: number }[];
+  detalles: { id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
 }
 
 export interface ReconocimientoSubsidio {
@@ -52,6 +55,26 @@ export class SubsidiosService {
 
   crearLote(datos: DatosLote): Observable<LoteDesvinculacion> {
     return this.http.post<{ data: LoteDesvinculacion }>(`${this.base}/lotes-desvinculacion`, datos).pipe(map(r => r.data));
+  }
+
+  candidatosLote(id: number, q = '', page = 1): Observable<{ items: PersonaLote[]; total: number }> {
+    return this.http.get<{ data: { items: PersonaLote[]; total: number } }>(`${this.base}/lotes-desvinculacion/${id}/candidatos`, {
+      params: { q, page }
+    }).pipe(map(r => r.data));
+  }
+
+  agregarTrabajadores(id: number, personaIds: number[]): Observable<LoteDesvinculacion> {
+    return this.http.post<{ data: LoteDesvinculacion }>(`${this.base}/lotes-desvinculacion/${id}/detalles`, { personaIds }).pipe(map(r => r.data));
+  }
+
+  quitarTrabajador(id: number, detalleId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/lotes-desvinculacion/${id}/detalles/${detalleId}`);
+  }
+
+  revisarLote(id: number): Observable<{ lote: LoteDesvinculacion; listoParaProcesar: boolean; advertencias: { mensaje: string }[] }> {
+    return this.http.post<{ data: { lote: LoteDesvinculacion; listoParaProcesar: boolean; advertencias: { mensaje: string }[] } }>(
+      `${this.base}/lotes-desvinculacion/${id}/revisar`, {}
+    ).pipe(map(r => r.data));
   }
 
   reconocimientos(): Observable<ReconocimientoSubsidio[]> {

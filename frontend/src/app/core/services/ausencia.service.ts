@@ -22,11 +22,17 @@ export class AusenciaService {
   }
 
   private refrescar(): void {
-    this.http.get<{ data: Ausencia[] }>(`${environment.apiUrl}/ausencias`).subscribe({
-      next: ({ data }) => this._ausencias$!.next(data),
+    this.consultarAusencias().subscribe({
       // Si falla, no dejamos la caché atascada: la próxima llamada a listarAusencias() reintenta.
       error: () => (this._ausencias$ = null)
     });
+  }
+
+  consultarAusencias(): Observable<Ausencia[]> {
+    return this.http.get<{ data: Ausencia[] }>(`${environment.apiUrl}/ausencias`).pipe(
+      map(({ data }) => data),
+      tap(data => this._ausencias$?.next(data))
+    );
   }
 
   ausenciasPorMedico(medicoId: number): Observable<Ausencia[]> {

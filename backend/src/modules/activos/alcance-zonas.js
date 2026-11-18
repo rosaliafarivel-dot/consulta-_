@@ -5,11 +5,12 @@ const ROL_ADMIN = 'admin';
 
 /**
  * Alcance por zona de los activos fijos (tabla usuarios_zonas):
- *  - admin → todas las zonas (null).
+ *  - admin → sin una restricción adicional por usuario (null).
  *  - usuario con zonas asignadas → sólo esas zonas; ve únicamente los activos de ellas.
  *  - usuario SIN zonas asignadas → todas (para no dejar sin acceso a nadie al instalar esta
  *    función); con ACTIVOS_ZONA_ESTRICTA=1 en el .env pasa a no ver ninguna hasta que se le asignen.
- * Devuelve null (sin restricción) o { zonaIds }.
+ * Devuelve null o { zonaIds }. El filtro obligatorio de sede del cliente Prisma
+ * se aplica siempre, también al administrador; null nunca habilita otras sedes.
  */
 async function alcanceDe(usuario) {
   if (!usuario || usuario.rolCodigo === ROL_ADMIN) return null;

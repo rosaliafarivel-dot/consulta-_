@@ -1,3 +1,4 @@
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const prisma = require('../../config/prisma-client');
 const {
   invalido,
@@ -96,11 +97,11 @@ async function crear(entrada = {}, { usuarioId }) {
     : decimalNoNegativo(entrada.slv_litros_combustible, 'Los litros de combustible');
 
   const id = await prisma.$transaction(async (tx) => {
-    const [asignacion] = await tx.$queryRaw`SELECT asv_id, asv_vehiculo_id, asv_estado FROM asignaciones_vehiculo WHERE asv_id = ${asignacionId} FOR UPDATE`;
+    const [asignacion] = await sqlDeRegistro(tx, 'asignacionVehiculo', { id: asignacionId }, () => tx.$queryRaw`SELECT asv_id, asv_vehiculo_id, asv_estado FROM asignaciones_vehiculo WHERE asv_id = ${asignacionId} FOR UPDATE`);
     if (!asignacion) throw noEncontrado('asignacion_no_encontrada', 'La asignación seleccionada ya no existe');
     if (asignacion.asv_estado !== 'activa') throw conflicto('asignacion_no_activa', 'Esta asignación ya no está activa');
 
-    const [vehiculo] = await tx.$queryRaw`SELECT veh_id, veh_kilometraje FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`;
+    const [vehiculo] = await sqlDeRegistro(tx, 'vehiculo', { id: asignacion.asv_vehiculo_id }, () => tx.$queryRaw`SELECT veh_id, veh_kilometraje FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`);
     if (kilometrajeSalida < vehiculo.veh_kilometraje) {
       throw invalido(
         `El kilometraje de salida no puede ser menor al kilometraje actual del vehículo (${formatoKm(vehiculo.veh_kilometraje)} km)`,
@@ -143,7 +144,7 @@ async function registrarEntrada(id, entrada = {}, { usuarioId }) {
   if (observaciones && observaciones.length > 500) throw invalido('Las observaciones no pueden superar 500 caracteres');
 
   await prisma.$transaction(async (tx) => {
-    const [salida] = await tx.$queryRaw`SELECT slv_id, slv_estado, slv_kilometraje_salida, slv_asignacion_id FROM salidas_vehiculo WHERE slv_id = ${salidaId} FOR UPDATE`;
+    const [salida] = await sqlDeRegistro(tx, 'salidaVehiculo', { id: salidaId }, () => tx.$queryRaw`SELECT slv_id, slv_estado, slv_kilometraje_salida, slv_asignacion_id FROM salidas_vehiculo WHERE slv_id = ${salidaId} FOR UPDATE`);
     if (!salida) throw noEncontrado('salida_no_encontrada', 'La salida seleccionada ya no existe');
     if (salida.slv_estado !== 'en_curso') throw conflicto('salida_cerrada', 'Esta salida ya fue cerrada con una entrada');
     if (kilometrajeEntrada < salida.slv_kilometraje_salida) {
@@ -153,8 +154,8 @@ async function registrarEntrada(id, entrada = {}, { usuarioId }) {
       );
     }
 
-    const [asignacion] = await tx.$queryRaw`SELECT asv_vehiculo_id FROM asignaciones_vehiculo WHERE asv_id = ${salida.slv_asignacion_id}`;
-    const [vehiculo] = await tx.$queryRaw`SELECT veh_id, veh_kilometraje FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`;
+    const [asignacion] = await sqlDeRegistro(tx, 'asignacionVehiculo', { id: salida.slv_asignacion_id }, () => tx.$queryRaw`SELECT asv_vehiculo_id FROM asignaciones_vehiculo WHERE asv_id = ${salida.slv_asignacion_id}`);
+    const [vehiculo] = await sqlDeRegistro(tx, 'vehiculo', { id: asignacion.asv_vehiculo_id }, () => tx.$queryRaw`SELECT veh_id, veh_kilometraje FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`);
 
     await tx.entradaVehiculo.create({
       data: { salidaId, kilometrajeEntrada, observaciones, usuarioRegistroId: Number(usuarioId) },

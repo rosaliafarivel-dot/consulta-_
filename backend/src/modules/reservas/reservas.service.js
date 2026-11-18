@@ -49,7 +49,10 @@ async function listar({ desde, hasta } = {}) {
  * caer dentro del rango planificado y alinear con la duración de cita del bloque, y
  * la modalidad (presencial/virtual) consume atómicamente su cupo correspondiente.
  */
-async function crear({ ci, planificacionId, hora, modalidad, observaciones }) {
+async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones }) {
+  if (personaId !== undefined && (!Number.isSafeInteger(Number(personaId)) || Number(personaId) <= 0)) {
+    throw new ApiError(400, 'datos_invalidos', 'El identificador del paciente no es válido');
+  }
   if (!MODALIDADES.includes(modalidad)) {
     throw new ApiError(400, 'modalidad_invalida', `modalidad debe ser uno de: ${MODALIDADES.join(', ')}`);
   }
@@ -58,7 +61,7 @@ async function crear({ ci, planificacionId, hora, modalidad, observaciones }) {
   // búsqueda. Reserva.personaId guarda SIEMPRE a quien se atiende (antes el
   // campo equivalente guardaba a veces al titular del paciente).
   const persona = await prisma.persona.findFirst({
-    where: { numeroDocumento: ci },
+    where: personaId !== undefined ? { id: Number(personaId) } : { numeroDocumento: ci },
     include: {
       afiliaciones: { where: { fechaFin: null } },
       relacionComoBeneficiario: {

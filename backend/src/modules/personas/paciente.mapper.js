@@ -148,6 +148,7 @@ function mapPaciente(persona) {
 
   return {
     id: persona.id,
+    establecimientoId: persona.establecimientoId ?? null,
     tipoDocumento: persona.tipoDocumento,
     numeroDocumento: persona.numeroDocumento,
     complemento: persona.complemento,

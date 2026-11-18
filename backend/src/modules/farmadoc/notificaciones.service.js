@@ -16,9 +16,9 @@ const mapNotificacion = (n) => ({
  * usuario gracias a la restricción única: si el job corre varios días seguidos no
  * genera repetidas. Devuelve true si se insertó una fila nueva, false si ya existía.
  */
-async function crearNotificacion({ usuarioId, mensaje, urlDestino = null, tipo = null, periodoMes = null, periodoAnio = null }, db = prisma) {
+async function crearNotificacion({ usuarioId, mensaje, urlDestino = null, tipo = null, periodoMes = null, periodoAnio = null, sedeId }, db = prisma) {
   const r = await db.farmadocNotificacion.createMany({
-    data: [{ usuarioId, mensaje, urlDestino, tipo, periodoMes, periodoAnio }],
+    data: [{ usuarioId, mensaje, urlDestino, tipo, periodoMes, periodoAnio, ...(sedeId ? { sedeId } : {}) }],
     skipDuplicates: true,
   });
   return r.count > 0;

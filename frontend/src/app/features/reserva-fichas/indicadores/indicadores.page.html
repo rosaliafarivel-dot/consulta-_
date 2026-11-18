@@ -1,12 +1,15 @@
 <ion-content>
   <app-page-scaffold titulo="Indicadores de Gestión"
-    subtitulo="Capacidad instalada, productividad médica e inasistencias">
+    subtitulo="Capacidad instalada, productividad médica, ausencias de médicos e inasistencias de pacientes">
+    <ion-button acciones fill="outline" [disabled]="cargando" (click)="inicializar()">
+      <ion-icon name="refresh-outline" slot="start" aria-hidden="true"></ion-icon>Actualizar
+    </ion-button>
     <section class="indicadores-filtros" aria-label="Filtros de indicadores">
   <app-form-field label="Desde">
-    <ion-input aria-label="Desde" type="date" [(ngModel)]="desde" (ionChange)="aplicarFiltros()"></ion-input>
+    <ion-input aria-label="Desde" type="date" [(ngModel)]="desde" (ionChange)="rangoManual = true; aplicarFiltros()"></ion-input>
   </app-form-field>
   <app-form-field label="Hasta">
-    <ion-input aria-label="Hasta" type="date" [(ngModel)]="hasta" (ionChange)="aplicarFiltros()"></ion-input>
+    <ion-input aria-label="Hasta" type="date" [(ngModel)]="hasta" (ionChange)="rangoManual = true; aplicarFiltros()"></ion-input>
   </app-form-field>
   <app-form-field label="Especialidad">
     <ion-select aria-label="Especialidad" [(ngModel)]="especialidadId" (ngModelChange)="aplicarFiltros()" interface="popover">
@@ -42,6 +45,7 @@
 
 <ng-container *ngIf="!cargando && indicadores">
   <div class="indicadores-resumen">
+    <app-stat-card [valor]="indicadores.diasAusenciaMedica" etiqueta="Días de ausencia médica" tono="warning"></app-stat-card>
     <app-stat-card
       [valor]="indicadores.capacidadInstalada"
       etiqueta="Capacidad instalada"
@@ -62,7 +66,7 @@
     </app-stat-card>
     <app-stat-card
       [valor]="indicadores.inasistencias"
-      etiqueta="Inasistencias"
+      etiqueta="Inasistencias de pacientes"
 
       [tono]="tonoInasistencia()">
     </app-stat-card>

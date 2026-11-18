@@ -5,6 +5,9 @@ const { GRUPOS_SANGUINEOS, normalizarGrupo } = require('../../utils/sangre');
 const { mapPaciente, INCLUDE_PACIENTE } = require('./paciente.mapper');
 const validacionIdentidad = require('../validacion-identidad/validacion-identidad.service');
 const { generarMatriculaUnica } = require('../../utils/matricula');
+const { matriculaTomada } = require('../../utils/unicidad-matricula');
+const { errorPersonaDuplicada, camposUnicos } = require('../../utils/conflicto-unico');
+const { datosIniciales } = require('../afiliaciones/afiliaciones.service');
 
 const SEXOS = ['M', 'F'];
 const LIMITE_MAXIMO = 100;
@@ -319,7 +322,9 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
   }
 
   const complementoBuscado = texto(complemento);
-  const where = { tipoDocumento: texto(tipoDocumento) ?? 'CI', numeroDocumento: documento };
+  const tipo = (texto(tipoDocumento) ?? 'CI').toUpperCase();
+  const where = { numeroDocumento: documento.toUpperCase() };
+  if (tipo !== 'AUTO') where.tipoDocumento = tipo;
   if (complementoBuscado) where.complemento = complementoBuscado;
 
   const coincidencias = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE, take: 5 });
@@ -328,7 +333,7 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
 
   if (coincidencias.length > 1) {
     return {
-      ...sinDerechos(`Hay ${coincidencias.length} personas con ese documento; indique el complemento`),
+      ...sinDerechos(`Hay ${coincidencias.length} personas con ese número; indique el tipo de documento y el complemento para identificar al paciente`),
       requiereComplemento: true,
     };
   }
@@ -351,13 +356,10 @@ async function beneficiariosDe(titularPersonaId) {
   }));
 }
 
-/** ¿Esa matrícula ya está asignada a alguien? */
-const matriculaTomada = async (matricula) =>
-  (await prisma.persona.count({ where: { matricula } })) > 0;
-
 async function crear(datos, req) {
   validarAlta(datos);
   const data = datosDesde(datos);
+  if (datos.afiliacionInicial) data.afiliaciones = { create: datosIniciales(datos.afiliacionInicial) };
   const duplicado = await buscarDuplicado(data);
   if (duplicado) {
     throw new ApiError(409, 'persona_duplicada', `Ya existe una persona con ese documento (id ${duplicado.id})`);
@@ -370,12 +372,18 @@ async function crear(datos, req) {
 
   let creada;
   try {
-    creada = await prisma.persona.create({ data });
+    for (let intento = 0; intento < 3; intento++) {
+      try { creada = await prisma.persona.create({ data }); break; }
+      catch (error) {
+        if (error?.code !== 'P2002' || !camposUnicos(error).some(c => /matricula/i.test(c)) || intento === 2) throw error;
+        data.matricula = await generarMatriculaUnica(data, matriculaTomada);
+      }
+    }
   } catch (error) {
     // La consulta previa mejora el mensaje; esta barrera cubre dos clics o dos
     // operadores que intenten registrar el mismo documento al mismo tiempo.
     if (error?.code === 'P2002') {
-      throw new ApiError(409, 'persona_duplicada', 'Ya existe una persona con ese documento');
+      throw errorPersonaDuplicada(error);
     }
     throw error;
   }
@@ -416,7 +424,7 @@ async function actualizar(id, datos, req) {
     despues = await prisma.persona.update({ where: { id: antes.id }, data });
   } catch (error) {
     if (error?.code === 'P2002') {
-      throw new ApiError(409, 'persona_duplicada', 'Ya existe otra persona con ese documento');
+      throw errorPersonaDuplicada(error);
     }
     throw error;
   }

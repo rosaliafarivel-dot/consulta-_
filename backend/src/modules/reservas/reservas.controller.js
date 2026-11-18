@@ -9,11 +9,11 @@ const listar = asyncHandler(async (req, res) => {
 });
 
 const crear = asyncHandler(async (req, res) => {
-  const { ci, planificacionId, hora, modalidad, observaciones } = req.body || {};
-  if (!ci || !planificacionId || !hora || !modalidad) {
-    throw new ApiError(400, 'datos_invalidos', 'ci, planificacionId, hora y modalidad son requeridos');
+  const { personaId, ci, planificacionId, hora, modalidad, observaciones } = req.body || {};
+  if ((!ci && !personaId) || !planificacionId || !hora || !modalidad) {
+    throw new ApiError(400, 'datos_invalidos', 'Identifica al paciente e indica planificacionId, hora y modalidad');
   }
-  const data = await service.crear({ ci, planificacionId, hora, modalidad, observaciones });
+  const data = await service.crear({ personaId, ci, planificacionId, hora, modalidad, observaciones });
   res.status(201).json({ data });
 });
 

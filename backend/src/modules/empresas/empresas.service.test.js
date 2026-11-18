@@ -81,7 +81,7 @@ describe('campos nuevos de la empresa', () => {
     const data = datosEscritos(prisma.empresa.create);
     expect(data.nroResolucionAsuss).toBe('ASUSS/RA/0123/2026');
     expect(data.fechaEmisionLicencia).toEqual(new Date('2026-01-10'));
-    expect(data.representanteLegal).toBe('Juan Carlos Mamani Quispe');
+    expect(data.representanteLegal).toBe('JUAN CARLOS MAMANI QUISPE');
   });
 
   it('los devuelve en la respuesta, con la fecha como AAAA-MM-DD', async () => {

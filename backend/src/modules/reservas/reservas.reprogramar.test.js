@@ -156,7 +156,7 @@ describe('reservas.service.listar', () => {
   it('filtra por rango inclusivo', async () => {
     await service.listar({ desde: '2026-10-01', hasta: '2026-10-31' });
     expect(donde()).toEqual({
-      fecha: { gte: new Date('2026-10-01T00:00:00.000Z'), lte: new Date('2026-10-31T00:00:00.000Z') },
+      fecha: { gte: new Date('2026-10-01T00:00:00.000Z'), lt: new Date('2026-11-01T00:00:00.000Z') },
     });
   });
 

@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { combineLatest, forkJoin, Subscription, take } from 'rxjs';
+import { combineLatest, forkJoin, Subscription } from 'rxjs';
 import {
   ProductividadService,
   IndicadoresPeriodo,
@@ -13,6 +13,7 @@ import { Medico, Especialidad, Establecimiento } from '../../../core/models/medi
 import { MotivoInasistencia } from '../../../core/models/reserva.model';
 import { ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
 import { TonoStat } from '../../../shared/components/stat-card/stat-card.component';
+import { AusenciaService } from '../../../core/services/ausencia.service';
 
 const ETIQUETAS_MOTIVO: Record<MotivoInasistencia | 'sin_especificar', string> = {
   no_llego: 'No llegó',
@@ -45,6 +46,7 @@ export class IndicadoresPage implements OnInit, OnDestroy {
   motivoGrafico: InasistenciaPorMotivo | null = null;
   filasProductividad: Record<string, unknown>[] = [];
 
+  rangoManual = false;
   desde = '';
   hasta = '';
   especialidadId: number | null = null;
@@ -63,6 +65,8 @@ export class IndicadoresPage implements OnInit, OnDestroy {
     { clave: 'medico', titulo: 'Médico' },
     { clave: 'especialidad', titulo: 'Especialidad' },
     { clave: '_capacidad', titulo: 'Capacidad', numerico: true },
+    { clave: 'diasAusencia', titulo: 'Días de ausencia médica', numerico: true },
+    { clave: 'capacidadPerdidaPorAusencias', titulo: 'Cupos perdidos por ausencia', numerico: true },
     { clave: 'atendidas', titulo: 'Atendidas', numerico: true },
     { clave: 'inasistencias', titulo: 'Inasistencias', numerico: true },
     { clave: 'noAsignadas', titulo: 'No asignadas', numerico: true },
@@ -72,7 +76,8 @@ export class IndicadoresPage implements OnInit, OnDestroy {
   constructor(
     private productividadSrv: ProductividadService,
     private medicoSrv: MedicoService,
-    private reservaSrv: ReservaService
+    private reservaSrv: ReservaService,
+    private ausenciaSrv: AusenciaService
   ) {}
 
   ngOnInit(): void {
@@ -84,6 +89,10 @@ export class IndicadoresPage implements OnInit, OnDestroy {
     this.consulta?.unsubscribe();
   }
 
+  ionViewWillEnter(): void {
+    if (this.desde && this.hasta) this.inicializar();
+  }
+
   inicializar(): void {
     this.inicio?.unsubscribe();
     this.cargando = true;
@@ -92,20 +101,27 @@ export class IndicadoresPage implements OnInit, OnDestroy {
       reservas: this.reservaSrv.listarReservas(),
       medicos: this.medicoSrv.listarMedicos(),
       especialidades: this.medicoSrv.listarEspecialidades(),
-      establecimientos: this.medicoSrv.listarEstablecimientos()
-    }).pipe(take(1)).subscribe({ next: ({ reservas, medicos, especialidades, establecimientos }) => {
+      establecimientos: this.medicoSrv.listarEstablecimientos(),
+      ausencias: this.ausenciaSrv.consultarAusencias()
+    }).subscribe({ next: ({ reservas, medicos, especialidades, establecimientos, ausencias }) => {
       this.medicos = medicos;
       this.especialidades = especialidades;
       this.establecimientos = establecimientos;
 
-      // Rango por defecto: todo el período con datos, para no mostrar un panel
-      // vacío cuando la fecha del sistema no coincide con la data estática.
-      const fechas = [...new Set(reservas.map(r => r.rsr_fecha))].sort();
+      const fechas = [
+        ...reservas.map(r => r.rsr_fecha.slice(0, 10)),
+        ...ausencias.map(a => a.aus_fecha_desde),
+        ...ausencias.map(a => a.aus_fecha_hasta)
+      ];
       const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' })
         .formatToParts().filter(p => p.type !== 'literal');
       const fechaActual = ['year', 'month', 'day'].map(tipo => hoy.find(p => p.type === tipo)?.value).join('-');
-      this.desde = fechas[0]?.slice(0, 10) ?? fechaActual;
-      this.hasta = fechas[fechas.length - 1]?.slice(0, 10) ?? fechaActual;
+      fechas.push(fechaActual);
+      fechas.sort();
+      if (!this.rangoManual) {
+        this.desde = fechas[0];
+        this.hasta = fechas[fechas.length - 1];
+      }
 
       this.aplicarFiltros();
     }, error: () => this.mostrarError() });

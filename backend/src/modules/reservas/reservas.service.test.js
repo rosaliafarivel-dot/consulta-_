@@ -67,6 +67,19 @@ describe('reservas.service.crear', () => {
     await expect(service.crear(datosValidos)).rejects.toMatchObject({ status: 404, code: 'persona_no_encontrada' });
   });
 
+  it('reserva para el bebé seleccionado por ID aunque su número coincida con otro documento', async () => {
+    prisma.persona.findFirst.mockResolvedValue({ ...beneficiarioActivo, id: 8, tipoDocumento: 'CERT_NAC' });
+    prisma.reserva.create.mockResolvedValue({
+      id: 2, estado: 'confirmada', modalidad: 'presencial', planificacionId: 10,
+      fecha: new Date('2026-01-01'), creadoEn: new Date(),
+    });
+    await service.crear({ ...datosValidos, personaId: 8 });
+    expect(prisma.persona.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 8 } }));
+    expect(prisma.reserva.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ personaId: 8 }),
+    }));
+  });
+
   it('guarda al beneficiario como paciente, no a su titular', async () => {
     // Antes, rsr_asegurado_id guardaba al TITULAR cuando la cita era para un
     // beneficiario, así que el campo significaba dos cosas distintas.

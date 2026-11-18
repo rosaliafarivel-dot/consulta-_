@@ -17,4 +17,8 @@ function actorActual() {
   return { usuarioId: req?.usuario?.id ?? null, ip: req?.ip ?? '' };
 }
 
-module.exports = { contextoSolicitud, actorActual };
+function solicitudActual() {
+  return almacen.getStore()?.req ?? null;
+}
+
+module.exports = { contextoSolicitud, actorActual, solicitudActual };

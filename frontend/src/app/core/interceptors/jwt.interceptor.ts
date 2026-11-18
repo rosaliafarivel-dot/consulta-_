@@ -31,8 +31,13 @@ export class JwtInterceptor implements HttpInterceptor {
     }
 
     const sesion = this.authService.obtenerSesion();
+    const sedeOperacion = this.authService.obtenerEstablecimientoOperacion()?.stb_id;
+    const cabeceras: Record<string, string> = sesion ? { Authorization: `Bearer ${sesion.token}` } : {};
+    if (sesion?.alcanceDatos === 'global_local' && sedeOperacion && sedeOperacion > 0) {
+      cabeceras['X-Integra-Sede-Operacion'] = String(sedeOperacion);
+    }
     const peticion = sesion
-      ? req.clone({ setHeaders: { Authorization: `Bearer ${sesion.token}` } })
+      ? req.clone({ setHeaders: cabeceras })
       : req;
 
     return next.handle(peticion).pipe(

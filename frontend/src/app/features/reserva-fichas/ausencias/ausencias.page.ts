@@ -29,6 +29,7 @@ export class AusenciasPage implements OnInit {
   vista: 'listado' | 'detalle' | 'nuevo' | 'editar' = 'listado';
   seleccionado: Ausencia | null = null;
   guardado = false;
+  guardando = false;
   terminoBusqueda = '';
   filtroTipo = '';
   /** Filtro por fecha, parametrizable — por defecto el día de hoy: solo muestra ausencias
@@ -111,6 +112,9 @@ export class AusenciasPage implements OnInit {
   }
 
   guardar(): void {
+    if (this.guardando) return;
+    if (this.form.aus_fecha_hasta! < this.form.aus_fecha_desde!) { this.toastService.error('La fecha final no puede ser anterior a la inicial'); return; }
+    this.guardando = true;
     const datos = {
       aus_medico_id: this.form.aus_medico_id!,
       aus_fecha_desde: this.form.aus_fecha_desde!,
@@ -119,11 +123,11 @@ export class AusenciasPage implements OnInit {
       aus_tipo: this.form.aus_tipo as TipoAusencia
     };
     const operacion = this.vista === 'editar' && this.seleccionado
-      ? this.ausenciaService.actualizar(this.seleccionado.aus_id, datos)
+      ? this.ausenciaService.actualizar(this.seleccionado.aus_id, { aus_fecha_hasta: datos.aus_fecha_hasta, aus_tipo: datos.aus_tipo, aus_motivo: datos.aus_motivo })
       : this.ausenciaService.crear(datos);
     operacion.subscribe({
-      next: () => { this.guardado = true; },
-      error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo guardar la ausencia')
+      next: () => { this.guardando = false; this.guardado = true; },
+      error: err => { this.guardando = false; this.toastService.error(err?.error?.error?.message ?? 'No se pudo guardar la ausencia'); }
     });
   }
 

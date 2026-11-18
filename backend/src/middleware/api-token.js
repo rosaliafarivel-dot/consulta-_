@@ -11,7 +11,11 @@ async function autenticarApiToken(req, res, next) {
     const [scheme, texto] = String(req.headers.authorization || '').split(' ');
     if (scheme !== 'Bearer' || !texto?.startsWith('int_')) throw new ApiError(401, 'token_api_invalido', 'Se requiere un token de interoperabilidad');
     const prefijo = texto.slice(0, 20); const hash = crypto.createHash('sha256').update(texto).digest('hex');
-    const token = await prisma.apiToken.findUnique({ where: { prefijo }, include: { empresa: { select: { id: true, razonSocial: true, nit: true } } } });
+    let token;
+    req.autenticandoApiToken = true;
+    try {
+      token = await prisma.apiToken.findUnique({ where: { prefijo }, include: { empresa: { select: { id: true, razonSocial: true, nit: true } } } });
+    } finally { delete req.autenticandoApiToken; }
     if (!token || token.hash !== hash || token.estado !== 'activo' || (token.expiraEn && token.expiraEn <= new Date())) throw new ApiError(401, 'token_api_invalido', 'El token no es válido, está vencido o fue revocado');
     req.apiToken = token;
     prisma.apiToken.update({ where: { id: token.id }, data: { ultimoUsoEn: new Date() } }).catch(() => {});

@@ -56,6 +56,7 @@ function mapMedico(m) {
     mdc_registro_profesional: m.registroProfesional,
     mdc_especialidad_id: m.especialidadId,
     mdc_establecimiento_id: m.establecimientoId,
+    mdc_sede_id: m.sedeId ?? m.establecimientoId,
     mdc_telefono: m.telefono,
     mdc_email: m.email,
     mdc_usuario_id: m.usuarioId ?? 0,

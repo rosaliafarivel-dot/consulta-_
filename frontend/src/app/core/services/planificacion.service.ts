@@ -35,10 +35,16 @@ export class PlanificacionService {
   }
 
   private refrescar(): void {
-    this.http.get<{ data: PlanificacionMedica[] }>(`${environment.apiUrl}/planificaciones`).subscribe({
-      next: ({ data }) => this._planificaciones$!.next(data),
+    this.consultarPlanificaciones().subscribe({
       error: () => (this._planificaciones$ = null)
     });
+  }
+
+  consultarPlanificaciones(): Observable<PlanificacionMedica[]> {
+    return this.http.get<{ data: PlanificacionMedica[] }>(`${environment.apiUrl}/planificaciones`).pipe(
+      map(({ data }) => data),
+      tap(data => this._planificaciones$?.next(data))
+    );
   }
 
   crear(datos: DatosPlanificacion): Observable<PlanificacionMedica> {

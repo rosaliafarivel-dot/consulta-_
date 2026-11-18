@@ -1,3 +1,4 @@
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const prisma = require('../../config/prisma-client');
 const {
   invalido,
@@ -65,13 +66,13 @@ async function crear(entrada = {}, { usuarioId } = {}) {
   if (observaciones && observaciones.length > 500) throw invalido('Las observaciones no pueden superar 500 caracteres');
 
   const id = await prisma.$transaction(async (tx) => {
-    const [vehiculo] = await tx.$queryRaw`SELECT veh_id, veh_placa, veh_estado FROM vehiculos WHERE veh_id = ${vehiculoId} FOR UPDATE`;
+    const [vehiculo] = await sqlDeRegistro(tx, 'vehiculo', { id: vehiculoId }, () => tx.$queryRaw`SELECT veh_id, veh_placa, veh_estado FROM vehiculos WHERE veh_id = ${vehiculoId} FOR UPDATE`);
     if (!vehiculo) throw noEncontrado('vehiculo_no_encontrado', 'El vehículo seleccionado ya no existe');
     if (vehiculo.veh_estado !== 'disponible') {
       throw conflicto('vehiculo_no_disponible', 'El vehículo ya no está disponible para asignación');
     }
 
-    const [conductor] = await tx.$queryRaw`SELECT cnd_id, cnd_estado, cnd_fecha_vencimiento_licencia FROM conductores WHERE cnd_id = ${conductorId} FOR UPDATE`;
+    const [conductor] = await sqlDeRegistro(tx, 'conductor', { id: conductorId }, () => tx.$queryRaw`SELECT cnd_id, cnd_estado, cnd_fecha_vencimiento_licencia FROM conductores WHERE cnd_id = ${conductorId} FOR UPDATE`);
     if (!conductor || conductor.cnd_estado !== 'activo') {
       throw conflicto('conductor_no_activo', 'El conductor seleccionado no está activo');
     }
@@ -113,11 +114,11 @@ async function cerrar(id, entrada = {}) {
   if (observaciones && observaciones.length > 500) throw invalido('Las observaciones no pueden superar 500 caracteres');
 
   await prisma.$transaction(async (tx) => {
-    const [asignacion] = await tx.$queryRaw`SELECT asv_id, asv_vehiculo_id, asv_estado FROM asignaciones_vehiculo WHERE asv_id = ${asignacionId} FOR UPDATE`;
+    const [asignacion] = await sqlDeRegistro(tx, 'asignacionVehiculo', { id: asignacionId }, () => tx.$queryRaw`SELECT asv_id, asv_vehiculo_id, asv_estado FROM asignaciones_vehiculo WHERE asv_id = ${asignacionId} FOR UPDATE`);
     if (!asignacion) throw noEncontrado('asignacion_no_encontrada', 'La asignación ya no existe');
     if (asignacion.asv_estado !== 'activa') throw conflicto('asignacion_cerrada', 'Esta asignación ya fue cerrada');
 
-    await tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`;
+    await sqlDeRegistro(tx, 'vehiculo', { id: asignacion.asv_vehiculo_id }, () => tx.$queryRaw`SELECT veh_id FROM vehiculos WHERE veh_id = ${asignacion.asv_vehiculo_id} FOR UPDATE`);
 
     const salidaEnCurso = await tx.salidaVehiculo.findFirst({
       where: { asignacionId, estado: 'en_curso' },

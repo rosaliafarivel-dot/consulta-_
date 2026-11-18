@@ -3,11 +3,11 @@ const ApiError = require('../../utils/api-error');
 const authService = require('./auth.service');
 
 const login = asyncHandler(async (req, res) => {
-  const { usuario, contrasena } = req.body || {};
+  const { usuario, contrasena, establecimientoId } = req.body || {};
   if (!usuario || !contrasena) {
     throw new ApiError(400, 'datos_invalidos', 'usuario y contrasena son requeridos');
   }
-  const resultado = await authService.iniciarSesion({ usuario, contrasena });
+  const resultado = await authService.iniciarSesion({ usuario, contrasena, establecimientoId });
   res.json({ data: resultado });
 });
 

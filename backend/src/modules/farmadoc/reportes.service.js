@@ -27,7 +27,7 @@ async function dashboard(query = {}, hoy = new Date()) {
   ]);
   const estadoPorSucursal = new Map(movimientos.map((m) => [m.sucursalId, m.estado]));
 
-  const resumen = new Map(departamentos.map((d) => [d.id, {
+  const resumen = new Map(departamentos.filter(d => sucursales.some(s => s.departamentoId === d.id)).map((d) => [d.id, {
     fdd_id: d.id, fdd_nombre: d.nombre, enviado: 0, pendiente: 0, atrasado: 0, sucursales: [],
   }]));
 

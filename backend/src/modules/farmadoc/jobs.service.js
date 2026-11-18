@@ -47,7 +47,7 @@ async function recordatorioCierre({ hoy = new Date(), diasAntesCierre = DIAS_ANT
     }
     const mensaje = `Faltan ${diasRestantes} día(s) para el cierre de ${nombreMes(mes)} y todavía no enviaste el movimiento de ${sucursal.nombre}.`;
     for (const usuarioId of usuarios) {
-      const nueva = await crearNotificacion({ usuarioId, mensaje, tipo: 'recordatorio_cierre', periodoMes: mes, periodoAnio: anio });
+      const nueva = await crearNotificacion({ usuarioId, mensaje, tipo: 'recordatorio_cierre', periodoMes: mes, periodoAnio: anio, sedeId: sucursal.sedeId });
       if (nueva) resultado.creadas += 1;
     }
   }
@@ -79,20 +79,27 @@ async function alertaAtrasados({ hoy = new Date() } = {}) {
   if (directores.length === 0) {
     resultado.sinDirectores = true;
   } else {
-    const lista = resultado.atrasadas.join(', ');
-    const mensaje = atrasadas.length === 1
-      ? `La sucursal ${lista} no envió su movimiento de ${nombreMes(mes)} y ya pasó el cierre.`
-      : `Estas sucursales no enviaron su movimiento de ${nombreMes(mes)} y ya pasó el cierre: ${lista}.`;
-    for (const { id } of directores) {
-      const nueva = await crearNotificacion({ usuarioId: id, mensaje, tipo: 'alerta_atraso_director', periodoMes: mes, periodoAnio: anio });
-      if (nueva) resultado.creadas += 1;
+    const porSede = new Map();
+    for (const sucursal of atrasadas) {
+      if (!porSede.has(sucursal.sedeId)) porSede.set(sucursal.sedeId, []);
+      porSede.get(sucursal.sedeId).push(sucursal.nombre);
+    }
+    for (const [sedeId, nombres] of porSede) {
+      const lista = nombres.join(', ');
+      const mensaje = nombres.length === 1
+        ? `La sucursal ${lista} no envió su movimiento de ${nombreMes(mes)} y ya pasó el cierre.`
+        : `Estas sucursales no enviaron su movimiento de ${nombreMes(mes)} y ya pasó el cierre: ${lista}.`;
+      for (const { id } of directores) {
+        const nueva = await crearNotificacion({ usuarioId: id, mensaje, tipo: 'alerta_atraso_director', periodoMes: mes, periodoAnio: anio, sedeId });
+        if (nueva) resultado.creadas += 1;
+      }
     }
   }
 
   for (const sucursal of atrasadas) {
     const mensaje = `Tu movimiento de ${nombreMes(mes)} de ${sucursal.nombre} sigue sin enviarse y ya pasó el cierre.`;
     for (const usuarioId of await encargadosDe(sucursal.id)) {
-      const nueva = await crearNotificacion({ usuarioId, mensaje, tipo: 'alerta_atraso_encargado', periodoMes: mes, periodoAnio: anio });
+      const nueva = await crearNotificacion({ usuarioId, mensaje, tipo: 'alerta_atraso_encargado', periodoMes: mes, periodoAnio: anio, sedeId: sucursal.sedeId });
       if (nueva) resultado.creadas += 1;
     }
   }

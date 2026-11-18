@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription, from, of } from 'rxjs';
 import { catchError, map, mergeMap, switchMap } from 'rxjs/operators';
 import { ActivoService } from '../../../core/services/activo.service';
@@ -9,7 +9,7 @@ import {
 } from '../../../core/models/activo.model';
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { ActivoParaActa } from '../../../shared/services/pdf-activos.service';
-import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
+import { AccionTabla } from '../../../shared/components/data-table/data-table.component';
 import { ConfirmService } from '../../../shared/services/confirm.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { PdfActivosService } from '../../../shared/services/pdf-activos.service';
@@ -17,6 +17,8 @@ import { formatearFecha, mensajeError, textoCalidad, textoEstado, tonoCalidad, t
 
 type Vista = 'listado' | 'formulario' | 'ficha';
 type Accion = null | 'asignar' | 'salida' | 'baja';
+type AccionInventario = Omit<AccionTabla, 'visible'> & { visible?: (activo: ActivoFijo) => boolean };
+const ACTIVOS_POR_PAGINA = 25;
 
 const FORM_VACIO = (): ActivoNuevo => ({
   codigo: '', nombre: '', marca: '', modelo: '', serie: '', calidad: 'REGULAR',
@@ -33,6 +35,7 @@ export class InventarioPage implements OnInit, OnDestroy {
   vista: Vista = 'listado';
   accion: Accion = null;
   cargando = true;
+  errorListado = false;
   guardando = false;
 
   catalogo: ActivoCatalogo | null = null;
@@ -48,7 +51,12 @@ export class InventarioPage implements OnInit, OnDestroy {
   ultimoMovimiento: { activoId: number; abrir: () => void } | null = null;
   /** Custodios como opciones del desplegable con buscador (se arma una vez al cargar el catálogo). */
   custodiosOpc: OpcionBuscable[] = [];
-  readonly porPagina = 50;
+  readonly porPagina = ACTIVOS_POR_PAGINA;
+  activoMenu: ActivoFijo | null = null;
+  eventoMenu?: Event;
+  private esperaBusqueda?: ReturnType<typeof setTimeout>;
+  private cargaListado?: Subscription;
+  private cargaFicha?: Subscription;
   /** Miniaturas en el listado: opcionales porque cada una es una petición (la foto se pide con sesión). */
   fotosVisibles = false;
   private miniaturas = new Map<number, string>();
@@ -61,6 +69,14 @@ export class InventarioPage implements OnInit, OnDestroy {
   salida = { motivo: 'MANTENIMIENTO' as MotivoSalida, destino: '', fechaRetornoEstimada: '', observaciones: '' };
   motivoBaja = '';
 
+  @ViewChild('panelAsignacion')
+  set panelAsignacion(panel: ElementRef<HTMLElement> | undefined) {
+    const elemento = panel?.nativeElement;
+    if (!elemento) return;
+    elemento.focus({ preventScroll: true });
+    elemento.scrollIntoView({ block: 'nearest' });
+  }
+
   readonly motivos = Object.entries(MOTIVO_SALIDA_UI).map(([valor, label]) => ({ valor: valor as MotivoSalida, label }));
   readonly formatearFecha = formatearFecha;
   readonly textoEstado = textoEstado;
@@ -68,29 +84,15 @@ export class InventarioPage implements OnInit, OnDestroy {
   readonly textoCalidad = textoCalidad;
   readonly tonoCalidad = tonoCalidad;
 
-  private readonly columnasBase: ColumnaTabla[] = [
-    { clave: 'codigo', titulo: 'Código' },
-    { clave: 'nombre', titulo: 'Activo' },
-    { clave: 'categoria', titulo: 'Categoría' },
-    { clave: 'zona', titulo: 'Zona' },
-    { clave: 'custodio', titulo: 'Custodio' },
-    { clave: 'area', titulo: 'Área' },
-    { clave: 'calidad', titulo: 'Calidad' },
-    { clave: 'estado', titulo: 'Estado' }
-  ];
-  private readonly columnasConFoto: ColumnaTabla[] = [{ clave: 'foto', titulo: 'Foto', imagen: true }, ...this.columnasBase];
-
-  get columnas(): ColumnaTabla[] { return this.fotosVisibles ? this.columnasConFoto : this.columnasBase; }
-
-  /** Botones de icono de cada fila, como en la lista de activos de SIACFI. */
-  readonly acciones: AccionTabla[] = [
-    { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary', visible: f => f['_estado'] !== 'BAJA' },
+  readonly acciones: AccionInventario[] = [
+    { id: 'editar', icono: 'create-outline', titulo: 'Editar', tono: 'primary', visible: a => a.estado !== 'BAJA' },
     { id: 'historial', icono: 'time-outline', titulo: 'Históricos del activo (PDF)', tono: 'medium' },
-    { id: 'transferir', icono: 'swap-horizontal-outline', titulo: 'Asignar / transferir', tono: 'success', visible: f => this.libre(f) },
-    { id: 'devolver', icono: 'return-down-back-outline', titulo: 'Devolver a Activos Fijos', tono: 'warning', visible: f => this.libre(f) && !f['_sinCustodio'] && !f['_enActivosFijos'] },
-    { id: 'salida', icono: 'exit-outline', titulo: 'Registrar salida', tono: 'medium', visible: f => this.libre(f) },
+    { id: 'transferir', icono: 'swap-horizontal-outline', titulo: 'Asignar / transferir', tono: 'success', visible: a => this.puedeAsignarActivo(a) },
+    { id: 'devolver', icono: 'return-down-back-outline', titulo: 'Devolver a Activos Fijos', tono: 'warning',
+      visible: a => this.puedeAsignarActivo(a) && !!a.custodio && (a.custodio.area ?? '').trim().toUpperCase() !== 'ACTIVOS FIJOS' },
+    { id: 'salida', icono: 'exit-outline', titulo: 'Registrar salida', tono: 'medium', visible: a => this.puedeAsignarActivo(a) },
     { id: 'qr', icono: 'qr-code-outline', titulo: 'Sacar código QR', tono: 'primary' },
-    { id: 'baja', icono: 'trash-outline', titulo: 'Dar de baja', tono: 'danger', visible: f => this.esAdmin && this.libre(f) }
+    { id: 'baja', icono: 'trash-outline', titulo: 'Dar de baja', tono: 'danger', visible: a => this.esAdmin && this.puedeAsignarActivo(a) }
   ];
 
   constructor(
@@ -105,29 +107,11 @@ export class InventarioPage implements OnInit, OnDestroy {
     return this.auth.obtenerRolActual()?.rls_codigo === 'admin';
   }
 
-  get filas() {
-    return this.items.map(a => ({
-      id: a.id,
-      foto: this.miniaturas.get(a.id) ?? '',
-      codigo: a.codigo,
-      nombre: a.nombre,
-      categoria: a.categoria ?? '—',
-      zona: a.zona ?? '—',
-      custodio: a.custodio?.nombreCompleto ?? 'Sin custodio',
-      area: a.custodio?.area ?? '—',
-      calidad: textoCalidad(a.calidad),
-      estado: textoEstado(a.estado),
-      _estado: a.estado,
-      _enActivosFijos: (a.custodio?.area ?? '').trim().toUpperCase() === 'ACTIVOS FIJOS',
-      _sinCustodio: !a.custodio
-    }));
-  }
+  ngOnInit(): void { this.cargarCatalogo(); }
 
-  get totalPaginas(): number {
-    return Math.max(1, Math.ceil(this.total / (this.filtros.porPagina || 50)));
-  }
-
-  ngOnInit(): void {
+  cargarCatalogo(): void {
+    this.cargando = true;
+    this.errorListado = false;
     this.activos.obtenerCatalogo().subscribe({
       next: c => {
         this.catalogo = c;
@@ -136,33 +120,31 @@ export class InventarioPage implements OnInit, OnDestroy {
         }));
         this.buscar();
       },
-      error: e => { this.cargando = false; this.toast.error(mensajeError(e, 'No se pudo cargar el catálogo')); }
+      error: () => { this.cargando = false; this.errorListado = true; }
     });
   }
 
   // ── Listado ──────────────────────────────────────────────────
   buscar(pagina = 1): void {
+    clearTimeout(this.esperaBusqueda);
+    this.cargaListado?.unsubscribe();
     this.filtros.pagina = pagina;
     this.cargando = true;
-    this.activos.listar(this.filtros).subscribe({
+    this.errorListado = false;
+    this.cargaListado = this.activos.listar({ ...this.filtros }).subscribe({
       next: r => { this.items = r.items; this.total = r.total; this.cargando = false; this.cargarMiniaturas(); },
-      error: e => { this.cargando = false; this.toast.error(mensajeError(e, 'No se pudo cargar el inventario')); }
+      error: () => { this.cargando = false; this.errorListado = true; }
     });
   }
 
-  /** El buscador de la tabla emite (con retraso) lo escrito: se vuelve a la página 1. */
   alBuscarTexto(texto: string): void {
     this.filtros.q = texto;
-    this.buscar(1);
-  }
-
-  cambiarPagina(delta: number): void {
-    const nueva = (this.filtros.pagina || 1) + delta;
-    if (nueva >= 1 && nueva <= this.totalPaginas) this.buscar(nueva);
+    clearTimeout(this.esperaBusqueda);
+    this.esperaBusqueda = setTimeout(() => this.buscar(1), 300);
   }
 
   private filtrosVacios(): ActivoFiltros {
-    return { q: '', estado: '', calidad: '', categoriaId: null, zonaId: null, areaId: null, custodioId: null, sinCustodio: false, pagina: 1, porPagina: 50 };
+    return { q: '', estado: '', calidad: '', categoriaId: null, zonaId: null, areaId: null, custodioId: null, sinCustodio: false, pagina: 1, porPagina: ACTIVOS_POR_PAGINA };
   }
 
   limpiarFiltros(): void {
@@ -176,21 +158,27 @@ export class InventarioPage implements OnInit, OnDestroy {
     return [f.estado, f.calidad, f.categoriaId, f.zonaId, f.areaId, f.custodioId, f.sinCustodio].filter(v => !!v).length;
   }
 
-  abrirFicha(fila: Record<string, any>): void {
-    this.cargarDetalle(fila['id']);
+  abrirFicha(activo: ActivoFijo): void {
+    this.cargarDetalle(activo.id);
   }
 
-  /** Ni dado de baja ni fuera de la institución: se puede asignar, sacar o dar de baja. */
-  private libre(fila: Record<string, any>): boolean {
-    return fila['_estado'] !== 'BAJA' && fila['_estado'] !== 'EN_SALIDA';
+  puedeAsignarActivo(activo: ActivoFijo): boolean {
+    return activo.estado !== 'BAJA' && activo.estado !== 'EN_SALIDA';
   }
 
-  /** Botón de icono de una fila del listado. */
-  ejecutarAccion(ev: { accion: string; fila: Record<string, any> }): void {
-    const id = ev.fila['id'] as number;
-    const item = this.items.find(a => a.id === id);
-    if (!item) return;
-    switch (ev.accion) {
+  abrirMenu(evento: Event, activo: ActivoFijo): void {
+    this.eventoMenu = evento;
+    this.activoMenu = activo;
+  }
+
+  accionesDe(activo: ActivoFijo): AccionInventario[] {
+    return this.acciones.filter(a => !a.visible || a.visible(activo));
+  }
+
+  ejecutarAccion(accion: string, item: ActivoFijo): void {
+    this.activoMenu = null;
+    const id = item.id;
+    switch (accion) {
       case 'qr': this.pdf.etiquetaQr(item); break;
       case 'historial':
         this.activos.obtener(id).subscribe({
@@ -200,20 +188,31 @@ export class InventarioPage implements OnInit, OnDestroy {
         break;
       case 'devolver': this.devolverActivo(item); break;
       case 'editar': this.cargarDetalle(id, () => this.editar()); break;
-      case 'transferir': this.cargarDetalle(id, () => { this.accion = 'asignar'; }); break;
+      case 'transferir':
+        if (this.puedeAsignarActivo(item)) this.cargarDetalle(id, () => this.abrirAccion('asignar'));
+        break;
       case 'salida': this.cargarDetalle(id, () => { this.accion = 'salida'; }); break;
       case 'baja': this.cargarDetalle(id, () => { this.accion = 'baja'; }); break;
     }
   }
 
   private cargarDetalle(id: number, despues?: () => void): void {
-    this.activos.obtener(id).subscribe({
+    this.cargaFicha?.unsubscribe();
+    this.cargaFicha = this.activos.obtener(id).subscribe({
       next: d => { this.detalle = d; this.accion = null; this.accionesAbiertas = false; this.vista = 'ficha'; this.cargarFotos(id); despues?.(); },
       error: e => this.toast.error(mensajeError(e, 'No se pudo abrir la ficha'))
     });
   }
 
-  ngOnDestroy(): void { this.liberarFotos(); this.liberarMiniaturas(); }
+  ngOnDestroy(): void {
+    clearTimeout(this.esperaBusqueda);
+    this.cargaListado?.unsubscribe();
+    this.cargaFicha?.unsubscribe();
+    this.liberarFotos();
+    this.liberarMiniaturas();
+  }
+
+  miniatura(id: number): string | undefined { return this.miniaturas.get(id); }
 
   // ── Miniaturas del listado ───────────────────────────────────
   alternarFotos(): void {
@@ -303,6 +302,7 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   // ── Alta y edición ───────────────────────────────────────────
   nuevo(): void {
+    this.cargaFicha?.unsubscribe();
     this.form = FORM_VACIO();
     this.editandoId = null;
     this.vista = 'formulario';
@@ -365,12 +365,21 @@ export class InventarioPage implements OnInit, OnDestroy {
 
   // ── Acciones sobre la ficha ──────────────────────────────────
   abrirAccion(a: Accion): void {
+    if (this.guardando) return;
+    if (a === 'asignar' && this.accion !== a) {
+      if (!this.puedeAsignar) {
+        this.toast.advertencia('El estado del activo no permite asignarlo.');
+        return;
+      }
+      this.asignar = { custodioId: null, tipo: 'TRANSFERENCIA', observaciones: '' };
+    }
     this.accion = this.accion === a ? null : a;
   }
 
   confirmarAsignacion(): void {
     const antes = this.detalle;
-    if (!antes || !this.asignar.custodioId) { this.toast.advertencia('Elija un custodio'); return; }
+    if (this.guardando || !antes || !this.puedeAsignarActivo(antes)) return;
+    if (!this.asignar.custodioId) { this.toast.advertencia('Elija un custodio'); return; }
     const destino = this.catalogo?.custodios.find(c => c.id === this.asignar.custodioId) ?? null;
     const { tipo, observaciones } = this.asignar;
     this.guardando = true;
@@ -490,7 +499,7 @@ export class InventarioPage implements OnInit, OnDestroy {
     if (this.detalle) this.pdf.comprobanteSalida(s, this.detalle, this.detalle.custodio);
   }
 
-  get puedeAsignar(): boolean { return !!this.detalle && !['BAJA', 'EN_SALIDA'].includes(this.detalle.estado); }
+  get puedeAsignar(): boolean { return !!this.detalle && this.puedeAsignarActivo(this.detalle); }
   get puedeSalir(): boolean { return this.puedeAsignar; }
   /** Se puede devolver si tiene custodio vigente que no sea ya de Activos Fijos. */
   get puedeDevolver(): boolean {
