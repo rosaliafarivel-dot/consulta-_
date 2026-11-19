@@ -7,7 +7,7 @@ function camposUnicos(error) {
 
 function esClavePrimaria(error) {
   const campos = camposUnicos(error);
-  return campos.length === 1 && (campos[0] === 'id' || /_pkey$/.test(campos[0]) || /^(per|afl|pln|ldv)_id$/.test(campos[0]));
+  return campos.length === 1 && (campos[0] === 'id' || /_pkey$/.test(campos[0]) || /^(per|afl|pln|ldv|rlf|dcr|ada|aus|dld)_id$/.test(campos[0]));
 }
 
 function errorPersonaDuplicada(error) {

@@ -20,7 +20,8 @@ BEGIN
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.conkey[1]
     WHERE n.nspname = 'public' AND c.relname IN
       ('personas', 'afiliaciones', 'planificaciones_medicas', 'ausencias',
-       'lotes_desvinculacion', 'detalles_lote_desvinculacion', 'auditoria_afiliacion')
+       'lotes_desvinculacion', 'detalles_lote_desvinculacion', 'auditoria_afiliacion',
+       'relaciones_familiares', 'documentos_respaldo')
     ORDER BY c.relname
   LOOP
     EXECUTE format('LOCK TABLE public.%I IN SHARE ROW EXCLUSIVE MODE', r.tabla);

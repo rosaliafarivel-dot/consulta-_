@@ -8,6 +8,7 @@ if(!/^integra_revision_sedes_[a-z0-9_]+$/.test(base||''))throw new Error('Indica
 const url=new URL(process.env.DATABASE_URL);
 if(decodeURIComponent(url.pathname.slice(1))===base)throw new Error('No probar sobre la base origen.');
 url.pathname='/'+base;process.env.DATABASE_URL=url.toString();
+delete process.env.SERVIDOR_PRINCIPAL_HABILITADO;delete process.env.INTEGRA_PERFIL_SERVIDOR;
 process.env.SERVIDOR_PRINCIPAL_LOCAL='1';process.env.SERVIDOR_PRINCIPAL_EQUIPO=os.hostname();process.env.SERVIDOR_PRINCIPAL_BASE=base;
 const express=require('express');const request=require('supertest');const bcrypt=require('bcrypt');
 const {Prisma}=require('@prisma/client');const prisma=require('../src/config/prisma-client');
@@ -105,7 +106,51 @@ async function main(){
     assert(!(await request(app).get('/api/establecimientos?paraLogin=true')).body.data.some(e=>e.stb_id===-1));
     assert.equal((await api('get','activos',tokenSC)).status,200);
     process.env.SERVIDOR_PRINCIPAL_LOCAL='1';const nodeEnv=process.env.NODE_ENV;process.env.NODE_ENV='production';
-    assert.equal((await api('get','activos')).status,401);if(nodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=nodeEnv;
+    assert.equal((await api('get','activos')).status,401);
+    process.env.SERVIDOR_PRINCIPAL_HABILITADO='1';process.env.INTEGRA_PERFIL_SERVIDOR='principal';
+    const prod=await login(usuarios[0],-1);assert.equal(prod.status,200,JSON.stringify(prod.body));
+    const prodToken=prod.body.data.token;
+    const catalogoProd=await request(app).get('/api/establecimientos?paraLogin=true');
+    assert(catalogoProd.body.data.some(e=>e.stb_id===-1));
+    const globalProd=await api('get','activos',prodToken);assert.equal(globalProd.body.data.total,await prisma.activoFijo.count());
+    assert.equal((await login(usuarios[1],-1)).status,403);
+    const editarProd=await api('put',ruta,prodToken).set('X-Integra-Sede-Operacion',String(sc.id)).send({nombre:'PRUEBA CENTRAL PRODUCCION '+crypto.randomUUID()});
+    assert.equal(editarProd.status,200,JSON.stringify(editarProd.body));
+    const filtrarProd=await api('get','activos',prodToken).set('X-Integra-Sede-Operacion',String(sc.id));
+    assert.equal(filtrarProd.body.data.total,await prisma.activoFijo.count({where:{sedeId:sc.id}}));
+    process.env.INTEGRA_PERFIL_SERVIDOR='sucursal';
+    assert.equal((await api('get','activos',prodToken)).status,401);
+    assert.equal((await login(usuarios[0],-1)).status,403);
+    assert(!(await request(app).get('/api/establecimientos?paraLogin=true')).body.data.some(e=>e.stb_id===-1));
+    assert.equal((await api('get','activos',tokenSC)).status,200);
+    delete process.env.SERVIDOR_PRINCIPAL_HABILITADO;delete process.env.INTEGRA_PERFIL_SERVIDOR;
+    if(nodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=nodeEnv;
+    const codigoSql = require('fs').readFileSync(path.join(__dirname,'../../deploy/sedes/06_activar_servidor_principal.sql'),'utf8');
+    const principalSql = require('../src/config/servidor-principal-local');
+    const revertir = new Error('REVERTIR_PRUEBA_CONFIG_SQL');
+    process.env.NODE_ENV='production';process.env.SERVIDOR_PRINCIPAL_LOCAL='0';
+    try {
+      await prisma.$transaction(async tx => {
+        await tx.$executeRawUnsafe(codigoSql.match(/CREATE TABLE[\s\S]*?\);/)[0]);
+        await tx.$executeRawUnsafe(codigoSql.match(/INSERT INTO[\s\S]*?actualizado_en = now\(\);/)[0]);
+        assert.deepEqual(await principalSql.cargarDesdeBase(tx),{estado:'leida'});
+        assert.equal(principalSql.diagnosticar().origen,'sql');
+        const catalogoSql=await request(app).get('/api/establecimientos?paraLogin=true');
+        assert(catalogoSql.body.data.some(e=>e.stb_id===-1));
+        const loginSql=await login(usuarios[0],-1);assert.equal(loginSql.status,200,JSON.stringify(loginSql.body));
+        const todosSql=await api('get','activos',loginSql.body.data.token);
+        assert.equal(todosSql.body.data.total,await prisma.activoFijo.count());
+        assert.equal((await login(usuarios[1],-1)).status,403);
+        await tx.$executeRawUnsafe('UPDATE public.integra_configuracion_servidor SET habilitado=false WHERE id=1');
+        await principalSql.cargarDesdeBase(tx);
+        assert.equal((await api('get','activos',loginSql.body.data.token)).status,401);
+        assert(!(await request(app).get('/api/establecimientos?paraLogin=true')).body.data.some(e=>e.stb_id===-1));
+        throw revertir;
+      },{timeout:15000});
+    } catch(error) { if(error!==revertir)throw error; }
+    await principalSql.cargarDesdeBase(prisma);
+    if(nodeEnv===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=nodeEnv;
+    process.env.SERVIDOR_PRINCIPAL_LOCAL='1';
     assert.equal(await prisma.establecimiento.count(),totalSedes);
     console.log(JSON.stringify({modelosGlobales:Object.keys(conteos.body.data).length,activosPrincipal:global.body.data.total,
       activosSantaCruz:local.body.data.total,restricciones:'Sólo administrador; edición por sucursal validada; deshabilitar o cambiar entorno invalida sesión global; sedes normales siguen aisladas; sin crear sucursal física'},null,2));

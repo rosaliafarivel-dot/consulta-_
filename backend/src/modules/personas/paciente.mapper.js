@@ -6,6 +6,7 @@
  * saber nada de Afiliacion ni RelacionFamiliar: solo lee `rol` y `derechos`.
  */
 
+const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
 const { enCesantia } = require('../../utils/baja');
 
 const ESTADOS_RELACION_CON_COBERTURA = ['VALIDADA', 'PENDIENTE', 'OBSERVADA'];
@@ -149,7 +150,7 @@ function mapPaciente(persona) {
   return {
     id: persona.id,
     establecimientoId: persona.establecimientoId ?? null,
-    tipoDocumento: persona.tipoDocumento,
+    tipoDocumento: normalizarTipoDocumento(persona.tipoDocumento),
     numeroDocumento: persona.numeroDocumento,
     complemento: persona.complemento,
     lugarExpedicion: persona.lugarExpedicion,

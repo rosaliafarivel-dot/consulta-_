@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
+const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
 const { nombreCompleto } = require('../personas/paciente.mapper');
 
 const PARENTESCOS = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', 'HERMANO', 'OTRO'];
@@ -27,7 +28,7 @@ function mapRelacion(r) {
     titularNombre: r.titular ? nombreCompleto(r.titular) : null,
     beneficiarioPersonaId: r.beneficiarioPersonaId,
     beneficiarioNombre: r.beneficiario ? nombreCompleto(r.beneficiario) : null,
-    beneficiarioTipoDocumento: r.beneficiario?.tipoDocumento ?? null,
+    beneficiarioTipoDocumento: r.beneficiario ? normalizarTipoDocumento(r.beneficiario.tipoDocumento) : null,
     beneficiarioNumeroDocumento: r.beneficiario?.numeroDocumento ?? null,
     parentesco: r.parentesco,
     fechaInicio: r.fechaInicio,
@@ -113,15 +114,15 @@ async function crear(datos, req) {
   const [titular, beneficiario] = await Promise.all([
     prisma.persona.findUnique({
       where: { id: Number(titularPersonaId) },
-      include: { afiliaciones: { where: { fechaFin: null } } },
+      include: { afiliaciones: { where: { fechaFin: null, estado: 'ACTIVA' } } },
     }),
     prisma.persona.findUnique({ where: { id: Number(beneficiarioPersonaId) } }),
   ]);
   if (!titular) throw new ApiError(404, 'titular_no_encontrado', 'El titular no existe');
   if (!beneficiario) throw new ApiError(404, 'beneficiario_no_encontrado', 'El beneficiario no existe');
-  if (!titular.afiliaciones.length) {
+  if (!titular.afiliaciones.some(a => a.fechaFin === null && a.estado === 'ACTIVA')) {
     throw new ApiError(409, 'titular_sin_afiliacion',
-      'El titular no tiene una afiliación vigente a la cual asociar beneficiarios');
+      'El titular seleccionado no tiene una afiliación ACTIVA y abierta en esta sucursal. Revise su historial de afiliación antes de asociar beneficiarios.');
   }
 
   await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco });
@@ -130,25 +131,18 @@ async function crear(datos, req) {
   // acreditar el vínculo para considerarla validada.
   const estado = datos.documentoRespaldoId ? (datos.estado ?? 'VALIDADA') : 'PENDIENTE';
 
-  const creada = await prisma.relacionFamiliar.create({
-    data: {
-      titularPersonaId: Number(titularPersonaId),
-      beneficiarioPersonaId: Number(beneficiarioPersonaId),
-      parentesco,
-      fechaInicio: soloFecha(fechaInicio),
-      estado,
-      documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
-      observacion: datos.observacion ?? null,
-    },
-    include: INCLUDE,
-  });
-
-  await auditoria.registrar(req, {
-    operacion: 'ALTA',
-    entidad: 'relacion_familiar',
-    entidadId: creada.id,
-    documentoRespaldoId: creada.documentoRespaldoId,
-    motivo: datos.motivo,
+  const creada = await prisma.$transaction(async tx => {
+    const relacion = await tx.relacionFamiliar.create({
+      data: {
+        titularPersonaId: Number(titularPersonaId), beneficiarioPersonaId: Number(beneficiarioPersonaId), parentesco,
+        fechaInicio: soloFecha(fechaInicio), estado,
+        documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
+        observacion: datos.observacion ?? null,
+      }, include: INCLUDE,
+    });
+    await auditoria.registrar(req, { operacion: 'ALTA', entidad: 'relacion_familiar', entidadId: relacion.id,
+      documentoRespaldoId: relacion.documentoRespaldoId, motivo: datos.motivo }, tx);
+    return relacion;
   });
   return mapRelacion(creada);
 }
@@ -197,7 +191,10 @@ async function cambiarEstado(id, { estado, observacion, documentoRespaldoId, mot
  * una forma de registrar ese documento; por eso quedaba bloqueado en PENDIENTE.
  */
 async function acreditar(id, datos, req) {
-  const tipoDocumento = String(datos.tipoDocumento ?? '').trim().toUpperCase();
+  const entrada = String(datos.tipoDocumento ?? '').trim().toUpperCase();
+  if (!entrada) throw new ApiError(400, 'documento_invalido', 'Seleccione un tipo de documento de respaldo válido');
+  const tipoIdentidad = normalizarTipoDocumento(entrada);
+  const tipoDocumento = tipoIdentidad === 'CERT_NAC' ? 'CERTIFICADO_NACIMIENTO' : tipoIdentidad;
   const numeroDocumento = String(datos.numeroDocumento ?? '').trim();
 
   if (!TIPOS_DOCUMENTO_RESPALDO.includes(tipoDocumento)) {

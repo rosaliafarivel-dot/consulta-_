@@ -23,6 +23,7 @@ const datosValidos = {
 describe('relaciones-familiares.service.crear', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(async cb => cb(prisma));
     prisma.persona.findUnique
       .mockResolvedValueOnce(titularConAfiliacion)
       .mockResolvedValueOnce(beneficiario);
@@ -68,6 +69,16 @@ describe('relaciones-familiares.service.crear', () => {
     }]);
     await expect(service.crear(datosValidos))
       .rejects.toMatchObject({ status: 409, code: 'relacion_duplicada' });
+  });
+
+  it.each([['CIE', 'CERT_NAC'], ['CERT_NAC', 'CIE'], ['CI', 'CIE'], ['CI', 'CERT_NAC']])('permite titular %s y beneficiario %s si la afiliación está activa', async (tipoTitular, tipoBeneficiario) => {
+    prisma.persona.findUnique.mockReset().mockResolvedValueOnce({ ...titularConAfiliacion, tipoDocumento: tipoTitular }).mockResolvedValueOnce({ ...beneficiario, tipoDocumento: tipoBeneficiario });
+    await expect(service.crear(datosValidos)).resolves.toMatchObject({ estado: 'PENDIENTE' });
+  });
+  it('rechaza una afiliación inactiva aunque no tenga fecha final', async () => {
+    prisma.persona.findUnique.mockReset().mockResolvedValueOnce({ ...titularConAfiliacion, afiliaciones: [{ fechaFin: null, estado: 'INACTIVA' }] }).mockResolvedValueOnce(beneficiario);
+    await expect(service.crear(datosValidos)).rejects.toMatchObject({ code: 'titular_sin_afiliacion' });
+    expect(prisma.relacionFamiliar.create).not.toHaveBeenCalled();
   });
 
   it('sin documento de respaldo el vínculo nace PENDIENTE', async () => {

@@ -28,7 +28,7 @@ async function iniciarSesion({ usuario, contrasena, establecimientoId }) {
     throw new ApiError(400, 'sede_requerida', 'Seleccione un establecimiento para iniciar sesión');
   }
   if (esPrincipal && (!principalLocal.habilitado() || registro.rol.codigo !== 'admin')) {
-    throw new ApiError(403, 'principal_local_no_autorizado', 'Servidor principal está disponible solo para administradores en este entorno local');
+    throw new ApiError(403, 'principal_local_no_autorizado', 'Servidor principal requiere una cuenta administradora y estar habilitado en este servidor');
   }
   const sede = esPrincipal ? principalLocal.opcionPrincipal() : await prisma.establecimiento.findUnique({ where: { id: sedeId } });
   if (!esPrincipal && (!sede || sede.estado !== 'activo')) {

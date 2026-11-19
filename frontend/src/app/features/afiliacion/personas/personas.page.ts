@@ -354,7 +354,7 @@ export class PersonasPage implements OnInit {
     if (!p['primerApellido']?.trim()) errores['persona.primerApellido'] = 'Ingrese el primer apellido.';
     if (!p['fechaNacimiento']) errores['persona.fechaNacimiento'] = 'Ingrese la fecha de nacimiento.';
     if (!p['sexo']) errores['persona.sexo'] = 'Seleccione el sexo.';
-    if (p['numeroDocumento']?.trim() && !p['lugarExpedicion']) errores['persona.lugarExpedicion'] = 'Seleccione el lugar de expedición del documento.';
+    if (p['tipoDocumento'] === 'CI' && p['numeroDocumento']?.trim() && !p['lugarExpedicion']) errores['persona.lugarExpedicion'] = 'Seleccione el lugar de expedición del documento.';
     const correo = p['correoContacto']?.trim();
     if (correo && !/^[a-z0-9]+(?:\.[a-z0-9]+)*@[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(correo)) errores['persona.correoContacto'] = 'Ingrese un correo válido, por ejemplo nombre@correo.com.';
     const afiliar = this.afiliacionBloqueada || ['condicion','empleadorId','numeroPatronal','totalGanado','cargo','regional','condicionDetalle'].some(c => String(a[c] ?? '').trim());
@@ -419,7 +419,7 @@ export class PersonasPage implements OnInit {
     const p = this.formPersona;
     const identidadOk = !!(p['nombres']?.trim() && p['primerApellido']?.trim() && p['fechaNacimiento'] && p['sexo']);
     // Si se declara documento, la expedición es obligatoria (regla del backend).
-    const documentoOk = !p['numeroDocumento']?.trim() || !!p['lugarExpedicion'];
+    const documentoOk = p['tipoDocumento'] !== 'CI' || !p['numeroDocumento']?.trim() || !!p['lugarExpedicion'];
     return identidadOk && documentoOk;
   }
 

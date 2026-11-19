@@ -31,9 +31,9 @@ async function actorDe(req) {
 }
 
 /** Registra una operación sin diff de campos (alta, baja, cierre). */
-async function registrar(req, { operacion, entidad, entidadId, motivo, documentoRespaldoId, campo, valorAnterior, valorNuevo }) {
+async function registrar(req, { operacion, entidad, entidadId, motivo, documentoRespaldoId, campo, valorAnterior, valorNuevo }, db = prisma) {
   const { usuarioId, usuario } = await actorDe(req);
-  await prisma.auditoriaAfiliacion.create({
+  await db.auditoriaAfiliacion.create({
     data: {
       usuarioId,
       usuario,

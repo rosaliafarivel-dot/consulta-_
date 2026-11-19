@@ -1,4 +1,6 @@
-# Servidor principal: vista global de este entorno
+# Servidor principal: desarrollo y central de producción
+
+Actualización: también puede habilitarse explícitamente en Linux/producción. Seguir `deploy/sedes/SERVIDOR-PRINCIPAL-PRODUCCION.md`; no se habilita copiando SQL ni la configuración Windows.
 
 Se añadió **Servidor principal** al selector del login del entorno Windows de desarrollo. Es una opción virtual de administración, no un establecimiento físico ni una copia de los datos.
 
@@ -31,7 +33,7 @@ La configuración se habilitó únicamente en `backend/.env`, que está excluido
 
 No se añadió esta opción a `sedes-institucionales.json`, a Farmacia ni a los SQL de despliegue. No aparece en el catálogo usado por formularios de alta: sólo en la lista del login, mediante `?paraLogin=true`. No se utiliza su identificador virtual como propietario de datos.
 
-El JWT contiene una marca firmada `alcanceDatos=global_local`. Cada solicitud comprueba también la configuración local; una cabecera, un parámetro de búsqueda o una modificación del almacenamiento del navegador no habilitan la vista. En producción no se presenta la opción ni se aceptan sus tokens. Para deshabilitarla aquí, poner `SERVIDOR_PRINCIPAL_LOCAL=0` y reiniciar el backend.
+El JWT contiene una marca firmada `alcanceDatos=global_local`. Cada solicitud comprueba también la configuración local; una cabecera, un parámetro de búsqueda o una modificación del almacenamiento del navegador no habilitan la vista. En producción el modo local no habilita la opción. El central requiere `INTEGRA_PERFIL_SERVIDOR=principal`, `SERVIDOR_PRINCIPAL_HABILITADO=1` y `SERVIDOR_PRINCIPAL_BASE` coincidente con su base. En sucursales permanece deshabilitado. Para deshabilitarla aquí, poner `SERVIDOR_PRINCIPAL_LOCAL=0` y reiniciar el backend.
 
 Esta vista consulta **la base de este entorno**. No descarga datos de otros servidores ni implementa la sincronización offline pendiente.
 

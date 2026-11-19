@@ -25,6 +25,7 @@
  * sus datos después no la cambia.
  */
 
+const ApiError = require('./api-error');
 const MESES_MUJER = 50;
 
 /** Primera letra útil, en mayúscula. Devuelve '' si no hay ninguna. */
@@ -92,7 +93,7 @@ async function generarMatriculaUnica(persona, estaTomada) {
     const candidata = `${base}${n}`;
     if (!(await estaTomada(candidata))) return candidata;
   }
-  throw new Error(`No hay dígito de diferenciación libre para la matrícula ${base}`);
+  throw new ApiError(409, 'matricula_sin_disponibilidad', 'No hay dígito de diferenciación libre para la matrícula generada. Solicite revisión antes de registrar otra persona con esos datos.');
 }
 
 module.exports = { generarMatricula, generarMatriculaUnica, MESES_MUJER };

@@ -1,5 +1,17 @@
 # Aplicación desde pgAdmin 4
 
+La opción **Servidor principal** del login es virtual y no se agrega con estos
+SQL de catálogo. La alternativa `06_activar_servidor_principal.sql` configura
+la activación del central y requiere desplegar el backend que la lee al arrancar.
+Para habilitarla en el central Linux de producción hay que desplegar el
+código actualizado y configurar el backend según
+`SERVIDOR-PRINCIPAL-PRODUCCION.md`.
+
+Para cargar todas las sedes y limpiar previamente el catálogo anterior, usar el
+archivo autocontenido `06_principal_limpiar_y_cargar_sedes.sql` siguiendo
+`LIMPIAR-Y-CARGAR-PRINCIPAL.md`. Borra entradas no oficiales sin referencias y
+conserva inactivas las utilizadas; no borra en cascada datos relacionados.
+
 ## Qué archivo corresponde a cada servidor
 
 | Entorno | Archivo | Resultado en los catálogos activos |

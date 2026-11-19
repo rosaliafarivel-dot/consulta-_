@@ -114,6 +114,8 @@ export const ETIQUETA_DOCUMENTO: Record<string, string> = {
   CI: 'Cédula de identidad',
   PAS: 'Pasaporte',
   CIE: 'Cédula de identidad de extranjero',
+  CE: 'Cédula de identidad de extranjero',
+  CN: 'Certificado de nacimiento',
   CERT_NAC: 'Certificado de nacimiento',
   CERTIFICADO_NACIMIENTO: 'Certificado de nacimiento',
   CERTIFICADO_MATRIMONIO: 'Certificado de matrimonio',

@@ -280,7 +280,7 @@
           <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['complemento']"></ion-input>
         </app-form-field>
 
-        <app-form-field [error]="errorCampo('persona.lugarExpedicion')" data-campo="persona.lugarExpedicion" label="Lugar de expedición" hint="Obligatorio si hay documento">
+        <app-form-field [error]="errorCampo('persona.lugarExpedicion')" data-campo="persona.lugarExpedicion" label="Lugar de expedición" hint="Obligatorio para cédula de identidad">
           <ion-select [(ngModel)]="formPersona['lugarExpedicion']" interface="popover" placeholder="Seleccione">
             <ion-select-option *ngFor="let e of expediciones" [value]="e">{{ e }}</ion-select-option>
           </ion-select>

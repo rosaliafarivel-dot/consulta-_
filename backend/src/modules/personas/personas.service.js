@@ -7,6 +7,8 @@ const validacionIdentidad = require('../validacion-identidad/validacion-identida
 const { generarMatriculaUnica } = require('../../utils/matricula');
 const { matriculaTomada } = require('../../utils/unicidad-matricula');
 const { errorPersonaDuplicada, camposUnicos } = require('../../utils/conflicto-unico');
+const { solicitudActual } = require('../../middleware/contexto-solicitud');
+const { normalizarTipoDocumento, filtroTipoDocumento } = require('../../utils/documento-identidad');
 const { datosIniciales } = require('../afiliaciones/afiliaciones.service');
 
 const SEXOS = ['M', 'F'];
@@ -22,8 +24,8 @@ function validarAlta(d) {
   }
   // El documento es opcional (un recién nacido se afilia antes de tener CI),
   // pero si viene, debe traer lugar de expedición.
-  if (d.numeroDocumento && !d.lugarExpedicion) {
-    throw new ApiError(400, 'expedicion_requerida', 'Si se informa el documento, el lugar de expedición es obligatorio');
+  if (d.numeroDocumento && normalizarTipoDocumento(d.tipoDocumento) === 'CI' && !d.lugarExpedicion) {
+    throw new ApiError(400, 'expedicion_requerida', 'Para la cédula de identidad, el lugar de expedición es obligatorio');
   }
 }
 
@@ -120,14 +122,21 @@ function datosDesde(d, parcial = false) {
     data[campo] = textoSinSimbolos(d[campo], etiqueta, admiteNumeros) ?? porDefecto;
   };
   set('tipoDocumento', d.tipoDocumento, 'CI');
-  if (data.tipoDocumento !== undefined && data.tipoDocumento !== null) data.tipoDocumento = data.tipoDocumento.toUpperCase();
+  if (data.tipoDocumento !== undefined && data.tipoDocumento !== null) data.tipoDocumento = normalizarTipoDocumento(data.tipoDocumento);
   setSinSimbolos('numeroDocumento', 'Número de documento', true);
   setSinSimbolos('complemento', 'Complemento', true);
   set('lugarExpedicion', d.lugarExpedicion);
   setSinSimbolos('nombres', 'Nombres');
   setSinSimbolos('primerApellido', 'Primer apellido');
   setSinSimbolos('segundoApellido', 'Segundo apellido');
-  if (!parcial || d.fechaNacimiento !== undefined) data.fechaNacimiento = new Date(d.fechaNacimiento);
+  if (!parcial || d.fechaNacimiento !== undefined) {
+    const fecha = d.fechaNacimiento instanceof Date ? d.fechaNacimiento : new Date(String(d.fechaNacimiento ?? ''));
+    const original = d.fechaNacimiento instanceof Date && Number.isFinite(fecha.getTime()) ? fecha.toISOString().slice(0, 10) : String(d.fechaNacimiento ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(original) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== original) {
+      throw new ApiError(400, 'fecha_nacimiento_invalida', 'Ingrese una fecha de nacimiento válida');
+    }
+    data.fechaNacimiento = fecha;
+  }
   set('sexo', d.sexo);
   setSinSimbolos('nacionalidad', 'Nacionalidad');
   set('estadoCivil', d.estadoCivil);
@@ -187,7 +196,7 @@ async function buscarDuplicado({ tipoDocumento = 'CI', numeroDocumento, compleme
     // distinguir, por ejemplo, CI 2059273 de CI 2059273-1B. Lo que nunca se
     // permite es repetir la misma combinación completa.
     where: {
-      tipoDocumento: (texto(tipoDocumento) ?? 'CI').toUpperCase(),
+      tipoDocumento: filtroTipoDocumento(tipoDocumento),
       numeroDocumento: documento,
       complemento: texto(complemento)?.toUpperCase() ?? null,
     },
@@ -212,7 +221,7 @@ async function obtenerPaciente(id) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -241,7 +250,14 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, pag
       ],
     });
   }
-  if (rol === 'TITULAR') condiciones.push({ afiliaciones: { some: { fechaFin: null } } });
+  if (rol === 'TITULAR') {
+    const paraRelacion = paraVinculo === 'true' || paraVinculo === true;
+    const req = solicitudActual();
+    const sede = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
+    condiciones.push({ afiliaciones: { some: { fechaFin: null,
+      ...(paraRelacion ? { estado: 'ACTIVA', ...(sede ? { sedeId: sede } : {}) } : {})
+    } } });
+  }
   if (rol === 'BENEFICIARIO') condiciones.push({ relacionComoBeneficiario: { some: { fechaFin: null } } });
   const buscarParaBaja = paraBaja === 'true' || paraBaja === true;
   const abierto = { fechaFin: null };
@@ -324,7 +340,7 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
   const complementoBuscado = texto(complemento);
   const tipo = (texto(tipoDocumento) ?? 'CI').toUpperCase();
   const where = { numeroDocumento: documento.toUpperCase() };
-  if (tipo !== 'AUTO') where.tipoDocumento = tipo;
+  if (tipo !== 'AUTO') where.tipoDocumento = filtroTipoDocumento(tipo);
   if (complementoBuscado) where.complemento = complementoBuscado;
 
   const coincidencias = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE, take: 5 });
@@ -373,7 +389,14 @@ async function crear(datos, req) {
   let creada;
   try {
     for (let intento = 0; intento < 3; intento++) {
-      try { creada = await prisma.persona.create({ data }); break; }
+      try {
+        creada = await prisma.$transaction(async tx => {
+          const persona = await tx.persona.create({ data });
+          await auditoria.registrar(req, { operacion: 'ALTA', entidad: 'persona', entidadId: persona.id, motivo: datos.motivo }, tx);
+          return persona;
+        });
+        break;
+      }
       catch (error) {
         if (error?.code !== 'P2002' || !camposUnicos(error).some(c => /matricula/i.test(c)) || intento === 2) throw error;
         data.matricula = await generarMatriculaUnica(data, matriculaTomada);
@@ -387,12 +410,6 @@ async function crear(datos, req) {
     }
     throw error;
   }
-  await auditoria.registrar(req, {
-    operacion: 'ALTA',
-    entidad: 'persona',
-    entidadId: creada.id,
-    motivo: datos.motivo,
-  });
   return obtenerPaciente(creada.id);
 }
 

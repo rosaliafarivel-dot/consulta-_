@@ -151,8 +151,8 @@ SELECT current_database(), version();
 No se han generado instrucciones para sustituir datos de producción ni un SQL de
 replicación listo para ejecutar sin esas comprobaciones. El modo «Servidor
 principal» de la aplicación continúa habilitado sólo en el desarrollo Windows;
-el acceso central de administración en producción se debe habilitar mediante una
-configuración independiente y validada. El agente de sincronización es otro servicio.
+para habilitar administración central en producción seguir
+`deploy/sedes/SERVIDOR-PRINCIPAL-PRODUCCION.md` y desplegar esa revisión. El agente de sincronización es otro servicio.
 
 ## Referencias verificadas
 

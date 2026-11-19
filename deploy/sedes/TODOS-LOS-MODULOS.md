@@ -2,7 +2,7 @@
 
 ## Estado
 
-Excepción local posterior: la opción virtual **Servidor principal**, exclusiva del equipo/base de desarrollo y del rol administrador, permite consulta global con «Todas las sucursales» y consulta y modificaciones limitadas a la sucursal real elegida en su barra. Cambiar la selección recarga la vista y sus datos. Conserva la sede de origen de cada registro. No se incluye en estos SQL ni habilita una excepción en producción. Ver `docs/servidor-principal-local.md`.
+Excepción local posterior: la opción virtual **Servidor principal**, exclusiva del equipo/base de desarrollo y del rol administrador, permite consulta global con «Todas las sucursales» y consulta y modificaciones limitadas a la sucursal real elegida en su barra. Cambiar la selección recarga la vista y sus datos. Conserva la sede de origen de cada registro. No se incluye en estos SQL. Para habilitarlo explícitamente en el central Linux, ver `SERVIDOR-PRINCIPAL-PRODUCCION.md`; no se activa en las sucursales. Ver `docs/servidor-principal-local.md`.
 
 Aplicado en desarrollo Windows con respaldo PostgreSQL previo en `backend/backups`. No se modificó `.env`, no se cambiaron contraseñas y no se accedió al servidor de producción.
 

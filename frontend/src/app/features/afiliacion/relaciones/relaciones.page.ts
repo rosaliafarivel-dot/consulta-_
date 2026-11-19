@@ -79,7 +79,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
     this.subTitulares = this.terminoTitular$.pipe(
       debounceTime(250),
       tap(() => (this.cargandoTitulares = true)),
-      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, rol: 'TITULAR', limit: 5 }).pipe(
+      switchMap(q => this.padron.buscarPacientes({ q: q || undefined, rol: 'TITULAR', paraVinculo: true, limit: 5 }).pipe(
         map(pagina => pagina.items),
         catchError(() => of([] as Paciente[]))
       ))
@@ -170,7 +170,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
 
   elegirTitular(p: Paciente): void {
     clearTimeout(this.cierreListaTitulares);
-    if (p.rol !== 'TITULAR') {
+    if (p.rol !== 'TITULAR' || p.derechos.estadoAfiliacion !== 'ACTIVA') {
       this.avisar(`${p.nombreCompleto} fue encontrado, pero no tiene una afiliación vigente como titular.`);
       return;
     }
@@ -357,7 +357,8 @@ export class RelacionesPage implements OnInit, OnDestroy {
 
   private respaldoPara(r: RelacionFamiliar): { tipoDocumento: string; numeroDocumento: string } {
     if (r.parentesco === 'HIJO') {
-      const tipo = r.beneficiarioTipoDocumento?.trim().toUpperCase();
+      const original = r.beneficiarioTipoDocumento?.trim().toUpperCase();
+      const tipo = original === 'CE' ? 'CIE' : (original === 'CN' || original === 'CERTIFICADO_NACIMIENTO') ? 'CERT_NAC' : original;
       const numero = r.beneficiarioNumeroDocumento?.trim();
       if (numero && (tipo === 'CI' || tipo === 'PAS' || tipo === 'CIE')) {
         return { tipoDocumento: tipo, numeroDocumento: numero };
