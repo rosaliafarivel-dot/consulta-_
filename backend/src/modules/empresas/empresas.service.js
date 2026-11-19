@@ -7,6 +7,14 @@ async function listar() {
   return registros.map(mapEmpresa);
 }
 
+async function obtener(id) {
+  const numero = Number(id);
+  if (!Number.isSafeInteger(numero) || numero <= 0) throw new ApiError(400, 'empresa_invalida', 'Identificador de empresa inválido');
+  const empresa = await prisma.empresa.findUnique({ where: { id: numero } });
+  if (!empresa) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
+  return mapEmpresa(empresa);
+}
+
 async function crear(datos) {
   const creada = await prisma.empresa.create({ data: datosDesdeEntrada(datos) });
   return mapEmpresa(creada);
@@ -107,4 +115,4 @@ function mapEmpresa(e) {
   };
 }
 
-module.exports = { listar, crear, actualizar, mapEmpresa };
+module.exports = { listar, obtener, crear, actualizar, mapEmpresa };

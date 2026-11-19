@@ -2,6 +2,7 @@ import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-p
 import { EMPTY } from 'rxjs';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
+import { RouterTestingModule } from '@angular/router/testing';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { of, throwError } from 'rxjs';
@@ -16,7 +17,7 @@ describe('Gestión de Planillas: revisión', () => {
     api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
-    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
+    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
   it('descarga el Excel del recibo emitido y libera la URL temporal', fakeAsync(() => {

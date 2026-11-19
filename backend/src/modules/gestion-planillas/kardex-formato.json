@@ -1,0 +1,2193 @@
+{
+  "titulo": "KARDEX EMPRESARIAL",
+  "baseColWidth": 10,
+  "anchoColumna": 56.25,
+  "alturas": [
+    46.5,
+    21.75,
+    16.5,
+    16.5,
+    16.5,
+    15.75,
+    15.75,
+    79.5,
+    15,
+    21,
+    21,
+    21,
+    21,
+    21,
+    21
+  ],
+  "combinadas": [
+    "I5:L5",
+    "P5:S5",
+    "A7:A8",
+    "B7:F7",
+    "G7:J7",
+    "K7:K8",
+    "L7:M7",
+    "N7:N8",
+    "O7:R7",
+    "S7:S8",
+    "A1:S1",
+    "B3:F3",
+    "I3:L3",
+    "P3:S3",
+    "B4:F4",
+    "I4:L4",
+    "P4:S4"
+  ],
+  "celdas": [
+    {
+      "fila": 1,
+      "col": 1,
+      "texto": "KARDEX EMPRESARIAL",
+      "font": {
+        "bold": true,
+        "underline": true,
+        "size": 36,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 1,
+      "texto": "Número Patronal:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 2,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 8,
+      "texto": "N I T:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 9,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 14,
+      "texto": "Representante Legal:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 3,
+      "col": 16,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 4,
+      "col": 1,
+      "texto": "Nombre Empresa:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 4,
+      "col": 2,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 4,
+      "col": 8,
+      "texto": "Dirección:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 4,
+      "col": 9,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 4,
+      "col": 14,
+      "texto": "Teléfono:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 4,
+      "col": 16,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 5,
+      "col": 1,
+      "texto": "Gestión:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 5,
+      "col": 2,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 5,
+      "col": 8,
+      "texto": "Zona:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 5,
+      "col": 9,
+      "texto": "",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 5,
+      "col": 14,
+      "texto": "Correo electronico:",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 3
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {},
+      "alignment": {
+        "vertical": "middle"
+      }
+    },
+    {
+      "fila": 5,
+      "col": 16,
+      "texto": "",
+      "font": {
+        "size": 12,
+        "color": {
+          "theme": 1
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "left",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 1,
+      "texto": "MES O CONCEPTO",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 2,
+      "texto": "DATOS PRESENTACION ",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 7,
+      "texto": "APORTE - CONTRIBUCIONES A LA SEGURIDAD SOCIAL",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 11,
+      "texto": "TOTAL APORTES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 12,
+      "texto": "DEDUCCIONES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 14,
+      "texto": "TOTAL APORTE MENOS DEDUCCIONES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 15,
+      "texto": "MULTAS Y SANCIONES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "none"
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 7,
+      "col": 19,
+      "texto": "TOTAL APORTES MENOS DEDUCCIONES MAS ACT.  INTERESES y MULTAS",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 2,
+      "texto": "FECHA PRESENTACION",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 3,
+      "texto": "FECHA DEPÓSITO ",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 4,
+      "texto": "Nº DEPÓSITO",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 5,
+      "texto": "Nº RECIBO DE PAGO DE APORTES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 6,
+      "texto": "RECIBO OFICIAL DE CAJA",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 7,
+      "texto": "Nro. TRAB.",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 8,
+      "texto": "TOTAL SALARIO COTIZABLE BS.",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 9,
+      "texto": "APORTE CORRIENTE O CONVENIO DE PAGO ",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 10,
+      "texto": "POR APORTES DEVENGADOS",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 12,
+      "texto": "MENOS  BAJAS MEDICA",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 13,
+      "texto": "MENOS MIN. SALUD",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 15,
+      "texto": "ACTUALIZACION ",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 16,
+      "texto": "INTERES",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 17,
+      "texto": "MULTAS ",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "right": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    },
+    {
+      "fila": 8,
+      "col": 18,
+      "texto": "MULTA PLANILLA FUERA DE PLAZO",
+      "font": {
+        "bold": true,
+        "size": 12,
+        "color": {
+          "theme": 0
+        },
+        "name": "Calibri",
+        "family": 2,
+        "scheme": "minor"
+      },
+      "fill": {
+        "type": "pattern",
+        "pattern": "solid",
+        "fgColor": {
+          "theme": 4,
+          "tint": -0.249977111117893
+        },
+        "bgColor": {
+          "indexed": 64
+        }
+      },
+      "border": {
+        "left": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "top": {
+          "style": "thin",
+          "color": {
+            "indexed": 64
+          }
+        },
+        "bottom": {
+          "style": "medium",
+          "color": {
+            "indexed": 64
+          }
+        }
+      },
+      "alignment": {
+        "horizontal": "center",
+        "vertical": "middle",
+        "wrapText": true
+      }
+    }
+  ],
+  "columnas": [
+    {
+      "clave": "mesConcepto",
+      "etiqueta": "MES O CONCEPTO",
+      "grupo": "Período",
+      "tipo": "texto",
+      "letra": "A"
+    },
+    {
+      "clave": "fechaPresentacion",
+      "etiqueta": "FECHA PRESENTACION",
+      "grupo": "Datos presentación",
+      "tipo": "fecha",
+      "letra": "B"
+    },
+    {
+      "clave": "fechaDeposito",
+      "etiqueta": "FECHA DEPÓSITO ",
+      "grupo": "Datos presentación",
+      "tipo": "fecha",
+      "letra": "C"
+    },
+    {
+      "clave": "numeroDeposito",
+      "etiqueta": "Nº DEPÓSITO",
+      "grupo": "Datos presentación",
+      "tipo": "texto",
+      "letra": "D"
+    },
+    {
+      "clave": "reciboAportes",
+      "etiqueta": "Nº RECIBO DE PAGO DE APORTES",
+      "grupo": "Datos presentación",
+      "tipo": "texto",
+      "letra": "E"
+    },
+    {
+      "clave": "reciboCaja",
+      "etiqueta": "RECIBO OFICIAL DE CAJA",
+      "grupo": "Datos presentación",
+      "tipo": "texto",
+      "letra": "F"
+    },
+    {
+      "clave": "trabajadores",
+      "etiqueta": "Nro. TRAB.",
+      "grupo": "Aportes",
+      "tipo": "numero",
+      "letra": "G"
+    },
+    {
+      "clave": "salario",
+      "etiqueta": "TOTAL SALARIO COTIZABLE BS.",
+      "grupo": "Aportes",
+      "tipo": "dinero",
+      "letra": "H"
+    },
+    {
+      "clave": "aporteCorriente",
+      "etiqueta": "APORTE CORRIENTE O CONVENIO DE PAGO ",
+      "grupo": "Aportes",
+      "tipo": "dinero",
+      "letra": "I"
+    },
+    {
+      "clave": "devengados",
+      "etiqueta": "POR APORTES DEVENGADOS",
+      "grupo": "Aportes",
+      "tipo": "dinero",
+      "letra": "J"
+    },
+    {
+      "clave": "totalAportes",
+      "etiqueta": "TOTAL APORTES",
+      "grupo": "Aportes",
+      "tipo": "dinero",
+      "letra": "K"
+    },
+    {
+      "clave": "bajasMedicas",
+      "etiqueta": "MENOS  BAJAS MEDICA",
+      "grupo": "Deducciones",
+      "tipo": "dinero",
+      "letra": "L"
+    },
+    {
+      "clave": "minSalud",
+      "etiqueta": "MENOS MIN. SALUD",
+      "grupo": "Deducciones",
+      "tipo": "dinero",
+      "letra": "M"
+    },
+    {
+      "clave": "aporteNeto",
+      "etiqueta": "TOTAL APORTE MENOS DEDUCCIONES",
+      "grupo": "Deducciones",
+      "tipo": "dinero",
+      "letra": "N"
+    },
+    {
+      "clave": "actualizacion",
+      "etiqueta": "ACTUALIZACION ",
+      "grupo": "Multas y sanciones",
+      "tipo": "dinero",
+      "letra": "O"
+    },
+    {
+      "clave": "interes",
+      "etiqueta": "INTERES",
+      "grupo": "Multas y sanciones",
+      "tipo": "dinero",
+      "letra": "P"
+    },
+    {
+      "clave": "multas",
+      "etiqueta": "MULTAS ",
+      "grupo": "Multas y sanciones",
+      "tipo": "dinero",
+      "letra": "Q"
+    },
+    {
+      "clave": "multaPlanillas",
+      "etiqueta": "MULTA PLANILLA FUERA DE PLAZO",
+      "grupo": "Multas y sanciones",
+      "tipo": "dinero",
+      "letra": "R"
+    },
+    {
+      "clave": "totalGeneral",
+      "etiqueta": "TOTAL APORTES MENOS DEDUCCIONES MAS ACT.  INTERESES y MULTAS",
+      "grupo": "Liquidación",
+      "tipo": "dinero",
+      "letra": "S"
+    }
+  ],
+  "logo": {
+    "x": 0.407834375,
+    "y": 0.0585247311827957,
+    "derecha": 1.9376171875,
+    "abajo": 2
+  },
+  "filaDatos": {
+    "font": {
+      "size": 16,
+      "color": {
+        "theme": 1
+      },
+      "name": "Calibri",
+      "family": 2,
+      "scheme": "minor"
+    },
+    "border": {
+      "left": {
+        "style": "thin",
+        "color": {
+          "indexed": 64
+        }
+      },
+      "right": {
+        "style": "thin",
+        "color": {
+          "indexed": 64
+        }
+      },
+      "top": {
+        "style": "thin",
+        "color": {
+          "indexed": 64
+        }
+      },
+      "bottom": {
+        "style": "thin",
+        "color": {
+          "indexed": 64
+        }
+      }
+    },
+    "alignment": {
+      "vertical": "middle",
+      "wrapText": true
+    }
+  },
+  "campos": [
+    {
+      "clave": "numeroPatronal",
+      "etiqueta": "Número Patronal:",
+      "fila": 3,
+      "col": 1,
+      "inicio": 2,
+      "fin": 6
+    },
+    {
+      "clave": "nit",
+      "etiqueta": "N I T:",
+      "fila": 3,
+      "col": 8,
+      "inicio": 9,
+      "fin": 12
+    },
+    {
+      "clave": "representanteLegal",
+      "etiqueta": "Representante Legal:",
+      "fila": 3,
+      "col": 14,
+      "inicio": 16,
+      "fin": 19
+    },
+    {
+      "clave": "nombre",
+      "etiqueta": "Nombre Empresa:",
+      "fila": 4,
+      "col": 1,
+      "inicio": 2,
+      "fin": 6
+    },
+    {
+      "clave": "direccion",
+      "etiqueta": "Dirección:",
+      "fila": 4,
+      "col": 8,
+      "inicio": 9,
+      "fin": 12
+    },
+    {
+      "clave": "telefono",
+      "etiqueta": "Teléfono:",
+      "fila": 4,
+      "col": 14,
+      "inicio": 16,
+      "fin": 19
+    },
+    {
+      "clave": "gestion",
+      "etiqueta": "Gestión:",
+      "fila": 5,
+      "col": 1,
+      "inicio": 2,
+      "fin": 2
+    },
+    {
+      "clave": "zona",
+      "etiqueta": "Zona:",
+      "fila": 5,
+      "col": 8,
+      "inicio": 9,
+      "fin": 12
+    },
+    {
+      "clave": "correo",
+      "etiqueta": "Correo electronico:",
+      "fila": 5,
+      "col": 14,
+      "inicio": 16,
+      "fin": 19
+    }
+  ]
+}

@@ -1,4 +1,71 @@
-<section aria-labelledby="titulo-estado-ingresos">
-  <h2 id="titulo-estado-ingresos">Estado de Ingresos</h2>
-  <p>Esta sección está preparada para su implementación.</p>
+<section aria-labelledby="titulo-estado-ingresos" [attr.aria-busy]="cargando">
+  <div class="encabezado">
+    <div><h2 id="titulo-estado-ingresos">Estado de Ingresos</h2><p class="intro">Cobros aprobados con recibo oficial. {{ todasColumnas ? 'Está viendo todas las columnas de cada cobro.' : 'Abra la flecha de cada fila para consultar su desglose.' }}</p></div>
+    <button type="button" class="secundario" (click)="actualizar()" [disabled]="cargando">Actualizar</button>
+  </div>
+  <form [formGroup]="form" (ngSubmit)="aplicar()" class="filtros" aria-label="Filtros de ingresos">
+    <div class="filtros-principales">
+    <label class="busqueda">Buscar empresa o comprobante<input type="search" formControlName="q" maxlength="160" placeholder="Empresa, patronal, NIT, CUT, recibo o depósito"></label>
+    <label>Desde<input type="date" formControlName="desde"></label>
+    <label>Hasta<input type="date" formControlName="hasta"></label>
+    <label>Período de la planilla<input type="month" formControlName="periodo"></label>
+    </div>
+    <div class="acciones-filtros"><button type="submit" [disabled]="cargando">Aplicar filtros</button><button type="button" class="secundario" (click)="limpiar()" [disabled]="cargando">Limpiar</button><button type="button" class="mas-filtros secundario" (click)="masFiltros = !masFiltros" [attr.aria-expanded]="masFiltros" aria-controls="filtros-adicionales">{{ masFiltros ? 'Mostrar menos filtros' : 'Mostrar más filtros' }}<span *ngIf="filtrosAdicionalesActivos"> ({{ filtrosAdicionalesActivos }} activos)</span></button></div>
+    <div id="filtros-adicionales" class="filtros-adicionales" [hidden]="!masFiltros">
+    <label>Fecha de referencia<select formControlName="fecha"><option value="recibo">Emisión del recibo</option><option value="deposito">Depósito / transferencia</option></select></label>
+    <label>Rubro<select formControlName="rubro"><option value="">Todos los rubros</option><option *ngFor="let rubro of resultado?.rubros" [value]="rubro">{{ rubro }}</option></select></label>
+    <label>Tipo de cobro<select formControlName="estado"><option value="todos">Todos los cobros</option><option value="total">Pago total</option><option value="parcial">Pago parcial</option></select></label>
+    <label>Orden<select formControlName="orden"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
+    <label>Registros por página<select formControlName="tamano"><option [ngValue]="20">20 registros</option><option [ngValue]="30">30 registros</option></select></label>
+    </div>
+    <p class="ayuda referencia-fecha">Desde y hasta se aplican a la {{ form.controls.fecha.value === 'deposito' ? 'fecha del depósito' : 'emisión del recibo' }}.</p>
+  </form>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
+  <p class="cargando" role="status" *ngIf="cargando">Consultando cobros y totales…</p>
+  <ng-container *ngIf="resultado as res">
+    <div *ngIf="!cargando">
+      <div class="resumen" aria-label="Totales de todos los resultados filtrados">
+        <div><span>Recibos encontrados</span><strong>{{ res.total | number }}</strong></div>
+        <div class="recaudado"><span>Total cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong></div>
+        <div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong></div>
+        <div><span>Saldo pendiente</span><strong>Bs {{ mostrar(res.resumen.saldo, 'dinero') }}</strong></div>
+      </div>
+      <p class="ayuda">Totales de todos los resultados filtrados, independientemente de la página. Un pago parcial aporta al cobrado solo el importe recibido.</p>
+      <div class="herramientas">
+        <details class="selector-columnas"><summary>Columnas visibles ({{ columnas.length }})</summary><div class="opciones-columnas">
+          <div class="botones-columnas"><button type="button" class="secundario" (click)="restaurarColumnas()">Vista compacta</button><button type="button" class="secundario" (click)="columnasRelevantes()">Datos más relevantes</button><button type="button" class="secundario" (click)="marcarTodas()" [disabled]="todasColumnas">Marcar todas</button><button type="button" class="secundario" (click)="desmarcarTodas()" [disabled]="!visibles.size">Desmarcar todas</button></div>
+          <label *ngFor="let c of res.columnas"><input type="checkbox" [checked]="visibles.has(c.clave)" (change)="seleccionar(c)">{{ c.etiqueta }}</label>
+        </div></details>
+        <div class="impresion"><span>Formato institucional · 32 columnas</span><button type="button" (click)="imprimir()" [disabled]="imprimiendo || !res.total">{{ imprimiendo ? 'Generando PDF…' : 'Imprimir / PDF' }}</button></div>
+      </div>
+      <p class="sin-dato">«Sin dato» indica información sin fuente disponible; no equivale a cero. Los descuentos de Min. Salud y baja médica están pendientes de definición.</p>
+      <div *ngIf="!res.total" class="vacio"><h3>No hay cobros para estos filtros</h3><p>Pruebe otro rango o empresa. Las declaraciones pendientes y los borradores no se contabilizan como ingresos.</p></div>
+      <p *ngIf="res.total && !visibles.size" class="vacio" role="status">No hay columnas seleccionadas. Marque las que desea consultar o elija «Datos más relevantes».</p>
+      <div *ngIf="res.total && visibles.size" class="tabla-scroll" tabindex="0" role="region" aria-label="Cobros aprobados. Desplace horizontalmente si selecciona más columnas">
+        <table [class.compacta]="esCompacta">
+          <caption class="solo-lectores">Cobros aprobados. {{ todasColumnas ? 'Todas las columnas están visibles.' : 'La primera columna permite desplegar todos los campos del registro.' }}</caption>
+          <thead><tr><th scope="col" *ngIf="!todasColumnas"><span class="solo-lectores">Desglose</span></th><th scope="col" *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [attr.title]="c.etiqueta">{{ tituloColumna(c) }}</th></tr></thead>
+          <tbody>
+            <ng-container *ngFor="let r of res.registros; trackBy: identificar">
+              <tr [class.expandida]="!todasColumnas && abiertos.has(r.id)">
+                <td *ngIf="!todasColumnas"><button type="button" class="flecha" (click)="desplegar(r.id)" [attr.aria-expanded]="abiertos.has(r.id)" [attr.aria-controls]="'detalle-' + r.id" [attr.aria-label]="(abiertos.has(r.id) ? 'Cerrar' : 'Ver') + ' desglose del recibo ' + r.campos['recibo']"><span aria-hidden="true">{{ abiertos.has(r.id) ? '▾' : '▸' }}</span></button></td>
+                <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'empresa'" [class.sin-valor]="valor(r, c) === null"><span [class.recibo-resumido]="c.clave === 'recibo' && !todasColumnas" [attr.title]="mostrar(valor(r, c), c.tipo)">{{ mostrar(valor(r, c), c.tipo) }}</span><small *ngIf="c.clave === 'cobrado' && r.estado !== 'Pago total'">{{ r.estado }}</small></td>
+              </tr>
+              <tr *ngIf="!todasColumnas && abiertos.has(r.id)" class="fila-detalle"><td [attr.colspan]="columnas.length + 1">
+                <section class="detalle" [id]="'detalle-' + r.id" [attr.aria-label]="'Desglose del recibo ' + r.campos['recibo']">
+                  <div class="detalle-cabecera"><div><h3>{{ r.campos['empresa'] }}</h3><p>{{ r.estado }} · CUT: {{ r.codigo || 'Sin dato' }}</p></div><div class="enlaces"><a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">Ver expediente y recibo</a><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: r.empresaId }">Ver empresa en Afiliaciones</a></div></div>
+                  <div class="grupos"><section *ngFor="let grupo of grupos"><h4>{{ grupo }}</h4><dl><div *ngFor="let c of columnasGrupo(grupo)"><dt>{{ c.etiqueta }}</dt><dd [class.sin-valor]="valor(r, c) === null">{{ mostrar(valor(r, c), c.tipo) }}</dd></div></dl></section></div>
+                  <div class="conciliacion"><p>Banco: <strong>{{ r.banco || 'Sin dato' }}</strong></p><p>Saldo pendiente: <strong>Bs {{ mostrar(r.saldo, 'dinero') }}</strong></p><p>Boleta complementaria: <strong>{{ r.complementaria || 'No emitida' }}</strong></p><p>Funcionario: <strong>{{ r.funcionario || 'Sin dato' }}</strong></p></div>
+                  <p class="ayuda">El aporte neto y los recargos provienen del recibo aprobado. Una diferencia negativa identifica un saldo pendiente; no se imputa automáticamente al cajero. El rubro corresponde al padrón actual.</p>
+                </section>
+              </td></tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+      <nav class="paginacion" aria-label="Páginas de ingresos" *ngIf="res.total"><span>Mostrando {{ (res.pagina - 1) * res.tamano + 1 }}–{{ (res.pagina - 1) * res.tamano + res.registros.length }} de {{ res.total }}</span><div><button type="button" class="secundario" (click)="pagina(1)" [disabled]="res.pagina === 1">Primera</button><button type="button" class="secundario" (click)="pagina(res.pagina - 1)" [disabled]="res.pagina === 1">Anterior</button><span aria-live="polite">Página {{ res.pagina }} de {{ res.paginas }}</span><button type="button" class="secundario" (click)="pagina(res.pagina + 1)" [disabled]="res.pagina === res.paginas">Siguiente</button><button type="button" class="secundario" (click)="pagina(res.paginas)" [disabled]="res.pagina === res.paginas">Última</button></div></nav>
+      <p class="ayuda">Consulta: {{ res.consultadoEn | date:'dd/MM/yyyy HH:mm':'-0400' }} (Bolivia). Use «Actualizar» para recuperar nuevos cobros. El PDF incluye todos los resultados filtrados.</p>
+    </div>
+  </ng-container>
 </section>

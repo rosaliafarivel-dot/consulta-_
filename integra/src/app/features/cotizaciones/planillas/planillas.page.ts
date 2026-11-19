@@ -1,5 +1,6 @@
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Component, inject, NgZone, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, interval, Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
@@ -8,6 +9,7 @@ import { ArchivoGestion, DeclaracionGestion, EmpresaGestion, EventoGestion, Pago
 
 @Component({ standalone: false, selector: 'app-planillas', templateUrl: './planillas.page.html', styleUrls: ['./planillas.page.scss'] })
 export class PlanillasPage implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
   private readonly tiempoReal = inject(TiempoRealPlanillasService);
   conectado = false;
   actualizacionPendiente = false;
@@ -56,6 +58,10 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private destruido = false;
 
   ngOnInit() {
+    this.route.queryParamMap.pipe(takeUntil(this.destruir)).subscribe(params => {
+      const id = params.get('declaracion');
+      if (id && /^[a-f0-9-]{36}$/i.test(id)) this.abrir(id, 'historial');
+    });
     this.zona.runOutsideAngular(() => interval(1000).pipe(takeUntil(this.destruir)).subscribe(() => {
       const hoy = this.fechaHoyBolivia();
       if (!this.declaracion?.pagoVerificado && this.pago.fechaPresencial !== hoy) {

@@ -1,4 +1,43 @@
 <section aria-labelledby="titulo-kardex">
-  <h2 id="titulo-kardex">Kardex</h2>
-  <p>Esta sección está preparada para su implementación.</p>
+  <header class="cabecera-kardex"><div><h2 id="titulo-kardex">Kardex</h2><p>Historial empresarial de aportes, deducciones y sanciones por gestión.</p></div></header>
+  <div class="consulta">
+    <form class="buscar-empresa" (ngSubmit)="buscar()" aria-label="Buscar empresa para el Kardex">
+      <label for="empresa-kardex">Empresa, número patronal o NIT</label>
+      <div class="campo-busqueda"><input id="empresa-kardex" type="search" [formControl]="textoEmpresa" maxlength="120" placeholder="Escriba al menos dos caracteres" aria-describedby="ayuda-empresa-kardex"><button type="submit" [disabled]="buscando">{{ buscando ? 'Buscando…' : 'Buscar empresa' }}</button></div>
+      <p id="ayuda-empresa-kardex" class="ayuda">Seleccione una empresa del padrón de Afiliaciones para consultar sus movimientos.</p>
+      <p *ngIf="errorBusqueda" class="error" role="alert">{{ errorBusqueda }}</p>
+      <p *ngIf="busquedaRealizada && !opciones.length" class="ayuda" role="status">No se encontraron empresas. Pruebe con otro nombre, número patronal o NIT.</p>
+      <ul class="resultados-empresa" *ngIf="opciones.length" aria-label="Empresas encontradas"><li *ngFor="let e of opciones"><button type="button" (click)="elegir(e)"><strong>{{ e.razonSocial }}</strong><span>Patronal: {{ e.accesoPortal?.numeroPatronal || 'Sin dato' }} · NIT: {{ e.nit }}</span><span class="seleccionar">Consultar Kardex <span aria-hidden="true">›</span></span></button></li></ul>
+    </form>
+    <form [formGroup]="form" (ngSubmit)="consultar()" class="filtros" aria-label="Filtros del Kardex">
+      <label>Gestión<input type="number" formControlName="gestion" min="1900" max="2200" step="1" [attr.aria-invalid]="form.controls.gestion.invalid && form.controls.gestion.touched"></label>
+      <label>Mes o concepto<select formControlName="mes"><option [ngValue]="0">Toda la gestión</option><option *ngFor="let mes of meses; let i = index" [ngValue]="i + 1">{{ mes }}</option></select></label>
+      <label>Registros por página<select formControlName="tamano"><option [ngValue]="20">20 registros</option><option [ngValue]="30">30 registros</option></select></label>
+      <button type="submit" [disabled]="!empresaId || cargando">Consultar Kardex</button>
+    </form>
+  </div>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p><p *ngIf="mensaje" class="aviso" role="status">{{ mensaje }}</p>
+  <p *ngIf="cargando" class="cargando" role="status">Consultando el Kardex empresarial…</p>
+  <div *ngIf="!resultado && !cargando && !error" class="inicio"><h3>Elija una empresa para comenzar</h3><p>Consulte sus datos de Afiliaciones y los recibos aprobados en la gestión seleccionada.</p></div>
+  <ng-container *ngIf="resultado as res">
+    <div *ngIf="!cargando" [attr.aria-busy]="imprimiendo">
+      <div class="empresa-cabecera"><div><span class="sobre-titulo">EMPRESA CONSULTADA · GESTIÓN {{ res.empresa.gestion }}</span><h3>{{ res.empresa.nombre }}</h3></div><div class="acciones"><button type="button" class="secundario" (click)="actualizar()">Actualizar</button><button type="button" (click)="imprimir()" [disabled]="imprimiendo">{{ imprimiendo ? 'Generando PDF…' : 'Imprimir Kardex / PDF' }}</button></div></div>
+      <section class="ficha" aria-label="Datos de cabecera del Kardex"><dl><div *ngFor="let campo of camposEmpresa"><dt>{{ campo[1] }}</dt><dd [class.sin-dato]="res.empresa[campo[0]] === null">{{ mostrar(res.empresa[campo[0]]) }}</dd></div></dl><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: res.empresa.id }">Ver empresa en Afiliaciones</a></section>
+      <div class="resumen" aria-label="Resumen de todos los movimientos consultados"><div><span>Recibos aprobados</span><strong>{{ res.resumen.recibos }}</strong><small>{{ res.resumen.periodos }} períodos con recibo</small></div><div class="cobrado"><span>Cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong></div><div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong></div><div><span>Saldo pendiente</span><strong>Bs {{ mostrar(res.resumen.saldo, 'dinero') }}</strong></div></div>
+      <p class="ayuda">Totales de todos los movimientos de la consulta. Los pagos parciales se contabilizan por el importe recibido; una boleta complementaria no acredita un nuevo cobro.</p>
+      <div class="barra-movimientos"><div><h3>Movimientos de la gestión</h3><p class="ayuda">{{ vistaCompleta ? 'Las 19 columnas están visibles.' : 'Abra la flecha para consultar todos los campos de un movimiento.' }}</p></div><button type="button" class="secundario" (click)="cambiarVista()" [attr.aria-pressed]="vistaCompleta">{{ vistaCompleta ? 'Vista compacta' : 'Ver las 19 columnas' }}</button></div>
+      <p class="nota">«Sin dato» identifica información sin respaldo disponible. Zona, correo, bajas médicas y Min. Salud permanecen pendientes de fuente oficial; no se sustituyen por cero.</p>
+      <div *ngIf="!res.total" class="vacio"><h3>No hay recibos aprobados en este período</h3><p>Puede consultar otra gestión o imprimir la ficha con sus datos actuales. Los borradores y declaraciones pendientes no se presentan como pagos realizados.</p></div>
+      <div *ngIf="res.total" class="tabla-scroll" tabindex="0" role="region" aria-label="Movimientos del Kardex. Desplace horizontalmente para ver más columnas">
+        <table [class.completa]="vistaCompleta"><caption class="solo-lectores">Kardex empresarial: {{ res.empresa.nombre }}. Gestión {{ res.empresa.gestion }}.</caption><thead><tr><th *ngIf="!vistaCompleta" scope="col"><span class="solo-lectores">Desglose</span></th><th *ngFor="let c of columnas" scope="col" [class.importe]="c.tipo === 'dinero'">{{ encabezado(c) }}</th></tr></thead><tbody>
+          <ng-container *ngFor="let r of res.registros; trackBy: identificar">
+            <tr [class.abierta]="abiertos.has(r.id)"><td *ngIf="!vistaCompleta"><button type="button" class="flecha" (click)="desplegar(r.id)" [attr.aria-expanded]="abiertos.has(r.id)" [attr.aria-controls]="'kardex-' + r.id" [attr.aria-label]="'Desglose de ' + r.campos['mesConcepto']"><span aria-hidden="true">{{ abiertos.has(r.id) ? '▾' : '▸' }}</span></button></td><td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.sin-dato]="r.campos[c.clave] === null"><span [class.recibo-corto]="c.clave === 'reciboCaja' && !vistaCompleta" [attr.title]="mostrar(r.campos[c.clave], c.tipo)">{{ mostrar(r.campos[c.clave], c.tipo) }}</span><small *ngIf="c.clave === 'totalGeneral' && r.estado !== 'Pago total'">{{ r.estado }}</small></td></tr>
+            <tr *ngIf="!vistaCompleta && abiertos.has(r.id)" class="fila-detalle"><td [attr.colspan]="columnas.length + 1"><section class="detalle" [id]="'kardex-' + r.id"><div class="detalle-titulo"><div><h4>{{ r.campos['mesConcepto'] }}</h4><p>{{ r.estado }} · CUT: {{ r.codigo || 'Sin dato' }}</p></div><a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">Ver expediente y recibo</a></div><div class="grupos"><section *ngFor="let grupo of grupos"><h4>{{ grupo }}</h4><dl><div *ngFor="let c of columnasGrupo(grupo)"><dt>{{ c.etiqueta }}</dt><dd [class.sin-dato]="r.campos[c.clave] === null">{{ mostrar(r.campos[c.clave], c.tipo) }}</dd></div></dl></section></div><p class="conciliacion">Cobrado: <strong>Bs {{ mostrar(r.cobrado, 'dinero') }}</strong> · Saldo pendiente: <strong>Bs {{ mostrar(r.saldo, 'dinero') }}</strong></p></section></td></tr>
+          </ng-container>
+        </tbody></table>
+      </div>
+      <nav *ngIf="res.total" class="paginacion" aria-label="Páginas del Kardex"><span>Mostrando {{ (res.pagina - 1) * res.tamano + 1 }}–{{ (res.pagina - 1) * res.tamano + res.registros.length }} de {{ res.total }}</span><div><button type="button" class="secundario" (click)="pagina(res.pagina - 1)" [disabled]="res.pagina === 1">Anterior</button><span aria-live="polite">Página {{ res.pagina }} de {{ res.paginas }}</span><button type="button" class="secundario" (click)="pagina(res.pagina + 1)" [disabled]="res.pagina === res.paginas">Siguiente</button></div></nav>
+      <p class="ayuda">Consulta: {{ res.consultadoEn | date:'dd/MM/yyyy HH:mm':'-0400' }} (Bolivia). La impresión incluye todos los movimientos consultados, no solo esta página.</p>
+    </div>
+  </ng-container>
 </section>

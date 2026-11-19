@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { ModuloService } from '../../../core/services/modulo.service';
+import { EstadoIngresosService } from './estado-ingresos/estado-ingresos.service';
 
 @Component({ standalone: false, template: '<router-outlet></router-outlet>' })
 class ContenedorPruebaComponent {}
@@ -24,7 +25,7 @@ describe('Matriz General: navegación del módulo real', () => {
           loadChildren: () => import('../cotizaciones.module').then(m => m.CotizacionesModule)
         }])
       ],
-      providers: [{ provide: ModuloService, useValue: {
+      providers: [{ provide: EstadoIngresosService, useValue: { listar: () => of({ registros: [], columnas: [], pagina: 1, paginas: 1, tamano: 20, total: 0, resumen: { cobrado: '0.00', liquidado: '0.00', saldo: '0.00' }, rubros: [], filtros: {}, consultadoEn: '2026-11-19T12:00:00Z' }) } }, { provide: ModuloService, useValue: {
         obtenerModulos: () => of([]),
         obtenerMenusDeModulo: () => of([])
       } }]
@@ -68,9 +69,10 @@ describe('Matriz General: navegación del módulo real', () => {
       await navegar(`/cotizaciones/matriz-general/${ruta}`);
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('.panel h2')?.textContent).toBe(titulo);
-      expect(element.querySelector('.panel p')?.textContent).toBe('Esta sección está preparada para su implementación.');
+      if (['estado-ingresos', 'kardex'].includes(ruta)) expect(element.querySelector('.panel form')).not.toBeNull();
+      else expect(element.querySelector('.panel p')?.textContent).toBe('Esta sección está preparada para su implementación.');
       expect(element.querySelector('a[aria-current="page"]')?.textContent).toBe(titulo);
-      expect(element.querySelectorAll('.panel table, .panel form, .panel input').length).toBe(0);
+      if (!['estado-ingresos', 'kardex'].includes(ruta)) expect(element.querySelectorAll('.panel table, .panel form, .panel input').length).toBe(0);
     }
     const enlace = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('nav a');
     fixture.ngZone!.run(() => enlace!.click());

@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
 import { requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
 import { PadronService } from '../../../core/services/padron.service';
@@ -10,7 +12,20 @@ import { ToastService } from '../../../shared/services/toast.service';
   templateUrl: './empresas.page.html',
   styleUrls: ['./empresas.page.scss']
 })
-export class EmpresasPage {
+export class EmpresasPage implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const id = Number(params.get('empresaId'));
+      if (!Number.isSafeInteger(id) || id <= 0) return;
+      this.cargando = true;
+      this.padron.obtenerEmpresa(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: empresa => { this.verDetalle(empresa); this.cargando = false; },
+        error: () => { this.cargando = false; this.toastService.error('No se pudo abrir la empresa solicitada'); }
+      });
+    });
+  }
   empresas: Empresa[] = [];
   filtradas: Empresa[] = [];
   cargando = false;

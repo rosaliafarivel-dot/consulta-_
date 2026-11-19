@@ -1,0 +1,232 @@
+{
+  "institucion": "CAJA DE SALUD DE CAMINOS Y R.A.",
+  "area": "COTIZACIONES",
+  "titulo": "ESTADO DE INGRESOS DIARIOS POR APORTES A CUENTA CORRIENTE Nº 10000004671158 -  BANCO UNION S.A.",
+  "grupoAportes": "APORTES POR CONTRIBUCIONES A LA SEGURIDAD SOCIAL",
+  "columnas": [
+    {
+      "clave": "numero",
+      "letra": "B",
+      "ancho": 15.5703125,
+      "tipo": "numero",
+      "encabezado": "Nº"
+    },
+    {
+      "clave": "fechaRecibo",
+      "letra": "C",
+      "ancho": 43.5703125,
+      "tipo": "fecha",
+      "encabezado": "FECHA RECIBO OFICIAL DE CAJA"
+    },
+    {
+      "clave": "recibo",
+      "letra": "D",
+      "ancho": 31.85546875,
+      "tipo": "texto",
+      "encabezado": "RECIBO OFICIAL DE CAJA"
+    },
+    {
+      "clave": "patronal",
+      "letra": "E",
+      "ancho": 39.28515625,
+      "tipo": "texto",
+      "encabezado": "Nº PATRONAL"
+    },
+    {
+      "clave": "rubro",
+      "letra": "F",
+      "ancho": 35.28515625,
+      "tipo": "texto",
+      "encabezado": "RUBRO"
+    },
+    {
+      "clave": "empresa",
+      "letra": "G",
+      "ancho": 109.5703125,
+      "tipo": "texto",
+      "encabezado": "EMPRESA"
+    },
+    {
+      "clave": "concepto",
+      "letra": "H",
+      "ancho": 55.85546875,
+      "tipo": "texto",
+      "encabezado": "CONCEPTO\n (MES DE APORTE, CUOTA DE PLAN DE PAGO, ETC.)"
+    },
+    {
+      "clave": "fechaDeposito",
+      "letra": "I",
+      "ancho": 44.140625,
+      "tipo": "fecha",
+      "encabezado": "FECHA DEPÓSITO \nO\n TRANSFERENCIA "
+    },
+    {
+      "clave": "comprobante",
+      "letra": "J",
+      "ancho": 55.42578125,
+      "tipo": "texto",
+      "encabezado": "Nº DEPÓSITO \nO \nTRANSFERENCIA"
+    },
+    {
+      "clave": "deposito",
+      "letra": "K",
+      "ancho": 46.140625,
+      "tipo": "dinero",
+      "encabezado": "IMPORTE DEPOSITO BANCARIO \nO \nTRANSFERENCIA"
+    },
+    {
+      "clave": "trabajadores",
+      "letra": "L",
+      "ancho": 33.5703125,
+      "tipo": "numero",
+      "encabezado": "NºTRABAJADOR"
+    },
+    {
+      "clave": "reciboAportes",
+      "letra": "M",
+      "ancho": 40.5703125,
+      "tipo": "texto",
+      "encabezado": "Nº \nRECIBO DE PAGO DE APORTES"
+    },
+    {
+      "clave": "salario",
+      "letra": "N",
+      "ancho": 51.140625,
+      "tipo": "dinero",
+      "encabezado": "TOTAL SALARIO COTIZABLE \nBS."
+    },
+    {
+      "clave": "aporte",
+      "letra": "O",
+      "ancho": 47.5703125,
+      "tipo": "dinero",
+      "encabezado": "APORTE (10%, 5% ó 3%) \nBS"
+    },
+    {
+      "clave": "devengados",
+      "letra": "P",
+      "ancho": 35.28515625,
+      "tipo": "dinero",
+      "encabezado": "POR APORTES DEVENGADOS (GESTIONES ANTERIORES)"
+    },
+    {
+      "clave": "minSalud",
+      "letra": "Q",
+      "ancho": 36.85546875,
+      "tipo": "dinero",
+      "encabezado": "MENOS 5 % MIN. SALUD"
+    },
+    {
+      "clave": "pagosAnteriores",
+      "letra": "R",
+      "ancho": 36,
+      "tipo": "dinero",
+      "encabezado": "MENOS  \nPAGO REALIZADOS S/G RECIBOS Nº "
+    },
+    {
+      "clave": "aporteNeto",
+      "letra": "S",
+      "ancho": 47.7109375,
+      "tipo": "dinero",
+      "encabezado": "TOTAL APORTE  MENOS \nBAJA MEDICA y MIN.SALUD"
+    },
+    {
+      "clave": "actualizacion",
+      "letra": "T",
+      "ancho": 35,
+      "tipo": "dinero",
+      "encabezado": "ACTUALIZACION "
+    },
+    {
+      "clave": "interes",
+      "letra": "U",
+      "ancho": 34.42578125,
+      "tipo": "dinero",
+      "encabezado": "INTERES"
+    },
+    {
+      "clave": "multaInteres",
+      "letra": "V",
+      "ancho": 32.5703125,
+      "tipo": "dinero",
+      "encabezado": "MULTAS DEL \n10% \nSOBRE INTERES"
+    },
+    {
+      "clave": "multaPlanillas",
+      "letra": "W",
+      "ancho": 35.5703125,
+      "tipo": "dinero",
+      "encabezado": "MULTA POR LA PRESENTACION DE PLANILLAS SALARIALES FUERA DE PLAZO"
+    },
+    {
+      "clave": "actualizacionCargo",
+      "letra": "X",
+      "ancho": 27.5703125,
+      "tipo": "dinero",
+      "encabezado": "ACTUALIZACION NOTA DE CARGO"
+    },
+    {
+      "clave": "multaBaja",
+      "letra": "Y",
+      "ancho": 34,
+      "tipo": "dinero",
+      "encabezado": "MULTA  PRESENTACIÓN DEL FORM.  AVISO DE BAJA FUERA DE PLAZO"
+    },
+    {
+      "clave": "multaAfiliacion",
+      "letra": "Z",
+      "ancho": 36.7109375,
+      "tipo": "dinero",
+      "encabezado": "MULTA POR LA AFILIACION FUERA DE PLAZO"
+    },
+    {
+      "clave": "multaNovedades",
+      "letra": "AA",
+      "ancho": 33.140625,
+      "tipo": "dinero",
+      "encabezado": "MULTA POR LA NO PRESENTACION AVISO DE NOVEDADES"
+    },
+    {
+      "clave": "subtotalAportes",
+      "letra": "AB",
+      "ancho": 46.42578125,
+      "tipo": "dinero",
+      "encabezado": "SUB TOTAL APORTES  MAS ACT.  INTERESES y MULTAS"
+    },
+    {
+      "clave": "otrosIngresos",
+      "letra": "AC",
+      "ancho": 37.140625,
+      "tipo": "dinero",
+      "encabezado": "OTROS INGRESOS NO AFINES CON LA SEGURIDAD SOCIAL - GASTOS JUDICIALES"
+    },
+    {
+      "clave": "inspecciones",
+      "letra": "AD",
+      "ancho": 36.140625,
+      "tipo": "dinero",
+      "encabezado": "INGRESOS POR CONTROL E INSPECCION DE EMPRESAS"
+    },
+    {
+      "clave": "subtotalOtros",
+      "letra": "AE",
+      "ancho": 43.5703125,
+      "tipo": "dinero",
+      "encabezado": "SUB TOTAL INGRESOS NO AFINES CON LA SEGURIDAD SOCIAL E INSPECICÓN DE CONTROL DE EMPRESAS"
+    },
+    {
+      "clave": "totalGeneral",
+      "letra": "AF",
+      "ancho": 44.7109375,
+      "tipo": "dinero",
+      "encabezado": "TOTAL GENERAL"
+    },
+    {
+      "clave": "diferencia",
+      "letra": "AG",
+      "ancho": 44.5703125,
+      "tipo": "dinero",
+      "encabezado": "DIFERENCIAS CON EL DEPOSITO: SI ES (-)  CARGO AL CAJERO - SI ES (+) OTROS INGRESOS"
+    }
+  ]
+}

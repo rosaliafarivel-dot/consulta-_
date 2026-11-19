@@ -212,6 +212,10 @@ export class PadronService {
     );
   }
 
+  obtenerEmpresa(id: number): Observable<Empresa> {
+    return this.http.get<{ data: Empresa }>(`${this.base}/empresas/${id}`).pipe(map(({ data }) => data));
+  }
+
   crearEmpresa(datos: Partial<Empresa>): Observable<Empresa> {
     return this.http.post<{ data: Empresa }>(`${this.base}/empresas`, datos).pipe(
       map(({ data }) => data)
