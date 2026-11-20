@@ -59,8 +59,7 @@
       "numeroPatronal": "730-01-0001",
       "activo": true,
       "debeCambiarPassword": false,
-      "contrasena": null,
-      "observacion": "La contraseña actual no está disponible en texto; se conserva su hash sin restablecerla."
+      "contrasena": "12345678"
     },
     {
       "empresa": "Industrias Textiles Bolivia S.R.L.",
@@ -68,7 +67,7 @@
       "numeroPatronal": "730-99-9002",
       "activo": true,
       "debeCambiarPassword": false,
-      "contrasena": "textilesDemo!ee732ff8"
+      "contrasena": "12345678"
     },
     {
       "empresa": "Agropecuaria Oriental S.A.",
@@ -76,7 +75,7 @@
       "numeroPatronal": "730-99-9003",
       "activo": true,
       "debeCambiarPassword": false,
-      "contrasena": "agropecuariaDemo!712e2d9b"
+      "contrasena": "12345678"
     },
     {
       "empresa": "ABC Software SRL",
@@ -84,7 +83,7 @@
       "numeroPatronal": "730-99-9004",
       "activo": true,
       "debeCambiarPassword": false,
-      "contrasena": "softwareDemo!6a15afac"
+      "contrasena": "12345678"
     },
     {
       "empresa": "Servicios Integrales del Altiplano QA S.R.L.",
@@ -92,7 +91,15 @@
       "numeroPatronal": "730-99-9001",
       "activo": true,
       "debeCambiarPassword": false,
-      "contrasena": "PortalAltiplano!0ac3b4"
+      "contrasena": "12345678"
+    },
+    {
+      "empresa": "S Y C",
+      "nit": "100010000",
+      "numeroPatronal": "730-01-0005",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
     }
   ]
 }

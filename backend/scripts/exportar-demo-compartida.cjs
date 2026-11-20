@@ -20,25 +20,36 @@ let copia, creada=false, validacionCreada=false;
 function ordenado(v) { return Array.isArray(v)?v.map(ordenado):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordenado(v[k])])):v; }
 async function credenciales(p) {
   const actuales = JSON.parse(fs.readFileSync(path.join(u.root,'integra/src/assets/data/usuarios.json'),'utf8')).usuarios;
-  const qa = JSON.parse(fs.readFileSync(path.join(u.root,'.local/empresa-qa/accesos.json'),'utf8'));
-  const tres = JSON.parse(fs.readFileSync(path.join(u.root,'.local/demo-empresas/accesos.json'),'utf8'));
+  const previosPath = path.join(u.root,'backend/demo/accesos-demo.json');
+  const previos = fs.existsSync(previosPath) ? JSON.parse(fs.readFileSync(previosPath,'utf8')) : { integra: [], portal: [] };
+  const qaPath = path.join(u.root,'.local/empresa-qa/accesos.json');
+  const qa = fs.existsSync(qaPath) ? JSON.parse(fs.readFileSync(qaPath,'utf8')) : null;
+  const tresPath = path.join(u.root,'.local/demo-empresas/accesos.json');
+  const tres = fs.existsSync(tresPath) ? JSON.parse(fs.readFileSync(tresPath,'utf8')) : null;
   const candidatos = new Map(actuales.map(a=>[a.srs_usuario,a.srs_contrasena]));
-  for(const c of [qa.afiliaciones,qa.cotizaciones]) candidatos.set(c.usuario,c.password);
+  for(const c of previos.integra || []) if(c.contrasena) candidatos.set(c.usuario,c.contrasena);
+  if(qa) for(const c of [qa.afiliaciones,qa.cotizaciones]) if(c) candidatos.set(c.usuario,c.password);
   const integra=[];
   for(const a of await p.usuario.findMany({include:{rol:true},orderBy:{id:'asc'}})) {
     const clave=candidatos.get(a.usuario);
     const coincide=!!clave&&await bcrypt.compare(clave,a.passwordHash);
     integra.push({usuario:a.usuario,nombre:`${a.nombre} ${a.apellido}`,rol:a.rol.codigo,estado:a.estado,contrasena:coincide?clave:null});
   }
-  const patronales = new Map([qa.portal,...Object.values(tres)].map(a=>[a.patronal,a.password]));
+  const patronales = new Map((previos.portal || []).filter(a=>a.contrasena).map(a=>[a.numeroPatronal,a.contrasena]));
+  if(qa?.portal) patronales.set(qa.portal.patronal,qa.portal.password);
+  if(tres) for(const a of Object.values(tres)) if(a?.patronal) patronales.set(a.patronal,a.password);
   const portal=[];
   for(const a of await p.accesoPortal.findMany({include:{empresa:true},orderBy:{empresaId:'asc'}})) {
-    const clave=patronales.get(a.numeroPatronal),coincide=!!clave&&await bcrypt.compare(clave,a.passwordHash);
+    const opciones = [...new Set(['12345678', patronales.get(a.numeroPatronal)].filter(Boolean))];
+    let claveValidada = null;
+    for(const cand of opciones) {
+      if(await bcrypt.compare(cand, a.passwordHash)) { claveValidada = cand; break; }
+    }
     portal.push({empresa:a.empresa.razonSocial,nit:a.empresa.nit,numeroPatronal:a.numeroPatronal,activo:a.activo,debeCambiarPassword:a.debeCambiarPassword,
-      contrasena:coincide?clave:null,...(!coincide?{observacion:'La contraseña actual no está disponible en texto; se conserva su hash sin restablecerla.'}:{})});
+      contrasena:claveValidada,...(!claveValidada?{observacion:'La contraseña actual no está disponible en texto; se conserva su hash sin restablecerla.'}:{})});
   }
   assert(integra.every(a=>a.contrasena),'Hay usuarios institucionales sin contraseña demo validada.');
-  assert.equal(portal.filter(a=>a.contrasena).length,4,'Deben estar verificadas las cuatro cuentas demo conocidas.');
+  assert(portal.filter(a=>a.contrasena).length>=4,'Deben estar verificadas las cuentas demo conocidas.');
   return {version:1,uso:'Credenciales compartidas exclusivamente para la base de demostracion del repositorio.',integra,portal};
 }
 async function main() {
@@ -82,7 +93,7 @@ async function main() {
   const env=u.entornoDemo(url,validacion);
   const prueba=spawnSync(process.execPath,[path.join(__dirname,'verificar-demo-compartida.cjs')],{cwd:path.join(u.root,'integra'),env:{...process.env,...env},windowsHide:true,encoding:'utf8',maxBuffer:2*1024*1024});
   assert.equal(prueba.status,0,prueba.stderr||prueba.stdout);process.stdout.write(prueba.stdout);
-  console.log(JSON.stringify({respaldo:manifiesto.archivo,bytes:manifiesto.bytes,tablas:Object.keys(tablas).length,usuarios:accesos.integra.length,accesosPatronales:accesos.portal.length,clavesPortalVerificadas:4,recibos:recibos.length}));
+  console.log(JSON.stringify({respaldo:manifiesto.archivo,bytes:manifiesto.bytes,tablas:Object.keys(tablas).length,usuarios:accesos.integra.length,accesosPatronales:accesos.portal.length,clavesPortalVerificadas:accesos.portal.filter(a=>a.contrasena).length,recibos:recibos.length}));
 }
 main().catch(e=>{console.error(e.stack||e.message);process.exitCode=1}).finally(async()=>{
   if(copia) await copia.$disconnect();
