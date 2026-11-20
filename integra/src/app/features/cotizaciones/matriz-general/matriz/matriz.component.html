@@ -1,4 +1,87 @@
-<section aria-labelledby="titulo-matriz">
-  <h2 id="titulo-matriz">Matriz</h2>
-  <p>Esta sección está preparada para su implementación.</p>
+<section aria-labelledby="titulo-matriz" [attr.aria-busy]="cargando">
+  <div class="encabezado">
+    <div><h2 id="titulo-matriz">Matriz de aportes</h2><p class="intro">Una empresa, toda su gestión. Consulte los meses y abra únicamente el detalle que necesita.</p></div>
+    <button type="button" class="secundario" (click)="actualizar()" [disabled]="cargando">Actualizar</button>
+  </div>
+  <nav class="vistas" aria-label="Vistas de Matriz">
+    <button type="button" *ngFor="let v of vistas" [class.activa]="vista === v.clave" [attr.aria-current]="vista === v.clave ? 'page' : null" (click)="cambiarVista(v.clave)" [disabled]="cargando">{{ v.etiqueta }}</button>
+  </nav>
+  <form [formGroup]="form" (ngSubmit)="aplicar()" class="filtros" aria-label="Filtros de Matriz">
+    <div class="filtros-principales">
+      <label class="busqueda">Buscar empresa<input type="search" formControlName="q" maxlength="160" placeholder="Razón social, NIT o número patronal"></label>
+      <label>Gestión<input type="number" formControlName="gestion" min="1900" max="2200" step="1"></label>
+      <label>Mes<select formControlName="mes"><option [ngValue]="0">Toda la gestión</option><option *ngFor="let mes of meses; index as i" [ngValue]="i + 1">{{ mes }}</option></select></label>
+    </div>
+    <div class="acciones-filtros"><button type="submit" [disabled]="cargando">Aplicar filtros</button><button type="button" class="secundario" (click)="limpiar()" [disabled]="cargando">Limpiar</button><button type="button" class="secundario" (click)="masFiltros = !masFiltros" [attr.aria-expanded]="masFiltros" aria-controls="filtros-matriz-adicionales">{{ masFiltros ? 'Mostrar menos filtros' : 'Mostrar más filtros' }}<span *ngIf="filtrosAdicionales"> ({{ filtrosAdicionales }} activos)</span></button></div>
+    <div class="filtros-adicionales" id="filtros-matriz-adicionales" [hidden]="!masFiltros">
+      <label>Sector<select formControlName="sector"><option value="">Todos los sectores</option><option *ngFor="let sector of resultado?.sectores" [value]="sector">{{ sector }}</option></select></label>
+      <label>Situación de la empresa<select formControlName="estado"><option value="TODOS">Todas las situaciones</option><option *ngFor="let e of estados" [value]="e.clave">{{ e.etiqueta }}</option></select></label>
+      <label>Orden<select formControlName="orden"><option value="nombre">Nombre de empresa</option><option value="saldo">Mayor saldo registrado</option></select></label>
+      <label>Registros por página<select formControlName="tamano"><option [ngValue]="20">20 registros</option><option [ngValue]="30">30 registros</option></select></label>
+    </div>
+  </form>
+  <p class="error" role="alert" *ngIf="error">{{ error }}</p><p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
+  <p class="cargando" role="status" *ngIf="cargando">Consultando empresas, aportes y saldos registrados…</p>
+  <ng-container *ngIf="resultado as res">
+    <div *ngIf="!cargando">
+      <div class="resumen" aria-label="Resumen de todos los resultados filtrados">
+        <div><span>Empresas encontradas</span><strong>{{ res.total | number }}</strong><small>Gestión {{ res.filtros.gestion }} · {{ res.filtros.mes ? meses[(res.filtros.mes || 1) - 1] : 'Todos los meses' }}</small></div>
+        <div class="recaudado"><span>Total cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong><small>Recibos oficiales aprobados</small></div>
+        <div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong><small>Liquidaciones con recibo aprobado</small></div>
+        <div><span>Saldo registrado</span><strong>Bs {{ mostrar(res.resumen.saldo, 'dinero') }}</strong><small>{{ res.resumen.mesesSinImporte | number }} períodos sin importe disponible</small></div>
+      </div>
+      <p class="ayuda">Totales de todas las empresas del filtro. La situación corresponde a los registros actuales de los períodos seleccionados; los meses sin información no acreditan deuda cero.</p>
+      <p class="aviso" *ngIf="res.resumen.diferencias" role="status">Hay {{ res.resumen.diferencias }} períodos con diferencias entre las fuentes. Abra «Deuda mensual» para contrastar sus importes.</p>
+      <p class="contexto" *ngIf="vista === 'deuda'">Empresas con saldo registrado, mora, convenio, proceso coactivo o diferencias por revisar. No se recalculan recargos históricos.</p>
+      <p class="contexto" *ngIf="vista === 'cronograma'">Abra una empresa para consultar los vencimientos de cada mes. El turno asignado de presentación se muestra por separado cuando existe una fuente disponible.</p>
+      <p class="contexto" *ngIf="vista === 'notificaciones'">Empresas con notas de aviso o cargo emitidas en la gestión seleccionada. Las notas se consultan completas por año, independientemente del filtro mensual de aportes.</p>
+      <p class="contexto" *ngIf="vista === 'padron'">Datos actuales de Afiliaciones. Las listas históricas del libro no determinan la categoría ni la situación actual de una empresa.</p>
+      <div class="herramientas">
+        <details class="selector-columnas"><summary>Columnas visibles ({{ visibles.size }})</summary><div class="opciones-columnas"><div class="acciones-filtros"><button type="button" class="secundario" (click)="restaurarColumnas()">Vista compacta</button><button type="button" class="secundario" (click)="todasColumnas()">Marcar todas</button><button type="button" class="secundario" (click)="visibles.clear()">Desmarcar todas</button></div><label *ngFor="let c of columnas"><input type="checkbox" [checked]="visibles.has(c.clave)" (change)="seleccionar(c.clave)">{{ c.etiqueta }}</label></div></details>
+        <button type="button" (click)="imprimir()" [disabled]="imprimiendo || !res.total">{{ imprimiendo ? 'Generando PDF…' : 'Imprimir / PDF por secciones' }}</button>
+      </div>
+      <div class="vacio" *ngIf="!res.total"><h3>No hay empresas para estos filtros</h3><p>Pruebe otra gestión, empresa o situación registrada.</p></div>
+      <p class="vacio" role="status" *ngIf="res.total && !visibles.size">Seleccione alguna columna o restaure la vista compacta.</p>
+      <div class="tabla-scroll" *ngIf="res.total && visibles.size" tabindex="0" role="region" aria-label="Matriz por empresa. Puede desplazarse horizontalmente">
+        <table class="tabla-principal"><caption class="solo-lectores">Empresas y resumen de los períodos seleccionados. Despliegue una fila para consultar sus meses y documentos.</caption>
+          <thead><tr><th scope="col"><span class="solo-lectores">Detalle</span></th><th scope="col" *ngFor="let c of columnasVisibles" [class.importe]="c.tipo === 'dinero'">{{ c.etiqueta }}</th></tr></thead>
+          <tbody><ng-container *ngFor="let e of res.registros; trackBy: identificar">
+            <tr [class.expandida]="empresaAbierta === e.id">
+              <td><button type="button" class="flecha" (click)="abrir(e)" [attr.aria-expanded]="empresaAbierta === e.id" [attr.aria-controls]="'detalle-matriz-' + e.id" [attr.aria-label]="(empresaAbierta === e.id ? 'Cerrar detalle de ' : 'Ver detalle de ') + e.nombre"><span aria-hidden="true">{{ empresaAbierta === e.id ? '▾' : '▸' }}</span></button></td>
+              <td *ngFor="let c of columnasVisibles" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'nombre'">
+                <ng-container *ngIf="c.tipo !== 'estado'; else estadoEmpresa">{{ mostrar(valor(e, c.clave), c.tipo) }}<small *ngIf="c.clave === 'saldo' && e.mesesSinImporte">{{ e.mesesSinImporte }} meses sin importe</small></ng-container>
+                <ng-template #estadoEmpresa><span class="estado" [attr.data-estado]="e.estado">{{ etiquetaEstado(e.estado) }}</span></ng-template>
+              </td>
+            </tr>
+            <tr class="fila-detalle" *ngIf="empresaAbierta === e.id"><td [attr.colspan]="columnasVisibles.length + 1">
+              <section class="detalle" [id]="'detalle-matriz-' + e.id" [attr.aria-label]="'Detalle de ' + e.nombre" [attr.aria-busy]="cargandoDetalle">
+                <div class="detalle-cabecera"><div><h3>{{ e.nombre }}</h3><p>Patronal {{ mostrar(e.patronal) }} · Gestión {{ res.filtros.gestion }}</p></div><div class="enlaces"><a routerLink="../kardex" [queryParams]="{ empresaId: e.id }">Ver Kárdex</a><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: e.id }">Ver empresa en Afiliaciones</a></div></div>
+                <p *ngIf="cargandoDetalle" role="status">Consultando meses y documentos…</p><p *ngIf="errorDetalle" class="error" role="alert">{{ errorDetalle }}</p>
+                <ng-container *ngIf="detalle as d">
+                  <nav class="secciones" aria-label="Secciones del detalle"><button type="button" class="secundario" *ngFor="let s of secciones" [class.activa]="seccion === s.clave" [attr.aria-current]="seccion === s.clave ? 'page' : null" (click)="seccion = s.clave">{{ s.etiqueta }}</button></nav>
+                  <section *ngIf="seccion === 'meses'" aria-label="Aportes por mes">
+                    <div class="meses"><button type="button" class="mes" *ngFor="let m of d.meses" [class.seleccionado]="mesAbierto === m.mes" [attr.aria-expanded]="mesAbierto === m.mes" aria-controls="desglose-mes" (click)="mesAbierto = mesAbierto === m.mes ? null : m.mes"><strong>{{ m.nombre }}</strong><span class="estado" [attr.data-estado]="m.estado">{{ etiquetaEstado(m.estado) }}</span><span class="monto">{{ m.cobrado === null ? 'Sin información de pago' : 'Bs ' + mostrar(m.cobrado, 'dinero') }}</span><small>{{ m.recibos.length }} recibos oficiales</small></button></div>
+                    <ng-container *ngFor="let m of d.meses"><section *ngIf="mesAbierto === m.mes" class="desglose-mes" id="desglose-mes"><h4>{{ m.nombre }} · {{ d.gestion }}</h4><dl class="datos"><div *ngFor="let c of d.camposMes"><dt>{{ c.etiqueta }}</dt><dd>{{ mostrar(m.campos[c.clave], c.tipo) }}</dd></div><div><dt>Total liquidado</dt><dd>Bs {{ mostrar(m.liquidado, 'dinero') }}</dd></div><div><dt>Cobrado</dt><dd>Bs {{ mostrar(m.cobrado, 'dinero') }}</dd></div><div><dt>Saldo registrado</dt><dd>Bs {{ mostrar(m.saldo, 'dinero') }}</dd></div></dl>
+                      <p class="ayuda" *ngIf="m.recibos.length > 1">Hay varios recibos en este período. Trabajadores y salario se consultan en cada recibo para evitar duplicarlos.</p>
+                      <div class="recibos" *ngFor="let r of m.recibos"><a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">{{ mostrar(r.campos['recibo']) }} · {{ mostrar(r.codigo) }}</a><span>{{ r.estado }} · Bs {{ mostrar(r.cobrado, 'dinero') }}</span><small>Trabajadores: {{ mostrar(r.campos['trabajadores']) }} · Salario: Bs {{ mostrar(r.campos['salario'], 'dinero') }}</small></div>
+                      <p *ngIf="!m.recibos.length" class="ayuda">Este mes no tiene recibos oficiales aprobados disponibles.</p>
+                    </section></ng-container>
+                  </section>
+                  <section *ngIf="seccion === 'deuda'"><h4>Deuda mensual registrada</h4><p class="ayuda">Se utiliza el saldo de la matriz oficial cuando existe; en su ausencia, el saldo del recibo aprobado. Se contrastan ambas fuentes sin sumarlas.</p><div class="tabla-scroll"><table><thead><tr><th scope="col">Mes</th><th scope="col">Situación</th><th scope="col">Deuda en matriz · Bs</th><th scope="col">Saldo en recibos · Bs</th><th scope="col">Saldo registrado · Bs</th><th scope="col">Observaciones</th></tr></thead><tbody><tr *ngFor="let m of d.meses"><th scope="row">{{ m.nombre }}</th><td><span class="estado" [attr.data-estado]="m.estado">{{ etiquetaEstado(m.estado) }}</span></td><td class="importe">{{ mostrar(m.deudaMatriz, 'dinero') }}</td><td class="importe">{{ mostrar(m.saldoRecibos, 'dinero') }}</td><td class="importe">{{ mostrar(m.saldo, 'dinero') }}</td><td>{{ mostrar(m.observaciones) }}</td></tr></tbody></table></div></section>
+                  <section *ngIf="seccion === 'cronograma'"><h4>Vencimientos y presentación</h4><p class="ayuda">Los vencimientos registrados conservan su fecha original. Cuando falta el registro, se muestra una fecha referencial del motor vigente. El turno asignado de presentación se muestra como «Sin dato» mientras no exista una fuente integrada.</p><div class="tabla-scroll"><table><thead><tr><th scope="col">Mes</th><th scope="col">Vencimiento</th><th scope="col">Turno de presentación</th><th scope="col">Fecha de pago registrada</th><th scope="col">Situación</th></tr></thead><tbody><tr *ngFor="let m of d.meses"><th scope="row">{{ m.nombre }}</th><td>{{ mostrar(m.vencimiento, 'fecha') }}<small>{{ m.vencimientoFuente }}</small></td><td>{{ mostrar(m.turnoPresentacion) }}</td><td>{{ mostrar(m.fechaPago, 'fecha') }}</td><td>{{ etiquetaEstado(m.estado) }}</td></tr></tbody></table></div></section>
+                  <section *ngIf="seccion === 'notificaciones'"><h4>Notas emitidas en {{ d.gestion }}</h4><p class="ayuda">Consulta de notas registradas. La fecha de emisión no acredita entrega, receptor ni firma.</p><p *ngIf="!d.notificaciones.length" class="vacio">No hay notas de aviso o cargo registradas para esta empresa en la gestión.</p><details class="nota" *ngFor="let n of d.notificaciones"><summary>{{ n.tipo }} {{ n.numero }} · {{ n.estado }}</summary><dl class="datos"><div><dt>Fecha de emisión</dt><dd>{{ mostrar(n.emision, 'fecha') }}</dd></div><div><dt>Vencimiento</dt><dd>{{ mostrar(n.vencimiento, 'fecha') }}</dd></div><div><dt>Importe notificado</dt><dd>Bs {{ mostrar(n.monto, 'dinero') }}</dd></div><div><dt>Períodos consignados</dt><dd>{{ mostrar(n.periodos) }}</dd></div><div><dt>Observaciones</dt><dd>{{ mostrar(n.observaciones) }}</dd></div><div><dt>Fecha de entrega</dt><dd>{{ mostrar(n.entrega) }}</dd></div><div><dt>Receptor</dt><dd>{{ mostrar(n.receptor) }}</dd></div><div><dt>Firma</dt><dd>{{ mostrar(n.firma) }}</dd></div></dl></details></section>
+                  <section *ngIf="seccion === 'ficha'"><h4>Datos actuales de Afiliaciones</h4><dl class="datos"><div *ngFor="let c of fichaCampos"><dt>{{ c[1] }}</dt><dd>{{ mostrar(d.ficha[c[0]]) }}</dd></div></dl></section>
+                  <section *ngIf="seccion === 'especiales'"><h4>Devengados anteriores y retroactivo</h4><p class="ayuda">Estos conceptos requieren clasificación y respaldo oficial. No se deducen del año de un recibo ni se incluyen importes del libro de referencia.</p><div class="especiales"><section><h5>Devengados anteriores</h5><dl class="datos"><div *ngFor="let c of d.camposMes"><dt>{{ c.etiqueta }}</dt><dd>{{ mostrar(d.devengados[c.clave], c.tipo) }}</dd></div></dl></section><section><h5>Retroactivo</h5><dl class="datos"><div *ngFor="let c of d.camposMes"><dt>{{ c.etiqueta }}</dt><dd>{{ mostrar(d.retroactivo[c.clave], c.tipo) }}</dd></div></dl></section></div></section>
+                  <section *ngIf="seccion === 'referencia'"><h4>Todos los campos de la matriz</h4><label class="grupo-referencia">Grupo de información<select [(ngModel)]="grupoReferencia"><option *ngFor="let grupo of gruposReferencia" [value]="grupo">{{ grupoNombre(grupo) }}</option></select></label><p class="ayuda">Se conservan los {{ d.camposReferencia.length }} campos con encabezado de la matriz original, organizados por sección. Las fechas históricas del encabezado no cambian la gestión consultada.</p><dl class="datos"><div *ngFor="let c of camposReferencia"><dt>{{ c.etiqueta }} <small>({{ c.letra }})</small></dt><dd>{{ mostrar(c.valor, c.tipo) }}</dd></div></dl><h4>Hojas auxiliares del libro</h4><p class="ayuda">Sus conceptos se consultan en las vistas de Matriz. Aquí puede revisar los encabezados originales y los campos que todavía no tienen una fuente oficial equivalente.</p><details class="nota" *ngFor="let hoja of d.hojasAuxiliares"><summary>{{ hoja.nombre }} · {{ hoja.vista }}</summary><p *ngIf="!hoja.campos.length" class="ayuda">Hoja vacía, sin campos para consultar.</p><dl class="datos"><div *ngFor="let c of hoja.campos"><dt>{{ c.etiqueta }} ({{ c.letra }})</dt><dd>{{ mostrar(c.valor, c.tipo) }}</dd></div></dl></details></section>
+                  <p class="sin-dato">«Sin dato» indica una fuente no disponible y no equivale a cero. Los importes aprobados conservan su valor histórico.</p>
+                </ng-container>
+              </section>
+            </td></tr>
+          </ng-container></tbody>
+        </table>
+      </div>
+      <nav class="paginacion" aria-label="Páginas de empresas" *ngIf="res.total"><span>Mostrando {{ (res.pagina - 1) * res.tamano + 1 }}–{{ (res.pagina - 1) * res.tamano + res.registros.length }} de {{ res.total }}</span><div><button type="button" class="secundario" (click)="pagina(1)" [disabled]="res.pagina === 1">Primera</button><button type="button" class="secundario" (click)="pagina(res.pagina - 1)" [disabled]="res.pagina === 1">Anterior</button><span aria-live="polite">Página {{ res.pagina }} de {{ res.paginas }}</span><button type="button" class="secundario" (click)="pagina(res.pagina + 1)" [disabled]="res.pagina === res.paginas">Siguiente</button><button type="button" class="secundario" (click)="pagina(res.paginas)" [disabled]="res.pagina === res.paginas">Última</button></div></nav>
+      <p class="ayuda">Consulta: {{ res.consultadoEn | date:'dd/MM/yyyy HH:mm':'-0400' }} (Bolivia). La impresión incluye todas las empresas del filtro confirmado, hasta 200 por reporte.</p>
+    </div>
+  </ng-container>
 </section>

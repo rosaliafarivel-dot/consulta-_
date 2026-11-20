@@ -65,6 +65,7 @@ const general = Router();
 general.use('/gestion-planillas', require('../gestion-planillas/gestion.routes'));
 general.use('/estado-ingresos', require('../gestion-planillas/estado-ingresos.routes'));
 general.use('/kardex', require('../gestion-planillas/kardex.routes'));
+general.use('/matriz-general', require('../gestion-planillas/matriz-general.routes'));
 general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-handler')(async (req, res) => {
   res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
 }));
