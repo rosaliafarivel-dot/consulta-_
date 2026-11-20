@@ -19,7 +19,7 @@ El comando utiliza Node.js y PostgreSQL instalados en el equipo. Las dependencia
 
 El script crea una instancia PostgreSQL exclusiva para este proyecto en `.local/postgres`, con autenticación por contraseña y escucha en loopback. Genera contraseñas locales aleatorias y configura `backend/.env`. No modifica el servicio PostgreSQL preexistente del equipo.
 
-Cuando la base está vacía, restaura `backend/prisma/backup_integra.sql` en una transacción. Después aplica las migraciones incluidas y sincroniza el esquema Prisma actual, que contiene modelos posteriores al respaldo. No utiliza reinicios de base ni aceptación automática de pérdida de datos.
+Cuando la base está vacía, restaura `backend/prisma/backup_integra.sql` en una transacción. Este respaldo incluye la copia compartida del 20/11/2026, los usuarios de INTEGRA y las cuatro empresas demo con sus contraseñas de equipo. Después aplica las migraciones pendientes y sincroniza el esquema actual. La guía [Base compartida](BASE-COMPARTIDA.md) explica la restauración en una base independiente cuando ya hay datos locales.
 
 Al volver a ejecutarlo conserva los datos y reutiliza los servicios que ya están respondiendo. Los procesos iniciados por el lanzador quedan en segundo plano. La configuración, los datos y los registros están excluidos de Git mediante `.local/`; `backend/.env` también está excluido.
 
@@ -29,14 +29,14 @@ Al volver a ejecutarlo conserva los datos y reutiliza los servicios que ya está
 - `.local/backend.log`
 - `.local/frontend.log` cuando el frontend es iniciado por el lanzador.
 
-El acceso administrativo utiliza las credenciales incluidas en `integra/src/assets/data/usuarios.json`, que coinciden con el respaldo restaurado. El portal conserva sus accesos de demostración y su flujo de primer ingreso existentes.
+Los accesos institucionales y patronales comunes se encuentran en `backend/demo/accesos-demo.json`. La restauración configura la clave de sellado de los recibos demo; cada máquina mantiene su propia contraseña PostgreSQL y su propio JWT. Los archivos de entorno del frontend se crean desde su plantilla si faltan.
 
 ## Verificación realizada
 
-- Conexión directa a PostgreSQL: 5 usuarios, 4 empresas y 10 personas restaurados.
+- Restauración de la copia compartida: 113 tablas, 7 usuarios, 5 empresas, 33 personas, 30 afiliaciones, 11 expedientes y 5 recibos.
 - HTTP 200 en el frontend, salud del backend y consultas del portal a través del proxy de Angular.
 - Nómina automática e historial consultados desde el backend.
 - Descarga de plantilla OVT: archivo Excel de 11.661 bytes.
-- Inicio de sesión administrativo, consulta de sesión y establecimientos: HTTP 200.
+- Inicio de sesión de los 7 usuarios institucionales y las 4 cuentas patronales demo: HTTP 200. Los 5 recibos se recuperan con sello válido de desarrollo.
 
 Esta comprobación no envió declaraciones ni modificó contraseñas de usuarios. Las integraciones externas opcionales (IA y servicios institucionales externos) requieren sus propias credenciales si se desean utilizar.

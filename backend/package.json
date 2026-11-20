@@ -13,6 +13,10 @@
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
     "seed:qa": "node scripts/preparar-empresa-qa.cjs",
+    "seed:demo": "node scripts/preparar-demo-empresas.cjs",
+    "demo:exportar": "node scripts/exportar-demo-compartida.cjs",
+    "demo:restaurar": "node scripts/restaurar-demo-compartida.cjs",
+    "start:demo": "node scripts/iniciar-demo-compartida.cjs",
     "test": "jest",
     "test:integration": "node scripts/probar-integracion.cjs"
   },

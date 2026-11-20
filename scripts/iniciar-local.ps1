@@ -17,6 +17,7 @@ if ($pgCmd) {
     $pgBin = Split-Path -Parent $pgCmd.Source
 } else {
     $candidates = @(
+        'C:\Program Files\PostgreSQL\18\bin',
         'C:\Program Files\PostgreSQL\17\bin',
         'C:\Program Files\PostgreSQL\16\bin',
         'C:\Program Files\PostgreSQL\15\bin'
@@ -85,6 +86,15 @@ try {
     if ([int]$tables -eq 0) {
         Write-Host 'Restaurando el respaldo incluido en el repositorio...'
         Run-Checked (Join-Path $pgBin 'psql.exe') ($connection + @('-d', 'integra', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-q', '-f', (Join-Path $backendRoot 'prisma/backup_integra.sql')))
+        $demoConfig = Get-Content -LiteralPath (Join-Path $backendRoot 'demo/configuracion-demo.json') -Raw | ConvertFrom-Json
+        $demoKey = $demoConfig.claveSelladoRecibos
+        $demoEnv = [IO.File]::ReadAllText($envPath)
+        if ($demoEnv -match '(?m)^RECIBO_SELLADO_CLAVE=') {
+            if (!$demoEnv.Contains($demoKey)) { throw 'La base demo requiere la clave de sellado de backend/demo/configuracion-demo.json. Actualice RECIBO_SELLADO_CLAVE antes de iniciar.' }
+        } else {
+            [IO.File]::AppendAllText($envPath, "`nRECIBO_SELLADO_CLAVE=`"$demoKey`"`n", $utf8)
+        }
+        $env:RECIBO_SELLADO_CLAVE = $demoKey
     }
 } finally {
     $env:PGPASSWORD = $previousPassword

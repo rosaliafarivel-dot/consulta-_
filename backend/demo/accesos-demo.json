@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "uso": "Credenciales compartidas exclusivamente para la base de demostracion del repositorio.",
+  "integra": [
+    {
+      "usuario": "admin",
+      "nombre": "Administrador Sistema",
+      "rol": "admin",
+      "estado": "activo",
+      "contrasena": "Admin@2026"
+    },
+    {
+      "usuario": "cmendoza",
+      "nombre": "Carlos Alberto Mendoza Quiroga",
+      "rol": "medico",
+      "estado": "activo",
+      "contrasena": "Medico@2026"
+    },
+    {
+      "usuario": "aflores",
+      "nombre": "Ana María Flores Salinas",
+      "rol": "enfermeria",
+      "estado": "activo",
+      "contrasena": "Enfermera@2026"
+    },
+    {
+      "usuario": "rvargas",
+      "nombre": "Roberto Vargas Pinto",
+      "rol": "farmaceutico",
+      "estado": "activo",
+      "contrasena": "Farmacia@2026"
+    },
+    {
+      "usuario": "asuss",
+      "nombre": "Supervisora ASUSS Nacional",
+      "rol": "asuss",
+      "estado": "activo",
+      "contrasena": "Asuss@2026"
+    },
+    {
+      "usuario": "qa_altiplano_cotizaciones",
+      "nombre": "COTIZACIONES ALTIPLANO QA",
+      "rol": "recepcionista",
+      "estado": "activo",
+      "contrasena": "CotizacionesQA!9d457e"
+    },
+    {
+      "usuario": "qa_altiplano_afiliaciones",
+      "nombre": "AFILIACIONES ALTIPLANO QA",
+      "rol": "recepcionista",
+      "estado": "activo",
+      "contrasena": "AfiliacionesQA!ff544b"
+    }
+  ],
+  "portal": [
+    {
+      "empresa": "Empresa Minera Nacional S.A.",
+      "nit": "1023456789",
+      "numeroPatronal": "730-01-0001",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": null,
+      "observacion": "La contraseña actual no está disponible en texto; se conserva su hash sin restablecerla."
+    },
+    {
+      "empresa": "Industrias Textiles Bolivia S.R.L.",
+      "nit": "2034567890",
+      "numeroPatronal": "730-99-9002",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "textilesDemo!ee732ff8"
+    },
+    {
+      "empresa": "Agropecuaria Oriental S.A.",
+      "nit": "3045678901",
+      "numeroPatronal": "730-99-9003",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "agropecuariaDemo!712e2d9b"
+    },
+    {
+      "empresa": "ABC Software SRL",
+      "nit": "4056789012",
+      "numeroPatronal": "730-99-9004",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "softwareDemo!6a15afac"
+    },
+    {
+      "empresa": "Servicios Integrales del Altiplano QA S.R.L.",
+      "nit": "QA-20261116-001",
+      "numeroPatronal": "730-99-9001",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "PortalAltiplano!0ac3b4"
+    }
+  ]
+}

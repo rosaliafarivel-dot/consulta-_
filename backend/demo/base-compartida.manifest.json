@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "tipo": "BASE_COMPARTIDA_DE_DESARROLLO",
+  "exportadaEn": "2026-11-20T17:23:47.950Z",
+  "archivo": "backend/prisma/backup_integra.sql",
+  "sha256": "26e380d9d987198557ac4efa0f6864e011dbda19522819638c50161a006428a6",
+  "bytes": 3154601,
+  "tablas": {
+    "_prisma_migrations": 43,
+    "afiliaciones": 30,
+    "almacenes": 6,
+    "ambulancia_programacion": 5,
+    "ambulancias": 3,
+    "aplicaciones_vacuna": 0,
+    "archivos_adjuntos": 0,
+    "asignaciones_dieta": 3,
+    "auditoria_afiliacion": 52,
+    "ausencias": 3,
+    "bajas": 0,
+    "bloqueos_mora": 0,
+    "camas": 7,
+    "camas_uti": 6,
+    "caso_social_derivaciones": 1,
+    "caso_social_seguimientos": 1,
+    "casos_sociales": 2,
+    "checklist_preoperatorio": 2,
+    "configuracion_interoperabilidad": 0,
+    "consentimientos_acceso": 0,
+    "consentimientos_procedimiento": 0,
+    "consultas_odontologicas": 0,
+    "consultorios": 6,
+    "convenios_pago": 0,
+    "cotizaciones_ufv": 344,
+    "cuotas_convenio": 0,
+    "detalles_aporte": 94,
+    "detalles_planilla_cotizacion": 7,
+    "diagnosticos": 8,
+    "documentos_respaldo": 3,
+    "donantes_sangre": 0,
+    "empresas": 5,
+    "enfermedades_notificables": 0,
+    "enfermeras": 5,
+    "equipos_imagen": 7,
+    "equipos_lab": 8,
+    "equipos_uti": 10,
+    "especialidades": 15,
+    "establecimientos": 5,
+    "estudios_dicom": 0,
+    "estudios_lab": 15,
+    "eventos_auditoria": 7,
+    "eventos_dicom": 0,
+    "eventos_trazabilidad": 350,
+    "evoluciones_medicas": 4,
+    "fichas_ginecologicas": 0,
+    "fichas_obstetricas": 0,
+    "fichas_oftalmologicas": 0,
+    "fichas_pediatricas": 0,
+    "gestion_decisiones": 6,
+    "gestion_declaraciones": 11,
+    "gestion_documentos": 0,
+    "gestion_eventos": 129,
+    "gestion_recibos": 5,
+    "gestion_verificaciones": 42,
+    "hl7_mensajes": 0,
+    "indicadores_asuss": 8,
+    "informes_coactivos": 0,
+    "informes_imagen": 2,
+    "ingresos_cabecera": 4,
+    "ingresos_detalle": 9,
+    "instancias_dicom": 0,
+    "interconsultas": 3,
+    "inventarios": 5,
+    "kardex_pacientes": 2,
+    "liquidaciones_mora": 0,
+    "matriz_control_aportes": 14,
+    "medicamentos": 8,
+    "medicos": 6,
+    "menus": 87,
+    "modulo_rol": 62,
+    "modulos": 22,
+    "monitoreo_uti": 3,
+    "muestras_lab": 5,
+    "notas_aviso": 0,
+    "notas_cargo": 0,
+    "notas_consulta": 0,
+    "notificaciones_epidemiologicas": 0,
+    "pacientes_internados": 3,
+    "pacientes_observacion": 3,
+    "personal_ambulancia": 4,
+    "personas": 33,
+    "planificaciones_medicas": 50,
+    "planillas_cotizacion": 4,
+    "planillas_salarios": 16,
+    "portal_accesos": 5,
+    "portal_sincronizacion": 5,
+    "postoperatorio": 2,
+    "prescripcion_items": 3,
+    "prescripciones": 2,
+    "programacion_imagen": 4,
+    "programacion_quirurgica": 4,
+    "quirofanos": 4,
+    "reacciones_adversas": 5,
+    "recursos_emergencia": 6,
+    "relaciones_familiares": 4,
+    "remisiones_cabecera": 4,
+    "remisiones_detalle": 9,
+    "reportes_asuss": 8,
+    "reservas": 20,
+    "resultados_lab": 4,
+    "roles": 7,
+    "sanciones_planilla": 3,
+    "servicios_ambulancia": 0,
+    "solicitudes_alta": 1,
+    "solicitudes_imagen": 4,
+    "solicitudes_lab": 4,
+    "solicitudes_transfusion": 0,
+    "triaje": 5,
+    "unidades_sangre": 0,
+    "usuarios": 7,
+    "vacunas": 0,
+    "validaciones_identidad": 6
+  },
+  "recibosPreparadosParaDemo": 5,
+  "nota": "Importes, usuarios, hashes de acceso y expedientes conservados. Sellos y PDF de recibos preparados únicamente en una copia con la clave pública demo; origen intacto.",
+  "expedientes": [
+    {
+      "codigo": "COT-01-LEG-1",
+      "periodo": "2026-10",
+      "estado": "RECHAZADA",
+      "total": "1250.00",
+      "empresa": {
+        "razonSocial": "Empresa Minera Nacional S.A."
+      }
+    },
+    {
+      "codigo": "COT-01-LEG-10",
+      "periodo": "2026-10",
+      "estado": "PENDIENTE",
+      "total": "2094.22",
+      "empresa": {
+        "razonSocial": "Agropecuaria Oriental S.A."
+      }
+    },
+    {
+      "codigo": "COT-01-LEG-11",
+      "periodo": "2026-10",
+      "estado": "APROBADA",
+      "total": "2094.22",
+      "empresa": {
+        "razonSocial": "ABC Software SRL"
+      }
+    },
+    {
+      "codigo": "COT-01-LEG-27",
+      "periodo": "2026-09",
+      "estado": "PENDIENTE",
+      "total": "2094.22",
+      "empresa": {
+        "razonSocial": "ABC Software SRL"
+      }
+    },
+    {
+      "codigo": "COT-01-LEG-5",
+      "periodo": "2026-10",
+      "estado": "PENDIENTE",
+      "total": "9900.00",
+      "empresa": {
+        "razonSocial": "Industrias Textiles Bolivia S.R.L."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000001",
+      "periodo": "2026-07",
+      "estado": "PENDIENTE",
+      "total": "885.69",
+      "empresa": {
+        "razonSocial": "Empresa Minera Nacional S.A."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000002",
+      "periodo": "2026-10",
+      "estado": "APROBADA",
+      "total": "4560.00",
+      "empresa": {
+        "razonSocial": "Servicios Integrales del Altiplano QA S.R.L."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000003",
+      "periodo": "2026-11",
+      "estado": "APROBADA",
+      "total": "4560.00",
+      "empresa": {
+        "razonSocial": "Servicios Integrales del Altiplano QA S.R.L."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000004",
+      "periodo": "2026-11",
+      "estado": "APROBADA",
+      "total": "2130.00",
+      "empresa": {
+        "razonSocial": "Industrias Textiles Bolivia S.R.L."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000005",
+      "periodo": "2026-11",
+      "estado": "PENDIENTE",
+      "total": "2240.00",
+      "empresa": {
+        "razonSocial": "Agropecuaria Oriental S.A."
+      }
+    },
+    {
+      "codigo": "NTC-LP-26-000006",
+      "periodo": "2026-11",
+      "estado": "APROBADA",
+      "total": "2840.00",
+      "empresa": {
+        "razonSocial": "ABC Software SRL"
+      }
+    }
+  ]
+}

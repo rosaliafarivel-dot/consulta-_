@@ -37,7 +37,7 @@ Se comprobó el reintento idempotente sin duplicados. La sesión patronal no pue
 
 Se reutilizaron `POST /api/usuarios`, `/api/empresas`, `/api/personas`, `/api/afiliaciones`, `/api/portal-empleador/auth`, `/cambiar-password` y `/empresas/:id/declarar-en-linea`, además de consultas de períodos, autogeneración, historial, buscador y listado de Gestión. No se añadieron tablas, migraciones ni endpoints.
 
-Usuarios: `qa_altiplano_afiliaciones` y `qa_altiplano_cotizaciones`. Ambos usan el perfil existente **Recepcionista**, que permite Afiliaciones y Cotizaciones; no son administradores ni perfiles separados por empresa. El empleador usa una cuenta patronal independiente. Las contraseñas se entregan al usuario y se guardan únicamente en archivos locales ignorados, nunca en este documento ni en Git.
+Usuarios: `qa_altiplano_afiliaciones` y `qa_altiplano_cotizaciones`. Ambos usan el perfil existente **Recepcionista**, que permite Afiliaciones y Cotizaciones; no son administradores ni perfiles separados por empresa. El empleador usa una cuenta patronal independiente. Desde el 20/11/2026, por decisión del equipo, las credenciales de desarrollo y una copia de la base se comparten en `backend/demo/accesos-demo.json` y `backend/prisma/backup_integra.sql`; ver [Base compartida](BASE-COMPARTIDA.md).
 
 El expediente conserva la nómina como fuente digital. El sistema actual no ofrece en esta pantalla adjuntar un Excel original como archivo binario. Se entregan el Excel de 24 columnas con cálculos y los PDF de planilla y COT.01, conciliados con lo presentado.
 
@@ -54,7 +54,7 @@ La prueba con bonos detectó y corrigió dos fallos: el PDF actual omitía produ
 
 Para revisar manualmente: entrar en `/login` con el usuario de Cotizaciones, abrir `/cotizaciones/planillas` y buscar **NTC-LP-26-000002** o la razón social. Para declarar noviembre: entrar en `/portal-empleador` con patronal **730-99-9001**, seleccionar noviembre y revisar la nómina clonada antes de confirmar.
 
-Los datos permanecen en la base local de esta máquina. Subir código a GitHub no replica esa base ni publica las credenciales. Los archivos entregables están en `outputs/empresa-qa-altiplano-20261116/`; el estado técnico y los accesos locales están en `.local/empresa-qa/`.
+Los archivos entregables están en `outputs/empresa-qa-altiplano-20261116/`; el estado técnico de la preparación está en `.local/empresa-qa/`. La copia compartida del 20/11/2026 permite restaurar los mismos usuarios, credenciales y expedientes de la instantánea; los cambios posteriores de cada instalación siguen siendo locales.
 
 ## 5. Recrear las cuentas de pruebas desde main
 

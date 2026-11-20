@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+require('./preparar-entorno-frontend.cjs')();
 const root = path.resolve(__dirname, '..');
 const local = path.join(root, '.local');
 fs.mkdirSync(local, { recursive: true });
