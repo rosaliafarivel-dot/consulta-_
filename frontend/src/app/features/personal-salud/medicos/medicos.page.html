@@ -176,15 +176,15 @@
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Nombre(s) *</ion-label>
-            <ion-input [(ngModel)]="form.mdc_nombre" placeholder="Ej. Carlos Alberto"></ion-input>
+            <ion-input appMask="mayusculas" [(ngModel)]="form.mdc_nombre" placeholder="Ej. Carlos Alberto"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Apellido paterno *</ion-label>
-            <ion-input [(ngModel)]="form.mdc_apellido_paterno" placeholder="Ej. Mendoza"></ion-input>
+            <ion-input appMask="mayusculas" [(ngModel)]="form.mdc_apellido_paterno" placeholder="Ej. Mendoza"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Apellido materno</ion-label>
-            <ion-input [(ngModel)]="form.mdc_apellido_materno" placeholder="Ej. Quiroga"></ion-input>
+            <ion-input appMask="mayusculas" [(ngModel)]="form.mdc_apellido_materno" placeholder="Ej. Quiroga"></ion-input>
           </ion-item>
         </ion-list>
       </div>
@@ -194,7 +194,7 @@
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Registro profesional</ion-label>
-            <ion-input [(ngModel)]="form.mdc_registro_profesional" placeholder="Ej. MP-12345"></ion-input>
+            <ion-input appMask="mayusculas" [(ngModel)]="form.mdc_registro_profesional" placeholder="Ej. MP-12345"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Especialidad *</ion-label>

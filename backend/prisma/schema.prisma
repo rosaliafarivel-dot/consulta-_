@@ -357,6 +357,7 @@ model Empresa {
   id              Int      @id @default(autoincrement()) @map("mpr_id")
   razonSocial     String   @map("mpr_razon_social")
   nit             String   @unique @map("mpr_nit")
+  numeroPatronal  String?  @unique @map("mpr_numero_patronal")
   tipoEmpleador   String   @default("PRIVADO") @map("mpr_tipo_empleador")
   direccion       String   @map("mpr_direccion")
   telefono        String   @map("mpr_telefono")
@@ -479,7 +480,7 @@ model Persona {
   sexo            String    @map("per_sexo")
   nacionalidad    String?   @map("per_nacionalidad")
   estadoCivil     String?   @map("per_estado_civil")
-  /// MatrÃ­cula del asegurado (CNS), formato AAAA-MMDD-XYZ. Se asigna una sola
+  /// MatrÃ­cula del asegurado (CNS), formato AA-MMDD-XYZ. Se asigna una sola
   /// vez, al registrar a la persona: editar sus datos despuÃ©s NO la cambia.
   /// Opcional porque el padrÃ³n anterior a la regla no la tiene.
   matricula       String?   @unique @map("per_matricula")
@@ -832,7 +833,7 @@ model Reserva {
   consultorio            Consultorio            @relation(fields: [consultorioId], references: [id])
   especialidad           Especialidad           @relation(fields: [especialidadId], references: [id])
   establecimiento        Establecimiento        @relation(fields: [establecimientoId], references: [id])
-  planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id])
+  planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id], onDelete: Restrict)
 
   // Red de seguridad a nivel de BD contra el doble-booking del mismo mÃ©dico en el
   // mismo horario (el chequeo de aplicaciÃ³n en reservas.service.js.crear() ya lo

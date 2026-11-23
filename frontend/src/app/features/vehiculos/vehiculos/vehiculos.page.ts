@@ -8,6 +8,7 @@ import {
 } from '../../../core/models/vehiculo.model';
 import { Establecimiento } from '../../../core/models/medico.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { centroDeSede } from '../../../core/utils/mapa-regional.util';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
 import { VehiculoService } from '../../../core/services/vehiculo.service';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -143,10 +144,12 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     const contenedor = document.getElementById('mapa-flota-unificada');
     if (!contenedor) return;
     const conUbicacion = this.vehiculosFiltrados.filter(v => v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null);
-    const centro: [number, number] = conUbicacion.length
-      ? [conUbicacion[0].veh_ubicacion_lat!, conUbicacion[0].veh_ubicacion_lng!]
-      : [-16.5, -68.15];
-    this.mapa = L.map(contenedor).setView(centro, 12);
+    const centroRegional = centroDeSede(this.authService.obtenerEstablecimientoOperacion());
+    const primero = conUbicacion[0];
+    const centro: [number, number] = centroRegional ?? (primero
+      ? [primero.veh_ubicacion_lat!, primero.veh_ubicacion_lng!]
+      : [-17, -65]);
+    this.mapa = L.map(contenedor).setView(centro, centroRegional || primero ? 12 : 5);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
     }).addTo(this.mapa);
@@ -157,7 +160,7 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
       }).addTo(this.mapa as L.Map)
         .bindPopup(`<strong>${v.veh_placa}</strong><br>${v.veh_marca} ${v.veh_modelo}<br>${ambulancia ? 'Ambulancia' : this.etiquetaTipo(v.veh_tipo)} · ${this.etiquetaEstado(v.veh_estado)}`);
     });
-    if (conUbicacion.length > 1) {
+    if (!centroRegional && conUbicacion.length > 1) {
       this.mapa.fitBounds(conUbicacion.map(v => [v.veh_ubicacion_lat!, v.veh_ubicacion_lng!]) as [number, number][], { padding: [30, 30] });
     }
   }

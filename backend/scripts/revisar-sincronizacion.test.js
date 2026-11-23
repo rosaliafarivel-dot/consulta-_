@@ -30,3 +30,16 @@ test('usa columnas físicas y claves compuestas declaradas en Prisma', () => {
     { name: 'sedeId', dbName: 'sede_establecimiento_id', kind: 'scalar' },
   ] })).toMatchObject({ tabla: 'ejemplos', pk: ['per_id', 'tipo'], columnaSede: 'sede_establecimiento_id' });
 });
+
+test('no confunde asignación de sede con cambios en otros campos ni inventa evidencia en informes antiguos', () => {
+  const a = informe([{ clave: '1', contenido: 'nacional', contenidoSinSede: 'persona' },
+    { clave: '2', contenido: 'antes', contenidoSinSede: 'antes' }]);
+  const b = informe([{ clave: '1', contenido: 'sin-asignar', contenidoSinSede: 'persona' },
+    { clave: '2', contenido: 'despues', contenidoSinSede: 'despues' }]);
+  expect(comparar(a, b).tablas[0]).toMatchObject({ paresConHuellaSinSede: 2, mismoIdDifiereSoloSede: 1, requiereRevision: true });
+  expect(comparar(informe([{ clave: '1', contenido: 'a' }]), informe([{ clave: '1', contenido: 'b' }])).tablas[0].mismoIdDifiereSoloSede).toBeNull();
+});
+
+test('marca como revisión las claves exclusivas aunque no haya filas comunes diferentes', () => {
+  expect(comparar(informe([]), informe([{ clave: 'nuevo', contenido: 'dato' }])).tablas[0].requiereRevision).toBe(true);
+});

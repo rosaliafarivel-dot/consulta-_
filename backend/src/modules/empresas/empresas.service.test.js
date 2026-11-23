@@ -41,6 +41,13 @@ const nueva = (extra = {}) => ({
   ...extra,
 });
 
+it('genera el número patronal desde el NIT y lo devuelve al registrar', async () => {
+  await expect(service.crear(nueva({ mpr_nit: '000123' }))).resolves.toMatchObject({
+    mpr_numero_patronal: 'PAT-000123',
+  });
+  expect(datosEscritos(prisma.empresa.create)).toMatchObject({ numeroPatronal: 'PAT-000123' });
+});
+
 describe('formato de los campos de empresa', () => {
   it.each([
     ['mpr_razon_social', 'Empresa 1'],

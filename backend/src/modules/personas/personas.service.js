@@ -2,7 +2,7 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
 const { GRUPOS_SANGUINEOS, normalizarGrupo } = require('../../utils/sangre');
-const { mapPaciente, INCLUDE_PACIENTE } = require('./paciente.mapper');
+const { mapPaciente, nombreCompleto, INCLUDE_PACIENTE } = require('./paciente.mapper');
 const validacionIdentidad = require('../validacion-identidad/validacion-identidad.service');
 const { generarMatriculaUnica } = require('../../utils/matricula');
 const { matriculaTomada } = require('../../utils/unicidad-matricula');
@@ -217,6 +217,12 @@ async function obtenerPaciente(id) {
   return mapPaciente(persona);
 }
 
+function separarCi(entrada) {
+  const valor = entrada.replace(/^CI\s+/i, '').trim();
+  const partes = /^(\d+)\s*(?:-\s*|\s+)([A-Z0-9]+)$/i.exec(valor);
+  return partes ? { numero: partes[1], complemento: partes[2] } : { numero: valor };
+}
+
 /**
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
@@ -228,37 +234,47 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   // Los criterios se acumulan en AND para que la búsqueda por texto (que ya usa
   // un OR interno) no pise a los demás filtros.
   const condiciones = [];
+  const req = solicitudActual();
+  const sede = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
   if (estadoIdentidad) condiciones.push({ estadoIdentidad });
 
   const termino = (q || '').trim();
   if (termino) {
-    condiciones.push({
-      OR: [
-        // El número se busca parcialmente y sin importar si se trata de CI,
-        // certificado de nacimiento, pasaporte o carnet de extranjero. Antes
-        // `startsWith` hacía que un dato con prefijo o formato distinto no se
-        // encontrara desde los selectores de vínculos familiares.
-        { numeroDocumento: { contains: termino, mode: 'insensitive' } },
-        { tipoDocumento: { contains: termino, mode: 'insensitive' } },
-        { nombres: { contains: termino, mode: 'insensitive' } },
-        { primerApellido: { contains: termino, mode: 'insensitive' } },
-        { segundoApellido: { contains: termino, mode: 'insensitive' } },
-        // La matrícula vigente y la del padrón anterior (que sigue impresa en
-        // carnets viejos): el mostrador busca por la que el afiliado trae.
-        { matricula: { startsWith: termino.toUpperCase() } },
-        { padronLegado: { is: { matriculaLegada: { startsWith: termino.toUpperCase() } } } },
-      ],
-    });
+    const ci = separarCi(termino);
+    const prefijoMatricula = /^(?:\d{2}|\d{4})-\d{4}$/.test(termino);
+    const filtroCi = ci.complemento && !prefijoMatricula
+      ? { tipoDocumento: 'CI', numeroDocumento: ci.numero, complemento: { equals: ci.complemento, mode: 'insensitive' } }
+      : /^CI\s+\d+$/i.test(termino) ? { tipoDocumento: 'CI', numeroDocumento: ci.numero } : null;
+    if (filtroCi) {
+      condiciones.push(filtroCi);
+    } else {
+      condiciones.push({
+        OR: [
+          { numeroDocumento: { contains: termino, mode: 'insensitive' } },
+          { tipoDocumento: { contains: termino, mode: 'insensitive' } },
+          { nombres: { contains: termino, mode: 'insensitive' } },
+          { primerApellido: { contains: termino, mode: 'insensitive' } },
+          { segundoApellido: { contains: termino, mode: 'insensitive' } },
+          { matricula: { startsWith: termino.toUpperCase() } },
+          { padronLegado: { is: { matriculaLegada: { startsWith: termino.toUpperCase() } } } },
+        ],
+      });
+    }
   }
   if (rol === 'TITULAR') {
     const paraRelacion = paraVinculo === 'true' || paraVinculo === true;
-    const req = solicitudActual();
-    const sede = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
     condiciones.push({ afiliaciones: { some: { fechaFin: null,
-      ...(paraRelacion ? { estado: 'ACTIVA', ...(sede ? { sedeId: sede } : {}) } : {})
+      ...(sede ? { sedeId: sede } : {}),
+      ...(paraRelacion ? { estado: 'ACTIVA' } : {})
     } } });
   }
-  if (rol === 'BENEFICIARIO') condiciones.push({ relacionComoBeneficiario: { some: { fechaFin: null } } });
+  if (rol === 'BENEFICIARIO') {
+    const enSede = sede ? { sedeId: sede } : {};
+    condiciones.push({
+      afiliaciones: { none: enSede },
+      relacionComoBeneficiario: { some: { ...enSede, fechaFin: null, estado: { not: 'TERMINADA' } } },
+    });
+  }
   const buscarParaBaja = paraBaja === 'true' || paraBaja === true;
   const abierto = { fechaFin: null };
   if (buscarParaBaja) {
@@ -337,11 +353,13 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
     throw new ApiError(400, 'documento_requerido', 'Debe informar el número de documento');
   }
 
-  const complementoBuscado = texto(complemento);
-  const tipo = (texto(tipoDocumento) ?? 'CI').toUpperCase();
-  const where = { numeroDocumento: documento.toUpperCase() };
+  let tipo = (texto(tipoDocumento) ?? 'CI').toUpperCase();
+  const ci = ['CI', 'AUTO'].includes(tipo) ? separarCi(documento) : { numero: documento };
+  const complementoBuscado = texto(complemento)?.replace(/^-\s*/, '') || ci.complemento;
+  if (tipo === 'AUTO' && (complementoBuscado || /^CI\s+/i.test(documento))) tipo = 'CI';
+  const where = { numeroDocumento: ci.numero.toUpperCase() };
   if (tipo !== 'AUTO') where.tipoDocumento = filtroTipoDocumento(tipo);
-  if (complementoBuscado) where.complemento = complementoBuscado;
+  if (complementoBuscado) where.complemento = { equals: complementoBuscado, mode: 'insensitive' };
 
   const coincidencias = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE, take: 5 });
 
@@ -351,6 +369,11 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
     return {
       ...sinDerechos(`Hay ${coincidencias.length} personas con ese número; indique el tipo de documento y el complemento para identificar al paciente`),
       requiereComplemento: true,
+      coincidencias: coincidencias.map(persona => ({
+        id: persona.id, tipoDocumento: normalizarTipoDocumento(persona.tipoDocumento),
+        numeroDocumento: persona.numeroDocumento, complemento: persona.complemento,
+        nombreCompleto: nombreCompleto(persona),
+      })),
     };
   }
 

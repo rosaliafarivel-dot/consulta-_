@@ -5,6 +5,8 @@ import { Ambulancia, TipoAmbulancia, EstadoAmbulancia } from '../../../core/mode
 import { Establecimiento } from '../../../core/models/medico.model';
 import { AmbulanciaService } from '../../../core/services/ambulancia.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
+import { centroDeSede } from '../../../core/utils/mapa-regional.util';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 const ICONO_AMBULANCIA = L.divIcon({
@@ -61,6 +63,7 @@ export class FlotaPage implements OnInit, OnDestroy {
   constructor(
     private ambulanciaService: AmbulanciaService,
     private establecimientoService: EstablecimientoService,
+    private authService: AuthService,
     private toastService: ToastService,
     private route: ActivatedRoute
   ) {}
@@ -152,11 +155,13 @@ export class FlotaPage implements OnInit, OnDestroy {
     if (!contenedor) return;
 
     const conUbicacion = this.ambulancias.filter(a => a.amb_ubicacion_lat != null && a.amb_ubicacion_lng != null);
-    const centro: [number, number] = conUbicacion.length
-      ? [conUbicacion[0].amb_ubicacion_lat as number, conUbicacion[0].amb_ubicacion_lng as number]
-      : [-16.5, -68.15]; // La Paz, Bolivia
+    const centroRegional = centroDeSede(this.authService.obtenerEstablecimientoOperacion());
+    const primera = conUbicacion[0];
+    const centro: [number, number] = centroRegional ?? (primera
+      ? [primera.amb_ubicacion_lat as number, primera.amb_ubicacion_lng as number]
+      : [-17, -65]);
 
-    this.mapaFlota = L.map(contenedor).setView(centro, 12);
+    this.mapaFlota = L.map(contenedor).setView(centro, centroRegional || primera ? 12 : 5);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
@@ -168,7 +173,7 @@ export class FlotaPage implements OnInit, OnDestroy {
         .bindPopup(`<strong>${a.amb_placa}</strong><br>${a.amb_marca} ${a.amb_modelo}<br>Estado: ${a.amb_estado.replace('_', ' ')}<br>Actualizado: ${a.amb_ubicacion_actualizada_en ? new Date(a.amb_ubicacion_actualizada_en).toLocaleString() : '—'}`);
     });
 
-    if (conUbicacion.length > 1) {
+    if (!centroRegional && conUbicacion.length > 1) {
       this.mapaFlota.fitBounds(conUbicacion.map(a => [a.amb_ubicacion_lat as number, a.amb_ubicacion_lng as number]) as [number, number][], { padding: [30, 30] });
     }
   }

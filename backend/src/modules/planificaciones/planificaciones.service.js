@@ -197,6 +197,20 @@ async function cambiarEstado(id, estado) {
   if (estado === 'activo') {
     await validarAusencia(actual.medicoId, actual.fecha);
     await validarSolapamiento({ ...actual, excluirId: actual.id });
+  } else {
+    const resultado = await prisma.planificacionMedica.updateMany({
+      where: {
+        id: actual.id,
+        cuposPresencialesOcupados: 0,
+        cuposVirtualesOcupados: 0,
+        reservas: { none: { estado: { not: 'cancelada' } } },
+      },
+      data: { estado },
+    });
+    if (!resultado.count) {
+      throw new ApiError(409, 'planificacion_con_reservas', 'No se puede suspender una planificación con fichas reservadas');
+    }
+    return mapPlanificacion({ ...actual, estado });
   }
   const actualizado = await prisma.planificacionMedica.update({ where: { id: actual.id }, data: { estado } });
   return mapPlanificacion(actualizado);
@@ -287,7 +301,7 @@ async function reservarCupo(tx, planificacionId, modalidad) {
   }
 
   const reserva = await tx.planificacionMedica.updateMany({
-    where: { id: planificacionId, [campoOcupado]: { lt: bloque[campoCupo] } },
+    where: { id: planificacionId, estado: 'activo', [campoOcupado]: { lt: bloque[campoCupo] } },
     data: { [campoOcupado]: { increment: 1 } },
   });
   if (reserva.count === 0) {

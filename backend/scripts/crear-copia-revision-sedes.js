@@ -26,7 +26,7 @@ async function crearCopia(nombre, bin) {
   if (sslmode) entorno.PGSSLMODE = sslmode;
   const prisma = new PrismaClient();
   try {
-    const existentes = await prisma.$queryRaw`SELECT datname FROM pg_database WHERE datname = ${nombre}`;
+    const existentes = await prisma.$queryRaw`SELECT datname::text AS nombre FROM pg_database WHERE datname = ${nombre}`;
     if (existentes.length) throw new Error('La base destino ya existe. Elige un nombre nuevo.');
     await prisma.$executeRawUnsafe(`CREATE DATABASE "${nombre}"`);
   } finally {
@@ -67,9 +67,21 @@ async function main() {
     if (!nombre || !bin) throw new Error('Indica el nombre de la copia y el directorio bin de PostgreSQL.');
     process.stdout.write(JSON.stringify(await crearCopia(nombre, bin), null, 2) + '\n');
   } catch (error) {
-    process.stderr.write((error.code ? 'Error PostgreSQL ' + error.code : error.message) + '\n');
+    process.stderr.write(describirError(error) + '\n');
     process.exitCode = 1;
   }
 }
 if (require.main === module) main();
-module.exports = { crearCopia };
+function describirError(error) {
+  if (!error.code) return error.message;
+  const sqlstate = /^[A-Z0-9]{5}$/.test(error.meta?.code || '') ? error.meta.code : null;
+  const causas = {
+    '42501': 'El usuario de PostgreSQL no tiene permisos para esta operación. No se restauró ninguna copia.',
+    '42P04': 'La base destino ya existe. No restaurar encima; comprobarla primero.',
+    '25001': 'PostgreSQL rechazó CREATE DATABASE dentro de una transacción.',
+    '0A000': 'PostgreSQL o Prisma rechazó una operación o tipo no compatible.',
+  };
+  return 'Error PostgreSQL ' + error.code + (sqlstate ? ' / SQLSTATE ' + sqlstate : '') +
+    (causas[sqlstate] ? ': ' + causas[sqlstate] : '. No se muestran credenciales ni filas de datos.');
+}
+module.exports = { crearCopia, describirError };

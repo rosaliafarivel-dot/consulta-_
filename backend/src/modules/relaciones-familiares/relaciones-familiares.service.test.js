@@ -101,10 +101,17 @@ describe('relaciones-familiares.service — saneamiento y cierre', () => {
       .rejects.toMatchObject({ status: 409, code: 'documento_requerido' });
   });
 
-  it.each(['CERTIFICADO_NACIMIENTO', 'CI', 'PAS', 'CIE'])('acredita un vínculo con %s', async (tipoDocumento) => {
+  it.each([
+    ['HIJO', 'CERTIFICADO_NACIMIENTO'],
+    ['HIJO', 'CI'],
+    ['HIJO', 'PAS'],
+    ['HIJO', 'CIE'],
+    ['PADRE', 'CERTIFICADO_NACIMIENTO'],
+    ['CONYUGE', 'CERTIFICADO_MATRIMONIO'],
+  ])('acredita el vínculo %s con %s', async (parentesco, tipoDocumento) => {
     const antes = {
       id: 1, estado: 'PENDIENTE', fechaFin: null, beneficiarioPersonaId: 4,
-      parentesco: 'HIJO', fechaInicio: new Date('2026-01-01'), titularPersonaId: 1,
+      parentesco, fechaInicio: new Date('2026-01-01'), titularPersonaId: 1,
     };
     const despues = { ...antes, estado: 'VALIDADA', documentoRespaldoId: 9 };
     const tx = {
@@ -127,6 +134,22 @@ describe('relaciones-familiares.service — saneamiento y cierre', () => {
     expect(tx.relacionFamiliar.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ estado: 'VALIDADA', documentoRespaldoId: 9 }),
     }));
+  });
+
+  it.each(['PADRE', 'CONYUGE'])('rechaza una sentencia judicial para %s antes de escribir', async (parentesco) => {
+    const tx = {
+      relacionFamiliar: {
+        findUnique: jest.fn().mockResolvedValue({ id: 1, parentesco, estado: 'PENDIENTE', fechaFin: null }),
+        update: jest.fn(),
+      },
+      documentoRespaldo: { create: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
+
+    await expect(service.acreditar(1, { tipoDocumento: 'SENTENCIA_JUDICIAL', numeroDocumento: '123' }))
+      .rejects.toMatchObject({ status: 400, code: 'documento_invalido' });
+    expect(tx.documentoRespaldo.create).not.toHaveBeenCalled();
+    expect(tx.relacionFamiliar.update).not.toHaveBeenCalled();
   });
 
   it('incluye el tipo y número del documento de la persona beneficiaria', async () => {

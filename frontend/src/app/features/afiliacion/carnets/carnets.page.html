@@ -16,7 +16,7 @@
         <ion-label position="stacked">CI, matrícula o nombre</ion-label>
         <ion-input
           [value]="termino"
-          placeholder="Ej. 7123456, 1980-0510-ABC o Quispe"
+          placeholder="Ej. 7123456, 80-0510-ABC o Quispe"
           type="text"
           (ionFocus)="abrirSugerencias()"
           (ionInput)="buscar($event.detail.value ?? '')">

@@ -1,0 +1,88 @@
+{
+  "formato": 1,
+  "origen": "Hyperium",
+  "diagnosticoGeneradoEn": "2026-11-19T16:11:55.964Z",
+  "sha256Diagnostico": "ea84981539f7b473e8c2ddeccbc760815878cab6935a9d906dbd6d61702d597a",
+  "sedes": [
+    {
+      "id": 16,
+      "nombre": "Oficina Nacional - Caja de Salud de Caminos y R.A.",
+      "departamento": "La Paz"
+    },
+    {
+      "id": 17,
+      "nombre": "Regional La Paz / Sopocachi - Caja de Salud de Caminos y R.A.",
+      "departamento": "La Paz"
+    },
+    {
+      "id": 18,
+      "nombre": "Hospital de segundo nivel de Obrajes - Caja de Salud de Caminos y R.A.",
+      "departamento": "La Paz"
+    },
+    {
+      "id": 19,
+      "nombre": "Regional Cochabamba - Caja de Salud de Caminos y R.A.",
+      "departamento": "Cochabamba"
+    },
+    {
+      "id": 20,
+      "nombre": "Regional Santa Cruz - Caja de Salud de Caminos y R.A.",
+      "departamento": "Santa Cruz"
+    },
+    {
+      "id": 21,
+      "nombre": "Regional Oruro - Caja de Salud de Caminos y R.A.",
+      "departamento": "Oruro"
+    },
+    {
+      "id": 22,
+      "nombre": "Regional Potosí - Caja de Salud de Caminos y R.A.",
+      "departamento": "Potosí"
+    },
+    {
+      "id": 23,
+      "nombre": "Regional Chuquisaca - Caja de Salud de Caminos y R.A.",
+      "departamento": "Chuquisaca"
+    },
+    {
+      "id": 24,
+      "nombre": "Regional Tarija - Caja de Salud de Caminos y R.A.",
+      "departamento": "Tarija"
+    },
+    {
+      "id": 25,
+      "nombre": "Regional Beni - Caja de Salud de Caminos y R.A.",
+      "departamento": "Beni"
+    },
+    {
+      "id": 26,
+      "nombre": "Regional Pando - Caja de Salud de Caminos y R.A.",
+      "departamento": "Pando"
+    },
+    {
+      "id": 27,
+      "nombre": "Oficina Regional La Paz - Caja de Salud de Caminos y R.A.",
+      "departamento": "La Paz"
+    },
+    {
+      "id": 28,
+      "nombre": "Oficina Yacuiba - Caja de Salud de Caminos y R.A.",
+      "departamento": "Tarija"
+    },
+    {
+      "id": 29,
+      "nombre": "Regional Riberalta - Caja de Salud de Caminos y R.A.",
+      "departamento": "Beni"
+    },
+    {
+      "id": 30,
+      "nombre": "Policonsultorio Uyuni - Caja de Salud de Caminos y R.A.",
+      "departamento": "Potosí"
+    },
+    {
+      "id": 31,
+      "nombre": "Policlínico El Alto - Caja de Salud de Caminos y R.A.",
+      "departamento": "La Paz"
+    }
+  ]
+}

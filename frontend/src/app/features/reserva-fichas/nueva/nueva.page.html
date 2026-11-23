@@ -26,7 +26,7 @@
             <ion-label position="stacked">Número de documento <ion-text color="danger">*</ion-text></ion-label>
             <ion-input [(ngModel)]="ciBusqueda" placeholder="Ej: 1234567" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
           </ion-item>
-          <ion-item *ngIf="tipoDocumento === 'CI'">
+          <ion-item *ngIf="tipoDocumento === 'CI' || tipoDocumento === 'AUTO'">
             <ion-label position="stacked">Complemento</ion-label>
             <ion-input [(ngModel)]="complementoBusqueda" placeholder="Ej: 1A (opcional)" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
           </ion-item>
@@ -37,6 +37,15 @@
             Buscar paciente
           </ion-button>
         </div>
+        <ion-list *ngIf="coincidencias.length">
+          <ion-list-header>Selecciona al paciente</ion-list-header>
+          <ion-item *ngFor="let persona of coincidencias" [button]="true" [disabled]="buscandoPersona" (click)="elegirPaciente(persona.id)">
+            <ion-label>
+              <h3>{{ persona.nombreCompleto }}</h3>
+              <p>{{ persona.tipoDocumento }} {{ persona.numeroDocumento }}{{ persona.complemento ? '-' + persona.complemento : ' (sin complemento)' }}</p>
+            </ion-label>
+          </ion-item>
+        </ion-list>
         <div class="mensaje-no-encontrado" *ngIf="mensajeNoEncontrado">
           <ion-icon name="alert-circle-outline"></ion-icon>
           <p>{{ mensajeNoEncontrado }}</p>

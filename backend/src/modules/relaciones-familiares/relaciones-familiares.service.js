@@ -212,6 +212,13 @@ async function acreditar(id, datos, req) {
       throw new ApiError(409, 'relacion_ya_validada', 'El vínculo ya se encuentra acreditado');
     }
 
+    if (antes.parentesco === 'PADRE' && tipoDocumento !== 'CERTIFICADO_NACIMIENTO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar el vínculo con el padre, registre el certificado de nacimiento del titular');
+    }
+    if (antes.parentesco === 'CONYUGE' && tipoDocumento !== 'CERTIFICADO_MATRIMONIO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar al cónyuge, registre el certificado de matrimonio');
+    }
+
     const documento = await tx.documentoRespaldo.create({
       data: {
         personaId: antes.beneficiarioPersonaId,

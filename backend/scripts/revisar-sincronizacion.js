@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { PrismaClient, Prisma } = require('@prisma/client');
 const globales = require('../config/catalogos-globales-sede.json').modelos;
 const VERSION = 1;
+const REVISION_SCRIPT = 2;
 const q = nombre => '"' + nombre.replace(/"/g, '""') + '"';
 const hash = valor => crypto.createHash('sha256').update(JSON.stringify(valor)).digest('hex');
 
@@ -62,8 +63,10 @@ async function revisar(prisma, etiqueta) {
       // MD5 aquí no autentica datos ni protege contraseñas.
       let huellas = [];
       if (!d.compartidoEnAplicacion && d.pk.length) {
+        const sinSede = d.columnaSede ? `to_jsonb(t) - '${d.columnaSede.replace(/'/g, "''")}'` : 'to_jsonb(t)';
         huellas = await tx.$queryRawUnsafe(`SELECT md5(jsonb_build_array(${d.pk.map(c => 't.' + q(c)).join(',')})::text) AS clave,
-          md5(to_jsonb(t)::text) AS contenido FROM ${tabla} t ORDER BY clave`);
+          md5(to_jsonb(t)::text) AS contenido,
+          md5((${sinSede})::text) AS "contenidoSinSede" FROM ${tabla} t ORDER BY clave`);
       }
       modelos.push({ ...d, estado: 'revisado', total: conteo.total, sedes, huellas });
     }
@@ -72,7 +75,8 @@ async function revisar(prisma, etiqueta) {
     const sedes = await tx.establecimiento.findMany({ select: { id: true, nombre: true, departamento: true, estado: true }, orderBy: { id: 'asc' } });
     const desconocidas = [...tablas.keys()].filter(t => t !== '_prisma_migrations' && !modelos.some(m => m.tabla === t));
     return {
-      formato: VERSION, etiqueta, generadoEn: new Date().toISOString(), servidor,
+      formato: VERSION, revisionScript: REVISION_SCRIPT, etiqueta,
+      generadoEn: new Date().toISOString(), equipoEjecutor: require('os').hostname(), servidor,
       autorizaSincronizacion: false,
       advertencia: 'Diagnóstico solamente. Diferencias de huellas pueden ser cambios legítimos o IDs reutilizados. No fusiona ni decide ganadores.',
       esquema: { columnas, restricciones, indices, huella: hash({ columnas, restricciones, indices }) },
@@ -89,17 +93,25 @@ function comparar(a, b) {
   const tablas = a.modelos.map(m => {
     const otro = b.modelos.find(n => n.modelo === m.modelo);
     const claves = new Map((otro?.huellas || []).map(h => [h.clave, h.contenido]));
+    const huellasOtras = new Map((otro?.huellas || []).map(h => [h.clave, h]));
     const propias = new Set((m.huellas || []).map(h => h.clave));
-    let iguales = 0, diferentes = 0, soloA = 0;
+    let iguales = 0, diferentes = 0, soloA = 0, diferenciaSoloSede = 0, paresSinSede = 0;
     for (const h of m.huellas || []) {
       if (!claves.has(h.clave)) soloA++;
       else if (claves.get(h.clave) === h.contenido) iguales++;
       else diferentes++;
+      const otra = huellasOtras.get(h.clave);
+      if (h.contenidoSinSede && otra?.contenidoSinSede) {
+        paresSinSede++;
+        if (h.contenido !== otra.contenido && h.contenidoSinSede === otra.contenidoSinSede) diferenciaSoloSede++;
+      }
     }
+    const soloB = [...claves.keys()].filter(k => !propias.has(k)).length;
     return { modelo: m.modelo, totalA: m.total, totalB: otro?.total,
       mismoIdMismoContenido: iguales, mismoIdContenidoDiferente: diferentes,
-      clavesSoloA: soloA, clavesSoloB: [...claves.keys()].filter(k => !propias.has(k)).length,
-      requiereRevision: !otro || m.estado !== 'revisado' || otro.estado !== 'revisado' || diferentes > 0 };
+      clavesSoloA: soloA, clavesSoloB: soloB,
+      paresConHuellaSinSede: paresSinSede, mismoIdDifiereSoloSede: paresSinSede ? diferenciaSoloSede : null,
+      requiereRevision: !otro || m.estado !== 'revisado' || otro.estado !== 'revisado' || diferentes > 0 || soloA > 0 || soloB > 0 };
   });
   const sedes = a.sedes.map(s => {
     const misma = b.sedes.find(t => t.nombre === s.nombre && t.departamento === s.departamento);
@@ -115,6 +127,10 @@ function comparar(a, b) {
 }
 
 async function main(args = process.argv.slice(2)) {
+  if (args.length === 1 && args[0] === '--version') {
+    console.log('Diagnóstico de sincronización: revisión ' + REVISION_SCRIPT + ' (con huella sin sede).');
+    return;
+  }
   if (args.includes('--help') || !args.length) {
     console.log('node scripts/revisar-sincronizacion.js <etiqueta> [archivo_nuevo.json]\nnode scripts/revisar-sincronizacion.js --comparar principal.json hospital.json [archivo_nuevo.json]\nUsa DATABASE_URL local; sólo lectura. No incluye credenciales ni filas de negocio en claro.');
     return;

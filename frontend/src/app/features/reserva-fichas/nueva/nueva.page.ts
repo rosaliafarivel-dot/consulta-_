@@ -6,7 +6,7 @@ import { MedicoService } from '../../../core/services/medico.service';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PlanificacionService } from '../../../core/services/planificacion.service';
 import { PadronService } from '../../../core/services/padron.service';
-import { Paciente } from '../../../core/models/persona.model';
+import { Paciente, ResultadoDerechos } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
 import { TIPOS_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
 
@@ -27,6 +27,7 @@ export class NuevaReservaPage implements OnInit {
   complementoBusqueda = '';
   buscandoPersona = false;
   personaEncontrada: Paciente | null = null;
+  coincidencias: NonNullable<ResultadoDerechos['coincidencias']> = [];
   /** Mensaje visual inline cuando no se encuentra a la persona o el complemento no coincide. */
   mensajeNoEncontrado = '';
 
@@ -76,12 +77,13 @@ export class NuevaReservaPage implements OnInit {
   /** Una sola búsqueda en el padrón: titulares y beneficiarios son la misma entidad. */
   buscarPersona(): void {
     const entrada = this.ciBusqueda.trim();
-    const prefijo = /^(CI|CN|CE)\s+(\S+)$/i.exec(entrada);
+    const prefijo = /^(CI|CN|CE)\s+(.+)$/i.exec(entrada);
     const ci = prefijo ? prefijo[2] : entrada;
     if (prefijo) this.tipoDocumento = prefijo[1].toUpperCase();
     if (!ci) return;
     this.buscandoPersona = true;
     this.personaEncontrada = null;
+    this.coincidencias = [];
     this.mensajeNoEncontrado = '';
 
     const complemento = this.complementoBusqueda.trim();
@@ -90,20 +92,17 @@ export class NuevaReservaPage implements OnInit {
 
     // El complemento va al servidor: filtrarlo sólo acá dejaba fuera a quien lo
     // tuviera registrado, porque la consulta exigía complemento nulo.
-    this.padron.verificarDerechos(ci, tipoDocumento, tipoDocumento === 'CI' ? complemento || undefined : undefined).subscribe({
+    this.padron.verificarDerechos(ci, tipoDocumento, ['AUTO', 'CI'].includes(tipoDocumento) ? complemento || undefined : undefined).subscribe({
       next: resultado => {
         if (consulta !== this.consultaPersona) return;
         this.buscandoPersona = false;
         if (!resultado.paciente) {
+          this.coincidencias = resultado.coincidencias ?? [];
           // Con varias coincidencias el servidor explica que falta el
           // complemento; ese mensaje es más útil que "no se encontró".
-          this.mensajeNoEncontrado = resultado.requiereComplemento
+          this.mensajeNoEncontrado = this.coincidencias.length ? '' : resultado.requiereComplemento
             ? resultado.derechos.motivo
             : `No se encontró ninguna persona con documento ${tipoDocumento} ${ci}`;
-          return;
-        }
-        if (tipoDocumento === 'CI' && complemento && (resultado.paciente.complemento ?? '') !== complemento) {
-          this.mensajeNoEncontrado = 'El complemento ingresado no coincide con el registrado para ese CI';
           return;
         }
         this.personaEncontrada = resultado.paciente;
@@ -116,12 +115,32 @@ export class NuevaReservaPage implements OnInit {
     });
   }
 
+  elegirPaciente(id: number): void {
+    const consulta = ++this.consultaPersona;
+    this.buscandoPersona = true;
+    this.mensajeNoEncontrado = '';
+    this.padron.obtenerPaciente(id).subscribe({
+      next: paciente => {
+        if (consulta !== this.consultaPersona) return;
+        this.buscandoPersona = false;
+        this.coincidencias = [];
+        this.personaEncontrada = paciente;
+      },
+      error: () => {
+        if (consulta !== this.consultaPersona) return;
+        this.buscandoPersona = false;
+        this.mensajeNoEncontrado = 'No se pudo consultar a la persona seleccionada';
+      },
+    });
+  }
+
   cambiarPaciente(): void {
     this.consultaPersona++;
     this.buscandoPersona = false;
     this.ciBusqueda = '';
     this.complementoBusqueda = '';
     this.personaEncontrada = null;
+    this.coincidencias = [];
     this.mensajeNoEncontrado = '';
     this.form.especialidadId = null;
     this.reiniciarDisponibilidad();

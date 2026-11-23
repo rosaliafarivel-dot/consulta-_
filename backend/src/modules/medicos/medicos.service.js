@@ -26,12 +26,13 @@ async function actualizar(id, datos) {
 
 function datosDesdeEntrada(d, parcial = false) {
   const data = {};
+  const mayusculas = valor => typeof valor === 'string' ? valor.trim().toUpperCase() : valor;
   const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
   if (d.mdc_ci !== undefined) set('ci', d.mdc_ci);
-  if (d.mdc_nombre !== undefined) set('nombre', d.mdc_nombre);
-  if (d.mdc_apellido_paterno !== undefined) set('apellidoPaterno', d.mdc_apellido_paterno);
-  if (d.mdc_apellido_materno !== undefined) set('apellidoMaterno', d.mdc_apellido_materno);
-  if (d.mdc_registro_profesional !== undefined) set('registroProfesional', d.mdc_registro_profesional);
+  if (d.mdc_nombre !== undefined) set('nombre', mayusculas(d.mdc_nombre));
+  if (d.mdc_apellido_paterno !== undefined) set('apellidoPaterno', mayusculas(d.mdc_apellido_paterno));
+  if (d.mdc_apellido_materno !== undefined) set('apellidoMaterno', mayusculas(d.mdc_apellido_materno));
+  if (d.mdc_registro_profesional !== undefined) set('registroProfesional', mayusculas(d.mdc_registro_profesional));
   if (d.mdc_especialidad_id !== undefined) set('especialidadId', d.mdc_especialidad_id);
   if (d.mdc_establecimiento_id !== undefined) set('establecimientoId', d.mdc_establecimiento_id);
   if (d.mdc_telefono !== undefined) set('telefono', d.mdc_telefono);

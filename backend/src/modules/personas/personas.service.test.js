@@ -128,9 +128,9 @@ describe('personas.service — búsqueda por documento', () => {
 
   it('con complemento filtra exacto', async () => {
     prisma.persona.findMany.mockResolvedValue([persona({ complemento: '1A' })]);
-    await service.verificarDerechos({ numeroDocumento: '3626966', complemento: '1A' });
+    await service.verificarDerechos({ numeroDocumento: '3626966', complemento: '-1a' });
     expect(prisma.persona.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { tipoDocumento: 'CI', numeroDocumento: '3626966', complemento: '1A' },
+      where: { tipoDocumento: 'CI', numeroDocumento: '3626966', complemento: { equals: '1a', mode: 'insensitive' } },
     }));
   });
 
@@ -151,6 +151,10 @@ describe('personas.service — búsqueda por documento', () => {
     expect(r.encontrado).toBe(false);
     expect(r.requiereComplemento).toBe(true);
     expect(r.paciente).toBeNull();
+    expect(r.coincidencias).toEqual([
+      expect.objectContaining({ id: 1, complemento: null }),
+      expect.objectContaining({ id: 2, complemento: '1A' }),
+    ]);
     expect(r.derechos.motivo).toMatch(/complemento/);
   });
 

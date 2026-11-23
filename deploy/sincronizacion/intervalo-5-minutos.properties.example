@@ -1,7 +1,0 @@
-# Fragmento de configuración para un motor SymmetricDS 3.17 ya instalado,
-# registrado y probado. No es una instalación ni configura tablas o permisos.
-# Agregar al archivo engines/<motor>.properties de la sede.
-# Los trabajos intentan enviar y recibir cada 300000 milisegundos.
-# Quitar cron previos de push/pull: un cron válido tiene prioridad sobre period.
-job.push.period.time.ms=300000
-job.pull.period.time.ms=300000

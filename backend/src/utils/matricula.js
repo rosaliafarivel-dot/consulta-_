@@ -2,9 +2,9 @@
  * Matrícula del asegurado (CNS).
  *
  * Clave de once caracteres, ocho números y tres letras, que se escribe en tres
- * bloques: `AAAA-MMDD-XYZ`.
+ * bloques: `AA-MMDD-XYZ`.
  *
- *   AAAA  año de nacimiento (cuatro dígitos)
+ *   AA    dos últimos dígitos del año de nacimiento
  *   MM    mes de nacimiento; **a las mujeres se les suma 50** (enero 01/51 …
  *         diciembre 12/62). Es lo único que distingue el género en la clave.
  *   DD    día de nacimiento
@@ -70,7 +70,7 @@ function generarMatricula({ fechaNacimiento, sexo, nombres, primerApellido, segu
   const tresLetras = letras({ primerApellido, segundoApellido, nombres });
   if (!fecha || !tresLetras || tresLetras.length !== 3) return null;
 
-  const anio = fecha.getUTCFullYear();
+  const anio = String(fecha.getUTCFullYear() % 100).padStart(2, '0');
   const mes = mesDeLaClave(fecha.getUTCMonth() + 1, sexo);
   const dia = fecha.getUTCDate();
 

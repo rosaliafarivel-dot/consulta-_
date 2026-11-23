@@ -42,7 +42,7 @@ export interface Paciente {
   segundoApellido?: string | null;
   /** Calculado en el servidor: "Apellidos, Nombres". */
   nombreCompleto: string;
-  /** Matrícula del asegurado (CNS), `AAAA-MMDD-XYZ`. La asigna el servidor al registrar. */
+  /** Matrícula del asegurado (CNS), `AA-MMDD-XYZ`. La asigna el servidor al registrar. */
   matricula?: string | null;
 
   fechaNacimiento: string;
@@ -169,6 +169,7 @@ export interface ResultadoDerechos {
   derechos: Derechos;
   /** El documento coincide con varias personas: hace falta el complemento para desempatar. */
   requiereComplemento?: boolean;
+  coincidencias?: Pick<Paciente, 'id' | 'tipoDocumento' | 'numeroDocumento' | 'complemento' | 'nombreCompleto'>[];
 }
 
 /** La entidad empleadora del titular. */
@@ -176,6 +177,7 @@ export interface Empresa {
   mpr_id: number;
   mpr_razon_social: string;
   mpr_nit: string;
+  mpr_numero_patronal?: string | null;
   mpr_tipo_empleador: string;
   mpr_direccion: string;
   mpr_telefono: string;

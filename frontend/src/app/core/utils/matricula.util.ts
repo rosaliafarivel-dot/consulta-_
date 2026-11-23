@@ -1,5 +1,5 @@
 /**
- * Matrícula del asegurado (CNS): `AAAA-MMDD-XYZ`.
+ * Matrícula del asegurado (CNS): `AA-MMDD-XYZ`.
  *
  * Esto es sólo la vista previa mientras se llena el alta. **La matrícula
  * definitiva la asigna el servidor** (`backend/src/utils/matricula.js`), que es
@@ -41,7 +41,7 @@ export function generarMatricula(datos: DatosMatricula): string | null {
   const tresLetras = letras(datos.primerApellido, datos.segundoApellido, datos.nombres);
   if (!fecha || Number.isNaN(fecha.getTime()) || !tresLetras || tresLetras.length !== 3) return null;
 
-  const anio = fecha.getUTCFullYear();
+  const anio = String(fecha.getUTCFullYear() % 100).padStart(2, '0');
   // El mes es lo único que codifica el género: a las mujeres se les suma 50.
   const mes = (datos.sexo ?? '').toUpperCase() === 'F'
     ? fecha.getUTCMonth() + 1 + MESES_MUJER

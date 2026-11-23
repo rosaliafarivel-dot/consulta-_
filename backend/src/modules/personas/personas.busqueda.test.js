@@ -38,6 +38,21 @@ describe('personas.service.listar — búsqueda por matrícula', () => {
     expect(or).toContainEqual({ primerApellido: { contains: 'rada', mode: 'insensitive' } });
   });
 
+  it('busca el CI con complemento como dos campos exactos', async () => {
+    await service.listar({ q: 'CI 5465465 -1b' });
+    expect(prisma.persona.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      tipoDocumento: 'CI', numeroDocumento: '5465465', complemento: { equals: '1b', mode: 'insensitive' },
+    });
+  });
+
+  it('excluye del filtro beneficiario a quien tiene afiliación propia', async () => {
+    await service.listar({ rol: 'BENEFICIARIO' });
+    expect(prisma.persona.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      afiliaciones: { none: {} },
+      relacionComoBeneficiario: { some: { fechaFin: null, estado: { not: 'TERMINADA' } } },
+    });
+  });
+
   it('filtra vínculos abiertos antes de limitar resultados y devuelve los tipos de baja posibles', async () => {
     prisma.persona.findMany.mockResolvedValue([
       { id: 1, nombres: 'ANA', primerApellido: 'PÉREZ', fechaNacimiento: new Date('1990-01-01'),

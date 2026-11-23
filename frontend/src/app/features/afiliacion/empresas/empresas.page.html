@@ -110,6 +110,11 @@
             <ion-input name="nit" #nit="ngModel" aria-label="NIT" required inputmode="numeric"
                        appMask="digitos" [(ngModel)]="form.mpr_nit" placeholder="Ej. 1234567012"></ion-input>
           </app-form-field>
+          <app-form-field label="Número patronal">
+            <ion-input aria-label="Número patronal" [readonly]="true"
+                       [value]="seleccionada ? (form.mpr_numero_patronal || '') : (form.mpr_nit ? 'PAT-' + form.mpr_nit : '')"
+                       [placeholder]="seleccionada ? 'Sin número patronal' : 'Se genera al registrar la empresa'"></ion-input>
+          </app-form-field>
           <app-form-field label="Tipo de empleador">
             <ion-select name="tipoEmpleador" aria-label="Tipo de empleador" interface="popover"
                         [(ngModel)]="form.mpr_tipo_empleador" (ionChange)="alCambiarTipoEmpleador()">

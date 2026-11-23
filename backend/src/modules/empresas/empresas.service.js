@@ -8,7 +8,9 @@ async function listar() {
 }
 
 async function crear(datos) {
-  const creada = await prisma.empresa.create({ data: datosDesdeEntrada(datos) });
+  const data = datosDesdeEntrada(datos);
+  if (data.nit) data.numeroPatronal = 'PAT-' + data.nit;
+  const creada = await prisma.empresa.create({ data });
   return mapEmpresa(creada);
 }
 
@@ -143,6 +145,7 @@ function mapEmpresa(e) {
     mpr_id: e.id,
     mpr_razon_social: e.razonSocial,
     mpr_nit: e.nit,
+    mpr_numero_patronal: e.numeroPatronal ?? null,
     mpr_tipo_empleador: e.tipoEmpleador,
     mpr_direccion: e.direccion,
     mpr_telefono: e.telefono,

@@ -366,10 +366,14 @@ export class RelacionesPage implements OnInit, OnDestroy {
       return { tipoDocumento: 'CERTIFICADO_NACIMIENTO', numeroDocumento: tipo === 'CERT_NAC' ? numero ?? '' : '' };
     }
 
-    return {
-      tipoDocumento: r.parentesco === 'CONYUGE' ? 'CERTIFICADO_MATRIMONIO' : 'SENTENCIA_JUDICIAL',
-      numeroDocumento: '',
-    };
+    switch (r.parentesco) {
+      case 'PADRE':
+        return { tipoDocumento: 'CERTIFICADO_NACIMIENTO', numeroDocumento: '' };
+      case 'CONYUGE':
+        return { tipoDocumento: 'CERTIFICADO_MATRIMONIO', numeroDocumento: '' };
+      default:
+        return { tipoDocumento: 'SENTENCIA_JUDICIAL', numeroDocumento: '' };
+    }
   }
 
   tono(r: RelacionFamiliar): TonoEstado { return TONO_RELACION[r.estado]; }

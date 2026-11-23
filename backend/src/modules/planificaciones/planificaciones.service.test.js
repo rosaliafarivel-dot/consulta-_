@@ -5,7 +5,7 @@ jest.mock('../../config/prisma-client', () => ({
   establecimiento: { findUnique: jest.fn() },
   ausencia: { findFirst: jest.fn() },
   planificacionMedica: {
-    findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(),
+    findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn(),
   },
 }));
 
@@ -33,6 +33,17 @@ beforeEach(() => {
   prisma.planificacionMedica.findUnique.mockResolvedValue(bloque);
   prisma.planificacionMedica.create.mockResolvedValue(bloque);
   prisma.planificacionMedica.update.mockResolvedValue(bloque);
+});
+
+test('la suspensión exige que no haya cupos ocupados ni fichas sin cancelar', async () => {
+  prisma.planificacionMedica.updateMany.mockResolvedValue({ count: 0 });
+  await expect(service.cambiarEstado(10, 'suspendido')).rejects.toMatchObject({
+    status: 409, code: 'planificacion_con_reservas',
+  });
+  expect(prisma.planificacionMedica.updateMany).toHaveBeenCalledWith({
+    where: { id: 10, cuposPresencialesOcupados: 0, cuposVirtualesOcupados: 0, reservas: { none: { estado: { not: 'cancelada' } } } },
+    data: { estado: 'suspendido' },
+  });
 });
 
 test.each(['2026-11-17', '2026-11-18', '2026-11-19'])('rechaza planificar durante la ausencia el %s', async fecha => {
