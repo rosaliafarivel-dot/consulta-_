@@ -32,7 +32,7 @@ function rechazarUfvManual(params) {
 
 /** Traslado de recalcularHojaMora del portal: se conservan operaciones y redondeos. */
 function calcularHojaMora({ fechaPago, fechaObligacionFormal, aporteBase, salarioCotizableUltimaPlanilla,
-  tasaInteresAnualMora = 0.0999, gastosJudicialesMora = 0 }, ufvFechaObligacion, ufvFechaAnteriorPago) {
+  cotizacionUltimaPlanilla: cotizacionExplicita, tasaInteresAnualMora = 0.0999, gastosJudicialesMora = 0 }, ufvFechaObligacion, ufvFechaAnteriorPago) {
   const diasRetrasoMora = Math.max(0, Math.floor((Date.parse(fechaIso(fechaPago)) - Date.parse(fechaIso(fechaObligacionFormal))) / DIA));
   const esPeriodoEnMora = diasRetrasoMora > 0;
   if (esPeriodoEnMora && (!(ufvFechaObligacion > 0) || !(ufvFechaAnteriorPago > 0))) {
@@ -41,7 +41,9 @@ function calcularHojaMora({ fechaPago, fechaObligacionFormal, aporteBase, salari
   const factorUfvMora = ufvFechaObligacion > 0 && ufvFechaAnteriorPago > 0
     ? Number((ufvFechaAnteriorPago / ufvFechaObligacion).toFixed(8)) : 1;
   const aporteBaseMora = Number((aporteBase || 0).toFixed(2));
-  const cotizacionUltimaPlanilla = Number(((salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
+  const cotizacionUltimaPlanilla = cotizacionExplicita !== undefined && cotizacionExplicita !== null
+    ? Number(Number(cotizacionExplicita || 0).toFixed(2))
+    : Number(((salarioCotizableUltimaPlanilla || 0) * 0.10).toFixed(2));
   let aporteActualizadoMora = aporteBaseMora;
   let actualizacionMora = 0, interesMora = 0, multa10InteresMora = 0, multa1PorcientoPlazoMora = 0;
   let cotizacionUltimaActualizada = cotizacionUltimaPlanilla;

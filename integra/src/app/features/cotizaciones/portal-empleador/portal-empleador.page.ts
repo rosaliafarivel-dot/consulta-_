@@ -262,9 +262,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   factorUfvMora: number = 1.0;
-  salarioCotizableUltimaPlanilla: number = 3300.00;
-  cotizacionUltimaPlanilla: number = 330.00;
-  cotizacionUltimaActualizada: number = 331.32;
+  salarioCotizableUltimaPlanilla: number = 0;
+  cotizacionUltimaPlanilla: number = 0;
+  cotizacionUltimaActualizada: number = 0;
   aporteBaseMora: number = 0;
   aporteActualizadoMora: number = 0;
   actualizacionMora: number = 0;
@@ -799,12 +799,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     // 3. Día anterior a la fecha de pago
     this.actualizarFechaAnteriorPago();
 
-    // 5. Salario cotizable última planilla
-    if (this.totalesGrilla && this.totalesGrilla.totalGanadoGlobal > 0) {
-      this.salarioCotizableUltimaPlanilla = this.totalesGrilla.totalGanadoGlobal;
-    } else {
-      this.salarioCotizableUltimaPlanilla = this.SMN_VIGENTE;
-    }
+    // 5. La base de la última planilla presentada anterior (o Bs 0,00 si no existe) la calcula el servidor
+    this.salarioCotizableUltimaPlanilla = 0;
+    this.cotizacionUltimaPlanilla = 0;
+    this.cotizacionUltimaActualizada = 0;
 
     this.recalcularHojaMora();
   }
@@ -883,6 +881,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           if (datos.parametrosInstitucionales) {
             this.tasaInteresAnualMora = datos.parametrosInstitucionales.tasaInteresAnualMora;
             this.salarioCotizableUltimaPlanilla = datos.parametrosInstitucionales.salarioCotizableUltimaPlanilla;
+            if (datos.parametrosInstitucionales.cotizacionUltimaPlanilla !== undefined) {
+              this.cotizacionUltimaPlanilla = datos.parametrosInstitucionales.cotizacionUltimaPlanilla;
+            }
             this.gastosJudicialesMora = datos.parametrosInstitucionales.gastosJudicialesMora;
           }
           if (datos.fechaObligacionFormal) {
@@ -1324,8 +1325,241 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   puedeDescargarDocumentosHistorial(dec: any): boolean {
+    if (!dec) return false;
     const estado = String(dec?.estado || dec?.pls_estado || '').toUpperCase();
-    return ['PRESENTADA', 'APROBADA', 'PARCIAL', 'VIGENTE'].includes(estado);
+    return [
+      'PRESENTADA',
+      'PENDIENTE',
+      'EN_REVISION',
+      'BORRADOR',
+      'APROBADA',
+      'PARCIAL',
+      'VIGENTE',
+      'OBSERVADA',
+      'RECHAZADA',
+      'EN_MORA',
+    ].includes(estado);
+  }
+
+  verDocumentosPeriodoPresentado(item: PeriodoSugeridoPortal, event?: Event): void {
+    event?.stopPropagation();
+    const existente = this.misDeclaraciones.find(
+      (d) =>
+        Number(d.periodoGestion ?? d.pls_periodo_gestion) === item.gestion &&
+        Number(d.periodoMes ?? d.pls_periodo_mes) === item.mes
+    );
+    this.vistaDashboard = 'historial';
+    this.menuMovilAbierto = false;
+    if (existente) {
+      this.abrirDocumentosHistorial(existente);
+      return;
+    }
+    if (!this.empresaActiva) return;
+    this.cargandoDeclaraciones = true;
+    this.cotizacionesService.listarMisDeclaracionesPortal(this.empresaActiva.id).subscribe({
+      next: (decs) => {
+        this.cargandoDeclaraciones = false;
+        this.misDeclaraciones = decs || [];
+        const encontrado = this.misDeclaraciones.find(
+          (d) =>
+            Number(d.periodoGestion ?? d.pls_periodo_gestion) === item.gestion &&
+            Number(d.periodoMes ?? d.pls_periodo_mes) === item.mes
+        );
+        if (encontrado) {
+          this.abrirDocumentosHistorial(encontrado);
+        }
+      },
+      error: () => {
+        this.cargandoDeclaraciones = false;
+      }
+    });
+  }
+
+  async imprimirDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
+    const datos = desdeHistorial
+      ? this.documentoHistorialSeleccionado
+      : this.construirDatosPdfActual();
+    if (!datos || this.generandoPdf) return;
+    this.generandoPdf = true;
+    try {
+      const { doc } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
+      if (typeof (doc as any).autoPrint === 'function') {
+        (doc as any).autoPrint();
+      }
+      const blob = doc.output('blob');
+      const blobUrl = URL.createObjectURL(blob);
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.src = blobUrl;
+      iframe.onload = () => {
+        setTimeout(() => {
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+          } catch {
+            window.open(blobUrl, '_blank');
+          }
+          setTimeout(() => {
+            iframe.remove();
+            URL.revokeObjectURL(blobUrl);
+          }, 60000);
+        }, 150);
+      };
+      document.body.appendChild(iframe);
+    } catch {
+      this.mostrarAlerta('Error al imprimir PDF', 'No se pudo preparar el documento para impresión. Puede descargarlo o usar "Imprimir todo".');
+    } finally {
+      this.generandoPdf = false;
+    }
+  }
+
+  imprimirTodoDesdeHistorial(): void {
+    const doc = this.documentoHistorialSeleccionado;
+    if (!doc) return;
+
+    const respaldo = {
+      gestion: this.gestion,
+      mes: this.mes,
+      codigoTramiteCut: this.codigoTramiteCut,
+      fechaDeclaracionTexto: this.fechaDeclaracionTexto,
+      empresaEmail: this.empresaEmail,
+      empresaTelefono: this.empresaTelefono,
+      empresaZona: this.empresaZona,
+      empresaCalle: this.empresaCalle,
+      empresaNro: this.empresaNro,
+      nombreRepresentanteLegal: this.nombreRepresentanteLegal,
+      ciRepresentanteLegal: this.ciRepresentanteLegal,
+      tipoTramiteCot01: this.tipoTramiteCot01,
+      formCot02Nro: this.formCot02Nro,
+      formCot03Nro: this.formCot03Nro,
+      formularioInspeccion: this.formularioInspeccion,
+      trabajadoresGrilla: [...this.trabajadoresGrilla],
+      trabajadoresBajoSmnLista: [...this.trabajadoresBajoSmnLista],
+      totalesGrilla: { ...this.totalesGrilla },
+      seccionC: JSON.parse(JSON.stringify(this.seccionC)),
+      seccionD: JSON.parse(JSON.stringify(this.seccionD)),
+      esPeriodoEnMora: this.esPeriodoEnMora,
+      regionalMora: this.regionalMora,
+      fechaObligacionFormalMora: this.fechaObligacionFormalMora,
+      fechaPagoMora: this.fechaPagoMora,
+      fechaAnteriorPagoMora: this.fechaAnteriorPagoMora,
+      diasRetrasoMora: this.diasRetrasoMora,
+      tasaInteresAnualMora: this.tasaInteresAnualMora,
+      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
+      cotizacionUltimaPlanilla: this.cotizacionUltimaPlanilla,
+      ufvFechaObligacion: this.ufvFechaObligacion,
+      ufvFechaAnteriorPago: this.ufvFechaAnteriorPago,
+      factorUfvMora: this.factorUfvMora,
+      aporteBaseMora: this.aporteBaseMora,
+      aporteActualizadoMora: this.aporteActualizadoMora,
+      actualizacionMora: this.actualizacionMora,
+      interesMora: this.interesMora,
+      multa10InteresMora: this.multa10InteresMora,
+      cotizacionUltimaActualizada: this.cotizacionUltimaActualizada,
+      multa1PorcientoPlazoMora: this.multa1PorcientoPlazoMora,
+      totalRecargosMora: this.totalRecargosMora,
+      gastosJudicialesMora: this.gastosJudicialesMora,
+      totalLiquidacionMora: this.totalLiquidacionMora,
+      importeTotalACancelar: this.importeTotalACancelar,
+      importeTotalEnLetras: this.importeTotalEnLetras,
+      liquidacionDisponible: this.liquidacionDisponible,
+    };
+
+    this.gestion = doc.gestion;
+    this.mes = doc.mes;
+    this.codigoTramiteCut = doc.codigoTramiteCut;
+    this.fechaDeclaracionTexto = doc.fechaDeclaracionTexto;
+    this.empresaEmail = doc.empresa.email || this.empresaEmail;
+    this.empresaTelefono = doc.empresa.telefono || this.empresaTelefono;
+    this.empresaZona = doc.empresa.zona || this.empresaZona;
+    this.empresaCalle = doc.empresa.calle || this.empresaCalle;
+    this.empresaNro = doc.empresa.nro || this.empresaNro;
+    this.nombreRepresentanteLegal = doc.representanteLegal.nombre;
+    this.ciRepresentanteLegal = doc.representanteLegal.ci;
+    this.tipoTramiteCot01 = (doc.tipoTramiteCot01 as any) || 'REGULAR';
+    this.formCot02Nro = doc.formCot02Nro || '';
+    this.formCot03Nro = doc.formCot03Nro || '';
+    this.formularioInspeccion = doc.formularioInspeccion || '';
+    this.trabajadoresGrilla = doc.trabajadores.map((t, i) => ({
+      nro: i + 1,
+      ci: t.ci,
+      apellidosNombres: t.apellidosNombres,
+      paisNacionalidad: t.paisNacionalidad || 'Bolivia',
+      fechaNacimiento: t.fechaNacimiento || '',
+      sexo: t.sexo || 'V',
+      cargo: t.cargo,
+      tipoPersonal: (t.tipoPersonal as any) || 'PERMANENTE',
+      fechaIngreso: t.fechaIngreso || '',
+      horasDia: t.horasDia ?? 8,
+      diasPagados: t.diasPagados,
+      haberBasico: t.haberBasico,
+      bonoAntiguedad: t.bonoAntiguedad,
+      bonoProduccion: t.bonoProduccion || 0,
+      subsidioFrontera: t.subsidioFrontera || 0,
+      trabajoExtraordinario: t.trabajoExtraordinario || 0,
+      pagoDominical: t.pagoDominical || 0,
+      otrosBonos: t.otrosBonos,
+      totalGanado: t.totalGanado,
+      afp: t.afp,
+      rcIva: t.rcIva || 0,
+      otrosDescuentos: t.otrosDescuentos || 0,
+      totalDescuentos: t.totalDescuentos ?? t.afp,
+      liquidoPagable: t.liquidoPagable,
+      esMenorSmn: t.esMenorSmn,
+      diferenciaSmn: t.diferenciaSmn,
+      aporteDiferencia10: t.aporteDiferencia10,
+      aporteTotalTrabajador: t.aporteTotalTrabajador,
+    }));
+    this.trabajadoresBajoSmnLista = this.trabajadoresGrilla.filter((t) => t.esMenorSmn);
+    this.totalesGrilla = {
+      ...this.totalesGrilla,
+      totalTrabajadores: doc.trabajadores.length,
+      trabajadoresBajoSmn: doc.trabajadoresBajoSmn.length,
+      ...doc.totales,
+      subtotalPlanillaGeneral: Number((doc.mora.aporteBase - doc.totales.subtotalPlanillaDiferencia).toFixed(2)),
+    };
+    this.esPeriodoEnMora = doc.mora.esPeriodoEnMora;
+    this.regionalMora = doc.mora.regionalMora;
+    this.fechaObligacionFormalMora = doc.mora.fechaObligacionFormal;
+    this.fechaPagoMora = doc.mora.fechaPago;
+    this.fechaAnteriorPagoMora = doc.mora.fechaAnteriorPago;
+    this.diasRetrasoMora = doc.mora.diasRetraso;
+    this.tasaInteresAnualMora = doc.mora.tasaInteresAnual;
+    this.salarioCotizableUltimaPlanilla = doc.mora.salarioCotizableUltimaPlanilla ?? this.SMN_VIGENTE;
+    this.cotizacionUltimaPlanilla = doc.mora.cotizacionUltimaPlanilla ?? 330;
+    this.ufvFechaObligacion = doc.mora.ufvFechaObligacion;
+    this.ufvFechaAnteriorPago = doc.mora.ufvFechaAnteriorPago;
+    this.factorUfvMora = doc.mora.factorUfv;
+    this.aporteBaseMora = doc.mora.aporteBase;
+    this.aporteActualizadoMora = doc.mora.aporteActualizado;
+    this.actualizacionMora = doc.mora.actualizacionUfv;
+    this.interesMora = doc.mora.intereses;
+    this.multa10InteresMora = doc.mora.multa10Interes;
+    this.cotizacionUltimaActualizada = doc.mora.cotizacionUltimaActualizada;
+    this.multa1PorcientoPlazoMora = doc.mora.multa1PorcientoPlazo;
+    this.totalRecargosMora = doc.mora.totalRecargos;
+    this.gastosJudicialesMora = doc.mora.gastosJudiciales || 0;
+    this.totalLiquidacionMora = doc.mora.totalLiquidacion;
+    this.seccionD = {
+      actualizacionUfv: { cod: '09', importe: this.actualizacionMora },
+      intereses: { cod: '10', importe: this.interesMora },
+      multaInteres10: { cod: '11', importe: this.multa10InteresMora },
+      multaPresentacionTardia: { cod: '12', importe: this.multa1PorcientoPlazoMora },
+      totalRecargos: { cod: '13', importe: this.totalRecargosMora },
+    };
+    this.importeTotalACancelar = doc.importeTotalACancelar;
+    this.importeTotalEnLetras = doc.importeTotalEnLetras;
+    this.liquidacionDisponible = true;
+
+    setTimeout(() => {
+      window.print();
+      Object.assign(this, respaldo);
+    }, 50);
   }
 
   etiquetaEstadoDeclaracion(estado: string): string {
@@ -1341,7 +1575,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  abrirDocumentosHistorial(dec: any, boton: HTMLButtonElement): void {
+  abrirDocumentosHistorial(dec: any, boton?: HTMLButtonElement): void {
     if (!this.empresaActiva || !dec) return;
     this.consultaDocumentosHistorial?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
@@ -1350,7 +1584,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       if (this.vistaDashboard !== 'historial') return;
       this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(datos);
       requestAnimationFrame(() => {
-        if (this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
+        if (!boton || this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
       });
     };
     if (Array.isArray(dec.detalles) && dec.detalles.length > 0) {

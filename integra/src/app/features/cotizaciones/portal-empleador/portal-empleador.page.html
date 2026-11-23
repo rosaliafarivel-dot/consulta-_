@@ -529,6 +529,17 @@
             <small class="periodo-card-lock" *ngIf="!p.habilitado">
               <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> {{ p.motivoBloqueo }}
             </small>
+            <div class="periodo-card-actions" *ngIf="p.estadoPeriodo === 'PRESENTADA' || p.estadoPeriodo === 'BORRADOR'">
+              <span
+                role="button"
+                tabindex="0"
+                class="periodo-card-doc-link"
+                (click)="verDocumentosPeriodoPresentado(p, $event)"
+                (keydown.enter)="verDocumentosPeriodoPresentado(p, $event)">
+                <ion-icon name="print-outline" aria-hidden="true"></ion-icon>
+                <span>Ver e imprimir documentos</span>
+              </span>
+            </div>
           </button>
         </div>
 
@@ -1638,6 +1649,14 @@
                 </button>
                 <button
                   type="button"
+                  class="btn-secondary btn-print-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="imprimirDocumentoPdf(doc.tipo)">
+                  <ion-icon name="print-outline"></ion-icon>
+                  <span>Imprimir</span>
+                </button>
+                <button
+                  type="button"
                   class="btn-primary-hero btn-download-pdf"
                   [disabled]="generandoPdf"
                   (click)="descargarDocumentoPdf(doc.tipo)">
@@ -1690,10 +1709,16 @@
                 · Trámite {{ documentoHistorialSeleccionado.codigoTramiteCut }}
               </p>
             </div>
-            <button type="button" class="btn-secondary btn-compact" (click)="cerrarDocumentosHistorial()">
-              <ion-icon name="close-outline"></ion-icon>
-              <span>Cerrar</span>
-            </button>
+            <div class="hdp-header-actions">
+              <button type="button" class="btn-secondary btn-compact" (click)="imprimirTodoDesdeHistorial()">
+                <ion-icon name="print-outline"></ion-icon>
+                <span>Imprimir todo (vista navegador)</span>
+              </button>
+              <button type="button" class="btn-secondary btn-compact" (click)="cerrarDocumentosHistorial()">
+                <ion-icon name="close-outline"></ion-icon>
+                <span>Cerrar</span>
+              </button>
+            </div>
           </div>
           <p class="hdp-guia">Abre el PDF para imprimirlo desde el visor o descárgalo para guardarlo.</p>
           <ol class="pdf-download-list">
@@ -1713,6 +1738,14 @@
                   (click)="previsualizarDocumentoPdf(doc.tipo, true)">
                   <ion-icon name="eye-outline"></ion-icon>
                   <span>Ver PDF</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-secondary btn-print-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="imprimirDocumentoPdf(doc.tipo, true)">
+                  <ion-icon name="print-outline"></ion-icon>
+                  <span>Imprimir</span>
                 </button>
                 <button
                   type="button"
@@ -1780,12 +1813,15 @@
                   <button
                     *ngIf="puedeDescargarDocumentosHistorial(dec)"
                     type="button"
-                    class="btn-table-action btn-table-pdf"
+                    class="btn-table-action btn-table-pdf btn-view-print-docs"
                     #btnDocumentos
                     (click)="abrirDocumentosHistorial(dec, btnDocumentos)"
                     [attr.aria-expanded]="botonDocumentosHistorial === btnDocumentos && !!documentoHistorialSeleccionado"
-                    [attr.aria-controls]="documentoHistorialSeleccionado ? 'documentos-declaracion' : null">
-                    <ion-icon aria-hidden="true" name="document-text-outline"></ion-icon> Ver documentos
+                    [attr.aria-controls]="documentoHistorialSeleccionado ? 'documentos-declaracion' : null"
+                    title="Ver e imprimir documentos de la declaración"
+                    aria-label="Ver e imprimir documentos">
+                    <ion-icon aria-hidden="true" name="print-outline"></ion-icon>
+                    <span>Ver e imprimir documentos</span>
                   </button>
                 </div></td>
               </tr>
@@ -2415,6 +2451,14 @@
           </div>
         </div>
         <div class="pph-actions">
+          <button
+            type="button"
+            class="btn-secondary btn-print-pdf"
+            [disabled]="generandoPdf"
+            (click)="imprimirDocumentoPdf(v.tipo, v.desdeHistorial)">
+            <ion-icon name="print-outline"></ion-icon>
+            <span>Imprimir</span>
+          </button>
           <button
             type="button"
             class="btn-primary-hero btn-download-pdf"

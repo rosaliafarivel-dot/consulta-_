@@ -615,13 +615,16 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(items[1].textContent).toContain('Descargar COT.01');
   }));
 
-  it('permite abrir y descargar los PDFs desde Mis declaraciones para trámites presentados', () => {
+  it('permite ver, imprimir y descargar los documentos desde Mis declaraciones para trámites enviados, pendientes o en borrador', () => {
     dashboard();
     page.vistaDashboard = 'historial';
+    for (const estado of ['PRESENTADA', 'PENDIENTE', 'BORRADOR', 'APROBADA', 'RECHAZADA']) {
+      expect(page.puedeDescargarDocumentosHistorial({ estado })).toBeTrue();
+    }
     page.misDeclaraciones = [
       {
         id: 55,
-        codigoTramite: 'CUT-2026-07-4455',
+        codigoTramite: 'NTC-LP-26-000055',
         periodoGestion: 2026,
         periodoMes: 7,
         numeroEmpleados: 1,
@@ -654,18 +657,21 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(element.querySelector('.history-container')?.textContent).not.toContain('todo okey');
     const btnPdf = element.querySelector<HTMLButtonElement>('.history-container .btn-table-pdf')!;
     expect(btnPdf).not.toBeNull();
-    expect(btnPdf.textContent?.trim()).toBe('Ver documentos');
+    expect(btnPdf.textContent?.trim()).toBe('Ver e imprimir documentos');
     expect(btnPdf.getAttribute('aria-expanded')).toBe('false');
     btnPdf.click();
     fixture.detectChanges();
 
     const panel = element.querySelector('.history-docs-panel')!;
     expect(panel).not.toBeNull();
-    expect(panel.textContent).toContain('CUT-2026-07-4455');
-    expect(panel.querySelectorAll('.pdf-download-item').length).toBe(2);
+    expect(panel.textContent).toContain('NTC-LP-26-000055');
+    expect(panel.textContent).toContain('Imprimir todo (vista navegador)');
     expect(btnPdf.getAttribute('aria-expanded')).toBe('true');
-    expect(panel.querySelector('.btn-preview-pdf')?.textContent?.trim()).toBe('Ver PDF');
-    expect(panel.querySelector('.btn-download-pdf')?.textContent?.trim()).toBe('Descargar PDF');
+    const items = panel.querySelectorAll('.pdf-download-item');
+    expect(items.length).toBe(2);
+    expect(items[0].querySelector('.btn-preview-pdf')?.textContent?.trim()).toBe('Ver PDF');
+    expect(items[0].querySelector('.btn-print-pdf')).not.toBeNull();
+    expect(items[0].querySelector('.btn-download-pdf')?.textContent?.trim()).toBe('Descargar PDF');
   });
 
   it('usa el último día calendario del mes siguiente como fecha de obligación formal sin retroceder fines de semana', () => {

@@ -24,7 +24,14 @@
 .liquidacion-total dd { color: var(--ref-neutral-950); }
 .liquidacion-detalle > summary { cursor: pointer; padding: 16px 0; color: var(--ref-teal-800); font-weight: 600; }
 .pdf-item-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.btn-preview-pdf { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.btn-preview-pdf, .btn-print-pdf { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.hdp-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.history-row-actions { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.btn-view-print-docs { display: inline-flex; align-items: center; gap: 6px; width: auto !important; height: auto !important; padding: 7px 12px !important; border-radius: 8px !important; background: #eff6ff !important; border: 1px solid #bfdbfe !important; color: #1d4ed8 !important; font-size: 12.5px !important; font-weight: 700 !important; white-space: nowrap; cursor: pointer; transition: all 0.15s ease; }
+.btn-view-print-docs:hover { background: #dbeafe !important; border-color: #93c5fd !important; color: #1e40af !important; }
+.periodo-card-actions { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: flex-end; }
+.periodo-card-doc-link { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.periodo-card-doc-link:hover { background: #dbeafe; }
 .pdf-preview-modal-backdrop { position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; }
 .pdf-preview-modal-window { width: 90vw; height: 90vh; max-width: 90vw; max-height: 90vh; background: var(--ref-white); border-radius: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ref-neutral-300); }
 .pdf-preview-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; background: var(--ref-neutral-050); border-bottom: 1px solid var(--ref-neutral-200); }

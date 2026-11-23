@@ -2011,13 +2011,17 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
  * calcula las 2 tablas de la Lic. Yanine, genera código PRE-COT-2026-XXXX + SHA-256
  * y guarda la planilla en PlanillaSalarios con estado = 'BORRADOR'.
  */
-async function previsualizarLiquidacionPortal(payload) {
+async function previsualizarLiquidacionPortal(payload, empresaId = null) {
   rechazarUfvManual(payload);
   const trabajadores = payload.trabajadores || payload.lineas || payload.detalles;
   if (!Array.isArray(trabajadores) || !trabajadores.length || trabajadores.length > 10000) {
     throw new ApiError(400, 'datos_invalidos', 'Debe incluir una nómina válida.');
   }
-  return LiquidacionPortal.previsualizar(payload, calcularLiquidacionNominaDigital(trabajadores, true));
+  const empId = empresaId ?? payload.empresaId ?? null;
+  return LiquidacionPortal.previsualizar(
+    { ...payload, ...(empId ? { empresaId: empId } : {}) },
+    calcularLiquidacionNominaDigital(trabajadores, true)
+  );
 }
 
 async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
@@ -2038,7 +2042,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
 
   // Recalcular formalmente todas las líneas
   const calculo = calcularLiquidacionNominaDigital(trabajadoresEntrada, true);
-  const liquidacion = await LiquidacionPortal.previsualizar({ ...payload, gestion: periodoGestion, mes: periodoMes }, calculo);
+  const liquidacion = await LiquidacionPortal.previsualizar({ ...payload, empresaId: id, gestion: periodoGestion, mes: periodoMes }, calculo);
   if (!liquidacion.resultado) {
     throw new ApiError(422, 'ufv_no_disponible', liquidacion.mensaje + ' Fechas: ' + liquidacion.faltantes.join(', ') + '. Última fecha verificada: ' + (liquidacion.ultimaFechaDisponible || 'sin registros'));
   }

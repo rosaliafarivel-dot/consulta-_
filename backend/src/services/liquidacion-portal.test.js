@@ -39,6 +39,28 @@ describe('Regresión de la fórmula original de la hoja de mora del portal', () 
     expect(primerDiaMora.diasRetrasoMora).toBe(1);
     expect(primerDiaMora.esPeriodoEnMora).toBe(true);
   });
+  test('admite cotizacionUltimaPlanilla directa (ej. 1500 de agosto para septiembre al 10/11/2026) o 0 sin planilla previa', () => {
+    const syc = calcularHojaMora({
+      fechaPago: '2026-11-10',
+      fechaObligacionFormal: '2026-10-31',
+      aporteBase: 1617.74,
+      cotizacionUltimaPlanilla: 1500,
+    }, 3.36631, 3.37099);
+    expect(syc.cotizacionUltimaPlanilla).toBe(1500);
+    expect(syc.cotizacionUltimaActualizada).toBe(1502.09);
+    expect(syc.multa1PorcientoPlazoMora).toBe(15.02);
+
+    const sinPrevia = calcularHojaMora({
+      fechaPago: '2026-11-10',
+      fechaObligacionFormal: '2026-10-31',
+      aporteBase: 1617.74,
+      cotizacionUltimaPlanilla: 0,
+      salarioCotizableUltimaPlanilla: 0,
+    }, 3.36631, 3.37099);
+    expect(sinPrevia.cotizacionUltimaPlanilla).toBe(0);
+    expect(sinPrevia.cotizacionUltimaActualizada).toBe(0);
+    expect(sinPrevia.multa1PorcientoPlazoMora).toBe(0);
+  });
   test('rechaza fechas imposibles y valores UFV del navegador', () => {
     expect(() => fechaIso('2026-02-30')).toThrow();
     expect(() => fechaIso('invalid')).toThrow();

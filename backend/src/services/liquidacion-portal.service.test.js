@@ -40,3 +40,44 @@ test('rechaza sobrescrituras antes de consultar al proveedor', async () => {
   await expect(previsualizar({ ...payload, ufvLiquidacion: 999 }, nomina)).rejects.toMatchObject({ code: 'ufv_no_editable' });
   expect(Ufv.consultarRango).not.toHaveBeenCalled();
 });
+test('usa la cotización de la última planilla presentada anterior (1500 -> 15,02) y excluye borradores/rechazadas', async () => {
+  Ufv.consultarRango.mockResolvedValue({
+    registros: [registro('2026-10-31', 3.36631), registro('2026-11-09', 3.37099), registro('2026-11-23', 3.37983)],
+    ultimaFechaDisponible: '2026-11-23',
+  });
+  const findFirst = jest.fn().mockResolvedValue({
+    totalAporte: 1500,
+    portalDatos: { totales: { totalGanadoGlobal: 15000 } },
+    detalles: [{ totalGanado: 15000 }],
+  });
+  const db = { planillaSalarios: { findFirst } };
+  const nominaSep = { totales: { totalConsolidadoAporte: 1617.74, totalGanadoGlobal: 16177.41 } };
+  const r = await previsualizar({ empresaId: 7, gestion: 2026, mes: 9, fechaPago: '2026-11-10' }, nominaSep, db);
+
+  expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({
+      empresaId: 7,
+      estado: { in: ['PRESENTADA', 'APROBADA', 'PARCIAL', 'VIGENTE'] },
+    }),
+  }));
+  expect(r.parametrosInstitucionales.cotizacionUltimaPlanilla).toBe(1500);
+  expect(r.parametrosInstitucionales.salarioCotizableUltimaPlanilla).toBe(15000);
+  expect(r.resultado.cotizacionUltimaPlanilla).toBe(1500);
+  expect(r.resultado.cotizacionUltimaActualizada).toBe(1502.09);
+  expect(r.resultado.multa1PorcientoPlazoMora).toBe(15.02);
+});
+test('si la empresa no tiene planilla anterior presentada, aplica Bs 0,00 sin multa del 1%', async () => {
+  Ufv.consultarRango.mockResolvedValue({
+    registros: [registro('2026-10-31', 3.36631), registro('2026-11-09', 3.37099), registro('2026-11-23', 3.37983)],
+    ultimaFechaDisponible: '2026-11-23',
+  });
+  const db = { planillaSalarios: { findFirst: jest.fn().mockResolvedValue(null) } };
+  const nominaSep = { totales: { totalConsolidadoAporte: 1617.74, totalGanadoGlobal: 16177.41 } };
+  const r = await previsualizar({ empresaId: 7, gestion: 2026, mes: 9, fechaPago: '2026-11-10' }, nominaSep, db);
+
+  expect(r.parametrosInstitucionales.cotizacionUltimaPlanilla).toBe(0);
+  expect(r.parametrosInstitucionales.salarioCotizableUltimaPlanilla).toBe(0);
+  expect(r.resultado.cotizacionUltimaPlanilla).toBe(0);
+  expect(r.resultado.cotizacionUltimaActualizada).toBe(0);
+  expect(r.resultado.multa1PorcientoPlazoMora).toBe(0);
+});

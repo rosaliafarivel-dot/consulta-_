@@ -26,7 +26,7 @@ export interface PuntoMoraPortal extends ResultadoMoraPortal {
   fechaUfv: string;
 }
 export interface PrevisualizacionMoraPortal {
-  parametrosInstitucionales?: { tasaInteresAnualMora: number; salarioCotizableUltimaPlanilla: number; gastosJudicialesMora: number };
+  parametrosInstitucionales?: { tasaInteresAnualMora: number; salarioCotizableUltimaPlanilla: number; cotizacionUltimaPlanilla?: number; gastosJudicialesMora: number };
   fechaHoy: string;
   fechaPago: string;
   fechaObligacionFormal: string;

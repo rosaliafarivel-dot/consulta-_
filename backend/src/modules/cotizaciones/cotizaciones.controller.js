@@ -259,7 +259,8 @@ const consultarUfv = asyncHandler(async (req, res) => {
 });
 
 const previsualizarLiquidacionPortal = asyncHandler(async (req, res) => {
-  res.json({ data: await service.previsualizarLiquidacionPortal(req.body || {}) });
+  const empId = req.portal?.empresaId || req.body?.empresaId || null;
+  res.json({ data: await service.previsualizarLiquidacionPortal(req.body || {}, empId) });
 });
 
 module.exports = {
