@@ -6,7 +6,7 @@ test('mapea los 19 campos exactos sin confundir fecha de presentación, depósit
   const r = presentar(fila(), 1);
   expect(Object.keys(r.campos)).toEqual(columnas.map(c => c.clave));
   expect(r.campos).toMatchObject({ mesConcepto: 'Septiembre 2026', fechaPresentacion: '2026-10-30', fechaDeposito: '2026-11-17', numeroDeposito: 'D-1', reciboCaja: 'REC-1', totalAportes: '330.03', totalGeneral: '330.03', bajasMedicas: null, minSalud: null, devengados: null, multas: '0.00' });
-  expect(r).toMatchObject({ cobrado: '100.01', saldo: '230.02', estado: 'Pago parcial' });
+  expect(r).toMatchObject({ cobrado: '100.01', saldo: '230.02', estado: 'Pago con saldo pendiente' });
 });
 test('el padrón aporta los 9 campos, sin inventar zona, correo o número patronal', () => {
   const e = empresa({ id: 1, nit: 'QA', razonSocial: 'Empresa', direccion: 'Dirección', telefono: '123' }, 2026);

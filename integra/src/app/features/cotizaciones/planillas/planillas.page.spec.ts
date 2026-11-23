@@ -32,12 +32,12 @@ describe('Gestión de Planillas: revisión', () => {
     expect(api.reciboExcel).toHaveBeenCalledWith('exacto'); expect(click).toHaveBeenCalled();
     tick(1000); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recibo-af06'); fixture.destroy();
   }));
-  it('informa el saldo complementario antes de confirmar un pago parcial', () => {
+  it('bloquea la aprobación si el comprobante no cubre el total', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
     c.declaracion = { ...declaracion(), total: '330.00', impedimentos: [], pagoVerificado: { banco: 'QA', comprobante: 'QA', fechaPago: '2026-10-30', fechaPresencial: '2026-10-30', monto: '300.00' } };
     c.pago = { ...c.declaracion.pagoVerificado! };
-    expect(c.saldoPorCompletar).toBe(30); expect(c.aprobarHabilitado).toBeTrue();
-    c.prepararDecision('APROBADA'); expect(c.confirmacion).toBe('APROBADA'); fixture.destroy();
+    expect(c.aprobarHabilitado).toBeFalse();
+    c.prepararDecision('APROBADA'); expect(c.confirmacion).toBeNull(); fixture.destroy();
   });
   it('muestra banco y fecha presencial bloqueados usando el día del servidor en Bolivia', fakeAsync(() => {
     const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
@@ -109,7 +109,8 @@ describe('Gestión de Planillas: revisión', () => {
     c.motivo = 'Falta COT-01'; api.decidir.and.returnValue(of({ ...declaracion(), estado: 'RECHAZADA' })); c.confirmar(); expect(api.decidir).toHaveBeenCalled(); expect(c.confirmacion).toBeNull(); fixture.destroy();
   });
   it('no permite revisar una decisión final ni aprobar con cambios de pago sin guardar', () => {
-    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = { ...declaracion(), impedimentos: [] };
+    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = { ...declaracion(), impedimentos: [], pagoVerificado: { ...c.pago, monto: '330.01' } };
+    c.pago = { ...c.declaracion.pagoVerificado! };
     expect(c.aprobarHabilitado).toBeTrue(); c.pago.comprobante = 'Cambio no guardado'; expect(c.aprobarHabilitado).toBeFalse();
     c.declaracion.estado = 'APROBADA'; expect(c.editable).toBeFalse(); c.prepararDecision('RECHAZADA'); expect(c.confirmacion).toBeNull(); fixture.destroy();
   });

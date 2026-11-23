@@ -2375,20 +2375,9 @@ async function buscarPlanillaPorCut(codigoCut) {
   return mapPlanillaSalarios(planilla);
 }
 
-async function aprobarPlanillaVentanilla(param1, param2, datos = {}, req = null) {
-  let plsId;
-  let empId = null;
-
-  if (param2 !== undefined && typeof param2 !== 'object') {
-    empId = enteroPositivo(param1, 'empresaId');
-    plsId = enteroPositivo(param2, 'planillaId');
-  } else {
-    plsId = enteroPositivo(param1, 'planillaId');
-    if (typeof param2 === 'object' && param2 !== null) {
-      datos = param2;
-    }
-  }
-
+async function aprobarPlanillaVentanilla(planillaId, datos = {}, req = null, empresaId = null) {
+  const plsId = enteroPositivo(planillaId, 'planillaId');
+  const empId = empresaId == null ? null : enteroPositivo(empresaId, 'empresaId');
   const where = { id: plsId };
   if (empId) where.empresaId = empId;
 
@@ -2400,6 +2389,13 @@ async function aprobarPlanillaVentanilla(param1, param2, datos = {}, req = null)
   if (!existente) {
     throw new ApiError(404, 'planilla_no_encontrada', 'La planilla de salarios no existe');
   }
+
+  const expediente = await prisma.declaracionGestion.findFirst({ where: { planillaId: plsId }, select: { id: true } });
+  if (expediente) {
+    throw new ApiError(409, 'gestion_planillas_requerida', 'Apruebe el pago total desde Gestión de Planillas.');
+  }
+  const exigible = mapPlanillaSalarios(existente).totalAporteConsolidado;
+  const montoDep = require('../gestion-planillas/reglas').validarPagoTotal(datos.montoDepositado ?? datos.monto, exigible);
 
   const usuario = req?.usuario
     ? req.usuario.nombreCompleto || req.usuario.srs_nombre || req.usuario.username || `Usuario #${req.usuario.id}`
@@ -2425,7 +2421,6 @@ async function aprobarPlanillaVentanilla(param1, param2, datos = {}, req = null)
 
     const nroComprobante = datos.nroComprobanteDeposito || datos.nroComprobante || 'S/N';
     const banco = datos.bancoDeposito || datos.banco || 'BANCO UNIÓN S.A.';
-    const montoDep = Number(datos.montoDepositado || datos.monto || existente.totalAporte);
     const fechaDep = datos.fechaDeposito ? new Date(datos.fechaDeposito) : new Date();
 
     await tx.matrizControlAportes.updateMany({
@@ -2433,28 +2428,15 @@ async function aprobarPlanillaVentanilla(param1, param2, datos = {}, req = null)
       data: {
         estadoAporte: 'VIGENTE',
         fechaPago: fechaDep,
-        observaciones: `Aprobada y sellada en ventanilla mediante Planilla #${p.id}. Depósito: ${nroComprobante} (${banco}) por Bs ${montoDep.toFixed(2)}.`,
+        montoAdeudado: 0,
+        observaciones: `Aprobada y sellada en ventanilla mediante Planilla #${p.id}. Depósito: ${nroComprobante} (${banco}) por Bs ${montoDep}.`,
       },
     });
 
     return p;
   });
 
-  const resMap = mapPlanillaSalarios(actualizada);
-  const totalExigible = Number(resMap.totalAporteConsolidado || resMap.totalAporte || 0);
-  const montoDepEfectivo = Number(datos.montoDepositado || totalExigible);
-  const diferenciaFaltante = Math.max(0, Number((totalExigible - montoDepEfectivo).toFixed(2)));
-  if (diferenciaFaltante > 0) {
-    resMap.complementaria = {
-      requerida: true,
-      saldoFaltante: diferenciaFaltante,
-      montoDepositado: montoDepEfectivo,
-      codigoComplementaria: `COMP-${actualizada.periodoGestion}-${actualizada.periodoMes}-${actualizada.id}`,
-      mensaje: `Pago parcial aceptado. Se ha emitido automáticamente una Boleta Complementaria por el saldo de Bs ${diferenciaFaltante.toFixed(2)}.`
-    };
-  }
-
-  return resMap;
+  return mapPlanillaSalarios(actualizada);
 }
 
 async function eliminarPlanilla(id) {

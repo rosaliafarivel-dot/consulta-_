@@ -43,18 +43,28 @@ function cte(q, empresaId) {
     SELECT d."empresaId" AS id, d.periodo, sum(r.total) AS cobrado, sum(d.total) AS liquidado, count(*)::int AS recibos
     FROM gestion_declaraciones d JOIN gestion_decisiones de ON de."declaracionId" = d.id
       JOIN gestion_recibos r ON r."decisionId" = de.id JOIN empresas_base e ON e.id = d."empresaId"
-    WHERE d.estado = 'APROBADA' AND de.tipo = 'APROBADA' AND d.periodo LIKE ${q.gestion + '-%'}
+    WHERE d.estado = 'APROBADA' AND de.tipo = 'APROBADA' AND r.total > 0 AND r.total = d.total AND d.periodo LIKE ${q.gestion + '-%'}
     GROUP BY d."empresaId", d.periodo
   ), periodos_base AS (
     SELECT e.id, s.mes, c.cobrado, c.liquidado, coalesce(c.recibos, 0) AS recibos,
       m.mca_estado_aporte AS "estadoOficial", m.mca_monto_adeudado AS "deudaMatriz",
       c.liquidado - c.cobrado AS "saldoRecibos",
       coalesce(m.mca_monto_adeudado, c.liquidado - c.cobrado) AS saldo,
-      m.mca_fecha_vencimiento AS vencimiento, m.mca_fecha_pago AS "fechaPago",
+      m.mca_fecha_vencimiento AS vencimiento, m.mca_fecha_pago AS "fechaPago", m.mca_observaciones AS observaciones,
       p.pls_id AS "planillaId", p.pls_estado AS "estadoPlanilla"
     FROM empresas_base e CROSS JOIN generate_series(1,12) AS s(mes)
     LEFT JOIN cobros c ON c.id = e.id AND c.periodo = ${String(q.gestion)} || '-' || lpad(s.mes::text,2,'0')
     LEFT JOIN matriz_control_aportes m ON m.mca_empresa_id = e.id AND m.mca_periodo_gestion = ${q.gestion} AND m.mca_periodo_mes = s.mes
+      AND NOT EXISTS (
+        SELECT 1 FROM gestion_declaraciones anterior
+        JOIN gestion_decisiones decision ON decision."declaracionId" = anterior.id AND decision.tipo = 'APROBADA'
+        JOIN gestion_recibos incompleto ON incompleto."decisionId" = decision.id
+        WHERE anterior."empresaId" = e.id AND anterior.estado = 'APROBADA'
+          AND anterior.periodo = ${String(q.gestion)} || '-' || lpad(s.mes::text,2,'0')
+          AND incompleto.total < anterior.total
+          AND m.mca_monto_adeudado = anterior.total - incompleto.total
+          AND strpos(m.mca_observaciones, incompleto.numero) > 0
+      )
     LEFT JOIN planillas_salarios p ON p.pls_empresa_id = e.id AND p.pls_periodo_gestion = ${q.gestion} AND p.pls_periodo_mes = s.mes
     ${q.mes ? Prisma.sql`WHERE s.mes = ${q.mes}` : Prisma.empty}
   ), periodos AS (
@@ -121,7 +131,11 @@ function sumar(filas, clave) {
   return filas.reduce((s, r) => s.plus(r[clave]), new Prisma.Decimal(0)).toFixed(2);
 }
 function presentarDetalle(e, periodos, q) {
-  const movimientos = (e.declaracionesGestion || []).filter(d => d.estado === 'APROBADA' && d.decision?.tipo === 'APROBADA' && d.decision.recibo).map(d => {
+  const movimientos = (e.declaracionesGestion || []).filter(d => {
+    if (d.estado !== 'APROBADA' || d.decision?.tipo !== 'APROBADA' || !d.decision.recibo) return false;
+    const cobrado = new Prisma.Decimal(d.decision.recibo.total);
+    return cobrado.gt(0) && cobrado.eq(d.total);
+  }).map(d => {
     const r = d.decision.recibo;
     return { ...presentarIngreso({ ...r, declaracionId: d.id, empresaId: e.id, periodo: d.periodo, codigo: d.codigo,
       liquidado: d.total, origen: d.datos }, 1), periodo: d.periodo };
@@ -132,14 +146,13 @@ function presentarDetalle(e, periodos, q) {
     const campos = Object.fromEntries(camposMes.map(c => [c.clave, c.clave === 'mes' ? meses[p.mes - 1]
       : ['trabajadores', 'salario'].includes(c.clave) && recibos.length !== 1 ? null
         : c.clave === 'trabajadores' ? recibos[0]?.campos.trabajadores ?? null : sumar(recibos.map(r => r.campos), c.clave)]));
-    const matriz = e.matrizAportes.find(m => m.periodoMes === p.mes);
     const planilla = e.planillasSalarios.find(m => m.periodoMes === p.mes);
     const limite = calcularFechaLimite(q.gestion, p.mes).toISOString().slice(0, 10);
-    const individual = planilla?.sancion?.fechaLimitePresentacion?.toISOString().slice(0, 10) || matriz?.fechaVencimiento?.toISOString().slice(0, 10);
+    const individual = planilla?.sancion?.fechaLimitePresentacion?.toISOString().slice(0, 10) || p.vencimiento?.toISOString().slice(0, 10);
     return { mes: p.mes, periodo, nombre: meses[p.mes - 1], estado: p.estado, estadoOficial: p.estadoOficial,
       liquidado: decimal(p.liquidado), cobrado: decimal(p.cobrado), saldo: decimal(p.saldo), deudaMatriz: decimal(p.deudaMatriz), saldoRecibos: decimal(p.saldoRecibos),
-      vencimiento: individual || limite, vencimientoFuente: individual ? 'Registro oficial' : 'Motor vigente (referencial)', fechaPago: matriz?.fechaPago?.toISOString().slice(0, 10) || null,
-      turnoPresentacion: null, planillaId: p.planillaId, observaciones: matriz?.observaciones || null, campos, recibos };
+      vencimiento: individual || limite, vencimientoFuente: individual ? 'Registro oficial' : 'Motor vigente (referencial)', fechaPago: p.fechaPago?.toISOString().slice(0, 10) || null,
+      turnoPresentacion: null, planillaId: p.planillaId, observaciones: p.observaciones || null, campos, recibos };
   });
   const notas = [
     ...(e.notasAviso || []).map(n => ({ id: `aviso-${n.id}`, tipo: 'Nota de aviso', numero: n.numeroNota, emision: n.fechaEmision.toISOString().slice(0, 10), vencimiento: n.fechaVencimiento.toISOString().slice(0, 10), monto: decimal(n.montoNotificado), estado: n.estado, periodos: n.periodosDeudores || null, observaciones: n.observaciones || null, entrega: null, receptor: null, firma: null })),
@@ -187,7 +200,6 @@ async function detalle(tx, empresaId, q) {
   const fechas = { gte: new Date(`${q.gestion}-01-01T00:00:00Z`), lt: new Date(`${q.gestion + 1}-01-01T00:00:00Z`) };
   const e = await tx.empresa.findUnique({ where: { id: empresaId }, include: {
     accesoPortal: { select: { numeroPatronal: true } },
-    matrizAportes: { where: { periodoGestion: q.gestion } },
     planillasSalarios: { where: { periodoGestion: q.gestion }, include: { sancion: true } },
     declaracionesGestion: { where: { periodo: { startsWith: `${q.gestion}-` }, estado: 'APROBADA' }, select: { id: true, periodo: true, estado: true, codigo: true, total: true, datos: true,
       decision: { select: { tipo: true, recibo: { select: { id: true, numero: true, fecha: true, total: true, datos: true } } } } } },

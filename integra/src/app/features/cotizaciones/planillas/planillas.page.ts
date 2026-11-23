@@ -111,7 +111,11 @@ export class PlanillasPage implements OnInit, OnDestroy {
     return !!this.declaracion && (this.declaracion.requisitos.some(r => (this.observaciones[r.tipo] || '') !== (r.verificacion?.observaciones || '') || !!this.inconsistencias[r.tipo] !== !!r.verificacion?.inconsistencia || !!this.faltantes[r.tipo] !== !!r.verificacion?.faltante)
       || (['comprobante', 'fechaPago', 'monto'] as const).some(k => this.pago[k] !== (this.declaracion?.pagoVerificado?.[k] || '')));
   }
-  get aprobarHabilitado() { return this.editable && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
+  get pagoCompleto(): boolean {
+    const monto = Number(this.declaracion?.pagoVerificado?.monto);
+    return monto > 0 && monto === Number(this.declaracion?.total);
+  }
+  get aprobarHabilitado() { return this.editable && this.pagoCompleto && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
   cambiarCheck(r: RequisitoGestion, evento: Event) {
     const input = evento.target as HTMLInputElement; const valor = input.checked; input.checked = r.verificado; this.verificar(r, valor);
   }
@@ -136,9 +140,6 @@ export class PlanillasPage implements OnInit, OnDestroy {
       const blob = await firstValueFrom(complementaria ? this.api.complementaria(d.id) : this.api.recibo(d.id));
       if (secuencia === this.visorSecuencia && !this.destruido) this.mostrarVisor(blob, `${complementaria ? d.decision?.recibo?.numeroComplementaria : d.decision?.recibo?.numero}.pdf`);
     } catch (e) { this.mostrarError(e); }
-  }
-  get saldoPorCompletar() {
-    return Math.max(0, Number(this.declaracion?.total || 0) - Number(this.declaracion?.pagoVerificado?.monto || 0));
   }
   async descargarReciboExcel() {
     const d = this.declaracion;
@@ -169,7 +170,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     this.confirmacion = tipo; this.motivo = ''; this.confirmarRevision = false; this.claveOperacion = crypto.randomUUID(); this.error = '';
   }
   confirmar() {
-    if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || this.guardando || (this.confirmacion === 'RECHAZADA' && !this.motivo.trim())) return;
+    if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || this.guardando || (this.confirmacion === 'APROBADA' && !this.aprobarHabilitado) || (this.confirmacion === 'RECHAZADA' && !this.motivo.trim())) return;
     this.guardando = true; this.error = '';
     this.api.decidir(this.declaracion, this.confirmacion, this.motivo, this.claveOperacion).pipe(takeUntil(this.destruir)).subscribe({ next: d => {
       this.recibir(d); this.guardando = false; this.confirmacion = null; this.actualizacion++;

@@ -122,40 +122,32 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
     await expect(p.decisionGestion.update({ where: { declaracionId: d.id }, data: { motivo: 'Alterado' } })).rejects.toThrow('inmutable');
   });
 
-  test('pago parcial se aprueba, emite recibo y complementaria, y conserva exactamente el saldo', async () => {
-    const e = await empresa(); const d = await verificar(await expediente(e), '300.00');
-    const clave = crypto.randomUUID(); const aprobada = await decidir(d, 'APROBADA', clave);
-    expect(aprobada.status).toBe(200); expect(aprobada.body.data.decision.recibo.total).toBe('300');
-    expect(aprobada.body.data.decision.recibo.datos.saldo).toBe('30.00');
+  test('solo el pago exacto permite aprobar y emitir recibo; rechaza diferencias de un centavo y pago cero', async () => {
+    const e = await empresa(); const inicial = await expediente(e);
+    for (const monto of ['329.99', '330.01', '0.00']) {
+      const respuesta = await interno('post', '/'+inicial.id+'/verificaciones', {
+        revision: inicial.revision, tipo: 'PAGO', verificado: true, pago: { comprobante: 'QA', fechaPago: hoy, monto },
+      });
+      expect(respuesta.status).toBe(422);
+    }
+    expect((await decidir(inicial)).status).toBe(422);
+    expect(await p.decisionGestion.findUnique({ where: { declaracionId: inicial.id } })).toBeNull();
+    const d = await verificar(inicial);
+    const clave = crypto.randomUUID();
+    const aprobada = await decidir(d, 'APROBADA', clave);
+    expect(aprobada.status).toBe(200);
+    expect(aprobada.body.data.decision.recibo.datos.saldo).toBe('0.00');
+    expect(aprobada.body.data.decision.recibo.numeroComplementaria).toBeNull();
     expect((await decidir(d, 'APROBADA', clave)).body.data.decision.recibo.numero).toBe(aprobada.body.data.decision.recibo.numero);
-    const recibo = await interno('post', `/${d.id}/recibo`, {}); expect(recibo.status).toBe(200);
-    const boleta = await interno('get', `/${d.id}/complementaria`); expect(boleta.status).toBe(200);
-    expect((await portal(e, 'get', `/tramites/${d.codigo}/recibo`)).status).toBe(200);
-    expect((await portal(e, 'get', `/tramites/${d.codigo}/complementaria`)).status).toBe(200);
+    expect((await portal(e, 'get', '/tramites/'+d.codigo+'/recibo')).status).toBe(200);
+    expect((await portal(e, 'get', '/tramites/'+d.codigo+'/complementaria')).status).toBe(404);
     const ajena = await empresa();
-    expect((await portal(ajena, 'get', `/tramites/${d.codigo}/recibo`)).status).toBe(404);
+    expect((await portal(ajena, 'get', '/tramites/'+d.codigo+'/recibo')).status).toBe(404);
     const registro = await p.reciboGestion.findFirst({ where: { decision: { declaracionId: d.id } } });
     expect((await PDFDocument.load(registro.contenido)).getPageCount()).toBeGreaterThan(0);
-    expect((await PDFDocument.load(registro.complementaria)).getPageCount()).toBeGreaterThan(0);
     require('./recibos').verificarSello(registro);
-    expect(() => require('./recibos').verificarSello({ ...registro, datos: { ...registro.datos, saldo: '0.00' } })).toThrow('integridad');
+    expect(() => require('./recibos').verificarSello({ ...registro, datos: { ...registro.datos, saldo: '1.00' } })).toThrow('integridad');
     await expect(p.reciboGestion.update({ where: { id: registro.id }, data: { total: 1 } })).rejects.toThrow('original');
-    const m = await p.matrizControlAportes.findFirst({ where: { empresaId: e.id } }); expect(Number(m.montoAdeudado)).toBe(30); expect(m.estadoAporte).not.toBe('VIGENTE');
-    const diag = (await portal(e, 'get', `/empresas/${e.id}/periodos-sugeridos`)).body.data;
-    expect(diag.alDia).toBe(false); expect(diag.periodos.some(x => x.estadoPeriodo === 'SALDO_PENDIENTE')).toBe(true);
-    expect(diag.sinPendientes).toBe(false); expect(diag.mensajeResumen).toContain('saldo pendiente');
-    if (process.env.QA_PDF_DIR) {
-      const fs = require('fs'), path = require('path'); fs.mkdirSync(process.env.QA_PDF_DIR, { recursive: true });
-      fs.writeFileSync(path.join(process.env.QA_PDF_DIR, 'recibo-prueba.pdf'), registro.contenido);
-      fs.writeFileSync(path.join(process.env.QA_PDF_DIR, 'complementaria-prueba.pdf'), registro.complementaria);
-    }
-  });
-
-  test('pago exacto actualiza fuente, historial y matriz; rechaza sobrepago y pago cero', async () => {
-    const e = await empresa(); let d = await verificar(await expediente(e), '331.00');
-    expect((await decidir(d)).status).toBe(422);
-    d = await verificar(d, '0.00'); expect((await decidir(d)).status).toBe(422);
-    d = await verificar(d, '330.00'); expect((await decidir(d)).status).toBe(200);
     expect((await p.planillaSalarios.findFirst({ where: { empresaId: e.id } })).estado).toBe('APROBADA');
     const m = await p.matrizControlAportes.findFirst({ where: { empresaId: e.id } }); expect(m.estadoAporte).toBe('VIGENTE'); expect(Number(m.montoAdeudado)).toBe(0);
     expect((await portal(e, 'get', `/empresas/${e.id}/mis-declaraciones`)).body.data[0].estado).toBe('APROBADA');

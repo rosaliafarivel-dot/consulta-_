@@ -294,7 +294,7 @@
   }
 
   .row-highlight-smn {
-    background: #fffbeb;
+    background: var(--ref-neutral-050);
 
     .smn-legal-pill {
       display: inline-block;
@@ -322,8 +322,8 @@
 
 .section-total-cancelar {
   .row-grand-total {
-    background: #f0fdf4;
-    border-top: 2px solid #059669;
+    background: var(--ref-neutral-050);
+    border-top: 2px solid var(--ref-neutral-300);
 
     .cell-words {
       padding: 10px 14px;
@@ -331,7 +331,7 @@
       .words-lbl {
         font-size: 0.75rem;
         font-weight: 800;
-        color: #15803d;
+        color: var(--ref-neutral-600);
         display: block;
         margin-bottom: 2px;
       }
@@ -345,16 +345,16 @@
     }
 
     .code-badge.highlight {
-      background: #dcfce7;
-      color: #15803d;
+      background: var(--ref-blue-050);
+      color: var(--ref-blue-800);
       font-size: 1rem;
       font-weight: 900;
     }
 
     .total-final-box {
-      background: #dcfce7;
+      background: var(--ref-white);
       padding: 8px 14px;
-      color: #15803d;
+      color: var(--ref-neutral-950);
 
       .total-currency {
         font-size: 0.85rem;
@@ -590,8 +590,8 @@
 }
 
 .cut-success-box {
-  background: #f0fdf4;
-  border: 2px solid var(--csc-success);
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-200);
   border-radius: 12px;
   padding: 24px;
   display: flex;

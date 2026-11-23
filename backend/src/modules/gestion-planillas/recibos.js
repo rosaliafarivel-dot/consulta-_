@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { Prisma } = require('@prisma/client');
 const env = require('../../config/env');
-const { falla } = require('./reglas');
+const { falla, validarPagoTotal } = require('./reglas');
 
 const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v;
 const firma = datos => crypto.createHmac('sha256', process.env.RECIBO_SELLADO_CLAVE || env.jwtSecret)
@@ -50,7 +50,7 @@ async function documento(datos, sello, complementaria = false) {
   escribir(`Decisión: ${datos.decisionId}`); y -= 14;
   escribir(complementaria
     ? 'Importe a completar según esta liquidación. Esta boleta no acredita el pago del saldo. Preséntela con el comprobante complementario en ventanilla.'
-    : datos.saldo === '0.00' ? 'Pago total registrado para esta liquidación.' : 'Pago parcial recibido. Se emite boleta complementaria; el saldo continúa pendiente en la matriz.');
+    : datos.saldo === '0.00' ? 'Pago total registrado para esta liquidación.' : 'Pago con saldo pendiente. La boleta complementaria indica el importe por completar.');
   y -= 14; escribir('Sello digital de integridad del sistema (HMAC-SHA256)', 10, true);
   escribir(sello.slice(0, 32), 10); escribir(sello.slice(32), 10);
   escribir('Documento generado desde una decisión y un comprobante verificados en INTEGRA. El sello identifica el registro del sistema; no es una firma certificada de una entidad externa.', 9);
@@ -59,9 +59,8 @@ async function documento(datos, sello, complementaria = false) {
 }
 
 async function emitir(tx, d, decision, funcionario) {
-  const pagado = new Prisma.Decimal(d.pagoVerificado.monto);
+  const pagado = new Prisma.Decimal(validarPagoTotal(d.pagoVerificado.monto, d.total));
   const saldo = new Prisma.Decimal(d.total).minus(pagado);
-  if (pagado.lte(0) || saldo.lt(0)) falla('El pago debe ser positivo y no superar el total liquidado.', 422);
   const numero = `REC-${decision.id.toUpperCase()}`;
   const numeroComplementaria = saldo.gt(0) ? `COMP-${decision.id.toUpperCase()}` : null;
   const datos = { version: 2, af06: require('./af06-datos').capturar(d), numero, numeroComplementaria, fecha: decision.fecha.toISOString(),

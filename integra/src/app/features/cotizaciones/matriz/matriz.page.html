@@ -179,7 +179,7 @@
         <div class="mes-acciones" *ngIf="m.estado === 'EN_MORA'">
           <ion-button
             size="small"
-            fill="solid"
+            fill="outline"
             color="danger"
             (click)="abrirLiquidacion(m)">
             <ion-icon slot="start" name="calculator-outline"></ion-icon>
@@ -274,7 +274,7 @@
         <ion-button fill="outline" color="medium" (click)="cerrarModalLiquidacion()">
           Cerrar
         </ion-button>
-        <ion-button color="warning" routerLink="/cotizaciones/convenios">
+        <ion-button fill="outline" routerLink="/cotizaciones/convenios">
           <ion-icon slot="start" name="document-text-outline"></ion-icon>
           Suscribir Convenio de Pago
         </ion-button>

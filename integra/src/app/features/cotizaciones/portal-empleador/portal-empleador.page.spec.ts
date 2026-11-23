@@ -561,7 +561,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
 
     expect(element.querySelector('.history-container .rechazo-nota')?.textContent).toContain('Falta sello bancario');
-    const btnEditar = element.querySelector<HTMLButtonElement>('button[aria-label="Corregir y re-enviar declaración"]')!;
+    const btnEditar = element.querySelector<HTMLButtonElement>('button[aria-label="Corregir declaración"]')!;
     expect(btnEditar).not.toBeNull();
     btnEditar.click();
     fixture.detectChanges();
@@ -629,6 +629,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
         subtotalAporteDiferenciaSmn: 0,
         totalAporteConsolidado: 400,
         estado: 'PRESENTADA',
+        estadoDescripcion: 'Presentada · Pendiente de revisión',
+        motivoRechazo: 'todo okey',
         editableEnPortal: false,
         detalles: [
           {
@@ -648,8 +650,12 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     ];
     fixture.detectChanges();
 
-    const btnPdf = element.querySelector<HTMLButtonElement>('button[aria-label="Descargar documentos PDF"]')!;
+    expect(element.querySelector('.history-container .status-badge')?.textContent?.trim()).toBe('Presentada');
+    expect(element.querySelector('.history-container')?.textContent).not.toContain('todo okey');
+    const btnPdf = element.querySelector<HTMLButtonElement>('.history-container .btn-table-pdf')!;
     expect(btnPdf).not.toBeNull();
+    expect(btnPdf.textContent?.trim()).toBe('Ver documentos');
+    expect(btnPdf.getAttribute('aria-expanded')).toBe('false');
     btnPdf.click();
     fixture.detectChanges();
 
@@ -657,6 +663,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(panel).not.toBeNull();
     expect(panel.textContent).toContain('CUT-2026-07-4455');
     expect(panel.querySelectorAll('.pdf-download-item').length).toBe(2);
+    expect(btnPdf.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.querySelector('.btn-preview-pdf')?.textContent?.trim()).toBe('Ver PDF');
+    expect(panel.querySelector('.btn-download-pdf')?.textContent?.trim()).toBe('Descargar PDF');
   });
 
   it('usa el último día calendario del mes siguiente como fecha de obligación formal sin retroceder fines de semana', () => {

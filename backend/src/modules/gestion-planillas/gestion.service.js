@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const { Prisma } = require('@prisma/client');
 const { PDFDocument } = require('pdf-lib');
 const prisma = require('../../config/prisma-client');
-const { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, dinero, situacion, requisitos, impedimentos } = require('./reglas');
+const { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, validarPagoTotal, situacion, requisitos, impedimentos } = require('./reglas');
 
 const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mime: true, sha256: true, creadoEn: true };
 const include = { documentos: { select: documentosSelect }, verificaciones: { orderBy: { fecha: 'desc' } },
@@ -145,7 +145,7 @@ async function verificar(id, body, usuario) {
         if (p.fechaPago > hoy || p.fechaPago > fechaPresencial) falla('La fecha del depósito no puede ser posterior a hoy ni a su presentación presencial.');
         if (!String(p.comprobante || '').trim()) falla('Indique el número de comprobante.');
         pago = { banco: d.pagoVerificado?.banco || BANCO_HABILITADO, comprobante: String(p.comprobante).trim().slice(0, 120),
-          fechaPago: p.fechaPago, fechaPresencial, monto: dinero(p.monto), usuarioId: u.id, funcionario: u.nombre, verificadoEn: ahora.toISOString() };
+          fechaPago: p.fechaPago, fechaPresencial, monto: validarPagoTotal(p.monto, d.total), usuarioId: u.id, funcionario: u.nombre, verificadoEn: ahora.toISOString() };
       }
       await tx.declaracionGestion.update({ where: { id }, data: { pagoVerificado: pago || Prisma.DbNull, fueraPlazo: situacion(d, pago).fueraPlazo } });
     }
@@ -205,10 +205,8 @@ async function decidir(id, body, usuario) {
       if (body.tipo === 'APROBADA') {
         const recibo = await require('./recibos').emitir(tx, d, decision, responsable.nombre);
         const [gestion, mes] = d.periodo.split('-').map(Number);
-        const saldo = new Prisma.Decimal(d.total).minus(d.pagoVerificado.monto);
-        const valores = { estadoAporte: saldo.isZero() ? 'VIGENTE' : diaBolivia() > d.fechaLimite ? 'EN_MORA' : 'PENDIENTE',
-          fechaPago: new Date(d.pagoVerificado.fechaPago), montoAdeudado: saldo,
-          observaciones: `Recibo ${recibo.numero}${recibo.numeroComplementaria ? ' | Saldo: ' + recibo.numeroComplementaria : ''}` };
+        const valores = { estadoAporte: 'VIGENTE', fechaPago: new Date(d.pagoVerificado.fechaPago), montoAdeudado: '0.00',
+          observaciones: 'Recibo ' + recibo.numero };
         await tx.matrizControlAportes.upsert({ where: { empresaId_periodoGestion_periodoMes: { empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes } },
           create: { ...valores, empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes, planillaSalariosId: d.planillaId, fechaVencimiento: new Date(d.fechaLimite) },
           update: valores });

@@ -106,7 +106,7 @@
           <button
             type="button"
             (click)="mostrarDemo = !mostrarDemo"
-            style="background: none; border: none; color: #64748b; font-size: 11px; cursor: pointer; text-decoration: underline;">
+            style="background: none; border: none; color: var(--csc-muted); font-size: 11px; cursor: pointer; text-decoration: underline;">
             {{ mostrarDemo ? 'Ocultar accesos rápidos de prueba' : '¿Probar con cuentas de demostración?' }}
           </button>
         </div>
@@ -1677,23 +1677,25 @@
       <section class="step-card full-width">
         <div class="card-title-group">
           <h2>Declaraciones registradas</h2>
-          <p>Registro histórico de planillas declaradas y códigos CUT emitidos por su empresa ante la CSC.</p>
+          <p>Consulta el estado de cada declaración. En la columna Acciones, abre <strong>Ver documentos</strong> para consultar o reimprimir sus PDF.</p>
         </div>
 
-        <div class="history-docs-panel" *ngIf="documentoHistorialSeleccionado">
+        <section class="history-docs-panel" id="documentos-declaracion" aria-labelledby="titulo-documentos-declaracion"
+          tabindex="-1" #panelDocumentosHistorial *ngIf="documentoHistorialSeleccionado">
           <div class="hdp-header">
             <div>
-              <span class="hdp-eyebrow">DOCUMENTOS DE DECLARACIÓN PRESENTADA</span>
-              <h3>
+              <h3 id="titulo-documentos-declaracion">Documentos de la declaración</h3>
+              <p class="hdp-referencia">
                 {{ documentoHistorialSeleccionado.nombreMes }} / {{ documentoHistorialSeleccionado.gestion }}
-                · CUT: <strong>{{ documentoHistorialSeleccionado.codigoTramiteCut }}</strong>
-              </h3>
+                · Trámite {{ documentoHistorialSeleccionado.codigoTramiteCut }}
+              </p>
             </div>
             <button type="button" class="btn-secondary btn-compact" (click)="cerrarDocumentosHistorial()">
               <ion-icon name="close-outline"></ion-icon>
               <span>Cerrar</span>
             </button>
           </div>
+          <p class="hdp-guia">Abre el PDF para imprimirlo desde el visor o descárgalo para guardarlo.</p>
           <ol class="pdf-download-list">
             <li class="pdf-download-item" *ngFor="let doc of documentosDescargaHistorial">
               <div class="pdf-item-info">
@@ -1710,7 +1712,7 @@
                   [disabled]="generandoPdf"
                   (click)="previsualizarDocumentoPdf(doc.tipo, true)">
                   <ion-icon name="eye-outline"></ion-icon>
-                  <span>Previsualizar PDF</span>
+                  <span>Ver PDF</span>
                 </button>
                 <button
                   type="button"
@@ -1723,7 +1725,7 @@
               </div>
             </li>
           </ol>
-        </div>
+        </section>
 
         <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
           <table class="grid-table">
@@ -1750,37 +1752,42 @@
                 <td class="text-right"><strong>Bs {{ dec.totalAporteConsolidado | number:'1.2-2' }}</strong></td>
                 <td>
                   <span class="status-badge" [ngClass]="(dec.estado || '').toLowerCase()">
-                    {{ dec.estadoDescripcion || etiquetaEstadoPeriodo(dec.estado) }}
+                    {{ etiquetaEstadoDeclaracion(dec.estado) }}
                   </span>
-                  <small class="rechazo-nota" *ngIf="dec.motivoRechazo">{{ dec.motivoRechazo }}</small>
                 </td>
                 <td class="text-center">
                   <span>{{ dec.decision?.fecha ? (dec.decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'Sin decisión' }}</span>
-                  <p *ngIf="dec.decision?.tipo === 'RECHAZADA'" class="rechazo-nota">{{ dec.decision.motivo }}</p>
+                  <p class="rechazo-nota" *ngIf="(dec.estado === 'OBSERVADA' || dec.estado === 'RECHAZADA') && (dec.decision?.motivo || dec.motivoRechazo) as motivo">{{ motivo }}</p>
                   <p *ngIf="dec.decision?.recibo?.numeroComplementaria">Saldo pendiente: Bs {{ dec.decision.recibo.datos.saldo | number:'1.2-2' }}</p>
-                  <button type="button" *ngIf="dec.decision?.recibo" (click)="descargarDocumentoPago(dec)">Descargar recibo</button>
-                  <button type="button" *ngIf="dec.decision?.recibo?.numeroComplementaria" (click)="descargarDocumentoPago(dec, true)">Boleta complementaria</button>
+                  <div class="history-row-actions" *ngIf="dec.decision?.recibo">
+                    <button type="button" class="btn-table-action" (click)="descargarDocumentoPago(dec)">
+                      <ion-icon aria-hidden="true" name="download-outline"></ion-icon> Descargar recibo
+                    </button>
+                    <button type="button" class="btn-table-action" *ngIf="dec.decision?.recibo?.numeroComplementaria" (click)="descargarDocumentoPago(dec, true)">
+                      <ion-icon aria-hidden="true" name="download-outline"></ion-icon> Descargar boleta complementaria
+                    </button>
+                  </div>
                 </td>
-                <td class="text-center">
+                <td class="text-center"><div class="history-row-actions">
                   <button
                     *ngIf="dec.editableEnPortal"
                     type="button"
                     class="btn-table-action"
                     (click)="corregirDeclaracionDesdeHistorial(dec)"
-                    title="Corregir y re-enviar declaración"
-                    aria-label="Corregir y re-enviar declaración">
-                    <ion-icon name="create-outline"></ion-icon>
+                    aria-label="Corregir declaración">
+                    <ion-icon aria-hidden="true" name="create-outline"></ion-icon> Corregir declaración
                   </button>
                   <button
                     *ngIf="puedeDescargarDocumentosHistorial(dec)"
                     type="button"
                     class="btn-table-action btn-table-pdf"
-                    (click)="abrirDocumentosHistorial(dec)"
-                    title="Descargar documentos PDF"
-                    aria-label="Descargar documentos PDF">
-                    <ion-icon name="document-text-outline"></ion-icon>
+                    #btnDocumentos
+                    (click)="abrirDocumentosHistorial(dec, btnDocumentos)"
+                    [attr.aria-expanded]="botonDocumentosHistorial === btnDocumentos && !!documentoHistorialSeleccionado"
+                    [attr.aria-controls]="documentoHistorialSeleccionado ? 'documentos-declaracion' : null">
+                    <ion-icon aria-hidden="true" name="document-text-outline"></ion-icon> Ver documentos
                   </button>
-                </td>
+                </div></td>
               </tr>
               <tr *ngIf="misDeclaraciones.length === 0 && !cargandoDeclaraciones">
                 <td colspan="9" class="text-center text-muted" style="padding: 30px">

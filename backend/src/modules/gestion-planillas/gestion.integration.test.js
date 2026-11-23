@@ -92,7 +92,7 @@ suite('Gestión documental: transacciones PostgreSQL y API', () => {
   });
   test('pago tardío activa liquidación obligatoria; importe distinto bloquea', async () => {
     const nuevo = await crear(); let d = await completar(nuevo.id);
-    d = await s.verificar(d.id, { revision: d.revision, tipo: 'PAGO', verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-2', fechaPago: '2026-11-01', fechaPresencial: '2026-11-01', monto: '300.00' } }, admin);
+    d = await s.verificar(d.id, { revision: d.revision, tipo: 'PAGO', verificado: true, pago: { banco: 'Banco QA', comprobante: 'QA-2', fechaPago: '2026-11-01', fechaPresencial: '2026-11-01', monto: '330.01' } }, admin);
     expect(d.situacion).toMatchObject({ presentacionTardia: false, pagoTardio: true });
     expect(d.requisitos.find(r => r.tipo === 'LIQUIDACION').aplica).toBe(true);
     expect(d.impedimentos).toContain('Liquidación de aportes devengados: pendiente de verificación');

@@ -14,7 +14,6 @@
     <div id="filtros-adicionales" class="filtros-adicionales" [hidden]="!masFiltros">
     <label>Fecha de referencia<select formControlName="fecha"><option value="recibo">Emisión del recibo</option><option value="deposito">Depósito / transferencia</option></select></label>
     <label>Rubro<select formControlName="rubro"><option value="">Todos los rubros</option><option *ngFor="let rubro of resultado?.rubros" [value]="rubro">{{ rubro }}</option></select></label>
-    <label>Tipo de cobro<select formControlName="estado"><option value="todos">Todos los cobros</option><option value="total">Pago total</option><option value="parcial">Pago parcial</option></select></label>
     <label>Orden<select formControlName="orden"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
     <label>Registros por página<select formControlName="tamano"><option [ngValue]="20">20 registros</option><option [ngValue]="30">30 registros</option></select></label>
     </div>
@@ -29,9 +28,8 @@
         <div><span>Recibos encontrados</span><strong>{{ res.total | number }}</strong></div>
         <div class="recaudado"><span>Total cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong></div>
         <div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong></div>
-        <div><span>Saldo pendiente</span><strong>Bs {{ mostrar(res.resumen.saldo, 'dinero') }}</strong></div>
       </div>
-      <p class="ayuda">Totales de todos los resultados filtrados, independientemente de la página. Un pago parcial aporta al cobrado solo el importe recibido.</p>
+      <p class="ayuda">Totales de los pagos completos que coinciden con los filtros, en todas las páginas.</p>
       <div class="herramientas">
         <details class="selector-columnas"><summary>Columnas visibles ({{ columnas.length }})</summary><div class="opciones-columnas">
           <div class="botones-columnas"><button type="button" class="secundario" (click)="restaurarColumnas()">Vista compacta</button><button type="button" class="secundario" (click)="columnasRelevantes()">Datos más relevantes</button><button type="button" class="secundario" (click)="marcarTodas()" [disabled]="todasColumnas">Marcar todas</button><button type="button" class="secundario" (click)="desmarcarTodas()" [disabled]="!visibles.size">Desmarcar todas</button></div>
@@ -50,14 +48,14 @@
             <ng-container *ngFor="let r of res.registros; trackBy: identificar">
               <tr [class.expandida]="!todasColumnas && abiertos.has(r.id)">
                 <td *ngIf="!todasColumnas"><button type="button" class="flecha" (click)="desplegar(r.id)" [attr.aria-expanded]="abiertos.has(r.id)" [attr.aria-controls]="'detalle-' + r.id" [attr.aria-label]="(abiertos.has(r.id) ? 'Cerrar' : 'Ver') + ' desglose del recibo ' + r.campos['recibo']"><span aria-hidden="true">{{ abiertos.has(r.id) ? '▾' : '▸' }}</span></button></td>
-                <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'empresa'" [class.sin-valor]="valor(r, c) === null"><span [class.recibo-resumido]="c.clave === 'recibo' && !todasColumnas" [attr.title]="mostrar(valor(r, c), c.tipo)">{{ mostrar(valor(r, c), c.tipo) }}</span><small *ngIf="c.clave === 'cobrado' && r.estado !== 'Pago total'">{{ r.estado }}</small></td>
+                <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'empresa'" [class.sin-valor]="valor(r, c) === null"><span [class.recibo-resumido]="c.clave === 'recibo' && !todasColumnas" [attr.title]="mostrar(valor(r, c), c.tipo)">{{ mostrar(valor(r, c), c.tipo) }}</span></td>
               </tr>
               <tr *ngIf="!todasColumnas && abiertos.has(r.id)" class="fila-detalle"><td [attr.colspan]="columnas.length + 1">
                 <section class="detalle" [id]="'detalle-' + r.id" [attr.aria-label]="'Desglose del recibo ' + r.campos['recibo']">
                   <div class="detalle-cabecera"><div><h3>{{ r.campos['empresa'] }}</h3><p>{{ r.estado }} · CUT: {{ r.codigo || 'Sin dato' }}</p></div><div class="enlaces"><a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">Ver expediente y recibo</a><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: r.empresaId }">Ver empresa en Afiliaciones</a></div></div>
                   <div class="grupos"><section *ngFor="let grupo of grupos"><h4>{{ grupo }}</h4><dl><div *ngFor="let c of columnasGrupo(grupo)"><dt>{{ c.etiqueta }}</dt><dd [class.sin-valor]="valor(r, c) === null">{{ mostrar(valor(r, c), c.tipo) }}</dd></div></dl></section></div>
-                  <div class="conciliacion"><p>Banco: <strong>{{ r.banco || 'Sin dato' }}</strong></p><p>Saldo pendiente: <strong>Bs {{ mostrar(r.saldo, 'dinero') }}</strong></p><p>Boleta complementaria: <strong>{{ r.complementaria || 'No emitida' }}</strong></p><p>Funcionario: <strong>{{ r.funcionario || 'Sin dato' }}</strong></p></div>
-                  <p class="ayuda">El aporte neto y los recargos provienen del recibo aprobado. Una diferencia negativa identifica un saldo pendiente; no se imputa automáticamente al cajero. El rubro corresponde al padrón actual.</p>
+                  <div class="conciliacion"><p>Banco: <strong>{{ r.banco || 'Sin dato' }}</strong></p><p>Funcionario: <strong>{{ r.funcionario || 'Sin dato' }}</strong></p></div>
+                  <p class="ayuda">El aporte neto y los recargos provienen del recibo aprobado. El rubro corresponde al padrón actual.</p>
                 </section>
               </td></tr>
             </ng-container>

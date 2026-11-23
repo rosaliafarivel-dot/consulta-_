@@ -96,8 +96,8 @@ async function generar(resultado) {
     const periodo = q.desde && q.desde === q.hasta ? `DEL ${fecha(q.desde)}`
       : `${q.desde ? 'DESDE ' + fecha(q.desde) : 'DESDE EL INICIO'} ${q.hasta ? 'HASTA ' + fecha(q.hasta) : 'HASTA LA FECHA DE CONSULTA'}`;
     linea(`INGRESOS DIARIOS ${periodo}`, 12, true, true);
-    linea(`Fecha de referencia: ${q.fecha === 'deposito' ? 'depósito' : 'recibo'} | Empresa / comprobante: ${q.q || 'Todos'} | Rubro: ${q.rubro || 'Todos'} | Período de planilla: ${q.periodo || 'Todos'} | Pago: ${q.estado || 'todos'}`, 10);
-    linea(`${resultado.total} recibos | Cobrado: Bs ${dinero(resultado.resumen.cobrado)} | Liquidado: Bs ${dinero(resultado.resumen.liquidado)} | Saldo pendiente: Bs ${dinero(resultado.resumen.saldo)}`, 11, true);
+    linea(`Fecha de referencia: ${q.fecha === 'deposito' ? 'depósito' : 'recibo'} | Empresa / comprobante: ${q.q || 'Todos'} | Rubro: ${q.rubro || 'Todos'} | Período de planilla: ${q.periodo || 'Todos'} | Pagos completos`, 10);
+    linea(`${resultado.total} recibos | Cobrado: Bs ${dinero(resultado.resumen.cobrado)} | Liquidado: Bs ${dinero(resultado.resumen.liquidado)}`, 11, true);
     y -= 5;
     for (let i = 0; i < columnas.length; i++) {
       if (i >= 11 && i <= 26) {

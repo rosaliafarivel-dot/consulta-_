@@ -11,7 +11,7 @@ describe('Estado de Ingresos: consulta operativa', () => {
   let http: HttpTestingController;
   const url = '/api/cotizaciones/estado-ingresos';
   const columnas: ColumnaIngreso[] = ['fechaRecibo', 'recibo', 'patronal', 'empresa', 'concepto', 'trabajadores', 'cobrado', 'minSalud'].map((clave, i) => ({ clave, etiqueta: clave, grupo: i < 6 ? 'Comprobantes' : 'Aportes', tipo: i >= 6 ? 'dinero' : 'texto', azul: i < 6, inicial: i < 7 }));
-  const fila: RegistroIngreso = { id: 'r1', declaracionId: 'd1', empresaId: 1, codigo: 'CUT-1', cobrado: '100.01', saldo: '230.02', estado: 'Pago parcial', complementaria: 'COMP-1', banco: 'Banco QA', funcionario: 'Revisor', campos: { fechaRecibo: '2026-11-19', recibo: 'REC-1', patronal: '730-01-0046', empresa: 'Empresa QA', concepto: '2026-09', trabajadores: 2, minSalud: null } };
+  const fila: RegistroIngreso = { id: 'r1', declaracionId: 'd1', empresaId: 1, codigo: 'CUT-1', cobrado: '100.01', saldo: '230.02', estado: 'Pago con saldo pendiente', complementaria: 'COMP-1', banco: 'Banco QA', funcionario: 'Revisor', campos: { fechaRecibo: '2026-11-19', recibo: 'REC-1', patronal: '730-01-0046', empresa: 'Empresa QA', concepto: '2026-09', trabajadores: 2, minSalud: null } };
   const datos = (): ConsultaIngresos => ({ registros: [fila], columnas, pagina: 1, paginas: 2, tamano: 20, total: 31, resumen: { cobrado: '3100.31', liquidado: '10230.93', saldo: '7130.62' }, rubros: ['SALUD'], filtros: { q: 'Empresa QA', tamano: 20, pagina: 1 }, consultadoEn: '2026-11-19T15:00:00Z' });
   beforeEach(async () => {
     await TestBed.configureTestingModule({ declarations: [EstadoIngresosComponent], imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterTestingModule, HttpClientTestingModule] }).compileComponents();

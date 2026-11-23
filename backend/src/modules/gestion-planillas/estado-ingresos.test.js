@@ -8,7 +8,7 @@ const fila = extra => ({ id: 'r1', numero: 'REC-QA', fecha: new Date('2026-11-19
 test('conserva la captura histórica, centavos, pago parcial y día de Bolivia', () => {
   const r = presentar(fila(), 21);
   expect(r.campos).toMatchObject({ numero: 21, empresa: 'Empresa al emitir', fechaRecibo: '2026-11-18', totalGeneral: '330.03', diferencia: '-230.02', subtotalAportes: '330.03', minSalud: null, interes: '0.00' });
-  expect(r).toMatchObject({ cobrado: '100.01', saldo: '230.02', estado: 'Pago parcial' });
+  expect(r).toMatchObject({ cobrado: '100.01', saldo: '230.02', estado: 'Pago con saldo pendiente' });
 });
 test('sin captura no inventa componentes ni equipara datos faltantes a cero', () => {
   const r = presentar(fila({ datos: null }), 1);

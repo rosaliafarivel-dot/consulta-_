@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
@@ -255,6 +255,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cerrarPrevisualizacionPdf();
+    this.consultaDocumentosHistorial?.unsubscribe();
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe();
     this.consultaMora?.unsubscribe();
     clearTimeout(this.temporizadorMora);
@@ -344,6 +345,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   misDeclaraciones: any[] = [];
   cargandoDeclaraciones: boolean = false;
   documentoHistorialSeleccionado: DatosDocumentosPortalPdf | null = null;
+  botonDocumentosHistorial?: HTMLButtonElement;
+  @ViewChild('panelDocumentosHistorial') private panelDocumentosHistorial?: ElementRef<HTMLElement>;
+  private consultaDocumentosHistorial?: Subscription;
 
   readonly SMN_VIGENTE = 3300.0;
   private readonly cotizacionesService = inject(CotizacionesService);
@@ -531,6 +535,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
     this.vistaDashboard = vista;
     this.menuMovilAbierto = false;
+    this.consultaDocumentosHistorial?.unsubscribe();
+    this.botonDocumentosHistorial = undefined;
     this.documentoHistorialSeleccionado = null;
     if (vista === 'asistente') {
       if (this.declaracionFinalizada) {
@@ -1322,32 +1328,51 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     return ['PRESENTADA', 'APROBADA', 'PARCIAL', 'VIGENTE'].includes(estado);
   }
 
-  abrirDocumentosHistorial(dec: any): void {
+  etiquetaEstadoDeclaracion(estado: string): string {
+    switch (estado?.toUpperCase()) {
+      case 'APROBADA': return 'Aprobada';
+      case 'PRESENTADA': return 'Presentada';
+      case 'BORRADOR': return 'Borrador';
+      case 'PENDIENTE': return 'Pendiente';
+      case 'OBSERVADA': return 'Observada';
+      case 'RECHAZADA': return 'Rechazada';
+      case 'VIGENTE': return 'Al día';
+      default: return estado || 'No disponible';
+    }
+  }
+
+  abrirDocumentosHistorial(dec: any, boton: HTMLButtonElement): void {
     if (!this.empresaActiva || !dec) return;
+    this.consultaDocumentosHistorial?.unsubscribe();
+    this.documentoHistorialSeleccionado = null;
+    this.botonDocumentosHistorial = boton;
+    const mostrar = (datos: any) => {
+      if (this.vistaDashboard !== 'historial') return;
+      this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(datos);
+      requestAnimationFrame(() => {
+        if (this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
+      });
+    };
     if (Array.isArray(dec.detalles) && dec.detalles.length > 0) {
-      this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
+      mostrar(dec);
       return;
     }
     const refCut = String(dec.codigoTramite || dec.id || '');
     if (!refCut || !this.cotizacionesService.buscarPlanillaPorCut) {
-      this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
+      mostrar(dec);
       return;
     }
-    this.cotizacionesService.buscarPlanillaPorCut(refCut).subscribe({
-      next: (planillaCompleta) => {
-        this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial({
-          ...dec,
-          ...planillaCompleta,
-        });
-      },
-      error: () => {
-        this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(dec);
-      }
+    this.consultaDocumentosHistorial = this.cotizacionesService.buscarPlanillaPorCut(refCut).subscribe({
+      next: (planillaCompleta) => mostrar({ ...dec, ...planillaCompleta }),
+      error: () => mostrar(dec)
     });
   }
 
   cerrarDocumentosHistorial(): void {
+    this.consultaDocumentosHistorial?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
+    this.botonDocumentosHistorial?.focus();
+    this.botonDocumentosHistorial = undefined;
   }
 
   private mapTrabajadorPdf(t: TrabajadorGrilla): TrabajadorPdfItem {

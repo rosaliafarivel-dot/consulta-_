@@ -11,7 +11,7 @@ export interface RegistroIngreso {
 }
 export interface FiltrosIngresos {
   q?: string; rubro?: string; desde?: string; hasta?: string; fecha?: string;
-  periodo?: string; estado?: string; pagina?: number; tamano?: number; orden?: string; formato?: string;
+  periodo?: string; pagina?: number; tamano?: number; orden?: string; formato?: string;
 }
 export interface ConsultaIngresos {
   registros: RegistroIngreso[]; columnas: ColumnaIngreso[];

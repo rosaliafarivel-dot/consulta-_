@@ -21,6 +21,16 @@ function dinero(valor) {
   if (!/^\d{1,12}(\.\d{1,2})?$/.test(String(valor))) falla('Importe inválido: máximo dos decimales, sin negativos.');
   return new Prisma.Decimal(valor).toFixed(2);
 }
+const mensajePagoTotal = 'El importe del comprobante debe coincidir con el total liquidado';
+function coincidePagoTotal(monto, total) {
+  const pago = new Prisma.Decimal(monto);
+  return pago.gt(0) && pago.eq(total);
+}
+function validarPagoTotal(valor, total) {
+  const monto = dinero(valor);
+  if (!coincidePagoTotal(monto, total)) falla(mensajePagoTotal + '.', 422);
+  return monto;
+}
 function situacion(declaracion, pago) {
   const presentacionTardia = declaracion.diaPresentacion > declaracion.fechaLimite;
   const pagoTardio = Boolean(pago && pago.fechaPago > declaracion.fechaLimite);
@@ -42,9 +52,10 @@ function requisitos(d) {
 }
 function impedimentos(d) {
   const pendientes = requisitos(d).filter(r => r.aplica && !r.verificado).map(r => `${r.nombre}: ${r.estadoRevision === 'OBSERVADO' ? 'documento observado' : r.estadoRevision === 'FALTANTE' ? 'no presentado' : 'pendiente de verificación'}`);
-  if (d.pagoVerificado && (new Prisma.Decimal(d.pagoVerificado.monto).lte(0) || new Prisma.Decimal(d.pagoVerificado.monto).gt(d.total))) pendientes.push('El pago debe ser positivo y no superar el total declarado');
+  if (d.estado === 'PENDIENTE' && d.pagoVerificado && !coincidePagoTotal(d.pagoVerificado.monto, d.total)) pendientes.push(mensajePagoTotal);
+  if (d.estado === 'PENDIENTE' && !d.pagoVerificado && !pendientes.some(p => p.startsWith(NOMBRES[3] + ':'))) pendientes.push('Debe acreditar el pago total');
   if (d.datos.inconsistencias?.length) pendientes.push(...d.datos.inconsistencias);
   if (d.estado !== 'PENDIENTE') pendientes.push('La declaración ya tiene una decisión definitiva');
   return pendientes;
 }
-module.exports = { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, dinero, situacion, requisitos, impedimentos };
+module.exports = { TIPOS, falla, diaBolivia, fechaCivil, vencimiento, dinero, validarPagoTotal, situacion, requisitos, impedimentos };

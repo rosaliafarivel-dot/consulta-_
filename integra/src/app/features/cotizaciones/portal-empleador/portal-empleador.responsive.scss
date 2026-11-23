@@ -1,22 +1,22 @@
 @media screen {
   // Adapt the on-screen official form without changing its separate printed copy.
   .cot01-sheet-wrapper {
-    background: #f7f9fc;
+    background: var(--ref-neutral-050);
     padding: 16px;
     border-radius: 10px;
   }
   .cot01-sheet {
     min-width: 800px;
     max-width: 1100px;
-    border: 1px solid #cdd9e8;
+    border: 1px solid var(--ref-neutral-200);
     border-radius: 8px;
     box-shadow: none;
     font-family: inherit;
   }
   .cot01-header-block {
     padding: 20px;
-    border-bottom: 1px solid #cdd9e8;
-    background: #fff;
+    border-bottom: 1px solid var(--ref-neutral-200);
+    background: var(--ref-white);
     gap: 16px;
   }
   .cot01-header-block .cot01-inst-info .cot01-title-inst {
@@ -30,27 +30,27 @@
     font-size: 10px;
   }
   .cot01-header-block .cot01-cut-box {
-    border: 1px solid #cdd9e8;
+    border: 1px solid var(--ref-neutral-200);
   }
   .cot01-header-block .cot01-cut-box .cot01-cut-number .nro-val {
     font-size: 13px;
   }
   .cot01-section {
-    border-bottom: 1px solid #d6e1ef;
+    border-bottom: 1px solid var(--ref-neutral-200);
   }
   .cot01-section .cot01-section-header {
-    background: #edf3fa;
-    color: #365777;
+    background: var(--ref-neutral-050);
+    color: var(--ref-neutral-700);
     font-size: 10px;
     padding: 12px;
-    border-color: #d6e1ef;
+    border-color: var(--ref-neutral-200);
     letter-spacing: .4px;
     flex-wrap: wrap;
     gap: 12px;
   }
   .cot01-table-meta td, .cot01-data-table td, .cot01-data-table th {
     padding: 10px;
-    border-color: #e3e9f1;
+    border-color: var(--ref-neutral-200);
     font-size: 11px;
   }
   .cot01-table-meta td .c-label {
@@ -61,7 +61,7 @@
     font-size: 12px;
   }
   .cot01-anexos-grid .anexo-cell {
-    border-color: #e3e9f1;
+    border-color: var(--ref-neutral-200);
     padding: 12px;
   }
   .cot01-data-table .font-mono {
@@ -77,29 +77,29 @@
     font-size: 19px;
   }
   .bancos-callout {
-    background: #f0f7fd;
-    border-color: #d6e5f7;
+    background: var(--ref-neutral-050);
+    border-color: var(--ref-neutral-200);
   }
   .bancos-callout .bc-title, .bancos-callout .bc-grid .bc-bank {
     font-size: 11px;
   }
   .declaration-action-box {
     padding: 24px;
-    border: 1px solid #d6e5f7;
-    background: #f5f9ff;
+    border: 1px solid var(--ref-neutral-200);
+    background: var(--ref-neutral-050);
     border-radius: 10px;
   }
   .declaration-action-box .terms-note {
     font-size: 12px;
-    color: #526071;
+    color: var(--ref-neutral-600);
     line-height: 1.6;
   }
   .declaration-action-box .btn-primary-hero.wide {
     max-width: 600px;
   }
   .cut-success-box {
-    border: 1px solid #a8d6c3;
-    border-left: 4px solid #08775c;
+    border: 1px solid var(--ref-neutral-300);
+    border-left: 4px solid var(--ref-green-700);
     border-radius: 10px;
     padding: 24px;
   }
@@ -379,7 +379,7 @@
     width: 100%;
     text-align: left;
     padding-top: 10px;
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid var(--ref-neutral-200);
   }
   .mbt-val {
     margin-top: 4px;

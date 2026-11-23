@@ -44,6 +44,7 @@ async function consultar(tx, q, imprimir = false) {
   if (!e) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa seleccionada no existe.');
   const periodo = q.mes ? `${q.gestion}-${String(q.mes).padStart(2, '0')}` : null;
   const where = Prisma.sql`d."empresaId" = ${q.empresaId} AND d.estado = 'APROBADA' AND de.tipo = 'APROBADA'
+    AND r.total > 0 AND r.total = d.total
     AND ${periodo ? Prisma.sql`d.periodo = ${periodo}` : Prisma.sql`d.periodo LIKE ${q.gestion + '-%'}`}`;
   const [resumen] = await tx.$queryRaw(Prisma.sql`SELECT count(*)::int AS recibos,
     count(DISTINCT d.periodo)::int AS periodos, coalesce(sum(r.total), 0) AS cobrado,

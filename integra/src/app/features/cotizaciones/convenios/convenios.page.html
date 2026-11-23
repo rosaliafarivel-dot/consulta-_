@@ -205,7 +205,7 @@
         <ion-button fill="outline" color="medium" (click)="vista = 'listado'">
           Cancelar
         </ion-button>
-        <ion-button color="success" [disabled]="guardando" (click)="guardarConvenio()">
+        <ion-button fill="outline" [disabled]="guardando" (click)="guardarConvenio()">
           <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
           <span *ngIf="!guardando">Suscribir Convenio y Registrar Cuotas</span>
         </ion-button>

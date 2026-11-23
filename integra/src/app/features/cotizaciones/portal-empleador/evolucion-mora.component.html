@@ -4,7 +4,7 @@
   </header>
   <ng-container *ngIf="puntos.length; else sinDatos">
     <svg viewBox="0 0 740 230" role="img" aria-label="Importe total en bolivianos por fecha de pago. Consulte cada punto con el control inferior.">
-      <defs><linearGradient id="areaMora" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0eaaa3" stop-opacity="0.18"/><stop offset="100%" stop-color="#0eaaa3" stop-opacity="0.01"/></linearGradient></defs>
+      <defs><linearGradient id="areaMora" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-opacity="0.18"/><stop offset="100%" stop-opacity="0.01"/></linearGradient></defs>
       <text x="86" y="14" class="unidad">Importe (Bs)</text>
       <g *ngFor="let marca of marcas"><line x1="86" x2="696" [attr.y1]="marca.y" [attr.y2]="marca.y" class="guia"/><text x="76" [attr.y]="marca.y + 4" text-anchor="end">{{ marca.valor | number:'1.2-2' }}</text></g>
       <path *ngFor="let s of segmentos" [attr.d]="s.area" fill="url(#areaMora)"/>

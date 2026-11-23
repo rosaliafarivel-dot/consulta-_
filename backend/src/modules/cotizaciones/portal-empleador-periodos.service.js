@@ -334,7 +334,7 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
     let motivoBloqueo = null;
 
     if (item.estadoPeriodo === 'SALDO_PENDIENTE') {
-      motivoBloqueo = 'Declaración aprobada con pago parcial. Complete el saldo con la boleta complementaria en ventanilla.';
+      motivoBloqueo = 'Pago con saldo pendiente. Complete el importe con la boleta complementaria en ventanilla.';
     } else if (item.estadoPeriodo === 'APROBADA' || item.estadoPeriodo === 'VIGENTE') {
       habilitado = false;
       motivoBloqueo = 'Período aprobado e inmutable.';

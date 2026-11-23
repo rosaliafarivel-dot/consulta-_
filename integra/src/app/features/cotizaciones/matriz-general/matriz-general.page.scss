@@ -1,11 +1,13 @@
+@use '../material-cotizaciones' as material;
+
 :host {
   display: block;
   height: 100%;
-  color: #243746;
+  color: var(--ref-neutral-800);
 }
 
 ion-content {
-  --background: #f5f7fa;
+  --background: var(--ref-neutral-050);
 }
 
 .matriz-general {
@@ -23,7 +25,7 @@ ion-content {
     font-size: 11px;
     font-weight: 700;
     letter-spacing: .09em;
-    color: #51738d;
+    color: var(--ref-neutral-600);
   }
 
   h1 {
@@ -37,7 +39,7 @@ ion-content {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
-  background: #e8eef3;
+  background: var(--ref-neutral-100);
   padding: 5px;
   border-radius: 9px;
   margin-bottom: 25px;
@@ -50,7 +52,7 @@ ion-content {
     padding: 13px;
     border: 1px solid transparent;
     border-radius: 7px;
-    color: #4d6475;
+    color: var(--ref-neutral-600);
     font-size: 13px;
     font-weight: 600;
     line-height: 1.4;
@@ -58,26 +60,26 @@ ion-content {
     text-decoration: none;
 
     &:hover {
-      color: #214d6b;
-      background: #f3f7fa;
+      color: var(--ref-blue-900);
+      background: var(--ref-neutral-050);
     }
 
     &:focus-visible {
-      outline: 3px solid #6397c0;
+      outline: 3px solid var(--ref-blue-700);
       outline-offset: 2px;
     }
 
     &.activa {
-      background: white;
-      color: #214d6b;
-      box-shadow: 0 1px 5px #24374618;
+      background: var(--ref-white);
+      color: var(--ref-blue-900);
+      box-shadow: 0 1px 5px color-mix(in srgb, var(--ref-neutral-950) 9.4%, transparent);
     }
   }
 }
 
 .panel {
-  background: white;
-  border: 1px solid #dce4eb;
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-200);
   border-radius: 10px;
   padding: 22px;
   min-width: 0;
@@ -105,4 +107,10 @@ ion-content {
   .panel {
     padding: 16px 12px;
   }
+}
+
+@media screen {
+  ion-content { @include material.lienzo(); }
+  .panel, .pestanas { @include material.vidrio(); }
+  .pestanas a.activa { color: var(--ref-blue-800); background: var(--ref-neutral-050); }
 }

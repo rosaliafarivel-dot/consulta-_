@@ -7,7 +7,7 @@ const { emitir, verificarSello } = require('./recibos');
 const af06 = require('./af06');
 
 const declaracion = () => ({ id: 'd1', empresaId: 1, codigo: 'CUT-2026-001', periodo: '2026-10', total: '690.00',
-  pagoVerificado: { monto: '600.00', banco: 'Banco Unión S.A.', comprobante: 'DEP-123', fechaPago: '2026-11-16', fechaPresencial: '2026-11-17' },
+  pagoVerificado: { monto: '690.00', banco: 'Banco Unión S.A.', comprobante: 'DEP-123', fechaPago: '2026-11-16', fechaPresencial: '2026-11-17' },
   datos: { razonSocial: 'EMPRESA DE PRUEBA', nit: '123456', codigoPatronal: '730-99-9001', dependientes: 2,
     aporte: '660.00', complementarios: '0.00', recargos: '30.00', detalles: [{ totalGanado: '2500' }, { totalGanado: '3300' }],
     portal: { totales: { totalGanadoGlobal: 5800, subtotalPlanillaGeneral: 580, subtotalPlanillaDiferencia: 80 },
@@ -25,13 +25,13 @@ describe('Recibo AF-06 desde la plantilla institucional', () => {
     expect(capturar(otro)).toMatchObject({ general: null, nivelacion: null, intereses: null, desgloseMora: false });
   });
   test.each([['0', 'CERO 00/100 BOLIVIANOS'], ['21.01', 'VEINTIÚN 01/100 BOLIVIANOS'], ['330', 'TRESCIENTOS TREINTA 00/100 BOLIVIANOS'], ['1000000.99', 'UN MILLÓN 99/100 BOLIVIANOS']])('importe literal %s', (v, literal) => expect(enLetras(v)).toBe(literal));
-  test.each(['600.00', '690.00'])('emisión transaccional, PDF personalizado y Excel conciliado: pago %s', async monto => {
+  test.each(['690.00'])('emisión transaccional, PDF personalizado y Excel conciliado: pago %s', async monto => {
     const d = declaracion(); d.pagoVerificado.monto = monto;
     const tx = { reciboGestion: { create: jest.fn(async ({ data }) => data) } };
     const recibo = await emitir(tx, d, { id: 'decision-123456789012345678901234567890', fecha: new Date('2026-11-17T14:00:00Z') }, 'REVISOR DE PRUEBA');
     expect(recibo.total.toFixed(2)).toBe(monto);
     expect(recibo.datos.saldo).toBe(new Prisma.Decimal(690).minus(monto).toFixed(2));
-    expect(Boolean(recibo.complementaria)).toBe(monto === '600.00');
+    expect(recibo.complementaria).toBeNull();
     verificarSello(recibo);
     const pdf = await PDFDocument.load(recibo.contenido);
     expect(pdf.getPageCount()).toBe(1);

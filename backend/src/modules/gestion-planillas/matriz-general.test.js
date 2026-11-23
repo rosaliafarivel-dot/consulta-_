@@ -1,7 +1,7 @@
 const { validar, cte, sumar, presentarDetalle, consultar, referencia } = require('./matriz-general');
 const empresa = () => ({ id: 1, razonSocial: 'Empresa de prueba', nit: 'QA-1', direccion: 'La Paz', telefono: '000', sector: 'SALUD', tipoEmpleador: 'PRIVADO', estado: 'activo', accesoPortal: { numeroPatronal: '730-01-0046' }, matrizAportes: [], planillasSalarios: [], notasAviso: [], notasCargo: [], declaracionesGestion: [] });
 const periodo = (extra = {}) => ({ mes: 9, estado: 'POR_PAGAR', cobrado: '100.01', liquidado: '330.03', saldo: '230.02', deudaMatriz: null, saldoRecibos: '230.02', estadoOficial: null, ...extra });
-const declaracion = () => ({ id: 'd1', periodo: '2026-09', estado: 'APROBADA', total: '330.03', codigo: 'CUT-1', datos: {}, decision: { tipo: 'APROBADA', recibo: { id: 'r1', numero: 'REC-1', fecha: new Date('2026-11-20T13:00:00Z'), total: '100.01', datos: { af06: { salario: '3300.30', trabajadores: 2, aporte: '330.03', actualizacion: '0.00' } } } } });
+const declaracion = () => ({ id: 'd1', periodo: '2026-09', estado: 'APROBADA', total: '330.03', codigo: 'CUT-1', datos: {}, decision: { tipo: 'APROBADA', recibo: { id: 'r1', numero: 'REC-1', fecha: new Date('2026-11-20T13:00:00Z'), total: '330.03', datos: { af06: { salario: '3300.30', trabajadores: 2, aporte: '330.03', actualizacion: '0.00' } } } } });
 test('valida gestión, mes, estados y paginación; rechaza coerciones y filtros desconocidos', () => {
   for (const q of [{}, { gestion: 2300 }, { gestion: 2026, mes: 0 }, { gestion: 2026, tamano: 200 }, { gestion: 2026, estado: 'pagada' }, { gestion: 2026, sql: 'x' }, { gestion: 2026, q: ['x'] }]) expect(() => validar(q)).toThrow();
   expect(validar({ gestion: '2026', tamano: '30' })).toMatchObject({ gestion: 2026, pagina: 1, tamano: 30 });
@@ -15,12 +15,12 @@ test('mantiene centavos y no transforma campos incompletos en total cero', () =>
   expect(sumar([{ n: '0.10' }, { n: '0.20' }], 'n')).toBe('0.30');
   expect(sumar([{ n: '0.00' }, { n: null }], 'n')).toBeNull(); expect(sumar([], 'n')).toBeNull();
 });
-test('conserva los 179 encabezados, pagos parciales y cero confirmado; no inventa deducciones', () => {
-  const e = empresa(); e.declaracionesGestion = [declaracion()];
+test('conserva los 179 encabezados, solo pagos completos y cero confirmado; no inventa deducciones', () => {
+  const e = empresa(), incompleta = declaracion(); incompleta.decision.recibo.total = '100.01'; e.declaracionesGestion = [declaracion(), incompleta];
   const d = presentarDetalle(e, [periodo()], { gestion: 2026 });
   expect(d.camposReferencia).toHaveLength(179);
   expect(d.meses[0].campos).toMatchObject({ salario: '3300.30', trabajadores: 2, actualizacion: '0.00', bajasMedicas: null, minSalud: null });
-  expect(d.meses[0].recibos[0]).toMatchObject({ cobrado: '100.01', saldo: '230.02' });
+  expect(d.meses[0].recibos).toHaveLength(1); expect(d.meses[0].recibos[0]).toMatchObject({ cobrado: '330.03', saldo: '0.00' });
   expect(d.devengados.aporte).toBeNull(); expect(d.retroactivo.aporte).toBeNull(); expect(d.ficha.patronal).toBe('730-01-0046');
   expect(d.camposReferencia.find(c => c.letra === 'FT').valor).toBe('230.02');
   expect(referencia.hojas).toHaveLength(13);

@@ -17,7 +17,7 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly destruir = new Subject<void>();
   private consulta?: Subscription;
-  readonly form = this.fb.nonNullable.group({ q: '', rubro: '', desde: '', hasta: '', fecha: 'recibo', periodo: '', estado: 'todos', tamano: 20, orden: 'desc' });
+  readonly form = this.fb.nonNullable.group({ q: '', rubro: '', desde: '', hasta: '', fecha: 'recibo', periodo: '', tamano: 20, orden: 'desc' });
   resultado: ConsultaIngresos | null = null;
   cargando = false; imprimiendo = false; error = ''; mensaje = '';
   formatoImpresion = 'detalle';
@@ -51,7 +51,7 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   get todasColumnas(): boolean { return !!this.resultado?.columnas.length && this.columnas.length === this.resultado.columnas.length; }
   get filtrosAdicionalesActivos(): number {
     const f = this.form.getRawValue();
-    return [!!f.rubro, f.fecha !== 'recibo', f.estado !== 'todos', f.orden !== 'desc'].filter(Boolean).length;
+    return [!!f.rubro, f.fecha !== 'recibo', f.orden !== 'desc'].filter(Boolean).length;
   }
   tituloColumna(c: ColumnaIngreso): string {
     return ({ fechaRecibo: 'Fecha recibo', recibo: 'Recibo de caja', trabajadores: 'Trabajadores' } as Record<string, string>)[c.clave] || c.etiqueta;

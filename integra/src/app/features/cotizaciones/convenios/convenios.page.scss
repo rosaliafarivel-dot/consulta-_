@@ -1,5 +1,7 @@
+@use '../material-cotizaciones' as material;
+
 .page-container {
-  --background: var(--ion-background-color, #f4f6f9);
+  --background: var(--ion-background-color, var(--ref-neutral-050));
 }
 
 .page-header {
@@ -14,12 +16,12 @@
     font-size: 24px;
     font-weight: 700;
     margin: 0 0 4px 0;
-    color: var(--ion-color-dark, #1e293b);
+    color: var(--ion-color-dark, var(--ref-neutral-800));
   }
 
   .page-subtitulo {
     font-size: 14px;
-    color: var(--ion-color-medium, #64748b);
+    color: var(--ion-color-medium, var(--ref-neutral-600));
     margin: 0;
   }
 }
@@ -30,26 +32,26 @@
   gap: 16px;
   padding: 16px 20px;
   border-radius: 12px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-left: 5px solid #2563eb;
+  background: var(--ref-blue-050);
+  border: 1px solid var(--ref-blue-200);
+  border-left: 5px solid var(--ref-blue-800);
   margin-bottom: 24px;
 
   .normativa-icon ion-icon {
     font-size: 32px;
-    color: #2563eb;
+    color: var(--ref-blue-800);
   }
 
   .normativa-text {
     .normativa-title {
       font-size: 14px;
       font-weight: 700;
-      color: #1e3a8a;
+      color: var(--ref-blue-900);
       margin-bottom: 4px;
     }
     p {
       font-size: 13px;
-      color: #1e40af;
+      color: var(--ref-blue-800);
       line-height: 1.5;
       margin: 0;
     }
@@ -57,8 +59,8 @@
 }
 
 .content-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-200);
   border-radius: 14px;
   padding: 24px;
   margin-bottom: 24px;
@@ -66,10 +68,10 @@
   .card-header-row {
     margin-bottom: 20px;
     padding-bottom: 12px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--ref-neutral-050);
 
-    .card-titulo { font-size: 18px; font-weight: 600; color: #1e293b; margin: 0 0 4px 0; }
-    .card-subtitulo { font-size: 13px; color: #64748b; margin: 0; }
+    .card-titulo { font-size: 18px; font-weight: 600; color: var(--ref-neutral-800); margin: 0 0 4px 0; }
+    .card-subtitulo { font-size: 13px; color: var(--ref-neutral-600); margin: 0; }
   }
 }
 
@@ -84,24 +86,24 @@
   text-align: left;
 
   th {
-    background: #f8fafc;
+    background: var(--ref-neutral-050);
     padding: 12px 14px;
     font-weight: 600;
-    color: #475569;
-    border-bottom: 1px solid #e2e8f0;
+    color: var(--ref-neutral-600);
+    border-bottom: 1px solid var(--ref-neutral-200);
     white-space: nowrap;
   }
 
   td {
     padding: 12px 14px;
-    border-bottom: 1px solid #f1f5f9;
-    color: #334155;
+    border-bottom: 1px solid var(--ref-neutral-050);
+    color: var(--ref-neutral-700);
     vertical-align: middle;
   }
 
   .monto-cell {
     font-weight: 600;
-    color: #0288d1;
+    color: var(--ref-blue-800);
   }
 }
 
@@ -113,7 +115,7 @@
   font-weight: 600;
   text-transform: uppercase;
 
-  &.vigente { background: #dcfce7; color: #15803d; }
+  &.vigente { background: var(--ref-green-050); color: var(--ref-green-700); }
 }
 
 .badge-al-dia {
@@ -122,7 +124,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #16a34a;
+  color: var(--ref-green-700);
 
   ion-icon { font-size: 16px; }
 }
@@ -141,17 +143,17 @@
   flex-direction: column;
   gap: 6px;
 
-  .input-label { font-size: 13px; font-weight: 600; color: #475569; }
+  .input-label { font-size: 13px; font-weight: 600; color: var(--ref-neutral-600); }
 
   .custom-input,
   .custom-select {
     padding: 10px 14px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--ref-neutral-300);
     border-radius: 8px;
     font-size: 14px;
-    background: #ffffff;
+    background: var(--ref-white);
 
-    &.highlight { font-weight: 700; color: #0288d1; }
+    &.highlight { font-weight: 700; color: var(--ref-blue-800); }
   }
 }
 
@@ -161,21 +163,21 @@
   gap: 16px;
   padding: 16px 20px;
   border-radius: 12px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  background: var(--ref-blue-050);
+  border: 1px solid var(--ref-blue-200);
   margin-bottom: 24px;
 
   .rf-item {
     display: flex;
     flex-direction: column;
 
-    .lbl { font-size: 11px; text-transform: uppercase; color: #0369a1; font-weight: 600; }
+    .lbl { font-size: 11px; text-transform: uppercase; color: var(--ref-blue-800); font-weight: 600; }
     .val {
       font-size: 18px;
       font-weight: 700;
-      color: #0f172a;
+      color: var(--ref-neutral-950);
 
-      &.highlight { color: #0288d1; font-size: 22px; }
+      &.highlight { color: var(--ref-blue-800); font-size: 22px; }
     }
   }
 }
@@ -183,7 +185,7 @@
 .subseccion-titulo {
   font-size: 16px;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--ref-neutral-800);
   margin: 20px 0 12px 0;
 }
 
@@ -192,4 +194,9 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
+}
+
+@media screen {
+  .page-container { @include material.lienzo(); }
+  .content-card { @include material.vidrio(); }
 }

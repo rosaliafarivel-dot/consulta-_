@@ -27,7 +27,7 @@ function validar(query) {
 }
 
 function condiciones(q) {
-  const condiciones = [Prisma.sql`de.tipo = 'APROBADA'`, Prisma.sql`d.estado = 'APROBADA'`];
+  const condiciones = [Prisma.sql`de.tipo = 'APROBADA'`, Prisma.sql`d.estado = 'APROBADA'`, Prisma.sql`r.total > 0 AND r.total = d.total`];
   if (q.q) {
     // Los comodines escritos por el operador son texto, no amplían la búsqueda.
     const texto = '%' + q.q.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\\%_]/g, '\\$&') + '%';
@@ -40,8 +40,7 @@ function condiciones(q) {
   }
   if (q.rubro) condiciones.push(Prisma.sql`e.mpr_sector = ${q.rubro}`);
   if (q.periodo) condiciones.push(Prisma.sql`d.periodo = ${q.periodo}`);
-  if (q.estado === 'parcial') condiciones.push(Prisma.sql`r.total < d.total`);
-  if (q.estado === 'total') condiciones.push(Prisma.sql`r.total = d.total`);
+  if (q.estado === 'parcial') condiciones.push(Prisma.sql`FALSE`);
   for (const [dia, inicio] of [[q.desde, true], [q.hasta, false]]) {
     if (!dia) continue;
     if (q.fecha === 'deposito') condiciones.push(inicio
@@ -73,7 +72,7 @@ function presentar(r, numero) {
   return {
     id: r.id, declaracionId: r.declaracionId, empresaId: r.empresaId,
     codigo: datos.codigo || r.codigo || null, cobrado, saldo,
-    estado: saldo === null ? 'Sin dato' : new Prisma.Decimal(saldo).isZero() ? 'Pago total' : new Prisma.Decimal(saldo).gt(0) ? 'Pago parcial' : 'Revisar diferencia',
+    estado: saldo === null ? 'Sin dato' : new Prisma.Decimal(saldo).isZero() ? 'Pago total' : new Prisma.Decimal(saldo).gt(0) ? 'Pago con saldo pendiente' : 'Revisar diferencia',
     complementaria: datos.numeroComplementaria || null, banco: pago.banco || null,
     funcionario: datos.funcionario || null,
     campos: {
