@@ -1,0 +1,4 @@
+interface:
+  display_name: "INTEGRA y Portal del Empleador"
+  short_description: "Planifica, implementa y valida módulos de gestión"
+  default_prompt: "Usa $integra-portal para revisar el flujo, implementar el cambio y verificarlo con QA funcional."
