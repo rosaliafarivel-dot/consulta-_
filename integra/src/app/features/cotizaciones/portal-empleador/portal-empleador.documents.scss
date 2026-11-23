@@ -382,7 +382,26 @@
     background: #f8fafc;
     border-left: 3px solid #0b2e59;
     padding: 8px 12px;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
+  }
+
+  .juramento-fecha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: #475569;
+    padding: 2px 4px;
+
+    .fecha-lbl {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .fecha-val {
+      color: #0f172a;
+      font-weight: 700;
+    }
   }
 
   .declaracion-signatures-grid {

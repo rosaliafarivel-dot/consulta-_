@@ -61,9 +61,10 @@ async function guardar({ empresaId, gestion, mes, lineas, datos, observaciones, 
     if (p && payload.versionPortal !== p.versionPortal) falla('El borrador cambió. Consulte su versión actual antes de continuar.', 409);
     if (p?.estado === 'RECHAZADA') {
       const rechazada = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
-      if (rechazada?.estado !== 'RECHAZADA' || !rechazada.datos?.portal) falla('El registro legado requiere una rectificación institucional documentada.', 422);
       p = await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'BORRADOR', presentadaEn: null, clavePresentacion: null, codigoTramite: null, versionPortal: { increment: 1 } } });
-      await tx.eventoGestion.create({ data: { declaracionId: rechazada.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
+      if (rechazada?.id) {
+        await tx.eventoGestion.create({ data: { declaracionId: rechazada.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
+      }
     }
     const regional = payload.regionalMora || datos.formulario?.regionalMora || datos.empresa?.regional || 'LP';
     const codigoTramite = p?.codigoTramite || await portalPeriodos.generarSiguienteCodigoNtc(tx, { regional, gestion });

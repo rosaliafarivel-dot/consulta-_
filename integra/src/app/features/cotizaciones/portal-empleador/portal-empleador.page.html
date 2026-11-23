@@ -849,16 +849,18 @@
           <div class="ufv-preview-top">
             <div class="ufv-today">
               <span class="ufv-eyebrow"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> UFV HOY</span>
-              <strong>{{ previsualizacionMora?.ufvHoy ? ('Bs ' + (previsualizacionMora!.ufvHoy!.valor | number:'1.5-5')) : 'Por verificar' }}</strong>
-              <span *ngIf="previsualizacionMora">{{ previsualizacionMora.fechaHoy | date:'dd/MM/yyyy':'UTC' }}</span>
-              <a href="https://www.bcb.gob.bo/librerias/indicadores/ufv/ultimo.php" target="_blank" rel="noopener noreferrer">Fuente: Banco Central de Bolivia</a>
+              <strong class="ufv-today-value">{{ previsualizacionMora?.ufvHoy ? ('Bs ' + (previsualizacionMora!.ufvHoy!.valor | number:'1.5-5')) : 'Por verificar' }}</strong>
+              <div class="ufv-today-meta">
+                <span class="ufv-date-pill" *ngIf="previsualizacionMora">{{ previsualizacionMora.fechaHoy | date:'dd/MM/yyyy':'UTC' }}</span>
+                <a href="https://www.bcb.gob.bo/librerias/indicadores/ufv/ultimo.php" target="_blank" rel="noopener noreferrer">Fuente: Banco Central de Bolivia</a>
+              </div>
             </div>
             <label class="ufv-payment-date">Fecha de pago prevista
               <input aria-label="Fecha de pago prevista" type="date" [(ngModel)]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange()" />
               <span>Actualización automática con UFV oficial</span>
             </label>
           </div>
-          <app-evolucion-mora [puntos]="previsualizacionMora?.puntos || []"></app-evolucion-mora>
+          <app-evolucion-mora *ngIf="esPeriodoEnMora" [puntos]="previsualizacionMora?.puntos || []"></app-evolucion-mora>
           <p class="ufv-message" role="status" *ngIf="cargandoUfv"><ion-spinner name="crescent"></ion-spinner> Consultando valores oficiales y actualizando la liquidación…</p>
           <div class="ufv-message ufv-warning" role="alert" *ngIf="errorUfv">
             <strong>{{ previsualizacionMora?.faltantes?.length ? 'UFV todavía no disponible' : 'Liquidación pendiente de verificación' }}</strong>
@@ -1271,7 +1273,7 @@
                 <div class="cot01-form-tag">FORM. COT. 01</div>
                 <div class="cot01-cut-number">
                   <span class="nro-lbl">N.º</span>
-                  <span class="nro-val">{{ codigoTramiteCut || ('CUT-' + gestion + '-' + (mes < 10 ? '0' + mes : mes) + '-PROV') }}</span>
+                  <span class="nro-val">{{ codigoTramiteVisible }}</span>
                 </div>
                 <div class="cot01-barcode">|||||| |||| |||||||| |||||||| ||||</div>
                 <div class="cot01-cut-hint">Presentar en Entidades Bancarias o Ventanilla CSC</div>
@@ -1283,9 +1285,13 @@
               <div class="cot01-section-header">(A) NOMBRE O RAZÓN SOCIAL DE LA EMPRESA O INSTITUCIÓN</div>
               <table class="cot01-table-meta">
                 <tr>
-                  <td colspan="4" class="cell-label-val">
+                  <td colspan="3" class="cell-label-val">
                     <span class="c-label">NOMBRE O RAZÓN SOCIAL:</span>
                     <strong class="c-value highlight">{{ empresaActiva.razonSocial }}</strong>
+                  </td>
+                  <td class="cell-label-val">
+                    <span class="c-label">TIPO DE EMPRESA:</span>
+                    <strong class="c-value highlight">{{ tipoEmpresaTexto }}</strong>
                   </td>
                   <td colspan="2" class="cell-label-val text-right">
                     <span class="c-label">N.º PATRONAL CSC:</span>
@@ -1349,10 +1355,10 @@
               </div>
               <div class="cot01-anexos-grid">
                 <div class="anexo-cell">
-                  <span class="anexo-lbl">FORMULARIOS RECTIFICADOS:</span>
+                  <span class="anexo-lbl">FORMULARIOS RECTIFICADOS (OPCIONAL):</span>
                   <div class="anexo-inputs">
                     <span>COD. 01 FORM. COT. 02 N.º:</span>
-                    <input aria-label="Número formulario COT 02" type="text" [(ngModel)]="formCot02Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="__________" />
+                    <input aria-label="Número formulario COT 02" type="text" [(ngModel)]="formCot02Nro" [disabled]="tipoTramiteCot01 !== 'RECTIFICATORIA'" class="anexo-field" placeholder="Opcional" />
                   </div>
                 </div>
                 <div class="anexo-cell">
@@ -1467,33 +1473,33 @@
                   <tr>
                     <td style="width: 40px" class="text-center">8</td>
                     <td colspan="4">ACTUALIZACIÓN</td>
-                    <td style="width: 60px" class="text-center code-badge">14</td>
+                    <td style="width: 60px" class="text-center code-badge">09</td>
                     <td style="width: 160px" class="text-right font-mono">{{ seccionD.actualizacionUfv.importe | number:'1.2-2' }}</td>
                   </tr>
                   <tr>
                     <td class="text-center">9</td>
                     <td colspan="4">INTERESES</td>
-                    <td class="text-center code-badge">15</td>
+                    <td class="text-center code-badge">10</td>
                     <td class="text-right font-mono">{{ seccionD.intereses.importe | number:'1.2-2' }}</td>
                   </tr>
                   <tr>
                     <td class="text-center">10</td>
                     <td colspan="4">MULTA DEL 10% SOBRE INTERESES</td>
-                    <td class="text-center code-badge">16</td>
+                    <td class="text-center code-badge">11</td>
                     <td class="text-right font-mono">{{ seccionD.multaInteres10.importe | number:'1.2-2' }}</td>
                   </tr>
                   <tr>
                     <td class="text-center">11</td>
                     <td colspan="4">MULTA POR LA PRESENTACIÓN DE PLANILLAS SALARIALES FUERA DE PLAZO</td>
-                    <td class="text-center code-badge">17</td>
+                    <td class="text-center code-badge">12</td>
                     <td class="text-right font-mono">{{ seccionD.multaPresentacionTardia.importe | number:'1.2-2' }}</td>
                   </tr>
                   <tr class="row-subtotal">
                     <td class="text-center">12</td>
                     <td colspan="4">
-                      <strong>TOTAL RECARGOS GENERADOS (E14+E15+E16+E17)</strong>
+                      <strong>TOTAL RECARGOS GENERADOS (D9+D10+D11+D12)</strong>
                     </td>
-                    <td class="text-center code-badge">18</td>
+                    <td class="text-center code-badge">13</td>
                     <td class="text-right font-mono subtotal-val">{{ seccionD.totalRecargos.importe | number:'1.2-2' }}</td>
                   </tr>
                 </tbody>
@@ -1511,7 +1517,7 @@
                       <span class="words-lbl">SON:</span>
                       <strong class="words-val">{{ importeTotalEnLetras }}</strong>
                     </td>
-                    <td style="width: 60px" class="text-center code-badge highlight">19</td>
+                    <td style="width: 60px" class="text-center code-badge highlight">14</td>
                     <td style="width: 160px" class="text-right total-final-box">
                       <span class="total-currency">Bs</span>
                       <strong class="total-final-val">{{ importeTotalACancelar | number:'1.2-2' }}</strong>
@@ -1528,30 +1534,9 @@
                 "JURO LA EXACTITUD DE LOS DATOS CONSIGNADOS EN LA PRESENTE DECLARACIÓN JURADA.
                 Inciso i) Artículo N.º 59 del Decreto Ley N.º 13214."
               </div>
-
-              <div class="declaracion-signatures-grid" style="grid-template-columns: 1fr; max-width: 540px; margin: 0 auto;">
-                <!-- FIRMA REPRESENTANTE -->
-                <div class="sig-card emp-sig">
-                  <div class="sig-space">
-                    <div class="sig-line"></div>
-                    <span class="sig-role">Firma del Empleador o Representante Legal</span>
-                    <strong class="sig-empresa">{{ empresaActiva?.razonSocial }}</strong>
-                  </div>
-                  <div class="sig-meta">
-                    <div class="meta-field">
-                      <label>NOMBRE COMPLETO:</label>
-                      <input aria-label="Nombre del representante legal" type="text" [(ngModel)]="nombreRepresentanteLegal" class="sig-input" placeholder="Nombre completo" />
-                    </div>
-                    <div class="meta-field">
-                      <label>C.I.:</label>
-                      <input aria-label="Cédula del representante legal" type="text" [(ngModel)]="ciRepresentanteLegal" class="sig-input" placeholder="N° C.I. y extensión" />
-                    </div>
-                    <div class="meta-field">
-                      <label>FECHA:</label>
-                      <span class="sig-date">{{ fechaDeclaracionTexto }}</span>
-                    </div>
-                  </div>
-                </div>
+              <div class="juramento-fecha">
+                <span class="fecha-lbl">FECHA:</span>
+                <strong class="fecha-val">{{ fechaDeclaracionTexto }}</strong>
               </div>
             </div>
 
@@ -1642,14 +1627,24 @@
                   <small>{{ doc.descripcion }}</small>
                 </div>
               </div>
-              <button
-                type="button"
-                class="btn-primary-hero btn-download-pdf"
-                [disabled]="generandoPdf"
-                (click)="descargarDocumentoPdf(doc.tipo)">
-                <ion-icon name="download-outline"></ion-icon>
-                <span>Descargar PDF</span>
-              </button>
+              <div class="pdf-item-actions">
+                <button
+                  type="button"
+                  class="btn-secondary btn-preview-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="previsualizarDocumentoPdf(doc.tipo)">
+                  <ion-icon name="eye-outline"></ion-icon>
+                  <span>Previsualizar PDF</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary-hero btn-download-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="descargarDocumentoPdf(doc.tipo)">
+                  <ion-icon name="download-outline"></ion-icon>
+                  <span>Descargar PDF</span>
+                </button>
+              </div>
             </li>
           </ol>
 
@@ -1708,14 +1703,24 @@
                   <small>{{ doc.descripcion }}</small>
                 </div>
               </div>
-              <button
-                type="button"
-                class="btn-primary-hero btn-download-pdf"
-                [disabled]="generandoPdf"
-                (click)="descargarDocumentoPdf(doc.tipo, true)">
-                <ion-icon name="download-outline"></ion-icon>
-                <span>Descargar PDF</span>
-              </button>
+              <div class="pdf-item-actions">
+                <button
+                  type="button"
+                  class="btn-secondary btn-preview-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="previsualizarDocumentoPdf(doc.tipo, true)">
+                  <ion-icon name="eye-outline"></ion-icon>
+                  <span>Previsualizar PDF</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary-hero btn-download-pdf"
+                  [disabled]="generandoPdf"
+                  (click)="descargarDocumentoPdf(doc.tipo, true)">
+                  <ion-icon name="download-outline"></ion-icon>
+                  <span>Descargar PDF</span>
+                </button>
+              </div>
             </li>
           </ol>
         </div>
@@ -1819,7 +1824,7 @@
           <div class="pch-form-title">FORM. COT. 01</div>
           <div class="pch-nro-row">
             <span class="pch-nro-label">N.º</span>
-            <span class="pch-nro-val">{{ codigoTramiteCut || ('CUT-' + gestion + '-' + (mes < 10 ? '0' + mes : mes) + '-PROV') }}</span>
+            <span class="pch-nro-val">{{ codigoTramiteVisible }}</span>
           </div>
           <div class="pch-barcode">|||||| ||||| |||||||| |||||||| ||||||</div>
         </div>
@@ -1830,9 +1835,13 @@
         <div class="p-sec-header">(A) NOMBRE O RAZÓN SOCIAL DE LA EMPRESA O INSTITUCIÓN</div>
         <table class="p-table-meta">
           <tr>
-            <td colspan="4" class="p-meta-cell">
+            <td colspan="3" class="p-meta-cell">
               <span class="pm-lbl">NOMBRE O RAZÓN SOCIAL:</span>
               <strong class="pm-val">{{ empresaActiva.razonSocial }}</strong>
+            </td>
+            <td class="p-meta-cell">
+              <span class="pm-lbl">TIPO DE EMPRESA:</span>
+              <strong class="pm-val">{{ tipoEmpresaTexto }}</strong>
             </td>
             <td colspan="2" class="p-meta-cell text-right">
               <span class="pm-lbl">N.º PATRONAL CSC:</span>
@@ -1986,31 +1995,31 @@
             <tr>
               <td style="width: 35px" class="text-center">8</td>
               <td colspan="4">ACTUALIZACIÓN</td>
-              <td style="width: 50px" class="text-center">14</td>
+              <td style="width: 50px" class="text-center">09</td>
               <td style="width: 140px" class="text-right">{{ seccionD.actualizacionUfv.importe | number:'1.2-2' }}</td>
             </tr>
             <tr>
               <td class="text-center">9</td>
               <td colspan="4">INTERESES</td>
-              <td class="text-center">15</td>
+              <td class="text-center">10</td>
               <td class="text-right">{{ seccionD.intereses.importe | number:'1.2-2' }}</td>
             </tr>
             <tr>
               <td class="text-center">10</td>
               <td colspan="4">MULTA DEL 10% SOBRE INTERESES</td>
-              <td class="text-center">16</td>
+              <td class="text-center">11</td>
               <td class="text-right">{{ seccionD.multaInteres10.importe | number:'1.2-2' }}</td>
             </tr>
             <tr>
               <td class="text-center">11</td>
               <td colspan="4">MULTA POR LA PRESENTACIÓN DE PLANILLAS SALARIALES FUERA DE PLAZO</td>
-              <td class="text-center">17</td>
+              <td class="text-center">12</td>
               <td class="text-right">{{ seccionD.multaPresentacionTardia.importe | number:'1.2-2' }}</td>
             </tr>
             <tr class="p-row-total">
               <td class="text-center">12</td>
-              <td colspan="4"><strong>TOTAL RECARGOS GENERADOS (E14+E15+E16+E17)</strong></td>
-              <td class="text-center">18</td>
+              <td colspan="4"><strong>TOTAL RECARGOS GENERADOS (D9+D10+D11+D12)</strong></td>
+              <td class="text-center">13</td>
               <td class="text-right font-bold">{{ seccionD.totalRecargos.importe | number:'1.2-2' }}</td>
             </tr>
           </tbody>
@@ -2028,7 +2037,7 @@
                 <span class="p-son-label">SON:</span>
                 <strong class="p-son-words">{{ importeTotalEnLetras }}</strong>
               </td>
-              <td style="width: 50px" class="text-center font-bold">19</td>
+              <td style="width: 50px" class="text-center font-bold">14</td>
               <td style="width: 140px" class="text-right p-grand-total-val">
                 Bs {{ importeTotalACancelar | number:'1.2-2' }}
               </td>
@@ -2070,12 +2079,12 @@
       </div>
     </div>
 
-    <!-- PÁGINA 2: ANEXO DE NÓMINA (FORMATO MINISTERIO DE TRABAJO) Y SUBTABLA SMN -->
+    <!-- PÁGINA 2: ANEXO DE NÓMINA (FORMATO MINISTERIO DE TRABAJO — 26 COLUMNAS) Y SUBTABLA SMN -->
     <div class="print-page page-break">
       <div class="print-header compact">
         <div>
-          <h4>CAJA DE SALUD DE CAMINOS Y R.A. — ANEXO DE NÓMINA SALARIAL</h4>
-          <small>{{ empresaActiva.razonSocial }} | N° Patronal: {{ empresaActiva.numeroPatronal }} | Período: {{ nombreMes(mes) }} / {{ gestion }}</small>
+          <h4>CAJA DE SALUD DE CAMINOS Y R.A. — PLANILLA SALARIAL (FORMATO MINISTERIO DE TRABAJO)</h4>
+          <small>{{ empresaActiva.razonSocial }} | N° Patronal: {{ empresaActiva.numeroPatronal }} | NIT: {{ empresaActiva.nit }} | Período: {{ nombreMes(mes) }} / {{ gestion }}</small>
         </div>
         <div class="ph-cut-mini">CUT: {{ codigoTramiteCut }}</div>
       </div>
@@ -2084,43 +2093,89 @@
       <table class="print-data-table micro">
         <thead>
           <tr>
-            <th>N°</th>
-            <th>Documento</th>
-            <th>Apellidos y Nombres</th>
-            <th>Cargo</th>
-            <th>Días</th>
-            <th class="text-right">Haber Básico</th>
-            <th class="text-right">Bono Antig.</th>
-            <th class="text-right">Otros Bonos</th>
-            <th class="text-right">TOTAL GANADO</th>
-            <th class="text-right">Gestora 12.71%</th>
-            <th class="text-right">Líquido Pag.</th>
+            <th colspan="10" class="text-center">DATOS DEL TRABAJADOR</th>
+            <th colspan="8" class="text-center">INGRESOS (EN BOLIVIANOS)</th>
+            <th colspan="6" class="text-center">DESCUENTOS DE LEY, LÍQUIDO Y FIRMA</th>
+            <th colspan="2" class="text-center">COTIZACIÓN CSC</th>
+          </tr>
+          <tr>
+            <th>Nº</th>
+            <th>Documento de identidad</th>
+            <th>Apellidos y nombres</th>
+            <th>País de nacionalidad</th>
+            <th>Fecha de nacimiento</th>
+            <th>Sexo (V/M)</th>
+            <th>Ocupación que desempeña</th>
+            <th>Fecha de ingreso</th>
+            <th>Horas pagadas (Día)</th>
+            <th>Días pagados (Mes)</th>
+            <th class="text-right">(1) Haber básico</th>
+            <th class="text-right">(2) Bono de Antigüedad</th>
+            <th class="text-right">(3) Bono de producción</th>
+            <th class="text-right">(4) Subsidio de frontera</th>
+            <th class="text-right">(5) Trabajo extraordinario y nocturno</th>
+            <th class="text-right">(6) Pago dominical y domingo trabajado</th>
+            <th class="text-right">(7) Otros bonos</th>
+            <th class="text-right">(8) TOTAL GANADO</th>
+            <th class="text-right">(9) Aporte a las AFPs</th>
+            <th class="text-right">(10) RC-IVA</th>
+            <th class="text-right">(11) Otros descuentos</th>
+            <th class="text-right">(12) TOTAL DESCUENTOS</th>
+            <th class="text-right">(13) LÍQUIDO PAGABLE</th>
+            <th class="text-center">(14) Firma</th>
+            <th class="text-center">Tipo Personal</th>
+            <th class="text-right">Aporte CSC</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let t of trabajadoresGrilla; let i = index">
-            <td>{{ i + 1 }}</td>
+            <td class="text-center">{{ i + 1 }}</td>
             <td>{{ t.ci }}</td>
             <td>{{ t.apellidosNombres }}</td>
+            <td>{{ t.paisNacionalidad || 'Bolivia' }}</td>
+            <td class="text-center">{{ t.fechaNacimiento || '—' }}</td>
+            <td class="text-center">{{ t.sexo || 'V' }}</td>
             <td>{{ t.cargo }}</td>
-            <td>{{ t.diasPagados }}</td>
+            <td class="text-center">{{ t.fechaIngreso || '—' }}</td>
+            <td class="text-center">{{ t.horasDia }}</td>
+            <td class="text-center">{{ t.diasPagados }}</td>
             <td class="text-right">{{ t.haberBasico | number:'1.2-2' }}</td>
             <td class="text-right">{{ t.bonoAntiguedad | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.bonoProduccion | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.subsidioFrontera | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.trabajoExtraordinario | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.pagoDominical | number:'1.2-2' }}</td>
             <td class="text-right">{{ t.otrosBonos | number:'1.2-2' }}</td>
             <td class="text-right"><strong>{{ t.totalGanado | number:'1.2-2' }}</strong></td>
             <td class="text-right">{{ t.afp | number:'1.2-2' }}</td>
-            <td class="text-right">{{ t.liquidoPagable | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.rcIva | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.otrosDescuentos | number:'1.2-2' }}</td>
+            <td class="text-right">{{ t.totalDescuentos | number:'1.2-2' }}</td>
+            <td class="text-right"><strong>{{ t.liquidoPagable | number:'1.2-2' }}</strong></td>
+            <td></td>
+            <td class="text-center">{{ t.tipoPersonal || 'PERMANENTE' }}</td>
+            <td class="text-right"><strong>{{ t.aporteTotalTrabajador | number:'1.2-2' }}</strong></td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
-            <td colspan="5" class="text-bold">TOTALES:</td>
+            <td colspan="10" class="text-bold">TOTALES GENERALES:</td>
             <td class="text-right text-bold">{{ totalesGrilla.totalHaberBasico | number:'1.2-2' }}</td>
             <td class="text-right text-bold">{{ totalesGrilla.totalBonoAntiguedad | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalBonoProduccion | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalSubsidioFrontera | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalTrabajoExtraordinario | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalPagoDominical | number:'1.2-2' }}</td>
             <td class="text-right text-bold">{{ totalesGrilla.totalOtrosBonos | number:'1.2-2' }}</td>
             <td class="text-right text-bold">Bs {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</td>
             <td class="text-right text-bold">{{ totalesGrilla.totalAfp1271 | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalRcIva | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalOtrosDescuentos | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalesGrilla.totalDescuentosGlobal | number:'1.2-2' }}</td>
             <td class="text-right text-bold">{{ totalesGrilla.totalLiquidoPagable | number:'1.2-2' }}</td>
+            <td></td>
+            <td></td>
+            <td class="text-right text-bold">Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</td>
           </tr>
         </tfoot>
       </table>
@@ -2167,7 +2222,7 @@
       </div>
     </div>
 
-    <!-- PÁGINA 3: HOJA DE LIQUIDACIÓN DE APORTES DEVENGADOS Y MORA IMPRESA (CSCyRA / D.S. 25714) -->
+    <!-- PÁGINA 3: HOJA DE LIQUIDACIÓN DE APORTES DEVENGADOS Y MORA IMPRESA (FORMATO EXCEL 16 COLUMNAS SIN FIRMA) -->
     <div class="print-page print-mora-page">
       <div class="print-cot01-header">
         <div class="pch-left">
@@ -2181,15 +2236,15 @@
           />
           <div class="pch-text">
             <h2>CAJA DE SALUD DE CAMINOS Y R.A.</h2>
-            <h3>DEPARTAMENTO DE CONTROL DE EMPRESAS — {{ regionalMora }}</h3>
-            <small>LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO (D.S. 25714 / LEY 2434)</small>
+            <h3>DEPARTAMENTO NACIONAL DE SEGUROS - COTIZACIONES — {{ regionalMora }}</h3>
+            <small>LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO (D.S. 25714 de 23 de marzo de 2000 y LEY 2434 de 21 de diciembre de 2002) · (Expresado en bolivianos)</small>
           </div>
         </div>
         <div class="pch-right">
           <div class="pch-form-title">D.S. 25714</div>
           <div class="pch-nro-row">
             <span class="pch-nro-label">TRÁMITE:</span>
-            <span class="pch-nro-val">{{ codigoTramiteCut || ('CUT-' + gestion + '-' + (mes < 10 ? '0' + mes : mes) + '-PROV') }}</span>
+            <span class="pch-nro-val">{{ codigoTramiteVisible }}</span>
           </div>
           <div class="pch-nro-row">
             <span class="pch-nro-label">ESTADO:</span>
@@ -2198,120 +2253,186 @@
         </div>
       </div>
 
-      <!-- DATOS DE IDENTIFICACIÓN -->
+      <!-- PARÁMETROS DE CABECERA (FORMATO EXCEL) -->
       <table class="p-table-meta" style="margin-top: 10px; margin-bottom: 10px;">
         <tr>
-          <td class="p-meta-cell" style="width: 50%"><span class="lbl">NOMBRE O RAZÓN SOCIAL:</span> <strong>{{ empresaActiva.razonSocial }}</strong></td>
-          <td class="p-meta-cell" style="width: 25%"><span class="lbl">N.º PATRONAL:</span> <strong>{{ empresaActiva.numeroPatronal }}</strong></td>
-          <td class="p-meta-cell" style="width: 25%"><span class="lbl">NIT:</span> <strong>{{ empresaActiva.nit }}</strong></td>
+          <td class="p-meta-cell" style="width: 35%"><span class="lbl">TASA DE INTERÉS ACTIVA BANCARIA COMERCIAL ANUAL:</span> <strong>{{ tasaInteresAnualMora | number:'1.4-4' }} ({{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}%)</strong></td>
+          <td class="p-meta-cell" style="width: 45%"><span class="lbl">EMPRESA:</span> <strong>{{ empresaActiva.razonSocial }} (NIT: {{ empresaActiva.nit }} · N° Patr: {{ empresaActiva.numeroPatronal }})</strong></td>
+          <td class="p-meta-cell" style="width: 20%"><span class="lbl">REGIONAL:</span> <strong>{{ regionalMora }}</strong></td>
         </tr>
         <tr>
-          <td class="p-meta-cell"><span class="lbl">PERÍODO COTIZADO:</span> <strong>{{ nombreMes(mes) | uppercase }} / {{ gestion }}</strong></td>
-          <td class="p-meta-cell"><span class="lbl">FECHA OBLIGACIÓN FORMAL:</span> <strong>{{ fechaObligacionFormalMora | date:'dd/MM/yyyy' }}</strong></td>
-          <td class="p-meta-cell"><span class="lbl">FECHA EFECTIVA PAGO:</span> <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong></td>
-        </tr>
-        <tr>
-          <td class="p-meta-cell"><span class="lbl">DÍA ANTERIOR AL PAGO:</span> {{ fechaAnteriorPagoMora | date:'dd/MM/yyyy' }}</td>
-          <td class="p-meta-cell"><span class="lbl">DÍAS RETRASO:</span> <strong>{{ diasRetrasoMora }} días</strong></td>
-          <td class="p-meta-cell"><span class="lbl">TASA INTERÉS BANCARIA:</span> {{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% anual</td>
-        </tr>
-        <tr>
-          <td class="p-meta-cell"><span class="lbl">UFV FECHA OBLIGACIÓN:</span> {{ ufvFechaObligacion | number:'1.5-5' }}</td>
-          <td class="p-meta-cell"><span class="lbl">UFV DÍA ANTERIOR PAGO:</span> {{ ufvFechaAnteriorPago | number:'1.5-5' }}</td>
-          <td class="p-meta-cell"><span class="lbl">FACTOR UFV:</span> <strong>{{ liquidacionDisponible ? (factorUfvMora | number:'1.8-8') : 'Pendiente' }}</strong></td>
+          <td class="p-meta-cell"><span class="lbl">FECHA DE PAGO:</span> <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong> · <span class="lbl">FECHA ANT. AL PAGO:</span> <strong>{{ fechaAnteriorPagoMora | date:'dd/MM/yyyy' }}</strong></td>
+          <td class="p-meta-cell"><span class="lbl">UFV FECHA ANTERIOR A LA FECHA DE PAGO:</span> <strong>{{ ufvFechaAnteriorPago | number:'1.5-5' }}</strong></td>
+          <td class="p-meta-cell"><span class="lbl">SALARIO COTIZABLE ÚLTIMA PLLA.:</span> <strong>Bs {{ salarioCotizableUltimaPlanilla | number:'1.2-2' }}</strong></td>
         </tr>
       </table>
 
-      <!-- TABLA DETALLADA DE LIQUIDACIÓN -->
-      <table class="p-table-c" style="margin-top: 8px">
+      <!-- TABLA HORIZONTAL DE 16 COLUMNAS (FORMATO EXCEL OFICIAL) -->
+      <table class="print-data-table micro" style="margin-top: 8px">
         <thead>
           <tr>
-            <th style="width: 45px" class="text-center">CÓD.</th>
-            <th>CONCEPTO LEGAL / RUBRO LIQUIDADO</th>
-            <th class="text-right" style="width: 140px">BASE DE CÁLCULO</th>
-            <th class="text-center" style="width: 130px">FACTOR / TASA</th>
-            <th class="text-right" style="width: 140px">IMPORTE (BS)</th>
+            <th colspan="8" class="text-center">OBLIGACIÓN PATRONAL FORMAL</th>
+            <th colspan="4" class="text-center">MULTA POR PAGO DE APORTE FUERA DE PLAZO</th>
+            <th colspan="3" class="text-center">MULTA POR PRESENTACIÓN DE PLLA. FUERA DE PLAZO - CÁLCULO SOBRE ÚLTIMA PLLA. PRESENTADA (DS 25714, Art 2, Parag. II)</th>
+            <th class="text-center">TOTAL A CANCELAR</th>
+          </tr>
+          <tr>
+            <th class="text-center">GESTIÓN</th>
+            <th class="text-center">MES</th>
+            <th>MES (LITERAL)</th>
+            <th class="text-center">FECHA LÍMITE OBLIGACIÓN FORMAL</th>
+            <th class="text-center">DÍAS DE RETRASO</th>
+            <th class="text-right">UFV DÍA OBLIGACIÓN FORMAL</th>
+            <th class="text-right">SALARIO COTIZABLE</th>
+            <th class="text-right">APORTE 10%</th>
+            <th class="text-right">APORTE ACTUALIZADO</th>
+            <th class="text-right">ACTUALIZACIÓN</th>
+            <th class="text-right">INTERES</th>
+            <th class="text-right">MULTA S/INT.10%</th>
+            <th class="text-right">COTIZACIÓN ÚLTIMA PLLA. PRESENTADA</th>
+            <th class="text-right">ACTUALIZACIÓN ÚLTIMA PLLA. PRESENTADA</th>
+            <th class="text-right">MULTA 1%</th>
+            <th class="text-right">TOTAL A CANCELAR</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td class="text-center text-bold">09</td>
-            <td><strong>APORTE PATRONAL DEL PERÍODO (10% TOTAL COTIZABLE)</strong></td>
-            <td class="text-right">Bs {{ (totalesGrilla.totalGanadoGlobal + totalesGrilla.totalDiferenciaSmn) | number:'1.2-2' }}</td>
-            <td class="text-center">10.00 %</td>
-            <td class="text-right text-bold">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr>
-            <td class="text-center text-muted">—</td>
-            <td>Aporte Patronal Actualizado al Día Anterior al Pago (UFV)</td>
-            <td class="text-right text-muted">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
-            <td class="text-center text-muted">{{ liquidacionDisponible ? (factorUfvMora | number:'1.8-8') : 'Pendiente' }}</td>
-            <td class="text-right text-muted">Bs {{ aporteActualizadoMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr>
-            <td class="text-center text-bold">15</td>
-            <td><strong>ACTUALIZACIÓN POR MANTENIMIENTO DE VALOR UFV (D.S. 25714 / LEY 2434)</strong></td>
-            <td class="text-right">Diferencia UFV</td>
-            <td class="text-center">UFV BCB</td>
-            <td class="text-right text-bold">Bs {{ actualizacionMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr>
-            <td class="text-center text-bold">16</td>
-            <td><strong>INTERESES BANCARIOS COMERCIALES (TASA {{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% / 360 &times; {{ diasRetrasoMora }} DÍAS)</strong></td>
-            <td class="text-right">Bs {{ aporteActualizadoMora | number:'1.2-2' }}</td>
-            <td class="text-center">{{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% anual</td>
-            <td class="text-right text-bold">Bs {{ interesMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr>
-            <td class="text-center text-bold">17</td>
-            <td><strong>MULTA DEL 10% SOBRE INTERÉS POR MORA (D.S. 25714 ART. 2 PARÁG. I)</strong></td>
-            <td class="text-right">Bs {{ interesMora | number:'1.2-2' }}</td>
-            <td class="text-center">10.00 %</td>
-            <td class="text-right text-bold">Bs {{ multa10InteresMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr>
-            <td class="text-center text-bold">18</td>
-            <td><strong>MULTA 1% POR PRESENTACIÓN FUERA DE PLAZO (D.S. 25714 ART. 2 PARÁG. II)</strong></td>
-            <td class="text-right">Bs {{ cotizacionUltimaActualizada | number:'1.2-2' }}</td>
-            <td class="text-center">1.00 %</td>
-            <td class="text-right text-bold">Bs {{ multa1PorcientoPlazoMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr class="row-total">
-            <td class="text-center text-bold">19</td>
-            <td colspan="3" class="text-bold">TOTAL RECARGOS LIQUIDADOS (CÓD. 15 + CÓD. 16 + CÓD. 17 + CÓD. 18):</td>
-            <td class="text-right text-bold">Bs {{ totalRecargosMora | number:'1.2-2' }}</td>
-          </tr>
-          <tr class="row-total" style="background: #eef2ff">
-            <td class="text-center text-bold" style="font-size: 11pt">20</td>
-            <td colspan="3" class="text-bold" style="font-size: 11pt">TOTAL GENERAL DE LIQUIDACIÓN A PAGAR (APORTE BASE + RECARGOS):</td>
-            <td class="text-right text-bold" style="font-size: 11pt">Bs {{ totalLiquidacionMora | number:'1.2-2' }}</td>
+            <td class="text-center text-bold">{{ gestion }}</td>
+            <td class="text-center text-bold">{{ mes }}</td>
+            <td>{{ nombreMes(mes) | uppercase }}</td>
+            <td class="text-center">{{ fechaObligacionFormalMora | date:'dd/MM/yyyy' }}</td>
+            <td class="text-center">{{ diasRetrasoMora }}</td>
+            <td class="text-right">{{ ufvFechaObligacion | number:'1.5-5' }}</td>
+            <td class="text-right text-bold">{{ (totalesGrilla.totalGanadoGlobal + totalesGrilla.totalDiferenciaSmn) | number:'1.2-2' }}</td>
+            <td class="text-right">{{ aporteBaseMora | number:'1.2-2' }}</td>
+            <td class="text-right">{{ aporteActualizadoMora | number:'1.2-2' }}</td>
+            <td class="text-right">{{ actualizacionMora | number:'1.2-2' }}</td>
+            <td class="text-right">{{ interesMora | number:'1.2-2' }}</td>
+            <td class="text-right">{{ multa10InteresMora | number:'1.2-2' }}</td>
+            <td class="text-right">{{ cotizacionUltimaPlanilla | number:'1.2-2' }}</td>
+            <td class="text-right">{{ cotizacionUltimaActualizada | number:'1.2-2' }}</td>
+            <td class="text-right">{{ multa1PorcientoPlazoMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalLiquidacionMora | number:'1.2-2' }}</td>
           </tr>
         </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6" class="text-center text-bold">TOTALES</td>
+            <td class="text-right text-bold">{{ (totalesGrilla.totalGanadoGlobal + totalesGrilla.totalDiferenciaSmn) | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ aporteBaseMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ aporteActualizadoMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ actualizacionMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ interesMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ multa10InteresMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ cotizacionUltimaPlanilla | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ cotizacionUltimaActualizada | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ multa1PorcientoPlazoMora | number:'1.2-2' }}</td>
+            <td class="text-right text-bold">{{ totalLiquidacionMora | number:'1.2-2' }}</td>
+          </tr>
+        </tfoot>
       </table>
 
       <!-- SON EN LETRAS -->
       <div class="p-letras-box" style="margin-top: 10px">
-        <span class="lbl-letras">SON:</span>
+        <span class="lbl-letras">Son:</span>
         <strong class="val-letras">{{ importeTotalEnLetras }}</strong>
       </div>
 
-      <!-- FIRMAS Y SELLOS OFICIALES -->
-      <table class="p-table-f" style="margin-top: 30px">
-        <tr>
-          <td class="p-sig-cell" style="width: 50%">
-            <div class="sig-space" style="height: 60px"></div>
-            <div class="sig-name">{{ nombreRepresentanteLegal }}</div>
-            <div class="sig-cargo">REPRESENTANTE LEGAL / EMPLEADOR</div>
-            <div class="sig-doc">C.I.: {{ ciRepresentanteLegal }}</div>
-          </td>
-          <td class="p-sig-cell" style="width: 50%">
-            <div class="sig-space" style="height: 60px"></div>
-            <div class="sig-name">DEPTO. CONTROL DE EMPRESAS</div>
-            <div class="sig-cargo">CAJA DE SALUD DE CAMINOS Y R.A.</div>
-            <div class="sig-doc">SELLO OFICIAL DE LIQUIDACIÓN</div>
-          </td>
-        </tr>
+      <!-- RESUMEN GENERAL (SIN CAMPOS DE FIRMA) -->
+      <table class="p-table-c" style="margin-top: 12px; max-width: 460px;">
+        <thead>
+          <tr>
+            <th colspan="2">RESUMEN GENERAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>* APORTE 10%</td>
+            <td class="text-right">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr class="row-total">
+            <td class="text-bold">TOTAL COTIZACIONES</td>
+            <td class="text-right text-bold">Bs {{ aporteBaseMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr>
+            <td>* ACTUALIZACIÓN</td>
+            <td class="text-right">Bs {{ actualizacionMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr>
+            <td>* INTERESES</td>
+            <td class="text-right">Bs {{ interesMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr>
+            <td>* MULTA DEL 10% SOBRE INTERESES</td>
+            <td class="text-right">Bs {{ multa10InteresMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr>
+            <td>* MULTA POR LA PRESENTACIÓN DE PLLA. FUERA DE PLAZO (1% S/ ÚLTIMA PLLA. PRESENTADA)</td>
+            <td class="text-right">Bs {{ multa1PorcientoPlazoMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr class="row-total">
+            <td class="text-bold">TOTAL MULTAS</td>
+            <td class="text-right text-bold">Bs {{ totalRecargosMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr class="row-total">
+            <td class="text-bold">TOTAL LIQUIDACIÓN</td>
+            <td class="text-right text-bold">Bs {{ totalLiquidacionMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr>
+            <td>3% GASTOS JUDICIALES</td>
+            <td class="text-right">Bs {{ gastosJudicialesMora | number:'1.2-2' }}</td>
+          </tr>
+          <tr class="row-total">
+            <td class="text-bold">TOTAL A CANCELAR</td>
+            <td class="text-right text-bold">Bs {{ (totalLiquidacionMora + gastosJudicialesMora) | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- MODAL DE PREVISUALIZACIÓN DE DOCUMENTO PDF AL 90% DE PANTALLA -->
+  <div
+    class="pdf-preview-modal-backdrop"
+    *ngIf="visorPdfPortal as v"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="v.titulo">
+    <div class="pdf-preview-modal-window">
+      <header class="pdf-preview-header">
+        <div class="pph-title-group">
+          <ion-icon name="document-text-outline"></ion-icon>
+          <div>
+            <h3>{{ v.titulo }}</h3>
+            <small>{{ v.nombreArchivo }}</small>
+          </div>
+        </div>
+        <div class="pph-actions">
+          <button
+            type="button"
+            class="btn-primary-hero btn-download-pdf"
+            [disabled]="generandoPdf"
+            (click)="descargarDocumentoPdf(v.tipo, v.desdeHistorial)">
+            <ion-icon name="download-outline"></ion-icon>
+            <span>Descargar PDF</span>
+          </button>
+          <button
+            type="button"
+            class="btn-secondary btn-close-preview"
+            (click)="cerrarPrevisualizacionPdf()"
+            aria-label="Cerrar previsualización">
+            <ion-icon name="close-outline"></ion-icon>
+            <span>Cerrar</span>
+          </button>
+        </div>
+      </header>
+      <div class="pdf-preview-body">
+        <iframe
+          class="pdf-preview-iframe"
+          [src]="v.urlSegura"
+          [title]="v.titulo">
+        </iframe>
+      </div>
     </div>
   </div>
 

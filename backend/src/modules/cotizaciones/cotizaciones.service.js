@@ -1561,6 +1561,7 @@ async function listarEmpresasDemoPortal() {
         nit: e.nit,
         numeroPatronal: e.nroResolucionAsuss || `01-${String(e.nit).slice(0, 7)}-01`,
         sector: e.sector,
+        tipoEmpleador: e.tipoEmpleador || e.sector || 'PRIVADO',
       }));
     }
   } catch (_) {}
@@ -1971,6 +1972,17 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
   const acceso = await prisma.accesoPortal.findUnique({ where: { empresaId: id } });
   const actual = await prisma.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId: id, periodoGestion, periodoMes } } });
   if (actual?.portalDatos?.trabajadores) liquidacion = calcularLiquidacionNominaDigital(actual.portalDatos.trabajadores, true);
+  let codigoTramitePreliminar = actual?.codigoTramite || null;
+  if (!codigoTramitePreliminar) {
+    try {
+      codigoTramitePreliminar = await portalPeriodos.obtenerSiguienteCodigoNtcPreliminar(prisma, {
+        regional: 'LP',
+        gestion: periodoGestion,
+      });
+    } catch (_) {
+      codigoTramitePreliminar = `NTC-LP-${String(periodoGestion).slice(-2)}-000001`;
+    }
+  }
 
 
   return {
@@ -1980,11 +1992,13 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
       nit: empresa.nit,
       numeroPatronal: acceso?.numeroPatronal || null,
       sector: empresa.sector || 'PRIVADO',
+      tipoEmpleador: empresa.tipoEmpleador || empresa.sector || 'PRIVADO',
     },
     gestion: periodoGestion,
     mes: periodoMes,
     versionPortal: actual?.versionPortal || 0,
     estado: actual?.estado || null,
+    codigoTramitePreliminar,
     origenDatos,
     descripcionOrigen,
     smnVigente: SMN_VIGENTE_DEFECTO,

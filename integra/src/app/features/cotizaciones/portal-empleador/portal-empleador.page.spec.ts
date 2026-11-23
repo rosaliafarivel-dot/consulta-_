@@ -119,16 +119,24 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     }
   });
 
-  it('incluye producción, frontera, extras y dominicales en los otros ingresos del PDF', () => {
+  it('incluye producción, frontera, extras, dominicales y otros bonos desglosados en las 26 columnas del PDF', () => {
     dashboard();
     page.trabajadoresGrilla = [{ ...trabajador(), haberBasico: 2500, bonoAntiguedad: 100,
       bonoProduccion: 200, subsidioFrontera: 50, trabajoExtraordinario: 150, pagoDominical: 25, otrosBonos: 75,
       rcIva: 10, otrosDescuentos: 20 }];
     page.recalcularEnVivo();
     const datos = (page as any).construirDatosPdfActual();
-    expect(datos.trabajadores[0].otrosBonos).toBe(500);
-    expect(datos.totales.totalOtrosBonos).toBe(500);
-    expect(datos.trabajadores[0].haberBasico + datos.trabajadores[0].bonoAntiguedad + datos.trabajadores[0].otrosBonos).toBe(datos.trabajadores[0].totalGanado);
+    const t = datos.trabajadores[0];
+    expect(t.bonoProduccion).toBe(200);
+    expect(t.subsidioFrontera).toBe(50);
+    expect(t.trabajoExtraordinario).toBe(150);
+    expect(t.pagoDominical).toBe(25);
+    expect(t.otrosBonos).toBe(75);
+    expect(datos.totales.totalBonoProduccion).toBe(200);
+    expect(datos.totales.totalOtrosBonos).toBe(75);
+    expect(
+      t.haberBasico + t.bonoAntiguedad + t.bonoProduccion + t.subsidioFrontera + t.trabajoExtraordinario + t.pagoDominical + t.otrosBonos
+    ).toBe(t.totalGanado);
   });
 
   it('el PDF del historial conserva bonos, descuentos y nivelación de la nómina digital presentada', () => {
@@ -142,7 +150,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       detalles: [{ ciTrabajador: t.ci, haberBasico: t.haberBasico, totalGanado: t.totalGanado }],
       portalDatos: { trabajadores: [t], formulario: { representanteLegal: { nombre: 'REPRESENTANTE QA', ci: 'QA-1' } } } });
     expect(datos.trabajadores[0].bonoAntiguedad).toBe(100);
-    expect(datos.trabajadores[0].otrosBonos).toBe(500);
+    expect(datos.trabajadores[0].bonoProduccion).toBe(200);
+    expect(datos.trabajadores[0].otrosBonos).toBe(75);
     expect(datos.trabajadores[0].liquidoPagable).toBe(t.liquidoPagable);
     expect(datos.totales.totalBonoAntiguedad).toBe(100);
     expect(datos.totales.totalDiferenciaSmn).toBe(200);
@@ -670,5 +679,30 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.diasRetrasoMora).toBe(1);
     expect(page.esPeriodoEnMora).toBeTrue();
   });
+
+  it('oculta Evolución de la cotización y mora cuando está dentro del plazo legal y muestra N.º NTC y TIPO DE EMPRESA en Paso 4', fakeAsync(() => {
+    dashboard();
+    page.empresaActiva!.tipoEmpleador = 'PRIVADO';
+    page.codigoTramitePreliminar = 'NTC-LP-26-000005';
+    page.irAPaso(3);
+    tick(300);
+
+    page.esPeriodoEnMora = false;
+    fixture.detectChanges();
+    expect(element.querySelector('app-evolucion-mora')).toBeNull();
+    expect(element.querySelector('.ufv-today-value')).not.toBeNull();
+
+    page.esPeriodoEnMora = true;
+    fixture.detectChanges();
+    expect(element.querySelector('app-evolucion-mora')).not.toBeNull();
+
+    page.irAPaso(4);
+    fixture.detectChanges();
+    const nroVal = element.querySelector('.cot01-cut-number .nro-val')!;
+    expect(nroVal.textContent?.trim()).toBe('NTC-LP-26-000005');
+    const seccionA = element.querySelector('.cot01-table-meta')!;
+    expect(seccionA.textContent).toContain('TIPO DE EMPRESA:');
+    expect(seccionA.textContent).toContain('PRIVADA');
+  }));
 
 });

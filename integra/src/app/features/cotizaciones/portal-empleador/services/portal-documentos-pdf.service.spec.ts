@@ -208,6 +208,18 @@ describe('PortalDocumentosPdfService', () => {
     expect(contenido).not.toContain('Mercantil');
   });
 
+  it('utiliza códigos correlativos 02 al 14, TIPO DE EMPRESA en Sección (A) y fórmula D9+D10+D11+D12 en el COT.01', async () => {
+    const datos = baseDatos(true);
+    datos.empresa.tipoEmpresa = 'PRIVADA';
+    const { doc } = await service.construirCot01Doc(datos);
+    const contenido = doc.output();
+    expect(contenido).toContain('TIPO DE EMPRESA');
+    expect(contenido).toContain('PRIVADA');
+    expect(contenido).toContain('TOTAL RECARGOS GENERADOS \\(D9+D10+D11+D12\\)');
+    expect(contenido).not.toContain('E14+E15+E16+E17');
+    expect(contenido).toContain('REPRESENTANTE LEGAL / EMPLEADOR');
+  });
+
   it('conserva todos los documentos de identidad en una nómina de 120 trabajadores', async () => {
     const datos = baseDatos(false, false);
     datos.trabajadores = Array.from({ length: 120 }, (_, i) => ({ ...datos.trabajadores[0], ci: `QA-${String(i + 1).padStart(4, '0')}` }));
@@ -215,5 +227,50 @@ describe('PortalDocumentosPdfService', () => {
     expect(doc.getNumberOfPages()).toBeGreaterThan(1);
     const contenido = doc.output();
     for (const trabajador of datos.trabajadores) expect(contenido).toContain(trabajador.ci);
+  });
+
+  it('incluye las 26 columnas de la tabla del Paso 2 en la Planilla de Sueldos y omite firma de representante al pie', async () => {
+    const datos = baseDatos(true, true);
+    datos.trabajadores[0] = {
+      ...datos.trabajadores[0],
+      paisNacionalidad: 'BOLIVIANA',
+      fechaNacimiento: '01/01/2000',
+      sexo: 'V',
+      fechaIngreso: '01/08/2026',
+      horasDia: 8,
+      bonoProduccion: 150,
+      subsidioFrontera: 50,
+      trabajoExtraordinario: 80,
+      pagoDominical: 40,
+      rcIva: 25,
+      otrosDescuentos: 10,
+      totalDescuentos: 352.75,
+      tipoPersonal: 'PERMANENTE',
+    };
+    const { doc } = await service.construirDocumento('PLANILLA_SUELDOS', datos);
+    const contenido = doc.output();
+    expect(contenido).toContain('DATOS DEL TRABAJADOR');
+    expect(contenido).toContain('INGRESOS \\(EN BOLIVIANOS\\)');
+    expect(contenido).toContain('DESCUENTOS DE LEY, L');
+    expect(contenido).toContain('COTIZACI');
+    expect(contenido).toContain('BOLIVIANA');
+    expect(contenido).toContain('01/08/2026');
+    expect(contenido).toContain('Permanente');
+    expect(contenido).toContain('\\(10%\\)');
+    expect(contenido).not.toContain('Firma Empleador / Representante Legal');
+  });
+
+  it('construye la Liquidación con la tabla de 16 columnas y Resumen General del Excel sin campos de firma', async () => {
+    const datos = baseDatos(true, true);
+    const { doc } = await service.construirDocumento('LIQUIDACION_MORA', datos);
+    const contenido = doc.output();
+    expect(contenido).toContain('OBLIGACI');
+    expect(contenido).toContain('MULTA POR PAGO DE APORTE FUERA DE PLAZO');
+    expect(contenido).toContain('RESUMEN GENERAL');
+    expect(contenido).toContain('3% GASTOS JUDICIALES');
+    expect(contenido).toContain('TOTAL A CANCELAR');
+    expect(contenido).not.toContain('Elaborado por: Sello, nombre y firma');
+    expect(contenido).not.toContain('Firma Empleador / Representante');
+    expect(contenido).not.toContain('Sello y Firma de Recepci');
   });
 });

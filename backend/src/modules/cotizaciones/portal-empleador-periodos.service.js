@@ -79,23 +79,21 @@ function normalizarSiglaRegional(texto, defecto = 'LP') {
   return MAPA_REGIONALES[limpio] || defecto;
 }
 
-async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Date().getFullYear() } = {}) {
+async function obtenerSiguienteCodigoNtcPreliminar(db = prisma, { regional = 'LP', gestion = new Date().getFullYear() } = {}) {
   const reg = normalizarSiglaRegional(regional);
   const yy = String(gestion).slice(-2);
   const prefijo = `NTC-${reg}-${yy}-`;
 
-  // El correlativo pertenece a la regional/gestión, no a una empresa.
-  // El bloqueo transaccional se libera al confirmar o revertir la declaración.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext(${prefijo}))::text`;
-
-  const ultima = await tx.planillaSalarios.findFirst({
+  const ultima = await db.planillaSalarios.findFirst({
     where: {
       codigoTramite: { startsWith: prefijo },
     },
     orderBy: { codigoTramite: 'desc' },
     select: { codigoTramite: true },
   });
-  const expediente = await tx.declaracionGestion.findFirst({ where: { codigo: { startsWith: prefijo } }, orderBy: { codigo: 'desc' }, select: { codigo: true } });
+  const expediente = db.declaracionGestion?.findFirst
+    ? await db.declaracionGestion.findFirst({ where: { codigo: { startsWith: prefijo } }, orderBy: { codigo: 'desc' }, select: { codigo: true } })
+    : null;
   const ultimoCodigo = [ultima?.codigoTramite, expediente?.codigo].filter(Boolean).sort().at(-1);
 
   let siguienteNumero = 1;
@@ -107,6 +105,18 @@ async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Da
   }
   if (siguienteNumero > 999999) throw new ApiError(409, 'correlativo_agotado', 'Se agotó el correlativo de la regional y gestión.');
   return `${prefijo}${String(siguienteNumero).padStart(6, '0')}`;
+}
+
+async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Date().getFullYear() } = {}) {
+  const reg = normalizarSiglaRegional(regional);
+  const yy = String(gestion).slice(-2);
+  const prefijo = `NTC-${reg}-${yy}-`;
+
+  // El correlativo pertenece a la regional/gestión, no a una empresa.
+  // El bloqueo transaccional se libera al confirmar o revertir la declaración.
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext(${prefijo}))::text`;
+
+  return obtenerSiguienteCodigoNtcPreliminar(tx, { regional: reg, gestion });
 }
 
 function extraerCodigoCut(planilla) {
@@ -524,6 +534,7 @@ module.exports = {
   MAPA_REGIONALES,
   diaLocalBolivia,
   normalizarSiglaRegional,
+  obtenerSiguienteCodigoNtcPreliminar,
   generarSiguienteCodigoNtc,
   calcularFechaLimiteCalendario,
   extraerCodigoCut,

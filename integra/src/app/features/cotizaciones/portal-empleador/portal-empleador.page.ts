@@ -1,4 +1,5 @@
 import { Component, OnInit, OnDestroy, inject, HostListener } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
 import {
@@ -240,8 +241,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private claveLiquidacion = '';
   private versionConsulta = 0;
   private temporizadorMora?: ReturnType<typeof setTimeout>;
+  private readonly sanitizer = inject(DomSanitizer);
+
+  visorPdfPortal: {
+    abierto: boolean;
+    tipo: TipoDocumentoPortalPdf;
+    titulo: string;
+    nombreArchivo: string;
+    desdeHistorial: boolean;
+    blobUrl: string;
+    urlSegura: SafeResourceUrl;
+  } | null = null;
 
   ngOnDestroy(): void {
+    this.cerrarPrevisualizacionPdf();
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe();
     this.consultaMora?.unsubscribe();
     clearTimeout(this.temporizadorMora);
@@ -262,11 +275,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   totalLiquidacionMora: number = 0;
 
   seccionD = {
-    actualizacionUfv: { cod: '14', importe: 0 },
-    intereses: { cod: '15', importe: 0 },
-    multaInteres10: { cod: '16', importe: 0 },
-    multaPresentacionTardia: { cod: '17', importe: 0 },
-    totalRecargos: { cod: '18', importe: 0 },
+    actualizacionUfv: { cod: '09', importe: 0 },
+    intereses: { cod: '10', importe: 0 },
+    multaInteres10: { cod: '11', importe: 0 },
+    multaPresentacionTardia: { cod: '12', importe: 0 },
+    totalRecargos: { cod: '13', importe: 0 },
   };
 
   // (E) Importe a Cancelar
@@ -278,11 +291,54 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   ciRepresentanteLegal: string = '';
   fechaDeclaracionTexto: string = '';
 
-  // Resultado de Declaración y Código CUT
+  // Resultado de Declaración y Código CUT / NTC
   declaracionFinalizada: any = null;
   codigoTramiteCut: string = '';
+  codigoTramitePreliminar: string = '';
   fechaDeclaracion: string = new Date().toLocaleDateString('es-BO');
   generandoPdf: boolean = false;
+
+  get codigoTramiteVisible(): string {
+    if (this.codigoTramiteCut) return this.codigoTramiteCut;
+    if (this.codigoTramitePreliminar) return this.codigoTramitePreliminar;
+    const sigla = this.obtenerSiglaRegionalActual();
+    const yy = String(this.gestion || new Date().getFullYear()).slice(-2);
+    return `NTC-${sigla}-${yy}-000001`;
+  }
+
+  get tipoEmpresaTexto(): string {
+    return this.normalizarTipoEmpresaTexto(
+      this.empresaActiva?.tipoEmpleador || this.empresaActiva?.sector
+    );
+  }
+
+  normalizarTipoEmpresaTexto(raw?: string | null): string {
+    const limpio = String(raw || 'PRIVADO')
+      .trim()
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (limpio.startsWith('PUBL')) return 'PÚBLICA';
+    if (limpio.startsWith('PRIV')) return 'PRIVADA';
+    return 'OTROS';
+  }
+
+  private obtenerSiglaRegionalActual(): string {
+    const limpio = String(this.regionalMora || 'REGIONAL LA PAZ')
+      .trim()
+      .toUpperCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (limpio.includes('SANTA CRUZ') || limpio === 'SC') return 'SC';
+    if (limpio.includes('COCHABAMBA') || limpio === 'CB') return 'CB';
+    if (limpio.includes('ORURO') || limpio === 'OR') return 'OR';
+    if (limpio.includes('POTOSI') || limpio === 'PT') return 'PT';
+    if (limpio.includes('CHUQUISACA') || limpio.includes('SUCRE') || limpio === 'CH') return 'CH';
+    if (limpio.includes('TARIJA') || limpio === 'TJ') return 'TJ';
+    if (limpio.includes('BENI') || limpio === 'BN') return 'BN';
+    if (limpio.includes('PANDO') || limpio === 'PA') return 'PA';
+    return 'LP';
+  }
 
   // Historial
   misDeclaraciones: any[] = [];
@@ -665,6 +721,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         next: (data) => {
           this.cargandoAutogeneracion = false;
           this.versionPortal = data.versionPortal || 0;
+          if (data.codigoTramitePreliminar) {
+            this.codigoTramitePreliminar = String(data.codigoTramitePreliminar);
+          }
+          if (this.empresaActiva && data.empresa?.tipoEmpleador) {
+            this.empresaActiva.tipoEmpleador = data.empresa.tipoEmpleador;
+          }
           this.origenAutogeneracion = data.origenDatos || 'PADRON_AFILIADOS';
           this.descripcionOrigen = data.descripcionOrigen || 'Nómina autorrellenada desde el Módulo de Afiliaciones de INTEGRA.';
           this.trabajadoresGrilla = (data.trabajadores || []).map((t: any, idx: number) => ({
@@ -855,11 +917,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
     // Sincronizar inmediatamente con Sección D de FORM. COT. 01
     this.seccionD = {
-      actualizacionUfv: { cod: '14', importe: this.actualizacionMora },
-      intereses: { cod: '15', importe: this.interesMora },
-      multaInteres10: { cod: '16', importe: this.multa10InteresMora },
-      multaPresentacionTardia: { cod: '17', importe: this.multa1PorcientoPlazoMora },
-      totalRecargos: { cod: '18', importe: this.totalRecargosMora },
+      actualizacionUfv: { cod: '09', importe: this.actualizacionMora },
+      intereses: { cod: '10', importe: this.interesMora },
+      multaInteres10: { cod: '11', importe: this.multa10InteresMora },
+      multaPresentacionTardia: { cod: '12', importe: this.multa1PorcientoPlazoMora },
+      totalRecargos: { cod: '13', importe: this.totalRecargosMora },
     };
 
     this.importeTotalACancelar = this.totalLiquidacionMora;
@@ -1197,6 +1259,41 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.generandoPdf = false;
     }
   }
+
+  async previsualizarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
+    const datos = desdeHistorial
+      ? this.documentoHistorialSeleccionado
+      : this.construirDatosPdfActual();
+    if (!datos || this.generandoPdf) return;
+    this.generandoPdf = true;
+    try {
+      const { doc, nombreArchivo } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
+      this.cerrarPrevisualizacionPdf();
+      const blob = doc.output('blob');
+      const blobUrl = URL.createObjectURL(blob);
+      const item = this.pdfDocumentosService.obtenerDocumentosDisponibles(datos).find(d => d.tipo === tipo);
+      this.visorPdfPortal = {
+        abierto: true,
+        tipo,
+        titulo: item?.etiqueta ? item.etiqueta.replace(/^Descargar\s+/i, 'Previsualización: ') : `Previsualización PDF (${nombreArchivo})`,
+        nombreArchivo,
+        desdeHistorial,
+        blobUrl,
+        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(blobUrl),
+      };
+    } catch {
+      this.mostrarAlerta('Error al previsualizar PDF', 'No se pudo generar la vista previa del documento PDF.');
+    } finally {
+      this.generandoPdf = false;
+    }
+  }
+
+  cerrarPrevisualizacionPdf(): void {
+    if (this.visorPdfPortal?.blobUrl) {
+      URL.revokeObjectURL(this.visorPdfPortal.blobUrl);
+    }
+    this.visorPdfPortal = null;
+  }
   descargarDocumentoPago(dec: { codigoTramite: string }, complementaria = false): void {
     this.cotizacionesService.documentoPagoPortal(dec.codigoTramite, complementaria).subscribe({
       next: blob => {
@@ -1254,18 +1351,37 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   private mapTrabajadorPdf(t: TrabajadorGrilla): TrabajadorPdfItem {
+    const afp = Number(t.afp) || 0;
+    const rcIva = Number(t.rcIva) || 0;
+    const otrosDescuentos = Number(t.otrosDescuentos) || 0;
+    const totalDescuentos = t.totalDescuentos !== undefined
+      ? Number(t.totalDescuentos)
+      : Number((afp + rcIva + otrosDescuentos).toFixed(2));
+
     return {
       ci: t.ci,
       apellidosNombres: t.apellidosNombres,
+      paisNacionalidad: t.paisNacionalidad || 'Bolivia',
+      fechaNacimiento: t.fechaNacimiento || '—',
+      sexo: t.sexo || 'V',
       cargo: t.cargo,
+      fechaIngreso: t.fechaIngreso || '—',
+      horasDia: Number(t.horasDia) || (t.esMenorSmn ? 4 : 8),
       diasPagados: Number(t.diasPagados) || 30,
       haberBasico: Number(t.haberBasico) || 0,
       bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
-      otrosBonos: Number([t.bonoProduccion, t.subsidioFrontera, t.trabajoExtraordinario, t.pagoDominical, t.otrosBonos]
-        .reduce((suma, importe) => suma + (Number(importe) || 0), 0).toFixed(2)),
+      bonoProduccion: Number(t.bonoProduccion) || 0,
+      subsidioFrontera: Number(t.subsidioFrontera) || 0,
+      trabajoExtraordinario: Number(t.trabajoExtraordinario) || 0,
+      pagoDominical: Number(t.pagoDominical) || 0,
+      otrosBonos: Number(t.otrosBonos) || 0,
       totalGanado: Number(t.totalGanado) || 0,
-      afp: Number(t.afp) || 0,
+      afp,
+      rcIva,
+      otrosDescuentos,
+      totalDescuentos,
       liquidoPagable: Number(t.liquidoPagable) || 0,
+      tipoPersonal: t.tipoPersonal || 'PERMANENTE',
       esMenorSmn: Boolean(t.esMenorSmn),
       diferenciaSmn: Number(t.diferenciaSmn) || 0,
       aporteDiferencia10: Number(t.aporteDiferencia10) || 0,
@@ -1275,7 +1391,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   private construirDatosPdfActual(): DatosDocumentosPortalPdf {
     const emp = this.empresaActiva!;
-    const cut = this.codigoTramiteCut || `CUT-${this.gestion}-${String(this.mes).padStart(2, '0')}-PROV`;
+    const cut = this.codigoTramiteVisible;
     const trabajadores = this.trabajadoresGrilla.map(t => this.mapTrabajadorPdf(t));
 
     return {
@@ -1288,6 +1404,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         razonSocial: emp.razonSocial,
         numeroPatronal: emp.numeroPatronal,
         nit: emp.nit,
+        tipoEmpresa: this.tipoEmpresaTexto,
         email: this.empresaEmail,
         telefono: this.empresaTelefono,
         zona: this.empresaZona,
@@ -1308,12 +1425,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       totales: {
         totalHaberBasico: Number(this.totalesGrilla.totalHaberBasico) || 0,
         totalBonoAntiguedad: Number(this.totalesGrilla.totalBonoAntiguedad) || 0,
-        totalOtrosBonos: Number(trabajadores.reduce((suma, t) => suma + t.otrosBonos, 0).toFixed(2)),
+        totalBonoProduccion: Number(this.totalesGrilla.totalBonoProduccion) || 0,
+        totalSubsidioFrontera: Number(this.totalesGrilla.totalSubsidioFrontera) || 0,
+        totalTrabajoExtraordinario: Number(this.totalesGrilla.totalTrabajoExtraordinario) || 0,
+        totalPagoDominical: Number(this.totalesGrilla.totalPagoDominical) || 0,
+        totalOtrosBonos: Number(this.totalesGrilla.totalOtrosBonos) || 0,
         totalGanadoGlobal: Number(this.totalesGrilla.totalGanadoGlobal) || 0,
         totalDiferenciaSmn: Number(this.totalesGrilla.totalDiferenciaSmn) || 0,
         subtotalPlanillaDiferencia: Number(this.totalesGrilla.subtotalPlanillaDiferencia) || 0,
         totalAfp1271: Number(this.totalesGrilla.totalAfp1271) || 0,
+        totalRcIva: Number(this.totalesGrilla.totalRcIva) || 0,
+        totalOtrosDescuentos: Number(this.totalesGrilla.totalOtrosDescuentos) || 0,
+        totalDescuentosGlobal: Number(this.totalesGrilla.totalDescuentosGlobal) || 0,
         totalLiquidoPagable: Number(this.totalesGrilla.totalLiquidoPagable) || 0,
+        totalConsolidadoAporte: Number(this.totalesGrilla.totalConsolidadoAporte) || 0,
       },
       seccionC: this.seccionC,
       mora: {
@@ -1337,6 +1462,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         cotizacionUltimaActualizada: this.cotizacionUltimaActualizada,
         multa1PorcientoPlazo: this.multa1PorcientoPlazoMora,
         totalRecargos: this.totalRecargosMora,
+        gastosJudiciales: this.gastosJudicialesMora,
         totalLiquidacion: this.totalLiquidacionMora,
       },
       importeTotalACancelar: this.importeTotalACancelar,
@@ -1350,7 +1476,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const mesHist = Number(dec.periodoMes ?? dec.pls_periodo_mes ?? this.mes);
     const cutHist =
       dec.codigoTramite ||
-      `CUT-${gestionHist}-${String(mesHist).padStart(2, '0')}-${String(dec.id || 0).padStart(4, '0')}`;
+      `NTC-${this.obtenerSiglaRegionalActual()}-${String(gestionHist).slice(-2)}-${String(dec.id || dec.pls_id || 1).padStart(6, '0')}`;
 
     const nominaDigital = dec.portalDatos?.trabajadores;
     const trabajadores: TrabajadorPdfItem[] = Array.isArray(nominaDigital)
@@ -1358,23 +1484,41 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       : (dec.detalles || []).map((d: any) => {
       const obs = String(d.observacion || '');
       const diasMatch = obs.match(/D[ií]as:\s*(\d+)/i);
+      const sexoMatch = obs.match(/Sexo:\s*([VMF])/i);
+      const ingMatch = obs.match(/Ingreso:\s*([^\s|]+)/i);
       const diasPagados = diasMatch ? Number(diasMatch[1]) : 30;
+      const sexo = sexoMatch ? (sexoMatch[1].toUpperCase() === 'F' ? 'M' : sexoMatch[1].toUpperCase()) : 'V';
+      const fechaIngreso = ingMatch ? ingMatch[1] : '—';
       const tg = Number(d.totalGanado) || 0;
       const hb = Number(d.haberBasico) || tg;
       const otrosBonos = Math.max(0, Number((tg - hb).toFixed(2)));
       const afp = Number((tg * 0.1271).toFixed(2));
       const esMenorSmn = Boolean(d.esMenorSmn || d.esPlanillaDiferencia);
+      const tipoPersonal = Number(d.porcentajeAporte) === 3 ? 'RENTISTA' : 'PERMANENTE';
       return {
         ci: String(d.ciTrabajador || ''),
         apellidosNombres: String(d.nombreTrabajador || ''),
+        paisNacionalidad: 'Bolivia',
+        fechaNacimiento: '—',
+        sexo,
         cargo: String(d.cargo || 'EMPLEADO'),
+        fechaIngreso,
+        horasDia: esMenorSmn ? 4 : 8,
         diasPagados,
         haberBasico: hb,
         bonoAntiguedad: 0,
+        bonoProduccion: 0,
+        subsidioFrontera: 0,
+        trabajoExtraordinario: 0,
+        pagoDominical: 0,
         otrosBonos,
         totalGanado: tg,
         afp,
+        rcIva: 0,
+        otrosDescuentos: 0,
+        totalDescuentos: afp,
         liquidoPagable: Number(Math.max(0, tg - afp).toFixed(2)),
+        tipoPersonal,
         esMenorSmn,
         diferenciaSmn: Number(d.diferenciaSmn) || 0,
         aporteDiferencia10: Number(d.aporteDiferencia10) || 0,
@@ -1385,10 +1529,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const trabajadoresBajoSmn = trabajadores.filter((t) => t.esMenorSmn);
     const totalGanadoGlobal = trabajadores.reduce((acc, t) => acc + t.totalGanado, 0);
     const totalBonoAntiguedad = trabajadores.reduce((acc, t) => acc + t.bonoAntiguedad, 0);
+    const totalBonoProduccion = trabajadores.reduce((acc, t) => acc + (Number(t.bonoProduccion) || 0), 0);
+    const totalSubsidioFrontera = trabajadores.reduce((acc, t) => acc + (Number(t.subsidioFrontera) || 0), 0);
+    const totalTrabajoExtraordinario = trabajadores.reduce((acc, t) => acc + (Number(t.trabajoExtraordinario) || 0), 0);
+    const totalPagoDominical = trabajadores.reduce((acc, t) => acc + (Number(t.pagoDominical) || 0), 0);
     const totalHaberBasico = trabajadores.reduce((acc, t) => acc + t.haberBasico, 0);
     const totalOtrosBonos = trabajadores.reduce((acc, t) => acc + t.otrosBonos, 0);
     const totalAfp1271 = trabajadores.reduce((acc, t) => acc + t.afp, 0);
+    const totalRcIva = trabajadores.reduce((acc, t) => acc + (Number(t.rcIva) || 0), 0);
+    const totalOtrosDescuentos = trabajadores.reduce((acc, t) => acc + (Number(t.otrosDescuentos) || 0), 0);
+    const totalDescuentosGlobal = trabajadores.reduce((acc, t) => acc + (Number(t.totalDescuentos) || t.afp), 0);
     const totalLiquidoPagable = trabajadores.reduce((acc, t) => acc + t.liquidoPagable, 0);
+    const totalConsolidadoAporte = trabajadores.reduce((acc, t) => acc + t.aporteTotalTrabajador, 0);
     const totalDiferenciaSmn = trabajadoresBajoSmn.reduce((acc, t) => acc + t.diferenciaSmn, 0);
     const subtotalPlanillaDiferencia = trabajadoresBajoSmn.reduce((acc, t) => acc + t.aporteDiferencia10, 0);
     const subtotalPlanillaGeneral = Number(dec.subtotalAporteGeneral ?? trabajadores.reduce((a, t) => a + t.totalGanado * 0.1, 0));
@@ -1443,6 +1595,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         razonSocial: emp.razonSocial,
         numeroPatronal: emp.numeroPatronal,
         nit: emp.nit,
+        tipoEmpresa: this.tipoEmpresaTexto,
         email: cot01.empresaContacto?.email ?? this.empresaEmail,
         telefono: cot01.empresaContacto?.telefono ?? this.empresaTelefono,
         zona: cot01.empresaContacto?.zona ?? this.empresaZona,
@@ -1463,12 +1616,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       totales: {
         totalHaberBasico: Number(totalHaberBasico.toFixed(2)),
         totalBonoAntiguedad: Number(totalBonoAntiguedad.toFixed(2)),
+        totalBonoProduccion: Number(totalBonoProduccion.toFixed(2)),
+        totalSubsidioFrontera: Number(totalSubsidioFrontera.toFixed(2)),
+        totalTrabajoExtraordinario: Number(totalTrabajoExtraordinario.toFixed(2)),
+        totalPagoDominical: Number(totalPagoDominical.toFixed(2)),
         totalOtrosBonos: Number(totalOtrosBonos.toFixed(2)),
         totalGanadoGlobal: Number(totalGanadoGlobal.toFixed(2)),
         totalDiferenciaSmn: Number(totalDiferenciaSmn.toFixed(2)),
         subtotalPlanillaDiferencia: Number(subtotalPlanillaDiferencia.toFixed(2)),
         totalAfp1271: Number(totalAfp1271.toFixed(2)),
+        totalRcIva: Number(totalRcIva.toFixed(2)),
+        totalOtrosDescuentos: Number(totalOtrosDescuentos.toFixed(2)),
+        totalDescuentosGlobal: Number(totalDescuentosGlobal.toFixed(2)),
         totalLiquidoPagable: Number(totalLiquidoPagable.toFixed(2)),
+        totalConsolidadoAporte: Number(totalConsolidadoAporte.toFixed(2)),
       },
       seccionC,
       mora: {

@@ -1,10 +1,10 @@
 {
   "version": 1,
   "tipo": "BASE_COMPARTIDA_DE_DESARROLLO",
-  "exportadaEn": "2026-11-20T19:47:48.706Z",
+  "exportadaEn": "2026-11-20T20:10:06.058Z",
   "archivo": "backend/prisma/backup_integra.sql",
-  "sha256": "8cc0dbf595daa196a37dacb1f9d9c03a123a0551447f8e2b98b6f50722dfa7ad",
-  "bytes": 3157655,
+  "sha256": "073ea0abd53daa4bd349a82db2c5dfe589257bb4d1289cf73f920c36bcd47dfb",
+  "bytes": 3158660,
   "tablas": {
     "_prisma_migrations": 43,
     "afiliaciones": 31,
@@ -49,7 +49,7 @@
     "estudios_lab": 15,
     "eventos_auditoria": 7,
     "eventos_dicom": 0,
-    "eventos_trazabilidad": 370,
+    "eventos_trazabilidad": 376,
     "evoluciones_medicas": 4,
     "fichas_ginecologicas": 0,
     "fichas_obstetricas": 0,
