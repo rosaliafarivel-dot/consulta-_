@@ -118,7 +118,7 @@ function armar(
     regional: afiliacion?.regional?.trim() || REGIONAL_POR_DEFECTO,
     grupoSanguineo: p.grupoSanguineo ?? null,
     empresa: empleador,
-    numeroPatronal: afiliacion?.numeroPatronal ?? null,
+    numeroPatronal: afiliacion?.numeroPatronal ?? afiliacion?.empleador?.numeroPatronal ?? null,
     direccion: p.direccion?.trim() || null,
     telefonoEmergencia: c.telefonoEmergencia ?? null,
     emitido: fechaCarnet(hoy),

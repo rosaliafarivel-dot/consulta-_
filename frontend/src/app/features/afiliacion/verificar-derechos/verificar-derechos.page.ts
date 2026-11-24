@@ -38,7 +38,9 @@ export class VerificarDerechosPage {
     if (!documento) return;
 
     this.resultado = null;
-    this.consultar(this.padron.verificarDerechos(documento, this.tipoDocumento, this.complemento.trim() || undefined));
+    const complemento = this.complemento.trim().toUpperCase();
+    this.complemento = complemento;
+    this.consultar(this.padron.verificarDerechos(documento, this.tipoDocumento, complemento || undefined));
   }
 
   elegirPersona(id: number): void {

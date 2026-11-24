@@ -14,7 +14,9 @@ function parsear(texto){let p=0;
 }
 function serializar(v){return v instanceof Numero?v.texto:Array.isArray(v)?'['+v.map(serializar).join(',')+']'
   :v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+serializar(v[k])).join(',')+'}':JSON.stringify(v);}
-const HISTORICOS=new Set(['PadronLegado','RrhhAuditoria','AuditoriaAfiliacion','BitacoraAlmacen','ValidacionIdentidad']);
+// Los cierres son copias congeladas para impresión. Sus IDs internos describen
+// el censo de origen; no son enlaces a pacientes o camas actuales del destino.
+const HISTORICOS=new Set(['PadronLegado','RrhhAuditoria','AuditoriaAfiliacion','BitacoraAlmacen','ValidacionIdentidad','CierreCensoEnfermeria']);
 function reglas(metas){
   const ids=new Map(),tipos=new Map();
   for(const m of metas.values()){

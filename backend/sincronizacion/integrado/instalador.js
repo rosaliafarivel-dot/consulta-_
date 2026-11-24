@@ -23,7 +23,13 @@ function mantenerSudo(){
   const hijo=spawn(process.execPath,['-e',codigo],{stdio:['ignore','ignore','ignore','ipc']});hijo.on('error',()=>{});
   return()=>{if(hijo.connected)hijo.disconnect();hijo.kill();};
 }
-async function recuperar(acciones){const errores=[];for(const [paso,accion]of acciones)try{await accion();}catch(e){errores.push({paso,...M.errorSeguro(e),programa:e.programa,sqlstate:e.sqlstate});}return errores;}
+async function recuperar(acciones){const errores=[];for(const [paso,accion]of acciones)try{await accion();}catch(e){errores.push({paso,...M.errorSeguro(e),programa:e.programa,accion:e.accion,salida:e.salida,sqlstate:e.sqlstate});}return errores;}
+function errorServicio(unidad){
+  try{const lineas=comando('sudo',['-n','journalctl','-u',unidad,'-n','20','--no-pager','-o','cat','--since','-5 minutes']).split(/\r?\n/);
+    const permitidos=['codigo','tipoError','subpaso','ubicacion','modelo','campo','httpStatus'];
+    for(const linea of lineas.reverse()){let j;try{j=JSON.parse(linea);}catch{continue;}if(j.codigo)return Object.fromEntries(permitidos.filter(k=>j[k]!==undefined).map(k=>[k,j[k]]));}
+  }catch{}return null;
+}
 function detenerUnidad(unidad,ejecutar=comando){
   if(!['integra-sync-transporte.service','integra-sync-intercambio.service','integra-sync-intercambio.timer'].includes(unidad))V.parar('UNIDAD_NO_AUTORIZADA');
   const parsear=s=>Object.fromEntries(String(s).trim().split(/\r?\n/).filter(Boolean).map(l=>{const i=l.indexOf('=');return[l.slice(0,i),l.slice(i+1)];}));
@@ -75,7 +81,7 @@ function requeridos(c){const rel=c.nodo==='principal'?[
   if(k.length<32||k.length>1024)V.parar('CLAVE_LEGADA_INVALIDA');
 }
 async function instalar(nodo,release){
-  const c=await M.cargar(nodo,{prepararEsquema:true});let suspendido=false,unidadesNuevas=false,backupDir,detenerSudo=()=>{},paso='comprobar_requisitos';
+  const c=await M.cargar(nodo,{prepararEsquema:true});let suspendido=false,unidadesNuevas=false,backupDir,detenerSudo=()=>{},paso='comprobar_requisitos',esquemaActualizado=false,runtimePreparado=false;
   const servicio=nodo==='principal'?'integra-sync-transporte.service':'integra-sync-intercambio.service';
   const timer='integra-sync-intercambio.timer',anteriores=new Map();
   try{
@@ -111,11 +117,11 @@ async function instalar(nodo,release){
     // Comprueba que el archivo sea un respaldo PostgreSQL legible, sin restaurarlo.
     comando('pg_restore',['--list',dump],{maxBuffer:16*1024*1024});
     console.log(V.canon({paso:'respaldo_verificado',nodo,directorio:backupDir}));
-    if(c.ampliarEmpresa){paso='actualizar_captura_empresa';psql(c,require('./esquema-empresa').sql(c.ampliarEmpresa.empresa,c.ampliarEmpresa.anterior));
+    if(c.ampliarEmpresa){paso='actualizar_captura_empresa';psql(c,require('./esquema-empresa').sql(c.ampliarEmpresa.empresa,c.ampliarEmpresa.anterior));esquemaActualizado=true;
       console.log(V.canon({paso:'captura_empresa_actualizada',campos:require('./esquema-empresa').nuevos.map(f=>f.campo),eventosAnterioresConservados:true}));}
     const rol=decodeURIComponent(c.dbUrl.username);
     paso='permisos_transporte';psql(c,require('./transporte-anterior').sqlPreparar(rol,nodo));
-    paso='tablas_integradas';psql(c,A.sqlInstalar(rol,nodo));
+    paso='tablas_integradas';psql(c,A.sqlInstalar(rol,nodo));runtimePreparado=true;
     paso='alinear_secuencias';psql(c,sqlSecuencias(c));
     paso='preparar_carga_inicial';
     await M.inicializar(c);
@@ -148,26 +154,61 @@ async function instalar(nodo,release){
       siguiente:nodo==='principal'?'Ejecutar el mismo instalador en Mercury. Las diferencias de sucursal permanecen pendientes.':'Consultar el informe en ambos servidores. Los pendientes y conflictos se conservan para revisión.'};
     privado(path.join(c.directorio,'resultado-instalacion.json'),V.canon(resultado));console.log(V.canon(resultado));
   }catch(e){
+    const falloServicio=e.accion==='systemd_start'?errorServicio(servicio):null;
     if(backupDir&&e.diagnosticoPrivado)privado(path.join(backupDir,'ultimo-error-instalacion.log'),JSON.stringify({paso,accion:e.accion,stderr:e.diagnosticoPrivado},null,2));
     if(suspendido){
         const acciones=[['deshabilitar_aplicador',()=>c.p.$executeRawUnsafe(`UPDATE ${A.TAB}v3_control SET activo=false WHERE id=1`)],
           ['deshabilitar_configuracion',()=>psql(c,`UPDATE ${A.TAB}configuracion SET aplicacion_habilitada=false WHERE id=1;`)]];
-        if(unidadesNuevas){
+        const conservarActual=unidadesNuevas||esquemaActualizado&&runtimePreparado;
+        if(conservarActual){
           if(nodo==='hospital')acciones.push(['detener_timer',()=>comando('sudo',['-n','systemctl','stop',timer])]);
           acciones.push(['detener_servicio_nuevo',()=>comando('sudo',['-n','systemctl','stop',servicio])]);
-          for(const [nombre,antes]of anteriores){
-          if(antes)acciones.push(['restaurar_'+nombre,()=>comando('sudo',['-n','install','-m','644',path.join(backupDir,nombre+'.anterior'),'/etc/systemd/system/'+nombre])]);
-          // No borrar unidades inexistentes antes: se deshabilitan y dejan para diagnóstico.
-          else acciones.push(['deshabilitar_'+nombre,()=>comando('sudo',['-n','systemctl','disable',nombre])]);
-        }acciones.push(['recargar_systemd',()=>comando('sudo',['-n','systemctl','daemon-reload'])]);}
+          // Las unidades ya verificadas conservan compatibilidad con el nuevo
+          // esquema. El aplicador permanece deshabilitado durante la recuperación.
+          for(const nombre of anteriores.keys())acciones.push(['recuperar_version_actual_'+nombre,()=>comando('sudo',['-n','install','-m','644',path.join(backupDir,'unidades',nombre),'/etc/systemd/system/'+nombre])]);
+          acciones.push(['recargar_systemd',()=>comando('sudo',['-n','systemctl','daemon-reload'])]);
+        }
         acciones.push(['recuperar_servicio',()=>comando('sudo',['-n','systemctl','start',servicio])]);
         if(nodo==='hospital')acciones.push(['recuperar_timer',()=>comando('sudo',['-n','systemctl','start',timer])]);
         const errores=await recuperar(acciones);
         if(errores.length)console.error(V.canon({codigo:'REVISAR_RESTAURACION_SERVICIO',errores,respaldo:backupDir}));
+        else if(conservarActual)console.error(V.canon({recuperacion:'transporte_sin_aplicacion_automatica',respaldo:backupDir}));
     }
-    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:5,paso,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
+    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:6,paso,falloServicio,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
       completado:false,basesReemplazadas:false,requiereRevision:true}));process.exitCode=1;
   }finally{detenerSudo();await c.p.$disconnect();}
 }
 if(require.main===module){const[nodo,...extra]=process.argv.slice(2);if(extra.length||!['hospital','principal'].includes(nodo))throw Error('USO_PRINCIPAL_O_HOSPITAL');instalar(nodo,__dirname).catch(e=>{console.error(V.canon(M.errorSeguro(e)));process.exitCode=1;});}
-module.exports={instalar,unidades,sqlSecuencias,requeridos,comando,recuperar,detenerUnidad};
+async function actualizarMotor(nodo,release){
+  const c=await M.cargar(nodo),servicio=nodo==='principal'?'integra-sync-transporte.service':'integra-sync-intercambio.service',timer='integra-sync-intercambio.timer';
+  let detenerSudo=()=>{},cambiadas=false,suspendido=false,dir;const anteriores=new Map();
+  try{
+    const [ctrl]=await c.p.$queryRawUnsafe(`SELECT publicado FROM ${A.TAB}v3_control WHERE id=1`);if(!ctrl?.publicado)V.parar('SE_REQUIERE_INSTALACION_INICIAL');
+    comando('sudo',['-n','true']);detenerSudo=mantenerSudo();
+    dir=path.join(c.directorio,'actualizacion-'+Date.now()+'-'+require('node:crypto').randomBytes(3).toString('hex'));carpeta(dir);
+    const defs=unidades(c,release),nuevas=path.join(dir,'unidades');carpeta(nuevas);
+    for(const[nombre,texto]of Object.entries(defs)){
+      const antes=fs.readFileSync('/etc/systemd/system/'+nombre);if(!antes.toString().includes('INTEGRA'))V.parar('UNIDAD_NO_CORRESPONDE_A_INTEGRA');
+      anteriores.set(nombre,antes);privado(path.join(dir,nombre+'.anterior'),antes);privado(path.join(nuevas,nombre),texto);
+    }
+    comando('systemd-analyze',['verify',...Object.keys(defs).map(n=>path.join(nuevas,n))]);
+    suspendido=true;if(nodo==='hospital')detenerUnidad(timer);detenerUnidad(servicio);
+    cambiadas=true;for(const n of Object.keys(defs))comando('sudo',['-n','install','-m','644',path.join(nuevas,n),'/etc/systemd/system/'+n]);
+    comando('sudo',['-n','systemctl','daemon-reload']);
+    if(nodo==='principal')comando('sudo',['-n','systemctl','enable','--now',servicio]);
+    else{comando('sudo',['-n','systemctl','enable','--now',timer]);comando('sudo',['-n','systemctl','start','--no-block',servicio]);}
+    suspendido=false;console.log(V.canon({actualizado:true,nodo,soloMotor:true,cargaInicialRepetida:false,configuracionDeAplicacionConservada:true,respaldoUnidades:dir,estado:await M.estado(c)}));
+  }catch(e){
+    if(suspendido){const acciones=[];
+      if(cambiadas){if(nodo==='hospital')acciones.push(['detener_timer_nuevo',()=>comando('sudo',['-n','systemctl','stop',timer])]);
+        acciones.push(['detener_motor_nuevo',()=>comando('sudo',['-n','systemctl','stop',servicio])]);
+        for(const n of anteriores.keys())acciones.push(['restaurar_'+n,()=>comando('sudo',['-n','install','-m','644',path.join(dir,n+'.anterior'),'/etc/systemd/system/'+n])]);
+        acciones.push(['recargar_systemd',()=>comando('sudo',['-n','systemctl','daemon-reload'])]);}
+      acciones.push(['recuperar_motor',()=>comando('sudo',['-n','systemctl','start','--no-block',servicio])]);
+      if(nodo==='hospital')acciones.push(['recuperar_timer',()=>comando('sudo',['-n','systemctl','start',timer])]);
+      const errores=await recuperar(acciones);if(errores.length)console.error(V.canon({codigo:'REVISAR_RECUPERACION_MOTOR',errores}));
+    }
+    console.error(V.canon({actualizado:false,...M.errorSeguro(e),accion:e.accion,salida:e.salida,respaldoUnidades:dir}));process.exitCode=1;
+  }finally{detenerSudo();await c.p.$disconnect();}
+}
+module.exports={instalar,actualizarMotor,unidades,sqlSecuencias,requeridos,comando,recuperar,detenerUnidad};

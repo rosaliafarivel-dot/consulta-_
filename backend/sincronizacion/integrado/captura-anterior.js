@@ -1,7 +1,7 @@
 /** Diario transaccional de cambios en INTEGRA real. No envía ni aplica datos remotos. */
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const EXCLUIDOS=new Set(['Rol','Usuario','Modulo','ModuloRol','MenuRol','ItemMenu','Establecimiento','ConfiguracionInteroperabilidad','FarmadocSucursal','FarmadocPermiso','FarmadocPerfil','UsuarioFoto','UsuarioZona','UsuarioModulo','ApiToken','AccesoApi','RrhhConfiguracionAsistencia']);
+const EXCLUIDOS=new Set(['Rol','Usuario','Modulo','ModuloRol','MenuRol','ItemMenu','Establecimiento','ConfiguracionInteroperabilidad','FarmadocSucursal','FarmadocPermiso','FarmadocPerfil','UsuarioFoto','UsuarioZona','UsuarioModulo','ApiToken','AccesoApi','RrhhConfiguracionAsistencia','CorrelativoPatronal']);
 const q=s=>'"'+s.replace(/"/g,'""')+'"';
 const lit=s=>"'"+s.replace(/'/g,"''")+"'";
 function validarNodo(nodo,url,equipo){

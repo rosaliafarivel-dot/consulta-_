@@ -107,7 +107,7 @@ async function exacto(c, tx, id) {
   const [r] = await tx.$queryRawUnsafe(`SELECT CASE WHEN e.antes IS NULL THEN NULL ELSE ${exprEvento('e','antes',m)} END AS antes,
     CASE WHEN e.despues IS NULL THEN NULL ELSE ${exprEvento('e','despues',m)} END AS despues,b.previos
     FROM ${TAB}eventos e LEFT JOIN ${TAB}v3_base b ON b.evento_id=e.evento_id WHERE e.evento_id=$1::uuid`, id);
-  if(m.modelo==='Empresa'&&h.huella_modelo!==m.huella)for(const lado of ['antes','despues'])if(r[lado])for(const f of require('./esquema-empresa').nuevos){
+  if(m.modelo==='Empresa'&&h.huella_modelo!==m.huella)for(const lado of ['antes','despues'])if(r[lado])for(const f of require('./esquema-empresa').opcionales){
     if(r[lado][f.columna]?.sqlNull===null)r[lado][f.columna]=require('./valores').celda(null);
   }
   return require('./esquema-empresa').adaptar(c,{ ...h, ...r, clave: clave(r.despues || r.antes, m), base: r.previos !== null });

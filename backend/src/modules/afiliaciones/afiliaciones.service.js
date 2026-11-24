@@ -70,7 +70,12 @@ function mapAfiliacion(a) {
     personaId: a.personaId,
     enteGestor: a.enteGestor,
     empleadorId: a.empleadorId,
-    empleador: a.empleador ? { id: a.empleador.id, razonSocial: a.empleador.razonSocial, nit: a.empleador.nit } : null,
+    empleador: a.empleador ? {
+      id: a.empleador.id,
+      razonSocial: a.empleador.razonSocial,
+      nit: a.empleador.nit,
+      numeroPatronal: a.empleador.numeroPatronal ?? null,
+    } : null,
     condicion: a.condicion,
     condicionDetalle: a.condicionDetalle ?? null,
     numeroPatronal: a.numeroPatronal,

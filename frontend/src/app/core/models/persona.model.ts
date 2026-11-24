@@ -84,7 +84,7 @@ export interface Afiliacion {
   personaId: number;
   enteGestor: string;
   empleadorId: number | null;
-  empleador?: { id: number; razonSocial: string; nit: string } | null;
+  empleador?: { id: number; razonSocial: string; nit: string; numeroPatronal?: string | null } | null;
   condicion: CondicionAfiliado;
   /** Qué es ese "otro". Sólo con condición OTROS; null en las demás. */
   condicionDetalle?: string | null;

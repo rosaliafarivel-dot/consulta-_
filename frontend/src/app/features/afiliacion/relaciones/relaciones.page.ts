@@ -368,6 +368,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
 
     switch (r.parentesco) {
       case 'PADRE':
+      case 'MADRE':
         return { tipoDocumento: 'CERTIFICADO_NACIMIENTO', numeroDocumento: '' };
       case 'CONYUGE':
         return { tipoDocumento: 'CERTIFICADO_MATRIMONIO', numeroDocumento: '' };

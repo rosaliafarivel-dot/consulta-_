@@ -215,6 +215,9 @@ async function acreditar(id, datos, req) {
     if (antes.parentesco === 'PADRE' && tipoDocumento !== 'CERTIFICADO_NACIMIENTO') {
       throw new ApiError(400, 'documento_invalido', 'Para acreditar el vínculo con el padre, registre el certificado de nacimiento del titular');
     }
+    if (antes.parentesco === 'MADRE' && tipoDocumento !== 'CERTIFICADO_NACIMIENTO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar el vínculo con la madre, registre el certificado de nacimiento del titular');
+    }
     if (antes.parentesco === 'CONYUGE' && tipoDocumento !== 'CERTIFICADO_MATRIMONIO') {
       throw new ApiError(400, 'documento_invalido', 'Para acreditar al cónyuge, registre el certificado de matrimonio');
     }

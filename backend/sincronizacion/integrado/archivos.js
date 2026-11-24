@@ -27,10 +27,16 @@ async function registrar(c,tx,ruta,buffer){
 }
 function raiz(c,familia){if(!['uploads','dicom'].includes(familia))V.parar('FAMILIA_DE_ARCHIVO_INVALIDA');return path.resolve(c.backend,'uploads',familia==='dicom'?'dicom':'');}
 function rutaOrigen(c,familia,relativa){
-  if(typeof relativa!=='string'||path.isAbsolute(relativa)||relativa.includes('\0'))V.parar('RUTA_DE_ARCHIVO_INVALIDA');
-  const base=fs.realpathSync(raiz(c,familia)),p=path.resolve(base,relativa);
-  if(!p.startsWith(base+path.sep))V.parar('RUTA_FUERA_DE_UPLOADS');
-  const real=fs.realpathSync(p);if(!real.startsWith(base+path.sep)||!fs.statSync(real).isFile())V.parar('RUTA_FUERA_DE_UPLOADS');return real;
+  if(typeof relativa!=='string'||path.isAbsolute(relativa)||path.win32.isAbsolute(relativa)||relativa.includes('\0'))V.parar('RUTA_DE_ARCHIVO_INVALIDA');
+  const base=fs.realpathSync(raiz(c,familia)),normal=relativa.replaceAll('\\','/');
+  const resolver=r=>{const p=path.resolve(base,r);if(!p.startsWith(base+path.sep))V.parar('RUTA_FUERA_DE_UPLOADS');
+    const real=fs.realpathSync(p);if(!real.startsWith(base+path.sep)||!fs.statSync(real).isFile())V.parar('RUTA_FUERA_DE_UPLOADS');return real;};
+  try{return resolver(normal);}catch(e){
+    // Algunos registros legados incluyen ya la base uploads/dicom. La ruta
+    // literal tiene prioridad; sólo probar el sufijo exacto si no existe.
+    if(e.code!=='ENOENT'||familia!=='dicom'||!normal.startsWith('uploads/dicom/'))throw e;
+    return resolver(normal.slice('uploads/dicom/'.length));
+  }
 }
 async function prepararFila(c,tx,m,fila,operacion){
   const archivos=[];
@@ -115,4 +121,14 @@ async function materializar(c,tx,m,fila,frame,actual,antes=false,contexto=false)
     VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(origen,modelo,remota,columna,ruta_remota) DO UPDATE SET ruta_local=EXCLUDED.ruta_local,hash=EXCLUDED.hash`,frame.origen,m.modelo,remota,col,ruta,destino,a.hash);
   fila[col]=V.celda(destino);return fila;
 }
-module.exports={sql,info,cache,hashArchivo,prepararFila,recibirManifestos,solicitudes,bloques,recibirBloques,materializar,registrar};
+async function revisarDicom(c){
+  return c.p.$transaction(async tx=>{await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
+    const filas=await tx.$queryRawUnsafe('SELECT ind_ruta_archivo AS ruta FROM public.instancias_dicom');
+    const r={soloLectura:true,carpetaEsperada:raiz(c,'dicom'),registros:filas.length,encontrados:0,noDisponibles:0,permisosInsuficientes:0,rutasInseguras:0};
+    for(const f of filas)try{rutaOrigen(c,'dicom',f.ruta);r.encontrados++;}catch(e){
+      if(e.code==='EACCES'||e.code==='EPERM')r.permisosInsuficientes++;
+      else if(e.codigo)r.rutasInseguras++;else r.noDisponibles++;
+    }return r;
+  },{timeout:30000});
+}
+module.exports={sql,info,cache,hashArchivo,prepararFila,recibirManifestos,solicitudes,bloques,recibirBloques,materializar,registrar,rutaOrigen,revisarDicom};

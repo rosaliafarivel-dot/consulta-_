@@ -60,10 +60,12 @@ async function inicializar(c){
 }
 function errorSeguro(e){
   const ubicacion=String(e.stack||'').split('\n').map(l=>l.match(/[/\\](main|semillas|almacen|migraciones|valores|instalador)\.js:(\d+):\d+/)).find(Boolean);
-  return{codigo:e.codigo||e.code||'OPERACION_NO_COMPLETADA',subpaso:e.subpaso,
+  return{codigo:e.codigo||e.code||'OPERACION_NO_COMPLETADA',subpaso:e.subpaso,httpStatus:e.httpStatus,
     tipoError:e.name,ubicacion:ubicacion?ubicacion[1]+'.js:'+ubicacion[2]:undefined,
     ...(e.code==='ENOENT'&&typeof e.path==='string'?{archivoFaltante:e.path}:{})};
 }
+function redPendiente(e){return ['ECONNREFUSED','ECONNRESET','ENOTFOUND','EAI_AGAIN','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','TIEMPO_DE_CONEXION_AGOTADO'].includes(e.codigo||e.code)
+  ||e.codigo==='RECEPTOR_HTTP_NO_DISPONIBLE'&&[404,502,503,504].includes(e.httpStatus);}
 async function ciclo(c,maxMs=210000){
   const inicio=Date.now(),resumen={enviados:0,recibidos:0,aplicados:0,conflictos:0,bloques:0};
   for(let i=0;i<3000&&Date.now()-inicio<maxMs;i++){
@@ -80,7 +82,9 @@ async function main(){
   if(modo==='inicializar'){try{await inicializar(c);console.log(V.canon(await estado(c)));}finally{await c.p.$disconnect();}return;}
   if(modo==='ciclo'){
     if(nodo!=='hospital')V.parar('CICLO_SOLO_EN_HOSPITAL');
-    try{const r=await ciclo(c);console.log(V.canon({...r,estado:await estado(c)}));}finally{await c.p.$disconnect();}return;
+    try{const r=await ciclo(c);console.log(V.canon({...r,estado:await estado(c)}));}
+    catch(e){if(!redPendiente(e))throw e;console.log(V.canon({intercambioPendiente:true,...errorSeguro(e),reintentoAutomaticoSegundos:300,estado:await estado(c)}));}
+    finally{await c.p.$disconnect();}return;
   }
   if(nodo!=='principal')V.parar('SERVIDOR_SOLO_EN_PRINCIPAL');
   let trabajando=false,pendiente=false;
@@ -95,4 +99,4 @@ async function main(){
   for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{clearInterval(timer);servidor.close(()=>c.p.$disconnect().finally(()=>process.exit(0)));});
 }
 if(require.main===module)main().catch(e=>{console.error(V.canon(errorSeguro(e)));process.exitCode=1;});
-module.exports={cargar,estado,inicializar,ciclo,errorSeguro};
+module.exports={cargar,estado,inicializar,ciclo,errorSeguro,redPendiente};

@@ -271,7 +271,9 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   if (rol === 'BENEFICIARIO') {
     const enSede = sede ? { sedeId: sede } : {};
     condiciones.push({
-      afiliaciones: { none: enSede },
+      // Una persona con cobertura titular vigente no debe duplicarse en los
+      // resultados de beneficiarios, aunque la afiliación pertenezca a otra sede.
+      afiliaciones: { none: { fechaFin: null } },
       relacionComoBeneficiario: { some: { ...enSede, fechaFin: null, estado: { not: 'TERMINADA' } } },
     });
   }

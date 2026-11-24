@@ -20,7 +20,7 @@
         </app-form-field>
 
         <app-form-field label="Complemento" hint="Sólo si el documento lo lleva">
-          <ion-input type="text" [(ngModel)]="complemento" placeholder="Ej. 1A" (keyup.enter)="verificar()"></ion-input>
+          <ion-input type="text" appMask="mayusculas" [(ngModel)]="complemento" placeholder="Ej. 1A" (keyup.enter)="verificar()"></ion-input>
         </app-form-field>
       </div>
 

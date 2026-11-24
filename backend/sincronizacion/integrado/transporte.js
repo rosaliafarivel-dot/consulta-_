@@ -53,8 +53,12 @@ async function saliente(c,pedidos=[]){
   if(!Array.isArray(pedidos)||pedidos.length>20||!pedidos.every(V.uuid))V.parar('PETICIONES_INVALIDAS');
   if(!c.ultimaRevisionArchivos||Date.now()-c.ultimaRevisionArchivos>=300000){
     c.ultimaRevisionArchivos=Date.now();
-    const fallos=await c.p.$queryRawUnsafe(`SELECT evento_id::text AS id FROM ${A.TAB}v3_fallos_salida WHERE codigo='ARCHIVO_LOCAL_NO_DISPONIBLE' ORDER BY creado_en LIMIT 5`);
-    for(const f of fallos)try{await marco(c,f.id);await c.p.$executeRawUnsafe(`DELETE FROM ${A.TAB}v3_fallos_salida WHERE evento_id=$1::uuid`,f.id);}catch(e){if(!e.codigo&&!['ENOENT','EACCES','ENOTDIR'].includes(e.code))throw e;}
+    const fallos=await c.p.$queryRawUnsafe(`SELECT f.evento_id::text AS id FROM ${A.TAB}v3_fallos_salida f JOIN ${A.TAB}eventos e ON e.evento_id=f.evento_id
+      WHERE f.codigo='ARCHIVO_LOCAL_NO_DISPONIBLE' OR(f.codigo='REFERENCIA_JSON_AMBIGUA' AND e.modelo='CierreCensoEnfermeria') ORDER BY f.creado_en LIMIT 20`);
+    for(const f of fallos)try{await marco(c,f.id);await c.p.$executeRawUnsafe(`DELETE FROM ${A.TAB}v3_fallos_salida WHERE evento_id=$1::uuid`,f.id);}catch(e){
+      if(!e.codigo&&!['ENOENT','EACCES','ENOTDIR'].includes(e.code))throw e;
+      await c.p.$executeRawUnsafe(`UPDATE ${A.TAB}v3_fallos_salida SET codigo=$2 WHERE evento_id=$1::uuid`,f.id,e.codigo||'ARCHIVO_LOCAL_NO_DISPONIBLE');
+    }
   }
   const peer=c.nodo==='principal'?'hospital':'principal';
   const ids=await c.p.$queryRawUnsafe(`SELECT e.evento_id::text AS id FROM ${A.TAB}eventos e
@@ -150,7 +154,10 @@ async function confirmarAlias(c,ids){
 function leerCuerpo(req){return new Promise((resolve,reject)=>{let n=0;const partes=[];req.on('data',d=>{n+=d.length;if(n>MAX){req.destroy();reject(Error('CUERPO_GRANDE'));}else partes.push(d);});req.on('end',()=>resolve(Buffer.concat(partes)));req.on('error',reject);});}
 function responder(res,code,obj,headers={}){res.writeHead(code,{'content-type':'application/json','cache-control':'no-store',...headers});res.end(typeof obj==='string'||Buffer.isBuffer(obj)?obj:V.canon(obj));}
 function servidor(c){return async(req,res)=>{
-  if(req.url==='/salud')return responder(res,200,{servicio:'integra-sync-integrado',version:3,aplicacionAutomatica:true});
+  if(req.url==='/salud'){
+    try{const[r]=await c.p.$queryRawUnsafe(`SELECT activo,confirmado FROM ${A.TAB}v3_control WHERE id=1`);return responder(res,200,{servicio:'integra-sync-integrado',version:3,aplicacionAutomatica:!!r?.activo&&!!r?.confirmado});}
+    catch{return responder(res,503,{servicio:'integra-sync-integrado',version:3,aplicacionAutomatica:false});}
+  }
   if(req.url==='/v1/intercambio')return responder(res,409,{codigo:'ACTUALIZAR_INSTALADOR_HOSPITAL'});
   if(req.url!=='/v3/intercambio')return responder(res,404,{});
   if(req.method!=='POST')return responder(res,405,{});
@@ -174,7 +181,7 @@ function solicitar(c,body,ts,nonce){return new Promise((resolve,reject)=>{
     'x-integra-tiempo':ts,'x-integra-nonce':nonce,'x-integra-firma':legado.firma(c.key,'hospital-integrado-v3',ts,nonce,body)}},res=>{
     let n=0;const p=[];res.on('data',d=>{n+=d.length;if(n>MAX)req.destroy(Error('RESPUESTA_GRANDE'));else p.push(d);});
     res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body:Buffer.concat(p)}));res.on('error',reject);
-  });req.on('timeout',()=>req.destroy(Error('TIMEOUT')));req.on('error',reject);req.end(body);
+  });req.on('timeout',()=>req.destroy(new V.Pendiente('TIEMPO_DE_CONEXION_AGOTADO')));req.on('error',reject);req.end(body);
 });}
 async function intercambiar(c){
   const salida=await saliente(c,c.pedidos||[]);salida.aceptados=c.aceptados||[];salida.semillasAceptadas=c.semillasAceptadas||[];salida.semillasRechazadas=c.semillasRechazadas||[];salida.aliasAceptados=c.aliasAceptados||[];
@@ -182,7 +189,8 @@ async function intercambiar(c){
   const body=Buffer.from(V.canon(salida)),ts=String(Date.now()),nonce=crypto.randomBytes(16).toString('hex');
   if(body.length>MAX)V.parar('PETICION_GRANDE');
   const r=await solicitar(c,body,ts,nonce);
-  if(r.status!==200||!legado.verificarFirma(c.key,'principal-integrado-v3',ts,nonce,r.body,r.headers['x-integra-firma']))V.parar('RESPUESTA_NO_AUTENTICADA');
+  if(r.status!==200){const e=new V.Pendiente('RECEPTOR_HTTP_NO_DISPONIBLE');e.httpStatus=r.status;throw e;}
+  if(!legado.verificarFirma(c.key,'principal-integrado-v3',ts,nonce,r.body,r.headers['x-integra-firma']))V.parar('RESPUESTA_NO_AUTENTICADA');
   const entrada=JSON.parse(r.body),permitidos=new Set(salida.eventos.map(e=>e.evento_id));
   c.estadoRemoto=entrada.estadoRemoto;
   if(!Array.isArray(entrada.aceptados)||entrada.aceptados.some(id=>!permitidos.has(id)))V.parar('ACUSE_NO_CORRESPONDE');
