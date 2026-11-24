@@ -1,4 +1,4 @@
-const { vencimiento, situacion, dinero, impedimentos, requisitos, diaBolivia } = require('./reglas');
+const { vencimiento, situacion, dinero, impedimentos, requisitos, diaBolivia, mensajeDocumentosPendientes } = require('./reglas');
 const { desdePlanilla } = require('./recepcion');
 describe('Gestión de Planillas: reglas institucionales', () => {
   test.each([[2026, 9, '2026-10-31'], [2026, 1, '2026-02-28'], [2024, 1, '2024-02-29'], [2026, 2, '2026-03-31'], [2026, 12, '2027-01-31']])('vencimiento %s/%s', (a, m, fecha) => expect(vencimiento(a, m)).toBe(fecha));
@@ -15,8 +15,18 @@ describe('Gestión de Planillas: reglas institucionales', () => {
     const d = { estado: 'PENDIENTE', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', datos: {}, documentos: [{ tipo: 'COT01' }], verificaciones: [] };
     expect(requisitos(d).filter(r => r.aplica)).toHaveLength(5);
     expect(requisitos(d)[0].verificado).toBe(false);
-    expect(impedimentos(d)).toContain('Formulario COT-01: pendiente de verificación');
+    expect(impedimentos(d)).toContain(mensajeDocumentosPendientes);
     expect(requisitos({ ...d, diaPresentacion: '2026-11-01' }).filter(r => r.aplica)).toHaveLength(6);
+  });
+  test('interpreta resultados históricos inequívocos sin convertir los pendientes en decisiones', () => {
+    const d = { estado: 'PENDIENTE', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', datos: {}, verificaciones: [
+      { tipo: 'COT01', presentado: true, observaciones: 'Presentado' },
+      { tipo: 'PLANILLAS', faltante: true, observaciones: '   ' },
+      { tipo: 'GESTORA', inconsistencia: true, observaciones: 'Dato incorrecto' },
+      { tipo: 'PAGO_GESTORA', verificado: true },
+    ] };
+    const resultados = Object.fromEntries(requisitos(d).map(r => [r.tipo, r.estadoRevision]));
+    expect(resultados).toMatchObject({ COT01: 'EN_REVISION', PLANILLAS: 'EN_REVISION', GESTORA: 'RECHAZADO', PAGO_GESTORA: 'ACEPTADO' });
   });
   test('adaptador legado no inventa recibos, funcionarios ni pagos y preserva total', () => {
     const d = desdePlanilla({ id: 3, observaciones: 'Trámite: CUT-REAL-3', empresaId: 2, empresa: { razonSocial: 'Empresa', nit: '12' }, periodoGestion: 2026, periodoMes: 9,

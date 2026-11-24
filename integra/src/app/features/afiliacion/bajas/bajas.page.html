@@ -286,10 +286,9 @@
         </p>
         <ion-list>
           <ion-item *ngFor="let tipo of causalElegida?.documentos">
-            <ion-checkbox slot="start" [(ngModel)]="presentados[tipo].marcado"></ion-checkbox>
-            <ion-label>
+            <ion-checkbox labelPlacement="end" justify="start" [(ngModel)]="presentados[tipo].marcado">
               {{ etiquetaDocumento(tipo) }}<span class="requerido" *ngIf="esObligatorio(tipo)"> *</span>
-            </ion-label>
+            </ion-checkbox>
             <ion-input slot="end" class="numero-doc" placeholder="Nº"
                        [(ngModel)]="presentados[tipo].numero" [disabled]="!presentados[tipo].marcado"></ion-input>
           </ion-item>

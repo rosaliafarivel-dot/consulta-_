@@ -95,7 +95,8 @@ las respuestas JSON usan `{ data: ... }` y los errores el formato del backend.
 | GET `/:id/documentos/:archivoId` | Contenido del archivo autenticado y ligado al expediente |
 | POST `/:id/decision` | Aprobar/rechazar con versión, confirmación y clave idempotente |
 | POST `/:id/recibo` | Generar pendiente o recuperar exactamente el PDF guardado |
-| GET `/:id/auditoria?pagina=1` | Auditoría paginada del expediente |
+| GET `/:id/historial?pagina=1` | Historial paginado para consulta institucional con acciones registradas, responsables, fechas y estado actual |
+| GET `/:id/auditoria?pagina=1` | Auditoría técnica paginada de acceso administrativo |
 
 Filtros del listado: `q`, `categoria=todos|dentro|mora`, `orden=asc|desc`, `pagina`,
 `fechas=todas|hoy|semana|mes|rango`, `desde`, `hasta`, `periodo=AAAA-MM`, `empresaId`,

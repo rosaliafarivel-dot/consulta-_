@@ -1,0 +1,106 @@
+@mixin controles() {
+  :root {
+    --seleccion-azul: color-mix(in srgb, var(--ref-blue-400) 67%, var(--ref-blue-900));
+    --seleccion-borde: color-mix(in srgb, var(--text-secondary) 72%, var(--surface-raised));
+    --seleccion-marca: #fff;
+    --seleccion-transicion: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  input:is([type=checkbox], [type=radio]):not([hidden]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    box-sizing: border-box;
+    inline-size: 20px;
+    block-size: 20px;
+    min-block-size: 20px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    vertical-align: middle;
+    border: 1.5px solid var(--seleccion-borde);
+    border-radius: 50%;
+    background: var(--surface-raised);
+    color: var(--seleccion-marca);
+    transition: var(--seleccion-transicion);
+    cursor: pointer;
+
+    &::before {
+      content: '';
+      inline-size: 12px;
+      block-size: 12px;
+      background: currentColor;
+      clip-path: polygon(7% 49%, 22% 35%, 42% 56%, 80% 15%, 96% 29%, 43% 86%);
+      transform: scale(0);
+      transition: transform 150ms ease;
+    }
+
+    &[type=radio]::before { clip-path: circle(29%); }
+    &:indeterminate::before { clip-path: inset(41% 12% round 1px); }
+
+    &:is(:checked, :indeterminate) {
+      background: var(--seleccion-azul);
+      border-color: var(--seleccion-azul);
+      &::before { transform: scale(1); }
+    }
+
+    &:hover:enabled { border-color: var(--brand-primary); }
+    &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+    &:disabled { cursor: default; opacity: .5; }
+    &[aria-invalid=true] { border-color: var(--status-danger); }
+  }
+
+  label:has(input:is([type=checkbox], [type=radio]):enabled) { cursor: pointer; }
+
+  ion-checkbox {
+    --size: 20px;
+    --border-radius: 50%;
+    --border-width: 1.5px;
+    --border-color: var(--seleccion-borde);
+    --checkbox-background: var(--surface-raised);
+    --checkbox-background-checked: var(--seleccion-azul);
+    --border-color-checked: var(--seleccion-azul);
+    --checkmark-color: var(--seleccion-marca);
+    --checkmark-width: 2.5px;
+    --transition: var(--seleccion-transicion);
+  }
+
+  ion-radio {
+    --color: var(--seleccion-borde);
+    --color-checked: var(--seleccion-azul);
+    --border-radius: 50%;
+    --inner-border-radius: 50%;
+  }
+
+  ion-radio::part(container), ion-alert :is(.alert-checkbox-icon, .alert-radio-icon) {
+    border-radius: 50%;
+    transition: var(--seleccion-transicion);
+  }
+
+  ion-alert :is(.alert-checkbox-icon, .alert-radio-icon) { border-color: var(--seleccion-borde); }
+  ion-alert [aria-checked=true] :is(.alert-checkbox-icon, .alert-radio-inner) { background: var(--seleccion-azul); }
+  ion-alert [aria-checked=true] :is(.alert-checkbox-icon, .alert-radio-icon) { border-color: var(--seleccion-azul); }
+  ion-alert [aria-checked=true] .alert-checkbox-inner { border-color: var(--seleccion-marca); }
+
+  :is(ion-checkbox, ion-radio):hover:not([aria-disabled=true])::part(container),
+  ion-alert button[aria-checked]:enabled:hover :is(.alert-checkbox-icon, .alert-radio-icon) { border-color: var(--brand-primary); }
+
+  :is(ion-checkbox, ion-radio):focus-within::part(container),
+  ion-alert button[aria-checked]:focus-visible :is(.alert-checkbox-icon, .alert-radio-icon) {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+
+  :is(ion-checkbox, ion-radio):is([aria-invalid=true], .ion-invalid.ion-touched)::part(container) { border-color: var(--status-danger); }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root { --seleccion-transicion: none; }
+    input:is([type=checkbox], [type=radio])::before { transition: none; }
+  }
+
+  @media (forced-colors: active) {
+    :root { --seleccion-azul: Highlight; --seleccion-borde: ButtonText; --seleccion-marca: HighlightText; }
+    input:is([type=checkbox], [type=radio]):not([hidden]) { appearance: auto; }
+    input:is([type=checkbox], [type=radio])::before { content: none; }
+  }
+}

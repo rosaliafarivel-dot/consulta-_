@@ -2423,7 +2423,7 @@ async function aprobarPlanillaVentanilla(planillaId, datos = {}, req = null, emp
       include: includePlanilla,
     });
 
-    const nroComprobante = datos.nroComprobanteDeposito || datos.nroComprobante || 'S/N';
+    const nroComprobante = await require('../gestion-planillas/comprobantes').reservarVentanilla(tx, p.id, datos.nroComprobanteDeposito ?? datos.nroComprobante);
     const banco = datos.bancoDeposito || datos.banco || 'BANCO UNIÓN S.A.';
     const fechaDep = datos.fechaDeposito ? new Date(datos.fechaDeposito) : new Date();
 
@@ -2438,6 +2438,12 @@ async function aprobarPlanillaVentanilla(planillaId, datos = {}, req = null, emp
     });
 
     return p;
+  }).catch(async error => {
+    if (error.code === 'comprobante_duplicado') await prisma.eventoGestion.create({ data: {
+      usuarioId: req?.usuario?.id ? Number(req.usuario.id) : null,
+      operacion: 'COMPROBANTE_DUPLICADO', resultado: `Ventanilla: planilla #${plsId}`,
+    } });
+    throw error;
   });
 
   return mapPlanillaSalarios(actualizada);

@@ -2392,6 +2392,8 @@ model DeclaracionGestion {
   total Decimal @db.Decimal(14, 2)
   datos Json
   pagoVerificado Json?
+  excepcional Boolean @default(false)
+  justificacionExcepcional String?
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
   planilla PlanillaSalarios? @relation(fields: [planillaId], references: [id], onDelete: Restrict)
   documentos DocumentoGestion[]
@@ -2417,6 +2419,7 @@ model DocumentoGestion {
   usuarioId Int?
   creadoEn DateTime @default(now())
   declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  verificaciones VerificacionGestion[]
   @@unique([declaracionId, tipo, sha256])
   @@map("gestion_documentos")
 }
@@ -2426,6 +2429,13 @@ model VerificacionGestion {
   id String @id @default(uuid())
   declaracionId String
   tipo String
+  instancia String @default("principal")
+  secuencia Int @default(0)
+  presentado Boolean @default(false)
+  retirado Boolean @default(false)
+  archivoId String?
+  pago Json?
+  archivo DocumentoGestion? @relation(fields: [archivoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   verificado Boolean
   inconsistencia Boolean @default(false)
   observaciones String
@@ -2434,7 +2444,16 @@ model VerificacionGestion {
   fecha DateTime @default(now())
   declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
   @@index([declaracionId, tipo, fecha])
+  @@index([declaracionId, tipo, instancia, secuencia], map: "gestion_verificaciones_instancia_idx")
   @@map("gestion_verificaciones")
+}
+
+/// Reserva inmutable del identificador bancario, incluso después de una corrección.
+model ReservaComprobante {
+  numero String @id
+  propietario String
+  creadoEn DateTime @default(now())
+  @@map("gestion_reservas_comprobantes")
 }
 
 model DecisionGestion {

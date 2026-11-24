@@ -77,9 +77,9 @@
                       <ion-input [(ngModel)]="formEditar.observaciones"></ion-input>
                     </ion-item>
                     <div class="edicion-turnos">
-                      <ion-checkbox [(ngModel)]="formEditar.manana"></ion-checkbox> Mañana
-                      <ion-checkbox [(ngModel)]="formEditar.tarde"></ion-checkbox> Tarde
-                      <ion-checkbox [(ngModel)]="formEditar.noche"></ion-checkbox> Noche
+                      <ion-checkbox labelPlacement="end" [(ngModel)]="formEditar.manana">Mañana</ion-checkbox>
+                      <ion-checkbox labelPlacement="end" [(ngModel)]="formEditar.tarde">Tarde</ion-checkbox>
+                      <ion-checkbox labelPlacement="end" [(ngModel)]="formEditar.noche">Noche</ion-checkbox>
                     </div>
                     <div class="edicion-botones">
                       <ion-button size="small" fill="clear" (click)="cancelarEdicionItem()">Cancelar</ion-button>

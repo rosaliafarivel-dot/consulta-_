@@ -14,6 +14,21 @@
   <!-- Kept in sync with ThemeService — light/dark canvas color behind the
        translucent status bar / browser chrome. -->
   <meta name="theme-color" content="#F4F6FB" />
+  <script>
+    (() => {
+      let tema;
+      try { tema = JSON.parse(localStorage.getItem('integra_tema')); } catch { /* Usar la preferencia del sistema. */ }
+      const oscuro = tema === 'oscuro' || (tema !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (oscuro) {
+        document.documentElement.classList.add('ion-palette-dark');
+        document.querySelector('meta[name="theme-color"]').content = '#0E141F';
+      }
+    })();
+  </script>
+  <style>
+    html { color-scheme: light; background-color: #F4F6FB; }
+    html.ion-palette-dark { color-scheme: dark; background-color: #0E141F; }
+  </style>
 
   <link rel="icon" type="image/png" href="assets/icon/favicon.png" />
 

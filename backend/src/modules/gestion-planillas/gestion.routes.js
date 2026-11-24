@@ -25,9 +25,15 @@ const validar = esquema => (req, res, next) => {
   if (!resultado.success) return next(new ApiError(400, 'datos_invalidos', 'Revise los datos obligatorios y la longitud de las observaciones.'));
   req.body = resultado.data; next();
 };
-const verificacion = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['COT01', 'PLANILLAS', 'LIQUIDACION', 'PAGO', 'GESTORA', 'PAGO_GESTORA']),
+const revision = z.number().int().nonnegative();
+const instancia = z.union([z.literal('principal'), z.uuid()]);
+const verificacion = z.object({ revision, tipo: z.enum(['COT01', 'PLANILLAS', 'LIQUIDACION', 'PAGO', 'GESTORA', 'PAGO_GESTORA']),
   verificado: z.boolean(), faltante: z.boolean().optional(), inconsistencia: z.boolean().optional(), observaciones: z.string().max(2000).optional(),
-  pago: z.object({ banco: z.string().max(120).optional(), comprobante: z.string().max(120), fechaPago: z.string(), fechaPresencial: z.string().optional(), monto: z.string() }).optional() });
+  instancia: instancia.optional(), accion: z.enum(['AGREGAR', 'RETIRAR', 'REVISAR']).optional(), presentado: z.boolean().optional(), archivoId: z.uuid().nullable().optional(),
+  confirmarRetiro: z.boolean().optional(),
+  pago: z.object({ banco: z.string().max(120).optional(), comprobante: z.string().trim().max(120), fechaPago: z.string().optional(), fechaPresencial: z.string().optional(), monto: z.string().optional() }).optional() });
+const excepcional = z.object({ revision, excepcional: z.boolean(), justificacion: z.string().max(3000), confirmarArchivo: z.boolean().optional() });
+const consultaComprobante = z.object({ tipo: z.enum(['PAGO', 'PAGO_GESTORA']), instancia, comprobante: z.string().trim().max(120) });
 const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80) });
 router.get('/eventos', asyncHandler(async (req, res) => require('./tiempo-real').emitir(req, res, async () => { require('jsonwebtoken').verify(require('./acceso-portal').tokenDe(req), require('../../config/env').jwtSecret); await s.actor(req.usuario); return null; })));
 router.get('/cambios', json(async r => { await s.actor(r.usuario); return { revision: await require('./tiempo-real').revision() }; }));
@@ -38,7 +44,11 @@ router.get('/buscar', json(r => s.buscar(r.query.codigo || '', r.usuario)));
 router.post('/sincronizar', json(r => require('./recepcion').sincronizarHistorico(r.usuario)));
 router.get('/:id', json(r => s.detalle(r.params.id, r.usuario)));
 router.get('/:id/auditoria', json(r => s.auditoria(r.params.id, r.query.pagina, r.usuario)));
+router.get('/:id/historial', json(r => s.historial(r.params.id, r.query.pagina, r.usuario)));
+router.get('/:id/documentos-portal', json(r => s.documentosPortal(r.params.id, r.usuario)));
 router.post('/:id/verificaciones', validar(verificacion), json(r => s.verificar(r.params.id, r.body, r.usuario)));
+router.post('/:id/caso-excepcional', validar(excepcional), json(r => s.cambiarExcepcional(r.params.id, r.body, r.usuario)));
+router.post('/:id/disponibilidad-comprobante', validar(consultaComprobante), json(r => s.consultarComprobante(r.params.id, r.body, r.usuario)));
 router.post('/:id/decision', validar(decision), json(r => s.decidir(r.params.id, r.body, r.usuario)));
 router.get('/:id/documentos/:archivoId', asyncHandler(async (req, res) => {
   const a = await s.archivo(req.params.id, req.params.archivoId, req.usuario);

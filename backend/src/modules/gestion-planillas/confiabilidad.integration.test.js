@@ -14,7 +14,7 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   const body = (extra = {}) => ({ gestion, mes, fechaPago: hoy, presentar: true, claveOperacion: crypto.randomUUID(), trabajadores: [{ ...worker }], ...extra });
   const cab = t => ({ Authorization: `Bearer ${t}` });
   beforeAll(async () => {
-    base = await require('./base-pruebas').preparar(); p = base.p;
+    base = await require('./base-pruebas').preparar({ tablasAdicionales: ['sanciones_planilla'] }); p = base.p;
     await p.rol.create({ data: { id: 940001, codigo: 'admin', nombre: 'QA' } });
     await p.usuario.create({ data: { id: 940001, nombre: 'Revisor', apellido: 'QA', usuario: 'seguridad_qa', email: 'seguridad@example.invalid', passwordHash: 'NO_LOGIN', rolId: 940001 } });
     admin = require('jsonwebtoken').sign({ sub: 940001, rolCodigo: 'admin' }, require('../../config/env').jwtSecret);
@@ -47,7 +47,7 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   async function verificar(d, monto = d.total) {
     for (const requisito of d.requisitos.filter(r => r.aplica)) {
       const res = await interno('post', `/${d.id}/verificaciones`, { revision: d.revision, tipo: requisito.tipo, verificado: true,
-        pago: { banco: 'Banco QA', comprobante: `QA-${d.id}`, fechaPago: hoy, fechaPresencial: hoy, monto } });
+        pago: { banco: 'Banco QA', comprobante: `QA-${d.id}-${requisito.tipo}`, fechaPago: hoy, fechaPresencial: hoy, monto } });
       expect(res.status).toBe(200); d = res.body.data;
     }
     return d;
@@ -108,6 +108,12 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
 
   test('rechazo permite rectificar sin modificar original; un reintento antiguo conserva su NTC', async () => {
     const e = await empresa(), datos = body(); let d = await expediente(e, datos);
+    for (const r of d.requisitos.filter(requisito => requisito.aplica)) {
+      const respuesta = await interno('post', `/${d.id}/verificaciones`, { revision: d.revision, tipo: r.tipo,
+        verificado: false, inconsistencia: true, observaciones: 'La documentación requiere corrección' });
+      expect(respuesta.status).toBe(200);
+      d = respuesta.body.data;
+    }
     expect((await decidir(d, 'RECHAZADA')).status).toBe(200);
     const periodos = (await portal(e, 'get', `/empresas/${e.id}/periodos-sugeridos`)).body.data;
     expect(periodos.periodoSugerido.estadoPeriodo).toBe('RECHAZADA');
@@ -116,6 +122,10 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
     expect(nueva.status).toBe(201); expect(nueva.body.data.codigoTramite).not.toBe(d.codigo);
     const original = (await interno('get', `/${d.id}`)).body.data;
     expect(original.estado).toBe('RECHAZADA'); expect(original.datos.portal.trabajadores[0].bonoProduccion).toBe(500);
+    const documentos = await interno('get', `/${d.id}/documentos-portal`);
+    expect(documentos.status).toBe(200);
+    expect(documentos.body.data).toMatchObject({ codigo: d.codigo, gestion, mes, portal: { empresa: { id: e.id }, trabajadores: [{ bonoProduccion: 500 }] } });
+    expect((await request(app).get(`/api/cotizaciones/gestion-planillas/${d.id}/documentos-portal`).set(cab(e.token))).status).toBe(403);
     const historial = (await portal(e, 'get', `/empresas/${e.id}/mis-declaraciones`)).body.data;
     expect(historial).toHaveLength(2); expect(historial.filter(x => x.editableEnPortal)).toHaveLength(0);
     expect((await declarar(e, datos)).body.data.codigoTramite).toBe(d.codigo);
@@ -151,6 +161,26 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
     expect((await p.planillaSalarios.findFirst({ where: { empresaId: e.id } })).estado).toBe('APROBADA');
     const m = await p.matrizControlAportes.findFirst({ where: { empresaId: e.id } }); expect(m.estadoAporte).toBe('VIGENTE'); expect(Number(m.montoAdeudado)).toBe(0);
     expect((await portal(e, 'get', `/empresas/${e.id}/mis-declaraciones`)).body.data[0].estado).toBe('APROBADA');
+  });
+
+  test('la ruta anterior de ventanilla comparte la reserva de Gestión de Planillas', async () => {
+    const e = await empresa(), otra = await empresa();
+    const d = await expediente(e);
+    const codigo = '000-VENTANILLA-QA';
+    expect((await interno('post', `/${d.id}/verificaciones`, { revision: d.revision, tipo: 'PAGO', verificado: true,
+      pago: { comprobante: codigo, fechaPago: hoy, monto: d.total } })).status).toBe(200);
+    const legada = await p.planillaSalarios.create({ data: { empresaId: otra.id, periodoGestion: gestion, periodoMes: mes,
+      fechaPresentacion: new Date(hoy), numeroEmpleados: 1, tipoPlanilla: 'ACTIVO_10', estado: 'PRESENTADA', totalAporte: '330.00',
+      detalles: { create: { ciTrabajador: 'QA-LEGADO', nombreTrabajador: 'Persona QA', totalGanado: '3300.00', haberBasico: '3300.00',
+        montoAporte: '330.00', porcentajeAporte: '10.00', baseCalculo: '3300.00' } } } });
+    const intentar = comprobante => request(app).post(`/api/cotizaciones/planillas/${legada.id}/aprobar-ventanilla`).set(cab(admin))
+      .send({ montoDepositado: '330.00', nroComprobante: comprobante });
+    const repetido = await intentar(' 000-ventanilla-qa ');
+    expect(repetido.status).toBe(409);
+    expect(repetido.body.error.code).toBe('comprobante_duplicado');
+    expect((await p.planillaSalarios.findUnique({ where: { id: legada.id } })).estado).toBe('PRESENTADA');
+    expect((await intentar('001-VENTANILLA-QA')).status).toBe(200);
+    expect(await p.reservaComprobante.count({ where: { numero: '001-VENTANILLA-QA' } })).toBe(1);
   });
 
   test('clonación conserva identidad y todos los conceptos salariales; nivelación correcta', async () => {

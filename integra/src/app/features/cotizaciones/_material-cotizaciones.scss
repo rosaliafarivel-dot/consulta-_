@@ -8,7 +8,7 @@
   background: var(--ref-white);
   border-radius: $radio;
   border-color: var(--ref-neutral-200);
-  box-shadow: inset 0 1px var(--ref-white), 0 4px 18px color-mix(in srgb, var(--ref-neutral-950) 6%, transparent);
+  box-shadow: var(--cotizaciones-sombra, inset 0 1px var(--ref-white), 0 4px 18px color-mix(in srgb, var(--ref-neutral-950) 6%, transparent));
 
   @supports (backdrop-filter: blur(12px)) {
     background: color-mix(in srgb, var(--ref-white) 78%, transparent);

@@ -57,6 +57,7 @@
             </td>
             <td *ngFor="let tiene of fila.accesos; let i = index" class="col-acceso">
               <ion-checkbox
+                [attr.aria-label]="fila.modulo.mdl_nombre + ' · ' + roles[i].rls_nombre"
                 [checked]="tiene"
                 (ionChange)="alternar(fila.modulo.mdl_id, roles[i].rls_id)">
               </ion-checkbox>

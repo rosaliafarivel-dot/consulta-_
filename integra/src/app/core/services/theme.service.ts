@@ -72,6 +72,9 @@ export class ThemeService {
   }
 
   private leerPreferencia(): Tema {
-    return this.storage.obtener<Tema>(TEMA_KEY) ?? 'auto';
+    try {
+      const tema = this.storage.obtener<Tema>(TEMA_KEY);
+      return tema === 'claro' || tema === 'oscuro' ? tema : 'auto';
+    } catch { return 'auto'; }
   }
 }

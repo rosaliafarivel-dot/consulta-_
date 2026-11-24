@@ -27,6 +27,7 @@ const preRecepcionarPlanilla = asyncHandler(async (req, res) => {
 });
 
 const aprobarPlanillaVentanilla = asyncHandler(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario, true);
   const empresaId = req.params.empresaId;
   const planillaId = req.params.id || req.params.planillaId;
   res.json({ data: await service.aprobarPlanillaVentanilla(planillaId, req.body || {}, req, empresaId) });

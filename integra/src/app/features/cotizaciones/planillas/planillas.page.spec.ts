@@ -1,5 +1,5 @@
-import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
-import { EMPTY } from 'rxjs';
+import { ActualizacionPlanillas, TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
+import { Subject } from 'rxjs';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -9,17 +9,143 @@ import { of, throwError } from 'rxjs';
 import { PlanillasPage } from './planillas.page';
 import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
 import { GestionPlanillasService } from './gestion-planillas.service';
-import { DeclaracionGestion } from './gestion-planillas.model';
+import { DeclaracionGestion, HistorialExpediente, RequisitoGestion, VerificacionGestion } from './gestion-planillas.model';
+import type { ExpedienteDocumentalPortal } from './documentos-portal';
+import { ThemeService } from '../../../core/services/theme.service';
+import { StorageService } from '../../../core/services/storage.service';
+import { NgZone } from '@angular/core';
+import { CotizacionesPage } from '../cotizaciones.page';
+import { ModuloService } from '../../../core/services/modulo.service';
 
 describe('Gestión de Planillas: revisión', () => {
   let api: jasmine.SpyObj<GestionPlanillasService>;
-  beforeEach(() => {
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel']);
+  let cambios: Subject<ActualizacionPlanillas>;
+  let ionicInicializado = false;
+  beforeEach(async () => {
+    cambios = new Subject();
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
-    TestBed.configureTestingModule({ declarations: [PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md' })], providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },{ provide: GestionPlanillasService, useValue: api }] });
+    TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
+      { provide: TiempoRealPlanillasService, useValue: { observar: () => cambios } }, { provide: GestionPlanillasService, useValue: api },
+      { provide: ModuloService, useValue: { obtenerModulos: () => of([]), obtenerMenusDeModulo: () => of([]) } },
+    ] });
+    if (!ionicInicializado) {
+      // Cargar los componentes antes de que las pruebas de fechas activen el reloj virtual.
+      const inicio = TestBed.createComponent(PlanillasPage);
+      inicio.detectChanges();
+      await Promise.all(['ion-content', 'ion-modal'].map(tag => customElements.whenDefined(tag)));
+      const elementos = Array.from(inicio.nativeElement.querySelectorAll('ion-content, ion-modal')) as (HTMLElement & { componentOnReady: () => Promise<unknown> })[];
+      await Promise.all(elementos.map(elemento => elemento.componentOnReady()));
+      inicio.destroy();
+      ionicInicializado = true;
+    }
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('abre el historial bajo demanda, distingue borradores y muestra decisiones guardadas y cambios externos', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const requisito: RequisitoGestion = { tipo: 'COT01', nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true,
+      verificado: false, archivos: [], verificacion: null };
+    const inicial = { ...declaracion(), requisitos: [requisito] };
+    const vacio: HistorialExpediente = { estado: 'PENDIENTE', excepcional: false, pagina: 1, paginas: 1, revision: inicial.revision, entradas: [] };
+    api.detalle.and.returnValue(of(inicial));
+    api.historial.and.returnValue(of(vacio));
+    c.abrir(inicial.id, 'seguimiento');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const boton = root.querySelector<HTMLButtonElement>('#titulo-historial-expediente')!;
+    const panel = root.querySelector<HTMLElement>('#historial-expediente')!;
+    expect(boton.textContent).toContain('Historial del expediente');
+    expect(boton.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBeTrue();
+    expect(api.historial).not.toHaveBeenCalled();
+    boton.click(); fixture.detectChanges();
+    expect(boton.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.textContent).toContain('Aún no hay acciones registradas');
+
+    c.abrirRechazoDocumento(requisito);
+    c.edicion(requisito).motivo = 'El formulario está incompleto';
+    fixture.detectChanges();
+    expect(panel.querySelector('.historial-borrador')?.textContent).toContain('cambios sin guardar');
+    expect(panel.querySelectorAll('.historial-linea li').length).toBe(0);
+    expect(api.historial).toHaveBeenCalledTimes(1);
+
+    const rechazo: VerificacionGestion = { tipo: 'COT01', verificado: false, inconsistencia: true, fecha: '2026-11-24T16:18:00Z',
+      funcionario: 'Revisora QA', observaciones: 'El formulario está incompleto' };
+    const revisada = { ...inicial, revision: inicial.revision + 1, requisitos: [{ ...requisito, verificacion: rechazo }] };
+    const evento = { fecha: rechazo.fecha, funcionario: rechazo.funcionario, tipo: 'rechazado' as const, titulo: 'Se rechazó el documento.',
+      documento: 'Formulario COT-01', estadoAnterior: null, detalle: { etiqueta: 'Motivo', texto: rechazo.observaciones } };
+    api.verificar.and.returnValue(of(revisada));
+    api.historial.and.returnValue(of({ ...vacio, revision: revisada.revision, entradas: [evento] }));
+    c.confirmarRechazoDocumento(requisito);
+    fixture.detectChanges();
+    expect(panel.querySelector('.historial-borrador')).toBeNull();
+    expect(panel.textContent).toContain('El formulario está incompleto');
+    expect(panel.textContent).toContain('Revisora QA');
+    expect(panel.querySelector('time')?.textContent).toContain('24/11/2026 12:18');
+    expect(panel.querySelectorAll('.historial-linea li').length).toBe(1);
+    const iconoRechazo = panel.querySelector<HTMLElement>('.historial-icono')!;
+    const contenedor = TestBed.createComponent(CotizacionesPage);
+    contenedor.detectChanges();
+    contenedor.nativeElement.append(root);
+    const html = document.documentElement;
+    const temaAnterior = html.classList.contains('ion-palette-dark');
+    try {
+      html.classList.remove('ion-palette-dark');
+      const fondoClaro = getComputedStyle(iconoRechazo).backgroundColor;
+      const textoClaro = getComputedStyle(iconoRechazo).color;
+      html.classList.add('ion-palette-dark');
+      expect(getComputedStyle(iconoRechazo).backgroundColor).not.toBe(fondoClaro);
+      expect(getComputedStyle(iconoRechazo).color).not.toBe(textoClaro);
+      expect(iconoRechazo.querySelector('ion-icon')?.getAttribute('aria-hidden')).toBe('true');
+    } finally {
+      html.classList.toggle('ion-palette-dark', temaAnterior);
+    }
+
+    c.abrirRechazoDocumento(revisada.requisitos[0]);
+    c.edicion(revisada.requisitos[0]).motivo = 'Borrador local';
+    const finalizada = { ...revisada, estado: 'RECHAZADA' as const, revision: revisada.revision + 1 };
+    api.detalle.and.returnValue(of(finalizada));
+    api.historial.and.returnValue(of({ ...vacio, estado: finalizada.estado, revision: finalizada.revision, entradas: [
+      { ...evento, titulo: 'Se rechazó la declaración.', documento: null }, evento,
+    ] }));
+    cambios.next({ conectado: true, cambio: true }); fixture.detectChanges();
+    expect(c.actualizacionPendiente).toBeTrue();
+    expect(c.edicion(revisada.requisitos[0]).motivo).toBe('Borrador local');
+    expect(panel.querySelector('.historial-estado')?.textContent).toContain('Rechazada');
+    expect(panel.textContent).toContain('Se rechazó la declaración.');
+    expect(panel.textContent).not.toContain('Borrador local');
+    boton.click(); fixture.detectChanges();
+    expect(panel.hidden).toBeTrue();
+    fixture.destroy();
+    contenedor.destroy();
+  });
+
+  it('permite recuperar una consulta fallida y cancela el historial al abrir otro expediente', () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const inicial = declaracion();
+    api.detalle.and.returnValue(of(inicial));
+    api.historial.and.returnValue(throwError(() => ({ status: 503 })));
+    c.abrir(inicial.id, 'seguimiento');
+    c.alternarHistorial();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.historial-error')?.textContent).toContain('No se pudo cargar');
+    const pendiente = new Subject<HistorialExpediente>();
+    api.historial.and.returnValue(pendiente);
+    root.querySelector<HTMLButtonElement>('.historial-error button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('.historial-aviso')?.textContent).toContain('Cargando');
+    const nuevo = { ...inicial, id: 'otro' };
+    api.detalle.and.returnValue(of(nuevo));
+    c.abrir(nuevo.id, 'seguimiento');
+    expect(pendiente.observed).toBeFalse();
+    expect(c.historialAbierto).toBeFalse();
+    expect(c.historialExpediente).toBeNull();
+    fixture.destroy();
+  });
+
   it('descarga el Excel del recibo emitido y libera la URL temporal', fakeAsync(() => {
     const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
     c.declaracion = { ...declaracion(), estado: 'APROBADA', decision: { tipo: 'APROBADA', funcionario: 'Revisor', fecha: '2026-11-17', motivo: '', recibo: { id: 'r1', numero: 'REC-001', fecha: '2026-11-17', total: '330.01', datos: { saldo: '0.00', af06: {} } } } };
@@ -64,11 +190,13 @@ describe('Gestión de Planillas: revisión', () => {
     const r = { tipo: 'COT01' as const, nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
     c.declaracion = { ...declaracion(), requisitos: [r] }; fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('input[type=file]')).toBeNull();
-    const checkbox = fixture.nativeElement.querySelector('.verificacion input[type=checkbox]') as HTMLInputElement;
-    expect(checkbox.disabled).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.verificacion select')).toBeNull();
+    const aceptar = fixture.nativeElement.querySelector('.aceptar-documento') as HTMLButtonElement;
+    expect(aceptar.disabled).toBeFalse();
     api.verificar.and.returnValue(throwError(() => ({ status: 503 })));
-    checkbox.click(); fixture.detectChanges();
-    expect(api.verificar).toHaveBeenCalled(); expect(c.verificados).toBe(0); expect(checkbox.checked).toBeFalse(); expect(c.error).toBeTruthy(); fixture.destroy();
+    aceptar.click(); fixture.detectChanges();
+    expect(api.verificar).toHaveBeenCalled(); expect(c.progresoDocumental.revisados).toBe(0);
+    expect(c.estadoVisible(r)).toBe('EN_REVISION'); expect(c.error).toBeTruthy(); fixture.destroy();
   });
   it('selecciona empresas con teclado y permite limpiar sin conservar el historial anterior', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
@@ -79,9 +207,10 @@ describe('Gestión de Planillas: revisión', () => {
   });
   it('al abrir otro expediente limpia confirmación, motivos y observaciones anteriores', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
-    c.declaracion = declaracion(); c.confirmacion = 'RECHAZADA'; c.motivo = 'Incidencia de otro expediente'; c.observaciones.COT01 = 'Anterior';
+    const r: RequisitoGestion = { tipo: 'COT01', nombre: 'COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
+    c.declaracion = { ...declaracion(), requisitos: [r] }; c.confirmacion = 'RECHAZADA'; c.motivo = 'Incidencia de otro expediente'; c.edicion(r).observaciones = 'Anterior';
     api.detalle.and.returnValue(of({ ...declaracion(), id: 'otro', requisitos: [] })); c.cargar('otro');
-    expect(c.confirmacion).toBeNull(); expect(c.motivo).toBe(''); expect(c.observaciones).toEqual({}); expect(c.problemasDocumentales).toEqual([]); fixture.destroy();
+    expect(c.confirmacion).toBeNull(); expect(c.motivo).toBe(''); expect(c.edicion(r).observaciones).toBe(''); expect(c.pendientesDocumentales).toBeFalse(); fixture.destroy();
   });
   it('renderiza sólo las tres pestañas solicitadas y transfiere el identificador sin otra búsqueda', () => {
     const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
@@ -103,10 +232,28 @@ describe('Gestión de Planillas: revisión', () => {
     tabs[2].click(); fixture.detectChanges(); expect(fixture.componentInstance.vista).toBe('historial');
     fixture.destroy();
   });
-  it('bloquea aprobar incompletas pero permite confirmar un rechazo con motivo', () => {
-    const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = declaracion();
-    expect(c.aprobarHabilitado).toBeFalse(); c.prepararDecision('RECHAZADA'); c.confirmarRevision = true; c.confirmar(); expect(api.decidir).not.toHaveBeenCalled();
-    c.motivo = 'Falta COT-01'; api.decidir.and.returnValue(of({ ...declaracion(), estado: 'RECHAZADA' })); c.confirmar(); expect(api.decidir).toHaveBeenCalled(); expect(c.confirmacion).toBeNull(); fixture.destroy();
+  it('impide ambas decisiones con documentos pendientes y exige motivo para confirmar el rechazo global', () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const r: RequisitoGestion = { tipo: 'COT01', nombre: 'COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
+    c.declaracion = { ...declaracion(), requisitos: [r] };
+    const root = fixture.nativeElement as HTMLElement;
+    c.vista = 'revision'; fixture.detectChanges();
+    for (const tipo of ['APROBADA', 'RECHAZADA'] as const) {
+      c.prepararDecision(tipo);
+      expect(c.confirmacion).toBeNull();
+    }
+    fixture.detectChanges();
+    expect(root.querySelector('.documento-pendiente')).not.toBeNull();
+    expect(root.textContent).toContain('Existen documentos pendientes de revisión');
+    expect(c.desplegados.has('COT01-principal')).toBeTrue();
+    r.verificacion = { tipo: r.tipo, inconsistencia: true, verificado: false, observaciones: 'No se presentó', funcionario: 'QA', fecha: '2026-11-20' };
+    c.prepararDecision('RECHAZADA'); c.confirmarRevision = true;
+    for (const motivo of ['', ' \t\n ']) {
+      c.motivo = motivo; c.confirmar(); expect(api.decidir).not.toHaveBeenCalled();
+    }
+    c.motivo = '  Falta COT-01  '; api.decidir.and.returnValue(of({ ...declaracion(), estado: 'RECHAZADA' }));
+    c.confirmar(); expect(api.decidir).toHaveBeenCalledWith(jasmine.any(Object), 'RECHAZADA', 'Falta COT-01', jasmine.any(String));
+    expect(c.confirmacion).toBeNull(); fixture.destroy();
   });
   it('no permite revisar una decisión final ni aprobar con cambios de pago sin guardar', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance; c.declaracion = { ...declaracion(), impedimentos: [], pagoVerificado: { ...c.pago, monto: '330.01' } };
@@ -137,5 +284,278 @@ describe('Gestión de Planillas: revisión', () => {
       });
     }
     fixture.destroy();
+  });
+
+  it('elimina el registro intermedio vacío, conserva el borrador vecino y confirma antes de eliminar datos', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const v: VerificacionGestion = { tipo: 'PLANILLAS', instancia: 'a', verificado: false, inconsistencia: false, observaciones: '', funcionario: 'QA', fecha: '2026-11-20' };
+    const medio = { ...v, instancia: 'b' }, ultimo = { ...v, instancia: 'c' };
+    const r: RequisitoGestion = { tipo: 'PLANILLAS', nombre: 'Planilla', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null, adicionales: [v, medio, ultimo] };
+    const d = { ...declaracion(), excepcional: true, justificacionExcepcional: 'Una excepción', requisitos: [r] };
+    api.detalle.and.returnValue(of(d)); c.abrir(d.id, 'seguimiento'); fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const adicional = root.querySelector('#resumen-PLANILLAS-c')!.parentElement as HTMLDetailsElement;
+    adicional.open = true; adicional.dispatchEvent(new Event('toggle')); fixture.detectChanges();
+    c.edicion(r, ultimo).observaciones = 'Se conserva';
+    adicional.open = false; adicional.dispatchEvent(new Event('toggle')); fixture.detectChanges();
+    expect(c.cierreHabilitado).toBeFalse();
+    const confirmar = spyOn(window, 'confirm').and.returnValue(false);
+    c.verificar(r, undefined, 'RETIRAR');
+    expect(api.verificar).not.toHaveBeenCalled();
+    expect(root.querySelectorAll('.retirar-documento').length).toBe(3);
+    const dosAdicionales = { ...d, revision: 1, requisitos: [{ ...r, adicionales: [v, ultimo] }] };
+    api.verificar.and.returnValue(of(dosAdicionales));
+    root.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Planilla N.º 3"]')!.click();
+    fixture.detectChanges();
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(api.verificar.calls.mostRecent().args[7]).toEqual(jasmine.objectContaining({ instancia: 'b', confirmarRetiro: false }));
+    expect(c.progresoDocumental.adicionales).toBe(2);
+    expect(root.querySelector('#resumen-PLANILLAS-c')?.textContent).toContain('N.º 3');
+    expect(c.edicion(r, ultimo).observaciones).toBe('Se conserva');
+
+    c.cambiarExcepcional(false); expect(api.casoExcepcional).not.toHaveBeenCalled();
+    expect(c.errorDesactivacion).toContain('Retire individualmente');
+    c.verificar(r, ultimo, 'RETIRAR');
+    expect(confirmar).toHaveBeenCalledTimes(1);
+    expect(api.verificar).toHaveBeenCalledTimes(1);
+    confirmar.and.returnValue(true);
+    const unoAdicional = { ...d, revision: 2, requisitos: [{ ...r, adicionales: [v] }] };
+    api.verificar.and.returnValue(of(unoAdicional));
+    c.verificar(r, ultimo, 'RETIRAR');
+    expect(api.verificar.calls.mostRecent().args[7]).toEqual(jasmine.objectContaining({ instancia: 'c', confirmarRetiro: true }));
+    expect(c.progresoDocumental.adicionales).toBe(1);
+    api.casoExcepcional.and.returnValue(of({ ...d, excepcional: false, justificacionExcepcional: null, requisitos: [{ ...r, adicionales: [] }] }));
+    c.cambiarExcepcional(false); fixture.detectChanges();
+    expect(api.casoExcepcional).toHaveBeenCalledWith(unoAdicional, false, '', true);
+    expect(fixture.nativeElement.querySelector('details.adicional')).toBeNull(); fixture.destroy();
+  });
+
+  it('enfoca la explicación pendiente desde aprobar y rechazar y habilita el cierre sólo después de guardarla', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const r: RequisitoGestion = { tipo: 'PLANILLAS', nombre: 'Planilla', origen: 'DIGITAL', aplica: true, disponible: true, verificado: true, archivos: [],
+      verificacion: { tipo: 'PLANILLAS', verificado: true, inconsistencia: false, observaciones: '', funcionario: 'QA', fecha: '2026-11-20' } };
+    const inicial = { ...declaracion(), impedimentos: [], requisitos: [r], pagoVerificado: { ...c.pago, monto: '330.01' } };
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.height = '900px';
+    api.detalle.and.returnValue(of(inicial)); c.abrir(inicial.id, 'seguimiento'); fixture.detectChanges(); await fixture.whenStable();
+    const activado = { ...inicial, excepcional: true };
+    api.casoExcepcional.and.returnValue(of(activado));
+    root.querySelector<HTMLElement>('.activar-excepcional')!.click(); fixture.detectChanges();
+    expect(api.casoExcepcional).toHaveBeenCalledWith(inicial, true, '', false);
+    const campo = root.querySelector<HTMLTextAreaElement>('#explicacion-excepcional')!;
+    const aprobar = root.querySelector<HTMLButtonElement>('.resultado .primario')!;
+    const rechazar = root.querySelector<HTMLButtonElement>('.resultado .rechazar')!;
+    expect(campo.required).toBeTrue();
+    expect(campo.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('#error-explicacion')?.textContent).toContain('Debe registrar una explicación');
+    expect(aprobar.getAttribute('aria-disabled')).toBe('true');
+    expect(rechazar.getAttribute('aria-disabled')).toBe('true');
+    const foco = spyOn(campo, 'focus').and.callThrough();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    for (const boton of [aprobar, rechazar]) {
+      boton.focus(); boton.click();
+      expect(foco).toHaveBeenCalledWith({ preventScroll: true });
+      expect(document.activeElement).withContext(`visible: ${getComputedStyle(campo).visibility}, oculto: ${!!campo.closest('[hidden], [inert]')}`).toBe(campo);
+      expect(c.confirmacion).toBeNull();
+    }
+    c.justificacion = ' \t\n '; c.cambiarExcepcional(true); fixture.detectChanges();
+    expect(api.casoExcepcional).toHaveBeenCalledTimes(1);
+    c.justificacion = '  Cotejo fuera del ciclo habitual.  '; fixture.detectChanges();
+    expect(c.cierreHabilitado).toBeFalse();
+    api.casoExcepcional.and.returnValue(of({ ...activado, revision: 2, justificacionExcepcional: 'Cotejo fuera del ciclo habitual.' }));
+    c.cambiarExcepcional(true); fixture.detectChanges();
+    expect(root.querySelector('#error-explicacion')).toBeNull();
+    expect(aprobar.getAttribute('aria-disabled')).toBeNull();
+    expect(rechazar.getAttribute('aria-disabled')).toBeNull();
+    aprobar.click(); expect(c.confirmacion).toBe('APROBADA');
+    expect(api.decidir).not.toHaveBeenCalled();
+    fixture.destroy();
+  });
+
+  it('confirma decisiones independientes y sólo contabiliza como revisado un rechazo con texto', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const principal: VerificacionGestion = { tipo: 'COT01', verificado: false, inconsistencia: false, presentado: true, observaciones: '', funcionario: 'QA', fecha: '2026-11-20' };
+    const adicional = { ...principal, instancia: 'extra', presentado: false };
+    const r: RequisitoGestion = { tipo: 'COT01', nombre: 'COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: principal, adicionales: [adicional] };
+    const inicial = { ...declaracion(), excepcional: true, justificacionExcepcional: 'Dos formularios', requisitos: [r] };
+    api.detalle.and.returnValue(of(inicial)); c.abrir(inicial.id, 'seguimiento'); fixture.detectChanges(); await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const primero = root.querySelector<HTMLDetailsElement>('#resumen-COT01-principal')!.closest('details')!;
+    const extra = root.querySelector<HTMLDetailsElement>('details.adicional')!;
+    primero.open = true; primero.dispatchEvent(new Event('toggle'));
+    expect(c.progresoDocumental).toEqual(jasmine.objectContaining({ revisados: 0, pendientes: 2, porcentaje: 0 }));
+    const aceptado = { ...r, verificado: true, verificacion: { ...principal, verificado: true } };
+    const parcial = { ...inicial, revision: 1, requisitos: [aceptado] };
+    api.verificar.and.returnValue(of(parcial));
+    primero.querySelector<HTMLButtonElement>('.aceptar-documento')!.click(); fixture.detectChanges();
+    expect(primero.open).toBeFalse();
+    expect(c.progresoDocumental).toEqual(jasmine.objectContaining({ revisados: 1, aceptados: 1, pendientes: 1, porcentaje: 50 }));
+    expect(c.cierreHabilitado).toBeFalse();
+    extra.open = true; extra.dispatchEvent(new Event('toggle'));
+    extra.querySelector<HTMLButtonElement>('.rechazar-documento')!.click(); fixture.detectChanges();
+    const confirmar = extra.querySelector<HTMLButtonElement>('.confirmar-rechazo-documento')!;
+    for (const motivo of ['', ' \t\n ']) {
+      c.edicion(aceptado, adicional).motivo = motivo; fixture.detectChanges();
+      expect(confirmar.disabled).toBeTrue(); confirmar.click(); c.confirmarRechazoDocumento(aceptado, adicional);
+      expect(api.verificar).toHaveBeenCalledTimes(1);
+    }
+    const noPresentado = { ...adicional, inconsistencia: true, observaciones: 'Formulario incompleto' };
+    api.verificar.and.returnValue(of({ ...parcial, revision: 2, requisitos: [{ ...aceptado, adicionales: [noPresentado] }] }));
+    c.edicion(aceptado, adicional).motivo = '  Formulario incompleto  '; fixture.detectChanges();
+    expect(confirmar.disabled).toBeFalse(); confirmar.click(); fixture.detectChanges();
+    expect(api.verificar.calls.mostRecent().args).toEqual([parcial, 'COT01', false, 'Formulario incompleto', true, undefined, false, jasmine.objectContaining({ instancia: 'extra' })]);
+    expect(extra.open).toBeFalse();
+    expect(c.progresoDocumental).toEqual(jasmine.objectContaining({ revisados: 2, aceptados: 1, rechazados: 1, pendientes: 0, porcentaje: 100 }));
+    expect(c.cierreHabilitado).toBeTrue();
+    expect(c.aprobarHabilitado).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('al intentar aceptar un comprobante incompleto señala los campos y conserva la revisión abierta', () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const r: RequisitoGestion = { tipo: 'PAGO', nombre: 'Comprobante bancario', origen: 'PRESENCIAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null };
+    c.declaracion = { ...declaracion(), requisitos: [r] };
+    c.desplegados.add('PAGO-principal'); fixture.detectChanges();
+    c.aceptarDocumento(r); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('fieldset input[aria-invalid=true]').length).toBe(3);
+    expect(c.estadoVisible(r)).toBe('EN_REVISION'); expect(c.desplegados.has('PAGO-principal')).toBeTrue();
+    expect(api.verificar).not.toHaveBeenCalled(); fixture.destroy();
+  });
+
+  it('marca la duplicidad local inmediatamente y muestra el conflicto histórico junto al campo', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const v: VerificacionGestion = { tipo: 'PAGO', instancia: 'a', verificado: false, inconsistencia: false, observaciones: '', funcionario: 'QA', fecha: '2026-11-20' };
+    const r: RequisitoGestion = { tipo: 'PAGO', nombre: 'Comprobante', origen: 'PRESENCIAL', aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null, adicionales: [v] };
+    api.comprobar.and.returnValue(of({ disponible: false, mensaje: 'Ya registrado históricamente.' }));
+    c.declaracion = { ...declaracion(), excepcional: true, requisitos: [r] };
+    c.editarNumero(r, undefined, ' 00banco'); c.editarNumero(r, v, '00BANCO ');
+    expect(c.errorComprobante(r, v)).toContain('esta revisión documental');
+    expect(c.cierreHabilitado).toBeFalse();
+    c.editarNumero(r, v, '00otro'); tick(351);
+    expect(c.errorComprobante(r, v)).toBe('Ya registrado históricamente.');
+    expect(api.comprobar).toHaveBeenCalledWith('exacto', 'PAGO', 'a', '00otro');
+    spyOn(window, 'confirm').and.returnValue(true);
+    api.verificar.and.returnValue(of({ ...c.declaracion, requisitos: [{ ...r, adicionales: [] }] }));
+    c.verificar(r, v, 'RETIRAR');
+    expect(c.duplicidadLocal).toBeFalse();
+    expect(c.progresoDocumental.adicionales).toBe(0);
+    expect(c.edicion(r).pago.comprobante.trim()).toBe('00banco');
+    fixture.destroy();
+  }));
+
+  it('previsualiza los tres PDF oficiales y conserva la edición aunque falle una consulta', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const tipos = ['COT01', 'PLANILLAS', 'LIQUIDACION'] as const;
+    const requisitos: RequisitoGestion[] = tipos.map(tipo => ({ tipo, nombre: tipo, origen: 'DIGITAL', fuenteDisponible: true,
+      aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null }));
+    c.declaracion = { ...declaracion(), requisitos };
+    c.edicion(requisitos[0]).observaciones = 'Revisión presencial aún en edición';
+    fixture.detectChanges();
+    const modal = fixture.nativeElement.querySelector('ion-modal.visor-modal') as HTMLElement;
+    const expediente: ExpedienteDocumentalPortal = { codigo: 'COT-01-QA', gestion: 2026, mes: 9, presentadaEn: '2026-10-31T18:00:00Z', portal: {
+      empresa: { razonSocial: 'Empresa QA', nit: 'QA', numeroPatronal: '001' }, formulario: { regionalMora: 'LA PAZ' },
+      trabajadores: [{ ci: '0001', apellidosNombres: 'Persona QA', cargo: 'QA', diasPagados: 30, haberBasico: 3300, bonoAntiguedad: 0, otrosBonos: 0,
+        totalGanado: 3300, afp: 400, liquidoPagable: 2900, esMenorSmn: false, diferenciaSmn: 0, aporteDiferencia10: 0, aporteTotalTrabajador: 330, smnVigente: 3300 }],
+      totales: { totalHaberBasico: 3300, totalBonoAntiguedad: 0, totalOtrosBonos: 0, totalGanadoGlobal: 3300, subtotalPlanillaDiferencia: 0,
+        totalAfp1271: 400, totalLiquidoPagable: 2900, totalConsolidadoAporte: 330 },
+      liquidacion: { fechaObligacionFormal: '2026-10-31', fechaPago: '2026-11-01', fechaAnteriorPago: '2026-10-31', ufvObligacion: { valor: 3 }, ufvPago: { valor: 3 },
+        parametrosInstitucionales: { tasaInteresAnualMora: 0.1, salarioCotizableUltimaPlanilla: 3300, gastosJudicialesMora: 0 },
+        resultado: { esPeriodoEnMora: true, diasRetrasoMora: 1, factorUfvMora: 1, aporteBaseMora: 330, aporteActualizadoMora: 330,
+          actualizacionMora: 0, interesMora: 0.01, multa10InteresMora: 0, cotizacionUltimaPlanilla: 330, cotizacionUltimaActualizada: 330,
+          multa1PorcientoPlazoMora: 0, totalRecargosMora: 0.01, totalLiquidacionMora: 330.01 } },
+    } };
+    api.documentosPortal.and.returnValue(of(expediente));
+    for (const r of requisitos) {
+      await c.abrirDocumentoPortal(r);
+      expect(c.visor?.mime).withContext(r.tipo).toBe('application/pdf');
+      if (c.visor) expect((await (await fetch(c.visor.url)).text()).slice(0, 5)).toBe('%PDF-');
+      if (r.tipo === 'COT01') {
+        const abierto = new Promise<void>(resolver => modal.addEventListener('ionModalDidPresent', () => resolver(), { once: true }));
+        fixture.detectChanges();
+        await abierto;
+        const iframe = modal.querySelector<HTMLIFrameElement>('iframe[title="Documento PDF del Portal"]');
+        expect(iframe?.getAttribute('src')).toBe(c.visor?.url);
+        const cerrado = new Promise<void>(resolver => modal.addEventListener('ionModalDidDismiss', () => resolver(), { once: true }));
+        c.cerrarVisor();
+        fixture.detectChanges();
+        await cerrado;
+      }
+      c.cerrarVisor();
+    }
+    api.documentosPortal.and.returnValue(throwError(() => ({ status: 503 })));
+    await c.abrirDocumentoPortal(requisitos[0]);
+    expect(c.error).toContain('conexión');
+    expect(c.edicion(requisitos[0]).observaciones).toBe('Revisión presencial aún en edición');
+    fixture.destroy();
+  });
+
+  it('aplica el tema y recupera la preferencia después de cerrar la sesión', () => {
+    const storage = TestBed.inject(StorageService), zone = TestBed.inject(NgZone);
+    const fixture = TestBed.createComponent(CotizacionesPage);
+    fixture.detectChanges();
+    const colorSuperficie = () => getComputedStyle(fixture.nativeElement).getPropertyValue('--ref-white').trim();
+    const previo = localStorage.getItem('integra_tema');
+    const clase = document.documentElement.classList.contains('ion-palette-dark');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const color = meta?.getAttribute('content');
+    try {
+      const tema = new ThemeService(storage, zone);
+      tema.establecer('oscuro');
+      expect(document.documentElement.classList.contains('ion-palette-dark')).toBeTrue();
+      expect(colorSuperficie().toLowerCase()).toBe('#182231');
+      storage.cerrarSesion();
+      const reinicio = new ThemeService(storage, zone);
+      reinicio.inicializar();
+      expect(reinicio.oscuroActivo()).toBeTrue();
+      reinicio.alternar();
+      expect(document.documentElement.classList.contains('ion-palette-dark')).toBeFalse();
+      expect(colorSuperficie().toLowerCase()).toBe('#ffffff');
+    } finally {
+      if (previo === null) localStorage.removeItem('integra_tema'); else localStorage.setItem('integra_tema', previo);
+      document.documentElement.classList.toggle('ion-palette-dark', clase);
+      if (color) meta?.setAttribute('content', color);
+      fixture.destroy();
+    }
+  });
+
+  it('usa círculos azules en controles nativos e Ionic en ambos temas y conserva la selección por etiqueta', async () => {
+    const root = document.documentElement;
+    const oscuroAnterior = root.classList.contains('ion-palette-dark');
+    const muestra = document.createElement('div');
+    muestra.style.setProperty('--seleccion-transicion', 'none');
+    muestra.innerHTML = `<label><input type="checkbox">Confirmar</label>
+      <label><input type="radio" name="qa-seleccion">Primero</label>
+      <label><input type="radio" name="qa-seleccion">Segundo</label>
+      <ion-checkbox>Control Ionic</ion-checkbox><ion-radio-group><ion-radio value="qa">Opción Ionic</ion-radio></ion-radio-group>`;
+    document.body.append(muestra);
+    try {
+      const [casilla, primera, segunda] = Array.from(muestra.querySelectorAll('input'));
+      const casillaIonic = muestra.querySelector('ion-checkbox')!;
+      const radioIonic = muestra.querySelector('ion-radio')!;
+      await Promise.all([casillaIonic.componentOnReady(), radioIonic.componentOnReady()]);
+      const iconoCasilla = casillaIonic.shadowRoot!.querySelector('[part=container]')!;
+      const iconoRadio = radioIonic.shadowRoot!.querySelector('[part=container]')!;
+      const etiqueta = casilla.closest('label')!;
+      for (const oscuro of [false, true]) {
+        root.classList.toggle('ion-palette-dark', oscuro);
+        for (const elemento of [casilla, primera, segunda, iconoCasilla, iconoRadio]) expect(getComputedStyle(elemento).borderRadius).toBe('50%');
+        const bordeInicial = getComputedStyle(casilla).borderTopColor;
+        etiqueta.click(); expect(casilla.checked).toBeTrue();
+        expect(getComputedStyle(casilla).borderTopColor).not.toBe(bordeInicial);
+        expect(getComputedStyle(casilla, '::before').backgroundColor).toBe('rgb(255, 255, 255)');
+        etiqueta.click(); expect(casilla.checked).toBeFalse();
+        primera.closest('label')!.click(); segunda.closest('label')!.click();
+        expect(primera.checked).toBeFalse(); expect(segunda.checked).toBeTrue();
+        casillaIonic.shadowRoot!.querySelector<HTMLElement>('[part=label]')!.click();
+        expect(casillaIonic.checked).toBeTrue();
+        casillaIonic.checked = false;
+      }
+      casilla.disabled = true;
+      etiqueta.click(); expect(casilla.checked).toBeFalse();
+    } finally {
+      muestra.remove();
+      root.classList.toggle('ion-palette-dark', oscuroAnterior);
+    }
   });
 });

@@ -68,8 +68,23 @@ async function preparar(datos, sello) {
   ];
   observaciones.forEach((v, i) => unir(`B${24 + i}:AB${24 + i}`, v, i === 4 ? 8 : 9, i >= 3));
   unir('F29:AB31', enLetras(datos.pagado), 10, true);
-  unir('K33:AB34', `Depósito Nro: ${datos.pago.comprobante} | Banco: ${datos.pago.banco}`, 9);
-  unir('K35:AB36', `Fecha depósito: ${datos.pago.fechaPago} | Presentación presencial: ${datos.pago.fechaPresencial || 'No registrada'} | Monto: Bs ${moneda(datos.pagado)}`, 9);
+  const pagos = datos.pago.pagos || [];
+  if (pagos.length > 1) {
+    unir('K33:AB34', `${pagos.length} depósitos verificados. Consulte el anexo de comprobantes.`, 9);
+    unir('K35:AB36', `Último depósito: ${datos.pago.fechaPago} | Monto consolidado: Bs ${moneda(datos.pagado)}`, 9);
+    const anexo = workbook.addWorksheet('Comprobantes');
+    anexo.addRow(['Recibo', datos.numero]);
+    anexo.addRow(['Número de depósito', 'Banco', 'Fecha de depósito', 'Presentación presencial', 'Monto (Bs)']).font = { bold: true };
+    for (const pago of pagos) anexo.addRow([pago.comprobante, pago.banco, pago.fechaPago, pago.fechaPresencial, Number(pago.monto)]);
+    anexo.getColumn(1).width = 39; anexo.getColumn(1).alignment = { wrapText: true };
+    anexo.getColumn(2).width = 25;
+    anexo.getColumn(3).width = 18;
+    anexo.getColumn(4).width = 23;
+    anexo.getColumn(5).width = 18; anexo.getColumn(5).numFmt = '#,##0.00';
+  } else {
+    unir('K33:AB34', `Depósito Nro: ${datos.pago.comprobante} | Banco: ${datos.pago.banco}`, 9);
+    unir('K35:AB36', `Fecha depósito: ${datos.pago.fechaPago} | Presentación presencial: ${datos.pago.fechaPresencial || 'No registrada'} | Monto: Bs ${moneda(datos.pagado)}`, 9);
+  }
   unir('D39:N39', datos.funcionario, 8);
   unir('B42:AB42', 'Sello de integridad INTEGRA (HMAC-SHA256):', 7);
   unir('B43:AB43', sello, 7);
@@ -148,6 +163,29 @@ async function documento(datos, sello) {
   const boxWidth = xs[6] * sx, boxHeight = ys[6] * sy;
   const scaled = logo.scale(Math.min((boxWidth - 4) / logo.width, (boxHeight - 4) / logo.height));
   page.drawImage(logo, { x: 12 + (boxWidth - scaled.width) / 2, y: HEIGHT - 12 - boxHeight + (boxHeight - scaled.height) / 2, width: scaled.width, height: scaled.height });
+  const pagos = datos.pago.pagos || [];
+  if (pagos.length > 1) {
+    let hoja, y;
+    const nuevaHoja = () => {
+      hoja = pdf.addPage([WIDTH, HEIGHT]);
+      hoja.drawText('ANEXO DE COMPROBANTES BANCARIOS', { x: 25, y: HEIGHT - 32, size: 11, font: bold });
+      hoja.drawText(limpio(datos.numero), { x: 25, y: HEIGHT - 47, size: 9, font });
+      y = HEIGHT - 72;
+    };
+    nuevaHoja();
+    pagos.forEach((pago, i) => {
+      const lineas = [];
+      let linea = `Nro. ${i + 1}  `;
+      for (const letra of limpio(pago.comprobante)) {
+        if (font.widthOfTextAtSize(linea + letra, 9) > WIDTH - 50) { lineas.push(linea); linea = ''; }
+        linea += letra;
+      }
+      lineas.push(linea, limpio(`${pago.banco} | Depósito ${pago.fechaPago} | Bs ${moneda(pago.monto)}`), `Presentación presencial: ${pago.fechaPresencial}`);
+      if (y - lineas.length * 13 < 25) nuevaHoja();
+      for (const texto of lineas) { hoja.drawText(texto, { x: 25, y, size: 9, font }); y -= 13; }
+      y -= 8;
+    });
+  }
   pdf.setTitle(`Recibo AF-06 ${datos.numero}`); pdf.setCreationDate(new Date(datos.fecha));
   return Buffer.from(await pdf.save());
 }

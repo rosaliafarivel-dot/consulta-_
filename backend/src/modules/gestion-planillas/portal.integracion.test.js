@@ -36,7 +36,16 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     let d = await servicio.detalle(id, { id: 920001 });
     for (const r of d.requisitos.filter(r => r.aplica)) {
       d = await servicio.verificar(id, { revision: d.revision, tipo: r.tipo, verificado: true,
-        pago: { banco: 'Banco de prueba', comprobante: 'QA', fechaPago: '2026-01-20', fechaPresencial: '2026-11-12', monto: d.total } }, { id: 920001 });
+        pago: { banco: 'Banco de prueba', comprobante: `QA-${d.id}-${r.tipo}`, fechaPago: '2026-01-20', fechaPresencial: '2026-11-12', monto: d.total } }, { id: 920001 });
+    }
+    return d;
+  }
+  async function revisarParaRechazo(id) {
+    const usuario = { id: 920001 };
+    let d = await servicio.detalle(id, usuario);
+    for (const r of d.requisitos.filter(requisito => requisito.aplica)) {
+      d = await servicio.verificar(id, { revision: d.revision, tipo: r.tipo, verificado: false,
+        inconsistencia: true, observaciones: 'La documentación requiere corrección' }, usuario);
     }
     return d;
   }
@@ -102,7 +111,8 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     expect((await request(app).get(`/api/cotizaciones/gestion-planillas/${d.id}/recibo.xlsx`)).status).toBe(401);
   });
   test('rechazo muestra motivo y hora exclusivamente a su empresa, y queda inmutable', async () => {
-    const d = await p.declaracionGestion.findFirst({ where: { periodo: '2026-02' } });
+    const origen = await p.declaracionGestion.findFirst({ where: { periodo: '2026-02' } });
+    const d = await revisarParaRechazo(origen.id);
     const motivo = 'Comprobante de pago no presentado.';
     const r = await servicio.decidir(d.id, { revision: d.revision, tipo: 'RECHAZADA', motivo, confirmado: true, claveOperacion: clave() }, { id: 920001 });
     const h = (await request(app).get(`/api/portal-empleador/tramites/${d.codigo}`).set(cabecera(token))).body.data;
@@ -137,8 +147,9 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
       expect((await declarar(3)).status).toBe(201);
       expect(await gestion.siguiente()).not.toBe(inicial);
       const antes = await portal.siguiente(); portal.cerrar();
-      const d = await p.declaracionGestion.findFirst({ where: { periodo: '2026-03' } });
-      await servicio.decidir(d.id, { revision: 0, tipo: 'RECHAZADA', motivo: 'Documento observado', confirmado: true, claveOperacion: clave() }, { id: 920001 });
+      const origen = await p.declaracionGestion.findFirst({ where: { periodo: '2026-03' } });
+      const d = await revisarParaRechazo(origen.id);
+      await servicio.decidir(d.id, { revision: d.revision, tipo: 'RECHAZADA', motivo: 'Documento observado', confirmado: true, claveOperacion: clave() }, { id: 920001 });
       const reconectado = await abrir('/api/portal-empleador/eventos', token);
       try { expect(await reconectado.siguiente()).not.toBe(antes); } finally { reconectado.cerrar(); }
       expect((await request(app).get(`/api/portal-empleador/tramites/${d.codigo}`).set(cabecera(token))).body.data.estado).toBe('RECHAZADA');
