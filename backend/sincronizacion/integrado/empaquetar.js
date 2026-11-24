@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
-function construir(){
+function construir(nombre='instalar-sync-integrado.js'){
+  if(!['instalar-sync-integrado.js','instalar-sync-integrado-v2.js','instalar-sync-integrado-v3.js'].includes(nombre))throw Error('NOMBRE_DE_PAQUETE_INVALIDO');
   const nombres=fs.readdirSync(__dirname).filter(n=>n.endsWith('.js')&&!n.endsWith('.test.js')&&!['empaquetar.js'].includes(n)).sort();
   const archivos=Object.fromEntries(nombres.map(n=>[n,fs.readFileSync(path.join(__dirname,n),'utf8')]));
   const manifiesto=Object.fromEntries(Object.entries(archivos).map(([n,v])=>[n,hash(v)]));
@@ -34,10 +35,10 @@ async function iniciar(){
 }
 iniciar().catch(e=>{console.error(JSON.stringify({completado:false,codigo:e.codigo||e.code||e.message,archivoFaltante:e.code==='ENOENT'?e.path:undefined}));process.exitCode=1;});
 `;
-  const destino=path.resolve(__dirname,'../../../deploy/sincronizacion/instalar-sync-integrado.js');
+  const destino=path.resolve(__dirname,'../../../deploy/sincronizacion',nombre);
   fs.writeFileSync(destino,contenido);
-  fs.writeFileSync(destino+'.sha256',hash(contenido)+'  instalar-sync-integrado.js\n');
+  fs.writeFileSync(destino+'.sha256',hash(contenido)+'  '+nombre+'\n');
   return{destino,release,archivos:nombres.length,sha256:hash(contenido)};
 }
-if(require.main===module)console.log(JSON.stringify(construir()));
+if(require.main===module)console.log(JSON.stringify(construir(process.argv[2])));
 module.exports={construir};

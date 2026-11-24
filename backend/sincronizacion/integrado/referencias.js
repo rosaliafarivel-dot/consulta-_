@@ -35,6 +35,13 @@ function tipoEntidad(c,m,fila){
 }
 function extras(c,m,fila){
   const refs=[];
+  if(m.modelo==='AmbulanciaProgramacion'){
+    const col=m.campos.find(f=>f.campo==='personalIds').columna,dm=c.metas.get('PersonalAmbulancia');
+    if(!fila[col].sqlNull)parsear(fila[col].json).forEach((x,i)=>{
+      if(!(x instanceof Numero)||!/^\d+$/.test(x.texto))parar('REFERENCIA_DE_LISTA_INVALIDA');
+      refs.push({destino:dm.modelo,clave:'{'+JSON.stringify(dm.claves[0])+':'+x.texto+'}',ruta:[col,i]});
+    });
+  }
   if(['NotificacionEpidemiologica','ConsentimientoProcedimiento'].includes(m.modelo)){
     const col=m.campos.find(f=>f.campo==='origenId').columna,tipo=m.campos.find(f=>f.campo==='origenTipo').columna;
     if(!fila[col].sqlNull){

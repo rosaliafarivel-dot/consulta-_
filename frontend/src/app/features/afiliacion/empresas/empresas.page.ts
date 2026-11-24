@@ -30,6 +30,25 @@ export class EmpresasPage implements OnInit {
   readonly sectores = ['SALUD', 'EDUCACION', 'CONSTRUCCION', 'COMERCIO', 'INDUSTRIA', 'MANUFACTURA',
     'SERVICIOS', 'MINERIA', 'AGROPECUARIO', 'OTRO'];
   readonly tiposEmpleador = ['PUBLICO', 'PRIVADO', 'MIXTO', 'INDEPENDIENTE'];
+  readonly actividadesPatronales = new Map([
+    ['AGROPECUARIO', '000 · Agricultura'],
+    ['MINERIA', '100 · Minería'],
+    ['INDUSTRIA', '200 · Industrias'],
+    ['MANUFACTURA', '300 · Industrias manufactureras'],
+    ['CONSTRUCCION', '400 · Construcción'],
+    ['ELECTRICIDAD', '500 · Electricidad'],
+    ['COMERCIO', '600 · Comercio'],
+    ['SEGUROS', '700 · Seguros'],
+    ['TRANSPORTE', '800 · Transporte'],
+    ['SERVICIOS', '900 · Servicios'],
+  ]);
+  readonly actividadesAlta = [...this.actividadesPatronales.keys()];
+  readonly sectoresEdicion = [...new Set([...this.actividadesAlta, ...this.sectores])];
+  readonly regionalesPatronales = [
+    ['01', 'La Paz'], ['02', 'Cochabamba'], ['03', 'Santa Cruz'], ['04', 'Oruro'],
+    ['05', 'Potosí'], ['06', 'Sucre'], ['07', 'Tarija'], ['08', 'Trinidad'],
+    ['09', 'Pando'], ['10', 'Tupiza'], ['21', 'Riberalta'],
+  ];
   readonly estadosEmpresa = [
     { valor: 'alta', etiqueta: 'Alta' },
     { valor: 'baja', etiqueta: 'Baja' },
@@ -328,6 +347,10 @@ export class EmpresasPage implements OnInit {
       this.toastService.advertencia('Completa los campos requeridos');
       return;
     }
+    if (!this.seleccionada && !this.form.mpr_regional_patronal) {
+      this.toastService.advertencia('Selecciona la regional del número patronal');
+      return;
+    }
     // La licencia y el representante sólo se exigen al registrar: las empresas
     // cargadas antes de esta regla no los tienen y bloquearlas impediría
     // corregirles cualquier otro dato.
@@ -335,8 +358,19 @@ export class EmpresasPage implements OnInit {
       this.toastService.advertencia('Indica la fecha de emisión de la licencia de funcionamiento');
       return;
     }
-    if (!this.seleccionada && this.pideRepresentante && !this.form.mpr_representante_legal?.trim()) {
-      this.toastService.advertencia('Indica el representante legal de la empresa');
+    if (!this.seleccionada && !(this.pideRepresentante && this.form.mpr_representante_legal?.trim()) &&
+        !this.form.mpr_empleado_contacto?.trim()) {
+      this.toastService.advertencia('Indica un representante legal o un empleado de contacto');
+      return;
+    }
+    const celularOficial = this.form.mpr_celular_oficial?.trim();
+    const correoOficial = this.form.mpr_correo_oficial?.trim();
+    if ((!this.seleccionada || celularOficial) && !/^[0-9]{8}$/.test(celularOficial ?? '')) {
+      this.toastService.advertencia('Indica un celular oficial de ocho dígitos');
+      return;
+    }
+    if ((!this.seleccionada || correoOficial) && !correoValido(correoOficial ?? '')) {
+      this.toastService.advertencia('Indica un correo electrónico oficial válido');
       return;
     }
     const correo = this.form.mpr_correo_representante?.trim();

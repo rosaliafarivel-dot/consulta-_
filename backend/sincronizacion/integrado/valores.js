@@ -22,6 +22,15 @@ function validarFila(fila, m) {
     let valor; try { valor = JSON.parse(celda.json); } catch { parar('JSON_DE_CELDA_INVALIDO'); }
     if (celda.sqlNull && valor !== null) parar('NULL_INCONSISTENTE');
     const f = m.campos.find(f => f.columna === col);
+    if(f.lista&&!celda.sqlNull){
+      const R=require('./referencias'),elementos=R.parsear(celda.json);
+      if(!Array.isArray(elementos))parar('LISTA_INVALIDA');
+      for(const item of elementos){
+        if(['Int','BigInt'].includes(f.tipo)&&(!(item instanceof R.Numero)||!/^[-]?\d+$/.test(item.texto)))parar('ENTERO_DE_LISTA_INVALIDO');
+        if(f.tipo==='String'&&typeof item!=='string')parar('TEXTO_DE_LISTA_INVALIDO');
+      }
+      continue;
+    }
     if(celda.asset){if(f.tipo!=='Bytes'||celda.sqlNull||celda.json!=='null')parar('CELDA_BINARIA_INVALIDA');require('./archivos').info(celda.asset);continue;}
     if (valor === null && !celda.sqlNull && f.tipo !== 'Json') parar('NULL_INCONSISTENTE');
     if (f.requerido && celda.sqlNull) parar('CAMPO_REQUERIDO_NULO');
@@ -41,14 +50,20 @@ function decimal(s) {
   while (digitos.endsWith('0') && digitos.length > 1) { digitos = digitos.slice(0, -1); escala--; }
   return (digitos === '0' ? '' : match[1]) + digitos + 'E' + (digitos === '0' ? 0 : -escala);
 }
+function fechaCanon(v){
+  let s=v instanceof Date?v.toISOString():String(v);
+  if(/^\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(s))s='1970-01-01T'+s+'Z';
+  else if(/^\d{4}-\d{2}-\d{2}T/.test(s)&&!/(Z|[+-]\d{2}:?\d{2})$/.test(s))s+='Z';
+  if(!Number.isFinite(Date.parse(s)))parar('FECHA_INVALIDA');
+  return new Date(s).toISOString();
+}
 function valorCanon(c, f) {
   if (c.sqlNull) return 'SQL_NULL';
+  if(f.lista){const R=require('./referencias'),v=R.parsear(c.json);if(!Array.isArray(v))parar('LISTA_INVALIDA');return R.serializar(v.map(x=>x instanceof R.Numero?new R.Numero(decimal(x.texto)):x));}
   if (['Int','BigInt','Decimal','Float'].includes(f.tipo)) return decimal(c.json);
   const v = JSON.parse(c.json);
   if (f.tipo === 'DateTime' && typeof v === 'string') {
-    const iso = /^\d{4}-\d{2}-\d{2}T/.test(v) && !/(Z|[+-]\d{2}:?\d{2})$/.test(v) ? v + 'Z' : v;
-    if (!Number.isFinite(Date.parse(iso))) parar('FECHA_INVALIDA');
-    return new Date(iso).toISOString();
+    return fechaCanon(v);
   }
   if(f.tipo==='Json'){
     const r=require('./referencias');
@@ -73,6 +88,7 @@ function especificaciones(Prisma, globales) {
     const pk = modelo.primaryKey?.fields || modelo.fields.filter(f => f.isId).map(f => f.name);
     const m = mapa.get(modelo.name);
     if (!m) continue;
+    for(const f of m.campos)f.lista=!!modelo.fields.find(x=>x.name===f.campo).isList;
     m.unicos = [...modelo.uniqueFields, ...modelo.fields.filter(f => f.isUnique).map(f => [f.name])]
       .map(u => u.map(n => modelo.fields.find(f => f.name === n).dbName || n));
     if(m.claves.length>1)m.unicos.push(m.claves);
@@ -96,4 +112,4 @@ function especificaciones(Prisma, globales) {
   }
   return require('./relaciones-logicas').extender(mapa);
 }
-module.exports = { q, canon, sha, mac, uuid, Pendiente, parar, filaJson, validarFila, clave, celda, decimal, iguales, exprFila, exprEvento, especificaciones };
+module.exports = { q, canon, sha, mac, uuid, Pendiente, parar, filaJson, validarFila, clave, celda, decimal, iguales, exprFila, exprEvento, especificaciones,fechaCanon };

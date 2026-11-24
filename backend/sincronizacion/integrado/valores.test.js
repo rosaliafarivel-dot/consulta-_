@@ -30,5 +30,17 @@ const base = process.env.INTEGRA_SYNC_TEST_DATABASE;
     expect(ev.fila).toEqual(row.fila);
     const [valor]=await tx.$queryRawUnsafe('SELECT (x.importe)::text AS importe,(x.id)::text AS id FROM jsonb_populate_record(NULL::fixture,$1::jsonb)x',filaJson(ev.fila));
     expect(valor).toEqual({importe:'9007199254740993.27',id:'9223372036854775807'});
+    await tx.$executeRawUnsafe('ALTER TABLE fixture ADD COLUMN ids integer[]');
+    await tx.$executeRawUnsafe('UPDATE fixture SET ids=ARRAY[2,17]');
+    const ml={...m,campos:[...m.campos,{campo:'ids',columna:'ids',tipo:'Int',lista:true,requerido:true}]};
+    const [lista]=await tx.$queryRawUnsafe(`SELECT ${exprFila('t',ml)} AS fila FROM fixture t`);
+    validarFila(lista.fila,ml);
+    const [restaurada]=await tx.$queryRawUnsafe('SELECT x.ids FROM jsonb_populate_record(NULL::fixture,$1::jsonb)x',filaJson(lista.fila));
+    expect(restaurada.ids).toEqual([2,17]);
+    await tx.$executeRawUnsafe('ALTER TABLE fixture ADD COLUMN hora time(0)');
+    await tx.$executeRawUnsafe("UPDATE fixture SET hora='08:30:00'::time");
+    const mh={...m,campos:[...m.campos,{campo:'horaEntrada',columna:'hora',tipo:'DateTime',requerido:false}]};
+    const [conHora]=await tx.$queryRawUnsafe(`SELECT ${exprFila('t',mh)} AS fila FROM fixture t`);
+    expect(iguales(conHora.fila.hora,{json:'"1970-01-01T08:30:00.000Z"',sqlNull:false},mh.campos.at(-1))).toBe(true);
   }); } finally {await p.$disconnect();}
 });

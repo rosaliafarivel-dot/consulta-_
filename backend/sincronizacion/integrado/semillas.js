@@ -9,8 +9,17 @@ function guarda(m, fila, key, js = false) {
     if(omitidos.has(f.columna))continue;
     let v = js ? fila[f.campo] : fila[f.columna]?.sqlNull ? null : JSON.parse(fila[f.columna].json);
     if(v==null)valores[f.columna]=null;
-    else if(['Int','BigInt','Decimal','Float'].includes(f.tipo))valores[f.columna]=V.decimal(js?String(v):fila[f.columna].json);
-    else if(f.tipo==='DateTime')valores[f.columna]=VDate(v);
+    else if(f.lista){
+      const R=require('./referencias'),items=js?v:R.parsear(fila[f.columna].json);
+      if(!Array.isArray(items))V.parar('LISTA_INVALIDA');
+      valores[f.columna]=items.map(x=>['Int','BigInt','Decimal','Float'].includes(f.tipo)?V.decimal(js?String(x):x.texto):x);
+    }
+    else if(['Int','BigInt','Decimal','Float'].includes(f.tipo)){
+      try{valores[f.columna]=V.decimal(js?String(v):fila[f.columna].json);}catch(e){e.modelo=m.modelo;e.campo=f.campo;throw e;}
+    }
+    else if(f.tipo==='DateTime'){
+      try{valores[f.columna]=V.fechaCanon(v);}catch(e){e.modelo=m.modelo;e.campo=f.campo;throw e;}
+    }
     else if(f.tipo==='Bytes') {
       const b=js&&v.type==='Buffer'?Buffer.from(v.data):js&&typeof v==='object'?Buffer.from(Object.values(v)):Buffer.from(String(v).replace(/^\\x/,''),'hex');
       valores[f.columna]=V.sha(b);
@@ -18,7 +27,6 @@ function guarda(m, fila, key, js = false) {
   }
   return V.mac(key,{modelo:m.modelo,valores});
 }
-function VDate(v){const s=v instanceof Date?v.toISOString():String(v);return new Date(/^\d{4}-\d{2}-\d{2}T/.test(s)&&!/(Z|[+-]\d{2}:?\d{2})$/.test(s)?s+'Z':s).toISOString();}
 function pkJs(m,row){return '{'+m.claves.slice().sort().map(col=>{const f=m.campos.find(f=>f.columna===col);const v=row[f.campo];return JSON.stringify(col)+':'+(['Int','BigInt'].includes(f.tipo)?String(v):JSON.stringify(v));}).join(',')+'}';}
 async function importarMapasInstalados(c){
   const [importado]=await c.p.$queryRawUnsafe(`SELECT EXISTS(SELECT 1 FROM ${A.TAB}v3_migraciones WHERE id='mapas-legados-importados') AS hay`);if(importado.hay)return;

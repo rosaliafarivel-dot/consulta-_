@@ -47,12 +47,16 @@ async function estado(c){
   },{isolationLevel:'RepeatableRead',timeout:30000});
 }
 async function inicializar(c){
-  await S.importarMapasInstalados(c);
-  await require('./migraciones').preparar(c);
-  if(c.nodo==='principal')await S.prepararSemillas(c);
-  await A.publicarBase(c);
+  const pasos=[['importar_mapas',()=>S.importarMapasInstalados(c)],['regularizar_datos',()=>require('./migraciones').preparar(c)],
+    ...(c.nodo==='principal'?[['conciliar_semillas',()=>S.prepararSemillas(c)]]:[]),['publicar_base',()=>A.publicarBase(c)]];
+  for(const[subpaso,trabajo]of pasos)try{await trabajo();}catch(e){e.subpaso=subpaso;throw e;}
 }
-function errorSeguro(e){return{codigo:e.codigo||e.code||'OPERACION_NO_COMPLETADA',...(e.code==='ENOENT'&&typeof e.path==='string'?{archivoFaltante:e.path}:{})};}
+function errorSeguro(e){
+  const ubicacion=String(e.stack||'').split('\n').map(l=>l.match(/[/\\](main|semillas|almacen|migraciones|valores|instalador)\.js:(\d+):\d+/)).find(Boolean);
+  return{codigo:e.codigo||e.code||'OPERACION_NO_COMPLETADA',subpaso:e.subpaso,
+    tipoError:e.name,ubicacion:ubicacion?ubicacion[1]+'.js:'+ubicacion[2]:undefined,
+    ...(e.code==='ENOENT'&&typeof e.path==='string'?{archivoFaltante:e.path}:{})};
+}
 async function ciclo(c,maxMs=210000){
   const inicio=Date.now(),resumen={enviados:0,recibidos:0,aplicados:0,conflictos:0,bloques:0};
   for(let i=0;i<3000&&Date.now()-inicio<maxMs;i++){

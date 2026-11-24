@@ -2,6 +2,13 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido } = require('../../utils/empresa');
 
+const clavesActividad = new Map(Object.entries({
+  AGROPECUARIO: '000', MINERIA: '100', INDUSTRIA: '200', MANUFACTURA: '300',
+  CONSTRUCCION: '400', ELECTRICIDAD: '500', COMERCIO: '600', SEGUROS: '700',
+  TRANSPORTE: '800', SERVICIOS: '900',
+}));
+const clavesRegionales = new Set(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '21']);
+
 async function listar() {
   const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
   return registros.map(mapEmpresa);
@@ -9,7 +16,13 @@ async function listar() {
 
 async function crear(datos) {
   const data = datosDesdeEntrada(datos);
-  if (data.nit) data.numeroPatronal = 'PAT-' + data.nit;
+  const actividad = clavesActividad.get(data.sector);
+  const regional = datos.mpr_regional_patronal;
+  if (!actividad || !clavesRegionales.has(regional)) {
+    throw new ApiError(400, 'datos_invalidos', 'Seleccione una actividad y una regional del catálogo patronal');
+  }
+  data.regionalPatronal = regional;
+  data.numeroPatronal = `${actividad}-${regional}-`;
   const creada = await prisma.empresa.create({ data });
   return mapEmpresa(creada);
 }
@@ -71,6 +84,20 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     set('nit', textoValidado(d.mpr_nit, existente?.nit, soloDigitos, 'El NIT solo puede contener números'));
   }
   if (d.mpr_tipo_empleador !== undefined) set('tipoEmpleador', d.mpr_tipo_empleador);
+  if (d.mpr_celular_oficial !== undefined) {
+    set('celularOficial', textoValidado(d.mpr_celular_oficial, existente?.celularOficial,
+      /^[0-9]{8}$/, 'El celular oficial debe contener ocho dígitos', !existente?.celularOficial));
+  }
+  if (d.mpr_correo_oficial !== undefined) {
+    const correo = textoOpcional(d.mpr_correo_oficial);
+    if ((correo || existente?.correoOficial) && !correoValido(correo)) {
+      throw new ApiError(400, 'datos_invalidos', 'Ingrese un correo electrónico oficial válido');
+    }
+    set('correoOficial', correo);
+  }
+  if (d.mpr_empleado_contacto !== undefined) {
+    set('empleadoContacto', textoOpcional(d.mpr_empleado_contacto)?.toUpperCase() ?? null);
+  }
   if (d.mpr_direccion !== undefined) set('direccion', d.mpr_direccion);
   if (d.mpr_telefono !== undefined) {
     set('telefono', textoValidado(d.mpr_telefono, existente?.telefono, soloDigitos, 'El teléfono solo puede contener números'));
@@ -113,7 +140,8 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
       const representante = textoOpcional(d.mpr_representante_legal);
       // No se exige al editar (el padrón viejo no lo tiene), pero sí se impide
       // borrarlo: mandarlo vacío es distinto de no mandarlo.
-      if (representante === null && parcial) {
+      const empleado = data.empleadoContacto === undefined ? existente?.empleadoContacto : data.empleadoContacto;
+      if (representante === null && parcial && !empleado) {
         throw new ApiError(400, 'datos_invalidos', 'El representante legal no puede quedar vacío para este tipo de empleador');
       }
       set('representanteLegal', representante?.toUpperCase() ?? null);
@@ -133,6 +161,11 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     }
   }
 
+  if (parcial && existente?.empleadoContacto && data.empleadoContacto === null &&
+      !(data.representanteLegal === undefined ? existente.representanteLegal : data.representanteLegal)) {
+    throw new ApiError(400, 'datos_invalidos', 'Indique un representante legal o un empleado de contacto');
+  }
+
   if (!parcial) {
     data.estado = data.estado ?? 'alta';
     data.fechaAfiliacion = data.fechaAfiliacion ?? new Date();
@@ -146,6 +179,10 @@ function mapEmpresa(e) {
     mpr_razon_social: e.razonSocial,
     mpr_nit: e.nit,
     mpr_numero_patronal: e.numeroPatronal ?? null,
+    mpr_celular_oficial: e.celularOficial ?? null,
+    mpr_correo_oficial: e.correoOficial ?? null,
+    mpr_empleado_contacto: e.empleadoContacto ?? null,
+    mpr_regional_patronal: e.regionalPatronal ?? null,
     mpr_tipo_empleador: e.tipoEmpleador,
     mpr_direccion: e.direccion,
     mpr_telefono: e.telefono,

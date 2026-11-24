@@ -37,15 +37,30 @@ const nueva = (extra = {}) => ({
   mpr_direccion: 'Calle Sucre 45, Oruro',
   mpr_telefono: '52334455',
   mpr_sector: 'CONSTRUCCION',
+  mpr_regional_patronal: '01',
   mpr_fecha_afiliacion: '2026-01-15',
   ...extra,
 });
 
-it('genera el número patronal desde el NIT y lo devuelve al registrar', async () => {
-  await expect(service.crear(nueva({ mpr_nit: '000123' }))).resolves.toMatchObject({
-    mpr_numero_patronal: 'PAT-000123',
+it('guarda el contacto oficial de la empresa separado del representante', async () => {
+  const resultado = await service.crear(nueva({
+    mpr_celular_oficial: '70112233',
+    mpr_correo_oficial: 'cotizaciones@empresa.com',
+    mpr_empleado_contacto: 'Ana Pérez',
+    mpr_correo_representante: 'legal@empresa.com',
+  }));
+  expect(resultado).toMatchObject({
+    mpr_celular_oficial: '70112233', mpr_correo_oficial: 'cotizaciones@empresa.com',
+    mpr_empleado_contacto: 'ANA PÉREZ', mpr_correo_representante: 'legal@empresa.com',
   });
-  expect(datosEscritos(prisma.empresa.create)).toMatchObject({ numeroPatronal: 'PAT-000123' });
+});
+
+it('envía el prefijo oficial para que PostgreSQL asigne y devuelva el número patronal', async () => {
+  prisma.empresa.create.mockImplementationOnce(async ({ data }) => empresa({ ...data, numeroPatronal: '700-01-0046' }));
+  await expect(service.crear(nueva({ mpr_sector: 'SEGUROS' }))).resolves.toMatchObject({
+    mpr_numero_patronal: '700-01-0046',
+  });
+  expect(datosEscritos(prisma.empresa.create)).toMatchObject({ numeroPatronal: '700-01-', regionalPatronal: '01' });
 });
 
 describe('formato de los campos de empresa', () => {

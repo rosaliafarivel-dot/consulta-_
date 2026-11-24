@@ -178,6 +178,10 @@ export interface Empresa {
   mpr_razon_social: string;
   mpr_nit: string;
   mpr_numero_patronal?: string | null;
+  mpr_celular_oficial?: string | null;
+  mpr_correo_oficial?: string | null;
+  mpr_empleado_contacto?: string | null;
+  mpr_regional_patronal?: string | null;
   mpr_tipo_empleador: string;
   mpr_direccion: string;
   mpr_telefono: string;

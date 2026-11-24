@@ -39,7 +39,7 @@
               <tr>
                 <th scope="col">Empresa</th>
                 <th scope="col">NIT</th>
-                <th scope="col">Sector y dirección</th>
+                <th scope="col">Actividad económica y dirección</th>
                 <th scope="col">Registro</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Acciones</th>
@@ -50,7 +50,7 @@
                 <th scope="row">{{ e.mpr_razon_social }}</th>
                 <td>{{ e.mpr_nit }}</td>
                 <td>
-                  <div>{{ e.mpr_sector || '—' }}</div>
+                  <div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div>
                   <div class="empresa-direccion" *ngIf="e.mpr_direccion">{{ e.mpr_direccion }}</div>
                 </td>
                 <td>{{ (e.mpr_fecha_afiliacion | date:'dd/MM/yyyy') || '—' }}</td>
@@ -112,8 +112,16 @@
           </app-form-field>
           <app-form-field label="Número patronal">
             <ion-input aria-label="Número patronal" [readonly]="true"
-                       [value]="seleccionada ? (form.mpr_numero_patronal || '') : (form.mpr_nit ? 'PAT-' + form.mpr_nit : '')"
+                       [value]="form.mpr_numero_patronal || ''"
                        [placeholder]="seleccionada ? 'Sin número patronal' : 'Se genera al registrar la empresa'"></ion-input>
+          </app-form-field>
+          <app-form-field label="Regional del número patronal" [required]="!seleccionada">
+            <ion-select name="regionalPatronal" aria-label="Regional del número patronal" interface="popover"
+                        [disabled]="!!seleccionada" [required]="!seleccionada" [(ngModel)]="form.mpr_regional_patronal">
+              <ion-select-option *ngFor="let regional of regionalesPatronales" [value]="regional[0]">
+                {{ regional[0] }} · {{ regional[1] }}
+              </ion-select-option>
+            </ion-select>
           </app-form-field>
           <app-form-field label="Tipo de empleador">
             <ion-select name="tipoEmpleador" aria-label="Tipo de empleador" interface="popover"
@@ -121,9 +129,11 @@
               <ion-select-option *ngFor="let t of tiposEmpleador" [value]="t">{{ t | titlecase }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Sector económico" [required]="!seleccionada" [control]="sector.control">
-            <ion-select name="sector" #sector="ngModel" aria-label="Sector económico" [required]="!seleccionada" interface="popover" [(ngModel)]="form.mpr_sector">
-              <ion-select-option *ngFor="let s of sectores" [value]="s">{{ s }}</ion-select-option>
+          <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">
+            <ion-select name="sector" #sector="ngModel" aria-label="Actividad económica" [required]="!seleccionada" interface="popover" [(ngModel)]="form.mpr_sector">
+              <ion-select-option *ngFor="let s of (seleccionada ? sectoresEdicion : actividadesAlta)" [value]="s">
+                {{ actividadesPatronales.get(s) || s + ' (sin clave patronal)' }}
+              </ion-select-option>
             </ion-select>
           </app-form-field>
           <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
@@ -137,12 +147,31 @@
         </div>
       </section>
 
+      <section class="empresa-panel" aria-labelledby="contacto-oficial">
+        <h2 id="contacto-oficial">Contacto oficial para Cotizaciones</h2>
+        <div class="empresa-campos">
+          <app-form-field label="Celular oficial" [required]="!seleccionada">
+            <ion-input name="celularOficial" aria-label="Celular oficial" type="tel" inputmode="numeric"
+                       [required]="!seleccionada" maxlength="8" appMask="digitos"
+                       [(ngModel)]="form.mpr_celular_oficial" placeholder="Ej. 70112233"></ion-input>
+          </app-form-field>
+          <app-form-field label="Correo electrónico oficial" [required]="!seleccionada">
+            <ion-input name="correoOficial" aria-label="Correo electrónico oficial" type="email"
+                       [required]="!seleccionada" [(ngModel)]="form.mpr_correo_oficial"
+                       placeholder="Ej. cotizaciones@empresa.com"></ion-input>
+          </app-form-field>
+          <app-form-field label="Empleado de contacto" hint="Si no registras un representante legal, indica quién recibe las notificaciones">
+            <ion-input name="empleadoContacto" aria-label="Empleado de contacto" appMask="mayusculas"
+                       [(ngModel)]="form.mpr_empleado_contacto"></ion-input>
+          </app-form-field>
+        </div>
+      </section>
+
       <section class="empresa-panel" *ngIf="pideRepresentante" aria-labelledby="representante-empresa-nueva">
         <h2 id="representante-empresa-nueva">Representante legal</h2>
         <div class="empresa-campos">
-          <app-form-field label="Nombre completo" [required]="!seleccionada || !!seleccionada.mpr_representante_legal" [control]="representante.control">
+          <app-form-field label="Nombre completo" [control]="representante.control">
             <ion-input name="representante" #representante="ngModel" aria-label="Nombre completo del representante"
-                       [required]="!seleccionada || !!seleccionada.mpr_representante_legal"
                        [(ngModel)]="form.mpr_representante_legal" (ngModelChange)="form.mpr_representante_legal = $event.toUpperCase()"></ion-input>
           </app-form-field>
           <app-form-field label="Teléfono">
