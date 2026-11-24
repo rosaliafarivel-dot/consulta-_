@@ -62,9 +62,14 @@ async function crear(datos, req) {
   const empresaId = datos.empresaId ? id(datos.empresaId, 'La empresa') : null;
   const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
   const creado = await prisma.$transaction(async (tx) => {
-    const total = await tx.certificadoIncapacidad.count({ where: { fechaEmision: { gte: new Date(Date.UTC(fechaEmision.getUTCFullYear(), 0, 1)), lt: new Date(Date.UTC(fechaEmision.getUTCFullYear() + 1, 0, 1)) } } });
-    const numeroCertificado = `CIT-${fechaEmision.getUTCFullYear()}-${String(total + 1).padStart(6, '0')}`;
-    const certificado = await tx.certificadoIncapacidad.create({ data: { numeroCertificado, personaId, medicoId, empresaId, tipoContingenciaId, diagnosticoId: datos.diagnosticoId ? id(datos.diagnosticoId, 'El diagnóstico') : null, diagnosticoTexto: datos.diagnosticoTexto?.trim() || null, fechaEmision, fechaInicio: inicio, fechaFin: fin, cantidadDias: dias, fechaPresentacionVigencia: datos.fechaPresentacionVigencia ? new Date(datos.fechaPresentacionVigencia) : null, observacion: datos.observacion?.trim() || null, usuarioRegistro: actor(req).id }, include });
+    const certificado = await tx.certificadoIncapacidad.create({ data: {
+      personaId, medicoId, empresaId, tipoContingenciaId,
+      diagnosticoId: datos.diagnosticoId ? id(datos.diagnosticoId, 'El diagnóstico') : null,
+      diagnosticoTexto: datos.diagnosticoTexto?.trim() || null,
+      fechaEmision, fechaInicio: inicio, fechaFin: fin, cantidadDias: dias,
+      fechaPresentacionVigencia: datos.fechaPresentacionVigencia ? new Date(datos.fechaPresentacionVigencia) : null,
+      observacion: datos.observacion?.trim() || null, usuarioRegistro: actor(req).id,
+    }, include });
     await tx.transicionIncapacidad.create({ data: { certificadoId: certificado.id, accion: 'crear', estadoNuevo: 'BORRADOR', usuarioId: actor(req).id, usuario: actor(req).nombre, rol: actor(req).rol, ip: actor(req).ip } });
     return certificado;
   });

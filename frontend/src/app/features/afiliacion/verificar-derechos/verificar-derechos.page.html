@@ -43,12 +43,28 @@
       titulo="Error de consulta"
       [subtitulo]="error"></app-empty-state>
 
-    <ng-container *ngIf="resultado">
+    <ng-container *ngIf="resultado && !verificando">
+      <app-section-card *ngIf="resultado.coincidencias?.length" titulo="Selecciona a la persona">
+        <ion-list>
+          <ion-item *ngFor="let persona of resultado.coincidencias" [button]="true"
+                    (click)="elegirPersona(persona.id)">
+            <ion-label>
+              <h3>{{ persona.nombreCompleto }}</h3>
+              <p>{{ persona.tipoDocumento }} {{ persona.numeroDocumento }}{{ persona.complemento ? '-' + persona.complemento : ' (sin complemento)' }}</p>
+            </ion-label>
+          </ion-item>
+        </ion-list>
+      </app-section-card>
       <app-empty-state
-        *ngIf="!resultado.encontrado"
+        *ngIf="!resultado.encontrado && !resultado.requiereComplemento"
         icono="person-remove-outline"
         titulo="No figura en el padrón"
         subtitulo="No existe ninguna persona registrada con ese documento."></app-empty-state>
+      <app-empty-state
+        *ngIf="resultado.requiereComplemento && !resultado.coincidencias?.length"
+        icono="people-outline"
+        titulo="Hay varias personas con ese documento"
+        [subtitulo]="resultado.derechos.motivo"></app-empty-state>
 
       <ng-container *ngIf="resultado.encontrado && resultado.paciente as p">
         <!-- Veredicto operativo: sólo la afiliación decide si se puede atender. -->

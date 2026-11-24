@@ -4806,7 +4806,8 @@ model CertificadoIncapacidad {
   /// Sede propietaria; se asigna desde la sesión en el backend.
   sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("cit_id")
-  numeroCertificado String @unique @map("cit_numero_certificado")
+  /// PostgreSQL asigna el número al insertar cuando se usa el valor por defecto.
+  numeroCertificado String @unique @default("") @map("cit_numero_certificado")
   numeroFormulario String? @map("cit_numero_formulario")
   personaId Int @map("cit_persona_id")
   afiliacionId Int? @map("cit_afiliacion_id")

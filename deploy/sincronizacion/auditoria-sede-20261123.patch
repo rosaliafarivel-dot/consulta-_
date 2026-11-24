@@ -1,0 +1,94 @@
+diff --git a/backend/src/middleware/auditoria.js b/backend/src/middleware/auditoria.js
+index a250385..4cc346c 100644
+--- a/backend/src/middleware/auditoria.js
++++ b/backend/src/middleware/auditoria.js
+@@ -1,4 +1,5 @@
+ const prisma = require('../config/prisma-client');
++const { conSolicitud } = require('./contexto-solicitud');
+ 
+ // Cache en memoria simple para no consultar Usuario en cada request auditado.
+ const cacheNombres = new Map();
+@@ -24,7 +25,7 @@ const RUTAS_ACCESO_CLINICO = [/^\/api\/asegurados\/\d+/, /^\/api\/historia-clini
+  * cada servicio de dominio.
+  */
+ function auditoria(req, res, next) {
+-  res.on('finish', () => {
++  res.on('finish', () => conSolicitud(req, () => {
+     if (res.statusCode < 200 || res.statusCode >= 300) return;
+ 
+     const rutaSinQuery = req.originalUrl.split('?')[0];
+@@ -55,7 +56,7 @@ function auditoria(req, res, next) {
+         console.error('[Auditoría] No se pudo registrar el evento:', err.message);
+       }
+     })();
+-  });
++  }));
+   next();
+ }
+ 
+diff --git a/backend/src/middleware/contexto-solicitud.js b/backend/src/middleware/contexto-solicitud.js
+index 08e7a20..1120c42 100644
+--- a/backend/src/middleware/contexto-solicitud.js
++++ b/backend/src/middleware/contexto-solicitud.js
+@@ -8,7 +8,13 @@ const { AsyncLocalStorage } = require('async_hooks');
+ const almacen = new AsyncLocalStorage();
+ 
+ function contextoSolicitud(req, res, next) {
+-  almacen.run({ req }, next);
++  return conSolicitud(req, next);
++}
++
++// EventEmitter ejecuta sus callbacks en el contexto de quien emite el evento.
++// Reentrar explícitamente para tareas de finish/close, incluso fuera del router.
++function conSolicitud(req, ejecutar) {
++  return almacen.run({ req }, ejecutar);
+ }
+ 
+ /** Quién y desde dónde, en este instante. Fuera de una solicitud (scripts, seed) devuelve valores vacíos. */
+@@ -21,4 +27,4 @@ function solicitudActual() {
+   return almacen.getStore()?.req ?? null;
+ }
+ 
+-module.exports = { contextoSolicitud, actorActual, solicitudActual };
++module.exports = { contextoSolicitud, actorActual, solicitudActual, conSolicitud };
+diff --git a/backend/src/middleware/sede-afiliacion.js b/backend/src/middleware/sede-afiliacion.js
+index 1c89c4d..c7d8ec0 100644
+--- a/backend/src/middleware/sede-afiliacion.js
++++ b/backend/src/middleware/sede-afiliacion.js
+@@ -142,6 +142,15 @@ function crearMiddlewareSede(prisma) {
+ 
+   return async (params, next) => {
+     if (!solicitudActual() || esConsultaMatricula(params)) return next(params);
++    // Login/logout del principal sin sucursal operativa son auditoría global.
++    // No inventar una sede ni convertir esta excepción en permiso de escritura
++    // para ningún modelo de negocio.
++    if (esSesionPrincipal() && !solicitudActual().sedeOperacionId && params.action === 'create' &&
++      ['EventoTrazabilidad', 'EventoAuditoria', 'AccesoApi'].includes(params.model)) {
++      params.args = clonarConsulta(params.args || {});
++      params.args.data = { ...params.args.data, sedeId: null };
++      return next(params);
++    }
+     if (esSesionPrincipal() && !solicitudActual().sedeOperacionId && ['GET', 'HEAD', 'OPTIONS'].includes(solicitudActual().method)) {
+       if (params.model && ['findUnique','findUniqueOrThrow','findFirst','findFirstOrThrow','findMany','count','aggregate','groupBy'].includes(params.action)) {
+         return next(params);
+diff --git a/backend/src/modules/auth/auth.controller.js b/backend/src/modules/auth/auth.controller.js
+index 1edb571..39de94a 100644
+--- a/backend/src/modules/auth/auth.controller.js
++++ b/backend/src/modules/auth/auth.controller.js
+@@ -8,6 +8,16 @@ const login = asyncHandler(async (req, res) => {
+     throw new ApiError(400, 'datos_invalidos', 'usuario y contrasena son requeridos');
+   }
+   const resultado = await authService.iniciarSesion({ usuario, contrasena, establecimientoId });
++  // Sólo después de validar credenciales y sede. La auditoría del login se
++  // ejecuta al finalizar la respuesta y necesita el actor de la sesión nueva,
++  // no el establecimiento histórico de su ficha ni el body sin validar.
++  req.usuario = {
++    id: resultado.usuario.srs_id,
++    rolId: resultado.rol.rls_id,
++    rolCodigo: resultado.rol.rls_codigo,
++    establecimientoId: resultado.establecimientoId,
++    alcanceDatos: resultado.alcanceDatos,
++  };
+   res.json({ data: resultado });
+ });
+ 
