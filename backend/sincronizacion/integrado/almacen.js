@@ -103,10 +103,13 @@ async function exacto(c, tx, id) {
   const [h] = await tx.$queryRawUnsafe(`SELECT evento_id::text,origen,modelo,tabla,operacion,transaccion,orden::text,huella_modelo,afecta_hospital
     FROM ${TAB}eventos WHERE evento_id=$1::uuid AND origen=$2`, id, c.nodo);
   if (!h) return null;
-  const m = c.metas.get(h.modelo); if (!m || m.referencia || m.huella !== h.huella_modelo) parar('ESTRUCTURA_NO_COMPATIBLE');
+  const m = c.metas.get(h.modelo); if (!m || m.referencia || (m.huella !== h.huella_modelo&&!(m.modelo==='Empresa'&&require('./esquema-empresa').versiones(m).has(h.huella_modelo)))) parar('ESTRUCTURA_NO_COMPATIBLE');
   const [r] = await tx.$queryRawUnsafe(`SELECT CASE WHEN e.antes IS NULL THEN NULL ELSE ${exprEvento('e','antes',m)} END AS antes,
     CASE WHEN e.despues IS NULL THEN NULL ELSE ${exprEvento('e','despues',m)} END AS despues,b.previos
     FROM ${TAB}eventos e LEFT JOIN ${TAB}v3_base b ON b.evento_id=e.evento_id WHERE e.evento_id=$1::uuid`, id);
-  return { ...h, ...r, clave: clave(r.despues || r.antes, m), base: r.previos !== null };
+  if(m.modelo==='Empresa'&&h.huella_modelo!==m.huella)for(const lado of ['antes','despues'])if(r[lado])for(const f of require('./esquema-empresa').nuevos){
+    if(r[lado][f.columna]?.sqlNull===null)r[lado][f.columna]=require('./valores').celda(null);
+  }
+  return require('./esquema-empresa').adaptar(c,{ ...h, ...r, clave: clave(r.despues || r.antes, m), base: r.previos !== null });
 }
 module.exports = { TAB, sqlInstalar, leer, alias, guardarAlias, escribir, publicarBase, exacto, wherePk };

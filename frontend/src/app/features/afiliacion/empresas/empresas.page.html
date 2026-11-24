@@ -110,14 +110,15 @@
             <ion-input name="nit" #nit="ngModel" aria-label="NIT" required inputmode="numeric"
                        appMask="digitos" [(ngModel)]="form.mpr_nit" placeholder="Ej. 1234567012"></ion-input>
           </app-form-field>
-          <app-form-field label="Número patronal">
+          <app-form-field label="Número patronal" [hint]="seleccionada ? '' : estadoPatronal">
             <ion-input aria-label="Número patronal" [readonly]="true"
-                       [value]="form.mpr_numero_patronal || ''"
-                       [placeholder]="seleccionada ? 'Sin número patronal' : 'Se genera al registrar la empresa'"></ion-input>
+                       [value]="seleccionada ? (form.mpr_numero_patronal || '') : patronalPrevisto"
+                       [placeholder]="seleccionada ? 'Sin número patronal' : 'Selecciona la actividad y la regional'"></ion-input>
           </app-form-field>
           <app-form-field label="Regional del número patronal" [required]="!seleccionada">
             <ion-select name="regionalPatronal" aria-label="Regional del número patronal" interface="popover"
-                        [disabled]="!!seleccionada" [required]="!seleccionada" [(ngModel)]="form.mpr_regional_patronal">
+                        [disabled]="!!seleccionada" [required]="!seleccionada" [ngModel]="form.mpr_regional_patronal"
+                        (ngModelChange)="form.mpr_regional_patronal = $event; actualizarPatronalPrevisto()">
               <ion-select-option *ngFor="let regional of regionalesPatronales" [value]="regional[0]">
                 {{ regional[0] }} · {{ regional[1] }}
               </ion-select-option>
@@ -131,7 +132,8 @@
           </app-form-field>
           <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">
             <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Actividad económica"
-                [required]="!seleccionada" [(ngModel)]="form.mpr_sector" [opciones]="opcionesActividad"
+                [required]="!seleccionada" [ngModel]="form.mpr_sector"
+                (ngModelChange)="form.mpr_sector = $event; actualizarPatronalPrevisto()" [opciones]="opcionesActividad"
                 placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o actividad">
             </app-select-buscable>
           </app-form-field>

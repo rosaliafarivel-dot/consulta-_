@@ -237,6 +237,12 @@ export class PadronService {
     ).pipe(map(({ data }) => data));
   }
 
+  previsualizarPatronal(sector: string, regional: string): Observable<string> {
+    return this.http.get<{ data: { numero: string } }>(
+      `${this.base}/empresas/numero-patronal-previsto`, { params: { sector, regional } }
+    ).pipe(map(({ data }) => data.numero));
+  }
+
   crearEmpresa(datos: Partial<Empresa>): Observable<Empresa> {
     return this.http.post<{ data: Empresa }>(`${this.base}/empresas`, datos).pipe(
       map(({ data }) => data)

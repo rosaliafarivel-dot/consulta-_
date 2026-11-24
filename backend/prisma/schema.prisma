@@ -353,6 +353,13 @@ model Almacen {
 // Persona, afiliaciÃ³n y relaciÃ³n familiar son dimensiones separadas, cada una
 // con su propio estado. Ver los enums al pie de este bloque.
 
+model CorrelativoPatronal {
+  prefijo String @id
+  ultimo  Int
+
+  @@map("correlativos_patronales")
+}
+
 model Empresa {
   id              Int      @id @default(autoincrement()) @map("mpr_id")
   razonSocial     String   @map("mpr_razon_social")

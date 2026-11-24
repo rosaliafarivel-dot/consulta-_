@@ -18,15 +18,28 @@ async function listar() {
   return registros.map(mapEmpresa);
 }
 
-async function crear(datos) {
-  const data = datosDesdeEntrada(datos);
-  const actividad = clavesActividad.get(data.sector);
-  const regional = datos.mpr_regional_patronal;
+function prefijoPatronal(sector, regional) {
+  const actividad = clavesActividad.get(sector);
   if (!actividad || !clavesRegionales.has(regional)) {
     throw new ApiError(400, 'datos_invalidos', 'Seleccione una actividad y una regional del catálogo patronal');
   }
-  data.regionalPatronal = regional;
-  data.numeroPatronal = `${actividad}-${regional}-`;
+  return `${actividad}-${regional}`;
+}
+
+async function previsualizarPatronal(sector, regional) {
+  const prefijo = prefijoPatronal(sector, regional);
+  const contador = await prisma.correlativoPatronal.findUnique({ where: { prefijo } });
+  const siguiente = (contador?.ultimo ?? 0) + 1;
+  if (siguiente > 9999) {
+    throw new ApiError(409, 'correlativo_patronal_agotado', 'Ya no quedan números patronales para esta actividad y regional');
+  }
+  return `${prefijo}-${String(siguiente).padStart(4, '0')}`;
+}
+
+async function crear(datos) {
+  const data = datosDesdeEntrada(datos);
+  data.regionalPatronal = datos.mpr_regional_patronal;
+  data.numeroPatronal = `${prefijoPatronal(data.sector, data.regionalPatronal)}-`;
   const creada = await prisma.empresa.create({ data });
   return mapEmpresa(creada);
 }
@@ -207,4 +220,4 @@ function mapEmpresa(e) {
   };
 }
 
-module.exports = { listar, crear, actualizar, mapEmpresa, actividadesEconomicas };
+module.exports = { listar, crear, actualizar, mapEmpresa, actividadesEconomicas, previsualizarPatronal };

@@ -18,12 +18,19 @@ async function cargar(nodo,opciones={}){
   try{
     const [config]=await p.$queryRawUnsafe('SELECT nodo,hospital_sede_local FROM integra_sync_runtime.configuracion WHERE id=1');
     if(config.nodo!==nodo||config.hospital_sede_local!==(nodo==='principal'?18:16))V.parar('CONFIGURACION_LOCAL_DISTINTA');
-    const metas=V.especificaciones(Prisma,req('./config/catalogos-globales-sede.json').modelos);
-    const registros=await p.$queryRawUnsafe('SELECT modelo,tabla,huella FROM integra_sync_runtime.modelos');
+    const metas=V.especificaciones(Prisma,req('./config/catalogos-globales-sede.json').modelos),E=require('./esquema-empresa');
+    const bases=require('./captura-anterior').metadatos(Prisma.dmmf.datamodel.models,req('./config/catalogos-globales-sede.json').modelos);
+    const empresa=E.objetivo(bases.find(m=>m.modelo==='Empresa'));
+    metas.set('Empresa',{...metas.get('Empresa'),...empresa,campos:empresa.campos.map(f=>({...f,lista:false}))});
+    const registros=await p.$queryRawUnsafe('SELECT modelo,tabla,huella,definicion FROM integra_sync_runtime.modelos');
     if(registros.length!==[...metas.values()].filter(m=>!m.referencia).length)V.parar('MODELOS_DE_CAPTURA_INCOMPATIBLES');
-    for(const r of registros)if(metas.get(r.modelo)?.huella!==r.huella)V.parar('ESQUEMA_DE_CAPTURA_REQUIERE_REVISION');
+    let ampliarEmpresa=null;
+    for(const r of registros)if(metas.get(r.modelo)?.huella!==r.huella){
+      if(opciones.prepararEsquema&&r.modelo==='Empresa'&&E.compatible(empresa,{...r.definicion,huella:r.huella}))ampliarEmpresa={empresa,anterior:{...r.definicion,huella:r.huella}};
+      else V.parar('ESQUEMA_DE_CAPTURA_REQUIERE_REVISION');
+    }
     return{nodo,backend,home,directorio,cache,cfg,key:Buffer.from(cfg.claveHmac,'hex'),p,PrismaClient,Prisma,req,dbUrl,
-      hospital:config.hospital_sede_local,metas,modelos:new Map(registros.map(r=>[r.modelo,r])),reglas:require('./referencias').reglas(metas),...opciones};
+      hospital:config.hospital_sede_local,metas,ampliarEmpresa,modelos:new Map(registros.map(r=>[r.modelo,r])),reglas:require('./referencias').reglas(metas),...opciones};
   }catch(e){await p.$disconnect();throw e;}
 }
 async function estado(c){

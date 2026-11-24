@@ -151,6 +151,7 @@ async function resolver(c, tx, m, remota, frame, cache, pila = new Set()) {
   cache.set(k,local); return local;
 }
 async function aplicarFrame(c,tx,e,cache) {
+  e=require('./esquema-empresa').adaptar(c,e);
   const m = c.metas.get(e.modelo);
   if (!m || m.referencia || m.huella !== e.huella_modelo) parar('ESTRUCTURA_NO_COMPATIBLE');
   if (require('./politica').locales.has(m.modelo)) parar('CONFIGURACION_LOCAL_NO_REPLICABLE');

@@ -75,7 +75,7 @@ function requeridos(c){const rel=c.nodo==='principal'?[
   if(k.length<32||k.length>1024)V.parar('CLAVE_LEGADA_INVALIDA');
 }
 async function instalar(nodo,release){
-  const c=await M.cargar(nodo);let suspendido=false,unidadesNuevas=false,backupDir,detenerSudo=()=>{},paso='comprobar_requisitos';
+  const c=await M.cargar(nodo,{prepararEsquema:true});let suspendido=false,unidadesNuevas=false,backupDir,detenerSudo=()=>{},paso='comprobar_requisitos';
   const servicio=nodo==='principal'?'integra-sync-transporte.service':'integra-sync-intercambio.service';
   const timer='integra-sync-intercambio.timer',anteriores=new Map();
   try{
@@ -111,6 +111,8 @@ async function instalar(nodo,release){
     // Comprueba que el archivo sea un respaldo PostgreSQL legible, sin restaurarlo.
     comando('pg_restore',['--list',dump],{maxBuffer:16*1024*1024});
     console.log(V.canon({paso:'respaldo_verificado',nodo,directorio:backupDir}));
+    if(c.ampliarEmpresa){paso='actualizar_captura_empresa';psql(c,require('./esquema-empresa').sql(c.ampliarEmpresa.empresa,c.ampliarEmpresa.anterior));
+      console.log(V.canon({paso:'captura_empresa_actualizada',campos:require('./esquema-empresa').nuevos.map(f=>f.campo),eventosAnterioresConservados:true}));}
     const rol=decodeURIComponent(c.dbUrl.username);
     paso='permisos_transporte';psql(c,require('./transporte-anterior').sqlPreparar(rol,nodo));
     paso='tablas_integradas';psql(c,A.sqlInstalar(rol,nodo));
@@ -163,7 +165,7 @@ async function instalar(nodo,release){
         const errores=await recuperar(acciones);
         if(errores.length)console.error(V.canon({codigo:'REVISAR_RESTAURACION_SERVICIO',errores,respaldo:backupDir}));
     }
-    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:4,paso,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
+    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:5,paso,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
       completado:false,basesReemplazadas:false,requiereRevision:true}));process.exitCode=1;
   }finally{detenerSudo();await c.p.$disconnect();}
 }

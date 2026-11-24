@@ -25,6 +25,9 @@ export class EmpresasPage implements OnInit {
   seleccionada: Empresa | null = null;
 
   form: Partial<Empresa> = this.formVacio();
+  patronalPrevisto = '';
+  estadoPatronal = '';
+  private consultaPatronal = 0;
 
   // Normalizados a mayúsculas: antes convivían 'Servicios' y 'agropecuario'.
   readonly sectores = ['SALUD', 'EDUCACION', 'CONSTRUCCION', 'COMERCIO', 'INDUSTRIA', 'MANUFACTURA',
@@ -353,6 +356,28 @@ export class EmpresasPage implements OnInit {
     this.seleccionada = null;
     this.form = this.formVacio();
     this.vista = 'nuevo';
+    this.actualizarPatronalPrevisto();
+  }
+
+  actualizarPatronalPrevisto(): void {
+    const consulta = ++this.consultaPatronal;
+    this.patronalPrevisto = '';
+    this.estadoPatronal = '';
+    const { mpr_sector: sector, mpr_regional_patronal: regional } = this.form;
+    if (this.vista !== 'nuevo' || !sector || !regional) return;
+
+    this.estadoPatronal = 'Calculando número patronal…';
+    this.padron.previsualizarPatronal(sector, regional).subscribe({
+      next: numero => {
+        if (consulta !== this.consultaPatronal || this.vista !== 'nuevo') return;
+        this.patronalPrevisto = numero;
+        this.estadoPatronal = 'Número previsto. Se confirma al guardar.';
+      },
+      error: err => {
+        if (consulta !== this.consultaPatronal || this.vista !== 'nuevo') return;
+        this.estadoPatronal = err?.error?.error?.message ?? 'No se pudo calcular el número previsto.';
+      },
+    });
   }
 
   guardar(): void {
@@ -410,7 +435,9 @@ export class EmpresasPage implements OnInit {
       });
     } else {
       this.padron.crearEmpresa(this.form).subscribe({
-        next: () => this.finalizarGuardado('Empresa registrada correctamente'),
+        next: empresa => this.finalizarGuardado(empresa.mpr_numero_patronal
+          ? `Empresa registrada. Número patronal: ${empresa.mpr_numero_patronal}`
+          : 'Empresa registrada correctamente'),
         error: err => {
           this.guardando = false;
           this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la empresa');

@@ -1,4 +1,5 @@
 jest.mock('../../config/prisma-client', () => ({
+  correlativoPatronal: { findUnique: jest.fn() },
   empresa: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
 }));
 
@@ -53,6 +54,13 @@ it('guarda el contacto oficial de la empresa separado del representante', async 
     mpr_celular_oficial: '70112233', mpr_correo_oficial: 'cotizaciones@empresa.com',
     mpr_empleado_contacto: 'ANA PÉREZ', mpr_correo_representante: 'legal@empresa.com',
   });
+});
+
+it('muestra el siguiente número por actividad y regional sin registrar una empresa', async () => {
+  prisma.correlativoPatronal.findUnique.mockResolvedValue({ ultimo: 45 });
+  await expect(service.previsualizarPatronal('730', '01')).resolves.toBe('730-01-0046');
+  expect(prisma.correlativoPatronal.findUnique).toHaveBeenCalledWith({ where: { prefijo: '730-01' } });
+  expect(prisma.empresa.create).not.toHaveBeenCalled();
 });
 
 it.each([['11', '011'], ['300', '300'], ['730', '730'], ['999', '999']])(

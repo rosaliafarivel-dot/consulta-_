@@ -85,7 +85,7 @@ function validarPaquete(c,lote){
     ||!Array.isArray(lote.transacciones)||lote.transacciones.length>20)V.parar('PAQUETE_INVALIDO');
   const ids=new Set(),txs=new Map();
   for(const t of lote.transacciones){if(!/^\d+$/.test(t.transaccion)||!/^\d{1,18}$/.test(t.esperados)||BigInt(t.esperados)<1n||txs.has(t.transaccion))V.parar('MANIFIESTO_INVALIDO');txs.set(t.transaccion,t.esperados);}
-  for(const e of lote.eventos){const m=c.metas.get(e.modelo);
+  for(const original of lote.eventos){const e=require('./esquema-empresa').adaptar(c,original),m=c.metas.get(e.modelo);
     if(!V.uuid(e.evento_id)||ids.has(e.evento_id)||e.origen!==peer||!m||m.referencia||m.tabla!==e.tabla||m.huella!==e.huella_modelo
       ||!['INSERT','UPDATE','DELETE'].includes(e.operacion)||!/^\d+$/.test(e.orden)||!txs.has(e.transaccion)
       ||!Array.isArray(e.contexto)||e.contexto.length>500||typeof e.base!=='boolean')V.parar('EVENTO_INVALIDO');
