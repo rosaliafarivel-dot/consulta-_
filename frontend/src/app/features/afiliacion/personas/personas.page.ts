@@ -55,6 +55,11 @@ export class PersonasPage implements OnInit {
   get condicionEsTrabajador(): boolean { return this.formAfiliacion['condicion'] === 'TRABAJADOR'; }
   get condicionEsRentista(): boolean { return this.formAfiliacion['condicion'] === 'RENTISTA'; }
 
+  alCambiarEmpleador(valor: string | number | null): void {
+    const empleador = this.empresas.find(e => e.mpr_id === Number(valor));
+    this.formAfiliacion['numeroPatronal'] = empleador?.mpr_numero_patronal ?? '';
+  }
+
   vista: Vista = 'listado';
   cargando = false;
   termino = '';

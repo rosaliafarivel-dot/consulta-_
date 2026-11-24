@@ -419,7 +419,7 @@
 
         <app-form-field [error]="errorCampo('afiliacion.empleadorId')" data-campo="afiliacion.empleadorId" label="Entidad empleadora" [required]="condicionEsTrabajador"
                         [hint]="afiliacionBloqueada ? 'Sólo por cambio de empleador' : condicionEsTrabajador ? 'Obligatoria para trabajador' : 'Opcional para las demás condiciones'">
-          <app-select-buscable [(ngModel)]="formAfiliacion['empleadorId']" [opciones]="opcionesEmpleadores"
+          <app-select-buscable [(ngModel)]="formAfiliacion['empleadorId']" (ngModelChange)="alCambiarEmpleador($event)" [opciones]="opcionesEmpleadores"
                                placeholder="Seleccione entidad empleadora" placeholderBusqueda="Buscar por nombre o NIT"
                                ariaLabel="Entidad empleadora" [disabled]="afiliacionBloqueada">
           </app-select-buscable>
