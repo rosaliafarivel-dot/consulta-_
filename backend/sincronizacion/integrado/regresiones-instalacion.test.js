@@ -2,6 +2,18 @@
 const V=require('./valores'),S=require('./semillas'),R=require('./referencias');
 const {Prisma}=require('@prisma/client'),globales=require('../../config/catalogos-globales-sede.json').modelos;
 const metas=V.especificaciones(Prisma,globales),key=Buffer.alloc(32,1);
+test.each(['principal','hospital'])('genera WorkingDirectory sin comillas para %s',nodo=>{
+  const backend='/home/kdu/Una carpeta/INTEGRA/backend';
+  const usuario=jest.spyOn(require('node:os'),'userInfo').mockReturnValue({username:'kdu'});
+  try {
+    const unidades=require('./instalador').unidades({nodo,backend,directorio:'/home/kdu/integra-sync-integrado'},'/home/kdu/release');
+    const servicio=Object.entries(unidades).find(([nombre])=>nombre.endsWith('.service'))[1];
+    expect(servicio).toContain('\nWorkingDirectory='+backend+'\n');
+    expect(servicio).toContain('ReadWritePaths="/home/kdu/integra-sync-integrado" "');
+  } finally {
+    usuario.mockRestore();
+  }
+});
 test.each([[],[1],[2,17]].map(ids=>[ids]))('listas numéricas %j generan la misma firma en snapshot y PostgreSQL',ids=>{
   const m={modelo:'Fixture',claves:[],tecnicos:[],relaciones:[],campos:[{campo:'ids',columna:'ids',tipo:'Int',lista:true,requerido:true}]};
   const fila={ids:{json:JSON.stringify(ids),sqlNull:false}};

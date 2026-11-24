@@ -130,11 +130,10 @@
             </ion-select>
           </app-form-field>
           <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">
-            <ion-select name="sector" #sector="ngModel" aria-label="Actividad económica" [required]="!seleccionada" interface="popover" [(ngModel)]="form.mpr_sector">
-              <ion-select-option *ngFor="let s of (seleccionada ? sectoresEdicion : actividadesAlta)" [value]="s">
-                {{ actividadesPatronales.get(s) || s + ' (sin clave patronal)' }}
-              </ion-select-option>
-            </ion-select>
+            <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Actividad económica"
+                [required]="!seleccionada" [(ngModel)]="form.mpr_sector" [opciones]="opcionesActividad"
+                placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o actividad">
+            </app-select-buscable>
           </app-form-field>
           <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
             <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" [required]="!seleccionada"

@@ -55,6 +55,16 @@ it('guarda el contacto oficial de la empresa separado del representante', async 
   });
 });
 
+it.each([['11', '011'], ['300', '300'], ['730', '730'], ['999', '999']])(
+  'usa el código detallado %s en el prefijo patronal %s',
+  async (codigo, prefijo) => {
+    await service.crear(nueva({ mpr_sector: codigo }));
+    expect(datosEscritos(prisma.empresa.create)).toMatchObject({
+      sector: codigo, numeroPatronal: `${prefijo}-01-`,
+    });
+  }
+);
+
 it('envía el prefijo oficial para que PostgreSQL asigne y devuelva el número patronal', async () => {
   prisma.empresa.create.mockImplementationOnce(async ({ data }) => empresa({ ...data, numeroPatronal: '700-01-0046' }));
   await expect(service.crear(nueva({ mpr_sector: 'SEGUROS' }))).resolves.toMatchObject({

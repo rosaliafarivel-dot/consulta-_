@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido } = require('../../utils/empresa');
+const actividadesEconomicas = require('../../../config/actividades-economicas.json');
 
 const clavesActividad = new Map(Object.entries({
   AGROPECUARIO: '000', MINERIA: '100', INDUSTRIA: '200', MANUFACTURA: '300',
@@ -8,6 +9,9 @@ const clavesActividad = new Map(Object.entries({
   TRANSPORTE: '800', SERVICIOS: '900',
 }));
 const clavesRegionales = new Set(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '21']);
+for (const { codigo } of actividadesEconomicas) {
+  clavesActividad.set(codigo, codigo.padStart(3, '0'));
+}
 
 async function listar() {
   const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
@@ -203,4 +207,4 @@ function mapEmpresa(e) {
   };
 }
 
-module.exports = { listar, crear, actualizar, mapEmpresa };
+module.exports = { listar, crear, actualizar, mapEmpresa, actividadesEconomicas };

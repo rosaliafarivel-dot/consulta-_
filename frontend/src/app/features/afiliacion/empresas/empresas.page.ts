@@ -42,8 +42,14 @@ export class EmpresasPage implements OnInit {
     ['TRANSPORTE', '800 · Transporte'],
     ['SERVICIOS', '900 · Servicios'],
   ]);
-  readonly actividadesAlta = [...this.actividadesPatronales.keys()];
-  readonly sectoresEdicion = [...new Set([...this.actividadesAlta, ...this.sectores])];
+  get opcionesActividad(): { valor: string; etiqueta: string }[] {
+    const valores = this.seleccionada
+      ? new Set([...this.actividadesPatronales.keys(), ...this.sectores, this.seleccionada.mpr_sector].filter(Boolean))
+      : this.actividadesPatronales.keys();
+    return Array.from(valores, valor => ({
+      valor, etiqueta: this.actividadesPatronales.get(valor) ?? valor + ' (sin clave patronal)',
+    }));
+  }
   readonly regionalesPatronales = [
     ['01', 'La Paz'], ['02', 'Cochabamba'], ['03', 'Santa Cruz'], ['04', 'Oruro'],
     ['05', 'Potosí'], ['06', 'Sucre'], ['07', 'Tarija'], ['08', 'Trinidad'],
@@ -263,6 +269,14 @@ export class EmpresasPage implements OnInit {
   constructor(private padron: PadronService, private toastService: ToastService) {}
 
   ngOnInit(): void {
+    this.padron.listarActividadesEconomicas().subscribe({
+      next: actividades => {
+        for (const { codigo, nombre } of actividades) {
+          this.actividadesPatronales.set(codigo, `${codigo} · ${nombre}`);
+        }
+      },
+      error: () => this.toastService.error('No se pudo cargar el catálogo detallado de actividades económicas'),
+    });
     this.cargar();
   }
 

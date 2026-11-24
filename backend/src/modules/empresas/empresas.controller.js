@@ -53,4 +53,6 @@ const actualizar = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
-module.exports = { listar, crear, actualizar };
+const listarActividades = (_req, res) => res.json({ data: service.actividadesEconomicas });
+
+module.exports = { listar, listarActividades, crear, actualizar };

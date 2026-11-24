@@ -2,6 +2,10 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync,spawn}=require('node:child_process');
 const V=require('./valores'),A=require('./almacen'),M=require('./main');
 const esc=s=>'"'+s.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/%/g,'%%')+'"';
+function rutaDirectorioSystemd(ruta){
+  if(!ruta.startsWith('/')||/[\r\n\0]/.test(ruta)||ruta.trim()!==ruta)V.parar('DIRECTORIO_SYSTEMD_INVALIDO');
+  return ruta.replace(/%/g,'%%');
+}
 function comando(exe,args,opciones={}){
   const r=spawnSync(exe,args,{encoding:'utf8',timeout:180000,maxBuffer:1024*1024,...opciones});
   if(r.error||r.status!==0){const e=new V.Pendiente('COMANDO_NO_COMPLETADO');e.programa=path.basename(exe);
@@ -41,7 +45,7 @@ function detenerUnidad(unidad,ejecutar=comando){
 function privado(p,contenido){if(fs.existsSync(p)&&fs.lstatSync(p).isSymbolicLink())V.parar('ENLACE_NO_PERMITIDO');fs.writeFileSync(p,contenido,{mode:0o600});fs.chmodSync(p,0o600);}
 function carpeta(p){fs.mkdirSync(p,{recursive:true,mode:0o700});if(fs.realpathSync(p)!==path.resolve(p)||fs.lstatSync(p).isSymbolicLink())V.parar('CARPETA_NO_PRIVADA');fs.chmodSync(p,0o700);}
 function unidades(c,release){
-  const comun=`User=${os.userInfo().username}\nWorkingDirectory=${esc(c.backend)}\nEnvironment=NODE_ENV=production\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\nProtectHome=read-only\nReadWritePaths=${esc(c.directorio)} ${esc(path.join(c.backend,'uploads'))}\nUMask=0077\n`;
+  const comun=`User=${os.userInfo().username}\nWorkingDirectory=${rutaDirectorioSystemd(c.backend)}\nEnvironment=NODE_ENV=production\nNoNewPrivileges=true\nPrivateTmp=true\nProtectSystem=strict\nProtectHome=read-only\nReadWritePaths=${esc(c.directorio)} ${esc(path.join(c.backend,'uploads'))}\nUMask=0077\n`;
   const ejec=`${esc(process.execPath)} ${esc(path.join(release,'main.js'))}`;
   return c.nodo==='principal'?{'integra-sync-transporte.service':`[Unit]\nDescription=INTEGRA sincronizacion real bidireccional\nAfter=network-online.target postgresql.service\nWants=network-online.target\n[Service]\n${comun}ExecStart=${ejec} servidor principal\nRestart=on-failure\nRestartSec=10\nTimeoutStopSec=100\n[Install]\nWantedBy=multi-user.target\n`}:{
     'integra-sync-intercambio.service':`[Unit]\nDescription=INTEGRA sincronizacion real HTTPS\nAfter=network-online.target postgresql.service\n[Service]\nType=oneshot\n${comun}ExecStart=${ejec} ciclo hospital\nTimeoutStartSec=300\n`,
@@ -86,6 +90,10 @@ async function instalar(nodo,release){
     const unidadesDef=unidades(c,release);
     const sello=new Date().toISOString().replace(/[-:.TZ]/g,'')+'_'+require('node:crypto').randomBytes(3).toString('hex');
     backupDir=path.join(c.directorio,'respaldo-'+sello);carpeta(backupDir);
+    const unitDir=path.join(backupDir,'unidades');carpeta(unitDir);
+    for(const [nombre,contenido]of Object.entries(unidadesDef))privado(path.join(unitDir,nombre),contenido);
+    paso='validar_unidades';
+    comando('systemd-analyze',['verify',...Object.keys(unidadesDef).map(nombre=>path.join(unitDir,nombre))]);
     for(const nombre of Object.keys(unidadesDef)){
       const p='/etc/systemd/system/'+nombre;
       const antes=fs.readFileSync(p);if(!antes.toString().includes('INTEGRA'))V.parar('UNIDAD_NO_CORRESPONDE_A_INTEGRA');anteriores.set(nombre,antes);
@@ -112,11 +120,10 @@ async function instalar(nodo,release){
     paso='habilitar_aplicacion';
     await c.p.$executeRawUnsafe(`UPDATE ${A.TAB}v3_control SET activo=true WHERE id=1`);
     psql(c,`UPDATE ${A.TAB}configuracion SET envio_habilitado=true,aplicacion_habilitada=true WHERE id=1;`);
-    const unitDir=path.join(backupDir,'unidades');carpeta(unitDir);
     paso='instalar_unidades';
     unidadesNuevas=true;
-    for(const [nombre,contenido]of Object.entries(unidadesDef)){
-      const origen=path.join(unitDir,nombre);privado(origen,contenido);
+    for(const nombre of Object.keys(unidadesDef)){
+      const origen=path.join(unitDir,nombre);
       comando('sudo',['-n','install','-m','644',origen,'/etc/systemd/system/'+nombre]);
     }
     comando('sudo',['-n','systemctl','daemon-reload']);
@@ -156,7 +163,7 @@ async function instalar(nodo,release){
         const errores=await recuperar(acciones);
         if(errores.length)console.error(V.canon({codigo:'REVISAR_RESTAURACION_SERVICIO',errores,respaldo:backupDir}));
     }
-    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:3,paso,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
+    console.error(V.canon({...M.errorSeguro(e),revisionInstalador:4,paso,accion:e.accion,unidad:e.unidad,programa:e.programa,sqlstate:e.sqlstate,salida:e.salida,senal:e.senal,errorProceso:e.errorProceso,modelo:e.modelo,campo:e.campo,respaldo:backupDir,
       completado:false,basesReemplazadas:false,requiereRevision:true}));process.exitCode=1;
   }finally{detenerSudo();await c.p.$disconnect();}
 }

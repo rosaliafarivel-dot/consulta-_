@@ -231,6 +231,12 @@ export class PadronService {
     );
   }
 
+  listarActividadesEconomicas(): Observable<{ codigo: string; nombre: string }[]> {
+    return this.http.get<{ data: { codigo: string; nombre: string }[] }>(
+      `${this.base}/empresas/actividades-economicas`
+    ).pipe(map(({ data }) => data));
+  }
+
   crearEmpresa(datos: Partial<Empresa>): Observable<Empresa> {
     return this.http.post<{ data: Empresa }>(`${this.base}/empresas`, datos).pipe(
       map(({ data }) => data)
