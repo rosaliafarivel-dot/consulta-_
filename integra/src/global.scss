@@ -1,5 +1,6 @@
 @use './theme/seleccion';
 @use './theme/gestion';
+@use './theme/material-acceso' as acceso;
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -14,6 +15,28 @@
 @import "@ionic/angular/css/palettes/dark.class.css";
 
 @include seleccion.controles();
+
+@media screen {
+  ion-alert.portal-alerta .alert-wrapper {
+    max-width: min(420px, calc(100vw - 32px));
+    @include acceso.panel;
+  }
+
+  ion-alert.portal-alerta .alert-title { color: var(--text-primary); }
+  ion-alert.portal-alerta .alert-message { color: var(--text-secondary); }
+  ion-alert.portal-alerta .alert-button { color: var(--gestion-enlace); }
+
+  ion-toast.portal-aviso {
+    --background: var(--surface-raised);
+    --color: var(--text-primary);
+    --border-radius: var(--radius-lg);
+    --box-shadow: var(--gestion-sombra);
+  }
+
+  ion-toast.portal-aviso::part(wrapper) {
+    border: 1px solid var(--gestion-borde-control);
+  }
+}
 
 // ─── Liquid Glass materials ─────────────────────────────────────────────────
 //  Reusable across shell + shared components + feature pages. Pair a

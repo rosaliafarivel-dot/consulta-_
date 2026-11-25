@@ -50,3 +50,18 @@
   .pdf-preview-header { align-items: flex-start; flex-direction: column; padding: 10px 12px; gap: 8px; }
   .pdf-preview-header .pph-actions { width: 100%; }
 }
+
+@media screen {
+  .pdf-preview-modal-window {
+    background: var(--surface-raised);
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-xl);
+  }
+  .pdf-preview-header { background: var(--gestion-seleccion); }
+  .pdf-preview-header .pph-title-group ion-icon { color: var(--gestion-enlace); }
+  .pdf-preview-header :where(.btn-print-pdf, .btn-secondary) { border-radius: 12px; }
+}
+
+@media screen and (prefers-contrast: no-preference) and (not (prefers-reduced-transparency: reduce)) {
+  .pdf-preview-modal-backdrop { backdrop-filter: blur(6px); }
+}

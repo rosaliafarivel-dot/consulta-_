@@ -327,34 +327,25 @@
           </button>
         </div>
         <nav aria-label="Gestión de cotizaciones">
-          <button type="button" class="nav-item" (click)="abrirVistaDashboard('inicio')" title="Volver al inicio del portal">
+          <button type="button" class="nav-item" (click)="abrirVistaDashboard('inicio')" title="Inicio" aria-label="Inicio">
             <ion-icon name="home-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
               Inicio
-              <small>
-                Opciones del portal
-              </small>
             </span>
           </button>
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="abrirVistaDashboard('asistente')" title="Nueva declaración">
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="abrirVistaDashboard('asistente')" title="Nueva declaración" aria-label="Nueva declaración">
             <ion-icon name="document-text-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
               Nueva declaración
-              <small>
-                Planillas y cotizaciones
-              </small>
             </span>
           </button>
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="abrirVistaDashboard('historial')" title="Mis declaraciones">
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="abrirVistaDashboard('historial')" title="Mis declaraciones" aria-label="Mis declaraciones">
             <ion-icon name="time-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
               Mis declaraciones
-              <small>
-                Historial y comprobantes
-              </small>
             </span>
           </button>
         </nav>
@@ -397,9 +388,6 @@
           </nav>
           <div class="page-title-row">
             <div>
-              <span class="eyebrow">
-                COTIZACIONES PATRONALES
-              </span>
               <h1>
                 {{ vistaDashboard === 'asistente' ? 'Nueva declaración' : 'Mis declaraciones' }}
               </h1>
@@ -420,21 +408,29 @@
     <!-- ============================================================== -->
     <main class="portal-home-hub" *ngIf="vistaDashboard === 'inicio'" aria-label="Opciones principales del portal">
       <div class="portal-home-intro">
-        <span class="eyebrow">PORTAL DEL EMPLEADOR · {{ empresaActiva.razonSocial }}</span>
-        <h1>Seleccione una opción para continuar</h1>
+        <p class="portal-home-company"><ion-icon name="business-outline" aria-hidden="true"></ion-icon>{{ empresaActiva.razonSocial }}</p>
+        <h1>Cotizaciones patronales</h1>
       </div>
       <div class="portal-home-options">
         <button type="button" class="portal-home-option" (click)="abrirVistaDashboard('asistente')">
-          <span class="portal-home-circle primary" aria-hidden="true">
+          <span class="portal-home-circle" aria-hidden="true">
             <ion-icon name="document-text-outline"></ion-icon>
           </span>
-          <span class="portal-home-title">Nueva declaración</span>
+          <span class="portal-home-copy">
+            <span class="portal-home-title">Nueva declaración</span>
+            <span class="portal-home-description">Prepare sus planillas y liquide los aportes.</span>
+          </span>
+          <ion-icon class="portal-home-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
         </button>
         <button type="button" class="portal-home-option" (click)="abrirVistaDashboard('historial')">
-          <span class="portal-home-circle teal" aria-hidden="true">
+          <span class="portal-home-circle" aria-hidden="true">
             <ion-icon name="time-outline"></ion-icon>
           </span>
-          <span class="portal-home-title">Mis declaraciones</span>
+          <span class="portal-home-copy">
+            <span class="portal-home-title">Mis declaraciones</span>
+            <span class="portal-home-description">Consulte su historial y descargue comprobantes.</span>
+          </span>
+          <ion-icon class="portal-home-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
         </button>
       </div>
     </main>
@@ -444,7 +440,7 @@
     <!-- ============================================================== -->
     <main class="wizard-container" *ngIf="vistaDashboard === 'asistente'">
 
-      <div class="stepper-bar">
+      <nav class="stepper-bar" aria-label="Pasos de la declaración">
         <button type="button" class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" [disabled]="!!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(1)" [attr.aria-current]="pasoActual === 1 ? 'step' : null">
           <span class="step-circle">1</span>
           <span class="step-text">
@@ -454,25 +450,25 @@
         </button>
         <div class="step-line" [class.active]="pasoActual >= 2"></div>
         <button type="button" class="step-item" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" [disabled]="seleccionVacia || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(2)" [attr.aria-current]="pasoActual === 2 ? 'step' : null">
-          <span class="step-circle">2</span>
+          <span class="step-circle"><span>2</span><ion-icon class="step-lock" name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
           <span class="step-text">
             <span class="step-title">Nómina y SMN</span>
-            <span class="step-desc"><ion-icon *ngIf="pasoActual > 2" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 2 ? 'Completado' : 'Grilla MinTrabajo 24 col.' }}</span>
+            <span class="step-desc"><ion-icon *ngIf="pasoActual > 2" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 2 ? 'Completado' : 'Planilla y nivelación' }}</span>
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 3"></div>
         <button type="button" class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" [disabled]="pasoActual < 2 || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(3)" [attr.aria-current]="pasoActual === 3 ? 'step' : null">
-          <span class="step-circle">3</span>
+          <span class="step-circle"><span>3</span><ion-icon class="step-lock" name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
           <span class="step-text">
             <span class="step-title">Liquidación</span>
             <span class="step-desc" [class.text-danger]="esPeriodoEnMora" [class.text-success]="!esPeriodoEnMora">
-              {{ esPeriodoEnMora ? 'En mora (' + diasRetrasoMora + ' d)' : 'En plazo legal' }}
+              <ion-icon *ngIf="pasoActual > 3" name="checkmark-outline" aria-label="Completado"></ion-icon>{{ esPeriodoEnMora ? 'En mora (' + diasRetrasoMora + ' d)' : 'En plazo legal' }}
             </span>
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 4"></div>
         <button type="button" class="step-item" [class.active]="pasoActual === 4" [class.completed]="pasoActual > 4" [disabled]="pasoActual < 3 || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
-          <span class="step-circle">4</span>
+          <span class="step-circle"><span>4</span><ion-icon class="step-lock" name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
           <span class="step-text">
             <span class="step-title">Declaración y CUT</span>
             <span class="step-desc"><ion-icon *ngIf="pasoActual > 4" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 4 ? 'Verificado' : 'Declaración jurada y pago' }}</span>
@@ -482,13 +478,13 @@
         <button type="button" class="step-item" [class.active]="pasoActual === 5"
           [disabled]="!revisionHabilitada || declarandoEnLinea"
           (click)="irAPaso(5)" [attr.aria-current]="pasoActual === 5 ? 'step' : null">
-          <span class="step-circle">5</span>
+          <span class="step-circle"><span>5</span><ion-icon class="step-lock" name="lock-closed-outline" aria-hidden="true"></ion-icon></span>
           <span class="step-text">
             <span class="step-title">Revisión e impresión</span>
-            <span class="step-desc"><ion-icon *ngIf="!revisionHabilitada" name="lock-closed-outline" aria-hidden="true"></ion-icon>{{ revisionHabilitada ? 'Ver documentos y presentar' : 'Pendiente de verificación' }}</span>
+            <span class="step-desc">{{ revisionHabilitada ? 'Ver documentos y presentar' : 'Pendiente de verificación' }}</span>
           </span>
         </button>
-      </div>
+      </nav>
 
       <section class="periodos-progreso" *ngIf="periodosSeleccionados.length" [class.edicion-activa]="pasoActual > 1 && pasoActual < 5" aria-label="Avance de los períodos">
         <div class="periodos-progreso-cabecera" aria-live="polite">

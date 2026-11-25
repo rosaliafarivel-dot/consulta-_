@@ -99,7 +99,8 @@ type PeriodoVerificado = PeriodoEnPreparacion & { revision: NonNullable<PeriodoE
     './portal-empleador.forms.scss',
     './portal-empleador.documents.scss',
     './portal-empleador.responsive.scss',
-    './portal-empleador.liquidacion.scss'
+    './portal-empleador.liquidacion.scss',
+    './portal-empleador.material.scss'
   ]
 })
 export class PortalEmpleadorPage implements OnInit, OnDestroy {
@@ -2120,6 +2121,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   async mostrarAlerta(header: string, message: string): Promise<void> {
     const alert = await this.alertCtrl.create({
+      cssClass: 'portal-alerta',
       header,
       message,
       buttons: ['Entendido']
@@ -2129,6 +2131,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   async mostrarToast(message: string): Promise<void> {
     const toast = await this.toastCtrl.create({
+      cssClass: 'portal-aviso',
       message,
       duration: 3500,
       position: 'bottom'

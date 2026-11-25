@@ -329,7 +329,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
 
     const opciones = Array.from(element.querySelectorAll<HTMLButtonElement>('.portal-home-option'));
     expect(opciones.length).toBe(2);
-    expect(opciones.map((o) => o.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Nueva declaración', 'Mis declaraciones']);
+    expect(opciones.map((opcion) => opcion.querySelector('.portal-home-title')?.textContent?.trim()))
+      .toEqual(['Nueva declaración', 'Mis declaraciones']);
 
     opciones[0].click();
     fixture.detectChanges();
