@@ -231,6 +231,14 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(brand?.textContent).not.toContain('INTEGRA');
   });
 
+  it('permite alternar entre modo claro y modo oscuro desde el botón de tema', () => {
+    const botonTema = element.querySelector<HTMLButtonElement>('.login-theme-toggle');
+    expect(botonTema).not.toBeNull();
+    const estadoInicial = page.esModoOscuro;
+    botonTema!.click();
+    expect(page.esModoOscuro).toBe(!estadoInicial);
+  });
+
   it('conserva los tres campos del cambio obligatorio y sus validaciones', () => {
     page.pantalla = 'cambio-password';
     fixture.detectChanges();

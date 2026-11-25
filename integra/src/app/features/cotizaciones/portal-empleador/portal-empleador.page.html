@@ -4,16 +4,27 @@
   <!-- 1. PANTALLA: LOGIN PATRONAL AISLADO                            -->
   <!-- ============================================================== -->
   <div class="login-wrapper" *ngIf="pantalla === 'login'">
+    <button
+      type="button"
+      class="btn-theme-toggle login-theme-toggle"
+      (click)="alternarTema()"
+      [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+      [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+      <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+      <span>{{ esModoOscuro ? 'Modo Claro' : 'Modo Oscuro' }}</span>
+    </button>
     <section class="login-intro" aria-label="Portal institucional">
       <div class="login-brand">
-        <img
-          src="assets/icon/logo-cscra.png"
-          alt="Caja de Salud de Caminos y R.A. — Cuidamos tu salud..."
-          class="login-brand-logo"
-          width="405"
-          height="338"
-          decoding="async"
-        />
+        <div class="login-brand-capsule">
+          <img
+            src="assets/icon/logo-cscra.png"
+            alt="Caja de Salud de Caminos y R.A. — Cuidamos tu salud..."
+            class="login-brand-logo"
+            width="405"
+            height="338"
+            decoding="async"
+          />
+        </div>
       </div>
       <div>
         <span class="eyebrow">
@@ -170,6 +181,15 @@
   <!-- 2. PANTALLA: CAMBIO OBLIGATORIO DE CONTRASEÑA                  -->
   <!-- ============================================================== -->
   <div class="login-wrapper" *ngIf="pantalla === 'cambio-password'">
+    <button
+      type="button"
+      class="btn-theme-toggle login-theme-toggle"
+      (click)="alternarTema()"
+      [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+      [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+      <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'"></ion-icon>
+      <span>{{ esModoOscuro ? 'Modo Claro' : 'Modo Oscuro' }}</span>
+    </button>
     <div class="login-card">
       <div class="login-card-nav">
         <button
@@ -280,6 +300,14 @@
             N° Patronal {{ empresaActiva.numeroPatronal }}
           </span>
         </div>
+        <button
+          type="button"
+          class="icon-button btn-header-theme"
+          (click)="alternarTema()"
+          [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+          [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+          <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+        </button>
         <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
           <ion-icon name="log-out-outline" aria-hidden="true">
           </ion-icon>

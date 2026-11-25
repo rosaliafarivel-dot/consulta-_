@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ThemeService } from '../../../core/services/theme.service';
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
 import {
@@ -356,6 +357,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private readonly loadingCtrl = inject(LoadingController);
   private readonly toastCtrl = inject(ToastController);
   private readonly pdfDocumentosService = inject(PortalDocumentosPdfService);
+  private readonly themeService: ThemeService = inject(ThemeService);
+
+  get esModoOscuro(): boolean {
+    return this.themeService.oscuroActivo();
+  }
+
+  alternarTema(): void {
+    this.themeService.alternar();
+  }
 
   constructor() {}
 

@@ -1148,3 +1148,17 @@
     page-break-before: always;
   }
 }
+
+:host-context(.ion-palette-dark) {
+  @media screen {
+    .cot01-sheet-wrapper {
+      background: #090e16;
+      border-color: #2A3647;
+    }
+    .cot01-sheet {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    }
+  }
+}

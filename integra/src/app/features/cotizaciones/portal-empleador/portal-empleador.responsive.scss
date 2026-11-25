@@ -476,15 +476,22 @@
   .login-intro ol, .login-intro-footer {
     display: none;
   }
+  .login-theme-toggle {
+    top: 12px;
+    right: 12px;
+    padding: 6px 12px;
+    font-size: 11px;
+  }
   .login-brand-logo {
-    height: 88px;
+    height: 140px;
   }
   .login-card {
     max-width: 440px;
     padding: 24px;
   }
   .portal-title {
-    font-size: 21px;
+    font-size: 26px;
+    font-weight: 700;
   }
 }
 @media (prefers-reduced-motion: reduce) {
