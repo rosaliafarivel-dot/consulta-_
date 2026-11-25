@@ -27,19 +27,36 @@ function validar(query) {
 }
 
 function condiciones(q) {
-  const condiciones = [Prisma.sql`de.tipo = 'APROBADA'`, Prisma.sql`d.estado = 'APROBADA'`, Prisma.sql`r.total > 0 AND r.total = d.total`];
+  const condiciones = [
+    Prisma.sql`de.tipo = 'APROBADA'`,
+    Prisma.sql`d.estado = 'APROBADA'`,
+    Prisma.sql`r.total > 0 AND (r.total = d.total OR r."operacionId" IS NOT NULL)`
+  ];
   if (q.q) {
     // Los comodines escritos por el operador son texto, no amplían la búsqueda.
     const texto = '%' + q.q.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\\%_]/g, '\\$&') + '%';
     // TRANSLATE también funciona en bases inicializadas con locale C, sin extensiones.
-    const campos = [Prisma.sql`r.numero`, Prisma.sql`d.codigo`,
+    const campos = [
+      Prisma.sql`r.numero`,
+      Prisma.sql`d.codigo`,
       Prisma.sql`COALESCE(r.datos->>'razonSocial', d.datos->>'razonSocial')`,
       Prisma.sql`COALESCE(r.datos->>'patronal', d.datos->>'codigoPatronal')`,
-      Prisma.sql`COALESCE(r.datos->>'nit', d.datos->>'nit')`, Prisma.sql`r.datos->'pago'->>'comprobante'`];
+      Prisma.sql`COALESCE(r.datos->>'nit', d.datos->>'nit')`,
+      Prisma.sql`r.datos->'pago'->>'comprobante'`,
+      Prisma.sql`r.datos::text`
+    ];
     condiciones.push(Prisma.sql`(${Prisma.join(campos.map(c => Prisma.sql`translate(${c}, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun') ILIKE ${texto}`), ' OR ')})`);
   }
   if (q.rubro) condiciones.push(Prisma.sql`e.mpr_sector = ${q.rubro}`);
-  if (q.periodo) condiciones.push(Prisma.sql`d.periodo = ${q.periodo}`);
+  if (q.periodo) {
+    condiciones.push(Prisma.sql`(
+      d.periodo = ${q.periodo} OR
+      (r.datos ? 'periodos' AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements(r.datos->'periodos') elem
+        WHERE elem->>'periodo' = ${q.periodo}
+      ))
+    )`);
+  }
   if (q.estado === 'parcial') condiciones.push(Prisma.sql`FALSE`);
   for (const [dia, inicio] of [[q.desde, true], [q.hasta, false]]) {
     if (!dia) continue;
@@ -54,31 +71,91 @@ function condiciones(q) {
   return Prisma.join(condiciones, ' AND ');
 }
 
-const uniones = Prisma.sql`FROM gestion_recibos_periodos r
+const uniones = Prisma.sql`FROM gestion_recibos r
   JOIN gestion_decisiones de ON de.id = r."decisionId"
   JOIN gestion_declaraciones d ON d.id = de."declaracionId"
-  JOIN empresas e ON e.mpr_id = d."empresaId"`;
+  LEFT JOIN gestion_operaciones op ON op.id = r."operacionId"
+  JOIN empresas e ON e.mpr_id = COALESCE(op."empresaId", d."empresaId")`;
 const importe = v => {
   if (v === null || v === undefined || v === '') return null;
   try { const n = new Prisma.Decimal(v); return n.isFinite() ? n.toFixed(2) : null; } catch { return null; }
 };
 function presentar(r, numero) {
   const datos = r.datos || {}, af = datos.af06 || {}, pago = datos.pago || {}, origen = r.origen || {};
-  const cobrado = importe(r.total), liquidado = importe(r.liquidado);
+  const cobrado = importe(r.total), liquidado = importe(r.liquidado || r.total);
   const saldo = cobrado !== null && liquidado !== null ? new Prisma.Decimal(liquidado).minus(cobrado).toFixed(2) : null;
   const diferencia = importe(pago.monto) !== null && liquidado !== null ? new Prisma.Decimal(pago.monto).minus(liquidado).toFixed(2) : null;
   const subtotal = importe(af.aporte) !== null && importe(af.recargos) !== null
     ? new Prisma.Decimal(af.aporte).plus(af.recargos).toFixed(2) : null;
+
+  const periodosArray = (datos.periodos && Array.isArray(datos.periodos)) ? datos.periodos : [];
+  const esConsolidado = periodosArray.length > 1;
+  const periodos = esConsolidado ? periodosArray.map(p => p.periodo) : [r.periodo || datos.periodo].filter(Boolean);
+  const concepto = esConsolidado ? `Aportes / ${periodos.join(', ')}` : `Aportes / ${r.periodo || datos.periodo}`;
+
+  const declaraciones = esConsolidado ? periodosArray.map((p, idx) => {
+    const afP = p.af06 || {};
+    const subtotalP = importe(afP.aporte) !== null && importe(afP.recargos) !== null
+      ? new Prisma.Decimal(afP.aporte).plus(afP.recargos).toFixed(2) : null;
+    return {
+      id: `${r.id}:${p.declaracionId}`,
+      declaracionId: p.declaracionId,
+      empresaId: r.empresaId,
+      codigo: p.codigo || null,
+      periodo: p.periodo,
+      importe: importe(p.importe),
+      cobrado: importe(p.importe),
+      saldo: '0.00',
+      estado: 'Pago total',
+      complementaria: null,
+      banco: pago.banco || null,
+      funcionario: datos.funcionario || null,
+      campos: {
+        numero: `${numero}.${idx + 1}`,
+        fechaRecibo: diaBolivia(new Date(r.fecha)),
+        recibo: r.numero,
+        patronal: datos.patronal || origen.codigoPatronal || null,
+        rubro: r.rubro || null,
+        empresa: datos.razonSocial || origen.razonSocial || null,
+        concepto: `Aportes / ${p.periodo}`,
+        fechaDeposito: pago.fechaPago || null,
+        comprobante: pago.comprobante || null,
+        deposito: importe(p.importe),
+        trabajadores: afP.trabajadores ?? null,
+        reciboAportes: null,
+        salario: importe(afP.salario),
+        aporte: importe(afP.aporte),
+        devengados: null, minSalud: null, pagosAnteriores: null,
+        aporteNeto: importe(afP.aporte),
+        actualizacion: importe(afP.actualizacion),
+        interes: importe(afP.intereses),
+        multaInteres: importe(afP.multaIntereses),
+        multaPlanillas: importe(afP.multaPlanillas),
+        actualizacionCargo: null,
+        multaBaja: null, multaAfiliacion: null, multaNovedades: null,
+        subtotalAportes: subtotalP,
+        otrosIngresos: null, inspecciones: null, subtotalOtros: null,
+        totalGeneral: importe(p.importe),
+        diferencia: '0.00',
+        cobrado: importe(p.importe),
+      }
+    };
+  }) : [];
+
   return {
     id: r.id, declaracionId: r.declaracionId, empresaId: r.empresaId,
     codigo: datos.codigo || r.codigo || null, cobrado, saldo,
     estado: saldo === null ? 'Sin dato' : new Prisma.Decimal(saldo).isZero() ? 'Pago total' : new Prisma.Decimal(saldo).gt(0) ? 'Pago con saldo pendiente' : 'Revisar diferencia',
     complementaria: datos.numeroComplementaria || null, banco: pago.banco || null,
     funcionario: datos.funcionario || null,
+    esConsolidado,
+    cantidadDeclaraciones: esConsolidado ? periodosArray.length : 1,
+    periodos,
+    declaraciones,
     campos: {
       numero, fechaRecibo: diaBolivia(new Date(r.fecha)), recibo: r.numero,
       patronal: datos.patronal || origen.codigoPatronal || null, rubro: r.rubro || null,
-      empresa: datos.razonSocial || origen.razonSocial || null, concepto: `Aportes / ${r.periodo}`,
+      empresa: datos.razonSocial || origen.razonSocial || null, concepto,
       fechaDeposito: pago.fechaPago || null, comprobante: pago.comprobante || null,
       deposito: importe(pago.monto), trabajadores: af.trabajadores ?? null,
       reciboAportes: null, salario: importe(af.salario), aporte: importe(af.aporte),
@@ -88,7 +165,7 @@ function presentar(r, numero) {
       multaPlanillas: importe(af.multaPlanillas), actualizacionCargo: null,
       multaBaja: null, multaAfiliacion: null, multaNovedades: null,
       subtotalAportes: subtotal, otrosIngresos: null, inspecciones: null,
-      subtotalOtros: null, totalGeneral: liquidado, diferencia,
+      subtotalOtros: null, totalGeneral: liquidado, diferencia, cobrado,
     },
   };
 }
@@ -96,8 +173,10 @@ function presentar(r, numero) {
 async function consultar(tx, q, imprimir = false) {
   const where = condiciones(q);
   const [resumen] = await tx.$queryRaw(Prisma.sql`SELECT COUNT(*)::int AS registros,
-    COALESCE(SUM(r.total), 0) AS cobrado, COALESCE(SUM(d.total), 0) AS liquidado,
-    COALESCE(SUM(d.total - r.total), 0) AS saldo ${uniones} WHERE ${where}`);
+    COALESCE(SUM(r.total), 0) AS cobrado,
+    COALESCE(SUM(COALESCE(op.total, d.total)), 0) AS liquidado,
+    COALESCE(SUM(COALESCE(op.total, d.total) - r.total), 0) AS saldo
+    ${uniones} WHERE ${where}`);
   if (imprimir && resumen.registros > 5000) throw new ApiError(422, 'reporte_extenso', 'El reporte supera 5.000 registros. Reduzca el rango o filtre por empresa para imprimirlo.');
   const paginas = Math.max(1, Math.ceil(resumen.registros / q.tamano));
   const pagina = Math.min(q.pagina, paginas);
@@ -108,7 +187,7 @@ async function consultar(tx, q, imprimir = false) {
   let offset = imprimir ? 0 : (pagina - 1) * q.tamano;
   do {
     const filas = await tx.$queryRaw(Prisma.sql`SELECT r.id, r.numero, r.fecha, r.total, r.datos,
-      d.total AS liquidado, d.id AS "declaracionId", d."empresaId", d.codigo, d.periodo,
+      COALESCE(op.total, d.total) AS liquidado, d.id AS "declaracionId", d."empresaId", d.codigo, d.periodo,
       d.datos AS origen, e.mpr_sector AS rubro ${uniones} WHERE ${where}
       ORDER BY ${fecha} ${orden} NULLS LAST, r.fecha ${orden}, r.id ${orden}
       LIMIT ${tomar} OFFSET ${offset}`);

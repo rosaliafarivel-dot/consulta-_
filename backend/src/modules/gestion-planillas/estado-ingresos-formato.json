@@ -227,6 +227,13 @@
       "ancho": 44.5703125,
       "tipo": "dinero",
       "encabezado": "DIFERENCIAS CON EL DEPOSITO: SI ES (-)  CARGO AL CAJERO - SI ES (+) OTROS INGRESOS"
+    },
+    {
+      "clave": "cobrado",
+      "letra": "AH",
+      "ancho": 44.5703125,
+      "tipo": "dinero",
+      "encabezado": "COBRADO (BS)"
     }
   ]
 }

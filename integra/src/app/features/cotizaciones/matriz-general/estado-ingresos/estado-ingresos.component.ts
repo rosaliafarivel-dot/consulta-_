@@ -1,10 +1,11 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EstadoIngresosService } from './estado-ingresos.service';
-import { ColumnaIngreso, ConsultaIngresos, FiltrosIngresos, RegistroIngreso, ValorIngreso } from './estado-ingresos.model';
+import { ColumnaIngreso, ConsultaIngresos, DeclaracionComponenteIngreso, FiltrosIngresos, RegistroIngreso, ValorIngreso } from './estado-ingresos.model';
 
 @Component({
   standalone: false,
@@ -15,6 +16,7 @@ import { ColumnaIngreso, ConsultaIngresos, FiltrosIngresos, RegistroIngreso, Val
 export class EstadoIngresosComponent implements OnInit, OnDestroy {
   private readonly api = inject(EstadoIngresosService);
   private readonly fb = inject(FormBuilder);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly destruir = new Subject<void>();
   private consulta?: Subscription;
   readonly form = this.fb.nonNullable.group({ q: '', rubro: '', desde: '', hasta: '', fecha: 'recibo', periodo: '', tamano: 20, orden: 'desc' });
@@ -24,10 +26,22 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   masFiltros = false;
   visibles = new Set<string>();
   abiertos = new Set<string>();
+  subAbiertos = new Set<string>();
+  diaReporte: string = this.diaHoyBolivia();
+  generandoPdf = false;
+  modalPdfAbierto = false;
+  pdfUrlSegura: SafeResourceUrl | null = null;
+  pdfBlobUrl: string | null = null;
+  errorPdf = '';
   private columnasConfiguradas = false;
   private readonly moneda = new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   ngOnInit(): void { this.aplicar(); }
-  ngOnDestroy(): void { this.consulta?.unsubscribe(); this.destruir.next(); this.destruir.complete(); }
+  ngOnDestroy(): void {
+    this.consulta?.unsubscribe();
+    this.cerrarModalPdf();
+    this.destruir.next();
+    this.destruir.complete();
+  }
   aplicar(): void {
     const f = this.form.getRawValue();
     if (f.desde && f.hasta && f.desde > f.hasta) { this.error = 'La fecha inicial debe ser anterior o igual a la final.'; return; }
@@ -40,7 +54,7 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   }
   actualizar(): void { if (this.resultado) this.cargar(this.resultado.filtros); else this.aplicar(); }
   private cargar(filtros: FiltrosIngresos): void {
-    this.consulta?.unsubscribe(); this.cargando = true; this.error = ''; this.mensaje = ''; this.abiertos.clear();
+    this.consulta?.unsubscribe(); this.cargando = true; this.error = ''; this.mensaje = ''; this.abiertos.clear(); this.subAbiertos.clear();
     this.consulta = this.api.listar(filtros).pipe(takeUntil(this.destruir)).subscribe({
       next: r => { this.resultado = r; this.cargando = false; if (!this.columnasConfiguradas) this.restaurarColumnas(); },
       error: (e: unknown) => { this.resultado = null; this.cargando = false; this.error = this.mensajeError(e); }
@@ -60,15 +74,22 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   columnasGrupo(grupo: string): ColumnaIngreso[] { return this.resultado?.columnas.filter(c => c.grupo === grupo) || []; }
   restaurarColumnas(): void { this.visibles = new Set(this.resultado?.columnas.filter(c => c.inicial).map(c => c.clave)); this.columnasConfiguradas = true; }
   columnasRelevantes(): void { this.visibles = new Set(this.resultado?.columnas.filter(c => c.azul).map(c => c.clave)); }
-  marcarTodas(): void { this.visibles = new Set(this.resultado?.columnas.map(c => c.clave)); this.abiertos.clear(); }
-  desmarcarTodas(): void { this.visibles.clear(); this.abiertos.clear(); }
+  marcarTodas(): void { this.visibles = new Set(this.resultado?.columnas.map(c => c.clave)); this.abiertos.clear(); this.subAbiertos.clear(); }
+  desmarcarTodas(): void { this.visibles.clear(); this.abiertos.clear(); this.subAbiertos.clear(); }
   seleccionar(c: ColumnaIngreso): void {
     if (this.visibles.has(c.clave)) this.visibles.delete(c.clave);
     else this.visibles.add(c.clave);
-    if (this.todasColumnas || !this.visibles.size) this.abiertos.clear();
+    if (this.todasColumnas || !this.visibles.size) { this.abiertos.clear(); this.subAbiertos.clear(); }
   }
   desplegar(id: string): void { if (this.todasColumnas) return; if (this.abiertos.has(id)) this.abiertos.delete(id); else this.abiertos.add(id); }
-  valor(r: RegistroIngreso, c: ColumnaIngreso): ValorIngreso { return c.clave === 'cobrado' ? r.cobrado : r.campos[c.clave]; }
+  subDesplegar(id: string): void { if (this.subAbiertos.has(id)) this.subAbiertos.delete(id); else this.subAbiertos.add(id); }
+  esPeriodoConsultado(periodo: string): boolean {
+    const p = this.form.controls.periodo.value;
+    return !!p && p === periodo;
+  }
+  valor(r: RegistroIngreso | DeclaracionComponenteIngreso, c: ColumnaIngreso): ValorIngreso {
+    return c.clave === 'cobrado' ? r.cobrado : r.campos[c.clave];
+  }
   mostrar(v: ValorIngreso, tipo = 'texto'): string {
     if (v === null || v === undefined || v === '') return 'Sin dato';
     if (tipo === 'dinero') return this.moneda.format(Number(v));
@@ -87,6 +108,62 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
         this.imprimiendo = false; this.mensaje = 'PDF generado con todos los resultados filtrados. Ábralo para imprimirlo.';
       }, error: (e: unknown) => { void this.errorImpresion(e); }
     });
+  }
+  diaHoyBolivia(): string {
+    const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' });
+    return formatter.format(new Date());
+  }
+  abrirVistaPreviaDiaria(): void {
+    if (!this.diaReporte || this.generandoPdf) return;
+    this.generandoPdf = true;
+    this.errorPdf = '';
+    this.api.imprimir({ fecha: 'recibo', desde: this.diaReporte, hasta: this.diaReporte, formato: 'detalle' })
+      .pipe(takeUntil(this.destruir))
+      .subscribe({
+        next: blob => {
+          this.generandoPdf = false;
+          if (this.pdfBlobUrl) URL.revokeObjectURL(this.pdfBlobUrl);
+          this.pdfBlobUrl = URL.createObjectURL(blob);
+          this.pdfUrlSegura = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfBlobUrl);
+          this.modalPdfAbierto = true;
+        },
+        error: (e: unknown) => {
+          this.generandoPdf = false;
+          let mensaje = 'No se pudo generar el reporte en PDF para el día seleccionado.';
+          if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
+            void e.error.text().then(t => {
+              try {
+                const d = JSON.parse(t);
+                this.errorPdf = d.mensaje || d.error?.mensaje || mensaje;
+              } catch { this.errorPdf = mensaje; }
+            });
+            return;
+          }
+          this.errorPdf = mensaje;
+        }
+      });
+  }
+  cerrarModalPdf(): void {
+    this.modalPdfAbierto = false;
+    if (this.pdfBlobUrl) {
+      URL.revokeObjectURL(this.pdfBlobUrl);
+      this.pdfBlobUrl = null;
+    }
+    this.pdfUrlSegura = null;
+  }
+  descargarPdf(): void {
+    if (!this.pdfBlobUrl) return;
+    const a = document.createElement('a');
+    a.href = this.pdfBlobUrl;
+    a.download = `estado-ingresos-${this.diaReporte}.pdf`;
+    a.click();
+  }
+  imprimirDirectoPdf(): void {
+    const iframe = document.getElementById('iframePdfIngresos') as HTMLIFrameElement | null;
+    if (iframe && iframe.contentWindow) {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }
   }
   private async errorImpresion(e: unknown): Promise<void> {
     let mensaje = this.mensajeError(e);

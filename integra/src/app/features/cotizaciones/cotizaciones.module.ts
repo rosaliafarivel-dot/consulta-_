@@ -15,8 +15,9 @@ const routes: Routes = [
     children: [
       { path: 'planillas', component: PlanillasPage },
       { path: 'matriz/consulta-anterior', component: MatrizPage },
-      { path: 'matriz', redirectTo: 'matriz-general', pathMatch: 'full' },
-      { path: 'matriz-general', loadChildren: () => import('./matriz-general/matriz-general.module').then(m => m.MatrizGeneralModule) },
+      { path: 'matriz', redirectTo: 'reportes-generales', pathMatch: 'full' },
+      { path: 'matriz-general', redirectTo: 'reportes-generales', pathMatch: 'full' },
+      { path: 'reportes-generales', loadChildren: () => import('./matriz-general/matriz-general.module').then(m => m.MatrizGeneralModule) },
       { path: 'convenios', component: ConveniosPage },
       { path: '', redirectTo: 'planillas', pathMatch: 'full' },
       { path: '**', redirectTo: 'planillas' }

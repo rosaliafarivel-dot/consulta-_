@@ -5,7 +5,7 @@ import { PermisosService } from './permisos.service';
 import { environment } from '../../../environments/environment';
 import { ItemMenu } from '../models/modulo.model';
 
-describe('ModuloService: compatibilidad del menú Matriz General', () => {
+describe('ModuloService: compatibilidad del menú Reportes Generales', () => {
   it('actualiza la presentación del menú anterior conservando Planillas y sus atributos', () => {
     TestBed.configureTestingModule({
       imports: [HttpClientTestingModule],
@@ -19,7 +19,7 @@ describe('ModuloService: compatibilidad del menú Matriz General', () => {
     TestBed.inject(ModuloService).obtenerMenusDeModulo(23).subscribe(items => recibidos = items);
     http.expectOne(`${environment.apiUrl}/modulos/23/menus`).flush({ data: [matriz, planillas] });
     expect(recibidos[0]).toEqual(planillas);
-    expect(recibidos[1]).toEqual({ ...matriz, mns_nombre: 'Matriz General', mns_ruta: '/cotizaciones/matriz-general' });
+    expect(recibidos[1]).toEqual({ ...matriz, mns_nombre: 'Reportes Generales', mns_ruta: '/cotizaciones/reportes-generales' });
     expect(matriz.mns_ruta).toBe('/cotizaciones/matriz');
     http.verify();
   });

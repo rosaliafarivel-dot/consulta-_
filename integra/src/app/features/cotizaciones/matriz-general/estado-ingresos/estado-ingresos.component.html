@@ -27,7 +27,6 @@
       <div class="resumen" aria-label="Totales de todos los resultados filtrados">
         <div><span>Recibos encontrados</span><strong>{{ res.total | number }}</strong></div>
         <div class="recaudado"><span>Total cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong></div>
-        <div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong></div>
       </div>
       <p class="ayuda">Totales de los pagos completos que coinciden con los filtros, en todas las páginas.</p>
       <div class="herramientas">
@@ -35,7 +34,7 @@
           <div class="botones-columnas"><button type="button" class="secundario" (click)="restaurarColumnas()">Vista compacta</button><button type="button" class="secundario" (click)="columnasRelevantes()">Datos más relevantes</button><button type="button" class="secundario" (click)="marcarTodas()" [disabled]="todasColumnas">Marcar todas</button><button type="button" class="secundario" (click)="desmarcarTodas()" [disabled]="!visibles.size">Desmarcar todas</button></div>
           <label *ngFor="let c of res.columnas"><input type="checkbox" [checked]="visibles.has(c.clave)" (change)="seleccionar(c)">{{ c.etiqueta }}</label>
         </div></details>
-        <div class="impresion"><span>Formato institucional · 32 columnas</span><button type="button" (click)="imprimir()" [disabled]="imprimiendo || !res.total">{{ imprimiendo ? 'Generando PDF…' : 'Imprimir / PDF' }}</button></div>
+        <div class="impresion"><span>Formato institucional · 33 columnas</span><button type="button" (click)="abrirVistaPreviaDiaria()" [disabled]="generandoPdf">{{ generandoPdf ? 'Generando PDF…' : 'Imprimir / PDF' }}</button></div>
       </div>
       <p class="sin-dato">«Sin dato» indica información sin fuente disponible; no equivale a cero. Los descuentos de Min. Salud y baja médica están pendientes de definición.</p>
       <div *ngIf="!res.total" class="vacio"><h3>No hay cobros para estos filtros</h3><p>Pruebe otro rango o empresa. Las declaraciones pendientes y los borradores no se contabilizan como ingresos.</p></div>
@@ -46,15 +45,107 @@
           <thead><tr><th scope="col" *ngIf="!todasColumnas"><span class="solo-lectores">Desglose</span></th><th scope="col" *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [attr.title]="c.etiqueta">{{ tituloColumna(c) }}</th></tr></thead>
           <tbody>
             <ng-container *ngFor="let r of res.registros; trackBy: identificar">
-              <tr [class.expandida]="!todasColumnas && abiertos.has(r.id)">
+              <tr [class.expandida]="!todasColumnas && abiertos.has(r.id)" [class.fila-consolidada]="r.esConsolidado">
                 <td *ngIf="!todasColumnas"><button type="button" class="flecha" (click)="desplegar(r.id)" [attr.aria-expanded]="abiertos.has(r.id)" [attr.aria-controls]="'detalle-' + r.id" [attr.aria-label]="(abiertos.has(r.id) ? 'Cerrar' : 'Ver') + ' desglose del recibo ' + r.campos['recibo']"><span aria-hidden="true">{{ abiertos.has(r.id) ? '▾' : '▸' }}</span></button></td>
-                <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'empresa'" [class.sin-valor]="valor(r, c) === null"><span [class.recibo-resumido]="c.clave === 'recibo' && !todasColumnas" [attr.title]="mostrar(valor(r, c), c.tipo)">{{ mostrar(valor(r, c), c.tipo) }}</span></td>
+                <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'empresa'" [class.sin-valor]="valor(r, c) === null">
+                  <span [class.recibo-resumido]="c.clave === 'recibo' && !todasColumnas" [attr.title]="mostrar(valor(r, c), c.tipo)">{{ mostrar(valor(r, c), c.tipo) }}</span>
+                  <span *ngIf="c.clave === 'concepto' && r.esConsolidado" class="badge-conjunto" [attr.title]="'Cobro conjunto de ' + r.cantidadDeclaraciones + ' períodos'">
+                    {{ r.cantidadDeclaraciones }} períodos
+                  </span>
+                </td>
               </tr>
               <tr *ngIf="!todasColumnas && abiertos.has(r.id)" class="fila-detalle"><td [attr.colspan]="columnas.length + 1">
                 <section class="detalle" [id]="'detalle-' + r.id" [attr.aria-label]="'Desglose del recibo ' + r.campos['recibo']">
-                  <div class="detalle-cabecera"><div><h3>{{ r.campos['empresa'] }}</h3><p>{{ r.estado }} · CUT: {{ r.codigo || 'Sin dato' }}</p></div><div class="enlaces"><a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">Ver expediente y recibo</a><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: r.empresaId }">Ver empresa en Afiliaciones</a></div></div>
-                  <div class="grupos"><section *ngFor="let grupo of grupos"><h4>{{ grupo }}</h4><dl><div *ngFor="let c of columnasGrupo(grupo)"><dt>{{ c.etiqueta }}</dt><dd [class.sin-valor]="valor(r, c) === null">{{ mostrar(valor(r, c), c.tipo) }}</dd></div></dl></section></div>
-                  <div class="conciliacion"><p>Banco: <strong>{{ r.banco || 'Sin dato' }}</strong></p><p>Funcionario: <strong>{{ r.funcionario || 'Sin dato' }}</strong></p></div>
+                  <div class="detalle-cabecera">
+                    <div>
+                      <div class="cabecera-titulo-badges">
+                        <h3>{{ r.campos['empresa'] }}</h3>
+                        <span *ngIf="r.esConsolidado" class="badge-operacion-conjunta">
+                          Operación Conjunta · {{ r.cantidadDeclaraciones }} períodos
+                        </span>
+                      </div>
+                      <p>{{ r.estado }} · CUT: {{ r.codigo || 'Sin dato' }} · Total Ingreso: <strong>Bs {{ mostrar(r.cobrado, 'dinero') }}</strong></p>
+                    </div>
+                    <div class="enlaces">
+                      <a routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: r.declaracionId }">Ver expediente y recibo</a>
+                      <a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: r.empresaId }">Ver empresa en Afiliaciones</a>
+                    </div>
+                  </div>
+
+                  <!-- SUB-TABLA ANIDADA PARA INGRESOS CONSOLIDADOS -->
+                  <div *ngIf="r.esConsolidado && r.declaraciones?.length" class="contenedor-subtabla-anidada">
+                    <div class="subtabla-encabezado">
+                      <h4>Declaraciones que componen este ingreso ({{ r.declaraciones?.length }})</h4>
+                      <p class="subtabla-intro">Desglose de los períodos aprobados conjuntamente en este depósito. Haga clic en la flecha de cada fila para consultar su tarjeta individual.</p>
+                    </div>
+                    <div class="subtabla-scroll">
+                      <table class="subtabla-declaraciones" [class.compacta]="esCompacta">
+                        <thead>
+                          <tr>
+                            <th scope="col" *ngIf="!todasColumnas"><span class="solo-lectores">Tarjeta</span></th>
+                            <th scope="col" *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'">{{ tituloColumna(c) }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <ng-container *ngFor="let dec of r.declaraciones">
+                            <tr class="subfila" [class.subfila-expandida]="subAbiertos.has(dec.id)" [class.periodo-destacado]="esPeriodoConsultado(dec.periodo)">
+                              <td *ngIf="!todasColumnas">
+                                <button type="button" class="flecha flecha-sub" (click)="subDesplegar(dec.id)" [attr.aria-expanded]="subAbiertos.has(dec.id)" [attr.aria-label]="(subAbiertos.has(dec.id) ? 'Ocultar' : 'Ver') + ' tarjeta de la declaración ' + dec.codigo">
+                                  <span aria-hidden="true">{{ subAbiertos.has(dec.id) ? '▾' : '▸' }}</span>
+                                </button>
+                              </td>
+                              <td *ngFor="let c of columnas" [class.importe]="c.tipo === 'dinero'" [class.sin-valor]="valor(dec, c) === null">
+                                <span *ngIf="c.clave === 'concepto' && esPeriodoConsultado(dec.periodo)" class="badge-periodo-destacado" title="Coincide con el período buscado">Período consultado</span>
+                                {{ mostrar(valor(dec, c), c.tipo) }}
+                              </td>
+                            </tr>
+                            <!-- TARJETA INDIVIDUAL DE LA DECLARACIÓN COMPONENTE -->
+                            <tr *ngIf="!todasColumnas && subAbiertos.has(dec.id)" class="fila-subdetalle">
+                              <td [attr.colspan]="columnas.length + 1">
+                                <div class="tarjeta-declaracion-individual">
+                                  <div class="tarjeta-cabecera">
+                                    <div>
+                                      <h5>Período {{ dec.periodo }} · CUT: {{ dec.codigo }}</h5>
+                                      <span class="monto-subdeclaracion">Importe: <strong>Bs {{ mostrar(dec.importe, 'dinero') }}</strong></span>
+                                    </div>
+                                    <a class="enlace-expediente" routerLink="/cotizaciones/planillas" [queryParams]="{ declaracion: dec.declaracionId }">Ir al expediente de este período</a>
+                                  </div>
+                                  <div class="grupos">
+                                    <section *ngFor="let grupo of grupos">
+                                      <h4>{{ grupo }}</h4>
+                                      <dl>
+                                        <div *ngFor="let c of columnasGrupo(grupo)">
+                                          <dt>{{ c.etiqueta }}</dt>
+                                          <dd [class.sin-valor]="valor(dec, c) === null">{{ mostrar(valor(dec, c), c.tipo) }}</dd>
+                                        </div>
+                                      </dl>
+                                    </section>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          </ng-container>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <!-- Grupos de detalle de recibo normal (no consolidado) -->
+                  <div class="grupos" *ngIf="!r.esConsolidado">
+                    <section *ngFor="let grupo of grupos">
+                      <h4>{{ grupo }}</h4>
+                      <dl>
+                        <div *ngFor="let c of columnasGrupo(grupo)">
+                          <dt>{{ c.etiqueta }}</dt>
+                          <dd [class.sin-valor]="valor(r, c) === null">{{ mostrar(valor(r, c), c.tipo) }}</dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </div>
+                  <div class="conciliacion">
+                    <p>Banco: <strong>{{ r.banco || 'Sin dato' }}</strong></p>
+                    <p>Funcionario: <strong>{{ r.funcionario || 'Sin dato' }}</strong></p>
+                  </div>
                   <p class="ayuda">El aporte neto y los recargos provienen del recibo aprobado. El rubro corresponde al padrón actual.</p>
                 </section>
               </td></tr>
@@ -66,4 +157,62 @@
       <p class="ayuda">Consulta: {{ res.consultadoEn | date:'dd/MM/yyyy HH:mm':'-0400' }} (Bolivia). Use «Actualizar» para recuperar nuevos cobros. El PDF incluye todos los resultados filtrados.</p>
     </div>
   </ng-container>
+
+  <!-- Panel Generador de Estado de Ingresos Diario en PDF -->
+  <section class="panel-reporte-diario-pdf" aria-labelledby="titulo-reporte-diario">
+    <div class="prd-cabecera">
+      <div class="prd-info">
+        <div class="prd-icono">
+          <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <div>
+          <h3 id="titulo-reporte-diario">Generar Estado de Ingresos Diario en PDF</h3>
+          <p>Reporte de cierre diario con las 33 columnas de información oficial. Los ingresos conjuntos de múltiples períodos se unifican en un único renglón sin desglose para cuadre exacto.</p>
+        </div>
+      </div>
+      <div class="prd-formulario">
+        <label class="prd-campo-fecha">
+          <span>Fecha de emisión del recibo (Día)</span>
+          <input type="date" [(ngModel)]="diaReporte" [disabled]="generandoPdf" aria-label="Fecha para Estado de Ingresos Diario">
+        </label>
+        <button type="button" class="btn-generar-diario" (click)="abrirVistaPreviaDiaria()" [disabled]="generandoPdf || !diaReporte">
+          <ion-icon name="eye-outline" *ngIf="!generandoPdf" aria-hidden="true"></ion-icon>
+          <span *ngIf="generandoPdf" class="spinner-inline"></span>
+          <span>{{ generandoPdf ? 'Generando PDF…' : 'Vista previa del PDF' }}</span>
+        </button>
+      </div>
+    </div>
+    <p *ngIf="errorPdf" class="error prd-error" role="alert">{{ errorPdf }}</p>
+  </section>
+
+  <!-- Modal Vista Previa PDF (Idéntico a Portal del Empleador) -->
+  <div class="pdf-preview-modal-backdrop" *ngIf="modalPdfAbierto" (click)="cerrarModalPdf()">
+    <div class="pdf-preview-modal-window" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="modal-pdf-titulo">
+      <header class="pdf-preview-header">
+        <div class="pph-title-group">
+          <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+          <div>
+            <h3 id="modal-pdf-titulo">Estado de Ingresos Diarios — CSCyRA</h3>
+            <small>Emisión oficial de caja del {{ diaReporte | date:'dd/MM/yyyy':'+0000' }} · Formato institucional A1 (33 columnas)</small>
+          </div>
+        </div>
+        <div class="pph-actions">
+          <button type="button" class="btn-print-pdf" (click)="imprimirDirectoPdf()" title="Imprimir documento">
+            <ion-icon name="print-outline" aria-hidden="true"></ion-icon>
+            <span>Imprimir</span>
+          </button>
+          <button type="button" class="btn-download-pdf" (click)="descargarPdf()" title="Descargar archivo PDF">
+            <ion-icon name="download-outline" aria-hidden="true"></ion-icon>
+            <span>Descargar PDF</span>
+          </button>
+          <button type="button" class="btn-close-pdf" (click)="cerrarModalPdf()" title="Cerrar vista previa" aria-label="Cerrar vista previa">
+            <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </header>
+      <div class="pdf-preview-body">
+        <iframe id="iframePdfIngresos" class="pdf-preview-iframe" [src]="pdfUrlSegura" title="Vista previa Estado de Ingresos Diario"></iframe>
+      </div>
+    </div>
+  </div>
 </section>

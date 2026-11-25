@@ -51,10 +51,10 @@ describe('Matriz General: navegación del módulo real', () => {
 
   it('redirige la entrada anterior y muestra cuatro enlaces sin consultar datos financieros', async () => {
     await navegar('/cotizaciones/matriz');
-    expect(router.url).toBe('/cotizaciones/matriz-general/estado-ingresos');
+    expect(router.url).toBe('/cotizaciones/reportes-generales/estado-ingresos');
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('h1')?.textContent).toBe('Matriz General');
-    expect(element.querySelectorAll('nav[aria-label="Secciones de Matriz General"] a').length).toBe(4);
+    expect(element.querySelector('h1')?.textContent).toBe('Reportes Generales');
+    expect(element.querySelectorAll('nav[aria-label="Secciones de Reportes Generales"] a').length).toBe(4);
     expect(element.querySelector('a[aria-current="page"]')?.textContent).toBe('Estado de Ingresos');
     http.expectNone(req => req.url.includes('/cotizaciones') || req.url.includes('/empresas'));
   });
@@ -67,7 +67,7 @@ describe('Matriz General: navegación del módulo real', () => {
       ['detalle-mora', 'Detalle Mora']
     ];
     for (const [ruta, titulo] of secciones) {
-      await navegar(`/cotizaciones/matriz-general/${ruta}`);
+      await navegar(`/cotizaciones/reportes-generales/${ruta}`);
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('.panel h2')?.textContent).toBe(ruta === 'matriz' ? 'Matriz de aportes' : titulo);
       if (['estado-ingresos', 'kardex', 'matriz'].includes(ruta)) expect(element.querySelector('.panel form')).not.toBeNull();
@@ -79,6 +79,6 @@ describe('Matriz General: navegación del módulo real', () => {
     fixture.ngZone!.run(() => enlace!.click());
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url).toBe('/cotizaciones/matriz-general/estado-ingresos');
+    expect(router.url).toBe('/cotizaciones/reportes-generales/estado-ingresos');
   });
 });

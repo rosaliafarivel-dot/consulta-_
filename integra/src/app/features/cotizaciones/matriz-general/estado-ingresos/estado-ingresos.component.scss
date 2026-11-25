@@ -49,6 +49,126 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
 .compacta th:nth-child(7) { width: 96px; }
 .compacta th:nth-child(8) { width: 105px; }
 .recibo-resumido { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge-conjunto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(91, 155, 255, 0.15);
+  color: var(--ref-blue-800);
+  border: 1px solid rgba(91, 155, 255, 0.3);
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.cabecera-titulo-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.badge-operacion-conjunta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--ref-blue-800);
+  color: var(--ref-white);
+  letter-spacing: 0.3px;
+}
+.contenedor-subtabla-anidada {
+  margin: 18px 0 22px;
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-300);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+.subtabla-encabezado {
+  padding: 12px 16px;
+  background: var(--ref-neutral-100);
+  border-bottom: 1px solid var(--ref-neutral-200);
+  h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ref-blue-800); }
+  .subtabla-intro { margin: 0; font-size: 12px; color: var(--ref-neutral-600); }
+}
+.subtabla-scroll {
+  overflow-x: auto;
+}
+.subtabla-declaraciones {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+
+  th {
+    background: var(--ref-neutral-050);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ref-neutral-600);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--ref-neutral-300);
+  }
+  td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--ref-neutral-200);
+  }
+}
+.subfila {
+  background: rgba(91, 155, 255, 0.03);
+  transition: background 0.15s ease;
+  &:hover {
+    background: rgba(91, 155, 255, 0.08);
+  }
+  &.periodo-destacado {
+    background: rgba(45, 212, 191, 0.12);
+    border-left: 3px solid #00843D;
+    td { font-weight: 600; color: var(--ref-blue-900); }
+  }
+}
+.subfila-expandida {
+  background: rgba(91, 155, 255, 0.1);
+}
+.flecha-sub {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  font-size: 14px;
+}
+.badge-periodo-destacado {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #00843D;
+  color: #fff;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.fila-subdetalle > td {
+  padding: 0;
+}
+.tarjeta-declaracion-individual {
+  padding: 16px;
+  background: var(--ref-neutral-050);
+  border-left: 4px solid var(--ref-blue-800);
+  border-bottom: 1px solid var(--ref-neutral-300);
+}
+.tarjeta-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  h5 { margin: 0; font-size: 13px; font-weight: 700; color: var(--ref-blue-900); }
+  .monto-subdeclaracion { font-size: 13px; color: var(--ref-neutral-700); }
+  .enlace-expediente { font-size: 12px; font-weight: 600; color: var(--ref-blue-800); text-decoration: underline; }
+}
 .expandida { background: var(--ref-neutral-050); } .sin-valor { color: var(--ref-neutral-600); font-style: italic; }
 .fila-detalle > td { padding: 0; } .detalle { background: var(--ref-neutral-050); padding: 22px; } .detalle-cabecera { align-items: start; margin-bottom: 18px; } .detalle-cabecera p { font-size: 12px; margin: 0; }
 .enlaces a { color: var(--ref-blue-800); font-size: 12px; font-weight: 600; padding: 8px 0; }
@@ -63,4 +183,323 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
 
 @media screen {
   .filtros { @include material.vidrio(); }
+}
+
+// Panel Generador de Estado de Ingresos Diario en PDF
+.panel-reporte-diario-pdf {
+  margin-top: 28px;
+  padding: 20px 24px;
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-300);
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+
+  .prd-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .prd-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: 600px;
+
+    .prd-icono {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      background: var(--ref-blue-050);
+      color: var(--ref-blue-800);
+      font-size: 26px;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ref-blue-900);
+    }
+
+    p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ref-neutral-600);
+      line-height: 1.45;
+    }
+  }
+
+  .prd-formulario {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+
+    .prd-campo-fecha {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+
+      span {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ref-neutral-700);
+      }
+
+      input[type="date"] {
+        padding: 9px 12px;
+        border: 1px solid var(--ref-neutral-300);
+        border-radius: 8px;
+        font-size: 14px;
+        background: var(--ref-white);
+        color: var(--ref-neutral-900);
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+
+        &:focus {
+          border-color: var(--ref-blue-600);
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+      }
+    }
+
+    .btn-generar-diario {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      background: var(--ref-blue-800);
+      color: var(--ref-white);
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+
+      &:hover:not(:disabled) {
+        background: var(--ref-blue-900);
+      }
+
+      &:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      ion-icon {
+        font-size: 18px;
+      }
+    }
+  }
+
+  .prd-error {
+    margin: 12px 0 0;
+    font-size: 13px;
+  }
+}
+
+// Modal Vista Previa PDF (Idéntico a Portal del Empleador)
+.pdf-preview-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2vh 2vw;
+  backdrop-filter: blur(4px);
+}
+
+.pdf-preview-modal-window {
+  width: 90vw;
+  height: 90vh;
+  max-width: 90vw;
+  max-height: 90vh;
+  background: var(--ref-white);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ref-neutral-300);
+}
+
+.pdf-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--ref-neutral-050);
+  border-bottom: 1px solid var(--ref-neutral-200);
+
+  .pph-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+
+    ion-icon {
+      font-size: 24px;
+      color: var(--ref-blue-800);
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ref-neutral-950);
+    }
+
+    small {
+      display: block;
+      font-size: 12px;
+      color: var(--ref-neutral-600);
+    }
+  }
+
+  .pph-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+
+      ion-icon {
+        font-size: 16px;
+      }
+    }
+
+    .btn-print-pdf {
+      background: var(--ref-white);
+      color: var(--ref-neutral-800);
+      border: 1px solid var(--ref-neutral-300);
+
+      &:hover {
+        background: var(--ref-neutral-100);
+      }
+    }
+
+    .btn-download-pdf {
+      background: var(--ref-blue-800);
+      color: var(--ref-white);
+      border: 1px solid var(--ref-blue-800);
+
+      &:hover {
+        background: var(--ref-blue-900);
+      }
+    }
+
+    .btn-close-pdf {
+      background: transparent;
+      border: none;
+      color: var(--ref-neutral-600);
+      padding: 6px;
+      border-radius: 6px;
+
+      &:hover {
+        background: var(--ref-neutral-200);
+        color: var(--ref-neutral-900);
+      }
+
+      ion-icon {
+        font-size: 22px;
+      }
+    }
+  }
+}
+
+.pdf-preview-body {
+  flex: 1;
+  background: var(--ref-neutral-700);
+  display: flex;
+  overflow: hidden;
+}
+
+.pdf-preview-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--ref-white);
+}
+
+// Dark Mode Support
+:host-context(.ion-palette-dark) {
+  .panel-reporte-diario-pdf {
+    background: #111a28;
+    border-color: #1e293b;
+
+    .prd-info {
+      .prd-icono {
+        background: rgba(30, 58, 138, 0.4);
+        color: #93c5fd;
+      }
+      h3 { color: #f1f5f9; }
+      p { color: #94a3b8; }
+    }
+
+    .prd-formulario .prd-campo-fecha {
+      span { color: #cbd5e1; }
+      input[type="date"] {
+        background: #1e293b;
+        border-color: #334155;
+        color: #f8fafc;
+      }
+    }
+  }
+
+  .pdf-preview-modal-window {
+    background: #0f172a;
+    border-color: #334155;
+  }
+
+  .pdf-preview-header {
+    background: #1e293b;
+    border-color: #334155;
+
+    .pph-title-group {
+      ion-icon { color: #60a5fa; }
+      h3 { color: #f8fafc; }
+      small { color: #94a3b8; }
+    }
+
+    .pph-actions {
+      .btn-print-pdf {
+        background: #334155;
+        color: #f1f5f9;
+        border-color: #475569;
+        &:hover { background: #475569; }
+      }
+      .btn-close-pdf:hover {
+        background: #334155;
+        color: #f8fafc;
+      }
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .pdf-preview-modal-window {
+    width: 96vw;
+    height: 94vh;
+    max-width: 96vw;
+    max-height: 94vh;
+  }
 }

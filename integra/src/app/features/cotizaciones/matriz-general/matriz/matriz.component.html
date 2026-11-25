@@ -27,7 +27,6 @@
       <div class="resumen" aria-label="Resumen de todos los resultados filtrados">
         <div><span>Empresas encontradas</span><strong>{{ res.total | number }}</strong><small>Gestión {{ res.filtros.gestion }} · {{ res.filtros.mes ? meses[(res.filtros.mes || 1) - 1] : 'Todos los meses' }}</small></div>
         <div class="recaudado"><span>Total cobrado</span><strong>Bs {{ mostrar(res.resumen.cobrado, 'dinero') }}</strong><small>Recibos oficiales aprobados</small></div>
-        <div><span>Total liquidado</span><strong>Bs {{ mostrar(res.resumen.liquidado, 'dinero') }}</strong><small>Liquidaciones con recibo aprobado</small></div>
         <div><span>Saldo registrado</span><strong>Bs {{ mostrar(res.resumen.saldo, 'dinero') }}</strong><small>{{ res.resumen.mesesSinImporte | number }} períodos sin importe disponible</small></div>
       </div>
       <p class="ayuda">Totales de todas las empresas del filtro. La situación corresponde a los registros actuales de los períodos seleccionados; los meses sin información no acreditan deuda cero.</p>

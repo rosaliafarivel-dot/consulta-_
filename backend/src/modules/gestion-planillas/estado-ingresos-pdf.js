@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { Prisma } = require('@prisma/client');
 const formato = require('./estado-ingresos-formato.json');
@@ -52,6 +54,11 @@ async function generar(resultado) {
   pdf.setAuthor('INTEGRA - CSCyRA');
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const fuerte = await pdf.embedFont(StandardFonts.HelveticaBold);
+  let logo = null;
+  const rutaLogo = path.join(__dirname, 'plantillas/kardex-logo.png');
+  if (fs.existsSync(rutaLogo)) {
+    logo = await pdf.embedPng(fs.readFileSync(rutaLogo));
+  }
   const [ancho, alto] = PAGINA;
   const util = ancho - MARGEN * 2;
   const sumaAnchos = formato.columnas.reduce((s, c) => s + c.ancho, 0);
@@ -78,21 +85,31 @@ async function generar(resultado) {
       baseline -= interlinea;
     }
   };
-  const linea = (valor, size, bold = false, center = false, paso = size + 8) => {
+  const linea = (valor, size, bold = false, center = false, paso = size + 8, xOffset = MARGEN) => {
     const font = bold ? fuerte : normal;
     const ls = envolver(valor, font, size, util);
     for (const l of ls) {
-      pagina.drawText(l, { x: center ? (ancho - font.widthOfTextAtSize(l, size)) / 2 : MARGEN, y: y - size, size, font, color: PALETA.texto });
+      pagina.drawText(l, { x: center ? (ancho - font.widthOfTextAtSize(l, size)) / 2 : xOffset, y: y - size, size, font, color: PALETA.texto });
       y -= paso;
     }
   };
   const nueva = () => {
     pagina = pdf.addPage(PAGINA); y = alto - MARGEN;
-    linea(formato.institucion, 17, true);
-    linea(formato.area, 12, true);
+    if (logo) {
+      const hLogo = 42;
+      const wLogo = hLogo * (logo.width / logo.height);
+      pagina.drawImage(logo, { x: MARGEN, y: y - hLogo, width: wLogo, height: hLogo });
+      const xTexto = MARGEN + wLogo + 14;
+      linea(formato.institucion, 16, true, false, 20, xTexto);
+      linea(formato.area, 11, true, false, 24, xTexto);
+      y = Math.min(y, alto - MARGEN - hLogo - 12);
+    } else {
+      linea(formato.institucion, 17, true);
+      linea(formato.area, 12, true);
+    }
     linea('-', 10, false, true, 14);
     linea(formato.titulo, 15, true, true, 24);
-    const q = resultado.filtros;
+    const q = resultado.filtros || {};
     const periodo = q.desde && q.desde === q.hasta ? `DEL ${fecha(q.desde)}`
       : `${q.desde ? 'DESDE ' + fecha(q.desde) : 'DESDE EL INICIO'} ${q.hasta ? 'HASTA ' + fecha(q.hasta) : 'HASTA LA FECHA DE CONSULTA'}`;
     linea(`INGRESOS DIARIOS ${periodo}`, 12, true, true);

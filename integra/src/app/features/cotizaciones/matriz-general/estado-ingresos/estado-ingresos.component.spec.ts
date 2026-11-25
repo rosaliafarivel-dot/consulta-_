@@ -1,4 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -14,7 +15,11 @@ describe('Estado de Ingresos: consulta operativa', () => {
   const fila: RegistroIngreso = { id: 'r1', declaracionId: 'd1', empresaId: 1, codigo: 'CUT-1', cobrado: '100.01', saldo: '230.02', estado: 'Pago con saldo pendiente', complementaria: 'COMP-1', banco: 'Banco QA', funcionario: 'Revisor', campos: { fechaRecibo: '2026-11-19', recibo: 'REC-1', patronal: '730-01-0046', empresa: 'Empresa QA', concepto: '2026-09', trabajadores: 2, minSalud: null } };
   const datos = (): ConsultaIngresos => ({ registros: [fila], columnas, pagina: 1, paginas: 2, tamano: 20, total: 31, resumen: { cobrado: '3100.31', liquidado: '10230.93', saldo: '7130.62' }, rubros: ['SALUD'], filtros: { q: 'Empresa QA', tamano: 20, pagina: 1 }, consultadoEn: '2026-11-19T15:00:00Z' });
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ declarations: [EstadoIngresosComponent], imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterTestingModule, HttpClientTestingModule] }).compileComponents();
+    await TestBed.configureTestingModule({
+      declarations: [EstadoIngresosComponent],
+      imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterTestingModule, HttpClientTestingModule],
+      schemas: [CUSTOM_ELEMENTS_SCHEMA]
+    }).compileComponents();
     http = TestBed.inject(HttpTestingController); fixture = TestBed.createComponent(EstadoIngresosComponent);
     fixture.detectChanges();
   });
@@ -83,5 +88,72 @@ describe('Estado de Ingresos: consulta operativa', () => {
   });
   it('cancela solicitudes al abandonar la pestaña', () => {
     const req = http.expectOne(r => r.url === url); fixture.destroy(); expect(req.cancelled).toBeTrue();
+  });
+
+  it('despliega sub-tabla anidada para cobros consolidados con tarjetas de información por declaración', () => {
+    responder(); const c = fixture.componentInstance, el: HTMLElement = fixture.nativeElement;
+    const filaConsolidada: RegistroIngreso = {
+      id: 'r-cons', declaracionId: 'dec-1', empresaId: 1, codigo: 'COT-01-LEG-27', cobrado: '2500.00', saldo: '0.00',
+      estado: 'Pago total', complementaria: null, banco: 'Banco Union', funcionario: 'Revisor',
+      esConsolidado: true, cantidadDeclaraciones: 2, periodos: ['2026-09', '2026-10'],
+      campos: { fechaRecibo: '2026-11-25', recibo: 'REC-CONSOLIDADO', patronal: '730-01-0046', empresa: 'Empresa Consolidada QA', concepto: 'Aportes / 2026-09, 2026-10', trabajadores: 9, minSalud: null },
+      declaraciones: [
+        { id: 'r-cons:dec-1', declaracionId: 'dec-1', codigo: 'COT-01-LEG-27', periodo: '2026-09', importe: '1000.00', cobrado: '1000.00', saldo: '0.00', estado: 'Pago total', campos: { fechaRecibo: '2026-11-25', recibo: 'REC-CONSOLIDADO', patronal: '730-01-0046', empresa: 'Empresa Consolidada QA', concepto: 'Aportes / 2026-09', trabajadores: 4, minSalud: null } },
+        { id: 'r-cons:dec-2', declaracionId: 'dec-2', codigo: 'COT-01-LEG-11', periodo: '2026-10', importe: '1500.00', cobrado: '1500.00', saldo: '0.00', estado: 'Pago total', campos: { fechaRecibo: '2026-11-25', recibo: 'REC-CONSOLIDADO', patronal: '730-01-0046', empresa: 'Empresa Consolidada QA', concepto: 'Aportes / 2026-10', trabajadores: 5, minSalud: null } }
+      ]
+    };
+
+    c.resultado = { ...datos(), registros: [filaConsolidada] };
+    fixture.detectChanges();
+
+    // Muestra badge de períodos en la fila principal
+    expect(el.querySelector('.badge-conjunto')?.textContent).toContain('2 períodos');
+
+    // Despliega fila consolidada
+    const boton = el.querySelector<HTMLButtonElement>('.flecha')!;
+    boton.click(); fixture.detectChanges();
+    expect(el.querySelector('.badge-operacion-conjunta')?.textContent).toContain('Operación Conjunta');
+    expect(el.querySelector('.contenedor-subtabla-anidada')).not.toBeNull();
+
+    // La sub-tabla anidada tiene 2 filas hijas
+    const subfilas = el.querySelectorAll('.subfila');
+    expect(subfilas.length).toBe(2);
+
+    // Despliega la tarjeta individual de la primera sub-declaración
+    const flechaSub = el.querySelector<HTMLButtonElement>('.flecha-sub')!;
+    flechaSub.click(); fixture.detectChanges();
+    expect(el.querySelector('.tarjeta-declaracion-individual')).not.toBeNull();
+    expect(el.querySelector('.tarjeta-declaracion-individual')?.textContent).toContain('Período 2026-09 · CUT: COT-01-LEG-27');
+    expect(el.querySelector('.tarjeta-declaracion-individual')?.textContent).toContain('1.000,00');
+
+    // Filtro de periodo destaca la subfila coincidente
+    c.form.patchValue({ periodo: '2026-09' });
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.periodo-destacado').length).toBe(1);
+    expect(el.querySelector('.badge-periodo-destacado')?.textContent).toContain('Período consultado');
+  });
+
+  it('genera y abre la vista previa del Estado de Ingresos Diario en PDF con modal y 33 columnas', () => {
+    responder(); const c = fixture.componentInstance, el: HTMLElement = fixture.nativeElement;
+    c.diaReporte = '2026-11-25';
+    c.abrirVistaPreviaDiaria();
+    const req = http.expectOne(r => r.url === url + '/imprimir');
+    expect(req.request.params.get('fecha')).toBe('recibo');
+    expect(req.request.params.get('desde')).toBe('2026-11-25');
+    expect(req.request.params.get('hasta')).toBe('2026-11-25');
+    expect(req.request.params.get('formato')).toBe('detalle');
+    req.flush(new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }));
+    fixture.detectChanges();
+
+    expect(c.modalPdfAbierto).toBeTrue();
+    expect(el.querySelector('.pdf-preview-modal-window')).not.toBeNull();
+    expect(el.querySelector('#iframePdfIngresos')).not.toBeNull();
+    expect(el.querySelector('.pph-title-group small')?.textContent).toContain('25/11/2026');
+
+    // Cerrar modal
+    c.cerrarModalPdf();
+    fixture.detectChanges();
+    expect(c.modalPdfAbierto).toBeFalse();
+    expect(el.querySelector('.pdf-preview-modal-window')).toBeNull();
   });
 });

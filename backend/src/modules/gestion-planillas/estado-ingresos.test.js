@@ -31,9 +31,9 @@ test('parametriza búsqueda, conserva comodines literales y limita el día en Bo
   expect(sql.values).toContain('2026-11-19T04:00:00.000Z');
   expect(sql.values).toContain('2026-11-20T04:00:00.000Z');
 });
-test('incluye las 32 columnas, exactamente 16 azules, y siete columnas compactas', () => {
+test('incluye las 33 columnas, exactamente 16 azules, y siete columnas compactas', () => {
   expect(columnas.length).toBe(33); expect(columnas.filter(c => c.azul).length).toBe(16); expect(columnas.filter(c => c.inicial).length).toBe(7);
-  for (const c of columnas.filter(c => c.clave !== 'cobrado')) expect(Object.keys(presentar(fila(), 1).campos)).toContain(c.clave);
+  for (const c of columnas) expect(Object.keys(presentar(fila(), 1).campos)).toContain(c.clave);
 });
 test('paginación y totales son globales, sin cargar toda la consulta', async () => {
   const tx = { $queryRaw: jest.fn().mockResolvedValueOnce([{ registros: 61, cobrado: '6100.61', liquidado: '20131.83', saldo: '14031.22' }]).mockResolvedValueOnce([fila()]), empresa: { findMany: jest.fn().mockResolvedValue([]) } };
@@ -50,12 +50,13 @@ test('reporte extenso informa límite sin truncar y PDF de detalle incluye todas
   const pdf = await PDFDocument.load(contenido);
   expect(pdf.getPageCount()).toBeGreaterThan(1); expect(pdf.getPage(0).getSize()).toEqual({ width: reporte.PAGINA[0], height: reporte.PAGINA[1] });
 });
-test('formato imprimible conserva los 32 encabezados y su orden original, sin añadir Cobrado como columna', () => {
+test('formato imprimible conserva los 33 encabezados y su orden original', () => {
   const formato = require('./estado-ingresos-formato.json');
-  expect(formato.columnas.map(c => c.clave)).toEqual(columnas.filter(c => c.clave !== 'cobrado').map(c => c.clave));
-  expect(formato.columnas).toHaveLength(32);
+  expect(formato.columnas.map(c => c.clave)).toEqual(columnas.map(c => c.clave));
+  expect(formato.columnas).toHaveLength(33);
   expect(formato.columnas[0]).toMatchObject({ letra: 'B', encabezado: 'Nº' });
   expect(formato.columnas[31]).toMatchObject({ letra: 'AG', encabezado: 'DIFERENCIAS CON EL DEPOSITO: SI ES (-)  CARGO AL CAJERO - SI ES (+) OTROS INGRESOS' });
+  expect(formato.columnas[32]).toMatchObject({ letra: 'AH', clave: 'cobrado' });
   expect(formato.grupoAportes).toBe('APORTES POR CONTRIBUCIONES A LA SEGURIDAD SOCIAL');
 });
 test('totales impresos no esconden componentes faltantes y conservan centavos', () => {
@@ -64,4 +65,68 @@ test('totales impresos no esconden componentes faltantes y conservan centavos', 
   expect(totales([uno, dos])).toMatchObject({ totalGeneral: '660.06', deposito: '200.02', minSalud: null, trabajadores: '4' });
   dos.campos.deposito = null;
   expect(totales([uno, dos]).deposito).toBeNull();
+});
+
+test('unifica dos o mas declaraciones aprobadas en conjunto como un solo ingreso con sub-declaraciones trazables', () => {
+  const consolidada = fila({
+    total: '2500.00',
+    liquidado: '2500.00',
+    datos: {
+      razonSocial: 'ABC Software SRL',
+      patronal: '730-99-9004',
+      pago: { monto: '2500.00', fechaPago: '2026-11-25', banco: 'BANCO UNION', comprobante: 'DEP-CONSOLIDADO-1' },
+      funcionario: 'Revisor Oficial',
+      periodos: [
+        { declaracionId: 'dec-1', codigo: 'COT-01-LEG-27', periodo: '2026-09', importe: '1000.00', af06: { salario: '10000.00', aporte: '1000.00', recargos: '0.00', trabajadores: 4 } },
+        { declaracionId: 'dec-2', codigo: 'COT-01-LEG-11', periodo: '2026-10', importe: '1500.00', af06: { salario: '15000.00', aporte: '1500.00', recargos: '0.00', trabajadores: 5 } }
+      ]
+    }
+  });
+
+  const r = presentar(consolidada, 5);
+  expect(r.esConsolidado).toBe(true);
+  expect(r.cantidadDeclaraciones).toBe(2);
+  expect(r.cobrado).toBe('2500.00');
+  expect(r.saldo).toBe('0.00');
+  expect(r.periodos).toEqual(['2026-09', '2026-10']);
+  expect(r.campos.concepto).toBe('Aportes / 2026-09, 2026-10');
+  expect(r.campos.deposito).toBe('2500.00');
+
+  // Sub-declaraciones anidadas trazables
+  expect(r.declaraciones).toHaveLength(2);
+  expect(r.declaraciones[0]).toMatchObject({
+    declaracionId: 'dec-1',
+    codigo: 'COT-01-LEG-27',
+    periodo: '2026-09',
+    importe: '1000.00',
+    cobrado: '1000.00',
+    saldo: '0.00'
+  });
+  expect(r.declaraciones[0].campos).toMatchObject({
+    numero: '5.1',
+    concepto: 'Aportes / 2026-09',
+    deposito: '1000.00',
+    trabajadores: 4,
+    salario: '10000.00'
+  });
+  expect(r.declaraciones[1]).toMatchObject({
+    declaracionId: 'dec-2',
+    codigo: 'COT-01-LEG-11',
+    periodo: '2026-10',
+    importe: '1500.00',
+    cobrado: '1500.00',
+    saldo: '0.00'
+  });
+  expect(r.declaraciones[1].campos).toMatchObject({
+    numero: '5.2',
+    concepto: 'Aportes / 2026-10',
+    deposito: '1500.00',
+    trabajadores: 5,
+    salario: '15000.00'
+  });
+
+  // Filtro de periodo busca en periodos anidados
+  const sql = condiciones(validar({ periodo: '2026-09' }));
+  expect(sql.text).toContain("elem->>'periodo' = $2");
+  expect(sql.values).toEqual(['2026-09', '2026-09']);
 });
