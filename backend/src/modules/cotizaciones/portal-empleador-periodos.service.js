@@ -434,6 +434,23 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
   };
 }
 
+function validarSeleccionConjunta(diagnostico, periodos) {
+  const pendientes = new Set(['EN_MORA', 'PENDIENTE', 'EN_CURSO']);
+  const seleccion = new Set(periodos.map(p => clavePeriodo(p.gestion, p.mes)));
+  const registros = diagnostico.periodos.filter(p => seleccion.has(clavePeriodo(p.gestion, p.mes)));
+  if (!registros.length || registros.length !== seleccion.size) {
+    throw new ApiError(400, 'periodo_invalido', 'Seleccione períodos disponibles en el historial de la empresa.');
+  }
+  const omitidos = diagnostico.periodos.filter(p => pendientes.has(p.estadoPeriodo) && !seleccion.has(clavePeriodo(p.gestion, p.mes)));
+  for (const periodo of registros) {
+    if (periodo.habilitado) continue;
+    if (diagnostico.tieneRechazos || !pendientes.has(periodo.estadoPeriodo) ||
+        omitidos.some(p => aIndicePeriodo(p.gestion, p.mes) < aIndicePeriodo(periodo.gestion, periodo.mes))) {
+      throw new ApiError(400, 'regla_correlatividad', periodo.motivoBloqueo || 'Por correlatividad, incluya primero los períodos pendientes anteriores.');
+    }
+  }
+}
+
 async function validarPeriodoDeclarablePortal(empresaId, gestion, mes, ahora = new Date(), db = prisma) {
   const diagnostico = await obtenerPeriodosSugeridos(empresaId, ahora, db);
   const targetIdx = aIndicePeriodo(gestion, mes);
@@ -540,6 +557,7 @@ module.exports = {
   extraerCodigoCut,
   extraerMotivoRechazo,
   obtenerPeriodosSugeridos,
+  validarSeleccionConjunta,
   validarPeriodoDeclarablePortal,
   sincronizarMatrizPortalTx,
 };

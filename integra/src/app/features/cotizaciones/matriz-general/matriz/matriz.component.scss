@@ -66,5 +66,5 @@ tbody > tr:hover > td { background: var(--ref-neutral-050); } .empresa { font-we
 @container (max-width: 420px) { .filtros-principales, .filtros-adicionales, .datos, .especiales .datos { grid-template-columns: 1fr; } .resumen > div { padding: 12px; } .resumen strong { font-size: 17px; } .meses { grid-template-columns: 1fr; } }
 
 @media screen {
-  .filtros { @include material.vidrio(); }
+  .filtros { @include material.panel(); }
 }

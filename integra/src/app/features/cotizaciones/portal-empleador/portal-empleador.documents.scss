@@ -1,7 +1,7 @@
 // Screen preview of the official document, followed by the original print layout.
 @media screen {
 .cot01-sheet-wrapper {
-  background: #f1f5f9;
+  background: var(--surface-sunken);
   padding: 24px;
   border-radius: 12px;
   border: 1px solid var(--csc-border);
@@ -10,6 +10,24 @@
 }
 
 .cot01-sheet {
+  // El formulario oficial en pantalla comparte los colores del papel.
+  --ref-white: #fff;
+  --ref-neutral-050: #f4f6fb;
+  --ref-neutral-200: #dce2ec;
+  --ref-neutral-300: #b7c0ce;
+  --ref-neutral-600: #48566b;
+  --ref-neutral-700: #2a3647;
+  --surface-sunken: #eaf0f7;
+  --surface-raised: #fff;
+  --border-strong: #7288a3;
+  --brand-primary: #476e9e;
+  --text-tertiary: #5a6d83;
+  --gestion-enfoque: #476e9e;
+  --gestion-deshabilitado: #52657a;
+  --csc-border: #d6e0ec;
+  --csc-text: #0f172a;
+  --csc-primary: #385a83;
+  color-scheme: light;
   background: #ffffff;
   max-width: 960px;
   margin: 0 auto;
@@ -1146,19 +1164,5 @@
 
   .print-mora-page {
     page-break-before: always;
-  }
-}
-
-:host-context(.ion-palette-dark) {
-  @media screen {
-    .cot01-sheet-wrapper {
-      background: #090e16;
-      border-color: #2A3647;
-    }
-    .cot01-sheet {
-      background: #ffffff !important;
-      color: #0f172a !important;
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-    }
   }
 }

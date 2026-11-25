@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { LoadingController, AlertController } from '@ionic/angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { Establecimiento } from '../../../core/models/medico.model';
 
 @Component({
@@ -23,7 +24,8 @@ export class LoginPage implements OnInit {
     private establecimientoService: EstablecimientoService,
     private router: Router,
     private loadingCtrl: LoadingController,
-    private alertCtrl: AlertController
+    private alertCtrl: AlertController,
+    readonly tema: ThemeService
   ) {}
 
   ngOnInit(): void {

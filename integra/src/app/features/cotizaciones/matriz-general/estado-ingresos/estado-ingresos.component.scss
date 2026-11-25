@@ -77,8 +77,8 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
-  background: var(--ref-blue-800);
-  color: var(--ref-white);
+  background: var(--gestion-accion);
+  color: var(--gestion-en-accion);
   letter-spacing: 0.3px;
 }
 .contenedor-subtabla-anidada {
@@ -144,8 +144,8 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
   border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
-  background: #00843D;
-  color: #fff;
+  background: var(--status-success-soft);
+  color: var(--status-success);
   margin-right: 6px;
   white-space: nowrap;
 }
@@ -182,7 +182,7 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
 @media (max-width: 600px) { .filtros { padding: 12px; } .filtros-principales, .filtros-adicionales { grid-template-columns: 1fr; gap: 12px; } .mas-filtros { margin-left: 0; } .grupos, .conciliacion { grid-template-columns: 1fr; } .detalle { padding: 14px; width: calc(100vw - 50px); max-width: 100%; } .impresion { width: 100%; } .resumen > div { padding: 12px; } }
 
 @media screen {
-  .filtros { @include material.vidrio(); }
+  .filtros { @include material.panel(); }
 }
 
 // Panel Generador de Estado de Ingresos Diario en PDF
@@ -264,8 +264,9 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
         transition: border-color 0.2s, box-shadow 0.2s;
 
         &:focus {
-          border-color: var(--ref-blue-600);
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+          border-color: var(--gestion-enfoque);
+          outline: 2px solid var(--gestion-enfoque);
+          outline-offset: 1px;
         }
       }
     }
@@ -275,8 +276,8 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
       align-items: center;
       gap: 8px;
       padding: 10px 18px;
-      background: var(--ref-blue-800);
-      color: var(--ref-white);
+      background: var(--gestion-accion);
+      color: var(--gestion-en-accion);
       border: none;
       border-radius: 8px;
       font-weight: 600;
@@ -285,11 +286,12 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
       transition: background 0.2s, transform 0.1s;
 
       &:hover:not(:disabled) {
-        background: var(--ref-blue-900);
+        background: color-mix(in srgb, var(--gestion-accion) 94%, var(--gestion-en-accion));
       }
 
       &:disabled {
-        opacity: 0.65;
+        background: var(--surface-sunken);
+        color: var(--gestion-deshabilitado);
         cursor: not-allowed;
       }
 
@@ -310,12 +312,11 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(15, 23, 42, 0.72);
+  background: var(--gestion-velo);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 2vh 2vw;
-  backdrop-filter: blur(4px);
 }
 
 .pdf-preview-modal-window {
@@ -342,6 +343,8 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
   border-bottom: 1px solid var(--ref-neutral-200);
 
   .pph-title-group {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -367,6 +370,7 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
 
   .pph-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
 
@@ -398,12 +402,12 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
     }
 
     .btn-download-pdf {
-      background: var(--ref-blue-800);
-      color: var(--ref-white);
+      background: var(--gestion-accion);
+      color: var(--gestion-en-accion);
       border: 1px solid var(--ref-blue-800);
 
       &:hover {
-        background: var(--ref-blue-900);
+        background: color-mix(in srgb, var(--gestion-accion) 94%, var(--gestion-en-accion));
       }
     }
 
@@ -428,7 +432,7 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
 
 .pdf-preview-body {
   flex: 1;
-  background: var(--ref-neutral-700);
+  background: var(--surface-canvas);
   display: flex;
   overflow: hidden;
 }
@@ -437,65 +441,12 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
   width: 100%;
   height: 100%;
   border: none;
-  background: var(--ref-white);
-}
-
-// Dark Mode Support
-:host-context(.ion-palette-dark) {
-  .panel-reporte-diario-pdf {
-    background: #111a28;
-    border-color: #1e293b;
-
-    .prd-info {
-      .prd-icono {
-        background: rgba(30, 58, 138, 0.4);
-        color: #93c5fd;
-      }
-      h3 { color: #f1f5f9; }
-      p { color: #94a3b8; }
-    }
-
-    .prd-formulario .prd-campo-fecha {
-      span { color: #cbd5e1; }
-      input[type="date"] {
-        background: #1e293b;
-        border-color: #334155;
-        color: #f8fafc;
-      }
-    }
-  }
-
-  .pdf-preview-modal-window {
-    background: #0f172a;
-    border-color: #334155;
-  }
-
-  .pdf-preview-header {
-    background: #1e293b;
-    border-color: #334155;
-
-    .pph-title-group {
-      ion-icon { color: #60a5fa; }
-      h3 { color: #f8fafc; }
-      small { color: #94a3b8; }
-    }
-
-    .pph-actions {
-      .btn-print-pdf {
-        background: #334155;
-        color: #f1f5f9;
-        border-color: #475569;
-        &:hover { background: #475569; }
-      }
-      .btn-close-pdf:hover {
-        background: #334155;
-        color: #f8fafc;
-      }
-    }
-  }
+  background: white;
+  color-scheme: light;
 }
 
 @media (max-width: 640px) {
+  .pdf-preview-header { align-items: flex-start; flex-direction: column; gap: 8px; padding: 10px 12px; }
   .pdf-preview-modal-window {
     width: 96vw;
     height: 94vh;

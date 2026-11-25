@@ -314,6 +314,20 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
+  verificarPeriodoPortal<T>(empresaId: number, periodo: object, seleccion: readonly object[], anteriores: string[]): Observable<{ verificacion: string; portal: T }> {
+    return this.http.post<{ data: { verificacion: string; portal: T } }>(
+      `${this.base}/portal-empleador/empresas/${empresaId}/declarar-en-linea`,
+      { accion: 'verificar', periodo, seleccion, anteriores }
+    ).pipe(map(res => res.data));
+  }
+
+  presentarPeriodosPortal<T>(empresaId: number, claveOperacion: string, conformidad: boolean, periodos: readonly object[]): Observable<T[]> {
+    return this.http.post<{ data: { declaraciones: T[] } }>(
+      `${this.base}/portal-empleador/empresas/${empresaId}/declarar-en-linea`,
+      { claveOperacion, conformidad, periodos }
+    ).pipe(map(res => res.data.declaraciones));
+  }
+
   listarMisDeclaracionesPortal(empresaId: number): Observable<any[]> {
     return this.http
       .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/mis-declaraciones`)

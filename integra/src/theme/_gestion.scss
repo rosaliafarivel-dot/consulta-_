@@ -1,0 +1,88 @@
+// Los módulos de gestión consumen los mismos pares de superficie y texto en ambos temas.
+:root {
+  --gestion-accion: #476E9E;
+  --gestion-en-accion: #FFFFFF;
+  --gestion-enlace: #385A83;
+  --gestion-enfasis: #2D4F75;
+  --gestion-seleccion: #DCE8F5;
+  --gestion-hover: #E4EDF7;
+  --gestion-borde-seleccion: #9CB4D0;
+  --gestion-borde-control: #7288A3;
+  --gestion-enfoque: #476E9E;
+  --gestion-deshabilitado: #52657A;
+  --gestion-sombra: 0 5px 18px rgb(23 43 69 / 7%);
+  --gestion-velo: rgb(15 23 42 / 58%);
+}
+
+.ion-palette-dark {
+  --gestion-accion: #93B4DE;
+  --gestion-en-accion: #0F172A;
+  --gestion-enlace: #A9C5EA;
+  --gestion-enfasis: #C2D8F4;
+  --gestion-seleccion: #304965;
+  --gestion-hover: #293B53;
+  --gestion-borde-seleccion: #779CC8;
+  --gestion-borde-control: #8198B6;
+  --gestion-enfoque: #93B4DE;
+  --gestion-deshabilitado: #B4C4D8;
+  --gestion-sombra: 0 5px 18px rgb(3 8 18 / 24%);
+  --gestion-velo: rgb(3 8 18 / 76%);
+}
+
+// Compatibilidad con los selectores de Cotizaciones que aún usan las rampas de referencia.
+// La paleta del papel y los módulos ajenos a gestión conservan sus propias referencias.
+@media screen {
+  :where(app-portal-empleador, app-planillas, app-matriz-general, app-matriz, app-convenios,
+    app-login, ion-modal.decision-modal, ion-modal.visor-modal) {
+    --ref-white: var(--surface-raised);
+    --ref-neutral-050: var(--surface-canvas);
+    --ref-neutral-100: var(--surface-sunken);
+    --ref-neutral-200: var(--border-subtle);
+    --ref-neutral-300: var(--gestion-borde-control);
+    --ref-neutral-400: var(--gestion-borde-control);
+    --ref-neutral-500: var(--text-tertiary);
+    --ref-neutral-600: var(--text-secondary);
+    --ref-neutral-700: var(--text-secondary);
+    --ref-neutral-800: var(--text-primary);
+    --ref-neutral-900: var(--text-primary);
+    --ref-neutral-950: var(--text-primary);
+    --ref-blue-050: var(--gestion-seleccion);
+    --ref-blue-200: var(--gestion-borde-seleccion);
+    --ref-blue-400: var(--gestion-enfoque);
+    --ref-blue-600: var(--gestion-enfoque);
+    --ref-blue-700: var(--gestion-enlace);
+    --ref-blue-800: var(--gestion-enlace);
+    --ref-blue-900: var(--gestion-enfasis);
+    --ref-teal-050: var(--gestion-seleccion);
+    --ref-teal-700: var(--gestion-enlace);
+    --ref-teal-800: var(--gestion-enfasis);
+    --ref-green-050: var(--status-success-soft);
+    --ref-green-700: var(--status-success);
+    --ref-amber-050: var(--status-warning-soft);
+    --ref-amber-700: var(--status-warning);
+    --ref-red-050: var(--status-danger-soft);
+    --ref-red-700: var(--status-danger);
+
+    :where(input, textarea)::placeholder { color: var(--text-tertiary); opacity: 1; }
+    :where(input, select, textarea, button):disabled { cursor: not-allowed; }
+    :where(input, select, textarea, button, summary, a[href], [tabindex]):focus-visible {
+      outline: 2px solid var(--gestion-enfoque);
+      outline-offset: 2px;
+    }
+  }
+
+  :where(ion-alert, ion-action-sheet, ion-popover, ion-modal) {
+    --background: var(--surface-raised);
+    --color: var(--text-primary);
+  }
+
+  ion-action-sheet {
+    --button-color: var(--text-primary);
+    --button-background-selected: var(--gestion-seleccion);
+  }
+
+  :where(ion-modal.decision-modal, ion-modal.visor-modal) {
+    ion-content { --background: var(--surface-raised); --color: var(--text-primary); }
+    iframe { color-scheme: light; background: white; }
+  }
+}

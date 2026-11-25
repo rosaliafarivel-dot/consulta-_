@@ -40,3 +40,23 @@ export interface PrevisualizacionMoraPortal {
   resultado: ResultadoMoraPortal | null;
   puntos: PuntoMoraPortal[];
 }
+
+export type LiquidacionConfirmadaPortal = Pick<PrevisualizacionMoraPortal, 'fechaPago' | 'fechaObligacionFormal' | 'fechaAnteriorPago'> & {
+  resultado: Omit<ResultadoMoraPortal, 'fechaPago'>;
+  ufvObligacion?: Pick<UfvOficial, 'valor'> | null;
+  ufvPago?: Pick<UfvOficial, 'valor'> | null;
+  parametrosInstitucionales: NonNullable<PrevisualizacionMoraPortal['parametrosInstitucionales']>;
+};
+
+export interface LiquidacionPeriodoPortal {
+  gestion: number;
+  mes: number;
+  regional?: string;
+  salarioCotizable: number;
+  liquidacion: LiquidacionConfirmadaPortal;
+}
+
+export interface GrupoDeclaracionPortal {
+  id?: string;
+  periodos: LiquidacionPeriodoPortal[];
+}

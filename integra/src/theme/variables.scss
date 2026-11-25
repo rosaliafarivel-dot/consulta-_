@@ -123,16 +123,16 @@
   --status-danger-soft:  var(--ref-red-050);
   --status-info-soft:    var(--ref-blue-050);
 
-  --surface-canvas: var(--ref-neutral-050);
-  --surface-raised: var(--ref-white);
-  --surface-sunken: var(--ref-neutral-100);
+  --surface-canvas: #F4F7FB;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #EAF0F7;
 
-  --border-subtle: var(--ref-neutral-200);
+  --border-subtle: #D6E0EC;
   --border-strong: var(--ref-neutral-300);
 
-  --text-primary:   var(--ref-neutral-950);
-  --text-secondary: var(--ref-neutral-600);
-  --text-tertiary:  var(--ref-neutral-500);
+  --text-primary:   #172B45;
+  --text-secondary: #52657A;
+  --text-tertiary:  #5A6D83;
   --text-on-brand:  var(--ref-white);
 
   // Elevation — soft, large-radius, low-opacity ambient shadows (dark-aware
@@ -227,9 +227,9 @@
 
   // ═══ Ionic global overrides ══════════════════════════════════════════════
   --ion-background-color:     var(--surface-canvas);
-  --ion-background-color-rgb: 244, 246, 251;
+  --ion-background-color-rgb: 244, 247, 251;
   --ion-text-color:           var(--text-primary);
-  --ion-text-color-rgb:       15, 26, 43;
+  --ion-text-color-rgb:       23, 43, 69;
   --ion-item-background:      var(--surface-raised);
   --ion-font-family:          var(--font-family-base);
   // Default toolbar is a glass material, not a solid brand-color bar — pages
@@ -260,6 +260,7 @@
 //  dark.class.css (imported in global.scss). Toggled via ThemeService.
 // ═══════════════════════════════════════════════════════════════════════════
 .ion-palette-dark {
+  color-scheme: dark;
   --brand-primary:        var(--ref-blue-400);
   --brand-primary-strong: #7DB0FF;
   --brand-secondary:      var(--ref-teal-400);
@@ -275,16 +276,16 @@
   --status-danger-soft:  rgba(248,113,102,.16);
   --status-info-soft:    rgba(91,155,255,.16);
 
-  --surface-canvas: #0E141F;
-  --surface-raised: #182231;
-  --surface-sunken: #0A0F18;
+  --surface-canvas: #0F172A;
+  --surface-raised: #1E293B;
+  --surface-sunken: #263449;
 
-  --border-subtle: #2A3647;
+  --border-subtle: #3B4D65;
   --border-strong: #3C4A5E;
 
-  --text-primary:   #EAF0F8;
-  --text-secondary: #AEBBCD;
-  --text-tertiary:  #8695AB;
+  --text-primary:   #F1F5F9;
+  --text-secondary: #B4C4D8;
+  --text-tertiary:  #A9BBD1;
   --text-on-brand:  #0E141F;
 
   --elevation-1: 0 1px 2px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.25);
@@ -309,9 +310,9 @@
   --ion-color-danger-rgb:  248, 113, 102;
 
   --ion-background-color:     var(--surface-canvas);
-  --ion-background-color-rgb: 14, 20, 31;
+  --ion-background-color-rgb: 15, 23, 42;
   --ion-text-color:           var(--text-primary);
-  --ion-text-color-rgb:       234, 240, 248;
+  --ion-text-color-rgb:       241, 245, 249;
   --ion-item-background:      var(--surface-raised);
   --ion-border-color:         var(--border-subtle);
   --ion-toolbar-background:   var(--glass-surface-strong);

@@ -13,7 +13,7 @@
   <meta name="msapplication-tap-highlight" content="no" />
   <!-- Kept in sync with ThemeService — light/dark canvas color behind the
        translucent status bar / browser chrome. -->
-  <meta name="theme-color" content="#F4F6FB" />
+  <meta name="theme-color" content="#F4F7FB" />
   <script>
     (() => {
       let tema;
@@ -21,7 +21,7 @@
       const oscuro = tema === 'oscuro' || (tema !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
       if (oscuro) {
         document.documentElement.classList.add('ion-palette-dark');
-        document.querySelector('meta[name="theme-color"]').content = '#0E141F';
+        document.querySelector('meta[name="theme-color"]').content = '#0F172A';
       }
     })();
   </script>

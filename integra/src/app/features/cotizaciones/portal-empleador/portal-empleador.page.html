@@ -3,7 +3,7 @@
   <!-- ============================================================== -->
   <!-- 1. PANTALLA: LOGIN PATRONAL AISLADO                            -->
   <!-- ============================================================== -->
-  <div class="login-wrapper" *ngIf="pantalla === 'login'">
+  <div class="login-wrapper login-patronal" *ngIf="pantalla === 'login'">
     <button
       type="button"
       class="btn-theme-toggle login-theme-toggle"
@@ -77,23 +77,23 @@
 
       <div class="login-form">
         <div class="form-group">
-          <label>Número Patronal CSC:</label>
+          <label for="acceso-patronal">Número Patronal CSC</label>
           <div class="input-with-icon">
             <ion-icon name="card-outline"></ion-icon>
-            <input aria-label="Número Patronal CSC"
+            <input id="acceso-patronal" autocomplete="username" aria-describedby="ayuda-patronal"
               type="text"
               [(ngModel)]="patronalInput"
               placeholder="Ej. 730-01-0046"
               class="form-control" />
           </div>
-          <small class="help-text">Código de 9 dígitos asignado por la CSC (o NIT de la empresa)</small>
+          <small id="ayuda-patronal" class="help-text">Código de 9 dígitos asignado por la CSC (o NIT de la empresa)</small>
         </div>
 
         <div class="form-group">
-          <label>Contraseña Patronal:</label>
+          <label for="acceso-contrasena">Contraseña patronal</label>
           <div class="input-with-icon">
             <ion-icon name="lock-closed-outline"></ion-icon>
-            <input aria-label="Contraseña patronal"
+            <input id="acceso-contrasena" autocomplete="current-password"
               type="password"
               [(ngModel)]="passwordInput"
               placeholder="Contraseña asignada o personalizada"
@@ -113,18 +113,19 @@
           </span>
         </button>
 
-        <div style="text-align: center; margin-top: 14px;">
+        <div class="login-demo">
           <button
             type="button"
             (click)="mostrarDemo = !mostrarDemo"
-            style="background: none; border: none; color: var(--csc-muted); font-size: 11px; cursor: pointer; text-decoration: underline;">
+            [attr.aria-expanded]="mostrarDemo"
+            class="login-demo-toggle">
             {{ mostrarDemo ? 'Ocultar accesos rápidos de prueba' : '¿Probar con cuentas de demostración?' }}
           </button>
         </div>
 
-        <div *ngIf="mostrarDemo" class="demo-selector-box" style="margin-top: 14px;">
-          <label class="demo-label" style="font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
-            Acceso Rápido Demostración (1 Clic)
+        <div *ngIf="mostrarDemo" class="demo-selector-box">
+          <label class="demo-label">
+            Cuentas de demostración
           </label>
           <div class="demo-chips">
             <button
@@ -439,29 +440,28 @@
     </main>
 
     <!-- ============================================================== -->
-    <!-- MODO ASISTENTE GUIADO EN 4 PASOS                               -->
+    <!-- ASISTENTE DE DECLARACIÓN                                      -->
     <!-- ============================================================== -->
     <main class="wizard-container" *ngIf="vistaDashboard === 'asistente'">
 
-      <!-- STEPPER BAR EN 4 PASOS -->
-      <div class="stepper-bar stepper-4-steps">
-        <button type="button" class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" (click)="irAPaso(1)" [attr.aria-current]="pasoActual === 1 ? 'step' : null">
+      <div class="stepper-bar">
+        <button type="button" class="step-item" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" [disabled]="!!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(1)" [attr.aria-current]="pasoActual === 1 ? 'step' : null">
           <span class="step-circle">1</span>
           <span class="step-text">
             <span class="step-title">Período y origen</span>
-            <span class="step-desc">Padrón de afiliados</span>
+            <span class="step-desc"><ion-icon *ngIf="pasoActual > 1" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 1 ? 'Completado' : 'Padrón de afiliados' }}</span>
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 2"></div>
-        <button type="button" class="step-item" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" (click)="irAPaso(2)" [attr.aria-current]="pasoActual === 2 ? 'step' : null">
+        <button type="button" class="step-item" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" [disabled]="seleccionVacia || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(2)" [attr.aria-current]="pasoActual === 2 ? 'step' : null">
           <span class="step-circle">2</span>
           <span class="step-text">
             <span class="step-title">Nómina y SMN</span>
-            <span class="step-desc">Grilla MinTrabajo 24 col.</span>
+            <span class="step-desc"><ion-icon *ngIf="pasoActual > 2" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 2 ? 'Completado' : 'Grilla MinTrabajo 24 col.' }}</span>
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 3"></div>
-        <button type="button" class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" (click)="irAPaso(3)" [attr.aria-current]="pasoActual === 3 ? 'step' : null">
+        <button type="button" class="step-item" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" [disabled]="pasoActual < 2 || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(3)" [attr.aria-current]="pasoActual === 3 ? 'step' : null">
           <span class="step-circle">3</span>
           <span class="step-text">
             <span class="step-title">Liquidación</span>
@@ -471,22 +471,50 @@
           </span>
         </button>
         <div class="step-line" [class.active]="pasoActual >= 4"></div>
-        <button type="button" class="step-item" [class.active]="pasoActual === 4" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
+        <button type="button" class="step-item" [class.active]="pasoActual === 4" [class.completed]="pasoActual > 4" [disabled]="pasoActual < 3 || !!declaracionFinalizada || declarandoEnLinea || verificandoPeriodo" (click)="irAPaso(4)" [attr.aria-current]="pasoActual === 4 ? 'step' : null">
           <span class="step-circle">4</span>
           <span class="step-text">
             <span class="step-title">Declaración y CUT</span>
-            <span class="step-desc">Declaración jurada y pago</span>
+            <span class="step-desc"><ion-icon *ngIf="pasoActual > 4" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ pasoActual > 4 ? 'Verificado' : 'Declaración jurada y pago' }}</span>
+          </span>
+        </button>
+        <div class="step-line" [class.active]="pasoActual === 5"></div>
+        <button type="button" class="step-item" [class.active]="pasoActual === 5"
+          [disabled]="!revisionHabilitada || declarandoEnLinea"
+          (click)="irAPaso(5)" [attr.aria-current]="pasoActual === 5 ? 'step' : null">
+          <span class="step-circle">5</span>
+          <span class="step-text">
+            <span class="step-title">Revisión e impresión</span>
+            <span class="step-desc"><ion-icon *ngIf="!revisionHabilitada" name="lock-closed-outline" aria-hidden="true"></ion-icon>{{ revisionHabilitada ? 'Ver documentos y presentar' : 'Pendiente de verificación' }}</span>
           </span>
         </button>
       </div>
+
+      <section class="periodos-progreso" *ngIf="periodosSeleccionados.length" [class.edicion-activa]="pasoActual > 1 && pasoActual < 5" aria-label="Avance de los períodos">
+        <div class="periodos-progreso-cabecera" aria-live="polite">
+          <strong *ngIf="pasoActual > 1 && pasoActual < 5">
+            {{ nombreMes(mes) }} {{ gestion }} · Período {{ indicePeriodoActivo }} de {{ periodosSeleccionados.length }} · Paso {{ pasoActual }} de 5
+          </strong>
+          <strong *ngIf="pasoActual === 1 || pasoActual === 5">{{ periodosSeleccionados.length > 1 ? 'Declaración conjunta' : 'Declaración mensual' }}</strong>
+          <span>{{ periodosSeleccionados.length }} seleccionados · {{ periodosCompletados }} completados · {{ periodosSeleccionados.length - periodosCompletados }} pendientes</span>
+        </div>
+        <ul class="periodos-progreso-lista">
+          <li *ngFor="let p of periodosSeleccionados" [attr.data-estado]="estadoPeriodoSeleccionado(p)">
+            {{ nombreMes(p.mes) }} {{ p.gestion }} · {{ estadoPeriodoSeleccionado(p) }}
+          </li>
+        </ul>
+      </section>
 
       <!-- ============================================================ -->
       <!-- PASO 1: SELECCIÓN INTELIGENTE DE PERÍODO Y MORA              -->
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 1">
         <div class="card-title-group">
-          <h2>Período sugerido de declaración</h2>
-          <p>El sistema verifica automáticamente sus períodos en mora, observados y vigentes según correlatividad institucional.</p><details class="portal-disclosure"><summary>Cómo se determina el período y la nómina</summary><p>Por correlatividad, debe regularizarse primero el período observado o vencido más antiguo; una planilla presentada en línea con CUT habilita el mes siguiente, y el sistema autorrellena automáticamente la nómina desde el Módulo de Afiliaciones de INTEGRA.</p></details>
+          <h2>Períodos de declaración</h2>
+          <p>Seleccione uno o más períodos en orden. Complete la nómina, la liquidación y el COT-01 de cada mes.</p>
+          <details class="portal-disclosure"><summary>Cómo se determina el período y la nómina</summary>
+            <p>Para incluir meses posteriores, seleccione primero los pendientes anteriores. Si hay un período observado o rechazado, corríjalo primero. El sistema recupera la nómina del Módulo de Afiliaciones de INTEGRA para cada mes.</p>
+          </details>
         </div>
 
         <div class="loading-inline" role="status" *ngIf="cargandoPeriodos">
@@ -528,11 +556,11 @@
             type="button"
             class="periodo-card"
             *ngFor="let p of periodosVisiblesSelector"
-            [class.selected]="p.gestion === gestion && p.mes === mes"
+            [class.selected]="estaSeleccionado(p)"
             [class.suggested]="p.esSugerido"
-            [class.locked]="!p.habilitado"
-            [attr.aria-pressed]="p.gestion === gestion && p.mes === mes"
-            [title]="p.motivoBloqueo || p.label"
+            [class.locked]="!puedeSeleccionarPeriodo(p) && !estaSeleccionado(p)"
+            [attr.aria-pressed]="estaSeleccionado(p)"
+            [title]="puedeSeleccionarPeriodo(p) ? p.label : p.motivoBloqueo || p.label"
             (click)="seleccionarPeriodoGuiado(p)">
             <div class="periodo-card-top">
               <strong>{{ p.label }}</strong>
@@ -554,7 +582,7 @@
             <small class="periodo-card-note" *ngIf="p.esSugerido && p.habilitado">
               Período sugerido por el sistema
             </small>
-            <small class="periodo-card-lock" *ngIf="!p.habilitado">
+            <small class="periodo-card-lock" *ngIf="!puedeSeleccionarPeriodo(p)">
               <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> {{ p.motivoBloqueo }}
             </small>
             <div class="periodo-card-actions" *ngIf="p.estadoPeriodo === 'PRESENTADA' || p.estadoPeriodo === 'BORRADOR'">
@@ -565,7 +593,7 @@
                 (click)="verDocumentosPeriodoPresentado(p, $event)"
                 (keydown.enter)="verDocumentosPeriodoPresentado(p, $event)">
                 <ion-icon name="print-outline" aria-hidden="true"></ion-icon>
-                <span>Ver e imprimir documentos</span>
+                <span>{{ p.estadoPeriodo === 'BORRADOR' ? 'Ver documentos del borrador' : 'Ver e imprimir documentos' }}</span>
               </span>
             </div>
           </button>
@@ -583,13 +611,13 @@
         </div>
 
         <div class="loading-inline" role="status" *ngIf="cargandoAutogeneracion"><ion-spinner name="crescent"></ion-spinner> Recuperando la nómina del período…</div>
-        <div class="overview-grid" [attr.aria-busy]="cargandoAutogeneracion">
+        <div class="overview-grid" *ngIf="!seleccionVacia" [attr.aria-busy]="cargandoAutogeneracion">
           <article class="overview-card"><span class="overview-icon"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span><span>Dependientes</span><strong>{{ totalesGrilla.totalTrabajadores }}</strong><small>En la nómina del período</small></article>
           <article class="overview-card"><span class="overview-icon"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon></span><span>Total ganado</span><strong><small>Bs</small> {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</strong><small>Planilla salarial</small></article>
           <article class="overview-card accent"><span class="overview-icon"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span><span>Aporte consolidado</span><strong><small>Bs</small> {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</strong><small>Incluye nivelación SMN</small></article>
         </div>
         <!-- NOTIFICACIÓN DE ORIGEN INTELIGENTE -->
-        <div class="info-callout">
+        <div class="info-callout" *ngIf="!seleccionVacia">
           <div class="callout-icon">
             <ion-icon name="sync-outline"></ion-icon>
           </div>
@@ -601,7 +629,7 @@
         </div>
 
         <div class="step-actions right">
-          <button type="button" class="btn-primary" [disabled]="!esPeriodoActualDeclarable()" (click)="irAPaso(2)">
+          <button type="button" class="btn-primary" [disabled]="seleccionVacia || cargandoPeriodos || cargandoAutogeneracion || !esPeriodoActualDeclarable()" (click)="irAPaso(2)">
             <span>{{ diagnosticoPeriodos?.sinPendientes ? 'Sin períodos pendientes' : 'Continuar a nómina' }}</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
@@ -612,6 +640,9 @@
       <!-- PASO 2: GRILLA MINTRABAJO Y SUBTABLA DE NIVELACIÓN AL SMN     -->
       <!-- ============================================================ -->
       <section class="step-card full-width" *ngIf="pasoActual === 2">
+        <div class="loading-inline" role="status" *ngIf="cargandoAutogeneracion">
+          <ion-spinner name="crescent"></ion-spinner> Recuperando la nómina del período…
+        </div>
 
         <!-- RESUMEN EN VIVO DE MÉTRICAS -->
         <div class="live-metrics-bar">
@@ -862,7 +893,7 @@
             <ion-icon name="arrow-back-outline"></ion-icon>
             <span>Volver al Paso 1</span>
           </button>
-          <button type="button" class="btn-primary" (click)="irAPaso(3)">
+          <button type="button" class="btn-primary" [disabled]="cargandoAutogeneracion" (click)="irAPaso(3)">
             <span>Continuar a liquidación</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
@@ -966,10 +997,6 @@
                 <button type="button" class="btn-sync-ufv" (click)="actualizarUfvsDesdeBcb()" title="Consultar nuevamente los valores oficiales del BCB" [disabled]="cargandoUfv">
                   <ion-icon name="refresh-outline"></ion-icon>
                   <span>Sincronizar UFV BCB</span>
-                </button>
-                <button type="button" class="btn-print-sheet" (click)="imprimirHojaMora()" [disabled]="!liquidacionDisponible" title="Imprimir Hoja de Liquidación">
-                  <ion-icon name="print-outline"></ion-icon>
-                  <span>Imprimir Hoja</span>
                 </button>
               </div>
             </div>
@@ -1278,7 +1305,6 @@
       <!-- PASO 4: FORMULARIO OFICIAL FORM. COT. 01 Y CÓDIGO CUT          -->
       <!-- ============================================================ -->
       <section class="step-card" *ngIf="pasoActual === 4 && liquidacionDisponible">
-        <ng-container *ngIf="!codigoTramiteCut">
         <div class="card-title-group">
           <h2>Revisión y declaración · FORM. COT. 01</h2>
           <details class="portal-disclosure"><summary>Información del formulario y código CUT</summary><p>
@@ -1288,7 +1314,7 @@
         </div>
 
         <!-- FORMULARIO OFICIAL FORM. COT. 01 -->
-        <div class="cot01-sheet-wrapper" tabindex="0" role="region" aria-label="Formulario oficial con desplazamiento horizontal">
+        <div class="cot01-sheet-wrapper" [attr.inert]="verificandoPeriodo ? '' : null" tabindex="0" role="region" aria-label="Formulario oficial con desplazamiento horizontal">
           <div class="cot01-sheet">
 
             <!-- ENCABEZADO INSTITUCIONAL FORM. COT. 01 -->
@@ -1579,138 +1605,104 @@
               </div>
             </div>
 
-            <!-- CUENTAS BANCARIAS HABILITADAS PARA PAGO -->
-            <div class="bancos-callout">
-              <div class="bc-title">
-                <ion-icon name="wallet-outline"></ion-icon>
-                <span>Cuenta Fiscal Habilitada para Depósito / Transferencia con Código CUT</span>
-              </div>
-              <div class="bc-grid">
-                <div class="bc-bank">
-                  <strong>BANCO UNIÓN S.A.</strong>
-                  <span>Cta. Fiscal Recaudadora: <strong>1-0000004928124</strong></span>
-                </div>
-              </div>
-            </div>
-
           </div>
         </div>
 
-        <!-- ACCIONES DE DECLARACIÓN -->
-        <div class="declaration-action-box">
-          <p class="terms-note">
-            Al presionar <strong>"Confirmar Declaración y Emitir FORM. COT. 01"</strong>, el resumen adquiere plena validez jurídica conforme al Art. 59 del D.L. 13214 y se generará el Código Único de Trámite (CUT).
-          </p>
-          <button
-            type="button"
-            class="btn-primary-hero wide"
-            [disabled]="declarandoEnLinea || !liquidacionDisponible || cargandoUfv"
-            (click)="declararPlanilla()">
-            <ion-spinner *ngIf="declarandoEnLinea" name="crescent"></ion-spinner>
-            <span *ngIf="!declarandoEnLinea">
-              <ion-icon name="checkmark-done-circle-outline"></ion-icon>
-              Confirmar Declaración y Emitir FORM. COT. 01 con Código Único (CUT)
-            </span>
-          </button>
-        </div>
-
+        <p class="mensaje-revision error-revision" *ngIf="errorVerificacion" role="alert">{{ errorVerificacion }}</p>
         <div class="step-actions split">
-          <button type="button" class="btn-secondary" (click)="irAPaso(3)">
-            <ion-icon name="arrow-back-outline"></ion-icon>
+          <button type="button" class="btn-secondary" [disabled]="verificandoPeriodo" (click)="irAPaso(3)">
+            <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
             <span>Volver a la Liquidación de Mora (Paso 3)</span>
           </button>
+          <button type="button" class="btn-primary" [disabled]="verificandoPeriodo || !liquidacionDisponible || cargandoUfv" (click)="verificarCot01()">
+            <ion-spinner *ngIf="verificandoPeriodo" name="crescent"></ion-spinner>
+            {{ verificandoPeriodo ? 'Verificando COT-01…' : 'Verificar COT-01 y continuar' }}
+          </button>
         </div>
-        </ng-container>
+      </section>
 
-        <!-- VISTA DE DECLARACIÓN CONFIRMADA Y DESCARGA DE DOCUMENTOS PDF -->
-        <div class="cut-success-view" *ngIf="codigoTramiteCut">
-          <div class="csv-header">
-            <div class="csb-icon">
-              <ion-icon name="checkmark-circle"></ion-icon>
-            </div>
-            <div>
-              <span class="csb-subtitle">Declaración Presentada Exitosamente · Período {{ nombreMes(mes) }} / {{ gestion }}</span>
-              <h2>Documentos listos para descargar e imprimir</h2>
-              <div class="cut-summary-pills">
-                <div class="cut-code-badge">
-                  <span class="cut-label">CÓDIGO ÚNICO DE TRÁMITE (CUT):</span>
-                  <strong class="cut-value">{{ codigoTramiteCut }}</strong>
-                </div>
-                <div class="cut-total-badge">
-                  <span>TOTAL A DEPOSITAR:</span>
-                  <strong>Bs {{ importeTotalACancelar | number:'1.2-2' }}</strong>
-                </div>
-              </div>
-            </div>
+      <section class="step-card revision-portal" *ngIf="pasoActual === 5 && revisionHabilitada" aria-labelledby="titulo-revision-portal">
+        <div class="card-title-group">
+          <h2 id="titulo-revision-portal">PASO 5 — REVISIÓN E IMPRESIÓN</h2>
+          <p *ngIf="!declaracionFinalizada">Previsualice los documentos de cada período. Si necesita corregir un mes, puede volver a su nómina.</p>
+        </div>
+
+        <div class="csv-office-notice cut-success-view" *ngIf="declaracionFinalizada" role="status">
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+          <div>
+            <strong>{{ documentosRevision.length > 1 ? 'Declaraciones presentadas' : 'Declaración presentada' }}</strong>
+            <p>Imprima los documentos, consigne el CUT de cada período en el depósito del Banco Unión, cuenta fiscal
+              <strong>1-0000004928124</strong>, y presente los impresos junto al comprobante original en Ventanilla de Cotizaciones,
+              <strong>Edificio Gaby, Av. 6 de Agosto</strong>. Lleve también el formulario y el comprobante de pago de la Gestora.</p>
           </div>
+        </div>
 
-          <div class="csv-office-notice">
-            <ion-icon name="business-outline"></ion-icon>
+        <div class="revision-total">
+          <span>Total a depositar</span>
+          <strong>Bs {{ totalRevision | number:'1.2-2' }}</strong>
+        </div>
+        <article class="revision-periodo" *ngFor="let datos of documentosRevision; let i = index">
+          <div class="revision-periodo-cabecera">
             <div>
-              <strong>Presentación presencial en Ventanilla de Cotizaciones CSCyRA:</strong>
-              <p>
-                Descargue e imprima todos los documentos detallados abajo, realice el depósito de
-                <strong>Bs {{ importeTotalACancelar | number:'1.2-2' }}</strong> consignando su código CUT
-                (Banco Unión Cta. Fiscal <code>1-0000004928124</code>) y presente los impresos junto con el
-                comprobante original de depósito en nuestras oficinas del <strong>Edificio Gaby, Av. 6 de Agosto</strong> para su archivo y sellado oficial.
-              </p>
+              <h3>{{ datos.nombreMes | titlecase }} {{ datos.gestion }}</h3>
+              <p>Bs {{ datos.importeTotalACancelar | number:'1.2-2' }} <span *ngIf="declaracionFinalizada">· CUT {{ datos.codigoTramiteCut }}</span></p>
             </div>
-          </div>
-
-          <ol class="pdf-download-list">
-            <li class="pdf-download-item" *ngFor="let doc of documentosDescargaPaso4">
-              <div class="pdf-item-info">
-                <span class="pdf-item-num">{{ doc.numero }}</span>
-                <div>
-                  <strong>{{ doc.etiqueta }}</strong>
-                  <small>{{ doc.descripcion }}</small>
-                </div>
-              </div>
-              <div class="pdf-item-actions">
-                <button
-                  type="button"
-                  class="btn-secondary btn-preview-pdf"
-                  [disabled]="generandoPdf"
-                  (click)="previsualizarDocumentoPdf(doc.tipo)">
-                  <ion-icon name="eye-outline"></ion-icon>
-                  <span>Previsualizar PDF</span>
-                </button>
-                <button
-                  type="button"
-                  class="btn-secondary btn-print-pdf"
-                  [disabled]="generandoPdf"
-                  (click)="imprimirDocumentoPdf(doc.tipo)">
-                  <ion-icon name="print-outline"></ion-icon>
-                  <span>Imprimir</span>
-                </button>
-                <button
-                  type="button"
-                  class="btn-primary-hero btn-download-pdf"
-                  [disabled]="generandoPdf"
-                  (click)="descargarDocumentoPdf(doc.tipo)">
-                  <ion-icon name="download-outline"></ion-icon>
-                  <span>Descargar PDF</span>
-                </button>
-              </div>
-            </li>
-          </ol>
-
-          <div class="cut-next-actions">
-            <button type="button" class="btn-secondary btn-compact" (click)="descargarPdf()">
-              <ion-icon name="print-outline"></ion-icon>
-              <span>Imprimir todo (vista navegador)</span>
+            <button type="button" class="btn-secondary" *ngIf="!declaracionFinalizada" [disabled]="declarandoEnLinea" (click)="corregirPeriodo(periodosSeleccionados[i])">
+              Corregir {{ datos.nombreMes | titlecase }} {{ datos.gestion }}
             </button>
-            <div class="cut-nav-group">
-              <button type="button" class="btn-secondary" (click)="irAHistorialDesdeConfirmacion()">
-                <ion-icon name="albums-outline"></ion-icon>
-                <span>Ir a Mis Declaraciones</span>
+            <button type="button" class="btn-secondary" *ngIf="puedeEmitirDocumentos()" (click)="imprimirTodoDesdeHistorial(datos, false)">
+              Imprimir documentos del período
+            </button>
+          </div>
+          <ol class="pdf-download-list">
+            <ng-container *ngFor="let doc of documentosDelPeriodo(datos)">
+              <ng-container *ngTemplateOutlet="accionesDocumentoRevision; context: { $implicit: doc, datos: datos }"></ng-container>
+            </ng-container>
+          </ol>
+        </article>
+
+        <article class="revision-periodo" *ngIf="liquidacionConjunta as doc">
+          <h3>Documentación consolidada</h3>
+          <ol class="pdf-download-list">
+            <ng-container *ngTemplateOutlet="accionesDocumentoRevision; context: { $implicit: doc, datos: documentosRevision[0] }"></ng-container>
+          </ol>
+        </article>
+
+        <ng-template #accionesDocumentoRevision let-doc let-datos="datos">
+          <li class="pdf-download-item">
+            <div class="pdf-item-info">
+              <div><strong>{{ doc.etiqueta }}</strong><small>{{ doc.descripcion }}</small></div>
+            </div>
+            <div class="pdf-item-actions">
+              <button type="button" class="btn-secondary btn-preview-pdf" [disabled]="generandoPdf || declarandoEnLinea" (click)="previsualizarDocumentoPdf(doc.tipo, false, datos)">
+                <ion-icon name="eye-outline" aria-hidden="true"></ion-icon> Previsualizar PDF
               </button>
-              <button type="button" class="btn-primary-hero" (click)="iniciarOtraDeclaracion()">
-                <ion-icon name="add-circle-outline"></ion-icon>
-                <span>Declarar otro período</span>
+              <button type="button" class="btn-secondary btn-print-pdf" [disabled]="generandoPdf || !puedeEmitirDocumentos()" (click)="imprimirDocumentoPdf(doc.tipo, false, datos)">
+                <ion-icon name="print-outline" aria-hidden="true"></ion-icon> Imprimir
+              </button>
+              <button type="button" class="btn-secondary btn-download-pdf" [disabled]="generandoPdf || !puedeEmitirDocumentos()" (click)="descargarDocumentoPdf(doc.tipo, false, datos)">
+                <ion-icon name="download-outline" aria-hidden="true"></ion-icon> Descargar PDF
               </button>
             </div>
-          </div>
+          </li>
+        </ng-template>
+
+        <div class="declaration-action-box" *ngIf="!declaracionFinalizada">
+          <label class="revision-conformidad">
+            <input type="checkbox" [(ngModel)]="conformidad" [disabled]="declarandoEnLinea" />
+            He revisado la información y los documentos correspondientes a los períodos seleccionados y manifiesto mi conformidad con los datos declarados.
+          </label>
+          <p class="terms-note">Al presentar, se generará un CUT por período y se habilitarán la descarga y la impresión definitivas.</p>
+          <p class="mensaje-revision error-revision" *ngIf="errorPresentacion" role="alert">{{ errorPresentacion }}</p>
+          <button type="button" class="btn-primary-hero" [disabled]="!conformidad || declarandoEnLinea || generandoPdf" (click)="declararPlanilla()">
+            <ion-spinner *ngIf="declarandoEnLinea" name="crescent"></ion-spinner>
+            {{ declarandoEnLinea ? 'Presentando…' : 'Presentar declaración' }}
+          </button>
+        </div>
+
+        <div class="step-actions split" *ngIf="declaracionFinalizada">
+          <button type="button" class="btn-secondary" (click)="irAHistorialDesdeConfirmacion()">Ir a Mis Declaraciones</button>
+          <button type="button" class="btn-primary-hero" (click)="iniciarOtraDeclaracion()">Declarar otro período</button>
         </div>
       </section>
 
@@ -1738,7 +1730,7 @@
               </p>
             </div>
             <div class="hdp-header-actions">
-              <button type="button" class="btn-secondary btn-compact" (click)="imprimirTodoDesdeHistorial()">
+              <button type="button" class="btn-secondary btn-compact" [disabled]="!puedeEmitirDocumentos(true)" (click)="imprimirTodoDesdeHistorial()">
                 <ion-icon name="print-outline"></ion-icon>
                 <span>Imprimir todo (vista navegador)</span>
               </button>
@@ -1770,7 +1762,7 @@
                 <button
                   type="button"
                   class="btn-secondary btn-print-pdf"
-                  [disabled]="generandoPdf"
+                  [disabled]="generandoPdf || !puedeEmitirDocumentos(true)"
                   (click)="imprimirDocumentoPdf(doc.tipo, true)">
                   <ion-icon name="print-outline"></ion-icon>
                   <span>Imprimir</span>
@@ -1778,7 +1770,7 @@
                 <button
                   type="button"
                   class="btn-primary-hero btn-download-pdf"
-                  [disabled]="generandoPdf"
+                  [disabled]="generandoPdf || !puedeEmitirDocumentos(true)"
                   (click)="descargarDocumentoPdf(doc.tipo, true)">
                   <ion-icon name="download-outline"></ion-icon>
                   <span>Descargar PDF</span>
@@ -1871,7 +1863,7 @@
   <!-- ============================================================== -->
   <!-- SECCIÓN DE IMPRESIÓN OFICIAL (SOLO VISIBLE AL IMPRIMIR / PDF)  -->
   <!-- ============================================================== -->
-  <div id="seccionImpresionOficial" class="print-only" *ngIf="empresaActiva && liquidacionDisponible">
+  <div id="seccionImpresionOficial" class="print-only" *ngIf="empresaActiva && liquidacionDisponible && imprimiendoHistorial">
 
     <!-- PÁGINA 1: FORMULARIO OFICIAL FORM. COT. 01 IMPRESO (RESUMEN MENSUAL) -->
     <div class="print-page print-cot01-page">
@@ -2294,7 +2286,7 @@
     </div>
 
     <!-- PÁGINA 3: HOJA DE LIQUIDACIÓN DE APORTES DEVENGADOS Y MORA IMPRESA (FORMATO EXCEL 16 COLUMNAS SIN FIRMA) -->
-    <div class="print-page print-mora-page">
+    <div class="print-page print-mora-page" *ngIf="!omitirLiquidacionImpresion">
       <div class="print-cot01-header">
         <div class="pch-left">
           <img
@@ -2482,16 +2474,16 @@
           <button
             type="button"
             class="btn-secondary btn-print-pdf"
-            [disabled]="generandoPdf"
-            (click)="imprimirDocumentoPdf(v.tipo, v.desdeHistorial)">
+            [disabled]="generandoPdf || !puedeEmitirDocumentos(v.desdeHistorial)"
+            (click)="imprimirDocumentoPdf(v.tipo, v.desdeHistorial, v.datos)">
             <ion-icon name="print-outline"></ion-icon>
             <span>Imprimir</span>
           </button>
           <button
             type="button"
             class="btn-primary-hero btn-download-pdf"
-            [disabled]="generandoPdf"
-            (click)="descargarDocumentoPdf(v.tipo, v.desdeHistorial)">
+            [disabled]="generandoPdf || !puedeEmitirDocumentos(v.desdeHistorial)"
+            (click)="descargarDocumentoPdf(v.tipo, v.desdeHistorial, v.datos)">
             <ion-icon name="download-outline"></ion-icon>
             <span>Descargar PDF</span>
           </button>

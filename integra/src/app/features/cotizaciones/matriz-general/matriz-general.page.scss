@@ -111,6 +111,6 @@ ion-content {
 
 @media screen {
   ion-content { @include material.lienzo(); }
-  .panel, .pestanas { @include material.vidrio(); }
+  .panel, .pestanas { @include material.panel(); }
   .pestanas a.activa { color: var(--ref-blue-800); background: var(--ref-neutral-050); }
 }

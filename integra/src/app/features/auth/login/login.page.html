@@ -1,6 +1,10 @@
 <ion-content class="login-content" fullscreen>
-  <div class="login-bg"></div>
   <div class="login-container">
+    <button type="button" class="login-tema" (click)="tema.alternar()"
+      [attr.aria-label]="tema.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+      <ion-icon [name]="tema.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+      {{ tema.oscuroActivo() ? 'Modo claro' : 'Modo oscuro' }}
+    </button>
 
     <div class="login-header">
       <ion-icon name="shield-checkmark" class="logo-icon"></ion-icon>
@@ -13,7 +17,7 @@
       <p class="form-titulo">Iniciar sesión</p>
 
       <ion-item class="input-item" lines="full">
-        <ion-icon name="person-outline" slot="start" color="medium"></ion-icon>
+        <ion-icon name="person-outline" slot="start" aria-hidden="true"></ion-icon>
         <ion-input
           label="Usuario"
           labelPlacement="floating"
@@ -25,7 +29,7 @@
       </ion-item>
 
       <ion-item class="input-item" lines="full">
-        <ion-icon name="lock-closed-outline" slot="start" color="medium"></ion-icon>
+        <ion-icon name="lock-closed-outline" slot="start" aria-hidden="true"></ion-icon>
         <ion-input
           label="Contraseña"
           labelPlacement="floating"
@@ -33,16 +37,16 @@
           [(ngModel)]="contrasena"
           (keyup.enter)="ingresar()">
         </ion-input>
-        <ion-icon
+        <button type="button" class="toggle-pass"
           slot="end"
-          [name]="mostrarContrasena ? 'eye-off-outline' : 'eye-outline'"
           (click)="alternarContrasena()"
-          class="toggle-pass">
-        </ion-icon>
+          [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+          <ion-icon [name]="mostrarContrasena ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon>
+        </button>
       </ion-item>
 
       <ion-item class="input-item" lines="full">
-        <ion-icon name="medkit-outline" slot="start" color="medium"></ion-icon>
+        <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
         <ion-select
           label="Establecimiento de Salud"
           labelPlacement="floating"

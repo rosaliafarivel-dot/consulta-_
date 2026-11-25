@@ -1,31 +1,36 @@
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../../config/prisma-client');
 const { falla, dinero, diaBolivia } = require('./reglas');
 const portalPeriodos = require('../cotizaciones/portal-empleador-periodos.service');
+const { obtenerBaseUltimaPlanillaPresentada } = require('../../services/liquidacion-portal.service');
+const { jwtSecret } = require('../../config/env');
 const json = v => JSON.parse(JSON.stringify(v));
+const claveValida = clave => typeof clave === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(clave);
+const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v;
+const huella = valor => crypto.createHash('sha256').update(JSON.stringify(ordenar(valor))).digest('hex');
 
 function huellaSolicitud(payload, canonica = true) {
   const formulario = Object.fromEntries(['tipoTramiteCot01', 'formCot02Nro', 'formCot03Nro', 'formularioInspeccion', 'seccionC', 'seccionD', 'representanteLegal', 'regionalMora'].map(k => [k, payload[k]]));
   const valor = { gestion: Number(payload.gestion || payload.periodoGestion), mes: Number(payload.mes || payload.periodoMes),
     trabajadores: payload.trabajadores || payload.lineas || payload.detalles, fechaPago: payload.fechaPago, formulario };
-  const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v;
   return crypto.createHash('sha256').update(JSON.stringify(canonica ? ordenar(valor) : valor)).digest('hex');
 }
 async function recuperarEnvio(empresaId, payload, db = prisma) {
   if (payload.presentar !== true) return null;
-  if (!/^[a-f0-9-]{36}$/i.test(payload.claveOperacion || '')) falla('Se requiere el identificador de confirmación de presentación.');
+  if (!claveValida(payload.claveOperacion)) falla('Se requiere el identificador de confirmación de presentación.');
   const expediente = await db.declaracionGestion.findUnique({ where: { envioId: `PORTAL:${payload.claveOperacion}` } });
   const p = expediente?.datos?.original || await db.planillaSalarios.findUnique({ where: { clavePresentacion: payload.claveOperacion }, include: { detalles: true } });
-  if (!p) return null;
+  if (!p || p.portalDatos?.grupo) return null;
   if (p.empresaId !== empresaId || ![huellaSolicitud(payload), huellaSolicitud(payload, false)].includes(p.portalDatos?.huella)) falla('El identificador de presentación pertenece a otro contenido.', 409);
   return p;
 }
 
-async function presentar(tx, p, clave) {
+async function presentar(tx, p, clave, fecha, conformidad) {
   const datos = p.portalDatos;
   if (!datos?.liquidacion?.resultado || !p.codigoTramite) falla('Este borrador histórico no conserva una liquidación digital completa. Revise y confirme la planilla desde el portal.', 422);
-  const fecha = new Date();
+  const fechaPresentacion = new Date(diaBolivia(fecha));
   const fechaLimite = datos.liquidacion.fechaObligacionFormal;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaLimite || '')) falla('No se dispone del vencimiento confirmado por el motor de liquidación.', 422);
   const total = dinero(datos.liquidacion.resultado.totalLiquidacionMora);
@@ -39,61 +44,157 @@ async function presentar(tx, p, clave) {
       dependientes: p.numeroEmpleados, aporte, complementarios: '0.00', recargos, totalCalculado: total,
       creadoEn: p.creadoEn, presentadoEn: fecha, horaPresentacionDisponible: true, horaRecepcionDisponible: true,
       fuente: 'Portal del Empleador', detalles: p.detalles, portal: datos, inconsistencias: [],
-      original: { ...p, estado: 'PRESENTADA', presentadaEn: fecha, clavePresentacion: clave, versionPortal: p.versionPortal + 1 } }),
+      original: { ...p, estado: 'PRESENTADA', fechaPresentacion, presentadaEn: fecha, clavePresentacion: clave, versionPortal: p.versionPortal + 1 } }),
   } });
-  await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'PRESENTADA', presentadaEn: fecha, clavePresentacion: clave, versionPortal: { increment: 1 } } });
-  await tx.eventoGestion.create({ data: { declaracionId: d.id, operacion: 'PRESENTACION_PORTAL', resultado: 'Presentación y recepción confirmadas en una transacción' } });
+  await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'PRESENTADA', fechaPresentacion, presentadaEn: fecha, clavePresentacion: clave, versionPortal: { increment: 1 } } });
+  await tx.eventoGestion.create({ data: { declaracionId: d.id, operacion: 'CONFORMIDAD_PORTAL', resultado: JSON.stringify(conformidad), fecha } });
+  await tx.eventoGestion.create({ data: { declaracionId: d.id, operacion: 'PRESENTACION_PORTAL', resultado: 'Presentación y recepción confirmadas en una transacción', fecha } });
   return d;
 }
 
-async function guardar({ empresaId, gestion, mes, lineas, datos, observaciones, usuarioId, payload }) {
-  const formal = payload.presentar === true;
-  if (formal && !/^[a-f0-9-]{36}$/i.test(payload.claveOperacion || '')) falla('Se requiere el identificador de confirmación de presentación.');
-  const huella = huellaSolicitud(payload);
+async function planillaEditable(db, empresaId, gestion, mes, version) {
+  const p = await db.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId, periodoGestion: gestion, periodoMes: mes } } });
+  if (p && !['BORRADOR', 'RECHAZADA'].includes(p.estado)) falla('La declaración presentada o resuelta no puede sobrescribirse.', 409);
+  if ((p || version !== undefined) && version !== (p?.versionPortal ?? 0)) {
+    falla(`El borrador de ${mes}/${gestion} cambió. Consulte su versión actual antes de continuar.`, 409);
+  }
+  return p;
+}
+
+async function guardarPeriodo(tx, { empresaId, gestion, mes, lineas, datos, observaciones, usuarioId, payload }, fecha, grupo = null) {
+  await portalPeriodos.validarPeriodoDeclarablePortal(empresaId, gestion, mes, fecha, tx);
+  let p = await planillaEditable(tx, empresaId, gestion, mes, payload.versionPortal);
+  if (p?.estado === 'RECHAZADA') {
+    const rechazada = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
+    p = await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'BORRADOR', presentadaEn: null, clavePresentacion: null, codigoTramite: null, versionPortal: { increment: 1 } } });
+    if (rechazada?.id) {
+      await tx.eventoGestion.create({ data: { declaracionId: rechazada.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
+    }
+  }
+  const regional = payload.regionalMora || datos.formulario?.regionalMora || datos.empresa?.regional || 'LP';
+  const codigoTramite = p?.codigoTramite || await portalPeriodos.generarSiguienteCodigoNtc(tx, { regional, gestion });
+  const persistido = json({ ...datos, codigoTramite, huella: huellaSolicitud(payload), ...(grupo && { grupo }) });
+  const valores = { numeroEmpleados: lineas.length, totalAporte: datos.totales.totalConsolidadoAporte,
+    codigoTramite, portalDatos: persistido, observaciones: observaciones.replace('PENDIENTE_DE_CONFIRMACION', codigoTramite), usuarioRegistroId: Number.isSafeInteger(usuarioId) ? usuarioId : null,
+    versionPortal: { increment: 1 }, detalles: { create: lineas } };
+  let guardada;
+  if (p) {
+    await tx.detalleAporte.deleteMany({ where: { planillaId: p.id } });
+    guardada = await tx.planillaSalarios.update({ where: { id: p.id }, data: valores, include: { detalles: true } });
+  } else {
+    guardada = await tx.planillaSalarios.create({ data: { ...valores, empresaId, periodoGestion: gestion, periodoMes: mes,
+      fechaPresentacion: new Date(diaBolivia(fecha)), tipoPlanilla: 'ACTIVO_10', estado: 'BORRADOR', versionPortal: 1 }, include: { detalles: true } });
+  }
+  return guardada;
+}
+
+const opcionesTransaccion = { timeout: 30000, maxWait: 15000 };
+async function guardar(preparada) {
   return prisma.$transaction(async tx => {
-    // Serializa creación, edición y presentación por empresa; no se pierde una versión por concurrencia.
+    await tx.$queryRaw`SELECT mpr_id FROM empresas WHERE mpr_id = ${preparada.empresaId} FOR UPDATE`;
+    return guardarPeriodo(tx, preparada, new Date());
+  }, opcionesTransaccion);
+}
+
+const claveMes = p => `${p.gestion}-${String(p.mes).padStart(2, '0')}`;
+function ordenarPeriodos(periodos) {
+  if (!Array.isArray(periodos) || !periodos.length) falla('Seleccione al menos un período.');
+  const normalizados = periodos.map(p => {
+    const gestion = Number(p?.gestion ?? p?.periodoGestion);
+    const mes = Number(p?.mes ?? p?.periodoMes);
+    if (!Number.isInteger(gestion) || gestion < 1900 || gestion > 2200 || !Number.isInteger(mes) || mes < 1 || mes > 12) falla('Período inválido.');
+    return { ...p, gestion, mes };
+  });
+  if (new Set(normalizados.map(claveMes)).size !== normalizados.length) falla('La selección tiene períodos duplicados.');
+  return normalizados.sort((a, b) => a.gestion - b.gestion || a.mes - b.mes);
+}
+const alcanceVerificacion = 'portal-cot01-verificado';
+const huellaPeriodo = p => huella({ solicitud: huellaSolicitud(p), version: p.versionPortal ?? 0,
+  empresaContacto: p.empresaContacto, observaciones: p.observaciones });
+const huellaLiquidacion = l => huella({ resultado: l.resultado, parametros: l.parametrosInstitucionales,
+  obligacion: l.fechaObligacionFormal, ufvObligacion: l.ufvObligacion?.valor, ufvPago: l.ufvPago?.valor });
+
+function leerVerificacion(empresaId, p) {
+  let v;
+  try { v = jwt.verify(p.verificacion || '', jwtSecret, { audience: alcanceVerificacion, algorithms: ['HS256'], subject: String(empresaId) }); }
+  catch { falla(`Vuelva a verificar el COT-01 de ${claveMes(p)} antes de continuar.`, 422); }
+  if (v.periodo !== claveMes(p)) falla('La verificación pertenece a otro período.', 422);
+  return v;
+}
+
+async function verificarPeriodo(empresaId, periodo, seleccion, anteriores, preparar) {
+  const p = ordenarPeriodos([periodo])[0];
+  const periodos = ordenarPeriodos(seleccion);
+  const indice = periodos.findIndex(item => claveMes(item) === claveMes(p));
+  if (indice < 0 || !Array.isArray(anteriores) || anteriores.length !== indice) falla('Complete primero la verificación de los períodos anteriores.');
+  periodos.slice(0, indice).forEach((item, i) => leerVerificacion(empresaId, { ...item, verificacion: anteriores[i] }));
+  await planillaEditable(prisma, empresaId, p.gestion, p.mes, p.versionPortal);
+  portalPeriodos.validarSeleccionConjunta(await portalPeriodos.obtenerPeriodosSugeridos(empresaId), periodos);
+  const preparado = await preparar(p);
+  const verificacion = jwt.sign({ periodo: claveMes(p), huella: huellaPeriodo(p), liquidacion: huellaLiquidacion(preparado.datos.liquidacion) },
+    jwtSecret, { subject: String(empresaId), audience: alcanceVerificacion, expiresIn: '8h' });
+  return { verificacion, portal: preparado.datos };
+}
+
+const claveMesOperacion = (clave, periodo, i) => i === 0 ? clave : `${clave}:${claveMes(periodo)}`;
+async function guardarConjunto(empresaId, payload, preparar) {
+  const { claveOperacion: clave, conformidad } = payload;
+  if (conformidad !== true || !claveValida(clave)) falla('Registre su conformidad para confirmar la presentación.');
+  const periodos = ordenarPeriodos(payload.periodos);
+  const huellaGrupo = huella(periodos.map(huellaPeriodo));
+  async function recuperar(db) {
+    const expediente = await db.declaracionGestion.findUnique({ where: { envioId: `PORTAL:${clave}` } });
+    if (!expediente) return null;
+    const original = expediente.datos.original;
+    if (expediente.empresaId !== empresaId || original?.portalDatos?.grupo?.huella !== huellaGrupo) {
+      falla('El identificador de presentación pertenece a otro contenido.', 409);
+    }
+    if (periodos.length === 1) return [original];
+    const restantes = await db.declaracionGestion.findMany({ where: { empresaId, envioId: { in: periodos.slice(1).map((p, i) => `PORTAL:${claveMesOperacion(clave, p, i + 1)}`) } }, orderBy: { periodo: 'asc' } });
+    if (restantes.length !== periodos.length - 1) falla('La operación confirmada tiene expedientes faltantes.', 409);
+    return [original, ...restantes.map(d => d.datos.original)];
+  }
+  const anterior = await recuperar(prisma);
+  if (anterior) return anterior;
+  const preparadas = [];
+  for (const p of periodos) {
+    const verificacion = leerVerificacion(empresaId, p);
+    if (verificacion.huella !== huellaPeriodo(p)) falla(`La información de ${claveMes(p)} cambió. Vuelva a verificar su COT-01.`, 422);
+    const preparada = await preparar(p);
+    if (verificacion.liquidacion !== huellaLiquidacion(preparada.datos.liquidacion)) {
+      falla(`La liquidación de ${claveMes(p)} cambió. Vuelva a verificar su COT-01.`, 409);
+    }
+    preparadas.push(preparada);
+  }
+  return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT mpr_id FROM empresas WHERE mpr_id = ${empresaId} FOR UPDATE`;
-    const anterior = await recuperarEnvio(empresaId, payload, tx);
-    if (anterior) return anterior;
-    await portalPeriodos.validarPeriodoDeclarablePortal(empresaId, gestion, mes, new Date(), tx);
-    let p = await tx.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId, periodoGestion: gestion, periodoMes: mes } } });
-    if (p && !['BORRADOR', 'RECHAZADA'].includes(p.estado)) falla('La declaración presentada o resuelta no puede sobrescribirse.', 409);
-    if (p && payload.versionPortal !== p.versionPortal) falla('El borrador cambió. Consulte su versión actual antes de continuar.', 409);
-    if (p?.estado === 'RECHAZADA') {
-      const rechazada = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
-      p = await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'BORRADOR', presentadaEn: null, clavePresentacion: null, codigoTramite: null, versionPortal: { increment: 1 } } });
-      if (rechazada?.id) {
-        await tx.eventoGestion.create({ data: { declaracionId: rechazada.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
+    const repetido = await recuperar(tx);
+    if (repetido) return repetido;
+    const fecha = new Date();
+    const diagnostico = await portalPeriodos.obtenerPeriodosSugeridos(empresaId, fecha, tx);
+    portalPeriodos.validarSeleccionConjunta(diagnostico, periodos);
+    for (const { gestion, mes, datos } of preparadas) {
+      const base = await obtenerBaseUltimaPlanillaPresentada(empresaId, gestion, mes, tx);
+      const parametros = datos.liquidacion.parametrosInstitucionales;
+      if (base.cotizacionUltimaPlanilla !== parametros.cotizacionUltimaPlanilla || base.salarioCotizableUltimaPlanilla !== parametros.salarioCotizableUltimaPlanilla) {
+        falla(`La liquidación de ${claveMes({ gestion, mes })} cambió. Vuelva a verificar su COT-01.`, 409);
       }
     }
-    const regional = payload.regionalMora || datos.formulario?.regionalMora || datos.empresa?.regional || 'LP';
-    const codigoTramite = p?.codigoTramite || await portalPeriodos.generarSiguienteCodigoNtc(tx, { regional, gestion });
-    const persistido = json({ ...datos, codigoTramite, huella });
-    const valores = { numeroEmpleados: lineas.length, totalAporte: datos.totales.totalConsolidadoAporte,
-      codigoTramite, portalDatos: persistido, observaciones: observaciones.replace('PENDIENTE_DE_CONFIRMACION', codigoTramite), usuarioRegistroId: Number.isSafeInteger(usuarioId) ? usuarioId : null,
-      versionPortal: { increment: 1 }, detalles: { create: lineas } };
-    let guardada;
-    if (p) {
-      await tx.detalleAporte.deleteMany({ where: { planillaId: p.id } });
-      guardada = await tx.planillaSalarios.update({ where: { id: p.id }, data: valores, include: { detalles: true } });
-    } else {
-      guardada = await tx.planillaSalarios.create({ data: { ...valores, empresaId, periodoGestion: gestion, periodoMes: mes,
-        fechaPresentacion: new Date(), tipoPlanilla: 'ACTIVO_10', estado: 'BORRADOR', versionPortal: 1 }, include: { detalles: true } });
-    }
-    if (formal) {
-      await presentar(tx, guardada, payload.claveOperacion);
+    const conformidadPortal = { usuario: `empleador-${empresaId}`, fecha, grupoId: clave, periodos: periodos.map(claveMes) };
+    const grupo = { id: clave, huella: huellaGrupo, conformidad: conformidadPortal,
+      periodos: preparadas.map(({ gestion, mes, datos }) => ({ gestion, mes, regional: datos.formulario.regionalMora,
+        salarioCotizable: new Prisma.Decimal(datos.totales.totalGanadoGlobal).plus(datos.tabla2_diferenciaSmn.totalDiferenciaSmn).toNumber(),
+        liquidacion: { ...datos.liquidacion, puntos: [] } })) };
+    for (const [i, preparada] of preparadas.entries()) {
+      const p = await guardarPeriodo(tx, preparada, fecha, grupo);
+      await presentar(tx, p, claveMesOperacion(clave, preparada, i), fecha, conformidadPortal);
       await portalPeriodos.sincronizarMatrizPortalTx(tx, {
-        empresaId,
-        periodoGestion: gestion,
-        periodoMes: mes,
-        planillaSalariosId: guardada.id,
-        montoAdeudado: datos.liquidacion.resultado.totalLiquidacionMora,
-        observacion: `Declarada en Portal (${codigoTramite})`,
+        empresaId, periodoGestion: preparada.gestion, periodoMes: preparada.mes, planillaSalariosId: p.id,
+        montoAdeudado: preparada.datos.liquidacion.resultado.totalLiquidacionMora, observacion: `Declarada en Portal (${p.codigoTramite})`,
       });
-      guardada = await recuperarEnvio(empresaId, payload, tx);
     }
-    return guardada;
-  }, { timeout: 30000, maxWait: 15000 });
+    return recuperar(tx);
+  }, opcionesTransaccion);
 }
 async function historial(empresaId) {
   const filas = await prisma.planillaSalarios.findMany({ where: { empresaId }, orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }], take: 120,
@@ -129,4 +230,4 @@ async function consultaPropia(codigo, empresaId) {
   if (!fila) falla('Declaración no encontrada en su empresa.', 404);
   return fila;
 }
-module.exports = { guardar, presentar, historial, consultaPropia, recuperarEnvio, huellaSolicitud };
+module.exports = { guardar, guardarConjunto, verificarPeriodo, historial, consultaPropia, recuperarEnvio, huellaSolicitud };

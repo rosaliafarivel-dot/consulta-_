@@ -38,5 +38,5 @@ table.completa { min-width: 2800px; } .completa th { min-width: 130px; line-heig
 @media (max-width: 600px) { .consulta { padding: 12px; } .campo-busqueda { flex-direction: column; } .ficha dl, .grupos { grid-template-columns: 1fr; } .detalle { padding: 14px; width: calc(100vw - 50px); max-width: 100%; } .resumen > div { padding: 11px; } .acciones { width: 100%; } .empresa-cabecera { align-items: start; } .filtros { grid-template-columns: 1fr; } }
 
 @media screen {
-  .consulta { @include material.vidrio(); }
+  .consulta { @include material.panel(); }
 }

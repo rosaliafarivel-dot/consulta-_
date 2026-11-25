@@ -675,9 +675,13 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
         ],
       };
 
+      const verificar = await request(app)
+        .post('/api/portal-empleador/empresas/1/declarar-en-linea').set('Authorization', `Bearer ${tokenPortal}`)
+        .send({ accion: 'verificar', periodo: payload, seleccion: [{ gestion: 2026, mes: 4 }], anteriores: [] });
+      expect(verificar.status).toBe(201);
       const res = await request(app)
         .post('/api/portal-empleador/empresas/1/declarar-en-linea').set('Authorization', `Bearer ${tokenPortal}`)
-        .send(payload);
+        .send({ ...payload, conformidad: true, verificacion: verificar.body.data.verificacion });
 
       expect(res.status).toBe(201);
       expect(res.body.data.codigoTramite).toMatch(/^NTC-[A-Z]{2}-\d{2}-\d{6}$/);

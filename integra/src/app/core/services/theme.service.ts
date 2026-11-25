@@ -9,8 +9,8 @@ const TEMA_KEY = 'integra_tema';
 const CLASE_OSCURO = 'ion-palette-dark';
 
 // Debe coincidir con --surface-canvas en variables.scss (claro / oscuro).
-const CANVAS_CLARO = '#F4F6FB';
-const CANVAS_OSCURO = '#0E141F';
+const CANVAS_CLARO = '#F4F7FB';
+const CANVAS_OSCURO = '#0F172A';
 
 /**
  * Controla el modo claro/oscuro de forma determinista alternando la clase

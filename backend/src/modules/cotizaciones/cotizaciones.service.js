@@ -2029,17 +2029,35 @@ async function previsualizarLiquidacionPortal(payload, empresaId = null) {
 
 async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   rechazarUfvManual(payload);
-  const confirmado = await require('../gestion-planillas/portal-integracion.service').recuperarEnvio(Number(empresaId), payload);
-  if (confirmado) return respuestaDeclaracionPortal(confirmado);
-
   const id = enteroPositivo(empresaId, 'empresaId');
+  const integracion = require('../gestion-planillas/portal-integracion.service');
+  const preparar = async periodo => prepararDeclaracionPortal(id, periodo, req);
+  if (payload.accion === 'verificar') {
+    return integracion.verificarPeriodo(id, payload.periodo, payload.seleccion, payload.anteriores, preparar);
+  }
+  if (payload.periodos !== undefined) {
+    const filas = await integracion.guardarConjunto(id, payload, preparar);
+    return { declaraciones: filas.map(respuestaDeclaracionPortal) };
+  }
+  if (payload.presentar === true) {
+    const confirmado = await integracion.recuperarEnvio(id, payload);
+    if (confirmado) return respuestaDeclaracionPortal(confirmado);
+    const filas = await integracion.guardarConjunto(id, { ...payload, periodos: [payload] }, preparar);
+    return respuestaDeclaracionPortal(filas[0]);
+  }
+  return respuestaDeclaracionPortal(await integracion.guardar(await preparar(payload)));
+}
+
+async function prepararDeclaracionPortal(id, payload, req) {
+  rechazarUfvManual(payload);
   const empresa = await validarEmpresa(id);
 
   const periodoGestion = Number(payload.gestion || payload.periodoGestion) || new Date().getFullYear();
   const periodoMes = enteroMes(payload.mes || payload.periodoMes || (new Date().getMonth() + 1));
   const trabajadoresEntrada = payload.trabajadores || payload.lineas || payload.detalles;
 
-  if (!Array.isArray(trabajadoresEntrada) || trabajadoresEntrada.length === 0) {
+  if (!Array.isArray(trabajadoresEntrada) || trabajadoresEntrada.length === 0 || trabajadoresEntrada.length > 10000 ||
+      trabajadoresEntrada.some(t => !t || typeof t !== 'object' || Array.isArray(t))) {
     throw new ApiError(400, 'datos_invalidos', 'Debe incluir al menos un trabajador en la planilla digital.');
   }
 
@@ -2049,6 +2067,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   if (!liquidacion.resultado) {
     throw new ApiError(422, 'ufv_no_disponible', liquidacion.mensaje + ' Fechas: ' + liquidacion.faltantes.join(', ') + '. Última fecha verificada: ' + (liquidacion.ultimaFechaDisponible || 'sin registros'));
   }
+  const seccionC = resumenBasesCot01(calculo);
   const referenciaLiquidacion = {
     fechaPago: liquidacion.fechaPago,
     fechaObligacionFormal: liquidacion.fechaObligacionFormal,
@@ -2063,8 +2082,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
       formularioInspeccion: payload.formularioInspeccion || '',
       representanteLegal: payload.representanteLegal || null,
       empresaContacto: payload.empresaContacto || null,
-      seccionC: payload.seccionC || null,
-      importeTotalEnLetras: payload.importeTotalEnLetras || null,
+      seccionC,
     },
   };
 
@@ -2078,7 +2096,6 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     trabajadores: calculo.trabajadores.map((t) => ({ ci: t.ci, tg: t.totalGanado, dif: t.diferenciaSmn })),
   });
   const sha256 = crypto.createHash('sha256').update(payloadString).digest('hex');
-  const mesPad = String(periodoMes).padStart(2, '0');
   const codigoTramite = 'PENDIENTE_DE_CONFIRMACION';
 
   // Validar regla de correlatividad estricta y tope calendario en servidor
@@ -2129,13 +2146,14 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
       formCot02Nro: payload.formCot02Nro,
       formCot03Nro: payload.formCot03Nro,
       formularioInspeccion: payload.formularioInspeccion,
-      seccionC: payload.seccionC,
+      seccionC,
       seccionD: payload.seccionD,
       representanteLegal: payload.representanteLegal,
       regionalMora: payload.regionalMora,
+      empresaContacto: payload.empresaContacto,
     },
   };
-  const planillaGuardada = await require('../gestion-planillas/portal-integracion.service').guardar({
+  return {
     empresaId: id,
     gestion: periodoGestion,
     mes: periodoMes,
@@ -2144,9 +2162,31 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
     observaciones: observaciones + '\nLIQUIDACION_PORTAL:' + JSON.stringify(referenciaLiquidacion),
     usuarioId,
     payload,
-  });
+  };
+}
 
-  return respuestaDeclaracionPortal(planillaGuardada);
+function resumenBasesCot01({ trabajadores, totales, tabla2_diferenciaSmn: diferencia }) {
+  const fila = (cod, aportePct) => ({ cod, aportePct, nro: 0, totalPlanilla: 0, importe: 0 });
+  const permanentes = fila('02', 10);
+  const eventuales = fila('03', 10);
+  const rentistas = fila('04', 3);
+  for (const t of trabajadores) {
+    const grupo = t.tipoPersonal === 'RENTISTA' ? rentistas : t.tipoPersonal === 'EVENTUAL' ? eventuales : permanentes;
+    grupo.nro++;
+    grupo.totalPlanilla += t.totalGanado;
+    grupo.importe += t.aporteGeneral10;
+  }
+  for (const grupo of [permanentes, eventuales, rentistas]) {
+    grupo.totalPlanilla = redondear(grupo.totalPlanilla);
+    grupo.importe = redondear(grupo.importe);
+  }
+  return {
+    permanentes, eventuales, rentistas, voluntarios: fila('05', 10), transferencia: fila('06', 0),
+    diferenciaSmn: { cod: '07', aportePct: 10, nro: diferencia.cantidadTrabajadoresAfectados,
+      totalPlanilla: diferencia.totalDiferenciaSmn, importe: diferencia.subtotalAporteDiferencia10 },
+    totalCotizaciones: { cod: '08', nro: trabajadores.length, totalPlanilla: redondear(totales.totalGanadoGlobal + diferencia.totalDiferenciaSmn),
+      importe: totales.totalConsolidadoAporte },
+  };
 }
 
 function respuestaDeclaracionPortal(planillaGuardada) {

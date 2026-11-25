@@ -3,6 +3,7 @@ const { TIPOS, NOMBRES, estadoDocumental, documentoConDatos, falla } = require('
 
 const operaciones = {
   PRESENTACION_PORTAL: ['informativo', 'Se presentó la declaración en el Portal del Empleador.'],
+  CONFORMIDAD_PORTAL: ['informativo', 'El empleador registró su conformidad con los períodos declarados.'],
   RECEPCION_PORTAL: ['informativo', 'Se recibió la declaración del Portal del Empleador.'],
   RECEPCION_LEGADO: ['general', 'Se incorporó la declaración al sistema.'],
   RECTIFICACION_PORTAL: ['informativo', 'Se inició una rectificación desde el Portal del Empleador.'],

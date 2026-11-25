@@ -37,7 +37,17 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   }
   const login = (id, contrasena, extra = {}) => request(app).post('/api/portal-empleador/auth').send({ numeroPatronal: `PATRONAL-${id}`, contrasena, ...extra });
   const portal = (e, method, ruta, datos) => request(app)[method](`/api/portal-empleador${ruta}`).set(cab(e.token)).send(datos);
-  const declarar = (e, datos = body()) => portal(e, 'post', `/empresas/${e.id}/declarar-en-linea`, datos);
+  const verificaciones = new Map();
+  async function declarar(e, datos = body()) {
+    const ruta = `/empresas/${e.id}/declarar-en-linea`;
+    if (!datos.presentar) return portal(e, 'post', ruta, datos);
+    if (!verificaciones.has(datos.claveOperacion)) verificaciones.set(datos.claveOperacion, portal(e, 'post', ruta, {
+      accion: 'verificar', periodo: datos, seleccion: [{ gestion: datos.gestion, mes: datos.mes }], anteriores: [],
+    }));
+    const verificacion = await verificaciones.get(datos.claveOperacion);
+    if (verificacion.status !== 201) return verificacion;
+    return portal(e, 'post', ruta, { ...datos, conformidad: true, verificacion: verificacion.body.data.verificacion });
+  }
   const interno = (method, ruta, datos) => request(app)[method](`/api/cotizaciones/gestion-planillas${ruta}`).set(cab(admin)).send(datos);
   async function expediente(e, datos = body()) {
     const res = await declarar(e, datos); expect(res.status).toBe(201);

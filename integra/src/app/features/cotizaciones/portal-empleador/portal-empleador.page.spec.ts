@@ -11,12 +11,16 @@ import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/m
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PortalEmpleadorPage, TrabajadorGrilla } from './portal-empleador.page';
 import { PortalDocumentosPdfService } from './services/portal-documentos-pdf.service';
+import jsPDF from 'jspdf';
+import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
 
 describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => {
   let fixture: ComponentFixture<PortalEmpleadorPage>;
   let page: PortalEmpleadorPage;
   let element: HTMLElement;
   let consultar: jasmine.Spy;
+  let verificar: jasmine.Spy;
+  let presentar: jasmine.Spy;
   const resultado: ResultadoMoraPortal = {
     fechaPago: '2026-10-29', diasRetrasoMora: 29, esPeriodoEnMora: true,
     factorUfvMora: 1.00399832, aporteBaseMora: 400, aporteActualizadoMora: 401.5993,
@@ -45,6 +49,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
 
   beforeEach(async () => {
     consultar = jasmine.createSpy('previsualizarLiquidacionPortal').and.returnValue(of(respuesta()));
+    verificar = jasmine.createSpy('verificarPeriodoPortal').and.callFake(() => of({ verificacion: `verificado-${page.mes}`, portal: fuenteDocumental() }));
+    presentar = jasmine.createSpy('presentarPeriodosPortal').and.returnValue(throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })));
     await TestBed.configureTestingModule({
       declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
       imports: [CommonModule, FormsModule, IonicModule.forRoot({ animated: false })],
@@ -55,7 +61,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
           listarMisDeclaracionesPortal: () => of([]),
           autogenerarPlanillaPortal: () => of({ trabajadores: [] }),
           previsualizarLiquidacionPortal: consultar,
-          declararEnLineaPortal: () => throwError(() => ({ error: { error: { message: 'UFV no disponible' } } }))
+          verificarPeriodoPortal: verificar,
+          presentarPeriodosPortal: presentar
         } }
       ]
     }).compileComponents();
@@ -86,9 +93,35 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
   }
 
+  function fuenteDocumental(): ExpedienteDocumentalPortal['portal'] {
+    return {
+      empresa: { razonSocial: page.empresaActiva!.razonSocial, nit: 'QA', numeroPatronal: 'QA' },
+      trabajadores: page.trabajadoresGrilla.map(t => ({ ...t, smnVigente: 3300, afp: t.afp ?? 0, liquidoPagable: t.liquidoPagable ?? 0,
+        esMenorSmn: !!t.esMenorSmn, diferenciaSmn: t.diferenciaSmn ?? 0, aporteDiferencia10: t.aporteDiferencia10 ?? 0,
+        aporteTotalTrabajador: t.aporteTotalTrabajador ?? 0 })),
+      totales: { ...page.totalesGrilla, totalOtrosDesc: page.totalesGrilla.totalOtrosDescuentos },
+      formulario: { seccionC: page.seccionC },
+      liquidacion: { ...respuesta(), resultado,
+        parametrosInstitucionales: { tasaInteresAnualMora: 0.0999, salarioCotizableUltimaPlanilla: 4000, gastosJudicialesMora: 0 } }
+    };
+  }
+
+  function irALiquidacion(): void {
+    if (page.pasoActual === 1) page.irAPaso(2);
+    page.irAPaso(3);
+  }
+
+  function verificarPeriodo(): void {
+    irALiquidacion();
+    tick(300);
+    page.irAPaso(4);
+    page.verificarCot01();
+  }
+
   it('aplica fondo blanco y texto negro a los formularios al imprimir, incluso con fondos activados', () => {
     dashboard();
     page.liquidacionDisponible = true;
+    page.imprimiendoHistorial = true;
     fixture.detectChanges();
     const impresion = element.querySelector<HTMLElement>('#seccionImpresionOficial')!;
     expect(impresion).not.toBeNull();
@@ -125,7 +158,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       bonoProduccion: 200, subsidioFrontera: 50, trabajoExtraordinario: 150, pagoDominical: 25, otrosBonos: 75,
       rcIva: 10, otrosDescuentos: 20 }];
     page.recalcularEnVivo();
-    const datos = (page as any).construirDatosPdfActual();
+    const datos = datosPdfPortal({ codigo: 'NTC-QA', gestion: page.gestion, mes: page.mes,
+      presentadaEn: '2026-10-29T14:00:00Z', portal: fuenteDocumental() });
     const t = datos.trabajadores[0];
     expect(t.bonoProduccion).toBe(200);
     expect(t.subsidioFrontera).toBe(50);
@@ -135,7 +169,8 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(datos.totales.totalBonoProduccion).toBe(200);
     expect(datos.totales.totalOtrosBonos).toBe(75);
     expect(
-      t.haberBasico + t.bonoAntiguedad + t.bonoProduccion + t.subsidioFrontera + t.trabajoExtraordinario + t.pagoDominical + t.otrosBonos
+      t.haberBasico + t.bonoAntiguedad + (t.bonoProduccion ?? 0) + (t.subsidioFrontera ?? 0) +
+      (t.trabajoExtraordinario ?? 0) + (t.pagoDominical ?? 0) + t.otrosBonos
     ).toBe(t.totalGanado);
   });
 
@@ -218,7 +253,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.cargandoCambioPassword).toBeFalse();
   });
   it('los parámetros institucionales de mora se muestran como solo lectura', fakeAsync(() => {
-    dashboard(); page.irAPaso(3); tick(400); fixture.detectChanges();
+    dashboard(); irALiquidacion(); tick(400); fixture.detectChanges();
     const inputs = element.querySelectorAll<HTMLInputElement>('input[aria-label="Tasa anual institucional"], input[aria-label="Salario cotizable calculado por el servidor"]');
     expect(inputs.length).toBe(2); inputs.forEach(input => expect(input.readOnly).toBeTrue());
   }));
@@ -313,14 +348,14 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(element.querySelector('.history-container')).not.toBeNull();
   });
 
-  it('navega por los cuatro pasos con botones nativos sin perder la nómina', fakeAsync(() => {
+  it('recorre los primeros cuatro pasos, conserva la nómina y habilita el quinto tras verificar el COT-01', fakeAsync(() => {
     dashboard();
     const steps = element.querySelectorAll<HTMLButtonElement>('.step-item');
-    expect(steps.length).toBe(4);
-    expect(element.querySelector('.stepper-5-steps')).toBeNull();
+    expect(steps.length).toBe(5);
+    expect(steps[4].disabled).toBeTrue();
     expect((page as any).generarReciboAportePaso4).toBeUndefined();
     expect((page as any).confirmarYReportarPagoPaso5).toBeUndefined();
-    steps.forEach((button, index) => {
+    Array.from(steps).slice(0, 4).forEach((button, index) => {
       expect(button.tagName).toBe('BUTTON');
       button.click();
       tick(300);
@@ -333,15 +368,21 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(cot01Logo?.tagName).toBe('IMG');
     expect(cot01Logo?.getAttribute('src')).toContain('assets/icon/logo-cscra.png');
     expect(element.querySelector('.cot01-sheet')).not.toBeNull();
+    page.verificarCot01();
+    fixture.detectChanges();
+    expect(steps[4].disabled).toBeFalse();
+    expect(steps[4].getAttribute('aria-current')).toBe('step');
   }));
 
   it('mantiene el bloqueo de liquidación cuando la nómina está vacía', () => {
     dashboard();
     page.trabajadoresGrilla = [];
     const alert = spyOn<any>(page, 'mostrarAlerta');
+    page.irAPaso(2);
+    fixture.detectChanges();
     element.querySelectorAll<HTMLButtonElement>('.step-item')[2].click();
     fixture.detectChanges();
-    expect(page.pasoActual).toBe(1);
+    expect(page.pasoActual).toBe(2);
     expect(alert).toHaveBeenCalled();
   });
 
@@ -437,6 +478,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(element.querySelector('.menu-compacto')).not.toBeNull();
     expect(element.querySelector('#seccionImpresionOficial')).toBeNull();
     page.liquidacionDisponible = true;
+    page.imprimiendoHistorial = true;
     fixture.detectChanges();
     expect(element.querySelectorAll('#seccionImpresionOficial .print-page').length).toBe(3);
     const pchLogos = element.querySelectorAll<HTMLImageElement>('#seccionImpresionOficial img.pch-escudo');
@@ -444,7 +486,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     pchLogos.forEach((img) => expect(img.getAttribute('src')).toContain('assets/icon/logo-cscra.png'));
   });
   it('muestra UFV informativa y el mismo importe del servidor y del gráfico', fakeAsync(() => {
-    dashboard(); page.irAPaso(3); tick(300); fixture.detectChanges();
+    dashboard(); irALiquidacion(); tick(300); fixture.detectChanges();
     expect(page.totalLiquidacionMora).toBe(resultado.totalLiquidacionMora);
     expect(page.previsualizacionMora!.puntos[0].totalLiquidacionMora).toBe(page.importeTotalACancelar);
     expect(element.querySelector('input[aria-label="UFV fecha obligación formal"]')).toBeNull();
@@ -457,7 +499,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   it('bloquea la confirmación para fechas sin publicación y conserva puntos históricos', fakeAsync(() => {
     dashboard();
     consultar.and.returnValue(of({ ...respuesta(), resultado: null, faltantes: ['2026-12-30'], mensaje: 'UFV todavía no disponible' }));
-    page.irAPaso(3); tick(300); fixture.detectChanges();
+    irALiquidacion(); tick(300); fixture.detectChanges();
     expect(page.liquidacionDisponible).toBeFalse();
     expect(element.querySelector('[role="alert"]')!.textContent).toContain('UFV todavía no disponible');
     expect(element.querySelector('app-evolucion-mora svg')).not.toBeNull();
@@ -472,7 +514,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     const primera = new Subject<PrevisualizacionMoraPortal>();
     const segunda = new Subject<PrevisualizacionMoraPortal>();
     consultar.and.returnValues(primera, segunda);
-    page.irAPaso(3); tick(300);
+    irALiquidacion(); tick(300);
     page.fechaPagoMora = '2026-10-30'; page.onFechaPagoMoraChange(); tick(300);
     segunda.next({ ...respuesta(), resultado: { ...resultado, totalLiquidacionMora: 410 } });
     primera.next(respuesta());
@@ -481,7 +523,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     primera.complete(); segunda.complete();
   }));
 
-  it('detecta meses en mora, preselecciona el más antiguo y bloquea los posteriores por correlatividad', () => {
+  it('permite agregar el siguiente mes y retira los dependientes si se desmarca el primer pendiente', () => {
     dashboard();
     page.diagnosticoPeriodos = {
       empresaId: 1,
@@ -511,18 +553,24 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
         }
       ]
     };
+    page.seleccionarPeriodoGuiado(page.diagnosticoPeriodos.periodos[0]);
     fixture.detectChanges();
 
     expect(element.querySelector('.periodo-diagnostico-panel.is-mora')?.textContent).toContain('Agosto 2026');
     const cards = element.querySelectorAll<HTMLButtonElement>('.periodo-card');
     expect(cards.length).toBe(2);
     expect(cards[0].classList.contains('selected')).toBeTrue();
-    expect(cards[1].classList.contains('locked')).toBeTrue();
+    expect(cards[1].classList.contains('locked')).toBeFalse();
 
-    const alerta = spyOn<any>(page, 'mostrarAlerta');
     cards[1].click();
-    expect(alerta).toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(cards[1].getAttribute('aria-pressed')).toBe('true');
+    expect(page.periodosSeleccionados.map(p => p.mes)).toEqual([8, 9]);
     expect(page.mes).toBe(8);
+    cards[0].click();
+    fixture.detectChanges();
+    expect(cards[1].classList.contains('locked')).toBeTrue();
+    expect(page.periodosSeleccionados).toEqual([]);
   });
 
   it('muestra estado al día sin pendientes y deshabilita avanzar a nómina', () => {
@@ -578,52 +626,113 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.mes).toBe(9);
   });
 
-  it('un error del servidor nunca emite un CUT simulado', fakeAsync(() => {
-    dashboard(); page.irAPaso(3); tick(300);
-    const alerta = spyOn<any>(page, 'mostrarAlerta');
+  it('mantiene la revisión si el servidor rechaza la presentación', fakeAsync(() => {
+    dashboard();
+    verificarPeriodo();
+    page.conformidad = true;
     page.declararPlanilla();
-    expect(page.codigoTramiteCut).toBe('');
+    expect(page.pasoActual).toBe(5);
     expect(page.declaracionFinalizada).toBeNull();
-    expect(alerta).toHaveBeenCalled();
+    expect(page.errorPresentacion).toBe('UFV no disponible');
+    expect(page.puedeEmitirDocumentos()).toBeFalse();
   }));
 
-  it('al emitir el CUT en Paso 4 reemplaza el formulario por la lista de descargas PDF', fakeAsync(() => {
+  it('previsualiza documentos antes de la conformidad y habilita descargas al confirmar el CUT', fakeAsync(() => {
     dashboard();
-    page.irAPaso(3);
+    irALiquidacion();
     tick(300);
     page.irAPaso(4);
+    page.irAPaso(5);
+    expect(page.pasoActual).toBe(4);
+    page.verificarCot01();
     fixture.detectChanges();
-
-    const pdfSrv = TestBed.inject(PortalDocumentosPdfService);
-    const spyPdf = spyOn(pdfSrv, 'descargarDocumento').and.resolveTo('archivo.pdf');
-
-    page.codigoTramiteCut = 'CUT-2026-08-9999';
-    fixture.detectChanges();
-
+    expect(element.querySelector('#titulo-revision-portal')?.textContent).toContain('PASO 5 — REVISIÓN E IMPRESIÓN');
     expect(element.querySelector('.cot01-sheet-wrapper')).toBeNull();
-    const view = element.querySelector('.cut-success-view')!;
-    expect(view).not.toBeNull();
-    expect(view.textContent).toContain('Edificio Gaby, Av. 6 de Agosto');
+    expect(element.querySelector('.cut-success-view')).toBeNull();
+    expect(element.querySelector<HTMLButtonElement>('.revision-periodo .btn-preview-pdf')?.disabled).toBeFalse();
+    expect(element.querySelector<HTMLButtonElement>('.revision-periodo .btn-print-pdf')?.disabled).toBeTrue();
+    expect(element.querySelector<HTMLButtonElement>('.revision-periodo .btn-download-pdf')?.disabled).toBeTrue();
+    page.declararPlanilla();
+    expect(presentar).not.toHaveBeenCalled();
 
-    let items = element.querySelectorAll('.cut-success-view .pdf-download-item');
-    expect(items.length).toBe(3);
-    expect(items[0].textContent).toContain('Descargar planilla de sueldos');
-    expect(items[1].textContent).toContain('Descargar liquidación y planillas fuera de plazo');
-    expect(items[2].textContent).toContain('Descargar COT.01');
-
-    items[2].querySelector<HTMLButtonElement>('.btn-download-pdf')!.click();
-    expect(spyPdf).toHaveBeenCalledWith('COT_01', jasmine.any(Object));
-
-    page.esPeriodoEnMora = false;
-    page.totalRecargosMora = 0;
-    page.diasRetrasoMora = 0;
+    const pdf = TestBed.inject(PortalDocumentosPdfService);
+    const borrador = new jsPDF();
+    const previsualizar = spyOn(pdf, 'construirDocumento').and.resolveTo({ doc: borrador, nombreArchivo: 'Planilla_QA.pdf' });
+    element.querySelector<HTMLButtonElement>('.revision-periodo .btn-preview-pdf')!.click();
+    tick();
     fixture.detectChanges();
-    items = element.querySelectorAll('.cut-success-view .pdf-download-item');
-    expect(items.length).toBe(2);
-    expect(items[1].textContent).toContain('Descargar COT.01');
+    expect(previsualizar).toHaveBeenCalledWith('PLANILLA_SUELDOS', jasmine.objectContaining({ mes: 8 }));
+    expect(borrador.output()).toContain('BORRADOR');
+    expect(element.querySelector<HTMLButtonElement>('.pdf-preview-header .btn-download-pdf')?.disabled).toBeTrue();
+    page.cerrarPrevisualizacionPdf();
+    const descargar = spyOn(pdf, 'descargarDocumento').and.resolveTo('archivo.pdf');
+    presentar.and.returnValue(of([{ ...fuenteDocumental(), periodoGestion: 2026, periodoMes: 8,
+      codigoTramite: 'NTC-LP-26-000099', presentadaEn: '2026-10-29T14:00:00Z' }]));
+    page.conformidad = true;
+    page.declararPlanilla();
+    fixture.detectChanges();
+    expect(element.querySelector('.cut-success-view')?.textContent).toContain('Edificio Gaby, Av. 6 de Agosto');
+    expect(element.querySelectorAll('.revision-periodo .pdf-download-item').length).toBe(3);
+    const botones = element.querySelectorAll<HTMLButtonElement>('.revision-periodo .btn-download-pdf');
+    botones[2].click();
+    expect(descargar).toHaveBeenCalledWith('COT_01', jasmine.objectContaining({ codigoTramiteCut: 'NTC-LP-26-000099' }));
+    tick();
   }));
 
-  it('permite ver, imprimir y descargar los documentos desde Mis declaraciones para trámites enviados, pendientes o en borrador', () => {
+  it('repite los pasos de cada mes y conserva los documentos del mes que no se corrige', fakeAsync(() => {
+    dashboard();
+    page.periodosSeleccionados = [{ gestion: 2026, mes: 8 }, { gestion: 2026, mes: 9 }];
+    verificarPeriodo();
+    expect(page.pasoActual).toBe(2);
+    expect(page.mes).toBe(9);
+    expect(page.periodosCompletados).toBe(1);
+    page.irAPaso(5);
+    expect(page.pasoActual).toBe(2);
+    page.irAPaso(3);
+    expect(page.pasoActual).toBe(2);
+
+    page.trabajadoresGrilla = [{ ...trabajador(), ci: 'SEGUNDO', haberBasico: 4400 }];
+    verificarPeriodo();
+    expect(verificar.calls.mostRecent().args[3]).toEqual(['verificado-8']);
+    expect(page.pasoActual).toBe(5);
+    expect(page.liquidacionConjunta?.nombreArchivo).toContain('2026-08_2026-09');
+    expect(page.documentosRevision.map(d => d.trabajadores[0].ci)).toEqual(['PRUEBA', 'SEGUNDO']);
+    expect(page.documentosDelPeriodo(page.documentosRevision[0]).map(d => d.tipo)).toEqual(['PLANILLA_SUELDOS', 'COT_01']);
+    const segundaRevision = page.periodosSeleccionados[1].revision;
+    page.conformidad = true;
+    page.corregirPeriodo(page.periodosSeleccionados[0]);
+    expect(page.conformidad).toBeFalse();
+    expect(page.revisionHabilitada).toBeFalse();
+    expect(page.trabajadoresGrilla[0].haberBasico).toBe(4000);
+    page.trabajadoresGrilla[0].haberBasico = 4300;
+    verificarPeriodo();
+    expect(page.pasoActual).toBe(5);
+    expect(page.periodosSeleccionados[1].revision).toBe(segundaRevision);
+    expect(page.documentosRevision.map(d => d.trabajadores[0].haberBasico)).toEqual([4300, 4400]);
+  }));
+
+  it('renderiza una sola liquidación con los períodos cronológicos y el total de los importes oficiales', async () => {
+    dashboard();
+    const portal = fuenteDocumental();
+    const datos = datosPdfPortal({ codigo: 'NTC-QA', gestion: 2025, mes: 12, presentadaEn: '2026-10-29T14:00:00Z', portal });
+    datos.grupo = { id: 'operacion-qa', periodos: [
+      { gestion: 2025, mes: 12, salarioCotizable: 4000, liquidacion: portal.liquidacion },
+      { gestion: 2026, mes: 1, salarioCotizable: 4000, liquidacion: portal.liquidacion },
+      { gestion: 2026, mes: 2, salarioCotizable: 4000, liquidacion: portal.liquidacion },
+    ] };
+    const pdf = TestBed.inject(PortalDocumentosPdfService);
+    spyOn<any>(pdf, 'obtenerLogoCscra').and.resolveTo(null);
+    const { doc, nombreArchivo } = await pdf.construirDocumento('LIQUIDACION_MORA', datos);
+    const contenido = doc.output();
+    expect(nombreArchivo).toBe('Liquidacion_Devengados_2025-12_2026-01_2026-02.pdf');
+    expect(contenido).toContain('2025-12, 2026-01, 2026-02');
+    expect(contenido.indexOf('(DICIEMBRE)')).toBeLessThan(contenido.indexOf('(ENERO)'));
+    expect(contenido.indexOf('(ENERO)')).toBeLessThan(contenido.indexOf('(FEBRERO)'));
+    expect(contenido).toContain('1,227.51');
+    expect(contenido).toContain('operacion-qa');
+  });
+
+  it('permite imprimir y descargar documentos presentados desde Mis declaraciones', () => {
     dashboard();
     page.vistaDashboard = 'historial';
     for (const estado of ['PRESENTADA', 'PENDIENTE', 'BORRADOR', 'APROBADA', 'RECHAZADA']) {
@@ -707,7 +816,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     dashboard();
     page.empresaActiva!.tipoEmpleador = 'PRIVADO';
     page.codigoTramitePreliminar = 'NTC-LP-26-000005';
-    page.irAPaso(3);
+    irALiquidacion();
     tick(300);
 
     page.esPeriodoEnMora = false;

@@ -625,7 +625,7 @@ describe('Gestión de Planillas: revisión', () => {
       const tema = new ThemeService(storage, zone);
       tema.establecer('oscuro');
       expect(document.documentElement.classList.contains('ion-palette-dark')).toBeTrue();
-      expect(colorSuperficie().toLowerCase()).toBe('#182231');
+      expect(colorSuperficie().toLowerCase()).toBe('#1e293b');
       storage.cerrarSesion();
       const reinicio = new ThemeService(storage, zone);
       reinicio.inicializar();

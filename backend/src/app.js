@@ -67,6 +67,7 @@ const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigin }));
+app.post(/^\/api\/portal-empleador\/(?:empresas\/\d+\/)?(?:declarar-en-linea|liquidacion\/previsualizar)\/?$/, express.json({ limit: '16mb' }));
 app.use(express.json());
 app.use(morgan('dev'));
 

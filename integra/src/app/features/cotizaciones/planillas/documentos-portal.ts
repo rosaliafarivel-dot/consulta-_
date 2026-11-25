@@ -1,21 +1,10 @@
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
+import type { GrupoDeclaracionPortal, LiquidacionConfirmadaPortal } from '../../../core/models/liquidacion-portal.model';
+import { moraPdfPortal } from '../portal-empleador/services/portal-documentos-pdf.service';
 import type { DatosDocumentosPortalPdf, TipoDocumentoPortalPdf, TrabajadorPdfItem } from '../portal-empleador/services/portal-documentos-pdf.service';
 import type { TipoRequisito } from './gestion-planillas.model';
 
 type DatosPdf = DatosDocumentosPortalPdf;
-type LiquidacionPortal = {
-  fechaObligacionFormal: string;
-  fechaPago: string;
-  fechaAnteriorPago: string;
-  ufvObligacion?: { valor: number } | null;
-  ufvPago?: { valor: number } | null;
-  parametrosInstitucionales: { tasaInteresAnualMora: number; salarioCotizableUltimaPlanilla: number; gastosJudicialesMora: number };
-  resultado: {
-    esPeriodoEnMora: boolean; diasRetrasoMora: number; factorUfvMora: number; aporteBaseMora: number; aporteActualizadoMora: number;
-    actualizacionMora: number; interesMora: number; multa10InteresMora: number; cotizacionUltimaPlanilla: number;
-    cotizacionUltimaActualizada: number; multa1PorcientoPlazoMora: number; totalRecargosMora: number; totalLiquidacionMora: number;
-  };
-};
 export interface ExpedienteDocumentalPortal {
   codigo: string;
   gestion: number;
@@ -31,7 +20,8 @@ export interface ExpedienteDocumentalPortal {
     };
     trabajadores: (TrabajadorPdfItem & { smnVigente: number })[];
     totales: Omit<DatosPdf['totales'], 'totalDiferenciaSmn' | 'totalOtrosDescuentos'> & { totalOtrosDesc?: number };
-    liquidacion: LiquidacionPortal;
+    liquidacion: LiquidacionConfirmadaPortal;
+    grupo?: GrupoDeclaracionPortal;
   };
 }
 
@@ -45,7 +35,7 @@ export function datosPdfPortal(expediente: ExpedienteDocumentalPortal): DatosPdf
   const formulario = portal.formulario || {};
   const bajoSmn = trabajadores.filter(t => t.esMenorSmn);
   const totalDiferenciaSmn = Number(bajoSmn.reduce((total, t) => total + t.diferenciaSmn, 0).toFixed(2));
-  const { resultado: res, parametrosInstitucionales: parametros } = liquidacion;
+  const res = liquidacion.resultado;
   const importe = res.totalLiquidacionMora;
   const sinAporte = { nro: 0, totalPlanilla: 0, importe: 0 };
   const permanentes = trabajadores.filter(t => t.tipoPersonal !== 'RENTISTA');
@@ -69,17 +59,8 @@ export function datosPdfPortal(expediente: ExpedienteDocumentalPortal): DatosPdf
       diferenciaSmn: { nro: bajoSmn.length, totalPlanilla: totalDiferenciaSmn, importe: totales.subtotalPlanillaDiferencia },
       totalCotizaciones: { nro: trabajadores.length, totalPlanilla: totales.totalGanadoGlobal + totalDiferenciaSmn, importe: res.aporteBaseMora },
     },
-    mora: {
-      esPeriodoEnMora: res.esPeriodoEnMora, regionalMora: formulario.regionalMora || '', fechaPago: liquidacion.fechaPago,
-      fechaObligacionFormal: liquidacion.fechaObligacionFormal, fechaAnteriorPago: liquidacion.fechaAnteriorPago,
-      diasRetraso: res.diasRetrasoMora, tasaInteresAnual: parametros.tasaInteresAnualMora,
-      salarioCotizableUltimaPlanilla: parametros.salarioCotizableUltimaPlanilla, cotizacionUltimaPlanilla: res.cotizacionUltimaPlanilla,
-      ufvFechaObligacion: liquidacion.ufvObligacion?.valor ?? null, ufvFechaAnteriorPago: liquidacion.ufvPago?.valor ?? null,
-      factorUfv: res.factorUfvMora, aporteBase: res.aporteBaseMora, aporteActualizado: res.aporteActualizadoMora,
-      actualizacionUfv: res.actualizacionMora, intereses: res.interesMora, multa10Interes: res.multa10InteresMora,
-      cotizacionUltimaActualizada: res.cotizacionUltimaActualizada, multa1PorcientoPlazo: res.multa1PorcientoPlazoMora,
-      totalRecargos: res.totalRecargosMora, gastosJudiciales: parametros.gastosJudicialesMora, totalLiquidacion: importe,
-    },
+    mora: moraPdfPortal(liquidacion, formulario.regionalMora),
+    grupo: portal.grupo,
     importeTotalACancelar: importe, importeTotalEnLetras: formulario.importeTotalEnLetras || numeroALetras(importe),
   };
 }

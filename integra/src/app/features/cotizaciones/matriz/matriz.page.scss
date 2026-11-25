@@ -146,8 +146,8 @@
 
   .bloqueo-acciones {
     ion-button {
-      --background: var(--ref-red-700);
-      --color: var(--ref-white);
+      --background: var(--status-danger-soft);
+      --color: var(--status-danger);
       font-weight: 600;
     }
   }
@@ -336,8 +336,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
+  background: var(--gestion-velo);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -511,5 +510,5 @@
 
 @media screen {
   .page-container { @include material.lienzo(); }
-  .matriz-container, .stat-card { @include material.vidrio(); }
+  .matriz-container, .stat-card { @include material.panel(); }
 }

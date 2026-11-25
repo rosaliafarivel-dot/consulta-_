@@ -198,5 +198,5 @@
 
 @media screen {
   .page-container { @include material.lienzo(); }
-  .content-card { @include material.vidrio(); }
+  .content-card { @include material.panel(); }
 }

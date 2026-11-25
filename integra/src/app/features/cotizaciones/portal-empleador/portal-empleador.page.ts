@@ -8,9 +8,10 @@ import {
   DiagnosticoPeriodosPortal,
   PeriodoSugeridoPortal
 } from '../../../core/services/cotizaciones.service';
-import { AlertController, LoadingController, ToastController } from '@ionic/angular';
+import { AlertController, IonContent, LoadingController, ToastController } from '@ionic/angular';
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
-import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
+import { GrupoDeclaracionPortal, PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
+import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
 import { Subscription } from 'rxjs';
 import {
   DatosDocumentosPortalPdf,
@@ -70,6 +71,25 @@ export interface TrabajadorGrilla {
   condicionLegal?: string;
 }
 
+type PasoPortal = 1 | 2 | 3 | 4 | 5;
+interface PeriodoEnPreparacion {
+  gestion: number;
+  mes: number;
+  borrador?: ReturnType<PortalEmpleadorPage['capturarPeriodo']>;
+  revision?: {
+    verificacion: string;
+    solicitud: ReturnType<PortalEmpleadorPage['crearSolicitudPeriodo']>;
+    portal: ExpedienteDocumentalPortal['portal'];
+  };
+}
+type DeclaracionPresentada = ExpedienteDocumentalPortal['portal'] & {
+  codigoTramite: string;
+  presentadaEn: string;
+  periodoGestion: number;
+  periodoMes: number;
+};
+type PeriodoVerificado = PeriodoEnPreparacion & { revision: NonNullable<PeriodoEnPreparacion['revision']> };
+
 @Component({
   standalone: false,
   selector: 'app-portal-empleador',
@@ -105,7 +125,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
   vistaDashboard: 'inicio' | 'asistente' | 'historial' = 'inicio';
-  pasoActual: 1 | 2 | 3 | 4 = 1;
+  pasoActual: PasoPortal = 1;
+  periodosSeleccionados: PeriodoEnPreparacion[] = [];
+  conformidad = false;
+  verificandoPeriodo = false;
+  errorVerificacion = '';
+  errorPresentacion = '';
+  private consultaNomina?: Subscription;
+  private confirmacionPortal?: Subscription;
+  private consultaPeriodos?: Subscription;
+  @ViewChild(IonContent) private contenido?: IonContent;
 
   // Acceso Patronal
   patronalInput: string = '';
@@ -250,6 +279,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     titulo: string;
     nombreArchivo: string;
     desdeHistorial: boolean;
+    datos: DatosDocumentosPortalPdf;
     blobUrl: string;
     urlSegura: SafeResourceUrl;
   } | null = null;
@@ -259,6 +289,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaDocumentosHistorial?.unsubscribe();
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe();
     this.consultaMora?.unsubscribe();
+    this.consultaNomina?.unsubscribe();
+    this.confirmacionPortal?.unsubscribe();
+    this.consultaPeriodos?.unsubscribe();
     clearTimeout(this.temporizadorMora);
   }
 
@@ -294,7 +327,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   fechaDeclaracionTexto: string = '';
 
   // Resultado de Declaración y Código CUT / NTC
-  declaracionFinalizada: any = null;
+  declaracionFinalizada: DeclaracionPresentada[] | null = null;
+  documentosRevision: DatosDocumentosPortalPdf[] = [];
+  liquidacionConjunta: DocumentoPortalPdfItem | null = null;
   codigoTramiteCut: string = '';
   codigoTramitePreliminar: string = '';
   fechaDeclaracion: string = new Date().toLocaleDateString('es-BO');
@@ -346,6 +381,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   misDeclaraciones: any[] = [];
   cargandoDeclaraciones: boolean = false;
   documentoHistorialSeleccionado: DatosDocumentosPortalPdf | null = null;
+  historialEsBorrador = false;
+  imprimiendoHistorial = false;
+  omitirLiquidacionImpresion = false;
   botonDocumentosHistorial?: HTMLButtonElement;
   @ViewChild('panelDocumentosHistorial') private panelDocumentosHistorial?: ElementRef<HTMLElement>;
   private consultaDocumentosHistorial?: Subscription;
@@ -524,6 +562,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   cerrarSesion(): void {
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe(); this.misDeclaraciones = []; this.clavePresentacion = ''; this.conectadoPortal = false;
     this.consultaMora?.unsubscribe();
+    this.consultaNomina?.unsubscribe();
+    this.confirmacionPortal?.unsubscribe();
+    this.consultaPeriodos?.unsubscribe();
+    this.cerrarPrevisualizacionPdf();
+    this.consultaDocumentosHistorial?.unsubscribe();
+    this.documentoHistorialSeleccionado = null;
     clearTimeout(this.temporizadorMora);
     this.versionConsulta++;
     this.claveLiquidacion = '';
@@ -538,25 +582,23 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.diagnosticoPeriodos = null;
     this.cargandoPeriodos = false;
     this.mostrarTodosPeriodos = false;
-    this.declaracionFinalizada = null;
-    this.codigoTramiteCut = '';
+    this.reiniciarDeclaracion();
+    this.trabajadoresGrilla = [];
+    this.recalcularEnVivo();
   }
 
   abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
+    if (this.declarandoEnLinea || this.verificandoPeriodo) return;
     this.vistaDashboard = vista;
+    this.cerrarPrevisualizacionPdf();
     this.menuMovilAbierto = false;
     this.consultaDocumentosHistorial?.unsubscribe();
     this.botonDocumentosHistorial = undefined;
     this.documentoHistorialSeleccionado = null;
     if (vista === 'asistente') {
-      if (this.declaracionFinalizada) {
-        this.pasoActual = 1;
-        this.declaracionFinalizada = null;
-        this.codigoTramiteCut = '';
+      if (this.empresaActiva && !this.diagnosticoPeriodos && !this.periodosSeleccionados.length) {
         this.cargarPeriodosSugeridos();
-      } else if (this.empresaActiva && !this.diagnosticoPeriodos) {
-        this.cargarPeriodosSugeridos();
-      } else if (this.trabajadoresGrilla.length === 0) {
+      } else if (!this.declaracionFinalizada && !this.trabajadoresGrilla.length && !this.cargandoAutogeneracion && !this.periodoEnEdicion?.borrador) {
         this.autogenerarPlanillaDigital();
       }
     }
@@ -575,9 +617,35 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.cargandoCambioPassword = false;
   }
 
-  // --- Navegación del Asistente en 4 Pasos ---
-
-  irAPaso(paso: 1 | 2 | 3 | 4): void {
+  irAPaso(paso: PasoPortal): void {
+    if (this.declaracionFinalizada || this.declarandoEnLinea || this.verificandoPeriodo || paso === this.pasoActual) return;
+    if (paso === 5) {
+      if (this.revisionHabilitada) this.abrirRevision();
+      return;
+    }
+    if (this.pasoActual === 5 && paso !== 1) {
+      const periodo = this.periodoEnEdicion;
+      if (periodo) this.corregirPeriodo(periodo, paso);
+      return;
+    }
+    if (paso > this.pasoActual + 1 || (paso > 2 && this.cargandoAutogeneracion)) return;
+    if (paso === 1) {
+      this.guardarEdicionActual();
+      this.mostrarPaso(1);
+      return;
+    }
+    if (paso === 2 && this.pasoActual === 1) {
+      if (this.seleccionVacia) return;
+      if (!this.periodosSeleccionados.length) {
+        this.periodosSeleccionados = [{ gestion: this.gestion, mes: this.mes }];
+      }
+      const pendiente = this.periodosSeleccionados.find(p => !p.revision);
+      if (!pendiente) {
+        this.abrirRevision();
+        return;
+      }
+      if (!this.esPeriodoActivo(pendiente)) this.abrirPeriodo(pendiente);
+    }
     if (paso > 1 && !this.esPeriodoActualDeclarable()) {
       const msg =
         this.diagnosticoPeriodos?.sinPendientes
@@ -586,7 +654,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.mostrarAlerta('Período no habilitado', msg);
       return;
     }
-    if (paso === 2 && this.trabajadoresGrilla.length === 0) {
+    if (paso === 2 && !this.trabajadoresGrilla.length && !this.cargandoAutogeneracion && !this.periodoEnEdicion?.borrador) {
       this.autogenerarPlanillaDigital();
     }
     if (paso === 3) {
@@ -609,7 +677,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         return;
       }
     }
+    this.mostrarPaso(paso);
+  }
+
+  private mostrarPaso(paso: PasoPortal): void {
     this.pasoActual = paso;
+    void this.contenido?.scrollToTop(0);
   }
 
   onPeriodoChange(): void {
@@ -617,6 +690,97 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.autogenerarPlanillaDigital();
       this.inicializarHojaMora();
     }
+  }
+
+  private capturarPeriodo() {
+    return {
+      trabajadoresGrilla: this.trabajadoresGrilla.map(t => ({ ...t })),
+      versionPortal: this.versionPortal,
+      codigoTramitePreliminar: this.codigoTramitePreliminar,
+      origenAutogeneracion: this.origenAutogeneracion,
+      descripcionOrigen: this.descripcionOrigen,
+      fechaPagoMora: this.fechaPagoMora,
+      regionalMora: this.regionalMora,
+      tipoTramiteCot01: this.tipoTramiteCot01,
+      formCot02Nro: this.formCot02Nro,
+      formCot03Nro: this.formCot03Nro,
+      formularioInspeccion: this.formularioInspeccion,
+      empresaEmail: this.empresaEmail,
+      empresaTelefono: this.empresaTelefono,
+      empresaZona: this.empresaZona,
+      empresaCalle: this.empresaCalle,
+      empresaNro: this.empresaNro,
+      nombreRepresentanteLegal: this.nombreRepresentanteLegal,
+      ciRepresentanteLegal: this.ciRepresentanteLegal,
+    };
+  }
+
+  private guardarEdicionActual(): void {
+    const periodo = this.periodoEnEdicion;
+    if (periodo && !this.cargandoAutogeneracion) periodo.borrador = this.capturarPeriodo();
+  }
+
+  private abrirPeriodo(periodo: PeriodoEnPreparacion): void {
+    this.consultaNomina?.unsubscribe();
+    this.consultaMora?.unsubscribe();
+    clearTimeout(this.temporizadorMora);
+    this.versionConsulta++;
+    this.claveLiquidacion = '';
+    this.cargandoAutogeneracion = false;
+    this.cargandoUfv = false;
+    this.errorUfv = '';
+    this.previsualizacionMora = null;
+    this.liquidacionDisponible = false;
+    this.gestion = periodo.gestion;
+    this.mes = periodo.mes;
+    this.codigoTramiteCut = '';
+    if (periodo.borrador) {
+      Object.assign(this, { ...periodo.borrador, trabajadoresGrilla: periodo.borrador.trabajadoresGrilla.map(t => ({ ...t })) });
+      this.inicializarHojaMora();
+      this.recalcularEnVivo();
+      return;
+    }
+    this.trabajadoresGrilla = [];
+    this.versionPortal = 0;
+    this.codigoTramitePreliminar = '';
+    this.fechaPagoMora = '';
+    this.tipoTramiteCot01 = 'REGULAR';
+    this.formCot02Nro = this.formCot03Nro = this.formularioInspeccion = '';
+    this.regionalMora = 'REGIONAL LA PAZ';
+    this.empresaEmail = this.empresaActiva?.email || '';
+    this.empresaTelefono = this.empresaActiva?.telefono || '';
+    this.empresaZona = this.empresaCalle = this.empresaNro = '';
+    this.sincronizarRepresentanteLegal();
+    this.recalcularEnVivo();
+    this.onPeriodoChange();
+  }
+
+  private invalidarConformidad(): void {
+    this.conformidad = false;
+    this.clavePresentacion = '';
+    this.errorPresentacion = '';
+    this.cerrarPrevisualizacionPdf();
+  }
+
+  private reiniciarDeclaracion(): void {
+    this.invalidarConformidad();
+    this.periodosSeleccionados = [];
+    this.documentosRevision = [];
+    this.liquidacionConjunta = null;
+    this.declaracionFinalizada = null;
+    this.verificandoPeriodo = false;
+    this.declarandoEnLinea = false;
+    this.errorVerificacion = '';
+    this.codigoTramiteCut = '';
+    this.pasoActual = 1;
+  }
+
+  corregirPeriodo(periodo: PeriodoEnPreparacion, paso: 2 | 3 | 4 = 2): void {
+    if (this.pasoActual !== 5 || this.declaracionFinalizada || this.declarandoEnLinea) return;
+    periodo.revision = undefined;
+    this.invalidarConformidad();
+    this.abrirPeriodo(periodo);
+    this.mostrarPaso(paso === 4 ? 3 : paso);
   }
 
   cargarPeriodosSugeridos(preservarPeriodoEnPantalla = false): void {
@@ -627,16 +791,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
 
     this.cargandoPeriodos = true;
-    this.cotizacionesService.obtenerPeriodosSugeridosPortal(this.empresaActiva.id).subscribe({
+    this.consultaPeriodos?.unsubscribe();
+    this.consultaPeriodos = this.cotizacionesService.obtenerPeriodosSugeridosPortal(this.empresaActiva.id).subscribe({
       next: (diag) => {
         this.cargandoPeriodos = false;
         this.diagnosticoPeriodos = diag;
         this.mostrarTodosPeriodos = false;
         if (preservarPeriodoEnPantalla) return;
         if (diag?.periodoSugerido) {
-          this.gestion = diag.periodoSugerido.gestion;
-          this.mes = diag.periodoSugerido.mes;
-          this.onPeriodoChange();
+          this.periodosSeleccionados = [{ gestion: diag.periodoSugerido.gestion, mes: diag.periodoSugerido.mes }];
+          this.abrirPeriodo(this.periodosSeleccionados[0]);
         } else if (diag?.mesActualCivil) {
           this.gestion = diag.mesActualCivil.gestion;
           this.mes = diag.mesActualCivil.mes;
@@ -656,7 +820,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (this.mostrarTodosPeriodos || lista.length <= 6) {
       return lista;
     }
-    return lista.slice(0, 6);
+    return lista.filter((p, i) => i < 6 || p.esSugerido || this.estaSeleccionado(p));
   }
 
   periodoSeleccionadoInfo(): PeriodoSugeridoPortal | null {
@@ -669,20 +833,80 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!this.diagnosticoPeriodos) return true;
     if (this.diagnosticoPeriodos.sinPendientes) return false;
     const info = this.periodoSeleccionadoInfo();
-    return info ? info.habilitado : true;
+    return info ? this.puedeSeleccionarPeriodo(info) : false;
+  }
+
+  get seleccionVacia(): boolean {
+    return !!this.diagnosticoPeriodos && !this.periodosSeleccionados.length;
+  }
+
+  private esPeriodoActivo(p: { gestion: number; mes: number }): boolean {
+    return p.gestion === this.gestion && p.mes === this.mes;
+  }
+
+  get periodoEnEdicion(): PeriodoEnPreparacion | undefined {
+    return this.periodosSeleccionados.find(p => this.esPeriodoActivo(p));
+  }
+
+  get periodosCompletados(): number {
+    return this.periodosSeleccionados.filter(p => !!p.revision).length;
+  }
+
+  get revisionHabilitada(): boolean {
+    return !!this.periodosSeleccionados.length && this.periodosCompletados === this.periodosSeleccionados.length;
+  }
+
+  private get periodosVerificados(): PeriodoVerificado[] {
+    return this.periodosSeleccionados.filter((p): p is PeriodoVerificado => !!p.revision);
+  }
+
+  get indicePeriodoActivo(): number {
+    return this.periodosSeleccionados.findIndex(p => this.esPeriodoActivo(p)) + 1;
+  }
+
+  estadoPeriodoSeleccionado(p: PeriodoEnPreparacion): string {
+    if (this.declaracionFinalizada) return 'Presentado';
+    if (p.revision) return 'Completado';
+    return this.esPeriodoActivo(p) && this.pasoActual > 1 ? 'En proceso' : 'Pendiente';
+  }
+
+  estaSeleccionado(p: { gestion: number; mes: number }): boolean {
+    return this.periodosSeleccionados.some(item => item.gestion === p.gestion && item.mes === p.mes);
+  }
+
+  private esPeriodoPendiente(p: PeriodoSugeridoPortal): boolean {
+    return ['EN_MORA', 'PENDIENTE', 'EN_CURSO'].includes(p.estadoPeriodo);
+  }
+
+  puedeSeleccionarPeriodo(item: PeriodoSugeridoPortal): boolean {
+    const diag = this.diagnosticoPeriodos;
+    if (item.habilitado) return true;
+    if (!diag || diag.tieneRechazos || !this.esPeriodoPendiente(item)) return false;
+    const indice = item.gestion * 12 + item.mes;
+    return !diag.periodos.some(p => p.gestion * 12 + p.mes < indice && this.esPeriodoPendiente(p) && !this.estaSeleccionado(p));
   }
 
   seleccionarPeriodoGuiado(item: PeriodoSugeridoPortal): void {
-    if (!item.habilitado) {
+    if (this.pasoActual !== 1 || this.declarandoEnLinea || this.verificandoPeriodo) return;
+    const seleccionado = this.estaSeleccionado(item);
+    if (!seleccionado && !this.puedeSeleccionarPeriodo(item)) {
       this.mostrarAlerta('Período bloqueado', item.motivoBloqueo || 'Por correlatividad, debe regularizar primero el período sugerido.');
       return;
     }
-    this.gestion = item.gestion;
-    this.mes = item.mes;
-    this.pasoActual = 1;
-    this.declaracionFinalizada = null;
-    this.codigoTramiteCut = '';
-    this.onPeriodoChange();
+    this.guardarEdicionActual();
+    this.invalidarConformidad();
+    if (seleccionado) {
+      this.periodosSeleccionados = this.periodosSeleccionados.filter(p => p.gestion !== item.gestion || p.mes !== item.mes);
+      const disponibles = this.diagnosticoPeriodos?.periodos.filter(p => this.puedeSeleccionarPeriodo(p));
+      if (disponibles) {
+        this.periodosSeleccionados = this.periodosSeleccionados.filter(p => disponibles.some(d => d.gestion === p.gestion && d.mes === p.mes));
+      }
+    } else {
+      this.periodosSeleccionados = [...this.periodosSeleccionados, { gestion: item.gestion, mes: item.mes }]
+        .sort((a, b) => a.gestion - b.gestion || a.mes - b.mes);
+    }
+    const siguiente = this.periodosSeleccionados.find(p => !p.revision) ?? this.periodosSeleccionados[0];
+    if (siguiente && !this.esPeriodoActivo(siguiente)) this.abrirPeriodo(siguiente);
   }
 
   corregirDeclaracionDesdeHistorial(dec: any): void {
@@ -691,12 +915,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!gestionObj || !mesObj) return;
     this.vistaDashboard = 'asistente';
     this.menuMovilAbierto = false;
-    this.pasoActual = 1;
-    this.declaracionFinalizada = null;
-    this.codigoTramiteCut = '';
-    this.gestion = gestionObj;
-    this.mes = mesObj;
-    this.onPeriodoChange();
+    this.reiniciarDeclaracion();
+    const periodo = { gestion: gestionObj, mes: mesObj };
+    this.periodosSeleccionados = [periodo];
+    this.abrirPeriodo(periodo);
   }
 
   etiquetaEstadoPeriodo(estado: string): string {
@@ -731,7 +953,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!this.empresaActiva) return;
 
     this.cargandoAutogeneracion = true;
-    this.cotizacionesService
+    this.consultaNomina?.unsubscribe();
+    this.consultaNomina = this.cotizacionesService
       .autogenerarPlanillaPortal(this.empresaActiva.id, this.gestion, this.mes)
       .subscribe({
         next: (data) => {
@@ -810,9 +1033,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.actualizarFechaAnteriorPago();
 
     // 5. La base de la última planilla presentada anterior (o Bs 0,00 si no existe) la calcula el servidor
-    this.salarioCotizableUltimaPlanilla = 0;
-    this.cotizacionUltimaPlanilla = 0;
-    this.cotizacionUltimaActualizada = 0;
+    if (!this.previsualizacionMora?.resultado) {
+      this.salarioCotizableUltimaPlanilla = 0;
+      this.cotizacionUltimaPlanilla = 0;
+      this.cotizacionUltimaActualizada = 0;
+    }
 
     this.recalcularHojaMora();
   }
@@ -844,9 +1069,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private parametrosLiquidacion(): object {
     return {
       gestion: this.gestion, mes: this.mes, fechaPago: this.fechaPagoMora,
-      tasaInteresAnualMora: this.tasaInteresAnualMora,
-      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
-      gastosJudicialesMora: this.gastosJudicialesMora,
       trabajadores: this.trabajadoresGrilla
     };
   }
@@ -1138,34 +1360,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.fechaDeclaracionTexto = `LA PAZ, ${String(hoy.getDate()).padStart(2, '0')} DE ${mesesNombres[hoy.getMonth()]} DE ${hoy.getFullYear()}`;
   }
 
-  // --- Paso 3: Declaración Final & Emisión CUT ---
-
-  declararPlanilla(): void {
-    if (!this.empresaActiva) return;
-    this.recalcularEnVivo();
-
-    if (this.trabajadoresGrilla.length === 0) {
-      this.mostrarAlerta('Planilla Vacía', 'Debe contar con al menos un trabajador para declarar.');
-      return;
-    }
-
-    if (!this.liquidacionDisponible || this.cargandoUfv) {
-      this.mostrarAlerta('Liquidación pendiente', 'Se necesitan los valores UFV oficiales para confirmar.');
-      return;
-    }
-    this.declarandoEnLinea = true;
-    this.clavePresentacion ||= crypto.randomUUID();
-    const payload = {
-      presentar: true, claveOperacion: this.clavePresentacion, versionPortal: this.versionPortal,
+  private crearSolicitudPeriodo() {
+    return {
+      versionPortal: this.versionPortal,
       gestion: this.gestion,
       mes: this.mes,
-      periodoGestion: this.gestion,
-      periodoMes: this.mes,
-      smnVigente: this.SMN_VIGENTE,
       fechaPago: this.fechaPagoMora,
-      tasaInteresAnualMora: this.tasaInteresAnualMora,
-      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
-      gastosJudicialesMora: this.gastosJudicialesMora,
       tipoTramiteCot01: this.tipoTramiteCot01,
       formCot02Nro: this.formCot02Nro,
       formCot03Nro: this.formCot03Nro,
@@ -1178,82 +1378,119 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         calle: this.empresaCalle,
         nro: this.empresaNro,
       },
-      seccionC: this.seccionC,
-      seccionD: this.seccionD,
-      importeTotalACancelar: this.importeTotalACancelar,
-      importeTotalEnLetras: this.importeTotalEnLetras,
       representanteLegal: {
         nombre: this.nombreRepresentanteLegal,
         ci: this.ciRepresentanteLegal,
       },
       trabajadores: this.trabajadoresGrilla.map(t => ({
-        ciTrabajador: t.ci,
-        nombreTrabajador: t.apellidosNombres,
-        cargo: t.cargo,
-        paisNacionalidad: t.paisNacionalidad, fechaNacimiento: t.fechaNacimiento, fechaIngreso: t.fechaIngreso, horasDia: t.horasDia, rcIva: t.rcIva, otrosDescuentos: t.otrosDescuentos,
-        sexo: t.sexo,
-        tipoPersonal: t.tipoPersonal || 'PERMANENTE',
-        diasPagados: t.diasPagados,
-        haberBasico: t.haberBasico,
-        bonoAntiguedad: t.bonoAntiguedad,
-        bonoProduccion: t.bonoProduccion,
-        subsidioFrontera: t.subsidioFrontera,
-        trabajoExtraordinario: t.trabajoExtraordinario,
-        pagoDominical: t.pagoDominical,
-        otrosBonos: t.otrosBonos,
-        totalGanado: t.totalGanado,
-        esMenorSmn: t.esMenorSmn,
-        diferenciaSmn: t.diferenciaSmn,
-        aporteGeneral10: t.aporteGeneral10,
-        aporteDiferencia10: t.aporteDiferencia10,
-        aporteTotalTrabajador: t.aporteTotalTrabajador,
+        ci: t.ci, apellidosNombres: t.apellidosNombres, cargo: t.cargo, sexo: t.sexo,
+        paisNacionalidad: t.paisNacionalidad, fechaNacimiento: t.fechaNacimiento, fechaIngreso: t.fechaIngreso,
+        tipoPersonal: t.tipoPersonal, horasDia: t.horasDia, diasPagados: t.diasPagados,
+        haberBasico: t.haberBasico, bonoAntiguedad: t.bonoAntiguedad, bonoProduccion: t.bonoProduccion,
+        subsidioFrontera: t.subsidioFrontera, trabajoExtraordinario: t.trabajoExtraordinario, pagoDominical: t.pagoDominical,
+        otrosBonos: t.otrosBonos, rcIva: t.rcIva, otrosDescuentos: t.otrosDescuentos, firma: t.firma,
       }))
     };
+  }
 
-    this.cotizacionesService
-      .declararEnLineaPortal(this.empresaActiva.id, payload)
-      .subscribe({
-        next: (res) => {
-          this.declarandoEnLinea = false;
-          if (!res.codigoTramite || !res.liquidacion?.resultado) {
-            this.mostrarAlerta('Confirmación incompleta', 'El servidor no devolvió el CUT y la liquidación verificada. Consulte el historial antes de volver a declarar.');
-            return;
-          }
-          if (res.liquidacion?.resultado) this.aplicarResultadoMora(res.liquidacion.resultado);
-          this.declaracionFinalizada = res; this.versionPortal = res.versionPortal; this.clavePresentacion = '';
-          this.previsualizacionMora = res.liquidacion;
-          if (res.liquidacion.fechaObligacionFormal) {
-            this.fechaObligacionFormalMora = res.liquidacion.fechaObligacionFormal;
-            this.fechaLimitePresentacion = new Date(res.liquidacion.fechaObligacionFormal + 'T00:00:00');
-          }
-          this.ufvFechaObligacion = res.liquidacion.ufvObligacion?.valor ?? null;
-          this.ufvFechaAnteriorPago = res.liquidacion.ufvPago?.valor ?? null;
-          this.codigoTramiteCut = res.codigoTramite;
-          this.mostrarToast(`FORM. COT. 01 Presentado con Éxito. Número de Trámite (NTC): ${this.codigoTramiteCut}`);
-          this.cargarMisDeclaraciones();
-          this.cargarPeriodosSugeridos(true);
-          this.iniciarTiempoReal();
-        },
-        error: err => {
-          this.declarandoEnLinea = false;
-          this.mostrarAlerta('Declaración no registrada', err.error?.error?.message || 'No se pudo confirmar la declaración. Intente nuevamente.');
+  verificarCot01(): void {
+    if (!this.empresaActiva || this.pasoActual !== 4 || this.verificandoPeriodo || !this.esPeriodoActualDeclarable()) return;
+    const periodo = this.periodoEnEdicion;
+    if (!periodo || !this.trabajadoresGrilla.length || !this.liquidacionDisponible || this.cargandoUfv) return;
+    this.guardarEdicionActual();
+    const solicitud = this.crearSolicitudPeriodo();
+    const seleccion = this.periodosSeleccionados.map(({ gestion, mes }) => ({ gestion, mes }));
+    const anteriores = this.periodosSeleccionados.slice(0, this.indicePeriodoActivo - 1).map(p => p.revision?.verificacion);
+    if (anteriores.some(token => !token)) return;
+    this.errorVerificacion = '';
+    this.verificandoPeriodo = true;
+    this.confirmacionPortal = this.cotizacionesService.verificarPeriodoPortal<ExpedienteDocumentalPortal['portal']>(
+      this.empresaActiva.id, solicitud, seleccion, anteriores.filter((token): token is string => !!token)
+    ).subscribe({
+      next: revision => {
+        this.verificandoPeriodo = false;
+        periodo.revision = { ...revision, solicitud };
+        const siguiente = this.periodosSeleccionados.find(p => !p.revision);
+        if (siguiente) {
+          this.abrirPeriodo(siguiente);
+          this.mostrarPaso(2);
+        } else {
+          this.abrirRevision();
         }
-      });
+      },
+      error: err => {
+        this.verificandoPeriodo = false;
+        this.errorVerificacion = err.error?.error?.message || 'No se pudo verificar el COT-01. Vuelva a intentarlo.';
+      }
+    });
   }
 
-  descargarPdf(): void {
-    if (!this.liquidacionDisponible) return;
-    window.print();
+  private abrirRevision(): void {
+    if (!this.revisionHabilitada) return;
+    this.actualizarDocumentosRevision();
+    this.mostrarPaso(5);
   }
 
-  imprimirHojaMora(): void {
-    if (!this.liquidacionDisponible) return;
-    window.print();
+  private actualizarDocumentosRevision(): void {
+    const fecha = new Date().toISOString();
+    const fuentes: ExpedienteDocumentalPortal[] = this.declaracionFinalizada
+      ? this.declaracionFinalizada.map(d => ({ codigo: d.codigoTramite, presentadaEn: d.presentadaEn, gestion: d.periodoGestion, mes: d.periodoMes, portal: d }))
+      : this.periodosVerificados.map(p => ({ codigo: 'EN REVISIÓN', presentadaEn: fecha, gestion: p.gestion, mes: p.mes, portal: p.revision.portal }));
+    const grupo: GrupoDeclaracionPortal = fuentes[0]?.portal.grupo ?? {
+      periodos: fuentes.map(({ gestion, mes, portal }) => ({
+        gestion, mes, regional: portal.formulario?.regionalMora,
+        salarioCotizable: portal.formulario?.seccionC?.totalCotizaciones.totalPlanilla ?? portal.totales.totalGanadoGlobal,
+        liquidacion: portal.liquidacion,
+      }))
+    };
+    this.documentosRevision = fuentes.map(f => ({ ...datosPdfPortal(f), grupo }));
+    this.liquidacionConjunta = this.documentosRevision.length > 1
+      ? this.pdfDocumentosService.documentoLiquidacion(this.documentosRevision[0]) : null;
   }
 
-  get documentosDescargaPaso4(): DocumentoPortalPdfItem[] {
-    if (!this.empresaActiva || !this.codigoTramiteCut) return [];
-    return this.pdfDocumentosService.obtenerDocumentosDisponibles(this.construirDatosPdfActual());
+  documentosDelPeriodo(datos: DatosDocumentosPortalPdf): DocumentoPortalPdfItem[] {
+    return this.pdfDocumentosService.obtenerDocumentosDisponibles(datos)
+      .filter(doc => !this.liquidacionConjunta || doc.tipo !== 'LIQUIDACION_MORA');
+  }
+
+  get totalRevision(): number {
+    return this.documentosRevision.reduce((total, p) => total + Math.round(p.importeTotalACancelar * 100), 0) / 100;
+  }
+
+  declararPlanilla(): void {
+    if (!this.empresaActiva || this.pasoActual !== 5 || !this.revisionHabilitada ||
+        !this.conformidad || this.declarandoEnLinea || this.declaracionFinalizada) return;
+    this.declarandoEnLinea = true;
+    this.errorPresentacion = '';
+    this.clavePresentacion ||= crypto.randomUUID();
+    const periodos = this.periodosVerificados.map(p => ({ ...p.revision.solicitud, verificacion: p.revision.verificacion }));
+    this.confirmacionPortal = this.cotizacionesService.presentarPeriodosPortal<DeclaracionPresentada>(
+      this.empresaActiva.id, this.clavePresentacion, this.conformidad, periodos
+    ).subscribe({
+      next: declaraciones => {
+        this.declarandoEnLinea = false;
+        if (declaraciones.length !== periodos.length || declaraciones.some(d => !d.codigoTramite || !d.liquidacion?.resultado)) {
+          this.errorPresentacion = 'La respuesta está incompleta. Consulte Mis declaraciones o vuelva a intentar el mismo envío.';
+          return;
+        }
+        this.declaracionFinalizada = declaraciones;
+        this.cerrarPrevisualizacionPdf();
+        this.actualizarDocumentosRevision();
+        this.cargarMisDeclaraciones();
+        this.cargarPeriodosSugeridos(true);
+        this.iniciarTiempoReal();
+      },
+      error: err => {
+        this.declarandoEnLinea = false;
+        this.errorPresentacion = err.error?.error?.message || 'No se pudo confirmar la presentación. Vuelva a intentar el mismo envío.';
+        if (err.status === 409 || err.status === 422) this.conformidad = false;
+      }
+    });
+  }
+
+  puedeEmitirDocumentos(desdeHistorial = false): boolean {
+    return desdeHistorial ? !!this.documentoHistorialSeleccionado && !this.historialEsBorrador
+      : this.pasoActual === 5 && !!this.declaracionFinalizada && this.conformidad;
   }
 
   get documentosDescargaHistorial(): DocumentoPortalPdfItem[] {
@@ -1261,11 +1498,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     return this.pdfDocumentosService.obtenerDocumentosDisponibles(this.documentoHistorialSeleccionado);
   }
 
-  async descargarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
-    const datos = desdeHistorial
-      ? this.documentoHistorialSeleccionado
-      : this.construirDatosPdfActual();
-    if (!datos || this.generandoPdf) return;
+  async descargarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
+    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
     try {
       const archivo = await this.pdfDocumentosService.descargarDocumento(tipo, datos);
@@ -1277,15 +1512,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  async previsualizarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
-    const datos = desdeHistorial
-      ? this.documentoHistorialSeleccionado
-      : this.construirDatosPdfActual();
+  async previsualizarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
+    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!datos || this.generandoPdf) return;
     this.generandoPdf = true;
     try {
       const { doc, nombreArchivo } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
+      if (desdeHistorial ? datos !== this.documentoHistorialSeleccionado : this.pasoActual !== 5 || !this.documentosRevision.includes(datos)) return;
       this.cerrarPrevisualizacionPdf();
+      const definitiva = this.puedeEmitirDocumentos(desdeHistorial);
+      if (!definitiva) this.pdfDocumentosService.marcarPrevisualizacion(doc);
       const blob = doc.output('blob');
       const blobUrl = URL.createObjectURL(blob);
       const item = this.pdfDocumentosService.obtenerDocumentosDisponibles(datos).find(d => d.tipo === tipo);
@@ -1295,8 +1531,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         titulo: item?.etiqueta ? item.etiqueta.replace(/^Descargar\s+/i, 'Previsualización: ') : `Previsualización PDF (${nombreArchivo})`,
         nombreArchivo,
         desdeHistorial,
+        datos,
         blobUrl,
-        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(blobUrl),
+        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(definitiva ? blobUrl : `${blobUrl}#toolbar=0`),
       };
     } catch {
       this.mostrarAlerta('Error al previsualizar PDF', 'No se pudo generar la vista previa del documento PDF.');
@@ -1328,9 +1565,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   iniciarOtraDeclaracion(): void {
-    this.declaracionFinalizada = null;
-    this.codigoTramiteCut = '';
-    this.pasoActual = 1;
+    this.reiniciarDeclaracion();
     this.cargarPeriodosSugeridos(false);
   }
 
@@ -1385,17 +1620,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     });
   }
 
-  async imprimirDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false): Promise<void> {
-    const datos = desdeHistorial
-      ? this.documentoHistorialSeleccionado
-      : this.construirDatosPdfActual();
-    if (!datos || this.generandoPdf) return;
+  async imprimirDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
+    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
     try {
       const { doc } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
-      if (typeof (doc as any).autoPrint === 'function') {
-        (doc as any).autoPrint();
-      }
       const blob = doc.output('blob');
       const blobUrl = URL.createObjectURL(blob);
       const iframe = document.createElement('iframe');
@@ -1412,7 +1642,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
             iframe.contentWindow?.focus();
             iframe.contentWindow?.print();
           } catch {
-            window.open(blobUrl, '_blank');
+            this.mostrarAlerta('Impresión no disponible', 'Descargue el PDF para imprimirlo desde su visor.');
           }
           setTimeout(() => {
             iframe.remove();
@@ -1428,9 +1658,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  imprimirTodoDesdeHistorial(): void {
-    const doc = this.documentoHistorialSeleccionado;
-    if (!doc) return;
+  imprimirTodoDesdeHistorial(documento?: DatosDocumentosPortalPdf, desdeHistorial = true): void {
+    const doc = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (!doc || this.imprimiendoHistorial || !this.puedeEmitirDocumentos(desdeHistorial)) return;
+    const sesion = this.tokenPortal;
 
     const respaldo = {
       gestion: this.gestion,
@@ -1565,10 +1796,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.importeTotalACancelar = doc.importeTotalACancelar;
     this.importeTotalEnLetras = doc.importeTotalEnLetras;
     this.liquidacionDisponible = true;
+    this.omitirLiquidacionImpresion = (doc.grupo?.periodos.length || 0) > 1;
+    this.imprimiendoHistorial = true;
 
     setTimeout(() => {
-      window.print();
-      Object.assign(this, respaldo);
+      try {
+        if (this.puedeEmitirDocumentos(desdeHistorial)) window.print();
+      } finally {
+        if (this.tokenPortal === sesion) Object.assign(this, respaldo);
+        this.imprimiendoHistorial = false;
+      }
     }, 50);
   }
 
@@ -1592,6 +1829,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.botonDocumentosHistorial = boton;
     const mostrar = (datos: any) => {
       if (this.vistaDashboard !== 'historial') return;
+      this.historialEsBorrador = String(datos.estado || datos.pls_estado).toUpperCase() === 'BORRADOR';
       this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(datos);
       requestAnimationFrame(() => {
         if (!boton || this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
@@ -1658,88 +1896,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     };
   }
 
-  private construirDatosPdfActual(): DatosDocumentosPortalPdf {
-    const emp = this.empresaActiva!;
-    const cut = this.codigoTramiteVisible;
-    const trabajadores = this.trabajadoresGrilla.map(t => this.mapTrabajadorPdf(t));
-
-    return {
-      codigoTramiteCut: cut,
-      gestion: this.gestion,
-      mes: this.mes,
-      nombreMes: this.nombreMes(this.mes),
-      fechaDeclaracionTexto: this.fechaDeclaracionTexto || this.fechaDeclaracion,
-      empresa: {
-        razonSocial: emp.razonSocial,
-        numeroPatronal: emp.numeroPatronal,
-        nit: emp.nit,
-        tipoEmpresa: this.tipoEmpresaTexto,
-        email: this.empresaEmail,
-        telefono: this.empresaTelefono,
-        zona: this.empresaZona,
-        calle: this.empresaCalle,
-        nro: this.empresaNro,
-      },
-      representanteLegal: {
-        nombre: this.nombreRepresentanteLegal,
-        ci: this.ciRepresentanteLegal,
-      },
-      tipoTramiteCot01: this.tipoTramiteCot01,
-      formCot02Nro: this.formCot02Nro,
-      formCot03Nro: this.formCot03Nro,
-      formularioInspeccion: this.formularioInspeccion,
-      smnVigente: this.SMN_VIGENTE,
-      trabajadores,
-      trabajadoresBajoSmn: this.trabajadoresBajoSmnLista.map(t => this.mapTrabajadorPdf(t)),
-      totales: {
-        totalHaberBasico: Number(this.totalesGrilla.totalHaberBasico) || 0,
-        totalBonoAntiguedad: Number(this.totalesGrilla.totalBonoAntiguedad) || 0,
-        totalBonoProduccion: Number(this.totalesGrilla.totalBonoProduccion) || 0,
-        totalSubsidioFrontera: Number(this.totalesGrilla.totalSubsidioFrontera) || 0,
-        totalTrabajoExtraordinario: Number(this.totalesGrilla.totalTrabajoExtraordinario) || 0,
-        totalPagoDominical: Number(this.totalesGrilla.totalPagoDominical) || 0,
-        totalOtrosBonos: Number(this.totalesGrilla.totalOtrosBonos) || 0,
-        totalGanadoGlobal: Number(this.totalesGrilla.totalGanadoGlobal) || 0,
-        totalDiferenciaSmn: Number(this.totalesGrilla.totalDiferenciaSmn) || 0,
-        subtotalPlanillaDiferencia: Number(this.totalesGrilla.subtotalPlanillaDiferencia) || 0,
-        totalAfp1271: Number(this.totalesGrilla.totalAfp1271) || 0,
-        totalRcIva: Number(this.totalesGrilla.totalRcIva) || 0,
-        totalOtrosDescuentos: Number(this.totalesGrilla.totalOtrosDescuentos) || 0,
-        totalDescuentosGlobal: Number(this.totalesGrilla.totalDescuentosGlobal) || 0,
-        totalLiquidoPagable: Number(this.totalesGrilla.totalLiquidoPagable) || 0,
-        totalConsolidadoAporte: Number(this.totalesGrilla.totalConsolidadoAporte) || 0,
-      },
-      seccionC: this.seccionC,
-      mora: {
-        esPeriodoEnMora: this.esPeriodoEnMora,
-        regionalMora: this.regionalMora,
-        fechaObligacionFormal: this.fechaObligacionFormalMora,
-        fechaPago: this.fechaPagoMora,
-        fechaAnteriorPago: this.fechaAnteriorPagoMora,
-        diasRetraso: this.diasRetrasoMora,
-        tasaInteresAnual: this.tasaInteresAnualMora,
-        salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
-        cotizacionUltimaPlanilla: this.cotizacionUltimaPlanilla,
-        ufvFechaObligacion: this.ufvFechaObligacion,
-        ufvFechaAnteriorPago: this.ufvFechaAnteriorPago,
-        factorUfv: this.factorUfvMora,
-        aporteBase: this.aporteBaseMora,
-        aporteActualizado: this.aporteActualizadoMora,
-        actualizacionUfv: this.actualizacionMora,
-        intereses: this.interesMora,
-        multa10Interes: this.multa10InteresMora,
-        cotizacionUltimaActualizada: this.cotizacionUltimaActualizada,
-        multa1PorcientoPlazo: this.multa1PorcientoPlazoMora,
-        totalRecargos: this.totalRecargosMora,
-        gastosJudiciales: this.gastosJudicialesMora,
-        totalLiquidacion: this.totalLiquidacionMora,
-      },
-      importeTotalACancelar: this.importeTotalACancelar,
-      importeTotalEnLetras: this.importeTotalEnLetras,
-    };
-  }
-
   private construirDatosPdfDesdeHistorial(dec: any): DatosDocumentosPortalPdf {
+    if (dec.portalDatos?.grupo && dec.presentadaEn) {
+      return datosPdfPortal({ codigo: dec.codigoTramite, gestion: dec.periodoGestion, mes: dec.periodoMes,
+        presentadaEn: dec.presentadaEn, portal: dec.portalDatos });
+    }
     const emp = this.empresaActiva!;
     const gestionHist = Number(dec.periodoGestion ?? dec.pls_periodo_gestion ?? this.gestion);
     const mesHist = Number(dec.periodoMes ?? dec.pls_periodo_mes ?? this.mes);
@@ -1859,7 +2020,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       gestion: gestionHist,
       mes: mesHist,
       nombreMes: this.nombreMes(mesHist),
-      fechaDeclaracionTexto: dec.fechaPresentacion ? `LA PAZ, ${dec.fechaPresentacion}` : this.fechaDeclaracionTexto || this.fechaDeclaracion,
+      fechaDeclaracionTexto: dec.presentadaEn
+        ? new Intl.DateTimeFormat('es-BO', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/La_Paz' }).format(new Date(dec.presentadaEn))
+        : dec.fechaPresentacion ? `LA PAZ, ${dec.fechaPresentacion}` : this.fechaDeclaracionTexto || this.fechaDeclaracion,
       empresa: {
         razonSocial: emp.razonSocial,
         numeroPatronal: emp.numeroPatronal,
@@ -1926,6 +2089,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       },
       importeTotalACancelar: Number(totalLiquidacion.toFixed(2)),
       importeTotalEnLetras: cot01.importeTotalEnLetras || numeroALetras(totalLiquidacion),
+      grupo: dec.portalDatos?.grupo,
     };
   }
 

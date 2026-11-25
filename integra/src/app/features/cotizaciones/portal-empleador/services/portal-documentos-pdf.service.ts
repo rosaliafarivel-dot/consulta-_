@@ -1,5 +1,7 @@
 import { Injectable } from '@angular/core';
 import jsPDF from 'jspdf';
+import type { GrupoDeclaracionPortal, LiquidacionConfirmadaPortal } from '../../../../core/models/liquidacion-portal.model';
+import { numeroALetras } from '../../../../core/utils/numero-a-letras.util';
 
 export type TipoDocumentoPortalPdf = 'PLANILLA_SUELDOS' | 'LIQUIDACION_MORA' | 'COT_01';
 
@@ -129,7 +131,27 @@ export interface DatosDocumentosPortalPdf {
   };
   importeTotalACancelar: number;
   importeTotalEnLetras: string;
+  grupo?: GrupoDeclaracionPortal;
 }
+
+export function moraPdfPortal(liquidacion: LiquidacionConfirmadaPortal, regionalMora = ''): DatosDocumentosPortalPdf['mora'] {
+  const { resultado: res, parametrosInstitucionales: parametros } = liquidacion;
+  return {
+    esPeriodoEnMora: res.esPeriodoEnMora, regionalMora, fechaPago: liquidacion.fechaPago,
+    fechaObligacionFormal: liquidacion.fechaObligacionFormal, fechaAnteriorPago: liquidacion.fechaAnteriorPago,
+    diasRetraso: res.diasRetrasoMora, tasaInteresAnual: parametros.tasaInteresAnualMora,
+    salarioCotizableUltimaPlanilla: parametros.salarioCotizableUltimaPlanilla, cotizacionUltimaPlanilla: res.cotizacionUltimaPlanilla,
+    ufvFechaObligacion: liquidacion.ufvObligacion?.valor ?? null, ufvFechaAnteriorPago: liquidacion.ufvPago?.valor ?? null,
+    factorUfv: res.factorUfvMora, aporteBase: res.aporteBaseMora, aporteActualizado: res.aporteActualizadoMora,
+    actualizacionUfv: res.actualizacionMora, intereses: res.interesMora, multa10Interes: res.multa10InteresMora,
+    cotizacionUltimaActualizada: res.cotizacionUltimaActualizada, multa1PorcientoPlazo: res.multa1PorcientoPlazoMora,
+    totalRecargos: res.totalRecargosMora, gastosJudiciales: parametros.gastosJudicialesMora, totalLiquidacion: res.totalLiquidacionMora,
+  };
+}
+
+const clavePeriodoPdf = ({ gestion, mes }: { gestion: number; mes: number }) => `${gestion}-${String(mes).padStart(2, '0')}`;
+const mesesPdf = new Intl.DateTimeFormat('es-BO', { month: 'long', timeZone: 'UTC' });
+const sumarImportesPdf = (importes: number[]) => importes.reduce((total, valor) => total + Math.round(valor * 100), 0) / 100;
 
 interface ColumnaTablaPdf {
   titulo: string;
@@ -155,6 +177,22 @@ export class PortalDocumentosPdfService {
     return Boolean(datos.mora.esPeriodoEnMora || datos.mora.totalRecargos > 0 || datos.mora.diasRetraso > 0);
   }
 
+  documentoLiquidacion(datos: DatosDocumentosPortalPdf): DocumentoPortalPdfItem {
+    const periodos = (datos.grupo?.periodos ?? []).map(clavePeriodoPdf);
+    const conjunta = periodos.length > 1;
+    const meses = periodos.length > 24
+      ? `${periodos[0]}_${periodos[periodos.length - 1]}_${periodos.length}_periodos`
+      : periodos.join('_');
+    return {
+      numero: 2, tipo: 'LIQUIDACION_MORA',
+      etiqueta: conjunta ? 'Detalle de liquidación de devengados' : 'Descargar liquidación y planillas fuera de plazo',
+      descripcion: conjunta ? periodos.join(' · ')
+        : `Hoja Oficial D.S. 25714 (${datos.mora.diasRetraso} días de retraso · Recargos Bs ${this.formatearMonto(datos.mora.totalRecargos)})`,
+      nombreArchivo: conjunta ? `Liquidacion_Devengados_${meses}.pdf`
+        : `Liquidacion_Fuera_Plazo_${datos.codigoTramiteCut}_${clavePeriodoPdf(datos)}.pdf`,
+    };
+  }
+
   obtenerDocumentosDisponibles(datos: DatosDocumentosPortalPdf): DocumentoPortalPdfItem[] {
     const mesPad = String(datos.mes).padStart(2, '0');
     const sufijo = `${datos.codigoTramiteCut}_${datos.gestion}-${mesPad}`;
@@ -171,14 +209,8 @@ export class PortalDocumentosPdfService {
       },
     ];
 
-    if (this.tieneLiquidacionFueraDePlazo(datos)) {
-      items.push({
-        numero: items.length + 1,
-        tipo: 'LIQUIDACION_MORA',
-        etiqueta: 'Descargar liquidación y planillas fuera de plazo',
-        descripcion: `Hoja Oficial D.S. 25714 (${datos.mora.diasRetraso} días de retraso · Recargos Bs ${this.formatearMonto(datos.mora.totalRecargos)})`,
-        nombreArchivo: `Liquidacion_Fuera_Plazo_${sufijo}.pdf`,
-      });
+    if ((datos.grupo?.periodos.length ?? 0) > 1 || this.tieneLiquidacionFueraDePlazo(datos)) {
+      items.push(this.documentoLiquidacion(datos));
     }
 
     items.push({
@@ -203,6 +235,16 @@ export class PortalDocumentosPdfService {
       return this.construirLiquidacionMoraDoc(datos);
     }
     return this.construirCot01Doc(datos);
+  }
+
+  marcarPrevisualizacion(doc: jsPDF): void {
+    for (let pagina = 1; pagina <= doc.getNumberOfPages(); pagina++) {
+      doc.setPage(pagina);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(128, 39, 39);
+      doc.text('BORRADOR · PREVISUALIZACIÓN', doc.internal.pageSize.getWidth() / 2, doc.internal.pageSize.getHeight() - 12, { align: 'center' });
+    }
   }
 
   async descargarDocumento(tipo: TipoDocumentoPortalPdf, datos: DatosDocumentosPortalPdf): Promise<string> {
@@ -447,6 +489,12 @@ export class PortalDocumentosPdfService {
 
   async construirLiquidacionMoraDoc(datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const grupo = datos.grupo?.periodos ?? [];
+    const conjunta = grupo.length > 1;
+    const referencia = conjunta ? datos.grupo?.id || 'EN REVISIÓN' : datos.codigoTramiteCut;
+    const regionales = [...new Set(grupo.map(p => p.regional).filter(Boolean))];
+    const regional = (conjunta ? (regionales.length === 1 ? regionales[0] : 'VARIAS') : datos.mora.regionalMora)
+      ?.replace(/^REGIONAL\s+/i, '');
     const logo = await this.obtenerLogoCscra();
     const anchoPagina = doc.internal.pageSize.getWidth(); // 297 mm
     const margenX = 9.5;
@@ -472,7 +520,7 @@ export class PortalDocumentosPdfService {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(0);
-    doc.text(`REGIONAL: ${datos.mora.regionalMora || 'OFICINA NACIONAL'}`, inicioTextoX, y + 12);
+    doc.text(`REGIONAL: ${regional || 'OFICINA NACIONAL'}`, inicioTextoX, y + 12);
 
     // Etiqueta oficial derecha
     doc.setFont('helvetica', 'italic');
@@ -489,17 +537,19 @@ export class PortalDocumentosPdfService {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(0);
-    doc.text(`NTC: ${datos.codigoTramiteCut}`, cajaCutX + cajaCutW / 2, y + 9, { align: 'center' });
+    doc.text(conjunta ? referencia : `NTC: ${datos.codigoTramiteCut}`, cajaCutX + cajaCutW / 2, y + 9, { align: 'center' });
     doc.setFontSize(6.5);
     doc.setTextColor(0);
-    doc.text(datos.mora.esPeriodoEnMora ? `EN MORA (${datos.mora.diasRetraso} DÍAS)` : 'EN TÉRMINO LEGAL', cajaCutX + cajaCutW / 2, y + 12.8, { align: 'center' });
+    doc.text(conjunta ? 'DECLARACIÓN CONJUNTA' : datos.mora.esPeriodoEnMora ? `EN MORA (${datos.mora.diasRetraso} DÍAS)` : 'EN TÉRMINO LEGAL',
+      cajaCutX + cajaCutW / 2, y + 12.8, { align: 'center' });
 
     // 2. Títulos Centrales Oficiales (D.S. 25714 y Ley 2434)
     y = 27;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(0);
-    doc.text('LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO', anchoPagina / 2, y, { align: 'center' });
+    doc.text(conjunta ? 'DETALLE DE LIQUIDACIÓN DE DEVENGADOS' : 'LIQUIDACIÓN DE APORTES DEVENGADOS Y PRESENTACIÓN DE PLANILLAS FUERA DE PLAZO',
+      anchoPagina / 2, y, { align: 'center' });
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.2);
@@ -513,11 +563,16 @@ export class PortalDocumentosPdfService {
 
     // 3. Parámetros y Datos de Cabecera (Idéntico al Excel oficial)
     y = 37;
+    if (conjunta) {
+      const periodos = doc.splitTextToSize(`Períodos declarados: ${grupo.map(clavePeriodoPdf).join(', ')}`, anchoPagina - 2 * margenX) as string[];
+      doc.text(periodos, margenX, y);
+      y += periodos.length * 3 + 2;
+    }
     const altoMeta = 5.2;
     doc.setDrawColor(0);
     doc.setLineWidth(0.2);
 
-    const tasaNominal = (datos.mora.tasaInteresAnual || 0.0999);
+    const tasaNominal = conjunta ? grupo[0].liquidacion.parametrosInstitucionales.tasaInteresAnualMora : (datos.mora.tasaInteresAnual || 0.0999);
     const salarioCotizUltima = datos.mora.salarioCotizableUltimaPlanilla ?? datos.totales.totalGanadoGlobal ?? 3300;
     const cotizUltimaBase = datos.mora.cotizacionUltimaPlanilla ?? Number((salarioCotizUltima * 0.1).toFixed(2));
     const baseCotizableTotal = datos.seccionC?.totalCotizaciones?.totalPlanilla || (datos.totales.totalGanadoGlobal + datos.totales.totalDiferenciaSmn);
@@ -525,7 +580,7 @@ export class PortalDocumentosPdfService {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(6.2);
     const lineasEmpresa = doc.splitTextToSize(`${datos.empresa.razonSocial} (NIT: ${datos.empresa.nit} · N° Patr: ${datos.empresa.numeroPatronal})`, 110);
-    const lineasRegional = doc.splitTextToSize(datos.mora.regionalMora || 'LA PAZ', 37);
+    const lineasRegional = doc.splitTextToSize(regional || 'LA PAZ', 37);
     const altoPrimeraMeta = Math.max(altoMeta, Math.max(lineasEmpresa.length, lineasRegional.length) * 2.6 + 2.6);
     // La altura se adapta para conservar razones sociales extensas sin invadir la regional.
     this.dibujarCasilla(doc, margenX, y, 95, altoPrimeraMeta);
@@ -549,39 +604,41 @@ export class PortalDocumentosPdfService {
 
     // Fila 2 de metadatos (5 columnas)
     y += altoPrimeraMeta;
-    this.dibujarCasilla(doc, margenX, y, 52, altoMeta);
-    this.dibujarCasilla(doc, margenX + 52, y, 57, altoMeta);
-    this.dibujarCasilla(doc, margenX + 109, y, 54, altoMeta);
-    this.dibujarCasilla(doc, margenX + 163, y, 62, altoMeta);
-    this.dibujarCasilla(doc, margenX + 225, y, 53, altoMeta);
+    if (!conjunta) {
+      this.dibujarCasilla(doc, margenX, y, 52, altoMeta);
+      this.dibujarCasilla(doc, margenX + 52, y, 57, altoMeta);
+      this.dibujarCasilla(doc, margenX + 109, y, 54, altoMeta);
+      this.dibujarCasilla(doc, margenX + 163, y, 62, altoMeta);
+      this.dibujarCasilla(doc, margenX + 225, y, 53, altoMeta);
 
-    doc.setTextColor(0);
-    doc.text('FECHA DE PAGO:', margenX + 2, y + 3.6);
-    doc.setTextColor(0);
-    doc.text(this.formatearFechaCorta(datos.mora.fechaPago), margenX + 24, y + 3.6);
+      doc.setTextColor(0);
+      doc.text('FECHA DE PAGO:', margenX + 2, y + 3.6);
+      doc.setTextColor(0);
+      doc.text(this.formatearFechaCorta(datos.mora.fechaPago), margenX + 24, y + 3.6);
 
-    doc.setTextColor(0);
-    doc.text('FECHA ANT. AL PAGO:', margenX + 54, y + 3.6);
-    doc.setTextColor(0);
-    doc.text(this.formatearFechaCorta(datos.mora.fechaAnteriorPago), margenX + 82, y + 3.6);
+      doc.setTextColor(0);
+      doc.text('FECHA ANT. AL PAGO:', margenX + 54, y + 3.6);
+      doc.setTextColor(0);
+      doc.text(this.formatearFechaCorta(datos.mora.fechaAnteriorPago), margenX + 82, y + 3.6);
 
-    doc.setTextColor(0);
-    doc.text('UFV ANT. AL PAGO:', margenX + 111, y + 3.6);
-    doc.setTextColor(0);
-    doc.text(this.formatearNumero(datos.mora.ufvFechaAnteriorPago, 5), margenX + 137, y + 3.6);
+      doc.setTextColor(0);
+      doc.text('UFV ANT. AL PAGO:', margenX + 111, y + 3.6);
+      doc.setTextColor(0);
+      doc.text(this.formatearNumero(datos.mora.ufvFechaAnteriorPago, 5), margenX + 137, y + 3.6);
 
-    doc.setTextColor(0);
-    doc.text('SALARIO COTIZ. ÚLTIMA:', margenX + 165, y + 3.6);
-    doc.setTextColor(0);
-    doc.text(`Bs ${this.formatearMonto(salarioCotizUltima)}`, margenX + 196, y + 3.6);
+      doc.setTextColor(0);
+      doc.text('SALARIO COTIZ. ÚLTIMA:', margenX + 165, y + 3.6);
+      doc.setTextColor(0);
+      doc.text(`Bs ${this.formatearMonto(salarioCotizUltima)}`, margenX + 196, y + 3.6);
 
-    doc.setTextColor(0);
-    doc.text('COTIZ. ÚLTIMA (10%):', margenX + 227, y + 3.6);
-    doc.setTextColor(0);
-    doc.text(`Bs ${this.formatearMonto(cotizUltimaBase)}`, margenX + 256, y + 3.6);
+      doc.setTextColor(0);
+      doc.text('COTIZ. ÚLTIMA (10%):', margenX + 227, y + 3.6);
+      doc.setTextColor(0);
+      doc.text(`Bs ${this.formatearMonto(cotizUltimaBase)}`, margenX + 256, y + 3.6);
+    }
 
     // 4. Grilla de 16 Columnas con Super-Encabezados
-    y += altoMeta + 2;
+    y += (conjunta ? 0 : altoMeta) + 2;
     const anchosCols = [
       12, // 0: GESTIÓN
       7,  // 1: MES
@@ -650,85 +707,89 @@ export class PortalDocumentosPdfService {
       { texto: 'TOTAL A PAGAR', alig: 'right' },
     ];
 
-    // Subheaders Paso 1: Casillas blancas con bordes negros
-    let cx = xTab;
-    doc.setDrawColor(0);
-    for (let i = 0; i < anchosCols.length; i++) {
-      const w = anchosCols[i];
-      this.dibujarCasilla(doc, cx, y, w, 6.8);
-      cx += w;
-    }
-
-    // Subheaders Paso 2: Textos sobre celdas
-    cx = xTab;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(5.4);
-    doc.setTextColor(0);
-    for (let i = 0; i < anchosCols.length; i++) {
-      const w = anchosCols[i];
-      const tx = titulosSub[i].alig === 'right' ? cx + w - 1 : titulosSub[i].alig === 'center' ? cx + w / 2 : cx + 1;
-      const partes = doc.splitTextToSize(titulosSub[i].texto, w - 1.5);
-      doc.text(partes, tx, y + (partes.length > 1 ? 2.8 : 4.5), { align: titulosSub[i].alig || 'left' });
-      cx += w;
-    }
-
-    // Filas de Datos (alto 5.8 mm) - Celdas con fondo BLANCO puro
-    y += 6.8;
-    const celdasFila = [
-      String(datos.gestion),
-      String(datos.mes),
-      datos.nombreMes.toUpperCase(),
-      this.formatearFechaCorta(datos.mora.fechaObligacionFormal),
-      String(datos.mora.diasRetraso),
-      this.formatearNumero(datos.mora.ufvFechaObligacion, 5),
-      this.formatearMonto(baseCotizableTotal),
-      this.formatearMonto(datos.mora.aporteBase),
-      this.formatearMonto(datos.mora.aporteActualizado),
-      this.formatearMonto(datos.mora.actualizacionUfv),
-      this.formatearMonto(datos.mora.intereses),
-      this.formatearMonto(datos.mora.multa10Interes),
-      this.formatearMonto(cotizUltimaBase),
-      this.formatearMonto(datos.mora.cotizacionUltimaActualizada),
-      this.formatearMonto(datos.mora.multa1PorcientoPlazo),
-      this.formatearMonto(datos.mora.totalLiquidacion)
-    ];
-
-    // Datos Paso 1: Dibujar rectángulos con fondo BLANCO PURO (#FFFFFF) para todas las 16 columnas
-    cx = xTab;
-    doc.setDrawColor(0);
-    for (let i = 0; i < anchosCols.length; i++) {
-      const w = anchosCols[i];
-      this.dibujarCasilla(doc, cx, y, w, 5.8);
-      cx += w;
-    }
-
-    // Datos Paso 2: Textos negros sobre fondo blanco
-    cx = xTab;
-    doc.setFontSize(6.2);
-    for (let i = 0; i < anchosCols.length; i++) {
-      const w = anchosCols[i];
-      const alig = titulosSub[i].alig;
-      const tx = alig === 'right' ? cx + w - 1.2 : alig === 'center' ? cx + w / 2 : cx + 1.2;
-      if (i === 0 || i === 1 || i === 6) {
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0);
-      } else {
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(0);
+    const dibujarColumnas = () => {
+      let cx = xTab;
+      doc.setDrawColor(0);
+      for (let i = 0; i < anchosCols.length; i++) {
+        const w = anchosCols[i];
+        this.dibujarCasilla(doc, cx, y, w, 6.8);
+        cx += w;
       }
-      doc.text(celdasFila[i], tx, y + 4.1, { align: alig || 'left' });
-      cx += w;
-    }
+
+      // Subheaders Paso 2: Textos sobre celdas
+      cx = xTab;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(5.4);
+      doc.setTextColor(0);
+      for (let i = 0; i < anchosCols.length; i++) {
+        const w = anchosCols[i];
+        const tx = titulosSub[i].alig === 'right' ? cx + w - 1 : titulosSub[i].alig === 'center' ? cx + w / 2 : cx + 1;
+        const texto = titulosSub[i].texto;
+        doc.setFontSize(5.4);
+        if (!texto.includes(' ')) doc.setFontSize(Math.min(5.4, 5.4 * (w - 1.8) / doc.getTextWidth(texto)));
+        const partes = doc.splitTextToSize(texto, w - 1.5);
+        doc.text(partes, tx, y + (partes.length > 1 ? 2.8 : 4.5), { align: titulosSub[i].alig || 'left' });
+        cx += w;
+      }
+
+      y += 6.8;
+    };
+    dibujarColumnas();
+
+    const paginaContinuacion = () => {
+      doc.addPage();
+      doc.setTextColor(0);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('DETALLE DE LIQUIDACIÓN DE DEVENGADOS', xTab, 12);
+      doc.setFontSize(7);
+      doc.text(`${datos.empresa.razonSocial} · ${referencia}`, xTab, 17, { maxWidth: 278 });
+      y = 25;
+      dibujarColumnas();
+    };
+    const filas = conjunta ? grupo.map(p => ({
+      gestion: p.gestion, mes: p.mes, nombreMes: mesesPdf.format(new Date(Date.UTC(p.gestion, p.mes - 1, 1))),
+      salario: p.salarioCotizable, cotizacionUltima: p.liquidacion.resultado.cotizacionUltimaPlanilla,
+      mora: moraPdfPortal(p.liquidacion, p.regional),
+    })) : [{ ...datos, salario: baseCotizableTotal, cotizacionUltima: cotizUltimaBase }];
+    const importes = filas.map(({ salario, mora, cotizacionUltima }) => [
+      salario, mora.aporteBase, mora.aporteActualizado, mora.actualizacionUfv, mora.intereses, mora.multa10Interes,
+      cotizacionUltima, mora.cotizacionUltimaActualizada, mora.multa1PorcientoPlazo, mora.totalLiquidacion,
+    ]);
+
+    filas.forEach(({ gestion, mes, nombreMes, mora }, fila) => {
+      if (y > 180 || (fila === filas.length - 1 && y > 105)) paginaContinuacion();
+      const celdas = [String(gestion), String(mes), nombreMes.toUpperCase(),
+        this.formatearFechaCorta(mora.fechaObligacionFormal), String(mora.diasRetraso),
+        this.formatearNumero(mora.ufvFechaObligacion, 5), ...importes[fila].map(monto => this.formatearMonto(monto))];
+      let x = xTab;
+      doc.setFontSize(6.2);
+      for (const [i, ancho] of anchosCols.entries()) {
+        this.dibujarCasilla(doc, x, y, ancho, 5.8);
+        const alig = titulosSub[i].alig;
+        const posicion = alig === 'right' ? x + ancho - 1.2 : alig === 'center' ? x + ancho / 2 : x + 1.2;
+        doc.setFont('helvetica', i === 0 || i === 1 || i === 6 ? 'bold' : 'normal');
+        doc.setTextColor(0);
+        doc.text(celdas[i], posicion, y + 4.1, { align: alig || 'left' });
+        x += ancho;
+      }
+      y += 5.8;
+      if (conjunta) {
+        this.dibujarCasilla(doc, xTab, y, 278, 4.5);
+        doc.text(`Pago: ${this.formatearFechaCorta(mora.fechaPago)} · UFV al ${this.formatearFechaCorta(mora.fechaAnteriorPago)}: ${this.formatearNumero(mora.ufvFechaAnteriorPago, 5)} · Salario última planilla: Bs ${this.formatearMonto(mora.salarioCotizableUltimaPlanilla ?? 0)} · ${mora.regionalMora}`,
+          xTab + 2, y + 3.2);
+        y += 4.5;
+      }
+    });
 
     // Fila TOTALES (alto 6.2 mm)
-    y += 5.8;
     const wTotalesLabel = anchosCols.slice(0, 6).reduce((a, b) => a + b, 0); // 87 mm
 
     // Totales Paso 1: Fondos
     doc.setDrawColor(0);
     this.dibujarCasilla(doc, xTab, y, wTotalesLabel, 6.2);
 
-    cx = xTab + wTotalesLabel;
+    let cx = xTab + wTotalesLabel;
     for (let i = 6; i < anchosCols.length; i++) {
       const w = anchosCols[i];
       // Mantener blanco también el total final
@@ -748,7 +809,8 @@ export class PortalDocumentosPdfService {
       const w = anchosCols[i];
       doc.setTextColor(0);
       const tx = cx + w - 1.2;
-      doc.text(celdasFila[i], tx, y + 4.3, { align: 'right' });
+      const total = sumarImportesPdf(importes.map(fila => fila[i - 6]));
+      doc.text(this.formatearMonto(total), tx, y + 4.3, { align: 'right' });
       cx += w;
     }
 
@@ -759,7 +821,9 @@ export class PortalDocumentosPdfService {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
     doc.setTextColor(0);
-    doc.text(`Son: ${datos.importeTotalEnLetras}`, xTab + 3, y + 4.4);
+    const acumular = (campo: keyof DatosDocumentosPortalPdf['mora']) => sumarImportesPdf(filas.map(fila => Number(fila.mora[campo]) || 0));
+    const totalLiquidacion = acumular('totalLiquidacion');
+    doc.text(`Son: ${conjunta ? numeroALetras(totalLiquidacion) : datos.importeTotalEnLetras}`, xTab + 3, y + 4.4);
 
     // 6. Sección Inferior: Resumen General (Sin bloque de firmas)
     y += 9.5;
@@ -773,18 +837,18 @@ export class PortalDocumentosPdfService {
     doc.setTextColor(0);
     doc.text('RESUMEN GENERAL', xTab + 3, y + 3.8);
 
-    const gastosJudiciales = Number(datos.mora.gastosJudiciales) || 0;
-    const totalACancelarMora = Number(((Number(datos.mora.totalLiquidacion) || 0) + gastosJudiciales).toFixed(2));
+    const gastosJudiciales = acumular('gastosJudiciales');
+    const totalACancelarMora = sumarImportesPdf([totalLiquidacion, gastosJudiciales]);
 
     const filasResumen = [
-      { c1: '* APORTE 10%', c2: this.formatearMonto(datos.mora.aporteBase), bold: false },
-      { c1: 'TOTAL COTIZACIONES', c2: this.formatearMonto(datos.mora.aporteBase), bold: true },
-      { c1: '* ACTUALIZACIÓN', c2: this.formatearMonto(datos.mora.actualizacionUfv), bold: false },
-      { c1: '* INTERESES', c2: this.formatearMonto(datos.mora.intereses), bold: false },
-      { c1: '* MULTA DEL 10% SOBRE INTERESES', c2: this.formatearMonto(datos.mora.multa10Interes), bold: false },
-      { c1: '* MULTA POR LA PRESENTACIÓN DE PLLA. FUERA DE PLAZO (1% S/ ÚLTIMA PLLA. PRESENTADA)', c2: this.formatearMonto(datos.mora.multa1PorcientoPlazo), bold: false },
-      { c1: 'TOTAL MULTAS', c2: this.formatearMonto(datos.mora.totalRecargos), bold: true },
-      { c1: 'TOTAL LIQUIDACIÓN', c2: this.formatearMonto(datos.mora.totalLiquidacion), bold: true },
+      { c1: '* APORTE 10%', c2: this.formatearMonto(acumular('aporteBase')), bold: false },
+      { c1: 'TOTAL COTIZACIONES', c2: this.formatearMonto(acumular('aporteBase')), bold: true },
+      { c1: '* ACTUALIZACIÓN', c2: this.formatearMonto(acumular('actualizacionUfv')), bold: false },
+      { c1: '* INTERESES', c2: this.formatearMonto(acumular('intereses')), bold: false },
+      { c1: '* MULTA DEL 10% SOBRE INTERESES', c2: this.formatearMonto(acumular('multa10Interes')), bold: false },
+      { c1: '* MULTA POR LA PRESENTACIÓN DE PLLA. FUERA DE PLAZO (1% S/ ÚLTIMA PLLA. PRESENTADA)', c2: this.formatearMonto(acumular('multa1PorcientoPlazo')), bold: false },
+      { c1: 'TOTAL MULTAS', c2: this.formatearMonto(acumular('totalRecargos')), bold: true },
+      { c1: 'TOTAL LIQUIDACIÓN', c2: this.formatearMonto(totalLiquidacion), bold: true },
       { c1: '3% GASTOS JUDICIALES', c2: this.formatearMonto(gastosJudiciales), bold: false },
       { c1: 'TOTAL A CANCELAR', c2: this.formatearMonto(totalACancelarMora), bold: true }
     ];
@@ -807,7 +871,7 @@ export class PortalDocumentosPdfService {
     const xDer = xTab + wRes + 8;
     const wDer = 278 - wRes - 8;
 
-    const fechaTexto = `${datos.mora.regionalMora || 'La Paz'}, ${this.formatearFechaTexto(datos.mora.fechaPago)}`;
+    const fechaTexto = conjunta ? datos.fechaDeclaracionTexto : `${datos.mora.regionalMora || 'La Paz'}, ${this.formatearFechaTexto(datos.mora.fechaPago)}`;
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(7.2);
     doc.setTextColor(0);
@@ -819,16 +883,15 @@ export class PortalDocumentosPdfService {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(5.8);
     doc.setTextColor(0);
-    doc.text(
+    const nota = doc.splitTextToSize(
       'NOTA: DOCUMENTO DE CONSULTA. LOS IMPORTES SE CALCULAN EN EL SISTEMA; NO MODIFIQUE ESTE FORMULARIO IMPRESO.',
-      xDer + 2,
-      yBloqueInf + 39
+      wDer - 4
     );
+    doc.text(nota, xDer + 2, yBloqueInf + (nota.length > 1 ? 37 : 39));
 
-    this.aplicarPiesDePagina(doc, datos.codigoTramiteCut);
+    this.aplicarPiesDePagina(doc, referencia, conjunta ? 'Operación' : 'NTC');
 
-    const mesPad = String(datos.mes).padStart(2, '0');
-    return { doc, nombreArchivo: `Liquidacion_Fuera_Plazo_${datos.codigoTramiteCut}_${datos.gestion}-${mesPad}.pdf` };
+    return { doc, nombreArchivo: this.documentoLiquidacion(datos).nombreArchivo };
   }
 
   async construirCot01Doc(datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
@@ -1329,7 +1392,7 @@ export class PortalDocumentosPdfService {
     doc.text('Sello y Fecha de Recepción CSCyRA', 227.5, posY + 17.5, { align: 'center' });
   }
 
-  private aplicarPiesDePagina(doc: jsPDF, codigoCut: string): void {
+  private aplicarPiesDePagina(doc: jsPDF, referencia: string, etiqueta = 'NTC'): void {
     const totalPaginas = doc.getNumberOfPages();
     for (let p = 1; p <= totalPaginas; p++) {
       doc.setPage(p);
@@ -1339,7 +1402,7 @@ export class PortalDocumentosPdfService {
       doc.setFontSize(6.8);
       doc.setTextColor(0);
       doc.text(
-        `Portal del Empleador CSCyRA · Presentar en Edificio Gaby, Av. 6 de Agosto · NTC: ${codigoCut}`,
+        `Portal del Empleador CSCyRA · Presentar en Edificio Gaby, Av. 6 de Agosto · ${etiqueta}: ${referencia}`,
         14,
         alto - 7
       );

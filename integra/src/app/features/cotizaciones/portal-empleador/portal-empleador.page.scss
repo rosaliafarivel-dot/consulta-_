@@ -1,9 +1,11 @@
 @use '../material-cotizaciones' as material;
+@use '../../../../theme/material-acceso' as acceso;
 
 // Scoped to PortalEmpleadorPage. Institutional screen design; print is kept separate.
 :host {
   display: block;
-  --csc-primary: var(--ref-blue-800);
+  --csc-primary: var(--gestion-enlace);
+  --csc-accent: var(--gestion-enlace);
   --csc-navy: var(--ref-neutral-800);
   --csc-surface: var(--ref-white);
   --csc-bg: var(--ref-neutral-050);
@@ -14,270 +16,8 @@
   --csc-warning: var(--ref-amber-700);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   color: var(--csc-text);
-  color-scheme: light;
 }
 
-:host-context(.ion-palette-dark) {
-  --csc-primary: #5B9BFF;
-  --csc-primary-light: #7DB0FF;
-  --csc-accent: #2DD4BF;
-  --csc-navy: #EAF0F8;
-  --csc-surface: #182231;
-  --csc-bg: #0E141F;
-  --csc-border: #2A3647;
-  --csc-text: #EAF0F8;
-  --csc-muted: #AEBBCD;
-  --csc-success: #34B892;
-  --csc-warning: #E0A11B;
-  color-scheme: dark;
-
-  // Base
-  input, select {
-    color: var(--csc-text);
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    &:focus {
-      border-color: var(--csc-primary);
-      box-shadow: 0 0 0 2px rgba(91, 155, 255, 0.25);
-    }
-    &:disabled {
-      background: var(--csc-bg);
-      color: var(--csc-muted);
-    }
-  }
-
-  .eyebrow {
-    color: var(--csc-muted);
-  }
-
-  .icon-button {
-    color: var(--csc-muted);
-    &:hover {
-      background: rgba(91, 155, 255, 0.12);
-      color: var(--csc-primary);
-    }
-  }
-
-  // Header & Navigation
-  .portal-header {
-    background: var(--csc-surface);
-    border-bottom-color: var(--csc-border);
-  }
-  .header-brand strong {
-    color: var(--csc-primary);
-  }
-  .header-section {
-    border-left-color: var(--csc-border);
-    color: var(--csc-muted);
-  }
-  .account-avatar {
-    background: rgba(91, 155, 255, 0.15);
-    color: var(--csc-primary);
-  }
-  .portal-sidebar {
-    background: var(--csc-surface);
-    border-right-color: var(--csc-border);
-  }
-  .sidebar-company {
-    background: #111a26;
-    border-color: var(--csc-border);
-  }
-  .sector-label {
-    background: rgba(45, 212, 191, 0.15);
-    color: var(--csc-accent);
-  }
-  .sidebar-footer {
-    border-top-color: var(--csc-border);
-    color: var(--csc-muted);
-    ion-icon {
-      color: var(--csc-accent);
-    }
-  }
-  .nav-item {
-    color: var(--csc-muted);
-    &:hover {
-      background: rgba(91, 155, 255, 0.08);
-      color: var(--csc-text);
-    }
-    &.active {
-      background: rgba(91, 155, 255, 0.15);
-      color: var(--csc-primary);
-      border-color: rgba(91, 155, 255, 0.3);
-      box-shadow: inset 3px 0 var(--csc-primary);
-      small {
-        color: var(--csc-primary-light);
-      }
-    }
-  }
-
-  // Stepper & Cards
-  .stepper-bar {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-  }
-  .step-item {
-    &:hover {
-      background: rgba(91, 155, 255, 0.08);
-    }
-    &.active {
-      background: rgba(91, 155, 255, 0.15);
-      border-color: rgba(91, 155, 255, 0.3);
-      .step-circle {
-        background: var(--csc-primary);
-        color: #0E141F;
-      }
-      .step-title {
-        color: var(--csc-primary);
-      }
-    }
-    &.completed .step-circle {
-      background: rgba(52, 184, 146, 0.18);
-      color: var(--csc-success);
-    }
-  }
-  .step-circle {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--csc-muted);
-  }
-  .step-title {
-    color: var(--csc-text);
-  }
-  .step-card {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-  }
-  .card-title-group h2,
-  .page-title-row h1 {
-    color: var(--csc-text);
-  }
-  .period-context, .periodo-badge {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    color: var(--csc-text);
-  }
-  .portal-disclosure {
-    background: #111a26;
-    border-color: var(--csc-border);
-    summary {
-      color: var(--csc-text);
-    }
-  }
-
-  // Login Screen
-  .login-wrapper {
-    background: radial-gradient(ellipse at 0 100%, rgba(91, 155, 255, 0.08), transparent 60%), #0E141F;
-  }
-  .login-card {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
-  }
-  .login-brand-capsule {
-    background: rgba(255, 255, 255, 0.96);
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow:
-      0 12px 32px -4px rgba(0, 0, 0, 0.55),
-      0 0 0 1px rgba(255, 255, 255, 0.15),
-      0 0 24px -2px rgba(91, 155, 255, 0.2);
-
-    &:hover {
-      box-shadow:
-        0 16px 40px -4px rgba(0, 0, 0, 0.65),
-        0 0 0 1px rgba(255, 255, 255, 0.25),
-        0 0 32px -2px rgba(91, 155, 255, 0.3);
-    }
-  }
-  .login-intro h2 {
-    color: var(--csc-text);
-  }
-  .login-intro p {
-    color: var(--csc-muted);
-  }
-  .login-intro li {
-    color: var(--csc-text);
-    span {
-      border-color: var(--csc-border);
-      color: var(--csc-accent);
-      background: rgba(45, 212, 191, 0.1);
-    }
-  }
-  .login-intro-footer {
-    color: var(--csc-muted);
-  }
-  .institucion-badge {
-    color: var(--csc-muted);
-  }
-  .logo-box {
-    background: rgba(91, 155, 255, 0.15);
-    color: var(--csc-primary);
-    &.warning {
-      background: rgba(224, 161, 27, 0.15);
-      color: var(--csc-warning);
-    }
-  }
-  .portal-title {
-    color: var(--csc-text);
-  }
-  .portal-subtitle {
-    color: var(--csc-muted);
-  }
-  .btn-back-login {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    color: var(--csc-text);
-    &:hover {
-      background: rgba(91, 155, 255, 0.15);
-      color: var(--csc-primary);
-    }
-  }
-  .chip-demo {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    color: var(--csc-text);
-    &:hover {
-      background: rgba(91, 155, 255, 0.12);
-      border-color: var(--csc-primary);
-    }
-    span {
-      color: var(--csc-muted);
-    }
-    code {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--csc-primary);
-    }
-  }
-  .empresa-info-badge {
-    background: rgba(91, 155, 255, 0.1);
-    border-color: rgba(91, 155, 255, 0.25);
-    color: var(--csc-text);
-  }
-
-  // Home Hub
-  .portal-home-option {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
-    &:hover {
-      border-color: var(--csc-primary);
-      box-shadow: 0 18px 40px rgba(91, 155, 255, 0.2);
-    }
-  }
-  .portal-home-title {
-    color: var(--csc-text);
-  }
-  .portal-home-circle.primary {
-    background: rgba(91, 155, 255, 0.15);
-    color: var(--csc-primary);
-  }
-  .portal-home-circle.teal {
-    background: rgba(45, 212, 191, 0.15);
-    color: var(--csc-accent);
-  }
-  .portal-home-intro h1 {
-    color: var(--csc-text);
-  }
-}
 .text-center {
   text-align: center;
 }
@@ -321,11 +61,11 @@
     transition: background .15s ease, border-color .15s ease;
   }
   button:disabled {
-    opacity: .55;
+    opacity: 1;
     cursor: not-allowed;
   }
   :where(button, input, select, summary, [tabindex]):focus-visible {
-    outline: 3px solid var(--ref-blue-800);
+    outline: 2px solid var(--gestion-enfoque);
     outline-offset: 3px;
   }
   ion-icon {
@@ -343,9 +83,9 @@
   input:focus, select:focus {
     border-color: var(--csc-primary);
   }
-  input:disabled {
-    background: var(--ref-neutral-050);
-    color: var(--ref-neutral-600);
+  input:disabled, select:disabled {
+    background: var(--surface-sunken);
+    color: var(--gestion-deshabilitado);
   }
   .eyebrow {
     display: block;
@@ -514,7 +254,7 @@
     background: var(--ref-neutral-050);
   }
   .nav-item.active {
-    background: var(--ref-neutral-050);
+    background: var(--gestion-seleccion);
     color: var(--csc-primary);
     border-color: var(--ref-blue-200);
     box-shadow: inset 3px 0 var(--csc-primary);
@@ -657,7 +397,7 @@
   }
   .stepper-bar {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     padding: 8px;
     border: 1px solid var(--csc-border);
@@ -677,7 +417,7 @@
     min-width: 0;
   }
   .step-item:hover {
-    background: var(--ref-neutral-050);
+    background: var(--gestion-hover);
   }
   .step-circle {
     width: 30px;
@@ -704,13 +444,15 @@
     color: var(--csc-muted);
     line-height: 1.4;
   }
+  .step-desc ion-icon { margin-inline-end: 4px; vertical-align: -.12em; }
+  .step-item.completed .step-desc ion-icon { color: var(--status-success); }
   .step-item.active {
-    background: var(--ref-neutral-050);
+    background: var(--gestion-seleccion);
     border-color: var(--ref-blue-200);
   }
   .step-item.active .step-circle {
-    background: var(--csc-primary);
-    color: var(--ref-white);
+    background: var(--gestion-accion);
+    color: var(--gestion-en-accion);
   }
   .step-item.active .step-title {
     color: var(--csc-primary);
@@ -800,7 +542,8 @@
     align-items: center;
     gap: 8px;
     padding: 8px 16px;
-    border-radius: 999px;
+    min-height: 44px;
+    border-radius: var(--radius-pill);
     border: 1px solid var(--csc-border);
     background: var(--csc-surface);
     color: var(--csc-text);
@@ -851,42 +594,33 @@
   }
   .login-intro {
     max-width: 420px;
-    align-self: stretch;
+    align-self: center;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
     padding: 24px 0;
-    gap: 48px;
+    gap: 24px;
   }
   .login-brand {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     width: 100%;
     margin-bottom: 8px;
   }
   .login-brand-capsule {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 14px 26px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(226, 232, 240, 0.85);
-    box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
-    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.1);
-    }
+    display: grid;
+    place-items: center;
+    padding: 12px 24px;
+    border-radius: var(--radius-xl);
+    background: #fff;
+    border: 1px solid var(--csc-border);
+    box-shadow: var(--gestion-sombra);
   }
   .login-brand-logo {
     display: block;
     width: auto;
-    height: 160px;
+    height: clamp(76px, 8vw, 108px);
     max-width: 100%;
     object-fit: contain;
     margin: 0 auto;
@@ -1015,7 +749,9 @@
   .form-control {
     width: 100%;
     min-height: 46px;
-    font-size: 13px;
+    font-size: 14px;
+    border-color: var(--gestion-borde-control);
+    border-radius: 12px;
   }
   .input-with-icon {
     position: relative;
@@ -1030,7 +766,7 @@
     padding-left: 40px;
   }
   .help-text {
-    font-size: 10px;
+    font-size: 12px;
     color: var(--ref-neutral-600);
     line-height: 1.5;
   }
@@ -1038,12 +774,35 @@
     width: 100%;
     min-height: 46px;
   }
+  .login-patronal .btn-primary-hero {
+    background: var(--gestion-accion);
+    color: var(--gestion-en-accion);
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%);
+  }
+  .login-patronal .btn-primary-hero:not(:disabled):hover {
+    background: color-mix(in srgb, var(--gestion-accion) 92%, var(--gestion-en-accion));
+  }
+  .login-demo { text-align: center; }
+  .login-demo-toggle {
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--gestion-enlace);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .demo-selector-box {
     margin: 0;
   }
   .demo-label {
     display: block;
-    font-size: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--ref-neutral-600);
   }
   .demo-chips {
@@ -1117,11 +876,6 @@
     box-shadow: 0 12px 32px rgba(23, 50, 77, .06);
     transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
   }
-  .portal-home-option:hover {
-    transform: translateY(-4px);
-    border-color: var(--csc-primary);
-    box-shadow: 0 18px 40px rgba(20, 92, 184, .14);
-  }
   .portal-home-circle {
     width: 96px;
     height: 96px;
@@ -1145,10 +899,156 @@
   }
 }
 
+.periodos-progreso,
+.revision-periodo {
+  border: 1px solid var(--ref-neutral-200);
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+  @include material.panel(16px);
+}
+
+.periodos-progreso {
+  margin-bottom: 16px;
+}
+
+.periodos-progreso.edicion-activa {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.edicion-activa .periodos-progreso-lista {
+  max-height: 4.5rem;
+  overflow-y: auto;
+}
+
+.periodos-progreso-cabecera,
+.revision-periodo-cabecera,
+.revision-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.periodos-progreso-cabecera > span,
+.revision-periodo-cabecera p {
+  color: var(--ref-neutral-600);
+  font-size: 13px;
+  margin: 0;
+}
+
+.periodos-progreso-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.periodos-progreso-lista li {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--ref-neutral-100);
+  color: var(--ref-neutral-700);
+  font-size: 12px;
+}
+
+.periodos-progreso-lista [data-estado='En proceso'] {
+  background: var(--ref-blue-050);
+  color: var(--ref-blue-800);
+}
+
+.periodos-progreso-lista [data-estado='Completado'],
+.periodos-progreso-lista [data-estado='Presentado'] {
+  background: var(--ref-green-050);
+  color: var(--ref-green-700);
+}
+
+.revision-periodo,
+.revision-total {
+  margin-block: 14px;
+}
+
+.revision-periodo h3 {
+  font-size: 16px;
+  margin: 0 0 5px;
+}
+
+.revision-total {
+  background: var(--ref-neutral-050);
+  border: 1px solid var(--ref-neutral-200);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.revision-total strong {
+  color: var(--ref-blue-800);
+  font-size: 20px;
+}
+
+.revision-conformidad {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 10px;
+  text-align: start;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.revision-conformidad input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--ref-blue-700);
+}
+
+.mensaje-revision {
+  border-radius: 12px;
+  background: var(--ref-red-050);
+  color: var(--ref-red-700);
+  padding: 12px 16px;
+}
+
+.step-item:disabled:not(.active):not(.completed) {
+  border-style: dashed;
+  border-color: var(--border-subtle);
+}
+
 @media screen {
   .portal-main-content { @include material.lienzo(); }
-  .login-wrapper { @include material.lienzo(background); }
-  .portal-header, .portal-sidebar { @include material.vidrio(0); }
-  .stepper-bar, .step-card { @include material.vidrio(); }
-  .login-card, .portal-home-option { @include material.vidrio(var(--radius-lg)); }
+  .portal-header, .portal-sidebar { @include material.panel(0); }
+  .stepper-bar { @include material.panel(16px); }
+  .step-card { @include material.panel(20px); }
+  .portal-home-option {
+    @include material.panel(var(--radius-lg));
+    background: color-mix(in srgb, var(--surface-raised) 85%, var(--surface-canvas));
+  }
+  .portal-home-option:hover {
+    background: var(--gestion-hover);
+    border-color: var(--gestion-enlace);
+  }
+  .login-patronal { @include acceso.lienzo; }
+  .login-patronal .login-card { @include acceso.panel; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-main-content :where(button, input, select, a) { transition: none; }
+}
+
+@media screen and (max-width: 700px) {
+  .login-wrapper.login-patronal { padding-block-start: 68px; gap: 16px; }
+  .login-patronal .login-intro { padding: 0; }
+  .login-patronal .login-brand { justify-content: center; margin: 0; }
+  .login-patronal .login-brand-logo { height: 62px; }
+  .login-patronal .login-brand-capsule { padding: 8px 14px; border-radius: 18px; }
+  .login-patronal .login-intro > :not(.login-brand) { display: none; }
+  .login-patronal .login-header { margin-bottom: 18px; }
+  .login-patronal .institucion-badge { margin-bottom: 10px; }
 }

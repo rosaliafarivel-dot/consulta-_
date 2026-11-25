@@ -31,7 +31,18 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     servicio = require('./gestion.service');
   }, 60000);
   afterAll(async () => { if (servidor) { servidor.closeAllConnections(); await new Promise(r => servidor.close(r)); } if (base) await base.cerrar(); });
-  const declarar = (mes, extra) => request(app).post('/api/portal-empleador/empresas/920001/declarar-en-linea').set(cabecera(token)).send(payload(mes, extra));
+  const enviarPortal = (empresaId, sesion, datos) => request(app).post(`/api/portal-empleador/empresas/${empresaId}/declarar-en-linea`).set(cabecera(sesion)).send(datos);
+  const verificarPortal = (empresaId, sesion, periodo, seleccion = [{ gestion: periodo.gestion, mes: periodo.mes }], anteriores = []) =>
+    enviarPortal(empresaId, sesion, { accion: 'verificar', periodo, seleccion, anteriores });
+  const verificaciones = new Map();
+  async function enviarIndividual(body) {
+    if (!body.presentar) return enviarPortal(920001, token, body);
+    if (!verificaciones.has(body.claveOperacion)) verificaciones.set(body.claveOperacion, verificarPortal(920001, token, body));
+    const verificacion = await verificaciones.get(body.claveOperacion);
+    if (verificacion.status !== 201) return verificacion;
+    return enviarPortal(920001, token, { ...body, conformidad: true, verificacion: verificacion.body.data.verificacion });
+  }
+  const declarar = (mes, extra) => enviarIndividual(payload(mes, extra));
   async function completar(id) {
     let d = await servicio.detalle(id, { id: 920001 });
     for (const r of d.requisitos.filter(r => r.aplica)) {
@@ -69,7 +80,7 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
   test('presentación formal conserva identidad, montos y horas; reintentos no duplican ni sobrescriben', async () => {
     const borrador = await p.planillaSalarios.findFirst({ where: { empresaId: 920001, periodoMes: 1 } });
     const body = payload(1, { versionPortal: borrador.versionPortal });
-    const enviar = () => request(app).post('/api/portal-empleador/empresas/920001/declarar-en-linea').set(cabecera(token)).send(body);
+    const enviar = () => enviarIndividual(body);
     const primero = await enviar(); expect(primero.status).toBe(201);
     const repetido = await enviar(); expect(repetido.status).toBe(201); expect(repetido.body.data.codigoTramite).toBe(primero.body.data.codigoTramite);
     expect(await p.declaracionGestion.count()).toBe(1);
@@ -83,7 +94,7 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
   });
   test('dos presentaciones simultáneas confirman un solo expediente', async () => {
     const body = payload(2);
-    const enviar = () => request(app).post('/api/portal-empleador/empresas/920001/declarar-en-linea').set(cabecera(token)).send(body);
+    const enviar = () => enviarIndividual(body);
     const rs = await Promise.all([enviar(), enviar()]); expect(rs.map(r => r.status)).toEqual([201, 201]);
     expect(rs[0].body.data.codigoTramite).toBe(rs[1].body.data.codigoTramite);
     expect(await p.declaracionGestion.count({ where: { periodo: '2026-02' } })).toBe(1);
@@ -174,5 +185,80 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     expect((await request(app).get('/api/portal-empleador/empresas/920002/mis-declaraciones').set(cabecera(tokenOtra))).status).toBe(401);
     expect((await request(app).post('/api/portal-empleador/auth').send({ numeroPatronal: 'QA-920002', contrasena: 'AccesoDePrueba123!' })).status).toBe(401);
     expect((await request(app).post('/api/portal-empleador/auth').send({ numeroPatronal: 'QA-920002', contrasena: 'OtraClavePrueba123!' })).status).toBe(200);
+  });
+
+  test.each([2, 3])('envío conjunto de %i períodos con documentos propios, auditoría y liquidación compartida', async cantidad => {
+    const empresaId = 920010 + cantidad;
+    await p.empresa.create({ data: { id: empresaId, razonSocial: 'Empresa QA conjunta', nit: `QA-${empresaId}`, direccion: 'QA',
+      telefono: 'QA', sector: 'QA', fechaAfiliacion: new Date('2025-12-01') } });
+    await p.accesoPortal.create({ data: { empresaId, numeroPatronal: `QA-${empresaId}`, passwordHash: 'NO_LOGIN', debeCambiarPassword: false } });
+    const sesion = require('jsonwebtoken').sign({ sub: `empleador-${empresaId}`, empresaId, version: 1, rolCodigo: 'PORTAL_EMPLEADOR' },
+      require('../../config/env').jwtSecret, { audience: 'portal-empleador' });
+    const seleccion = [{ gestion: 2025, mes: 12 }, { gestion: 2026, mes: 1 }, { gestion: 2026, mes: 2 }].slice(0, cantidad);
+    const meses = seleccion.map((periodo, i) => payload(periodo.mes, { ...periodo,
+      fechaPago: `${periodo.gestion}-${String(periodo.mes).padStart(2, '0')}-20`,
+      trabajadores: [{ ci: `QA-${i}`, apellidosNombres: `Dependiente QA ${i}`, haberBasico: 3000 + 1000 * i }],
+      versionPortal: 0 }));
+    const enviar = datos => enviarPortal(empresaId, sesion, datos);
+    const confirmar = { claveOperacion: clave(), conformidad: true, periodos: meses };
+    expect((await enviar({ ...confirmar, periodos: [meses[0], meses[0]] })).status).toBe(400);
+    expect((await enviar(confirmar)).status).toBe(422);
+    expect((await verificarPortal(empresaId, sesion, meses[1], seleccion, [])).status).toBe(400);
+    expect((await verificarPortal(empresaId, sesion, meses[1])).status).toBe(400);
+    expect((await verificarPortal(empresaId, sesion, { ...meses[0], trabajadores: [] }, seleccion)).status).toBe(400);
+
+    const anteriores = [];
+    for (const [i, mes] of meses.entries()) {
+      const revision = await verificarPortal(empresaId, sesion, mes, seleccion, anteriores);
+      expect(revision.status).toBe(201);
+      expect(revision.body.data.portal.liquidacion.resultado.totalLiquidacionMora).toBe([330, 400, 500][i]);
+      mes.verificacion = revision.body.data.verificacion;
+      anteriores.push(mes.verificacion);
+    }
+    expect(await p.declaracionGestion.count({ where: { empresaId } })).toBe(0);
+    expect((await enviar({ ...confirmar, conformidad: false })).status).toBe(400);
+    expect((await enviar({ ...confirmar, periodos: [{ ...meses[0], fechaPago: '2025-12-21' }, ...meses.slice(1)] })).status).toBe(422);
+
+    if (cantidad === 3) {
+      await p.matrizControlAportes.create({ data: { empresaId, periodoGestion: 2025, periodoMes: 12, estadoAporte: 'PENDIENTE',
+        fechaVencimiento: new Date('2026-01-31') } });
+      await p.planillaSalarios.create({ data: { empresaId, periodoGestion: 2026, periodoMes: 1, tipoPlanilla: 'ACTIVO_10', estado: 'BORRADOR',
+        fechaPresentacion: new Date('2026-01-20'), numeroEmpleados: 0, versionPortal: 1 } });
+      expect((await enviar(confirmar)).status).toBe(409);
+      expect(await p.declaracionGestion.count({ where: { empresaId } })).toBe(0);
+      expect(await p.planillaSalarios.count({ where: { empresaId } })).toBe(1);
+      const [matriz] = await p.matrizControlAportes.findMany({ where: { empresaId } });
+      expect(matriz.planillaSalariosId).toBeNull();
+      expect(matriz.montoAdeudado.toNumber()).toBe(0);
+      meses[1].versionPortal = 1;
+      const corregida = await verificarPortal(empresaId, sesion, meses[1], seleccion, [meses[0].verificacion]);
+      expect(corregida.status).toBe(201);
+      meses[1].verificacion = corregida.body.data.verificacion;
+    }
+
+    const [resultado, reintento] = await Promise.all([enviar({ ...confirmar, periodos: [...meses].reverse() }), enviar(confirmar)]);
+    expect(resultado.status).toBe(201);
+    expect(reintento.body.data).toEqual(resultado.body.data);
+    const expedientes = await p.declaracionGestion.findMany({ where: { empresaId }, orderBy: { periodo: 'asc' } });
+    expect(expedientes).toHaveLength(cantidad);
+    expect(new Set(expedientes.map(d => d.recibidoEn.toISOString())).size).toBe(1);
+    expect(new Set(expedientes.map(d => d.codigo)).size).toBe(cantidad);
+    expect(expedientes.map(d => d.datos.detalles[0].ciTrabajador)).toEqual(meses.map(m => m.trabajadores[0].ci));
+    expect(expedientes.map(d => d.total.toNumber())).toEqual([330, 400, 500].slice(0, cantidad));
+    const revision = await require('./operaciones').consultarSeleccion(empresaId, expedientes.map(d => d.id), { id: 920001 });
+    expect(revision.total).toBe(cantidad === 2 ? '730.00' : '1230.00');
+    expect(revision.periodos.map(m => m.declaracionId)).toEqual(expedientes.map(d => d.id));
+    const grupo = expedientes[0].datos.portal.grupo;
+    for (const d of expedientes) {
+      const documentos = await servicio.documentosPortal(d.id, { id: 920001 });
+      expect(documentos.portal.grupo).toEqual(grupo);
+      expect(documentos.presentadaEn).toBe(d.recibidoEn.toISOString());
+    }
+    const eventos = await p.eventoGestion.findMany({ where: { declaracionId: { in: expedientes.map(d => d.id) }, operacion: 'CONFORMIDAD_PORTAL' } });
+    expect(eventos).toHaveLength(cantidad);
+    expect(JSON.parse(eventos[0].resultado)).toEqual({ usuario: `empleador-${empresaId}`, fecha: expedientes[0].recibidoEn.toISOString(),
+      grupoId: confirmar.claveOperacion, periodos: ['2025-12', '2026-01', '2026-02'].slice(0, cantidad) });
+    expect((await enviar({ ...confirmar, periodos: [meses[0]] })).status).toBe(409);
+    expect((await enviarPortal(920001, token, { ...confirmar, claveOperacion: clave() })).status).toBe(422);
   });
 });

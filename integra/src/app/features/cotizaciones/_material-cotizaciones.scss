@@ -1,22 +1,11 @@
-// Material compartido del Portal y Cotizaciones. Los colores vienen del tema de INTEGRA.
+// Superficies operativas del Portal y Cotizaciones.
 @mixin lienzo($propiedad: --background) {
-  #{$propiedad}: radial-gradient(ellipse at 25% 0%, var(--ref-white), transparent 65%),
-    var(--ref-neutral-050);
+  #{$propiedad}: var(--surface-canvas);
 }
 
-@mixin vidrio($radio: var(--radius-md)) {
-  background: var(--ref-white);
+@mixin panel($radio: var(--radius-md)) {
+  background: var(--surface-raised);
   border-radius: $radio;
-  border-color: var(--ref-neutral-200);
-  box-shadow: var(--cotizaciones-sombra, inset 0 1px var(--ref-white), 0 4px 18px color-mix(in srgb, var(--ref-neutral-950) 6%, transparent));
-
-  @supports (backdrop-filter: blur(12px)) {
-    background: color-mix(in srgb, var(--ref-white) 78%, transparent);
-    backdrop-filter: blur(12px) saturate(135%);
-  }
-
-  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    background: var(--ref-white);
-    backdrop-filter: none;
-  }
+  border-color: var(--border-subtle);
+  box-shadow: var(--gestion-sombra);
 }

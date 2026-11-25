@@ -31,7 +31,8 @@
     position: relative;
     border: 1px solid var(--csc-border);
     border-top: 3px solid var(--ref-blue-200);
-    border-radius: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ref-white) 80%, transparent);
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -111,15 +112,15 @@
     font-weight: 600;
   }
   .btn-primary, .btn-primary-hero, .btn-secondary, .btn-sync-ufv, .btn-print-sheet {
-    min-height: 42px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     padding: 11px 18px;
     border: 1px solid transparent;
-    border-radius: 8px;
-    font-size: 12px;
+    border-radius: 12px;
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.5;
   }
@@ -127,8 +128,14 @@
     background: var(--ref-neutral-100);
     color: var(--csc-primary);
   }
-  .btn-primary:hover, .btn-primary-hero:hover {
-    background: var(--ref-neutral-200);
+  .btn-primary:not(:disabled):hover, .btn-primary-hero:not(:disabled):hover {
+    background: var(--gestion-hover);
+  }
+  :is(.btn-primary, .btn-primary-hero, .btn-secondary):disabled {
+    opacity: 1;
+    background: var(--surface-sunken);
+    color: var(--gestion-deshabilitado);
+    border-color: var(--border-subtle);
   }
   .btn-primary-hero > span {
     display: inline-flex;
@@ -257,7 +264,7 @@
     background: var(--ref-neutral-050);
   }
   .grid-table tbody tr:hover {
-    background: var(--ref-neutral-050);
+    background: var(--gestion-hover);
   }
   .grid-table .text-right {
     text-align: right;
@@ -1173,203 +1180,4 @@
     border-color: var(--ref-neutral-300);
   }
 
-}
-
-:host-context(.ion-palette-dark) {
-  .grid-table th {
-    background: #141d2b;
-    color: #AEBBCD;
-    border-color: var(--csc-border);
-  }
-  .grid-table .header-cols th small {
-    color: #8695AB;
-  }
-  .grid-table .header-group th {
-    background: #182231;
-    color: var(--csc-primary);
-    border-color: var(--csc-border);
-  }
-  .grid-table .header-group .ingresos,
-  .grid-table .header-group .liquidacion {
-    background: #0d2328;
-    color: var(--csc-accent);
-  }
-  .grid-table td {
-    border-color: var(--csc-border);
-    color: var(--csc-text);
-  }
-  .grid-table tbody tr:nth-child(even) {
-    background: #131c28;
-  }
-  .grid-table tbody tr:hover {
-    background: rgba(91, 155, 255, 0.12);
-  }
-  .grid-table .col-highlight {
-    background: rgba(91, 155, 255, 0.08);
-  }
-  .grid-table .col-csc {
-    background: rgba(45, 212, 191, 0.08);
-    color: var(--csc-accent);
-  }
-  .grid-table .totals-row {
-    background: #101722;
-    color: var(--csc-text);
-  }
-  .cell-input, .cell-select {
-    background: #182231;
-    color: var(--csc-text);
-    border-color: var(--csc-border);
-    &:focus {
-      border-color: var(--csc-primary);
-      background: #1e2a3c;
-    }
-  }
-  .cell-input[readonly] {
-    background: #111a26;
-    color: var(--csc-muted);
-    border-color: var(--csc-border);
-  }
-  .table-scroll-container {
-    border-color: var(--csc-border);
-    scrollbar-color: #3C4A5E #141d2b;
-  }
-  .toolbar-afiliacion-note {
-    background: rgba(91, 155, 255, 0.1);
-    border-color: rgba(91, 155, 255, 0.25);
-    color: var(--csc-text);
-  }
-  .btn-secondary {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    color: var(--csc-text);
-    &:hover {
-      background: rgba(91, 155, 255, 0.1);
-      border-color: var(--csc-primary);
-      color: var(--csc-primary);
-    }
-  }
-  .badge-sub-smn {
-    background: rgba(224, 161, 27, 0.2);
-    color: #FBBF24;
-    border: 1px solid rgba(224, 161, 27, 0.35);
-  }
-  .badge-cargo {
-    background: rgba(91, 155, 255, 0.15);
-    color: var(--csc-primary);
-  }
-  .firma-line {
-    border-bottom-color: var(--csc-border);
-  }
-  .live-metrics-bar {
-    border-color: var(--csc-border);
-  }
-  .metric-item {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    .m-label {
-      color: var(--csc-muted);
-    }
-    .m-val {
-      color: var(--csc-text);
-    }
-    &.highlight {
-      background: #112528;
-      border-top-color: var(--csc-accent);
-      .m-val {
-        color: var(--csc-accent);
-      }
-    }
-    &.total {
-      background: #13243a;
-      border-top-color: var(--csc-primary);
-      .m-val {
-        color: var(--csc-primary);
-      }
-    }
-    &.warning {
-      background: #2b2210;
-      border-top-color: var(--csc-warning);
-      .m-val {
-        color: var(--csc-warning);
-      }
-    }
-  }
-  .mora-banner {
-    background: #2b2010;
-    border-color: rgba(224, 161, 27, 0.4);
-    color: var(--csc-text);
-    .mb-title {
-      color: #FBBF24;
-    }
-    .mb-desc {
-      color: #E2E8F0;
-    }
-    .mbt-label {
-      color: var(--csc-muted);
-    }
-    .mbt-val {
-      color: #FBBF24;
-    }
-  }
-  .param-card {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-  }
-  .pc-header {
-    background: #141d2b;
-    border-bottom-color: var(--csc-border);
-    color: var(--csc-text);
-  }
-  .mora-params-panel {
-    background: #111a26;
-  }
-  .mora-sheet-container {
-    border-color: var(--csc-border);
-  }
-  .mora-sheet-header {
-    border-bottom-color: var(--csc-border);
-  }
-  .msh-inst, .msh-dept, .msh-cell label {
-    color: var(--csc-muted);
-  }
-  .msh-doc {
-    color: var(--csc-text);
-  }
-  .history-docs-panel {
-    background: var(--csc-surface);
-    border-color: var(--csc-border);
-    border-left-color: var(--csc-primary);
-  }
-  .hdp-eyebrow {
-    color: var(--csc-primary);
-  }
-  .hdp-header h3 {
-    color: var(--csc-text);
-  }
-  .btn-table-pdf {
-    color: var(--csc-primary);
-    &:hover {
-      background: rgba(91, 155, 255, 0.12);
-    }
-  }
-  .cut-success-box {
-    background: #112528;
-    border-color: rgba(45, 212, 191, 0.35);
-    .csb-icon {
-      color: var(--csc-accent);
-    }
-    .csb-title {
-      color: var(--csc-text);
-    }
-    .csb-subtitle {
-      color: var(--csc-muted);
-    }
-    .cut-code-badge {
-      background: #182231;
-      border-color: rgba(45, 212, 191, 0.4);
-      .cut-value {
-        color: var(--csc-accent);
-      }
-    }
-  }
 }

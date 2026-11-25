@@ -9,11 +9,11 @@ button, input:not([type=checkbox]), select {
   border-radius: var(--planillas-radio-control, 12px);
 }
 button { cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
-button:disabled { opacity: .55; cursor: default; }
-button:not(:disabled):hover { background: var(--ref-neutral-100); }
+button:disabled { opacity: 1; color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
+button:not(:disabled):hover { background: var(--gestion-hover); }
 button:not(:disabled):active { background: var(--ref-neutral-200); }
 :focus-visible { outline: 2px solid var(--ref-blue-700); outline-offset: 2px; }
-.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.indicadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .indicadores button {
   --indicador-color: var(--ref-blue-800);
   --indicador-fondo: var(--ref-blue-050);
@@ -27,9 +27,9 @@ button:not(:disabled):active { background: var(--ref-neutral-200); }
   text-align: left;
   border-color: var(--ref-neutral-200);
   border-radius: var(--planillas-radio-panel, 20px);
-  background: color-mix(in srgb, var(--indicador-fondo) 40%, var(--ref-white));
+  background: color-mix(in srgb, var(--gestion-seleccion) 16%, var(--surface-raised));
 }
-.indicadores [aria-pressed=true] { border-color: var(--indicador-color); background: var(--indicador-fondo); }
+.indicadores [aria-pressed=true] { border-color: var(--indicador-color); background: var(--gestion-seleccion); }
 .indicadores ion-icon {
   box-sizing: border-box;
   inline-size: 32px;
@@ -84,7 +84,7 @@ caption { text-align: left; padding: 8px 12px; font-weight: 650; }
 thead th { position: sticky; top: 0; z-index: 1; background: var(--ref-neutral-100); font-size: 12px; }
 th, td { padding: 4px 8px; border-bottom: 1px solid var(--ref-neutral-200); text-align: left; vertical-align: middle; }
 td { overflow-wrap: anywhere; }
-tr:hover td { background: var(--ref-neutral-050); }
+tr:hover td { background: var(--gestion-hover); }
 .institucion, .codigo { min-width: 110px; }
 .periodo { min-width: 76px; font-variant-numeric: tabular-nums; }
 .grupo-institucion th { background: var(--ref-neutral-050); color: var(--ref-neutral-800); }
@@ -93,7 +93,7 @@ tr:hover td { background: var(--ref-neutral-050); }
 .grupo-institucion button, .abrir { border-color: transparent; color: var(--ref-blue-800); font-size: 13px; font-weight: 650; }
 .grupo-institucion button { margin-inline-start: auto; }
 .abrir { white-space: nowrap; }
-.estado { display: inline-block; padding: 3px 8px; border-radius: 999px; background: var(--ref-amber-050); color: var(--ref-amber-700); font-size: 12px; }
+.estado { display: inline-block; inline-size: max-content; max-inline-size: 155px; overflow-wrap: normal; padding: 3px 8px; border-radius: 999px; background: var(--ref-amber-050); color: var(--ref-amber-700); font-size: 12px; }
 .estado.resuelta { background: var(--ref-neutral-100); color: var(--ref-neutral-700); }
 .estado.aprobada { background: var(--ref-green-050); color: var(--ref-green-700); }
 .estado.rechazada { background: var(--ref-red-050); color: var(--ref-red-700); }
@@ -122,10 +122,13 @@ tr:hover td { background: var(--ref-neutral-050); }
 .primario { color: var(--ref-blue-800); font-weight: 650; border-color: var(--ref-blue-700); }
 .seleccion-fila { padding-block: 0; }
 .seleccion-fila label { display: grid; place-items: center; inline-size: 44px; min-block-size: 44px; }
-.seleccion-fila [aria-disabled=true] { opacity: .55; }
+.seleccion-fila [aria-disabled=true] { cursor: not-allowed; }
 .fila-seleccionada td, .fila-seleccionada:hover td { background: var(--ref-blue-050); }
 @media (prefers-reduced-motion: reduce) {
   button, .flecha, .desplegable-filtros { transition: none; }
+}
+@media (min-width: 1600px) {
+  .indicadores { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (max-width: 930px) {
   .filtros-principales { grid-template-columns: repeat(2, minmax(0, 1fr)); }

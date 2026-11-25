@@ -28,7 +28,7 @@ small { display: block; color: var(--ref-neutral-600); overflow-wrap: anywhere; 
 button, textarea, input:not([type=checkbox]), select { font: inherit; color: inherit; border: 1px solid var(--ref-neutral-300); border-radius: var(--planillas-radio-control); padding: 8px 10px; background: var(--ref-white); min-height: 40px; }
 button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 600; cursor: pointer; }
 button, summary, input, textarea, select { scroll-margin-block-start: 6rem; }
-button:disabled { opacity: .55; cursor: default; }
+button:disabled { opacity: 1; color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--ref-blue-800); outline-offset: 2px; }
 .grupo, .documento { border: 1px solid var(--ref-neutral-200); border-radius: var(--planillas-radio-desplegable); margin: 8px 0; }
 .grupo { padding: 3px 8px 5px; }
