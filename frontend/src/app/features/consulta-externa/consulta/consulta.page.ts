@@ -1,3 +1,4 @@
+import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -56,6 +57,7 @@ export class ConsultaPage implements OnInit {
   /** El módulo siempre arranca en el listado de admitidos de hoy, salvo que ya venga un paciente en contexto. */
   vista: 'listado' | 'formulario' = 'listado';
   especialidades: Especialidad[] = [];
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   especialidadId: number | null = null;
   cargandoEspecialidades = true;
   readonly fechaValidacion = this.hoy();
@@ -145,7 +147,7 @@ export class ConsultaPage implements OnInit {
     this.reservaService.listarReservas().pipe(
       map(reservas => reservas
         .filter(r =>
-          r.rsr_especialidad_id === this.especialidadId &&
+          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
           r.rsr_estado === 'atendida'
         )
@@ -195,7 +197,7 @@ export class ConsultaPage implements OnInit {
    * antecedentes obstétricos…) para que el médico corrija en vez de retipear.
    */
   private prepararFicha(item: PacienteAtendido): void {
-    const codigo = this.especialidades.find(e => e.spc_id === item.reserva.rsr_especialidad_id)?.spc_codigo ?? null;
+    const codigo = codigoEspecialidad(this.especialidades, item.reserva.rsr_especialidad_id);
     this.codigoEspecialidad = this.fichas.tieneFicha(codigo) ? codigo : null;
     this.fichaDatos = {};
     this.fichaInicial = '{}';

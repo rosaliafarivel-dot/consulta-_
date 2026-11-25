@@ -14,11 +14,14 @@ const EXTRAS={
   MovimientoFormulario:{medicoId:'Medico'},DetalleLoteDesvinculacion:{bajaId:'Baja',afiliacionCerradaId:'Afiliacion',afiliacionNuevaId:'Afiliacion',altaUsuarioId:'Usuario'}
 };
 const LOCALES=new Set(['legadoId','cargoLegadoId','modalidadId','patientId']);
+function enlaceUsuarioLocal(modelo,campo){
+  return ['PersonalEmpleado','ActivoCustodio'].includes(modelo)&&campo==='usuarioId';
+}
 function extender(metas){for(const m of metas.values()){
   if(m.referencia)continue;
   const usadas=new Set(m.relaciones.flatMap(r=>r.desde));m.sinAdaptar=[];
   for(const f of m.campos){
-    if(usadas.has(f.columna)||m.claves.includes(f.columna)||f.columna===m.columnaSede)continue;
+    if(usadas.has(f.columna)||m.claves.includes(f.columna)||f.columna===m.columnaSede||enlaceUsuarioLocal(m.modelo,f.campo))continue;
     let destino=EXTRAS[m.modelo]?.[f.campo];
     if(f.campo==='establecimientoId'&&f.tipo==='Int')destino='Establecimiento';
     if(['usuarioId','usuarioRegistroId','subidoPor','solicitadoPor','resueltoPor'].includes(f.campo)&&f.tipo==='Int')destino='Usuario';
@@ -28,4 +31,4 @@ function extender(metas){for(const m of metas.values()){
   }
 }return metas;}
 function comprobar(m,fila){for(const col of m.sinAdaptar||[])if(!fila[col].sqlNull){const {parar}=require('./valores');parar('REFERENCIA_LEGADA_REQUIERE_ADAPTADOR');}}
-module.exports={extender,comprobar};
+module.exports={extender,comprobar,enlaceUsuarioLocal};

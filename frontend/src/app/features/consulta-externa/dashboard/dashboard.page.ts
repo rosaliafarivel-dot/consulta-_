@@ -12,6 +12,8 @@ import { ProductividadService, IndicadoresPeriodo } from '../../../core/services
 import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../../../core/models/reserva.model';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
+import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
+import { codigoEspecialidad } from '../../../core/utils/especialidades.util';
 
 /** Fila del worklist: reserva enriquecida con datos de paciente, especialidad y médico. */
 interface FilaWorklist {
@@ -21,6 +23,7 @@ interface FilaWorklist {
   edad: number | null;
   genero: 'M' | 'F' | null;
   especialidad: string;
+  especialidadCodigo: string | null;
   medico: string;
   hora: string;
   estado: Reserva['rsr_estado'];
@@ -103,6 +106,7 @@ export class DashboardPage implements OnInit {
       edad: p ? p.edad : null,
       genero: p ? p.sexo : null,
       especialidad: esp?.spc_nombre ?? '—',
+      especialidadCodigo: codigoEspecialidad(especialidades, r.rsr_especialidad_id),
       medico: med ? `Dr(a). ${med.mdc_apellido_paterno}` : '—',
       hora: r.rsr_hora,
       estado: r.rsr_estado,
@@ -166,7 +170,9 @@ export class DashboardPage implements OnInit {
     if (fila.paciente) {
       this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id);
     }
-    this.router.navigate(['/consulta-externa/signos-vitales']);
+    this.router.navigate([fila.especialidadCodigo === CODIGO_ESPECIALIDAD.ODONTOLOGIA
+      ? '/consulta-externa/consulta'
+      : '/consulta-externa/signos-vitales']);
   }
 
   puedeMarcarInasistencia(estado: Reserva['rsr_estado']): boolean {

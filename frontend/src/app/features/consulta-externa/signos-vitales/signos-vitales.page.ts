@@ -1,3 +1,4 @@
+import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -71,6 +72,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   /** El módulo siempre arranca en el listado de admitidos de hoy, salvo que ya venga un paciente en contexto (p. ej. recién admitido). */
   vista: 'listado' | 'formulario' = 'listado';
   especialidades: Especialidad[] = [];
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   especialidadId: number | null = null;
   cargandoEspecialidades = true;
   readonly fechaValidacion = this.hoy();
@@ -144,7 +146,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.reservaService.listarReservas().pipe(
       map(reservas => reservas
         .filter(r =>
-          r.rsr_especialidad_id === this.especialidadId &&
+          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
           r.rsr_estado === 'atendida'
         )

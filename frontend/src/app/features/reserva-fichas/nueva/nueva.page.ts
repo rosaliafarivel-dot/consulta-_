@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Especialidad } from '../../../core/models/medico.model';
 import { DisponibilidadPlanificacion, ModalidadCita } from '../../../core/models/reserva.model';
@@ -6,9 +6,10 @@ import { MedicoService } from '../../../core/services/medico.service';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PlanificacionService } from '../../../core/services/planificacion.service';
 import { PadronService } from '../../../core/services/padron.service';
-import { Paciente, ResultadoDerechos } from '../../../core/models/persona.model';
+import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
-import { TIPOS_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
+import { ETIQUETA_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
+import { forkJoin } from 'rxjs';
 
 @Component({
   standalone: false,
@@ -16,18 +17,21 @@ import { TIPOS_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
   templateUrl: './nueva.page.html',
   styleUrls: ['./nueva.page.scss']
 })
-export class NuevaReservaPage implements OnInit {
+export class NuevaReservaPage implements OnInit, OnDestroy {
   especialidades: Especialidad[] = [];
+  private gruposEspecialidad = new Map<number, number[]>();
+  private consultaDisponibilidad = 0;
   cargando = true;
 
-  readonly tiposDocumento = [{ valor: 'AUTO', etiqueta: 'Todos los documentos (CI, CN, CE…)' }, ...TIPOS_DOCUMENTO];
-  tipoDocumento = 'AUTO';
   private consultaPersona = 0;
+  private temporizadorBusqueda?: ReturnType<typeof setTimeout>;
+  private temporizadorCierre?: ReturnType<typeof setTimeout>;
+  listaAbierta = false;
+  readonly etiquetasDocumento = ETIQUETA_DOCUMENTO;
   ciBusqueda = '';
-  complementoBusqueda = '';
   buscandoPersona = false;
   personaEncontrada: Paciente | null = null;
-  coincidencias: NonNullable<ResultadoDerechos['coincidencias']> = [];
+  coincidencias: Paciente[] = [];
   /** Mensaje visual inline cuando no se encuentra a la persona o el complemento no coincide. */
   mensajeNoEncontrado = '';
 
@@ -69,53 +73,95 @@ export class NuevaReservaPage implements OnInit {
     this.vieneDeAgenda = this.route.snapshot.queryParamMap.get('volverA') === 'agenda';
 
     this.medicoService.listarEspecialidades().subscribe(lista => {
-      this.especialidades = lista;
+      const grupos = new Map<string, Especialidad[]>();
+      for (const e of lista) {
+        const clave = e.spc_nombre.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+        const grupo = grupos.get(clave) ?? [];
+        grupo.push(e);
+        grupos.set(clave, grupo);
+      }
+      this.especialidades = Array.from(grupos.values(), grupo => {
+        this.gruposEspecialidad.set(grupo[0].spc_id, grupo.map(e => e.spc_id));
+        return grupo[0];
+      });
       this.cargando = false;
     });
   }
 
-  /** Una sola búsqueda en el padrón: titulares y beneficiarios son la misma entidad. */
+  ngOnDestroy(): void {
+    if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+    if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
+    this.consultaPersona++;
+  }
+
+  abrirLista(): void {
+    if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
+    if (this.listaAbierta) return;
+    this.listaAbierta = true;
+    this.buscarPersona();
+  }
+
+  cerrarLista(): void {
+    if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
+    this.temporizadorCierre = setTimeout(() => {
+      if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+      this.consultaPersona++;
+      this.buscandoPersona = false;
+      this.listaAbierta = false;
+    }, 180);
+  }
+
+  /** Muestra coincidencias conforme se escribe, sin obligar a elegir un tipo documental. */
+  alEscribirBusqueda(valor: string): void {
+    this.ciBusqueda = valor ?? '';
+    this.listaAbierta = true;
+    if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+    this.consultaPersona++;
+    this.coincidencias = [];
+    this.mensajeNoEncontrado = '';
+    this.personaEncontrada = null;
+    this.buscandoPersona = true;
+    this.temporizadorBusqueda = setTimeout(() => this.buscarPersona(), 250);
+  }
+
+  /** Busca en el padrón por nombre, documento o matrícula. */
   buscarPersona(): void {
+    if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
     const entrada = this.ciBusqueda.trim();
-    const prefijo = /^(CI|CN|CE)\s+(.+)$/i.exec(entrada);
-    const ci = prefijo ? prefijo[2] : entrada;
-    if (prefijo) this.tipoDocumento = prefijo[1].toUpperCase();
-    if (!ci) return;
+    this.listaAbierta = true;
     this.buscandoPersona = true;
     this.personaEncontrada = null;
     this.coincidencias = [];
     this.mensajeNoEncontrado = '';
 
-    const complemento = this.complementoBusqueda.trim();
     const consulta = ++this.consultaPersona;
-    const tipoDocumento = this.tipoDocumento;
-
-    // El complemento va al servidor: filtrarlo sólo acá dejaba fuera a quien lo
-    // tuviera registrado, porque la consulta exigía complemento nulo.
-    this.padron.verificarDerechos(ci, tipoDocumento, ['AUTO', 'CI'].includes(tipoDocumento) ? complemento || undefined : undefined).subscribe({
-      next: resultado => {
+    const recibir = (pagina: { items: Paciente[] }) => {
+      if (consulta !== this.consultaPersona) return;
+      this.buscandoPersona = false;
+      this.coincidencias = pagina.items.filter(p => p.derechos.vigente).slice(0, 5);
+      this.mensajeNoEncontrado = this.coincidencias.length ? '' : 'No se encontraron pacientes con derechos vigentes.';
+    };
+    const fallo = () => {
+      if (consulta !== this.consultaPersona) return;
+      this.buscandoPersona = false;
+      this.mensajeNoEncontrado = 'No se pudo consultar el padrón. Intente nuevamente.';
+    };
+    this.padron.buscarPacientes({ q: entrada || undefined, limit: 5, derechosVigentes: true }).subscribe({
+      next: pagina => {
         if (consulta !== this.consultaPersona) return;
-        this.buscandoPersona = false;
-        if (!resultado.paciente) {
-          this.coincidencias = resultado.coincidencias ?? [];
-          // Con varias coincidencias el servidor explica que falta el
-          // complemento; ese mensaje es más útil que "no se encontró".
-          this.mensajeNoEncontrado = this.coincidencias.length ? '' : resultado.requiereComplemento
-            ? resultado.derechos.motivo
-            : `No se encontró ninguna persona con documento ${tipoDocumento} ${ci}`;
-          return;
-        }
-        this.personaEncontrada = resultado.paciente;
+        const paginasCompletas = Math.floor(pagina.total / 5);
+        const page = !entrada && paginasCompletas > 1 ? 1 + Math.floor(Math.random() * paginasCompletas) : 1;
+        if (page === 1) recibir(pagina);
+        else this.padron.buscarPacientes({ page, limit: 5, derechosVigentes: true }).subscribe({ next: recibir, error: fallo });
       },
-      error: () => {
-        if (consulta !== this.consultaPersona) return;
-        this.buscandoPersona = false;
-        this.mensajeNoEncontrado = `No se pudo consultar el padrón para el documento ${tipoDocumento} ${ci}`;
-      }
+      error: fallo
     });
   }
 
   elegirPaciente(id: number): void {
+    if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+    if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
+    this.listaAbierta = false;
     const consulta = ++this.consultaPersona;
     this.buscandoPersona = true;
     this.mensajeNoEncontrado = '';
@@ -124,6 +170,10 @@ export class NuevaReservaPage implements OnInit {
         if (consulta !== this.consultaPersona) return;
         this.buscandoPersona = false;
         this.coincidencias = [];
+        if (!paciente.derechos.vigente) {
+          this.mensajeNoEncontrado = 'El paciente ya no tiene derechos vigentes.';
+          return;
+        }
         this.personaEncontrada = paciente;
       },
       error: () => {
@@ -135,10 +185,12 @@ export class NuevaReservaPage implements OnInit {
   }
 
   cambiarPaciente(): void {
+    if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+    if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
+    this.listaAbierta = false;
     this.consultaPersona++;
     this.buscandoPersona = false;
     this.ciBusqueda = '';
-    this.complementoBusqueda = '';
     this.personaEncontrada = null;
     this.coincidencias = [];
     this.mensajeNoEncontrado = '';
@@ -149,14 +201,20 @@ export class NuevaReservaPage implements OnInit {
   onEspecialidadChange(): void {
     this.reiniciarDisponibilidad();
     if (!this.form.especialidadId) return;
-    this.planificacionService.disponibilidad(this.form.especialidadId).subscribe(bloques => {
+    const consulta = this.consultaDisponibilidad;
+    const ids = this.gruposEspecialidad.get(this.form.especialidadId) ?? [this.form.especialidadId];
+    forkJoin(ids.map(id => this.planificacionService.disponibilidad(id))).subscribe({ next: resultados => {
+      if (consulta !== this.consultaDisponibilidad) return;
+      const bloques: DisponibilidadPlanificacion[] = ([] as DisponibilidadPlanificacion[]).concat(...resultados);
       this.bloques = bloques;
       const fechasUnicas = [...new Set(bloques.map(b => b.pln_fecha))].sort();
       this.fechasDisponibles = fechasUnicas.map(fecha => {
         const [y, m, d] = fecha.split('-').map(Number);
         return { fecha, fechaObj: new Date(y, m - 1, d) };
       });
-    });
+    }, error: () => {
+      if (consulta === this.consultaDisponibilidad) this.toastService.error('No se pudo consultar la disponibilidad de la especialidad');
+    }});
   }
 
   seleccionarFecha(fecha: string): void {
@@ -178,6 +236,7 @@ export class NuevaReservaPage implements OnInit {
   }
 
   private reiniciarDisponibilidad(): void {
+    this.consultaDisponibilidad++;
     this.bloques = [];
     this.fechasDisponibles = [];
     this.bloquesDelDia = [];
@@ -187,6 +246,10 @@ export class NuevaReservaPage implements OnInit {
   }
 
   guardar(): void {
+    if (this.personaEncontrada && !this.personaEncontrada.derechos.vigente) {
+      this.toastService.advertencia('El paciente no tiene derechos vigentes.');
+      return;
+    }
     if (!this.personaEncontrada || !this.form.especialidadId || !this.bloqueSeleccionado || !this.form.hora) {
       this.toastService.advertencia('Completa todos los campos requeridos');
       return;

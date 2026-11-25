@@ -1,4 +1,5 @@
 # Paquetes de respaldo locales; no subir a GitHub
+/backend/respaldo-citas-*/
 /instalar/
 /backend.zip
 /frontend.zip

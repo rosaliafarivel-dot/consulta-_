@@ -1,3 +1,4 @@
+import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { combineLatest, forkJoin, of } from 'rxjs';
@@ -60,6 +61,7 @@ export class PrescripcionPage implements OnInit {
 
   diagnosticoId: number | null = null;
   items: ItemReceta[] = [];
+  dictadosPendientes: ItemReceta[] = [];
 
   nuevoItem = {
     medicamentoId: null as number | null,
@@ -78,6 +80,7 @@ export class PrescripcionPage implements OnInit {
   /** El módulo siempre arranca en el listado de admitidos de hoy, salvo que ya venga un paciente en contexto. */
   vista: 'listado' | 'formulario' = 'listado';
   especialidades: Especialidad[] = [];
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   especialidadId: number | null = null;
   cargandoEspecialidades = true;
   readonly fechaValidacion = this.hoy();
@@ -143,7 +146,7 @@ export class PrescripcionPage implements OnInit {
     this.reservaService.listarReservas().pipe(
       map(reservas => reservas
         .filter(r =>
-          r.rsr_especialidad_id === this.especialidadId &&
+          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
           r.rsr_estado === 'atendida'
         )
@@ -229,6 +232,7 @@ export class PrescripcionPage implements OnInit {
     });
     this.nuevoItem = { medicamentoId: null, nombreLibre: '', dosis: '', frecuencia: '', duracion: '', via: '' };
     this.esOtros = false;
+    this.cargarSiguienteDictado();
   }
 
   eliminarItem(index: number): void {
@@ -257,7 +261,7 @@ export class PrescripcionPage implements OnInit {
       },
       error: err => {
         this.modoVoz = 'inactivo';
-        const msg = typeof err === 'string' ? err : 'Error al capturar audio';
+        const msg = typeof err === 'string' ? err : err?.message || 'Error al capturar audio';
         this.toastService.error(msg);
       }
     });
@@ -266,29 +270,50 @@ export class PrescripcionPage implements OnInit {
   private procesarTranscripcion(texto: string): void {
     this.deepseekService.extraerPrescripcion(texto, this.medicamentos, this.diagnosticos).subscribe({
       next: extraccion => {
-        if (extraccion.diagnosticoId != null && !this.diagnosticoId) {
-          this.diagnosticoId = extraccion.diagnosticoId;
+        const diagnosticoId = Number(extraccion.diagnosticoId);
+        let diagnosticoAgregado = false;
+        if (extraccion.diagnosticoId != null && !this.diagnosticoId && this.diagnosticos.some(d => d.dgn_id === diagnosticoId)) {
+          this.diagnosticoId = diagnosticoId;
+          diagnosticoAgregado = true;
         }
-        (extraccion.items ?? []).forEach(item => {
-          const med = this.medicamentos.find(m => m.mdm_id === item.medicamentoId);
-          if (med && item.dosis && item.frecuencia && item.duracion) {
-            this.items.push({
+        let reconocidos = 0;
+        (Array.isArray(extraccion.items) ? extraccion.items : []).forEach(item => {
+          const med = this.medicamentos.find(m => m.mdm_id === Number(item.medicamentoId));
+          if (med) {
+            reconocidos++;
+            this.dictadosPendientes.push({
               medicamento: med,
-              dosis: item.dosis,
-              frecuencia: item.frecuencia,
-              duracion: item.duracion,
+              dosis: typeof item.dosis === 'string' ? item.dosis.trim() : '',
+              frecuencia: typeof item.frecuencia === 'string' ? item.frecuencia.trim() : '',
+              duracion: typeof item.duracion === 'string' ? item.duracion.trim() : '',
               via: med.mdm_via_administracion
             });
           }
         });
+        this.cargarSiguienteDictado();
         this.modoVoz = 'inactivo';
-        this.toastService.exito(`Receta actualizada por voz (${this.items.length} medicamento(s))`);
+        if (reconocidos) this.toastService.exito(`${reconocidos} medicamento(s) reconocido(s). Revise y agregue cada uno a la receta.`);
+        else if (diagnosticoAgregado) this.toastService.advertencia('Diagnóstico reconocido; no se identificó un medicamento del catálogo.');
+        else this.toastService.advertencia('No se reconocieron datos del catálogo. Intente dictar el nombre y presentación del medicamento.');
       },
       error: (err: Error) => {
         this.modoVoz = 'inactivo';
         this.toastService.error(err.message ?? 'Error al procesar con DeepSeek');
       }
     });
+  }
+
+  get puedeCargarDictado(): boolean {
+    const f = this.nuevoItem;
+    return !f.medicamentoId && !f.nombreLibre && !f.dosis && !f.frecuencia && !f.duracion;
+  }
+
+  cargarSiguienteDictado(): void {
+    if (!this.puedeCargarDictado || !this.dictadosPendientes.length) return;
+    const item = this.dictadosPendientes.shift()!;
+    this.esOtros = false;
+    this.nuevoItem = { medicamentoId: item.medicamento?.mdm_id ?? null, nombreLibre: '',
+      dosis: item.dosis, frecuencia: item.frecuencia, duracion: item.duracion, via: item.via };
   }
 
   nombreItem(item: ItemReceta): string {
@@ -341,6 +366,9 @@ export class PrescripcionPage implements OnInit {
   nueva(): void {
     this.diagnosticoId = null;
     this.items = [];
+    this.dictadosPendientes = [];
+    this.nuevoItem = { medicamentoId: null, nombreLibre: '', dosis: '', frecuencia: '', duracion: '', via: '' };
+    this.esOtros = false;
     this.emitida = false;
     this.codigoEmitido = '';
   }

@@ -184,11 +184,48 @@ export class PlanificacionPage implements OnInit, OnDestroy {
   onEspecialidadChange(): void {
     this.form.medicoId = 0;
     this.form.consultorioId = 0;
+    const ids = this.idsEspecialidadSeleccionada();
     this.medicosFiltrados = this.medicos.filter(m =>
-      m.mdc_estado === 'activo' && m.mdc_especialidad_id === this.form.especialidadId && (m.mdc_sede_id ?? m.mdc_establecimiento_id) === this.form.establecimientoId
+      m.mdc_estado === 'activo' && ids.includes(m.mdc_especialidad_id) && (m.mdc_sede_id ?? m.mdc_establecimiento_id) === this.form.establecimientoId
     );
-    this.consultoriosFiltrados = this.consultorios.filter(c => c.cns_activo && c.cns_especialidad_id === this.form.especialidadId && (c.cns_sede_id ?? c.cns_establecimiento_id) === this.form.establecimientoId);
+    this.consultoriosFiltrados = [];
     const especialidad = this.especialidades.find(e => e.spc_id === this.form.especialidadId);
+    if (especialidad) {
+      this.form.duracionCitaMinutos = especialidad.spc_duracion_consulta;
+      this.form.cuposPresenciales = especialidad.spc_fichas_presenciales;
+      this.form.cuposVirtuales = especialidad.spc_fichas_virtuales;
+    }
+  }
+
+  private claveEspecialidad(e: Especialidad): string {
+    return e.spc_nombre.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
+  get especialidadesFormulario(): Especialidad[] {
+    const unicas = new Map<string, Especialidad>();
+    for (const e of this.especialidades.filter(e => e.spc_activa)) {
+      const clave = this.claveEspecialidad(e);
+      const tieneMedico = this.medicos.some(m => m.mdc_estado === 'activo' && m.mdc_especialidad_id === e.spc_id && (m.mdc_sede_id ?? m.mdc_establecimiento_id) === this.form.establecimientoId);
+      if (!unicas.has(clave) || tieneMedico) unicas.set(clave, e);
+    }
+    return Array.from(unicas.values());
+  }
+
+  private idsEspecialidadSeleccionada(): number[] {
+    const elegida = this.especialidades.find(e => e.spc_id === this.form.especialidadId);
+    return elegida ? this.especialidades.filter(e => e.spc_activa && this.claveEspecialidad(e) === this.claveEspecialidad(elegida)).map(e => e.spc_id) : [];
+  }
+
+  onEstablecimientoChange(): void {
+    this.form.especialidadId = 0;
+    this.onEspecialidadChange();
+  }
+
+  onMedicoChange(): void {
+    this.form.consultorioId = 0;
+    const medico = this.medicosFiltrados.find(m => m.mdc_id === this.form.medicoId);
+    this.consultoriosFiltrados = this.consultorios.filter(c => c.cns_activo && c.cns_especialidad_id === medico?.mdc_especialidad_id && (c.cns_sede_id ?? c.cns_establecimiento_id) === this.form.establecimientoId);
+    const especialidad = this.especialidades.find(e => e.spc_id === medico?.mdc_especialidad_id);
     if (especialidad) {
       this.form.duracionCitaMinutos = especialidad.spc_duracion_consulta;
       this.form.cuposPresenciales = especialidad.spc_fichas_presenciales;
@@ -240,7 +277,13 @@ export class PlanificacionPage implements OnInit, OnDestroy {
       return;
     }
     this.guardando = true;
-    const datos: DatosPlanificacion = { ...this.form };
+    const medico = this.medicosFiltrados.find(m => m.mdc_id === this.form.medicoId);
+    if (!medico || !this.consultoriosFiltrados.some(c => c.cns_id === this.form.consultorioId)) {
+      this.guardando = false;
+      this.errorRegistro = 'Seleccione un médico y consultorio válidos para esta especialidad.';
+      return;
+    }
+    const datos: DatosPlanificacion = { ...this.form, especialidadId: medico.mdc_especialidad_id };
     this.planificacionService.crear(datos).subscribe({
       next: () => {
         this.guardando = false;

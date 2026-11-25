@@ -202,24 +202,24 @@
       <ion-list>
         <ion-item>
           <ion-label position="stacked">Establecimiento <ion-text color="danger">*</ion-text></ion-label>
-          <ion-select [(ngModel)]="form.establecimientoId" (ngModelChange)="onEspecialidadChange()" interface="action-sheet">
+          <ion-select [(ngModel)]="form.establecimientoId" (ngModelChange)="onEstablecimientoChange()" interface="action-sheet">
             <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option>
           </ion-select>
         </ion-item>
         <ion-item>
           <ion-label position="stacked">Especialidad <ion-text color="danger">*</ion-text></ion-label>
           <ion-select [(ngModel)]="form.especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet">
-            <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+            <ion-select-option *ngFor="let e of especialidadesFormulario" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
           </ion-select>
         </ion-item>
         <ion-item [disabled]="!form.especialidadId">
           <ion-label position="stacked">Médico <ion-text color="danger">*</ion-text></ion-label>
-          <ion-select [(ngModel)]="form.medicoId" placeholder="Seleccionar médico" interface="action-sheet">
+          <ion-select [(ngModel)]="form.medicoId" (ngModelChange)="onMedicoChange()" placeholder="Seleccionar médico" interface="action-sheet">
             <ion-select-option *ngFor="let m of medicosFiltrados" [value]="m.mdc_id" [disabled]="!!ausenciaMedico(m.mdc_id)">{{ 'Dr. ' + m.mdc_apellido_paterno + ', ' + m.mdc_nombre }}{{ ausenciaMedico(m.mdc_id) ? ' · Ausente en esta fecha' : '' }}</ion-select-option>
           </ion-select>
           <p class="hint-disponibilidad" *ngIf="form.especialidadId && medicosFiltrados.length===0">No hay médicos de esta especialidad en el establecimiento seleccionado.</p>
         </ion-item>
-        <ion-item [disabled]="!form.especialidadId">
+        <ion-item [disabled]="!form.medicoId">
           <ion-label position="stacked">Consultorio <ion-text color="danger">*</ion-text></ion-label>
           <ion-select [(ngModel)]="form.consultorioId" placeholder="Seleccionar consultorio" interface="action-sheet">
             <ion-select-option *ngFor="let c of consultoriosFiltrados" [value]="c.cns_id">{{ c.cns_nombre }}</ion-select-option>

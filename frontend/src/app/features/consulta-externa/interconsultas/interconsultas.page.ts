@@ -1,3 +1,4 @@
+import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
@@ -31,6 +32,7 @@ interface PacienteAtendido {
 })
 export class InterconsultasPage implements OnInit {
   especialidades: Especialidad[] = [];
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   interconsultas: Interconsulta[] = [];
   cargando = true;
   vista: 'listado' | 'seleccion-paciente' | 'detalle' | 'nuevo' = 'listado';
@@ -106,7 +108,7 @@ export class InterconsultasPage implements OnInit {
     this.reservaService.listarReservas().pipe(
       map(reservas => reservas
         .filter(r =>
-          r.rsr_especialidad_id === this.especialidadAdmisionId &&
+          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadAdmisionId) &&
           r.rsr_fecha === this.fechaValidacion &&
           r.rsr_estado === 'atendida'
         )

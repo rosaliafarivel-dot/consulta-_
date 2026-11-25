@@ -131,4 +131,24 @@ async function revisarDicom(c){
     }return r;
   },{timeout:30000});
 }
-module.exports={sql,info,cache,hashArchivo,prepararFila,recibirManifestos,solicitudes,bloques,recibirBloques,materializar,registrar,rutaOrigen,revisarDicom};
+async function pruebaSinArchivo(c,id){
+  return c.p.$transaction(async tx=>{
+    const e=await A.exacto(c,tx,id);
+    if(!e?.base||!['ArchivoAdjunto','InstanciaDicom'].includes(e.modelo))return false;
+    const [campoRuta,familia]=RUTAS[e.modelo];
+    const m=c.metas.get(e.modelo);
+    const valor=campo=>JSON.parse(e.despues[m.campos.find(f=>f.campo===campo).columna].json);
+    const ruta=valor(campoRuta);
+    if(typeof ruta!=='string')return false;
+    if(e.modelo==='InstanciaDicom'){
+      const indice=/^uploads\/dicom\/estudio-(00[1-9]|010)\/imagen-001\.dcm$/.exec(ruta)?.[1];
+      if(!indice||String(valor('tamanioBytes'))!==String(524288+(Number(indice)-1)*40960))return false;
+    }else{
+      const indice=/^uploads\/archivos\/documento_([1-9]|10)\.pdf$/.exec(ruta)?.[1];
+      if(!indice||valor('nombre')!==`documento_${indice}.pdf`||valor('mime')!=='application/pdf'
+        ||valor('tamano')!==20480+(Number(indice)-1)*1024)return false;
+    }
+    try{rutaOrigen(c,familia,ruta);return false;}catch(e){return e.code==='ENOENT';}
+  },{isolationLevel:'RepeatableRead',timeout:30000});
+}
+module.exports={sql,info,cache,hashArchivo,prepararFila,recibirManifestos,solicitudes,bloques,recibirBloques,materializar,registrar,rutaOrigen,revisarDicom,pruebaSinArchivo};

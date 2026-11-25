@@ -12,7 +12,7 @@
     <ion-item class="filtro-item">
       <ion-label position="stacked">Especialidad</ion-label>
       <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
-        <ion-select-option *ngFor="let esp of especialidades" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+        <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="filtro-item">

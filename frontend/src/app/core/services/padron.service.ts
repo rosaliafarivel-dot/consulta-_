@@ -31,6 +31,7 @@ export class PadronService {
     conObservaciones?: boolean;
     paraBaja?: boolean;
     paraVinculo?: boolean;
+    derechosVigentes?: boolean;
     page?: number; limit?: number;
   } = {}): Observable<Pagina<Paciente>> {
     let params = new HttpParams();

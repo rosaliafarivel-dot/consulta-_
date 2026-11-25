@@ -15,38 +15,30 @@
     <div class="detalle-seccion">
       <h3 class="detalle-seccion-titulo">Datos del paciente</h3>
       <ng-container *ngIf="!personaEncontrada">
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Tipo de documento</ion-label>
-            <ion-select [(ngModel)]="tipoDocumento" (ngModelChange)="cambiarPaciente()" interface="popover">
-              <ion-select-option *ngFor="let tipo of tiposDocumento" [value]="tipo.valor">{{ tipo.etiqueta }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Número de documento <ion-text color="danger">*</ion-text></ion-label>
-            <ion-input [(ngModel)]="ciBusqueda" placeholder="Ej: 1234567" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
-          </ion-item>
-          <ion-item *ngIf="tipoDocumento === 'CI' || tipoDocumento === 'AUTO'">
-            <ion-label position="stacked">Complemento</ion-label>
-            <ion-input [(ngModel)]="complementoBusqueda" placeholder="Ej: 1A (opcional)" type="text" clearInput (keyup.enter)="buscarPersona()"></ion-input>
-          </ion-item>
-        </ion-list>
-        <div class="botones-accion">
-          <ion-button expand="block" color="primary" (click)="buscarPersona()" [disabled]="!ciBusqueda.trim() || buscandoPersona">
-            <ion-icon name="search-outline" slot="start"></ion-icon>
-            Buscar paciente
-          </ion-button>
+        <div class="busqueda-paciente">
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Buscar paciente <ion-text color="danger">*</ion-text></ion-label>
+              <ion-input [ngModel]="ciBusqueda" (ngModelChange)="alEscribirBusqueda($event)"
+                         placeholder="Nombre, CI, C.E., certificado, pasaporte o matrícula" type="text"
+                         clearInput (ionFocus)="abrirLista()" (ionBlur)="cerrarLista()"
+                         (keyup.enter)="buscarPersona()" aria-label="Buscar paciente por nombre o cualquier documento"></ion-input>
+            </ion-item>
+          </ion-list>
+          <ion-note class="hint-busqueda" *ngIf="!listaAbierta">
+            Busca por nombre, CI y complemento, carnet de extranjero, certificado de nacimiento, pasaporte, otro documento o matrícula.
+          </ion-note>
+          <div class="resultados-pacientes" *ngIf="listaAbierta" aria-label="Pacientes encontrados">
+            <div class="resultado-vacio" *ngIf="buscandoPersona" role="status">Buscando pacientes…</div>
+            <button type="button" *ngFor="let persona of coincidencias" [disabled]="buscandoPersona"
+                    (mousedown)="$event.preventDefault()" (click)="elegirPaciente(persona.id)">
+              <strong>{{ persona.nombreCompleto }}</strong>
+              <span>{{ etiquetasDocumento[persona.tipoDocumento] || persona.tipoDocumento }} · {{ persona.numeroDocumento || 'Sin documento' }}{{ persona.complemento ? '-' + persona.complemento : '' }} · {{ persona.rol === 'BENEFICIARIO' ? 'Beneficiario' : persona.rol === 'TITULAR' ? 'Titular' : 'Sin afiliación' }}</span>
+            </button>
+            <div class="resultado-vacio" *ngIf="!buscandoPersona && !coincidencias.length">{{ mensajeNoEncontrado }}</div>
+          </div>
         </div>
-        <ion-list *ngIf="coincidencias.length">
-          <ion-list-header>Selecciona al paciente</ion-list-header>
-          <ion-item *ngFor="let persona of coincidencias" [button]="true" [disabled]="buscandoPersona" (click)="elegirPaciente(persona.id)">
-            <ion-label>
-              <h3>{{ persona.nombreCompleto }}</h3>
-              <p>{{ persona.tipoDocumento }} {{ persona.numeroDocumento }}{{ persona.complemento ? '-' + persona.complemento : ' (sin complemento)' }}</p>
-            </ion-label>
-          </ion-item>
-        </ion-list>
-        <div class="mensaje-no-encontrado" *ngIf="mensajeNoEncontrado">
+        <div class="mensaje-no-encontrado" *ngIf="mensajeNoEncontrado && !listaAbierta">
           <ion-icon name="alert-circle-outline"></ion-icon>
           <p>{{ mensajeNoEncontrado }}</p>
         </div>

@@ -8,6 +8,39 @@
   }
 }
 
+.busqueda-paciente {
+  position: relative;
+}
+
+.resultados-pacientes {
+  max-height: 300px;
+  overflow-y: auto;
+  margin: 0;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  background: var(--ion-background-color);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .24);
+
+  button {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--app-border);
+    background: transparent;
+    color: var(--ion-text-color);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    &:last-child { border-bottom: 0; }
+    &:hover, &:focus-visible { background: var(--surface-sunken, rgba(128, 128, 128, .12)); }
+    span { font-size: .78rem; color: var(--app-text-2); }
+  }
+  .resultado-vacio { padding: 12px 14px; font-size: .85rem; color: var(--app-text-2); }
+}
+
 .hint-disponibilidad {
   margin: var(--space-1) 0 0;
   font-size: 0.8rem;

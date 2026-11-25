@@ -118,11 +118,17 @@ async function aceptarSemillas(c,semillas){
   await c.p.$transaction(async tx=>{
     for(const s of semillas){const m=c.metas.get(s.cuerpo?.modelo);if(!m||m.referencia||V.sha(V.canon(s.cuerpo))!==s.id)continue;
       const actual=await A.leer(tx,m,s.cuerpo.remota);
-      if(s.cuerpo.raizModificada||!actual||guarda(m,actual,c.key)!==s.cuerpo.guardaHospital){
+      // La identidad de la fila de la copia fue conciliada antes de publicar
+      // semillas. Por decisión institucional, Hyperium es la versión vigente
+      // para estas identidades compartidas, aunque Mercury la haya editado.
+      if(!actual){
         await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_semillas(id,cuerpo,confirmada,rechazada) VALUES($1,$2::jsonb,true,true) ON CONFLICT DO NOTHING`,s.id,V.canon(s.cuerpo));
         rechazadas.push(s.id);continue;
       }
-      await A.guardarAlias(tx,'principal',m,s.cuerpo.local,s.cuerpo.remota,'SEMILLA',false);aceptadas.push(s.id);
+      await A.guardarAlias(tx,'principal',m,s.cuerpo.local,s.cuerpo.remota,'SEMILLA',false);
+      await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_semillas(id,cuerpo,confirmada,rechazada) VALUES($1,$2::jsonb,true,false)
+        ON CONFLICT(id) DO UPDATE SET cuerpo=EXCLUDED.cuerpo,confirmada=true,rechazada=false`,s.id,V.canon(s.cuerpo));
+      aceptadas.push(s.id);
     }
   },{timeout:90000});return{aceptadas,rechazadas};
 }
@@ -132,7 +138,7 @@ async function confirmarSemillas(c,ids,rechazadas=[]){
     for(const id of ids){if(!/^[a-f0-9]{64}$/.test(id))continue;
       const [s]=await tx.$queryRawUnsafe(`SELECT cuerpo FROM ${A.TAB}v3_semillas WHERE id=$1`,id);if(!s)continue;
       await A.guardarAlias(tx,'hospital',c.metas.get(s.cuerpo.modelo),s.cuerpo.remota,s.cuerpo.local,'SEMILLA',false);
-      await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_semillas SET confirmada=true WHERE id=$1`,id);
+      await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_semillas SET confirmada=true,rechazada=false WHERE id=$1`,id);
     }
     if(!Array.isArray(rechazadas)||rechazadas.length>300)V.parar('RECHAZOS_DE_SEMILLAS_INVALIDOS');
     for(const id of rechazadas)if(/^[a-f0-9]{64}$/.test(id))await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_semillas SET confirmada=true,rechazada=true WHERE id=$1`,id);

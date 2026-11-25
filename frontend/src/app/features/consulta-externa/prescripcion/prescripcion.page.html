@@ -12,7 +12,7 @@
     <ion-item class="filtro-item">
       <ion-label position="stacked">Especialidad</ion-label>
       <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
-        <ion-select-option *ngFor="let esp of especialidades" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+        <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="filtro-item">
@@ -119,6 +119,8 @@
     </app-section-card>
 
     <app-section-card titulo="Agregar medicamento">
+      <p *ngIf="dictadosPendientes.length" role="status">{{ dictadosPendientes.length }} medicamento(s) dictado(s) pendientes de revisar.</p>
+      <ion-button *ngIf="dictadosPendientes.length && puedeCargarDictado" fill="outline" (click)="cargarSiguienteDictado()">Cargar siguiente medicamento dictado</ion-button>
       <ion-list>
         <ion-item *ngIf="!esOtros">
           <ion-label position="stacked">Medicamento</ion-label>
@@ -142,12 +144,14 @@
           <ion-label position="stacked">Frecuencia</ion-label>
           <ion-select [(ngModel)]="nuevoItem.frecuencia" placeholder="Seleccionar" interface="action-sheet">
             <ion-select-option *ngFor="let f of frecuencias" [value]="f">{{ f }}</ion-select-option>
+            <ion-select-option *ngIf="nuevoItem.frecuencia && !frecuencias.includes(nuevoItem.frecuencia)" [value]="nuevoItem.frecuencia">{{ nuevoItem.frecuencia }}</ion-select-option>
           </ion-select>
         </ion-item>
         <ion-item>
           <ion-label position="stacked">Duración</ion-label>
           <ion-select [(ngModel)]="nuevoItem.duracion" placeholder="Seleccionar" interface="action-sheet">
             <ion-select-option *ngFor="let d of duraciones" [value]="d">{{ d }}</ion-select-option>
+            <ion-select-option *ngIf="nuevoItem.duracion && !duraciones.includes(nuevoItem.duracion)" [value]="nuevoItem.duracion">{{ nuevoItem.duracion }}</ion-select-option>
           </ion-select>
         </ion-item>
       </ion-list>

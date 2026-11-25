@@ -39,17 +39,19 @@ async function estado(c){
     const [ctrl]=await tx.$queryRawUnsafe(`SELECT publicado,activo,migrado,confirmado FROM ${A.TAB}v3_control WHERE id=1`);
     const [out]=await tx.$queryRawUnsafe(`SELECT count(*)::text AS pendientes FROM ${A.TAB}eventos e WHERE e.origen=$1
       AND e.modelo NOT IN('HL7Mensaje','ConsentimientoAcceso','IinUsuarioAlmacen') ${c.nodo==='principal'?'AND e.afecta_hospital IS TRUE':''}
-      AND NOT EXISTS(SELECT 1 FROM ${A.TAB}confirmaciones a WHERE a.evento_id=e.evento_id AND a.destino=$2)`,c.nodo,c.nodo==='principal'?'hospital':'principal');
+      AND NOT EXISTS(SELECT 1 FROM ${A.TAB}confirmaciones a WHERE a.evento_id=e.evento_id AND a.destino=$2)
+      AND NOT EXISTS(SELECT 1 FROM ${A.TAB}v3_fallos_salida f WHERE f.evento_id=e.evento_id AND f.codigo='EXCLUIDO_PRUEBA_AUTORIZADO')`,c.nodo,c.nodo==='principal'?'hospital':'principal');
     const entradas=await tx.$queryRawUnsafe(`SELECT estado,codigo,count(*)::text AS cantidad FROM ${A.TAB}v3_entradas GROUP BY estado,codigo ORDER BY estado,codigo`);
     const [pend]=await tx.$queryRawUnsafe(`SELECT count(*) FILTER(WHERE NOT confirmada)::text AS pendientes,
       count(*) FILTER(WHERE rechazada)::text AS rechazadas FROM ${A.TAB}v3_semillas`);
     const [files]=await tx.$queryRawUnsafe(`SELECT count(*) FILTER(WHERE NOT completo)::text AS pendientes FROM ${A.TAB}v3_archivos`);
-    const fallos=await tx.$queryRawUnsafe(`SELECT f.codigo,e.modelo,count(*)::text AS cantidad FROM ${A.TAB}v3_fallos_salida f JOIN ${A.TAB}eventos e ON e.evento_id=f.evento_id GROUP BY f.codigo,e.modelo`);
+    const fallos=await tx.$queryRawUnsafe(`SELECT f.codigo,e.modelo,count(*)::text AS cantidad FROM ${A.TAB}v3_fallos_salida f JOIN ${A.TAB}eventos e ON e.evento_id=f.evento_id WHERE f.codigo<>'EXCLUIDO_PRUEBA_AUTORIZADO' GROUP BY f.codigo,e.modelo`);
+    const exclusiones=await tx.$queryRawUnsafe(`SELECT e.modelo,count(*)::text AS cantidad FROM ${A.TAB}v3_fallos_salida f JOIN ${A.TAB}eventos e ON e.evento_id=f.evento_id WHERE f.codigo='EXCLUIDO_PRUEBA_AUTORIZADO' GROUP BY e.modelo ORDER BY e.modelo`);
     const [aliases]=await tx.$queryRawUnsafe(`SELECT count(*)::text AS cantidad FROM ${A.TAB}v3_alias`);
     const pendientes=entradas.filter(r=>!['APLICADO','CUBIERTO_POR_BASE'].includes(r.estado)).reduce((s,r)=>s+BigInt(r.cantidad),0n);
     return{version:3,nodo:c.nodo,servicioConfigurado:!!ctrl.activo,cargaInicialPublicada:!!ctrl.publicado,
       cambiosAutomaticos:!!ctrl.activo,identidadesConfirmadas:!!ctrl.confirmado,intervaloSegundos:300,salientesPendientes:out.pendientes,entradas,semillas:pend,archivos:files,
-      fallosDeSalida:fallos,mapasInstalados:aliases.cantidad,conflictosDeSedeSeConservan:true,
+      fallosDeSalida:fallos,archivosDePruebaExcluidos:exclusiones,mapasInstalados:aliases.cantidad,conflictosDeSedeSeConservan:true,
       sincronizacionCompleta:!!ctrl.activo&&!!ctrl.confirmado&&!!ctrl.publicado&&out.pendientes==='0'&&pendientes===0n&&pend.pendientes==='0'&&pend.rechazadas==='0'&&files.pendientes==='0'&&fallos.length===0};
   },{isolationLevel:'RepeatableRead',timeout:30000});
 }
@@ -75,9 +77,52 @@ async function ciclo(c,maxMs=210000){
   }
   return{...resumen,principal:c.estadoRemoto||null};
 }
+async function finalizar(c){
+  const guardarResultado=(obj,nombre)=>{const destino=path.join(c.directorio,nombre),tmp=destino+'.'+require('node:crypto').randomUUID();fs.writeFileSync(tmp,V.canon(obj),{mode:0o600,flag:'wx'});fs.renameSync(tmp,destino);};
+  if(c.nodo==='principal')await c.p.$transaction(async tx=>{
+    const [hecho]=await tx.$queryRawUnsafe(`SELECT EXISTS(SELECT 1 FROM ${A.TAB}v3_migraciones WHERE id='politica-hyperium-v1') AS hecho`);
+    if(!hecho.hecho){
+      await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_semillas SET confirmada=false,rechazada=false WHERE rechazada`);
+      await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_migraciones(id,datos) VALUES('politica-hyperium-v1',$1::jsonb)`,V.canon({politica:'conservar-version-hyperium',aprobadoPor:'usuario',aplicadaEn:new Date().toISOString()}));
+    }
+  },{timeout:30000});
+  if(c.nodo==='principal'){
+    const aplicacion=await P.aplicarPendientes(c,15000);
+    const resultado={nodo:c.nodo,politica:'conservar-version-hyperium',politicaPreparada:true,aplicacion,estado:await estado(c),siguiente:'Ejecutar --finalizar en Mercury para intercambiar y drenar la cola.'};guardarResultado(resultado,'resultado-final-principal.json');console.log(V.canon(resultado));return;
+  }
+  const inicio=Date.now(),limite=3*60*60*1000;
+  let ciclos=0,progreso=0,ultimo,firmaAnterior,ciclosSinAvance=0;
+  const informar=resultado=>{
+    guardarResultado(resultado,'resultado-final-hospital.json');
+    console.log(V.canon(resultado));
+  };
+  console.log(V.canon({nodo:c.nodo,paso:'intercambiando_con_hyperium'}));
+  while(Date.now()-inicio<limite){
+    let r;
+    try{r=await ciclo(c,30000);}catch(e){
+      if(!redPendiente(e))throw e;
+      informar({nodo:c.nodo,completado:false,intercambioPendiente:true,...errorSeguro(e),estado:await estado(c),estadoPrincipal:c.estadoRemoto??null});return;
+    }
+    ciclos++;progreso+=r.enviados+r.recibidos+r.aplicados+r.bloques;
+    ultimo=await estado(c);
+    const resultado={nodo:c.nodo,ciclos,progreso,estado:ultimo,estadoPrincipal:r.principal};
+    if(ultimo.sincronizacionCompleta&&r.principal?.sincronizacionCompleta){informar({...resultado,completado:true});return;}
+    const firma=V.canon([ultimo,r.principal]);
+    ciclosSinAvance=firma===firmaAnterior&&!r.bloques?ciclosSinAvance+1:0;
+    firmaAnterior=firma;
+    if(ciclosSinAvance>=6){informar({...resultado,completado:false,requiereRevision:true,codigo:'PENDIENTES_SIN_AVANCE'});return;}
+    if(ciclosSinAvance===0||ciclosSinAvance===3)console.log(V.canon({paso:'intercambio',ciclos,progreso,
+      enviosMercury:ultimo.salientesPendientes,enviosHyperium:r.principal?.salientesPendientes}));
+    if(ciclosSinAvance)await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  informar({nodo:c.nodo,completado:false,ciclos,progreso,estado:ultimo,estadoPrincipal:c.estadoRemoto??null,
+    requiereRevision:true,codigo:'TIEMPO_MAXIMO_DE_DRENAJE'});
+}
+async function finalizarNodo(nodo){const c=await cargar(nodo);try{await finalizar(c);}finally{await c.p.$disconnect();}}
 async function main(){
-  const[modo,nodo,...extra]=process.argv.slice(2);if(extra.length||!['servidor','ciclo','estado','inicializar'].includes(modo))V.parar('USO_INVALIDO');
+  const[modo,nodo,...extra]=process.argv.slice(2);if(extra.length||!['servidor','ciclo','estado','inicializar','finalizar'].includes(modo))V.parar('USO_INVALIDO');
   const c=await cargar(nodo);
+  if(modo==='finalizar'){try{await finalizar(c);}finally{await c.p.$disconnect();}return;}
   if(modo==='estado'){try{console.log(V.canon(await estado(c)));}finally{await c.p.$disconnect();}return;}
   if(modo==='inicializar'){try{await inicializar(c);console.log(V.canon(await estado(c)));}finally{await c.p.$disconnect();}return;}
   if(modo==='ciclo'){
@@ -99,4 +144,4 @@ async function main(){
   for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{clearInterval(timer);servidor.close(()=>c.p.$disconnect().finally(()=>process.exit(0)));});
 }
 if(require.main===module)main().catch(e=>{console.error(V.canon(errorSeguro(e)));process.exitCode=1;});
-module.exports={cargar,estado,inicializar,ciclo,errorSeguro,redPendiente};
+module.exports={cargar,estado,inicializar,ciclo,finalizar,finalizarNodo,errorSeguro,redPendiente};

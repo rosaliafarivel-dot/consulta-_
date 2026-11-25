@@ -170,9 +170,14 @@ Extrae la información y devuelve el JSON.`;
     medicamentos: Medicamento[],
     diagnosticos: Diagnostico[]
   ): Observable<ExtraccionPrescripcion> {
-    const listaMedicamentos = medicamentos
+    const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const palabras = new Set(normalizar(transcripcion).split(/[^a-z0-9]+/).filter(p => p.length >= 3));
+    const puntuacion = (m: Medicamento) => [m.mdm_nombre_comercial, m.mdm_principio_activo]
+      .reduce((total, nombre) => total + normalizar(nombre || '').split(/[^a-z0-9]+/)
+        .filter(p => p.length >= 3 && palabras.has(p)).length, 0);
+    const listaMedicamentos = [...medicamentos].sort((a, b) => puntuacion(b) - puntuacion(a))
       .slice(0, 200)
-      .map(m => `${m.mdm_id}|${m.mdm_nombre_comercial}`)
+      .map(m => `${m.mdm_id}|${m.mdm_nombre_comercial}|${m.mdm_principio_activo}|${m.mdm_concentracion}|${m.mdm_forma_farmaceutica}`)
       .join('\n');
     const listaCie10 = diagnosticos
       .slice(0, 200)
@@ -190,13 +195,14 @@ Campos a extraer:
 
 Reglas:
 1. Solo incluye medicamentos que existan en la lista provista (coincidencia por nombre). Si el médico menciona un medicamento que no está en la lista, ignóralo (no lo inventes ni lo aproximes).
-2. Si no se menciona dosis/frecuencia/duración de un medicamento, omite ese ítem del arreglo.
-3. No inventes datos.`;
+2. Incluye el medicamento identificado aunque falte dosis, frecuencia o duración. Deja cada campo ausente como cadena vacía.
+3. No inventes datos ni completes indicaciones por conocimiento médico. Si existen varias presentaciones o concentraciones y el dictado no permite distinguirlas, no elijas una arbitrariamente.
+4. Identifica el medicamento por nombre comercial o principio activo, únicamente si hay una coincidencia clara.`;
 
     const userMessage = `Transcripción del médico:
 "${transcripcion}"
 
-Lista de medicamentos disponibles (formato: id|nombre):
+Lista de medicamentos disponibles (formato: id|nombre comercial|principio activo|concentración|forma):
 ${listaMedicamentos}
 
 Lista de diagnósticos CIE-10 disponibles (formato: id|codigo|nombre):

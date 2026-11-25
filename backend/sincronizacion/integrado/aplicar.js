@@ -3,11 +3,12 @@ const V = require('./valores'), A = require('./almacen');
 const { q, canon, sha, parar, clave, celda, filaJson, iguales, validarFila } = V;
 const SUJETOS = new Set(['personaId','pacienteId','empleadoId','activoId','contratoId','afiliacionId','titularId','beneficiarioId','solicitudId']);
 const ARCHIVOS = new Set(['ArchivoAdjunto','InstanciaDicom','RrhhDocumentoEmpleado']);
+const {enlaceUsuarioLocal}=require('./relaciones-logicas');
 function cambios(m, antes, despues, local) {
   const data = {}, conflicto = [];
   for (const f of m.campos) {
     const col = f.columna;
-    if (m.claves.includes(col) || m.tecnicos.includes(col) || (m.modelo === 'PersonalEmpleado' && f.campo === 'usuarioId')) continue;
+    if (m.claves.includes(col) || m.tecnicos.includes(col) || enlaceUsuarioLocal(m.modelo,f.campo)) continue;
     if (iguales(antes[col], despues[col], f) || iguales(local[col], despues[col], f)) continue;
     if (!iguales(local[col], antes[col], f)) conflicto.push(col); else data[col] = despues[col];
   }
@@ -26,6 +27,7 @@ function campo(m, nombre) { return m.campos.find(f => f.campo === nombre)?.colum
 function nativos(m) {
   if (m.modelo === 'Persona') return [['tipoDocumento','numeroDocumento','complemento'],['matricula']].map(a => a.map(n => campo(m,n)));
   if (m.modelo === 'PersonalEmpleado') return [[campo(m,'ci')]];
+  if (m.modelo === 'ActivoCustodio') return m.unicos.filter(cols=>!cols.includes(campo(m,'usuarioId')));
   if (m.modelo === 'ContratoPersonal') return [['empleadoId','numero','fechaInicio'].map(n => campo(m,n))];
   if (m.modelo === 'Afiliacion') return [['personaId','empleadorId','fechaInicio','enteGestor'].map(n => campo(m,n))];
   return m.unicos;
@@ -50,7 +52,7 @@ async function traducir(c, tx, m, row, frame, cache, pila, anterior=false) {
     fila[m.columnaSede] = { json: JSON.parse(nueva).stb_id.toString(), sqlNull:false };
   }
   for (const r of m.relaciones) {
-    if (r.desde.some(col => fila[col].sqlNull) || (m.modelo === 'PersonalEmpleado' && r.destino === 'Usuario')) continue;
+    if (r.desde.some(col => fila[col].sqlNull) || (r.destino === 'Usuario' && r.desde.some(col=>enlaceUsuarioLocal(m.modelo,m.campos.find(f=>f.columna===col)?.campo)))) continue;
     const dm = c.metas.get(r.destino); if (!dm) parar('REFERENCIA_SIN_MODELO');
     const columnas = r.hacia.map(n => campo(dm,n));
     const pk = '{' + columnas.slice().sort().map(col => JSON.stringify(col) + ':' + row[r.desde[columnas.indexOf(col)]].json).join(',') + '}';
@@ -59,7 +61,7 @@ async function traducir(c, tx, m, row, frame, cache, pila, anterior=false) {
     const [traducida] = await tx.$queryRawUnsafe(`SELECT ${V.exprFila('x',dm)} AS fila FROM jsonb_populate_record(NULL::public.${q(dm.tabla)},$1::jsonb)x`, local);
     r.desde.forEach((col,i) => { fila[col] = traducida.fila[columnas[i]]; });
   }
-  if (m.modelo === 'PersonalEmpleado') {
+  if (enlaceUsuarioLocal(m.modelo,'usuarioId')) {
     const col = campo(m,'usuarioId'); if(col) fila[col] = celda(null); // vínculo de acceso exclusivamente local
   }
   await require('./referencias').traducirExtras(c,m,fila,resolverRef);
@@ -74,7 +76,8 @@ async function resolver(c, tx, m, remota, frame, cache, pila = new Set()) {
     const contexto=frame.contexto.find(x=>x.modelo===m.modelo&&x.clave===remota);
     if(m.columnaSede&&contexto&&!contexto.fila[m.columnaSede].sqlNull){
       const dm=c.metas.get('Establecimiento'),sitio=await resolver(c,tx,dm,'{"stb_id":'+contexto.fila[m.columnaSede].json+'}',frame,cache,pila);
-      if(actual[m.columnaSede].sqlNull||actual[m.columnaSede].json!==String(JSON.parse(sitio).stb_id))parar('REFERENCIA_CON_CONFLICTO_DE_SEDE');
+      if((actual[m.columnaSede].sqlNull||actual[m.columnaSede].json!==String(JSON.parse(sitio).stb_id))
+        &&!(c.nodo==='hospital'&&frame.origen==='principal')&&!(c.nodo==='principal'&&frame.origen==='hospital'))parar('REFERENCIA_CON_CONFLICTO_DE_SEDE');
     }
     cache.set(k,previa);return previa;
   }
@@ -115,7 +118,8 @@ async function resolver(c, tx, m, remota, frame, cache, pila = new Set()) {
   if (coincidencias.size) {
     const [pk, row] = [...coincidencias][0];
     if (!sujetoIgual(m,fila,row)) parar('CLAVE_UNICA_DE_OTRO_SUJETO');
-    if(m.columnaSede&&!iguales(fila[m.columnaSede],row[m.columnaSede],m.campos.find(f=>f.columna===m.columnaSede)))
+    if(m.columnaSede&&!iguales(fila[m.columnaSede],row[m.columnaSede],m.campos.find(f=>f.columna===m.columnaSede))
+      &&!(c.nodo==='principal'&&frame.origen==='hospital'))
       parar('CLAVE_UNICA_EN_OTRA_SEDE');
     if(m.modelo==='Usuario')for(const f of m.campos.filter(f=>!m.claves.includes(f.columna)))
       if(!iguales(fila[f.columna],row[f.columna],f))parar('USUARIO_LOCAL_DIFERENTE');
@@ -178,17 +182,30 @@ async function aplicarFrame(c,tx,e,cache) {
     if (!auditoria && !cargaCentral && !esH(antes) && !esH(despues)) parar('SEDE_NO_AUTORIZADA');
     if (!eraNueva && !auditoria && !cargaCentral && !esH(actual) && !esH(despues)) parar('SEDE_LOCAL_NO_AUTORIZADA');
     if(e.operacion==='UPDATE'&&!eraNueva&&!iguales(actual[site],antes[site],m.campos.find(f=>f.columna===site))
-      &&!iguales(actual[site],despues[site],m.campos.find(f=>f.columna===site)))parar('CONFLICTO_DE_SEDE');
+      &&!iguales(actual[site],despues[site],m.campos.find(f=>f.columna===site))&&!(c.nodo==='principal'&&e.origen==='hospital'))parar('CONFLICTO_DE_SEDE');
   }
   if (e.operacion === 'UPDATE') {
     for (const col of m.claves) { antes[col]=actual[col]; despues[col]=actual[col]; }
     const cambio = cambios(m,antes,despues,actual);
-    if (cambio.conflicto.length) {const e=new V.Pendiente('CONFLICTO_DE_EDICION');e.versionLocal=actual;throw e;}
+    if(cambio.conflicto.length&&c.nodo==='principal'&&e.origen==='hospital'){
+      await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_conflictos(evento_id,codigo,version_remota,version_local)
+        VALUES($1::uuid,'RESUELTO_CONSERVAR_HYPERIUM',$2::jsonb,$3::jsonb) ON CONFLICT(evento_id) DO UPDATE SET codigo=EXCLUDED.codigo,version_remota=EXCLUDED.version_remota,version_local=EXCLUDED.version_local`,e.evento_id,V.filaJson(despues),V.filaJson(actual));
+    }else if (cambio.conflicto.length && !(c.nodo==='hospital'&&e.origen==='principal')) {const e=new V.Pendiente('CONFLICTO_DE_EDICION');e.versionLocal=actual;throw e;}
     // Los campos JSON/polimórficos y archivos necesitan adaptadores de referencia
     // antes de permitir modificaciones; no se marcan silenciosamente aplicados.
-    if (Object.keys(cambio.data).length) await A.escribir(tx,m,cambio.data,local,false);
+    if(c.nodo==='principal'&&e.origen==='hospital'&&cambio.conflicto.length){
+      // Hyperium es la versión elegida en un conflicto de edición concurrente.
+    }else if(c.nodo==='hospital'&&e.origen==='principal'){
+      const data={};for(const f of m.campos)if(!m.claves.includes(f.columna)&&!m.tecnicos.includes(f.columna)
+        &&!enlaceUsuarioLocal(m.modelo,f.campo))data[f.columna]=despues[f.columna];
+      if(Object.keys(data).some(k=>!iguales(data[k],actual[k],m.campos.find(f=>f.columna===k)))){
+        await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_conflictos(evento_id,codigo,version_remota,version_local)
+          VALUES($1::uuid,'RESUELTO_CONSERVAR_HYPERIUM',$2::jsonb,$3::jsonb) ON CONFLICT(evento_id) DO UPDATE SET codigo=EXCLUDED.codigo,version_remota=EXCLUDED.version_remota,version_local=EXCLUDED.version_local`,e.evento_id,V.filaJson(despues),V.filaJson(actual));
+        await A.escribir(tx,m,data,local,false);
+      }
+    }else if (Object.keys(cambio.data).length) await A.escribir(tx,m,cambio.data,local,false);
   } else if (e.operacion === 'DELETE') {
-    for (const f of m.campos.filter(f=>!m.claves.includes(f.columna)&&!m.tecnicos.includes(f.columna)&&!(m.modelo==='PersonalEmpleado'&&f.campo==='usuarioId'))) if(!iguales(antes[f.columna],actual[f.columna],f))parar('BORRADO_CON_CAMBIOS_LOCALES');
+    for (const f of m.campos.filter(f=>!m.claves.includes(f.columna)&&!m.tecnicos.includes(f.columna)&&!enlaceUsuarioLocal(m.modelo,f.campo))) if(!iguales(antes[f.columna],actual[f.columna],f))parar('BORRADO_CON_CAMBIOS_LOCALES');
     const fks=await tx.$queryRawUnsafe(`SELECT ns.nspname AS esquema,t.relname AS tabla,
       ARRAY(SELECT a.attname FROM unnest(co.conkey) WITH ORDINALITY k(n,pos) JOIN pg_attribute a ON a.attrelid=co.conrelid AND a.attnum=k.n ORDER BY k.pos) AS desde,
       ARRAY(SELECT a.attname FROM unnest(co.confkey) WITH ORDINALITY k(n,pos) JOIN pg_attribute a ON a.attrelid=co.confrelid AND a.attnum=k.n ORDER BY k.pos) AS hacia
@@ -206,8 +223,17 @@ async function aplicarFrame(c,tx,e,cache) {
     await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_alias SET borrada=true WHERE origen=$1 AND modelo=$2 AND remota=$3`,e.origen,m.modelo,e.clave);
   } else if (!eraNueva) {
     const distintos = m.campos.filter(f=>!m.claves.includes(f.columna)&&!m.tecnicos.includes(f.columna)
-      && !(m.modelo==='PersonalEmpleado'&&f.campo==='usuarioId')).some(f=>!iguales(despues[f.columna],actual[f.columna],f));
-    if (distintos) {const err=new V.Pendiente(e.base?'DIFERENCIA_DE_CARGA_INICIAL':'INSERT_YA_EXISTE_CON_DIFERENCIAS');err.versionLocal=actual;throw err;}
+      && !enlaceUsuarioLocal(m.modelo,f.campo)).some(f=>!iguales(despues[f.columna],actual[f.columna],f));
+    if(distintos&&c.nodo==='principal'&&e.origen==='hospital'&&e.base){
+      await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_conflictos(evento_id,codigo,version_remota,version_local)
+        VALUES($1::uuid,'RESUELTO_CONSERVAR_HYPERIUM',$2::jsonb,$3::jsonb) ON CONFLICT(evento_id) DO UPDATE SET codigo=EXCLUDED.codigo,version_remota=EXCLUDED.version_remota,version_local=EXCLUDED.version_local`,e.evento_id,V.filaJson(despues),V.filaJson(actual));
+    }else if(distintos&&c.nodo==='hospital'&&e.origen==='principal'&&e.base){
+      const data={};for(const f of m.campos)if(!m.claves.includes(f.columna)&&!m.tecnicos.includes(f.columna)
+        &&!enlaceUsuarioLocal(m.modelo,f.campo))data[f.columna]=despues[f.columna];
+      await tx.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_conflictos(evento_id,codigo,version_remota,version_local)
+        VALUES($1::uuid,'RESUELTO_CONSERVAR_HYPERIUM',$2::jsonb,$3::jsonb) ON CONFLICT(evento_id) DO UPDATE SET codigo=EXCLUDED.codigo,version_remota=EXCLUDED.version_remota,version_local=EXCLUDED.version_local`,e.evento_id,V.filaJson(despues),V.filaJson(actual));
+      await A.escribir(tx,m,data,local,false);
+    }else if (distintos) {const err=new V.Pendiente(e.base?'DIFERENCIA_DE_CARGA_INICIAL':'INSERT_YA_EXISTE_CON_DIFERENCIAS');err.versionLocal=actual;throw err;}
   }
   await tx.$executeRawUnsafe(`UPDATE ${A.TAB}v3_entradas SET estado='APLICADO',codigo=NULL WHERE evento_id=$1::uuid`,e.evento_id);
   await tx.$executeRawUnsafe(`UPDATE ${A.TAB}entrantes SET estado='APLICADO' WHERE evento_id=$1::uuid`,e.evento_id);

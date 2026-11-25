@@ -29,10 +29,10 @@ function reglas(metas){
 }
 function tipoEntidad(c,m,fila){
   const f=m.campos.find(f=>['entidadTipo','entidad'].includes(f.campo));if(!f||fila[f.columna].sqlNull)return null;
-  const raw=JSON.parse(fila[f.columna].json),tipo=String(raw).toLowerCase();
+  const raw=JSON.parse(fila[f.columna].json),tipo=String(raw).trim().toLowerCase();
   const rrhh={empleado:'PersonalEmpleado',contrato:'ContratoPersonal',asistencia:'AsistenciaPersonal',solicitud_vacacion:'SolicitudVacacionPersonal',regional:'RrhhRegional',tipo_contrato:'RrhhTipoContrato',tipo_permiso:'RrhhTipoPermiso',tipo_documento:'RrhhTipoDocumento',feriado:'RrhhFeriado'};
   if(m.modelo==='RrhhAuditoria'&&rrhh[tipo])return rrhh[tipo];
-  if(m.modelo==='BitacoraAlmacen')return({almacen:'Almacen',ingreso:'IngresoCabecera',remision:'RemisionCabecera',transferencia:'TransferenciaCabecera',baja:'BajaCabecera',inventario:'InventarioFisicoCabecera',lote:'LoteAlmacen'})[tipo]||null;
+  if(m.modelo==='BitacoraAlmacen')return({almacen:'Almacen',ingreso:'IngresoCabecera',remision:'RemisionCabecera',remisión:'RemisionCabecera',transferencia:'TransferenciaCabecera',baja:'BajaCabecera',inventario:'InventarioFisicoCabecera',lote:'LoteAlmacen',proveedor:'Proveedor',minimo:'StockMinimoAlmacen'})[tipo]||null;
   return c.reglas.tipos.get(tipo)||null;
 }
 function extras(c,m,fila){
@@ -47,9 +47,15 @@ function extras(c,m,fila){
   if(['NotificacionEpidemiologica','ConsentimientoProcedimiento'].includes(m.modelo)){
     const col=m.campos.find(f=>f.campo==='origenId').columna,tipo=m.campos.find(f=>f.campo==='origenTipo').columna;
     if(!fila[col].sqlNull){
-      const destino=({triaje:'Triaje',internacion:'PacienteInternado',cirugia:'Cirugia'})[JSON.parse(fila[tipo].json)];
-      if(!destino)parar('REFERENCIA_DE_ORIGEN_REQUIERE_REVISION');
-      refs.push({destino,clave:'{'+JSON.stringify(c.metas.get(destino).claves[0])+':'+fila[col].json+'}',columna:col});
+      const origen=JSON.parse(fila[tipo].json);
+      // Referencia histórica externa, no es una FK del esquema actual. Se
+      // conserva el par tipo/ID tal como fue registrado y no se enlaza por
+      // coincidencia numérica con una cirugía u otro episodio local.
+      if(!(m.modelo==='ConsentimientoProcedimiento'&&origen==='procedimiento_invasivo')){
+        const destino=({triaje:'Triaje',internacion:'PacienteInternado',cirugia:'Cirugia'})[origen];
+        if(!destino)parar('REFERENCIA_DE_ORIGEN_REQUIERE_REVISION');
+        refs.push({destino,clave:'{'+JSON.stringify(c.metas.get(destino).claves[0])+':'+fila[col].json+'}',columna:col});
+      }
     }
   }
   const f=m.campos.find(f=>f.campo==='entidadId');

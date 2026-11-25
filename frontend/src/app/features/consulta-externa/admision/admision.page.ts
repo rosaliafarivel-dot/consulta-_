@@ -1,3 +1,4 @@
+import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
@@ -11,6 +12,7 @@ import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
 
 /** Fila del listado de fichas de hoy para la especialidad elegida. */
 interface FichaHoy {
@@ -37,6 +39,7 @@ interface FichaHoy {
 })
 export class AdmisionPage implements OnInit {
   especialidades: Especialidad[] = [];
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   especialidadId: number | null = null;
   cargandoEspecialidades = true;
 
@@ -84,6 +87,10 @@ export class AdmisionPage implements OnInit {
     return this.especialidades.find(e => e.spc_id === id)?.spc_nombre ?? '';
   }
 
+  private requiereSignosVitales(): boolean {
+    return codigoEspecialidad(this.especialidades, this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
+  }
+
   /** Carga el listado de fichas (reservas) de hoy para la especialidad elegida. */
   private cargarFichasHoy(): void {
     if (!this.especialidadId) {
@@ -94,7 +101,7 @@ export class AdmisionPage implements OnInit {
     this.reservaService.listarReservas().pipe(
       map(reservas => reservas
         .filter(r =>
-          r.rsr_especialidad_id === this.especialidadId &&
+          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
           (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
         )
@@ -171,7 +178,9 @@ export class AdmisionPage implements OnInit {
       next: () => {
         this.admitiendo = false;
         this.admitido = true;
-        this.router.navigate(['/consulta-externa/signos-vitales']);
+        this.router.navigate([this.requiereSignosVitales()
+          ? '/consulta-externa/signos-vitales'
+          : '/consulta-externa/consulta']);
       },
       error: err => {
         this.admitiendo = false;

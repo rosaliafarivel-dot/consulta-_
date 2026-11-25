@@ -54,10 +54,15 @@ async function saliente(c,pedidos=[]){
   if(!c.ultimaRevisionArchivos||Date.now()-c.ultimaRevisionArchivos>=300000){
     c.ultimaRevisionArchivos=Date.now();
     const fallos=await c.p.$queryRawUnsafe(`SELECT f.evento_id::text AS id FROM ${A.TAB}v3_fallos_salida f JOIN ${A.TAB}eventos e ON e.evento_id=f.evento_id
-      WHERE f.codigo='ARCHIVO_LOCAL_NO_DISPONIBLE' OR(f.codigo='REFERENCIA_JSON_AMBIGUA' AND e.modelo='CierreCensoEnfermeria') ORDER BY f.creado_en LIMIT 20`);
+      WHERE f.codigo='ARCHIVO_LOCAL_NO_DISPONIBLE'
+        OR(f.codigo='REFERENCIA_JSON_AMBIGUA' AND e.modelo='CierreCensoEnfermeria')
+        OR(f.codigo='REFERENCIA_DE_ORIGEN_REQUIERE_REVISION' AND e.modelo='ConsentimientoProcedimiento')
+        OR(f.codigo='REFERENCIA_POLIMORFICA_DESCONOCIDA' AND e.modelo='BitacoraAlmacen')
+      ORDER BY f.creado_en,f.evento_id LIMIT 20`);
     for(const f of fallos)try{await marco(c,f.id);await c.p.$executeRawUnsafe(`DELETE FROM ${A.TAB}v3_fallos_salida WHERE evento_id=$1::uuid`,f.id);}catch(e){
       if(!e.codigo&&!['ENOENT','EACCES','ENOTDIR'].includes(e.code))throw e;
-      await c.p.$executeRawUnsafe(`UPDATE ${A.TAB}v3_fallos_salida SET codigo=$2 WHERE evento_id=$1::uuid`,f.id,e.codigo||'ARCHIVO_LOCAL_NO_DISPONIBLE');
+      const codigo=e.code==='ENOENT'&&await require('./archivos').pruebaSinArchivo(c,f.id)?'EXCLUIDO_PRUEBA_AUTORIZADO':e.codigo||'ARCHIVO_LOCAL_NO_DISPONIBLE';
+      await c.p.$executeRawUnsafe(`UPDATE ${A.TAB}v3_fallos_salida SET codigo=$2,creado_en=now() WHERE evento_id=$1::uuid`,f.id,codigo);
     }
   }
   const peer=c.nodo==='principal'?'hospital':'principal';
@@ -69,7 +74,8 @@ async function saliente(c,pedidos=[]){
   const eventos=[];let bytes=0,grandes=0;
   const [semillasPendientes]=await c.p.$queryRawUnsafe(`SELECT EXISTS(SELECT 1 FROM ${A.TAB}v3_semillas WHERE NOT confirmada) OR NOT (SELECT confirmado FROM ${A.TAB}v3_control WHERE id=1) AS hay`);
   for(const r of c.nodo==='principal'&&semillasPendientes.hay?[]:ids){try{const e=await marco(c,r.id);if(!e)continue;const size=Buffer.byteLength(V.canon(e));if(bytes+size>CUPO)break;eventos.push(e);bytes+=size;}catch(e){if(!e.codigo&&!['ENOENT','EACCES','ENOTDIR'].includes(e.code))throw e;grandes++;
-    await c.p.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_fallos_salida(evento_id,codigo) VALUES($1::uuid,$2) ON CONFLICT DO NOTHING`,r.id,e.codigo||'ARCHIVO_LOCAL_NO_DISPONIBLE');
+    const codigo=e.code==='ENOENT'&&await require('./archivos').pruebaSinArchivo(c,r.id)?'EXCLUIDO_PRUEBA_AUTORIZADO':e.codigo||'ARCHIVO_LOCAL_NO_DISPONIBLE';
+    await c.p.$executeRawUnsafe(`INSERT INTO ${A.TAB}v3_fallos_salida(evento_id,codigo) VALUES($1::uuid,$2) ON CONFLICT(evento_id) DO UPDATE SET codigo=EXCLUDED.codigo`,r.id,codigo);
   }}
   const txs=[...new Set(eventos.map(e=>e.transaccion))];
   const transacciones=await c.p.$queryRawUnsafe(`SELECT transaccion,count(*)::text AS esperados FROM ${A.TAB}eventos

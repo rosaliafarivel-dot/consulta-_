@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
 function construir(nombre='instalar-sync-integrado.js'){
-  if(!['instalar-sync-integrado.js','instalar-sync-integrado-v2.js','instalar-sync-integrado-v3.js','instalar-sync-integrado-v4.js','instalar-sync-integrado-v5.js','instalar-sync-integrado-v6.js','instalar-sync-integrado-v7.js'].includes(nombre))throw Error('NOMBRE_DE_PAQUETE_INVALIDO');
+  if(!/^instalar-sync-integrado(?:-v(?:[2-9]|[1-9]\d+))?\.js$/.test(nombre))throw Error('NOMBRE_DE_PAQUETE_INVALIDO');
   const nombres=fs.readdirSync(__dirname).filter(n=>n.endsWith('.js')&&!n.endsWith('.test.js')&&!['empaquetar.js'].includes(n)).sort();
   const archivos=Object.fromEntries(nombres.map(n=>[n,fs.readFileSync(path.join(__dirname,n),'utf8')]));
   const manifiesto=Object.fromEntries(Object.entries(archivos).map(([n,v])=>[n,hash(v)]));
@@ -15,7 +15,7 @@ const manifiesto=${JSON.stringify(manifiesto)};
 const release=${JSON.stringify(release)};
 async function iniciar(){
  const [nodo,modo,...extra]=process.argv.slice(2);
- if(extra.length||modo&&!['--estado','--actualizar-motor','--revisar-archivos'].includes(modo)||!['principal','hospital'].includes(nodo))throw Error('Uso: node instalar-sync-integrado.js principal|hospital [--estado|--actualizar-motor|--revisar-archivos]');
+ if(extra.length||modo&&!['--estado','--actualizar-motor','--revisar-archivos','--finalizar'].includes(modo)||!['principal','hospital'].includes(nodo))throw Error('Uso: node instalar-sync-integrado.js principal|hospital [--estado|--actualizar-motor|--revisar-archivos|--finalizar]');
  const host={principal:'hyperium-hpelitedesk800g2twr',hospital:'mercury-systemproductname'}[nodo];
  if(process.platform!=='linux'||os.hostname()!==host||process.getuid()===0)throw Error('Ejecutar con el usuario kdu en el servidor correspondiente; no usar sudo node.');
  const base=path.join(os.homedir(),'integra-sync-integrado','releases'),dir=path.join(base,release);
@@ -29,6 +29,7 @@ async function iniciar(){
    }else fs.writeFileSync(destino,codigo,{mode:0o600,flag:'wx'});
  }
  if(modo==='--actualizar-motor')await require(path.join(dir,'instalador.js')).actualizarMotor(nodo,dir);
+ else if(modo==='--finalizar')await require(path.join(dir,'main.js')).finalizarNodo(nodo);
  else if(modo==='--estado'||modo==='--revisar-archivos'){
    const m=require(path.join(dir,'main.js')),c=await m.cargar(nodo);
    try{console.log(JSON.stringify(modo==='--estado'?await m.estado(c):await require(path.join(dir,'archivos.js')).revisarDicom(c),null,2));}finally{await c.p.$disconnect();}

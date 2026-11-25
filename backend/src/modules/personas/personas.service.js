@@ -227,7 +227,7 @@ function separarCi(entrada) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -242,10 +242,23 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   if (termino) {
     const ci = separarCi(termino);
     const prefijoMatricula = /^(?:\d{2}|\d{4})-\d{4}$/.test(termino);
+    const documentoPrefijado = /^(C\.?I\.?|C\.?E\.?|CIE|CN|CERT_NAC|CERTIFICADO(?:_DE)?_?NACIMIENTO|CERTIFICADO\s+DE\s+NACIMIENTO|PAS|PASAPORTE|OTRO)\s+(.+)$/i.exec(termino);
+    if (documentoPrefijado) {
+      const tipoEntrada = documentoPrefijado[1].replace(/\./g, '').replace(/\s+/g, '_');
+      const tipo = tipoEntrada.startsWith('CERTIFICADO') ? 'CERT_NAC' : normalizarTipoDocumento(tipoEntrada);
+      const documento = tipo === 'CI' ? separarCi(documentoPrefijado[2]) : { numero: documentoPrefijado[2].trim() };
+      condiciones.push({
+        tipoDocumento: filtroTipoDocumento(tipo),
+        numeroDocumento: { contains: documento.numero, mode: 'insensitive' },
+        ...(documento.complemento ? { complemento: { startsWith: documento.complemento, mode: 'insensitive' } } : {}),
+      });
+    }
     const filtroCi = ci.complemento && !prefijoMatricula
       ? { tipoDocumento: 'CI', numeroDocumento: ci.numero, complemento: { equals: ci.complemento, mode: 'insensitive' } }
       : /^CI\s+\d+$/i.test(termino) ? { tipoDocumento: 'CI', numeroDocumento: ci.numero } : null;
-    if (filtroCi) {
+    if (documentoPrefijado) {
+      // Ya se agregó el filtro documental con tipo y número.
+    } else if (filtroCi) {
       condiciones.push(filtroCi);
     } else {
       condiciones.push({
@@ -303,6 +316,26 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   }
 
   const where = condiciones.length ? { AND: condiciones } : {};
+
+  if (derechosVigentes === true || derechosVigentes === 'true') {
+    // Evaluar el mismo cálculo de derechos que utiliza el padrón antes de paginar.
+    // Incluye beneficiarios y cobertura durante cesantía, con el alcance de sede vigente.
+    const items = [];
+    let total = 0;
+    const lote = 100;
+    for (let skip = 0; ; skip += lote) {
+      const filas = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE,
+        orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }], skip, take: lote });
+      for (const fila of filas) {
+        const paciente = mapPaciente(fila);
+        if (!paciente.derechos.vigente) continue;
+        if (total >= saltar && items.length < tomar) items.push(paciente);
+        total++;
+      }
+      if (filas.length < lote) break;
+    }
+    return { total, page: Number(page) || 1, limit: tomar, items };
+  }
 
   const [total, filas] = await Promise.all([
     prisma.persona.count({ where }),
