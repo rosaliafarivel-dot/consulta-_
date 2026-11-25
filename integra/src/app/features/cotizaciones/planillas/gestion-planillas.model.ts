@@ -8,6 +8,8 @@ export interface RequisitoGestion { tipo: TipoRequisito; nombre: string; origen:
 export interface PagoGestion { banco: string; comprobante: string; fechaPago: string; fechaPresencial: string; monto: string; }
 export interface EmpresaGestion { id: number; razonSocial: string; nit: string; accesoPortal?: { numeroPatronal: string } | null; }
 export interface DatosGestion {
+  nit?: string;
+  inconsistencias?: string[];
   razonSocial: string; codigoPatronal: string | null; dependientes: number; aporte: string; complementarios: string; recargos: string;
   creadoEn?: string; presentadoEn?: string; horaPresentacionDisponible?: boolean; horaRecepcionDisponible?: boolean; codigoAsignadoInternamente?: boolean; advertencia?: string; totalCalculado?: string;
   detalles?: { ciTrabajador?: string; nombreTrabajador?: string; cargo?: string; haberBasico: string; totalGanado: string; montoAporte: string }[];
@@ -22,11 +24,18 @@ export interface DeclaracionGestion {
   excepcional?: boolean; justificacionExcepcional?: string | null; impedimentosCierre?: string[]; montoAcreditado?: string | null;
   verificaciones: VerificacionGestion[]; avisoRecibo?: string | null;
   parametrosPago?: { banco: string; fechaServidor: string };
+  bloqueo?: BloqueoPeriodo | null;
+  primerPendiente?: ObligacionGestion | null;
+  cantidadPendientes?: number;
+  seleccionable?: boolean;
+  operacionAbiertaId?: string | null;
   decision: { tipo: string; funcionario: string; fecha: string; motivo: string; recibo?: { id: string; numero: string; total: string; fecha: string; numeroComplementaria?: string | null; datos?: { saldo: string; af06?: object } } | null } | null;
 }
 export interface ConsultaGestion { registros: DeclaracionGestion[]; total: number; pagina: number; paginas: number;
-  resumen: { pendientes: number; dentro: number; mora: number; aprobadas: number; rechazadas: number }; consultadoEn: string; puedeRevisar: boolean; }
-export interface FiltrosGestion { q: string; categoria: string; orden: string; pagina: number; fechas: string; desde: string; hasta: string; periodo: string; empresaId?: number; estado?: string; }
+  resumen: { pendientes: number; dentro: number; mora: number; aprobadas: number; rechazadas: number;
+    registradas?: number; enRevision?: number; observadas?: number }; consultadoEn: string; puedeRevisar: boolean; }
+export interface FiltrosGestion { q: string; categoria: string; orden: string; pagina: number; fechas: string; desde: string; hasta: string; periodo: string;
+  empresaId?: number; estado?: string; gestion?: string; ambito?: 'seguimiento' | 'revision'; }
 export interface EntradaHistorialExpediente {
   fecha: string;
   funcionario: string | null;
@@ -45,3 +54,53 @@ export interface HistorialExpediente {
   entradas: EntradaHistorialExpediente[];
 }
 export interface DisponibilidadComprobante { disponible: boolean; mensaje?: string; referencia?: string; }
+
+export interface ObligacionGestion {
+  periodo: string;
+  declaracionId: string | null;
+  codigo: string | null;
+  importe: string | null;
+  estado: string;
+  elegible: boolean;
+}
+export interface BloqueoPeriodo { periodoSolicitado: string; anterior: ObligacionGestion; cantidad: number; }
+export interface SeleccionGestion {
+  filas: ObligacionGestion[];
+  periodos: ObligacionGestion[];
+  total: string;
+  operacion: { id: string; ids: string[] } | null;
+}
+export interface ComprobanteOperacion {
+  id: string;
+  estado: EstadoDocumento;
+  numero: string | null;
+  monto: string | null;
+  fechaPago: string | null;
+  fechaPresencial: string | null;
+  banco: string | null;
+  evidencia: string | null;
+  adjunto: { id: string; nombre: string; mime: string } | null;
+  motivo: string | null;
+}
+export interface OperacionPlanillas {
+  id: string;
+  empresaId: number;
+  revision: number;
+  estado: 'ABIERTA' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
+  total: string;
+  periodos: DeclaracionGestion[];
+  comprobantes: ComprobanteOperacion[];
+  evidencias: { declaracionId: string; archivo: ArchivoGestion }[];
+  financiera: { registrados: number; aceptados: number; pendientes: number; monto: string; importePendiente: string; diferencia: string };
+  recibo: NonNullable<DeclaracionGestion['decision']>['recibo'];
+  bloqueo: string | null;
+}
+export interface CambioComprobante {
+  accion: 'AGREGAR' | 'BORRADOR' | 'ACEPTAR' | 'RECHAZAR' | 'RETIRAR';
+  id?: string;
+  numero?: string;
+  monto?: string;
+  fechaPago?: string;
+  motivo?: string;
+  evidencia?: string | null;
+}

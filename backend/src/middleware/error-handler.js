@@ -4,7 +4,7 @@ const { MulterError } = require('multer');
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
   if (err instanceof ApiError) {
-    return res.status(err.status).json({ error: { code: err.code, message: err.message } });
+    return res.status(err.status).json({ error: { code: err.code, message: err.message, ...(err.detalles && { detalles: err.detalles }) } });
   }
 
   // Errores de entrada conocidos no son fallos internos. No registrar cuerpos

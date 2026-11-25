@@ -30,6 +30,16 @@ function capturar(d) {
   };
 }
 
+function consolidar(periodos) {
+  const [primero] = periodos;
+  if (periodos.length === 1) return primero.af06;
+  const campos = ['aporte', 'general', 'nivelacion', 'complementarios', 'actualizacion', 'intereses', 'multaIntereses', 'multaPlanillas', 'recargos'];
+  const sumas = Object.fromEntries(campos.map(c => [c, periodos.every(p => p.af06[c] != null)
+    ? periodos.reduce((s, p) => s.plus(p.af06[c]), new Prisma.Decimal(0)).toFixed(2) : null]));
+  return { ...sumas, regional: periodos.every(p => p.af06.regional === primero.af06.regional) ? primero.af06.regional : null,
+    salario: null, trabajadores: null, diasMora: null, desgloseMora: periodos.every(p => p.af06.desgloseMora) };
+}
+
 function enteroLetras(n) {
   const unidades = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve'];
   const apocopar = s => s.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
@@ -39,10 +49,12 @@ function enteroLetras(n) {
   if (n < 1000) return ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'][Math.floor(n / 100)] + (n % 100 ? ` ${enteroLetras(n % 100)}` : '');
   if (n < 1000000) return (n < 2000 ? 'mil' : `${apocopar(enteroLetras(Math.floor(n / 1000)))} mil`) + (n % 1000 ? ` ${enteroLetras(n % 1000)}` : '');
   if (n < 1000000000000) return (n < 2000000 ? 'un millón' : `${apocopar(enteroLetras(Math.floor(n / 1000000)))} millones`) + (n % 1000000 ? ` ${enteroLetras(n % 1000000)}` : '');
+  if (n < Number.MAX_SAFE_INTEGER) return (n < 2000000000000 ? 'un billón' : `${apocopar(enteroLetras(Math.floor(n / 1000000000000)))} billones`) +
+    (n % 1000000000000 ? ` ${enteroLetras(n % 1000000000000)}` : '');
   throw new Error('Importe fuera del rango del recibo AF-06.');
 }
 function enLetras(v) {
   const [entero, centavos] = new Prisma.Decimal(v).toFixed(2).split('.');
   return `${enteroLetras(Number(entero)).replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un')} ${centavos}/100 bolivianos`.toUpperCase();
 }
-module.exports = { capturar, enLetras };
+module.exports = { capturar, consolidar, enLetras };

@@ -7,7 +7,12 @@ const { enLetras } = require('./af06-datos');
 
 const WIDTH = 165 / 25.4 * 72, HEIGHT = 215 / 25.4 * 72;
 const base = path.join(__dirname, 'plantillas');
-const moneda = v => v == null ? 'No registrado' : Number(v).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const numeros = new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneda = v => {
+  if (v == null) return 'No registrado';
+  const [entero, centavos = '00'] = String(v).split('.');
+  return numeros.formatToParts(Number(entero)).map(p => p.type === 'fraction' ? centavos.padEnd(2, '0') : p.value).join('');
+};
 const fecha = v => new Intl.DateTimeFormat('es-BO', { timeZone: 'America/La_Paz' }).format(new Date(v));
 const limpio = v => String(v ?? '').replace(/[^\x20-\x7e\xa0-\xff]/g, ' ');
 
@@ -15,6 +20,8 @@ async function preparar(datos, sello) {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(path.join(base, 'recibo-af06.xlsx'));
   const s = workbook.worksheets[0], a = datos.af06;
+  const periodos = datos.periodos || [];
+  const conjunta = periodos.length > 1;
   // Excel comparte estilos entre celdas; aislarlos antes de completar el formulario.
   for (let r = 1; r <= 44; r++) for (let c = 1; c <= 28; c++) {
     const cell = s.getCell(r, c); cell.style = JSON.parse(JSON.stringify(cell.style));
@@ -29,7 +36,7 @@ async function preparar(datos, sello) {
     s.mergeCells(rango); escribir(rango.split(':')[0], valor, size, fuerte);
   };
   const numerico = (rango, valor) => {
-    unir(rango, valor == null ? 'N/D' : Number(valor));
+    unir(rango, valor == null ? 'N/D' : Number(valor) >= 1e13 ? moneda(valor) : Number(valor));
     const c = s.getCell(rango.split(':')[0]); c.numFmt = '#,##0.00'; c.alignment.horizontal = 'right';
   };
   s.getCell('A1').value = null;
@@ -45,11 +52,11 @@ async function preparar(datos, sello) {
   for (const fila of [8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) {
     const c = s.getCell(`B${fila}`); c.font = { name: 'Arial', size: fila === 8 ? 10 : 9, bold: fila === 8 }; c.alignment = { wrapText: true, vertical: 'middle' };
   }
-  s.unMergeCells('B15:G15'); unir('B15:K15', 'Correspondiente al mes de:', 9);
+  s.unMergeCells('B15:G15'); unir('B15:K15', conjunta ? 'Períodos cancelados:' : 'Correspondiente al mes de:', 9);
   escribir('B18', 'Actualización UFV:');
   numerico('L13:S13', a.salario);
   numerico('AA14:AB14', a.aporte);
-  unir('L15:S15', datos.periodo);
+  unir('L15:S15', conjunta ? `${periodos.length} · Ver anexo` : datos.periodo);
   unir('H16:S16', datos.patronal || 'No registrado');
   unir('H17:K17', a.diasMora ?? 'N/D');
   numerico('T18:Z18', a.actualizacion);
@@ -60,7 +67,7 @@ async function preparar(datos, sello) {
   numerico('T21:Z21', a.multaPlanillas);
   unir('H22:K22', a.trabajadores ?? 'N/D');
   const observaciones = [
-    `CUT: ${datos.codigo || datos.declaracionId} | NIT: ${datos.nit || 'No registrado'}`,
+    `${conjunta ? 'Periodos e identificaciones COT-01 en el anexo' : 'CUT: ' + (datos.codigo || datos.declaracionId)} | NIT: ${datos.nit || 'No registrado'}`,
     a.general == null ? 'Aporte general y nivelación SMN: desglose no disponible en el origen.' : `Aporte general: Bs ${moneda(a.general)} | Nivelación SMN: Bs ${moneda(a.nivelacion)}`,
     `Complementarios: Bs ${moneda(a.complementarios)} | Recargos: Bs ${moneda(a.recargos)}${a.desgloseMora ? '' : ' (sin desglose de origen)'}`,
     `TOTAL LIQUIDADO: Bs ${moneda(datos.totalDeclarado)} | PAGO RECIBIDO: Bs ${moneda(datos.pagado)}`,
@@ -90,6 +97,16 @@ async function preparar(datos, sello) {
   unir('B43:AB43', sello, 7);
   unir('B44:AB44', 'Respaldo del pago verificado. Las firmas manuscritas se completan en los espacios previstos.', 7);
   for (let r = 1; r <= 44; r++) s.getRow(r).height = r === 7 ? 25 : r >= 24 && r <= 28 ? 19 : 12;
+  if (conjunta) {
+    const anexo = workbook.addWorksheet('Periodos');
+    anexo.columns = [{ width: 24 }, { width: 64 }, { width: 23 }];
+    anexo.addRow(['Recibo', datos.numero]);
+    anexo.addRow(['Periodo', 'COT-01', 'Importe acreditado (Bs)']).font = { bold: true };
+    for (const p of periodos) anexo.addRow([p.periodo, p.codigo || 'No disponible', moneda(p.importe)]);
+    anexo.addRow(['Total acreditado', '', moneda(datos.pagado)]).font = { bold: true };
+    anexo.getColumn(2).alignment = { wrapText: true };
+    anexo.pageSetup = { orientation: 'portrait', fitToWidth: 1, fitToHeight: 0, fitToPage: true };
+  }
   for (let r = 8; r <= 41; r++) {
     for (const [col, lado] of [['B', 'left'], ['AB', 'right']]) {
       const c = s.getCell(`${col}${r}`).master;
@@ -163,6 +180,33 @@ async function documento(datos, sello) {
   const boxWidth = xs[6] * sx, boxHeight = ys[6] * sy;
   const scaled = logo.scale(Math.min((boxWidth - 4) / logo.width, (boxHeight - 4) / logo.height));
   page.drawImage(logo, { x: 12 + (boxWidth - scaled.width) / 2, y: HEIGHT - 12 - boxHeight + (boxHeight - scaled.height) / 2, width: scaled.width, height: scaled.height });
+  if (datos.periodos?.length > 1) {
+    let hoja, y;
+    const nuevaHoja = () => {
+      hoja = pdf.addPage([WIDTH, HEIGHT]);
+      hoja.drawText('PERÍODOS CANCELADOS', { x: 25, y: HEIGHT - 32, size: 11, font: bold });
+      hoja.drawText(limpio(datos.numero), { x: 25, y: HEIGHT - 47, size: 9, font });
+      y = HEIGHT - 72;
+    };
+    const mes = new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    nuevaHoja();
+    for (const p of datos.periodos) {
+      const titulo = `${mes.format(new Date(p.periodo + '-01T12:00:00Z'))} | Bs ${moneda(p.importe)}`;
+      const lineas = [titulo];
+      let linea = '';
+      for (const letra of limpio(p.codigo || 'COT-01 no disponible')) {
+        if (font.widthOfTextAtSize(linea + letra, 9) > WIDTH - 50) { lineas.push(linea); linea = ''; }
+        linea += letra;
+      }
+      if (linea) lineas.push(linea);
+      if (y - lineas.length * 13 < 25) nuevaHoja();
+      for (const [i, texto] of lineas.entries()) {
+        hoja.drawText(limpio(texto), { x: 25, y, size: 9, font: i === 0 ? bold : font });
+        y -= 13;
+      }
+      y -= 8;
+    }
+  }
   const pagos = datos.pago.pagos || [];
   if (pagos.length > 1) {
     let hoja, y;

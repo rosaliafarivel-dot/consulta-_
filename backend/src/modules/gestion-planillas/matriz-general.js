@@ -42,7 +42,7 @@ function cte(q, empresaId) {
   ), cobros AS (
     SELECT d."empresaId" AS id, d.periodo, sum(r.total) AS cobrado, sum(d.total) AS liquidado, count(*)::int AS recibos
     FROM gestion_declaraciones d JOIN gestion_decisiones de ON de."declaracionId" = d.id
-      JOIN gestion_recibos r ON r."decisionId" = de.id JOIN empresas_base e ON e.id = d."empresaId"
+      JOIN gestion_recibos_periodos r ON r."decisionId" = de.id JOIN empresas_base e ON e.id = d."empresaId"
     WHERE d.estado = 'APROBADA' AND de.tipo = 'APROBADA' AND r.total > 0 AND r.total = d.total AND d.periodo LIKE ${q.gestion + '-%'}
     GROUP BY d."empresaId", d.periodo
   ), periodos_base AS (
@@ -131,14 +131,18 @@ function sumar(filas, clave) {
   return filas.reduce((s, r) => s.plus(r[clave]), new Prisma.Decimal(0)).toFixed(2);
 }
 function presentarDetalle(e, periodos, q) {
-  const movimientos = (e.declaracionesGestion || []).filter(d => {
-    if (d.estado !== 'APROBADA' || d.decision?.tipo !== 'APROBADA' || !d.decision.recibo) return false;
-    const cobrado = new Prisma.Decimal(d.decision.recibo.total);
-    return cobrado.gt(0) && cobrado.eq(d.total);
-  }).map(d => {
-    const r = d.decision.recibo;
-    return { ...presentarIngreso({ ...r, declaracionId: d.id, empresaId: e.id, periodo: d.periodo, codigo: d.codigo,
-      liquidado: d.total, origen: d.datos }, 1), periodo: d.periodo };
+  const movimientos = (e.declaracionesGestion || []).flatMap(d => {
+    if (d.estado !== 'APROBADA' || d.decision?.tipo !== 'APROBADA') return [];
+    const recibo = d.decision.operacion?.recibo || d.decision.recibo;
+    if (!recibo) return [];
+    const periodo = d.decision.operacion?.recibo && recibo.datos?.periodos?.find(p => p.declaracionId === d.id);
+    if (d.decision.operacion?.recibo && !periodo) return [];
+    const cobrado = new Prisma.Decimal(periodo?.importe ?? recibo.total);
+    if (!cobrado.gt(0) || !cobrado.eq(d.total)) return [];
+    const r = periodo ? { ...recibo, id: `${recibo.id}:${d.id}`, total: periodo.importe,
+      datos: { ...recibo.datos, codigo: d.codigo, af06: periodo.af06, pago: { ...recibo.datos.pago, monto: periodo.importe } } } : recibo;
+    return [{ ...presentarIngreso({ ...r, declaracionId: d.id, empresaId: e.id, periodo: d.periodo, codigo: d.codigo,
+      liquidado: d.total, origen: d.datos }, 1), periodo: d.periodo }];
   });
   const mensuales = periodos.map(p => {
     const periodo = `${q.gestion}-${String(p.mes).padStart(2, '0')}`;
@@ -202,7 +206,8 @@ async function detalle(tx, empresaId, q) {
     accesoPortal: { select: { numeroPatronal: true } },
     planillasSalarios: { where: { periodoGestion: q.gestion }, include: { sancion: true } },
     declaracionesGestion: { where: { periodo: { startsWith: `${q.gestion}-` }, estado: 'APROBADA' }, select: { id: true, periodo: true, estado: true, codigo: true, total: true, datos: true,
-      decision: { select: { tipo: true, recibo: { select: { id: true, numero: true, fecha: true, total: true, datos: true } } } } } },
+      decision: { select: { tipo: true, recibo: { select: require('./operaciones').selectRecibo },
+        operacion: { select: { recibo: { select: require('./operaciones').selectRecibo } } } } } } },
     notasAviso: { where: { fechaEmision: fechas } }, notasCargo: { where: { fechaEmision: fechas } },
   } });
   if (!e) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa seleccionada no existe.');

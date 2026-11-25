@@ -1,32 +1,125 @@
-<section [attr.aria-label]="historial ? 'Historial de Empresa' : 'Seguimiento de Planillas'" [attr.aria-busy]="cargando">
-  <div class="indicadores" *ngIf="!historial">
-    <button type="button" [attr.aria-pressed]="filtros.categoria === 'todos'" (click)="categoria('todos')"><span>Total de pendientes</span><strong>{{ datos?.resumen?.pendientes ?? '—' }}</strong><small>Declaraciones presentadas sin decisión</small></button>
-    <button type="button" [attr.aria-pressed]="filtros.categoria === 'dentro'" (click)="categoria('dentro')"><span>Dentro del plazo</span><strong>{{ datos?.resumen?.dentro ?? '—' }}</strong><small>Sin incumplimiento acreditado</small></button>
-    <button type="button" [attr.aria-pressed]="filtros.categoria === 'mora'" (click)="categoria('mora')"><span>En mora / Fuera del plazo</span><strong>{{ datos?.resumen?.mora ?? '—' }}</strong><small>Presentación o pago fuera de plazo</small></button>
+<section [attr.aria-label]="historial ? 'Historial de Empresa' : consultaRevision ? 'Consulta de declaraciones' : 'Seguimiento de Planillas'">
+  <div class="indicadores" *ngIf="!historial && !consultaRevision" [attr.aria-busy]="cargando">
+    <button type="button" [attr.aria-pressed]="filtros.categoria === 'todos' && !filtros.estado" (click)="categoria('todos', '')">
+      <ion-icon [icon]="iconos.total" aria-hidden="true"></ion-icon><span>Planillas registradas</span><strong>{{ datos?.resumen?.registradas ?? '—' }}</strong>
+    </button>
+    <button type="button" [attr.aria-pressed]="filtros.categoria === 'por-revisar'" (click)="categoria('por-revisar')">
+      <ion-icon [icon]="iconos.pendientes" aria-hidden="true"></ion-icon><span>Pendientes de revisión</span><strong>{{ datos ? datos.resumen.pendientes - (datos.resumen.enRevision ?? 0) : '—' }}</strong>
+    </button>
+    <button type="button" [attr.aria-pressed]="filtros.categoria === 'en-revision'" (click)="categoria('en-revision')">
+      <ion-icon [icon]="iconos.revision" aria-hidden="true"></ion-icon><span>En revisión</span><strong>{{ datos?.resumen?.enRevision ?? '—' }}</strong>
+    </button>
+    <button type="button" class="indicador-exito" [attr.aria-pressed]="filtros.estado === 'APROBADA'" (click)="categoria('todos', 'APROBADA')">
+      <ion-icon [icon]="iconos.aprobadas" aria-hidden="true"></ion-icon><span>Aprobadas</span><strong>{{ datos?.resumen?.aprobadas ?? '—' }}</strong>
+    </button>
+    <button type="button" class="indicador-alerta" [attr.aria-pressed]="filtros.categoria === 'observadas'" (click)="categoria('observadas', '')">
+      <ion-icon [icon]="iconos.observadas" aria-hidden="true"></ion-icon><span>Rechazadas u observadas</span><strong>{{ datos ? datos.resumen.rechazadas + (datos.resumen.observadas ?? 0) : '—' }}</strong>
+    </button>
+    <button type="button" class="indicador-mora" [attr.aria-pressed]="filtros.categoria === 'mora'" (click)="categoria('mora')">
+      <ion-icon [icon]="iconos.mora" aria-hidden="true"></ion-icon><span>Pendientes en mora</span><strong>{{ datos?.resumen?.mora ?? '—' }}</strong>
+    </button>
   </div>
-  <p class="nota" *ngIf="!historial">La presentación y el pago se evalúan por separado. Un pago sin corroborar permanece pendiente de acreditación.</p>
   <div class="resumen-empresa" *ngIf="historial && empresa"><h3>{{ empresa.razonSocial }}</h3><p>NIT {{ empresa.nit }} · ID institucional {{ empresa.id }}</p><p *ngIf="datos">{{ datos.resumen.pendientes + datos.resumen.aprobadas + datos.resumen.rechazadas }} declaraciones · {{ datos.resumen.pendientes }} pendientes · {{ datos.resumen.aprobadas }} aprobadas · {{ datos.resumen.rechazadas }} rechazadas</p></div>
   <ng-container *ngIf="!historial || empresa">
-    <div class="filtros">
-      <label class="buscador" *ngIf="!historial">Buscar pendientes<input type="search" [(ngModel)]="filtros.q" (ngModelChange)="buscar()" placeholder="Buscar empresa, código COT-01 o declaración pendiente..."></label>
-      <label *ngIf="historial">Decisión<select [(ngModel)]="filtros.estado" (change)="cambiar()"><option value="">Todas</option><option value="BORRADOR">En preparación</option><option value="PENDIENTE">Pendiente</option><option value="APROBADA">Aprobada</option><option value="RECHAZADA">Rechazada</option></select></label>
+    <section class="filtros" aria-label="Filtros de planillas">
+      <div class="filtros-principales" [class.filtros-historial]="historial">
+      <label class="buscador" *ngIf="!historial">Buscar por institución o COT-01
+        <input type="search" [(ngModel)]="filtros.q" (ngModelChange)="buscar()" placeholder="Razón social, NIT, patronal o ID" maxlength="160">
+      </label>
+      <label>Estado<select [(ngModel)]="filtros.estado" (change)="cambiarEstado()"><option value="">Todos</option><option value="BORRADOR" *ngIf="historial">En preparación</option><option value="PENDIENTE">Pendiente</option><option value="APROBADA">Aprobada</option><option value="RECHAZADA">Rechazada</option><option value="PRESENTADA">Presentada</option><option value="OBSERVADA">Observada</option></select></label>
+      <label>Periodo declarado<input type="month" [(ngModel)]="filtros.periodo" (change)="cambiar()"></label>
+      <label>Orden<select [(ngModel)]="filtros.orden" (change)="cambiar()">
+        <ng-container *ngIf="historial; else ordenGeneral"><option value="desc">Periodo · recientes primero</option><option value="asc">Periodo · antiguos primero</option></ng-container>
+        <ng-template #ordenGeneral><option value="institucion-asc">Institución · A–Z</option><option value="institucion-desc">Institución · Z–A</option><option value="periodo-asc">Periodo · antiguos primero</option><option value="periodo-desc">Periodo · recientes primero</option><option value="asc">Recepción · antiguos primero</option><option value="desc">Recepción · recientes primero</option></ng-template>
+      </select></label>
+      </div>
+      <div class="acciones-filtros">
+        <button type="button" class="mas-filtros" (click)="filtrosAvanzados = !filtrosAvanzados"
+          [attr.aria-label]="cantidadFiltrosAvanzados ? 'Más filtros: ' + cantidadFiltrosAvanzados + ' activos' : null"
+          [attr.aria-expanded]="filtrosAvanzados" [attr.aria-controls]="historial ? 'filtros-historial' : consultaRevision ? 'filtros-revision' : 'filtros-seguimiento'">
+          <ion-icon [icon]="iconos.filtros" aria-hidden="true"></ion-icon> Más filtros
+          <span class="cantidad-filtros" *ngIf="cantidadFiltrosAvanzados" aria-hidden="true">{{ cantidadFiltrosAvanzados }}</span>
+          <ion-icon class="flecha" [icon]="iconos.desplegar" aria-hidden="true"></ion-icon>
+        </button>
+        <button class="limpiar-filtros" type="button" (click)="limpiar()">Limpiar filtros</button>
+      </div>
+      <div class="desplegable-filtros" [class.expandido]="filtrosAvanzados" [inert]="!filtrosAvanzados"
+        [id]="historial ? 'filtros-historial' : consultaRevision ? 'filtros-revision' : 'filtros-seguimiento'">
+      <div class="filtros-secundarios">
+      <label *ngIf="!historial">Institución
+        <select [ngModel]="filtros.empresaId" (ngModelChange)="filtrarInstitucion($event)">
+          <option [ngValue]="undefined">Todas las instituciones</option>
+          <option *ngFor="let e of instituciones" [ngValue]="e.id">{{ e.nombre }} · ID {{ e.id }}</option>
+        </select>
+      </label>
+      <label *ngIf="!historial">Gestión
+        <input type="text" inputmode="numeric" [(ngModel)]="filtros.gestion" (ngModelChange)="buscar()" maxlength="4" placeholder="AAAA">
+      </label>
       <label>Fecha de recepción<select [(ngModel)]="filtros.fechas" (change)="cambiar()"><option value="todas">Todas las fechas</option><option value="hoy">Hoy</option><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="rango">Rango personalizado</option></select></label>
       <label *ngIf="filtros.fechas === 'rango'">Desde<input type="date" [(ngModel)]="filtros.desde" (change)="cambiar()"></label><label *ngIf="filtros.fechas === 'rango'">Hasta<input type="date" [(ngModel)]="filtros.hasta" (change)="cambiar()"></label>
-      <label>Periodo declarado<input type="month" [(ngModel)]="filtros.periodo" (change)="cambiar()"></label>
-      <label>{{ historial ? 'Orden por periodo' : 'Orden por recepción' }}<select [(ngModel)]="filtros.orden" (change)="cambiar()"><option value="desc">Más recientes primero</option><option value="asc">Más antiguos primero</option></select></label>
-      <button type="button" (click)="limpiar()">Limpiar filtros</button>
-    </div>
+      <label *ngIf="!historial && !consultaRevision">Situación del plazo
+        <select [ngModel]="filtros.categoria === 'dentro' || filtros.categoria === 'mora' ? filtros.categoria : 'todos'"
+          (ngModelChange)="categoria($event, $event === 'todos' ? filtros.estado : 'PENDIENTE')">
+          <option value="todos">Cualquier plazo</option><option value="dentro">Dentro del plazo</option><option value="mora">En mora / fuera del plazo</option>
+        </select>
+      </label>
+      </div>
+      </div>
+    </section>
+    <section class="seleccion-periodos" *ngIf="seleccionDocumental && empresaSeleccion as empleador" aria-label="Planillas seleccionadas">
+      <header aria-live="polite">
+        <div><h3>{{ empleador.nombre }}</h3><small>{{ elegidos.length }} {{ elegidos.length === 1 ? 'planilla seleccionada' : 'planillas seleccionadas' }}</small></div>
+        <div><small>Total a cancelar</small><strong class="total-seleccion">{{ bs(seleccion?.total || '0.00') }}</strong></div>
+      </header>
+      <ul aria-label="Periodos seleccionados"><li *ngFor="let p of elegidos" [attr.title]="bs(p.importe || '0.00')">{{ p.periodo }} · {{ p.codigo || 'Código no disponible' }}</li></ul>
+      <small *ngIf="seleccionOculta as cantidad" role="status">{{ cantidad }} {{ cantidad === 1 ? 'planilla seleccionada fuera de la vista actual' : 'planillas seleccionadas fuera de la vista actual' }}.</small>
+      <small *ngIf="otraRevision">Hay una revisión abierta con otros periodos. Puede recuperarla para continuar o ajustar sus periodos.</small>
+      <div class="paginacion">
+        <button type="button" class="primario" [disabled]="seleccionando || !!otraRevision || !datos?.puedeRevisar" (click)="iniciarRevision()">{{ seleccionando ? 'Validando…' : 'Revisar ' + elegidos.length + (elegidos.length === 1 ? ' planilla' : ' planillas') }}</button>
+        <button type="button" *ngIf="otraRevision" [disabled]="seleccionando" (click)="iniciarRevision(true)">Recuperar revisión abierta</button>
+        <button type="button" [disabled]="seleccionando" (click)="limpiarSeleccion()">Limpiar selección</button>
+      </div>
+    </section>
+    <div role="alert" class="error" *ngIf="errorSeleccion">{{ errorSeleccion }}</div>
+    <section class="error" *ngIf="bloqueoSeleccion as b">
+      <p role="alert"><strong>Existe un periodo anterior pendiente.</strong> Para revisar {{ b.periodoSolicitado }}, seleccione o regularice primero <strong>{{ b.anterior.periodo }}</strong>.
+        <span *ngIf="!b.anterior.elegible"> Este periodo requiere regularización o subsanación.</span></p>
+      <button type="button" *ngIf="b.anterior.declaracionId" (click)="irAlPendiente(b)">Ir a la planilla pendiente</button>
+      <button type="button" (click)="bloqueoSeleccion = null">Cerrar</button>
+    </section>
     <div role="status" class="mensaje" *ngIf="cargando">Cargando declaraciones…</div><div role="alert" class="error" *ngIf="error">{{ error }} <button type="button" (click)="cargar()">Reintentar</button></div>
     <div class="tabla-scroll" tabindex="0" aria-label="Tabla de declaraciones con desplazamiento horizontal" *ngIf="datos">
-      <table><caption>{{ historial ? 'Historial cronológico de la empresa' : 'Declaraciones pendientes de decisión' }} · {{ datos.total }} resultados</caption>
-        <thead><tr><th>Código COT-01</th><th *ngIf="!historial">Empresa / Patronal</th><th>Periodo</th><th *ngIf="!historial">Recepción (Bolivia)</th><th>Dependientes</th><th>Importes</th><th>Estado</th><th *ngIf="historial">Decisión por / Fecha</th><th>Acción</th></tr></thead>
-        <tbody><tr *ngFor="let d of datos.registros; trackBy: identidad"><td><strong>{{ d.codigo || 'No disponible' }}</strong></td><td *ngIf="!historial">{{ d.datos.razonSocial }}<small>{{ d.datos.codigoPatronal || 'Patronal no registrado' }}</small></td><td>{{ d.periodo }}</td>
+      <table><caption>{{ historial ? 'Historial cronológico de la empresa' : 'Declaraciones encontradas' }} · {{ datos.total }} resultados</caption>
+        <thead><tr><th *ngIf="seleccionDocumental && datos.puedeRevisar">Selección</th><th *ngIf="!historial">Institución</th><th>Periodo</th><th>COT-01</th><th *ngIf="!historial">Recepción (Bolivia)</th><th>Dependientes</th><th>Importe</th><th>Estado</th><th *ngIf="historial">Decisión por / Fecha</th><th>Acción</th></tr></thead>
+        <tbody *ngFor="let grupo of grupos; trackBy: identificarGrupo">
+          <tr *ngIf="grupo.empresa as e" class="grupo-institucion">
+            <th scope="rowgroup" [attr.colspan]="seleccionDocumental && datos.puedeRevisar ? 9 : 8">
+              <div><strong>{{ e.datos.razonSocial }}</strong>
+                <span *ngIf="e.cantidadPendientes !== undefined">{{ e.cantidadPendientes }} {{ e.cantidadPendientes === 1 ? 'planilla pendiente' : 'planillas pendientes' }}</span>
+                <span *ngIf="e.primerPendiente as primero">Primer periodo pendiente <strong>{{ primero.periodo }}</strong></span>
+                <button *ngIf="filtros.empresaId !== e.empresaId" type="button" (click)="filtrarInstitucion(e.empresaId)">Filtrar institución</button>
+              </div>
+            </th>
+          </tr>
+          <tr *ngFor="let d of grupo.registros; trackBy: identidad" [class.fila-seleccionada]="seleccionDocumental && seleccionado(d.id)"><td *ngIf="seleccionDocumental && datos.puedeRevisar" class="seleccion-fila">
+          <label [attr.title]="motivoBloqueo(d) || null">
+            <input type="checkbox" [checked]="seleccionado(d.id)" [disabled]="seleccionando" [attr.aria-disabled]="motivoBloqueo(d) ? 'true' : null"
+              [attr.aria-label]="'Seleccionar ' + d.periodo + ' · ' + d.datos.razonSocial"
+              [attr.aria-describedby]="'disponibilidad-' + d.id" (click)="impedirSeleccion(d, $event)" (change)="alternar(d, $event)">
+          </label>
+        </td><td *ngIf="!historial" class="institucion"><strong>{{ d.datos.razonSocial }}</strong><small>{{ d.datos.codigoPatronal || (d.datos.nit ? 'NIT ' + d.datos.nit : 'ID ' + d.empresaId) }}</small></td>
+          <td class="periodo">{{ d.periodo }}</td><td class="codigo"><strong>{{ d.codigo || 'No disponible' }}</strong></td>
           <td *ngIf="!historial">{{ d.recibidoEn | date:'dd/MM/yyyy':'-0400' }}<small>{{ d.datos.horaRecepcionDisponible ? (d.recibidoEn | date:'HH:mm':'-0400') : 'Hora no registrada' }}</small></td><td>{{ d.datos.dependientes }}</td>
           <td><strong>{{ bs(d.total) }}</strong><details *ngIf="historial"><summary>Desglose</summary><small>Aporte: {{ bs(d.datos.aporte) }}</small><small>Complementarios: {{ bs(d.datos.complementarios) }}</small><small>Recargos: {{ bs(d.datos.recargos) }}</small></details></td>
-          <td><span class="estado" [class.aprobada]="d.estado === 'APROBADA'" [class.rechazada]="d.estado === 'RECHAZADA'">{{ estado(d) }}</span><small [class.mora]="d.situacion.fueraPlazo">{{ d.estado === 'BORRADOR' ? 'No presentada' : d.situacion.fueraPlazo ? 'En mora / Fuera del plazo' : 'Dentro del plazo' }}</small><small>{{ d.situacion.pago }}</small></td>
+          <td><span class="estado" [class.aprobada]="d.estado === 'APROBADA'" [class.rechazada]="d.estado === 'RECHAZADA'" [class.resuelta]="d.estado === 'BORRADOR'">{{ estado(d) }}</span>
+            <small *ngIf="!historial" [id]="seleccionDocumental ? 'disponibilidad-' + d.id : null" [class.mora]="seleccionDocumental ? !!motivoBloqueo(d) && d.estado === 'PENDIENTE' : d.bloqueo">{{ disponibilidad(d) }}</small>
+            <small *ngIf="historial || d.situacion.fueraPlazo" [class.mora]="d.situacion.fueraPlazo">{{ d.estado === 'BORRADOR' ? 'No presentada' : d.situacion.fueraPlazo ? 'Fuera del plazo' : 'Dentro del plazo' }}</small><small *ngIf="historial">{{ d.situacion.pago }}</small>
+          </td>
           <td *ngIf="historial">{{ d.decision?.funcionario || 'Sin decisión registrada' }}<small *ngIf="d.decision">{{ d.decision.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></td>
-          <td><button type="button" class="abrir" (click)="abrir.emit(d.id)">{{ historial ? 'Ir a declaratoria' : 'Ir a declaración' }}</button></td>
-        </tr><tr *ngIf="!datos.registros.length"><td colspan="9" class="vacio">No hay declaraciones que coincidan con los filtros.</td></tr></tbody>
+          <td><button type="button" class="abrir" (click)="abrir.emit(d.id)" [attr.aria-label]="'Abrir ' + (d.codigo || d.periodo) + ' en Búsqueda General de Declaratoria'">{{ consultaRevision ? 'Ver expediente' : 'Ir a declaración' }}</button></td>
+          </tr>
+        </tbody>
+        <tbody *ngIf="!datos.registros.length"><tr><td [attr.colspan]="historial ? 7 : seleccionDocumental && datos.puedeRevisar ? 9 : 8" class="vacio">No hay declaraciones que coincidan con los filtros.</td></tr></tbody>
       </table>
     </div>
     <div class="paginacion" *ngIf="datos"><span>Página {{ datos.pagina }} de {{ datos.paginas }} · 25 registros por página</span><button type="button" [disabled]="cargando || datos.pagina <= 1" (click)="pagina(-1)">Anterior</button><button type="button" [disabled]="cargando || datos.pagina >= datos.paginas" (click)="pagina(1)">Siguiente</button><small>Consulta: {{ datos.consultadoEn | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</small></div>

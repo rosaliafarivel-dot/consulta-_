@@ -7,10 +7,12 @@ const { TIPOS, falla, diaBolivia, fechaCivil, dinero, validarPagoTotal, coincide
   impedimentosCierre, documentosPendientes, mensajeDocumentosPendientes, verificacionesVigentes, pagoConsolidado,
   documentoConDatos, requiereExplicacionExcepcional, exigirExplicacionExcepcional } = require('./reglas');
 const comprobantes = require('./comprobantes');
+const orden = require('./correlatividad');
+const operaciones = require('./operaciones');
 
 const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mime: true, sha256: true, creadoEn: true };
 const include = { documentos: { select: documentosSelect }, verificaciones: { orderBy: [{ secuencia: 'desc' }, { fecha: 'desc' }, { id: 'desc' }] },
-  decision: { include: { recibo: { select: { id: true, numero: true, fecha: true, total: true, numeroComplementaria: true, datos: true } } } } };
+  decision: { include: { recibo: { select: operaciones.selectRecibo }, operacion: { select: { recibo: { select: operaciones.selectRecibo } } } } } };
 const json = valor => JSON.parse(JSON.stringify(valor));
 const BANCO_HABILITADO = 'Banco Unión S.A.';
 
@@ -30,39 +32,64 @@ async function actor(usuario, escritura = false) {
 async function evento(tx, id, u, operacion, resultado = 'OK') {
   await tx.eventoGestion.create({ data: { declaracionId: id, usuarioId: u.id, operacion, resultado } });
 }
-async function detalle(id, usuario) {
+async function detalle(id, usuario, controlar = false) {
   const u = await actor(usuario);
   if (id.startsWith('fuente:')) return require('./historial-fuentes').detalleFuente(id, u);
   const d = await prisma.declaracionGestion.findUnique({ where: { id }, include });
   if (!d) falla('Declaración no encontrada.', 404);
-  return presentar(d, u);
+  const datos = presentar(d, u);
+  if (controlar && d.estado === 'PENDIENTE') {
+    const [filas, activa] = await Promise.all([orden.obligaciones(prisma, d.empresaId),
+      prisma.operacionGestion.findFirst({ where: { empresaId: d.empresaId, estado: 'ABIERTA' }, select: { id: true } })]);
+    datos.bloqueo = orden.bloqueo(d.periodo, filas.filter(f => f.periodo < d.periodo));
+    datos.operacionAbiertaId = activa?.id || null;
+    if (datos.bloqueo || activa || !filas.some(f => f.elegible && f.declaracionId === id)) datos.permisos.revisar = false;
+  }
+  return datos;
 }
 function presentar(d, u) {
   const pago = pagoConsolidado(d);
-  return { ...json(d), total: d.total.toFixed(2), montoAcreditado: pago?.monto || null, situacion: situacion(d, pago),
+  const { decision, ...datos } = json(d);
+  const decisionVisible = decision && { ...decision, recibo: decision.recibo || decision.operacion?.recibo || null };
+  if (decisionVisible) delete decisionVisible.operacion;
+  return { ...datos, decision: decisionVisible, total: d.total.toFixed(2), montoAcreditado: pago?.monto || null, situacion: situacion(d, pago),
     requisitos: requisitos(d), impedimentos: impedimentos(d), impedimentosCierre: impedimentosCierre(d),
     permisos: { revisar: u.puedeRevisar }, funcionarioActual: u.nombre,
     parametrosPago: { banco: BANCO_HABILITADO, fechaServidor: new Date().toISOString() } };
 }
-async function buscar(codigo, usuario) {
+async function buscar(codigo, usuario, controlar = false) {
   await actor(usuario);
   const d = await prisma.declaracionGestion.findUnique({ where: { codigo: String(codigo).trim().toUpperCase() }, select: { id: true } });
   if (!d) falla('No se encontró una declaración con ese código COT-01 exacto.', 404);
-  return detalle(d.id, usuario);
+  return detalle(d.id, usuario, controlar);
 }
 function filtros(q, historial = false) {
-  const where = historial ? { empresaId: Number(q.empresaId) } : { estado: 'PENDIENTE' };
-  if (historial && (!Number.isSafeInteger(where.empresaId) || where.empresaId <= 0)) falla('Seleccione una empresa.');
-  if (historial && ['PENDIENTE', 'APROBADA', 'RECHAZADA'].includes(q.estado)) where.estado = q.estado;
-  if (q.q?.trim()) where.OR = [
-    { codigo: { contains: q.q.trim().slice(0, 160), mode: 'insensitive' } },
-    { empresa: { razonSocial: { contains: q.q.trim().slice(0, 160), mode: 'insensitive' } } },
-    { empresa: { nit: { contains: q.q.trim().slice(0, 160) } } },
-    { datos: { path: ['codigoPatronal'], string_contains: q.q.trim().slice(0, 160) } },
-  ];
+  const where = historial || q.ambito ? {} : { estado: 'PENDIENTE' };
+  if (q.empresaId) {
+    where.empresaId = Number(q.empresaId);
+    if (!Number.isInteger(where.empresaId) || where.empresaId <= 0 || where.empresaId > 2147483647) falla('Seleccione una empresa.');
+  }
+  if ((historial || q.ambito) && q.estado) where.estado = q.estado;
+  const texto = q.q?.trim().slice(0, 160);
+  if (texto) {
+    const coincidencia = { contains: texto, mode: 'insensitive' };
+    where.OR = [
+      { codigo: coincidencia },
+      { empresa: { razonSocial: coincidencia } },
+      { empresa: { nit: coincidencia } },
+      { empresa: { accesoPortal: { numeroPatronal: coincidencia } } },
+      { datos: { path: ['codigoPatronal'], string_contains: texto } },
+      ...(/^\d{1,10}$/.test(texto) && Number(texto) <= 2147483647 ? [{ empresaId: Number(texto) }] : []),
+    ];
+  }
+  if (q.gestion) {
+    if (!/^\d{4}$/.test(q.gestion)) falla('Gestión inválida.');
+    where.periodo = { startsWith: q.gestion + '-' };
+  }
   if (q.periodo) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(q.periodo)) falla('Periodo inválido.');
-    where.periodo = q.periodo;
+    if (q.gestion) where.AND = [{ periodo: q.periodo }];
+    else where.periodo = q.periodo;
   }
   let desde = q.desde, hasta = q.hasta;
   const hoy = diaBolivia();
@@ -82,32 +109,62 @@ function filtros(q, historial = false) {
 }
 async function listar(q, usuario) {
   const u = await actor(usuario);
-  const historial = Boolean(q.empresaId);
+  const historial = !q.ambito && Boolean(q.empresaId);
   const base = filtros(q, historial);
   if (historial) return require('./historial-fuentes').listarHistorial(q, base, u, presentar);
-  const where = { ...base, ...(!historial && ['dentro', 'mora'].includes(q.categoria) ? { fueraPlazo: q.categoria === 'mora' } : {}) };
-  const orden = q.orden === 'asc' ? 'asc' : 'desc';
+  const operacionAbierta = { operacion: { estado: 'ABIERTA' } };
+  const categorias = {
+    dentro: { estado: 'PENDIENTE', fueraPlazo: false },
+    mora: { estado: 'PENDIENTE', fueraPlazo: true },
+    'por-revisar': { estado: 'PENDIENTE', periodosOperacion: { none: operacionAbierta } },
+    'en-revision': { estado: 'PENDIENTE', periodosOperacion: { some: operacionAbierta } },
+    observadas: { estado: { in: ['RECHAZADA', 'OBSERVADA'] } },
+  };
+  const categoria = categorias[q.categoria];
+  const where = categoria ? { AND: [base, categoria] } : base;
+  const { estado: _estado, ...condiciones } = base;
+  const pendientesFiltro = { ...condiciones, estado: 'PENDIENTE' };
+  const criterio = q.orden || (q.ambito ? 'institucion-asc' : 'desc');
+  const direccion = criterio.endsWith('asc') ? 'asc' : 'desc';
+  const orderBy = criterio.startsWith('institucion-')
+    ? [{ empresa: { razonSocial: direccion } }, { empresaId: 'asc' }, { periodo: 'asc' }, { recibidoEn: 'desc' }, { id: 'asc' }]
+    : criterio.startsWith('periodo-')
+      ? [{ periodo: direccion }, { recibidoEn: direccion }, { id: direccion }]
+      : [{ recibidoEn: direccion }, { id: direccion }];
   const paginaSolicitada = Math.max(1, Math.min(1000000, Math.floor(Number(q.pagina) || 1)));
   return prisma.$transaction(async tx => {
-    const [total, pendientes, mora, aprobadas, rechazadas] = await Promise.all([
+    const [total, porEstado, mora, enRevision] = await Promise.all([
       tx.declaracionGestion.count({ where }),
-      tx.declaracionGestion.count({ where: historial ? { empresaId: base.empresaId, estado: 'PENDIENTE' } : base }),
-      tx.declaracionGestion.count({ where: historial ? { empresaId: base.empresaId, estado: 'PENDIENTE', fueraPlazo: true } : { ...base, fueraPlazo: true } }),
-      historial ? tx.declaracionGestion.count({ where: { empresaId: base.empresaId, estado: 'APROBADA' } }) : 0,
-      historial ? tx.declaracionGestion.count({ where: { empresaId: base.empresaId, estado: 'RECHAZADA' } }) : 0,
+      tx.declaracionGestion.groupBy({ by: ['estado'], where: condiciones, _count: { _all: true } }),
+      tx.declaracionGestion.count({ where: { ...pendientesFiltro, fueraPlazo: true } }),
+      tx.declaracionGestion.count({ where: { ...pendientesFiltro, periodosOperacion: { some: operacionAbierta } } }),
     ]);
+    const cifras = new Map(porEstado.map(r => [r.estado, r._count._all]));
+    const pendientes = cifras.get('PENDIENTE') || 0;
     const paginas = Math.max(1, Math.ceil(total / 25)), pagina = Math.min(paginaSolicitada, paginas);
     const registros = await tx.declaracionGestion.findMany({ where, take: 25, skip: (pagina - 1) * 25,
-      orderBy: [...(historial ? [{ periodo: orden }] : []), { recibidoEn: orden }, { id: orden }],
+      orderBy,
       select: { id: true, codigo: true, empresaId: true, periodo: true, recibidoEn: true, diaPresentacion: true, fechaLimite: true,
         fueraPlazo: true, estado: true, total: true, datos: true, pagoVerificado: true, excepcional: true,
+        empresa: { select: { razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } } },
         verificaciones: { where: { tipo: 'PAGO', instancia: { not: 'principal' } }, orderBy: { secuencia: 'desc' },
           select: { tipo: true, instancia: true, pago: true, verificado: true, retirado: true } },
         decision: { select: { funcionario: true, fecha: true, tipo: true } } } });
+    const empresasPagina = [...new Set(registros.map(d => d.empresaId))];
+    const cronologia = await orden.obligacionesPorEmpresa(tx, empresasPagina);
     // No enviar nóminas ni todos los documentos en un listado nacional.
-    return { registros: registros.map(({ verificaciones, ...d }) => ({ ...json(d), datos: { razonSocial: d.datos.razonSocial, codigoPatronal: d.datos.codigoPatronal,
+    return { registros: registros.map(({ verificaciones, empresa, ...d }) => ({ ...json(d),
+      seleccionable: d.estado === 'PENDIENTE' && cronologia.get(d.empresaId).some(f => f.elegible && f.declaracionId === d.id),
+      primerPendiente: cronologia.get(d.empresaId)[0] || null,
+      cantidadPendientes: cronologia.get(d.empresaId).length,
+      bloqueo: d.estado === 'PENDIENTE' ? orden.bloqueo(d.periodo, cronologia.get(d.empresaId).filter(f => f.periodo < d.periodo)) : null,
+      datos: { razonSocial: empresa.razonSocial, codigoPatronal: empresa.accesoPortal?.numeroPatronal || d.datos.codigoPatronal, nit: empresa.nit,
       dependientes: d.datos.dependientes, horaRecepcionDisponible: d.datos.horaRecepcionDisponible, aporte: d.datos.aporte, complementarios: d.datos.complementarios, recargos: d.datos.recargos }, situacion: situacion(d, pagoConsolidado({ ...d, verificaciones })) })),
-      total, pagina, paginas, resumen: { pendientes, dentro: pendientes - mora, mora, aprobadas, rechazadas },
+      total, pagina, paginas, resumen: {
+        registradas: porEstado.reduce((cantidad, fila) => cantidad + fila._count._all, 0),
+        pendientes, enRevision, dentro: pendientes - mora, mora, aprobadas: cifras.get('APROBADA') || 0,
+        rechazadas: cifras.get('RECHAZADA') || 0, observadas: cifras.get('OBSERVADA') || 0,
+      },
       consultadoEn: new Date().toISOString(), puedeRevisar: u.puedeRevisar };
   }, { isolationLevel: 'RepeatableRead' });
 }
@@ -118,15 +175,20 @@ async function empresas(q, usuario) {
   return prisma.empresa.findMany({ where: texto ? { OR: [{ razonSocial: { contains: texto, mode: 'insensitive' } }, { nit: { contains: texto } }, { accesoPortal: { numeroPatronal: { contains: texto, mode: 'insensitive' } } }] } : {},
     select: { id: true, razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } }, orderBy: { razonSocial: 'asc' }, take: 30 });
 }
-async function transaccion(id, revision, usuario, accion) {
+async function transaccion(id, revision, usuario, accion, control) {
   const u = await actor(usuario, true);
   if (!Number.isInteger(revision) || revision < 0) falla('Falta la versión del expediente. Actualice la consulta.');
   try { return await prisma.$transaction(async tx => {
+    const identificada = await tx.declaracionGestion.findUnique({ where: { id } });
+    if (!identificada) falla('Declaración no encontrada.', 404);
+    await orden.bloquearEmpresa(tx, identificada.empresaId);
+    const vigente = await tx.declaracionGestion.findUnique({ where: { id } });
+    const pagoOperacion = control && await operaciones.contextoExpediente(tx, vigente, control.operacionId, control.pagoIndividual);
     // La escritura condicional toma el bloqueo de fila antes de leer checklist y decidir.
     const cambio = await tx.declaracionGestion.updateMany({ where: { id, revision, estado: 'PENDIENTE' }, data: { revision: { increment: 1 } } });
     if (cambio.count !== 1) falla('Otro funcionario modificó o resolvió esta declaración. Actualice el expediente.', 409);
     const d = await tx.declaracionGestion.findUnique({ where: { id }, include });
-    return accion(tx, d, u);
+    return accion(tx, d, u, control?.operacionId ? pagoOperacion : undefined);
   }); } catch (e) {
     const error = comprobantes.traducirError(e);
     const existe = await prisma.declaracionGestion.count({ where: { id } });
@@ -146,7 +208,7 @@ async function guardarVerificacion(tx, d, u, datos) {
     usuarioId: u.id, funcionario: u.nombre, ...datos } }).catch(error => { throw comprobantes.traducirError(error, Boolean(datos.pago)); });
   d.verificaciones.unshift(verificacion);
 }
-async function cambiarExcepcional(id, body, usuario) {
+async function cambiarExcepcional(id, body, usuario, controlar = false) {
   const justificacion = body.justificacion.trim();
   await transaccion(id, body.revision, usuario, async (tx, d, u) => {
     const adicionales = requisitos(d).flatMap(r => r.adicionales);
@@ -174,14 +236,15 @@ async function cambiarExcepcional(id, body, usuario) {
       fueraPlazo: situacion(d, body.excepcional ? pagoConsolidado(d) : d.pagoVerificado).fueraPlazo } });
     await evento(tx, id, u, body.excepcional ? 'CASO_EXCEPCIONAL' : 'CASO_EXCEPCIONAL_DESACTIVADO',
       body.excepcional ? justificacion || 'Activado sin explicación registrada' : JSON.stringify({ justificacion: d.justificacionExcepcional, documentosArchivados: adicionales.map(v => v.instancia) }));
-  });
+  }, controlar && { operacionId: body.operacionId });
   return detalle(id, usuario);
 }
-async function consultarComprobante(id, body, usuario) {
+async function consultarComprobante(id, body, usuario, controlar = false) {
   const u = await actor(usuario, true);
   const d = await prisma.declaracionGestion.findUnique({ where: { id }, include });
   if (!d || d.estado !== 'PENDIENTE') falla('Declaración pendiente no encontrada.', 404);
   const { tipo, instancia, comprobante } = body;
+  if (controlar) await operaciones.contextoExpediente(prisma, d, body.operacionId, tipo === 'PAGO');
   if (instancia !== 'principal' && (!d.excepcional || verificacionesVigentes(d, tipo).get(instancia)?.retirado !== false)) falla('Documento no disponible.', 404);
   try {
     await comprobantes.disponibilidad(prisma, id, tipo, instancia, comprobante, ultimoComprobante(d, tipo, instancia)?.comprobante);
@@ -199,7 +262,7 @@ async function consultarComprobante(id, body, usuario) {
     return { disponible: false, mensaje: error.message, referencia };
   }
 }
-async function verificar(id, body, usuario) {
+async function verificar(id, body, usuario, controlar = false) {
   const { tipo, verificado, inconsistencia = false, faltante = false, instancia = 'principal', accion = 'REVISAR' } = body;
   if (!TIPOS.includes(tipo) || typeof verificado !== 'boolean' || typeof inconsistencia !== 'boolean' || typeof faltante !== 'boolean') falla('Verificación inválida.');
   const observaciones = String(body.observaciones || '').trim();
@@ -207,8 +270,8 @@ async function verificar(id, body, usuario) {
   if (accion === 'REVISAR' && (inconsistencia || faltante) && !observaciones) {
     throw new ApiError(422, 'motivo_documental_requerido', 'Indique el motivo del rechazo del documento.');
   }
-  await transaccion(id, body.revision, usuario, async (tx, d, u) => {
-    const r = requisitos(d).find(item => item.tipo === tipo);
+  await transaccion(id, body.revision, usuario, async (tx, d, u, pagoOperacion) => {
+    const r = requisitos(d, pagoOperacion).find(item => item.tipo === tipo);
     const adicional = instancia !== 'principal';
     const anterior = verificacionesVigentes(d, tipo).get(instancia);
     if (adicional && !d.excepcional) falla('Active el caso excepcional para registrar documentos adicionales.');
@@ -246,7 +309,7 @@ async function verificar(id, body, usuario) {
         ...(previo?.comprobante !== pago?.comprobante ? { anterior: previo?.comprobante, actual: pago?.comprobante } : {}) }));
     }
     if (tipo === 'PAGO') await tx.declaracionGestion.update({ where: { id }, data: { fueraPlazo: situacion(d, pagoConsolidado(d)).fueraPlazo } });
-  });
+  }, controlar && { operacionId: body.operacionId, pagoIndividual: tipo === 'PAGO' });
   return detalle(id, usuario);
 }
 async function verificarPago(tx, d, u, tipo, instancia, p, previo) {
@@ -285,16 +348,21 @@ async function validarArchivo(file) {
   return { mime, nombre: String(file.originalname || 'documento').replace(/[\x00-\x1f\\/]/g, '_').slice(0, 160),
     contenido: file.buffer, sha256: crypto.createHash('sha256').update(file.buffer).digest('hex') };
 }
-async function archivo(id, archivoId, usuario) {
+async function archivo(id, archivoId, usuario, control) {
   const u = await actor(usuario);
+  if (u.puedeRevisar && control) {
+    const d = await prisma.declaracionGestion.findUnique({ where: { id } });
+    if (d) await operaciones.contextoExpediente(prisma, d, control.operacionId);
+  }
   const a = await prisma.documentoGestion.findFirst({ where: { id: archivoId, declaracionId: id } });
   if (!a) falla('Documento no disponible en esta declaración.', 404);
   await evento(prisma, id, u, 'CONSULTAR_DOCUMENTO');
   return a;
 }
-async function documentosPortal(id, usuario) {
+async function documentosPortal(id, usuario, control) {
   const u = await actor(usuario);
-  const d = await prisma.declaracionGestion.findUnique({ where: { id }, select: { codigo: true, empresaId: true, periodo: true, planillaId: true, datos: true } });
+  const d = await prisma.declaracionGestion.findUnique({ where: { id }, select: { id: true, estado: true, codigo: true, empresaId: true, periodo: true, planillaId: true, datos: true } });
+  if (d && u.puedeRevisar && control) await operaciones.contextoExpediente(prisma, d, control.operacionId);
   const original = d?.datos?.original;
   const portal = original?.portalDatos;
   if (!portal?.liquidacion?.resultado || !portal.liquidacion.parametrosInstitucionales || !portal.totales || !portal.trabajadores?.length || !original.presentadaEn) {
@@ -313,7 +381,7 @@ async function documentosPortal(id, usuario) {
   await evento(prisma, id, u, 'CONSULTAR_DOCUMENTOS_PORTAL');
   return { codigo: d.codigo, gestion: original.periodoGestion, mes: original.periodoMes, presentadaEn: original.presentadaEn, portal: { ...portal, formulario } };
 }
-async function decidir(id, body, usuario) {
+async function decidir(id, body, usuario, controlar = false) {
   const u = await actor(usuario, true);
   if (!['APROBADA', 'RECHAZADA'].includes(body.tipo) || body.confirmado !== true || !/^[\w-]{16,80}$/.test(body.claveOperacion || '')) falla('Confirme la decisión y su identificador de operación.');
   const motivo = String(body.motivo || '').trim();
@@ -339,14 +407,10 @@ async function decidir(id, body, usuario) {
         const pago = pagoConsolidado(d);
         const recibo = await require('./recibos').emitir(tx, { ...d, pagoVerificado: pago }, decision, responsable.nombre);
         const [gestion, mes] = d.periodo.split('-').map(Number);
-        const valores = { estadoAporte: 'VIGENTE', fechaPago: new Date(pago.fechaPago), montoAdeudado: '0.00',
-          observaciones: 'Recibo ' + recibo.numero };
-        await tx.matrizControlAportes.upsert({ where: { empresaId_periodoGestion_periodoMes: { empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes } },
-          create: { ...valores, empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes, planillaSalariosId: d.planillaId, fechaVencimiento: new Date(d.fechaLimite) },
-          update: valores });
+        await regularizarMatriz(tx, d, pago.fechaPago, recibo.numero, gestion, mes);
       }
       await evento(tx, id, responsable, body.tipo);
-    });
+    }, controlar && {});
     } catch (error) {
       // Un doble envío puede haber esperado el bloqueo y encontrar la decisión ya confirmada.
       // Sólo se recupera el mismo contenido, usuario y clave; otros intentos siguen en conflicto.
@@ -355,9 +419,15 @@ async function decidir(id, body, usuario) {
   }
   return { ...await detalle(id, usuario), avisoRecibo: null };
 }
+async function regularizarMatriz(tx, d, fechaPago, numero, gestion, mes) {
+  const valores = { estadoAporte: 'VIGENTE', fechaPago: new Date(fechaPago), montoAdeudado: '0.00', observaciones: 'Recibo ' + numero };
+  await tx.matrizControlAportes.upsert({ where: { empresaId_periodoGestion_periodoMes: { empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes } },
+    create: { ...valores, empresaId: d.empresaId, periodoGestion: gestion, periodoMes: mes, planillaSalariosId: d.planillaId, fechaVencimiento: new Date(d.fechaLimite) }, update: valores });
+}
 async function recuperarRecibo(id, usuario, complementaria = false, formato = 'pdf') {
   await actor(usuario);
-  const recibo = await prisma.reciboGestion.findFirst({ where: { decision: { declaracionId: id } } });
+  const recibo = await prisma.reciboGestion.findFirst({ where: { OR: [{ decision: { declaracionId: id } },
+    { operacion: { decisiones: { some: { declaracionId: id } } } }] } });
   if (!recibo) falla('Este expediente no tiene un recibo emitido. Los registros históricos no se acreditan retroactivamente.', 404);
   require('./recibos').verificarSello(recibo);
   if (formato === 'xlsx') {
@@ -379,4 +449,4 @@ async function historial(id, pagina, usuario) {
   return require('./historial-expediente').consultar(id, pagina);
 }
 module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, filtros,
-  cambiarExcepcional, consultarComprobante, documentosPortal, historial };
+  cambiarExcepcional, consultarComprobante, documentosPortal, historial, include, presentar, regularizarMatriz };

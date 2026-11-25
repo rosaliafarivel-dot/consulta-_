@@ -18,7 +18,7 @@ test('valida gestión, mes, empresa y paginación sin aceptar parámetros ajenos
   expect(validar({ empresaId: '1', gestion: '2026', tamano: '30' })).toMatchObject({ empresaId: 1, gestion: 2026, tamano: 30 });
 });
 test('filtros exactos de empresa/período, paginación y sumas completas', async () => {
-  const tx = { empresa: { findUnique: jest.fn().mockResolvedValue({ id: 1, nit: 'QA', razonSocial: 'Empresa' }) }, $queryRaw: jest.fn().mockResolvedValueOnce([{ recibos: 31, periodos: 2, cobrado: '3100.31', liquidado: '10230.93', saldo: '7130.62' }]).mockResolvedValueOnce([fila()]) };
+  const tx = { empresa: { findUnique: jest.fn().mockResolvedValue({ id: 1, nit: 'QA', razonSocial: 'Empresa' }) }, $queryRaw: jest.fn().mockResolvedValueOnce([{ filas: 31, recibos: 31, periodos: 2, cobrado: '3100.31', liquidado: '10230.93', saldo: '7130.62' }]).mockResolvedValueOnce([fila()]) };
   const r = await consultar(tx, validar({ empresaId: 1, gestion: 2026, mes: 9, pagina: 99, tamano: 30 }));
   expect(r).toMatchObject({ pagina: 2, paginas: 2, total: 31, resumen: { cobrado: '3100.31' } });
   expect(tx.$queryRaw.mock.calls[0][0].values).toEqual([1, '2026-09']);
@@ -26,7 +26,7 @@ test('filtros exactos de empresa/período, paginación y sumas completas', async
 });
 test('no imprime una empresa inexistente ni trunca más de 5000 registros', async () => {
   await expect(consultar({ empresa: { findUnique: async () => null } }, validar({ empresaId: 1, gestion: 2026 }))).rejects.toMatchObject({ status: 404 });
-  const tx = { empresa: { findUnique: async () => ({ id: 1 }) }, $queryRaw: async () => [{ recibos: 5001 }] };
+  const tx = { empresa: { findUnique: async () => ({ id: 1 }) }, $queryRaw: async () => [{ filas: 5001, recibos: 5001 }] };
   await expect(consultar(tx, validar({ empresaId: 1, gestion: 2026 }), true)).rejects.toMatchObject({ status: 422 });
 });
 test('la referencia conserva 19 encabezados, 9 campos, logo, fuente y combinaciones de la plantilla', () => {

@@ -52,6 +52,7 @@ async function sincronizar(usuario, cursor = 0) {
     }
     // El código exacto es único. Las colisiones quedan pendientes de aclaración, nunca se selecciona otra empresa.
     try { await prisma.$transaction(async tx => {
+      await require('./correlatividad').bloquearEmpresa(tx, data.empresaId);
       const existente = await tx.declaracionGestion.findUnique({ where: { envioId: data.envioId } });
       if (existente) return;
       const colision = data.codigo ? await tx.declaracionGestion.findUnique({ where: { codigo: data.codigo } }) : null;
@@ -75,6 +76,7 @@ async function recibirEnvio(envio, documentos = [], opcionesInstitucionales = {}
   const huella = crypto.createHash('sha256').update(JSON.stringify({ envio, documentos: documentos.map(a => ({ tipo: a.tipo, nombre: a.originalname,
     sha256: crypto.createHash('sha256').update(a.buffer || Buffer.alloc(0)).digest('hex') })) })).digest('hex');
   try { return await prisma.$transaction(async tx => {
+    await require('./correlatividad').bloquearEmpresa(tx, envio.empresaId);
     const anterior = await tx.declaracionGestion.findUnique({ where: { envioId: envio.envioId } });
     if (anterior) {
       if (anterior.datos.huellaEnvio !== huella) falla('Un envío ya recibido no puede sobrescribirse. Envíe una nueva versión.', 409);

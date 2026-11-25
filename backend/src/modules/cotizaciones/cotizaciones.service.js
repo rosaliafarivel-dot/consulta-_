@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const XLSX = require('xlsx');
 const ExcelJS = require('exceljs');
+const { Prisma } = require('@prisma/client');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const UfvService = require('../../services/ufv.service');
@@ -272,9 +273,11 @@ async function crearPlanilla(empresaId, datos, req = null) {
   if (!ESTADOS_PLANILLA.includes(estadoPlanilla)) {
     throw new ApiError(400, 'datos_invalidos', `Estado inválido. Valores aceptados: ${ESTADOS_PLANILLA.join(', ')}`);
   }
+  if (estadoPlanilla === 'APROBADA') throw new ApiError(409, 'gestion_planillas_requerida', 'Registre la planilla y verifique el pago para aprobarla.');
 
   try {
     const planillaCreada = await prisma.$transaction(async (tx) => {
+      await require('../gestion-planillas/correlatividad').bloquearEmpresa(tx, id);
       const p = await tx.planillaSalarios.create({
         data: {
           empresaId: id,
@@ -2255,6 +2258,10 @@ async function actualizarPlanilla(id, datos, req = null) {
   }
 
   const actualizada = await prisma.$transaction(async (tx) => {
+    await require('../gestion-planillas/correlatividad').bloquearEmpresa(tx, existente.empresaId);
+    if (await tx.declaracionGestion.findFirst({ where: { planillaId: plsId }, select: { id: true } })) {
+      throw new ApiError(409, 'gestion_planillas_requerida', 'La planilla ya tiene un expediente recibido. Use la subsanación para cambiar su declaración.');
+    }
     if (lineasProcesadas) {
       await tx.detalleAporte.deleteMany({ where: { planillaId: plsId } });
     }
@@ -2295,16 +2302,20 @@ async function cambiarEstadoPlanilla(id, nuevoEstado, req = null) {
   if (!ESTADOS_PLANILLA.includes(estado)) {
     throw new ApiError(400, 'datos_invalidos', `Estado inválido. Valores aceptados: ${ESTADOS_PLANILLA.join(', ')}`);
   }
+  if (estado === 'APROBADA') throw new ApiError(409, 'gestion_planillas_requerida', 'Verifique el pago desde Gestión de Planillas o desde la ventanilla habilitada.');
 
   const existente = await prisma.planillaSalarios.findUnique({ where: { id: plsId } });
   if (!existente) {
     throw new ApiError(404, 'planilla_no_encontrada', 'La planilla de salarios no existe');
   }
 
-  const actualizada = await prisma.planillaSalarios.update({
-    where: { id: plsId },
-    data: { estado },
-    include: includePlanilla,
+  const actualizada = await prisma.$transaction(async tx => {
+    await require('../gestion-planillas/correlatividad').bloquearEmpresa(tx, existente.empresaId);
+    const actual = await tx.planillaSalarios.findUnique({ where: { id: plsId } });
+    if (actual.estado === 'APROBADA' || await tx.declaracionGestion.findFirst({ where: { planillaId: plsId }, select: { id: true } })) {
+      throw new ApiError(409, 'gestion_planillas_requerida', 'El estado de este expediente se resuelve en Gestión de Planillas.');
+    }
+    return tx.planillaSalarios.update({ where: { id: plsId }, data: { estado }, include: includePlanilla });
   });
 
   return mapPlanillaSalarios(actualizada);
@@ -2414,6 +2425,17 @@ async function aprobarPlanillaVentanilla(planillaId, datos = {}, req = null, emp
   const obsFinal = `${obsActual}[SELLO VENTANILLA CSC]: ${obsVentanilla} (Por: ${usuario})`;
 
   const actualizada = await prisma.$transaction(async (tx) => {
+    const correlatividad = require('../gestion-planillas/correlatividad');
+    await correlatividad.bloquearEmpresa(tx, existente.empresaId);
+    const vigente = await tx.planillaSalarios.findUnique({ where: { id: plsId }, include: includePlanilla });
+    if (!vigente || vigente.estado === 'APROBADA' || vigente.periodoGestion !== existente.periodoGestion || vigente.periodoMes !== existente.periodoMes ||
+        mapPlanillaSalarios(vigente).totalAporteConsolidado !== exigible) {
+      throw new ApiError(409, 'planilla_no_disponible', 'La planilla ya fue regularizada o cambió. Actualice la consulta.');
+    }
+    if (await tx.declaracionGestion.findFirst({ where: { planillaId: plsId }, select: { id: true } })) {
+      throw new ApiError(409, 'gestion_planillas_requerida', 'Apruebe el pago total desde Gestión de Planillas.');
+    }
+    await correlatividad.validarIndividual(tx, { empresaId: existente.empresaId, periodo: correlatividad.periodo(existente.periodoGestion, existente.periodoMes) });
     const p = await tx.planillaSalarios.update({
       where: { id: plsId },
       data: {
@@ -2559,6 +2581,14 @@ async function registrarPago(empresaId, datos, req = null) {
   }
 
   const actualizado = await prisma.$transaction(async (tx) => {
+    const correlatividad = require('../gestion-planillas/correlatividad');
+    const periodo = correlatividad.periodo(periodoGestion, periodoMes);
+    await correlatividad.bloquearEmpresa(tx, id);
+    if (await tx.declaracionGestion.findFirst({ where: { empresaId: id, periodo }, select: { id: true } }) ||
+        await tx.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId: id, periodoGestion, periodoMes } }, select: { id: true } })) {
+      throw new ApiError(409, 'gestion_planillas_requerida', 'Registre y verifique el pago de la planilla desde Gestión de Planillas.');
+    }
+    await correlatividad.validarIndividual(tx, { empresaId: id, periodo });
     const registro = await tx.matrizControlAportes.upsert({
       where: {
         empresaId_periodoGestion_periodoMes: {
@@ -2667,6 +2697,11 @@ async function liquidarMora(planillaId, params = {}, req = null) {
   const usuarioId = req?.usuario?.id ?? null;
 
   const resultado = await prisma.$transaction(async (tx) => {
+    await require('../gestion-planillas/correlatividad').bloquearEmpresa(tx, planilla.empresaId);
+    const fuente = await tx.planillaSalarios.findUnique({ where: { id: plsId }, select: { estado: true, totalAporte: true } });
+    if (!fuente || fuente.estado === 'APROBADA' || !new Prisma.Decimal(fuente.totalAporte).eq(planilla.totalAporte)) {
+      throw new ApiError(409, 'planilla_no_disponible', 'La planilla cambió o fue regularizada. Actualice la consulta.');
+    }
     const liq = await tx.liquidacionMora.create({
       data: {
         planillaSalariosId: plsId,

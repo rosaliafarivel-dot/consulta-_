@@ -3,13 +3,15 @@ import { Subject } from 'rxjs';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { of, throwError } from 'rxjs';
 import { PlanillasPage } from './planillas.page';
 import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
+import { RevisionOperacionComponent } from './revision-operacion.component';
 import { GestionPlanillasService } from './gestion-planillas.service';
-import { DeclaracionGestion, HistorialExpediente, RequisitoGestion, VerificacionGestion } from './gestion-planillas.model';
+import { DeclaracionGestion, HistorialExpediente, OperacionPlanillas, RequisitoGestion, VerificacionGestion } from './gestion-planillas.model';
 import type { ExpedienteDocumentalPortal } from './documentos-portal';
 import { ThemeService } from '../../../core/services/theme.service';
 import { StorageService } from '../../../core/services/storage.service';
@@ -23,10 +25,10 @@ describe('Gestión de Planillas: revisión', () => {
   let ionicInicializado = false;
   beforeEach(async () => {
     cambios = new Subject();
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial']);
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'operacion', 'seleccion', 'iniciarOperacion']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
-    TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
+    TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent, RevisionOperacionComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
       { provide: TiempoRealPlanillasService, useValue: { observar: () => cambios } }, { provide: GestionPlanillasService, useValue: api },
       { provide: ModuloService, useValue: { obtenerModulos: () => of([]), obtenerMenusDeModulo: () => of([]) } },
     ] });
@@ -42,6 +44,126 @@ describe('Gestión de Planillas: revisión', () => {
     }
   });
   const declaracion = (): DeclaracionGestion => ({ id: 'exacto', codigo: 'COT-01-QA', empresaId: 1, periodo: '2026-09', recibidoEn: '2026-10-31T14:00:00-04:00', diaPresentacion: '2026-10-31', fechaLimite: '2026-10-31', estado: 'PENDIENTE', revision: 0, total: '330.01', datos: { razonSocial: 'Empresa QA', codigoPatronal: null, dependientes: 1, aporte: '330.01', complementarios: '0.00', recargos: '0.00' }, pagoVerificado: null, situacion: { fueraPlazo: false, presentacionTardia: false, pagoTardio: false, pago: 'Pendiente' }, requisitos: [], impedimentos: ['Formulario COT-01'], permisos: { revisar: true }, funcionarioActual: 'Revisor', verificaciones: [], decision: null });
+  it('agrupa tres periodos, previsualiza el documento de su expediente y exige motivo y conciliación', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    const navegar = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const requisito: RequisitoGestion = { tipo: 'COT01', nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true,
+      verificado: false, archivos: [], verificacion: null, estadoRevision: 'EN_REVISION', fuenteDisponible: true };
+    const periodos = ['2025-11', '2025-12', '2026-01'].map((periodo, i) => ({ ...declaracion(), id: 'planilla-' + i,
+      periodo, codigo: 'COT-' + i, requisitos: [requisito], datos: { ...declaracion().datos,
+        portal: { liquidacion: { fechaObligacionFormal: '2026-01-31', resultado: {} } } } }));
+    const op: OperacionPlanillas = { id: 'operacion', empresaId: 1, estado: 'ABIERTA', revision: 0, total: '990.03', periodos,
+      comprobantes: [], evidencias: [], financiera: { registrados: 0, aceptados: 0, pendientes: 0, monto: '0.00', importePendiente: '0.00', diferencia: '990.03' },
+      recibo: null, bloqueo: null };
+    api.operacion.and.returnValue(of(op));
+    api.iniciarOperacion.and.returnValue(of(op));
+    const filas = periodos.map(d => ({ declaracionId: d.id, periodo: d.periodo, codigo: d.codigo, importe: d.total, estado: d.estado, elegible: true }));
+    api.seleccion.and.callFake((_id, ids) => of({ filas, periodos: filas.filter(f => ids.includes(f.declaracionId)),
+      total: ['0.00', '330.01', '660.02', '990.03'][ids.length], operacion: null }));
+    api.listar.and.returnValue(of({ registros: periodos.map((d, i) => ({ ...d, seleccionable: true, bloqueo: i
+      ? { anterior: filas[0], periodoSolicitado: d.periodo, cantidad: i } : null })), total: 3, pagina: 1, paginas: 1,
+      resumen: { pendientes: 3, dentro: 3, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    for (const control of Array.from(root.querySelectorAll<HTMLInputElement>('.seleccion-fila input'))) {
+      control.click();
+      fixture.detectChanges();
+    }
+    const continuar = root.querySelector<HTMLButtonElement>('.seleccion-periodos .primario')!;
+    expect(continuar.textContent).toContain('Revisar 3 planillas');
+    continuar.click(); fixture.detectChanges();
+    expect(api.iniciarOperacion).toHaveBeenCalledOnceWith(periodos.map(d => d.id));
+    expect(api.operacion).toHaveBeenCalledWith(op.id);
+    expect(api.buscar).not.toHaveBeenCalled();
+    expect(navegar.calls.mostRecent().args[1]?.queryParams?.['operacion']).toBe(op.id);
+    expect(c.vista).toBe('revision');
+    expect(root.querySelector('[aria-labelledby="titulo-busqueda-declaratoria"] app-revision-operacion')).not.toBeNull();
+    expect(root.querySelector('.pestanas [aria-current=page]')?.textContent).toContain('Búsqueda General');
+    const grupo = root.querySelector<HTMLDetailsElement>('.grupo')!;
+    expect(grupo.querySelector('summary')?.textContent).toContain('0 de 3 revisados');
+    const documentos = Array.from(grupo.querySelectorAll<HTMLDetailsElement>('details.documento'));
+    expect(documentos.length).toBe(3);
+    grupo.open = true;
+    documentos[0].open = true;
+    documentos[0].dispatchEvent(new Event('toggle'));
+    documentos[1].open = true;
+    expect(documentos[1].textContent).toContain('COT-1');
+    expect(documentos[1].textContent).toContain('Consultar datos declarados');
+    expect(documentos[1].textContent).toContain('Observaciones (opcional)');
+    const visor = spyOn(c, 'abrirDocumentoPortal').and.resolveTo();
+    documentos[1].querySelector<HTMLButtonElement>('.archivos button')!.click();
+    expect(visor).toHaveBeenCalledWith(requisito, periodos[1], op.id);
+    documentos[1].querySelector<HTMLButtonElement>('.rechazar-documento')!.click(); fixture.detectChanges();
+    c.edicion(requisito, undefined, periodos[1]).motivo = '    '; fixture.detectChanges();
+    expect(documentos[1].querySelector<HTMLButtonElement>('.confirmar-rechazo-documento')!.disabled).toBeTrue();
+    expect(api.verificar).not.toHaveBeenCalled();
+    c.cancelarRechazoDocumento(requisito, undefined, periodos[1]);
+    const aceptado = { ...periodos[1], revision: 1, requisitos: [{ ...requisito, verificacion: {
+      tipo: 'COT01' as const, verificado: true, inconsistencia: false, observaciones: 'OK', funcionario: 'Revisora', fecha: '2026-11-24',
+    } }] };
+    api.verificar.and.returnValue(of(aceptado));
+    api.operacion.and.returnValue(of({ ...op, periodos: [periodos[0], aceptado, periodos[2]] }));
+    c.edicion(requisito, undefined, periodos[1]).observaciones = 'OK';
+    c.aceptarDocumento(requisito, undefined, periodos[1]); fixture.detectChanges();
+    expect(api.verificar.calls.mostRecent().args[0]).toBe(periodos[1]);
+    expect(api.verificar.calls.mostRecent().args[7]).toEqual(jasmine.objectContaining({ operacionId: op.id }));
+    expect(documentos[1].open).toBeFalse();
+    expect(documentos[0].open).toBeTrue();
+    expect(grupo.querySelector('summary')?.textContent).toContain('1 de 3 revisados');
+    const contenedor = TestBed.createComponent(CotizacionesPage);
+    contenedor.detectChanges();
+    contenedor.nativeElement.append(root);
+    await root.querySelector('ion-content')!.componentOnReady();
+    await fixture.whenStable();
+    const barra = root.querySelector<HTMLElement>('.barra-revision')!;
+    const indicador = root.querySelector<HTMLButtonElement>('.indicadores button')!;
+    const casilla = root.querySelector<HTMLInputElement>('.seleccion-fila input')!;
+    expect(barra.isConnected).toBeTrue();
+    const raiz = document.documentElement;
+    const oscuroAnterior = raiz.classList.contains('ion-palette-dark');
+    try {
+      raiz.classList.remove('ion-palette-dark');
+      const fondoClaro = getComputedStyle(barra).backgroundColor;
+      const tarjetaClara = getComputedStyle(indicador).backgroundColor;
+      expect(fondoClaro).not.toBe('');
+      expect(getComputedStyle(indicador).borderRadius).toBe('20px');
+      expect(getComputedStyle(casilla).borderRadius).toBe('50%');
+      raiz.classList.add('ion-palette-dark');
+      expect(getComputedStyle(barra).backgroundColor).not.toBe(fondoClaro);
+      expect(getComputedStyle(indicador).backgroundColor).not.toBe(tarjetaClara);
+    } finally {
+      raiz.classList.toggle('ion-palette-dark', oscuroAnterior);
+    }
+    fixture.destroy();
+    contenedor.destroy();
+  });
+
+  it('abre el expediente desde Seguimiento y conserva allí los filtros y la selección de periodos', () => {
+    const d = { ...declaracion(), datos: { ...declaracion().datos, codigoPatronal: 'PATRONAL QA', dependientes: 7 } };
+    const fixture = TestBed.createComponent(PlanillasPage);
+    api.detalle.and.returnValue(of(d));
+    api.listar.and.returnValue(of({ registros: [d], total: 1, pagina: 1, paginas: 1,
+      resumen: { pendientes: 1, dentro: 1, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const seguimiento = root.querySelector('app-seguimiento-planillas')!;
+    const filtro = seguimiento.querySelector<HTMLInputElement>('input[type=search]')!;
+    filtro.value = 'Empresa QA';
+    filtro.dispatchEvent(new Event('input'));
+    expect(seguimiento.querySelector('input[type=checkbox]')).not.toBeNull();
+    seguimiento.querySelector<HTMLButtonElement>('.abrir')!.click();
+    fixture.detectChanges();
+    const busqueda = root.querySelector('[aria-labelledby="titulo-busqueda-declaratoria"]')!;
+    expect(busqueda.textContent).toContain('PATRONAL QA');
+    expect(busqueda.textContent).toContain('7');
+    expect(busqueda.querySelector('.selector-declaraciones input[type=checkbox]')).toBeNull();
+    expect(api.listar).toHaveBeenCalledWith(jasmine.objectContaining({ ambito: 'revision', empresaId: d.empresaId }));
+    fixture.componentInstance.cambiarVista('seguimiento'); fixture.detectChanges();
+    expect(filtro.value).toBe('Empresa QA');
+    fixture.destroy();
+  });
+
   it('abre el historial bajo demanda, distingue borradores y muestra decisiones guardadas y cambios externos', async () => {
     const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
     const requisito: RequisitoGestion = { tipo: 'COT01', nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true,

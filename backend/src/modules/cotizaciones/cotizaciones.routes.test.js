@@ -8,6 +8,7 @@ const env = require('../../config/env');
 jest.mock('../../config/prisma-client', () => ({
   accesoPortal: { findUnique: jest.fn(), findFirst: jest.fn() },
   declaracionGestion: {
+    findMany: jest.fn().mockResolvedValue([]),
     findUnique: jest.fn().mockResolvedValue(null),
     count: jest.fn().mockResolvedValue(0),
     create: jest.fn().mockResolvedValue({ id: 100, codigo: 'NTC-LP-26-000001', total: '330.00' }),
@@ -25,7 +26,7 @@ jest.mock('../../config/prisma-client', () => ({
   planillaSalarios: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
-    findMany: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -34,7 +35,7 @@ jest.mock('../../config/prisma-client', () => ({
   afiliacion: { findMany: jest.fn() },
   matrizControlAportes: {
     findUnique: jest.fn(),
-    findMany: jest.fn(),
+    findMany: jest.fn().mockResolvedValue([]),
     create: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),

@@ -1,0 +1,205 @@
+<div class="acciones">
+  <button type="button" (click)="volver.emit()" [disabled]="guardando">Volver a la búsqueda</button>
+  <button type="button" (click)="cargar()" [disabled]="guardando">Actualizar revisión</button>
+</div>
+<p class="error" role="alert" *ngIf="error">{{ error }}</p>
+<p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
+<p class="aviso" *ngIf="cambiosRemotos">Hay cambios en el servidor. Guarde su edición y actualice la revisión.</p>
+<p role="status" *ngIf="!operacion && !error">Cargando revisión…</p>
+
+<ng-container *ngIf="operacion as op">
+  <header class="barra-revision" aria-label="Resumen de la revisión">
+    <div><strong>{{ op.periodos[0]?.datos?.razonSocial }}</strong><small>{{ op.periodos.length }} {{ op.periodos.length === 1 ? 'periodo' : 'periodos' }}</small></div>
+    <div><small>{{ op.estado === 'APROBADA' ? 'Total acreditado' : 'Total a cancelar' }}</small><strong class="total">{{ bs(op.total) }}</strong></div>
+  </header>
+  <article class="panel">
+    <h2>{{ op.periodos.length === 1 ? 'Revisión individual' : 'Revisión conjunta' }}</h2>
+    <ul class="periodos">
+      <li *ngFor="let d of op.periodos; trackBy: idPeriodo">
+        <details class="ficha-periodo" (toggle)="alternarFicha(d, $event)">
+          <summary>{{ periodo(d.periodo) }} · {{ d.codigo || 'COT-01 no disponible' }}<small>Ver expediente completo</small></summary>
+          <ng-container *ngIf="fichasAbiertas.has(d.id)">
+            <ng-container *ngTemplateOutlet="fichaDeclaracion; context: { $implicit: d }"></ng-container>
+          </ng-container>
+        </details>
+        <strong>{{ bs(d.total) }}</strong>
+      </li>
+    </ul>
+    <p class="aviso" *ngIf="op.bloqueo"><ion-icon [icon]="iconos.bloqueo" aria-hidden="true"></ion-icon> {{ op.bloqueo }}</p>
+    <div class="acciones" *ngIf="op.estado === 'ABIERTA'">
+      <button type="button" (click)="ajustar()" [disabled]="guardando">Modificar periodos</button>
+    </div>
+    <section *ngIf="periodosDisponibles as filas" aria-label="Modificar periodos">
+      <label class="casilla" *ngFor="let o of filas">
+        <input type="checkbox" [checked]="seleccionAjuste.includes(o.declaracionId || '')" [disabled]="guardando || ajusteBloqueado(o)" (change)="alternarAjuste(o, $event)">
+        {{ periodo(o.periodo) }} · {{ o.codigo || 'COT-01 no disponible' }}
+        <small *ngIf="ajusteBloqueado(o)"> {{ o.elegible ? 'Seleccione primero los periodos anteriores' : 'Requiere subsanación o regularización en origen' }}</small>
+      </label>
+      <div class="acciones">
+        <button type="button" (click)="guardarAjuste()" [disabled]="guardando">{{ seleccionAjuste.length ? 'Guardar selección' : 'Cancelar la revisión abierta' }}</button>
+        <button type="button" (click)="periodosDisponibles = null" [disabled]="guardando">Cerrar</button>
+      </div>
+    </section>
+    <div class="acciones" *ngIf="op.recibo as r">
+      <span class="estado" data-estado="ACEPTADO">{{ r.numero }}</span>
+      <button type="button" (click)="recibo.emit(op.periodos[0])">Ver recibo oficial</button>
+      <button type="button" (click)="excel.emit(op.periodos[0])">Descargar Excel</button>
+    </div>
+    <p class="error" *ngIf="op.estado === 'RECHAZADA'">Revisión rechazada. Los periodos siguen pendientes de regularización.</p>
+    <p class="aviso" *ngIf="op.estado === 'CANCELADA'">La revisión fue cancelada.</p>
+  </article>
+
+  <article class="panel" *ngIf="op.estado !== 'CANCELADA'">
+    <h3>Revisión documental</h3>
+    <details class="grupo" *ngFor="let g of grupos; trackBy: idGrupo">
+      <summary><strong>{{ g.nombre }}</strong><span>{{ contarAplicables(g) ? contarRevisados(g) + ' de ' + contarAplicables(g) + ' revisados' : 'No aplica' }}</span></summary>
+      <ng-container *ngFor="let doc of g.documentos; trackBy: idDocumento">
+        <ng-container *ngTemplateOutlet="formularioDocumento; context: { $implicit: doc, habilitado: editable }"></ng-container>
+      </ng-container>
+    </details>
+    <details class="grupo">
+      <summary><strong>Casos excepcionales por periodo</strong></summary>
+      <div class="contenido caso" *ngFor="let d of op.periodos; trackBy: idPeriodo">
+        <strong>{{ periodo(d.periodo) }} · {{ d.codigo || 'COT-01 no disponible' }}</strong>
+        <div *ngIf="justificaciones.get(d.id) as j">
+          <label class="casilla" *ngIf="op.estado === 'ABIERTA'">
+            <input type="checkbox" [checked]="!!d.excepcional" (change)="alternarCaso(d, $event)" [disabled]="!editable"
+              [attr.aria-controls]="'explicacion-op-' + d.id"> Casos excepcionales
+          </label>
+          <div *ngIf="d.excepcional" [id]="'explicacion-op-' + d.id">
+            <label>Explicación del caso excepcional *
+              <small>Describa las circunstancias que justifican el tratamiento excepcional de esta declaración.</small>
+              <textarea [(ngModel)]="j.texto" (ngModelChange)="j.modificado = j.texto.trim() !== (d.justificacionExcepcional || '').trim()"
+                [disabled]="!editable" maxlength="3000" rows="3" required [attr.aria-invalid]="!j.texto.trim()"
+                [attr.aria-describedby]="!j.texto.trim() ? 'error-explicacion-op-' + d.id : null"></textarea>
+            </label>
+            <p class="error" role="status" *ngIf="!j.texto.trim()" [id]="'error-explicacion-op-' + d.id">Registre una explicación antes de cerrar la revisión.</p>
+            <button type="button" *ngIf="op.estado === 'ABIERTA'" (click)="caso(d, true)" [disabled]="!editable || !j.texto.trim() || !j.modificado">Guardar explicación</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </article>
+
+  <article class="panel" *ngIf="op.estado !== 'CANCELADA'">
+    <h3>Conciliación bancaria</h3>
+    <dl class="economia">
+      <div><dt>Total a cancelar</dt><dd>{{ bs(op.total) }}</dd></div>
+      <div><dt>Comprobantes registrados</dt><dd>{{ op.financiera.registrados }}</dd></div>
+      <div><dt>Comprobantes aceptados</dt><dd>{{ op.financiera.aceptados }} · {{ bs(op.financiera.monto) }}</dd></div>
+      <div><dt>Importe pendiente de validación</dt><dd>{{ bs(op.financiera.importePendiente) }}</dd></div>
+    </dl>
+    <p class="aviso conciliacion" role="status" [class.error]="op.financiera.diferencia.startsWith('-')"
+      [class.conciliado]="op.financiera.diferencia === '0.00' && !op.financiera.pendientes" [class.sin-pagos]="!op.financiera.registrados">{{ diferencia }}</p>
+    <p *ngIf="op.financiera.pendientes">{{ op.financiera.pendientes }} {{ op.financiera.pendientes === 1 ? 'comprobante pendiente de revisión' : 'comprobantes pendientes de revisión' }}</p>
+    <details class="documento" *ngFor="let c of op.comprobantes; let i = index; trackBy: idPago" #seccionPago>
+      <summary><strong>Comprobante {{ c.numero || (i + 1) }}{{ c.monto ? ' · ' + bs(c.monto) : '' }}</strong>
+        <span class="estado" [attr.data-estado]="c.estado"><ion-icon [icon]="iconos[c.estado]" aria-hidden="true"></ion-icon>{{ etiquetas[c.estado] }}</span>
+      </summary>
+      <div class="contenido" *ngIf="editarPago(c) as e">
+        <p class="error" *ngIf="c.estado === 'RECHAZADO'">Motivo {{ c.motivo }}</p>
+        <fieldset class="banco-corroborado" *ngIf="!e.rechazando">
+          <legend>Comprobante corroborado presencialmente</legend>
+          <div class="campos">
+          <label>Banco<input [value]="c.banco || op.periodos[0]?.parametrosPago?.banco || 'Banco Unión S.A.'" readonly></label>
+          <label>Número de comprobante
+            <input [(ngModel)]="e.numero" (ngModelChange)="e.sucio = true; comprobar(c)" [disabled]="!editable" maxlength="120"
+              [attr.aria-invalid]="!!errorNumeroPago(e)" [attr.aria-describedby]="'numero-pago-' + c.id">
+            <small [id]="'numero-pago-' + c.id" [class.error-campo]="!!errorNumeroPago(e)" aria-live="polite">
+              {{ errorNumeroPago(e) || (e.consultando ? 'Consultando disponibilidad…' : '') }}
+            </small>
+          </label>
+          <label>Fecha de pago bancario
+            <input type="date" [(ngModel)]="e.fechaPago" (ngModelChange)="e.sucio = true" [disabled]="!editable" [max]="fechaPresencial(c)"
+              [attr.aria-invalid]="!!errorFechaPago(c, e)" [attr.aria-describedby]="'fecha-pago-op-' + c.id">
+            <small class="error-campo" [id]="'fecha-pago-op-' + c.id">{{ errorFechaPago(c, e) }}</small>
+          </label>
+          <label>Fecha de presentación presencial<input type="date" [value]="fechaPresencial(c)" readonly></label>
+          <label>Importe del comprobante (Bs)
+            <input [(ngModel)]="e.monto" (ngModelChange)="e.sucio = true" [disabled]="!editable" inputmode="decimal" maxlength="15"
+              [attr.aria-invalid]="!!errorImportePago(e)" [attr.aria-describedby]="'importe-pago-' + c.id">
+            <small class="error-campo" [id]="'importe-pago-' + c.id">{{ errorImportePago(e) }}</small>
+          </label>
+          <label *ngIf="evidencias.length || c.adjunto">Evidencia disponible
+            <select [(ngModel)]="e.evidencia" (ngModelChange)="e.sucio = true" [disabled]="!editable">
+              <option [ngValue]="null">Sin vínculo digital</option>
+              <option *ngIf="c.adjunto as a" [ngValue]="a.id">{{ a.nombre }}</option>
+              <option *ngFor="let refer of evidencias" [ngValue]="refer.a.id">{{ refer.d.periodo }} · {{ refer.a.nombre }}</option>
+            </select>
+          </label>
+          <label *ngIf="op.estado === 'ABIERTA'">Adjuntar evidencia del pago (PDF, PNG o JPEG)
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="adjuntar(c, $event)" [disabled]="!editable">
+          </label>
+          </div>
+          <small>La fecha de presentación presencial se registra al guardar. Los comprobantes aceptados deben cubrir exactamente {{ bs(op.total) }}.</small>
+        </fieldset>
+        <button type="button" *ngIf="e.evidencia" (click)="verEvidencia(c, e)">Previsualizar evidencia</button>
+        <label *ngIf="e.rechazando">Motivo del rechazo *
+          <textarea [(ngModel)]="e.motivo" (ngModelChange)="e.sucio = true" [disabled]="!editable" required maxlength="2000"></textarea>
+        </label>
+        <div class="acciones" *ngIf="op.estado === 'ABIERTA'">
+          <ng-container *ngIf="e.rechazando; else accionesPago">
+            <button type="button" (click)="e.rechazando = false; e.motivo = c.motivo || ''" [disabled]="!editable">Cancelar rechazo</button>
+            <button type="button" class="rechazar" (click)="pago('RECHAZAR', c, seccionPago)" [disabled]="!editable || !e.motivo.trim()">Confirmar rechazo del comprobante</button>
+          </ng-container>
+          <ng-template #accionesPago>
+            <button type="button" class="aceptar" (click)="pago('ACEPTAR', c, seccionPago)" [disabled]="!editable || e.consultando || !!e.error">
+              <ion-icon [icon]="iconos.ACEPTADO" aria-hidden="true"></ion-icon>Aceptar comprobante
+            </button>
+            <button type="button" class="rechazar" (click)="abrirRechazoPago(c, seccionPago)" [disabled]="!editable">
+              <ion-icon [icon]="iconos.RECHAZADO" aria-hidden="true"></ion-icon>Rechazar comprobante
+            </button>
+            <button type="button" (click)="pago('BORRADOR', c)" [disabled]="!editable || e.consultando || !!e.error || !e.sucio">Guardar pendiente</button>
+            <button type="button" (click)="pago('RETIRAR', c)" [disabled]="!editable">Retirar comprobante</button>
+          </ng-template>
+        </div>
+      </div>
+    </details>
+    <button type="button" *ngIf="op.estado === 'ABIERTA'" (click)="pago('AGREGAR')" [disabled]="!editable">＋ Agregar comprobante bancario</button>
+  </article>
+
+  <article class="panel" *ngIf="op.estado === 'ABIERTA'">
+    <h3>Decisión institucional</h3>
+    <ng-container *ngFor="let d of op.periodos">
+      <p class="error" *ngFor="let advertencia of d.datos.inconsistencias">{{ periodo(d.periodo) }} · {{ advertencia }}</p>
+    </ng-container>
+    <p class="aviso" *ngIf="!sinPendientes">Revise cada documento y comprobante y guarde las justificaciones pendientes antes de cerrar.</p>
+    <p class="aviso" *ngIf="hayBorradores">Hay cambios sin guardar.</p>
+    <div class="acciones" *ngIf="!confirmacion">
+      <button type="button" class="aceptar" (click)="preparar('APROBADA')" [disabled]="!editable || !puedeAprobar || hayBorradores">Aprobar y emitir recibo</button>
+      <button type="button" class="rechazar" (click)="preparar('RECHAZADA')" [disabled]="!editable || !sinPendientes || hayBorradores">Rechazar revisión</button>
+    </div>
+    <div *ngIf="confirmacion">
+      <label>{{ confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la revisión *' : 'Observación de aprobación (opcional)' }}
+        <textarea [(ngModel)]="motivo" [disabled]="guardando" maxlength="3000" rows="3" [required]="confirmacion === 'RECHAZADA'"></textarea>
+      </label>
+      <label class="casilla"><input type="checkbox" [(ngModel)]="confirma" [disabled]="guardando"> Confirmo los periodos, el importe y la decisión definitiva.</label>
+      <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+      <div class="acciones">
+        <button type="button" (click)="confirmacion = null" [disabled]="guardando">Cancelar</button>
+        <button type="button" (click)="decidir()" [disabled]="!editable || !confirma || (confirmacion === 'RECHAZADA' && !motivo.trim())">Confirmar decisión</button>
+      </div>
+    </div>
+  </article>
+
+  <details class="panel historial">
+    <summary><strong>Historial del expediente</strong></summary>
+    <div class="acciones">
+      <button type="button" *ngFor="let d of op.periodos" [attr.aria-pressed]="historialPeriodo?.id === d.id" (click)="abrirHistorial(d)">{{ periodo(d.periodo) }}</button>
+    </div>
+    <p class="error" *ngIf="errorHistorial">{{ errorHistorial }}</p>
+    <ng-container *ngIf="historialPeriodo as d">
+      <ol *ngIf="historial as h">
+        <li *ngFor="let e of h.entradas">
+          <strong>{{ e.titulo }}</strong> <time [attr.datetime]="e.fecha">{{ e.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</time>
+          <small>{{ e.documento }} {{ e.funcionario }}</small>
+          <p *ngIf="e.detalle as detalle"><strong>{{ detalle.etiqueta }}</strong> {{ detalle.texto }}</p>
+        </li>
+      </ol>
+      <div class="acciones" *ngIf="historial as h">
+        <button type="button" *ngIf="h.pagina > 1" (click)="abrirHistorial(d, h.pagina - 1)">Anterior</button>
+        <button type="button" *ngIf="h.pagina < h.paginas" (click)="abrirHistorial(d, h.pagina + 1)">Siguiente</button>
+      </div>
+    </ng-container>
+  </details>
+</ng-container>

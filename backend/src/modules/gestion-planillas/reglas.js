@@ -71,8 +71,8 @@ function pagoConsolidado(d) {
   const fechaPago = pagos.map(p => p.fechaPago).sort().at(-1);
   return { ...pagos[0], monto, fechaPago, pagos };
 }
-function requisitos(d) {
-  const mora = situacion(d, pagoConsolidado(d)).fueraPlazo;
+function requisitos(d, pago = pagoConsolidado(d)) {
+  const mora = situacion(d, pago).fueraPlazo;
   return TIPOS.map((tipo, i) => {
     const archivos = (d.documentos || []).filter(a => a.tipo === tipo);
     const vigentes = verificacionesVigentes(d, tipo);

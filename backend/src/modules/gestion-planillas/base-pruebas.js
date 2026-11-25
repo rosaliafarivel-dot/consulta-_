@@ -26,7 +26,7 @@ async function preparar({ tablasAdicionales = [] } = {}) {
   for (const columna of ['codigoTramite', 'portalDatos', 'presentadaEn', 'clavePresentacion', 'versionPortal']) {
     await p.$executeRawUnsafe(`ALTER TABLE "${esquema}".planillas_salarios DROP COLUMN IF EXISTS "${columna}"`);
   }
-  for (const migracion of ['20261111120000_gestion_planillas_documental', '20261112090000_integracion_portal', '20261112100000_proteger_presentacion', '20261113090000_confiabilidad_portal', '20261124120000_revision_excepcional', '20261124170000_control_cierre_excepcional', '20261124200000_motivos_revision_documental']) {
+  for (const migracion of ['20261111120000_gestion_planillas_documental', '20261112090000_integracion_portal', '20261112100000_proteger_presentacion', '20261113090000_confiabilidad_portal', '20261124120000_revision_excepcional', '20261124170000_control_cierre_excepcional', '20261124200000_motivos_revision_documental', '20261125120000_revision_consolidada']) {
     const sql = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations', migracion, 'migration.sql'), 'utf8').replace(/^(?:--.*|BEGIN;|COMMIT;)$/gm, '');
     let inicio = 0, bloque = false;
     await p.$transaction(async tx => {

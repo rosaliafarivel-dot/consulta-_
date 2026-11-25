@@ -97,7 +97,8 @@ async function guardar({ empresaId, gestion, mes, lineas, datos, observaciones, 
 }
 async function historial(empresaId) {
   const filas = await prisma.planillaSalarios.findMany({ where: { empresaId }, orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }], take: 120,
-    include: { detalles: true, declaracionesGestion: { orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }], include: { decision: { select: { tipo: true, fecha: true, motivo: true, recibo: { select: { numero: true, fecha: true, total: true, numeroComplementaria: true, datos: true } } } } } } } });
+    include: { detalles: true, declaracionesGestion: { orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }], include: { decision: { select: { tipo: true, fecha: true, motivo: true,
+      recibo: { select: require('./operaciones').selectRecibo }, operacion: { select: { recibo: { select: require('./operaciones').selectRecibo } } } } } } } } });
   return filas.flatMap(actual => {
     const versiones = actual.declaracionesGestion.length ? actual.declaracionesGestion : [null];
     if (actual.estado === 'BORRADOR' && actual.declaracionesGestion.length) versiones.unshift(null);
@@ -111,7 +112,10 @@ async function historial(empresaId) {
       pls_total_aporte: p.totalAporte.toString(), importeTotalACancelar: d?.total.toString() || p.portalDatos?.liquidacion?.resultado?.totalLiquidacionMora,
       pls_estado: d ? (d.estado === 'PENDIENTE' ? 'PRESENTADA' : d.estado) : p.estado,
       codigoTramite: d?.codigo || p.codigoTramite || /(?:Trámite:|COT-01:|NTC:|CUT:)\s*([A-Z0-9-]+)/i.exec(p.observaciones || '')?.[1] || null,
-      creadoEn: p.creadoEn, presentadaEn: p.presentadaEn, decision: d?.decision || null, versionPortal: actual.versionPortal,
+      creadoEn: p.creadoEn, presentadaEn: p.presentadaEn, decision: d?.decision ? {
+        tipo: d.decision.tipo, fecha: d.decision.fecha, motivo: d.decision.motivo,
+        recibo: d.decision.recibo || d.decision.operacion?.recibo || null,
+      } : null, versionPortal: actual.versionPortal,
       motivoRechazo,
       editableEnPortal: ['BORRADOR', 'RECHAZADA'].includes(estado) && (!d || d.id === actual.declaracionesGestion[0]?.id) && ['BORRADOR', 'RECHAZADA'].includes(actual.estado),
       detalles: p.detalles || [],

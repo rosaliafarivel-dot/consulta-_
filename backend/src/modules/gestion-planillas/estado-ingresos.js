@@ -54,7 +54,7 @@ function condiciones(q) {
   return Prisma.join(condiciones, ' AND ');
 }
 
-const uniones = Prisma.sql`FROM gestion_recibos r
+const uniones = Prisma.sql`FROM gestion_recibos_periodos r
   JOIN gestion_decisiones de ON de.id = r."decisionId"
   JOIN gestion_declaraciones d ON d.id = de."declaracionId"
   JOIN empresas e ON e.mpr_id = d."empresaId"`;

@@ -36,7 +36,7 @@ function presentar(r, indice) {
       aporteNeto: c.aporteNeto, actualizacion: c.actualizacion, interes: c.interes,
       multas: c.multaInteres, multaPlanillas: c.multaPlanillas, totalGeneral: c.totalGeneral } };
 }
-const uniones = Prisma.sql`FROM gestion_recibos r
+const uniones = Prisma.sql`FROM gestion_recibos_periodos r
   JOIN gestion_decisiones de ON de.id = r."decisionId"
   JOIN gestion_declaraciones d ON d.id = de."declaracionId"`;
 async function consultar(tx, q, imprimir = false) {
@@ -46,12 +46,12 @@ async function consultar(tx, q, imprimir = false) {
   const where = Prisma.sql`d."empresaId" = ${q.empresaId} AND d.estado = 'APROBADA' AND de.tipo = 'APROBADA'
     AND r.total > 0 AND r.total = d.total
     AND ${periodo ? Prisma.sql`d.periodo = ${periodo}` : Prisma.sql`d.periodo LIKE ${q.gestion + '-%'}`}`;
-  const [resumen] = await tx.$queryRaw(Prisma.sql`SELECT count(*)::int AS recibos,
+  const [resumen] = await tx.$queryRaw(Prisma.sql`SELECT count(*)::int AS filas, count(DISTINCT r.numero)::int AS recibos,
     count(DISTINCT d.periodo)::int AS periodos, coalesce(sum(r.total), 0) AS cobrado,
     coalesce(sum(d.total), 0) AS liquidado, coalesce(sum(d.total - r.total), 0) AS saldo
     ${uniones} WHERE ${where}`);
-  if (imprimir && resumen.recibos > 5000) throw new ApiError(422, 'kardex_extenso', 'El reporte supera 5.000 recibos. Seleccione un mes para imprimir.');
-  const paginas = Math.max(1, Math.ceil(resumen.recibos / q.tamano));
+  if (imprimir && resumen.filas > 5000) throw new ApiError(422, 'kardex_extenso', 'El reporte supera 5.000 periodos acreditados. Seleccione un mes para imprimir.');
+  const paginas = Math.max(1, Math.ceil(resumen.filas / q.tamano));
   const pagina = Math.min(q.pagina, paginas), registros = [];
   const tamano = imprimir ? 200 : q.tamano;
   let offset = imprimir ? 0 : (pagina - 1) * q.tamano;
@@ -63,8 +63,8 @@ async function consultar(tx, q, imprimir = false) {
     registros.push(...filas.map((r, i) => presentar(r, offset + i + 1)));
     offset += filas.length;
     if (!imprimir || filas.length < tamano) break;
-  } while (offset < resumen.recibos);
-  return { empresa: empresa(e, q.gestion), columnas, registros, total: resumen.recibos, pagina, paginas, tamano: q.tamano,
+  } while (offset < resumen.filas);
+  return { empresa: empresa(e, q.gestion), columnas, registros, total: resumen.filas, pagina, paginas, tamano: q.tamano,
     resumen: { recibos: resumen.recibos, periodos: resumen.periodos,
       cobrado: new Prisma.Decimal(resumen.cobrado).toFixed(2), liquidado: new Prisma.Decimal(resumen.liquidado).toFixed(2), saldo: new Prisma.Decimal(resumen.saldo).toFixed(2) },
     filtros: q, consultadoEn: new Date().toISOString() };

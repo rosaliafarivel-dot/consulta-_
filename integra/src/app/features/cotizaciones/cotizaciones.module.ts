@@ -4,6 +4,7 @@ import { SharedModule } from '../../shared/shared.module';
 import { CotizacionesPage } from './cotizaciones.page';
 import { SeguimientoPlanillasComponent } from './planillas/seguimiento-planillas.component';
 import { PlanillasPage } from './planillas/planillas.page';
+import { RevisionOperacionComponent } from './planillas/revision-operacion.component';
 import { MatrizPage } from './matriz/matriz.page';
 import { ConveniosPage } from './convenios/convenios.page';
 
@@ -27,6 +28,7 @@ const routes: Routes = [
   declarations: [
     CotizacionesPage,
     PlanillasPage,
+    RevisionOperacionComponent,
     SeguimientoPlanillasComponent,
     MatrizPage,
     ConveniosPage

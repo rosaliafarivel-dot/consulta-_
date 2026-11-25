@@ -1,13 +1,15 @@
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, interval, Subject, Subscription, timer } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
-import { alertCircleOutline, checkmarkCircleOutline, chevronDownOutline, closeCircleOutline, informationCircleOutline, listOutline, timeOutline } from 'ionicons/icons';
+import { alertCircleOutline, checkmarkCircleOutline, chevronDownOutline, closeCircleOutline, eyeOutline, informationCircleOutline, listOutline, timeOutline, trashOutline } from 'ionicons/icons';
 import { GestionPlanillasService } from './gestion-planillas.service';
 import { datosPdfPortal, tiposPdf } from './documentos-portal';
 import { PortalDocumentosPdfService } from '../portal-empleador/services/portal-documentos-pdf.service';
+import { RevisionOperacionComponent, VistaDocumentoOperacion } from './revision-operacion.component';
+import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
 import { AccionDocumento, ArchivoGestion, DeclaracionGestion, EmpresaGestion, EstadoDeclaracion, EstadoDocumento, HistorialExpediente, PagoGestion, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
 
 interface RevisionDocumento {
@@ -18,13 +20,14 @@ interface RevisionDocumento {
   error: string;
   archivoId: string | null;
   pago: PagoGestion;
+  base?: VerificacionGestion | null;
   comprobacion?: { numero: string; mensaje: string; pendiente: boolean };
 }
 
 const ESTADOS_DOCUMENTALES: Record<EstadoDocumento, { etiqueta: string; icono: string }> = {
-  EN_REVISION: { etiqueta: 'En revisión', icono: 'time-outline' },
-  ACEPTADO: { etiqueta: 'Aceptado', icono: 'checkmark-circle-outline' },
-  RECHAZADO: { etiqueta: 'Rechazado', icono: 'close-circle-outline' },
+  EN_REVISION: { etiqueta: 'En revisión', icono: timeOutline },
+  ACEPTADO: { etiqueta: 'Aceptado', icono: checkmarkCircleOutline },
+  RECHAZADO: { etiqueta: 'Rechazado', icono: closeCircleOutline },
 };
 const MENSAJE_EXPLICACION = 'Debe registrar una explicación del caso excepcional antes de aprobar o rechazar la declaración.';
 const MENSAJE_DOCUMENTOS_PENDIENTES = 'Existen documentos pendientes de revisión. Debe aceptar o rechazar individualmente todos los documentos antes de continuar';
@@ -32,12 +35,14 @@ const MENSAJE_DOCUMENTOS_PENDIENTES = 'Existen documentos pendientes de revisió
 @Component({ standalone: false, selector: 'app-planillas', templateUrl: './planillas.page.html', styleUrls: ['./planillas.page.scss'] })
 export class PlanillasPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly tiempoReal = inject(TiempoRealPlanillasService);
   conectado = false;
   actualizacionPendiente = false;
   sugerenciasAbiertas = false;
   indiceEmpresa = -1;
   readonly estadosDocumentales = ESTADOS_DOCUMENTALES;
+  readonly iconosDocumento = { vistaPrevia: eyeOutline, eliminar: trashOutline };
   readonly iconosHistorial = {
     informativo: informationCircleOutline, aceptado: checkmarkCircleOutline, rechazado: closeCircleOutline,
     excepcional: alertCircleOutline, general: listOutline, historial: timeOutline, desplegar: chevronDownOutline,
@@ -65,6 +70,10 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private consultaEmpresas?: Subscription;
   private consultaHistorial?: Subscription;
   vista: 'seguimiento' | 'revision' | 'historial' = 'seguimiento';
+  operacionId: string | null = null;
+  contextoRevision: { id: number; nombre: string } | null = null;
+  selectorAbierto = true;
+  @ViewChild(RevisionOperacionComponent) private revisionOperacion?: RevisionOperacionComponent;
   origen: 'seguimiento' | 'historial' = 'seguimiento';
   codigo = '';
   declaracion: DeclaracionGestion | null = null;
@@ -99,6 +108,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.route.queryParamMap.pipe(takeUntil(this.destruir)).subscribe(params => {
+      const operacion = params.get('operacion');
+      if (operacion && /^[a-f0-9-]{36}$/i.test(operacion)) {
+        this.vista = 'revision';
+        this.operacionId = operacion;
+        return;
+      }
       const id = params.get('declaracion');
       if (id && /^[a-f0-9-]{36}$/i.test(id)) this.abrir(id, 'historial');
     });
@@ -116,13 +131,16 @@ export class PlanillasPage implements OnInit, OnDestroy {
       this.conectado = e.conectado;
       if (!e.cambio) return;
       this.actualizacion++;
+      if (this.operacionId) return;
       const d = this.declaracion;
       if (!d || this.cargando) return;
       if (this.guardando) return;
       this.consulta?.unsubscribe();
       this.consulta = this.api.detalle(d.id).subscribe({ next: nuevo => {
         if (this.declaracion?.id !== d.id) return;
-        if (nuevo.revision === this.declaracion.revision && nuevo.estado === this.declaracion.estado) {
+        if (nuevo.revision === this.declaracion.revision && nuevo.estado === this.declaracion.estado &&
+            nuevo.permisos.revisar === d.permisos.revisar && nuevo.operacionAbiertaId === d.operacionAbiertaId &&
+            nuevo.bloqueo?.anterior.periodo === d.bloqueo?.anterior.periodo && nuevo.bloqueo?.cantidad === d.bloqueo?.cantidad) {
           // La rectificación del Portal se registra en el expediente anterior sin modificar su revisión.
           if (this.historialAbierto && !this.cargandoHistorial && (nuevo.estado === 'RECHAZADA' || this.errorHistorial)) {
             this.cargarHistorial(this.paginaSolicitada);
@@ -139,8 +157,61 @@ export class PlanillasPage implements OnInit, OnDestroy {
     });
   }
   ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
-  cambiarVista(vista: 'seguimiento' | 'revision' | 'historial') { if (!this.guardando && !this.confirmacion) this.vista = vista; }
-  abrir(id: string, origen: 'seguimiento' | 'historial') { this.origen = origen; this.vista = 'revision'; this.cargar(id); }
+  cambiarVista(vista: 'seguimiento' | 'revision' | 'historial') {
+    if (vista === this.vista || this.guardando || this.confirmacion || this.revisionOperacion?.guardando) return;
+    if (this.operacionId && !this.salirOperacion()) return;
+    this.vista = vista;
+    if (vista === 'seguimiento') requestAnimationFrame(() => document.getElementById('titulo-seguimiento-planillas')?.focus());
+  }
+  salirOperacion() {
+    if (this.revisionOperacion?.guardando) return false;
+    if (this.operacionId) {
+      if (this.revisionOperacion?.hayBorradores && !window.confirm('¿Salir de la revisión? Los cambios que aún no guardó se perderán.')) return false;
+      this.operacionId = null;
+      this.error = '';
+      this.cerrarVisor();
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { operacion: null, declaracion: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      if (this.declaracion) this.cargar(this.declaracion.id);
+      else this.limpiarEdiciones();
+    }
+    return true;
+  }
+  abrirOperacion(id: string, origen?: 'seguimiento') {
+    this.consulta?.unsubscribe();
+    this.cerrarVisor();
+    this.error = '';
+    if (origen) {
+      this.origen = origen;
+      this.actualizacion++;
+    }
+    this.vista = 'revision';
+    this.operacionId = id;
+    this.enfocarBusqueda();
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { operacion: id, declaracion: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+  iniciarIndividual(d: DeclaracionGestion) {
+    if (this.guardando) return;
+    if (d.operacionAbiertaId) { this.abrirOperacion(d.operacionAbiertaId); return; }
+    if (d.bloqueo) return;
+    this.guardando = true;
+    this.api.iniciarOperacion([d.id]).pipe(takeUntil(this.destruir)).subscribe({
+      next: op => { this.guardando = false; this.abrirOperacion(op.id); },
+      error: e => { this.guardando = false; this.mostrarError(e); },
+    });
+  }
+  abrir(id: string, origen: 'seguimiento' | 'historial') {
+    this.origen = origen;
+    this.vista = 'revision';
+    this.cargar(id);
+    this.enfocarBusqueda();
+  }
+  private enfocarBusqueda() {
+    requestAnimationFrame(() => { if (this.vista === 'revision') document.getElementById('titulo-busqueda-declaratoria')?.focus(); });
+  }
+  seleccionarPeriodos(seguimiento: SeguimientoPlanillasComponent, d: DeclaracionGestion) {
+    this.cambiarVista('seguimiento');
+    seguimiento.filtrarInstitucion(d.empresaId, d.datos.razonSocial);
+  }
   cargar(id?: string) {
     if (this.guardando) return;
     if (!id && !this.codigo.trim()) { this.error = 'Introduzca el código COT-01 completo.'; return; }
@@ -148,13 +219,17 @@ export class PlanillasPage implements OnInit, OnDestroy {
     this.cerrarHistorial(); this.historialExpediente = null;
     this.confirmacion = null; this.motivo = ''; this.limpiarEdiciones(); this.desplegados.clear(); this.justificacion = '';
     this.errorDesactivacion = ''; this.enfoqueAlCerrarDecision = null; this.resaltarPendientes = false;
-    this.consulta = (id ? this.api.detalle(id) : this.api.buscar(this.codigo.trim())).subscribe({ next: d => { this.recibir(d); this.cargando = false; }, error: e => { this.mostrarError(e); this.cargando = false; } });
+    this.consulta = (id ? this.api.detalle(id) : this.api.buscar(this.codigo.trim())).subscribe({
+      next: d => { this.recibir(d); this.selectorAbierto = false; this.cargando = false; },
+      error: e => { this.mostrarError(e); this.cargando = false; },
+    });
   }
   private recibir(d: DeclaracionGestion, conservar = false, excluir?: string) {
     const borradores = conservar ? new Map<string, RevisionDocumento>(this.documentosEditables().filter(({ r, v }) => this.hayCambios(r, v))
       .map(({ r, v }) => [this.clave(r, v), this.edicion(r, v)])) : new Map<string, RevisionDocumento>();
     this.limpiarEdiciones();
     this.declaracion = d; this.codigo = d.codigo || ''; this.actualizacionPendiente = false; this.errorDesactivacion = '';
+    if (this.contextoRevision?.id !== d.empresaId) this.contextoRevision = { id: d.empresaId, nombre: d.datos.razonSocial };
     if (!conservar) this.justificacion = d.justificacionExcepcional || '';
     const fechaServidor = Date.parse(d.parametrosPago?.fechaServidor || '');
     this.desfaseReloj = Number.isFinite(fechaServidor) ? fechaServidor - Date.now() : 0;
@@ -201,16 +276,18 @@ export class PlanillasPage implements OnInit, OnDestroy {
       !this.declaracion?.impedimentosCierre?.length;
   }
   get aprobarHabilitado() { return this.cierreHabilitado && this.pagoCompleto && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
-  clave(r: RequisitoGestion, v?: VerificacionGestion) { return `${r.tipo}-${v?.instancia || 'principal'}`; }
+  clave(r: RequisitoGestion, v?: VerificacionGestion, expediente?: DeclaracionGestion, instancia = v?.instancia || 'principal') {
+    return `${expediente ? expediente.id + ':' : ''}${r.tipo}-${instancia}`;
+  }
   seguirRequisito(_: number, r: RequisitoGestion) { return r.tipo; }
   seguirDocumento(_: number, v: VerificacionGestion) { return v.instancia; }
   alternarDocumento(e: Event, clave: string) {
     if ((e.currentTarget as HTMLDetailsElement).open) this.desplegados.add(clave);
     else this.desplegados.delete(clave);
   }
-  private documentosEditables() {
+  private documentosEditables(d = this.declaracion) {
     const documentos: { r: RequisitoGestion; v?: VerificacionGestion }[] = [];
-    for (const r of this.declaracion?.requisitos || []) {
+    for (const r of d?.requisitos || []) {
       if (r.aplica) documentos.push({ r });
       for (const v of r.adicionales || []) documentos.push({ r, v });
     }
@@ -227,14 +304,14 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private pagoRegistrado(r: RequisitoGestion, v?: VerificacionGestion) {
     return !v && r.tipo === 'PAGO' ? this.pagoPrincipalRegistrado : (v || r.verificacion)?.pago;
   }
-  edicion(r: RequisitoGestion, v?: VerificacionGestion): RevisionDocumento {
-    const clave = this.clave(r, v);
+  edicion(r: RequisitoGestion, v?: VerificacionGestion, expediente?: DeclaracionGestion): RevisionDocumento {
+    const clave = this.clave(r, v, expediente);
+    const revision = v || r.verificacion;
     let edicion = this.ediciones.get(clave);
-    if (!edicion) {
-      const revision = v || r.verificacion;
+    if (!edicion || (expediente && edicion.base !== revision && !this.edicionModificada(edicion, edicion.base, edicion.base?.pago))) {
       const registrado = this.pagoRegistrado(r, v);
       edicion = { observaciones: this.observacionRegistrada(revision), motivo: this.motivoRegistrado(revision),
-        rechazando: false, intentoAceptar: false, error: '', archivoId: revision?.archivoId || null,
+        rechazando: false, intentoAceptar: false, error: '', archivoId: revision?.archivoId || null, base: revision,
         pago: !v && r.tipo === 'PAGO' ? this.pago : { ...this.nuevoPago(), ...registrado } };
       this.ediciones.set(clave, edicion);
     }
@@ -246,21 +323,41 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private observacionRegistrada(v: VerificacionGestion | null | undefined) {
     return (v?.inconsistencia || v?.faltante) ? '' : v?.observaciones || '';
   }
-  private hayCambios(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.ediciones.get(this.clave(r, v));
+  private hayCambios(r: RequisitoGestion, v?: VerificacionGestion, expediente?: DeclaracionGestion) {
+    const e = this.ediciones.get(this.clave(r, v, expediente));
     if (!e) return false;
-    const revision = v || r.verificacion, pago = this.pagoRegistrado(r, v);
+    return expediente ? this.edicionModificada(e, e.base, e.base?.pago) : this.edicionModificada(e, v || r.verificacion, this.pagoRegistrado(r, v));
+  }
+  private edicionModificada(e: RevisionDocumento, revision: VerificacionGestion | null | undefined, pago: Partial<PagoGestion> | null | undefined) {
     return e.rechazando || e.observaciones !== this.observacionRegistrada(revision) || e.archivoId !== (revision?.archivoId || null)
       || (['comprobante', 'fechaPago', 'monto'] as const).some(k => e.pago[k] !== (pago?.[k] || ''));
   }
-  private adicionalConDatos(r: RequisitoGestion, v: VerificacionGestion) {
-    const e = this.edicion(r, v);
+  private adicionalConDatos(r: RequisitoGestion, v: VerificacionGestion, expediente?: DeclaracionGestion) {
+    const e = this.edicion(r, v, expediente);
     return Boolean(v.verificado || v.inconsistencia || v.faltante || v.presentado || v.observaciones?.trim() || v.archivoId || v.pago ||
       e.observaciones.trim() || (e.rechazando && e.motivo.trim()) || e.archivoId ||
         e.pago.comprobante.trim() || e.pago.fechaPago || e.pago.monto.trim());
   }
-  estadoVisible(r: RequisitoGestion, v?: VerificacionGestion) {
-    return this.hayCambios(r, v) ? 'EN_REVISION' : this.estado(v || r.verificacion);
+  estadoVisible(r: RequisitoGestion, v?: VerificacionGestion, expediente?: DeclaracionGestion) {
+    return this.hayCambios(r, v, expediente) ? 'EN_REVISION' : this.estado(v || r.verificacion);
+  }
+  readonly estadoOperacionDocumento = (r: RequisitoGestion, v: VerificacionGestion | undefined, d: DeclaracionGestion) => this.estadoVisible(r, v, d);
+  readonly cambiosOperacionDocumento = (periodos: DeclaracionGestion[]) =>
+    periodos.some(d => this.documentosEditables(d).some(({ r, v }) => this.hayCambios(r, v, d)));
+  puedeEditarDocumento(expediente?: DeclaracionGestion) {
+    return expediente ? !!this.revisionOperacion?.editable && expediente.estado === 'PENDIENTE' && expediente.permisos.revisar : this.editable;
+  }
+  cambioOperacion() {
+    const periodos = this.revisionOperacion?.operacion?.periodos || [];
+    const claves = new Set<string>();
+    for (const d of periodos) this.documentosEditables(d).forEach(({ r, v }) => claves.add(this.clave(r, v, d)));
+    for (const clave of this.ediciones.keys()) {
+      if (!clave.includes(':') || claves.has(clave)) continue;
+      this.ediciones.delete(clave);
+      this.consultasComprobante.get(clave)?.unsubscribe();
+      this.consultasComprobante.delete(clave);
+    }
+    this.actualizacion++;
   }
   get progresoDocumental() {
     const documentos = this.documentosEditables();
@@ -278,113 +375,134 @@ export class PlanillasPage implements OnInit, OnDestroy {
   }
   esComprobante(r: RequisitoGestion) { return r.tipo === 'PAGO' || r.tipo === 'PAGO_GESTORA'; }
   private normalizar(numero: string) { return numero.trim().replace(/[a-z]/g, letra => letra.toUpperCase()); }
-  private repetidos() {
+  private repetidos(expediente?: DeclaracionGestion) {
     const usados = new Set<string>(), repetidos = new Set<string>();
-    for (const { r, v } of this.documentosEditables()) {
-      if (!this.esComprobante(r)) continue;
-      const numero = this.normalizar(this.edicion(r, v).pago.comprobante);
+    const registrar = (valor: string) => {
+      const numero = this.normalizar(valor);
       if (numero && usados.has(numero)) repetidos.add(numero);
       if (numero) usados.add(numero);
+    };
+    const periodos = expediente ? this.revisionOperacion?.operacion?.periodos || [expediente] : [this.declaracion];
+    for (const d of periodos) {
+      for (const { r, v } of this.documentosEditables(d)) {
+        if (this.esComprobante(r)) registrar(this.edicion(r, v, expediente ? d || undefined : undefined).pago.comprobante);
+      }
     }
+    if (expediente) this.revisionOperacion?.numerosConciliacion().forEach(registrar);
     return repetidos;
   }
   get duplicidadLocal() { return this.repetidos().size > 0; }
-  errorComprobante(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.edicion(r, v);
-    if (this.repetidos().has(this.normalizar(e.pago.comprobante))) {
+  numeroRepetido(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    return this.repetidos(d).has(this.normalizar(this.edicion(r, v, d).pago.comprobante));
+  }
+  errorComprobante(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const e = this.edicion(r, v, d);
+    if (this.numeroRepetido(r, v, d)) {
       return 'El número de transferencia bancaria ingresado ya se encuentra registrado en esta revisión documental. No está permitido utilizar un mismo comprobante de pago más de una vez.';
     }
     return e.comprobacion?.mensaje || (e.intentoAceptar && !e.pago.comprobante.trim() ? 'Indique el número de comprobante.' : '');
   }
-  validarComprobante(r: RequisitoGestion, v?: VerificacionGestion) {
-    const id = this.declaracion?.id;
-    const clave = this.clave(r, v), edicion = this.edicion(r, v), numero = edicion.pago.comprobante.trim();
+  validarComprobante(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const id = (d || this.declaracion)?.id;
+    const clave = this.clave(r, v, d), edicion = this.edicion(r, v, d), numero = edicion.pago.comprobante.trim();
     this.consultasComprobante.get(clave)?.unsubscribe();
     edicion.comprobacion = undefined;
     if (!id || !numero || numero === this.pagoRegistrado(r, v)?.comprobante) return;
     edicion.comprobacion = { numero, pendiente: true, mensaje: '' };
-    const consulta = timer(350).pipe(switchMap(() => this.api.comprobar(id, r.tipo, v?.instancia || 'principal', numero)), takeUntil(this.destruir))
+    const instancia = v?.instancia || 'principal', operacion = d && this.operacionId;
+    const consulta = timer(350).pipe(switchMap(() => operacion ? this.api.comprobar(id, r.tipo, instancia, numero, operacion)
+      : this.api.comprobar(id, r.tipo, instancia, numero)), takeUntil(this.destruir))
       .subscribe({ next: resultado => { edicion.comprobacion = { numero, pendiente: false, mensaje: resultado.disponible ? '' :
         [resultado.mensaje, resultado.referencia && `Referencia: ${resultado.referencia}`].filter(Boolean).join(' ') }; },
       error: e => { edicion.comprobacion = { numero, pendiente: false, mensaje: this.textoError(e) }; } });
     this.consultasComprobante.set(clave, consulta);
   }
-  editarNumero(r: RequisitoGestion, v: VerificacionGestion | undefined, numero: string) {
-    this.edicion(r, v).pago.comprobante = numero;
-    this.validarComprobante(r, v);
+  editarNumero(r: RequisitoGestion, v: VerificacionGestion | undefined, numero: string, d?: DeclaracionGestion) {
+    this.edicion(r, v, d).pago.comprobante = numero;
+    this.validarComprobante(r, v, d);
   }
-  errorFechaPago(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.edicion(r, v);
+  errorFechaPago(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const e = this.edicion(r, v, d);
     if (!e.intentoAceptar) return '';
     if (!e.pago.fechaPago) return 'Indique la fecha del depósito.';
     return e.pago.fechaPago > this.fechaHoyBolivia() || e.pago.fechaPago > e.pago.fechaPresencial ?
       'La fecha del depósito debe ser igual o anterior a la de presentación y al día actual.' : '';
   }
-  errorMontoPago(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.edicion(r, v);
+  errorMontoPago(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const e = this.edicion(r, v, d);
     if (!e.intentoAceptar) return '';
     if (!/^\d{1,12}(\.\d{1,2})?$/.test(e.pago.monto) || Number(e.pago.monto) <= 0) return 'Indique un importe mayor que cero, con hasta dos decimales.';
     const total = Number(this.declaracion?.total);
     if (this.declaracion?.excepcional) return Number(e.pago.monto) > total ? 'El importe supera el total liquidado.' : '';
     return Number(e.pago.monto) !== total ? 'El importe del comprobante debe coincidir con el total liquidado.' : '';
   }
-  aceptarDocumento(r: RequisitoGestion, v?: VerificacionGestion) {
-    if (!this.editable) return;
-    const e = this.edicion(r, v);
+  aceptarDocumento(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    if (!this.puedeEditarDocumento(d)) return;
+    const e = this.edicion(r, v, d);
     e.intentoAceptar = true;
     e.error = '';
-    if (this.esComprobante(r) && (e.comprobacion?.pendiente || this.errorComprobante(r, v) ||
-      (r.tipo === 'PAGO' && (this.errorFechaPago(r, v) || this.errorMontoPago(r, v))))) return;
-    this.verificar(r, v, 'REVISAR', 'ACEPTADO');
+    if (this.esComprobante(r) && (e.comprobacion?.pendiente || this.errorComprobante(r, v, d) ||
+      (r.tipo === 'PAGO' && (this.errorFechaPago(r, v, d) || this.errorMontoPago(r, v, d))))) return;
+    this.verificar(r, v, 'REVISAR', 'ACEPTADO', d);
   }
-  abrirRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion) {
-    if (!this.editable) return;
-    const e = this.edicion(r, v);
+  abrirRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    if (!this.puedeEditarDocumento(d)) return;
+    const e = this.edicion(r, v, d);
     e.rechazando = true;
     e.intentoAceptar = false;
     e.error = '';
-    requestAnimationFrame(() => document.getElementById(`motivo-${this.clave(r, v)}`)?.focus());
+    requestAnimationFrame(() => document.getElementById(`motivo-${this.clave(r, v, d)}`)?.focus());
   }
-  cancelarRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.edicion(r, v);
+  cancelarRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const e = this.edicion(r, v, d);
     e.rechazando = false;
     e.motivo = this.motivoRegistrado(v || r.verificacion);
     e.error = '';
   }
-  confirmarRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion) {
-    const e = this.edicion(r, v);
-    if (this.editable && e.rechazando && e.motivo.trim()) this.verificar(r, v, 'REVISAR', 'RECHAZADO');
+  confirmarRechazoDocumento(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const e = this.edicion(r, v, d);
+    if (this.puedeEditarDocumento(d) && e.rechazando && e.motivo.trim()) this.verificar(r, v, 'REVISAR', 'RECHAZADO', d);
   }
-  verificar(r: RequisitoGestion, v: VerificacionGestion | undefined, accion: AccionDocumento, resultado?: 'ACEPTADO' | 'RECHAZADO') {
-    if (!this.declaracion || !this.editable) return;
-    const confirmarRetiro = accion === 'RETIRAR' && !!v && this.adicionalConDatos(r, v);
+  verificar(r: RequisitoGestion, v: VerificacionGestion | undefined, accion: AccionDocumento, resultado?: 'ACEPTADO' | 'RECHAZADO', expediente?: DeclaracionGestion) {
+    const declaracion = expediente || this.declaracion;
+    if (!declaracion || !this.puedeEditarDocumento(expediente)) return;
+    const confirmarRetiro = accion === 'RETIRAR' && !!v && this.adicionalConDatos(r, v, expediente);
     if (accion === 'RETIRAR' && (!v?.instancia || v.instancia === 'principal')) return;
     if (confirmarRetiro && !window.confirm('¿Eliminar este documento adicional? Los datos guardados quedarán en el historial y los comprobantes conservarán su reserva.')) return;
-    const e = this.edicion(r, v);
+    const e = this.edicion(r, v, expediente);
     const revisando = accion === 'REVISAR';
     if (revisando && !resultado) return;
     const instancia = accion === 'AGREGAR' ? crypto.randomUUID() : v?.instancia || 'principal';
-    const clave = `${r.tipo}-${instancia}`;
+    const clave = this.clave(r, v, expediente, instancia);
     const verificado = revisando && resultado === 'ACEPTADO';
     const rechazado = revisando && resultado === 'RECHAZADO';
     if (rechazado && !e.motivo.trim()) return;
-    this.guardar(this.api.verificar(this.declaracion, r.tipo, verificado, rechazado ? e.motivo.trim() : verificado ? e.observaciones : '', rechazado,
+    const operacionId = expediente ? this.operacionId : null;
+    const peticion = this.api.verificar(declaracion, r.tipo, verificado, rechazado ? e.motivo.trim() : verificado ? e.observaciones : '', rechazado,
       verificado && this.esComprobante(r) ? e.pago : undefined, false,
-      { instancia, accion, archivoId: revisando ? e.archivoId : undefined, confirmarRetiro }), d => {
-      this.recibir(d, true, clave);
+      { instancia, accion, archivoId: revisando ? e.archivoId : undefined, confirmarRetiro, ...(operacionId && { operacionId }) });
+    const mostrarResultado = () => {
       if (accion === 'AGREGAR') this.desplegados.add(clave);
       else {
         this.desplegados.delete(clave);
         const titulo = document.getElementById(`resumen-${clave}`);
         const seccion = titulo?.closest('details');
         if (seccion) seccion.open = false;
-        if (accion === 'RETIRAR') document.getElementById(`resumen-${this.clave(r)}`)?.focus();
+        if (accion === 'RETIRAR') document.getElementById(`resumen-${this.clave(r, undefined, expediente)}`)?.focus();
         else titulo?.focus();
       }
-    }, error => {
+    };
+    const mostrarError = (eRecibido: unknown) => {
+      const error = eRecibido as { error?: { error?: { code?: string } } };
       if (error?.error?.error?.code === 'comprobante_duplicado') e.comprobacion = { numero: e.pago.comprobante, pendiente: false, mensaje: this.textoError(error) };
       else if (revisando) e.error = this.textoError(error);
-    });
+    };
+    if (expediente) {
+      this.revisionOperacion?.guardarDocumental(peticion, () => {
+        this.ediciones.delete(clave);
+        mostrarResultado();
+      }, mostrarError);
+    } else this.guardar(peticion, d => { this.recibir(d, true, clave); mostrarResultado(); }, mostrarError);
   }
   cambiarExcepcional(excepcional: boolean, input?: Event) {
     const d = this.declaracion;
@@ -418,25 +536,27 @@ export class PlanillasPage implements OnInit, OnDestroy {
       recibir(d); this.guardando = false; this.actualizacion++; this.mensaje = 'Revisión guardada con usuario y fecha.';
     }, error: e => { this.guardando = false; this.mostrarError(e); alFallar?.(e); } });
   }
-  async abrirArchivo(a: ArchivoGestion) {
-    if (!this.declaracion) return;
-    const id = this.declaracion.id;
-    await this.previsualizar(async () => ({ blob: await firstValueFrom(this.api.archivo(id, a.id)), nombre: a.nombre }));
+  async abrirArchivo(a: ArchivoGestion, d = this.declaracion, operacionId?: string) {
+    if (!d) return;
+    await this.previsualizar(async () => ({
+      blob: await firstValueFrom(operacionId ? this.api.archivo(d.id, a.id, operacionId) : this.api.archivo(d.id, a.id)),
+      nombre: a.nombre,
+    }));
   }
-  archivoVinculado(r: RequisitoGestion, v?: VerificacionGestion) {
-    return r.archivos.find(a => a.id === this.edicion(r, v).archivoId);
+  archivoVinculado(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    return r.archivos.find(a => a.id === this.edicion(r, v, d).archivoId);
   }
-  archivosVinculables(r: RequisitoGestion, v?: VerificacionGestion) {
-    const actual = this.clave(r, v);
-    const ocupados = new Set([undefined, ...(r.adicionales || [])].filter(otro => this.clave(r, otro) !== actual)
-      .map(otro => this.edicion(r, otro).archivoId));
+  archivosVinculables(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
+    const actual = this.clave(r, v, d);
+    const ocupados = new Set([undefined, ...(r.adicionales || [])].filter(otro => this.clave(r, otro, d) !== actual)
+      .map(otro => this.edicion(r, otro, d).archivoId));
     return r.archivos.filter(a => !ocupados.has(a.id));
   }
-  async abrirDocumentoPortal(r: RequisitoGestion) {
-    const d = this.declaracion, tipo = tiposPdf[r.tipo];
+  async abrirDocumentoPortal(r: RequisitoGestion, d = this.declaracion, operacionId?: string) {
+    const tipo = tiposPdf[r.tipo];
     if (!d || !tipo || !r.fuenteDisponible) return;
     await this.previsualizar(async () => {
-      const origen = await firstValueFrom(this.api.documentosPortal(d.id));
+      const origen = await firstValueFrom(operacionId ? this.api.documentosPortal(d.id, operacionId) : this.api.documentosPortal(d.id));
       if (origen.codigo !== d.codigo || `${origen.gestion}-${String(origen.mes).padStart(2, '0')}` !== d.periodo) {
         throw new Error('El documento del Portal no corresponde al trámite o periodo seleccionado.');
       }
@@ -447,6 +567,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
       const { doc, nombreArchivo } = await this.pdf.construirDocumento(tipo, datos);
       return { blob: doc.output('blob'), nombre: nombreArchivo, generadoLocalmente: true };
     });
+  }
+  verDocumentoOperacion(v: VistaDocumentoOperacion) {
+    if (v.comprobante) {
+      const c = v.comprobante;
+      void this.previsualizar(async () => ({ blob: await firstValueFrom(this.api.evidenciaOperacion(v.operacionId, c.id)), nombre: c.nombre }));
+    } else if (v.archivo) void this.abrirArchivo(v.archivo, v.declaracion, v.operacionId);
   }
   private async previsualizar(cargar: () => Promise<{ blob: Blob; nombre: string; generadoLocalmente?: boolean }>) {
     this.error = ''; this.visorCargando = true;
@@ -463,16 +589,14 @@ export class PlanillasPage implements OnInit, OnDestroy {
       if (secuencia === this.visorSecuencia) this.visorCargando = false;
     }
   }
-  async abrirRecibo(complementaria = false) {
-    if (!this.declaracion?.decision?.recibo) return;
-    const d = this.declaracion;
+  async abrirRecibo(complementaria = false, d = this.declaracion) {
+    if (!d?.decision?.recibo) return;
     await this.previsualizar(async () => {
       const blob = await firstValueFrom(complementaria ? this.api.complementaria(d.id) : this.api.recibo(d.id));
       return { blob, nombre: `${complementaria ? d.decision?.recibo?.numeroComplementaria : d.decision?.recibo?.numero}.pdf` };
     });
   }
-  async descargarReciboExcel() {
-    const d = this.declaracion;
+  async descargarReciboExcel(d = this.declaracion) {
     if (!d?.decision?.recibo) return;
     this.error = '';
     try {

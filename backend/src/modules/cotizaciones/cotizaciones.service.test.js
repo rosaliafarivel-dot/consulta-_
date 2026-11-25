@@ -2,6 +2,7 @@ jest.mock('../../services/ufv.service', () => ({ obtenerUfv: jest.fn(), consulta
 const UfvService = require('../../services/ufv.service');
 jest.mock('../../config/prisma-client', () => ({
   empresa: { findUnique: jest.fn() },
+  declaracionGestion: { findFirst: jest.fn(), findMany: jest.fn() },
   accesoPortal: { findUnique: jest.fn().mockResolvedValue(null) },
   planillaSalarios: {
     findUnique: jest.fn(),
@@ -49,6 +50,7 @@ jest.mock('../../config/prisma-client', () => ({
     update: jest.fn(),
     count: jest.fn(),
   },
+  $queryRaw: jest.fn(),
   notaAviso: {
     create: jest.fn(),
     findMany: jest.fn(),
@@ -78,6 +80,9 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.' });
+    prisma.declaracionGestion.findMany.mockResolvedValue([]);
+    prisma.planillaSalarios.findMany.mockResolvedValue([]);
+    prisma.matrizControlAportes.findMany.mockResolvedValue([]);
   });
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -342,6 +347,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
       };
 
       prisma.matrizControlAportes.upsert.mockResolvedValue(fakeMatriz);
+      prisma.planillaSalarios.findUnique.mockResolvedValue(null);
       prisma.matrizControlAportes.count.mockResolvedValue(0); // 0 meses en mora
       prisma.bloqueoMora.updateMany.mockResolvedValue({ count: 1 });
 

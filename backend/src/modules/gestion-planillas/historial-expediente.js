@@ -8,6 +8,16 @@ const operaciones = {
   RECTIFICACION_PORTAL: ['informativo', 'Se inició una rectificación desde el Portal del Empleador.'],
   CASO_EXCEPCIONAL: ['excepcional', 'Se registró el caso excepcional.'],
   CASO_EXCEPCIONAL_DESACTIVADO: ['excepcional', 'Se volvió al flujo ordinario.'],
+  OPERACION_INICIADA: ['informativo', 'Se inició la revisión de los periodos seleccionados.'],
+  OPERACION_AJUSTADA: ['general', 'Se ajustaron los periodos de la revisión.'],
+  PAGO_OPERACION_AGREGAR: ['informativo', 'Se agregó un comprobante de pago.'],
+  PAGO_OPERACION_BORRADOR: ['general', 'Se guardó un comprobante pendiente de revisión.'],
+  PAGO_OPERACION_ACEPTAR: ['aceptado', 'Se aceptó un comprobante de pago.'],
+  PAGO_OPERACION_RECHAZAR: ['rechazado', 'Se rechazó un comprobante de pago.'],
+  PAGO_OPERACION_RETIRAR: ['general', 'Se retiró un comprobante de pago.'],
+  PAGO_OPERACION_ADJUNTAR: ['informativo', 'Se adjuntó evidencia a un comprobante de pago.'],
+  OPERACION_APROBADA: ['aceptado', 'Se regularizaron los periodos y se emitió un recibo único.'],
+  CIERRE_OPERACION_RECHAZADA: ['rechazado', 'Se rechazó la revisión de los periodos seleccionados.'],
 };
 const estados = { ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado', EN_REVISION: 'En revisión' };
 const POR_PAGINA = 12;
@@ -81,7 +91,14 @@ function historialOperativo(eventos, funcionarios) {
       excepcional = false;
       justificacion = null;
     } else {
-      entradas.push(entrada(autor, tipo, descripcion));
+      let detalle = null;
+      if (e.operacion.startsWith('OPERACION_') || e.operacion === 'PAGO_OPERACION_RECHAZAR') {
+        const datos = JSON.parse(e.resultado);
+        if (Array.isArray(datos.periodos) && datos.periodos.length) detalle = detalleTexto('Periodos', datos.periodos.join(', '));
+        if (e.operacion === 'OPERACION_APROBADA') detalle = detalleTexto('Importe verificado', `Bs ${datos.total}`);
+        if (e.operacion === 'PAGO_OPERACION_RECHAZAR') detalle = detalleTexto('Motivo', datos.comprobante?.motivo);
+      }
+      entradas.push(entrada(autor, tipo, descripcion, null, detalle));
     }
   }
   return entradas.reverse();

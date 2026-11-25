@@ -296,6 +296,7 @@ model Empresa {
   conveniosPago        ConvenioPago[]
   bloqueosMore         BloqueoMora[]
   declaracionesGestion DeclaracionGestion[]
+  operacionesGestion OperacionGestion[]
 
   accesoPortal AccesoPortal?
 
@@ -2400,6 +2401,8 @@ model DeclaracionGestion {
   verificaciones VerificacionGestion[]
   decision DecisionGestion?
   eventos EventoGestion[]
+  periodosOperacion PeriodoOperacionGestion[]
+  @@unique([id, empresaId])
   @@index([estado, recibidoEn])
   @@index([estado, fueraPlazo, recibidoEn])
   @@index([empresaId, periodo, recibidoEn])
@@ -2466,8 +2469,11 @@ model DecisionGestion {
   fecha DateTime @default(now())
   motivo String
   checklist Json
+  operacionId String?
+  operacion OperacionGestion? @relation(fields: [operacionId], references: [id], onDelete: Restrict)
   declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
   recibo ReciboGestion?
+  @@index([operacionId])
   @@map("gestion_decisiones")
 }
 
@@ -2476,14 +2482,83 @@ model ReciboGestion {
   decisionId String @unique
   numero String @unique
   fecha DateTime @default(now())
-  total Decimal @db.Decimal(14, 2)
+  total Decimal @db.Decimal(18, 2)
   contenido Bytes?
   datos Json?
   sello String?
   complementaria Bytes?
   numeroComplementaria String? @unique
   decision DecisionGestion @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  operacionId String? @unique
+  operacion OperacionGestion? @relation(fields: [operacionId], references: [id], onDelete: Restrict)
   @@map("gestion_recibos")
+}
+
+model OperacionGestion {
+  id String @id @default(uuid())
+  empresaId Int
+  estado String @default("ABIERTA")
+  revision Int @default(0)
+  total Decimal @db.Decimal(18, 2)
+  claveCierre String? @unique
+  cerradoPor Int?
+  motivo String?
+  creadoEn DateTime @default(now())
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  periodos PeriodoOperacionGestion[]
+  comprobantes ComprobanteOperacionGestion[]
+  decisiones DecisionGestion[]
+  recibo ReciboGestion?
+  @@unique([id, empresaId])
+  @@index([empresaId, estado])
+  @@map("gestion_operaciones")
+}
+
+model PeriodoOperacionGestion {
+  operacionId String
+  declaracionId String
+  empresaId Int
+  periodo String
+  importe Decimal @db.Decimal(14, 2)
+  operacion OperacionGestion @relation(fields: [operacionId, empresaId], references: [id, empresaId], onDelete: Restrict)
+  declaracion DeclaracionGestion @relation(fields: [declaracionId, empresaId], references: [id, empresaId], onDelete: Restrict)
+  @@id([operacionId, declaracionId])
+  @@unique([operacionId, periodo])
+  @@index([declaracionId])
+  @@map("gestion_operacion_periodos")
+}
+
+model ComprobanteOperacionGestion {
+  id String @id @default(uuid())
+  operacionId String
+  operacion OperacionGestion @relation(fields: [operacionId], references: [id], onDelete: Restrict)
+  estado String @default("EN_REVISION")
+  numero String?
+  monto Decimal? @db.Decimal(14, 2)
+  fechaPago String?
+  fechaPresencial String?
+  banco String?
+  evidencia String?
+  motivo String?
+  usuarioId Int
+  fecha DateTime @default(now())
+  evidencias EvidenciaOperacionGestion[]
+  @@index([operacionId])
+  @@map("gestion_operacion_comprobantes")
+}
+
+model EvidenciaOperacionGestion {
+  id String @id @default(uuid())
+  comprobanteId String
+  comprobante ComprobanteOperacionGestion @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
+  nombre String
+  mime String
+  sha256 String
+  contenido Bytes
+  usuarioId Int
+  fecha DateTime @default(now())
+  @@index([comprobanteId])
+  @@map("gestion_operacion_evidencias")
 }
 
 model EventoGestion {

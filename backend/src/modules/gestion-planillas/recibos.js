@@ -39,13 +39,21 @@ async function documento(datos, sello, complementaria = false) {
   escribir(`Emisión: ${new Intl.DateTimeFormat('es-BO', { timeZone: 'America/La_Paz', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(datos.fecha))} (Bolivia)`);
   escribir(`Empresa: ${datos.razonSocial}`);
   escribir(`NIT: ${datos.nit || 'No registrado'} | Patronal: ${datos.patronal || 'No registrado'}`);
-  escribir(`Trámite: ${datos.codigo || datos.declaracionId} | Período: ${datos.periodo}`); y -= 14;
+  if (datos.periodos) {
+    escribir('Períodos cancelados', 12, true);
+    for (const p of datos.periodos) {
+      const mes = new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${p.periodo}-01T12:00:00Z`));
+      escribir(`${mes} | ${p.codigo || 'COT-01 no disponible'} | Bs ${p.importe}`);
+    }
+  } else escribir(`Trámite: ${datos.codigo || datos.declaracionId} | Período: ${datos.periodo}`);
+  y -= 14;
   escribir(`Total liquidado: Bs ${datos.totalDeclarado}`, 12, true);
   escribir(`Pago acreditado: Bs ${datos.pagado}`, 12, true);
   escribir(`Saldo pendiente: Bs ${datos.saldo}`, 12, true); y -= 14;
-  escribir(`Banco: ${datos.pago.banco}`);
-  escribir(`Comprobante: ${datos.pago.comprobante} | Fecha de depósito: ${datos.pago.fechaPago}`);
-  if (datos.pago.fechaPresencial) escribir(`Fecha de presentación presencial: ${datos.pago.fechaPresencial}`);
+  for (const pago of datos.pago.pagos || [datos.pago]) {
+    escribir(`Banco: ${pago.banco} | Comprobante: ${pago.comprobante} | Fecha de depósito: ${pago.fechaPago}`);
+    escribir(`Pago: Bs ${pago.monto}${pago.fechaPresencial ? ' | Presentación presencial: ' + pago.fechaPresencial : ''}`);
+  }
   escribir(`Verificado por: ${datos.funcionario}`);
   escribir(`Decisión: ${datos.decisionId}`); y -= 14;
   escribir(complementaria
@@ -73,17 +81,38 @@ async function emitir(tx, d, decision, funcionario) {
     datos, sello, numeroComplementaria, contenido: await documento(datos, sello),
     complementaria: numeroComplementaria ? await documento(datos, sello, true) : null } });
 }
+async function emitirOperacion(tx, op, ds, decision, funcionario, pago) {
+  const total = op.total.toFixed(2);
+  const montos = new Map(op.periodos.map(p => [p.declaracionId, p.importe]));
+  const sumaPeriodos = ds.reduce((s, d) => s.plus(montos.get(d.id)), new Prisma.Decimal(0));
+  const sumaPagos = pago.pagos.reduce((s, p) => s.plus(p.monto), new Prisma.Decimal(0));
+  if (!sumaPeriodos.eq(total) || !sumaPagos.eq(total)) falla('El recibo requiere una conciliación exacta.', 422);
+  const { capturar, consolidar } = require('./af06-datos');
+  const periodos = ds.map(d => ({ declaracionId: d.id, codigo: d.codigo, periodo: d.periodo,
+    importe: montos.get(d.id).toFixed(2), af06: capturar(d) }));
+  const [primera] = ds;
+  const numero = `REC-${decision.id.toUpperCase()}`;
+  const datos = { version: 3, numero, numeroComplementaria: null, fecha: decision.fecha.toISOString(), decisionId: decision.id,
+    operacionId: op.id, declaracionId: primera.id, codigo: primera.codigo, periodo: primera.periodo, empresaId: op.empresaId,
+    razonSocial: primera.datos.razonSocial, nit: primera.datos.nit || null, patronal: primera.datos.codigoPatronal || null,
+    periodos, af06: consolidar(periodos), totalDeclarado: total, pagado: total, saldo: '0.00', pago, funcionario };
+  const sello = firma(datos);
+  return tx.reciboGestion.create({ data: { operacionId: op.id, decisionId: decision.id, numero, fecha: decision.fecha,
+    total: op.total, datos, sello, contenido: await documento(datos, sello) } });
+}
 function verificarSello(recibo) {
   if (!recibo?.datos || !/^[a-f0-9]{64}$/.test(recibo.sello || '') || !crypto.timingSafeEqual(Buffer.from(firma(recibo.datos), 'hex'), Buffer.from(recibo.sello, 'hex'))) {
     falla('No se pudo verificar la integridad del documento. Consulte al administrador.', 409);
   }
 }
 async function documentoPropio(codigo, empresaId, complementaria = false) {
-  const recibo = await require('../../config/prisma-client').reciboGestion.findFirst({ where: { decision: { declaracion: { codigo, empresaId } } } });
+  const recibo = await require('../../config/prisma-client').reciboGestion.findFirst({ where: {
+    OR: [{ decision: { declaracion: { codigo, empresaId } } }, { operacion: { empresaId, decisiones: { some: { declaracion: { codigo, empresaId } } } } }],
+  } });
   if (!recibo) falla('Documento no disponible para su empresa.', 404);
   verificarSello(recibo);
   const contenido = complementaria ? recibo.complementaria : recibo.contenido;
   if (!contenido) falla('Documento no disponible para este trámite.', 404);
   return { contenido, numero: complementaria ? recibo.numeroComplementaria : recibo.numero };
 }
-module.exports = { emitir, documento, verificarSello, documentoPropio };
+module.exports = { emitir, emitirOperacion, documento, verificarSello, documentoPropio };
