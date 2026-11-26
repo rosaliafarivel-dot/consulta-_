@@ -14,5 +14,6 @@
   "TJ-OFICINA-YACUIBA": ["Yacuiba", "Oficina Yacuiba", "Regional Yacuiba", "Yacuiba Tarija", "Tarija Yacuiba"],
   "BN-REGIONAL-RIBERALTA": ["Riberalta", "Regional Riberalta", "Riberalta Beni", "Beni Riberalta"],
   "PT-POLICONSULTORIO-UYUNI": ["Uyuni", "Policonsultorio Uyuni", "Uyuni Potosi", "Potosi Uyuni"],
-  "LP-POLICLINICO-EL-ALTO": ["El Alto", "Policlinico El Alto", "Policonsultorio El Alto", "Regional El Alto"]
+  "LP-POLICLINICO-EL-ALTO": ["El Alto", "Policlinico El Alto", "Policonsultorio El Alto", "Regional El Alto"],
+  "PT-REGIONAL-TUPIZA": ["Tupiza", "Regional Tupiza", "Potosi Tupiza"]
 }

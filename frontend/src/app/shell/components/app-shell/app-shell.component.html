@@ -25,7 +25,7 @@
           <ion-select-option [value]="0">Todas las sucursales</ion-select-option>
           <ion-select-option *ngFor="let sede of sedesOperacion" [value]="sede.stb_id">{{ sede.stb_nombre }}</ion-select-option>
         </ion-select>
-        <small>{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.' : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
+        <small>{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? (moduloActivo()?.mdl_ruta === '/afiliacion' ? 'Padrón y trámites de afiliación compartidos por regional; los registros conservan su sucursal de origen.' : 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.') : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
       </div>
 
       <!-- Tablet: nav de sección horizontal sobre el contenido -->

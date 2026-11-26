@@ -5,6 +5,7 @@ const globales = require('../../config/catalogos-globales-sede.json').modelos;
 const { sqlAutorizado } = require('./sql-sede');
 const { esConsultaMatricula } = require('../utils/unicidad-matricula');
 const { esSesionPrincipal } = require('../config/servidor-principal-local');
+const { cargarSedesAfiliacion, filtroRegional, modelosRegionales } = require('./regional-afiliacion');
 
 const modelos = new Map(Prisma.dmmf.datamodel.models.map(m => [m.name, m]));
 
@@ -25,7 +26,19 @@ function filtroSede(modelo, sedeId, visitados = new Set()) {
   if (modelo === 'ActivoArea') return { OR: [
     { sedeId }, { custodios: { some: filtroSede('ActivoCustodio', sedeId) } },
   ] };
-  const propio = { [campo]: sedeId };
+  const valorRegional = filtroRegional(sedeId);
+  let propio = { [campo]: modelosRegionales.has(modelo) ? valorRegional : sedeId };
+  // El respaldo de una incapacidad clínica sigue perteneciendo a su sede.
+  if (modelo === 'DocumentoRespaldo' && typeof valorRegional === 'object') {
+    propio = { OR: [{ [campo]: sedeId }, { [campo]: valorRegional, certificadoIncapacidadId: null }] };
+  }
+  // Adjunto polimórfico: únicamente los tipos de afiliación. El servicio de
+  // archivos comprueba además el padre antes de listar, descargar o eliminar.
+  if (modelo === 'ArchivoAdjunto' && typeof valorRegional === 'object') {
+    propio = { OR: [{ [campo]: sedeId }, { [campo]: valorRegional, entidadTipo: {
+      in: ['persona', 'afiliacion', 'relacion_familiar', 'documento_respaldo', 'baja', 'validacion_identidad'],
+    } }] };
+  }
   if (visitados.has(modelo)) return propio;
   const siguiente = new Set([...visitados, modelo]);
   const padres = (modelos.get(modelo)?.fields || []).filter(f =>
@@ -184,11 +197,14 @@ function crearMiddlewareSede(prisma) {
     if (!filtro) {
       if (tieneIncluidosConSede(params.model, params.args)) {
         params.args = clonarConsulta(params.args || {});
-        filtrarIncluidos(params.model, params.args, sedeDeSolicitud());
+        const sedeId = sedeDeSolicitud();
+        await cargarSedesAfiliacion(prisma, sedeId);
+        filtrarIncluidos(params.model, params.args, sedeId);
       }
       return next(params);
     }
     const sedeId = sedeDeSolicitud();
+    await cargarSedesAfiliacion(prisma, sedeId);
     params.args = clonarConsulta(params.args || {});
     const accion = params.action;
     if (['findUnique', 'findUniqueOrThrow', 'findFirst', 'findFirstOrThrow', 'findMany', 'count', 'aggregate', 'groupBy',

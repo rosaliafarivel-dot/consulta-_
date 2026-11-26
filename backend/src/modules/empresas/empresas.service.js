@@ -1,6 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
-const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido } = require('../../utils/empresa');
+const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido, TIPOS_EMPRESA } = require('../../utils/empresa');
 const actividadesEconomicas = require('../../../config/actividades-economicas.json');
 
 const clavesActividad = new Map(Object.entries({
@@ -100,7 +100,15 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
   if (d.mpr_nit !== undefined) {
     set('nit', textoValidado(d.mpr_nit, existente?.nit, soloDigitos, 'El NIT solo puede contener números'));
   }
-  if (d.mpr_tipo_empleador !== undefined) set('tipoEmpleador', d.mpr_tipo_empleador);
+  if (d.mpr_tipo_empleador !== undefined) {
+    // Las empresas importadas pueden conservar su clasificación histórica
+    // al corregir otros datos, pero las altas/cambios usan el catálogo vigente.
+    const tipo = d.mpr_tipo_empleador;
+    if (!(parcial && tipo === existente?.tipoEmpleador) && !TIPOS_EMPRESA.includes(tipo)) {
+      throw new ApiError(400, 'datos_invalidos', 'Seleccione un tipo de empresa válido: privada, pública, microempresa, pasivo o voluntario');
+    }
+    set('tipoEmpleador', tipo);
+  }
   if (d.mpr_celular_oficial !== undefined) {
     set('celularOficial', textoValidado(d.mpr_celular_oficial, existente?.celularOficial,
       /^[0-9]{8}$/, 'El celular oficial debe contener ocho dígitos', !existente?.celularOficial));

@@ -82,6 +82,8 @@
           <ion-icon class="registro-ir" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
         </li>
       </ul>
+      <app-paginador [pagina]="paginaActual" [total]="total" [porPagina]="personasPorPagina"
+                     (paginaCambio)="cambiarPagina($event)"></app-paginador>
     </ng-container>
   </app-page-scaffold>
 

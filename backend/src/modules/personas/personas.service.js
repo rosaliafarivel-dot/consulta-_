@@ -8,6 +8,7 @@ const { generarMatriculaUnica } = require('../../utils/matricula');
 const { matriculaTomada } = require('../../utils/unicidad-matricula');
 const { errorPersonaDuplicada, camposUnicos } = require('../../utils/conflicto-unico');
 const { solicitudActual } = require('../../middleware/contexto-solicitud');
+const { cargarSedesAfiliacion, filtroRegional } = require('../../middleware/regional-afiliacion');
 const { normalizarTipoDocumento, filtroTipoDocumento } = require('../../utils/documento-identidad');
 const { datosIniciales } = require('../afiliaciones/afiliaciones.service');
 
@@ -236,6 +237,8 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   const condiciones = [];
   const req = solicitudActual();
   const sede = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
+  if (sede) await cargarSedesAfiliacion(prisma, sede, req);
+  const alcance = sede ? filtroRegional(sede, req) : null;
   if (estadoIdentidad) condiciones.push({ estadoIdentidad });
 
   const termino = (q || '').trim();
@@ -277,12 +280,12 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   if (rol === 'TITULAR') {
     const paraRelacion = paraVinculo === 'true' || paraVinculo === true;
     condiciones.push({ afiliaciones: { some: { fechaFin: null,
-      ...(sede ? { sedeId: sede } : {}),
+      ...(sede ? { sedeId: alcance } : {}),
       ...(paraRelacion ? { estado: 'ACTIVA' } : {})
     } } });
   }
   if (rol === 'BENEFICIARIO') {
-    const enSede = sede ? { sedeId: sede } : {};
+    const enSede = sede ? { sedeId: alcance } : {};
     condiciones.push({
       // Una persona con cobertura titular vigente no debe duplicarse en los
       // resultados de beneficiarios, aunque la afiliación pertenezca a otra sede.
@@ -348,7 +351,7 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
           relacionComoBeneficiario: { where: abierto },
         } },
       } : INCLUDE_PACIENTE,
-      orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }],
+      orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
       skip: saltar,
       take: tomar,
     }),

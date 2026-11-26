@@ -171,6 +171,16 @@
       "mns_activo": true
     },
     {
+      "mns_id": 400,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Consulta Externa",
+      "mns_icono": "grid-outline",
+      "mns_ruta": "/consulta-externa/dashboard",
+      "mns_padre_id": null,
+      "mns_orden": 0,
+      "mns_activo": true
+    },
+    {
       "mns_id": 401,
       "mns_modulo_id": 4,
       "mns_nombre": "Admisión",

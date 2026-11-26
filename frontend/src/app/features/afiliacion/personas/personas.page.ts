@@ -1,5 +1,5 @@
-import { Component, ElementRef, OnInit } from '@angular/core';
-import { AlertController, ToastController } from '@ionic/angular';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { AlertController, IonContent, ToastController } from '@ionic/angular';
 import { Observable, of } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
@@ -67,6 +67,11 @@ export class PersonasPage implements OnInit {
   soloObservaciones = false;
   resultados: Paciente[] = [];
   total = 0;
+  readonly personasPorPagina = 10;
+  paginaActual = 1;
+  private consultaListado = 0;
+  private terminoConsultado = '';
+  @ViewChild(IonContent) private contenido?: IonContent;
 
   seleccionado: Paciente | null = null;
   afiliaciones: Afiliacion[] = [];
@@ -111,24 +116,40 @@ export class PersonasPage implements OnInit {
 
   // ── Listado ───────────────────────────────────────────────────────
 
-  buscar(): void {
+  buscar(pagina = 1): void {
+    const termino = this.termino.trim();
+    if (termino !== this.terminoConsultado) pagina = 1;
+    this.terminoConsultado = termino;
+    const consulta = ++this.consultaListado;
     this.cargando = true;
     this.padron.buscarPacientes({
-      q: this.termino.trim() || undefined,
+      q: termino || undefined,
       rol: this.filtroRol || undefined,
       conObservaciones: this.soloObservaciones || undefined,
-      limit: 50
+      page: pagina,
+      limit: this.personasPorPagina
     }).subscribe({
-      next: pagina => {
-        this.resultados = pagina.items;
-        this.total = pagina.total;
+      next: respuesta => {
+        if (consulta !== this.consultaListado) return;
+        const ultimaPagina = Math.max(1, Math.ceil(respuesta.total / this.personasPorPagina));
+        if (pagina > ultimaPagina) { this.buscar(ultimaPagina); return; }
+        this.resultados = respuesta.items;
+        this.total = respuesta.total;
+        this.paginaActual = pagina;
         this.cargando = false;
       },
       error: () => {
+        if (consulta !== this.consultaListado) return;
         this.cargando = false;
         this.avisar('No se pudo consultar el padrón');
       }
     });
+  }
+
+  cambiarPagina(pagina: number): void {
+    if (pagina === this.paginaActual || this.cargando) return;
+    this.buscar(pagina);
+    void this.contenido?.scrollToTop(200);
   }
 
   aplicarRol(rol: '' | 'TITULAR' | 'BENEFICIARIO'): void {
@@ -156,7 +177,7 @@ export class PersonasPage implements OnInit {
   volver(): void {
     this.vista = 'listado';
     this.seleccionado = null;
-    this.buscar();
+    this.buscar(this.paginaActual);
   }
 
   // ── Alta ──────────────────────────────────────────────────────────

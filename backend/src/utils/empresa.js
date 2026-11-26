@@ -13,6 +13,8 @@
 
 /** Tipos de empleador que son personas jurídicas y por tanto tienen representante. */
 const TIPOS_CON_REPRESENTANTE = ['PUBLICO', 'PRIVADO', 'MIXTO'];
+// Catálogo institucional para nuevos registros y reclasificaciones.
+const TIPOS_EMPRESA = Object.freeze(['PRIVADO', 'PUBLICO', 'MICROEMPRESA', 'PASIVO', 'VOLUNTARIO']);
 
 /**
  * ¿Corresponde pedir representante legal para este tipo de empleador?
@@ -47,6 +49,6 @@ function correoValido(correo) {
 }
 
 module.exports = {
-  requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE,
+  requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE, TIPOS_EMPRESA,
   ESTADOS_EMPRESA, normalizarEstadoEmpresa, correoValido,
 };

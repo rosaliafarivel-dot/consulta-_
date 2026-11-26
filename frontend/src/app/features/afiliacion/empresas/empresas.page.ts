@@ -32,7 +32,21 @@ export class EmpresasPage implements OnInit {
   // Normalizados a mayúsculas: antes convivían 'Servicios' y 'agropecuario'.
   readonly sectores = ['SALUD', 'EDUCACION', 'CONSTRUCCION', 'COMERCIO', 'INDUSTRIA', 'MANUFACTURA',
     'SERVICIOS', 'MINERIA', 'AGROPECUARIO', 'OTRO'];
-  readonly tiposEmpleador = ['PUBLICO', 'PRIVADO', 'MIXTO', 'INDEPENDIENTE'];
+  readonly tiposEmpleador = [
+    { valor: 'PRIVADO', etiqueta: 'Privada' },
+    { valor: 'PUBLICO', etiqueta: 'Pública' },
+    { valor: 'MICROEMPRESA', etiqueta: 'Microempresa' },
+    { valor: 'PASIVO', etiqueta: 'Pasivo' },
+    { valor: 'VOLUNTARIO', etiqueta: 'Voluntario' },
+  ];
+
+  get opcionesTipoEmpresa(): { valor: string; etiqueta: string }[] {
+    const anterior = this.seleccionada?.mpr_tipo_empleador;
+    if (anterior && !this.tiposEmpleador.some(t => t.valor === anterior)) {
+      return [...this.tiposEmpleador, { valor: anterior, etiqueta: `${anterior.replace(/_/g, ' ')} (registro anterior)` }];
+    }
+    return this.tiposEmpleador;
+  }
   readonly actividadesPatronales = new Map([
     ['AGROPECUARIO', '000 · Agricultura'],
     ['MINERIA', '100 · Minería'],

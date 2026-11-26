@@ -19,6 +19,7 @@
     { "codigo": "TJ-OFICINA-YACUIBA", "nombre": "Oficina Yacuiba - Caja de Salud de Caminos y R.A.", "tipo": "oficina", "departamento": "Tarija", "ciudad": "Yacuiba", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
     { "codigo": "BN-REGIONAL-RIBERALTA", "nombre": "Regional Riberalta - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Beni", "ciudad": "Riberalta", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
     { "codigo": "PT-POLICONSULTORIO-UYUNI", "nombre": "Policonsultorio Uyuni - Caja de Salud de Caminos y R.A.", "tipo": "policonsultorio", "departamento": "Potosí", "ciudad": "Uyuni", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
-    { "codigo": "LP-POLICLINICO-EL-ALTO", "nombre": "Policlínico El Alto - Caja de Salud de Caminos y R.A.", "tipo": "policlinico", "departamento": "La Paz", "ciudad": "El Alto", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] }
+    { "codigo": "LP-POLICLINICO-EL-ALTO", "nombre": "Policlínico El Alto - Caja de Salud de Caminos y R.A.", "tipo": "policlinico", "departamento": "La Paz", "ciudad": "El Alto", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "PT-REGIONAL-TUPIZA", "nombre": "Regional Tupiza - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Potosí", "ciudad": "Tupiza", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] }
   ]
 }

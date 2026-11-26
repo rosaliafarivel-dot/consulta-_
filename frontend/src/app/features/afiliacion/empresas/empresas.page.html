@@ -124,10 +124,10 @@
               </ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Tipo de empleador">
-            <ion-select name="tipoEmpleador" aria-label="Tipo de empleador" interface="popover"
+          <app-form-field label="Tipo de empresa">
+            <ion-select name="tipoEmpleador" aria-label="Tipo de empresa" interface="popover"
                         [(ngModel)]="form.mpr_tipo_empleador" (ionChange)="alCambiarTipoEmpleador()">
-              <ion-select-option *ngFor="let t of tiposEmpleador" [value]="t">{{ t | titlecase }}</ion-select-option>
+              <ion-select-option *ngFor="let t of opcionesTipoEmpresa" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
             </ion-select>
           </app-form-field>
           <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">

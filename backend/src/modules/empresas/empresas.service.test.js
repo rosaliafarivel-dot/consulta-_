@@ -155,10 +155,21 @@ describe('campos nuevos de la empresa', () => {
   });
 });
 
-describe('el tipo de empleador ya no se descarta', () => {
-  it('se guarda al crear', async () => {
-    await service.crear(nueva({ mpr_tipo_empleador: 'PUBLICO', mpr_representante_legal: 'Ana Bozo' }));
-    expect(datosEscritos(prisma.empresa.create).tipoEmpleador).toBe('PUBLICO');
+describe('catálogo institucional de tipos de empresa', () => {
+  it.each(['PRIVADO', 'PUBLICO', 'MICROEMPRESA', 'PASIVO', 'VOLUNTARIO'])('guarda %s al crear', async (tipo) => {
+    await service.crear(nueva({ mpr_tipo_empleador: tipo, mpr_representante_legal: 'Ana Bozo' }));
+    expect(datosEscritos(prisma.empresa.create).tipoEmpleador).toBe(tipo);
+  });
+
+  it.each(['MIXTO', 'INDEPENDIENTE', 'NO_ESPECIFICADO', ''])('rechaza %s en nuevas empresas', async (tipo) => {
+    await expect(service.crear(nueva({ mpr_tipo_empleador: tipo }))).rejects.toMatchObject({ status: 400 });
+    expect(prisma.empresa.create).not.toHaveBeenCalled();
+  });
+
+  it('permite conservar el tipo histórico al editar', async () => {
+    prisma.empresa.findUnique.mockResolvedValue(empresa({ tipoEmpleador: 'NO_ESPECIFICADO' }));
+    await service.actualizar(1, { mpr_tipo_empleador: 'NO_ESPECIFICADO', mpr_telefono: '70011223' });
+    expect(datosEscritos(prisma.empresa.update).tipoEmpleador).toBe('NO_ESPECIFICADO');
   });
 
   it('se devuelve en la respuesta', async () => {
@@ -169,18 +180,19 @@ describe('el tipo de empleador ya no se descarta', () => {
 });
 
 describe('representante legal según el tipo de empleador', () => {
-  it('un INDEPENDIENTE no lo tiene: se guarda null aunque el cliente lo mande', async () => {
-    await service.crear(nueva({
+  it('un INDEPENDIENTE histórico no lo tiene: se guarda null aunque el cliente lo mande', async () => {
+    prisma.empresa.findUnique.mockResolvedValue(empresa({ tipoEmpleador: 'INDEPENDIENTE' }));
+    await service.actualizar(1, {
       mpr_tipo_empleador: 'INDEPENDIENTE',
       mpr_representante_legal: 'Alguien',
-    }));
-    expect(datosEscritos(prisma.empresa.create).representanteLegal).toBeNull();
+    });
+    expect(datosEscritos(prisma.empresa.update).representanteLegal).toBeNull();
   });
 
-  it('al pasar una empresa a INDEPENDIENTE se limpia el representante anterior', async () => {
+  it('no permite reclasificar una empresa como INDEPENDIENTE', async () => {
     prisma.empresa.findUnique.mockResolvedValue(empresa({ representanteLegal: 'Elsa Rojas' }));
-    await service.actualizar(1, { mpr_tipo_empleador: 'INDEPENDIENTE' });
-    expect(datosEscritos(prisma.empresa.update).representanteLegal).toBeNull();
+    await expect(service.actualizar(1, { mpr_tipo_empleador: 'INDEPENDIENTE' })).rejects.toMatchObject({ status: 400 });
+    expect(prisma.empresa.update).not.toHaveBeenCalled();
   });
 
   it('usa el tipo guardado cuando la edición no lo manda', async () => {
@@ -240,13 +252,14 @@ describe('estado, constitución, SEPREC y contacto del representante', () => {
     await expect(service.actualizar(1, { mpr_correo_representante: correo })).rejects.toMatchObject({ status: 400 });
   });
 
-  it('un independiente no guarda contacto de representante', async () => {
-    await service.crear(nueva({
+  it('un independiente histórico no guarda contacto de representante', async () => {
+    prisma.empresa.findUnique.mockResolvedValue(empresa({ tipoEmpleador: 'INDEPENDIENTE' }));
+    await service.actualizar(1, {
       mpr_tipo_empleador: 'INDEPENDIENTE',
       mpr_telefono_representante: '70112233',
       mpr_correo_representante: 'ana@empresa.bo',
-    }));
-    const data = datosEscritos(prisma.empresa.create);
+    });
+    const data = datosEscritos(prisma.empresa.update);
     expect(data.telefonoRepresentante).toBeNull();
     expect(data.correoRepresentante).toBeNull();
   });
