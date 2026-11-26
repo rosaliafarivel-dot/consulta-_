@@ -25,7 +25,7 @@ describe('Gestión de Planillas: revisión', () => {
   let ionicInicializado = false;
   beforeEach(async () => {
     cambios = new Subject();
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'operacion', 'seleccion', 'iniciarOperacion']);
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
     TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent, RevisionOperacionComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
@@ -55,7 +55,7 @@ describe('Gestión de Planillas: revisión', () => {
         portal: { liquidacion: { fechaObligacionFormal: '2026-01-31', resultado: {} } } } }));
     const op: OperacionPlanillas = { id: 'operacion', empresaId: 1, estado: 'ABIERTA', revision: 0, total: '990.03', periodos,
       comprobantes: [], evidencias: [], financiera: { registrados: 0, aceptados: 0, pendientes: 0, monto: '0.00', importePendiente: '0.00', diferencia: '990.03' },
-      recibo: null, bloqueo: null };
+      recibo: null, bloqueo: null, cierre: { pendientes: ['Falta revisar el COT-01.'], impedimentos: ['Falta el comprobante de pago.'] } };
     api.operacion.and.returnValue(of(op));
     api.iniciarOperacion.and.returnValue(of(op));
     const filas = periodos.map(d => ({ declaracionId: d.id, periodo: d.periodo, codigo: d.codigo, importe: d.total, estado: d.estado, elegible: true }));
@@ -138,6 +138,56 @@ describe('Gestión de Planillas: revisión', () => {
     fixture.destroy();
     contenedor.destroy();
   });
+
+  it('habilita el recibo al recibir la última revisión y consulta el resultado al cerrar o reabrir la operación', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const d = declaracion();
+    const base: OperacionPlanillas = {
+      id: 'op-recibo', empresaId: 1, revision: 1, estado: 'ABIERTA', total: d.total, periodos: [d],
+      comprobantes: [], evidencias: [], financiera: { registrados: 1, aceptados: 1, pendientes: 0, monto: d.total, importePendiente: '0.00', diferencia: '0.00' },
+      recibo: null, bloqueo: null, cierre: { pendientes: ['2026-09 · Formulario COT-01: falta revisar.'], impedimentos: [] },
+    };
+    api.operacion.and.returnValue(of(base));
+    c.abrirOperacion(base.id);
+    fixture.detectChanges();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const emitir = () => raiz.querySelector<HTMLButtonElement>('.decision-recibo .aceptar')!;
+    expect(emitir().disabled).toBeTrue();
+    expect(raiz.querySelector('.pendientes-recibo')?.textContent).toContain('Formulario COT-01');
+
+    const lista = { ...base, cierre: { pendientes: [], impedimentos: [] } };
+    api.operacion.and.returnValue(of(lista));
+    cambios.next({ conectado: true, cambio: true } as ActualizacionPlanillas);
+    fixture.detectChanges();
+    expect(emitir().disabled).toBeFalse();
+    emitir().click();
+    fixture.detectChanges();
+    raiz.querySelector<HTMLInputElement>('.decision-recibo input[type=checkbox]')!.click();
+    fixture.detectChanges();
+
+    const recibo = { id: 'recibo-op', numero: 'REC-001', total: d.total, fecha: '2026-11-25', datos: { saldo: '0.00', af06: {} } };
+    const cerrada: OperacionPlanillas = { ...lista, estado: 'APROBADA', cierre: null, recibo };
+    api.decidirOperacion.and.returnValue(of(cerrada));
+    api.recibo.and.returnValue(of(new Blob(['%PDF-'], { type: 'application/pdf' })));
+    raiz.querySelector<HTMLButtonElement>('.decision-recibo .acciones button:last-child')!.click();
+    fixture.detectChanges();
+    expect(api.decidirOperacion).toHaveBeenCalledTimes(1);
+    expect(emitir().textContent).toContain('Ver recibo oficial');
+    emitir().click();
+    flushMicrotasks();
+    expect(api.recibo).toHaveBeenCalledWith(d.id);
+    expect(c.visor?.nombre).toBe('REC-001.pdf');
+
+    api.operacion.and.returnValue(of(cerrada));
+    const recarga = TestBed.createComponent(PlanillasPage);
+    recarga.componentInstance.abrirOperacion(base.id);
+    recarga.detectChanges();
+    expect(recarga.nativeElement.querySelector('.recibo-emitido')?.textContent).toContain('REC-001');
+    recarga.destroy();
+    fixture.destroy();
+  }));
 
   it('abre el expediente desde Seguimiento y conserva allí los filtros y la selección de periodos', () => {
     const d = { ...declaracion(), datos: { ...declaracion().datos, codigoPatronal: 'PATRONAL QA', dependientes: 7 } };
@@ -280,6 +330,17 @@ describe('Gestión de Planillas: revisión', () => {
     expect(api.reciboExcel).toHaveBeenCalledWith('exacto'); expect(click).toHaveBeenCalled();
     tick(1000); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recibo-af06'); fixture.destroy();
   }));
+
+  it('muestra el motivo de la API cuando el contenido de un comprobante está dañado', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    const message = 'El archivo del comprobante está dañado. Adjunte una copia legible.';
+    api.archivo.and.returnValue(throwError(() => ({ status: 422,
+      error: new Blob([JSON.stringify({ error: { message } })], { type: 'application/json' }) })));
+    await c.abrirArchivo({ id: 'archivo', tipo: 'PAGO', nombre: 'comprobante.pdf', mime: 'application/pdf', origen: 'PRESENCIAL' }, declaracion());
+    expect(c.error).toBe(message);
+    fixture.destroy();
+  });
   it('bloquea la aprobación si el comprobante no cubre el total', () => {
     const fixture = TestBed.createComponent(PlanillasPage); const c = fixture.componentInstance;
     c.declaracion = { ...declaracion(), total: '330.00', impedimentos: [], pagoVerificado: { banco: 'QA', comprobante: 'QA', fechaPago: '2026-10-30', fechaPresencial: '2026-10-30', monto: '300.00' } };

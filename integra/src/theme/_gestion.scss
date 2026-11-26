@@ -1,5 +1,8 @@
 // Los módulos de gestión consumen los mismos pares de superficie y texto en ambos temas.
 :root {
+  --gestion-campo: var(--surface-sunken);
+  --gestion-encabezado: var(--surface-sunken);
+  --gestion-fondo-logo: var(--ref-white);
   --gestion-accion: #476E9E;
   --gestion-en-accion: #FFFFFF;
   --gestion-enlace: #385A83;
@@ -32,7 +35,7 @@
 // Compatibilidad con los selectores de Cotizaciones que aún usan las rampas de referencia.
 // La paleta del papel y los módulos ajenos a gestión conservan sus propias referencias.
 @media screen {
-  :where(app-portal-empleador, app-planillas, app-matriz-general, app-matriz, app-convenios,
+  :where(.gestion-tema, app-portal-empleador, app-planillas, app-matriz-general, app-matriz, app-convenios,
     app-login, ion-modal.decision-modal, ion-modal.visor-modal) {
     --ref-white: var(--surface-raised);
     --ref-neutral-050: var(--surface-canvas);
@@ -56,15 +59,24 @@
     --ref-teal-050: var(--gestion-seleccion);
     --ref-teal-700: var(--gestion-enlace);
     --ref-teal-800: var(--gestion-enfasis);
+    --ref-violet-050: color-mix(in srgb, var(--brand-tertiary) 14%, var(--surface-raised));
+    --ref-violet-800: var(--brand-tertiary);
     --ref-green-050: var(--status-success-soft);
     --ref-green-700: var(--status-success);
     --ref-amber-050: var(--status-warning-soft);
     --ref-amber-700: var(--status-warning);
     --ref-red-050: var(--status-danger-soft);
     --ref-red-700: var(--status-danger);
+    --ion-color-primary: var(--gestion-accion);
+    --ion-color-primary-contrast: var(--gestion-en-accion);
+    --ion-color-primary-shade: color-mix(in srgb, var(--gestion-accion) 92%, var(--text-primary));
+    --ion-color-primary-tint: var(--ion-color-primary-shade);
+    --ion-color-medium: var(--text-secondary);
+    --ion-color-danger-contrast: var(--gestion-en-accion);
 
     :where(input, textarea)::placeholder { color: var(--text-tertiary); opacity: 1; }
     :where(input, select, textarea, button):disabled { cursor: not-allowed; }
+    :where(input[type=checkbox], input[type=radio]) { accent-color: var(--gestion-accion); }
     :where(input, select, textarea, button, summary, a[href], [tabindex]):focus-visible {
       outline: 2px solid var(--gestion-enfoque);
       outline-offset: 2px;

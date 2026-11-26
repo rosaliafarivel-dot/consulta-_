@@ -5,6 +5,7 @@ import { ModuloService } from '../../core/services/modulo.service';
 @Component({
   standalone: false,
   selector: 'app-cotizaciones',
+  host: { class: 'gestion-tema' },
   templateUrl: './cotizaciones.page.html',
   styleUrls: ['./cotizaciones.page.scss']
 })

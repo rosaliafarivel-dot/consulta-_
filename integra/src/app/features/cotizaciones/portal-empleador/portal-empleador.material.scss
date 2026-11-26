@@ -133,7 +133,7 @@
   }
 
   .overview-card, .live-metrics-bar, .info-callout, .periodo-diagnostico-panel,
-  .history-docs-panel, .liquidacion-compacta, .ufv-today, .declaration-action-box,
+  .history-docs-panel, .declaration-action-box,
   .periodo-card {
     @include panel-operativo(var(--portal-surface-inset));
   }
@@ -160,12 +160,12 @@
   .wizard-container :where(input:not([type=checkbox]), select) { border-radius: 10px; }
   .wizard-container :where(input[type=checkbox]) { accent-color: var(--gestion-accion); }
 
-  .status-badge, .mora-status-pill, .mvs-badge, .mora-indicator, .diag-pill {
+  .status-badge, .mvs-badge, .mora-indicator, .diag-pill {
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
     border-radius: 999px;
   }
 
-  .status-badge, .mora-status-pill, .mvs-badge {
+  .status-badge, .mvs-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;

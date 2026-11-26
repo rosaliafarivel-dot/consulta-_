@@ -1,6 +1,9 @@
 import { Component, Input, OnChanges } from '@angular/core';
 import { PuntoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 
+const DIA_MS = 86400000;
+interface CoordenadaMora { fecha: number; x: number; y: number; }
+
 @Component({
   standalone: false,
   selector: 'app-evolucion-mora',
@@ -9,42 +12,58 @@ import { PuntoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 })
 export class EvolucionMoraComponent implements OnChanges {
   @Input() puntos: PuntoMoraPortal[] = [];
-  seleccion = 0;
-  coordenadas: { x: number; y: number; punto: PuntoMoraPortal }[] = [];
+  @Input() fechaPago = '';
   segmentos: { linea: string; area: string }[] = [];
   marcas: { valor: number; y: number }[] = [];
   baseY = 0;
-  etiquetas: { x: number; fecha: string }[] = [];
-  get punto(): PuntoMoraPortal | undefined { return this.puntos[this.seleccion]; }
+  etiquetas: { fecha: string; x: number }[] = [];
+  extremo: CoordenadaMora | null = null;
+  hayHuecos = false;
 
   ngOnChanges(): void {
-    this.seleccion = Math.max(0, this.puntos.length - 1);
-    this.segmentos = []; this.coordenadas = []; this.marcas = []; this.etiquetas = [];
+    this.segmentos = [];
+    this.marcas = [];
+    this.etiquetas = [];
+    this.extremo = null;
+    this.hayHuecos = false;
     if (!this.puntos.length) return;
-    const valores = this.puntos.reduce<number[]>((lista, p) => lista.concat(p.totalLiquidacionMora, p.aporteBaseMora), []);
-    const min = Math.min(...valores), max = Math.max(...valores);
+
+    const importeBase = this.puntos[0].aporteBaseMora;
+    const totales = this.puntos.map(p => p.totalLiquidacionMora);
+    const min = Math.min(importeBase, ...totales), max = Math.max(importeBase, ...totales);
     const margen = Math.max((max - min) * 0.18, 1);
     const inferior = Math.max(0, min - margen), superior = max + margen;
-    const y = (valor: number) => 188 - ((valor - inferior) / (superior - inferior)) * 160;
+    const y = (valor: number) => 100 * (superior - valor) / (superior - inferior);
+    this.baseY = y(importeBase);
+    this.marcas = [superior, (inferior + superior) / 2, inferior].map(valor => ({ valor, y: y(valor) }));
+
     const inicio = Date.parse(this.puntos[0].fechaPago);
-    const fin = Date.parse(this.puntos[this.puntos.length - 1].fechaPago);
-    this.coordenadas = this.puntos.map(punto => ({ punto, y: y(punto.totalLiquidacionMora),
-      x: fin === inicio ? 360 : 86 + (Date.parse(punto.fechaPago) - inicio) / (fin - inicio) * 610 }));
-    this.baseY = y(this.puntos[0].aporteBaseMora);
-    this.marcas = [inferior, (inferior + superior) / 2, superior].map(valor => ({ valor, y: y(valor) }));
-    const indices = [...new Set([0, Math.floor((this.puntos.length - 1) / 2), this.puntos.length - 1])];
-    this.etiquetas = indices.map(i => ({ x: this.coordenadas[i].x, fecha: this.puntos[i].fechaPago }));
-    let tramo: typeof this.coordenadas = [];
-    const guardar = () => {
-      if (!tramo.length) return;
-      const linea = tramo.map((c, i) => `${i ? 'L' : 'M'} ${c.x} ${c.y}`).join(' ');
-      this.segmentos.push({ linea, area: `${linea} L ${tramo[tramo.length - 1].x} 188 L ${tramo[0].x} 188 Z` });
-    };
-    this.coordenadas.forEach((c, i) => {
-      if (i && Date.parse(c.punto.fechaPago) - Date.parse(this.puntos[i - 1].fechaPago) > 86400000) { guardar(); tramo = []; }
+    const ultimaFechaConDatos = Date.parse(this.puntos[this.puntos.length - 1].fechaPago);
+    const fechaSeleccionada = Date.parse(this.fechaPago);
+    const fin = Number.isFinite(fechaSeleccionada) ? Math.max(fechaSeleccionada, ultimaFechaConDatos) : ultimaFechaConDatos;
+    const centro = inicio + Math.floor((fin - inicio) / (2 * DIA_MS)) * DIA_MS;
+    const x = (fecha: number) => fin === inicio ? 50 : 100 * (fecha - inicio) / (fin - inicio);
+    this.etiquetas = [...new Set([inicio, centro, fin])].map(fecha => ({ fecha: new Date(fecha).toISOString().slice(0, 10), x: x(fecha) }));
+    this.hayHuecos = ultimaFechaConDatos < fin;
+
+    let tramo: CoordenadaMora[] = [];
+    for (const punto of this.puntos) {
+      const fecha = Date.parse(punto.fechaPago);
+      const c = { fecha, x: x(fecha), y: y(punto.totalLiquidacionMora) };
+      if (tramo.length && fecha - tramo[tramo.length - 1].fecha > DIA_MS) {
+        this.agregarTramo(tramo);
+        this.hayHuecos = true;
+        tramo = [];
+      }
       tramo.push(c);
-    });
-    guardar();
+      if (fecha === fechaSeleccionada) this.extremo = c;
+    }
+    this.agregarTramo(tramo);
   }
-  seleccionar(event: Event): void { this.seleccion = Number((event.target as HTMLInputElement).value); }
+
+  private agregarTramo(tramo: CoordenadaMora[]): void {
+    if (tramo.length < 2) return;
+    const linea = tramo.map((c, i) => `${i ? 'L' : 'M'} ${c.x} ${c.y}`).join(' ');
+    this.segmentos.push({ linea, area: `${linea} L ${tramo[tramo.length - 1].x} 100 L ${tramo[0].x} 100 Z` });
+  }
 }

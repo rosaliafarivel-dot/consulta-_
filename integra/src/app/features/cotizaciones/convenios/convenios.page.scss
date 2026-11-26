@@ -16,12 +16,12 @@
     font-size: 24px;
     font-weight: 700;
     margin: 0 0 4px 0;
-    color: var(--ion-color-dark, var(--ref-neutral-800));
+    color: var(--text-primary);
   }
 
   .page-subtitulo {
     font-size: 14px;
-    color: var(--ion-color-medium, var(--ref-neutral-600));
+    color: var(--text-secondary);
     margin: 0;
   }
 }

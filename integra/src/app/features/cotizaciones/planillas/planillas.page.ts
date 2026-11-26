@@ -10,7 +10,7 @@ import { datosPdfPortal, tiposPdf } from './documentos-portal';
 import { PortalDocumentosPdfService } from '../portal-empleador/services/portal-documentos-pdf.service';
 import { RevisionOperacionComponent, VistaDocumentoOperacion } from './revision-operacion.component';
 import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
-import { AccionDocumento, ArchivoGestion, DeclaracionGestion, EmpresaGestion, EstadoDeclaracion, EstadoDocumento, HistorialExpediente, PagoGestion, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
+import { AccionDocumento, ArchivoGestion, DeclaracionGestion, EmpresaGestion, EstadoDeclaracion, EstadoDocumento, HistorialExpediente, PagoGestion, ReciboGestion, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
 
 interface RevisionDocumento {
   observaciones: string;
@@ -582,29 +582,44 @@ export class PlanillasPage implements OnInit, OnDestroy {
       if (secuencia === this.visorSecuencia && !this.destruido) this.mostrarVisor(blob, nombre, generadoLocalmente);
     } catch (e) {
       if (secuencia !== this.visorSecuencia || this.destruido) return;
-      const status = (e as { status?: number }).status;
-      this.error = e instanceof Error ? e.message : status === 404 ? 'Documento no disponible para este expediente.' :
-        status === 403 ? 'Su sesión no tiene permiso para consultar este documento.' : this.textoError(e);
+      const respuesta = e as { status?: number; error?: unknown } | null | undefined;
+      let mensaje = e instanceof Error ? e.message : respuesta?.status === 404 ? 'Documento no disponible para este expediente.' :
+        respuesta?.status === 403 ? 'Su sesión no tiene permiso para consultar este documento.' : this.textoError(e);
+      if (respuesta?.error instanceof Blob && respuesta.error.type.includes('json')) {
+        try {
+          const detalle: { error?: { message?: unknown } } = JSON.parse(await respuesta.error.text());
+          if (typeof detalle?.error?.message === 'string') mensaje = detalle.error.message;
+        } catch {
+          // Si la respuesta del visor no trae un mensaje legible, usar el de la consulta.
+        }
+      }
+      if (secuencia === this.visorSecuencia && !this.destruido) this.error = mensaje;
     } finally {
       if (secuencia === this.visorSecuencia) this.visorCargando = false;
     }
   }
   async abrirRecibo(complementaria = false, d = this.declaracion) {
-    if (!d?.decision?.recibo) return;
+    if (d?.decision?.recibo) await this.consultarRecibo(d.id, d.decision.recibo, complementaria);
+  }
+  async consultarRecibo(id: string, recibo: ReciboGestion, complementaria = false) {
+    const numero = complementaria ? recibo.numeroComplementaria : recibo.numero;
+    if (!numero || this.visorCargando) return;
     await this.previsualizar(async () => {
-      const blob = await firstValueFrom(complementaria ? this.api.complementaria(d.id) : this.api.recibo(d.id));
-      return { blob, nombre: `${complementaria ? d.decision?.recibo?.numeroComplementaria : d.decision?.recibo?.numero}.pdf` };
+      const blob = await firstValueFrom(complementaria ? this.api.complementaria(id) : this.api.recibo(id));
+      return { blob, nombre: `${numero}.pdf` };
     });
   }
   async descargarReciboExcel(d = this.declaracion) {
-    if (!d?.decision?.recibo) return;
+    if (d?.decision?.recibo) await this.exportarReciboExcel(d.id, d.decision.recibo);
+  }
+  async exportarReciboExcel(id: string, recibo: ReciboGestion) {
     this.error = '';
     try {
-      const blob = await firstValueFrom(this.api.reciboExcel(d.id));
+      const blob = await firstValueFrom(this.api.reciboExcel(id));
       if (this.destruido) return;
       const url = URL.createObjectURL(blob);
       const enlace = document.createElement('a');
-      enlace.href = url; enlace.download = `${d.decision.recibo.numero}.xlsx`; enlace.click();
+      enlace.href = url; enlace.download = `${recibo.numero}.xlsx`; enlace.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { this.mostrarError(e); }
   }

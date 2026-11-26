@@ -16,12 +16,12 @@
     font-size: 24px;
     font-weight: 700;
     margin: 0 0 4px 0;
-    color: var(--ion-color-dark, var(--ref-neutral-800));
+    color: var(--text-primary);
   }
 
   .page-subtitulo {
     font-size: 14px;
-    color: var(--ion-color-medium, var(--ref-neutral-600));
+    color: var(--text-secondary);
     margin: 0;
   }
 }
@@ -197,7 +197,7 @@
     }
     .stat-sub {
       font-size: 11px;
-      color: var(--ref-neutral-400);
+      color: var(--text-tertiary);
 
       &.danger { color: var(--ref-red-700); font-weight: 600; }
     }
@@ -277,7 +277,7 @@
     }
     .mes-num {
       font-size: 12px;
-      color: var(--ref-neutral-400);
+      color: var(--text-tertiary);
       font-weight: 600;
     }
   }

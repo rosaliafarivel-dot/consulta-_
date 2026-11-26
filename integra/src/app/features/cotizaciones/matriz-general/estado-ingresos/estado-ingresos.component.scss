@@ -8,7 +8,7 @@ h2 { margin: 0; font-size: 22px; } h3 { margin: 0 0 8px; font-size: 17px; } p { 
 button, input, select, summary { font: inherit; font-size: 13px; }
 button, summary { cursor: pointer; }
 button { border: 1px solid var(--ref-neutral-300); border-radius: 6px; background: var(--ref-neutral-100); color: var(--ref-blue-800); padding: 10px 14px; min-height: 42px; font-weight: 600; }
-button:hover { background: var(--ref-neutral-200); } button:disabled { cursor: default; opacity: .5; }
+button:hover { background: var(--ref-neutral-200); } button:disabled { color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
 button.secundario { background: var(--ref-white); color: var(--ref-blue-800); border-color: var(--ref-neutral-300); } button.secundario:hover { background: var(--ref-neutral-050); }
 button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible, .tabla-scroll:focus-visible { outline: 3px solid var(--ref-blue-800); outline-offset: 3px; }
 input, select { min-height: 42px; width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--ref-neutral-300); border-radius: 5px; color: var(--ref-neutral-800); background: var(--ref-white); }
@@ -125,7 +125,7 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
   }
   &.periodo-destacado {
     background: rgba(45, 212, 191, 0.12);
-    border-left: 3px solid #00843D;
+    border-left: 3px solid var(--status-success);
     td { font-weight: 600; color: var(--ref-blue-900); }
   }
 }

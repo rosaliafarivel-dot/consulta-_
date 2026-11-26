@@ -609,18 +609,37 @@
     margin-bottom: 8px;
   }
   .login-brand-capsule {
+    --portal-logo-radius: var(--radius-xl);
+    --portal-logo-rim: 6px;
     display: grid;
     place-items: center;
-    padding: 12px 24px;
-    border-radius: var(--radius-xl);
-    background: #fff;
-    border: 1px solid var(--csc-border);
-    box-shadow: var(--gestion-sombra);
+    padding: var(--portal-logo-rim);
+    border: 1px solid;
+    @include acceso.flotante(var(--portal-logo-radius), 68%, 18px);
+
+    @supports (backdrop-filter: blur(1px)) {
+      background: var(--glass-specular),
+        linear-gradient(142deg, var(--glass-surface-strong),
+          color-mix(in srgb, var(--gestion-accion) 26%, var(--glass-surface)));
+      border-color: color-mix(in srgb, var(--gestion-borde-seleccion) 68%, var(--glass-border));
+      box-shadow: inset 0 1px 0 var(--glass-border), inset 0 -1px 0 var(--glass-border-soft),
+        0 0 30px color-mix(in srgb, var(--gestion-accion) 24%, transparent), var(--glass-shadow);
+    }
+  }
+  .login-brand-plate {
+    display: grid;
+    place-items: center;
+    padding: 8px 17px;
+    border-radius: calc(var(--portal-logo-radius) - var(--portal-logo-rim));
+    background: radial-gradient(ellipse at 44% 30%, var(--gestion-fondo-logo) 40%,
+      color-mix(in srgb, var(--gestion-fondo-logo) 91%, var(--gestion-accion)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gestion-accion) 22%, var(--gestion-fondo-logo)),
+      var(--elevation-1);
   }
   .login-brand-logo {
     display: block;
     width: auto;
-    height: clamp(76px, 8vw, 108px);
+    height: clamp(104px, 9vw, 124px);
     max-width: 100%;
     object-fit: contain;
     margin: 0 auto;
@@ -1000,8 +1019,9 @@
   }
 
   .portal-home-option {
-    --portal-icon-tint: var(--gestion-accion);
+    --portal-option-accent: var(--gestion-enlace);
     position: relative;
+    isolation: isolate;
     display: grid;
     align-content: start;
     justify-items: start;
@@ -1010,17 +1030,32 @@
     padding: clamp(22px, 3.5vw, 32px);
     border: 1px solid;
     text-align: left;
-    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
-    @include acceso.flotante(var(--radius-xl), 76%);
+    cursor: pointer;
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    @include acceso.flotante(var(--radius-xl), 76%, 16px);
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 16% 12%, var(--glass-border), transparent 47%),
+        radial-gradient(ellipse at 12% 21%, color-mix(in srgb, var(--portal-option-accent) 25%, transparent), transparent 63%);
+      opacity: .48;
+      transition: opacity .18s ease;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--portal-option-accent);
+      outline-offset: 3px;
+    }
   }
 
-  .portal-home-option + .portal-home-option { --portal-icon-tint: var(--gestion-enlace); }
-
-  .portal-home-option:hover {
-    border-color: var(--gestion-borde-seleccion);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 32%),
-      0 12px 30px color-mix(in srgb, var(--gestion-accion) 19%, transparent);
-    transform: translateY(-3px);
+  .portal-home-option--historial {
+    --portal-option-accent: color-mix(in srgb, var(--brand-secondary) 76%, var(--gestion-enlace));
   }
 
   .portal-home-circle {
@@ -1029,14 +1064,21 @@
     width: 82px;
     height: 82px;
     border-radius: 26px;
-    border: 1px solid var(--gestion-borde-seleccion);
+    border: 1px solid color-mix(in srgb, var(--portal-option-accent) 57%, var(--glass-border));
     background:
-      radial-gradient(ellipse at 22% 0%, color-mix(in srgb, var(--surface-raised) 84%, transparent), transparent 70%),
-      linear-gradient(145deg, var(--gestion-seleccion), color-mix(in srgb, var(--portal-icon-tint) 25%, var(--surface-raised)));
-    color: var(--gestion-enlace);
+      var(--glass-specular),
+      linear-gradient(145deg, color-mix(in srgb, var(--portal-option-accent) 11%, var(--surface-raised)),
+        color-mix(in srgb, var(--portal-option-accent) 21%, var(--surface-raised)));
+    color: var(--portal-option-accent);
     font-size: 40px;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%),
-      0 8px 22px color-mix(in srgb, var(--portal-icon-tint) 23%, transparent);
+    box-shadow: inset 0 1px 1px var(--glass-border), inset 0 -1px 0 var(--glass-border-soft),
+      0 6px 18px color-mix(in srgb, var(--portal-option-accent) 24%, transparent);
+    transition: box-shadow .18s ease;
+
+    ion-icon {
+      filter: drop-shadow(0 0 4px color-mix(in srgb, currentColor 40%, transparent));
+      transition: filter .18s ease;
+    }
   }
 
   .portal-home-copy { display: grid; gap: 6px; }
@@ -1052,8 +1094,34 @@
     border-radius: 50%;
     padding: 9px;
     background: var(--portal-surface-accent);
-    color: var(--gestion-enlace);
+    color: var(--portal-option-accent);
     font-size: 18px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .portal-home-option:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--portal-option-accent) 48%, var(--border-subtle));
+      box-shadow: inset 0 1px 1px var(--glass-border),
+        0 12px 30px color-mix(in srgb, var(--portal-option-accent) 23%, transparent), var(--gestion-sombra);
+
+      &::before { opacity: 1; }
+
+      :where(.portal-home-circle) {
+        box-shadow: inset 0 1px 1px var(--glass-border),
+          0 0 25px color-mix(in srgb, var(--portal-option-accent) 35%, transparent);
+      }
+
+      :where(.portal-home-circle ion-icon) {
+        filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 62%, transparent));
+      }
+    }
+  }
+
+  .portal-home-option:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1px 3px var(--glass-border-soft), var(--elevation-1);
+    &::before { opacity: .8; }
   }
 }
 
@@ -1065,8 +1133,9 @@
   .login-wrapper.login-patronal { padding-block-start: 68px; gap: 16px; }
   .login-patronal .login-intro { padding: 0; }
   .login-patronal .login-brand { justify-content: center; margin: 0; }
-  .login-patronal .login-brand-logo { height: 62px; }
-  .login-patronal .login-brand-capsule { padding: 8px 14px; border-radius: 18px; }
+  .login-patronal .login-brand-logo { height: clamp(82px, 23vw, 96px); }
+  .login-patronal .login-brand-capsule { --portal-logo-radius: 18px; --portal-logo-rim: 5px; }
+  .login-patronal .login-brand-plate { padding: 6px 12px; }
   .login-patronal .login-intro > :not(.login-brand) { display: none; }
   .login-patronal .login-header { margin-bottom: 18px; }
   .login-patronal .institucion-badge { margin-bottom: 10px; }
@@ -1090,15 +1159,25 @@
 }
 
 @media screen and (prefers-reduced-motion: reduce) {
-  .portal-home-option { transition: none; }
-  .portal-home-option:hover { transform: none; }
+  .portal-home-option,
+  .portal-home-option::before,
+  .portal-home-circle,
+  .portal-home-circle ion-icon { transition: none; }
+  .portal-home-option:is(:hover, :active) { transform: none; }
 }
 
 @media screen and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more) or (forced-colors: active)) {
-  .portal-home-circle { background: var(--gestion-seleccion); box-shadow: none; }
-  .portal-home-option:hover { box-shadow: none; }
+  .login-brand-capsule { background: var(--surface-raised); border-color: var(--gestion-borde-control); box-shadow: none; }
+  .login-brand-plate { background: var(--gestion-fondo-logo); }
+  .portal-home-option::before { display: none; }
+  .portal-home-option:is(:hover, :active),
+  .portal-home-option .portal-home-circle { box-shadow: none; }
+  .portal-home-option .portal-home-circle { background: var(--surface-sunken); }
+  .portal-home-option .portal-home-circle ion-icon { filter: none; }
 }
 
 @media screen and (forced-colors: active) {
+  .login-brand-plate { forced-color-adjust: none; }
   .portal-home-option:hover { border-color: Highlight; }
+  .portal-home-option:focus-visible { outline-color: Highlight; }
 }

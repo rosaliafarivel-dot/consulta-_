@@ -291,6 +291,9 @@ async function verificar(id, body, usuario, controlar = false) {
       if (archivoId && (!r.archivos.some(a => a.id === archivoId) || [...verificacionesVigentes(d, tipo)].some(([clave, v]) => clave !== instancia && !v.retirado && v.archivoId === archivoId))) {
         falla('El archivo no corresponde al requisito o ya está vinculado a otro documento.', 409);
       }
+      if (archivoId && verificado && esPago(tipo)) {
+        verificarIntegridadArchivo(await tx.documentoGestion.findFirst({ where: { id: archivoId, declaracionId: id, tipo } }));
+      }
       const previo = esPago(tipo) ? ultimoComprobante(d, tipo, instancia) : null;
       const pago = esPago(tipo) && verificado ? await verificarPago(tx, d, u, tipo, instancia, body.pago || {}, previo) : null;
       const actualizarPago = async () => {
@@ -349,6 +352,11 @@ async function validarArchivo(file) {
   return { mime, nombre: String(file.originalname || 'documento').replace(/[\x00-\x1f\\/]/g, '_').slice(0, 160),
     contenido: file.buffer, sha256: crypto.createHash('sha256').update(file.buffer).digest('hex') };
 }
+function verificarIntegridadArchivo(archivo) {
+  if (!archivo?.contenido?.length || crypto.createHash('sha256').update(archivo.contenido).digest('hex') !== archivo.sha256) {
+    throw new ApiError(422, 'evidencia_pago_ilegible', 'El archivo del comprobante está dañado. Adjunte una copia legible.');
+  }
+}
 async function archivo(id, archivoId, usuario, control) {
   const u = await actor(usuario);
   if (u.puedeRevisar && control) {
@@ -357,6 +365,7 @@ async function archivo(id, archivoId, usuario, control) {
   }
   const a = await prisma.documentoGestion.findFirst({ where: { id: archivoId, declaracionId: id } });
   if (!a) falla('Documento no disponible en esta declaración.', 404);
+  if (esPago(a.tipo)) verificarIntegridadArchivo(a);
   await evento(prisma, id, u, 'CONSULTAR_DOCUMENTO');
   return a;
 }
@@ -449,5 +458,5 @@ async function historial(id, pagina, usuario) {
   await actor(usuario);
   return require('./historial-expediente').consultar(id, pagina);
 }
-module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, filtros,
+module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, verificarIntegridadArchivo, filtros,
   cambiarExcepcional, consultarComprobante, documentosPortal, historial, include, presentar, regularizarMatriz };

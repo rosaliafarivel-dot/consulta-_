@@ -1,10 +1,10 @@
 import { Component, EventEmitter, inject, Input, OnChanges, OnDestroy, Output, SimpleChanges, TemplateRef } from '@angular/core';
 import { checkmarkCircleOutline, closeCircleOutline, lockClosedOutline, timeOutline } from 'ionicons/icons';
-import { Observable, Subject, Subscription, switchMap, takeUntil, timer } from 'rxjs';
+import { catchError, Observable, of, Subject, Subscription, switchMap, takeUntil, throwError, timer } from 'rxjs';
 import { GestionPlanillasService } from './gestion-planillas.service';
 import { formatoImporte } from './formato-importe';
 import { ArchivoGestion, CambioComprobante, ComprobanteOperacion, DeclaracionGestion, EstadoDocumento,
-  HistorialExpediente, ObligacionGestion, OperacionPlanillas, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
+  HistorialExpediente, ObligacionGestion, OperacionPlanillas, ReciboGestion, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
 
 interface DocumentoOperacion {
   clave: string;
@@ -19,14 +19,16 @@ interface GrupoDocumental {
   documentos: DocumentoOperacion[];
 }
 interface EdicionPago { numero: string; monto: string; fechaPago: string; evidencia: string | null; motivo: string;
-  rechazando: boolean; sucio: boolean; error: string; consultando: boolean; intentoAceptar: boolean; }
+  rechazando: boolean; sucio: boolean; error: string; errorArchivo: string; consultando: boolean; intentoAceptar: boolean; }
 export interface VistaDocumentoOperacion {
   declaracion: DeclaracionGestion;
   archivo?: ArchivoGestion;
   comprobante?: { id: string; nombre: string };
   operacionId: string;
 }
+interface AccesoReciboOperacion { declaracionId: string; documento: ReciboGestion; }
 const fechaCivilBolivia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz' });
+const normalizarNumero = (numero: string) => numero.trim().replace(/[a-z]/g, letra => letra.toUpperCase());
 
 @Component({ standalone: false, selector: 'app-revision-operacion', templateUrl: './revision-operacion.component.html', styleUrls: ['./revision-operacion.component.scss'] })
 export class RevisionOperacionComponent implements OnChanges, OnDestroy {
@@ -39,16 +41,18 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   @Output() volver = new EventEmitter<void>();
   @Output() cambiada = new EventEmitter<void>();
   @Output() previsualizar = new EventEmitter<VistaDocumentoOperacion>();
-  @Output() recibo = new EventEmitter<DeclaracionGestion>();
-  @Output() excel = new EventEmitter<DeclaracionGestion>();
+  @Output() recibo = new EventEmitter<AccesoReciboOperacion>();
+  @Output() excel = new EventEmitter<AccesoReciboOperacion>();
   private readonly api = inject(GestionPlanillasService);
   private readonly destruir = new Subject<void>();
   private readonly comprobaciones = new Map<string, Subscription>();
   private consulta?: Subscription;
   private consultaHistorial?: Subscription;
+  private destruido = false;
   operacion: OperacionPlanillas | null = null;
   grupos: GrupoDocumental[] = [];
   guardando = false;
+  validandoArchivo = false;
   error = '';
   mensaje = '';
   cambiosRemotos = false;
@@ -66,7 +70,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   errorHistorial = '';
   readonly bs = formatoImporte;
   readonly iconos = { ACEPTADO: checkmarkCircleOutline, RECHAZADO: closeCircleOutline, EN_REVISION: timeOutline, bloqueo: lockClosedOutline };
-  readonly etiquetas = { ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado', EN_REVISION: 'En revisión' };
+  readonly etiquetas = { ACEPTADO: 'Aprobado documentalmente', RECHAZADO: 'Observado / rechazado', EN_REVISION: 'Pendiente de revisión' };
 
   ngOnChanges(cambios: SimpleChanges) {
     if (cambios['id']) {
@@ -76,6 +80,8 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
       this.historial = null;
       this.fichasAbiertas.clear();
       this.pagos.clear();
+      this.comprobaciones.forEach(c => c.unsubscribe());
+      this.comprobaciones.clear();
       this.justificaciones.clear();
       this.cargar();
     } else if (this.operacion?.estado === 'ABIERTA' && !this.guardando) {
@@ -84,22 +90,19 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.destruido = true;
     this.consulta?.unsubscribe();
     this.comprobaciones.forEach(c => c.unsubscribe());
     this.destruir.next();
     this.destruir.complete();
   }
-  get editable() { return this.operacion?.estado === 'ABIERTA' && !this.operacion.bloqueo && !this.guardando; }
-  get sinPendientes() {
-    return !!this.operacion && !this.operacion.financiera.pendientes &&
-      this.grupos.every(g => this.contarRevisados(g) === this.contarAplicables(g)) &&
-      this.operacion.periodos.every(d => !d.excepcional || !!d.justificacionExcepcional?.trim());
+  get editable() {
+    const op = this.operacion;
+    return !!op && op.estado === 'ABIERTA' && !op.bloqueo && op.periodos.length > 0 &&
+      op.periodos.every(d => d.permisos.revisar) && !this.guardando && !this.validandoArchivo && !this.destruido;
   }
-  get puedeAprobar() {
-    return this.sinPendientes && this.operacion?.financiera.diferencia === '0.00' && this.operacion.financiera.aceptados > 0 &&
-      this.grupos.every(g => g.documentos.every(doc => !this.aplica(doc) || this.estadoDe(doc) === 'ACEPTADO')) &&
-      this.operacion.periodos.every(d => !d.datos.inconsistencias?.length);
-  }
+  get sinPendientes() { return this.operacion?.cierre?.pendientes.length === 0; }
+  get puedeAprobar() { return this.sinPendientes && this.operacion?.cierre?.impedimentos.length === 0; }
   get hayBorradores() {
     return !!(this.operacion && this.cambiosDocumento(this.operacion.periodos)) ||
       [...this.pagos.values()].some(e => e.sucio || e.rechazando) ||
@@ -127,7 +130,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     return new Intl.DateTimeFormat('es-BO', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(fecha);
   }
   cargar(silencioso = false) {
-    if (!this.id || this.guardando) return;
+    if (!this.id || this.guardando || this.validandoArchivo) return;
     this.consulta?.unsubscribe();
     if (!silencioso) this.error = '';
     this.consulta = this.api.operacion(this.id).pipe(takeUntil(this.destruir)).subscribe({
@@ -155,7 +158,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     for (const c of op.comprobantes) {
       const edicion = this.pagos.get(c.id);
       if (!edicion?.sucio && !edicion?.rechazando) this.pagos.set(c.id, { numero: c.numero || '', monto: c.monto || '', fechaPago: c.fechaPago || '',
-        evidencia: c.evidencia, motivo: c.motivo || '', rechazando: false, sucio: false, error: '', consultando: false, intentoAceptar: false });
+        evidencia: c.evidencia, motivo: c.motivo || '', rechazando: false, sucio: false, error: '', errorArchivo: '', consultando: false, intentoAceptar: false });
     }
     for (const clave of this.pagos.keys()) if (!op.comprobantes.some(c => c.id === clave)) this.pagos.delete(clave);
     for (const clave of this.justificaciones.keys()) if (!op.periodos.some(d => d.id === clave)) this.justificaciones.delete(clave);
@@ -168,6 +171,10 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   estadoDe(doc: DocumentoOperacion) { return this.estadoDocumento(doc.r, doc.v, doc.d); }
   contarAplicables(g: GrupoDocumental) { return g.documentos.filter(doc => this.aplica(doc)).length; }
   contarRevisados(g: GrupoDocumental) { return g.documentos.filter(doc => this.aplica(doc) && this.estadoDe(doc) !== 'EN_REVISION').length; }
+  abrirRecibo(documento: ReciboGestion, excel = false) {
+    const declaracionId = this.operacion?.periodos[0]?.id;
+    if (declaracionId) (excel ? this.excel : this.recibo).emit({ declaracionId, documento });
+  }
   alternarFicha(d: DeclaracionGestion, evento: Event) {
     if ((evento.currentTarget as HTMLDetailsElement).open) this.fichasAbiertas.add(d.id);
     else this.fichasAbiertas.delete(d.id);
@@ -176,7 +183,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   numerosConciliacion() {
     const numeros: string[] = [];
     for (const c of this.operacion?.comprobantes || []) {
-      const propios = new Set([c.numero, this.pagos.get(c.id)?.numero].filter((n): n is string => !!n).map(n => n.trim().toUpperCase()));
+      const propios = new Set([c.numero, this.pagos.get(c.id)?.numero].filter((n): n is string => !!n).map(normalizarNumero));
       numeros.push(...propios);
     }
     return numeros;
@@ -193,17 +200,38 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     const referencia = this.evidencias.find(({ a }) => a.id === edicion.evidencia);
     if (referencia) this.previsualizar.emit({ declaracion: referencia.d, archivo: referencia.a, operacionId: this.id });
   }
-  adjuntar(c: ComprobanteOperacion, evento: Event) {
+  async adjuntar(c: ComprobanteOperacion, evento: Event) {
     const input = evento.target as HTMLInputElement;
     const archivo = input.files?.[0];
     input.value = '';
     const op = this.operacion;
     if (!op || !this.editable || !archivo) return;
-    if (archivo.size > 15 * 1024 * 1024) { this.error = 'Seleccione un PDF o imagen de hasta 15 MB.'; return; }
     const e = this.editarPago(c);
+    e.errorArchivo = '';
+    if (!archivo.size || archivo.size > 15 * 1024 * 1024) {
+      e.errorArchivo = 'Seleccione un PDF, PNG o JPEG legible de hasta 15 MB.';
+      return;
+    }
+    this.validandoArchivo = true;
+    try {
+      const bytes = new Uint8Array(await archivo.slice(0, 8).arrayBuffer());
+      const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
+      const png = [137, 80, 78, 71, 13, 10, 26, 10].every((b, i) => bytes[i] === b);
+      const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+      if (!pdf && !png && !jpeg) throw new Error();
+    } catch {
+      e.errorArchivo = 'El archivo no se puede leer como PDF, PNG o JPEG. Seleccione otra copia.';
+      return;
+    } finally {
+      this.validandoArchivo = false;
+    }
+    if (op !== this.operacion || !this.editable) return;
     this.guardar(this.api.adjuntarEvidencia(op, c.id, archivo), guardada => {
       e.evidencia = guardada.comprobantes.find(p => p.id === c.id)?.evidencia || null;
       e.rechazando = false;
+    }, () => {
+      e.errorArchivo = this.error;
+      this.error = '';
     });
   }
   guardarDocumental(peticion: Observable<DeclaracionGestion>, despues: () => void, alFallar: (error: unknown) => void) {
@@ -232,7 +260,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     if (!op || !e.numero.trim()) return;
     const numero = e.numero.trim();
     const otros = op.comprobantes.filter(p => p.id !== c.id).map(p => [p.numero, this.editarPago(p).numero]);
-    if (otros.some(valores => valores.some(valor => valor?.trim().toUpperCase() === numero.toUpperCase()))) {
+    if (otros.some(valores => valores.some(valor => valor && normalizarNumero(valor) === normalizarNumero(numero)))) {
       e.error = 'El número ya está registrado en esta revisión. No se puede contabilizar dos veces.';
       return;
     }
@@ -247,7 +275,8 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     return c.fechaPresencial || fechaCivilBolivia.format(reloj ? new Date(reloj) : new Date());
   }
   errorNumeroPago(e: EdicionPago) {
-    return e.error || (e.intentoAceptar && !e.numero.trim() ? 'Indique el número de comprobante.' : '');
+    return e.error || (e.intentoAceptar && (!e.numero.trim() || e.numero.trim().length > 120 || /[\u0000-\u001f\u007f]/.test(e.numero.trim()))
+      ? 'Indique un número de comprobante válido de hasta 120 caracteres.' : '');
   }
   errorImportePago(e: EdicionPago) {
     return e.intentoAceptar && (!/^\d{1,12}(\.\d{1,2})?$/.test(e.monto) || Number(e.monto) <= 0)
@@ -258,6 +287,14 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     if (!e.fechaPago) return 'Indique la fecha del depósito.';
     return e.fechaPago > this.fechaPresencial(c) ? 'La fecha debe ser igual o anterior a la presentación presencial.' : '';
   }
+  errorEvidenciaPago(c: ComprobanteOperacion, id: string | null) {
+    if (!id) return '';
+    if (id !== c.adjunto?.id && !this.operacion?.evidencias.some(e => e.archivo.id === id)) {
+      return 'El archivo no pertenece a los periodos seleccionados.';
+    }
+    return this.operacion?.comprobantes.some(p => p.id !== c.id && p.estado !== 'RECHAZADO' && p.evidencia === id)
+      ? 'El archivo ya está vinculado a otro comprobante de esta revisión.' : '';
+  }
   pago(accion: CambioComprobante['accion'], c?: ComprobanteOperacion, seccion?: HTMLDetailsElement) {
     const op = this.operacion;
     if (!op || !this.editable) return;
@@ -265,6 +302,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     const e = this.editarPago(c);
     if (accion === 'RETIRAR' && !window.confirm('¿Retirar el comprobante? Si se guardó un número, conservará su reserva histórica.')) return;
     if (accion === 'RECHAZAR' && !e.motivo.trim()) return;
+    if ((accion === 'ACEPTAR' || accion === 'BORRADOR') && this.errorEvidenciaPago(c, e.evidencia)) return;
     if (accion === 'ACEPTAR') {
       e.intentoAceptar = true;
       if (this.errorNumeroPago(e) || this.errorImportePago(e) || this.errorFechaPago(c, e) || e.consultando) {
@@ -325,7 +363,15 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     const op = this.operacion, tipo = this.confirmacion;
     if (!op || !tipo || !this.confirma || !this.editable || !this.sinPendientes || this.hayBorradores ||
         (tipo === 'APROBADA' ? !this.puedeAprobar : !this.motivo.trim())) return;
-    this.guardar(this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre), () => { this.confirmacion = null; });
+    const peticion = this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre).pipe(
+      catchError((error: { status?: number }) => error.status !== 409 ? throwError(() => error) :
+        this.api.operacion(op.id).pipe(switchMap(actual => actual.estado === 'ABIERTA' ? throwError(() => error) : of(actual))))
+    );
+    this.guardar(peticion, guardada => {
+      this.confirmacion = null;
+      if (guardada.recibo) requestAnimationFrame(() => document.getElementById('recibo-oficial-operacion')?.focus());
+    }, undefined, guardada =>
+      guardada.recibo ? 'Recibo oficial disponible.' : 'Decisión institucional registrada.');
   }
   abrirHistorial(d: DeclaracionGestion, pagina = 1) {
     this.consultaHistorial?.unsubscribe();
@@ -336,7 +382,8 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
       error: e => { this.errorHistorial = this.textoError(e); },
     });
   }
-  private guardar(peticion: Observable<OperacionPlanillas>, despues?: (op: OperacionPlanillas) => void, alFallar?: (error: unknown) => void) {
+  private guardar(peticion: Observable<OperacionPlanillas>, despues?: (op: OperacionPlanillas) => void,
+    alFallar?: (error: unknown) => void, mensaje = (_op: OperacionPlanillas) => 'Cambios guardados.') {
     this.consulta?.unsubscribe();
     this.guardando = true;
     this.error = '';
@@ -346,7 +393,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
         despues?.(op);
         this.recibir(op);
         this.guardando = false;
-        this.mensaje = 'Cambios guardados.';
+        this.mensaje = mensaje(op);
         if (this.historialPeriodo) this.abrirHistorial(this.historialPeriodo);
         this.cambiada.emit();
       },

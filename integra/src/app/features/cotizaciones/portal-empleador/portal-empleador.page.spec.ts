@@ -497,6 +497,59 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(consultar.calls.mostRecent().args[0].ufvFechaObligacion).toBeUndefined();
   }));
 
+  it('usa un único selector y sincroniza el resumen, la referencia de UFV y el extremo del gráfico', fakeAsync(() => {
+    dashboard();
+    const ufvHoy = { ...respuesta().ufvPago!, fecha: '2026-10-29', valor: 3.36901 };
+    consultar.and.returnValue(of({ ...respuesta(), ufvHoy }));
+    irALiquidacion();
+    tick(300);
+    fixture.detectChanges();
+    const vista = element.querySelector('.step-liquidacion')!;
+    const fecha = vista.querySelector<HTMLInputElement>('input[type=date]')!;
+    expect(vista.querySelectorAll('input[type=date]').length).toBe(1);
+    expect(vista.querySelector('input[type=range], app-evolucion-mora circle')).toBeNull();
+    const valorHoy = vista.querySelector('.ufv-today-value')!.textContent;
+
+    const consulta = new Subject<PrevisualizacionMoraPortal>();
+    consultar.and.returnValue(consulta);
+    fecha.value = '2026-10-30';
+    fecha.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(vista.querySelector('.liquidacion-compacta, .liquidacion-detalle, app-evolucion-mora')).toBeNull();
+    tick(300);
+    expect(consultar.calls.mostRecent().args[0].fechaPago).toBe('2026-10-30');
+
+    const ufvPago = { ...ufvHoy, valor: 3.36866 };
+    const nuevo = { ...resultado, fechaPago: '2026-10-30', diasRetrasoMora: 30, totalRecargosMora: 10, totalLiquidacionMora: 410 };
+    consulta.next({ ...respuesta(), fechaPago: nuevo.fechaPago, fechaAnteriorPago: ufvPago.fecha, ufvHoy, ufvPago, resultado: nuevo,
+      puntos: [...respuesta().puntos, { ...nuevo, ufv: ufvPago, fechaUfv: ufvPago.fecha }] });
+    consulta.complete();
+    fixture.detectChanges();
+    expect(page.importeTotalACancelar).toBe(410);
+    expect(page.seccionD.totalRecargos.importe).toBe(10);
+    expect(page.fechaAnteriorPagoMora).toBe('2026-10-29');
+    expect(vista.querySelector('.ufv-today-value')?.textContent).toBe(valorHoy);
+    expect(vista.querySelector('.fecha-ufv')?.textContent).toContain('29/10/2026');
+    expect(vista.querySelector('.punto-final')).not.toBeNull();
+    expect(vista.querySelector('.eje-x span:last-child')?.textContent).toContain('30/10/2026');
+  }));
+
+  it('conserva la referencia base y deja tramos separados si faltan UFV', () => {
+    const grafico = TestBed.createComponent(EvolucionMoraComponent);
+    grafico.componentRef.setInput('puntos', ['2026-10-25', '2026-10-26', '2026-10-28', '2026-10-29'].map((fechaPago, i) => ({
+      ...resultado, fechaPago, totalLiquidacionMora: 405 + i, ufv: null, fechaUfv: ''
+    })));
+    grafico.componentRef.setInput('fechaPago', '2026-10-30');
+    grafico.detectChanges();
+    const vista: HTMLElement = grafico.nativeElement;
+    expect(vista.querySelectorAll('path.total').length).toBe(2);
+    expect(vista.querySelector('line.base')).not.toBeNull();
+    expect(vista.querySelector('circle, input, .punto-final')).toBeNull();
+    expect(vista.querySelector('.eje-x span:last-child')?.textContent).toContain('30/10/2026');
+    expect(vista.querySelector('.nota')?.textContent).toContain('sin UFV oficial');
+    grafico.destroy();
+  });
+
   it('bloquea la confirmación para fechas sin publicación y conserva puntos históricos', fakeAsync(() => {
     dashboard();
     consultar.and.returnValue(of({ ...respuesta(), resultado: null, faltantes: ['2026-12-30'], mensaje: 'UFV todavía no disponible' }));

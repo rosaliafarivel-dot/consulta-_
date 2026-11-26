@@ -1,37 +1,4 @@
 :host {
   display: block;
   height: 100%;
-  color-scheme: light;
-}
-
-:host-context(.ion-palette-dark) {
-  color-scheme: dark;
-  --ref-white: var(--surface-raised);
-  --ref-neutral-050: var(--surface-canvas);
-  --ref-neutral-100: #202c3e;
-  --ref-neutral-200: var(--border-subtle);
-  --ref-neutral-300: var(--border-strong);
-  --ref-neutral-400: var(--text-tertiary);
-  --ref-neutral-500: var(--text-tertiary);
-  --ref-neutral-600: var(--text-secondary);
-  --ref-neutral-700: var(--text-secondary);
-  --ref-neutral-800: var(--text-primary);
-  --ref-neutral-950: var(--text-primary);
-  --ref-blue-050: var(--status-info-soft);
-  --ref-blue-200: #425c83;
-  --ref-blue-700: var(--brand-primary-strong);
-  --ref-blue-800: var(--brand-primary-strong);
-  --ref-blue-900: #b8d5ff;
-  --ref-teal-050: color-mix(in srgb, var(--brand-secondary) 15%, transparent);
-  --ref-teal-700: var(--brand-secondary);
-  --ref-teal-800: var(--brand-secondary);
-  --ref-violet-050: color-mix(in srgb, var(--brand-tertiary) 14%, transparent);
-  --ref-violet-800: var(--brand-tertiary);
-  --ref-green-050: var(--status-success-soft);
-  --ref-green-700: var(--status-success);
-  --ref-amber-050: var(--status-warning-soft);
-  --ref-amber-700: var(--status-warning);
-  --ref-red-050: var(--status-danger-soft);
-  --ref-red-700: var(--status-danger);
-  --cotizaciones-sombra: var(--elevation-1);
 }

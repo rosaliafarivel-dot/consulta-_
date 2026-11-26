@@ -136,6 +136,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private confirmacionPortal?: Subscription;
   private consultaPeriodos?: Subscription;
   @ViewChild(IonContent) private contenido?: IonContent;
+  @ViewChild('tituloLiquidacionMora') private tituloLiquidacionMora?: ElementRef<HTMLHeadingElement>;
 
   // Acceso Patronal
   patronalInput: string = '';
@@ -683,7 +684,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   private mostrarPaso(paso: PasoPortal): void {
     this.pasoActual = paso;
-    void this.contenido?.scrollToTop(0);
+    if (paso !== 3) {
+      void this.contenido?.scrollToTop(0);
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (this.pasoActual !== 3 || this.vistaDashboard !== 'asistente') return;
+      const titulo = this.tituloLiquidacionMora?.nativeElement;
+      if (!titulo) return;
+      const progreso = titulo.closest('.wizard-container')?.querySelector<HTMLElement>('.periodos-progreso.edicion-activa');
+      const alto = progreso && getComputedStyle(progreso).position === 'sticky' ? progreso.offsetHeight : 0;
+      titulo.style.setProperty('--liquidacion-alto-progreso', `${alto}px`);
+      titulo.focus({ preventScroll: true });
+      titulo.scrollIntoView({ block: 'start' });
+    });
   }
 
   onPeriodoChange(): void {
@@ -1044,7 +1058,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   actualizarFechaAnteriorPago(): void {
-    if (!this.fechaPagoMora) return;
+    if (!this.fechaPagoMora) {
+      this.fechaAnteriorPagoMora = '';
+      return;
+    }
     const parts = this.fechaPagoMora.split('-');
     if (parts.length === 3) {
       const dPago = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
@@ -1057,7 +1074,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  onFechaPagoMoraChange(): void {
+  onFechaPagoMoraChange(fecha = this.fechaPagoMora): void {
+    this.fechaPagoMora = fecha;
     this.actualizarFechaAnteriorPago();
     this.recalcularHojaMora();
   }
@@ -1083,6 +1101,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.cargandoUfv = false;
       this.previsualizacionMora = null;
       this.liquidacionDisponible = false;
+      this.errorUfv = '';
       return;
     }
     this.actualizarFechaAnteriorPago();
@@ -1125,6 +1144,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           }
           this.ufvFechaObligacion = datos.ufvObligacion?.valor ?? null;
           this.ufvFechaAnteriorPago = datos.ufvPago?.valor ?? null;
+          this.fechaAnteriorPagoMora = datos.fechaAnteriorPago;
           this.errorUfv = datos.mensaje;
           this.liquidacionDisponible = !!datos.resultado;
           if (datos.resultado) this.aplicarResultadoMora(datos.resultado);

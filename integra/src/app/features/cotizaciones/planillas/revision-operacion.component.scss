@@ -55,6 +55,11 @@ label > input:not([type=checkbox]), label > select, label > textarea { width: 10
 .banco-corroborado legend { font-size: 13px; font-weight: 600; }
 .error-campo { color: var(--ref-red-700); }
 .error-campo:empty { display: none; }
+.decision-recibo { border-color: var(--gestion-borde-seleccion); }
+.recibo-emitido p { overflow-wrap: anywhere; }
+.recibo-emitido ion-icon { color: var(--status-success); vertical-align: middle; }
+.pendientes-recibo { padding-inline-start: 22px; color: var(--text-secondary); font-size: 13px; }
+.pendientes-recibo li + li { margin-top: 5px; }
 .historial ol { padding-left: 22px; }
 .historial li { padding: 6px 0; border-bottom: 1px solid var(--ref-neutral-200); }
 .historial time { color: var(--ref-neutral-600); font-size: 12px; }

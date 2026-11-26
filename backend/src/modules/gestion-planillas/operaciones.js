@@ -6,10 +6,10 @@ const reglas = require('./reglas');
 const numeros = require('./comprobantes');
 const orden = require('./correlatividad');
 
-const { falla, dinero, fechaCivil, diaBolivia, requisitos, documentosPendientes, estadoDocumental } = reglas;
+const { falla, dinero, fechaCivil, diaBolivia, requisitos, estadoDocumental } = reglas;
 const selectRecibo = { id: true, numero: true, fecha: true, total: true, numeroComplementaria: true, datos: true };
 const include = { periodos: { orderBy: { periodo: 'asc' } },
-  comprobantes: { orderBy: [{ fecha: 'asc' }, { id: 'asc' }], include: { evidencias: { select: { id: true, nombre: true, mime: true } } } },
+  comprobantes: { orderBy: [{ fecha: 'asc' }, { id: 'asc' }], include: { evidencias: { select: { id: true, nombre: true, mime: true, sha256: true } } } },
   recibo: { select: selectRecibo } };
 const suma = (filas, valor) => filas.reduce((acc, f) => acc.plus(valor(f)), new Prisma.Decimal(0));
 const actor = (usuario, escritura) => require('./gestion.service').actor(usuario, escritura);
@@ -141,6 +141,29 @@ function revisionDocumental(d, pago) {
   return requisitos(d, pago).filter(r => r.tipo !== 'PAGO');
 }
 
+function requisitosCierre(op, periodos, financiera, checklists) {
+  const pendientes = [];
+  const impedimentos = [];
+  if (financiera.pendientes) pendientes.push('Revise todos los comprobantes bancarios antes de cerrar la revisión.');
+  if (!financiera.pago) impedimentos.push('Registre y acepte un comprobante de pago.');
+  else if (financiera.diferencia !== '0.00') impedimentos.push('La suma de los comprobantes aceptados debe coincidir exactamente con el importe total.');
+
+  for (const [i, d] of periodos.entries()) {
+    if (reglas.requiereExplicacionExcepcional(d)) pendientes.push(`${d.periodo} · ${reglas.mensajeExplicacionExcepcional}`);
+    for (const r of checklists[i]) {
+      const estados = [r.estadoRevision, ...r.adicionales.map(estadoDocumental)];
+      const etiqueta = `${d.periodo} · ${r.nombre}`;
+      if (estados.includes('EN_REVISION')) pendientes.push(`${etiqueta}: falta revisar.`);
+      if (estados.includes('RECHAZADO')) impedimentos.push(`${etiqueta}: documento rechazado.`);
+    }
+    for (const aviso of d.datos.inconsistencias || []) impedimentos.push(`${d.periodo} · ${aviso}`);
+  }
+  if (periodos.length !== op.periodos.length || periodos.some(d => d.empresaId !== op.empresaId || d.estado !== 'PENDIENTE')) {
+    pendientes.push('Hay expedientes que ya no corresponden al estado o a la empresa de esta revisión.');
+  }
+  return { pendientes, impedimentos };
+}
+
 async function presentar(db, op, u, bloqueo = null) {
   const financiera = conciliacion(op);
   const ds = await expedientes(db, op);
@@ -151,7 +174,8 @@ async function presentar(db, op, u, bloqueo = null) {
     periodos: documentos, evidencias, comprobantes: op.comprobantes.filter(c => c.estado !== 'RETIRADO').map(({ evidencias, ...c }) => ({
       ...c, adjunto: evidencias.find(a => a.id === c.evidencia) || null,
     })), financiera,
-    recibo: op.recibo, bloqueo };
+    recibo: op.recibo, bloqueo,
+    cierre: op.estado === 'ABIERTA' ? requisitosCierre(op, ds, financiera, documentos.map(d => d.requisitos)) : null };
 }
 
 async function detalle(id, usuario) {
@@ -262,12 +286,10 @@ async function comprobante(id, body, usuario) {
       const fechaPresencial = previo.fechaPresencial || diaBolivia();
       const fechaPago = obligatorio || body.fechaPago ? fechaCivil(body.fechaPago) : rechazar ? previo.fechaPago : null;
       if (fechaPago && fechaPago > fechaPresencial && !rechazar) falla('La fecha del depósito no puede ser posterior a su presentación presencial.', 422);
-      if (body.evidencia && !previo.evidencias.some(e => e.id === body.evidencia) &&
-          !await tx.documentoGestion.findFirst({ where: { id: body.evidencia, tipo: 'PAGO', declaracionId: { in: idsDe(op) } } })) {
-        falla('La evidencia no corresponde a los periodos de la revisión.', 422);
-      }
+      const evidencia = body.evidencia === undefined ? previo.evidencia : body.evidencia;
+      if (evidencia && !rechazar) await validarVinculoEvidencia(tx, op, previo, evidencia);
       datos = { ...responsable, estado: obligatorio ? 'ACEPTADO' : 'EN_REVISION', monto, numero, fechaPago, fechaPresencial,
-        banco: 'Banco Unión S.A.', evidencia: body.evidencia || (rechazar ? previo.evidencia : null), motivo: null };
+        banco: 'Banco Unión S.A.', evidencia: rechazar ? previo.evidencia : evidencia, motivo: null };
     }
     if (rechazar) datos = { ...datos, estado: 'RECHAZADO', motivo };
     if (body.accion === 'RETIRAR') datos = { ...responsable, estado: 'RETIRADO' };
@@ -280,6 +302,31 @@ async function comprobante(id, body, usuario) {
   });
 }
 
+async function archivoEvidencia(db, op, comprobante, id) {
+  if (comprobante.evidencias.some(e => e.id === id)) {
+    return db.evidenciaOperacionGestion.findFirst({ where: { id, comprobanteId: comprobante.id } });
+  }
+  return db.documentoGestion.findFirst({ where: { id, tipo: 'PAGO', declaracionId: { in: idsDe(op) }, declaracion: { empresaId: op.empresaId } } });
+}
+
+async function exigirEvidenciaUnica(db, op, comprobante, archivo) {
+  const otros = op.comprobantes.filter(c => c.id !== comprobante.id && c.estado !== 'RETIRADO' && c.estado !== 'RECHAZADO' && c.evidencia);
+  if (!otros.length) return;
+  const ids = otros.filter(c => !c.evidencias.some(e => e.id === c.evidencia)).map(c => c.evidencia);
+  const repetido = otros.some(c => c.evidencia === archivo.id ||
+    c.evidencias.some(e => e.id === c.evidencia && e.sha256 === archivo.sha256)) ||
+    (ids.length && await db.documentoGestion.findFirst({ where: { id: { in: ids }, tipo: 'PAGO', sha256: archivo.sha256 }, select: { id: true } }));
+  if (repetido) throw new ApiError(409, 'evidencia_pago_duplicada', 'El mismo archivo ya respalda otro comprobante de esta revisión.');
+}
+
+async function validarVinculoEvidencia(db, op, comprobante, id) {
+  const archivo = await archivoEvidencia(db, op, comprobante, id);
+  if (!archivo) falla('La evidencia no corresponde a esta empresa, a sus periodos o al comprobante seleccionado.', 422);
+  require('./gestion.service').verificarIntegridadArchivo(archivo);
+  await exigirEvidenciaUnica(db, op, comprobante, archivo);
+  return archivo;
+}
+
 async function adjuntarEvidencia(id, comprobanteId, revision, file, usuario) {
   await actor(usuario, true);
   const archivo = await require('./gestion.service').validarArchivo(file);
@@ -287,6 +334,12 @@ async function adjuntarEvidencia(id, comprobanteId, revision, file, usuario) {
     exigirAbierta(op);
     const c = op.comprobantes.find(c => c.id === comprobanteId && c.estado !== 'RETIRADO');
     if (!c) falla('Comprobante no disponible.', 404);
+    await exigirEvidenciaUnica(tx, op, c, archivo);
+    const misma = c.evidencias.find(e => e.id === c.evidencia && e.sha256 === archivo.sha256);
+    if (misma) {
+      const existente = await archivoEvidencia(tx, op, c, misma.id);
+      if (existente?.contenido && archivo.contenido.equals(existente.contenido)) return;
+    }
     const adjunto = await tx.evidenciaOperacionGestion.create({ data: { comprobanteId, usuarioId: u.id, ...archivo } });
     await tx.comprobanteOperacionGestion.update({ where: { id: c.id }, data: { evidencia: adjunto.id, estado: 'EN_REVISION', motivo: null, usuarioId: u.id } });
     await registrarEvento(tx, op, u, 'PAGO_OPERACION_ADJUNTAR', { comprobanteId, evidenciaId: adjunto.id, anterior: c.evidencia });
@@ -300,8 +353,9 @@ async function evidencia(id, comprobanteId, usuario) {
   if (!op) falla('Revisión no encontrada.', 404);
   if (op.estado === 'ABIERTA') await vigente(prisma, op);
   const c = op.comprobantes.find(c => c.id === comprobanteId && c.estado !== 'RETIRADO');
-  const archivo = c?.evidencia && await prisma.evidenciaOperacionGestion.findFirst({ where: { id: c.evidencia, comprobanteId } });
+  const archivo = c?.evidencia && await archivoEvidencia(prisma, op, c, c.evidencia);
   if (!archivo) falla('Evidencia no disponible.', 404);
+  require('./gestion.service').verificarIntegridadArchivo(archivo);
   return archivo;
 }
 
@@ -314,19 +368,18 @@ async function decidir(id, body, usuario) {
     const ds = await expedientes(tx, op);
     const financiera = conciliacion(op);
     const aprobar = body.tipo === 'APROBADA';
-    if (financiera.pendientes) falla('Revise todos los comprobantes bancarios antes de cerrar la revisión.', 422);
-    if (aprobar && (!financiera.pago || financiera.diferencia !== '0.00')) {
-      throw new ApiError(422, 'pago_no_conciliado', 'La suma de los comprobantes aceptados debe coincidir exactamente con el importe total.');
-    }
-    const checklists = ds.map(d => {
-      if (reglas.requiereExplicacionExcepcional(d)) reglas.exigirExplicacionExcepcional();
-      const docs = revisionDocumental(d, financiera.pago);
-      if (documentosPendientes(docs)) throw new ApiError(422, 'documentos_pendientes', `${d.periodo}: ${reglas.mensajeDocumentosPendientes}`);
-      if (aprobar && (d.datos.inconsistencias?.length || docs.some(r => r.estadoRevision === 'RECHAZADO' || r.adicionales.some(v => estadoDocumental(v) === 'RECHAZADO')))) {
-        falla(`${d.periodo}: existen documentos rechazados o inconsistencias que impiden la aprobación.`, 422);
+    const checklists = ds.map(d => revisionDocumental(d, financiera.pago));
+    const cierre = requisitosCierre(op, ds, financiera, checklists);
+    if (financiera.pendientes) falla(cierre.pendientes[0], 422);
+    if (aprobar && (!financiera.pago || financiera.diferencia !== '0.00')) throw new ApiError(422, 'pago_no_conciliado', cierre.impedimentos[0]);
+    if (ds.some(reglas.requiereExplicacionExcepcional)) reglas.exigirExplicacionExcepcional();
+    if (cierre.pendientes.length) throw new ApiError(422, 'documentos_pendientes', cierre.pendientes[0]);
+    if (aprobar && cierre.impedimentos.length) falla(cierre.impedimentos[0], 422);
+    if (aprobar) {
+      for (const c of op.comprobantes.filter(c => c.estado === 'ACEPTADO' && c.evidencia)) {
+        await validarVinculoEvidencia(tx, op, c, c.evidencia);
       }
-      return docs;
-    });
+    }
     const decisiones = [];
     for (const [i, d] of ds.entries()) {
       const dec = await tx.decisionGestion.create({ data: { operacionId: id, declaracionId: d.id, claveOperacion: crypto.randomUUID(),

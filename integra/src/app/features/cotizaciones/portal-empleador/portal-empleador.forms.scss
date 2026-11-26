@@ -621,14 +621,7 @@
   }
 
   // Liquidation: visible warnings and editable parameters; restrained summary.
-  .title-with-badge {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-  .mora-status-pill, .mvs-badge, .mora-indicator {
+  .mvs-badge, .mora-indicator {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -637,60 +630,13 @@
     font-size: 10px;
     font-weight: 600;
   }
-  .in-mora, .mvs-badge-mora {
+  .mvs-badge-mora {
     color: var(--ref-amber-700);
     background: var(--ref-amber-050);
   }
-  .on-time, .mvs-badge-ontime {
+  .mvs-badge-ontime {
     color: var(--ref-green-700);
     background: var(--ref-green-050);
-  }
-  .mora-banner {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    padding: 16px;
-    border: 1px solid var(--ref-neutral-200);
-    border-radius: 8px;
-    background: var(--ref-neutral-050);
-    margin-bottom: 24px;
-  }
-  .mora-banner.banner-mora {
-    border-color: var(--ref-amber-400);
-    background: var(--ref-neutral-050);
-  }
-  .mb-icon {
-    font-size: 25px;
-    color: var(--ref-green-700);
-  }
-  .banner-mora .mb-icon {
-    color: var(--ref-amber-700);
-  }
-  .mb-text {
-    flex: 1;
-  }
-  .mb-text h4 {
-    font-size: 13px;
-    margin-bottom: 6px;
-  }
-  .mb-text p {
-    font-size: 12px;
-    margin: 0;
-    color: var(--ref-neutral-600);
-  }
-  .mb-total {
-    min-width: 125px;
-    text-align: right;
-  }
-  .mbt-label {
-    display: block;
-    font-size: 10px;
-    color: var(--ref-neutral-600);
-  }
-  .mbt-val {
-    display: block;
-    font-size: 18px;
-    margin-top: 8px;
   }
   .mora-sheet-container {
     border: 1px solid var(--csc-border);

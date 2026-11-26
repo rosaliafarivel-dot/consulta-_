@@ -16,14 +16,16 @@
     <section class="login-intro" aria-label="Portal institucional">
       <div class="login-brand">
         <div class="login-brand-capsule">
-          <img
-            src="assets/icon/logo-cscra.png"
-            alt="Caja de Salud de Caminos y R.A. — Cuidamos tu salud..."
-            class="login-brand-logo"
-            width="405"
-            height="338"
-            decoding="async"
-          />
+          <div class="login-brand-plate">
+            <img
+              src="assets/icon/logo-cscra.png"
+              alt="Caja de Salud de Caminos y R.A. — Cuidamos tu salud..."
+              class="login-brand-logo"
+              width="405"
+              height="338"
+              decoding="async"
+            />
+          </div>
         </div>
       </div>
       <div>
@@ -422,7 +424,7 @@
           </span>
           <ion-icon class="portal-home-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
         </button>
-        <button type="button" class="portal-home-option" (click)="abrirVistaDashboard('historial')">
+        <button type="button" class="portal-home-option portal-home-option--historial" (click)="abrirVistaDashboard('historial')">
           <span class="portal-home-circle" aria-hidden="true">
             <ion-icon name="time-outline"></ion-icon>
           </span>
@@ -899,80 +901,89 @@
       <!-- ============================================================ -->
       <!-- PASO 3: HOJA DE LIQUIDACIÓN DE APORTES DEVENGADOS Y MORA     -->
       <!-- ============================================================ -->
-      <section class="step-card" *ngIf="pasoActual === 3">
-        <div class="card-title-group">
-          <div class="title-with-badge">
-            <h2>Liquidación de aportes y mora</h2>
-            <span class="mora-status-pill" [class.in-mora]="esPeriodoEnMora" [class.on-time]="!esPeriodoEnMora">
-              <ion-icon [name]="esPeriodoEnMora ? 'alert-circle' : 'checkmark-circle'"></ion-icon>
-              {{ esPeriodoEnMora ? ('EN MORA (' + diasRetrasoMora + ' DÍAS DE RETRASO)') : 'DECLARACIÓN DENTRO DE PLAZO LEGAL' }}
+      <section class="step-card step-liquidacion" *ngIf="pasoActual === 3" aria-labelledby="titulo-liquidacion-mora">
+        <header class="liquidacion-cabecera">
+          <h2 #tituloLiquidacionMora id="titulo-liquidacion-mora" tabindex="-1">Liquidación de aportes y mora</h2>
+          <div class="liquidacion-estado">
+            <span class="liquidacion-vencimiento">Vencimiento {{ fechaObligacionFormalMora | date:'dd/MM/yyyy':'UTC' }}</span>
+            <span *ngIf="fechaPagoMora" class="liquidacion-estado-pildora" [class.en-mora]="esPeriodoEnMora">
+              <ion-icon [name]="esPeriodoEnMora ? 'warning-outline' : 'checkmark-circle-outline'" aria-hidden="true"></ion-icon>
+              {{ esPeriodoEnMora ? 'En mora' : 'Dentro de plazo' }}
             </span>
           </div>
-        </div>
+        </header>
 
-        <!-- BANNER DE ESTADO INFORMATIVO -->
-        <div class="ufv-preview" [attr.aria-busy]="cargandoUfv">
+        <div class="ufv-preview">
           <div class="ufv-preview-top">
-            <div class="ufv-today">
-              <span class="ufv-eyebrow"><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon> UFV HOY</span>
-              <strong class="ufv-today-value">{{ previsualizacionMora?.ufvHoy ? ('Bs ' + (previsualizacionMora!.ufvHoy!.valor | number:'1.5-5')) : 'Por verificar' }}</strong>
-              <div class="ufv-today-meta">
-                <span class="ufv-date-pill" *ngIf="previsualizacionMora">{{ previsualizacionMora.fechaHoy | date:'dd/MM/yyyy':'UTC' }}</span>
-                <a href="https://www.bcb.gob.bo/librerias/indicadores/ufv/ultimo.php" target="_blank" rel="noopener noreferrer">Fuente: Banco Central de Bolivia</a>
+            <div class="ufv-payment-date">
+              <div class="ufv-payment-intro">
+                <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+                <div>
+                  <label for="fecha-pago-liquidacion">¿Cuándo realizará su pago?</label>
+                  <p id="ayuda-fecha-liquidacion">Seleccione una fecha para consultar el importe correspondiente.</p>
+                </div>
               </div>
+              <input id="fecha-pago-liquidacion" aria-label="Fecha de pago prevista" aria-describedby="ayuda-fecha-liquidacion"
+                type="date" [ngModel]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange($event)" />
             </div>
-            <label class="ufv-payment-date">Fecha de pago prevista
-              <input aria-label="Fecha de pago prevista" type="date" [(ngModel)]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange()" />
-              <span>Actualización automática con UFV oficial</span>
-            </label>
+            <aside class="ufv-today" aria-label="Valor oficial de la UFV de hoy">
+              <span class="ufv-eyebrow"><ion-icon name="pulse-outline" aria-hidden="true"></ion-icon> UFV hoy</span>
+              <strong class="ufv-today-value" [class.sin-cotizacion]="!previsualizacionMora?.ufvHoy">
+                <ng-container *ngIf="previsualizacionMora?.ufvHoy as ufvHoy; else sinUfvHoy">
+                  Bs {{ ufvHoy.valor | number:'1.5-5' }}
+                </ng-container>
+                <ng-template #sinUfvHoy>{{ cargandoUfv ? 'Consultando…' : 'Sin valor verificado' }}</ng-template>
+              </strong>
+              <div class="ufv-today-meta">
+                <span *ngIf="previsualizacionMora as consulta">{{ consulta.fechaHoy | date:'dd/MM/yyyy':'UTC' }}</span>
+                <a href="https://www.bcb.gob.bo/librerias/indicadores/ufv/ultimo.php" target="_blank" rel="noopener noreferrer">Banco Central de Bolivia</a>
+              </div>
+            </aside>
           </div>
-          <app-evolucion-mora *ngIf="esPeriodoEnMora" [puntos]="previsualizacionMora?.puntos || []"></app-evolucion-mora>
-          <p class="ufv-message" role="status" *ngIf="cargandoUfv"><ion-spinner name="crescent"></ion-spinner> Consultando valores oficiales y actualizando la liquidación…</p>
-          <div class="ufv-message ufv-warning" role="alert" *ngIf="errorUfv">
-            <strong>{{ previsualizacionMora?.faltantes?.length ? 'UFV todavía no disponible' : 'Liquidación pendiente de verificación' }}</strong>
-            <p>{{ errorUfv }}</p>
-            <p *ngIf="previsualizacionMora?.faltantes?.length">Fechas requeridas: {{ previsualizacionMora!.faltantes.join(', ') }}.</p>
-            <p>Última fecha oficial verificada: {{ previsualizacionMora?.ultimaFechaDisponible ? (previsualizacionMora!.ultimaFechaDisponible | date:'dd/MM/yyyy':'UTC') : 'No disponible' }}.</p>
-            <p>La confirmación estará disponible cuando se puedan verificar los valores necesarios.</p>
+
+          <p class="ufv-message" role="status" *ngIf="cargandoUfv">
+            <ion-spinner name="crescent" aria-hidden="true"></ion-spinner> Consultando UFV oficiales y actualizando el importe…
+          </p>
+          <div class="ufv-message ufv-warning" *ngIf="errorUfv">
+            <ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon>
+            <div role="alert">
+              <strong>{{ previsualizacionMora?.faltantes?.length ? 'UFV todavía no disponible' : 'Liquidación pendiente de verificación' }}</strong>
+              <p *ngIf="previsualizacionMora?.faltantes?.length; else errorConsultaUfv">
+                Para esta liquidación se requiere la UFV oficial
+                <ng-container *ngFor="let fecha of previsualizacionMora?.faltantes; let ultima = last">
+                  del {{ fecha | date:'dd/MM/yyyy':'UTC' }}{{ ultima ? '.' : ' y ' }}
+                </ng-container>
+              </p>
+              <p *ngIf="previsualizacionMora?.ultimaFechaDisponible as fechaDisponible">
+                Última fecha con UFV oficial {{ fechaDisponible | date:'dd/MM/yyyy':'UTC' }}.
+              </p>
+              <ng-template #errorConsultaUfv><p>{{ errorUfv }}</p></ng-template>
+            </div>
             <button type="button" class="btn-secondary" (click)="actualizarUfvsDesdeBcb()">Reintentar consulta</button>
           </div>
-          <p class="ufv-message" *ngIf="previsualizacionMora && !previsualizacionMora.ufvHoy">No hay un valor oficial verificado para hoy. No se sustituye por una cotización de otra fecha.</p>
-          <dl class="liquidacion-compacta" *ngIf="liquidacionDisponible">
-            <div><dt>Días de mora</dt><dd>{{ diasRetrasoMora }}</dd></div>
-            <div><dt>Importe base de cotización</dt><dd>Bs {{ aporteBaseMora | number:'1.2-2' }}</dd></div>
-            <div><dt>Incremento por mora</dt><dd>Bs {{ totalRecargosMora | number:'1.2-2' }}</dd></div>
-            <div class="liquidacion-total"><dt>Total a pagar</dt><dd>Bs {{ totalLiquidacionMora | number:'1.2-2' }}</dd></div>
-          </dl>
-        </div>
 
-        <div class="mora-banner" [class.banner-mora]="esPeriodoEnMora" [class.banner-ontime]="!esPeriodoEnMora">
-          <div class="mb-icon">
-            <ion-icon [name]="esPeriodoEnMora ? 'warning-outline' : 'shield-checkmark-outline'"></ion-icon>
+          <div class="liquidacion-resultado" [attr.aria-busy]="cargandoUfv" aria-live="polite">
+            <dl class="liquidacion-compacta" *ngIf="liquidacionDisponible" aria-label="Resumen de la liquidación">
+              <div class="liquidacion-total"><dt>Total a pagar</dt><dd>Bs {{ totalLiquidacionMora | number:'1.2-2' }}</dd></div>
+              <div><dt>Incremento por mora</dt><dd>Bs {{ totalRecargosMora | number:'1.2-2' }}</dd></div>
+              <div><dt>Días de mora</dt><dd>{{ diasRetrasoMora }}</dd></div>
+              <div><dt>Importe base</dt><dd>Bs {{ aporteBaseMora | number:'1.2-2' }}</dd></div>
+              <div>
+                <dt>UFV aplicable</dt>
+                <ng-container *ngIf="esPeriodoEnMora && previsualizacionMora?.ufvPago as ufvAplicable; else ufvNoAplica">
+                  <dd>Bs {{ ufvAplicable.valor | number:'1.5-5' }}</dd>
+                  <dd class="fecha-ufv">Referencia {{ ufvAplicable.fecha | date:'dd/MM/yyyy':'UTC' }}</dd>
+                </ng-container>
+                <ng-template #ufvNoAplica><dd>{{ esPeriodoEnMora ? 'Sin valor verificado' : 'No aplica' }}</dd></ng-template>
+              </div>
+            </dl>
           </div>
-          <div class="mb-text">
-            <h4>{{ esPeriodoEnMora ? 'Atención: Declaración Fuera de Término Legal' : 'Trámite Dentro de Término Legal' }}</h4>
-            <p *ngIf="!esPeriodoEnMora">
-              El plazo legal para declarar y cotizar el período <strong>{{ nombreMes(mes) }} / {{ gestion }}</strong>
-              vence el <strong>{{ fechaObligacionFormalMora | date:'dd/MM/yyyy' }}</strong>. Con la fecha de pago
-              <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong>, su presentación se encuentra <strong>DENTRO DE PLAZO</strong>.
-              No se aplican recargos por mantenimiento UFV, intereses bancarios ni multas.
-            </p>
-            <p *ngIf="esPeriodoEnMora">
-              El plazo legal formal venció el <strong>{{ fechaObligacionFormalMora | date:'dd/MM/yyyy' }}</strong>
-              (último día calendario del mes posterior). Con la fecha de pago prevista <strong>{{ fechaPagoMora | date:'dd/MM/yyyy' }}</strong>,
-              se liquidan <strong>{{ diasRetrasoMora }} días calendario</strong> de retraso con actualización UFV, interés bancario activo ({{ (tasaInteresAnualMora * 100) | number:'1.2-2' }}% anual) y multas reglamentarias.
-            </p>
-          </div>
-          <div class="mb-total">
-            <span class="mbt-label">Total Recargos:</span>
-            <strong class="mbt-val" [class.text-danger]="esPeriodoEnMora">
-              {{ liquidacionDisponible ? ('Bs ' + (totalRecargosMora | number:'1.2-2')) : 'Pendiente' }}
-            </strong>
-          </div>
+          <app-evolucion-mora *ngIf="esPeriodoEnMora && fechaPagoMora && previsualizacionMora as consulta"
+            [puntos]="consulta.puntos" [fechaPago]="fechaPagoMora"></app-evolucion-mora>
         </div>
 
         <!-- HOJA OFICIAL DE CONTROL DE EMPRESAS CSCyRA -->
-        <details class="portal-disclosure liquidacion-detalle"><summary>Ver detalle del cálculo</summary>
+        <details class="portal-disclosure liquidacion-detalle" *ngIf="liquidacionDisponible"><summary>Ver detalle del cálculo</summary>
         <div class="mora-sheet-container">
           <div class="mora-sheet-header">
             <div class="msh-top">
@@ -1310,7 +1321,7 @@
         </div>
 
         <!-- FORMULARIO OFICIAL FORM. COT. 01 -->
-        <div class="cot01-sheet-wrapper" [attr.inert]="verificandoPeriodo ? '' : null" tabindex="0" role="region" aria-label="Formulario oficial con desplazamiento horizontal">
+        <div class="cot01-sheet-wrapper" [attr.inert]="verificandoPeriodo ? '' : null" tabindex="0" role="region" aria-label="Formulario interactivo COT-01">
           <div class="cot01-sheet">
 
             <!-- ENCABEZADO INSTITUCIONAL FORM. COT. 01 -->

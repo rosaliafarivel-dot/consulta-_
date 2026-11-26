@@ -113,14 +113,18 @@ suite('Revisión correlativa y recibo único en PostgreSQL', () => {
     const idEmpresa = await crearEmpresa();
     const ds = await periodos(idEmpresa, [[2025, 11], [2025, 12], [2026, 1], [2026, 2]]);
     let op = await rutas.abrir(ids(ds.slice(0, 3)), usuario);
+    expect(op.cierre.impedimentos).toContain('Registre y acepte un comprobante de pago.');
     for (const monto of importes) op = await agregar(op, 'OP-' + randomUUID(), monto);
+    expect(op.cierre.pendientes).toContain('2025-11 · Formulario COT-01: falta revisar.');
     await expect(rutas.decidir(op.id, decidir(op, 'APROBADA'), usuario)).rejects.toMatchObject({ code: 'documentos_pendientes' });
     op = await revisar(op);
+    expect(op.cierre).toEqual({ pendientes: [], impedimentos: [] });
     const revisionPortal = await require('./tiempo-real').revision(idEmpresa);
     const cierre = decidir(op, 'APROBADA');
     const resultados = await Promise.all([rutas.decidir(op.id, cierre, usuario), rutas.decidir(op.id, cierre, usuario)]);
     const numero = resultados[0].recibo.numero;
     expect(resultados[1].recibo.numero).toBe(numero);
+    expect((await rutas.detalle(op.id, usuario))).toMatchObject({ cierre: null, recibo: { numero } });
     expect(resultados[0].recibo.datos.periodos.map(d => d.periodo)).toEqual(['2025-11', '2025-12', '2026-01']);
     expect(resultados[0].recibo.datos.pagado).toBe('300.03');
     expect(resultados[0].recibo.datos.pago.pagos).toHaveLength(importes.length);
@@ -234,8 +238,10 @@ suite('Revisión correlativa y recibo único en PostgreSQL', () => {
     const pdf = await require('pdf-lib').PDFDocument.create();
     pdf.addPage();
     const contenido = Buffer.from(await pdf.save());
-    const carga = await request(app).post(url).set('Authorization', 'Bearer ' + token).field('revision', String(op.revision))
-      .attach('archivo', contenido, 'deposito.pdf');
+    const cargar = (endpoint, revision, bytes = contenido) => request(app).post(endpoint).set('Authorization', 'Bearer ' + token)
+      .field('revision', String(revision)).attach('archivo', bytes, 'deposito.pdf');
+    expect((await cargar(url, op.revision, Buffer.from('%PDF-daño'))).status).toBe(400);
+    const carga = await cargar(url, op.revision);
     expect(carga.status).toBe(200);
     expect(carga.body.data.comprobantes[0]).toMatchObject({ estado: 'EN_REVISION', adjunto: { nombre: 'deposito.pdf' } });
     expect(carga.body.data.financiera.monto).toBe('0.00');
@@ -243,6 +249,27 @@ suite('Revisión correlativa y recibo único en PostgreSQL', () => {
     expect((await request(app).get(url.replace(id, randomUUID())).set('Authorization', 'Bearer ' + token)).status).toBe(404);
     expect((await request(app).get(url)).status).toBe(401);
     op = await rutas.detalle(op.id, usuario);
+    expect((await cargar(url, op.revision)).body.data.revision).toBe(op.revision);
+    expect(await p.evidenciaOperacionGestion.count({ where: { comprobanteId: id } })).toBe(1);
+    op = await pago(op, { accion: 'AGREGAR' });
+    const segundo = op.comprobantes.find(c => c.id !== id);
+    const repetido = await cargar(url.replace(id, segundo.id), op.revision);
+    expect(repetido.status).toBe(409);
+    expect(repetido.body.error.code).toBe('evidencia_pago_duplicada');
+    await expect(pago(op, { accion: 'ACEPTAR', id: segundo.id, numero: 'OTRO-' + randomUUID(), monto: '10.00',
+      fechaPago: '2025-11-24', evidencia: op.comprobantes.find(c => c.id === id).evidencia })).rejects.toMatchObject({ status: 422 });
+    op = await pago(op, { accion: 'RETIRAR', id: segundo.id });
+    const { nombre, mime, sha256, usuarioId } = await p.evidenciaOperacionGestion.findUnique({ where: { id: op.comprobantes[0].evidencia } });
+    const averiada = await p.evidenciaOperacionGestion.create({ data: { comprobanteId: id, nombre, mime, sha256, usuarioId,
+      contenido: Buffer.from('PDF dañado') } });
+    await p.comprobanteOperacionGestion.update({ where: { id }, data: { evidencia: averiada.id } });
+    expect((await request(app).get(url).set('Authorization', 'Bearer ' + token)).status).toBe(422);
+    await expect(pago(op, { accion: 'ACEPTAR', id, numero: op.comprobantes[0].numero, monto: '100.01', fechaPago: '2025-11-24' }))
+      .rejects.toMatchObject({ code: 'evidencia_pago_ilegible' });
+    const reparacion = await cargar(url, op.revision);
+    expect(reparacion.status).toBe(200);
+    op = reparacion.body.data;
+    expect(op.comprobantes[0].evidencia).not.toBe(averiada.id);
     op = await pago(op, { accion: 'ACEPTAR', id, numero: op.comprobantes[0].numero, monto: '100.01', fechaPago: '2025-11-24', evidencia: op.comprobantes[0].evidencia });
     op = await revisar(op);
     const cerrada = await rutas.decidir(op.id, decidir(op, 'APROBADA'), usuario);

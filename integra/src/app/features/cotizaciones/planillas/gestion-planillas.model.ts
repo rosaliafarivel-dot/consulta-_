@@ -6,6 +6,10 @@ export type AccionDocumento = 'AGREGAR' | 'RETIRAR' | 'REVISAR';
 export interface VerificacionGestion { tipo: TipoRequisito; instancia?: string; presentado?: boolean; verificado: boolean; inconsistencia: boolean; faltante?: boolean; observaciones: string; funcionario: string; fecha: string; archivoId?: string | null; pago?: Partial<PagoGestion> | null; }
 export interface RequisitoGestion { tipo: TipoRequisito; nombre: string; origen: string; aplica: boolean; disponible: boolean; verificado: boolean; estadoRevision?: string; fuenteDisponible?: boolean; archivos: ArchivoGestion[]; verificacion: VerificacionGestion | null; adicionales?: VerificacionGestion[]; }
 export interface PagoGestion { banco: string; comprobante: string; fechaPago: string; fechaPresencial: string; monto: string; }
+export interface ReciboGestion {
+  id: string; numero: string; total: string; fecha: string; numeroComplementaria?: string | null;
+  datos?: { saldo: string; af06?: object };
+}
 export interface EmpresaGestion { id: number; razonSocial: string; nit: string; accesoPortal?: { numeroPatronal: string } | null; }
 export interface DatosGestion {
   nit?: string;
@@ -29,7 +33,7 @@ export interface DeclaracionGestion {
   cantidadPendientes?: number;
   seleccionable?: boolean;
   operacionAbiertaId?: string | null;
-  decision: { tipo: string; funcionario: string; fecha: string; motivo: string; recibo?: { id: string; numero: string; total: string; fecha: string; numeroComplementaria?: string | null; datos?: { saldo: string; af06?: object } } | null } | null;
+  decision: { tipo: string; funcionario: string; fecha: string; motivo: string; recibo?: ReciboGestion | null } | null;
 }
 export interface ConsultaGestion { registros: DeclaracionGestion[]; total: number; pagina: number; paginas: number;
   resumen: { pendientes: number; dentro: number; mora: number; aprobadas: number; rechazadas: number;
@@ -92,8 +96,9 @@ export interface OperacionPlanillas {
   comprobantes: ComprobanteOperacion[];
   evidencias: { declaracionId: string; archivo: ArchivoGestion }[];
   financiera: { registrados: number; aceptados: number; pendientes: number; monto: string; importePendiente: string; diferencia: string };
-  recibo: NonNullable<DeclaracionGestion['decision']>['recibo'];
+  recibo: ReciboGestion | null;
   bloqueo: string | null;
+  cierre: { pendientes: string[]; impedimentos: string[] } | null;
 }
 export interface CambioComprobante {
   accion: 'AGREGAR' | 'BORRADOR' | 'ACEPTAR' | 'RECHAZAR' | 'RETIRAR';

@@ -15,7 +15,8 @@
         [formularioDocumento]="filaDocumentoOperacion" [fichaDeclaracion]="fichaDeclaracion"
         [estadoDocumento]="estadoOperacionDocumento" [cambiosDocumento]="cambiosOperacionDocumento"
         (volver)="salirOperacion()" (cambiada)="cambioOperacion()"
-        (previsualizar)="verDocumentoOperacion($event)" (recibo)="abrirRecibo(false, $event)" (excel)="descargarReciboExcel($event)"></app-revision-operacion>
+        (previsualizar)="verDocumentoOperacion($event)" (recibo)="consultarRecibo($event.declaracionId, $event.documento)"
+        (excel)="exportarReciboExcel($event.declaracionId, $event.documento)"></app-revision-operacion>
       <ng-container *ngIf="!operacionId">
       <form class="buscar-codigo" (ngSubmit)="cargar()"><label>Código COT-01 exacto<input name="codigo" type="search" [(ngModel)]="codigo" placeholder="Ingrese el código completo de la declaración" [disabled]="guardando" maxlength="120"></label><button type="submit" class="primario" [disabled]="cargando || guardando || !codigo.trim()">Buscar declaración</button></form>
       <p class="ayuda">Consulta por código de declaración, incluidos los códigos CUT conservados en registros anteriores.</p>

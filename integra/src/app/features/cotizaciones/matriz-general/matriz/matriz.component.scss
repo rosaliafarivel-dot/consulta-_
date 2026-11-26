@@ -6,7 +6,7 @@ h2 { font-size: 22px; margin-bottom: 8px; } h3 { font-size: 19px; } h4 { font-si
 button, input, select { font: inherit; }
 button, summary, a { -webkit-tap-highlight-color: transparent; }
 button { min-height: 44px; border: 1px solid var(--ref-neutral-300); border-radius: 7px; background: var(--ref-neutral-100); color: var(--ref-blue-800); padding: 10px 15px; cursor: pointer; font-size: 13px; font-weight: 600; }
-button:hover { background: var(--ref-neutral-200); } button:disabled { opacity: .55; cursor: default; }
+button:hover { background: var(--ref-neutral-200); } button:disabled { color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
 button.secundario { background: var(--ref-white); color: var(--ref-blue-800); border-color: var(--ref-neutral-300); } button.secundario:hover { background: var(--ref-neutral-050); }
 button:focus-visible, a:focus-visible, summary:focus-visible, .tabla-scroll:focus-visible { outline: 3px solid var(--ref-blue-700); outline-offset: 3px; }
 .encabezado, .detalle-cabecera, .herramientas, .paginacion { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 20px; }

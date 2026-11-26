@@ -1,28 +1,158 @@
-.ufv-preview { margin: 20px 0; }
-.ufv-preview-top { display: flex; align-items: stretch; justify-content: space-between; gap: 24px; padding: 4px 0 22px; }
-.ufv-today { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 14px 20px; border-radius: 14px; background: var(--ref-white); border: 1px solid var(--ref-neutral-200); min-width: 270px; font-size: 13px; color: var(--ref-neutral-600); }
-.ufv-today strong, .ufv-today .ufv-today-value { font-size: 36px; line-height: 1.1; font-weight: 800; color: var(--ref-neutral-950); font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
-.ufv-today-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
-.ufv-date-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--ref-teal-050); color: var(--ref-teal-700); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ufv-today a { color: var(--ref-teal-700); font-size: 12px; font-weight: 600; text-decoration: none; }
-.ufv-today a:hover { text-decoration: underline; }
-.ufv-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: 1.2px; color: var(--ref-teal-700); text-transform: uppercase; }
-.ufv-eyebrow ion-icon { font-size: 15px; }
-.ufv-payment-date { display: flex; flex-direction: column; gap: 8px; color: var(--ref-neutral-700); font-size: 13px; font-weight: 600; }
-.ufv-payment-date input { border: 1px solid var(--ref-neutral-200); border-radius: 8px; padding: 10px 12px; background: var(--ref-white); color: var(--ref-neutral-800); }
-.ufv-payment-date span { font-size: 11px; font-weight: 400; color: var(--ref-neutral-600); }
-.ufv-message { padding: 14px; background: var(--ref-neutral-050); border-radius: 10px; margin: 14px 0; font-size: 13px; color: var(--ref-neutral-700); }
-.ufv-message ion-spinner { width: 18px; height: 18px; vertical-align: middle; margin-right: 6px; }
-.ufv-message p { margin: 6px 0; }
-.ufv-warning { background: var(--ref-amber-050); border: 1px solid var(--ref-amber-400); color: var(--ref-amber-700); }
-.ufv-warning button { margin-top: 8px; }
-.liquidacion-compacta { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--ref-neutral-200); border-radius: 12px; overflow: hidden; margin: 16px 0; }
-.liquidacion-compacta div { padding: 16px; }
-.liquidacion-compacta dt { font-size: 11px; color: var(--ref-neutral-600); margin-bottom: 6px; }
-.liquidacion-compacta dd { margin: 0; color: var(--ref-neutral-800); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.liquidacion-compacta .liquidacion-total { background: var(--ref-neutral-050); }
-.liquidacion-total dd { color: var(--ref-neutral-950); }
-.liquidacion-detalle > summary { cursor: pointer; padding: 16px 0; color: var(--ref-teal-800); font-weight: 600; }
+@use '../../../../theme/material-acceso' as acceso;
+
+@media screen {
+  .liquidacion-cabecera,
+  .liquidacion-estado {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+  }
+  .liquidacion-cabecera { justify-content: space-between; margin-bottom: 16px; }
+  .liquidacion-cabecera h2 {
+    margin: 0;
+    scroll-margin-block-start: calc(var(--portal-sticky-offset, 96px) + var(--liquidacion-alto-progreso, 0px) + 12px);
+    font-size: clamp(20px, 2.4vw, 26px);
+    color: var(--text-primary);
+  }
+  .liquidacion-vencimiento { color: var(--text-secondary); font-size: 13px; }
+  .liquidacion-estado-pildora {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-pill);
+    background: var(--surface-sunken);
+    color: var(--status-success);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .liquidacion-estado-pildora.en-mora { color: var(--status-warning); }
+  .liquidacion-estado-pildora ion-icon { font-size: 16px; }
+
+  .ufv-preview { display: grid; gap: 14px; margin-bottom: 14px; }
+  .ufv-preview-top {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr);
+    grid-template-areas: 'ufv fecha';
+    gap: 14px;
+  }
+  .ufv-payment-date, .ufv-today {
+    min-width: 0;
+    padding: clamp(13px, 2vw, 21px);
+    border: 1px solid;
+    @include acceso.flotante(var(--radius-lg), 88%, 10px);
+  }
+  .ufv-payment-date {
+    grid-area: fecha;
+    border-color: var(--gestion-borde-seleccion);
+    display: grid;
+    align-content: center;
+    gap: 10px;
+  }
+  .ufv-payment-intro { display: flex; align-items: flex-start; gap: 12px; }
+  .ufv-payment-intro ion-icon {
+    flex: 0 0 auto;
+    padding: 9px;
+    border: 1px solid var(--gestion-borde-seleccion);
+    border-radius: 12px;
+    color: var(--gestion-enlace);
+    background: var(--gestion-seleccion);
+    font-size: 20px;
+    box-sizing: content-box;
+  }
+  .ufv-payment-intro label { color: var(--text-primary); font-size: clamp(16px, 2vw, 19px); font-weight: 700; cursor: pointer; }
+  .ufv-payment-intro p { margin: 3px 0 0; color: var(--text-secondary); font-size: 13px; }
+  .ufv-payment-date input {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    border: 1px solid var(--gestion-borde-control);
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: color-mix(in srgb, var(--gestion-seleccion) 36%, var(--surface-raised));
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 19px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 1px 1px var(--glass-border);
+    transition: background-color .15s ease, border-color .15s ease;
+
+    &:hover, &:focus { background: var(--gestion-hover); border-color: var(--gestion-enfoque); }
+    &:active { background: var(--gestion-seleccion); }
+    &::-webkit-calendar-picker-indicator { cursor: pointer; padding: 7px; border-radius: 8px; }
+  }
+  .ufv-today { grid-area: ufv; display: grid; align-content: center; gap: 7px; }
+  .ufv-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--gestion-enlace); }
+  .ufv-eyebrow ion-icon { font-size: 17px; }
+  .ufv-today-value {
+    color: var(--text-primary);
+    font-size: clamp(20px, 3vw, 29px);
+    line-height: 1.15;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+  }
+  .ufv-today-value.sin-cotizacion { color: var(--text-secondary); font-size: 16px; }
+  .ufv-today-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--text-secondary); font-size: 12px; }
+  .ufv-today a { color: var(--gestion-enlace); text-underline-offset: 3px; }
+
+  .ufv-message {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  .ufv-message ion-spinner { width: 17px; height: 17px; vertical-align: middle; margin-right: 6px; }
+  .ufv-warning { display: flex; align-items: flex-start; gap: 10px; }
+  .ufv-warning ion-icon { flex-shrink: 0; color: var(--status-warning); font-size: 19px; }
+  .ufv-warning strong { color: var(--text-primary); }
+  .ufv-warning p { margin: 4px 0 0; }
+  .ufv-warning button { margin-inline-start: auto; white-space: nowrap; }
+  .liquidacion-resultado:empty { display: none; }
+
+  .liquidacion-compacta {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin: 0;
+    padding: 5px;
+    border: 1px solid;
+    @include acceso.flotante(var(--radius-lg), 90%, 10px);
+  }
+  .liquidacion-compacta > div { min-width: 0; padding: 9px clamp(9px, 1.4vw, 18px); }
+  .liquidacion-compacta dt { margin-bottom: 4px; color: var(--text-secondary); font-size: 12px; }
+  .liquidacion-compacta dd { margin: 0; color: var(--text-primary); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .liquidacion-compacta dd.fecha-ufv { margin-top: 2px; color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+  .liquidacion-compacta .liquidacion-total {
+    display: grid;
+    align-content: center;
+    grid-row: span 2;
+    border-radius: calc(var(--radius-lg) - 5px);
+    background: color-mix(in srgb, var(--gestion-seleccion) 76%, var(--surface-raised));
+    border: 1px solid var(--gestion-borde-seleccion);
+    box-shadow: inset 0 1px 1px var(--glass-border);
+  }
+  .liquidacion-compacta .liquidacion-total dd { color: var(--gestion-enfasis); font-size: clamp(24px, 3.3vw, 36px); line-height: 1.14; }
+  .liquidacion-detalle > summary { cursor: pointer; color: var(--gestion-enlace); font-weight: 600; }
+}
+
+@media screen and (max-width: 640px) {
+  .ufv-preview-top { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'fecha' 'ufv'; }
+  .liquidacion-compacta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .liquidacion-compacta .liquidacion-total { grid-column: 1 / -1; grid-row: auto; padding: 12px; }
+  .ufv-warning { flex-wrap: wrap; }
+  .ufv-warning > div { flex: 1 1 200px; }
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  .ufv-payment-date input { transition: none; }
+}
+
 .pdf-item-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .btn-preview-pdf, .btn-print-pdf { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .btn-preview-pdf:not(:disabled) { background: var(--gestion-seleccion); color: var(--gestion-enlace); border-color: var(--gestion-borde-seleccion); }
@@ -44,7 +174,7 @@
 .pdf-preview-header .pph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pdf-preview-body { flex: 1; background: var(--surface-canvas); display: flex; overflow: hidden; }
 .pdf-preview-iframe { width: 100%; height: 100%; border: none; background: white; color-scheme: light; }
-@media (max-width: 640px) { .ufv-preview-top { flex-direction: column; align-items: stretch; } .liquidacion-compacta { grid-template-columns: repeat(2, 1fr); } .liquidacion-compacta dd { font-size: 16px; } .pdf-preview-modal-window { width: 96vw; height: 94vh; max-width: 96vw; max-height: 94vh; } }
+@media (max-width: 640px) { .pdf-preview-modal-window { width: 96vw; height: 94vh; max-width: 96vw; max-height: 94vh; } }
 
 @media (max-width: 640px) {
   .pdf-preview-header { align-items: flex-start; flex-direction: column; padding: 10px 12px; gap: 8px; }

@@ -5,7 +5,7 @@ h2 { font-size: 22px; margin: 0; } h3 { font-size: 18px; margin: 0; line-height:
 .cabecera-kardex, .empresa-cabecera, .acciones, .barra-movimientos, .detalle-titulo, .paginacion, .paginacion > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .cabecera-kardex p { margin: 8px 0 0; color: var(--ref-neutral-600); font-size: 14px; } .sobre-titulo { font-size: 11px; letter-spacing: .06em; color: var(--ref-neutral-600); font-weight: 700; }
 button, input, select { font: inherit; font-size: 13px; border-radius: 6px; min-height: 44px; }
-button { cursor: pointer; padding: 10px 14px; border: 1px solid var(--ref-neutral-300); background: var(--ref-neutral-100); color: var(--azul); font-weight: 600; } button:hover { background: var(--ref-neutral-200); } button:disabled { cursor: default; opacity: .5; }
+button { cursor: pointer; padding: 10px 14px; border: 1px solid var(--ref-neutral-300); background: var(--ref-neutral-100); color: var(--azul); font-weight: 600; } button:hover { background: var(--ref-neutral-200); } button:disabled { color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
 .secundario { background: var(--ref-white); color: var(--azul); border-color: var(--ref-neutral-300); } .secundario:hover { background: var(--ref-neutral-050); }
 input, select { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--ref-neutral-300); background: var(--ref-white); color: var(--ref-neutral-800); }
 label { display: flex; flex-direction: column; gap: 7px; font-size: 12px; font-weight: 600; }

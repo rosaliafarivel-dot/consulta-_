@@ -1,6 +1,6 @@
 <div class="acciones">
-  <button type="button" (click)="volver.emit()" [disabled]="guardando">Volver a la búsqueda</button>
-  <button type="button" (click)="cargar()" [disabled]="guardando">Actualizar revisión</button>
+  <button type="button" (click)="volver.emit()" [disabled]="guardando || validandoArchivo">Volver a la búsqueda</button>
+  <button type="button" (click)="cargar()" [disabled]="guardando || validandoArchivo">Actualizar revisión</button>
 </div>
 <p class="error" role="alert" *ngIf="error">{{ error }}</p>
 <p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
@@ -40,11 +40,6 @@
         <button type="button" (click)="periodosDisponibles = null" [disabled]="guardando">Cerrar</button>
       </div>
     </section>
-    <div class="acciones" *ngIf="op.recibo as r">
-      <span class="estado" data-estado="ACEPTADO">{{ r.numero }}</span>
-      <button type="button" (click)="recibo.emit(op.periodos[0])">Ver recibo oficial</button>
-      <button type="button" (click)="excel.emit(op.periodos[0])">Descargar Excel</button>
-    </div>
     <p class="error" *ngIf="op.estado === 'RECHAZADA'">Revisión rechazada. Los periodos siguen pendientes de regularización.</p>
     <p class="aviso" *ngIf="op.estado === 'CANCELADA'">La revisión fue cancelada.</p>
   </article>
@@ -86,7 +81,7 @@
     <dl class="economia">
       <div><dt>Total a cancelar</dt><dd>{{ bs(op.total) }}</dd></div>
       <div><dt>Comprobantes registrados</dt><dd>{{ op.financiera.registrados }}</dd></div>
-      <div><dt>Comprobantes aceptados</dt><dd>{{ op.financiera.aceptados }} · {{ bs(op.financiera.monto) }}</dd></div>
+      <div><dt>Comprobantes aprobados documentalmente</dt><dd>{{ op.financiera.aceptados }} · {{ bs(op.financiera.monto) }}</dd></div>
       <div><dt>Importe pendiente de validación</dt><dd>{{ bs(op.financiera.importePendiente) }}</dd></div>
     </dl>
     <p class="aviso conciliacion" role="status" [class.error]="op.financiera.diferencia.startsWith('-')"
@@ -99,7 +94,7 @@
       <div class="contenido" *ngIf="editarPago(c) as e">
         <p class="error" *ngIf="c.estado === 'RECHAZADO'">Motivo {{ c.motivo }}</p>
         <fieldset class="banco-corroborado" *ngIf="!e.rechazando">
-          <legend>Comprobante corroborado presencialmente</legend>
+          <legend>Datos del comprobante presentado</legend>
           <div class="campos">
           <label>Banco<input [value]="c.banco || op.periodos[0]?.parametrosPago?.banco || 'Banco Unión S.A.'" readonly></label>
           <label>Número de comprobante
@@ -120,20 +115,24 @@
               [attr.aria-invalid]="!!errorImportePago(e)" [attr.aria-describedby]="'importe-pago-' + c.id">
             <small class="error-campo" [id]="'importe-pago-' + c.id">{{ errorImportePago(e) }}</small>
           </label>
-          <label *ngIf="evidencias.length || c.adjunto">Evidencia disponible
-            <select [(ngModel)]="e.evidencia" (ngModelChange)="e.sucio = true" [disabled]="!editable">
+          <label *ngIf="evidencias.length || c.adjunto">Evidencia digital
+            <select [(ngModel)]="e.evidencia" (ngModelChange)="e.sucio = true" [disabled]="!editable"
+              [attr.aria-invalid]="!!errorEvidenciaPago(c, e.evidencia)" [attr.aria-describedby]="'evidencia-pago-' + c.id">
               <option [ngValue]="null">Sin vínculo digital</option>
               <option *ngIf="c.adjunto as a" [ngValue]="a.id">{{ a.nombre }}</option>
               <option *ngFor="let refer of evidencias" [ngValue]="refer.a.id">{{ refer.d.periodo }} · {{ refer.a.nombre }}</option>
             </select>
+            <small class="error-campo" [id]="'evidencia-pago-' + c.id">{{ errorEvidenciaPago(c, e.evidencia) }}</small>
           </label>
           <label *ngIf="op.estado === 'ABIERTA'">Adjuntar evidencia del pago (PDF, PNG o JPEG)
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="adjuntar(c, $event)" [disabled]="!editable">
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg" (change)="adjuntar(c, $event)" [disabled]="!editable"
+              [attr.aria-invalid]="!!e.errorArchivo" [attr.aria-describedby]="e.errorArchivo ? 'archivo-pago-' + c.id : null">
+            <small class="error-campo" role="alert" *ngIf="e.errorArchivo" [id]="'archivo-pago-' + c.id">{{ e.errorArchivo }}</small>
           </label>
           </div>
-          <small>La fecha de presentación presencial se registra al guardar. Los comprobantes aceptados deben cubrir exactamente {{ bs(op.total) }}.</small>
+          <small>La revisión coteja el comprobante presentado. El archivo adjunto solo sirve de respaldo documental.</small>
         </fieldset>
-        <button type="button" *ngIf="e.evidencia" (click)="verEvidencia(c, e)">Previsualizar evidencia</button>
+        <button type="button" *ngIf="e.evidencia" (click)="verEvidencia(c, e)">Previsualizar archivo adjunto</button>
         <label *ngIf="e.rechazando">Motivo del rechazo *
           <textarea [(ngModel)]="e.motivo" (ngModelChange)="e.sucio = true" [disabled]="!editable" required maxlength="2000"></textarea>
         </label>
@@ -143,13 +142,13 @@
             <button type="button" class="rechazar" (click)="pago('RECHAZAR', c, seccionPago)" [disabled]="!editable || !e.motivo.trim()">Confirmar rechazo del comprobante</button>
           </ng-container>
           <ng-template #accionesPago>
-            <button type="button" class="aceptar" (click)="pago('ACEPTAR', c, seccionPago)" [disabled]="!editable || e.consultando || !!e.error">
+            <button type="button" class="aceptar" (click)="pago('ACEPTAR', c, seccionPago)" [disabled]="!editable || e.consultando || !!e.error || !!errorEvidenciaPago(c, e.evidencia)">
               <ion-icon [icon]="iconos.ACEPTADO" aria-hidden="true"></ion-icon>Aceptar comprobante
             </button>
             <button type="button" class="rechazar" (click)="abrirRechazoPago(c, seccionPago)" [disabled]="!editable">
               <ion-icon [icon]="iconos.RECHAZADO" aria-hidden="true"></ion-icon>Rechazar comprobante
             </button>
-            <button type="button" (click)="pago('BORRADOR', c)" [disabled]="!editable || e.consultando || !!e.error || !e.sucio">Guardar pendiente</button>
+            <button type="button" (click)="pago('BORRADOR', c)" [disabled]="!editable || e.consultando || !!e.error || !e.sucio || !!errorEvidenciaPago(c, e.evidencia)">Guardar pendiente</button>
             <button type="button" (click)="pago('RETIRAR', c)" [disabled]="!editable">Retirar comprobante</button>
           </ng-template>
         </div>
@@ -158,28 +157,45 @@
     <button type="button" *ngIf="op.estado === 'ABIERTA'" (click)="pago('AGREGAR')" [disabled]="!editable">＋ Agregar comprobante bancario</button>
   </article>
 
-  <article class="panel" *ngIf="op.estado === 'ABIERTA'">
-    <h3>Decisión institucional</h3>
-    <ng-container *ngFor="let d of op.periodos">
-      <p class="error" *ngFor="let advertencia of d.datos.inconsistencias">{{ periodo(d.periodo) }} · {{ advertencia }}</p>
-    </ng-container>
-    <p class="aviso" *ngIf="!sinPendientes">Revise cada documento y comprobante y guarde las justificaciones pendientes antes de cerrar.</p>
-    <p class="aviso" *ngIf="hayBorradores">Hay cambios sin guardar.</p>
-    <div class="acciones" *ngIf="!confirmacion">
-      <button type="button" class="aceptar" (click)="preparar('APROBADA')" [disabled]="!editable || !puedeAprobar || hayBorradores">Aprobar y emitir recibo</button>
-      <button type="button" class="rechazar" (click)="preparar('RECHAZADA')" [disabled]="!editable || !sinPendientes || hayBorradores">Rechazar revisión</button>
-    </div>
-    <div *ngIf="confirmacion">
-      <label>{{ confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la revisión *' : 'Observación de aprobación (opcional)' }}
-        <textarea [(ngModel)]="motivo" [disabled]="guardando" maxlength="3000" rows="3" [required]="confirmacion === 'RECHAZADA'"></textarea>
-      </label>
-      <label class="casilla"><input type="checkbox" [(ngModel)]="confirma" [disabled]="guardando"> Confirmo los periodos, el importe y la decisión definitiva.</label>
-      <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+  <article class="panel decision-recibo" *ngIf="op.estado === 'ABIERTA' || op.estado === 'APROBADA'" aria-labelledby="titulo-decision-operacion">
+    <h3 id="titulo-decision-operacion">Decisión institucional y recibo</h3>
+    <div *ngIf="op.recibo as r; else emision" class="recibo-emitido">
+      <p role="status"><ion-icon [icon]="iconos.ACEPTADO" aria-hidden="true"></ion-icon> Recibo oficial emitido <strong>{{ r.numero }}</strong> · {{ bs(r.total) }}</p>
       <div class="acciones">
-        <button type="button" (click)="confirmacion = null" [disabled]="guardando">Cancelar</button>
-        <button type="button" (click)="decidir()" [disabled]="!editable || !confirma || (confirmacion === 'RECHAZADA' && !motivo.trim())">Confirmar decisión</button>
+        <button type="button" id="recibo-oficial-operacion" class="aceptar" (click)="abrirRecibo(r)">Ver recibo oficial</button>
+        <button type="button" *ngIf="r.datos?.af06" (click)="abrirRecibo(r, true)">Descargar Excel AF-06</button>
       </div>
     </div>
+    <ng-template #emision>
+      <p class="aviso" *ngIf="op.estado === 'APROBADA'">Esta revisión aprobada no tiene un recibo disponible.</p>
+      <ng-container *ngIf="op.cierre as cierre">
+        <div id="estado-emision-operacion" aria-live="polite">
+          <ul class="pendientes-recibo" *ngIf="cierre.pendientes.length || cierre.impedimentos.length">
+            <li *ngFor="let pendiente of cierre.pendientes">{{ pendiente }}</li>
+            <li *ngFor="let impedimento of cierre.impedimentos">{{ impedimento }}</li>
+          </ul>
+          <p class="aviso" *ngIf="op.bloqueo">{{ op.bloqueo }}</p>
+          <p class="aviso" *ngIf="hayBorradores">Guarde los cambios de la revisión antes de continuar.</p>
+        </div>
+        <div class="acciones" *ngIf="!confirmacion">
+          <button type="button" class="aceptar" (click)="preparar('APROBADA')" [disabled]="!editable || !puedeAprobar || hayBorradores"
+            aria-describedby="estado-emision-operacion">Aprobar y emitir recibo</button>
+          <button type="button" class="rechazar" (click)="preparar('RECHAZADA')" [disabled]="!editable || !sinPendientes || hayBorradores">Rechazar revisión</button>
+        </div>
+        <div *ngIf="confirmacion">
+          <label>{{ confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la revisión *' : 'Observación de aprobación (opcional)' }}
+            <textarea [(ngModel)]="motivo" [disabled]="guardando" maxlength="3000" rows="3" [required]="confirmacion === 'RECHAZADA'"></textarea>
+          </label>
+          <label class="casilla"><input type="checkbox" [(ngModel)]="confirma" [disabled]="guardando"> Confirmo los periodos, el importe y la decisión definitiva.</label>
+          <p class="error" role="alert" *ngIf="error">{{ error }}</p>
+          <div class="acciones">
+            <button type="button" (click)="confirmacion = null" [disabled]="guardando">Cancelar</button>
+            <button type="button" (click)="decidir()" [disabled]="!editable || !confirma || hayBorradores ||
+              (confirmacion === 'APROBADA' ? !puedeAprobar : !sinPendientes || !motivo.trim())">Confirmar decisión</button>
+          </div>
+        </div>
+      </ng-container>
+    </ng-template>
   </article>
 
   <details class="panel historial">
