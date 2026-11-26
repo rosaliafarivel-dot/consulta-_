@@ -261,9 +261,22 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   it('muestra el logo oficial de la CSC y R.A. en la pantalla de login', () => {
     const brand = element.querySelector('.login-brand');
     const logo = element.querySelector<HTMLImageElement>('.login-brand img.login-brand-logo');
+    const emblemaLogin = element.querySelector('.login-card .logo-box svg.brand-emblem-svg');
     expect(logo).not.toBeNull();
     expect(logo?.getAttribute('src')).toContain('assets/icon/logo-cscra.png');
     expect(brand?.textContent).not.toContain('INTEGRA');
+    expect(emblemaLogin).not.toBeNull();
+  });
+
+  it('muestra el logotipo propio del Portal del Empleador en el encabezado del tablero', () => {
+    dashboard();
+    const headerBrand = element.querySelector('.portal-header .header-brand');
+    const emblemaHeader = headerBrand?.querySelector('.brand-symbol svg.brand-emblem-svg');
+    expect(emblemaHeader).not.toBeNull();
+    expect(headerBrand?.textContent).toContain('PORTAL DEL EMPLEADOR');
+    expect(headerBrand?.textContent).toContain('CAJA DE SALUD DE CAMINOS Y R.A.');
+    expect(headerBrand?.textContent).not.toContain('INTEGRA');
+    expect(element.querySelector('.portal-header .header-section')).toBeNull();
   });
 
   it('permite alternar entre modo claro y modo oscuro desde el botón de tema', () => {

@@ -1,12 +1,12 @@
 {
   "version": 1,
   "tipo": "BASE_COMPARTIDA_DE_DESARROLLO",
-  "exportadaEn": "2026-11-20T20:10:06.058Z",
+  "exportadaEn": "2026-11-26T12:40:55.152Z",
   "archivo": "backend/prisma/backup_integra.sql",
-  "sha256": "073ea0abd53daa4bd349a82db2c5dfe589257bb4d1289cf73f920c36bcd47dfb",
-  "bytes": 3158660,
+  "sha256": "b1d1567b55ef505ccffd9b37b319b4b6a9e08302b2ef11d7af291787145cf0e1",
+  "bytes": 10163629,
   "tablas": {
-    "_prisma_migrations": 43,
+    "_prisma_migrations": 48,
     "afiliaciones": 31,
     "almacenes": 6,
     "ambulancia_programacion": 5,
@@ -30,9 +30,9 @@
     "consultas_odontologicas": 0,
     "consultorios": 6,
     "convenios_pago": 0,
-    "cotizaciones_ufv": 344,
+    "cotizaciones_ufv": 3631,
     "cuotas_convenio": 0,
-    "detalles_aporte": 94,
+    "detalles_aporte": 9,
     "detalles_planilla_cotizacion": 7,
     "diagnosticos": 8,
     "documentos_respaldo": 3,
@@ -49,18 +49,23 @@
     "estudios_lab": 15,
     "eventos_auditoria": 7,
     "eventos_dicom": 0,
-    "eventos_trazabilidad": 376,
+    "eventos_trazabilidad": 674,
     "evoluciones_medicas": 4,
     "fichas_ginecologicas": 0,
     "fichas_obstetricas": 0,
     "fichas_oftalmologicas": 0,
     "fichas_pediatricas": 0,
-    "gestion_decisiones": 6,
-    "gestion_declaraciones": 11,
+    "gestion_decisiones": 3,
+    "gestion_declaraciones": 4,
     "gestion_documentos": 0,
-    "gestion_eventos": 129,
-    "gestion_recibos": 5,
-    "gestion_verificaciones": 42,
+    "gestion_eventos": 60,
+    "gestion_operacion_comprobantes": 2,
+    "gestion_operacion_evidencias": 0,
+    "gestion_operacion_periodos": 2,
+    "gestion_operaciones": 1,
+    "gestion_recibos": 2,
+    "gestion_reservas_comprobantes": 8,
+    "gestion_verificaciones": 20,
     "hl7_mensajes": 0,
     "indicadores_asuss": 8,
     "informes_coactivos": 0,
@@ -72,7 +77,7 @@
     "inventarios": 5,
     "kardex_pacientes": 2,
     "liquidaciones_mora": 0,
-    "matriz_control_aportes": 14,
+    "matriz_control_aportes": 4,
     "medicamentos": 8,
     "medicos": 6,
     "menus": 87,
@@ -84,13 +89,14 @@
     "notas_cargo": 0,
     "notas_consulta": 0,
     "notificaciones_epidemiologicas": 0,
+    "notificaciones_mora": 0,
     "pacientes_internados": 3,
     "pacientes_observacion": 3,
     "personal_ambulancia": 4,
     "personas": 34,
     "planificaciones_medicas": 50,
     "planillas_cotizacion": 4,
-    "planillas_salarios": 16,
+    "planillas_salarios": 4,
     "portal_accesos": 6,
     "portal_sincronizacion": 6,
     "postoperatorio": 2,
@@ -108,7 +114,7 @@
     "reservas": 20,
     "resultados_lab": 4,
     "roles": 7,
-    "sanciones_planilla": 3,
+    "sanciones_planilla": 0,
     "servicios_ambulancia": 0,
     "solicitudes_alta": 1,
     "solicitudes_imagen": 4,
@@ -120,106 +126,43 @@
     "vacunas": 0,
     "validaciones_identidad": 6
   },
-  "recibosPreparadosParaDemo": 5,
+  "recibosPreparadosParaDemo": 2,
   "nota": "Importes, usuarios, hashes de acceso y expedientes conservados. Sellos y PDF de recibos preparados únicamente en una copia con la clave pública demo; origen intacto.",
   "expedientes": [
     {
-      "codigo": "COT-01-LEG-1",
-      "periodo": "2026-10",
-      "estado": "RECHAZADA",
-      "total": "1250.00",
-      "empresa": {
-        "razonSocial": "Empresa Minera Nacional S.A."
-      }
-    },
-    {
-      "codigo": "COT-01-LEG-10",
-      "periodo": "2026-10",
-      "estado": "PENDIENTE",
-      "total": "2094.22",
-      "empresa": {
-        "razonSocial": "Agropecuaria Oriental S.A."
-      }
-    },
-    {
-      "codigo": "COT-01-LEG-11",
-      "periodo": "2026-10",
+      "codigo": "NTC-LP-17-000001",
+      "periodo": "2017-08",
       "estado": "APROBADA",
-      "total": "2094.22",
-      "empresa": {
-        "razonSocial": "ABC Software SRL"
-      }
-    },
-    {
-      "codigo": "COT-01-LEG-27",
-      "periodo": "2026-09",
-      "estado": "PENDIENTE",
-      "total": "2094.22",
-      "empresa": {
-        "razonSocial": "ABC Software SRL"
-      }
-    },
-    {
-      "codigo": "COT-01-LEG-5",
-      "periodo": "2026-10",
-      "estado": "PENDIENTE",
-      "total": "9900.00",
+      "total": "7572.15",
       "empresa": {
         "razonSocial": "Industrias Textiles Bolivia S.R.L."
       }
     },
     {
       "codigo": "NTC-LP-26-000001",
-      "periodo": "2026-07",
-      "estado": "PENDIENTE",
-      "total": "885.69",
+      "periodo": "2026-08",
+      "estado": "APROBADA",
+      "total": "1659.67",
       "empresa": {
-        "razonSocial": "Empresa Minera Nacional S.A."
+        "razonSocial": "S Y C"
       }
     },
     {
       "codigo": "NTC-LP-26-000002",
-      "periodo": "2026-10",
+      "periodo": "2026-09",
       "estado": "APROBADA",
-      "total": "4560.00",
+      "total": "1645.10",
       "empresa": {
-        "razonSocial": "Servicios Integrales del Altiplano QA S.R.L."
+        "razonSocial": "S Y C"
       }
     },
     {
       "codigo": "NTC-LP-26-000003",
-      "periodo": "2026-11",
-      "estado": "APROBADA",
-      "total": "4560.00",
-      "empresa": {
-        "razonSocial": "Servicios Integrales del Altiplano QA S.R.L."
-      }
-    },
-    {
-      "codigo": "NTC-LP-26-000004",
-      "periodo": "2026-11",
-      "estado": "APROBADA",
-      "total": "2130.00",
-      "empresa": {
-        "razonSocial": "Industrias Textiles Bolivia S.R.L."
-      }
-    },
-    {
-      "codigo": "NTC-LP-26-000005",
-      "periodo": "2026-11",
+      "periodo": "2026-10",
       "estado": "PENDIENTE",
-      "total": "2240.00",
+      "total": "1700.00",
       "empresa": {
-        "razonSocial": "Agropecuaria Oriental S.A."
-      }
-    },
-    {
-      "codigo": "NTC-LP-26-000006",
-      "periodo": "2026-11",
-      "estado": "APROBADA",
-      "total": "2840.00",
-      "empresa": {
-        "razonSocial": "ABC Software SRL"
+        "razonSocial": "S Y C"
       }
     }
   ]

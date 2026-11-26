@@ -234,14 +234,18 @@
     gap: 6px;
   }
   .header-brand strong {
-    font-size: 15px;
-    letter-spacing: 2px;
+    font-size: 13px;
+    letter-spacing: .8px;
   }
   .header-brand div > span {
     display: none;
   }
   .brand-symbol {
     font-size: 25px;
+  }
+  .brand-symbol .brand-emblem-svg {
+    width: 21px;
+    height: 21px;
   }
   .account-info {
     display: none;

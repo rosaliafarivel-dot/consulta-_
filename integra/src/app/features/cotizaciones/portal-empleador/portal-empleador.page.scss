@@ -136,10 +136,17 @@
     display: flex;
     font-size: 30px;
   }
+  .brand-emblem-svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+    flex-shrink: 0;
+  }
   .header-brand strong {
     display: block;
-    letter-spacing: 3px;
-    font-size: 18px;
+    letter-spacing: 1.4px;
+    font-size: 15px;
+    line-height: 1.15;
     color: var(--csc-primary);
   }
   .header-brand div > span {
@@ -733,6 +740,10 @@
     color: var(--csc-primary);
     font-size: 23px;
     margin-bottom: 16px;
+  }
+  .logo-box .brand-emblem-svg {
+    width: 28px;
+    height: 28px;
   }
   .logo-box.warning {
     background: var(--ref-amber-050);
