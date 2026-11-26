@@ -20,6 +20,8 @@ function capturar(d) {
   const recargos = importe(fuente.recargos);
   const desgloseMora = [actualizacion, intereses, multaIntereses, multaPlanillas];
   const moraConciliada = recargos !== null && desgloseMora.every(v => v !== null) && desgloseMora.reduce((s, v) => s.plus(v), new Prisma.Decimal(0)).equals(recargos);
+  const tipoEmpresa = String(d.empresa?.tipoEmpleador || d.empresa?.sector || fuente.tipoEmpleador || fuente.sector || portal.empresa?.tipoEmpleador || 'PRIVADO').trim().toUpperCase();
+  const conceptoAportes = tipoEmpresa === 'PRIVADO' ? 'Enfermedad, maternidad, riesgo profesional' : null;
   return {
     regional: portal.liquidacion?.cot01?.regionalMora || portal.formulario?.regionalMora || portal.empresa?.regional || null,
     salario, aporte, general, nivelacion, complementarios: importe(fuente.complementarios),
@@ -27,6 +29,7 @@ function capturar(d) {
     actualizacion: moraConciliada ? actualizacion : null, intereses: moraConciliada ? intereses : null,
     multaIntereses: moraConciliada ? multaIntereses : null, multaPlanillas: moraConciliada ? multaPlanillas : null,
     recargos, desgloseMora: moraConciliada,
+    conceptoAportes,
   };
 }
 
@@ -37,7 +40,8 @@ function consolidar(periodos) {
   const sumas = Object.fromEntries(campos.map(c => [c, periodos.every(p => p.af06[c] != null)
     ? periodos.reduce((s, p) => s.plus(p.af06[c]), new Prisma.Decimal(0)).toFixed(2) : null]));
   return { ...sumas, regional: periodos.every(p => p.af06.regional === primero.af06.regional) ? primero.af06.regional : null,
-    salario: null, trabajadores: null, diasMora: null, desgloseMora: periodos.every(p => p.af06.desgloseMora) };
+    salario: null, trabajadores: null, diasMora: null, desgloseMora: periodos.every(p => p.af06.desgloseMora),
+    conceptoAportes: periodos.every(p => p.af06.conceptoAportes === primero.af06.conceptoAportes) ? primero.af06.conceptoAportes : null };
 }
 
 function enteroLetras(n) {

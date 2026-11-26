@@ -12,6 +12,7 @@ const operaciones = require('./operaciones');
 
 const documentosSelect = { id: true, tipo: true, origen: true, nombre: true, mime: true, sha256: true, creadoEn: true };
 const include = { documentos: { select: documentosSelect }, verificaciones: { orderBy: [{ secuencia: 'desc' }, { fecha: 'desc' }, { id: 'desc' }] },
+  empresa: { select: { id: true, razonSocial: true, nit: true, tipoEmpleador: true, sector: true } },
   decision: { include: { recibo: { select: operaciones.selectRecibo }, operacion: { select: { recibo: { select: operaciones.selectRecibo } } } } } };
 const json = valor => JSON.parse(JSON.stringify(valor));
 const BANCO_HABILITADO = 'Banco Unión S.A.';

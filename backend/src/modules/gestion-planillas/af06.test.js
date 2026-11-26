@@ -15,7 +15,16 @@ const declaracion = () => ({ id: 'd1', empresaId: 1, codigo: 'CUT-2026-001', per
 
 describe('Recibo AF-06 desde la plantilla institucional', () => {
   test('captura salario real, nivelación y recargos sin recalcular la obligación', () => {
-    expect(capturar(declaracion())).toMatchObject({ salario: '5800.00', aporte: '660.00', general: '580.00', nivelacion: '80.00', trabajadores: 2, diasMora: 3, regional: 'LA PAZ', actualizacion: '10.00', intereses: '10.00', multaIntereses: '1.00', multaPlanillas: '9.00' });
+    expect(capturar(declaracion())).toMatchObject({ salario: '5800.00', aporte: '660.00', general: '580.00', nivelacion: '80.00', trabajadores: 2, diasMora: 3, regional: 'LA PAZ', actualizacion: '10.00', intereses: '10.00', multaIntereses: '1.00', multaPlanillas: '9.00', conceptoAportes: 'Enfermedad, maternidad, riesgo profesional' });
+  });
+  test('empresas privadas completan concepto de aportes y entidades publicas lo dejan en blanco', () => {
+    const privada = declaracion();
+    privada.empresa = { tipoEmpleador: 'PRIVADO' };
+    expect(capturar(privada).conceptoAportes).toBe('Enfermedad, maternidad, riesgo profesional');
+
+    const publica = declaracion();
+    publica.empresa = { tipoEmpleador: 'PUBLICO' };
+    expect(capturar(publica).conceptoAportes).toBeNull();
   });
   test('los datos ausentes o un desglose inconciliable no se inventan', () => {
     const d = declaracion(); delete d.datos.portal; d.datos.detalles = [];

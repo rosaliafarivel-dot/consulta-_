@@ -56,6 +56,7 @@ async function preparar(datos, sello) {
   escribir('B18', 'Actualización UFV:');
   numerico('L13:S13', a.salario);
   numerico('AA14:AB14', a.aporte);
+  if (a.conceptoAportes) unir('H14:Z14', a.conceptoAportes, 9);
   unir('L15:S15', conjunta ? `${periodos.length} · Ver anexo` : datos.periodo);
   unir('H16:S16', datos.patronal || 'No registrado');
   unir('H17:K17', a.diasMora ?? 'N/D');
