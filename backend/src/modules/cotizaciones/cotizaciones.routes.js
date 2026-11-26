@@ -70,6 +70,27 @@ general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-h
   res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
 }));
 
+// * GET /api/cotizaciones/reportes/detalle-mora (?q, ?tipo, ?accion)
+general.get('/reportes/detalle-mora', authJwt, require('../../middleware/async-handler')(async (req, res) => {
+  res.json({ success: true, data: await require('./detalle-mora.service').consultar(req.query) });
+}));
+
+// Notificaciones automáticas de mora (Detalle de Mora)
+const notifMora = () => require('./notificaciones-mora/notificaciones-mora.service');
+const asyncH = require('../../middleware/async-handler');
+general.post('/reportes/detalle-mora/notificar-automatico', authJwt, asyncH(async (req, res) => {
+  res.json({ success: true, data: await notifMora().ejecutarNotificacionesAutomaticas({ usuarioId: req.usuario?.id ?? null, soloSimulacion: req.body?.soloSimulacion === true }) });
+}));
+general.get('/reportes/detalle-mora/:empresaId/vista-previa', authJwt, asyncH(async (req, res) => {
+  res.json({ success: true, data: await notifMora().vistaPreviaEmpresa(req.params.empresaId) });
+}));
+general.post('/reportes/detalle-mora/:empresaId/notificar', authJwt, asyncH(async (req, res) => {
+  const { canales, forzarReenvio } = req.body || {};
+  res.json({ success: true, data: await notifMora().notificarEmpresaManual(req.params.empresaId, { canales: Array.isArray(canales) ? canales : [], forzarReenvio: forzarReenvio === true, usuarioId: req.usuario?.id ?? null }) });
+}));
+general.get('/reportes/detalle-mora/:empresaId/notificaciones', authJwt, asyncH(async (req, res) => {
+  res.json({ success: true, data: await notifMora().listarHistorialNotificaciones(req.params.empresaId) });
+}));
 // * POST /api/cotizaciones/calcular-aporte
 general.post('/calcular-aporte', authJwt, controller.calcularAporte);
 

@@ -7,6 +7,7 @@ import { of } from 'rxjs';
 import { ModuloService } from '../../../core/services/modulo.service';
 import { EstadoIngresosService } from './estado-ingresos/estado-ingresos.service';
 import { MatrizService } from './matriz/matriz.service';
+import { DetalleMoraService } from './detalle-mora/detalle-mora.service';
 
 @Component({ standalone: false, template: '<router-outlet></router-outlet>' })
 class ContenedorPruebaComponent {}
@@ -26,7 +27,7 @@ describe('Matriz General: navegación del módulo real', () => {
           loadChildren: () => import('../cotizaciones.module').then(m => m.CotizacionesModule)
         }])
       ],
-      providers: [{ provide: MatrizService, useValue: { listar: () => of({ registros: [], total: 0, pagina: 1, paginas: 1, tamano: 20, resumen: { cobrado: '0.00', liquidado: '0.00', saldo: '0.00', mesesSinImporte: 0, diferencias: 0 }, sectores: [], estados: {}, filtros: { gestion: 2026, vista: 'anual' }, consultadoEn: '2026-11-20T12:00:00Z' }) } }, { provide: EstadoIngresosService, useValue: { listar: () => of({ registros: [], columnas: [], pagina: 1, paginas: 1, tamano: 20, total: 0, resumen: { cobrado: '0.00', liquidado: '0.00', saldo: '0.00' }, rubros: [], filtros: {}, consultadoEn: '2026-11-19T12:00:00Z' }) } }, { provide: ModuloService, useValue: {
+      providers: [{ provide: DetalleMoraService, useValue: { listar: () => of({ fechaCorte: '2026-11-25', resumen: { totalEmpresasEnMora: 0, empresasConNotaAviso: 0, empresasConNotaCargo: 0, empresasEnProcesoCoactivo: 0, empresasEnPlanPagos: 0 }, tipos: [], empresas: [] }) } }, { provide: MatrizService, useValue: { listar: () => of({ registros: [], total: 0, pagina: 1, paginas: 1, tamano: 20, resumen: { cobrado: '0.00', liquidado: '0.00', saldo: '0.00', mesesSinImporte: 0, diferencias: 0 }, sectores: [], estados: {}, filtros: { gestion: 2026, vista: 'anual' }, consultadoEn: '2026-11-20T12:00:00Z' }) } }, { provide: EstadoIngresosService, useValue: { listar: () => of({ registros: [], columnas: [], pagina: 1, paginas: 1, tamano: 20, total: 0, resumen: { cobrado: '0.00', liquidado: '0.00', saldo: '0.00' }, rubros: [], filtros: {}, consultadoEn: '2026-11-19T12:00:00Z' }) } }, { provide: ModuloService, useValue: {
         obtenerModulos: () => of([]),
         obtenerMenusDeModulo: () => of([])
       } }]
@@ -70,10 +71,8 @@ describe('Matriz General: navegación del módulo real', () => {
       await navegar(`/cotizaciones/reportes-generales/${ruta}`);
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('.panel h2')?.textContent).toBe(ruta === 'matriz' ? 'Matriz de aportes' : titulo);
-      if (['estado-ingresos', 'kardex', 'matriz'].includes(ruta)) expect(element.querySelector('.panel form')).not.toBeNull();
-      else expect(element.querySelector('.panel p')?.textContent).toBe('Esta sección está preparada para su implementación.');
+      expect(element.querySelector('.panel form')).not.toBeNull();
       expect(element.querySelector('a[aria-current="page"]')?.textContent).toBe(titulo);
-      if (!['estado-ingresos', 'kardex', 'matriz'].includes(ruta)) expect(element.querySelectorAll('.panel table, .panel form, .panel input').length).toBe(0);
     }
     const enlace = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('nav a');
     fixture.ngZone!.run(() => enlace!.click());

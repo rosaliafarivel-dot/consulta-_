@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const app = require('./app');
 const env = require('./config/env');
 const UfvService = require('./services/ufv.service');
+const notificacionesMora = require('./modules/cotizaciones/notificaciones-mora/notificaciones-mora.scheduler');
 
 // ============================================================================
 // 1. CONFIGURACIÓN DEL CRON MENSUAL DE UFVs (BCB)
@@ -24,6 +25,9 @@ app.listen(env.port, () => {
   // ==========================================================================
   // Si el servidor estuvo apagado el día 10 o faltan registros para el mes
   // corriente, verifica y dispara la sincronización automáticamente en segundo plano.
+  // Barrido automatico de notificaciones de mora (solo si NOTIFICACIONES_MORA_AUTO=true).
+  notificacionesMora.iniciar();
+
   UfvService.verificarYCompletarMesActual().catch((err) => {
     console.error('[CONTINGENCIA UFV] Error en verificación de inicio:', err.message);
   });

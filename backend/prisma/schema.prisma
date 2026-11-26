@@ -274,16 +274,21 @@ model Empresa {
 
   /// Resolución de la ASUSS que autoriza a la empresa. Opcional: no todas la
   /// tienen al momento de registrarse.
-  nroResolucionAsuss     String?   @map("mpr_nro_resolucion_asuss")
+  nroResolucionAsuss    String?   @map("mpr_nro_resolucion_asuss")
   /// Fecha de emisión de la licencia de funcionamiento. Obligatoria para
   /// registrar una empresa nueva; es nullable porque el padrón anterior a la
   /// regla no la tiene y no se puede inventar.
-  fechaEmisionLicencia   DateTime? @map("mpr_fecha_emision_licencia") @db.Date
+  fechaEmisionLicencia  DateTime? @map("mpr_fecha_emision_licencia") @db.Date
   /// Representante legal. Sólo aplica a personas jurídicas: un empleador
   /// INDEPENDIENTE se representa a sí mismo, así que ahí va NULL.
   /// Ver `utils/empresa.js` → requiereRepresentanteLegal().
-  representanteLegal     String?   @map("mpr_representante_legal")
+  representanteLegal    String?   @map("mpr_representante_legal")
+  /// Contacto oficial para notificaciones de mora (opcional). Sólo estos campos
+  /// se usan para notificar: nunca se deduce el destino desde `telefono`.
+  correoNotificaciones  String?   @map("mpr_correo_notificaciones")
+  celularNotificaciones String?   @map("mpr_celular_notificaciones")
 
+  notificacionesMora   NotificacionMora[]
   afiliaciones         Afiliacion[]
   planillas            PlanillaCotizacion[]
   bajas                Baja[]
@@ -296,7 +301,7 @@ model Empresa {
   conveniosPago        ConvenioPago[]
   bloqueosMore         BloqueoMora[]
   declaracionesGestion DeclaracionGestion[]
-  operacionesGestion OperacionGestion[]
+  operacionesGestion   OperacionGestion[]
 
   accesoPortal AccesoPortal?
 
@@ -427,33 +432,33 @@ model Persona {
 /// Inscripción del titular ante un ente gestor. Historial: nunca se actualiza
 /// en sitio — un cambio de empleador cierra la fila vigente y abre otra.
 model Afiliacion {
-  id             Int       @id @default(autoincrement()) @map("afl_id")
-  personaId      Int       @map("afl_persona_id")
-  enteGestor     String    @map("afl_ente_gestor")
-  empleadorId    Int?      @map("afl_empleador_id")
-  condicion      String    @map("afl_condicion")
+  id               Int       @id @default(autoincrement()) @map("afl_id")
+  personaId        Int       @map("afl_persona_id")
+  enteGestor       String    @map("afl_ente_gestor")
+  empleadorId      Int?      @map("afl_empleador_id")
+  condicion        String    @map("afl_condicion")
   /// Qué es ese "otro": sólo aplica cuando la condición es OTROS, y en
   /// cualquier otra queda NULL. Ver `afiliaciones.service.js` →
   /// detalleSegunCondicion().
-  condicionDetalle String? @map("afl_condicion_detalle")
-  numeroPatronal String?   @map("afl_numero_patronal")
+  condicionDetalle String?   @map("afl_condicion_detalle")
+  numeroPatronal   String?   @map("afl_numero_patronal")
   /// Total ganado: el salario bruto declarado para esta afiliación. Opcional,
   /// porque el padrón anterior no lo tiene y no todo afiliado percibe sueldo.
   /// Decimal y no Float: es dinero y se suma. Se corrige sin abrir un período
   /// nuevo, porque el sueldo cambia sin que cambie la afiliación.
-  totalGanado    Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
-  cargo          String?   @map("afl_cargo")
-  regional       String?   @map("afl_regional")
-  fechaInicio    DateTime  @map("afl_fecha_inicio") @db.Date
-  fechaFin       DateTime? @map("afl_fecha_fin") @db.Date
-  estado         String    @default("PENDIENTE") @map("afl_estado")
+  totalGanado      Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
+  cargo            String?   @map("afl_cargo")
+  regional         String?   @map("afl_regional")
+  fechaInicio      DateTime  @map("afl_fecha_inicio") @db.Date
+  fechaFin         DateTime? @map("afl_fecha_fin") @db.Date
+  estado           String    @default("PENDIENTE") @map("afl_estado")
   /// Hasta cuándo el dado de baja conserva derecho a prestaciones en especie.
   /// Se fija al registrar la baja y vive acá, no en Baja, porque es lo que el
   /// cálculo de derechos necesita mirar — también el de sus beneficiarios, que
   /// leen la afiliación del titular. NULL = sin cesantía.
-  cesantiaHasta  DateTime? @map("afl_cesantia_hasta") @db.Date
-  motivo         String?   @map("afl_motivo")
-  creadoEn       DateTime  @default(now()) @map("afl_creado_en")
+  cesantiaHasta    DateTime? @map("afl_cesantia_hasta") @db.Date
+  motivo           String?   @map("afl_motivo")
+  creadoEn         DateTime  @default(now()) @map("afl_creado_en")
 
   persona   Persona  @relation(fields: [personaId], references: [id])
   empleador Empresa? @relation(fields: [empleadorId], references: [id])
@@ -505,7 +510,7 @@ model DocumentoRespaldo {
 
   /// Un documento puede respaldar un trámite de baja (AVC-04, finiquito,
   /// sentencia de divorcio, certificado de estudios…).
-  bajaId           Int?      @map("dcr_baja_id")
+  bajaId Int? @map("dcr_baja_id")
 
   persona    Persona?           @relation(fields: [personaId], references: [id])
   baja       Baja?              @relation(fields: [bajaId], references: [id], onDelete: Cascade)
@@ -529,37 +534,37 @@ model DocumentoRespaldo {
 /// `bajaOrigenId` apuntando a la del titular: sin eso, un beneficiario
 /// perdería cobertura sin ningún registro que explique por qué.
 model Baja {
-  id                  Int      @id @default(autoincrement()) @map("baj_id")
-  personaId           Int      @map("baj_persona_id")
+  id                  Int       @id @default(autoincrement()) @map("baj_id")
+  personaId           Int       @map("baj_persona_id")
   /// TITULAR o BENEFICIARIO; ver `utils/baja.js` → TIPOS.
-  tipo                String   @map("baj_tipo")
+  tipo                String    @map("baj_tipo")
   /// Ver `utils/baja.js` → CAUSALES, que también define qué documentos exige.
-  causal              String   @map("baj_causal")
+  causal              String    @map("baj_causal")
   /// Obligatorio con la causal OTRO, como en la condición de la afiliación.
-  causalDetalle       String?  @map("baj_causal_detalle")
+  causalDetalle       String?   @map("baj_causal_detalle")
   /// El hecho que origina la baja: último día trabajado, fecha de la sentencia
   /// de divorcio, cumpleaños que supera el límite de edad.
-  fechaHechoGenerador DateTime @map("baj_fecha_hecho_generador") @db.Date
+  fechaHechoGenerador DateTime  @map("baj_fecha_hecho_generador") @db.Date
   /// Cuándo se presentó el trámite. Contra el hecho generador se mide el plazo
   /// de 30 días calendario que tiene la empresa para reportar.
-  fechaPresentacion   DateTime @map("baj_fecha_presentacion") @db.Date
-  empresaId           Int?     @map("baj_empresa_id")
+  fechaPresentacion   DateTime  @map("baj_fecha_presentacion") @db.Date
+  empresaId           Int?      @map("baj_empresa_id")
   /// Afiliación cerrada (titular) o relación familiar cerrada (beneficiario).
-  afiliacionId        Int?     @map("baj_afiliacion_id")
-  relacionId          Int?     @map("baj_relacion_id")
+  afiliacionId        Int?      @map("baj_afiliacion_id")
+  relacionId          Int?      @map("baj_relacion_id")
   /// Meses cotizados, declarados por quien registra: de ellos depende que
   /// corresponda cesantía. No se deducen de las planillas, que son por empresa
   /// y no dicen quién cotizó.
-  mesesCotizados      Int?     @map("baj_meses_cotizados")
+  mesesCotizados      Int?      @map("baj_meses_cotizados")
   /// Copia de la cesantía concedida. La que manda para los derechos es la de
   /// la afiliación; ésta queda como constancia de lo resuelto en el trámite.
   cesantiaHasta       DateTime? @map("baj_cesantia_hasta") @db.Date
   /// La baja del titular que arrastró a este beneficiario.
-  bajaOrigenId        Int?     @map("baj_baja_origen_id")
-  estado              String   @default("REGISTRADA") @map("baj_estado")
-  observacion         String?  @map("baj_observacion")
-  usuarioId           Int?     @map("baj_usuario_id")
-  creadoEn            DateTime @default(now()) @map("baj_creado_en")
+  bajaOrigenId        Int?      @map("baj_baja_origen_id")
+  estado              String    @default("REGISTRADA") @map("baj_estado")
+  observacion         String?   @map("baj_observacion")
+  usuarioId           Int?      @map("baj_usuario_id")
+  creadoEn            DateTime  @default(now()) @map("baj_creado_en")
 
   persona     Persona             @relation(fields: [personaId], references: [id])
   empresa     Empresa?            @relation(fields: [empresaId], references: [id])
@@ -1987,44 +1992,44 @@ model FichaOftalmologica {
 /// salarial (TG, HB, SMN, tipo de aporte) que las planillas de aportes no
 /// contemplan.
 model PlanillaSalarios {
-  codigoTramite String? @unique
-  portalDatos Json?
-  presentadaEn DateTime?
-  clavePresentacion String? @unique
-  versionPortal Int @default(0)
-  id               Int      @id @default(autoincrement()) @map("pls_id")
-  empresaId        Int      @map("pls_empresa_id")
+  codigoTramite     String?   @unique
+  portalDatos       Json?
+  presentadaEn      DateTime?
+  clavePresentacion String?   @unique
+  versionPortal     Int       @default(0)
+  id                Int       @id @default(autoincrement()) @map("pls_id")
+  empresaId         Int       @map("pls_empresa_id")
   /// Gestión (año) devengada.
-  periodoGestion   Int      @map("pls_periodo_gestion")
+  periodoGestion    Int       @map("pls_periodo_gestion")
   /// Mes devengado (1-12).
-  periodoMes       Int      @map("pls_periodo_mes")
+  periodoMes        Int       @map("pls_periodo_mes")
   /// Fecha de presentación de la planilla ante la CSC.
-  fechaPresentacion DateTime @map("pls_fecha_presentacion") @db.Date
+  fechaPresentacion DateTime  @map("pls_fecha_presentacion") @db.Date
   /// Número de empleados declarados en la cabecera.
-  numeroEmpleados  Int      @map("pls_numero_empleados")
+  numeroEmpleados   Int       @map("pls_numero_empleados")
   /// Tipo de planilla (ACTIVO_10, PASIVO_3, DIFERENCIA_SMN).
   /// ACTIVO_10     → Sector Activo, aporte patronal del 10 %.
   /// PASIVO_3      → Sector Pasivo / Rentistas, aporte del 3 %.
   /// DIFERENCIA_SMN→ Empresa que paga menos que el SMN; el aporte se
   ///                  calcula sobre la diferencia entre el SMN y el sueldo.
-  tipoPlanilla     String   @map("pls_tipo_planilla")
+  tipoPlanilla      String    @map("pls_tipo_planilla")
   /// Estado de la planilla: BORRADOR | PRESENTADA | OBSERVADA | APROBADA.
-  estado           String   @default("BORRADOR") @map("pls_estado")
+  estado            String    @default("BORRADOR") @map("pls_estado")
   /// Total general calculado (suma de aportes del detalle). No se persiste
   /// como fuente de verdad; se calcula al vuelo. Aquí sirve de caché para
   /// consultas rápidas sin tener que sumar el detalle.
-  totalAporte      Decimal  @default(0) @map("pls_total_aporte") @db.Decimal(14, 2)
+  totalAporte       Decimal   @default(0) @map("pls_total_aporte") @db.Decimal(14, 2)
   /// Observaciones internas del operador de la CSC.
-  observaciones    String?  @map("pls_observaciones")
-  usuarioRegistroId Int?    @map("pls_usuario_registro_id")
-  creadoEn         DateTime @default(now()) @map("pls_creado_en")
-  actualizadoEn    DateTime @updatedAt @map("pls_actualizado_en")
+  observaciones     String?   @map("pls_observaciones")
+  usuarioRegistroId Int?      @map("pls_usuario_registro_id")
+  creadoEn          DateTime  @default(now()) @map("pls_creado_en")
+  actualizadoEn     DateTime  @updatedAt @map("pls_actualizado_en")
 
-  empresa         Empresa            @relation(fields: [empresaId], references: [id])
-  detalles        DetalleAporte[]
-  matrizControl   MatrizControlAportes?
-  liquidaciones   LiquidacionMora[]
-  sancion         SancionPlanilla?
+  empresa              Empresa               @relation(fields: [empresaId], references: [id])
+  detalles             DetalleAporte[]
+  matrizControl        MatrizControlAportes?
+  liquidaciones        LiquidacionMora[]
+  sancion              SancionPlanilla?
   declaracionesGestion DeclaracionGestion[]
 
   /// Una sola planilla de salarios por empresa y mes devengado.
@@ -2037,32 +2042,32 @@ model PlanillaSalarios {
 /// PlanillaSalarios. Soporta el cálculo del 10 %, el 3 % y la
 /// Planilla por Diferencia con el SMN.
 model DetalleAporte {
-  id                  Int     @id @default(autoincrement()) @map("dap_id")
-  planillaId          Int     @map("dap_planilla_id")
+  id                   Int     @id @default(autoincrement()) @map("dap_id")
+  planillaId           Int     @map("dap_planilla_id")
   /// CI del trabajador (o identificador de tramo si la planilla es agregada).
-  ciTrabajador        String? @map("dap_ci_trabajador")
+  ciTrabajador         String? @map("dap_ci_trabajador")
   /// Nombre completo del trabajador.
-  nombreTrabajador    String? @map("dap_nombre_trabajador")
+  nombreTrabajador     String? @map("dap_nombre_trabajador")
   /// Total Ganado declarado por la empresa (salario bruto).
-  totalGanado         Decimal @map("dap_total_ganado") @db.Decimal(14, 2)
+  totalGanado          Decimal @map("dap_total_ganado") @db.Decimal(14, 2)
   /// Haber Básico declarado.
-  haberBasico         Decimal @map("dap_haber_basico") @db.Decimal(14, 2)
+  haberBasico          Decimal @map("dap_haber_basico") @db.Decimal(14, 2)
   /// Salario Mínimo Nacional vigente al momento del cálculo.
   /// Valor actual: 3.300 Bs. Se persiste para historial.
-  smnVigente          Decimal @default(3300.00) @map("dap_smn_vigente") @db.Decimal(14, 2)
+  smnVigente           Decimal @default(3300.00) @map("dap_smn_vigente") @db.Decimal(14, 2)
   /// ¿El Total Ganado es menor al SMN? Si true → se aplica Planilla por
   /// Diferencia: el aporte se calcula sobre (SMN − TG).
   esPlanillaDiferencia Boolean @default(false) @map("dap_es_planilla_diferencia")
   /// Base de cálculo efectiva: TG si >= SMN, o (SMN − TG) si es diferencia.
-  baseCalculo         Decimal @map("dap_base_calculo") @db.Decimal(14, 2)
+  baseCalculo          Decimal @map("dap_base_calculo") @db.Decimal(14, 2)
   /// Porcentaje de aporte aplicado (10.00 para activos, 3.00 para pasivos).
-  porcentajeAporte    Decimal @map("dap_porcentaje_aporte") @db.Decimal(5, 2)
+  porcentajeAporte     Decimal @map("dap_porcentaje_aporte") @db.Decimal(5, 2)
   /// Monto de aporte calculado = baseCalculo × porcentajeAporte / 100.
-  montoAporte         Decimal @map("dap_monto_aporte") @db.Decimal(14, 2)
+  montoAporte          Decimal @map("dap_monto_aporte") @db.Decimal(14, 2)
   /// Cargo u ocupación del trabajador.
-  cargo               String? @map("dap_cargo")
+  cargo                String? @map("dap_cargo")
   /// Observación por línea (ej. 'trabaja tiempo parcial').
-  observacion         String? @map("dap_observacion")
+  observacion          String? @map("dap_observacion")
 
   planilla PlanillaSalarios @relation(fields: [planillaId], references: [id], onDelete: Cascade)
 
@@ -2076,26 +2081,26 @@ model DetalleAporte {
 /// Regla de correlatividad: el sistema impide registrar o aprobar un período
 /// si el período inmediato anterior está PENDIENTE o EN_MORA.
 model MatrizControlAportes {
-  id               Int      @id @default(autoincrement()) @map("mca_id")
-  empresaId        Int      @map("mca_empresa_id")
-  periodoGestion   Int      @map("mca_periodo_gestion")
-  periodoMes       Int      @map("mca_periodo_mes")
+  id                 Int       @id @default(autoincrement()) @map("mca_id")
+  empresaId          Int       @map("mca_empresa_id")
+  periodoGestion     Int       @map("mca_periodo_gestion")
+  periodoMes         Int       @map("mca_periodo_mes")
   /// PENDIENTE | VIGENTE | EN_MORA | EN_CONVENIO | COACTIVO
-  estadoAporte     String   @default("PENDIENTE") @map("mca_estado_aporte")
+  estadoAporte       String    @default("PENDIENTE") @map("mca_estado_aporte")
   /// Fecha límite de pago sin recargo (generalmente el último día del mes
   /// siguiente al devengado).
-  fechaVencimiento DateTime @map("mca_fecha_vencimiento") @db.Date
+  fechaVencimiento   DateTime  @map("mca_fecha_vencimiento") @db.Date
   /// Fecha en que se registró el pago, si fue realizado.
-  fechaPago        DateTime? @map("mca_fecha_pago") @db.Date
+  fechaPago          DateTime? @map("mca_fecha_pago") @db.Date
   /// FK opcional a la planilla de salarios correspondiente.
-  planillaSalariosId Int?    @unique @map("mca_planilla_salarios_id")
+  planillaSalariosId Int?      @unique @map("mca_planilla_salarios_id")
   /// Monto total adeudado (aporte + mora acumulada) al cierre del período.
-  montoAdeudado    Decimal  @default(0) @map("mca_monto_adeudado") @db.Decimal(14, 2)
-  observaciones    String?  @map("mca_observaciones")
-  creadoEn         DateTime @default(now()) @map("mca_creado_en")
-  actualizadoEn    DateTime @updatedAt @map("mca_actualizado_en")
+  montoAdeudado      Decimal   @default(0) @map("mca_monto_adeudado") @db.Decimal(14, 2)
+  observaciones      String?   @map("mca_observaciones")
+  creadoEn           DateTime  @default(now()) @map("mca_creado_en")
+  actualizadoEn      DateTime  @updatedAt @map("mca_actualizado_en")
 
-  empresa         Empresa           @relation(fields: [empresaId], references: [id])
+  empresa          Empresa           @relation(fields: [empresaId], references: [id])
   planillaSalarios PlanillaSalarios? @relation(fields: [planillaSalariosId], references: [id])
 
   /// Una sola fila por empresa y período.
@@ -2149,8 +2154,8 @@ model LiquidacionMora {
 /// Multa del 1 % mensual por presentación de planilla fuera del plazo
 /// reglamentario (DS 25714). Se genera una por cada planilla presentada tarde.
 model SancionPlanilla {
-  id                 Int      @id @default(autoincrement()) @map("spl_id")
-  planillaSalariosId Int      @unique @map("spl_planilla_salarios_id")
+  id                      Int      @id @default(autoincrement()) @map("spl_id")
+  planillaSalariosId      Int      @unique @map("spl_planilla_salarios_id")
   /// Fecha límite de presentación sin sanción.
   fechaLimitePresentacion DateTime @map("spl_fecha_limite_presentacion") @db.Date
   /// Fecha real de presentación.
@@ -2177,22 +2182,22 @@ model SancionPlanilla {
 /// días hábiles para regularizar la situación antes de emitir una Nota de
 /// Cargo.
 model NotaAviso {
-  id                  Int      @id @default(autoincrement()) @map("nav_id")
-  empresaId           Int      @map("nav_empresa_id")
-  liquidacionMoraId   Int?     @map("nav_liquidacion_mora_id")
+  id                Int      @id @default(autoincrement()) @map("nav_id")
+  empresaId         Int      @map("nav_empresa_id")
+  liquidacionMoraId Int?     @map("nav_liquidacion_mora_id")
   /// Número de nota (correlativo interno de la CSC).
-  numeroNota          String   @unique @map("nav_numero_nota")
-  fechaEmision        DateTime @map("nav_fecha_emision") @db.Date
+  numeroNota        String   @unique @map("nav_numero_nota")
+  fechaEmision      DateTime @map("nav_fecha_emision") @db.Date
   /// Fecha límite para que el empleador regularice (fechaEmision + 10 días).
-  fechaVencimiento    DateTime @map("nav_fecha_vencimiento") @db.Date
-  montoNotificado     Decimal  @map("nav_monto_notificado") @db.Decimal(14, 2)
+  fechaVencimiento  DateTime @map("nav_fecha_vencimiento") @db.Date
+  montoNotificado   Decimal  @map("nav_monto_notificado") @db.Decimal(14, 2)
   /// EMITIDA | NOTIFICADA | VENCIDA | REGULARIZADA | ANULADA
-  estado              String   @default("EMITIDA") @map("nav_estado")
+  estado            String   @default("EMITIDA") @map("nav_estado")
   /// Períodos deudores incluidos en la notificación (texto o JSON).
-  periodosDeudores    String?  @map("nav_periodos_deudores")
-  observaciones       String?  @map("nav_observaciones")
-  usuarioId           Int?     @map("nav_usuario_id")
-  creadoEn            DateTime @default(now()) @map("nav_creado_en")
+  periodosDeudores  String?  @map("nav_periodos_deudores")
+  observaciones     String?  @map("nav_observaciones")
+  usuarioId         Int?     @map("nav_usuario_id")
+  creadoEn          DateTime @default(now()) @map("nav_creado_en")
 
   empresa         Empresa          @relation(fields: [empresaId], references: [id])
   liquidacionMora LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
@@ -2206,28 +2211,28 @@ model NotaAviso {
 /// sobre el monto adeudado (DS 25714). Si no se paga, se emite el Informe
 /// de Proceso Coactivo.
 model NotaCargo {
-  id                  Int      @id @default(autoincrement()) @map("nca_id")
-  empresaId           Int      @map("nca_empresa_id")
-  liquidacionMoraId   Int?     @map("nca_liquidacion_mora_id")
-  notaAvisoId         Int?     @unique @map("nca_nota_aviso_id")
-  numeroNota          String   @unique @map("nca_numero_nota")
-  fechaEmision        DateTime @map("nca_fecha_emision") @db.Date
+  id                Int      @id @default(autoincrement()) @map("nca_id")
+  empresaId         Int      @map("nca_empresa_id")
+  liquidacionMoraId Int?     @map("nca_liquidacion_mora_id")
+  notaAvisoId       Int?     @unique @map("nca_nota_aviso_id")
+  numeroNota        String   @unique @map("nca_numero_nota")
+  fechaEmision      DateTime @map("nca_fecha_emision") @db.Date
   /// Monto base (igual al de la liquidación de mora).
-  montoBase           Decimal  @map("nca_monto_base") @db.Decimal(14, 2)
+  montoBase         Decimal  @map("nca_monto_base") @db.Decimal(14, 2)
   /// Recargo del 3 % por gastos judiciales.
-  recargo3Pct         Decimal  @map("nca_recargo_3pct") @db.Decimal(14, 2)
+  recargo3Pct       Decimal  @map("nca_recargo_3pct") @db.Decimal(14, 2)
   /// Total a pagar con el recargo judicial.
-  totalConRecargo     Decimal  @map("nca_total_con_recargo") @db.Decimal(14, 2)
+  totalConRecargo   Decimal  @map("nca_total_con_recargo") @db.Decimal(14, 2)
   /// EMITIDA | NOTIFICADA | PAGADA | ESCALADA | ANULADA
-  estado              String   @default("EMITIDA") @map("nca_estado")
-  observaciones       String?  @map("nca_observaciones")
-  usuarioId           Int?     @map("nca_usuario_id")
-  creadoEn            DateTime @default(now()) @map("nca_creado_en")
+  estado            String   @default("EMITIDA") @map("nca_estado")
+  observaciones     String?  @map("nca_observaciones")
+  usuarioId         Int?     @map("nca_usuario_id")
+  creadoEn          DateTime @default(now()) @map("nca_creado_en")
 
-  empresa          Empresa          @relation(fields: [empresaId], references: [id])
-  liquidacionMora  LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
-  notaAviso        NotaAviso?       @relation(fields: [notaAvisoId], references: [id])
-  informeCoactivo  InformeCoactivo?
+  empresa         Empresa          @relation(fields: [empresaId], references: [id])
+  liquidacionMora LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
+  notaAviso       NotaAviso?       @relation(fields: [notaAvisoId], references: [id])
+  informeCoactivo InformeCoactivo?
 
   @@index([empresaId, estado])
   @@map("notas_cargo")
@@ -2252,8 +2257,8 @@ model InformeCoactivo {
   creadoEn        DateTime @default(now()) @map("ipc_creado_en")
   actualizadoEn   DateTime @updatedAt @map("ipc_actualizado_en")
 
-  empresa    Empresa    @relation(fields: [empresaId], references: [id])
-  notaCargo  NotaCargo? @relation(fields: [notaCargoId], references: [id])
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  notaCargo NotaCargo? @relation(fields: [notaCargoId], references: [id])
 
   @@index([empresaId, estadoProceso])
   @@map("informes_coactivos")
@@ -2267,33 +2272,33 @@ model InformeCoactivo {
 ///   - Resolución automática si: (a) se incumplen 2 cuotas consecutivas, o
 ///     (b) se descuidan los aportes corrientes durante la vigencia del convenio.
 model ConvenioPago {
-  id                  Int      @id @default(autoincrement()) @map("cvp_id")
-  empresaId           Int      @map("cvp_empresa_id")
-  numeroConvenio      String   @unique @map("cvp_numero_convenio")
-  fechaSuscripcion    DateTime @map("cvp_fecha_suscripcion") @db.Date
+  id                      Int      @id @default(autoincrement()) @map("cvp_id")
+  empresaId               Int      @map("cvp_empresa_id")
+  numeroConvenio          String   @unique @map("cvp_numero_convenio")
+  fechaSuscripcion        DateTime @map("cvp_fecha_suscripcion") @db.Date
   /// Monto total adeudado al momento de suscribir el convenio.
-  montoTotal          Decimal  @map("cvp_monto_total") @db.Decimal(14, 2)
+  montoTotal              Decimal  @map("cvp_monto_total") @db.Decimal(14, 2)
   /// Cuota inicial pagada (mínimo 30 % del montoTotal).
-  cuotaInicial        Decimal  @map("cvp_cuota_inicial") @db.Decimal(14, 2)
+  cuotaInicial            Decimal  @map("cvp_cuota_inicial") @db.Decimal(14, 2)
   /// Saldo insoluto tras la cuota inicial: montoTotal − cuotaInicial.
-  saldoInsoluto       Decimal  @map("cvp_saldo_insoluto") @db.Decimal(14, 2)
+  saldoInsoluto           Decimal  @map("cvp_saldo_insoluto") @db.Decimal(14, 2)
   /// Número de cuotas mensuales pactadas (máx. 60).
-  numeroCuotas        Int      @map("cvp_numero_cuotas")
+  numeroCuotas            Int      @map("cvp_numero_cuotas")
   /// Tasa de interés mensual sobre saldo insoluto (1.00 por defecto).
-  tasaInteresMensual  Decimal  @default(1.00) @map("cvp_tasa_interes_mensual") @db.Decimal(5, 2)
+  tasaInteresMensual      Decimal  @default(1.00) @map("cvp_tasa_interes_mensual") @db.Decimal(5, 2)
   /// VIGENTE | INCUMPLIDO | RESUELTO | CUMPLIDO
-  estado              String   @default("VIGENTE") @map("cvp_estado")
+  estado                  String   @default("VIGENTE") @map("cvp_estado")
   /// Contador de cuotas consecutivas incumplidas; llegar a 2 resuelve el convenio.
-  cuotasIncumplidas   Int      @default(0) @map("cvp_cuotas_incumplidas")
+  cuotasIncumplidas       Int      @default(0) @map("cvp_cuotas_incumplidas")
   /// Indica si el empleador está al día con los aportes corrientes durante
   /// el convenio. false → causal de resolución automática.
-  aportesCorreientesAlDia Boolean @default(true) @map("cvp_aportes_corrientes_al_dia")
-  observaciones       String?  @map("cvp_observaciones")
-  usuarioId           Int?     @map("cvp_usuario_id")
-  creadoEn            DateTime @default(now()) @map("cvp_creado_en")
-  actualizadoEn       DateTime @updatedAt @map("cvp_actualizado_en")
+  aportesCorreientesAlDia Boolean  @default(true) @map("cvp_aportes_corrientes_al_dia")
+  observaciones           String?  @map("cvp_observaciones")
+  usuarioId               Int?     @map("cvp_usuario_id")
+  creadoEn                DateTime @default(now()) @map("cvp_creado_en")
+  actualizadoEn           DateTime @updatedAt @map("cvp_actualizado_en")
 
-  empresa Empresa        @relation(fields: [empresaId], references: [id])
+  empresa Empresa         @relation(fields: [empresaId], references: [id])
   cuotas  CuotaConvenio[]
 
   @@index([empresaId, estado])
@@ -2302,23 +2307,23 @@ model ConvenioPago {
 
 /// Cuota individual de un ConvenioPago.
 model CuotaConvenio {
-  id               Int      @id @default(autoincrement()) @map("cuc_id")
-  convenioId       Int      @map("cuc_convenio_id")
-  numeroCuota      Int      @map("cuc_numero_cuota")
-  fechaVencimiento DateTime @map("cuc_fecha_vencimiento") @db.Date
+  id                Int       @id @default(autoincrement()) @map("cuc_id")
+  convenioId        Int       @map("cuc_convenio_id")
+  numeroCuota       Int       @map("cuc_numero_cuota")
+  fechaVencimiento  DateTime  @map("cuc_fecha_vencimiento") @db.Date
   /// Saldo insoluto al inicio de esta cuota.
-  saldoInicialCuota Decimal @map("cuc_saldo_inicial_cuota") @db.Decimal(14, 2)
+  saldoInicialCuota Decimal   @map("cuc_saldo_inicial_cuota") @db.Decimal(14, 2)
   /// Interés del 1 % sobre el saldo insoluto inicial de la cuota.
-  interesCuota     Decimal  @map("cuc_interes_cuota") @db.Decimal(14, 2)
+  interesCuota      Decimal   @map("cuc_interes_cuota") @db.Decimal(14, 2)
   /// Capital amortizado en esta cuota.
-  capitalCuota     Decimal  @map("cuc_capital_cuota") @db.Decimal(14, 2)
+  capitalCuota      Decimal   @map("cuc_capital_cuota") @db.Decimal(14, 2)
   /// Total de la cuota: capitalCuota + interesCuota.
-  totalCuota       Decimal  @map("cuc_total_cuota") @db.Decimal(14, 2)
+  totalCuota        Decimal   @map("cuc_total_cuota") @db.Decimal(14, 2)
   /// PENDIENTE | PAGADA | VENCIDA | CONDONADA
-  estado           String   @default("PENDIENTE") @map("cuc_estado")
-  fechaPago        DateTime? @map("cuc_fecha_pago") @db.Date
-  montoPagado      Decimal?  @map("cuc_monto_pagado") @db.Decimal(14, 2)
-  observaciones    String?   @map("cuc_observaciones")
+  estado            String    @default("PENDIENTE") @map("cuc_estado")
+  fechaPago         DateTime? @map("cuc_fecha_pago") @db.Date
+  montoPagado       Decimal?  @map("cuc_monto_pagado") @db.Decimal(14, 2)
+  observaciones     String?   @map("cuc_observaciones")
 
   convenio ConvenioPago @relation(fields: [convenioId], references: [id], onDelete: Cascade)
 
@@ -2333,24 +2338,24 @@ model CuotaConvenio {
 /// Se activa automáticamente cuando una empresa entra en estado EN_MORA en
 /// la MatrizControlAportes y se desactiva al regularizar la deuda.
 model BloqueoMora {
-  id                 Int      @id @default(autoincrement()) @map("blm_id")
-  empresaId          Int      @map("blm_empresa_id")
+  id                  Int       @id @default(autoincrement()) @map("blm_id")
+  empresaId           Int       @map("blm_empresa_id")
   /// Fecha desde la que rige el bloqueo.
-  fechaInicio        DateTime @map("blm_fecha_inicio") @db.Date
+  fechaInicio         DateTime  @map("blm_fecha_inicio") @db.Date
   /// Fecha en que se levantó el bloqueo (NULL si sigue activo).
-  fechaFin           DateTime? @map("blm_fecha_fin") @db.Date
+  fechaFin            DateTime? @map("blm_fecha_fin") @db.Date
   /// ACTIVO | LEVANTADO
-  estado             String   @default("ACTIVO") @map("blm_estado")
+  estado              String    @default("ACTIVO") @map("blm_estado")
   /// Solo se permiten atenciones de emergencia mientras el bloqueo está activo.
-  soloEmergencias    Boolean  @default(true) @map("blm_solo_emergencias")
+  soloEmergencias     Boolean   @default(true) @map("blm_solo_emergencias")
   /// Motivo del bloqueo (texto libre o código de período adeudado).
-  motivoBloqueo      String?  @map("blm_motivo_bloqueo")
+  motivoBloqueo       String?   @map("blm_motivo_bloqueo")
   /// Motivo del levantamiento.
-  motivoLevantamiento String? @map("blm_motivo_levantamiento")
-  usuarioActivaId    Int?     @map("blm_usuario_activa_id")
-  usuarioLevantaId   Int?     @map("blm_usuario_levanta_id")
-  creadoEn           DateTime @default(now()) @map("blm_creado_en")
-  actualizadoEn      DateTime @updatedAt @map("blm_actualizado_en")
+  motivoLevantamiento String?   @map("blm_motivo_levantamiento")
+  usuarioActivaId     Int?      @map("blm_usuario_activa_id")
+  usuarioLevantaId    Int?      @map("blm_usuario_levanta_id")
+  creadoEn            DateTime  @default(now()) @map("blm_creado_en")
+  actualizadoEn       DateTime  @updatedAt @map("blm_actualizado_en")
 
   empresa Empresa @relation(fields: [empresaId], references: [id])
 
@@ -2375,33 +2380,33 @@ model CotizacionUfv {
   @@map("cotizaciones_ufv")
 }
 
-
 // Expediente institucional aislado del estado mutable de la planilla del portal.
 model DeclaracionGestion {
-  id String @id @default(uuid())
-  envioId String @unique
-  codigo String? @unique
-  empresaId Int
-  planillaId Int?
-  periodo String
-  recibidoEn DateTime
-  diaPresentacion String
-  fechaLimite String
-  fueraPlazo Boolean @default(false)
-  estado String @default("PENDIENTE")
-  revision Int @default(0)
-  total Decimal @db.Decimal(14, 2)
-  datos Json
-  pagoVerificado Json?
-  excepcional Boolean @default(false)
+  id                       String                    @id @default(uuid())
+  envioId                  String                    @unique
+  codigo                   String?                   @unique
+  empresaId                Int
+  planillaId               Int?
+  periodo                  String
+  recibidoEn               DateTime
+  diaPresentacion          String
+  fechaLimite              String
+  fueraPlazo               Boolean                   @default(false)
+  estado                   String                    @default("PENDIENTE")
+  revision                 Int                       @default(0)
+  total                    Decimal                   @db.Decimal(14, 2)
+  datos                    Json
+  pagoVerificado           Json?
+  excepcional              Boolean                   @default(false)
   justificacionExcepcional String?
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
-  planilla PlanillaSalarios? @relation(fields: [planillaId], references: [id], onDelete: Restrict)
-  documentos DocumentoGestion[]
-  verificaciones VerificacionGestion[]
-  decision DecisionGestion?
-  eventos EventoGestion[]
-  periodosOperacion PeriodoOperacionGestion[]
+  empresa                  Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  planilla                 PlanillaSalarios?         @relation(fields: [planillaId], references: [id], onDelete: Restrict)
+  documentos               DocumentoGestion[]
+  verificaciones           VerificacionGestion[]
+  decision                 DecisionGestion?
+  eventos                  EventoGestion[]
+  periodosOperacion        PeriodoOperacionGestion[]
+
   @@unique([id, empresaId])
   @@index([estado, recibidoEn])
   @@index([estado, fueraPlazo, recibidoEn])
@@ -2411,41 +2416,43 @@ model DeclaracionGestion {
 }
 
 model DocumentoGestion {
-  id String @id @default(uuid())
-  declaracionId String
-  tipo String
-  origen String
-  nombre String
-  mime String
-  sha256 String
-  contenido Bytes
-  usuarioId Int?
-  creadoEn DateTime @default(now())
-  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  id             String                @id @default(uuid())
+  declaracionId  String
+  tipo           String
+  origen         String
+  nombre         String
+  mime           String
+  sha256         String
+  contenido      Bytes
+  usuarioId      Int?
+  creadoEn       DateTime              @default(now())
+  declaracion    DeclaracionGestion    @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
   verificaciones VerificacionGestion[]
+
   @@unique([declaracionId, tipo, sha256])
   @@map("gestion_documentos")
 }
 
 model VerificacionGestion {
-  faltante Boolean @default(false)
-  id String @id @default(uuid())
-  declaracionId String
-  tipo String
-  instancia String @default("principal")
-  secuencia Int @default(0)
-  presentado Boolean @default(false)
-  retirado Boolean @default(false)
-  archivoId String?
-  pago Json?
-  archivo DocumentoGestion? @relation(fields: [archivoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  verificado Boolean
-  inconsistencia Boolean @default(false)
-  observaciones String
-  usuarioId Int
-  funcionario String
-  fecha DateTime @default(now())
-  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  faltante       Boolean            @default(false)
+  id             String             @id @default(uuid())
+  declaracionId  String
+  tipo           String
+  instancia      String             @default("principal")
+  secuencia      Int                @default(0)
+  presentado     Boolean            @default(false)
+  retirado       Boolean            @default(false)
+  archivoId      String?
+  pago           Json?
+  archivo        DocumentoGestion?  @relation(fields: [archivoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verificado     Boolean
+  inconsistencia Boolean            @default(false)
+  observaciones  String
+  usuarioId      Int
+  funcionario    String
+  fecha          DateTime           @default(now())
+  declaracion    DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+
   @@index([declaracionId, tipo, fecha])
   @@index([declaracionId, tipo, instancia, secuencia], map: "gestion_verificaciones_instancia_idx")
   @@map("gestion_verificaciones")
@@ -2453,75 +2460,80 @@ model VerificacionGestion {
 
 /// Reserva inmutable del identificador bancario, incluso después de una corrección.
 model ReservaComprobante {
-  numero String @id
+  numero      String   @id
   propietario String
-  creadoEn DateTime @default(now())
+  creadoEn    DateTime @default(now())
+
   @@map("gestion_reservas_comprobantes")
 }
 
 model DecisionGestion {
-  id String @id @default(uuid())
-  declaracionId String @unique
-  claveOperacion String @unique
-  tipo String
-  usuarioId Int
-  funcionario String
-  fecha DateTime @default(now())
-  motivo String
-  checklist Json
-  operacionId String?
-  operacion OperacionGestion? @relation(fields: [operacionId], references: [id], onDelete: Restrict)
-  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
-  recibo ReciboGestion?
+  id             String             @id @default(uuid())
+  declaracionId  String             @unique
+  claveOperacion String             @unique
+  tipo           String
+  usuarioId      Int
+  funcionario    String
+  fecha          DateTime           @default(now())
+  motivo         String
+  checklist      Json
+  operacionId    String?
+  operacion      OperacionGestion?  @relation(fields: [operacionId], references: [id], onDelete: Restrict)
+  declaracion    DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  recibo         ReciboGestion?
+
   @@index([operacionId])
   @@map("gestion_decisiones")
 }
 
 model ReciboGestion {
-  id String @id @default(uuid())
-  decisionId String @unique
-  numero String @unique
-  fecha DateTime @default(now())
-  total Decimal @db.Decimal(18, 2)
-  contenido Bytes?
-  datos Json?
-  sello String?
-  complementaria Bytes?
-  numeroComplementaria String? @unique
-  decision DecisionGestion @relation(fields: [decisionId], references: [id], onDelete: Restrict)
-  operacionId String? @unique
-  operacion OperacionGestion? @relation(fields: [operacionId], references: [id], onDelete: Restrict)
+  id                   String            @id @default(uuid())
+  decisionId           String            @unique
+  numero               String            @unique
+  fecha                DateTime          @default(now())
+  total                Decimal           @db.Decimal(18, 2)
+  contenido            Bytes?
+  datos                Json?
+  sello                String?
+  complementaria       Bytes?
+  numeroComplementaria String?           @unique
+  decision             DecisionGestion   @relation(fields: [decisionId], references: [id], onDelete: Restrict)
+  operacionId          String?           @unique
+  operacion            OperacionGestion? @relation(fields: [operacionId], references: [id], onDelete: Restrict)
+
   @@map("gestion_recibos")
 }
 
 model OperacionGestion {
-  id String @id @default(uuid())
-  empresaId Int
-  estado String @default("ABIERTA")
-  revision Int @default(0)
-  total Decimal @db.Decimal(18, 2)
-  claveCierre String? @unique
-  cerradoPor Int?
-  motivo String?
-  creadoEn DateTime @default(now())
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
-  periodos PeriodoOperacionGestion[]
+  id           String                        @id @default(uuid())
+  empresaId    Int
+  estado       String                        @default("ABIERTA")
+  revision     Int                           @default(0)
+  total        Decimal                       @db.Decimal(18, 2)
+  claveCierre  String?                       @unique
+  cerradoPor   Int?
+  motivo       String?
+  creadoEn     DateTime                      @default(now())
+  empresa      Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  periodos     PeriodoOperacionGestion[]
   comprobantes ComprobanteOperacionGestion[]
-  decisiones DecisionGestion[]
-  recibo ReciboGestion?
+  decisiones   DecisionGestion[]
+  recibo       ReciboGestion?
+
   @@unique([id, empresaId])
   @@index([empresaId, estado])
   @@map("gestion_operaciones")
 }
 
 model PeriodoOperacionGestion {
-  operacionId String
+  operacionId   String
   declaracionId String
-  empresaId Int
-  periodo String
-  importe Decimal @db.Decimal(14, 2)
-  operacion OperacionGestion @relation(fields: [operacionId, empresaId], references: [id, empresaId], onDelete: Restrict)
-  declaracion DeclaracionGestion @relation(fields: [declaracionId, empresaId], references: [id, empresaId], onDelete: Restrict)
+  empresaId     Int
+  periodo       String
+  importe       Decimal            @db.Decimal(14, 2)
+  operacion     OperacionGestion   @relation(fields: [operacionId, empresaId], references: [id, empresaId], onDelete: Restrict)
+  declaracion   DeclaracionGestion @relation(fields: [declaracionId, empresaId], references: [id, empresaId], onDelete: Restrict)
+
   @@id([operacionId, declaracionId])
   @@unique([operacionId, periodo])
   @@index([declaracionId])
@@ -2529,65 +2541,101 @@ model PeriodoOperacionGestion {
 }
 
 model ComprobanteOperacionGestion {
-  id String @id @default(uuid())
-  operacionId String
-  operacion OperacionGestion @relation(fields: [operacionId], references: [id], onDelete: Restrict)
-  estado String @default("EN_REVISION")
-  numero String?
-  monto Decimal? @db.Decimal(14, 2)
-  fechaPago String?
+  id              String                      @id @default(uuid())
+  operacionId     String
+  operacion       OperacionGestion            @relation(fields: [operacionId], references: [id], onDelete: Restrict)
+  estado          String                      @default("EN_REVISION")
+  numero          String?
+  monto           Decimal?                    @db.Decimal(14, 2)
+  fechaPago       String?
   fechaPresencial String?
-  banco String?
-  evidencia String?
-  motivo String?
-  usuarioId Int
-  fecha DateTime @default(now())
-  evidencias EvidenciaOperacionGestion[]
+  banco           String?
+  evidencia       String?
+  motivo          String?
+  usuarioId       Int
+  fecha           DateTime                    @default(now())
+  evidencias      EvidenciaOperacionGestion[]
+
   @@index([operacionId])
   @@map("gestion_operacion_comprobantes")
 }
 
 model EvidenciaOperacionGestion {
-  id String @id @default(uuid())
+  id            String                      @id @default(uuid())
   comprobanteId String
-  comprobante ComprobanteOperacionGestion @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
-  nombre String
-  mime String
-  sha256 String
-  contenido Bytes
-  usuarioId Int
-  fecha DateTime @default(now())
+  comprobante   ComprobanteOperacionGestion @relation(fields: [comprobanteId], references: [id], onDelete: Restrict)
+  nombre        String
+  mime          String
+  sha256        String
+  contenido     Bytes
+  usuarioId     Int
+  fecha         DateTime                    @default(now())
+
   @@index([comprobanteId])
   @@map("gestion_operacion_evidencias")
 }
 
 model EventoGestion {
-  id String @id @default(uuid())
+  id            String              @id @default(uuid())
   declaracionId String?
-  usuarioId Int?
-  operacion String
-  resultado String
-  fecha DateTime @default(now())
-  declaracion DeclaracionGestion? @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+  usuarioId     Int?
+  operacion     String
+  resultado     String
+  fecha         DateTime            @default(now())
+  declaracion   DeclaracionGestion? @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+
   @@index([declaracionId, fecha])
   @@map("gestion_eventos")
 }
 
 /// Acceso provisionado por la institución; nunca se deduce el patronal del NIT o ASUSS.
 model AccesoPortal {
-  empresaId Int @id
-  numeroPatronal String @unique
-  passwordHash String
+  empresaId           Int     @id
+  numeroPatronal      String  @unique
+  passwordHash        String
   debeCambiarPassword Boolean @default(true)
-  activo Boolean @default(true)
-  version Int @default(1)
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  activo              Boolean @default(true)
+  version             Int     @default(1)
+  empresa             Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
   @@map("portal_accesos")
 }
 
 /// Revisión durable por empresa, actualizada en la misma transacción de los datos.
 model SincronizacionPortal {
-  empresaId Int @id
-  version BigInt @default(0)
+  empresaId Int    @id
+  version   BigInt @default(0)
+
   @@map("portal_sincronizacion")
+}
+
+/// Notificación de mora enviada (o simulada) a una empresa por un canal.
+/// `claveIdempotencia` = empresa + etapa + canal + primer vencimiento en mora:
+/// garantiza que el proceso automático no repita el mismo aviso.
+model NotificacionMora {
+  id                 Int      @id @default(autoincrement()) @map("ntm_id")
+  empresaId          Int      @map("ntm_empresa_id")
+  /// NOTA_DE_AVISO | NOTA_DE_CARGO | PROCESO_COACTIVO
+  etapaAccion        String   @map("ntm_etapa_accion")
+  /// EMAIL | WHATSAPP | CIUDADANIA_DIGITAL
+  canal              String   @map("ntm_canal")
+  destinatario       String   @map("ntm_destinatario")
+  periodosReferencia String   @map("ntm_periodos_referencia")
+  claveIdempotencia  String   @unique @map("ntm_clave_idempotencia")
+  asunto             String   @map("ntm_asunto")
+  mensaje            String   @map("ntm_mensaje")
+  /// ENVIADO | SIMULADO | FALLIDO | PENDIENTE_INTEGRACION
+  estado             String   @map("ntm_estado")
+  /// META_WHATSAPP_CLOUD | WHATSAPP_DEMO_LINK | SMTP | DEMO_LOG | AGETIC_PENDIENTE
+  proveedor          String   @map("ntm_proveedor")
+  respuestaExterna   Json?    @map("ntm_respuesta_externa")
+  errorDetalle       String?  @map("ntm_error_detalle")
+  esAutomatico       Boolean  @default(true) @map("ntm_es_automatico")
+  usuarioId          Int?     @map("ntm_usuario_id")
+  enviadoEn          DateTime @default(now()) @map("ntm_enviado_en")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id])
+
+  @@index([empresaId, enviadoEn])
+  @@map("notificaciones_mora")
 }

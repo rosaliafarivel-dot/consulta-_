@@ -1,0 +1,132 @@
+/**
+ * Orquestador de notificaciones de mora. No toca cotizaciones.service.js:
+ * lee las empresas en mora de detalle-mora.service y registra todo en NotificacionMora.
+ */
+const prisma = require('../../../config/prisma-client');
+const ApiError = require('../../../utils/api-error');
+const detalleMora = require('../detalle-mora.service');
+const { CANALES, CANALES_AUTOMATICOS } = require('./canales');
+const { construirMensaje, ETAPAS } = require('./plantillas-mora');
+
+const claveIdempotencia = (empresaId, etapa, canal, corte) => `${empresaId}|${etapa}|${canal}|${corte}`;
+const esDuplicado = (error) => error?.code === 'P2002';
+
+function mensajeDeFila(fila) {
+  return construirMensaje({
+    etapa: fila.ultimaAccion, nombreEmpresa: fila.nombreEmpresa, numeroPatronal: fila.numeroPatronal,
+    periodosEnMora: fila.periodosEnMora, montoDeuda: fila.montoDeuda,
+  });
+}
+
+/** Mapa de un registro persistido a la forma que consume la UI. */
+function mapNotificacion(n) {
+  return {
+    id: n.id, empresaId: n.empresaId, etapaAccion: n.etapaAccion, canal: n.canal, destinatario: n.destinatario,
+    periodosReferencia: n.periodosReferencia, asunto: n.asunto, mensaje: n.mensaje, estado: n.estado, proveedor: n.proveedor,
+    errorDetalle: n.errorDetalle ?? null, esAutomatico: n.esAutomatico, usuarioId: n.usuarioId ?? null,
+    enviadoEn: new Date(n.enviadoEn).toISOString(), whatsappUrl: n.respuestaExterna?.whatsappUrl ?? null,
+  };
+}
+
+/** Envía por un canal y persiste el resultado. Devuelve { resultado, notificacion }. */
+async function enviarYRegistrar(fila, canal, { clave, esAutomatico, usuarioId }) {
+  const adaptador = CANALES[canal];
+  const destinatario = adaptador.obtenerDestinatario(fila);
+  const { asunto, mensaje } = mensajeDeFila(fila);
+  const envio = await adaptador.enviar({ empresa: fila, payload: { destinatario, asunto, mensaje } });
+  const registro = await prisma.notificacionMora.create({
+    data: {
+      empresaId: fila.empresaId, etapaAccion: fila.ultimaAccion, canal, destinatario, periodosReferencia: fila.periodosEnMora,
+      claveIdempotencia: clave, asunto, mensaje, estado: envio.estado, proveedor: envio.proveedor,
+      respuestaExterna: envio.respuestaExterna ?? undefined, errorDetalle: envio.errorDetalle ?? null,
+      esAutomatico, usuarioId: usuarioId ?? null,
+    },
+  });
+  return mapNotificacion(registro);
+}
+
+async function ejecutarNotificacionesAutomaticas({ usuarioId = null, soloSimulacion = false, ahora = new Date() } = {}) {
+  const { empresas } = await detalleMora.consultar({}, ahora);
+  const resumen = { evaluadas: 0, enviadas: 0, simuladas: 0, omitidasPorDuplicado: 0, fallidas: 0, soloSimulacion, detalles: [] };
+  for (const fila of empresas) {
+    if (!ETAPAS.includes(fila.ultimaAccion)) continue; // excluye PLAN_DE_PAGOS
+    resumen.evaluadas += 1;
+    for (const canal of CANALES_AUTOMATICOS) {
+      const destinatario = CANALES[canal].obtenerDestinatario(fila);
+      const base = { empresaId: fila.empresaId, empresa: fila.nombreEmpresa, etapaAccion: fila.ultimaAccion, canal };
+      if (!destinatario) { resumen.detalles.push({ ...base, resultado: 'SIN_CONTACTO' }); continue; }
+      const clave = claveIdempotencia(fila.empresaId, fila.ultimaAccion, canal, fila.primerVencimientoMora);
+      if (await prisma.notificacionMora.findUnique({ where: { claveIdempotencia: clave } })) {
+        resumen.omitidasPorDuplicado += 1; resumen.detalles.push({ ...base, destinatario, resultado: 'OMITIDA_DUPLICADO' }); continue;
+      }
+      if (soloSimulacion) { resumen.simuladas += 1; resumen.detalles.push({ ...base, destinatario, resultado: 'SIMULADA_SIN_REGISTRO' }); continue; }
+      try {
+        const n = await enviarYRegistrar(fila, canal, { clave, esAutomatico: true, usuarioId });
+        if (n.estado === 'ENVIADO') resumen.enviadas += 1;
+        else if (n.estado === 'SIMULADO') resumen.simuladas += 1;
+        else resumen.fallidas += 1;
+        resumen.detalles.push({ ...base, destinatario, resultado: n.estado, proveedor: n.proveedor, whatsappUrl: n.whatsappUrl });
+      } catch (error) {
+        if (esDuplicado(error)) { resumen.omitidasPorDuplicado += 1; resumen.detalles.push({ ...base, destinatario, resultado: 'OMITIDA_DUPLICADO' }); }
+        else { resumen.fallidas += 1; resumen.detalles.push({ ...base, destinatario, resultado: 'FALLIDO', error: error.message }); }
+      }
+    }
+  }
+  return resumen;
+}
+
+async function buscarFila(empresaId, ahora) {
+  const id = Number(empresaId);
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, 'empresa_invalida', 'Empresa no válida');
+  const { empresas } = await detalleMora.consultar({}, ahora);
+  const fila = empresas.find((e) => e.empresaId === id);
+  if (!fila) throw new ApiError(404, 'empresa_sin_mora', 'La empresa no tiene períodos en mora.');
+  return fila;
+}
+
+async function vistaPreviaEmpresa(empresaId, { ahora = new Date() } = {}) {
+  const fila = await buscarFila(empresaId, ahora);
+  const notificable = ETAPAS.includes(fila.ultimaAccion);
+  const canales = Object.entries(CANALES).map(([canal, a]) => {
+    const destinatario = a.obtenerDestinatario(fila);
+    const proximamente = a.habilitado === false;
+    return { canal, destinatario: canal === 'CIUDADANIA_DIGITAL' ? null : destinatario, habilitado: Boolean(destinatario) && !proximamente && notificable, proximamente };
+  });
+  return { empresaId: fila.empresaId, etapaAccion: fila.ultimaAccion, notificable, canales, ...(notificable ? mensajeDeFila(fila) : { asunto: '', mensaje: '' }) };
+}
+
+async function notificarEmpresaManual(empresaId, { canales = [], forzarReenvio = false, usuarioId = null, ahora = new Date() } = {}) {
+  const fila = await buscarFila(empresaId, ahora);
+  if (!ETAPAS.includes(fila.ultimaAccion)) throw new ApiError(409, 'empresa_en_plan_pagos', 'La empresa tiene un Plan de Pagos vigente y no se notifica por mora.');
+  const pedidos = [...new Set(canales)].filter((c) => CANALES[c]);
+  if (!pedidos.length) throw new ApiError(400, 'canales_requeridos', 'Seleccione al menos un canal de notificación.');
+  const resultados = [];
+  for (const canal of pedidos) {
+    const destinatario = CANALES[canal].obtenerDestinatario(fila);
+    if (!destinatario) { resultados.push({ canal, resultado: 'SIN_CONTACTO', mensaje: 'La empresa no tiene un contacto válido para este canal.' }); continue; }
+    const base = claveIdempotencia(fila.empresaId, fila.ultimaAccion, canal, fila.primerVencimientoMora);
+    const existente = await prisma.notificacionMora.findUnique({ where: { claveIdempotencia: base } });
+    if (existente && !forzarReenvio) { resultados.push({ canal, resultado: 'OMITIDA_DUPLICADO', notificacion: mapNotificacion(existente) }); continue; }
+    const clave = existente ? `${base}|reenvio-${Date.now()}` : base;
+    try {
+      const n = await enviarYRegistrar(fila, canal, { clave, esAutomatico: false, usuarioId });
+      resultados.push({ canal, resultado: n.estado, notificacion: n, whatsappUrl: n.whatsappUrl });
+    } catch (error) {
+      if (esDuplicado(error)) resultados.push({ canal, resultado: 'OMITIDA_DUPLICADO' });
+      else throw error;
+    }
+  }
+  const demo = resultados.find((r) => r.canal === 'WHATSAPP' && r.whatsappUrl);
+  return { empresaId: fila.empresaId, etapaAccion: fila.ultimaAccion, resultados, whatsappUrl: demo?.whatsappUrl ?? null };
+}
+
+async function listarHistorialNotificaciones(empresaId) {
+  const id = Number(empresaId);
+  if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, 'empresa_invalida', 'Empresa no válida');
+  const lista = await prisma.notificacionMora.findMany({ where: { empresaId: id }, orderBy: { enviadoEn: 'desc' } });
+  return lista.map(mapNotificacion);
+}
+
+module.exports = {
+  ejecutarNotificacionesAutomaticas, notificarEmpresaManual, listarHistorialNotificaciones, vistaPreviaEmpresa, claveIdempotencia,
+};
