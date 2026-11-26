@@ -53,6 +53,13 @@ Antes de iniciar trabajo o enviar cambios:
    - **NUNCA** commitear carpetas compiladas (`integra/www/`, `dist/`).
    - **NUNCA** commitear dependencias (`node_modules/`).
    - **NUNCA** commitear archivos de entorno con contraseñas de producción (`.env.production`).
+4. **Protocolo Automático Post-Pull (`git pull origin main`):**
+   - Después de ejecutar `git pull`, instalar dependencias nuevas (ej. `nodemailer` introducido con **Detalle de Mora**) y aplicar migraciones pendientes de Prisma automáticamente:
+     ```bash
+     cd backend
+     npm install
+     npx prisma migrate deploy
+     ```
 
 ---
 

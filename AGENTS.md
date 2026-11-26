@@ -110,3 +110,16 @@ El repositorio incluye 10 skills modulares en `.agents/skills/` y `.codex/skills
 - **En Antigravity:** Indicar en el prompt `"Usa la skill <nombre-skill>"`, usar el prefijo `@skill:<nombre-skill>`, o solicitar la tarea directamente (activación automática por contexto).
 - **En Codex:** Mencionar la skill explícitamente en el prompt (`"Usa module-architect para..."` o `"Como testing-qa, valida..."`). Codex leerá la definición correspondiente en `.codex/skills/<nombre-skill>/SKILL.md` o las directivas de este `AGENTS.md`.
 
+## Protocolo Automático Post-Pull (Obligatorio para IAs)
+
+Siempre que un usuario solicite hacer `git pull` (especialmente desde `origin/main` tras los avances de **Detalle de Mora** y **Notificaciones de Mora** que agregan `nodemailer` y la migración `20261126040000_notificaciones_mora_canales`), la IA debe ejecutar automáticamente después del `git pull`:
+
+```bash
+cd backend
+npm install
+npx prisma migrate deploy
+```
+
+Si también cambió `integra/package-lock.json`, ejecutar `npm install` dentro de `integra/`.
+
+
