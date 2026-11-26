@@ -100,6 +100,46 @@
       "activo": true,
       "debeCambiarPassword": false,
       "contrasena": "12345678"
+    },
+    {
+      "empresa": "Constructora Vial Andina S.A.",
+      "nit": "5010101001",
+      "numeroPatronal": "730-88-1001",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
+    },
+    {
+      "empresa": "Logística y Transportes Illimani S.R.L.",
+      "nit": "5010101002",
+      "numeroPatronal": "730-88-1002",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
+    },
+    {
+      "empresa": "Empresa Pública Nacional de Vialidad (EPNV)",
+      "nit": "5010101003",
+      "numeroPatronal": "730-88-1003",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
+    },
+    {
+      "empresa": "Corporación Caminera del Sur S.A.M.",
+      "nit": "5010101004",
+      "numeroPatronal": "730-88-1004",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
+    },
+    {
+      "empresa": "Ingeniería y Puentes del Oriente S.R.L.",
+      "nit": "5010101005",
+      "numeroPatronal": "730-88-1005",
+      "activo": true,
+      "debeCambiarPassword": false,
+      "contrasena": "12345678"
     }
   ]
 }
