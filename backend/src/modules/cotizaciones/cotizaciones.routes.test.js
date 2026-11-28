@@ -2,7 +2,6 @@ jest.mock('../../services/ufv.service', () => ({ obtenerUfv: jest.fn(), consulta
 const UfvService = require('../../services/ufv.service');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
-const XLSX = require('xlsx');
 const env = require('../../config/env');
 
 jest.mock('../../config/prisma-client', () => ({
@@ -107,12 +106,12 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA' });
   });
 
-  test('POST /api/cotizaciones/calcular-aporte - devuelve simulación SMN exacta', async () => {
+  test('POST /api/cotizaciones/calcular-aporte - devuelve simulación SMN por Haber Básico incluso con bonos', async () => {
     const res = await request(app)
       .post('/api/cotizaciones/calcular-aporte')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        totalGanado: 2500,
+        totalGanado: 3500,
         haberBasico: 2500,
         tipoPlanilla: 'ACTIVO_10',
       });
@@ -121,10 +120,15 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     expect(res.body.data).toEqual(
       expect.objectContaining({
         esPlanillaDiferencia: true,
+        esMenorSmn: true,
         smnVigente: 3300,
         baseCalculo: 800,
         porcentajeAporte: 10,
-        montoAporte: 80,
+        aporteBase10: 350,
+        diferenciaSmn: 800,
+        aporteDiferencia10: 80,
+        aporteTotalTrabajador: 430,
+        montoAporte: 430,
       })
     );
   });
@@ -369,78 +373,6 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     expect(res.body.data.cvp_saldo_insoluto).toBe(10500);
   });
 
-  test('POST /api/empresas/:empresaId/cotizaciones/planillas/importar - procesa archivo Excel subido por Multer', async () => {
-    const dataOvt = [
-      {
-        'CI': '1234567',
-        'Nombre': 'CARLOS FLORES',
-        'Cargo': 'CONTADOR',
-        'Total Ganado': '5000.00',
-      },
-    ];
-    const ws = XLSX.utils.json_to_sheet(dataOvt);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Planilla');
-    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-
-    prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
-    prisma.planillaSalarios.create.mockResolvedValue({
-      id: 501,
-      empresaId: 1,
-      periodoGestion: 2026,
-      periodoMes: 4,
-      fechaPresentacion: new Date('2026-04-10'),
-      numeroEmpleados: 1,
-      tipoPlanilla: 'ACTIVO_10',
-      estado: 'PRESENTADA',
-      totalAporte: 500,
-      detalles: [],
-      liquidaciones: [],
-      sancion: null,
-    });
-    prisma.matrizControlAportes.upsert.mockResolvedValue({});
-
-    const res = await request(app)
-      .post('/api/empresas/1/cotizaciones/planillas/importar')
-      .set('Authorization', `Bearer ${token}`)
-      .field('gestion', '2026')
-      .field('mes', '4')
-      .attach('archivo', buffer, 'planilla_abril.xlsx');
-
-    expect(res.status).toBe(201);
-    expect(res.body.data.pls_id).toBe(501);
-    expect(res.body.data.pls_total_aporte).toBe(500);
-  });
-
-  test('GET /api/empresas/:empresaId/cotizaciones/planillas/plantilla-ovt - descarga archivo Excel oficial OVT', async () => {
-    prisma.empresa.findUnique.mockResolvedValue({
-      id: 1,
-      razonSocial: 'EMPRESA INDUSTRIAL MINERA S.A.',
-      nit: '1028492024',
-      nroResolucionAsuss: 'ROE-MTEPS-49201',
-      representanteLegal: 'LIC. MARCELO QUISBERT FLORES',
-    });
-
-    const res = await request(app)
-      .get('/api/empresas/1/cotizaciones/planillas/plantilla-ovt?gestion=2026&mes=5')
-      .set('Authorization', `Bearer ${token}`)
-      .buffer(true)
-      .parse((r, cb) => {
-        let data = Buffer.alloc(0);
-        r.on('data', (chunk) => {
-          data = Buffer.concat([data, chunk]);
-        });
-        r.on('end', () => {
-          cb(null, data);
-        });
-      });
-
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    expect(res.headers['content-disposition']).toContain('Planilla_Sueldos_Ministerio_Trabajo_OVT.xlsx');
-    expect(res.body.length).toBeGreaterThan(1000);
-  });
-
   // ─── Pruebas del Portal Externo del Empleador ──────────────────────────────
   describe('Portal del Empleador (/api/portal-empleador)', () => {
     test('POST /api/portal-empleador/auth - autentica empresa por NIT y genera token', async () => {
@@ -466,84 +398,18 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(res.status).toBe(404);
     });
 
-    test('GET /api/portal-empleador/empresas/:empresaId/plantilla-ovt - descarga plantilla oficial para el empleador', async () => {
-      prisma.empresa.findUnique.mockResolvedValue({
-        id: 1,
-        razonSocial: 'MINERA BOLIVIA S.A.',
-        nit: '1028492024',
-      });
-
-      const res = await request(app)
-        .get('/api/portal-empleador/empresas/1/plantilla-ovt?gestion=2026&mes=4').set('Authorization', `Bearer ${tokenPortal}`)
-        .buffer(true)
-        .parse((r, cb) => {
-          let data = Buffer.alloc(0);
-          r.on('data', (chunk) => {
-            data = Buffer.concat([data, chunk]);
-          });
-          r.on('end', () => {
-            cb(null, data);
-          });
-        });
-
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toContain('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      expect(res.body.length).toBeGreaterThan(1000);
-    });
-
-    test('POST /api/portal-empleador/empresas/:empresaId/pre-declarar-excel - pre-declara planilla en BORRADOR con código y hash', async () => {
-      prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA S.A.', nit: '1028492024' });
-
-      const workbook = XLSX.utils.book_new();
-      const worksheetData = [
-        ['MINISTERIO DE TRABAJO - LIBRO DE SUELDOS'],
-        ['N°', 'Documento de Identidad', 'Apellidos y Nombres', 'Cargo', 'Total Ganado', 'Haber Basico'],
-        [1, '1234567 LP', 'GUTIERREZ CARLOS', 'OPERARIO', 2500, 2500],
-        ['TOTALES', '', '', '', 2500, 2500],
-      ];
-      const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-      XLSX.utils.book_append_sheet(workbook, worksheet, 'Sueldos');
-      const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-
-      prisma.planillaSalarios.findFirst.mockResolvedValue(null);
-      prisma.planillaSalarios.create.mockResolvedValue({
-        id: 999,
-        empresaId: 1,
-        periodoGestion: 2026,
-        periodoMes: 4,
-        tipoPlanilla: 'ACTIVO_10',
-        estado: 'BORRADOR',
-        totalGanado: 2500,
-        montoTotalAporte: 330,
-        numeroEmpleados: 1,
-        fechaPresentacion: new Date('2026-04-10'),
-        observaciones: 'Pre-declaración Portal Empleador',
-        detalles: [
-          {
-            id: 1,
-            ciTrabajador: '1234567 LP',
-            nombreTrabajador: 'GUTIERREZ CARLOS',
-            cargo: 'OPERARIO',
-            totalGanado: 2500,
-            haberBasico: 2500,
-            montoAporte: 330,
-          },
-        ],
-      });
-      prisma.matrizControlAportes.upsert.mockResolvedValue({});
-
-      const res = await request(app)
-        .post('/api/portal-empleador/empresas/1/pre-declarar-excel').set('Authorization', `Bearer ${tokenPortal}`)
-        .field('gestion', '2026')
-        .field('mes', '4')
-        .attach('archivo', buffer, 'planilla_predeclaracion.xlsx');
-
-      expect(res.status).toBe(201);
-      expect(res.body.data.pls_id).toBe(999);
-      expect(res.body.data.pls_estado).toBe('BORRADOR');
-      expect(res.body.data.codigoTramite).toBeDefined();
-      expect(res.body.data.sha256).toBeDefined();
-      expect(res.body.data.mensajeVentanilla).toContain('PRE-DECLARACIÓN REGISTRADA EN ESTADO BORRADOR');
+    test('bloquea rutas retiradas de importación y descarga de Excel OVT', async () => {
+      for (const [metodo, ruta, auth, esperado] of [
+        ['get', '/api/empresas/1/cotizaciones/planillas/plantilla-ovt', token, 400],
+        ['post', '/api/empresas/1/cotizaciones/planillas/importar', token, 404],
+        ['get', '/api/cotizaciones/planillas/plantilla-ovt', token, 400],
+        ['get', '/api/portal-empleador/empresas/1/plantilla-ovt', tokenPortal, 404],
+        ['post', '/api/portal-empleador/empresas/1/pre-declarar-excel', tokenPortal, 404],
+      ]) {
+        const res = await request(app)[metodo](ruta).set('Authorization', `Bearer ${auth}`);
+        expect(res.status).toBe(esperado);
+        expect(res.headers['content-type']).not.toContain('spreadsheetml.sheet');
+      }
     });
 
     test('GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones - lista planillas de la empresa', async () => {

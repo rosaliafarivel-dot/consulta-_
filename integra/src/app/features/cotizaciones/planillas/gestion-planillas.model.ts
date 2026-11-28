@@ -16,7 +16,7 @@ export interface DatosGestion {
   inconsistencias?: string[];
   razonSocial: string; codigoPatronal: string | null; dependientes: number; aporte: string; complementarios: string; recargos: string;
   creadoEn?: string; presentadoEn?: string; horaPresentacionDisponible?: boolean; horaRecepcionDisponible?: boolean; codigoAsignadoInternamente?: boolean; advertencia?: string; totalCalculado?: string;
-  detalles?: { ciTrabajador?: string; nombreTrabajador?: string; cargo?: string; haberBasico: string; totalGanado: string; montoAporte: string }[];
+  detalles?: { ciTrabajador?: string; nombreTrabajador?: string; cargo?: string; haberBasico: string; totalGanado: string; montoAporte: string; porcentajeAporte?: string | number; smnVigente?: string | number; esPlanillaDiferencia?: boolean; baseCalculo?: string | number }[];
   portal?: { liquidacion: { fechaObligacionFormal: string; ufvObligacion?: { valor: number }; ufvPago?: { valor: number }; resultado: Record<string, number | string> } };
   liquidacion?: { ufvVencimiento: string; ufvLiquidacion: string; interesesMora: string; multaSobreIntereses: string; totalLiquidado: string } | null;
 }

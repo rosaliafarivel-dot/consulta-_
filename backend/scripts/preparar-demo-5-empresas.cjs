@@ -403,7 +403,7 @@ async function crearPeriodoEnMora({ empresa, nomina, gestion, mes, fechaVencimie
     nomina.reduce((s, t) => {
       const tasa = t.tipoPersonal === 'RENTISTA' ? 0.03 : 0.1;
       const baseGen = redondear(t.totalGanado * tasa);
-      const dif = t.tipoPersonal === 'RENTISTA' ? 0 : Math.max(0, 3300 - t.totalGanado);
+      const dif = t.tipoPersonal === 'RENTISTA' ? 0 : Math.max(0, 3300 - t.haberBasico);
       return s + baseGen + redondear(dif * 0.1);
     }, 0)
   );
@@ -427,7 +427,7 @@ async function crearPeriodoEnMora({ empresa, nomina, gestion, mes, fechaVencimie
         detalles: {
           create: nomina.map((t) => {
             const tasa = t.tipoPersonal === 'RENTISTA' ? 3 : 10;
-            const dif = t.tipoPersonal === 'RENTISTA' ? 0 : Math.max(0, 3300 - t.totalGanado);
+            const dif = t.tipoPersonal === 'RENTISTA' ? 0 : Math.max(0, 3300 - t.haberBasico);
             const esDif = dif > 0;
             return {
               ciTrabajador: t.ci,

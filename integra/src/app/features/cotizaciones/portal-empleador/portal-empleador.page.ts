@@ -1188,6 +1188,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.importeTotalEnLetras = numeroALetras(this.importeTotalACancelar);
   }
 
+  get totalHaberBasicoBajoSmn(): number {
+    return Number(this.trabajadoresBajoSmnLista.reduce((acc, s) => acc + (Number(s.haberBasico) || 0), 0).toFixed(2));
+  }
+
+  get totalGanadoBajoSmn(): number {
+    return Number(this.trabajadoresBajoSmnLista.reduce((acc, s) => acc + (Number(s.totalGanado) || 0), 0).toFixed(2));
+  }
+
+  get totalAporteEfectivoBajoSmn(): number {
+    return Number(this.trabajadoresBajoSmnLista.reduce((acc, s) => acc + (Number(s.aporteTotalTrabajador) || 0), 0).toFixed(2));
+  }
+
   recalcularEnVivo(): void {
     let totHaber = 0;
     let totBonoAnt = 0;
@@ -1258,14 +1270,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       }
       t.aporteGeneral10 = apBase;
 
-      // 3. Regla SMN (3.300 Bs) y Nivelación (R.A. ASUSS 035/2026)
-      if (tg < this.SMN_VIGENTE && t.tipoPersonal !== 'RENTISTA') {
+      // 3. Regla SMN (3.300 Bs) y Nivelación sobre Haber Básico (R.A. ASUSS 035/2026)
+      if (hb < this.SMN_VIGENTE && t.tipoPersonal !== 'RENTISTA') {
         t.esMenorSmn = true;
-        const dif = Number((this.SMN_VIGENTE - tg).toFixed(2));
+        const dif = Number(Math.max(0, this.SMN_VIGENTE - hb).toFixed(2));
         const apDif = Number((dif * 0.10).toFixed(2));
         t.diferenciaSmn = dif;
         t.aporteDiferencia10 = apDif;
         t.aporteTotalTrabajador = Number((apBase + apDif).toFixed(2));
+        t.condicionLegal = 'Aplica Art. 7 (HB < SMN 3.300 Bs)';
         this.trabajadoresBajoSmnLista.push(t);
 
         totDiferenciaSmn += dif;
@@ -1275,6 +1288,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         t.diferenciaSmn = 0;
         t.aporteDiferencia10 = 0;
         t.aporteTotalTrabajador = apBase;
+        t.condicionLegal = '>= SMN (Normal)';
       }
 
       totHaber += hb;
@@ -1941,11 +1955,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       const sexo = sexoMatch ? (sexoMatch[1].toUpperCase() === 'F' ? 'M' : sexoMatch[1].toUpperCase()) : 'V';
       const fechaIngreso = ingMatch ? ingMatch[1] : '—';
       const tg = Number(d.totalGanado) || 0;
-      const hb = Number(d.haberBasico) || tg;
+      const hb = d.haberBasico !== null && d.haberBasico !== undefined ? Number(d.haberBasico) : tg;
       const otrosBonos = Math.max(0, Number((tg - hb).toFixed(2)));
       const afp = Number((tg * 0.1271).toFixed(2));
-      const esMenorSmn = Boolean(d.esMenorSmn || d.esPlanillaDiferencia);
       const tipoPersonal = Number(d.porcentajeAporte) === 3 ? 'RENTISTA' : 'PERMANENTE';
+      const esMenorSmn = d.esMenorSmn !== undefined || d.esPlanillaDiferencia !== undefined
+        ? Boolean(d.esMenorSmn ?? d.esPlanillaDiferencia)
+        : (tipoPersonal !== 'RENTISTA' && hb < this.SMN_VIGENTE);
+      const difCalc = esMenorSmn ? Number(Math.max(0, this.SMN_VIGENTE - hb).toFixed(2)) : 0;
+      const apDifCalc = esMenorSmn ? Number((difCalc * 0.10).toFixed(2)) : 0;
       return {
         ci: String(d.ciTrabajador || ''),
         apellidosNombres: String(d.nombreTrabajador || ''),
@@ -1971,8 +1989,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         liquidoPagable: Number(Math.max(0, tg - afp).toFixed(2)),
         tipoPersonal,
         esMenorSmn,
-        diferenciaSmn: Number(d.diferenciaSmn) || 0,
-        aporteDiferencia10: Number(d.aporteDiferencia10) || 0,
+        diferenciaSmn: d.diferenciaSmn !== undefined ? Number(d.diferenciaSmn) : difCalc,
+        aporteDiferencia10: d.aporteDiferencia10 !== undefined ? Number(d.aporteDiferencia10) : apDifCalc,
         aporteTotalTrabajador: Number(d.aporteTotalTrabajador ?? d.montoAporte) || 0,
       };
     });

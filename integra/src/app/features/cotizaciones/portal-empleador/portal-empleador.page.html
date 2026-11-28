@@ -797,7 +797,7 @@
                 </td>
                 <td class="text-right col-highlight">
                   <strong>{{ t.totalGanado | number:'1.2-2' }}</strong>
-                  <span *ngIf="t.esMenorSmn" class="badge-sub-smn" title="Menor al SMN (Bs 3.300)">Aplica SMN</span>
+                  <span *ngIf="t.esMenorSmn" class="badge-sub-smn" title="Haber Básico menor al SMN (Bs 3.300,00)">Aplica SMN</span>
                 </td>
 
                 <td class="text-right text-muted">{{ t.afp | number:'1.2-2' }}</td>
@@ -860,7 +860,7 @@
               <ion-icon name="shield-half-outline"></ion-icon>
               <div>
                 <h4>Subtabla de Nivelación al Salario Mínimo Nacional (SMN)</h4>
-                <details class="portal-disclosure"><summary>Normativa de nivelación SMN</summary><p>Aplicación de la <strong>R.A. ASUSS Nº 035/2026</strong> y <strong>Art. 7 del Reglamento de Cotizaciones CSCyRA</strong>: Se nivelan los contratos de medio tiempo o carga horaria diferenciada cobrando el 10% sobre la diferencia para garantizar la cobertura total de salud.</p></details>
+                <details class="portal-disclosure"><summary>Normativa de nivelación SMN</summary><p>Aplicación de la <strong>R.A. ASUSS Nº 035/2026</strong> y <strong>Art. 7 del Reglamento de Cotizaciones CSCyRA</strong>: Se nivelan los trabajadores activos cuyo <strong>Haber Básico sea menor a Bs 3.300,00</strong> (independientemente de los bonos percibidos), cobrando el 10% adicional sobre la diferencia <code>(3.300 - Haber Básico)</code>.</p></details>
               </div>
             </div>
             <div class="sh-right">
@@ -875,9 +875,10 @@
                 <th>Cédula de Identidad</th>
                 <th>Apellidos y Nombres</th>
                 <th>Cargo / Modalidad</th>
-                <th class="text-right">Total Ganado Declarado</th>
+                <th class="text-right">Haber Básico</th>
+                <th class="text-right">Total Ganado</th>
                 <th class="text-right">SMN de Referencia</th>
-                <th class="text-right highlight-diff">Diferencia a Completar</th>
+                <th class="text-right highlight-diff">Diferencia al SMN (3.300 - HB)</th>
                 <th class="text-right highlight-subaporte">Aporte 10% Nivelación</th>
                 <th class="text-right col-csc">Aporte Total Efectivo</th>
               </tr>
@@ -888,20 +889,24 @@
                 <td><strong>{{ s.ci }}</strong></td>
                 <td>{{ s.apellidosNombres }}</td>
                 <td><span class="badge-cargo">{{ s.cargo }}</span></td>
+                <td class="text-right">Bs {{ s.haberBasico | number:'1.2-2' }}</td>
                 <td class="text-right">Bs {{ s.totalGanado | number:'1.2-2' }}</td>
                 <td class="text-right text-muted">Bs {{ SMN_VIGENTE | number:'1.2-2' }}</td>
                 <td class="text-right highlight-diff"><strong>Bs {{ s.diferenciaSmn | number:'1.2-2' }}</strong></td>
                 <td class="text-right highlight-subaporte"><strong>Bs {{ s.aporteDiferencia10 | number:'1.2-2' }}</strong></td>
-                <td class="text-right col-csc"><strong>Bs {{ s.aporteTotalTrabajador | number:'1.2-2' }}</strong> (10% SMN)</td>
+                <td class="text-right col-csc"><strong>Bs {{ s.aporteTotalTrabajador | number:'1.2-2' }}</strong></td>
               </tr>
             </tbody>
             <tfoot>
               <tr class="totals-row">
-                <td colspan="6" class="text-bold">TOTAL NIVELACIÓN DIFERENCIAL SMN:</td>
+                <td colspan="4" class="text-bold">TOTAL NIVELACIÓN DIFERENCIAL SMN:</td>
+                <td class="text-right text-bold">Bs {{ totalHaberBasicoBajoSmn | number:'1.2-2' }}</td>
+                <td class="text-right text-bold">Bs {{ totalGanadoBajoSmn | number:'1.2-2' }}</td>
+                <td></td>
                 <td class="text-right text-bold highlight-diff">Bs {{ totalesGrilla.totalDiferenciaSmn | number:'1.2-2' }}</td>
                 <td class="text-right text-bold highlight-subaporte">Bs {{ totalesGrilla.subtotalPlanillaDiferencia | number:'1.2-2' }}</td>
                 <td class="text-right text-bold col-csc">
-                  Bs {{ (trabajadoresBajoSmnLista.length * 330) | number:'1.2-2' }}
+                  Bs {{ totalAporteEfectivoBajoSmn | number:'1.2-2' }}
                 </td>
               </tr>
             </tfoot>
@@ -2282,9 +2287,10 @@
               <th>CI</th>
               <th>Apellidos y Nombres</th>
               <th>Cargo</th>
+              <th class="text-right">Haber Básico</th>
               <th class="text-right">Total Ganado</th>
               <th class="text-right">SMN Base</th>
-              <th class="text-right">Diferencia Faltante</th>
+              <th class="text-right">Diferencia (3.300 - HB)</th>
               <th class="text-right">Aporte 10% Dif.</th>
               <th class="text-right">Aporte Total Efectivo</th>
             </tr>
@@ -2295,19 +2301,23 @@
               <td>{{ s.ci }}</td>
               <td>{{ s.apellidosNombres }}</td>
               <td>{{ s.cargo }}</td>
+              <td class="text-right">Bs {{ s.haberBasico | number:'1.2-2' }}</td>
               <td class="text-right">Bs {{ s.totalGanado | number:'1.2-2' }}</td>
               <td class="text-right">Bs {{ SMN_VIGENTE | number:'1.2-2' }}</td>
               <td class="text-right">Bs {{ s.diferenciaSmn | number:'1.2-2' }}</td>
               <td class="text-right"><strong>Bs {{ s.aporteDiferencia10 | number:'1.2-2' }}</strong></td>
-              <td class="text-right"><strong>Bs {{ s.aporteTotalTrabajador | number:'1.2-2' }}</strong> (10% SMN)</td>
+              <td class="text-right"><strong>Bs {{ s.aporteTotalTrabajador | number:'1.2-2' }}</strong></td>
             </tr>
           </tbody>
           <tfoot>
             <tr>
-              <td colspan="6" class="text-bold">TOTAL NIVELACIÓN SMN:</td>
+              <td colspan="4" class="text-bold">TOTAL NIVELACIÓN SMN:</td>
+              <td class="text-right text-bold">Bs {{ totalHaberBasicoBajoSmn | number:'1.2-2' }}</td>
+              <td class="text-right text-bold">Bs {{ totalGanadoBajoSmn | number:'1.2-2' }}</td>
+              <td></td>
               <td class="text-right text-bold">Bs {{ totalesGrilla.totalDiferenciaSmn | number:'1.2-2' }}</td>
               <td class="text-right text-bold">Bs {{ totalesGrilla.subtotalPlanillaDiferencia | number:'1.2-2' }}</td>
-              <td class="text-right text-bold">Bs {{ (trabajadoresBajoSmnLista.length * 330) | number:'1.2-2' }}</td>
+              <td class="text-right text-bold">Bs {{ totalAporteEfectivoBajoSmn | number:'1.2-2' }}</td>
             </tr>
           </tfoot>
         </table>

@@ -754,7 +754,27 @@ export class PlanillasPage implements OnInit, OnDestroy {
       },
     });
   }
-  bs(valor: string | undefined) { return valor === undefined ? 'No registrado' : `Bs ${Number(valor).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+  bs(valor: string | number | undefined) { return valor === undefined ? 'No registrado' : `Bs ${Number(valor).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`; }
+  aplicaNivelacionSmn(t: NonNullable<DeclaracionGestion['datos']['detalles']>[number]): boolean {
+    if (typeof t.esPlanillaDiferencia === 'boolean') return t.esPlanillaDiferencia;
+    if (Number(t.porcentajeAporte) === 3) return false;
+    const smn = Number(t.smnVigente) || 3300;
+    const hb = t.haberBasico !== undefined && t.haberBasico !== null ? Number(t.haberBasico) : Number(t.totalGanado);
+    return Number.isFinite(hb) && hb < smn;
+  }
+  diferenciaSmnDetalle(t: NonNullable<DeclaracionGestion['datos']['detalles']>[number]): string {
+    if (!this.aplicaNivelacionSmn(t)) return '0.00';
+    if (t.esPlanillaDiferencia === true && t.baseCalculo !== undefined && t.baseCalculo !== null) {
+      return Number(t.baseCalculo).toFixed(2);
+    }
+    const smn = Number(t.smnVigente) || 3300;
+    const hb = t.haberBasico !== undefined && t.haberBasico !== null ? Number(t.haberBasico) : Number(t.totalGanado);
+    return Math.max(0, smn - (Number(hb) || 0)).toFixed(2);
+  }
+  aporteDiferenciaDetalle(t: NonNullable<DeclaracionGestion['datos']['detalles']>[number]): string {
+    if (!this.aplicaNivelacionSmn(t)) return '0.00';
+    return (Number(this.diferenciaSmnDetalle(t)) * 0.10).toFixed(2);
+  }
   private mostrarError(e: unknown) { this.error = this.textoError(e); }
   private textoError(e: unknown) { const error = e as { error?: { error?: { message?: string } } }; return error?.error?.error?.message || 'No se pudo completar la operación. Verifique la conexión y reintente.'; }
 }

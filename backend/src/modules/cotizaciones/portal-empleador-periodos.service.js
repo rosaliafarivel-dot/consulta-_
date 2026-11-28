@@ -121,7 +121,7 @@ async function generarSiguienteCodigoNtc(tx, { regional = 'LP', gestion = new Da
 
 function extraerCodigoCut(planilla) {
   if (!planilla) return null;
-  if (planilla.codigoTramite) return String(planilla.codigoTramite).trim();
+  if (planilla.codigoTramite && !planilla.codigoTramite.startsWith('MORA-')) return String(planilla.codigoTramite).trim();
   if (planilla.codigoCut) return String(planilla.codigoCut).trim();
   const obs = String(planilla.observaciones || '');
   const matchNtc = obs.match(/\b(NTC-[A-Z]{2}-\d{2}-\d{6})\b/i);
@@ -130,6 +130,7 @@ function extraerCodigoCut(planilla) {
   if (matchCut) return matchCut[1].toUpperCase();
   const matchCot = obs.match(/\b(COT-01-[A-Z0-9-]+)\b/i);
   if (matchCot) return matchCot[1].toUpperCase();
+  if (planilla.estado === 'EN_MORA' || !planilla.presentadaEn) return null;
   const reg = normalizarSiglaRegional(planilla.regional || planilla.regionalMora || 'LP');
   const yy = String(planilla.periodoGestion || new Date().getFullYear()).slice(-2);
   return `NTC-${reg}-${yy}-${String(planilla.id || 0).padStart(6, '0')}`;

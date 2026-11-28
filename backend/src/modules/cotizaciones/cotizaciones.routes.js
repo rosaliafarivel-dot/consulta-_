@@ -1,32 +1,12 @@
 const { Router } = require('express');
-const multer = require('multer');
 const { authJwt } = require('../../middleware/auth-jwt');
 const controller = require('./cotizaciones.controller');
-
-// Configuración de Multer para procesamiento de planillas Excel/CSV en memoria
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB máximo
-});
-
-function procesarSubidaArchivo(req, res, next) {
-  upload.any()(req, res, (err) => {
-    if (err) return next(err);
-    if (req.files && req.files.length > 0) {
-      req.file = req.files.find((f) => f.fieldname === 'archivo' || f.fieldname === 'file') || req.files[0];
-    }
-    next();
-  });
-}
 
 // ─── Rutas anidadas bajo /api/empresas/:empresaId/cotizaciones ────────────────
 const porEmpresa = Router({ mergeParams: true });
 
 // * GET  /api/empresas/:empresaId/cotizaciones/planillas
 porEmpresa.get('/planillas', authJwt, controller.listarPlanillas);
-
-// * GET  /api/empresas/:empresaId/cotizaciones/planillas/plantilla-ovt
-porEmpresa.get('/planillas/plantilla-ovt', authJwt, controller.descargarPlantillaOvt);
 
 // * POST /api/empresas/:empresaId/cotizaciones/planillas
 porEmpresa.post('/planillas', authJwt, controller.crearPlanilla);
@@ -36,9 +16,6 @@ porEmpresa.post('/planillas/pre-recepcion', authJwt, controller.preRecepcionarPl
 
 // * POST /api/empresas/:empresaId/cotizaciones/planillas/:id/aprobar-ventanilla
 porEmpresa.post('/planillas/:id/aprobar-ventanilla', authJwt, controller.aprobarPlanillaVentanilla);
-
-// * POST /api/empresas/:empresaId/cotizaciones/planillas/importar (multer.memoryStorage())
-porEmpresa.post('/planillas/importar', authJwt, procesarSubidaArchivo, controller.importarPlanillaExcel);
 
 // * GET  /api/empresas/:empresaId/cotizaciones/planillas/:id
 porEmpresa.get('/planillas/:id', authJwt, controller.obtenerPlanilla);
@@ -100,7 +77,6 @@ general.post('/planillas/:id/liquidar-mora', authJwt, controller.liquidarMora);
 general.get('/planillas/:id/liquidaciones', authJwt, controller.listarLiquidacionesPorPlanilla);
 
 // Planillas directas
-general.get('/planillas/plantilla-ovt', authJwt, controller.descargarPlantillaOvt);
 general.get('/planillas', authJwt, controller.listarPlanillas);
 general.post('/planillas/pre-recepcion', authJwt, controller.preRecepcionarPlanilla);
 general.post('/planillas/:id/aprobar-ventanilla', authJwt, controller.aprobarPlanillaVentanilla);
@@ -170,18 +146,6 @@ portalEmpleador.get('/autogenerar-planilla', controller.autogenerarPlanillaPorta
 // * POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea (Grilla Web Interactiva)
 portalEmpleador.post('/empresas/:empresaId/declarar-en-linea', controller.declararPlanillaEnLineaPortal);
 portalEmpleador.post('/declarar-en-linea', controller.declararPlanillaEnLineaPortal);
-
-// * GET /api/portal-empleador/empresas/:empresaId/plantilla-ovt (Opción secundaria masiva Excel)
-portalEmpleador.get('/empresas/:empresaId/plantilla-ovt', controller.descargarPlantillaOvt);
-portalEmpleador.get('/plantilla-ovt', controller.descargarPlantillaOvt);
-
-// * POST /api/portal-empleador/empresas/:empresaId/pre-declarar-excel
-portalEmpleador.post(
-  '/empresas/:empresaId/pre-declarar-excel',
-  procesarSubidaArchivo, acceso.limitarEmpresa,
-  controller.preDeclararPlanillaExcelPortal
-);
-portalEmpleador.post('/pre-declarar-excel', procesarSubidaArchivo, acceso.limitarEmpresa, controller.preDeclararPlanillaExcelPortal);
 
 // * GET /api/portal-empleador/empresas/:empresaId/periodos-sugeridos (Detector de mora y correlatividad)
 portalEmpleador.get('/empresas/:empresaId/periodos-sugeridos', controller.obtenerPeriodosSugeridosPortal);

@@ -118,7 +118,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     page.verificarCot01();
   }
 
-  it('aplica fondo blanco y texto negro a los formularios al imprimir, incluso con fondos activados', () => {
+  it('aplica fondo blanco y texto negro a los formularios al imprimir, incluso con fondos activados', async () => {
     dashboard();
     page.liquidacionDisponible = true;
     page.imprimiendoHistorial = true;
@@ -129,7 +129,13 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     // raíces de TestBed/Ionic entre suites puede dejarlo desconectado.
     const contenedor = document.createElement('div');
     document.body.appendChild(contenedor);
-    contenedor.appendChild(element);
+    const hostImpresion = document.createElement('div');
+    for (const attr of Array.from(element.attributes)) {
+      hostImpresion.setAttribute(attr.name, attr.value);
+    }
+    hostImpresion.appendChild(impresion);
+    contenedor.appendChild(hostImpresion);
+    await fixture.whenStable();
     const reglas: CSSMediaRule[] = [];
     for (const hoja of Array.from(document.styleSheets)) {
       for (const regla of Array.from(hoja.cssRules)) {
@@ -189,8 +195,39 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(datos.trabajadores[0].otrosBonos).toBe(75);
     expect(datos.trabajadores[0].liquidoPagable).toBe(t.liquidoPagable);
     expect(datos.totales.totalBonoAntiguedad).toBe(100);
-    expect(datos.totales.totalDiferenciaSmn).toBe(200);
+    expect(datos.totales.totalDiferenciaSmn).toBe(800);
     expect(datos.representanteLegal.nombre).toBe('REPRESENTANTE QA');
+  });
+
+  it('aplica nivelación SMN cuando Haber Básico < 3.300 aunque Total Ganado supere 3.300 por bonos', () => {
+    dashboard();
+    page.trabajadoresGrilla = [
+      { ...trabajador(), haberBasico: 2500, bonoProduccion: 1000, totalGanado: 3500, tipoPersonal: 'PERMANENTE' },
+      { ...trabajador(), ci: 'RENT-1', haberBasico: 2000, bonoProduccion: 0, totalGanado: 2000, tipoPersonal: 'RENTISTA' },
+    ];
+    page.pasoActual = 2;
+    page.recalcularEnVivo();
+    fixture.detectChanges();
+
+    expect(page.trabajadoresBajoSmnLista.length).toBe(1);
+    const nivelado = page.trabajadoresBajoSmnLista[0];
+    expect(nivelado.haberBasico).toBe(2500);
+    expect(nivelado.totalGanado).toBe(3500);
+    expect(nivelado.aporteGeneral10).toBe(350);
+    expect(nivelado.diferenciaSmn).toBe(800);
+    expect(nivelado.aporteDiferencia10).toBe(80);
+    expect(nivelado.aporteTotalTrabajador).toBe(430);
+    expect(page.totalAporteEfectivoBajoSmn).toBe(430);
+    // 350 + 80 (permanente nivelado) + 60 (rentista 3% sobre 2000 sin nivelación) = 490
+    expect(page.totalesGrilla.totalConsolidadoAporte).toBe(490);
+
+    const subtabla = element.querySelector('.subtabla-smn-container');
+    expect(subtabla).not.toBeNull();
+    expect(subtabla!.textContent).toContain('2,500.00');
+    expect(subtabla!.textContent).toContain('3,500.00');
+    expect(subtabla!.textContent).toContain('800.00');
+    expect(subtabla!.textContent).toContain('430.00');
+    expect(subtabla!.textContent).not.toContain('(10% SMN)');
   });
 
   for (const datos of ['{sesion incompleta', 'null', '{}', '{"token":"","empresa":{"id":1}}', '{"token":"qa","empresa":null}']) {

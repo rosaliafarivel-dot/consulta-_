@@ -68,17 +68,18 @@ El subsistema de cotizaciones y planillas salariales se rige bajo la Ley Nº 924
    - Base de cálculo: Haber Básico + Bono de Antigüedad + Producción + Frontera + Horas Extras + Dominicales + Otros Bonos cotizables (excluye aguinaldo).
 
 2. **Regla de Nivelación al Salario Mínimo Nacional (SMN):**
-   - Parámetro legal: Ninguna cotización patronal en salud puede ser inferior al 10% del SMN fijado por el Gobierno Central (valor vigente: **Bs 3.300,00**).
-   - En contratos a tiempo parcial o carga horaria diferenciada donde `Total Ganado < SMN`:
-     - Planilla General: Se cotiza el 10% sobre el Total Ganado real.
-     - Subtabla de Nivelación SMN: Se calcula la diferencia `(3.300 - Total Ganado)` y se cobra el 10% de dicha diferencia.
-     - Resultado: El empleador aporta un consolidado de **Bs 330,00** por trabajador (10% de Bs 3.300), garantizando el financiamiento y la vigencia de derechos.
+   - Parámetro legal: Ninguna cotización patronal en salud de trabajadores activos (excluye rentistas al 3%) puede calcularse con un Haber Básico inferior al SMN fijado por el Gobierno Central (valor vigente: **Bs 3.300,00**).
+   - Condición de evaluación: `haberBasico < 3.300` (aplica siempre que el Haber Básico sea menor a Bs 3.300, incluso si los bonos hacen que `totalGanado >= 3.300`).
+   - Fórmulas por trabajador:
+     - Planilla General (Tabla 1): Se cotiza el 10% sobre el `Total Ganado` real (`aporteBase10 = totalGanado * 0.10`).
+     - Subtabla de Nivelación SMN (Tabla 2): Se calcula la diferencia `(3.300 - Haber Básico)` y se cobra el 10% adicional sobre dicha diferencia (`aporteDiferencia10 = diferenciaSmn * 0.10`).
+     - Consolidado: `aporteTotalTrabajador = aporteBase10 + aporteDiferencia10` (ej. HB = 2.500 + Bonos = 1.000 $\rightarrow$ TG = 3.500 $\rightarrow$ 350 + 80 = **Bs 430,00**).
 
 3. **Ciclo Transaccional y Código Único de Trámite (CUT):**
    - **Portal del Empleador (`/portal-empleador`):**
      - Aislado del shell médico/interno de INTEGRA.
      - Autenticación con Número Patronal CSC (ej. `730-01-0046`) y cambio obligatorio de contraseña en primer login.
-     - Flujo guiado en 3 pasos: (1) Selección de período con clonación automática del mes previo o carga Excel MinTrabajo de 24 columnas $\rightarrow$ (2) Grilla editable MinTrabajo y Subtabla SMN reactiva $\rightarrow$ (3) Liquidación FORM-COT-01 y emisión de Código CUT.
+     - Flujo 100% digital en grilla web y salida exclusiva en PDF (sin importación ni descarga de Excel/CSV OVT): selección de período con clonación automática/padrón $\rightarrow$ grilla editable MinTrabajo y Subtabla SMN reactiva $\rightarrow$ liquidación FORM-COT-01 y emisión de Código CUT.
      - Al confirmar declaración se emite la Proforma con Código CUT y el PDF Unificado de Trámite.
    - **Ventanilla de Cotizaciones INTEGRA (`/cotizaciones/planillas`):**
      - El funcionario busca el trámite por CUT o N° Patronal.

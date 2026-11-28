@@ -273,4 +273,35 @@ describe('PortalDocumentosPdfService', () => {
     expect(contenido).not.toContain('Firma Empleador / Representante');
     expect(contenido).not.toContain('Sello y Firma de Recepci');
   });
+
+  it('muestra Haber Básico, Total Ganado y suma real (Bs 430,00) en la Subtabla SMN cuando hay bonos sobre HB < 3.300', async () => {
+    const datos = baseDatos(false, true);
+    datos.trabajadores[0] = {
+      ...datos.trabajadores[0],
+      haberBasico: 2500,
+      bonoProduccion: 1000,
+      totalGanado: 3500,
+      esMenorSmn: true,
+      diferenciaSmn: 800,
+      aporteDiferencia10: 80,
+      aporteTotalTrabajador: 430,
+    };
+    datos.trabajadoresBajoSmn = [datos.trabajadores[0]];
+    datos.totales.totalHaberBasico = 2500;
+    datos.totales.totalGanadoGlobal = 3500;
+    datos.totales.totalDiferenciaSmn = 800;
+    datos.totales.subtotalPlanillaDiferencia = 80;
+    datos.totales.totalConsolidadoAporte = 430;
+
+    const { doc } = await service.construirPlanillaSueldosDoc(datos);
+    const contenido = doc.output();
+    expect(contenido).toContain('Haber B');
+    expect(contenido).toContain('Diferencia');
+    expect(contenido).toContain('\\(3.300-HB\\)');
+    expect(contenido).toContain('Bs 2,500.00');
+    expect(contenido).toContain('Bs 3,500.00');
+    expect(contenido).toContain('Bs 800.00');
+    expect(contenido).toContain('Bs 80.00');
+    expect(contenido).toContain('Bs 430.00');
+  });
 });

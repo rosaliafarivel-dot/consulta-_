@@ -1,7 +1,6 @@
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./cotizaciones.service');
 const UfvService = require('../../services/ufv.service');
-const ApiError = require('../../utils/api-error');
 
 // ─── Planillas de Salarios ───────────────────────────────────────────────────
 
@@ -33,33 +32,6 @@ const aprobarPlanillaVentanilla = asyncHandler(async (req, res) => {
   res.json({ data: await service.aprobarPlanillaVentanilla(planillaId, req.body || {}, req, empresaId) });
 });
 
-const descargarPlantillaOvt = asyncHandler(async (req, res) => {
-  const empresaId = req.params.empresaId || req.query.empresaId;
-  const gestion = req.query.gestion || req.query.periodoGestion || new Date().getFullYear();
-  const mes = req.query.mes || req.query.periodoMes || new Date().getMonth() + 1;
-
-  const buffer = req.portal ? await require('../gestion-planillas/plantilla-portal').generar(req.portal.empresaId, gestion, mes)
-    : await service.generarPlantillaOvtExcel(empresaId, gestion, mes);
-
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', 'attachment; filename="Planilla_Sueldos_Ministerio_Trabajo_OVT.xlsx"');
-  res.send(buffer);
-});
-
-const importarPlanillaExcel = asyncHandler(async (req, res) => {
-  const empresaId = req.params.empresaId || req.body.empresaId;
-  const gestion = req.body.gestion || req.body.periodoGestion || new Date().getFullYear();
-  const mes = req.body.mes || req.body.periodoMes || new Date().getMonth() + 1;
-  const buffer = req.file?.buffer;
-
-  if (!buffer) {
-    throw new ApiError(400, 'archivo_requerido', 'Debe adjuntar un archivo Excel (.xlsx/.xls) o CSV en el campo "archivo"');
-  }
-
-  const data = await service.importarPlanillaExcel(empresaId, gestion, mes, buffer, req);
-  res.status(201).json({ data });
-});
-
 // ─── Portal del Empleador ─────────────────────────────────────────────────────
 
 
@@ -78,20 +50,6 @@ const autenticarEmpleadorPortal = asyncHandler(async (req, res) => {
 
 const listarEmpresasDemoPortal = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarEmpresasDemoPortal() });
-});
-
-const preDeclararPlanillaExcelPortal = asyncHandler(async (req, res) => {
-  const empresaId = req.params.empresaId || req.body.empresaId;
-  const gestion = req.body.gestion || req.body.periodoGestion || new Date().getFullYear();
-  const mes = req.body.mes || req.body.periodoMes || new Date().getMonth() + 1;
-  const buffer = req.file?.buffer;
-
-  if (!buffer) {
-    throw new ApiError(400, 'archivo_requerido', 'Debe adjuntar un archivo Excel (.xlsx/.xls) o CSV en el campo "archivo"');
-  }
-
-  const data = await service.preDeclararPlanillaExcelPortal(empresaId, gestion, mes, buffer, req);
-  res.status(201).json({ data });
 });
 
 const autogenerarPlanillaPortal = asyncHandler(async (req, res) => {
@@ -273,8 +231,6 @@ module.exports = {
   crearPlanilla,
   preRecepcionarPlanilla,
   aprobarPlanillaVentanilla,
-  descargarPlantillaOvt,
-  importarPlanillaExcel,
   actualizarPlanilla,
   cambiarEstadoPlanilla,
   eliminarPlanilla,
@@ -307,7 +263,6 @@ module.exports = {
   listarEmpresasDemoPortal,
   autogenerarPlanillaPortal,
   declararPlanillaEnLineaPortal,
-  preDeclararPlanillaExcelPortal,
   listarMisDeclaracionesPortal,
   obtenerPeriodosSugeridosPortal,
 };

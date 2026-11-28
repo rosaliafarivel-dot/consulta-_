@@ -438,15 +438,16 @@ export class PortalDocumentosPdfService {
       );
 
       const columnasSmn: ColumnaTablaPdf[] = [
-        { titulo: 'N°', ancho: 10, alineacion: 'center' },
-        { titulo: 'Cédula de Identidad', ancho: 28, alineacion: 'left' },
-        { titulo: 'Apellidos y Nombres', ancho: 65, alineacion: 'left' },
-        { titulo: 'Cargo / Modalidad', ancho: 44, alineacion: 'left' },
-        { titulo: 'Total Ganado Declarado', ancho: 28, alineacion: 'right' },
-        { titulo: 'SMN de Referencia', ancho: 26, alineacion: 'right' },
-        { titulo: 'Diferencia a Completar', ancho: 28, alineacion: 'right' },
-        { titulo: 'Aporte 10% Nivelación', ancho: 28, alineacion: 'right' },
-        { titulo: 'Aporte Total Efectivo', ancho: 28, alineacion: 'right' },
+        { titulo: 'N°', ancho: 9, alineacion: 'center' },
+        { titulo: 'Cédula de Identidad', ancho: 25, alineacion: 'left' },
+        { titulo: 'Apellidos y Nombres', ancho: 54, alineacion: 'left' },
+        { titulo: 'Cargo / Modalidad', ancho: 37, alineacion: 'left' },
+        { titulo: 'Haber Básico', ancho: 26, alineacion: 'right' },
+        { titulo: 'Total Ganado', ancho: 26, alineacion: 'right' },
+        { titulo: 'SMN de Referencia', ancho: 25, alineacion: 'right' },
+        { titulo: 'Diferencia (3.300-HB)', ancho: 29, alineacion: 'right' },
+        { titulo: 'Aporte 10% Nivelación', ancho: 27, alineacion: 'right' },
+        { titulo: 'Aporte Total Efectivo', ancho: 27, alineacion: 'right' },
       ];
 
       const filasSmn: FilaTablaPdf[] = datos.trabajadoresBajoSmn.map((s, idx) => ({
@@ -455,6 +456,7 @@ export class PortalDocumentosPdfService {
           s.ci || '—',
           s.apellidosNombres || '—',
           s.cargo || 'EMPLEADO',
+          `Bs ${this.formatearMonto(s.haberBasico)}`,
           `Bs ${this.formatearMonto(s.totalGanado)}`,
           `Bs ${this.formatearMonto(datos.smnVigente)}`,
           `Bs ${this.formatearMonto(s.diferenciaSmn)}`,
@@ -463,6 +465,10 @@ export class PortalDocumentosPdfService {
         ],
       }));
 
+      const totHaberBajoSmn = datos.trabajadoresBajoSmn.reduce((acc, s) => acc + (Number(s.haberBasico) || 0), 0);
+      const totGanadoBajoSmn = datos.trabajadoresBajoSmn.reduce((acc, s) => acc + (Number(s.totalGanado) || 0), 0);
+      const totAporteEfectivoBajoSmn = datos.trabajadoresBajoSmn.reduce((acc, s) => acc + (Number(s.aporteTotalTrabajador) || 0), 0);
+
       filasSmn.push({
         esTotal: true,
         celdas: [
@@ -470,11 +476,12 @@ export class PortalDocumentosPdfService {
           '',
           'TOTAL NIVELACIÓN DIFERENCIAL SMN',
           `${datos.trabajadoresBajoSmn.length} caso(s)`,
-          '',
+          `Bs ${this.formatearMonto(totHaberBajoSmn)}`,
+          `Bs ${this.formatearMonto(totGanadoBajoSmn)}`,
           '',
           `Bs ${this.formatearMonto(datos.totales.totalDiferenciaSmn)}`,
           `Bs ${this.formatearMonto(datos.totales.subtotalPlanillaDiferencia)}`,
-          `Bs ${this.formatearMonto(datos.trabajadoresBajoSmn.length * 330)}`,
+          `Bs ${this.formatearMonto(totAporteEfectivoBajoSmn)}`,
         ],
       });
 
