@@ -15,6 +15,7 @@ const crear = asyncHandler(async (req, res) => {
   const {
     mpr_razon_social, mpr_nit, mpr_direccion, mpr_telefono, mpr_sector,
     mpr_fecha_emision_licencia, mpr_tipo_empleador, mpr_representante_legal,
+    mpr_celular_oficial, mpr_correo_oficial, mpr_empleado_contacto,
   } = req.body || {};
 
   if (!mpr_razon_social || !mpr_nit || !mpr_direccion || !mpr_telefono || !mpr_sector) {
@@ -23,9 +24,13 @@ const crear = asyncHandler(async (req, res) => {
   if (!mpr_fecha_emision_licencia || !String(mpr_fecha_emision_licencia).trim()) {
     throw new ApiError(400, 'datos_invalidos', 'La fecha de emisión de la licencia de funcionamiento es requerida');
   }
-  // El representante legal sólo se exige a las personas jurídicas.
-  if (requiereRepresentanteLegal(mpr_tipo_empleador) && !String(mpr_representante_legal ?? '').trim()) {
-    throw new ApiError(400, 'datos_invalidos', 'El representante legal es requerido para este tipo de empleador');
+  if (!String(mpr_celular_oficial ?? '').trim() || !String(mpr_correo_oficial ?? '').trim()) {
+    throw new ApiError(400, 'datos_invalidos', 'El celular y el correo oficiales son requeridos');
+  }
+  const tieneRepresentante = requiereRepresentanteLegal(mpr_tipo_empleador) &&
+    String(mpr_representante_legal ?? '').trim();
+  if (!tieneRepresentante && !String(mpr_empleado_contacto ?? '').trim()) {
+    throw new ApiError(400, 'datos_invalidos', 'Indique un representante legal o un empleado de contacto');
   }
 
   const data = await service.crear(req.body);
@@ -48,5 +53,11 @@ const actualizar = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
-const obtener = asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id) }));
-module.exports = { listar, obtener, crear, actualizar };
+const listarActividades = (_req, res) => res.json({ data: service.actividadesEconomicas });
+
+const previsualizarPatronal = asyncHandler(async (req, res) => {
+  const numero = await service.previsualizarPatronal(req.query.sector, req.query.regional);
+  res.set('Cache-Control', 'no-store').json({ data: { numero } });
+});
+
+module.exports = { listar, listarActividades, crear, actualizar, previsualizarPatronal };

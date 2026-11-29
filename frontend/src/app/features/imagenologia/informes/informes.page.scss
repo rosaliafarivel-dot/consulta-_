@@ -1,0 +1,28 @@
+@use '../pantallas-imagen';
+
+.tabla-scroll { --ancho-tabla: 41rem; }
+
+.datos-informe {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  padding: var(--space-4);
+  margin: 0;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--glass-border-soft);
+
+  dt { margin-bottom: 4px; color: var(--text-secondary); font-weight: 600; }
+  dd { margin: 0; }
+}
+
+.texto-informe p {
+  margin: 0;
+  font-size: .9375rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.conclusion h3 { color: var(--brand-primary); }

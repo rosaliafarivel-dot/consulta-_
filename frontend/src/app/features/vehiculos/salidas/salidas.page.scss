@@ -1,0 +1,26 @@
+.acciones-salida {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.tabla-movimientos { min-width: 1050px; }
+.tipo-movimiento {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(0, 121, 107, .1);
+  color: #00796B;
+  font-size: .76rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.tipo-movimiento.tipo-ambulancia { background: rgba(198, 40, 40, .1); color: #C62828; }
+.acciones-movimiento { min-width: 155px; white-space: nowrap; }
+.detalle-icono-ambulancia { background: #C62828; }
+
+@media (max-width: 768px) {
+  .acciones-salida { padding: 0 12px 10px; }
+  .acciones-salida ion-button { flex: 1 1 160px; }
+}

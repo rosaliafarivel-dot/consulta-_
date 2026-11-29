@@ -1,0 +1,63 @@
+<ion-content>
+  <app-page-scaffold titulo="Equipamiento de imagenología" subtitulo="Consulta la ubicación y el estado de los equipos.">
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+    <div *ngIf="errorCarga" class="panel aviso aviso-acciones" role="status">
+      <span>No se pudo cargar el equipamiento.</span>
+      <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga">
+      <div class="metricas">
+        <div class="metrica" data-color="success"><strong>{{ contar('operativo') }}</strong><span>Operativos</span></div>
+        <div class="metrica" data-color="warning"><strong>{{ contar('mantenimiento') }}</strong><span>En mantenimiento</span></div>
+        <div class="metrica" data-color="danger"><strong>{{ contar('fuera_servicio') }}</strong><span>Fuera de servicio</span></div>
+      </div>
+      <div class="panel controles" role="group" aria-label="Buscar y filtrar equipos">
+        <ion-searchbar aria-label="Buscar por equipo, marca, modelo o sala" placeholder="Buscar por equipo, marca, modelo o sala" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+        <ion-select label="Estado" labelPlacement="stacked" interface="action-sheet" [value]="filtroEstado"
+                    (ionChange)="filtroEstado = $event.detail.value; pagina = 1">
+          <ion-select-option *ngFor="let e of estados" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+        </ion-select>
+      </div>
+      <section class="panel" aria-labelledby="tabla-imagen">
+        <ng-container *ngIf="filtradosPorEstado | filtrarImagen:filtro:['eqp_nombre', 'eqp_tipo', 'eqp_marca', 'eqp_modelo', 'eqp_sala'] as filas">
+          <header class="panel-cabecera">
+            <h2 id="tabla-imagen">Equipos registrados</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ equipos.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else listaVacia">
+            <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="tabla-imagen">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Equipo</th>
+                    <th scope="col">Marca y modelo</th>
+                    <th scope="col">Sala</th>
+                    <th scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let fila of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <th scope="row">
+                      <span class="equipo-nombre"><ion-icon [name]="iconoTipo(fila.eqp_tipo)" aria-hidden="true"></ion-icon><strong>{{ fila.eqp_nombre }}</strong></span>
+                    </th>
+                    <td>{{ fila.eqp_marca }} {{ fila.eqp_modelo }}</td>
+                    <td>{{ fila.eqp_sala || '—' }}</td>
+                    <td><span class="estado" [attr.data-color]="colorEstado(fila.eqp_estado)">{{ etiquetaEstado(fila.eqp_estado) }}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #listaVacia>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin equipos en el estado seleccionado.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

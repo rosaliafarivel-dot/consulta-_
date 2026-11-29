@@ -1,0 +1,51 @@
+:host { display:block; height:100%; min-height:0; overflow-y:auto; }
+.nursing-production { box-sizing:border-box; min-height:100%; padding:24px; color:var(--ion-text-color); }
+.screen-heading,.entry-card,.report { max-width:1440px; margin:0 auto 16px; }
+.screen-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.screen-heading h1 { margin:0; font-size:26px; }
+.screen-heading p:not(.eyebrow) { margin:6px 0 0; color:var(--ion-color-medium); }
+.eyebrow { margin:0 0 6px; color:var(--ion-color-primary); font-size:11px; letter-spacing:.12em; }
+.entry-card,.report { padding:18px; border:1px solid var(--ion-color-step-150); border-radius:14px; background:var(--ion-card-background,#fff); }
+.entry-card h2,.detail-head h3 { margin:0; font-size:17px; }
+.howto { margin:8px 0 18px; color:var(--ion-color-medium-shade); font-size:14px; line-height:1.5; }
+.entry-grid { display:grid; grid-template-columns:repeat(3,minmax(150px,1fr)); gap:16px; }
+.detail-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:14px 0 4px; }
+.detail-head p { margin:4px 0 0; font-size:12px; color:var(--ion-color-medium); }
+.detail-line { display:grid; grid-template-columns:minmax(180px,1fr) 180px 44px; align-items:center; gap:10px; margin:4px 0; }
+.entry-card ion-input,.entry-card ion-select { margin:6px 0; }
+.entry-card > ion-button { margin-top:12px; }
+.calculated-total { display:flex; flex-wrap:wrap; align-items:baseline; gap:7px; margin-top:10px; font-size:14px; }
+.calculated-total strong { font-size:18px; }
+.calculated-total span { color:var(--ion-color-medium); font-size:12px; }
+.report-title { display:grid; grid-template-columns:1fr 2fr 1fr; align-items:center; gap:12px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #777; text-align:center; }
+.institution { font-size:12px; font-weight:700; }
+.institution-sub { margin-top:3px; font-size:10px; }
+.report-name { font-size:18px; font-weight:700; }
+.report-date { justify-self:end; font-size:13px; white-space:nowrap; }
+.summary { display:flex; gap:22px; justify-content:flex-end; margin-bottom:10px; font-size:13px; }
+.summary strong { margin-left:4px; }
+.table-scroll { width:100%; overflow-x:auto; }
+.production-table { width:100%; border-collapse:collapse; }
+.production-table th,.production-table td { border:1px solid #666; padding:8px 5px; text-align:center; vertical-align:middle; font-size:11px; }
+.production-table th { background:var(--ion-color-step-100); font-weight:700; }
+.production-table th:first-child,.production-table td:first-child { min-width:175px; text-align:left; }
+.production-table th:nth-child(n+5),.production-table td:nth-child(n+5) { min-width:62px; max-width:100px; overflow-wrap:anywhere; }
+.production-table tfoot th { background:#eee; color:#222; }
+.production-table .no-data { color:#777; }
+.production-table .empty-report { text-align:center; color:var(--ion-color-medium); padding:18px; }
+.signature-row { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin:48px auto 0; max-width:900px; text-align:center; font-size:11px; }
+.signature-row span { display:block; height:28px; margin-bottom:6px; border-bottom:1px dotted #333; }
+.loading { display:flex; align-items:center; justify-content:center; gap:10px; padding:30px; color:var(--ion-color-medium); }
+@media(max-width:800px) { .nursing-production{padding:14px}.screen-heading{align-items:flex-start;flex-direction:column}.entry-grid{grid-template-columns:1fr 1fr}.report-title{grid-template-columns:1fr}.report-date{justify-self:center}.detail-line{grid-template-columns:minmax(130px,1fr) 110px 36px} }
+@media print {
+  @page { size:A4 landscape; margin:10mm; }
+  :host { height:auto; overflow:visible; }
+  .nursing-production { padding:0; color:#000; }
+  .no-print,.screen-heading,.entry-card,.loading { display:none!important; }
+  .report { max-width:none; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; background:#fff; }
+  .report-title { grid-template-columns:1fr 2fr 1fr; }
+  .production-table th,.production-table td { min-width:0!important; max-width:none; padding:3px 2px; font-size:7px; overflow-wrap:anywhere; }
+  .production-table th:first-child,.production-table td:first-child { min-width:90px!important; }
+  .production-table th { background:#eee!important; print-color-adjust:exact; }
+  .signature-row { margin-top:30px; }
+}

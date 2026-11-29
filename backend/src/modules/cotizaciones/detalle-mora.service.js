@@ -160,7 +160,7 @@ function construirEmpresa(empresa, hoy, ufvPorFecha) {
   const tipo = normalizarTipo(empresa.tipoEmpleador);
   return {
     empresaId: empresa.id,
-    numeroPatronal: empresa.accesoPortal?.numeroPatronal || null,
+    numeroPatronal: empresa.accesoPortal?.numeroPatronal || empresa.numeroPatronal || null,
     nombreEmpresa: empresa.razonSocial,
     nit: empresa.nit,
     tipo,
@@ -176,8 +176,8 @@ function construirEmpresa(empresa, hoy, ufvPorFecha) {
     diasHabilesMora: accion.diasHabilesMora,
     documentoEmitido: accion.documentoEmitido,
     fechaUltimaAccion: accion.fechaUltimaAccion,
-    correo: empresa.correoNotificaciones || null,
-    celular: empresa.celularNotificaciones || null,
+    correo: empresa.correoNotificaciones || empresa.correoOficial || null,
+    celular: empresa.celularNotificaciones || empresa.celularOficial || null,
     primerVencimientoMora: masAntiguo,
     ultimaNotificacion: resumirUltimaNotificacion(empresa.notificacionesMora),
   };

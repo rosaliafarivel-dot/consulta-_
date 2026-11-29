@@ -1,0 +1,28 @@
+npm notice run integra-backend@0.1.0 start
+npm notice run node src/server.js
+node:events:487
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: listen EADDRINUSE: address already in use :::3011
+    at Server.setupListenHandle [as _listen2] (node:net:2009:16)
+    at listenInCluster (node:net:2066:12)
+    at Server.listen (node:net:2171:7)
+    at app.listen (C:\Users\Ricardo\Documents\INTEGRA\ai-integra-2.0-main\backend\node_modules\express\lib\application.js:635:24)
+    at Object.<anonymous> (C:\Users\Ricardo\Documents\INTEGRA\ai-integra-2.0-main\backend\src\server.js:4:5)
+    at Module._compile (node:internal/modules/cjs/loader:1871:14)
+    at Object..js (node:internal/modules/cjs/loader:2002:10)
+    at Module.load (node:internal/modules/cjs/loader:1594:32)
+    at Module._load (node:internal/modules/cjs/loader:1396:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:255:19)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:2045:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -4091,
+  syscall: 'listen',
+  address: '::',
+  port: 3011
+}
+
+Node.js v24.18.0

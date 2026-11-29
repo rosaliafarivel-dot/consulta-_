@@ -6,8 +6,8 @@ const referencia = require('./matriz-referencia.json');
 const { presentar: presentarIngreso } = require('./estado-ingresos');
 const { calcularFechaLimite } = require('../cotizaciones/cotizaciones.service');
 
-const estados = ['REVISAR', 'COACTIVO', 'EN_MORA', 'EN_CONVENIO', 'POR_PAGAR', 'PRE_LIQUIDADA', 'AL_DIA', 'CON_REGISTROS', 'SIN_DATO'];
-const etiquetas = { REVISAR: 'Revisar diferencias', COACTIVO: 'Coactivo', EN_MORA: 'En mora', EN_CONVENIO: 'En convenio', POR_PAGAR: 'Por pagar', PRE_LIQUIDADA: 'Pre-liquidada', AL_DIA: 'Al día', CON_REGISTROS: 'Con registros', SIN_DATO: 'Sin información de pago' };
+const estados = ['REVISAR', 'COACTIVO', 'EN_MORA', 'EN_CONVENIO', 'POR_PAGAR', 'PRE_LIQUIDADA', 'AL_DIA', 'CON_REGISTROS', 'NO_AFILIADA', 'SIN_DATO'];
+const etiquetas = { REVISAR: 'Revisar diferencias', COACTIVO: 'Coactivo', EN_MORA: 'En mora', EN_CONVENIO: 'En convenio', POR_PAGAR: 'Por pagar', PRE_LIQUIDADA: 'Pre-liquidada', AL_DIA: 'Al día', CON_REGISTROS: 'Con registros', NO_AFILIADA: 'No afiliada', SIN_DATO: 'Sin información de pago' };
 const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const esquema = z.object({
   gestion: z.coerce.number().int().min(1900).max(2200),
@@ -36,7 +36,8 @@ function cte(q, empresaId) {
   }
   return Prisma.sql`WITH empresas_base AS (
     SELECT e.mpr_id AS id, e.mpr_razon_social AS nombre, e.mpr_nit AS nit,
-      a."numeroPatronal" AS patronal, e.mpr_sector AS sector, e.mpr_tipo_empleador AS tipo
+      a."numeroPatronal" AS patronal, e.mpr_sector AS sector, e.mpr_tipo_empleador AS tipo,
+      (extract(year FROM e.mpr_fecha_afiliacion)::int * 12 + extract(month FROM e.mpr_fecha_afiliacion)::int) AS "inicioAfiliacion"
     FROM empresas e LEFT JOIN portal_accesos a ON a."empresaId" = e.mpr_id
     WHERE ${Prisma.join(filtro, ' AND ')}
   ), cobros AS (
@@ -51,7 +52,8 @@ function cte(q, empresaId) {
       c.liquidado - c.cobrado AS "saldoRecibos",
       coalesce(m.mca_monto_adeudado, c.liquidado - c.cobrado) AS saldo,
       m.mca_fecha_vencimiento AS vencimiento, m.mca_fecha_pago AS "fechaPago", m.mca_observaciones AS observaciones,
-      p.pls_id AS "planillaId", p.pls_estado AS "estadoPlanilla"
+      p.pls_id AS "planillaId", p.pls_estado AS "estadoPlanilla",
+      (e."inicioAfiliacion" IS NOT NULL AND (${q.gestion} * 12 + s.mes) < e."inicioAfiliacion") AS "previoAfiliacion"
     FROM empresas_base e CROSS JOIN generate_series(1,12) AS s(mes)
     LEFT JOIN cobros c ON c.id = e.id AND c.periodo = ${String(q.gestion)} || '-' || lpad(s.mes::text,2,'0')
     LEFT JOIN matriz_control_aportes m ON m.mca_empresa_id = e.id AND m.mca_periodo_gestion = ${q.gestion} AND m.mca_periodo_mes = s.mes
@@ -75,17 +77,24 @@ function cte(q, empresaId) {
       WHEN saldo > 0 THEN 'POR_PAGAR'
       WHEN "estadoOficial" = 'VIGENTE' OR (recibos > 0 AND "saldoRecibos" = 0) THEN 'AL_DIA'
       WHEN "estadoOficial" = 'PENDIENTE' OR "estadoPlanilla" IN ('BORRADOR','PRESENTADA','OBSERVADA') THEN 'PRE_LIQUIDADA'
+      WHEN "previoAfiliacion" THEN 'NO_AFILIADA'
       ELSE 'SIN_DATO' END AS estado FROM periodos_base
   ), resumen_empresa AS (
-    SELECT e.*, sum(p.cobrado) AS cobrado, sum(p.liquidado) AS liquidado, sum(p.saldo) AS saldo,
+    SELECT e.id, e.nombre, e.nit, e.patronal, e.sector, e.tipo,
+      sum(p.cobrado) AS cobrado, sum(p.liquidado) AS liquidado, sum(p.saldo) AS saldo,
       sum(p.recibos)::int AS recibos, count(*) FILTER (WHERE p.estado = 'AL_DIA')::int AS "mesesAlDia",
-      count(*) FILTER (WHERE p.saldo IS NULL)::int AS "mesesSinImporte",
+      count(*) FILTER (WHERE p.saldo IS NULL AND p.estado <> 'NO_AFILIADA')::int AS "mesesSinImporte",
       count(*) FILTER (WHERE p.estado = 'SIN_DATO')::int AS "mesesSinPago",
       count(*) FILTER (WHERE p.estado = 'REVISAR')::int AS diferencias,
       CASE WHEN bool_or(p.estado='REVISAR') THEN 'REVISAR'
         WHEN bool_or(p.estado='COACTIVO') THEN 'COACTIVO' WHEN bool_or(p.estado='EN_MORA') THEN 'EN_MORA'
         WHEN bool_or(p.estado='EN_CONVENIO') THEN 'EN_CONVENIO' WHEN bool_or(p.estado='POR_PAGAR') THEN 'POR_PAGAR'
-        WHEN bool_or(p.estado='PRE_LIQUIDADA') THEN 'PRE_LIQUIDADA' WHEN bool_and(p.estado='AL_DIA') THEN 'AL_DIA'
+        WHEN bool_or(p.estado='PRE_LIQUIDADA') THEN 'PRE_LIQUIDADA'
+        WHEN bool_and(p.estado='NO_AFILIADA') THEN 'NO_AFILIADA'
+        WHEN bool_or(p.estado='AL_DIA') AND bool_and(
+          p.estado IN ('AL_DIA','NO_AFILIADA')
+          OR (${q.gestion} * 12 + p.mes) > (extract(year FROM (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz'))::int * 12 + extract(month FROM (CURRENT_TIMESTAMP AT TIME ZONE 'America/La_Paz'))::int)
+        ) THEN 'AL_DIA'
         WHEN bool_or(p.estado='AL_DIA') THEN 'CON_REGISTROS' ELSE 'SIN_DATO' END AS estado,
       (SELECT count(*)::int FROM notas_aviso n WHERE n.nav_empresa_id=e.id AND extract(year FROM n.nav_fecha_emision)=${q.gestion})
       + (SELECT count(*)::int FROM notas_cargo n WHERE n.nca_empresa_id=e.id AND extract(year FROM n.nca_fecha_emision)=${q.gestion}) AS notificaciones

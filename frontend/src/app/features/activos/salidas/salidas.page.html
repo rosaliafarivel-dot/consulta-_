@@ -1,0 +1,22 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Salidas de activos</h1>
+      <p class="page-subtitulo">Reparaciones, calibraciones y préstamos. Para registrar una salida abra el activo en Inventario.</p>
+    </div>
+  </div>
+  <div class="form-panel">
+    <ion-segment [(ngModel)]="filtro" (ionChange)="cargar()">
+      <ion-segment-button value="abiertas"><ion-label>Abiertas</ion-label></ion-segment-button>
+      <ion-segment-button value="cerradas"><ion-label>Retornadas</ion-label></ion-segment-button>
+      <ion-segment-button value="todas"><ion-label>Todas</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <app-loading-state *ngIf="cargando" texto="Cargando salidas…"></app-loading-state>
+    <app-section-card *ngIf="!cargando" [titulo]="'Salidas (' + items.length + ')'">
+      <app-data-table [columnas]="columnas" [filas]="filas" [acciones]="acciones"
+        [buscable]="true" placeholderBusqueda="Buscar por código, activo, destino o custodio…" [porPagina]="50" (accionEjecutada)="ejecutarAccion($event)"
+        mensajeVacio="No hay salidas en esta vista"></app-data-table>
+    </app-section-card>
+  </div>
+</ion-content>

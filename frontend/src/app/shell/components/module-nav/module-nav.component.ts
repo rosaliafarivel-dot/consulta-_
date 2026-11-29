@@ -1,0 +1,87 @@
+import {
+  Component, Input, Output, EventEmitter,
+  OnChanges, OnInit, OnDestroy, SimpleChanges, signal
+} from '@angular/core';
+import { Router, NavigationEnd } from '@angular/router';
+import { Subject } from 'rxjs';
+import { filter, takeUntil } from 'rxjs/operators';
+
+import { ModuloService } from '../../../core/services/modulo.service';
+import { ItemMenu } from '../../../core/models/modulo.model';
+
+export type OrientacionNav = 'horizontal' | 'vertical';
+
+/**
+ * Navegación de secciones dentro de un módulo. Carga los menús del módulo
+ * indicado y resalta la sección activa por URL. Reutilizable como columna
+ * vertical (escritorio / drawer) o tira horizontal (tablet).
+ */
+@Component({
+  standalone: false,
+  selector: 'app-module-nav',
+  templateUrl: './module-nav.component.html',
+  styleUrls: ['./module-nav.component.scss']
+})
+export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
+  @Input() moduloId: number | null = null;
+  @Input() orientacion: OrientacionNav = 'vertical';
+  /** Emite tras navegar a una sección (útil para cerrar el drawer). */
+  @Output() seleccion = new EventEmitter<ItemMenu>();
+
+  readonly secciones = signal<ItemMenu[]>([]);
+  readonly urlActual = signal<string>('');
+
+  private readonly destruir$ = new Subject<void>();
+
+  constructor(private moduloService: ModuloService, private router: Router) {}
+
+  ngOnInit(): void {
+    this.urlActual.set(this.router.url);
+    this.router.events
+      .pipe(filter(e => e instanceof NavigationEnd), takeUntil(this.destruir$))
+      .subscribe(e => this.urlActual.set((e as NavigationEnd).urlAfterRedirects));
+  }
+
+  ngOnChanges(cambios: SimpleChanges): void {
+    if (cambios['moduloId']) {
+      this.cargar();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.destruir$.next();
+    this.destruir$.complete();
+  }
+
+  esActivo(ruta: string): boolean {
+    const urlCompleta = this.urlActual().replace(/\/+$/, '');
+    // Las secciones de RRHH comparten /rrhh y se distinguen por query string.
+    // Si se ignora, todas quedan "activas" y parecen tarjetas seleccionadas.
+    if (ruta.includes('?')) return urlCompleta === ruta;
+    const url = (urlCompleta.split('?')[0] || '').replace(/\/+$/, '');
+    const rutaBase = (ruta.split('?')[0] || '').replace(/\/+$/, '');
+    return url === rutaBase || url.startsWith(rutaBase + '/');
+  }
+
+  ir(item: ItemMenu): void {
+    this.router.navigateByUrl(item.mns_ruta);
+    this.seleccion.emit(item);
+  }
+
+  esNuevoGrupo(indice: number): boolean {
+    const actual = this.secciones()[indice];
+    if (!actual?.mns_grupo) return false;
+    const anterior = this.secciones()[indice - 1];
+    return actual.mns_grupo !== anterior?.mns_grupo;
+  }
+
+  private cargar(): void {
+    if (this.moduloId == null) {
+      this.secciones.set([]);
+      return;
+    }
+    this.moduloService.obtenerMenusDeModulo(this.moduloId)
+      .pipe(takeUntil(this.destruir$))
+      .subscribe(menus => this.secciones.set(menus));
+  }
+}

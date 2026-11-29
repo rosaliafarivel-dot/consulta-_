@@ -1,0 +1,72 @@
+<div class="dt__barra" *ngIf="buscable">
+  <div class="dt__buscar">
+    <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+    <input type="text" autocomplete="off" [value]="texto" [placeholder]="placeholderBusqueda" [attr.aria-label]="placeholderBusqueda"
+      (input)="alEscribir($any($event.target).value)" (keydown.enter)="buscarYa()" />
+    <button type="button" class="dt__limpiar" *ngIf="texto" (click)="limpiarTexto()" aria-label="Borrar búsqueda"><ion-icon name="close-outline"></ion-icon></button>
+  </div>
+  <span class="dt__contador" *ngIf="!servidor && texto">{{ totalLocal }} de {{ filas.length }}</span>
+  <div class="dt__extra"><ng-content select="[tablaControles]"></ng-content></div>
+</div>
+<ng-content select="[tablaFiltros]"></ng-content>
+
+<div class="dt__scroll">
+  <table class="dt">
+    <thead class="dt__head">
+      <tr>
+        <th
+          *ngFor="let col of columnas"
+          class="dt__th"
+          [class.dt__th--end]="alineacion(col) === 'end'"
+          [class.dt__th--center]="alineacion(col) === 'center'"
+          scope="col">
+          {{ col.titulo }}
+        </th>
+        <th *ngIf="acciones.length" class="dt__th dt__th--center" scope="col">Acciones</th>
+      </tr>
+    </thead>
+
+    <tbody class="dt__body">
+      <tr
+        *ngFor="let fila of visibles"
+        class="dt__row"
+        [class.dt__row--clicable]="filasClicables"
+        [attr.tabindex]="filasClicables ? 0 : null"
+        [attr.role]="filasClicables ? 'button' : null"
+        (click)="seleccionar(fila)"
+        (keydown)="alPresionarTecla($event, fila)">
+        <td
+          *ngFor="let col of columnas"
+          class="dt__td"
+          [class.dt__td--end]="alineacion(col) === 'end'"
+          [class.dt__td--center]="alineacion(col) === 'center'"
+          [class.num-tabular]="col.numerico">
+          <ng-container *ngIf="col.imagen; else texto">
+            <span class="dt__miniatura">
+              <img *ngIf="fila[col.clave]; else sinFoto" [src]="fila[col.clave]" alt="" loading="lazy" />
+              <ng-template #sinFoto><ion-icon name="image-outline" aria-hidden="true"></ion-icon></ng-template>
+            </span>
+          </ng-container>
+          <ng-template #texto>{{ fila[col.clave] }}</ng-template>
+        </td>
+        <td *ngIf="acciones.length" class="dt__td dt__td--acciones">
+          <div class="dt__acciones">
+            <button *ngFor="let a of accionesDe(fila)" type="button" class="dt__accion"
+              [ngClass]="'dt__accion--' + (a.tono || 'medium')"
+              [attr.title]="a.titulo" [attr.aria-label]="a.titulo" (click)="ejecutar($event, a, fila)">
+              <ion-icon [name]="a.icono"></ion-icon>
+            </button>
+          </div>
+        </td>
+      </tr>
+
+      <tr *ngIf="visibles.length === 0" class="dt__row dt__row--vacio">
+        <td class="dt__td dt__td--vacio" [attr.colspan]="(columnas.length || 1) + (acciones.length ? 1 : 0)">
+          {{ mensajeVacio }}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<app-paginador *ngIf="hayPie" [pagina]="paginaMostrada" [total]="totalLocal" [porPagina]="porPagina" (paginaCambio)="irAPagina($event)"></app-paginador>

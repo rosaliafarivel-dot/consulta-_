@@ -1,0 +1,194 @@
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+
+  h2, h3 { margin: 0 0 var(--space-3); font-size: 1rem; font-weight: 700; }
+}
+
+.panel-listado {
+  padding: 0;
+  overflow: hidden;
+
+  app-paginador { border-top: 1px solid var(--glass-border-soft); }
+}
+
+.controles, .aviso { padding: var(--space-4); }
+.aviso { margin: 0; font-size: .875rem; color: var(--text-secondary); }
+
+.filtros, .campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+
+  > * { min-width: 0; }
+}
+
+ion-searchbar { padding: 0; --border-radius: 10px; --box-shadow: none; }
+
+ion-input, ion-select {
+  min-height: 42px;
+  --padding-start: 10px;
+  --padding-end: 10px;
+  --background: var(--surface-sunken);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+}
+
+.tabla-desplazamiento {
+  max-height: clamp(14rem, 54dvh, 36rem);
+  overflow: auto;
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+}
+
+table {
+  width: 100%;
+  min-width: 39rem;
+  border-spacing: 0;
+  font-size: .875rem;
+  color: var(--text-primary);
+
+  th, td {
+    padding: 10px 12px;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--glass-border-soft);
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: .78rem;
+  }
+
+  tbody th { min-width: 9rem; font-weight: 600; }
+  tbody tr:hover { background: var(--surface-sunken); }
+  tbody tr:last-child > * { border-bottom: 0; }
+}
+
+small { display: block; margin-top: 3px; color: var(--text-secondary); font-weight: 400; }
+
+.chips, .estado-solicitud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  border-radius: var(--radius-pill);
+  padding: 3px 8px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-size: .78rem;
+}
+
+.estado-solicitud { min-width: 6rem; align-items: flex-start; }
+
+.volver { margin: 0 0 var(--space-3); }
+.formulario { display: grid; gap: var(--space-3); }
+
+.encabezado {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  h2 { margin: 0; font-size: clamp(1.1rem, 2vw, 1.35rem); }
+  p { margin: 4px 0 0; color: var(--text-secondary); font-size: .875rem; }
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-size: 1.3rem;
+}
+
+.requerido, .error { color: var(--status-danger); }
+.mensaje { margin: 8px 0 0; font-size: .85rem; }
+.mensaje:not(.error) { color: var(--text-secondary); }
+
+.seleccion {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.seleccion-medico, .prioridad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.seleccion-medico { margin-top: 0; }
+
+.sugerencias {
+  margin-top: 8px;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--glass-border-soft);
+    background: transparent;
+    color: var(--text-primary);
+    text-align: start;
+    font: inherit;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:last-child { border-bottom: 0; }
+    &:hover { background: var(--surface-sunken); }
+    &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  }
+}
+
+.estudios-seleccionados {
+  margin-top: var(--space-3);
+
+  li { padding: 0; }
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid var(--brand-primary); }
+  }
+}

@@ -1,0 +1,232 @@
+<ion-content>
+
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Beneficiarios</h1>
+        <p class="page-subtitulo">{{ filtrados.length }} beneficiario(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Beneficiario
+        </ion-button>
+      </div>
+    </div>
+
+    <ion-searchbar placeholder="Buscar beneficiario o CI..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando beneficiarios...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <ion-list *ngIf="filtrados.length>0">
+        <ion-item *ngFor="let b of filtrados" button detail (click)="verDetalle(b)">
+          <ion-icon [name]="iconoRelacion(b.bnf_relacion_familiar)" slot="start" [color]="b.bnf_genero==='F'?'tertiary':'primary'"></ion-icon>
+          <ion-label>
+            <h2>{{ b.bnf_nombre }} {{ b.bnf_apellido_paterno }}</h2>
+            <p>CI: {{ b.bnf_ci }}{{ b.bnf_ci_complemento ? '-' + b.bnf_ci_complemento : '' }} {{ b.bnf_ci_expedicion }} · {{ etiquetaRelacion(b.bnf_relacion_familiar) }}</p>
+            <p>Nacimiento: {{ b.bnf_fecha_nacimiento | date:'dd/MM/yyyy' }}</p>
+          </ion-label>
+          <span slot="end" class="estado-badge" [ngClass]="'estado-' + b.bnf_estado">{{ b.bnf_estado }}</span>
+        </ion-item>
+      </ion-list>
+
+      <div class="sin-resultados" *ngIf="filtrados.length===0">
+        <ion-icon name="people-outline"></ion-icon>
+        <p>No se encontraron beneficiarios</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header" [attr.data-genero]="seleccionado.bnf_genero">
+      <div class="detalle-header-icono">
+        <ion-icon [name]="iconoRelacion(seleccionado.bnf_relacion_familiar)"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ seleccionado.bnf_nombre }} {{ seleccionado.bnf_apellido_paterno }}</h2>
+        <p>CI: {{ seleccionado.bnf_ci }}{{ seleccionado.bnf_ci_complemento ? '-' + seleccionado.bnf_ci_complemento : '' }} {{ seleccionado.bnf_ci_expedicion }} · {{ etiquetaRelacion(seleccionado.bnf_relacion_familiar) }}</p>
+      </div>
+    </div>
+
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Cambios guardados</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-body">
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Datos del beneficiario</h3>
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Nombre</ion-label>
+              <ion-input [(ngModel)]="form.bnf_nombre"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Apellido paterno</ion-label>
+              <ion-input [(ngModel)]="form.bnf_apellido_paterno"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Apellido materno</ion-label>
+              <ion-input [(ngModel)]="form.bnf_apellido_materno"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">CI</ion-label>
+              <ion-input [(ngModel)]="form.bnf_ci"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Complemento</ion-label>
+              <ion-input [(ngModel)]="form.bnf_ci_complemento" placeholder="Ej: 1A"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Expedición</ion-label>
+              <ion-select [(ngModel)]="form.bnf_ci_expedicion">
+                <ion-select-option value="LP">La Paz</ion-select-option>
+                <ion-select-option value="CB">Cochabamba</ion-select-option>
+                <ion-select-option value="SC">Santa Cruz</ion-select-option>
+                <ion-select-option value="OR">Oruro</ion-select-option>
+                <ion-select-option value="PT">Potosí</ion-select-option>
+                <ion-select-option value="BN">Beni</ion-select-option>
+                <ion-select-option value="TJ">Tarija</ion-select-option>
+                <ion-select-option value="CH">Chuquisaca</ion-select-option>
+                <ion-select-option value="PD">Pando</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Fecha nacimiento</ion-label>
+              <ion-input type="date" [(ngModel)]="form.bnf_fecha_nacimiento"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Relación familiar</ion-label>
+              <ion-select [(ngModel)]="form.bnf_relacion_familiar">
+                <ion-select-option *ngFor="let r of relaciones" [value]="r.value">{{ r.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Fecha de Afiliación</ion-label>
+              <ion-input type="date" [(ngModel)]="form.bnf_fecha_afiliacion" [max]="hoy()"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label>Estado activo</ion-label>
+              <ion-toggle slot="end" [checked]="form.bnf_estado==='activo'" (ionChange)="form.bnf_estado=$event.detail.checked?'activo':'inactivo'"></ion-toggle>
+            </ion-item>
+          </ion-list>
+        </div>
+
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+          </ion-button>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- NUEVO -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="person-add-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo Beneficiario</h2>
+        <p>Complete los datos del beneficiario</p>
+      </div>
+    </div>
+
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon><p>Beneficiario registrado</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-body">
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Titular</h3>
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">CI del asegurado titular *</ion-label>
+              <ion-input [(ngModel)]="ciTitular" (ionBlur)="buscarTitular()" placeholder="CI del titular"></ion-input>
+            </ion-item>
+          </ion-list>
+          <p class="titular-encontrado" *ngIf="titularEncontrado">Titular: {{ titularEncontrado.sgr_nombre }} {{ titularEncontrado.sgr_apellido_paterno }}</p>
+          <p class="titular-no-encontrado" *ngIf="ciTitular && !titularEncontrado">No se encontró un asegurado con ese CI</p>
+        </div>
+
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Datos Personales</h3>
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Nombre *</ion-label>
+              <ion-input [(ngModel)]="form.bnf_nombre" placeholder="Nombre"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Apellido paterno *</ion-label>
+              <ion-input [(ngModel)]="form.bnf_apellido_paterno" placeholder="Apellido paterno"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Apellido materno</ion-label>
+              <ion-input [(ngModel)]="form.bnf_apellido_materno" placeholder="Apellido materno"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Cédula de identidad *</ion-label>
+              <ion-input [(ngModel)]="form.bnf_ci" placeholder="Ej. 1234567"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Complemento</ion-label>
+              <ion-input [(ngModel)]="form.bnf_ci_complemento" placeholder="Ej: 1A"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Expedición</ion-label>
+              <ion-select [(ngModel)]="form.bnf_ci_expedicion">
+                <ion-select-option value="LP">La Paz</ion-select-option>
+                <ion-select-option value="CB">Cochabamba</ion-select-option>
+                <ion-select-option value="SC">Santa Cruz</ion-select-option>
+                <ion-select-option value="OR">Oruro</ion-select-option>
+                <ion-select-option value="PT">Potosí</ion-select-option>
+                <ion-select-option value="BN">Beni</ion-select-option>
+                <ion-select-option value="TJ">Tarija</ion-select-option>
+                <ion-select-option value="CH">Chuquisaca</ion-select-option>
+                <ion-select-option value="PD">Pando</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Fecha nacimiento *</ion-label>
+              <ion-input type="date" [(ngModel)]="form.bnf_fecha_nacimiento"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Género</ion-label>
+              <ion-select [(ngModel)]="form.bnf_genero">
+                <ion-select-option value="M">Masculino</ion-select-option>
+                <ion-select-option value="F">Femenino</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Relación familiar *</ion-label>
+              <ion-select [(ngModel)]="form.bnf_relacion_familiar">
+                <ion-select-option *ngFor="let r of relaciones" [value]="r.value">{{ r.label }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Fecha de Afiliación</ion-label>
+              <ion-input type="date" [(ngModel)]="form.bnf_fecha_afiliacion" [max]="hoy()"></ion-input>
+            </ion-item>
+          </ion-list>
+        </div>
+
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.bnf_nombre||!form.bnf_apellido_paterno||!form.bnf_ci||!form.bnf_fecha_nacimiento||!titularEncontrado">
+            <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar beneficiario
+          </ion-button>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+
+</ion-content>

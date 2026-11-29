@@ -1,0 +1,80 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Transferencias entre almacenes</h1><p class="page-subtitulo">{{ total }} registro(s) · el stock sale de un almacén y entra al otro en el mismo movimiento</p></div>
+    <div class="page-header-actions">
+      <ion-button *ngIf="puedeEscribir && !abierto" (click)="abrir()"><ion-icon name="add-outline" slot="start"></ion-icon>Nueva transferencia</ion-button>
+      <ion-button *ngIf="abierto" fill="outline" (click)="abierto = false">Cancelar</ion-button>
+    </div>
+  </div>
+
+  <div class="tarjeta" *ngIf="abierto">
+    <h2 class="titulo-seccion">Nota de transferencia</h2>
+    <div class="form-grid">
+      <label class="etq">Fecha *<input class="campo" type="date" [(ngModel)]="f.fecha" /></label>
+      <label class="etq">Almacén de origen *
+        <select class="campo" [(ngModel)]="f.origen_id" (ngModelChange)="alCambiarOrigen()"><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option></select>
+      </label>
+      <label class="etq">Almacén de destino *
+        <select class="campo" [(ngModel)]="f.destino_id"><option [ngValue]="null" disabled>Seleccionar…</option><option *ngFor="let a of destinos" [ngValue]="a.id">{{ a.nombre }}</option></select>
+      </label>
+      <label class="etq">Observaciones<input class="campo" [(ngModel)]="f.observaciones" maxlength="2000" /></label>
+    </div>
+    <h3 class="titulo-seccion">Productos</h3>
+    <div class="barra" style="padding:0 0 10px">
+      <div class="typeahead">
+        <input class="campo" type="search" placeholder="Buscar producto con stock en el origen (mín. 2 letras)…" [ngModel]="consulta" (ngModelChange)="alBuscarProducto($event)"
+               (focus)="mostrarResultados = true" aria-label="Buscar producto" />
+        <div class="opciones" *ngIf="mostrarResultados && consulta.trim().length >= 2">
+          <div class="vacio" *ngIf="buscando">Buscando…</div>
+          <div class="vacio" *ngIf="!buscando && !resultados.length">Sin coincidencias</div>
+          <button type="button" class="opcion" *ngFor="let p of resultados" (click)="agregar(p)"><strong>{{ p.codigo }}</strong> · {{ p.nombre }} <span class="sec">{{ p.concentracion }}</span></button>
+        </div>
+      </div>
+    </div>
+    <app-empty-state *ngIf="!lineas.length" icono="git-compare-outline" titulo="Sin productos" subtitulo="Busca un producto y elige el lote que sale del almacén de origen."></app-empty-state>
+    <div class="tabla-wrap lineas" *ngIf="lineas.length">
+      <table class="tabla">
+        <thead><tr><th>LINAME</th><th>Producto</th><th>Lote *</th><th class="num">Cantidad *</th><th class="num">P. unit.</th><th class="num">Importe</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let l of lineas; let i = index">
+            <td>{{ l.producto.codigo }}</td><td>{{ l.producto.nombre }} <span class="sec">{{ l.producto.concentracion }}</span></td>
+            <td><select class="campo" [(ngModel)]="l.loteId" aria-label="Lote"><option *ngFor="let x of l.lotes" [ngValue]="x.id">{{ etiquetaLote(x) }}</option></select></td>
+            <td class="num"><input class="campo num" type="number" min="1" step="1" [max]="lote(l)?.cantidad_actual ?? null" [(ngModel)]="l.cantidad" aria-label="Cantidad" /></td>
+            <td class="num">{{ lote(l)?.precio_unitario | number:'1.2-4' }}</td><td class="num">{{ importe(l) | number:'1.2-2' }}</td>
+            <td><ion-button size="small" fill="clear" color="danger" (click)="quitar(i)" aria-label="Quitar"><ion-icon name="trash-outline" slot="icon-only"></ion-icon></ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="totales" *ngIf="lineas.length"><span>{{ lineas.length }} ítem(s)</span><strong>Valor transferido: {{ totalImporte | number:'1.2-2' }} Bs</strong></div>
+    <div class="acciones" style="padding:12px 0 0">
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()"><ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>Registrar transferencia</ion-button>
+      <ion-button fill="outline" (click)="abierto = false">Cancelar</ion-button>
+    </div>
+  </div>
+
+  <div class="barra">
+    <select class="campo" [(ngModel)]="almacenFiltro" (change)="filtrar()" aria-label="Almacén"><option value="">Todos mis almacenes</option><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option></select>
+    <label class="etq">Desde<input class="campo corto" type="date" [(ngModel)]="desde" (change)="filtrar()" /></label>
+    <label class="etq">Hasta<input class="campo corto" type="date" [(ngModel)]="hasta" (change)="filtrar()" /></label>
+  </div>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="!filas.length" icono="git-compare-outline" titulo="Sin transferencias"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length">
+      <table class="tabla">
+        <thead><tr><th>N.º</th><th>Fecha</th><th>Origen</th><th>Destino</th><th class="num">Ítems</th><th class="num">Total (Bs)</th><th>Estado</th><th>Registró</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let f of filas">
+            <td><strong>{{ f.numero }}</strong></td><td>{{ f.fecha | date:'dd/MM/yyyy' }}</td><td>{{ f.origen }}</td><td>{{ f.destino }}</td><td class="num">{{ f.items }}</td><td class="num">{{ f.total | number:'1.2-2' }}</td>
+            <td><app-status-chip [tono]="f.estado === 'ACTIVA' ? 'success' : 'neutral'" [texto]="f.estado === 'ACTIVA' ? 'Activa' : 'Anulada'"></app-status-chip></td>
+            <td class="sec">{{ f.usuario || '—' }}</td>
+            <td><ion-button size="small" fill="clear" [disabled]="descargando === f.id" (click)="descargar(f)"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+              <ion-button size="small" fill="clear" color="danger" *ngIf="puedeSupervisar && f.estado === 'ACTIVA' && f.puede_anular" (click)="anular(f)"><ion-icon name="close-circle-outline" slot="start"></ion-icon>Anular</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-paginador [pagina]="pagina" [total]="total" [porPagina]="porPagina" (paginaCambio)="cambiarPagina($event)"></app-paginador>
+  </div>
+</ion-content>

@@ -1,0 +1,327 @@
+<ion-content class="ion-padding page-container">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Matriz General — Consulta anterior</h1>
+      <p class="page-subtitulo">
+        Monitoreo correlativo cronológico de los 12 meses, verificación de vencimiento y liquidación de mora (DS 25714).
+      </p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" (click)="cargarMatriz()">
+        <ion-icon slot="start" name="refresh-outline"></ion-icon>
+        Actualizar Matriz
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- Barra de selección de Empresa y Gestión -->
+  <div class="filtros-bar glass">
+    <div class="empresa-info">
+      <ion-icon name="business-outline" class="empresa-icon"></ion-icon>
+      <div>
+        <div class="sub-label">Empresa Fiscalizada:</div>
+        <div class="nombre-empresa">
+          <strong *ngIf="empresaSeleccionada">{{ empresaSeleccionada.mpr_razon_social }}</strong>
+          <span *ngIf="empresaSeleccionada" class="nit-pill">NIT: {{ empresaSeleccionada.mpr_nit }}</span>
+          <span *ngIf="!empresaSeleccionada">Seleccione una empresa...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="controles-right">
+      <div class="gestion-select">
+        <label>Gestión:</label>
+        <select [(ngModel)]="gestion" (change)="cargarMatriz()" class="custom-select-small">
+          <option [value]="2024">2024</option>
+          <option [value]="2025">2025</option>
+          <option [value]="2026">2026</option>
+          <option [value]="2027">2027</option>
+        </select>
+      </div>
+
+      <div class="empresa-picker">
+        <ion-select
+          interface="popover"
+          [value]="empresaSeleccionada?.mpr_id"
+          (ionChange)="seleccionarEmpresa($event.detail.value)"
+          placeholder="Cambiar Empresa">
+          <ion-select-option *ngFor="let emp of empresas" [value]="emp">
+            {{ emp.mpr_razon_social }}
+          </ion-select-option>
+        </ion-select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner de Alerta Crítica: Bloqueo Preventivo de Prestaciones -->
+  <div *ngIf="tieneAlertaCritica" class="bloqueo-banner-critico glass">
+    <div class="bloqueo-icon">
+      <ion-icon name="alert-circle"></ion-icon>
+    </div>
+    <div class="bloqueo-content">
+      <div class="bloqueo-titulo">
+        ⚠️ EMPRESA EN ESTADO DE MORA CRÍTICA — SUSPENSIÓN PREVENTIVA DE PRESTACIONES
+      </div>
+      <div class="bloqueo-descripcion">
+        Esta entidad acumula <strong>{{ mesesEnMora }} meses impagos</strong>. Conforme al reglamento ASUSS y CSC, se encuentra activada la <strong>suspensión preventiva de atención médica electiva y subsidios</strong> para sus trabajadores dependientes.
+        <br />
+        <span class="excepcion-nota">
+          🛡️ <strong>Garantía Constitucional:</strong> Las atenciones de Emergencia Médica (Código Rojo/Amarillo) y Maternidad NO están bloqueadas.
+        </span>
+      </div>
+    </div>
+    <div class="bloqueo-acciones">
+      <ion-button color="light" size="small" (click)="abrirLevantarBloqueo()">
+        <ion-icon slot="start" name="shield-checkmark-outline"></ion-icon>
+        Levantar Bloqueo
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- Stat Cards de Matriz -->
+  <div class="stats-grid">
+    <div class="stat-card glass">
+      <div class="stat-icon-wrapper green">
+        <ion-icon name="checkmark-circle-outline"></ion-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-label">Meses al Día (Vigentes)</div>
+        <div class="stat-value">{{ mesesPagados }} / 12</div>
+        <div class="stat-sub">Aportes cotizados en fecha</div>
+      </div>
+    </div>
+
+    <div class="stat-card glass">
+      <div class="stat-icon-wrapper red">
+        <ion-icon name="time-outline"></ion-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-label">Meses en Mora</div>
+        <div class="stat-value">{{ mesesEnMora }}</div>
+        <div class="stat-sub" [class.danger]="mesesEnMora >= 3">
+          {{ mesesEnMora >= 3 ? 'Causal de Bloqueo Preventivo (>3)' : 'Bajo observación' }}
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card glass">
+      <div class="stat-icon-wrapper amber">
+        <ion-icon name="calendar-outline"></ion-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-label">Meses Pendientes</div>
+        <div class="stat-value">{{ mesesPendientes }}</div>
+        <div class="stat-sub">Por vencer en la gestión</div>
+      </div>
+    </div>
+
+    <div class="stat-card glass">
+      <div class="stat-icon-wrapper blue">
+        <ion-icon name="shield-outline"></ion-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-label">Derecho a Prestaciones</div>
+        <div class="stat-value" [class.danger]="tieneAlertaCritica" [class.success]="!tieneAlertaCritica">
+          {{ tieneAlertaCritica ? 'SUSPENDIDO' : 'ACTIVO' }}
+        </div>
+        <div class="stat-sub">{{ tieneAlertaCritica ? 'Solo urgencias' : 'Cobertura integral' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grid de los 12 Meses Cronológicos -->
+  <div class="matriz-container glass">
+    <div class="matriz-header">
+      <h2 class="matriz-titulo">Correlatividad Cronológica de Aportes — Gestión {{ gestion }}</h2>
+      <p class="matriz-subtitulo">
+        No se permite omitir meses anteriores sin justificación. Haz clic en un mes en mora para liquidar intereses bajo DS 25714.
+      </p>
+    </div>
+
+    <div *ngIf="cargandoMatriz" class="cargando-box">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Consultando estado de la matriz de aportes...</p>
+    </div>
+
+    <div class="meses-grid" *ngIf="!cargandoMatriz">
+      <div
+        *ngFor="let m of mesesMatriz"
+        class="mes-card glass"
+        [ngClass]="m.estado.toLowerCase()">
+        <div class="mes-header">
+          <span class="mes-nombre">{{ m.nombreMes }}</span>
+          <span class="mes-num">#{{ m.mesNumero }}</span>
+        </div>
+
+        <div class="mes-estado-badge" [ngClass]="m.estado.toLowerCase()">
+          {{ m.estado === 'VIGENTE' ? 'PAGADO' : (m.estado === 'NO_AFILIADA' ? 'NO AFILIADA' : m.estado) }}
+        </div>
+
+        <div class="mes-detalles">
+          <div class="detalle-fila" *ngIf="m.estado === 'NO_AFILIADA'">
+            <span class="lbl">Estado:</span>
+            <span class="val">Previo a afiliación patronal</span>
+          </div>
+
+          <div class="detalle-fila" *ngIf="m.fechaVencimiento">
+            <span class="lbl">Vencimiento:</span>
+            <span class="val">{{ m.fechaVencimiento | date:'dd/MM/yyyy' }}</span>
+          </div>
+
+          <div class="detalle-fila" *ngIf="m.fechaPago">
+            <span class="lbl">Pagado el:</span>
+            <span class="val green-text">{{ m.fechaPago | date:'dd/MM/yyyy' }}</span>
+          </div>
+
+          <div class="detalle-fila" *ngIf="m.montoAporte > 0">
+            <span class="lbl">Monto Aporte:</span>
+            <span class="val monto">Bs {{ m.montoAporte | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="mes-acciones" *ngIf="m.estado === 'EN_MORA'">
+          <ion-button
+            size="small"
+            fill="outline"
+            color="danger"
+            (click)="abrirLiquidacion(m)">
+            <ion-icon slot="start" name="calculator-outline"></ion-icon>
+            Liquidar Mora
+          </ion-button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: LIQUIDACIÓN DE MORA (DS 25714)      -->
+  <!-- ========================================== -->
+  <div class="modal-backdrop" *ngIf="mostrarModalLiquidacion">
+    <div class="modal-box glass">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-titulo">Liquidación de Mora y Deuda Patronal</h3>
+          <p class="modal-sub">
+            Mes: <strong>{{ mesEnLiquidacion?.nombreMes }} / {{ gestion }}</strong> · Conforme al Decreto Supremo 25714 y Ley 2434
+          </p>
+        </div>
+        <ion-button fill="clear" color="medium" (click)="cerrarModalLiquidacion()">
+          <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Parámetros de Liquidación Financiera -->
+        <div class="params-row">
+          <div class="param-item">
+            <label>UFV Fecha Vencimiento:</label>
+            <input type="number" step="0.0001" [(ngModel)]="paramsMora.ufvVencimiento" class="custom-input-sm" />
+          </div>
+          <div class="param-item">
+            <label>UFV Fecha Liquidación:</label>
+            <input type="number" step="0.0001" [(ngModel)]="paramsMora.ufvLiquidacion" class="custom-input-sm" />
+          </div>
+          <div class="param-item">
+            <label>Tasa Activa BCB (% anual):</label>
+            <input type="number" step="0.1" [(ngModel)]="paramsMora.tasaInteresBcb" class="custom-input-sm" />
+          </div>
+          <div class="param-item btn-align">
+            <ion-button size="small" (click)="mesEnLiquidacion && abrirLiquidacion(mesEnLiquidacion)">
+              Recalcular
+            </ion-button>
+          </div>
+        </div>
+
+        <div *ngIf="calculandoMora" class="cargando-box">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p>Calculando liquidación financiera...</p>
+        </div>
+
+        <!-- Desglose de la Liquidación -->
+        <div *ngIf="!calculandoMora && liquidacionResultado" class="liquidacion-desglose glass">
+          <div class="desglose-fila">
+            <span>Días de Mora Acumulados:</span>
+            <strong>{{ liquidacionResultado.lqm_dias_mora }} días</strong>
+          </div>
+          <div class="desglose-fila">
+            <span>Monto Capital Original (Aporte Nominal):</span>
+            <strong>Bs {{ liquidacionResultado.lqm_monto_capital_original | number:'1.2-2' }}</strong>
+          </div>
+          <div class="desglose-fila highlight">
+            <span>Capital Actualizado por UFV (Ley 2434):</span>
+            <strong>Bs {{ liquidacionResultado.lqm_monto_actualizado_ufv | number:'1.2-2' }}</strong>
+          </div>
+          <div class="desglose-fila">
+            <span>Intereses por Mora (Tasa Activa BCB):</span>
+            <strong>Bs {{ liquidacionResultado.lqm_monto_intereses | number:'1.2-2' }}</strong>
+          </div>
+          <div class="desglose-fila">
+            <span>Multa sobre Intereses (10% según DS 25714):</span>
+            <strong>Bs {{ liquidacionResultado.lqm_monto_multa_mora | number:'1.2-2' }}</strong>
+          </div>
+          <div class="desglose-fila total-fila">
+            <span class="total-lbl">SALDO TOTAL DEUDOR A LIQUIDAR:</span>
+            <span class="total-monto">Bs {{ liquidacionResultado.lqm_monto_total_deuda | number:'1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="aviso-legal-box">
+          <ion-icon name="information-circle-outline"></ion-icon>
+          <span>
+            La falta de cancelación en los siguientes 10 días hábiles faculta a la Caja de Salud de Caminos a emitir la <strong>Nota de Cargo</strong> con recargo del 3% y promover la <strong>demanda coactiva social</strong>.
+          </span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <ion-button fill="outline" color="medium" (click)="cerrarModalLiquidacion()">
+          Cerrar
+        </ion-button>
+        <ion-button fill="outline" routerLink="/cotizaciones/convenios">
+          <ion-icon slot="start" name="document-text-outline"></ion-icon>
+          Suscribir Convenio de Pago
+        </ion-button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: LEVANTAR BLOQUEO PREVENTIVO         -->
+  <!-- ========================================== -->
+  <div class="modal-backdrop" *ngIf="mostrarModalLevantarBloqueo">
+    <div class="modal-box glass mini">
+      <div class="modal-header">
+        <h3 class="modal-titulo">Levantar Bloqueo de Prestaciones</h3>
+        <ion-button fill="clear" color="medium" (click)="mostrarModalLevantarBloqueo = false">
+          <ion-icon slot="icon-only" name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
+      <div class="modal-body">
+        <p class="alerta-p">
+          Esta acción rehabilitará la atención médica electiva y los subsidios para los trabajadores dependientes de <strong>{{ empresaSeleccionada?.mpr_razon_social }}</strong>.
+        </p>
+        <div class="input-group">
+          <label class="input-label">Motivo Legal / Administrativo del Levantamiento:</label>
+          <textarea
+            rows="3"
+            [(ngModel)]="motivoLevantamiento"
+            class="custom-textarea"
+            placeholder="Ej: Suscripción de convenio de pago en cuotas N° 2026-004 o pago íntegro de cuota inicial.">
+          </textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <ion-button fill="outline" color="medium" (click)="mostrarModalLevantarBloqueo = false">
+          Cancelar
+        </ion-button>
+        <ion-button color="primary" [disabled]="levantandoBloqueo" (click)="confirmarLevantarBloqueo()">
+          <ion-spinner *ngIf="levantandoBloqueo" name="crescent"></ion-spinner>
+          <span *ngIf="!levantandoBloqueo">Rehabilitar Derechos</span>
+        </ion-button>
+      </div>
+    </div>
+  </div>
+
+</ion-content>

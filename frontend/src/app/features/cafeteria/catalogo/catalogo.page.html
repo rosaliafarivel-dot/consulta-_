@@ -1,0 +1,110 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Catálogo</h1><p class="page-subtitulo">{{ articulos.length }} artículo(s) · {{ categorias.length }} categoría(s)</p></div>
+    <div class="page-header-actions">
+      <ion-button color="primary" *ngIf="vista === 'articulos'" (click)="nuevoArticulo()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo artículo</ion-button>
+      <ion-button color="primary" *ngIf="vista === 'categorias'" (click)="nuevaCategoria()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nueva categoría</ion-button>
+    </div>
+  </div>
+
+  <ion-segment [(ngModel)]="vista" class="segmento">
+    <ion-segment-button value="articulos"><ion-label>Artículos</ion-label></ion-segment-button>
+    <ion-segment-button value="categorias"><ion-label>Categorías</ion-label></ion-segment-button>
+  </ion-segment>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <!-- ARTÍCULOS -->
+  <ng-container *ngIf="!cargando && vista === 'articulos'">
+    <div class="filtros-fila"><ion-input [(ngModel)]="busqueda" placeholder="Buscar artículo"></ion-input></div>
+
+    <ng-container *ngIf="artFormVisible">
+      <div class="form-grid">
+        <ion-input [(ngModel)]="artForm.art_nombre" placeholder="Nombre *"></ion-input>
+        <ion-select [(ngModel)]="artForm.art_categoria_id" placeholder="Categoría *" interface="popover">
+          <ion-select-option *ngFor="let c of categorias" [value]="c.ctg_id" [disabled]="!c.ctg_activo">{{ c.ctg_nombre }}</ion-select-option>
+        </ion-select>
+        <ion-input type="number" min="0" [(ngModel)]="artForm.art_precio" placeholder="Precio (Bs) *"></ion-input>
+        <ion-input type="number" min="0" [(ngModel)]="artForm.art_stock_minimo" placeholder="Stock mínimo"></ion-input>
+        <ion-input *ngIf="!artEditandoId" type="number" min="0" [(ngModel)]="artForm.art_stock" placeholder="Stock inicial"></ion-input>
+        <ion-input [(ngModel)]="artForm.art_descripcion" placeholder="Descripción"></ion-input>
+      </div>
+      <div class="imagen-campo">
+        <div class="miniatura">
+          <img *ngIf="vistaPrevia" [src]="vistaPrevia" alt="Vista previa" />
+          <app-caf-imagen *ngIf="!vistaPrevia && !quitarImagenAlGuardar && articuloEditado" [articuloId]="articuloEditado.art_id" [archivo]="articuloEditado.art_imagen"></app-caf-imagen>
+          <ion-icon *ngIf="!vistaPrevia && (quitarImagenAlGuardar || !articuloEditado)" name="image-outline" class="vacio"></ion-icon>
+        </div>
+        <div class="imagen-acciones">
+          <label class="boton-archivo">
+            Elegir imagen
+            <input type="file" accept="image/jpeg,image/png,image/webp" (change)="alElegirImagen($event)" hidden />
+          </label>
+          <ion-button size="small" fill="clear" color="danger" *ngIf="vistaPrevia || (articuloEditado?.art_imagen && !quitarImagenAlGuardar)" (click)="quitarImagen()">Quitar</ion-button>
+          <small class="sec">JPG, PNG o WebP · máx. 2 MB</small>
+        </div>
+      </div>
+      <div class="aviso" *ngIf="artEditandoId">El stock se modifica desde Inventario, para que quede registrado en el kardex.</div>
+      <div class="acciones">
+        <ion-button color="success" (click)="guardarArticulo()">{{ artEditandoId ? 'Guardar cambios' : 'Crear artículo' }}</ion-button>
+        <ion-button fill="outline" (click)="artFormVisible = false">Cancelar</ion-button>
+      </div>
+    </ng-container>
+
+    <div class="panel">
+      <app-empty-state *ngIf="articulosFiltrados.length === 0" icono="cafe-outline" titulo="Sin artículos"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="articulosFiltrados.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Artículo</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let a of articulosFiltrados">
+              <td>
+                <div class="celda-articulo">
+                  <span class="mini"><app-caf-imagen [articuloId]="a.art_id" [archivo]="a.art_imagen"></app-caf-imagen></span>
+                  <span><strong>{{ a.art_nombre }}</strong><div class="sec" *ngIf="a.art_descripcion">{{ a.art_descripcion }}</div></span>
+                </div>
+              </td>
+              <td>{{ nombreCategoria(a.art_categoria_id) }}</td>
+              <td class="num">Bs {{ a.art_precio }}</td>
+              <td class="num">{{ a.art_stock }}</td>
+              <td><app-status-chip [tono]="a.art_activo ? 'success' : 'neutral'" [texto]="a.art_activo ? 'Activo' : 'Inactivo'"></app-status-chip></td>
+              <td>
+                <ion-button size="small" fill="clear" (click)="editarArticulo(a)">Editar</ion-button>
+                <ion-button size="small" fill="clear" [color]="a.art_activo ? 'danger' : 'success'" (click)="alternarArticulo(a)">{{ a.art_activo ? 'Desactivar' : 'Activar' }}</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- CATEGORÍAS -->
+  <ng-container *ngIf="!cargando && vista === 'categorias'">
+    <ng-container *ngIf="catFormVisible">
+      <div class="form-grid"><ion-input [(ngModel)]="catNombre" placeholder="Nombre de la categoría *"></ion-input></div>
+      <div class="acciones">
+        <ion-button color="success" (click)="guardarCategoria()">{{ catEditandoId ? 'Guardar cambios' : 'Crear categoría' }}</ion-button>
+        <ion-button fill="outline" (click)="catFormVisible = false">Cancelar</ion-button>
+      </div>
+    </ng-container>
+    <div class="panel">
+      <app-empty-state *ngIf="categorias.length === 0" icono="albums-outline" titulo="Sin categorías" subtitulo="Crea una para poder registrar artículos"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="categorias.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Categoría</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let c of categorias">
+              <td><strong>{{ c.ctg_nombre }}</strong></td>
+              <td><app-status-chip [tono]="c.ctg_activo ? 'success' : 'neutral'" [texto]="c.ctg_activo ? 'Activa' : 'Inactiva'"></app-status-chip></td>
+              <td>
+                <ion-button size="small" fill="clear" (click)="editarCategoria(c)">Editar</ion-button>
+                <ion-button size="small" fill="clear" [color]="c.ctg_activo ? 'danger' : 'success'" (click)="alternarCategoria(c)">{{ c.ctg_activo ? 'Desactivar' : 'Activar' }}</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

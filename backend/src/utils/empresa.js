@@ -13,6 +13,8 @@
 
 /** Tipos de empleador que son personas jurídicas y por tanto tienen representante. */
 const TIPOS_CON_REPRESENTANTE = ['PUBLICO', 'PRIVADO', 'MIXTO'];
+// Catálogo institucional para nuevos registros y reclasificaciones.
+const TIPOS_EMPRESA = Object.freeze(['PRIVADO', 'PUBLICO', 'MICROEMPRESA', 'PASIVO', 'VOLUNTARIO']);
 
 /**
  * ¿Corresponde pedir representante legal para este tipo de empleador?
@@ -27,4 +29,26 @@ function requiereRepresentanteLegal(tipoEmpleador) {
   return tipo !== 'INDEPENDIENTE';
 }
 
-module.exports = { requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE };
+/** Estados de la empresa en el padrón. */
+const ESTADOS_EMPRESA = ['alta', 'baja', 'baja_temporal'];
+
+/**
+ * Valor canónico del estado. Acepta mayúsculas, espacios en lugar de guion bajo
+ * y los valores antiguos ('activo' / 'inactivo') por si un cliente aún los manda.
+ * Devuelve null si no corresponde a ningún estado.
+ */
+function normalizarEstadoEmpresa(valor) {
+  const v = String(valor ?? '').trim().toLowerCase().replace(/\s+/g, '_');
+  if (v === 'activo') return 'alta';
+  if (v === 'inactivo') return 'baja';
+  return ESTADOS_EMPRESA.includes(v) ? v : null;
+}
+
+function correoValido(correo) {
+  return typeof correo === 'string' && /^[a-z0-9!#$%&'*+\/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+\/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(correo.trim());
+}
+
+module.exports = {
+  requiereRepresentanteLegal, TIPOS_CON_REPRESENTANTE, TIPOS_EMPRESA,
+  ESTADOS_EMPRESA, normalizarEstadoEmpresa, correoValido,
+};

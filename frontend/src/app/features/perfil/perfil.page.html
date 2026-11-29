@@ -1,0 +1,116 @@
+<ion-content>
+  <div class="perfil" *ngIf="usuario">
+
+    <!-- Cabecera: foto, nombre, rol y cargo -->
+    <section class="cabecera">
+      <div class="cabecera__foto">
+        <app-usuario-avatar
+          [usuarioId]="usuario.srs_id"
+          [iniciales]="iniciales"
+          [tieneFoto]="usuario.srs_tiene_foto"
+          [version]="usuario.srs_foto_version"
+          [tamano]="96"></app-usuario-avatar>
+        <div class="cabecera__acciones">
+          <ion-button size="small" fill="outline" [disabled]="subiendoFoto" (click)="archivoFoto.click()">
+            <ion-icon slot="start" name="camera-outline"></ion-icon>
+            {{ usuario.srs_tiene_foto ? 'Cambiar foto' : 'Subir foto' }}
+          </ion-button>
+          <ion-button size="small" fill="clear" color="medium" *ngIf="usuario.srs_tiene_foto" [disabled]="subiendoFoto" (click)="quitarFoto()">
+            Quitar
+          </ion-button>
+        </div>
+        <input #archivoFoto type="file" class="oculto" accept="image/jpeg,image/png,image/webp"
+               tabindex="-1" aria-hidden="true" (change)="alElegirFoto($event)" />
+      </div>
+      <div class="cabecera__datos">
+        <h1>{{ usuario.srs_nombre }} {{ usuario.srs_apellido }}</h1>
+        <p class="cabecera__usuario">&#64;{{ usuario.srs_usuario }}</p>
+        <div class="cabecera__etiquetas">
+          <ion-badge color="primary">{{ nombreRol }}</ion-badge>
+          <ion-badge color="medium" *ngIf="usuario.srs_cargo">{{ usuario.srs_cargo }}</ion-badge>
+        </div>
+      </div>
+    </section>
+
+    <div class="rejilla">
+      <!-- Datos personales -->
+      <section class="tarjeta">
+        <h2>Mis datos</h2>
+        <ion-list lines="full">
+          <ion-item>
+            <ion-label position="stacked">Nombre *</ion-label>
+            <ion-input [(ngModel)]="form.srs_nombre" maxlength="60"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Apellido *</ion-label>
+            <ion-input [(ngModel)]="form.srs_apellido" maxlength="60"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Correo electrónico *</ion-label>
+            <ion-input type="email" [(ngModel)]="form.srs_email" maxlength="120"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Teléfono</ion-label>
+            <ion-input type="tel" [(ngModel)]="form.srs_telefono" maxlength="20"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Sobre mí ({{ form.srs_biografia.length }}/{{ maxBiografia }})</ion-label>
+            <ion-textarea [(ngModel)]="form.srs_biografia" [maxlength]="maxBiografia" rows="3" autoGrow="true"
+                          placeholder="Una breve presentación"></ion-textarea>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-label position="stacked">Cargo</ion-label>
+            <ion-input [value]="usuario.srs_cargo || 'Sin cargo asignado'" readonly></ion-input>
+            <ion-note slot="helper">Lo asigna un administrador.</ion-note>
+          </ion-item>
+        </ion-list>
+        <div class="acciones">
+          <ion-button fill="clear" color="medium" [disabled]="!hayCambios || guardando" (click)="descartar()">Descartar</ion-button>
+          <ion-button [disabled]="!datosValidos || !hayCambios || guardando" (click)="guardar()">
+            <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
+            <span *ngIf="!guardando">Guardar cambios</span>
+          </ion-button>
+        </div>
+      </section>
+
+      <!-- Contraseña -->
+      <section class="tarjeta">
+        <h2>Cambiar contraseña</h2>
+        <ion-list lines="full">
+          <ion-item>
+            <ion-label position="stacked">Contraseña actual</ion-label>
+            <ion-input type="password" [(ngModel)]="clave.actual" autocomplete="current-password"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Nueva contraseña (mínimo {{ minContrasena }} caracteres)</ion-label>
+            <ion-input type="password" [(ngModel)]="clave.nueva" maxlength="72" autocomplete="new-password"></ion-input>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-label position="stacked">Repetir nueva contraseña</ion-label>
+            <ion-input type="password" [(ngModel)]="clave.repetir" maxlength="72" autocomplete="new-password"></ion-input>
+          </ion-item>
+        </ion-list>
+        <p class="aviso" *ngIf="clave.repetir && clave.nueva !== clave.repetir">Las contraseñas no coinciden.</p>
+        <div class="acciones">
+          <ion-button [disabled]="!claveValida || cambiandoClave" (click)="cambiarContrasena()">
+            <ion-spinner *ngIf="cambiandoClave" name="crescent"></ion-spinner>
+            <span *ngIf="!cambiandoClave">Actualizar contraseña</span>
+          </ion-button>
+        </div>
+      </section>
+
+      <!-- Funciones a las que accede según su rol -->
+      <section class="tarjeta tarjeta--ancha">
+        <h2>Mis accesos</h2>
+        <p class="ayuda">Los módulos que ve según su rol <strong>{{ nombreRol }}</strong>. Si necesita otro, pídaselo a un administrador.</p>
+        <div class="modulos" *ngIf="modulos.length; else sinModulos">
+          <span class="modulo" *ngFor="let m of modulos">
+            <ion-icon [name]="m.mdl_icono || 'apps-outline'" aria-hidden="true"></ion-icon>
+            {{ m.mdl_nombre }}
+          </span>
+        </div>
+        <ng-template #sinModulos><p class="ayuda">Sin módulos asignados.</p></ng-template>
+      </section>
+    </div>
+  </div>
+</ion-content>

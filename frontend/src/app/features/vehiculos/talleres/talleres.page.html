@@ -1,0 +1,94 @@
+<ion-content>
+
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Talleres</h1>
+        <p class="page-subtitulo">{{ talleres.length }} taller(es)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile" *ngIf="puedeGestionar">
+        <ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Taller</ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" placeholder="Estado" interface="popover" aria-label="Filtrar por estado">
+        <ion-select-option value="">Todos</ion-select-option>
+        <ion-select-option value="activo">Activos</ion-select-option>
+        <ion-select-option value="inactivo">Inactivos</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando talleres...</p></div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="tabla-veh">
+          <thead><tr><th>Taller</th><th>Tipo</th><th>Especialidad</th><th>Teléfono</th><th>Estado</th><th *ngIf="puedeGestionar"></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let t of talleres">
+              <td><span class="dato-principal">{{ t.tlv_nombre }}</span><span class="dato-secundario" *ngIf="t.tlv_empresa_externa">{{ t.tlv_empresa_externa }}</span></td>
+              <td>{{ t.tlv_tipo === 'interno' ? 'Interno' : 'Externo' }}</td>
+              <td>{{ t.tlv_especialidad || '—' }}</td>
+              <td>{{ t.tlv_telefono || '—' }}</td>
+              <td><span class="estado-badge" [ngClass]="t.tlv_estado === 'activo' ? 'estado-success' : 'estado-neutral'">{{ t.tlv_estado === 'activo' ? 'Activo' : 'Inactivo' }}</span></td>
+              <td *ngIf="puedeGestionar"><ion-button size="small" fill="clear" (click)="abrirEdicion(t)" aria-label="Editar taller"><ion-icon slot="icon-only" name="create-outline"></ion-icon></ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sin-resultados" *ngIf="talleres.length === 0"><ion-icon name="construct-outline"></ion-icon><p>Sin talleres</p></div>
+      </div>
+
+      <div class="lista-cards">
+        <div class="card-veh" *ngFor="let t of talleres" (click)="puedeGestionar && abrirEdicion(t)">
+          <div class="card-veh-top">
+            <span class="dato-principal">{{ t.tlv_nombre }}</span>
+            <span class="estado-badge" [ngClass]="t.tlv_estado === 'activo' ? 'estado-success' : 'estado-neutral'">{{ t.tlv_estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
+          </div>
+          <div class="card-veh-meta"><span>{{ t.tlv_tipo === 'interno' ? 'Interno' : 'Externo' }}</span><span *ngIf="t.tlv_especialidad">{{ t.tlv_especialidad }}</span><span *ngIf="t.tlv_telefono">{{ t.tlv_telefono }}</span></div>
+        </div>
+        <div class="sin-resultados" *ngIf="talleres.length === 0"><ion-icon name="construct-outline"></ion-icon><p>Sin talleres</p></div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil" *ngIf="puedeGestionar">
+      <ion-fab-button (click)="abrirNuevo()" aria-label="Nuevo taller"><ion-icon name="add"></ion-icon></ion-fab-button>
+    </ion-fab>
+  </ng-container>
+
+  <ng-container *ngIf="vista === 'form'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="construct-outline"></ion-icon></div>
+      <div class="detalle-header-texto"><h2>{{ editandoId ? 'Editar Taller' : 'Nuevo Taller' }}</h2><p>Taller interno o proveedor externo</p></div>
+    </div>
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <ion-list>
+          <ion-item><ion-label position="stacked">Nombre *</ion-label><ion-input [(ngModel)]="form.tlv_nombre"></ion-input></ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo *</ion-label>
+            <ion-select [(ngModel)]="form.tlv_tipo" interface="action-sheet">
+              <ion-select-option value="interno">Interno</ion-select-option>
+              <ion-select-option value="externo">Externo</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item *ngIf="form.tlv_tipo === 'externo'"><ion-label position="stacked">Empresa externa *</ion-label><ion-input [(ngModel)]="form.tlv_empresa_externa"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Especialidad</ion-label><ion-input [(ngModel)]="form.tlv_especialidad"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Teléfono</ion-label><ion-input type="tel" [(ngModel)]="form.tlv_telefono"></ion-input></ion-item>
+          <ion-item *ngIf="editandoId">
+            <ion-label position="stacked">Estado</ion-label>
+            <ion-select [(ngModel)]="form.tlv_estado" interface="action-sheet">
+              <ion-select-option value="activo">Activo</ion-select-option>
+              <ion-select-option value="inactivo">Inactivo</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+      </div>
+      <div class="panel-botones">
+        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
+        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar' }}</ion-button>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

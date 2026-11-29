@@ -1,0 +1,64 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Dashboard de envíos</h1>
+      <p class="page-subtitulo">Estado de envío del movimiento mensual por departamento y sucursal.</p>
+    </div>
+    <div class="page-header-right">
+      <ion-button fill="outline" [disabled]="exportando" (click)="exportar()"><ion-icon name="download-outline" slot="start"></ion-icon>Exportar validados (CSV)</ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-select [(ngModel)]="mes" (ionChange)="recargar()" interface="popover" label="Mes" labelPlacement="stacked">
+      <ion-select-option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="anio" (ionChange)="recargar()" interface="popover" label="Año" labelPlacement="stacked">
+      <ion-select-option *ngFor="let a of anios" [value]="a">{{ a }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="departamentoId" (ionChange)="recargar()" interface="popover" label="Departamento" labelPlacement="stacked">
+      <ion-select-option [value]="null">Todos</ion-select-option>
+      <ion-select-option *ngFor="let d of departamentos" [value]="d.fdd_id">{{ d.fdd_nombre }}</ion-select-option>
+    </ion-select>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando && datos">
+    <div class="stats">
+      <app-stat-card [valor]="datos.totales.enviado" etiqueta="Enviadas" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="datos.totales.pendiente" etiqueta="Pendientes" icono="time-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="datos.totales.atrasado" etiqueta="Atrasadas" icono="alert-circle-outline" tono="danger"></app-stat-card>
+    </div>
+    <p class="nota" *ngIf="!datos.ya_paso_el_cierre">El período {{ datos.mes_nombre }} {{ datos.anio }} aún no cierra: lo no enviado figura como pendiente.</p>
+    <p class="nota" *ngIf="datos.ya_paso_el_cierre">El período {{ datos.mes_nombre }} {{ datos.anio }} ya cerró: lo no enviado figura como atrasado.</p>
+
+    <app-section-card titulo="Por departamento">
+      <div class="tabla-scroll">
+        <table class="tabla-kardex">
+          <thead><tr><th>Departamento</th><th class="num">Enviadas</th><th class="num">Pendientes</th><th class="num">Atrasadas</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of datos.departamentos">
+              <td>{{ d.fdd_nombre }}</td><td class="num">{{ d.enviado }}</td><td class="num">{{ d.pendiente }}</td><td class="num">{{ d.atrasado }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+
+    <app-section-card titulo="Por sucursal">
+      <app-empty-state *ngIf="datos.sucursales.length === 0" icono="business-outline" titulo="Sin sucursales" subtitulo="No hay sucursales activas para este filtro."></app-empty-state>
+      <div class="tabla-scroll" *ngIf="datos.sucursales.length">
+        <table class="tabla-kardex">
+          <thead><tr><th>Departamento</th><th>Sucursal</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of datos.sucursales">
+              <td>{{ s.fdd_nombre }}</td><td>{{ s.fds_nombre }}</td>
+              <td><app-status-chip [tono]="estados[s.estado].tono" [texto]="estados[s.estado].texto" [icono]="estados[s.estado].icono"></app-status-chip></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+  </ng-container>
+</ion-content>

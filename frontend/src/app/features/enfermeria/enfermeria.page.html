@@ -1,0 +1,117 @@
+<div class="nursing-page">
+  <header class="page-heading">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>{{ titulo }}</h1></div>
+    <ion-button *ngIf="permiteCrear && (!requierePaciente || pacienteId)" (click)="alternarFormulario()">
+      <ion-icon slot="start" [name]="formularioAbierto ? 'close-outline' : 'add-outline'"></ion-icon>{{ formularioAbierto ? 'Cerrar formulario' : (seccion === 'signos-vitales' ? 'Registrar signos vitales' : 'Nuevo registro') }}
+    </ion-button>
+  </header>
+
+  <section class="filters" *ngIf="requierePaciente && seccion !== 'signos-vitales'">
+    <div class="patient-search">
+      <ion-searchbar placeholder="Buscar paciente por nombre o documento" [debounce]="250" (ionInput)="buscarPaciente($event)"></ion-searchbar>
+      <ion-button *ngIf="pacienteId" fill="outline" size="small" (click)="limpiarPaciente()">Mostrar todos</ion-button>
+    </div>
+    <div class="patient-results" *ngIf="mostrarResultadosPaciente">
+      <p *ngIf="pacientes.length">Selecciona un resultado para filtrar la tabla:</p>
+      <div class="table-scroll" *ngIf="pacientes.length">
+        <table class="picker-table patient-picker-table">
+          <thead><tr><th>Paciente</th><th>Documento</th><th>Acción</th></tr></thead>
+          <tbody><tr *ngFor="let p of pacientes">
+            <td>{{ p.nombreCompleto }}</td><td>{{ p.numeroDocumento || 'Sin documento' }}</td>
+            <td><ion-button size="small" (click)="seleccionarPaciente(p)">Seleccionar</ion-button></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <div class="picker-empty" *ngIf="!pacientes.length">No se encontraron pacientes. Prueba con otro nombre o documento.</div>
+    </div>
+    <div class="selected-patient" *ngIf="pacienteSeleccionado">
+      Paciente seleccionado: <strong>{{ pacienteSeleccionado.nombreCompleto }}</strong>
+      <span>{{ pacienteSeleccionado.numeroDocumento || 'Sin documento' }}</span>
+    </div>
+  </section>
+
+  <div class="selected-patient" *ngIf="seccion === 'signos-vitales' && pacienteSeleccionado">
+    Paciente seleccionado: <strong>{{ pacienteSeleccionado.nombreCompleto }}</strong>
+    <span>{{ pacienteSeleccionado.numeroDocumento || 'Sin documento' }}</span>
+    <ion-button size="small" fill="outline" (click)="limpiarPaciente()">Mostrar todos</ion-button>
+  </div>
+  <div class="selection-hint" *ngIf="requierePaciente && seccion !== 'signos-vitales' && !pacienteId && permiteCrear">Selecciona un paciente para crear un registro. La tabla muestra los registros existentes de todos los pacientes.</div>
+  <div class="alert-hint" *ngIf="seccion === 'alertas'">Umbrales iniciales heredados de Moscow: SpO₂ &lt; 90%, pulso &gt; 130 lpm y temperatura &gt; 39 °C. El responsable clínico debe confirmarlos.</div>
+
+  <section class="form-card" *ngIf="formularioAbierto && puedeMostrarFormulario">
+    <h2>{{ titulo }} · {{ seccion === 'signos-vitales' && pacienteSeleccionado ? 'Paciente: ' + pacienteSeleccionado.nombreCompleto : 'Nuevo registro' }}</h2>
+    <ng-container [ngSwitch]="seccion">
+      <div *ngSwitchCase="'notas'"><ion-select label="Tipo de nota" [(ngModel)]="form.tipo"><ion-select-option value="evolucion">Evolución</ion-select-option><ion-select-option value="ingreso">Ingreso</ion-select-option><ion-select-option value="procedimiento">Procedimiento</ion-select-option><ion-select-option value="entrega-turno">Entrega de turno</ion-select-option></ion-select><ion-select label="Turno" [(ngModel)]="form.turno"><ion-select-option value="mañana">Mañana</ion-select-option><ion-select-option value="tarde">Tarde</ion-select-option><ion-select-option value="noche">Noche</ion-select-option></ion-select><ion-textarea label="Nota" label-placement="stacked" rows="5" [(ngModel)]="form.contenido"></ion-textarea></div>
+      <div *ngSwitchCase="'cuidados'"><ion-input label="Diagnóstico NANDA" label-placement="stacked" [(ngModel)]="form.diagnostico"></ion-input><ion-textarea label="Factores relacionados" label-placement="stacked" [(ngModel)]="form.factores"></ion-textarea><ion-textarea label="Resultados NOC (separa por línea)" label-placement="stacked" [(ngModel)]="form.resultadosNoc"></ion-textarea><ion-textarea label="Intervenciones NIC (separa por línea)" label-placement="stacked" [(ngModel)]="form.intervencionesNic"></ion-textarea></div>
+      <div *ngSwitchCase="'balance'"><ion-select label="Tipo" [(ngModel)]="form.tipo"><ion-select-option value="ingreso">Ingreso</ion-select-option><ion-select-option value="egreso">Egreso</ion-select-option></ion-select><ion-input label="Vía / concepto" label-placement="stacked" [(ngModel)]="form.via"></ion-input><ion-input label="Volumen (ml)" type="number" label-placement="stacked" [(ngModel)]="form.volumenMl"></ion-input><ion-textarea label="Observación" label-placement="stacked" [(ngModel)]="form.observacion"></ion-textarea></div>
+      <div *ngSwitchCase="'valoraciones'"><ion-select label="Escala" [(ngModel)]="form.escala"><ion-select-option value="Braden">Braden</ion-select-option><ion-select-option value="Morse">Morse</ion-select-option><ion-select-option value="Glasgow">Glasgow</ion-select-option><ion-select-option value="Dolor">Dolor</ion-select-option><ion-select-option value="General">General</ion-select-option></ion-select><ion-input label="Puntaje" type="number" label-placement="stacked" [(ngModel)]="form.puntaje"></ion-input><ion-input label="Nivel / resultado" label-placement="stacked" [(ngModel)]="form.nivel"></ion-input><ion-textarea label="Hallazgos y observaciones" label-placement="stacked" [(ngModel)]="form.observacion"></ion-textarea></div>
+      <div *ngSwitchCase="'signos-vitales'"><ion-input label="Presión arterial (mmHg)" placeholder="120/80" inputmode="numeric" label-placement="stacked" [(ngModel)]="form.presionArterial"></ion-input><ion-input label="Temperatura (°C)" type="number" step="0.1" placeholder="36.5" label-placement="stacked" [(ngModel)]="form.temperatura"></ion-input><ion-input label="Frecuencia cardiaca (lpm)" type="number" placeholder="80" label-placement="stacked" [(ngModel)]="form.frecuenciaCardiaca"></ion-input><ion-input label="Frecuencia respiratoria (rpm)" type="number" placeholder="16" label-placement="stacked" [(ngModel)]="form.frecuenciaRespiratoria"></ion-input><ion-input label="Saturación de oxígeno (%)" type="number" placeholder="98" label-placement="stacked" [(ngModel)]="form.saturacion"></ion-input><ion-input label="Peso (kg)" type="number" step="0.1" label-placement="stacked" [(ngModel)]="form.peso"></ion-input><ion-input label="Talla (cm)" type="number" label-placement="stacked" [(ngModel)]="form.talla"></ion-input><p class="selection-hint">Llena solo los signos que tomaste; el resto puede quedar vacío.</p></div>
+      <div *ngSwitchCase="'medicacion'">
+        <ion-searchbar placeholder="Buscar medicamento o prescripción del paciente" [debounce]="200" (ionInput)="buscarMedicamento($event)"></ion-searchbar>
+        <div class="table-scroll medication-picker" *ngIf="itemsRecetaFiltrados.length">
+          <table class="picker-table">
+            <thead><tr><th>Prescripción</th><th>Medicamento</th><th>Dosis</th><th>Vía</th><th>Seleccionar</th></tr></thead>
+            <tbody><tr *ngFor="let i of itemsRecetaFiltrados">
+              <td>{{ i.codigoReceta }}</td><td>{{ i.medicamentoNombre }}</td><td>{{ i.dosis }}</td><td>{{ i.via }}</td>
+              <td><ion-button size="small" [fill]="form.itemPrescripcionId === i.id ? 'solid' : 'outline'" (click)="seleccionarMedicamento(i)">{{ form.itemPrescripcionId === i.id ? 'Seleccionado' : 'Elegir' }}</ion-button></td>
+            </tr></tbody>
+          </table>
+        </div>
+        <div class="picker-empty" *ngIf="!itemsRecetaFiltrados.length">{{ itemsReceta().length ? 'No hay coincidencias con esa búsqueda.' : 'Este paciente todavía no tiene medicamentos prescritos.' }}</div>
+        <ion-datetime-button datetime="programacion"></ion-datetime-button><ion-modal><ng-template><ion-datetime id="programacion" presentation="date-time" [(ngModel)]="form.programadaPara"></ion-datetime></ng-template></ion-modal><div class="rights"><ion-checkbox [(ngModel)]="form.verificacion.paciente">Paciente correcto</ion-checkbox><ion-checkbox [(ngModel)]="form.verificacion.medicamento">Medicamento correcto</ion-checkbox><ion-checkbox [(ngModel)]="form.verificacion.dosis">Dosis correcta</ion-checkbox><ion-checkbox [(ngModel)]="form.verificacion.via">Vía correcta</ion-checkbox><ion-checkbox [(ngModel)]="form.verificacion.hora">Hora correcta</ion-checkbox></div><ion-input label="Lote" label-placement="stacked" [(ngModel)]="form.lote"></ion-input><ion-textarea label="Observación" label-placement="stacked" [(ngModel)]="form.observacion"></ion-textarea>
+      </div>
+      <div *ngSwitchCase="'turnos'">
+        <div class="staff-select">
+          <button type="button" class="staff-select-trigger" [class.is-open]="selectorPersonalAbierto" aria-haspopup="listbox" [attr.aria-expanded]="selectorPersonalAbierto" (click)="alternarSelectorPersonal($event)">
+            <span>{{ usuarioSeleccionado ? usuarioSeleccionado.srs_nombre + ' ' + usuarioSeleccionado.srs_apellido : 'Seleccionar personal' }}</span>
+            <ion-icon [name]="selectorPersonalAbierto ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
+          </button>
+          <div class="staff-dropdown-panel" *ngIf="selectorPersonalAbierto" (click)="$event.stopPropagation()">
+            <ion-searchbar label="Buscar personal" placeholder="Escribe un nombre" [debounce]="150" (ionInput)="buscarUsuario($event)"></ion-searchbar>
+            <div class="staff-dropdown-list" role="listbox" aria-label="Personal activo">
+              <button type="button" class="staff-dropdown-option" role="option" *ngFor="let u of usuariosFiltrados" [attr.aria-selected]="form.usuarioId === u.srs_id" (click)="seleccionarUsuario(u)">
+                <span>{{ u.srs_nombre }} {{ u.srs_apellido }}<small>{{ u.srs_usuario }}</small></span>
+                <ion-icon *ngIf="form.usuarioId === u.srs_id" name="checkmark-outline"></ion-icon>
+              </button>
+              <div class="picker-empty" *ngIf="!textoUsuario">Escribe al menos parte del nombre para buscar.</div>
+              <div class="picker-empty" *ngIf="textoUsuario && !usuariosFiltrados.length">No se encontró personal activo con ese nombre.</div>
+              <div class="picker-empty" *ngIf="coincidenciasUsuario > usuariosFiltrados.length">Hay {{ coincidenciasUsuario }} coincidencias; se muestran las primeras 50. Afina la búsqueda.</div>
+            </div>
+          </div>
+        </div>
+        <div class="selected-patient" *ngIf="usuarioSeleccionado">Personal seleccionado: <strong>{{ usuarioSeleccionado.srs_nombre }} {{ usuarioSeleccionado.srs_apellido }}</strong><span>{{ usuarioSeleccionado.srs_usuario }}</span></div>
+        <ion-input label="Fecha" type="date" label-placement="stacked" [(ngModel)]="form.fecha"></ion-input><ion-select label="Turno" [(ngModel)]="form.turno"><ion-select-option value="mañana">Mañana</ion-select-option><ion-select-option value="tarde">Tarde</ion-select-option><ion-select-option value="noche">Noche</ion-select-option></ion-select><ion-input label="Área" label-placement="stacked" [(ngModel)]="form.area"></ion-input>
+      </div>
+    </ng-container>
+    <ion-button (click)="guardar()" [disabled]="enviando || (seccion === 'turnos' && !form.usuarioId)">{{ enviando ? 'Guardando…' : (seccion === 'signos-vitales' ? 'Registrar signos vitales' : 'Guardar') }}</ion-button>
+  </section>
+
+  <section class="table-card">
+    <div class="table-toolbar">
+      <div class="table-title"><h2>{{ titulo }}</h2><ion-spinner *ngIf="cargando" name="crescent"></ion-spinner></div>
+      <div class="table-tools">
+        <ion-searchbar [placeholder]="seccion === 'signos-vitales' && !pacienteId ? 'Buscar paciente en esta tabla' : 'Buscar en esta tabla'" [debounce]="120" (ionInput)="buscarEnTabla($event)"></ion-searchbar>
+        <span class="table-results-count" *ngIf="!cargando">{{ registrosFiltrados.length }} de {{ registros.length }} registros</span>
+      </div>
+    </div>
+    <div class="table-scroll" *ngIf="!cargando && registrosFiltrados.length">
+      <table>
+        <ng-container [ngSwitch]="seccion">
+          <ng-container *ngSwitchCase="'notas'"><thead><tr><th>Fecha</th><th>Paciente</th><th>Tipo</th><th>Turno</th><th>Nota</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.creadoEn | date:'short' }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.tipo }}</td><td>{{ r.turno || '—' }}</td><td class="wrap">{{ r.contenido }}</td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'cuidados'"><thead><tr><th>Actualizado</th><th>Paciente</th><th>Diagnóstico</th><th>Factores</th><th>Estado</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.actualizadoEn | date:'short' }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.diagnostico }}</td><td>{{ r.factores || '—' }}</td><td>{{ r.estado }}</td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'signos-vitales'"><thead><tr><th>Fecha / hora</th><th>Origen</th><th>Paciente</th><th>Presión</th><th>FC</th><th>FR</th><th>Temperatura</th><th>SpO₂</th><th>Peso / talla</th><th *ngIf="!pacienteId">Acción</th></tr></thead><tbody><tr *ngFor="let r of registrosPagina"><td>{{ r.origen === 'UTI' ? r.fecha : (r.fecha | date:'short') }}</td><td>{{ r.origen }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.presionArterial || '—' }}</td><td>{{ r.frecuenciaCardiaca ?? '—' }}</td><td>{{ r.frecuenciaRespiratoria ?? '—' }}</td><td>{{ r.temperatura ?? '—' }}</td><td>{{ r.saturacion ?? '—' }}</td><td>{{ r.peso ?? '—' }} / {{ r.talla ?? '—' }}</td><td *ngIf="!pacienteId"><ion-button *ngIf="permiteCrear && (r.pacienteId || r.personaId || r.persona?.id || r.numeroDocumento || r.ci)" size="small" (click)="registrarSignosDesdeFila(r)">Registrar signos</ion-button></td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'balance'"><thead><tr><th>Fecha</th><th>Paciente</th><th>Movimiento</th><th>Vía / concepto</th><th>Volumen (ml)</th><th>Observación</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.registradoEn | date:'short' }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.tipo }}</td><td>{{ r.via || '—' }}</td><td>{{ r.volumenMl }}</td><td>{{ r.observacion || '—' }}</td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'valoraciones'"><thead><tr><th>Fecha</th><th>Paciente</th><th>Escala</th><th>Puntaje</th><th>Nivel</th><th>Observación</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.creadoEn | date:'short' }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.escala }}</td><td>{{ r.puntaje ?? '—' }}</td><td>{{ r.nivel || '—' }}</td><td>{{ r.observacion || '—' }}</td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'medicacion'"><thead><tr><th>Programada</th><th>Paciente</th><th>Prescripción</th><th>Medicamento</th><th>Dosis / vía</th><th>Estado</th><th>Acción</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.programadaPara | date:'short' }}</td><td>{{ nombrePersona(r) }}</td><td>{{ r.itemPrescripcion?.prescripcion?.codigo }}</td><td>{{ r.itemPrescripcion?.medicamentoNombre }}</td><td>{{ r.itemPrescripcion?.dosis }} / {{ r.itemPrescripcion?.via }}</td><td>{{ r.estado }}</td><td><ion-button *ngIf="r.estado === 'pendiente'" size="small" (click)="administrar(r,'administrado')">Administrar</ion-button><ion-button *ngIf="r.estado === 'pendiente'" size="small" fill="outline" color="medium" (click)="administrar(r,'omitido')">Omitir</ion-button></td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'alertas'"><thead><tr><th>Fecha / hora</th><th>Origen</th><th>Paciente</th><th>Alerta</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.origen === 'UTI' ? r.fecha : (r.fecha | date:'short') }}</td><td>{{ r.origen }}</td><td>{{ r.paciente }}</td><td class="critical">{{ r.alertas.join(' · ') }}</td></tr></tbody></ng-container>
+          <ng-container *ngSwitchCase="'turnos'"><thead><tr><th>Fecha</th><th>Personal</th><th>Turno</th><th>Área</th><th>Estado</th></tr></thead><tbody><tr *ngFor="let r of registrosFiltrados"><td>{{ r.fecha | date:'mediumDate' }}</td><td>{{ r.usuario?.nombre }} {{ r.usuario?.apellido }}</td><td>{{ r.turno }}</td><td>{{ r.area || '—' }}</td><td>{{ r.estado }}</td></tr></tbody></ng-container>
+        </ng-container>
+      </table>
+    </div>
+    <div class="table-pagination" *ngIf="seccion === 'signos-vitales' && registrosFiltrados.length">
+      <span>Mostrando {{ (paginaActual - 1) * pacientesPorPagina + 1 }}–{{ finPagina }} de {{ registrosFiltrados.length }} resultados · máximo 50 por página</span>
+      <div><ion-button size="small" fill="outline" [disabled]="paginaActual <= 1" (click)="cambiarPagina(-1)">Anterior</ion-button><span>Página {{ paginaActual }} de {{ totalPaginas }}</span><ion-button size="small" fill="outline" [disabled]="paginaActual >= totalPaginas" (click)="cambiarPagina(1)">Siguiente</ion-button></div>
+    </div>
+    <div class="empty-state" *ngIf="!cargando && !registrosFiltrados.length">{{ registros.length ? 'No hay resultados para la búsqueda.' : 'No hay registros' + (pacienteId ? ' para el paciente seleccionado' : '') + ' en esta sección.' }}</div>
+  </section>
+</div>

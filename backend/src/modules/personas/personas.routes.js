@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const controller = require('./personas.controller');
+const foto = require('./personas-foto.controller');
 
 const router = Router();
 
@@ -12,6 +13,9 @@ router.get('/', authJwt, controller.listar);
 router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
 router.get('/:id', authJwt, controller.obtener);
 router.get('/:id/beneficiarios', authJwt, controller.beneficiarios);
+router.get('/:id/foto', authJwt, foto.obtener);
+router.put('/:id/foto', authJwt, puedeEscribir, foto.recibirFoto, foto.guardar);
+router.delete('/:id/foto', authJwt, puedeEscribir, foto.eliminar);
 router.post('/', authJwt, puedeEscribir, controller.crear);
 router.put('/:id', authJwt, puedeEscribir, controller.actualizar);
 

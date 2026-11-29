@@ -59,6 +59,19 @@ const listarProgramacion = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarProgramacion(req.query.ambulanciaId) });
 });
 
+const listarProgramacionVehiculos = asyncHandler(async (req, res) => {
+  res.json({ data: await service.listarProgramacionVehiculos(req.query.vehiculoId) });
+});
+
+const crearProgramacionVehiculo = asyncHandler(async (req, res) => {
+  const { apg_dia_semana, apg_fecha, apg_hora_inicio, apg_hora_fin } = req.body || {};
+  if ((!apg_dia_semana && !apg_fecha) || !apg_hora_inicio || !apg_hora_fin) {
+    throw new ApiError(400, 'datos_invalidos', 'Indica un día semanal o una fecha, además de las horas');
+  }
+  const data = await service.crearProgramacionVehiculo(req.params.vehiculoId, req.body);
+  res.status(201).json({ data });
+});
+
 const crearProgramacion = asyncHandler(async (req, res) => {
   const { apg_dia_semana, apg_hora_inicio, apg_hora_fin } = req.body || {};
   if (!apg_dia_semana || !apg_hora_inicio || !apg_hora_fin) {
@@ -81,5 +94,6 @@ const eliminarProgramacion = asyncHandler(async (req, res) => {
 module.exports = {
   listar, crear, actualizar, actualizarUbicacion,
   listarPersonal, crearPersonal, actualizarPersonal,
-  listarProgramacion, crearProgramacion, actualizarProgramacion, eliminarProgramacion,
+  listarProgramacion, listarProgramacionVehiculos, crearProgramacionVehiculo,
+  crearProgramacion, actualizarProgramacion, eliminarProgramacion,
 };

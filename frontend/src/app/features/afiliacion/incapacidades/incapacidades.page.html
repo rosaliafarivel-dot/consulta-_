@@ -1,0 +1,161 @@
+<ion-content>
+  <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
+    <div class="barra" *ngIf="!nueva">
+      <ion-button (click)="abrirFormulario()">
+        <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nuevo certificado
+      </ion-button>
+    </div>
+
+    <form class="formulario" *ngIf="nueva" #certificado="ngForm"
+          (ngSubmit)="certificado.control.markAllAsTouched(); certificado.valid && guardar()">
+      <section class="panel" aria-labelledby="titulo-nuevo-cit">
+        <h2 id="titulo-nuevo-cit">Nuevo certificado</h2>
+        <p class="ayuda">El certificado se guarda como borrador. El cálculo de subsidio se habilita después de validarlo.</p>
+        <h3>Asegurado <span class="requerido">*</span></h3>
+        <div class="seleccion" *ngIf="persona as elegida; else buscarAsegurado">
+          <div>
+            <strong>{{ elegida.nombreCompleto }}</strong>
+            <small>{{ elegida.numeroDocumento || 'Sin documento' }}<span *ngIf="elegida.matricula"> · Mat. {{ elegida.matricula }}</span></small>
+          </div>
+          <ion-button fill="outline" size="small" type="button" (click)="limpiarPaciente()" [disabled]="guardando">Cambiar asegurado</ion-button>
+        </div>
+        <ng-template #buscarAsegurado>
+          <ion-searchbar aria-label="Buscar asegurado" placeholder="Buscar por nombre, documento o matrícula"
+            [value]="terminoPaciente" (ionFocus)="estadoBusqueda === 'inicial' && buscarPaciente(terminoPaciente)"
+            (ionInput)="buscarPaciente($event.detail.value ?? '')"></ion-searchbar>
+          <p class="ayuda" role="status" *ngIf="estadoBusqueda === 'buscando'">Buscando asegurados…</p>
+          <p class="ayuda" role="status" *ngIf="estadoBusqueda === 'listo' && !pacientes.length">No se encontraron coincidencias.</p>
+          <div *ngIf="estadoBusqueda === 'error'">
+            <p class="ayuda" role="status">No se pudo consultar el padrón.</p>
+            <ion-button size="small" fill="outline" type="button" (click)="buscarPaciente(terminoPaciente)">Reintentar</ion-button>
+          </div>
+          <div class="sugerencias" *ngIf="pacientes.length" role="group" aria-label="Asegurados encontrados">
+            <ion-item *ngFor="let p of pacientes" button detail (click)="elegir(p)">
+              <ion-label class="ion-text-wrap">
+                <h3>{{ p.nombreCompleto }}</h3>
+                <p>{{ p.numeroDocumento || 'Sin documento' }}<span *ngIf="p.matricula"> · Mat. {{ p.matricula }}</span></p>
+              </ion-label>
+            </ion-item>
+          </div>
+        </ng-template>
+      </section>
+
+      <section class="panel" aria-labelledby="datos-cit">
+        <h2 id="datos-cit">Datos del certificado</h2>
+        <div *ngIf="errorCatalogo">
+          <p class="ayuda" role="status">No se pudieron cargar las opciones del certificado.</p>
+          <ion-button size="small" fill="outline" type="button" (click)="cargarCatalogo()">Reintentar</ion-button>
+        </div>
+        <p class="ayuda" *ngIf="!catalogo && !errorCatalogo" role="status">Cargando médicos y contingencias…</p>
+        <div class="campos">
+          <app-form-field label="Contingencia" [required]="true" [control]="contingencia.control">
+            <ion-select name="contingencia" #contingencia="ngModel" aria-label="Contingencia" required
+                        interface="popover" placeholder="Selecciona una contingencia" [(ngModel)]="form.tipoContingenciaId"
+                        [disabled]="!catalogo || guardando">
+              <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Médico" [required]="true" [control]="medico.control">
+            <ion-select name="medico" #medico="ngModel" aria-label="Médico" required
+                        interface="popover" placeholder="Selecciona un médico" [(ngModel)]="form.medicoId"
+                        [disabled]="!catalogo || guardando">
+              <ion-select-option *ngFor="let m of catalogo?.medicos" [value]="m.id">
+                {{ m.nombre }} {{ m.apellidoPaterno }} {{ m.apellidoMaterno }}
+              </ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Empresa">
+            <ion-select name="empresa" aria-label="Empresa" interface="popover" placeholder="Sin empresa"
+                        [(ngModel)]="form.empresaId" [disabled]="!catalogo || guardando">
+              <ion-select-option [value]="null">Sin empresa</ion-select-option>
+              <ion-select-option *ngFor="let e of catalogo?.empresas" [value]="e.id">{{ e.razonSocial }}</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Inicio del reposo" [required]="true" [control]="inicio.control">
+            <ion-input type="date" name="inicio" #inicio="ngModel" aria-label="Inicio del reposo" required
+                       [(ngModel)]="form.fechaInicio" [disabled]="guardando"></ion-input>
+          </app-form-field>
+          <app-form-field label="Fin del reposo" [required]="true" [control]="fin.control"
+                          [error]="periodoInvalido ? 'La fecha final debe ser igual o posterior a la inicial' : null">
+            <ion-input type="date" name="fin" #fin="ngModel" aria-label="Fin del reposo" required
+                       [(ngModel)]="form.fechaFin" [min]="form.fechaInicio" [disabled]="guardando"></ion-input>
+          </app-form-field>
+          <app-form-field label="Diagnóstico clínico">
+            <ion-input name="diagnostico" aria-label="Diagnóstico clínico" [(ngModel)]="form.diagnosticoTexto" [disabled]="guardando"></ion-input>
+          </app-form-field>
+        </div>
+        <details class="opcional">
+          <summary>Agregar observación</summary>
+          <app-form-field label="Observación">
+            <ion-textarea name="observacion" aria-label="Observación" [(ngModel)]="form.observacion" [disabled]="guardando"></ion-textarea>
+          </app-form-field>
+        </details>
+      </section>
+
+      <div class="barra">
+        <ion-button type="button" fill="outline" (click)="cerrarFormulario()" [disabled]="guardando">Cancelar</ion-button>
+        <ion-button type="submit" [disabled]="!catalogo || guardando">{{ guardando ? 'Guardando…' : 'Guardar borrador' }}</ion-button>
+      </div>
+    </form>
+
+    <section class="panel listado" *ngIf="!nueva" aria-labelledby="certificados-cit">
+      <div class="controles">
+        <h2 id="certificados-cit">Certificados registrados</h2>
+        <div class="campos filtros">
+          <ion-searchbar aria-label="Buscar certificados" placeholder="Buscar por certificado, nombre, documento o matrícula"
+                         [value]="filtroTexto" (ionInput)="filtroTexto = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+          <ion-select aria-label="Estado del certificado" interface="popover" [value]="filtroEstado"
+                      (ionChange)="filtroEstado = $event.detail.value; pagina = 1">
+            <ion-select-option value="">Todos los estados</ion-select-option>
+            <ion-select-option *ngFor="let estado of estados" [value]="estado">{{ etiquetaEstado(estado) }}</ion-select-option>
+          </ion-select>
+        </div>
+      </div>
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div class="estado" *ngIf="errorListado && !cargando">
+        <p role="status">No se pudieron cargar los certificados.</p>
+        <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+      </div>
+      <ng-container *ngIf="!cargando && !errorListado">
+        <ng-container *ngIf="filtradas as resultados">
+          <p class="estado" role="status" *ngIf="!resultados.length">
+            {{ lista.length ? 'No hay certificados que coincidan con los filtros.' : 'Aún no hay certificados registrados.' }}
+          </p>
+          <ng-container *ngIf="resultados.length">
+            <div #tabla class="tabla-desplazamiento" role="region" tabindex="0" aria-label="Certificados de incapacidad temporal">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Certificado</th><th scope="col">Asegurado</th><th scope="col">Contingencia</th>
+                    <th scope="col">Reposo</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let i of resultados.slice((pagina - 1) * porPagina, pagina * porPagina)">
+                    <th scope="row">{{ i.numeroCertificado }}</th>
+                    <td><strong>{{ i.asegurado?.nombreCompleto || '—' }}</strong><small *ngIf="i.asegurado?.documento">{{ i.asegurado?.documento }}</small></td>
+                    <td>{{ i.contingencia?.nombre || '—' }}</td>
+                    <td class="reposo">{{ i.fechaInicio | date:'dd/MM/yyyy':'UTC' }} al {{ i.fechaFin | date:'dd/MM/yyyy':'UTC' }}
+                      <small>{{ i.cantidadDias }} {{ i.cantidadDias === 1 ? 'día' : 'días' }}</small>
+                    </td>
+                    <td><span class="etiqueta">{{ etiquetaEstado(i.estado) }}</span></td>
+                    <td>
+                      <div class="acciones" *ngIf="i.accionesPosibles.length; else sinAcciones">
+                        <ion-button *ngFor="let a of i.accionesPosibles" size="small" fill="outline"
+                                    [color]="a === 'anular' ? 'danger' : 'primary'" [disabled]="accionEnCurso"
+                                    (click)="ejecutar(i, a)">{{ etiqueta(a) }}</ion-button>
+                      </div>
+                      <ng-template #sinAcciones>—</ng-template>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="resultados.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+        </ng-container>
+      </ng-container>
+    </section>
+  </app-page-scaffold>
+</ion-content>

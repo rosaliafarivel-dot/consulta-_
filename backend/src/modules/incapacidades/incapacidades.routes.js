@@ -1,0 +1,20 @@
+const { Router } = require('express');
+const asyncHandler = require('../../middleware/async-handler');
+const { authJwt, requireRole } = require('../../middleware/auth-jwt');
+const service = require('./incapacidades.service');
+const { TRANSICIONES } = require('../../utils/incapacidad');
+const router = Router();
+
+router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo() })));
+router.get('/reglas-subsidio', authJwt, requireRole('admin', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.reglasSubsidio() })));
+router.get('/reconocimientos/lista', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listarReconocimientos() })));
+router.get('/', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listar(req.query) })));
+router.get('/:id/empleador', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id, true) })));
+router.get('/:id', authJwt, requireRole('admin', 'medico', 'enfermeria', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id) })));
+router.post('/', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.crear(req.body || {}, req) })));
+router.post('/:id/calcular-subsidio', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.calcularSubsidio(req.params.id, req) })));
+router.post('/:id/ausencia', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.registrarAusencia(req.params.id, req.body || {}, req) })));
+router.post('/:id/pago', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.registrarPago(req.params.id, req.body || {}, req) })));
+router.post('/:id/solicitud-reconocimiento', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.solicitarReconocimiento(req.params.id, req) })));
+Object.keys(TRANSICIONES).forEach((accion) => router.post(`/:id/${accion}`, authJwt, asyncHandler(async (req, res) => res.json({ data: await service.transicionar(req.params.id, accion, req.body || {}, req) }))));
+module.exports = router;

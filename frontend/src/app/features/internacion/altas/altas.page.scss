@@ -1,0 +1,8 @@
+@use '../pantallas-internacion';
+
+.tabla-scroll { --ancho-tabla: 44rem; }
+.resumen-alta {
+  padding: var(--space-4);
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--glass-border-soft);
+}

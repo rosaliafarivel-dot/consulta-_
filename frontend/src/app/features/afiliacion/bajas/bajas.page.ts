@@ -1,0 +1,371 @@
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Subscription, switchMap, timer } from 'rxjs';
+import { AlertController } from '@ionic/angular';
+import {
+  Baja, CatalogoBajas, CausalBaja, Paciente, VencimientoEdad, Vencimientos,
+} from '../../../core/models/persona.model';
+import { PadronService } from '../../../core/services/padron.service';
+import { ToastService } from '../../../shared/services/toast.service';
+
+type Vista = 'listado' | 'nueva' | 'detalle' | 'vencimientos';
+
+/**
+ * Bajas: la desvinculación de un titular o la exclusión de un beneficiario.
+ *
+ * La pantalla tiene tres caras: el registro del trámite con sus requisitos, el
+ * historial de lo tramitado, y la bandeja de hijos que superaron el límite de
+ * edad — que lista, pero no da de baja a nadie sola.
+ */
+@Component({
+  standalone: false,
+  selector: 'app-bajas',
+  templateUrl: './bajas.page.html',
+  styleUrls: ['./bajas.page.scss'],
+})
+export class BajasPage implements OnInit, OnDestroy {
+  vista: Vista = 'listado';
+  cargando = false;
+  guardando = false;
+
+  catalogo: CatalogoBajas | null = null;
+  bajas: Baja[] = [];
+  cargandoListado = false;
+  readonly bajasPorPagina = 10;
+  paginaBajas = 1;
+  errorListado = false;
+  private consultaListado?: Subscription;
+  @ViewChild('tablaBajas') private tablaBajas?: ElementRef<HTMLDivElement>;
+  seleccionada: Baja | null = null;
+  vencimientos: Vencimientos = { vencidos: [], porVencer: [] };
+
+  filtroEstado = '';
+  filtroTipo = '';
+  termino = '';
+
+  // ── Formulario de alta ──────────────────────────────────────────────
+  persona: Paciente | null = null;
+  resultados: Paciente[] = [];
+  buscando = false;
+  errorBusquedaPersona = false;
+  busquedaPersonaRealizada = false;
+  private consultaPersona?: Subscription;
+  terminoPersona = '';
+
+  causal = '';
+  causalDetalle = '';
+  fechaHechoGenerador = this.hoy();
+  fechaPresentacion = this.hoy();
+  mesesCotizados: number | null = null;
+  observacion = '';
+  /** Tipos de documento marcados como presentados, con su número si lo tiene. */
+  presentados: Record<string, { marcado: boolean; numero: string }> = {};
+
+  constructor(private padron: PadronService, private toast: ToastService, private alertas: AlertController) {}
+
+  ngOnInit(): void {
+    this.padron.catalogoBajas().subscribe({
+      next: c => { this.catalogo = c; },
+      error: () => this.toast.error('No se pudo cargar el catálogo de bajas'),
+    });
+    this.cargar();
+  }
+
+  ngOnDestroy(): void {
+    this.consultaListado?.unsubscribe();
+    this.consultaPersona?.unsubscribe();
+  }
+
+  hoy(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  // ── Listado ─────────────────────────────────────────────────────────
+
+  cargar(): void {
+    this.consultaListado?.unsubscribe();
+    this.cargandoListado = true;
+    this.errorListado = false;
+    this.consultaListado = this.padron.listarBajas({
+      estado: this.filtroEstado, tipo: this.filtroTipo, q: this.termino,
+    }).subscribe({
+      next: lista => {
+        this.bajas = lista;
+        this.paginaBajas = Math.min(this.paginaBajas, Math.max(1, Math.ceil(lista.length / this.bajasPorPagina)));
+        this.cargandoListado = false;
+      },
+      error: () => { this.cargandoListado = false; this.errorListado = true; },
+    });
+  }
+
+  filtrar(termino = this.termino): void {
+    this.termino = termino;
+    this.cambiarPaginaBajas(1);
+    this.cargar();
+  }
+
+  get bajasEnPagina(): Baja[] {
+    const inicio = (this.paginaBajas - 1) * this.bajasPorPagina;
+    return this.bajas.slice(inicio, inicio + this.bajasPorPagina);
+  }
+
+  cambiarPaginaBajas(pagina: number): void {
+    this.paginaBajas = pagina;
+    if (this.tablaBajas) this.tablaBajas.nativeElement.scrollTop = 0;
+  }
+
+  verDetalle(b: Baja): void {
+    this.seleccionada = b;
+    this.vista = 'detalle';
+  }
+
+  documentoRegistrado(baja: Baja, tipo: string): boolean {
+    return baja.documentos.some(documento => documento.dcr_tipo_documento === tipo);
+  }
+
+  volver(): void {
+    this.consultaPersona?.unsubscribe();
+    this.vista = 'listado';
+    this.seleccionada = null;
+  }
+
+  // ── Bandeja de vencimientos ─────────────────────────────────────────
+
+  verVencimientos(): void {
+    this.vista = 'vencimientos';
+    this.cargando = true;
+    this.padron.vencimientosPorEdad().subscribe({
+      next: v => { this.vencimientos = v; this.cargando = false; },
+      error: () => { this.cargando = false; this.toast.error('No se pudieron cargar los vencimientos'); },
+    });
+  }
+
+  /** Desde la bandeja se pasa al formulario con la causal ya elegida. */
+  darDeBajaPorEdad(v: VencimientoEdad): void {
+    this.nuevaBaja();
+    this.persona = {
+      id: v.beneficiarioPersonaId, nombreCompleto: v.beneficiario,
+      numeroDocumento: v.numeroDocumento,
+      tiposBaja: ['BENEFICIARIO'],
+    } as Paciente;
+    this.causal = 'LIMITE_EDAD';
+    this.fechaHechoGenerador = v.fechaLimite;
+    this.observacion = `Cumplió el límite de edad el ${v.fechaLimite}`;
+    this.alCambiarCausal();
+  }
+
+  async prorrogar(v: VencimientoEdad): Promise<void> {
+    const alerta = await this.alertas.create({
+      header: 'Prorrogar por estudios',
+      message: 'Indica hasta qué fecha se extiende el beneficio.',
+      inputs: [{ name: 'hasta', type: 'date', value: this.hoy(), attributes: { 'aria-label': 'Fecha de prórroga' } }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Guardar', handler: ({ hasta }: { hasta: string }) => {
+          if (!hasta) { this.toast.advertencia('Indica la fecha de prórroga'); return false; }
+          this.padron.prorrogarPorEstudios(v.rlf_id, hasta).subscribe({
+            next: () => { this.toast.exito('Prórroga registrada'); this.verVencimientos(); },
+            error: err => this.toast.error(this.mensaje(err)),
+          });
+          return true;
+        } },
+      ],
+    });
+    await alerta.present();
+  }
+
+  // ── Alta ────────────────────────────────────────────────────────────
+
+  nuevaBaja(): void {
+    this.vista = 'nueva';
+    this.persona = null;
+    this.reiniciarBusquedaPersona();
+    this.causal = '';
+    this.causalDetalle = '';
+    this.fechaHechoGenerador = this.hoy();
+    this.fechaPresentacion = this.hoy();
+    this.mesesCotizados = null;
+    this.observacion = '';
+    this.presentados = {};
+  }
+
+  abrirBusquedaPersona(): void {
+    if (!this.buscando && !this.busquedaPersonaRealizada) this.buscarPersona(this.terminoPersona);
+  }
+
+  buscarPersona(termino: string): void {
+    this.consultaPersona?.unsubscribe();
+    this.terminoPersona = termino;
+    this.resultados = [];
+    this.errorBusquedaPersona = false;
+    this.busquedaPersonaRealizada = false;
+    this.buscando = true;
+    this.consultaPersona = timer(250).pipe(
+      switchMap(() => this.padron.buscarPacientes({ q: termino.trim() || undefined, paraBaja: true, limit: 5 }))
+    ).subscribe({
+      next: pagina => {
+        this.resultados = pagina.items.slice(0, 5);
+        this.busquedaPersonaRealizada = true;
+        this.buscando = false;
+      },
+      error: () => { this.buscando = false; this.errorBusquedaPersona = true; },
+    });
+  }
+
+  elegirPersona(p: Paciente): void {
+    this.persona = p;
+    if (!this.causalElegida) {
+      this.causal = '';
+      this.alCambiarCausal();
+    }
+    this.reiniciarBusquedaPersona();
+  }
+
+  cambiarPersona(): void {
+    this.persona = null;
+    this.buscarPersona('');
+  }
+
+  private reiniciarBusquedaPersona(): void {
+    this.consultaPersona?.unsubscribe();
+    this.resultados = [];
+    this.terminoPersona = '';
+    this.buscando = false;
+    this.errorBusquedaPersona = false;
+    this.busquedaPersonaRealizada = false;
+  }
+
+  get causalElegida(): CausalBaja | null {
+    return this.causalesDisponibles.find(c => c.valor === this.causal) ?? null;
+  }
+
+  get causalesDisponibles(): CausalBaja[] {
+    return (this.catalogo?.causales ?? []).filter(c => this.persona?.tiposBaja?.includes(c.tipo));
+  }
+
+  /** Cambiar de causal cambia los documentos que se piden: se reinicia la lista. */
+  alCambiarCausal(): void {
+    this.presentados = {};
+    (this.causalElegida?.documentos ?? []).forEach(tipo => {
+      this.presentados[tipo] = { marcado: false, numero: '' };
+    });
+    if (!this.causalElegida?.exigeDetalle) this.causalDetalle = '';
+  }
+
+  esObligatorio(tipo: string): boolean {
+    return (this.causalElegida?.obligatorios ?? []).includes(tipo);
+  }
+
+  /** Obligatorios que todavía no se marcaron; el servidor los vuelve a comprobar. */
+  get faltantes(): string[] {
+    return (this.causalElegida?.obligatorios ?? [])
+      .filter(t => !this.presentados[t]?.marcado);
+  }
+
+  get esDeTitular(): boolean {
+    return this.causalElegida?.tipo === 'TITULAR';
+  }
+
+  /** Si los meses declarados alcanzan, se anuncia la cesantía antes de guardar. */
+  get habraCesantia(): boolean {
+    if (!this.esDeTitular || !this.catalogo || this.mesesCotizados === null) return false;
+    return Number(this.mesesCotizados) >= this.catalogo.mesesCotizadosMinimos;
+  }
+
+  get diasDesdeElHecho(): number {
+    const ms = new Date(this.fechaPresentacion).getTime() - new Date(this.fechaHechoGenerador).getTime();
+    return Math.round(ms / 86400000);
+  }
+
+  get fueraDePlazo(): boolean {
+    return !!this.catalogo && this.esDeTitular && this.diasDesdeElHecho > this.catalogo.plazoReporteDias;
+  }
+
+  get formValido(): boolean {
+    return !!this.persona && !!this.causalElegida && !!this.fechaHechoGenerador
+      && !this.faltantes.length
+      && (!this.causalElegida?.exigeDetalle || !!this.causalDetalle.trim());
+  }
+
+  registrar(): void {
+    if (this.guardando) return;
+    if (!this.formValido) {
+      this.toast.advertencia('Faltan datos o documentos obligatorios');
+      return;
+    }
+    this.guardando = true;
+    this.padron.crearBaja({
+      personaId: this.persona!.id,
+      causal: this.causal,
+      causalDetalle: this.causalDetalle || null,
+      fechaHechoGenerador: this.fechaHechoGenerador,
+      fechaPresentacion: this.fechaPresentacion,
+      mesesCotizados: this.mesesCotizados,
+      observacion: this.observacion || null,
+      documentos: Object.entries(this.presentados)
+        .filter(([, v]) => v.marcado)
+        .map(([tipoDocumento, v]) => ({ tipoDocumento, numeroDocumento: v.numero || null })),
+    }).subscribe({
+      next: baja => {
+        this.guardando = false;
+        this.toast.exito(baja.beneficiariosArrastrados
+          ? `Baja registrada; ${baja.beneficiariosArrastrados} beneficiario(s) dados de baja con ella`
+          : 'Baja registrada');
+        this.seleccionada = baja;
+        this.vista = 'detalle';
+        this.cargar();
+      },
+      error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
+    });
+  }
+
+  async anular(b: Baja): Promise<void> {
+    if (this.guardando) return;
+    const alerta = await this.alertas.create({
+      header: 'Anular baja',
+      message: b.baj_tipo === 'TITULAR'
+        ? 'Se reabrirá la afiliación y los vínculos de los beneficiarios dados de baja con ella.'
+        : 'Se reabrirá el vínculo del beneficiario.',
+      inputs: [{ name: 'motivo', type: 'textarea', placeholder: 'Motivo de la anulación', attributes: { 'aria-label': 'Motivo de la anulación' } }],
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Anular baja', role: 'destructive', handler: (datos: { motivo?: string }) => {
+          const motivo = datos.motivo?.trim();
+          if (!motivo) { this.toast.advertencia('Escribe el motivo de la anulación'); return false; }
+          this.confirmarAnulacion(b, motivo);
+          return true;
+        } },
+      ],
+    });
+    await alerta.present();
+  }
+
+  private confirmarAnulacion(b: Baja, motivo: string): void {
+    this.guardando = true;
+    this.padron.anularBaja(b.baj_id, motivo).subscribe({
+      next: actualizada => {
+        this.guardando = false;
+        this.toast.exito('Baja anulada');
+        this.seleccionada = actualizada;
+        this.cargar();
+      },
+      error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
+    });
+  }
+
+  /** `AVC_04` no se le muestra a nadie tal cual. */
+  etiquetaDocumento(tipo: string): string {
+    const especiales: Record<string, string> = {
+      AVC_04: 'Formulario AVC-04', CI_TITULAR: 'Cédula de identidad',
+      CARNET_ASEGURADO: 'Carnet de asegurado', ULTIMA_BOLETA_PAGO: 'Última boleta de pago',
+      CARTA_RENUNCIA: 'Carta de renuncia aceptada', MEMORANDUM_DESPIDO: 'Memorándum de despido',
+      FINIQUITO: 'Finiquito visado', CERTIFICADO_DEFUNCION: 'Certificado de defunción',
+      SENTENCIA_DIVORCIO: 'Sentencia de divorcio', CERTIFICADO_ESTUDIOS: 'Certificado de estudios',
+    };
+    return especiales[tipo] ?? tipo.replace(/_/g, ' ').toLowerCase();
+  }
+
+  private mensaje(err: unknown): string {
+    return (err as { error?: { error?: { message?: string } } })?.error?.error?.message
+      ?? 'No se pudo completar la operación';
+  }
+}

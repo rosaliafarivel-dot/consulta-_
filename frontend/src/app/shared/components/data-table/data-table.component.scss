@@ -1,0 +1,151 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.dt__scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.dt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body-sm);
+  color: var(--text-primary);
+}
+
+// ─── Cabecera fija ─────────────────────────────────────────────────────────
+.dt__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dt__th {
+  position: sticky;
+  top: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--glass-surface-strong);
+  border-bottom: 1px solid var(--glass-border-soft);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--text-secondary);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.dt__th--end { text-align: end; }
+.dt__th--center { text-align: center; }
+
+// ─── Celdas ────────────────────────────────────────────────────────────────
+.dt__td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.dt__td--end { text-align: end; }
+.dt__td--center { text-align: center; }
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+// ─── Filas cebra + hover ───────────────────────────────────────────────────
+.dt__row:nth-of-type(odd) .dt__td {
+  background: color-mix(in srgb, var(--surface-sunken) 45%, transparent);
+}
+
+.dt__row--clicable {
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+
+.dt__row--clicable:hover .dt__td {
+  background: rgba(var(--ion-color-primary-rgb), .05);
+}
+
+.dt__row--clicable:focus-visible {
+  outline: none;
+}
+
+.dt__row--clicable:focus-visible .dt__td {
+  background: var(--status-info-soft);
+  box-shadow: inset 0 0 0 2px var(--brand-primary);
+}
+
+// ─── Estado vacío ──────────────────────────────────────────────────────────
+.dt__td--vacio {
+  padding: var(--space-8) var(--space-3);
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: var(--fs-body);
+}
+
+.dt__row--vacio:nth-of-type(odd) .dt__td {
+  background: transparent;
+}
+
+// ─── Botones de icono por fila ─────────────────────────────────────────────
+.dt__td--acciones { width: 1%; white-space: nowrap; }
+
+.dt__acciones {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+
+.dt__accion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--glass-border-soft);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 17px;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.dt__accion:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+
+.dt__accion--primary:hover { background: var(--ion-color-primary); color: #fff; border-color: var(--ion-color-primary); }
+.dt__accion--success:hover { background: var(--ion-color-success); color: #fff; border-color: var(--ion-color-success); }
+.dt__accion--warning:hover { background: var(--ion-color-warning); color: #000; border-color: var(--ion-color-warning); }
+.dt__accion--danger:hover  { background: var(--ion-color-danger);  color: #fff; border-color: var(--ion-color-danger); }
+.dt__accion--medium:hover  { background: var(--ion-color-medium);  color: #fff; border-color: var(--ion-color-medium); }
+
+// ─── Miniatura de foto ─────────────────────────────────────────────────────
+.dt__miniatura {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
+  background: var(--surface-sunken); color: var(--text-tertiary); font-size: 20px;
+}
+.dt__miniatura img { width: 100%; height: 100%; object-fit: cover; }
+
+// ─── Buscador integrado en la cabecera de la tabla ─────────────────────────
+.dt__barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--glass-border-soft); }
+.dt__buscar {
+  display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 380px; height: 36px; padding: 0 10px;
+  border: 1px solid var(--glass-border-soft); border-radius: 999px; background: var(--surface-sunken);
+}
+.dt__buscar:focus-within { border-color: var(--brand-primary); box-shadow: var(--focus-ring); }
+.dt__buscar > ion-icon { flex: 0 0 auto; font-size: 16px; color: var(--text-tertiary, var(--text-secondary)); }
+.dt__buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--fs-body-sm, .85rem); }
+.dt__limpiar { display: inline-flex; padding: 0; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 16px; }
+.dt__contador { font-size: .75rem; color: var(--text-secondary); }
+.dt__extra { display: flex; align-items: center; gap: 8px; margin-left: auto; }

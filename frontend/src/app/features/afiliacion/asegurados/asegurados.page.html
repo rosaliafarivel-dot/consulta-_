@@ -1,0 +1,344 @@
+<ion-content>
+<!-- LISTADO -->
+<ng-container *ngIf="vista === 'listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Asegurados</h1>
+      <p class="page-subtitulo">{{ filtrados.length }} asegurado(s) encontrado(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Asegurado
+      </ion-button>
+    </div>
+  </div>
+
+  <ion-searchbar
+    placeholder="Buscar por CI o nombre..."
+    (ionInput)="filtrar($event)"
+    debounce="300">
+  </ion-searchbar>
+
+  <div *ngIf="cargando" class="cargando-contenedor">
+    <ion-spinner name="crescent" color="primary"></ion-spinner>
+    <p>Cargando asegurados...</p>
+  </div>
+
+  <ng-container *ngIf="!cargando">
+    <ion-list *ngIf="filtrados.length > 0">
+      <ion-item *ngFor="let asegurado of filtrados" detail button (click)="verDetalle(asegurado)">
+        <ion-avatar slot="start">
+          <div class="avatar-inicial" [attr.data-genero]="asegurado.sgr_genero">
+            {{ asegurado.sgr_nombre[0] }}{{ asegurado.sgr_apellido_paterno[0] }}
+          </div>
+        </ion-avatar>
+        <ion-label>
+          <h2>{{ nombreCompleto(asegurado) }}</h2>
+          <p>
+            <ion-icon name="card-outline" size="small"></ion-icon>
+            CI: {{ asegurado.sgr_ci }}{{ asegurado.sgr_ci_complemento ? '-' + asegurado.sgr_ci_complemento : '' }} {{ asegurado.sgr_ci_expedicion }}
+          </p>
+          <p>
+            <ion-icon name="calendar-outline" size="small"></ion-icon>
+            Afiliado: {{ asegurado.sgr_fecha_afiliacion | date:'dd/MM/yyyy' }}
+          </p>
+        </ion-label>
+        <span slot="end" class="estado-badge" [ngClass]="'estado-' + asegurado.sgr_estado">
+          {{ asegurado.sgr_estado | titlecase }}
+        </span>
+      </ion-item>
+    </ion-list>
+
+    <div *ngIf="filtrados.length === 0" class="sin-resultados">
+      <ion-icon name="search-outline"></ion-icon>
+      <p>Sin resultados para "{{ terminoBusqueda }}"</p>
+    </div>
+  </ng-container>
+</ng-container>
+
+<!-- DETALLE -->
+<ng-container *ngIf="vista === 'detalle' && seleccionado">
+  <div class="back-link" (click)="volver()">
+    <ion-icon name="chevron-back"></ion-icon> Volver
+  </div>
+  <div class="detalle-header" [attr.data-genero]="seleccionado.sgr_genero">
+    <div class="avatar-grande">
+      {{ seleccionado.sgr_nombre[0] }}{{ seleccionado.sgr_apellido_paterno[0] }}
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ nombreCompleto(seleccionado) }}</h2>
+      <span class="estado-badge" [ngClass]="'estado-' + seleccionado.sgr_estado">
+        {{ seleccionado.sgr_estado | titlecase }}
+      </span>
+    </div>
+  </div>
+
+  <div class="exito-contenedor" *ngIf="guardadoEditar">
+    <ion-icon name="checkmark-circle"></ion-icon>
+    <p>Cambios guardados</p>
+  </div>
+
+  <div class="detalle-body">
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Datos de Identificación</h3>
+      <ion-list lines="full">
+        <ion-item>
+          <ion-icon name="card-outline" slot="start" color="primary"></ion-icon>
+          <ion-label>
+            <div class="ci-compuesto">
+              <div class="ci-parte">
+                <p class="dato-lbl">CI</p>
+                <h3>{{ seleccionado.sgr_ci }}</h3>
+              </div>
+              <div class="ci-parte" *ngIf="seleccionado.sgr_ci_complemento">
+                <p class="dato-lbl">Complemento</p>
+                <h3>{{ seleccionado.sgr_ci_complemento }}</h3>
+              </div>
+              <div class="ci-parte">
+                <p class="dato-lbl">Expedición</p>
+                <h3>{{ seleccionado.sgr_ci_expedicion }}</h3>
+              </div>
+            </div>
+          </ion-label>
+        </ion-item>
+        <ion-item>
+          <ion-icon name="calendar-outline" slot="start" color="primary"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Fecha de Nacimiento</p>
+            <h3>{{ seleccionado.sgr_fecha_nacimiento | date:'dd/MM/yyyy' }} ({{ calcularEdad(seleccionado.sgr_fecha_nacimiento) }} años)</h3>
+          </ion-label>
+        </ion-item>
+        <ion-item>
+          <ion-icon name="person-outline" slot="start" color="primary"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Género</p>
+            <h3>{{ seleccionado.sgr_genero === 'M' ? 'Masculino' : 'Femenino' }}</h3>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Datos de Afiliación</h3>
+      <ion-list lines="full">
+        <ion-item>
+          <ion-icon name="business-outline" slot="start" color="tertiary"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Empresa</p>
+            <h3>{{ nombreEmpresa(seleccionado.sgr_empresa_id) }}</h3>
+          </ion-label>
+        </ion-item>
+        <ion-item>
+          <ion-icon name="time-outline" slot="start" color="tertiary"></ion-icon>
+          <ion-label>
+            <p class="dato-lbl">Fecha de Afiliación</p>
+            <h3>{{ seleccionado.sgr_fecha_afiliacion | date:'dd/MM/yyyy' }}</h3>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="abrirEditar()">
+        <ion-icon name="create-outline" slot="start"></ion-icon>
+        Editar Asegurado
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<!-- EDITAR -->
+<ng-container *ngIf="vista === 'editar'">
+  <div class="back-link" (click)="cancelarEditar()">
+    <ion-icon name="chevron-back"></ion-icon> Volver
+  </div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono"><ion-icon name="create-outline"></ion-icon></div>
+    <div class="detalle-header-texto">
+      <h2>Editar Asegurado</h2>
+      <p>Editando: {{ seleccionado ? nombreCompleto(seleccionado) : '' }}</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Datos del asegurado</h3>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre(s)</ion-label>
+          <ion-input [(ngModel)]="formEditar.nombre"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido Paterno</ion-label>
+          <ion-input [(ngModel)]="formEditar.apellidoPaterno"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido Materno</ion-label>
+          <ion-input [(ngModel)]="formEditar.apellidoMaterno"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">CI</ion-label>
+          <ion-input [value]="seleccionado?.sgr_ci" readonly disabled></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Complemento</ion-label>
+          <ion-input [(ngModel)]="formEditar.complemento" placeholder="Ej: 1A"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Expedición</ion-label>
+          <ion-select [(ngModel)]="formEditar.expedicion" interface="popover">
+            <ion-select-option *ngFor="let d of ['LP','CB','SC','OR','PT','CH','TJ','BN','PD']" [value]="d">{{ d }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Fecha de Nacimiento</ion-label>
+          <ion-input type="date" [(ngModel)]="formEditar.fechaNacimiento" [max]="hoy()"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label>Género</ion-label>
+          <ion-select [(ngModel)]="formEditar.genero" interface="popover" slot="end">
+            <ion-select-option value="M">Masculino</ion-select-option>
+            <ion-select-option value="F">Femenino</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Grupo Sanguíneo</ion-label>
+          <ion-input [(ngModel)]="formEditar.grupoSanguineo" placeholder="Ej: O+"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input type="tel" [(ngModel)]="formEditar.telefono"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Dirección</ion-label>
+          <ion-input [(ngModel)]="formEditar.direccion"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Empresa</ion-label>
+          <ion-select [(ngModel)]="formEditar.empresaId" interface="popover">
+            <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">N° Patronal</ion-label>
+          <ion-input [(ngModel)]="formEditar.numPatronal"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Fecha de Afiliación</ion-label>
+          <ion-input type="date" [(ngModel)]="formEditar.fechaAfiliacion" [max]="hoy()"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Estado</ion-label>
+          <ion-select [(ngModel)]="formEditar.estado" interface="popover">
+            <ion-select-option value="activo">Activo</ion-select-option>
+            <ion-select-option value="suspendido">Suspendido</ion-select-option>
+            <ion-select-option value="baja">Baja</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardarEditar()" [disabled]="!formEditarValido()">
+        <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<!-- NUEVO -->
+<ng-container *ngIf="vista === 'nuevo' && !guardado">
+  <div class="back-link" (click)="volver()">
+    <ion-icon name="chevron-back"></ion-icon> Volver
+  </div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono"><ion-icon name="person-add-outline"></ion-icon></div>
+    <div class="detalle-header-texto">
+      <h2>Nuevo Asegurado</h2>
+      <p>Complete los datos</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Identificación</h3>
+      <ion-list lines="full">
+        <ion-item>
+          <ion-label position="stacked">CI <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.ci" type="text" placeholder="Ej: 4512378" clearInput></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Complemento</ion-label>
+          <ion-input [(ngModel)]="form.complemento" placeholder="Ej: 1A"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Expedición</ion-label>
+          <ion-select [(ngModel)]="form.expedicion" interface="popover" placeholder="Depto.">
+            <ion-select-option *ngFor="let d of ['LP','CB','SC','OR','PT','CH','TJ','BN','PD']" [value]="d">{{ d }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Datos Personales</h3>
+      <ion-list lines="full">
+        <ion-item>
+          <ion-label position="stacked">Nombre(s) <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.nombre" placeholder="Ej: Juan Carlos"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido Paterno <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.apellidoPaterno" placeholder="Ej: Mamani"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido Materno</ion-label>
+          <ion-input [(ngModel)]="form.apellidoMaterno" placeholder="Ej: Quispe"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Fecha de Nacimiento <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input type="date" [(ngModel)]="form.fechaNacimiento" [max]="hoy()"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label>Género</ion-label>
+          <ion-select [(ngModel)]="form.genero" interface="popover" slot="end">
+            <ion-select-option value="M">Masculino</ion-select-option>
+            <ion-select-option value="F">Femenino</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Afiliación</h3>
+      <ion-list lines="full">
+        <ion-item>
+          <ion-label position="stacked">Empresa <ion-text color="danger">*</ion-text></ion-label>
+          <ion-select [(ngModel)]="form.empresaId" interface="popover" placeholder="Seleccione una empresa">
+            <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Fecha de Afiliación <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input type="date" [(ngModel)]="form.fechaAfiliacion" [max]="hoy()"></ion-input>
+        </ion-item>
+      </ion-list>
+    </div>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!formValido()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar asegurado
+      </ion-button>
+    </div>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista === 'nuevo' && guardado">
+  <div class="exito-contenedor">
+    <ion-icon name="checkmark-circle"></ion-icon>
+    <p>Asegurado registrado</p>
+    <ion-button expand="block" (click)="volver()">Ver Listado</ion-button>
+    <ion-button expand="block" fill="outline" (click)="abrirNuevo()">Registrar Otro</ion-button>
+  </div>
+</ng-container>
+</ion-content>

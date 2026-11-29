@@ -1,0 +1,63 @@
+<ion-content>
+  <app-page-scaffold titulo="Buscar paciente"
+                     subtitulo="Encuentra al paciente para solicitar acceso a su historia clínica.">
+    <a acciones class="volver" routerLink="/historia-clinica">
+      <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon> Inicio de Historia Clínica
+    </a>
+
+    <section class="panel controles" aria-labelledby="buscar-paciente">
+      <h2 id="buscar-paciente">Identificación del paciente</h2>
+      <ion-searchbar aria-label="Buscar por nombre, apellido, documento o matrícula"
+                     placeholder="Nombre, apellido, documento o matrícula"
+                     [value]="termino" (ionInput)="actualizarTermino($event.detail.value ?? '')"
+                     show-clear-button="always"></ion-searchbar>
+      <p class="ayuda">Escribe al menos {{ minimo }} caracteres para iniciar la búsqueda.</p>
+    </section>
+
+    <section class="panel resultados" aria-labelledby="resultados-pacientes" [attr.aria-busy]="buscando">
+      <header class="panel-cabecera">
+        <h2 id="resultados-pacientes">Resultados</h2>
+        <span *ngIf="resultados.length" class="contador" role="status">{{ total }} {{ total === 1 ? 'paciente' : 'pacientes' }}</span>
+      </header>
+
+      <p class="aviso" *ngIf="buscando" role="status">
+        <ion-spinner name="crescent" aria-hidden="true"></ion-spinner> Buscando pacientes…
+      </p>
+      <div class="aviso" *ngIf="errorBusqueda" role="status">
+        No se pudo completar la búsqueda.
+        <ion-button size="small" fill="outline" (click)="cambiarPagina(pagina)">Reintentar</ion-button>
+      </div>
+      <p class="aviso" *ngIf="!buscando && !errorBusqueda && !resultados.length" role="status">
+        {{ termino.trim().length < minimo ? 'Aquí aparecerán las coincidencias de tu búsqueda.' : 'No se encontraron pacientes para «' + termino.trim() + '».' }}
+      </p>
+
+      <ul class="pacientes" *ngIf="resultados.length">
+        <li *ngFor="let p of resultados">
+          <div class="identidad">
+            <span class="identidad-icono" aria-hidden="true"><ion-icon name="person-outline"></ion-icon></span>
+            <div>
+              <h3>{{ p.nombreCompleto }}</h3>
+              <p>{{ documento(p) }}<span *ngIf="p.matricula"> · Matrícula {{ p.matricula }}</span></p>
+              <p *ngIf="p.rol || p.empleador">
+                {{ p.rol === 'BENEFICIARIO' ? 'Beneficiario' : p.rol === 'TITULAR' ? 'Titular' : '' }}<span *ngIf="p.rol && p.empleador"> · </span>{{ p.empleador?.razonSocial }}
+              </p>
+            </div>
+          </div>
+          <div class="cobertura">
+            <span class="estado" [attr.data-tipo]="p.derechos.vigente ? 'exportacion' : 'modificacion'">
+              {{ p.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos vigentes' }}
+            </span>
+            <p *ngIf="!p.derechos.vigente && p.derechos.motivo">{{ p.derechos.motivo }}</p>
+          </div>
+          <ion-button size="small" fill="outline" (click)="verHistoria(p)"
+                      [attr.aria-label]="'Solicitar acceso a la historia de ' + p.nombreCompleto">
+            Solicitar acceso
+            <ion-icon slot="end" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </ion-button>
+        </li>
+      </ul>
+      <app-paginador *ngIf="total > 0" [total]="total" [pagina]="pagina" [porPagina]="porPagina"
+                     (paginaCambio)="cambiarPagina($event)"></app-paginador>
+    </section>
+  </app-page-scaffold>
+</ion-content>

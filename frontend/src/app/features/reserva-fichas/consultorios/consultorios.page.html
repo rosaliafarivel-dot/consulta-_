@@ -1,0 +1,196 @@
+<ion-content>
+<ng-container *ngIf="vista==='listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Consultorios</h1>
+      <p class="page-subtitulo">{{ filtrados.length }} consultorio(s)</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevo()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nuevo Consultorio
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-barra" *ngIf="vista==='listado'">
+    <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar consultorio o especialidad..." mode="md" class="barra-busqueda" [debounce]="300"></ion-searchbar>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando consultorios...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargando && filtrados.length > 0">
+    <div class="card-item" *ngFor="let c of filasPagina" (click)="verDetalle(c)">
+      <div class="card-item-inner">
+        <div class="card-item-badge" [ngClass]="c.cns_activo ? 'badge-success' : 'badge-medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</div>
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="business-outline"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ c.cns_nombre }}</h3>
+            <p class="card-item-sub">Piso {{ c.cns_piso }} — N° {{ c.cns_numero }}</p>
+            <p class="card-item-meta">{{ nombreEspecialidad(c.cns_especialidad_id) }}</p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Consultorios" *ngIf="!cargando && filtrados.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Nombre</th>
+          <th scope="col">Número</th>
+          <th scope="col">Piso</th>
+          <th scope="col">Especialidad</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of filasPagina" (click)="verDetalle(c)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
+            <div class="td-icono"><ion-icon name="business-outline"></ion-icon></div>
+            <div>
+              <span class="td-principal">{{ c.cns_nombre }}</span>
+            </div>
+          </div></td>
+          <td><span class="td-principal">{{ c.cns_numero }}</span></td>
+          <td><span class="td-principal">{{ c.cns_piso }}</span></td>
+          <td><span class="td-secondary">{{ nombreEspecialidad(c.cns_especialidad_id) }}</span></td>
+          <td>
+            <ion-badge [color]="c.cns_activo?'success':'medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
+          </td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(c)">Ver detalle</ion-button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtrados.length"
+                 [pagina]="pagina" [total]="filtrados.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtrados.length===0">
+    <ion-icon name="search-outline"></ion-icon>
+    <p>Sin resultados para "{{ terminoBusqueda }}"</p>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='detalle' && seleccionado">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="business-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ seleccionado.cns_nombre }}</h2>
+      <p>Piso {{ seleccionado.cns_piso }} — N° {{ seleccionado.cns_numero }}</p>
+      <ion-badge [color]="seleccionado.cns_activo?'success':'medium'">{{ seleccionado.cns_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Cambios guardados</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del consultorio</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre</ion-label>
+            <ion-input [(ngModel)]="form.cns_nombre"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Número</ion-label>
+            <ion-input [(ngModel)]="form.cns_numero" placeholder="Ej. 101"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Piso</ion-label>
+            <ion-input type="number" [(ngModel)]="form.cns_piso" min="0"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Especialidad</ion-label>
+            <ion-select [(ngModel)]="form.cns_especialidad_id">
+              <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label>Estado activo</ion-label>
+            <ion-toggle slot="end" [(ngModel)]="form.cns_activo"></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='nuevo'">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="business-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>Nuevo consultorio</h2>
+      <p>Complete los datos del consultorio</p>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="exito-contenedor" *ngIf="guardado">
+      <ion-icon name="checkmark-circle"></ion-icon>
+      <p>Consultorio creado</p>
+    </div>
+
+    <ng-container *ngIf="!guardado">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Nuevo consultorio</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Nombre *</ion-label>
+            <ion-input [(ngModel)]="form.cns_nombre" placeholder="Ej. Consultorio Medicina General"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Número *</ion-label>
+            <ion-input [(ngModel)]="form.cns_numero" placeholder="Ej. 101"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Piso</ion-label>
+            <ion-input type="number" [(ngModel)]="form.cns_piso" min="0" placeholder="1"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Especialidad *</ion-label>
+            <ion-select [(ngModel)]="form.cns_especialidad_id" placeholder="Seleccionar...">
+              <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label>Activo desde el inicio</ion-label>
+            <ion-toggle slot="end" [(ngModel)]="form.cns_activo" checked></ion-toggle>
+          </ion-item>
+        </ion-list>
+      </div>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.cns_nombre||!form.cns_numero||!form.cns_especialidad_id">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Crear consultorio
+        </ion-button>
+      </div>
+    </ng-container>
+  </div>
+</ng-container>
+</ion-content>

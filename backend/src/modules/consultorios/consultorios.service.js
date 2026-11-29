@@ -25,6 +25,7 @@ function mapConsultorio(c) {
     cns_id: c.id,
     cns_nombre: c.nombre,
     cns_establecimiento_id: c.establecimientoId,
+    cns_sede_id: c.sedeId ?? c.establecimientoId,
     cns_especialidad_id: c.especialidadId,
     cns_piso: c.piso,
     cns_numero: c.numero,

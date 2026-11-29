@@ -25,6 +25,13 @@ module.exports = {
     baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com',
     model: process.env.OPENAI_MODEL || 'whisper-1',
   },
+  voz: {
+    proveedor: process.env.VOZ_PROVEEDOR || 'openai',
+    groqApiKey: process.env.GROQ_API_KEY || (
+      /^https:\/\/api\.groq\.com\/openai\/v1\/?$/.test(process.env.DEEPSEEK_BASE_URL || '')
+        ? process.env.DEEPSEEK_API_KEY || '' : ''),
+    groqModel: process.env.GROQ_VOZ_MODEL || 'whisper-large-v3',
+  },
   // Validación de identidad contra los registros del Estado. Mientras no haya
   // credenciales, `proveedor: 'simulador'` resuelve localmente con reglas fijas.
   identidad: {

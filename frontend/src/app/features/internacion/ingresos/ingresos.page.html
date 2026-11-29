@@ -1,0 +1,149 @@
+<ion-content>
+  <app-page-scaffold titulo="Ingresos" subtitulo="Pacientes internados y registro de nuevos ingresos.">
+    <ion-button acciones *ngIf="!cargando && vistaActiva === 'listado'" (click)="nuevo()">
+      <ion-icon name="add-outline" slot="start" aria-hidden="true"></ion-icon>Nuevo ingreso
+    </ion-button>
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <ng-container *ngIf="!cargando && vistaActiva === 'listado'">
+      <section class="panel controles" aria-label="Filtros">
+        <ion-searchbar aria-label="Buscar por paciente, CI, cama, servicio o diagnóstico" placeholder="Buscar por paciente, CI, cama, servicio o diagnóstico" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+      </section>
+
+      <section class="panel" aria-labelledby="listado-internacion">
+        <ng-container *ngIf="pacientesActivos | filtrarInternacion:filtro:['nombre', 'ci', 'cama', 'servicio', 'diagnostico'] as filas">
+          <header class="panel-cabecera">
+            <h2 id="listado-internacion">Pacientes internados</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ pacientesActivos.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else vacio">
+            <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="listado-internacion">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Cama y servicio</th>
+                    <th scope="col">Diagnóstico</th>
+                    <th scope="col">Ingreso</th>
+                    <th scope="col">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let p of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <tr>
+                      <th scope="row"><strong>{{ p.nombre }}</strong><small *ngIf="p.ci">CI {{ p.ci }}</small></th>
+                      <td><strong>{{ p.cama || '—' }}</strong><small>{{ p.servicio }}</small></td>
+                      <td>{{ p.diagnostico || '—' }}</td>
+                      <td class="fecha">{{ p.fechaIngreso | date:'dd/MM/yyyy' }}<small>{{ p.diasInternado }} días</small></td>
+                      <td><span class="estado" [class.pendiente]="p.estado !== 'activa'">{{ p.estado === 'activa' ? 'Internado' : 'Pendiente de alta' }}</span></td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #vacio>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin pacientes internados actualmente.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <!-- FORMULARIO NUEVO INGRESO -->
+    <section class="panel" *ngIf="!cargando && vistaActiva === 'nuevo' && !guardado">
+      <header class="panel-cabecera">
+        <div><h2>Nuevo ingreso</h2><p>Identifica al paciente y completa los datos de internación.</p></div>
+        <ion-button fill="outline" size="small" (click)="volver()">Volver al listado</ion-button>
+      </header>
+
+      <h3 class="seccion-formulario">Identificación del paciente</h3>
+      <ion-list lines="none" class="campos">
+        <ion-item lines="none" *ngIf="!titularSeleccionado" class="campo-ancho search-item">
+          <ion-label position="stacked">Buscar asegurado titular <ion-text color="danger">*</ion-text></ion-label>
+          <ion-searchbar aria-label="Buscar asegurado titular" [value]="busquedaTitular" (ionInput)="buscarTitulares($event.detail.value ?? '')" [debounce]="300" placeholder="Nombre, CI o matrícula"></ion-searchbar>
+        </ion-item>
+        <ion-note class="campo-ancho selector-note" *ngIf="buscandoTitulares">Buscando en el padrón…</ion-note>
+        <ion-list class="campo-ancho selector-results" *ngIf="titulares.length">
+          <ion-item button detail="false" *ngFor="let t of titulares" (click)="seleccionarTitular(t)">
+            <ion-label><h2>{{t.nombreCompleto}}</h2><p>CI: {{t.numeroDocumento || 'Sin CI'}} · Matrícula: {{t.matricula || 'Sin matrícula'}}</p></ion-label>
+          </ion-item>
+        </ion-list>
+        <ion-item *ngIf="titularSeleccionado">
+          <ion-label><h2>{{form.beneficiario ? 'Titular asegurado' : 'Titular y paciente'}}</h2><p>{{titularSeleccionado.nombreCompleto}} · CI {{titularSeleccionado.numeroDocumento || 'Sin CI'}}</p></ion-label>
+          <ion-button slot="end" fill="clear" size="small" (click)="cambiarTitular()">Cambiar</ion-button>
+        </ion-item>
+        <ion-item *ngIf="titularSeleccionado && (beneficiarios.length || cargandoBeneficiarios)">
+          <ion-label position="stacked">Beneficiario del titular</ion-label>
+          <ion-select placeholder="El titular es el paciente" interface="action-sheet" [value]="beneficiarioId" [disabled]="cargandoBeneficiarios" (ionChange)="seleccionarBeneficiario($event.detail.value)">
+            <ion-select-option [value]="null">El titular es el paciente</ion-select-option>
+            <ion-select-option *ngFor="let b of beneficiarios" [value]="b.id">{{b.nombreCompleto}} · {{b.parentesco || 'Beneficiario'}}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-note class="campo-ancho selector-note" *ngIf="cargandoBeneficiarios">Cargando beneficiarios registrados…</ion-note>
+        <ion-note class="campo-ancho selector-note" *ngIf="titularSeleccionado && !cargandoBeneficiarios && !errorBeneficiarios && !beneficiarios.length">Este titular no tiene beneficiarios con derechos vigentes.</ion-note>
+        <ion-item *ngIf="titularSeleccionado">
+          <ion-label><h2>Paciente</h2><p>{{form.nombre}} · CI {{form.ci || 'Sin CI'}} · {{form.edad ?? '—'}} años</p></ion-label>
+        </ion-item>
+      </ion-list>
+
+      <h3 class="seccion-formulario">Datos de internación</h3>
+      <ion-list lines="none" class="campos">
+        <ion-item>
+          <ion-label position="stacked">Distrito</ion-label>
+          <ion-input [(ngModel)]="form.distrito"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Fecha de ingreso <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input type="date" [(ngModel)]="form.fechaIngreso"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Hora de ingreso <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input type="time" [(ngModel)]="form.horaIngreso"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Edad</ion-label>
+          <ion-input type="number" [(ngModel)]="form.edad" placeholder="Años"></ion-input>
+        </ion-item>
+        <ion-item class="campo-ancho">
+          <ion-label position="stacked">Diagnóstico de ingreso <ion-text color="danger">*</ion-text></ion-label>
+          <ion-input [(ngModel)]="form.diagnostico" placeholder="Diagnóstico principal"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cama <ion-text color="danger">*</ion-text></ion-label>
+          <ion-select [(ngModel)]="form.camaId" placeholder="Seleccionar cama" interface="action-sheet">
+            <ion-select-option *ngFor="let c of camasDisponibles" [value]="c.cms_id">
+              {{ c.cms_numero }} — {{ c.cms_servicio }}
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Médico responsable <ion-text color="danger">*</ion-text></ion-label>
+          <ion-select [(ngModel)]="form.medicoId" placeholder="Seleccionar médico" interface="action-sheet">
+            <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">
+              Dr. {{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item class="campo-ancho">
+          <ion-label position="stacked">Observaciones</ion-label>
+          <ion-textarea [(ngModel)]="form.observacionesCuaderno" rows="3" autoGrow></ion-textarea>
+        </ion-item>
+      </ion-list>
+
+      <footer class="acciones-formulario">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!titularSeleccionado||!form.nombre||!form.fechaIngreso||!form.horaIngreso||!form.camaId">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Registrar Ingreso
+        </ion-button>
+      </footer>
+    </section>
+
+    <div *ngIf="guardado" class="panel confirmacion" role="status">
+      <ion-icon name="checkmark-circle" color="success"></ion-icon>
+      <h2>Ingreso Registrado</h2>
+      <ion-button expand="block" (click)="volver()">Ver Listado</ion-button>
+    </div>
+  </app-page-scaffold>
+</ion-content>

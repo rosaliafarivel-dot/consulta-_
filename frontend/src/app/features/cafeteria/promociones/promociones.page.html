@@ -1,0 +1,57 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Promociones</h1><p class="page-subtitulo">{{ promociones.length }} promoción(es)</p></div>
+    <div class="page-header-actions"><ion-button color="primary" (click)="nueva()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nueva promoción</ion-button></div>
+  </div>
+
+  <ng-container *ngIf="formVisible">
+    <div class="form-grid">
+      <ion-input [(ngModel)]="form.prm_nombre" placeholder="Nombre *"></ion-input>
+      <ion-select [(ngModel)]="form.prm_tipo" interface="popover" label="Tipo">
+        <ion-select-option value="porcentaje">Porcentaje (%)</ion-select-option>
+        <ion-select-option value="monto_fijo">Monto fijo (Bs)</ion-select-option>
+      </ion-select>
+      <ion-input type="number" min="0" [(ngModel)]="form.prm_valor" [placeholder]="form.prm_tipo === 'porcentaje' ? 'Descuento (%) *' : 'Descuento (Bs) *'"></ion-input>
+      <ion-select [(ngModel)]="form.prm_articulo_id" interface="popover" label="Aplica a" placeholder="Todo el carrito">
+        <ion-select-option [value]="null">Todo el carrito</ion-select-option>
+        <ion-select-option *ngFor="let a of articulos" [value]="a.art_id">{{ a.art_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-input type="number" min="0" [(ngModel)]="form.prm_monto_minimo_compra" placeholder="Compra mínima (Bs)"></ion-input>
+      <ion-input type="date" [(ngModel)]="form.prm_fecha_inicio" placeholder="Desde *"></ion-input>
+      <ion-input type="date" [(ngModel)]="form.prm_fecha_fin" placeholder="Hasta *"></ion-input>
+    </div>
+    <div class="filtros-fila"><ion-item lines="none"><ion-checkbox [(ngModel)]="form.prm_solo_clientes_frecuentes" labelPlacement="end">Solo para clientes frecuentes</ion-checkbox></ion-item></div>
+    <div class="acciones">
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()">{{ editandoId ? 'Guardar cambios' : 'Crear promoción' }}</ion-button>
+      <ion-button fill="outline" (click)="formVisible = false">Cancelar</ion-button>
+    </div>
+  </ng-container>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="promociones.length === 0" icono="pricetag-outline" titulo="Sin promociones"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="promociones.length > 0">
+      <table class="tabla">
+        <thead><tr><th>Promoción</th><th>Descuento</th><th>Aplica a</th><th>Condiciones</th><th>Vigencia</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let p of promociones">
+            <td><strong>{{ p.prm_nombre }}</strong></td>
+            <td>{{ p.prm_tipo === 'porcentaje' ? (p.prm_valor + '%') : ('Bs ' + p.prm_valor) }}</td>
+            <td>{{ nombreArticulo(p.prm_articulo_id) }}</td>
+            <td class="sec">
+              <span *ngIf="p.prm_monto_minimo_compra">Mín. Bs {{ p.prm_monto_minimo_compra }}</span>
+              <span *ngIf="p.prm_solo_clientes_frecuentes"> Solo frecuentes</span>
+              <span *ngIf="!p.prm_monto_minimo_compra && !p.prm_solo_clientes_frecuentes">—</span>
+            </td>
+            <td>{{ p.prm_fecha_inicio | date:'dd/MM/yy' }} – {{ p.prm_fecha_fin | date:'dd/MM/yy' }}</td>
+            <td><app-status-chip [tono]="estado(p).tono" [texto]="estado(p).texto"></app-status-chip></td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="editar(p)">Editar</ion-button>
+              <ion-button size="small" fill="clear" [color]="p.prm_activo ? 'danger' : 'success'" (click)="alternar(p)">{{ p.prm_activo ? 'Desactivar' : 'Activar' }}</ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>

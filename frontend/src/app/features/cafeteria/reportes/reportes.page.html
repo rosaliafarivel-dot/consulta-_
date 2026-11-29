@@ -1,0 +1,76 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Reportes</h1><p class="page-subtitulo">Ventas de la cafetería (sin pedidos cancelados)</p></div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-input type="date" [(ngModel)]="desde" placeholder="Desde"></ion-input>
+    <ion-input type="date" [(ngModel)]="hasta" placeholder="Hasta"></ion-input>
+    <ion-button color="primary" [disabled]="cargando" (click)="consultar()">Consultar</ion-button>
+    <ion-button fill="outline" (click)="rangoRapido(1)">Hoy</ion-button>
+    <ion-button fill="outline" (click)="rangoRapido(7)">7 días</ion-button>
+    <ion-button fill="outline" (click)="rangoRapido(30)">30 días</ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Generando...</p></div>
+
+  <ng-container *ngIf="!cargando && reporte">
+    <div class="kpi-grid">
+      <div class="kpi destacado"><span>Total vendido</span><strong>Bs {{ reporte.total_general }}</strong></div>
+      <div class="kpi"><span>Ventas</span><strong>{{ reporte.total_ventas }}</strong></div>
+      <div class="kpi"><span>Ticket promedio</span><strong>Bs {{ reporte.ticket_promedio }}</strong></div>
+    </div>
+
+    <app-empty-state *ngIf="reporte.total_ventas === 0" icono="bar-chart-outline" titulo="Sin ventas en el período"></app-empty-state>
+
+    <ng-container *ngIf="reporte.total_ventas > 0">
+      <h2 class="subtitulo">Ventas por día</h2>
+      <div class="panel">
+        <div class="tabla-wrap">
+          <table class="tabla">
+            <thead><tr><th>Día</th><th class="num">Ventas</th><th class="num">Total</th><th class="barra-col"></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let d of reporte.por_dia">
+                <td>{{ d.dia | date:'EEE dd/MM/yy' }}</td>
+                <td class="num">{{ d.ventas }}</td>
+                <td class="num">Bs {{ d.total }}</td>
+                <td class="barra-col"><div class="barra"><span [style.width.%]="porcentaje(d.total, reporte.por_dia)"></span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 class="subtitulo">Por método de pago</h2>
+      <div class="panel">
+        <div class="tabla-wrap">
+          <table class="tabla">
+            <thead><tr><th>Método</th><th class="num">Ventas</th><th class="num">Total</th><th class="barra-col"></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let m of reporte.por_metodo">
+                <td>{{ etiquetaMetodo(m.metodo) }}</td>
+                <td class="num">{{ m.ventas }}</td>
+                <td class="num">Bs {{ m.total }}</td>
+                <td class="barra-col"><div class="barra"><span [style.width.%]="porcentaje(m.total, reporte.por_metodo)"></span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 class="subtitulo">Productos más vendidos</h2>
+      <div class="panel">
+        <div class="tabla-wrap">
+          <table class="tabla">
+            <thead><tr><th>#</th><th>Producto</th><th class="num">Unidades</th><th class="num">Total</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let p of reporte.top_productos; let i = index">
+                <td>{{ i + 1 }}</td><td><strong>{{ p.nombre }}</strong></td><td class="num">{{ p.cantidad }}</td><td class="num">Bs {{ p.total }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </ng-container>
+  </ng-container>
+</ion-content>

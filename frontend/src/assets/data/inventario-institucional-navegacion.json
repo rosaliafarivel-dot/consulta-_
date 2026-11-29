@@ -1,0 +1,185 @@
+{
+  "roles": [
+    {
+      "rls_id": 14,
+      "rls_nombre": "Encargado de Almacén Institucional",
+      "rls_codigo": "encargado_inventario",
+      "rls_descripcion": "Registra ingresos, salidas y cierres mensuales del almacén institucional",
+      "rls_estado": "activo"
+    },
+    {
+      "rls_id": 15,
+      "rls_nombre": "Auxiliar de Almacén Institucional",
+      "rls_codigo": "auxiliar_inventario",
+      "rls_descripcion": "Apoya el registro de ingresos y salidas del almacén institucional",
+      "rls_estado": "activo"
+    },
+    {
+      "rls_id": 16,
+      "rls_nombre": "Consulta de Almacén Institucional",
+      "rls_codigo": "consulta_inventario",
+      "rls_descripcion": "Consulta inventario, kardex, notas y cierres del almacén institucional (solo lectura)",
+      "rls_estado": "activo"
+    }
+  ],
+  "modulo": {
+    "mdl_id": 28,
+    "mdl_nombre": "Inventario Institucional",
+    "mdl_descripcion": "Almacén central: existencias por lote, notas de ingreso y salida, kardex y cierre mensual valorado",
+    "mdl_icono": "file-tray-stacked-outline",
+    "mdl_ruta": "/inventario-institucional",
+    "mdl_orden": 27,
+    "mdl_color": "#0B3D62",
+    "mdl_roles": [
+      1,
+      14,
+      15,
+      16
+    ],
+    "mdl_grupo": "Administración",
+    "mdl_activo": true
+  },
+  "menus": [
+    {
+      "mns_id": 2801,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/inventario-institucional/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2802,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Ingresos",
+      "mns_icono": "download-outline",
+      "mns_ruta": "/inventario-institucional/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2803,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Salidas",
+      "mns_icono": "share-outline",
+      "mns_ruta": "/inventario-institucional/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2804,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Kardex",
+      "mns_icono": "swap-vertical-outline",
+      "mns_ruta": "/inventario-institucional/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2805,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Cierre mensual",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/inventario-institucional/cierre-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2806,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Bajas y ajustes",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/inventario-institucional/ajustes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2807,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Transferencias",
+      "mns_icono": "git-compare-outline",
+      "mns_ruta": "/inventario-institucional/transferencias",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2808,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Accesos por almacén",
+      "mns_icono": "key-outline",
+      "mns_ruta": "/inventario-institucional/accesos",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2809,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Reembolsos",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/inventario-institucional/reembolsos",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    }
+  ]
+}

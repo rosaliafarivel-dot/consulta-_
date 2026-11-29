@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma-client');
+const { conSolicitud } = require('./contexto-solicitud');
 
 // Cache en memoria simple para no consultar Usuario en cada request auditado.
 const cacheNombres = new Map();
@@ -24,7 +25,7 @@ const RUTAS_ACCESO_CLINICO = [/^\/api\/asegurados\/\d+/, /^\/api\/historia-clini
  * cada servicio de dominio.
  */
 function auditoria(req, res, next) {
-  res.on('finish', () => {
+  res.on('finish', () => conSolicitud(req, () => {
     if (res.statusCode < 200 || res.statusCode >= 300) return;
 
     const rutaSinQuery = req.originalUrl.split('?')[0];
@@ -55,7 +56,7 @@ function auditoria(req, res, next) {
         console.error('[Auditoría] No se pudo registrar el evento:', err.message);
       }
     })();
-  });
+  }));
   next();
 }
 

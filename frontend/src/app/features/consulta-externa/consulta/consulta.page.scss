@@ -1,0 +1,26 @@
+@use '../../../../app/theme/responsive-table';
+
+.conteo-fichas {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--fs-body-sm, 0.85rem);
+  color: var(--text-tertiary);
+}
+
+.form-panel {
+  width: 80%;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+
+  @media (min-width: 768px) { padding: 0 var(--space-4) var(--space-6); }
+  @media (max-width: 600px) { width: 100%; }
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+// Estilos de dictado por voz (.fab-voz, .waveform, .voz-alerta, .voz-escuchando,
+// .pulsando) centralizados en global.scss — compartidos con Signos Vitales y Prescripción.

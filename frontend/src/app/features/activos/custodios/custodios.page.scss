@@ -1,0 +1,5 @@
+.requerido { color: var(--ion-color-danger); }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.buscador { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.buscador__texto { flex: 1 1 260px; max-width: 460px; }
+.buscador__boton { flex: 0 0 auto; margin: 0; }

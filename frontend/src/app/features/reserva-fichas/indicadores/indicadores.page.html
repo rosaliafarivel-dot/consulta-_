@@ -1,0 +1,148 @@
+<ion-content>
+  <app-page-scaffold titulo="Indicadores de Gestión"
+    subtitulo="Capacidad instalada, productividad médica, ausencias de médicos e inasistencias de pacientes">
+    <ion-button acciones fill="outline" [disabled]="cargando" (click)="inicializar()">
+      <ion-icon name="refresh-outline" slot="start" aria-hidden="true"></ion-icon>Actualizar
+    </ion-button>
+    <section class="indicadores-filtros" aria-label="Filtros de indicadores">
+  <app-form-field label="Desde">
+    <ion-input aria-label="Desde" type="date" [(ngModel)]="desde" (ionChange)="rangoManual = true; aplicarFiltros()"></ion-input>
+  </app-form-field>
+  <app-form-field label="Hasta">
+    <ion-input aria-label="Hasta" type="date" [(ngModel)]="hasta" (ionChange)="rangoManual = true; aplicarFiltros()"></ion-input>
+  </app-form-field>
+  <app-form-field label="Especialidad">
+    <ion-select aria-label="Especialidad" [(ngModel)]="especialidadId" (ngModelChange)="aplicarFiltros()" interface="popover">
+      <ion-select-option [value]="null">Todas</ion-select-option>
+      <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+    </ion-select>
+  </app-form-field>
+  <app-form-field label="Médico">
+    <ion-select aria-label="Médico" [(ngModel)]="medicoId" (ngModelChange)="aplicarFiltros()" interface="popover">
+      <ion-select-option [value]="null">Todos</ion-select-option>
+      <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">Dr(a). {{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
+    </ion-select>
+  </app-form-field>
+  <app-form-field label="Establecimiento">
+    <ion-select aria-label="Establecimiento" [(ngModel)]="establecimientoId" (ngModelChange)="aplicarFiltros()" interface="popover">
+      <ion-select-option [value]="null">Todos</ion-select-option>
+      <ion-select-option *ngFor="let s of establecimientos" [value]="s.stb_id">{{ s.stb_nombre }}</ion-select-option>
+    </ion-select>
+  </app-form-field>
+    </section>
+    <p class="indicadores-aviso" role="status" *ngIf="desde && hasta && desde > hasta">
+      La fecha final debe ser igual o posterior a la inicial.
+    </p>
+    <div class="indicadores-aviso" role="status" *ngIf="error && !cargando">
+      No se pudieron cargar los indicadores.
+      <ion-button size="small" fill="outline" (click)="desde && hasta ? aplicarFiltros() : inicializar()">Reintentar</ion-button>
+    </div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner>
+  <p>Calculando indicadores...</p>
+</div>
+
+<ng-container *ngIf="!cargando && indicadores">
+  <div class="indicadores-resumen">
+    <app-stat-card [valor]="indicadores.diasAusenciaMedica" etiqueta="Días de ausencia médica" tono="warning"></app-stat-card>
+    <app-stat-card
+      [valor]="indicadores.capacidadInstalada"
+      etiqueta="Capacidad instalada"
+
+      tono="primary">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="indicadores.capacidadPerdidaPorAusencias"
+      etiqueta="Capacidad perdida por ausencias"
+
+      tono="warning">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="porcentaje(indicadores.tasaOcupacion)"
+      etiqueta="Tasa de ocupación"
+
+      [tono]="tonoOcupacion()">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="indicadores.inasistencias"
+      etiqueta="Inasistencias de pacientes"
+
+      [tono]="tonoInasistencia()">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="porcentaje(indicadores.tasaInasistencia)"
+      etiqueta="Tasa de inasistencia"
+
+      [tono]="tonoInasistencia()">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="indicadores.citasNoAsignadas"
+      etiqueta="Espacios no asignados"
+
+      tono="warning">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="'Bs. ' + (indicadores.impactoEconomico | number:'1.0-0')"
+      etiqueta="Impacto económico estimado"
+
+      tono="danger">
+    </app-stat-card>
+  </div>
+
+    <div class="indicadores-graficos">
+      <section class="indicadores-panel" aria-labelledby="grafico-productividad">
+        <h2 id="grafico-productividad">Productividad por médico</h2>
+        <div class="metricas" role="group" aria-label="Métrica de productividad">
+          <button type="button" *ngFor="let opcion of metricas" [attr.aria-pressed]="metrica === opcion.clave"
+                  (click)="cambiarMetrica(opcion.clave); tablaProductividad.limpiarTexto()">{{ opcion.etiqueta }}</button>
+        </div>
+        <ng-container *ngIf="medicosGrafico as medicosVisibles">
+          <p class="grafico-nota" *ngIf="medicosVisibles.length">Hasta 8 médicos. Selecciona una barra para ver su fila.</p>
+          <div class="barras">
+            <button type="button" class="barra" *ngFor="let medico of medicosVisibles"
+                    [attr.aria-pressed]="medicoGrafico === medico.medicoId"
+                    (click)="elegirMedico(medico.medicoId); tablaProductividad.limpiarTexto()">
+              <span>{{ medico.medico }}</span>
+              <strong>{{ medico[metrica] | number }}</strong>
+              <span class="pista" aria-hidden="true"><span [style.width.%]="medico[metrica] / maximoGrafico * 100"></span></span>
+            </button>
+          </div>
+          <p class="grafico-nota" *ngIf="!medicosVisibles.length">Sin registros para esta métrica.</p>
+        </ng-container>
+      </section>
+
+      <section class="indicadores-panel" aria-labelledby="grafico-inasistencias">
+        <h2 id="grafico-inasistencias">Inasistencias por motivo</h2>
+        <div class="barras barras-motivo">
+          <button type="button" class="barra" *ngFor="let motivo of inasistenciasPorMotivo"
+                  [attr.aria-pressed]="motivoGrafico === motivo"
+                  (click)="motivoGrafico = motivoGrafico === motivo ? null : motivo">
+            <span>{{ etiquetaMotivo(motivo.motivo) }}</span>
+            <strong>{{ motivo.cantidad | number }}</strong>
+            <span class="pista" aria-hidden="true"><span [style.width.%]="totalMotivos ? motivo.cantidad / totalMotivos * 100 : 0"></span></span>
+          </button>
+        </div>
+        <p class="grafico-nota" *ngIf="!inasistenciasPorMotivo.length">Sin inasistencias registradas en este período.</p>
+        <p class="grafico-nota" aria-live="polite">
+          <ng-container *ngIf="motivoGrafico">
+            {{ etiquetaMotivo(motivoGrafico.motivo) }}:
+            {{ totalMotivos ? porcentaje(motivoGrafico.cantidad / totalMotivos) : '0 %' }} del total.
+          </ng-container>
+        </p>
+      </section>
+    </div>
+
+    <section class="indicadores-panel" aria-labelledby="tabla-productividad">
+      <div class="tabla-cabecera">
+        <h2 id="tabla-productividad">Detalle por médico</h2>
+        <ion-button *ngIf="medicoGrafico !== null" size="small" fill="outline" (click)="elegirMedico(null)">Ver todos los médicos</ion-button>
+      </div>
+      <app-data-table #tablaProductividad [columnas]="columnasProductividad" [filas]="filasProductividad" [porPagina]="10"
+                      [buscable]="true" placeholderBusqueda="Buscar médico o especialidad"
+                      mensajeVacio="No hay datos para los filtros seleccionados">
+      </app-data-table>
+    </section>
+  </ng-container>
+  </app-page-scaffold>
+</ion-content>

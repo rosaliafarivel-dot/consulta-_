@@ -1,0 +1,39 @@
+.rep-exportar { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.rep-atajos { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.rep-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.rep-filtro { flex: 1 1 150px; --background: transparent; }
+.rep-busqueda { flex: 1 1 220px; padding: 0; }
+
+.rep-aviso { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 13px; color: var(--ion-color-warning-shade, #c09100); }
+
+.rep-totales { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.rep-total {
+  min-width: 104px; padding: 8px 12px; border: 1px solid var(--ion-color-step-150, #d7d8da); border-radius: 8px;
+  display: flex; flex-direction: column;
+  &.cero { opacity: .5; }
+}
+.rep-total-n { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rep-total-et { font-size: 12px; color: var(--ion-color-medium); }
+
+.rep-cargando, .rep-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px; color: var(--ion-color-medium); }
+
+.rep-atajos, .rep-filtros, .rep-aviso, .rep-totales, .rep-tabla-marco, .rep-paginacion { margin-inline: var(--space-4); }
+.rep-tabla-marco {
+  max-height: clamp(14rem, 54dvh, 36rem);
+  overflow: auto;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+}
+.rep-tabla {
+  width: 100%; border-spacing: 0; font-size: 13px;
+  th, td { padding: 9px 12px; text-align: start; border-bottom: 1px solid var(--border-subtle); }
+  td { min-width: 6rem; overflow-wrap: anywhere; }
+  th { position: sticky; top: 0; background: var(--surface-sunken); font-size: 12px; color: var(--text-secondary); }
+  tbody tr:last-child td { border-bottom: 0; }
+  td:first-child, td:nth-child(2) { font-variant-numeric: tabular-nums; }
+}
+
+.rep-paginacion { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--ion-color-medium); flex-wrap: wrap; }

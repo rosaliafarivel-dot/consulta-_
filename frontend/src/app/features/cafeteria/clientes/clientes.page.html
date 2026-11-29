@@ -1,0 +1,43 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Clientes</h1><p class="page-subtitulo">Programa de puntos: 1 punto por cada Bs 10</p></div>
+    <div class="page-header-actions"><ion-button color="primary" (click)="nuevo()"><ion-icon name="person-add-outline" slot="start"></ion-icon>Nuevo cliente</ion-button></div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-input [(ngModel)]="busqueda" (ionInput)="alEscribir()" placeholder="Buscar por nombre, teléfono o correo"></ion-input>
+  </div>
+
+  <ng-container *ngIf="formVisible">
+    <div class="form-grid">
+      <ion-input [(ngModel)]="form.cli_nombre" placeholder="Nombre *"></ion-input>
+      <ion-input [(ngModel)]="form.cli_apellido" placeholder="Apellido"></ion-input>
+      <ion-input [(ngModel)]="form.cli_telefono" placeholder="Teléfono"></ion-input>
+      <ion-input type="email" [(ngModel)]="form.cli_email" placeholder="Correo"></ion-input>
+    </div>
+    <div class="acciones">
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()">{{ editandoId ? 'Guardar cambios' : 'Registrar cliente' }}</ion-button>
+      <ion-button fill="outline" (click)="formVisible = false">Cancelar</ion-button>
+    </div>
+  </ng-container>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="clientes.length === 0" icono="people-outline" titulo="Sin clientes" subtitulo="Prueba con otra búsqueda o registra uno nuevo"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="clientes.length > 0">
+      <table class="tabla">
+        <thead><tr><th>Cliente</th><th>Teléfono</th><th>Correo</th><th class="num">Puntos</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of clientes">
+            <td><strong>{{ c.cli_nombre }} {{ c.cli_apellido }}</strong></td>
+            <td>{{ c.cli_telefono || '—' }}</td>
+            <td>{{ c.cli_email || '—' }}</td>
+            <td class="num"><app-status-chip tono="info" [texto]="c.cli_puntos + ' pts'"></app-status-chip></td>
+            <td><ion-button size="small" fill="clear" (click)="editar(c)">Editar</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="aviso" *ngIf="clientes.length === 20">Se muestran los primeros 20 resultados; afina la búsqueda para ver otros.</p>
+  </div>
+</ion-content>

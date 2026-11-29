@@ -1,0 +1,12 @@
+@use '../../../../app/theme/responsive-table';
+@use '../tablas-reservas';
+
+// Nombre y documento del paciente apilados en la celda del asegurado.
+.td-paciente-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+
+  .td-secondary { font-size: var(--fs-caption); }
+}

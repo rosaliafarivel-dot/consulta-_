@@ -46,6 +46,21 @@ describe('afiliaciones.service', () => {
     })).rejects.toMatchObject({ status: 409, code: 'afiliacion_vigente_existente' });
   });
 
+  it.each(['TRABAJADOR', 'RENTISTA', 'DERECHOHABIENTE'])('conserva condición, empleador y número patronal informados para %s', async condicion => {
+    prisma.afiliacion.findFirst.mockResolvedValue(null);
+    prisma.afiliacion.create.mockImplementation(async ({ data }) => ({ ...data, id: 9, fechaFin: null }));
+    const resultado = await service.crear({ personaId: 1, enteGestor: 'CNS', condicion, empleadorId: '3', numeroPatronal: ' 001-ABC ', fechaInicio: '2026-11-12' });
+    expect(resultado).toMatchObject({ condicion, empleadorId: 3, numeroPatronal: '001-ABC' });
+  });
+
+  it('conserva el número patronal al cambiar de empleador si no se informa otro', async () => {
+    prisma.afiliacion.findFirst.mockResolvedValue({ ...vigenteActual, numeroPatronal: '001-ABC' });
+    prisma.afiliacion.update.mockResolvedValue({ ...vigenteActual, fechaFin: new Date('2026-08-31') });
+    prisma.afiliacion.create.mockImplementation(async ({ data }) => ({ ...data, id: 2, fechaFin: null }));
+    await service.cambiarEmpleador(1, { empleadorId: 3, fechaInicio: '2026-09-01' });
+    expect(prisma.afiliacion.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ numeroPatronal: '001-ABC' }) }));
+  });
+
   it('el cambio de empleador CIERRA la fila anterior y abre otra, sin sobrescribir', async () => {
     prisma.afiliacion.findFirst.mockResolvedValue(vigenteActual);
     prisma.afiliacion.update.mockResolvedValue({ ...vigenteActual, fechaFin: new Date('2026-08-31'), estado: 'INACTIVA' });

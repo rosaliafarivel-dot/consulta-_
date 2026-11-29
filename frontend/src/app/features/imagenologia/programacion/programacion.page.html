@@ -1,0 +1,83 @@
+<ion-content>
+  <app-page-scaffold titulo="Programación de estudios" subtitulo="Consulta la agenda y asigna una fecha y un equipo a las solicitudes pendientes.">
+    <ion-button acciones *ngIf="vista === 'listado' && !cargando && !errorCarga" [disabled]="!solicitudesPendientes.length" (click)="abrirNuevo()">
+      <ion-icon name="calendar-outline" slot="start" aria-hidden="true"></ion-icon>Programar estudio
+    </ion-button>
+    <ng-container *ngIf="vista === 'listado'">
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div *ngIf="errorCarga" class="panel aviso aviso-acciones" role="status">
+        <span>No se pudo cargar la programación.</span>
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+      </div>
+      <ng-container *ngIf="!cargando && !errorCarga">
+        <div class="metricas">
+          <div class="metrica"><strong>{{ pendientes() }}</strong><span>Estudios pendientes de realizar</span></div>
+          <div class="metrica"><strong>{{ solicitudesPendientes.length }}</strong><span>Solicitudes por programar</span></div>
+        </div>
+        <div class="panel controles"><ion-searchbar aria-label="Buscar por paciente, CI, estudio o equipo" placeholder="Buscar por paciente, CI, estudio o equipo" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar></div>
+        <section class="panel" aria-labelledby="tabla-imagen">
+          <ng-container *ngIf="programaciones | filtrarImagen:filtro:['paciente', 'ci', 'estudio', 'equipo'] as filas">
+            <header class="panel-cabecera">
+              <h2 id="tabla-imagen">Agenda de estudios</h2>
+              <span class="contador" role="status">{{ filas.length }} de {{ programaciones.length }}</span>
+            </header>
+            <ng-container *ngIf="filas.length; else listaVacia">
+              <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="tabla-imagen">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha y hora</th>
+                      <th scope="col">Paciente</th>
+                      <th scope="col">Estudio</th>
+                      <th scope="col">Equipo</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let fila of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                      <th scope="row" class="fecha"><strong>{{ fila.fecha | date:'dd/MM/yyyy' }}</strong><small>{{ fila.hora }}</small></th>
+                      <td><strong>{{ fila.paciente }}</strong><small *ngIf="fila.ci">CI {{ fila.ci }}</small></td>
+                      <td>{{ fila.estudio }}</td>
+                      <td>{{ fila.equipo || '—' }}</td>
+                      <td><span class="estado" [attr.data-color]="colorEstado(fila.estado)">{{ etiquetaEstado(fila.estado) }}</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                             (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+            </ng-container>
+            <ng-template #listaVacia>
+              <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin estudios programados.' }}</p>
+            </ng-template>
+          </ng-container>
+        </section>
+      </ng-container>
+    </ng-container>
+
+    <section class="panel formulario" *ngIf="vista === 'nuevo'" aria-labelledby="programar-estudio">
+      <header class="panel-cabecera">
+        <h2 id="programar-estudio">Programar estudio</h2>
+        <ion-button size="small" fill="outline" (click)="vista = 'listado'" [disabled]="guardando">Volver a la agenda</ion-button>
+      </header>
+      <div class="seccion-formulario campos">
+        <ion-select class="campo-ancho" label="Solicitud pendiente *" labelPlacement="stacked" [(ngModel)]="form.solicitudId"
+                    interface="action-sheet" aria-required="true">
+          <ion-select-option *ngFor="let s of solicitudesPendientes" [value]="s.id">{{ s.paciente }} — {{ s.estudio }}</ion-select-option>
+        </ion-select>
+        <ion-select class="campo-ancho" label="Equipo *" labelPlacement="stacked" [(ngModel)]="form.equipo"
+                    interface="action-sheet" aria-required="true">
+          <ion-select-option *ngFor="let e of equipos" [value]="e.eqp_nombre">{{ e.eqp_nombre }}</ion-select-option>
+        </ion-select>
+        <ion-input label="Fecha *" labelPlacement="stacked" [(ngModel)]="form.fecha" type="date" required></ion-input>
+        <ion-input label="Hora *" labelPlacement="stacked" [(ngModel)]="form.hora" type="time" required></ion-input>
+      </div>
+      <footer class="panel-pie">
+        <ion-button (click)="guardar()" [disabled]="!form.solicitudId || !form.equipo || !form.fecha || !form.hora || guardando">
+          <ion-icon slot="start" name="calendar-outline" aria-hidden="true"></ion-icon>Programar estudio
+        </ion-button>
+      </footer>
+    </section>
+  </app-page-scaffold>
+</ion-content>

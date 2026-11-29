@@ -1,0 +1,141 @@
+<ion-content>
+  <app-page-scaffold titulo="Catálogo de estudios" subtitulo="Consulta los estudios, sus muestras y los tiempos de resultado.">
+    <ion-button acciones *ngIf="vista === 'listado' && !cargando && !errorCarga" (click)="abrirNuevo()">
+      <ion-icon name="add-circle-outline" slot="start" aria-hidden="true"></ion-icon>Nuevo estudio
+    </ion-button>
+
+    <ng-container *ngIf="vista === 'listado'">
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div *ngIf="errorCarga" class="panel aviso aviso-acciones" role="status">
+        <span>No se pudo cargar el catálogo.</span>
+        <ion-button size="small" fill="outline" (click)="cargarCatalogo()">Reintentar</ion-button>
+      </div>
+
+      <ng-container *ngIf="!cargando && !errorCarga">
+        <div class="resumen-estudios" role="group" aria-label="Filtrar por estado del estudio">
+          <button type="button" [attr.aria-pressed]="estadoActivo === 'todos'" (click)="seleccionarEstado('todos')">
+            <span class="icono-metrica"><ion-icon name="flask-outline" aria-hidden="true"></ion-icon></span>
+            <span><strong>{{ estudios.length }}</strong><span>Todos los estudios</span></span>
+          </button>
+          <button type="button" [attr.aria-pressed]="estadoActivo === 'activo'" (click)="seleccionarEstado('activo')">
+            <span class="icono-metrica activos"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon></span>
+            <span><strong>{{ activos() }}</strong><span>Activos</span></span>
+          </button>
+          <button type="button" [attr.aria-pressed]="estadoActivo === 'inactivo'" (click)="seleccionarEstado('inactivo')">
+            <span class="icono-metrica inactivos"><ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon></span>
+            <span><strong>{{ inactivos() }}</strong><span>Inactivos</span></span>
+          </button>
+        </div>
+
+        <div class="panel controles" role="group" aria-label="Buscar y filtrar estudios">
+          <ion-searchbar aria-label="Buscar por nombre o código" placeholder="Buscar por nombre o código"
+                         [value]="terminoBusqueda" (ionInput)="filtrar($event.detail.value ?? '')"></ion-searchbar>
+          <ion-select label="Categoría" labelPlacement="stacked" interface="action-sheet"
+                      [value]="categoriaActiva" (ionChange)="seleccionarCategoria($event.detail.value)">
+            <ion-select-option value="Todas">Todas las categorías</ion-select-option>
+            <ion-select-option *ngFor="let cat of categorias" [value]="cat">{{ cat }}</ion-select-option>
+          </ion-select>
+        </div>
+
+        <section class="panel" aria-labelledby="listado-estudios">
+          <header class="panel-cabecera">
+            <h2 id="listado-estudios">Estudios del catálogo</h2>
+            <span class="contador" role="status">{{ filtrados.length }} de {{ estudios.length }}</span>
+          </header>
+          <ng-container *ngIf="filtrados.length; else sinEstudios">
+            <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="listado-estudios">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Estudio</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Muestra</th>
+                    <th scope="col">Resultado</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let e of filtrados | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <th scope="row"><strong>{{ e.est_nombre }}</strong><small>{{ e.est_codigo }}</small></th>
+                    <td>{{ e.est_categoria || '—' }}</td>
+                    <td class="muestra">{{ e.est_muestra || '—' }}</td>
+                    <td class="tiempo">{{ e.est_tiempo_horas == null ? '—' : e.est_tiempo_horas + ' h' }}</td>
+                    <td><span class="estado" [class.activo]="e.est_activo">{{ e.est_activo ? 'Activo' : 'Inactivo' }}</span></td>
+                    <td>
+                      <ion-button size="small" fill="outline" (click)="verDetalle(e)" [attr.aria-label]="'Ver detalle de ' + e.est_nombre">
+                        Ver detalle<ion-icon name="chevron-forward-outline" slot="end" aria-hidden="true"></ion-icon>
+                      </ion-button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filtrados.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #sinEstudios>
+            <p class="aviso" role="status">{{ estudios.length ? 'No hay estudios que coincidan con los filtros.' : 'Sin estudios registrados.' }}</p>
+          </ng-template>
+        </section>
+      </ng-container>
+    </ng-container>
+
+    <section class="panel" *ngIf="vista === 'detalle' && seleccionado as estudio" aria-labelledby="detalle-estudio">
+      <header class="panel-cabecera">
+        <div class="identidad-estudio">
+          <span class="icono-metrica"><ion-icon [name]="iconoMuestra(estudio.est_muestra)" aria-hidden="true"></ion-icon></span>
+          <div><h2 id="detalle-estudio">{{ estudio.est_nombre }}</h2><p>{{ estudio.est_codigo }}</p></div>
+        </div>
+        <ion-button size="small" fill="outline" (click)="volver()">
+          <ion-icon name="arrow-back-outline" slot="start" aria-hidden="true"></ion-icon>Volver al catálogo
+        </ion-button>
+      </header>
+      <dl class="datos-estudio">
+        <div><dt>Categoría</dt><dd>{{ estudio.est_categoria || '—' }}</dd></div>
+        <div><dt>Tipo de muestra</dt><dd class="muestra">{{ estudio.est_muestra || '—' }}</dd></div>
+        <div><dt>Tiempo de resultado</dt><dd>{{ estudio.est_tiempo_horas == null ? '—' : estudio.est_tiempo_horas + ' h' }}</dd></div>
+        <div><dt>Estado</dt><dd><span class="estado" [class.activo]="estudio.est_activo">{{ estudio.est_activo ? 'Activo' : 'Inactivo' }}</span></dd></div>
+      </dl>
+      <footer class="panel-pie">
+        <ion-button [color]="estudio.est_activo ? 'danger' : 'success'" fill="outline" (click)="toggleActivo()">
+          {{ estudio.est_activo ? 'Desactivar estudio' : 'Activar estudio' }}
+        </ion-button>
+      </footer>
+    </section>
+
+    <ng-container *ngIf="vista === 'nuevo'">
+      <section class="panel" *ngIf="!guardado" aria-labelledby="nuevo-estudio">
+        <header class="panel-cabecera">
+          <h2 id="nuevo-estudio">Nuevo estudio</h2>
+          <ion-button size="small" fill="outline" (click)="volver()">Cancelar</ion-button>
+        </header>
+        <div class="formulario">
+          <ion-input label="Nombre del estudio *" labelPlacement="stacked" [(ngModel)]="form.est_nombre"
+                     placeholder="Ej. Hemograma completo" required></ion-input>
+          <ion-input label="Código *" labelPlacement="stacked" [(ngModel)]="form.est_codigo"
+                     placeholder="Ej. HEM-001" autocapitalize="characters" required></ion-input>
+          <ion-select label="Categoría *" labelPlacement="stacked" [(ngModel)]="form.est_categoria"
+                      placeholder="Seleccionar categoría" interface="action-sheet" aria-required="true">
+            <ion-select-option *ngFor="let cat of categoriasOpciones" [value]="cat">{{ cat }}</ion-select-option>
+          </ion-select>
+          <ion-select label="Tipo de muestra" labelPlacement="stacked" [(ngModel)]="form.est_muestra" interface="action-sheet">
+            <ion-select-option *ngFor="let m of muestras" [value]="m">{{ m | titlecase }}</ion-select-option>
+          </ion-select>
+          <ion-input label="Tiempo de resultado (horas)" labelPlacement="stacked" [(ngModel)]="form.est_tiempo_horas"
+                     type="number" min="1" max="168" placeholder="24"></ion-input>
+        </div>
+        <footer class="panel-pie">
+          <ion-button (click)="guardar()" [disabled]="!formValido()">
+            <ion-icon name="save-outline" slot="start" aria-hidden="true"></ion-icon>Agregar al catálogo
+          </ion-button>
+        </footer>
+      </section>
+      <section class="panel confirmacion" *ngIf="guardado" role="status">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <h2>Estudio agregado a la vista del catálogo</h2>
+        <ion-button fill="outline" (click)="volver()">Ver catálogo</ion-button>
+      </section>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

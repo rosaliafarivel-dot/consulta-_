@@ -1,0 +1,94 @@
+﻿<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Notas de ingreso</h1><p class="page-subtitulo">{{ total }} registro(s)</p></div>
+    <div class="page-header-actions">
+      <ion-button *ngIf="puedeEscribir && !abierto" (click)="abrir()"><ion-icon name="add-outline" slot="start"></ion-icon>Nueva nota de ingreso</ion-button>
+      <ion-button *ngIf="abierto" fill="outline" (click)="abierto = false">Cancelar</ion-button>
+    </div>
+  </div>
+
+  <!-- Nueva nota -->
+  <div class="tarjeta" *ngIf="abierto">
+    <h2 class="titulo-seccion">Nota de ingreso a almacÃ©n <span class="sec">{{ numeroNota }}</span></h2>
+    <div class="form-grid">
+      <label class="etq">Fecha *<input class="campo" type="date" [(ngModel)]="f.fecha_ingreso" /></label>
+      <label class="etq">AlmacÃ©n *
+        <select class="campo" [(ngModel)]="f.almacen_id"><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option></select>
+      </label>
+      <label class="etq">Tipo de ingreso *<select class="campo" [(ngModel)]="f.tipo_ingreso"><option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</option></select></label>
+      <div class="etq">Procedencia / proveedor *<app-select-buscable [(ngModel)]="proveedorId" [opciones]="proveedores" placeholder="Seleccionar proveedorâ€¦"></app-select-buscable></div>
+      <label class="etq">N.Âº remisiÃ³n<input class="campo" [(ngModel)]="f.numero_remision" maxlength="100" /></label>
+      <label class="etq">N.Âº factura<input class="campo" [(ngModel)]="f.numero_factura" maxlength="100" /></label>
+      <label class="etq">N.Âº orden de compra<input class="campo" [(ngModel)]="f.numero_orden_compra" maxlength="100" /></label>
+      <label class="etq">Recibido por *<input class="campo" [(ngModel)]="f.recibido_por" maxlength="255" /></label>
+      <label class="etq">ObservaciÃ³n<input class="campo" [(ngModel)]="f.observacion" /></label>
+    </div>
+    <div class="barra" style="padding:0 0 12px">
+      <input class="campo" style="min-width:220px" placeholder="Â¿El proveedor no estÃ¡ en la lista? Escribe su nombre" [(ngModel)]="nuevoProveedor" (keyup.enter)="crearProveedor()" />
+      <ion-button size="small" fill="outline" [disabled]="!nuevoProveedor.trim()" (click)="crearProveedor()"><ion-icon name="add-outline" slot="start"></ion-icon>Agregar proveedor</ion-button>
+    </div>
+
+    <h3 class="titulo-seccion">Productos</h3>
+    <div class="barra" style="padding:0 0 10px">
+      <div class="typeahead">
+        <input class="campo" type="search" placeholder="Buscar producto por cÃ³digo LINAME o nombre (mÃ­n. 2 letras)â€¦" [ngModel]="consulta" (ngModelChange)="alBuscarProducto($event)"
+               (focus)="mostrarResultados = true" aria-label="Buscar producto para agregar" />
+        <div class="opciones" *ngIf="mostrarResultados && consulta.trim().length >= 2">
+          <div class="vacio" *ngIf="buscando">Buscandoâ€¦</div>
+          <div class="vacio" *ngIf="!buscando && !resultados.length">Sin coincidencias</div>
+          <button type="button" class="opcion" *ngFor="let p of resultados" (click)="agregar(p)">
+            <strong>{{ p.codigo }}</strong> Â· {{ p.nombre }} <span class="sec">{{ p.concentracion }} Â· {{ p.forma_farmaceutica }} Â· {{ p.unidad_presentacion }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <app-empty-state *ngIf="!lineas.length" icono="cube-outline" titulo="Sin productos" subtitulo="Busca un producto y agrÃ©galo a la nota."></app-empty-state>
+    <div class="tabla-wrap lineas" *ngIf="lineas.length">
+      <table class="tabla">
+        <thead><tr><th>LINAME</th><th>Producto</th><th>Lote *</th><th>Vencimiento</th><th class="num">Cantidad *</th><th class="num">P. unit. (Bs) *</th><th class="num">Importe</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let l of lineas; let i = index">
+            <td>{{ l.producto.codigo }}</td>
+            <td>{{ l.producto.nombre }} <span class="sec">{{ l.producto.concentracion }} Â· {{ l.producto.unidad_presentacion }}</span></td>
+            <td><input class="campo" [(ngModel)]="l.lote" maxlength="100" aria-label="Lote" /></td>
+            <td><input class="campo" type="date" [(ngModel)]="l.vencimiento" aria-label="Vencimiento" /></td>
+            <td class="num"><input class="campo num" type="number" min="1" step="1" [(ngModel)]="l.cantidad" aria-label="Cantidad" /></td>
+            <td class="num"><input class="campo num" type="number" min="0" step="0.01" [(ngModel)]="l.precio" aria-label="Precio unitario" /></td>
+            <td class="num">{{ importe(l) | number:'1.2-2' }}</td>
+            <td><ion-button size="small" fill="clear" color="danger" (click)="quitar(i)" aria-label="Quitar"><ion-icon name="trash-outline" slot="icon-only"></ion-icon></ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="totales" *ngIf="lineas.length"><span>{{ lineas.length }} Ã­tem(s)</span><strong>Total: {{ totalImporte | number:'1.2-2' }} Bs</strong></div>
+    <div class="acciones" style="padding:12px 0 0">
+      <ion-button color="success" [disabled]="guardando" (click)="guardar()"><ion-icon name="save-outline" slot="start"></ion-icon>Registrar ingreso</ion-button>
+      <ion-button fill="outline" (click)="abierto = false">Cancelar</ion-button>
+    </div>
+  </div>
+
+  <!-- Historial -->
+  <div class="barra">
+    <input class="campo buscar" type="search" placeholder="Buscar por N.Âº de nota, remisiÃ³n, factura o proveedorâ€¦" [ngModel]="buscar" (ngModelChange)="alEscribir($event)" aria-label="Buscar ingreso" />
+    <label class="etq">Desde<input class="campo corto" type="date" [(ngModel)]="desde" (change)="filtrarFechas()" /></label>
+    <label class="etq">Hasta<input class="campo corto" type="date" [(ngModel)]="hasta" (change)="filtrarFechas()" /></label>
+  </div>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="!filas.length" icono="download-outline" titulo="Sin notas de ingreso"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length">
+      <table class="tabla">
+        <thead><tr><th>Nota</th><th>Fecha</th><th>Proveedor</th><th>Tipo</th><th>RemisiÃ³n / Factura</th><th class="num">Ãtems</th><th class="num">Total (Bs)</th><th>RegistrÃ³</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let f of filas">
+            <td><strong>{{ f.numero_nota }}</strong></td><td>{{ f.fecha | date:'dd/MM/yyyy' }}</td><td>{{ f.proveedor }}</td><td>{{ etiquetaTipo(f.tipo_ingreso) }}</td>
+            <td>{{ f.numero_remision || 'â€”' }} / {{ f.numero_factura || 'â€”' }}</td><td class="num">{{ f.items }}</td><td class="num">{{ f.total | number:'1.2-2' }}</td><td class="sec">{{ f.usuario || 'â€”' }}</td>
+            <td><ion-button size="small" fill="clear" [disabled]="descargando === f.id" (click)="descargar(f)"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-paginador [pagina]="pagina" [total]="total" [porPagina]="porPagina" (paginaCambio)="cambiarPagina($event)"></app-paginador>
+  </div>
+</ion-content>
+

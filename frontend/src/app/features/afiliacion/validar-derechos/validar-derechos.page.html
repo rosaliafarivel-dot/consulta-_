@@ -1,0 +1,77 @@
+<ion-content>
+
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Validar Derechos</h1>
+    <p class="page-subtitulo">Consulte los derechos del asegurado por cédula de identidad</p>
+  </div>
+</div>
+
+<div class="tarjeta-consulta">
+  <div class="tc-cabecera">
+    <ion-icon name="search-outline"></ion-icon>
+    <h3>Consulta de derechos del asegurado</h3>
+  </div>
+  <div class="tc-cuerpo">
+    <ion-item>
+      <ion-icon name="card-outline" slot="start" color="primary"></ion-icon>
+      <ion-label position="stacked">Cédula de Identidad *</ion-label>
+      <ion-input type="text" [(ngModel)]="ci" placeholder="Ej. 1234567" (keyup.enter)="validar()"></ion-input>
+    </ion-item>
+  </div>
+  <div class="tc-acciones">
+    <ion-button color="primary" (click)="validar()" [disabled]="verificando || !ci.trim()">
+      <ion-spinner name="crescent" *ngIf="verificando" slot="start"></ion-spinner>
+      <ion-icon slot="start" name="checkmark-circle-outline" *ngIf="!verificando"></ion-icon>
+      {{ verificando ? 'Consultando...' : 'Validar derechos' }}
+    </ion-button>
+    <ion-button fill="outline" color="medium" (click)="limpiar()">
+      <ion-icon slot="start" name="refresh-outline"></ion-icon>Limpiar
+    </ion-button>
+  </div>
+</div>
+
+<!-- Resultado válido -->
+<ng-container *ngIf="resultado">
+  <div class="resultado-valido" *ngIf="resultado.valido">
+    <div class="resultado-icono-ok">
+      <ion-icon name="checkmark-circle"></ion-icon>
+    </div>
+    <h3>Derechos Vigentes</h3>
+    <p class="resultado-msg">{{ resultado.mensaje }}</p>
+
+    <ng-container *ngIf="resultado.asegurado as a">
+      <ion-list class="lista-derechos">
+        <ion-item>
+          <ion-icon name="person-outline" slot="start" color="success"></ion-icon>
+          <ion-label>
+            <h2>{{ a.sgr_nombre }} {{ a.sgr_apellido_paterno }} {{ a.sgr_apellido_materno }}</h2>
+            <p>CI: {{ a.sgr_ci }} {{ a.sgr_ci_expedicion }}</p>
+          </ion-label>
+        </ion-item>
+        <ion-item>
+          <ion-icon name="calendar-outline" slot="start" color="success"></ion-icon>
+          <ion-label>
+            <p>Afiliación: {{ a.sgr_fecha_afiliacion | date:'dd/MM/yyyy' }}</p>
+            <p>Tipo: {{ a.sgr_tipo_asegurado | titlecase }}</p>
+          </ion-label>
+        </ion-item>
+        <ion-item *ngIf="a.sgr_grupo_sanguineo">
+          <ion-icon name="water-outline" slot="start" color="danger"></ion-icon>
+          <ion-label><p>Grupo sanguíneo: <strong>{{ a.sgr_grupo_sanguineo }}</strong></p></ion-label>
+        </ion-item>
+      </ion-list>
+    </ng-container>
+  </div>
+
+  <!-- Resultado inválido -->
+  <div class="resultado-invalido" *ngIf="!resultado.valido">
+    <div class="resultado-icono-err">
+      <ion-icon name="close-circle"></ion-icon>
+    </div>
+    <h3>Sin Derechos</h3>
+    <p class="resultado-msg">{{ resultado.mensaje }}</p>
+  </div>
+</ng-container>
+
+</ion-content>

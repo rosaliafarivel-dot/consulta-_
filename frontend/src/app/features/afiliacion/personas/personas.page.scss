@@ -1,0 +1,522 @@
+@use '../campos' as campos;
+
+// ── Búsqueda y filtros ────────────────────────────────────────────
+
+.barra {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin-bottom: var(--space-3);
+
+  @media (max-width: 640px) { flex-direction: column; align-items: stretch; }
+}
+
+.buscador {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  height: 46px;
+  background: var(--surface-raised, #fff);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .10));
+  border-radius: var(--radius-pill, 999px);
+
+  ion-icon { font-size: 20px; color: var(--text-secondary); flex: 0 0 auto; }
+
+  input {
+    flex: 1 1 auto;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    color: var(--text-primary);
+    outline: none;
+
+    &::placeholder { color: var(--text-secondary); }
+  }
+
+  &:focus-within {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 18%, transparent);
+  }
+}
+
+.boton-alta { flex: 0 0 auto; }
+
+.filtros {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.segmentado {
+  display: inline-flex;
+  padding: 3px;
+  background: var(--surface-sunken, rgba(0, 0, 0, .04));
+  border-radius: var(--radius-pill, 999px);
+
+  button {
+    border: 0;
+    background: transparent;
+    padding: 7px 16px;
+    border-radius: var(--radius-pill, 999px);
+    font: inherit;
+    font-size: 14px;
+    color: var(--text-secondary);
+    cursor: pointer;
+
+    &.activo {
+      background: var(--surface-raised, #fff);
+      color: var(--text-primary);
+      font-weight: var(--fw-semibold, 600);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .10);
+    }
+  }
+}
+
+.filtro-observaciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .12));
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  ion-icon { font-size: 17px; }
+
+  &.activo {
+    border-color: var(--status-warning, #B45309);
+    background: color-mix(in srgb, var(--status-warning, #B45309) 10%, transparent);
+    color: var(--status-warning, #B45309);
+    font-weight: var(--fw-semibold, 600);
+  }
+}
+
+.recuento {
+  margin: 0 0 var(--space-2);
+  padding-left: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+// ── El padrón ─────────────────────────────────────────────────────
+//
+// Principio: silencioso por defecto. Un registro conforme no lleva ningún
+// distintivo; sólo se marca lo que necesita corrección, para que la excepción
+// se vea entre decenas de filas correctas.
+
+.padron {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-raised, #fff);
+  border: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .08));
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+}
+
+.registro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
+  border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+  cursor: pointer;
+  // Franja lateral que sólo se pinta en los registros con observaciones.
+  box-shadow: inset 3px 0 0 transparent;
+
+  &:last-child { border-bottom: none; }
+  &:hover { background: var(--surface-sunken, rgba(0, 0, 0, .025)); }
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--brand-primary);
+  }
+
+  &--leve { box-shadow: inset 3px 0 0 var(--status-warning, #B45309); }
+  &--grave { box-shadow: inset 3px 0 0 var(--status-danger, #B91C1C); }
+}
+
+.avatar {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: var(--fw-bold, 700);
+  letter-spacing: .02em;
+  // El color del avatar codifica el rol, así se evita una píldora más por fila.
+  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+  color: var(--brand-primary);
+
+  &--beneficiario {
+    background: color-mix(in srgb, var(--brand-secondary, #0F766E) 14%, transparent);
+    color: var(--brand-secondary, #0F766E);
+  }
+}
+
+.registro-cuerpo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.registro-nombre {
+  font-size: 15px;
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.registro-linea {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+// Es un registro de números de documento que se recorre en vertical: las cifras
+// tabulares alinean los dígitos y hacen la columna legible de un vistazo.
+.documento {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  color: var(--text-primary);
+}
+
+.expedicion {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-sunken, rgba(0, 0, 0, .05));
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.contexto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.observaciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--status-warning, #B45309);
+
+  ion-icon { font-size: 15px; flex: 0 0 auto; }
+
+  .registro--grave & { color: var(--status-danger, #B91C1C); }
+}
+
+.registro-ir {
+  flex: 0 0 auto;
+  font-size: 18px;
+  color: var(--text-secondary);
+  opacity: .5;
+
+  .registro:hover & { opacity: 1; }
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-4) var(--space-3);
+  align-items: start;
+
+  @include campos.caja-de-campo;
+}
+
+
+// `app-section-card` deja el cuerpo a sangre completa a propósito (para listas
+// que ocupan todo el ancho), así que el contenido de esta página pone su propio
+// margen lateral.
+.encabezado-identidad,
+.datos,
+.linea-tiempo,
+.lista-compacta,
+.vacio-inline,
+.acciones-afiliacion,
+.form-grid {
+  padding-inline: var(--space-4);
+}
+
+// ── Detalle ───────────────────────────────────────────────────────
+
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--brand-primary);
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+}
+
+.encabezado-identidad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.acciones-identidad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.aviso-revalidacion {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--surface-sunken, rgba(0, 0, 0, .04));
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+
+  ion-icon { flex: 0 0 auto; font-size: 17px; }
+}
+
+.estados-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// Etiqueta encima del valor: en una rejilla ancha, alinear a los extremos deja
+// huecos enormes entre el rótulo y el dato.
+.datos {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3) var(--space-4);
+
+  div { min-width: 0; }
+
+  dt {
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: var(--fw-medium, 500);
+    color: var(--text-primary);
+  }
+}
+
+.dato-documento { font-variant-numeric: tabular-nums; }
+
+.dato-anexo {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+// ── Línea de tiempo de afiliación ─────────────────────────────────
+
+.linea-tiempo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    position: relative;
+    padding: 0 0 var(--space-4) var(--space-5);
+
+    // Conector entre tramos; el último no lo lleva.
+    &::before {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 14px;
+      bottom: 0;
+      width: 2px;
+      background: var(--glass-border-soft, rgba(0, 0, 0, .10));
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      &::before { display: none; }
+    }
+  }
+}
+
+.tramo-marca {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface-raised, #fff);
+  border: 2px solid var(--glass-border-soft, rgba(0, 0, 0, .18));
+
+  .tramo--vigente & {
+    border-color: var(--status-success, #0F766E);
+    background: var(--status-success, #0F766E);
+  }
+}
+
+.tramo-cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.tramo-empleador {
+  font-size: 15px;
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text-primary);
+}
+
+.tramo-periodo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.tramo-detalle {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.tramo-motivo {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+// ── Listas compactas (beneficiarios, validaciones) ────────────────
+
+.lista-compacta {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 10px 0;
+    border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
+
+    &:last-child { border-bottom: none; }
+  }
+}
+
+.compacta-cuerpo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.compacta-nombre {
+  font-size: 14.5px;
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text-primary);
+}
+
+.compacta-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.vacio-inline {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.acciones-afiliacion,
+.acciones-alta {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+
+// ── Matrícula del asegurado ────────────────────────────────────────
+// Se muestra grande y en color de marca porque es el identificador que el
+// afiliado va a dictar y que se imprime en el carnet. No es un input: es un
+// valor derivado, así que va en <output> y no se puede editar.
+// El tinte se compone con color-mix desde el token de marca, para que el modo
+// oscuro (donde --brand-primary es un naranja claro) funcione sin regla aparte.
+.matricula-bloque {
+  margin: var(--space-4) var(--space-4) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg, 14px);
+  border-left: 3px solid var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary) 10%, transparent);
+
+  &--detalle { margin-top: 0; margin-bottom: var(--space-4); }
+}
+
+.matricula-etiqueta {
+  display: block;
+  font-size: 11px;
+  font-weight: var(--fw-semibold, 600);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.matricula-valor {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.45rem;
+  font-weight: var(--fw-bold, 700);
+  letter-spacing: .06em;
+  // Es una clave que se compara dígito a dígito entre registros.
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-primary);
+}
+
+.matricula-pendiente,
+.matricula-nota {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}

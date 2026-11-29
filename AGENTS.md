@@ -1,6 +1,6 @@
-# Integra 2.0 — Agent Guide
+# Integra 2.0 (`integranet` + Cotizaciones y Portal CSC) — Agent Guide
 
-All commands run from `integra/` (the repo root has no `package.json`).
+Frontend commands run from `frontend/` and backend commands run from `backend/`.
 
 ## Commands
 
@@ -113,14 +113,23 @@ El repositorio incluye 10 skills modulares en `.agents/skills/` y `.codex/skills
 
 ## Protocolo Automático Post-Pull (Obligatorio para IAs)
 
-Siempre que un usuario solicite hacer `git pull` (especialmente desde `origin/main` tras los avances de **Detalle de Mora** y **Notificaciones de Mora** que agregan `nodemailer` y la migración `20261126040000_notificaciones_mora_canales`), la IA debe ejecutar automáticamente después del `git pull`:
+Siempre que un usuario solicite hacer `git pull` o descargar la nueva integración (`integranet` + Cotizaciones y Portal del Empleador), la IA debe ejecutar automáticamente después del `git pull`:
 
 ```bash
 cd backend
 npm install
+npx prisma generate
+# Si es la primera sincronización con la base integrada de integranet + 11 empresas demo 2026:
+npm run db:restaurar
+# En actualizaciones incrementales posteriores:
 npx prisma migrate deploy
 ```
 
-Si también cambió `integra/package-lock.json`, ejecutar `npm install` dentro de `integra/`.
+Y para el frontend (ahora ubicado en `frontend/` en reemplazo de `integra/`):
+
+```bash
+cd ../frontend
+npm install
+```
 
 

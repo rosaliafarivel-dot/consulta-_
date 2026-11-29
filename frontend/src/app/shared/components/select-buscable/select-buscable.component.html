@@ -1,0 +1,23 @@
+<button #disparador type="button" class="sb__campo" [disabled]="disabled" (click)="alternar()" (keydown.arrowdown)="abrir(); $event.preventDefault()"
+  aria-haspopup="listbox" [attr.aria-expanded]="abierto" [attr.aria-label]="ariaLabel || null">
+  <span class="sb__texto" [class.sb__texto--vacio]="!etiquetaActual">{{ etiquetaActual || placeholder }}</span>
+  <ion-icon [name]="abierto ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+</button>
+
+<div *ngIf="abierto" #panel class="sb__panel" [ngStyle]="estilo" role="presentation">
+  <div class="sb__buscar">
+    <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+    <input #entrada type="text" autocomplete="off" [placeholder]="placeholderBusqueda" aria-label="Buscar en la lista"
+      (input)="alEscribir($any($event.target).value)" (keydown)="teclas($event)" />
+  </div>
+  <ul class="sb__lista" role="listbox">
+    <li *ngFor="let o of visibles; let i = index; trackBy: identificarOpcion" class="sb__opcion" role="option"
+      [class.sb__opcion--activa]="i === indiceActivo" [class.sb__opcion--elegida]="o.valor === valor || (o.valor === null && valor === null)"
+      [attr.aria-selected]="o.valor === valor" (mousedown)="$event.preventDefault()" (click)="elegir(o)" (mouseenter)="indiceActivo = i">
+      <span class="sb__etiqueta">{{ o.etiqueta }}</span>
+      <small class="sb__detalle" *ngIf="o.detalle">{{ o.detalle }}</small>
+    </li>
+    <li *ngIf="visibles.length === 0" class="sb__aviso">Sin coincidencias</li>
+    <li *ngIf="hayMas" class="sb__aviso">Hay más resultados: escriba para acotar</li>
+  </ul>
+</div>

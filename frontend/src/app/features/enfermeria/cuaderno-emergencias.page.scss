@@ -1,0 +1,47 @@
+:host { display:block; width:100%; max-width:100%; min-width:0; height:100%; min-height:0; overflow-x:hidden; overflow-y:auto; }
+.notebook-page { box-sizing:border-box; width:100%; max-width:1500px; min-width:0; min-height:100%; margin:0 auto; padding:24px; color:var(--ion-text-color); }
+.page-heading { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 0 22px; }
+.page-heading > div { min-width:0; }
+.page-heading h1 { margin:0; font-size:clamp(22px,2.4vw,30px); }
+.page-heading p:not(.eyebrow) { margin:7px 0 0; color:var(--ion-color-medium); }
+.eyebrow { margin:0 0 7px; color:var(--ion-color-primary); font-size:11px; font-weight:700; letter-spacing:.12em; }
+.print-button { --border-radius:18px; }
+.filters { display:grid; grid-template-columns:minmax(170px,.7fr) minmax(170px,.7fr) minmax(260px,1.4fr) auto; align-items:end; gap:14px; margin:0 0 18px; padding:16px; border:1px solid var(--ion-color-step-150); border-radius:16px; background:var(--ion-card-background,#fff); }
+.filters ion-select, .filters ion-input, .filters ion-searchbar { width:100%; min-width:0; }
+.record-search { --border-radius:22px; --box-shadow:none; padding:0; }
+.record-search::part(container) { border:1px solid var(--ion-color-step-200); border-radius:22px; box-shadow:none; }
+.period-caption { align-self:center; color:var(--ion-color-medium); font-size:13px; white-space:nowrap; }
+.record-list { display:grid; gap:12px; }
+.record-card { min-width:0; padding:18px 20px 14px; border:1px solid var(--ion-color-step-150); border-left:4px solid var(--ion-color-primary); border-radius:16px; background:var(--ion-card-background,#fff); box-shadow:0 4px 14px #0000000a; }
+.record-card[data-color="rojo"] { border-left-color:#eb445a; }
+.record-card[data-color="naranja"] { border-left-color:#ff8c42; }
+.record-card[data-color="amarillo"] { border-left-color:#e4b12f; }
+.record-card[data-color="verde"] { border-left-color:#2dd36f; }
+.record-card[data-color="azul"] { border-left-color:#3880ff; }
+.record-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.patient-heading { min-width:0; }
+.patient-heading h2 { margin:0; font-size:17px; overflow-wrap:anywhere; }
+.patient-heading p { margin:5px 0 0; color:var(--ion-color-medium); font-size:13px; }
+.badges { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+.time-badge, .triage-badge, .status-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+.time-badge { color:var(--ion-color-medium-shade); background:var(--ion-color-step-100); white-space:nowrap; }
+.triage-badge { color:var(--ion-color-primary-contrast); background:var(--ion-color-primary); white-space:nowrap; }
+.record-summary { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-top:15px; }
+.record-summary > div { min-width:0; }
+.field-label { display:block; margin-bottom:4px; color:var(--ion-color-medium); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.record-summary p, .details-grid p { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.status-badge { color:#7a4b00; background:#fff1d2; text-align:center; }
+.status-observation { color:#075985; background:#dff4ff; }
+.status-done { color:#17663a; background:#e1f7e9; }
+.record-details { margin-top:14px; border-top:1px solid var(--ion-color-step-150); color:var(--ion-text-color); }
+.record-details summary { padding:12px 0 2px; color:var(--ion-color-primary); font-size:13px; font-weight:600; cursor:pointer; }
+.details-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 24px; padding:12px 0 2px; }
+.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:260px; padding:30px; border:1px dashed var(--ion-color-step-250); border-radius:16px; text-align:center; }
+.empty-state ion-icon { color:var(--ion-color-medium); font-size:38px; }
+.empty-state h2 { margin:12px 0 4px; font-size:18px; }
+.empty-state p { margin:0 0 12px; color:var(--ion-color-medium); }
+.loading { display:flex; align-items:center; justify-content:center; gap:10px; padding:36px; color:var(--ion-color-medium); }
+.print-table { display:none; }
+@media (max-width:850px) { .filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .period-caption { align-self:center; } }
+@media (max-width:600px) { .notebook-page { padding:14px; } .page-heading { align-items:flex-start; flex-direction:column; } .filters { grid-template-columns:minmax(0,1fr); padding:12px; } .period-caption { white-space:normal; } .record-card { padding:15px; } .record-header, .record-summary { align-items:flex-start; flex-direction:column; } .badges { justify-content:flex-start; } .details-grid { grid-template-columns:minmax(0,1fr); } }
+@media print { :host, .notebook-page { height:auto; min-height:0; overflow:visible; } .notebook-page { padding:0; } .page-heading, .filters, .record-list, .empty-state, .loading { display:none !important; } .print-table { display:block; color:#111; font:9px Arial; } .print-table h1 { text-align:center; font-size:16px; } .print-table table { width:100%; border-collapse:collapse; table-layout:fixed; } .print-table th, .print-table td { padding:4px; border:1px solid #555; text-align:left; vertical-align:top; overflow-wrap:anywhere; } .print-table th { font-size:8px; } .print-table small { display:block; } }

@@ -1,0 +1,99 @@
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 16px;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 14px;
+  background: var(--surface-raised);
+
+  div { min-width: 0; padding: clamp(8px, 2vw, 16px); }
+  div + div { border-inline-start: 1px solid var(--glass-border-soft); }
+  dt { color: var(--text-secondary); font-size: .8rem; }
+  dd { margin: 4px 0 0; font-size: clamp(1.15rem, 3vw, 1.6rem); font-weight: 700; }
+}
+
+.resumen-importadas dd { color: var(--ion-color-success); }
+.resumen-pendientes dd { color: var(--ion-color-warning); }
+
+.pendientes {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 14px;
+  background: var(--surface-raised);
+
+  app-paginador { border-top: 1px solid var(--glass-border-soft); }
+}
+
+.controles {
+  padding: 14px;
+
+  h2 { margin: 0 0 10px; font-size: 1rem; font-weight: 700; }
+}
+
+.filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: center;
+  gap: 10px;
+
+  ion-searchbar { padding: 0; --border-radius: 10px; --box-shadow: none; }
+  ion-select {
+    min-width: 0;
+    --padding-start: 12px;
+    --padding-end: 12px;
+    border: 1px solid var(--glass-border-soft);
+    border-radius: 10px;
+  }
+}
+
+.ayuda, .estado { color: var(--text-secondary); font-size: .85rem; }
+.ayuda { margin: 10px 0 0; }
+.estado { margin: 0; padding: 14px; }
+
+.tabla-desplazamiento {
+  max-height: clamp(12rem, 52dvh, 34rem);
+  overflow: auto;
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: -2px; }
+}
+
+table {
+  width: 100%;
+  min-width: 43rem;
+  border-spacing: 0;
+  font-size: .875rem;
+  color: var(--text-primary);
+
+  th, td {
+    padding: 10px 12px;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--glass-border-soft);
+    overflow-wrap: anywhere;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: .78rem;
+  }
+
+  tbody tr:hover { background: var(--surface-sunken); }
+  tbody tr:last-child > * { border-bottom: 0; }
+  small { display: block; margin-top: 4px; color: var(--text-secondary); }
+}
+
+.motivo {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: rgba(var(--ion-color-warning-rgb), .14);
+  color: var(--text-primary);
+  font-size: .75rem;
+  font-weight: 600;
+}

@@ -1,0 +1,176 @@
+<ion-content>
+  <app-page-scaffold titulo="Laboratorio clínico" subtitulo="Consulta y registra solicitudes de estudios.">
+    <ng-container *ngIf="vista === 'listado'; else nuevaSolicitud">
+      <div class="acciones">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>Nueva solicitud
+        </ion-button>
+      </div>
+
+      <section class="panel panel-listado" aria-labelledby="solicitudes-lab">
+        <div class="controles">
+          <h2 id="solicitudes-lab">Solicitudes registradas</h2>
+          <div class="filtros">
+            <ion-searchbar aria-label="Buscar solicitudes" placeholder="Buscar por paciente, CI, médico o estudio"
+                           [value]="filtro" (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+            <ion-select aria-label="Estado de la solicitud" interface="popover" [value]="filtroEstado"
+                        (ionChange)="filtroEstado = $event.detail.value; pagina = 1">
+              <ion-select-option value="">Todos los estados</ion-select-option>
+              <ion-select-option *ngFor="let estado of estados" [value]="estado">{{ etiquetaEstado(estado) }}</ion-select-option>
+            </ion-select>
+          </div>
+        </div>
+
+        <app-loading-state *ngIf="cargando"></app-loading-state>
+        <div class="aviso" *ngIf="errorListado" role="status">
+          No se pudieron cargar las solicitudes.
+          <ion-button size="small" fill="outline" (click)="cargarListado()">Reintentar</ion-button>
+        </div>
+        <ng-container *ngIf="!cargando && !errorListado">
+          <ng-container *ngIf="filtradas as resultados">
+            <p class="aviso" *ngIf="!resultados.length" role="status">
+              {{ solicitudes.length ? 'No hay solicitudes que coincidan con los filtros.' : 'Todavía no hay solicitudes registradas.' }}
+            </p>
+            <ng-container *ngIf="resultados.length">
+              <div #tabla class="tabla-desplazamiento" role="region" tabindex="0" aria-label="Solicitudes de laboratorio">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Paciente</th>
+                      <th scope="col">Estudios</th>
+                      <th scope="col">Médico solicitante</th>
+                      <th scope="col">Fecha y hora de registro</th>
+                      <th scope="col">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let s of resultados.slice((pagina - 1) * porPagina, pagina * porPagina)">
+                      <th scope="row">{{ s.paciente }}<small>CI {{ s.ci }}</small></th>
+                      <td>
+                        <ul class="chips">
+                          <li *ngFor="let estudio of s.estudios">{{ estudio }}</li>
+                        </ul>
+                      </td>
+                      <td>{{ s.medicoSolicitante }}</td>
+                      <td>{{ s.fecha | date:'dd/MM/yyyy':'UTC' }}<small>{{ s.hora }}</small></td>
+                      <td>
+                        <div class="estado-solicitud">
+                          <ion-badge [color]="colorEstado(s.estado)">{{ etiquetaEstado(s.estado) }}</ion-badge>
+                          <ion-badge *ngIf="s.urgente" color="danger">Urgente</ion-badge>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <app-paginador [pagina]="pagina" [total]="resultados.length" [porPagina]="porPagina"
+                             (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+            </ng-container>
+          </ng-container>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <ng-template #nuevaSolicitud>
+      <ion-button class="volver" fill="clear" (click)="volver()" [disabled]="enviando">
+        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a solicitudes
+      </ion-button>
+
+      <form class="formulario" (ngSubmit)="enviar()">
+        <header class="panel encabezado">
+          <span class="icono"><ion-icon name="flask-outline" aria-hidden="true"></ion-icon></span>
+          <div>
+            <h2>Nueva solicitud de laboratorio</h2>
+            <p>Selecciona al paciente, al médico y los estudios solicitados.</p>
+          </div>
+        </header>
+
+        <div class="aviso" *ngIf="cargandoCatalogos || errorCatalogos" role="status">
+          {{ errorCatalogos ? 'No se pudieron cargar los médicos y estudios.' : 'Cargando médicos y estudios…' }}
+          <ion-button *ngIf="errorCatalogos" type="button" size="small" fill="outline" (click)="cargarCatalogos()">Reintentar</ion-button>
+        </div>
+
+        <section class="panel" aria-labelledby="datos-solicitud">
+          <h3 id="datos-solicitud">Paciente y médico solicitante</h3>
+          <div class="campos">
+            <div>
+              <app-form-field label="CI del paciente" [required]="true">
+                <ion-input aria-label="CI del paciente" [value]="form.ci" [disabled]="enviando"
+                           (ionInput)="buscarPorCi($event.detail.value ?? '')" placeholder="Ingresa el número de CI"></ion-input>
+              </app-form-field>
+              <p class="mensaje" *ngIf="buscandoPaciente" role="status">Buscando paciente…</p>
+              <div class="seleccion" *ngIf="estadoBusqueda === 'encontrado'">
+                <strong>{{ form.paciente }}</strong>
+                <small *ngIf="pacienteEncontrado as paciente">
+                  {{ paciente.derechos.vigente ? 'Derechos vigentes' : paciente.derechos.motivo }}
+                </small>
+              </div>
+              <p class="mensaje error" *ngIf="estadoBusqueda === 'no_encontrado'" role="status">No se encontró un paciente con ese CI.</p>
+              <p class="mensaje error" *ngIf="estadoBusqueda === 'error'" role="status">No se pudo consultar el padrón.</p>
+              <ion-button *ngIf="estadoBusqueda === 'error'" type="button" size="small" fill="outline"
+                          (click)="buscarPorCi(form.ci)">Reintentar</ion-button>
+            </div>
+
+            <div>
+              <div class="seleccion seleccion-medico" *ngIf="medicoEncontrado; else buscarSolicitante">
+                <div><small>Médico solicitante</small><strong>{{ form.medicoSolicitante }}</strong></div>
+                <ion-button type="button" size="small" fill="outline" [disabled]="enviando"
+                            (click)="limpiarMedico()">Cambiar</ion-button>
+              </div>
+              <ng-template #buscarSolicitante>
+                <app-form-field label="Médico solicitante" [required]="true">
+                  <ion-input aria-label="Buscar médico" [value]="terminoBusquedaMedico" [disabled]="cargandoCatalogos || errorCatalogos || enviando"
+                             (ionFocus)="buscarMedico(terminoBusquedaMedico)" (ionInput)="buscarMedico($event.detail.value ?? '')"
+                             placeholder="Buscar por nombre, apellido o CI"></ion-input>
+                </app-form-field>
+                <div class="sugerencias" *ngIf="medicosSugeridos.length">
+                  <button type="button" *ngFor="let m of medicosSugeridos" (click)="seleccionarMedico(m)" [disabled]="enviando">
+                    <strong>{{ m.mdc_apellido_paterno }} {{ m.mdc_apellido_materno }}, {{ m.mdc_nombre }}</strong>
+                    <small *ngIf="m.mdc_ci">CI {{ m.mdc_ci }}</small>
+                  </button>
+                </div>
+                <p class="mensaje" *ngIf="terminoBusquedaMedico.trim() && !medicosSugeridos.length">No se encontraron médicos.</p>
+              </ng-template>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="estudios-solicitud">
+          <h3 id="estudios-solicitud">Estudios solicitados <span class="requerido">*</span></h3>
+          <app-form-field label="Buscar estudio">
+            <ion-input aria-label="Buscar estudio" [value]="terminoBusquedaEstudio" [disabled]="cargandoCatalogos || errorCatalogos || enviando"
+                       (ionFocus)="buscarEstudio(terminoBusquedaEstudio)" (ionInput)="buscarEstudio($event.detail.value ?? '')"
+                       placeholder="Buscar por nombre, código o categoría"></ion-input>
+          </app-form-field>
+          <div class="sugerencias" *ngIf="estudiosSugeridos.length">
+            <button type="button" *ngFor="let e of estudiosSugeridos" (click)="agregarEstudio(e)" [disabled]="enviando">
+              <strong>{{ e.est_nombre }}</strong>
+              <small>{{ e.est_categoria }} · {{ e.est_codigo }}</small>
+            </button>
+          </div>
+          <p class="mensaje" *ngIf="terminoBusquedaEstudio.trim() && !estudiosSugeridos.length">No hay estudios disponibles con esa búsqueda.</p>
+          <ul class="chips estudios-seleccionados" *ngIf="form.estudiosSeleccionados.length">
+            <li *ngFor="let e of form.estudiosSeleccionados">
+              <button type="button" [attr.aria-label]="'Quitar ' + e" (click)="quitarEstudio(e)" [disabled]="enviando">
+                {{ e }} <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </li>
+          </ul>
+          <p class="mensaje" *ngIf="!form.estudiosSeleccionados.length">Selecciona al menos un estudio.</p>
+        </section>
+
+        <div class="panel prioridad">
+          <ion-toggle name="urgente" [(ngModel)]="form.urgente" [disabled]="enviando" color="danger">Solicitud urgente</ion-toggle>
+          <small>La fecha y la hora se registran al enviar.</small>
+        </div>
+        <div class="acciones">
+          <ion-button type="button" fill="outline" (click)="volver()" [disabled]="enviando">Cancelar</ion-button>
+          <ion-button type="submit" [disabled]="enviando || !formValido()">
+            <ion-icon slot="start" name="send-outline" aria-hidden="true"></ion-icon>
+            {{ enviando ? 'Enviando…' : 'Enviar solicitud' }}
+          </ion-button>
+        </div>
+      </form>
+    </ng-template>
+  </app-page-scaffold>
+</ion-content>

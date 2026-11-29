@@ -1,0 +1,6 @@
+@use '../pantallas-internacion';
+
+.tabla-medicamentos { --ancho-tabla: 34rem; }
+.campos-inline { padding: var(--space-3) 0; }
+.edicion-turnos { margin: 0 0 var(--space-3); gap: var(--space-4); }
+.edicion-botones { justify-content: flex-end; }

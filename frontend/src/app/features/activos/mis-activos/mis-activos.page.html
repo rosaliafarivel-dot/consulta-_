@@ -1,0 +1,21 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Mis activos</h1>
+      <p class="page-subtitulo">Bienes que tiene a su cargo</p>
+    </div>
+    <div class="page-header-right" *ngIf="items.length">
+      <ion-button fill="outline" (click)="acta()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Informe PDF</ion-button>
+    </div>
+  </div>
+  <div class="form-panel">
+    <app-loading-state *ngIf="cargando" texto="Cargando sus activos…"></app-loading-state>
+    <app-empty-state *ngIf="!cargando && !custodio" icono="person-circle-outline"
+      titulo="Su usuario no está enlazado a un custodio"
+      subtitulo="Pida al encargado de activos que enlace su usuario en Custodios.">
+    </app-empty-state>
+    <app-section-card *ngIf="!cargando && custodio" [titulo]="custodio.nombreCompleto + ' — ' + total + ' activos'">
+      <app-data-table [columnas]="columnas" [filas]="filas" [buscable]="true" placeholderBusqueda="Buscar entre mis activos…" [porPagina]="50" mensajeVacio="No tiene activos a su cargo"></app-data-table>
+    </app-section-card>
+  </div>
+</ion-content>

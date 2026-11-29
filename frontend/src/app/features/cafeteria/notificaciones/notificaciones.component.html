@@ -1,0 +1,28 @@
+<button type="button" class="campana" (click)="alternar()" [attr.aria-expanded]="abierto"
+        [attr.aria-label]="noLeidas > 0 ? 'Notificaciones: ' + noLeidas + ' sin leer' : 'Notificaciones'">
+  <ion-icon name="notifications-outline"></ion-icon>
+  <span class="insignia" *ngIf="noLeidas > 0">{{ insignia }}</span>
+</button>
+
+<div class="panel-notif" *ngIf="abierto" role="dialog" aria-label="Notificaciones de la cafetería">
+  <div class="panel-notif__cabecera">
+    <strong>Notificaciones</strong>
+    <ion-button size="small" fill="clear" *ngIf="lista.length > 0" (click)="marcarTodas()">Marcar todas como leídas</ion-button>
+  </div>
+
+  <div class="panel-notif__estado" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner></div>
+
+  <p class="panel-notif__estado" *ngIf="!cargando && lista.length === 0">No tienes notificaciones nuevas</p>
+
+  <ul class="panel-notif__lista" *ngIf="!cargando && lista.length > 0">
+    <li *ngFor="let n of lista">
+      <button type="button" class="item" (click)="abrirNotificacion(n)">
+        <ion-icon [name]="icono(n.ntc_tipo)" [class.alerta]="n.ntc_tipo === 'stock_bajo' || n.ntc_tipo === 'pedido_cancelado'"></ion-icon>
+        <span class="item__texto">
+          <span class="item__mensaje">{{ n.ntc_mensaje }}</span>
+          <small>{{ hace(n.ntc_fecha) }}</small>
+        </span>
+      </button>
+    </li>
+  </ul>
+</div>

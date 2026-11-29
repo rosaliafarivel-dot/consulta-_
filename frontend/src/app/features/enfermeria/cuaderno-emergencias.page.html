@@ -1,0 +1,72 @@
+<section class="notebook-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ENFERMERÍA · EMERGENCIAS</p>
+      <h1>Atención de pacientes</h1>
+      <p>Consulta las atenciones por fecha y revisa el estado de cada paciente.</p>
+    </div>
+    <ion-button class="print-button" fill="outline" (click)="imprimir()" [disabled]="cargando">
+      <ion-icon slot="start" name="print-outline"></ion-icon>Imprimir cuaderno
+    </ion-button>
+  </header>
+
+  <section class="filters" aria-label="Filtros de atenciones">
+    <ion-select label="Ver atenciones" label-placement="stacked" interface="popover" [(ngModel)]="modoPeriodo">
+      <ion-select-option value="diario">De un día</ion-select-option>
+      <ion-select-option value="semanal">De una semana</ion-select-option>
+    </ion-select>
+    <ion-input label="Fecha" label-placement="stacked" type="date" [(ngModel)]="fecha"></ion-input>
+    <ion-searchbar class="record-search" placeholder="Busca por paciente, CI o motivo" [debounce]="150" [(ngModel)]="busqueda"></ion-searchbar>
+    <div class="period-caption">{{periodo.etiqueta}}</div>
+  </section>
+
+  <div class="loading" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><span>Cargando atenciones…</span>
+  </div>
+
+  <section class="record-list" *ngIf="!cargando && registros.length">
+    <article class="record-card" *ngFor="let r of registros" [attr.data-color]="r.color || 'sin-dato'">
+      <div class="record-header">
+        <div class="patient-heading">
+          <h2>{{r.nombre || 'Paciente sin nombre'}}</h2>
+          <p>CI {{r.ci || 'Sin documento'}} <span *ngIf="r.edad !== null">· {{r.edad}} años</span><span *ngIf="r.genero">· {{r.genero === 'F' ? 'Femenino' : 'Masculino'}}</span></p>
+        </div>
+        <div class="badges">
+          <span class="time-badge"><ion-icon name="time-outline"></ion-icon>{{fechaVisible(r.fecha)}} · {{r.hora || 'Hora no registrada'}}</span>
+          <span class="triage-badge" *ngIf="r.nivel || r.color">Triaje {{r.nivel || '—'}}<span *ngIf="r.color"> · {{r.color | titlecase}}</span></span>
+        </div>
+      </div>
+
+      <div class="record-summary">
+        <div><span class="field-label">Motivo de atención</span><p>{{r.motivo || 'Sin motivo registrado'}}</p></div>
+        <span class="status-badge" [class.status-observation]="r.destino.toLowerCase().includes('observación')" [class.status-done]="r.destino.toLowerCase().includes('alta') || r.destino.toLowerCase().includes('deriv')">{{r.destino || 'En atención'}}</span>
+      </div>
+
+      <details class="record-details">
+        <summary>Ver detalles de la atención</summary>
+        <div class="details-grid">
+          <div><span class="field-label">Diagnóstico</span><p>{{r.diagnostico || 'No registrado'}}</p></div>
+          <div><span class="field-label">Procedimientos</span><p>{{r.procedimientos || 'No registrados'}}</p></div>
+          <div><span class="field-label">Médico</span><p>{{r.medico || 'No asignado'}}</p></div>
+          <div><span class="field-label">Observaciones</span><p>{{r.observaciones || 'Sin observaciones'}}</p></div>
+        </div>
+      </details>
+    </article>
+  </section>
+
+  <section class="empty-state" *ngIf="!cargando && !registros.length">
+    <ion-icon name="document-text-outline"></ion-icon>
+    <h2>No hay atenciones para mostrar</h2>
+    <p>Prueba con otra fecha o cambia el texto de búsqueda.</p>
+    <ion-button fill="outline" *ngIf="busqueda" (click)="busqueda = ''">Limpiar búsqueda</ion-button>
+  </section>
+
+  <div class="print-table">
+    <h1>CUADERNO DE ATENCIÓN DE PACIENTES EN EMERGENCIA · {{modoPeriodo === 'diario' ? 'DIARIO' : 'SEMANAL'}}</h1>
+    <p>Período: {{periodo.etiqueta}} · Registros: {{registros.length}}</p>
+    <table>
+      <thead><tr><th>Fecha</th><th>Hora</th><th>Paciente / CI</th><th>Edad</th><th>Sexo</th><th>Triaje</th><th>Motivo</th><th>Procedimientos</th><th>Diagnóstico</th><th>Destino / estado</th><th>Médico</th><th>Observaciones</th></tr></thead>
+      <tbody><tr *ngFor="let r of registros"><td>{{fechaVisible(r.fecha)}}</td><td>{{r.hora}}</td><td>{{r.nombre}}<small>CI {{r.ci}}</small></td><td>{{r.edad}}</td><td>{{r.genero}}</td><td>{{r.nivel}} · {{r.color}}</td><td>{{r.motivo}}</td><td>{{r.procedimientos}}</td><td>{{r.diagnostico}}</td><td>{{r.destino}}</td><td>{{r.medico}}</td><td>{{r.observaciones}}</td></tr></tbody>
+    </table>
+  </div>
+</section>

@@ -1,0 +1,56 @@
+<header class="bar" role="banner">
+  <div class="bar__izq">
+    <a class="bar__marca" routerLink="/landing" aria-label="Integra — inicio">
+      <img class="bar__logo" src="assets/brand/integra-logo.png" alt="INTEGRA — Caja de Salud de Caminos y R.A.">
+    </a>
+  </div>
+
+  <div class="bar__espacio"></div>
+
+  <div class="bar__der">
+    <button
+      type="button"
+      class="bar__icono"
+      [attr.aria-label]="theme.oscuroActivo() ? 'Activar modo claro' : 'Activar modo oscuro'"
+      (click)="alternarTema()">
+      <ion-icon [name]="theme.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+    </button>
+
+    <div class="chip">
+      <button
+        type="button"
+        class="chip__foto"
+        aria-label="Cambiar foto de perfil"
+        title="Cambiar foto de perfil"
+        [disabled]="subiendoFoto"
+        (click)="archivoFoto.click()">
+        <app-usuario-avatar
+          [usuarioId]="usuarioId"
+          [iniciales]="iniciales"
+          [tieneFoto]="tieneFoto"
+          [version]="fotoVersion"
+          [tamano]="34"></app-usuario-avatar>
+        <span class="chip__camara" aria-hidden="true"><ion-icon name="camera-outline"></ion-icon></span>
+      </button>
+      <input
+        #archivoFoto
+        type="file"
+        class="chip__archivo"
+        accept="image/jpeg,image/png,image/webp"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="alElegirFoto($event)" />
+      <a class="chip__datos" routerLink="/perfil" title="Mi perfil" aria-label="Mi perfil" *ngIf="bp.esAncho()">
+        <span class="chip__nombre">{{ nombreUsuario }}</span>
+        <span class="chip__rol">{{ nombreRol }}</span>
+      </a>
+      <button
+        type="button"
+        class="bar__icono chip__salir"
+        aria-label="Cerrar sesión"
+        (click)="cerrarSesion()">
+        <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </div>
+  </div>
+</header>

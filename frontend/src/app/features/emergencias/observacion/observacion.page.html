@@ -1,0 +1,136 @@
+<ion-content>
+  <app-page-scaffold titulo="Observación" subtitulo="Consulta las camas ocupadas y el seguimiento de los pacientes.">
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <ng-container *ngIf="!cargando && vista === 'listado'">
+      <div class="metricas" aria-label="Resumen de observación">
+        <div class="metrica">
+          <span class="metrica-icono"><ion-icon name="bed-outline" aria-hidden="true"></ion-icon></span>
+          <div><strong>{{ ocupadas() }}</strong><span>Camas ocupadas</span></div>
+        </div>
+      </div>
+      <section class="panel controles" aria-label="Buscar en observación">
+        <ion-searchbar aria-label="Buscar por paciente, CI, cama, diagnóstico o médico" placeholder="Buscar por paciente, CI, cama, diagnóstico o médico" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+      </section>
+      <section class="panel" aria-labelledby="listado-pacientes">
+        <ng-container *ngIf="pacientes | filtrarPacientesEmergencias:filtro as filas">
+          <header class="panel-cabecera">
+            <h2 id="listado-pacientes">Pacientes en observación</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ pacientes.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else sinPacientes">
+            <div #tabla class="tabla-scroll" tabindex="0" role="region" aria-labelledby="listado-pacientes">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Cama</th>
+                    <th scope="col">Diagnóstico</th>
+                    <th scope="col">Estancia y médico</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let p of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <th scope="row"><strong>{{ p.nombre }}</strong><small *ngIf="p.ci">CI {{ p.ci }}</small></th>
+                    <td class="fecha">{{ p.cama || '—' }}</td>
+                    <td>{{ p.diagnostico || '—' }}</td>
+                    <td>{{ p.horasEnObservacion }} h<small *ngIf="p.medico">{{ p.medico }}</small></td>
+                    <td><span class="estado" [attr.data-color]="colorEstado(p.estado)">{{ etiquetaEstado(p.estado) }}</span></td>
+                    <td>
+                      <ion-button size="small" fill="outline" (click)="verDetalle(p)" [attr.aria-label]="'Ver seguimiento de ' + p.nombre">
+                        <ion-icon name="chevron-forward-outline" slot="start" aria-hidden="true"></ion-icon>Ver seguimiento
+                      </ion-button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #sinPacientes>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay pacientes que coincidan con la búsqueda.' : 'Sin pacientes en observación.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="vista === 'detalle' && seleccionado as p">
+      <section class="panel panel-detalle" aria-labelledby="paciente-observacion">
+        <header class="panel-cabecera">
+          <div class="identidad">
+            <ion-icon [name]="iconoEstado(p.estado)" [color]="colorEstado(p.estado)" class="icono-estado" aria-hidden="true"></ion-icon>
+            <div><h2 id="paciente-observacion">{{ p.nombre }}</h2><p>Cama {{ p.cama }} · {{ p.diagnostico }}</p></div>
+          </div>
+          <ion-button size="small" fill="outline" (click)="volver()">
+            <ion-icon name="arrow-back-outline" slot="start" aria-hidden="true"></ion-icon>Volver al listado
+          </ion-button>
+        </header>
+        <dl class="datos">
+          <div><dt>Estado</dt><dd><span class="estado" [attr.data-color]="colorEstado(p.estado)">{{ etiquetaEstado(p.estado) }}</span></dd></div>
+          <div><dt>Estancia</dt><dd>{{ p.horasEnObservacion }} h</dd></div>
+          <div><dt>Médico</dt><dd>{{ p.medico || '—' }}</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel panel-detalle" aria-labelledby="actualizar-estado">
+        <header class="panel-cabecera"><h2 id="actualizar-estado">Actualizar estado</h2></header>
+        <div class="campos">
+          <ion-textarea class="campo-ancho" label="Nota de evolución" labelPlacement="stacked"
+                        [(ngModel)]="notaEstado" rows="2" autoGrow></ion-textarea>
+        </div>
+        <footer class="acciones-formulario botones-estado">
+          <ion-button *ngFor="let e of estados" size="small" [color]="colorEstado(e)"
+                      [fill]="p.estado === e ? 'solid' : 'outline'" (click)="cambiarEstado(e)">
+            Registrar como {{ etiquetaEstado(e) | lowercase }}
+          </ion-button>
+        </footer>
+      </section>
+
+      <section class="panel" aria-labelledby="historial-observacion">
+        <header class="panel-cabecera"><h2 id="historial-observacion">Historial de evolución</h2></header>
+        <p class="aviso" *ngIf="!p.historial.length">Sin registros de evolución.</p>
+        <ol class="historial" *ngIf="p.historial.length">
+          <li *ngFor="let ev of p.historial">
+            <div class="identidad">
+              <strong><ng-container *ngIf="ev.estadoAnterior">{{ etiquetaEstado(ev.estadoAnterior) }} → </ng-container>{{ etiquetaEstado(ev.estadoNuevo) }}</strong>
+              <time>{{ ev.fecha | date:'dd/MM/yyyy HH:mm' }}</time>
+            </div>
+            <p *ngIf="ev.nota">{{ ev.nota }}</p>
+          </li>
+        </ol>
+        <footer class="acciones-formulario">
+          <ion-button (click)="abrirAlta()">
+            <ion-icon name="exit-outline" slot="start" aria-hidden="true"></ion-icon>Dar de alta
+          </ion-button>
+        </footer>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="vista === 'alta' && seleccionado as p">
+      <section class="panel panel-detalle" aria-labelledby="alta-observacion">
+        <header class="panel-cabecera">
+          <div><h2 id="alta-observacion">Alta de Observación</h2><p>{{ p.nombre }} · Cama {{ p.cama }}</p></div>
+          <ion-button size="small" fill="outline" (click)="volverAlDetalle()">
+            <ion-icon name="arrow-back-outline" slot="start" aria-hidden="true"></ion-icon>Volver al seguimiento
+          </ion-button>
+        </header>
+        <p class="aviso">Confirma el alta de Observación si el paciente no requiere traslado a Internación.</p>
+        <footer class="acciones-formulario">
+          <ion-button color="success" (click)="darDeAltaSinInternacion()">
+            <ion-icon name="checkmark-circle-outline" slot="start" aria-hidden="true"></ion-icon>Confirmar alta sin internación
+          </ion-button>
+        </footer>
+      </section>
+      <section class="panel" aria-labelledby="transferir-internacion">
+        <header class="panel-cabecera"><h2 id="transferir-internacion">Transferir a Internación</h2></header>
+        <div class="selector-camas">
+          <app-cama-selector [camas]="camasDisponibles" (seleccionada)="internar($event)"></app-cama-selector>
+        </div>
+      </section>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

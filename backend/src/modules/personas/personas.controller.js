@@ -2,8 +2,8 @@ const asyncHandler = require('../../middleware/async-handler');
 const service = require('./personas.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const { q, rol, estadoIdentidad, conObservaciones, page, limit } = req.query;
-  res.json({ data: await service.listar({ q, rol, estadoIdentidad, conObservaciones, page, limit }) });
+  const { q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit } = req.query;
+  res.json({ data: await service.listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit }) });
 });
 
 const obtener = asyncHandler(async (req, res) => {

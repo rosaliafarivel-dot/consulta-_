@@ -1,22 +1,37 @@
 const prisma = require('../../config/prisma-client');
 
-async function listarModulos({ rolId } = {}) {
-  const where = rolId
-    ? { activo: true, moduloRoles: { some: { rolId: Number(rolId) } } }
-    : { activo: true };
-
+async function listarModulos({ rolId, usuarioId } = {}) {
   const modulos = await prisma.modulo.findMany({
-    where,
+    where: { activo: true },
     orderBy: { orden: 'asc' },
     include: { moduloRoles: true },
   });
 
-  return modulos.map(mapModulo);
+  // Sin rolId se usa desde la matriz administrativa y se conserva el catálogo completo.
+  if (rolId === undefined || rolId === null || rolId === '') return modulos.map(mapModulo);
+  const excepciones = usuarioId
+    ? await prisma.usuarioModulo.findMany({ where: { usuarioId: Number(usuarioId) }, select: { moduloId: true, permitido: true } })
+    : [];
+  const porModulo = new Map(excepciones.map((e) => [e.moduloId, e.permitido]));
+  return modulos
+    .filter((m) => {
+      const permisoRol = m.moduloRoles.some((r) => r.rolId === Number(rolId));
+      const permisoPersonal = porModulo.get(m.id);
+      return permisoPersonal === undefined ? permisoRol : permisoPersonal;
+    })
+    .map(mapModulo);
 }
 
-async function listarMenusDeModulo(moduloId) {
+/**
+ * Opciones de menú de un módulo que puede ver `rolId`. Una opción sin filas en
+ * `menu_rol` la ven todos los roles con acceso al módulo; con filas, sólo esos
+ * roles. Sin `rolId` sólo se devuelven las opciones sin restricción.
+ */
+async function listarMenusDeModulo(moduloId, rolId) {
+  const visiblePara = [{ roles: { none: {} } }];
+  if (rolId !== undefined && rolId !== null) visiblePara.push({ roles: { some: { rolId: Number(rolId) } } });
   const menus = await prisma.itemMenu.findMany({
-    where: { moduloId: Number(moduloId), activo: true },
+    where: { moduloId: Number(moduloId), activo: true, OR: visiblePara },
     orderBy: { orden: 'asc' },
   });
   return menus.map(mapMenu);

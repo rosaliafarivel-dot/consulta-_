@@ -1,0 +1,99 @@
+<ion-content>
+  <app-page-scaffold titulo="Dietas clínicas" subtitulo="Consulta las dietas y restricciones de los pacientes internados.">
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <ng-container *ngIf="!cargando && !editando">
+      <section class="panel controles" aria-label="Filtros">
+        <ion-searchbar aria-label="Buscar por paciente, cama, dieta o restricción" placeholder="Buscar por paciente, cama, dieta o restricción" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+      </section>
+
+      <section class="panel" aria-labelledby="listado-internacion">
+        <ng-container *ngIf="dietas | filtrarInternacion:filtro:['nombre', 'cama', 'dieta', 'restricciones'] as filas">
+          <header class="panel-cabecera">
+            <h2 id="listado-internacion">Dietas asignadas</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ dietas.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else vacio">
+            <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="listado-internacion">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Cama</th>
+                    <th scope="col">Dieta</th>
+                    <th scope="col">Restricciones</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let d of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <tr>
+                      <th scope="row"><strong>{{ d.nombre }}</strong></th>
+                      <td class="fecha">{{ d.cama || '—' }}</td>
+                      <td>{{ d.dieta || '—' }}</td>
+                      <td><span *ngIf="d.restricciones; else sinRestricciones" class="restriccion">
+                          <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>{{ d.restricciones }}
+                        </span><ng-template #sinRestricciones>—</ng-template></td>
+                      <td><div class="acciones">
+                          <ion-button size="small" fill="outline" (click)="editar(d)" [attr.aria-label]="'Editar dieta de ' + d.nombre">
+                            <ion-icon name="create-outline" slot="start" aria-hidden="true"></ion-icon>Editar
+                          </ion-button>
+                          <ion-button size="small" fill="outline" (click)="alternarHistorial(d.id)" [attr.aria-expanded]="historialAbiertoId === d.id" [attr.aria-label]="'Historial de dieta de ' + d.nombre">
+                            <ion-icon name="time-outline" slot="start" aria-hidden="true"></ion-icon>Historial
+                          </ion-button>
+                      </div></td>
+                    </tr>
+                    <tr class="fila-detalle" *ngIf="historialAbiertoId === d.id">
+                      <td colspan="5"><section class="detalle">
+                          <h3>Historial de dieta · {{ d.nombre }}</h3>
+                          <p class="aviso" *ngIf="!d.historial.length">Sin cambios registrados.</p>
+                          <ol class="historial">
+                            <li *ngFor="let h of historialInvertido(d.historial)">
+                              <strong>{{ h.fecha }} {{ h.hora }} · {{ h.usuario }}</strong>
+                              <p>{{ h.detalle }}</p>
+                            </li>
+                          </ol>
+                      </section></td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #vacio>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin dietas asignadas.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <!-- EDICIÓN INLINE -->
+    <section *ngIf="editando" class="panel">
+      <header class="panel-cabecera">
+        <div><h2>Editar dieta</h2><p>{{ editando.nombre }} · Cama {{ editando.cama }}</p></div>
+        <ion-button fill="outline" size="small" (click)="cancelarEdicion()">Cancelar</ion-button>
+      </header>
+      <ion-list lines="none" class="campos">
+        <ion-item>
+          <ion-label position="stacked">Tipo de Dieta</ion-label>
+          <ion-select [(ngModel)]="editando.dieta" interface="action-sheet">
+            <ion-select-option *ngFor="let t of tiposDieta" [value]="t">{{ t }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Restricciones / Observaciones</ion-label>
+          <ion-input [(ngModel)]="editando.restricciones" placeholder="Ej: Sin sal, sin lactosa"></ion-input>
+        </ion-item>
+      </ion-list>
+      <footer class="acciones-formulario">
+        <ion-button expand="block" color="success" (click)="guardarEdicion()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar Cambios
+        </ion-button>
+      </footer>
+    </section>
+  </app-page-scaffold>
+</ion-content>

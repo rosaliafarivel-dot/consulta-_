@@ -1,0 +1,122 @@
+<ion-content>
+  <app-page-scaffold titulo="Dashboard de envíos" subtitulo="Seguimiento mensual de los movimientos por departamento y sucursal.">
+    <ion-button acciones fill="outline" [disabled]="exportando || cargando || errorCarga" (click)="exportar()">
+      <ion-icon name="download-outline" slot="start" aria-hidden="true"></ion-icon>
+      {{ exportando ? 'Exportando…' : 'Exportar validados (CSV)' }}
+    </ion-button>
+
+    <section class="panel filtros" aria-labelledby="filtros-envios">
+      <h2 id="filtros-envios">Período y departamento</h2>
+      <div class="campos-filtro">
+        <ion-select [(ngModel)]="mes" (ionChange)="recargar()" interface="popover" label="Mes" labelPlacement="stacked">
+          <ion-select-option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</ion-select-option>
+        </ion-select>
+        <ion-select [(ngModel)]="anio" (ionChange)="recargar()" interface="popover" label="Año" labelPlacement="stacked">
+          <ion-select-option *ngFor="let a of anios" [value]="a">{{ a }}</ion-select-option>
+        </ion-select>
+        <ion-select [(ngModel)]="departamentoId" (ionChange)="recargar()" interface="popover"
+                    label="Departamento" labelPlacement="stacked">
+          <ion-select-option [value]="null">Todos los departamentos</ion-select-option>
+          <ion-select-option *ngFor="let d of departamentos" [value]="d.fdd_id">{{ d.fdd_nombre }}</ion-select-option>
+        </ion-select>
+      </div>
+    </section>
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+    <div class="panel aviso error-carga" *ngIf="errorCarga" role="status">
+      <span>No se pudo cargar el resumen de envíos.</span>
+      <ion-button size="small" fill="outline" (click)="recargar()">Reintentar</ion-button>
+    </div>
+
+    <ng-container *ngIf="!cargando && datos as resumen">
+      <section class="panel" aria-labelledby="estado-periodo">
+        <header class="panel-cabecera">
+          <div>
+            <h2 id="estado-periodo">{{ resumen.mes_nombre }} {{ resumen.anio }}</h2>
+            <p>{{ totalSucursales }} {{ totalSucursales === 1 ? 'sucursal' : 'sucursales' }}</p>
+          </div>
+          <span class="cierre" [class.cerrado]="resumen.ya_paso_el_cierre">
+            {{ resumen.ya_paso_el_cierre ? 'Período cerrado' : 'Período abierto' }}
+          </span>
+        </header>
+        <div class="resumen-envios">
+          <div class="indicadores" role="group" aria-label="Filtrar sucursales por estado">
+            <button *ngFor="let indicador of indicadores" type="button" class="indicador"
+                    [attr.data-estado]="indicador.estado" [attr.aria-pressed]="estadoActivo === indicador.estado"
+                    (click)="cambiarEstado(indicador.estado)">
+              <ion-icon [name]="estados[indicador.estado].icono" aria-hidden="true"></ion-icon>
+              <span><strong>{{ totales[indicador.estado] }}</strong>{{ indicador.etiqueta }}</span>
+            </button>
+          </div>
+          <div class="distribucion" *ngIf="totalSucursales" aria-hidden="true">
+            <ng-container *ngFor="let indicador of indicadores">
+              <span *ngIf="totales[indicador.estado] > 0" [attr.data-estado]="indicador.estado"
+                    [style.flex-grow]="totales[indicador.estado]"></span>
+            </ng-container>
+          </div>
+          <p class="nota">
+            {{ resumen.ya_paso_el_cierre ? 'Los envíos que faltan se clasifican como atrasados.' : 'Los envíos que faltan se clasifican como pendientes hasta el cierre.' }}
+          </p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="resumen-departamentos">
+        <header class="panel-cabecera">
+          <h2 id="resumen-departamentos">Por departamento</h2>
+        </header>
+        <p class="aviso" *ngIf="!resumenDepartamentos.length">Sin departamentos para este filtro.</p>
+        <ng-container *ngIf="resumenDepartamentos.length">
+          <div #tablaDepartamentos class="tabla-scroll" role="region" tabindex="0" aria-labelledby="resumen-departamentos">
+            <table>
+              <thead>
+                <tr><th scope="col">Departamento</th><th scope="col" class="num">Enviadas</th><th scope="col" class="num">Pendientes</th><th scope="col" class="num">Atrasadas</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let d of resumenDepartamentos | slice:(paginaDepartamentos - 1) * porPagina:paginaDepartamentos * porPagina">
+                  <th scope="row">{{ d.fdd_nombre }}</th>
+                  <td class="num">{{ d.enviado }}</td><td class="num">{{ d.pendiente }}</td><td class="num">{{ d.atrasado }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <app-paginador *ngIf="resumenDepartamentos.length > porPagina" [total]="resumenDepartamentos.length"
+                         [pagina]="paginaDepartamentos" [porPagina]="porPagina"
+                         (paginaCambio)="paginaDepartamentos = $event; tablaDepartamentos.scrollTop = 0"></app-paginador>
+        </ng-container>
+      </section>
+
+      <section class="panel" aria-labelledby="detalle-sucursales">
+        <header class="panel-cabecera">
+          <h2 id="detalle-sucursales">Por sucursal</h2>
+          <span class="contador" role="status">{{ sucursalesFiltradas.length }} de {{ resumen.sucursales.length }}</span>
+        </header>
+        <div class="filtro-sucursal" *ngIf="resumen.sucursales.length">
+          <ion-searchbar placeholder="Buscar sucursal o departamento" aria-label="Buscar sucursal o departamento"
+                         [value]="filtroSucursal" (ionInput)="buscarSucursal($event.detail.value ?? '')"></ion-searchbar>
+          <ion-button *ngIf="estadoActivo as estado" size="small" fill="outline" (click)="cambiarEstado(estado)">
+            <ion-icon name="close-outline" slot="end" aria-hidden="true"></ion-icon>{{ estados[estado].texto }}
+          </ion-button>
+        </div>
+        <p class="aviso" *ngIf="!sucursalesFiltradas.length" role="status">
+          {{ resumen.sucursales.length ? 'No hay sucursales que coincidan con los filtros.' : 'Sin sucursales activas para este período y departamento.' }}
+        </p>
+        <ng-container *ngIf="sucursalesFiltradas.length">
+          <div #tablaSucursales class="tabla-scroll" role="region" tabindex="0" aria-labelledby="detalle-sucursales">
+            <table>
+              <thead><tr><th scope="col">Sucursal</th><th scope="col">Departamento</th><th scope="col">Estado</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let s of sucursalesFiltradas | slice:(paginaSucursales - 1) * porPagina:paginaSucursales * porPagina">
+                  <th scope="row">{{ s.fds_nombre }}</th><td>{{ s.fdd_nombre || '—' }}</td>
+                  <td><app-status-chip [tono]="estados[s.estado].tono" [texto]="estados[s.estado].texto" [icono]="estados[s.estado].icono"></app-status-chip></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <app-paginador *ngIf="sucursalesFiltradas.length > porPagina" [total]="sucursalesFiltradas.length"
+                         [pagina]="paginaSucursales" [porPagina]="porPagina"
+                         (paginaCambio)="paginaSucursales = $event; tablaSucursales.scrollTop = 0"></app-paginador>
+        </ng-container>
+      </section>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

@@ -11,19 +11,32 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
+    "db:restaurar": "node scripts/restaurar-base-local.cjs",
+    "db:exportar": "node scripts/exportar-base-local.cjs",
+    "demo:migrar-csc": "node scripts/migrar-empresas-csc-integranet.js && node scripts/configurar-afiliacion-demo-2026.js",
     "seed": "node seed/seed.js",
-    "seed:qa": "node scripts/preparar-empresa-qa.cjs",
-    "seed:demo": "node scripts/preparar-demo-empresas.cjs",
-    "demo:exportar": "node scripts/exportar-demo-compartida.cjs",
-    "demo:restaurar": "node scripts/restaurar-demo-compartida.cjs",
-    "start:demo": "node scripts/iniciar-demo-compartida.cjs",
+    "seed:ejemplo": "node seed/datos-ejemplo.js",
+    "seed:personal-demo": "node seed/datos-demo-rrhh.js",
+    "rrhh:empleados:importar": "node scripts/importar-empleados-mysql.js",
+    "rrhh:importar-sql": "node scripts/importar-modulo-personal-sql.js",
+    "rrhh:menu": "node scripts/sincronizar-menu-rrhh.js",
+    "seed:menu-consulta-almacenes": "node seed/seed-consulta-almacenes-menu.js",
+    "seed:menus-nuevas-funciones": "node seed/seed-consulta-almacenes-menu.js",
+    "seed:enfermeria-demo": "node seed/importar-moscow-demo.js",
+    "seed:almacenes": "node scripts/sembrar-datos-almacenes.js",
     "test": "jest",
-    "test:integration": "node scripts/probar-integracion.cjs"
+    "farmadoc:importar": "node scripts/importar-farmadoc.js",
+    "farmadoc:recordatorio": "node scripts/farmadoc-recordatorio-cierre.js",
+    "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js",
+    "farmacia:fusionar-menu": "node scripts/fusionar-farmacia-farmadoc.js",
+    "enfermeria:almacen-menu": "node scripts/sincronizar-menu-almacen-enfermeria.js",
+    "farmacia:demo": "node seed/datos-prueba-farmacia.js",
+    "incapacidades:seed": "node scripts/sembrar-incapacidades.js",
+    "incapacidades:menu": "node scripts/sincronizar-menu-incapacidades.js"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
     "@prisma/client": "^5.20.0",
-    "@prisma/engines": "5.22.0",
     "bcrypt": "^6.0.0",
     "cheerio": "^1.2.0",
     "cors": "^2.8.5",
@@ -44,11 +57,11 @@
   "devDependencies": {
     "jest": "^29.7.0",
     "nodemon": "^3.1.4",
-    "prisma": "^5.20.0",
+    "prisma": "^5.22.0",
     "supertest": "^7.0.0"
   },
   "overrides": {
-    "qs": "^6.16.1",
+    "qs": "^6.16.0",
     "exceljs": {
       "uuid": "^11.1.1"
     }

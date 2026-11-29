@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx ng *)",
+      "Bash(lsof -i :4211 -sTCP:LISTEN)",
+      "Skill(run)",
+      "Bash(npx --no-install playwright --version)",
+      "Bash(node -e \"require\\('playwright'\\); console.log\\('ok'\\)\")",
+      "Bash(node *)",
+      "Bash(NODE_PATH=/Users/admin/node_modules node *)",
+      "Bash(npx tsc *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:4211/login --max-time 5)",
+      "Bash(curl -s http://localhost:4211/ --max-time 5)",
+      "Bash(adb devices *)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(export JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\")",
+      "Bash(export ANDROID_HOME=\"$HOME/Library/Android/sdk\")",
+      "Bash(npx cap *)",
+      "Bash(./gradlew installDebug)",
+      "Bash(adb shell *)",
+      "Bash(adb uninstall *)"
+    ]
+  }
+}

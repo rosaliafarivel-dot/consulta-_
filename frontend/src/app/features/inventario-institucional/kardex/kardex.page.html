@@ -1,0 +1,39 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Kardex</h1>
+      <p class="page-subtitulo">{{ hayFiltros ? filas.length + ' movimiento(s) (máx. 300)' : 'Últimos 10 movimientos · filtra para ver más' }}</p></div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" size="small" [disabled]="!filas.length" (click)="exportarPdf()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+      <ion-button fill="outline" size="small" [disabled]="!filas.length" (click)="exportarExcel()"><ion-icon name="grid-outline" slot="start"></ion-icon>Excel</ion-button>
+    </div>
+  </div>
+  <div class="barra">
+    <input class="campo buscar" type="search" placeholder="Producto: código, nombre o grupo…" [ngModel]="buscar" (ngModelChange)="alEscribir($event)" aria-label="Buscar producto" />
+    <input class="campo" type="search" placeholder="Proveedor o destino…" [ngModel]="procedencia" (ngModelChange)="alEscribirProcedencia($event)" aria-label="Procedencia o destino" />
+    <select class="campo" [(ngModel)]="almacenId" (change)="filtrar()" aria-label="Almacén"><option value="">Todos los almacenes</option><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option></select>
+    <select class="campo" [(ngModel)]="tipo" (change)="filtrar()" aria-label="Tipo"><option value="">Ingresos y salidas</option><option value="INGRESO">Solo ingresos</option><option value="SALIDA">Solo salidas</option><option value="BAJA">Solo bajas</option><option value="TRANSFERENCIA">Solo transferencias</option><option value="REEMBOLSO">Solo reembolsos</option></select>
+    <label class="etq">Desde<input class="campo corto" type="date" [(ngModel)]="desde" (change)="filtrar()" /></label>
+    <label class="etq">Hasta<input class="campo corto" type="date" [(ngModel)]="hasta" (change)="filtrar()" /></label>
+    <ion-button size="small" fill="clear" *ngIf="hayFiltros" (click)="limpiar()">Limpiar</ion-button>
+  </div>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="!filas.length" icono="swap-vertical-outline" titulo="Sin movimientos"></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length">
+      <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Almacén</th><th>Referencia</th><th>LINAME</th><th>Producto</th><th>Procedencia / destino</th><th>Lote</th><th class="num">Cantidad</th><th class="num">P. unit.</th><th class="num">Total (Bs)</th><th>Registró</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let f of visibles">
+            <td>{{ f.fecha ? (f.fecha | date:'dd/MM/yyyy') : '—' }}</td>
+            <td><app-status-chip [tono]="f.tipo === 'INGRESO' || f.tipo === 'TRANSF_ENT' || f.tipo === 'REEMBOLSO_INGRESO' ? 'success' : f.tipo === 'BAJA' ? 'danger' : 'info'" [texto]="etiquetaTipo(f.tipo)"></app-status-chip></td>
+            <td class="sec">{{ f.almacen }}</td>
+            <td>{{ f.referencia }}<br><span class="sec" *ngIf="f.documento">{{ f.documento }}</span></td>
+            <td>{{ f.codigo }}</td><td>{{ f.producto }}</td><td>{{ f.procedencia || '—' }}</td><td>{{ f.lote }}</td>
+            <td class="num">{{ f.cantidad | number }}</td><td class="num">{{ f.precio_unitario | number:'1.2-4' }}</td><td class="num">{{ f.total | number:'1.2-2' }}</td><td class="sec">{{ f.usuario || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina" (paginaCambio)="pagina = $event"></app-paginador>
+  </div>
+</ion-content>

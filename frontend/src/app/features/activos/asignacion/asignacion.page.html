@@ -1,0 +1,132 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Asignación múltiple</h1>
+      <p class="page-subtitulo">Entregue varios activos a un mismo custodio en un solo paso</p>
+    </div>
+  </div>
+
+  <div class="form-panel" *ngIf="catalogo">
+    <div class="asig">
+      <!-- Columna principal: pasos 1 y 2 -->
+      <div class="asig__pasos">
+        <app-section-card>
+          <div class="paso" [class.paso--listo]="!!custodioElegido">
+            <div class="paso__cabecera">
+              <span class="paso__num"><ion-icon *ngIf="custodioElegido; else n1" name="checkmark-outline"></ion-icon><ng-template #n1>1</ng-template></span>
+              <div><h3>¿A quién se asignan?</h3><p>Elija el custodio que recibirá los activos</p></div>
+            </div>
+            <app-select-buscable [(ngModel)]="custodioId" [opciones]="custodiosOpc" placeholder="Buscar y elegir custodio…"
+              placeholderBusqueda="Escriba nombre, CI, cargo o área…" ariaLabel="Custodio destino"></app-select-buscable>
+            <p class="paso__nota" *ngIf="custodioElegido as c">{{ c.cargo }}<ng-container *ngIf="c.area"> · {{ c.area }}</ng-container></p>
+          </div>
+        </app-section-card>
+
+        <app-section-card>
+          <div class="paso" [class.paso--listo]="seleccionados.size > 0">
+            <div class="paso__cabecera">
+              <span class="paso__num"><ion-icon *ngIf="seleccionados.size; else n2" name="checkmark-outline"></ion-icon><ng-template #n2>2</ng-template></span>
+              <div><h3>¿Qué activos?</h3><p>Busque por código, nombre, serie o custodio actual y marque los que correspondan</p></div>
+            </div>
+
+            <div class="buscar-pildora">
+              <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+              <input type="text" autocomplete="off" [value]="q" placeholder="Código, nombre, serie o custodio actual…" aria-label="Buscar activos"
+                (input)="alEscribir($any($event.target).value)" (keydown.enter)="buscar()" />
+              <ion-spinner *ngIf="buscando" name="dots"></ion-spinner>
+            </div>
+
+            <button type="button" class="atajo" [class.atajo--activo]="soloSinCustodio" (click)="alternarSinCustodio()" [attr.aria-pressed]="soloSinCustodio">
+              <ion-icon name="person-remove-outline"></ion-icon>Solo activos sin custodio
+            </button>
+
+            <div class="seleccionados" *ngIf="lista.length">
+              <span class="seleccionados__titulo">Elegidos ({{ lista.length }})</span>
+              <button type="button" class="ficha" *ngFor="let a of lista" (click)="alternar(a)" [attr.aria-label]="'Quitar ' + a.codigo">
+                {{ a.codigo }}<ion-icon name="close-outline"></ion-icon>
+              </button>
+              <button type="button" class="seleccionados__limpiar" (click)="vaciarSeleccion()">Quitar todos</button>
+            </div>
+
+            <div class="resultados" *ngIf="resultados.length">
+              <div class="resultados__cabecera">
+                <span>{{ resultados.length }} resultado(s)<ng-container *ngIf="totalResultados > resultados.length"> de {{ totalResultados }} — afine la búsqueda</ng-container></span>
+                <ion-button size="small" fill="clear" (click)="seleccionarTodos()">Marcar todos</ion-button>
+              </div>
+              <ul class="resultados__lista">
+                <li *ngFor="let a of resultados" class="fila" [class.fila--marcada]="seleccionados.has(a.id)" (click)="alternar(a)">
+                  <ion-checkbox class="casilla" [checked]="seleccionados.has(a.id)" aria-label="Elegir activo"></ion-checkbox>
+                  <div class="fila__datos">
+                    <strong>{{ a.codigo }}</strong><span>{{ a.nombre }}</span>
+                  </div>
+                  <div class="fila__extra">
+                    <span>{{ a.custodio?.nombreCompleto || 'Sin custodio' }}</span>
+                    <small>{{ textoEstado(a.estado) }}</small>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <p class="vacio" *ngIf="!buscando && resultados.length === 0">
+              <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+              {{ yaBusco ? 'Sin resultados para esa búsqueda' : 'Escriba arriba para buscar activos, o use «Solo activos sin custodio»' }}
+            </p>
+          </div>
+        </app-section-card>
+      </div>
+
+      <!-- Columna lateral: paso 3 -->
+      <aside class="asig__resumen">
+        <app-section-card>
+          <div class="paso">
+            <div class="paso__cabecera">
+              <span class="paso__num">3</span>
+              <div><h3>Confirmar</h3><p>Revise y asigne</p></div>
+            </div>
+
+            <dl class="resumen">
+              <div><dt>Custodio</dt><dd>{{ custodioElegido?.nombreCompleto || 'Sin elegir' }}</dd></div>
+              <div><dt>Activos</dt><dd>{{ seleccionados.size }}</dd></div>
+            </dl>
+
+            <p class="nota-devolucion" *ngIf="aDevolver > 0">
+              <ion-icon name="return-down-back-outline"></ion-icon>
+              <span><strong>{{ aDevolver }}</strong> de los activos tienen custodio actual: se devolverán primero a
+                <strong>{{ encargado?.nombreCompleto || 'Activos Fijos' }}</strong> (Activos Fijos) y de ahí pasarán al nuevo custodio.
+                Las actas de devolución y de asignación salen al confirmar.</span>
+            </p>
+
+            <p class="rotulo">Tipo de asignación</p>
+            <ion-segment [(ngModel)]="tipo" class="segmento">
+              <ion-segment-button *ngFor="let t of catalogo.tiposAsignacion" [value]="t"><ion-label>{{ textoEstado(t) }}</ion-label></ion-segment-button>
+            </ion-segment>
+
+            <ion-item>
+              <ion-label position="stacked">Observaciones (opcional)</ion-label>
+              <ion-textarea [(ngModel)]="observaciones" rows="2"></ion-textarea>
+            </ion-item>
+
+            <ion-button expand="block" [disabled]="guardando || seleccionados.size === 0 || !custodioId" (click)="confirmar()">
+              <ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>
+              Asignar {{ seleccionados.size || '' }} activo{{ seleccionados.size === 1 ? '' : 's' }}
+            </ion-button>
+            <p class="paso__nota" *ngIf="!custodioId || !seleccionados.size">
+              Falta: <ng-container *ngIf="!custodioId">elegir custodio</ng-container><ng-container *ngIf="!custodioId && !seleccionados.size"> y </ng-container><ng-container *ngIf="!seleccionados.size">marcar activos</ng-container>
+            </p>
+          </div>
+        </app-section-card>
+
+        <app-section-card *ngIf="resultado" titulo="Resultado">
+          <div class="paso">
+            <p><strong>{{ resultado.asignados }}</strong> activo(s) asignados<ng-container *ngIf="resultado.devoluciones.length">; {{ resultado.devoluciones.length }} pasaron antes por Activos Fijos (devolución)</ng-container>.</p>
+            <ul class="omitidos" *ngIf="resultado.omitidos.length">
+              <li *ngFor="let o of resultado.omitidos">{{ o.codigo || '#' + o.id }} — no se asignó: {{ o.motivo }}</li>
+            </ul>
+            <ion-button *ngIf="abrirActas" expand="block" fill="outline" (click)="abrirActas()">
+              <ion-icon name="document-text-outline" slot="start"></ion-icon>Abrir actas de nuevo
+            </ion-button>
+          </div>
+        </app-section-card>
+      </aside>
+    </div>
+  </div>
+</ion-content>

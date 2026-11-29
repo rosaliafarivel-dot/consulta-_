@@ -1,0 +1,76 @@
+<div class="dashboard-container">
+  <header class="dashboard-encabezado">
+    <div>
+      <h2>Historia Clínica Electrónica</h2>
+      <p>Su actividad de hoy y los pacientes a los que puede volver a entrar.</p>
+    </div>
+    <ion-button fill="clear" size="small" (click)="cargar()" [disabled]="cargando" aria-label="Actualizar tablero">
+      <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+    </ion-button>
+  </header>
+
+  <ion-spinner *ngIf="cargando && !datos" name="dots"></ion-spinner>
+
+  <div *ngIf="error" class="dashboard-error">
+    <p>{{ error }}</p>
+    <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+  </div>
+
+  <ng-container *ngIf="datos">
+    <section class="metricas" aria-label="Resumen de hoy">
+      <div class="metrica">
+        <span class="metrica-valor">{{ datos.resumen.accesos_activos }}</span>
+        <span class="metrica-etiqueta">Acceso{{ datos.resumen.accesos_activos === 1 ? '' : 's' }} abierto{{ datos.resumen.accesos_activos === 1 ? '' : 's' }} ahora</span>
+      </div>
+      <div class="metrica">
+        <span class="metrica-valor">{{ datos.resumen.pacientes_hoy }}</span>
+        <span class="metrica-etiqueta">Paciente{{ datos.resumen.pacientes_hoy === 1 ? '' : 's' }} hoy</span>
+      </div>
+      <div class="metrica">
+        <span class="metrica-valor">{{ datos.resumen.autorizaciones_hoy }}</span>
+        <span class="metrica-etiqueta">Autorizacion{{ datos.resumen.autorizaciones_hoy === 1 ? '' : 'es' }} hoy</span>
+      </div>
+    </section>
+
+    <section class="accesos-rapidos" aria-label="Accesos rápidos">
+      <ion-button routerLink="/historia-clinica/buscar" expand="block">
+        <ion-icon slot="start" name="search-outline"></ion-icon>
+        Buscar paciente
+      </ion-button>
+      <ion-button routerLink="/historia-clinica/trazabilidad" expand="block" fill="outline">
+        <ion-icon slot="start" name="footsteps-outline"></ion-icon>
+        Trazabilidad
+      </ion-button>
+    </section>
+
+    <section aria-label="Pacientes recientes">
+      <h3 class="dashboard-titulo">Pacientes recientes</h3>
+      <p class="dashboard-vacio" *ngIf="datos.recientes.length === 0">
+        Todavía no abrió ninguna historia. Busque un paciente para empezar.
+      </p>
+      <ion-list *ngIf="datos.recientes.length > 0" lines="full">
+        <ion-item *ngFor="let p of datos.recientes">
+          <ion-label>
+            <h3>{{ p.nombre }}</h3>
+            <p>
+              <ng-container *ngIf="p.documento">CI {{ p.documento }} · </ng-container>
+              <ng-container *ngIf="p.activa">Acceso abierto hasta las {{ p.vigente_hasta | date:'HH:mm' }}</ng-container>
+              <ng-container *ngIf="!p.activa">Última autorización: {{ p.otorgado_en | date:'dd/MM/yyyy HH:mm' }}</ng-container>
+            </p>
+          </ion-label>
+          <ion-button slot="end" size="small" *ngIf="p.activa"
+                      [routerLink]="['/historia-clinica/ver']" [queryParams]="{ id: p.persona_id }">
+            Abrir historia
+          </ion-button>
+          <ion-button slot="end" size="small" fill="outline" *ngIf="!p.activa"
+                      [routerLink]="['/historia-clinica/solicitar-acceso']" [queryParams]="{ id: p.persona_id }">
+            Solicitar autorización
+          </ion-button>
+        </ion-item>
+      </ion-list>
+      <p class="dashboard-nota" *ngIf="datos.recientes.length > 0">
+        Cada autorización permite abrir la historia durante {{ datos.ventana_horas }} horas.
+      </p>
+    </section>
+  </ng-container>
+</div>

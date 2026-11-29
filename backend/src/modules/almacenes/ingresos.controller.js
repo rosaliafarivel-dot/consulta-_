@@ -26,7 +26,7 @@ const actualizarEstado = asyncHandler(async (req, res) => {
   if (!estado) {
     throw new ApiError(400, 'datos_invalidos', 'estado es requerido');
   }
-  const data = await service.actualizarEstado(req.params.id, estado);
+  const data = await service.actualizarEstado(req.params.id, estado, req.usuario?.id);
   res.json({ data });
 });
 

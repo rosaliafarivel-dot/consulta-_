@@ -1,0 +1,10 @@
+@use '../comun';
+
+.nowrap { white-space: nowrap; }
+.enlace { color: var(--ion-color-primary); cursor: pointer; text-decoration: underline; font-weight: 600; }
+.fila-detalle td { background: var(--ion-color-light); padding: 0 14px; }
+.fila-detalle pre {
+  margin: 8px 0; padding: 10px 12px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  font-size: 0.78rem; background: var(--ion-background-color); border-radius: 8px; border: 1px solid var(--ion-color-light-shade);
+}
+.paginacion { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 0 4px; font-size: 0.85rem; color: var(--ion-color-medium); }

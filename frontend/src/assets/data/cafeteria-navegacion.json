@@ -1,0 +1,146 @@
+{
+  "roles": [
+    {
+      "rls_id": 11,
+      "rls_nombre": "Cajero de Cafetería",
+      "rls_codigo": "cajero_cafeteria",
+      "rls_descripcion": "Abre y cierra caja, registra ventas y atiende clientes de la cafetería",
+      "rls_estado": "activo"
+    },
+    {
+      "rls_id": 12,
+      "rls_nombre": "Cocina de Cafetería",
+      "rls_codigo": "cocina_cafeteria",
+      "rls_descripcion": "Prepara los pedidos de la cafetería y controla su inventario",
+      "rls_estado": "activo"
+    }
+  ],
+  "modulo": {
+    "mdl_id": 25,
+    "mdl_nombre": "Cafetería",
+    "mdl_descripcion": "Punto de venta, pedidos de cocina, caja, inventario y promociones de la cafetería",
+    "mdl_icono": "cafe-outline",
+    "mdl_ruta": "/cafeteria",
+    "mdl_orden": 25,
+    "mdl_color": "#6D4C41",
+    "mdl_roles": [
+      1,
+      11,
+      12
+    ],
+    "mdl_grupo": "Administración",
+    "mdl_activo": true
+  },
+  "menus": [
+    {
+      "mns_id": 2501,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Venta",
+      "mns_icono": "cart-outline",
+      "mns_ruta": "/cafeteria/ventas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2502,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Pedidos",
+      "mns_icono": "restaurant-outline",
+      "mns_ruta": "/cafeteria/pedidos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11,
+        12
+      ]
+    },
+    {
+      "mns_id": 2503,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Caja",
+      "mns_icono": "wallet-outline",
+      "mns_ruta": "/cafeteria/caja",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2504,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Catálogo",
+      "mns_icono": "albums-outline",
+      "mns_ruta": "/cafeteria/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2505,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/cafeteria/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        12
+      ]
+    },
+    {
+      "mns_id": 2506,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Clientes",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/cafeteria/clientes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2507,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Promociones",
+      "mns_icono": "pricetag-outline",
+      "mns_ruta": "/cafeteria/promociones",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2508,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Reportes",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/cafeteria/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    }
+  ]
+}

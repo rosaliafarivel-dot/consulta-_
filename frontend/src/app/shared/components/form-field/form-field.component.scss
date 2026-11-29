@@ -1,0 +1,65 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.ff-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ff-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  line-height: var(--lh-tight);
+}
+
+.ff-required {
+  color: var(--status-danger);
+  font-weight: var(--fw-semibold);
+}
+
+.ff-control {
+  display: block;
+  width: 100%;
+}
+
+.ff-indicador-error {
+  color: var(--status-danger, var(--ion-color-danger, #dc2626));
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+:host(.ff-invalido) .ff-control {
+  border-radius: var(--radius-md, 10px);
+  outline: 1px solid var(--status-danger, var(--ion-color-danger, #dc2626));
+  outline-offset: 1px;
+}
+
+.ff-hint {
+  margin: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-tertiary);
+  line-height: var(--lh-tight);
+}
+
+.ff-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--status-danger, var(--ion-color-danger, #dc2626));
+  line-height: var(--lh-tight);
+
+  ion-icon {
+    font-size: var(--fs-body);
+    flex-shrink: 0;
+  }
+}

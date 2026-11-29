@@ -1,0 +1,80 @@
+<ion-content>
+  <app-page-scaffold titulo="Padrón anterior"
+    subtitulo="Consulta las filas rechazadas y corrige los datos en el padrón de origen antes de volver a importar.">
+
+    <dl class="resumen" *ngIf="resumen">
+      <div><dt>Filas leídas</dt><dd>{{ resumen.total }}</dd></div>
+      <div class="resumen-importadas"><dt>Importadas</dt><dd>{{ resumen.importadas }}</dd></div>
+      <div class="resumen-pendientes"><dt>Por corregir</dt><dd>{{ resumen.rechazadas }}</dd></div>
+    </dl>
+    <div class="estado" *ngIf="errorResumen">
+      <span>No se pudo cargar el resumen de importación.</span>
+      <ion-button size="small" fill="outline" (click)="cargarResumen()">Reintentar</ion-button>
+    </div>
+
+    <section class="pendientes" aria-labelledby="titulo-pendientes">
+      <div class="controles">
+        <h2 id="titulo-pendientes">Filas por corregir</h2>
+        <div class="filtros">
+          <ion-searchbar placeholder="Buscar por CI, nombre, matrícula o fila" aria-label="Buscar filas por corregir"
+            [value]="busqueda" [debounce]="300" (ionInput)="buscar($event.detail.value ?? '')"></ion-searchbar>
+          <ion-select aria-label="Motivo del rechazo" interface="popover" [value]="motivo" (ionChange)="filtrar($event.detail.value)">
+            <ion-select-option value="">Todos los motivos</ion-select-option>
+            <ion-select-option *ngFor="let m of resumen?.rechazadasPorMotivo" [value]="m.motivo">
+              {{ etiquetaMotivo(m.motivo) }} ({{ m.cantidad }})
+            </ion-select-option>
+          </ion-select>
+        </div>
+        <p class="ayuda" *ngIf="ayudaMotivo">{{ ayudaMotivo }}</p>
+      </div>
+
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div class="estado" *ngIf="error && !cargando" role="status">
+        <span>No se pudieron cargar las filas por corregir.</span>
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+      </div>
+      <p class="estado" *ngIf="!cargando && !error && !filas.length" role="status">
+        {{ busqueda.trim() || motivo ? 'No hay filas que coincidan con los filtros.' : 'No hay filas por corregir.' }}
+      </p>
+
+      <ng-container *ngIf="!cargando && !error && filas.length">
+        <div class="tabla-desplazamiento" tabindex="0" role="region" aria-label="Filas por corregir del padrón anterior">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Fila</th>
+                <th scope="col">Persona</th>
+                <th scope="col">CI</th>
+                <th scope="col">Nacimiento</th>
+                <th scope="col">Registro anterior</th>
+                <th scope="col">Motivo del rechazo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let f of filas">
+                <th scope="row">{{ f.legadoId }}</th>
+                <td>
+                  <strong>{{ f.apellidos }}<ng-container *ngIf="f.apellidos && f.nombres">, </ng-container>{{ f.nombres }}<ng-container *ngIf="!f.apellidos && !f.nombres">—</ng-container></strong>
+                  <small *ngIf="f.sexo">Sexo {{ f.sexo }}</small>
+                </td>
+                <td>{{ f.cedula || '—' }}</td>
+                <td>{{ f.fechaNacimiento || '—' }}</td>
+                <td>
+                  {{ f.matriculaLegada || '—' }}
+                  <small *ngIf="f.tipoAfiliado || f.estadoLegado">
+                    {{ f.tipoAfiliado }}<ng-container *ngIf="f.tipoAfiliado && f.estadoLegado"> · </ng-container>{{ f.estadoLegado }}
+                  </small>
+                </td>
+                <td>
+                  <span class="motivo">{{ etiquetaMotivo(f.motivo) }}</span>
+                  <small *ngIf="f.detalle">{{ f.detalle }}</small>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <app-paginador [pagina]="pagina" [total]="total" [porPagina]="porPagina" (paginaCambio)="irAPagina($event)"></app-paginador>
+      </ng-container>
+    </section>
+  </app-page-scaffold>
+</ion-content>

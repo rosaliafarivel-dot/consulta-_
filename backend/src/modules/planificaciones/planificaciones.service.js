@@ -4,6 +4,35 @@ const ApiError = require('../../utils/api-error');
 const ESTADOS = ['activo', 'suspendido'];
 const HORA_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+function fechaValida(valor) {
+  const texto = valor instanceof Date ? valor.toISOString().slice(0, 10) : valor;
+  if (typeof texto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    throw new ApiError(400, 'fecha_invalida', 'Indica una fecha válida con formato AAAA-MM-DD');
+  }
+  const fecha = new Date(texto);
+  if (!Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== texto) {
+    throw new ApiError(400, 'fecha_invalida', 'La fecha indicada no existe');
+  }
+  return fecha;
+}
+
+function idValido(valor, campo) {
+  const id = Number(valor);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new ApiError(400, 'datos_invalidos', `Selecciona un ${campo} válido`);
+  }
+  return id;
+}
+
+async function validarAusencia(medicoId, fecha) {
+  const ausencia = await prisma.ausencia.findFirst({
+    where: { medicoId, fechaDesde: { lte: fecha }, fechaHasta: { gte: fecha } },
+  });
+  if (ausencia) {
+    throw new ApiError(409, 'medico_ausente', 'El médico tiene una ausencia registrada en esa fecha. Selecciona otra fecha o médico.');
+  }
+}
+
 function horaAMinutos(hora) {
   const [h, m] = hora.split(':').map(Number);
   return h * 60 + m;
@@ -31,6 +60,7 @@ function turnoDeHora(hora) {
 
 function validarDatos({ fecha, horaInicio, horaFin, duracionCitaMinutos, cuposPresenciales, cuposVirtuales }) {
   if (!fecha) throw new ApiError(400, 'datos_invalidos', 'fecha es requerida');
+  fechaValida(fecha);
   if (!HORA_REGEX.test(horaInicio) || !HORA_REGEX.test(horaFin)) {
     throw new ApiError(400, 'datos_invalidos', 'horaInicio/horaFin deben tener formato HH:mm');
   }
@@ -45,6 +75,9 @@ function validarDatos({ fecha, horaInicio, horaFin, duracionCitaMinutos, cuposPr
   }
   if (cuposPresenciales + cuposVirtuales === 0) {
     throw new ApiError(400, 'sin_cupos', 'Debe haber al menos un cupo presencial o virtual');
+  }
+  if (!generarHoras(horaInicio, horaFin, duracionCitaMinutos).length) {
+    throw new ApiError(400, 'rango_horario_invalido', 'La duración de la cita excede el horario del bloque');
   }
 }
 
@@ -65,11 +98,11 @@ async function validarSolapamiento({ medicoId, consultorioId, fecha, horaInicio,
   const nuevo = { horaInicio, horaFin };
   const conMedico = candidatos.find(c => c.medicoId === medicoId && seSolapan(c, nuevo));
   if (conMedico) {
-    throw new ApiError(409, 'medico_con_solapamiento', 'El médico ya tiene un bloque planificado que se solapa en ese horario');
+    throw new ApiError(409, 'medico_con_solapamiento', `El médico ya tiene el bloque ${conMedico.id} (${conMedico.horaInicio}–${conMedico.horaFin}) en esa fecha. Cambie el horario o revise ese bloque.`);
   }
   const conConsultorio = candidatos.find(c => c.consultorioId === consultorioId && seSolapan(c, nuevo));
   if (conConsultorio) {
-    throw new ApiError(409, 'consultorio_con_solapamiento', 'El consultorio ya está asignado a otro bloque que se solapa en ese horario');
+    throw new ApiError(409, 'consultorio_con_solapamiento', `El consultorio ya está asignado al bloque ${conConsultorio.id} (${conConsultorio.horaInicio}–${conConsultorio.horaFin}) en esa fecha. Seleccione otro consultorio u horario.`);
   }
 }
 
@@ -87,7 +120,11 @@ async function listar({ medicoId, especialidadId, establecimientoId, fecha } = {
 }
 
 async function crear(datos) {
-  const { establecimientoId, especialidadId, consultorioId, medicoId, fecha, horaInicio, horaFin, duracionCitaMinutos, cuposPresenciales, cuposVirtuales } = datos;
+  const establecimientoId = idValido(datos.establecimientoId, 'establecimiento');
+  const especialidadId = idValido(datos.especialidadId, 'especialidad');
+  const consultorioId = idValido(datos.consultorioId, 'consultorio');
+  const medicoId = idValido(datos.medicoId, 'médico');
+  const { fecha, horaInicio, horaFin, duracionCitaMinutos, cuposPresenciales, cuposVirtuales } = datos;
   validarDatos(datos);
 
   const medico = await prisma.medico.findUnique({ where: { id: Number(medicoId) } });
@@ -99,7 +136,8 @@ async function crear(datos) {
   const establecimiento = await prisma.establecimiento.findUnique({ where: { id: Number(establecimientoId) } });
   if (!establecimiento) throw new ApiError(404, 'establecimiento_no_encontrado', 'El establecimiento no existe');
 
-  const fechaDate = new Date(fecha);
+  const fechaDate = fechaValida(fecha);
+  await validarAusencia(medico.id, fechaDate);
   await validarSolapamiento({ medicoId: medico.id, consultorioId: consultorio.id, fecha: fechaDate, horaInicio, horaFin });
 
   const creado = await prisma.planificacionMedica.create({
@@ -128,8 +166,8 @@ async function actualizar(id, datos) {
   const duracionCitaMinutos = datos.duracionCitaMinutos !== undefined ? Number(datos.duracionCitaMinutos) : actual.duracionCitaMinutos;
   const cuposPresenciales = datos.cuposPresenciales !== undefined ? Number(datos.cuposPresenciales) : actual.cuposPresenciales;
   const cuposVirtuales = datos.cuposVirtuales !== undefined ? Number(datos.cuposVirtuales) : actual.cuposVirtuales;
-  const fecha = datos.fecha ? new Date(datos.fecha) : actual.fecha;
-  const consultorioId = datos.consultorioId ? Number(datos.consultorioId) : actual.consultorioId;
+  const fecha = datos.fecha !== undefined ? fechaValida(datos.fecha) : actual.fecha;
+  const consultorioId = datos.consultorioId !== undefined ? idValido(datos.consultorioId, 'consultorio') : actual.consultorioId;
 
   validarDatos({ fecha, horaInicio, horaFin, duracionCitaMinutos, cuposPresenciales, cuposVirtuales });
 
@@ -140,6 +178,7 @@ async function actualizar(id, datos) {
     throw new ApiError(409, 'cupos_por_debajo_de_ocupados', `No se puede bajar cuposVirtuales por debajo de los ya ocupados (${actual.cuposVirtualesOcupados})`);
   }
 
+  if (actual.estado === 'activo') await validarAusencia(actual.medicoId, fecha);
   await validarSolapamiento({ medicoId: actual.medicoId, consultorioId, fecha, horaInicio, horaFin, excluirId: actual.id });
 
   const actualizado = await prisma.planificacionMedica.update({
@@ -155,6 +194,24 @@ async function cambiarEstado(id, estado) {
   }
   const actual = await prisma.planificacionMedica.findUnique({ where: { id: Number(id) } });
   if (!actual) throw new ApiError(404, 'planificacion_no_encontrada', 'La planificación no existe');
+  if (estado === 'activo') {
+    await validarAusencia(actual.medicoId, actual.fecha);
+    await validarSolapamiento({ ...actual, excluirId: actual.id });
+  } else {
+    const resultado = await prisma.planificacionMedica.updateMany({
+      where: {
+        id: actual.id,
+        cuposPresencialesOcupados: 0,
+        cuposVirtualesOcupados: 0,
+        reservas: { none: { estado: { not: 'cancelada' } } },
+      },
+      data: { estado },
+    });
+    if (!resultado.count) {
+      throw new ApiError(409, 'planificacion_con_reservas', 'No se puede suspender una planificación con fichas reservadas');
+    }
+    return mapPlanificacion({ ...actual, estado });
+  }
   const actualizado = await prisma.planificacionMedica.update({ where: { id: actual.id }, data: { estado } });
   return mapPlanificacion(actualizado);
 }
@@ -244,7 +301,7 @@ async function reservarCupo(tx, planificacionId, modalidad) {
   }
 
   const reserva = await tx.planificacionMedica.updateMany({
-    where: { id: planificacionId, [campoOcupado]: { lt: bloque[campoCupo] } },
+    where: { id: planificacionId, estado: 'activo', [campoOcupado]: { lt: bloque[campoCupo] } },
     data: { [campoOcupado]: { increment: 1 } },
   });
   if (reserva.count === 0) {

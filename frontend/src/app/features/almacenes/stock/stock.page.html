@@ -1,0 +1,69 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Stock por lote</h1>
+      <p class="page-subtitulo">{{ filas.length }} lote(s) con existencia</p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="exportarCsv()"><ion-icon name="download-outline" slot="start"></ion-icon>CSV</ion-button>
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="reportePdf()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+      <ion-button fill="outline" [disabled]="filas.length === 0" (click)="etiquetas()"><ion-icon name="qr-code-outline" slot="start"></ion-icon>Etiquetas QR</ion-button>
+    </div>
+  </div>
+
+  <div class="kpi-grid" *ngIf="resumen">
+    <app-stat-card [valor]="resumen.unidades" etiqueta="Unidades en stock" icono="cube-outline" tono="primary"></app-stat-card>
+    <app-stat-card [valor]="(resumen.valor_total | number:'1.2-2') ?? ''" etiqueta="Valor del inventario" icono="cash-outline" tono="neutral"></app-stat-card>
+    <app-stat-card [valor]="resumen.lotes_por_vencer" etiqueta="Lotes por vencer (90 d)" icono="time-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="resumen.lotes_vencidos" etiqueta="Lotes vencidos" icono="alert-circle-outline" tono="danger"></app-stat-card>
+    <app-stat-card [valor]="resumen.bajo_minimo" etiqueta="Bajo el mínimo" icono="trending-down-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="resumen.transferencias_en_transito" etiqueta="Transferencias en tránsito" icono="swap-horizontal-outline" tono="primary"></app-stat-card>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-select [(ngModel)]="filtroAlmacen" (ionChange)="recargar()" interface="popover" placeholder="Todos los almacenes">
+      <ion-select-option value="todos">Todos los almacenes</ion-select-option>
+      <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="filtroEstado" interface="popover" placeholder="Todos los estados">
+      <ion-select-option value="todos">Todos los estados</ion-select-option>
+      <ion-select-option value="vigente">Vigente</ion-select-option>
+      <ion-select-option value="por_vencer">Por vencer</ion-select-option>
+      <ion-select-option value="vencido">Vencido</ion-select-option>
+    </ion-select>
+    <ion-input [(ngModel)]="busqueda" (keyup.enter)="recargar()" (ionBlur)="recargar()" placeholder="Buscar medicamento o código"></ion-input>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="filas.length === 0" icono="cube-outline" titulo="Sin existencias" subtitulo="Confirme un ingreso para que entre stock al almacén."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="filas.length > 0">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Medicamento</th><th>Almacén</th><th>Lote</th><th class="num">Existencia</th>
+            <th class="num">Costo unit.</th><th class="num">Valor</th><th>Vencimiento</th><th>Estado</th><th>Rack</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let l of filas" [class.vencido]="l.estado === 'vencido'" [class.por-vencer]="l.estado === 'por_vencer'">
+            <td>{{ l.medicamento }}<div class="sec">{{ l.medicamento_codigo }}</div></td>
+            <td>{{ l.almacen }}</td>
+            <td>{{ l.lta_lote }}<div class="sec" *ngIf="l.proveedor">{{ l.proveedor }}</div></td>
+            <td class="num">{{ l.lta_existencia }}</td>
+            <td class="num">{{ l.lta_costo_unitario | number:'1.2-2' }}</td>
+            <td class="num">{{ l.valor | number:'1.2-2' }}</td>
+            <td>{{ l.lta_fecha_vencimiento }}</td>
+            <td><app-status-chip [tono]="tonoEstado(l)" [texto]="etiquetaEstado(l)"></app-status-chip></td>
+            <td class="sec">{{ l.lta_ubicacion_rack || '—' }}</td>
+            <td>
+              <ion-button size="small" fill="clear" (click)="ajustar(l)">Ajustar</ion-button>
+              <ion-button size="small" fill="clear" (click)="etiquetaDe(l)" aria-label="Etiqueta QR del lote"><ion-icon name="qr-code-outline" slot="icon-only"></ion-icon></ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>
