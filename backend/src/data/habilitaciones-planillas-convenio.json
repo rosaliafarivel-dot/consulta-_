@@ -1,0 +1,18 @@
+{
+  "9": {
+    "empresaId": 9,
+    "empresaNombre": "BOLIVIAN TRAFFIC SOLUTIONS S.R.L.",
+    "nit": "304996020",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "febrero 2022",
+      "junio 2023",
+      "agosto 2024"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-11-29T03:15:40.268Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": ""
+  }
+}

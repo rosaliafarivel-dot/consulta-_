@@ -94,6 +94,9 @@ export interface MatrizControlAportes {
   periodoMes: number;
   estadoAporte: EstadoAporteMatriz;
   fechaVencimiento: string;
+  fechaVencimientoOriginal?: string | null;
+  ampliacionDiasTotal?: number;
+  fechaExtension?: string | null;
   fechaPago?: string | null;
   planillaSalariosId?: number | null;
   montoAdeudado: number;
@@ -136,17 +139,235 @@ export interface BloqueoMora {
   blm_motivo_levantamiento?: string | null;
 }
 
+export interface MetadataAmortizacionDs25714 {
+  empresaNombre?: string;
+  nit?: string;
+  numeroPatronal?: string;
+  fechaReporte: string;
+  fechaAnteriorReporte?: string;
+  ufvReporte: number;
+  tasaInteresAnual: number;
+  tasaInteresMensual: number;
+  aportesDevengados: number;
+  actualizaciones: number;
+  intereses: number;
+  multas: number;
+  gastosJudiciales: number;
+  subtotalDeuda: number;
+  fechaDepositoInicial: string;
+  porcentajeDepositoInicial?: number;
+  cuotaInicial: number;
+  importeTotalFinanciar: number;
+  cuotaMensualExacta: number;
+  cuotaUfvMensual: number;
+  notaPeriodoDeuda?: string;
+  notaCargoNumero?: string;
+  citeInformeTecnico?: string;
+  hojaRuta?: string;
+  lugarFechaPie?: string;
+}
+
+export interface UfvTablaAmortizacionInfo {
+  fechaReporte: string;
+  fechaAnterior: string;
+  esFinDeSemana: boolean;
+  ufvReporte: number;
+  ufvDiaReporte: number;
+  tasaInteresAnual: number;
+  tasaAmortizacionMensual: number;
+  fuenteUfv?: string;
+  ultimaFechaBcb?: string | null;
+  ufvDisponible?: boolean;
+  mensajeError?: string | null;
+}
+
+export interface NotaAvisoCoactiva {
+  id: number;
+  nav_id: number;
+  empresaId: number;
+  nav_empresa_id: number;
+  liquidacionMoraId?: number | null;
+  numeroNota: string;
+  nav_numero_nota: string;
+  fechaEmision: string;
+  fechaVencimiento: string;
+  fechaVencimientoOriginal?: string | null;
+  ampliacionDiasTotal?: number;
+  fechaExtension?: string | null;
+  montoNotificado: number;
+  nav_monto_notificado: number;
+  estado: string;
+  nav_estado: string;
+  periodosDeudores?: string | null;
+  observaciones?: string | null;
+  tieneArchivoFirmado?: boolean;
+  archivoFirmadoNombre?: string | null;
+  archivoFirmadoFecha?: string | null;
+}
+
+export interface NotaCargoCoactiva {
+  id: number;
+  nca_id: number;
+  empresaId: number;
+  nca_empresa_id: number;
+  liquidacionMoraId?: number | null;
+  notaAvisoId?: number | null;
+  numeroNota: string;
+  nca_numero_nota: string;
+  fechaEmision: string;
+  montoBase: number;
+  nca_monto_base: number;
+  recargo3Pct: number;
+  nca_recargo_3pct: number;
+  totalConRecargo: number;
+  nca_total_con_recargo: number;
+  estado: string;
+  nca_estado: string;
+  observaciones?: string | null;
+  tieneArchivoFirmado?: boolean;
+  archivoFirmadoNombre?: string | null;
+  archivoFirmadoFecha?: string | null;
+}
+
+export interface InformeProcesoCoactivo {
+  id: number;
+  ipc_id: number;
+  empresaId: number;
+  ipc_empresa_id: number;
+  notaCargoId?: number | null;
+  numeroInforme: string;
+  ipc_numero_informe: string;
+  fechaEmision: string;
+  montoCoactivo: number;
+  ipc_monto_coactivo: number;
+  estadoProceso: string;
+  ipc_estado_proceso: string;
+  detallePeriodos?: string | null;
+  observaciones?: string | null;
+  abogadoId?: number | null;
+}
+
+export interface DetallePeriodoDeudaConvenio {
+  periodo: string;
+  fechaVencimiento: string;
+  fechaVencimientoOriginal?: string | null;
+  ampliacionDiasTotal?: number;
+  fechaExtension?: string | null;
+  diasMora: number;
+  aporteDevengado: number;
+  actualizacionUfv: number;
+  interes: number;
+  multa: number;
+  subtotal: number;
+  planillaPresentada?: boolean;
+  planillaId?: number | null;
+  codigoTramite?: string;
+  numeroEmpleados?: number;
+  estadoPlanilla?: string;
+  fechaPresentacion?: string | null;
+}
+
+export interface DesgloseDeudaConvenioEmpresa {
+  empresaId: number;
+  empresaNombre: string;
+  nit: string;
+  numeroPatronal: string;
+  sectorEmpresa?: string;
+  plazoDiasSector?: number;
+  tieneDeudaEnBd: boolean;
+  periodosEnMoraCount: number;
+  periodosEnMoraLista: string[];
+  detallePeriodos?: DetallePeriodoDeudaConvenio[];
+  fechaReporte: string;
+  fechaAnteriorReporte: string;
+  ufvReporte: number;
+  tasaInteresAnual: number;
+  aportesDevengados: number;
+  actualizaciones: number;
+  intereses: number;
+  multas: number;
+  gastosJudiciales: number;
+  subtotalDeuda: number;
+  cuotaInicial30: number;
+  importeTotalFinanciar: number;
+  notaCargoActiva?: NotaCargoCoactiva | null;
+  notaAvisoActiva?: NotaAvisoCoactiva | null;
+  convenioVigenteActivo?: {
+    id: number;
+    numeroConvenio: string;
+    fechaSuscripcion: string;
+    saldoInsoluto: number;
+  } | null;
+  enProcesoJudicial?: boolean;
+  informeCoactivoActivo?: InformeProcesoCoactivo | null;
+  representanteLegal?: string;
+  ultimaPlanillaPresentada?: {
+    id: number;
+    periodoGestion: number;
+    periodoMes: number;
+    periodoTexto: string;
+    fechaPresentacion?: string;
+    estado: string;
+    totalAporte: number;
+  } | null;
+  notaCargoNumero: string;
+  notaPeriodoDeuda: string;
+}
+
+export interface CuotaConvenio {
+  id: number;
+  cuc_id: number;
+  convenioId: number;
+  numeroCuota: number;
+  fechaVencimiento: string;
+  fechaVencimientoOriginal?: string | null;
+  ampliacionDiasTotal?: number;
+  fechaExtension?: string | null;
+  saldoInicialCuota: number;
+  interesCuota: number;
+  capitalCuota: number;
+  totalCuota: number;
+  totalCuotaExacta?: number;
+  cuotaUfv?: number;
+  ufvBase?: number;
+  ufvDiaDeposito?: number | null;
+  cuotaActualizadaBs?: number | null;
+  diferenciaUfvBs?: number | null;
+  estado: 'PENDIENTE' | 'PAGADA' | 'VENCIDA';
+  fechaPago?: string | null;
+  montoPagado?: number | null;
+  observaciones?: string | null;
+}
+
 export interface ConvenioPago {
+  id?: number;
   cvp_id: number;
+  empresaId?: number;
   cvp_empresa_id: number;
+  numeroConvenio?: string;
   cvp_numero_convenio: string;
+  fechaSuscripcion?: string;
   cvp_fecha_suscripcion: string;
+  montoTotal?: number;
   cvp_monto_total: number;
+  cuotaInicial?: number;
   cvp_cuota_inicial: number;
+  saldoInsoluto?: number;
   cvp_saldo_insoluto: number;
+  numeroCuotas?: number;
   cvp_numero_cuotas: number;
+  tasaInteresMensual?: number;
   cvp_tasa_interes_mensual: number;
+  estado?: 'VIGENTE' | 'CUMPLIDO' | 'RESUELTO';
   cvp_estado: 'VIGENTE' | 'CUMPLIDO' | 'RESUELTO';
+  cuotasIncumplidas?: number;
   cvp_cuotas_incumplidas: number;
+  aportesCorreientesAlDia?: boolean;
   cvp_aportes_corrientes_al_dia: boolean;
+  observaciones?: string | null;
+  metadataAmortizacion?: MetadataAmortizacionDs25714;
+  tieneArchivoFirmado?: boolean;
+  archivoFirmadoNombre?: string | null;
+  archivoFirmadoFecha?: string | null;
+  cuotas?: CuotaConvenio[];
 }
