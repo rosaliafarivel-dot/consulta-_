@@ -1,22 +1,24 @@
 <ion-content class="login-content" [fullscreen]="true">
   <main class="login-shell">
-    <p class="deployment-label">
-      <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
-      {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
-    </p>
+    <div class="login-chrome">
+      <p class="deployment-label">
+        <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
+        {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+      </p>
+      <button type="button" class="login-tema" (click)="theme.alternar()"
+        [attr.aria-label]="theme.oscuroActivo() ? 'Activar modo claro' : 'Activar modo oscuro'">
+        <ion-icon [name]="theme.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+      </button>
+    </div>
 
     <section class="login-card" aria-label="Acceso a INTEGRA">
-      <div class="hospital-panel" role="img" aria-label="Personal de salud en un hospital">
-        <img src="assets/login/hospital.jpg" alt="" class="hospital-photo">
-      </div>
-
       <section class="form-panel">
         <header class="brand-header">
-          <img src="assets/login/simbolo-caja.png" alt="Logo de la Caja de Salud de Caminos y R.A." class="brand-logo">
-          <p class="brand-organization">Caja de Salud de Caminos y R.A.</p>
-          <h1 class="brand-title">INTEGRA</h1>
+          <span class="brand-logo integra-brand">
+            <img src="assets/brand/integra-logo.png" alt="INTEGRA — Caja de Salud de Caminos y R.A.">
+          </span>
+          <h1 class="brand-title">Iniciar sesión</h1>
           <p class="brand-subtitle">Sistema Integral de Gestión Asistencial Hospitalaria</p>
-          <p class="brand-country">Seguridad Social de Corto Plazo · Bolivia</p>
         </header>
 
         <form class="login-form" (ngSubmit)="ingresar()" novalidate>
@@ -24,7 +26,7 @@
             <ion-icon name="person-outline" slot="start" aria-hidden="true"></ion-icon>
             <ion-input
               label="Usuario"
-              labelPlacement="floating"
+              labelPlacement="stacked"
               type="text"
               name="usuario"
               [(ngModel)]="usuario"
@@ -37,7 +39,7 @@
             <ion-icon name="lock-closed-outline" slot="start" aria-hidden="true"></ion-icon>
             <ion-input
               label="Contraseña"
-              labelPlacement="floating"
+              labelPlacement="stacked"
               [type]="mostrarContrasena ? 'text' : 'password'"
               name="contrasena"
               [(ngModel)]="contrasena"
@@ -54,9 +56,10 @@
             <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
             <ion-select
               label="Establecimiento de Salud"
-              labelPlacement="floating"
+              labelPlacement="stacked"
               placeholder="Seleccione un establecimiento"
               interface="action-sheet"
+              [interfaceOptions]="{ cssClass: 'login-selector-sede' }"
               name="establecimiento"
               [(ngModel)]="establecimientoSeleccionado"
               required>
@@ -74,7 +77,7 @@
             Vista global de este entorno. Solo administradores · Consulta global y edición por sucursal.
           </p>
 
-          <p class="credentials-hint">Requiere sus credenciales al administrador del sistema</p>
+          <p class="credenciales">Solicita tus credenciales al administrador del sistema.</p>
         </form>
       </section>
     </section>

@@ -1,9 +1,9 @@
-// Paleta del mapa original de Farmadoc (menu.php).
-$terreno: #dbdbdb;
-$activo: #f37e10;   // hover
-$marca: #e73034;    // seleccionado
-$azul: #3a2410;
-$verde: #2f8f5b;
+// Colores del mapa derivados de la semántica compartida.
+$terreno: var(--surface-alt);
+$activo: var(--brand-accent);
+$marca: var(--status-danger);
+$azul: var(--surface-elevated);
+$verde: var(--status-success);
 
 .resumen { color: var(--app-text-2); font-size: var(--fs-body-sm); margin: 0 0 16px; }
 .aviso-error { padding: 12px 14px; border-radius: 10px; background: rgba(var(--ion-color-danger-rgb), .1); color: var(--ion-color-danger); }
@@ -46,7 +46,7 @@ $verde: #2f8f5b;
 .hover-tag {
   position: absolute; top: 0; left: 0;
   display: flex; align-items: center; gap: 6px;
-  background: $azul; color: #fff;
+  background: $azul; color: var(--text-primary);
   padding: 6px 10px 6px 8px; border-radius: 8px;
   font-size: 13px; white-space: nowrap;
   pointer-events: none; opacity: 0;
@@ -79,7 +79,7 @@ $verde: #2f8f5b;
 .depto-bloque {
   animation: desplegar .25s ease-out;
   .eyebrow { font-family: monospace; font-size: 12px; letter-spacing: .08em; color: $verde; margin: 0 0 8px; }
-  h2 { margin: 0 0 12px; font-size: 26px; font-weight: 600; color: var(--app-text-1, $azul); }
+  h2 { margin: 0 0 12px; font-size: 26px; font-weight: 600; color: var(--text-primary); }
   .insignia { display: inline-block; font-family: monospace; font-size: 12px; color: $verde; background: rgba(60, 110, 91, .1); padding: 4px 10px; border-radius: 100px; margin: 0 0 20px; }
   .texto-suave { color: var(--app-text-2); line-height: 1.6; max-width: 38ch; margin: 0; }
 }

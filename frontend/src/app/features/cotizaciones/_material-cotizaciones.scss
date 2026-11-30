@@ -1,3 +1,5 @@
+@use '../../../theme/material-acceso' as acceso;
+
 // Superficies operativas del Portal y Cotizaciones.
 @mixin lienzo($propiedad: --background) {
   #{$propiedad}: var(--surface-canvas);
@@ -9,3 +11,18 @@
   border-color: var(--border-subtle);
   box-shadow: var(--gestion-sombra);
 }
+
+@mixin navegacion {
+  border: 1px solid var(--border-subtle);
+  @include acceso.flotante(var(--radius-md), 93%, 9px);
+
+  > :is(.activa, [aria-current='page'], [aria-pressed='true']) {
+    border-color: var(--gestion-borde-seleccion);
+    color: var(--brand-primary);
+    background: var(--gestion-seleccion);
+    box-shadow: inset 0 -2px var(--brand-primary);
+  }
+}
+
+@mixin indicador { @include acceso.relieve; }
+@mixin dialogo { @include acceso.panel; }

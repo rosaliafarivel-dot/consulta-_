@@ -34,7 +34,7 @@
 .edit-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .edit-heading h2 { margin:0; font-size:19px; }
 .edit-heading p:not(.eyebrow) { margin:4px 0 0; color:var(--ion-color-medium); }
-.close-edit { --background:var(--ion-color-primary); --color:#21170e; --border-radius:12px; font-weight:700; min-height:42px; }
+.close-edit { --background:var(--ion-color-primary); --color:var(--text-on-brand); --border-radius:12px; font-weight:700; min-height:42px; }
 .form-hint { margin:14px 0; padding:12px 14px; border-radius:12px; background:var(--ion-color-step-100); color:var(--ion-color-medium-shade); font-size:14px; line-height:1.5; }
 .edit-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:14px; }
 .padron-field { min-width:0; position:relative; }

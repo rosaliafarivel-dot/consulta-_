@@ -9,26 +9,7 @@
 
 @mixin panel {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--surface-raised);
-  box-shadow: var(--gestion-sombra);
-
-  @supports (backdrop-filter: blur(18px)) {
-    background: linear-gradient(147deg, color-mix(in srgb, var(--surface-raised) 92%, transparent),
-      color-mix(in srgb, var(--surface-raised) 72%, transparent) 60%,
-      color-mix(in srgb, var(--surface-raised) 63%, transparent) 100%);
-    border-color: color-mix(in srgb, var(--text-primary) 12%, var(--surface-raised));
-    backdrop-filter: blur(18px) saturate(130%);
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / 35%),
-      inset -1px -1px 2px rgb(255 255 255 / 14%), var(--gestion-sombra);
-  }
-
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-    background: var(--surface-raised);
-    backdrop-filter: none;
-    border-color: var(--gestion-borde-control);
-    box-shadow: none;
-  }
+  @include flotante(var(--radius-xl), 87%, 18px);
 }
 
 @mixin flotante($radio, $opacidad: 88%, $blur: 12px) {
@@ -37,17 +18,29 @@
   border-radius: $radio;
   box-shadow: var(--gestion-sombra);
 
-  @supports (backdrop-filter: blur(1px)) {
-    background: linear-gradient(145deg, var(--surface-raised),
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--surface-elevated) 96%, transparent),
       color-mix(in srgb, var(--surface-raised) $opacidad, transparent));
-    backdrop-filter: blur($blur) saturate(125%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), var(--gestion-sombra);
+    -webkit-backdrop-filter: blur($blur) saturate(115%);
+    backdrop-filter: blur($blur) saturate(115%);
+    box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--gestion-sombra);
   }
 
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     background: var(--surface-raised);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     border-color: var(--gestion-borde-control);
+    box-shadow: none;
+  }
+}
+
+@mixin relieve {
+  background-image: linear-gradient(150deg, color-mix(in srgb, var(--glass-reflejo) 46%, transparent), transparent 58%);
+  box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--elevation-1);
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    background-image: none;
     box-shadow: none;
   }
 }

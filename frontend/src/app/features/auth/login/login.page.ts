@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { LoadingController, AlertController } from '@ionic/angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { Establecimiento } from '../../../core/models/medico.model';
 import { environment } from '../../../../environments/environment';
 
@@ -13,6 +14,7 @@ import { environment } from '../../../../environments/environment';
   styleUrls: ['./login.page.scss']
 })
 export class LoginPage implements OnInit {
+  readonly theme = inject(ThemeService);
   readonly esProduccion = environment.production;
   usuario = '';
   contrasena = '';

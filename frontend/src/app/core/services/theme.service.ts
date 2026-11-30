@@ -8,10 +8,6 @@ export type Tema = 'claro' | 'oscuro' | 'auto';
 const TEMA_KEY = 'integra_tema';
 const CLASE_OSCURO = 'ion-palette-dark';
 
-// Debe coincidir con --surface-canvas en variables.scss (claro / oscuro).
-const CANVAS_CLARO = '#F4F6FB';
-const CANVAS_OSCURO = '#0E141F';
-
 /**
  * Controla el modo claro/oscuro de forma determinista alternando la clase
  * `.ion-palette-dark` en <html> (que activa tanto los tokens --* oscuros de
@@ -62,12 +58,12 @@ export class ThemeService {
   }
 
   private sincronizarChrome(oscuro: boolean): void {
-    const color = oscuro ? CANVAS_OSCURO : CANVAS_CLARO;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--surface-canvas').trim();
+    if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 
     if (Capacitor.isNativePlatform()) {
       StatusBar.setStyle({ style: oscuro ? Style.Dark : Style.Light }).catch(() => undefined);
-      StatusBar.setBackgroundColor({ color }).catch(() => undefined);
+      if (color) StatusBar.setBackgroundColor({ color }).catch(() => undefined);
     }
   }
 

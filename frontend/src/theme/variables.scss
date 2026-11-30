@@ -7,12 +7,13 @@
 
 // ─── Layer A · Primitives ──────────────────────────────────────────────────
 :root {
+  color-scheme: light;
   // Brand / orange ramp — institutional orange is #ED7900 (600). 700 is the
   // darkest step that still holds 4.5:1 as text on white, so links, icons and
   // filled buttons use 700; 600 is reserved for large fills and accents.
   --ref-orange-900: #7A3300;
   --ref-orange-800: #9C4400;
-  --ref-orange-700: #BC5700;
+  --ref-orange-700: #A84B00;
   --ref-orange-600: #ED7900;
   --ref-orange-400: #FFA14A;
   --ref-orange-200: #FFD2A3;
@@ -34,18 +35,25 @@
   --ref-amber-700: #9A5B00;   --ref-amber-400: #E0A11B;   --ref-amber-050: #FBF1E0;
   --ref-red-700:   #B42318;   --ref-red-400:   #F87166;   --ref-red-050:   #FDEBE9;
 
-  // Neutral ramp — warm stone, so grays sit next to orange instead of fighting it
-  --ref-neutral-950: #231C16;
-  --ref-neutral-800: #352C24;
-  --ref-neutral-700: #463B31;
-  --ref-neutral-600: #5C5047;
-  --ref-neutral-500: #766A5F;
-  --ref-neutral-400: #9A8E82;
-  --ref-neutral-300: #C4BAAF;
-  --ref-neutral-200: #E3DCD3;
-  --ref-neutral-100: #EFEAE3;
-  --ref-neutral-050: #F8F5F1;
+  // Lavanda desaturada y grafito.
+  --ref-neutral-950: #241D30;
+  --ref-neutral-800: #30283C;
+  --ref-neutral-700: #51465F;
+  --ref-neutral-600: #62596F;
+  --ref-neutral-500: #6C6278;
+  --ref-neutral-400: #92859F;
+  --ref-neutral-300: #B6A9C3;
+  --ref-neutral-200: #D8D1E2;
+  --ref-neutral-100: #ECE9F2;
+  --ref-neutral-050: #F5F3F8;
   --ref-white:       #FFFFFF;
+  --ref-blue-900: #17447F;
+  --ref-blue-800: #225CA1;
+  --ref-blue-700: #336BB5;
+  --ref-blue-600: #4281D1;
+  --ref-blue-400: #9BBEFF;
+  --ref-blue-200: #C9DAF5;
+  --ref-blue-050: #EAF1FE;
 
   // ─── Layer A · Type scale (rem so browser zoom works) ────────────────────
   //  -apple-system/BlinkMacSystemFont lead the stack so macOS/iOS render true
@@ -122,16 +130,20 @@
   --status-warning: var(--ref-amber-700);
   --status-cobro:    #B45309; // Naranja usado en los estados de Afiliación.
   --status-danger:  var(--ref-red-700);
-  --status-info:    var(--ref-neutral-600); // neutral stone: info is not a hue, orange stays the brand
+  --status-info:    var(--ref-blue-800);
 
   --status-success-soft: var(--ref-green-050);
   --status-warning-soft: var(--ref-amber-050);
   --status-danger-soft:  var(--ref-red-050);
-  --status-info-soft:    var(--ref-neutral-100);
+  --status-info-soft:    var(--ref-blue-050);
 
   --surface-canvas: var(--ref-neutral-050);
   --surface-raised: var(--ref-white);
   --surface-sunken: var(--ref-neutral-100);
+  --surface-nav: var(--surface-raised);
+  --surface-elevated: var(--ref-white);
+  --surface-alt: #E9E5EF;
+  --border-control: #857593;
 
   --border-subtle: var(--ref-neutral-200);
   --border-strong: var(--ref-neutral-300);
@@ -143,37 +155,37 @@
 
   // Elevation — soft, large-radius, low-opacity ambient shadows (dark-aware
   // overrides below). Liquid Glass favors diffuse depth over hard shadows.
-  --elevation-1: 0 1px 2px rgba(43,28,15,.05),  0 1px 1px rgba(43,28,15,.04);
-  --elevation-2: 0 6px 16px rgba(43,28,15,.08), 0 1px 3px rgba(43,28,15,.05);
-  --elevation-3: 0 14px 34px rgba(43,28,15,.10),0 3px 8px rgba(43,28,15,.05);
-  --elevation-4: 0 24px 56px rgba(43,28,15,.14),0 6px 14px rgba(43,28,15,.06);
+  --elevation-1: 0 1px 3px rgb(36 29 48 / 8%);
+  --elevation-2: 0 6px 16px rgb(36 29 48 / 9%);
+  --elevation-3: 0 14px 34px rgb(36 29 48 / 12%);
+  --elevation-4: 0 24px 56px rgb(36 29 48 / 16%);
 
   // Focus ring
   --focus-ring: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--brand-primary);
 
-  // ═══ Layer B · Liquid Glass materials (iOS26 / macOS26) ═══════════════════
-  //  A "material" = translucency + blur + a hairline specular edge. Apply via
-  //  the .glass utility classes in global.scss, which pair background +
-  //  backdrop-filter + border consistently (see global.scss).
-  --glass-blur:            24px;
-  --glass-blur-strong:     40px;
-  --glass-saturate:        180%;
-  --glass-surface:         rgba(255,255,255,.62); // cards, panels, sheets
-  --glass-surface-strong:  rgba(255,255,255,.78); // nav bars, toolbars, tab bars
-  --glass-surface-subtle:  rgba(255,255,255,.38); // hover/pressed washes
-  --glass-border:      rgba(255,255,255,.55); // top specular hairline
-  --glass-border-soft: rgba(43,28,15,.07);    // outer hairline vs. canvas
-  --glass-specular: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 45%);
-  --glass-shadow:          0 8px 32px rgba(43,28,15,.14), 0 1px 2px rgba(43,28,15,.06);
-  --glass-shadow-floating: 0 16px 40px rgba(43,28,15,.18), 0 2px 10px rgba(43,28,15,.08);
+  // Los consumidores compartidos reciben superficies sólidas por defecto.
+  --glass-filter: none;
+  --glass-filter-strong: none;
+  --glass-blur: 0px;
+  --glass-blur-strong: 0px;
+  --glass-saturate: 100%;
+  --glass-surface: var(--surface-nav);
+  --glass-surface-strong: var(--surface-raised);
+  --glass-surface-subtle: var(--surface-sunken);
+  --glass-border: var(--border-subtle);
+  --glass-border-soft: var(--border-subtle);
+  --glass-reflejo: rgb(255 255 255 / 72%);
+  --glass-specular: linear-gradient(180deg, var(--glass-reflejo), transparent 45%);
+  --glass-shadow: var(--elevation-2);
+  --glass-shadow-floating: var(--elevation-3);
 
   // ═══ Ionic color mappings (derive from semantic) ═════════════════════════
   --ion-color-primary:          var(--brand-primary);
-  --ion-color-primary-rgb:      188, 87, 0;
+  --ion-color-primary-rgb:      168, 75, 0;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade:    #a54d00;
-  --ion-color-primary-tint:     #c9691a;
+  --ion-color-primary-shade:    var(--ref-orange-800);
+  --ion-color-primary-tint:     var(--ref-orange-800);
 
   --ion-color-secondary:          var(--brand-secondary);
   --ion-color-secondary-rgb:      15, 118, 110;
@@ -211,35 +223,33 @@
   --ion-color-danger-tint:     #bc3930;
 
   --ion-color-dark:            var(--ref-neutral-950);
-  --ion-color-dark-rgb:        35, 28, 22;
+  --ion-color-dark-rgb:        36, 29, 48;
   --ion-color-dark-contrast:   #ffffff;
   --ion-color-dark-contrast-rgb: 255, 255, 255;
-  --ion-color-dark-shade:      #1f1812;
-  --ion-color-dark-tint:       #3a312a;
+  --ion-color-dark-shade:      var(--ref-neutral-950);
+  --ion-color-dark-tint:       var(--ref-neutral-800);
 
   --ion-color-medium:          var(--ref-neutral-600);
-  --ion-color-medium-rgb:      92, 80, 71;
+  --ion-color-medium-rgb:      98, 89, 111;
   --ion-color-medium-contrast: #ffffff;
   --ion-color-medium-contrast-rgb: 255, 255, 255;
-  --ion-color-medium-shade:    #514640;
-  --ion-color-medium-tint:     #6c6058;
+  --ion-color-medium-shade:    var(--ref-neutral-700);
+  --ion-color-medium-tint:     var(--ref-neutral-500);
 
   --ion-color-light:           var(--ref-neutral-100);
-  --ion-color-light-rgb:       239, 234, 227;
-  --ion-color-light-contrast:  #231c16;
-  --ion-color-light-contrast-rgb: 35, 28, 22;
-  --ion-color-light-shade:     #d2cdc7;
-  --ion-color-light-tint:      #f1ece6;
+  --ion-color-light-rgb:       236, 233, 242;
+  --ion-color-light-contrast:  var(--text-primary);
+  --ion-color-light-contrast-rgb: 36, 29, 48;
+  --ion-color-light-shade:     var(--border-subtle);
+  --ion-color-light-tint:      var(--surface-canvas);
 
   // ═══ Ionic global overrides ══════════════════════════════════════════════
   --ion-background-color:     var(--surface-canvas);
-  --ion-background-color-rgb: 248, 245, 241;
+  --ion-background-color-rgb: 245, 243, 248;
   --ion-text-color:           var(--text-primary);
-  --ion-text-color-rgb:       35, 28, 22;
+  --ion-text-color-rgb:       36, 29, 48;
   --ion-item-background:      var(--surface-raised);
   --ion-font-family:          var(--font-family-base);
-  // Default toolbar is a glass material, not a solid brand-color bar — pages
-  // that still set color="primary|tertiary|..." explicitly are unaffected.
   --ion-toolbar-color:        var(--text-primary);
   --ion-toolbar-background:   var(--glass-surface-strong);
   --ion-border-color:         var(--border-subtle);
@@ -266,6 +276,7 @@
 //  dark.class.css (imported in global.scss). Toggled via ThemeService.
 // ═══════════════════════════════════════════════════════════════════════════
 .ion-palette-dark {
+  color-scheme: dark;
   --brand-primary:        var(--ref-orange-400);
   --brand-primary-strong: #FFB874;
   --brand-accent:         var(--ref-orange-600);
@@ -277,54 +288,66 @@
   --status-warning: var(--ref-amber-400);
   --status-cobro:    #FF9800; // Naranja usado en los estados de Almacenes.
   --status-danger:  var(--ref-red-400);
-  --status-info:    var(--ref-neutral-300);
+  --status-info:    var(--ref-blue-400);
 
   --status-success-soft: rgba(52,184,146,.16);
   --status-warning-soft: rgba(224,161,27,.16);
   --status-danger-soft:  rgba(248,113,102,.16);
-  --status-info-soft:    rgba(196,186,175,.14);
+  --status-info-soft:    rgb(155 190 255 / 14%);
 
-  --surface-canvas: #17130F;
-  --surface-raised: #221C16;
-  --surface-sunken: #110D0A;
+  --surface-canvas: #16121F;
+  --surface-raised: #30283C;
+  --surface-sunken: #1E1928;
+  --surface-nav: #211B2B;
+  --surface-elevated: #3E354C;
+  --surface-alt: #281F34;
+  --border-subtle: #51465F;
+  --border-strong: #756686;
+  --border-control: #9584A6;
 
-  --border-subtle: #3A322A;
-  --border-strong: #4D4338;
-
-  --text-primary:   #F5EFE8;
-  --text-secondary: #CDC2B6;
-  --text-tertiary:  #9E9183;
-  --text-on-brand:  #17130F;
+  --text-primary:   #F4F1F8;
+  --text-secondary: #B8B0C5;
+  --text-tertiary:  #AA9FB8;
+  --text-on-brand:  #16121F;
 
   --elevation-1: 0 1px 2px rgba(0,0,0,.35), 0 1px 1px rgba(0,0,0,.25);
   --elevation-2: 0 6px 16px rgba(0,0,0,.40),0 1px 3px rgba(0,0,0,.28);
   --elevation-3: 0 14px 34px rgba(0,0,0,.46),0 3px 8px rgba(0,0,0,.30);
   --elevation-4: 0 24px 56px rgba(0,0,0,.55),0 6px 14px rgba(0,0,0,.35);
 
-  // Liquid Glass materials — dark
-  --glass-surface:         rgba(34,28,22,.62);
-  --glass-surface-strong:  rgba(34,28,22,.80);
-  --glass-surface-subtle:  rgba(34,28,22,.42);
-  --glass-border:      rgba(255,255,255,.10);
-  --glass-border-soft: rgba(0,0,0,.35);
-  --glass-specular: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 45%);
-  --glass-shadow:          0 8px 32px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.30);
-  --glass-shadow-floating: 0 16px 40px rgba(0,0,0,.55), 0 2px 10px rgba(0,0,0,.35);
+  --glass-reflejo: rgb(244 241 248 / 13%);
 
   // Ionic mappings that need lightened brand + rgb for rgba() consumers
   --ion-color-primary-rgb: 255, 161, 74;
-  --ion-color-primary-contrast: #231C16;
-  --ion-color-primary-contrast-rgb: 35, 28, 22;
+  --ion-color-primary-contrast: var(--text-on-brand);
+  --ion-color-primary-contrast-rgb: 22, 18, 31;
   --ion-color-primary-shade: #e08e41;
   --ion-color-primary-tint:  #ffab5c;
   --ion-color-success-rgb: 52, 184, 146;
   --ion-color-warning-rgb: 224, 161, 27;
   --ion-color-danger-rgb:  248, 113, 102;
+  --ion-color-secondary-rgb: 45, 212, 191;
+  --ion-color-tertiary-rgb: 167, 139, 250;
+  --ion-color-secondary-contrast: var(--text-on-brand);
+  --ion-color-tertiary-contrast: var(--text-on-brand);
+  --ion-color-success-contrast: var(--text-on-brand);
+  --ion-color-warning-contrast: var(--text-on-brand);
+  --ion-color-danger-contrast: var(--text-on-brand);
+  --ion-color-secondary-contrast-rgb: 22, 18, 31;
+  --ion-color-tertiary-contrast-rgb: 22, 18, 31;
+  --ion-color-success-contrast-rgb: 22, 18, 31;
+  --ion-color-warning-contrast-rgb: 22, 18, 31;
+  --ion-color-danger-contrast-rgb: 22, 18, 31;
+  --ion-color-secondary-shade: color-mix(in srgb, var(--brand-secondary) 87%, var(--surface-canvas));
+  --ion-color-tertiary-shade: color-mix(in srgb, var(--brand-tertiary) 87%, var(--surface-canvas));
+  --ion-color-success-shade: color-mix(in srgb, var(--status-success) 87%, var(--surface-canvas));
+  --ion-color-warning-shade: color-mix(in srgb, var(--status-warning) 87%, var(--surface-canvas));
+  --ion-color-danger-shade: color-mix(in srgb, var(--status-danger) 87%, var(--surface-canvas));
 
   --ion-background-color:     var(--surface-canvas);
-  --ion-background-color-rgb: 23, 19, 15;
+  --ion-background-color-rgb: 22, 18, 31;
   --ion-text-color:           var(--text-primary);
-  --ion-text-color-rgb:       245, 239, 232;
+  --ion-text-color-rgb:       244, 241, 248;
   --ion-item-background:      var(--surface-raised);
   --ion-border-color:         var(--border-subtle);
   --ion-toolbar-background:   var(--glass-surface-strong);
@@ -333,30 +356,30 @@
   //  Sin esto, :root deja light/medium/dark con los valores CLAROS y todo lo
   //  que usa var(--ion-color-light) (cabeceras de tabla, hover, bordes, paneles)
   //  se ve blanco sobre el fondo oscuro.
-  --ion-color-light:              #2C241D;
-  --ion-color-light-rgb:          44, 36, 29;
-  --ion-color-light-contrast:     #F5EFE8;
-  --ion-color-light-contrast-rgb: 245, 239, 232;
-  --ion-color-light-shade:        #3A322A;
-  --ion-color-light-tint:         #352B23;
+  --ion-color-light:              var(--surface-raised);
+  --ion-color-light-rgb:          48, 40, 60;
+  --ion-color-light-contrast:     var(--text-primary);
+  --ion-color-light-contrast-rgb: 244, 241, 248;
+  --ion-color-light-shade:        var(--surface-sunken);
+  --ion-color-light-tint:         var(--surface-elevated);
 
-  --ion-color-medium:             #9E9183;
-  --ion-color-medium-rgb:         158, 145, 131;
-  --ion-color-medium-contrast:    #17130F;
-  --ion-color-medium-contrast-rgb: 23, 19, 15;
-  --ion-color-medium-shade:       #8C7F72;
-  --ion-color-medium-tint:        #4D4338;
+  --ion-color-medium:             var(--text-tertiary);
+  --ion-color-medium-rgb:          170, 159, 184;
+  --ion-color-medium-contrast:     var(--surface-canvas);
+  --ion-color-medium-contrast-rgb: 22, 18, 31;
+  --ion-color-medium-shade:        var(--text-tertiary);
+  --ion-color-medium-tint:         var(--text-secondary);
 
-  --ion-color-dark:               #F5EFE8;
-  --ion-color-dark-rgb:           245, 239, 232;
-  --ion-color-dark-contrast:      #17130F;
-  --ion-color-dark-contrast-rgb:  23, 19, 15;
-  --ion-color-dark-shade:         #D8CCBF;
-  --ion-color-dark-tint:          #FAF5EF;
+  --ion-color-dark:               var(--text-primary);
+  --ion-color-dark-rgb:           244, 241, 248;
+  --ion-color-dark-contrast:      var(--surface-canvas);
+  --ion-color-dark-contrast-rgb:  22, 18, 31;
+  --ion-color-dark-shade:         var(--text-secondary);
+  --ion-color-dark-tint:          var(--text-primary);
 
   // Fondo de fila de tabla / tarjeta clicable bajo el cursor: un poco más
   // claro que la superficie, nunca blanco.
-  --fila-hover:                   #2E261E;
+  --fila-hover: var(--surface-elevated);
 }
 
 // ─── Ionic color helper classes (required for color="..." attribute) ────────

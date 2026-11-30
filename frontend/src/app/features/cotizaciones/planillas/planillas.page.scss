@@ -193,3 +193,19 @@ input[aria-invalid=true] { border-color: var(--ref-red-700); }
 .documento-operacion .documento-nombre { text-transform: none; }
 .documento-operacion .documento-nombre strong { text-transform: capitalize; }
 .documento-operacion :is(button, summary, input, textarea, select) { scroll-margin-block-start: 6rem; }
+
+@media screen {
+  .gestion > .pestanas { @include material.navegacion; }
+  .buscar-codigo {
+    padding: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-raised);
+    @include material.indicador;
+  }
+  .cabecera > button, .buscar-codigo > button:not(:disabled) {
+    background: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: var(--text-on-brand);
+  }
+  .cabecera > button:disabled { background: var(--surface-sunken); color: var(--text-tertiary); }
+}

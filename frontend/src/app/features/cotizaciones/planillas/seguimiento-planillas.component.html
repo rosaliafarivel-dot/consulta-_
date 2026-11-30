@@ -109,8 +109,8 @@
           </label>
         </td><td *ngIf="!historial" class="institucion"><strong>{{ d.datos.razonSocial }}</strong><small>{{ d.datos.codigoPatronal || (d.datos.nit ? 'NIT ' + d.datos.nit : 'ID ' + d.empresaId) }}</small></td>
           <td class="periodo">{{ d.periodo }}</td><td class="codigo"><strong>{{ d.codigo || 'No disponible' }}</strong></td>
-          <td *ngIf="!historial">{{ d.recibidoEn | date:'dd/MM/yyyy':'-0400' }}<small>{{ d.datos.horaRecepcionDisponible ? (d.recibidoEn | date:'HH:mm':'-0400') : 'Hora no registrada' }}</small></td><td>{{ d.datos.dependientes }}</td>
-          <td><strong>{{ bs(d.total) }}</strong><details *ngIf="historial"><summary>Desglose</summary><small>Aporte: {{ bs(d.datos.aporte) }}</small><small>Complementarios: {{ bs(d.datos.complementarios) }}</small><small>Recargos: {{ bs(d.datos.recargos) }}</small></details></td>
+          <td *ngIf="!historial"><span class="fecha-recepcion">{{ d.recibidoEn | date:'dd/MM/yyyy':'-0400' }}</span><small>{{ d.datos.horaRecepcionDisponible ? (d.recibidoEn | date:'HH:mm':'-0400') : 'Hora no registrada' }}</small></td><td>{{ d.datos.dependientes }}</td>
+          <td><strong class="importe">{{ bs(d.total) }}</strong><details *ngIf="historial"><summary>Desglose</summary><small>Aporte: {{ bs(d.datos.aporte) }}</small><small>Complementarios: {{ bs(d.datos.complementarios) }}</small><small>Recargos: {{ bs(d.datos.recargos) }}</small></details></td>
           <td><span class="estado" [class.aprobada]="d.estado === 'APROBADA'" [class.rechazada]="d.estado === 'RECHAZADA'" [class.resuelta]="d.estado === 'BORRADOR'">{{ estado(d) }}</span>
             <small *ngIf="!historial" [id]="seleccionDocumental ? 'disponibilidad-' + d.id : null" [class.mora]="seleccionDocumental ? !!motivoBloqueo(d) && d.estado === 'PENDIENTE' : d.bloqueo">{{ disponibilidad(d) }}</small>
             <small *ngIf="historial || d.situacion.fueraPlazo" [class.mora]="d.situacion.fueraPlazo">{{ d.estado === 'BORRADOR' ? 'No presentada' : d.situacion.fueraPlazo ? 'Fuera del plazo' : 'Dentro del plazo' }}</small><small *ngIf="historial">{{ d.situacion.pago }}</small>

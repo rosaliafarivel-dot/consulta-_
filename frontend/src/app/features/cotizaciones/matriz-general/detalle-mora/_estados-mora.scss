@@ -1,5 +1,6 @@
 @mixin colores {
-  [data-estado-mora='TODAS'], [data-estado-mora='MORA_INICIAL'] { --color-etapa: var(--brand-primary); }
+  [data-estado-mora='TODAS'] { --color-etapa: var(--brand-primary); }
+  [data-estado-mora='MORA_INICIAL'] { --color-etapa: var(--status-info); }
   [data-estado-mora='NOTA_DE_AVISO'] { --color-etapa: var(--ref-amber-400); }
   [data-estado-mora='NOTA_DE_CARGO'] { --color-etapa: var(--status-cobro); }
   [data-estado-mora='PROCESO_COACTIVO'] { --color-etapa: var(--status-danger); }

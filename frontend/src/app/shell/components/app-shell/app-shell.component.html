@@ -1,4 +1,4 @@
-<div class="shell">
+<div class="shell" [class.shell--cotizaciones]="moduloActivo()?.mdl_ruta === '/cotizaciones'">
   <app-app-bar></app-app-bar>
 
   <!-- Teléfono: tabs de módulo con scroll horizontal + tabs de sección, ambos debajo del header. -->

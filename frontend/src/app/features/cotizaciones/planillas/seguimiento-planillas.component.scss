@@ -86,7 +86,8 @@ th, td { padding: 4px 8px; border-bottom: 1px solid var(--ref-neutral-200); text
 td { overflow-wrap: anywhere; }
 tr:hover td { background: var(--gestion-hover); }
 .institucion, .codigo { min-width: 110px; }
-.periodo { min-width: 76px; font-variant-numeric: tabular-nums; }
+.periodo { min-width: 76px; }
+.periodo, .fecha-recepcion, .importe { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .grupo-institucion th { background: var(--ref-neutral-050); color: var(--ref-neutral-800); }
 .grupo-institucion th div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .grupo-institucion th span { font-size: 12px; font-weight: 400; color: var(--ref-neutral-600); }

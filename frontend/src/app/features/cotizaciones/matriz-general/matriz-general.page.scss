@@ -111,6 +111,11 @@ ion-content {
 
 @media screen {
   ion-content { @include material.lienzo(); }
-  .panel, .pestanas { @include material.panel(); }
-  .pestanas a.activa { color: var(--ref-blue-800); background: var(--ref-neutral-050); }
+  .panel { @include material.panel(); }
+  .pestanas { @include material.navegacion; }
+  .pestanas a.activa {
+    color: var(--brand-primary);
+    background: var(--gestion-seleccion);
+    border-color: var(--gestion-borde-seleccion);
+  }
 }

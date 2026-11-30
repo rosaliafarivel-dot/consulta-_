@@ -1,0 +1,116 @@
+@use 'material-acceso' as acceso;
+
+@mixin seleccion {
+  border-color: var(--gestion-borde-seleccion);
+  background: var(--gestion-seleccion);
+  color: var(--brand-primary);
+}
+
+@mixin superficies {
+  @media screen {
+    .shell--cotizaciones {
+      --glass-surface: var(--surface-nav);
+      --glass-surface-strong: var(--surface-elevated);
+
+      app-app-bar .bar { @include acceso.flotante(0, 92%, 12px); }
+      app-module-nav:is(.shell__nav-lateral, .shell__nav-tablet, .shell__nav-telefono) {
+        @include acceso.flotante(0, 94%, 8px);
+      }
+      .mnav__item.mnav__item--activo {
+        @include seleccion;
+        box-shadow: inset 3px 0 var(--brand-primary);
+      }
+      .mnav__item { transition: background-color var(--motion-base), color var(--motion-base); }
+    }
+
+    app-cotizaciones {
+      --glass-surface: var(--surface-raised);
+      --glass-surface-strong: var(--surface-elevated);
+
+      :is(app-planillas, app-convenios, app-matriz, app-matriz-general) > ion-content::part(background) {
+        background:
+          radial-gradient(ellipse at 12% 0, color-mix(in srgb, var(--brand-tertiary) 7%, transparent), transparent 62%),
+          var(--surface-canvas);
+      }
+
+      .pestanas {
+        border: 1px solid var(--border-subtle);
+        padding: var(--space-1);
+        @include acceso.flotante(var(--radius-md), 93%, 9px);
+      }
+      .pestanas > :is(a, button) {
+        border-radius: var(--radius-sm);
+        transition: background-color var(--motion-base), color var(--motion-base), border-color var(--motion-base);
+      }
+      .pestanas > :is([aria-current='page'], [aria-pressed='true'], .activa) {
+        @include seleccion;
+        box-shadow: inset 0 -2px var(--brand-primary);
+      }
+
+      :is(.filtros, .filtros-bar, .buscar-codigo, .selector-columnas .opciones-columnas) {
+        border-color: var(--border-subtle);
+        border-radius: var(--radius-md);
+        @include acceso.relieve;
+      }
+
+      :is(.resumen > div, .indicadores > button, .planes-indicadores > button) {
+        @include acceso.relieve;
+        border-radius: var(--radius-md);
+      }
+      :is(.resumen, .indicadores, .planes-indicadores) strong {
+        font-variant-numeric: tabular-nums;
+      }
+      :is(.indicadores, .planes-indicadores) > button[aria-pressed='true'] { @include seleccion; }
+
+      :is(.tabla-scroll, .table-responsive, .tabla-envoltorio) {
+        background: var(--surface-raised);
+        scrollbar-color: var(--border-control) var(--surface-sunken);
+      }
+      table { background: var(--surface-raised); }
+      table thead th { background-color: var(--surface-sunken); }
+      table tbody tr:hover > td { background-color: var(--gestion-hover); }
+      table :is(.numero, .importe, .moneda) { font-variant-numeric: tabular-nums; }
+
+      :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+        border-radius: var(--radius-sm);
+        border-color: var(--border-control);
+      }
+      :is(input, select, textarea)[aria-invalid='true'] { border-color: var(--status-danger); }
+      :is(button, a[href], summary, input, textarea, select, [tabindex]):focus-visible {
+        outline: 2px solid var(--brand-primary);
+        outline-offset: 2px;
+      }
+      :is(dialog, .modal-notificacion, .panel-reporte-diario-pdf) { @include acceso.panel; }
+    }
+
+    ion-modal:is(.decision-modal, .visor-modal)::part(content),
+    ion-action-sheet.login-selector-sede .action-sheet-group {
+      color: var(--text-primary);
+      @include acceso.panel;
+    }
+    ion-action-sheet.login-selector-sede {
+      --background: var(--surface-raised);
+      --button-color: var(--text-primary);
+      --button-color-selected: var(--brand-primary);
+      --button-background-selected: var(--brand-primary-soft);
+    }
+    // ion-input proyecta su control nativo dentro del DOM del componente.
+    app-login .login-form ion-input :is(.native-input, .label-text) {
+      color: var(--text-primary);
+      -webkit-text-fill-color: var(--text-primary);
+    }
+    app-login .login-form ion-input .label-text {
+      color: var(--text-secondary);
+      -webkit-text-fill-color: currentColor;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shell--cotizaciones .mnav__item, app-cotizaciones .pestanas > :is(a, button) { transition: none; }
+    }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+      app-cotizaciones :is(app-planillas, app-convenios, app-matriz, app-matriz-general) > ion-content::part(background) {
+        background: var(--surface-canvas);
+      }
+    }
+  }
+}

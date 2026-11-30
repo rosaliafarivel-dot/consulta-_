@@ -68,12 +68,12 @@ describe('LoginPage — pruebas de autenticación', () => {
 
   beforeEach(async () => {
     authServiceSpy = jasmine.createSpyObj('AuthService', ['iniciarSesion']);
-    establecimientoServiceSpy = jasmine.createSpyObj('EstablecimientoService', ['listarEstablecimientos']);
+    establecimientoServiceSpy = jasmine.createSpyObj('EstablecimientoService', ['listarEstablecimientosParaLogin']);
     routerSpy = jasmine.createSpyObj('Router', ['navigateByUrl']);
     loadingCtrlSpy = jasmine.createSpyObj('LoadingController', ['create']);
     alertCtrlSpy = jasmine.createSpyObj('AlertController', ['create']);
 
-    establecimientoServiceSpy.listarEstablecimientos.and.returnValue(of([mockEstablecimiento]));
+    establecimientoServiceSpy.listarEstablecimientosParaLogin.and.returnValue(of([mockEstablecimiento]));
     loadingCtrlSpy.create.and.resolveTo(mockLoading as any);
     alertCtrlSpy.create.and.resolveTo(mockAlert as any);
     routerSpy.navigateByUrl.and.resolveTo(true);
@@ -100,7 +100,7 @@ describe('LoginPage — pruebas de autenticación', () => {
   });
 
   it('debe cargar los establecimientos activos al iniciar', () => {
-    expect(establecimientoServiceSpy.listarEstablecimientos).toHaveBeenCalled();
+    expect(establecimientoServiceSpy.listarEstablecimientosParaLogin).toHaveBeenCalled();
     expect(component.establecimientos).toEqual([mockEstablecimiento]);
   });
 

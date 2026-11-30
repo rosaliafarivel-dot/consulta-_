@@ -1,6 +1,7 @@
 @use './theme/seleccion';
 @use './theme/gestion';
 @use './theme/material-acceso' as acceso;
+@use './theme/liquid-glass';
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -15,6 +16,28 @@
 @import "@ionic/angular/css/palettes/dark.class.css";
 
 @include seleccion.controles();
+
+.integra-brand {
+  position: relative;
+  display: block;
+}
+
+.integra-brand img { display: block; inline-size: 100%; block-size: auto; }
+
+@supports (mask-image: url('./assets/brand/integra-logo.png')) {
+  .ion-palette-dark .integra-brand::after {
+    // La máscara conserva el alfa original. El recorte solo abarca el rótulo superior.
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--text-primary);
+    mask: url('./assets/brand/integra-logo.png') center / 100% 100% no-repeat;
+    clip-path: inset(0 19% 22% 0);
+  }
+}
+
+@include liquid-glass.superficies();
 
 @media screen {
   ion-alert.portal-alerta .alert-wrapper {
@@ -42,10 +65,10 @@
 //  Reusable across shell + shared components + feature pages. Pair a
 //  translucent surface with blur + saturate and a hairline specular edge —
 //  never blur alone, or it just reads as "blurry", not "glass".
-@mixin glass($surface: var(--glass-surface), $blur: var(--glass-blur)) {
+@mixin glass($surface: var(--glass-surface), $filter: var(--glass-filter)) {
   background: $surface;
-  -webkit-backdrop-filter: blur($blur) saturate(var(--glass-saturate));
-  backdrop-filter: blur($blur) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: $filter;
+  backdrop-filter: $filter;
 }
 
 .glass {
@@ -53,8 +76,8 @@
   border: 1px solid var(--glass-border-soft);
   box-shadow: var(--glass-shadow);
 }
-.glass-strong { @include glass(var(--glass-surface-strong), var(--glass-blur-strong)); }
-.glass-subtle { @include glass(var(--glass-surface-subtle), var(--glass-blur)); }
+.glass-strong { @include glass(var(--glass-surface-strong), var(--glass-filter-strong)); }
+.glass-subtle { @include glass(var(--glass-surface-subtle)); }
 
 // ─── Dictado por voz ────────────────────────────────────────────────────────
 //  Compartido por las páginas con dictado (Consulta, Signos Vitales,
