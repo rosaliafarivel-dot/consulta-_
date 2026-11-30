@@ -115,6 +115,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private clavePresentacion = '';
   errorDeclaraciones = '';
   private consultaHistorial?: Subscription;
+  habilitacionConvenio: {
+    habilitado: boolean;
+    avisoAfiliacionesConfirmado: boolean;
+    mesesHabilitados: string[];
+    cotBloqueado: boolean;
+    todasCuotasPagadas: boolean;
+  } | null = null;
+  private avisoHabilitacionMostradoParaEmpresaId: number | null = null;
+
+  get cotBloqueadoPorConvenio(): boolean {
+    return Boolean(this.habilitacionConvenio?.habilitado && this.habilitacionConvenio?.cotBloqueado);
+  }
   iniciarTiempoReal(): void {
     this.canalPortal?.unsubscribe();
     this.canalPortal = this.tiempoRealPortal.observar(true).subscribe(e => {
@@ -573,6 +585,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.cerrarPrevisualizacionPdf();
     this.consultaDocumentosHistorial?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
+    this.habilitacionConvenio = null;
+    this.avisoHabilitacionMostradoParaEmpresaId = null;
     clearTimeout(this.temporizadorMora);
     this.versionConsulta++;
     this.claveLiquidacion = '';
@@ -1532,7 +1546,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   documentosDelPeriodo(datos: DatosDocumentosPortalPdf): DocumentoPortalPdfItem[] {
     return this.pdfDocumentosService.obtenerDocumentosDisponibles(datos)
-      .filter(doc => !this.liquidacionConjunta || doc.tipo !== 'LIQUIDACION_MORA');
+      .filter(doc => !this.liquidacionConjunta || doc.tipo !== 'LIQUIDACION_MORA')
+      .filter(doc => !this.cotBloqueadoPorConvenio || doc.tipo !== 'COT_01');
   }
 
   get totalRevision(): number {
@@ -1577,10 +1592,19 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   get documentosDescargaHistorial(): DocumentoPortalPdfItem[] {
     if (!this.documentoHistorialSeleccionado) return [];
-    return this.pdfDocumentosService.obtenerDocumentosDisponibles(this.documentoHistorialSeleccionado);
+    return this.pdfDocumentosService
+      .obtenerDocumentosDisponibles(this.documentoHistorialSeleccionado)
+      .filter(doc => !this.cotBloqueadoPorConvenio || doc.tipo !== 'COT_01');
   }
 
   async descargarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
+    if (this.cotBloqueadoPorConvenio && tipo === 'COT_01') {
+      this.mostrarAlerta(
+        'FORM-COT-01 Bloqueado',
+        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
+      );
+      return;
+    }
     const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
@@ -1595,6 +1619,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   async previsualizarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
+    if (this.cotBloqueadoPorConvenio && tipo === 'COT_01') {
+      this.mostrarAlerta(
+        'FORM-COT-01 Bloqueado',
+        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
+      );
+      return;
+    }
     const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!datos || this.generandoPdf) return;
     this.generandoPdf = true;
@@ -1741,6 +1772,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   imprimirTodoDesdeHistorial(documento?: DatosDocumentosPortalPdf, desdeHistorial = true): void {
+    if (this.cotBloqueadoPorConvenio) {
+      this.mostrarAlerta(
+        'FORM-COT-01 Bloqueado',
+        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. Descargue o imprima solo su Planilla de Sueldos; el FORM-COT-01 se habilitará cuando pague todas las cuotas de su Tabla de Amortización.'
+      );
+      return;
+    }
     const doc = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!doc || this.imprimiendoHistorial || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     const sesion = this.tokenPortal;
@@ -2183,6 +2221,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   cargarMisDeclaraciones(): void {
     if (!this.empresaActiva) return;
+    this.cargarHabilitacionConvenioPortal();
     this.cargandoDeclaraciones = true; this.errorDeclaraciones = '';
     const empresaConsultada = this.empresaActiva.id;
     this.consultaHistorial?.unsubscribe();
@@ -2197,6 +2236,32 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.cargandoDeclaraciones = false; this.errorDeclaraciones = 'No se pudo actualizar el historial. Se conservan los últimos datos confirmados.';
         }
       });
+  }
+
+  cargarHabilitacionConvenioPortal(): void {
+    if (!this.empresaActiva) return;
+    const empresaId = this.empresaActiva.id;
+    this.cotizacionesService.obtenerHabilitacionConvenioPortal(empresaId).subscribe({
+      next: hab => {
+        if (this.empresaActiva?.id !== empresaId) return;
+        this.habilitacionConvenio = hab;
+        if (hab?.habilitado && hab?.cotBloqueado && this.avisoHabilitacionMostradoParaEmpresaId !== empresaId) {
+          this.avisoHabilitacionMostradoParaEmpresaId = empresaId;
+          const mesesTxt = (hab.mesesHabilitados || []).length > 0
+            ? hab.mesesHabilitados.join(', ')
+            : 'los meses en mora';
+          this.mostrarAlerta(
+            'Planillas de Endeudamiento Habilitadas',
+            `1) Primero debe ir a Afiliaciones y actualizar sus trabajadores/empleadores. ` +
+            `2) Luego suba únicamente las planillas de: ${mesesTxt}. ` +
+            `3) El sistema NO le permitirá generar el FORM-COT-01 hasta que pague el 100% de las cuotas de su Tabla de Amortización.`
+          );
+        }
+      },
+      error: () => {
+        this.habilitacionConvenio = null;
+      }
+    });
   }
 
   // --- Auxiliares UI ---

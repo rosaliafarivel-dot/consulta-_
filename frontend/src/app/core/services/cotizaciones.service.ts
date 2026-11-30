@@ -11,7 +11,12 @@ import {
   LiquidacionMora,
   BloqueoMora,
   ConvenioPago,
-  TipoPlanilla
+  TipoPlanilla,
+  UfvTablaAmortizacionInfo,
+  DesgloseDeudaConvenioEmpresa,
+  NotaAvisoCoactiva,
+  NotaCargoCoactiva,
+  InformeProcesoCoactivo
 } from '../models/cotizaciones.model';
 
 export interface PeriodoSugeridoPortal {
@@ -189,13 +194,46 @@ export class CotizacionesService {
 
   // ─── Convenios y Coactiva ───────────────────────────────────────────
 
+  listarConvenios(filtros?: { empresaId?: number; estado?: string }): Observable<ConvenioPago[]> {
+    const params: Record<string, string> = {};
+    if (filtros?.empresaId) params['empresaId'] = String(filtros.empresaId);
+    if (filtros?.estado) params['estado'] = filtros.estado;
+    return this.http
+      .get<{ data: ConvenioPago[] }>(`${this.base}/cotizaciones/convenios`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  obtenerConvenio(id: number): Observable<ConvenioPago> {
+    return this.http
+      .get<{ data: ConvenioPago }>(`${this.base}/cotizaciones/convenios/${id}`)
+      .pipe(map(res => res.data));
+  }
+
   crearConvenio(datos: {
     empresaId: number;
     numeroConvenio?: string;
+    numeroPatronal?: string;
+    fechaReporte?: string;
+    fechaAnteriorReporte?: string;
+    ufvReporte?: number;
+    tasaInteresAnual?: number;
+    aportesDevengados?: number;
+    actualizaciones?: number;
+    intereses?: number;
+    multas?: number;
+    gastosJudiciales?: number;
     montoTotal: number;
+    fechaDepositoInicial?: string;
+    porcentajeDepositoInicial?: number;
     cuotaInicial: number;
     numeroCuotas: number;
     tasaInteresMensual?: number;
+    fechasPago?: string[];
+    notaPeriodoDeuda?: string;
+    notaCargoNumero?: string;
+    citeInformeTecnico?: string;
+    hojaRuta?: string;
+    lugarFechaPie?: string;
     observaciones?: string;
   }): Observable<ConvenioPago> {
     return this.http
@@ -203,11 +241,265 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
-  pagarCuota(cuotaId: number, montoPagado: number): Observable<unknown> {
+  consultarUfvTablaAmortizacion(fecha: string): Observable<UfvTablaAmortizacionInfo> {
     return this.http
-      .post<{ data: unknown }>(`${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/pagar`, {
-        montoPagado
+      .get<{ data: UfvTablaAmortizacionInfo }>(
+        `${this.base}/cotizaciones/convenios/ufv/${encodeURIComponent(fecha)}`
+      )
+      .pipe(map(res => res.data));
+  }
+
+  sincronizarUfvBcb(): Observable<{ exito: boolean; mensaje: string }> {
+    return this.http.post<{ exito: boolean; mensaje: string }>(`${this.base}/cotizaciones/ufv/sync`, {});
+  }
+
+  exportarExcelTablaAmortizacion(payload: Record<string, any>): Observable<Blob> {
+    return this.http.post(`${this.base}/cotizaciones/convenios/exportar-excel`, payload, {
+      responseType: 'blob'
+    });
+  }
+
+  exportarExcelConvenioPorId(convenioId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/cotizaciones/convenios/${convenioId}/exportar-excel`, {
+      responseType: 'blob'
+    });
+  }
+
+  obtenerDesgloseDeudaConvenioEmpresa(
+    empresaId: number,
+    fechaReporte?: string
+  ): Observable<DesgloseDeudaConvenioEmpresa> {
+    const params: Record<string, string> = {};
+    if (fechaReporte) params['fechaReporte'] = fechaReporte;
+    return this.http
+      .get<{ data: DesgloseDeudaConvenioEmpresa }>(
+        `${this.base}/cotizaciones/convenios/deuda-empresa/${empresaId}`,
+        { params }
+      )
+      .pipe(map(res => res.data));
+  }
+
+  listarResumenMoraEmpresas(): Observable<
+    Array<{
+      empresaId: number;
+      razonSocial: string;
+      nit: string;
+      numeroPatronal: string;
+      estado: string;
+      periodosEnMora: number;
+      montoReferencial: number;
+      tieneMora: boolean;
+    }>
+  > {
+    return this.http
+      .get<{
+        data: Array<{
+          empresaId: number;
+          razonSocial: string;
+          nit: string;
+          numeroPatronal: string;
+          estado: string;
+          periodosEnMora: number;
+          montoReferencial: number;
+          tieneMora: boolean;
+        }>;
+      }>(`${this.base}/cotizaciones/convenios/empresas-resumen-mora`)
+      .pipe(map(res => res.data || []));
+  }
+
+  listarNotasAviso(filtros?: { empresaId?: number; estado?: string }): Observable<NotaAvisoCoactiva[]> {
+    const params: Record<string, string> = {};
+    if (filtros?.empresaId) params['empresaId'] = String(filtros.empresaId);
+    if (filtros?.estado) params['estado'] = filtros.estado;
+    return this.http
+      .get<{ data: NotaAvisoCoactiva[] }>(`${this.base}/cotizaciones/notas-aviso`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  crearNotaAviso(datos: {
+    empresaId: number;
+    montoNotificado: number;
+    fechaEmision?: string;
+    numeroNota?: string;
+    periodosDeudores?: string;
+    observaciones?: string;
+  }): Observable<NotaAvisoCoactiva> {
+    return this.http
+      .post<{ data: NotaAvisoCoactiva }>(`${this.base}/cotizaciones/notas-aviso`, datos)
+      .pipe(map(res => res.data));
+  }
+
+  subirPdfFirmadoNotaAviso(notaAvisoId: number, archivo: File): Observable<NotaAvisoCoactiva> {
+    const formData = new FormData();
+    formData.append('archivo', archivo, archivo.name);
+    return this.http
+      .post<{ data: NotaAvisoCoactiva }>(
+        `${this.base}/cotizaciones/notas-aviso/${notaAvisoId}/archivo-firmado`,
+        formData
+      )
+      .pipe(map(res => res.data));
+  }
+
+  descargarPdfFirmadoNotaAviso(notaAvisoId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/cotizaciones/notas-aviso/${notaAvisoId}/archivo-firmado`, {
+      responseType: 'blob'
+    });
+  }
+
+  listarNotasCargo(filtros?: { empresaId?: number; estado?: string }): Observable<NotaCargoCoactiva[]> {
+    const params: Record<string, string> = {};
+    if (filtros?.empresaId) params['empresaId'] = String(filtros.empresaId);
+    if (filtros?.estado) params['estado'] = filtros.estado;
+    return this.http
+      .get<{ data: NotaCargoCoactiva[] }>(`${this.base}/cotizaciones/notas-cargo`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  crearNotaCargo(datos: {
+    empresaId: number;
+    montoBase: number;
+    notaAvisoId?: number;
+    fechaEmision?: string;
+    numeroNota?: string;
+    observaciones?: string;
+  }): Observable<NotaCargoCoactiva> {
+    return this.http
+      .post<{ data: NotaCargoCoactiva }>(`${this.base}/cotizaciones/notas-cargo`, datos)
+      .pipe(map(res => res.data));
+  }
+
+  subirPdfFirmadoNotaCargo(notaCargoId: number, archivo: File): Observable<NotaCargoCoactiva> {
+    const formData = new FormData();
+    formData.append('archivo', archivo, archivo.name);
+    return this.http
+      .post<{ data: NotaCargoCoactiva }>(
+        `${this.base}/cotizaciones/notas-cargo/${notaCargoId}/archivo-firmado`,
+        formData
+      )
+      .pipe(map(res => res.data));
+  }
+
+  descargarPdfFirmadoNotaCargo(notaCargoId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/cotizaciones/notas-cargo/${notaCargoId}/archivo-firmado`, {
+      responseType: 'blob'
+    });
+  }
+
+  subirPdfFirmadoConvenio(convenioId: number, archivo: File): Observable<ConvenioPago> {
+    const formData = new FormData();
+    formData.append('archivo', archivo, archivo.name);
+    return this.http
+      .post<{ data: ConvenioPago }>(
+        `${this.base}/cotizaciones/convenios/${convenioId}/archivo-firmado`,
+        formData
+      )
+      .pipe(map(res => res.data));
+  }
+
+  descargarPdfFirmadoConvenio(convenioId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/cotizaciones/convenios/${convenioId}/archivo-firmado`, {
+      responseType: 'blob'
+    });
+  }
+
+  listarInformesCoactivos(filtros?: { empresaId?: number; estadoProceso?: string }): Observable<InformeProcesoCoactivo[]> {
+    const params: Record<string, string> = {};
+    if (filtros?.empresaId) params['empresaId'] = String(filtros.empresaId);
+    if (filtros?.estadoProceso) params['estadoProceso'] = filtros.estadoProceso;
+    return this.http
+      .get<{ data: InformeProcesoCoactivo[] }>(`${this.base}/cotizaciones/informes-coactivos`, { params })
+      .pipe(map(res => res.data));
+  }
+
+  crearInformeCoactivo(datos: {
+    empresaId: number;
+    montoCoactivo: number;
+    notaCargoId?: number;
+    fechaEmision?: string;
+    numeroInforme?: string;
+    detallePeriodos?: string;
+    observaciones?: string;
+  }): Observable<InformeProcesoCoactivo> {
+    return this.http
+      .post<{ data: InformeProcesoCoactivo }>(`${this.base}/cotizaciones/informes-coactivos`, datos)
+      .pipe(map(res => res.data));
+  }
+
+  pagarCuota(
+    cuotaId: number,
+    montoPagado: number,
+    datosAdicionales?: { fechaPago?: string; ufvDiaDeposito?: number; observaciones?: string }
+  ): Observable<{ ok: boolean; cuota: any }> {
+    return this.http
+      .post<{ data: { ok: boolean; cuota: any } }>(`${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/pagar`, {
+        montoPagado,
+        ...datosAdicionales
       })
+      .pipe(map(res => res.data));
+  }
+
+  registrarIncumplimientoCuota(
+    cuotaId: number,
+    motivo?: string
+  ): Observable<{ ok: boolean; resueltoAutomaticamente: boolean; convenio: ConvenioPago; informeCoactivo?: InformeProcesoCoactivo | null }> {
+    return this.http
+      .post<{ data: { ok: boolean; resueltoAutomaticamente: boolean; convenio: ConvenioPago; informeCoactivo?: InformeProcesoCoactivo | null } }>(
+        `${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/incumplir`,
+        { motivo }
+      )
+      .pipe(map(res => res.data));
+  }
+
+  ampliarCuotaConvenio(
+    cuotaId: number,
+    diasAmpliacion: number,
+    motivo?: string
+  ): Observable<{ convenio: ConvenioPago; diasAmpliados: number; nuevaFechaVencimiento: string }> {
+    return this.http
+      .post<{ data: { convenio: ConvenioPago; diasAmpliados: number; nuevaFechaVencimiento: string } }>(
+        `${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/ampliar`,
+        { diasAmpliacion, motivo }
+      )
+      .pipe(map(res => res.data));
+  }
+
+  obtenerHabilitacionPlanillasEmpresa(empresaId: number): Observable<{
+    empresaId: number;
+    habilitado: boolean;
+    avisoAfiliacionesConfirmado: boolean;
+    mesesHabilitados: string[];
+    fechaHabilitacion: string | null;
+    habilitadoPor: string;
+    observaciones: string;
+    cotBloqueado: boolean;
+    todasCuotasPagadas: boolean;
+  }> {
+    return this.http
+      .get<{ data: any }>(`${this.base}/cotizaciones/convenios/habilitaciones-planillas/${empresaId}`)
+      .pipe(map(res => res.data));
+  }
+
+  configurarHabilitacionPlanillasEmpresa(payload: {
+    empresaId: number;
+    habilitado: boolean;
+    avisoAfiliacionesConfirmado: boolean;
+    mesesHabilitados: string[];
+    observaciones?: string;
+  }): Observable<any> {
+    return this.http
+      .post<{ data: any }>(`${this.base}/cotizaciones/convenios/habilitaciones-planillas`, payload)
+      .pipe(map(res => res.data));
+  }
+
+  resolverConvenioPorIncumplimiento(
+    convenioId: number,
+    motivo?: string
+  ): Observable<{ ok: boolean; convenio: ConvenioPago; informeCoactivo: InformeProcesoCoactivo }> {
+    return this.http
+      .post<{ data: { ok: boolean; convenio: ConvenioPago; informeCoactivo: InformeProcesoCoactivo } }>(
+        `${this.base}/cotizaciones/convenios/${convenioId}/resolver`,
+        { motivo }
+      )
       .pipe(map(res => res.data));
   }
 
@@ -269,6 +561,53 @@ export class CotizacionesService {
   listarMisDeclaracionesPortal(empresaId: number): Observable<any[]> {
     return this.http
       .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/mis-declaraciones`)
+      .pipe(map(res => res.data));
+  }
+
+  obtenerSenalConvenioPortal(empresaId: number): Observable<{
+    tieneConvenioActivo: boolean;
+    habilitarImpresionUltimaPlanilla: boolean;
+    cuotasTotales: number;
+    cuotasPagadas: number;
+    todasCuotasPagadas: boolean;
+    puedeGenerarCot: boolean;
+    convenio: { id: number; numeroConvenio: string; fechaSuscripcion: string; estado: string } | null;
+    ultimaPlanillaPresentada: {
+      id: number;
+      periodoGestion: number;
+      periodoMes: number;
+      periodoTexto: string;
+      fechaPresentacion?: string;
+      estado: string;
+      totalAporte: number;
+    } | null;
+    mesesAdeudados: Array<{
+      planillaId: number;
+      periodoGestion: number;
+      periodoMes: number;
+      periodoTexto: string;
+      estado: string;
+      totalAporte: number;
+    }>;
+  }> {
+    return this.http
+      .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/convenio-activo`)
+      .pipe(map(res => res.data));
+  }
+
+  obtenerHabilitacionConvenioPortal(empresaId: number): Observable<{
+    empresaId: number;
+    habilitado: boolean;
+    avisoAfiliacionesConfirmado: boolean;
+    mesesHabilitados: string[];
+    fechaHabilitacion: string | null;
+    habilitadoPor: string;
+    observaciones: string;
+    cotBloqueado: boolean;
+    todasCuotasPagadas: boolean;
+  }> {
+    return this.http
+      .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/habilitacion-convenio`)
       .pipe(map(res => res.data));
   }
 

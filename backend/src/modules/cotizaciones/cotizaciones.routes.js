@@ -1,6 +1,22 @@
 const { Router } = require('express');
+const multer = require('multer');
 const { authJwt } = require('../../middleware/auth-jwt');
 const controller = require('./cotizaciones.controller');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 },
+});
+
+function procesarSubidaArchivo(req, res, next) {
+  upload.any()(req, res, (err) => {
+    if (err) return next(err);
+    if (req.files && req.files.length > 0) {
+      req.file = req.files.find((f) => f.fieldname === 'archivo' || f.fieldname === 'file') || req.files[0];
+    }
+    next();
+  });
+}
 
 // ─── Rutas anidadas bajo /api/empresas/:empresaId/cotizaciones ────────────────
 const porEmpresa = Router({ mergeParams: true });
@@ -101,16 +117,34 @@ general.get('/ufv/:fecha', controller.consultarUfv);
 // * POST /api/cotizaciones/convenios
 general.post('/convenios', authJwt, controller.crearConvenio);
 general.get('/convenios', authJwt, controller.listarConvenios);
+general.get('/convenios/ufv/:fecha', authJwt, controller.consultarUfvTablaAmortizacion);
+general.get('/convenios/ufv', authJwt, controller.consultarUfvTablaAmortizacion);
+general.get('/convenios/empresas-resumen-mora', authJwt, controller.listarResumenMoraEmpresas);
+general.get('/convenios/deuda-empresa/:empresaId', authJwt, controller.obtenerDesgloseDeudaConvenioEmpresa);
+general.post('/convenios/exportar-excel', authJwt, controller.exportarExcelTablaAmortizacion);
+general.get('/convenios/:id/exportar-excel', authJwt, controller.exportarExcelTablaAmortizacion);
+general.post('/convenios/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoConvenio);
+general.get('/convenios/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoConvenio);
 general.get('/convenios/:id', authJwt, controller.obtenerConvenio);
 
 // * POST /api/cotizaciones/convenios/cuotas/:cuotaId/pagar
 general.post('/convenios/cuotas/:cuotaId/pagar', authJwt, controller.pagarCuota);
+general.post('/convenios/cuotas/:cuotaId/incumplir', authJwt, controller.registrarIncumplimientoCuota);
+general.post('/convenios/cuotas/:cuotaId/ampliar', authJwt, controller.ampliarCuotaConvenio);
+general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
+general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
+general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
+general.post('/convenios/:id/resolver', authJwt, controller.resolverConvenioPorIncumplimiento);
 
 // Cobranza Coactiva
 general.get('/notas-aviso', authJwt, controller.listarNotasAviso);
 general.post('/notas-aviso', authJwt, controller.crearNotaAviso);
+general.post('/notas-aviso/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoNotaAviso);
+general.get('/notas-aviso/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoNotaAviso);
 general.get('/notas-cargo', authJwt, controller.listarNotasCargo);
 general.post('/notas-cargo', authJwt, controller.crearNotaCargo);
+general.post('/notas-cargo/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoNotaCargo);
+general.get('/notas-cargo/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoNotaCargo);
 general.get('/informes-coactivos', authJwt, controller.listarInformesCoactivos);
 general.post('/informes-coactivos', authJwt, controller.crearInformeCoactivo);
 general.get('/sanciones', authJwt, controller.listarSanciones);
@@ -153,5 +187,7 @@ portalEmpleador.get('/periodos-sugeridos', controller.obtenerPeriodosSugeridosPo
 
 // * GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);
+portalEmpleador.get('/empresas/:empresaId/convenio-activo', controller.obtenerSenalConvenioPortal);
+portalEmpleador.get('/empresas/:empresaId/habilitacion-convenio', controller.obtenerHabilitacionPlanillasEmpresa);
 
 module.exports = { porEmpresa, general, portalEmpleador };

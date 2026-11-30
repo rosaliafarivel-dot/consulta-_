@@ -166,6 +166,72 @@ const pagarCuota = asyncHandler(async (req, res) => {
   res.json({ data: await service.pagarCuota(req.params.cuotaId, req.body || {}, req) });
 });
 
+const registrarIncumplimientoCuota = asyncHandler(async (req, res) => {
+  res.json({ data: await service.registrarIncumplimientoCuota(req.params.cuotaId, req.body || {}, req) });
+});
+
+const ampliarCuotaConvenio = asyncHandler(async (req, res) => {
+  res.json({ data: await service.ampliarCuotaConvenio(req.params.cuotaId, req.body || {}, req) });
+});
+
+const obtenerSenalConvenioPortal = asyncHandler(async (req, res) => {
+  const empresaId = req.params.empresaId || req.query.empresaId;
+  res.json({ data: await service.obtenerSenalConvenioPortal(empresaId) });
+});
+
+const listarHabilitacionesPlanillasConvenio = asyncHandler(async (req, res) => {
+  res.json({ data: await service.listarHabilitacionesPlanillasConvenio() });
+});
+
+const obtenerHabilitacionPlanillasEmpresa = asyncHandler(async (req, res) => {
+  const empresaId = req.params.empresaId || req.query.empresaId;
+  res.json({ data: await service.obtenerHabilitacionPlanillasEmpresa(empresaId) });
+});
+
+const configurarHabilitacionPlanillasEmpresa = asyncHandler(async (req, res) => {
+  res.json({ data: await service.configurarHabilitacionPlanillasEmpresa(req.body || {}, req) });
+});
+
+const resolverConvenioPorIncumplimiento = asyncHandler(async (req, res) => {
+  res.json({ data: await service.resolverConvenioPorIncumplimiento(req.params.id, req.body || {}, req) });
+});
+
+const consultarUfvTablaAmortizacion = asyncHandler(async (req, res) => {
+  const fecha = req.params.fecha || req.query.fecha || new Date().toISOString().slice(0, 10);
+  res.json({ data: await service.obtenerUfvTablaAmortizacion(fecha) });
+});
+
+const obtenerDesgloseDeudaConvenioEmpresa = asyncHandler(async (req, res) => {
+  const empresaId = req.params.empresaId || req.query.empresaId;
+  const fechaReporte = req.query.fechaReporte || req.query.fecha || null;
+  res.json({ data: await service.obtenerDesgloseDeudaConvenioEmpresa(empresaId, fechaReporte) });
+});
+
+const listarResumenMoraEmpresas = asyncHandler(async (_req, res) => {
+  res.json({ data: await service.listarResumenMoraEmpresas() });
+});
+
+const exportarExcelTablaAmortizacion = asyncHandler(async (req, res) => {
+  let payload = req.body || {};
+  if (req.params.id) {
+    const conv = await service.obtenerConvenio(req.params.id);
+    payload = {
+      ...(conv.metadataAmortizacion || {}),
+      numeroConvenio: conv.numeroConvenio,
+      numeroCuotas: conv.numeroCuotas,
+      cuotaInicial: conv.cuotaInicial,
+      cuotas: conv.cuotas,
+    };
+  }
+  const buffer = await service.generarExcelTablaAmortizacion(payload);
+  const nombreArchivo = `TABLA_AMORTIZACIONES_DS25714_${String(payload.empresaNombre || 'CONVENIO')
+    .replace(/[^A-Za-z0-9_-]/g, '_')
+    .slice(0, 35)}.xlsx`;
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${nombreArchivo}"`);
+  res.send(buffer);
+});
+
 // ─── Cobranza Coactiva (Notas de Aviso, Notas de Cargo, Informes) ─────────────
 
 const listarNotasAviso = asyncHandler(async (req, res) => {
@@ -176,12 +242,45 @@ const crearNotaAviso = asyncHandler(async (req, res) => {
   res.status(201).json({ data: await service.crearNotaAviso(req.body || {}, req) });
 });
 
+const subirPdfFirmadoNotaAviso = asyncHandler(async (req, res) => {
+  res.json({ data: await service.subirPdfFirmadoNotaAviso(req.params.id, req.file) });
+});
+
+const descargarPdfFirmadoNotaAviso = asyncHandler(async (req, res) => {
+  const doc = await service.obtenerPdfFirmadoNotaAviso(req.params.id);
+  res.setHeader('Content-Type', doc.mime || 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
+  res.send(doc.buffer);
+});
+
 const listarNotasCargo = asyncHandler(async (req, res) => {
   res.json({ data: await service.listarNotasCargo(req.query) });
 });
 
 const crearNotaCargo = asyncHandler(async (req, res) => {
   res.status(201).json({ data: await service.crearNotaCargo(req.body || {}, req) });
+});
+
+const subirPdfFirmadoNotaCargo = asyncHandler(async (req, res) => {
+  res.json({ data: await service.subirPdfFirmadoNotaCargo(req.params.id, req.file) });
+});
+
+const descargarPdfFirmadoNotaCargo = asyncHandler(async (req, res) => {
+  const doc = await service.obtenerPdfFirmadoNotaCargo(req.params.id);
+  res.setHeader('Content-Type', doc.mime || 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
+  res.send(doc.buffer);
+});
+
+const subirPdfFirmadoConvenio = asyncHandler(async (req, res) => {
+  res.json({ data: await service.subirPdfFirmadoConvenio(req.params.id, req.file) });
+});
+
+const descargarPdfFirmadoConvenio = asyncHandler(async (req, res) => {
+  const doc = await service.obtenerPdfFirmadoConvenio(req.params.id);
+  res.setHeader('Content-Type', doc.mime || 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
+  res.send(doc.buffer);
 });
 
 const listarInformesCoactivos = asyncHandler(async (req, res) => {
@@ -249,10 +348,26 @@ module.exports = {
   listarConveniosPorEmpresa,
   obtenerConvenio,
   pagarCuota,
+  ampliarCuotaConvenio,
+  registrarIncumplimientoCuota,
+  resolverConvenioPorIncumplimiento,
+  consultarUfvTablaAmortizacion,
+  exportarExcelTablaAmortizacion,
+  obtenerDesgloseDeudaConvenioEmpresa,
+  listarResumenMoraEmpresas,
+  listarHabilitacionesPlanillasConvenio,
+  obtenerHabilitacionPlanillasEmpresa,
+  configurarHabilitacionPlanillasEmpresa,
   listarNotasAviso,
   crearNotaAviso,
+  subirPdfFirmadoNotaAviso,
+  descargarPdfFirmadoNotaAviso,
   listarNotasCargo,
   crearNotaCargo,
+  subirPdfFirmadoNotaCargo,
+  descargarPdfFirmadoNotaCargo,
+  subirPdfFirmadoConvenio,
+  descargarPdfFirmadoConvenio,
   listarInformesCoactivos,
   crearInformeCoactivo,
   listarSanciones,
@@ -265,4 +380,5 @@ module.exports = {
   declararPlanillaEnLineaPortal,
   listarMisDeclaracionesPortal,
   obtenerPeriodosSugeridosPortal,
+  obtenerSenalConvenioPortal,
 };

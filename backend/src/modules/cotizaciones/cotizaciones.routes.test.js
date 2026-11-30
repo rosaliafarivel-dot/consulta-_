@@ -57,6 +57,7 @@ jest.mock('../../config/prisma-client', () => ({
   },
   convenioPago: {
     create: jest.fn(),
+    findFirst: jest.fn().mockResolvedValue(null),
     findMany: jest.fn(),
     findUnique: jest.fn(),
     update: jest.fn(),

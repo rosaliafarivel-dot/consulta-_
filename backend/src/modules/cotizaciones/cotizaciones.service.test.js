@@ -41,11 +41,13 @@ jest.mock('../../config/prisma-client', () => ({
   },
   convenioPago: {
     create: jest.fn(),
+    findFirst: jest.fn().mockResolvedValue(null),
     findMany: jest.fn(),
     findUnique: jest.fn(),
     update: jest.fn(),
   },
   cuotaConvenio: {
+    findFirst: jest.fn().mockResolvedValue(null),
     findUnique: jest.fn(),
     update: jest.fn(),
     count: jest.fn(),
@@ -615,7 +617,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
       expect(res.cuotas.length).toBe(1);
       expect(prisma.matrizControlAportes.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { empresaId: 1, estadoAporte: 'EN_MORA' },
+          where: { empresaId: 1, estadoAporte: { in: ['EN_MORA', 'COACTIVO'] } },
           data: expect.objectContaining({ estadoAporte: 'EN_CONVENIO' }),
         })
       );
