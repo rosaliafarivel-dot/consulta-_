@@ -43,6 +43,10 @@ const clave = (e, mes) => `QA26-${e.id}-${mes}`;
 const incluye = (meses, m) => meses === 'todos' || meses.includes(m);
 
 async function crearActor() {
+  const sede = await prisma.establecimiento.create({ data: {
+    nombre: 'Sede QA Mora 2026', tipo: 'Administrativa', departamento: 'LA PAZ', ciudad: 'La Paz',
+    direccion: 'Dirección de ensayo', telefono: '0000000', nivel: '1', enteGestor: 'CSC',
+  } });
   const rol = await prisma.rol.create({ data: { nombre: 'Administrador de pruebas', codigo: 'admin' } });
   const modulo = await prisma.modulo.create({ data: { nombre: 'Cotizaciones y Mora', ruta: '/cotizaciones', icono: 'calculator-outline',
     orden: 1, grupo: 'Gestión', moduloRoles: { create: { rolId: rol.id } } } });
@@ -57,7 +61,7 @@ async function crearActor() {
     ruta: '/afiliacion/empresas', orden: 1, icono: 'business-outline' } });
   return prisma.usuario.create({ data: {
     nombre: 'Operador', apellido: 'QA 2026', usuario: 'mora.qa', email: 'mora.qa@example.invalid',
-    rolId: rol.id, passwordHash: await bcrypt.hash(process.env.QA_MORA_CLAVE, 10),
+    rolId: rol.id, establecimientoId: sede.id, passwordHash: await bcrypt.hash(process.env.QA_MORA_CLAVE, 10),
   } });
 }
 
