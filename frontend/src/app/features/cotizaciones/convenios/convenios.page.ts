@@ -54,6 +54,8 @@ export class ConveniosPage implements OnInit {
   filtroEmpresaId: number | 'todas' = 'todas';
   filtroEstado: string = 'todos';
   cargandoConvenios = false;
+  errorConvenios = '';
+  private consultaConveniosSeq = 0;
 
   // Datos de cabecera TABLA DE AMORTIZACIONES (D.S. 25714) cargados desde BD
   numeroPatronal = '';
@@ -505,7 +507,9 @@ export class ConveniosPage implements OnInit {
   }
 
   cargarConvenios(): void {
+    const seq = ++this.consultaConveniosSeq;
     this.cargandoConvenios = true;
+    this.errorConvenios = '';
     const filtros: { empresaId?: number; estado?: string } = {};
     if (this.filtroEmpresaId !== 'todas') {
       filtros.empresaId = Number(this.filtroEmpresaId);
@@ -516,12 +520,16 @@ export class ConveniosPage implements OnInit {
 
     this.cotizacionesService.listarConvenios(filtros).subscribe({
       next: lista => {
+        if (seq !== this.consultaConveniosSeq) return;
         this.conveniosRegistrados = lista || [];
         this.cargandoConvenios = false;
       },
       error: () => {
+        if (seq !== this.consultaConveniosSeq) return;
+        this.conveniosRegistrados = [];
         this.cargandoConvenios = false;
-        this.toast.error('No se pudieron cargar los convenios de pago');
+        this.errorConvenios = 'No se pudieron cargar los convenios de pago.';
+        if (this.vista !== 'listado') this.toast.error(this.errorConvenios);
       }
     });
   }

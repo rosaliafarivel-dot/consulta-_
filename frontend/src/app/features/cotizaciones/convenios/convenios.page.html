@@ -134,7 +134,12 @@
         <span>Cargando convenios desde la base de datos...</span>
       </div>
 
-      <div class="empty-state" *ngIf="!cargandoConvenios && conveniosRegistrados.length === 0">
+      <div class="empty-state" *ngIf="errorConvenios">
+        <p role="alert">{{ errorConvenios }}</p>
+        <ion-button size="small" fill="outline" (click)="cargarConvenios()">Reintentar</ion-button>
+      </div>
+
+      <div class="empty-state" *ngIf="!cargandoConvenios && !errorConvenios && conveniosRegistrados.length === 0">
         <ion-icon name="document-text-outline"></ion-icon>
         <p>No existen convenios de pago registrados para el filtro seleccionado.</p>
         <ion-button size="small" fill="outline" (click)="abrirNuevoConvenio()">
