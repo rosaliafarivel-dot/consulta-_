@@ -1,0 +1,49 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Activos fijos</h1>
+      <p class="page-subtitulo">Estado general del inventario</p>
+    </div>
+    <div class="page-header-right" *ngIf="resumen">
+      <ion-button (click)="pdfPorGrupo()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir resumen por grupo</ion-button>
+      <ion-button fill="outline" (click)="pdfPorArea()"><ion-icon name="print-outline" slot="start"></ion-icon>Por área</ion-button>
+    </div>
+  </div>
+
+  <app-loading-state *ngIf="cargando" texto="Cargando resumen…"></app-loading-state>
+
+  <ng-container *ngIf="!cargando && resumen">
+    <div class="stats">
+      <app-stat-card [valor]="resumen.vigentes" etiqueta="Activos vigentes" icono="cube-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="resumen.porEstado['BAJA'] || 0" etiqueta="Dados de baja" icono="trash-outline" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="resumen.salidasAbiertas" etiqueta="Salidas abiertas" icono="exit-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="resumen.salidasVencidas" etiqueta="Salidas vencidas" icono="alert-circle-outline" [tono]="resumen.salidasVencidas ? 'danger' : 'success'"></app-stat-card>
+      <app-stat-card [valor]="resumen.sinCustodio" etiqueta="Sin custodio" icono="person-remove-outline" [tono]="resumen.sinCustodio ? 'warning' : 'success'"></app-stat-card>
+    </div>
+
+    <div class="aviso" *ngIf="resumen.sinCustodio > 0">
+      <app-status-chip tono="warning" [texto]="resumen.sinCustodio + ' activos no tienen custodio vigente'"></app-status-chip>
+      <a class="aviso__enlace" routerLink="/activos/asignacion" [queryParams]="{ sinCustodio: 1 }">Asignarlos ahora →</a>
+    </div>
+
+    <div class="paneles">
+      <app-section-card titulo="Por estado">
+        <app-data-table [columnas]="columnasConteo" [filas]="filasEstado"></app-data-table>
+      </app-section-card>
+      <app-section-card titulo="Por calidad (sin bajas)">
+        <app-data-table [columnas]="columnasConteo" [filas]="filasCalidad"></app-data-table>
+      </app-section-card>
+      <app-section-card titulo="Por categoría (sin bajas)">
+        <app-data-table [porPagina]="50" [columnas]="columnasCategoria" [filas]="resumen.porCategoria" mensajeVacio="Sin categorías"></app-data-table>
+        <ion-button fill="clear" size="small" (click)="pdfPorGrupo()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
+      </app-section-card>
+      <app-section-card titulo="Por zona (sin bajas)">
+        <app-data-table [porPagina]="50" [columnas]="columnasZona" [filas]="resumen.porZona" mensajeVacio="Sin zonas"></app-data-table>
+      </app-section-card>
+      <app-section-card titulo="Por área del custodio">
+        <app-data-table [porPagina]="50" [columnas]="columnasArea" [filas]="porArea" mensajeVacio="Sin asignaciones"></app-data-table>
+        <ion-button fill="clear" size="small" (click)="pdfPorArea()"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir esta tabla</ion-button>
+      </app-section-card>
+    </div>
+  </ng-container>
+</ion-content>

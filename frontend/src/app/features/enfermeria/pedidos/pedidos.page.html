@@ -1,0 +1,47 @@
+<div class="nursing-orders">
+  <header class="screen-heading no-print">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>Pedidos</h1><p>Registra los artículos que necesita tu servicio e imprime el formulario para las firmas.</p></div>
+    <ion-button (click)="formularioAbierto = !formularioAbierto"><ion-icon [name]="formularioAbierto ? 'close-outline' : 'add-outline'" slot="start"></ion-icon>{{ formularioAbierto ? 'Cerrar formulario' : 'Nuevo pedido' }}</ion-button>
+  </header>
+
+  <section class="form-card no-print" *ngIf="formularioAbierto">
+    <h2>Nuevo pedido</h2>
+    <p class="howto">Llena los pasos en orden. Los campos con * son necesarios. Si el artículo todavía no fue entregado, deja “Cantidad entregada” vacío.</p>
+    <div class="form-step">
+      <h3>1. ¿Qué servicio hace el pedido?</h3>
+      <div class="order-header-grid">
+        <ion-input label="Servicio o departamento *" label-placement="stacked" placeholder="Ej.: Consultorio de Endoscopia" [(ngModel)]="form.departamento"></ion-input>
+        <ion-input label="Fecha del pedido *" type="date" label-placement="stacked" [(ngModel)]="form.fecha"></ion-input>
+        <ion-input label="Nombre de quien solicita *" label-placement="stacked" placeholder="Nombre y apellido" [(ngModel)]="form.solicitante"></ion-input>
+      </div>
+    </div>
+    <div class="items-heading"><div><h3>2. ¿Qué artículos necesita?</h3><p>Agrega una tarjeta para cada artículo del pedido.</p></div><ion-button fill="outline" size="small" (click)="agregarArticulo()"><ion-icon name="add-outline" slot="start"></ion-icon>Agregar artículo</ion-button></div>
+    <div class="item-card" *ngFor="let item of form.detalles; let i=index">
+      <div class="item-card-heading"><strong>Artículo {{ i + 1 }}</strong><ion-button *ngIf="form.detalles.length > 1" fill="clear" color="danger" size="small" (click)="quitarArticulo(i)"><ion-icon name="trash-outline" slot="start"></ion-icon>Quitar</ion-button></div>
+      <div class="item-editor">
+        <ion-input label="Nombre del artículo *" label-placement="stacked" placeholder="Ej.: Guantes descartables" [(ngModel)]="item.articulo"></ion-input>
+        <ion-input label="Unidad o pieza *" label-placement="stacked" placeholder="Ej.: caja, unidad, paquete" [(ngModel)]="item.unidad"></ion-input>
+        <ion-input label="Cantidad solicitada *" type="number" min="1" label-placement="stacked" [(ngModel)]="item.cantidadPedido"></ion-input>
+        <ion-input label="Cantidad entregada" type="number" min="0" label-placement="stacked" [(ngModel)]="item.cantidadEntregada"></ion-input>
+        <ion-input label="Código (si tiene)" label-placement="stacked" [(ngModel)]="item.codigo"></ion-input>
+        <ion-input label="Valor por unidad en Bs (si lo conoce)" type="number" min="0" step="0.01" label-placement="stacked" [(ngModel)]="item.valorUnitario"></ion-input>
+      </div>
+      <div class="item-subtotal">Importe estimado de este artículo: <strong>{{ subtotal(item) | number:'1.2-2' }} Bs</strong></div>
+    </div>
+    <div class="order-total">Total estimado del pedido <strong>{{ totalFormulario() | number:'1.2-2' }} Bs</strong></div>
+    <div class="save-actions"><ion-button (click)="guardar()" [disabled]="guardando"><ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando…' : 'Guardar pedido' }}</ion-button><span>Después de guardar, podrás imprimir la hoja para recoger las firmas.</span></div>
+  </section>
+
+  <section class="saved-banner no-print" *ngIf="pedidoRecienGuardado"><div><strong>El pedido quedó guardado.</strong><span>Imprime esta hoja para completar las firmas.</span></div><ion-button (click)="imprimir(pedidoRecienGuardado)"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir pedido</ion-button></section>
+
+  <section class="history-card no-print">
+    <div class="history-heading"><h2>Pedidos registrados</h2><ion-spinner *ngIf="cargando" name="crescent"></ion-spinner></div>
+    <div class="table-scroll" *ngIf="!cargando && pedidos.length">
+      <table><thead><tr><th>Fecha</th><th>Departamento</th><th>Solicitante</th><th>Artículos</th><th>Total Bs</th><th>Acción</th></tr></thead>
+        <tbody><tr *ngFor="let p of pedidos"><td>{{ p.fecha | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ p.departamento }}</td><td>{{ p.solicitante }}</td><td>{{ p.detalles?.length || 0 }}</td><td>{{ totalPedido(p) | number:'1.2-2' }}</td><td><ion-button size="small" fill="outline" (click)="imprimir(p)"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir</ion-button></td></tr></tbody>
+      </table>
+    </div>
+    <div class="empty-state" *ngIf="!cargando && !pedidos.length">Todavía no hay pedidos registrados.</div>
+  </section>
+
+</div>

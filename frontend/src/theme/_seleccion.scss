@@ -1,0 +1,76 @@
+$ambito-seleccion: ':where(.gestion-tema, app-cotizaciones, app-portal-empleador, app-planillas, app-matriz-general, app-matriz, app-convenios, ion-modal.decision-modal, ion-modal.visor-modal, ion-alert.portal-alerta)';
+
+@mixin controles() {
+  #{$ambito-seleccion} {
+    --seleccion-azul: color-mix(in srgb, #5B9BFF 67%, #0A3E9C);
+    --seleccion-borde: color-mix(in srgb, var(--text-secondary) 72%, var(--surface-raised));
+    --seleccion-marca: #fff;
+    --seleccion-transicion: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+
+    input:is([type=checkbox], [type=radio]):not([hidden]) {
+      appearance: none;
+      display: inline-grid;
+      place-content: center;
+      box-sizing: border-box;
+      inline-size: 20px;
+      block-size: 20px;
+      min-block-size: 20px;
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 0;
+      vertical-align: middle;
+      border: 1.5px solid var(--seleccion-borde);
+      border-radius: 50%;
+      background: var(--surface-raised);
+      color: var(--seleccion-marca);
+      transition: var(--seleccion-transicion);
+      cursor: pointer;
+
+      &::before {
+        content: '';
+        inline-size: 12px;
+        block-size: 12px;
+        background: currentColor;
+        clip-path: polygon(7% 49%, 22% 35%, 42% 56%, 80% 15%, 96% 29%, 43% 86%);
+        transform: scale(0);
+        transition: transform 150ms ease;
+      }
+
+      &[type=radio]::before { clip-path: circle(29%); }
+      &:indeterminate::before { clip-path: inset(41% 12% round 1px); }
+
+      &:is(:checked, :indeterminate) {
+        background: var(--seleccion-azul);
+        border-color: var(--seleccion-azul);
+        &::before { transform: scale(1); }
+      }
+
+      &:hover:enabled { border-color: var(--brand-primary); }
+      &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+      &:disabled { cursor: default; opacity: .5; }
+      &[aria-invalid=true] { border-color: var(--status-danger); }
+    }
+
+    label:has(input:is([type=checkbox], [type=radio]):enabled) { cursor: pointer; }
+
+    ion-checkbox {
+      --size: 20px;
+      --border-radius: 50%;
+      --border-width: 1.5px;
+      --border-color: var(--seleccion-borde);
+      --checkbox-background: var(--surface-raised);
+      --checkbox-background-checked: var(--seleccion-azul);
+      --border-color-checked: var(--seleccion-azul);
+      --checkmark-color: var(--seleccion-marca);
+      --checkmark-width: 2.5px;
+      --transition: var(--seleccion-transicion);
+    }
+
+    ion-radio {
+      --color: var(--seleccion-borde);
+      --color-checked: var(--seleccion-azul);
+      --border-radius: 50%;
+      --inner-border-radius: 50%;
+    }
+  }
+}

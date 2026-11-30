@@ -1,0 +1,26 @@
+const service = require('./rrhh-avanzado.service');
+const { registrarAuditoria } = require('./rrhh-auditoria.service');
+const route = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
+const responder = (res, valor, estado = 200) => res.status(estado).json({ data: valor });
+const crear = (metodo, entidad) => route(async (req, res) => { const dato = await service[metodo](req.body || {}); await registrarAuditoria({ usuarioId: req.usuario.id, accion: 'crear', entidad, entidadId: dato.id, detalle: `Registró ${entidad}`, despues: dato, ip: req.ip || null }); responder(res, dato, 201); });
+const cambiar = (metodo, entidad, extra = false) => route(async (req, res) => { const dato = await service[metodo](req.params.id, req.body?.estado, extra ? req.body?.[extra] : undefined); await registrarAuditoria({ usuarioId: req.usuario.id, accion: 'cambiar_estado', entidad, entidadId: dato.id, detalle: `Actualizó ${entidad} a ${dato.estado}`, despues: dato, ip: req.ip || null }); responder(res, dato); });
+
+exports.resumen = route(async (req, res) => responder(res, await service.resumen(req.query.gestion)));
+exports.listarExpedientes = route(async (_req, res) => responder(res, await service.listarExpedientes()));
+exports.crearExpediente = crear('crearExpediente', 'expediente');
+exports.estadoExpediente = cambiar('estadoExpediente', 'expediente');
+exports.listarPermisos = route(async (_req, res) => responder(res, await service.listarPermisos()));
+exports.crearPermiso = crear('crearPermiso', 'permiso');
+exports.estadoPermiso = cambiar('estadoPermiso', 'permiso', 'recibidoFisico');
+exports.listarCit = route(async (_req, res) => responder(res, await service.listarCit()));
+exports.crearCit = crear('crearCit', 'certificado_cit');
+exports.estadoCit = cambiar('estadoCit', 'certificado_cit', 'recepcionFisica');
+exports.listarAdendas = route(async (_req, res) => responder(res, await service.listarAdendas()));
+exports.crearAdenda = crear('crearAdenda', 'adenda_consultoria');
+exports.estadoAdenda = cambiar('estadoAdenda', 'adenda_consultoria');
+exports.listarInformes = route(async (_req, res) => responder(res, await service.listarInformes()));
+exports.crearInforme = crear('crearInforme', 'informe_consultoria');
+exports.estadoInforme = cambiar('estadoInforme', 'informe_consultoria');
+exports.listarDeclaraciones = route(async (req, res) => responder(res, await service.listarDeclaraciones(req.query.gestion)));
+exports.crearDeclaracion = crear('crearDeclaracion', 'declaracion_jurada');
+exports.estadoDeclaracion = cambiar('estadoDeclaracion', 'declaracion_jurada');

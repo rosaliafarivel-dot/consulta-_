@@ -1,0 +1,48 @@
+@use '../listados-hc';
+
+.ayuda {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+  font-size: .8125rem;
+}
+
+.pacientes {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+
+    & + li { border-top: 1px solid var(--glass-border-soft); }
+    &:focus-within, &:hover { background: var(--surface-sunken); }
+  }
+
+  h3 { margin: 0; font-size: .9375rem; font-weight: 700; }
+
+  p {
+    margin: 3px 0 0;
+    color: var(--text-secondary);
+    font-size: .8125rem;
+    line-height: 1.4;
+  }
+
+  ion-button { margin: 0; min-height: 36px; }
+}
+
+.identidad, .cobertura { min-width: 0; overflow-wrap: anywhere; }
+
+.identidad {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: 2 1 min(100%, 16rem);
+
+  > div { min-width: 0; }
+}
+
+.cobertura { flex: 1 1 min(100%, 10rem); }

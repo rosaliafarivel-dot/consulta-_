@@ -1,0 +1,49 @@
+@use '../../../../app/theme/responsive-table';
+
+.conteo-fichas {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  font-size: var(--fs-body-sm, 0.85rem);
+  color: var(--text-tertiary);
+}
+
+app-section-card {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+app-form-field {
+  padding: 0 var(--space-4);
+}
+
+.imc-fila {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-subtle);
+  margin-top: var(--space-1);
+
+  ion-icon { font-size: 20px; color: var(--brand-secondary); }
+  strong { color: var(--text-primary); font-size: var(--fs-body-lg); }
+  app-status-chip { margin-inline-start: auto; }
+}
+
+.sev-fila {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--space-4) var(--space-2);
+  margin-top: calc(var(--space-2) * -1);
+}
+
+.botones-accion {
+  padding: 0;
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  app-section-card { margin-bottom: var(--space-5); }
+  .botones-accion { margin-top: var(--space-3); }
+}

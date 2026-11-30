@@ -1,0 +1,229 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Calendario de citas</h1>
+      <p class="page-subtitulo">{{ totalVisible }} cita(s) en {{ titulo }}</p>
+    </div>
+  </div>
+
+  <!-- Barra: período + vista -->
+  <div class="cal-contenido">
+  <div class="cal-barra">
+    <div class="cal-nav">
+      <ion-button fill="outline" size="small" (click)="mover(-1)" aria-label="Anterior">
+        <ion-icon slot="icon-only" name="chevron-back"></ion-icon>
+      </ion-button>
+      <ion-button fill="outline" size="small" (click)="mover(1)" aria-label="Siguiente">
+        <ion-icon slot="icon-only" name="chevron-forward"></ion-icon>
+      </ion-button>
+      <ion-button fill="outline" size="small" (click)="irAHoy()">Hoy</ion-button>
+    </div>
+    <h2 class="cal-titulo">{{ titulo }}</h2>
+    <ion-segment [value]="vista" (ionChange)="cambiarVista($any($event.detail.value))" class="cal-vistas">
+      <ion-segment-button value="mes"><ion-label>Mes</ion-label></ion-segment-button>
+      <ion-segment-button value="semana"><ion-label>Semana</ion-label></ion-segment-button>
+      <ion-segment-button value="dia"><ion-label>Día</ion-label></ion-segment-button>
+    </ion-segment>
+  </div>
+
+  <!-- Filtros -->
+  <div class="cal-filtros">
+    <ion-searchbar
+      [(ngModel)]="filtros.texto" (ionInput)="filtrar()" [debounce]="250"
+      placeholder="Paciente, documento o médico" mode="md" class="cal-busqueda"></ion-searchbar>
+    <ion-item class="cal-filtro">
+      <ion-label position="stacked">Médico</ion-label>
+      <ion-select [(ngModel)]="filtros.medicoId" (ngModelChange)="filtrar()" interface="popover">
+        <ion-select-option [value]="null">Todos</ion-select-option>
+        <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">{{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="cal-filtro">
+      <ion-label position="stacked">Especialidad</ion-label>
+      <ion-select [(ngModel)]="filtros.especialidadId" (ngModelChange)="filtrar()" interface="popover">
+        <ion-select-option [value]="null">Todas</ion-select-option>
+        <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="cal-filtro">
+      <ion-label position="stacked">Estado</ion-label>
+      <ion-select [(ngModel)]="filtros.estado" (ngModelChange)="filtrar()" interface="popover">
+        <ion-select-option *ngFor="let e of estados" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-button *ngIf="hayFiltros" fill="clear" size="small" (click)="limpiarFiltros()">Limpiar</ion-button>
+  </div>
+
+  <div class="cal-leyenda">
+    <span *ngFor="let e of estados.slice(1)" class="cal-leyenda-item">
+      <span class="punto" [ngClass]="'estado-' + e"></span>{{ etiquetaEstado(e) }}
+    </span>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando citas...</p></div>
+
+  <div class="sin-resultados" *ngIf="error && !cargando">
+    <ion-icon name="cloud-offline-outline"></ion-icon>
+    <p>No se pudieron cargar las citas.</p>
+    <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+  </div>
+
+  <ng-container *ngIf="!error">
+
+    <!-- ── MES ── -->
+    <div class="cal-mes" *ngIf="vista === 'mes'" [class.cal-cargando]="cargando">
+      <div class="cal-mes-cabecera">
+        <div *ngFor="let d of encabezadoSemana">{{ d }}</div>
+      </div>
+      <div class="cal-mes-semana" *ngFor="let semana of semanasMes">
+        <div class="cal-celda" *ngFor="let c of semana" [class.fuera]="!c.delMes" [class.hoy]="c.esHoy">
+          <button type="button" class="cal-celda-dia" (click)="abrirDia(c.iso)" [attr.aria-label]="'Abrir ' + c.iso">{{ c.dia }}</button>
+          <ng-container *ngIf="recorte(c.iso) as r">
+            <button type="button" class="cal-cita" *ngFor="let cita of r.visibles"
+                    [ngClass]="'estado-' + cita.rsr_estado" (click)="abrir(cita)"
+                    [title]="nombrePaciente(cita) + ' · ' + nombreEspecialidad(cita.rsr_especialidad_id)">
+              <span class="cal-cita-hora">{{ cita.rsr_hora }}</span>
+              <span class="cal-cita-texto">{{ nombrePaciente(cita) }}</span>
+            </button>
+            <button type="button" class="cal-mas" *ngIf="r.ocultas > 0" (click)="diaDesplegado = c.iso">
+              +{{ r.ocultas }} más
+            </button>
+          </ng-container>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SEMANA / DÍA ── -->
+    <div class="cal-horas" *ngIf="vista !== 'mes'" [class.cal-cargando]="cargando"
+         [style.--cal-columnas]="diasVista.length">
+      <div class="cal-horas-cabecera">
+        <div class="cal-horas-esquina"></div>
+        <div class="cal-horas-dia" *ngFor="let d of diasVista" [class.hoy]="d === ancla && vista === 'dia'">
+          <button type="button" (click)="abrirDia(d)">{{ etiquetaDia(d) }}</button>
+        </div>
+      </div>
+      <div class="cal-horas-fila" *ngFor="let h of filas">
+        <div class="cal-horas-etiqueta">{{ etiquetaHora(h) }}</div>
+        <div class="cal-horas-celda" *ngFor="let d of diasVista">
+          <button type="button" class="cal-cita" *ngFor="let cita of citasEnHora(d, h)"
+                  [ngClass]="'estado-' + cita.rsr_estado" (click)="abrir(cita)">
+            <span class="cal-cita-hora">{{ cita.rsr_hora }}</span>
+            <span class="cal-cita-texto">{{ nombrePaciente(cita) }}</span>
+            <span class="cal-cita-sub" *ngIf="vista === 'dia'">
+              {{ nombreEspecialidad(cita.rsr_especialidad_id) }} · {{ nombreMedico(cita.rsr_medico_id) }}
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="sin-citas" *ngIf="!cargando && totalVisible === 0">
+      <ion-icon name="calendar-outline"></ion-icon>
+      No hay citas en este período{{ hayFiltros ? ' con los filtros aplicados' : '' }}.
+    </p>
+  </ng-container>
+  </div>
+</ion-content>
+
+<!-- "+N más": citas del día desplegadas -->
+<ion-modal [isOpen]="diaDesplegado !== null" (didDismiss)="diaDesplegado = null" class="modal-cal">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>{{ tituloDiaDesplegado() }}</ion-title>
+        <ion-buttons slot="end"><ion-button (click)="diaDesplegado = null">Cerrar</ion-button></ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding">
+      <button type="button" class="cal-fila-cita" *ngFor="let cita of citasDe(diaDesplegado || '')"
+              (click)="abrir(cita)">
+        <span class="punto" [ngClass]="'estado-' + cita.rsr_estado"></span>
+        <span class="cal-fila-hora">{{ cita.rsr_hora }}</span>
+        <span class="cal-fila-datos">
+          <strong>{{ nombrePaciente(cita) }}</strong>
+          <small>{{ nombreEspecialidad(cita.rsr_especialidad_id) }} · {{ nombreMedico(cita.rsr_medico_id) }}</small>
+        </span>
+        <ion-badge [color]="colorEstado(cita.rsr_estado)">{{ etiquetaEstado(cita.rsr_estado) }}</ion-badge>
+      </button>
+    </ion-content>
+  </ng-template>
+</ion-modal>
+
+<!-- Detalle / edición de la cita -->
+<ion-modal [isOpen]="seleccionada !== null" (didDismiss)="cerrarDetalle()" class="modal-cal">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>{{ reprogramando ? 'Reprogramar cita' : 'Cita' }}</ion-title>
+        <ion-buttons slot="end"><ion-button (click)="cerrarDetalle()">Cerrar</ion-button></ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding" *ngIf="seleccionada as r">
+
+      <!-- Vista de detalle -->
+      <ng-container *ngIf="!reprogramando">
+        <div class="detalle-header">
+          <div class="detalle-header-texto">
+            <h2>{{ r.rsr_fecha | date:'dd/MM/yyyy' }} · {{ r.rsr_hora }}</h2>
+            <ion-badge [color]="colorEstado(r.rsr_estado)">{{ etiquetaEstado(r.rsr_estado) }}</ion-badge>
+          </div>
+        </div>
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Paciente</h3>
+          <div class="detalle-info-row"><span class="detalle-info-label">Nombre</span><span class="detalle-info-valor">{{ nombrePaciente(r) }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Documento</span><span class="detalle-info-valor">{{ r.rsr_persona_documento || '—' }}</span></div>
+        </div>
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Cita</h3>
+          <div class="detalle-info-row"><span class="detalle-info-label">Especialidad</span><span class="detalle-info-valor">{{ nombreEspecialidad(r.rsr_especialidad_id) || '—' }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Médico</span><span class="detalle-info-valor">{{ nombreMedico(r.rsr_medico_id) || '—' }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Modalidad</span><span class="detalle-info-valor">{{ r.rsr_modalidad }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Turno</span><span class="detalle-info-valor">{{ r.rsr_turno }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Canal</span><span class="detalle-info-valor">{{ r.rsr_canal }}</span></div>
+          <div class="detalle-info-row"><span class="detalle-info-label">Observaciones</span><span class="detalle-info-valor">{{ r.rsr_observaciones || '—' }}</span></div>
+        </div>
+        <div class="botones-accion">
+          <ion-button expand="block" fill="outline" (click)="iniciarReprogramacion()" *ngIf="esReprogramable(r.rsr_estado)">
+            <ion-icon slot="start" name="calendar-outline"></ion-icon>Reprogramar
+          </ion-button>
+          <ion-button expand="block" color="primary" (click)="cambiarEstado('confirmada')" *ngIf="r.rsr_estado === 'pendiente'">Confirmar</ion-button>
+          <ion-button expand="block" color="success" (click)="cambiarEstado('atendida')" *ngIf="esReprogramable(r.rsr_estado)">Marcar como atendida</ion-button>
+          <ion-button expand="block" fill="outline" color="dark" (click)="marcarNoAsistio()" *ngIf="esReprogramable(r.rsr_estado)">Marcar como no asistió</ion-button>
+          <ion-button expand="block" fill="outline" color="danger" (click)="cambiarEstado('cancelada')" *ngIf="esReprogramable(r.rsr_estado)">Cancelar cita</ion-button>
+        </div>
+      </ng-container>
+
+      <!-- Reprogramación -->
+      <ng-container *ngIf="reprogramando">
+        <p class="hint">Actual: <strong>{{ r.rsr_fecha | date:'dd/MM/yyyy' }} {{ r.rsr_hora }}</strong> · {{ nombrePaciente(r) }}</p>
+        <ion-item>
+          <ion-label position="stacked">Nueva fecha</ion-label>
+          <ion-input type="date" [(ngModel)]="fechaNueva" (ngModelChange)="buscarBloques()"></ion-input>
+        </ion-item>
+
+        <div class="cargando-contenedor" *ngIf="buscandoBloques"><ion-spinner name="crescent"></ion-spinner></div>
+
+        <p class="hint" *ngIf="!buscandoBloques && bloquesNuevos.length === 0">No hay agenda planificada para esa fecha.</p>
+
+        <div class="repro-bloque" *ngFor="let b of bloquesNuevos">
+          <strong>{{ b.pln_especialidad_nombre }} · {{ b.pln_medico_nombre }}</strong>
+          <small>{{ b.pln_consultorio_nombre }} · cupos {{ r.rsr_modalidad }}: {{ cuposDisponibles(b) }}</small>
+          <div class="repro-horas">
+            <button type="button" *ngFor="let h of b.pln_horas" class="repro-hora"
+                    [class.activa]="elegido?.bloque?.pln_id === b.pln_id && elegido?.hora === h"
+                    [class.actual]="esHoraActual(b, h)"
+                    [disabled]="horaDeshabilitada(b, h)" (click)="elegirHora(b, h)">{{ h }}</button>
+          </div>
+        </div>
+
+        <div class="botones-accion">
+          <ion-button expand="block" [disabled]="!elegido || guardando" (click)="confirmarReprogramacion()">
+            <ion-spinner name="crescent" slot="start" *ngIf="guardando"></ion-spinner>
+            {{ elegido ? 'Mover a ' + (fechaNueva | date:'dd/MM/yyyy') + ' ' + elegido.hora : 'Elija una hora' }}
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="cancelarReprogramacion()">Volver</ion-button>
+        </div>
+      </ng-container>
+    </ion-content>
+  </ng-template>
+</ion-modal>

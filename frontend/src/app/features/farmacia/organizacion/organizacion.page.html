@@ -1,0 +1,119 @@
+<ion-content class="pagina-farmacia">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Organización</h1>
+      <p class="page-subtitulo">Departamentos, sucursales y permisos por rol de Farmadoc.</p>
+    </div>
+  </div>
+
+  <ion-segment [(ngModel)]="pestana" class="pestanas">
+    <ion-segment-button value="departamentos"><ion-label>Departamentos</ion-label></ion-segment-button>
+    <ion-segment-button value="sucursales"><ion-label>Sucursales</ion-label></ion-segment-button>
+    <ion-segment-button value="permisos" *ngIf="roles.length"><ion-label>Permisos</ion-label></ion-segment-button>
+  </ion-segment>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando">
+    <!-- DEPARTAMENTOS -->
+    <ng-container *ngIf="pestana === 'departamentos'">
+      <app-section-card *ngIf="formDep" [titulo]="formDep.id ? 'Editar departamento' : 'Nuevo departamento'">
+        <ion-list>
+          <ion-item><ion-label position="stacked">Nombre <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="formDep.nombre"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Descripción</ion-label><ion-input [(ngModel)]="formDep.descripcion"></ion-input></ion-item>
+          <ng-container *ngIf="!formDep.id">
+            <ion-item><ion-label position="stacked">Primera sucursal <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="formDep.sucursalNombre"></ion-input></ion-item>
+            <ion-item><ion-label position="stacked">Dirección de la sucursal</ion-label><ion-input [(ngModel)]="formDep.sucursalDireccion"></ion-input></ion-item>
+          </ng-container>
+        </ion-list>
+        <div class="acciones">
+          <ion-button fill="outline" (click)="formDep = null">Cancelar</ion-button>
+          <ion-button [disabled]="guardando" (click)="guardarDep()">Guardar</ion-button>
+        </div>
+      </app-section-card>
+
+      <app-section-card *ngIf="!formDep" titulo="Departamentos">
+        <div class="acciones"><ion-button size="small" (click)="nuevoDep()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo departamento</ion-button></div>
+        <div class="tabla-scroll">
+          <table class="tabla-kardex">
+            <thead><tr><th>Nombre</th><th>Descripción</th><th class="num">Sucursales activas</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let d of departamentos">
+                <td>{{ d.fdd_nombre }}</td><td>{{ d.fdd_descripcion || '—' }}</td><td class="num">{{ d.fdd_sucursales_activas }}</td>
+                <td><app-status-chip [tono]="d.fdd_activo ? 'success' : 'neutral'" [texto]="d.fdd_activo ? 'Activo' : 'Inactivo'"></app-status-chip></td>
+                <td class="celda-acciones">
+                  <ion-button size="small" fill="clear" (click)="editarDep(d)">Editar</ion-button>
+                  <ion-button size="small" fill="clear" [color]="d.fdd_activo ? 'danger' : 'success'" (click)="cambiarEstadoDep(d)">{{ d.fdd_activo ? 'Dar de baja' : 'Reactivar' }}</ion-button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </app-section-card>
+    </ng-container>
+
+    <!-- SUCURSALES -->
+    <ng-container *ngIf="pestana === 'sucursales'">
+      <app-section-card *ngIf="formSuc" [titulo]="formSuc.id ? 'Editar sucursal' : 'Nueva sucursal'">
+        <ion-list>
+          <ion-item><ion-label position="stacked">Nombre <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="formSuc.nombre"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Dirección</ion-label><ion-input [(ngModel)]="formSuc.direccion"></ion-input></ion-item>
+          <ion-item>
+            <ion-label position="stacked">Departamento <span class="requerido">*</span></ion-label>
+            <ion-select [(ngModel)]="formSuc.departamentoId" interface="popover" placeholder="Selecciona">
+              <ion-select-option *ngFor="let d of departamentosActivos" [value]="d.fdd_id">{{ d.fdd_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+        </ion-list>
+        <div class="acciones">
+          <ion-button fill="outline" (click)="formSuc = null">Cancelar</ion-button>
+          <ion-button [disabled]="guardando" (click)="guardarSuc()">Guardar</ion-button>
+        </div>
+      </app-section-card>
+
+      <app-section-card *ngIf="!formSuc" titulo="Sucursales">
+        <div class="acciones"><ion-button size="small" (click)="nuevaSuc()"><ion-icon name="add-outline" slot="start"></ion-icon>Nueva sucursal</ion-button></div>
+        <div class="tabla-scroll">
+          <table class="tabla-kardex">
+            <thead><tr><th>Sucursal</th><th>Departamento</th><th>Dirección</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let s of sucursales">
+                <td>{{ s.fds_nombre }}</td><td>{{ s.fds_departamento_nombre }}</td><td>{{ s.fds_direccion || '—' }}</td>
+                <td><app-status-chip [tono]="s.fds_activo ? 'success' : 'neutral'" [texto]="s.fds_activo ? 'Activa' : 'Inactiva'"></app-status-chip></td>
+                <td class="celda-acciones">
+                  <ion-button size="small" fill="clear" (click)="editarSuc(s)">Editar</ion-button>
+                  <ion-button size="small" fill="clear" [color]="s.fds_activo ? 'danger' : 'success'" (click)="cambiarEstadoSuc(s)">{{ s.fds_activo ? 'Desactivar' : 'Reactivar' }}</ion-button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </app-section-card>
+    </ng-container>
+
+    <!-- PERMISOS -->
+    <ng-container *ngIf="pestana === 'permisos' && rolSeleccionado">
+      <app-section-card titulo="Permisos por rol">
+        <ion-select [(ngModel)]="rolPermisosId" interface="popover" label="Rol" labelPlacement="stacked">
+          <ion-select-option *ngFor="let r of roles" [value]="r.rls_id">{{ r.rls_nombre }}</ion-select-option>
+        </ion-select>
+        <p class="nota" *ngIf="rolSeleccionado.solo_lectura">El rol Administrador siempre tiene acceso total y no se puede modificar.</p>
+        <p class="nota">Movimientos: «Crear» permite cargar y enviar; «Editar» permite validar y devolver; «Eliminar» permite ver todas las sucursales y los borradores ajenos.</p>
+        <div class="tabla-scroll">
+          <table class="tabla-kardex">
+            <thead><tr><th>Módulo</th><th class="centro" *ngFor="let a of acciones">{{ a.nombre }}</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let m of modulos">
+                <td>{{ m.nombre }}</td>
+                <td class="centro" *ngFor="let a of acciones">
+                  <ion-checkbox [(ngModel)]="rolSeleccionado.permisos[m.clave][a.clave]" [disabled]="rolSeleccionado.solo_lectura" [attr.aria-label]="a.nombre + ' ' + m.nombre"></ion-checkbox>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="acciones" *ngIf="!rolSeleccionado.solo_lectura"><ion-button [disabled]="guardando" (click)="guardarPermisos()">Guardar permisos</ion-button></div>
+      </app-section-card>
+    </ng-container>
+  </ng-container>
+</ion-content>

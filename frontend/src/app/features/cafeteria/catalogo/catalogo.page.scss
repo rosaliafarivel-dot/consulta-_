@@ -1,0 +1,19 @@
+@use '../comun';
+
+.segmento { margin: 0 16px 12px; width: calc(100% - 32px); }
+
+.imagen-campo { display: flex; gap: 12px; align-items: center; padding: 0 16px 12px; flex-wrap: wrap; }
+.miniatura {
+  width: 84px; height: 84px; border-radius: 12px; overflow: hidden; flex: none;
+  border: 1px dashed var(--ion-color-medium-tint); display: flex; align-items: center; justify-content: center;
+  img { width: 100%; height: 100%; object-fit: cover; }
+  .vacio { font-size: 2rem; color: var(--ion-color-medium); }
+}
+.imagen-acciones { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.boton-archivo {
+  display: inline-block; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600;
+  border: 1px solid var(--ion-color-primary); color: var(--ion-color-primary);
+  &:hover { background: var(--ion-color-light); }
+}
+.celda-articulo { display: flex; align-items: center; gap: 10px; }
+.mini { width: 40px; height: 40px; border-radius: 8px; overflow: hidden; flex: none; background: var(--ion-color-light); }

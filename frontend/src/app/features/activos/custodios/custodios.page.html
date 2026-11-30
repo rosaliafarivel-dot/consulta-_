@@ -1,0 +1,50 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Custodios</h1>
+      <p class="page-subtitulo">Funcionarios a cuyo cargo están los activos</p>
+    </div>
+    <div class="page-header-right" *ngIf="vista === 'listado'">
+      <ion-button (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo custodio</ion-button>
+    </div>
+  </div>
+
+  <div class="form-panel" *ngIf="vista === 'listado'">
+    <app-section-card [titulo]="'Custodios (' + items.length + ')'">
+      <app-loading-state *ngIf="cargando" texto="Cargando custodios…"></app-loading-state>
+      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+        [buscable]="true" placeholderBusqueda="Buscar por nombre, CI, cargo o área…" [porPagina]="50" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
+        mensajeVacio="No hay custodios" (filaSeleccionada)="editar($event)"></app-data-table>
+    </app-section-card>
+  </div>
+
+  <div class="form-panel" *ngIf="vista === 'formulario'">
+    <app-section-card [titulo]="editandoId ? 'Editar custodio' : 'Nuevo custodio'">
+      <ion-list>
+        <ion-item><ion-label position="stacked">Nombre <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.nombre"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Apellido</ion-label><ion-input [(ngModel)]="form.apellido"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">CI</ion-label><ion-input [(ngModel)]="form.ci"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Cargo <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.cargo"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Modalidad</ion-label><ion-input [(ngModel)]="form.modalidad"></ion-input></ion-item>
+        <ion-item>
+          <ion-label position="stacked">Área</ion-label>
+          <ion-select [(ngModel)]="form.areaId" interface="popover">
+            <ion-select-option [value]="null">Sin área</ion-select-option>
+            <ion-select-option *ngFor="let a of areas" [value]="a.id">{{ a.nombre }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">ID de usuario INTEGRA (para «Mis activos»)</ion-label>
+          <ion-input type="number" [(ngModel)]="form.usuarioId"></ion-input>
+        </ion-item>
+        <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-textarea [(ngModel)]="form.observaciones" rows="2"></ion-textarea></ion-item>
+      </ion-list>
+      <div class="acciones">
+        <ion-button [disabled]="guardando" (click)="guardar()">Guardar</ion-button>
+        <ion-button fill="outline" (click)="cancelar()">Cancelar</ion-button>
+        <ion-button *ngIf="editandoId" fill="outline" (click)="informeAsignados()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Informe de activos asignados</ion-button>
+        <ion-button *ngIf="editandoId" color="danger" fill="clear" (click)="quitar()">Quitar</ion-button>
+      </div>
+    </app-section-card>
+  </div>
+</ion-content>

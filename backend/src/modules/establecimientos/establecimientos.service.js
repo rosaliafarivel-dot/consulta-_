@@ -3,9 +3,11 @@ const ApiError = require('../../utils/api-error');
 
 const ESTADOS_VALIDOS = ['activo', 'inactivo'];
 
-async function listar() {
+async function listar({ paraLogin = false } = {}) {
   const registros = await prisma.establecimiento.findMany({ orderBy: { id: 'asc' } });
-  return registros.map(mapEstablecimiento);
+  const opciones = registros.map(mapEstablecimiento);
+  const principal = require('../../config/servidor-principal-local');
+  return paraLogin && principal.habilitado() ? [principal.opcionPrincipal(), ...opciones] : opciones;
 }
 
 /**

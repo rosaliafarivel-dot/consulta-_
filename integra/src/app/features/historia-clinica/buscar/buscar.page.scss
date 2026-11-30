@@ -1,5 +1,0 @@
-.buscador-contenedor { padding: 14px; }
-.fila-busqueda { display: flex; align-items: center; gap: 8px; padding: 0 12px; width: 100%; }
-.buscador-input { flex: 1; }
-.btn-buscar { margin-top: 8px; --border-radius: var(--app-radius-md); height: 48px; font-size: 15px; font-weight: 600; }
-.avatar-iniciales { width: 42px; height: 42px; border-radius: 50%; background: var(--ion-color-tertiary); color: white; font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; &[data-genero="M"] { background: var(--ion-color-primary); } &[data-genero="F"] { background: #9C27B0; } }

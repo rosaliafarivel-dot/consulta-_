@@ -1,0 +1,368 @@
+
+// ───────────────────────────────────────────────────────────────────────────
+// Inventario Institucional (almacén central: ingresos con lote, salidas, kardex,
+// cierre mensual). Portado del módulo PHP/Laravel «inventario-cajasalud».
+// Tablas con prefijo iin_ para no chocar con «Almacenes» (almacenes_*, lotes_almacen…).
+// ───────────────────────────────────────────────────────────────────────────
+
+// Almacén físico (p. ej. REGIONAL LA PAZ). Cada lote pertenece a UN almacén: el stock, las salidas,
+// el kardex y el cierre mensual se calculan por almacén.
+model IinAlmacen {
+  id     Int     @id @default(autoincrement()) @map("alm_id")
+  nombre String  @unique @map("alm_nombre")
+  activo Boolean @default(true) @map("alm_activo")
+
+  ingresos IinIngreso[]
+  salidas  IinSalida[]
+  lotes    IinLote[]
+  minimos  IinStockMinimo[]
+  accesos  IinUsuarioAlmacen[]
+  transferenciasOrigen  IinTransferencia[] @relation("TransferenciaOrigen")
+  transferenciasDestino IinTransferencia[] @relation("TransferenciaDestino")
+  reembolsos IinReembolso[]
+
+  @@map("iin_almacenes")
+}
+
+model IinPartida {
+  id     Int     @id @default(autoincrement()) @map("par_id")
+  codigo String  @unique @map("par_codigo")
+  nombre String  @map("par_nombre")
+  activo Boolean @default(true) @map("par_activo")
+
+  productos IinProducto[]
+
+  @@map("iin_partidas")
+}
+
+model IinProducto {
+  id                 Int      @id @default(autoincrement()) @map("prd_id")
+  codigo             String   @unique @map("prd_codigo")
+  partidaId          Int?     @map("prd_partida_id")
+  nombre             String   @map("prd_nombre")
+  tipoProducto       String   @default("MEDICAMENTOS E INSUMOS MEDICOS") @map("prd_tipo_producto")
+  grupoProducto      String?  @map("prd_grupo_producto")
+  concentracion      String?  @map("prd_concentracion")
+  formaFarmaceutica  String?  @map("prd_forma_farmaceutica")
+  unidadPresentacion String   @default("Unidad") @map("prd_unidad_presentacion")
+  stockMinimo        Int      @default(0) @map("prd_stock_minimo")
+  descripcion        String?  @map("prd_descripcion")
+  activo             Boolean  @default(true) @map("prd_activo")
+  creadoEn           DateTime @default(now()) @map("prd_creado_en")
+  actualizadoEn      DateTime @updatedAt @map("prd_actualizado_en")
+
+  partida IinPartida? @relation(fields: [partidaId], references: [id])
+  lotes   IinLote[]
+  minimos IinStockMinimo[]
+  reembolsos IinReembolsoDetalle[]
+
+  @@index([nombre], map: "iin_productos_nombre_idx")
+  @@map("iin_productos")
+}
+
+model IinProveedor {
+  id        Int      @id @default(autoincrement()) @map("prv_id")
+  nombre    String   @map("prv_nombre")
+  nit       String?  @map("prv_nit")
+  contacto  String?  @map("prv_contacto")
+  telefono  String?  @map("prv_telefono")
+  direccion String?  @map("prv_direccion")
+  activo    Boolean  @default(true) @map("prv_activo")
+  creadoEn  DateTime @default(now()) @map("prv_creado_en")
+
+  ingresos IinIngreso[]
+  lotes    IinLote[]
+
+  // Unicidad sin distinguir mayúsculas: índice funcional en la migración (lower(prv_nombre)).
+  @@map("iin_proveedores")
+}
+
+model IinUnidad {
+  id     Int     @id @default(autoincrement()) @map("uni_id")
+  nombre String  @unique @map("uni_nombre")
+  sigla  String? @map("uni_sigla")
+  tipo   String? @map("uni_tipo")
+  activo Boolean @default(true) @map("uni_activo")
+
+  salidas IinSalida[]
+
+  @@map("iin_unidades")
+}
+
+model IinIngreso {
+  id                Int      @id @default(autoincrement()) @map("ing_id")
+  proveedorId       Int      @map("ing_proveedor_id")
+  usuarioId         Int?     @map("ing_usuario_id")
+  almacen           String   @map("ing_almacen") // etiqueta (copia del nombre del almacén al registrar)
+  almacenId         Int      @map("ing_almacen_id")
+  fechaIngreso      DateTime @map("ing_fecha_ingreso") @db.Date
+  numeroNota        String?  @unique @map("ing_numero_nota")
+  numeroRemision    String?  @map("ing_numero_remision")
+  numeroFactura     String?  @map("ing_numero_factura")
+  numeroOrdenCompra String?  @map("ing_numero_orden_compra")
+  tipoIngreso       String   @default("compra_local") @map("ing_tipo_ingreso")
+  observacion       String?  @map("ing_observacion")
+  recibidoPor       String   @map("ing_recibido_por")
+  autorizadoPor     String   @default("CAJA NACIONAL DE CAMINOS") @map("ing_autorizado_por")
+  creadoEn          DateTime @default(now()) @map("ing_creado_en")
+
+  proveedor IinProveedor @relation(fields: [proveedorId], references: [id])
+  almacenRef IinAlmacen  @relation(fields: [almacenId], references: [id])
+  lotes     IinLote[]
+  // Los reembolsos se registran en su módulo y no como lotes físicos.
+
+  @@index([fechaIngreso], map: "iin_ingresos_fecha_idx")
+  @@map("iin_ingresos")
+}
+
+// Compras externas de medicamentos realizadas por pacientes. Este registro es
+// contable/documental y no modifica existencias del almacén.
+model IinReembolso {
+  id        Int      @id @default(autoincrement()) @map("rmb_id")
+  numero    String   @unique @map("rmb_numero")
+  almacenId Int      @map("rmb_almacen_id")
+  fecha     DateTime @map("rmb_fecha") @db.Date
+  responsable String @map("rmb_responsable")
+  observacion String? @map("rmb_observacion")
+  usuarioId Int      @map("rmb_usuario_id")
+  creadoEn  DateTime @default(now()) @map("rmb_creado_en")
+
+  almacen IinAlmacen @relation(fields: [almacenId], references: [id])
+  detalles IinReembolsoDetalle[]
+
+  @@index([almacenId, fecha], map: "iin_reembolsos_almacen_fecha_idx")
+  @@map("iin_reembolsos")
+}
+
+model IinReembolsoDetalle {
+  id             Int      @id @default(autoincrement()) @map("rbd_id")
+  reembolsoId    Int      @map("rbd_reembolso_id")
+  productoId     Int      @map("rbd_producto_id")
+  referencia     String   @map("rbd_referencia") // paciente y/o número de factura
+  cantidad       Int      @map("rbd_cantidad")
+  precioUnitario Decimal  @map("rbd_precio_unitario") @db.Decimal(14, 6)
+  creadoEn       DateTime @default(now()) @map("rbd_creado_en")
+
+  reembolso IinReembolso @relation(fields: [reembolsoId], references: [id], onDelete: Cascade)
+  producto IinProducto @relation(fields: [productoId], references: [id])
+
+  @@index([reembolsoId], map: "iin_reembolso_detalles_reembolso_idx")
+  @@index([productoId], map: "iin_reembolso_detalles_producto_idx")
+  @@map("iin_reembolso_detalles")
+}
+
+model IinLote {
+  id             Int       @id @default(autoincrement()) @map("lot_id")
+  productoId     Int       @map("lot_producto_id")
+  ingresoId      Int?      @map("lot_ingreso_id")
+  proveedorId    Int?      @map("lot_proveedor_id")
+  almacenId      Int       @map("lot_almacen_id")
+  transferenciaId Int?     @map("lot_transferencia_id") // lote creado por una transferencia entre almacenes
+  codigoLote     String    @map("lot_codigo")
+  fechaVencimiento DateTime? @map("lot_fecha_vencimiento") @db.Date
+  cantidadInicial Int      @map("lot_cantidad_inicial")
+  cantidadActual Int       @map("lot_cantidad_actual")
+  precioUnitario Decimal   @default(0) @map("lot_precio_unitario") @db.Decimal(14, 6)
+  importeTotal   Decimal   @default(0) @map("lot_importe_total") @db.Decimal(14, 2)
+  creadoEn       DateTime  @default(now()) @map("lot_creado_en")
+
+  producto  IinProducto  @relation(fields: [productoId], references: [id])
+  ingreso   IinIngreso?  @relation(fields: [ingresoId], references: [id])
+  proveedor IinProveedor? @relation(fields: [proveedorId], references: [id])
+  almacen   IinAlmacen   @relation(fields: [almacenId], references: [id])
+  transferencia IinTransferencia? @relation("LotesDeTransferencia", fields: [transferenciaId], references: [id])
+  transferenciasOrigen  IinTransferenciaDetalle[] @relation("DetalleLoteOrigen")
+  transferenciasDestino IinTransferenciaDetalle[] @relation("DetalleLoteDestino")
+  salidas   IinSalidaDetalle[]
+  ajustes   IinAjuste[]
+
+  // CHECK (lot_cantidad_actual >= 0) vive en la migración: la base nunca acepta stock negativo.
+  @@index([productoId, cantidadActual], map: "iin_lotes_producto_stock_idx")
+  @@index([almacenId, productoId], map: "iin_lotes_almacen_idx")
+  @@map("iin_lotes")
+}
+
+model IinSalida {
+  id            Int      @id @default(autoincrement()) @map("sal_id")
+  numeroSalida  Int?     @unique @map("sal_numero")
+  fechaSalida   DateTime @map("sal_fecha") @db.Date
+  almacenOrigen String   @map("sal_almacen_origen")
+  almacenId     Int      @map("sal_almacen_id")
+  numeroPedido  String?  @map("sal_numero_pedido")
+  unidadId      Int      @map("sal_unidad_id")
+  solicitadoPor String   @map("sal_solicitado_por")
+  entregadoA    String?  @map("sal_entregado_a")
+  observaciones String?  @map("sal_observaciones")
+  estado        String   @default("ACTIVA") @map("sal_estado") // ACTIVA | ANULADA
+  usuarioId     Int      @map("sal_usuario_id")
+  creadoEn      DateTime @default(now()) @map("sal_creado_en")
+  motivoAnulacion String? @map("sal_motivo_anulacion")
+  anuladaEn     DateTime? @map("sal_anulada_en")
+  anuladaPor    Int?     @map("sal_anulada_por")
+
+  unidad   IinUnidad @relation(fields: [unidadId], references: [id])
+  almacenRef IinAlmacen @relation(fields: [almacenId], references: [id])
+  detalles IinSalidaDetalle[]
+
+  @@index([fechaSalida], map: "iin_salidas_fecha_idx")
+  @@map("iin_salidas")
+}
+
+model IinSalidaDetalle {
+  id       Int @id @default(autoincrement()) @map("sdt_id")
+  salidaId Int @map("sdt_salida_id")
+  loteId   Int @map("sdt_lote_id")
+  cantidad Int @map("sdt_cantidad")
+
+  salida IinSalida @relation(fields: [salidaId], references: [id], onDelete: Cascade)
+  lote   IinLote   @relation(fields: [loteId], references: [id])
+
+  @@index([loteId], map: "iin_salida_detalles_lote_idx")
+  @@map("iin_salida_detalles")
+}
+
+model IinCierre {
+  id                           Int       @id @default(autoincrement()) @map("cie_id")
+  almacen                      String    @default("REGIONAL LA PAZ") @map("cie_almacen")
+  periodo                      DateTime  @map("cie_periodo") @db.Date // primer día del mes cerrado
+  fechaDesde                   DateTime  @map("cie_fecha_desde") @db.Date
+  fechaHasta                   DateTime  @map("cie_fecha_hasta") @db.Date
+  usuarioId                    Int?      @map("cie_usuario_id")
+  estado                       String    @default("CERRADO") @map("cie_estado")
+  totalItems                   Int       @default(0) @map("cie_total_items")
+  importeSaldoAnterior         Decimal   @default(0) @map("cie_importe_saldo_anterior") @db.Decimal(16, 2)
+  importeIngresosTransferencia Decimal   @default(0) @map("cie_importe_ing_transferencia") @db.Decimal(16, 2)
+  importeIngresosCompraLocal   Decimal   @default(0) @map("cie_importe_ing_compra_local") @db.Decimal(16, 2)
+  importeTotalIngresos         Decimal   @default(0) @map("cie_importe_total_ingresos") @db.Decimal(16, 2)
+  importeEgresos               Decimal   @default(0) @map("cie_importe_egresos") @db.Decimal(16, 2)
+  importeSaldoMes              Decimal   @default(0) @map("cie_importe_saldo_mes") @db.Decimal(16, 2)
+  observacion                  String?   @map("cie_observacion")
+  cerradoEn                    DateTime? @map("cie_cerrado_en")
+  creadoEn                     DateTime  @default(now()) @map("cie_creado_en")
+
+  detalles IinCierreDetalle[]
+
+  @@unique([almacen, periodo], map: "iin_cierres_almacen_periodo_key")
+  @@map("iin_cierres")
+}
+
+model IinCierreDetalle {
+  id                    Int     @id @default(autoincrement()) @map("cid_id")
+  cierreId              Int     @map("cid_cierre_id")
+  productoId            Int?    @map("cid_producto_id")
+  partidaCodigo         String? @map("cid_partida_codigo")
+  codigo                String? @map("cid_codigo")
+  descripcion           String  @map("cid_descripcion")
+  formaFarmaceutica     String? @map("cid_forma_farmaceutica")
+  grupoProducto         String? @map("cid_grupo_producto")
+  saldoAnteriorCantidad Decimal @default(0) @map("cid_saldo_ant_cantidad") @db.Decimal(16, 3)
+  saldoAnteriorPrecio   Decimal @default(0) @map("cid_saldo_ant_precio") @db.Decimal(16, 6)
+  saldoAnteriorImporte  Decimal @default(0) @map("cid_saldo_ant_importe") @db.Decimal(16, 2)
+  transferenciaCantidad Decimal @default(0) @map("cid_transf_cantidad") @db.Decimal(16, 3)
+  transferenciaPrecio   Decimal @default(0) @map("cid_transf_precio") @db.Decimal(16, 6)
+  transferenciaImporte  Decimal @default(0) @map("cid_transf_importe") @db.Decimal(16, 2)
+  compraLocalCantidad   Decimal @default(0) @map("cid_compra_cantidad") @db.Decimal(16, 3)
+  compraLocalPrecio     Decimal @default(0) @map("cid_compra_precio") @db.Decimal(16, 6)
+  compraLocalImporte    Decimal @default(0) @map("cid_compra_importe") @db.Decimal(16, 2)
+  totalIngresosCantidad Decimal @default(0) @map("cid_ingresos_cantidad") @db.Decimal(16, 3)
+  totalIngresosPrecio   Decimal @default(0) @map("cid_ingresos_precio") @db.Decimal(16, 6)
+  totalIngresosImporte  Decimal @default(0) @map("cid_ingresos_importe") @db.Decimal(16, 2)
+  egresoCantidad        Decimal @default(0) @map("cid_egreso_cantidad") @db.Decimal(16, 3)
+  egresoImporte         Decimal @default(0) @map("cid_egreso_importe") @db.Decimal(16, 2)
+  saldoMesCantidad      Decimal @default(0) @map("cid_saldo_cantidad") @db.Decimal(16, 3)
+  saldoMesPrecio        Decimal @default(0) @map("cid_saldo_precio") @db.Decimal(16, 6)
+  saldoMesImporte       Decimal @default(0) @map("cid_saldo_importe") @db.Decimal(16, 2)
+
+  cierre IinCierre @relation(fields: [cierreId], references: [id], onDelete: Cascade)
+
+  @@index([cierreId], map: "iin_cierre_detalles_cierre_idx")
+  @@map("iin_cierre_detalles")
+}
+
+// Bajas y ajustes que DISMINUYEN stock (vencimiento, merma, daño, diferencia de conteo). Un sobrante se
+// registra como ingreso (tipo «otro»), para que siempre quede un documento de respaldo.
+model IinAjuste {
+  id        Int      @id @default(autoincrement()) @map("aju_id")
+  loteId    Int      @map("aju_lote_id")
+  tipo      String   @map("aju_tipo") // VENCIMIENTO | MERMA | DANO | CONTEO
+  cantidad  Int      @map("aju_cantidad")
+  motivo    String   @map("aju_motivo")
+  fecha     DateTime @map("aju_fecha") @db.Date
+  usuarioId Int      @map("aju_usuario_id")
+  creadoEn  DateTime @default(now()) @map("aju_creado_en")
+
+  lote IinLote @relation(fields: [loteId], references: [id])
+
+  @@index([fecha], map: "iin_ajustes_fecha_idx")
+  @@index([loteId], map: "iin_ajustes_lote_idx")
+  @@map("iin_ajustes")
+}
+
+// Stock mínimo por producto y almacén. Si no hay fila, rige el mínimo general del producto (prd_stock_minimo).
+model IinStockMinimo {
+  id         Int @id @default(autoincrement()) @map("smi_id")
+  productoId Int @map("smi_producto_id")
+  almacenId  Int @map("smi_almacen_id")
+  minimo     Int @map("smi_minimo")
+
+  producto IinProducto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  almacen  IinAlmacen  @relation(fields: [almacenId], references: [id], onDelete: Cascade)
+
+  @@unique([productoId, almacenId], map: "iin_stock_minimos_producto_almacen_key")
+  @@map("iin_stock_minimos")
+}
+
+// Almacenes que puede ver y operar cada usuario. Sin ninguna fila = todos (transición); ver IIN_ALMACEN_ESTRICTO.
+// El admin siempre ve todos. usuarioId referencia usuarios.srs_id (sin FK, igual que el resto del módulo).
+model IinUsuarioAlmacen {
+  id        Int @id @default(autoincrement()) @map("ual_id")
+  usuarioId Int @map("ual_usuario_id")
+  almacenId Int @map("ual_almacen_id")
+
+  almacen IinAlmacen @relation(fields: [almacenId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, almacenId], map: "iin_usuario_almacenes_usuario_almacen_key")
+  @@index([usuarioId], map: "iin_usuario_almacenes_usuario_idx")
+  @@map("iin_usuario_almacenes")
+}
+
+// Movimiento único «sale de A → entra a B»: descuenta los lotes de origen y crea los de destino con el mismo
+// lote, vencimiento y precio. En el cierre cuenta como egreso en A y como ingreso «Transferencia» en B.
+model IinTransferencia {
+  id              Int       @id @default(autoincrement()) @map("trf_id")
+  numero          Int?      @unique @map("trf_numero")
+  fecha           DateTime  @map("trf_fecha") @db.Date
+  origenId        Int       @map("trf_origen_id")
+  destinoId       Int       @map("trf_destino_id")
+  observaciones   String?   @map("trf_observaciones")
+  estado          String    @default("ACTIVA") @map("trf_estado") // ACTIVA | ANULADA
+  usuarioId       Int       @map("trf_usuario_id")
+  creadoEn        DateTime  @default(now()) @map("trf_creado_en")
+  motivoAnulacion String?   @map("trf_motivo_anulacion")
+  anuladaEn       DateTime? @map("trf_anulada_en")
+  anuladaPor      Int?      @map("trf_anulada_por")
+
+  origen   IinAlmacen @relation("TransferenciaOrigen", fields: [origenId], references: [id])
+  destino  IinAlmacen @relation("TransferenciaDestino", fields: [destinoId], references: [id])
+  detalles IinTransferenciaDetalle[]
+  lotes    IinLote[] @relation("LotesDeTransferencia")
+
+  @@index([fecha], map: "iin_transferencias_fecha_idx")
+  @@map("iin_transferencias")
+}
+
+model IinTransferenciaDetalle {
+  id            Int  @id @default(autoincrement()) @map("tdt_id")
+  transferenciaId Int @map("tdt_transferencia_id")
+  loteOrigenId  Int  @map("tdt_lote_origen_id")
+  loteDestinoId Int? @map("tdt_lote_destino_id")
+  cantidad      Int  @map("tdt_cantidad")
+
+  transferencia IinTransferencia @relation(fields: [transferenciaId], references: [id], onDelete: Cascade)
+  loteOrigen    IinLote  @relation("DetalleLoteOrigen", fields: [loteOrigenId], references: [id])
+  loteDestino   IinLote? @relation("DetalleLoteDestino", fields: [loteDestinoId], references: [id], onDelete: SetNull)
+
+  @@index([transferenciaId], map: "iin_transferencia_detalles_trf_idx")
+  @@index([loteOrigenId], map: "iin_transferencia_detalles_origen_idx")
+  @@map("iin_transferencia_detalles")
+}

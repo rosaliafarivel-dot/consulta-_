@@ -1,0 +1,46 @@
+{
+  "beneficiarios": [
+    {
+      "bnf_id": 1,
+      "bnf_asegurado_id": 1,
+      "bnf_ci": "8456789",
+      "bnf_ci_expedicion": "LP",
+      "bnf_nombre": "Rosa",
+      "bnf_apellido_paterno": "Mamani",
+      "bnf_apellido_materno": "Chura",
+      "bnf_fecha_nacimiento": "1988-05-12",
+      "bnf_genero": "F",
+      "bnf_relacion_familiar": "conyuge",
+      "bnf_fecha_afiliacion": "2019-03-10",
+      "bnf_estado": "activo"
+    },
+    {
+      "bnf_id": 2,
+      "bnf_asegurado_id": 1,
+      "bnf_ci": "12345678",
+      "bnf_ci_expedicion": "LP",
+      "bnf_nombre": "Diego Alejandro",
+      "bnf_apellido_paterno": "Mamani",
+      "bnf_apellido_materno": "Chura",
+      "bnf_fecha_nacimiento": "2010-09-25",
+      "bnf_genero": "M",
+      "bnf_relacion_familiar": "hijo",
+      "bnf_fecha_afiliacion": "2019-03-10",
+      "bnf_estado": "activo"
+    },
+    {
+      "bnf_id": 3,
+      "bnf_asegurado_id": 2,
+      "bnf_ci": "6789012",
+      "bnf_ci_expedicion": "CB",
+      "bnf_nombre": "Luis Fernando",
+      "bnf_apellido_paterno": "García",
+      "bnf_apellido_materno": "Torrez",
+      "bnf_fecha_nacimiento": "2015-02-14",
+      "bnf_genero": "M",
+      "bnf_relacion_familiar": "hijo",
+      "bnf_fecha_afiliacion": "2020-06-22",
+      "bnf_estado": "activo"
+    }
+  ]
+}

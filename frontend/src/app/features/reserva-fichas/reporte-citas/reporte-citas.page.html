@@ -1,0 +1,100 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Reporte de citas</h1>
+      <p class="page-subtitulo">{{ filas.length }} cita(s) {{ tituloPeriodo }}</p>
+    </div>
+    <div class="rep-exportar">
+      <ion-button fill="outline" (click)="exportarWord()" [disabled]="!filas.length || cargando">
+        <ion-icon slot="start" name="document-text-outline"></ion-icon>Word
+      </ion-button>
+      <ion-button fill="outline" (click)="exportarCsv()" [disabled]="!filas.length || cargando">
+        <ion-icon slot="start" name="download-outline"></ion-icon>CSV (Excel)
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- Período -->
+  <div class="rep-atajos">
+    <ion-chip *ngFor="let a of atajos" [outline]="atajoActivo !== a.valor" [color]="atajoActivo === a.valor ? 'primary' : 'medium'"
+              (click)="aplicarAtajo(a.valor)">{{ a.etiqueta }}</ion-chip>
+  </div>
+  <div class="rep-filtros">
+    <ion-item class="rep-filtro">
+      <ion-label position="stacked">Desde</ion-label>
+      <ion-input type="date" [(ngModel)]="desde" (ngModelChange)="cambioFechas()"></ion-input>
+    </ion-item>
+    <ion-item class="rep-filtro">
+      <ion-label position="stacked">Hasta</ion-label>
+      <ion-input type="date" [(ngModel)]="hasta" (ngModelChange)="cambioFechas()"></ion-input>
+    </ion-item>
+    <ion-item class="rep-filtro">
+      <ion-label>Médico</ion-label>
+      <ion-select [(ngModel)]="filtros.medicoId" (ngModelChange)="armar()" interface="popover">
+        <ion-select-option [value]="null">Todos</ion-select-option>
+        <ion-select-option *ngFor="let m of medicos" [value]="m.mdc_id">{{ m.mdc_apellido_paterno }}, {{ m.mdc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="rep-filtro">
+      <ion-label>Especialidad</ion-label>
+      <ion-select [(ngModel)]="filtros.especialidadId" (ngModelChange)="armar()" interface="popover">
+        <ion-select-option [value]="null">Todas</ion-select-option>
+        <ion-select-option *ngFor="let e of especialidades" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="rep-filtro">
+      <ion-label>Estado</ion-label>
+      <ion-select [(ngModel)]="filtros.estado" (ngModelChange)="armar()" interface="popover">
+        <ion-select-option *ngFor="let e of estados" [value]="e">{{ etiquetaEstado(e) }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-searchbar [(ngModel)]="filtros.texto" (ionInput)="armar()" [debounce]="250" mode="md" class="rep-busqueda"
+                   placeholder="Paciente, documento o médico"></ion-searchbar>
+    <ion-button *ngIf="hayFiltros" fill="clear" size="small" (click)="limpiarFiltros()">Limpiar</ion-button>
+  </div>
+
+  <p class="rep-aviso" *ngIf="!rangoValido">
+    <ion-icon name="alert-circle-outline"></ion-icon>
+    {{ desde && hasta ? 'La fecha inicial no puede ser posterior a la final.' : 'Elija las dos fechas del período.' }}
+  </p>
+
+  <!-- Totales -->
+  <div class="rep-totales" *ngIf="rangoValido && !error">
+    <div class="rep-total" *ngFor="let t of totales" [class.cero]="t.cantidad === 0">
+      <span class="rep-total-n">{{ t.cantidad }}</span>
+      <span class="rep-total-et">{{ t.etiqueta }}</span>
+    </div>
+  </div>
+
+  <div class="rep-cargando" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando citas...</p></div>
+
+  <div class="rep-vacio" *ngIf="error && !cargando">
+    <ion-icon name="cloud-offline-outline"></ion-icon>
+    <p>No se pudieron cargar las citas.</p>
+    <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+  </div>
+
+  <div class="rep-vacio" *ngIf="!cargando && !error && rangoValido && filas.length === 0">
+    <ion-icon name="calendar-outline"></ion-icon>
+    <p>No hay citas {{ tituloPeriodo }}{{ hayFiltros ? ' con los filtros aplicados' : '' }}.</p>
+  </div>
+
+  <!-- Tabla -->
+  <div class="rep-tabla-marco" *ngIf="!cargando && !error && filas.length > 0"
+       role="region" tabindex="0" aria-label="Reporte de citas">
+    <table class="rep-tabla">
+      <thead><tr><th scope="col" *ngFor="let c of columnas">{{ c.titulo }}</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let f of filasPagina">
+          <td *ngFor="let c of columnas" [attr.data-et]="c.titulo">{{ f[c.clave] }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="rep-paginacion" *ngIf="!cargando && !error && filas.length > 0">
+    <ion-button size="small" fill="outline" (click)="irAPagina(pagina - 1)" [disabled]="pagina <= 1">Anterior</ion-button>
+    <span>Página {{ pagina }} de {{ totalPaginas }} · {{ filas.length }} cita(s)</span>
+    <ion-button size="small" fill="outline" (click)="irAPagina(pagina + 1)" [disabled]="pagina >= totalPaginas">Siguiente</ion-button>
+  </div>
+</ion-content>

@@ -1,0 +1,96 @@
+<ion-content class="landing-content" [fullscreen]="true">
+  <div class="landing-page">
+    <section class="welcome-hero" aria-label="Bienvenida">
+      <img class="welcome-photo" src="assets/login/hospital.jpg" alt="">
+      <div class="welcome-shade" aria-hidden="true"></div>
+
+      <div class="welcome-content">
+        <div class="welcome-copy">
+          <div class="server-status">
+            <span class="server-status__dot" aria-hidden="true"></span>
+            {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+          </div>
+          <p class="welcome-eyebrow">Bienvenido/a</p>
+          <h1>{{ nombreCompleto || 'A INTEGRA' }}</h1>
+          <ion-badge class="role-badge">{{ sesion?.rol?.rls_nombre || 'Usuario' }}</ion-badge>
+          <p class="welcome-date">
+            <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>
+            <span>{{ fechaActual | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</span>
+          </p>
+        </div>
+
+        <div class="welcome-account" aria-label="Sesión activa">
+          <span class="account-avatar">{{ iniciales }}</span>
+          <span class="account-caption">Sesión activa</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="modules-panel" aria-labelledby="modules-title">
+      <header class="modules-heading">
+        <div>
+          <p class="section-eyebrow">Tu espacio de trabajo</p>
+          <h2 id="modules-title">Módulos del sistema</h2>
+          <p class="modules-description">Elige un módulo para continuar con tus tareas.</p>
+        </div>
+        <span class="module-total">
+          <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+          {{ modulos.length }} módulos
+        </span>
+      </header>
+
+      <section class="module-group" *ngFor="let grupo of grupos; let i = index">
+        <button
+          type="button"
+          class="group-toggle"
+          [attr.aria-expanded]="gruposExpandido[grupo.nombre]"
+          [attr.aria-controls]="'module-group-' + i"
+          (click)="alternarGrupo(grupo.nombre)">
+          <span class="group-title-wrap">
+            <span class="group-marker" aria-hidden="true"></span>
+            <span class="group-title">{{ grupo.nombre }}</span>
+            <span class="group-count">{{ grupo.modulos.length }}</span>
+          </span>
+          <ion-icon
+            class="group-chevron"
+            [name]="gruposExpandido[grupo.nombre] ? 'chevron-up-outline' : 'chevron-down-outline'"
+            aria-hidden="true">
+          </ion-icon>
+        </button>
+
+        <div class="module-grid" *ngIf="gruposExpandido[grupo.nombre]" [id]="'module-group-' + i">
+          <button
+            type="button"
+            class="module-card"
+            *ngFor="let modulo of grupo.modulos"
+            [style.--module-accent]="modulo.mdl_color"
+            [attr.aria-label]="'Abrir módulo ' + modulo.mdl_nombre"
+            (click)="accederModulo(modulo)">
+            <span class="module-available" aria-label="Disponible">
+              <ion-icon name="checkmark" aria-hidden="true"></ion-icon>
+            </span>
+            <span class="module-icon-wrap" aria-hidden="true">
+              <ion-icon [name]="modulo.mdl_icono"></ion-icon>
+            </span>
+            <span class="module-copy">
+              <span class="module-name">{{ modulo.mdl_nombre }}</span>
+              <span class="module-description">{{ modulo.mdl_descripcion }}</span>
+            </span>
+            <ion-icon class="module-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+          </button>
+        </div>
+      </section>
+
+      <div class="empty-modules" *ngIf="!modulos.length">
+        <span class="empty-icon"><ion-icon name="grid-outline" aria-hidden="true"></ion-icon></span>
+        <h3>No hay módulos disponibles</h3>
+        <p>Los módulos asignados a tu cuenta aparecerán aquí.</p>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <span>INTEGRA · ASUSS</span>
+      <span>Estado Plurinacional de Bolivia</span>
+    </footer>
+  </div>
+</ion-content>

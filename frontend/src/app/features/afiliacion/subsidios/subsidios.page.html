@@ -1,0 +1,152 @@
+<ion-content>
+  <app-page-scaffold titulo="Formularios y subsidios"
+    subtitulo="Registra formularios físicos, prepara lotes de desvinculación y consulta reconocimientos de subsidios.">
+    <nav class="secciones" aria-label="Secciones de formularios y subsidios">
+      <button type="button" *ngFor="let opcion of vistas" [class.activa]="vista === opcion"
+              [attr.aria-pressed]="vista === opcion" [disabled]="guardando" (click)="cambiar(opcion)">
+        {{ secciones[opcion].etiqueta }}
+      </button>
+    </nav>
+
+    <form class="panel formulario" *ngIf="vista === 'formularios'" #rango="ngForm"
+          (ngSubmit)="rango.control.markAllAsTouched(); rango.valid && cargarRango()">
+      <h2>Cargar formularios físicos</h2>
+      <p class="ayuda">Indica la serie y los números del primer y último formulario. Se omiten los que ya están registrados.</p>
+      <div class="campos">
+        <app-form-field label="Serie" [required]="true" [control]="campoSerie.control"
+                        [error]="rango.submitted && !serie.trim() ? 'Indica la serie de los formularios' : null">
+          <ion-input name="serie" #campoSerie="ngModel" aria-label="Serie" required [(ngModel)]="serie" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Número inicial" [required]="true" [control]="campoDesde.control">
+          <ion-input name="desde" #campoDesde="ngModel" aria-label="Número inicial" type="number" inputmode="numeric"
+                     required min="1" step="1" [(ngModel)]="desde" [disabled]="guardando" placeholder="Ej. 1"></ion-input>
+        </app-form-field>
+        <app-form-field label="Número final" [required]="true" [control]="campoHasta.control" [error]="errorRango">
+          <ion-input name="hasta" #campoHasta="ngModel" aria-label="Número final" type="number" inputmode="numeric"
+                     required min="1" step="1" [(ngModel)]="hasta" [disabled]="guardando" placeholder="Ej. 100"></ion-input>
+        </app-form-field>
+      </div>
+      <div class="acciones">
+        <ion-button type="submit" [disabled]="guardando || !!errorRango">
+          {{ guardando ? 'Cargando…' : 'Cargar rango' }}
+        </ion-button>
+      </div>
+    </form>
+
+    <form class="panel formulario" *ngIf="vista === 'lotes'" #lote="ngForm"
+          (ngSubmit)="lote.control.markAllAsTouched(); lote.valid && nuevoLote()">
+      <h2>Nuevo lote de desvinculación</h2>
+      <p class="ayuda">El lote se guarda como borrador para su revisión.</p>
+      <div *ngIf="errorEmpresas" class="estado" role="status">
+        No se pudieron cargar las empresas.
+        <ion-button type="button" size="small" fill="outline" (click)="cargarEmpresas()">Reintentar</ion-button>
+      </div>
+      <div class="campos">
+        <app-form-field label="Empresa" [required]="true" [control]="campoEmpresa.control">
+          <app-select-buscable name="empresa" #campoEmpresa="ngModel" ariaLabel="Empresa" required [(ngModel)]="empresaId"
+            [opciones]="empresas" [maxVisibles]="5" [disabled]="guardando || cargandoEmpresas || errorEmpresas"
+            [placeholder]="cargandoEmpresas ? 'Cargando empresas…' : 'Selecciona una empresa'" placeholderBusqueda="Buscar por nombre o NIT">
+          </app-select-buscable>
+        </app-form-field>
+        <app-form-field label="Causal por defecto">
+          <ion-input name="causal" aria-label="Causal por defecto" [(ngModel)]="causal" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Fecha de desvinculación">
+          <ion-input name="fecha" aria-label="Fecha de desvinculación" type="date" [(ngModel)]="fecha" [disabled]="guardando"></ion-input>
+        </app-form-field>
+      </div>
+      <div class="acciones">
+        <ion-button type="submit" [disabled]="guardando || cargandoEmpresas || errorEmpresas">
+          {{ guardando ? 'Guardando…' : 'Crear borrador' }}
+        </ion-button>
+      </div>
+    </form>
+
+    <section class="panel formulario" *ngIf="vista === 'lotes' && loteAbierto as borrador">
+      <div class="lote-cabecera">
+        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ borrador.causalPorDefecto }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy' }}</p></div>
+        <ion-button fill="clear" [disabled]="guardando" (click)="loteAbierto = null">Cerrar detalle</ion-button>
+      </div>
+      <ng-container *ngIf="borrador.estado === 'BORRADOR'">
+        <h3>Agregar trabajadores</h3>
+        <p class="ayuda">Se muestran únicamente trabajadores con afiliación activa en esta empresa y sucursal. Seleccione los que incluirá en el borrador.</p>
+        <ion-searchbar aria-label="Buscar trabajadores de la empresa" placeholder="Buscar por nombre o documento" [debounce]="300"
+          [value]="candidatosBusqueda" (ionInput)="candidatosBusqueda = $event.detail.value ?? ''; candidatosPagina = 1; buscarCandidatos()"></ion-searchbar>
+        <p *ngIf="cargandoCandidatos" role="status">Cargando trabajadores…</p>
+        <p *ngIf="errorCandidatos" role="alert">{{ errorCandidatos }} <ion-button size="small" fill="clear" (click)="buscarCandidatos()">Reintentar</ion-button></p>
+        <div class="lote-candidatos" *ngIf="!cargandoCandidatos && !errorCandidatos">
+          <ion-item *ngFor="let persona of candidatos">
+            <ion-checkbox slot="start" [disabled]="guardando" [checked]="seleccionados.has(persona.id)" (ionChange)="marcarTrabajador(persona.id, $event.detail.checked)"
+              [attr.aria-label]="'Seleccionar a ' + persona.nombres + ' ' + persona.primerApellido"></ion-checkbox>
+            <ion-label>{{ persona.primerApellido }} {{ persona.segundoApellido }} {{ persona.nombres }}<p>Documento: {{ persona.numeroDocumento || 'Sin documento' }}</p></ion-label>
+          </ion-item>
+          <p class="ayuda" *ngIf="!candidatos.length">No hay trabajadores disponibles para esta búsqueda.</p>
+        </div>
+        <app-paginador *ngIf="candidatosTotal" [pagina]="candidatosPagina" [total]="candidatosTotal" [porPagina]="20"
+          (paginaCambio)="candidatosPagina = $event; buscarCandidatos()"></app-paginador>
+        <div class="acciones"><ion-button [disabled]="guardando || !seleccionados.size" (click)="agregarTrabajadores()">Agregar seleccionados ({{ seleccionados.size }})</ion-button></div>
+      </ng-container>
+      <h3>Trabajadores incluidos ({{ borrador.detalles.length }})</h3>
+      <div class="tabla-desplazamiento" tabindex="0" role="region" aria-label="Trabajadores incluidos en el lote">
+        <table><thead><tr><th>Trabajador</th><th>Documento</th><th>Causal</th><th>Fecha</th><th>Acción</th></tr></thead>
+          <tbody><tr *ngFor="let detalle of borrador.detalles">
+            <td>{{ detalle.persona.primerApellido }} {{ detalle.persona.segundoApellido }} {{ detalle.persona.nombres }}</td>
+            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ detalle.causal }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy' }}</td>
+            <td><ion-button *ngIf="borrador.estado === 'BORRADOR'" fill="clear" color="danger" size="small" [disabled]="guardando" (click)="quitarTrabajador(detalle.id)">Retirar</ion-button></td>
+          </tr></tbody>
+        </table>
+      </div>
+      <p class="ayuda" *ngIf="!borrador.detalles.length">El borrador aún no tiene trabajadores.</p>
+      <ion-button fill="outline" [disabled]="guardando" (click)="revisarLote()">Revisar borrador</ion-button>
+      <p role="status" *ngIf="revisionLote">{{ revisionLote }}</p>
+    </section>
+
+    <section class="panel listado" aria-labelledby="titulo-subsidios-listado">
+      <div class="controles">
+        <h2 id="titulo-subsidios-listado">{{ secciones[vista].titulo }}</h2>
+        <p class="ayuda" *ngIf="vista === 'reconocimientos'">Las solicitudes se generan a partir de un pago de subsidio registrado.</p>
+        <ion-searchbar *ngIf="filas.length" aria-label="Buscar en el listado" placeholder="Buscar en el listado"
+                       [value]="busqueda" (ionInput)="buscar($event.detail.value ?? '')"></ion-searchbar>
+      </div>
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div class="estado" *ngIf="!cargando && errorListado" role="status">
+        No se pudo cargar el listado.
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+      </div>
+      <ng-container *ngIf="!cargando && !errorListado">
+        <ng-container *ngIf="filasFiltradas as resultados">
+          <p class="estado" *ngIf="!resultados.length" role="status">
+            {{ filas.length ? 'No hay resultados para la búsqueda.' : 'Todavía no hay registros en esta sección.' }}
+          </p>
+          <ng-container *ngIf="resultados.length">
+            <div #tabla class="tabla-desplazamiento" role="region" tabindex="0" [attr.aria-label]="secciones[vista].titulo">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Número</th>
+                    <th scope="col">{{ secciones[vista].columna }}</th>
+                    <th scope="col">{{ secciones[vista].detalle }}</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" *ngIf="vista === 'lotes'">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let fila of resultados.slice((pagina - 1) * porPagina, pagina * porPagina)">
+                    <th scope="row">{{ fila.referencia }}</th>
+                    <td>{{ fila.nombre }}</td>
+                    <td *ngIf="fila.monto != null; else textoDetalle" class="monto">Bs {{ fila.monto | number:'1.2-2' }}</td>
+                    <ng-template #textoDetalle><td>{{ fila.detalle ?? '—' }}</td></ng-template>
+                    <td><span class="etiqueta">{{ etiquetaEstado(fila.estado) }}</span></td>
+                    <td *ngIf="vista === 'lotes'"><ion-button *ngIf="fila.lote as lote" size="small" fill="outline" (click)="abrirLote(lote)">Ver detalle</ion-button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="resultados.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+        </ng-container>
+      </ng-container>
+    </section>
+  </app-page-scaffold>
+</ion-content>

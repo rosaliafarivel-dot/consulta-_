@@ -1,0 +1,58 @@
+{
+  "asegurados": [
+    {
+      "sgr_id": 1,
+      "sgr_ci": "7123456",
+      "sgr_ci_expedicion": "LP",
+      "sgr_nombre": "Juan Carlos",
+      "sgr_apellido_paterno": "Mamani",
+      "sgr_apellido_materno": "Quispe",
+      "sgr_fecha_nacimiento": "1985-03-15",
+      "sgr_genero": "M",
+      "sgr_telefono": "77012345",
+      "sgr_direccion": "Av. Montes 456, La Paz",
+      "sgr_empresa_id": 1,
+      "sgr_num_patronal": "CNS-001-2020",
+      "sgr_fecha_afiliacion": "2020-03-01",
+      "sgr_estado": "activo",
+      "sgr_tipo_asegurado": "titular",
+      "sgr_grupo_sanguineo": "O+"
+    },
+    {
+      "sgr_id": 2,
+      "sgr_ci": "5234567",
+      "sgr_ci_expedicion": "CB",
+      "sgr_nombre": "María Elena",
+      "sgr_apellido_paterno": "García",
+      "sgr_apellido_materno": "Torrez",
+      "sgr_fecha_nacimiento": "1990-07-22",
+      "sgr_genero": "F",
+      "sgr_telefono": "79123456",
+      "sgr_direccion": "Calle Sucre 789, Cochabamba",
+      "sgr_empresa_id": 2,
+      "sgr_num_patronal": "CNS-002-2019",
+      "sgr_fecha_afiliacion": "2019-06-15",
+      "sgr_estado": "activo",
+      "sgr_tipo_asegurado": "titular",
+      "sgr_grupo_sanguineo": "A+"
+    },
+    {
+      "sgr_id": 3,
+      "sgr_ci": "9896080",
+      "sgr_ci_expedicion": "SC",
+      "sgr_nombre": "Marcelo Alejandro",
+      "sgr_apellido_paterno": "Morales",
+      "sgr_apellido_materno": "Antequera",
+      "sgr_fecha_nacimiento": "1995-08-14",
+      "sgr_genero": "M",
+      "sgr_telefono": "76345678",
+      "sgr_direccion": "Calle 1-A No. 10",
+      "sgr_empresa_id": 4,
+      "sgr_num_patronal": "CNS-003-2018",
+      "sgr_fecha_afiliacion": "2018-01-10",
+      "sgr_estado": "activo",
+      "sgr_tipo_asegurado": "titular",
+      "sgr_grupo_sanguineo": "B+"
+    }
+  ]
+}

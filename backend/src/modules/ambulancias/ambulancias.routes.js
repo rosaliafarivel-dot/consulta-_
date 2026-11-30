@@ -14,6 +14,8 @@ router.post('/personal', authJwt, controller.crearPersonal);
 router.put('/personal/:id', authJwt, controller.actualizarPersonal);
 
 router.get('/programacion', authJwt, controller.listarProgramacion);
+router.get('/programacion-vehiculos', authJwt, controller.listarProgramacionVehiculos);
+router.post('/programacion-vehiculos/:vehiculoId', authJwt, controller.crearProgramacionVehiculo);
 router.post('/:ambulanciaId/programacion', authJwt, controller.crearProgramacion);
 router.put('/programacion/:id', authJwt, controller.actualizarProgramacion);
 router.delete('/programacion/:id', authJwt, controller.eliminarProgramacion);

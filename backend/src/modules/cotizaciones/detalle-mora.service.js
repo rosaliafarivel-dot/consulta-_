@@ -4,6 +4,7 @@ const prisma = require('../../config/prisma-client');
 const UfvService = require('../../services/ufv.service');
 const { desplazarFecha, fechaIso } = require('../../services/liquidacion-portal');
 const { bloquearEmpresa } = require('../gestion-planillas/correlatividad');
+const { normalizarEstadoEmpresa } = require('../../utils/empresa');
 const ApiError = require('../../utils/api-error');
 const { prepararPeriodos, calcularPeriodo, liquidarPeriodo, calcularGastosJudiciales, decimal, moneda, totalizar, parte,
   ESTADOS, diaLocalBolivia, fechaCivilIso, evaluarActuacion, seguimientoConvenio, informeActivo } = require('./mora-periodos');
@@ -120,9 +121,9 @@ function construirEmpresa(empresa, preparacion, ufv) {
   const ultimaAccion = coactivoVigente ? 'PROCESO_COACTIVO' : ultima?.etapa || (convenio ? 'PLAN_DE_PAGOS' : 'MORA_INICIAL');
   const afiliacion = fechaCivilIso(empresa.fechaAfiliacion);
   return {
-    empresaId: empresa.id, numeroPatronal: empresa.accesoPortal?.numeroPatronal ?? null,
+    empresaId: empresa.id, numeroPatronal: empresa.accesoPortal?.numeroPatronal ?? empresa.numeroPatronal ?? null,
     nombreEmpresa: empresa.razonSocial, nit: empresa.nit, tipo: normalizarTipo(empresa.tipoEmpleador),
-    registraSaldoCero: Boolean(empresa.estado === 'activo' && afiliacion && afiliacion <= hoy),
+    registraSaldoCero: Boolean(normalizarEstadoEmpresa(empresa.estado) === 'alta' && afiliacion && afiliacion <= hoy),
     ultimoPeriodoCancelado: ultimoPagado ? etiquetaPeriodo(...parte(ultimoPagado)) : 'Sin registros',
     periodosEnMora: formatearPeriodosEnMora(detallePeriodos),
     cantidadMesesMora: detallePeriodos.length, detallePeriodos, pendientes, pagados, informes, informesCongelables,
@@ -142,7 +143,8 @@ function construirEmpresa(empresa, preparacion, ufv) {
     ultimaAccionNombre: ultima || convenio || coactivoVigente ? ESTADOS[ultimaAccion].nombre : 'Sin mora',
     documentoEmitido: Boolean(documentos),
     fechaUltimaAccion: documentos?.fechaEmision ?? null,
-    correo: empresa.correoNotificaciones || null, celular: empresa.celularNotificaciones || null,
+    correo: empresa.correoNotificaciones || empresa.correoOficial || null,
+    celular: empresa.celularNotificaciones || empresa.celularOficial || null,
     primerVencimientoMora: actualizables.map(p => p.vencimiento).sort()[0] || null,
     ultimaNotificacion: resumirUltimaNotificacion(empresa.notificacionesMora),
     congelamientos: (empresa.congelamientosMora || []).map(c => ({
@@ -251,11 +253,12 @@ async function buscarHistorico(q) {
   const contiene = { contains: texto, mode: 'insensitive' };
   const empresas = await prisma.empresa.findMany({
     where: { cortesMora: { some: { periodos: { some: {} } } },
-      OR: [{ razonSocial: contiene }, { nit: contiene }, { accesoPortal: { numeroPatronal: contiene } }] },
+      OR: [{ razonSocial: contiene }, { nit: contiene }, { numeroPatronal: contiene }, { accesoPortal: { numeroPatronal: contiene } }] },
     orderBy: [{ razonSocial: 'asc' }, { id: 'asc' }], take: 25,
-    select: { id: true, razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } },
+    select: { id: true, razonSocial: true, nit: true, numeroPatronal: true, accesoPortal: { select: { numeroPatronal: true } } },
   });
-  return empresas.map(e => ({ empresaId: e.id, nombreEmpresa: e.razonSocial, nit: e.nit, numeroPatronal: e.accesoPortal?.numeroPatronal ?? null }));
+  return empresas.map(e => ({ empresaId: e.id, nombreEmpresa: e.razonSocial, nit: e.nit,
+    numeroPatronal: e.accesoPortal?.numeroPatronal ?? e.numeroPatronal }));
 }
 
 function idValido(valor) {

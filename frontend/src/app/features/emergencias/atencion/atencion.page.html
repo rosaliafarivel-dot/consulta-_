@@ -1,0 +1,119 @@
+<ion-content>
+  <app-page-scaffold titulo="Atención de emergencias" subtitulo="Consulta los casos activos y registra la atención médica.">
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <ng-container *ngIf="!cargando && !pacienteSeleccionado">
+      <section class="panel controles" aria-label="Buscar en atención">
+        <ion-searchbar aria-label="Buscar por paciente, CI o motivo" placeholder="Buscar por paciente, CI o motivo" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+      </section>
+      <section class="panel" aria-labelledby="listado-pacientes">
+        <ng-container *ngIf="pacientesActivos | filtrarPacientesEmergencias:filtro as filas">
+          <header class="panel-cabecera">
+            <h2 id="listado-pacientes">Pacientes en atención activa</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ pacientesActivos.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else sinPacientes">
+            <div #tabla class="tabla-scroll" tabindex="0" role="region" aria-labelledby="listado-pacientes">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Prioridad</th>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Motivo de consulta</th>
+                    <th scope="col">Ingreso</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let p of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <td><span class="nivel" [attr.data-color]="p.color">Nivel {{ p.nivel }}</span></td>
+                    <th scope="row"><strong>{{ p.nombre }}</strong><small *ngIf="p.ci">CI {{ p.ci }}</small></th>
+                    <td>{{ p.motivo || '—' }}</td>
+                    <td class="fecha">{{ p.horaIngreso || '—' }}<small *ngIf="p.fechaIngreso">{{ p.fechaIngreso | date:'dd/MM/yyyy' }}</small></td>
+                    <td>
+                      <ion-button size="small" fill="outline" (click)="seleccionar(p)" [attr.aria-label]="'Registrar atención de ' + p.nombre">
+                        <ion-icon name="create-outline" slot="start" aria-hidden="true"></ion-icon>Registrar atención
+                      </ion-button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #sinPacientes>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay pacientes que coincidan con la búsqueda.' : 'Sin pacientes en atención activa.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <ng-container *ngIf="pacienteSeleccionado as p">
+      <div *ngIf="!guardado" class="registro-atencion">
+        <header class="panel ficha-paciente" aria-labelledby="paciente-atencion">
+          <div class="datos-paciente">
+            <div class="nombre-paciente">
+              <h2 id="paciente-atencion">{{ p.nombre }}</h2>
+              <span class="nivel" [attr.data-color]="p.color">Nivel {{ p.nivel }}</span>
+            </div>
+            <ul *ngIf="p.ci || p.horaIngreso || p.fechaIngreso" class="identificacion">
+              <li *ngIf="p.ci">CI {{ p.ci }}</li>
+              <li *ngIf="p.horaIngreso || p.fechaIngreso">
+                <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+                <span>Ingreso {{ p.fechaIngreso | date:'dd/MM/yyyy' }} {{ p.horaIngreso }}</span>
+              </li>
+            </ul>
+          </div>
+          <ion-button size="small" fill="outline" (click)="volver()" [disabled]="guardando">
+            <ion-icon name="arrow-back-outline" slot="start" aria-hidden="true"></ion-icon>Volver al listado
+          </ion-button>
+        </header>
+
+        <div class="panel">
+          <section class="seccion-clinica" aria-labelledby="evaluacion-atencion">
+            <h3 id="evaluacion-atencion">Evaluación clínica</h3>
+            <div class="campos-atencion">
+              <ion-textarea class="motivo" label="Motivo de consulta *" labelPlacement="stacked"
+                            [(ngModel)]="form.motivo" rows="2" autoGrow required></ion-textarea>
+              <ion-textarea label="Procedimientos realizados" labelPlacement="stacked" [(ngModel)]="form.procedimientos"
+                            rows="2" autoGrow placeholder="Ej. ECG, vía periférica"></ion-textarea>
+              <ion-textarea label="Observaciones" labelPlacement="stacked" [(ngModel)]="form.observaciones"
+                            rows="2" autoGrow></ion-textarea>
+            </div>
+          </section>
+
+          <section class="seccion-clinica" aria-labelledby="egreso-atencion">
+            <h3 id="egreso-atencion">Diagnóstico y egreso</h3>
+            <div class="campos-atencion campos-egreso">
+              <ion-select label="Diagnóstico CIE-10" labelPlacement="stacked" [(ngModel)]="form.diagnosticoId"
+                          placeholder="Seleccionar diagnóstico" interface="action-sheet">
+                <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
+                  {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
+                </ion-select-option>
+              </ion-select>
+              <ion-select label="Destino / Egreso *" labelPlacement="stacked" [(ngModel)]="form.estadoEgreso"
+                          placeholder="Seleccionar destino" interface="action-sheet" aria-required="true">
+                <ion-select-option *ngFor="let e of estadosEgreso" [value]="e.valor">{{ e.etiqueta }}</ion-select-option>
+              </ion-select>
+            </div>
+          </section>
+
+          <footer class="acciones-formulario pie-atencion">
+            <small>* Campos obligatorios</small>
+            <ion-button (click)="guardar()" [disabled]="!form.motivo || !form.estadoEgreso || guardando">
+              <ion-icon slot="start" name="save-outline" aria-hidden="true"></ion-icon>
+              {{ guardando ? 'Guardando…' : 'Guardar atención' }}
+            </ion-button>
+          </footer>
+        </div>
+      </div>
+      <section *ngIf="guardado" class="panel confirmacion" role="status">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        <h2>Atención registrada</h2>
+        <ion-button fill="outline" (click)="volver()">Volver al listado</ion-button>
+      </section>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

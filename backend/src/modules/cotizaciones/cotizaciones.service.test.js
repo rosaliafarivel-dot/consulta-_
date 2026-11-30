@@ -73,7 +73,6 @@ jest.mock('../../config/prisma-client', () => ({
   }),
 }));
 
-const XLSX = require('xlsx');
 const prisma = require('../../config/prisma-client');
 const service = require('./cotizaciones.service');
 
@@ -88,7 +87,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
 
   // ───────────────────────────────────────────────────────────────────────────
   describe('Cálculo y Simulación de Aportes Patronales', () => {
-    test('Calcula aporte regular del 10 % para sector activo cuando TG >= SMN', () => {
+    test('Calcula aporte regular del 10 % para sector activo cuando HB >= SMN', () => {
       const res = service.calcularAporteIndividual({
         totalGanado: 5000,
         haberBasico: 5000,
@@ -102,24 +101,26 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
       expect(res.montoAporte).toBe(500.0);
     });
 
-    test('Calcula aporte del 3 % para sector pasivo / rentistas', () => {
+    test('Calcula aporte del 3 % para sector pasivo / rentistas y excluye nivelación incluso si HB < SMN', () => {
       const res = service.calcularAporteIndividual({
-        totalGanado: 4000,
-        haberBasico: 4000,
+        totalGanado: 3000,
+        haberBasico: 2500,
         tipoPlanilla: 'PASIVO_3',
         smnVigente: 3300,
       });
 
       expect(res.esPlanillaDiferencia).toBe(false);
+      expect(res.esMenorSmn).toBe(false);
+      expect(res.diferenciaSmn).toBe(0);
+      expect(res.aporteDiferencia10).toBe(0);
       expect(res.porcentajeAporte).toBe(3);
-      expect(res.baseCalculo).toBe(4000);
-      expect(res.montoAporte).toBe(120.0);
+      expect(res.baseCalculo).toBe(3000);
+      expect(res.montoAporte).toBe(90.0);
     });
 
-    test('Aplica automáticamente Planilla por Diferencia cuando TG < SMN (DS 25714)', () => {
-      // Si un trabajador gana 2500 Bs y el SMN es 3300 Bs:
-      // La base de cálculo debe ser la diferencia: (3300 - 2500) = 800 Bs.
-      // El 10 % sobre 800 Bs = 80 Bs.
+    test('Aplica automáticamente nivelación SMN cuando HB < SMN y consolida el aporte (DS 25714)', () => {
+      // Haber Básico = 2500 Bs, Total Ganado = 2500 Bs:
+      // Tabla 1: 10% de 2500 = 250 Bs. Tabla 2: 10% de (3300 - 2500 = 800) = 80 Bs. Consolidado = 330 Bs.
       const res = service.calcularAporteIndividual({
         totalGanado: 2500,
         haberBasico: 2500,
@@ -128,14 +129,67 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
       });
 
       expect(res.esPlanillaDiferencia).toBe(true);
+      expect(res.esMenorSmn).toBe(true);
       expect(res.baseCalculo).toBe(800.0);
-      expect(res.porcentajeAporte).toBe(10);
-      expect(res.montoAporte).toBe(80.0);
+      expect(res.diferenciaSmn).toBe(800.0);
+      expect(res.aporteBase10).toBe(250.0);
+      expect(res.aporteDiferencia10).toBe(80.0);
+      expect(res.aporteTotalTrabajador).toBe(330.0);
+      expect(res.montoAporte).toBe(330.0);
     });
 
-    test('Aplica cálculo de Planilla por Diferencia cuando tipoPlanilla es DIFERENCIA_SMN explícito', () => {
+    test('Mantiene nivelación SMN cuando HB < 3.300 aunque Total Ganado supere 3.300 por bonos', () => {
+      // HB = 2.500 Bs + Bonos = 1.000 Bs -> TG = 3.500 Bs
+      // Tabla 1: 10% de 3.500 = 350 Bs. Tabla 2: 10% de (3.300 - 2.500 = 800) = 80 Bs. Total = 430 Bs.
+      const ind = service.calcularAporteIndividual({
+        haberBasico: 2500,
+        totalGanado: 3500,
+        tipoPlanilla: 'ACTIVO_10',
+        smnVigente: 3300,
+      });
+
+      expect(ind.esPlanillaDiferencia).toBe(true);
+      expect(ind.esMenorSmn).toBe(true);
+      expect(ind.aporteBase10).toBe(350.0);
+      expect(ind.diferenciaSmn).toBe(800.0);
+      expect(ind.aporteDiferencia10).toBe(80.0);
+      expect(ind.aporteTotalTrabajador).toBe(430.0);
+      expect(ind.montoAporte).toBe(430.0);
+
+      const nomina = service.calcularLiquidacionNominaDigital(
+        [
+          {
+            ci: '7821940 OR',
+            apellidosNombres: 'CONDORI ROJAS LUCIA',
+            cargo: 'AUXILIAR',
+            haberBasico: 2500,
+            bonoProduccion: 1000,
+            tipoPersonal: 'PERMANENTE',
+          },
+          {
+            ci: '9910203 LP',
+            apellidosNombres: 'LICENCIA SIN GOCE',
+            cargo: 'OPERARIO',
+            haberBasico: 0,
+            tipoPersonal: 'PERMANENTE',
+          },
+        ],
+        true
+      );
+
+      expect(nomina.tabla1_planillaGeneral.subtotalAporteGeneral10).toBe(350.0);
+      expect(nomina.tabla2_diferenciaSmn.cantidadTrabajadoresAfectados).toBe(2);
+      expect(nomina.tabla2_diferenciaSmn.totalHaberBasicoBajoSmn).toBe(2500.0);
+      expect(nomina.tabla2_diferenciaSmn.totalGanadoBajoSmn).toBe(3500.0);
+      expect(nomina.tabla2_diferenciaSmn.totalDiferenciaSmn).toBe(4100.0); // 800 + 3300
+      expect(nomina.tabla2_diferenciaSmn.subtotalAporteDiferencia10).toBe(410.0); // 80 + 330
+      expect(nomina.tabla2_diferenciaSmn.totalAporteEfectivoBajoSmn).toBe(760.0); // 430 + 330
+      expect(nomina.totales.totalConsolidadoAporte).toBe(760.0);
+    });
+
+    test('Aplica cálculo aislado de Planilla por Diferencia cuando tipoPlanilla es DIFERENCIA_SMN explícito', () => {
       const res = service.calcularAporteIndividual({
-        totalGanado: 3000,
+        totalGanado: 3500,
         haberBasico: 3000,
         tipoPlanilla: 'DIFERENCIA_SMN',
         smnVigente: 3300,
@@ -693,147 +747,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  describe('Importación de Planillas Excel/OVT y Grilla Matriz 12 Meses', () => {
-    test('importarPlanillaExcel procesa archivo OVT, valida SMN y persiste en transacción atómica', async () => {
-      // Crear libro Excel en memoria simulando planilla OVT
-      const dataOvt = [
-        {
-          'Nro Documento': '4567890',
-          'Nombres y Apellidos': 'MARIO CONDE',
-          'Cargo u Ocupación': 'MENSAJERO',
-          'Haber Básico': '2500.00',
-          'Total Ganado': '2500.00', // Menor a 3.300 Bs -> Diferencia SMN: 800 Bs -> 10% = 80 Bs
-        },
-        {
-          'Nro Documento': '9876543',
-          'Nombres y Apellidos': 'ELENA ROCHA',
-          'Cargo u Ocupación': 'DIRECTORA',
-          'Haber Básico': '6000.00',
-          'Total Ganado': '6000.00', // >= 3.300 Bs -> 10% = 600 Bs
-        },
-      ];
-
-      const ws = XLSX.utils.json_to_sheet(dataOvt);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Planilla OVT');
-      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-
-      prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
-
-      const fakePlanillaImportada = {
-        id: 301,
-        empresaId: 1,
-        periodoGestion: 2026,
-        periodoMes: 3,
-        fechaPresentacion: new Date('2026-03-15'),
-        numeroEmpleados: 2,
-        tipoPlanilla: 'ACTIVO_10',
-        estado: 'PRESENTADA',
-        totalAporte: 680.0, // 80 + 600
-        detalles: [
-          {
-            id: 1,
-            planillaId: 301,
-            ciTrabajador: '4567890',
-            nombreTrabajador: 'MARIO CONDE',
-            cargo: 'MENSAJERO',
-            totalGanado: '2500.00',
-            haberBasico: '2500.00',
-            smnVigente: '3300.00',
-            esPlanillaDiferencia: true,
-            baseCalculo: '800.00',
-            porcentajeAporte: '10.00',
-            montoAporte: '80.00',
-          },
-          {
-            id: 2,
-            planillaId: 301,
-            ciTrabajador: '9876543',
-            nombreTrabajador: 'ELENA ROCHA',
-            cargo: 'DIRECTORA',
-            totalGanado: '6000.00',
-            haberBasico: '6000.00',
-            smnVigente: '3300.00',
-            esPlanillaDiferencia: false,
-            baseCalculo: '6000.00',
-            porcentajeAporte: '10.00',
-            montoAporte: '600.00',
-          },
-        ],
-        sancion: null,
-        liquidaciones: [],
-      };
-
-      prisma.planillaSalarios.create.mockResolvedValue(fakePlanillaImportada);
-      prisma.matrizControlAportes.upsert.mockResolvedValue({});
-
-      const res = await service.importarPlanillaExcel(1, 2026, 3, buffer);
-
-      expect(res.pls_id).toBe(301);
-      expect(res.numeroEmpleados).toBe(2);
-      expect(res.totalAporte).toBe(680.0);
-      expect(res.detalles[0].dap_es_planilla_diferencia).toBe(true);
-      expect(res.detalles[0].dap_monto_aporte).toBe(80.0);
-      expect(res.detalles[1].dap_es_planilla_diferencia).toBe(false);
-      expect(res.detalles[1].dap_monto_aporte).toBe(600.0);
-    });
-
-    test('generarPlantillaOvtExcel e importarPlanillaExcel con formato oficial del Ministerio de Trabajo (24 columnas)', async () => {
-      // 1. Generar la plantilla oficial en memoria
-      const buffer = await service.generarPlantillaOvtExcel(1, 2026, 5);
-      expect(buffer).toBeInstanceOf(Buffer);
-      expect(buffer.length).toBeGreaterThan(1000);
-
-      // Verificar que el libro generado tenga la hoja y cabeceras oficiales
-      const wb = XLSX.read(buffer, { type: 'buffer' });
-      expect(wb.SheetNames.length).toBeGreaterThan(0);
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-      const flatText = rows.map((r) => (Array.isArray(r) ? r.join(' ') : '')).join(' ');
-      expect(flatText).toContain('PLANILLA DE SUELDOS Y SALARIOS');
-      expect(flatText).toContain('Documento de identidad');
-      expect(flatText).toContain('TOTALES');
-      expect(flatText).toContain('Personas con discapacidad');
-
-      // 2. Importar la plantilla generada simulando la persistencia en base de datos
-      prisma.matrizControlAportes.findUnique.mockResolvedValue(null);
-      prisma.planillaSalarios.create.mockImplementation(async ({ data }) => {
-        return {
-          id: 401,
-          empresaId: data.empresaId,
-          periodoGestion: data.periodoGestion,
-          periodoMes: data.periodoMes,
-          fechaPresentacion: data.fechaPresentacion,
-          numeroEmpleados: data.numeroEmpleados,
-          tipoPlanilla: data.tipoPlanilla,
-          estado: data.estado,
-          totalAporte: data.totalAporte,
-          detalles: data.detalles.create.map((d, idx) => ({
-            id: idx + 1,
-            planillaId: 401,
-            ...d,
-          })),
-          sancion: null,
-          liquidaciones: [],
-        };
-      });
-      prisma.matrizControlAportes.upsert.mockResolvedValue({});
-
-      const importada = await service.importarPlanillaExcel(1, 2026, 5, buffer);
-
-      expect(importada.pls_id).toBe(401);
-      expect(importada.numeroEmpleados).toBe(4);
-      // El trabajador 4 tiene Total Ganado de 2.500 Bs (< 3.300 Bs) -> Planilla por Diferencia
-      const trabajadorDiferencia = importada.detalles.find(
-        (d) => d.dap_ci_trabajador === '7821940 OR' || d.dap_nombre_trabajador.includes('LUCIA')
-      );
-      expect(trabajadorDiferencia).toBeDefined();
-      expect(trabajadorDiferencia.dap_total_ganado).toBe(2500);
-      expect(trabajadorDiferencia.dap_es_planilla_diferencia).toBe(true);
-      expect(trabajadorDiferencia.dap_base_calculo).toBe(800); // 3300 - 2500
-      expect(trabajadorDiferencia.dap_monto_aporte).toBe(80); // 10% de 800
-    });
-
+  describe('Grilla Matriz 12 Meses', () => {
     test('obtenerMatriz genera la grilla de 12 meses cronológicos con sus estados', async () => {
       // Supongamos que en la base de datos sólo existen aportes para Enero y Febrero
       prisma.matrizControlAportes.findMany.mockResolvedValue([

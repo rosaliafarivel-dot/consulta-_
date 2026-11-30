@@ -1,0 +1,377 @@
+// ── Page header ───────────────────────────────────────────────────
+.hide-on-mobile { @media (max-width: 768px) { display: none; } }
+
+.empresas-listado {
+  margin: 8px 16px 16px;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-raised);
+
+  app-paginador { border-top: 1px solid var(--glass-border-soft); }
+}
+
+.empresas-desplazamiento {
+  max-height: clamp(12rem, 52dvh, 34rem);
+  overflow: auto;
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible {
+    outline: 2px solid var(--ion-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.empresas-tabla {
+  width: 100%;
+  min-width: 42rem;
+  border-spacing: 0;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+
+  th, td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--glass-border-soft);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover, &:focus-within { background: var(--surface-sunken); }
+    &:last-child > * { border-bottom: 0; }
+  }
+
+  tbody th { font-weight: 600; }
+
+  tbody th, .empresa-direccion { overflow-wrap: anywhere; }
+
+  td:nth-child(2), td:nth-child(4) { white-space: nowrap; }
+}
+
+.empresa-direccion {
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.empresa-acciones {
+  display: flex;
+  gap: 2px;
+
+  ion-button {
+    margin: 0;
+    min-width: 34px;
+    min-height: 34px;
+    --padding-start: 6px;
+    --padding-end: 6px;
+  }
+}
+
+// ── Badge de estado ───────────────────────────────────────────────
+.estado-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-activo {
+  background: rgba(76, 175, 80, 0.12);
+  color: #2E7D32;
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(76, 175, 80, 0.2);
+    color: #A5D6A7;
+  }
+}
+
+.estado-temporal {
+  background: rgba(255, 152, 0, 0.14);
+  color: #E65100;
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(255, 152, 0, 0.22);
+    color: #FFCC80;
+  }
+}
+
+.estado-inactivo {
+  background: rgba(158, 158, 158, 0.15);
+  color: var(--ion-color-medium);
+
+  @media (prefers-color-scheme: dark) {
+    background: rgba(158, 158, 158, 0.2);
+  }
+}
+
+// ── Vista detalle / nuevo ─────────────────────────────────────────
+.back-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 16px 4px;
+  font-size: 0.9rem;
+  color: var(--ion-color-primary);
+  cursor: pointer;
+  font-weight: 500;
+
+  &:hover { opacity: 0.8; }
+  ion-icon { font-size: 1.1rem; }
+}
+
+.detalle-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 16px;
+  background: none;
+  color: inherit;
+
+  .detalle-header-icono {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: #00897B;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    ion-icon { font-size: 1.5rem; color: #fff; }
+  }
+
+  .detalle-header-texto {
+    h2 { margin: 0 0 2px; font-size: 1.15rem; font-weight: 700; }
+    p  { margin: 0; font-size: 0.82rem; color: var(--ion-color-medium); opacity: 1; }
+  }
+}
+
+.detalle-body { padding: 0 16px; }
+
+.detalle-seccion {
+  margin-bottom: 16px;
+
+  .detalle-seccion-titulo {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ion-color-medium);
+    margin: 0 0 8px;
+    padding-left: 4px;
+  }
+}
+
+.botones-accion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 32px;
+}
+
+.empresa-editor {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(12px, 2.5vw, 24px);
+
+  .detalle-header { padding: 0 0 12px; }
+  h1 { margin: 0; font-size: clamp(1.2rem, 2.5vw, 1.55rem); font-weight: 700; }
+}
+
+.empresa-titulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  p { margin: 4px 0 0; color: var(--text-secondary); font-size: .875rem; }
+}
+
+.empresa-volver { margin: 0 0 12px; }
+
+.empresa-formulario { display: grid; gap: 12px; }
+
+.empresa-panel {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 18px);
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 14px;
+
+  h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 700; }
+}
+
+.empresa-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (min-width: 1200px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 600px) { grid-template-columns: minmax(0, 1fr); }
+  gap: 10px 14px;
+
+  > * { min-width: 0; }
+
+  ion-input, ion-select {
+    min-width: 0;
+    min-height: 40px;
+    --padding-start: 10px;
+    --padding-end: 10px;
+    --background: var(--surface-sunken);
+    border: 1px solid var(--glass-border-soft);
+    border-radius: 8px;
+  }
+
+  ion-select::part(text) { white-space: normal; }
+}
+
+.empresa-opcionales {
+  margin-top: 12px;
+  border-top: 1px solid var(--glass-border-soft);
+
+  summary { padding-block: 10px 2px; color: var(--ion-color-primary); cursor: pointer; font-size: .875rem; }
+  &[open] .empresa-campos { margin-top: 10px; }
+}
+
+.empresa-formulario-acciones {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// ── Planillas de cotización ───────────────────────────────────────
+// Una tarjeta por planilla; adentro, la tabla del detalle por tipo
+// de asegurado, que en pantalla angosta se desplaza en horizontal.
+
+.detalle-seccion-nota {
+  margin: 0 0 12px;
+  font-size: 0.82rem;
+  color: var(--ion-color-medium);
+}
+
+.planilla-tarjeta {
+  margin: 0 16px 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--ion-color-medium-rgb), 0.2);
+  border-radius: 12px;
+  background: var(--ion-card-background, var(--ion-background-color));
+}
+
+.planilla-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+
+  h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+  p  { margin: 2px 0 0; font-size: 0.8rem; color: var(--ion-color-medium); }
+}
+
+.planilla-acciones {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.planilla-total {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ion-color-primary);
+}
+
+// La tabla no se encoge: se desplaza, para no apilar cifras ilegibles.
+.tabla-envoltorio {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.planilla-detalle {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+
+  th, td {
+    padding: 7px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(var(--ion-color-medium-rgb), 0.16);
+  }
+
+  th {
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: var(--ion-color-medium);
+    white-space: nowrap;
+  }
+
+  // Las cifras se leen comparándolas: alineadas a la derecha y tabulares.
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  tfoot td {
+    font-weight: 700;
+    border-top: 2px solid rgba(var(--ion-color-medium-rgb), 0.3);
+    border-bottom: none;
+  }
+
+  &.editable input {
+    width: 100%;
+    min-width: 88px;
+    padding: 5px 7px;
+    border: 1px solid rgba(var(--ion-color-medium-rgb), 0.35);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+
+    &:focus {
+      outline: none;
+      border-color: var(--ion-color-primary);
+    }
+  }
+}
+
+// El número de empleados de la cabecera es un dato declarado aparte del
+// detalle: cuando no coinciden, se avisa sin bloquear nada.
+.planilla-alerta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--ion-color-warning-shade);
+
+  ion-icon { flex-shrink: 0; font-size: 1rem; }
+
+  @media (prefers-color-scheme: dark) {
+    color: var(--ion-color-warning-tint);
+  }
+}
+
+.planilla-total-form {
+  margin: 12px 0 0;
+  text-align: right;
+  font-size: 0.95rem;
+
+  strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--ion-color-primary);
+  }
+}

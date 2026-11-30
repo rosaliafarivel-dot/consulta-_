@@ -1,0 +1,163 @@
+<ion-content>
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Transferencias</h1>
+        <p class="page-subtitulo">{{ transferencias.length }} transferencia(s) entre almacenes</p>
+      </div>
+      <div class="page-header-actions">
+        <ion-button color="primary" (click)="abrirNueva()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nueva transferencia</ion-button>
+      </div>
+    </div>
+    <div class="filtros-fila">
+      <ion-segment [(ngModel)]="filtroEstado" (ionChange)="recargar()" [scrollable]="true">
+        <ion-segment-button *ngFor="let e of estados" [value]="e.valor"><ion-label>{{ e.etiqueta }}</ion-label></ion-segment-button>
+      </ion-segment>
+    </div>
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+    <div class="panel" *ngIf="!cargando">
+      <app-empty-state *ngIf="transferencias.length === 0" icono="swap-horizontal-outline" titulo="Sin transferencias"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="transferencias.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Documento</th><th>Fecha</th><th>Origen</th><th>Destino</th><th class="num">Medic.</th><th class="num">Unidades</th><th>Estado</th><th>Usuario</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let t of transferencias" class="fila-click" (click)="abrirDetalle(t)">
+              <td><strong>{{ t.trc_codigo }}</strong></td>
+              <td>{{ t.trc_fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ t.origen }}</td><td>{{ t.destino }}</td>
+              <td class="num">{{ t.lineas }}</td><td class="num">{{ t.unidades }}</td>
+              <td>
+                <app-status-chip [tono]="tonoEstado(t.trc_estado)" [texto]="etiquetaEstado(t.trc_estado)"></app-status-chip>
+                <div class="sec" *ngIf="t.faltantes">faltan {{ t.faltantes }}</div>
+              </td>
+              <td class="sec">{{ t.trc_usuario || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- NUEVA -->
+  <ng-container *ngIf="vista === 'nueva'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Nueva transferencia</h1>
+        <p class="page-subtitulo">Sale del origen por FIFO de vencimiento; los lotes vencidos no se transfieren.</p></div>
+      <div class="page-header-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button></div>
+    </div>
+    <div class="form-grid">
+      <ion-select [(ngModel)]="origenId" (ionChange)="alCambiarOrigen()" interface="popover" placeholder="Almacén origen *">
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="destinoId" interface="popover" placeholder="Almacén destino *">
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id" [disabled]="a.alm_id === origenId">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="observaciones" placeholder="Observaciones"></ion-input>
+    </div>
+
+    <div class="aviso" *ngIf="origenId && medicamentosConStock.length === 0">El almacén origen no tiene stock utilizable.</div>
+
+    <div class="form-grid" *ngIf="origenId && medicamentosConStock.length > 0">
+      <ion-select [(ngModel)]="medicamentoId" interface="action-sheet" placeholder="Medicamento *">
+        <ion-select-option *ngFor="let m of medicamentosConStock" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }} (disp. {{ m.disponible }})</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="cantidad" type="number" min="1" placeholder="Cantidad *"></ion-input>
+      <ion-button (click)="agregarLinea()"><ion-icon name="add-outline" slot="start"></ion-icon>Agregar línea</ion-button>
+    </div>
+
+    <div class="panel" *ngIf="lineas.length > 0">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Medicamento</th><th class="num">Cantidad</th><th class="num">Disponible</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of lineas">
+              <td>{{ l.nombre }}</td><td class="num">{{ l.cantidad }}</td><td class="num sec">{{ l.disponible }}</td>
+              <td><ion-button size="small" fill="clear" color="danger" (click)="quitarLinea(l)">Quitar</ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sec">{{ lineas.length }} línea(s) · {{ totalUnidades }} unidades</p>
+    </div>
+
+    <div class="aviso">
+      <ion-checkbox [(ngModel)]="directa" labelPlacement="end">Transferencia directa: despachar y recibir ahora</ion-checkbox>
+      <div class="sec" *ngIf="!directa">Quedará pendiente: el stock sale al despachar y entra al destino cuando se reciba.</div>
+    </div>
+    <div class="acciones">
+      <ion-button color="success" [disabled]="guardando || lineas.length === 0" (click)="guardar()">
+        <ion-spinner *ngIf="guardando" name="dots" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!guardando" name="swap-horizontal-outline" slot="start"></ion-icon>{{ directa ? 'Realizar transferencia' : 'Crear transferencia' }}
+      </ion-button>
+    </div>
+  </ng-container>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionada">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">{{ seleccionada.trc_codigo }}</h1>
+        <p class="page-subtitulo">{{ seleccionada.origen }} → {{ seleccionada.destino }} · {{ seleccionada.trc_fecha | date:'dd/MM/yyyy HH:mm' }}</p>
+      </div>
+      <div class="page-header-actions">
+        <app-status-chip [tono]="tonoEstado(seleccionada.trc_estado)" [texto]="etiquetaEstado(seleccionada.trc_estado)"></app-status-chip>
+        <ion-button fill="outline" [routerLink]="['/almacenes/bitacora']" [queryParams]="{ entidad: 'transferencia', entidadId: seleccionada.trc_id }"><ion-icon name="time-outline" slot="start"></ion-icon>Historial</ion-button>
+        <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Acta PDF</ion-button>
+        <ion-button fill="outline" (click)="volver()">Volver</ion-button>
+      </div>
+    </div>
+    <div class="aviso" *ngIf="seleccionada.trc_observaciones">{{ seleccionada.trc_observaciones }}</div>
+    <div class="aviso" *ngIf="seleccionada.trc_estado === 'anulada'">
+      Anulada por {{ seleccionada.trc_anulada_por || '—' }} el {{ seleccionada.trc_anulada_en | date:'dd/MM/yyyy HH:mm' }}: {{ seleccionada.trc_motivo_anulacion }}
+    </div>
+
+    <div class="panel">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead>
+            <tr><th>Medicamento</th><th>Lote</th><th>Vencimiento</th><th class="num">Despachado</th>
+                <th class="num" *ngIf="seleccionada.trc_estado === 'en_transito' || seleccionada.trc_estado === 'completada'">Recibido</th>
+                <th class="num">Costo unit.</th><th class="num">Subtotal</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of seleccionada.detalles">
+              <td>{{ d.medicamento }}</td>
+              <td>{{ d.lote || 'Se asigna al despachar' }}</td>
+              <td>{{ d.vencimiento || '—' }}</td>
+              <td class="num">{{ d.trt_cantidad }}</td>
+              <td class="num" *ngIf="seleccionada.trc_estado === 'en_transito'">
+                <ion-input [(ngModel)]="recepcion[d.trt_id]" type="number" min="0" [max]="d.trt_cantidad" class="entrada-recibida" aria-label="Cantidad recibida"></ion-input>
+              </td>
+              <td class="num" *ngIf="seleccionada.trc_estado === 'completada'">
+                {{ d.trt_cantidad_recibida }}<div class="sec" *ngIf="d.faltante">faltan {{ d.faltante }}</div>
+              </td>
+              <td class="num">{{ d.trt_costo_unitario | number:'1.2-2' }}</td>
+              <td class="num">{{ d.subtotal | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sec">
+        Creada por {{ seleccionada.trc_usuario || '—' }}
+        <ng-container *ngIf="seleccionada.trc_despachada_en"> · despachada por {{ seleccionada.trc_despachada_por }} ({{ seleccionada.trc_despachada_en | date:'dd/MM HH:mm' }})</ng-container>
+        <ng-container *ngIf="seleccionada.trc_recibida_en"> · recibida por {{ seleccionada.trc_recibida_por }} ({{ seleccionada.trc_recibida_en | date:'dd/MM HH:mm' }})</ng-container>
+      </p>
+      <div class="aviso" *ngIf="seleccionada.trc_estado === 'en_transito' && hayFaltantesEnRecepcion">
+        Hay líneas con menos unidades de las despachadas: la diferencia quedará registrada como faltante.
+      </div>
+    </div>
+
+    <div class="acciones">
+      <ion-button color="primary" *ngIf="seleccionada.trc_estado === 'pendiente'" [disabled]="guardando" (click)="despachar()">
+        <ion-icon name="send-outline" slot="start"></ion-icon>Despachar
+      </ion-button>
+      <ion-button color="success" *ngIf="seleccionada.trc_estado === 'en_transito'" [disabled]="guardando" (click)="recibir()">
+        <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Confirmar recepción
+      </ion-button>
+      <ion-button color="danger" fill="outline" *ngIf="seleccionada.trc_estado === 'pendiente' || seleccionada.trc_estado === 'en_transito'" [disabled]="guardando" (click)="anular()">
+        <ion-icon name="close-circle-outline" slot="start"></ion-icon>Anular
+      </ion-button>
+    </div>
+  </ng-container>
+</ion-content>

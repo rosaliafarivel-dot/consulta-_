@@ -1,0 +1,41 @@
+<div class="nursing-production">
+  <header class="screen-heading no-print">
+    <div><p class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</p><h1>Producción diaria</h1><p>Anota las atenciones realizadas y entrega el resumen diario a Jefatura.</p></div>
+    <ion-button (click)="imprimir()" [disabled]="cargando"><ion-icon name="print-outline" slot="start"></ion-icon>Imprimir informe diario</ion-button>
+  </header>
+
+  <section class="entry-card no-print">
+    <h2>Registrar lo realizado</h2>
+    <p class="howto">Completa estos pasos una vez por cada servicio y tipo de atención. Si ya guardaste ese servicio, el formulario mostrará sus datos para que los puedas corregir.</p>
+    <div class="entry-grid">
+      <ion-input label="1. Día del informe" type="date" label-placement="stacked" [(ngModel)]="fecha" (ionChange)="cargar()"></ion-input>
+      <ion-select label="2. Servicio" label-placement="stacked" [(ngModel)]="servicio" (ionChange)="seleccionCambio()">
+        <ion-select-option *ngFor="let s of servicios" [value]="s">{{ s }}</ion-select-option>
+      </ion-select>
+      <ion-select label="3. Tipo de atención" label-placement="stacked" [(ngModel)]="tipoAtencion" (ionChange)="seleccionCambio()">
+        <ion-select-option value="consulta">Consulta diaria</ion-select-option>
+        <ion-select-option value="internacion">Internación</ion-select-option>
+      </ion-select>
+    </div>
+    <div class="detail-head"><div><h3>4. Anota cada atención y su cantidad</h3><p>Ejemplos: consultas atendidas, procedimientos realizados o pacientes recibidos.</p></div><ion-button fill="outline" size="small" (click)="agregarDetalle()"><ion-icon name="add-outline" slot="start"></ion-icon>Añadir otra atención</ion-button></div>
+    <div class="detail-line" *ngFor="let d of detalles; let i = index">
+      <ion-input [label]="'Atención realizada ' + (i + 1)" label-placement="stacked" placeholder="Ej.: consultas atendidas" [(ngModel)]="d.concepto"></ion-input>
+      <ion-input label="Cantidad" type="number" min="0" step="1" label-placement="stacked" [(ngModel)]="d.cantidad"></ion-input>
+      <ion-button *ngIf="detalles.length > 1" fill="clear" color="danger" aria-label="Quitar atención" (click)="quitarDetalle(i)"><ion-icon name="trash-outline"></ion-icon></ion-button>
+    </div>
+    <div class="calculated-total">Total de atenciones: <strong>{{ cantidadTotal }}</strong> <span>(se calcula automáticamente)</span></div>
+    <ion-button (click)="guardar()" [disabled]="guardando"><ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando…' : (estaEditando ? 'Guardar corrección' : 'Guardar registro') }}</ion-button>
+  </section>
+
+  <section class="report print-document">
+    <div class="report-title"><div><div class="institution">CAJA DE SALUD DE CAMINOS Y R.A.</div><div class="institution-sub">INTEGRA · ENFERMERÍA</div></div><div class="report-name">INFORME DIARIO DE PRODUCCIÓN POR SERVICIOS DE ENFERMERÍA</div><div class="report-date">FECHA: {{ fecha | date:'dd/MM/yyyy':'UTC' }}</div></div>
+    <div class="summary"><span>Consulta diaria <strong>{{ totalConsultas }}</strong></span><span>Internación <strong>{{ totalInternacion }}</strong></span><span>Total del día <strong>{{ totalDia }}</strong></span></div>
+    <div class="table-scroll"><table class="production-table">
+      <thead><tr><th>SERVICIO</th><th>CONSULTA<br>DIARIA</th><th>INTERNACIÓN</th><th>TOTAL</th><th *ngFor="let r of rubrosInforme">{{r}}</th></tr></thead>
+      <tbody><tr *ngFor="let s of serviciosConDatos"><td>{{ s }}</td><td>{{ totalTipo(s, 'consulta') || '—' }}</td><td>{{ totalTipo(s, 'internacion') || '—' }}</td><td>{{ totalServicio(s) || '—' }}</td><td *ngFor="let r of rubrosInforme">{{cantidadRubro(s,r) || '—'}}</td></tr><tr *ngIf="!serviciosConDatos.length"><td [attr.colspan]="4 + rubrosInforme.length" class="empty-report">No hay servicios con registros para esta fecha.</td></tr></tbody>
+      <tfoot><tr><th>TOTAL DEL DÍA</th><th>{{ totalConsultas }}</th><th>{{ totalInternacion }}</th><th>{{ totalDia }}</th><th *ngFor="let r of rubrosInforme">{{totalRubro(r) || '—'}}</th></tr></tfoot>
+    </table></div>
+    <div class="signature-row"><div><span></span>RESPONSABLE DEL SERVICIO</div><div><span></span>SUPERVISORA GENERAL · JEFATURA DE ENFERMERÍA</div></div>
+  </section>
+  <div class="loading no-print" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner> Cargando producción…</div>
+</div>

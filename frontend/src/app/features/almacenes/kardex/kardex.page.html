@@ -1,0 +1,63 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Kardex</h1>
+      <p class="page-subtitulo">Entradas, salidas y saldo por medicamento</p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" [disabled]="!kardex || kardex.movimientos.length === 0" (click)="exportarCsv()">
+        <ion-icon name="download-outline" slot="start"></ion-icon>Exportar CSV
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-select [(ngModel)]="medicamentoId" interface="action-sheet" placeholder="Medicamento *">
+      <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="almacenId" interface="popover" placeholder="Todos los almacenes">
+      <ion-select-option value="todos">Todos los almacenes</ion-select-option>
+      <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+    </ion-select>
+    <ion-input [(ngModel)]="desde" type="date" aria-label="Desde"></ion-input>
+    <ion-input [(ngModel)]="hasta" type="date" aria-label="Hasta"></ion-input>
+    <ion-button (click)="consultar()"><ion-icon name="search-outline" slot="start"></ion-icon>Consultar</ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando && kardex">
+    <div class="kpi-grid">
+      <app-stat-card [valor]="kardex.saldo_inicial" etiqueta="Saldo inicial" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="kardex.total_ingresos" etiqueta="Total ingresos" icono="arrow-down-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="kardex.total_salidas" etiqueta="Total salidas" icono="arrow-up-circle-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="kardex.saldo_final" etiqueta="Saldo final" icono="cube-outline" tono="primary"></app-stat-card>
+    </div>
+    <div class="panel">
+      <app-empty-state *ngIf="kardex.movimientos.length === 0" icono="list-outline" titulo="Sin movimientos en el período"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="kardex.movimientos.length > 0">
+        <table class="tabla">
+          <thead>
+            <tr><th>Fecha</th><th>Movimiento</th><th>Documento</th><th>Almacén</th><th>Lote</th>
+                <th class="num">Ingreso</th><th class="num">Salida</th><th class="num">Saldo</th><th>Usuario</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let m of kardex.movimientos">
+              <td>{{ m.mva_fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ m.tipo_label }}<div class="sec" *ngIf="m.observaciones">{{ m.observaciones }}</div></td>
+              <td>{{ m.documento || '—' }}</td>
+              <td>{{ m.almacen }}</td>
+              <td>{{ m.lote || '—' }}<div class="sec" *ngIf="m.vencimiento">vence {{ m.vencimiento }}</div></td>
+              <td class="num">{{ m.ingreso || '' }}</td>
+              <td class="num">{{ m.salida || '' }}</td>
+              <td class="num"><strong>{{ m.saldo }}</strong></td>
+              <td class="sec">{{ m.usuario || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <app-empty-state *ngIf="!cargando && !kardex" icono="list-outline" titulo="Elige un medicamento" subtitulo="El kardex muestra cada movimiento con su saldo acumulado."></app-empty-state>
+</ion-content>

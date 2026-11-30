@@ -4,7 +4,7 @@ const ApiError = require('../../utils/api-error');
 // ── Ambulancias (vehículo + datos técnicos) ─────────────────────────
 
 async function listar() {
-  const registros = await prisma.ambulancia.findMany({ orderBy: { id: 'asc' } });
+  const registros = await prisma.ambulancia.findMany({ orderBy: { id: 'asc' }, include: { vehiculo: true } });
   return registros.map(mapAmbulancia);
 }
 
@@ -13,7 +13,18 @@ async function crear(datos) {
   if (existente) {
     throw new ApiError(409, 'placa_duplicada', 'Ya existe una ambulancia con esa placa');
   }
-  const creada = await prisma.ambulancia.create({ data: datosDesdeEntrada(datos) });
+  const creada = await prisma.$transaction(async (tx) => {
+    const data = datosDesdeEntrada(datos);
+    const vehiculo = await tx.vehiculo.upsert({
+      where: { placa: data.placa },
+      update: datosVehiculoDesdeAmbulancia(data),
+      create: datosVehiculoDesdeAmbulancia(data),
+    });
+    return tx.ambulancia.create({
+      data: { ...data, vehiculoId: vehiculo.id },
+      include: { vehiculo: true },
+    });
+  });
   return mapAmbulancia(creada);
 }
 
@@ -22,7 +33,27 @@ async function actualizar(id, datos) {
   if (!existente) {
     throw new ApiError(404, 'ambulancia_no_encontrada', 'La ambulancia no existe');
   }
-  const actualizada = await prisma.ambulancia.update({ where: { id: Number(id) }, data: datosDesdeEntrada(datos, true) });
+  const actualizada = await prisma.$transaction(async (tx) => {
+    const cambios = datosDesdeEntrada(datos, true);
+    const actual = await tx.ambulancia.findUnique({ where: { id: Number(id) }, include: { vehiculo: true } });
+    const combinada = { ...actual, ...cambios };
+    let vehiculoId = actual.vehiculoId;
+    if (vehiculoId) {
+      await tx.vehiculo.update({ where: { id: vehiculoId }, data: datosVehiculoDesdeAmbulancia(combinada) });
+    } else {
+      const vehiculo = await tx.vehiculo.upsert({
+        where: { placa: combinada.placa },
+        update: datosVehiculoDesdeAmbulancia(combinada),
+        create: datosVehiculoDesdeAmbulancia(combinada),
+      });
+      vehiculoId = vehiculo.id;
+    }
+    return tx.ambulancia.update({
+      where: { id: Number(id) },
+      data: { ...cambios, vehiculoId },
+      include: { vehiculo: true },
+    });
+  });
   return mapAmbulancia(actualizada);
 }
 
@@ -34,9 +65,22 @@ async function actualizarUbicacion(id, lat, lng) {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
     throw new ApiError(400, 'ubicacion_invalida', 'Latitud/longitud fuera de rango');
   }
-  const actualizada = await prisma.ambulancia.update({
-    where: { id: Number(id) },
-    data: { ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date() },
+  const actualizada = await prisma.$transaction(async (tx) => {
+    const vehiculo = existente.vehiculoId
+      ? await tx.vehiculo.update({
+          where: { id: existente.vehiculoId },
+          data: { ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date() },
+        })
+      : await tx.vehiculo.upsert({
+          where: { placa: existente.placa },
+          update: { ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date() },
+          create: { ...datosVehiculoDesdeAmbulancia(existente), ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date() },
+        });
+    return tx.ambulancia.update({
+      where: { id: Number(id) },
+      data: { ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date(), vehiculoId: vehiculo.id },
+      include: { vehiculo: true },
+    });
   });
   return mapAmbulancia(actualizada);
 }
@@ -66,6 +110,27 @@ function datosDesdeEntrada(d, parcial = false) {
   return data;
 }
 
+function datosVehiculoDesdeAmbulancia(a) {
+  const estado = ({
+    disponible: 'disponible', en_servicio: 'asignado', mantenimiento: 'en_mantenimiento',
+    fuera_servicio: 'fuera_de_servicio',
+  })[a.estado] ?? 'disponible';
+  return {
+    placa: a.placa,
+    marca: a.marca,
+    modelo: a.modelo,
+    anio: a.anio,
+    tipo: 'ambulancia',
+    estado,
+    numeroChasis: a.numeroChasis ?? null,
+    numeroMotor: a.numeroMotor ?? null,
+    capacidadPasajeros: a.capacidadPacientes ?? 1,
+    kilometraje: a.kilometraje ?? 0,
+    fechaAdquisicion: a.fechaAdquisicion ?? null,
+    establecimientoId: a.establecimientoId,
+  };
+}
+
 function mapAmbulancia(a) {
   return {
     amb_id: a.id,
@@ -84,9 +149,10 @@ function mapAmbulancia(a) {
     amb_fecha_adquisicion: a.fechaAdquisicion ? a.fechaAdquisicion.toISOString().slice(0, 10) : null,
     amb_fecha_ultimo_mantenimiento: a.fechaUltimoMantenimiento ? a.fechaUltimoMantenimiento.toISOString().slice(0, 10) : null,
     amb_fecha_proximo_mantenimiento: a.fechaProximoMantenimiento ? a.fechaProximoMantenimiento.toISOString().slice(0, 10) : null,
-    amb_ubicacion_lat: a.ubicacionLat,
-    amb_ubicacion_lng: a.ubicacionLng,
-    amb_ubicacion_actualizada_en: a.ubicacionActualizadaEn ? a.ubicacionActualizadaEn.toISOString() : null,
+    amb_ubicacion_lat: a.vehiculo?.ubicacionLat ?? a.ubicacionLat,
+    amb_ubicacion_lng: a.vehiculo?.ubicacionLng ?? a.ubicacionLng,
+    amb_ubicacion_actualizada_en: a.vehiculo?.ubicacionActualizadaEn?.toISOString()
+      ?? (a.ubicacionActualizadaEn ? a.ubicacionActualizadaEn.toISOString() : null),
   };
 }
 
@@ -151,8 +217,44 @@ function mapPersonal(p) {
 
 async function listarProgramacion(ambulanciaId) {
   const where = ambulanciaId ? { ambulanciaId: Number(ambulanciaId) } : {};
-  const registros = await prisma.ambulanciaProgramacion.findMany({ where, orderBy: { id: 'asc' } });
+  const registros = await prisma.ambulanciaProgramacion.findMany({ where, include: { vehiculo: true }, orderBy: { id: 'asc' } });
   return registros.map(mapProgramacion);
+}
+
+// Programación semanal compartida: cada turno se vincula al registro común de flota.
+async function listarProgramacionVehiculos(vehiculoId) {
+  const where = vehiculoId ? { vehiculoId: Number(vehiculoId) } : { vehiculoId: { not: null } };
+  const registros = await prisma.ambulanciaProgramacion.findMany({
+    where, include: { vehiculo: true }, orderBy: [{ vehiculo: { placa: 'asc' } }, { id: 'asc' }],
+  });
+  return registros.map(mapProgramacion);
+}
+
+async function crearProgramacionVehiculo(vehiculoId, datos) {
+  const vehiculo = await prisma.vehiculo.findUnique({ where: { id: Number(vehiculoId) } });
+  if (!vehiculo) throw new ApiError(404, 'vehiculo_no_encontrado', 'El vehículo seleccionado no existe');
+  const fecha = fechaProgramacion(datos.apg_fecha);
+  const diaSemana = fecha ? diaSemanaFecha(fecha) : datos.apg_dia_semana;
+  const destino = String(datos.apg_destino ?? '').trim() || null;
+  const motivo = String(datos.apg_motivo ?? '').trim() || null;
+  if (fecha && (!destino || !motivo)) {
+    throw new ApiError(400, 'datos_invalidos', 'Para programar una salida con fecha, indica destino y motivo');
+  }
+  const creada = await prisma.ambulanciaProgramacion.create({
+    data: {
+      vehiculoId: vehiculo.id,
+      diaSemana,
+      fecha,
+      horaInicio: datos.apg_hora_inicio,
+      horaFin: datos.apg_hora_fin,
+      destino,
+      motivo,
+      personalIds: datos.apg_personal_ids ?? [],
+      activo: datos.apg_activo ?? true,
+    },
+    include: { vehiculo: true },
+  });
+  return mapProgramacion(creada);
 }
 
 async function crearProgramacion(ambulanciaId, datos) {
@@ -163,6 +265,7 @@ async function crearProgramacion(ambulanciaId, datos) {
   const creada = await prisma.ambulanciaProgramacion.create({
     data: {
       ambulanciaId: Number(ambulanciaId),
+      vehiculoId: ambulancia.vehiculoId,
       diaSemana: datos.apg_dia_semana,
       horaInicio: datos.apg_hora_inicio,
       horaFin: datos.apg_hora_fin,
@@ -200,17 +303,43 @@ async function eliminarProgramacion(id) {
 function mapProgramacion(p) {
   return {
     apg_id: p.id,
-    apg_ambulancia_id: p.ambulanciaId,
+    apg_ambulancia_id: p.ambulanciaId ?? null,
+    apg_vehiculo_id: p.vehiculoId ?? null,
+    veh_placa: p.vehiculo?.placa ?? null,
+    veh_marca: p.vehiculo?.marca ?? null,
+    veh_modelo: p.vehiculo?.modelo ?? null,
+    veh_tipo: p.vehiculo?.tipo ?? null,
     apg_dia_semana: p.diaSemana,
+    apg_fecha: p.fecha ? p.fecha.toISOString().slice(0, 10) : null,
     apg_hora_inicio: p.horaInicio,
     apg_hora_fin: p.horaFin,
+    apg_destino: p.destino ?? null,
+    apg_motivo: p.motivo ?? null,
     apg_personal_ids: p.personalIds,
     apg_activo: p.activo,
   };
 }
 
+function fechaProgramacion(valor) {
+  if (!valor) return null;
+  const texto = String(valor).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    throw new ApiError(400, 'fecha_invalida', 'La fecha debe tener formato YYYY-MM-DD');
+  }
+  const fecha = new Date(`${texto}T12:00:00.000Z`);
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== texto) {
+    throw new ApiError(400, 'fecha_invalida', 'La fecha indicada no es válida');
+  }
+  return fecha;
+}
+
+function diaSemanaFecha(fecha) {
+  return ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'][fecha.getUTCDay()];
+}
+
 module.exports = {
   listar, crear, actualizar, actualizarUbicacion,
   listarPersonal, crearPersonal, actualizarPersonal,
-  listarProgramacion, crearProgramacion, actualizarProgramacion, eliminarProgramacion,
+  listarProgramacion, crearProgramacion, listarProgramacionVehiculos, crearProgramacionVehiculo,
+  actualizarProgramacion, eliminarProgramacion,
 };

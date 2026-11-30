@@ -1,0 +1,224 @@
+.cama-bloque { margin: 8px 14px; background: var(--app-card-bg); border-radius: var(--app-radius-md); box-shadow: var(--app-shadow-sm); overflow: hidden; display: flex; border-left: 5px solid var(--app-border);
+  &.disponible  { border-left-color: var(--ion-color-success); }
+  &.ocupada     { border-left-color: var(--ion-color-danger); }
+  &.mantenimiento { border-left-color: var(--ion-color-medium); }
+  &.reservada   { border-left-color: var(--ion-color-warning); }
+  .cama-num { width: 52px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--text-secondary); border-right: 1px solid var(--app-border); flex-shrink: 0; }
+  .cama-info { flex: 1; padding: 12px 14px; }
+}
+
+// ── Segmento Mapa/Lista ────────────────────────────────────────────
+.segmento-vista { margin: 0 16px 16px; max-width: 360px; }
+
+// ── Mapa de camas: distribución real por piso/sala ─────────────────
+.mapa-camas { padding: 0 16px 16px; }
+
+.mapa-piso { margin-bottom: 20px; }
+
+.mapa-piso-titulo {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ion-color-medium);
+  margin: 0 0 10px;
+}
+
+.mapa-sala {
+  background: var(--ion-item-background, var(--ion-background-color));
+  border: 1px solid var(--ion-color-light-shade);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+
+.mapa-sala-etiqueta {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ion-text-color);
+  margin-bottom: 10px;
+}
+
+.mapa-camas-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cama-icono {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  border: 2px solid var(--ion-color-light-shade);
+  background: var(--ion-color-light);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: default;
+  transition: transform 0.1s;
+
+  &:hover { transform: scale(1.06); z-index: 1; }
+
+  ion-icon { font-size: 1.15rem; }
+  .cama-icono-numero { font-size: 0.68rem; font-weight: 700; }
+}
+
+.cama-icono.estado-success { background: rgba(76,175,80,0.14); border-color: rgba(76,175,80,0.45); color: #2e7d32; }
+.cama-icono.estado-danger  { background: rgba(244,67,54,0.14); border-color: rgba(244,67,54,0.45); color: #c62828; }
+.cama-icono.estado-warning { background: rgba(255,193,7,0.18); border-color: rgba(255,193,7,0.5); color: #a06800; }
+.cama-icono.estado-primary { background: color-mix(in srgb, var(--brand-primary) 12%, transparent); border-color: color-mix(in srgb, var(--brand-primary) 45%, transparent); color: var(--brand-primary-strong); }
+
+@media (prefers-color-scheme: dark) {
+  .cama-icono.estado-success { background: rgba(76,175,80,0.22); color: #81C784; }
+  .cama-icono.estado-danger  { background: rgba(244,67,54,0.22); color: #ef9a9a; }
+  .cama-icono.estado-warning { background: rgba(255,193,7,0.22); color: #ffd54f; }
+  .cama-icono.estado-primary { background: rgba(255,161,74,0.2); color: #FFB874; }
+}
+
+.mapa-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.78rem;
+  color: var(--ion-color-medium);
+  margin-top: 8px;
+
+  .leyenda-item { display: flex; align-items: center; gap: 6px; }
+  .leyenda-punto { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid transparent; }
+}
+
+// ── Tabla desktop ─────────────────────────────────────────────────
+.lista-tabla {
+  padding: 0 16px 16px;
+  overflow-x: auto;
+
+  @media (max-width: 768px) { display: none; }
+}
+
+.camas-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+
+  thead tr {
+    background: var(--ion-color-light);
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ion-color-medium);
+      border-bottom: 1px solid var(--ion-color-light-shade);
+      white-space: nowrap;
+    }
+  }
+
+  tbody .cama-row {
+    border-bottom: 1px solid var(--ion-color-light);
+    &:last-child { border-bottom: none; }
+    &:hover { background: var(--ion-color-light); }
+  }
+
+  td { padding: 12px 14px; vertical-align: middle; }
+
+  .col-numero { min-width: 140px; }
+  .col-servicio { min-width: 160px; }
+  .col-piso { min-width: 70px; }
+  .col-tipo { min-width: 110px; text-transform: capitalize; }
+  .col-estado { min-width: 100px; }
+}
+
+.cama-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  ion-icon { font-size: 1.1rem; }
+}
+
+.dato-principal { font-size: 0.88rem; font-weight: 500; color: var(--ion-text-color); }
+
+// ── Estado badge ──────────────────────────────────────────────────
+.estado-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+}
+
+.estado-success { background: rgba(76,175,80,0.12); color: #2e7d32; }
+.estado-primary { background: color-mix(in srgb, var(--brand-primary) 12%, transparent); color: var(--brand-primary-strong); }
+.estado-warning { background: rgba(255,193,7,0.15); color: #a06800; }
+.estado-danger  { background: rgba(244,67,54,0.12); color: #c62828; }
+
+@media (prefers-color-scheme: dark) {
+  .estado-success { background: rgba(76,175,80,0.2); color: #81C784; }
+  .estado-primary { background: rgba(255,161,74,0.2); color: #FFB874; }
+  .estado-warning { background: rgba(255,193,7,0.2); color: #ffd54f; }
+  .estado-danger  { background: rgba(244,67,54,0.2); color: #ef9a9a; }
+}
+
+.sin-resultados-tabla {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+  p { margin: 0 0 12px; font-size: 0.95rem; }
+}
+
+// ── Cards móvil ───────────────────────────────────────────────────
+.lista-cards {
+  display: none;
+  padding: 8px 12px 80px;
+
+  @media (max-width: 768px) { display: block; }
+}
+
+.cama-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+
+  ion-icon { font-size: 1.3rem; margin-top: 2px; }
+
+  .cama-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cama-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .cama-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+    text-transform: capitalize;
+  }
+}

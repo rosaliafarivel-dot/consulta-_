@@ -1,0 +1,92 @@
+<section class="notebook-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ENFERMERÍA · INTERNACIÓN</p>
+      <h1>Cuaderno de internación</h1>
+      <p>Revisa los ingresos del día o de la semana y completa los datos que faltan.</p>
+    </div>
+    <div class="header-actions">
+      <ion-button (click)="nuevoIngreso()"><ion-icon slot="start" name="add-outline"></ion-icon>Registrar ingreso</ion-button>
+      <ion-button class="print-button" fill="outline" (click)="imprimir()" [disabled]="cargando"><ion-icon slot="start" name="print-outline"></ion-icon>Imprimir cuaderno</ion-button>
+    </div>
+  </header>
+
+  <section class="filters" aria-label="Filtros del cuaderno">
+    <ion-select label="Ver ingresos" label-placement="stacked" interface="popover" [(ngModel)]="modoPeriodo">
+      <ion-select-option value="diario">De un día</ion-select-option>
+      <ion-select-option value="semanal">De una semana</ion-select-option>
+    </ion-select>
+    <ion-input label="Fecha" label-placement="stacked" type="date" [(ngModel)]="fechaReferencia"></ion-input>
+    <ion-select label="Servicio" label-placement="stacked" interface="popover" [(ngModel)]="servicio">
+      <ion-select-option value="">Todos los servicios</ion-select-option>
+      <ion-select-option *ngFor="let s of servicios" [value]="s">{{s}}</ion-select-option>
+    </ion-select>
+    <ion-searchbar class="record-search" placeholder="Busca por paciente, CI o diagnóstico" [debounce]="150" [(ngModel)]="busqueda"></ion-searchbar>
+    <div class="period-caption">{{periodo.etiqueta}} · {{filas.length}} ingreso(s)</div>
+  </section>
+
+  <section class="edit-card" *ngIf="editando">
+    <div class="edit-heading">
+      <div><p class="eyebrow">COMPLETAR REGISTRO</p><h2>{{editando.nombre}}</h2><p>{{editando.servicio}} · Pieza {{editando.cama}}</p></div>
+      <ion-button class="close-edit" fill="solid" (click)="cancelarEdicion()"><ion-icon slot="start" name="close-outline"></ion-icon>Cerrar</ion-button>
+    </div>
+    <p class="form-hint">Busca al titular y luego selecciona a su beneficiario, si corresponde. Los demás datos pueden quedar vacíos si no los tienes.</p>
+    <div class="edit-fields">
+      <div class="padron-field">
+        <ion-searchbar *ngIf="!titularSeleccionado" label="1. Buscar asegurado titular" label-placement="stacked" placeholder="Escribe nombre, CI o matrícula" [(ngModel)]="busquedaTitular" (ionInput)="buscarTitulares()" [debounce]="300"></ion-searchbar>
+        <ion-note *ngIf="buscandoTitulares">Buscando en el padrón…</ion-note>
+        <ion-list class="padron-results" *ngIf="titulares.length">
+          <ion-item button detail="false" *ngFor="let t of titulares" (click)="seleccionarTitular(t)"><ion-label><h3>{{t.nombreCompleto}}</h3><p>CI: {{t.numeroDocumento || 'Sin CI'}} · {{t.matricula || 'Sin matrícula'}}</p></ion-label></ion-item>
+        </ion-list>
+        <ion-item class="selected-insured" *ngIf="titularSeleccionado"><ion-label><h3>{{titularSeleccionado.nombreCompleto}}</h3><p>Asegurado titular seleccionado</p></ion-label><ion-button slot="end" fill="clear" size="small" (click)="cambiarTitular()">Cambiar</ion-button></ion-item>
+        <ion-note *ngIf="!titularSeleccionado && ficha.asegurado">Dato actual: {{ficha.asegurado}}. Busca el titular para elegirlo del padrón.</ion-note>
+      </div>
+      <div class="padron-field">
+        <ion-select label="2. Beneficiario (si corresponde)" label-placement="stacked" interface="popover" placeholder="El titular es el paciente" [disabled]="!titularSeleccionado || cargandoBeneficiarios" [(ngModel)]="ficha.beneficiario">
+          <ion-select-option value="">El titular es el paciente</ion-select-option>
+          <ion-select-option *ngFor="let b of beneficiarios" [value]="b.nombreCompleto">{{b.nombreCompleto}} · {{b.parentesco || 'Beneficiario'}}</ion-select-option>
+        </ion-select>
+        <ion-note *ngIf="cargandoBeneficiarios">Cargando beneficiarios…</ion-note>
+        <ion-note *ngIf="titularSeleccionado && !cargandoBeneficiarios && !beneficiarios.length">Este titular no tiene beneficiarios registrados.</ion-note>
+      </div>
+      <ion-input label="Distrito" label-placement="stacked" [(ngModel)]="ficha.distrito" placeholder="Distrito o localidad"></ion-input>
+      <ion-input label="Hora de ingreso" label-placement="stacked" type="time" [(ngModel)]="ficha.horaIngreso"></ion-input>
+      <ion-textarea label="Diagnóstico de egreso" label-placement="stacked" [(ngModel)]="ficha.diagnosticoEgreso" rows="2" placeholder="Completar cuando el paciente egrese"></ion-textarea>
+      <ion-textarea label="Observaciones" label-placement="stacked" [(ngModel)]="ficha.observacionesCuaderno" rows="2" placeholder="Dato adicional, si corresponde"></ion-textarea>
+    </div>
+    <div class="form-actions"><ion-button (click)="guardarFicha()" [disabled]="guardando"><ion-icon slot="start" name="save-outline"></ion-icon>{{guardando ? 'Guardando…' : 'Guardar cambios'}}</ion-button></div>
+  </section>
+
+  <div class="loading" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><span>Cargando ingresos…</span></div>
+
+  <section class="admission-list" *ngIf="!cargando && filas.length">
+    <article class="admission-card" *ngFor="let p of filas">
+      <div class="admission-heading">
+        <div class="patient-heading"><h2>{{p.nombre}}</h2><p>CI {{p.ci || 'Sin documento'}} · {{p.edad}} años</p></div>
+        <div class="admission-tags"><span class="tag date-tag"><ion-icon name="calendar-outline"></ion-icon>{{p.fechaIngreso | date:'dd/MM/yyyy'}} · {{p.horaIngreso || 'Hora pendiente'}}</span><span class="tag bed-tag">{{p.cama}} · {{p.servicio}}</span></div>
+      </div>
+      <div class="admission-info">
+        <div><span class="field-label">Diagnóstico de ingreso</span><p>{{p.diagnostico || 'Pendiente de completar'}}</p></div>
+        <div><span class="field-label">Asegurado titular</span><p>{{p.asegurado || 'Pendiente de completar'}}</p></div>
+        <div *ngIf="p.beneficiario"><span class="field-label">Beneficiario</span><p>{{p.beneficiario}}</p></div>
+        <div *ngIf="p.diagnosticoEgreso"><span class="field-label">Diagnóstico de egreso</span><p>{{p.diagnosticoEgreso}}</p></div>
+      </div>
+      <details class="more-info">
+        <summary>Ver toda la información</summary>
+        <div class="admission-info extra-info">
+          <div><span class="field-label">Distrito</span><p>{{p.distrito || 'Sin dato'}}</p></div>
+          <div><span class="field-label">Médico tratante</span><p>{{p.medico || 'Sin dato'}}</p></div>
+          <div><span class="field-label">Fecha y hora de egreso</span><p>{{p.fechaAlta ? (p.fechaAlta | date:'dd/MM/yyyy HH:mm') : 'Aún internado / sin egreso'}}</p></div>
+          <div><span class="field-label">Observaciones</span><p>{{p.observacionesCuaderno || 'Sin observaciones'}}</p></div>
+        </div>
+      </details>
+      <div class="admission-footer"><span class="status-tag" [class.status-pending]="!p.asegurado || !p.distrito">{{!p.asegurado || !p.distrito ? 'Datos por completar' : p.estado === 'activa' ? 'Internado' : 'Pendiente de alta'}}</span><ion-button fill="outline" size="small" (click)="editar(p)"><ion-icon slot="start" name="create-outline"></ion-icon>Completar datos</ion-button></div>
+    </article>
+  </section>
+
+  <section class="empty-state" *ngIf="!cargando && !filas.length">
+    <ion-icon name="bed-outline"></ion-icon><h2>No hay ingresos para mostrar</h2>
+    <p>Prueba con otra fecha, otro servicio o cambia el texto de búsqueda.</p>
+    <ion-button fill="outline" *ngIf="busqueda || servicio" (click)="busqueda=''; servicio=''">Quitar filtros</ion-button>
+  </section>
+</section>

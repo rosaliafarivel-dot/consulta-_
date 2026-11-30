@@ -1,0 +1,141 @@
+@use '../../../../app/theme/responsive-table';
+
+.aviso-planificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+
+  > ion-icon { flex-shrink: 0; font-size: 1.25rem; }
+  > div { flex: 1 1 15rem; min-width: 0; }
+  p { margin: 4px 0 0; }
+
+  &--error {
+    border-color: var(--ion-color-danger);
+    background: color-mix(in srgb, var(--surface-raised) 92%, var(--ion-color-danger));
+
+    > ion-icon, strong { color: var(--ion-color-danger); }
+  }
+
+  &:focus-visible { outline: 2px solid var(--ion-color-danger); outline-offset: 2px; }
+}
+
+.bloques-tabla {
+  margin-inline: var(--space-4);
+  max-height: clamp(12rem, 54dvh, 36rem);
+  overflow: auto;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: -2px; }
+
+  .data-table {
+    min-width: 42rem;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+
+    thead th {
+      z-index: 1;
+      white-space: normal;
+      background: var(--surface-sunken);
+      color: var(--text-secondary);
+    }
+
+    td { overflow-wrap: anywhere; }
+    .medico-bloque { min-width: 12rem; }
+
+    small {
+      display: block;
+      margin-top: 3px;
+      color: var(--text-secondary);
+      font-size: .8rem;
+    }
+
+    .td-acciones ion-button { margin: 0; white-space: nowrap; }
+  }
+}
+
+.bloques-paginador { margin: 4px var(--space-4) var(--space-4); }
+
+.vista-mobile {
+  .card-item-badge {
+    position: static;
+    display: table;
+    margin-bottom: var(--space-2);
+  }
+
+  .card-item-titulo, .card-item-sub { white-space: normal; overflow-wrap: anywhere; }
+}
+
+.hint-disponibilidad {
+  margin: var(--space-1) 0 0;
+  font-size: 0.8rem;
+  color: var(--ion-color-warning-shade);
+}
+
+.segmento-subvista {
+  margin: 0 16px var(--space-3);
+  max-width: 480px;
+}
+
+.bloques-disponibilidad {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 16px 16px;
+}
+
+.bloque-disponibilidad-card {
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+}
+
+.bloque-disponibilidad-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+
+  h3 { margin: 0; font-size: 0.95rem; font-weight: 700; }
+}
+
+.bloque-disponibilidad-medico {
+  font-size: 0.8rem;
+  color: var(--app-text-2);
+}
+
+.bloque-disponibilidad-cupos {
+  margin: 0 0 var(--space-2);
+  font-size: 0.82rem;
+  color: var(--app-text-2);
+}
+
+// `--ion-color-primary-tint` es el naranja de marca un 10% más claro, no un tinte
+// pálido: usarlo de fondo con el texto en `--ion-color-primary` daba 1,23:1.
+// El tinte se compone acá, y sale del token de marca para que el modo oscuro
+// (donde `--brand-primary` es un naranja claro) funcione sin regla aparte.
+.hora-chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+  color: var(--brand-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

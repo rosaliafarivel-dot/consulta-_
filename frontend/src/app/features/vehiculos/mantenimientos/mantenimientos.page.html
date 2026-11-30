@@ -1,0 +1,202 @@
+<ion-content>
+
+  <!-- ══════════════ LISTADO ══════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Mantenimiento</h1>
+        <p class="page-subtitulo">Ingresos a taller, repuestos y costos</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile" *ngIf="puedeGestionar">
+        <ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Mantenimiento</ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" placeholder="Estado" interface="popover" aria-label="Filtrar por estado">
+        <ion-select-option value="">Todos</ion-select-option>
+        <ion-select-option value="en_proceso">En proceso</ion-select-option>
+        <ion-select-option value="finalizado">Finalizados</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando mantenimientos...</p></div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="tabla-veh">
+          <thead><tr><th>Vehículo</th><th>Tipo</th><th>Taller</th><th>Ingreso</th><th class="num">Costo total</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let m of mantenimientos" class="fila-clickeable" (click)="verDetalle(m)">
+              <td><span class="dato-principal">{{ m.veh_placa }}</span><span class="dato-secundario">{{ m.veh_marca }} {{ m.veh_modelo }}</span></td>
+              <td>{{ etiquetaTipo(m.mtv_tipo) }}<span class="dato-secundario">{{ m.mtv_descripcion | slice:0:50 }}{{ m.mtv_descripcion.length > 50 ? '…' : '' }}</span></td>
+              <td>{{ m.tlv_nombre }}</td>
+              <td>{{ m.mtv_fecha_ingreso | date:'dd/MM/yyyy' }}<span class="dato-secundario" *ngIf="m.mtv_dias_abierto !== null">{{ m.mtv_dias_abierto }} día(s) abierto</span></td>
+              <td class="num">{{ m.mtv_costo_total | number:'1.2-2' }}</td>
+              <td>
+                <span class="estado-badge" [ngClass]="m.mtv_estado === 'en_proceso' ? 'estado-warning' : 'estado-success'">{{ m.mtv_estado === 'en_proceso' ? 'En proceso' : 'Finalizado' }}</span>
+                <span class="estado-badge estado-danger" *ngIf="m.mtv_prolongado">Prolongado</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sin-resultados" *ngIf="mantenimientos.length === 0"><ion-icon name="build-outline"></ion-icon><p>Sin mantenimientos</p></div>
+      </div>
+
+      <div class="lista-cards">
+        <div class="card-veh" *ngFor="let m of mantenimientos" (click)="verDetalle(m)">
+          <div class="card-veh-top">
+            <span class="dato-principal">{{ m.veh_placa }}</span>
+            <span class="estado-badge" [ngClass]="m.mtv_estado === 'en_proceso' ? 'estado-warning' : 'estado-success'">{{ m.mtv_estado === 'en_proceso' ? 'En proceso' : 'Finalizado' }}</span>
+          </div>
+          <div>{{ etiquetaTipo(m.mtv_tipo) }} · {{ m.tlv_nombre }}</div>
+          <div class="card-veh-meta">
+            <span>{{ m.mtv_fecha_ingreso | date:'dd/MM/yyyy' }}</span>
+            <span>{{ m.mtv_costo_total | number:'1.2-2' }}</span>
+            <span class="estado-badge estado-danger" *ngIf="m.mtv_prolongado">Prolongado</span>
+          </div>
+        </div>
+        <div class="sin-resultados" *ngIf="mantenimientos.length === 0"><ion-icon name="build-outline"></ion-icon><p>Sin mantenimientos</p></div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil" *ngIf="puedeGestionar">
+      <ion-fab-button (click)="abrirNuevo()" aria-label="Nuevo mantenimiento"><ion-icon name="add"></ion-icon></ion-fab-button>
+    </ion-fab>
+  </ng-container>
+
+  <!-- ══════════════ ALTA ══════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="build-outline"></ion-icon></div>
+      <div class="detalle-header-texto"><h2>Nuevo Mantenimiento</h2><p>Sólo vehículos sin asignación activa ni mantenimiento abierto</p></div>
+    </div>
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Vehículo *</ion-label>
+            <ion-select [(ngModel)]="form.mtv_vehiculo_id" (ionChange)="alElegirVehiculo()" interface="action-sheet" placeholder="Selecciona un vehículo">
+              <ion-select-option *ngFor="let v of vehiculos" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Taller *</ion-label>
+            <ion-select [(ngModel)]="form.mtv_taller_id" interface="action-sheet" placeholder="Selecciona un taller">
+              <ion-select-option *ngFor="let t of talleres" [value]="t.tlv_id">{{ t.tlv_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo *</ion-label>
+            <ion-select [(ngModel)]="form.mtv_tipo" interface="action-sheet">
+              <ion-select-option value="preventivo">Preventivo</ion-select-option>
+              <ion-select-option value="correctivo">Correctivo</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item><ion-label position="stacked">Kilometraje de ingreso * (no puede ser menor al actual)</ion-label><ion-input type="number" [(ngModel)]="form.mtv_kilometraje_ingreso"></ion-input></ion-item>
+          <ion-item><ion-label position="stacked">Descripción *</ion-label><ion-textarea [(ngModel)]="form.mtv_descripcion" maxlength="1000" rows="3"></ion-textarea></ion-item>
+        </ion-list>
+        <p class="dato-secundario" *ngIf="vehiculos.length === 0">No hay vehículos disponibles para mantenimiento.</p>
+        <p class="dato-secundario" *ngIf="talleres.length === 0">No hay talleres activos. Registra uno en Talleres.</p>
+      </div>
+      <div class="panel-botones">
+        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
+        <ion-button (click)="guardarNuevo()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Registrar ingreso' }}</ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════ DETALLE ══════════════ -->
+  <ng-container *ngIf="vista === 'detalle' && detalle">
+    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="build-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ detalle.veh_placa }} · {{ etiquetaTipo(detalle.mtv_tipo) }}</h2>
+        <p>{{ detalle.veh_marca }} {{ detalle.veh_modelo }} — {{ detalle.tlv_nombre }}</p>
+      </div>
+      <span class="estado-badge" [ngClass]="detalle.mtv_estado === 'en_proceso' ? 'estado-warning' : 'estado-success'">{{ detalle.mtv_estado === 'en_proceso' ? 'En proceso' : 'Finalizado' }}</span>
+    </div>
+
+    <div class="detalle-body">
+      <div class="aviso aviso-warning" *ngIf="detalle.mtv_prolongado">
+        <ion-icon name="time"></ion-icon>Lleva {{ detalle.mtv_dias_abierto }} días abierto.
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del mantenimiento</h3>
+        <div class="detalle-fila"><span>Descripción</span><span>{{ detalle.mtv_descripcion }}</span></div>
+        <div class="detalle-fila"><span>Ingreso</span><span>{{ detalle.mtv_fecha_ingreso | date:'dd/MM/yyyy HH:mm' }} · {{ detalle.mtv_kilometraje_ingreso | number:'1.0-0' }} km</span></div>
+        <div class="detalle-fila"><span>Salida</span><span>{{ detalle.mtv_fecha_salida ? (detalle.mtv_fecha_salida | date:'dd/MM/yyyy HH:mm') : '—' }}</span></div>
+        <div class="detalle-fila"><span>Registrado por</span><span>{{ detalle.registrado_por || '—' }}</span></div>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Repuestos usados</h3>
+        <p class="dato-secundario" *ngIf="detalle.repuestos.length === 0">Aún no se registraron repuestos.</p>
+        <div class="lista-tabla" style="display:block; padding:0" *ngIf="detalle.repuestos.length > 0">
+          <table class="tabla-veh">
+            <thead><tr><th>Código</th><th>Repuesto</th><th class="num">Cant.</th><th class="num">Costo unit.</th><th class="num">Subtotal</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let l of detalle.repuestos; trackBy: trackLinea">
+                <td>{{ l.rpv_codigo }}</td><td>{{ l.rpv_nombre }}</td>
+                <td class="num">{{ l.mrv_cantidad }}</td>
+                <td class="num">{{ l.mrv_costo_unitario_momento | number:'1.2-2' }}</td>
+                <td class="num">{{ l.mrv_costo_linea | number:'1.2-2' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="detalle-fila"><span>Costo de repuestos</span><span>{{ detalle.mtv_costo_repuestos | number:'1.2-2' }}</span></div>
+        <div class="detalle-fila"><span>Mano de obra</span><span>{{ detalle.mtv_costo_mano_obra !== null ? (detalle.mtv_costo_mano_obra | number:'1.2-2') : '—' }}</span></div>
+        <div class="detalle-fila"><span><strong>Costo total</strong></span><span>{{ detalle.mtv_costo_total | number:'1.2-2' }}</span></div>
+      </div>
+
+      <!-- Registrar repuesto (sólo en proceso) -->
+      <div class="panel-accion" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'" style="margin: 0 0 16px">
+        <h3>Registrar repuesto usado</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Repuesto</ion-label>
+            <ion-select [(ngModel)]="formRepuesto.rpv_id" interface="action-sheet" placeholder="Selecciona un repuesto">
+              <ion-select-option *ngFor="let r of repuestosSeleccionables" [value]="r.rpv_id">{{ r.rpv_codigo }} — {{ r.rpv_nombre }} (stock {{ r.rpv_stock_actual }})</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Cantidad<ng-container *ngIf="repuestoElegido"> (máx. {{ repuestoElegido.rpv_stock_actual }})</ng-container></ion-label>
+            <ion-input type="number" min="1" [(ngModel)]="formRepuesto.mrv_cantidad"></ion-input>
+          </ion-item>
+        </ion-list>
+        <p class="dato-secundario" *ngIf="repuestosSeleccionables.length === 0">No hay más repuestos activos con stock para agregar.</p>
+        <div class="panel-botones">
+          <ion-button (click)="agregarRepuesto()" [disabled]="guardando"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Agregar repuesto</ion-button>
+        </div>
+      </div>
+
+      <!-- Cerrar (sólo en proceso) -->
+      <div class="panel-accion" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'" style="margin: 0 0 16px">
+        <h3>Finalizar mantenimiento</h3>
+        <ng-container *ngIf="!cerrando">
+          <div class="panel-botones"><ion-button color="danger" fill="outline" (click)="cerrando = true">Finalizar...</ion-button></div>
+        </ng-container>
+        <ng-container *ngIf="cerrando">
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Estado en que queda el vehículo</ion-label>
+              <ion-select [(ngModel)]="formCierre.mtv_estado_vehiculo" interface="action-sheet">
+                <ion-select-option value="disponible">Disponible</ion-select-option>
+                <ion-select-option value="fuera_de_servicio">Fuera de servicio</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item><ion-label position="stacked">Costo de mano de obra (opcional)</ion-label><ion-input inputmode="decimal" [(ngModel)]="formCierre.mtv_costo_mano_obra"></ion-input></ion-item>
+          </ion-list>
+          <div class="panel-botones">
+            <ion-button fill="outline" (click)="cerrando = false">Cancelar</ion-button>
+            <ion-button color="danger" (click)="confirmarCierre()" [disabled]="guardando">{{ guardando ? 'Cerrando...' : 'Confirmar cierre' }}</ion-button>
+          </div>
+        </ng-container>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

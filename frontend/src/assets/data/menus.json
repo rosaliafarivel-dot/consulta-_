@@ -1,0 +1,1793 @@
+{
+  "menus": [
+    {
+      "mns_id": 101,
+      "mns_modulo_id": 1,
+      "mns_nombre": "Usuarios",
+      "mns_icono": "person-outline",
+      "mns_ruta": "/seguridad/usuarios",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 102,
+      "mns_modulo_id": 1,
+      "mns_nombre": "Roles",
+      "mns_icono": "key-outline",
+      "mns_ruta": "/seguridad/roles",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 103,
+      "mns_modulo_id": 1,
+      "mns_nombre": "Permisos",
+      "mns_icono": "lock-closed-outline",
+      "mns_ruta": "/seguridad/permisos",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 201,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Personas",
+      "mns_icono": "person-outline",
+      "mns_ruta": "/afiliacion/personas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 202,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Relaciones familiares",
+      "mns_icono": "people-circle-outline",
+      "mns_ruta": "/afiliacion/relaciones",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 203,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Empresas",
+      "mns_icono": "business-outline",
+      "mns_ruta": "/afiliacion/empresas",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 204,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Verificar derechos",
+      "mns_icono": "shield-checkmark-outline",
+      "mns_ruta": "/afiliacion/verificar-derechos",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 205,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Saneamiento",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/afiliacion/saneamiento",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 206,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Carnets",
+      "mns_icono": "card-outline",
+      "mns_ruta": "/afiliacion/carnets",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 207,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Bajas",
+      "mns_icono": "person-remove-outline",
+      "mns_ruta": "/afiliacion/bajas",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 301,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Nueva Reserva",
+      "mns_icono": "add-circle-outline",
+      "mns_ruta": "/reserva-fichas/nueva",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 302,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Agenda Médica",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/reserva-fichas/agenda",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 303,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Especialidades",
+      "mns_icono": "ribbon-outline",
+      "mns_ruta": "/reserva-fichas/especialidades",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 304,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Consultorios",
+      "mns_icono": "home-outline",
+      "mns_ruta": "/reserva-fichas/consultorios",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 305,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Ausencias",
+      "mns_icono": "close-circle-outline",
+      "mns_ruta": "/reserva-fichas/ausencias",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 306,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Indicadores",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/reserva-fichas/indicadores",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 307,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Planificación",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/reserva-fichas/planificacion",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 400,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Consulta Externa",
+      "mns_icono": "grid-outline",
+      "mns_ruta": "/consulta-externa/dashboard",
+      "mns_padre_id": null,
+      "mns_orden": 0,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 401,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Admisión",
+      "mns_icono": "log-in-outline",
+      "mns_ruta": "/consulta-externa/admision",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 402,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Signos Vitales",
+      "mns_icono": "heart-outline",
+      "mns_ruta": "/consulta-externa/signos-vitales",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 403,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Consulta Médica",
+      "mns_icono": "medical-outline",
+      "mns_ruta": "/consulta-externa/consulta",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 404,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Prescripción",
+      "mns_icono": "document-outline",
+      "mns_ruta": "/consulta-externa/prescripcion",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 405,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Interconsultas",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/consulta-externa/interconsultas",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 406,
+      "mns_modulo_id": 4,
+      "mns_nombre": "Laboratorio",
+      "mns_icono": "flask-outline",
+      "mns_ruta": "/consulta-externa/laboratorio",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 501,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Catálogo Medicamentos",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/farmacia/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
+    },
+    {
+      "mns_id": 502,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Inventario",
+      "mns_icono": "layers-outline",
+      "mns_ruta": "/farmacia/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
+    },
+    {
+      "mns_id": 503,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Dispensación",
+      "mns_icono": "hand-right-outline",
+      "mns_ruta": "/farmacia/dispensacion",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
+    },
+    {
+      "mns_id": 504,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Farmacovigilancia",
+      "mns_icono": "warning-outline",
+      "mns_ruta": "/farmacia/farmacovigilancia",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
+    },
+    {
+      "mns_id": 505,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Reportes",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/farmacia/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        4
+      ]
+    },
+    {
+      "mns_id": 601,
+      "mns_modulo_id": 6,
+      "mns_nombre": "Solicitudes",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/examenes-diagnostico/laboratorio/solicitudes",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 602,
+      "mns_modulo_id": 6,
+      "mns_nombre": "Toma de Muestras",
+      "mns_icono": "eyedrop-outline",
+      "mns_ruta": "/examenes-diagnostico/laboratorio/muestras",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 603,
+      "mns_modulo_id": 6,
+      "mns_nombre": "Resultados",
+      "mns_icono": "stats-chart-outline",
+      "mns_ruta": "/examenes-diagnostico/laboratorio/resultados",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 604,
+      "mns_modulo_id": 6,
+      "mns_nombre": "Catálogo Estudios",
+      "mns_icono": "list-circle-outline",
+      "mns_ruta": "/examenes-diagnostico/laboratorio/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 605,
+      "mns_modulo_id": 6,
+      "mns_nombre": "Equipamiento",
+      "mns_icono": "hardware-chip-outline",
+      "mns_ruta": "/examenes-diagnostico/laboratorio/equipamiento",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 701,
+      "mns_modulo_id": 7,
+      "mns_nombre": "Solicitudes Imagen",
+      "mns_icono": "camera-outline",
+      "mns_ruta": "/examenes-diagnostico/imagenologia/solicitudes",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 702,
+      "mns_modulo_id": 7,
+      "mns_nombre": "Programación",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/examenes-diagnostico/imagenologia/programacion",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 703,
+      "mns_modulo_id": 7,
+      "mns_nombre": "Informes",
+      "mns_icono": "newspaper-outline",
+      "mns_ruta": "/examenes-diagnostico/imagenologia/informes",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 704,
+      "mns_modulo_id": 7,
+      "mns_nombre": "Equipamiento",
+      "mns_icono": "hardware-chip-outline",
+      "mns_ruta": "/examenes-diagnostico/imagenologia/equipamiento",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 801,
+      "mns_modulo_id": 8,
+      "mns_nombre": "Triaje",
+      "mns_icono": "alert-outline",
+      "mns_ruta": "/emergencias/triaje",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 802,
+      "mns_modulo_id": 8,
+      "mns_nombre": "Atención",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/emergencias/atencion",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 803,
+      "mns_modulo_id": 8,
+      "mns_nombre": "Observación",
+      "mns_icono": "eye-outline",
+      "mns_ruta": "/emergencias/observacion",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 804,
+      "mns_modulo_id": 8,
+      "mns_nombre": "Recursos",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/emergencias/recursos",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 901,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Camas",
+      "mns_icono": "bed-outline",
+      "mns_ruta": "/internacion/camas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 902,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Ingresos",
+      "mns_icono": "enter-outline",
+      "mns_ruta": "/internacion/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 903,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Evolución Médica",
+      "mns_icono": "trending-up-outline",
+      "mns_ruta": "/internacion/evolucion",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 904,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Dietas",
+      "mns_icono": "nutrition-outline",
+      "mns_ruta": "/internacion/dietas",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 905,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Kardex",
+      "mns_icono": "list-circle-outline",
+      "mns_ruta": "/internacion/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 906,
+      "mns_modulo_id": 9,
+      "mns_nombre": "Altas",
+      "mns_icono": "exit-outline",
+      "mns_ruta": "/internacion/altas",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1001,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Programación",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/quirurgico/programacion",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1002,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Quirófanos",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/quirurgico/quirofanos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1003,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Preoperatorio",
+      "mns_icono": "create-outline",
+      "mns_ruta": "/quirurgico/preoperatorio",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1004,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Intraoperatorio",
+      "mns_icono": "cut-outline",
+      "mns_ruta": "/quirurgico/intraoperatorio",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1005,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Postoperatorio",
+      "mns_icono": "bandage-outline",
+      "mns_ruta": "/quirurgico/postoperatorio",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1006,
+      "mns_modulo_id": 10,
+      "mns_nombre": "Consentimientos",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/quirurgico/consentimientos",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1101,
+      "mns_modulo_id": 11,
+      "mns_nombre": "Camas UTI",
+      "mns_icono": "pulse-outline",
+      "mns_ruta": "/uti/camas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1102,
+      "mns_modulo_id": 11,
+      "mns_nombre": "Monitoreo",
+      "mns_icono": "analytics-outline",
+      "mns_ruta": "/uti/monitoreo",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1103,
+      "mns_modulo_id": 11,
+      "mns_nombre": "Equipamiento UTI",
+      "mns_icono": "hardware-chip-outline",
+      "mns_ruta": "/uti/equipamiento",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1201,
+      "mns_modulo_id": 12,
+      "mns_nombre": "Buscar Paciente",
+      "mns_icono": "search-outline",
+      "mns_ruta": "/historia-clinica/buscar",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1202,
+      "mns_modulo_id": 12,
+      "mns_nombre": "Solicitar Autorización",
+      "mns_icono": "qr-code-outline",
+      "mns_ruta": "/historia-clinica/solicitar-acceso",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1203,
+      "mns_modulo_id": 12,
+      "mns_nombre": "Trazabilidad",
+      "mns_icono": "git-branch-outline",
+      "mns_ruta": "/historia-clinica/trazabilidad",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1301,
+      "mns_modulo_id": 13,
+      "mns_nombre": "Indicadores",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/asuss/indicadores",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1302,
+      "mns_modulo_id": 13,
+      "mns_nombre": "Tablero Control",
+      "mns_icono": "grid-outline",
+      "mns_ruta": "/asuss/tablero",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1303,
+      "mns_modulo_id": 13,
+      "mns_nombre": "Auditoría",
+      "mns_icono": "shield-outline",
+      "mns_ruta": "/asuss/auditoria",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1304,
+      "mns_modulo_id": 13,
+      "mns_nombre": "Reportes",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/asuss/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1601,
+      "mns_modulo_id": 16,
+      "mns_nombre": "Médicos",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/personal-salud/medicos",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1602,
+      "mns_modulo_id": 16,
+      "mns_nombre": "Enfermeras",
+      "mns_icono": "fitness-outline",
+      "mns_ruta": "/personal-salud/enfermeras",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1701,
+      "mns_modulo_id": 17,
+      "mns_nombre": "Establecimientos",
+      "mns_icono": "business-outline",
+      "mns_ruta": "/configurar/establecimientos",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1702,
+      "mns_modulo_id": 17,
+      "mns_nombre": "Interoperabilidad",
+      "mns_icono": "git-network-outline",
+      "mns_ruta": "/configurar/interoperabilidad",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1801,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Ambulancias",
+      "mns_icono": "car-outline",
+      "mns_ruta": "/vehiculos/flota?vista=ambulancias",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": false
+    },
+    {
+      "mns_id": 1802,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Personal",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/vehiculos/ambulancias/personal",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1803,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Programación de Flota",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/vehiculos/programacion",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1804,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Servicios",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/vehiculos/ambulancias/servicios",
+      "mns_padre_id": null,
+      "mns_orden": 11,
+      "mns_activo": false
+    },
+    {
+      "mns_id": 1805,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Rastreo GPS",
+      "mns_icono": "map-outline",
+      "mns_ruta": "/vehiculos/rastreo",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1901,
+      "mns_modulo_id": 19,
+      "mns_nombre": "Casos Sociales",
+      "mns_icono": "people-circle-outline",
+      "mns_ruta": "/trabajo-social/casos",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2001,
+      "mns_modulo_id": 20,
+      "mns_nombre": "Catálogo de Vacunas",
+      "mns_icono": "library-outline",
+      "mns_ruta": "/vacunacion/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2002,
+      "mns_modulo_id": 20,
+      "mns_nombre": "Aplicaciones",
+      "mns_icono": "eyedrop-outline",
+      "mns_ruta": "/vacunacion/aplicaciones",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2101,
+      "mns_modulo_id": 21,
+      "mns_nombre": "Donantes",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/banco-sangre/donantes",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2102,
+      "mns_modulo_id": 21,
+      "mns_nombre": "Inventario",
+      "mns_icono": "water-outline",
+      "mns_ruta": "/banco-sangre/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2103,
+      "mns_modulo_id": 21,
+      "mns_nombre": "Solicitudes",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/banco-sangre/solicitudes",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2201,
+      "mns_modulo_id": 22,
+      "mns_nombre": "Enfermedades Notificables",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/epidemiologia/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2202,
+      "mns_modulo_id": 22,
+      "mns_nombre": "Notificaciones",
+      "mns_icono": "alert-circle-outline",
+      "mns_ruta": "/epidemiologia/notificaciones",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1501,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Gestión de Almacenes",
+      "mns_icono": "business-outline",
+      "mns_ruta": "/almacenes/gestion",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1502,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Ingresos",
+      "mns_icono": "arrow-down-circle-outline",
+      "mns_ruta": "/almacenes/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1503,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Remisiones",
+      "mns_icono": "arrow-up-circle-outline",
+      "mns_ruta": "/almacenes/remisiones",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1504,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Reportes",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/almacenes/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1505,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Stock por Lote",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/almacenes/stock",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1506,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Transferencias",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/almacenes/transferencias",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1507,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Kardex",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/almacenes/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1508,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Proveedores",
+      "mns_icono": "business-outline",
+      "mns_ruta": "/almacenes/proveedores",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1509,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Reposición",
+      "mns_icono": "trending-down-outline",
+      "mns_ruta": "/almacenes/reposicion",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1510,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Bajas de Stock",
+      "mns_icono": "trash-outline",
+      "mns_ruta": "/almacenes/bajas",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1511,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Inventario físico y mensual",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/almacenes/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 11,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2301,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Flota y Ambulancias",
+      "mns_icono": "car-outline",
+      "mns_ruta": "/vehiculos/flota",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2302,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Conductores",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/vehiculos/conductores",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2303,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Asignaciones",
+      "mns_icono": "link-outline",
+      "mns_ruta": "/vehiculos/asignaciones",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2304,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Salidas y Entradas",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/vehiculos/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2305,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Mantenimientos",
+      "mns_icono": "build-outline",
+      "mns_ruta": "/vehiculos/mantenimiento",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2306,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Talleres",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/vehiculos/talleres",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2307,
+      "mns_modulo_id": 23,
+      "mns_nombre": "Repuestos",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/vehiculos/repuestos",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2401,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Resumen",
+      "mns_icono": "stats-chart-outline",
+      "mns_ruta": "/activos/resumen",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2402,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/activos/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2403,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Asignación múltiple",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/activos/asignacion",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2404,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Salidas",
+      "mns_icono": "exit-outline",
+      "mns_ruta": "/activos/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2405,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Bajas",
+      "mns_icono": "trash-outline",
+      "mns_ruta": "/activos/bajas",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2406,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Custodios",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/activos/custodios",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2407,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Catálogos",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/activos/catalogos",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        9
+      ]
+    },
+    {
+      "mns_id": 2408,
+      "mns_modulo_id": 24,
+      "mns_nombre": "Mis activos",
+      "mns_icono": "person-circle-outline",
+      "mns_ruta": "/activos/mis-activos",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        9,
+        10
+      ]
+    },
+    {
+      "mns_id": 2501,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Venta",
+      "mns_icono": "cart-outline",
+      "mns_ruta": "/cafeteria/ventas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2502,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Pedidos",
+      "mns_icono": "restaurant-outline",
+      "mns_ruta": "/cafeteria/pedidos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11,
+        12
+      ]
+    },
+    {
+      "mns_id": 2601,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Kardex mensual",
+      "mns_icono": "create-outline",
+      "mns_ruta": "/farmacia/movimiento-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2602,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Historial de reportes",
+      "mns_icono": "time-outline",
+      "mns_ruta": "/farmacia/historial",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2603,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Validar reportes",
+      "mns_icono": "checkmark-done-outline",
+      "mns_ruta": "/farmacia/validar",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2604,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Dashboard Kardex",
+      "mns_icono": "stats-chart-outline",
+      "mns_ruta": "/farmacia/dashboard",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2605,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Catálogo de insumos",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/farmacia/insumos",
+      "mns_padre_id": null,
+      "mns_orden": 11,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2606,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Organización",
+      "mns_icono": "business-outline",
+      "mns_ruta": "/farmacia/organizacion",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2607,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Notificaciones",
+      "mns_icono": "notifications-outline",
+      "mns_ruta": "/farmacia/notificaciones",
+      "mns_padre_id": null,
+      "mns_orden": 13,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2711,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Almacén de medicamentos",
+      "mns_icono": "file-tray-stacked-outline",
+      "mns_ruta": "/enfermeria/almacen-medicamentos",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2701,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Notas de enfermería",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/enfermeria/notas",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2702,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Planes de cuidados",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/enfermeria/cuidados",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2703,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Signos vitales",
+      "mns_icono": "pulse-outline",
+      "mns_ruta": "/enfermeria/signos-vitales",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2704,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Balance hídrico",
+      "mns_icono": "water-outline",
+      "mns_ruta": "/enfermeria/balance",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2705,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Valoraciones",
+      "mns_icono": "list-outline",
+      "mns_ruta": "/enfermeria/valoraciones",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2706,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Administración de medicamentos",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/enfermeria/medicacion",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2707,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Turnos",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/enfermeria/turnos",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2708,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Alertas clínicas",
+      "mns_icono": "alert-circle-outline",
+      "mns_ruta": "/enfermeria/alertas",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 208,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Padrón anterior",
+      "mns_icono": "archive-outline",
+      "mns_ruta": "/afiliacion/padron-legado",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 308,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Calendario",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/reserva-fichas/calendario",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 309,
+      "mns_modulo_id": 3,
+      "mns_nombre": "Reporte de citas",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/reserva-fichas/reporte",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2503,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Caja",
+      "mns_icono": "wallet-outline",
+      "mns_ruta": "/cafeteria/caja",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2504,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Catálogo",
+      "mns_icono": "albums-outline",
+      "mns_ruta": "/cafeteria/catalogo",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2505,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/cafeteria/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        12
+      ]
+    },
+    {
+      "mns_id": 2506,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Clientes",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/cafeteria/clientes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        11
+      ]
+    },
+    {
+      "mns_id": 2507,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Promociones",
+      "mns_icono": "pricetag-outline",
+      "mns_ruta": "/cafeteria/promociones",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2508,
+      "mns_modulo_id": 25,
+      "mns_nombre": "Reportes",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/cafeteria/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 506,
+      "mns_modulo_id": 5,
+      "mns_nombre": "Inicio (mapa)",
+      "mns_icono": "map-outline",
+      "mns_ruta": "/farmacia/inicio",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1512,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Consulta por Código",
+      "mns_icono": "barcode-outline",
+      "mns_ruta": "/almacenes/consulta",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 1513,
+      "mns_modulo_id": 15,
+      "mns_nombre": "Bitácora",
+      "mns_icono": "time-outline",
+      "mns_ruta": "/almacenes/bitacora",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2801,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/inventario-institucional/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2802,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Ingresos",
+      "mns_icono": "download-outline",
+      "mns_ruta": "/inventario-institucional/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2803,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Salidas",
+      "mns_icono": "share-outline",
+      "mns_ruta": "/inventario-institucional/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2804,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Kardex",
+      "mns_icono": "swap-vertical-outline",
+      "mns_ruta": "/inventario-institucional/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2805,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Cierre mensual",
+      "mns_icono": "calendar-outline",
+      "mns_ruta": "/inventario-institucional/cierre-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2709,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Censo diario",
+      "mns_icono": "clipboard-outline",
+      "mns_ruta": "/enfermeria/censo",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2806,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Bajas y ajustes",
+      "mns_icono": "construct-outline",
+      "mns_ruta": "/inventario-institucional/ajustes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2807,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Transferencias",
+      "mns_icono": "git-compare-outline",
+      "mns_ruta": "/inventario-institucional/transferencias",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2808,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Accesos por almacén",
+      "mns_icono": "key-outline",
+      "mns_ruta": "/inventario-institucional/accesos",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true,
+      "mns_roles": [
+        1
+      ]
+    },
+    {
+      "mns_id": 2809,
+      "mns_modulo_id": 28,
+      "mns_nombre": "Reembolsos",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/inventario-institucional/reembolsos",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "mns_id": 2712,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Personal de enfermería",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/enfermeria/personal",
+      "mns_padre_id": null,
+      "mns_orden": 12,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2713,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Rol mensual",
+      "mns_icono": "calendar-number-outline",
+      "mns_ruta": "/enfermeria/rol-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 13,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2714,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Rotaciones",
+      "mns_icono": "swap-horizontal-outline",
+      "mns_ruta": "/enfermeria/rotaciones",
+      "mns_padre_id": null,
+      "mns_orden": 14,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2715,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Novedades del personal",
+      "mns_icono": "alert-circle-outline",
+      "mns_ruta": "/enfermeria/novedades",
+      "mns_padre_id": null,
+      "mns_orden": 15,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2716,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Informes de turnos y rotación",
+      "mns_icono": "bar-chart-outline",
+      "mns_ruta": "/enfermeria/informes-turnos",
+      "mns_padre_id": null,
+      "mns_orden": 16,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2717,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Permutas de turno",
+      "mns_icono": "repeat-outline",
+      "mns_ruta": "/enfermeria/permutas",
+      "mns_padre_id": null,
+      "mns_orden": 17,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2718,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Cuaderno de internación",
+      "mns_icono": "book-outline",
+      "mns_ruta": "/enfermeria/cuaderno-internacion",
+      "mns_padre_id": null,
+      "mns_orden": 18,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2719,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Cuaderno de atención en Emergencia",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/enfermeria/cuaderno-emergencias",
+      "mns_padre_id": null,
+      "mns_orden": 19,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "mns_id": 2720,
+      "mns_modulo_id": 27,
+      "mns_nombre": "Informe diario por servicios",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/enfermeria/informe-diario",
+      "mns_padre_id": null,
+      "mns_orden": 20,
+      "mns_activo": true,
+      "mns_roles": [
+        1,
+        2,
+        3,
+        27
+      ]
+    }
+  ]
+}

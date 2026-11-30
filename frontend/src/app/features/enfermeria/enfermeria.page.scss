@@ -1,0 +1,88 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nursing-page {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  padding: 24px;
+  color: var(--ion-text-color);
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: var(--ion-color-medium) var(--ion-color-step-100);
+}
+
+.nursing-page::-webkit-scrollbar { width:10px; }
+.nursing-page::-webkit-scrollbar-track { background:var(--ion-color-step-100); border-radius:8px; }
+.nursing-page::-webkit-scrollbar-thumb { background:var(--ion-color-medium); border:2px solid var(--ion-color-step-100); border-radius:8px; }
+
+.page-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 auto 18px; max-width:1440px; }
+.eyebrow { margin:0 0 6px; color:var(--ion-color-primary); font-size:11px; letter-spacing:.12em; }
+.page-heading h1 { margin:0; font-size:26px; }
+.filters { display:block; position:relative; max-width:1440px; margin:0 auto 16px; }
+.patient-search { display:flex; align-items:center; gap:10px; }
+.patient-search ion-searchbar { flex:1; min-width:0; }
+.patient-results { margin:0 0 12px; padding:12px; border:1px solid var(--ion-color-step-150); border-radius:12px; background:var(--ion-card-background,#fff); box-shadow:0 8px 22px #0002; }
+.patient-results p { margin:0 0 8px; color:var(--ion-color-medium-shade); font-size:13px; }
+.selected-patient { display:flex; align-items:center; gap:8px; margin-top:8px; color:var(--ion-color-medium-shade); font-size:13px; }
+.selected-patient strong { color:var(--ion-text-color); }
+.selected-patient span { color:var(--ion-color-medium); }
+.selection-hint,.alert-hint { max-width:1440px; margin:0 auto 14px; padding:12px 14px; border-radius:10px; color:var(--ion-color-medium-shade); background:var(--ion-color-light); }
+.alert-hint { border-left:4px solid var(--ion-color-warning); }
+.form-card,.table-card { box-sizing:border-box; max-width:1440px; margin:0 auto 16px; padding:18px; border:1px solid var(--ion-color-step-150); border-radius:14px; background:var(--ion-card-background,#fff); }
+.form-card h2,.table-title h2 { margin:0; font-size:17px; }
+.form-card ion-input,.form-card ion-select,.form-card ion-textarea { margin:8px 0; }
+.form-card ion-button { margin-top:12px; }
+.rights { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding:12px 0; }
+.table-toolbar { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:12px; }
+.table-title { display:flex; align-items:center; gap:12px; flex:none; }
+.table-tools { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-width:0; flex:1; }
+.table-tools ion-searchbar { max-width:360px; padding:0; }
+.table-results-count { flex:none; color:var(--ion-color-medium); font-size:12px; white-space:nowrap; }
+.table-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:12px; color:var(--ion-color-medium); font-size:12px; }
+.table-pagination > div { display:flex; align-items:center; gap:10px; }
+.table-scroll { width:100%; overflow-x:auto; }
+.picker-table { width:100%; min-width:600px; border-collapse:collapse; }
+.patient-picker-table { min-width:520px; }
+.picker-table th,.picker-table td { padding:9px 10px; }
+.picker-empty { padding:12px; color:var(--ion-color-medium-shade); font-size:13px; }
+.medication-picker { max-height:280px; margin:8px 0 12px; overflow:auto; border:1px solid var(--ion-color-step-150); border-radius:10px; }
+.staff-select { position:relative; margin:8px 0 12px; }
+.staff-select-trigger { display:flex; align-items:center; justify-content:space-between; width:100%; padding:13px 12px; border:0; border-bottom:2px solid var(--ion-color-step-300); border-radius:4px 4px 0 0; color:var(--ion-text-color); background:var(--ion-color-step-50); text-align:left; font:inherit; cursor:pointer; }
+.staff-select-trigger:hover,.staff-select-trigger.is-open { border-bottom-color:var(--ion-color-primary); }
+.staff-select-trigger ion-icon { color:var(--ion-color-primary); font-size:18px; }
+.staff-dropdown-panel { position:absolute; z-index:30; top:calc(100% + 4px); left:0; right:0; overflow:hidden; border:1px solid var(--ion-color-step-200); border-radius:10px; background:var(--ion-card-background,#fff); box-shadow:0 10px 28px #0005; }
+.staff-dropdown-panel ion-searchbar { padding:8px; }
+.staff-dropdown-list { max-height:260px; overflow-y:auto; }
+.staff-dropdown-option { display:flex; align-items:center; justify-content:space-between; width:100%; padding:11px 14px; border:0; border-top:1px solid var(--ion-color-step-100); color:var(--ion-text-color); background:transparent; text-align:left; font:inherit; cursor:pointer; }
+.staff-dropdown-option:hover { background:var(--ion-color-step-100); }
+.staff-dropdown-option small { display:block; margin-top:3px; color:var(--ion-color-medium); font-size:12px; }
+.staff-dropdown-option ion-icon { color:var(--ion-color-primary); }
+.medication-picker thead { position:sticky; top:0; z-index:1; background:var(--ion-card-background,#fff); }
+table { width:100%; min-width:760px; border-collapse:collapse; }
+th,td { padding:12px 10px; border-bottom:1px solid var(--ion-color-step-150); text-align:left; vertical-align:top; }
+th { color:var(--ion-color-medium-shade); font-size:11px; font-weight:600; text-transform:uppercase; white-space:nowrap; }
+td { font-size:13px; }
+td.wrap { min-width:240px; white-space:pre-wrap; }
+.critical { color:var(--ion-color-danger); font-weight:600; }
+.empty-state { padding:38px 16px; color:var(--ion-color-medium); text-align:center; }
+
+@media (max-width:850px) {
+  .nursing-page { padding:14px; }
+  .patient-search { align-items:stretch; flex-direction:column; }
+  .patient-search ion-button { align-self:flex-start; }
+  .page-heading { align-items:flex-start; flex-direction:column; }
+  .page-heading ion-button { margin:0; }
+  .table-toolbar,.table-tools { align-items:stretch; flex-direction:column; }
+  .table-pagination { align-items:flex-start; flex-direction:column; }
+  .table-tools ion-searchbar { max-width:none; }
+  .form-card,.table-card { padding:14px; }
+}

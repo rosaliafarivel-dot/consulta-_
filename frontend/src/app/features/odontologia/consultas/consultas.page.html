@@ -1,0 +1,247 @@
+<ion-content>
+
+  <!-- ══════════════════ LISTADO ══════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Odontología</h1>
+        <p class="page-subtitulo">{{ consultas.length }} consulta(s) odontológica(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="abrirNuevo()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva consulta
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="barra-filtros">
+      <ion-input
+        [(ngModel)]="terminoCi"
+        (keyup.enter)="buscar()"
+        placeholder="Buscar por CI del paciente..."
+        fill="outline"
+        class="search-input">
+      </ion-input>
+      <ion-button fill="outline" (click)="buscar()">
+        <ion-icon slot="start" name="search-outline"></ion-icon>Buscar
+      </ion-button>
+      <ion-button fill="clear" *ngIf="terminoCi" (click)="limpiarBusqueda()">Limpiar</ion-button>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando consultas...</p>
+    </div>
+
+    <ng-container *ngIf="!cargando">
+      <div class="lista-tabla">
+        <table class="ambulancias-table" *ngIf="consultas.length > 0">
+          <thead>
+            <tr>
+              <th>CI</th>
+              <th>Paciente</th>
+              <th>Fecha</th>
+              <th>Odontólogo</th>
+              <th>Motivo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="fila-clickeable" *ngFor="let c of consultas" (click)="verDetalle(c)">
+              <td>{{ c.cod_ci }}</td>
+              <td class="dato-principal">{{ c.cod_paciente }}</td>
+              <td>{{ c.cod_fecha }}</td>
+              <td>{{ c.cod_odontologo_nombre || 'Sin asignar' }}</td>
+              <td>{{ c.cod_motivo }}</td>
+              <td><span class="estado-badge estado-success">{{ c.cod_estado }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sin-resultados-tabla" *ngIf="consultas.length === 0">
+          <ion-icon name="happy-outline"></ion-icon>
+          <p>Sin consultas odontológicas registradas</p>
+          <ion-button (click)="abrirNuevo()">Registrar la primera consulta</ion-button>
+        </div>
+      </div>
+
+      <div class="lista-cards">
+        <div class="ambulancia-card" *ngFor="let c of consultas" (click)="verDetalle(c)">
+          <div class="ambulancia-card-top">
+            <span class="dato-principal">{{ c.cod_paciente }}</span>
+            <span class="estado-badge estado-success">{{ c.cod_estado }}</span>
+          </div>
+          <div class="medico-card-meta">
+            <span><ion-icon name="card-outline"></ion-icon> {{ c.cod_ci }}</span>
+            <span><ion-icon name="calendar-outline"></ion-icon> {{ c.cod_fecha }}</span>
+            <span><ion-icon name="person-outline"></ion-icon> {{ c.cod_odontologo_nombre || 'Sin asignar' }}</span>
+          </div>
+        </div>
+        <div class="sin-resultados" *ngIf="consultas.length === 0">
+          <ion-icon name="happy-outline"></ion-icon>
+          <p>Sin consultas odontológicas registradas</p>
+        </div>
+      </div>
+    </ng-container>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
+      <ion-fab-button (click)="abrirNuevo()" color="primary">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+
+  </ng-container>
+
+  <!-- ══════════════════ NUEVO ══════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="happy-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nueva Consulta Odontológica</h2>
+        <p>Registro de motivo y diagnóstico inicial</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+
+      <!-- Mismo flujo real que /consulta-externa/admision: se busca y confirma
+           un asegurado real por CI antes de registrar cualquier dato clínico. -->
+      <app-admision-form *ngIf="!aseguradoAdmitido"
+        textoBotonAdmitir="Confirmar paciente"
+        (admitido)="onAseguradoAdmitido($event)">
+      </app-admision-form>
+
+      <ng-container *ngIf="aseguradoAdmitido as a">
+        <div class="paciente-confirmado">
+          <ion-icon name="checkmark-circle" color="success"></ion-icon>
+          <div>
+            <strong>{{ nombreAsegurado(a) }}</strong>
+            <p>CI {{ a.sgr_ci }}</p>
+          </div>
+          <ion-button fill="clear" size="small" (click)="aseguradoAdmitido = null">Cambiar</ion-button>
+        </div>
+
+        <div class="detalle-seccion">
+          <h3 class="detalle-seccion-titulo">Datos de la consulta</h3>
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Odontólogo</ion-label>
+              <ion-select [(ngModel)]="form.odontologoId" interface="action-sheet" placeholder="Seleccionar odontólogo">
+                <ion-select-option [value]="m.mdc_id" *ngFor="let m of medicos">{{ m.mdc_nombre }} {{ m.mdc_apellido_paterno }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Motivo *</ion-label>
+              <ion-textarea [(ngModel)]="form.motivo" placeholder="Motivo de la consulta"></ion-textarea>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Diagnóstico *</ion-label>
+              <ion-textarea [(ngModel)]="form.diagnostico" placeholder="Diagnóstico inicial"></ion-textarea>
+            </ion-item>
+          </ion-list>
+        </div>
+
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardar()"
+            [disabled]="guardando || !form.motivo.trim() || !form.diagnostico.trim()">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Registrar consulta
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+            Cancelar
+          </ion-button>
+        </div>
+      </ng-container>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════════ DETALLE ══════════════════ -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionada as c">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="happy-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ c.cod_paciente }}</h2>
+        <p>{{ c.cod_ci }} — {{ c.cod_fecha }}</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos de la consulta</h3>
+        <ion-list>
+          <ion-item><ion-label>Odontólogo</ion-label><ion-note slot="end">{{ c.cod_odontologo_nombre || 'Sin asignar' }}</ion-note></ion-item>
+          <ion-item><ion-label>Motivo</ion-label><ion-note slot="end" class="ion-text-wrap">{{ c.cod_motivo }}</ion-note></ion-item>
+          <ion-item><ion-label>Diagnóstico</ion-label><ion-note slot="end" class="ion-text-wrap">{{ c.cod_diagnostico }}</ion-note></ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Odontograma</h3>
+        <p class="odontograma-ayuda">Toca una pieza para cambiar su estado de forma cíclica: sano → caries → obturado → ausente → extracción indicada.</p>
+
+        <div class="odontograma">
+          <div class="odontograma-arcada odontograma-arcada--superior">
+            <div class="odontograma-cuadrante">
+              <button type="button" class="diente diente--superior" [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+                *ngFor="let p of cuadranteSuperiorDerecho" (click)="ciclarPieza(p)" [title]="nombrePieza(p)">
+                <span class="diente-numero">{{ p }}</span>
+              </button>
+            </div>
+            <div class="odontograma-linea-media"></div>
+            <div class="odontograma-cuadrante">
+              <button type="button" class="diente diente--superior" [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+                *ngFor="let p of cuadranteSuperiorIzquierdo" (click)="ciclarPieza(p)" [title]="nombrePieza(p)">
+                <span class="diente-numero">{{ p }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="odontograma-etiquetas">
+            <span>Derecha</span>
+            <span class="odontograma-etiquetas-centro">del paciente</span>
+            <span>Izquierda</span>
+          </div>
+
+          <div class="odontograma-arcada odontograma-arcada--inferior">
+            <div class="odontograma-cuadrante">
+              <button type="button" class="diente diente--inferior" [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+                *ngFor="let p of cuadranteInferiorDerecho" (click)="ciclarPieza(p)" [title]="nombrePieza(p)">
+                <span class="diente-numero">{{ p }}</span>
+              </button>
+            </div>
+            <div class="odontograma-linea-media"></div>
+            <div class="odontograma-cuadrante">
+              <button type="button" class="diente diente--inferior" [ngClass]="['diente--' + tipoPieza(p), claseColorPieza(p)]"
+                *ngFor="let p of cuadranteInferiorIzquierdo" (click)="ciclarPieza(p)" [title]="nombrePieza(p)">
+                <span class="diente-numero">{{ p }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="odontograma-leyenda">
+          <span class="leyenda-item" *ngFor="let e of estadosDisponibles">
+            <span class="leyenda-punto" [ngClass]="'pieza-' + e"></span>{{ etiquetaEstado[e] }}
+          </span>
+        </div>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Cierre de nota</h3>
+        <ion-item>
+          <ion-label position="stacked">Procedimientos realizados</ion-label>
+          <ion-textarea [(ngModel)]="formCierre.procedimientosRealizados" placeholder="Describe los procedimientos realizados"></ion-textarea>
+        </ion-item>
+        <ion-button expand="block" fill="outline" color="primary" (click)="guardarCierre()">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar procedimientos
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

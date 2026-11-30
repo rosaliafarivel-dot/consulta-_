@@ -1,0 +1,6 @@
+@use '../pantallas-internacion';
+
+.selector-results { padding: 0; background: transparent; }
+.selector-results ion-item + ion-item { margin-top: var(--space-1); }
+.selector-note { color: var(--text-secondary); }
+.search-item ion-searchbar { margin: var(--space-2) 0; }

@@ -1,0 +1,106 @@
+@use '../pantallas-emergencias';
+
+.registro-atencion {
+  display: grid;
+  gap: var(--space-4);
+  container-type: inline-size;
+}
+
+.ficha-paciente {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--brand-primary);
+
+  ion-button { margin: 0; min-height: 36px; }
+}
+
+.datos-paciente { min-width: 0; }
+
+.nombre-paciente, .identificacion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.nombre-paciente h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.identificacion {
+  padding: 0;
+  margin: var(--space-1) 0 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: .8125rem;
+
+  li { display: inline-flex; align-items: center; gap: 5px; }
+  ion-icon { flex-shrink: 0; }
+}
+
+.seccion-clinica {
+  padding: var(--space-4);
+
+  & + & { border-top: 1px solid var(--glass-border-soft); }
+  h3 { margin: 0 0 var(--space-3); font-size: .9375rem; font-weight: 700; }
+}
+
+.campos-atencion {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+
+  ion-textarea, ion-select {
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--surface-raised) 60%, var(--surface-sunken));
+    --background: transparent;
+    --color: var(--text-primary);
+    --highlight-color: transparent;
+
+    &:focus-within {
+      border-color: var(--brand-primary);
+      outline: 1px solid var(--brand-primary);
+    }
+  }
+
+  ion-textarea {
+    --padding-start: 12px;
+    --padding-end: 12px;
+  }
+
+  ion-select {
+    padding-inline: 12px;
+
+    &::part(text), &::part(placeholder) {
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.motivo { grid-column: 1 / -1; }
+
+.pie-atencion {
+  align-items: center;
+  justify-content: space-between;
+
+  small { color: var(--text-secondary); font-size: .8125rem; }
+}
+
+@container (min-width: 35rem) {
+  .campos-atencion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campos-egreso { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}

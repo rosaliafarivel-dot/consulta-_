@@ -1,0 +1,18 @@
+﻿<ion-content>
+  <div class="page-header"><div><h1 class="page-titulo">Bajas y ajustes de stock</h1><p class="page-subtitulo">Registra productos vencidos, dañados, mermas o diferencias de conteo.</p></div></div>
+  <section class="panel formulario">
+    <h2>Registrar una baja</h2>
+    <p>La cantidad registrada se descontará del lote seleccionado y quedará en el historial.</p>
+    <div class="campos">
+      <label>Almacén<select class="campo" [(ngModel)]="almacenId" (change)="loteId=''; cargar()"><option value="">Todos los almacenes</option><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{a.nombre}}</option></select></label>
+      <label>Motivo<select class="campo" [(ngModel)]="tipo"><option *ngFor="let t of tipos" [value]="t.valor">{{t.texto}}</option></select></label>
+      <label>Producto y lote<select class="campo" [(ngModel)]="loteId"><option value="">Selecciona un lote</option><option *ngFor="let l of lotes" [ngValue]="l.id">{{l.codigo}} · {{l.nombre}} · Lote {{l.lote}} · {{l.almacen}} · Stock {{l.stock}}</option></select></label>
+      <label>Unidades a descontar<input class="campo" type="number" min="1" [max]="stockDisponible()" [(ngModel)]="cantidad" /></label>
+      <label>Fecha<input class="campo" type="date" [(ngModel)]="fecha" /></label>
+      <label class="motivo">Explica brevemente el motivo<textarea class="campo" rows="2" [(ngModel)]="motivo" maxlength="500" placeholder="Ej.: producto vencido detectado durante el conteo"></textarea></label>
+    </div>
+    <ion-button color="warning" [disabled]="guardando || cargando" (click)="guardar()"><ion-spinner *ngIf="guardando" name="crescent"></ion-spinner><ion-icon *ngIf="!guardando" name="remove-circle-outline" slot="start"></ion-icon>Registrar baja</ion-button>
+  </section>
+  <section class="panel"><h2>Últimas bajas registradas</h2><div class="tabla-wrap"><table class="tabla"><thead><tr><th>Fecha</th><th>Producto</th><th>Lote</th><th>Tipo</th><th>Cantidad</th><th>Motivo</th><th>Registrado por</th></tr></thead><tbody><tr *ngFor="let a of ajustes"><td>{{a.fecha | date:'dd/MM/yyyy'}}</td><td>{{a.codigo}} · {{a.producto}}</td><td>{{a.lote}}</td><td>{{textoTipo(a.tipo)}}</td><td>{{a.cantidad}}</td><td>{{a.motivo}}</td><td>{{a.usuario || '—'}}</td></tr><tr *ngIf="!ajustes.length"><td colspan="7">Todavía no hay bajas registradas.</td></tr></tbody></table></div></section>
+</ion-content>
+

@@ -5,9 +5,11 @@ const fs = require('fs');
 const bcrypt = require('bcrypt');
 const { PrismaClient } = require('@prisma/client');
 const { requiereRepresentanteLegal } = require('../src/utils/empresa');
+const { sembrarVehiculos } = require('./datos-vehiculos');
+const { sembrarMantenimiento } = require('./datos-mantenimiento');
 
 const prisma = new PrismaClient();
-const DATA_DIR = path.resolve(__dirname, '../../integra/src/assets/data');
+const DATA_DIR = path.resolve(__dirname, '../../frontend/src/assets/data');
 
 function leerJson(archivo) {
   const contenido = fs.readFileSync(path.join(DATA_DIR, archivo), 'utf-8');
@@ -1238,6 +1240,11 @@ async function seedAmbulancias() {
   console.log(`Ambulancias migradas: ${creadas.length}, personal: ${personalCreado.length}, turnos de programación: ${programacion.length}`);
 }
 
+async function seedVehiculos() {
+  await sembrarVehiculos(prisma);
+  await sembrarMantenimiento(prisma);
+}
+
 async function seedTrabajoSocial() {
   const existentes = await prisma.casoSocial.count();
   if (existentes > 0) {
@@ -1354,6 +1361,14 @@ async function sincronizarSecuencias() {
     ['ambulancias', 'amb_id'],
     ['personal_ambulancia', 'pam_id'],
     ['ambulancia_programacion', 'apg_id'],
+    ['vehiculos', 'veh_id'],
+    ['conductores', 'cnd_id'],
+    ['asignaciones_vehiculo', 'asv_id'],
+    ['salidas_vehiculo', 'slv_id'],
+    ['entradas_vehiculo', 'etv_id'],
+    ['talleres', 'tlv_id'],
+    ['repuestos', 'rpv_id'],
+    ['mantenimientos', 'mtv_id'],
     ['hl7_mensajes', 'hl7_id'],
     ['casos_sociales', 'cst_id'],
     ['caso_social_seguimientos', 'css_id'],
@@ -1411,6 +1426,7 @@ async function main() {
 
   await seedAsuss();
   await seedAmbulancias();
+  await seedVehiculos();
   await seedTrabajoSocial();
 
   await sincronizarSecuencias();

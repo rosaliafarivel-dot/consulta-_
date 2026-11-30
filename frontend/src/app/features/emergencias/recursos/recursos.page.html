@@ -1,0 +1,47 @@
+<ion-content>
+  <app-page-scaffold titulo="Recursos de emergencias" subtitulo="Disponibilidad de camillas y equipamiento.">
+    <ion-button acciones fill="outline" [disabled]="cargando" (click)="cargar()">
+      <ion-icon name="refresh-outline" slot="start" aria-hidden="true"></ion-icon>Actualizar
+    </ion-button>
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <section class="panel" *ngIf="errorCarga" role="status">
+      <div class="aviso aviso-acciones">
+        <span>No se pudo consultar la disponibilidad.</span>
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+      </div>
+    </section>
+
+    <ng-container *ngIf="!cargando && !errorCarga">
+      <div class="grupos-recursos" *ngIf="recursos.length; else sinRecursos">
+        <section class="panel" *ngFor="let cat of categorias" [attr.aria-labelledby]="'recursos-' + cat">
+          <ng-container *ngIf="porCategoria(cat) as items">
+            <header class="panel-cabecera">
+              <div class="identidad">
+                <span class="metrica-icono"><ion-icon [name]="iconoCategoria(cat)" aria-hidden="true"></ion-icon></span>
+                <h2 [id]="'recursos-' + cat">{{ etiquetaCategoria(cat) }}</h2>
+              </div>
+            </header>
+            <p class="aviso" *ngIf="!items.length">Sin recursos registrados en esta categoría.</p>
+            <ul class="recursos" *ngIf="items.length">
+              <li *ngFor="let r of items">
+                <div class="recurso-cabecera">
+                  <div>
+                    <h3>{{ r.nombre }}</h3>
+                    <p>{{ r.disponible }} de {{ r.total }} {{ r.unidad }} disponibles</p>
+                  </div>
+                  <span *ngIf="r.total > 0" class="estado" [attr.data-color]="colorDisponibilidad(r)">{{ porcentaje(r) }} %</span>
+                </div>
+                <ion-progress-bar *ngIf="r.total > 0; else sinCapacidad" [value]="porcentaje(r) / 100"
+                                  [color]="colorDisponibilidad(r)" [attr.aria-label]="'Disponibilidad de ' + r.nombre"></ion-progress-bar>
+                <ng-template #sinCapacidad><p class="sin-capacidad">Sin capacidad registrada.</p></ng-template>
+              </li>
+            </ul>
+          </ng-container>
+        </section>
+      </div>
+
+      <ng-template #sinRecursos><p class="panel aviso" role="status">Sin recursos registrados.</p></ng-template>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

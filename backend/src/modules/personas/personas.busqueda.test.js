@@ -1,0 +1,75 @@
+jest.mock('../../config/prisma-client', () => ({
+  persona: { findMany: jest.fn(), count: jest.fn() },
+}));
+
+jest.mock('../validacion-identidad/validacion-identidad.service', () => ({
+  invalidarPorCambioDeDatos: jest.fn(),
+}));
+
+const prisma = require('../../config/prisma-client');
+const service = require('./personas.service');
+
+describe('personas.service.listar — búsqueda por matrícula', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.persona.count.mockResolvedValue(0);
+    prisma.persona.findMany.mockResolvedValue([]);
+  });
+
+  const alternativas = async (q) => {
+    await service.listar({ q });
+    const { where } = prisma.persona.findMany.mock.calls[0][0];
+    return where.AND.find((c) => c.OR).OR;
+  };
+
+  it('busca por la matrícula vigente sin distinguir mayúsculas', async () => {
+    expect(await alternativas('1980-0510-rrm')).toContainEqual({ matricula: { startsWith: '1980-0510-RRM' } });
+  });
+
+  it('busca también por la matrícula del padrón anterior', async () => {
+    expect(await alternativas('98-0606-lao')).toContainEqual({
+      padronLegado: { is: { matriculaLegada: { startsWith: '98-0606-LAO' } } },
+    });
+  });
+
+  it('conserva la búsqueda por documento y por nombre', async () => {
+    const or = await alternativas('rada');
+    expect(or).toContainEqual({ numeroDocumento: { contains: 'rada', mode: 'insensitive' } });
+    expect(or).toContainEqual({ primerApellido: { contains: 'rada', mode: 'insensitive' } });
+  });
+
+  it('busca el CI con complemento como dos campos exactos', async () => {
+    await service.listar({ q: 'CI 5465465 -1b' });
+    expect(prisma.persona.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      tipoDocumento: 'CI', numeroDocumento: '5465465', complemento: { equals: '1b', mode: 'insensitive' },
+    });
+  });
+
+  it('excluye del filtro beneficiario a quien tiene afiliación propia', async () => {
+    await service.listar({ rol: 'BENEFICIARIO' });
+    expect(prisma.persona.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      afiliaciones: { none: {} },
+      relacionComoBeneficiario: { some: { fechaFin: null, estado: { not: 'TERMINADA' } } },
+    });
+  });
+
+  it('filtra vínculos abiertos antes de limitar resultados y devuelve los tipos de baja posibles', async () => {
+    prisma.persona.findMany.mockResolvedValue([
+      { id: 1, nombres: 'ANA', primerApellido: 'PÉREZ', fechaNacimiento: new Date('1990-01-01'),
+        _count: { afiliaciones: 1, relacionComoBeneficiario: 0 } },
+      { id: 2, nombres: 'LUIS', primerApellido: 'PÉREZ', fechaNacimiento: new Date('2012-01-01'),
+        _count: { afiliaciones: 0, relacionComoBeneficiario: 1 } },
+    ]);
+
+    const resultado = await service.listar({ q: 'Pérez', paraBaja: 'true', limit: 5 });
+    const consulta = prisma.persona.findMany.mock.calls[0][0];
+    expect(consulta.where.AND).toHaveLength(2);
+    expect(consulta.where.AND[1]).toEqual({ OR: [
+      { afiliaciones: { some: { fechaFin: null } } },
+      { relacionComoBeneficiario: { some: { fechaFin: null } } },
+    ] });
+    expect(prisma.persona.count).toHaveBeenCalledWith({ where: consulta.where });
+    expect(consulta.take).toBe(5);
+    expect(resultado.items.map(p => p.tiposBaja)).toEqual([['TITULAR'], ['BENEFICIARIO']]);
+  });
+});

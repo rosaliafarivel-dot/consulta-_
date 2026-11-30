@@ -1,10 +1,20 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
+const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
 const { nombreCompleto } = require('../personas/paciente.mapper');
 
 const PARENTESCOS = ['CONYUGE', 'HIJO', 'PADRE', 'MADRE', 'HERMANO', 'OTRO'];
 const ESTADOS = ['PENDIENTE', 'VALIDADA', 'OBSERVADA', 'TERMINADA'];
+const TIPOS_DOCUMENTO_RESPALDO = [
+  'CI',
+  'PAS',
+  'CIE',
+  'CERTIFICADO_NACIMIENTO',
+  'CERTIFICADO_MATRIMONIO',
+  'SENTENCIA_JUDICIAL',
+  'OTRO',
+];
 
 /** Parentescos que, por normativa, solo admiten un vínculo vigente a la vez. */
 const EXCLUSIVOS = ['CONYUGE'];
@@ -18,6 +28,8 @@ function mapRelacion(r) {
     titularNombre: r.titular ? nombreCompleto(r.titular) : null,
     beneficiarioPersonaId: r.beneficiarioPersonaId,
     beneficiarioNombre: r.beneficiario ? nombreCompleto(r.beneficiario) : null,
+    beneficiarioTipoDocumento: r.beneficiario ? normalizarTipoDocumento(r.beneficiario.tipoDocumento) : null,
+    beneficiarioNumeroDocumento: r.beneficiario?.numeroDocumento ?? null,
     parentesco: r.parentesco,
     fechaInicio: r.fechaInicio,
     fechaFin: r.fechaFin,
@@ -102,15 +114,15 @@ async function crear(datos, req) {
   const [titular, beneficiario] = await Promise.all([
     prisma.persona.findUnique({
       where: { id: Number(titularPersonaId) },
-      include: { afiliaciones: { where: { fechaFin: null } } },
+      include: { afiliaciones: { where: { fechaFin: null, estado: 'ACTIVA' } } },
     }),
     prisma.persona.findUnique({ where: { id: Number(beneficiarioPersonaId) } }),
   ]);
   if (!titular) throw new ApiError(404, 'titular_no_encontrado', 'El titular no existe');
   if (!beneficiario) throw new ApiError(404, 'beneficiario_no_encontrado', 'El beneficiario no existe');
-  if (!titular.afiliaciones.length) {
+  if (!titular.afiliaciones.some(a => a.fechaFin === null && a.estado === 'ACTIVA')) {
     throw new ApiError(409, 'titular_sin_afiliacion',
-      'El titular no tiene una afiliación vigente a la cual asociar beneficiarios');
+      'El titular seleccionado no tiene una afiliación ACTIVA y abierta en esta sucursal. Revise su historial de afiliación antes de asociar beneficiarios.');
   }
 
   await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco });
@@ -119,25 +131,18 @@ async function crear(datos, req) {
   // acreditar el vínculo para considerarla validada.
   const estado = datos.documentoRespaldoId ? (datos.estado ?? 'VALIDADA') : 'PENDIENTE';
 
-  const creada = await prisma.relacionFamiliar.create({
-    data: {
-      titularPersonaId: Number(titularPersonaId),
-      beneficiarioPersonaId: Number(beneficiarioPersonaId),
-      parentesco,
-      fechaInicio: soloFecha(fechaInicio),
-      estado,
-      documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
-      observacion: datos.observacion ?? null,
-    },
-    include: INCLUDE,
-  });
-
-  await auditoria.registrar(req, {
-    operacion: 'ALTA',
-    entidad: 'relacion_familiar',
-    entidadId: creada.id,
-    documentoRespaldoId: creada.documentoRespaldoId,
-    motivo: datos.motivo,
+  const creada = await prisma.$transaction(async tx => {
+    const relacion = await tx.relacionFamiliar.create({
+      data: {
+        titularPersonaId: Number(titularPersonaId), beneficiarioPersonaId: Number(beneficiarioPersonaId), parentesco,
+        fechaInicio: soloFecha(fechaInicio), estado,
+        documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
+        observacion: datos.observacion ?? null,
+      }, include: INCLUDE,
+    });
+    await auditoria.registrar(req, { operacion: 'ALTA', entidad: 'relacion_familiar', entidadId: relacion.id,
+      documentoRespaldoId: relacion.documentoRespaldoId, motivo: datos.motivo }, tx);
+    return relacion;
   });
   return mapRelacion(creada);
 }
@@ -180,6 +185,81 @@ async function cambiarEstado(id, { estado, observacion, documentoRespaldoId, mot
   return mapRelacion(despues);
 }
 
+/**
+ * Acredita un vínculo desde el mismo cuaderno de relaciones. Antes el sistema
+ * exigía un documento para marcarlo como VALIDADA, pero no daba al operador
+ * una forma de registrar ese documento; por eso quedaba bloqueado en PENDIENTE.
+ */
+async function acreditar(id, datos, req) {
+  const entrada = String(datos.tipoDocumento ?? '').trim().toUpperCase();
+  if (!entrada) throw new ApiError(400, 'documento_invalido', 'Seleccione un tipo de documento de respaldo válido');
+  const tipoIdentidad = normalizarTipoDocumento(entrada);
+  const tipoDocumento = tipoIdentidad === 'CERT_NAC' ? 'CERTIFICADO_NACIMIENTO' : tipoIdentidad;
+  const numeroDocumento = String(datos.numeroDocumento ?? '').trim();
+
+  if (!TIPOS_DOCUMENTO_RESPALDO.includes(tipoDocumento)) {
+    throw new ApiError(400, 'documento_invalido', 'Seleccione un tipo de documento de respaldo válido');
+  }
+  if (!numeroDocumento) {
+    throw new ApiError(400, 'numero_documento_requerido', 'Debe registrar el número del documento de respaldo');
+  }
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    const antes = await tx.relacionFamiliar.findUnique({ where: { id: Number(id) } });
+    if (!antes) throw new ApiError(404, 'relacion_no_encontrada', 'La relación no existe');
+    if (antes.fechaFin) throw new ApiError(409, 'relacion_terminada', 'No se puede acreditar una relación terminada');
+    if (antes.estado === 'VALIDADA') {
+      throw new ApiError(409, 'relacion_ya_validada', 'El vínculo ya se encuentra acreditado');
+    }
+
+    if (antes.parentesco === 'PADRE' && tipoDocumento !== 'CERTIFICADO_NACIMIENTO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar el vínculo con el padre, registre el certificado de nacimiento del titular');
+    }
+    if (antes.parentesco === 'MADRE' && tipoDocumento !== 'CERTIFICADO_NACIMIENTO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar el vínculo con la madre, registre el certificado de nacimiento del titular');
+    }
+    if (antes.parentesco === 'CONYUGE' && tipoDocumento !== 'CERTIFICADO_MATRIMONIO') {
+      throw new ApiError(400, 'documento_invalido', 'Para acreditar al cónyuge, registre el certificado de matrimonio');
+    }
+
+    const documento = await tx.documentoRespaldo.create({
+      data: {
+        personaId: antes.beneficiarioPersonaId,
+        tipoDocumento,
+        numeroDocumento,
+        fechaEmision: datos.fechaEmision ? soloFecha(datos.fechaEmision) : null,
+        entidadEmisora: datos.entidadEmisora?.trim() || null,
+        estadoValidacion: 'VALIDADO',
+        observacion: datos.observacion?.trim() || null,
+        usuarioRegistro: req?.usuario?.id ?? null,
+      },
+    });
+
+    const despues = await tx.relacionFamiliar.update({
+      where: { id: antes.id },
+      data: {
+        estado: 'VALIDADA',
+        documentoRespaldoId: documento.id,
+        observacion: datos.observacion?.trim() || antes.observacion,
+      },
+      include: INCLUDE,
+    });
+    return { antes, despues };
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'ACREDITACION',
+    entidad: 'relacion_familiar',
+    entidadId: resultado.despues.id,
+    campo: 'estado',
+    valorAnterior: resultado.antes.estado,
+    valorNuevo: 'VALIDADA',
+    documentoRespaldoId: resultado.despues.documentoRespaldoId,
+    motivo: datos.motivo,
+  });
+  return mapRelacion(resultado.despues);
+}
+
 /** Termina la relación cerrándola con fecha de fin. Nunca borra la fila. */
 async function terminar(id, { fechaFin, motivo }, req) {
   if (!motivo) throw new ApiError(400, 'motivo_requerido', 'Terminar una relación requiere un motivo');
@@ -209,4 +289,7 @@ async function terminar(id, { fechaFin, motivo }, req) {
   return mapRelacion(cerrada);
 }
 
-module.exports = { listar, crear, cambiarEstado, terminar, PARENTESCOS, ESTADOS };
+module.exports = {
+  listar, crear, cambiarEstado, acreditar, terminar,
+  PARENTESCOS, ESTADOS, TIPOS_DOCUMENTO_RESPALDO,
+};

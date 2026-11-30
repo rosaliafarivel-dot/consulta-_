@@ -1,0 +1,82 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Movimiento mensual</h1>
+      <p class="page-subtitulo">Saldo anterior + ingresos − egresos = saldo actual. El cálculo definitivo lo hace el servidor.</p>
+    </div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-select *ngIf="puedeElegirSucursal" [(ngModel)]="sucursalId" (ionChange)="recargar()" interface="popover" label="Sucursal" labelPlacement="stacked">
+      <ion-select-option *ngFor="let s of carga?.sucursales" [value]="s.fds_id">{{ s.fds_nombre }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="mes" (ionChange)="recargar()" interface="popover" label="Mes" labelPlacement="stacked">
+      <ion-select-option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</ion-select-option>
+    </ion-select>
+    <ion-select [(ngModel)]="anio" (ionChange)="recargar()" interface="popover" label="Año" labelPlacement="stacked">
+      <ion-select-option *ngFor="let a of anios" [value]="a">{{ a }}</ion-select-option>
+    </ion-select>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando && carga">
+    <app-empty-state *ngIf="!carga.sucursal" icono="business-outline" titulo="Sin sucursal" [subtitulo]="carga.mensaje || 'No hay una sucursal disponible.'"></app-empty-state>
+
+    <ng-container *ngIf="carga.sucursal">
+      <div class="aviso aviso-info" *ngIf="carga.mensaje"><ion-icon name="lock-closed-outline"></ion-icon>{{ carga.mensaje }}</div>
+
+      <div class="aviso aviso-rechazo" *ngIf="carga.movimiento?.fdm_comentario_rechazo && carga.movimiento?.fdm_estado !== 'validado'">
+        <ion-icon name="return-down-back-outline"></ion-icon>
+        <div><strong>Devuelto para corrección:</strong> {{ carga.movimiento?.fdm_comentario_rechazo }}</div>
+      </div>
+
+      <app-section-card [titulo]="carga.sucursal.fds_nombre + ' · ' + periodoTexto">
+        <div class="estado-fila">
+          <app-status-chip [tono]="estadoActual.tono" [texto]="estadoActual.texto" [icono]="estadoActual.icono"></app-status-chip>
+          <span class="nota" *ngIf="!carga.editable && !carga.mensaje">Solo lectura: el movimiento ya fue enviado o no tienes permiso para editarlo.</span>
+        </div>
+
+        <app-empty-state *ngIf="filas.length === 0" icono="cube-outline" titulo="No hay insumos activos" subtitulo="Agrega insumos en el catálogo para poder registrar movimientos."></app-empty-state>
+
+        <div class="tabla-scroll" *ngIf="filas.length > 0">
+          <table class="tabla-kardex">
+            <thead>
+              <tr><th>Insumo</th><th>Unidad</th><th class="num">Saldo anterior</th><th class="num">Ingresos</th><th class="num">Egresos</th><th class="num">Saldo actual</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let f of filas" [class.fila-error]="!valida(f)">
+                <td><div class="insumo-nombre">{{ f.fdi_nombre }}</div><div class="insumo-cat">{{ f.fdi_categoria_nombre }}</div></td>
+                <td>{{ f.fdi_unidad_medida }}</td>
+                <td class="num">{{ f.fdl_saldo_anterior | number:'1.0-2' }}</td>
+                <td class="num">
+                  <ion-input *ngIf="carga.editable" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="f.ingresos" [attr.aria-label]="'Ingresos de ' + f.fdi_nombre"></ion-input>
+                  <span *ngIf="!carga.editable">{{ f.ingresos | number:'1.0-2' }}</span>
+                </td>
+                <td class="num">
+                  <ion-input *ngIf="carga.editable" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="f.egresos" [attr.aria-label]="'Egresos de ' + f.fdi_nombre"></ion-input>
+                  <span *ngIf="!carga.editable">{{ f.egresos | number:'1.0-2' }}</span>
+                </td>
+                <td class="num saldo" [class.saldo-bajo]="bajoMinimo(f) && valida(f)">
+                  {{ saldoActual(f) | number:'1.0-2' }}
+                  <ion-icon *ngIf="bajoMinimo(f) && valida(f)" name="warning-outline" title="Por debajo del stock mínimo"></ion-icon>
+                  <div class="error-linea" *ngIf="!valida(f)">Egresos superan el saldo disponible</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="acciones" *ngIf="carga.editable && filas.length > 0">
+          <ion-button fill="outline" [disabled]="guardando || hayErrores" (click)="guardar('guardar_borrador')">
+            <ion-icon name="save-outline" slot="start"></ion-icon>Guardar borrador
+          </ion-button>
+          <ion-button color="primary" [disabled]="guardando || hayErrores" (click)="enviar()">
+            <ion-icon name="paper-plane-outline" slot="start"></ion-icon>Enviar
+          </ion-button>
+          <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
+        </div>
+      </app-section-card>
+    </ng-container>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,51 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Catálogo de insumos</h1>
+      <p class="page-subtitulo">Insumos que se reportan cada mes en todas las sucursales.</p>
+    </div>
+    <div class="page-header-right" *ngIf="!formVisible">
+      <ion-button (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo insumo</ion-button>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando">
+    <app-section-card *ngIf="formVisible" [titulo]="editando ? 'Editar insumo' : 'Nuevo insumo'">
+      <ion-list>
+        <ion-item><ion-label position="stacked">Nombre <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.fdi_nombre"></ion-input></ion-item>
+        <ion-item>
+          <ion-label position="stacked">Categoría <span class="requerido">*</span></ion-label>
+          <ion-select [(ngModel)]="form.fdi_categoria_id" interface="popover" placeholder="Selecciona">
+            <ion-select-option *ngFor="let c of categorias" [value]="c.fdc_id">{{ c.fdc_nombre }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item><ion-label position="stacked">Unidad de medida <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.fdi_unidad_medida" placeholder="Ej: cajas, frascos"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Stock mínimo</ion-label><ion-input type="number" min="0" step="0.01" [(ngModel)]="form.fdi_stock_minimo"></ion-input></ion-item>
+      </ion-list>
+      <div class="acciones">
+        <ion-button fill="outline" (click)="cancelar()">Cancelar</ion-button>
+        <ion-button [disabled]="guardando" (click)="guardar()">Guardar</ion-button>
+      </div>
+    </app-section-card>
+
+    <app-section-card *ngIf="!formVisible" titulo="Insumos">
+      <ion-searchbar [(ngModel)]="filtro" placeholder="Buscar por nombre o categoría" [debounce]="200"></ion-searchbar>
+      <app-empty-state *ngIf="visibles.length === 0" icono="cube-outline" titulo="Sin insumos" subtitulo="No hay insumos que coincidan."></app-empty-state>
+      <div class="tabla-scroll" *ngIf="visibles.length">
+        <table class="tabla-kardex">
+          <thead><tr><th>Insumo</th><th>Categoría</th><th>Unidad</th><th class="num">Stock mínimo</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let i of visibles">
+              <td>{{ i.fdi_nombre }}</td><td>{{ i.fdi_categoria_nombre }}</td><td>{{ i.fdi_unidad_medida }}</td>
+              <td class="num">{{ i.fdi_stock_minimo | number:'1.0-2' }}</td>
+              <td><app-status-chip [tono]="i.fdi_activo ? 'success' : 'neutral'" [texto]="i.fdi_activo ? 'Activo' : 'Inactivo'"></app-status-chip></td>
+              <td><ion-button size="small" fill="clear" (click)="editar(i)">Editar</ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.shell__principal {
+  flex: 0 0 auto;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--ion-color-primary);
+  color: var(--ion-color-primary);
+  background: var(--surface-canvas);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+// Filas de cabecera (app-bar, tabs de módulo/sección en teléfono): tantas
+// como haya, cada una a su alto intrínseco — el .shell__cuerpo es la única
+// que crece para llenar el resto (flex: 1 en vez de una fila de grid fija,
+// porque el número de filas antes del cuerpo varía según el breakpoint).
+.shell__cuerpo {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell__main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell__nav-tablet,
+.shell__nav-telefono {
+  flex: 0 0 auto;
+  display: block;
+  border-bottom: 1px solid var(--glass-border-soft);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.shell__region {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell__nav-lateral {
+  flex: 0 0 auto;
+  border-right: 1px solid var(--glass-border-soft);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  overflow-y: auto;
+}
+
+.shell__outlet {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+
+  ion-router-outlet {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.shell__principal { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.shell__principal ion-select { flex: 1 1 22rem; max-width: 38rem; min-width: 0; font-size: .85rem; }
+.shell__principal small { flex-basis: 100%; font-weight: 400; color: var(--ion-color-medium); }

@@ -1,0 +1,281 @@
+// ── Barra de búsqueda ────────────────────────────────────────────
+.barra-filtros {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 12px;
+  flex-wrap: wrap;
+
+  .search-input {
+    flex: 1;
+    min-width: 200px;
+    --border-radius: 8px;
+    padding: 0;
+  }
+}
+
+// ── Tabla desktop ─────────────────────────────────────────────────
+.lista-tabla {
+  padding: 0 16px 16px;
+  overflow-x: auto;
+
+  @media (max-width: 768px) { display: none; }
+}
+
+.ambulancias-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+
+  thead tr {
+    background: var(--ion-color-light);
+    th {
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ion-color-medium);
+      border-bottom: 1px solid var(--ion-color-light-shade);
+      white-space: nowrap;
+    }
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--ion-color-light);
+    transition: background 0.15s;
+    &:last-child { border-bottom: none; }
+  }
+
+  td { padding: 12px 14px; vertical-align: middle; }
+}
+
+.fila-clickeable { cursor: pointer; &:hover { background: var(--ion-color-light); } }
+
+.dato-principal { font-size: 0.88rem; font-weight: 500; color: var(--ion-text-color); }
+
+// ── Estado badge ──────────────────────────────────────────────────
+.estado-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+}
+
+.estado-success { background: rgba(76,175,80,0.12); color: #2e7d32; }
+.estado-primary { background: color-mix(in srgb, var(--brand-primary) 12%, transparent); color: var(--brand-primary-strong); }
+.estado-warning { background: rgba(255,193,7,0.15); color: #a06800; }
+.estado-danger  { background: rgba(244,67,54,0.12); color: #c62828; }
+
+@media (prefers-color-scheme: dark) {
+  .estado-success { background: rgba(76,175,80,0.2); color: #81C784; }
+  .estado-primary { background: rgba(255,161,74,0.2); color: #FFB874; }
+  .estado-warning { background: rgba(255,193,7,0.2); color: #ffd54f; }
+  .estado-danger  { background: rgba(244,67,54,0.2); color: #ef9a9a; }
+}
+
+.sin-resultados-tabla {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+  p { margin: 0 0 12px; font-size: 0.95rem; }
+}
+
+// ── Cards móvil ───────────────────────────────────────────────────
+.lista-cards {
+  display: none;
+  padding: 8px 12px 80px;
+
+  @media (max-width: 768px) { display: block; }
+}
+
+.ambulancia-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--ion-item-background, var(--ion-background-color));
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+  cursor: pointer;
+
+  .ambulancia-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .medico-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--ion-color-medium);
+
+    span { display: flex; align-items: center; gap: 4px; ion-icon { font-size: 0.85rem; } }
+  }
+}
+
+.sin-resultados {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--ion-color-medium);
+  ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; }
+}
+
+// ── FAB ──────────────────────────────────────────────────────────
+.fab-movil { display: none; }
+@media (max-width: 768px) { .fab-movil { display: block; } }
+
+// ── Detalle ───────────────────────────────────────────────────────
+.detalle-header-icono { background: #0288D1; }
+
+// ── Paciente confirmado (tras app-admision-form) ───────────────────
+.paciente-confirmado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(76,175,80,0.1);
+  border: 1px solid rgba(76,175,80,0.3);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+
+  ion-icon { font-size: 1.4rem; flex-shrink: 0; }
+  div { flex: 1; min-width: 0; }
+  strong { font-size: 0.9rem; }
+  p { margin: 2px 0 0; font-size: 0.8rem; color: var(--ion-color-medium); }
+}
+
+// ── Odontograma ─────────────────────────────────────────────────
+.odontograma-ayuda {
+  font-size: 0.82rem;
+  color: var(--ion-color-medium);
+  margin: 0 0 12px;
+}
+
+// ── Distribución anatómica (arcada superior/inferior × cuadrante der/izq) ──
+.odontograma {
+  background: var(--ion-item-background, var(--ion-background-color));
+  border: 1px solid var(--ion-color-light-shade);
+  border-radius: 16px;
+  padding: 20px 12px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+.odontograma-arcada {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 560px;
+}
+
+.odontograma-cuadrante {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+// La arcada inferior "cuelga" del mismo eje de mordida que la superior: los
+// dientes se alinean por arriba (flex-start) en vez de por abajo.
+.odontograma-arcada--inferior .odontograma-cuadrante { align-items: flex-start; }
+
+.odontograma-linea-media {
+  width: 0;
+  border-left: 2px dashed var(--ion-color-light-shade);
+  align-self: stretch;
+  margin: 0 10px;
+}
+
+.odontograma-etiquetas {
+  display: flex;
+  justify-content: space-between;
+  min-width: 560px;
+  padding: 6px 8px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ion-color-medium);
+
+  .odontograma-etiquetas-centro { opacity: 0.7; text-transform: none; letter-spacing: normal; }
+}
+
+// ── Pieza dental (forma que sugiere corona + raíz) ─────────────────
+.diente {
+  --ancho-diente: 26px;
+  width: var(--ancho-diente);
+  height: 42px;
+  border: 2px solid var(--ion-color-light-shade);
+  background: var(--ion-item-background, var(--ion-background-color));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.15s;
+  padding: 0;
+  flex: 0 0 auto;
+
+  &:hover { transform: scale(1.08); z-index: 1; }
+  &:active { transform: scale(0.95); }
+}
+
+// Corona hacia la línea de mordida (centro), raíz hacia la línea de la encía (afuera).
+.diente--superior { border-radius: 55% 55% 15% 15% / 60% 60% 18% 18%; }
+.diente--inferior { border-radius: 15% 15% 55% 55% / 18% 18% 60% 60%; }
+
+.diente--molar     { --ancho-diente: 32px; }
+.diente--premolar   { --ancho-diente: 27px; }
+.diente--canino     { --ancho-diente: 24px; }
+.diente--incisivo   { --ancho-diente: 21px; }
+
+.diente-numero { font-size: 0.72rem; font-weight: 700; }
+
+@media (max-width: 480px) {
+  .diente { --ancho-diente: 20px !important; height: 34px; }
+  .diente-numero { font-size: 0.62rem; }
+}
+
+.pieza-sano { background: rgba(76,175,80,0.12); border-color: rgba(76,175,80,0.4); color: #2e7d32; }
+.pieza-caries { background: rgba(244,67,54,0.14); border-color: rgba(244,67,54,0.45); color: #c62828; }
+.pieza-obturado { background: rgba(56,128,255,0.14); border-color: rgba(56,128,255,0.45); color: #1a56cc; }
+.pieza-ausente { background: var(--ion-color-light); border-color: var(--ion-color-light-shade); color: var(--ion-color-medium); }
+.pieza-extraccion_indicada { background: rgba(255,193,7,0.18); border-color: rgba(255,193,7,0.5); color: #a06800; }
+
+@media (prefers-color-scheme: dark) {
+  .pieza-sano { background: rgba(76,175,80,0.2); color: #81C784; }
+  .pieza-caries { background: rgba(244,67,54,0.22); color: #ef9a9a; }
+  .pieza-obturado { background: rgba(56,128,255,0.22); color: #82b1ff; }
+  .pieza-ausente { color: var(--ion-color-medium); }
+  .pieza-extraccion_indicada { background: rgba(255,193,7,0.22); color: #ffd54f; }
+}
+
+.odontograma-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  font-size: 0.78rem;
+  color: var(--ion-color-medium);
+}
+
+.leyenda-item { display: flex; align-items: center; gap: 6px; }
+
+.leyenda-punto {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}

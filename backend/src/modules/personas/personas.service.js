@@ -2,9 +2,15 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
 const { GRUPOS_SANGUINEOS, normalizarGrupo } = require('../../utils/sangre');
-const { mapPaciente, INCLUDE_PACIENTE } = require('./paciente.mapper');
+const { mapPaciente, nombreCompleto, INCLUDE_PACIENTE } = require('./paciente.mapper');
 const validacionIdentidad = require('../validacion-identidad/validacion-identidad.service');
 const { generarMatriculaUnica } = require('../../utils/matricula');
+const { matriculaTomada } = require('../../utils/unicidad-matricula');
+const { errorPersonaDuplicada, camposUnicos } = require('../../utils/conflicto-unico');
+const { solicitudActual } = require('../../middleware/contexto-solicitud');
+const { cargarSedesAfiliacion, filtroRegional } = require('../../middleware/regional-afiliacion');
+const { normalizarTipoDocumento, filtroTipoDocumento } = require('../../utils/documento-identidad');
+const { datosIniciales } = require('../afiliaciones/afiliaciones.service');
 
 const SEXOS = ['M', 'F'];
 const LIMITE_MAXIMO = 100;
@@ -19,8 +25,8 @@ function validarAlta(d) {
   }
   // El documento es opcional (un recién nacido se afilia antes de tener CI),
   // pero si viene, debe traer lugar de expedición.
-  if (d.numeroDocumento && !d.lugarExpedicion) {
-    throw new ApiError(400, 'expedicion_requerida', 'Si se informa el documento, el lugar de expedición es obligatorio');
+  if (d.numeroDocumento && normalizarTipoDocumento(d.tipoDocumento) === 'CI' && !d.lugarExpedicion) {
+    throw new ApiError(400, 'expedicion_requerida', 'Para la cédula de identidad, el lugar de expedición es obligatorio');
   }
 }
 
@@ -47,7 +53,10 @@ function texto(valor) {
  * cada operador. Se normaliza acá y no sólo en el formulario, para que valga
  * por cualquier vía de entrada.
  */
-const EN_MAYUSCULAS = new Set(['complemento', 'nombres', 'primerApellido', 'segundoApellido']);
+const EN_MAYUSCULAS = new Set([
+  'complemento', 'nombres', 'primerApellido', 'segundoApellido',
+  'nombreContacto', 'nacionalidad', 'direccion',
+]);
 
 /**
  * Grupo sanguíneo. Hasta hace poco entraba como texto libre, así que se valida
@@ -66,6 +75,38 @@ function grupoSanguineoNormalizado(valor) {
   return grupo;
 }
 
+/** El correo se valida también en el servidor: no basta con type="email". */
+function correoContactoNormalizado(valor) {
+  const correo = texto(valor);
+  if (correo === null) return null;
+  // Sólo un @ y punto como separador de dominio. La existencia real del buzón
+  // se comprueba al enviar una notificación, no por la forma del texto.
+  if (!/^[a-z0-9]+(?:\.[a-z0-9]+)*@[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(correo)) {
+    throw new ApiError(400, 'correo_invalido', 'Ingrese un correo electrónico válido para el contacto');
+  }
+  return correo.toLowerCase();
+}
+
+/** Teléfonos y números de contacto no admiten letras ni separadores. */
+function numeroContactoNormalizado(valor, etiqueta) {
+  const numero = texto(valor);
+  if (numero === null) return null;
+  if (!/^\d+$/.test(numero)) {
+    throw new ApiError(400, 'numero_invalido', `${etiqueta} debe contener únicamente números`);
+  }
+  return numero;
+}
+
+function textoSinSimbolos(valor, etiqueta, admiteNumeros = false) {
+  const limpio = texto(valor);
+  if (limpio === null) return null;
+  const patron = admiteNumeros ? /^[\p{L}\d\s]+$/u : /^[\p{L}\s]+$/u;
+  if (!patron.test(limpio)) {
+    throw new ApiError(400, 'texto_invalido', `${etiqueta} no admite símbolos`);
+  }
+  return limpio.toUpperCase();
+}
+
 function datosDesde(d, parcial = false) {
   const data = {};
   const set = (campo, valor, porDefecto = null) => {
@@ -77,20 +118,35 @@ function datosDesde(d, parcial = false) {
       data[campo] = normalizado;
     }
   };
+  const setSinSimbolos = (campo, etiqueta, admiteNumeros = false, porDefecto = null) => {
+    if (parcial && d[campo] === undefined) return;
+    data[campo] = textoSinSimbolos(d[campo], etiqueta, admiteNumeros) ?? porDefecto;
+  };
   set('tipoDocumento', d.tipoDocumento, 'CI');
-  set('numeroDocumento', d.numeroDocumento);
-  set('complemento', d.complemento);
+  if (data.tipoDocumento !== undefined && data.tipoDocumento !== null) data.tipoDocumento = normalizarTipoDocumento(data.tipoDocumento);
+  setSinSimbolos('numeroDocumento', 'Número de documento', true);
+  setSinSimbolos('complemento', 'Complemento', true);
   set('lugarExpedicion', d.lugarExpedicion);
-  set('nombres', d.nombres);
-  set('primerApellido', d.primerApellido);
-  set('segundoApellido', d.segundoApellido);
-  if (!parcial || d.fechaNacimiento !== undefined) data.fechaNacimiento = new Date(d.fechaNacimiento);
+  setSinSimbolos('nombres', 'Nombres');
+  setSinSimbolos('primerApellido', 'Primer apellido');
+  setSinSimbolos('segundoApellido', 'Segundo apellido');
+  if (!parcial || d.fechaNacimiento !== undefined) {
+    const fecha = d.fechaNacimiento instanceof Date ? d.fechaNacimiento : new Date(String(d.fechaNacimiento ?? ''));
+    const original = d.fechaNacimiento instanceof Date && Number.isFinite(fecha.getTime()) ? fecha.toISOString().slice(0, 10) : String(d.fechaNacimiento ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(original) || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== original) {
+      throw new ApiError(400, 'fecha_nacimiento_invalida', 'Ingrese una fecha de nacimiento válida');
+    }
+    data.fechaNacimiento = fecha;
+  }
   set('sexo', d.sexo);
-  set('nacionalidad', d.nacionalidad);
+  setSinSimbolos('nacionalidad', 'Nacionalidad');
   set('estadoCivil', d.estadoCivil);
-  set('telefono', d.telefono);
-  set('telefonoMovil', d.telefonoMovil);
-  set('direccion', d.direccion);
+  if (!parcial || d.telefono !== undefined) data.telefono = numeroContactoNormalizado(d.telefono, 'Teléfono');
+  if (!parcial || d.telefonoMovil !== undefined) data.telefonoMovil = numeroContactoNormalizado(d.telefonoMovil, 'Teléfono móvil');
+  setSinSimbolos('direccion', 'Dirección', true);
+  if (!parcial || d.correoContacto !== undefined) data.correoContacto = correoContactoNormalizado(d.correoContacto);
+  setSinSimbolos('nombreContacto', 'Nombre de la persona de contacto');
+  if (!parcial || d.numeroContacto !== undefined) data.numeroContacto = numeroContactoNormalizado(d.numeroContacto, 'Número de la persona de contacto');
   if (!parcial || d.grupoSanguineo !== undefined) {
     data.grupoSanguineo = grupoSanguineoNormalizado(d.grupoSanguineo);
   }
@@ -134,10 +190,17 @@ function camposDeIdentidadCambiados(antes, data) {
 
 /** Regla 1 de duplicidad: una persona por (tipoDocumento, numeroDocumento, complemento). */
 async function buscarDuplicado({ tipoDocumento = 'CI', numeroDocumento, complemento = null }, excluirId = null) {
-  const documento = texto(numeroDocumento);
+  const documento = texto(numeroDocumento)?.toUpperCase();
   if (!documento) return null; // sin documento no hay clave que comparar
   const existente = await prisma.persona.findFirst({
-    where: { tipoDocumento: texto(tipoDocumento) ?? 'CI', numeroDocumento: documento, complemento: texto(complemento) },
+    // El complemento es parte de la identidad del documento: permite
+    // distinguir, por ejemplo, CI 2059273 de CI 2059273-1B. Lo que nunca se
+    // permite es repetir la misma combinación completa.
+    where: {
+      tipoDocumento: filtroTipoDocumento(tipoDocumento),
+      numeroDocumento: documento,
+      complemento: texto(complemento)?.toUpperCase() ?? null,
+    },
   });
   return existente && existente.id !== excluirId ? existente : null;
 }
@@ -155,32 +218,89 @@ async function obtenerPaciente(id) {
   return mapPaciente(persona);
 }
 
+function separarCi(entrada) {
+  const valor = entrada.replace(/^CI\s+/i, '').trim();
+  const partes = /^(\d+)\s*(?:-\s*|\s+)([A-Z0-9]+)$/i.exec(valor);
+  return partes ? { numero: partes[1], complemento: partes[2] } : { numero: valor };
+}
+
 /**
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
   // Los criterios se acumulan en AND para que la búsqueda por texto (que ya usa
   // un OR interno) no pise a los demás filtros.
   const condiciones = [];
+  const req = solicitudActual();
+  const sede = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
+  if (sede) await cargarSedesAfiliacion(prisma, sede, req);
+  const alcance = sede ? filtroRegional(sede, req) : null;
   if (estadoIdentidad) condiciones.push({ estadoIdentidad });
 
   const termino = (q || '').trim();
   if (termino) {
+    const ci = separarCi(termino);
+    const prefijoMatricula = /^(?:\d{2}|\d{4})-\d{4}$/.test(termino);
+    const documentoPrefijado = /^(C\.?I\.?|C\.?E\.?|CIE|CN|CERT_NAC|CERTIFICADO(?:_DE)?_?NACIMIENTO|CERTIFICADO\s+DE\s+NACIMIENTO|PAS|PASAPORTE|OTRO)\s+(.+)$/i.exec(termino);
+    if (documentoPrefijado) {
+      const tipoEntrada = documentoPrefijado[1].replace(/\./g, '').replace(/\s+/g, '_');
+      const tipo = tipoEntrada.startsWith('CERTIFICADO') ? 'CERT_NAC' : normalizarTipoDocumento(tipoEntrada);
+      const documento = tipo === 'CI' ? separarCi(documentoPrefijado[2]) : { numero: documentoPrefijado[2].trim() };
+      condiciones.push({
+        tipoDocumento: filtroTipoDocumento(tipo),
+        numeroDocumento: { contains: documento.numero, mode: 'insensitive' },
+        ...(documento.complemento ? { complemento: { startsWith: documento.complemento, mode: 'insensitive' } } : {}),
+      });
+    }
+    const filtroCi = ci.complemento && !prefijoMatricula
+      ? { tipoDocumento: 'CI', numeroDocumento: ci.numero, complemento: { equals: ci.complemento, mode: 'insensitive' } }
+      : /^CI\s+\d+$/i.test(termino) ? { tipoDocumento: 'CI', numeroDocumento: ci.numero } : null;
+    if (documentoPrefijado) {
+      // Ya se agregó el filtro documental con tipo y número.
+    } else if (filtroCi) {
+      condiciones.push(filtroCi);
+    } else {
+      condiciones.push({
+        OR: [
+          { numeroDocumento: { contains: termino, mode: 'insensitive' } },
+          { tipoDocumento: { contains: termino, mode: 'insensitive' } },
+          { nombres: { contains: termino, mode: 'insensitive' } },
+          { primerApellido: { contains: termino, mode: 'insensitive' } },
+          { segundoApellido: { contains: termino, mode: 'insensitive' } },
+          { matricula: { startsWith: termino.toUpperCase() } },
+          { padronLegado: { is: { matriculaLegada: { startsWith: termino.toUpperCase() } } } },
+        ],
+      });
+    }
+  }
+  if (rol === 'TITULAR') {
+    const paraRelacion = paraVinculo === 'true' || paraVinculo === true;
+    condiciones.push({ afiliaciones: { some: { fechaFin: null,
+      ...(sede ? { sedeId: alcance } : {}),
+      ...(paraRelacion ? { estado: 'ACTIVA' } : {})
+    } } });
+  }
+  if (rol === 'BENEFICIARIO') {
+    const enSede = sede ? { sedeId: alcance } : {};
     condiciones.push({
-      OR: [
-        { numeroDocumento: { startsWith: termino } },
-        { nombres: { contains: termino, mode: 'insensitive' } },
-        { primerApellido: { contains: termino, mode: 'insensitive' } },
-        { segundoApellido: { contains: termino, mode: 'insensitive' } },
-      ],
+      // Una persona con cobertura titular vigente no debe duplicarse en los
+      // resultados de beneficiarios, aunque la afiliación pertenezca a otra sede.
+      afiliaciones: { none: { fechaFin: null } },
+      relacionComoBeneficiario: { some: { ...enSede, fechaFin: null, estado: { not: 'TERMINADA' } } },
     });
   }
-  if (rol === 'TITULAR') condiciones.push({ afiliaciones: { some: { fechaFin: null } } });
-  if (rol === 'BENEFICIARIO') condiciones.push({ relacionComoBeneficiario: { some: { fechaFin: null } } });
+  const buscarParaBaja = paraBaja === 'true' || paraBaja === true;
+  const abierto = { fechaFin: null };
+  if (buscarParaBaja) {
+    condiciones.push({ OR: [
+      { afiliaciones: { some: abierto } },
+      { relacionComoBeneficiario: { some: abierto } },
+    ] });
+  }
 
   // "Con observaciones" = todo lo que impide contar a la persona como población
   // validada: identidad no validada, o ninguna cobertura vigente.
@@ -200,18 +320,52 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, page = 1, lim
 
   const where = condiciones.length ? { AND: condiciones } : {};
 
+  if (derechosVigentes === true || derechosVigentes === 'true') {
+    // Evaluar el mismo cálculo de derechos que utiliza el padrón antes de paginar.
+    // Incluye beneficiarios y cobertura durante cesantía, con el alcance de sede vigente.
+    const items = [];
+    let total = 0;
+    const lote = 100;
+    for (let skip = 0; ; skip += lote) {
+      const filas = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE,
+        orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }], skip, take: lote });
+      for (const fila of filas) {
+        const paciente = mapPaciente(fila);
+        if (!paciente.derechos.vigente) continue;
+        if (total >= saltar && items.length < tomar) items.push(paciente);
+        total++;
+      }
+      if (filas.length < lote) break;
+    }
+    return { total, page: Number(page) || 1, limit: tomar, items };
+  }
+
   const [total, filas] = await Promise.all([
     prisma.persona.count({ where }),
     prisma.persona.findMany({
       where,
-      include: INCLUDE_PACIENTE,
-      orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }],
+      include: buscarParaBaja ? {
+        ...INCLUDE_PACIENTE,
+        _count: { select: {
+          afiliaciones: { where: abierto },
+          relacionComoBeneficiario: { where: abierto },
+        } },
+      } : INCLUDE_PACIENTE,
+      orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
       skip: saltar,
       take: tomar,
     }),
   ]);
 
-  return { total, page: Number(page) || 1, limit: tomar, items: filas.map(mapPaciente) };
+  const items = filas.map(fila => {
+    const paciente = mapPaciente(fila);
+    if (!buscarParaBaja) return paciente;
+    const tiposBaja = [];
+    if (fila._count.afiliaciones) tiposBaja.push('TITULAR');
+    if (fila._count.relacionComoBeneficiario) tiposBaja.push('BENEFICIARIO');
+    return { ...paciente, tiposBaja };
+  });
+  return { total, page: Number(page) || 1, limit: tomar, items };
 }
 
 const sinDerechos = (motivo) => ({
@@ -237,9 +391,13 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
     throw new ApiError(400, 'documento_requerido', 'Debe informar el número de documento');
   }
 
-  const complementoBuscado = texto(complemento);
-  const where = { tipoDocumento: texto(tipoDocumento) ?? 'CI', numeroDocumento: documento };
-  if (complementoBuscado) where.complemento = complementoBuscado;
+  let tipo = (texto(tipoDocumento) ?? 'CI').toUpperCase();
+  const ci = ['CI', 'AUTO'].includes(tipo) ? separarCi(documento) : { numero: documento };
+  const complementoBuscado = texto(complemento)?.replace(/^-\s*/, '') || ci.complemento;
+  if (tipo === 'AUTO' && (complementoBuscado || /^CI\s+/i.test(documento))) tipo = 'CI';
+  const where = { numeroDocumento: ci.numero.toUpperCase() };
+  if (tipo !== 'AUTO') where.tipoDocumento = filtroTipoDocumento(tipo);
+  if (complementoBuscado) where.complemento = { equals: complementoBuscado, mode: 'insensitive' };
 
   const coincidencias = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE, take: 5 });
 
@@ -247,8 +405,13 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
 
   if (coincidencias.length > 1) {
     return {
-      ...sinDerechos(`Hay ${coincidencias.length} personas con ese documento; indique el complemento`),
+      ...sinDerechos(`Hay ${coincidencias.length} personas con ese número; indique el tipo de documento y el complemento para identificar al paciente`),
       requiereComplemento: true,
+      coincidencias: coincidencias.map(persona => ({
+        id: persona.id, tipoDocumento: normalizarTipoDocumento(persona.tipoDocumento),
+        numeroDocumento: persona.numeroDocumento, complemento: persona.complemento,
+        nombreCompleto: nombreCompleto(persona),
+      })),
     };
   }
 
@@ -270,30 +433,44 @@ async function beneficiariosDe(titularPersonaId) {
   }));
 }
 
-/** ¿Esa matrícula ya está asignada a alguien? */
-const matriculaTomada = async (matricula) =>
-  (await prisma.persona.count({ where: { matricula } })) > 0;
-
 async function crear(datos, req) {
   validarAlta(datos);
-  const duplicado = await buscarDuplicado(datos);
+  const data = datosDesde(datos);
+  if (datos.afiliacionInicial) data.afiliaciones = { create: datosIniciales(datos.afiliacionInicial) };
+  const duplicado = await buscarDuplicado(data);
   if (duplicado) {
     throw new ApiError(409, 'persona_duplicada', `Ya existe una persona con ese documento (id ${duplicado.id})`);
   }
 
-  const data = datosDesde(datos);
   // La matrícula se calcula del dato ya normalizado (mayúsculas, sin espacios)
   // y sólo acá: es un identificador que se asigna una vez y no se recalcula.
   // Nunca se toma del cuerpo de la petición.
   data.matricula = await generarMatriculaUnica(data, matriculaTomada);
 
-  const creada = await prisma.persona.create({ data });
-  await auditoria.registrar(req, {
-    operacion: 'ALTA',
-    entidad: 'persona',
-    entidadId: creada.id,
-    motivo: datos.motivo,
-  });
+  let creada;
+  try {
+    for (let intento = 0; intento < 3; intento++) {
+      try {
+        creada = await prisma.$transaction(async tx => {
+          const persona = await tx.persona.create({ data });
+          await auditoria.registrar(req, { operacion: 'ALTA', entidad: 'persona', entidadId: persona.id, motivo: datos.motivo }, tx);
+          return persona;
+        });
+        break;
+      }
+      catch (error) {
+        if (error?.code !== 'P2002' || !camposUnicos(error).some(c => /matricula/i.test(c)) || intento === 2) throw error;
+        data.matricula = await generarMatriculaUnica(data, matriculaTomada);
+      }
+    }
+  } catch (error) {
+    // La consulta previa mejora el mensaje; esta barrera cubre dos clics o dos
+    // operadores que intenten registrar el mismo documento al mismo tiempo.
+    if (error?.code === 'P2002') {
+      throw errorPersonaDuplicada(error);
+    }
+    throw error;
+  }
   return obtenerPaciente(creada.id);
 }
 
@@ -320,7 +497,15 @@ async function actualizar(id, datos, req) {
   // ya está impresa en carnets y referida en otros registros.
   delete data.matricula;
   const cambiosDeIdentidad = camposDeIdentidadCambiados(antes, data);
-  const despues = await prisma.persona.update({ where: { id: antes.id }, data });
+  let despues;
+  try {
+    despues = await prisma.persona.update({ where: { id: antes.id }, data });
+  } catch (error) {
+    if (error?.code === 'P2002') {
+      throw errorPersonaDuplicada(error);
+    }
+    throw error;
+  }
   await auditoria.registrarCambios(req, {
     entidad: 'persona',
     entidadId: antes.id,

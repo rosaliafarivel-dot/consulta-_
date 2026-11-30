@@ -1,8 +1,9 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const bitacora = require('./bitacora.service');
 
-async function listar() {
-  const registros = await prisma.almacen.findMany({ orderBy: { id: 'asc' } });
+async function listar(tipo) {
+  const registros = await prisma.almacen.findMany({ ...(tipo ? { where: { tipo } } : {}), orderBy: { id: 'asc' } });
   return registros.map(mapAlmacen);
 }
 
@@ -57,8 +58,14 @@ async function crear({ alm_codigo, alm_nombre, alm_ubicacion, alm_tipo }) {
   if (existente) {
     throw new ApiError(409, 'codigo_duplicado', 'Ya existe un almacén con ese código');
   }
+  const actor = bitacora.actor();
   const creado = await prisma.almacen.create({
     data: { codigo: alm_codigo, nombre: alm_nombre, ubicacion: alm_ubicacion, tipo: alm_tipo, activo: true },
+  });
+  await bitacora.registrar(prisma, {
+    actor, accion: 'almacen.crear', entidad: 'almacen', entidadId: creado.id, documento: creado.codigo, almacenId: creado.id,
+    resumen: `Almacén ${creado.codigo} «${creado.nombre}» creado (${creado.tipo})`,
+    datos: { codigo: creado.codigo, nombre: creado.nombre, ubicacion: creado.ubicacion, tipo: creado.tipo },
   });
   return mapAlmacen(creado);
 }

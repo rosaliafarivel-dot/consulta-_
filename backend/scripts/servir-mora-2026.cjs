@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
-const { root } = require('./demo-base-util.cjs');
+const { root } = require('./mora-2026-db.cjs');
 const { carpeta, cargarEntorno } = require('./mora-2026-base.cjs');
 
 cargarEntorno();
@@ -10,7 +10,7 @@ const datos = JSON.parse(fs.readFileSync(path.join(carpeta, 'resultado.json'), '
 assert.equal(datos.base, process.env.QA_MORA_DB, 'Primero genere los escenarios de esta base.');
 const api = require('../src/app');
 const { iniciarCortesMora } = require('../src/modules/cotizaciones/mora.scheduler');
-const www = path.join(root, 'integra/www');
+const www = path.join(root, 'frontend/www');
 assert(fs.existsSync(path.join(www, 'index.html')), 'Primero compile el frontend de INTEGRA.');
 
 const sitio = express();

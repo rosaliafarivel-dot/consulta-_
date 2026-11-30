@@ -1,0 +1,84 @@
+<ion-content class="login-content" [fullscreen]="true">
+  <main class="login-shell">
+    <p class="deployment-label">
+      <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
+      {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+    </p>
+
+    <section class="login-card" aria-label="Acceso a INTEGRA">
+      <div class="hospital-panel" role="img" aria-label="Personal de salud en un hospital">
+        <img src="assets/login/hospital.jpg" alt="" class="hospital-photo">
+      </div>
+
+      <section class="form-panel">
+        <header class="brand-header">
+          <img src="assets/login/simbolo-caja.png" alt="Logo de la Caja de Salud de Caminos y R.A." class="brand-logo">
+          <p class="brand-organization">Caja de Salud de Caminos y R.A.</p>
+          <h1 class="brand-title">INTEGRA</h1>
+          <p class="brand-subtitle">Sistema Integral de Gestión Asistencial Hospitalaria</p>
+          <p class="brand-country">Seguridad Social de Corto Plazo · Bolivia</p>
+        </header>
+
+        <form class="login-form" (ngSubmit)="ingresar()" novalidate>
+          <ion-item class="input-item" lines="none">
+            <ion-icon name="person-outline" slot="start" aria-hidden="true"></ion-icon>
+            <ion-input
+              label="Usuario"
+              labelPlacement="floating"
+              type="text"
+              name="usuario"
+              [(ngModel)]="usuario"
+              autocomplete="username"
+              required>
+            </ion-input>
+          </ion-item>
+
+          <ion-item class="input-item" lines="none">
+            <ion-icon name="lock-closed-outline" slot="start" aria-hidden="true"></ion-icon>
+            <ion-input
+              label="Contraseña"
+              labelPlacement="floating"
+              [type]="mostrarContrasena ? 'text' : 'password'"
+              name="contrasena"
+              [(ngModel)]="contrasena"
+              autocomplete="current-password"
+              required>
+            </ion-input>
+            <button type="button" class="toggle-password" (click)="alternarContrasena()"
+              [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              <ion-icon [name]="mostrarContrasena ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon>
+            </button>
+          </ion-item>
+
+          <ion-item class="input-item" lines="none">
+            <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
+            <ion-select
+              label="Establecimiento de Salud"
+              labelPlacement="floating"
+              placeholder="Seleccione un establecimiento"
+              interface="action-sheet"
+              name="establecimiento"
+              [(ngModel)]="establecimientoSeleccionado"
+              required>
+              <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">
+                {{ e.stb_nombre }} — {{ e.stb_ciudad }}
+              </ion-select-option>
+            </ion-select>
+          </ion-item>
+
+          <ion-button expand="block" type="submit" class="btn-ingresar">
+            <ion-icon name="log-in-outline" slot="start" aria-hidden="true"></ion-icon>
+            Iniciar sesión en INTEGRA
+          </ion-button>
+          <p *ngIf="establecimientoSeleccionado === -1" class="credentials-hint">
+            Vista global de este entorno. Solo administradores · Consulta global y edición por sucursal.
+          </p>
+
+          <p class="credentials-hint">Requiere sus credenciales al administrador del sistema</p>
+        </form>
+      </section>
+    </section>
+
+    <footer class="login-footer">ASUSS · Estado Plurinacional de Bolivia | v2.0 · 2026</footer>
+  </main>
+</ion-content>

@@ -1,0 +1,148 @@
+<ion-content>
+<ng-container *ngIf="vista==='listado'">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Agenda</h1>
+      <p class="page-subtitulo">{{ filtradas.length }} reserva(s) el {{ fechaFiltro | date:'dd/MM/yyyy' }}</p>
+    </div>
+    <div class="page-header-actions hide-on-mobile">
+      <ion-button (click)="abrirNuevaReserva()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>
+        Nueva Agenda
+      </ion-button>
+    </div>
+  </div>
+
+  <div class="filtros-barra">
+    <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar..." mode="md" class="barra-busqueda" [debounce]="300"></ion-searchbar>
+    <ion-item class="filtro-item">
+      <ion-label position="stacked">Fecha</ion-label>
+      <ion-input type="date" [(ngModel)]="fechaFiltro" (ngModelChange)="aplicarFiltros()"></ion-input>
+    </ion-item>
+    <ion-item class="filtro-item">
+      <ion-label>Estado</ion-label>
+      <ion-select [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltros()" interface="popover">
+        <ion-select-option value="todas">Todas</ion-select-option>
+        <ion-select-option value="pendiente">Pendiente</ion-select-option>
+        <ion-select-option value="confirmada">Confirmada</ion-select-option>
+        <ion-select-option value="cancelada">Cancelada</ion-select-option>
+        <ion-select-option value="atendida">Atendida</ion-select-option>
+        <ion-select-option value="no_asistio">No asistió</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-button *ngIf="fechaFiltro !== hoy()" fill="clear" size="small" (click)="fechaFiltro = hoy(); aplicarFiltros()">
+      <ion-icon slot="start" name="today-outline"></ion-icon>Hoy
+    </ion-button>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando reservas...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargando && filtradas.length > 0">
+    <div class="card-item" *ngFor="let r of filasPagina" (click)="verDetalle(r)">
+      <div class="card-item-inner">
+        <div class="card-item-badge" [ngClass]="'badge-' + r.rsr_estado">{{ r.rsr_estado }}</div>
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="calendar-outline"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ nombrePaciente(r.rsr_persona_id) }}</h3>
+            <p class="card-item-sub">
+              {{ r.rsr_fecha | date:'dd/MM/yyyy' }} · {{ r.rsr_hora }} · {{ nombreEspecialidad(r.rsr_especialidad_id) }}
+            </p>
+            <p class="card-item-meta">{{ nombreMedico(r.rsr_medico_id) }}</p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="vista-table tabla-reservas" role="region" tabindex="0" aria-label="Agenda médica" *ngIf="!cargando && filtradas.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Asegurado</th>
+          <th scope="col">Fecha</th>
+          <th scope="col">Hora</th>
+          <th scope="col">Especialidad</th>
+          <th scope="col">Médico</th>
+          <th scope="col">Estado</th>
+          <th scope="col" class="th-acciones">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let r of filasPagina" (click)="verDetalle(r)">
+          <td class="td-paciente"><div class="td-paciente-contenido">
+            <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+            <div class="td-paciente-datos">
+              <span class="td-principal">{{ nombrePaciente(r.rsr_persona_id) }}</span>
+              <span class="td-secondary">{{ documentoPaciente(r.rsr_persona_id) }}</span>
+            </div>
+          </div></td>
+          <td><span class="td-principal">{{ r.rsr_fecha | date:'dd/MM/yyyy' }}</span></td>
+          <td><span class="td-principal">{{ r.rsr_hora }}</span></td>
+          <td><span class="td-secondary">{{ nombreEspecialidad(r.rsr_especialidad_id) }}</span></td>
+          <td><span class="td-secondary">{{ nombreMedico(r.rsr_medico_id) }}</span></td>
+          <td>
+            <ion-badge [color]="colorEstado(r.rsr_estado)">{{ etiquetaEstado(r.rsr_estado) }}</ion-badge>
+          </td>
+          <td class="td-acciones">
+            <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(r)">Ver detalle</ion-button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <app-paginador class="reservas-paginador" *ngIf="!cargando && filtradas.length"
+                 [pagina]="pagina" [total]="filtradas.length" [porPagina]="porPagina"
+                 (paginaCambio)="pagina = $event"></app-paginador>
+
+  <div class="sin-resultados" *ngIf="!cargando && filtradas.length===0">
+    <ion-icon name="calendar-outline"></ion-icon>
+    <p>Sin resultados</p>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="vista==='detalle' && seleccionada">
+  <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
+  <div class="detalle-header">
+    <div class="detalle-header-icono">
+      <ion-icon name="calendar-outline"></ion-icon>
+    </div>
+    <div class="detalle-header-texto">
+      <h2>{{ seleccionada.rsr_fecha | date:'dd/MM/yyyy' }}</h2>
+      <p>{{ seleccionada.rsr_hora }} — {{ nombreEspecialidad(seleccionada.rsr_especialidad_id) }}</p>
+      <ion-badge [color]="colorEstado(seleccionada.rsr_estado)">{{ etiquetaEstado(seleccionada.rsr_estado) }}</ion-badge>
+    </div>
+  </div>
+
+  <div class="detalle-body">
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Información del paciente</h3>
+      <div class="detalle-info-row"><span class="detalle-info-label">Paciente</span><span class="detalle-info-valor">{{ nombrePaciente(seleccionada.rsr_persona_id) }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Documento</span><span class="detalle-info-valor">{{ documentoPaciente(seleccionada.rsr_persona_id) }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Turno</span><span class="detalle-info-valor">{{ seleccionada.rsr_turno }}</span></div>
+    </div>
+    <div class="detalle-seccion">
+      <h3 class="detalle-seccion-titulo">Información de la cita</h3>
+      <div class="detalle-info-row"><span class="detalle-info-label">Especialidad</span><span class="detalle-info-valor">{{ nombreEspecialidad(seleccionada.rsr_especialidad_id) }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Médico</span><span class="detalle-info-valor">{{ nombreMedico(seleccionada.rsr_medico_id) }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Canal</span><span class="detalle-info-valor">{{ seleccionada.rsr_canal }}</span></div>
+      <div class="detalle-info-row"><span class="detalle-info-label">Observaciones</span><span class="detalle-info-valor">{{ seleccionada.rsr_observaciones || '—' }}</span></div>
+      <div class="detalle-info-row" *ngIf="seleccionada.rsr_estado === 'no_asistio'">
+        <span class="detalle-info-label">Motivo de inasistencia</span>
+        <span class="detalle-info-valor">{{ etiquetaMotivoInasistencia(seleccionada.rsr_motivo_inasistencia) }}</span>
+      </div>
+    </div>
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" (click)="cambiarEstado('confirmada')">Confirmar</ion-button>
+      <ion-button expand="block" color="danger" (click)="cambiarEstado('cancelada')">Cancelar</ion-button>
+      <ion-button expand="block" fill="outline" color="medium" (click)="cambiarEstado('atendida')">Marcar como atendida</ion-button>
+      <ion-button expand="block" fill="outline" color="dark" (click)="marcarNoAsistio()">Marcar como no asistió</ion-button>
+    </div>
+  </div>
+</ng-container>
+</ion-content>

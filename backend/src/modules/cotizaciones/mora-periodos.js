@@ -1,4 +1,5 @@
 const { Prisma } = require('@prisma/client');
+const { normalizarEstadoEmpresa } = require('../../utils/empresa');
 const { fechaObligacion, desplazarFecha, calcularHojaMora } = require('../../services/liquidacion-portal');
 const { ESTADOS_PLANILLA_PRESENTADA, tasaInteresAnualMora } = require('../../services/liquidacion-portal.service');
 const { diaLocalBolivia, fechaCivilIso } = require('./portal-empleador-periodos.service');
@@ -171,7 +172,7 @@ function prepararPeriodos(empresa, hoy) {
   const inicia = afiliacion || registrados[0];
   const ultimo = hoy.slice(0, 7);
   const periodos = new Set(registrados);
-  if (inicia && empresa.estado === 'activo') {
+  if (inicia && normalizarEstadoEmpresa(empresa.estado) === 'alta') {
     for (let i = Math.max(indice(inicia), 2001 * 12); i <= indice(ultimo); i += 1) periodos.add(desdeIndice(i));
   }
   const pagosParciales = new Map();

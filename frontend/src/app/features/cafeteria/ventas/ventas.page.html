@@ -1,0 +1,105 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Venta</h1>
+      <p class="page-subtitulo" *ngIf="turno">Turno #{{ turno.cja_id }} abierto</p>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <!-- Sin turno: no se puede vender (misma regla que PHP) -->
+  <div class="panel" *ngIf="!cargando && !turno">
+    <app-empty-state icono="cash-outline" titulo="No tienes un turno de caja abierto"></app-empty-state>
+    <div class="form-grid">
+      <ion-input type="number" min="0" [(ngModel)]="montoApertura" placeholder="Monto de apertura (Bs)"></ion-input>
+    </div>
+    <div class="acciones"><ion-button color="primary" (click)="abrirTurno()">Abrir turno</ion-button></div>
+  </div>
+
+  <div class="pos" *ngIf="!cargando && turno">
+    <!-- Catálogo -->
+    <section class="pos-catalogo">
+      <div class="filtros-fila">
+        <ion-input [(ngModel)]="busqueda" placeholder="Buscar producto"></ion-input>
+        <ion-select [(ngModel)]="categoriaSel" placeholder="Categoría" interface="popover">
+          <ion-select-option [value]="null">Todas</ion-select-option>
+          <ion-select-option *ngFor="let c of categorias" [value]="c.ctg_id">{{ c.ctg_nombre }}</ion-select-option>
+        </ion-select>
+      </div>
+      <app-empty-state *ngIf="articulosFiltrados.length === 0" icono="cafe-outline" titulo="Sin productos"></app-empty-state>
+      <div class="grid-articulos">
+        <button type="button" class="tarjeta-articulo" *ngFor="let a of articulosFiltrados"
+                [disabled]="a.art_stock === 0" (click)="agregar(a)">
+          <span class="foto"><app-caf-imagen [articuloId]="a.art_id" [archivo]="a.art_imagen" [alt]="a.art_nombre"></app-caf-imagen></span>
+          <strong>{{ a.art_nombre }}</strong>
+          <span class="precio">Bs {{ a.art_precio | number:'1.2-2' }}</span>
+          <app-status-chip [tono]="a.art_stock === 0 ? 'danger' : a.art_stock <= a.art_stock_minimo ? 'warning' : 'success'"
+                           [texto]="a.art_stock === 0 ? 'Agotado' : 'Stock ' + a.art_stock"></app-status-chip>
+        </button>
+      </div>
+    </section>
+
+    <!-- Carrito -->
+    <aside class="pos-carrito">
+      <h2>Pedido</h2>
+      <app-empty-state *ngIf="carrito.length === 0" icono="cart-outline" titulo="Carrito vacío"></app-empty-state>
+      <div class="linea" *ngFor="let i of carrito">
+        <div class="linea-nombre">{{ i.articulo.art_nombre }}<small>Bs {{ i.articulo.art_precio | number:'1.2-2' }}</small></div>
+        <div class="linea-cant">
+          <ion-button size="small" fill="outline" (click)="cambiarCantidad(i, -1)">−</ion-button>
+          <span>{{ i.cantidad }}</span>
+          <ion-button size="small" fill="outline" (click)="cambiarCantidad(i, 1)">+</ion-button>
+          <ion-button size="small" fill="clear" color="danger" (click)="quitar(i)"><ion-icon name="trash-outline" slot="icon-only"></ion-icon></ion-button>
+        </div>
+      </div>
+
+      <ng-container *ngIf="carrito.length > 0">
+        <div class="bloque">
+          <ion-select [(ngModel)]="tipoEntrega" interface="popover" label="Entrega">
+            <ion-select-option value="para_llevar">Para llevar</ion-select-option>
+            <ion-select-option value="mesa">En mesa</ion-select-option>
+          </ion-select>
+          <ion-input *ngIf="tipoEntrega === 'mesa'" [(ngModel)]="numeroMesa" placeholder="N.º de mesa *"></ion-input>
+          <ion-select [(ngModel)]="metodoPago" interface="popover" label="Pago">
+            <ion-select-option value="efectivo">Efectivo</ion-select-option>
+            <ion-select-option value="tarjeta">Tarjeta</ion-select-option>
+            <ion-select-option value="transferencia">Transferencia</ion-select-option>
+          </ion-select>
+        </div>
+
+        <div class="bloque">
+          <div *ngIf="cliente; else buscador" class="cliente-sel">
+            <span>{{ cliente.cli_nombre }} {{ cliente.cli_apellido }} · {{ cliente.cli_puntos }} pts</span>
+            <ion-button size="small" fill="clear" (click)="elegirCliente(null)">Quitar</ion-button>
+          </div>
+          <ng-template #buscador>
+            <ion-input [(ngModel)]="busquedaCliente" (ionInput)="buscarCliente()" placeholder="Cliente frecuente (opcional)"></ion-input>
+            <ion-item button lines="none" *ngFor="let c of clientesEncontrados" (click)="elegirCliente(c)">
+              {{ c.cli_nombre }} {{ c.cli_apellido }}
+            </ion-item>
+          </ng-template>
+        </div>
+
+        <div class="bloque" *ngIf="promociones.length > 0">
+          <ion-select [(ngModel)]="promocionId" interface="popover" label="Promoción" placeholder="Sin promoción">
+            <ion-select-option [value]="null">Sin promoción</ion-select-option>
+            <ion-select-option *ngFor="let p of promociones" [value]="p.prm_id">
+              {{ p.prm_nombre }} (−Bs {{ p.descuento_calculado | number:'1.2-2' }})
+            </ion-select-option>
+          </ion-select>
+        </div>
+
+        <div class="totales">
+          <div><span>Subtotal</span><span>Bs {{ subtotal | number:'1.2-2' }}</span></div>
+          <div *ngIf="descuento > 0"><span>Descuento</span><span>−Bs {{ descuento | number:'1.2-2' }}</span></div>
+          <div class="total"><span>Total</span><span>Bs {{ total | number:'1.2-2' }}</span></div>
+        </div>
+        <div class="acciones">
+          <ion-button color="success" [disabled]="guardando" (click)="confirmar()">Cobrar</ion-button>
+          <ion-button fill="outline" (click)="vaciar()">Vaciar</ion-button>
+        </div>
+      </ng-container>
+    </aside>
+  </div>
+</ion-content>

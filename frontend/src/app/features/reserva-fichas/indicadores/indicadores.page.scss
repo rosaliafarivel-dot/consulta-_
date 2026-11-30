@@ -1,0 +1,91 @@
+.indicadores-filtros, .indicadores-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.indicadores-filtros, .indicadores-resumen, .indicadores-graficos {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.indicadores-filtros {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+
+  > * { min-width: 0; }
+  ion-input, ion-select {
+    min-height: 42px;
+    --padding-start: 10px;
+    --padding-end: 10px;
+    --background: var(--surface-sunken);
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-md);
+  }
+  ion-select::part(text) { white-space: normal; }
+}
+
+.indicadores-resumen { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.indicadores-graficos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+
+.indicadores-panel h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.metricas, .tabla-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tabla-cabecera { justify-content: space-between; margin-bottom: var(--space-3); h2 { margin: 0; } }
+.barras { display: grid; gap: 4px; }
+
+.metricas button, .barra {
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-body-sm);
+  padding: 8px 10px;
+  cursor: pointer;
+
+  &:hover, &[aria-pressed='true'] { background: var(--surface-sunken); border-color: var(--brand-primary); }
+  &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+}
+
+.barra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: start;
+  align-items: center;
+  gap: 5px 10px;
+  overflow-wrap: anywhere;
+
+  strong { font-variant-numeric: tabular-nums; }
+}
+
+.pista {
+  grid-column: 1 / -1;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--app-border);
+
+  span { display: block; height: 100%; border-radius: inherit; background: var(--brand-primary); }
+}
+
+.barras-motivo .pista span { background: var(--status-danger); }
+
+.grafico-nota, .indicadores-aviso {
+  color: var(--text-secondary);
+  font-size: var(--fs-body-sm);
+  margin: var(--space-2) 0;
+}
+
+.grafico-nota:empty { margin: 0; }

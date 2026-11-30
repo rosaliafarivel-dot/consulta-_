@@ -1,0 +1,79 @@
+:host {
+  display: block;
+}
+
+.stat-tarjeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 104px;
+  padding: var(--space-4);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow);
+  transition: box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.stat-insignia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+
+  ion-icon {
+    font-size: 24px;
+  }
+}
+
+.stat-datos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stat-valor {
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+  color: var(--text-primary);
+}
+
+.stat-etiqueta {
+  margin-top: var(--space-1);
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  line-height: var(--lh-tight);
+}
+
+// Tono → color del valor + insignia (fondo suave / icono fuerte)
+.tono-primary {
+  .stat-valor { color: var(--brand-primary); }
+  .stat-insignia { background: var(--brand-primary-soft); ion-icon { color: var(--brand-primary); } }
+}
+
+.tono-success {
+  .stat-valor { color: var(--status-success); }
+  .stat-insignia { background: var(--status-success-soft); ion-icon { color: var(--status-success); } }
+}
+
+.tono-warning {
+  .stat-valor { color: var(--status-warning); }
+  .stat-insignia { background: var(--status-warning-soft); ion-icon { color: var(--status-warning); } }
+}
+
+.tono-danger {
+  .stat-valor { color: var(--status-danger); }
+  .stat-insignia { background: var(--status-danger-soft); ion-icon { color: var(--status-danger); } }
+}
+
+.tono-neutral {
+  .stat-valor { color: var(--text-primary); }
+  .stat-insignia { background: var(--surface-sunken); ion-icon { color: var(--text-secondary); } }
+}

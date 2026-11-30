@@ -1,0 +1,27 @@
+<ion-content class="pagina-farmacia">
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Notificaciones</h1>
+      <p class="page-subtitulo">{{ noLeidas }} sin leer</p>
+    </div>
+    <div class="page-header-right" *ngIf="noLeidas > 0">
+      <ion-button fill="outline" (click)="marcarTodas()"><ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Marcar todas como leídas</ion-button>
+    </div>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <ng-container *ngIf="!cargando">
+    <app-empty-state *ngIf="notificaciones.length === 0" icono="notifications-off-outline" titulo="Sin notificaciones" subtitulo="Cuando haya avisos sobre tus movimientos aparecerán aquí."></app-empty-state>
+    <ion-list *ngIf="notificaciones.length">
+      <ion-item *ngFor="let n of notificaciones" button detail="false" (click)="abrir(n)" [class.no-leida]="!n.fdn_leida">
+        <ion-icon slot="start" [name]="n.fdn_leida ? 'mail-open-outline' : 'mail-unread-outline'"></ion-icon>
+        <ion-label class="ion-text-wrap">
+          <h3>{{ n.fdn_mensaje }}</h3>
+          <p>{{ n.fdn_creado_en | date:'dd/MM/yyyy HH:mm' }}</p>
+        </ion-label>
+        <ion-badge slot="end" color="primary" *ngIf="!n.fdn_leida">Nueva</ion-badge>
+      </ion-item>
+    </ion-list>
+  </ng-container>
+</ion-content>

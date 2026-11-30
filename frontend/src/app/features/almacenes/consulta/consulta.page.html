@@ -1,0 +1,52 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Consulta por código</h1>
+      <p class="page-subtitulo">Escanea la etiqueta QR del lote, un código de barras o escribe el código del lote o del medicamento</p>
+    </div>
+  </div>
+
+  <div class="filtros-fila">
+    <ion-input [(ngModel)]="codigo" (keyup.enter)="consultar()" placeholder="Código de lote, de medicamento o etiqueta QR" autofocus="true" clearInput="true"></ion-input>
+    <ion-button (click)="consultar()" [disabled]="cargando || !codigo.trim()"><ion-icon name="search-outline" slot="start"></ion-icon>Consultar</ion-button>
+    <ion-button fill="outline" *ngIf="soportaCamara && !camaraActiva" (click)="iniciarCamara()"><ion-icon name="camera-outline" slot="start"></ion-icon>Escanear con cámara</ion-button>
+    <ion-button fill="outline" color="danger" *ngIf="camaraActiva" (click)="detenerCamara()">Detener cámara</ion-button>
+  </div>
+
+  <div class="visor" *ngIf="camaraActiva"><video #video playsinline muted></video></div>
+  <div class="aviso" *ngIf="!soportaCamara">Este navegador no permite escanear con cámara. Puedes usar un lector de código de barras USB (se escribe solo en el cuadro) o escribir el código.</div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Buscando...</p></div>
+  <div class="aviso" *ngIf="error && !cargando">{{ error }}</div>
+
+  <ng-container *ngIf="resultado && !cargando">
+    <div class="kpi-grid">
+      <app-stat-card [valor]="resultado.total_existencia" etiqueta="Existencia total" icono="cube-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="resultado.existencia_utilizable" etiqueta="Utilizable (sin vencidos)" icono="checkmark-circle-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="resultado.proximo_vencimiento ?? '—'" etiqueta="Próximo vencimiento" icono="time-outline" tono="warning"></app-stat-card>
+    </div>
+    <div class="aviso"><strong>{{ resultado.medicamento }}</strong> <span class="sec">({{ resultado.medicamento_codigo }}) · búsqueda por {{ resultado.tipo }}</span></div>
+    <div class="panel">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Almacén</th><th>Lote</th><th>Vence</th><th>Estado</th><th class="num">Existencia</th><th class="num">Valor</th><th>Rack</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of resultado.lotes" [class.vencido]="l.estado === 'vencido'" [class.por-vencer]="l.estado === 'por_vencer'">
+              <td>{{ l.almacen }}</td>
+              <td>{{ l.lta_lote }}<div class="sec" *ngIf="l.proveedor">{{ l.proveedor }}</div></td>
+              <td>{{ l.lta_fecha_vencimiento }}</td>
+              <td><app-status-chip [tono]="tonoEstado(l)" [texto]="etiquetaEstado(l)"></app-status-chip></td>
+              <td class="num">{{ l.lta_existencia }}</td>
+              <td class="num">{{ l.valor | number:'1.2-2' }}</td>
+              <td class="sec">{{ l.lta_ubicacion_rack || '—' }}</td>
+              <td>
+                <ion-button size="small" fill="clear" (click)="etiqueta(l)"><ion-icon name="qr-code-outline" slot="start"></ion-icon>Etiqueta</ion-button>
+                <ion-button size="small" fill="clear" [routerLink]="['/almacenes/kardex']" [queryParams]="{ medicamentoId: l.lta_medicamento_id }">Kardex</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</ion-content>

@@ -1,0 +1,119 @@
+<ion-content>
+  <app-page-scaffold titulo="Evolución clínica" subtitulo="Notas de evolución de pacientes internados.">
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+
+    <ng-container *ngIf="!cargando && !pacienteSeleccionado">
+      <section class="panel controles" aria-label="Filtros">
+        <ion-searchbar aria-label="Buscar por paciente, CI, cama, diagnóstico o médico" placeholder="Buscar por paciente, CI, cama, diagnóstico o médico" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar>
+      </section>
+
+      <section class="panel" aria-labelledby="listado-internacion">
+        <ng-container *ngIf="pacientes | filtrarInternacion:filtro:['nombre', 'ci', 'cama', 'diagnostico', 'medico'] as filas">
+          <header class="panel-cabecera">
+            <h2 id="listado-internacion">Pacientes internados</h2>
+            <span class="contador" role="status">{{ filas.length }} de {{ pacientes.length }}</span>
+          </header>
+          <ng-container *ngIf="filas.length; else vacio">
+            <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="listado-internacion">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Paciente</th>
+                    <th scope="col">Cama</th>
+                    <th scope="col">Diagnóstico</th>
+                    <th scope="col">Médico y estancia</th>
+                    <th scope="col">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <ng-container *ngFor="let p of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                    <tr>
+                      <th scope="row"><strong>{{ p.nombre }}</strong><small *ngIf="p.ci">CI {{ p.ci }}</small></th>
+                      <td class="fecha">{{ p.cama || '—' }}</td>
+                      <td>{{ p.diagnostico || '—' }}</td>
+                      <td>{{ p.medico || '—' }}<small>{{ p.diasInternado }} días</small></td>
+                      <td><ion-button size="small" fill="outline" (click)="seleccionar(p)" [attr.aria-label]="'Ver evolución de ' + p.nombre">
+                          <ion-icon name="document-text-outline" slot="start" aria-hidden="true"></ion-icon>Ver evolución
+                      </ion-button></td>
+                    </tr>
+                  </ng-container>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                           (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+          </ng-container>
+          <ng-template #vacio>
+            <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin pacientes internados actualmente.' }}</p>
+          </ng-template>
+        </ng-container>
+      </section>
+    </ng-container>
+
+    <section class="panel" *ngIf="pacienteSeleccionado && !mostrarFormulario" aria-labelledby="evoluciones">
+      <header class="panel-cabecera">
+        <div>
+          <h2 id="evoluciones">{{ pacienteSeleccionado.nombre }}</h2>
+          <p>Cama {{ pacienteSeleccionado.cama }} · {{ pacienteSeleccionado.diagnostico }}</p>
+        </div>
+        <div class="acciones">
+          <ion-button size="small" fill="outline" (click)="volver()">
+            <ion-icon name="arrow-back-outline" slot="start" aria-hidden="true"></ion-icon>Volver
+          </ion-button>
+          <ion-button size="small" [disabled]="cargandoEvoluciones || errorEvoluciones" (click)="mostrarFormulario = true">
+            <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nueva evolución
+          </ion-button>
+        </div>
+      </header>
+
+      <p *ngIf="guardado" class="aviso exito" role="status">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon> Evolución registrada correctamente.
+      </p>
+      <app-loading-state *ngIf="cargandoEvoluciones"></app-loading-state>
+      <div *ngIf="errorEvoluciones" class="aviso" role="status">
+        No se pudieron cargar las evoluciones.
+        <ion-button size="small" fill="outline" (click)="seleccionar(pacienteSeleccionado)">
+          <ion-icon name="refresh-outline" slot="start" aria-hidden="true"></ion-icon>Reintentar
+        </ion-button>
+      </div>
+      <p *ngIf="!cargandoEvoluciones && !errorEvoluciones && !evoluciones.length" class="aviso">Sin evoluciones registradas.</p>
+      <article *ngFor="let ev of evoluciones" class="nota-clinica">
+        <h3>{{ ev.fecha | date:'dd/MM/yyyy' }} {{ ev.hora }} <span>· {{ ev.medico }}</span></h3>
+        <dl class="resumen">
+          <div><dt>Subjetivo</dt><dd>{{ ev.subjetivo || '—' }}</dd></div>
+          <div><dt>Objetivo</dt><dd>{{ ev.objetivo || '—' }}</dd></div>
+          <div><dt>Plan terapéutico</dt><dd>{{ ev.plan || '—' }}</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <!-- FORMULARIO NUEVA EVOLUCIÓN -->
+    <section class="panel" *ngIf="mostrarFormulario">
+      <header class="panel-cabecera">
+        <div><h2>Nueva evolución</h2><p>{{ pacienteSeleccionado?.nombre }}</p></div>
+        <ion-button fill="outline" size="small" (click)="mostrarFormulario = false">Cancelar</ion-button>
+      </header>
+      <ion-list lines="none" class="campos">
+        <ion-item class="campo-ancho">
+          <ion-label position="stacked">S — Subjetivo</ion-label>
+          <ion-textarea [(ngModel)]="form.subjetivo" rows="2" autoGrow placeholder="Referido por el paciente..."></ion-textarea>
+        </ion-item>
+        <ion-item class="campo-ancho">
+          <ion-label position="stacked">O — Objetivo</ion-label>
+          <ion-textarea [(ngModel)]="form.objetivo" rows="2" autoGrow placeholder="Signos vitales, examen físico..."></ion-textarea>
+        </ion-item>
+        <ion-item class="campo-ancho">
+          <ion-label position="stacked">P — Plan terapéutico</ion-label>
+          <ion-textarea [(ngModel)]="form.plan" rows="2" autoGrow placeholder="Plan para el día..."></ion-textarea>
+        </ion-item>
+      </ion-list>
+      <footer class="acciones-formulario">
+        <ion-button expand="block" color="primary" (click)="guardar()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar Evolución
+        </ion-button>
+      </footer>
+    </section>
+  </app-page-scaffold>
+</ion-content>

@@ -29,6 +29,15 @@ function calcular(e, hoy) {
 }
 
 describe('períodos en mora', () => {
+  test('reconoce empresas de alta en Afiliación y utiliza sus datos oficiales', () => {
+    const e = empresa({ estado: 'alta', accesoPortal: null, numeroPatronal: '420-01-0001',
+      correoOficial: 'empresa@example.invalid', celularOficial: '70000000' });
+    expect(calcular(e, '2026-03-01')).toMatchObject({
+      registraSaldoCero: true, numeroPatronal: '420-01-0001', correo: 'empresa@example.invalid', celular: '70000000',
+      detallePeriodos: [{ periodo: '2026-01' }],
+    });
+  });
+
   test.each([[1, '2026-03-01'], [2, '2026-04-01'], [10, '2026-12-01'], [11, '2027-01-01'], [12, '2027-02-01']])(
     'mes %s entra en mora en %s', (mes, ingreso) => expect(fechaIngresoMora(2026, mes)).toBe(ingreso),
   );

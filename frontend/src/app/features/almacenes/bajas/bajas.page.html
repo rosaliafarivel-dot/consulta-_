@@ -1,0 +1,108 @@
+<ion-content>
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Bajas de stock</h1><p class="page-subtitulo">{{ bajas.length }} baja(s) registradas</p></div>
+      <div class="page-header-actions"><ion-button color="primary" (click)="abrirNueva()"><ion-icon name="add-circle-outline" slot="start"></ion-icon>Nueva baja</ion-button></div>
+    </div>
+    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+    <div class="panel" *ngIf="!cargando">
+      <app-empty-state *ngIf="bajas.length === 0" icono="trash-outline" titulo="Sin bajas registradas"></app-empty-state>
+      <div class="tabla-wrap" *ngIf="bajas.length > 0">
+        <table class="tabla">
+          <thead><tr><th>Documento</th><th>Fecha</th><th>Almacén</th><th>Motivo</th><th class="num">Unidades</th><th class="num">Valor</th><th>Usuario</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let b of bajas" class="fila-click" (click)="abrirDetalle(b)">
+              <td><strong>{{ b.baj_codigo }}</strong></td>
+              <td>{{ b.baj_fecha | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ b.almacen }}</td><td>{{ b.motivo_label }}</td>
+              <td class="num">{{ b.unidades }}</td><td class="num">{{ b.valor | number:'1.2-2' }}</td>
+              <td class="sec">{{ b.baj_usuario || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- NUEVA -->
+  <ng-container *ngIf="vista === 'nueva'">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">Nueva baja</h1>
+        <p class="page-subtitulo">Retira lotes del almacén (incluso vencidos) y deja constancia en el kardex.</p></div>
+      <div class="page-header-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button></div>
+    </div>
+    <div class="form-grid">
+      <ion-select [(ngModel)]="almacenId" (ionChange)="alCambiarAlmacen()" interface="popover" placeholder="Almacén *">
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="motivo" interface="popover" placeholder="Motivo *">
+        <ion-select-option *ngFor="let m of motivos" [value]="m.codigo">{{ m.etiqueta }}</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="observaciones" placeholder="Observaciones"></ion-input>
+    </div>
+
+    <div class="aviso" *ngIf="almacenId && vencidos.length > 0">
+      Este almacén tiene <strong>{{ vencidos.length }}</strong> lote(s) vencido(s) con saldo ({{ unidadesVencidas }} unidades, valor {{ valorVencido | number:'1.2-2' }}).
+      <ion-button size="small" color="danger" fill="outline" (click)="bajaDeVencidos()" [disabled]="guardando">Dar de baja todos los vencidos</ion-button>
+    </div>
+
+    <div class="form-grid" *ngIf="almacenId && stockAlmacen.length > 0">
+      <ion-select [(ngModel)]="loteId" interface="action-sheet" placeholder="Lote *">
+        <ion-select-option *ngFor="let l of stockAlmacen" [value]="l.lta_id">{{ etiquetaLote(l) }}</ion-select-option>
+      </ion-select>
+      <ion-input [(ngModel)]="cantidad" type="number" min="1" placeholder="Cantidad *"></ion-input>
+      <ion-button (click)="agregarLinea()"><ion-icon name="add-outline" slot="start"></ion-icon>Agregar lote</ion-button>
+    </div>
+    <div class="aviso" *ngIf="almacenId && stockAlmacen.length === 0">Este almacén no tiene stock.</div>
+
+    <div class="panel" *ngIf="lineas.length > 0">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Medicamento</th><th>Lote</th><th>Vencimiento</th><th class="num">Cantidad</th><th class="num">Valor</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let l of lineas">
+              <td>{{ l.lote.medicamento }}</td><td>{{ l.lote.lta_lote }}</td><td>{{ l.lote.lta_fecha_vencimiento }}</td>
+              <td class="num">{{ l.cantidad }}</td><td class="num">{{ l.cantidad * l.lote.lta_costo_unitario | number:'1.2-2' }}</td>
+              <td><ion-button size="small" fill="clear" color="danger" (click)="quitarLinea(l)">Quitar</ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sec">{{ lineas.length }} lote(s) · {{ totalUnidades }} unidades · valor {{ totalValor | number:'1.2-2' }}</p>
+    </div>
+    <div class="acciones">
+      <ion-button color="danger" [disabled]="guardando || lineas.length === 0" (click)="guardar()">
+        <ion-icon name="trash-outline" slot="start"></ion-icon>Registrar baja
+      </ion-button>
+    </div>
+  </ng-container>
+
+  <!-- DETALLE -->
+  <ng-container *ngIf="vista === 'detalle' && seleccionada">
+    <div class="page-header">
+      <div class="page-header-left"><h1 class="page-titulo">{{ seleccionada.baj_codigo }}</h1>
+        <p class="page-subtitulo">{{ seleccionada.almacen }} · {{ seleccionada.motivo_label }} · {{ seleccionada.baj_fecha | date:'dd/MM/yyyy HH:mm' }}</p></div>
+      <div class="page-header-actions">
+        <ion-button fill="outline" [routerLink]="['/almacenes/bitacora']" [queryParams]="{ entidad: 'baja', entidadId: seleccionada.baj_id }"><ion-icon name="time-outline" slot="start"></ion-icon>Historial</ion-button>
+        <ion-button fill="outline" (click)="imprimir()"><ion-icon name="print-outline" slot="start"></ion-icon>Acta PDF</ion-button>
+        <ion-button fill="outline" (click)="volver()">Volver</ion-button>
+      </div>
+    </div>
+    <div class="aviso" *ngIf="seleccionada.baj_observaciones">{{ seleccionada.baj_observaciones }}</div>
+    <div class="panel">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Medicamento</th><th>Lote</th><th>Vencimiento</th><th class="num">Cantidad</th><th class="num">Costo unit.</th><th class="num">Subtotal</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of seleccionada.detalles">
+              <td>{{ d.medicamento }}</td><td>{{ d.lote }}</td><td>{{ d.vencimiento }}</td>
+              <td class="num">{{ d.bjd_cantidad }}</td><td class="num">{{ d.bjd_costo_unitario | number:'1.2-2' }}</td><td class="num">{{ d.subtotal | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sec">{{ seleccionada.unidades }} unidades · valor {{ seleccionada.valor | number:'1.2-2' }} · registrada por {{ seleccionada.baj_usuario || '—' }}</p>
+    </div>
+  </ng-container>
+</ion-content>

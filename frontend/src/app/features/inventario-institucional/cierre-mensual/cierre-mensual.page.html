@@ -1,0 +1,107 @@
+﻿<ion-content>
+  <div class="page-header">
+    <div class="page-header-left"><h1 class="page-titulo">Cierre mensual</h1><p class="page-subtitulo">Movimiento mensual fÃ­sico valorado Â· un mes cerrado queda congelado</p></div>
+  </div>
+
+  <div class="barra">
+    <label class="etq">Mes<input class="campo corto" type="month" [(ngModel)]="periodo" /></label>
+    <label class="etq">Almacén<select class="campo" [(ngModel)]="almacenId"><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{a.nombre}}</option></select></label>
+    <label class="etq">Almacén<select class="campo" [(ngModel)]="almacenId"><option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{a.nombre}}</option></select></label>
+    <ion-button size="small" [disabled]="procesando" (click)="previsualizar()"><ion-icon name="calculator-outline" slot="start"></ion-icon>Calcular mes</ion-button>
+    <ion-button size="small" fill="clear" *ngIf="vista" (click)="cerrarVista()">Cerrar vista</ion-button>
+  </div>
+  <div class="cargando-contenedor" *ngIf="procesando"><ion-spinner name="crescent"></ion-spinner><p>Calculandoâ€¦</p></div>
+
+  <!-- Vista de un mes (previa o congelada) -->
+  <ng-container *ngIf="vista && !procesando">
+    <h2 class="titulo-seccion">
+      {{ vista.periodo | date:'MMMM yyyy' }} Â· {{ vista.almacen }}
+      <app-status-chip [tono]="vista.cerrado ? 'success' : 'warning'" [texto]="vista.cerrado ? 'Cerrado' : 'Vista previa (sin cerrar)'"></app-status-chip>
+      <span class="sec" *ngIf="vista.cerradoEn">Cerrado el {{ vista.cerradoEn | date:'dd/MM/yyyy HH:mm' }} por {{ vista.usuario || 'â€”' }}</span>
+    </h2>
+    <p class="sec" style="margin:0 16px 8px" *ngIf="vista.observacion">{{ vista.observacion }}</p>
+    <div class="kpi-grid">
+      <app-stat-card [valor]="(vista.totales.saldo_anterior_importe | number:'1.2-2') ?? ''" etiqueta="Saldo anterior (Bs)" icono="archive-outline" tono="neutral"></app-stat-card>
+      <app-stat-card [valor]="(vista.totales.transferencia_importe | number:'1.2-2') ?? ''" etiqueta="Transferencias / reembolsos (Bs)" icono="swap-horizontal-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="(vista.totales.compra_local_importe | number:'1.2-2') ?? ''" etiqueta="Compras locales / otros (Bs)" icono="download-outline" tono="primary"></app-stat-card>
+      <app-stat-card [valor]="(vista.totales.total_ingresos_importe | number:'1.2-2') ?? ''" etiqueta="Total ingresos (Bs)" icono="trending-up-outline" tono="success"></app-stat-card>
+      <app-stat-card [valor]="(vista.totales.egreso_importe | number:'1.2-2') ?? ''" etiqueta="Egresos (incluye reembolsos) (Bs)" icono="trending-down-outline" tono="warning"></app-stat-card>
+      <app-stat-card [valor]="(vista.totales.saldo_mes_importe | number:'1.2-2') ?? ''" etiqueta="Saldo del mes (Bs)" icono="cash-outline" tono="success"></app-stat-card>
+    </div>
+
+    <div class="barra" *ngIf="puedeEscribir && !vista.cerrado">
+      <input class="campo buscar" placeholder="ObservaciÃ³n del cierre (opcional)" [(ngModel)]="observacion" maxlength="2000" />
+      <ion-button color="success" (click)="confirmarCierre()"><ion-icon name="lock-closed-outline" slot="start"></ion-icon>Cerrar este mes</ion-button>
+    </div>
+
+    <h3 class="titulo-seccion">Resumen por grupos institucionales</h3>
+    <div class="panel">
+      <div class="tabla-wrap">
+        <table class="tabla">
+          <thead><tr><th>Grupo</th><th class="num">Saldo anterior</th><th class="num">Transf. / reembolsos</th><th class="num">Compras locales</th><th class="num">Total ingresos</th><th class="num">Egresos incl. reembolsos</th><th class="num">Saldo del mes</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let g of vista.grupos"><td>{{ g.grupo }}</td><td class="num">{{ g.saldo_anterior_importe | number:'1.2-2' }}</td><td class="num">{{ g.transferencia_importe | number:'1.2-2' }}</td>
+              <td class="num">{{ g.compra_local_importe | number:'1.2-2' }}</td><td class="num">{{ g.total_ingresos_importe | number:'1.2-2' }}</td><td class="num">{{ g.egreso_importe | number:'1.2-2' }}</td><td class="num"><strong>{{ g.saldo_mes_importe | number:'1.2-2' }}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3 class="titulo-seccion grupo-resumen">Detalle por producto <span class="sec">{{ filtradas.length }} de {{ vista.detalles.length }}</span></h3>
+    <div class="barra">
+      <input class="campo buscar" type="search" placeholder="Buscar por cÃ³digo, descripciÃ³n o grupoâ€¦" [(ngModel)]="buscar" (ngModelChange)="alFiltrar()" aria-label="Buscar en el cierre" />
+      <ion-item lines="none"><ion-checkbox [(ngModel)]="soloStock" (ionChange)="alFiltrar()" labelPlacement="end">Solo con saldo o movimiento</ion-checkbox></ion-item>
+      <span class="espacio"></span>
+      <ion-button size="small" fill="outline" (click)="exportarPdf()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+      <ion-button size="small" fill="outline" (click)="exportarExcel()"><ion-icon name="grid-outline" slot="start"></ion-icon>Excel</ion-button>
+    </div>
+    <div class="panel">
+      <app-empty-state *ngIf="!filtradas.length" icono="calendar-outline" titulo="Sin Ã­tems" subtitulo="NingÃºn producto coincide con los filtros."></app-empty-state>
+      <div class="tabla-wrap" *ngIf="filtradas.length">
+        <table class="tabla">
+          <thead><tr><th>CÃ³digo</th><th>DescripciÃ³n</th><th class="num">Saldo ant.</th><th class="num">Transf. / reemb.</th><th class="num">Compras</th><th class="num">Egresos incl. reemb.</th><th class="num">Saldo (cant.)</th><th class="num">Saldo (Bs)</th><th></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of pagina_filas">
+              <td>{{ d.codigo }}</td><td>{{ d.descripcion }}<br><span class="sec">{{ d.grupo_producto }}</span></td>
+              <td class="num">{{ d.saldo_anterior_cantidad | number }}</td><td class="num">{{ d.transferencia_cantidad | number }}</td><td class="num">{{ d.compra_local_cantidad | number }}</td>
+              <td class="num">{{ d.egreso_cantidad | number }}</td><td class="num"><strong>{{ d.saldo_mes_cantidad | number }}</strong></td><td class="num">{{ d.saldo_mes_importe | number:'1.2-2' }}</td>
+              <td><ion-button size="small" fill="clear" *ngIf="!vista.cerrado" (click)="verProducto(d)">Ver cÃ¡lculo</ion-button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <app-paginador [pagina]="pagina" [total]="filtradas.length" [porPagina]="porPagina" (paginaCambio)="pagina = $event"></app-paginador>
+    </div>
+
+    <div class="tarjeta" *ngIf="producto">
+      <h3 class="titulo-seccion">{{ producto.producto.codigo }} Â· {{ producto.producto.nombre }} <ion-button size="small" fill="clear" (click)="producto = null">Cerrar</ion-button></h3>
+      <p class="sec">Saldo anterior {{ producto.calculo.saldo_anterior_cantidad | number }} + ingresos {{ producto.calculo.total_ingresos_cantidad | number }} âˆ’ egresos {{ producto.calculo.egreso_cantidad | number }} = saldo {{ producto.calculo.saldo_mes_cantidad | number }} ({{ producto.calculo.saldo_mes_importe | number:'1.2-2' }} Bs)</p>
+      <div class="tabla-wrap" *ngIf="producto.ingresos.length"><table class="tabla"><thead><tr><th>Ingreso</th><th>Tipo</th><th>Lote</th><th>Proveedor</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead>
+        <tbody><tr *ngFor="let i of producto.ingresos"><td>{{ i.fecha | date:'dd/MM/yyyy' }} Â· {{ i.numero_nota }}</td><td>{{ i.tipo }}</td><td>{{ i.lote }}</td><td>{{ i.proveedor }}</td><td class="num">{{ i.cantidad | number }}</td><td class="num">{{ i.importe | number:'1.2-2' }}</td></tr></tbody></table></div>
+      <div class="tabla-wrap" style="margin-top:8px" *ngIf="producto.egresos.length"><table class="tabla"><thead><tr><th>Salida</th><th>Destino</th><th>Lote</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead>
+        <tbody><tr *ngFor="let e of producto.egresos"><td>{{ e.fecha | date:'dd/MM/yyyy' }} Â· N.Âº {{ e.numero_salida }}</td><td>{{ e.destino }}</td><td>{{ e.lote }}</td><td class="num">{{ e.cantidad | number }}</td><td class="num">{{ e.importe | number:'1.2-2' }}</td></tr></tbody></table></div>
+      <p class="literal">{{ producto.nota }} Stock actual: {{ producto.stock_actual.cantidad | number }} ({{ producto.stock_actual.importe_estimado | number:'1.2-2' }} Bs).</p>
+    </div>
+  </ng-container>
+
+  <!-- Cierres anteriores -->
+  <h2 class="titulo-seccion">Cierres registrados</h2>
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+  <div class="panel" *ngIf="!cargando">
+    <app-empty-state *ngIf="!cierres.length" icono="calendar-outline" titulo="AÃºn no hay cierres" subtitulo="Calcula un mes y ciÃ©rralo para dejarlo como documento histÃ³rico."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="cierres.length">
+      <table class="tabla">
+        <thead><tr><th>Periodo</th><th>AlmacÃ©n</th><th class="num">Ãtems</th><th class="num">Saldo del mes (Bs)</th><th>Cerrado</th><th>Por</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of cierres">
+            <td><strong>{{ c.periodo | date:'MMMM yyyy' }}</strong></td><td>{{ c.almacen }}</td><td class="num">{{ c.total_items }}</td><td class="num">{{ c.importe_saldo_mes | number:'1.2-2' }}</td>
+            <td>{{ c.cerrado_en | date:'dd/MM/yyyy HH:mm' }}</td><td class="sec">{{ c.usuario || 'â€”' }}</td>
+            <td><ion-button size="small" fill="clear" (click)="abrirCierre(c)">Abrir</ion-button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</ion-content>
+
+

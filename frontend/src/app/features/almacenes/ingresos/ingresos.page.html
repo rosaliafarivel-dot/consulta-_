@@ -1,0 +1,340 @@
+<ion-content>
+
+  <!-- ══════════════════════════════════════════════════
+       VISTA: LISTADO
+  ════════════════════════════════════════════════════ -->
+  <ng-container *ngIf="vista === 'listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Ingresos</h1>
+        <p class="page-subtitulo">{{ filasListado.length }} documento(s) de ingreso</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button color="primary" (click)="abrirNuevo()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>Nuevo Ingreso
+        </ion-button>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filtros-fila">
+      <ion-select [(ngModel)]="filtroAlmacen" interface="popover" placeholder="Todos los almacenes">
+        <ion-select-option value="todos">Todos los almacenes</ion-select-option>
+        <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="filtroTipo" interface="popover" placeholder="Todos los tipos">
+        <ion-select-option value="todos">Todos los tipos</ion-select-option>
+        <ion-select-option *ngFor="let t of tiposIngreso" [value]="t.valor">{{ t.label }}</ion-select-option>
+      </ion-select>
+      <ion-select [(ngModel)]="filtroEstado" interface="popover" placeholder="Todos los estados">
+        <ion-select-option value="todos">Todos los estados</ion-select-option>
+        <ion-select-option value="pendiente">Pendiente</ion-select-option>
+        <ion-select-option value="confirmado">Confirmado</ion-select-option>
+        <ion-select-option value="anulado">Anulado</ion-select-option>
+      </ion-select>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando...</p>
+    </div>
+
+    <div class="listado-panel" *ngIf="!cargando">
+      <div class="docs-tabla-wrap">
+        <table class="docs-tabla">
+          <thead>
+            <tr>
+              <th class="col-doc">Documento</th>
+              <th class="col-almacen">Almacén · Tipo</th>
+              <th class="col-fecha">Fecha</th>
+              <th class="col-volumen">Ítems / Unidades</th>
+              <th class="col-estado">Estado</th>
+              <th class="col-ver"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasListado" (click)="abrirDetalle(f)" class="doc-row">
+              <td class="col-doc">
+                <div class="doc-cell">
+                  <div class="doc-icono">
+                    <ion-icon name="arrow-down-circle-outline"></ion-icon>
+                  </div>
+                  <div class="doc-info">
+                    <span class="doc-codigo">{{ f.igc_codigo }}</span>
+                    <span class="doc-origen">{{ f.igc_proveedor || '—' }}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="col-almacen">
+                <span class="dato-primario">{{ f._almacen }}</span>
+                <span class="tipo-chip tipo-{{ f.igc_tipo }}">{{ f._tipo }}</span>
+              </td>
+              <td class="col-fecha">
+                <span class="dato-primario">{{ f.igc_fecha }}</span>
+              </td>
+              <td class="col-volumen">
+                <div class="volumen-cell">
+                  <span class="vol-numero">{{ f._items }}</span>
+                  <span class="vol-sep">·</span>
+                  <span class="vol-numero">{{ f._unidades }}</span>
+                  <span class="vol-label">u.</span>
+                </div>
+              </td>
+              <td class="col-estado">
+                <span class="estado-doc estado-{{ f.igc_estado }}">
+                  <span class="estado-dot"></span>{{ f.igc_estado | titlecase }}
+                </span>
+              </td>
+              <td class="col-ver">
+                <ion-icon name="chevron-forward-outline" class="icono-ver"></ion-icon>
+              </td>
+            </tr>
+            <tr *ngIf="filasListado.length === 0">
+              <td colspan="6" class="sin-datos">No hay documentos para los filtros seleccionados</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="show-on-mobile">
+      <ion-fab-button color="primary" (click)="abrirNuevo()">
+        <ion-icon name="add"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  </ng-container>
+
+  <!-- ══════════════════════════════════════════════════
+       VISTA: NUEVO DOCUMENTO
+  ════════════════════════════════════════════════════ -->
+  <ng-container *ngIf="vista === 'nuevo'">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver a Ingresos
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="arrow-down-circle-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>Nuevo Ingreso</h2>
+        <p>Complete los datos del documento y agregue las líneas de detalle</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <!-- Sección 1: Datos del documento -->
+      <div class="detalle-seccion">
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Almacén <span class="requerido">*</span></ion-label>
+            <ion-select [(ngModel)]="formCab.igc_almacen_id" interface="action-sheet" placeholder="Seleccionar almacén">
+              <ion-select-option *ngFor="let a of almacenes" [value]="a.alm_id">{{ a.alm_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Tipo de ingreso <span class="requerido">*</span></ion-label>
+            <ion-select [(ngModel)]="formCab.igc_tipo" interface="popover" placeholder="Seleccionar tipo">
+              <ion-select-option *ngFor="let t of tiposIngreso" [value]="t.valor">{{ t.label }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha</ion-label>
+            <ion-input [(ngModel)]="formCab.igc_fecha" type="date"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Proveedor / Origen</ion-label>
+            <ion-input [(ngModel)]="formCab.igc_proveedor" placeholder="Ej. Droguería Nacional"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones</ion-label>
+            <ion-textarea [(ngModel)]="formCab.igc_observaciones" rows="2" autoGrow placeholder="Notas adicionales..."></ion-textarea>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <!-- Sección 2: Líneas de detalle -->
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">
+          Líneas de detalle
+          <span class="badge-count">{{ lineasTemp.length }} ítem(s)</span>
+        </h3>
+
+        <!-- Tabla de líneas agregadas -->
+        <div class="tabla-scroll" *ngIf="lineasTemp.length > 0">
+          <table class="data-table tabla-detalle">
+            <thead>
+              <tr>
+                <th>Medicamento</th>
+                <th class="text-right">Cantidad</th>
+                <th>Lote</th>
+                <th>Vencimiento</th>
+                <th class="text-right">Costo unit.</th>
+                <th>Rack</th>
+                <th class="th-acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let linea of lineasTemp">
+                <td><span class="td-principal">{{ nombreMedicamento(linea.igd_medicamento_id) }}</span></td>
+                <td class="text-right"><span class="td-principal">{{ linea.igd_cantidad }}</span></td>
+                <td><span class="td-secondary">{{ linea.igd_lote || '—' }}</span></td>
+                <td><span class="td-secondary">{{ linea.igd_fecha_vencimiento || '—' }}</span></td>
+                <td class="text-right"><span class="td-secondary">{{ (linea.igd_costo_unitario || 0) | number:'1.2-2' }}</span></td>
+                <td><span class="td-secondary">{{ linea.igd_ubicacion_rack || '—' }}</span></td>
+                <td class="td-acciones">
+                  <ion-icon name="trash-outline" class="icono-eliminar" (click)="eliminarLineaTemp(linea.igd_id)"></ion-icon>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Formulario agregar línea -->
+        <div class="form-linea">
+          <ion-select [(ngModel)]="formLinea.igd_medicamento_id" interface="action-sheet" placeholder="Medicamento *" class="select-linea">
+            <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }}</ion-select-option>
+          </ion-select>
+          <ion-input [(ngModel)]="formLinea.igd_cantidad" type="number" min="1" placeholder="Cantidad *" class="input-cant"></ion-input>
+          <ion-input [(ngModel)]="formLinea.igd_lote" placeholder="Lote" class="input-lote"></ion-input>
+          <ion-input [(ngModel)]="formLinea.igd_fecha_vencimiento" type="date" class="input-fecha"></ion-input>
+          <ion-input [(ngModel)]="formLinea.igd_costo_unitario" type="number" min="0" step="0.01" placeholder="Costo unit." class="input-cant"></ion-input>
+          <ion-input [(ngModel)]="formLinea.igd_ubicacion_rack" placeholder="Rack" class="input-lote"></ion-input>
+          <ion-button fill="solid" color="primary" (click)="agregarLineaTemp()">
+            <ion-icon name="add-outline" slot="icon-only"></ion-icon>
+          </ion-button>
+        </div>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardarNuevo()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>
+          Guardar como Pendiente
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+          Cancelar
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══════════════════════════════════════════════════
+       VISTA: DETALLE DOCUMENTO EXISTENTE
+  ════════════════════════════════════════════════════ -->
+  <ng-container *ngIf="vista === 'detalle' && documentoSeleccionado">
+    <div class="back-link" (click)="volver()">
+      <ion-icon name="chevron-back"></ion-icon> Volver a Ingresos
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="arrow-down-circle-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ documentoSeleccionado.igc_codigo }}</h2>
+        <p>{{ labelTipo(documentoSeleccionado.igc_tipo) }} · {{ documentoSeleccionado.igc_fecha }}</p>
+        <ion-badge [color]="documentoSeleccionado.igc_estado === 'confirmado' ? 'success' : documentoSeleccionado.igc_estado === 'anulado' ? 'danger' : 'warning'">
+          {{ documentoSeleccionado.igc_estado | titlecase }}
+        </ion-badge>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <!-- Info documento -->
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Datos del documento</h3>
+        <div class="info-grid">
+          <div class="info-item">
+            <span class="info-label">Almacén</span>
+            <span class="info-valor">{{ labelAlmacen(documentoSeleccionado.igc_almacen_id) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Tipo</span>
+            <span class="info-valor">{{ labelTipo(documentoSeleccionado.igc_tipo) }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Proveedor / Origen</span>
+            <span class="info-valor">{{ documentoSeleccionado.igc_proveedor || '—' }}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Observaciones</span>
+            <span class="info-valor">{{ documentoSeleccionado.igc_observaciones || '—' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Líneas del documento -->
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">
+          Líneas de detalle
+          <span class="badge-count">{{ lineasDelDocumento.length }} ítem(s) · {{ totalUnidadesDocumento }} unidades</span>
+        </h3>
+
+        <div class="tabla-scroll">
+          <table class="data-table tabla-detalle">
+            <thead>
+              <tr>
+                <th>Medicamento</th>
+                <th class="text-right">Cantidad</th>
+                <th>Lote</th>
+                <th>Vencimiento</th>
+                <ng-container *ngIf="documentoSeleccionado.igc_estado === 'pendiente'">
+                  <th class="th-acciones"></th>
+                </ng-container>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let linea of lineasDelDocumento">
+                <td><span class="td-principal">{{ nombreMedicamento(linea.igd_medicamento_id) }}</span></td>
+                <td class="text-right"><span class="td-principal">{{ linea.igd_cantidad }}</span></td>
+                <td><span class="td-secondary">{{ linea.igd_lote || '—' }}</span></td>
+                <td><span class="td-secondary">{{ linea.igd_fecha_vencimiento || '—' }}</span></td>
+                <td class="td-acciones" *ngIf="documentoSeleccionado.igc_estado === 'pendiente'">
+                  <ion-icon name="trash-outline" class="icono-eliminar" (click)="eliminarLineaDetalle(linea.igd_id)"></ion-icon>
+                </td>
+              </tr>
+              <tr *ngIf="lineasDelDocumento.length === 0">
+                <td colspan="5" class="sin-datos">Sin líneas de detalle</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Agregar línea (solo si pendiente) -->
+        <ng-container *ngIf="documentoSeleccionado.igc_estado === 'pendiente'">
+          <div class="form-linea">
+            <ion-select [(ngModel)]="formLinea.igd_medicamento_id" interface="action-sheet" placeholder="Medicamento *" class="select-linea">
+              <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }}</ion-select-option>
+            </ion-select>
+            <ion-input [(ngModel)]="formLinea.igd_cantidad" type="number" min="1" placeholder="Cantidad *" class="input-cant"></ion-input>
+            <ion-input [(ngModel)]="formLinea.igd_lote" placeholder="Lote" class="input-lote"></ion-input>
+            <ion-input [(ngModel)]="formLinea.igd_fecha_vencimiento" type="date" class="input-fecha"></ion-input>
+            <ion-button fill="solid" color="primary" (click)="agregarLineaDetalle()">
+              <ion-icon name="add-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+          </div>
+        </ng-container>
+      </div>
+
+      <!-- Acciones del documento (solo si pendiente) -->
+      <ng-container *ngIf="documentoSeleccionado.igc_estado === 'pendiente'">
+        <div class="botones-accion">
+          <ion-button expand="block" color="success" (click)="confirmar()">
+            <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>
+            Confirmar Ingreso
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="danger" (click)="anular()">
+            <ion-icon name="close-circle-outline" slot="start"></ion-icon>
+            Anular Documento
+          </ion-button>
+          <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+            Volver
+          </ion-button>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="documentoSeleccionado.igc_estado !== 'pendiente'">
+        <div class="botones-accion">
+          <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
+            <ion-icon name="arrow-back-outline" slot="start"></ion-icon>
+            Volver
+          </ion-button>
+        </div>
+      </ng-container>
+    </div>
+  </ng-container>
+
+</ion-content>

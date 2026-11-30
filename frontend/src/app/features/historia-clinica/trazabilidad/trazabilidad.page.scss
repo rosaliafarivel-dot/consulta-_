@@ -1,0 +1,84 @@
+@use '../listados-hc';
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+
+  button {
+    min-height: 34px;
+    padding: 5px 12px;
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    color: var(--text-secondary);
+    font-size: .8125rem;
+    cursor: pointer;
+
+    &:hover, &[aria-pressed='true'] {
+      background: var(--brand-primary-soft);
+      color: var(--brand-primary);
+    }
+
+    &[aria-pressed='true'] { border-color: var(--brand-primary); }
+    &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  }
+}
+
+.tabla-desplazamiento {
+  max-height: clamp(16rem, 58dvh, 38rem);
+  overflow: auto;
+  scrollbar-color: var(--ion-color-medium) var(--surface-sunken);
+
+  &:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+}
+
+table {
+  width: 100%;
+  min-width: 36rem;
+  border-spacing: 0;
+  text-align: start;
+  font-size: .875rem;
+
+  th, td {
+    padding: 10px 12px;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid var(--glass-border-soft);
+  }
+
+  th:first-child { padding-inline-start: var(--space-4); }
+  th:last-child, td:last-child { padding-inline-end: var(--space-4); }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: .78rem;
+    white-space: nowrap;
+  }
+
+  tbody th { width: 48%; font-weight: 400; }
+  tbody td { overflow-wrap: anywhere; }
+  tbody td:nth-child(3) { white-space: nowrap; }
+  tbody tr:hover { background: var(--surface-sunken); }
+  tbody tr:last-child > * { border-bottom: 0; }
+
+  small {
+    display: block;
+    margin-top: 3px;
+    color: var(--text-secondary);
+    font-size: .8125rem;
+  }
+}
+
+.evento {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+
+  > div { min-width: 0; overflow-wrap: anywhere; }
+}

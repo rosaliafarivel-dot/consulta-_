@@ -1,0 +1,19 @@
+@use '../pantallas-emergencias';
+
+.tabla-scroll { --ancho-tabla: 43rem; }
+.metricas { max-width: 20rem; }
+.icono-estado { font-size: 1.5rem; }
+.botones-estado { justify-content: flex-start; }
+.selector-camas { padding: var(--space-4); }
+
+.historial {
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+  font-size: .875rem;
+
+  li { padding: var(--space-3) 0; overflow-wrap: anywhere; }
+  li + li { border-top: 1px solid var(--glass-border-soft); }
+  time { color: var(--text-secondary); font-size: .8125rem; }
+  p { margin: 4px 0 0; white-space: pre-wrap; }
+}

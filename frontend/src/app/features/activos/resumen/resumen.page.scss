@@ -1,0 +1,8 @@
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.paneles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.aviso { margin-bottom: 16px; }
+
+.aviso { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.aviso__enlace { color: var(--brand-primary); font-size: .85rem; font-weight: 600; text-decoration: none; }
+.aviso__enlace:hover { text-decoration: underline; }

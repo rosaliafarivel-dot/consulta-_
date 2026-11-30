@@ -1,0 +1,17 @@
+{
+	"appId": "bo.gob.rmx.integra",
+	"appName": "Integra",
+	"webDir": "www",
+	"android": {},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 2000,
+			"backgroundColor": "#1a237e",
+			"androidScaleType": "CENTER_CROP"
+		},
+		"StatusBar": {
+			"style": "dark",
+			"backgroundColor": "#1a237e"
+		}
+	}
+}

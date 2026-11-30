@@ -1,0 +1,419 @@
+:host {
+  display: block;
+  height: 100%;
+  --landing-background: var(--surface-canvas);
+  --landing-panel: var(--surface-raised);
+  --landing-text: var(--text-primary);
+  --landing-muted: var(--text-secondary);
+  --landing-border: var(--border-subtle);
+  --landing-accent: var(--brand-accent);
+  --landing-shadow: var(--elevation-3);
+}
+
+.landing-content {
+  --background: var(--landing-background);
+  --color: var(--landing-text);
+}
+
+.landing-content::part(scroll) { overflow-x: hidden; }
+
+.landing-page {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: clamp(18px, 2.5vw, 36px) clamp(16px, 3vw, 44px) 22px;
+  background:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--brand-accent) 9%, transparent), transparent 34%),
+    var(--landing-background);
+}
+
+.welcome-hero,
+.modules-panel,
+.landing-footer {
+  width: 100%;
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.welcome-hero {
+  position: relative;
+  min-height: 268px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 24px;
+  color: #fff;
+  background: #2a1a0e;
+  box-shadow: 0 14px 34px rgba(60, 30, 5, .22);
+}
+
+.welcome-photo,
+.welcome-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.welcome-photo {
+  z-index: -2;
+  object-fit: cover;
+  object-position: center 52%;
+}
+
+.welcome-shade {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(38, 20, 8, .90) 0%, rgba(52, 27, 8, .70) 43%, rgba(237, 121, 0, .16) 100%),
+    linear-gradient(0deg, rgba(30, 16, 6, .30), transparent 55%);
+}
+
+.welcome-content {
+  box-sizing: border-box;
+  min-height: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 30px clamp(24px, 4vw, 58px);
+}
+
+.welcome-copy { min-width: 0; }
+
+.server-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  color: rgba(255, 255, 255, .9);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+.server-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #66c58b;
+  box-shadow: 0 0 0 4px rgba(102, 197, 139, .16);
+}
+
+.welcome-eyebrow {
+  margin: 0 0 5px;
+  color: rgba(255, 255, 255, .83);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.welcome-copy h1 {
+  margin: 0 0 13px;
+  color: #fff;
+  font-size: clamp(30px, 4.1vw, 48px);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -.025em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .16);
+  overflow-wrap: anywhere;
+}
+
+.role-badge {
+  --background: var(--brand-accent);
+  --color: #fff;
+  --border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .015em;
+}
+
+.welcome-date {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 23px 0 0;
+  color: rgba(255, 255, 255, .9);
+  font-size: 14px;
+  text-transform: capitalize;
+}
+
+.welcome-date ion-icon { color: #ffb254; font-size: 18px; }
+
+.welcome-account {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  margin-right: clamp(0px, 2vw, 22px);
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 3px solid rgba(255, 255, 255, .92);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffab42, var(--brand-accent));
+  color: #fff;
+  font-size: 29px;
+  font-weight: 750;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+.account-caption {
+  color: rgba(255, 255, 255, .9);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.modules-panel {
+  box-sizing: border-box;
+  margin-top: 22px;
+  padding: clamp(20px, 2.4vw, 32px);
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  background: var(--landing-panel);
+  box-shadow: var(--landing-shadow);
+}
+
+.modules-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.section-eyebrow {
+  margin: 0 0 5px;
+  color: var(--landing-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.modules-heading h2 {
+  margin: 0;
+  color: var(--landing-text);
+  font-size: clamp(23px, 2.5vw, 30px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.modules-description {
+  margin: 7px 0 0;
+  color: var(--landing-muted);
+  font-size: 14px;
+}
+
+.module-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 28%, transparent);
+  border-radius: 999px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.module-total ion-icon { font-size: 16px; }
+
+.module-group + .module-group { margin-top: 19px; }
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 43px;
+  padding: 0 2px 11px;
+  border: 0;
+  border-bottom: 1px solid var(--landing-border);
+  background: transparent;
+  color: var(--landing-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+.group-marker {
+  width: 4px;
+  height: 19px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background: var(--landing-accent);
+}
+
+.group-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.group-count {
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--landing-muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.group-chevron { color: var(--landing-muted); font-size: 19px; }
+.group-toggle:focus-visible { outline: 2px solid var(--landing-accent); outline-offset: 3px; border-radius: 4px; }
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 15px;
+}
+
+.module-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 17px;
+  background: var(--landing-panel);
+  color: var(--landing-text);
+  text-align: left;
+  box-shadow: 0 5px 14px rgba(43, 28, 15, .06);
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.module-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--module-accent) 42%, var(--border-subtle));
+  box-shadow: 0 10px 22px rgba(43, 28, 15, .12);
+}
+
+.module-card:focus-visible { outline: 2px solid var(--module-accent); outline-offset: 2px; }
+.module-card:active { transform: scale(.985); }
+
+.module-icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--module-accent) 12%, var(--landing-panel));
+  color: var(--module-accent);
+}
+
+.module-icon-wrap ion-icon { font-size: 30px; }
+
+.module-copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.module-name { color: var(--landing-text); font-size: 16px; font-weight: 700; line-height: 1.25; }
+.module-description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--landing-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.module-available {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e6f5eb;
+  color: #21824a;
+}
+
+.module-available ion-icon { font-size: 13px; font-weight: 800; }
+.module-arrow { display: none; margin-left: auto; flex: 0 0 auto; color: var(--module-accent); font-size: 18px; }
+
+.empty-modules {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--landing-muted);
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--landing-accent) 12%, var(--landing-panel));
+  color: var(--landing-accent);
+}
+
+.empty-icon ion-icon { font-size: 25px; }
+.empty-modules h3 { margin: 0 0 5px; color: var(--landing-text); font-size: 16px; }
+.empty-modules p { margin: 0; font-size: 13px; }
+
+.landing-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 4px 0;
+  color: var(--landing-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 1100px) {
+  .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .landing-page { padding: 15px 13px 18px; }
+  .welcome-hero { min-height: 250px; border-radius: 19px; }
+  .welcome-content { min-height: inherit; gap: 10px; padding: 21px 20px; }
+  .server-status { margin-bottom: 19px; font-size: 11px; }
+  .welcome-copy h1 { max-width: 75vw; font-size: clamp(25px, 7vw, 36px); }
+  .welcome-date { margin-top: 19px; font-size: 12px; }
+  .welcome-account { margin-right: 0; }
+  .account-avatar { width: 56px; height: 56px; border-width: 2px; font-size: 20px; }
+  .account-caption { font-size: 10px; }
+  .modules-panel { margin-top: 15px; padding: 19px 15px; border-radius: 19px; }
+  .modules-heading { align-items: flex-start; margin-bottom: 18px; }
+  .modules-heading h2 { font-size: 23px; }
+  .modules-description { max-width: 250px; font-size: 12px; line-height: 1.4; }
+  .module-total { gap: 5px; padding: 7px 9px; font-size: 10px; }
+  .module-grid { grid-template-columns: 1fr; gap: 10px; padding-top: 12px; }
+  .module-card { min-height: 84px; padding: 13px 15px; gap: 13px; border-radius: 14px; }
+  .module-icon-wrap { width: 48px; height: 48px; border-radius: 13px; }
+  .module-icon-wrap ion-icon { font-size: 25px; }
+  .module-name { font-size: 14px; }
+  .module-description { font-size: 11px; }
+  .module-arrow { display: block; }
+  .module-available { top: 8px; right: 8px; width: 17px; height: 17px; }
+  .module-available ion-icon { font-size: 11px; }
+  .landing-footer { justify-content: center; flex-wrap: wrap; padding-top: 15px; font-size: 10px; }
+}
+
+
+

@@ -1,7 +1,3 @@
-const path = require('path');
-const fs = require('fs');
-const XLSX = require('xlsx');
-const ExcelJS = require('exceljs');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
@@ -11,7 +7,7 @@ const { rechazarUfvManual } = require('../../services/liquidacion-portal');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
-const portalPeriodosService = require('./portal-empleador-periodos.service');
+const portalPeriodos = require('./portal-empleador-periodos.service');
 
 /**
  * Módulo de Cotizaciones, Planillas y Control de Mora (CSC / ASUSS / DS 25714).
@@ -49,8 +45,12 @@ const NOMBRES_MESES = [
 /**
  * Simulador patronal (10 % activo, 3 % rentista, diferencia SMN).
  *
- * Si Total Ganado < 3.300 Bs (SMN vigente), genera automáticamente la diferencia
- * calculando el 10 % patronal sobre la diferencia faltante: (3.300 - Total Ganado).
+ * La nivelación al SMN (3.300 Bs) se evalúa estrictamente sobre el Haber Básico
+ * (`haberBasico < 3300`) para trabajadores activos (excluye rentistas `PASIVO_3`),
+ * incluso cuando los bonos eleven el `totalGanado` por encima del SMN:
+ * - Tabla 1 (Planilla General): `aporteBase10 = totalGanado * 0.10`
+ * - Tabla 2 (Diferencia SMN): `diferenciaSmn = 3300 - haberBasico`, `aporteDiferencia10 = diferenciaSmn * 0.10`
+ * - Consolidado por trabajador (`ACTIVO_10`): `aporteTotalTrabajador = aporteBase10 + aporteDiferencia10`
  */
 function calcularAporteIndividual({
   totalGanado,
@@ -59,29 +59,32 @@ function calcularAporteIndividual({
   smnVigente = SMN_VIGENTE_DEFECTO,
 }) {
   const tg = Number(totalGanado) || 0;
-  const hb = Number(haberBasico) || 0;
+  const hb = haberBasico !== undefined && haberBasico !== null ? Number(haberBasico) || 0 : tg;
   const smn = Number(smnVigente) > 0 ? Number(smnVigente) : SMN_VIGENTE_DEFECTO;
   const tipo = String(tipoPlanilla).toUpperCase();
+  const esRentista = tipo === 'PASIVO_3';
 
-  const pct = tipo === 'PASIVO_3' ? 3.0 : 10.0;
-  const esMenorSmn = tg < smn;
+  const pct = esRentista ? 3.0 : 10.0;
+  const esMenorSmn = !esRentista && hb < smn;
+
+  const aporteBase10 = Number(((tg * pct) / 100).toFixed(2));
+  const diferenciaSmn = esMenorSmn ? Number(Math.max(0, smn - hb).toFixed(2)) : 0;
+  const aporteDiferencia10 = esMenorSmn ? Number(((diferenciaSmn * 10.0) / 100).toFixed(2)) : 0;
+  const aporteTotalTrabajador = Number((aporteBase10 + aporteDiferencia10).toFixed(2));
 
   let esPlanillaDiferencia = false;
   let baseCalculo = tg;
+  let montoAporte = aporteBase10;
 
-  if (tipo === 'DIFERENCIA_SMN' || esMenorSmn) {
+  if (tipo === 'DIFERENCIA_SMN') {
+    esPlanillaDiferencia = !esRentista && hb < smn;
+    baseCalculo = esPlanillaDiferencia ? Math.max(0, smn - hb) : 0;
+    montoAporte = Number(((baseCalculo * 10.0) / 100).toFixed(2));
+  } else if (esMenorSmn) {
     esPlanillaDiferencia = true;
-    baseCalculo = Math.max(0, smn - tg);
-  } else {
-    esPlanillaDiferencia = false;
-    baseCalculo = tg;
+    baseCalculo = diferenciaSmn;
+    montoAporte = aporteTotalTrabajador;
   }
-
-  const montoAporte = Number(((baseCalculo * pct) / 100).toFixed(2));
-  const aporteBase10 = Number(((tg * pct) / 100).toFixed(2));
-  const diferenciaSmn = esMenorSmn ? Number(Math.max(0, smn - tg).toFixed(2)) : 0;
-  const aporteDiferencia10 = esMenorSmn ? Number(((diferenciaSmn * pct) / 100).toFixed(2)) : 0;
-  const aporteTotalTrabajador = Number((aporteBase10 + aporteDiferencia10).toFixed(2));
 
   return {
     esPlanillaDiferencia,
@@ -341,1205 +344,6 @@ async function crearPlanilla(empresaId, datos, req = null) {
 }
 
 /**
- * Genera la plantilla Excel oficial del Ministerio de Trabajo (OVT / Resolución Ministerial 212/18)
- * de acuerdo con el Art. 15 del Reglamento de Cotizaciones de la ASUSS.
- *
- * Incluye:
- * - Filas superiores de encabezado patronal: NOMBRE O RAZÓN SOCIAL, Nº IDENTIFICADOR
- *   DEL EMPLEADOR ANTE EL MINISTERIO DE TRABAJO, Nº DE NIT, Nº DE EMPLEADOR (Caja de Salud),
- *   Mes y Año (precargados con los datos de la empresa si existe).
- * - Fila de las 24 columnas oficiales exactas del Ministerio de Trabajo.
- * - 4 trabajadores de ejemplo realistas con todos sus campos llenos (incluyendo bonos de antigüedad,
- *   horas extras, descuento AFP 12.71%, y al menos 1 trabajador con Total Ganado de 2.500 Bs menor
- *   al SMN de 3.300 Bs para demostrar la Planilla por Diferencia).
- * - Fila de TOTALES sumando las columnas numéricas (1) a (13).
- * - Bloque inferior normativo: tabla de "Personas con discapacidad" y bloque de firma de Declaración Jurada.
- */
-/**
- * Helper para aplicar estilos y bordes a un rango rectangular de celdas en ExcelJS (incluso fusionadas).
- */
-function aplicarEstilosRango(ws, startCol, startRow, endCol, endRow, { font, fill, alignment, border, numFmt }) {
-  for (let r = startRow; r <= endRow; r++) {
-    for (let c = startCol; c <= endCol; c++) {
-      const cell = ws.getCell(r, c);
-      if (font) cell.font = font;
-      if (fill) cell.fill = fill;
-      if (alignment) cell.alignment = alignment;
-      if (border) cell.border = border;
-      if (numFmt) cell.numFmt = numFmt;
-    }
-  }
-}
-
-/**
- * Genera la plantilla Excel oficial del Ministerio de Trabajo (OVT / Resolución Ministerial 212/18)
- * de acuerdo con el Art. 15 del Reglamento de Cotizaciones de la ASUSS.
- *
- * Implementado con ExcelJS con diseño y fidelidad visual exacta:
- * - Orientación horizontal (landscape), tamaño A4, ajuste a página.
- * - Membrete patronal superior con bordes: Razón Social, NIT, ROE (MTEPS), N° Empleador CSC, Mes y Año.
- * - Cabecera oficial de 24 columnas con fondo azul institucional (#0F4C81), texto blanco en negrita,
- *   centrado vertical/horizontal y wrapText: true.
- * - 4 trabajadores de ejemplo con cuadrícula de bordes thin, formato monetario #,##0.00 y
- *   fórmulas reales de Excel en (8) TOTAL GANADO, (12) TOTAL DESCUENTOS y (13) LÍQUIDO PAGABLE.
- * - Fila de TOTALES con fórmulas SUM verticales y bordes dobles contables (doble subrayado).
- * - Subtabla oficial de "Personas con discapacidad" y bloque de firmas de Declaración Jurada.
- */
-async function generarPlantillaOvtExcel(empresaId, gestion, mes) {
-  let empresa = null;
-  if (empresaId) {
-    try {
-      empresa = await prisma.empresa.findUnique({ where: { id: Number(empresaId) } });
-    } catch (_) {
-      // Usar defaults si no existe la base de datos o empresa
-    }
-  }
-
-  const periodoGestion = Number(gestion) || new Date().getFullYear();
-  const periodoMes = Number(mes) || new Date().getMonth() + 1;
-
-  const razonSocial = empresa?.razonSocial || 'EMPRESA INDUSTRIAL MINERA S.A.';
-  const nit = empresa?.nit || '1028492024';
-  const idMteps = empresa?.nroResolucionAsuss || 'ROE-MTEPS-49201';
-  const nroCaja = empresa ? `01-${String(empresa.nit).slice(0, 7)}-01` : '01-1028492-01';
-  const repLegal = empresa?.representanteLegal || 'LIC. MARCELO QUISBERT FLORES';
-  const ciRepLegal = '4821903 LP';
-  const fechaFirma = new Date().toISOString().slice(0, 10);
-
-  // 4 trabajadores de ejemplo realistas con todos sus campos completos
-  const trabajadoresEjemplo = [
-    {
-      n: 1,
-      ci: '4829102 LP',
-      nom: 'MAMANI CHOQUE JUAN CARLOS',
-      pais: 'Bolivia',
-      fNac: '15/04/1985',
-      sex: 'V',
-      cargo: 'JEFE DE OPERACIONES',
-      fIng: '02/01/2015',
-      h: 8,
-      d: 30,
-      hb: 7500.0,
-      bAnt: 1350.0,
-      bProd: 0.0,
-      sFron: 0.0,
-      tExt: 450.0,
-      pDom: 0.0,
-      oBon: 0.0,
-      tg: 9300.0,
-      afp: 1182.03, // 12.71%
-      rcIva: 150.0,
-      oDesc: 0.0,
-      tDesc: 1332.03,
-      liq: 7967.97,
-    },
-    {
-      n: 2,
-      ci: '6124589 SC',
-      nom: 'QUISPE FLORES MARIA ELENA',
-      pais: 'Bolivia',
-      fNac: '22/09/1990',
-      sex: 'M',
-      cargo: 'CONTADORA GENERAL',
-      fIng: '15/03/2019',
-      h: 8,
-      d: 30,
-      hb: 5200.0,
-      bAnt: 574.2,
-      bProd: 300.0,
-      sFron: 0.0,
-      tExt: 0.0,
-      pDom: 0.0,
-      oBon: 150.0,
-      tg: 6224.2,
-      afp: 791.1, // 12.71%
-      rcIva: 0.0,
-      oDesc: 50.0,
-      tDesc: 841.1,
-      liq: 5383.1,
-    },
-    {
-      n: 3,
-      ci: '3491823 CB',
-      nom: 'TORREZ VARGAS CARLOS ALBERTO',
-      pais: 'Bolivia',
-      fNac: '08/11/1982',
-      sex: 'V',
-      cargo: 'TECNICO DE MANTENIMIENTO',
-      fIng: '10/06/2018',
-      h: 8,
-      d: 30,
-      hb: 3800.0,
-      bAnt: 418.0,
-      bProd: 0.0,
-      sFron: 0.0,
-      tExt: 280.0,
-      pDom: 120.0,
-      oBon: 0.0,
-      tg: 4618.0,
-      afp: 586.95, // 12.71%
-      rcIva: 0.0,
-      oDesc: 0.0,
-      tDesc: 586.95,
-      liq: 4031.05,
-    },
-    {
-      n: 4,
-      ci: '7821940 OR',
-      nom: 'CONDORI ROJAS LUCIA',
-      pais: 'Bolivia',
-      fNac: '30/01/1998',
-      sex: 'M',
-      cargo: 'AUXILIAR DE LIMPIEZA',
-      fIng: '01/02/2023',
-      h: 4,
-      d: 30,
-      hb: 2500.0,
-      bAnt: 0.0,
-      bProd: 0.0,
-      sFron: 0.0,
-      tExt: 0.0,
-      pDom: 0.0,
-      oBon: 0.0,
-      tg: 2500.0, // Demostración Planilla por Diferencia (< 3.300 Bs)
-      afp: 317.75, // 12.71%
-      rcIva: 0.0,
-      oDesc: 0.0,
-      tDesc: 317.75,
-      liq: 2182.25,
-    },
-  ];
-
-  // Totales de las columnas numéricas (1) a (13)
-  const totales = {
-    hb: 19000.0,
-    bAnt: 2342.2,
-    bProd: 300.0,
-    sFron: 0.0,
-    tExt: 730.0,
-    pDom: 120.0,
-    oBon: 150.0,
-    tg: 22642.2,
-    afp: 2877.83,
-    rcIva: 150.0,
-    oDesc: 50.0,
-    tDesc: 3077.83,
-    liq: 19564.37,
-  };
-
-  // Crear libro de trabajo con ExcelJS
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'INTEGRA - ASUSS / MTEPS';
-  workbook.lastModifiedBy = 'INTEGRA - Cotizaciones';
-  workbook.created = new Date();
-  workbook.modified = new Date();
-
-  const worksheet = workbook.addWorksheet('Formato de planilla', {
-    pageSetup: {
-      orientation: 'landscape',
-      paperSize: 9, // A4
-      fitToPage: true,
-      fitToWidth: 1,
-      fitToHeight: 0,
-      horizontalCentered: true,
-      margins: {
-        left: 0.3,
-        right: 0.3,
-        top: 0.4,
-        bottom: 0.4,
-        header: 0.2,
-        footer: 0.2,
-      },
-    },
-    views: [{ showGridLines: true }],
-  });
-
-  // Configuración de anchos de columna holgados para que nada se corte
-  const anchos = [
-    6,   // A: Nº
-    16,  // B: Documento de identidad
-    32,  // C: Apellidos y nombres
-    14,  // D: País de nacionalidad
-    15,  // E: Fecha de nacimiento
-    10,  // F: Sexo (V/M)
-    26,  // G: Ocupación que desempeña
-    15,  // H: Fecha de ingreso
-    13,  // I: Horas pagadas (Día)
-    13,  // J: Días pagados (Mes)
-    16,  // K: (1) Haber básico
-    16,  // L: (2) Bono de Antigüedad
-    16,  // M: (3) Bono de producción
-    16,  // N: (4) Subsidio de frontera
-    18,  // O: (5) Trabajo extraordi-nario y nocturno
-    18,  // P: (6) Pago dominical y domingo trabajado
-    15,  // Q: (7) Otros bonos
-    18,  // R: (8) TOTAL GANADO
-    16,  // S: (9) Aporte a las AFPs
-    14,  // T: (10) RC-IVA
-    15,  // U: (11) Otros descuentos
-    18,  // V: (12) TOTAL DESCUENTOS
-    18,  // W: (13) LÍQUIDO PAGABLE
-    16,  // X: (14) Firma
-  ];
-  anchos.forEach((ancho, idx) => {
-    worksheet.getColumn(idx + 1).width = ancho;
-  });
-
-  // Paleta de estilos institucionales
-  const COLOR_AZUL_INSTITUCIONAL = 'FF0F4C81'; // #0F4C81
-  const COLOR_AZUL_OSCURO = 'FF0A2D4D';
-  const COLOR_GRIS_FONDO = 'FFF1F5F9';
-  const COLOR_GRIS_BORDE = 'FFCBD5E1';
-
-  const borderFino = {
-    top: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-    left: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-    bottom: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-    right: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-  };
-
-  const borderCabecera = {
-    top: { style: 'thin', color: { argb: 'FF475569' } },
-    left: { style: 'thin', color: { argb: 'FF475569' } },
-    bottom: { style: 'medium', color: { argb: COLOR_AZUL_OSCURO } },
-    right: { style: 'thin', color: { argb: 'FF475569' } },
-  };
-
-  const borderTotales = {
-    top: { style: 'thin', color: { argb: 'FF000000' } },
-    bottom: { style: 'double', color: { argb: 'FF000000' } },
-    left: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-    right: { style: 'thin', color: { argb: COLOR_GRIS_BORDE } },
-  };
-
-  // 1. Membrete patronal superior con bordes
-  worksheet.getRow(1).height = 22;
-  worksheet.getCell('A1').value = 'NOMBRE O RAZÓN SOCIAL:';
-  aplicarEstilosRango(worksheet, 1, 1, 3, 1, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('A1:C1');
-
-  worksheet.getCell('D1').value = razonSocial;
-  aplicarEstilosRango(worksheet, 4, 1, 11, 1, {
-    font: { name: 'Calibri', size: 10, bold: true },
-    alignment: { horizontal: 'left', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('D1:K1');
-
-  worksheet.getCell('L1').value = 'Nº DE NIT:';
-  aplicarEstilosRango(worksheet, 12, 1, 16, 1, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('L1:P1');
-
-  worksheet.getCell('Q1').value = String(nit);
-  aplicarEstilosRango(worksheet, 17, 1, 20, 1, {
-    font: { name: 'Calibri', size: 10, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('Q1:T1');
-
-  worksheet.getCell('U1').value = 'Página:';
-  aplicarEstilosRango(worksheet, 21, 1, 22, 1, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-  });
-  worksheet.mergeCells('U1:V1');
-
-  worksheet.getCell('W1').value = '1 de 1';
-  aplicarEstilosRango(worksheet, 23, 1, 24, 1, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('W1:X1');
-
-  // Fila 2: ROE y N° Empleador CSC
-  worksheet.getRow(2).height = 22;
-  worksheet.getCell('A2').value = 'Nº IDENTIFICADOR DEL EMPLEADOR ANTE EL MINISTERIO DE TRABAJO (ROE):';
-  aplicarEstilosRango(worksheet, 1, 2, 7, 2, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('A2:G2');
-
-  worksheet.getCell('H2').value = String(idMteps);
-  aplicarEstilosRango(worksheet, 8, 2, 11, 2, {
-    font: { name: 'Calibri', size: 10, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('H2:K2');
-
-  worksheet.getCell('L2').value = 'Nº DE EMPLEADOR (Caja de Salud CSC):';
-  aplicarEstilosRango(worksheet, 12, 2, 16, 2, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('L2:P2');
-
-  worksheet.getCell('Q2').value = String(nroCaja);
-  aplicarEstilosRango(worksheet, 17, 2, 20, 2, {
-    font: { name: 'Calibri', size: 10, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('Q2:T2');
-
-  worksheet.getRow(3).height = 10;
-
-  // Fila 4 y 5: Título oficial
-  worksheet.getRow(4).height = 24;
-  worksheet.getCell('A4').value = 'PLANILLA DE SUELDOS Y SALARIOS';
-  aplicarEstilosRango(worksheet, 1, 4, 24, 4, {
-    font: { name: 'Calibri', size: 14, bold: true, color: { argb: COLOR_AZUL_INSTITUCIONAL } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('A4:X4');
-
-  worksheet.getRow(5).height = 16;
-  worksheet.getCell('A5').value = '(En Bolivianos)';
-  aplicarEstilosRango(worksheet, 1, 5, 24, 5, {
-    font: { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF475569' } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('A5:X5');
-
-  // Filas 6 y 7: Mes y Año
-  worksheet.getRow(6).height = 18;
-  worksheet.getCell('V6').value = 'Mes:';
-  aplicarEstilosRango(worksheet, 22, 6, 23, 6, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('V6:W6');
-  worksheet.getCell('X6').value = periodoMes;
-  worksheet.getCell('X6').font = { name: 'Calibri', size: 10, bold: true };
-  worksheet.getCell('X6').alignment = { horizontal: 'center', vertical: 'middle' };
-  worksheet.getCell('X6').border = borderFino;
-
-  worksheet.getRow(7).height = 18;
-  worksheet.getCell('V7').value = 'Año:';
-  aplicarEstilosRango(worksheet, 22, 7, 23, 7, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('V7:W7');
-  worksheet.getCell('X7').value = periodoGestion;
-  worksheet.getCell('X7').font = { name: 'Calibri', size: 10, bold: true };
-  worksheet.getCell('X7').alignment = { horizontal: 'center', vertical: 'middle' };
-  worksheet.getCell('X7').border = borderFino;
-
-  // 2. Cabecera de las 24 columnas oficiales
-  const cabeceras = [
-    'Nº',
-    'Documento de identidad',
-    'Apellidos y nombres',
-    'País de nacionalidad',
-    'Fecha de nacimiento',
-    'Sexo\r\n(V/M)',
-    'Ocupación que desempeña',
-    'Fecha de ingreso',
-    'Horas pagadas (Día)',
-    'Días pagados (Mes)',
-    '(1) Haber básico',
-    '(2) Bono de Antigüedad',
-    '(3) Bono de producción',
-    '(4) Subsidio de frontera',
-    '(5) Trabajo extraordi-nario y nocturno',
-    '(6) Pago dominical y domingo trabajado',
-    '(7) Otros bonos',
-    '(8) TOTAL GANADO\r\nSuma (1 a 7)',
-    '(9) Aporte a las AFPs',
-    '(10) RC-IVA',
-    '(11) Otros descuentos',
-    '(12) TOTAL DESCUENTOS\r\nSuma (9 a 11)',
-    '(13) LÍQUIDO PAGABLE\r\n(8-12)',
-    '(14) Firma',
-  ];
-
-  worksheet.getRow(8).height = 46;
-  cabeceras.forEach((txt, idx) => {
-    const colNum = idx + 1;
-    const cell = worksheet.getCell(8, colNum);
-    cell.value = txt;
-    cell.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_AZUL_INSTITUCIONAL } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    cell.border = borderCabecera;
-  });
-
-  // 3. Filas de trabajadores de ejemplo (Filas 9 a 12)
-  trabajadoresEjemplo.forEach((t, i) => {
-    const r = 9 + i;
-    worksheet.getRow(r).height = 22;
-
-    const filaDatos = [
-      { val: t.n, align: 'center', fmt: undefined },
-      { val: t.ci, align: 'center', fmt: undefined },
-      { val: t.nom, align: 'left', fmt: undefined },
-      { val: t.pais, align: 'center', fmt: undefined },
-      { val: t.fNac, align: 'center', fmt: undefined },
-      { val: t.sex, align: 'center', fmt: undefined },
-      { val: t.cargo, align: 'left', fmt: undefined },
-      { val: t.fIng, align: 'center', fmt: undefined },
-      { val: t.h, align: 'center', fmt: '0' },
-      { val: t.d, align: 'center', fmt: '0' },
-      { val: t.hb, align: 'right', fmt: '#,##0.00' },
-      { val: t.bAnt, align: 'right', fmt: '#,##0.00' },
-      { val: t.bProd, align: 'right', fmt: '#,##0.00' },
-      { val: t.sFron, align: 'right', fmt: '#,##0.00' },
-      { val: t.tExt, align: 'right', fmt: '#,##0.00' },
-      { val: t.pDom, align: 'right', fmt: '#,##0.00' },
-      { val: t.oBon, align: 'right', fmt: '#,##0.00' },
-      { formula: `SUM(K${r}:Q${r})`, result: t.tg, align: 'right', fmt: '#,##0.00', bold: true, fill: 'FFF8FAFC' },
-      { val: t.afp, align: 'right', fmt: '#,##0.00' },
-      { val: t.rcIva, align: 'right', fmt: '#,##0.00' },
-      { val: t.oDesc, align: 'right', fmt: '#,##0.00' },
-      { formula: `SUM(S${r}:U${r})`, result: t.tDesc, align: 'right', fmt: '#,##0.00', bold: true },
-      { formula: `R${r}-V${r}`, result: t.liq, align: 'right', fmt: '#,##0.00', bold: true, fill: 'FFF0FDF4' },
-      { val: '', align: 'center', fmt: undefined },
-    ];
-
-    filaDatos.forEach((fd, colIdx) => {
-      const cell = worksheet.getCell(r, colIdx + 1);
-      if (fd.formula) {
-        cell.value = { formula: fd.formula, result: fd.result };
-      } else {
-        cell.value = fd.val;
-      }
-      cell.font = { name: 'Calibri', size: 9, bold: !!fd.bold };
-      cell.alignment = { horizontal: fd.align, vertical: 'middle' };
-      cell.border = borderFino;
-      if (fd.fmt) cell.numFmt = fd.fmt;
-      if (fd.fill) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fd.fill } };
-      }
-    });
-  });
-
-  // 4. Fila 13: TOTALES con fórmulas verticales SUM y bordes dobles
-  worksheet.getRow(13).height = 26;
-  worksheet.getCell('A13').value = 'TOTALES';
-  aplicarEstilosRango(worksheet, 1, 13, 10, 13, {
-    font: { name: 'Calibri', size: 10, bold: true },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderTotales,
-  });
-  worksheet.mergeCells('A13:J13');
-
-  const columnasTotales = [
-    { col: 11, formula: 'SUM(K9:K12)', result: totales.hb },
-    { col: 12, formula: 'SUM(L9:L12)', result: totales.bAnt },
-    { col: 13, formula: 'SUM(M9:M12)', result: totales.bProd },
-    { col: 14, formula: 'SUM(N9:N12)', result: totales.sFron },
-    { col: 15, formula: 'SUM(O9:O12)', result: totales.tExt },
-    { col: 16, formula: 'SUM(P9:P12)', result: totales.pDom },
-    { col: 17, formula: 'SUM(Q9:Q12)', result: totales.oBon },
-    { col: 18, formula: 'SUM(R9:R12)', result: totales.tg },
-    { col: 19, formula: 'SUM(S9:S12)', result: totales.afp },
-    { col: 20, formula: 'SUM(T9:T12)', result: totales.rcIva },
-    { col: 21, formula: 'SUM(U9:U12)', result: totales.oDesc },
-    { col: 22, formula: 'SUM(V9:V12)', result: totales.tDesc },
-    { col: 23, formula: 'SUM(W9:W12)', result: totales.liq },
-  ];
-
-  columnasTotales.forEach((ct) => {
-    const cell = worksheet.getCell(13, ct.col);
-    cell.value = { formula: ct.formula, result: ct.result };
-    cell.font = { name: 'Calibri', size: 10, bold: true };
-    cell.alignment = { horizontal: 'right', vertical: 'middle' };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } };
-    cell.border = borderTotales;
-    cell.numFmt = '#,##0.00';
-  });
-
-  const cellFirmaTot = worksheet.getCell(13, 24);
-  cellFirmaTot.value = '';
-  cellFirmaTot.border = borderTotales;
-  cellFirmaTot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GRIS_FONDO } };
-
-  worksheet.getRow(14).height = 12;
-
-  // 5. Bloque Oficial de la Lic. Yanine:
-  // "LIQUIDACIÓN DE APORTE PATRONAL CSC (10%) Y PLANILLA POR DIFERENCIA AL SMN (Bs 3.300,00)"
-  worksheet.getRow(15).height = 24;
-  worksheet.getCell('A15').value =
-    'LIQUIDACIÓN DE APORTE PATRONAL CSC (10%) Y PLANILLA POR DIFERENCIA AL SMN (Bs 3.300,00)';
-  aplicarEstilosRango(worksheet, 1, 15, 24, 15, {
-    font: { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_AZUL_INSTITUCIONAL } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderCabecera,
-  });
-  worksheet.mergeCells('A15:X15');
-
-  worksheet.getRow(16).height = 18;
-  worksheet.getCell('A16').value =
-    'Planilla Adicional por Diferencia al Salario Mínimo Nacional (Art. 7 Reglamento de Cotizaciones CSC / DS 25714 - Total Ganado < Bs 3.300,00)';
-  aplicarEstilosRango(worksheet, 1, 16, 24, 16, {
-    font: { name: 'Calibri', size: 9, italic: true, bold: true, color: { argb: 'FF1E3A8A' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } },
-    alignment: { horizontal: 'left', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('A16:X16');
-
-  // Cabeceras de la Subtabla Extra por Diferencia SMN
-  worksheet.getRow(17).height = 28;
-  const estiloCabSubtabla = {
-    font: { name: 'Calibri', size: 8.5, bold: true, color: { argb: 'FFFFFFFF' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E40AF' } },
-    alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
-    border: borderCabecera,
-  };
-
-  worksheet.getCell('A17').value = 'N°';
-  aplicarEstilosRango(worksheet, 1, 17, 1, 17, estiloCabSubtabla);
-
-  worksheet.getCell('B17').value = 'Documento de Identidad';
-  aplicarEstilosRango(worksheet, 2, 17, 3, 17, estiloCabSubtabla);
-  worksheet.mergeCells('B17:C17');
-
-  worksheet.getCell('D17').value = 'Apellidos y Nombres';
-  aplicarEstilosRango(worksheet, 4, 17, 7, 17, estiloCabSubtabla);
-  worksheet.mergeCells('D17:G17');
-
-  worksheet.getCell('H17').value = 'Ocupación / Cargo';
-  aplicarEstilosRango(worksheet, 8, 17, 9, 17, estiloCabSubtabla);
-  worksheet.mergeCells('H17:I17');
-
-  worksheet.getCell('J17').value = 'Total Ganado Declarado (Bs)';
-  aplicarEstilosRango(worksheet, 10, 17, 11, 17, estiloCabSubtabla);
-  worksheet.mergeCells('J17:K17');
-
-  worksheet.getCell('L17').value = 'SMN Vigente (Bs)';
-  aplicarEstilosRango(worksheet, 12, 17, 13, 17, estiloCabSubtabla);
-  worksheet.mergeCells('L17:M17');
-
-  worksheet.getCell('N17').value = 'Diferencia al SMN (Bs)\r\n(3.300 - TG)';
-  aplicarEstilosRango(worksheet, 14, 17, 15, 17, estiloCabSubtabla);
-  worksheet.mergeCells('N17:O17');
-
-  worksheet.getCell('P17').value = 'Aporte 10% Planilla Gral.\r\n(10% de TG)';
-  aplicarEstilosRango(worksheet, 16, 17, 17, 17, estiloCabSubtabla);
-  worksheet.mergeCells('P17:Q17');
-
-  worksheet.getCell('R17').value = 'Aporte 10% s/Diferencia\r\n(10% de Dif.)';
-  aplicarEstilosRango(worksheet, 18, 17, 19, 17, estiloCabSubtabla);
-  worksheet.mergeCells('R17:S17');
-
-  worksheet.getCell('T17').value = 'Total Aporte Legal Exigible\r\n(Base 10% + Dif. 10%)';
-  aplicarEstilosRango(worksheet, 20, 17, 22, 17, estiloCabSubtabla);
-  worksheet.mergeCells('T17:V17');
-
-  worksheet.getCell('W17').value = 'Condición Legal';
-  aplicarEstilosRango(worksheet, 23, 17, 24, 17, estiloCabSubtabla);
-  worksheet.mergeCells('W17:X17');
-
-  // Fila 18: Trabajador de ejemplo con sueldo menor al SMN (Lucía Condori con 2.500 Bs < 3.300 Bs)
-  worksheet.getRow(18).height = 22;
-  worksheet.getCell('A18').value = 1;
-  worksheet.getCell('A18').alignment = { horizontal: 'center', vertical: 'middle' };
-  worksheet.getCell('A18').border = borderFino;
-
-  worksheet.getCell('B18').value = '7821940 OR';
-  aplicarEstilosRango(worksheet, 2, 18, 3, 18, {
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('B18:C18');
-
-  worksheet.getCell('D18').value = 'CONDORI ROJAS LUCIA';
-  aplicarEstilosRango(worksheet, 4, 18, 7, 18, {
-    font: { name: 'Calibri', size: 9, bold: true },
-    alignment: { horizontal: 'left', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('D18:G18');
-
-  worksheet.getCell('H18').value = 'AUXILIAR DE LIMPIEZA';
-  aplicarEstilosRango(worksheet, 8, 18, 9, 18, {
-    alignment: { horizontal: 'left', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('H18:I18');
-
-  worksheet.getCell('J18').value = 2500.0;
-  aplicarEstilosRango(worksheet, 10, 18, 11, 18, {
-    font: { name: 'Calibri', size: 9 },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('J18:K18');
-
-  worksheet.getCell('L18').value = 3300.0;
-  aplicarEstilosRango(worksheet, 12, 18, 13, 18, {
-    font: { name: 'Calibri', size: 9 },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('L18:M18');
-
-  worksheet.getCell('N18').value = 800.0;
-  aplicarEstilosRango(worksheet, 14, 18, 15, 18, {
-    font: { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFDC2626' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('N18:O18');
-
-  worksheet.getCell('P18').value = 250.0;
-  aplicarEstilosRango(worksheet, 16, 18, 17, 18, {
-    font: { name: 'Calibri', size: 9 },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('P18:Q18');
-
-  worksheet.getCell('R18').value = 80.0;
-  aplicarEstilosRango(worksheet, 18, 18, 19, 18, {
-    font: { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFDC2626' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('R18:S18');
-
-  worksheet.getCell('T18').value = 330.0;
-  aplicarEstilosRango(worksheet, 20, 18, 22, 18, {
-    font: { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF065F46' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: '#,##0.00',
-  });
-  worksheet.mergeCells('T18:V18');
-
-  worksheet.getCell('W18').value = 'Aplica Art. 7 (< SMN)';
-  aplicarEstilosRango(worksheet, 23, 18, 24, 18, {
-    font: { name: 'Calibri', size: 8, bold: true, color: { argb: 'FF991B1B' } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('W18:X18');
-
-  // Separador
-  worksheet.getRow(19).height = 10;
-
-  // Cuadro Resumen Contable de Liquidación (Filas 20 a 23)
-  worksheet.getRow(20).height = 20;
-  worksheet.getCell('A20').value = '';
-  worksheet.getCell('J20').value = 'CUADRO RESUMEN DE LIQUIDACIÓN PATRONAL CSC (10%)';
-  aplicarEstilosRango(worksheet, 10, 20, 24, 20, {
-    font: { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_AZUL_OSCURO } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderCabecera,
-  });
-  worksheet.mergeCells('J20:X20');
-
-  // Renglón 1: Subtotal Planilla General
-  worksheet.getRow(21).height = 20;
-  worksheet.getCell('A21').value = '';
-  worksheet.getCell('J21').value = 'Subtotal Aporte Patronal 10% Planilla General (Total Ganado Declarado Bs 22.642,20):';
-  aplicarEstilosRango(worksheet, 10, 21, 20, 21, {
-    font: { name: 'Calibri', size: 9 },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('J21:T21');
-
-  worksheet.getCell('U21').value = 2264.22;
-  aplicarEstilosRango(worksheet, 21, 21, 24, 21, {
-    font: { name: 'Calibri', size: 9.5, bold: true },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: 'Bs #,##0.00',
-  });
-  worksheet.mergeCells('U21:X21');
-
-  // Renglón 2: (+) Subtotal Planilla por Diferencia SMN
-  worksheet.getRow(22).height = 20;
-  worksheet.getCell('A22').value = '';
-  worksheet.getCell('J22').value = '(+) Subtotal Aporte 10% Planilla por Diferencia SMN (Diferencia acumulada Bs 800,00):';
-  aplicarEstilosRango(worksheet, 10, 22, 20, 22, {
-    font: { name: 'Calibri', size: 9 },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-  });
-  worksheet.mergeCells('J22:T22');
-
-  worksheet.getCell('U22').value = 80.0;
-  aplicarEstilosRango(worksheet, 21, 22, 24, 22, {
-    font: { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFDC2626' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderFino,
-    numFmt: 'Bs #,##0.00',
-  });
-  worksheet.mergeCells('U22:X22');
-
-  // Renglón 3: (=) TOTAL APORTE PATRONAL CONSOLIDADO A PAGAR
-  worksheet.getRow(23).height = 24;
-  worksheet.getCell('A23').value = '';
-  worksheet.getCell('J23').value = '(=) TOTAL APORTE PATRONAL CONSOLIDADO A PAGAR (Suma Total Exigible):';
-  aplicarEstilosRango(worksheet, 10, 23, 20, 23, {
-    font: { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF065F46' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderTotales,
-  });
-  worksheet.mergeCells('J23:T23');
-
-  worksheet.getCell('U23').value = 2344.22;
-  aplicarEstilosRango(worksheet, 21, 23, 24, 23, {
-    font: { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF065F46' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } },
-    alignment: { horizontal: 'right', vertical: 'middle' },
-    border: borderTotales,
-    numFmt: 'Bs #,##0.00',
-  });
-  worksheet.mergeCells('U23:X23');
-
-  worksheet.getRow(24).height = 12;
-
-  // 6. Tabla inferior de "Personas con discapacidad" (Filas 25 a 29)
-  worksheet.getRow(25).height = 22;
-  worksheet.getCell('A25').value = 'Personas con discapacidad';
-  aplicarEstilosRango(worksheet, 1, 25, 24, 25, {
-    font: { name: 'Calibri', size: 11, bold: true, color: { argb: COLOR_AZUL_INSTITUCIONAL } },
-    alignment: { horizontal: 'left', vertical: 'middle' },
-  });
-  worksheet.mergeCells('A25:X25');
-
-  worksheet.getRow(26).height = 28;
-  const estiloCabDiscapacidad = {
-    font: { name: 'Calibri', size: 9, bold: true, color: { argb: 'FFFFFFFF' } },
-    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_AZUL_INSTITUCIONAL } },
-    alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
-    border: borderCabecera,
-  };
-
-  worksheet.getCell('A26').value = 'N°';
-  aplicarEstilosRango(worksheet, 1, 26, 1, 26, estiloCabDiscapacidad);
-
-  worksheet.getCell('B26').value = 'CI';
-  aplicarEstilosRango(worksheet, 2, 26, 2, 26, estiloCabDiscapacidad);
-
-  worksheet.getCell('C26').value = 'Fecha de nacimiento';
-  aplicarEstilosRango(worksheet, 3, 26, 3, 26, estiloCabDiscapacidad);
-
-  worksheet.getCell('D26').value = 'Nombre completo';
-  aplicarEstilosRango(worksheet, 4, 26, 7, 26, estiloCabDiscapacidad);
-  worksheet.mergeCells('D26:G26');
-
-  worksheet.getCell('H26').value = 'Figura en planilla';
-  aplicarEstilosRango(worksheet, 8, 26, 9, 26, estiloCabDiscapacidad);
-  worksheet.mergeCells('H26:I26');
-
-  worksheet.getCell('J26').value = 'N° del dependiente laboral relacionado';
-  aplicarEstilosRango(worksheet, 10, 26, 12, 26, estiloCabDiscapacidad);
-  worksheet.mergeCells('J26:L26');
-
-  worksheet.getCell('M26').value = 'Relación del dependiente laboral con la persona con discapacidad';
-  aplicarEstilosRango(worksheet, 13, 26, 24, 26, estiloCabDiscapacidad);
-  worksheet.mergeCells('M26:X26');
-
-  // Filas 27, 28, 29: Plantilla vacía de personas con discapacidad
-  [1, 2, 3].forEach((num, idx) => {
-    const r = 27 + idx;
-    worksheet.getRow(r).height = 20;
-
-    worksheet.getCell(r, 1).value = num;
-    worksheet.getCell(r, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    worksheet.getCell(r, 1).border = borderFino;
-
-    worksheet.getCell(r, 2).border = borderFino;
-    worksheet.getCell(r, 3).border = borderFino;
-
-    aplicarEstilosRango(worksheet, 4, r, 7, r, { border: borderFino });
-    worksheet.mergeCells(`D${r}:G${r}`);
-
-    aplicarEstilosRango(worksheet, 8, r, 9, r, { border: borderFino });
-    worksheet.mergeCells(`H${r}:I${r}`);
-
-    aplicarEstilosRango(worksheet, 10, r, 12, r, { border: borderFino });
-    worksheet.mergeCells(`J${r}:L${r}`);
-
-    aplicarEstilosRango(worksheet, 13, r, 24, r, { border: borderFino });
-    worksheet.mergeCells(`M${r}:X${r}`);
-  });
-
-  worksheet.getRow(30).height = 10;
-  worksheet.getRow(31).height = 10;
-
-  // 7. Bloque de firmas de Declaración Jurada (Filas 32 y 33)
-  worksheet.getRow(32).height = 20;
-  worksheet.getCell('A32').value = '';
-  worksheet.getCell('A33').value = '';
-  const borderSubrayadoFirma = { bottom: { style: 'thin', color: { argb: 'FF000000' } } };
-
-  worksheet.getCell('E32').value = 'NOMBRE DEL EMPLEADOR O REPRESENTANTE LEGAL';
-  aplicarEstilosRango(worksheet, 5, 32, 11, 32, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderSubrayadoFirma,
-  });
-  worksheet.mergeCells('E32:K32');
-
-  worksheet.getCell('M32').value = 'Nº DE DOCUMENTO DE IDENTIDAD';
-  aplicarEstilosRango(worksheet, 13, 32, 17, 32, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderSubrayadoFirma,
-  });
-  worksheet.mergeCells('M32:Q32');
-
-  worksheet.getCell('S32').value = 'FIRMA';
-  aplicarEstilosRango(worksheet, 19, 32, 21, 32, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderSubrayadoFirma,
-  });
-  worksheet.mergeCells('S32:U32');
-
-  worksheet.getCell('W32').value = 'FECHA';
-  aplicarEstilosRango(worksheet, 23, 32, 24, 32, {
-    font: { name: 'Calibri', size: 8, bold: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-    border: borderSubrayadoFirma,
-  });
-  worksheet.mergeCells('W32:X32');
-
-  worksheet.getRow(33).height = 22;
-  worksheet.getCell('E33').value = repLegal;
-  aplicarEstilosRango(worksheet, 5, 33, 11, 33, {
-    font: { name: 'Calibri', size: 9, italic: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('E33:K33');
-
-  worksheet.getCell('M33').value = ciRepLegal;
-  aplicarEstilosRango(worksheet, 13, 33, 17, 33, {
-    font: { name: 'Calibri', size: 9, italic: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('M33:Q33');
-
-  worksheet.getCell('S33').value = '(Firma y Sello)';
-  aplicarEstilosRango(worksheet, 19, 33, 21, 33, {
-    font: { name: 'Calibri', size: 8, color: { argb: 'FF64748B' } },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('S33:U33');
-
-  worksheet.getCell('W33').value = fechaFirma;
-  aplicarEstilosRango(worksheet, 23, 33, 24, 33, {
-    font: { name: 'Calibri', size: 9, italic: true },
-    alignment: { horizontal: 'center', vertical: 'middle' },
-  });
-  worksheet.mergeCells('W33:X33');
-
-  // Generar buffer en memoria compatible con Node Buffer
-  const arrayBuffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(arrayBuffer);
-}
-
-/**
- * Importa en memoria una nómina en formato Excel (.xlsx/.xls) o CSV con formato oficial del
- * Ministerio de Trabajo (OVT de 24 columnas) o formato plano.
- *
- * Características avanzadas:
- * - Detección dinámica de la fila de cabeceras sin importar el membrete patronal superior.
- * - Detención inmediata de lectura al encontrar la fila "TOTALES", filas vacías o la sección
- *   de "Personas con discapacidad" para evitar filas residuales.
- * - Cálculo automático de (8) TOTAL GANADO a partir de la suma de columnas (1) a (7) si viene vacío.
- * - Extracción enriquecida de CI, Apellidos y Nombres, Cargo/Ocupación, Días Pagados, Sexo y Fechas.
- * - Aplicación estricta de la regla del Salario Mínimo Nacional (3.300 Bs) generando la
- *   pre-liquidación del 10% patronal (o Planilla por Diferencia si TG < 3.300 Bs).
- */
-async function importarPlanillaExcel(empresaId, gestion, mes, buffer, req = null, opciones = {}) {
-  const id = enteroPositivo(empresaId, 'empresaId');
-  await validarEmpresa(id);
-
-  const periodoGestion = enteroPositivo(gestion, 'periodoGestion');
-  const periodoMes = enteroMes(mes);
-
-  if (!buffer || !(buffer instanceof Buffer) || buffer.length === 0) {
-    throw new ApiError(400, 'archivo_invalido', 'No se ha proporcionado un archivo válido para importar');
-  }
-
-  let workbook;
-  try {
-    workbook = XLSX.read(buffer, { type: 'buffer' });
-  } catch (err) {
-    throw new ApiError(400, 'archivo_corrupto', 'El archivo no tiene un formato Excel o CSV válido');
-  }
-
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) {
-    throw new ApiError(400, 'archivo_vacio', 'El libro Excel no contiene hojas de cálculo');
-  }
-
-  const worksheet = workbook.Sheets[sheetName];
-  const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
-
-  if (!rawRows || rawRows.length === 0) {
-    throw new ApiError(400, 'hoja_vacia', 'La hoja de cálculo está vacía');
-  }
-
-  // 1. Buscar dinámicamente la fila donde se encuentran las cabeceras
-  let headerRowIndex = -1;
-  for (let i = 0; i < rawRows.length; i++) {
-    const row = rawRows[i];
-    if (!Array.isArray(row) || row.length === 0) continue;
-    const cleanCells = row.map((c) =>
-      String(c || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .trim()
-    );
-    const rowText = cleanCells.join(' | ');
-
-    const tieneDocumento =
-      rowText.includes('documento de identidad') ||
-      cleanCells.some((c) => c === 'ci' || c === 'documento' || c === 'carnet' || c.includes('documento'));
-    const tieneNombre =
-      rowText.includes('apellidos y nombres') ||
-      cleanCells.some((c) => c === 'nombre' || c === 'nombres' || c.includes('apellidos') || c.includes('trabajador'));
-    const tieneHaber =
-      rowText.includes('haber basico') ||
-      cleanCells.some((c) => c.includes('haber') || c.includes('basico'));
-    const tieneTotalGanado =
-      rowText.includes('total ganado') ||
-      cleanCells.some((c) => c.includes('total ganado') || c.includes('ganado'));
-
-    const coinciden = [tieneDocumento, tieneNombre, tieneHaber, tieneTotalGanado].filter(Boolean).length;
-    if (coinciden >= 2) {
-      headerRowIndex = i;
-      break;
-    }
-  }
-
-  if (headerRowIndex === -1) {
-    // Si no se detectó una cabecera multi-criterio, fallback a la primera fila no vacía
-    headerRowIndex = rawRows.findIndex((r) => Array.isArray(r) && r.some((c) => String(c).trim() !== ''));
-    if (headerRowIndex === -1) headerRowIndex = 0;
-  }
-
-  const headerRow = rawRows[headerRowIndex];
-  const keys = headerRow.map((col, idx) => normalizarClave(col) || `col_${idx}`);
-
-  // 2. Procesar trabajadores deteniéndose en TOTALES o Personas con discapacidad
-  const lineas = [];
-  for (let i = headerRowIndex + 1; i < rawRows.length; i++) {
-    const rawRow = rawRows[i];
-    if (!Array.isArray(rawRow) || rawRow.length === 0) continue;
-
-    // Verificar si es fila de parada ("TOTALES", "TOTAL" o "Personas con discapacidad")
-    const primerasCeldas = rawRow.slice(0, 4).map((c) => String(c || '').trim().toUpperCase());
-    const esTotales = primerasCeldas.some((txt) => txt === 'TOTALES' || txt === 'TOTAL' || txt.startsWith('TOTAL'));
-    const esDiscapacidad = rawRow.some((c) =>
-      String(c || '')
-        .toLowerCase()
-        .includes('discapacidad')
-    );
-
-    if (esTotales || esDiscapacidad) {
-      break;
-    }
-
-    const rowNorm = {};
-    keys.forEach((key, colIdx) => {
-      rowNorm[key] = rawRow[colIdx] !== undefined ? rawRow[colIdx] : '';
-    });
-
-    // Identificar CI
-    const ci =
-      obtenerValorColumna(rowNorm, [
-        'documento_de_identidad',
-        'documento_identidad',
-        'ci',
-        'cedula',
-        'cedula_identidad',
-        'nro_documento',
-        'carnet',
-        'ci_trabajador',
-      ]) || '';
-
-    // Identificar Nombre
-    let nombre =
-      obtenerValorColumna(rowNorm, [
-        'apellidos_y_nombres',
-        'nombres_y_apellidos',
-        'nombre_completo',
-        'nombre',
-        'nombres',
-        'trabajador',
-        'nombre_trabajador',
-      ]) || '';
-    if (!nombre) {
-      const paterno = obtenerValorColumna(rowNorm, ['primer_apellido', 'apellido_paterno', 'paterno']) || '';
-      const materno = obtenerValorColumna(rowNorm, ['segundo_apellido', 'apellido_materno', 'materno']) || '';
-      const nom = obtenerValorColumna(rowNorm, ['primer_nombre', 'nombres', 'nombre']) || '';
-      nombre = `${paterno} ${materno} ${nom}`.trim();
-    }
-
-    // Identificar Cargo / Ocupación
-    const cargo =
-      obtenerValorColumna(rowNorm, [
-        'ocupacion_que_desempena',
-        'ocupacion',
-        'cargo',
-        'puesto',
-        'cargo_u_ocupacion',
-        'puesto_de_trabajo',
-      ]) || '';
-
-    // Identificar Haberes y Bonos (columnas 1 a 7)
-    const hbRaw = obtenerValorColumna(rowNorm, [
-      '1_haber_basico',
-      'haber_basico',
-      'sueldo_basico',
-      'salario_basico',
-      'haber_mensual',
-      'basico',
-    ]);
-    const tgRaw = obtenerValorColumna(rowNorm, [
-      '8_total_ganado',
-      'total_ganado',
-      'total_ganado_bs',
-      'sueldo_bruto',
-      'total_ganado_mensual',
-      'ganado',
-    ]);
-
-    const haberBasico = hbRaw !== null && hbRaw !== undefined ? parsearNumeroMoneda(hbRaw) : 0;
-    let totalGanado = tgRaw !== null && tgRaw !== undefined ? parsearNumeroMoneda(tgRaw) : 0;
-
-    // Si (8) TOTAL GANADO viene vacío o en 0, calcular como suma de las columnas (1) a (7)
-    if (!totalGanado || totalGanado === 0) {
-      const bAntiguedad = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['2_bono_de_antiguedad', 'bono_de_antiguedad', 'antiguedad']));
-      const bProduccion = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['3_bono_de_produccion', 'bono_de_produccion', 'produccion']));
-      const sFrontera = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['4_subsidio_de_frontera', 'subsidio_de_frontera', 'frontera']));
-      const tExtra = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['5_trabajo_extraordi', 'extraordinario', 'nocturno']));
-      const pDominical = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['6_pago_dominical', 'domingo', 'dominical']));
-      const oBonos = parsearNumeroMoneda(obtenerValorColumna(rowNorm, ['7_otros_bonos', 'otros_bonos']));
-
-      const suma1a7 = haberBasico + bAntiguedad + bProduccion + sFrontera + tExtra + pDominical + oBonos;
-      if (suma1a7 > 0) {
-        totalGanado = Number(suma1a7.toFixed(2));
-      } else {
-        totalGanado = haberBasico;
-      }
-    }
-
-    // Si la fila está totalmente en blanco o sin CI ni nombre ni sueldo, se omite
-    if (!ci && !nombre && totalGanado === 0) {
-      continue;
-    }
-
-    // Extraer campos adicionales del formato oficial del Ministerio de Trabajo
-    const dias = obtenerValorColumna(rowNorm, ['dias_pagados', 'dias']) || '30';
-    const sexo = String(obtenerValorColumna(rowNorm, ['sexo']) || 'V').trim().toUpperCase();
-    const fechaIng = obtenerValorColumna(rowNorm, ['fecha_de_ingreso', 'ingreso']) || '';
-
-    const obsPartes = [];
-    if (sexo) obsPartes.push(`Sexo: ${sexo}`);
-    if (dias) obsPartes.push(`Días: ${dias}`);
-    if (fechaIng) obsPartes.push(`Ingreso: ${fechaIng}`);
-    const observacion = obsPartes.join(' | ');
-
-    lineas.push({
-      ciTrabajador: String(ci).trim(),
-      nombreTrabajador: String(nombre).trim() || `Trabajador ${i + 1}`,
-      cargo: String(cargo).trim() || 'Empleado',
-      totalGanado,
-      haberBasico: haberBasico > 0 ? haberBasico : totalGanado,
-      observacion,
-    });
-  }
-
-  if (lineas.length === 0) {
-    throw new ApiError(400, 'datos_invalidos', 'No se pudieron extraer registros de trabajadores válidos del archivo');
-  }
-
-  return await crearPlanilla(
-    id,
-    {
-      periodoGestion,
-      periodoMes,
-      fechaPresentacion: new Date().toISOString().slice(0, 10),
-      tipoPlanilla: 'ACTIVO_10',
-      estado: opciones.estado || undefined,
-      observaciones: opciones.observaciones || `Planilla importada desde archivo OVT/Excel (${lineas.length} trabajadores procesados)`,
-      lineas,
-    },
-    req
-  );
-}
-
-/**
- * Pre-declaración de planilla desde el Portal Externo del Empleador.
- * Guarda la planilla estrictamente con estado = 'BORRADOR', genera un código
- * único de trámite y huella SHA-256 para el apersonamiento a ventanilla.
- */
-async function preDeclararPlanillaExcelPortal(empresaId, gestion, mes, buffer, req = null) {
-  const id = enteroPositivo(empresaId, 'empresaId');
-  const empresa = await validarEmpresa(id);
-
-  if (!buffer || !(buffer instanceof Buffer) || buffer.length === 0) {
-    throw new ApiError(400, 'archivo_invalido', 'No se ha proporcionado un archivo válido para pre-declarar');
-  }
-
-  const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
-  const periodoGestion = Number(gestion) || new Date().getFullYear();
-  const codigoTramite = `PRE-COT-${periodoGestion}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-
-  const planilla = await importarPlanillaExcel(empresaId, gestion, mes, buffer, req, {
-    estado: 'BORRADOR',
-    observaciones: `Pre-declaración Portal Empleador | Trámite: ${codigoTramite} | Hash: ${sha256.slice(0, 16)}...`,
-  });
-
-  return {
-    ...planilla,
-    codigoTramite,
-    sha256,
-    hashArchivo: sha256,
-    empresa: {
-      id: empresa.id,
-      razonSocial: empresa.razonSocial,
-      nit: empresa.nit,
-      numeroPatronal: req?.portal?.numeroPatronal || null,
-    },
-    mensajeVentanilla:
-      'PRE-DECLARACIÓN REGISTRADA EN ESTADO BORRADOR. Imprima esta planilla y apersónese a Ventanilla de Cotizaciones de la CSC con su Boleta Bancaria Original para su revisión y sellado oficial.',
-  };
-}
-
-/**
  * Autenticación ligera para el Portal Externo del Empleador.
  */
 async function autenticarEmpleadorPortal(body) {
@@ -1639,11 +443,11 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
     const liq = Number((tg - tDesc).toFixed(2));
 
     // Cálculos de las 2 Tablas (Lic. Yanine / Art. 7 DS 25714)
-    // El portal ya contempla rentistas al 3% y nivelación del SMN desde cero.
-    const esRentistaPortal = reglasPortal && t.tipoPersonal === 'RENTISTA';
+    // La nivelación al SMN se evalúa sobre el Haber Básico (haberBasico < 3.300 Bs), excluyendo rentistas (3%).
+    const esRentistaPortal = t.tipoPersonal === 'RENTISTA' || Number(t.porcentajeAporte) === 3;
     const aporteGeneral10 = Number((tg * (esRentistaPortal ? 0.03 : 0.10)).toFixed(2));
-    const esMenorSmn = reglasPortal ? tg < SMN && !esRentistaPortal : tg > 0 && tg < SMN;
-    const diferenciaSmn = esMenorSmn ? Number((SMN - tg).toFixed(2)) : 0;
+    const esMenorSmn = !esRentistaPortal && hb < SMN;
+    const diferenciaSmn = esMenorSmn ? Number(Math.max(0, SMN - hb).toFixed(2)) : 0;
     const aporteDiferencia10 = esMenorSmn ? Number((diferenciaSmn * 0.10).toFixed(2)) : 0;
     const aporteTotalTrabajador = Number((aporteGeneral10 + aporteDiferencia10).toFixed(2));
 
@@ -1699,7 +503,7 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       aporteGeneral10,
       aporteDiferencia10,
       aporteTotalTrabajador,
-      condicionLegal: esMenorSmn ? 'Aplica Art. 7 (< SMN 3.300 Bs)' : '>= SMN (Normal)',
+      condicionLegal: esMenorSmn ? 'Aplica Art. 7 (HB < SMN 3.300 Bs)' : '>= SMN (Normal)',
     };
   });
 
@@ -1707,6 +511,9 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
   const subtotalPlanillaDiferencia = Number(totalAporteDiferencia10.toFixed(2));
   const totalConsolidadoAporte = Number((subtotalPlanillaGeneral + subtotalPlanillaDiferencia).toFixed(2));
   const trabajadoresMenoresSmn = trabajadoresCalculados.filter((t) => t.esMenorSmn);
+  const totalHaberBasicoBajoSmn = Number(trabajadoresMenoresSmn.reduce((s, t) => s + t.haberBasico, 0).toFixed(2));
+  const totalGanadoBajoSmn = Number(trabajadoresMenoresSmn.reduce((s, t) => s + t.totalGanado, 0).toFixed(2));
+  const totalAporteEfectivoBajoSmn = Number(trabajadoresMenoresSmn.reduce((s, t) => s + t.aporteTotalTrabajador, 0).toFixed(2));
 
   return {
     trabajadores: trabajadoresCalculados,
@@ -1719,12 +526,15 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
     },
     tabla2_diferenciaSmn: {
       titulo: 'Tabla 2 (Lic. Yanine): Planilla Adicional por Diferencia al SMN (3.300 Bs)',
-      normativa: 'Art. 7 Reglamento de Cotizaciones CSC / DS 25714',
+      normativa: 'Art. 7 Reglamento de Cotizaciones CSC / DS 25714 (Haber Básico < Bs 3.300,00)',
       smnVigente: SMN,
       trabajadores: trabajadoresMenoresSmn,
       cantidadTrabajadoresAfectados: trabajadoresMenoresSmn.length,
+      totalHaberBasicoBajoSmn,
+      totalGanadoBajoSmn,
       totalDiferenciaSmn: Number(totalDiferenciaSmn.toFixed(2)),
       subtotalAporteDiferencia10: subtotalPlanillaDiferencia,
+      totalAporteEfectivoBajoSmn,
     },
     cuadroContable3Renglones: {
       titulo: 'CUADRO RESUMEN DE LIQUIDACIÓN PATRONAL CSC (MONTO OFICIAL PARA DEPÓSITO BANCARIO)',
@@ -1735,7 +545,7 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       },
       renglon2: {
         num: 2,
-        concepto: 'Subtotal Aporte Patronal Adicional por Diferencia al SMN (10% sobre Diferencia de trabajadores < 3.300 Bs - Art. 7 DS 25714)',
+        concepto: 'Subtotal Aporte Patronal Adicional por Diferencia al SMN (10% sobre 3.300 - Haber Básico - Art. 7 DS 25714)',
         monto: subtotalPlanillaDiferencia,
       },
       renglon3: {
@@ -1861,16 +671,16 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
           : Number(a.totalGanado);
         if (!Number.isFinite(tg)) tg = 0;
 
-        const horasDia = tg < SMN_VIGENTE_DEFECTO ? 4 : 8;
         let hb;
         let bAnt;
-        if (prev && Number(prev.haberBasico) > 0) {
+        if (prev && prev.haberBasico !== null && prev.haberBasico !== undefined && Number(prev.haberBasico) > 0) {
           hb = Number(Math.min(tg, Number(prev.haberBasico)).toFixed(2));
           bAnt = Number(Math.max(0, tg - hb).toFixed(2));
         } else {
           hb = Number(tg.toFixed(2));
           bAnt = Number(Math.max(0, tg - hb).toFixed(2));
         }
+        const horasDia = hb < SMN_VIGENTE_DEFECTO && tipoPersonal !== 'RENTISTA' ? 4 : 8;
 
         return {
           nro: idx + 1,
@@ -1951,7 +761,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
             cargo: d.cargo || 'EMPLEADO',
             tipoPersonal,
             fechaIngreso: '',
-            horasDia: tg < SMN_VIGENTE_DEFECTO ? 4 : 8,
+            horasDia: hb < SMN_VIGENTE_DEFECTO && tipoPersonal !== 'RENTISTA' ? 4 : 8,
             diasPagados: 30,
             haberBasico: hb,
             bonoAntiguedad: bAnt,
@@ -1975,7 +785,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
   const acceso = await prisma.accesoPortal.findUnique({ where: { empresaId: id } });
   const actual = await prisma.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId: id, periodoGestion, periodoMes } } });
   if (actual?.portalDatos?.trabajadores) liquidacion = calcularLiquidacionNominaDigital(actual.portalDatos.trabajadores, true);
-  let codigoTramitePreliminar = actual?.codigoTramite || null;
+  let codigoTramitePreliminar = (actual?.codigoTramite && !actual.codigoTramite.startsWith('MORA-')) ? actual.codigoTramite : null;
   if (!codigoTramitePreliminar) {
     try {
       codigoTramitePreliminar = await portalPeriodos.obtenerSiguienteCodigoNtcPreliminar(prisma, {
@@ -2093,7 +903,7 @@ async function prepararDeclaracionPortal(id, payload, req) {
     mes: periodoMes,
     totales: calculo.totales,
     liquidacion: referenciaLiquidacion,
-    trabajadores: calculo.trabajadores.map((t) => ({ ci: t.ci, tg: t.totalGanado, dif: t.diferenciaSmn })),
+    trabajadores: calculo.trabajadores.map((t) => ({ ci: t.ci, hb: t.haberBasico, tg: t.totalGanado, dif: t.diferenciaSmn })),
   });
   const sha256 = crypto.createHash('sha256').update(payloadString).digest('hex');
   const codigoTramite = 'PENDIENTE_DE_CONFIRMACION';
@@ -2108,7 +918,7 @@ async function prepararDeclaracionPortal(id, payload, req) {
       nombreTrabajador: String(t.apellidosNombres || t.nombreTrabajador || '').trim(),
       cargo: String(t.cargo || 'EMPLEADO').trim(),
       totalGanado: t.totalGanado,
-      haberBasico: t.haberBasico > 0 ? t.haberBasico : t.totalGanado,
+      haberBasico: Number(t.haberBasico) || 0,
       smnVigente: t.smnVigente,
       esPlanillaDiferencia: t.esMenorSmn,
       baseCalculo: t.esMenorSmn ? t.diferenciaSmn : t.totalGanado,
@@ -2116,7 +926,7 @@ async function prepararDeclaracionPortal(id, payload, req) {
       montoAporte: t.aporteTotalTrabajador,
       observacion: `Días: ${t.diasPagados || 30} | Sexo: ${t.sexo || 'V'}${
         t.fechaIngreso ? ' | Ingreso: ' + t.fechaIngreso : ''
-      }${t.esMenorSmn ? ' | Aplica Art. 7 (< SMN)' : ''}`,
+      }${t.esMenorSmn ? ' | Aplica Art. 7 (HB < SMN)' : ''}`,
     };
   });
 
@@ -2208,52 +1018,6 @@ function respuestaDeclaracionPortal(planillaGuardada) {
         ? 'DECLARACIÓN EN LÍNEA PRESENTADA (MODO SIAT/SIPRUNP). Imprima este comprobante con el Número de Trámite de Cotización (NTC) y preséntelo en Ventanilla de Cotizaciones de la CSC junto con su Boleta de Depósito Bancario para su verificación y sellado oficial.'
         : 'Borrador guardado. Aún no presentado.',
   };
-}
-
-function normalizarClave(txt) {
-  return String(txt || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
-
-function obtenerValorColumna(rowNorm, posiblesNombres) {
-  // 1. Coincidencia exacta
-  for (const nombre of posiblesNombres) {
-    if (rowNorm[nombre] !== undefined && rowNorm[nombre] !== null && String(rowNorm[nombre]).trim() !== '') {
-      return rowNorm[nombre];
-    }
-  }
-  // 2. Coincidencia difusa por inclusión en la clave
-  const keys = Object.keys(rowNorm);
-  for (const nombre of posiblesNombres) {
-    const match = keys.find((k) => k.includes(nombre));
-    if (match && rowNorm[match] !== undefined && rowNorm[match] !== null && String(rowNorm[match]).trim() !== '') {
-      return rowNorm[match];
-    }
-  }
-  return null;
-}
-
-function parsearNumeroMoneda(valor) {
-  if (typeof valor === 'number') return Math.max(0, Number(valor.toFixed(2)));
-  if (!valor) return 0;
-  // Quitar 'Bs.', espacios y formatear comas decimales
-  let s = String(valor).replace(/bs\.?/gi, '').replace(/\s/g, '');
-  if (s.includes(',') && s.includes('.')) {
-    // Caso 1.234,56 o 1,234.56
-    if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
-      s = s.replace(/\./g, '').replace(',', '.');
-    } else {
-      s = s.replace(/,/g, '');
-    }
-  } else if (s.includes(',')) {
-    s = s.replace(',', '.');
-  }
-  const n = parseFloat(s);
-  return Number.isFinite(n) ? Math.max(0, Number(n.toFixed(2))) : 0;
 }
 
 async function actualizarPlanilla(id, datos, req = null) {
@@ -3298,16 +2062,17 @@ const aIsoFecha = (f) => (f instanceof Date ? f.toISOString().slice(0, 10) : f ?
 
 function mapDetalleAporte(d) {
   const tg = aNumero(d.totalGanado);
-  const hb = aNumero(d.haberBasico);
+  const hb = d.haberBasico !== null && d.haberBasico !== undefined ? aNumero(d.haberBasico) : tg;
   const smn = aNumero(d.smnVigente) || SMN_VIGENTE_DEFECTO;
   const base = aNumero(d.baseCalculo);
   const pct = aNumero(d.porcentajeAporte) || 10.0;
   const montoAp = aNumero(d.montoAporte);
+  const esRentista = pct === 3;
 
-  const esMenorSmn = tg < smn;
+  const esMenorSmn = !esRentista && hb < smn;
   const aporteBase10 = Number(((tg * pct) / 100).toFixed(2));
-  const diferenciaSmn = esMenorSmn ? Number(Math.max(0, smn - tg).toFixed(2)) : 0;
-  const aporteDiferencia10 = esMenorSmn ? Number(((diferenciaSmn * pct) / 100).toFixed(2)) : 0;
+  const diferenciaSmn = esMenorSmn ? Number(Math.max(0, smn - hb).toFixed(2)) : 0;
+  const aporteDiferencia10 = esMenorSmn ? Number(((diferenciaSmn * 10.0) / 100).toFixed(2)) : 0;
   const aporteTotalTrabajador = Number((aporteBase10 + aporteDiferencia10).toFixed(2));
 
   return {
@@ -3701,8 +2466,6 @@ module.exports = {
   crearPlanilla,
   preRecepcionarPlanilla,
   aprobarPlanillaVentanilla,
-  generarPlantillaOvtExcel,
-  importarPlanillaExcel,
   actualizarPlanilla,
   cambiarEstadoPlanilla,
   eliminarPlanilla,
@@ -3737,11 +2500,11 @@ module.exports = {
   crearNotaCargo,
   listarInformesCoactivos,
   crearInformeCoactivo,
+  listarSanciones,
   // Portal del Empleador
   autogenerarBorradorPlanilla,
   declararPlanillaEnLineaPortal,
   calcularLiquidacionNominaDigital,
-  preDeclararPlanillaExcelPortal,
   autenticarEmpleadorPortal,
   cambiarPasswordPortal,
   buscarPlanillaPorCut,

@@ -1,0 +1,175 @@
+:host {
+  display: block;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: calc(64px + var(--safe-top));
+  padding: var(--safe-top) var(--space-4) 0;
+  background: var(--glass-surface-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border-bottom: 1px solid var(--glass-border-soft);
+  position: relative;
+  z-index: 5;
+}
+
+.bar__izq,
+.bar__der {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+
+.bar__marca {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.bar__logo {
+  display: block;
+  width: clamp(132px, 18vw, 230px);
+  max-height: 52px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.bar__espacio {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bar__icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard),
+              color var(--motion-fast) var(--ease-standard),
+              transform var(--motion-fast) var(--ease-spring);
+
+  ion-icon {
+    font-size: 22px;
+  }
+
+  &:hover {
+    background: var(--surface-sunken);
+    color: var(--text-primary);
+  }
+
+  &:active { transform: scale(.92); }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--glass-surface-subtle);
+}
+
+.chip__foto {
+  position: relative;
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: .6;
+  }
+
+  // Ícono de cámara que aparece al pasar el cursor: indica que la foto se puede cambiar.
+  &:hover .chip__camara,
+  &:focus-visible .chip__camara {
+    opacity: 1;
+  }
+}
+
+.chip__camara {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, .45);
+  color: #fff;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  ion-icon { font-size: 18px; }
+}
+
+.chip__archivo {
+  display: none;
+}
+
+.chip__datos {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+  flex-direction: column;
+  line-height: var(--lh-tight);
+  max-width: 180px;
+}
+
+.chip__nombre {
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip__rol {
+  font-size: var(--fs-caption);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip__salir {
+  width: 36px;
+  height: 36px;
+
+  ion-icon {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .bar { gap: var(--space-2); padding-inline: var(--space-2); }
+  .bar__logo { width: 120px; max-height: 44px; }
+}

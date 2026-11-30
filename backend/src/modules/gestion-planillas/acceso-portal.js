@@ -4,11 +4,13 @@ const prisma = require('../../config/prisma-client');
 const env = require('../../config/env');
 const { falla } = require('./reglas');
 
+const empresaVigente = (estado) => ['activo', 'alta'].includes(String(estado || '').trim().toLowerCase());
+
 function sesion(a) {
   const e = a.empresa;
   return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
     debeCambiarPassword: a.debeCambiarPassword,
-    empresa: { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal,
+    empresa: { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
       direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
       representanteLegal: e.representanteLegal || '' } };
 }
@@ -24,7 +26,7 @@ async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
     a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: patronalConGuiones }, include: { empresa: true } });
   }
   const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
-  if (!a || !a.activo || a.empresa.estado !== 'activo' || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
+  if (!a || !a.activo || !empresaVigente(a.empresa.estado) || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
   return sesion(a);
 }
 async function identidad(token, permitirCambio = false) {
@@ -33,7 +35,7 @@ async function identidad(token, permitirCambio = false) {
   catch { falla('Sesión patronal inválida o expirada.', 401); }
   if (p.rolCodigo !== 'PORTAL_EMPLEADOR' || !Number.isSafeInteger(p.empresaId) || p.sub !== `empleador-${p.empresaId}`) falla('Sesión patronal inválida.', 401);
   const a = await prisma.accesoPortal.findUnique({ where: { empresaId: p.empresaId }, include: { empresa: true } });
-  if (!a?.activo || a.empresa.estado !== 'activo' || a.version !== p.version) falla('La sesión patronal ya no está autorizada.', 401);
+  if (!a?.activo || !empresaVigente(a.empresa.estado) || a.version !== p.version) falla('La sesión patronal ya no está autorizada.', 401);
   if (a.debeCambiarPassword && !permitirCambio) falla('Actualice la contraseña inicial antes de operar.', 403);
   return a;
 }

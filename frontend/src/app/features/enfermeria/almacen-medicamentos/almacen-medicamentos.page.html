@@ -1,0 +1,85 @@
+<ion-content class="almacen-enfermeria-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">SALUD PÚBLICA · ENFERMERÍA</span>
+      <h1 class="page-titulo">Almacén de medicamentos</h1>
+      <p class="page-subtitulo">Recibe medicamentos, controla sus lotes y distribúyelos a las áreas del hospital.</p>
+    </div>
+  </header>
+
+  <section class="resumen panel" aria-live="polite">
+    <div class="resumen-icono"><ion-icon name="medkit-outline"></ion-icon></div>
+    <div class="resumen-contenido">
+      <h2>Almacén de Enfermería</h2>
+      <p *ngIf="cargando">Buscando almacenes registrados…</p>
+      <ng-container *ngIf="!cargando && almacenesEnfermeria.length === 0">
+        <p>Todavía no está creado. Regístralo aquí para mantener sus existencias separadas.</p>
+        <ion-button *ngIf="!mostrarFormulario" (click)="mostrarFormulario = true">
+          <ion-icon name="add-outline" slot="start"></ion-icon>Registrar almacén
+        </ion-button>
+      </ng-container>
+      <ng-container *ngIf="!cargando && almacenesEnfermeria.length > 0">
+        <p>{{ almacenesEnfermeria.length }} almacén(es) activo(s) para medicamentos.</p>
+        <div class="tabla-almacenes">
+          <table>
+            <thead><tr><th>Código</th><th>Nombre del almacén</th><th>Ubicación</th><th>Estado</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let almacen of almacenesEnfermeria">
+                <td><strong>{{ almacen.alm_codigo }}</strong></td>
+                <td>{{ almacen.alm_nombre }}</td>
+                <td>{{ almacen.alm_ubicacion }}</td>
+                <td><span class="estado-activo">Activo</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
+    </div>
+    <ion-spinner *ngIf="cargando" name="crescent"></ion-spinner>
+  </section>
+
+  <section class="formulario panel" *ngIf="mostrarFormulario && !cargando && almacenesEnfermeria.length === 0">
+    <div>
+      <h2>Registrar almacén</h2>
+      <p>Indica el nombre y el lugar donde se guardarán los medicamentos. El código se asignará automáticamente.</p>
+    </div>
+    <ion-input label="Nombre del almacén" label-placement="stacked" [(ngModel)]="formulario.nombre" placeholder="Almacén de Enfermería"></ion-input>
+    <ion-input label="Ubicación dentro del hospital" label-placement="stacked" [(ngModel)]="formulario.ubicacion" placeholder="Ej.: bloque de Enfermería, planta baja"></ion-input>
+    <p class="codigo-ayuda">Código asignado: <strong>{{ codigoSugerido }}</strong></p>
+    <div class="acciones-formulario">
+      <ion-button (click)="registrarAlmacen()" [disabled]="guardando">
+        <ion-spinner *ngIf="guardando" name="dots" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!guardando" name="save-outline" slot="start"></ion-icon>
+        {{ guardando ? 'Guardando…' : 'Guardar almacén' }}
+      </ion-button>
+      <ion-button fill="clear" color="medium" (click)="mostrarFormulario = false" [disabled]="guardando">Cancelar</ion-button>
+    </div>
+  </section>
+
+  <ng-container *ngIf="!soloEnfermeria">
+  <div class="aviso panel">
+    <ion-icon name="information-circle-outline"></ion-icon>
+    <p>Las existencias se guardan una sola vez. Cada ingreso y distribución conserva el historial del lote y su fecha de vencimiento.</p>
+  </div>
+
+  <h2 class="seccion-titulo">¿Qué necesitas hacer?</h2>
+  <section class="pasos-grid">
+    <article class="paso panel" *ngFor="let paso of pasos">
+      <div class="paso-numero">{{ paso.numero }}</div>
+      <div class="paso-contenido">
+        <ion-icon [name]="paso.icono"></ion-icon>
+        <h3>{{ paso.titulo }}</h3>
+        <p>{{ paso.detalle }}</p>
+        <ion-button [routerLink]="paso.ruta" fill="outline" color="primary">
+          {{ paso.accion }} <ion-icon name="arrow-forward-outline" slot="end"></ion-icon>
+        </ion-button>
+      </div>
+    </article>
+  </section>
+
+  <section class="nota panel">
+    <h2>Para repartir a cada servicio</h2>
+    <p>Registra cada área que recibirá medicamentos (por ejemplo, Emergencias, UTI o Enfermería) como almacén destino. Luego selecciónala al crear una transferencia. El personal receptor anota cuánto llegó y cada movimiento queda asociado al usuario que lo registró.</p>
+  </section>
+  </ng-container>
+</ion-content>

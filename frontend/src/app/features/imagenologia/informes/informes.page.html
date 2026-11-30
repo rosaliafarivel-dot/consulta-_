@@ -1,0 +1,111 @@
+<ion-content>
+  <app-page-scaffold titulo="Informes de imagenología" subtitulo="Consulta los hallazgos, las conclusiones y el estado de firma.">
+    <ion-button acciones *ngIf="vista === 'listado' && !seleccionado && !cargando && !errorCarga" [disabled]="!solicitudesProgramadas.length" (click)="abrirNuevo()">
+      <ion-icon name="add-outline" slot="start" aria-hidden="true"></ion-icon>Nuevo informe
+    </ion-button>
+    <ng-container *ngIf="vista === 'listado' && !seleccionado">
+      <app-loading-state *ngIf="cargando"></app-loading-state>
+      <div *ngIf="errorCarga" class="panel aviso aviso-acciones" role="status">
+        <span>No se pudieron cargar los informes.</span>
+        <ion-button size="small" fill="outline" (click)="cargar()">Reintentar</ion-button>
+      </div>
+      <ng-container *ngIf="!cargando && !errorCarga">
+        <div class="panel controles"><ion-searchbar aria-label="Buscar por paciente, CI, estudio o radiólogo" placeholder="Buscar por paciente, CI, estudio o radiólogo" [value]="filtro"
+                       (ionInput)="filtro = $event.detail.value ?? ''; pagina = 1"></ion-searchbar></div>
+        <section class="panel" aria-labelledby="tabla-imagen">
+          <ng-container *ngIf="informes | filtrarImagen:filtro:['paciente', 'ci', 'estudio', 'radiologo'] as filas">
+            <header class="panel-cabecera">
+              <h2 id="tabla-imagen">Informes registrados</h2>
+              <span class="contador" role="status">{{ filas.length }} de {{ informes.length }}</span>
+            </header>
+            <ng-container *ngIf="filas.length; else listaVacia">
+              <div #tabla class="tabla-scroll" role="region" tabindex="0" aria-labelledby="tabla-imagen">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Paciente</th>
+                      <th scope="col">Estudio</th>
+                      <th scope="col">Radiólogo</th>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let fila of filas | slice:(pagina - 1) * porPagina:pagina * porPagina">
+                      <th scope="row"><strong>{{ fila.paciente }}</strong><small *ngIf="fila.ci">CI {{ fila.ci }}</small></th>
+                      <td>{{ fila.estudio }}</td>
+                      <td>{{ fila.radiologo || '—' }}</td>
+                      <td class="fecha">{{ fila.fecha | date:'dd/MM/yyyy' }}</td>
+                      <td><span class="estado" [attr.data-color]="colorEstado(fila.estado)">{{ fila.estado | titlecase }}</span></td>
+                      <td>
+                        <ion-button size="small" fill="outline" (click)="verDetalle(fila)" [attr.aria-label]="'Ver informe de ' + fila.paciente">
+                          Ver informe<ion-icon name="chevron-forward-outline" slot="end" aria-hidden="true"></ion-icon>
+                        </ion-button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <app-paginador [pagina]="pagina" [total]="filas.length" [porPagina]="porPagina"
+                             (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>
+            </ng-container>
+            <ng-template #listaVacia>
+              <p class="aviso" role="status">{{ filtro.trim() ? 'No hay coincidencias para esta búsqueda.' : 'Sin informes registrados.' }}</p>
+            </ng-template>
+          </ng-container>
+        </section>
+      </ng-container>
+    </ng-container>
+
+    <article class="panel informe" *ngIf="vista === 'listado' && seleccionado as informe" aria-labelledby="detalle-informe">
+      <header class="panel-cabecera">
+        <div><h2 id="detalle-informe">{{ informe.estudio }}</h2><p>{{ informe.paciente }}</p></div>
+        <ion-button size="small" fill="outline" (click)="seleccionado = null" [disabled]="firmando">Volver a informes</ion-button>
+      </header>
+      <dl class="datos-informe">
+        <div *ngIf="informe.ci"><dt>CI</dt><dd>{{ informe.ci }}</dd></div>
+        <div><dt>Fecha</dt><dd>{{ informe.fecha | date:'dd/MM/yyyy' }}</dd></div>
+        <div><dt>{{ informe.estado === 'firmado' ? 'Firmado por' : 'Radiólogo' }}</dt><dd>{{ informe.radiologo || '—' }}</dd></div>
+        <div><dt>Estado</dt><dd><span class="estado" [attr.data-color]="colorEstado(informe.estado)">{{ informe.estado | titlecase }}</span></dd></div>
+      </dl>
+      <section class="seccion-formulario texto-informe" aria-labelledby="hallazgos-informe">
+        <h3 id="hallazgos-informe">Hallazgos</h3>
+        <p>{{ informe.hallazgos || '—' }}</p>
+      </section>
+      <section class="seccion-formulario texto-informe conclusion" aria-labelledby="conclusion-informe">
+        <h3 id="conclusion-informe">Conclusión</h3>
+        <p>{{ informe.conclusion || '—' }}</p>
+      </section>
+      <footer class="panel-pie" *ngIf="informe.estado === 'borrador'">
+        <ion-button color="success" [disabled]="firmando" (click)="firmar(informe)">
+          <ion-icon slot="start" name="checkmark-done-outline" aria-hidden="true"></ion-icon>
+          {{ firmando ? 'Firmando…' : 'Firmar informe' }}
+        </ion-button>
+      </footer>
+    </article>
+
+    <section class="panel formulario" *ngIf="vista === 'nuevo'" aria-labelledby="nuevo-informe">
+      <header class="panel-cabecera">
+        <h2 id="nuevo-informe">Nuevo informe</h2>
+        <ion-button size="small" fill="outline" (click)="vista = 'listado'" [disabled]="guardando">Volver a informes</ion-button>
+      </header>
+      <div class="seccion-formulario campos">
+        <ion-select label="Solicitud programada *" labelPlacement="stacked" [(ngModel)]="form.solicitudId"
+                    interface="action-sheet" aria-required="true">
+          <ion-select-option *ngFor="let s of solicitudesProgramadas" [value]="s.id">{{ s.paciente }} — {{ s.estudio }}</ion-select-option>
+        </ion-select>
+        <ion-input label="Radiólogo *" labelPlacement="stacked" [(ngModel)]="form.radiologo" required></ion-input>
+        <ion-textarea class="campo-ancho" label="Hallazgos *" labelPlacement="stacked"
+                      [(ngModel)]="form.hallazgos" rows="3" autoGrow required></ion-textarea>
+        <ion-textarea class="campo-ancho" label="Conclusión *" labelPlacement="stacked"
+                      [(ngModel)]="form.conclusion" rows="3" autoGrow required></ion-textarea>
+      </div>
+      <footer class="panel-pie">
+        <ion-button (click)="guardar()" [disabled]="guardando || !form.solicitudId || !form.radiologo.trim() || !form.hallazgos.trim() || !form.conclusion.trim()">
+          <ion-icon slot="start" name="save-outline" aria-hidden="true"></ion-icon>Guardar borrador
+        </ion-button>
+      </footer>
+    </section>
+  </app-page-scaffold>
+</ion-content>

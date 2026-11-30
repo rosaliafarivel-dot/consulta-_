@@ -54,7 +54,7 @@ async function presentar(tx, p, clave, fecha, conformidad) {
 
 async function planillaEditable(db, empresaId, gestion, mes, version) {
   const p = await db.planillaSalarios.findUnique({ where: { empresaId_periodoGestion_periodoMes: { empresaId, periodoGestion: gestion, periodoMes: mes } } });
-  if (p && !['BORRADOR', 'RECHAZADA'].includes(p.estado)) falla('La declaración presentada o resuelta no puede sobrescribirse.', 409);
+  if (p && !['BORRADOR', 'RECHAZADA', 'OBSERVADA', 'EN_MORA'].includes(p.estado)) falla('La declaración presentada o resuelta no puede sobrescribirse.', 409);
   if ((p || version !== undefined) && version !== (p?.versionPortal ?? 0)) {
     falla(`El borrador de ${mes}/${gestion} cambió. Consulte su versión actual antes de continuar.`, 409);
   }
@@ -64,19 +64,21 @@ async function planillaEditable(db, empresaId, gestion, mes, version) {
 async function guardarPeriodo(tx, { empresaId, gestion, mes, lineas, datos, observaciones, usuarioId, payload }, fecha, grupo = null) {
   await portalPeriodos.validarPeriodoDeclarablePortal(empresaId, gestion, mes, fecha, tx);
   let p = await planillaEditable(tx, empresaId, gestion, mes, payload.versionPortal);
-  if (p?.estado === 'RECHAZADA') {
-    const rechazada = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
+  if (p?.estado === 'RECHAZADA' || p?.estado === 'OBSERVADA') {
+    const declaracionPrevia = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
     p = await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'BORRADOR', presentadaEn: null, clavePresentacion: null, codigoTramite: null, versionPortal: { increment: 1 } } });
-    if (rechazada?.id) {
-      await tx.eventoGestion.create({ data: { declaracionId: rechazada.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
+    if (declaracionPrevia?.id) {
+      await tx.eventoGestion.create({ data: { declaracionId: declaracionPrevia.id, operacion: 'RECTIFICACION_PORTAL', resultado: 'Nueva versión; el expediente rechazado conserva sus datos y documentos originales.' } });
     }
   }
   const regional = payload.regionalMora || datos.formulario?.regionalMora || datos.empresa?.regional || 'LP';
-  const codigoTramite = p?.codigoTramite || await portalPeriodos.generarSiguienteCodigoNtc(tx, { regional, gestion });
+  const codigoTramite = (p?.codigoTramite && !p.codigoTramite.startsWith('MORA-'))
+    ? p.codigoTramite
+    : await portalPeriodos.generarSiguienteCodigoNtc(tx, { regional, gestion });
   const persistido = json({ ...datos, codigoTramite, huella: huellaSolicitud(payload), ...(grupo && { grupo }) });
   const valores = { numeroEmpleados: lineas.length, totalAporte: datos.totales.totalConsolidadoAporte,
     codigoTramite, portalDatos: persistido, observaciones: observaciones.replace('PENDIENTE_DE_CONFIRMACION', codigoTramite), usuarioRegistroId: Number.isSafeInteger(usuarioId) ? usuarioId : null,
-    versionPortal: { increment: 1 }, detalles: { create: lineas } };
+    versionPortal: { increment: 1 }, estado: 'BORRADOR', detalles: { create: lineas } };
   let guardada;
   if (p) {
     await tx.detalleAporte.deleteMany({ where: { planillaId: p.id } });
@@ -218,10 +220,10 @@ async function historial(empresaId) {
         recibo: d.decision.recibo || d.decision.operacion?.recibo || null,
       } : null, versionPortal: actual.versionPortal,
       motivoRechazo,
-      editableEnPortal: ['BORRADOR', 'RECHAZADA'].includes(estado) && (!d || d.id === actual.declaracionesGestion[0]?.id) && ['BORRADOR', 'RECHAZADA'].includes(actual.estado),
+      editableEnPortal: ['BORRADOR', 'RECHAZADA', 'OBSERVADA', 'EN_MORA'].includes(estado) && (!d || d.id === actual.declaracionesGestion[0]?.id) && ['BORRADOR', 'RECHAZADA', 'OBSERVADA', 'EN_MORA'].includes(actual.estado),
       detalles: p.detalles || [],
       portalDatos: p.portalDatos || null,
-      estadoDescripcion: d?.estado === 'APROBADA' ? 'Aprobado' : d?.estado === 'RECHAZADA' ? 'Rechazado' : p.estado === 'BORRADOR' ? 'En preparación · No presentada' : 'Presentada · Pendiente de revisión' };
+      estadoDescripcion: d?.estado === 'APROBADA' ? 'Aprobado' : d?.estado === 'RECHAZADA' ? 'Rechazado' : d?.estado === 'OBSERVADA' ? 'Observado' : p.estado === 'EN_MORA' ? 'En mora · Pendiente de declaración' : p.estado === 'BORRADOR' ? 'En preparación · No presentada' : 'Presentada · Pendiente de revisión' };
     });
   });
 }

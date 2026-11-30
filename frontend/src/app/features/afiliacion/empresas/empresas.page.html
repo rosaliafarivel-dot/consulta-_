@@ -1,0 +1,428 @@
+<ion-content>
+
+  <!-- LISTADO -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Empresas</h1>
+        <p class="page-subtitulo" *ngIf="cargado && modoUltimas">Últimas {{ filtradas.length }} empresa(s) registrada(s)</p>
+        <p class="page-subtitulo" *ngIf="cargado && !modoUltimas">{{ filtradas.length }} empresa(s)</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button fill="outline" (click)="verUltimas5()">
+          <ion-icon slot="start" name="time-outline"></ion-icon>Últimas 5 registradas
+        </ion-button>
+        <ion-button (click)="abrirNuevo()" [disabled]="cargando">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva empresa
+        </ion-button>
+      </div>
+    </div>
+
+    <ion-searchbar placeholder="Buscar empresa por nombre o NIT" [value]="terminoBusqueda"
+                   (ionInput)="filtrar($event.detail.value ?? '')"></ion-searchbar>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando empresas…</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && errorCarga">
+      <ion-icon name="alert-circle-outline"></ion-icon>
+      <p>No se pudieron cargar las empresas.</p>
+      <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+    </div>
+
+    <ng-container *ngIf="!cargando && cargado">
+      <div class="empresas-listado" *ngIf="filtradas.length > 0">
+        <div #tablaEmpresas class="empresas-desplazamiento" role="region" aria-label="Listado de empresas" tabindex="0">
+          <table class="empresas-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Empresa</th>
+                <th scope="col">NIT</th>
+                <th scope="col">Actividad económica y dirección</th>
+                <th scope="col">Registro</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let e of empresasEnPagina" (click)="verDetalle(e)">
+                <th scope="row">{{ e.mpr_razon_social }}</th>
+                <td>{{ e.mpr_nit }}</td>
+                <td>
+                  <div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div>
+                  <div class="empresa-direccion" *ngIf="e.mpr_direccion">{{ e.mpr_direccion }}</div>
+                </td>
+                <td>{{ (e.mpr_fecha_afiliacion | date:'dd/MM/yyyy') || '—' }}</td>
+                <td><span class="estado-badge" [ngClass]="claseEstado(e.mpr_estado)">{{ etiquetaEstado(e.mpr_estado) }}</span></td>
+                <td>
+                  <div class="empresa-acciones">
+                    <ion-button fill="clear" size="small" (click)="verPlanillas(e, $event)"
+                                [attr.aria-label]="'Planillas de cotización de ' + e.mpr_razon_social"
+                                title="Planillas de cotización">
+                      <ion-icon slot="icon-only" name="receipt-outline"></ion-icon>
+                    </ion-button>
+                    <ion-button fill="clear" size="small" (click)="$event.stopPropagation(); verDetalle(e)"
+                                [attr.aria-label]="'Ver detalle de ' + e.mpr_razon_social" title="Ver detalle">
+                      <ion-icon slot="icon-only" name="chevron-forward-outline"></ion-icon>
+                    </ion-button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <app-paginador [pagina]="paginaEmpresas" [total]="filtradas.length" [porPagina]="empresasPorPagina"
+                       (paginaCambio)="cambiarPaginaEmpresas($event)"></app-paginador>
+      </div>
+
+      <div class="sin-resultados" *ngIf="filtradas.length===0">
+        <ion-icon name="business-outline"></ion-icon>
+        <p>No se encontraron empresas</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- ALTA Y EDICIÓN -->
+  <div class="empresa-editor" *ngIf="vista === 'nuevo' || (vista === 'detalle' && seleccionada)">
+    <ion-button class="empresa-volver" fill="clear" (click)="volver()" [disabled]="guardando">
+      <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Empresas
+    </ion-button>
+
+    <header class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="business-outline" aria-hidden="true"></ion-icon></div>
+      <div class="empresa-titulo">
+        <h1>{{ seleccionada ? 'Editar empresa' : 'Nueva empresa' }}</h1>
+        <p *ngIf="seleccionada as empresa">{{ empresa.mpr_razon_social }} · NIT {{ empresa.mpr_nit }}</p>
+      </div>
+    </header>
+
+    <form class="empresa-formulario" #registroEmpresa="ngForm"
+          (ngSubmit)="registroEmpresa.control.markAllAsTouched(); registroEmpresa.valid && guardar()">
+      <section class="empresa-panel" aria-labelledby="datos-empresa-nueva">
+        <h2 id="datos-empresa-nueva">Datos de la empresa</h2>
+        <div class="empresa-campos">
+          <app-form-field label="Razón social" [required]="true" [control]="razonSocial.control">
+            <ion-input name="razonSocial" #razonSocial="ngModel" aria-label="Razón social" required
+                       appMask="letras" [(ngModel)]="form.mpr_razon_social" placeholder="Ej. Empresa SRL"></ion-input>
+          </app-form-field>
+          <app-form-field label="NIT" [required]="true" [control]="nit.control">
+            <ion-input name="nit" #nit="ngModel" aria-label="NIT" required inputmode="numeric"
+                       appMask="digitos" [(ngModel)]="form.mpr_nit" placeholder="Ej. 1234567012"></ion-input>
+          </app-form-field>
+          <app-form-field label="Número patronal" [hint]="seleccionada ? '' : estadoPatronal">
+            <ion-input aria-label="Número patronal" [readonly]="true"
+                       [value]="seleccionada ? (form.mpr_numero_patronal || '') : patronalPrevisto"
+                       [placeholder]="seleccionada ? 'Sin número patronal' : 'Selecciona la actividad y la regional'"></ion-input>
+          </app-form-field>
+          <app-form-field label="Regional del número patronal" [required]="!seleccionada">
+            <ion-select name="regionalPatronal" aria-label="Regional del número patronal" interface="popover"
+                        [disabled]="!!seleccionada" [required]="!seleccionada" [ngModel]="form.mpr_regional_patronal"
+                        (ngModelChange)="form.mpr_regional_patronal = $event; actualizarPatronalPrevisto()">
+              <ion-select-option *ngFor="let regional of regionalesPatronales" [value]="regional[0]">
+                {{ regional[0] }} · {{ regional[1] }}
+              </ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Tipo de empresa">
+            <ion-select name="tipoEmpleador" aria-label="Tipo de empresa" interface="popover"
+                        [(ngModel)]="form.mpr_tipo_empleador" (ionChange)="alCambiarTipoEmpleador()">
+              <ion-select-option *ngFor="let t of opcionesTipoEmpresa" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">
+            <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Actividad económica"
+                [required]="!seleccionada" [ngModel]="form.mpr_sector"
+                (ngModelChange)="form.mpr_sector = $event; actualizarPatronalPrevisto()" [opciones]="opcionesActividad"
+                placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o actividad">
+            </app-select-buscable>
+          </app-form-field>
+          <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
+            <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" [required]="!seleccionada"
+                       [(ngModel)]="form.mpr_direccion" placeholder="Dirección de la empresa"></ion-input>
+          </app-form-field>
+          <app-form-field label="Teléfono" [required]="!seleccionada" [control]="telefono.control">
+            <ion-input name="telefono" #telefono="ngModel" aria-label="Teléfono" [required]="!seleccionada" type="tel" inputmode="numeric"
+                       appMask="digitos" [(ngModel)]="form.mpr_telefono" placeholder="Ej. 2123456"></ion-input>
+          </app-form-field>
+        </div>
+      </section>
+
+      <section class="empresa-panel" aria-labelledby="contacto-oficial">
+        <h2 id="contacto-oficial">Contacto oficial para Cotizaciones</h2>
+        <div class="empresa-campos">
+          <app-form-field label="Celular oficial" [required]="!seleccionada">
+            <ion-input name="celularOficial" aria-label="Celular oficial" type="tel" inputmode="numeric"
+                       [required]="!seleccionada" maxlength="8" appMask="digitos"
+                       [(ngModel)]="form.mpr_celular_oficial" placeholder="Ej. 70112233"></ion-input>
+          </app-form-field>
+          <app-form-field label="Correo electrónico oficial" [required]="!seleccionada">
+            <ion-input name="correoOficial" aria-label="Correo electrónico oficial" type="email"
+                       [required]="!seleccionada" [(ngModel)]="form.mpr_correo_oficial"
+                       placeholder="Ej. cotizaciones@empresa.com"></ion-input>
+          </app-form-field>
+          <app-form-field label="Empleado de contacto" hint="Si no registras un representante legal, indica quién recibe las notificaciones">
+            <ion-input name="empleadoContacto" aria-label="Empleado de contacto" appMask="mayusculas"
+                       [(ngModel)]="form.mpr_empleado_contacto"></ion-input>
+          </app-form-field>
+        </div>
+      </section>
+
+      <section class="empresa-panel" *ngIf="pideRepresentante" aria-labelledby="representante-empresa-nueva">
+        <h2 id="representante-empresa-nueva">Representante legal</h2>
+        <div class="empresa-campos">
+          <app-form-field label="Nombre completo" [control]="representante.control">
+            <ion-input name="representante" #representante="ngModel" aria-label="Nombre completo del representante"
+                       [(ngModel)]="form.mpr_representante_legal" (ngModelChange)="form.mpr_representante_legal = $event.toUpperCase()"></ion-input>
+          </app-form-field>
+          <app-form-field label="Teléfono">
+            <ion-input name="telefonoRepresentante" aria-label="Teléfono del representante" type="tel" inputmode="numeric"
+                       appMask="digitos" [(ngModel)]="form.mpr_telefono_representante" placeholder="Ej. 70112233"></ion-input>
+          </app-form-field>
+          <app-form-field label="Correo electrónico" [control]="correo.control">
+            <ion-input name="correoRepresentante" #correo="ngModel" aria-label="Correo del representante"
+                       type="email" [email]="!seleccionada" autocomplete="email" [(ngModel)]="form.mpr_correo_representante"
+                       placeholder="Ej. nombre@empresa.com"></ion-input>
+          </app-form-field>
+        </div>
+      </section>
+
+      <section class="empresa-panel" aria-labelledby="documentos-empresa-nueva">
+        <h2 id="documentos-empresa-nueva">Afiliación y documentos</h2>
+        <div class="empresa-campos">
+          <app-form-field label="Fecha de afiliación">
+            <ion-input name="fechaAfiliacion" aria-label="Fecha de afiliación" type="date"
+                       [(ngModel)]="form.mpr_fecha_afiliacion" [max]="hoy()"></ion-input>
+          </app-form-field>
+          <app-form-field label="Estado">
+            <ion-select name="estado" aria-label="Estado" interface="popover" [(ngModel)]="form.mpr_estado">
+              <ion-select-option *ngFor="let est of estadosEmpresa" [value]="est.valor">{{ est.etiqueta }}</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Fecha de emisión de la licencia" [required]="!seleccionada || !!seleccionada.mpr_fecha_emision_licencia"
+                          [control]="fechaLicencia.control"
+                          [hint]="seleccionada && !form.mpr_fecha_emision_licencia ? 'Pendiente en el padrón. Puedes completarla más adelante.' : undefined">
+            <ion-input name="fechaLicencia" #fechaLicencia="ngModel" aria-label="Fecha de emisión de la licencia de funcionamiento"
+                       [required]="!seleccionada || !!seleccionada.mpr_fecha_emision_licencia"
+                       type="date" [(ngModel)]="form.mpr_fecha_emision_licencia" [max]="hoy()"></ion-input>
+          </app-form-field>
+        </div>
+
+        <details class="empresa-opcionales">
+          <summary>Datos opcionales de constitución y registro</summary>
+          <div class="empresa-campos">
+            <app-form-field label="Fecha de constitución">
+              <ion-input name="fechaConstitucion" aria-label="Fecha de constitución" type="date"
+                         [(ngModel)]="form.mpr_fecha_constitucion" [max]="hoy()"></ion-input>
+            </app-form-field>
+            <app-form-field label="Resolución ASUSS">
+              <ion-input name="asuss" aria-label="Resolución ASUSS" appMask="codigo-registro"
+                         [(ngModel)]="form.mpr_nro_resolucion_asuss" placeholder="Ej. ASUSS/RA/0123/2026"></ion-input>
+            </app-form-field>
+            <app-form-field label="Matrícula SEPREC">
+              <ion-input name="seprec" aria-label="Matrícula SEPREC" appMask="codigo-registro"
+                         [(ngModel)]="form.mpr_seprec" placeholder="Ej. 00123456-2026"></ion-input>
+            </app-form-field>
+          </div>
+        </details>
+      </section>
+
+      <div class="empresa-formulario-acciones">
+        <ion-button type="button" fill="outline" (click)="volver()" [disabled]="guardando">Cancelar</ion-button>
+        <ion-button type="submit" [disabled]="guardando">
+          <ion-icon slot="start" [name]="seleccionada ? 'save-outline' : 'add-circle-outline'" aria-hidden="true"></ion-icon>
+          {{ guardando ? 'Guardando…' : (seleccionada ? 'Guardar cambios' : 'Registrar empresa') }}
+        </ion-button>
+      </div>
+    </form>
+  </div>
+  <!-- PLANILLAS DE COTIZACIÓN DE UNA EMPRESA -->
+  <ng-container *ngIf="vista==='planillas' && empresaPlanillas">
+    <div class="back-link" (click)="volverDePlanillas()">
+      <ion-icon name="chevron-back"></ion-icon> Volver a empresas
+    </div>
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-titulo">Planillas de cotización</h1>
+        <p class="page-subtitulo">{{ empresaPlanillas.mpr_razon_social }} · NIT {{ empresaPlanillas.mpr_nit }}</p>
+      </div>
+      <div class="page-header-actions hide-on-mobile">
+        <ion-button (click)="nuevaPlanilla()">
+          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva planilla
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargandoPlanillas">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando planillas...</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargandoPlanillas && planillas.length===0">
+      <ion-icon name="receipt-outline"></ion-icon>
+      <p>Esta empresa todavía no tiene planillas de cotización registradas</p>
+      <ion-button fill="outline" (click)="nuevaPlanilla()">
+        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar la primera
+      </ion-button>
+    </div>
+
+    <div class="planilla-tarjeta" *ngFor="let p of planillas">
+      <div class="planilla-cabecera">
+        <div>
+          <h3>{{ nombreMes(p.plc_periodo_mes) }} {{ p.plc_periodo_gestion }}</h3>
+          <p>
+            Registrada el {{ p.plc_fecha_registro | date:'dd/MM/yyyy' }}
+            · {{ p.plc_numero_empleados }} empleado(s) declarado(s)
+          </p>
+        </div>
+        <div class="planilla-acciones">
+          <span class="planilla-total">Bs {{ p.plc_total_general | number:'1.2-2' }}</span>
+          <ion-button fill="clear" size="small" (click)="editarPlanilla(p)" aria-label="Editar planilla">
+            <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+          </ion-button>
+          <ion-button fill="clear" size="small" color="danger" (click)="eliminarPlanilla(p)" aria-label="Eliminar planilla">
+            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+          </ion-button>
+        </div>
+      </div>
+
+      <!-- Un renglón por tipo de asegurado: de ahí que una planilla genere varios registros. -->
+      <div class="tabla-envoltorio">
+        <table class="planilla-detalle">
+          <thead>
+            <tr>
+              <th>Tipo de asegurado</th>
+              <th class="num">Titulares</th>
+              <th class="num">Beneficiarios</th>
+              <th class="num">Monto titulares</th>
+              <th class="num">Monto beneficiarios</th>
+              <th class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of p.detalles">
+              <td>{{ d.dpc_tipo_asegurado | titlecase }}</td>
+              <td class="num">{{ d.dpc_cantidad_titulares }}</td>
+              <td class="num">{{ d.dpc_cantidad_beneficiarios }}</td>
+              <td class="num">{{ d.dpc_monto_titulares | number:'1.2-2' }}</td>
+              <td class="num">{{ d.dpc_monto_beneficiarios | number:'1.2-2' }}</td>
+              <td class="num">{{ d.dpc_monto_total | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Total</td>
+              <td class="num">{{ p.plc_total_titulares_declarados }}</td>
+              <td class="num">{{ p.plc_total_beneficiarios_declarados }}</td>
+              <td class="num">{{ p.plc_total_titulares | number:'1.2-2' }}</td>
+              <td class="num">{{ p.plc_total_beneficiarios | number:'1.2-2' }}</td>
+              <td class="num">{{ p.plc_total_general | number:'1.2-2' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- El número de empleados es un dato declarado aparte: si no cuadra con
+           los titulares del detalle, conviene que se vea. -->
+      <p class="planilla-alerta" *ngIf="p.plc_total_titulares_declarados !== p.plc_numero_empleados">
+        <ion-icon name="alert-circle-outline"></ion-icon>
+        La cabecera declara {{ p.plc_numero_empleados }} empleado(s) y el detalle suma
+        {{ p.plc_total_titulares_declarados }} titular(es).
+      </p>
+    </div>
+  </ng-container>
+
+  <!-- ALTA / EDICIÓN DE UNA PLANILLA -->
+  <ng-container *ngIf="vista==='planilla-form' && empresaPlanillas">
+    <div class="back-link" (click)="volverAPlanillas()">
+      <ion-icon name="chevron-back"></ion-icon> Volver a las planillas
+    </div>
+    <div class="detalle-header">
+      <div class="detalle-header-icono"><ion-icon name="receipt-outline"></ion-icon></div>
+      <div class="detalle-header-texto">
+        <h2>{{ planillaEditada ? 'Editar planilla' : 'Nueva planilla de cotización' }}</h2>
+        <p>{{ empresaPlanillas.mpr_razon_social }}</p>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Período declarado</h3>
+        <ion-list>
+          <ion-item>
+            <ion-label position="stacked">Mes devengado *</ion-label>
+            <ion-select [(ngModel)]="formPlanilla.periodoMes">
+              <ion-select-option *ngFor="let m of meses" [value]="m.valor">{{ m.nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Gestión *</ion-label>
+            <ion-input type="number" inputmode="numeric" [(ngModel)]="formPlanilla.periodoGestion"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Fecha de registro de la planilla *</ion-label>
+            <ion-input type="date" [(ngModel)]="formPlanilla.fechaRegistro" [max]="hoy()"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Número de empleados *</ion-label>
+            <ion-input type="number" inputmode="numeric" min="0"
+                       [(ngModel)]="formPlanilla.numeroEmpleados" placeholder="Ej. 48"></ion-input>
+          </ion-item>
+        </ion-list>
+      </div>
+
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Detalle por tipo de asegurado</h3>
+        <p class="detalle-seccion-nota">
+          Llena sólo los tipos que la empresa tenga. Los que queden en cero no se registran.
+        </p>
+
+        <div class="tabla-envoltorio">
+          <table class="planilla-detalle editable">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th class="num">Titulares</th>
+                <th class="num">Beneficiarios</th>
+                <th class="num">Monto titulares (Bs)</th>
+                <th class="num">Monto beneficiarios (Bs)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let d of formPlanilla.detalles">
+                <td>{{ d.dpc_tipo_asegurado | titlecase }}</td>
+                <td class="num"><input type="number" min="0" step="1" [(ngModel)]="d.dpc_cantidad_titulares"
+                                       [attr.aria-label]="'Titulares de ' + d.dpc_tipo_asegurado"></td>
+                <td class="num"><input type="number" min="0" step="1" [(ngModel)]="d.dpc_cantidad_beneficiarios"
+                                       [attr.aria-label]="'Beneficiarios de ' + d.dpc_tipo_asegurado"></td>
+                <td class="num"><input type="number" min="0" step="0.01" [(ngModel)]="d.dpc_monto_titulares"
+                                       [attr.aria-label]="'Monto de titulares de ' + d.dpc_tipo_asegurado"></td>
+                <td class="num"><input type="number" min="0" step="0.01" [(ngModel)]="d.dpc_monto_beneficiarios"
+                                       [attr.aria-label]="'Monto de beneficiarios de ' + d.dpc_tipo_asegurado"></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td>
+                <td class="num">{{ totalColumna('dpc_cantidad_titulares') }}</td>
+                <td class="num">{{ totalColumna('dpc_cantidad_beneficiarios') }}</td>
+                <td class="num">{{ totalColumna('dpc_monto_titulares') | number:'1.2-2' }}</td>
+                <td class="num">{{ totalColumna('dpc_monto_beneficiarios') | number:'1.2-2' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <p class="planilla-total-form">Total de la planilla: <strong>Bs {{ totalPlanillaForm | number:'1.2-2' }}</strong></p>
+      </div>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardarPlanilla()"
+                    [disabled]="guardando||!planillaFormValida">
+          <ion-icon slot="start" name="save-outline"></ion-icon>
+          {{ planillaEditada ? 'Guardar cambios' : 'Registrar planilla' }}
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+</ion-content>

@@ -1,0 +1,179 @@
+.filtros-flota {
+  padding: 4px 16px 10px;
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(220px, 1fr);
+  gap: 8px 14px;
+  align-items: center;
+
+  ion-segment { max-width: 240px; }
+  ion-searchbar { padding: 0; --background: var(--ion-item-background, var(--ion-background-color)); }
+}
+
+.filtros-secundarios {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(145px, 190px) minmax(165px, 210px) minmax(260px, 1fr);
+  gap: 10px;
+
+  ion-select {
+    min-height: 42px;
+    border: 1px solid var(--ion-color-light-shade);
+    border-radius: 8px;
+    padding: 0 12px;
+    background: var(--ion-item-background, var(--ion-background-color));
+    font-size: 0.86rem;
+  }
+}
+
+.resultado-filtros {
+  grid-column: 1 / -1;
+  margin: -4px 0 0 4px;
+  color: var(--ion-color-medium);
+  font-size: 0.78rem;
+}
+
+.calendario-contenedor, .agenda-dia, .horarios-semanales {
+  margin: 12px 16px;
+  padding: 16px;
+  border: 1px solid var(--ion-color-light-shade);
+  border-radius: 12px;
+  background: var(--ion-item-background, var(--ion-background-color));
+}
+
+.calendario-toolbar, .agenda-dia-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+
+  h2 { margin: 0; font-size: 1.15rem; }
+  p { margin: 4px 0 0; color: var(--ion-color-medium); font-size: 0.85rem; }
+}
+
+.calendario-controles { display: flex; align-items: center; gap: 4px; }
+
+.calendario-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--ion-color-light-shade);
+  border-left: 1px solid var(--ion-color-light-shade);
+}
+
+.nombre-dia {
+  padding: 9px 4px;
+  text-align: center;
+  font-size: 0.77rem;
+  font-weight: 650;
+  color: var(--ion-color-medium);
+  border-right: 1px solid var(--ion-color-light-shade);
+  border-bottom: 1px solid var(--ion-color-light-shade);
+}
+
+.celda-dia {
+  min-width: 0;
+  min-height: 82px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--ion-text-color);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--ion-color-light-shade);
+  border-bottom: 1px solid var(--ion-color-light-shade);
+  cursor: pointer;
+  transition: background 120ms ease;
+
+  &:hover { background: rgba(var(--ion-color-primary-rgb), 0.06); }
+  &.otro-mes { color: var(--ion-color-medium); opacity: 0.55; }
+  &.hoy .numero-dia { outline: 1px solid var(--ion-color-primary); }
+  &.seleccionado { background: rgba(var(--ion-color-primary-rgb), 0.12); }
+}
+
+.numero-dia {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.84rem;
+  font-weight: 550;
+}
+
+.marcador-eventos {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  color: var(--ion-color-primary-shade);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.punto-evento { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--ion-color-primary); flex: 0 0 auto; }
+
+.leyenda-calendario {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  color: var(--ion-color-medium);
+  font-size: 0.76rem;
+}
+
+.agenda-dia-header { margin-bottom: 12px; }
+.agenda-vacia { padding: 18px 4px; text-align: center; color: var(--ion-color-medium); font-size: 0.9rem; }
+
+.agenda-card {
+  display: grid;
+  grid-template-columns: minmax(145px, 190px) 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 6px;
+  border-top: 1px solid var(--ion-color-light-shade);
+
+  &.inactiva { opacity: 0.5; }
+}
+
+.agenda-hora { display: flex; align-items: center; gap: 7px; font-size: 0.88rem; }
+.agenda-hora ion-icon { color: var(--ion-color-primary); }
+.agenda-detalle { display: flex; flex-direction: column; gap: 5px; font-size: 0.84rem; }
+.tipo-programacion { color: var(--ion-color-primary); font-size: 0.76rem; font-weight: 650; text-transform: uppercase; }
+.turno-personal { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip-personal { display: inline-block; padding: 3px 8px; border-radius: 12px; background: rgba(var(--ion-color-primary-rgb), 0.1); color: var(--ion-color-primary-shade); font-size: 0.72rem; }
+
+.horarios-semanales { padding-top: 12px; }
+.horarios-semanales h2 { margin: 0 0 4px; font-size: 1rem; }
+.horarios-semanales > p { margin: 0 0 8px; color: var(--ion-color-medium); font-size: 0.8rem; }
+.horario-recurrente { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--ion-color-light-shade); font-size: 0.86rem; &.inactiva { opacity: 0.5; } }
+
+.lista-personal-seleccionable { display: flex; flex-direction: column; gap: 6px; padding: 0 16px; }
+.personal-opcion { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ion-color-light-shade); cursor: pointer; transition: background 0.15s, border-color 0.15s;
+  ion-icon { font-size: 1.3rem; color: var(--ion-color-medium); flex-shrink: 0; }
+  div { display: flex; flex-direction: column; gap: 2px; }
+  .personal-nombre { font-size: 0.9rem; font-weight: 500; }
+  .personal-tipo { font-size: 0.76rem; color: var(--ion-color-medium); }
+  &.seleccionado { background: rgba(var(--ion-color-primary-rgb), 0.08); border-color: var(--ion-color-primary); ion-icon { color: var(--ion-color-primary); } }
+}
+
+.sin-resultados { padding: 32px 0; text-align: center; color: var(--ion-color-medium); ion-icon { font-size: 2.5rem; display: block; margin: 0 auto 8px; } }
+.detalle-header-icono { background: var(--ion-color-primary); }
+
+@media (max-width: 760px) {
+  .filtros-flota { grid-template-columns: 1fr; }
+  .filtros-flota ion-segment { max-width: none; }
+  .filtros-secundarios { grid-template-columns: 1fr 1fr; }
+  .selector-vehiculo { grid-column: 1 / -1; }
+  .calendario-contenedor, .agenda-dia, .horarios-semanales { margin: 10px 8px; padding: 11px; }
+  .celda-dia { min-height: 60px; padding: 4px; gap: 5px; }
+  .marcador-eventos { font-size: 0; }
+  .marcador-eventos .punto-evento { width: 8px; height: 8px; }
+  .agenda-card { grid-template-columns: 1fr auto; gap: 8px; }
+  .agenda-hora { grid-column: 1 / -1; }
+  .agenda-detalle { grid-column: 1; }
+  .agenda-card > ion-button { grid-column: 2; grid-row: 1 / span 2; }
+  .agenda-dia-header { align-items: flex-start; }
+}

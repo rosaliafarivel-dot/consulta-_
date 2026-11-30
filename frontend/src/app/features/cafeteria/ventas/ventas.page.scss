@@ -1,0 +1,29 @@
+@use '../comun';
+
+.pos { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 0 16px 24px; align-items: start; }
+@media (max-width: 900px) { .pos { grid-template-columns: 1fr; } }
+
+.grid-articulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tarjeta-articulo {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left;
+  padding: 12px; border-radius: 12px; border: 1px solid var(--ion-color-step-150, #d9d9d9);
+  background: var(--ion-card-background, #fff); color: inherit; cursor: pointer;
+  &:disabled { opacity: .5; cursor: not-allowed; }
+  .precio { font-weight: 600; }
+}
+
+.pos-carrito {
+  padding: 12px; border-radius: 12px; border: 1px solid var(--ion-color-step-150, #d9d9d9);
+  h2 { margin: 0 0 8px; font-size: 1.05rem; }
+}
+.linea { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
+.linea-nombre small { display: block; opacity: .7; }
+.linea-cant { display: flex; align-items: center; gap: 4px; }
+.bloque { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.cliente-sel { display: flex; justify-content: space-between; align-items: center; }
+.totales { display: flex; flex-direction: column; gap: 4px; margin: 12px 0;
+  > div { display: flex; justify-content: space-between; }
+  .total { font-weight: 700; font-size: 1.1rem; }
+}
+
+.tarjeta-articulo .foto { width: 100%; height: 90px; border-radius: 8px; overflow: hidden; background: var(--ion-color-light); }

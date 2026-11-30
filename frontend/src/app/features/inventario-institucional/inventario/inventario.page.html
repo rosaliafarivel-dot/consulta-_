@@ -1,0 +1,91 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Inventario institucional</h1>
+      <p class="page-subtitulo">Existencias por producto y lote · {{ datos?.total ?? 0 }} producto(s)</p>
+    </div>
+    <div class="page-header-actions">
+      <ion-button fill="outline" size="small" [disabled]="exportando || !datos?.total" (click)="exportarPdf()"><ion-icon name="document-text-outline" slot="start"></ion-icon>PDF</ion-button>
+      <ion-button fill="outline" size="small" [disabled]="exportando || !datos?.total" (click)="exportarExcel()"><ion-icon name="grid-outline" slot="start"></ion-icon>Excel</ion-button>
+      <ion-button fill="outline" size="small" [disabled]="exportando || !datos?.total" (click)="hojaDeConteo()"><ion-icon name="clipboard-outline" slot="start"></ion-icon>Hoja de conteo</ion-button>
+      <ion-button fill="outline" size="small" (click)="cargar()"><ion-icon name="refresh-outline" slot="start"></ion-icon>Actualizar</ion-button>
+    </div>
+  </div>
+
+  <div class="kpi-grid" *ngIf="datos">
+    <app-stat-card [valor]="datos.resumen.con_stock" etiqueta="Con stock" icono="cube-outline" tono="primary"></app-stat-card>
+    <app-stat-card [valor]="datos.resumen.sin_stock" etiqueta="Sin stock" icono="alert-circle-outline" tono="danger"></app-stat-card>
+    <app-stat-card [valor]="datos.resumen.stock_bajo" etiqueta="Stock bajo" icono="trending-down-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="datos.resumen.por_vencer" etiqueta="Por vencer (90 d)" icono="time-outline" tono="warning"></app-stat-card>
+    <app-stat-card [valor]="datos.resumen.vencidos" etiqueta="Vencidos" icono="close-circle-outline" tono="danger"></app-stat-card>
+    <app-stat-card [valor]="((datos.resumen.valor_total | number:'1.2-2') ?? '') + ' Bs'" etiqueta="Valor del inventario" icono="cash-outline" tono="success"></app-stat-card>
+  </div>
+
+  <div class="barra">
+    <input class="campo buscar" type="search" placeholder="Buscar por código, nombre, concentración o grupo…" aria-label="Buscar producto"
+           [ngModel]="buscar" (ngModelChange)="alEscribir($event)" />
+    <select class="campo" [(ngModel)]="almacenId" (change)="filtrar()" aria-label="Almacén">
+      <option value="">Todos los almacenes</option>
+      <option *ngFor="let a of catalogos?.almacenes" [ngValue]="a.id">{{ a.nombre }}</option>
+    </select>
+    <select class="campo" [(ngModel)]="partida" (change)="filtrar()" aria-label="Partida">
+      <option value="">Todas las partidas</option>
+      <option *ngFor="let p of catalogos?.partidas" [value]="p.codigo">{{ p.codigo }} · {{ p.nombre }}</option>
+    </select>
+    <select class="campo" [(ngModel)]="grupo" (change)="filtrar()" aria-label="Grupo">
+      <option value="">Todos los grupos</option>
+      <option *ngFor="let g of grupos" [value]="g">{{ g }}</option>
+    </select>
+    <select class="campo" [(ngModel)]="estadoStock" (change)="filtrar()" aria-label="Estado de stock">
+      <option value="">Todo stock</option><option value="NORMAL">Normal</option><option value="STOCK_BAJO">Stock bajo</option><option value="SIN_STOCK">Sin stock</option>
+    </select>
+    <select class="campo" [(ngModel)]="vencimiento" (change)="filtrar()" aria-label="Vencimiento">
+      <option value="">Todo vencimiento</option><option value="VIGENTE">Vigente</option><option value="PROXIMO">Por vencer</option><option value="VENCIDO">Vencido</option>
+    </select>
+    <ion-item lines="none"><ion-checkbox [(ngModel)]="soloConStock" (ionChange)="filtrar()" labelPlacement="end">Solo con stock</ion-checkbox></ion-item>
+  </div>
+
+  <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando...</p></div>
+
+  <div class="panel" *ngIf="!cargando && datos">
+    <app-empty-state *ngIf="datos.items.length === 0" icono="cube-outline" titulo="Sin productos" subtitulo="Ningún producto coincide con los filtros."></app-empty-state>
+    <div class="tabla-wrap" *ngIf="datos.items.length > 0">
+      <table class="tabla">
+        <thead><tr><th></th><th>LINAME</th><th>Producto</th><th>Partida</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Próx. vencim.</th><th>Estado</th><th class="num">Valor (Bs)</th></tr></thead>
+        <tbody>
+          <ng-container *ngFor="let f of datos.items">
+            <tr [class.vencido]="f.estado_vencimiento === 'VENCIDO'" [class.por-vencer]="f.estado_vencimiento === 'PROXIMO' || f.estado_stock === 'STOCK_BAJO'">
+              <td><button type="button" class="expandir" *ngIf="f.lotes.length" (click)="alternar(f)" [attr.aria-expanded]="expandidos.has(f.id)" aria-label="Ver lotes"><ion-icon [name]="expandidos.has(f.id) ? 'chevron-down-outline' : 'chevron-forward-outline'"></ion-icon></button></td>
+              <td>{{ f.codigo }}</td>
+              <td><strong>{{ f.nombre }}</strong> <span class="sec" *ngIf="f.concentracion">{{ f.concentracion }}</span><br><span class="sec">{{ f.forma_farmaceutica }} · {{ f.unidad_presentacion }}</span></td>
+              <td>{{ f.partida?.codigo || '—' }}</td>
+              <td class="num"><strong>{{ f.stock_total | number }}</strong></td>
+              <td class="num">{{ f.stock_minimo | number }}<span class="sec" *ngIf="f.minimo_especifico && almacenId" title="Mínimo propio de este almacén"> ●</span>
+                <div class="sec" *ngIf="!almacenId && f.minimos_almacen.length" style="font-size:.7rem"><span *ngFor="let m of f.minimos_almacen; let last = last" [style.color]="m.stock <= m.minimo ? 'var(--ion-color-danger)' : null">{{ m.almacen.replace('REGIONAL ', '') }}: {{ m.stock }}/{{ m.minimo }}{{ last ? '' : ' · ' }}</span></div>
+                <button type="button" class="expandir" *ngIf="puedeSupervisar" (click)="editarMinimo(f)" aria-label="Editar stock mínimo"><ion-icon name="create-outline"></ion-icon></button></td>
+              <td>{{ f.proximo_vencimiento ? (f.proximo_vencimiento | date:'dd/MM/yyyy') : '—' }}<br>
+                <app-status-chip *ngIf="f.estado_vencimiento !== 'SIN_VENCIMIENTO'" [tono]="tonoVenc(f.estado_vencimiento)" [texto]="textoVenc(f.estado_vencimiento)"></app-status-chip></td>
+              <td><app-status-chip [tono]="tonoStock(f)" [texto]="textoStock(f)"></app-status-chip></td>
+              <td class="num">{{ f.valor_total | number:'1.2-2' }}</td>
+            </tr>
+            <tr class="detalle-lotes" *ngIf="expandidos.has(f.id)">
+              <td colspan="9">
+                <table class="tabla">
+                  <thead><tr><th>Almacén</th><th>Lote</th><th>Ingreso</th><th>Vencimiento</th><th>Proveedor</th><th class="num">Cantidad</th><th class="num">P. unit.</th><th class="num">Valor</th></tr></thead>
+                  <tbody>
+                    <tr *ngFor="let l of f.lotes">
+                      <td>{{ l.almacen }}</td><td>{{ l.codigo_lote }}</td><td>{{ l.fecha_ingreso ? (l.fecha_ingreso | date:'dd/MM/yyyy') : '—' }}</td>
+                      <td>{{ l.fecha_vencimiento ? (l.fecha_vencimiento | date:'dd/MM/yyyy') : 'No aplica' }}</td><td>{{ l.proveedor || '—' }}</td>
+                      <td class="num">{{ l.cantidad_actual | number }}</td><td class="num">{{ l.precio_unitario | number:'1.2-4' }}</td><td class="num">{{ l.valor_actual | number:'1.2-2' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+    <app-paginador [pagina]="pagina" [total]="datos.total" [porPagina]="porPagina" (paginaCambio)="cambiarPagina($event)"></app-paginador>
+  </div>
+</ion-content>

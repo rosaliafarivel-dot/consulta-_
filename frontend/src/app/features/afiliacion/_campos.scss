@@ -1,0 +1,42 @@
+// Tratamiento común de formularios del módulo de afiliación.
+//
+// Dos cosas que hay que resolver en cada pantalla y conviene no duplicar:
+//  1. `app-section-card` deja el cuerpo a sangre completa a propósito (para
+//     listas que ocupan todo el ancho), así que el contenido pone su margen.
+//  2. Un `ion-input` vacío no dibuja borde alguno: el campo queda invisible
+//     hasta que tiene texto. Se le da una caja para que se vea dónde escribir.
+
+@mixin margen-en-tarjeta {
+  padding-inline: var(--space-4);
+}
+
+@mixin caja-de-campo {
+  ion-input,
+  ion-select,
+  ion-textarea {
+    --padding-start: 12px;
+    --padding-end: 12px;
+    --padding-top: 9px;
+    --padding-bottom: 9px;
+    --background: var(--surface-raised, #fff);
+    --placeholder-color: var(--text-secondary);
+    --placeholder-opacity: 1;
+    min-height: 42px;
+    border: 1px solid var(--border-strong, rgba(0, 0, 0, .14));
+    border-radius: var(--radius-md, 10px);
+    background: var(--surface-raised, #fff);
+    font-size: 14.5px;
+  }
+
+  ion-select {
+    display: flex;
+    align-items: center;
+    padding-inline: 12px;
+  }
+
+  ion-input.has-focus,
+  ion-select.select-expanded {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 16%, transparent);
+  }
+}

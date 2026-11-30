@@ -1,0 +1,20 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Activos dados de baja</h1>
+      <p class="page-subtitulo">Para dar de baja un activo ábralo en Inventario (sólo administradores)</p>
+    </div>
+  </div>
+  <div class="form-panel">
+    <app-section-card [titulo]="'Bajas (' + total + ')'">
+      <ion-progress-bar *ngIf="cargando" type="indeterminate"></ion-progress-bar>
+      <p class="page-subtitulo ayuda">Toque una fila o <ion-icon name="document-text-outline"></ion-icon> para abrir el acta de baja; con <ion-icon name="qr-code-outline"></ion-icon> se imprime la etiqueta QR.</p>
+      <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true" [acciones]="acciones"
+        [buscable]="true" placeholderBusqueda="Buscar por código o nombre…" [textoBusqueda]="q"
+        [servidor]="true" [total]="total" [paginaActual]="pagina" [porPagina]="porPagina"
+        (busqueda)="alBuscarTexto($event)" (paginaCambio)="buscar($event)"
+        (accionEjecutada)="ejecutarAccion($event)" mensajeVacio="No hay activos dados de baja" (filaSeleccionada)="actaBaja($event)">
+      </app-data-table>
+    </app-section-card>
+  </div>
+</ion-content>

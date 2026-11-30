@@ -1,0 +1,351 @@
+<ion-header>
+  <ion-toolbar color="primary">
+    <ion-buttons slot="start" *ngIf="vista!=='listado'">
+      <ion-back-button (click)="volver()" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ vista==='listado' ? 'Usuarios' : vista==='nuevo' ? 'Nuevo usuario' : 'Usuario' }}</ion-title>
+    <ion-buttons slot="end" *ngIf="vista==='listado'">
+      <ion-button (click)="abrirNuevo()" aria-label="Nuevo usuario">
+        <ion-icon slot="icon-only" name="person-add-outline"></ion-icon>
+      </ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+  <ion-toolbar *ngIf="vista==='listado'" color="primary">
+    <ion-searchbar placeholder="Buscar por usuario, nombre o email..." (ionInput)="filtrar($event)" debounce="300"></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <!-- ═════════ LISTADO ═════════ -->
+  <ng-container *ngIf="vista==='listado'">
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando usuarios...</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && errorCarga">
+      <ion-icon name="cloud-offline-outline"></ion-icon>
+      <p>No se pudieron cargar los usuarios</p>
+      <ion-button size="small" fill="outline" (click)="reintentar()">Reintentar</ion-button>
+    </div>
+
+    <ng-container *ngIf="!cargando && !errorCarga">
+      <div class="filtros">
+        <div class="filtro campo-sb">
+          <span class="campo-sb__etq">Rol</span>
+          <app-select-buscable [(ngModel)]="filtroRol" (cambio)="aplicarFiltros()" [opciones]="opcionesRol"
+            textoVacio="Todos los roles" placeholderBusqueda="Buscar rol…" ariaLabel="Filtrar por rol"></app-select-buscable>
+        </div>
+        <ion-item lines="none" class="filtro">
+          <ion-label position="stacked">Estado</ion-label>
+          <ion-select [(ngModel)]="filtroEstado" (ionChange)="aplicarFiltros()" interface="popover">
+            <ion-select-option value="">Todos</ion-select-option>
+            <ion-select-option value="activo">Activo</ion-select-option>
+            <ion-select-option value="inactivo">Inactivo</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </div>
+
+      <p class="seccion-titulo">{{ filtrados.length }} de {{ usuarios.length }} usuario(s)</p>
+
+      <div class="lista-usuarios-mobile">
+        <ion-item *ngFor="let u of filtrados" button detail (click)="verDetalle(u)" class="item-usuario">
+          <app-usuario-avatar slot="start" [usuarioId]="u.srs_id" [iniciales]="iniciales(u)" [tieneFoto]="u.srs_tiene_foto" [version]="u.srs_foto_version" [tamano]="42"></app-usuario-avatar>
+          <ion-label>
+            <h2>{{ u.srs_nombre }} {{ u.srs_apellido }}</h2>
+            <p>&#64;{{ u.srs_usuario }} · {{ u.srs_email }}</p>
+            <p class="usuario-rol">{{ nombreRol(u) }}<ng-container *ngIf="u.srs_zonas_ids?.length"> · {{ u.srs_zonas_ids!.length }} zona(s)</ng-container></p>
+          </ion-label>
+          <ion-badge slot="end" [color]="u.srs_estado==='activo'?'success':'medium'">{{ u.srs_estado }}</ion-badge>
+        </ion-item>
+      </div>
+
+      <div class="lista-usuarios-desktop">
+        <div class="tabla-usuarios-wrapper">
+          <table class="tabla-usuarios">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Zonas</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let u of filtrados" (click)="verDetalle(u)">
+                <td class="col-usuario">
+                  <app-usuario-avatar [usuarioId]="u.srs_id" [iniciales]="iniciales(u)" [tieneFoto]="u.srs_tiene_foto" [version]="u.srs_foto_version" [tamano]="36"></app-usuario-avatar>
+                  <div>
+                    <span class="nombre-completo">{{ u.srs_nombre }} {{ u.srs_apellido }}</span>
+                    <span class="nombre-usuario">&#64;{{ u.srs_usuario }}</span>
+                  </div>
+                </td>
+                <td class="col-email">{{ u.srs_email }}</td>
+                <td class="col-rol">
+                  {{ nombreRol(u) }}
+                  <ion-badge *ngIf="u.srs_excepciones_modulos" color="warning" class="mini" title="Módulos con excepción respecto de su rol">{{ u.srs_excepciones_modulos }} excep.</ion-badge>
+                </td>
+                <td class="col-zonas">
+                  <span *ngIf="u.srs_zonas_ids?.length; else todasZonas" [title]="nombresZonas(u)">{{ nombresZonas(u) }}</span>
+                  <ng-template #todasZonas><span class="texto-suave">Todas</span></ng-template>
+                </td>
+                <td class="col-estado">
+                  <ion-badge [color]="u.srs_estado==='activo'?'success':'medium'">{{ u.srs_estado }}</ion-badge>
+                </td>
+                <td class="col-accion">
+                  <ion-icon name="chevron-forward-outline" class="fila-flecha"></ion-icon>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sin-resultados" *ngIf="filtrados.length===0">
+        <ion-icon name="search-outline"></ion-icon>
+        <p *ngIf="hayFiltros">Ningún usuario coincide con la búsqueda o los filtros</p>
+        <p *ngIf="!hayFiltros">Todavía no hay usuarios</p>
+      </div>
+    </ng-container>
+  </ng-container>
+
+  <!-- ═════════ DETALLE ═════════ -->
+  <ng-container *ngIf="vista==='detalle' && seleccionado">
+    <div class="detalle-header">
+      <div class="detalle-header-interior">
+        <div class="detalle-foto">
+          <app-usuario-avatar [usuarioId]="seleccionado.srs_id" [iniciales]="iniciales(seleccionado)" [tieneFoto]="seleccionado.srs_tiene_foto" [version]="seleccionado.srs_foto_version" [tamano]="80"></app-usuario-avatar>
+        </div>
+        <div class="detalle-info">
+          <h2>{{ seleccionado.srs_nombre }} {{ seleccionado.srs_apellido }}</h2>
+          <p>&#64;{{ seleccionado.srs_usuario }} · {{ nombreRol(seleccionado) }}</p>
+          <ion-badge [color]="seleccionado.srs_estado==='activo'?'success':'medium'">{{ seleccionado.srs_estado }}</ion-badge>
+          <div class="foto-acciones">
+            <ion-button size="small" fill="outline" color="light" [disabled]="subiendoFoto" (click)="archivoFoto.click()">
+              <ion-icon slot="start" name="camera-outline"></ion-icon>
+              {{ seleccionado.srs_tiene_foto ? 'Cambiar foto' : 'Subir foto' }}
+            </ion-button>
+            <ion-button size="small" fill="clear" color="light" *ngIf="seleccionado.srs_tiene_foto" [disabled]="subiendoFoto" (click)="quitarFoto()">
+              <ion-icon slot="start" name="trash-outline"></ion-icon>Quitar
+            </ion-button>
+            <ion-spinner name="dots" *ngIf="subiendoFoto"></ion-spinner>
+          </div>
+          <input #archivoFoto type="file" class="archivo-oculto" accept="image/jpeg,image/png,image/webp" aria-label="Elegir foto de perfil" (change)="alElegirFoto($event)" />
+        </div>
+      </div>
+    </div>
+
+    <ion-segment [value]="pestana" (ionChange)="cambiarPestana($any($event).detail.value)" class="pestanas">
+      <ion-segment-button value="datos"><ion-label>Datos</ion-label></ion-segment-button>
+      <ion-segment-button value="permisos"><ion-label>Permisos</ion-label></ion-segment-button>
+      <ion-segment-button value="zonas"><ion-label>Zonas</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <!-- Datos y acceso -->
+    <div class="form-contenido" *ngIf="pestana==='datos'">
+      <p class="form-seccion">Datos personales</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre</ion-label>
+          <ion-input [(ngModel)]="form.srs_nombre"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido</ion-label>
+          <ion-input [(ngModel)]="form.srs_apellido"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Email</ion-label>
+          <ion-input type="email" [(ngModel)]="form.srs_email"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cargo</ion-label>
+          <ion-input [(ngModel)]="form.srs_cargo" maxlength="80" placeholder="Ej.: Jefe de Enfermería"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input type="tel" [(ngModel)]="form.srs_telefono" maxlength="20"></ion-input>
+        </ion-item>
+      </ion-list>
+      <p class="form-seccion">Acceso al sistema</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Usuario</ion-label>
+          <ion-input [(ngModel)]="form.srs_usuario"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Nueva contraseña (dejar vacío para no cambiar; mínimo 8 caracteres)</ion-label>
+          <ion-input type="password" [(ngModel)]="form.srs_contrasena" placeholder="••••••••" autocomplete="new-password"></ion-input>
+        </ion-item>
+        <div class="campo-sb campo-sb--form">
+          <span class="campo-sb__etq">Rol</span>
+          <app-select-buscable [(ngModel)]="form.srs_rol_id" [disabled]="esYo(seleccionado)" [opciones]="opcionesRol"
+            placeholder="Seleccionar rol…" placeholderBusqueda="Buscar rol…" ariaLabel="Rol del usuario"></app-select-buscable>
+        </div>
+      </ion-list>
+      <p class="nota" *ngIf="esYo(seleccionado)">No puedes cambiar tu propio rol ni darte de baja.</p>
+      <p class="nota" *ngIf="descripcionRol(form.srs_rol_id)">{{ descripcionRol(form.srs_rol_id) }}. Al cambiar el rol, cambian los módulos a los que accede.</p>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+          <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
+        </ion-button>
+      </div>
+
+      <p class="form-seccion">Estado de la cuenta</p>
+      <p class="nota" *ngIf="seleccionado.srs_estado==='activo'">
+        La cuenta está activa. Al darla de baja la persona ya no podrá iniciar sesión; sus registros se conservan y puedes reactivarla cuando quieras.
+      </p>
+      <p class="nota" *ngIf="seleccionado.srs_estado!=='activo'">
+        La cuenta está dada de baja: no puede iniciar sesión. Reactívala para devolverle el acceso.
+      </p>
+      <div class="botones-accion">
+        <ion-button *ngIf="seleccionado.srs_estado==='activo'" expand="block" fill="outline" color="danger" (click)="cambiarEstado()" [disabled]="guardando || esYo(seleccionado)">
+          <ion-icon slot="start" name="person-remove-outline"></ion-icon>Dar de baja
+        </ion-button>
+        <ion-button *ngIf="seleccionado.srs_estado!=='activo'" expand="block" fill="outline" color="success" (click)="cambiarEstado()" [disabled]="guardando">
+          <ion-icon slot="start" name="person-add-outline"></ion-icon>Reactivar cuenta
+        </ion-button>
+      </div>
+    </div>
+
+    <!-- Permisos -->
+    <div class="form-contenido" *ngIf="pestana==='permisos'">
+      <div class="cargando-contenedor" *ngIf="cargandoPermisos">
+        <ion-spinner name="crescent"></ion-spinner><p>Cargando permisos...</p>
+      </div>
+      <div class="sin-resultados" *ngIf="errorPermisos && !cargandoPermisos">
+        <ion-icon name="cloud-offline-outline"></ion-icon>
+        <p>No se pudieron cargar los permisos</p>
+        <ion-button size="small" fill="outline" (click)="reintentarPermisos()">Reintentar</ion-button>
+      </div>
+
+      <ng-container *ngIf="permisos && !cargandoPermisos">
+        <p class="form-seccion">Módulos de {{ permisos.rolNombre }}</p>
+        <p class="nota">
+          Por defecto el usuario ve los módulos de su rol. Activa o desactiva un módulo para darle o quitarle acceso
+          solo a esta persona; esos cambios se marcan como <strong>excepción</strong>. Lo que puede hacer dentro de
+          cada módulo sigue dependiendo de su rol.
+        </p>
+        <ion-list>
+          <ion-item *ngFor="let f of filasPermiso" lines="full">
+            <ion-toggle [checked]="f.efectivo" [disabled]="moduloBloqueado(f)" (ionChange)="f.efectivo = $any($event).detail.checked">
+              {{ f.modulo.mdl_nombre }}
+              <span class="permiso-sub" *ngIf="f.modulo.mdl_grupo">{{ f.modulo.mdl_grupo }}</span>
+            </ion-toggle>
+            <ion-badge slot="end" *ngIf="esExcepcion(f)" [color]="f.efectivo ? 'success' : 'danger'" class="mini">
+              {{ f.efectivo ? 'Se agrega' : 'Se quita' }}
+            </ion-badge>
+            <ion-badge slot="end" *ngIf="moduloBloqueado(f)" color="medium" class="mini">Obligatorio</ion-badge>
+          </ion-item>
+        </ion-list>
+        <p class="nota" *ngIf="cantidadExcepciones">{{ cantidadExcepciones }} excepción(es) respecto del rol.</p>
+        <div class="botones-accion fila">
+          <ion-button fill="outline" (click)="restablecerPermisos()" [disabled]="guardando || !cantidadExcepciones">
+            <ion-icon slot="start" name="refresh-outline"></ion-icon>Volver a los del rol
+          </ion-button>
+          <ion-button color="primary" (click)="guardarPermisos()" [disabled]="guardando || !permisosModificados">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Guardar permisos
+          </ion-button>
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- Zonas -->
+    <div class="form-contenido" *ngIf="pestana==='zonas'">
+      <p class="form-seccion">Zonas de activos fijos</p>
+      <p class="nota" *ngIf="esAdminSeleccionado">Los administradores ven todas las zonas, sin importar lo que se marque acá.</p>
+      <p class="nota" *ngIf="!esAdminSeleccionado">
+        Con zonas marcadas, el usuario solo ve los activos fijos de esas zonas (listado, fichas, salidas y reportes).
+        Sin ninguna marcada, ve todas.
+      </p>
+
+      <div class="sin-resultados" *ngIf="!zonas.length">
+        <ion-icon name="map-outline"></ion-icon>
+        <p>No hay zonas de activos fijos para asignar</p>
+      </div>
+
+      <ng-container *ngIf="zonas.length">
+        <ng-container *ngTemplateOutlet="listaZonas; context: { lista: zonasSel }"></ng-container>
+        <div class="botones-accion">
+          <ion-button expand="block" color="primary" (click)="guardarZonas()" [disabled]="guardando || !zonasModificadas">
+            <ion-icon slot="start" name="save-outline"></ion-icon>Guardar zonas
+          </ion-button>
+        </div>
+      </ng-container>
+    </div>
+  </ng-container>
+
+  <!-- ═════════ NUEVO ═════════ -->
+  <ng-container *ngIf="vista==='nuevo'">
+    <div class="form-contenido">
+      <p class="form-seccion">Datos personales</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre *</ion-label>
+          <ion-input [(ngModel)]="form.srs_nombre" placeholder="Nombre"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Apellido *</ion-label>
+          <ion-input [(ngModel)]="form.srs_apellido" placeholder="Apellido"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Email *</ion-label>
+          <ion-input type="email" [(ngModel)]="form.srs_email" placeholder="correo@integra.gob.bo"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Cargo</ion-label>
+          <ion-input [(ngModel)]="form.srs_cargo" maxlength="80" placeholder="Ej.: Jefe de Enfermería"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Teléfono</ion-label>
+          <ion-input type="tel" [(ngModel)]="form.srs_telefono" maxlength="20"></ion-input>
+        </ion-item>
+      </ion-list>
+      <p class="form-seccion">Acceso al sistema</p>
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Nombre de usuario * (3 a 40: letras, números, . _ -)</ion-label>
+          <ion-input [(ngModel)]="form.srs_usuario" placeholder="usuario" autocomplete="off"></ion-input>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Contraseña * (mínimo 8 caracteres)</ion-label>
+          <ion-input type="password" [(ngModel)]="form.srs_contrasena" placeholder="••••••••" autocomplete="new-password"></ion-input>
+        </ion-item>
+        <div class="campo-sb campo-sb--form">
+          <span class="campo-sb__etq">Rol *</span>
+          <app-select-buscable [(ngModel)]="form.srs_rol_id" [opciones]="opcionesRol"
+            placeholder="Seleccionar rol…" placeholderBusqueda="Buscar rol…" ariaLabel="Rol del usuario"></app-select-buscable>
+        </div>
+      </ion-list>
+      <ng-container *ngIf="zonas.length">
+        <p class="form-seccion">Zonas de activos fijos (opcional; vacío = todas)</p>
+        <ng-container *ngTemplateOutlet="listaZonas; context: { lista: zonasNuevo }"></ng-container>
+      </ng-container>
+      <p class="nota">Después de crearlo podrás subir su foto y ajustar sus permisos.</p>
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando || !form.srs_nombre || !form.srs_apellido || !form.srs_usuario || !form.srs_contrasena">
+          <ion-icon slot="start" name="person-add-outline"></ion-icon>Crear usuario
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Selector de zonas con buscador: lo usan la ficha y el alta -->
+  <ng-template #listaZonas let-lista="lista">
+    <div class="zonas-buscar">
+      <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+      <input type="text" [(ngModel)]="busquedaZona" placeholder="Buscar zona…" aria-label="Buscar zona" autocomplete="off" />
+    </div>
+    <div class="zonas-acciones">
+      <ion-button size="small" fill="clear" (click)="marcarTodasZonas(lista)" title="Marca todas las zonas, incluso las que el buscador oculta">Marcar todas</ion-button>
+      <ion-button size="small" fill="clear" (click)="quitarTodasZonas(lista)">Quitar todas</ion-button>
+      <span class="texto-suave">{{ lista.length }} de {{ zonas.length }}</span>
+    </div>
+    <ion-list class="zonas-lista">
+      <ion-item *ngFor="let z of zonasVisibles" lines="full">
+        <ion-checkbox [checked]="estaZonaMarcada(lista, z.id)" (ionChange)="alternarZona(lista, z.id, $any($event).detail.checked)">{{ z.nombre }}</ion-checkbox>
+      </ion-item>
+      <ion-item *ngIf="!zonasVisibles.length" lines="none"><ion-label class="texto-suave">Ninguna zona coincide con «{{ busquedaZona }}»</ion-label></ion-item>
+    </ion-list>
+  </ng-template>
+</ion-content>

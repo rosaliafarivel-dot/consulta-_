@@ -2,9 +2,9 @@
  * Matrícula del asegurado (CNS).
  *
  * Clave de once caracteres, ocho números y tres letras, que se escribe en tres
- * bloques: `AAAA-MMDD-XYZ`.
+ * bloques: `AA-MMDD-XYZ`.
  *
- *   AAAA  año de nacimiento (cuatro dígitos)
+ *   AA    dos últimos dígitos del año de nacimiento
  *   MM    mes de nacimiento; **a las mujeres se les suma 50** (enero 01/51 …
  *         diciembre 12/62). Es lo único que distingue el género en la clave.
  *   DD    día de nacimiento
@@ -25,6 +25,7 @@
  * sus datos después no la cambia.
  */
 
+const ApiError = require('./api-error');
 const MESES_MUJER = 50;
 
 /** Primera letra útil, en mayúscula. Devuelve '' si no hay ninguna. */
@@ -69,7 +70,7 @@ function generarMatricula({ fechaNacimiento, sexo, nombres, primerApellido, segu
   const tresLetras = letras({ primerApellido, segundoApellido, nombres });
   if (!fecha || !tresLetras || tresLetras.length !== 3) return null;
 
-  const anio = fecha.getUTCFullYear();
+  const anio = String(fecha.getUTCFullYear() % 100).padStart(2, '0');
   const mes = mesDeLaClave(fecha.getUTCMonth() + 1, sexo);
   const dia = fecha.getUTCDate();
 
@@ -92,7 +93,7 @@ async function generarMatriculaUnica(persona, estaTomada) {
     const candidata = `${base}${n}`;
     if (!(await estaTomada(candidata))) return candidata;
   }
-  throw new Error(`No hay dígito de diferenciación libre para la matrícula ${base}`);
+  throw new ApiError(409, 'matricula_sin_disponibilidad', 'No hay dígito de diferenciación libre para la matrícula generada. Solicite revisión antes de registrar otra persona con esos datos.');
 }
 
 module.exports = { generarMatricula, generarMatriculaUnica, MESES_MUJER };

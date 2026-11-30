@@ -1,0 +1,33 @@
+<ion-content>
+  <div class="page-header">
+    <div class="page-header-left">
+      <h1 class="page-titulo">Catálogos de activos</h1>
+      <p class="page-subtitulo">Categorías, zonas y áreas</p>
+    </div>
+  </div>
+  <div class="form-panel">
+    <ion-segment [(ngModel)]="tab" (ionChange)="cambiarTab()">
+      <ion-segment-button value="categorias"><ion-label>Categorías</ion-label></ion-segment-button>
+      <ion-segment-button value="zonas"><ion-label>Zonas</ion-label></ion-segment-button>
+      <ion-segment-button value="areas"><ion-label>Áreas</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <app-section-card [titulo]="editandoId ? 'Editar' : 'Agregar a ' + titulos[tab]">
+      <ion-item><ion-label position="stacked">Nombre</ion-label><ion-input [(ngModel)]="form.nombre"></ion-input></ion-item>
+      <ng-container *ngIf="tab === 'areas'">
+        <ion-item><ion-label position="stacked">Ubicación</ion-label><ion-input [(ngModel)]="form.ubicacion"></ion-input></ion-item>
+        <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-input [(ngModel)]="form.observaciones"></ion-input></ion-item>
+      </ng-container>
+      <ion-button (click)="guardar()">Guardar</ion-button>
+      <ion-button *ngIf="editandoId" fill="outline" (click)="cancelar()">Cancelar</ion-button>
+    </app-section-card>
+
+    <app-section-card [titulo]="titulos[tab] + ' (' + items.length + ')'">
+      <app-loading-state *ngIf="cargando" texto="Cargando…"></app-loading-state>
+      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+        [buscable]="true" [placeholderBusqueda]="'Buscar en ' + titulos[tab].toLowerCase() + '…'" [porPagina]="50"
+        [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)" (filaSeleccionada)="editarFila($event)"
+        mensajeVacio="No hay elementos"></app-data-table>
+    </app-section-card>
+  </div>
+</ion-content>
