@@ -2,12 +2,16 @@ jest.mock('../../../config/prisma-client', () => ({
   empresa: { findMany: jest.fn() },
   notificacionMora: { findUnique: jest.fn(), create: jest.fn(), findMany: jest.fn() },
 }));
-jest.mock('../../../services/ufv.service', () => ({ consultarRango: jest.fn().mockResolvedValue({ registros: [] }) }));
+jest.mock('../detalle-mora.service', () => ({
+  formatearPeriodosEnMora: jest.requireActual('../detalle-mora.service').formatearPeriodosEnMora,
+  actualizarTodas: jest.fn(), consultarEmpresa: jest.fn(),
+}));
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 const env = require('../../../config/env');
 const prisma = require('../../../config/prisma-client');
+const detalle = require('../detalle-mora.service');
 const { general } = require('../cotizaciones.routes');
 const servicio = require('./notificaciones-mora.service');
 const { construirMensaje } = require('./plantillas-mora');
@@ -18,13 +22,13 @@ const scheduler = require('./notificaciones-mora.scheduler');
 
 const AHORA = new Date('2026-12-02T16:00:00Z'); // día hábil 2 de mora (vence 2026-11-30)
 const fila = (extra = {}) => ({
-  id: 1, periodoGestion: 2026, periodoMes: 10, estadoAporte: 'EN_MORA', fechaVencimiento: new Date('2026-11-30'),
-  fechaPago: null, planillaSalarios: { totalAporte: 1000, sancion: null }, ...extra,
+  periodo: '2026-10', gestion: 2026, mes: 10, etapa: 'NOTA_DE_AVISO', total: 1000, vencimiento: '2026-11-30',
+  congelado: false, ...extra,
 });
 const empresa = (extra = {}) => ({
-  id: 7, razonSocial: 'ABC Software SRL', nit: '123', tipoEmpleador: 'PRIVADO', accesoPortal: { numeroPatronal: '730-99-9004' },
-  correoNotificaciones: 'abc@example.com', celularNotificaciones: '+591 67349403',
-  matrizAportes: [fila()], notasAviso: [], notasCargo: [], informesCoactivos: [], conveniosPago: [], notificacionesMora: [], ...extra,
+  empresaId: 7, nombreEmpresa: 'ABC Software SRL', numeroPatronal: '730-99-9004', nit: '123',
+  correo: 'abc@example.com', celular: '+591 67349403',
+  ultimaAccion: 'NOTA_DE_AVISO', etapas: ['NOTA_DE_AVISO'], detallePeriodos: [fila()], ...extra,
 });
 
 let almacen;
@@ -33,6 +37,13 @@ beforeEach(() => {
   delete process.env.WHATSAPP_CLOUD_TOKEN; delete process.env.WHATSAPP_PHONE_NUMBER_ID;
   delete process.env.SMTP_HOST; delete process.env.SMTP_USER; delete process.env.SMTP_PASS;
   prisma.empresa.findMany.mockReset().mockResolvedValue([empresa()]);
+  detalle.actualizarTodas.mockImplementation(() => prisma.empresa.findMany());
+  detalle.consultarEmpresa.mockImplementation(async id => {
+    const lista = await prisma.empresa.findMany();
+    const e = lista.find(f => f.empresaId === id);
+    if (!e) throw Object.assign(new Error('Empresa no encontrada'), { status: 404 });
+    return e;
+  });
   prisma.notificacionMora.findUnique.mockReset().mockImplementation(async ({ where }) => almacen.find((n) => n.claveIdempotencia === where.claveIdempotencia) || null);
   prisma.notificacionMora.create.mockReset().mockImplementation(async ({ data }) => {
     if (almacen.some((n) => n.claveIdempotencia === data.claveIdempotencia)) throw Object.assign(new Error('dup'), { code: 'P2002' });
@@ -46,7 +57,6 @@ describe('plantillas institucionales', () => {
   test.each([
     ['NOTA_DE_AVISO', 'Nota de Aviso', '10 días hábiles'],
     ['NOTA_DE_CARGO', 'Nota de Cargo', '10 días hábiles'],
-    ['PROCESO_COACTIVO', 'Proceso Coactivo', 'vía coactiva'],
   ])('%s incluye empresa, patronal, períodos, monto y plazo', (etapa, titulo, plazo) => {
     const { asunto, mensaje } = construirMensaje({ etapa, ...datos });
     expect(asunto).toContain(datos.nombreEmpresa);
@@ -59,6 +69,9 @@ describe('plantillas institucionales', () => {
     expect(mensaje).toContain('Caja de Salud de Caminos y R.A.');
   });
   test('rechaza etapas desconocidas', () => { expect(() => construirMensaje({ etapa: 'OTRA', ...datos })).toThrow(); });
+  test('no construye comunicaciones externas de Informe Coactivo', () => {
+    expect(() => construirMensaje({ etapa: 'PROCESO_COACTIVO', ...datos })).toThrow();
+  });
 });
 
 describe('canales', () => {
@@ -108,18 +121,19 @@ describe('proceso automático', () => {
   });
   test('una nueva etapa sí genera una nueva notificación', async () => {
     await servicio.ejecutarNotificacionesAutomaticas({ ahora: AHORA });
+    prisma.empresa.findMany.mockResolvedValue([empresa({ etapas: ['NOTA_DE_CARGO'], detallePeriodos: [fila({ etapa: 'NOTA_DE_CARGO' })] })]);
     const r = await servicio.ejecutarNotificacionesAutomaticas({ ahora: new Date('2026-12-15T16:00:00Z') }); // día hábil 11
     expect(r.simuladas).toBe(2);
     expect(almacen.filter((n) => n.etapaAccion === 'NOTA_DE_CARGO')).toHaveLength(2);
   });
   test('empresas en Plan de Pagos no reciben notificaciones automáticas', async () => {
-    prisma.empresa.findMany.mockResolvedValue([empresa({ conveniosPago: [{ estado: 'VIGENTE', fechaSuscripcion: new Date('2026-12-01') }] })]);
+    prisma.empresa.findMany.mockResolvedValue([empresa({ etapas: ['PLAN_DE_PAGOS'] })]);
     const r = await servicio.ejecutarNotificacionesAutomaticas({ ahora: AHORA });
     expect(r).toMatchObject({ evaluadas: 0, simuladas: 0 });
     expect(almacen).toHaveLength(0);
   });
   test('sin contacto no envía y soloSimulacion no registra nada', async () => {
-    prisma.empresa.findMany.mockResolvedValue([empresa({ correoNotificaciones: null })]);
+    prisma.empresa.findMany.mockResolvedValue([empresa({ correo: null })]);
     const seco = await servicio.ejecutarNotificacionesAutomaticas({ ahora: AHORA, soloSimulacion: true });
     expect(seco.simuladas).toBe(1);
     expect(seco.detalles.find((d) => d.canal === 'EMAIL').resultado).toBe('SIN_CONTACTO');
@@ -151,7 +165,7 @@ describe('notificación manual, vista previa e historial', () => {
   test('Ciudadanía Digital se registra como pendiente y la empresa en convenio se rechaza', async () => {
     const r = await servicio.notificarEmpresaManual(7, { canales: ['CIUDADANIA_DIGITAL'], ahora: AHORA });
     expect(r.resultados[0]).toMatchObject({ resultado: 'PENDIENTE_INTEGRACION' });
-    prisma.empresa.findMany.mockResolvedValue([empresa({ conveniosPago: [{ estado: 'VIGENTE', fechaSuscripcion: new Date('2026-12-01') }] })]);
+    prisma.empresa.findMany.mockResolvedValue([empresa({ etapas: ['PLAN_DE_PAGOS'] })]);
     await expect(servicio.notificarEmpresaManual(7, { canales: ['EMAIL'], ahora: AHORA })).rejects.toMatchObject({ status: 409 });
     await expect(servicio.notificarEmpresaManual(99, { canales: ['EMAIL'], ahora: AHORA })).rejects.toMatchObject({ status: 404 });
     prisma.empresa.findMany.mockResolvedValue([empresa()]);
@@ -182,10 +196,22 @@ describe('endpoints', () => {
   app.use(express.json());
   app.use('/api/cotizaciones', general);
   app.use((err, req, res, next) => res.status(err.status || 500).json({ message: err.message }));
-  const token = jwt.sign({ sub: 1, rolCodigo: 'ADMIN' }, env.jwtSecret);
+  const token = jwt.sign({ sub: 1, rolCodigo: 'admin' }, env.jwtSecret);
   const base = '/api/cotizaciones/reportes/detalle-mora';
   const auth = (r) => r.set('Authorization', `Bearer ${token}`);
-  beforeEach(() => { prisma.empresa.findMany.mockResolvedValue([empresa({ matrizAportes: [fila({ fechaVencimiento: new Date(Date.now() - 86400000) })] })]); });
+  test('bloquea coactivo en barrido, vista previa y envío forzado, y conserva otros períodos', async () => {
+    const ic = fila({ etapa: 'PROCESO_COACTIVO' });
+    prisma.empresa.findMany.mockResolvedValue([empresa({ etapas: ['PROCESO_COACTIVO'], ultimaAccion: 'PROCESO_COACTIVO', detallePeriodos: [ic] })]);
+    expect((await servicio.ejecutarNotificacionesAutomaticas()).evaluadas).toBe(0);
+    expect((await auth(request(app).get(`${base}/7/vista-previa`))).body.data.notificable).toBe(false);
+    expect((await auth(request(app).post(`${base}/7/notificar`)).send({ etapa: 'PROCESO_COACTIVO', canales: ['WHATSAPP'], forzarReenvio: true })).status).toBe(409);
+    expect(almacen).toHaveLength(0);
+    const aviso = fila({ periodo: '2026-11', mes: 11, vencimiento: '2026-12-31' });
+    prisma.empresa.findMany.mockResolvedValue([empresa({ etapas: ['PROCESO_COACTIVO', 'NOTA_DE_AVISO'], detallePeriodos: [ic, aviso] })]);
+    await servicio.ejecutarNotificacionesAutomaticas();
+    expect(almacen.every(n => n.etapaAccion === 'NOTA_DE_AVISO' && !n.periodosReferencia.includes('octubre'))).toBe(true);
+    expect(almacen).toHaveLength(2);
+  });
 
   test('requieren autenticación', async () => {
     expect((await request(app).post(`${base}/notificar-automatico`)).status).toBe(401);

@@ -115,4 +115,4 @@ async function documentoPropio(codigo, empresaId, complementaria = false) {
   if (!contenido) falla('Documento no disponible para este trámite.', 404);
   return { contenido, numero: complementaria ? recibo.numeroComplementaria : recibo.numero };
 }
-module.exports = { emitir, emitirOperacion, documento, verificarSello, documentoPropio };
+module.exports = { emitir, emitirOperacion, documento, verificarSello, documentoPropio, firmarDatos: firma };

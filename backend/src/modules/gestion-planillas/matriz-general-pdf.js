@@ -78,6 +78,9 @@ async function generar(datos) {
   texto('Devengados, retroactivos, bajas médicas, deducciones de Ministerio de Salud y turnos asignados sin fuente integrada se conservan como Sin dato. Las fechas de los rótulos del libro son referencias de formato; la consulta corresponde a la gestión seleccionada.');
   for (const d of datos.detalles || []) {
     empresa = `${d.ficha.nombre} · Patronal ${d.ficha.patronal || 'Sin dato'}`; nueva();
+    if (d.congelamientos?.length) tabla('CONGELAMIENTO JURÍDICO', d.congelamientos.map(c => [
+      `Fecha efectiva ${c.fecha} · Bs ${numero(c.monto)}`, c.periodos.join(', '),
+    ]));
     for (const grupo of [...new Set(d.camposReferencia.map(c => c.grupo))]) {
       const campos = d.camposReferencia.filter(c => c.grupo === grupo);
       tabla(nombres[grupo] || grupo.charAt(0).toUpperCase() + grupo.slice(1), campos.map(c => [`${c.letra} · ${c.etiqueta}`, c.tipo === 'dinero' ? numero(c.valor) : c.valor === null ? 'Sin dato' : String(c.valor)]));

@@ -1,0 +1,287 @@
+<article aria-labelledby="empresa-mora-titulo">
+  <header class="cabecera">
+    <div>
+      <button type="button" class="volver" (click)="volver.emit()">← Volver a empresas</button>
+      <h2 id="empresa-mora-titulo">{{ empresa.nombreEmpresa }}</h2>
+      <p>NIT {{ empresa.nit }} · Nº patronal {{ empresa.numeroPatronal || 'Sin registro' }}</p>
+      <strong *ngIf="empresa.estadoPrincipal as estado" class="etapa" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</strong>
+    </div>
+    <div class="acciones">
+      <button type="button" (click)="imprimir()">Imprimir detalle</button>
+      <button *ngIf="puedeRegistrarCongelamiento" type="button" class="principal" (click)="iniciarCongelamiento(dialogoCongelamiento); archivo.value = ''">
+        Registrar congelamiento jurídico
+      </button>
+    </div>
+  </header>
+
+  <nav class="pestanas" aria-label="Detalle de la empresa">
+    <button *ngFor="let tab of vistas" type="button" [attr.aria-pressed]="vista === tab.clave" (click)="seleccionarVista(tab.clave)">{{ tab.etiqueta }}</button>
+  </nav>
+  <p class="error" *ngIf="error" role="alert">{{ error }}</p>
+  <p class="aviso" *ngIf="aviso" role="status">{{ aviso }}</p>
+
+  <section *ngIf="vista === 'resumen'" aria-label="Resumen de la empresa">
+    <div class="indicadores">
+      <button type="button" class="indicador" (click)="seleccionarVista('periodos')">
+        <span>Deuda total calculada</span><strong>Bs {{ empresa.montoDeuda | number:'1.2-2':'es' }}</strong>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('periodos')">
+        <span>Períodos en mora</span><strong>{{ empresa.cantidadMesesMora }}</strong><small *ngIf="empresa.detallePeriodos[0] as primer">Desde {{ primer.periodo }}</small>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('periodos', 'PENDIENTES')">
+        <span>Períodos pendientes</span><strong>{{ empresa.pendientes.length }}</strong>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('notas', 'ACTUACIONES')">
+        <span>Actuaciones habilitadas</span><strong>{{ empresa.actuacionesHabilitadas ?? 0 }}</strong>
+      </button>
+      <button *ngFor="let etapa of etapas" type="button" class="indicador" [attr.data-estado-mora]="etapa" (click)="seleccionarVista('notas', etapa)">
+        <span>{{ nombresEstado[etapa] }}</span><strong>{{ cantidadEtapa(etapa) }}</strong>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('planes')">
+        <span>Planes de pago</span><strong>{{ empresa.convenios?.length ?? 0 }}</strong>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('juridico')">
+        <span>Deuda congelada</span><strong>Bs {{ empresa.montoCongelado | number:'1.2-2':'es' }}</strong>
+      </button>
+      <button type="button" class="indicador" (click)="seleccionarVista('historico')">
+        <span>Histórico de liquidaciones</span><strong class="fecha">{{ empresa.ultimaActualizacion ? (empresa.ultimaActualizacion | date:'dd/MM/yyyy HH:mm':'-0400') : 'Sin liquidación' }}</strong>
+      </button>
+    </div>
+    <p *ngIf="!empresa.deudaCompleta" class="alerta">Algunos períodos requieren planilla de referencia o UFV oficial antes de calcular su importe.</p>
+  </section>
+
+  <section *ngIf="vista === 'periodos' || vista === 'notas'">
+    <h3>{{ vista === 'periodos' ? 'Períodos y liquidación actual' : 'Seguimiento de notas' }}</h3>
+    <dl class="indicadores" *ngIf="vista === 'periodos'">
+      <div><dt>Actualizable</dt><dd>Bs {{ empresa.montoActualizable | number:'1.2-2':'es' }}</dd></div>
+      <div><dt>Congelada</dt><dd>Bs {{ empresa.montoCongelado | number:'1.2-2':'es' }}</dd></div>
+      <div><dt>Última actualización</dt><dd class="fecha">{{ empresa.ultimaActualizacion ? (empresa.ultimaActualizacion | date:'dd/MM/yyyy HH:mm':'-0400') : 'Sin liquidación' }}</dd></div>
+    </dl>
+    <div class="pestanas" aria-label="Filtrar períodos">
+      <button type="button" [attr.aria-pressed]="filtroPeriodo === 'TODOS'" (click)="filtroPeriodo = 'TODOS'">Todos en mora</button>
+      <ng-container *ngIf="vista === 'periodos'">
+        <button type="button" [attr.aria-pressed]="filtroPeriodo === 'PENDIENTES'" (click)="filtroPeriodo = 'PENDIENTES'">Pendientes ({{ empresa.pendientes.length }})</button>
+        <button type="button" [attr.aria-pressed]="filtroPeriodo === 'REGULARIZADOS'" (click)="filtroPeriodo = 'REGULARIZADOS'">Regularizados ({{ empresa.pagados?.length ?? 0 }})</button>
+      </ng-container>
+      <ng-container *ngIf="vista === 'notas'">
+        <button type="button" [attr.aria-pressed]="filtroPeriodo === 'ACTUACIONES'" (click)="filtroPeriodo = 'ACTUACIONES'">Habilitadas ({{ empresa.actuacionesHabilitadas ?? 0 }})</button>
+        <button *ngFor="let etapa of etapas" type="button" [attr.data-estado-mora]="etapa" [attr.aria-pressed]="filtroPeriodo === etapa" (click)="filtroPeriodo = etapa">{{ nombresEstado[etapa] }} ({{ cantidadEtapa(etapa) }})</button>
+      </ng-container>
+    </div>
+    <ng-container *ngIf="filtroPeriodo === 'PENDIENTES'; else otrosPeriodos">
+      <p *ngIf="!empresa.pendientes.length">La empresa no registra períodos pendientes.</p>
+      <div class="tabla-scroll" *ngIf="empresa.pendientes.length" tabindex="0" aria-label="Períodos pendientes de pago">
+        <table><thead><tr><th scope="col">Período</th><th scope="col">Vencimiento</th><th scope="col">Ingreso previsto en mora</th><th scope="col">Declaración</th></tr></thead>
+          <tbody><tr *ngFor="let p of empresa.pendientes"><td>{{ p.periodo }}</td><td>{{ p.vencimiento | date:'dd/MM/yyyy':'UTC' }}</td>
+            <td>{{ p.ingresoMora | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ p.planillaDeclarada ? 'Presentada' : 'Sin planilla' }}</td></tr></tbody></table>
+      </div>
+    </ng-container>
+    <ng-template #otrosPeriodos>
+      <ng-container *ngIf="filtroPeriodo === 'REGULARIZADOS'; else grillaMora">
+        <p *ngIf="!empresa.pagados?.length">La empresa no registra períodos regularizados.</p>
+        <ul *ngIf="empresa.pagados?.length"><li *ngFor="let p of empresa.pagados">{{ p.periodo }} <ng-container *ngIf="p.fechaPago">· Pago del {{ p.fechaPago | date:'dd/MM/yyyy':'UTC' }}</ng-container></li></ul>
+      </ng-container>
+    </ng-template>
+    <ng-template #grillaMora>
+      <p *ngIf="!periodosMostrados.length">No hay períodos para el filtro seleccionado.</p>
+      <ng-container *ngTemplateOutlet="periodos; context: { $implicit: periodosMostrados, editable: true }"></ng-container>
+    </ng-template>
+    <details *ngIf="vista === 'notas' && empresa.informes.length && (filtroPeriodo === 'TODOS' || filtroPeriodo === 'PROCESO_COACTIVO')" class="pendientes" [open]="filtroPeriodo === 'PROCESO_COACTIVO'">
+      <summary>Informes coactivos internos ({{ empresa.informes.length }})</summary>
+      <ul><li *ngFor="let i of empresa.informes"><strong>{{ i.numeroInforme }}</strong> · {{ i.fechaEmision | date:'dd/MM/yyyy':'UTC' }} · {{ i.etapa }}
+        <span *ngIf="i.observaciones">· {{ i.observaciones }}</span></li></ul>
+    </details>
+  </section>
+
+  <section *ngIf="vista === 'planes'">
+    <h3>Planes de pago</h3>
+    <p *ngIf="!empresa.convenios?.length">La empresa no registra convenios de pago.</p>
+    <div class="tabla-scroll" *ngIf="empresa.convenios?.length" tabindex="0" aria-label="Planes de pago de la empresa">
+      <table><thead><tr><th scope="col">Convenio</th><th scope="col">Suscripción</th><th scope="col">Seguimiento</th><th scope="col">Cuotas vencidas</th><th scope="col">Saldo</th></tr></thead>
+        <tbody><tr *ngFor="let c of empresa.convenios"><td>{{ c.numero }}</td><td>{{ c.fecha | date:'dd/MM/yyyy':'UTC' }}</td>
+          <td>{{ c.estadoSeguimiento }}</td><td>{{ c.cuotasVencidas }}</td><td>Bs {{ c.saldo | number:'1.2-2':'es' }}</td></tr></tbody></table>
+    </div>
+    <a routerLink="/cotizaciones/convenios" [queryParams]="{ empresaId: empresa.empresaId }">Abrir gestión de planes de pago de esta empresa</a>
+  </section>
+
+  <section *ngIf="vista === 'juridico'">
+    <h3>Congelamiento jurídico</h3>
+    <p *ngIf="puedeCongelar && !puedeRegistrarCongelamiento && !empresa.congelamientos.length" class="alerta">
+      El congelamiento jurídico se encuentra disponible únicamente después del registro del Informe Coactivo correspondiente.
+    </p>
+    <p *ngIf="!empresa.congelamientos.length">La empresa no registra congelamientos.</p>
+    <div *ngFor="let c of empresa.congelamientos" class="alerta registro-congelado" data-estado-mora="CONGELAMIENTO">
+      <strong *ngIf="c.informeCoactivo as informe">Informe Coactivo {{ informe.numeroInforme }}</strong>
+      <p>Bs {{ c.total | number:'1.2-2':'es' }} · Efectivo el {{ c.fecha | date:'dd/MM/yyyy':'UTC' }} · Registrado el {{ c.registrado | date:'dd/MM/yyyy HH:mm':'-0400' }} por {{ c.responsable }}</p>
+      <p>Períodos {{ c.periodos.join(', ') }} · {{ c.motivo }} <ng-container *ngIf="c.referencia">· Ref. {{ c.referencia }}</ng-container></p>
+      <div class="acciones">
+        <button type="button" (click)="seleccionarVista('historico'); verCorte(c.corteId, true)">Ver liquidación asociada</button>
+        <button *ngIf="c.nombreArchivo" type="button" (click)="descargar(c)">Descargar respaldo</button>
+      </div>
+    </div>
+  </section>
+
+  <section *ngIf="vista === 'historico'" aria-labelledby="titulo-historico">
+    <h3 id="titulo-historico">Histórico de liquidaciones</h3>
+    <div class="pestanas" aria-label="Rango del histórico">
+      <button *ngFor="let opcion of rangos" type="button" [attr.aria-pressed]="rango === opcion.clave" (click)="elegirRango(opcion.clave)">{{ opcion.etiqueta }}</button>
+    </div>
+    <form class="filtros" (ngSubmit)="cargarHistorico()">
+      <ng-container *ngIf="rango === 'personalizado'">
+        <label>Desde<input name="desde" type="date" [(ngModel)]="filtro.desde" [max]="filtro.hasta || hoy" required></label>
+        <label>Hasta<input name="hasta" type="date" [(ngModel)]="filtro.hasta" [max]="hoy" required></label>
+      </ng-container>
+      <label>Gestión adeudada<input name="gestion" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" [(ngModel)]="filtro.gestion"></label>
+      <label>Período adeudado<input name="periodo" type="month" [(ngModel)]="filtro.periodo"></label>
+      <button class="principal" type="submit" [disabled]="cargandoHistorico || (rango === 'personalizado' && (!filtro.desde || !filtro.hasta))">Consultar</button>
+    </form>
+    <p role="status" *ngIf="cargandoHistorico">Cargando liquidaciones…</p>
+
+    <figure *ngIf="puntos.length">
+      <figcaption>
+        <strong>Evolución de la deuda {{ filtroAplicado.periodo || filtroAplicado.gestion ? 'filtrada' : 'consolidada' }}</strong>
+        <span *ngIf="puntos.length > 1">Variación del rango · {{ variacion > 0 ? '+' : '' }}{{ variacion | number:'1.2-2':'es' }} Bs</span>
+      </figcaption>
+      <svg viewBox="0 0 600 165" role="img" aria-label="Evolución diaria de la deuda en bolivianos. Consulte los importes exactos en la tabla.">
+        <path class="eje" d="M 98 22 H 582 M 98 84 H 582 M 98 146 H 582" />
+        <text *ngFor="let importe of ejeImportes; let i = index" x="90" [attr.y]="26 + i * 62" class="importe-eje" text-anchor="end">{{ importe | number:'1.0-0':'es' }}</text>
+        <path class="serie" [attr.d]="trazado" />
+        <line *ngFor="let marca of marcas" class="marca-congelamiento" [attr.x1]="marca.x" [attr.x2]="marca.x" y1="20" y2="146" />
+        <circle *ngFor="let punto of puntos" [attr.cx]="punto.x" [attr.cy]="punto.y" [attr.r]="puntos.length > 40 ? 1.5 : 3">
+          <title>{{ punto.fecha | date:'dd/MM/yyyy':'UTC' }} · Bs {{ punto.total | number:'1.2-2':'es' }}</title>
+        </circle>
+      </svg>
+      <div class="fechas-grafico"><span>{{ puntos[0].fecha | date:'dd/MM/yyyy':'UTC' }}</span><span *ngIf="puntos.length > 1">{{ puntos[puntos.length - 1].fecha | date:'dd/MM/yyyy':'UTC' }}</span></div>
+      <p *ngFor="let marca of marcas" class="leyenda-congelamiento">Congelamiento {{ marca.fecha | date:'dd/MM/yyyy':'UTC' }} · Bs {{ marca.total | number:'1.2-2':'es' }}</p>
+    </figure>
+
+    <p *ngIf="!cargandoHistorico && !cortes.length && !detalleHistorico">No hay cortes registrados para las fechas seleccionadas.</p>
+    <p *ngIf="!cargandoHistorico && cortes.length && !puntos.length">Los cortes del rango están pendientes de liquidación completa.</p>
+    <div *ngIf="cortes.length" class="tabla-scroll historico-scroll" tabindex="0" aria-label="Cortes diarios">
+      <table>
+        <thead><tr><th scope="col">Fecha / revisión</th><th scope="col">Períodos</th><th scope="col">Capital</th><th scope="col">UFV e intereses</th><th scope="col">Multas</th><th scope="col">Gastos judiciales</th><th scope="col">Pagos</th><th scope="col">Importe congelado</th><th scope="col">Deuda total</th><th scope="col">Detalle</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let c of cortesVisibles">
+            <td>{{ c.fecha | date:'dd/MM/yyyy':'UTC' }}<small *ngIf="c.revision > 1">Revisión {{ c.revision }}</small><small>{{ etiquetaMotivo(c.motivo) }}</small></td>
+            <td>{{ c.cantidadPeriodos }}</td><td>{{ c.desglose.capital | number:'1.2-2':'es' }}</td>
+            <td>{{ (c.desglose.actualizacionUfv + c.desglose.intereses) | number:'1.2-2':'es' }}</td><td>{{ c.desglose.multas | number:'1.2-2':'es' }}</td>
+            <td>{{ c.desglose.gastosJudiciales | number:'1.2-2':'es' }}</td><td>{{ c.desglose.pagos | number:'1.2-2':'es' }}</td>
+            <td>{{ (c.congeladoFiltrado ?? c.congelado) | number:'1.2-2':'es' }}</td>
+            <td>Bs {{ (c.totalFiltrado ?? c.total) | number:'1.2-2':'es' }}<small *ngIf="!c.filtroCompleto">Corte incompleto</small></td>
+            <td><button type="button" (click)="verCorte(c.id)" [attr.aria-label]="'Ver desglose del ' + c.fecha + ', revisión ' + c.revision">Ver desglose</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav *ngIf="paginasHistorico > 1" class="acciones" aria-label="Páginas del histórico">
+      <button type="button" [disabled]="paginaHistorico === 1" (click)="paginaHistorico = paginaHistorico - 1">Anterior</button>
+      <span>Página {{ paginaHistorico }} de {{ paginasHistorico }}</span>
+      <button type="button" [disabled]="paginaHistorico === paginasHistorico" (click)="paginaHistorico = paginaHistorico + 1">Siguiente</button>
+    </nav>
+    <p *ngIf="cargandoCorte" role="status">Cargando desglose…</p>
+    <section class="corte" *ngIf="detalleHistorico as c">
+      <h4>Liquidación del {{ c.fecha | date:'dd/MM/yyyy':'UTC' }} · Revisión {{ c.revision }}</h4>
+      <p>Total empresa · Bs {{ c.total | number:'1.2-2':'es' }} <ng-container *ngIf="!c.completo">· Corte incompleto</ng-container></p>
+      <ng-container *ngTemplateOutlet="periodos; context: { $implicit: periodosCorte, editable: false }"></ng-container>
+    </section>
+  </section>
+</article>
+
+
+<ng-template #periodos let-lista let-editable="editable">
+  <div class="tabla-scroll" *ngIf="lista.length" tabindex="0" aria-label="Liquidaciones por período">
+    <table>
+      <thead><tr><th scope="col">Período / vencimiento</th><th scope="col">Ingreso en mora</th><th scope="col">Capital / deuda</th><th scope="col">Estado</th><th scope="col">Documentos emitidos</th><th scope="col" *ngIf="editable">Próxima actuación</th><th scope="col">Detalle</th></tr></thead>
+      <tbody>
+        <ng-container *ngFor="let p of lista">
+          <tr>
+            <td><strong>{{ p.periodo }}</strong><small>Vence {{ p.vencimiento | date:'dd/MM/yyyy':'UTC' }}</small><small>{{ p.planillaDeclarada ? 'Planilla declarada' : 'Sin planilla declarada' }}</small></td>
+            <td>{{ p.ingresoMora | date:'dd/MM/yyyy':'UTC' }}<small>{{ p.diasAntiguedad }} días al corte</small></td>
+            <td class="saldos-periodo">
+              <strong>{{ p.total === null ? (p.tipoCalculo === 'INSUFICIENTE' ? 'Sin referencia' : 'UFV pendiente') : ('Bs ' + (p.total | number:'1.2-2':'es')) }}</strong>
+              <small *ngIf="p.capital !== null">Capital Bs {{ p.capital | number:'1.2-2':'es' }}</small>
+              <small *ngIf="p.gastosJudiciales">Gastos judiciales Bs {{ p.gastosJudiciales | number:'1.2-2':'es' }}</small>
+              <small>{{ p.tipoCalculo === 'REAL' ? 'Real' : p.tipoCalculo === 'REFERENCIAL' ? 'Referencial' : 'Información insuficiente' }} · {{ p.fechaLiquidacion | date:'dd/MM/yyyy':'UTC' }}</small>
+            </td>
+            <td><strong class="etapa" [attr.data-estado-mora]="p.congelado ? 'CONGELAMIENTO' : p.etapa">{{ nombreEstadoPeriodo(p) }}</strong></td>
+            <td class="hitos">
+              <small *ngIf="p.aviso">Aviso · {{ p.aviso.fechaEmision | date:'dd/MM/yyyy':'UTC' }}</small>
+              <small *ngIf="p.cargo">Cargo · {{ p.cargo.fechaEmision | date:'dd/MM/yyyy':'UTC' }}</small>
+              <small *ngIf="p.informe">Informe · {{ p.informe.fechaEmision | date:'dd/MM/yyyy':'UTC' }}</small>
+              <small *ngIf="!p.aviso && !p.cargo && !p.informe">Sin documentos vinculados</small>
+            </td>
+            <td *ngIf="editable" class="actuacion">
+              <strong *ngIf="p.actuacion?.tipo as tipo">{{ etiquetaDocumento(tipo) }}</strong>
+              <small *ngIf="p.actuacion?.fecha">{{ p.actuacion?.fecha | date:'dd/MM/yyyy':'UTC' }}</small>
+              <small class="etapa" [attr.data-etapa]="p.actuacion?.estado">{{ plazo(p) }}</small>
+              <button type="button" *ngIf="accion(p) as tipo" (click)="emision = { periodo: p.periodo, tipo: tipo }; error = ''; dialogoEmision.showModal()"
+                [attr.aria-label]="'Registrar ' + etiquetaDocumento(tipo) + ' de ' + p.periodo">Registrar</button>
+            </td>
+            <td><button type="button" (click)="alternarPeriodo(p.periodo)" [attr.aria-expanded]="periodosAbiertos.has(p.periodo)" [attr.aria-label]="'Desglose de ' + p.periodo">Desglose</button></td>
+          </tr>
+          <tr *ngIf="periodosAbiertos.has(p.periodo)">
+            <td [attr.colspan]="editable ? 7 : 6" class="desglose-periodo">
+              <dl class="indicadores" *ngIf="p.total !== null">
+                <div><dt>Capital</dt><dd>Bs {{ p.capital | number:'1.2-2':'es' }}</dd></div>
+                <div><dt>Actualización UFV</dt><dd>Bs {{ p.actualizacionUfv | number:'1.2-2':'es' }}</dd></div>
+                <div><dt>Intereses</dt><dd>Bs {{ p.intereses | number:'1.2-2':'es' }}</dd></div>
+                <div><dt>Multas y recargos</dt><dd>Bs {{ p.multas | number:'1.2-2':'es' }}</dd></div>
+                <div *ngIf="p.gastosJudiciales"><dt>Gastos judiciales</dt><dd>Bs {{ p.gastosJudiciales | number:'1.2-2':'es' }}</dd></div>
+                <div *ngIf="p.pagos"><dt>Pagos aplicados</dt><dd>Bs {{ p.pagos | number:'1.2-2':'es' }}</dd></div>
+              </dl>
+              <p *ngIf="p.planillaId">Planilla {{ p.codigoPlanilla || ('#' + p.planillaId) }} · {{ p.planillaReferencia }}<ng-container *ngIf="p.total !== null"> · UFV de vencimiento {{ p.ufvVencimiento }} · UFV al {{ p.fechaUfv | date:'dd/MM/yyyy':'UTC' }} {{ p.ufvLiquidacion }} · Tasa anual {{ p.tasa | percent:'1.2-2':'es' }}</ng-container></p>
+              <ul *ngIf="p.aviso || p.cargo || p.informe">
+                <li *ngIf="p.aviso">Nota de Aviso {{ p.aviso.numeroNota }} · {{ p.aviso.fechaEmision | date:'dd/MM/yyyy':'UTC' }} · {{ p.aviso.estado }}</li>
+                <li *ngIf="p.cargo">Nota de Cobro {{ p.cargo.numeroNota }} · {{ p.cargo.fechaEmision | date:'dd/MM/yyyy':'UTC' }} · {{ p.cargo.estado }}</li>
+                <li *ngIf="p.informe">Informe Coactivo {{ p.informe.numeroInforme }} · {{ p.informe.fechaEmision | date:'dd/MM/yyyy':'UTC' }} · {{ p.informe.estadoProceso }} <span *ngIf="p.informe.observaciones">· {{ p.informe.observaciones }}</span></li>
+              </ul>
+              <p *ngIf="p.congelado">Los importes de este período permanecen fijados por el congelamiento jurídico.</p>
+              <p *ngIf="editable && p.etapa === 'NOTA_DE_AVISO' && !p.congelado && p.cargoHabilitadoDesde">Nota de Cobro habilitada a partir del {{ p.cargoHabilitadoDesde | date:'dd/MM/yyyy':'UTC' }}.</p>
+            </td>
+          </tr>
+        </ng-container>
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+
+<dialog #dialogoCongelamiento aria-labelledby="congelamiento-titulo" (cancel)="$event.preventDefault(); !procesando && dialogoCongelamiento.close()">
+  <form (ngSubmit)="registrarCongelamiento(dialogoCongelamiento)">
+    <h3 id="congelamiento-titulo">Registrar congelamiento jurídico</h3>
+    <p *ngIf="responsable">Funcionario responsable · {{ responsable }}</p>
+    <label>Informe Coactivo
+      <select name="informe" [ngModel]="informeSeleccionado" (ngModelChange)="cambiarInforme($event)" [disabled]="procesando" required>
+        <option [ngValue]="null">Seleccione el informe</option>
+        <option *ngFor="let i of empresa.informesCongelables" [ngValue]="i.id">{{ i.numeroInforme }} · {{ i.fechaEmision | date:'dd/MM/yyyy':'UTC' }}</option>
+      </select>
+    </label>
+    <label>Fecha efectiva<input type="date" name="fecha" [(ngModel)]="fechaEfectiva" [min]="fechaMinimaCongelamiento" [max]="hoy"
+      (ngModelChange)="congelamiento = null" [disabled]="!informeSeleccionado || procesando" required></label>
+    <button type="button" (click)="previsualizarCongelamiento()" [disabled]="!fechaCongelamientoValida || procesando">Ver liquidación de la fecha</button>
+    <div *ngIf="congelamiento as c" class="alerta">
+      <strong>Bs {{ c.total | number:'1.2-2':'es' }} · {{ c.periodos.length }} período(s)</strong>
+      <ul><li *ngFor="let p of c.periodos">{{ p.periodo }} · Bs {{ p.total | number:'1.2-2':'es' }}</li></ul>
+    </div>
+    <label>Motivo<textarea name="motivo" [(ngModel)]="motivo" maxlength="1000" rows="3" required></textarea></label>
+    <label>Referencia jurídica (opcional)<input name="referencia" [(ngModel)]="referencia" maxlength="150"></label>
+    <label>Respaldo PDF (opcional)<input #archivo type="file" accept="application/pdf" (change)="seleccionarArchivo($event)"></label>
+    <p class="error" *ngIf="errorCongelamiento" role="alert">{{ errorCongelamiento }}</p>
+    <div class="acciones">
+      <button type="button" (click)="dialogoCongelamiento.close()" [disabled]="procesando">Cancelar</button>
+      <button class="principal" type="submit" [disabled]="!congelamiento || !motivo.trim() || procesando">Confirmar congelamiento</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #dialogoEmision aria-labelledby="emision-titulo" (cancel)="$event.preventDefault(); !procesando && dialogoEmision.close()">
+  <form *ngIf="emision as e" (ngSubmit)="confirmarEmision(dialogoEmision)">
+    <h3 id="emision-titulo">Registrar {{ etiquetaDocumento(e.tipo) }}</h3>
+    <p>Empresa {{ empresa.nombreEmpresa }} · Período {{ e.periodo }}</p>
+    <p *ngIf="e.tipo === 'cargo'">La liquidación de este período incorporará el 3% de gastos judiciales.</p>
+    <p class="error" *ngIf="error" role="alert">{{ error }}</p>
+    <div class="acciones">
+      <button type="button" (click)="dialogoEmision.close()" [disabled]="procesando">Cancelar</button>
+      <button class="principal" type="submit" [disabled]="procesando">Confirmar registro</button>
+    </div>
+  </form>
+</dialog>

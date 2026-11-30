@@ -1,0 +1,29 @@
+@mixin colores {
+  [data-estado-mora='TODAS'], [data-estado-mora='MORA_INICIAL'] { --color-etapa: var(--brand-primary); }
+  [data-estado-mora='NOTA_DE_AVISO'] { --color-etapa: var(--ref-amber-400); }
+  [data-estado-mora='NOTA_DE_CARGO'] { --color-etapa: var(--status-cobro); }
+  [data-estado-mora='PROCESO_COACTIVO'] { --color-etapa: var(--status-danger); }
+  [data-estado-mora='PLAN_DE_PAGOS'] { --color-etapa: var(--status-success); }
+  [data-estado-mora='CONGELAMIENTO'] { --color-etapa: var(--brand-tertiary); }
+}
+
+@mixin etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-etapa) 12%, var(--surface-raised));
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+
+  &::before {
+    content: '';
+    inline-size: 8px;
+    block-size: 8px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--color-etapa);
+  }
+}

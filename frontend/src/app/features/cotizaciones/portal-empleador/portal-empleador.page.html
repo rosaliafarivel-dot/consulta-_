@@ -90,18 +90,18 @@
         </p>
       </div>
 
-      <div class="login-form">
+      <form class="login-form" (ngSubmit)="ingresarConCredenciales()">
         <div class="form-group">
-          <label for="acceso-patronal">Número Patronal CSC</label>
+          <label for="acceso-patronal">Número Patronal CSC o NIT</label>
           <div class="input-with-icon">
             <ion-icon name="card-outline"></ion-icon>
             <input id="acceso-patronal" autocomplete="username" aria-describedby="ayuda-patronal"
-              type="text"
+              type="text" name="patronal"
               [(ngModel)]="patronalInput"
               placeholder="Ej. 420-01-0001"
               class="form-control" />
           </div>
-          <small id="ayuda-patronal" class="help-text">Código de 9 dígitos asignado por la CSC (o NIT de la empresa)</small>
+          <small id="ayuda-patronal" class="help-text">Ingresa el NIT o el número patronal con o sin guiones.</small>
         </div>
 
         <div class="form-group">
@@ -109,7 +109,7 @@
           <div class="input-with-icon">
             <ion-icon name="lock-closed-outline"></ion-icon>
             <input id="acceso-contrasena" autocomplete="current-password"
-              type="password"
+              type="password" name="contrasena"
               [(ngModel)]="passwordInput"
               placeholder="Contraseña asignada o personalizada"
               class="form-control" />
@@ -117,10 +117,9 @@
         </div>
 
         <button
-          type="button"
+          type="submit"
           class="btn-primary-hero"
-          [disabled]="cargandoLogin"
-          (click)="ingresarConCredenciales()">
+          [disabled]="cargandoLogin">
           <ion-spinner *ngIf="cargandoLogin" name="crescent"></ion-spinner>
           <span *ngIf="!cargandoLogin">
             <ion-icon name="log-in-outline"></ion-icon>
@@ -143,88 +142,17 @@
             Cuentas de demostración
           </label>
           <div class="demo-chips">
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('420-01-0001', '12345678')">
-              <strong>Empresa Pública Nacional de Vialidad (EPNV)</strong><br>
-              <span>Patronal: <code>420-01-0001</code> · NIT: <code>5010101003</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('410-01-0001', '12345678')">
-              <strong>Constructora Vial Andina S.A.</strong><br>
-              <span>Patronal: <code>410-01-0001</code> · NIT: <code>5010101001</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('814-01-0001', '12345678')">
-              <strong>Logística y Transportes Illimani S.R.L.</strong><br>
-              <span>Patronal: <code>814-01-0001</code> · NIT: <code>5010101002</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('450-07-0001', '12345678')">
-              <strong>Corporación Caminera del Sur S.A.M.</strong><br>
-              <span>Patronal: <code>450-07-0001</code> · NIT: <code>5010101004</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('410-03-0001', '12345678')">
-              <strong>Ingeniería y Puentes del Oriente S.R.L.</strong><br>
-              <span>Patronal: <code>410-03-0001</code> · NIT: <code>5010101005</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('900-01-0003', '12345678')">
-              <strong>S Y C</strong><br>
-              <span>Patronal: <code>900-01-0003</code> · NIT: <code>100010000</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('900-01-0002', '12345678')">
-              <strong>Servicios Integrales del Altiplano QA S.R.L.</strong><br>
-              <span>Patronal: <code>900-01-0002</code> · NIT: <code>1026111601</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('300-02-0001', '12345678')">
-              <strong>Industrias Textiles Bolivia S.R.L.</strong><br>
-              <span>Patronal: <code>300-02-0001</code> · NIT: <code>2034567890</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('000-03-0001', '12345678')">
-              <strong>Agropecuaria Oriental S.A.</strong><br>
-              <span>Patronal: <code>000-03-0001</code> · NIT: <code>3045678901</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('900-01-0001', '12345678')">
-              <strong>ABC Software SRL</strong><br>
-              <span>Patronal: <code>900-01-0001</code> · NIT: <code>4056789012</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('100-01-0001', '12345678')">
-              <strong>Empresa Minera Nacional S.A.</strong><br>
-              <span>Patronal: <code>100-01-0001</code> · NIT: <code>1023456789</code></span>
+            <button *ngFor="let cuenta of cuentasDemo"
+              type="button" class="chip-demo" [disabled]="cargandoLogin"
+              (click)="accesoRapidoDemo(cuenta.patronal)">
+              <strong>{{ cuenta.empresa }}</strong><br>
+              <span>Patronal: <code>{{ cuenta.patronal }}</code> · NIT: <code>{{ cuenta.nit }}</code></span>
             </button>
           </div>
         </div>
 
 
-      </div>
+      </form>
     </div>
   </div>
 

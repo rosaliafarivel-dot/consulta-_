@@ -54,6 +54,7 @@ model Usuario {
 
   rol Rol @relation(fields: [rolId], references: [id])
   empresa Empresa? @relation(fields: [empresaId], references: [id])
+  congelamientosMora CongelamientoMora[]
 
   farmadocPerfil               FarmadocPerfil?
   farmadocMovimientosCreados   FarmadocMovimiento[]        @relation("FarmadocMovimientoCreadoPor")
@@ -418,6 +419,8 @@ model Empresa {
   bloqueosMore              BloqueoMora[]
   declaracionesGestion      DeclaracionGestion[]
   operacionesGestion        OperacionGestion[]
+  cortesMora                CorteMora[]
+  congelamientosMora        CongelamientoMora[]
   accesoPortal              AccesoPortal?
 
   @@map("empresas")
@@ -5286,6 +5289,7 @@ model PlanillaSalarios {
   liquidaciones        LiquidacionMora[]
   sancion              SancionPlanilla?
   declaracionesGestion DeclaracionGestion[]
+  periodosCorteMora    PeriodoCorteMora[]
 
   /// Una sola planilla de salarios por empresa y mes devengado.
   @@unique([empresaId, periodoGestion, periodoMes])
@@ -5456,7 +5460,7 @@ model NotaAviso {
 
   empresa         Empresa          @relation(fields: [empresaId], references: [id])
   liquidacionMora LiquidacionMora? @relation(fields: [liquidacionMoraId], references: [id])
-  notaCargo       NotaCargo?
+  notasCargo      NotaCargo[]
 
   @@index([empresaId, estado])
   @@map("notas_aviso")
@@ -5469,7 +5473,8 @@ model NotaCargo {
   id                Int      @id @default(autoincrement()) @map("nca_id")
   empresaId         Int      @map("nca_empresa_id")
   liquidacionMoraId Int?     @map("nca_liquidacion_mora_id")
-  notaAvisoId       Int?     @unique @map("nca_nota_aviso_id")
+  notaAvisoId       Int?     @map("nca_nota_aviso_id")
+  periodoMora       String?  @map("nca_periodo_mora") @db.VarChar(7)
   numeroNota        String   @unique @map("nca_numero_nota")
   fechaEmision      DateTime @map("nca_fecha_emision") @db.Date
   /// Monto base (igual al de la liquidación de mora).
@@ -5490,6 +5495,7 @@ model NotaCargo {
   informeCoactivo InformeCoactivo?
 
   @@index([empresaId, estado])
+  @@unique([notaAvisoId, periodoMora])
   @@map("notas_cargo")
 }
 
@@ -5514,6 +5520,7 @@ model InformeCoactivo {
 
   empresa   Empresa    @relation(fields: [empresaId], references: [id])
   notaCargo NotaCargo? @relation(fields: [notaCargoId], references: [id])
+  congelamientos CongelamientoMora[]
 
   @@index([empresaId, estadoProceso])
   @@map("informes_coactivos")
@@ -5893,4 +5900,84 @@ model NotificacionMora {
 
   @@index([empresaId, enviadoEn])
   @@map("notificaciones_mora")
+}
+
+model CorteMora {
+  id          Int      @id @default(autoincrement())
+  empresaId   Int
+  fecha       DateTime @db.Date
+  revision    Int
+  motivo      String
+  huella      String
+  completo    Boolean
+  total       Decimal  @db.Decimal(18, 2)
+  actualizado Decimal  @db.Decimal(18, 2)
+  congelado   Decimal  @db.Decimal(18, 2)
+  registrado  DateTime @default(now())
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  periodos    PeriodoCorteMora[]
+  congelamientos CongelamientoMora[]
+
+  @@unique([empresaId, fecha, revision])
+  @@map("mora_cortes")
+}
+
+model PeriodoCorteMora {
+  id          Int      @id @default(autoincrement())
+  corteId     Int
+  periodo     String   @db.VarChar(7)
+  planillaId  Int?
+  total       Decimal? @db.Decimal(18, 2)
+  datos       Json
+  corte       CorteMora @relation(fields: [corteId], references: [id], onDelete: Restrict)
+  planilla    PlanillaSalarios? @relation(fields: [planillaId], references: [id], onDelete: Restrict)
+  congelados PeriodoCongelamientoMora[]
+
+  @@unique([corteId, periodo])
+  @@index([planillaId])
+  @@map("mora_cortes_periodos")
+}
+
+model CongelamientoMora {
+  id           Int      @id @default(autoincrement())
+  empresaId    Int
+  corteId      Int
+  informeCoactivoId Int?
+  usuarioId    Int
+  responsable  String
+  fecha        DateTime @db.Date
+  registrado   DateTime @default(now())
+  motivo       String
+  referencia   String?
+  nombreArchivo String?
+  respaldo     Bytes?
+  total        Decimal @db.Decimal(18, 2)
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  corte        CorteMora @relation(fields: [corteId], references: [id], onDelete: Restrict)
+  informeCoactivo InformeCoactivo? @relation(fields: [informeCoactivoId], references: [id], onDelete: Restrict)
+  usuario      Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  periodos     PeriodoCongelamientoMora[]
+
+  @@unique([id, empresaId])
+  @@index([empresaId, fecha])
+  @@index([corteId])
+  @@index([informeCoactivoId])
+  @@index([usuarioId])
+  @@map("mora_congelamientos")
+}
+
+model PeriodoCongelamientoMora {
+  empresaId       Int
+  periodo         String @db.VarChar(7)
+  congelamientoId Int
+  periodoCorteId  Int
+  total           Decimal @db.Decimal(18, 2)
+  datos           Json
+  congelamiento   CongelamientoMora @relation(fields: [congelamientoId, empresaId], references: [id, empresaId], onDelete: Restrict)
+  periodoCorte    PeriodoCorteMora @relation(fields: [periodoCorteId], references: [id], onDelete: Restrict)
+
+  @@id([empresaId, periodo])
+  @@index([congelamientoId, empresaId])
+  @@index([periodoCorteId])
+  @@map("mora_congelamientos_periodos")
 }

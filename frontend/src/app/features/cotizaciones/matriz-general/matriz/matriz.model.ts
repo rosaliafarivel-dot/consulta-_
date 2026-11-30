@@ -8,6 +8,7 @@ export interface EmpresaMatriz {
   cobrado: ImporteMatriz; liquidado: ImporteMatriz; saldo: ImporteMatriz; recibos: number;
   mesesAlDia: number; mesesSinImporte: number; mesesSinPago: number; diferencias: number;
   estado: string; notificaciones: number;
+  congelamientoJuridico?: boolean;
 }
 export interface ConsultaMatriz {
   registros: EmpresaMatriz[]; total: number; pagina: number; paginas: number; tamano: number;
@@ -35,6 +36,7 @@ export interface DetalleMatriz {
   devengados: Record<string, null>; retroactivo: Record<string, null>;
   totalGeneral: ImporteMatriz; cobrado: ImporteMatriz; saldo: ImporteMatriz;
   notificaciones: NotaMatriz[];
+  congelamientos?: { fecha: string; monto: ImporteMatriz; periodos: string[] }[];
   hojasAuxiliares?: { nombre: string; vista: string; campos: { letra: string; etiqueta: string; tipo?: string; valor: string | null }[] }[];
   camposReferencia: { letra: string; grupo: string; etiqueta: string; tipo?: string; valor: string | number | null }[];
 }

@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const multer = require('multer');
-const { authJwt } = require('../../middleware/auth-jwt');
+const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const controller = require('./cotizaciones.controller');
 
 const upload = multer({
@@ -63,26 +63,59 @@ general.get('/planillas/seguimiento', authJwt, require('../../middleware/async-h
   res.json({ data: await require('./seguimiento-planillas.service').consultar(req.query) });
 }));
 
-// * GET /api/cotizaciones/reportes/detalle-mora (?q, ?tipo, ?accion)
-general.get('/reportes/detalle-mora', authJwt, require('../../middleware/async-handler')(async (req, res) => {
-  res.json({ success: true, data: await require('./detalle-mora.service').consultar(req.query) });
-}));
-
-// Notificaciones automáticas de mora (Detalle de Mora)
+const detalleMora = () => require('./detalle-mora.service');
 const notifMora = () => require('./notificaciones-mora/notificaciones-mora.service');
 const asyncH = require('../../middleware/async-handler');
-general.post('/reportes/detalle-mora/notificar-automatico', authJwt, asyncH(async (req, res) => {
+const rolesMora = ['admin', 'cotizaciones', 'juridica'];
+const rolesJuridicos = ['admin', 'juridica'];
+const accesoMora = requireRole(...rolesMora);
+const accesoJuridico = requireRole(...rolesJuridicos);
+const mora = Router();
+general.use('/reportes/detalle-mora', mora);
+mora.use(authJwt, accesoMora, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+mora.get('/', asyncH(async (req, res) => {
+  const data = await detalleMora().consultar(req.query);
+  res.json({ success: true, data: { ...data, puedeCongelar: rolesJuridicos.includes(req.usuario.rolCodigo) } });
+}));
+mora.get('/archivo', asyncH(async (req, res) => {
+  res.json({ data: await detalleMora().buscarHistorico(req.query.q) });
+}));
+mora.post('/notificar-automatico', asyncH(async (req, res) => {
   res.json({ success: true, data: await notifMora().ejecutarNotificacionesAutomaticas({ usuarioId: req.usuario?.id ?? null, soloSimulacion: req.body?.soloSimulacion === true }) });
 }));
-general.get('/reportes/detalle-mora/:empresaId/vista-previa', authJwt, asyncH(async (req, res) => {
-  res.json({ success: true, data: await notifMora().vistaPreviaEmpresa(req.params.empresaId) });
+mora.get('/:empresaId/vista-previa', asyncH(async (req, res) => {
+  res.json({ success: true, data: await notifMora().vistaPreviaEmpresa(req.params.empresaId, { etapa: req.query.etapa }) });
 }));
-general.post('/reportes/detalle-mora/:empresaId/notificar', authJwt, asyncH(async (req, res) => {
-  const { canales, forzarReenvio } = req.body || {};
-  res.json({ success: true, data: await notifMora().notificarEmpresaManual(req.params.empresaId, { canales: Array.isArray(canales) ? canales : [], forzarReenvio: forzarReenvio === true, usuarioId: req.usuario?.id ?? null }) });
+mora.post('/:empresaId/notificar', asyncH(async (req, res) => {
+  const { canales, forzarReenvio, etapa } = req.body || {};
+  res.json({ success: true, data: await notifMora().notificarEmpresaManual(req.params.empresaId, { canales: Array.isArray(canales) ? canales : [], forzarReenvio: forzarReenvio === true, etapa, usuarioId: req.usuario?.id ?? null }) });
 }));
-general.get('/reportes/detalle-mora/:empresaId/notificaciones', authJwt, asyncH(async (req, res) => {
+mora.get('/:empresaId/notificaciones', asyncH(async (req, res) => {
   res.json({ success: true, data: await notifMora().listarHistorialNotificaciones(req.params.empresaId) });
+}));
+mora.get('/:empresaId', asyncH(async (req, res) => {
+  res.json({ data: await detalleMora().consultarEmpresa(req.params.empresaId) });
+}));
+mora.get('/:empresaId/historico', asyncH(async (req, res) => {
+  res.json({ data: await detalleMora().historial(req.params.empresaId, req.query) });
+}));
+mora.get('/:empresaId/historico/:corteId', asyncH(async (req, res) => {
+  res.json({ data: await detalleMora().detalleCorte(req.params.empresaId, req.params.corteId) });
+}));
+mora.get('/:empresaId/congelamientos/previsualizar', accesoJuridico, asyncH(async (req, res) => {
+  res.json({ data: await detalleMora().previsualizarCongelamiento(req.params.empresaId, req.query.fecha, req.query.informeId) });
+}));
+const respaldoMora = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, fields: 6, files: 1 } });
+mora.post('/:empresaId/congelamientos', accesoJuridico, respaldoMora.single('respaldo'), asyncH(async (req, res) => {
+  res.status(201).json({ data: await detalleMora().congelar(req.params.empresaId, req.body || {}, req.usuario.id, req.file) });
+}));
+mora.get('/:empresaId/congelamientos/:congelamientoId/respaldo', asyncH(async (req, res) => {
+  const archivo = await detalleMora().respaldoCongelamiento(req.params.empresaId, req.params.congelamientoId);
+  res.attachment('respaldo-congelamiento.pdf').type('application/pdf').send(archivo);
+}));
+mora.post('/:empresaId/periodos/:periodo/:documento', asyncH(async (req, res) => {
+  const { empresaId, periodo, documento } = req.params;
+  res.status(201).json({ data: await detalleMora().emitirDocumento(empresaId, periodo, documento, req.usuario.id) });
 }));
 // * POST /api/cotizaciones/calcular-aporte
 general.post('/calcular-aporte', authJwt, controller.calcularAporte);
@@ -137,16 +170,16 @@ general.post('/convenios/habilitaciones-planillas', authJwt, controller.configur
 general.post('/convenios/:id/resolver', authJwt, controller.resolverConvenioPorIncumplimiento);
 
 // Cobranza Coactiva
-general.get('/notas-aviso', authJwt, controller.listarNotasAviso);
-general.post('/notas-aviso', authJwt, controller.crearNotaAviso);
-general.post('/notas-aviso/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoNotaAviso);
-general.get('/notas-aviso/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoNotaAviso);
-general.get('/notas-cargo', authJwt, controller.listarNotasCargo);
-general.post('/notas-cargo', authJwt, controller.crearNotaCargo);
-general.post('/notas-cargo/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoNotaCargo);
-general.get('/notas-cargo/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoNotaCargo);
-general.get('/informes-coactivos', authJwt, controller.listarInformesCoactivos);
-general.post('/informes-coactivos', authJwt, controller.crearInformeCoactivo);
+general.get('/notas-aviso', authJwt, accesoMora, controller.listarNotasAviso);
+general.post('/notas-aviso', authJwt, accesoMora, controller.crearNotaAviso);
+general.post('/notas-aviso/:id/archivo-firmado', authJwt, accesoMora, procesarSubidaArchivo, controller.subirPdfFirmadoNotaAviso);
+general.get('/notas-aviso/:id/archivo-firmado', authJwt, accesoMora, controller.descargarPdfFirmadoNotaAviso);
+general.get('/notas-cargo', authJwt, accesoMora, controller.listarNotasCargo);
+general.post('/notas-cargo', authJwt, accesoMora, controller.crearNotaCargo);
+general.post('/notas-cargo/:id/archivo-firmado', authJwt, accesoMora, procesarSubidaArchivo, controller.subirPdfFirmadoNotaCargo);
+general.get('/notas-cargo/:id/archivo-firmado', authJwt, accesoMora, controller.descargarPdfFirmadoNotaCargo);
+general.get('/informes-coactivos', authJwt, accesoMora, controller.listarInformesCoactivos);
+general.post('/informes-coactivos', authJwt, accesoMora, controller.crearInformeCoactivo);
 general.get('/sanciones', authJwt, controller.listarSanciones);
 
 // ─── Portal del Empleador (Externo / Aislado) ──────────────────────────────

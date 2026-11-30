@@ -80,7 +80,10 @@ export class MatrizComponent implements OnInit, OnDestroy {
   seleccionar(clave: string): void { const v = new Set(this.visibles); if (v.has(clave)) v.delete(clave); else v.add(clave); this.visibles = v; }
   restaurarColumnas(): void { this.visibles = new Set(this.columnas.slice(0, 6).map(c => c.clave)); }
   todasColumnas(): void { this.visibles = new Set(this.columnas.map(c => c.clave)); }
-  valor(r: EmpresaMatriz, clave: string): string | number | null { return r[clave as keyof EmpresaMatriz]; }
+  valor(r: EmpresaMatriz, clave: string): string | number | null {
+    const valor = r[clave as keyof EmpresaMatriz];
+    return typeof valor === 'string' || typeof valor === 'number' ? valor : null;
+  }
   etiquetaEstado(estado: string): string { return this.resultado?.estados[estado] || estado; }
   mostrar(v: string | number | null | undefined, tipo = 'texto'): string {
     if (v === null || v === undefined || v === '') return 'Sin dato';

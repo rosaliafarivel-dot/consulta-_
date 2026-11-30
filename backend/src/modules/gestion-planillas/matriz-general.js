@@ -118,7 +118,9 @@ async function consultar(tx, q, imprimir = false) {
   const paginas = Math.max(1, Math.ceil(control.total / q.tamano)), pagina = Math.min(paginas, q.pagina);
   const orden = q.orden === 'saldo' ? Prisma.sql`saldo DESC NULLS LAST, nombre ASC, id ASC` : Prisma.sql`nombre ASC, id ASC`;
   const limite = imprimir ? 200 : q.tamano, offset = imprimir ? 0 : (pagina - 1) * q.tamano;
-  const registros = await tx.$queryRaw(Prisma.sql`${base} SELECT * FROM filtradas ORDER BY ${orden} LIMIT ${limite} OFFSET ${offset}`);
+  const registros = await tx.$queryRaw(Prisma.sql`${base}
+    SELECT f.*, EXISTS (SELECT 1 FROM mora_congelamientos c WHERE c."empresaId" = f.id) AS "congelamientoJuridico"
+    FROM filtradas f ORDER BY ${orden} LIMIT ${limite} OFFSET ${offset}`);
   const sectores = await tx.empresa.findMany({ distinct: ['sector'], select: { sector: true }, orderBy: { sector: 'asc' } });
   const respuesta = { registros: registros.map(filaEmpresa), total: control.total, pagina, paginas, tamano: q.tamano,
     resumen: { cobrado: decimal(control.cobrado), liquidado: decimal(control.liquidado), saldo: decimal(control.saldo), mesesSinImporte: control.mesesSinImporte, diferencias: control.diferencias },
@@ -174,9 +176,12 @@ function presentarDetalle(e, periodos, q) {
   const ficha = { nombre: e.razonSocial, nit: e.nit, patronal: e.accesoPortal?.numeroPatronal || null,
     representante: e.representanteLegal || null, direccion: e.direccion || null, telefono: e.telefono || null,
     sector: e.sector, tipo: e.tipoEmpleador, estado: e.estado, observaciones: null, zona: null, correo: null };
+  const congelamientos = (e.congelamientosMora || []).map(c => ({
+    fecha: c.fecha.toISOString().slice(0, 10), monto: decimal(c.total), periodos: c.periodos.map(p => p.periodo),
+  }));
   // Devengados y retroactivos necesitan clasificación oficial; no se deducen del año del recibo.
   const pendiente = Object.fromEntries(camposMes.map(c => [c.clave, null]));
-  return { empresaId: e.id, gestion: q.gestion, ficha, meses: mensuales, camposMes,
+  return { empresaId: e.id, gestion: q.gestion, ficha, meses: mensuales, camposMes, congelamientos,
     devengados: { ...pendiente }, retroactivo: { ...pendiente }, notificaciones: notas,
     hojasAuxiliares: referencia.hojas.slice(1).map(hoja => ({ nombre: hoja.nombre,
       vista: hoja.nombre.startsWith('EM.MORA') ? 'Deuda y mora' : hoja.nombre.startsWith('CRONOGRAMA') ? 'Cronograma' : hoja.nombre === 'Hoja2' ? 'Notificaciones' : 'Padrón de empresas',
@@ -218,6 +223,9 @@ async function detalle(tx, empresaId, q) {
       decision: { select: { tipo: true, recibo: { select: require('./operaciones').selectRecibo },
         operacion: { select: { recibo: { select: require('./operaciones').selectRecibo } } } } } } },
     notasAviso: { where: { fechaEmision: fechas } }, notasCargo: { where: { fechaEmision: fechas } },
+    congelamientosMora: { orderBy: { fecha: 'desc' }, select: {
+      fecha: true, total: true, periodos: { orderBy: { periodo: 'asc' }, select: { periodo: true } },
+    } },
   } });
   if (!e) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa seleccionada no existe.');
   const periodos = await tx.$queryRaw(Prisma.sql`${cte({ ...q, q: undefined, sector: undefined }, empresaId)} SELECT * FROM periodos ORDER BY mes ASC`);

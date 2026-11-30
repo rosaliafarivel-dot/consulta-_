@@ -194,10 +194,14 @@ export class CotizacionesService {
 
   // ─── Convenios y Coactiva ───────────────────────────────────────────
 
-  listarConvenios(filtros?: { empresaId?: number; estado?: string }): Observable<ConvenioPago[]> {
+  listarConvenios(filtros?: { empresaId?: number; estado?: string } | number): Observable<ConvenioPago[]> {
     const params: Record<string, string> = {};
-    if (filtros?.empresaId) params['empresaId'] = String(filtros.empresaId);
-    if (filtros?.estado) params['estado'] = filtros.estado;
+    if (typeof filtros === 'number') {
+      params['empresaId'] = String(filtros);
+    } else if (filtros) {
+      if (filtros.empresaId) params['empresaId'] = String(filtros.empresaId);
+      if (filtros.estado) params['estado'] = filtros.estado;
+    }
     return this.http
       .get<{ data: ConvenioPago[] }>(`${this.base}/cotizaciones/convenios`, { params })
       .pipe(map(res => res.data));

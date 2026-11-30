@@ -358,8 +358,10 @@ export interface ConvenioPago {
   cvp_numero_cuotas: number;
   tasaInteresMensual?: number;
   cvp_tasa_interes_mensual: number;
-  estado?: 'VIGENTE' | 'CUMPLIDO' | 'RESUELTO';
-  cvp_estado: 'VIGENTE' | 'CUMPLIDO' | 'RESUELTO';
+  estado?: 'VIGENTE' | 'INCUMPLIDO' | 'CUMPLIDO' | 'RESUELTO';
+  cvp_estado: 'VIGENTE' | 'INCUMPLIDO' | 'CUMPLIDO' | 'RESUELTO';
+  estadoSeguimiento?: 'VIGENTE' | 'INCUMPLIDO' | 'CUMPLIDO' | 'RESUELTO';
+  cuotasVencidas?: number;
   cuotasIncumplidas?: number;
   cvp_cuotas_incumplidas: number;
   aportesCorreientesAlDia?: boolean;

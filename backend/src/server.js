@@ -3,6 +3,7 @@ const app = require('./app');
 const env = require('./config/env');
 const UfvService = require('./services/ufv.service');
 const notificacionesMora = require('./modules/cotizaciones/notificaciones-mora/notificaciones-mora.scheduler');
+const { iniciarCortesMora } = require('./modules/cotizaciones/mora.scheduler');
 
 cron.schedule('0 2 10 * *', async () => {
   console.log('[CRON MENSUAL] Día 10 detectado: Descargando lote mensual de UFVs desde el BCB...');
@@ -20,6 +21,7 @@ async function iniciar() {
   app.listen(env.port, () => {
     console.log(`Integra backend escuchando en http://localhost:${env.port}`);
     notificacionesMora.iniciar();
+    if (process.env.NODE_ENV !== 'test') iniciarCortesMora();
     UfvService.verificarYCompletarMesActual().catch((err) => {
       console.error('[CONTINGENCIA UFV] Error en verificación de inicio:', err.message);
     });

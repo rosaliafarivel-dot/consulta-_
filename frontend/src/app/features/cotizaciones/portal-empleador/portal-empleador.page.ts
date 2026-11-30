@@ -155,8 +155,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // Acceso Patronal
   patronalInput: string = '';
-  razonSocialInput: string = 'Empresa Minera Nacional S.A.';
-  nitInput: string = '1023456789';
   passwordInput: string = '';
   cargandoLogin: boolean = false;
 
@@ -456,19 +454,35 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // --- Autenticación Patronal ---
 
   mostrarDemo = false;
+  readonly cuentasDemo = [
+    { patronal: '420-01-0001', empresa: 'Empresa Pública Nacional de Vialidad (EPNV)', nit: '5010101003' },
+    { patronal: '410-01-0001', empresa: 'Constructora Vial Andina S.A.', nit: '5010101001' },
+    { patronal: '814-01-0001', empresa: 'Logística y Transportes Illimani S.R.L.', nit: '5010101002' },
+    { patronal: '450-07-0001', empresa: 'Corporación Caminera del Sur S.A.M.', nit: '5010101004' },
+    { patronal: '410-03-0001', empresa: 'Ingeniería y Puentes del Oriente S.R.L.', nit: '5010101005' },
+    { patronal: '900-01-0003', empresa: 'S Y C', nit: '100010000' },
+    { patronal: '900-01-0002', empresa: 'Servicios Integrales del Altiplano QA S.R.L.', nit: '1026111601' },
+    { patronal: '300-02-0001', empresa: 'Industrias Textiles Bolivia S.R.L.', nit: '2034567890' },
+    { patronal: '000-03-0001', empresa: 'Agropecuaria Oriental S.A.', nit: '3045678901' },
+    { patronal: '900-01-0001', empresa: 'ABC Software SRL', nit: '4056789012' },
+    { patronal: '100-01-0001', empresa: 'Empresa Minera Nacional S.A.', nit: '1023456789' }
+  ];
 
-  accesoRapidoDemo(patronal: string, contrasena: string = '12345678'): void {
+  accesoRapidoDemo(patronal: string): void {
     this.patronalInput = patronal;
-    this.passwordInput = contrasena;
+    this.passwordInput = '12345678';
     this.ingresarConCredenciales();
   }
 
   ingresarConCredenciales(): void {
+    if (this.cargandoLogin) return;
+
     if (!this.passwordInput) {
       this.mostrarAlerta('Contraseña requerida', 'Ingrese su contraseña patronal.');
       return;
     }
-    if (!this.patronalInput && !this.nitInput) {
+    const numeroPatronal = this.patronalInput.trim();
+    if (!numeroPatronal) {
       this.mostrarAlerta('Dato Requerido', 'Por favor ingrese su Número Patronal CSC o NIT.');
       return;
     }
@@ -476,9 +490,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.cargandoLogin = true;
     this.cotizacionesService
       .autenticarPortal({
-        numeroPatronal: this.patronalInput,
-        nit: this.nitInput,
-        razonSocial: this.razonSocialInput,
+        numeroPatronal,
         contrasena: this.passwordInput
       })
       .subscribe({

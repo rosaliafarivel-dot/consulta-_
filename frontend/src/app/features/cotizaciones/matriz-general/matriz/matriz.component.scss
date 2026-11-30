@@ -69,3 +69,12 @@ tbody > tr:hover > td { background: var(--ref-neutral-050); } .empresa { font-we
 @media screen {
   .filtros { @include material.panel(); }
 }
+.congelamiento-matriz {
+  display: block;
+  width: fit-content;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--status-warning);
+  background: var(--status-warning-soft);
+}

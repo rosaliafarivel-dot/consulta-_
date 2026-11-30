@@ -6,6 +6,7 @@ import { EstadoIngresosComponent } from './estado-ingresos/estado-ingresos.compo
 import { MatrizComponent } from './matriz/matriz.component';
 import { KardexComponent } from './kardex/kardex.component';
 import { DetalleMoraComponent } from './detalle-mora/detalle-mora.component';
+import { DetalleEmpresaMoraComponent } from './detalle-mora/detalle-empresa-mora.component';
 
 export const MATRIZ_GENERAL_ROUTES: Routes = [
   {
@@ -28,7 +29,8 @@ export const MATRIZ_GENERAL_ROUTES: Routes = [
     EstadoIngresosComponent,
     MatrizComponent,
     KardexComponent,
-    DetalleMoraComponent
+    DetalleMoraComponent,
+    DetalleEmpresaMoraComponent
   ],
   imports: [SharedModule, RouterModule.forChild(MATRIZ_GENERAL_ROUTES)]
 })

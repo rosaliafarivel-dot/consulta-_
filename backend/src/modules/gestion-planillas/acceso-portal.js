@@ -21,6 +21,10 @@ async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
   if (!patronal && !documento) falla('Indique su número patronal o NIT.', 401);
   let a = await prisma.accesoPortal.findFirst({ where: patronal ? { numeroPatronal: patronal } : { empresa: { nit: documento } }, include: { empresa: true } });
   if (!a && patronal && !documento) a = await prisma.accesoPortal.findFirst({ where: { empresa: { nit: patronal } }, include: { empresa: true } });
+  const patronalConGuiones = patronal.replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3');
+  if (!a && patronalConGuiones !== patronal) {
+    a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: patronalConGuiones }, include: { empresa: true } });
+  }
   const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
   if (!a || !a.activo || !empresaVigente(a.empresa.estado) || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
   return sesion(a);

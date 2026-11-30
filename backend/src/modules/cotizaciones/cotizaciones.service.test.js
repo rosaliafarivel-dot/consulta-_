@@ -29,6 +29,7 @@ jest.mock('../../config/prisma-client', () => ({
     create: jest.fn(),
     findMany: jest.fn(),
   },
+  periodoCongelamientoMora: { findMany: jest.fn().mockResolvedValue([]) },
   sancionPlanilla: {
     findMany: jest.fn(),
   },
@@ -667,7 +668,9 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
 
   // ───────────────────────────────────────────────────────────────────────────
   describe('Cobranza Coactiva (Notas de Aviso, Notas de Cargo e Informes)', () => {
-    test('Crea Nota de Aviso con plazo de 10 días', async () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    test('Delega la Nota de Aviso por período y conserva su formato institucional', async () => {
       const fakeNav = {
         id: 1,
         empresaId: 1,
@@ -677,20 +680,22 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
         montoNotificado: '5500.00',
         estado: 'EMITIDA',
       };
-      prisma.notaAviso.create.mockResolvedValue(fakeNav);
+      const emitir = jest.spyOn(require('./detalle-mora.service'), 'emitirDocumento').mockResolvedValue({ documento: fakeNav });
 
       const res = await service.crearNotaAviso({
         empresaId: 1,
+        periodo: '2026-03',
         montoNotificado: 5500,
         fechaEmision: '2026-05-10',
-      });
+      }, { usuario: { id: 2 } });
 
       expect(res.nav_id).toBe(1);
       expect(res.nav_monto_notificado).toBe(5500.0);
       expect(res.nav_estado).toBe('EMITIDA');
+      expect(emitir).toHaveBeenCalledWith(1, '2026-03', 'aviso', 2, expect.any(Object));
     });
 
-    test('Crea Nota de Cargo calculando el recargo del 3 % por gastos judiciales (DS 25714)', async () => {
+    test('La Nota de Cargo comunica el recargo calculado por el expediente', async () => {
       // Base: 10,000 Bs -> 3% = 300 Bs -> Total: 10,300 Bs
       const fakeCargo = {
         id: 2,
@@ -702,18 +707,20 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
         totalConRecargo: '10300.00',
         estado: 'EMITIDA',
       };
-      prisma.notaCargo.create.mockResolvedValue(fakeCargo);
+      const emitir = jest.spyOn(require('./detalle-mora.service'), 'emitirDocumento').mockResolvedValue({ documento: fakeCargo });
 
       const res = await service.crearNotaCargo({
         empresaId: 1,
+        periodo: '2026-03',
         montoBase: 10000,
         fechaEmision: '2026-05-25',
-      });
+      }, { usuario: { id: 2 } });
 
       expect(res.nca_id).toBe(2);
       expect(res.nca_monto_base).toBe(10000.0);
       expect(res.nca_recargo_3pct).toBe(300.0);
       expect(res.nca_total_con_recargo).toBe(10300.0);
+      expect(emitir).toHaveBeenCalledWith(1, '2026-03', 'cargo', 2, expect.any(Object));
     });
 
     test('Crea Informe Coactivo para derivación judicial', async () => {
@@ -725,17 +732,19 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
         montoCoactivo: '10300.00',
         estadoProceso: 'EN_PROCESO',
       };
-      prisma.informeCoactivo.create.mockResolvedValue(fakeInf);
+      const emitir = jest.spyOn(require('./detalle-mora.service'), 'emitirDocumento').mockResolvedValue({ documento: fakeInf });
 
       const res = await service.crearInformeCoactivo({
         empresaId: 1,
+        periodo: '2026-03',
         montoCoactivo: 10300,
         fechaEmision: '2026-06-01',
-      });
+      }, { usuario: { id: 2 } });
 
       expect(res.ipc_id).toBe(3);
       expect(res.ipc_monto_coactivo).toBe(10300.0);
       expect(res.ipc_estado_proceso).toBe('EN_PROCESO');
+      expect(emitir).toHaveBeenCalledWith(1, '2026-03', 'informe', 2, expect.any(Object));
     });
   });
 

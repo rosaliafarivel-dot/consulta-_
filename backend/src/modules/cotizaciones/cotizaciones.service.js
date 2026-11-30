@@ -1513,7 +1513,10 @@ async function liquidarMora(planillaId, params = {}, req = null) {
   const usuarioId = req?.usuario?.id ?? null;
 
   const resultado = await prisma.$transaction(async (tx) => {
-    await require('../gestion-planillas/correlatividad').bloquearEmpresa(tx, planilla.empresaId);
+    const correlatividad = require('../gestion-planillas/correlatividad');
+    await correlatividad.bloquearEmpresa(tx, planilla.empresaId);
+    await require('./detalle-mora.service').impedirModificarCongelados(tx, planilla.empresaId,
+      [correlatividad.periodo(planilla.periodoGestion, planilla.periodoMes)]);
     const fuente = await tx.planillaSalarios.findUnique({ where: { id: plsId }, select: { estado: true, totalAporte: true } });
     if (!fuente || fuente.estado === 'APROBADA' || !new Prisma.Decimal(fuente.totalAporte).eq(planilla.totalAporte)) {
       throw new ApiError(409, 'planilla_no_disponible', 'La planilla cambió o fue regularizada. Actualice la consulta.');
@@ -3231,35 +3234,35 @@ async function listarNotasAviso(filtros = {}) {
   return notas.map(mapNotaAviso);
 }
 
-async function crearNotaAviso(datos, req = null) {
+
+async function crearDocumentoCobranza(datos, req, tipo) {
   const empresaId = enteroPositivo(datos.empresaId, 'empresaId');
-  await validarEmpresa(empresaId);
-
-  const montoNotificado = monto(datos.montoNotificado, 'montoNotificado');
-  const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
-  const fechaVencimiento = new Date(fechaEmision);
-  fechaVencimiento.setDate(fechaVencimiento.getDate() + 10); // 10 días hábiles
-
-  const numeroNota =
-    textoOpcional(datos.numeroNota) ||
-    `NAV-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-
-  const creada = await prisma.notaAviso.create({
-    data: {
-      empresaId,
-      liquidacionMoraId: datos.liquidacionMoraId ? Number(datos.liquidacionMoraId) : null,
-      numeroNota,
-      fechaEmision,
-      fechaVencimiento,
-      montoNotificado,
-      estado: 'EMITIDA',
-      periodosDeudores: textoOpcional(datos.periodosDeudores),
-      observaciones: textoOpcional(datos.observaciones),
-      usuarioId: req?.usuario?.id ?? null,
-    },
+  const { clave, periodosDocumento } = require('./mora-periodos');
+  const notaAvisoId = datos.notaAvisoId ? enteroPositivo(datos.notaAvisoId, 'notaAvisoId') : null;
+  const notaCargoId = datos.notaCargoId ? enteroPositivo(datos.notaCargoId, 'notaCargoId') : null;
+  let periodo = datos.periodo;
+  if (!periodo) {
+    const aviso = notaAvisoId ? await prisma.notaAviso.findFirst({ where: { id: notaAvisoId, empresaId } }) : null;
+    const cargo = notaCargoId ? await prisma.notaCargo.findFirst({ where: { id: notaCargoId, empresaId }, include: { notaAviso: true } }) : null;
+    const liquidacionId = datos.liquidacionMoraId || cargo?.liquidacionMoraId || aviso?.liquidacionMoraId || cargo?.notaAviso?.liquidacionMoraId;
+    const liquidacion = liquidacionId ? await prisma.liquidacionMora.findFirst({
+      where: { id: enteroPositivo(liquidacionId, 'liquidacionMoraId'), planillaSalarios: { empresaId } }, include: { planillaSalarios: true },
+    }) : null;
+    const planilla = liquidacion?.planillaSalarios;
+    const indicados = [...periodosDocumento(aviso || cargo?.notaAviso || datos, tipo === 'informe' && !cargo ? 'detallePeriodos' : 'periodosDeudores', new Map())];
+    periodo = cargo?.periodoMora || (planilla ? clave(planilla.periodoGestion, planilla.periodoMes) : indicados.length === 1 ? indicados[0] : null);
+  }
+  if (!periodo) throw new ApiError(400, 'periodo_requerido', 'Indique un período individual para registrar el documento de cobranza.');
+  const { documento } = await require('./detalle-mora.service').emitirDocumento(empresaId, periodo, tipo, req?.usuario?.id, {
+    numero: textoOpcional(datos.numeroNota || datos.numeroInforme),
+    observaciones: textoOpcional(datos.observaciones), notaAvisoId, notaCargoId,
+    abogadoId: datos.abogadoId ? enteroPositivo(datos.abogadoId, 'abogadoId') : undefined,
   });
+  return documento;
+}
 
-  return mapNotaAviso(creada);
+async function crearNotaAviso(datos, req = null) {
+  return mapNotaAviso(await crearDocumentoCobranza(datos, req, 'aviso'));
 }
 
 async function listarNotasCargo(filtros = {}) {
@@ -3276,35 +3279,7 @@ async function listarNotasCargo(filtros = {}) {
 }
 
 async function crearNotaCargo(datos, req = null) {
-  const empresaId = enteroPositivo(datos.empresaId, 'empresaId');
-  await validarEmpresa(empresaId);
-
-  const montoBase = monto(datos.montoBase, 'montoBase');
-  const recargo3Pct = redondear(montoBase * 0.03); // 3 % gastos judiciales
-  const totalConRecargo = redondear(montoBase + recargo3Pct);
-
-  const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
-  const numeroNota =
-    textoOpcional(datos.numeroNota) ||
-    `NCAR-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-
-  const creada = await prisma.notaCargo.create({
-    data: {
-      empresaId,
-      liquidacionMoraId: datos.liquidacionMoraId ? Number(datos.liquidacionMoraId) : null,
-      notaAvisoId: datos.notaAvisoId ? Number(datos.notaAvisoId) : null,
-      numeroNota,
-      fechaEmision,
-      montoBase,
-      recargo3Pct,
-      totalConRecargo,
-      estado: 'EMITIDA',
-      observaciones: textoOpcional(datos.observaciones),
-      usuarioId: req?.usuario?.id ?? null,
-    },
-  });
-
-  return mapNotaCargo(creada);
+  return mapNotaCargo(await crearDocumentoCobranza(datos, req, 'cargo'));
 }
 
 function directorioUploadsCoactiva() {
@@ -3518,31 +3493,7 @@ async function listarInformesCoactivos(filtros = {}) {
 }
 
 async function crearInformeCoactivo(datos, req = null) {
-  const empresaId = enteroPositivo(datos.empresaId, 'empresaId');
-  await validarEmpresa(empresaId);
-
-  const montoCoactivo = monto(datos.montoCoactivo, 'montoCoactivo');
-  const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
-  const numeroInforme =
-    textoOpcional(datos.numeroInforme) ||
-    `INF-COAC-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-
-  const creado = await prisma.informeCoactivo.create({
-    data: {
-      empresaId,
-      notaCargoId: datos.notaCargoId ? Number(datos.notaCargoId) : null,
-      numeroInforme,
-      fechaEmision,
-      montoCoactivo,
-      estadoProceso: 'EN_PROCESO',
-      detallePeriodos: textoOpcional(datos.detallePeriodos),
-      observaciones: textoOpcional(datos.observaciones),
-      abogadoId: datos.abogadoId ? Number(datos.abogadoId) : null,
-      usuarioId: req?.usuario?.id ?? null,
-    },
-  });
-
-  return mapInformeCoactivo(creado);
+  return mapInformeCoactivo(await crearDocumentoCobranza(datos, req, 'informe'));
 }
 
 async function listarSanciones(filtros = {}) {
@@ -3957,6 +3908,7 @@ function mapCuota(c) {
 }
 
 function mapConvenio(cv) {
+  const { seguimientoConvenio, diaLocalBolivia } = require('./mora-periodos');
   const fSusc = aIsoFecha(cv.fechaSuscripcion);
   const meta = extraerMetadataAmortizacion(cv.observaciones);
   const ufvReporte = meta?.ufvReporte ? Number(meta.ufvReporte) : 2.5407;
@@ -4005,6 +3957,7 @@ function mapConvenio(cv) {
     cvp_estado: cv.estado,
     cuotasIncumplidas: cv.cuotasIncumplidas,
     cvp_cuotas_incumplidas: cv.cuotasIncumplidas,
+    ...seguimientoConvenio(cv, diaLocalBolivia()),
     aportesCorreientesAlDia: Boolean(cv.aportesCorreientesAlDia),
     cvp_aportes_corrientes_al_dia: Boolean(cv.aportesCorreientesAlDia),
     observaciones: limpiarObservacionesAmortizacion(cv.observaciones),

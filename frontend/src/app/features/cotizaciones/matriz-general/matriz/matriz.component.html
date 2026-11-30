@@ -50,6 +50,7 @@
               <td *ngFor="let c of columnasVisibles" [class.importe]="c.tipo === 'dinero'" [class.empresa]="c.clave === 'nombre'">
                 <ng-container *ngIf="c.tipo !== 'estado'; else estadoEmpresa">{{ mostrar(valor(e, c.clave), c.tipo) }}<small *ngIf="c.clave === 'saldo' && e.mesesSinImporte">{{ e.mesesSinImporte }} meses sin importe</small></ng-container>
                 <ng-template #estadoEmpresa><span class="estado" [attr.data-estado]="e.estado">{{ etiquetaEstado(e.estado) }}</span></ng-template>
+                <small class="congelamiento-matriz" *ngIf="c.clave === 'nombre' && e.congelamientoJuridico">CONGELAMIENTO JURÍDICO</small>
               </td>
             </tr>
             <tr class="fila-detalle" *ngIf="empresaAbierta === e.id"><td [attr.colspan]="columnasVisibles.length + 1">
@@ -57,6 +58,9 @@
                 <div class="detalle-cabecera"><div><h3>{{ e.nombre }}</h3><p>Patronal {{ mostrar(e.patronal) }} · Gestión {{ res.filtros.gestion }}</p></div><div class="enlaces"><a routerLink="../kardex" [queryParams]="{ empresaId: e.id }">Ver Kárdex</a><a routerLink="/afiliacion/empresas" [queryParams]="{ empresaId: e.id }">Ver empresa en Afiliaciones</a></div></div>
                 <p *ngIf="cargandoDetalle" role="status">Consultando meses y documentos…</p><p *ngIf="errorDetalle" class="error" role="alert">{{ errorDetalle }}</p>
                 <ng-container *ngIf="detalle as d">
+                  <p class="congelamiento-matriz" *ngFor="let c of d.congelamientos">
+                    <strong>CONGELAMIENTO JURÍDICO</strong> · {{ c.fecha | date:'dd/MM/yyyy':'UTC' }} · Bs {{ mostrar(c.monto, 'dinero') }} · {{ c.periodos.join(', ') }}
+                  </p>
                   <nav class="secciones" aria-label="Secciones del detalle"><button type="button" class="secundario" *ngFor="let s of secciones" [class.activa]="seccion === s.clave" [attr.aria-current]="seccion === s.clave ? 'page' : null" (click)="seccion = s.clave">{{ s.etiqueta }}</button></nav>
                   <section *ngIf="seccion === 'meses'" aria-label="Aportes por mes">
                     <div class="meses"><button type="button" class="mes" *ngFor="let m of d.meses" [class.seleccionado]="mesAbierto === m.mes" [attr.aria-expanded]="mesAbierto === m.mes" aria-controls="desglose-mes" (click)="mesAbierto = mesAbierto === m.mes ? null : m.mes"><strong>{{ m.nombre }}</strong><span class="estado" [attr.data-estado]="m.estado">{{ etiquetaEstado(m.estado) }}</span><span class="monto">{{ m.estado === 'NO_AFILIADA' ? 'Sin obligación patronal' : m.cobrado === null ? 'Sin información de pago' : 'Bs ' + mostrar(m.cobrado, 'dinero') }}</span><small>{{ m.estado === 'NO_AFILIADA' ? 'Previo a su afiliación' : m.recibos.length + ' recibos oficiales' }}</small></button></div>
