@@ -28,9 +28,9 @@ function datosDesdeEntrada(d, parcial = false) {
   const data = {};
   const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
   if (d.enf_ci !== undefined) set('ci', d.enf_ci);
-  if (d.enf_nombre !== undefined) set('nombre', d.enf_nombre);
-  if (d.enf_apellido_paterno !== undefined) set('apellidoPaterno', d.enf_apellido_paterno);
-  if (d.enf_apellido_materno !== undefined) set('apellidoMaterno', d.enf_apellido_materno);
+  if (d.enf_nombre !== undefined) set('nombre', d.enf_nombre?.trim().toUpperCase());
+  if (d.enf_apellido_paterno !== undefined) set('apellidoPaterno', d.enf_apellido_paterno?.trim().toUpperCase());
+  if (d.enf_apellido_materno !== undefined) set('apellidoMaterno', d.enf_apellido_materno == null ? null : d.enf_apellido_materno.trim().toUpperCase());
   if (d.enf_registro_profesional !== undefined) set('registroProfesional', d.enf_registro_profesional);
   if (d.enf_area !== undefined) set('area', d.enf_area);
   if (d.enf_establecimiento_id !== undefined) set('establecimientoId', d.enf_establecimiento_id);

@@ -11,6 +11,7 @@ const puedeEscribir = requireRole('admin', 'recepcionista');
 
 router.get('/', authJwt, controller.listar);
 router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
+router.get('/sugerencias-reserva', authJwt, controller.sugerenciasReserva);
 router.get('/:id', authJwt, controller.obtener);
 router.get('/:id/beneficiarios', authJwt, controller.beneficiarios);
 router.get('/:id/foto', authJwt, foto.obtener);

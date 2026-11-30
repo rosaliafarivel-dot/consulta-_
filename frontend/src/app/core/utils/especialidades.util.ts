@@ -1,4 +1,5 @@
 import { Especialidad } from '../models/medico.model';
+import { CODIGO_ESPECIALIDAD } from '../constants/especialidades.constants';
 
 function clave(e: Especialidad): string {
   return e.spc_nombre.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -23,6 +24,15 @@ export function mismaEspecialidad(lista: Especialidad[], id: number, seleccion: 
 }
 
 export function codigoEspecialidad(lista: Especialidad[], id: number | null): string | null {
-  return lista.find(e => e.spc_id === id)?.spc_codigo ||
-    lista.find(e => !!e.spc_codigo && mismaEspecialidad(lista, e.spc_id, id))?.spc_codigo || null;
+  const especialidad = lista.find(e => e.spc_id === id);
+  const codigo = especialidad?.spc_codigo?.trim().toUpperCase() ||
+    lista.find(e => !!e.spc_codigo?.trim() && mismaEspecialidad(lista, e.spc_id, id))?.spc_codigo?.trim().toUpperCase();
+  // Algunas especialidades antiguas de odontología no tienen código o usan uno histórico.
+  if (codigo === CODIGO_ESPECIALIDAD.ODONTOLOGIA || (especialidad && clave(especialidad) === 'odontologia')) {
+    return CODIGO_ESPECIALIDAD.ODONTOLOGIA;
+  }
+  if (especialidad && clave(especialidad) === 'ginecologia') {
+    return CODIGO_ESPECIALIDAD.GINECOLOGIA;
+  }
+  return codigo || null;
 }

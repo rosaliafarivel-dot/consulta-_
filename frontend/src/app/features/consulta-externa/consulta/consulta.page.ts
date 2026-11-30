@@ -2,7 +2,7 @@ import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap, take } from 'rxjs/operators';
 import { Diagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
 import { Paciente } from '../../../core/models/persona.model';
@@ -75,6 +75,10 @@ export class ConsultaPage implements OnInit {
   codigoEspecialidad: string | null = null;
   fichaDatos: DatosFicha = {};
   private fichaInicial = '{}';
+  cargandoFicha = false;
+  errorFicha = false;
+  private contextoFicha: PacienteContexto | null = null;
+  private cargaFicha = 0;
 
   /** Datos que la ficha necesita pero no edita; los resuelve la página. */
   controlesObstetricos: FichaObstetrica[] = [];
@@ -110,15 +114,10 @@ export class ConsultaPage implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.paciente = this.pacienteContexto.pacienteActual;
-    this.vista = this.paciente ? 'formulario' : 'listado';
-
-    if (this.vista === 'listado') {
-      this.medicoService.listarEspecialidades().subscribe(lista => {
-        this.especialidades = lista;
-        this.cargandoEspecialidades = false;
-      });
-    }
+    this.medicoService.listarEspecialidades().pipe(take(1)).subscribe(lista => {
+      this.especialidades = lista;
+      this.cargandoEspecialidades = false;
+    });
     this.medicoService.listarConsultorios().subscribe(lista => {
       this.consultoriosMapa = new Map(lista.map(c => [c.cns_id, c]));
     });
@@ -126,6 +125,49 @@ export class ConsultaPage implements OnInit {
     this.clinicoService.listarDiagnosticos().subscribe(lista => {
       this.diagnosticos = lista;
       this.cargando = false;
+    });
+  }
+
+  /** Ionic conserva las páginas: cada ingreso debe comprobar el paciente y su reserva. */
+  ionViewWillEnter(): void {
+    const contexto = this.pacienteContexto.pacienteActual;
+    if (contexto === this.contextoFicha) return;
+    this.contextoFicha = contexto;
+    this.nueva();
+    this.codigoEspecialidad = null;
+    this.paciente = contexto;
+    this.vista = contexto ? 'formulario' : 'listado';
+    if (!contexto?.reservaId) return;
+    this.cargarFichaDeContexto();
+  }
+
+  cargarFichaDeContexto(): void {
+    const contexto = this.paciente;
+    if (!contexto?.reservaId) return;
+    const carga = ++this.cargaFicha;
+    this.errorFicha = false;
+    if (contexto.codigoEspecialidad === CODIGO_ESPECIALIDAD.ODONTOLOGIA ||
+        contexto.codigoEspecialidad === CODIGO_ESPECIALIDAD.GINECOLOGIA) {
+      this.iniciarFicha(contexto.codigoEspecialidad, contexto.id, contexto.ci);
+      return;
+    }
+    this.cargandoFicha = true;
+    forkJoin([this.medicoService.listarEspecialidades().pipe(take(1)),
+      this.reservaService.reservasEnRango(this.fechaValidacion, this.fechaValidacion),
+      this.padron.obtenerPaciente(contexto.id)]).subscribe({
+      next: ([especialidades, reservas, paciente]) => {
+        if (carga !== this.cargaFicha || this.pacienteContexto.pacienteActual !== contexto) return;
+        this.especialidades = especialidades;
+        const reserva = reservas.find(r => r.rsr_id === contexto.reservaId && r.rsr_persona_id === contexto.id);
+        this.cargandoFicha = false;
+        if (!reserva) { this.errorFicha = true; return; }
+        this.prepararFicha(this.mapearPaciente(reserva, paciente));
+      },
+      error: () => {
+        if (carga !== this.cargaFicha) return;
+        this.cargandoFicha = false;
+        this.errorFicha = true;
+      }
     });
   }
 
@@ -186,8 +228,10 @@ export class ConsultaPage implements OnInit {
 
   /** Selecciona un paciente del listado y abre el formulario de consulta para él. */
   seleccionarPaciente(item: PacienteAtendido): void {
-    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id);
+    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id, codigoEspecialidad(this.especialidades, item.reserva.rsr_especialidad_id));
+    this.nueva();
     this.paciente = this.pacienteContexto.pacienteActual;
+    this.contextoFicha = this.paciente;
     this.prepararFicha(item);
     this.vista = 'formulario';
   }
@@ -198,25 +242,32 @@ export class ConsultaPage implements OnInit {
    */
   private prepararFicha(item: PacienteAtendido): void {
     const codigo = codigoEspecialidad(this.especialidades, item.reserva.rsr_especialidad_id);
-    this.codigoEspecialidad = this.fichas.tieneFicha(codigo) ? codigo : null;
-    this.fichaDatos = {};
-    this.fichaInicial = '{}';
-    if (!this.codigoEspecialidad) return;
-
-    // La ficha ginecológica no aplica a un paciente registrado como masculino.
-    if (this.codigoEspecialidad === CODIGO_ESPECIALIDAD.GINECOLOGIA && item.paciente.sexo !== 'F') {
-      this.codigoEspecialidad = null;
-      return;
-    }
-
-    this.fichaDatos = this.fichas.vacia(this.codigoEspecialidad);
-    this.fichaInicial = JSON.stringify(this.fichaDatos);
-
-    this.fichas.cargarPrevia(this.codigoEspecialidad, item.paciente.id, item.ci).subscribe(datos => {
-      this.fichaDatos = datos;
-      this.fichaInicial = JSON.stringify(datos);
-    });
+    this.iniciarFicha(codigo, item.paciente.id, item.ci);
     this.cargarContextoFicha(item);
+  }
+
+  private iniciarFicha(codigo: string | null, personaId: number, ci: string): void {
+    const carga = ++this.cargaFicha;
+    this.codigoEspecialidad = this.fichas.tieneFicha(codigo) ? codigo : null;
+    this.errorFicha = false;
+    this.cargandoFicha = false;
+    this.fichaDatos = this.codigoEspecialidad ? this.fichas.vacia(this.codigoEspecialidad) : {};
+    this.fichaInicial = JSON.stringify(this.fichaDatos);
+    if (!this.codigoEspecialidad) return;
+    this.cargandoFicha = true;
+    this.fichas.cargarPrevia(this.codigoEspecialidad, personaId, ci).subscribe({
+      next: datos => {
+        if (carga !== this.cargaFicha || this.pacienteContexto.pacienteActual?.id !== personaId) return;
+        this.fichaDatos = datos;
+        this.fichaInicial = JSON.stringify(datos);
+        this.cargandoFicha = false;
+      },
+      error: () => {
+        if (carga !== this.cargaFicha) return;
+        this.cargandoFicha = false;
+        this.errorFicha = true;
+      }
+    });
   }
 
   /** El odontograma es un arreglo; el resto de las fichas son objetos planos. */
@@ -423,6 +474,7 @@ export class ConsultaPage implements OnInit {
   }
 
   guardar(): void {
+    if (this.cargandoFicha || this.errorFicha) return;
     this.clinicoService.crearNotaConsulta({
       pacienteId: this.paciente?.id ?? null,
       reservaId: this.paciente?.reservaId ?? null,
@@ -477,6 +529,9 @@ export class ConsultaPage implements OnInit {
   }
 
   nueva(): void {
+    this.cargaFicha++;
+    this.cargandoFicha = false;
+    this.errorFicha = false;
     this.form = {
       subjetivo: '', objetivo: '', analisis: '', plan: '',
       diagnosticoId: null, diagnosticoTipo: 'definitivo', indicaciones: ''

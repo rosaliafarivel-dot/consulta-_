@@ -30,6 +30,7 @@ export interface PacienteContexto {
   alertas: AlertaClinica[];
   /** Reserva de la que proviene esta atención (si el paciente llegó desde el worklist). */
   reservaId: number | null;
+  codigoEspecialidad?: string | null;
 }
 
 /**
@@ -50,8 +51,8 @@ export class PacienteContextoService {
   }
 
   /** Establece el paciente activo a partir de un registro del padrón. `reservaId` se pasa cuando la atención parte de una reserva del worklist. */
-  establecerDesdePaciente(p: Paciente, reservaId: number | null = null): void {
-    this._paciente.next(this.mapear(p, reservaId));
+  establecerDesdePaciente(p: Paciente, reservaId: number | null = null, codigoEspecialidad?: string | null): void {
+    this._paciente.next({ ...this.mapear(p, reservaId), codigoEspecialidad });
   }
 
   /** Quita el paciente del contexto (cierre de atención). */

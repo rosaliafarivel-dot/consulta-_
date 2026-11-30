@@ -228,7 +228,7 @@ function separarCi(entrada) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, sugerencias = false, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -319,6 +319,8 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
   }
 
   const where = condiciones.length ? { AND: condiciones } : {};
+
+  if (sugerencias) return sugerenciasConDerechos(where, termino);
 
   if (derechosVigentes === true || derechosVigentes === 'true') {
     // Evaluar el mismo cálculo de derechos que utiliza el padrón antes de paginar.
@@ -522,6 +524,47 @@ async function actualizar(id, datos, req) {
   }
 
   return obtenerPaciente(despues.id);
+}
+
+/** Sugerencias de reserva: sin COUNT ni paginación completa del padrón. */
+async function sugerenciasConDerechos(where, termino) {
+  const hoy = new Date();
+  hoy.setUTCHours(0, 0, 0, 0);
+  // Filtro previo conservador: el mapper sigue decidiendo los derechos reales.
+  const posibleCobertura = { OR: [
+    { fechaFin: null, estado: 'ACTIVA' },
+    { cesantiaHasta: { gte: hoy } },
+  ] };
+  const candidatos = { AND: [where, { OR: [
+    { afiliaciones: { some: posibleCobertura } },
+    { relacionComoBeneficiario: { some: { titular: { is: { afiliaciones: { some: posibleCobertura } } } } } },
+  ] }] };
+  let inicio = 1;
+  if (!termino) {
+    const ultimo = await prisma.persona.findFirst({ where: candidatos, orderBy: { id: 'desc' }, select: { id: true } });
+    if (!ultimo) return [];
+    inicio = 1 + Math.floor(Math.random() * ultimo.id);
+  }
+  const items = [];
+  // Escoger un punto de partida aleatorio sin ordenar todo el padrón por RANDOM.
+  // La segunda vuelta cubre IDs anteriores al punto inicial si faltan resultados.
+  for (const [desde, hasta] of inicio > 1 ? [[inicio, null], [1, inicio]] : [[1, null]]) {
+    let cursor = desde - 1;
+    while (items.length < 5) {
+      const filas = await prisma.persona.findMany({
+        where: { AND: [candidatos, { id: { gt: cursor, ...(hasta === null ? {} : { lt: hasta }) } }] },
+        include: INCLUDE_PACIENTE, orderBy: { id: 'asc' }, take: 10,
+      });
+      for (const fila of filas) {
+        const paciente = mapPaciente(fila);
+        if (paciente.derechos.vigente) items.push(paciente);
+        if (items.length === 5) return items;
+      }
+      if (filas.length < 10) break;
+      cursor = filas[filas.length - 1].id;
+    }
+  }
+  return items;
 }
 
 module.exports = {

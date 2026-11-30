@@ -45,6 +45,10 @@ export class PadronService {
     );
   }
 
+  sugerenciasReserva(q = ''): Observable<Paciente[]> {
+    return this.http.get<{ data: Paciente[] }>(`${this.base}/personas/sugerencias-reserva`, { params: { q } }).pipe(map(({ data }) => data));
+  }
+
   /** Búsqueda libre para los selectores de paciente. Evita pedir al servidor con menos de 3 caracteres. */
   buscar(termino: string, limit = 20): Observable<Paciente[]> {
     const q = (termino || '').trim();

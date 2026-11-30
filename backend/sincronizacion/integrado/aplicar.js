@@ -4,6 +4,7 @@ const { q, canon, sha, parar, clave, celda, filaJson, iguales, validarFila } = V
 const SUJETOS = new Set(['personaId','pacienteId','empleadoId','activoId','contratoId','afiliacionId','titularId','beneficiarioId','solicitudId']);
 const ARCHIVOS = new Set(['ArchivoAdjunto','InstanciaDicom','RrhhDocumentoEmpleado']);
 const {enlaceUsuarioLocal}=require('./relaciones-logicas');
+const R=require('./alcance-regional');
 function cambios(m, antes, despues, local) {
   const data = {}, conflicto = [];
   for (const f of m.campos) {
@@ -119,8 +120,11 @@ async function resolver(c, tx, m, remota, frame, cache, pila = new Set()) {
     const [pk, row] = [...coincidencias][0];
     if (!sujetoIgual(m,fila,row)) parar('CLAVE_UNICA_DE_OTRO_SUJETO');
     if(m.columnaSede&&!iguales(fila[m.columnaSede],row[m.columnaSede],m.campos.find(f=>f.columna===m.columnaSede))
-      &&!(c.nodo==='principal'&&frame.origen==='hospital'))
+      &&!(c.nodo==='principal'&&frame.origen==='hospital')){
+      const ids=await R.idsLocales(tx);
+      if(!(R.regional(m,fila)&&R.regional(m,row)&&R.permite(ids,c.hospital,m,fila)&&R.permite(ids,c.hospital,m,row)))
       parar('CLAVE_UNICA_EN_OTRA_SEDE');
+    }
     if(m.modelo==='Usuario')for(const f of m.campos.filter(f=>!m.claves.includes(f.columna)))
       if(!iguales(fila[f.columna],row[f.columna],f))parar('USUARIO_LOCAL_DIFERENTE');
     if (m.modelo === 'Persona') for (const n of ['nombres','primerApellido','segundoApellido','fechaNacimiento','sexo']) {
@@ -175,8 +179,8 @@ async function aplicarFrame(c,tx,e,cache) {
   // Una sede nula no permite atribuir datos clínicos a una sucursal. Las
   // bitácoras textuales pueden conservarla con procedencia del origen.
   if (!m.global && m.columnaSede) {
-    const site = m.columnaSede, h = String(c.hospital);
-    const esH = row => row && !row[site].sqlNull && row[site].json === h;
+    const site = m.columnaSede, ids=await R.idsLocales(tx);
+    const esH = row => row && R.permite(ids,c.hospital,m,row);
     const auditoria = ['EventoTrazabilidad','EventoAuditoria'].includes(m.modelo);
     const cargaCentral=e.base&&c.nodo==='principal'&&e.origen==='hospital';
     if (!auditoria && !cargaCentral && !esH(antes) && !esH(despues)) parar('SEDE_NO_AUTORIZADA');
@@ -259,6 +263,7 @@ async function aplicarPendientes(c,limiteMs=1500) {
         await tx.$executeRawUnsafe("SET LOCAL lock_timeout='2s'");
         await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(74120318)');
         await tx.$executeRawUnsafe("SET LOCAL integra.sync_aplicando_remoto='1'");
+        if(c.nodo==='principal')await tx.$queryRawUnsafe("SELECT set_config('integra.sync_enlace_origen',$1,true)",g.origen);
         const [manifest]=await tx.$queryRawUnsafe(`SELECT esperados::text AS n FROM ${A.TAB}transacciones_entrantes WHERE origen=$1 AND transaccion=$2`,g.origen,g.transaccion);
         const rows=await tx.$queryRawUnsafe(`SELECT cuerpo,estado FROM ${A.TAB}v3_entradas WHERE origen=$1 AND transaccion=$2 FOR UPDATE`,g.origen,g.transaccion);
         if(!manifest||manifest.n!==String(rows.length))parar('TRANSACCION_INCOMPLETA');

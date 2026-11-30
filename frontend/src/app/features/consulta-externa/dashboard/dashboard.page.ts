@@ -168,7 +168,7 @@ export class DashboardPage implements OnInit {
   /** Carga el paciente al contexto y avanza al primer paso de la atención. */
   atender(fila: FilaWorklist): void {
     if (fila.paciente) {
-      this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id);
+      this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id, fila.especialidadCodigo);
     }
     this.router.navigate([fila.especialidadCodigo === CODIGO_ESPECIALIDAD.ODONTOLOGIA
       ? '/consulta-externa/consulta'

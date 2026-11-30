@@ -87,8 +87,8 @@ export class AdmisionPage implements OnInit {
     return this.especialidades.find(e => e.spc_id === id)?.spc_nombre ?? '';
   }
 
-  private requiereSignosVitales(): boolean {
-    return codigoEspecialidad(this.especialidades, this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
+  requiereSignosVitales(): boolean {
+    return codigoEspecialidad(this.especialidades, this.reservaHoy?.rsr_especialidad_id ?? this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
   }
 
   /** Carga el listado de fichas (reservas) de hoy para la especialidad elegida. */
@@ -172,13 +172,16 @@ export class AdmisionPage implements OnInit {
 
     // La reserva apunta siempre a quien se atiende, sea titular o beneficiario:
     // el contexto recibe exactamente esa persona.
-    this.contexto.establecerDesdePaciente(this.persona, this.reservaHoy.rsr_id);
+    const persona = this.persona;
+    const reserva = this.reservaHoy;
+    const codigo = codigoEspecialidad(this.especialidades, reserva.rsr_especialidad_id);
 
-    this.reservaService.actualizarEstado(this.reservaHoy.rsr_id, 'atendida').subscribe({
+    this.reservaService.actualizarEstado(reserva.rsr_id, 'atendida').subscribe({
       next: () => {
         this.admitiendo = false;
         this.admitido = true;
-        this.router.navigate([this.requiereSignosVitales()
+        this.contexto.establecerDesdePaciente(persona, reserva.rsr_id, codigo);
+        this.router.navigate([codigo !== CODIGO_ESPECIALIDAD.ODONTOLOGIA
           ? '/consulta-externa/signos-vitales'
           : '/consulta-externa/consulta']);
       },

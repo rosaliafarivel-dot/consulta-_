@@ -117,7 +117,7 @@
 
     <div class="botones-accion">
       <ion-button expand="block" color="primary" [disabled]="admitiendo || !persona.derechos.vigente" (click)="admitir()">
-        <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>Admitir a consulta
+        <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>{{ requiereSignosVitales() ? 'Admitir a consulta' : 'Admitir directamente a odontología' }}
       </ion-button>
       <ion-button expand="block" fill="outline" color="medium" (click)="nuevaBusqueda()">
         <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda

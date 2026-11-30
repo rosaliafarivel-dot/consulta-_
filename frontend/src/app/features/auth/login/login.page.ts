@@ -38,12 +38,13 @@ export class LoginPage implements OnInit {
   }
 
   async ingresar(): Promise<void> {
-    if (!this.usuario.trim() || !this.contrasena.trim() || !this.establecimientoSeleccionado) {
+    const establecimientoId = Number(this.establecimientoSeleccionado);
+    const establecimiento = this.establecimientos.find(e => Number(e.stb_id) === establecimientoId);
+
+    if (!this.usuario.trim() || !this.contrasena.trim() || !establecimiento) {
       await this.mostrarAlerta('Campos requeridos', 'Ingrese usuario, contraseña y seleccione un establecimiento');
       return;
     }
-
-    const establecimiento = this.establecimientos.find(e => e.stb_id === this.establecimientoSeleccionado);
 
     const loading = await this.loadingCtrl.create({ message: 'Verificando credenciales...' });
     await loading.present();

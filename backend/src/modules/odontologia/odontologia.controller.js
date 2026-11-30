@@ -2,8 +2,8 @@ const asyncHandler = require('../../middleware/async-handler');
 const service = require('./odontologia.service');
 
 const listarConsultas = asyncHandler(async (req, res) => {
-  const { ci } = req.query || {};
-  res.json({ data: await service.listarConsultas({ ci }) });
+  const { ci, personaId } = req.query || {};
+  res.json({ data: await service.listarConsultas(personaId !== undefined ? { personaId } : { ci }) });
 });
 
 const crearConsulta = asyncHandler(async (req, res) => {

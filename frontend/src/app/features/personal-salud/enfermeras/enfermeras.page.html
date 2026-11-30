@@ -177,15 +177,15 @@
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Nombre(s) *</ion-label>
-            <ion-input [(ngModel)]="form.enf_nombre" placeholder="Ej. Ana María"></ion-input>
+            <ion-input [ngModel]="form.enf_nombre" (ngModelChange)="form.enf_nombre = ($event || '').toUpperCase()" placeholder="Ej. Ana María"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Apellido paterno *</ion-label>
-            <ion-input [(ngModel)]="form.enf_apellido_paterno" placeholder="Ej. Flores"></ion-input>
+            <ion-input [ngModel]="form.enf_apellido_paterno" (ngModelChange)="form.enf_apellido_paterno = ($event || '').toUpperCase()" placeholder="Ej. Flores"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Apellido materno</ion-label>
-            <ion-input [(ngModel)]="form.enf_apellido_materno" placeholder="Ej. Salinas"></ion-input>
+            <ion-input [ngModel]="form.enf_apellido_materno" (ngModelChange)="form.enf_apellido_materno = ($event || '').toUpperCase()" placeholder="Ej. Salinas"></ion-input>
           </ion-item>
         </ion-list>
       </div>

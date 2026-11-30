@@ -10,8 +10,8 @@ export class OdontologiaService {
 
   constructor(private http: HttpClient) {}
 
-  listarConsultas(ci?: string): Observable<ConsultaOdontologica[]> {
-    const params = ci ? { ci } : undefined;
+  listarConsultas(ci?: string, personaId?: number): Observable<ConsultaOdontologica[]> {
+    const params: Record<string, string> | undefined = personaId !== undefined ? { personaId: String(personaId) } : ci ? { ci } : undefined;
     return this.http.get<{ data: ConsultaOdontologica[] }>(`${environment.apiUrl}/odontologia/consultas`, { params }).pipe(
       map(({ data }) => data)
     );

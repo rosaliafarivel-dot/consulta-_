@@ -1,12 +1,12 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),https=require('node:https');
-const V=require('./valores'),A=require('./almacen'),S=require('./semillas');
+const V=require('./valores'),A=require('./almacen'),S=require('./semillas'),R=require('./alcance-regional');
 const legado=require('./transporte-anterior');
 const MAX=8*1024*1024,CUPO=2*1024*1024;
 async function contextoFila(c,tx,m,fila,contextos,visitados,corteOrden=null,previosFijos=null,salidaDeHospital=false){
   require('./relaciones-logicas').comprobar(m,fila);
   if(c.nodo==='principal'&&!m.global&&m.columnaSede&&!salidaDeHospital
-    &&(fila[m.columnaSede].sqlNull||fila[m.columnaSede].json!==String(c.hospital)))V.parar('REFERENCIA_FUERA_DEL_HOSPITAL');
+    &&!R.permite(await R.idsLocales(tx),c.hospital,m,fila))V.parar('REFERENCIA_FUERA_DEL_HOSPITAL');
   const key=m.modelo+':'+V.clave(fila,m);if(visitados.has(key))return;visitados.add(key);
   if(contextos.length>=500)V.parar('CONTEXTO_DEMASIADO_GRANDE');
   const pk=V.clave(fila,m);

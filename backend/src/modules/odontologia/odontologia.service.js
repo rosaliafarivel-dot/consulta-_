@@ -3,8 +3,14 @@ const ApiError = require('../../utils/api-error');
 const { porCi } = require('../../utils/filtro-ci');
 
 async function listarConsultas(filtro = {}) {
+  let where = porCi(filtro);
+  if ('personaId' in filtro) {
+    const personaId = Number(filtro.personaId);
+    if (!Number.isSafeInteger(personaId) || personaId < 1) throw new ApiError(400, 'persona_invalida', 'Identificador de paciente inválido');
+    where = { personaId };
+  }
   const registros = await prisma.consultaOdontologica.findMany({
-    where: porCi(filtro),
+    where,
     orderBy: { id: 'desc' },
     include: { odontologo: true },
   });

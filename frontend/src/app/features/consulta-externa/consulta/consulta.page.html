@@ -89,7 +89,7 @@
 
 <div class="page-header">
   <div class="page-header-left">
-    <h1 class="page-titulo">Consulta Médica</h1>
+    <h1 class="page-titulo">{{ codigoEspecialidad === codigos.ODONTOLOGIA ? 'Historia clínica odontológica' : 'Consulta Médica' }}</h1>
     <p class="page-subtitulo">{{ paciente ? ('Registro SOAP para ' + paciente.nombreCompleto) : 'Registro SOAP y diagnóstico' }}</p>
   </div>
 </div>
@@ -108,7 +108,9 @@
   <ion-spinner name="crescent"></ion-spinner><p>Cargando diagnósticos...</p>
 </div>
 
-<ng-container *ngIf="!cargando && !guardado">
+<p *ngIf="cargandoFicha" role="status">Cargando ficha de la especialidad…</p>
+<div *ngIf="errorFicha" role="alert" class="voz-alerta">No se pudo cargar la ficha de esta atención. <ion-button fill="outline" size="small" (click)="cargarFichaDeContexto()">Reintentar</ion-button></div>
+<ng-container *ngIf="!cargando && !guardado && !cargandoFicha && !errorFicha">
   <div class="form-panel">
     <app-section-card titulo="Notas SOAP">
       <ion-list>

@@ -6,6 +6,11 @@ const listar = asyncHandler(async (req, res) => {
   res.json({ data: await service.listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit }) });
 });
 
+const sugerenciasReserva = asyncHandler(async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 150) : '';
+  res.json({ data: await service.listar({ q, sugerencias: true }) });
+});
+
 const obtener = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtenerPaciente(req.params.id) });
 });
@@ -34,4 +39,4 @@ const actualizar = asyncHandler(async (req, res) => {
   res.json({ data: await service.actualizar(req.params.id, req.body || {}, req) });
 });
 
-module.exports = { listar, obtener, beneficiarios, verificarDerechos, crear, actualizar };
+module.exports = { sugerenciasReserva, listar, obtener, beneficiarios, verificarDerechos, crear, actualizar };

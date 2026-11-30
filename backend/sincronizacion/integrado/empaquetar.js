@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
 function construir(nombre='instalar-sync-integrado.js'){
   if(!/^instalar-sync-integrado(?:-v(?:[2-9]|[1-9]\d+))?\.js$/.test(nombre))throw Error('NOMBRE_DE_PAQUETE_INVALIDO');
-  const nombres=fs.readdirSync(__dirname).filter(n=>n.endsWith('.js')&&!n.endsWith('.test.js')&&!['empaquetar.js'].includes(n)).sort();
+  const nombres=fs.readdirSync(__dirname).filter(n=>n.endsWith('.js')&&!n.endsWith('.test.js')&&!n.startsWith('elalto-')&&!['empaquetar.js','empaquetar-elalto.js'].includes(n)).sort();
   const archivos=Object.fromEntries(nombres.map(n=>[n,fs.readFileSync(path.join(__dirname,n),'utf8')]));
   const manifiesto=Object.fromEntries(Object.entries(archivos).map(([n,v])=>[n,hash(v)]));
   const release=hash(JSON.stringify(manifiesto));

@@ -86,7 +86,7 @@ export class FichaEspecialidadService {
   private manejadorOdontologia(): ManejadorFicha {
     return {
       vacia: () => ({ odontograma: [] }),
-      cargarPrevia: (_personaId, ci) => this.odontologia.listarConsultas(ci).pipe(
+      cargarPrevia: (personaId, ci) => this.odontologia.listarConsultas(ci, personaId).pipe(
         map(consultas => {
           const ultima = [...consultas].sort((a, b) => b.cod_fecha.localeCompare(a.cod_fecha))[0];
           return { odontograma: ultima?.cod_odontograma ?? [] };

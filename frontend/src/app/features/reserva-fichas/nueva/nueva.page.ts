@@ -9,7 +9,7 @@ import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ETIQUETA_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 
 @Component({
   standalone: false,
@@ -24,6 +24,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   cargando = true;
 
   private consultaPersona = 0;
+  private peticionBusqueda?: Subscription;
   private temporizadorBusqueda?: ReturnType<typeof setTimeout>;
   private temporizadorCierre?: ReturnType<typeof setTimeout>;
   listaAbierta = false;
@@ -89,6 +90,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.peticionBusqueda?.unsubscribe();
     if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
     if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
     this.consultaPersona++;
@@ -105,6 +107,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
     this.temporizadorCierre = setTimeout(() => {
       if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+      this.peticionBusqueda?.unsubscribe();
       this.consultaPersona++;
       this.buscandoPersona = false;
       this.listaAbierta = false;
@@ -116,12 +119,13 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.ciBusqueda = valor ?? '';
     this.listaAbierta = true;
     if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
+    this.peticionBusqueda?.unsubscribe();
     this.consultaPersona++;
     this.coincidencias = [];
     this.mensajeNoEncontrado = '';
     this.personaEncontrada = null;
     this.buscandoPersona = true;
-    this.temporizadorBusqueda = setTimeout(() => this.buscarPersona(), 250);
+    this.temporizadorBusqueda = setTimeout(() => this.buscarPersona(), 180);
   }
 
   /** Busca en el padrón por nombre, documento o matrícula. */
@@ -135,10 +139,11 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.mensajeNoEncontrado = '';
 
     const consulta = ++this.consultaPersona;
-    const recibir = (pagina: { items: Paciente[] }) => {
+    this.peticionBusqueda?.unsubscribe();
+    const recibir = (items: Paciente[]) => {
       if (consulta !== this.consultaPersona) return;
       this.buscandoPersona = false;
-      this.coincidencias = pagina.items.filter(p => p.derechos.vigente).slice(0, 5);
+      this.coincidencias = items.filter(p => p.derechos.vigente).slice(0, 5);
       this.mensajeNoEncontrado = this.coincidencias.length ? '' : 'No se encontraron pacientes con derechos vigentes.';
     };
     const fallo = () => {
@@ -146,19 +151,11 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
       this.buscandoPersona = false;
       this.mensajeNoEncontrado = 'No se pudo consultar el padrón. Intente nuevamente.';
     };
-    this.padron.buscarPacientes({ q: entrada || undefined, limit: 5, derechosVigentes: true }).subscribe({
-      next: pagina => {
-        if (consulta !== this.consultaPersona) return;
-        const paginasCompletas = Math.floor(pagina.total / 5);
-        const page = !entrada && paginasCompletas > 1 ? 1 + Math.floor(Math.random() * paginasCompletas) : 1;
-        if (page === 1) recibir(pagina);
-        else this.padron.buscarPacientes({ page, limit: 5, derechosVigentes: true }).subscribe({ next: recibir, error: fallo });
-      },
-      error: fallo
-    });
+    this.peticionBusqueda = this.padron.sugerenciasReserva(entrada).subscribe({ next: recibir, error: fallo });
   }
 
   elegirPaciente(id: number): void {
+    this.peticionBusqueda?.unsubscribe();
     if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
     if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
     this.listaAbierta = false;
@@ -185,6 +182,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   }
 
   cambiarPaciente(): void {
+    this.peticionBusqueda?.unsubscribe();
     if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
     if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
     this.listaAbierta = false;

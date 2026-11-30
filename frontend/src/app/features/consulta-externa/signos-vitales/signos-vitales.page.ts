@@ -1,4 +1,5 @@
-import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
+import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
+import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -72,7 +73,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   /** El módulo siempre arranca en el listado de admitidos de hoy, salvo que ya venga un paciente en contexto (p. ej. recién admitido). */
   vista: 'listado' | 'formulario' = 'listado';
   especialidades: Especialidad[] = [];
-  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
+  get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades).filter(e => codigoEspecialidad(this.especialidades, e.spc_id) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA); }
   especialidadId: number | null = null;
   cargandoEspecialidades = true;
   readonly fechaValidacion = this.hoy();
@@ -128,6 +129,20 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.destruir$.complete();
   }
 
+  ionViewWillEnter(): void {
+    const paciente = this.pacienteContexto.pacienteActual;
+    if (paciente === this.paciente) return;
+    this.paciente = paciente;
+    this.vista = paciente ? 'formulario' : 'listado';
+    this.reiniciarFormulario();
+    if (!paciente && this.especialidades.length === 0) {
+      this.medicoService.listarEspecialidades().subscribe(lista => {
+        this.especialidades = lista;
+        this.cargandoEspecialidades = false;
+      });
+    }
+  }
+
   nombreEspecialidad(id: number | null): string {
     return this.especialidades.find(e => e.spc_id === id)?.spc_nombre ?? '';
   }
@@ -148,7 +163,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
         .filter(r =>
           mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
-          r.rsr_estado === 'atendida'
+          r.rsr_estado === 'atendida' && codigoEspecialidad(this.especialidades, r.rsr_especialidad_id) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -185,7 +200,11 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
 
   /** Selecciona un paciente del listado y abre el formulario de registro para él. */
   seleccionarPaciente(item: PacienteAtendido): void {
-    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id);
+    this.pacienteContexto.establecerDesdePaciente(
+      item.paciente,
+      item.reserva.rsr_id,
+      codigoEspecialidad(this.especialidades, item.reserva.rsr_especialidad_id)
+    );
     this.paciente = this.pacienteContexto.pacienteActual;
     this.vista = 'formulario';
   }
@@ -357,9 +376,10 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       return;
     }
     const v = this.form.value;
+    const paciente = this.paciente;
     this.clinicoService.crearNotaConsulta({
-      pacienteId: this.paciente?.id ?? null,
-      reservaId: this.paciente?.reservaId ?? null,
+      pacienteId: paciente?.id ?? null,
+      reservaId: paciente?.reservaId ?? null,
       peso: v.peso,
       talla: v.talla,
       perimetroCefalico: this.pidePerimetroCefalico ? v.perimetroCefalico : null,
@@ -370,6 +390,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       frecuenciaRespiratoria: v.frecuenciaRespiratoria
     }).subscribe({
       next: () => {
+        if (this.paciente !== paciente || this.pacienteContexto.pacienteActual !== paciente) return;
         this.guardado = true;
         this.toast.exito('Signos vitales registrados correctamente.');
       },
@@ -393,6 +414,10 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       });
       if (!ok) return;
     }
+    this.reiniciarFormulario();
+  }
+
+  private reiniciarFormulario(): void {
     this.form.reset({ presionArterial: '' });
     this.imc = null;
     this.guardado = false;
