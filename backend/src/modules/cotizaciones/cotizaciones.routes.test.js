@@ -46,6 +46,7 @@ jest.mock('../../config/prisma-client', () => ({
     create: jest.fn(),
     findMany: jest.fn(),
   },
+  periodoCongelamientoMora: { findMany: jest.fn().mockResolvedValue([]) },
   sancionPlanilla: {
     findMany: jest.fn(),
   },
@@ -443,6 +444,19 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
 
   // ─── Pruebas del Portal Externo del Empleador ──────────────────────────────
   describe('Portal del Empleador (/api/portal-empleador)', () => {
+    test('autentica el patronal de nueve dígitos ingresado sin guiones', async () => {
+      const numeroPatronal = '730-88-1001';
+      prisma.accesoPortal.findFirst.mockImplementation(async ({ where }) =>
+        where.numeroPatronal === numeroPatronal ? { ...acceso, numeroPatronal } : null
+      );
+
+      const res = await request(app).post('/api/portal-empleador/auth')
+        .send({ numeroPatronal: '730881001', contrasena: 'ClaveFixture123!' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.empresa.numeroPatronal).toBe(numeroPatronal);
+    });
+
     test('POST /api/portal-empleador/auth - autentica empresa por NIT y genera token', async () => {
       prisma.empresa.findFirst.mockResolvedValue({
         id: 1,

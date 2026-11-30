@@ -229,6 +229,11 @@ export class CotizacionesService {
 
   // ─── Convenios y Coactiva ───────────────────────────────────────────
 
+  listarConvenios(empresaId?: number): Observable<ConvenioPago[]> {
+    return this.http.get<{ data: ConvenioPago[] }>(`${this.base}/cotizaciones/convenios`, { params: empresaId ? { empresaId } : {} })
+      .pipe(map(res => res.data));
+  }
+
   crearConvenio(datos: {
     empresaId: number;
     numeroConvenio?: string;

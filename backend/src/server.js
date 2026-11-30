@@ -3,6 +3,7 @@ const app = require('./app');
 const env = require('./config/env');
 const UfvService = require('./services/ufv.service');
 const notificacionesMora = require('./modules/cotizaciones/notificaciones-mora/notificaciones-mora.scheduler');
+const { iniciarCortesMora } = require('./modules/cotizaciones/mora.scheduler');
 
 // ============================================================================
 // 1. CONFIGURACIÓN DEL CRON MENSUAL DE UFVs (BCB)
@@ -27,6 +28,7 @@ app.listen(env.port, () => {
   // corriente, verifica y dispara la sincronización automáticamente en segundo plano.
   // Barrido automatico de notificaciones de mora (solo si NOTIFICACIONES_MORA_AUTO=true).
   notificacionesMora.iniciar();
+  if (process.env.NODE_ENV !== 'test') iniciarCortesMora();
 
   UfvService.verificarYCompletarMesActual().catch((err) => {
     console.error('[CONTINGENCIA UFV] Error en verificación de inicio:', err.message);

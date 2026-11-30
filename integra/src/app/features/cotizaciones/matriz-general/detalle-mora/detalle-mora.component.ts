@@ -4,13 +4,24 @@ import { forkJoin, Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { DetalleMoraService } from './detalle-mora.service';
 import {
-  AccionMora,
   CanalNotificacion,
   ConsultaDetalleMora,
+  EmpresaArchivoMora,
   EmpresaMora,
+  EstadoPrincipalMora,
+  EtapaNotificable,
+  NOMBRES_ESTADO_MORA,
   NotificacionMoraRegistro,
-  VistaPreviaNotificacion
+  VistaPreviaNotificacion,
+  VistaEmpresaMora
 } from './detalle-mora.model';
+
+interface SegmentoMora {
+  estado: EstadoPrincipalMora;
+  cantidad: number;
+  porcentaje: number;
+  inicio: number;
+}
 
 const NOMBRES_CANAL: Record<CanalNotificacion, string> = {
   EMAIL: 'Correo',
@@ -29,20 +40,33 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
   private readonly destruir = new Subject<void>();
   private consulta?: Subscription;
   private modalSub?: Subscription;
-  readonly form = inject(FormBuilder).nonNullable.group({ q: '', tipo: 'TODOS', accion: 'TODAS' });
-  readonly acciones: { codigo: AccionMora; nombre: string }[] = [
-    { codigo: 'NOTA_DE_AVISO', nombre: 'Nota de Aviso' },
-    { codigo: 'NOTA_DE_CARGO', nombre: 'Nota de Cargo' },
-    { codigo: 'PROCESO_COACTIVO', nombre: 'Proceso Coactivo' },
-    { codigo: 'PLAN_DE_PAGOS', nombre: 'Plan de Pagos' }
-  ];
+  private archivoSub?: Subscription;
+  readonly form = inject(FormBuilder).nonNullable.group({ q: '', tipo: 'TODOS' });
+  readonly nombresEstado = NOMBRES_ESTADO_MORA;
+  readonly categorias = [
+    { codigo: 'TODAS', nombre: 'Empresas en mora', campo: 'totalEmpresasEnMora', icono: 'business-outline' },
+    { codigo: 'NOTA_DE_AVISO', nombre: 'Notas de Aviso', campo: 'empresasConNotaAviso', icono: 'mail-outline' },
+    { codigo: 'NOTA_DE_CARGO', nombre: 'Notas de Cobro', campo: 'empresasConNotaCargo', icono: 'document-text-outline' },
+    { codigo: 'PROCESO_COACTIVO', nombre: 'Informe Coactivo', campo: 'empresasEnProcesoCoactivo', icono: 'folder-open-outline' },
+    { codigo: 'PLAN_DE_PAGOS', nombre: 'Plan de Pagos', campo: 'empresasEnPlanPagos', icono: 'calendar-outline' },
+    { codigo: 'CONGELAMIENTO', nombre: 'Congelos', campo: 'empresasCongeladas', icono: 'lock-closed-outline' }
+  ] as const;
+  accion = 'TODAS';
+  principal?: EstadoPrincipalMora;
+  destacado?: EstadoPrincipalMora;
+  segmentos: SegmentoMora[] = [];
   resultado: ConsultaDetalleMora | null = null;
   cargando = false;
   ejecutandoAuto = false;
   error = '';
   avisoAuto = '';
-  abiertos = new Set<number>();
+  empresaDetalle: EmpresaMora | null = null;
+  vistaEmpresa: VistaEmpresaMora = 'resumen';
   private tipos: string[] = [];
+  consultaArchivo = '';
+  resultadosArchivo: EmpresaArchivoMora[] | null = null;
+  cargandoArchivo = false;
+  errorArchivo = '';
 
   empresaModal: EmpresaMora | null = null;
   cargandoModal = false;
@@ -61,12 +85,12 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     this.cargar();
     this.form.controls.q.valueChanges.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargar());
     this.form.controls.tipo.valueChanges.pipe(takeUntil(this.destruir)).subscribe(() => this.cargar());
-    this.form.controls.accion.valueChanges.pipe(takeUntil(this.destruir)).subscribe(() => this.cargar());
   }
 
   ngOnDestroy(): void {
     this.consulta?.unsubscribe();
     this.modalSub?.unsubscribe();
+    this.archivoSub?.unsubscribe();
     this.destruir.next();
     this.destruir.complete();
   }
@@ -76,11 +100,17 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
 
   cargar(): void {
     this.consulta?.unsubscribe();
-    this.cargando = true; this.error = ''; this.abiertos.clear();
+    this.cargando = true; this.error = '';
     const f = this.form.getRawValue();
-    this.consulta = this.api.listar({ q: f.q.trim(), tipo: f.tipo === 'TODOS' ? '' : f.tipo, accion: f.accion === 'TODAS' ? '' : f.accion })
+    this.consulta = this.api.listar({ q: f.q.trim(), tipo: f.tipo === 'TODOS' ? '' : f.tipo,
+      accion: this.accion === 'TODAS' ? '' : this.accion, principal: this.principal })
       .pipe(takeUntil(this.destruir)).subscribe({
-        next: r => { this.resultado = r; if (r.tipos.length) this.tipos = r.tipos; this.cargando = false; },
+        next: r => {
+          this.resultado = r;
+          this.tipos = r.tipos;
+          this.crearSegmentos(r);
+          this.cargando = false;
+        },
         error: () => { this.cargando = false; this.error = 'No se pudo cargar el detalle de mora. Intente nuevamente.'; }
       });
   }
@@ -104,24 +134,69 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Un clic filtra por esa acción; otro clic sobre la misma tarjeta limpia el filtro. */
-  filtrarPorAccion(codigo: AccionMora | ''): void {
-    const actual = this.form.controls.accion.value;
-    this.form.controls.accion.setValue(!codigo || actual === codigo ? 'TODAS' : codigo);
+  filtrarPorAccion(codigo: string): void {
+    const destino = codigo === this.accion ? 'TODAS' : codigo;
+    if (destino === this.accion && !this.principal) return;
+    this.accion = destino;
+    this.principal = undefined;
+    this.cargar();
   }
 
-  alternar(e: EmpresaMora): void { if (this.abiertos.has(e.empresaId)) this.abiertos.delete(e.empresaId); else this.abiertos.add(e.empresaId); }
+  filtrarPorPrincipal(estado: EstadoPrincipalMora): void {
+    this.principal = this.principal === estado ? undefined : estado;
+    this.accion = 'TODAS';
+    this.cargar();
+  }
+
+  private crearSegmentos(datos: ConsultaDetalleMora): void {
+    let inicio = 0;
+    this.segmentos = (Object.keys(this.nombresEstado) as EstadoPrincipalMora[]).map(estado => {
+      const cantidad = datos.distribucion[estado];
+      const porcentaje = datos.totalDistribucion ? cantidad * 100 / datos.totalDistribucion : 0;
+      const segmento = { estado, cantidad, porcentaje, inicio };
+      inicio += porcentaje;
+      return segmento;
+    });
+  }
+
+  buscarArchivo(): void {
+    const q = this.consultaArchivo.trim();
+    if (q.length < 2) return;
+    this.archivoSub?.unsubscribe();
+    this.errorArchivo = '';
+    this.cargandoArchivo = true;
+    this.resultadosArchivo = null;
+    this.archivoSub = this.api.buscarArchivo(q).subscribe({
+      next: empresas => { this.resultadosArchivo = empresas; this.cargandoArchivo = false; },
+      error: () => { this.errorArchivo = 'No se pudo consultar el archivo.'; this.cargandoArchivo = false; }
+    });
+  }
+
+  abrirArchivo(id: number): void {
+    this.archivoSub?.unsubscribe();
+    this.errorArchivo = '';
+    this.cargandoArchivo = true;
+    this.archivoSub = this.api.empresa(id).subscribe({
+      next: empresa => { this.cargandoArchivo = false; this.abrirEmpresa(empresa, 'historico'); },
+      error: () => { this.errorArchivo = 'No se pudo abrir el histórico de la empresa.'; this.cargandoArchivo = false; }
+    });
+  }
+
+  abrirEmpresa(e: EmpresaMora, vista: VistaEmpresaMora = 'resumen'): void {
+    this.vistaEmpresa = vista;
+    this.empresaDetalle = e;
+  }
+  volver(): void { this.empresaDetalle = null; this.cargar(); }
   trackEmpresa(_: number, e: EmpresaMora): number { return e.empresaId; }
+
+  puedeNotificar(e: EmpresaMora): boolean {
+    return !e.etapas.includes('PLAN_DE_PAGOS') && e.detallePeriodos.some(p =>
+      !p.congelado && !p.notificacionRestringida && (p.total ?? 0) > 0 && ['MORA_INICIAL', 'NOTA_DE_AVISO', 'NOTA_DE_CARGO'].includes(p.etapa));
+  }
 
   nombreCanal(canal: CanalNotificacion): string { return NOMBRES_CANAL[canal] || canal; }
 
-  resumenNotificacion(e: EmpresaMora): string {
-    const u = e.ultimaNotificacion;
-    if (!u || !u.canales.length) return 'Pendiente de notificar';
-    return `Notificado · ${u.canales.map(c => this.nombreCanal(c)).join(' / ')}`;
-  }
-
-  abrirNotificacion(e: EmpresaMora): void {
+  abrirNotificacion(e: EmpresaMora, etapa?: EtapaNotificable): void {
     this.modalSub?.unsubscribe();
     this.empresaModal = e;
     this.cargandoModal = true;
@@ -134,7 +209,7 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     this.whatsappUrlDemo = null;
 
     this.modalSub = forkJoin({
-      vista: this.api.vistaPrevia(e.empresaId),
+      vista: this.api.vistaPrevia(e.empresaId, etapa),
       historial: this.api.historialNotificaciones(e.empresaId)
     }).pipe(takeUntil(this.destruir)).subscribe({
       next: ({ vista, historial }) => {
@@ -164,7 +239,8 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
   }
 
   enviarNotificacion(): void {
-    if (!this.empresaModal || this.enviandoManual) return;
+    if (!this.empresaModal || this.enviandoManual || !this.vistaPrevia?.notificable) return;
+    const etapa = this.vistaPrevia.etapas.find(e => e === this.vistaPrevia?.etapaAccion);
     const canales = [...this.canalesSeleccionados];
     if (!canales.length) {
       this.errorModal = 'Seleccione al menos un canal disponible para notificar.';
@@ -176,7 +252,7 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     this.whatsappUrlDemo = null;
     const empresaId = this.empresaModal.empresaId;
 
-    this.api.notificarEmpresa(empresaId, canales, this.forzarReenvio).pipe(takeUntil(this.destruir)).subscribe({
+    this.api.notificarEmpresa(empresaId, canales, this.forzarReenvio, etapa).pipe(takeUntil(this.destruir)).subscribe({
       next: res => {
         this.enviandoManual = false;
         this.whatsappUrlDemo = res.whatsappUrl;
@@ -194,7 +270,7 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.enviandoManual = false;
-        this.errorModal = err?.error?.message || 'No se pudo enviar la notificación.';
+        this.errorModal = err?.error?.error?.message || err?.error?.message || 'No se pudo enviar la notificación.';
       }
     });
   }

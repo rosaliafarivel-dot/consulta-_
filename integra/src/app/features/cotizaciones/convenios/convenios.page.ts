@@ -1,4 +1,6 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Empresa } from '../../../core/models/persona.model';
@@ -28,9 +30,9 @@ export class ConveniosPage implements OnInit {
   vista: 'listado' | 'nuevo-convenio' = 'listado';
 
   // Datos del formulario de convenio
-  montoTotal = 15000;
+  montoTotal = 0;
   porcentajeInicial = 30; // Mínimo 30%
-  cuotaInicial = 4500;
+  cuotaInicial = 0;
   numeroCuotas = 12; // Máximo 60
   tasaInteresMensual = 1.0; // 1% mensual
   observaciones = '';
@@ -38,23 +40,50 @@ export class ConveniosPage implements OnInit {
 
   cuotasSimuladas: CuotaSimulada[] = [];
 
-  // Convenios registrados en memoria / backend
-  conveniosRegistrados: ConvenioPago[] = [
-    {
-      cvp_id: 101,
-      cvp_empresa_id: 1,
-      cvp_numero_convenio: 'CONV-2026-001',
-      cvp_fecha_suscripcion: '2026-01-15',
-      cvp_monto_total: 24500,
-      cvp_cuota_inicial: 7350,
-      cvp_saldo_insoluto: 17150,
-      cvp_numero_cuotas: 12,
-      cvp_tasa_interes_mensual: 1.0,
-      cvp_estado: 'VIGENTE',
-      cvp_cuotas_incumplidas: 0,
-      cvp_aportes_corrientes_al_dia: true
-    }
-  ];
+  private readonly destruir = inject(DestroyRef);
+  private readonly ruta = inject(ActivatedRoute, { optional: true });
+  empresaFiltro = Number(this.ruta?.snapshot.queryParamMap.get('empresaId')) || undefined;
+  readonly categorias = [
+    { codigo: 'TODOS', nombre: 'Todos los planes', icono: 'calendar-outline' },
+    { codigo: 'VIGENTE', nombre: 'Vigentes', icono: 'time-outline' },
+    { codigo: 'INCUMPLIDO', nombre: 'Incumplidos', icono: 'alert-circle-outline' },
+    { codigo: 'RESUELTO', nombre: 'Resueltos', icono: 'close-circle-outline' },
+    { codigo: 'CUMPLIDO', nombre: 'Cumplidos', icono: 'checkmark-circle-outline' }
+  ] as const;
+  filtroEstado: string = 'TODOS';
+  busqueda = '';
+  conveniosRegistrados: ConvenioPago[] = [];
+  cargandoConvenios = false;
+  errorConvenios = '';
+
+  get conveniosCoincidentes(): ConvenioPago[] {
+    const termino = this.busqueda.trim().toLowerCase();
+    return this.conveniosRegistrados.filter(c => !termino ||
+      [c.cvp_numero_convenio, this.nombreEmpresa(c.cvp_empresa_id)].some(valor => valor.toLowerCase().includes(termino)));
+  }
+
+  get conveniosFiltrados(): ConvenioPago[] {
+    return this.conveniosCoincidentes.filter(c => this.filtroEstado === 'TODOS' || this.estadoConvenio(c) === this.filtroEstado);
+  }
+
+  contarConvenios(estado: string): number {
+    return this.conveniosCoincidentes.filter(c => estado === 'TODOS' || this.estadoConvenio(c) === estado).length;
+  }
+
+  estadoConvenio(c: ConvenioPago): string { return c.estadoSeguimiento || c.cvp_estado; }
+
+  nombreEmpresa(id: number): string {
+    return this.empresas.find(e => e.mpr_id === id)?.mpr_razon_social ?? String(id);
+  }
+
+  cargarConvenios(): void {
+    this.cargandoConvenios = true;
+    this.errorConvenios = '';
+    this.cotizacionesService.listarConvenios(this.empresaFiltro).pipe(takeUntilDestroyed(this.destruir)).subscribe({
+      next: convenios => { this.conveniosRegistrados = convenios; this.cargandoConvenios = false; },
+      error: () => { this.errorConvenios = 'No se pudo cargar los planes de pago.'; this.cargandoConvenios = false; }
+    });
+  }
 
   constructor(
     private cotizacionesService: CotizacionesService,
@@ -64,17 +93,18 @@ export class ConveniosPage implements OnInit {
 
   ngOnInit(): void {
     this.cargarEmpresas();
+    this.cargarConvenios();
     this.recalcularCuotas();
   }
 
   cargarEmpresas(): void {
     this.cargandoEmpresas = true;
-    this.padronService.listarEmpresas().subscribe({
+    this.padronService.listarEmpresas().pipe(takeUntilDestroyed(this.destruir)).subscribe({
       next: emps => {
         this.empresas = emps || [];
         this.cargandoEmpresas = false;
         if (this.empresas.length > 0 && !this.empresaSeleccionada) {
-          this.empresaSeleccionada = this.empresas[0];
+          this.empresaSeleccionada = this.empresas.find(e => e.mpr_id === this.empresaFiltro) || this.empresas[0];
         }
       },
       error: () => {
@@ -131,8 +161,9 @@ export class ConveniosPage implements OnInit {
   }
 
   guardarConvenio(): void {
-    if (!this.empresaSeleccionada) {
-      this.toast.advertencia('Selecciona una empresa deudora');
+    if (this.guardando) return;
+    if (!this.empresaSeleccionada || this.montoTotal <= 0) {
+      this.toast.advertencia('Selecciona una empresa deudora e indica el monto liquidado');
       return;
     }
     if (this.cuotaInicial < this.montoTotal * 0.3) {
@@ -151,32 +182,17 @@ export class ConveniosPage implements OnInit {
       observaciones: this.observaciones
     };
 
-    this.cotizacionesService.crearConvenio(datos).subscribe({
+    this.cotizacionesService.crearConvenio(datos).pipe(takeUntilDestroyed(this.destruir)).subscribe({
       next: conv => {
         this.guardando = false;
         this.toast.exito(`Convenio ${conv.cvp_numero_convenio} suscrito exitosamente`);
-        this.conveniosRegistrados.unshift(conv);
+        this.filtroEstado = 'TODOS';
+        this.cargarConvenios();
         this.vista = 'listado';
       },
       error: () => {
         this.guardando = false;
-        // Si hay error de red o simulado, lo agregamos localmente
-        this.conveniosRegistrados.unshift({
-          cvp_id: Date.now(),
-          cvp_empresa_id: datos.empresaId,
-          cvp_numero_convenio: datos.numeroConvenio,
-          cvp_fecha_suscripcion: new Date().toISOString().slice(0, 10),
-          cvp_monto_total: datos.montoTotal,
-          cvp_cuota_inicial: datos.cuotaInicial,
-          cvp_saldo_insoluto: this.saldoInsoluto,
-          cvp_numero_cuotas: datos.numeroCuotas,
-          cvp_tasa_interes_mensual: datos.tasaInteresMensual,
-          cvp_estado: 'VIGENTE',
-          cvp_cuotas_incumplidas: 0,
-          cvp_aportes_corrientes_al_dia: true
-        });
-        this.toast.exito(`Convenio ${datos.numeroConvenio} suscrito y registrado`);
-        this.vista = 'listado';
+        this.toast.advertencia('No se pudo registrar el convenio. Revise los datos e intente nuevamente.');
       }
     });
   }

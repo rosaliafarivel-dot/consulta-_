@@ -115,6 +115,7 @@
 
   --status-success: var(--ref-green-700);
   --status-warning: var(--ref-amber-700);
+  --status-cobro:    #B45309; // Naranja usado en los estados de Afiliación.
   --status-danger:  var(--ref-red-700);
   --status-info:    var(--ref-blue-800);
 
@@ -268,6 +269,7 @@
 
   --status-success: var(--ref-green-400);
   --status-warning: var(--ref-amber-400);
+  --status-cobro:    #FF9800; // Naranja usado en los estados de Almacenes.
   --status-danger:  var(--ref-red-400);
   --status-info:    var(--ref-blue-400);
 

@@ -234,6 +234,22 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(button.disabled).toBeTrue();
     expect(button.querySelector('ion-spinner')).not.toBeNull();
   });
+
+  it('envía únicamente el identificador escrito y requiere que esté presente', () => {
+    const autenticarPortal = jasmine.createSpy('autenticarPortal').and.returnValue(EMPTY);
+    Object.assign(TestBed.inject(CotizacionesService), { autenticarPortal });
+    const alerta = spyOn(page, 'mostrarAlerta').and.resolveTo();
+    page.passwordInput = 'ClaveFixture123!';
+    page.patronalInput = '   ';
+    page.ingresarConCredenciales();
+    expect(alerta).toHaveBeenCalledWith('Dato Requerido', jasmine.any(String));
+    expect(autenticarPortal).not.toHaveBeenCalled();
+
+    page.patronalInput = ' 5010101001 ';
+    page.ingresarConCredenciales();
+    expect(autenticarPortal).toHaveBeenCalledOnceWith({ numeroPatronal: '5010101001', contrasena: 'ClaveFixture123!' });
+  });
+
   it('no ofrece contraseñas universales ni envía un acceso con contraseña vacía', () => {
     const alerta = spyOn(page, 'mostrarAlerta').and.resolveTo();
     page.patronalInput = 'PATRONAL-QA'; page.passwordInput = '';

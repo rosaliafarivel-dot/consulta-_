@@ -5,11 +5,18 @@ import { environment } from '../../../../../environments/environment';
 import {
   CanalNotificacion,
   ConsultaDetalleMora,
+  CorteMora,
+  DetalleCorteMora,
+  DocumentoCobranza,
+  EmpresaArchivoMora,
+  EmpresaMora,
+  EtapaNotificable,
   FiltrosDetalleMora,
   NotificacionMoraRegistro,
   ResultadoBarridoAutomatico,
   ResultadoNotificacionManual,
-  VistaPreviaNotificacion
+  VistaPreviaNotificacion,
+  VistaPreviaCongelamiento
 } from './detalle-mora.model';
 
 @Injectable({ providedIn: 'root' })
@@ -29,15 +36,15 @@ export class DetalleMoraService {
       .pipe(timeout(60000), map(r => r.data));
   }
 
-  vistaPrevia(empresaId: number) {
+  vistaPrevia(empresaId: number, etapa?: EtapaNotificable) {
     return this.http
-      .get<{ data: VistaPreviaNotificacion }>(`${this.base}/${empresaId}/vista-previa`)
+      .get<{ data: VistaPreviaNotificacion }>(`${this.base}/${empresaId}/vista-previa`, { params: etapa ? { etapa } : {} })
       .pipe(timeout(20000), map(r => r.data));
   }
 
-  notificarEmpresa(empresaId: number, canales: CanalNotificacion[], forzarReenvio = false) {
+  notificarEmpresa(empresaId: number, canales: CanalNotificacion[], forzarReenvio = false, etapa?: EtapaNotificable) {
     return this.http
-      .post<{ data: ResultadoNotificacionManual }>(`${this.base}/${empresaId}/notificar`, { canales, forzarReenvio })
+      .post<{ data: ResultadoNotificacionManual }>(`${this.base}/${empresaId}/notificar`, { canales, forzarReenvio, etapa })
       .pipe(timeout(30000), map(r => r.data));
   }
 
@@ -45,5 +52,39 @@ export class DetalleMoraService {
     return this.http
       .get<{ data: NotificacionMoraRegistro[] }>(`${this.base}/${empresaId}/notificaciones`)
       .pipe(timeout(20000), map(r => r.data));
+  }
+
+  empresa(id: number) {
+    return this.http.get<{ data: EmpresaMora }>(`${this.base}/${id}`).pipe(map(r => r.data));
+  }
+
+  buscarArchivo(q: string) {
+    return this.http.get<{ data: EmpresaArchivoMora[] }>(`${this.base}/archivo`, { params: { q } }).pipe(map(r => r.data));
+  }
+
+  historico(id: number, filtro: { desde: string; hasta: string; gestion: string; periodo: string; rango: string }) {
+    let params = new HttpParams();
+    for (const [campo, valor] of Object.entries(filtro)) if (valor) params = params.set(campo, valor);
+    return this.http.get<{ data: CorteMora[] }>(`${this.base}/${id}/historico`, { params }).pipe(map(r => r.data));
+  }
+
+  detalleCorte(id: number, corteId: number) {
+    return this.http.get<{ data: DetalleCorteMora }>(`${this.base}/${id}/historico/${corteId}`).pipe(map(r => r.data));
+  }
+
+  previsualizarCongelamiento(id: number, fecha: string, informeId: number) {
+    return this.http.get<{ data: VistaPreviaCongelamiento }>(`${this.base}/${id}/congelamientos/previsualizar`, { params: { fecha, informeId } }).pipe(map(r => r.data));
+  }
+
+  congelar(id: number, datos: FormData) {
+    return this.http.post(`${this.base}/${id}/congelamientos`, datos);
+  }
+
+  respaldo(id: number, congelamientoId: number) {
+    return this.http.get(`${this.base}/${id}/congelamientos/${congelamientoId}/respaldo`, { responseType: 'blob' });
+  }
+
+  emitir(id: number, periodo: string, documento: DocumentoCobranza) {
+    return this.http.post(`${this.base}/${id}/periodos/${periodo}/${documento}`, {});
   }
 }

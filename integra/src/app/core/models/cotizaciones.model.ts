@@ -146,7 +146,9 @@ export interface ConvenioPago {
   cvp_saldo_insoluto: number;
   cvp_numero_cuotas: number;
   cvp_tasa_interes_mensual: number;
-  cvp_estado: 'VIGENTE' | 'CUMPLIDO' | 'RESUELTO';
+  cvp_estado: 'VIGENTE' | 'INCUMPLIDO' | 'CUMPLIDO' | 'RESUELTO';
+  estadoSeguimiento?: 'VIGENTE' | 'INCUMPLIDO' | 'CUMPLIDO' | 'RESUELTO';
+  cuotasVencidas?: number;
   cvp_cuotas_incumplidas: number;
   cvp_aportes_corrientes_al_dia: boolean;
 }

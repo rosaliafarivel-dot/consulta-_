@@ -9,6 +9,7 @@ function parametroNumero(valor, defecto, nombre) {
 }
 
 const ESTADOS_PLANILLA_PRESENTADA = ['PRESENTADA', 'APROBADA', 'PARCIAL', 'VIGENTE'];
+const tasaInteresAnualMora = () => parametroNumero(process.env.TASA_INTERES_ANUAL_MORA, 0.0999, 'Tasa anual institucional');
 
 async function obtenerBaseUltimaPlanillaPresentada(empresaId, gestion, mes, db = null) {
   const empId = Number(empresaId);
@@ -76,7 +77,7 @@ async function previsualizar(payload, nomina, db = null) {
     // El navegador no fija parámetros financieros institucionales.
     salarioCotizableUltimaPlanilla,
     cotizacionUltimaPlanilla: basePrevia ? basePrevia.cotizacionUltimaPlanilla : undefined,
-    tasaInteresAnualMora: parametroNumero(process.env.TASA_INTERES_ANUAL_MORA, 0.0999, 'Tasa anual institucional'),
+    tasaInteresAnualMora: tasaInteresAnualMora(),
     gastosJudicialesMora: 0,
   };
   const faltantes = fechaPago > fechaObligacionFormal
@@ -105,4 +106,4 @@ async function previsualizar(payload, nomina, db = null) {
       : '',
   };
 }
-module.exports = { previsualizar, obtenerBaseUltimaPlanillaPresentada };
+module.exports = { previsualizar, obtenerBaseUltimaPlanillaPresentada, ESTADOS_PLANILLA_PRESENTADA, tasaInteresAnualMora };

@@ -7,9 +7,24 @@ const ApiError = require('../../../utils/api-error');
 const detalleMora = require('../detalle-mora.service');
 const { CANALES, CANALES_AUTOMATICOS } = require('./canales');
 const { construirMensaje, ETAPAS } = require('./plantillas-mora');
+const { totalizar } = require('../mora-periodos');
 
 const claveIdempotencia = (empresaId, etapa, canal, corte) => `${empresaId}|${etapa}|${canal}|${corte}`;
 const esDuplicado = (error) => error?.code === 'P2002';
+
+function etapasNotificables(fila) {
+  if (fila.etapas.includes('PLAN_DE_PAGOS')) return [];
+  return [...ETAPAS].reverse().flatMap(etapa => {
+    const periodos = fila.detallePeriodos.filter(p => !p.congelado && !p.notificacionRestringida && p.total > 0 &&
+      (p.etapa === etapa || etapa === 'NOTA_DE_AVISO' && p.etapa === 'MORA_INICIAL'));
+    if (!periodos.length) return [];
+    return [{
+      ...fila, ultimaAccion: etapa, montoDeuda: totalizar(periodos, 'total'),
+      periodosEnMora: detalleMora.formatearPeriodosEnMora(periodos),
+      primerVencimientoMora: periodos.map(p => p.vencimiento).sort()[0],
+    }];
+  });
+}
 
 function mensajeDeFila(fila) {
   return construirMensaje({
@@ -24,12 +39,14 @@ function mapNotificacion(n) {
     id: n.id, empresaId: n.empresaId, etapaAccion: n.etapaAccion, canal: n.canal, destinatario: n.destinatario,
     periodosReferencia: n.periodosReferencia, asunto: n.asunto, mensaje: n.mensaje, estado: n.estado, proveedor: n.proveedor,
     errorDetalle: n.errorDetalle ?? null, esAutomatico: n.esAutomatico, usuarioId: n.usuarioId ?? null,
-    enviadoEn: new Date(n.enviadoEn).toISOString(), whatsappUrl: n.respuestaExterna?.whatsappUrl ?? null,
+    enviadoEn: new Date(n.enviadoEn).toISOString(),
+    whatsappUrl: ETAPAS.includes(n.etapaAccion) ? n.respuestaExterna?.whatsappUrl ?? null : null,
   };
 }
 
 /** Envía por un canal y persiste el resultado. Devuelve { resultado, notificacion }. */
 async function enviarYRegistrar(fila, canal, { clave, esAutomatico, usuarioId }) {
+  if (!ETAPAS.includes(fila.ultimaAccion)) throw new ApiError(409, 'etapa_interna', 'La etapa seleccionada es de uso interno.');
   const adaptador = CANALES[canal];
   const destinatario = adaptador.obtenerDestinatario(fila);
   const { asunto, mensaje } = mensajeDeFila(fila);
@@ -46,11 +63,12 @@ async function enviarYRegistrar(fila, canal, { clave, esAutomatico, usuarioId })
 }
 
 async function ejecutarNotificacionesAutomaticas({ usuarioId = null, soloSimulacion = false, ahora = new Date() } = {}) {
-  const { empresas } = await detalleMora.consultar({}, ahora);
+  const empresas = await detalleMora.actualizarTodas(ahora);
   const resumen = { evaluadas: 0, enviadas: 0, simuladas: 0, omitidasPorDuplicado: 0, fallidas: 0, soloSimulacion, detalles: [] };
-  for (const fila of empresas) {
-    if (!ETAPAS.includes(fila.ultimaAccion)) continue; // excluye PLAN_DE_PAGOS
-    resumen.evaluadas += 1;
+  for (const empresa of empresas) {
+    const etapas = etapasNotificables(empresa);
+    if (etapas.length) resumen.evaluadas += 1;
+    for (const fila of etapas) {
     for (const canal of CANALES_AUTOMATICOS) {
       const destinatario = CANALES[canal].obtenerDestinatario(fila);
       const base = { empresaId: fila.empresaId, empresa: fila.nombreEmpresa, etapaAccion: fila.ultimaAccion, canal };
@@ -71,6 +89,7 @@ async function ejecutarNotificacionesAutomaticas({ usuarioId = null, soloSimulac
         else { resumen.fallidas += 1; resumen.detalles.push({ ...base, destinatario, resultado: 'FALLIDO', error: error.message }); }
       }
     }
+    }
   }
   return resumen;
 }
@@ -78,27 +97,30 @@ async function ejecutarNotificacionesAutomaticas({ usuarioId = null, soloSimulac
 async function buscarFila(empresaId, ahora) {
   const id = Number(empresaId);
   if (!Number.isInteger(id) || id <= 0) throw new ApiError(400, 'empresa_invalida', 'Empresa no válida');
-  const { empresas } = await detalleMora.consultar({}, ahora);
-  const fila = empresas.find((e) => e.empresaId === id);
-  if (!fila) throw new ApiError(404, 'empresa_sin_mora', 'La empresa no tiene períodos en mora.');
-  return fila;
+  return detalleMora.consultarEmpresa(id, ahora);
 }
 
-async function vistaPreviaEmpresa(empresaId, { ahora = new Date() } = {}) {
-  const fila = await buscarFila(empresaId, ahora);
-  const notificable = ETAPAS.includes(fila.ultimaAccion);
+async function vistaPreviaEmpresa(empresaId, { ahora = new Date(), etapa } = {}) {
+  if (etapa && !ETAPAS.includes(etapa)) throw new ApiError(409, 'etapa_interna', 'La etapa seleccionada es de uso interno.');
+  const empresa = await buscarFila(empresaId, ahora);
+  const etapas = etapasNotificables(empresa);
+  const fila = (etapa ? etapas.find(f => f.ultimaAccion === etapa) : etapas[0]) || empresa;
+  const notificable = etapas.includes(fila);
   const canales = Object.entries(CANALES).map(([canal, a]) => {
     const destinatario = a.obtenerDestinatario(fila);
     const proximamente = a.habilitado === false;
     return { canal, destinatario: canal === 'CIUDADANIA_DIGITAL' ? null : destinatario, habilitado: Boolean(destinatario) && !proximamente && notificable, proximamente };
   });
-  return { empresaId: fila.empresaId, etapaAccion: fila.ultimaAccion, notificable, canales, ...(notificable ? mensajeDeFila(fila) : { asunto: '', mensaje: '' }) };
+  return { empresaId: fila.empresaId, etapaAccion: fila.ultimaAccion, etapas: etapas.map(f => f.ultimaAccion),
+    notificable, canales, ...(notificable ? mensajeDeFila(fila) : { asunto: '', mensaje: '' }) };
 }
 
-async function notificarEmpresaManual(empresaId, { canales = [], forzarReenvio = false, usuarioId = null, ahora = new Date() } = {}) {
-  const fila = await buscarFila(empresaId, ahora);
-  if (!ETAPAS.includes(fila.ultimaAccion)) throw new ApiError(409, 'empresa_en_plan_pagos', 'La empresa tiene un Plan de Pagos vigente y no se notifica por mora.');
-  const pedidos = [...new Set(canales)].filter((c) => CANALES[c]);
+async function notificarEmpresaManual(empresaId, { canales = [], forzarReenvio = false, etapa, usuarioId = null, ahora = new Date() } = {}) {
+  if (etapa && !ETAPAS.includes(etapa)) throw new ApiError(409, 'etapa_interna', 'La etapa seleccionada es de uso interno.');
+  const etapas = etapasNotificables(await buscarFila(empresaId, ahora));
+  const fila = etapa ? etapas.find(f => f.ultimaAccion === etapa) : etapas[0];
+  if (!fila) throw new ApiError(409, 'etapa_no_notificable', 'La empresa no tiene períodos disponibles para notificar.');
+  const pedidos = [...new Set(canales)].filter(c => Object.hasOwn(CANALES, c));
   if (!pedidos.length) throw new ApiError(400, 'canales_requeridos', 'Seleccione al menos un canal de notificación.');
   const resultados = [];
   for (const canal of pedidos) {

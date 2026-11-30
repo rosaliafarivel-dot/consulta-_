@@ -27,9 +27,6 @@
 }
 
 .normativa-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
   padding: 16px 20px;
   border-radius: 12px;
   background: var(--ref-blue-050);
@@ -37,25 +34,8 @@
   border-left: 5px solid var(--ref-blue-800);
   margin-bottom: 24px;
 
-  .normativa-icon ion-icon {
-    font-size: 32px;
-    color: var(--ref-blue-800);
-  }
-
-  .normativa-text {
-    .normativa-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ref-blue-900);
-      margin-bottom: 4px;
-    }
-    p {
-      font-size: 13px;
-      color: var(--ref-blue-800);
-      line-height: 1.5;
-      margin: 0;
-    }
-  }
+  .normativa-title { font-size: var(--fs-body); font-weight: var(--fw-semibold); cursor: pointer; min-height: 44px; padding-block: var(--space-2); }
+  ul { margin-bottom: 0; font-size: var(--fs-body-sm); line-height: var(--lh-normal); }
 }
 
 .content-card {
@@ -200,3 +180,21 @@
   .page-container { @include material.lienzo(); }
   .content-card { @include material.panel(); }
 }
+
+.planes-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--space-3); margin-bottom: var(--space-4); }
+.planes-indicadores button {
+  padding: var(--space-4); min-height: 96px; text-align: left; background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-md); cursor: pointer; font: inherit;
+}
+.planes-indicadores button:hover { background: var(--surface-sunken); }
+.planes-indicadores button[aria-pressed='true'] { background: var(--status-info-soft); border-color: var(--brand-primary); box-shadow: 0 0 0 1px var(--brand-primary) inset; }
+.planes-indicadores button:focus-visible, .table-responsive:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.planes-indicadores span { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-body-sm); }
+.planes-indicadores ion-icon { font-size: 1.25rem; }
+.planes-indicadores strong { display: block; margin-top: var(--space-2); font-size: var(--fs-h2); font-variant-numeric: tabular-nums; }
+.planes-indicadores [data-estado='VIGENTE'] strong, .status-pill[data-estado='VIGENTE'] { color: var(--status-info); }
+.planes-indicadores [data-estado='INCUMPLIDO'] strong, .status-pill[data-estado='INCUMPLIDO'] { color: var(--status-warning); }
+.planes-indicadores [data-estado='RESUELTO'] strong, .status-pill[data-estado='RESUELTO'] { color: var(--status-danger); }
+.planes-indicadores [data-estado='CUMPLIDO'] strong, .status-pill[data-estado='CUMPLIDO'] { color: var(--status-success); }
+.buscar-plan { display: grid; gap: var(--space-1); font-size: var(--fs-caption); color: var(--text-primary); }
+.buscar-plan input { min-height: 44px; }

@@ -90,18 +90,18 @@
         </p>
       </div>
 
-      <div class="login-form">
+      <form class="login-form" (ngSubmit)="ingresarConCredenciales()">
         <div class="form-group">
-          <label for="acceso-patronal">Número Patronal CSC</label>
+          <label for="acceso-patronal">Número Patronal CSC o NIT</label>
           <div class="input-with-icon">
             <ion-icon name="card-outline"></ion-icon>
             <input id="acceso-patronal" autocomplete="username" aria-describedby="ayuda-patronal"
-              type="text"
+              type="text" name="patronal"
               [(ngModel)]="patronalInput"
-              placeholder="Ej. 730-01-0046"
+              placeholder="Ej. 730-01-0001"
               class="form-control" />
           </div>
-          <small id="ayuda-patronal" class="help-text">Código de 9 dígitos asignado por la CSC (o NIT de la empresa)</small>
+          <small id="ayuda-patronal" class="help-text">Puedes ingresar el número patronal con o sin guiones.</small>
         </div>
 
         <div class="form-group">
@@ -109,7 +109,7 @@
           <div class="input-with-icon">
             <ion-icon name="lock-closed-outline"></ion-icon>
             <input id="acceso-contrasena" autocomplete="current-password"
-              type="password"
+              type="password" name="contrasena"
               [(ngModel)]="passwordInput"
               placeholder="Contraseña asignada o personalizada"
               class="form-control" />
@@ -117,10 +117,9 @@
         </div>
 
         <button
-          type="button"
+          type="submit"
           class="btn-primary-hero"
-          [disabled]="cargandoLogin"
-          (click)="ingresarConCredenciales()">
+          [disabled]="cargandoLogin">
           <ion-spinner *ngIf="cargandoLogin" name="crescent"></ion-spinner>
           <span *ngIf="!cargandoLogin">
             <ion-icon name="log-in-outline"></ion-icon>
@@ -143,53 +142,17 @@
             Cuentas de demostración
           </label>
           <div class="demo-chips">
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-01-0005', '12345678')">
-              <strong>S Y C</strong><br>
-              <span>Patronal: <code>730-01-0005</code> · NIT: <code>100010000</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-99-9001', '12345678')">
-              <strong>Servicios Integrales del Altiplano QA S.R.L.</strong><br>
-              <span>Patronal: <code>730-99-9001</code> · NIT: <code>QA-20261116-001</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-99-9002', '12345678')">
-              <strong>Industrias Textiles Bolivia S.R.L.</strong><br>
-              <span>Patronal: <code>730-99-9002</code> · NIT: <code>2034567890</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-99-9003', '12345678')">
-              <strong>Agropecuaria Oriental S.A.</strong><br>
-              <span>Patronal: <code>730-99-9003</code> · NIT: <code>3045678901</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-99-9004', '12345678')">
-              <strong>ABC Software SRL</strong><br>
-              <span>Patronal: <code>730-99-9004</code> · NIT: <code>4056789012</code></span>
-            </button>
-            <button
-              type="button"
-              class="chip-demo"
-              (click)="accesoRapidoDemo('730-01-0001', '12345678')">
-              <strong>Empresa Minera Nacional S.A.</strong><br>
-              <span>Patronal: <code>730-01-0001</code> · NIT: <code>1023456789</code></span>
+            <button *ngFor="let cuenta of cuentasDemo"
+              type="button" class="chip-demo" [disabled]="cargandoLogin"
+              (click)="accesoRapidoDemo(cuenta.patronal)">
+              <strong>{{ cuenta.empresa }}</strong><br>
+              <span>Patronal: <code>{{ cuenta.patronal }}</code> · NIT: <code>{{ cuenta.nit }}</code></span>
             </button>
           </div>
         </div>
 
 
-      </div>
+      </form>
     </div>
   </div>
 

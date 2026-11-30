@@ -1,6 +1,6 @@
 /** Plantillas institucionales de la CSCyRA para las etapas de mora. */
-const ETAPAS = ['NOTA_DE_AVISO', 'NOTA_DE_CARGO', 'PROCESO_COACTIVO'];
-const NOMBRES = { NOTA_DE_AVISO: 'Nota de Aviso', NOTA_DE_CARGO: 'Nota de Cargo', PROCESO_COACTIVO: 'Inicio de Proceso Coactivo' };
+const ETAPAS = ['NOTA_DE_AVISO', 'NOTA_DE_CARGO'];
+const NOMBRES = { NOTA_DE_AVISO: 'Nota de Aviso', NOTA_DE_CARGO: 'Nota de Cargo' };
 
 const moneda = new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const bs = (n) => `Bs ${moneda.format(Number(n) || 0)}`;
@@ -23,12 +23,6 @@ function construirMensaje({ etapa, nombreEmpresa, numeroPatronal, periodosEnMora
       'Habiendo vencido el plazo de la Nota de Aviso sin regularización, la CSCyRA emite la presente Nota de Cargo por los aportes en mora.',
       detalle,
       'Dispone de 10 días hábiles adicionales para cancelar la deuda o suscribir un Plan de Pagos. De persistir el incumplimiento, el caso será remitido a la vía coactiva.',
-    ],
-    PROCESO_COACTIVO: [
-      `Estimado empleador ${identificacion}:`,
-      'Vencidos los plazos de la Nota de Aviso y de la Nota de Cargo, la CSCyRA comunica el inicio del proceso coactivo por los aportes en mora.',
-      detalle,
-      'La deuda será cobrada por la vía coactiva. Aún puede regularizar su situación apersonándose a la institución para cancelar o suscribir un Plan de Pagos.',
     ],
   };
   return {
