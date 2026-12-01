@@ -94,15 +94,6 @@
       --button-color-selected: var(--brand-primary);
       --button-background-selected: var(--brand-primary-soft);
     }
-    // ion-input proyecta su control nativo dentro del DOM del componente.
-    app-login .login-form ion-input :is(.native-input, .label-text) {
-      color: var(--text-primary);
-      -webkit-text-fill-color: var(--text-primary);
-    }
-    app-login .login-form ion-input .label-text {
-      color: var(--text-secondary);
-      -webkit-text-fill-color: currentColor;
-    }
 
     @media (prefers-reduced-motion: reduce) {
       .shell--cotizaciones .mnav__item, app-cotizaciones .pestanas > :is(a, button) { transition: none; }

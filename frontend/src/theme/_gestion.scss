@@ -1,5 +1,6 @@
 // Contratos cromáticos de Cotizaciones, sus overlays y el Portal del Empleador.
 $gestion: ':where(.gestion-tema, app-cotizaciones, app-portal-empleador, app-planillas, app-matriz-general, app-matriz, app-convenios, ion-modal.decision-modal, ion-modal.visor-modal, ion-alert.portal-alerta, ion-toast.portal-aviso)';
+$portal-empleador: ':where(app-portal-empleador, ion-alert.portal-alerta, ion-toast.portal-aviso)';
 
 :root {
   --gestion-campo: var(--surface-sunken);
@@ -61,6 +62,133 @@ $gestion: ':where(.gestion-tema, app-cotizaciones, app-portal-empleador, app-pla
       outline: 2px solid var(--gestion-enfoque);
       outline-offset: 2px;
     }
+  }
+
+  // Paleta azul institucional anterior exclusiva para el Portal del Empleador y sus overlays.
+  #{$portal-empleador} {
+    --gestion-campo: #EAF0F7;
+    --gestion-encabezado: #EAF0F7;
+    --gestion-fondo-logo: #FFFFFF;
+    --gestion-accion: #476E9E;
+    --gestion-en-accion: #FFFFFF;
+    --gestion-enlace: #385A83;
+    --gestion-enfasis: #2D4F75;
+    --gestion-seleccion: #DCE8F5;
+    --gestion-hover: #E4EDF7;
+    --gestion-borde-seleccion: #9CB4D0;
+    --gestion-borde-control: #7288A3;
+    --gestion-enfoque: #476E9E;
+    --gestion-deshabilitado: #52657A;
+    --gestion-sombra: 0 5px 18px rgb(23 43 69 / 7%);
+    --gestion-velo: rgb(15 23 42 / 58%);
+
+    --surface-canvas: #F4F7FB;
+    --surface-raised: #FFFFFF;
+    --surface-elevated: #FFFFFF;
+    --surface-sunken: #EAF0F7;
+    --surface-alt: #E4EDF7;
+    --border-subtle: #D6E0EC;
+    --border-strong: #B7C0CE;
+    --border-control: #7288A3;
+    --text-primary: #172B45;
+    --text-secondary: #52657A;
+    --text-tertiary: #5A6D83;
+    --text-on-brand: #FFFFFF;
+
+    --brand-primary: #476E9E;
+    --brand-primary-strong: #2D4F75;
+    --brand-primary-soft: #DCE8F5;
+    --status-info: #385A83;
+    --status-info-soft: #EAF1FE;
+
+    --ref-white: var(--surface-raised);
+    --ref-neutral-050: var(--surface-canvas);
+    --ref-neutral-100: var(--surface-sunken);
+    --ref-neutral-200: var(--border-subtle);
+    --ref-neutral-300: var(--gestion-borde-control);
+    --ref-neutral-400: var(--gestion-borde-control);
+    --ref-neutral-500: var(--text-tertiary);
+    --ref-neutral-600: var(--text-secondary);
+    --ref-neutral-700: var(--text-secondary);
+    --ref-neutral-800: var(--text-primary);
+    --ref-neutral-900: var(--text-primary);
+    --ref-neutral-950: var(--text-primary);
+    --ref-blue-050: var(--gestion-seleccion);
+    --ref-blue-200: var(--gestion-borde-seleccion);
+    --ref-blue-400: var(--gestion-enfoque);
+    --ref-blue-600: var(--gestion-enfoque);
+    --ref-blue-700: var(--gestion-enlace);
+    --ref-blue-800: var(--gestion-enlace);
+    --ref-blue-900: var(--gestion-enfasis);
+    --ref-teal-050: var(--gestion-seleccion);
+    --ref-teal-700: var(--gestion-enlace);
+    --ref-teal-800: var(--gestion-enfasis);
+
+    --ion-background-color: var(--surface-canvas);
+    --ion-background-color-rgb: 244, 247, 251;
+    --ion-text-color: var(--text-primary);
+    --ion-text-color-rgb: 23, 43, 69;
+    --ion-item-background: var(--surface-raised);
+    --ion-border-color: var(--border-subtle);
+    --ion-color-primary: var(--gestion-accion);
+    --ion-color-primary-rgb: 71, 110, 158;
+    --ion-color-primary-contrast: var(--gestion-en-accion);
+    --ion-color-primary-shade: color-mix(in srgb, var(--gestion-accion) 92%, var(--text-primary));
+    --ion-color-primary-tint: var(--ion-color-primary-shade);
+    --ion-color-medium: var(--text-secondary);
+    --ion-color-danger-contrast: var(--gestion-en-accion);
+  }
+
+  .ion-palette-dark #{$portal-empleador} {
+    --gestion-campo: #263449;
+    --gestion-encabezado: #263449;
+    --gestion-accion: #93B4DE;
+    --gestion-en-accion: #0F172A;
+    --gestion-enlace: #A9C5EA;
+    --gestion-enfasis: #C2D8F4;
+    --gestion-seleccion: #304965;
+    --gestion-hover: #293B53;
+    --gestion-borde-seleccion: #779CC8;
+    --gestion-borde-control: #8198B6;
+    --gestion-enfoque: #93B4DE;
+    --gestion-deshabilitado: #B4C4D8;
+    --gestion-sombra: 0 5px 18px rgb(3 8 18 / 24%);
+    --gestion-velo: rgb(3 8 18 / 76%);
+
+    --surface-canvas: #0F172A;
+    --surface-raised: #1E293B;
+    --surface-elevated: #263449;
+    --surface-sunken: #263449;
+    --surface-alt: #293B53;
+    --border-subtle: #3B4D65;
+    --border-strong: #3C4A5E;
+    --border-control: #8198B6;
+    --text-primary: #F1F5F9;
+    --text-secondary: #B4C4D8;
+    --text-tertiary: #A9BBD1;
+    --text-on-brand: #0F172A;
+
+    --brand-primary: #93B4DE;
+    --brand-primary-strong: #C2D8F4;
+    --brand-primary-soft: #304965;
+    --status-info: #5B9BFF;
+    --status-info-soft: rgba(91, 155, 255, .16);
+    --glass-reflejo: rgb(255 255 255 / 14%);
+    --glass-surface: rgba(24, 34, 49, .62);
+    --glass-surface-strong: rgba(24, 34, 49, .80);
+    --glass-surface-subtle: rgba(24, 34, 49, .42);
+
+    --ion-background-color: var(--surface-canvas);
+    --ion-background-color-rgb: 15, 23, 42;
+    --ion-text-color: var(--text-primary);
+    --ion-text-color-rgb: 241, 245, 249;
+    --ion-item-background: var(--surface-raised);
+    --ion-border-color: var(--border-subtle);
+    --ion-color-primary: var(--gestion-accion);
+    --ion-color-primary-rgb: 147, 180, 222;
+    --ion-color-primary-contrast: var(--gestion-en-accion);
+    --ion-color-primary-shade: color-mix(in srgb, var(--gestion-accion) 92%, var(--text-primary));
+    --ion-color-primary-tint: var(--ion-color-primary-shade);
   }
 
   :where(ion-modal.decision-modal, ion-modal.visor-modal) {
