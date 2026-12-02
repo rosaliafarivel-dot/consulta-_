@@ -35,6 +35,14 @@ export interface EmpresaPortal {
   representanteLegal?: string;
   ciRepresentante?: string;
   debeCambiarPassword?: boolean;
+  congelada?: boolean;
+  congelamiento?: {
+    id?: number;
+    fechaCongelamiento?: string | null;
+    motivo?: string | null;
+    referencia?: string | null;
+    numeroInforme?: string | null;
+  } | null;
 }
 
 export interface TrabajadorGrilla {
@@ -114,6 +122,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
   vistaAmpliadaTabla: 'nomina' | 'smn' | null = null;
+
+  get cuentaCongelada(): boolean {
+    return Boolean(this.empresaActiva?.congelada || this.empresaActiva?.congelamiento);
+  }
+
+  get infoCongelamiento(): { fechaCongelamiento?: string | null; motivo?: string | null; numeroInforme?: string | null } | null {
+    return this.empresaActiva?.congelamiento || null;
+  }
 
   toggleVistaAmpliada(tabla: 'nomina' | 'smn'): void {
     this.vistaAmpliadaTabla = this.vistaAmpliadaTabla === tabla ? null : tabla;
@@ -449,7 +465,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         this.empresaActiva = parsed.empresa;
         this.tokenPortal = parsed.token;
         this.sincronizarRepresentanteLegal();
-        if (this.empresaActiva?.debeCambiarPassword) {
+        if (this.cuentaCongelada) {
+          this.pantalla = 'dashboard';
+          this.vistaDashboard = 'inicio';
+        } else if (this.empresaActiva?.debeCambiarPassword) {
           this.pantalla = 'cambio-password';
         } else {
           this.pantalla = 'dashboard';
@@ -519,18 +538,28 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       });
   }
 
-  establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean }): void {
+  establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean; congelada?: boolean; congelamiento?: any }): void {
     this.tokenPortal = data.token;
     this.empresaActiva = data.empresa;
     this.sincronizarRepresentanteLegal();
     if (this.empresaActiva && data.debeCambiarPassword !== undefined) {
       this.empresaActiva.debeCambiarPassword = data.debeCambiarPassword;
     }
+    if (this.empresaActiva && data.congelada !== undefined) {
+      this.empresaActiva.congelada = data.congelada;
+      this.empresaActiva.congelamiento = data.congelamiento ?? this.empresaActiva.congelamiento ?? null;
+    }
 
     sessionStorage.setItem('integra_portal_empleador', JSON.stringify({
       token: this.tokenPortal,
       empresa: this.empresaActiva
     }));
+
+    if (this.cuentaCongelada) {
+      this.pantalla = 'dashboard';
+      this.vistaDashboard = 'inicio';
+      return;
+    }
 
     if (this.empresaActiva?.debeCambiarPassword) {
       this.pantalla = 'cambio-password';

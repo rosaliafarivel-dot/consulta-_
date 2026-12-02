@@ -3,6 +3,7 @@ const { normalizarEstadoEmpresa } = require('../../utils/empresa');
 const { fechaObligacion, desplazarFecha, calcularHojaMora } = require('../../services/liquidacion-portal');
 const { ESTADOS_PLANILLA_PRESENTADA, tasaInteresAnualMora } = require('../../services/liquidacion-portal.service');
 const { diaLocalBolivia, fechaCivilIso } = require('./portal-empleador-periodos.service');
+const { primerDiaHabilDesde, sumarDiasHabiles, feriadosParaEmpresa } = require('./feriados-mora');
 
 const ESTADOS = {
   MORA_INICIAL: { nombre: 'Mora inicial', nivel: 0 },
@@ -21,26 +22,20 @@ const parte = periodo => periodo.split('-').map(Number);
 const indice = periodo => { const [g, m] = parte(periodo); return g * 12 + m - 1; };
 const desdeIndice = i => clave(Math.floor(i / 12), (i % 12) + 1);
 
-function fechaIngresoMora(gestion, mes, vencimiento = fechaObligacion(gestion, mes)) {
-  const primerDia = new Date(Date.UTC(gestion, mes + 1, 1)).toISOString().slice(0, 10);
-  return [primerDia, desplazarFecha(vencimiento, 1)].sort().at(-1);
+function fechaIngresoMora(gestion, mes, vencimiento = fechaObligacion(gestion, mes), feriadosSet = null) {
+  return primerDiaHabilDesde(desplazarFecha(vencimiento, 1), feriadosSet);
 }
 
-function plazoNotaAviso(aviso) {
+function plazoNotaAviso(aviso, feriadosSet = null) {
   const emision = fechaCivilIso(aviso.fechaEmision);
   const vencimiento = fechaCivilIso(aviso.fechaVencimiento);
-  // La nota emitida conserva su vencimiento. El emisor vigente suma diez días civiles.
-  return vencimiento || desplazarFecha(emision, 10);
+  // La nota emitida conserva su vencimiento. El emisor vigente suma diez días hábiles (día 11).
+  return vencimiento || sumarDiasHabiles(emision, 10, feriadosSet);
 }
 
-function plazoNotaCargo(fechaEmision) {
-  let dia = fechaCivilIso(fechaEmision);
-  for (let habiles = 0; habiles < 10;) {
-    dia = desplazarFecha(dia, 1);
-    const semana = new Date(dia).getUTCDay();
-    if (semana > 0 && semana < 6) habiles += 1;
-  }
-  return dia;
+function plazoNotaCargo(fechaEmision, feriadosSet = null) {
+  // Informe coactivo a los tres días hábiles desde la Nota de Cargo (día 14).
+  return sumarDiasHabiles(fechaCivilIso(fechaEmision), 3, feriadosSet);
 }
 
 function evaluarActuacion(periodo, hoy) {
@@ -106,7 +101,7 @@ function indexarDocumentos(empresa, hoy, porPlanilla) {
   return { avisos, cargos, informes };
 }
 
-function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, recibo, etapa, enConvenio, documentos, notificacionRestringida }, ufv) {
+function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, recibo, etapa, enConvenio, documentos, notificacionRestringida, feriadosSet }, ufv) {
   const [gestion, mes] = parte(periodo);
   const fuente = planilla || anterior;
   const fechaUfv = desplazarFecha(hoy, -1);
@@ -115,9 +110,10 @@ function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, rec
   const capital = fuente ? Number(fuente.totalAporte) : null;
   const pagos = Number(recibo?.total ?? 0);
   const tasa = tasaInteresAnualMora();
+  const ingresoMora = fechaIngresoMora(gestion, mes, vencimiento, feriadosSet);
   return liquidarPeriodo({
-    periodo, gestion, mes, vencimiento, ingresoMora: fechaIngresoMora(gestion, mes, vencimiento),
-    fechaLiquidacion: hoy, diasAntiguedad: Math.floor((Date.parse(hoy) - Date.parse(fechaIngresoMora(gestion, mes, vencimiento))) / 86400000),
+    periodo, gestion, mes, vencimiento, ingresoMora,
+    fechaLiquidacion: hoy, diasAntiguedad: Math.floor((Date.parse(hoy) - Date.parse(ingresoMora)) / 86400000),
     etapa, estado: ESTADOS[etapa].nombre, planillaDeclarada: Boolean(planilla),
     tipoCalculo: planilla ? 'REAL' : anterior ? 'REFERENCIAL' : 'INSUFICIENTE',
     planillaId: fuente?.id ?? null, planillaReferencia: fuente ? clave(fuente.periodoGestion, fuente.periodoMes) : null,
@@ -126,8 +122,8 @@ function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, rec
     cotizacionUltimaPlanilla: Number(anterior?.totalAporte ?? 0),
     congelado: false, aviso: documentos.aviso, cargo: documentos.cargo, informe: documentos.informe,
     notificacionRestringida, ...(enConvenio && { enConvenio: true }),
-    cargoHabilitadoDesde: documentos.aviso ? plazoNotaAviso(documentos.aviso) : null,
-    informeHabilitadoDesde: documentos.cargo ? plazoNotaCargo(documentos.cargo.fechaEmision) : null,
+    cargoHabilitadoDesde: documentos.aviso ? plazoNotaAviso(documentos.aviso, feriadosSet) : null,
+    informeHabilitadoDesde: documentos.cargo ? plazoNotaCargo(documentos.cargo.fechaEmision, feriadosSet) : null,
   });
 }
 
@@ -155,7 +151,8 @@ function compactar(doc, campos) {
   return Object.fromEntries(campos.map(c => [c, c === 'fechaEmision' ? fechaCivilIso(doc[c]) : doc[c] ?? null]));
 }
 
-function prepararPeriodos(empresa, hoy) {
+function prepararPeriodos(empresa, hoy, mapaFeriados = null) {
+  const feriadosSet = feriadosParaEmpresa(mapaFeriados, empresa);
   const planillas = new Map();
   const fuentes = empresa.planillasSalarios || [];
   for (const p of fuentes) planillas.set(clave(p.periodoGestion, p.periodoMes), p);
@@ -209,8 +206,8 @@ function prepararPeriodos(empresa, hoy) {
     const m = matriz.get(periodo);
     if (!congelados.has(periodo) && !vigentes.has(periodo) && periodo <= ultimo && gestion >= 2001) {
       const vencimiento = fechaCivilIso(m?.fechaVencimiento) || fechaObligacion(gestion, mes);
-      if (hoy < fechaIngresoMora(gestion, mes, vencimiento)) {
-        pendientes.push({ periodo, vencimiento, ingresoMora: fechaIngresoMora(gestion, mes, vencimiento), planillaDeclarada: Boolean(p) });
+      if (hoy < fechaIngresoMora(gestion, mes, vencimiento, feriadosSet)) {
+        pendientes.push({ periodo, vencimiento, ingresoMora: fechaIngresoMora(gestion, mes, vencimiento, feriadosSet), planillaDeclarada: Boolean(p) });
       } else {
         const aviso = documentos.avisos.get(periodo);
         const cargo = documentos.cargos.get(periodo);
@@ -218,7 +215,7 @@ function prepararPeriodos(empresa, hoy) {
         const enConvenio = convenio && m?.estadoAporte === 'EN_CONVENIO';
         const etapa = informe ? 'PROCESO_COACTIVO' : cargo ? 'NOTA_DE_CARGO' : enConvenio ? 'PLAN_DE_PAGOS' : aviso ? 'NOTA_DE_AVISO' : 'MORA_INICIAL';
         morosos.push({
-          periodo, vencimiento, hoy, p, anterior, recibo: pagosParciales.get(periodo), etapa, enConvenio,
+          periodo, vencimiento, hoy, p, anterior, recibo: pagosParciales.get(periodo), etapa, enConvenio, feriadosSet,
           notificacionRestringida: m?.estadoAporte === 'COACTIVO' || Boolean(informe),
           documentos: {
             aviso: compactar(aviso, ['id', 'numeroNota', 'fechaEmision', 'fechaVencimiento', 'estado']),

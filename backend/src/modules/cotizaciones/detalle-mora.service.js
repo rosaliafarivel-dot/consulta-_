@@ -8,6 +8,12 @@ const { normalizarEstadoEmpresa } = require('../../utils/empresa');
 const ApiError = require('../../utils/api-error');
 const { prepararPeriodos, calcularPeriodo, liquidarPeriodo, calcularGastosJudiciales, decimal, moneda, totalizar, parte,
   ESTADOS, diaLocalBolivia, fechaCivilIso, evaluarActuacion, seguimientoConvenio, informeActivo } = require('./mora-periodos');
+const { cargarMapaFeriados, feriadosParaEmpresa, sumarDiasHabiles } = require('./feriados-mora');
+
+async function obtenerMapaFeriados() {
+  if (!prisma.rrhhFeriado?.findMany) return null;
+  return cargarMapaFeriados(prisma);
+}
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const TIPOS = { PRIVADO: 'Privada', PUBLICO: 'Pública', PUBLICA: 'Pública', MIXTO: 'Mixta', MIXTA: 'Mixta', INDEPENDIENTE: 'Independiente' };
@@ -173,12 +179,13 @@ async function registrarCorte(tx, fila, hoy, motivo = null) {
   });
 }
 
-async function actualizarEmpresa(empresaId, hoy, ufv, db = prisma) {
+async function actualizarEmpresa(empresaId, hoy, ufv, db = prisma, mapaFeriados = null) {
+  const feriados = mapaFeriados ?? await obtenerMapaFeriados();
   return db.$transaction(async tx => {
     await bloquearEmpresa(tx, empresaId);
     const empresa = await tx.empresa.findUnique({ where: { id: empresaId }, include: fuentes });
     if (!empresa) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe.');
-    const fila = construirEmpresa(empresa, prepararPeriodos(empresa, hoy), ufv);
+    const fila = construirEmpresa(empresa, prepararPeriodos(empresa, hoy, feriados), ufv);
     const corte = await registrarCorte(tx, fila, hoy);
     return { ...fila, ultimaActualizacion: corte?.registrado ?? null };
   });
@@ -189,6 +196,7 @@ async function actualizarTodas(ahora = new Date()) {
   const hoy = diaLocalBolivia(ahora);
   if (enProceso.has(hoy)) return enProceso.get(hoy);
   const proceso = (async () => {
+    const mapaFeriados = await obtenerMapaFeriados();
     const filas = [];
     let ultimo = 0;
     for (;;) {
@@ -199,7 +207,7 @@ async function actualizarTodas(ahora = new Date()) {
         } },
       });
       if (!empresas.length) return filas;
-      const preparaciones = new Map(empresas.map(e => [e.id, prepararPeriodos(e, hoy)]));
+      const preparaciones = new Map(empresas.map(e => [e.id, prepararPeriodos(e, hoy, mapaFeriados)]));
       const ufv = await cargarUfv([...preparaciones.values()], hoy);
       for (const e of empresas) {
         const previsto = construirEmpresa(e, preparaciones.get(e.id), ufv);
@@ -207,7 +215,7 @@ async function actualizarTodas(ahora = new Date()) {
         const vigente = fechaCivilIso(anterior?.fecha) === hoy && anterior.huella === huellaPeriodos(previsto.detallePeriodos);
         const fila = vigente || sinCambiosDeSaldo(previsto, anterior)
           ? { ...previsto, ultimaActualizacion: anterior?.registrado ?? null }
-          : await actualizarEmpresa(e.id, hoy, ufv);
+          : await actualizarEmpresa(e.id, hoy, ufv, prisma, mapaFeriados);
         filas.push(fila);
       }
       ultimo = empresas.at(-1).id;
@@ -463,14 +471,16 @@ async function emitirDocumento(empresaId, periodo, tipo, usuarioId, opciones = {
   const id = idValido(empresaId);
   validarPeriodo(periodo);
   const hoy = diaLocalBolivia(ahora);
+  const mapaFeriados = await obtenerMapaFeriados();
   const empresa = await prisma.empresa.findUnique({ where: { id }, include: fuentes });
   if (!empresa) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe.');
-  const ufv = await cargarUfv([prepararPeriodos(empresa, hoy)], hoy);
+  const ufv = await cargarUfv([prepararPeriodos(empresa, hoy, mapaFeriados)], hoy);
   return prisma.$transaction(async tx => {
     await bloquearEmpresa(tx, id);
     await impedirModificarCongelados(tx, id, [periodo]);
     const actual = await tx.empresa.findUnique({ where: { id }, include: fuentes });
-    const fila = construirEmpresa(actual, prepararPeriodos(actual, hoy), ufv);
+    const feriadosSet = feriadosParaEmpresa(mapaFeriados, actual);
+    const fila = construirEmpresa(actual, prepararPeriodos(actual, hoy, mapaFeriados), ufv);
     const p = fila.detallePeriodos.find(r => r.periodo === periodo);
     if (!p || p.total === null || p.total <= 0 || p.etapa === 'PLAN_DE_PAGOS') {
       throw new ApiError(409, 'periodo_no_disponible', 'Se requiere un período en mora con liquidación completa y saldo positivo.');
@@ -485,7 +495,7 @@ async function emitirDocumento(empresaId, periodo, tipo, usuarioId, opciones = {
     let documento;
     if (tipo === 'aviso') {
       documento = await tx.notaAviso.create({ data: {
-        ...comunes, numeroNota: opciones.numero || `NAV-${sufijo}`, fechaVencimiento: new Date(desplazarFecha(hoy, 10)),
+        ...comunes, numeroNota: opciones.numero || `NAV-${sufijo}`, fechaVencimiento: new Date(sumarDiasHabiles(hoy, 10, feriadosSet)),
         montoNotificado: p.total, periodosDeudores: JSON.stringify([periodo]),
       } });
     } else if (tipo === 'cargo' && (!opciones.notaAvisoId || opciones.notaAvisoId === p.aviso.id)) {
@@ -503,10 +513,86 @@ async function emitirDocumento(empresaId, periodo, tipo, usuarioId, opciones = {
       throw new ApiError(409, 'etapa_no_disponible', 'La etapa ya fue registrada o el plazo de la etapa anterior sigue vigente.');
     }
     const vigente = await tx.empresa.findUnique({ where: { id }, include: fuentes });
-    await registrarCorte(tx, construirEmpresa(vigente, prepararPeriodos(vigente, hoy), ufv), hoy, 'DOCUMENTO_DE_COBRANZA');
+    await registrarCorte(tx, construirEmpresa(vigente, prepararPeriodos(vigente, hoy, mapaFeriados), ufv), hoy, 'DOCUMENTO_DE_COBRANZA');
     return { periodo, tipo, documento };
   });
 }
 
+async function avanzarEtapasEmpresa(empresaId, ahora = new Date(), { usuarioId = null, mapaFeriados = null } = {}) {
+  const id = idValido(empresaId);
+  const hoy = diaLocalBolivia(ahora);
+  const feriados = mapaFeriados ?? await obtenerMapaFeriados();
+  const empresa = await prisma.empresa.findUnique({ where: { id }, include: fuentes });
+  if (!empresa) return { empresaId: id, avisos: 0, cargos: 0, informes: 0 };
+  const ufv = await cargarUfv([prepararPeriodos(empresa, hoy, feriados)], hoy);
+  return prisma.$transaction(async tx => {
+    await bloquearEmpresa(tx, id);
+    const resumen = { empresaId: id, avisos: 0, cargos: 0, informes: 0 };
+    for (let paso = 0; paso < 3; paso += 1) {
+      const actual = await tx.empresa.findUnique({ where: { id }, include: fuentes });
+      const feriadosSet = feriadosParaEmpresa(feriados, actual);
+      const fila = construirEmpresa(actual, prepararPeriodos(actual, hoy, feriados), ufv);
+      const habilitados = fila.detallePeriodos.filter(p => !p.congelado && p.etapa !== 'PLAN_DE_PAGOS' && p.actuacion?.estado === 'HABILITADA');
+      if (!habilitados.length) break;
+      let cambio = false;
+      for (const p of habilitados) {
+        const sufijo = `${id}-${p.periodo}-${Date.now()}-${paso}`;
+        const fechaDoc = p.actuacion.fecha || hoy;
+        const comunes = {
+          empresaId: id, fechaEmision: new Date(fechaDoc), creadoEn: ahora,
+          ...(usuarioId ? { usuarioId: idValido(usuarioId) } : {}),
+          observaciones: `Generación automática por vencimiento de plazo (${p.periodo})`,
+        };
+        if (p.actuacion.tipo === 'aviso' && !p.aviso) {
+          await tx.notaAviso.create({ data: {
+            ...comunes, numeroNota: `NAV-AUTO-${sufijo}`,
+            fechaVencimiento: new Date(sumarDiasHabiles(fechaDoc, 10, feriadosSet)),
+            montoNotificado: p.total ?? 0, periodosDeudores: JSON.stringify([p.periodo]),
+          } });
+          resumen.avisos += 1;
+          cambio = true;
+        } else if (p.actuacion.tipo === 'cargo' && p.aviso && !p.cargo) {
+          const base = p.totalDevengados ?? 0;
+          const gastos = calcularGastosJudiciales(base);
+          await tx.notaCargo.create({ data: {
+            ...comunes, notaAvisoId: p.aviso.id, periodoMora: p.periodo,
+            numeroNota: `NCAR-AUTO-${sufijo}`, montoBase: base,
+            recargo3Pct: gastos, totalConRecargo: moneda(decimal(base).plus(gastos)),
+          } });
+          resumen.cargos += 1;
+          cambio = true;
+        } else if (p.actuacion.tipo === 'informe' && p.cargo && !p.informe) {
+          await tx.informeCoactivo.create({ data: {
+            ...comunes, notaCargoId: p.cargo.id, numeroInforme: `INF-COAC-AUTO-${sufijo}`,
+            montoCoactivo: p.total ?? 0, detallePeriodos: JSON.stringify([p.periodo]), estadoProceso: 'EN_PROCESO',
+          } });
+          resumen.informes += 1;
+          cambio = true;
+        }
+      }
+      if (!cambio) break;
+    }
+    if (resumen.avisos || resumen.cargos || resumen.informes) {
+      const vigente = await tx.empresa.findUnique({ where: { id }, include: fuentes });
+      await registrarCorte(tx, construirEmpresa(vigente, prepararPeriodos(vigente, hoy, feriados), ufv), hoy, 'ESCALAMIENTO_AUTOMATICO_MORA');
+    }
+    return resumen;
+  });
+}
+
+async function avanzarEtapasAutomaticas(ahora = new Date(), opciones = {}) {
+  const mapaFeriados = await obtenerMapaFeriados();
+  const empresas = await prisma.empresa.findMany({ select: { id: true }, orderBy: { id: 'asc' } });
+  const totales = { empresas: empresas.length, avisos: 0, cargos: 0, informes: 0 };
+  for (const e of empresas) {
+    const r = await avanzarEtapasEmpresa(e.id, ahora, { ...opciones, mapaFeriados });
+    totales.avisos += r.avisos;
+    totales.cargos += r.cargos;
+    totales.informes += r.informes;
+  }
+  return totales;
+}
+
 module.exports = { consultar, consultarEmpresa, actualizarTodas, construirEmpresa, resumir, filtrar, formatearPeriodosEnMora,
-  buscarHistorico, historial, detalleCorte, previsualizarCongelamiento, congelar, respaldoCongelamiento, impedirModificarCongelados, emitirDocumento };
+  buscarHistorico, historial, detalleCorte, previsualizarCongelamiento, congelar, respaldoCongelamiento, impedirModificarCongelados,
+  emitirDocumento, avanzarEtapasEmpresa, avanzarEtapasAutomaticas };

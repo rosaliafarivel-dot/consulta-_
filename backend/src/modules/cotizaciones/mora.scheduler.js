@@ -4,6 +4,7 @@ const detalleMora = require('./detalle-mora.service');
 function iniciarCortesMora() {
   const ejecutar = async () => {
     try {
+      await detalleMora.avanzarEtapasAutomaticas();
       await detalleMora.actualizarTodas();
     } catch (error) {
       console.error('[MORA] No se completó el corte diario:', error.message);

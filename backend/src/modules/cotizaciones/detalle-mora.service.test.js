@@ -32,14 +32,14 @@ describe('períodos en mora', () => {
   test('reconoce empresas de alta en Afiliación y utiliza sus datos oficiales', () => {
     const e = empresa({ estado: 'alta', accesoPortal: null, numeroPatronal: '420-01-0001',
       correoOficial: 'empresa@example.invalid', celularOficial: '70000000' });
-    expect(calcular(e, '2026-03-01')).toMatchObject({
+    expect(calcular(e, '2026-03-02')).toMatchObject({
       registraSaldoCero: true, numeroPatronal: '420-01-0001', correo: 'empresa@example.invalid', celular: '70000000',
       detallePeriodos: [{ periodo: '2026-01' }],
     });
   });
 
-  test.each([[1, '2026-03-01'], [2, '2026-04-01'], [10, '2026-12-01'], [11, '2027-01-01'], [12, '2027-02-01']])(
-    'mes %s entra en mora en %s', (mes, ingreso) => expect(fechaIngresoMora(2026, mes)).toBe(ingreso),
+  test.each([[1, '2026-03-02'], [2, '2026-04-01'], [10, '2026-12-01'], [11, '2027-01-01'], [12, '2027-02-01']])(
+    'mes %s entra en mora en %s (primer día hábil post-vencimiento)', (mes, ingreso) => expect(fechaIngresoMora(2026, mes)).toBe(ingreso),
   );
   test('respeta un vencimiento administrativo posterior y distingue los pendientes', () => {
     const e = empresa({ matrizAportes: [{ periodoGestion: 2026, periodoMes: 1, fechaVencimiento: '2026-03-10', estadoAporte: 'PENDIENTE' }] });
@@ -50,7 +50,7 @@ describe('períodos en mora', () => {
   });
   test('identifica el período devengado durante toda la progresión anual y conserva los saltos', () => {
     for (let mes = 1; mes <= 12; mes += 1) {
-      const hoy = `2026-${String(mes).padStart(2, '0')}-01`;
+      const hoy = `2026-${String(mes).padStart(2, '0')}-05`;
       const resultado = calcular(empresa(), hoy);
       expect(resultado.detallePeriodos.map(p => p.mes)).toEqual(Array.from({ length: Math.max(mes - 2, 0) }, (_, i) => i + 1));
     }
@@ -180,18 +180,41 @@ describe('API interna de cobranza', () => {
   });
 });
 
-test('programa la evaluación y liquidación diaria en Bolivia sin emitir documentos', async () => {
+test('programa la evaluación y liquidación diaria en Bolivia con escalamiento automático', async () => {
   const servicio = require('./detalle-mora.service');
+  const avanzar = jest.spyOn(servicio, 'avanzarEtapasAutomaticas').mockResolvedValue({ empresas: 0, avisos: 0, cargos: 0, informes: 0 });
   const consultar = jest.spyOn(servicio, 'actualizarTodas').mockResolvedValue([]);
   const agenda = jest.spyOn(require('node-cron'), 'schedule').mockImplementation((_, ejecutar) => ({ ejecutar }));
   try {
     const tarea = require('./mora.scheduler').iniciarCortesMora();
     expect(agenda).toHaveBeenCalledWith('5 0 * * *', expect.any(Function), { timezone: 'America/La_Paz', noOverlap: true });
+    await Promise.resolve();
+    expect(avanzar).toHaveBeenCalledTimes(1);
     expect(consultar).toHaveBeenCalledTimes(1);
     await tarea.ejecutar();
+    expect(avanzar).toHaveBeenCalledTimes(2);
     expect(consultar).toHaveBeenCalledTimes(2);
   } finally {
+    avanzar.mockRestore();
     consultar.mockRestore();
     agenda.mockRestore();
   }
+});
+
+test('feriados regionales: 16 de julio afecta a La Paz (01) pero no a Santa Cruz (03) y 3 días hábiles para coactivo', () => {
+  const { feriadosParaEmpresa, sumarDiasHabiles } = require('./feriados-mora');
+  const { plazoNotaCargo } = require('./mora-periodos');
+  const mapaFeriados = {
+    nacionales: new Set(['2026-08-06']),
+    porRegional: new Map([['LA_PAZ', new Set(['2026-07-16'])]]),
+  };
+  const ferLp = feriadosParaEmpresa(mapaFeriados, { regionalPatronal: '01' });
+  const ferSc = feriadosParaEmpresa(mapaFeriados, { regionalPatronal: '03' });
+  // Miércoles 15 jul + 3 días hábiles: en La Paz salta el jue 16 jul -> mar 21 jul; en Santa Cruz -> lun 20 jul
+  expect(plazoNotaCargo('2026-07-15', ferLp)).toBe('2026-07-21');
+  expect(plazoNotaCargo('2026-07-15', ferSc)).toBe('2026-07-20');
+  // 10 días hábiles desde 2026-12-01 (martes) = 2026-12-15 (día 11)
+  expect(sumarDiasHabiles('2026-12-01', 10, ferLp)).toBe('2026-12-15');
+  // + 3 días hábiles = 2026-12-18 (día 14)
+  expect(plazoNotaCargo('2026-12-15', ferLp)).toBe('2026-12-18');
 });

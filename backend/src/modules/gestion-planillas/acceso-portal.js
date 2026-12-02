@@ -6,12 +6,38 @@ const { falla } = require('./reglas');
 
 const empresaVigente = (estado) => ['activo', 'alta'].includes(String(estado || '').trim().toLowerCase());
 
-function sesion(a) {
+async function obtenerCongelamientoActivo(empresaId) {
+  if (!prisma.congelamientoMora?.findFirst) return null;
+  const c = await prisma.congelamientoMora.findFirst({
+    where: { empresaId },
+    orderBy: [{ fecha: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true,
+      fecha: true,
+      motivo: true,
+      referencia: true,
+      informeCoactivo: { select: { numeroInforme: true } },
+    },
+  });
+  if (!c) return null;
+  return {
+    id: c.id,
+    fechaCongelamiento: c.fecha ? new Date(c.fecha).toISOString().slice(0, 10) : null,
+    motivo: c.motivo || null,
+    referencia: c.referencia || null,
+    numeroInforme: c.informeCoactivo?.numeroInforme || null,
+  };
+}
+
+function sesion(a, congelamiento = null) {
   const e = a.empresa;
   return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
     debeCambiarPassword: a.debeCambiarPassword,
+    congelada: Boolean(congelamiento),
+    congelamiento,
     empresa: { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
       direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
+      congelada: Boolean(congelamiento), congelamiento,
       representanteLegal: e.representanteLegal || '' } };
 }
 async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
@@ -27,7 +53,8 @@ async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
   }
   const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
   if (!a || !a.activo || !empresaVigente(a.empresa.estado) || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
-  return sesion(a);
+  const congelamiento = await obtenerCongelamientoActivo(a.empresaId);
+  return sesion(a, congelamiento);
 }
 async function identidad(token, permitirCambio = false) {
   let p;
@@ -37,6 +64,7 @@ async function identidad(token, permitirCambio = false) {
   const a = await prisma.accesoPortal.findUnique({ where: { empresaId: p.empresaId }, include: { empresa: true } });
   if (!a?.activo || !empresaVigente(a.empresa.estado) || a.version !== p.version) falla('La sesión patronal ya no está autorizada.', 401);
   if (a.debeCambiarPassword && !permitirCambio) falla('Actualice la contraseña inicial antes de operar.', 403);
+  a.congelamiento = await obtenerCongelamientoActivo(a.empresaId);
   return a;
 }
 async function cambiarPassword(body, token) {
@@ -69,8 +97,11 @@ function limitarEmpresa(req, res, next) {
     for (const id of [req.params.empresaId, req.query.empresaId, req.body?.empresaId]) {
       if (id !== undefined && Number(id) !== req.portal.empresaId) falla('No tiene acceso a esta empresa.', 403);
     }
+    if (req.portal?.congelamiento && req.path !== '/cambiar-password') {
+      falla('Su cuenta se encuentra congelada. Apersónese a las oficinas del Edificio Gaby para su conciliación.', 423);
+    }
     if (req.body && !Buffer.isBuffer(req.body)) req.body.empresaId = req.portal.empresaId;
     next();
   } catch (e) { next(e); }
 }
-module.exports = { autenticar, identidad, cambiarPassword, autenticarPeticion, limitarEmpresa, tokenDe, limitarIntentos };
+module.exports = { autenticar, identidad, cambiarPassword, autenticarPeticion, limitarEmpresa, tokenDe, limitarIntentos, obtenerCongelamientoActivo };

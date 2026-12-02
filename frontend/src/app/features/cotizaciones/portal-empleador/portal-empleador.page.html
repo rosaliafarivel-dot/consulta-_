@@ -2571,4 +2571,29 @@
     </div>
   </div>
 
+  <!-- ============================================================== -->
+  <!-- MODAL BLOQUEANTE: CUENTA CONGELADA (EDIFICIO GABY)             -->
+  <!-- ============================================================== -->
+  <div class="portal-congelada-overlay" *ngIf="pantalla !== 'login' && cuentaCongelada" role="alertdialog" aria-modal="true" aria-labelledby="titulo-cuenta-congelada">
+    <div class="portal-congelada-modal">
+      <div class="pcm-icon">
+        <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+      </div>
+      <h2 id="titulo-cuenta-congelada">Cuenta Patronal Congelada</h2>
+      <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
+      <p class="pcm-mensaje">
+        Su cuenta fue congelada por proceso de cobranza coactiva y las funciones operativas del portal han sido bloqueadas.
+        Para su conciliación y regularización, debe apersonarse a las oficinas del <strong>Edificio Gaby</strong>.
+      </p>
+      <div class="pcm-meta" *ngIf="infoCongelamiento as info">
+        <span *ngIf="info.fechaCongelamiento"><strong>Fecha de congelamiento:</strong> {{ info.fechaCongelamiento }}</span>
+        <span *ngIf="info.numeroInforme"><strong>Informe Coactivo:</strong> {{ info.numeroInforme }}</span>
+      </div>
+      <button type="button" class="btn-primary pcm-btn-salir" (click)="cerrarSesion()">
+        <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>
+        <span>Cerrar sesión</span>
+      </button>
+    </div>
+  </div>
+
 </ion-content>
