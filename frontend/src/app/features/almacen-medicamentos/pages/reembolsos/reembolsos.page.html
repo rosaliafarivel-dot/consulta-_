@@ -1,0 +1,90 @@
+<app-page-scaffold
+  titulo="Reembolsos Mensuales de Medicamentos"
+  subtitulo="Ingreso virtual por factura y egreso consolidado automático con Costo Promedio Ponderado (CPP)"
+>
+  <app-section-card titulo="Cabecera del Reembolso">
+    <div class="cabecera-badge">
+      <app-status-chip tono="info" [texto]="'Nota: ' + numeroNota" icono="receipt-outline"></app-status-chip>
+      <app-status-chip tono="neutral" texto="No altera stock físico regular" icono="shield-checkmark-outline"></app-status-chip>
+    </div>
+
+    <div class="form-grid">
+      <app-form-field label="Fecha de registro" [required]="true">
+        <ion-input type="date" [(ngModel)]="fechaIngreso" (ionChange)="actualizarCorrelativo()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Almacén">
+        <ion-input [(ngModel)]="almacen"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Proveedor / Origen">
+        <ion-input [(ngModel)]="proveedorNombre"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Recibido por" [required]="true">
+        <ion-input [(ngModel)]="recibidoPor" placeholder="Responsable"></ion-input>
+      </app-form-field>
+    </div>
+
+    <app-form-field label="Observación del mes">
+      <ion-textarea [(ngModel)]="observacion" rows="2"></ion-textarea>
+    </app-form-field>
+  </app-section-card>
+
+  <app-section-card titulo="Detalle de Facturas por Paciente">
+    <div class="form-grid">
+      <app-form-field label="Medicamento" [required]="true">
+        <ion-select [(ngModel)]="nuevoProductoId" interface="popover" placeholder="Seleccione medicamento">
+          <ion-select-option *ngFor="let p of productos" [value]="p.id">
+            {{ p.codigo }} — {{ p.nombre }} {{ p.concentracion || '' }}
+          </ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="N.º Factura / Referencia">
+        <ion-input [(ngModel)]="nuevaFacturaRef" placeholder="Ej. FAC-00123"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Cantidad" [required]="true">
+        <ion-input type="number" [(ngModel)]="nuevaCantidad" min="1"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Precio unitario (Bs.)" [required]="true">
+        <ion-input type="number" [(ngModel)]="nuevoPrecioUnitario" step="0.0001" min="0"></ion-input>
+      </app-form-field>
+
+      <div class="btn-agregar">
+        <ion-button color="secondary" (click)="agregarItem()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+          Agregar
+        </ion-button>
+      </div>
+    </div>
+
+    <app-data-table
+      [columnas]="columnasItems"
+      [filas]="filasItems"
+      [acciones]="accionesItems"
+      mensajeVacio="Sin facturas cargadas."
+      (accionEjecutada)="onAccionItem($event)"
+    ></app-data-table>
+  </app-section-card>
+
+  <app-section-card titulo="Vista Previa de Consolidación CPP (Egreso Automático)">
+    <app-data-table
+      [columnas]="columnasCpp"
+      [filas]="filasConsolidadoCpp"
+      mensajeVacio="Agregue facturas arriba para previsualizar el Costo Promedio Ponderado."
+    ></app-data-table>
+
+    <div class="pie-acciones">
+      <ion-button color="primary" [disabled]="procesando || items.length === 0" (click)="procesar()">
+        <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+        {{ procesando ? 'Procesando...' : 'Procesar Reembolso y Generar Egreso CPP' }}
+      </ion-button>
+    </div>
+
+    <p *ngIf="mensaje" class="mensaje-ok">{{ mensaje }}</p>
+    <p *ngIf="error" class="mensaje-error">{{ error }}</p>
+  </app-section-card>
+</app-page-scaffold>

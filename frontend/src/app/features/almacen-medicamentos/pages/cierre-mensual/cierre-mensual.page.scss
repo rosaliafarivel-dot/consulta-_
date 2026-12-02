@@ -1,0 +1,29 @@
+.filtros-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips-estado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mensaje-ok {
+  color: var(--ref-green-700, #04724d);
+  margin-top: 10px;
+}
+
+.mensaje-error {
+  color: var(--ref-red-700, #b42318);
+  margin-top: 10px;
+}

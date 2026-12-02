@@ -1,0 +1,54 @@
+<app-page-scaffold
+  titulo="Kardex / Movimientos de Almacén"
+  subtitulo="Línea cronológica unificada de ingresos, salidas y reembolsos con valoración CPP"
+>
+  <app-section-card titulo="Filtros de Búsqueda">
+    <div class="filtros-grid">
+      <app-form-field label="Producto / Código">
+        <ion-input [(ngModel)]="buscar" placeholder="Código o nombre..." (keyup.enter)="cargar()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Proveedor o Destino">
+        <ion-input [(ngModel)]="procedencia" placeholder="Proveedor o unidad..." (keyup.enter)="cargar()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Tipo de movimiento">
+        <ion-select [(ngModel)]="tipo" interface="popover" (ionChange)="cargar()">
+          <ion-select-option value="">Todos</ion-select-option>
+          <ion-select-option value="INGRESO">Ingreso regular</ion-select-option>
+          <ion-select-option value="SALIDA">Salida regular</ion-select-option>
+          <ion-select-option value="REEMBOLSO_INGRESO">Ingreso reembolso</ion-select-option>
+          <ion-select-option value="EGRESO_REEMBOLSO">Egreso reembolso (CPP)</ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Desde">
+        <ion-input type="date" [(ngModel)]="fechaDesde"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Hasta">
+        <ion-input type="date" [(ngModel)]="fechaHasta"></ion-input>
+      </app-form-field>
+
+      <div class="acciones">
+        <ion-button color="primary" (click)="cargar()">
+          <ion-icon name="search-outline" slot="start"></ion-icon>
+          Consultar
+        </ion-button>
+        <ion-button fill="outline" color="secondary" (click)="exportarPdf()">
+          <ion-icon name="document-outline" slot="start"></ion-icon>
+          PDF
+        </ion-button>
+      </div>
+    </div>
+  </app-section-card>
+
+  <app-section-card titulo="Movimientos Registrados">
+    <app-data-table
+      [columnas]="columnas"
+      [filas]="filas"
+      [porPagina]="20"
+      mensajeVacio="No hay movimientos registrados para los filtros seleccionados."
+    ></app-data-table>
+  </app-section-card>
+</app-page-scaffold>

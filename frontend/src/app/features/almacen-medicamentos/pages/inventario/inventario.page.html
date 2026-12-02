@@ -1,0 +1,105 @@
+<app-page-scaffold
+  titulo="Inventario de Almacén de Medicamentos"
+  subtitulo="Stock físico consolidado por producto y lotes FEFO disponibles"
+>
+  <app-section-card titulo="Filtros y Resumen">
+    <div class="filtros-grid">
+      <app-form-field label="Buscar producto">
+        <ion-input
+          [(ngModel)]="buscar"
+          placeholder="Código LINAME, nombre o grupo..."
+          (keyup.enter)="cargar()"
+        ></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Estado de stock">
+        <ion-select [(ngModel)]="estadoStock" interface="popover" (ionChange)="cargar()">
+          <ion-select-option value="">Todos</ion-select-option>
+          <ion-select-option value="NORMAL">Normal</ion-select-option>
+          <ion-select-option value="STOCK_BAJO">Stock bajo</ion-select-option>
+          <ion-select-option value="SIN_STOCK">Sin stock</ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Vencimiento">
+        <ion-select [(ngModel)]="vencimiento" interface="popover" (ionChange)="cargar()">
+          <ion-select-option value="">Todos</ion-select-option>
+          <ion-select-option value="VIGENTE">Vigente</ion-select-option>
+          <ion-select-option value="PROXIMO">Próximo (≤ 90 días)</ion-select-option>
+          <ion-select-option value="VENCIDO">Vencido</ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <div class="acciones-barra">
+        <ion-button color="primary" (click)="cargar()">
+          <ion-icon name="search-outline" slot="start"></ion-icon>
+          Filtrar
+        </ion-button>
+        <ion-button fill="outline" color="secondary" (click)="exportar('pdf')">
+          <ion-icon name="document-outline" slot="start"></ion-icon>
+          PDF
+        </ion-button>
+        <ion-button fill="outline" color="success" (click)="exportar('excel')">
+          <ion-icon name="grid-outline" slot="start"></ion-icon>
+          Excel
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="kpi-chips">
+      <app-status-chip tono="info" [texto]="'Productos: ' + items.length" icono="cube-outline"></app-status-chip>
+      <app-status-chip tono="warning" [texto]="'Stock bajo: ' + totalStockBajo" icono="alert-circle-outline"></app-status-chip>
+      <app-status-chip tono="danger" [texto]="'Por vencer / vencidos: ' + totalProximosVencer" icono="time-outline"></app-status-chip>
+    </div>
+  </app-section-card>
+
+  <app-master-detail
+    [seleccionActiva]="!!seleccionado"
+    [tituloDetalleMovil]="seleccionado?.nombre || 'Detalle de Lotes'"
+    (volver)="seleccionado = null"
+  >
+    <div master>
+      <app-section-card titulo="Productos en Almacén">
+        <p *ngIf="error" class="mensaje-error">{{ error }}</p>
+        <app-data-table
+          [columnas]="columnasProductos"
+          [filas]="filasProductos"
+          [filasClicables]="true"
+          [buscable]="true"
+          [porPagina]="15"
+          mensajeVacio="No se encontraron productos con los filtros aplicados."
+          (filaSeleccionada)="seleccionarProducto($event)"
+        ></app-data-table>
+      </app-section-card>
+    </div>
+
+    <div detail>
+      <app-section-card *ngIf="seleccionado; else sinSeleccion" [titulo]="'Lotes FEFO — ' + seleccionado.codigo">
+        <div class="detalle-cabecera">
+          <div>
+            <h3>{{ seleccionado.nombre }} {{ seleccionado.concentracion }}</h3>
+            <p class="subtexto">
+              {{ seleccionado.formaFarmaceutica || '—' }} · {{ seleccionado.grupoProducto || 'Sin grupo' }}
+            </p>
+          </div>
+          <div class="chips-estado">
+            <app-status-chip [tono]="tonoStock(seleccionado.estadoStock)" [texto]="seleccionado.estadoStock"></app-status-chip>
+            <app-status-chip [tono]="tonoVencimiento(seleccionado.estadoVencimiento)" [texto]="seleccionado.estadoVencimiento"></app-status-chip>
+          </div>
+        </div>
+
+        <app-data-table
+          [columnas]="columnasLotes"
+          [filas]="filasLotes"
+          mensajeVacio="Sin lotes físicos disponibles para este producto."
+        ></app-data-table>
+      </app-section-card>
+
+      <ng-template #sinSeleccion>
+        <app-section-card titulo="Detalle de Lotes">
+          <p class="subtexto">Seleccione un producto de la tabla para inspeccionar sus lotes físicos y vencimientos.</p>
+        </app-section-card>
+      </ng-template>
+    </div>
+  </app-master-detail>
+</app-page-scaffold>

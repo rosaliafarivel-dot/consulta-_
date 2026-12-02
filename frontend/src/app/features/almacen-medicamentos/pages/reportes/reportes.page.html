@@ -1,0 +1,48 @@
+<app-page-scaffold
+  titulo="Reportes y Reimpresión de Documentos"
+  subtitulo="Historial de notas de ingreso y salida con exportación PDF/Excel y edición controlada"
+>
+  <app-section-card titulo="Selector de Documentos">
+    <div class="barra-reportes">
+      <ion-segment [(ngModel)]="pestana" (ionChange)="cargar()">
+        <ion-segment-button value="ingresos">
+          <ion-label>Notas de Ingreso</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="salidas">
+          <ion-label>Notas de Salida</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+
+      <app-form-field label="Buscar nota / remisión / pedido">
+        <ion-input [(ngModel)]="buscar" placeholder="Número de nota o documento..." (keyup.enter)="cargar()"></ion-input>
+      </app-form-field>
+
+      <ion-button color="primary" (click)="cargar()">
+        <ion-icon name="search-outline" slot="start"></ion-icon>
+        Buscar
+      </ion-button>
+    </div>
+  </app-section-card>
+
+  <app-section-card *ngIf="pestana === 'ingresos'" titulo="Notas de Ingreso">
+    <app-data-table
+      [columnas]="columnasIngresos"
+      [filas]="filasIngresos"
+      [acciones]="accionesNota"
+      [porPagina]="15"
+      mensajeVacio="No se encontraron notas de ingreso."
+      (accionEjecutada)="onAccionIngreso($event)"
+    ></app-data-table>
+  </app-section-card>
+
+  <app-section-card *ngIf="pestana === 'salidas'" titulo="Notas de Salida">
+    <app-data-table
+      [columnas]="columnasSalidas"
+      [filas]="filasSalidas"
+      [acciones]="accionesNota"
+      [porPagina]="15"
+      mensajeVacio="No se encontraron notas de salida."
+      (accionEjecutada)="onAccionSalida($event)"
+    ></app-data-table>
+  </app-section-card>
+</app-page-scaffold>

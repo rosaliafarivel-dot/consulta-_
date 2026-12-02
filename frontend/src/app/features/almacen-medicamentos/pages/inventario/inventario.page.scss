@@ -1,0 +1,44 @@
+.filtros-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.acciones-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kpi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.detalle-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.chips-estado {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.subtexto {
+  color: var(--ion-color-medium, #6b635b);
+  font-size: var(--fs-caption, 0.8rem);
+  margin: 4px 0 0;
+}
+
+.mensaje-error {
+  color: var(--ref-red-700, #b42318);
+  margin: 0 0 8px;
+}
