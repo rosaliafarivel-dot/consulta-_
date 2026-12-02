@@ -1788,6 +1788,76 @@
         3,
         27
       ]
+    },
+    {
+      "mns_id": 2601,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Inventario",
+      "mns_icono": "cube-outline",
+      "mns_ruta": "/almacen-medicamentos/inventario",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2602,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Registrar Ingreso",
+      "mns_icono": "arrow-down-circle-outline",
+      "mns_ruta": "/almacen-medicamentos/ingresos",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2603,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Registrar Salida",
+      "mns_icono": "arrow-up-circle-outline",
+      "mns_ruta": "/almacen-medicamentos/salidas",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2604,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Reembolsos",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/almacen-medicamentos/reembolsos",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2605,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Kardex / Movimientos",
+      "mns_icono": "swap-vertical-outline",
+      "mns_ruta": "/almacen-medicamentos/kardex",
+      "mns_padre_id": null,
+      "mns_orden": 5,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2606,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Reportes",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/almacen-medicamentos/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 2607,
+      "mns_modulo_id": 26,
+      "mns_nombre": "Cierre y Resumen Mensual",
+      "mns_icono": "lock-closed-outline",
+      "mns_ruta": "/almacen-medicamentos/cierre-mensual",
+      "mns_padre_id": null,
+      "mns_orden": 7,
+      "mns_activo": true
     }
   ]
 }

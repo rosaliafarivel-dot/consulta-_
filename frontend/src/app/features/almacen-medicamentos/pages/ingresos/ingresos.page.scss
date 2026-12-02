@@ -1,0 +1,42 @@
+.cabecera-badge {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.btn-agregar {
+  display: flex;
+  align-items: flex-end;
+}
+
+.pie-totales {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.total-monto {
+  font-size: var(--fs-h4, 1.1rem);
+  color: var(--ref-teal-700, #0f766e);
+}
+
+.mensaje-ok {
+  color: var(--ref-green-700, #04724d);
+  margin-top: 10px;
+}
+
+.mensaje-error {
+  color: var(--ref-red-700, #b42318);
+  margin-top: 10px;
+}

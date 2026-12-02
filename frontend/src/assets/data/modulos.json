@@ -413,6 +413,25 @@
       ],
       "mdl_grupo": "Administración",
       "mdl_activo": true
+    },
+    {
+      "mdl_id": 26,
+      "mdl_nombre": "Almacén de Medicamentos",
+      "mdl_descripcion": "Control de lotes FEFO, ingresos, salidas, reembolsos CPP, kardex y cierre mensual",
+      "mdl_icono": "cube-outline",
+      "mdl_ruta": "/almacen-medicamentos",
+      "mdl_orden": 26,
+      "mdl_color": "#0F766E",
+      "mdl_roles": [
+        1,
+        4,
+        13,
+        14,
+        15,
+        16
+      ],
+      "mdl_grupo": "LOGISTICA",
+      "mdl_activo": true
     }
   ]
 }

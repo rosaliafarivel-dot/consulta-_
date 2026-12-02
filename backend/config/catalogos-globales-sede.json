@@ -44,6 +44,9 @@
     "EventoGestion": "Bitácora auditable de trámites de cotizaciones",
     "AccesoPortal": "Credenciales institucionales del Portal del Empleador por empresa",
     "SincronizacionPortal": "Control de versión transaccional del Portal del Empleador",
-    "NotificacionMora": "Registro institucional de notificaciones de mora por empresa"
+    "NotificacionMora": "Registro institucional de notificaciones de mora por empresa",
+    "AlmMedPartida": "Catálogo global de partidas presupuestarias del almacén de medicamentos",
+    "AlmMedProducto": "Catálogo global LINAME/insumos del almacén de medicamentos",
+    "AlmMedProveedor": "Catálogo global de proveedores del almacén de medicamentos"
   }
 }

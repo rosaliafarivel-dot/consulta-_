@@ -1,0 +1,81 @@
+<app-page-scaffold
+  titulo="Cierre y Resumen Mensual"
+  subtitulo="Tablas A (Cuenta 121) y B (Balance Físico-Valorado) de las 20 partidas oficiales"
+>
+  <app-section-card titulo="Parámetros del Periodo">
+    <div class="filtros-grid">
+      <app-form-field label="Periodo (YYYY-MM)" [required]="true">
+        <ion-input type="month" [(ngModel)]="periodo" (ionChange)="cargarResumen()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Almacén">
+        <ion-input [(ngModel)]="almacen"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Observación de cierre">
+        <ion-input [(ngModel)]="observacion" placeholder="Nota opcional al congelar el mes"></ion-input>
+      </app-form-field>
+
+      <div class="acciones">
+        <ion-button color="primary" (click)="cargarResumen()">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>
+          Calcular
+        </ion-button>
+        <ion-button fill="outline" color="success" (click)="exportarExcelResumen()">
+          <ion-icon name="grid-outline" slot="start"></ion-icon>
+          Excel Tablas A y B
+        </ion-button>
+        <ion-button
+          color="warning"
+          [disabled]="cerrando || resumen?.meta?.estado === 'CERRADO'"
+          (click)="congelarCierre()"
+        >
+          <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+          {{ cerrando ? 'Congelando...' : 'Congelar Cierre' }}
+        </ion-button>
+      </div>
+    </div>
+
+    <div class="chips-estado" *ngIf="resumen">
+      <app-status-chip
+        [tono]="resumen.meta.estado === 'CERRADO' ? 'success' : 'warning'"
+        [texto]="'Estado: ' + resumen.meta.estado"
+        [icono]="resumen.meta.estado === 'CERRADO' ? 'lock-closed-outline' : 'time-outline'"
+      ></app-status-chip>
+      <app-status-chip
+        tono="info"
+        [texto]="'Saldo del mes: Bs. ' + (resumen.totalesA.saldoMes | number:'1.2-2')"
+        icono="cash-outline"
+      ></app-status-chip>
+    </div>
+
+    <p *ngIf="mensaje" class="mensaje-ok">{{ mensaje }}</p>
+    <p *ngIf="error" class="mensaje-error">{{ error }}</p>
+  </app-section-card>
+
+  <app-section-card titulo="Tabla A — Resumen Cuenta 121 (Financiera / Contable)">
+    <app-data-table
+      [columnas]="columnasTablaA"
+      [filas]="filasTablaA"
+      mensajeVacio="Sin datos para el periodo."
+    ></app-data-table>
+  </app-section-card>
+
+  <app-section-card titulo="Tabla B — Balance Mensual Físico-Valorado">
+    <app-data-table
+      [columnas]="columnasTablaB"
+      [filas]="filasTablaB"
+      mensajeVacio="Sin datos para el periodo."
+    ></app-data-table>
+  </app-section-card>
+
+  <app-section-card titulo="Historial de Cierres Congelados">
+    <app-data-table
+      [columnas]="columnasHistorial"
+      [filas]="filasHistorial"
+      [acciones]="accionesHistorial"
+      mensajeVacio="Aún no existen cierres mensuales congelados."
+      (accionEjecutada)="onAccionHistorial($event)"
+    ></app-data-table>
+  </app-section-card>
+</app-page-scaffold>

@@ -1,0 +1,12 @@
+.barra-reportes {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 768px) {
+  .barra-reportes {
+    grid-template-columns: 1fr;
+  }
+}

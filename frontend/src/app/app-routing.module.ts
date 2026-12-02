@@ -47,6 +47,7 @@ const routes: Routes = [
       { path: 'asuss', loadChildren: () => import('./features/asuss/asuss.module').then(m => m.AsussModule) },
       { path: 'almacenes', loadChildren: () => import('./features/almacenes/almacenes.module').then(m => m.AlmacenesModule) },
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
+      { path: 'almacen-medicamentos', loadChildren: () => import('./features/almacen-medicamentos/almacen-medicamentos.module').then(m => m.AlmacenMedicamentosModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },
       { path: 'rrhh', loadChildren: () => import('./features/rrhh/rrhh.module').then(m => m.RrhhModule) },
       { path: 'ambulancias', redirectTo: '/vehiculos/rastreo', pathMatch: 'prefix' },

@@ -1,0 +1,30 @@
+.cabecera-badge {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.btn-agregar,
+.pie-acciones {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.mensaje-ok {
+  color: var(--ref-green-700, #04724d);
+  margin-top: 10px;
+}
+
+.mensaje-error {
+  color: var(--ref-red-700, #b42318);
+  margin-top: 10px;
+}

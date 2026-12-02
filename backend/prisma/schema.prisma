@@ -75,6 +75,9 @@ model Usuario {
   auditoriasRrhh                RrhhAuditoria[]
   empleadoRrhh                  PersonalEmpleado?
   documentosRrhhSubidos         RrhhDocumentoEmpleado[]
+  almMedIngresos                AlmMedIngreso[]
+  almMedSalidas                 AlmMedSalida[]
+  almMedCierresMensuales        AlmMedCierreMensual[]
 
   @@map("usuarios")
 }
@@ -164,6 +167,14 @@ model Establecimiento {
   formulariosIncapacidad Formulario[]
   personas Persona[]
   padronesLegado PadronLegado[]
+  almMedUnidadesDestino  AlmMedUnidadDestino[]
+  almMedSolicitantes     AlmMedSolicitante[]
+  almMedIngresos         AlmMedIngreso[]
+  almMedLotes            AlmMedLote[]
+  almMedSalidas          AlmMedSalida[]
+  almMedDetalleSalidas   AlmMedDetalleSalida[]
+  almMedCierresMensuales AlmMedCierreMensual[]
+  almMedCierreDetalles   AlmMedCierreMensualDetalle[]
 
   @@map("establecimientos")
 }
@@ -319,6 +330,7 @@ model Medicamento {
   bajasDetalle          BajaDetalle[]
   stockMinimos          StockMinimoAlmacen[]
   inventariosFisicosDetalle InventarioFisicoDetalle[]
+  almMedProductos       AlmMedProducto[]
 
   @@map("medicamentos")
 }
@@ -5980,4 +5992,291 @@ model PeriodoCongelamientoMora {
   @@index([congelamientoId, empresaId])
   @@index([periodoCorteId])
   @@map("mora_congelamientos_periodos")
+}
+
+// ============================================================================
+// MÓDULO: ALMACÉN DE MEDICAMENTOS (mdl_id: 26)
+// ============================================================================
+
+/// Catálogo global de partidas presupuestarias del almacén de medicamentos.
+model AlmMedPartida {
+  id            Int      @id @default(autoincrement()) @map("ampt_id")
+  codigo        String   @unique @map("ampt_codigo")
+  nombre        String   @map("ampt_nombre")
+  estado        String   @default("activo") @map("ampt_estado")
+  creadoEn      DateTime @default(now()) @map("ampt_creado_en")
+  actualizadoEn DateTime @updatedAt @map("ampt_actualizado_en")
+
+  productos AlmMedProducto[]
+
+  @@map("alm_med_partidas")
+}
+
+/// Catálogo global de productos del almacén de medicamentos (LINAME / insumos).
+model AlmMedProducto {
+  id                 Int      @id @default(autoincrement()) @map("ampr_id")
+  codigo             String   @unique @map("ampr_codigo")
+  partidaId          Int?     @map("ampr_partida_id")
+  medicamentoCoreId  Int?     @map("ampr_medicamento_core_id")
+  nombre             String   @map("ampr_nombre")
+  tipoProducto       String   @default("MEDICAMENTO") @map("ampr_tipo_producto")
+  grupoProducto      String?  @map("ampr_grupo_producto")
+  concentracion      String?  @map("ampr_concentracion")
+  formaFarmaceutica  String?  @map("ampr_forma_farmaceutica")
+  unidadPresentacion String?  @map("ampr_unidad_presentacion")
+  stockMinimo        Int      @default(0) @map("ampr_stock_minimo")
+  descripcion        String?  @map("ampr_descripcion")
+  estado             String   @default("activo") @map("ampr_estado")
+  creadoEn           DateTime @default(now()) @map("ampr_creado_en")
+  actualizadoEn      DateTime @updatedAt @map("ampr_actualizado_en")
+
+  partida         AlmMedPartida?               @relation(fields: [partidaId], references: [id], onDelete: SetNull)
+  medicamentoCore Medicamento?                 @relation(fields: [medicamentoCoreId], references: [id], onDelete: SetNull)
+  lotes           AlmMedLote[]
+  cierreDetalles  AlmMedCierreMensualDetalle[]
+
+  @@index([partidaId], map: "alm_med_productos_partida_idx")
+  @@index([grupoProducto], map: "alm_med_productos_grupo_idx")
+  @@map("alm_med_productos")
+}
+
+/// Catálogo global de proveedores del almacén de medicamentos.
+model AlmMedProveedor {
+  id            Int      @id @default(autoincrement()) @map("ampv_id")
+  nombre        String   @unique @map("ampv_nombre")
+  nit           String?  @map("ampv_nit")
+  contacto      String?  @map("ampv_contacto")
+  telefono      String?  @map("ampv_telefono")
+  direccion     String?  @map("ampv_direccion")
+  estado        String   @default("activo") @map("ampv_estado")
+  creadoEn      DateTime @default(now()) @map("ampv_creado_en")
+  actualizadoEn DateTime @updatedAt @map("ampv_actualizado_en")
+
+  ingresos AlmMedIngreso[]
+  lotes    AlmMedLote[]
+
+  @@map("alm_med_proveedores")
+}
+
+/// Unidades solicitantes internas / destino de salidas por sede (Farmacia, Quirófano, etc.).
+model AlmMedUnidadDestino {
+  sedeId        Int?     @map("sede_establecimiento_id")
+  id            Int      @id @default(autoincrement()) @map("amud_id")
+  nombre        String   @map("amud_nombre")
+  sigla         String?  @map("amud_sigla")
+  tipo          String   @default("UNIDAD_SOLICITANTE") @map("amud_tipo")
+  estado        String   @default("activo") @map("amud_estado")
+  creadoEn      DateTime @default(now()) @map("amud_creado_en")
+  actualizadoEn DateTime @updatedAt @map("amud_actualizado_en")
+
+  establecimiento Establecimiento? @relation(fields: [sedeId], references: [id])
+  salidas         AlmMedSalida[]
+
+  @@index([sedeId], map: "sede_alm_med_unidades_destino_idx")
+  @@map("alm_med_unidades_destino")
+}
+
+/// Personal solicitante autorizado por sede.
+model AlmMedSolicitante {
+  sedeId        Int?     @map("sede_establecimiento_id")
+  id            Int      @id @default(autoincrement()) @map("amsl_id")
+  nombre        String   @map("amsl_nombre")
+  cargo         String?  @map("amsl_cargo")
+  estado        String   @default("activo") @map("amsl_estado")
+  creadoEn      DateTime @default(now()) @map("amsl_creado_en")
+  actualizadoEn DateTime @updatedAt @map("amsl_actualizado_en")
+
+  establecimiento Establecimiento? @relation(fields: [sedeId], references: [id])
+
+  @@index([sedeId], map: "sede_alm_med_solicitantes_idx")
+  @@index([nombre], map: "alm_med_solicitantes_nombre_idx")
+  @@map("alm_med_solicitantes")
+}
+
+/// Notas de ingreso al almacén (compra_local, transferencia, apertura, reembolso).
+model AlmMedIngreso {
+  sedeId            Int?     @map("sede_establecimiento_id")
+  id                Int      @id @default(autoincrement()) @map("amin_id")
+  proveedorId       Int      @map("amin_proveedor_id")
+  usuarioId         Int?     @map("amin_usuario_id")
+  almacen           String   @default("REGIONAL LA PAZ") @map("amin_almacen")
+  fechaIngreso      DateTime @db.Date @map("amin_fecha_ingreso")
+  numeroNota        String   @map("amin_numero_nota")
+  correlativoAnual  Int?     @map("amin_correlativo_anual")
+  numeroRemision    String?  @map("amin_numero_remision")
+  numeroFactura     String?  @map("amin_numero_factura")
+  numeroOrdenCompra String?  @map("amin_numero_orden_compra")
+  tipoIngreso       String   @default("compra_local") @map("amin_tipo_ingreso")
+  observacion       String?  @map("amin_observacion")
+  recibidoPor       String   @map("amin_recibido_por")
+  autorizadoPor     String   @default("CAJA DE SALUD DE CAMINOS Y R.A.") @map("amin_autorizado_por")
+  editado           Boolean  @default(false) @map("amin_editado")
+  estado            String   @default("ACTIVO") @map("amin_estado")
+  creadoEn          DateTime @default(now()) @map("amin_creado_en")
+  actualizadoEn     DateTime @updatedAt @map("amin_actualizado_en")
+
+  establecimiento  Establecimiento? @relation(fields: [sedeId], references: [id])
+  proveedor        AlmMedProveedor  @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  usuario          Usuario?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  lotes            AlmMedLote[]
+  egresosReembolso AlmMedSalida[]   @relation("AlmMedReembolsoOrigen")
+
+  @@unique([sedeId, numeroNota], map: "alm_med_ingresos_sede_nota_uq")
+  @@index([sedeId], map: "sede_alm_med_ingresos_idx")
+  @@index([fechaIngreso], map: "alm_med_ingresos_fecha_idx")
+  @@map("alm_med_ingresos")
+}
+
+/// Lotes físicos y lotes virtuales de reembolso (esReembolso = true).
+model AlmMedLote {
+  sedeId           Int?      @map("sede_establecimiento_id")
+  id               Int       @id @default(autoincrement()) @map("amlt_id")
+  productoId       Int       @map("amlt_producto_id")
+  ingresoId        Int?      @map("amlt_ingreso_id")
+  proveedorId      Int       @map("amlt_proveedor_id")
+  codigoLote       String    @map("amlt_codigo_lote")
+  fechaVencimiento DateTime? @db.Date @map("amlt_fecha_vencimiento")
+  cantidadInicial  Int       @map("amlt_cantidad_inicial")
+  cantidadActual   Int       @map("amlt_cantidad_actual")
+  precioUnitario   Decimal   @default(0) @db.Decimal(14, 6) @map("amlt_precio_unitario")
+  importeTotal     Decimal   @default(0) @db.Decimal(16, 2) @map("amlt_importe_total")
+  esReembolso      Boolean   @default(false) @map("amlt_es_reembolso")
+  creadoEn         DateTime  @default(now()) @map("amlt_creado_en")
+  actualizadoEn    DateTime  @updatedAt @map("amlt_actualizado_en")
+
+  establecimiento Establecimiento?      @relation(fields: [sedeId], references: [id])
+  producto        AlmMedProducto        @relation(fields: [productoId], references: [id], onDelete: Restrict)
+  ingreso         AlmMedIngreso?        @relation(fields: [ingresoId], references: [id], onDelete: SetNull)
+  proveedor       AlmMedProveedor       @relation(fields: [proveedorId], references: [id], onDelete: Restrict)
+  detalleSalidas  AlmMedDetalleSalida[]
+
+  @@index([sedeId], map: "sede_alm_med_lotes_idx")
+  @@index([productoId, esReembolso, cantidadActual], map: "alm_med_lotes_stock_idx")
+  @@index([ingresoId], map: "alm_med_lotes_ingreso_idx")
+  @@map("alm_med_lotes")
+}
+
+/// Notas de salida / despacho y egresos consolidados de reembolso (EGRESO_REEMBOLSO).
+model AlmMedSalida {
+  sedeId             Int?     @map("sede_establecimiento_id")
+  id                 Int      @id @default(autoincrement()) @map("amsa_id")
+  fechaSalida        DateTime @db.Date @map("amsa_fecha_salida")
+  almacenOrigen      String   @default("REGIONAL LA PAZ") @map("amsa_almacen_origen")
+  numeroSalida       Int      @map("amsa_numero_salida")
+  numeroPedido       String?  @map("amsa_numero_pedido")
+  unidadDestinoId    Int      @map("amsa_unidad_destino_id")
+  solicitadoPor      String   @map("amsa_solicitado_por")
+  entregadoA         String?  @map("amsa_entregado_a")
+  observaciones      String?  @map("amsa_observaciones")
+  estado             String   @default("ACTIVA") @map("amsa_estado")
+  tipoSalida         String   @default("normal") @map("amsa_tipo_salida")
+  movimientoOrigenId Int?     @map("amsa_movimiento_origen_id")
+  usuarioId          Int?     @map("amsa_usuario_id")
+  editado            Boolean  @default(false) @map("amsa_editado")
+  creadoEn           DateTime @default(now()) @map("amsa_creado_en")
+  actualizadoEn      DateTime @updatedAt @map("amsa_actualizado_en")
+
+  establecimiento  Establecimiento?      @relation(fields: [sedeId], references: [id])
+  unidadDestino    AlmMedUnidadDestino   @relation(fields: [unidadDestinoId], references: [id], onDelete: Restrict)
+  movimientoOrigen AlmMedIngreso?        @relation("AlmMedReembolsoOrigen", fields: [movimientoOrigenId], references: [id], onDelete: SetNull)
+  usuario          Usuario?              @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  detalles         AlmMedDetalleSalida[]
+
+  @@index([sedeId], map: "sede_alm_med_salidas_idx")
+  @@index([fechaSalida], map: "alm_med_salidas_fecha_idx")
+  @@index([movimientoOrigenId], map: "alm_med_salidas_origen_idx")
+  @@map("alm_med_salidas")
+}
+
+/// Detalle de ítems por salida; almacena CPP en precioUnitarioReembolso para EGRESO_REEMBOLSO.
+model AlmMedDetalleSalida {
+  sedeId                  Int?     @map("sede_establecimiento_id")
+  id                      Int      @id @default(autoincrement()) @map("amds_id")
+  salidaId                Int      @map("amds_salida_id")
+  loteId                  Int      @map("amds_lote_id")
+  cantidad                Int      @map("amds_cantidad")
+  precioUnitarioReembolso Decimal? @db.Decimal(14, 6) @map("amds_precio_unitario_reembolso")
+  creadoEn                DateTime @default(now()) @map("amds_creado_en")
+  actualizadoEn           DateTime @updatedAt @map("amds_actualizado_en")
+
+  establecimiento Establecimiento? @relation(fields: [sedeId], references: [id])
+  salida          AlmMedSalida     @relation(fields: [salidaId], references: [id], onDelete: Cascade)
+  lote            AlmMedLote       @relation(fields: [loteId], references: [id], onDelete: Restrict)
+
+  @@index([sedeId], map: "sede_alm_med_detalle_salidas_idx")
+  @@index([salidaId], map: "alm_med_detalle_salidas_salida_idx")
+  @@index([loteId], map: "alm_med_detalle_salidas_lote_idx")
+  @@map("alm_med_detalle_salidas")
+}
+
+/// Cabecera de cierre contable mensual congelado por sede.
+model AlmMedCierreMensual {
+  sedeId                       Int?      @map("sede_establecimiento_id")
+  id                           Int       @id @default(autoincrement()) @map("amcm_id")
+  almacen                      String    @default("REGIONAL LA PAZ") @map("amcm_almacen")
+  periodo                      DateTime  @db.Date @map("amcm_periodo")
+  fechaDesde                   DateTime  @db.Date @map("amcm_fecha_desde")
+  fechaHasta                   DateTime  @db.Date @map("amcm_fecha_hasta")
+  usuarioId                    Int?      @map("amcm_usuario_id")
+  estado                       String    @default("CERRADO") @map("amcm_estado")
+  totalItems                   Int       @default(0) @map("amcm_total_items")
+  importeSaldoAnterior         Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_saldo_anterior")
+  importeIngresosTransferencia Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_ingresos_transferencia")
+  importeIngresosCompraLocal   Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_ingresos_compra_local")
+  importeTotalIngresos         Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_total_ingresos")
+  importeEgresos               Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_egresos")
+  importeSaldoMes              Decimal   @default(0) @db.Decimal(16, 2) @map("amcm_importe_saldo_mes")
+  observacion                  String?   @map("amcm_observacion")
+  cerradoEn                    DateTime? @map("amcm_cerrado_en")
+  creadoEn                     DateTime  @default(now()) @map("amcm_creado_en")
+  actualizadoEn                DateTime  @updatedAt @map("amcm_actualizado_en")
+
+  establecimiento Establecimiento?             @relation(fields: [sedeId], references: [id])
+  usuario         Usuario?                     @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  detalles        AlmMedCierreMensualDetalle[]
+
+  @@unique([sedeId, periodo], map: "alm_med_cierres_sede_periodo_uq")
+  @@index([sedeId], map: "sede_alm_med_cierres_mensuales_idx")
+  @@map("alm_med_cierres_mensuales")
+}
+
+/// Snapshot congelado por ítem del cierre mensual (Tablas A y B).
+model AlmMedCierreMensualDetalle {
+  sedeId                Int?     @map("sede_establecimiento_id")
+  id                    Int      @id @default(autoincrement()) @map("amcd_id")
+  cierreMensualId       Int      @map("amcd_cierre_mensual_id")
+  productoId            Int?     @map("amcd_producto_id")
+  partidaCodigo         String?  @map("amcd_partida_codigo")
+  codigo                String?  @map("amcd_codigo")
+  descripcion           String   @map("amcd_descripcion")
+  formaFarmaceutica     String?  @map("amcd_forma_farmaceutica")
+  grupoProducto         String?  @map("amcd_grupo_producto")
+  saldoAnteriorCantidad Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_saldo_anterior_cantidad")
+  saldoAnteriorPrecio   Decimal  @default(0) @db.Decimal(14, 6) @map("amcd_saldo_anterior_precio")
+  saldoAnteriorImporte  Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_saldo_anterior_importe")
+  transferenciaCantidad Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_transferencia_cantidad")
+  transferenciaPrecio   Decimal  @default(0) @db.Decimal(14, 6) @map("amcd_transferencia_precio")
+  transferenciaImporte  Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_transferencia_importe")
+  compraLocalCantidad   Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_compra_local_cantidad")
+  compraLocalPrecio     Decimal  @default(0) @db.Decimal(14, 6) @map("amcd_compra_local_precio")
+  compraLocalImporte    Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_compra_local_importe")
+  totalIngresosCantidad Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_total_ingresos_cantidad")
+  totalIngresosPrecio   Decimal  @default(0) @db.Decimal(14, 6) @map("amcd_total_ingresos_precio")
+  totalIngresosImporte  Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_total_ingresos_importe")
+  egresoCantidad        Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_egreso_cantidad")
+  egresoImporte         Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_egreso_importe")
+  saldoMesCantidad      Decimal  @default(0) @db.Decimal(16, 3) @map("amcd_saldo_mes_cantidad")
+  saldoMesPrecio        Decimal  @default(0) @db.Decimal(14, 6) @map("amcd_saldo_mes_precio")
+  saldoMesImporte       Decimal  @default(0) @db.Decimal(16, 2) @map("amcd_saldo_mes_importe")
+  creadoEn              DateTime @default(now()) @map("amcd_creado_en")
+  actualizadoEn         DateTime @updatedAt @map("amcd_actualizado_en")
+
+  establecimiento Establecimiento?    @relation(fields: [sedeId], references: [id])
+  cierre          AlmMedCierreMensual @relation(fields: [cierreMensualId], references: [id], onDelete: Cascade)
+  producto        AlmMedProducto?     @relation(fields: [productoId], references: [id], onDelete: SetNull)
+
+  @@index([sedeId], map: "sede_alm_med_cierre_detalles_idx")
+  @@index([cierreMensualId, codigo], map: "alm_med_cierre_detalles_cierre_codigo_idx")
+  @@index([productoId], map: "alm_med_cierre_detalles_producto_idx")
+  @@map("alm_med_cierre_mensual_detalles")
 }

@@ -1,0 +1,92 @@
+<app-page-scaffold
+  [titulo]="editandoId ? 'Editar Salida N.º ' + numeroSalida : 'Registrar Nota de Salida'"
+  subtitulo="Despacho a unidades solicitantes con descuento atómico de lotes FEFO"
+>
+  <app-section-card titulo="Datos del Despacho">
+    <div class="cabecera-badge">
+      <app-status-chip tono="info" [texto]="'Correlativo mensual: N.º ' + numeroSalida" icono="exit-outline"></app-status-chip>
+      <app-status-chip *ngIf="editandoId" tono="warning" texto="Modo Edición" icono="create-outline"></app-status-chip>
+    </div>
+
+    <div class="form-grid">
+      <app-form-field label="Fecha de salida" [required]="true">
+        <ion-input type="date" [(ngModel)]="fechaSalida" (ionChange)="actualizarCorrelativo()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Unidad destino" [required]="true">
+        <ion-select [(ngModel)]="unidadDestinoId" interface="popover" placeholder="Seleccione unidad">
+          <ion-select-option *ngFor="let u of unidades" [value]="u.id">{{ u.nombre }}</ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="N.º Pedido">
+        <ion-input [(ngModel)]="numeroPedido"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Solicitado por" [required]="true">
+        <ion-input [(ngModel)]="solicitadoPor" placeholder="Nombre del solicitante"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Entregado a">
+        <ion-input [(ngModel)]="entregadoA" placeholder="Persona que recibe"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Almacén origen">
+        <ion-input [(ngModel)]="almacenOrigen"></ion-input>
+      </app-form-field>
+    </div>
+
+    <app-form-field label="Observaciones">
+      <ion-textarea [(ngModel)]="observaciones" rows="2"></ion-textarea>
+    </app-form-field>
+  </app-section-card>
+
+  <app-section-card titulo="Selección de Lotes FEFO">
+    <div class="form-grid">
+      <app-form-field label="Producto" [required]="true">
+        <ion-select [(ngModel)]="productoSeleccionadoId" interface="popover" placeholder="Seleccione producto" (ionChange)="cargarLotesProducto()">
+          <ion-select-option *ngFor="let p of productos" [value]="p.id">
+            {{ p.codigo }} — {{ p.nombre }} {{ p.concentracion || '' }}
+          </ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Lote disponible (FEFO)" [required]="true">
+        <ion-select [(ngModel)]="loteSeleccionadoId" interface="popover" placeholder="Seleccione lote">
+          <ion-select-option *ngFor="let l of lotesDisponibles" [value]="l.id">
+            {{ l.codigoLote }} · Disp: {{ l.cantidadActual }} · Venc: {{ l.fechaVencimiento || 'S/V' }}
+          </ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Cantidad a despachar" [required]="true">
+        <ion-input type="number" [(ngModel)]="cantidadDespacho" min="1"></ion-input>
+      </app-form-field>
+
+      <div class="btn-agregar">
+        <ion-button color="secondary" (click)="agregarDetalle()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+          Agregar
+        </ion-button>
+      </div>
+    </div>
+
+    <app-data-table
+      [columnas]="columnasDetalle"
+      [filas]="filasDetalle"
+      [acciones]="accionesDetalle"
+      mensajeVacio="No hay lotes agregados a la nota de salida."
+      (accionEjecutada)="onAccionDetalle($event)"
+    ></app-data-table>
+
+    <div class="pie-acciones">
+      <ion-button color="primary" [disabled]="guardando || detalle.length === 0" (click)="guardar()">
+        <ion-icon name="send-outline" slot="start"></ion-icon>
+        {{ guardando ? 'Procesando...' : (editandoId ? 'Actualizar Salida' : 'Registrar Salida') }}
+      </ion-button>
+    </div>
+
+    <p *ngIf="mensaje" class="mensaje-ok">{{ mensaje }}</p>
+    <p *ngIf="error" class="mensaje-error">{{ error }}</p>
+  </app-section-card>
+</app-page-scaffold>

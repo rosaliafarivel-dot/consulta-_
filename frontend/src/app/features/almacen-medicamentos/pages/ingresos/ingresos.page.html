@@ -1,0 +1,107 @@
+<app-page-scaffold
+  [titulo]="editandoId ? 'Editar Nota de Ingreso ' + numeroNota : 'Registrar Nota de Ingreso'"
+  subtitulo="Recepción de compras locales, transferencias y apertura con trazabilidad por lote"
+>
+  <app-section-card titulo="Datos de Cabecera">
+    <div class="cabecera-badge">
+      <app-status-chip tono="info" [texto]="'Correlativo: ' + numeroNota" icono="document-text-outline"></app-status-chip>
+      <app-status-chip *ngIf="editandoId" tono="warning" texto="Modo Edición" icono="create-outline"></app-status-chip>
+    </div>
+
+    <div class="form-grid">
+      <app-form-field label="Fecha de ingreso" [required]="true">
+        <ion-input type="date" [(ngModel)]="fechaIngreso" (ionChange)="actualizarCorrelativo()"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Tipo de ingreso" [required]="true">
+        <ion-select [(ngModel)]="tipoIngreso" interface="popover" [disabled]="!!editandoId" (ionChange)="actualizarCorrelativo()">
+          <ion-select-option value="compra_local">Compra local</ion-select-option>
+          <ion-select-option value="transferencia">Transferencia</ion-select-option>
+          <ion-select-option value="apertura">Apertura de inventario</ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Almacén" [required]="true">
+        <ion-input [(ngModel)]="almacen"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Proveedor" [required]="true">
+        <ion-input [(ngModel)]="proveedorNombre" placeholder="Nombre del laboratorio o distribuidor"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="N.º Remisión">
+        <ion-input [(ngModel)]="numeroRemision"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="N.º Factura">
+        <ion-input [(ngModel)]="numeroFactura"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="N.º Orden de Compra">
+        <ion-input [(ngModel)]="numeroOrdenCompra"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Recibido por" [required]="true">
+        <ion-input [(ngModel)]="recibidoPor" placeholder="Nombre del responsable"></ion-input>
+      </app-form-field>
+    </div>
+
+    <app-form-field label="Observación">
+      <ion-textarea [(ngModel)]="observacion" rows="2"></ion-textarea>
+    </app-form-field>
+  </app-section-card>
+
+  <app-section-card titulo="Agregar Ítems / Lotes">
+    <div class="form-grid">
+      <app-form-field label="Producto" [required]="true">
+        <ion-select [(ngModel)]="nuevoProductoId" interface="popover" placeholder="Seleccione producto">
+          <ion-select-option *ngFor="let p of productos" [value]="p.id">
+            {{ p.codigo }} — {{ p.nombre }} {{ p.concentracion || '' }}
+          </ion-select-option>
+        </ion-select>
+      </app-form-field>
+
+      <app-form-field label="Código de lote">
+        <ion-input [(ngModel)]="nuevoCodigoLote" placeholder="Ej. L-2026A"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Fecha de vencimiento">
+        <ion-input type="date" [(ngModel)]="nuevaFechaVencimiento"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Cantidad" [required]="true">
+        <ion-input type="number" [(ngModel)]="nuevaCantidad" min="1"></ion-input>
+      </app-form-field>
+
+      <app-form-field label="Precio unitario (Bs.)" [required]="true">
+        <ion-input type="number" [(ngModel)]="nuevoPrecioUnitario" step="0.0001" min="0"></ion-input>
+      </app-form-field>
+
+      <div class="btn-agregar">
+        <ion-button color="secondary" (click)="agregarItem()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+          Agregar
+        </ion-button>
+      </div>
+    </div>
+
+    <app-data-table
+      [columnas]="columnasItems"
+      [filas]="filasItems"
+      [acciones]="accionesItems"
+      mensajeVacio="Aún no se agregaron ítems a la nota de ingreso."
+      (accionEjecutada)="onAccionItem($event)"
+    ></app-data-table>
+
+    <div class="pie-totales">
+      <div class="total-monto">Total Nota: <strong>Bs. {{ totalGeneral | number:'1.2-2' }}</strong></div>
+      <ion-button color="primary" [disabled]="guardando || items.length === 0" (click)="guardar()">
+        <ion-icon name="save-outline" slot="start"></ion-icon>
+        {{ guardando ? 'Guardando...' : (editandoId ? 'Actualizar Nota' : 'Registrar Ingreso') }}
+      </ion-button>
+    </div>
+
+    <p *ngIf="mensaje" class="mensaje-ok">{{ mensaje }}</p>
+    <p *ngIf="error" class="mensaje-error">{{ error }}</p>
+  </app-section-card>
+</app-page-scaffold>
