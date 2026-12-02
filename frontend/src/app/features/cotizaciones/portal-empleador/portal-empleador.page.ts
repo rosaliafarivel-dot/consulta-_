@@ -108,6 +108,20 @@ type PeriodoVerificado = PeriodoEnPreparacion & { revision: NonNullable<PeriodoE
 })
 export class PortalEmpleadorPage implements OnInit, OnDestroy {
   @HostListener('window:portal-sesion-expirada') sesionExpirada(): void { this.cerrarSesion(); this.mostrarAlerta('Sesión finalizada', 'Inicie sesión nuevamente con sus credenciales patronales.'); }
+  @HostListener('document:keydown.escape') onEscapeKey(): void {
+    if (this.vistaAmpliadaTabla) {
+      this.cerrarVistaAmpliada();
+    }
+  }
+  vistaAmpliadaTabla: 'nomina' | 'smn' | null = null;
+
+  toggleVistaAmpliada(tabla: 'nomina' | 'smn'): void {
+    this.vistaAmpliadaTabla = this.vistaAmpliadaTabla === tabla ? null : tabla;
+  }
+
+  cerrarVistaAmpliada(): void {
+    this.vistaAmpliadaTabla = null;
+  }
   private readonly tiempoRealPortal = inject(TiempoRealPlanillasService);
   private canalPortal?: Subscription;
   conectadoPortal = false;
@@ -1068,9 +1082,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     // 1. Fecha formal de obligación (último día calendario del mes siguiente)
     this.fechaObligacionFormalMora = this.calcularUltimoDiaMesSiguiente(this.gestion, this.mes);
 
-    // 2. Fecha de pago: por defecto hoy si no se ha fijado
-    if (!this.fechaPagoMora) {
-      this.fechaPagoMora = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    // 2. Fecha de pago: por defecto hoy si no se ha fijado o si es anterior a hoy
+    if (!this.fechaPagoMora || this.fechaPagoMora < this.fechaMinimaPago) {
+      this.fechaPagoMora = this.fechaMinimaPago;
     }
 
     // 3. Día anterior a la fecha de pago
@@ -1103,8 +1117,24 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
+  get fechaMinimaPago(): string {
+    const hoy = new Date();
+    const yyyy = hoy.getFullYear();
+    const mm = String(hoy.getMonth() + 1).padStart(2, '0');
+    const dd = String(hoy.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   onFechaPagoMoraChange(fecha = this.fechaPagoMora): void {
-    this.fechaPagoMora = fecha;
+    const minima = this.fechaMinimaPago;
+    if (!fecha || fecha < minima) {
+      this.fechaPagoMora = minima;
+      if (fecha && fecha < minima) {
+        this.mostrarAlerta('Fecha no válida', 'La fecha de pago no puede ser anterior al día actual. Se ajustó a la fecha de hoy.');
+      }
+    } else {
+      this.fechaPagoMora = fecha;
+    }
     this.actualizarFechaAnteriorPago();
     this.recalcularHojaMora();
   }
@@ -1469,11 +1499,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   private crearSolicitudPeriodo() {
+    const fechaPagoValida = !this.fechaPagoMora || this.fechaPagoMora < this.fechaMinimaPago
+      ? this.fechaMinimaPago
+      : this.fechaPagoMora;
     return {
       versionPortal: this.versionPortal,
       gestion: this.gestion,
       mes: this.mes,
-      fechaPago: this.fechaPagoMora,
+      fechaPago: fechaPagoValida,
       tipoTramiteCot01: this.tipoTramiteCot01,
       formCot02Nro: this.formCot02Nro,
       formCot03Nro: this.formCot03Nro,

@@ -670,12 +670,28 @@
               <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
               <span>Altas y bajas de personal se gestionan exclusivamente en la Oficina de Afiliaciones.</span>
             </span>
+            <button type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('nomina')" [attr.aria-expanded]="vistaAmpliadaTabla === 'nomina'">
+              <ion-icon [name]="vistaAmpliadaTabla === 'nomina' ? 'contract-outline' : 'expand-outline'" aria-hidden="true"></ion-icon>
+              <span>{{ vistaAmpliadaTabla === 'nomina' ? 'Cerrar vista ampliada' : 'Ampliar vista' }}</span>
+            </button>
           </div>
         </div>
 
         <!-- TABLA PRINCIPAL DE NÓMINA -->
+        <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'nomina'" (click)="cerrarVistaAmpliada()"></div>
+        <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'nomina'">
+          <div class="expanded-modal-bar" *ngIf="vistaAmpliadaTabla === 'nomina'">
+            <div class="emb-title">
+              <h4>Planilla Salarial — Formato Ministerio de Trabajo</h4>
+              <span class="periodo-badge">{{ nombreMes(mes) }} / {{ gestion }}</span>
+            </div>
+            <button type="button" class="btn-expand-table is-close" (click)="cerrarVistaAmpliada()">
+              <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+              <span>Cerrar vista ampliada</span>
+            </button>
+          </div>
         <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
-          <table class="grid-table">
+          <table class="grid-table sticky-table">
             <thead>
               <tr class="header-group">
                 <th colspan="10" class="th-group personal">DATOS DEL TRABAJADOR</th>
@@ -829,6 +845,7 @@
             </tfoot>
           </table>
         </div>
+        </div>
 
         <!-- ============================================================ -->
         <!-- SUBTABLA DE NIVELACIÓN AL SALARIO MÍNIMO NACIONAL (SMN)       -->
@@ -844,15 +861,31 @@
             </div>
             <div class="sh-right">
               <span class="badge-smn-target">SMN Vigente: Bs {{ SMN_VIGENTE | number:'1.2-2' }}</span>
+              <button type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('smn')" [attr.aria-expanded]="vistaAmpliadaTabla === 'smn'">
+                <ion-icon [name]="vistaAmpliadaTabla === 'smn' ? 'contract-outline' : 'expand-outline'" aria-hidden="true"></ion-icon>
+                <span>{{ vistaAmpliadaTabla === 'smn' ? 'Cerrar vista ampliada' : 'Ampliar vista' }}</span>
+              </button>
             </div>
           </div>
 
-          <div class="table-scroll-container" tabindex="0" role="region" aria-label="Nómina de nivelación SMN"><table class="grid-table sub-table">
+          <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'smn'" (click)="cerrarVistaAmpliada()"></div>
+          <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'smn'">
+            <div class="expanded-modal-bar" *ngIf="vistaAmpliadaTabla === 'smn'">
+              <div class="emb-title">
+                <h4>Subtabla de Nivelación al Salario Mínimo Nacional (SMN)</h4>
+                <span class="badge-smn-target">SMN Vigente: Bs {{ SMN_VIGENTE | number:'1.2-2' }}</span>
+              </div>
+              <button type="button" class="btn-expand-table is-close" (click)="cerrarVistaAmpliada()">
+                <ion-icon name="close-outline" aria-hidden="true"></ion-icon>
+                <span>Cerrar vista ampliada</span>
+              </button>
+            </div>
+          <div class="table-scroll-container" tabindex="0" role="region" aria-label="Nómina de nivelación SMN"><table class="grid-table sub-table sticky-table">
             <thead>
               <tr class="header-cols">
-                <th style="width: 46px">N°</th>
-                <th>Cédula de Identidad</th>
-                <th>Apellidos y Nombres</th>
+                <th style="width: 44px">N°</th>
+                <th style="width: 120px">Cédula de Identidad</th>
+                <th style="width: 240px">Apellidos y Nombres</th>
                 <th>Cargo / Modalidad</th>
                 <th class="text-right">Haber Básico</th>
                 <th class="text-right highlight-bonos">Total Bonos <small>Suma (2 a 7)</small></th>
@@ -896,6 +929,7 @@
               </tr>
             </tfoot>
           </table></div>
+          </div>
         </div>
 
         <div class="step-actions split">
@@ -936,7 +970,7 @@
                 </div>
               </div>
               <input id="fecha-pago-liquidacion" aria-label="Fecha de pago prevista" aria-describedby="ayuda-fecha-liquidacion"
-                type="date" [ngModel]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange($event)" />
+                type="date" [min]="fechaMinimaPago" [ngModel]="fechaPagoMora" (ngModelChange)="onFechaPagoMoraChange($event)" />
             </div>
             <aside class="ufv-today" aria-label="Valor oficial de la UFV de hoy">
               <span class="ufv-eyebrow"><ion-icon name="pulse-outline" aria-hidden="true"></ion-icon> UFV hoy</span>
