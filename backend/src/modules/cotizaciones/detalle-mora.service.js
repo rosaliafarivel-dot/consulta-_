@@ -46,6 +46,7 @@ const resumenCongelamiento = {
 
 const fuentes = {
   accesoPortal: { select: { numeroPatronal: true } },
+  afiliaciones: { where: { estado: 'ACTIVA' }, select: { totalGanado: true, estado: true } },
   matrizAportes: { select: { periodoGestion: true, periodoMes: true, fechaVencimiento: true, fechaPago: true, estadoAporte: true, montoAdeudado: true } },
   planillasSalarios: { select: { id: true, periodoGestion: true, periodoMes: true, estado: true, totalAporte: true, codigoTramite: true } },
   declaracionesGestion: {

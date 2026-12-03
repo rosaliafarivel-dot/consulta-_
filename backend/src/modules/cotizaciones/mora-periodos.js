@@ -101,25 +101,39 @@ function indexarDocumentos(empresa, hoy, porPlanilla) {
   return { avisos, cargos, informes };
 }
 
-function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, recibo, etapa, enConvenio, documentos, notificacionRestringida, feriadosSet }, ufv) {
+const SMN_REFERENCIAL = 3300;
+
+function calcularAporteReferencialAfiliacion(empresa, matriz) {
+  const activas = (empresa.afiliaciones || []).filter(a => !a.estado || String(a.estado).toUpperCase() === 'ACTIVA');
+  const tieneMatriz = matriz.size > 0;
+  if (!activas.length && !tieneMatriz) return null;
+  if (activas.length) {
+    const masa = activas.reduce((sum, a) => sum + Math.max(Number(a.totalGanado || 0), SMN_REFERENCIAL), 0);
+    return moneda(decimal(masa).times('0.10'));
+  }
+  return moneda(decimal(SMN_REFERENCIAL).times('0.10'));
+}
+
+function calcularPeriodo({ periodo, vencimiento, hoy, p: planilla, anterior, aporteReferencial, recibo, etapa, enConvenio, documentos, notificacionRestringida, feriadosSet }, ufv) {
   const [gestion, mes] = parte(periodo);
   const fuente = planilla || anterior;
   const fechaUfv = desplazarFecha(hoy, -1);
   const ufvVencimiento = ufv.get(vencimiento) ?? null;
   const ufvLiquidacion = ufv.get(fechaUfv) ?? null;
-  const capital = fuente ? Number(fuente.totalAporte) : null;
+  const capital = fuente ? Number(fuente.totalAporte) : aporteReferencial ?? null;
   const pagos = Number(recibo?.total ?? 0);
   const tasa = tasaInteresAnualMora();
   const ingresoMora = fechaIngresoMora(gestion, mes, vencimiento, feriadosSet);
+  const tipoCalculo = planilla ? 'REAL' : (anterior || aporteReferencial !== null && aporteReferencial !== undefined) ? 'REFERENCIAL' : 'INSUFICIENTE';
   return liquidarPeriodo({
     periodo, gestion, mes, vencimiento, ingresoMora,
     fechaLiquidacion: hoy, diasAntiguedad: Math.floor((Date.parse(hoy) - Date.parse(ingresoMora)) / 86400000),
     etapa, estado: ESTADOS[etapa].nombre, planillaDeclarada: Boolean(planilla),
-    tipoCalculo: planilla ? 'REAL' : anterior ? 'REFERENCIAL' : 'INSUFICIENTE',
+    tipoCalculo,
     planillaId: fuente?.id ?? null, planillaReferencia: fuente ? clave(fuente.periodoGestion, fuente.periodoMes) : null,
     codigoPlanilla: fuente?.codigoTramite ?? null,
     capital, pagos, recibo: recibo?.numero ?? null, total: null, fechaUfv, ufvVencimiento, ufvLiquidacion, tasa,
-    cotizacionUltimaPlanilla: Number(anterior?.totalAporte ?? 0),
+    cotizacionUltimaPlanilla: Number(anterior?.totalAporte ?? aporteReferencial ?? 0),
     congelado: false, aviso: documentos.aviso, cargo: documentos.cargo, informe: documentos.informe,
     notificacionRestringida, ...(enConvenio && { enConvenio: true }),
     cargoHabilitadoDesde: documentos.aviso ? plazoNotaAviso(documentos.aviso, feriadosSet) : null,
@@ -198,6 +212,7 @@ function prepararPeriodos(empresa, hoy, mapaFeriados = null) {
     p.periodo, { ...p.datos, congelado: true, congelamientoId: c.id },
   ])));
   const convenio = (empresa.conveniosPago || []).find(c => c.estado === 'VIGENTE' && fechaCivilIso(c.fechaSuscripcion) <= hoy);
+  const aporteReferencial = calcularAporteReferencialAfiliacion(empresa, matriz);
   const morosos = [], pendientes = [];
   let anterior = null;
   for (const periodo of [...periodos].sort()) {
@@ -215,7 +230,7 @@ function prepararPeriodos(empresa, hoy, mapaFeriados = null) {
         const enConvenio = convenio && m?.estadoAporte === 'EN_CONVENIO';
         const etapa = informe ? 'PROCESO_COACTIVO' : cargo ? 'NOTA_DE_CARGO' : enConvenio ? 'PLAN_DE_PAGOS' : aviso ? 'NOTA_DE_AVISO' : 'MORA_INICIAL';
         morosos.push({
-          periodo, vencimiento, hoy, p, anterior, recibo: pagosParciales.get(periodo), etapa, enConvenio, feriadosSet,
+          periodo, vencimiento, hoy, p, anterior, aporteReferencial, recibo: pagosParciales.get(periodo), etapa, enConvenio, feriadosSet,
           notificacionRestringida: m?.estadoAporte === 'COACTIVO' || Boolean(informe),
           documentos: {
             aviso: compactar(aviso, ['id', 'numeroNota', 'fechaEmision', 'fechaVencimiento', 'estado']),
