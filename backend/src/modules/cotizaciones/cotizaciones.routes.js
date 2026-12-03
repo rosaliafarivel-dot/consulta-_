@@ -218,7 +218,7 @@ portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmple
 const asyncPortal = require('../../middleware/async-handler');
 portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
 portalEmpleador.param('empresaId', (req, res, next) => acceso.limitarEmpresa(req, res, next));
-portalEmpleador.post('/liquidacion/previsualizar', controller.previsualizarLiquidacionPortal);
+portalEmpleador.post('/liquidacion/previsualizar', acceso.bloquearSiProcesoCoactivo, controller.previsualizarLiquidacionPortal);
 portalEmpleador.get('/eventos', asyncPortal((req, res) => require('../gestion-planillas/tiempo-real').emitir(req, res, async () => (await acceso.identidad(acceso.tokenDe(req))).empresaId)));
 portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data: { revision: await require('../gestion-planillas/tiempo-real').revision(req.portal.empresaId) } })));
 
@@ -240,12 +240,12 @@ for (const tipo of ['recibo', 'complementaria']) {
 }
 
 // * GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla (Modo Digital SIAT / Sin Excel)
-portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', controller.autogenerarPlanillaPortal);
-portalEmpleador.get('/autogenerar-planilla', controller.autogenerarPlanillaPortal);
+portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', acceso.bloquearSiProcesoCoactivo, controller.autogenerarPlanillaPortal);
+portalEmpleador.get('/autogenerar-planilla', acceso.bloquearSiProcesoCoactivo, controller.autogenerarPlanillaPortal);
 
 // * POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea (Grilla Web Interactiva)
-portalEmpleador.post('/empresas/:empresaId/declarar-en-linea', controller.declararPlanillaEnLineaPortal);
-portalEmpleador.post('/declarar-en-linea', controller.declararPlanillaEnLineaPortal);
+portalEmpleador.post('/empresas/:empresaId/declarar-en-linea', acceso.bloquearSiProcesoCoactivo, controller.declararPlanillaEnLineaPortal);
+portalEmpleador.post('/declarar-en-linea', acceso.bloquearSiProcesoCoactivo, controller.declararPlanillaEnLineaPortal);
 
 // * GET /api/portal-empleador/empresas/:empresaId/periodos-sugeridos (Detector de mora y correlatividad)
 portalEmpleador.get('/empresas/:empresaId/periodos-sugeridos', controller.obtenerPeriodosSugeridosPortal);

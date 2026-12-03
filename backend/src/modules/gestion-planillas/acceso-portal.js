@@ -2,7 +2,107 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../../config/prisma-client');
 const env = require('../../config/env');
+const ApiError = require('../../utils/api-error');
 const { falla } = require('./reglas');
+
+const MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function formatearFechaLatam(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function formatearPeriodoNombre(clave) {
+  const [y, m] = String(clave || '').split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return clave;
+  return `${MESES_ES[m - 1]} ${y}`;
+}
+
+function formatearRangosPeriodos(claves) {
+  const ordenadas = [...new Set(claves)].filter(c => /^\d{4}-(?:0[1-9]|1[0-2])$/.test(c)).sort();
+  if (!ordenadas.length) return { periodos: [], periodosTexto: '' };
+  const indice = c => { const [y, m] = c.split('-').map(Number); return y * 12 + m; };
+  const rangos = [];
+  for (const c of ordenadas) {
+    const ultimo = rangos.at(-1);
+    if (ultimo && indice(ultimo.fin) + 1 === indice(c)) ultimo.fin = c;
+    else rangos.push({ inicio: c, fin: c });
+  }
+  const periodosTexto = rangos
+    .map(r => r.inicio === r.fin ? formatearPeriodoNombre(r.inicio) : `${formatearPeriodoNombre(r.inicio)} a ${formatearPeriodoNombre(r.fin)}`)
+    .join(', ');
+  return { periodos: ordenadas.map(formatearPeriodoNombre), periodosTexto };
+}
+
+function extraerClavesPeriodosInforme(informe) {
+  const claves = new Set();
+  if (informe?.notaCargo?.periodoMora && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(informe.notaCargo.periodoMora)) {
+    claves.add(informe.notaCargo.periodoMora);
+  }
+  let raw = informe?.detallePeriodos;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); }
+    catch { raw = raw.match(/\b\d{4}-(?:0[1-9]|1[0-2])\b/g); }
+  }
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const p = typeof item === 'string' ? item : item?.periodo;
+      if (p && /^\d{4}-(?:0[1-9]|1[0-2])$/.test(p)) claves.add(p);
+    }
+  }
+  return [...claves];
+}
+
+async function obtenerProcesoCoactivoActivo(empresaId) {
+  if (!prisma.informeCoactivo?.findMany) return null;
+  const informes = await prisma.informeCoactivo.findMany({
+    where: { empresaId, estadoProceso: { in: ['EN_PROCESO', 'SENTENCIA'] } },
+    orderBy: [{ fechaEmision: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      numeroInforme: true,
+      fechaEmision: true,
+      detallePeriodos: true,
+      notaCargo: { select: { periodoMora: true } },
+    },
+  });
+  if (!Array.isArray(informes) || !informes.length) return null;
+
+  let pagados = new Set();
+  if (prisma.matrizControlAportes?.findMany) {
+    const matrices = await prisma.matrizControlAportes.findMany({
+      where: { empresaId, OR: [{ estadoAporte: 'VIGENTE' }, { fechaPago: { not: null } }] },
+      select: { periodoGestion: true, periodoMes: true },
+    });
+    if (Array.isArray(matrices)) {
+      pagados = new Set(matrices.map(m => `${m.periodoGestion}-${String(m.periodoMes).padStart(2, '0')}`));
+    }
+  }
+
+  const informesPendientes = [];
+  const clavesPendientes = [];
+  for (const inf of informes) {
+    const claves = extraerClavesPeriodosInforme(inf).filter(c => !pagados.has(c));
+    if (claves.length || !extraerClavesPeriodosInforme(inf).length) {
+      informesPendientes.push(inf);
+      clavesPendientes.push(...claves);
+    }
+  }
+  if (!informesPendientes.length) return null;
+
+  const primero = informesPendientes[0];
+  const fechaInicioIso = primero.fechaEmision ? new Date(primero.fechaEmision).toISOString().slice(0, 10) : null;
+  const { periodos, periodosTexto } = formatearRangosPeriodos(clavesPendientes);
+  return {
+    activo: true,
+    fechaInicioIso,
+    fechaInicio: formatearFechaLatam(fechaInicioIso),
+    periodos,
+    periodosTexto: periodosTexto || 'períodos en mora',
+    numeroInforme: primero.numeroInforme || null,
+  };
+}
 
 const empresaVigente = (estado) => ['activo', 'alta'].includes(String(estado || '').trim().toLowerCase());
 
@@ -29,15 +129,16 @@ async function obtenerCongelamientoActivo(empresaId) {
   };
 }
 
-function sesion(a, congelamiento = null) {
+function sesion(a, congelamiento = null, procesoCoactivo = null) {
   const e = a.empresa;
   return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
     debeCambiarPassword: a.debeCambiarPassword,
     congelada: Boolean(congelamiento),
     congelamiento,
+    procesoCoactivo,
     empresa: { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
       direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
-      congelada: Boolean(congelamiento), congelamiento,
+      congelada: Boolean(congelamiento), congelamiento, procesoCoactivo,
       representanteLegal: e.representanteLegal || '' } };
 }
 async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
@@ -53,8 +154,11 @@ async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
   }
   const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
   if (!a || !a.activo || !empresaVigente(a.empresa.estado) || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
-  const congelamiento = await obtenerCongelamientoActivo(a.empresaId);
-  return sesion(a, congelamiento);
+  const [congelamiento, procesoCoactivo] = await Promise.all([
+    obtenerCongelamientoActivo(a.empresaId),
+    obtenerProcesoCoactivoActivo(a.empresaId),
+  ]);
+  return sesion(a, congelamiento, procesoCoactivo);
 }
 async function identidad(token, permitirCambio = false) {
   let p;
@@ -64,7 +168,12 @@ async function identidad(token, permitirCambio = false) {
   const a = await prisma.accesoPortal.findUnique({ where: { empresaId: p.empresaId }, include: { empresa: true } });
   if (!a?.activo || !empresaVigente(a.empresa.estado) || a.version !== p.version) falla('La sesión patronal ya no está autorizada.', 401);
   if (a.debeCambiarPassword && !permitirCambio) falla('Actualice la contraseña inicial antes de operar.', 403);
-  a.congelamiento = await obtenerCongelamientoActivo(a.empresaId);
+  const [congelamiento, procesoCoactivo] = await Promise.all([
+    obtenerCongelamientoActivo(a.empresaId),
+    obtenerProcesoCoactivoActivo(a.empresaId),
+  ]);
+  a.congelamiento = congelamiento;
+  a.procesoCoactivo = procesoCoactivo;
   return a;
 }
 async function cambiarPassword(body, token) {
@@ -104,4 +213,27 @@ function limitarEmpresa(req, res, next) {
     next();
   } catch (e) { next(e); }
 }
-module.exports = { autenticar, identidad, cambiarPassword, autenticarPeticion, limitarEmpresa, tokenDe, limitarIntentos, obtenerCongelamientoActivo };
+function bloquearSiProcesoCoactivo(req, res, next) {
+  const pc = req.portal?.procesoCoactivo;
+  if (pc?.activo) {
+    return next(new ApiError(
+      423,
+      'PROCESO_COACTIVO_PENDIENTE',
+      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${pc.periodosTexto} (iniciado el ${pc.fechaInicio}). Apersónese al Edificio Gaby (Av. 6 de Agosto) para conciliar.`
+    ));
+  }
+  return next();
+}
+
+module.exports = {
+  autenticar,
+  identidad,
+  cambiarPassword,
+  autenticarPeticion,
+  limitarEmpresa,
+  bloquearSiProcesoCoactivo,
+  tokenDe,
+  limitarIntentos,
+  obtenerCongelamientoActivo,
+  obtenerProcesoCoactivoActivo,
+};

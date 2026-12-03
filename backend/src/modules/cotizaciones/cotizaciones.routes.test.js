@@ -624,4 +624,41 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     }
   });
 
+  test('proceso coactivo activo: devuelve procesoCoactivo en /auth, bloquea declaraciones (423) y permite Mis declaraciones (200)', async () => {
+    const informesCoactivosMock = [
+      { id: 10, numeroInforme: 'INF-COAC-01', fechaEmision: new Date('2026-07-20T00:00:00Z'), detallePeriodos: '["2026-05"]', notaCargo: { periodoMora: '2026-05' } },
+      { id: 11, numeroInforme: 'INF-COAC-02', fechaEmision: new Date('2026-08-18T00:00:00Z'), detallePeriodos: '["2026-06"]', notaCargo: { periodoMora: '2026-06' } },
+    ];
+    prisma.informeCoactivo.findMany.mockResolvedValueOnce(informesCoactivosMock);
+    prisma.matrizControlAportes.findMany.mockResolvedValueOnce([]);
+    const authRes = await request(app).post('/api/portal-empleador/auth').send({ nit: '1028492024', contrasena: 'ClaveFixture123!' });
+    expect(authRes.status).toBe(200);
+    expect(authRes.body.data.procesoCoactivo).toMatchObject({
+      activo: true,
+      fechaInicioIso: '2026-07-20',
+      fechaInicio: '20/07/2026',
+      periodos: ['mayo 2026', 'junio 2026'],
+      periodosTexto: 'mayo 2026 a junio 2026',
+      numeroInforme: 'INF-COAC-01',
+    });
+
+    for (const [metodo, ruta, body] of [
+      ['post', '/api/portal-empleador/empresas/1/declarar-en-linea', { gestion: 2026, mes: 8, trabajadores: [{ haberBasico: 4000 }] }],
+      ['get', '/api/portal-empleador/empresas/1/autogenerar-planilla?gestion=2026&mes=8', null],
+      ['post', '/api/portal-empleador/liquidacion/previsualizar', { gestion: 2026, mes: 8, fechaPago: '2026-10-29', trabajadores: [{ haberBasico: 4000 }] }],
+    ]) {
+      prisma.informeCoactivo.findMany.mockResolvedValueOnce(informesCoactivosMock);
+      prisma.matrizControlAportes.findMany.mockResolvedValueOnce([]);
+      const req = request(app)[metodo](ruta).set('Authorization', `Bearer ${tokenPortal}`);
+      const res = body ? await req.send(body) : await req;
+      expect(res.status).toBe(423);
+      expect(res.body.error.code).toBe('PROCESO_COACTIVO_PENDIENTE');
+    }
+
+    prisma.informeCoactivo.findMany.mockResolvedValueOnce(informesCoactivosMock);
+    prisma.matrizControlAportes.findMany.mockResolvedValueOnce([]);
+    const histRes = await request(app).get('/api/portal-empleador/empresas/1/mis-declaraciones').set('Authorization', `Bearer ${tokenPortal}`);
+    expect(histRes.status).toBe(200);
+  });
+
 });

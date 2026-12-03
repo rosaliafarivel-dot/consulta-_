@@ -371,6 +371,14 @@
         </div>
       </aside>
       <div class="portal-workspace" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
+        <div class="portal-coactivo-banner" *ngIf="procesoCoactivoActivo && infoProcesoCoactivo as pc" role="status">
+          <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+          <div class="pcb-texto">
+            <strong>Proceso Coactivo pendiente</strong> · Período(s): <strong>{{ pc.periodosTexto }}</strong>
+            <span *ngIf="pc.fechaInicio"> (iniciado el <strong>{{ pc.fechaInicio }}</strong>)</span>.
+            Declaración de nuevos meses bloqueada. Apersónese al <strong>Edificio Gaby (Av. 6 de Agosto)</strong> para conciliar.
+          </div>
+        </div>
         <div class="workspace-heading" *ngIf="vistaDashboard !== 'inicio'">
           <nav class="breadcrumb" aria-label="Ubicación">
             <button type="button" class="breadcrumb-link" (click)="abrirVistaDashboard('inicio')">
@@ -2671,24 +2679,53 @@
   <!-- MODAL BLOQUEANTE: CUENTA CONGELADA (EDIFICIO GABY)             -->
   <!-- ============================================================== -->
   <div class="portal-congelada-overlay" *ngIf="pantalla !== 'login' && cuentaCongelada" role="alertdialog" aria-modal="true" aria-labelledby="titulo-cuenta-congelada">
-    <div class="portal-congelada-modal">
-      <div class="pcm-icon">
-        <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+    <div class="portal-congelada-stage">
+      <div class="portal-congelada-modal">
+        <div class="pcm-icon">
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <h2 id="titulo-cuenta-congelada">Cuenta Patronal Congelada</h2>
+        <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
+        <p class="pcm-mensaje">
+          Su cuenta fue congelada por proceso de cobranza coactiva y las funciones operativas del portal han sido bloqueadas.
+          Para su conciliación y regularización, debe apersonarse a las oficinas del <strong>Edificio Gaby</strong>.
+        </p>
+        <div class="pcm-meta" *ngIf="infoCongelamiento as info">
+          <span *ngIf="info.fechaCongelamiento"><strong>Fecha de congelamiento:</strong> {{ info.fechaCongelamiento }}</span>
+          <span *ngIf="info.numeroInforme"><strong>Informe Coactivo:</strong> {{ info.numeroInforme }}</span>
+        </div>
+        <button type="button" class="pcm-btn-pill" (click)="cerrarSesion()">
+          <span>Cerrar sesión</span>
+          <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>
+        </button>
       </div>
-      <h2 id="titulo-cuenta-congelada">Cuenta Patronal Congelada</h2>
-      <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
-      <p class="pcm-mensaje">
-        Su cuenta fue congelada por proceso de cobranza coactiva y las funciones operativas del portal han sido bloqueadas.
-        Para su conciliación y regularización, debe apersonarse a las oficinas del <strong>Edificio Gaby</strong>.
-      </p>
-      <div class="pcm-meta" *ngIf="infoCongelamiento as info">
-        <span *ngIf="info.fechaCongelamiento"><strong>Fecha de congelamiento:</strong> {{ info.fechaCongelamiento }}</span>
-        <span *ngIf="info.numeroInforme"><strong>Informe Coactivo:</strong> {{ info.numeroInforme }}</span>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL INFORMATIVO: PROCESO COACTIVO (EDIFICIO GABY)            -->
+  <!-- ============================================================== -->
+  <div class="portal-congelada-overlay" *ngIf="pantalla !== 'login' && procesoCoactivoActivo && modalProcesoCoactivoAbierto" role="alertdialog" aria-modal="true" aria-labelledby="titulo-proceso-coactivo">
+    <div class="portal-congelada-stage">
+      <div class="portal-congelada-modal is-coactivo">
+        <div class="pcm-icon is-warning">
+          <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <h2 id="titulo-proceso-coactivo">Notificación de Proceso Coactivo</h2>
+        <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
+        <p class="pcm-mensaje" *ngIf="infoProcesoCoactivo as pc">
+          Su empresa ingresó en <strong>Proceso Coactivo</strong> en fecha <strong>{{ pc.fechaInicio }}</strong> correspondiente al período <strong>{{ pc.periodosTexto }}</strong>.
+          Para regularizar su situación, debe apersonarse a las oficinas del <strong>Edificio Gaby (Av. 6 de Agosto)</strong> para realizar la conciliación correspondiente.
+        </p>
+        <div class="pcm-meta" *ngIf="infoProcesoCoactivo as pc">
+          <span *ngIf="pc.numeroInforme"><strong>Informe Coactivo:</strong> {{ pc.numeroInforme }}</span>
+          <span><strong>Modo habilitado:</strong> Solo consulta en "Mis declaraciones"</span>
+        </div>
+        <button type="button" class="pcm-btn-pill" (click)="cerrarModalProcesoCoactivo()">
+          <span>Entendido — Ver Mis Declaraciones</span>
+          <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+        </button>
       </div>
-      <button type="button" class="btn-primary pcm-btn-salir" (click)="cerrarSesion()">
-        <ion-icon name="log-out-outline" aria-hidden="true"></ion-icon>
-        <span>Cerrar sesión</span>
-      </button>
     </div>
   </div>
 

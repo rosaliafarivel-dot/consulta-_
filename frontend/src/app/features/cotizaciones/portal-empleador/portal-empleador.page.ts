@@ -23,6 +23,15 @@ import {
   TrabajadorPdfItem,
 } from './services/portal-documentos-pdf.service';
 
+export interface ProcesoCoactivoPortal {
+  activo: boolean;
+  fechaInicioIso?: string | null;
+  fechaInicio?: string | null;
+  periodos?: string[];
+  periodosTexto?: string;
+  numeroInforme?: string | null;
+}
+
 export interface EmpresaPortal {
   emp_id: number;
   id: number;
@@ -45,6 +54,7 @@ export interface EmpresaPortal {
     referencia?: string | null;
     numeroInforme?: string | null;
   } | null;
+  procesoCoactivo?: ProcesoCoactivoPortal | null;
 }
 
 export interface TrabajadorGrilla {
@@ -130,12 +140,40 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   @HostListener('window:portal-sesion-expirada') sesionExpirada(): void { this.cerrarSesion(); this.mostrarAlerta('Sesión finalizada', 'Inicie sesión nuevamente con sus credenciales patronales.'); }
   vistaAmpliadaTabla: 'nomina' | 'smn' | null = null;
 
+  modalProcesoCoactivoAbierto = false;
+
   get cuentaCongelada(): boolean {
     return Boolean(this.empresaActiva?.congelada || this.empresaActiva?.congelamiento);
   }
 
   get infoCongelamiento(): { fechaCongelamiento?: string | null; motivo?: string | null; numeroInforme?: string | null } | null {
     return this.empresaActiva?.congelamiento || null;
+  }
+
+  get procesoCoactivoActivo(): boolean {
+    return !this.cuentaCongelada && Boolean(this.empresaActiva?.procesoCoactivo?.activo);
+  }
+
+  get infoProcesoCoactivo(): ProcesoCoactivoPortal | null {
+    return this.empresaActiva?.procesoCoactivo || null;
+  }
+
+  cerrarModalProcesoCoactivo(): void {
+    this.modalProcesoCoactivoAbierto = false;
+    this.vistaDashboard = 'historial';
+    if (this.empresaActiva) {
+      this.cargarMisDeclaraciones();
+    }
+  }
+
+  mostrarAvisoProcesoCoactivo(): void {
+    const pc = this.infoProcesoCoactivo;
+    const periodos = pc?.periodosTexto || 'períodos en mora';
+    const fecha = pc?.fechaInicio || 'fecha registrada';
+    void this.mostrarAlerta(
+      'Proceso Coactivo pendiente',
+      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${periodos} (iniciado el ${fecha}), debiendo apersonarse al Edificio Gaby en la Av. 6 de Agosto para conciliar.`
+    );
   }
 
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -615,6 +653,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.vistaDashboard = 'inicio';
         } else if (this.empresaActiva?.debeCambiarPassword) {
           this.pantalla = 'cambio-password';
+        } else if (this.procesoCoactivoActivo) {
+          this.pantalla = 'dashboard';
+          this.vistaDashboard = 'historial';
+          this.modalProcesoCoactivoAbierto = true;
+          this.cargarMisDeclaraciones();
+          this.iniciarTiempoReal();
         } else {
           this.pantalla = 'dashboard';
           this.vistaDashboard = 'inicio';
@@ -683,7 +727,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       });
   }
 
-  establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean; congelada?: boolean; congelamiento?: any }): void {
+  establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean; congelada?: boolean; congelamiento?: any; procesoCoactivo?: ProcesoCoactivoPortal | null }): void {
     this.tokenPortal = data.token;
     this.empresaActiva = data.empresa;
     this.sincronizarRepresentanteLegal();
@@ -693,6 +737,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (this.empresaActiva && data.congelada !== undefined) {
       this.empresaActiva.congelada = data.congelada;
       this.empresaActiva.congelamiento = data.congelamiento ?? this.empresaActiva.congelamiento ?? null;
+    }
+    if (this.empresaActiva && data.procesoCoactivo !== undefined) {
+      this.empresaActiva.procesoCoactivo = data.procesoCoactivo;
     }
 
     sessionStorage.setItem('integra_portal_empleador', JSON.stringify({
@@ -712,6 +759,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.passwordNuevo = '';
       this.passwordConfirmar = '';
       this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
+    } else if (this.procesoCoactivoActivo) {
+      this.pantalla = 'dashboard';
+      this.vistaDashboard = 'historial';
+      this.modalProcesoCoactivoAbierto = true;
+      this.cargarMisDeclaraciones();
+      this.iniciarTiempoReal();
     } else {
       this.pantalla = 'dashboard';
       this.vistaDashboard = 'inicio';
@@ -808,6 +861,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
     if (this.declarandoEnLinea || this.verificandoPeriodo) return;
+    if (vista === 'asistente' && this.procesoCoactivoActivo) {
+      this.mostrarAvisoProcesoCoactivo();
+      return;
+    }
     this.vistaDashboard = vista;
     this.cerrarPrevisualizacionPdf();
     this.menuMovilAbierto = false;
@@ -1119,6 +1176,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   seleccionarPeriodoGuiado(item: PeriodoSugeridoPortal): void {
+    if (this.procesoCoactivoActivo) {
+      this.mostrarAvisoProcesoCoactivo();
+      return;
+    }
     if (this.pasoActual !== 1 || this.declarandoEnLinea || this.verificandoPeriodo) return;
     const seleccionado = this.estaSeleccionado(item);
     if (!seleccionado && !this.puedeSeleccionarPeriodo(item)) {
@@ -1142,6 +1203,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   corregirDeclaracionDesdeHistorial(dec: any): void {
+    if (this.procesoCoactivoActivo) {
+      this.mostrarAvisoProcesoCoactivo();
+      return;
+    }
     const gestionObj = Number(dec.periodoGestion ?? dec.pls_periodo_gestion);
     const mesObj = Number(dec.periodoMes ?? dec.pls_periodo_mes);
     if (!gestionObj || !mesObj) return;

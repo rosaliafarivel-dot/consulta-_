@@ -218,3 +218,23 @@ test('feriados regionales: 16 de julio afecta a La Paz (01) pero no a Santa Cruz
   // + 3 días hábiles = 2026-12-18 (día 14)
   expect(plazoNotaCargo('2026-12-15', ferLp)).toBe('2026-12-18');
 });
+
+test('continúa calculando meses posteriores por tasación de oficio mientras la empresa está en PROCESO_COACTIVO sin congelar', () => {
+  const e = empresa({
+    fechaAfiliacion: '2026-01-01',
+    planillasSalarios: [{ id: 10, periodoGestion: 2025, periodoMes: 12, estado: 'APROBADA', totalAporte: 1617.74 }],
+    matrizAportes: [{ periodoGestion: 2025, periodoMes: 12, estadoAporte: 'VIGENTE', fechaPago: '2026-01-15' }],
+    notasAviso: [{ id: 1, fechaEmision: '2026-03-02', periodosDeudores: '["2026-01"]', estado: 'EMITIDA' }],
+    notasCargo: [{ id: 2, notaAvisoId: 1, periodoMora: '2026-01', fechaEmision: '2026-03-16', estado: 'EMITIDA' }],
+    informesCoactivos: [{ id: 3, notaCargoId: 2, fechaEmision: '2026-03-19', estadoProceso: 'EN_PROCESO', detallePeriodos: '["2026-01"]' }],
+  });
+  const res = calcular(e, '2026-06-05');
+  expect(res.estadoPrincipal).toBe('PROCESO_COACTIVO');
+  expect(res.detallePeriodos.map(p => [p.periodo, p.etapa, p.tipoCalculo, p.capital])).toEqual([
+    ['2026-01', 'PROCESO_COACTIVO', 'REFERENCIAL', 1617.74],
+    ['2026-02', 'MORA_INICIAL', 'REFERENCIAL', 1617.74],
+    ['2026-03', 'MORA_INICIAL', 'REFERENCIAL', 1617.74],
+    ['2026-04', 'MORA_INICIAL', 'REFERENCIAL', 1617.74],
+  ]);
+  expect(res.detallePeriodos.every(p => p.total > 0)).toBe(true);
+});
