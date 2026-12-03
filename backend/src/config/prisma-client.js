@@ -1,4 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('.prisma/integra-app-client');
 
 const prisma = new PrismaClient();
 const { crearMiddlewareSede } = require('../middleware/sede-afiliacion');

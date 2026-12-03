@@ -8,6 +8,9 @@
         <p class="page-subtitulo" *ngIf="!cargandoListado && !errorListado">{{ bajas.length }} trámite(s)</p>
       </div>
       <div class="page-header-actions bajas-acciones">
+        <ion-button fill="outline" routerLink="/afiliacion/bajas/lotes">
+          <ion-icon slot="start" name="layers-outline"></ion-icon>Lotes de desvinculación
+        </ion-button>
         <ion-button fill="outline" (click)="verVencimientos()">
           <ion-icon slot="start" name="hourglass-outline"></ion-icon>Vencimientos por edad
         </ion-button>
@@ -167,60 +170,89 @@
   </div>
 
   <!-- VENCIMIENTOS POR EDAD -->
-  <ng-container *ngIf="vista==='vencimientos'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-titulo">Vencimientos por edad</h1>
-        <p class="page-subtitulo" *ngIf="catalogo">
-          Un hijo deja de ser beneficiario a los {{ catalogo.edadLimiteHijo }} años, salvo
-          certificado de estudios vigente, y nunca pasa de los {{ catalogo.edadLimiteHijoConEstudios }}.
-        </p>
-      </div>
-    </div>
+  <section class="vencimientos-vista" *ngIf="vista === 'vencimientos'" aria-labelledby="titulo-vencimientos">
+    <header class="vencimientos-encabezado">
+      <ion-button class="vencimientos-volver" fill="clear" (click)="volver()">
+        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
+      </ion-button>
+      <h1 id="titulo-vencimientos">Vencimientos por edad</h1>
+      <p *ngIf="catalogo">
+        Un hijo deja de ser beneficiario a los {{ catalogo.edadLimiteHijo }} años, salvo
+        certificado de estudios vigente, y nunca pasa de los {{ catalogo.edadLimiteHijoConEstudios }}.
+      </p>
+    </header>
 
-    <div class="cargando-contenedor" *ngIf="cargando">
-      <ion-spinner name="crescent"></ion-spinner><p>Calculando...</p>
+    <div class="cargando-contenedor" *ngIf="cargando" role="status">
+      <ion-spinner name="crescent" aria-hidden="true"></ion-spinner><p>Calculando vencimientos…</p>
     </div>
 
     <ng-container *ngIf="!cargando">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Ya vencidos ({{ vencimientos.vencidos.length }})</h3>
+      <section class="vencimientos-panel" aria-labelledby="titulo-vencidos">
+        <header class="vencimientos-panel-encabezado">
+          <h2 #inicioVencidos id="titulo-vencidos" tabindex="-1">Ya vencidos</h2>
+          <span class="vencimientos-contador">{{ vencimientos.vencidos.length }}</span>
+        </header>
         <div class="sin-resultados" *ngIf="!vencimientos.vencidos.length">
-          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
           <p>Ningún hijo beneficiario superó el límite de edad</p>
         </div>
-        <ion-list *ngIf="vencimientos.vencidos.length">
-          <ion-item *ngFor="let v of vencimientos.vencidos">
-            <ion-label>
-              <h2>{{ v.beneficiario }}</h2>
-              <p>Nac. {{ v.fechaNacimiento | date:'dd/MM/yyyy' }} · titular {{ v.titular }}</p>
-              <p class="linea-avisos">
-                <span class="etiqueta etiqueta-atraso">
-                  Venció el {{ v.fechaLimite | date:'dd/MM/yyyy' }}
-                </span>
-              </p>
-            </ion-label>
-            <ion-button slot="end" fill="clear" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
-            <ion-button slot="end" fill="clear" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
-          </ion-item>
-        </ion-list>
-      </div>
+        <ng-container *ngIf="vencimientos.vencidos.length">
+          <ng-container *ngTemplateOutlet="tablaVencimientos; context: { $implicit: vencimientosEnPagina('vencidos'), vencidos: true, titulo: 'titulo-vencidos' }"></ng-container>
+          <app-paginador class="vencimientos-paginador" role="navigation" aria-label="Paginación de vencidos"
+                         [pagina]="paginasVencimientos.vencidos" [total]="vencimientos.vencidos.length" [porPagina]="vencimientosPorPagina"
+                         (paginaCambio)="cambiarPaginaVencimientos('vencidos', $event, inicioVencidos)"></app-paginador>
+        </ng-container>
+      </section>
 
-      <div class="detalle-seccion" *ngIf="vencimientos.porVencer.length">
-        <h3 class="detalle-seccion-titulo">Por vencer ({{ vencimientos.porVencer.length }})</h3>
-        <ion-list>
-          <ion-item *ngFor="let v of vencimientos.porVencer">
-            <ion-label>
-              <h2>{{ v.beneficiario }}</h2>
-              <p>Vence el {{ v.fechaLimite | date:'dd/MM/yyyy' }}, en {{ v.diasParaVencer }} día(s)</p>
-            </ion-label>
-            <ion-button slot="end" fill="clear" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
-          </ion-item>
-        </ion-list>
-      </div>
+      <section class="vencimientos-panel" *ngIf="vencimientos.porVencer.length" aria-labelledby="titulo-por-vencer">
+        <header class="vencimientos-panel-encabezado">
+          <h2 #inicioPorVencer id="titulo-por-vencer" tabindex="-1">Por vencer</h2>
+          <span class="vencimientos-contador">{{ vencimientos.porVencer.length }}</span>
+        </header>
+        <ng-container *ngTemplateOutlet="tablaVencimientos; context: { $implicit: vencimientosEnPagina('porVencer'), vencidos: false, titulo: 'titulo-por-vencer' }"></ng-container>
+        <app-paginador class="vencimientos-paginador" role="navigation" aria-label="Paginación de próximos vencimientos"
+                       [pagina]="paginasVencimientos.porVencer" [total]="vencimientos.porVencer.length" [porPagina]="vencimientosPorPagina"
+                       (paginaCambio)="cambiarPaginaVencimientos('porVencer', $event, inicioPorVencer)"></app-paginador>
+      </section>
     </ng-container>
-  </ng-container>
+
+    <ng-template #tablaVencimientos let-filas let-vencidos="vencidos" let-titulo="titulo">
+      <table class="vencimientos-tabla" role="table" [attr.aria-labelledby]="titulo">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Beneficiario</th>
+            <th role="columnheader" scope="col">Titular</th>
+            <th role="columnheader" scope="col">Vencimiento</th>
+            <th role="columnheader" scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr *ngFor="let v of filas" role="row">
+            <th class="vencimiento-persona" role="rowheader" scope="row">
+              {{ v.beneficiario }}
+              <small *ngIf="v.fechaNacimiento">Nac. {{ v.fechaNacimiento | date:'dd/MM/yyyy' }}</small>
+            </th>
+            <td class="vencimiento-titular" role="cell">
+              <span class="vencimiento-titular-etiqueta" aria-hidden="true">Titular</span>
+              {{ v.titular }}
+            </td>
+            <td class="vencimiento-fecha" role="cell">
+              <span class="vencimiento-estado" [class.vencimiento-estado--vencido]="vencidos">
+                {{ vencidos ? 'Venció el' : 'Vence el' }} {{ v.fechaLimite | date:'dd/MM/yyyy' }}
+              </span>
+              <small *ngIf="!vencidos">En {{ v.diasParaVencer }} {{ v.diasParaVencer === 1 ? 'día' : 'días' }}</small>
+            </td>
+            <td class="vencimiento-operaciones" role="cell">
+              <div class="vencimiento-botones">
+                <ion-button fill="outline" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
+                <ion-button *ngIf="vencidos" fill="outline" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </ng-template>
+  </section>
 
   <!-- NUEVA BAJA -->
   <div class="baja-detalle" *ngIf="vista==='nueva'">

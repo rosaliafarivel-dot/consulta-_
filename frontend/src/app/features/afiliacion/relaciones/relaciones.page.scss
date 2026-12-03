@@ -48,6 +48,18 @@
   color: var(--text-secondary);
 }
 
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+
+  @media (max-width: 480px) { gap: var(--space-1); }
+}
+
 // Mismo criterio que el padrón: el vínculo acreditado no lleva distintivo;
 // sólo se marca el que falta acreditar.
 .vinculos {

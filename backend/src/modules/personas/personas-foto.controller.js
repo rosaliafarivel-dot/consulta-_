@@ -16,7 +16,12 @@ const recibirFoto = (req, res, next) => {
 };
 
 const obtener = asyncHandler(async (req, res) => {
-  const { mime, datos, actualizadoEn } = await service.obtener(req.params.id);
+  const foto = await service.obtener(req.params.id).catch(error => {
+    if (error.code === 'sin_foto') return null;
+    throw error;
+  });
+  if (!foto) return res.set('Cache-Control', 'private, no-store').status(204).end();
+  const { mime, datos, actualizadoEn } = foto;
   res.set({
     'Content-Type': mime,
     'Content-Length': datos.length,

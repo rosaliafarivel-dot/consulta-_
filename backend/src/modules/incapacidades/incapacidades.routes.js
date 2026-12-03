@@ -2,8 +2,28 @@ const { Router } = require('express');
 const asyncHandler = require('../../middleware/async-handler');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const service = require('./incapacidades.service');
+const reingresos = require('./reingresos.service');
+const ApiError = require('../../utils/api-error');
+const { listarModulos } = require('../modulos/modulos.service');
 const { TRANSICIONES } = require('../../utils/incapacidad');
 const router = Router();
+
+const puedeGestionarReingresos = requireRole(...reingresos.ROLES_REINGRESO);
+const accesoSubsidios = asyncHandler(async (req, _res, next) => {
+  const modulos = await listarModulos({ rolId: req.usuario.rolId, usuarioId: req.usuario.id });
+  if (!req.usuario.rolId || !modulos.some(({ mdl_ruta }) => mdl_ruta === '/subsidios')) {
+    throw new ApiError(403, 'no_autorizado', 'No tiene acceso al módulo de Subsidios');
+  }
+  next();
+});
+
+router.get('/reingresos', authJwt, puedeGestionarReingresos, accesoSubsidios, asyncHandler(async (req, res) => {
+  res.json({ data: await reingresos.listar(req.query) });
+}));
+router.post('/:id/reingreso', authJwt, puedeGestionarReingresos, accesoSubsidios, asyncHandler(async (req, res) => {
+  const { registro, creado } = await reingresos.registrar(req.params.id, req.body ?? {}, req);
+  res.status(creado ? 201 : 200).json({ data: registro });
+}));
 
 router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo() })));
 router.get('/reglas-subsidio', authJwt, requireRole('admin', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.reglasSubsidio() })));

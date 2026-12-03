@@ -1,21 +1,44 @@
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { catchError, of, Subject, switchMap, takeUntil, timer } from 'rxjs';
+import { generarMatricula } from '../../../core/utils/matricula.util';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AlertController, IonContent, ToastController } from '@ionic/angular';
-import { Observable, of } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
-import { PadronService } from '../../../core/services/padron.service';
+import { ActivatedRoute } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
+import { normalizarRegional } from '../regional-afiliacion';
+import { PadronService, RegistroGrupoFamiliar } from '../../../core/services/padron.service';
 import {
-  Afiliacion, Empresa, Paciente, PacienteBeneficiario, ValidacionIdentidad,
+  Afiliacion, CategoriaPadron, Empresa, Paciente, PacienteBeneficiario, Parentesco, ValidacionIdentidad,
 } from '../../../core/models/persona.model';
 import {
   CONDICION_CON_DETALLE, CONDICIONES, ETIQUETA_AFILIACION, ETIQUETA_CONDICION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO,
-  ETIQUETA_RELACION, EXPEDICIONES, TIPOS_DOCUMENTO, TONO_AFILIACION,
+  ETIQUETA_RELACION, EXPEDICIONES, PARENTESCOS, TIPOS_DOCUMENTO, TONO_AFILIACION,
   TONO_IDENTIDAD, TONO_RELACION,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
-import { generarMatricula } from '../../../core/utils/matricula.util';
 import { GRUPOS_SANGUINEOS } from '../../../core/utils/sangre.util';
 
 type Vista = 'listado' | 'detalle' | 'formulario';
+
+interface BeneficiarioEnFormulario {
+  modo: 'nuevo' | 'existente';
+  persona: Record<string, string>;
+  parentesco: Parentesco | '';
+  fechaInicio: string;
+  consulta: string;
+  resultados: Paciente[];
+  existente: Paciente | null;
+}
+
+const CAMPOS_REGISTRO: Record<string, string> = {
+  tipoDocumento: 'Seleccione el tipo de documento.',
+  numeroDocumento: 'Ingrese el número de documento.',
+  lugarExpedicion: 'Seleccione el lugar de expedición.',
+  telefonoMovil: 'Ingrese el teléfono móvil.',
+  estadoCivil: 'Seleccione el estado civil.',
+  nacionalidad: 'Ingrese la nacionalidad.',
+};
+const CAMPOS_NOMBRE = ['nombres', 'primerApellido', 'segundoApellido'];
+const NOMBRE_VALIDO = /^[A-Za-zÑñ]+(?: +[A-Za-zÑñ]+)*$/;
 
 /**
  * Padrón de personas. Sustituye a la antigua pantalla de "asegurados", que
@@ -31,10 +54,45 @@ type Vista = 'listado' | 'detalle' | 'formulario';
   templateUrl: './personas.page.html',
   styleUrls: ['./personas.page.scss']
 })
-export class PersonasPage implements OnInit {
+export class PersonasPage implements OnInit, OnDestroy {
   readonly tiposDocumento = TIPOS_DOCUMENTO;
   readonly expediciones = EXPEDICIONES;
   readonly condiciones = CONDICIONES;
+  readonly parentescos = PARENTESCOS;
+  readonly etiquetasParentesco = ETIQUETA_PARENTESCO;
+  beneficiariosEnFormulario: BeneficiarioEnFormulario[] = [];
+  rolSeccion: '' | 'TITULAR' | 'BENEFICIARIO' = '';
+
+  get tituloPadron(): string {
+    if (this.rolSeccion === 'TITULAR') return 'Titulares';
+    if (this.rolSeccion === 'BENEFICIARIO') return 'Beneficiarios';
+    return 'Padrón de personas';
+  }
+
+  get regionalEnteGestor(): string {
+    return normalizarRegional(this.formAfiliacion['regional']) ?? this.regionalDeSesion ?? '';
+  }
+
+  get nombreCompletoEnteGestor(): string {
+    const regional = this.regionalEnteGestor.trim();
+    if (!regional || /Caja de salud de Caminos/i.test(regional)) return regional;
+    const nombre = regional.toUpperCase() === regional
+      ? regional.toLocaleLowerCase('es').replace(/(^|\s)\p{L}/gu, letra => letra.toLocaleUpperCase('es'))
+      : regional;
+    const etiqueta = /^Regional\b/i.test(nombre) ? nombre : 'Regional ' + nombre;
+    return etiqueta + ' - Caja de salud de Caminos y R.A';
+  }
+
+  private get regionalDeSesion(): string | null {
+    const sede = this.auth.obtenerEstablecimientoOperacion();
+    const regional = sede?.stb_nombre?.match(/^Regional ([^\/–-]+)(?:[\/–-]|$)/i)?.[1];
+    return normalizarRegional(regional || sede?.stb_departamento);
+  }
+
+  get condicionPideResolucion(): boolean {
+    return this.formAfiliacion['condicion'] === 'VOLUNTARIO';
+  }
+
   readonly etiquetaCondicion = ETIQUETA_CONDICION;
 
   /**
@@ -48,6 +106,7 @@ export class PersonasPage implements OnInit {
   /** Al dejar OTROS, el detalle describía algo que ya no es: se borra. */
   alCambiarCondicion(): void {
     if (!this.condicionPideDetalle) this.formAfiliacion['condicionDetalle'] = '';
+    if (!this.condicionPideResolucion) this.formAfiliacion['nroResolucionAsuss'] = '';
     // Empresa y número patronal son opcionales en otras condiciones; nunca
     // se descartan los datos que el usuario ya escribió.
   }
@@ -63,7 +122,7 @@ export class PersonasPage implements OnInit {
   vista: Vista = 'listado';
   cargando = false;
   termino = '';
-  filtroRol: '' | 'TITULAR' | 'BENEFICIARIO' = '';
+  filtroRol: '' | CategoriaPadron = '';
   soloObservaciones = false;
   resultados: Paciente[] = [];
   total = 0;
@@ -94,7 +153,7 @@ export class PersonasPage implements OnInit {
   readonly gruposSanguineos = GRUPOS_SANGUINEOS;
 
   formPersona: Record<string, string> = this.formularioVacio();
-  formAfiliacion: Record<string, string> = this.afiliacionVacia();
+  formAfiliacion: Record<string, string> = {};
   guardando = false;
   errorFormulario = '';
   intentoRegistro = false;
@@ -106,12 +165,57 @@ export class PersonasPage implements OnInit {
     private padron: PadronService,
     private alertCtrl: AlertController,
     private toastCtrl: ToastController,
-    private elemento: ElementRef<HTMLElement>
+    private elemento: ElementRef<HTMLElement>,
+    private auth: AuthService,
+    private route: ActivatedRoute
   ) {}
 
+  matriculaPropuesta: string | null = null;
+  consultandoMatricula = false;
+  avisoMatricula = '';
+  private readonly cambioMatricula = new Subject<string | null>();
+  private readonly finPagina = new Subject<void>();
+
+  ngOnDestroy(): void {
+    this.finPagina.next();
+    this.finPagina.complete();
+  }
+
+  consultarMatriculaPrevia(): void {
+    const datos = this.formPersona;
+    const base = !this.editandoId && datos['sexo'] && !this.nombreInvalido(datos)
+      ? generarMatricula(datos) : null;
+    this.matriculaPropuesta = null;
+    this.consultandoMatricula = !!base;
+    this.avisoMatricula = '';
+    this.cambioMatricula.next(base);
+  }
+
   ngOnInit(): void {
+    this.cambioMatricula.pipe(
+      switchMap(base => base ? timer(280).pipe(
+        switchMap(() => this.padron.preverMatricula(base)),
+        catchError(err => of(err?.error?.error?.message ? { aviso: err.error.error.message as string }
+          : { aviso: 'No se pudo consultar la matrícula. Se calculará al registrar.' }))
+      ) : of(null)),
+      takeUntil(this.finPagina)
+    ).subscribe(resultado => {
+      this.consultandoMatricula = false;
+      this.matriculaPropuesta = typeof resultado === 'string' ? resultado : null;
+      this.avisoMatricula = typeof resultado === 'object' && resultado !== null ? resultado.aviso : '';
+    });
+
+    this.rolSeccion = this.route.snapshot.data['rol'] ?? '';
+    this.filtroRol = this.rolSeccion;
     this.padron.listarEmpresas().subscribe(lista => (this.empresas = lista));
     this.buscar();
+    const id = Number(this.route.snapshot.queryParamMap.get('personaId'));
+    if (Number.isInteger(id) && id > 0) {
+      this.padron.obtenerPaciente(id).subscribe({
+        next: persona => this.abrir(persona),
+        error: () => this.avisar('No se pudo abrir la ficha del padrón')
+      });
+    }
   }
 
   // ── Listado ───────────────────────────────────────────────────────
@@ -124,7 +228,8 @@ export class PersonasPage implements OnInit {
     this.cargando = true;
     this.padron.buscarPacientes({
       q: termino || undefined,
-      rol: this.filtroRol || undefined,
+      rol: this.rolSeccion || undefined,
+      categoriaPadron: this.rolSeccion ? undefined : this.filtroRol || 'TODAS',
       conObservaciones: this.soloObservaciones || undefined,
       page: pagina,
       limit: this.personasPorPagina
@@ -152,7 +257,7 @@ export class PersonasPage implements OnInit {
     void this.contenido?.scrollToTop(200);
   }
 
-  aplicarRol(rol: '' | 'TITULAR' | 'BENEFICIARIO'): void {
+  aplicarRol(rol: '' | CategoriaPadron): void {
     this.filtroRol = rol;
     this.buscar();
   }
@@ -164,12 +269,17 @@ export class PersonasPage implements OnInit {
 
   abrir(persona: Paciente): void {
     this.seleccionado = persona;
+    this.afiliaciones = [];
+    this.beneficiarios = [];
+    this.validaciones = [];
     this.vista = 'detalle';
     this.cargarDetalle(persona.id);
   }
 
   private cargarDetalle(personaId: number): void {
-    this.padron.historialAfiliaciones(personaId).subscribe(l => (this.afiliaciones = l));
+    this.padron.historialAfiliaciones(personaId).subscribe(l => {
+      if (this.seleccionado?.id === personaId) this.afiliaciones = l;
+    });
     this.padron.beneficiariosDe(personaId).subscribe(l => (this.beneficiarios = l));
     this.padron.historialValidaciones(personaId).subscribe(l => (this.validaciones = l));
   }
@@ -183,11 +293,13 @@ export class PersonasPage implements OnInit {
   // ── Alta ──────────────────────────────────────────────────────────
 
   nueva(): void {
+    this.cambioMatricula.next(null);
     this.editandoId = null;
     this.seleccionado = null;
     this.afiliaciones = [];
     this.errorFormulario = '';
     this.intentoRegistro = false;
+    this.beneficiariosEnFormulario = [];
     this.formPersona = this.formularioVacio();
     this.formAfiliacion = this.afiliacionVacia();
     this.vista = 'formulario';
@@ -198,16 +310,26 @@ export class PersonasPage implements OnInit {
    * cambia con sus propias acciones porque lleva historial (se cierra una y se
    * abre otra), no se sobrescribe.
    */
-  editar(): void {
+  editar(agregarVinculo = false): void {
     if (!this.seleccionado) return;
     this.errorFormulario = '';
     this.intentoRegistro = false;
-    this.editandoId = this.seleccionado.id;
-    this.formPersona = this.formularioDesde(this.seleccionado);
-    this.formAfiliacion = this.afiliacionVigente
-      ? this.afiliacionDesde(this.afiliacionVigente)
-      : this.afiliacionVacia();
-    this.vista = 'formulario';
+    const persona = this.seleccionado;
+    this.padron.historialAfiliaciones(persona.id).subscribe({
+      next: historial => {
+        if (this.seleccionado?.id !== persona.id || this.vista !== 'detalle') return;
+        this.afiliaciones = historial;
+        this.editandoId = persona.id;
+        this.formPersona = this.formularioDesde(persona);
+        this.formAfiliacion = this.afiliacionVigente
+          ? this.afiliacionDesde(this.afiliacionVigente)
+          : this.afiliacionVacia();
+        this.beneficiariosEnFormulario = [];
+        this.vista = 'formulario';
+        if (agregarVinculo && this.permiteBeneficiarios) this.agregarBeneficiario();
+      },
+      error: () => this.avisar('No se pudo cargar la afiliación para editar')
+    });
   }
 
   /** La afiliación abierta de la persona en pantalla, si tiene alguna. */
@@ -224,15 +346,6 @@ export class PersonasPage implements OnInit {
     return !!this.editandoId && !!this.afiliacionVigente;
   }
 
-  /**
-   * Vista previa de la matrícula mientras se llena el alta. La definitiva la
-   * asigna el servidor, que es el único que puede detectar una clave repetida y
-   * agregarle el dígito de diferenciación.
-   */
-  get matriculaPrevia(): string | null {
-    return generarMatricula(this.formPersona);
-  }
-
   get tituloFormulario(): string {
     return this.editandoId ? 'Editar persona' : 'Nueva persona';
   }
@@ -246,45 +359,67 @@ export class PersonasPage implements OnInit {
 
   /** Volver del formulario: al detalle si se estaba editando, al padrón si era un alta. */
   cancelarFormulario(): void {
+    this.cambioMatricula.next(null);
     this.vista = this.editandoId && this.seleccionado ? 'detalle' : 'listado';
     this.editandoId = null;
   }
 
-  guardarFormulario(): void {
-    if (this.guardando) return;
-    if (!this.validarRegistro()) return;
-    if (this.editandoId) this.guardarEdicion();
-    else this.guardarAlta();
+  get requiereSucursalOperacion(): boolean {
+    const sesion = this.auth.obtenerSesion();
+    return sesion?.alcanceDatos === 'global_local' && !this.auth.obtenerEstablecimientoOperacion();
   }
 
-  private guardarEdicion(): void {
-    if (!this.altaValida || this.guardando || !this.editandoId) return;
-    const id = this.editandoId;
-    // Se calcula ANTES de guardar: después `seleccionado` ya es el registro nuevo.
-    const tocoIdentidad = this.identidadTocada;
+  guardarFormulario(): void {
+    if (this.guardando) return;
+    if (this.requiereSucursalOperacion) {
+      this.errorFormulario = 'Selecciona la sucursal de operación en la barra superior antes de guardar.';
+      return;
+    }
+    if (!this.validarRegistro()) return;
+    const solicitud: RegistroGrupoFamiliar = {
+      persona: this.sinVacios(this.formPersona),
+      beneficiarios: this.beneficiariosEnFormulario.map(b => ({
+        parentesco: b.parentesco,
+        fechaInicio: b.fechaInicio,
+        ...(b.existente ? { personaId: b.existente.id } : { persona: this.sinVacios(b.persona) })
+      }))
+    };
+    const vigente = this.afiliacionVigente;
+    const a = this.formAfiliacion;
+    if (this.afiliacionBloqueada && vigente) {
+      const correcciones = this.sinVacios({
+        enteGestor: a['enteGestor'],
+        numeroPatronal: a['numeroPatronal'],
+        cargo: a['cargo'],
+        regional: this.regionalEnteGestor,
+        totalGanado: a['totalGanado'],
+        ...(this.condicionPideDetalle ? { condicionDetalle: a['condicionDetalle'] } : {}),
+        ...(this.condicionPideResolucion ? { nroResolucionAsuss: a['nroResolucionAsuss'] } : {})
+      });
+      const comoTexto = (v: unknown) => v == null || v === '' ? null : String(v);
+      const cambios: Record<string, string | null> = {};
+      for (const [campo, valor] of Object.entries(correcciones)) {
+        if (comoTexto(valor) !== comoTexto(vigente[campo as keyof Afiliacion])) cambios[campo] = valor;
+      }
+      if (Object.keys(cambios).length) solicitud.correccion = { id: vigente.id, datos: cambios };
+    } else if (a['condicion']) {
+      const datosAfiliacion = this.sinVacios(a);
+      solicitud.afiliacion = {
+        ...datosAfiliacion,
+        regional: this.regionalEnteGestor || null,
+        empleadorId: a['empleadorId'] ? Number(a['empleadorId']) : null,
+        totalGanado: datosAfiliacion['totalGanado'] === null ? null : Number(datosAfiliacion['totalGanado'])
+      };
+    }
+    const editando = this.editandoId !== null;
     this.guardando = true;
-
-    // A diferencia del alta, acá sí se mandan todos los campos: vaciar un
-    // teléfono es una edición válida. Lo que va en blanco viaja como null —
-    // una cadena vacía guardada en el documento vuelve invisible a la persona
-    // en toda búsqueda por CI.
-    this.padron.actualizarPersona(id, this.sinVacios(this.formPersona)).pipe(
-      switchMap(persona => this.guardarAfiliacionEditada(id).pipe(
-        // Un fallo conserva la identidad registrada y el formulario para reintentar.
-        switchMap(aviso => of({ persona, aviso }))
-      ))
-    ).subscribe({
-      next: ({ persona, aviso }) => {
+    this.padron.guardarGrupoFamiliar(solicitud, this.editandoId).subscribe({
+      next: persona => {
         this.guardando = false;
         this.editandoId = null;
-        this.avisar(
-          aviso ?? (tocoIdentidad && persona.derechos.estadoIdentidad === 'PENDIENTE'
-            ? 'Datos actualizados. Cambió la identidad: hay que contrastar de nuevo con el SEGIP.'
-            : 'Datos actualizados')
-        );
-        this.seleccionado = persona;
-        this.vista = 'detalle';
-        this.cargarDetalle(id);
+        this.avisar(solicitud.beneficiarios.length ? 'Grupo familiar registrado' :
+          editando ? 'Datos guardados' : 'Persona registrada');
+        this.abrir(persona);
       },
       error: err => {
         this.guardando = false;
@@ -294,88 +429,83 @@ export class PersonasPage implements OnInit {
     });
   }
 
-  /**
-   * La persona ya se contrastó alguna vez pero volvió a PENDIENTE: alguien
-   * editó sus datos de identidad después de esa contrastación.
-   */
   get requiereRevalidacion(): boolean {
-    return !!this.validaciones.length
-      && this.seleccionado?.derechos.estadoIdentidad === 'PENDIENTE';
+    return !!this.validaciones.length && this.seleccionado?.derechos.estadoIdentidad === 'PENDIENTE';
   }
 
-  /**
-   * Según el estado de la persona, la sección de afiliación corrige la vigente
-   * o crea la primera. Devuelve el aviso a mostrar, o null si no hubo nada que
-   * hacer. Propaga errores para conservar el formulario y permitir reintentar.
-   */
-  private guardarAfiliacionEditada(personaId: number): Observable<string | null> {
-    const a = this.formAfiliacion;
-    const vigente = this.afiliacionVigente;
+  get permiteBeneficiarios(): boolean {
+    return this.afiliacionBloqueada || !!this.formAfiliacion['condicion'];
+  }
 
-    if (vigente) {
-      // El detalle sólo se manda si la afiliación vigente es OTROS: en
-      // cualquier otra condición el servidor lo rechaza, y con razón.
-      const corrigeDetalle = vigente.condicion === CONDICION_CON_DETALLE;
-      const correcciones = this.sinVacios({
-        enteGestor: a['enteGestor'],
-        numeroPatronal: a['numeroPatronal'],
-        cargo: a['cargo'],
-        regional: a['regional'],
-        totalGanado: a['totalGanado'],
-        ...(corrigeDetalle ? { condicionDetalle: a['condicionDetalle'] } : {})
-      });
-      const campos = ['enteGestor', 'numeroPatronal', 'cargo', 'regional', 'totalGanado',
-        ...(corrigeDetalle ? ['condicionDetalle'] : [])] as (keyof Afiliacion)[];
-      // El formulario guarda todo como texto y la respuesta trae el total
-      // ganado como número: sin normalizar, 4500 nunca sería igual a '4500' y
-      // cada guardado escribiría una corrección que no corrigió nada.
-      const comoTexto = (v: unknown) => (v === null || v === undefined || v === '' ? null : String(v));
-      const sinCambios = campos.every(c => comoTexto(correcciones[c]) === comoTexto(vigente[c]));
-      if (sinCambios) return of(null);
+  agregarBeneficiario(): void {
+    this.beneficiariosEnFormulario.push({
+      modo: 'nuevo', persona: this.formularioVacio(), parentesco: '',
+      fechaInicio: this.formAfiliacion['fechaInicio'], consulta: '', resultados: [], existente: null
+    });
+  }
 
-      return this.padron.actualizarAfiliacion(vigente.id, correcciones).pipe(
-        switchMap(() => of('Datos de identidad y afiliación actualizados')),
-        // Propagar el fallo mantiene el formulario abierto y conserva el borrador.
-      );
-    }
+  quitarBeneficiario(indice: number): void {
+    this.beneficiariosEnFormulario.splice(indice, 1);
+  }
 
-    // Sin afiliación vigente: se crea si el usuario llenó lo mínimo.
-    if (!a['enteGestor'] || !a['condicion']) return of(null);
+  buscarBeneficiario(b: BeneficiarioEnFormulario): void {
+    const consulta = b.consulta.trim();
+    b.existente = null;
+    b.resultados = [];
+    this.padron.buscar(consulta).subscribe({
+      next: resultados => {
+        if (b.modo === 'existente' && consulta === b.consulta.trim()) {
+          b.resultados = resultados.filter(p => p.id !== this.editandoId);
+          if (!b.resultados.length) this.avisar('No se encontraron personas con esos datos');
+        }
+      },
+      error: () => this.avisar('No se pudo buscar a la persona')
+    });
+  }
 
-    return this.padron.crearAfiliacion({
-      personaId,
-      enteGestor: a['enteGestor'],
-      condicion: a['condicion'],
-      condicionDetalle: a['condicionDetalle'] || null,
-      empleadorId: a['empleadorId'] ? Number(a['empleadorId']) : null,
-      numeroPatronal: a['numeroPatronal'] || null,
-      totalGanado: a['totalGanado'] === '' ? null : Number(a['totalGanado']),
-      cargo: a['cargo'] || null,
-      regional: a['regional'] || null,
-      fechaInicio: a['fechaInicio'] || new Date().toISOString().slice(0, 10)
-    }).pipe(
-      switchMap(() => of('Datos actualizados y persona afiliada')),
-      // Un fallo se corrige en este mismo formulario, sin repetir el alta.
-    );
+  cambiarModoBeneficiario(b: BeneficiarioEnFormulario): void {
+    b.existente = null;
+    b.resultados = [];
+  }
+
+  nombreInvalido(datos: Record<string, string>, original?: Paciente | null): boolean {
+    return CAMPOS_NOMBRE.some(campo => {
+      const valor = datos[campo]?.trim();
+      const anterior = original?.[campo as 'nombres' | 'primerApellido' | 'segundoApellido']?.trim();
+      return !!valor && valor.toUpperCase() !== anterior?.toUpperCase() && !NOMBRE_VALIDO.test(valor);
+    });
+  }
+
+  faltantesRegistro(datos: Record<string, string>): string[] {
+    return Object.keys(CAMPOS_REGISTRO).filter(campo => !datos[campo]?.trim());
+  }
+
+  private identidadValida(p: Record<string, string>, original?: Paciente | null): boolean {
+    return !!(p['nombres']?.trim() && p['primerApellido']?.trim() && p['fechaNacimiento'] && p['sexo'])
+      && (p['tipoDocumento'] !== 'CI' || !p['numeroDocumento']?.trim() || !!p['lugarExpedicion'])
+      && !this.nombreInvalido(p, original);
   }
 
   /** Lo que está en blanco es "sin dato" (null), no una cadena vacía. */
-  private sinVacios(form: Record<string, string>): Record<string, string | null> {
+  private sinVacios(form: Record<string, string | number | null | undefined>): Record<string, string | null> {
     const datos: Record<string, string | null> = {};
     Object.keys(form).forEach(clave => {
-      const valor = (form[clave] ?? '').trim();
+      const valor = String(form[clave] ?? '').trim();
       datos[clave] = valor === '' ? null : valor;
     });
     return datos;
   }
 
-  private mensaje(err: unknown): string {
+  private mensaje(err: unknown, alternativa = 'No se pudieron guardar los datos. Intente nuevamente.'): string {
     const respuesta = err as { error?: { error?: { message?: string }; message?: string } };
-    return respuesta?.error?.error?.message || respuesta?.error?.message || 'No se pudieron guardar los datos. Intente nuevamente.';
+    return respuesta?.error?.error?.message || respuesta?.error?.message  || alternativa;
   }
   get erroresRegistro(): Record<string, string> {
     const errores: Record<string, string> = {};
     const p = this.formPersona, a = this.formAfiliacion;
+    if (this.editandoId === null) {
+      for (const campo of this.faltantesRegistro(p)) errores['persona.' + campo] = CAMPOS_REGISTRO[campo];
+    }
     if (!p['nombres']?.trim()) errores['persona.nombres'] = 'Ingrese los nombres.';
     if (!p['primerApellido']?.trim()) errores['persona.primerApellido'] = 'Ingrese el primer apellido.';
     if (!p['fechaNacimiento']) errores['persona.fechaNacimiento'] = 'Ingrese la fecha de nacimiento.';
@@ -383,7 +513,7 @@ export class PersonasPage implements OnInit {
     if (p['tipoDocumento'] === 'CI' && p['numeroDocumento']?.trim() && !p['lugarExpedicion']) errores['persona.lugarExpedicion'] = 'Seleccione el lugar de expedición del documento.';
     const correo = p['correoContacto']?.trim();
     if (correo && !/^[a-z0-9]+(?:\.[a-z0-9]+)*@[a-z0-9]+(?:\.[a-z0-9]+)+$/i.test(correo)) errores['persona.correoContacto'] = 'Ingrese un correo válido, por ejemplo nombre@correo.com.';
-    const afiliar = this.afiliacionBloqueada || ['condicion','empleadorId','numeroPatronal','totalGanado','cargo','regional','condicionDetalle'].some(c => String(a[c] ?? '').trim());
+    const afiliar = this.afiliacionBloqueada || ['condicion','empleadorId','numeroPatronal','totalGanado','cargo','condicionDetalle','nroResolucionAsuss'].some(c => String(a[c] ?? '').trim());
     if (afiliar) {
       if (!a['enteGestor']?.trim()) errores['afiliacion.enteGestor'] = 'Ingrese el ente gestor.';
       if (!this.afiliacionBloqueada) {
@@ -394,6 +524,22 @@ export class PersonasPage implements OnInit {
       if (this.condicionPideDetalle && !a['condicionDetalle']?.trim()) errores['afiliacion.condicionDetalle'] = 'Describa la condición Otros.';
       if (a['totalGanado'] !== '' && (!Number.isFinite(Number(a['totalGanado'])) || Number(a['totalGanado']) < 0)) errores['afiliacion.totalGanado'] = 'Ingrese un monto mayor o igual a cero.';
     }
+    for (const campo of CAMPOS_NOMBRE) {
+      if (this.nombreInvalido({ [campo]: p[campo] }, this.editandoId ? this.seleccionado : null)) {
+        errores['persona.' + campo] = 'Use letras sin tilde, Ñ y espacios.';
+      }
+    }
+    if (this.condicionPideResolucion && !a['nroResolucionAsuss']?.trim()) {
+      errores['afiliacion.nroResolucionAsuss'] = 'Ingrese el número de resolución ASUSS.';
+    }
+    if (this.beneficiariosEnFormulario.length && !this.permiteBeneficiarios) {
+      errores['afiliacion.condicion'] = 'Seleccione una condición para registrar beneficiarios.';
+    }
+    this.beneficiariosEnFormulario.forEach((b, i) => {
+      if (!b.parentesco || !b.fechaInicio || (b.modo === 'nuevo' ? (!this.identidadValida(b.persona) || !!this.faltantesRegistro(b.persona).length) : !b.existente)) {
+        errores['beneficiario.' + i] = 'Complete el parentesco, la fecha y los datos de la persona.';
+      }
+    });
     return errores;
   }
 
@@ -418,6 +564,7 @@ export class PersonasPage implements OnInit {
       enteGestor: a.enteGestor ?? '',
       condicion: a.condicion ?? '',
       condicionDetalle: a.condicionDetalle ?? '',
+      nroResolucionAsuss: a.nroResolucionAsuss ?? '',
       empleadorId: a.empleadorId != null ? String(a.empleadorId) : '',
       numeroPatronal: a.numeroPatronal ?? '',
       totalGanado: a.totalGanado != null ? String(a.totalGanado) : '',
@@ -427,68 +574,14 @@ export class PersonasPage implements OnInit {
     };
   }
 
-  /** ¿La edición tocó alguno de los campos que contrasta el SEGIP? */
-  private get identidadTocada(): boolean {
-    const p = this.seleccionado;
-    if (!p) return false;
-    const f = this.formPersona;
-    return f['tipoDocumento'] !== (p.tipoDocumento ?? '')
-      || f['numeroDocumento'] !== (p.numeroDocumento ?? '')
-      || f['complemento'] !== (p.complemento ?? '')
-      || f['nombres'] !== p.nombres
-      || f['primerApellido'] !== p.primerApellido
-      || f['segundoApellido'] !== (p.segundoApellido ?? '')
-      || f['fechaNacimiento'] !== (p.fechaNacimiento ?? '').slice(0, 10);
-  }
-
-  get altaValida(): boolean {
-    const p = this.formPersona;
-    const identidadOk = !!(p['nombres']?.trim() && p['primerApellido']?.trim() && p['fechaNacimiento'] && p['sexo']);
-    // Si se declara documento, la expedición es obligatoria (regla del backend).
-    const documentoOk = p['tipoDocumento'] !== 'CI' || !p['numeroDocumento']?.trim() || !!p['lugarExpedicion'];
-    return identidadOk && documentoOk;
-  }
-
-  guardarAlta(): void {
-    if (this.guardando || !this.validarRegistro()) return;
-    this.guardando = true;
-
-    // Se omiten los campos vacíos para no mandar cadenas en blanco donde el
-    // backend espera null.
-    const datos: Record<string, unknown> = {};
-    Object.keys(this.formPersona).forEach(clave => {
-      const valor = this.formPersona[clave];
-      if (valor !== '' && valor !== null && valor !== undefined) datos[clave] = valor;
-    });
-
-    if (this.formAfiliacion['condicion']) {
-      const a = this.formAfiliacion;
-      datos['afiliacionInicial'] = {
-        enteGestor: a['enteGestor'], condicion: a['condicion'], condicionDetalle: a['condicionDetalle'] || null,
-        empleadorId: a['empleadorId'] ? Number(a['empleadorId']) : null, numeroPatronal: a['numeroPatronal'] || null,
-        totalGanado: a['totalGanado'] === '' ? null : Number(a['totalGanado']), cargo: a['cargo'] || null,
-        regional: a['regional'] || null, fechaInicio: a['fechaInicio']
-      };
-    }
-    this.padron.crearPersona(datos as never).subscribe({
-      next: persona => {
-        this.guardando = false;
-        this.editandoId = null;
-        this.avisar(datos['afiliacionInicial'] ? 'Persona y afiliación registradas' : 'Persona registrada');
-        this.abrir(persona);
-      },
-      error: err => {
-        this.guardando = false;
-        this.errorFormulario = this.mensaje(err);
-        this.avisar(this.errorFormulario);
-      }
-    });
-  }
-
   // ── Acciones sobre el detalle ─────────────────────────────────────
 
   validarIdentidad(): void {
     if (!this.seleccionado) return;
+    if (this.requiereSucursalOperacion) {
+      this.avisar('Selecciona la sucursal de operación en la barra superior antes de contrastar con SEGIP.');
+      return;
+    }
     const id = this.seleccionado.id;
     this.padron.validarIdentidad(id).subscribe({
       next: v => {
@@ -498,7 +591,7 @@ export class PersonasPage implements OnInit {
           this.cargarDetalle(id);
         });
       },
-      error: () => this.avisar('No se pudo contrastar la identidad')
+      error: err => this.avisar(this.mensaje(err, 'No se pudo contrastar la identidad'))
     });
   }
 
@@ -630,6 +723,16 @@ export class PersonasPage implements OnInit {
     return this.observaciones(p).length ? 'leve' : null;
   }
 
+  readonly categoriasPadron: Record<CategoriaPadron, string> = {
+    TITULAR: 'Titular', BENEFICIARIO: 'Beneficiario', BAJA: 'De baja', OTRO: 'Sin afiliación vigente'
+  };
+
+  puedeCrearCarnet(p: Paciente, afiliacionAbierta = false): boolean {
+    if (!p.matricula) return false;
+    if (p.categoriaPadron) return p.categoriaPadron === 'TITULAR' || p.categoriaPadron === 'BENEFICIARIO';
+    return afiliacionAbierta || !!p.titularPersonaId || (p.derechos.vigente && p.derechos.estadoAfiliacion === 'ACTIVA');
+  }
+
   contexto(p: Paciente): string {
     if (p.rol === 'BENEFICIARIO') {
       return `${p.parentesco ? ETIQUETA_PARENTESCO[p.parentesco] : 'Beneficiario'} de ${p.titularNombre ?? '—'}`;
@@ -687,6 +790,7 @@ export class PersonasPage implements OnInit {
       telefono: p.telefono ?? '',
       telefonoMovil: p.telefonoMovil ?? '',
       direccion: p.direccion ?? '',
+      zona: p.zona ?? '',
       correoContacto: p.correoContacto ?? '',
       nombreContacto: p.nombreContacto ?? '',
       numeroContacto: p.numeroContacto ?? '',
@@ -699,15 +803,15 @@ export class PersonasPage implements OnInit {
       tipoDocumento: 'CI', numeroDocumento: '', complemento: '', lugarExpedicion: '',
       nombres: '', primerApellido: '', segundoApellido: '', fechaNacimiento: '',
       sexo: '', nacionalidad: 'BOLIVIANA', estadoCivil: '',
-      telefono: '', telefonoMovil: '', direccion: '', grupoSanguineo: ''
+      telefono: '', telefonoMovil: '', direccion: '', zona: '', grupoSanguineo: ''
       ,correoContacto: '', nombreContacto: '', numeroContacto: ''
     };
   }
 
   private afiliacionVacia(): Record<string, string> {
     return {
-      enteGestor: 'CNS', condicion: '', condicionDetalle: '', empleadorId: '', numeroPatronal: '',
-      totalGanado: '', cargo: '', regional: '', fechaInicio: new Date().toISOString().slice(0, 10)
+      enteGestor: this.auth.obtenerEstablecimientoOperacion()?.stb_ente_gestor || 'CNS', condicion: '', condicionDetalle: '', nroResolucionAsuss: '', empleadorId: '', numeroPatronal: '',
+      totalGanado: '', cargo: '', regional: this.regionalDeSesion ?? '', fechaInicio: new Date().toISOString().slice(0, 10)
     };
   }
 

@@ -1,6 +1,6 @@
 const { habilitado } = require('./servidor-principal-local');
 const base = { variables: {
-  DATABASE_URL: 'postgresql://usuario:clave@localhost:5432/integra', NODE_ENV: 'development',
+  DATABASE_URL: 'postgresql://localhost:5432/integra', NODE_ENV: 'development',
   SERVIDOR_PRINCIPAL_LOCAL: '1', SERVIDOR_PRINCIPAL_EQUIPO: 'equipo-desarrollo', SERVIDOR_PRINCIPAL_BASE: 'integra',
 }, plataforma: 'win32', equipo: 'equipo-desarrollo' };
 
@@ -10,13 +10,13 @@ test('solo habilita la base local configurada en el equipo de desarrollo', () =>
   expect(habilitado({...base, equipo:'otro-servidor'})).toBe(false);
   for (const cambios of [
     {NODE_ENV:'production'}, {SERVIDOR_PRINCIPAL_LOCAL:'0'}, {SERVIDOR_PRINCIPAL_BASE:'otra_base'},
-    {DATABASE_URL:'postgresql://usuario:clave@servidor-remoto:5432/integra'},
+    {DATABASE_URL:'postgresql://servidor-remoto:5432/integra'},
   ]) expect(habilitado({...base, variables:{...base.variables,...cambios}})).toBe(false);
 });
 
 
 const produccion = { plataforma: 'linux', equipo: 'central-linux', variables: {
-  DATABASE_URL: 'postgresql://usuario:clave@postgres-interno:5432/integra_central', NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://postgres-interno:5432/integra_central', NODE_ENV: 'production',
   INTEGRA_PERFIL_SERVIDOR: 'principal', SERVIDOR_PRINCIPAL_HABILITADO: '1', SERVIDOR_PRINCIPAL_BASE: 'integra_central',
 } };
 test('habilita el principal Linux con configuración explícita de perfil y base', () => {

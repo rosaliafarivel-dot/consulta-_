@@ -67,6 +67,13 @@ const CAUSALES = {
     documentos: ['AVC_04', 'CERTIFICADO_DEFUNCION'],
     obligatorios: ['CERTIFICADO_DEFUNCION'],
   },
+  EXCEPCIONAL: {
+    tipo: 'TITULAR',
+    etiqueta: 'Baja excepcional por accidente',
+    documentos: [],
+    obligatorios: [],
+    exigeDetalle: true,
+  },
   DIVORCIO: {
     tipo: 'BENEFICIARIO',
     etiqueta: 'Divorcio o desvinculación',

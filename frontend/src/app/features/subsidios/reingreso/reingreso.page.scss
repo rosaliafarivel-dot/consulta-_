@@ -1,0 +1,63 @@
+.filtros,
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.filtros ion-searchbar {
+  flex: 1 1 300px;
+  padding-inline: 0;
+}
+
+.formulario,
+.tabla-contenedor {
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg);
+}
+
+.formulario {
+  margin-block-end: var(--space-4);
+  padding: var(--space-4);
+
+  h2 { margin-top: 0; }
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-4);
+}
+
+.tabla-contenedor { overflow: auto; }
+
+table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+
+  td,
+  th {
+    padding: var(--space-3);
+    border-bottom: 1px solid var(--glass-border-soft);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+
+  p {
+    margin: var(--space-1) 0 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.auditoria {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.error { color: var(--status-danger); }

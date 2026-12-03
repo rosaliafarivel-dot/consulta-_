@@ -26,21 +26,15 @@
   @media (prefers-color-scheme: dark) { background: rgba(158, 158, 158, 0.2); }
 }
 
-// ── Back link (vista carnet) ─────────────────────────────────────
-.back-link {
+.hint-busqueda {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.9rem;
-  color: var(--ion-color-primary);
-  cursor: pointer;
-  font-weight: 500;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ion-color-medium);
 
-  &:hover { opacity: 0.8; }
-  ion-icon { font-size: 1.1rem; }
+  ion-spinner { width: 16px; height: 16px; }
 }
-
-.hint-busqueda { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ion-color-medium); ion-spinner { width: 16px; height: 16px; } }
 
 .busqueda-form {
   max-width: 480px;
@@ -84,6 +78,7 @@
 // Toolbar volver / imprimir
 .carnet-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 16px;
@@ -123,6 +118,13 @@
 .carnet-titulo { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
 .carnet-variante { max-width: 360px; margin-bottom: 12px; }
 
+.carnet-opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin-bottom: var(--space-3);
+}
+
 .carnet-marco {
   display: block;
   width: 100%;
@@ -153,7 +155,7 @@
   img { width: 100%; height: 100%; object-fit: cover; }
   ion-icon { font-size: 28px; }
 }
-.foto-texto { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; small { color: var(--ion-color-medium); } }
+.foto-texto { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .foto-botones { display: flex; gap: 4px; align-items: center; }
 
 .carnet-nota {
@@ -167,4 +169,23 @@
   gap: 6px;
 
   ion-icon { font-size: 16px; flex-shrink: 0; }
+}
+
+
+.controles-visor {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2, 8px);
+
+  ion-select { width: min(100%, 260px); }
+}
+
+
+.visor-y-editor--foto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3, 12px);
+
+  @media (max-width: 880px) { grid-template-columns: minmax(0, 1fr); }
 }

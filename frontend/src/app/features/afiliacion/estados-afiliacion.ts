@@ -83,6 +83,8 @@ export const CONDICIONES = [
   { valor: 'RENTISTA', etiqueta: 'Rentista' },
   { valor: 'DERECHOHABIENTE', etiqueta: 'Derecho habiente' },
   { valor: 'OTROS', etiqueta: 'Otros' },
+  { valor: 'VOLUNTARIO', etiqueta: 'Voluntario' },
+  { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
 ];
 
 /**

@@ -1,9 +1,11 @@
+const ApiError = require('../../utils/api-error');
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./personas.service');
+const grupoFamiliar = require('./grupo-familiar.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const { q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit } = req.query;
-  res.json({ data: await service.listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit }) });
+  const { q, rol, categoriaPadron, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit } = req.query;
+  res.json({ data: await service.listar({ q, rol, categoriaPadron, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page, limit }) });
 });
 
 const sugerenciasReserva = asyncHandler(async (req, res) => {
@@ -39,4 +41,18 @@ const actualizar = asyncHandler(async (req, res) => {
   res.json({ data: await service.actualizar(req.params.id, req.body || {}, req) });
 });
 
-module.exports = { sugerenciasReserva, listar, obtener, beneficiarios, verificarDerechos, crear, actualizar };
+const guardarGrupo = asyncHandler(async (req, res) => {
+  const id = req.params.id === undefined ? null : Number(req.params.id);
+  if (id !== null && (!Number.isInteger(id) || id <= 0)) {
+    throw new ApiError(400, 'persona_invalida', 'Identificador de persona inválido');
+  }
+  const data = await grupoFamiliar.guardar({ ...req.body, titularId: id }, req);
+  res.status(id === null ? 201 : 200).json({ data });
+});
+
+const preverMatricula = asyncHandler(async (req, res) => {
+  const matricula = await service.preverMatricula(req.query.base);
+  res.set('Cache-Control', 'private, no-store').json({ data: { matricula } });
+});
+
+module.exports = { preverMatricula, guardarGrupo, sugerenciasReserva, listar, obtener, beneficiarios, verificarDerechos, crear, actualizar };

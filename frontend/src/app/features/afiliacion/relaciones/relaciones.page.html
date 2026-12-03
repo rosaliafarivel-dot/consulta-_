@@ -91,7 +91,17 @@
       subtitulo="No hay relaciones familiares con ese filtro."></app-empty-state>
 
     <ng-container *ngIf="!cargando && relaciones.length">
-      <p class="recuento">{{ relaciones.length }} {{ relaciones.length === 1 ? 'vínculo' : 'vínculos' }}</p>
+      <p class="recuento">{{ totalRelaciones }} {{ totalRelaciones === 1 ? 'vínculo' : 'vínculos' }}</p>
+
+      <nav class="paginacion" *ngIf="totalPaginas > 1" aria-label="Paginación de relaciones familiares">
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina - 1)" [disabled]="pagina <= 1">
+          <ion-icon slot="start" name="chevron-back-outline"></ion-icon>Anterior
+        </ion-button>
+        <span>Página {{ pagina }} de {{ totalPaginas }}</span>
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina + 1)" [disabled]="pagina >= totalPaginas">
+          Siguiente<ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+        </ion-button>
+      </nav>
 
       <ul class="vinculos">
         <li
@@ -131,6 +141,16 @@
           </div>
         </li>
       </ul>
+
+      <nav class="paginacion" *ngIf="totalPaginas > 1" aria-label="Paginación de relaciones familiares">
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina - 1)" [disabled]="pagina <= 1">
+          <ion-icon slot="start" name="chevron-back-outline"></ion-icon>Anterior
+        </ion-button>
+        <span>Página {{ pagina }} de {{ totalPaginas }}</span>
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina + 1)" [disabled]="pagina >= totalPaginas">
+          Siguiente<ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+        </ion-button>
+      </nav>
     </ng-container>
 
   </app-page-scaffold>

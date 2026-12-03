@@ -10,13 +10,10 @@ export const VIGENCIA_ANIOS = 5;
  * Regional que se imprime cuando la afiliación no la trae. El padrón anterior
  * era todo "LA PAZ" (archivo `aseguradoslp`).
  */
-export const REGIONAL_POR_DEFECTO = 'LA PAZ';
+export const REGIONAL_POR_DEFECTO = 'SIN REGIONAL';
 
-/** Firmas del reverso. Las firmas manuscritas están en la imagen de fondo. */
-export const FIRMANTES: ReadonlyArray<{ nombre: string; cargo: string }> = [
-  { nombre: 'Lic. Cristina Cuellar Soliz', cargo: 'Encargado de Afiliaciones' },
-  { nombre: 'Dr. Endhir Manuel Valle Larrea', cargo: 'Jefe Médico' },
-];
+/** Identificación de la encargada en el pie de firma del reverso. */
+export const FIRMA_AFILIACIONES = { nombre: 'Celina Montaño Iturri', documento: 'CI 4890158 LP', cargo: 'Encargada de Afiliaciones' } as const;
 
 /**
  * Teléfonos que se imprimen en el reverso. Son los del sistema anterior.
@@ -45,7 +42,7 @@ export const TEXTO_LEGAL = {
  */
 export const QR_CONTENIDO: 'completo' | 'matricula' = 'completo';
 
-export type CampoQr = 'nombre' | 'matricula' | 'documento' | 'regional' | 'sangre' | 'direccion' | 'telefono';
+export type CampoQr = 'nombre' | 'matricula' | 'documento' | 'regional' | 'empresa' | 'sangre' | 'direccion' | 'telefono';
 
 /**
  * Campos del QR en modo 'completo'. Cada campo extra agranda el código y achica sus módulos:
@@ -54,12 +51,20 @@ export type CampoQr = 'nombre' | 'matricula' | 'documento' | 'regional' | 'sangr
  * impresa puede no leer. Se dejan afuera por eso y porque son datos personales que no hace falta
  * llevar en la tarjeta.
  */
-export const QR_CAMPOS: ReadonlyArray<CampoQr> = ['nombre', 'matricula', 'documento', 'regional', 'sangre'];
+export const QR_CAMPOS: ReadonlyArray<CampoQr> = ['nombre', 'matricula', 'documento', 'regional', 'empresa', 'sangre'];
 
 /** Nivel de corrección de errores del QR. 'L' = menos módulos (más fácil de leer a 17 mm); 'M' resiste más desgaste. */
 export const QR_CORRECCION: 'L' | 'M' = 'L';
 
 export type VarianteLetra = 'normal' | 'grande';
+
+export const TIPOGRAFIAS_CARNET = [
+  { valor: 'Saira', etiqueta: 'Saira condensada' },
+  { valor: 'helvetica', etiqueta: 'Helvetica' },
+  { valor: 'times', etiqueta: 'Times' },
+] as const;
+
+export type TipografiaCarnet = typeof TIPOGRAFIAS_CARNET[number]['valor'];
 
 /** Cuerpo de letra, en puntos, por variante. La grande corresponde a `credencialresp.php` del sistema anterior (8 pt). */
 export const LETRAS: Record<VarianteLetra, { etiqueta: number; valor: number }> = {

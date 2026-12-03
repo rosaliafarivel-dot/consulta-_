@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { Afiliacion, Paciente } from '../../../core/models/persona.model';
 import { ETIQUETA_PARENTESCO } from '../estados-afiliacion';
 import {
-  CampoQr, FIRMANTES, QR_CAMPOS, QR_CONTENIDO, QR_CORRECCION, REGIONAL_POR_DEFECTO, VIGENCIA_ANIOS,
+  CampoQr, QR_CAMPOS, QR_CONTENIDO, QR_CORRECCION, REGIONAL_POR_DEFECTO, VIGENCIA_ANIOS,
 } from './carnet.config';
 
 /**
@@ -13,6 +13,8 @@ import {
  */
 
 export interface DatosCarnet {
+  numeroEmision?: string | null;
+  firmaRegional?: { jefeMedico: string; firmaDataUrl: string } | null;
   tipo: 'asegurado' | 'beneficiario';
   /** "TITULAR" o el parentesco ("HIJO/A", "CÓNYUGE"…). */
   rotulo: string;
@@ -24,10 +26,11 @@ export interface DatosCarnet {
   empresa: string | null;
   numeroPatronal: string | null;
   direccion: string | null;
-  /** Contacto de emergencia (el `numref` del padrón anterior). Si no hay, la línea no se imprime. */
-  telefonoEmergencia: string | null;
+  /** Teléfono que el operador puede confirmar para este carnet. */
+  telefonoReferencia: string | null;
   /** Solo en el carnet de beneficiario. */
   titularNombre: string | null;
+  titularMatricula: string | null;
   emitido: string;
   valido: string;
   /** Lo que codifica el QR; null si la persona no tiene matrícula ni documento. */
@@ -85,7 +88,7 @@ export function identificador(p: Pick<Paciente, 'matricula' | 'numeroDocumento' 
  * `QR_CAMPOS` (como el sistema anterior); las líneas sin dato se omiten en vez de imprimir "null".
  */
 export function contenidoQr(
-  d: Omit<DatosCarnet, 'qrTexto' | 'qrEtiqueta'>, telefono: string | null,
+  d: Omit<DatosCarnet, 'qrTexto' | 'qrEtiqueta'>,
   modo = QR_CONTENIDO, campos: ReadonlyArray<CampoQr> = QR_CAMPOS,
 ): string | null {
   if (!(d.matricula ?? d.documento)) return null;
@@ -96,18 +99,21 @@ export function contenidoQr(
     matricula: ['Matrícula', d.matricula],
     documento: ['C.I.', d.documento],
     regional: ['Regional', d.regional],
+    empresa: ['Empresa', d.empresa],
     sangre: ['T. de sangre', d.grupoSanguineo],
     direccion: ['Dirección', d.direccion],
-    telefono: ['Contacto', telefono],
+    telefono: ['Tel. de referencia', d.telefonoReferencia],
   };
   return campos.map(c => lineas[c]).filter(([, v]) => !!v).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
-/** Teléfono propio de la persona (celular antes que fijo). */
-const telefonoDe = (p: Pick<Paciente, 'telefono' | 'telefonoMovil'>): string | null => p.telefonoMovil || p.telefono || null;
+export function telefonoReferenciaValido(valor: string): boolean {
+  const digitos = valor.replace(/\D/g, '').length;
+  return valor.length <= 30 && /^\+?[\d ().-]+$/.test(valor) && digitos >= 5 && digitos <= 20;
+}
 
 function armar(
-  base: Pick<DatosCarnet, 'tipo' | 'rotulo' | 'titularNombre'>,
+  base: Pick<DatosCarnet, 'tipo' | 'rotulo' | 'titularNombre' | 'titularMatricula'>,
   p: Paciente, afiliacion: Afiliacion | null, empleador: string | null, hoy: Date, c: ComplementosCarnet,
 ): DatosCarnet {
   const sinQr = {
@@ -115,24 +121,27 @@ function armar(
     nombreCompleto: nombreParaCarnet(p),
     matricula: p.matricula ?? null,
     documento: formatearDocumento(p),
-    regional: afiliacion?.regional?.trim() || REGIONAL_POR_DEFECTO,
+    regional: afiliacion?.regional?.trim() || p.regional?.trim() || REGIONAL_POR_DEFECTO,
     grupoSanguineo: p.grupoSanguineo ?? null,
     empresa: empleador,
     numeroPatronal: afiliacion?.numeroPatronal ?? afiliacion?.empleador?.numeroPatronal ?? null,
     direccion: p.direccion?.trim() || null,
-    telefonoEmergencia: c.telefonoEmergencia ?? null,
+    telefonoReferencia: [c.telefonoEmergencia, p.telefonoMovil, p.telefono]
+      .map(valor => valor?.trim() || '')
+      .find(telefonoReferenciaValido) ?? null,
     emitido: fechaCarnet(hoy),
     valido: fechaCarnet(sumarAnios(hoy, VIGENCIA_ANIOS)),
     fotoDataUrl: c.fotoDataUrl ?? null,
   };
-  return { ...sinQr, qrTexto: contenidoQr(sinQr, telefonoDe(p)), qrEtiqueta: identificador(p) };
+  return { ...sinQr, qrTexto: contenidoQr(sinQr), qrEtiqueta: identificador(p) };
 }
 
 export function datosCarnetTitular(
   p: Paciente, afiliacion: Afiliacion | null, hoy = new Date(), complementos: ComplementosCarnet = {},
 ): DatosCarnet {
   const empleador = p.empleador?.razonSocial ?? afiliacion?.empleador?.razonSocial ?? null;
-  return armar({ tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null }, p, afiliacion, empleador, hoy, complementos);
+  return armar({ tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null, titularMatricula: p.matricula ?? null },
+    p, afiliacion, empleador, hoy, complementos);
 }
 
 /** El beneficiario no tiene empleador ni número patronal propios: son los del titular. */
@@ -142,7 +151,10 @@ export function datosCarnetBeneficiario(
   const parentesco = b.parentesco ? (ETIQUETA_PARENTESCO[b.parentesco] ?? b.parentesco) : 'Beneficiario';
   const empleador = titular.empleador?.razonSocial ?? afiliacionTitular?.empleador?.razonSocial ?? null;
   return armar(
-    { tipo: 'beneficiario', rotulo: parentesco.toUpperCase(), titularNombre: nombreParaCarnet(titular) },
+    {
+      tipo: 'beneficiario', rotulo: parentesco.toUpperCase(), titularNombre: nombreParaCarnet(titular),
+      titularMatricula: titular.matricula ?? null,
+    },
     b, afiliacionTitular, empleador, hoy, complementos,
   );
 }
@@ -187,5 +199,3 @@ export function tramosQr(matriz: boolean[][]): { fila: number; col: number; larg
   });
   return tramos;
 }
-
-export { FIRMANTES };

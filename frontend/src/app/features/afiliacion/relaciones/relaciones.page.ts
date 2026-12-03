@@ -29,6 +29,11 @@ export class RelacionesPage implements OnInit, OnDestroy {
   readonly tiposDocumento = TIPOS_DOCUMENTO;
 
   relaciones: RelacionFamiliar[] = [];
+  pagina = 1;
+  readonly porPagina = 50;
+  totalRelaciones = 0;
+  totalPaginas = 0;
+  private relacionesCompletasFallback: RelacionFamiliar[] | null = null;
   cargando = false;
   filtroEstado = '';
   readonly estados = [
@@ -112,14 +117,41 @@ export class RelacionesPage implements OnInit, OnDestroy {
 
   aplicarEstado(estado: string): void {
     this.filtroEstado = estado;
+    this.pagina = 1;
+    this.relacionesCompletasFallback = null;
+    this.cargar();
+  }
+
+  cambiarPagina(pagina: number): void {
+    if (pagina < 1 || pagina > this.totalPaginas || pagina === this.pagina) return;
+    this.pagina = pagina;
+    if (this.relacionesCompletasFallback) {
+      this.mostrarPaginaFallback();
+      return;
+    }
     this.cargar();
   }
 
   cargar(): void {
+    if (this.relacionesCompletasFallback) {
+      this.mostrarPaginaFallback();
+      return;
+    }
     this.cargando = true;
-    this.padron.listarRelaciones({ estado: this.filtroEstado || undefined }).subscribe({
-      next: lista => {
-        this.relaciones = lista;
+    this.padron.listarRelaciones({ estado: this.filtroEstado || undefined, pagina: this.pagina, porPagina: this.porPagina }).subscribe({
+      next: respuesta => {
+        if (Array.isArray(respuesta)) {
+          // Compatibilidad con API anterior mientras se actualiza el servidor.
+          this.relacionesCompletasFallback = respuesta;
+          this.totalRelaciones = respuesta.length;
+          this.totalPaginas = Math.ceil(respuesta.length / this.porPagina);
+          this.mostrarPaginaFallback();
+        } else {
+          this.relaciones = respuesta.data;
+          this.totalRelaciones = respuesta.paginacion.total;
+          this.totalPaginas = respuesta.paginacion.totalPaginas;
+          this.pagina = respuesta.paginacion.pagina;
+        }
         this.cargando = false;
       },
       error: () => {
@@ -127,6 +159,16 @@ export class RelacionesPage implements OnInit, OnDestroy {
         this.avisar('No se pudieron cargar las relaciones');
       }
     });
+  }
+
+  private mostrarPaginaFallback(): void {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    this.relaciones = (this.relacionesCompletasFallback ?? []).slice(inicio, inicio + this.porPagina);
+  }
+
+  private recargarLista(): void {
+    this.relacionesCompletasFallback = null;
+    this.cargar();
   }
 
   // ── Alta ──────────────────────────────────────────────────────────
@@ -238,7 +280,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
         this.avisar(r.estado === 'PENDIENTE'
           ? 'Vínculo creado como PENDIENTE: falta el documento que lo acredita'
           : 'Vínculo registrado');
-        this.cargar();
+        this.recargarLista();
       },
       error: err => {
         this.guardando = false;
@@ -268,7 +310,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
               return false;
             }
             this.padron.terminarRelacion(r.id, datos.motivo, datos.fechaFin).subscribe({
-              next: () => { this.avisar('Vínculo terminado'); this.cargar(); },
+              next: () => { this.avisar('Vínculo terminado'); this.recargarLista(); },
               error: err => this.avisar(err?.error?.error?.message ?? 'No se pudo terminar el vínculo')
             });
             return true;
@@ -292,7 +334,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
               estado: 'OBSERVADA',
               observacion: datos.observacion
             }).subscribe({
-              next: () => { this.avisar('Vínculo observado'); this.cargar(); },
+              next: () => { this.avisar('Vínculo observado'); this.recargarLista(); },
               error: err => this.avisar(err?.error?.error?.message ?? 'No se pudo observar el vínculo')
             });
           }
@@ -325,7 +367,7 @@ export class RelacionesPage implements OnInit, OnDestroy {
               numeroDocumento: datos.numeroDocumento,
               entidadEmisora: datos.entidadEmisora,
             }).subscribe({
-              next: () => { this.avisar('Vínculo acreditado correctamente'); this.cargar(); },
+              next: () => { this.avisar('Vínculo acreditado correctamente'); this.recargarLista(); },
               error: err => this.avisar(err?.error?.error?.message ?? 'No se pudo acreditar el vínculo')
             });
             return true;

@@ -3,9 +3,13 @@
     subtitulo="Registra formularios físicos, prepara lotes de desvinculación y consulta reconocimientos de subsidios.">
     <nav class="secciones" aria-label="Secciones de formularios y subsidios">
       <button type="button" *ngFor="let opcion of vistas" [class.activa]="vista === opcion"
-              [attr.aria-pressed]="vista === opcion" [disabled]="guardando" (click)="cambiar(opcion)">
+              [attr.aria-pressed]="vista === opcion" [disabled]="guardando" [routerLink]="['/subsidios', opcion]">
         {{ secciones[opcion].etiqueta }}
       </button>
+      <button type="button" [disabled]="guardando" routerLink="/subsidios/incapacidades">
+        Incapacidades temporales
+      </button>
+      <button type="button" [disabled]="guardando" routerLink="/subsidios/reingreso">Reingreso</button>
     </nav>
 
     <form class="panel formulario" *ngIf="vista === 'formularios'" #rango="ngForm"
@@ -33,7 +37,7 @@
       </div>
     </form>
 
-    <form class="panel formulario" *ngIf="vista === 'lotes'" #lote="ngForm"
+    <form class="panel formulario" *ngIf="vista === 'lotes' && !loteAbierto" #lote="ngForm"
           (ngSubmit)="lote.control.markAllAsTouched(); lote.valid && nuevoLote()">
       <h2>Nuevo lote de desvinculación</h2>
       <p class="ayuda">El lote se guarda como borrador para su revisión.</p>
@@ -48,8 +52,8 @@
             [placeholder]="cargandoEmpresas ? 'Cargando empresas…' : 'Selecciona una empresa'" placeholderBusqueda="Buscar por nombre o NIT">
           </app-select-buscable>
         </app-form-field>
-        <app-form-field label="Causal por defecto">
-          <ion-input name="causal" aria-label="Causal por defecto" [(ngModel)]="causal" [disabled]="guardando"></ion-input>
+        <app-form-field label="Causal por defecto" [required]="true">
+          <ion-input name="causal" aria-label="Causal por defecto" [(ngModel)]="causal" [disabled]="guardando" required></ion-input>
         </app-form-field>
         <app-form-field label="Fecha de desvinculación">
           <ion-input name="fecha" aria-label="Fecha de desvinculación" type="date" [(ngModel)]="fecha" [disabled]="guardando"></ion-input>
@@ -64,9 +68,10 @@
 
     <section class="panel formulario" *ngIf="vista === 'lotes' && loteAbierto as borrador">
       <div class="lote-cabecera">
-        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ borrador.causalPorDefecto }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy' }}</p></div>
-        <ion-button fill="clear" [disabled]="guardando" (click)="loteAbierto = null">Cerrar detalle</ion-button>
+        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ etiquetaCausal(borrador.causalPorDefecto) }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy' }}</p></div>
+        <ion-button fill="clear" [disabled]="guardando" (click)="volverAlListado()">Volver al listado</ion-button>
       </div>
+      <p *ngIf="borrador.documentos?.[0]?.numeroDocumento as resolucion">Resolución ASUSS {{ resolucion }}</p>
       <ng-container *ngIf="borrador.estado === 'BORRADOR'">
         <h3>Agregar trabajadores</h3>
         <p class="ayuda">Se muestran únicamente trabajadores con afiliación activa en esta empresa y sucursal. Seleccione los que incluirá en el borrador.</p>
@@ -86,22 +91,24 @@
           (paginaCambio)="candidatosPagina = $event; buscarCandidatos()"></app-paginador>
         <div class="acciones"><ion-button [disabled]="guardando || !seleccionados.size" (click)="agregarTrabajadores()">Agregar seleccionados ({{ seleccionados.size }})</ion-button></div>
       </ng-container>
+      <ng-container *ngIf="borrador.estado !== 'EMPRESA_DESAFILIADA'">
       <h3>Trabajadores incluidos ({{ borrador.detalles.length }})</h3>
       <div class="tabla-desplazamiento" tabindex="0" role="region" aria-label="Trabajadores incluidos en el lote">
         <table><thead><tr><th>Trabajador</th><th>Documento</th><th>Causal</th><th>Fecha</th><th>Acción</th></tr></thead>
           <tbody><tr *ngFor="let detalle of borrador.detalles">
             <td>{{ detalle.persona.primerApellido }} {{ detalle.persona.segundoApellido }} {{ detalle.persona.nombres }}</td>
-            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ detalle.causal }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy' }}</td>
+            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ etiquetaCausal(detalle.causal) }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy' }}</td>
             <td><ion-button *ngIf="borrador.estado === 'BORRADOR'" fill="clear" color="danger" size="small" [disabled]="guardando" (click)="quitarTrabajador(detalle.id)">Retirar</ion-button></td>
           </tr></tbody>
         </table>
       </div>
       <p class="ayuda" *ngIf="!borrador.detalles.length">El borrador aún no tiene trabajadores.</p>
-      <ion-button fill="outline" [disabled]="guardando" (click)="revisarLote()">Revisar borrador</ion-button>
+      <ion-button *ngIf="borrador.estado === 'BORRADOR'" fill="outline" [disabled]="guardando" (click)="revisarLote()">Revisar borrador</ion-button>
       <p role="status" *ngIf="revisionLote">{{ revisionLote }}</p>
+      </ng-container>
     </section>
 
-    <section class="panel listado" aria-labelledby="titulo-subsidios-listado">
+    <section #listadoLotes tabindex="-1" class="panel listado" aria-labelledby="titulo-subsidios-listado">
       <div class="controles">
         <h2 id="titulo-subsidios-listado">{{ secciones[vista].titulo }}</h2>
         <p class="ayuda" *ngIf="vista === 'reconocimientos'">Las solicitudes se generan a partir de un pago de subsidio registrado.</p>

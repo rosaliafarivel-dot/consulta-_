@@ -84,7 +84,10 @@ function generarMatricula({ fechaNacimiento, sexo, nombres, primerApellido, segu
  */
 async function generarMatriculaUnica(persona, estaTomada) {
   const base = generarMatricula(persona);
-  if (!base) return null;
+  return base ? siguienteMatricula(base, estaTomada) : null;
+}
+
+async function siguienteMatricula(base, estaTomada) {
   if (!(await estaTomada(base))) return base;
 
   // La norma habla de "un dígito adicional en número 1"; si ese también está
@@ -96,4 +99,4 @@ async function generarMatriculaUnica(persona, estaTomada) {
   throw new ApiError(409, 'matricula_sin_disponibilidad', 'No hay dígito de diferenciación libre para la matrícula generada. Solicite revisión antes de registrar otra persona con esos datos.');
 }
 
-module.exports = { generarMatricula, generarMatriculaUnica, MESES_MUJER };
+module.exports = { generarMatricula, generarMatriculaUnica, siguienteMatricula, MESES_MUJER };

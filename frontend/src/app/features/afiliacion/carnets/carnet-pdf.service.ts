@@ -1,6 +1,9 @@
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../../environments/environment';
 import { Injectable } from '@angular/core';
 import type { jsPDF } from 'jspdf';
-import { RECURSOS_CARNET, VarianteLetra } from './carnet.config';
+import { RECURSOS_CARNET, TipografiaCarnet, VarianteLetra } from './carnet.config';
 import { construirPdf, RecursosPdf } from './carnet-pdf';
 import { DatosCarnet } from './carnet.util';
 
@@ -18,6 +21,8 @@ export class CarnetPdfService {
   private recursos?: Promise<RecursosPdf>;
   private motor?: Promise<typeof jsPDF>;
 
+  constructor(private http: HttpClient) {}
+
   /** jsPDF pesa ~350 KB: se baja recién cuando se genera el primer carnet, no al abrir la aplicación. */
   private cargarMotor(): Promise<typeof jsPDF> {
     this.motor ??= import('jspdf').then(m => m.jsPDF);
@@ -32,14 +37,16 @@ export class CarnetPdfService {
         return respuesta.arrayBuffer();
       };
       const f = RECURSOS_CARNET.fuentes;
-      const [frente, reverso, logo, regular, semibold, bold] = await Promise.all([
+      const [frente, reverso, logo, regular, semibold, bold, firma] = await Promise.all([
         bajar(RECURSOS_CARNET.frente), bajar(RECURSOS_CARNET.reverso), bajar(RECURSOS_CARNET.logo),
         bajar(f.regular), bajar(f.semibold), bajar(f.bold),
+        firstValueFrom(this.http.get(`${environment.apiUrl}/carnets/firma-afiliaciones`, { responseType: 'arraybuffer' })),
       ]);
       return {
         fondoFrente: `data:image/jpeg;base64,${aBase64(frente)}`,
         fondoReverso: `data:image/jpeg;base64,${aBase64(reverso)}`,
         logoCaja: `data:image/png;base64,${aBase64(logo)}`,
+        firmaAfiliaciones: firma?.byteLength ? `data:image/png;base64,${aBase64(firma)}` : undefined,
         fuentes: { regular: aBase64(regular), semibold: aBase64(semibold), bold: aBase64(bold) },
       };
     })().catch(err => {
@@ -50,8 +57,8 @@ export class CarnetPdfService {
   }
 
   /** PDF con frente y reverso de cada carnet, en el orden recibido. */
-  async generar(carnets: DatosCarnet[], variante: VarianteLetra): Promise<Blob> {
+  async generar(carnets: DatosCarnet[], variante: VarianteLetra, vistaPrevia = false, tipografia: TipografiaCarnet = 'Saira'): Promise<Blob> {
     const [JsPdf, recursos] = await Promise.all([this.cargarMotor(), this.cargarRecursos()]);
-    return new Blob([construirPdf(JsPdf, recursos, carnets, variante)], { type: 'application/pdf' });
+    return new Blob([construirPdf(JsPdf, recursos, carnets, variante, vistaPrevia, tipografia)], { type: 'application/pdf' });
   }
 }

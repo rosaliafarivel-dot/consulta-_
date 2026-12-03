@@ -53,12 +53,12 @@ async function registrar(req, { operacion, entidad, entidadId, motivo, documento
  * Compara antes/después y deja una fila por campo modificado. Si nada cambió no
  * escribe nada, para que la auditoría no se llene de ruido.
  */
-async function registrarCambios(req, { entidad, entidadId, antes, despues, motivo, documentoRespaldoId }) {
+async function registrarCambios(req, { entidad, entidadId, antes, despues, motivo, documentoRespaldoId }, db = prisma) {
   const campos = Object.keys(despues).filter((c) => serializar(antes[c]) !== serializar(despues[c]));
   if (!campos.length) return 0;
 
   const { usuarioId, usuario } = await actorDe(req);
-  await prisma.auditoriaAfiliacion.createMany({
+  await db.auditoriaAfiliacion.createMany({
     data: campos.map((campo) => ({
       usuarioId,
       usuario,

@@ -6,8 +6,11 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const router = Router();
 const roles = [authJwt, requireRole('admin', 'asuss')];
+const RESOLUCION_ASUSS = 'RESOLUCION_ASUSS';
 const id = (v, n = 'identificador') => { const r = Number(v); if (!Number.isSafeInteger(r) || r <= 0) throw new ApiError(400, 'datos_invalidos', `El ${n} no es válido`); return r; };
-const include = { empresa: { select: { id: true, razonSocial: true, nit: true } }, detalles: { include: { persona: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true } } }, orderBy: { id: 'asc' } } };
+const include = { documentos: {
+  where: { tipoDocumento: RESOLUCION_ASUSS }, select: { tipoDocumento: true, numeroDocumento: true },
+}, empresa: { select: { id: true, razonSocial: true, nit: true } }, detalles: { include: { persona: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true } } }, orderBy: { id: 'asc' } } };
 const afiliacionLaboral = empresaId => ({ empleadorId: empresaId, condicion: 'TRABAJADOR', estado: 'ACTIVA', fechaFin: null });
 async function obtenerLote(loteId, db = prisma, editable = false) {
   const lote = await db.loteDesvinculacion.findUnique({ where: { id: id(loteId) }, include });
@@ -35,7 +38,8 @@ router.post('/', ...roles, asyncHandler(async (req, res) => {
   const fecha = fechaDesde(req.body?.fechaPorDefecto);
   const numero = `LDV-${new Date().getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
   const data = await prisma.loteDesvinculacion.create({ data: { numero, empresaId, causalPorDefecto: causal,
-    fechaPorDefecto: fecha, observacion: String(req.body?.observacion ?? '').trim() || null, usuarioId: req.usuario.id }, include });
+    fechaPorDefecto: fecha, observacion: String(req.body?.observacion ?? '').trim() || null, usuarioId: req.usuario.id,
+  }, include });
   res.status(201).json({ data });
 }));
 router.get('/:id', ...roles, asyncHandler(async (req, res) => res.json({ data: await obtenerLote(req.params.id) })));

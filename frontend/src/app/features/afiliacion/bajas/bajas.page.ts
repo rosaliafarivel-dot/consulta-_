@@ -37,6 +37,8 @@ export class BajasPage implements OnInit, OnDestroy {
   @ViewChild('tablaBajas') private tablaBajas?: ElementRef<HTMLDivElement>;
   seleccionada: Baja | null = null;
   vencimientos: Vencimientos = { vencidos: [], porVencer: [] };
+  readonly vencimientosPorPagina = 20;
+  paginasVencimientos: Record<keyof Vencimientos, number> = { vencidos: 1, porVencer: 1 };
 
   filtroEstado = '';
   filtroTipo = '';
@@ -131,12 +133,34 @@ export class BajasPage implements OnInit, OnDestroy {
   // ── Bandeja de vencimientos ─────────────────────────────────────────
 
   verVencimientos(): void {
+    if (this.vista !== 'vencimientos') this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
     this.vista = 'vencimientos';
     this.cargando = true;
     this.padron.vencimientosPorEdad().subscribe({
-      next: v => { this.vencimientos = v; this.cargando = false; },
+      next: vencimientos => {
+        this.vencimientos = vencimientos;
+        this.paginasVencimientos.vencidos = this.paginaVencimientosValida('vencidos', this.paginasVencimientos.vencidos);
+        this.paginasVencimientos.porVencer = this.paginaVencimientosValida('porVencer', this.paginasVencimientos.porVencer);
+        this.cargando = false;
+      },
       error: () => { this.cargando = false; this.toast.error('No se pudieron cargar los vencimientos'); },
     });
+  }
+
+  vencimientosEnPagina(grupo: keyof Vencimientos): VencimientoEdad[] {
+    const inicio = (this.paginasVencimientos[grupo] - 1) * this.vencimientosPorPagina;
+    return this.vencimientos[grupo].slice(inicio, inicio + this.vencimientosPorPagina);
+  }
+
+  cambiarPaginaVencimientos(grupo: keyof Vencimientos, pagina: number, encabezado: HTMLElement): void {
+    this.paginasVencimientos[grupo] = this.paginaVencimientosValida(grupo, pagina);
+    encabezado.focus({ preventScroll: true });
+    encabezado.scrollIntoView({ block: 'start' });
+  }
+
+  private paginaVencimientosValida(grupo: keyof Vencimientos, pagina: number): number {
+    const ultimaPagina = Math.max(1, Math.ceil(this.vencimientos[grupo].length / this.vencimientosPorPagina));
+    return Math.min(Math.max(pagina, 1), ultimaPagina);
   }
 
   /** Desde la bandeja se pasa al formulario con la causal ya elegida. */

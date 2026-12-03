@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SubsidiosService, LoteDesvinculacion, PersonaLote } from '../../../core/services/subsidios.service';
 import { PadronService } from '../../../core/services/padron.service';
@@ -59,11 +60,27 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   hasta: number | null = null;
   empresaId: number | null = null;
   causal = 'DESVINCULACION';
+  readonly causalesEmpresa = [
+    { valor: 'CAMBIO_ENTE_GESTOR', etiqueta: 'Cambio de ente gestor' },
+    { valor: 'CIERRE_EMPRESA', etiqueta: 'Cierre de la empresa' },
+  ];
+  @ViewChild('listadoLotes') private listadoLotes?: ElementRef<HTMLElement>;
   fecha = new Date().toISOString().slice(0, 10);
 
-  constructor(private api: SubsidiosService, private padron: PadronService, private toast: ToastService) {}
+  constructor(
+    private api: SubsidiosService,
+    private padron: PadronService,
+    private toast: ToastService,
+    private route: ActivatedRoute,
+  ) {}
 
   ngOnInit(): void {
+    this.vista = this.route.snapshot.data['vista'] ?? 'formularios';
+    if (this.vista === 'lotes') {
+      const empresaId = Number(this.route.snapshot.queryParamMap.get('empresaId'));
+      if (Number.isSafeInteger(empresaId) && empresaId > 0) this.empresaId = empresaId;
+      this.cargarEmpresas();
+    }
     this.cargar();
   }
 
@@ -101,15 +118,13 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     });
   }
 
-  cambiar(vista: Vista): void {
-    if (vista === this.vista || this.guardando) return;
-    this.loteAbierto = null;
+  volverAlListado(): void {
     this.consultaCandidatos?.unsubscribe();
-    this.vista = vista;
-    this.filas = [];
-    this.buscar('');
-    this.cargar();
-    if (vista === 'lotes' && !this.empresas.length && !this.cargandoEmpresas) this.cargarEmpresas();
+    this.loteAbierto = null;
+    this.seleccionados.clear();
+    this.revisionLote = '';
+    this.listadoLotes?.nativeElement.focus();
+    this.listadoLotes?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
   buscar(termino: string): void {
@@ -179,15 +194,21 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     });
   }
 
+  etiquetaCausal(causal?: string | null): string {
+    return this.causalesEmpresa.find(item => item.valor === causal)?.etiqueta ?? causal ?? 'Sin causal';
+  }
+
   nuevoLote(): void {
-    if (this.guardando || !this.empresaId) return;
+    const causal = this.causal.trim();
+    if (this.guardando || !this.empresaId || !causal) return;
 
     this.guardando = true;
-    this.api.crearLote({ empresaId: this.empresaId, causalPorDefecto: this.causal.trim(), fechaPorDefecto: this.fecha }).subscribe({
+    this.api.crearLote({ empresaId: this.empresaId, causalPorDefecto: causal, fechaPorDefecto: this.fecha }).subscribe({
       next: lote => {
         this.guardando = false;
         this.abrirLote(lote);
         this.empresaId = null;
+        this.causal = 'DESVINCULACION';
         this.toast.exito('Lote creado en borrador');
         this.buscar('');
         this.cargar();
@@ -205,7 +226,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     this.candidatosBusqueda = '';
     this.seleccionados.clear();
     this.revisionLote = '';
-    this.buscarCandidatos();
+    if (lote.estado === 'BORRADOR') this.buscarCandidatos();
   }
 
   buscarCandidatos(): void {

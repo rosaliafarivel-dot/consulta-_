@@ -1,6 +1,26 @@
 {
   "menus": [
     {
+      "mns_id": 212,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Relaciones",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/afiliacion/relaciones",
+      "mns_padre_id": null,
+      "mns_orden": 8,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 211,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Padrón de personas",
+      "mns_icono": "people-outline",
+      "mns_ruta": "/afiliacion/personas",
+      "mns_padre_id": null,
+      "mns_orden": 9,
+      "mns_activo": true
+    },
+    {
       "mns_id": 101,
       "mns_modulo_id": 1,
       "mns_nombre": "Usuarios",
@@ -33,21 +53,21 @@
     {
       "mns_id": 201,
       "mns_modulo_id": 2,
-      "mns_nombre": "Personas",
+      "mns_nombre": "Titulares",
       "mns_icono": "person-outline",
-      "mns_ruta": "/afiliacion/personas",
+      "mns_ruta": "/afiliacion/titulares",
       "mns_padre_id": null,
-      "mns_orden": 1,
+      "mns_orden": 2,
       "mns_activo": true
     },
     {
       "mns_id": 202,
       "mns_modulo_id": 2,
-      "mns_nombre": "Relaciones familiares",
+      "mns_nombre": "Beneficiarios",
       "mns_icono": "people-circle-outline",
-      "mns_ruta": "/afiliacion/relaciones",
+      "mns_ruta": "/afiliacion/beneficiarios",
       "mns_padre_id": null,
-      "mns_orden": 2,
+      "mns_orden": 3,
       "mns_activo": true
     },
     {
@@ -57,13 +77,13 @@
       "mns_icono": "business-outline",
       "mns_ruta": "/afiliacion/empresas",
       "mns_padre_id": null,
-      "mns_orden": 3,
+      "mns_orden": 1,
       "mns_activo": true
     },
     {
       "mns_id": 204,
       "mns_modulo_id": 2,
-      "mns_nombre": "Verificar derechos",
+      "mns_nombre": "Vigencia de Derechos",
       "mns_icono": "shield-checkmark-outline",
       "mns_ruta": "/afiliacion/verificar-derechos",
       "mns_padre_id": null,
@@ -78,7 +98,7 @@
       "mns_ruta": "/afiliacion/saneamiento",
       "mns_padre_id": null,
       "mns_orden": 5,
-      "mns_activo": true
+      "mns_activo": false
     },
     {
       "mns_id": 206,
@@ -87,7 +107,7 @@
       "mns_icono": "card-outline",
       "mns_ruta": "/afiliacion/carnets",
       "mns_padre_id": null,
-      "mns_orden": 6,
+      "mns_orden": 5,
       "mns_activo": true
     },
     {
@@ -97,7 +117,77 @@
       "mns_icono": "person-remove-outline",
       "mns_ruta": "/afiliacion/bajas",
       "mns_padre_id": null,
+      "mns_orden": 6,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 209,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Kardex de afiliados",
+      "mns_icono": "file-tray-full-outline",
+      "mns_ruta": "/afiliacion/kardex",
+      "mns_padre_id": null,
       "mns_orden": 7,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 210,
+      "mns_modulo_id": 2,
+      "mns_nombre": "Reportes",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/afiliacion/reportes",
+      "mns_padre_id": null,
+      "mns_orden": 10,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 3501,
+      "mns_modulo_id": 35,
+      "mns_nombre": "Formularios",
+      "mns_icono": "document-text-outline",
+      "mns_ruta": "/subsidios/formularios",
+      "mns_padre_id": null,
+      "mns_orden": 1,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 3502,
+      "mns_modulo_id": 35,
+      "mns_nombre": "Incapacidades temporales",
+      "mns_icono": "medkit-outline",
+      "mns_ruta": "/subsidios/incapacidades",
+      "mns_padre_id": null,
+      "mns_orden": 2,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 3505,
+      "mns_modulo_id": 35,
+      "mns_nombre": "Reingreso",
+      "mns_icono": "return-up-back-outline",
+      "mns_ruta": "/subsidios/reingreso",
+      "mns_padre_id": null,
+      "mns_orden": 3,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 3503,
+      "mns_modulo_id": 35,
+      "mns_nombre": "Reconocimientos",
+      "mns_icono": "receipt-outline",
+      "mns_ruta": "/subsidios/reconocimientos",
+      "mns_padre_id": null,
+      "mns_orden": 4,
+      "mns_activo": true
+    },
+    {
+      "mns_id": 3504,
+      "mns_modulo_id": 35,
+      "mns_nombre": "Lotes de desvinculación",
+      "mns_icono": "layers-outline",
+      "mns_ruta": "/subsidios/lotes",
+      "mns_padre_id": null,
+      "mns_orden": 5,
       "mns_activo": true
     },
     {
@@ -1364,7 +1454,7 @@
       "mns_ruta": "/afiliacion/padron-legado",
       "mns_padre_id": null,
       "mns_orden": 8,
-      "mns_activo": true
+      "mns_activo": false
     },
     {
       "mns_id": 308,

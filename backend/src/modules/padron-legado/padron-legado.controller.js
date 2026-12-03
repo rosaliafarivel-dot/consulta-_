@@ -11,7 +11,11 @@ const rechazadas = asyncHandler(async (req, res) => {
 });
 
 const dePersona = asyncHandler(async (req, res) => {
-  res.json({ data: await service.dePersona(req.params.personaId) });
+  const data = await service.dePersona(req.params.personaId).catch(error => {
+    if (error.code === 'sin_rastro_legado') return null;
+    throw error;
+  });
+  res.json({ data });
 });
 
 module.exports = { resumen, rechazadas, dePersona };

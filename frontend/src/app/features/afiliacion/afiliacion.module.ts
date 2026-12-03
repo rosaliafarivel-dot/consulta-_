@@ -5,13 +5,15 @@ import { AfiliacionPage } from './afiliacion.page';
 import { PersonasPage } from './personas/personas.page';
 import { RelacionesPage } from './relaciones/relaciones.page';
 import { EmpresasPage } from './empresas/empresas.page';
+import { PlanillaAfiliacionComponent } from './empresas/planilla-afiliacion.component';
 import { VerificarDerechosPage } from './verificar-derechos/verificar-derechos.page';
 import { SaneamientoPage } from './saneamiento/saneamiento.page';
 import { CarnetsPage } from './carnets/carnets.page';
 import { BajasPage } from './bajas/bajas.page';
 import { PadronLegadoPage } from './padron-legado/padron-legado.page';
-import { IncapacidadesPage } from './incapacidades/incapacidades.page';
-import { SubsidiosPage } from './subsidios/subsidios.page';
+import { ReportesAfiliacionPage } from './reportes/reportes-afiliacion.page';
+import { CarnetsGestionComponent } from './carnets/carnets-gestion.component';
+import { EditorFotoCarnetComponent } from './carnets/editor-foto-carnet.component';
 
 const routes: Routes = [
   {
@@ -19,17 +21,22 @@ const routes: Routes = [
     component: AfiliacionPage,
     children: [
       { path: 'personas', component: PersonasPage },
+      { path: 'titulares', component: PersonasPage, data: { rol: 'TITULAR' } },
+      { path: 'beneficiarios', component: PersonasPage, data: { rol: 'BENEFICIARIO' } },
       { path: 'relaciones', component: RelacionesPage },
       { path: 'empresas', component: EmpresasPage },
       { path: 'verificar-derechos', component: VerificarDerechosPage },
       { path: 'saneamiento', component: SaneamientoPage },
       { path: 'carnets', component: CarnetsPage },
+      { path: 'kardex', component: CarnetsPage, data: { vista: 'kardex' } },
+      { path: 'bajas/lotes', redirectTo: '/subsidios/lotes', pathMatch: 'full' },
       { path: 'bajas', component: BajasPage },
+      { path: 'reportes', component: ReportesAfiliacionPage },
       { path: 'padron-legado', component: PadronLegadoPage },
-      { path: 'incapacidades', component: IncapacidadesPage },
-      { path: 'subsidios', component: SubsidiosPage },
-      { path: '', redirectTo: 'personas', pathMatch: 'full' },
-      { path: '**', redirectTo: 'personas' }
+      { path: 'incapacidades', redirectTo: '/subsidios/incapacidades', pathMatch: 'full' },
+      { path: 'subsidios', redirectTo: '/subsidios/formularios', pathMatch: 'full' },
+      { path: '', redirectTo: 'empresas', pathMatch: 'full' },
+      { path: '**', redirectTo: 'empresas' }
     ]
   }
 ];
@@ -43,11 +50,11 @@ const routes: Routes = [
     VerificarDerechosPage,
     SaneamientoPage,
     CarnetsPage,
+    CarnetsGestionComponent,
     BajasPage,
     PadronLegadoPage,
-    IncapacidadesPage
-    ,SubsidiosPage
+    ReportesAfiliacionPage
   ],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  imports: [SharedModule, PlanillaAfiliacionComponent, EditorFotoCarnetComponent, RouterModule.forChild(routes)]
 })
 export class AfiliacionModule {}

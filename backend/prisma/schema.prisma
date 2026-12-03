@@ -8,6 +8,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/integra-app-client"
 }
 
 generator rrhhClient {
@@ -161,6 +162,7 @@ model Establecimiento {
   casosSociales      CasoSocial[]
   planificaciones    PlanificacionMedica[]
   formulariosIncapacidad Formulario[]
+  reingresosLaborales ReingresoLaboral[]
   personas Persona[]
   padronesLegado PadronLegado[]
 
@@ -475,6 +477,9 @@ model DetallePlanillaCotizacion {
 /// Una fila por ser humano. No sabe si es titular o beneficiario: eso se deriva
 /// de sus filas en Afiliacion y RelacionFamiliar.
 model Persona {
+  domicilioZona PersonaZona?
+  carnetsEmitidos CarnetEmitido[] @relation("CarnetPersona")
+  carnetsComoTitular CarnetEmitido[] @relation("CarnetTitular")
   id              Int       @id @default(autoincrement()) @map("per_id")
   establecimientoId Int? @map("per_establecimiento_id")
   establecimiento Establecimiento? @relation(fields: [establecimientoId], references: [id], onDelete: Restrict)
@@ -554,6 +559,56 @@ model Persona {
   @@index([establecimientoId, primerApellido, nombres], map: "personas_sede_apellidos_nombres_idx")
   @@index([primerApellido, nombres])
   @@map("personas")
+}
+
+model PersonaZona {
+  personaId Int @id @map("pzo_persona_id")
+  sedeId Int? @map("sede_establecimiento_id")
+  zona String? @map("pzo_zona")
+
+  persona Persona @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@index([sedeId], map: "personas_zonas_sede_idx")
+  @@map("personas_zonas")
+}
+
+model CarnetEmitido {
+  titularPersonaId Int      @map("cae_titular_persona_id")
+  operacionId      String   @map("cae_operacion_id")
+  personaId        Int      @map("cae_persona_id")
+  sedeId           Int      @map("cae_sede_id")
+  usuarioId        Int      @map("cae_usuario_id")
+  emitidoEn        DateTime @default(now()) @map("cae_emitido_en")
+  gestion          Int      @map("cae_gestion")
+  numero           Int      @map("cae_numero")
+
+  titular Persona @relation("CarnetTitular", fields: [titularPersonaId], references: [id])
+  persona Persona @relation("CarnetPersona", fields: [personaId], references: [id])
+
+  @@id([titularPersonaId, operacionId, personaId])
+  @@unique([gestion, numero])
+  @@index([titularPersonaId, emitidoEn])
+  @@index([sedeId, gestion, numero])
+  @@map("carnets_emitidos")
+}
+
+model CorrelativoCarnet {
+  gestion      Int @id @map("ccg_gestion")
+  ultimoNumero Int @map("ccg_ultimo_numero")
+
+  @@map("correlativos_carnet")
+}
+
+model FirmaRegionalCarnet {
+  clave         String   @id @map("frc_clave")
+  regional      String   @map("frc_regional")
+  jefeMedico    String   @map("frc_jefe_medico")
+  firmaMime     String   @map("frc_firma_mime")
+  firma          Bytes    @map("frc_firma")
+  actualizadoPor Int      @map("frc_actualizado_por")
+  actualizadoEn DateTime @updatedAt @map("frc_actualizado_en")
+
+  @@map("firmas_regionales_carnet")
 }
 
 model FotoPersona {
@@ -662,6 +717,8 @@ model RelacionFamiliar {
 
   @@index([titularPersonaId, fechaFin])
   @@index([beneficiarioPersonaId, fechaFin])
+  @@index([sedeId, fechaInicio, id])
+  @@index([sedeId, estado, fechaInicio, id])
   @@map("relaciones_familiares")
   @@index([sedeId], map: "sede_relaciones_familiares_idx")
 }
@@ -4852,12 +4909,29 @@ model CertificadoIncapacidad {
   solicitudReconocimiento SolicitudReconocimiento?
   formulario Formulario?
   altaMedica AltaMedica?
+  reingresoLaboral ReingresoLaboral?
   documentos DocumentoRespaldo[]
   @@index([personaId, fechaInicio])
   @@index([estado])
   @@index([empresaId])
   @@map("certificados_incapacidad")
   @@index([sedeId], map: "sede_certificados_incapacidad_idx")
+}
+
+model ReingresoLaboral {
+  id               Int      @id @default(autoincrement()) @map("rla_id")
+  sedeId           Int      @map("sede_establecimiento_id")
+  certificadoId    Int      @unique @map("rla_certificado_id")
+  fechaReingreso   DateTime @map("rla_fecha_reingreso") @db.Date
+  observacion      String?  @map("rla_observacion")
+  usuarioId        Int      @map("rla_usuario_id")
+  usuario          String   @map("rla_usuario")
+  registradoEn     DateTime @default(now()) @map("rla_registrado_en")
+  sede             Establecimiento @relation(fields: [sedeId], references: [id], onDelete: Restrict)
+  certificado      CertificadoIncapacidad @relation(fields: [certificadoId], references: [id], onDelete: Restrict)
+
+  @@index([sedeId, fechaReingreso], map: "reingresos_laborales_sede_fecha_idx")
+  @@map("reingresos_laborales")
 }
 
 model TransicionIncapacidad {

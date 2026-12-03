@@ -3,7 +3,7 @@ const path = require('path');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const { solicitudActual } = require('../../middleware/contexto-solicitud');
-const { Prisma } = require('@prisma/client');
+const { Prisma } = require('.prisma/integra-app-client');
 const { campoSede } = require('../../middleware/sede-afiliacion');
 
 const ENTIDADES_AFILIACION = {

@@ -1,4 +1,4 @@
-const { Prisma } = require('@prisma/client');
+const { Prisma } = require('.prisma/integra-app-client');
 const ApiError = require('../utils/api-error');
 const { solicitudActual } = require('./contexto-solicitud');
 const globales = require('../../config/catalogos-globales-sede.json').modelos;

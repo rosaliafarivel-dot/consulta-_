@@ -4,6 +4,7 @@ import { LoadingController, AlertController } from '@ionic/angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
 import { Establecimiento } from '../../../core/models/medico.model';
+import { esSedeLaPaz } from '../../../core/utils/regional-lapaz';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -19,6 +20,10 @@ export class LoginPage implements OnInit {
   mostrarContrasena = false;
   establecimientos: Establecimiento[] = [];
   establecimientoSeleccionado: number | null = null;
+  servidorSeleccionado: number | string | null = null;
+  sedesLaPaz: Establecimiento[] = [];
+  otrosServidores: Establecimiento[] = [];
+  readonly opcionLaPaz = 'la-paz';
 
   constructor(
     private authService: AuthService,
@@ -31,10 +36,19 @@ export class LoginPage implements OnInit {
   ngOnInit(): void {
     this.establecimientoService.listarEstablecimientosParaLogin().subscribe(lista => {
       this.establecimientos = lista.filter(e => e.stb_estado === 'activo');
-      // Un servidor con una sola sede no requiere elegirla manualmente.
-      this.establecimientoSeleccionado = this.establecimientos.length === 1
-        ? this.establecimientos[0].stb_id : null;
+      this.sedesLaPaz = this.establecimientos.filter(esSedeLaPaz);
+      this.otrosServidores = this.establecimientos.filter(sede => !esSedeLaPaz(sede));
+      if (this.establecimientos.length === 1) {
+        this.elegirServidor(this.sedesLaPaz.length ? this.opcionLaPaz : this.establecimientos[0].stb_id);
+      }
     });
+  }
+
+  elegirServidor(opcion: number | string): void {
+    this.servidorSeleccionado = opcion;
+    this.establecimientoSeleccionado = opcion === this.opcionLaPaz
+      ? (this.sedesLaPaz.length === 1 ? this.sedesLaPaz[0].stb_id : null)
+      : Number(opcion);
   }
 
   async ingresar(): Promise<void> {

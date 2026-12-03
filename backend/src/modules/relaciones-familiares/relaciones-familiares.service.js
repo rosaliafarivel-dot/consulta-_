@@ -54,19 +54,31 @@ const INCLUDE = {
   documentoRespaldo: true,
 };
 
-async function listar({ titularPersonaId, beneficiarioPersonaId, estado, soloVigentes } = {}) {
+async function listar({ titularPersonaId, beneficiarioPersonaId, estado, soloVigentes, pagina, porPagina } = {}) {
   const where = {};
   if (titularPersonaId) where.titularPersonaId = Number(titularPersonaId);
   if (beneficiarioPersonaId) where.beneficiarioPersonaId = Number(beneficiarioPersonaId);
   if (estado) where.estado = estado;
   if (soloVigentes === 'true' || soloVigentes === true) where.fechaFin = null;
 
-  const filas = await prisma.relacionFamiliar.findMany({
-    where,
-    include: INCLUDE,
-    orderBy: { fechaInicio: 'desc' },
-  });
-  return filas.map(mapRelacion);
+  if (pagina === undefined && porPagina === undefined) {
+    const filas = await prisma.relacionFamiliar.findMany({ where, include: INCLUDE, orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }] });
+    return filas.map(mapRelacion);
+  }
+
+  const numeroPagina = Math.max(1, Number.parseInt(pagina, 10) || 1);
+  const tamano = Math.min(100, Math.max(1, Number.parseInt(porPagina, 10) || 50));
+  const [total, filas] = await Promise.all([
+    prisma.relacionFamiliar.count({ where }),
+    prisma.relacionFamiliar.findMany({
+      where,
+      include: INCLUDE,
+      orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }],
+      skip: (numeroPagina - 1) * tamano,
+      take: tamano,
+    }),
+  ]);
+  return { data: filas.map(mapRelacion), paginacion: { pagina: numeroPagina, porPagina: tamano, total, totalPaginas: Math.ceil(total / tamano) } };
 }
 
 /**
@@ -75,8 +87,8 @@ async function listar({ titularPersonaId, beneficiarioPersonaId, estado, soloVig
  *  - nunca dos veces al MISMO titular con el mismo parentesco vigente;
  *  - los parentescos exclusivos (cónyuge) admiten un solo vínculo vigente.
  */
-async function verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco }) {
-  const vigentes = await prisma.relacionFamiliar.findMany({
+async function verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco }, db) {
+  const vigentes = await db.relacionFamiliar.findMany({
     where: { beneficiarioPersonaId: Number(beneficiarioPersonaId), fechaFin: null },
     include: { titular: true },
   });
@@ -98,7 +110,7 @@ async function verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parent
   }
 }
 
-async function crear(datos, req) {
+async function crear(datos, req, db = prisma) {
   const { titularPersonaId, beneficiarioPersonaId, parentesco, fechaInicio } = datos;
   if (!titularPersonaId || !beneficiarioPersonaId || !parentesco || !fechaInicio) {
     throw new ApiError(400, 'datos_invalidos',
@@ -111,12 +123,16 @@ async function crear(datos, req) {
     throw new ApiError(400, 'parentesco_invalido', `parentesco debe ser uno de: ${PARENTESCOS.join(', ')}`);
   }
 
+  const inicio = soloFecha(fechaInicio);
+  if (!Number.isFinite(inicio.getTime()) || inicio.toISOString().slice(0, 10) !== String(fechaInicio).slice(0, 10)) {
+    throw new ApiError(400, 'fecha_invalida', 'Indique una fecha de inicio válida para el vínculo');
+  }
   const [titular, beneficiario] = await Promise.all([
-    prisma.persona.findUnique({
+    db.persona.findUnique({
       where: { id: Number(titularPersonaId) },
       include: { afiliaciones: { where: { fechaFin: null, estado: 'ACTIVA' } } },
     }),
-    prisma.persona.findUnique({ where: { id: Number(beneficiarioPersonaId) } }),
+    db.persona.findUnique({ where: { id: Number(beneficiarioPersonaId) } }),
   ]);
   if (!titular) throw new ApiError(404, 'titular_no_encontrado', 'El titular no existe');
   if (!beneficiario) throw new ApiError(404, 'beneficiario_no_encontrado', 'El beneficiario no existe');
@@ -125,17 +141,17 @@ async function crear(datos, req) {
       'El titular seleccionado no tiene una afiliación ACTIVA y abierta en esta sucursal. Revise su historial de afiliación antes de asociar beneficiarios.');
   }
 
-  await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco });
+  await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco }, db);
 
   // Sin documento de respaldo la relación nace PENDIENTE: la normativa exige
   // acreditar el vínculo para considerarla validada.
   const estado = datos.documentoRespaldoId ? (datos.estado ?? 'VALIDADA') : 'PENDIENTE';
 
-  const creada = await prisma.$transaction(async tx => {
+  const guardar = async tx => {
     const relacion = await tx.relacionFamiliar.create({
       data: {
         titularPersonaId: Number(titularPersonaId), beneficiarioPersonaId: Number(beneficiarioPersonaId), parentesco,
-        fechaInicio: soloFecha(fechaInicio), estado,
+        fechaInicio: inicio, estado,
         documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
         observacion: datos.observacion ?? null,
       }, include: INCLUDE,
@@ -143,7 +159,8 @@ async function crear(datos, req) {
     await auditoria.registrar(req, { operacion: 'ALTA', entidad: 'relacion_familiar', entidadId: relacion.id,
       documentoRespaldoId: relacion.documentoRespaldoId, motivo: datos.motivo }, tx);
     return relacion;
-  });
+  };
+  const creada = db === prisma ? await prisma.$transaction(guardar) : await guardar(db);
   return mapRelacion(creada);
 }
 

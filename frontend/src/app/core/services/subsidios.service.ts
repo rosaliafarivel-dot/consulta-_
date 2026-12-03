@@ -18,6 +18,7 @@ export interface LoteDesvinculacion {
   id: number; numero: string; estado: string; empresaId: number;
   causalPorDefecto: string | null; fechaPorDefecto: string | null;
   empresa?: { razonSocial: string };
+  documentos?: { tipoDocumento: string; numeroDocumento: string | null }[];
   detalles: { id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
 }
 

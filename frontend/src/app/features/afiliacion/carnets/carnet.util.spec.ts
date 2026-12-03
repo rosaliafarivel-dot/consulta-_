@@ -1,14 +1,8 @@
 import { Afiliacion, Paciente } from '../../../core/models/persona.model';
 import {
-  datosCarnetBeneficiario, datosCarnetTitular, escaparHtml, fechaCarnet, formatearDocumento,
-  htmlCarnet, nombreParaCarnet, RecursosCarnet, sumarAnios, svgQr, textoQr,
+  contenidoQr, datosCarnetBeneficiario, datosCarnetTitular, fechaCarnet, formatearDocumento,
+  identificador, matrizQr, nombreParaCarnet, sumarAnios, telefonoReferenciaValido, tramosQr,
 } from './carnet.util';
-
-const RECURSOS: RecursosCarnet = {
-  frente: 'http://x/frente.jpg',
-  reverso: 'http://x/reverso.jpg',
-  fuentes: { regular: 'http://x/r.ttf', light: 'http://x/l.ttf', semibold: 'http://x/s.ttf', bold: 'http://x/b.ttf' },
-};
 
 const persona = (extra: Partial<Paciente> = {}): Paciente => ({
   id: 1,
@@ -69,16 +63,11 @@ describe('carnet.util — textos', () => {
     expect(nombreParaCarnet(persona({ segundoApellido: null }))).toBe('MARIA ELENA QUISPE');
   });
 
-  it('el QR lleva la matrícula y, sin ella, el documento', () => {
-    expect(textoQr(persona())).toBe('1980-5510-QMM');
-    expect(textoQr(persona({ matricula: null }))).toBe('1234567');
-    expect(textoQr(persona({ matricula: null, complemento: '1A' }))).toBe('1234567-1A');
-    expect(textoQr(persona({ matricula: null, numeroDocumento: null }))).toBeNull();
-  });
-
-  it('escapa HTML', () => {
-    expect(escaparHtml(`<b onclick="x()">O'Brien & Co</b>`)).toBe('&lt;b onclick=&quot;x()&quot;&gt;O&#39;Brien &amp; Co&lt;/b&gt;');
-    expect(escaparHtml(null)).toBe('');
+  it('el identificador bajo el QR muestra la matrícula o el documento con complemento', () => {
+    expect(identificador(persona())).toBe('1980-5510-QMM');
+    expect(identificador(persona({ matricula: null }))).toBe('1234567');
+    expect(identificador(persona({ matricula: null, complemento: '1A' }))).toBe('1234567-1A');
+    expect(identificador(persona({ matricula: null, numeroDocumento: null }))).toBeNull();
   });
 });
 
@@ -89,14 +78,18 @@ describe('carnet.util — datos del titular', () => {
       tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null,
       empresa: 'SERVICIO NACIONAL DE CAMINOS', numeroPatronal: '01-123456-7', regional: 'COCHABAMBA',
       matricula: '1980-5510-QMM', documento: '1234567 LP', grupoSanguineo: 'O+',
-      emitido: '2026 / 09 / 30', valido: '2031 / 09 / 30', qrTexto: '1980-5510-QMM',
+      emitido: '2026 / 09 / 30', valido: '2031 / 09 / 30', qrEtiqueta: '1980-5510-QMM',
     };
     (Object.keys(esperado) as (keyof typeof d)[]).forEach(k => expect(d[k]).toEqual(esperado[k]!));
   });
 
-  it('sin regional en la afiliación usa la regional por defecto', () => {
-    expect(datosCarnetTitular(persona(), afiliacion(), HOY).regional).toBe('LA PAZ');
-    expect(datosCarnetTitular(persona(), null, HOY).regional).toBe('LA PAZ');
+  it('usa la regional de la persona cuando la afiliación no la indica', () => {
+    expect(datosCarnetTitular(persona({ regional: 'SANTA CRUZ' }), afiliacion(), HOY).regional).toBe('SANTA CRUZ');
+  });
+
+  it('muestra que falta la regional si no está registrada', () => {
+    expect(datosCarnetTitular(persona(), afiliacion(), HOY).regional).toBe('SIN REGIONAL');
+    expect(datosCarnetTitular(persona(), null, HOY).regional).toBe('SIN REGIONAL');
   });
 
   it('sin afiliación, no inventa número patronal', () => {
@@ -138,55 +131,53 @@ describe('carnet.util — datos del beneficiario', () => {
 });
 
 describe('carnet.util — QR', () => {
-  it('genera un SVG escalable con módulos', () => {
-    const svg = svgQr('1980-5510-QMM');
-    expect(svg.startsWith('<svg')).toBe(true);
-    expect(svg).toContain('viewBox="0 0 ');
-    expect(svg).toContain('<path d="M');
+  it('incluye el nombre de la empresa del titular y su matrícula', () => {
+    const titular = datosCarnetTitular(persona({ telefono: '2242424' }), afiliacion(), HOY);
+    expect(titular.qrTexto).toContain('Matrícula: 1980-5510-QMM');
+    expect(titular.qrTexto).toContain('Empresa: SERVICIO NACIONAL DE CAMINOS');
+    expect(titular.qrTexto).not.toContain('2242424');
   });
 
-  it('es determinista: el mismo texto da el mismo QR', () => {
-    expect(svgQr('ABC-123')).toBe(svgQr('ABC-123'));
-    expect(svgQr('ABC-123')).not.toBe(svgQr('ABC-124'));
+  it('incluye la empresa del titular en el QR del beneficiario', () => {
+    const titular = persona();
+    const hijo = persona({ empleador: null, parentesco: 'HIJO' });
+    expect(datosCarnetBeneficiario(hijo, titular, afiliacion(), HOY).qrTexto)
+      .toContain('Empresa: SERVICIO NACIONAL DE CAMINOS');
+  });
+
+  it('omite empresas vacías y conserva el modo que solo codifica el identificador', () => {
+    const titular = datosCarnetTitular(persona({ empleador: null }), null, HOY);
+    expect(titular.qrTexto).not.toContain('Empresa:');
+    expect(contenidoQr(titular, 'matricula')).toBe('1980-5510-QMM');
+  });
+
+  it('genera módulos de QR deterministas y agrupa módulos contiguos', () => {
+    const matriz = matrizQr('ABC-123');
+    expect(matriz).toEqual(matrizQr('ABC-123'));
+    expect(matriz).not.toEqual(matrizQr('ABC-124'));
+    expect(tramosQr([[true, true, false, true]])).toEqual([
+      { fila: 0, col: 0, largo: 2 }, { fila: 0, col: 3, largo: 1 },
+    ]);
   });
 });
 
-describe('carnet.util — documento HTML', () => {
-  it('trae frente y reverso con el tamaño de tarjeta', () => {
-    const html = htmlCarnet(datosCarnetTitular(persona(), afiliacion(), HOY), RECURSOS);
-    expect(html).toContain('@page { size: 86mm 54mm; margin: 0; }');
-    expect(html.match(/class="hoja /g)?.length).toBe(2);
-    expect(html).toContain('CARNET DE ASEGURADO');
-    expect(html).toContain('1980-5510-QMM');
-    expect(html).toContain('http://x/frente.jpg');
+describe('carnet.util — teléfono de referencia', () => {
+  it('prioriza el contacto de referencia del padrón anterior', () => {
+    const p = persona({ telefonoMovil: '70000000', telefono: '2242424' });
+    const d = datosCarnetTitular(p, afiliacion(), HOY, { telefonoEmergencia: '  64444444  ' });
+    expect(d.telefonoReferencia).toBe('64444444');
   });
 
-  it('el carnet de beneficiario cambia el título y muestra al titular', () => {
-    const d = datosCarnetBeneficiario(persona({ parentesco: 'HIJO', rol: 'BENEFICIARIO' }), persona(), afiliacion(), HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).toContain('CARNET DE BENEFICIARIO');
-    expect(html).not.toContain('CARNET DE ASEGURADO');
-    expect(html).toContain('Titular:');
-    expect(html).toContain('HIJO/A');
+  it('usa el móvil o fijo válido cuando el contacto legado falta', () => {
+    expect(datosCarnetTitular(persona({ telefonoMovil: '70000000' }), null, HOY).telefonoReferencia).toBe('70000000');
+    expect(datosCarnetTitular(persona({ telefonoMovil: 'no consta', telefono: '2242424' }), null, HOY).telefonoReferencia)
+      .toBe('2242424');
+    expect(datosCarnetTitular(persona(), null, HOY).telefonoReferencia).toBeNull();
   });
 
-  it('los datos de la persona no pueden inyectar HTML', () => {
-    const d = datosCarnetTitular(persona({ nombres: '<img src=x onerror=alert(1)>', direccion: '"><script>x</script>' }), afiliacion(), HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).not.toContain('<img src=x');
-    expect(html).not.toContain('<script>x');
-    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-  });
-
-  it('un dato que falta se muestra como guion, no como "null"', () => {
-    const d = datosCarnetTitular(persona({ grupoSanguineo: null, direccion: null }), null, HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).not.toContain('null');
-    expect(html).toContain('<span class="val sin">—</span>');
-  });
-
-  it('sin matrícula ni documento no dibuja el QR', () => {
-    const d = datosCarnetTitular(persona({ matricula: null, numeroDocumento: null }), null, HOY);
-    expect(htmlCarnet(d, RECURSOS)).not.toContain('class="abs qr"');
+  it('admite teléfonos con prefijo y separadores', () => {
+    expect(telefonoReferenciaValido('+591 (2) 224-2424')).toBeTrue();
+    expect(telefonoReferenciaValido('----')).toBeFalse();
+    expect(telefonoReferenciaValido('llamar a 2242424')).toBeFalse();
   });
 });

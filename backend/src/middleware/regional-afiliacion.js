@@ -14,7 +14,7 @@ for (const [regional, codigos] of Object.entries(regionales)) {
 }
 
 const modelosRegionales = new Set([
-  'Persona', 'PadronLegado', 'FotoPersona', 'Afiliacion', 'RelacionFamiliar',
+  'Persona', 'PersonaZona', 'PadronLegado', 'FotoPersona', 'Afiliacion', 'RelacionFamiliar',
   'Baja', 'ValidacionIdentidad', 'AuditoriaAfiliacion', 'DocumentoRespaldo',
   'LoteDesvinculacion', 'DetalleLoteDesvinculacion',
 ]);

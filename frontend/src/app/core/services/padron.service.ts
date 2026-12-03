@@ -4,7 +4,7 @@ import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  Afiliacion, Empresa, EventoAuditoriaAfiliacion, ItemSaneamiento, Paciente,
+  Afiliacion, CategoriaPadron, Empresa, EventoAuditoriaAfiliacion, ItemSaneamiento, Paciente,
   PlanillaCotizacion, Baja, CatalogoBajas, Vencimientos,
   PacienteBeneficiario, Pagina, RelacionFamiliar, ReportePadron, ResultadoDerechos,
   ValidacionIdentidad,
@@ -16,6 +16,16 @@ import {
  * Reemplaza a `AseguradoService`, que descargaba el padrón completo y filtraba
  * en el navegador. Acá toda búsqueda ocurre en el servidor.
  */
+export interface RegistroGrupoFamiliar {
+  persona: Record<string, string | null>;
+  afiliacion?: Record<string, unknown>;
+  correccion?: { id: number; datos: Record<string, string | null> };
+  beneficiarios: ({
+    parentesco: string;
+    fechaInicio: string;
+  } & ({ personaId: number } | { persona: Record<string, string | null> }))[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class PadronService {
 
@@ -26,7 +36,7 @@ export class PadronService {
   // ── Personas ──────────────────────────────────────────────────────
 
   buscarPacientes(opciones: {
-    q?: string; rol?: 'TITULAR' | 'BENEFICIARIO'; estadoIdentidad?: string;
+    q?: string; categoriaPadron?: CategoriaPadron | 'TODAS'; rol?: 'TITULAR' | 'BENEFICIARIO'; estadoIdentidad?: string;
     /** Sólo quienes no cuentan como población validada (para saneamiento). */
     conObservaciones?: boolean;
     paraBaja?: boolean;
@@ -105,6 +115,19 @@ export class PadronService {
     );
   }
 
+  preverMatricula(base: string): Observable<string> {
+    return this.http.get<{ data: { matricula: string } }>(this.base + '/personas/matricula-previa', {
+      params: { base }
+    }).pipe(map(({ data }) => data.matricula));
+  }
+
+  guardarGrupoFamiliar(datos: RegistroGrupoFamiliar, id: number | null): Observable<Paciente> {
+    const peticion = id === null
+      ? this.http.post<{ data: Paciente }>(`${this.base}/personas/grupo-familiar`, datos)
+      : this.http.put<{ data: Paciente }>(`${this.base}/personas/${id}/grupo-familiar`, datos);
+    return peticion.pipe(map(({ data }) => data));
+  }
+
   actualizarPersona(id: number, datos: Record<string, unknown>): Observable<Paciente> {
     return this.http.put<{ data: Paciente }>(`${this.base}/personas/${id}`, datos).pipe(
       map(({ data }) => data)
@@ -159,13 +182,14 @@ export class PadronService {
 
   listarRelaciones(filtros: {
     titularPersonaId?: number; beneficiarioPersonaId?: number; estado?: string; soloVigentes?: boolean;
-  } = {}): Observable<RelacionFamiliar[]> {
+    pagina?: number; porPagina?: number;
+  } = {}): Observable<RelacionFamiliar[] | { data: RelacionFamiliar[]; paginacion: { pagina: number; porPagina: number; total: number; totalPaginas: number } }> {
     let params = new HttpParams();
     Object.entries(filtros).forEach(([clave, valor]) => {
       if (valor !== undefined && valor !== null && valor !== '') params = params.set(clave, String(valor));
     });
-    return this.http.get<{ data: RelacionFamiliar[] }>(`${this.base}/relaciones-familiares`, { params }).pipe(
-      map(({ data }) => data)
+    return this.http.get<{ data: RelacionFamiliar[] } | { data: RelacionFamiliar[]; paginacion: { pagina: number; porPagina: number; total: number; totalPaginas: number } }>(`${this.base}/relaciones-familiares`, { params }).pipe(
+      map(respuesta => 'paginacion' in respuesta ? respuesta : respuesta.data)
     );
   }
 
@@ -256,6 +280,12 @@ export class PadronService {
 
   actualizarEmpresa(id: number, datos: Partial<Empresa>): Observable<Empresa> {
     return this.http.put<{ data: Empresa }>(`${this.base}/empresas/${id}`, datos).pipe(
+      map(({ data }) => data)
+    );
+  }
+
+  desafiliarEmpresa(id: number, causal: string, resolucionAsuss: string): Observable<Empresa> {
+    return this.http.post<{ data: Empresa }>(`${this.base}/empresas/${id}/desafiliacion`, { causal, resolucionAsuss }).pipe(
       map(({ data }) => data)
     );
   }

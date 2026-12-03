@@ -9,13 +9,12 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
+    "prisma:generate:sync": "prisma generate --schema prisma/sync-client.prisma",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
     "seed:ejemplo": "node seed/datos-ejemplo.js",
     "seed:personal-demo": "node seed/datos-demo-rrhh.js",
-    "rrhh:empleados:importar": "node scripts/importar-empleados-mysql.js",
-    "rrhh:importar-sql": "node scripts/importar-modulo-personal-sql.js",
     "rrhh:menu": "node scripts/sincronizar-menu-rrhh.js",
     "seed:menu-consulta-almacenes": "node seed/seed-consulta-almacenes-menu.js",
     "seed:menus-nuevas-funciones": "node seed/seed-consulta-almacenes-menu.js",
@@ -27,9 +26,7 @@
     "farmadoc:atrasados": "node scripts/farmadoc-alerta-atrasados.js",
     "farmacia:fusionar-menu": "node scripts/fusionar-farmacia-farmadoc.js",
     "enfermeria:almacen-menu": "node scripts/sincronizar-menu-almacen-enfermeria.js",
-    "farmacia:demo": "node seed/datos-prueba-farmacia.js",
-    "incapacidades:seed": "node scripts/sembrar-incapacidades.js",
-    "incapacidades:menu": "node scripts/sincronizar-menu-incapacidades.js"
+    "farmacia:demo": "node seed/datos-prueba-farmacia.js"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",

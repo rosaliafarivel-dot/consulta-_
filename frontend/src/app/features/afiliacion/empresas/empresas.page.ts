@@ -1,7 +1,9 @@
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { AlertController } from '@ionic/angular';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
 import { correoValido, requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
 import { PadronService } from '../../../core/services/padron.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
@@ -21,8 +23,15 @@ export class EmpresasPage implements OnInit {
   errorCarga = false;
   modoUltimas = false;
   terminoBusqueda = '';
-  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' = 'listado';
+  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' | 'planilla-afiliacion' = 'listado';
   seleccionada: Empresa | null = null;
+  mostrandoDesafiliacion = false;
+  causalDesafiliacion = '';
+  resolucionDesafiliacion = '';
+  readonly causalesDesafiliacion = [
+    { valor: 'CAMBIO_ENTE_GESTOR', etiqueta: 'Cambio de ente gestor' },
+    { valor: 'CIERRE_EMPRESA', etiqueta: 'Cierre de la empresa' },
+  ];
 
   form: Partial<Empresa> = this.formVacio();
   patronalPrevisto = '';
@@ -283,7 +292,17 @@ export class EmpresasPage implements OnInit {
     return 'estado-inactivo';
   }
 
-  constructor(private padron: PadronService, private toastService: ToastService) {}
+  constructor(private padron: PadronService, private auth: AuthService, private alertas: AlertController, private toastService: ToastService) {}
+
+  get puedePrepararDesafiliacion(): boolean {
+    const rol = this.auth.obtenerRolActual()?.rls_codigo;
+    return rol === 'admin' || rol === 'asuss';
+  }
+
+  get puedeConsultarPlanillaAfiliacion(): boolean {
+    const rol = this.auth.obtenerRolActual()?.rls_codigo;
+    return rol === 'admin' || rol === 'recepcionista';
+  }
 
   ngOnInit(): void {
     this.padron.listarActividadesEconomicas().subscribe({
@@ -360,7 +379,45 @@ export class EmpresasPage implements OnInit {
     this.paginaEmpresas = Math.min(this.paginaEmpresas, ultimaPagina);
   }
 
+  get estadosEmpresaEditables(): { valor: string; etiqueta: string }[] {
+    return this.estadosEmpresa.filter(estado => estado.valor !== 'baja' || this.seleccionada?.mpr_estado === 'baja');
+  }
+
+  abrirDesafiliacion(): void {
+    this.causalDesafiliacion = '';
+    this.resolucionDesafiliacion = '';
+    this.mostrandoDesafiliacion = true;
+  }
+
+  async confirmarDesafiliacion(): Promise<void> {
+    const empresa = this.seleccionada;
+    const causal = this.causalDesafiliacion;
+    const resolucion = this.resolucionDesafiliacion.trim();
+    if (!empresa || empresa.mpr_estado === 'baja' || this.guardando || !causal || !resolucion) return;
+    const alerta = await this.alertas.create({
+      header: 'Confirmar desafiliación',
+      message: `Se dará de baja el registro de ${empresa.mpr_razon_social}. Las afiliaciones de sus titulares y beneficiarios se tramitan por separado.`,
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Desafiliar empresa', role: 'confirm' },
+      ],
+    });
+    await alerta.present();
+    const { role } = await alerta.onDidDismiss();
+    if (role !== 'confirm' || this.guardando || this.seleccionada !== empresa) return;
+
+    this.guardando = true;
+    this.padron.desafiliarEmpresa(empresa.mpr_id, causal, resolucion).subscribe({
+      next: () => this.finalizarGuardado('Empresa desafiliada. Resolución ASUSS registrada.'),
+      error: err => {
+        this.guardando = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo desafiliar la empresa');
+      },
+    });
+  }
+
   verDetalle(e: Empresa): void {
+    this.mostrandoDesafiliacion = false;
     this.seleccionada = e;
     this.form = { ...e };
     this.vista = 'detalle';
@@ -431,9 +488,15 @@ export class EmpresasPage implements OnInit {
       this.toastService.advertencia('Escribe un correo válido para el representante, como nombre@empresa.com');
       return;
     }
+    const seprec = this.form.mpr_seprec?.trim();
+    if (seprec && seprec !== this.seleccionada?.mpr_seprec?.trim() && !/^\d+\/\d{4}$/.test(seprec)) {
+      this.toastService.advertencia('Escribe la matrícula SEPREC en formato 57653/2026');
+      return;
+    }
     this.guardando = true;
     if (this.seleccionada) {
       const cambios = { ...this.form };
+      if (cambios.mpr_estado === this.seleccionada.mpr_estado) delete cambios.mpr_estado;
       if (!this.seleccionada.mpr_fecha_emision_licencia && !cambios.mpr_fecha_emision_licencia) {
         delete cambios.mpr_fecha_emision_licencia;
       }

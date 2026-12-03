@@ -1,5 +1,7 @@
+const { randomUUID } = require('node:crypto');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { cargarSedesAfiliacion, filtroRegional } = require('../../middleware/regional-afiliacion');
 const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido, TIPOS_EMPRESA } = require('../../utils/empresa');
 const actividadesEconomicas = require('../../../config/actividades-economicas.json');
 
@@ -16,6 +18,31 @@ for (const { codigo } of actividadesEconomicas) {
 async function listar() {
   const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
   return registros.map(mapEmpresa);
+}
+
+async function afiliadosParaPlanilla(id, req) {
+  const empresaId = Number(id);
+  if (!Number.isInteger(empresaId) || empresaId < 1 || empresaId > 2147483647) {
+    throw new ApiError(400, 'empresa_invalida', 'Identificador de empresa inválido');
+  }
+  if (!await prisma.empresa.findUnique({ where: { id: empresaId }, select: { id: true } })) {
+    throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
+  }
+  const sedeId = req?.sedeOperacionId ?? (req?.usuario?.establecimientoId > 0 ? req.usuario.establecimientoId : null);
+  if (sedeId) await cargarSedesAfiliacion(prisma, sedeId, req);
+  const alcance = sedeId ? { sedeId: filtroRegional(sedeId, req) } : {};
+  const afiliados = await prisma.persona.findMany({
+    where: { afiliaciones: { some: { empleadorId: empresaId, fechaFin: null, estado: 'ACTIVA', ...alcance } } },
+    select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, complemento: true },
+    orderBy: [{ primerApellido: 'asc' }, { segundoApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
+  });
+  return afiliados.map(persona => ({
+    id: String(persona.id),
+    nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
+    documento: persona.numeroDocumento
+      ? [persona.numeroDocumento, persona.complemento].filter(Boolean).join('-')
+      : '',
+  }));
 }
 
 function prefijoPatronal(sector, regional) {
@@ -133,7 +160,11 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     if (!estado) {
       throw new ApiError(400, 'estado_invalido', 'El estado debe ser alta, baja o baja temporal');
     }
-    set('estado', estado);
+    const anterior = normalizarEstadoEmpresa(existente?.estado);
+    if (estado === 'baja' && anterior !== 'baja') {
+      throw new ApiError(400, 'desafiliacion_requerida', 'Use Desafiliación de empresa e indique la resolución ASUSS');
+    }
+    if (estado !== anterior) set('estado', estado);
   }
   if (d.mpr_fecha_afiliacion !== undefined) set('fechaAfiliacion', new Date(d.mpr_fecha_afiliacion));
   if (d.mpr_nro_resolucion_asuss !== undefined) {
@@ -144,8 +175,8 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     set('fechaConstitucion', fechaOpcional(d.mpr_fecha_constitucion, 'La fecha de constitución'));
   }
   if (d.mpr_seprec !== undefined) {
-    set('seprec', textoValidado(d.mpr_seprec, existente?.seprec, codigoRegistro,
-      'La matrícula SEPREC solo admite letras, números, guion, barra y punto', true));
+    set('seprec', textoValidado(d.mpr_seprec, existente?.seprec, /^[0-9]+\/[0-9]{4}$/,
+      'La matrícula SEPREC debe tener formato 57653/2026', true));
   }
   if (d.mpr_fecha_emision_licencia !== undefined) {
     set('fechaEmisionLicencia', fechaOpcional(d.mpr_fecha_emision_licencia, 'La fecha de emisión de la licencia de funcionamiento'));
@@ -198,6 +229,42 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
   return data;
 }
 
+async function desafiliar(id, datos, usuarioId) {
+  const empresaId = Number(id);
+  if (!Number.isInteger(empresaId) || empresaId < 1 || empresaId > 2147483647) {
+    throw new ApiError(400, 'empresa_invalida', 'Identificador de empresa inválido');
+  }
+  const { causal, resolucionAsuss } = datos ?? {};
+  if (causal !== 'CAMBIO_ENTE_GESTOR' && causal !== 'CIERRE_EMPRESA') {
+    throw new ApiError(400, 'causal_invalida', 'Elija Cambio de ente gestor o Cierre de la empresa');
+  }
+  const resolucion = typeof resolucionAsuss === 'string' ? resolucionAsuss.trim() : '';
+  if (!resolucion || resolucion.length > 120) {
+    throw new ApiError(400, 'resolucion_asuss_requerida', 'Ingrese el número de resolución ASUSS (hasta 120 caracteres)');
+  }
+
+  return prisma.$transaction(async tx => {
+    const empresa = await tx.empresa.findUnique({ where: { id: empresaId } });
+    if (!empresa) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
+    const { count } = await tx.empresa.updateMany({
+      where: { id: empresaId, estado: { not: 'baja' } }, data: { estado: 'baja' },
+    });
+    if (!count) throw new ApiError(409, 'empresa_desafiliada', 'La empresa ya se encuentra de baja');
+
+    const fecha = new Date();
+    await tx.loteDesvinculacion.create({ data: {
+      numero: `LDV-${fecha.getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`,
+      empresaId, causalPorDefecto: causal, fechaPorDefecto: fecha, estado: 'EMPRESA_DESAFILIADA',
+      usuarioId, procesadoEn: fecha,
+      documentos: { create: {
+        tipoDocumento: 'RESOLUCION_ASUSS', numeroDocumento: resolucion,
+        entidadEmisora: 'ASUSS', usuarioRegistro: usuarioId,
+      } },
+    } });
+    return mapEmpresa({ ...empresa, estado: 'baja' });
+  });
+}
+
 function mapEmpresa(e) {
   return {
     mpr_id: e.id,
@@ -228,4 +295,4 @@ function mapEmpresa(e) {
   };
 }
 
-module.exports = { listar, crear, actualizar, mapEmpresa, actividadesEconomicas, previsualizarPatronal };
+module.exports = { listar, afiliadosParaPlanilla, crear, actualizar, desafiliar, mapEmpresa, actividadesEconomicas, previsualizarPatronal };

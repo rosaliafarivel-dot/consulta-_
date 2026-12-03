@@ -10,7 +10,7 @@
 export type EstadoIdentidad = 'PENDIENTE' | 'VALIDADO' | 'OBSERVADO' | 'NO_VALIDADO';
 export type EstadoAfiliacion = 'PENDIENTE' | 'ACTIVA' | 'INACTIVA' | 'DESAFILIADA';
 export type EstadoRelacion = 'PENDIENTE' | 'VALIDADA' | 'OBSERVADA' | 'TERMINADA';
-export type CondicionAfiliado = 'TRABAJADOR' | 'RENTISTA' | 'DERECHOHABIENTE' | 'OTROS';
+export type CondicionAfiliado = 'TRABAJADOR' | 'RENTISTA' | 'DERECHOHABIENTE' | 'OTROS' | 'VOLUNTARIO' | 'TRANSFERENCIA';
 export type Parentesco = 'CONYUGE' | 'HIJO' | 'PADRE' | 'MADRE' | 'HERMANO' | 'OTRO';
 export type RolAfiliado = 'TITULAR' | 'BENEFICIARIO';
 export type FuenteValidacion = 'SEGIP' | 'OVT' | 'SEPREC' | 'GESTORA';
@@ -30,7 +30,10 @@ export interface Derechos {
 }
 
 /** Vista aplanada que consume todo el código clínico. */
+export type CategoriaPadron = 'TITULAR' | 'BENEFICIARIO' | 'BAJA' | 'OTRO';
+
 export interface Paciente {
+  categoriaPadron?: CategoriaPadron;
   id: number;
   tipoDocumento: string;
   numeroDocumento: string | null;
@@ -57,6 +60,7 @@ export interface Paciente {
   /** Celular, separado del fijo: es el que sirve para avisos y recordatorios. */
   telefonoMovil?: string | null;
   direccion?: string | null;
+  zona?: string | null;
   correoContacto?: string | null;
   nombreContacto?: string | null;
   numeroContacto?: string | null;
@@ -68,6 +72,7 @@ export interface Paciente {
   titularNombre?: string | null;
 
   enteGestor?: string | null;
+  regional?: string | null;
   empleador?: { id: number; razonSocial: string } | null;
 
   derechos: Derechos;
@@ -88,6 +93,7 @@ export interface Afiliacion {
   condicion: CondicionAfiliado;
   /** Qué es ese "otro". Sólo con condición OTROS; null en las demás. */
   condicionDetalle?: string | null;
+  nroResolucionAsuss?: string | null;
   numeroPatronal?: string | null;
   /** Salario bruto declarado. null = no declarado, que no es lo mismo que 0. */
   totalGanado?: number | null;
