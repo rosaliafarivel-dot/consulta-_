@@ -158,15 +158,16 @@ general.post('/convenios/exportar-excel', authJwt, controller.exportarExcelTabla
 general.get('/convenios/:id/exportar-excel', authJwt, controller.exportarExcelTablaAmortizacion);
 general.post('/convenios/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoConvenio);
 general.get('/convenios/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoConvenio);
+general.get('/convenios/comprobantes/verificar', authJwt, controller.verificarComprobanteConvenio);
+general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
+general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
+general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
 general.get('/convenios/:id', authJwt, controller.obtenerConvenio);
 
 // * POST /api/cotizaciones/convenios/cuotas/:cuotaId/pagar
 general.post('/convenios/cuotas/:cuotaId/pagar', authJwt, controller.pagarCuota);
 general.post('/convenios/cuotas/:cuotaId/incumplir', authJwt, controller.registrarIncumplimientoCuota);
 general.post('/convenios/cuotas/:cuotaId/ampliar', authJwt, controller.ampliarCuotaConvenio);
-general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
-general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
-general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
 general.post('/convenios/:id/resolver', authJwt, controller.resolverConvenioPorIncumplimiento);
 
 // Cobranza Coactiva
@@ -222,5 +223,6 @@ portalEmpleador.get('/periodos-sugeridos', controller.obtenerPeriodosSugeridosPo
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);
 portalEmpleador.get('/empresas/:empresaId/convenio-activo', controller.obtenerSenalConvenioPortal);
 portalEmpleador.get('/empresas/:empresaId/habilitacion-convenio', controller.obtenerHabilitacionPlanillasEmpresa);
+portalEmpleador.post('/empresas/:empresaId/planilla-endeudamiento', controller.subirPlanillaEndeudamientoPortal);
 
 module.exports = { porEmpresa, general, portalEmpleador };

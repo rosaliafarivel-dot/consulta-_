@@ -429,10 +429,24 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
+  verificarComprobanteConvenio(
+    numero: string,
+    empresaId?: number | null
+  ): Observable<{ disponible: boolean; motivo: string | null; mensaje: string }> {
+    const params: Record<string, string> = { numero: String(numero || '').trim() };
+    if (empresaId) params['empresaId'] = String(empresaId);
+    return this.http
+      .get<{ data: { disponible: boolean; motivo: string | null; mensaje: string } }>(
+        `${this.base}/cotizaciones/convenios/comprobantes/verificar`,
+        { params }
+      )
+      .pipe(map(res => res.data));
+  }
+
   pagarCuota(
     cuotaId: number,
     montoPagado: number,
-    datosAdicionales?: { fechaPago?: string; ufvDiaDeposito?: number; observaciones?: string }
+    datosAdicionales?: { fechaPago?: string; ufvDiaDeposito?: number; nroComprobante?: string; observaciones?: string }
   ): Observable<{ ok: boolean; cuota: any }> {
     return this.http
       .post<{ data: { ok: boolean; cuota: any } }>(`${this.base}/cotizaciones/convenios/cuotas/${cuotaId}/pagar`, {
@@ -568,7 +582,7 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
-  obtenerSenalConvenioPortal(empresaId: number): Observable<{
+  obtenerSenalConvenioPortal(empresaId: number, fechaPago?: string): Observable<{
     tieneConvenioActivo: boolean;
     habilitarImpresionUltimaPlanilla: boolean;
     cuotasTotales: number;
@@ -576,6 +590,27 @@ export class CotizacionesService {
     todasCuotasPagadas: boolean;
     puedeGenerarCot: boolean;
     convenio: { id: number; numeroConvenio: string; fechaSuscripcion: string; estado: string } | null;
+    proximaCuota?: {
+      id: number;
+      numeroCuota: number;
+      fechaVencimiento: string;
+      cuotaBaseBs: number;
+      cuotaUfv: number;
+      ufvBase: number;
+      fechaDeposito: string;
+      ufvDia: number;
+      ufvDisponible: boolean;
+      ultimaFechaBcb: string | null;
+      mensajeErrorUfv: string;
+      montoActualizadoBs: number;
+      diferenciaUfvBs: number;
+      banco: string;
+      cuentaFiscal: string;
+      empresaNombre: string;
+      nit: string;
+      numeroPatronal: string;
+      representanteLegal: string;
+    } | null;
     ultimaPlanillaPresentada: {
       id: number;
       periodoGestion: number;
@@ -594,8 +629,10 @@ export class CotizacionesService {
       totalAporte: number;
     }>;
   }> {
+    const params: Record<string, string> = {};
+    if (fechaPago) params['fechaPago'] = fechaPago;
     return this.http
-      .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/convenio-activo`)
+      .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/convenio-activo`, { params })
       .pipe(map(res => res.data));
   }
 
@@ -612,6 +649,34 @@ export class CotizacionesService {
   }> {
     return this.http
       .get<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/habilitacion-convenio`)
+      .pipe(map(res => res.data));
+  }
+
+  subirPlanillaEndeudamientoPortal(
+    empresaId: number,
+    payload: {
+      periodoGestion: number;
+      periodoMes: number;
+      trabajadores: Array<{
+        ci: string;
+        apellidosNombres: string;
+        cargo: string;
+        haberBasico: number;
+        totalGanado: number;
+      }>;
+    }
+  ): Observable<{
+    ok: boolean;
+    planillaId: number;
+    periodoGestion: number;
+    periodoMes: number;
+    numeroEmpleados: number;
+    totalAporte: number;
+    cotBloqueado: boolean;
+    mensaje: string;
+  }> {
+    return this.http
+      .post<{ data: any }>(`${this.base}/portal-empleador/empresas/${empresaId}/planilla-endeudamiento`, payload)
       .pipe(map(res => res.data));
   }
 

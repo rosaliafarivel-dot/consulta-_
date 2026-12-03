@@ -249,6 +249,8 @@ export interface InformeProcesoCoactivo {
 
 export interface DetallePeriodoDeudaConvenio {
   periodo: string;
+  periodoGestion?: number;
+  periodoMes?: number;
   fechaVencimiento: string;
   fechaVencimientoOriginal?: string | null;
   ampliacionDiasTotal?: number;
@@ -258,6 +260,7 @@ export interface DetallePeriodoDeudaConvenio {
   actualizacionUfv: number;
   interes: number;
   multa: number;
+  multaNoPresentacion1Pct?: number;
   subtotal: number;
   planillaPresentada?: boolean;
   planillaId?: number | null;
@@ -265,6 +268,20 @@ export interface DetallePeriodoDeudaConvenio {
   numeroEmpleados?: number;
   estadoPlanilla?: string;
   fechaPresentacion?: string | null;
+  enInformeCoactivo?: boolean;
+  informeCoactivoNumero?: string | null;
+  calculadoPorTasacion?: boolean;
+  habilitadoRegularizacion?: boolean;
+  estadoRegularizacion?: 'TASACION_COACTIVO' | 'PLANILLA_REGULARIZADA' | 'PENDIENTE_REGULARIZAR';
+  planillaReferenciaTasacion?: {
+    id: number;
+    periodoTexto: string;
+    periodoGestion: number;
+    periodoMes: number;
+    totalGanado: number;
+    totalAporte: number;
+    numeroEmpleados: number;
+  } | null;
 }
 
 export interface DesgloseDeudaConvenioEmpresa {
