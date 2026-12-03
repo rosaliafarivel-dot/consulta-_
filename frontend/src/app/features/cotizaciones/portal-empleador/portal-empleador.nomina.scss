@@ -1,0 +1,346 @@
+@use '../../../../theme/material-acceso' as acceso;
+
+@property --portal-ancho-ci {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --portal-ancho-nombre {
+  syntax: '<length>';
+  initial-value: 0px;
+  inherits: true;
+}
+
+@media screen {
+  .workspace-nomina { max-width: none; }
+
+  .gt-right {
+    display: grid;
+    flex: 0 1 56%;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 8px;
+    max-width: 540px;
+  }
+
+  .mensaje-nomina-vacia {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+
+  .marco-nomina {
+    --ancho-numero: 48px;
+    --portal-ancho-ci: 128px;
+    --portal-ancho-nombre: 216px;
+    --ancho-bloque: calc(var(--ancho-numero) + var(--portal-ancho-ci) + var(--portal-ancho-nombre));
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    transition: --portal-ancho-ci .21s ease, --portal-ancho-nombre .21s ease;
+  }
+
+  .nomina-scroll {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    max-height: clamp(220px, 58dvh, 620px);
+    overflow: auto;
+    scroll-padding: 96px 12px 12px calc(var(--ancho-bloque) + 8px);
+    scroll-margin-block-start: var(--portal-sticky-offset);
+    overscroll-behavior-inline: contain;
+    background: var(--portal-tabla);
+    scrollbar-color: var(--portal-scroll-thumb) var(--portal-scroll-track);
+  }
+
+  .marco-nomina[data-identificacion='compacta'] {
+    --portal-ancho-ci: 0px;
+    --portal-ancho-nombre: 148px;
+  }
+
+  .marco-nomina[data-identificacion='contraida'] {
+    --portal-ancho-ci: 0px;
+    --portal-ancho-nombre: 0px;
+  }
+
+  // Una superficie de vidrio por tabla, detrás de todas sus celdas fijas.
+  .identificacion-vidrio {
+    position: absolute;
+    inset-block: 1px;
+    inset-inline-start: 1px;
+    z-index: 2;
+    inline-size: var(--ancho-bloque);
+    pointer-events: none;
+    border-radius: calc(var(--radius-lg) - 1px) 0 0 calc(var(--radius-lg) - 1px);
+    border-inline-end: 1px solid var(--portal-columna-borde);
+    background: linear-gradient(135deg, var(--portal-columna-lustre), var(--portal-columna-fija) 62%);
+    box-shadow: inset 0 1px 0 var(--glass-reflejo), 8px 0 18px -12px var(--text-primary);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .identificacion-vidrio {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--portal-columna-lustre) 95%, transparent),
+        color-mix(in srgb, var(--portal-columna-fija) 94%, transparent) 62%);
+      -webkit-backdrop-filter: blur(12px) saturate(110%);
+      backdrop-filter: blur(12px) saturate(110%);
+    }
+  }
+
+  .nomina-scroll .tabla-nomina {
+    width: max(100%, calc(var(--ancho-bloque) + var(--ancho-datos)));
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+
+    .ancho-numero { width: var(--ancho-numero); }
+    .ancho-ci { width: var(--portal-ancho-ci); }
+    .ancho-nombre { width: var(--portal-ancho-nombre); }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 4;
+    }
+
+    thead th {
+      background: var(--portal-tabla-encabezado);
+      color: var(--text-primary);
+      font-size: 11px;
+      padding: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .header-group th {
+      letter-spacing: .045em;
+      font-size: 11px;
+    }
+
+    .header-group .th-group {
+      background: var(--surface-sunken);
+      border-inline-start: 1px solid var(--border-subtle);
+    }
+
+    tbody tr:nth-child(even) { background: var(--portal-tabla-alterna); }
+    tbody tr:hover { background: var(--portal-tabla-hover); }
+    tbody tr.row-alerta-smn { background: var(--status-warning-soft); }
+    tbody tr.fila-seleccionada { background: var(--portal-tabla-seleccion); }
+
+    tbody td {
+      vertical-align: middle;
+      padding: 5px 7px;
+    }
+
+    :is(.identificacion-grupo, .fija-numero, .fija-ci, .fija-nombre) {
+      position: sticky;
+      z-index: 3;
+    }
+
+    :is(.identificacion-grupo, .fija-numero) { inset-inline-start: 0; }
+    .fija-ci { inset-inline-start: var(--ancho-numero); }
+    .fija-nombre { inset-inline-start: calc(var(--ancho-numero) + var(--portal-ancho-ci)); }
+
+    thead :is(.identificacion-grupo, .fija-numero, .fija-ci, .fija-nombre) {
+      background: var(--portal-columna-fija);
+    }
+
+    .header-group .identificacion-grupo {
+      padding: 0;
+      border-inline-end: 1px solid var(--portal-columna-borde);
+      background-image: linear-gradient(160deg, var(--glass-reflejo), transparent 82%);
+    }
+
+    :is(.fija-ci, .fija-nombre) {
+      padding-inline: 0;
+      overflow: hidden;
+
+      > span {
+        display: block;
+        overflow: hidden;
+        margin-inline: 8px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .salto-nombre { display: none; }
+
+    tbody :is(.fija-ci, .fija-nombre) {
+      color: var(--text-primary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody :is(.fija-numero, .fija-ci, .fija-nombre) {
+      background: transparent;
+    }
+
+    tbody tr:hover :is(.fija-numero, .fija-ci, .fija-nombre) {
+      background: color-mix(in srgb, var(--portal-tabla-hover) 44%, transparent);
+    }
+
+    tbody tr.fila-seleccionada :is(.fija-numero, .fija-ci, .fija-nombre) {
+      background: color-mix(in srgb, var(--portal-tabla-seleccion) 72%, transparent);
+    }
+
+    :is(th, td).fija-numero {
+      padding-inline: 0;
+      text-align: center;
+    }
+
+    .cell-input, .cell-select {
+      display: block;
+      height: 40px;
+      min-width: 0;
+      margin: 0;
+      padding: 6px 7px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cell-input[readonly] { border-color: var(--border-subtle); }
+
+    :is(.fija-ci, .fija-nombre) .cell-input[readonly] {
+      padding-inline: 8px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-primary);
+      text-overflow: ellipsis;
+    }
+
+    :is(.fija-ci, .fija-nombre) .cell-input:focus-visible { outline-offset: -3px; }
+    .cell-haber-basico { white-space: normal; }
+    td.text-right { white-space: nowrap; }
+    .cell-haber-basico .badge-sub-smn { margin-top: 3px; }
+
+    tfoot td { padding: 9px 7px; }
+  }
+
+  .marco-nomina:not([data-identificacion='expandida']) .fija-ci > *,
+  .marco-nomina[data-identificacion='contraida'] .fija-nombre > * { visibility: hidden; }
+
+  .identificacion-cabecera {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+    padding-inline-start: 9px;
+    overflow: hidden;
+  }
+
+  .identificacion-etiqueta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .marco-nomina[data-identificacion='contraida'] .identificacion-cabecera { padding-inline-start: 0; }
+  .marco-nomina[data-identificacion='contraida'] .identificacion-etiqueta { visibility: hidden; }
+
+  .identificacion-control, .identificacion-numero {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--gestion-enlace);
+    font-weight: 700;
+  }
+
+  .identificacion-control ion-icon { font-size: 17px; }
+  .identificacion-numero { text-decoration: underline; text-underline-offset: .18em; }
+  .identificacion-control:hover, .identificacion-numero:hover { background: var(--portal-tabla-hover); }
+  .identificacion-control:focus-visible, .identificacion-numero:focus-visible { outline-offset: -3px; }
+
+  .table-expand-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: var(--gestion-velo);
+  }
+
+  .table-expand-wrapper.is-expanded {
+    position: fixed;
+    inset: 5dvh clamp(8px, 2vw, 32px);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: clamp(10px, 1.5vw, 20px);
+    border: 1px solid;
+    @include acceso.flotante(var(--radius-xl), 94%, var(--glass-blur));
+
+    .expanded-modal-bar, .emb-title {
+      display: flex;
+      align-items: center;
+      gap: 8px 12px;
+      flex-wrap: wrap;
+    }
+
+    .expanded-modal-bar {
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .emb-title h4 { margin: 0; font-size: 15px; line-height: 1.35; }
+    .marco-nomina { flex: 1; }
+    .nomina-scroll { max-height: none; overscroll-behavior: contain; }
+  }
+
+  .limite-foco {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .marco-nomina[data-identificacion='expandida'] {
+    --portal-ancho-ci: 78px;
+    --portal-ancho-nombre: 98px;
+  }
+
+  .marco-nomina[data-identificacion='compacta'] { --portal-ancho-nombre: 106px; }
+  .nomina-scroll .tabla-nomina .salto-nombre { display: initial; }
+}
+
+@media screen and (max-width: 600px) {
+  .gt-right { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+}
+
+@media screen and (max-width: 360px) {
+  .marco-nomina[data-identificacion='expandida'] {
+    --portal-ancho-ci: 68px;
+    --portal-ancho-nombre: 86px;
+  }
+
+  .nomina-scroll .tabla-nomina :is(.fija-ci, .fija-nombre) > span { margin-inline: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marco-nomina { transition: none; }
+}
+
+@media ((prefers-reduced-transparency: reduce) or (prefers-contrast: more) or (forced-colors: active)) {
+  .identificacion-vidrio {
+    background: var(--portal-columna-fija);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

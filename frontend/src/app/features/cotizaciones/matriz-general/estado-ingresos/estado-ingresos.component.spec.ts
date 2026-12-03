@@ -137,7 +137,7 @@ describe('Estado de Ingresos: consulta operativa', () => {
     responder(); const c = fixture.componentInstance, el: HTMLElement = fixture.nativeElement;
     c.diaReporte = '2026-11-25';
     c.abrirVistaPreviaDiaria();
-    const req = http.expectOne(r => r.url === url + '/imprimir');
+    const req = http.expectOne(r => r.url === url + '/vista-previa');
     expect(req.request.params.get('fecha')).toBe('recibo');
     expect(req.request.params.get('desde')).toBe('2026-11-25');
     expect(req.request.params.get('hasta')).toBe('2026-11-25');

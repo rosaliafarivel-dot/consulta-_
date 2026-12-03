@@ -28,7 +28,7 @@ async function actor(usuario, escritura = false) {
     await prisma.eventoGestion.create({ data: { usuarioId: u.id, operacion: escritura ? 'ESCRITURA_DENEGADA' : 'CONSULTA_DENEGADA', resultado: 'Sin permisos' } });
     falla('No tiene permisos para esta operación de Gestión de Planillas.', 403);
   }
-  return { id: u.id, nombre: `${u.nombre} ${u.apellido}`, puedeRevisar: revisor, administra: u.rol.codigo === 'admin' };
+  return { id: u.id, nombre: `${u.nombre} ${u.apellido}`, rolCodigo: u.rol.codigo, puedeRevisar: revisor, administra: u.rol.codigo === 'admin' };
 }
 async function evento(tx, id, u, operacion, resultado = 'OK') {
   await tx.eventoGestion.create({ data: { declaracionId: id, usuarioId: u.id, operacion, resultado } });
@@ -444,9 +444,7 @@ async function recuperarRecibo(id, usuario, complementaria = false, formato = 'p
     if (complementaria || !recibo.datos.af06) falla('Este recibo histórico no conserva el desglose AF-06. Consulte su PDF original.', 404);
     return { numero: recibo.numero, contenido: await require('./af06').excel(recibo.datos, recibo.sello) };
   }
-  const contenido = complementaria ? recibo.complementaria : recibo.contenido;
-  if (!contenido) falla('No existe ese documento para esta declaración.', 404);
-  return { numero: complementaria ? recibo.numeroComplementaria : recibo.numero, contenido };
+  return require('./recibos').archivoRecibo(recibo, complementaria);
 }
 async function auditoria(id, pagina, usuario) {
   const u = await actor(usuario);

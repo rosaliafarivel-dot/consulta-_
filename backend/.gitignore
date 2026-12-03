@@ -1,4 +1,5 @@
 node_modules/
+generated/documentos/
 .env
 uploads/*
 !uploads/.gitkeep

@@ -198,8 +198,8 @@
         </div>
 
         <div class="form-group">
-          <label>Contraseña Temporal Actual:</label>
-          <input aria-label="Contraseña temporal actual"
+          <label for="portal-clave-temporal">Contraseña temporal actual</label>
+          <input id="portal-clave-temporal" autocomplete="current-password"
             type="password"
             [(ngModel)]="passwordActual"
             placeholder="Clave inicial provista por la CSC"
@@ -207,8 +207,8 @@
         </div>
 
         <div class="form-group">
-          <label>Nueva Contraseña (mínimo 8 caracteres):</label>
-          <input aria-label="Nueva contraseña, mínimo 8 caracteres"
+          <label for="portal-clave-nueva">Nueva contraseña (mínimo 8 caracteres)</label>
+          <input id="portal-clave-nueva" autocomplete="new-password"
             type="password"
             [(ngModel)]="passwordNuevo"
             placeholder="Nueva contraseña segura"
@@ -216,8 +216,8 @@
         </div>
 
         <div class="form-group">
-          <label>Confirmar Nueva Contraseña:</label>
-          <input aria-label="Confirmar nueva contraseña"
+          <label for="portal-clave-confirmacion">Confirmar nueva contraseña</label>
+          <input id="portal-clave-confirmacion" autocomplete="new-password"
             type="password"
             [(ngModel)]="passwordConfirmar"
             placeholder="Repita la nueva contraseña"
@@ -370,7 +370,7 @@
           </span>
         </div>
       </aside>
-      <div class="portal-workspace">
+      <div class="portal-workspace" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
         <div class="workspace-heading" *ngIf="vistaDashboard !== 'inicio'">
           <nav class="breadcrumb" aria-label="Ubicación">
             <button type="button" class="breadcrumb-link" (click)="abrirVistaDashboard('inicio')">
@@ -482,13 +482,13 @@
         </button>
       </nav>
 
-      <section class="periodos-progreso" *ngIf="periodosSeleccionados.length" [class.edicion-activa]="pasoActual > 1 && pasoActual < 5" aria-label="Avance de los períodos">
+      <section class="periodos-progreso" *ngIf="periodosSeleccionados.length" [class.edicion-activa]="pasoActual > 2 && pasoActual < 5" aria-label="Avance de los períodos">
         <div class="periodos-progreso-cabecera" aria-live="polite">
           <strong *ngIf="pasoActual > 1 && pasoActual < 5">
             {{ nombreMes(mes) }} {{ gestion }} · Período {{ indicePeriodoActivo }} de {{ periodosSeleccionados.length }} · Paso {{ pasoActual }} de 5
           </strong>
           <strong *ngIf="pasoActual === 1 || pasoActual === 5">{{ periodosSeleccionados.length > 1 ? 'Declaración conjunta' : 'Declaración mensual' }}</strong>
-          <span>{{ periodosSeleccionados.length }} seleccionados · {{ periodosCompletados }} completados · {{ periodosSeleccionados.length - periodosCompletados }} pendientes</span>
+          <span>{{ periodosSeleccionados.length }} en selección · {{ periodosCompletados }} con revisión · {{ periodosSeleccionados.length - periodosCompletados }} por revisar</span>
         </div>
         <ul class="periodos-progreso-lista">
           <li *ngFor="let p of periodosSeleccionados" [attr.data-estado]="estadoPeriodoSeleccionado(p)">
@@ -670,7 +670,7 @@
               <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon>
               <span>Altas y bajas de personal se gestionan exclusivamente en la Oficina de Afiliaciones.</span>
             </span>
-            <button type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('nomina')" [attr.aria-expanded]="vistaAmpliadaTabla === 'nomina'">
+            <button #ampliarNomina type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('nomina', ampliarNomina)" [attr.aria-expanded]="vistaAmpliadaTabla === 'nomina'" aria-controls="tabla-nomina">
               <ion-icon [name]="vistaAmpliadaTabla === 'nomina' ? 'contract-outline' : 'expand-outline'" aria-hidden="true"></ion-icon>
               <span>{{ vistaAmpliadaTabla === 'nomina' ? 'Cerrar vista ampliada' : 'Ampliar vista' }}</span>
             </button>
@@ -678,11 +678,37 @@
         </div>
 
         <!-- TABLA PRINCIPAL DE NÓMINA -->
-        <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'nomina'" (click)="cerrarVistaAmpliada()"></div>
-        <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'nomina'">
+        <p *ngIf="!cargandoAutogeneracion && !trabajadoresGrilla.length" class="mensaje-nomina-vacia" role="status">
+          No hay trabajadores disponibles para este período.
+        </p>
+        <ng-template #controlIdentificacion>
+          <div class="identificacion-cabecera">
+            <span class="identificacion-etiqueta">Identificación</span>
+            <button type="button" class="identificacion-control" (click)="alternarIdentificacion()"
+              [attr.aria-label]="accionIdentificacion.etiqueta" [title]="accionIdentificacion.etiqueta">
+              <ion-icon [name]="accionIdentificacion.icono" aria-hidden="true"></ion-icon>
+            </button>
+          </div>
+        </ng-template>
+        <ng-template #numeroIdentificacion let-trabajador let-numero="numero">
+          <button type="button" class="identificacion-numero"
+            [title]="trabajador.apellidosNombres + ' · Documento ' + trabajador.ci"
+            [attr.aria-label]="'Consultar identificación del trabajador N.º ' + numero + ': ' + trabajador.apellidosNombres"
+            (click)="consultarIdentificacion(trabajador, numero)">
+            {{ numero }}
+          </button>
+        </ng-template>
+
+        <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'nomina'" (click)="cerrarVistaAmpliada()" aria-hidden="true"></div>
+        <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'nomina'"
+          [attr.role]="vistaAmpliadaTabla === 'nomina' ? 'dialog' : null"
+          [attr.aria-modal]="vistaAmpliadaTabla === 'nomina' ? 'true' : null"
+          [attr.aria-labelledby]="vistaAmpliadaTabla === 'nomina' ? 'titulo-vista-nomina' : null"
+          (keydown.escape)="vistaAmpliadaTabla === 'nomina' && cerrarVistaAmpliada()">
+          <span *ngIf="vistaAmpliadaTabla === 'nomina'" class="limite-foco" tabindex="0" (focus)="cerrarCicloFocoTabla(true)"></span>
           <div class="expanded-modal-bar" *ngIf="vistaAmpliadaTabla === 'nomina'">
             <div class="emb-title">
-              <h4>Planilla Salarial — Formato Ministerio de Trabajo</h4>
+              <h4 id="titulo-vista-nomina">Planilla Salarial — Formato Ministerio de Trabajo</h4>
               <span class="periodo-badge">{{ nombreMes(mes) }} / {{ gestion }}</span>
             </div>
             <button type="button" class="btn-expand-table is-close" (click)="cerrarVistaAmpliada()">
@@ -690,55 +716,74 @@
               <span>Cerrar vista ampliada</span>
             </button>
           </div>
-        <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
-          <table class="grid-table sticky-table">
+        <div class="marco-nomina" [attr.data-identificacion]="vistaIdentificacion">
+          <div class="identificacion-vidrio" aria-hidden="true"></div>
+        <div id="tabla-nomina" class="table-scroll-container nomina-scroll" tabindex="0" role="region"
+          aria-label="Planilla salarial con desplazamiento horizontal y vertical"
+          [style.--ancho-datos.px]="anchoDatosNomina"
+          (click)="seleccionarFilaNomina($event, trabajadoresGrilla)"
+          (focusin)="mantenerFocoNominaVisible($event, trabajadoresGrilla)">
+          <table class="grid-table tabla-nomina">
+            <colgroup>
+              <col class="ancho-numero" />
+              <col class="ancho-ci" />
+              <col class="ancho-nombre" />
+            </colgroup>
+            <colgroup><col *ngFor="let ancho of anchosNomina | slice:0:7" [style.width.px]="ancho" /></colgroup>
+            <colgroup><col *ngFor="let ancho of anchosNomina | slice:7:15" [style.width.px]="ancho" /></colgroup>
+            <colgroup><col *ngFor="let ancho of anchosNomina | slice:15:21" [style.width.px]="ancho" /></colgroup>
+            <colgroup><col [style.width.px]="anchosNomina[21]" /><col /></colgroup>
             <thead>
               <tr class="header-group">
-                <th colspan="10" class="th-group personal">DATOS DEL TRABAJADOR</th>
-                <th colspan="8" class="th-group ingresos">INGRESOS (EN BOLIVIANOS)</th>
-                <th colspan="6" class="th-group descuentos">DESCUENTOS DE LEY, LÍQUIDO Y FIRMA</th>
-                <th colspan="2" class="th-group liquidacion">COTIZACIÓN CSC</th>
+                <th colspan="3" scope="colgroup" class="identificacion-grupo"><ng-container *ngTemplateOutlet="controlIdentificacion"></ng-container></th>
+                <th colspan="7" scope="colgroup" class="th-group personal">Datos del trabajador</th>
+                <th colspan="8" scope="colgroup" class="th-group ingresos">Ingresos (en bolivianos)</th>
+                <th colspan="6" scope="colgroup" class="th-group descuentos">Descuentos de ley, líquido y firma</th>
+                <th colspan="2" scope="colgroup" class="th-group liquidacion">Cotización CSC</th>
               </tr>
               <tr class="header-cols">
-                <th style="width: 44px">Nº</th>
-                <th style="width: 120px">Documento de identidad</th>
-                <th style="width: 240px">Apellidos y nombres</th>
-                <th style="width: 115px">País de nacionalidad</th>
-                <th style="width: 115px">Fecha de nacimiento</th>
-                <th style="width: 75px">Sexo (V/M)</th>
-                <th style="width: 170px">Ocupación que desempeña</th>
-                <th style="width: 115px">Fecha de ingreso</th>
-                <th style="width: 85px">Horas pagadas (Día)</th>
-                <th style="width: 85px">Días pagados (Mes)</th>
+                <th class="fija-numero" scope="col">Nº</th>
+                <th class="fija-ci" scope="col"><span>Documento <br>de identidad</span></th>
+                <th class="fija-nombre" scope="col"><span>Apellidos y <br class="salto-nombre">nombres</span></th>
+                <th>País de nacionalidad</th>
+                <th>Fecha de nacimiento</th>
+                <th>Sexo (V/M)</th>
+                <th>Ocupación que desempeña</th>
+                <th>Fecha de ingreso</th>
+                <th>Horas pagadas (Día)</th>
+                <th>Días pagados (Mes)</th>
 
-                <th style="width: 128px">(1) Haber básico</th>
-                <th style="width: 115px">(2) Bono de Antigüedad</th>
-                <th style="width: 115px">(3) Bono de producción</th>
-                <th style="width: 115px">(4) Subsidio de frontera</th>
-                <th style="width: 130px">(5) Trabajo extraordi-nario y nocturno</th>
-                <th style="width: 130px">(6) Pago dominical y domingo trabajado</th>
-                <th style="width: 110px">(7) Otros bonos</th>
-                <th style="width: 130px" class="col-highlight">(8) TOTAL GANADO <small>Suma (1 a 7)</small></th>
+                <th>(1) Haber básico</th>
+                <th>(2) Bono de Antigüedad</th>
+                <th>(3) Bono de producción</th>
+                <th>(4) Subsidio de frontera</th>
+                <th>(5) Trabajo extraordinario y nocturno</th>
+                <th>(6) Pago dominical y domingo trabajado</th>
+                <th>(7) Otros bonos</th>
+                <th class="col-highlight">(8) TOTAL GANADO <small>Suma (1 a 7)</small></th>
 
-                <th style="width: 115px">(9) Aporte a las AFPs</th>
-                <th style="width: 100px">(10) RC-IVA</th>
-                <th style="width: 105px">(11) Otros descuentos</th>
-                <th style="width: 125px">(12) TOTAL DESCUENTOS <small>Suma (9 a 11)</small></th>
-                <th style="width: 125px">(13) LÍQUIDO PAGABLE <small>(8-12)</small></th>
-                <th style="width: 110px">(14) Firma</th>
+                <th>(9) Aporte a las AFPs</th>
+                <th>(10) RC-IVA</th>
+                <th>(11) Otros descuentos</th>
+                <th>(12) TOTAL DESCUENTOS <small>Suma (9 a 11)</small></th>
+                <th>(13) LÍQUIDO PAGABLE <small>(8-12)</small></th>
+                <th>(14) Firma</th>
 
-                <th style="width: 155px">Tipo Personal</th>
-                <th style="width: 130px" class="col-csc">Aporte CSC</th>
+                <th>Tipo Personal</th>
+                <th class="col-csc">Aporte CSC</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let t of trabajadoresGrilla; let i = index" [class.row-alerta-smn]="t.esMenorSmn">
-                <td class="text-center text-muted">{{ i + 1 }}</td>
-                <td>
-                  <input aria-label="CI del dependiente" type="text" [(ngModel)]="t.ci" class="cell-input" placeholder="CI" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
+              <tr *ngFor="let t of trabajadoresGrilla; let i = index"
+                [class.row-alerta-smn]="t.esMenorSmn" [class.fila-seleccionada]="filaNominaSeleccionada === t">
+                <td class="fija-numero"><ng-container *ngTemplateOutlet="numeroIdentificacion; context: { $implicit: t, numero: i + 1 }"></ng-container></td>
+                <td class="fija-ci">
+                  <input aria-label="CI del dependiente" type="text" [(ngModel)]="t.ci" class="cell-input"
+                    placeholder="CI" readonly [title]="t.ci" />
                 </td>
-                <td>
-                  <input aria-label="Nombre del dependiente" type="text" [(ngModel)]="t.apellidosNombres" class="cell-input" placeholder="Nombre completo" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
+                <td class="fija-nombre">
+                  <input aria-label="Nombre del dependiente" type="text" [(ngModel)]="t.apellidosNombres"
+                    class="cell-input" placeholder="Nombre completo" readonly [title]="t.apellidosNombres" />
                 </td>
                 <td>
                   <input aria-label="País de nacionalidad" type="text" [(ngModel)]="t.paisNacionalidad" class="cell-input" placeholder="Bolivia" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
@@ -846,6 +891,8 @@
           </table>
         </div>
         </div>
+        <span *ngIf="vistaAmpliadaTabla === 'nomina'" class="limite-foco" tabindex="0" (focus)="cerrarCicloFocoTabla(false)"></span>
+        </div>
 
         <!-- ============================================================ -->
         <!-- SUBTABLA DE NIVELACIÓN AL SALARIO MÍNIMO NACIONAL (SMN)       -->
@@ -861,18 +908,23 @@
             </div>
             <div class="sh-right">
               <span class="badge-smn-target">SMN Vigente: Bs {{ SMN_VIGENTE | number:'1.2-2' }}</span>
-              <button type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('smn')" [attr.aria-expanded]="vistaAmpliadaTabla === 'smn'">
+              <button #ampliarSmn type="button" class="btn-expand-table" (click)="toggleVistaAmpliada('smn', ampliarSmn)" [attr.aria-expanded]="vistaAmpliadaTabla === 'smn'" aria-controls="tabla-smn">
                 <ion-icon [name]="vistaAmpliadaTabla === 'smn' ? 'contract-outline' : 'expand-outline'" aria-hidden="true"></ion-icon>
                 <span>{{ vistaAmpliadaTabla === 'smn' ? 'Cerrar vista ampliada' : 'Ampliar vista' }}</span>
               </button>
             </div>
           </div>
 
-          <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'smn'" (click)="cerrarVistaAmpliada()"></div>
-          <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'smn'">
+          <div class="table-expand-backdrop" *ngIf="vistaAmpliadaTabla === 'smn'" (click)="cerrarVistaAmpliada()" aria-hidden="true"></div>
+          <div class="table-expand-wrapper" [class.is-expanded]="vistaAmpliadaTabla === 'smn'"
+            [attr.role]="vistaAmpliadaTabla === 'smn' ? 'dialog' : null"
+            [attr.aria-modal]="vistaAmpliadaTabla === 'smn' ? 'true' : null"
+            [attr.aria-labelledby]="vistaAmpliadaTabla === 'smn' ? 'titulo-vista-smn' : null"
+            (keydown.escape)="vistaAmpliadaTabla === 'smn' && cerrarVistaAmpliada()">
+            <span *ngIf="vistaAmpliadaTabla === 'smn'" class="limite-foco" tabindex="0" (focus)="cerrarCicloFocoTabla(true)"></span>
             <div class="expanded-modal-bar" *ngIf="vistaAmpliadaTabla === 'smn'">
               <div class="emb-title">
-                <h4>Subtabla de Nivelación al Salario Mínimo Nacional (SMN)</h4>
+                <h4 id="titulo-vista-smn">Subtabla de Nivelación al Salario Mínimo Nacional (SMN)</h4>
                 <span class="badge-smn-target">SMN Vigente: Bs {{ SMN_VIGENTE | number:'1.2-2' }}</span>
               </div>
               <button type="button" class="btn-expand-table is-close" (click)="cerrarVistaAmpliada()">
@@ -880,12 +932,29 @@
                 <span>Cerrar vista ampliada</span>
               </button>
             </div>
-          <div class="table-scroll-container" tabindex="0" role="region" aria-label="Nómina de nivelación SMN"><table class="grid-table sub-table sticky-table">
+          <div class="marco-nomina" [attr.data-identificacion]="vistaIdentificacion">
+            <div class="identificacion-vidrio" aria-hidden="true"></div>
+          <div id="tabla-smn" class="table-scroll-container nomina-scroll" tabindex="0" role="region"
+            aria-label="Nómina de nivelación SMN con desplazamiento horizontal y vertical"
+            [style.--ancho-datos.px]="anchoDatosSmn"
+            (click)="seleccionarFilaNomina($event, trabajadoresBajoSmnLista)"
+            (focusin)="mantenerFocoNominaVisible($event, trabajadoresBajoSmnLista)">
+            <table class="grid-table sub-table tabla-nomina">
+            <colgroup>
+              <col class="ancho-numero" />
+              <col class="ancho-ci" />
+              <col class="ancho-nombre" />
+            </colgroup>
+            <colgroup><col *ngFor="let ancho of anchosSmn | slice:0:-1" [style.width.px]="ancho" /><col /></colgroup>
             <thead>
+              <tr class="header-group">
+                <th colspan="3" scope="colgroup" class="identificacion-grupo"><ng-container *ngTemplateOutlet="controlIdentificacion"></ng-container></th>
+                <th colspan="9" scope="colgroup" class="th-group">Nivelación del salario mínimo nacional</th>
+              </tr>
               <tr class="header-cols">
-                <th style="width: 44px">N°</th>
-                <th style="width: 120px">Cédula de Identidad</th>
-                <th style="width: 240px">Apellidos y Nombres</th>
+                <th class="fija-numero" scope="col">N.º</th>
+                <th class="fija-ci" scope="col"><span>Documento <br>de identidad</span></th>
+                <th class="fija-nombre" scope="col"><span>Apellidos y <br class="salto-nombre">nombres</span></th>
                 <th>Cargo / Modalidad</th>
                 <th class="text-right">Haber Básico</th>
                 <th class="text-right highlight-bonos">Total Bonos <small>Suma (2 a 7)</small></th>
@@ -898,10 +967,11 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let s of trabajadoresBajoSmnLista; let idx = index">
-                <td class="text-center">{{ idx + 1 }}</td>
-                <td><strong>{{ s.ci }}</strong></td>
-                <td>{{ s.apellidosNombres }}</td>
+              <tr *ngFor="let s of trabajadoresBajoSmnLista; let idx = index"
+                [class.fila-seleccionada]="filaNominaSeleccionada === s">
+                <td class="fija-numero"><ng-container *ngTemplateOutlet="numeroIdentificacion; context: { $implicit: s, numero: idx + 1 }"></ng-container></td>
+                <td class="fija-ci"><span [title]="s.ci">{{ s.ci }}</span></td>
+                <td class="fija-nombre"><span [title]="s.apellidosNombres">{{ s.apellidosNombres }}</span></td>
                 <td><span class="badge-cargo">{{ s.cargo }}</span></td>
                 <td class="text-right">Bs {{ s.haberBasico | number:'1.2-2' }}</td>
                 <td class="text-right highlight-bonos">Bs {{ totalBonosTrabajador(s) | number:'1.2-2' }}</td>
@@ -929,6 +999,8 @@
               </tr>
             </tfoot>
           </table></div>
+          </div>
+          <span *ngIf="vistaAmpliadaTabla === 'smn'" class="limite-foco" tabindex="0" (focus)="cerrarCicloFocoTabla(false)"></span>
           </div>
         </div>
 
@@ -1769,7 +1841,7 @@
       <section class="step-card full-width">
         <div class="card-title-group">
           <h2>Declaraciones registradas</h2>
-          <p>Consulta el estado de cada declaración. En la columna Acciones, abre <strong>Ver documentos</strong> para consultar o reimprimir sus PDF.</p>
+          <p>Consulte el estado de cada declaración. Use <strong>Ver e imprimir documentos</strong> para consultar o reimprimir sus PDF.</p>
         </div>
 
         <section class="history-docs-panel" id="documentos-declaracion" aria-labelledby="titulo-documentos-declaracion"
@@ -1785,7 +1857,7 @@
             <div class="hdp-header-actions">
               <button type="button" class="btn-secondary btn-compact" [disabled]="!puedeEmitirDocumentos(true)" (click)="imprimirTodoDesdeHistorial()">
                 <ion-icon name="print-outline"></ion-icon>
-                <span>Imprimir todo (vista navegador)</span>
+                <span>Imprimir paquete PDF</span>
               </button>
               <button type="button" class="btn-secondary btn-compact" (click)="cerrarDocumentosHistorial()">
                 <ion-icon name="close-outline"></ion-icon>
@@ -1810,7 +1882,7 @@
                   [disabled]="generandoPdf"
                   (click)="previsualizarDocumentoPdf(doc.tipo, true)">
                   <ion-icon name="eye-outline"></ion-icon>
-                  <span>Ver PDF</span>
+                  <span>Ver borrador</span>
                 </button>
                 <button
                   type="button"
@@ -1831,6 +1903,28 @@
               </div>
             </li>
           </ol>
+          <p *ngIf="errorRegistroDocumental" role="status">No se pudo consultar el registro documental.</p>
+          <section *ngIf="documentosRegistrados.length" aria-labelledby="titulo-registro-documental">
+            <h4 id="titulo-registro-documental">Documentos registrados</h4>
+            <ul class="pdf-download-list">
+              <li class="pdf-download-item" *ngFor="let registrado of documentosRegistrados">
+                <div class="pdf-item-info">
+                  <div>
+                    <strong>{{ registrado.titulo }}</strong>
+                    <small>{{ registrado.codigo }} · Versión {{ registrado.version }} · {{ registrado.estado }}</small>
+                    <small>{{ registrado.expediente.codigo }} · {{ registrado.emitidoEn | date:'dd/MM/yyyy':'-0400' }}</small>
+                  </div>
+                </div>
+                <div class="pdf-item-actions">
+                  <button type="button" class="btn-secondary btn-compact" [disabled]="generandoPdf"
+                    (click)="descargarDocumentoRegistrado(registrado, true)">Ver original</button>
+                  <a class="btn-secondary btn-compact" [routerLink]="['/verificar/documento', registrado.uuid]" target="_blank" rel="noopener">Verificar</a>
+                  <button type="button" class="btn-secondary btn-compact" [disabled]="generandoPdf"
+                    (click)="descargarDocumentoRegistrado(registrado)">Descargar original</button>
+                </div>
+              </li>
+            </ul>
+          </section>
         </section>
 
         <div class="table-scroll-container" tabindex="0" role="region" aria-label="Tabla de planillas con desplazamiento horizontal">
@@ -1916,7 +2010,7 @@
   <!-- ============================================================== -->
   <!-- SECCIÓN DE IMPRESIÓN OFICIAL (SOLO VISIBLE AL IMPRIMIR / PDF)  -->
   <!-- ============================================================== -->
-  <div id="seccionImpresionOficial" class="print-only" *ngIf="empresaActiva && liquidacionDisponible && imprimiendoHistorial">
+  <div id="seccionImpresionOficial" class="print-only marca-impresion-borrador" *ngIf="empresaActiva && liquidacionDisponible && imprimiendoHistorial">
 
     <!-- PÁGINA 1: FORMULARIO OFICIAL FORM. COT. 01 IMPRESO (RESUMEN MENSUAL) -->
     <div class="print-page print-cot01-page">
@@ -2525,7 +2619,7 @@
     role="dialog"
     aria-modal="true"
     [attr.aria-label]="v.titulo">
-    <div class="pdf-preview-modal-window">
+    <div class="pdf-preview-modal-window" #ventanaPdf>
       <header class="pdf-preview-header">
         <div class="pph-title-group">
           <ion-icon name="document-text-outline"></ion-icon>
@@ -2535,11 +2629,12 @@
           </div>
         </div>
         <div class="pph-actions">
+          <ng-container *ngIf="v.tipo as tipo">
           <button
             type="button"
             class="btn-secondary btn-print-pdf"
             [disabled]="generandoPdf || !puedeEmitirDocumentos(v.desdeHistorial)"
-            (click)="imprimirDocumentoPdf(v.tipo, v.desdeHistorial, v.datos)">
+            (click)="imprimirDocumentoPdf(tipo, v.desdeHistorial, v.datos)">
             <ion-icon name="print-outline"></ion-icon>
             <span>Imprimir</span>
           </button>
@@ -2547,10 +2642,11 @@
             type="button"
             class="btn-primary-hero btn-download-pdf"
             [disabled]="generandoPdf || !puedeEmitirDocumentos(v.desdeHistorial)"
-            (click)="descargarDocumentoPdf(v.tipo, v.desdeHistorial, v.datos)">
+            (click)="descargarDocumentoPdf(tipo, v.desdeHistorial, v.datos)">
             <ion-icon name="download-outline"></ion-icon>
             <span>Descargar PDF</span>
           </button>
+          </ng-container>
           <button
             type="button"
             class="btn-secondary btn-close-preview"

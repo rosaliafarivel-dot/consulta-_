@@ -6,8 +6,8 @@ import { firstValueFrom, interval, Subject, Subscription, timer } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
 import { alertCircleOutline, checkmarkCircleOutline, chevronDownOutline, closeCircleOutline, eyeOutline, informationCircleOutline, listOutline, timeOutline, trashOutline } from 'ionicons/icons';
 import { GestionPlanillasService } from './gestion-planillas.service';
-import { datosPdfPortal, tiposPdf } from './documentos-portal';
-import { PortalDocumentosPdfService } from '../portal-empleador/services/portal-documentos-pdf.service';
+import { tiposPdf } from './documentos-portal';
+import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import { RevisionOperacionComponent, VistaDocumentoOperacion } from './revision-operacion.component';
 import { SeguimientoPlanillasComponent } from './seguimiento-planillas.component';
 import { AccionDocumento, ArchivoGestion, DeclaracionGestion, EmpresaGestion, EstadoDeclaracion, EstadoDocumento, HistorialExpediente, PagoGestion, ReciboGestion, RequisitoGestion, TipoRequisito, VerificacionGestion } from './gestion-planillas.model';
@@ -61,7 +61,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
   resaltarPendientes = false;
   readonly mensajeDocumentosPendientes = MENSAJE_DOCUMENTOS_PENDIENTES;
   private readonly api = inject(GestionPlanillasService);
-  private readonly pdf = inject(PortalDocumentosPdfService);
+  private readonly emisionDocumental = inject(DocumentosEmitidosService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly zona = inject(NgZone);
   private readonly destruir = new Subject<void>();
@@ -101,6 +101,8 @@ export class PlanillasPage implements OnInit, OnDestroy {
   errorHistorial = false;
   private paginaSolicitada = 1;
   visor: { url: string; segura: SafeResourceUrl; nombre: string; mime: string; generadoLocalmente: boolean } | null = null;
+  documentosRelacionados: DocumentoRegistrado[] = [];
+  errorRegistroDocumental = '';
   visorCargando = false;
   zoomImagen = 1;
   private visorSecuencia = 0;
@@ -556,16 +558,26 @@ export class PlanillasPage implements OnInit, OnDestroy {
     const tipo = tiposPdf[r.tipo];
     if (!d || !tipo || !r.fuenteDisponible) return;
     await this.previsualizar(async () => {
-      const origen = await firstValueFrom(operacionId ? this.api.documentosPortal(d.id, operacionId) : this.api.documentosPortal(d.id));
-      if (origen.codigo !== d.codigo || `${origen.gestion}-${String(origen.mes).padStart(2, '0')}` !== d.periodo) {
-        throw new Error('El documento del Portal no corresponde al trámite o periodo seleccionado.');
+      const respuesta = await firstValueFrom(this.emisionDocumental.ventanilla(d.id, tipo, operacionId));
+      return this.emisionDocumental.archivo(respuesta, tipo + '.pdf');
+    });
+  }
+  private cargarDocumentosRelacionados(uuid: string, secuencia: number): void {
+    this.documentosRelacionados = [];
+    this.errorRegistroDocumental = '';
+    this.emisionDocumental.relacionados(uuid).pipe(takeUntil(this.destruir)).subscribe({
+      next: respuesta => {
+        if (secuencia === this.visorSecuencia) this.documentosRelacionados = respuesta.data;
+      },
+      error: () => {
+        if (secuencia === this.visorSecuencia) this.errorRegistroDocumental = 'No se pudo consultar el registro documental.';
       }
-      const datos = datosPdfPortal(origen);
-      if (!this.pdf.obtenerDocumentosDisponibles(datos).some(item => item.tipo === tipo)) {
-        throw new Error('El Portal no generó este documento para el periodo declarado.');
-      }
-      const { doc, nombreArchivo } = await this.pdf.construirDocumento(tipo, datos);
-      return { blob: doc.output('blob'), nombre: nombreArchivo, generadoLocalmente: true };
+    });
+  }
+  async abrirDocumentoRegistrado(documento: DocumentoRegistrado): Promise<void> {
+    await this.previsualizar(async () => {
+      const respuesta = await firstValueFrom(this.emisionDocumental.copia(documento.uuid));
+      return this.emisionDocumental.archivo(respuesta, documento.codigo + '.pdf');
     });
   }
   verDocumentoOperacion(v: VistaDocumentoOperacion) {
@@ -574,12 +586,15 @@ export class PlanillasPage implements OnInit, OnDestroy {
       void this.previsualizar(async () => ({ blob: await firstValueFrom(this.api.evidenciaOperacion(v.operacionId, c.id)), nombre: c.nombre }));
     } else if (v.archivo) void this.abrirArchivo(v.archivo, v.declaracion, v.operacionId);
   }
-  private async previsualizar(cargar: () => Promise<{ blob: Blob; nombre: string; generadoLocalmente?: boolean }>) {
+  private async previsualizar(cargar: () => Promise<{ blob: Blob; nombre: string; generadoLocalmente?: boolean; uuid?: string }>) {
     this.error = ''; this.visorCargando = true;
     const secuencia = ++this.visorSecuencia;
     try {
-      const { blob, nombre, generadoLocalmente } = await cargar();
-      if (secuencia === this.visorSecuencia && !this.destruido) this.mostrarVisor(blob, nombre, generadoLocalmente);
+      const { blob, nombre, generadoLocalmente, uuid } = await cargar();
+      if (secuencia === this.visorSecuencia && !this.destruido) {
+        this.mostrarVisor(blob, nombre, generadoLocalmente);
+        if (uuid) this.cargarDocumentosRelacionados(uuid, this.visorSecuencia);
+      }
     } catch (e) {
       if (secuencia !== this.visorSecuencia || this.destruido) return;
       const respuesta = e as { status?: number; error?: unknown } | null | undefined;
@@ -630,7 +645,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     // Sólo URLs blob de un archivo autenticado o de nuestro generador oficial.
     this.visor = { url, segura: this.sanitizer.bypassSecurityTrustResourceUrl(url), nombre, mime: blob.type, generadoLocalmente };
   }
-  cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorCargando = false; this.zoomImagen = 1; }
+  cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorCargando = false; this.zoomImagen = 1; this.documentosRelacionados = []; this.errorRegistroDocumental = ''; }
   errorVisor() { this.cerrarVisor(); this.error = 'No se pudo visualizar el archivo. Puede reintentar; su revisión presencial no se ha modificado.'; }
   descargar() { if (!this.visor) return; const a = document.createElement('a'); a.href = this.visor.url; a.download = this.visor.nombre; a.click(); }
   imprimir() { if (this.visor) window.open(this.visor.url, '_blank', 'noopener,noreferrer'); }

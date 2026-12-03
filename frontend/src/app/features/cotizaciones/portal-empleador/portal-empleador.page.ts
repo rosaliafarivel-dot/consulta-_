@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ThemeService } from '../../../core/services/theme.service';
+import { StorageService } from '../../../core/services/storage.service';
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
 import {
@@ -12,7 +13,8 @@ import { AlertController, IonContent, LoadingController, ToastController } from 
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { GrupoDeclaracionPortal, PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
+import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import {
   DatosDocumentosPortalPdf,
   DocumentoPortalPdfItem,
@@ -75,6 +77,15 @@ export interface TrabajadorGrilla {
 }
 
 type PasoPortal = 1 | 2 | 3 | 4 | 5;
+type VistaIdentificacion = 'expandida' | 'compacta' | 'contraida';
+
+const PREFERENCIA_IDENTIFICACION = 'portal_vista_identificacion';
+const VISTAS_IDENTIFICACION: Record<VistaIdentificacion, { siguiente: VistaIdentificacion; etiqueta: string; icono: string }> = {
+  expandida: { siguiente: 'compacta', etiqueta: 'Compactar identificación', icono: 'chevron-back-outline' },
+  compacta: { siguiente: 'contraida', etiqueta: 'Contraer identificación', icono: 'chevron-back-outline' },
+  contraida: { siguiente: 'expandida', etiqueta: 'Expandir identificación', icono: 'chevron-forward-outline' }
+};
+
 interface PeriodoEnPreparacion {
   gestion: number;
   mes: number;
@@ -103,24 +114,127 @@ type PeriodoVerificado = PeriodoEnPreparacion & { revision: NonNullable<PeriodoE
     './portal-empleador.documents.scss',
     './portal-empleador.responsive.scss',
     './portal-empleador.liquidacion.scss',
-    './portal-empleador.material.scss'
+    './portal-empleador.material.scss',
+    './portal-empleador.nomina.scss'
   ]
 })
 export class PortalEmpleadorPage implements OnInit, OnDestroy {
   @HostListener('window:portal-sesion-expirada') sesionExpirada(): void { this.cerrarSesion(); this.mostrarAlerta('Sesión finalizada', 'Inicie sesión nuevamente con sus credenciales patronales.'); }
-  @HostListener('document:keydown.escape') onEscapeKey(): void {
-    if (this.vistaAmpliadaTabla) {
-      this.cerrarVistaAmpliada();
-    }
-  }
   vistaAmpliadaTabla: 'nomina' | 'smn' | null = null;
 
-  toggleVistaAmpliada(tabla: 'nomina' | 'smn'): void {
-    this.vistaAmpliadaTabla = this.vistaAmpliadaTabla === tabla ? null : tabla;
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private origenVistaAmpliada?: HTMLButtonElement;
+  private readonly storage = inject(StorageService);
+  private preferenciaIdentificacion = this.leerVistaIdentificacion();
+  private readonly consultaPantallaEstrecha = window.matchMedia('(max-width: 760px)');
+  private pantallaEstrecha = this.consultaPantallaEstrecha.matches;
+
+  // Anchos de lectura para las columnas que no forman parte de la identificación.
+  readonly anchosNomina = [116, 120, 78, 174, 120, 92, 92, 130, 122, 122, 116, 136, 144, 112, 132, 118, 104, 108, 132, 130, 112, 168, 134];
+  readonly anchosSmn = [172, 126, 128, 126, 136, 144, 136, 144, 188];
+  readonly anchoDatosNomina = this.anchosNomina.reduce((suma, ancho) => suma + ancho, 0);
+  readonly anchoDatosSmn = this.anchosSmn.reduce((suma, ancho) => suma + ancho, 0);
+  filaNominaSeleccionada: TrabajadorGrilla | null = null;
+
+  get vistaIdentificacion(): VistaIdentificacion {
+    return this.preferenciaIdentificacion ?? (this.pantallaEstrecha ? 'compacta' : 'expandida');
+  }
+
+  get accionIdentificacion() {
+    return VISTAS_IDENTIFICACION[this.vistaIdentificacion];
+  }
+
+  @HostListener('window:resize')
+  actualizarVistaIdentificacion(): void {
+    this.pantallaEstrecha = this.consultaPantallaEstrecha.matches;
+  }
+
+  alternarIdentificacion(): void {
+    this.preferenciaIdentificacion = this.accionIdentificacion.siguiente;
+    try {
+      this.storage.guardar(PREFERENCIA_IDENTIFICACION, this.preferenciaIdentificacion);
+    } catch {
+      // La vista sigue funcionando si el navegador bloquea el almacenamiento.
+    }
+  }
+
+  private leerVistaIdentificacion(): VistaIdentificacion | null {
+    try {
+      const valor = this.storage.obtener<VistaIdentificacion>(PREFERENCIA_IDENTIFICACION);
+      return valor && Object.prototype.hasOwnProperty.call(VISTAS_IDENTIFICACION, valor) ? valor : null;
+    } catch {
+      return null;
+    }
+  }
+
+  consultarIdentificacion(trabajador: TrabajadorGrilla, numero: number): void {
+    void this.mostrarAlerta(
+      `Identificación del trabajador N.º ${numero}`,
+      `${trabajador.apellidosNombres}\nDocumento de identidad: ${trabajador.ci}`
+    );
+  }
+
+  seleccionarFilaNomina(evento: Event, trabajadores: TrabajadorGrilla[]): void {
+    const destino = evento.target;
+    if (!(destino instanceof Element)) return;
+    const fila = destino.closest<HTMLTableRowElement>('tbody tr');
+    if (fila) this.filaNominaSeleccionada = trabajadores[fila.sectionRowIndex] ?? null;
+  }
+
+  mantenerFocoNominaVisible(evento: FocusEvent, trabajadores: TrabajadorGrilla[]): void {
+    const caja = evento.currentTarget;
+    const control = evento.target;
+    if (!(caja instanceof HTMLElement) || !(control instanceof HTMLElement) || !control.closest('tbody')) return;
+    this.seleccionarFilaNomina(evento, trabajadores);
+
+    requestAnimationFrame(() => {
+      if (document.activeElement !== control || !caja.isConnected) return;
+      const limite = caja.getBoundingClientRect();
+      const campo = control.getBoundingClientRect();
+      const cabecera = caja.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+      const vidrio = caja.parentElement?.querySelector('.identificacion-vidrio')?.getBoundingClientRect().width ?? 0;
+      const arriba = limite.top + caja.clientTop + cabecera + 4;
+      const abajo = limite.top + caja.clientTop + caja.clientHeight - 4;
+      caja.scrollTop += Math.min(0, campo.top - arriba) || Math.max(0, campo.bottom - abajo);
+
+      if (control.closest('.fija-numero, .fija-ci, .fija-nombre')) return;
+      const izquierda = limite.left + caja.clientLeft + vidrio + 4;
+      const derecha = limite.left + caja.clientLeft + caja.clientWidth - 4;
+      caja.scrollLeft += Math.min(0, campo.left - izquierda) || Math.max(0, campo.right - derecha);
+    });
+  }
+
+  toggleVistaAmpliada(tabla: 'nomina' | 'smn', origen: HTMLButtonElement): void {
+    if (this.vistaAmpliadaTabla === tabla) {
+      this.cerrarVistaAmpliada();
+      return;
+    }
+    this.origenVistaAmpliada = origen;
+    this.vistaAmpliadaTabla = tabla;
+    requestAnimationFrame(() => {
+      this.elemento.nativeElement.querySelector<HTMLButtonElement>('.table-expand-wrapper.is-expanded .is-close')
+        ?.focus({ preventScroll: true });
+    });
   }
 
   cerrarVistaAmpliada(): void {
     this.vistaAmpliadaTabla = null;
+    const origen = this.origenVistaAmpliada;
+    this.origenVistaAmpliada = undefined;
+    requestAnimationFrame(() => origen?.focus({ preventScroll: true }));
+  }
+
+  cerrarCicloFocoTabla(desdeInicio: boolean): void {
+    const vista = this.elemento.nativeElement.querySelector('.table-expand-wrapper.is-expanded');
+    if (!vista) return;
+    if (!desdeInicio) {
+      vista.querySelector<HTMLButtonElement>('.is-close')?.focus();
+      return;
+    }
+    const ultimaFila = vista.querySelector('tbody tr:last-child');
+    const controles = ultimaFila?.querySelectorAll<HTMLElement>('button, input, select');
+    const ultimo = controles?.item(controles.length - 1);
+    (ultimo || vista.querySelector<HTMLButtonElement>('.identificacion-control'))?.focus();
   }
   private readonly tiempoRealPortal = inject(TiempoRealPlanillasService);
   private canalPortal?: Subscription;
@@ -301,14 +415,40 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private versionConsulta = 0;
   private temporizadorMora?: ReturnType<typeof setTimeout>;
   private readonly sanitizer = inject(DomSanitizer);
+  private focoAnteriorPdf?: HTMLElement;
+
+  @ViewChild('ventanaPdf') set ventanaPdf(ventana: ElementRef<HTMLElement> | undefined) {
+    if (!ventana) return;
+    this.focoAnteriorPdf = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    requestAnimationFrame(() => ventana.nativeElement.querySelector<HTMLButtonElement>('.btn-close-preview')?.focus());
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  controlarTecladoPdf(evento: KeyboardEvent): void {
+    if (!this.visorPdfPortal) return;
+    if (evento.key === 'Escape') {
+      evento.preventDefault();
+      this.cerrarPrevisualizacionPdf();
+      return;
+    }
+    if (evento.key !== 'Tab') return;
+    const ventana = this.elemento.nativeElement.querySelector<HTMLElement>('.pdf-preview-modal-window');
+    const controles = Array.from(ventana?.querySelectorAll<HTMLElement>('button:not(:disabled), iframe') || []);
+    const destino = evento.shiftKey ? controles[controles.length - 1] : controles[0];
+    const limite = evento.shiftKey ? controles[0] : controles[controles.length - 1];
+    if (destino && (document.activeElement === limite || !ventana?.contains(document.activeElement))) {
+      evento.preventDefault();
+      destino.focus();
+    }
+  }
 
   visorPdfPortal: {
     abierto: boolean;
-    tipo: TipoDocumentoPortalPdf;
+    tipo?: TipoDocumentoPortalPdf;
     titulo: string;
     nombreArchivo: string;
     desdeHistorial: boolean;
-    datos: DatosDocumentosPortalPdf;
+    datos?: DatosDocumentosPortalPdf;
     blobUrl: string;
     urlSegura: SafeResourceUrl;
   } | null = null;
@@ -316,6 +456,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.cerrarPrevisualizacionPdf();
     this.consultaDocumentosHistorial?.unsubscribe();
+    this.consultaRegistroDocumental?.unsubscribe();
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe();
     this.consultaMora?.unsubscribe();
     this.consultaNomina?.unsubscribe();
@@ -416,6 +557,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   botonDocumentosHistorial?: HTMLButtonElement;
   @ViewChild('panelDocumentosHistorial') private panelDocumentosHistorial?: ElementRef<HTMLElement>;
   private consultaDocumentosHistorial?: Subscription;
+  documentosRegistrados: DocumentoRegistrado[] = [];
+  errorRegistroDocumental = false;
+  private consultaRegistroDocumental?: Subscription;
 
   readonly SMN_VIGENTE = 3300.0;
   private readonly cotizacionesService = inject(CotizacionesService);
@@ -424,6 +568,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private readonly loadingCtrl = inject(LoadingController);
   private readonly toastCtrl = inject(ToastController);
   private readonly pdfDocumentosService = inject(PortalDocumentosPdfService);
+  private readonly emisionDocumental = inject(DocumentosEmitidosService);
   private readonly themeService: ThemeService = inject(ThemeService);
 
   get esModoOscuro(): boolean {
@@ -1654,10 +1799,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
     try {
-      const archivo = await this.pdfDocumentosService.descargarDocumento(tipo, datos);
-      this.mostrarToast(`PDF descargado: ${archivo}`);
+      const respuesta = await firstValueFrom(this.emisionDocumental.portal(datos.codigoTramiteCut, tipo));
+      const archivo = this.emisionDocumental.archivo(respuesta, tipo + '.pdf');
+      this.emisionDocumental.descargar(archivo.blob, archivo.nombre);
+      if (desdeHistorial) this.cargarRegistroDocumental(datos.codigoTramiteCut);
+      this.mostrarToast(`PDF descargado: ${archivo.nombre}`);
     } catch {
-      this.mostrarAlerta('Error al generar PDF', 'No se pudo generar el documento PDF. Puede utilizar "Imprimir todo" como alternativa.');
+      this.mostrarAlerta('Error al generar PDF', 'No se pudo recuperar el PDF del registro documental. Vuelva a intentar.');
     } finally {
       this.generandoPdf = false;
     }
@@ -1678,8 +1826,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       const { doc, nombreArchivo } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
       if (desdeHistorial ? datos !== this.documentoHistorialSeleccionado : this.pasoActual !== 5 || !this.documentosRevision.includes(datos)) return;
       this.cerrarPrevisualizacionPdf();
-      const definitiva = this.puedeEmitirDocumentos(desdeHistorial);
-      if (!definitiva) this.pdfDocumentosService.marcarPrevisualizacion(doc);
+      this.pdfDocumentosService.marcarPrevisualizacion(doc);
       const blob = doc.output('blob');
       const blobUrl = URL.createObjectURL(blob);
       const item = this.pdfDocumentosService.obtenerDocumentosDisponibles(datos).find(d => d.tipo === tipo);
@@ -1691,7 +1838,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         desdeHistorial,
         datos,
         blobUrl,
-        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(definitiva ? blobUrl : `${blobUrl}#toolbar=0`),
+        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(`${blobUrl}#toolbar=0`),
       };
     } catch {
       this.mostrarAlerta('Error al previsualizar PDF', 'No se pudo generar la vista previa del documento PDF.');
@@ -1705,6 +1852,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       URL.revokeObjectURL(this.visorPdfPortal.blobUrl);
     }
     this.visorPdfPortal = null;
+    this.focoAnteriorPdf?.focus({ preventScroll: true });
+    this.focoAnteriorPdf = undefined;
   }
   descargarDocumentoPago(dec: { codigoTramite: string }, complementaria = false): void {
     this.cotizacionesService.documentoPagoPortal(dec.codigoTramite, complementaria).subscribe({
@@ -1783,32 +1932,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
     try {
-      const { doc } = await this.pdfDocumentosService.construirDocumento(tipo, datos);
-      const blob = doc.output('blob');
-      const blobUrl = URL.createObjectURL(blob);
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      iframe.src = blobUrl;
-      iframe.onload = () => {
-        setTimeout(() => {
-          try {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-          } catch {
-            this.mostrarAlerta('Impresión no disponible', 'Descargue el PDF para imprimirlo desde su visor.');
-          }
-          setTimeout(() => {
-            iframe.remove();
-            URL.revokeObjectURL(blobUrl);
-          }, 60000);
-        }, 150);
-      };
-      document.body.appendChild(iframe);
+      const respuesta = await firstValueFrom(this.emisionDocumental.portal(datos.codigoTramiteCut, tipo));
+      const archivo = this.emisionDocumental.archivo(respuesta, tipo + '.pdf');
+      if (desdeHistorial) this.cargarRegistroDocumental(datos.codigoTramiteCut);
+      this.emisionDocumental.imprimir(archivo.blob, () => {
+        void this.mostrarAlerta('Impresión no disponible', 'Descargue el PDF para imprimirlo desde su visor.');
+      });
     } catch {
       this.mostrarAlerta('Error al imprimir PDF', 'No se pudo preparar el documento para impresión. Puede descargarlo o usar "Imprimir todo".');
     } finally {
@@ -1816,7 +1945,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
   }
 
-  imprimirTodoDesdeHistorial(documento?: DatosDocumentosPortalPdf, desdeHistorial = true): void {
+  async imprimirTodoDesdeHistorial(documento?: DatosDocumentosPortalPdf, desdeHistorial = true): Promise<void> {
     if (this.cotBloqueadoPorConvenio) {
       this.mostrarAlerta(
         'FORM-COT-01 Bloqueado',
@@ -1826,152 +1955,19 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     }
     const doc = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!doc || this.imprimiendoHistorial || !this.puedeEmitirDocumentos(desdeHistorial)) return;
-    const sesion = this.tokenPortal;
-
-    const respaldo = {
-      gestion: this.gestion,
-      mes: this.mes,
-      codigoTramiteCut: this.codigoTramiteCut,
-      fechaDeclaracionTexto: this.fechaDeclaracionTexto,
-      empresaEmail: this.empresaEmail,
-      empresaTelefono: this.empresaTelefono,
-      empresaZona: this.empresaZona,
-      empresaCalle: this.empresaCalle,
-      empresaNro: this.empresaNro,
-      nombreRepresentanteLegal: this.nombreRepresentanteLegal,
-      ciRepresentanteLegal: this.ciRepresentanteLegal,
-      tipoTramiteCot01: this.tipoTramiteCot01,
-      formCot02Nro: this.formCot02Nro,
-      formCot03Nro: this.formCot03Nro,
-      formularioInspeccion: this.formularioInspeccion,
-      trabajadoresGrilla: [...this.trabajadoresGrilla],
-      trabajadoresBajoSmnLista: [...this.trabajadoresBajoSmnLista],
-      totalesGrilla: { ...this.totalesGrilla },
-      seccionC: JSON.parse(JSON.stringify(this.seccionC)),
-      seccionD: JSON.parse(JSON.stringify(this.seccionD)),
-      esPeriodoEnMora: this.esPeriodoEnMora,
-      regionalMora: this.regionalMora,
-      fechaObligacionFormalMora: this.fechaObligacionFormalMora,
-      fechaPagoMora: this.fechaPagoMora,
-      fechaAnteriorPagoMora: this.fechaAnteriorPagoMora,
-      diasRetrasoMora: this.diasRetrasoMora,
-      tasaInteresAnualMora: this.tasaInteresAnualMora,
-      salarioCotizableUltimaPlanilla: this.salarioCotizableUltimaPlanilla,
-      cotizacionUltimaPlanilla: this.cotizacionUltimaPlanilla,
-      ufvFechaObligacion: this.ufvFechaObligacion,
-      ufvFechaAnteriorPago: this.ufvFechaAnteriorPago,
-      factorUfvMora: this.factorUfvMora,
-      aporteBaseMora: this.aporteBaseMora,
-      aporteActualizadoMora: this.aporteActualizadoMora,
-      actualizacionMora: this.actualizacionMora,
-      interesMora: this.interesMora,
-      multa10InteresMora: this.multa10InteresMora,
-      cotizacionUltimaActualizada: this.cotizacionUltimaActualizada,
-      multa1PorcientoPlazoMora: this.multa1PorcientoPlazoMora,
-      totalRecargosMora: this.totalRecargosMora,
-      gastosJudicialesMora: this.gastosJudicialesMora,
-      totalLiquidacionMora: this.totalLiquidacionMora,
-      importeTotalACancelar: this.importeTotalACancelar,
-      importeTotalEnLetras: this.importeTotalEnLetras,
-      liquidacionDisponible: this.liquidacionDisponible,
-    };
-
-    this.gestion = doc.gestion;
-    this.mes = doc.mes;
-    this.codigoTramiteCut = doc.codigoTramiteCut;
-    this.fechaDeclaracionTexto = doc.fechaDeclaracionTexto;
-    this.empresaEmail = doc.empresa.email || this.empresaEmail;
-    this.empresaTelefono = doc.empresa.telefono || this.empresaTelefono;
-    this.empresaZona = doc.empresa.zona || this.empresaZona;
-    this.empresaCalle = doc.empresa.calle || this.empresaCalle;
-    this.empresaNro = doc.empresa.nro || this.empresaNro;
-    this.nombreRepresentanteLegal = doc.representanteLegal.nombre;
-    this.ciRepresentanteLegal = doc.representanteLegal.ci;
-    this.tipoTramiteCot01 = (doc.tipoTramiteCot01 as any) || 'REGULAR';
-    this.formCot02Nro = doc.formCot02Nro || '';
-    this.formCot03Nro = doc.formCot03Nro || '';
-    this.formularioInspeccion = doc.formularioInspeccion || '';
-    this.trabajadoresGrilla = doc.trabajadores.map((t, i) => ({
-      nro: i + 1,
-      ci: t.ci,
-      apellidosNombres: t.apellidosNombres,
-      paisNacionalidad: t.paisNacionalidad || 'Bolivia',
-      fechaNacimiento: t.fechaNacimiento || '',
-      sexo: t.sexo || 'V',
-      cargo: t.cargo,
-      tipoPersonal: (t.tipoPersonal as any) || 'PERMANENTE',
-      fechaIngreso: t.fechaIngreso || '',
-      horasDia: t.horasDia ?? 8,
-      diasPagados: t.diasPagados,
-      haberBasico: t.haberBasico,
-      bonoAntiguedad: t.bonoAntiguedad,
-      bonoProduccion: t.bonoProduccion || 0,
-      subsidioFrontera: t.subsidioFrontera || 0,
-      trabajoExtraordinario: t.trabajoExtraordinario || 0,
-      pagoDominical: t.pagoDominical || 0,
-      otrosBonos: t.otrosBonos,
-      totalGanado: t.totalGanado,
-      afp: t.afp,
-      rcIva: t.rcIva || 0,
-      otrosDescuentos: t.otrosDescuentos || 0,
-      totalDescuentos: t.totalDescuentos ?? t.afp,
-      liquidoPagable: t.liquidoPagable,
-      esMenorSmn: t.esMenorSmn,
-      diferenciaSmn: t.diferenciaSmn,
-      aporteDiferencia10: t.aporteDiferencia10,
-      aporteTotalTrabajador: t.aporteTotalTrabajador,
-    }));
-    this.trabajadoresBajoSmnLista = this.trabajadoresGrilla.filter((t) => t.esMenorSmn);
-    this.totalesGrilla = {
-      ...this.totalesGrilla,
-      totalTrabajadores: doc.trabajadores.length,
-      trabajadoresBajoSmn: doc.trabajadoresBajoSmn.length,
-      ...doc.totales,
-      subtotalPlanillaGeneral: Number((doc.mora.aporteBase - doc.totales.subtotalPlanillaDiferencia).toFixed(2)),
-    };
-    this.esPeriodoEnMora = doc.mora.esPeriodoEnMora;
-    this.regionalMora = doc.mora.regionalMora;
-    this.fechaObligacionFormalMora = doc.mora.fechaObligacionFormal;
-    this.fechaPagoMora = doc.mora.fechaPago;
-    this.fechaAnteriorPagoMora = doc.mora.fechaAnteriorPago;
-    this.diasRetrasoMora = doc.mora.diasRetraso;
-    this.tasaInteresAnualMora = doc.mora.tasaInteresAnual;
-    this.salarioCotizableUltimaPlanilla = doc.mora.salarioCotizableUltimaPlanilla ?? this.SMN_VIGENTE;
-    this.cotizacionUltimaPlanilla = doc.mora.cotizacionUltimaPlanilla ?? 330;
-    this.ufvFechaObligacion = doc.mora.ufvFechaObligacion;
-    this.ufvFechaAnteriorPago = doc.mora.ufvFechaAnteriorPago;
-    this.factorUfvMora = doc.mora.factorUfv;
-    this.aporteBaseMora = doc.mora.aporteBase;
-    this.aporteActualizadoMora = doc.mora.aporteActualizado;
-    this.actualizacionMora = doc.mora.actualizacionUfv;
-    this.interesMora = doc.mora.intereses;
-    this.multa10InteresMora = doc.mora.multa10Interes;
-    this.cotizacionUltimaActualizada = doc.mora.cotizacionUltimaActualizada;
-    this.multa1PorcientoPlazoMora = doc.mora.multa1PorcientoPlazo;
-    this.totalRecargosMora = doc.mora.totalRecargos;
-    this.gastosJudicialesMora = doc.mora.gastosJudiciales || 0;
-    this.totalLiquidacionMora = doc.mora.totalLiquidacion;
-    this.seccionD = {
-      actualizacionUfv: { cod: '09', importe: this.actualizacionMora },
-      intereses: { cod: '10', importe: this.interesMora },
-      multaInteres10: { cod: '11', importe: this.multa10InteresMora },
-      multaPresentacionTardia: { cod: '12', importe: this.multa1PorcientoPlazoMora },
-      totalRecargos: { cod: '13', importe: this.totalRecargosMora },
-    };
-    this.importeTotalACancelar = doc.importeTotalACancelar;
-    this.importeTotalEnLetras = doc.importeTotalEnLetras;
-    this.liquidacionDisponible = true;
-    this.omitirLiquidacionImpresion = (doc.grupo?.periodos.length || 0) > 1;
     this.imprimiendoHistorial = true;
-
-    setTimeout(() => {
-      try {
-        if (this.puedeEmitirDocumentos(desdeHistorial)) window.print();
-      } finally {
-        if (this.tokenPortal === sesion) Object.assign(this, respaldo);
-        this.imprimiendoHistorial = false;
-      }
-    }, 50);
+    try {
+      const respuesta = await firstValueFrom(this.emisionDocumental.portal(doc.codigoTramiteCut, 'PAQUETE_TRAMITE'));
+      const archivo = this.emisionDocumental.archivo(respuesta, 'Documentos.pdf');
+      if (desdeHistorial) this.cargarRegistroDocumental(doc.codigoTramiteCut);
+      this.emisionDocumental.imprimir(archivo.blob, () => {
+        void this.mostrarAlerta('Impresión no disponible', 'Abra los PDF registrados para imprimirlos desde su visor.');
+      });
+    } catch {
+      void this.mostrarAlerta('No se pudo preparar el paquete', 'Vuelva a intentar desde el historial o abra los PDF de cada período.');
+    } finally {
+      this.imprimiendoHistorial = false;
+    }
   }
 
   etiquetaEstadoDeclaracion(estado: string): string {
@@ -1990,12 +1986,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   abrirDocumentosHistorial(dec: any, boton?: HTMLButtonElement): void {
     if (!this.empresaActiva || !dec) return;
     this.consultaDocumentosHistorial?.unsubscribe();
+    this.consultaRegistroDocumental?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
+    this.documentosRegistrados = [];
+    this.errorRegistroDocumental = false;
     this.botonDocumentosHistorial = boton;
     const mostrar = (datos: any) => {
       if (this.vistaDashboard !== 'historial') return;
       this.historialEsBorrador = String(datos.estado || datos.pls_estado).toUpperCase() === 'BORRADOR';
       this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(datos);
+      const codigo = this.documentoHistorialSeleccionado?.codigoTramiteCut;
+      if (codigo && !this.historialEsBorrador) this.cargarRegistroDocumental(codigo);
       requestAnimationFrame(() => {
         if (!boton || this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
       });
@@ -2017,9 +2018,39 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   cerrarDocumentosHistorial(): void {
     this.consultaDocumentosHistorial?.unsubscribe();
+    this.consultaRegistroDocumental?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
     this.botonDocumentosHistorial?.focus();
     this.botonDocumentosHistorial = undefined;
+  }
+
+  private cargarRegistroDocumental(codigo: string): void {
+    if (this.documentoHistorialSeleccionado?.codigoTramiteCut !== codigo) return;
+    this.consultaRegistroDocumental?.unsubscribe();
+    this.errorRegistroDocumental = false;
+    this.consultaRegistroDocumental = this.emisionDocumental.documentosTramite(codigo).subscribe({
+      next: respuesta => { this.documentosRegistrados = respuesta.data; },
+      error: () => { this.errorRegistroDocumental = true; }
+    });
+  }
+
+  async descargarDocumentoRegistrado(documento: DocumentoRegistrado, ver = false): Promise<void> {
+    if (this.generandoPdf) return;
+    this.generandoPdf = true;
+    try {
+      const respuesta = await firstValueFrom(this.emisionDocumental.copia(documento.uuid, true));
+      const archivo = this.emisionDocumental.archivo(respuesta, documento.codigo + '.pdf');
+      if (ver) {
+        this.cerrarPrevisualizacionPdf();
+        const blobUrl = URL.createObjectURL(archivo.blob);
+        this.visorPdfPortal = { abierto: true, titulo: documento.titulo, nombreArchivo: archivo.nombre,
+          desdeHistorial: true, blobUrl, urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(blobUrl) };
+      } else this.emisionDocumental.descargar(archivo.blob, archivo.nombre);
+    } catch {
+      void this.mostrarAlerta('Copia no disponible', 'No se pudo descargar el documento inscrito.');
+    } finally {
+      this.generandoPdf = false;
+    }
   }
 
   private mapTrabajadorPdf(t: TrabajadorGrilla): TrabajadorPdfItem {

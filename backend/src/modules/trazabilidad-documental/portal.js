@@ -1,0 +1,136 @@
+const path = require('node:path');
+const { readFile } = require('node:fs/promises');
+const { PDFDocument } = require('pdf-lib');
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+const registro = require('./documentos.service');
+
+const titulos = {
+  PLANILLA_SUELDOS: 'Planilla salarial',
+  LIQUIDACION_MORA: 'Liquidación de aportes y mora',
+  COT_01: 'Formulario COT-01',
+  PAQUETE_TRAMITE: 'Paquete documental del trámite',
+};
+const tiposRestringidos = ['COT_01', 'PAQUETE_TRAMITE'];
+
+async function cotBloqueado(empresaId) {
+  const convenio = await require('../cotizaciones/cotizaciones.service').obtenerHabilitacionPlanillasEmpresa(empresaId);
+  return convenio?.habilitado && convenio.cotBloqueado;
+}
+
+async function alcancePortal(empresaId) {
+  return {
+    expediente: { empresaId, origen: { in: ['PLANILLA_SALARIOS', 'GESTION_PLANILLAS', 'OPERACION_PAGO'] } },
+    ...(await cotBloqueado(empresaId) && { tipo: { notIn: tiposRestringidos } }),
+  };
+}
+
+function plantilla() {
+  const ruta = '../../../generated/documentos/app/features/cotizaciones/';
+  const { PortalDocumentosPlantilla } = require(ruta + 'portal-empleador/services/portal-documentos-plantilla');
+  const { datosPdfPortal } = require(ruta + 'planillas/documentos-portal');
+  const logo = () => readFile(path.resolve(__dirname, '../../../../frontend/src/assets/icon/logo-cscra.png'))
+    .then(bytes => 'data:image/png;base64,' + bytes.toString('base64'));
+  return { pdf: new PortalDocumentosPlantilla(logo), datosPdfPortal };
+}
+
+const periodo = (gestion, mes) => gestion + '-' + String(mes).padStart(2, '0');
+
+function expedienteDePlanilla(planilla) {
+  let formulario = planilla.portalDatos?.formulario;
+  const referencia = /(?:^|\n)LIQUIDACION_PORTAL:(\{[^\n]+\})\s*$/.exec(planilla.observaciones || '')?.[1];
+  if (referencia) formulario = { ...JSON.parse(referencia).cot01, ...formulario };
+  return {
+    codigo: planilla.codigoTramite, gestion: planilla.periodoGestion, mes: planilla.periodoMes,
+    presentadaEn: planilla.presentadaEn, portal: { ...planilla.portalDatos, formulario },
+  };
+}
+
+async function generar(expediente, origen, tipo, usuarioId, historico = false) {
+  if (!Object.hasOwn(titulos, tipo) || !expediente?.portal?.trabajadores?.length ||
+    !expediente.portal.liquidacion?.resultado || !expediente.portal.liquidacion.parametrosInstitucionales ||
+    !expediente.presentadaEn || !expediente.codigo) {
+    throw new ApiError(404, 'fuente_documental_no_disponible', 'El trámite no contiene una fuente documental oficial.');
+  }
+  const { pdf, datosPdfPortal } = plantilla();
+  const datos = datosPdfPortal(expediente);
+  const disponibles = pdf.obtenerDocumentosDisponibles(datos);
+  const elegidos = tipo === 'PAQUETE_TRAMITE' ? disponibles : disponibles.filter(d => d.tipo === tipo);
+  if (!elegidos.length) throw new ApiError(404, 'tipo_documental_no_disponible', 'El tipo documental no corresponde al trámite.');
+
+  return registro.emitir({
+    origen: 'PLANILLA_SALARIOS', referencia: String(origen.id), empresaId: origen.empresaId,
+    gestion: expediente.gestion, periodo: periodo(expediente.gestion, expediente.mes),
+    tipo, titulo: titulos[tipo], revision: expediente.codigo + ':' + new Date(expediente.presentadaEn).toISOString(),
+    usuarioId, historico,
+    vigente: async tx => {
+      const planilla = await tx.planillaSalarios.findUnique({ where: { id: origen.id },
+        select: { codigoTramite: true, presentadaEn: true, estado: true } });
+      return planilla?.codigoTramite === expediente.codigo && planilla.estado !== 'BORRADOR' &&
+        Number(planilla.presentadaEn) === Number(new Date(expediente.presentadaEn));
+    },
+    nombre: tipo === 'PAQUETE_TRAMITE' ? 'Documentos_' + expediente.codigo + '.pdf' : elegidos[0].nombreArchivo,
+    renderizar: async () => {
+      if (tipo !== 'PAQUETE_TRAMITE') {
+        const { doc } = await pdf.construirDocumento(tipo, datos);
+        return Buffer.from(doc.output('arraybuffer'));
+      }
+      const paquete = await PDFDocument.create();
+      for (const item of elegidos) {
+        const { doc } = await pdf.construirDocumento(item.tipo, datos);
+        const original = await PDFDocument.load(doc.output('arraybuffer'));
+        for (const pagina of await paquete.copyPages(original, original.getPageIndices())) paquete.addPage(pagina);
+      }
+      return Buffer.from(await paquete.save());
+    },
+  });
+}
+
+async function propio(codigo, empresaId, tipo) {
+  const planilla = await prisma.planillaSalarios.findFirst({ where: {
+    codigoTramite: codigo, empresaId, presentadaEn: { not: null }, estado: { not: 'BORRADOR' },
+  } });
+  const previo = !planilla && await prisma.declaracionGestion.findFirst({
+    where: { codigo, empresaId }, select: { planillaId: true, datos: true },
+  });
+  if (!planilla && !previo?.datos?.original) {
+    throw new ApiError(404, 'tramite_no_encontrado', 'Documento no disponible para este trámite.');
+  }
+  if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId)) {
+    throw new ApiError(403, 'cot01_bloqueado', 'El formulario COT-01 seguirá bloqueado hasta la cancelación del convenio.');
+  }
+  const original = planilla || { ...previo.datos.original, id: previo.planillaId, empresaId };
+  return generar(expedienteDePlanilla(original), original, tipo, undefined, !planilla);
+}
+
+async function listarTramite(codigo, empresaId) {
+  const declaracion = await prisma.declaracionGestion.findFirst({ where: { codigo, empresaId },
+    select: { id: true, planillaId: true } });
+  const planilla = declaracion?.planillaId ? { id: declaracion.planillaId } : await prisma.planillaSalarios.findFirst({
+    where: { codigoTramite: codigo, empresaId, presentadaEn: { not: null } }, select: { id: true },
+  });
+  if (!planilla && !declaracion) return [];
+  const fuentes = [];
+  if (planilla) fuentes.push({ origen: 'PLANILLA_SALARIOS', referencia: String(planilla.id) });
+  if (declaracion) {
+    fuentes.push({ origen: 'GESTION_PLANILLAS', referencia: declaracion.id });
+    const operaciones = await prisma.periodoOperacionGestion.findMany({
+      where: { empresaId, declaracion: planilla ? { planillaId: planilla.id } : { id: declaracion.id }, operacion: { recibo: { isNot: null } } },
+      select: { operacionId: true },
+    });
+    fuentes.push(...operaciones.map(op => ({ origen: 'OPERACION_PAGO', referencia: op.operacionId })));
+  }
+  return registro.listar({ AND: [await alcancePortal(empresaId), { expediente: { OR: fuentes } }] });
+}
+
+async function institucional(id, tipo, usuario, control) {
+  const expediente = await require('../gestion-planillas/gestion.service').documentosPortal(id, usuario, control);
+  const original = await prisma.declaracionGestion.findUniqueOrThrow({
+    where: { id }, select: { planillaId: true, empresaId: true, planilla: { select: { codigoTramite: true, presentadaEn: true } } },
+  });
+  const vigente = original.planilla?.codigoTramite === expediente.codigo &&
+    Number(original.planilla.presentadaEn) === Number(new Date(expediente.presentadaEn));
+  return generar(expediente, { id: original.planillaId, empresaId: original.empresaId }, tipo, usuario.id, !vigente);
+}
+
+module.exports = { propio, institucional, expedienteDePlanilla, alcancePortal, listarTramite };

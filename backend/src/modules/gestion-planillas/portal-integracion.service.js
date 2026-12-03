@@ -65,6 +65,7 @@ async function guardarPeriodo(tx, { empresaId, gestion, mes, lineas, datos, obse
   await portalPeriodos.validarPeriodoDeclarablePortal(empresaId, gestion, mes, fecha, tx);
   let p = await planillaEditable(tx, empresaId, gestion, mes, payload.versionPortal);
   if (p?.estado === 'RECHAZADA' || p?.estado === 'OBSERVADA') {
+    await require('../trazabilidad-documental/documentos.service').sustituirDocumentosPortal(tx, p.id);
     const declaracionPrevia = await tx.declaracionGestion.findFirst({ where: { planillaId: p.id }, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }] });
     p = await tx.planillaSalarios.update({ where: { id: p.id }, data: { estado: 'BORRADOR', presentadaEn: null, clavePresentacion: null, codigoTramite: null, versionPortal: { increment: 1 } } });
     if (declaracionPrevia?.id) {

@@ -65,6 +65,7 @@ router.post('/operaciones/:id/comprobantes/:comprobanteId/evidencia',
   validar(z.object({ revision: z.coerce.number().int().nonnegative() })), json(r => operaciones.adjuntarEvidencia(r.params.id, r.params.comprobanteId, r.body.revision, r.file, r.usuario)));
 router.get('/operaciones/:id/comprobantes/:comprobanteId/evidencia', asyncHandler(async (req, res) => {
   const a = await operaciones.evidencia(req.params.id, req.params.comprobanteId, req.usuario);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.set('Content-Security-Policy', "default-src 'none'; sandbox");
   res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.nombre)}`);
   res.type(a.mime).send(a.contenido);
@@ -73,20 +74,24 @@ router.get('/:id', json(r => s.detalle(r.params.id, r.usuario, true)));
 router.get('/:id/auditoria', json(r => s.auditoria(r.params.id, r.query.pagina, r.usuario)));
 router.get('/:id/historial', json(r => s.historial(r.params.id, r.query.pagina, r.usuario)));
 router.get('/:id/documentos-portal', json(r => s.documentosPortal(r.params.id, r.usuario, r.query)));
+router.post('/:id/documentos-portal/:tipo', asyncHandler(async (req, res) => {
+  const pdf = await require('../trazabilidad-documental/portal').institucional(req.params.id, req.params.tipo, req.usuario, req.query);
+  require('../trazabilidad-documental/documentos.service').enviar(res, pdf);
+}));
 router.post('/:id/verificaciones', validar(verificacion), json(r => s.verificar(r.params.id, r.body, r.usuario, true)));
 router.post('/:id/caso-excepcional', validar(excepcional), json(r => s.cambiarExcepcional(r.params.id, r.body, r.usuario, true)));
 router.post('/:id/disponibilidad-comprobante', validar(consultaComprobante), json(r => s.consultarComprobante(r.params.id, r.body, r.usuario, true)));
 router.post('/:id/decision', validar(decision), json(r => s.decidir(r.params.id, r.body, r.usuario, true)));
 router.get('/:id/documentos/:archivoId', asyncHandler(async (req, res) => {
   const a = await s.archivo(req.params.id, req.params.archivoId, req.usuario, req.query);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.set('Content-Security-Policy', "default-src 'none'; sandbox");
   res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.nombre)}`);
   res.type(a.mime).send(a.contenido);
 }));
 router.post('/:id/recibo', asyncHandler(async (req, res) => {
   const r = await s.recuperarRecibo(req.params.id, req.usuario);
-  res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);
-  res.type('application/pdf').send(r.contenido);
+  require('./recibos').enviarRecibo(res, r);
 }));
 router.get('/:id/recibo.xlsx', asyncHandler(async (req, res) => {
   const r = await s.recuperarRecibo(req.params.id, req.usuario, false, 'xlsx');
@@ -95,7 +100,6 @@ router.get('/:id/recibo.xlsx', asyncHandler(async (req, res) => {
 }));
 router.get('/:id/complementaria', asyncHandler(async (req, res) => {
   const r = await s.recuperarRecibo(req.params.id, req.usuario, true);
-  res.set('Content-Disposition', `inline; filename="${r.numero}.pdf"`);
-  res.type('application/pdf').send(r.contenido);
+  require('./recibos').enviarRecibo(res, r);
 }));
 module.exports = router;

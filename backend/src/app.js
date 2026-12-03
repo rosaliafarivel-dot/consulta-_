@@ -94,12 +94,16 @@ const lotesRoutes = require('./modules/lotes/lotes.routes');
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.corsOrigin }));
+app.use(cors({ origin: env.corsOrigin, exposedHeaders: ['X-Documento-UUID', 'Content-Disposition', 'X-Documento-Historico'] }));
 app.post(/^\/api\/portal-empleador\/(?:empresas\/\d+\/)?(?:declarar-en-linea|liquidacion\/previsualizar)\/?$/, express.json({ limit: '16mb' }));
 app.use(express.json());
 app.use(morgan('dev'));
+app.use(/^\/api\/(?:cotizaciones|portal-empleador|empresas\/\d+\/cotizaciones)(?:\/|$)/,
+  require('./modules/trazabilidad-documental/control-emision').controlarEmision);
 
 app.get('/api/health', (req, res) => res.json({ data: { ok: true } }));
+const documentos = require('./modules/trazabilidad-documental/documentos.routes');
+app.use('/api/verificar/documento', documentos.publica);
 
 app.use(contextoSolicitud);
 app.use(auditoria);
@@ -122,6 +126,8 @@ app.use('/api/empresas/:empresaId/cotizaciones', cotizacionesRoutes.porEmpresa);
 app.use('/api/empresas/:empresaId/planillas', planillasRoutes.porEmpresa);
 app.use('/api/empresas', empresasRoutes);
 app.use('/api/cotizaciones', cotizacionesRoutes.general);
+app.use('/api/cotizaciones/trazabilidad-documental', documentos.interna);
+app.use('/api/portal-empleador/trazabilidad-documental', documentos.portal);
 app.use('/api/portal-empleador', cotizacionesRoutes.portalEmpleador);
 app.use('/api/planillas', planillasRoutes.porId);
 app.use('/api/personas', personasRoutes);

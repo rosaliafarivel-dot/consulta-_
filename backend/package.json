@@ -6,6 +6,8 @@
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
+    "postinstall": "npm run documentos:compilar",
+    "documentos:compilar": "node scripts/compilar-documentos.cjs",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
@@ -45,17 +47,22 @@
     "express": "^4.19.2",
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
+    "jspdf": "4.2.1",
     "jszip": "^3.10.2",
     "morgan": "^1.10.0",
     "multer": "^2.3.0",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.6.1",
     "pdf-lib": "^1.17.1",
+    "puppeteer-core": "24.31.0",
+    "qrcode-generator": "2.0.4",
+    "typescript": "5.9.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "jest": "^29.7.0",
+    "jsqr": "1.4.0",
     "nodemon": "^3.1.4",
     "prisma": "^5.22.0",
     "supertest": "^7.0.0"

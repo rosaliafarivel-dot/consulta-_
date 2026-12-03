@@ -1,7 +1,7 @@
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import type { GrupoDeclaracionPortal, LiquidacionConfirmadaPortal } from '../../../core/models/liquidacion-portal.model';
-import { moraPdfPortal } from '../portal-empleador/services/portal-documentos-pdf.service';
-import type { DatosDocumentosPortalPdf, TipoDocumentoPortalPdf, TrabajadorPdfItem } from '../portal-empleador/services/portal-documentos-pdf.service';
+import { moraPdfPortal } from '../portal-empleador/services/portal-documentos-plantilla';
+import type { DatosDocumentosPortalPdf, TipoDocumentoPortalPdf, TrabajadorPdfItem } from '../portal-empleador/services/portal-documentos-plantilla';
 import type { TipoRequisito } from './gestion-planillas.model';
 
 type DatosPdf = DatosDocumentosPortalPdf;

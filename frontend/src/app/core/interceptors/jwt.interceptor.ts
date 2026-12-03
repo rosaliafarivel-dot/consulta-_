@@ -30,6 +30,7 @@ export class JwtInterceptor implements HttpInterceptor {
     if (req.method === 'POST' && ruta === `${api}/auth/login`) {
       return next.handle(req);
     }
+    if (pertenece(`${api}/verificar/documento`)) return next.handle(req);
     if (!pertenece(api) && !pertenece('/dicomweb')) {
       return next.handle(req);
     }

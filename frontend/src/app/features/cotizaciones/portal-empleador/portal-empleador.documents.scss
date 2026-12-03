@@ -727,6 +727,16 @@
     }
   }
 
+  .marca-impresion-borrador .print-page::before {
+    content: 'BORRADOR · VISTA PREVIA';
+    display: block;
+    margin-bottom: 8px;
+    padding: 6px;
+    text-align: center;
+    font-weight: 700;
+    border: 1px solid;
+  }
+
   // ESTILOS DE IMPRESIÓN OFICIAL FORM. COT. 01 (CSCyRA)
   .print-cot01-page {
     border: 1.5px solid #000000;
