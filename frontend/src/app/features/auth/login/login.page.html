@@ -1,9 +1,17 @@
 <ion-content class="login-content" [fullscreen]="true">
   <main class="login-shell">
-    <p class="deployment-label">
-      <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
-      {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
-    </p>
+    <header class="login-cabecera">
+      <p class="deployment-label">
+        <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
+        {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+      </p>
+      <select class="selector-apariencia" aria-label="Apariencia" #apariencia [value]="tema.tema()"
+        (change)="tema.establecer(apariencia.value)">
+        <option value="claro">Claro</option>
+        <option value="oscuro">Oscuro</option>
+        <option value="auto">Según el sistema</option>
+      </select>
+    </header>
 
     <section class="login-card" aria-label="Acceso a INTEGRA">
       <div class="hospital-panel" role="img" aria-label="Personal de salud en un hospital">
@@ -12,7 +20,8 @@
 
       <section class="form-panel">
         <header class="brand-header">
-          <img src="assets/login/simbolo-caja.png" alt="Logo de la Caja de Salud de Caminos y R.A." class="brand-logo">
+          <img src="assets/icon/logo-cscra.png" alt="" class="brand-logo marca-clara">
+          <img src="assets/login/simbolo-caja.png" alt="" class="brand-logo marca-oscura">
           <p class="brand-organization">Caja de Salud de Caminos y R.A.</p>
           <h1 class="brand-title">INTEGRA</h1>
           <p class="brand-subtitle">Sistema Integral de Gestión Asistencial Hospitalaria</p>

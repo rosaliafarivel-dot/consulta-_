@@ -3,6 +3,7 @@
 @use './theme/material-acceso' as acceso;
 @use './theme/liquid-glass';
 @use './theme/paleta-portal';
+@use './theme/paleta-integra';
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -23,18 +24,45 @@
   display: block;
 }
 
-.integra-brand img { display: block; inline-size: 100%; block-size: auto; }
+.integra-brand > img { display: block; inline-size: 100%; block-size: auto; }
+.marca-integra-oscura {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-primary);
+  font-size: clamp(.85rem, 2.1vw, 1.2rem);
+  letter-spacing: .045em;
+}
+.marca-integra-oscura img { inline-size: 28px; block-size: 28px; object-fit: contain; }
 
-@supports (mask-image: url('./assets/brand/integra-logo.png')) {
-  .ion-palette-dark .integra-brand::after {
-    // La máscara conserva el alfa original. El recorte solo abarca el rótulo superior.
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: var(--text-primary);
-    mask: url('./assets/brand/integra-logo.png') center / 100% 100% no-repeat;
-    clip-path: inset(0 19% 22% 0);
+:root:not(.ion-palette-dark) .marca-oscura,
+.ion-palette-dark .marca-clara { display: none !important; }
+
+@media screen {
+  .selector-apariencia {
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-sm);
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: .875rem;
+    cursor: pointer;
+  }
+
+  :where(.tema-integra) :where(button, select, input, textarea, a[href], summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-color, var(--brand-primary));
+    outline-offset: 2px;
+  }
+
+  :where(.tema-integra ion-content)::part(scroll) {
+    scrollbar-color: var(--border-control) var(--surface-sunken);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .selector-apariencia { transition: none; }
   }
 }
 

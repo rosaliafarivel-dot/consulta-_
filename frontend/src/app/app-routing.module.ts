@@ -12,10 +12,12 @@ const routes: Routes = [
   },
   {
     path: 'portal-empleador',
+    data: { paletaPortal: true },
     loadChildren: () => import('./features/cotizaciones/portal-empleador/portal-empleador.module').then(m => m.PortalEmpleadorModule)
   },
   {
     path: 'verificar/documento/:uuid',
+    data: { paletaPortal: true },
     loadChildren: () => import('./features/cotizaciones/verificar-documento/verificar-documento.module').then(m => m.VerificarDocumentoModule)
   },
   // Todas las rutas autenticadas viven dentro del shell global.

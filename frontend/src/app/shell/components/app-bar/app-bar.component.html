@@ -2,7 +2,11 @@
   <div class="bar__izq">
     <a class="bar__marca" routerLink="/landing" aria-label="Integra — inicio">
       <span class="bar__logo integra-brand">
-        <img src="assets/brand/integra-logo.png" alt="INTEGRA — Caja de Salud de Caminos y R.A.">
+        <img class="marca-clara" src="assets/brand/integra-logo.png" alt="">
+        <span class="marca-oscura marca-integra-oscura">
+          <img src="assets/login/simbolo-caja.png" alt="">
+          <strong>INTEGRA</strong>
+        </span>
       </span>
     </a>
   </div>
@@ -10,13 +14,12 @@
   <div class="bar__espacio"></div>
 
   <div class="bar__der">
-    <button
-      type="button"
-      class="bar__icono"
-      [attr.aria-label]="theme.oscuroActivo() ? 'Activar modo claro' : 'Activar modo oscuro'"
-      (click)="alternarTema()">
-      <ion-icon [name]="theme.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
-    </button>
+    <select class="selector-apariencia" aria-label="Apariencia" #apariencia [value]="theme.tema()"
+      (change)="theme.establecer(apariencia.value)">
+      <option value="claro">Claro</option>
+      <option value="oscuro">Oscuro</option>
+      <option value="auto">Según el sistema</option>
+    </select>
 
     <div class="chip">
       <button

@@ -8,7 +8,7 @@
 
 @mixin superficies {
   @media screen {
-    .shell--cotizaciones {
+    app-app-shell {
       --glass-surface: var(--surface-nav);
       --glass-surface-strong: var(--surface-elevated);
 
@@ -16,11 +16,15 @@
       app-module-nav:is(.shell__nav-lateral, .shell__nav-tablet, .shell__nav-telefono) {
         @include acceso.flotante(0, 94%, 8px);
       }
+      app-nav-rail, app-bottom-tab-bar {
+        @include acceso.flotante(0, 94%, 8px);
+      }
       .mnav__item.mnav__item--activo {
-        @include seleccion;
+        border-color: var(--gestion-borde-seleccion);
+        background: var(--gestion-seleccion);
         box-shadow: inset 3px 0 var(--brand-primary);
       }
-      .mnav__item { transition: background-color var(--motion-base), color var(--motion-base); }
+      .mnav__item { transition: background-color var(--motion-base), border-color var(--motion-base); }
     }
 
     app-cotizaciones {
@@ -29,7 +33,7 @@
 
       :is(app-planillas, app-convenios, app-matriz, app-matriz-general) > ion-content::part(background) {
         background:
-          radial-gradient(ellipse at 12% 0, color-mix(in srgb, var(--brand-tertiary) 7%, transparent), transparent 62%),
+          radial-gradient(ellipse at 12% 0, color-mix(in srgb, var(--brand-accent) 8%, transparent), transparent 62%),
           var(--surface-canvas);
       }
 
@@ -96,7 +100,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .shell--cotizaciones .mnav__item, app-cotizaciones .pestanas > :is(a, button) { transition: none; }
+      app-app-shell .mnav__item, app-cotizaciones .pestanas > :is(a, button) { transition: none; }
     }
     @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
       app-cotizaciones :is(app-planillas, app-convenios, app-matriz, app-matriz-general) > ion-content::part(background) {
