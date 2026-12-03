@@ -35,11 +35,27 @@
 }
 
 .bar__logo {
-  display: block;
   width: clamp(132px, 18vw, 230px);
-  max-height: 52px;
-  object-fit: contain;
-  object-position: left center;
+  aspect-ratio: 1987 / 369;
+
+  > img {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    max-inline-size: none;
+    block-size: auto;
+  }
+
+  // Centrar el área visible de cada PNG y compensar sus márgenes transparentes.
+  > .marca-clara {
+    inline-size: calc(100% * 2000 / 1987);
+    transform: translate(-50.075%, -49.866%);
+  }
+
+  > .marca-oscura {
+    inline-size: calc(100% * 2508 / 2186);
+    transform: translate(-50.598%, -48.804%);
+  }
 }
 
 .bar__espacio {
@@ -178,5 +194,5 @@
 
 @media (max-width: 520px) {
   .bar { gap: var(--space-2); padding-inline: var(--space-2); }
-  .bar__logo { width: 120px; max-height: 44px; }
+  .bar__logo { width: 120px; }
 }

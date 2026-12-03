@@ -25,15 +25,6 @@
 }
 
 .integra-brand > img { display: block; inline-size: 100%; block-size: auto; }
-.marca-integra-oscura {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-primary);
-  font-size: clamp(.85rem, 2.1vw, 1.2rem);
-  letter-spacing: .045em;
-}
-.marca-integra-oscura img { inline-size: 28px; block-size: 28px; object-fit: contain; }
 
 :root:not(.ion-palette-dark) .marca-oscura,
 .ion-palette-dark .marca-clara { display: none !important; }
@@ -73,8 +64,8 @@
     }
   }
 
-  .tema-integra .integra-brand,
-  .tema-integra app-login .brand-header {
+  .tema-integra.ion-palette-dark .integra-brand,
+  .tema-integra.ion-palette-dark app-login .brand-header {
     position: relative;
     isolation: isolate;
 
@@ -84,14 +75,9 @@
       z-index: -1;
       inset: -12px -16px;
       pointer-events: none;
-      background: radial-gradient(ellipse, rgb(238 121 1 / 9%), transparent 70%);
+      background: radial-gradient(ellipse, rgb(255 231 205 / 10%), rgb(238 121 1 / 6%) 35%, transparent 70%);
       filter: blur(12px);
     }
-  }
-
-  .tema-integra.ion-palette-dark .integra-brand::before,
-  .tema-integra.ion-palette-dark app-login .brand-header::before {
-    background: radial-gradient(ellipse, rgb(255 231 205 / 10%), rgb(238 121 1 / 6%) 35%, transparent 70%);
   }
 
 
