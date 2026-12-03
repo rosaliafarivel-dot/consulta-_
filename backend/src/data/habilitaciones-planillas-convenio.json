@@ -1,1 +1,68 @@
-{}
+{
+  "1": {
+    "empresaId": 1,
+    "empresaNombre": "Empresa Minera Nacional S.A.",
+    "nit": "1023456789",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "marzo 2026",
+      "abril 2026",
+      "mayo 2026",
+      "junio 2026",
+      "julio 2026",
+      "agosto 2026",
+      "septiembre 2026",
+      "octubre 2026",
+      "noviembre 2026"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-11-30T13:04:58.031Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": ""
+  },
+  "4": {
+    "empresaId": 4,
+    "empresaNombre": "ABC Software SRL",
+    "nit": "4056789012",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "octubre 2026",
+      "noviembre 2026"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-11-29T22:29:08.047Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": ""
+  },
+  "9": {
+    "empresaId": 9,
+    "empresaNombre": "Logística y Transportes Illimani S.R.L.",
+    "nit": "5010101002",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "octubre 2026"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-11-29T22:45:36.253Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": ""
+  },
+  "13": {
+    "empresaId": 13,
+    "empresaNombre": "BOLIVIAN TRAFFIC SOLUTIONS S.R.L.",
+    "nit": "304996020",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "septiembre 2026",
+      "octubre 2026"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-12-02T15:45:53.183Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": "Empresa verificada con 2 períodos en mora (septiembre y octubre 2026) y planillas generadas."
+  }
+}

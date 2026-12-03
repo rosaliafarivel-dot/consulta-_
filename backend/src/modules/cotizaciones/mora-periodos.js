@@ -253,4 +253,4 @@ function seguimientoConvenio(convenio, hoy) {
 }
 
 module.exports = { prepararPeriodos, calcularPeriodo, liquidarPeriodo, calcularGastosJudiciales, fechaIngresoMora, plazoNotaAviso, plazoNotaCargo,
-  decimal, moneda, totalizar, clave, parte, ESTADOS, diaLocalBolivia, fechaCivilIso, periodosDocumento, evaluarActuacion, seguimientoConvenio, informeActivo };
+  decimal, moneda, totalizar, clave, parte, ESTADOS, diaLocalBolivia, fechaCivilIso, periodosDocumento, evaluarActuacion, seguimientoConvenio, informeActivo, indexarDocumentos };

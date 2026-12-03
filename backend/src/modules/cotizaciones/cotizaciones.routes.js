@@ -81,6 +81,10 @@ general.post('/convenios/:id/cuotas/:cuotaId/documentos/recibo', authJwt, asyncH
   await require('../gestion-planillas/gestion.service').actor(req.usuario);
   registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'RECIBO_CUOTA', req.params.cuotaId, req.usuario));
 }));
+general.post('/convenios/:id/cuotas/:cuotaId/documentos/orden-deposito', authJwt, asyncH(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario);
+  registroDocumental().enviar(res, await emitirConvenios().ordenCuota(req.params.id, req.params.cuotaId, req.body, { usuario: req.usuario }));
+}));
 general.post('/convenios/empresas/:empresaId/documentos/orden-inicial', authJwt, asyncH(async (req, res) => {
   await require('../gestion-planillas/gestion.service').actor(req.usuario);
   registroDocumental().enviar(res, await emitirConvenios().ordenInicial(req.params.empresaId, req.body, req.usuario));
@@ -184,15 +188,16 @@ general.post('/convenios/exportar-excel', authJwt, controller.exportarExcelTabla
 general.get('/convenios/:id/exportar-excel', authJwt, controller.exportarExcelTablaAmortizacion);
 general.post('/convenios/:id/archivo-firmado', authJwt, procesarSubidaArchivo, controller.subirPdfFirmadoConvenio);
 general.get('/convenios/:id/archivo-firmado', authJwt, controller.descargarPdfFirmadoConvenio);
+general.get('/convenios/comprobantes/verificar', authJwt, controller.verificarComprobanteConvenio);
+general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
+general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
+general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
 general.get('/convenios/:id', authJwt, controller.obtenerConvenio);
 
 // * POST /api/cotizaciones/convenios/cuotas/:cuotaId/pagar
 general.post('/convenios/cuotas/:cuotaId/pagar', authJwt, controller.pagarCuota);
 general.post('/convenios/cuotas/:cuotaId/incumplir', authJwt, controller.registrarIncumplimientoCuota);
 general.post('/convenios/cuotas/:cuotaId/ampliar', authJwt, controller.ampliarCuotaConvenio);
-general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
-general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
-general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
 general.post('/convenios/:id/resolver', authJwt, controller.resolverConvenioPorIncumplimiento);
 
 // Cobranza Coactiva
@@ -254,6 +259,11 @@ portalEmpleador.get('/periodos-sugeridos', controller.obtenerPeriodosSugeridosPo
 // * GET /api/portal-empleador/empresas/:empresaId/mis-declaraciones
 portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarMisDeclaracionesPortal);
 portalEmpleador.get('/empresas/:empresaId/convenio-activo', controller.obtenerSenalConvenioPortal);
+portalEmpleador.post('/convenios/:id/cuotas/:cuotaId/documentos/orden-deposito', asyncPortal(async (req, res) => {
+  const doc = await emitirConvenios().ordenCuota(req.params.id, req.params.cuotaId, req.body, { empresaPortalId: req.portal.empresaId });
+  registroDocumental().enviar(res, doc);
+}));
 portalEmpleador.get('/empresas/:empresaId/habilitacion-convenio', controller.obtenerHabilitacionPlanillasEmpresa);
+portalEmpleador.post('/empresas/:empresaId/planilla-endeudamiento', controller.subirPlanillaEndeudamientoPortal);
 
 module.exports = { porEmpresa, general, portalEmpleador };

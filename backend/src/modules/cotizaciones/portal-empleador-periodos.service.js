@@ -264,7 +264,10 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
     let cubiertoParaSiguiente = false;
     let editable = false;
 
-    if (p && ESTADOS_INMUTABLES.has(estadoP) && m && Number(m.montoAdeudado) > 0) {
+    if (m && estadoM === 'EN_CONVENIO') {
+      estadoPeriodo = 'EN_CONVENIO';
+      cubiertoParaSiguiente = true;
+    } else if (p && ESTADOS_INMUTABLES.has(estadoP) && m && Number(m.montoAdeudado) > 0) {
       estadoPeriodo = 'SALDO_PENDIENTE';
       cubiertoParaSiguiente = true;
     } else if (p && ESTADOS_INMUTABLES.has(estadoP)) {
@@ -278,8 +281,14 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
       cubiertoParaSiguiente = false;
       editable = true;
     } else if (p && ESTADOS_EN_REVISION.has(estadoP)) {
-      estadoPeriodo = 'PRESENTADA';
-      cubiertoParaSiguiente = true;
+      const esPlanillaEndeudamiento = String(p.observaciones || '').toUpperCase().includes('PLANILLA ENDEUDAMIENTO');
+      if (esPlanillaEndeudamiento) {
+        estadoPeriodo = 'PENDIENTE_CONVENIO';
+        cubiertoParaSiguiente = false;
+      } else {
+        estadoPeriodo = 'PRESENTADA';
+        cubiertoParaSiguiente = true;
+      }
     } else if (p && estadoP === 'BORRADOR') {
       estadoPeriodo = 'BORRADOR';
       cubiertoParaSiguiente = true;
@@ -334,11 +343,17 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
     let habilitado = false;
     let motivoBloqueo = null;
 
-    if (item.estadoPeriodo === 'SALDO_PENDIENTE') {
+    if (item.estadoPeriodo === 'EN_CONVENIO') {
+      habilitado = false;
+      motivoBloqueo = 'Incluido en Plan de Pagos vigente (no editable). Puede continuar declarando los meses posteriores normalmente.';
+    } else if (item.estadoPeriodo === 'SALDO_PENDIENTE') {
       motivoBloqueo = 'Pago con saldo pendiente. Complete el importe con la boleta complementaria en ventanilla.';
     } else if (item.estadoPeriodo === 'APROBADA' || item.estadoPeriodo === 'VIGENTE') {
       habilitado = false;
       motivoBloqueo = 'Período aprobado e inmutable.';
+    } else if (item.estadoPeriodo === 'PENDIENTE_CONVENIO') {
+      habilitado = false;
+      motivoBloqueo = 'Planilla de endeudamiento recibida (sin COT-01). Debe pagar el 30% y suscribir su Plan de Pagos en Cotizaciones antes de declarar meses posteriores.';
     } else if (item.estadoPeriodo === 'PRESENTADA') {
       habilitado = false;
       motivoBloqueo = 'Declaración presentada en revisión en Ventanilla CSC.';

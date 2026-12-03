@@ -833,6 +833,121 @@ export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logo
     return html;
 }
 
+export interface DatosOrdenDepositoCuota {
+  origenPortal?: boolean;
+  numeroConvenio: string;
+  numeroCuota: number;
+  totalCuotas: number;
+  razonSocial: string;
+  nit: string;
+  numeroPatronal: string;
+  representanteLegal: string;
+  fechaVencimiento: string;
+  cuotaBaseBs: number;
+  cuotaUfv: number;
+  fechaDeposito: string;
+  ufvDia: number;
+  diferenciaUfvBs: number;
+  montoActualizadoBs: number;
+  banco: string;
+  cuentaFiscal: string;
+}
+
+export function ordenDepositoCuotaHtml(d: DatosOrdenDepositoCuota, logoUrl: string): string {
+    const fmt = (n: number, dec = 2) =>
+      Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const subtitulo = d.origenPortal
+      ? 'PORTAL DEL EMPLEADOR · PLAN DE PAGOS (D.S. 25714 / LEY 2434)'
+      : 'UNIDAD DE COTIZACIONES · PLAN DE PAGOS (D.S. 25714 / LEY 2434)';
+    const firmaIzq = d.origenPortal ? 'Portal Institucional CSCyRA' : 'Unidad de Cotizaciones CSCyRA';
+    const firmaDer = d.origenPortal ? 'Empleador / Depositante' : 'Recibí Orden de Depósito (Empleador)';
+    const instrucciones = d.origenPortal
+      ? `1) Deposite <strong>EXCLUSIVAMENTE</strong> el importe exacto de <strong>Bs ${fmt(d.montoActualizadoBs)}</strong> en la Cuenta Fiscal N° <strong>${d.cuentaFiscal}</strong> (${d.banco}) el día <strong>${d.fechaDeposito}</strong> (válido solo para esa fecha por variación diaria de UFV). 2) Entregue la boleta bancaria física al funcionario en Ventanilla de Cotizaciones CSCyRA para registrar y sellar el pago de su Cuota #${d.numeroCuota}.`
+      : `El importe de <strong>Bs ${fmt(d.montoActualizadoBs)}</strong> está calculado con la UFV del día <strong>${d.fechaDeposito}</strong> (${fmt(d.ufvDia, 5)}) y es válido <strong>ÚNICAMENTE</strong> para esa fecha. Realice el depósito exacto en la Cuenta Fiscal N° <strong>${d.cuentaFiscal}</strong> (${d.banco}) y presente la boleta bancaria física al funcionario de Ventanilla de Cotizaciones CSCyRA.`;
+
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ORDEN DE DEPÓSITO CUOTA #${d.numeroCuota} - ${d.razonSocial}</title>
+  <style>
+    @page { size: letter portrait; margin: 14mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111827; padding: 14px; background: #ffffff; }
+    .hoja { max-width: 720px; margin: 0 auto; border: 2px solid #0f4c81; padding: 16px 20px; border-radius: 6px; }
+    .head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #0f4c81; padding-bottom: 10px; margin-bottom: 12px; }
+    .head-left { display: flex; align-items: center; gap: 12px; }
+    .head-left img { width: 52px; }
+    .head-titles { font-weight: 800; font-size: 11.5px; color: #0f4c81; line-height: 1.35; }
+    .badge { border: 1.5px solid #0f4c81; padding: 6px 10px; font-weight: 800; font-size: 11px; color: #0f4c81; }
+    h2 { text-align: center; margin: 8px 0 12px 0; font-size: 14px; text-transform: uppercase; color: #111827; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    th, td { border: 1px solid #334155; padding: 6px 9px; font-size: 10.5px; }
+    th { background: #eff6ff; text-align: left; width: 34%; color: #0f172a; }
+    .cajas { display: flex; gap: 12px; margin: 12px 0; }
+    .monto-box { flex: 1; background: #fef2f2; border: 2px solid #b91c1c; padding: 12px; text-align: center; border-radius: 6px; }
+    .monto-box .lbl { font-size: 10px; font-weight: 700; color: #7f1d1d; }
+    .monto-box .val { font-size: 22px; font-weight: 800; color: #b91c1c; margin: 6px 0; }
+    .monto-box .lit { font-size: 9.5px; font-weight: 700; color: #111827; }
+    .cuenta-box { flex: 1; background: #eff6ff; border: 2px solid #0f4c81; padding: 12px; text-align: center; border-radius: 6px; }
+    .cuenta-box .c-lbl { font-size: 10px; font-weight: 700; color: #0f4c81; }
+    .cuenta-box .c-banco { font-size: 12.5px; font-weight: 800; color: #0f4c81; margin-top: 6px; }
+    .cuenta-box .c-num { font-size: 17px; font-weight: 800; color: #0f4c81; margin: 5px 0; }
+    .cuenta-box .c-sub { font-size: 9.5px; color: #334155; }
+    .aviso { background: #fffbeb; border: 1.5px solid #d97706; padding: 9px 12px; font-size: 10px; line-height: 1.45; border-radius: 6px; color: #78350f; }
+    .firmas { display: flex; justify-content: space-around; margin-top: 38px; text-align: center; }
+    .firma { border-top: 1px solid #334155; width: 220px; padding-top: 5px; font-size: 10px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="hoja">
+    <div class="head">
+      <div class="head-left">
+        <img src="${logoUrl}" alt="CSC" />
+        <div class="head-titles">
+          CAJA DE SALUD DE CAMINOS Y R.A.<br />
+          ${subtitulo}
+        </div>
+      </div>
+      <div class="badge">ORDEN CUOTA #${d.numeroCuota} DE ${d.totalCuotas}</div>
+    </div>
+    <h2>Orden de Depósito Bancario — Cuota #${d.numeroCuota} Actualizada en UFV</h2>
+    <table>
+      <tr><th>N° de Convenio:</th><td><strong>${d.numeroConvenio}</strong></td></tr>
+      <tr><th>Razón Social / Empresa:</th><td><strong>${d.razonSocial}</strong></td></tr>
+      <tr><th>NIT / N° Patronal:</th><td>${d.nit} · Patronal: ${d.numeroPatronal || 'S/N'}</td></tr>
+      <tr><th>Cuota a Cancelar:</th><td>Cuota #${d.numeroCuota} de ${d.totalCuotas} (Vencimiento programado: ${d.fechaVencimiento})</td></tr>
+      <tr><th>Cuota Fija en UFVs:</th><td>${fmt(d.cuotaUfv)} UFVs (Cuota Base Inicial: Bs ${fmt(d.cuotaBaseBs)})</td></tr>
+      <tr><th>Fecha Única de Depósito:</th><td><strong>${d.fechaDeposito}</strong> · UFV Oficial BCB del día: ${fmt(d.ufvDia, 5)}</td></tr>
+      <tr><th>Variación Ley 2434 (UFV):</th><td>${d.diferenciaUfvBs >= 0 ? '+' : ''}Bs ${fmt(d.diferenciaUfvBs)}</td></tr>
+      <tr><th>Entidad Bancaria:</th><td>${d.banco}</td></tr>
+      <tr><th>N° de Cuenta Fiscal:</th><td>Cta. Fiscal Recaudadora N° <strong>${d.cuentaFiscal}</strong> (CSCyRA)</td></tr>
+    </table>
+    <div class="cajas">
+      <div class="monto-box">
+        <div class="lbl">MONTO EXACTO A DEPOSITAR — CUOTA #${d.numeroCuota}</div>
+        <div class="val">Bs ${fmt(d.montoActualizadoBs)}</div>
+        <div class="lit">SON: ${montoALiteralBolivianos(d.montoActualizadoBs)}</div>
+      </div>
+      <div class="cuenta-box">
+        <div class="c-lbl">CUENTA FISCAL RECAUDADORA AUTORIZADA</div>
+        <div class="c-banco">${d.banco.toUpperCase()}</div>
+        <div class="c-num">N° ${d.cuentaFiscal}</div>
+        <div class="c-sub">Caja de Salud de Caminos y R.A.</div>
+      </div>
+    </div>
+    <div class="aviso">
+      <strong>INSTRUCCIONES DE PAGO (LEY 2434 / D.S. 25714):</strong><br />
+      ${instrucciones}
+    </div>
+    <div class="firmas">
+      <div class="firma">${firmaIzq}</div>
+      <div class="firma">${firmaDer}<br /><span style="font-weight:400;">${d.representanteLegal || d.razonSocial}</span></div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 function montoALiteralBolivianos(monto: number): string {
     const valor = Math.max(0, Number(monto || 0));
     const entero = Math.floor(valor);

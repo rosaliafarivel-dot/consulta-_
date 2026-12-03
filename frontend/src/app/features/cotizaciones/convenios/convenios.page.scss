@@ -10,19 +10,31 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+
+  .page-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ref-neutral-600);
+    margin: 0;
+  }
 
   .page-titulo {
-    font-size: 24px;
+    font-size: 28px;
     font-weight: 700;
-    margin: 0 0 4px 0;
-    color: var(--text-primary);
+    margin: 5px 0 10px 0;
+    color: var(--text-primary, var(--ref-neutral-800));
+    line-height: 1.2;
   }
 
   .page-subtitulo {
-    font-size: 14px;
-    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ref-neutral-600);
     margin: 0;
+    line-height: 1.5;
   }
 }
 
@@ -474,31 +486,47 @@
 }
 
 .excel-sheet-header {
-  text-align: center;
-  padding: 14px 16px;
-  border-bottom: 2px solid var(--ref-neutral-200);
+  text-align: left;
+  padding: 4px 2px 16px 2px;
+  border-bottom: 1px solid var(--md-outline-variant, var(--ref-neutral-200));
   margin-bottom: 20px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+
+  .esh-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ref-neutral-600);
+    margin: 0;
+  }
 
   .esh-title {
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    text-decoration: underline;
-    color: var(--ref-neutral-900);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-decoration: none;
+    color: var(--text-primary, var(--ref-neutral-800));
+    margin: 5px 0 10px 0;
+    line-height: 1.2;
   }
 
   .esh-subtitle {
     font-size: 13px;
-    font-weight: 700;
-    color: var(--ref-neutral-700);
-    margin-top: 2px;
+    font-weight: 400;
+    color: var(--ref-neutral-600);
+    margin: 0;
+    line-height: 1.5;
   }
 
   .esh-currency {
     font-size: 11px;
     font-weight: 700;
+    letter-spacing: 0.08em;
     color: var(--ref-neutral-600);
-    margin-top: 2px;
+    margin-top: 4px;
   }
 }
 
@@ -1288,21 +1316,25 @@
 }
 
 .excel-sheet-header {
-  background: linear-gradient(135deg, #0f4c81 0%, #1e3a8a 100%);
-  color: #ffffff;
-  border-radius: 12px;
-  padding: 14px 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 4px 12px rgba(15, 76, 129, 0.16);
+  background: transparent;
+  color: var(--text-primary, var(--ref-neutral-800));
+  border-radius: 0;
+  padding: 4px 2px 16px 2px;
+  margin-bottom: 18px;
+  box-shadow: none;
+
+  .esh-eyebrow {
+    color: var(--ref-neutral-600);
+  }
 
   .esh-title {
-    color: #ffffff;
-    letter-spacing: 0.6px;
+    color: var(--text-primary, var(--ref-neutral-800));
+    letter-spacing: normal;
   }
 
   .esh-subtitle,
   .esh-currency {
-    color: #dbeafe;
+    color: var(--ref-neutral-600);
   }
 }
 

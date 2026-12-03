@@ -870,12 +870,75 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   return respuestaDeclaracionPortal(await integracion.guardar(await preparar(payload)));
 }
 
+async function verificarPeriodoEnInformeCoactivo(empresaId, periodoGestion, periodoMes) {
+  const { indexarDocumentos, clave } = require('./mora-periodos');
+  const claveObjetivo = clave(Number(periodoGestion), Number(periodoMes));
+  const hoyIso = new Date().toISOString().slice(0, 10);
+
+  const [planillas, matriz, notasAviso, notasCargo, informesCoactivos] = await Promise.all([
+    typeof prisma.planillaSalarios?.findMany === 'function'
+      ? prisma.planillaSalarios.findMany({
+          where: { empresaId },
+          select: { id: true, periodoGestion: true, periodoMes: true },
+        })
+      : [],
+    typeof prisma.matrizControlAportes?.findFirst === 'function'
+      ? prisma.matrizControlAportes.findFirst({
+          where: { empresaId, periodoGestion: Number(periodoGestion), periodoMes: Number(periodoMes) },
+          select: { estadoAporte: true },
+        })
+      : null,
+    typeof prisma.notaAviso?.findMany === 'function'
+      ? prisma.notaAviso.findMany({
+          where: { empresaId, estado: { notIn: ['REGULARIZADA', 'ANULADA'] } },
+          include: { liquidacionMora: { select: { planillaSalariosId: true } } },
+        })
+      : [],
+    typeof prisma.notaCargo?.findMany === 'function'
+      ? prisma.notaCargo.findMany({
+          where: { empresaId, estado: { notIn: ['PAGADA', 'ANULADA'] } },
+          include: { liquidacionMora: { select: { planillaSalariosId: true } } },
+        })
+      : [],
+    typeof prisma.informeCoactivo?.findMany === 'function'
+      ? prisma.informeCoactivo.findMany({
+          where: { empresaId, estadoProceso: { not: 'ARCHIVADO' } },
+          orderBy: { id: 'desc' },
+        })
+      : [],
+  ]);
+
+  if (matriz?.estadoAporte === 'COACTIVO') {
+    return { enInformeCoactivo: true, numeroInforme: informesCoactivos[0]?.numeroInforme || '' };
+  }
+
+  const porPlanilla = new Map(planillas.map((p) => [p.id, clave(p.periodoGestion, p.periodoMes)]));
+  const docs = indexarDocumentos({ notasAviso, notasCargo, informesCoactivos }, hoyIso, porPlanilla);
+  const inf = docs.informes.get(claveObjetivo) || null;
+  return {
+    enInformeCoactivo: Boolean(inf),
+    numeroInforme: inf?.numeroInforme || '',
+  };
+}
+
 async function prepararDeclaracionPortal(id, payload, req) {
   rechazarUfvManual(payload);
   const empresa = await validarEmpresa(id);
 
   const periodoGestion = Number(payload.gestion || payload.periodoGestion) || new Date().getFullYear();
   const periodoMes = enteroMes(payload.mes || payload.periodoMes || (new Date().getMonth() + 1));
+
+  const checkCoactivo = await verificarPeriodoEnInformeCoactivo(id, periodoGestion, periodoMes);
+  if (checkCoactivo.enInformeCoactivo) {
+    const nombreMes = NOMBRES_MESES[periodoMes - 1] || `Mes ${periodoMes}`;
+    throw new ApiError(
+      409,
+      'periodo_en_informe_coactivo',
+      `El período ${nombreMes} ${periodoGestion} ya cuenta con Informe Coactivo${
+        checkCoactivo.numeroInforme ? ` (${checkCoactivo.numeroInforme})` : ''
+      }. No está permitido regularizar ni subir planillas retroactivas; el Plan de Pagos se calcula automáticamente por Tasación.`
+    );
+  }
   const trabajadoresEntrada = payload.trabajadores || payload.lineas || payload.detalles;
 
   if (!Array.isArray(trabajadoresEntrada) || trabajadoresEntrada.length === 0 || trabajadoresEntrada.length > 10000 ||
@@ -1771,19 +1834,20 @@ async function obtenerUfvTablaAmortizacion(fechaStr) {
 
   if (!regAnterior || !regReporte) {
     const fechaFaltante = !regReporte ? fechaReporte : fechaAnterior;
-    const ufvFallback = 2.5407;
     return {
       fechaReporte,
       fechaAnterior,
       esFinDeSemana,
-      ufvReporte: ufvFallback,
-      ufvDiaReporte: ufvFallback,
+      ufvReporte: 0,
+      ufvDiaReporte: 0,
       tasaInteresAnual: tasaInteres,
       tasaAmortizacionMensual: 0.01,
-      fuenteUfv: 'Tabla de referencia UFV D.S. 25714',
+      fuenteUfv: '',
       ultimaFechaBcb,
-      ufvDisponible: true,
-      mensajeError: null,
+      ufvDisponible: false,
+      mensajeError: `El Banco Central de Bolivia aún no publicó la UFV oficial para el ${fechaFaltante}${
+        ultimaFechaBcb ? ` (publicada únicamente hasta el ${ultimaFechaBcb})` : ''
+      }.`,
     };
   }
 
@@ -1823,6 +1887,109 @@ function extraerMetadataAmortizacion(observaciones) {
 function limpiarObservacionesAmortizacion(observaciones) {
   const txt = String(observaciones || '');
   return txt.split('\nAMORTIZACION_DS25714:')[0].trim() || null;
+}
+
+async function verificarDisponibilidadComprobanteConvenio(numeroRaw, empresaIdParam = null) {
+  const limpio = String(numeroRaw || '').trim();
+  if (!limpio) {
+    return { disponible: false, motivo: 'vacio', mensaje: 'Ingrese el N° de Boleta / Comprobante Bancario.' };
+  }
+  if (!/^\d+$/.test(limpio)) {
+    return {
+      disponible: false,
+      motivo: 'formato',
+      mensaje: '⚠ El N° de Boleta Bancaria debe contener únicamente números.',
+    };
+  }
+
+  // 1. Verificar que el empleador no esté intentando usar su propio NIT o N° Patronal como N° de boleta
+  const empIdNum = Number(empresaIdParam) || 0;
+  if (empIdNum > 0) {
+    const [emp, acceso] = await Promise.all([
+      prisma.empresa.findUnique({ where: { id: empIdNum } }).catch(() => null),
+      prisma.accesoPortal.findUnique({ where: { empresaId: empIdNum } }).catch(() => null),
+    ]);
+    const nitSoloDigitos = String(emp?.nit || '').replace(/\D+/g, '');
+    const patronalSoloDigitos = String(acceso?.numeroPatronal || emp?.nroResolucionAsuss || '').replace(/\D+/g, '');
+    if ((nitSoloDigitos && limpio === nitSoloDigitos) || (patronalSoloDigitos && limpio === patronalSoloDigitos)) {
+      return {
+        disponible: false,
+        motivo: 'nro_empleador',
+        mensaje:
+          '⚠ El número ingresado corresponde al NIT o N° Patronal del empleador. Ingrese el N° real de la Boleta Bancaria.',
+      };
+    }
+  } else {
+    const accesoCoincidente = await prisma.accesoPortal
+      .findMany({ select: { numeroPatronal: true } })
+      .catch(() => []);
+    if (accesoCoincidente.some((a) => String(a.numeroPatronal || '').replace(/\D+/g, '') === limpio && limpio.length >= 7)) {
+      return {
+        disponible: false,
+        motivo: 'nro_empleador',
+        mensaje:
+          '⚠ El número ingresado corresponde a un N° Patronal de empleador, no a una Boleta Bancaria.',
+      };
+    }
+  }
+
+  // 2. Verificar tabla central de reserva de comprobantes (Gestión de Planillas / Ventanilla / Convenios)
+  const reservaGlobal = await prisma.reservaComprobante
+    .findUnique({ where: { numero: limpio.toUpperCase() } })
+    .catch(() => null);
+  if (reservaGlobal) {
+    return {
+      disponible: false,
+      motivo: 'duplicado',
+      mensaje:
+        '⚠ Este N° de Boleta Bancaria ya fue registrado anteriormente en el sistema. No se pueden repetir números de comprobante.',
+    };
+  }
+
+  // 3. Verificar depósitos iniciales del 30% en todos los convenios registrados
+  const conveniosPrevios = await prisma.convenioPago
+    .findMany({ select: { id: true, numeroConvenio: true, observaciones: true } })
+    .catch(() => []);
+  for (const c of conveniosPrevios) {
+    const meta = extraerMetadataAmortizacion(c.observaciones);
+    if (meta && String(meta.nroComprobanteInicial || '').trim() === limpio) {
+      return {
+        disponible: false,
+        motivo: 'duplicado',
+        mensaje: `⚠ Este N° de Boleta Bancaria ya fue utilizado en el depósito del 30% del convenio ${c.numeroConvenio}. No se pueden repetir boletas.`,
+      };
+    }
+  }
+
+  // 4. Verificar cuotas pagadas de todos los convenios
+  const cuotasPagadas = await prisma.cuotaConvenio
+    .findMany({
+      where: { estado: 'PAGADA' },
+      select: { id: true, numeroCuota: true, observaciones: true, convenio: { select: { numeroConvenio: true } } },
+    })
+    .catch(() => []);
+  const regexComp = new RegExp(`Comp\\.\\s*N°:\\s*${limpio}(?!\\d)`);
+  for (const cu of cuotasPagadas) {
+    const obs = String(cu.observaciones || '');
+    let metaCu = null;
+    if (obs.startsWith('{')) {
+      try {
+        metaCu = JSON.parse(obs);
+      } catch (_) {}
+    }
+    const compDirecto = String(metaCu?.nroComprobante || '').trim();
+    const textoObs = String(metaCu?.observacionesPago || obs);
+    if (compDirecto === limpio || regexComp.test(textoObs)) {
+      const refConv = cu.convenio?.numeroConvenio ? ` (${cu.convenio.numeroConvenio}, Cuota #${cu.numeroCuota})` : '';
+      return {
+        disponible: false,
+        motivo: 'duplicado',
+        mensaje: `⚠ Este N° de Boleta Bancaria ya fue utilizado anteriormente${refConv}. No se pueden repetir números de comprobante.`,
+      };
+    }
+  }
+
+  return { disponible: true, motivo: null, mensaje: '' };
 }
 
 async function crearConvenio(datos, req = null) {
@@ -1899,12 +2066,11 @@ async function crearConvenio(datos, req = null) {
       'Debe registrar el N° de Comprobante / Boleta Bancaria del depósito del 30% inicial para suscribir el convenio.'
     );
   }
-  if (nroComprobanteInicial && !/^\d+$/.test(nroComprobanteInicial)) {
-    throw new ApiError(
-      400,
-      'comprobante_solo_numeros',
-      'El N° de Comprobante / Boleta Bancaria debe contener únicamente números (sin letras ni símbolos).'
-    );
+  if (nroComprobanteInicial) {
+    const verifComp = await verificarDisponibilidadComprobanteConvenio(nroComprobanteInicial, empresaId);
+    if (!verifComp.disponible) {
+      throw new ApiError(409, 'comprobante_duplicado', verifComp.mensaje.replace(/^⚠\s*/, ''));
+    }
   }
 
   const numeroCuotas = enteroPositivo(datos.numeroCuotas, 'numeroCuotas');
@@ -1932,6 +2098,49 @@ async function crearConvenio(datos, req = null) {
   const fechasPersonalizadas = Array.isArray(datos.fechasPago) ? datos.fechasPago : [];
   let saldoActual = saldoInsoluto;
   const fechaBase = new Date(`${infoUfv.fechaReporte}T12:00:00Z`);
+  const diaBaseSeguro = Math.min(25, Math.max(1, Number(datos.diaBasePagoMensual) || fechaBase.getUTCDate()));
+
+  const calcularPascuaUtcBackend = (anio) => {
+    const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100;
+    const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mes = Math.floor((h + l - 7 * m + 114) / 31);
+    const dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(Date.UTC(anio, mes - 1, dia, 12, 0, 0));
+  };
+
+  const esFeriadoBoliviaBackend = (cursorUtc) => {
+    const anio = cursorUtc.getUTCFullYear();
+    const iso = cursorUtc.toISOString().slice(0, 10);
+    const set = new Set();
+    for (const [m, d] of [[1, 1], [1, 22], [5, 1], [6, 21], [8, 6], [11, 2], [12, 25]]) {
+      const dt = new Date(Date.UTC(anio, m - 1, d, 12, 0, 0));
+      set.add(dt.toISOString().slice(0, 10));
+      if (dt.getUTCDay() === 0) {
+        set.add(new Date(dt.getTime() + 86400000).toISOString().slice(0, 10));
+      }
+    }
+    const pascua = calcularPascuaUtcBackend(anio);
+    for (const offset of [-48, -47, -2, 60]) {
+      set.add(new Date(pascua.getTime() + offset * 86400000).toISOString().slice(0, 10));
+    }
+    return set.has(iso);
+  };
+
+  const ajustarADiaHabilBackend = (fechaCandidata) => {
+    let cur = new Date(fechaCandidata.getTime());
+    for (let g = 0; g < 10; g++) {
+      const dow = cur.getUTCDay();
+      if (dow === 0 || dow === 6 || esFeriadoBoliviaBackend(cur)) {
+        cur = new Date(cur.getTime() + 86400000);
+        continue;
+      }
+      break;
+    }
+    return cur;
+  };
 
   for (let i = 1; i <= n; i++) {
     // En el Excel oficial:
@@ -1944,10 +2153,12 @@ async function crearConvenio(datos, req = null) {
 
     let fechaVenc;
     if (fechasPersonalizadas[i - 1]) {
-      fechaVenc = new Date(`${String(fechasPersonalizadas[i - 1]).slice(0, 10)}T12:00:00Z`);
+      fechaVenc = ajustarADiaHabilBackend(
+        new Date(`${String(fechasPersonalizadas[i - 1]).slice(0, 10)}T12:00:00Z`)
+      );
     } else {
-      fechaVenc = new Date(fechaBase);
-      fechaVenc.setUTCMonth(fechaVenc.getUTCMonth() + i);
+      const candidata = new Date(Date.UTC(fechaBase.getUTCFullYear(), fechaBase.getUTCMonth() + i, diaBaseSeguro, 12, 0, 0));
+      fechaVenc = ajustarADiaHabilBackend(candidata);
     }
 
     cuotasData.push({
@@ -2038,11 +2249,15 @@ async function crearConvenio(datos, req = null) {
       include: { cuotas: { orderBy: { numeroCuota: 'asc' } } },
     });
 
+    if (nroComprobanteInicial) {
+      await tx.$queryRaw`SELECT gestion_reservar_comprobante(${nroComprobanteInicial}, ${`convenio30:${conv.id}`}, NULL) AS reservada`.catch(() => {});
+    }
+
     // Actualizar estado de períodos en mora de la matriz a EN_CONVENIO
     await tx.matrizControlAportes.updateMany({
       where: {
         empresaId,
-        estadoAporte: { in: ['EN_MORA', 'COACTIVO'] },
+        estadoAporte: { in: ['EN_MORA', 'PENDIENTE', 'COACTIVO'] },
       },
       data: {
         estadoAporte: 'EN_CONVENIO',
@@ -2138,9 +2353,15 @@ async function pagarCuota(cuotaId, payload = {}, req = null) {
   }
 
   const infoUfvPago = await obtenerUfvTablaAmortizacion(fechaPagoStr);
-  const ufvDiaDeposito = Number(payload.ufvDiaDeposito) > 0
-    ? Number(Number(payload.ufvDiaDeposito).toFixed(5))
-    : infoUfvPago.ufvDiaReporte;
+  if (infoUfvPago.ufvDisponible === false || !infoUfvPago.ufvDiaReporte || infoUfvPago.ufvDiaReporte <= 0) {
+    throw new ApiError(
+      400,
+      'ufv_no_publicada',
+      infoUfvPago.mensajeError ||
+        `No existe UFV oficial publicada por el BCB para el ${fechaPagoStr}. Elija una fecha con UFV oficial.`
+    );
+  }
+  const ufvDiaDeposito = infoUfvPago.ufvDiaReporte;
 
   const metaConv = extraerMetadataAmortizacion(cuota.convenio?.observaciones);
   const ufvBase = metaExistente.ufvBase || metaConv?.ufvReporte || 2.5407;
@@ -2155,6 +2376,19 @@ async function pagarCuota(cuotaId, payload = {}, req = null) {
       : (payload.montoPagado ?? cuotaActualizadaBs);
   const montoPagado = monto(montoPagadoVal, 'montoPagado');
 
+  const matchCompObs = String(payload.observaciones || '').match(/Comp\.\s*N°:\s*(\d+)/);
+  const nroComprobanteCuota = String(payload.nroComprobante || (matchCompObs ? matchCompObs[1] : '') || '').trim();
+  if (!nroComprobanteCuota) {
+    throw new ApiError(400, 'comprobante_requerido', 'Debe ingresar el N° de Boleta Bancaria de la cuota.');
+  }
+  const verifCompCuota = await verificarDisponibilidadComprobanteConvenio(
+    nroComprobanteCuota,
+    cuota.convenio?.empresaId || null
+  );
+  if (!verifCompCuota.disponible) {
+    throw new ApiError(409, 'comprobante_duplicado', verifCompCuota.mensaje.replace(/^⚠\s*/, ''));
+  }
+
   const nuevaMeta = {
     ...metaExistente,
     totalCuotaExacta,
@@ -2163,10 +2397,12 @@ async function pagarCuota(cuotaId, payload = {}, req = null) {
     ufvDiaDeposito,
     cuotaActualizadaBs,
     diferenciaUfvBs,
+    nroComprobante: nroComprobanteCuota,
     observacionesPago: payload.observaciones || 'Pago de cuota verificado (Ley 2434)',
   };
 
   const resultado = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT gestion_reservar_comprobante(${nroComprobanteCuota}, ${`cuota:${cucId}`}, NULL) AS reservada`.catch(() => {});
     const actualizada = await tx.cuotaConvenio.update({
       where: { id: cucId },
       data: {
@@ -2449,11 +2685,11 @@ async function ampliarCuotaConvenio(cuotaId, payload = {}, req = null) {
   };
 }
 
-async function obtenerSenalConvenioPortal(empresaId) {
+async function obtenerSenalConvenioPortal(empresaId, fechaPagoParam = null) {
   const empId = enteroPositivo(empresaId, 'empresaId');
-  const [convenioVigente, planillasEmpresa] = await Promise.all([
+  const [convenioVigente, planillasEmpresa, empresaObj, accesoObj] = await Promise.all([
     prisma.convenioPago.findFirst({
-      where: { empresaId: empId, estado: { in: ['VIGENTE', 'PAGADO'] } },
+      where: { empresaId: empId, estado: { in: ['VIGENTE', 'PAGADO', 'CUMPLIDO'] } },
       include: { cuotas: { orderBy: { numeroCuota: 'asc' } } },
       orderBy: { id: 'desc' },
     }),
@@ -2462,6 +2698,8 @@ async function obtenerSenalConvenioPortal(empresaId) {
       include: { matrizControl: true },
       orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }, { id: 'desc' }],
     }),
+    prisma.empresa.findUnique({ where: { id: empId } }).catch(() => null),
+    prisma.accesoPortal.findUnique({ where: { empresaId: empId } }).catch(() => null),
   ]);
 
   if (!convenioVigente) {
@@ -2473,6 +2711,7 @@ async function obtenerSenalConvenioPortal(empresaId) {
       todasCuotasPagadas: false,
       puedeGenerarCot: true,
       convenio: null,
+      proximaCuota: null,
       ultimaPlanillaPresentada: null,
       mesesAdeudados: [],
     };
@@ -2483,6 +2722,55 @@ async function obtenerSenalConvenioPortal(empresaId) {
   const cuotasPagadas = cuotas.filter(c => c.estado === 'PAGADA').length;
   const todasCuotasPagadas = cuotasTotales > 0 && cuotasPagadas === cuotasTotales;
   const puedeGenerarCot = todasCuotasPagadas;
+
+  const siguienteCuotaRaw = cuotas.find(c => c.estado !== 'PAGADA') || null;
+  let proximaCuota = null;
+  if (siguienteCuotaRaw) {
+    const fechaSolicitada = aIsoFecha(fechaPagoParam) || new Date().toISOString().slice(0, 10);
+    let infoUfv = await obtenerUfvTablaAmortizacion(fechaSolicitada);
+    if (!fechaPagoParam && infoUfv.ufvDisponible === false && infoUfv.ultimaFechaBcb) {
+      infoUfv = await obtenerUfvTablaAmortizacion(infoUfv.ultimaFechaBcb);
+    }
+    let metaCu = {};
+    if (siguienteCuotaRaw.observaciones && String(siguienteCuotaRaw.observaciones).startsWith('{')) {
+      try {
+        metaCu = JSON.parse(siguienteCuotaRaw.observaciones);
+      } catch (_) {}
+    }
+    const metaConv = extraerMetadataAmortizacion(convenioVigente.observaciones);
+    const ufvBase = Number(metaCu.ufvBase || metaConv?.ufvReporte || 0);
+    const cuotaBaseBs = aNumero(siguienteCuotaRaw.totalCuota);
+    const totalExacto = Number(metaCu.totalCuotaExacta || cuotaBaseBs);
+    const cuotaUfv = Number(
+      metaCu.cuotaUfv || (ufvBase > 0 ? redondear(totalExacto / ufvBase) : 0)
+    );
+    const ufvDisponible = infoUfv.ufvDisponible !== false && Number(infoUfv.ufvDiaReporte) > 0;
+    const ufvDia = ufvDisponible ? Number(infoUfv.ufvDiaReporte) : 0;
+    const montoActualizadoBs = ufvDisponible ? redondear(cuotaUfv * ufvDia) : 0;
+    const diferenciaUfvBs = ufvDisponible ? redondear(montoActualizadoBs - cuotaBaseBs) : 0;
+
+    proximaCuota = {
+      id: siguienteCuotaRaw.id,
+      numeroCuota: siguienteCuotaRaw.numeroCuota,
+      fechaVencimiento: aIsoFecha(siguienteCuotaRaw.fechaVencimiento),
+      cuotaBaseBs,
+      cuotaUfv,
+      ufvBase,
+      fechaDeposito: infoUfv.fechaReporte,
+      ufvDia,
+      ufvDisponible,
+      ultimaFechaBcb: infoUfv.ultimaFechaBcb || null,
+      mensajeErrorUfv: ufvDisponible ? '' : (infoUfv.mensajeError || ''),
+      montoActualizadoBs,
+      diferenciaUfvBs,
+      banco: 'Banco Unión S.A.',
+      cuentaFiscal: '1-0000004928124',
+      empresaNombre: empresaObj?.razonSocial || metaConv?.empresaNombre || '',
+      nit: empresaObj?.nit || metaConv?.nit || '',
+      numeroPatronal: accesoObj?.numeroPatronal || empresaObj?.numeroPatronal || metaConv?.numeroPatronal || '',
+      representanteLegal: empresaObj?.representanteLegal || '',
+    };
+  }
 
   const ultimaPlanilla = planillasEmpresa[0] || null;
   const periodoMes = ultimaPlanilla?.periodoMes || null;
@@ -2519,6 +2807,7 @@ async function obtenerSenalConvenioPortal(empresaId) {
       fechaSuscripcion: convenioVigente.fechaSuscripcion,
       estado: convenioVigente.estado,
     },
+    proximaCuota,
     ultimaPlanillaPresentada: ultimaPlanilla
       ? {
           id: ultimaPlanilla.id,
@@ -2931,32 +3220,89 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
     `927-0${String(empresa.id).padStart(4, '0')}`;
 
   // 1. Buscar planillas de salarios no aprobadas / con deuda o vinculadas a matriz en mora
-  const planillas = await prisma.planillaSalarios.findMany({
-    where: { empresaId },
-    include: {
-      liquidaciones: { orderBy: { id: 'desc' }, take: 1 },
-      sancion: true,
-      matrizControl: true,
-      _count: { select: { detalles: true } },
-    },
-    orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
-  });
+  const [planillas, matrizEnMora, notasAviso, informesCoactivosActivos] = await Promise.all([
+    prisma.planillaSalarios.findMany({
+      where: { empresaId },
+      include: {
+        liquidaciones: { orderBy: { id: 'desc' }, take: 1 },
+        sancion: true,
+        matrizControl: true,
+        _count: { select: { detalles: true } },
+      },
+      orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
+    }),
+    prisma.matrizControlAportes.findMany({
+      where: {
+        empresaId,
+        estadoAporte: { in: ['EN_MORA', 'PENDIENTE', 'COACTIVO'] },
+      },
+      orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
+    }),
+    prisma.notaAviso.findMany({
+      where: {
+        empresaId,
+        estado: { notIn: ['REGULARIZADA', 'ANULADA'] },
+      },
+      include: { liquidacionMora: { select: { planillaSalariosId: true } } },
+      orderBy: { id: 'desc' },
+    }),
+    prisma.informeCoactivo.findMany({
+      where: {
+        empresaId,
+        estadoProceso: { not: 'ARCHIVADO' },
+      },
+      orderBy: { id: 'desc' },
+    }),
+  ]);
 
-  const matrizEnMora = await prisma.matrizControlAportes.findMany({
-    where: {
-      empresaId,
-      estadoAporte: { in: ['EN_MORA', 'PENDIENTE', 'COACTIVO'] },
-    },
-    orderBy: [{ periodoGestion: 'asc' }, { periodoMes: 'asc' }],
-  });
+  const { indexarDocumentos, clave: clavePeriodoMora } = require('./mora-periodos');
+  const planillaPorId = new Map(
+    planillas.map((p) => [p.id, clavePeriodoMora(p.periodoGestion, p.periodoMes)])
+  );
+  const docsMora = indexarDocumentos(
+    { notasAviso, notasCargo, informesCoactivos: informesCoactivosActivos },
+    fechaReporteStr,
+    planillaPorId
+  );
 
-  const notasAviso = await prisma.notaAviso.findMany({
-    where: {
-      empresaId,
-      estado: { notIn: ['REGULARIZADA', 'ANULADA'] },
-    },
-    orderBy: { id: 'desc' },
-  });
+  const matrizPorClave = new Map(
+    matrizEnMora.map((m) => [clavePeriodoMora(m.periodoGestion, m.periodoMes), m])
+  );
+
+  // Planillas declaradas oficialmente (ordenadas cronológicamente) para tomar base por Tasación
+  const planillasOficialesDeclaradas = planillas
+    .filter((p) => {
+      const est = String(p.estado || '').toUpperCase();
+      return (
+        ['PRESENTADA', 'EN_REVISION', 'APROBADA', 'OBSERVADA', 'PARCIAL'].includes(est) &&
+        Number(p.totalAporte) > 0 &&
+        (Number(p._count?.detalles || 0) > 0 || est === 'APROBADA')
+      );
+    })
+    .sort((a, b) => {
+      if (a.periodoGestion !== b.periodoGestion) return a.periodoGestion - b.periodoGestion;
+      if (a.periodoMes !== b.periodoMes) return a.periodoMes - b.periodoMes;
+      return a.id - b.id;
+    });
+
+  const obtenerPlanillaReferenciaTasacion = (gestionObj, mesObj) => {
+    const indiceObj = Number(gestionObj) * 12 + Number(mesObj);
+    const previas = planillasOficialesDeclaradas.filter(
+      (pl) => Number(pl.periodoGestion) * 12 + Number(pl.periodoMes) < indiceObj
+    );
+    return previas.at(-1) || planillasOficialesDeclaradas.at(-1) || null;
+  };
+
+  const obtenerEstadoCoactivoPeriodo = (gestionObj, mesObj) => {
+    const key = clavePeriodoMora(gestionObj, mesObj);
+    const inf = docsMora.informes.get(key) || null;
+    const mat = matrizPorClave.get(key) || null;
+    const enInformeCoactivo = Boolean(inf) || String(mat?.estadoAporte || '').toUpperCase() === 'COACTIVO';
+    return {
+      enInformeCoactivo,
+      informeCoactivoNumero: inf?.numeroInforme || informesCoactivosActivos[0]?.numeroInforme || '',
+    };
+  };
 
   // Seleccionar las planillas que están pendientes/en mora
   const idsPlanillasEnMora = new Set(
@@ -2998,11 +3344,26 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
       const etiqueta = `${nombreMes} ${p.periodoGestion}`;
       etiquetasPeriodos.push(etiqueta);
 
+      const estadoCoactivo = obtenerEstadoCoactivoPeriodo(p.periodoGestion, p.periodoMes);
+      const estadoUpper = String(p.estado || '').toUpperCase();
+      const cantidadDetalles = Number(p._count?.detalles || 0);
+      const realmenteSubida =
+        ['PRESENTADA', 'EN_REVISION', 'APROBADA', 'OBSERVADA', 'PARCIAL'].includes(estadoUpper) &&
+        cantidadDetalles > 0;
+
+      // Regla 1: Si el período ya tiene Informe Coactivo, se calcula por Tasación con la última planilla oficial previa
+      const refTasacion = estadoCoactivo.enInformeCoactivo
+        ? obtenerPlanillaReferenciaTasacion(p.periodoGestion, p.periodoMes)
+        : null;
+      const calculadoPorTasacion = Boolean(estadoCoactivo.enInformeCoactivo);
+
       const fVenc = calcularVencimientoPorSector(p.periodoGestion, p.periodoMes);
       const liq = p.liquidaciones?.[0];
       const sancionMulta = p.sancion && p.sancion.estado !== 'PAGADA' ? Number(p.sancion.montoMulta) || 0 : 0;
 
-      const orig = liq ? (Number(liq.montoOriginal) || cap) : cap;
+      const orig = calculadoPorTasacion && refTasacion
+        ? Number(refTasacion.totalAporte) || cap
+        : (liq ? (Number(liq.montoOriginal) || cap) : cap);
       const dRep = new Date(`${fechaReporteStr}T12:00:00Z`);
       const dVenc = new Date(`${fVenc}T12:00:00Z`);
       const diasMora = Math.max(0, Math.round((dRep.getTime() - dVenc.getTime()) / 86400000));
@@ -3010,6 +3371,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
       let difUfv = 0;
       let intMora = 0;
       let mulInteres = 0;
+      let multaNoPresentacion1Pct = 0;
 
       if (diasMora > 0 && ufvReporte > 0) {
         const infoUfvVenc = await obtenerUfvTablaAmortizacion(fVenc);
@@ -3019,19 +3381,20 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         difUfv = Math.max(0, redondear(montoAct - orig));
         intMora = redondear(montoAct * ((tasaAnual / 100) / 360) * diasMora);
         mulInteres = redondear(intMora * 0.1);
+        if (calculadoPorTasacion && !realmenteSubida && sancionMulta <= 0) {
+          multaNoPresentacion1Pct = redondear(montoAct * 0.01);
+        }
       }
 
-      const mulTotal = redondear(mulInteres + sancionMulta);
+      const mulTotal = redondear(mulInteres + sancionMulta + multaNoPresentacion1Pct);
       aportesDevengados = redondear(aportesDevengados + orig);
       actualizaciones = redondear(actualizaciones + difUfv);
       intereses = redondear(intereses + intMora);
       multas = redondear(multas + mulTotal);
 
-      const estadoUpper = String(p.estado || '').toUpperCase();
-      const cantidadDetalles = Number(p._count?.detalles || 0);
-      const realmenteSubida =
-        ['PRESENTADA', 'EN_REVISION', 'APROBADA', 'OBSERVADA', 'PARCIAL'].includes(estadoUpper) &&
-        cantidadDetalles > 0;
+      const refMesTxt = refTasacion
+        ? `${(NOMBRES_MESES[refTasacion.periodoMes - 1] || `Mes ${refTasacion.periodoMes}`).toLowerCase()} ${refTasacion.periodoGestion}`
+        : '';
 
       detallePeriodos.push({
         periodo: etiqueta,
@@ -3048,6 +3411,21 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         numeroEmpleados: realmenteSubida ? (cantidadDetalles || Number(p.numeroEmpleados) || 0) : 0,
         estadoPlanilla: realmenteSubida ? (p.estado || 'PRESENTADA') : 'NO_SUBIDA',
         fechaPresentacion: realmenteSubida ? (p.fechaPresentacion || p.presentadaEn || null) : null,
+        enInformeCoactivo: estadoCoactivo.enInformeCoactivo,
+        informeCoactivoNumero: estadoCoactivo.informeCoactivoNumero,
+        calculadoPorTasacion,
+        habilitadoRegularizacion: !estadoCoactivo.enInformeCoactivo,
+        estadoRegularizacion: calculadoPorTasacion
+          ? 'TASACION_INFORME_COACTIVO'
+          : (realmenteSubida ? 'PLANILLA_REGULARIZADA' : 'PENDIENTE_REGULARIZACION'),
+        planillaReferenciaTasacion: refTasacion
+          ? {
+              periodo: refMesTxt,
+              periodoTexto: refMesTxt,
+              totalAporte: Number(refTasacion.totalAporte) || orig,
+              codigoTramite: refTasacion.codigoTramite || '',
+            }
+          : null,
       });
     }
   }
@@ -3057,9 +3435,16 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
   );
 
   if (matrizSinPlanilla.length > 0) {
-    // Filas en MatrizControlAportes con montoAdeudado donde el empleador aún no subió planilla
+    // Filas en MatrizControlAportes sin planilla subida: aplicar Tasación si tiene Informe Coactivo, o habilitar regularización
     for (const m of matrizSinPlanilla) {
-      const cap = Number(m.montoAdeudado) || 0;
+      const estadoCoactivo = obtenerEstadoCoactivoPeriodo(m.periodoGestion, m.periodoMes);
+      const calculadoPorTasacion = Boolean(estadoCoactivo.enInformeCoactivo);
+      const refTasacion = calculadoPorTasacion
+        ? obtenerPlanillaReferenciaTasacion(m.periodoGestion, m.periodoMes)
+        : null;
+      const cap = calculadoPorTasacion && refTasacion
+        ? (Number(refTasacion.totalAporte) || Number(m.montoAdeudado) || 0)
+        : (Number(m.montoAdeudado) || 0);
       if (cap <= 0) continue;
       const nombreMes = (NOMBRES_MESES[m.periodoMes - 1] || `Mes ${m.periodoMes}`).toLowerCase();
       const etiqueta = `${nombreMes} ${m.periodoGestion}`;
@@ -3073,6 +3458,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
       let difUfv = 0;
       let intMora = 0;
       let mulInteres = 0;
+      let multaNoPresentacion1Pct = 0;
 
       if (diasMora > 0 && ufvReporte > 0) {
         const infoUfvVenc = await obtenerUfvTablaAmortizacion(fVenc);
@@ -3082,12 +3468,20 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         difUfv = Math.max(0, redondear(montoAct - cap));
         intMora = redondear(montoAct * ((tasaAnual / 100) / 360) * diasMora);
         mulInteres = redondear(intMora * 0.1);
+        if (calculadoPorTasacion) {
+          multaNoPresentacion1Pct = redondear(montoAct * 0.01);
+        }
       }
 
+      const mulTotal = redondear(mulInteres + multaNoPresentacion1Pct);
       aportesDevengados = redondear(aportesDevengados + cap);
       actualizaciones = redondear(actualizaciones + difUfv);
       intereses = redondear(intereses + intMora);
-      multas = redondear(multas + mulInteres);
+      multas = redondear(multas + mulTotal);
+
+      const refMesTxt = refTasacion
+        ? `${(NOMBRES_MESES[refTasacion.periodoMes - 1] || `Mes ${refTasacion.periodoMes}`).toLowerCase()} ${refTasacion.periodoGestion}`
+        : '';
 
       detallePeriodos.push({
         periodo: etiqueta,
@@ -3096,14 +3490,29 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         aporteDevengado: cap,
         actualizacionUfv: difUfv,
         interes: intMora,
-        multa: mulInteres,
-        subtotal: redondear(cap + difUfv + intMora + mulInteres),
+        multa: mulTotal,
+        subtotal: redondear(cap + difUfv + intMora + mulTotal),
         planillaPresentada: false,
         planillaId: null,
         codigoTramite: '',
         numeroEmpleados: 0,
-        estadoPlanilla: 'PENDIENTE_EMPLEADOR',
+        estadoPlanilla: calculadoPorTasacion ? 'TASACION_COACTIVA' : 'PENDIENTE_EMPLEADOR',
         fechaPresentacion: null,
+        enInformeCoactivo: estadoCoactivo.enInformeCoactivo,
+        informeCoactivoNumero: estadoCoactivo.informeCoactivoNumero,
+        calculadoPorTasacion,
+        habilitadoRegularizacion: !estadoCoactivo.enInformeCoactivo,
+        estadoRegularizacion: calculadoPorTasacion
+          ? 'TASACION_INFORME_COACTIVO'
+          : 'PENDIENTE_REGULARIZACION',
+        planillaReferenciaTasacion: refTasacion
+          ? {
+              periodo: refMesTxt,
+              periodoTexto: refMesTxt,
+              totalAporte: Number(refTasacion.totalAporte) || cap,
+              codigoTramite: refTasacion.codigoTramite || '',
+            }
+          : null,
       });
     }
   }
@@ -3136,11 +3545,17 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
     multas = redondear(baseNc - (aportesDevengados + actualizaciones + intereses));
   }
 
-  // Gastos Judiciales (3% cuando proviene de Nota de Cargo o sobre capital actualizado)
+  // Gastos Judiciales (3% solo cuando existe Nota de Cargo o Proceso/Informe Coactivo;
+  // si solo cuenta con Nota de Aviso o mora administrativa previa, corresponde Bs 0,00)
+  const tieneProcesoCoactivo =
+    Boolean(informeJudicialActivo) ||
+    matrizEnMora.some((m) => String(m.estadoAporte || '').toUpperCase() === 'COACTIVO');
+  const correspondeGastoJudicial = Boolean(ultimaNotaCargo) || tieneProcesoCoactivo;
+
   let gastosJudiciales = 0;
   if (ultimaNotaCargo && Number(ultimaNotaCargo.recargo3Pct) > 0) {
     gastosJudiciales = redondear(Number(ultimaNotaCargo.recargo3Pct));
-  } else if (aportesDevengados > 0) {
+  } else if (correspondeGastoJudicial && aportesDevengados > 0) {
     gastosJudiciales = redondear((aportesDevengados + actualizaciones) * 0.03);
   }
 
@@ -4192,6 +4607,19 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
       'Debe confirmar primero que se indicó al empleador acudir a Afiliaciones para actualizar sus trabajadores/empleadores.'
     );
   }
+  const mesesFiltrados = [];
+  const mesesNombresMin = NOMBRES_MESES.map((m) => m.toLowerCase());
+  for (const texto of (Array.isArray(datos.mesesHabilitados) ? datos.mesesHabilitados : [])) {
+    const partes = String(texto || '').trim().toLowerCase().split(/\s+/);
+    const mIdx = mesesNombresMin.indexOf(partes[0]);
+    const gNum = Number(partes[1]);
+    if (mIdx >= 0 && Number.isFinite(gNum)) {
+      const checkCoac = await verificarPeriodoEnInformeCoactivo(empId, gNum, mIdx + 1);
+      if (checkCoac.enInformeCoactivo) continue;
+    }
+    mesesFiltrados.push(texto);
+  }
+
   const mapa = leerHabilitacionesPlanillasArchivo();
   const registro = {
     empresaId: empId,
@@ -4199,7 +4627,7 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
     nit: empresa.nit,
     habilitado,
     avisoAfiliacionesConfirmado: Boolean(datos.avisoAfiliacionesConfirmado),
-    mesesHabilitados: Array.isArray(datos.mesesHabilitados) ? datos.mesesHabilitados : [],
+    mesesHabilitados: mesesFiltrados,
     cotBloqueado: true,
     fechaHabilitacion: habilitado ? new Date().toISOString() : null,
     habilitadoPor: req?.usuario?.nombre || req?.usuario?.usuario || 'Funcionario Cotizaciones',
@@ -4208,6 +4636,151 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
   mapa[String(empId)] = registro;
   guardarHabilitacionesPlanillasArchivo(mapa);
   return registro;
+}
+
+async function subirPlanillaEndeudamientoPortal(empresaIdParam, payload = {}) {
+  const empresaId = enteroPositivo(empresaIdParam, 'empresaId');
+  const hab = await obtenerHabilitacionPlanillasEmpresa(empresaId);
+  if (!hab?.habilitado) {
+    throw new ApiError(
+      403,
+      'habilitacion_requerida',
+      'El funcionario de Cotizaciones aún no habilitó a su empresa para subir planillas de endeudamiento.'
+    );
+  }
+
+  const periodoGestion = enteroPositivo(payload.periodoGestion, 'periodoGestion');
+  const periodoMes = enteroPositivo(payload.periodoMes, 'periodoMes');
+  if (periodoMes < 1 || periodoMes > 12) {
+    throw new ApiError(400, 'mes_invalido', 'El mes debe estar entre 1 y 12.');
+  }
+
+  const checkCoactivo = await verificarPeriodoEnInformeCoactivo(empresaId, periodoGestion, periodoMes);
+  if (checkCoactivo.enInformeCoactivo) {
+    const nombreMes = NOMBRES_MESES[periodoMes - 1] || `Mes ${periodoMes}`;
+    throw new ApiError(
+      409,
+      'periodo_en_informe_coactivo',
+      `El período ${nombreMes} ${periodoGestion} ya cuenta con Informe Coactivo${
+        checkCoactivo.numeroInforme ? ` (${checkCoactivo.numeroInforme})` : ''
+      }. No se permite regularizar ni subir planillas retroactivas; en Convenios se liquida automáticamente por Tasación.`
+    );
+  }
+
+  const trabajadores = Array.isArray(payload.trabajadores) ? payload.trabajadores : [];
+  if (trabajadores.length === 0) {
+    throw new ApiError(400, 'nomina_vacia', 'Debe incluir al menos un trabajador en la planilla de endeudamiento.');
+  }
+
+  const detallesPreparados = trabajadores.map((t, idx) => {
+    const ci = String(t.ci || `SIN-CI-${idx + 1}`).trim();
+    const nombre = String(t.apellidosNombres || t.nombreTrabajador || `TRABAJADOR ${idx + 1}`).trim();
+    const cargo = String(t.cargo || 'EMPLEADO').trim();
+    const haberBasico = redondear(Math.max(0, Number(t.haberBasico) || 0));
+    const totalGanado = redondear(Math.max(haberBasico, Number(t.totalGanado) || haberBasico));
+    const esMenorSmn = haberBasico < SMN_VIGENTE_DEFECTO;
+    const diferenciaSmn = esMenorSmn ? redondear(Math.max(0, SMN_VIGENTE_DEFECTO - haberBasico)) : 0;
+    const baseCalculo = redondear(totalGanado + diferenciaSmn);
+    const montoAporte = redondear(baseCalculo * 0.10);
+    return {
+      ciTrabajador: ci,
+      nombreTrabajador: nombre,
+      cargo,
+      haberBasico,
+      totalGanado,
+      smnVigente: SMN_VIGENTE_DEFECTO,
+      esPlanillaDiferencia: esMenorSmn,
+      baseCalculo,
+      porcentajeAporte: 10.0,
+      montoAporte,
+      observacion: 'PLANILLA ENDEUDAMIENTO (SIN COT-01)',
+    };
+  });
+
+  const totalAporte = redondear(detallesPreparados.reduce((s, d) => s + d.montoAporte, 0));
+
+  const resultado = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`);
+
+    const existente = await tx.planillaSalarios.findFirst({
+      where: { empresaId, periodoGestion, periodoMes },
+      orderBy: { id: 'desc' },
+    });
+
+    let planilla;
+    if (existente && String(existente.estado).toUpperCase() !== 'APROBADA') {
+      await tx.detalleAporte.deleteMany({ where: { planillaId: existente.id } });
+      planilla = await tx.planillaSalarios.update({
+        where: { id: existente.id },
+        data: {
+          estado: 'PRESENTADA',
+          numeroEmpleados: detallesPreparados.length,
+          totalAporte,
+          fechaPresentacion: new Date(),
+          observaciones: 'PLANILLA ENDEUDAMIENTO SUBIDA POR EMPLEADOR (COT-01 BLOQUEADO HASTA CANCELAR PLAN DE PAGOS)',
+          detalles: { create: detallesPreparados },
+        },
+        include: { detalles: true },
+      });
+    } else {
+      planilla = await tx.planillaSalarios.create({
+        data: {
+          empresaId,
+          periodoGestion,
+          periodoMes,
+          fechaPresentacion: new Date(),
+          numeroEmpleados: detallesPreparados.length,
+          tipoPlanilla: 'MENSUAL',
+          estado: 'PRESENTADA',
+          totalAporte,
+          observaciones: 'PLANILLA ENDEUDAMIENTO SUBIDA POR EMPLEADOR (COT-01 BLOQUEADO HASTA CANCELAR PLAN DE PAGOS)',
+          detalles: { create: detallesPreparados },
+        },
+        include: { detalles: true },
+      });
+    }
+
+    const matrizExist = await tx.matrizControlAportes.findUnique({
+      where: { empresaId_periodoGestion_periodoMes: { empresaId, periodoGestion, periodoMes } },
+    });
+    if (matrizExist) {
+      await tx.matrizControlAportes.update({
+        where: { id: matrizExist.id },
+        data: {
+          planillaSalariosId: planilla.id,
+          montoAdeudado: totalAporte,
+          estadoAporte: matrizExist.estadoAporte === 'EN_CONVENIO' ? 'EN_CONVENIO' : 'EN_MORA',
+        },
+      });
+    } else {
+      const fVenc = new Date(Date.UTC(periodoGestion, periodoMes + 1, 0));
+      await tx.matrizControlAportes.create({
+        data: {
+          empresaId,
+          periodoGestion,
+          periodoMes,
+          planillaSalariosId: planilla.id,
+          fechaVencimiento: fVenc,
+          estadoAporte: 'EN_MORA',
+          montoAdeudado: totalAporte,
+          observaciones: 'Planilla de endeudamiento registrada sin COT-01',
+        },
+      });
+    }
+
+    return planilla;
+  });
+
+  return {
+    ok: true,
+    planillaId: resultado.id,
+    periodoGestion,
+    periodoMes,
+    numeroEmpleados: resultado.numeroEmpleados,
+    totalAporte: aNumero(resultado.totalAporte),
+    cotBloqueado: true,
+    mensaje: 'Planilla de endeudamiento subida correctamente (sin FORM-COT-01). El funcionario ya puede verla en Convenios para calcular su Tabla de Amortización.',
+  };
 }
 
 module.exports = {
@@ -4254,6 +4827,7 @@ module.exports = {
 
   // Convenios de Pago
   crearConvenio,
+  verificarDisponibilidadComprobanteConvenio,
   listarConvenios,
   obtenerConvenio,
   pagarCuota,
@@ -4292,6 +4866,7 @@ module.exports = {
   listarEmpresasDemoPortal,
   listarMisDeclaracionesPortal,
   obtenerSenalConvenioPortal,
+  subirPlanillaEndeudamientoPortal,
 
   // Mappers
   mapPlanillaSalarios,

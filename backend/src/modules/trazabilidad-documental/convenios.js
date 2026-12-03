@@ -11,6 +11,7 @@ const { htmlPdf } = require('./html-pdf');
 const tipos = {
   AMORTIZACION: 'Tabla de amortización',
   RECIBO_CUOTA: 'Recibo de amortización de cuota',
+  ORDEN_DEPOSITO_CUOTA: 'Orden de depósito de cuota de convenio',
   NOTA_AVISO: 'Nota de Aviso',
   NOTA_CARGO: 'Nota de Cargo',
   INFORME_COACTIVO: 'Informe de proceso coactivo',
@@ -137,7 +138,7 @@ async function ordenInicial(empresaId, solicitud, usuario) {
   const { fechaReporte, fechaDepositoInicial, numeroCuotas, importeInicial } = parseado.data;
   const e = await empresa(id);
   const deuda = await cotizaciones.obtenerDesgloseDeudaConvenioEmpresa(id, fechaReporte);
-  if (!deuda.tieneDeudaEnBd || deuda.enProcesoJudicial || deuda.convenioVigenteActivo ||
+  if (!deuda.tieneDeudaEnBd || deuda.convenioVigenteActivo ||
     Math.round(importeInicial * 100) !== Math.round(deuda.cuotaInicial30 * 100)) {
     throw new ApiError(409, 'orden_no_disponible', 'Actualice la deuda oficial antes de emitir la orden de depósito.');
   }
@@ -164,4 +165,76 @@ async function ordenInicial(empresaId, solicitud, usuario) {
   });
 }
 
-module.exports = { deConvenio, deCobranza, ordenInicial };
+const ordenCuotaSchema = z.object({
+  fechaPago: z.iso.date(),
+}).strict();
+
+async function ordenCuota(convenioId, cuotaId, solicitud, { usuario = null, empresaPortalId = null } = {}) {
+  const convId = idValido(convenioId);
+  const cuId = idValido(cuotaId);
+  const parseado = ordenCuotaSchema.safeParse(solicitud);
+  if (!parseado.success) {
+    throw new ApiError(400, 'fecha_invalida', 'Seleccione una fecha válida (YYYY-MM-DD) para emitir la orden de depósito.');
+  }
+  const { fechaPago } = parseado.data;
+  const convenio = await cotizaciones.obtenerConvenio(convId);
+  const empresaId = convenio.cvp_empresa_id;
+  if (empresaPortalId && Number(empresaPortalId) !== Number(empresaId)) {
+    throw new ApiError(403, 'acceso_denegado', 'El convenio no pertenece a la empresa autenticada.');
+  }
+  const cuota = convenio.cuotas.find(c => c.id === cuId);
+  if (!cuota) {
+    throw new ApiError(404, 'cuota_no_encontrada', 'La cuota solicitada no pertenece al convenio.');
+  }
+  if (cuota.estado === 'PAGADA') {
+    throw new ApiError(409, 'cuota_ya_pagada', 'Esta cuota ya se encuentra cancelada.');
+  }
+  const infoUfv = await cotizaciones.obtenerUfvTablaAmortizacion(fechaPago);
+  const ufvDia = Number(infoUfv?.ufvDiaReporte || 0);
+  if (infoUfv?.ufvDisponible === false || ufvDia <= 0) {
+    throw new ApiError(409, 'ufv_no_disponible', infoUfv?.mensajeError || 'No existe UFV oficial del BCB publicada para la fecha seleccionada.');
+  }
+  const e = await empresa(empresaId);
+  const acceso = await prisma.accesoPortal.findUnique({ where: { empresaId }, select: { numeroPatronal: true } }).catch(() => null);
+  const meta = convenio.metadataAmortizacion || {};
+  const cuotaBaseBs = Number(cuota.totalCuota || 0);
+  const ufvBase = Number(cuota.ufvBase || meta.ufvReporte || 0);
+  const cuotaUfv = Number(cuota.cuotaUfv || (ufvBase > 0 ? Number((cuotaBaseBs / ufvBase).toFixed(2)) : 0));
+  const montoActualizadoBs = Number((cuotaUfv * ufvDia).toFixed(2));
+  const diferenciaUfvBs = Number((montoActualizadoBs - cuotaBaseBs).toFixed(2));
+
+  const datosOrden = {
+    origenPortal: Boolean(empresaPortalId),
+    numeroConvenio: convenio.cvp_numero_convenio,
+    numeroCuota: cuota.numeroCuota,
+    totalCuotas: convenio.cvp_numero_cuotas,
+    razonSocial: meta.empresaNombre || e.mpr_razon_social,
+    nit: meta.nit || e.mpr_nit,
+    numeroPatronal: acceso?.numeroPatronal || meta.numeroPatronal || 'S/N',
+    representanteLegal: e.mpr_representante_legal || e.mpr_razon_social,
+    fechaVencimiento: dia(cuota.fechaVencimiento),
+    cuotaBaseBs,
+    cuotaUfv,
+    fechaDeposito: fechaPago,
+    ufvDia,
+    diferenciaUfvBs,
+    montoActualizadoBs,
+    banco: 'Banco Unión S.A.',
+    cuentaFiscal: '1-0000004928124',
+  };
+  const p = plantilla();
+  return registro.emitir({
+    origen: 'CONVENIO_PAGO',
+    referencia: String(convId),
+    empresaId,
+    tipo: 'ORDEN_CUOTA_' + cuota.id,
+    titulo: tipos.ORDEN_DEPOSITO_CUOTA,
+    gestion: Number(fechaPago.slice(0, 4)),
+    revision: registro.revisionDe(datosOrden),
+    usuarioId: usuario?.id,
+    nombre: `Orden_Cuota_${cuota.numeroCuota}_${convId}.pdf`,
+    renderizar: async () => htmlPdf(p.ordenDepositoCuotaHtml(p.escaparDatosHtml(datosOrden), await obtenerLogo())),
+  });
+}
+
+module.exports = { deConvenio, deCobranza, ordenInicial, ordenCuota };
