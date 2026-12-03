@@ -85,10 +85,6 @@ export class AppBarComponent {
     }
   }
 
-  alternarTema(): void {
-    this.theme.alternar();
-  }
-
   cerrarSesion(): void {
     this.auth.salirAlLogin();
   }

@@ -2,7 +2,8 @@
   <div class="bar__izq">
     <a class="bar__marca" routerLink="/landing" aria-label="Integra — inicio">
       <span class="bar__logo integra-brand">
-        <img src="assets/brand/integra-logo.png" alt="INTEGRA — Caja de Salud de Caminos y R.A.">
+        <img class="marca-clara" src="assets/brand/integra-logo.png" alt="">
+        <img class="marca-oscura" src="assets/brand/integra-logo-oscuro.png" alt="" width="2508" height="627">
       </span>
     </a>
   </div>
@@ -10,13 +11,12 @@
   <div class="bar__espacio"></div>
 
   <div class="bar__der">
-    <button
-      type="button"
-      class="bar__icono"
-      [attr.aria-label]="theme.oscuroActivo() ? 'Activar modo claro' : 'Activar modo oscuro'"
-      (click)="alternarTema()">
-      <ion-icon [name]="theme.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
-    </button>
+    <button type="button" class="tema-boton" [class.tema-boton--oscuro]="theme.oscuroActivo()"
+        (click)="theme.alternar()" [attr.aria-label]="theme.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [attr.title]="theme.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <ion-icon class="tema-boton__sol" name="sunny-outline" aria-hidden="true"></ion-icon>
+        <ion-icon class="tema-boton__luna" name="moon-outline" aria-hidden="true"></ion-icon>
+      </button>
 
     <div class="chip">
       <button

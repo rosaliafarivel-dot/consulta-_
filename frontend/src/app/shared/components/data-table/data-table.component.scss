@@ -45,6 +45,17 @@
 .dt__th--end { text-align: end; }
 .dt__th--center { text-align: center; }
 
+:host-context(.tema-integra) {
+  .dt__scroll {
+    background: var(--surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    scrollbar-color: var(--border-control) var(--surface-sunken);
+  }
+
+  .dt__th { background: var(--surface-sunken); }
+}
+
 // ─── Celdas ────────────────────────────────────────────────────────────────
 .dt__td {
   padding: var(--space-2) var(--space-3);

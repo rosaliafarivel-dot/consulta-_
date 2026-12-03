@@ -1,28 +1,13 @@
+@use '../../../../theme/material-acceso' as acceso;
+
 :host {
   display: block;
-  color-scheme: light;
-  --login-page: #f8f5f1;
-  --login-card: #ffffff;
-  --login-text: #231c16;
-  --login-muted: #5c5047;
-  --login-field: #ffffff;
-  --login-border: #cfc6bc;
-  --login-hint: #f1ece5;
-  --login-shadow: 0 22px 58px rgba(60, 35, 10, .16);
-}
-
-@media (prefers-color-scheme: dark) {
-  :host {
-    color-scheme: dark;
-    --login-page: #17130f;
-    --login-card: #221c16;
-    --login-text: #f5efe8;
-    --login-muted: #cdc2b6;
-    --login-field: #2c241d;
-    --login-border: #6a5e51;
-    --login-hint: #30271f;
-    --login-shadow: 0 22px 58px rgba(0, 0, 0, .38);
-  }
+  --login-page: var(--surface-canvas);
+  --login-text: var(--text-primary);
+  --login-muted: var(--text-secondary);
+  --login-field: var(--surface-elevated);
+  --login-border: var(--border-control);
+  --login-hint: var(--surface-sunken);
 }
 
 .login-content {
@@ -50,11 +35,21 @@
   justify-content: center;
 }
 
+.login-cabecera {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
 .deployment-label {
+  grid-column: 2;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 14px;
+  margin: 0;
   color: var(--login-text);
   font-size: clamp(17px, 2vw, 23px);
   font-weight: 600;
@@ -62,23 +57,23 @@
 }
 
 .deployment-label ion-icon { color: #16824c; font-size: 20px; }
+.tema-boton { justify-self: end; }
 
 .login-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr);
   width: 100%;
-  min-height: min(805px, calc(100dvh - 132px));
+  min-height: min(805px, calc(100dvh - 150px));
   overflow: hidden;
-  border-radius: 24px;
-  background: var(--login-card);
-  box-shadow: var(--login-shadow);
+  border: 1px solid var(--border-subtle);
+  @include acceso.flotante(var(--radius-xl), 94%, 12px);
 }
 
 .hospital-panel {
   position: relative;
   min-height: 600px;
   overflow: hidden;
-  background: #eadfd3;
+  background: var(--surface-sunken);
 }
 
 .hospital-photo {
@@ -96,7 +91,7 @@
   justify-content: center;
   padding: clamp(30px, 4vw, 58px) clamp(28px, 4vw, 56px);
   color: var(--login-text);
-  background: var(--login-card);
+  background: transparent;
 }
 
 .brand-header {
@@ -107,43 +102,14 @@
 
 .brand-logo {
   display: block;
-  width: 92px;
-  height: 104px;
-  object-fit: contain;
-  margin: 0 auto 8px;
-}
-
-.brand-organization {
-  color: var(--login-text);
-  font-size: clamp(15px, 1.55vw, 21px);
-  font-weight: 700;
-  line-height: 1.25;
-  margin: 0 0 5px;
+  inline-size: 100%;
+  block-size: auto;
 }
 
 .brand-title {
-  color: #3a2410;
-  font-size: clamp(38px, 5vw, 58px);
-  font-weight: 800;
-  letter-spacing: .08em;
-  line-height: 1;
-  margin: 0 0 10px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .brand-title { color: #ffe6cc; }
-}
-
-.brand-subtitle,
-.brand-country {
-  color: var(--login-text);
-  font-size: 14px;
-  line-height: 1.45;
+  inline-size: min(100%, 440px);
   margin: 0 auto;
-  max-width: 380px;
 }
-
-.brand-country { color: var(--login-muted); margin-top: 3px; }
 
 .login-form { width: 100%; }
 
@@ -190,10 +156,10 @@
 .toggle-password ion-icon { font-size: 22px; }
 
 .btn-ingresar {
-  --background: #ed7900;
-  --background-activated: #d86d00;
-  --background-hover: #f28a1b;
-  --color: #ffffff;
+  --background: var(--action-fill);
+  --background-activated: var(--action-active);
+  --background-hover: var(--action-hover);
+  --color: var(--action-text);
   --border-radius: 13px;
   --box-shadow: 0 7px 17px rgba(205, 104, 0, .22);
   height: 62px;
@@ -225,12 +191,13 @@
 
 @media (max-width: 760px) {
   .login-shell { width: min(520px, calc(100% - 28px)); padding: 20px 0 16px; }
+  .login-cabecera { grid-template-columns: 1fr; justify-items: center; }
+  .deployment-label { grid-column: 1; }
+  .tema-boton { justify-self: center; }
   .login-card { display: block; min-height: 0; border-radius: 20px; }
   .hospital-panel { display: none; }
   .form-panel { padding: 32px clamp(22px, 7vw, 38px); }
   .brand-header { margin-bottom: 24px; }
-  .brand-logo { width: 78px; height: 88px; }
-  .brand-title { font-size: 43px; }
   .login-footer { font-size: 12px; }
 }
 
@@ -240,7 +207,7 @@
   .hospital-panel { min-height: 560px; }
   .form-panel { padding-top: 24px; padding-bottom: 24px; }
   .brand-header { margin-bottom: 18px; }
-  .brand-logo { height: 82px; }
+  .brand-title { inline-size: min(100%, 360px); }
   .input-item { --min-height: 60px; margin-bottom: 12px; }
   .credentials-hint { margin-top: 12px; }
   .login-footer { margin-top: 12px; }

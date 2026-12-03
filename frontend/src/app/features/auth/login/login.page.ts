@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { ThemeService } from '../../../core/services/theme.service';
 import { Router } from '@angular/router';
 import { LoadingController, AlertController } from '@ionic/angular';
 import { AuthService } from '../../../core/services/auth.service';
@@ -13,6 +14,7 @@ import { environment } from '../../../../environments/environment';
   styleUrls: ['./login.page.scss']
 })
 export class LoginPage implements OnInit {
+  readonly tema = inject(ThemeService);
   readonly esProduccion = environment.production;
   usuario = '';
   contrasena = '';

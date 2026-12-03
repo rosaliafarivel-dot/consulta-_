@@ -38,15 +38,21 @@ export class ThemeService {
     this.aplicar();
   }
 
-  establecer(tema: Tema): void {
+  establecer(tema: string): void {
+    if (tema !== 'claro' && tema !== 'oscuro' && tema !== 'auto') return;
     this.tema.set(tema);
-    this.storage.guardar(TEMA_KEY, tema);
+    try { this.storage.guardar(TEMA_KEY, tema); } catch { /* El tema sigue activo durante esta sesión. */ }
     this.aplicar();
   }
 
   /** Alterna claro ↔ oscuro (ignora 'auto'). */
   alternar(): void {
     this.establecer(this.oscuroActivo() ? 'claro' : 'oscuro');
+  }
+
+  aplicarPaletaIntegra(activa: boolean): void {
+    document.documentElement.classList.toggle('tema-integra', activa);
+    this.sincronizarChrome(this.oscuroActivo());
   }
 
   private aplicar(): void {
@@ -68,6 +74,11 @@ export class ThemeService {
   }
 
   private leerPreferencia(): Tema {
-    return this.storage.obtener<Tema>(TEMA_KEY) ?? 'auto';
+    try {
+      const tema = this.storage.obtener<Tema>(TEMA_KEY);
+      return tema === 'claro' || tema === 'oscuro' ? tema : 'auto';
+    } catch {
+      return 'auto';
+    }
   }
 }

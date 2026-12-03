@@ -1,9 +1,17 @@
 <ion-content class="login-content" [fullscreen]="true">
   <main class="login-shell">
-    <p class="deployment-label">
-      <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
-      {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
-    </p>
+    <header class="login-cabecera">
+      <p class="deployment-label">
+        <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
+        {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
+      </p>
+      <button type="button" class="tema-boton" [class.tema-boton--oscuro]="tema.oscuroActivo()"
+        (click)="tema.alternar()" [attr.aria-label]="tema.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [attr.title]="tema.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <ion-icon class="tema-boton__sol" name="sunny-outline" aria-hidden="true"></ion-icon>
+        <ion-icon class="tema-boton__luna" name="moon-outline" aria-hidden="true"></ion-icon>
+      </button>
+    </header>
 
     <section class="login-card" aria-label="Acceso a INTEGRA">
       <div class="hospital-panel" role="img" aria-label="Personal de salud en un hospital">
@@ -12,11 +20,12 @@
 
       <section class="form-panel">
         <header class="brand-header">
-          <img src="assets/login/simbolo-caja.png" alt="Logo de la Caja de Salud de Caminos y R.A." class="brand-logo">
-          <p class="brand-organization">Caja de Salud de Caminos y R.A.</p>
-          <h1 class="brand-title">INTEGRA</h1>
-          <p class="brand-subtitle">Sistema Integral de Gestión Asistencial Hospitalaria</p>
-          <p class="brand-country">Seguridad Social de Corto Plazo · Bolivia</p>
+          <h1 class="brand-title">
+            <img src="assets/login/integra-login-claro.png" alt="INTEGRA — Caja de Salud de Caminos y R.A."
+              class="brand-logo marca-clara" width="1774" height="887">
+            <img src="assets/login/integra-login-oscuro.png" alt="INTEGRA — Caja de Salud de Caminos y R.A."
+              class="brand-logo marca-oscura" width="1774" height="887">
+          </h1>
         </header>
 
         <form class="login-form" (ngSubmit)="ingresar()" novalidate>
