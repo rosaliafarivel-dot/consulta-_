@@ -14,12 +14,12 @@
   <div class="bar__espacio"></div>
 
   <div class="bar__der">
-    <select class="selector-apariencia" aria-label="Apariencia" #apariencia [value]="theme.tema()"
-      (change)="theme.establecer(apariencia.value)">
-      <option value="claro">Claro</option>
-      <option value="oscuro">Oscuro</option>
-      <option value="auto">Según el sistema</option>
-    </select>
+    <button type="button" class="tema-boton" [class.tema-boton--oscuro]="theme.oscuroActivo()"
+        (click)="theme.alternar()" [attr.aria-label]="theme.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [attr.title]="theme.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <ion-icon class="tema-boton__sol" name="sunny-outline" aria-hidden="true"></ion-icon>
+        <ion-icon class="tema-boton__luna" name="moon-outline" aria-hidden="true"></ion-icon>
+      </button>
 
     <div class="chip">
       <button

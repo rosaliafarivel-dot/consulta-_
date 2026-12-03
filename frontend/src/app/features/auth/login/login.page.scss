@@ -57,7 +57,7 @@
 }
 
 .deployment-label ion-icon { color: #16824c; font-size: 20px; }
-.selector-apariencia { justify-self: end; }
+.tema-boton { justify-self: end; }
 
 .login-card {
   display: grid;
@@ -219,7 +219,7 @@
   .login-shell { width: min(520px, calc(100% - 28px)); padding: 20px 0 16px; }
   .login-cabecera { grid-template-columns: 1fr; justify-items: center; }
   .deployment-label { grid-column: 1; }
-  .selector-apariencia { justify-self: center; }
+  .tema-boton { justify-self: center; }
   .login-card { display: block; min-height: 0; border-radius: 20px; }
   .hospital-panel { display: none; }
   .form-panel { padding: 32px clamp(22px, 7vw, 38px); }

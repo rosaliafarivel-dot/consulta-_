@@ -5,12 +5,12 @@
         <ion-icon name="cloud-done-outline" aria-hidden="true"></ion-icon>
         {{ esProduccion ? 'Servidor en Producción' : 'Servidor de Desarrollo' }}
       </p>
-      <select class="selector-apariencia" aria-label="Apariencia" #apariencia [value]="tema.tema()"
-        (change)="tema.establecer(apariencia.value)">
-        <option value="claro">Claro</option>
-        <option value="oscuro">Oscuro</option>
-        <option value="auto">Según el sistema</option>
-      </select>
+      <button type="button" class="tema-boton" [class.tema-boton--oscuro]="tema.oscuroActivo()"
+        (click)="tema.alternar()" [attr.aria-label]="tema.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [attr.title]="tema.oscuroActivo() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <ion-icon class="tema-boton__sol" name="sunny-outline" aria-hidden="true"></ion-icon>
+        <ion-icon class="tema-boton__luna" name="moon-outline" aria-hidden="true"></ion-icon>
+      </button>
     </header>
 
     <section class="login-card" aria-label="Acceso a INTEGRA">
