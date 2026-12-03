@@ -2,6 +2,8 @@ import { ActualizacionPlanillas, TiempoRealPlanillasService } from '../../../cor
 import { Subject } from 'rxjs';
 import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +20,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { NgZone } from '@angular/core';
 import { CotizacionesPage } from '../cotizaciones.page';
 import { ModuloService } from '../../../core/services/modulo.service';
+import { DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 
 describe('Gestión de Planillas: revisión', () => {
   let api: jasmine.SpyObj<GestionPlanillasService>;
@@ -28,7 +31,7 @@ describe('Gestión de Planillas: revisión', () => {
     api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
-    TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent, RevisionOperacionComponent], imports: [CommonModule, FormsModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
+    TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent, RevisionOperacionComponent], imports: [CommonModule, FormsModule, HttpClientTestingModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
       { provide: TiempoRealPlanillasService, useValue: { observar: () => cambios } }, { provide: GestionPlanillasService, useValue: api },
       { provide: ModuloService, useValue: { obtenerModulos: () => of([]), obtenerMenusDeModulo: () => of([]) } },
     ] });
@@ -649,6 +652,10 @@ describe('Gestión de Planillas: revisión', () => {
           multa1PorcientoPlazoMora: 0, totalRecargosMora: 0.01, totalLiquidacionMora: 330.01 } },
     } };
     api.documentosPortal.and.returnValue(of(expediente));
+    const emision = spyOn(TestBed.inject(DocumentosEmitidosService), 'ventanilla').and.returnValue(of(new HttpResponse({
+      body: new Blob(['%PDF- original registrado'], { type: 'application/pdf' }),
+      headers: new HttpHeaders({ 'X-Documento-UUID': 'registro-qa' }),
+    })));
     for (const r of requisitos) {
       await c.abrirDocumentoPortal(r);
       expect(c.visor?.mime).withContext(r.tipo).toBe('application/pdf');
@@ -657,7 +664,7 @@ describe('Gestión de Planillas: revisión', () => {
         const abierto = new Promise<void>(resolver => modal.addEventListener('ionModalDidPresent', () => resolver(), { once: true }));
         fixture.detectChanges();
         await abierto;
-        const iframe = modal.querySelector<HTMLIFrameElement>('iframe[title="Documento PDF del Portal"]');
+        const iframe = modal.querySelector<HTMLIFrameElement>('iframe[title="Documento PDF"]');
         expect(iframe?.getAttribute('src')).toBe(c.visor?.url);
         const cerrado = new Promise<void>(resolver => modal.addEventListener('ionModalDidDismiss', () => resolver(), { once: true }));
         c.cerrarVisor();
@@ -666,7 +673,8 @@ describe('Gestión de Planillas: revisión', () => {
       }
       c.cerrarVisor();
     }
-    api.documentosPortal.and.returnValue(throwError(() => ({ status: 503 })));
+    expect(emision.calls.allArgs().map(argumentos => argumentos[1])).toEqual(['COT_01', 'PLANILLA_SUELDOS', 'LIQUIDACION_MORA']);
+    emision.and.returnValue(throwError(() => ({ status: 503 })));
     await c.abrirDocumentoPortal(requisitos[0]);
     expect(c.error).toContain('conexión');
     expect(c.edicion(requisitos[0]).observaciones).toBe('Revisión presencial aún en edición');
@@ -686,14 +694,16 @@ describe('Gestión de Planillas: revisión', () => {
       const tema = new ThemeService(storage, zone);
       tema.establecer('oscuro');
       expect(document.documentElement.classList.contains('ion-palette-dark')).toBeTrue();
-      expect(colorSuperficie().toLowerCase()).toBe('#1e293b');
+      expect(colorSuperficie()).toBe(getComputedStyle(fixture.nativeElement).getPropertyValue('--surface-raised').trim());
+      const superficieOscura = colorSuperficie();
       storage.cerrarSesion();
       const reinicio = new ThemeService(storage, zone);
       reinicio.inicializar();
       expect(reinicio.oscuroActivo()).toBeTrue();
       reinicio.alternar();
       expect(document.documentElement.classList.contains('ion-palette-dark')).toBeFalse();
-      expect(colorSuperficie().toLowerCase()).toBe('#ffffff');
+      expect(colorSuperficie()).toBe(getComputedStyle(fixture.nativeElement).getPropertyValue('--surface-raised').trim());
+      expect(colorSuperficie()).not.toBe(superficieOscura);
     } finally {
       if (previo === null) localStorage.removeItem('integra_tema'); else localStorage.setItem('integra_tema', previo);
       document.documentElement.classList.toggle('ion-palette-dark', clase);
@@ -706,6 +716,7 @@ describe('Gestión de Planillas: revisión', () => {
     const root = document.documentElement;
     const oscuroAnterior = root.classList.contains('ion-palette-dark');
     const muestra = document.createElement('div');
+    muestra.className = 'gestion-tema';
     muestra.style.setProperty('--seleccion-transicion', 'none');
     muestra.innerHTML = `<label><input type="checkbox">Confirmar</label>
       <label><input type="radio" name="qa-seleccion">Primero</label>

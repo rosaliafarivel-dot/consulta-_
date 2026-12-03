@@ -3,6 +3,9 @@ const JSZip = require('jszip');
 const { PDFDocument } = require('pdf-lib');
 const { Prisma } = require('@prisma/client');
 const { capturar, enLetras } = require('./af06-datos');
+jest.mock('../trazabilidad-documental/documentos.service', () => ({
+  emitir: jest.fn(async entrada => ({ contenido: await entrada.renderizar() })),
+}));
 const { emitir, verificarSello } = require('./recibos');
 const af06 = require('./af06');
 

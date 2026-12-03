@@ -260,10 +260,10 @@
     border-bottom: 1px solid var(--csc-border);
     line-height: 1.5;
   }
-  .grid-table:not(.sub-table) tbody td {
+  .grid-table:not(.sub-table, .tabla-nomina) tbody td {
     vertical-align: top;
   }
-  .grid-table:not(.sub-table) tbody td:not(:has(.cell-input, .cell-select)) {
+  .grid-table:not(.sub-table, .tabla-nomina) tbody td:not(:has(.cell-input, .cell-select)) {
     padding-top: 18px;
   }
   .grid-table tbody tr:nth-child(even) {
@@ -318,9 +318,6 @@
   .toolbar-afiliacion-note ion-icon {
     font-size: 16px;
     color: var(--csc-primary);
-  }
-  .cell-input[placeholder='Nombre completo'] {
-    min-width: 230px;
   }
   .cell-input.cell-compact {
     min-width: 58px;
@@ -630,6 +627,9 @@
   .history-row-actions:not(:first-child) { margin-top: 8px; }
   .history-container .grid-table {
     min-width: 860px;
+  }
+  .history-container .grid-table tbody td:is(:first-child, .text-right) {
+    white-space: nowrap;
   }
   .loading-inline {
     display: flex;
@@ -1150,18 +1150,16 @@
     border-color: var(--ref-neutral-300);
   }
 
-  /* ==========================================================================
-     MEJORAS PASO 2: COLUMNAS FIJAS (STICKY) Y VISTA AMPLIADA (FULL-SCREEN)
-     ========================================================================== */
   .btn-expand-table {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
     border-radius: 8px;
-    border: 1px solid var(--border-subtle, var(--csc-border));
-    background: var(--surface-card, var(--ref-neutral-000));
-    color: var(--text-primary, var(--ref-neutral-800));
+    min-height: 44px;
+    border: 1px solid var(--border-control);
+    background: var(--surface-raised);
+    color: var(--text-primary);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -1173,14 +1171,12 @@
     }
 
     &:hover {
-      background: var(--surface-sunken, var(--ref-neutral-050));
-      border-color: var(--gestion-borde-control, var(--ref-neutral-300));
+      background: var(--gestion-hover);
+      border-color: var(--gestion-borde-control);
     }
 
     &.is-close {
-      background: var(--ref-red-050, rgba(220, 38, 38, 0.08));
-      border-color: var(--ref-red-300, rgba(220, 38, 38, 0.35));
-      color: var(--ref-red-700, #b91c1c);
+      color: var(--gestion-enlace);
     }
   }
 
@@ -1189,170 +1185,6 @@
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-  }
-
-  .sticky-table {
-    .header-cols th:nth-child(1),
-    .header-cols th:nth-child(2),
-    .header-cols th:nth-child(3),
-    tbody td:nth-child(1),
-    tbody td:nth-child(2),
-    tbody td:nth-child(3) {
-      position: sticky;
-      z-index: 2;
-    }
-
-    .header-cols th:nth-child(1),
-    tbody td:nth-child(1) {
-      left: 0;
-      width: 44px;
-      min-width: 44px;
-      max-width: 44px;
-    }
-
-    .header-cols th:nth-child(2),
-    tbody td:nth-child(2) {
-      left: 44px;
-      width: 120px;
-      min-width: 120px;
-      max-width: 120px;
-    }
-
-    .header-cols th:nth-child(3),
-    tbody td:nth-child(3) {
-      left: 164px;
-      width: 240px;
-      min-width: 240px;
-      max-width: 240px;
-      box-shadow: 4px 0 10px -2px rgba(0, 0, 0, 0.14);
-    }
-
-    .header-cols th:nth-child(1),
-    .header-cols th:nth-child(2),
-    .header-cols th:nth-child(3) {
-      z-index: 4;
-      background: var(--surface-sunken, var(--ref-neutral-050));
-    }
-
-    tbody td:nth-child(1),
-    tbody td:nth-child(2),
-    tbody td:nth-child(3) {
-      background: var(--surface-card, var(--ref-neutral-000));
-    }
-
-    tbody tr:nth-child(even) td:nth-child(1),
-    tbody tr:nth-child(even) td:nth-child(2),
-    tbody tr:nth-child(even) td:nth-child(3) {
-      background: var(--surface-sunken, var(--ref-neutral-050));
-    }
-
-    tbody tr:hover td:nth-child(1),
-    tbody tr:hover td:nth-child(2),
-    tbody tr:hover td:nth-child(3) {
-      background: var(--surface-hover, var(--ref-neutral-100));
-    }
-  }
-
-  .table-expand-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 9998;
-    background: rgba(15, 23, 42, 0.62);
-    backdrop-filter: blur(4px);
-  }
-
-  .table-expand-wrapper.is-expanded {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 96vw;
-    max-width: 1800px;
-    max-height: 90vh;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    background: var(--surface-card, var(--ref-neutral-000));
-    border: 1px solid var(--border-subtle, var(--csc-border));
-    border-radius: 14px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
-    padding: 16px;
-    overflow: hidden;
-
-    .expanded-modal-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 12px;
-      margin-bottom: 12px;
-      border-bottom: 1px solid var(--border-subtle, var(--csc-border));
-      flex-shrink: 0;
-
-      .emb-title {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-
-        h4 {
-          margin: 0;
-          font-size: 15px;
-          font-weight: 700;
-        }
-      }
-    }
-
-    .table-scroll-container {
-      flex: 1 1 auto;
-      overflow: auto;
-      max-height: calc(90vh - 96px);
-    }
-
-    .grid-table {
-      font-size: 13px;
-
-      th {
-        font-size: 11px;
-        padding: 12px 10px;
-      }
-
-      td {
-        padding: 12px 14px;
-      }
-
-      thead {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-      }
-
-      tfoot {
-        position: sticky;
-        bottom: 0;
-        z-index: 5;
-
-        td {
-          background: var(--surface-sunken, var(--ref-neutral-050));
-          border-top: 2px solid var(--border-subtle, var(--csc-border));
-        }
-      }
-    }
-  }
-
-  @media (max-width: 768px) {
-    .sticky-table {
-      .header-cols th:nth-child(1),
-      .header-cols th:nth-child(2),
-      .header-cols th:nth-child(3),
-      tbody td:nth-child(1),
-      tbody td:nth-child(2),
-      tbody td:nth-child(3) {
-        position: static;
-        left: auto;
-        box-shadow: none;
-      }
-    }
   }
 
   .portal-congelada-overlay {

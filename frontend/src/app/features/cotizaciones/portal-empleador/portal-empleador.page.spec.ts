@@ -2,6 +2,8 @@ import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-p
 import { EMPTY } from 'rxjs';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
+import { HttpHeaders, HttpResponse } from '@angular/common/http';
+import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { FormsModule } from '@angular/forms';
 import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
@@ -9,10 +11,12 @@ import { of, Subject, throwError } from 'rxjs';
 import { EvolucionMoraComponent } from './evolucion-mora.component';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
+import { StorageService } from '../../../core/services/storage.service';
 import { PortalEmpleadorPage, TrabajadorGrilla } from './portal-empleador.page';
 import { PortalDocumentosPdfService } from './services/portal-documentos-pdf.service';
 import jsPDF from 'jspdf';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
+import { DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 
 describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => {
   let fixture: ComponentFixture<PortalEmpleadorPage>;
@@ -21,6 +25,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   let consultar: jasmine.Spy;
   let verificar: jasmine.Spy;
   let presentar: jasmine.Spy;
+  let storage: jasmine.SpyObj<StorageService>;
   const resultado: ResultadoMoraPortal = {
     fechaPago: '2026-10-29', diasRetrasoMora: 29, esPeriodoEnMora: true,
     factorUfvMora: 1.00399832, aporteBaseMora: 400, aporteActualizadoMora: 401.5993,
@@ -48,17 +53,22 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   });
 
   beforeEach(async () => {
+    storage = jasmine.createSpyObj<StorageService>('StorageService', ['obtener', 'guardar']);
+    storage.obtener.and.returnValue(null);
+    storage.obtener.withArgs('portal_vista_identificacion').and.returnValue('expandida');
     consultar = jasmine.createSpy('previsualizarLiquidacionPortal').and.returnValue(of(respuesta()));
     verificar = jasmine.createSpy('verificarPeriodoPortal').and.callFake(() => of({ verificacion: `verificado-${page.mes}`, portal: fuenteDocumental() }));
     presentar = jasmine.createSpy('presentarPeriodosPortal').and.returnValue(throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })));
     await TestBed.configureTestingModule({
       declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
-      imports: [CommonModule, FormsModule, IonicModule.forRoot({ animated: false })],
+      imports: [CommonModule, FormsModule, HttpClientTestingModule, IonicModule.forRoot({ animated: false })],
       providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },
         { provide: Router, useValue: {} },
+        { provide: StorageService, useValue: storage },
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
           listarMisDeclaracionesPortal: () => of([]),
+          obtenerHabilitacionConvenioPortal: () => of({ habilitado: false }),
           autogenerarPlanillaPortal: () => of({ trabajadores: [] }),
           previsualizarLiquidacionPortal: consultar,
           verificarPeriodoPortal: verificar,
@@ -69,6 +79,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     sessionStorage.removeItem('integra_portal_empleador');
     fixture = TestBed.createComponent(PortalEmpleadorPage);
     page = fixture.componentInstance;
+    spyOnProperty(page, 'fechaMinimaPago', 'get').and.returnValue('2026-10-29');
     element = fixture.nativeElement;
     // Isolate presentation tests from stored sessions and real API calls.
     spyOn(page, 'ngOnInit').and.stub();
@@ -453,6 +464,40 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(alert).toHaveBeenCalled();
   });
 
+  it('comparte la vista de identificación y conserva la nómina al cambiar el ancho de las columnas fijas', () => {
+    dashboard();
+    page.trabajadoresGrilla[0].haberBasico = 2500;
+    page.recalcularEnVivo();
+    page.irAPaso(2);
+    fixture.detectChanges();
+    const trabajadorActual = page.trabajadoresGrilla[0];
+    const aporte = page.totalesGrilla.totalConsolidadoAporte;
+    const nomina = element.querySelector<HTMLElement>('#tabla-nomina')!;
+    const smn = element.querySelector<HTMLElement>('#tabla-smn')!;
+    const control = nomina.querySelector<HTMLButtonElement>('.identificacion-control')!;
+    const fila = nomina.querySelector('tbody tr');
+    const alerta = spyOn(page, 'mostrarAlerta').and.resolveTo();
+    nomina.querySelector<HTMLButtonElement>('.identificacion-numero')!.click();
+    fixture.detectChanges();
+    expect(alerta).toHaveBeenCalledWith(jasmine.any(String), jasmine.stringMatching(/Dependiente de prueba.*\n.*PRUEBA/));
+
+    const marcoNomina = nomina.parentElement!;
+    const marcoSmn = smn.parentElement!;
+    expect(marcoNomina.dataset['identificacion']).toBe('expandida');
+    for (const modo of ['compacta', 'contraida', 'expandida']) {
+      control.click();
+      fixture.detectChanges();
+      expect(marcoNomina.dataset['identificacion']).toBe(modo);
+      expect(marcoSmn.dataset['identificacion']).toBe(modo);
+      expect(storage.guardar).toHaveBeenCalledWith('portal_vista_identificacion', modo);
+      expect(nomina.querySelector('tbody tr')).toBe(fila);
+      expect(fila?.classList.contains('fila-seleccionada')).toBeTrue();
+      expect(smn.querySelector('tbody tr.fila-seleccionada')).not.toBeNull();
+    }
+    expect(page.trabajadoresGrilla[0]).toBe(trabajadorActual);
+    expect(page.totalesGrilla.totalConsolidadoAporte).toBe(aporte);
+  });
+
   it('conserva cálculo reactivo, 24 columnas MinTrabajo + CSC, bloquea identidad y oculta alta/baja y carga Excel', async () => {
     dashboard();
     expect(element.querySelector('.excel-import-box')).toBeNull();
@@ -478,7 +523,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(headers[4]).toBe('Fecha de nacimiento');
     expect(headers[12]).toBe('(3) Bono de producción');
     expect(headers[13]).toBe('(4) Subsidio de frontera');
-    expect(headers[14]).toBe('(5) Trabajo extraordi-nario y nocturno');
+    expect(headers[14]).toBe('(5) Trabajo extraordinario y nocturno');
     expect(headers[15]).toBe('(6) Pago dominical y domingo trabajado');
     expect(headers[21]).toContain('(12) TOTAL DESCUENTOS');
     expect(headers[23]).toBe('(14) Firma');
@@ -785,7 +830,12 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(borrador.output()).toContain('BORRADOR');
     expect(element.querySelector<HTMLButtonElement>('.pdf-preview-header .btn-download-pdf')?.disabled).toBeTrue();
     page.cerrarPrevisualizacionPdf();
-    const descargar = spyOn(pdf, 'descargarDocumento').and.resolveTo('archivo.pdf');
+    const emisor = TestBed.inject(DocumentosEmitidosService);
+    const blob = new Blob(['%PDF- registrado'], { type: 'application/pdf' });
+    const emitir = spyOn(emisor, 'portal').and.returnValue(of(new HttpResponse({
+      body: blob, headers: new HttpHeaders({ 'X-Documento-UUID': 'registro-qa' }),
+    })));
+    const descargar = spyOn(emisor, 'descargar');
     presentar.and.returnValue(of([{ ...fuenteDocumental(), periodoGestion: 2026, periodoMes: 8,
       codigoTramite: 'NTC-LP-26-000099', presentadaEn: '2026-10-29T14:00:00Z' }]));
     page.conformidad = true;
@@ -795,8 +845,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(element.querySelectorAll('.revision-periodo .pdf-download-item').length).toBe(3);
     const botones = element.querySelectorAll<HTMLButtonElement>('.revision-periodo .btn-download-pdf');
     botones[2].click();
-    expect(descargar).toHaveBeenCalledWith('COT_01', jasmine.objectContaining({ codigoTramiteCut: 'NTC-LP-26-000099' }));
     tick();
+    expect(emitir).toHaveBeenCalledWith('NTC-LP-26-000099', 'COT_01');
+    expect(descargar).toHaveBeenCalledWith(blob, 'COT_01.pdf');
   }));
 
   it('repite los pasos de cada mes y conserva los documentos del mes que no se corrige', fakeAsync(() => {
@@ -902,11 +953,11 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     const panel = element.querySelector('.history-docs-panel')!;
     expect(panel).not.toBeNull();
     expect(panel.textContent).toContain('NTC-LP-26-000055');
-    expect(panel.textContent).toContain('Imprimir todo (vista navegador)');
+    expect(panel.textContent).toContain('Imprimir paquete PDF');
     expect(btnPdf.getAttribute('aria-expanded')).toBe('true');
     const items = panel.querySelectorAll('.pdf-download-item');
     expect(items.length).toBe(2);
-    expect(items[0].querySelector('.btn-preview-pdf')?.textContent?.trim()).toBe('Ver PDF');
+    expect(items[0].querySelector('.btn-preview-pdf')?.textContent?.trim()).toBe('Ver borrador');
     expect(items[0].querySelector('.btn-print-pdf')).not.toBeNull();
     expect(items[0].querySelector('.btn-download-pdf')?.textContent?.trim()).toBe('Descargar PDF');
   });

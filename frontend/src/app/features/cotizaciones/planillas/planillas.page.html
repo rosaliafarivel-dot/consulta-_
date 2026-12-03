@@ -348,6 +348,22 @@
               <button type="button" (click)="zoomImagen = 1">Ajustar a ventana</button>
             </ng-container>
           </div>
+          <p *ngIf="errorRegistroDocumental" role="status">{{ errorRegistroDocumental }}</p>
+          <details *ngIf="documentosRelacionados.length">
+            <summary>Registro documental y versiones</summary>
+            <ul>
+              <li *ngFor="let documento of documentosRelacionados">
+                <strong>{{ documento.titulo }}</strong>
+                <p>{{ documento.codigo }} · Versión {{ documento.version }} · {{ documento.estado }}</p>
+                <p>{{ documento.emitidoEn | date:'dd/MM/yyyy HH:mm':'-0400' }} ·
+                  {{ documento.usuario ? documento.usuario.nombre + ' ' + documento.usuario.apellido : documento.emisor }}</p>
+                <div class="acciones">
+                  <button type="button" [disabled]="visorCargando" (click)="abrirDocumentoRegistrado(documento)">Ver original</button>
+                  <a [routerLink]="['/verificar/documento', documento.uuid]" target="_blank" rel="noopener">Verificar</a>
+                </div>
+              </li>
+            </ul>
+          </details>
           <iframe *ngIf="v.mime === 'application/pdf' && v.generadoLocalmente" [src]="v.segura" title="Documento PDF del Portal" (error)="errorVisor()"></iframe>
           <iframe *ngIf="v.mime === 'application/pdf' && !v.generadoLocalmente" [src]="v.segura" title="Documento PDF"
             sandbox="allow-same-origin allow-scripts allow-downloads" (error)="errorVisor()"></iframe>

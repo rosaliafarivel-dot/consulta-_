@@ -1,6 +1,7 @@
 import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../../core/services/auth.service';
+import { DocumentosEmitidosService } from '../../../../core/services/documentos-emitidos.service';
 import { DetalleMoraService } from './detalle-mora.service';
 import { AccionMora, CongelamientoMora, CorteMora, DetalleCorteMora, DocumentoCobranza, EmpresaMora, FiltroPeriodoMora, NOMBRES_ESTADO_MORA, PeriodoMora, VistaEmpresaMora, VistaPreviaCongelamiento } from './detalle-mora.model';
 
@@ -15,6 +16,8 @@ type RangoHistorico = '7' | '30' | '90' | 'gestion' | 'todo' | 'personalizado';
 })
 export class DetalleEmpresaMoraComponent implements OnInit {
   private readonly api = inject(DetalleMoraService);
+  private readonly documentos = inject(DocumentosEmitidosService);
+  imprimiendo = false;
   private readonly destruir = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   @Input({ required: true }) empresa!: EmpresaMora;
@@ -343,7 +346,27 @@ export class DetalleEmpresaMoraComponent implements OnInit {
     });
   }
 
-  imprimir(): void { window.print(); }
+  imprimir(): void {
+    if (this.imprimiendo) return;
+    this.imprimiendo = true;
+    const id = this.empresa.empresaId;
+    const cuerpo = { vista: this.vista, seleccion: this.filtroPeriodo,
+      corteId: this.vista === 'historico' ? this.detalleHistorico?.id : undefined,
+      filtro: this.vista === 'historico' && !this.corteCompleto ? this.filtroAplicado : undefined };
+    this.documentos.cotizaciones('reportes/detalle-mora/' + id + '/documentos/detalle', cuerpo)
+      .pipe(takeUntilDestroyed(this.destruir)).subscribe({
+        next: respuesta => {
+          this.imprimiendo = false;
+          try {
+            const archivo = this.documentos.archivo(respuesta, 'Detalle-Mora.pdf');
+            this.documentos.imprimir(archivo.blob, () => this.documentos.descargar(archivo.blob, archivo.nombre));
+          } catch {
+            this.error = 'El registro documental no devolvió un PDF oficial.';
+          }
+        },
+        error: () => { this.imprimiendo = false; this.error = 'No se pudo emitir el detalle de mora.'; }
+      });
+  }
 
   private mensaje(error: { error?: { error?: { message?: string }; message?: string } }, respaldo: string): string {
     return error.error?.error?.message || error.error?.message || respaldo;

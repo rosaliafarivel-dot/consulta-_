@@ -21,4 +21,8 @@ export class EstadoIngresosService {
     return this.http.get(`${this.base}/imprimir`, { params: this.parametros(filtros), responseType: 'blob' })
       .pipe(timeout(120000));
   }
+  vistaPrevia(filtros: FiltrosIngresos) {
+    return this.http.get(`${this.base}/vista-previa`, { params: this.parametros(filtros), responseType: 'blob' })
+      .pipe(timeout(120000));
+  }
 }

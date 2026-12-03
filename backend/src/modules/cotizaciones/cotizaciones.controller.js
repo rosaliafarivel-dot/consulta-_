@@ -248,6 +248,7 @@ const subirPdfFirmadoNotaAviso = asyncHandler(async (req, res) => {
 
 const descargarPdfFirmadoNotaAviso = asyncHandler(async (req, res) => {
   const doc = await service.obtenerPdfFirmadoNotaAviso(req.params.id);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.setHeader('Content-Type', doc.mime || 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
   res.send(doc.buffer);
@@ -267,6 +268,7 @@ const subirPdfFirmadoNotaCargo = asyncHandler(async (req, res) => {
 
 const descargarPdfFirmadoNotaCargo = asyncHandler(async (req, res) => {
   const doc = await service.obtenerPdfFirmadoNotaCargo(req.params.id);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.setHeader('Content-Type', doc.mime || 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
   res.send(doc.buffer);
@@ -278,6 +280,7 @@ const subirPdfFirmadoConvenio = asyncHandler(async (req, res) => {
 
 const descargarPdfFirmadoConvenio = asyncHandler(async (req, res) => {
   const doc = await service.obtenerPdfFirmadoConvenio(req.params.id);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.setHeader('Content-Type', doc.mime || 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${doc.nombreOriginal}"`);
   res.send(doc.buffer);

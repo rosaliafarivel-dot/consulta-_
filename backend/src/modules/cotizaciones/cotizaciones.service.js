@@ -4211,6 +4211,7 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
 }
 
 module.exports = {
+  mapNotaAviso, mapNotaCargo, mapInformeCoactivo,
   // Constantes
   TIPOS_PLANILLA,
   ESTADOS_PLANILLA,

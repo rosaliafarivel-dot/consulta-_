@@ -5,6 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subject, Subscription } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { EstadoIngresosService } from './estado-ingresos.service';
+import { DocumentosEmitidosService } from '../../../../core/services/documentos-emitidos.service';
 import { ColumnaIngreso, ConsultaIngresos, DeclaracionComponenteIngreso, FiltrosIngresos, RegistroIngreso, ValorIngreso } from './estado-ingresos.model';
 
 @Component({
@@ -15,6 +16,8 @@ import { ColumnaIngreso, ConsultaIngresos, DeclaracionComponenteIngreso, Filtros
 })
 export class EstadoIngresosComponent implements OnInit, OnDestroy {
   private readonly api = inject(EstadoIngresosService);
+  private readonly documentos = inject(DocumentosEmitidosService);
+  private diaEnVistaPrevia = '';
   private readonly fb = inject(FormBuilder);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destruir = new Subject<void>();
@@ -117,14 +120,16 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
     if (!this.diaReporte || this.generandoPdf) return;
     this.generandoPdf = true;
     this.errorPdf = '';
-    this.api.imprimir({ fecha: 'recibo', desde: this.diaReporte, hasta: this.diaReporte, formato: 'detalle' })
+    const dia = this.diaReporte;
+    this.api.vistaPrevia({ fecha: 'recibo', desde: dia, hasta: dia, formato: 'detalle' })
       .pipe(takeUntil(this.destruir))
       .subscribe({
         next: blob => {
           this.generandoPdf = false;
           if (this.pdfBlobUrl) URL.revokeObjectURL(this.pdfBlobUrl);
           this.pdfBlobUrl = URL.createObjectURL(blob);
-          this.pdfUrlSegura = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfBlobUrl);
+          this.pdfUrlSegura = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfBlobUrl + '#toolbar=0');
+          this.diaEnVistaPrevia = dia;
           this.modalPdfAbierto = true;
         },
         error: (e: unknown) => {
@@ -152,18 +157,29 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
     this.pdfUrlSegura = null;
   }
   descargarPdf(): void {
-    if (!this.pdfBlobUrl) return;
-    const a = document.createElement('a');
-    a.href = this.pdfBlobUrl;
-    a.download = `estado-ingresos-${this.diaReporte}.pdf`;
-    a.click();
+    this.emitirDiario(false);
   }
   imprimirDirectoPdf(): void {
-    const iframe = document.getElementById('iframePdfIngresos') as HTMLIFrameElement | null;
-    if (iframe && iframe.contentWindow) {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }
+    this.emitirDiario(true);
+  }
+
+  private emitirDiario(imprimir: boolean): void {
+    if (!this.modalPdfAbierto || this.generandoPdf || !this.diaEnVistaPrevia) return;
+    const dia = this.diaEnVistaPrevia;
+    this.generandoPdf = true;
+    this.api.imprimir({ fecha: 'recibo', desde: dia, hasta: dia, formato: 'detalle' })
+      .pipe(takeUntil(this.destruir))
+      .subscribe({
+        next: blob => {
+          this.generandoPdf = false;
+          if (imprimir) this.documentos.imprimir(blob, () => { this.errorPdf = 'Descargue el PDF para imprimirlo desde su visor.'; });
+          else this.documentos.descargar(blob, `estado-ingresos-${dia}.pdf`);
+        },
+        error: () => {
+          this.generandoPdf = false;
+          this.errorPdf = 'El reporte oficial no pudo inscribirse en el registro documental.';
+        }
+      });
   }
   private async errorImpresion(e: unknown): Promise<void> {
     let mensaje = this.mensajeError(e);

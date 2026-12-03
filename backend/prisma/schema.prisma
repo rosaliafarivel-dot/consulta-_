@@ -37,6 +37,8 @@ model Rol {
 }
 
 model Usuario {
+  documentosEmitidos DocumentoEmitido[]
+  movimientosDocumentales MovimientoDocumentoEmitido[]
   id                Int      @id @default(autoincrement()) @map("srs_id")
   nombre            String   @map("srs_nombre")
   apellido          String   @map("srs_apellido")
@@ -374,6 +376,7 @@ model CorrelativoPatronal {
 }
 
 model Empresa {
+  expedientesDocumentales ExpedienteDocumental[]
   id              Int      @id @default(autoincrement()) @map("mpr_id")
   razonSocial     String   @map("mpr_razon_social")
   nit             String   @unique @map("mpr_nit")
@@ -5307,6 +5310,76 @@ model PlanillaSalarios {
   @@unique([empresaId, periodoGestion, periodoMes])
   @@index([empresaId, estado])
   @@map("planillas_salarios")
+}
+
+enum EstadoDocumentoEmitido {
+  VIGENTE
+  SUSTITUIDO
+  ANULADO
+}
+
+model ExpedienteDocumental {
+  id          Int       @id @default(autoincrement())
+  uuid        String    @unique @db.Uuid
+  codigo      String    @unique
+  origen      String
+  referencia  String
+  empresaId   Int?      @map("empresa_id")
+  gestion     Int?
+  periodo     String?
+  creadoEn    DateTime  @default(now()) @map("creado_en")
+  empresa     Empresa?  @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  documentos  DocumentoEmitido[]
+
+  @@unique([origen, referencia])
+  @@index([empresaId])
+  @@map("expedientes_documentales")
+}
+
+model DocumentoEmitido {
+  id              Int                    @id @default(autoincrement())
+  uuid            String                 @unique @db.Uuid
+  codigo          String                 @unique
+  expedienteId    Int                    @map("expediente_id")
+  tipo            String
+  titulo          String
+  revisionOrigen  String                 @map("revision_origen")
+  version         Int
+  anteriorId      Int?                   @map("anterior_id")
+  sha256          String                 @db.Char(64)
+  contenido       Bytes
+  nombre          String
+  usuarioId       Int?                   @map("usuario_id")
+  emisor          String
+  emitidoEn       DateTime               @default(now()) @map("emitido_en")
+  estado          EstadoDocumentoEmitido @default(VIGENTE)
+  expediente      ExpedienteDocumental   @relation(fields: [expedienteId], references: [id], onDelete: Restrict)
+  usuario         Usuario?                @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  anterior        DocumentoEmitido?       @relation("VersionDocumento", fields: [anteriorId], references: [id], onDelete: Restrict)
+  posteriores     DocumentoEmitido[]     @relation("VersionDocumento")
+  movimientos     MovimientoDocumentoEmitido[]
+
+  @@unique([expedienteId, tipo, version])
+  @@unique([expedienteId, tipo, revisionOrigen])
+  @@index([usuarioId])
+  @@index([anteriorId])
+  @@map("documentos_emitidos")
+}
+
+model MovimientoDocumentoEmitido {
+  id            Int                    @id @default(autoincrement())
+  documentoId   Int                    @map("documento_id")
+  usuarioId     Int?                   @map("usuario_id")
+  estadoPrevio  EstadoDocumentoEmitido @map("estado_previo")
+  estadoNuevo   EstadoDocumentoEmitido @map("estado_nuevo")
+  motivo        String
+  fecha         DateTime               @default(now())
+  documento     DocumentoEmitido      @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  usuario       Usuario?               @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([documentoId, fecha])
+  @@index([usuarioId])
+  @@map("movimientos_documentales")
 }
 
 /// Línea de aporte por trabajador o por tramo salarial dentro de una

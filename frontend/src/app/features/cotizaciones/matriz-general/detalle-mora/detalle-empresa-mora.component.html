@@ -7,7 +7,7 @@
       <strong *ngIf="empresa.estadoPrincipal as estado" class="etapa" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</strong>
     </div>
     <div class="acciones">
-      <button type="button" (click)="imprimir()">Imprimir detalle</button>
+      <button type="button" (click)="imprimir()" [disabled]="imprimiendo">{{ imprimiendo ? 'Registrando PDF…' : 'Imprimir detalle' }}</button>
       <button *ngIf="puedeRegistrarCongelamiento" type="button" class="principal" (click)="iniciarCongelamiento(dialogoCongelamiento); archivo.value = ''">
         Registrar congelamiento jurídico
       </button>

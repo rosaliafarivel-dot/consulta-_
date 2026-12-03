@@ -111,6 +111,12 @@ El repositorio incluye 10 skills modulares en `.agents/skills/` y `.codex/skills
 - **En Antigravity:** Indicar en el prompt `"Usa la skill <nombre-skill>"`, usar el prefijo `@skill:<nombre-skill>`, o solicitar la tarea directamente (activación automática por contexto).
 - **En Codex:** Mencionar la skill explícitamente en el prompt (`"Usa module-architect para..."` o `"Como testing-qa, valida..."`). Codex leerá la definición correspondiente en `.codex/skills/<nombre-skill>/SKILL.md` o las directivas de este `AGENTS.md`.
 
+## Trazabilidad documental obligatoria
+
+Todo nuevo módulo o funcionalidad que genere documentos PDF oficiales deberá utilizar obligatoriamente el motor centralizado de trazabilidad documental. Está prohibido implementar mecanismos de emisión oficial que omitan el registro documental, UUID, QR, SHA-256, versionado y asociación al expediente correspondiente.
+
+Consulta [Trazabilidad documental](docs/TRAZABILIDAD_DOCUMENTAL.md) para integrar plantillas, validar el alcance del emisor y comprobar la cobertura de las rutas. Las vistas previas se identifican como borradores. Los PDF históricos y respaldos externos se recuperan en sus bytes originales.
+
 ## Protocolo Automático Post-Pull (Obligatorio para IAs)
 
 Siempre que un usuario solicite hacer `git pull` o descargar la nueva integración (`integranet` + Cotizaciones y Portal del Empleador), la IA debe ejecutar automáticamente después del `git pull`:

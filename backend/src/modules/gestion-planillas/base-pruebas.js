@@ -34,7 +34,8 @@ async function preparar({ tablasAdicionales = [] } = {}) {
   const sqlBase = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261128200000_cotizaciones_portal_mora/migration.sql'), 'utf8');
   const idxTriggers = sqlBase.indexOf('-- Funciones y triggers institucionales de Cotizaciones');
   const sqlVistas = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261128210000_cotizaciones_vistas_y_controles/migration.sql'), 'utf8');
-  for (const rawSql of [idxTriggers >= 0 ? sqlBase.slice(idxTriggers) : '', sqlVistas]) {
+  const sqlDocumentos = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261202150000_trazabilidad_documental/migration.sql'), 'utf8');
+  for (const rawSql of [idxTriggers >= 0 ? sqlBase.slice(idxTriggers) : '', sqlVistas, sqlDocumentos]) {
     const sql = rawSql.replace(/^(?:--.*|BEGIN;|COMMIT;)$/gm, '');
     let inicio = 0, bloque = false;
     await p.$transaction(async tx => {

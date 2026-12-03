@@ -1,0 +1,159 @@
+// Los avisos de Ionic se montan fuera del componente y comparten su tema.
+$portal: ':where(app-portal-empleador, app-verificar-documento, ion-alert.portal-alerta, ion-toast.portal-aviso)';
+
+@media screen {
+  #{$portal} {
+    color-scheme: light;
+    --surface-canvas: #F3EFE7;
+    --surface-sunken: #E7DFD4;
+    --surface-raised: #F8F2E9;
+    --surface-elevated: #FDF7EE;
+    --surface-alt: var(--gestion-hover);
+    --text-primary: #2C241D;
+    --text-secondary: #685749;
+    --text-tertiary: #6E5C4D;
+    --text-on-brand: var(--gestion-en-accion);
+    --border-subtle: rgb(84 62 44 / 22%);
+    --border-strong: var(--border-control);
+    --border-control: #8E705B;
+
+    --brand-primary: #974600;
+    --brand-primary-strong: #883C00;
+    --brand-primary-soft: #F4DFCB;
+    --brand-secondary: #66503D;
+    --status-success: #256047;
+    --status-success-soft: #E2EDE2;
+    --status-warning: #795114;
+    --status-warning-soft: #F6E9CB;
+    --status-danger: #9E3236;
+    --status-danger-soft: #F7E1DF;
+    --status-info: #315B79;
+    --status-info-soft: #E1EBF1;
+
+    --gestion-accion: #EE7901;
+    --gestion-en-accion: #221C17;
+    --portal-accion-hover: #E5780C;
+    --portal-accion-activa: #DD7108;
+    --gestion-enlace: var(--brand-primary);
+    --gestion-enfasis: var(--brand-primary-strong);
+    --gestion-seleccion: var(--brand-primary-soft);
+    --gestion-hover: #EFE3D5;
+    --gestion-borde-seleccion: #B4774B;
+    --gestion-borde-control: var(--border-control);
+    --gestion-enfoque: #A84D00;
+    --gestion-deshabilitado: var(--text-secondary);
+    --gestion-fondo-logo: #FFF8EE;
+    --gestion-campo: var(--portal-campo);
+    --gestion-encabezado: var(--portal-tabla-encabezado);
+    --gestion-sombra: 0 8px 24px rgb(62 36 15 / 10%);
+    --gestion-velo: rgb(34 28 23 / 64%);
+
+    --portal-luz: rgb(238 121 1 / 17%);
+    --portal-luz-secundaria: rgb(255 231 205 / 78%);
+    --glass-surface: rgb(248 242 233 / 74%);
+    --glass-surface-strong: rgb(253 247 238 / 88%);
+    --glass-border: rgb(255 252 246 / 78%);
+    --glass-border-soft: rgb(84 62 44 / 12%);
+    --glass-reflejo: rgb(255 252 246 / 72%);
+    --glass-specular: linear-gradient(160deg, var(--glass-reflejo), transparent 62%);
+    --glass-blur: 16px;
+    --glass-saturate: 115%;
+    --glass-shadow: 0 14px 34px rgb(62 36 15 / 13%), 0 2px 5px rgb(62 36 15 / 7%);
+    --elevation-1: 0 2px 5px rgb(62 36 15 / 8%);
+    --elevation-3: var(--glass-shadow);
+
+    --portal-campo: #FCF7EF;
+    --portal-tabla: #FAF4EB;
+    --portal-tabla-encabezado: #EDE1D2;
+    --portal-tabla-alterna: #F2EADF;
+    --portal-tabla-hover: var(--gestion-hover);
+    --portal-tabla-seleccion: var(--gestion-seleccion);
+    --portal-columna-fija: #EDE0CF;
+    --portal-columna-lustre: #FFF6EA;
+    --portal-columna-borde: rgb(116 99 84 / 48%);
+    --portal-scroll-track: var(--surface-sunken);
+    --portal-scroll-thumb: var(--border-control);
+
+    --ref-blue-050: var(--gestion-seleccion);
+    --ref-blue-200: var(--gestion-borde-seleccion);
+    --ref-blue-400: var(--gestion-enfoque);
+    --ref-blue-600: var(--gestion-enfoque);
+    --ref-blue-700: var(--gestion-enlace);
+    --ref-blue-800: var(--gestion-enlace);
+    --ref-blue-900: var(--gestion-enfasis);
+    --ref-teal-050: var(--status-success-soft);
+    --ref-teal-700: var(--brand-secondary);
+    --ref-teal-800: var(--brand-secondary);
+
+    --ion-background-color: var(--surface-canvas);
+    --ion-background-color-rgb: 243, 239, 231;
+    --ion-item-background: var(--surface-raised);
+    --ion-border-color: var(--border-subtle);
+    --ion-text-color: var(--text-primary);
+    --ion-text-color-rgb: 44, 36, 29;
+    --ion-color-primary: var(--gestion-accion);
+    --ion-color-primary-rgb: 238, 121, 1;
+    --ion-color-primary-contrast: var(--gestion-en-accion);
+    --ion-color-primary-contrast-rgb: 34, 28, 23;
+    --ion-color-primary-shade: var(--portal-accion-activa);
+    --ion-color-primary-tint: var(--portal-accion-hover);
+    --ion-color-medium: var(--text-secondary);
+    --ion-color-medium-rgb: 104, 87, 73;
+  }
+
+  .ion-palette-dark #{$portal} {
+    color-scheme: dark;
+    --surface-canvas: #221C17;
+    --surface-sunken: #2C241D;
+    --surface-raised: #31271F;
+    --surface-elevated: #3B2F25;
+    --text-primary: #FFE7CD;
+    --text-secondary: #DBC4AD;
+    --text-tertiary: #BEA891;
+    --border-subtle: rgb(255 231 205 / 22%);
+    --border-control: #A58A72;
+
+    --brand-primary: #FFB775;
+    --brand-primary-strong: #FFD2A9;
+    --brand-primary-soft: #513723;
+    --brand-secondary: #D7BA9D;
+    --status-success: #99D5AA;
+    --status-success-soft: #293B2E;
+    --status-warning: #F4CD82;
+    --status-warning-soft: #473721;
+    --status-danger: #FFB0AC;
+    --status-danger-soft: #542D2E;
+    --status-info: #A6CBE4;
+    --status-info-soft: #283C49;
+
+    --portal-accion-hover: #FFA34B;
+    --portal-accion-activa: #E5780C;
+    --gestion-enfoque: var(--brand-primary);
+    --gestion-hover: #493A2D;
+    --gestion-borde-seleccion: #C18F64;
+    --gestion-sombra: 0 9px 26px rgb(13 8 5 / 32%);
+    --gestion-velo: rgb(17 12 9 / 78%);
+
+    --portal-luz: rgb(196 96 0 / 20%);
+    --portal-luz-secundaria: rgb(238 121 1 / 7%);
+    --glass-surface: rgb(49 39 31 / 76%);
+    --glass-surface-strong: rgb(59 47 37 / 90%);
+    --glass-border: rgb(255 231 205 / 22%);
+    --glass-border-soft: rgb(255 231 205 / 12%);
+    --glass-reflejo: rgb(255 231 205 / 12%);
+    --glass-shadow: 0 14px 34px rgb(12 8 5 / 38%), 0 2px 5px rgb(12 8 5 / 24%);
+    --elevation-1: 0 2px 5px rgb(12 8 5 / 28%);
+
+    --portal-campo: #2C241D;
+    --portal-tabla: #34291F;
+    --portal-tabla-encabezado: #433326;
+    --portal-tabla-alterna: #392D24;
+    --portal-columna-fija: #32261D;
+    --portal-columna-lustre: #493A2D;
+    --portal-columna-borde: rgb(255 231 205 / 34%);
+
+    --ion-background-color-rgb: 34, 28, 23;
+    --ion-text-color-rgb: 255, 231, 205;
+    --ion-color-medium-rgb: 219, 196, 173;
+  }
+}

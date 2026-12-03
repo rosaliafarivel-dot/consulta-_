@@ -7,9 +7,16 @@
 }
 
 @media screen {
-  // El lienzo comparte la iluminación del acceso. Los datos se apoyan sobre fondo sólido.
   .portal-main-content {
-    @include acceso.lienzo(--background);
+    --background:
+      radial-gradient(ellipse at 14% 16%, var(--portal-luz-secundaria), transparent 55%),
+      radial-gradient(ellipse at 86% 55%, var(--portal-luz), transparent 59%),
+      linear-gradient(155deg, var(--surface-canvas) 28%, var(--surface-sunken));
+  }
+
+  .portal-main-content::part(scroll) {
+    scrollbar-color: var(--portal-scroll-thumb) var(--portal-scroll-track);
+    scrollbar-width: thin;
   }
 
   .dashboard-wrapper {
@@ -25,7 +32,7 @@
     border: 1px solid;
     top: var(--portal-header-top);
     margin-bottom: 16px;
-    @include acceso.flotante(var(--radius-xl));
+    @include acceso.flotante(var(--radius-xl), 82%, var(--glass-blur));
   }
 
   .portal-sidebar {
@@ -55,6 +62,8 @@
     border-radius: 12px;
     transition: background .18s ease, border-color .18s ease, color .18s ease;
   }
+
+  .header-account .icon-button { width: 44px; height: 44px; }
 
   .dashboard-wrapper .icon-button:hover {
     background: var(--gestion-hover);
@@ -104,7 +113,7 @@
   .portal-layout--inicio .portal-workspace { padding-top: 0; }
   .portal-layout--inicio .workspace-footer { padding-block: 8px; margin: 0; }
 
-  .stepper-bar { @include acceso.flotante(var(--radius-lg), 93%, 8px); }
+  .stepper-bar { @include acceso.flotante(var(--radius-lg), 86%, 12px); }
   .step-item { min-height: 56px; border-radius: 13px; }
   .step-title { color: var(--text-primary); line-height: 1.35; }
   .step-desc { font-size: 11px; }
@@ -125,11 +134,17 @@
   .step-item:not(:disabled) .step-desc.text-danger { color: var(--status-danger); }
   .step-item:not(:disabled) .step-desc.text-success { color: var(--status-success); }
   .periodos-progreso.edicion-activa { top: var(--portal-sticky-offset); }
-  .periodos-progreso, .revision-periodo { @include panel-operativo; }
+  .periodos-progreso { @include acceso.flotante(var(--radius-lg), 94%, 12px); }
+  .revision-periodo { @include panel-operativo; }
 
   .step-card {
     @include panel-operativo;
     border-radius: var(--radius-xl);
+    box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--gestion-sombra);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .step-card { background: var(--glass-surface-strong); }
   }
 
   .overview-card, .live-metrics-bar, .info-callout, .periodo-diagnostico-panel,
@@ -149,7 +164,9 @@
     border-color: var(--gestion-borde-seleccion);
     box-shadow: inset 0 0 0 1px var(--gestion-borde-seleccion);
   }
-  .metric-item .m-val { font-variant-numeric: tabular-nums; }
+  .metric-item .m-val, .overview-card strong { font-variant-numeric: tabular-nums; }
+  .overview-grid { grid-auto-rows: 1fr; }
+  .overview-card { align-content: start; }
 
   .table-scroll-container {
     @include panel-operativo;
@@ -157,8 +174,20 @@
     scrollbar-color: var(--gestion-borde-control) var(--surface-sunken);
   }
 
-  .wizard-container :where(input:not([type=checkbox]), select) { border-radius: 10px; }
-  .wizard-container :where(input[type=checkbox]) { accent-color: var(--gestion-accion); }
+  input:not([type=checkbox], [type=radio]), select {
+    background: var(--gestion-campo);
+    border-color: var(--gestion-borde-control);
+  }
+
+  .wizard-container :where(input:not([type=checkbox], [type=radio]), select) { border-radius: 10px; }
+  .wizard-container :where(input[type=checkbox], input[type=radio]) { accent-color: var(--gestion-enlace); }
+  .wizard-container :where(input, select):disabled {
+    background: var(--surface-sunken);
+    color: var(--gestion-deshabilitado);
+  }
+
+  .revision-conformidad { align-items: center; min-height: 44px; }
+  .revision-conformidad input { flex-shrink: 0; margin-block: 0; accent-color: var(--gestion-enlace); }
 
   .status-badge, .mvs-badge, .mora-indicator, .diag-pill {
     border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
@@ -196,12 +225,20 @@
     border-radius: 12px;
   }
 
-  .dashboard-wrapper :where(.btn-primary, .btn-primary-hero):not(:disabled) {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), var(--gestion-sombra);
+  .dashboard-wrapper :is(.btn-primary, .btn-primary-hero):not(:disabled) {
+    background: var(--gestion-accion);
+    color: var(--gestion-en-accion);
+    box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--gestion-sombra);
   }
 
-  .dashboard-wrapper :where(.btn-primary, .btn-primary-hero):active:not(:disabled) {
-    box-shadow: inset 0 1px 3px rgb(0 0 0 / 20%);
+  .login-card .btn-primary-hero:hover:not(:disabled),
+  .dashboard-wrapper :is(.btn-primary, .btn-primary-hero):hover:not(:disabled) {
+    background: var(--portal-accion-hover);
+  }
+
+  .dashboard-wrapper :is(.btn-primary, .btn-primary-hero):active:not(:disabled) {
+    background: var(--portal-accion-activa);
+    box-shadow: inset 0 2px 5px var(--glass-border-soft);
   }
 
   .dashboard-wrapper :where(.btn-secondary):not(:disabled):not(.btn-preview-pdf):not(:hover) {
@@ -222,13 +259,23 @@
   .dashboard-wrapper { --portal-sticky-offset: 80px; --portal-header-top: 8px; }
   .portal-header { gap: 6px; margin-bottom: 12px; min-height: 60px; }
   .dashboard-wrapper .icon-button { width: 44px; height: 44px; }
+  .header-brand { flex: 1; min-width: 0; }
+  .header-brand div { min-width: 0; }
+  .header-brand strong {
+    font-size: clamp(11px, 3.25vw, 13px);
+    letter-spacing: .035em;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .header-account { flex-shrink: 0; margin-inline-start: 0; }
   .brand-symbol { width: 34px; height: 34px; font-size: 22px; }
   .account-avatar { display: none; }
   .periodos-progreso.edicion-activa { position: static; }
 }
 
 @media screen and (prefers-reduced-motion: reduce) {
-  .dashboard-wrapper .icon-button { transition: none; }
+  .portal-main-content :is(button, input, select, a, ion-icon),
+  .portal-main-content button::before { transition: none; }
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -243,6 +290,7 @@
 
 @media screen and ((prefers-reduced-transparency: reduce) or (prefers-contrast: more) or (forced-colors: active)) {
   .portal-main-content { --background: var(--surface-canvas); }
+  .step-card { background: var(--surface-raised); box-shadow: none; }
 }
 
 @media screen and (forced-colors: active) {

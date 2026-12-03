@@ -70,6 +70,28 @@ const rolesMora = ['admin', 'cotizaciones', 'juridica'];
 const rolesJuridicos = ['admin', 'juridica'];
 const accesoMora = requireRole(...rolesMora);
 const accesoJuridico = requireRole(...rolesJuridicos);
+const emitirConvenios = () => require('../trazabilidad-documental/convenios');
+const registroDocumental = () => require('../trazabilidad-documental/documentos.service');
+
+general.post('/convenios/:id/documentos/amortizacion', authJwt, asyncH(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario);
+  registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'AMORTIZACION', null, req.usuario));
+}));
+general.post('/convenios/:id/cuotas/:cuotaId/documentos/recibo', authJwt, asyncH(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario);
+  registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'RECIBO_CUOTA', req.params.cuotaId, req.usuario));
+}));
+general.post('/convenios/empresas/:empresaId/documentos/orden-inicial', authJwt, asyncH(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario);
+  registroDocumental().enviar(res, await emitirConvenios().ordenInicial(req.params.empresaId, req.body, req.usuario));
+}));
+for (const [ruta, tipo] of [
+  ['notas-aviso', 'NOTA_AVISO'], ['notas-cargo', 'NOTA_CARGO'], ['informes-coactivos', 'INFORME_COACTIVO'],
+]) {
+  general.post('/' + ruta + '/:id/documento', authJwt, accesoMora, asyncH(async (req, res) => {
+    registroDocumental().enviar(res, await emitirConvenios().deCobranza(req.params.id, tipo, req.usuario));
+  }));
+}
 const mora = Router();
 general.use('/reportes/detalle-mora', mora);
 mora.use(authJwt, accesoMora, (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -96,6 +118,9 @@ mora.get('/:empresaId/notificaciones', asyncH(async (req, res) => {
 mora.get('/:empresaId', asyncH(async (req, res) => {
   res.json({ data: await detalleMora().consultarEmpresa(req.params.empresaId) });
 }));
+mora.post('/:empresaId/documentos/detalle', asyncH(async (req, res) => {
+  registroDocumental().enviar(res, await require('../trazabilidad-documental/mora').emitirDetalle(req.params.empresaId, req.body, req.usuario));
+}));
 mora.get('/:empresaId/historico', asyncH(async (req, res) => {
   res.json({ data: await detalleMora().historial(req.params.empresaId, req.query) });
 }));
@@ -111,6 +136,7 @@ mora.post('/:empresaId/congelamientos', accesoJuridico, respaldoMora.single('res
 }));
 mora.get('/:empresaId/congelamientos/:congelamientoId/respaldo', asyncH(async (req, res) => {
   const archivo = await detalleMora().respaldoCongelamiento(req.params.empresaId, req.params.congelamientoId);
+  require('../trazabilidad-documental/control-emision').autorizarPdf(res, 'RECIBIDO');
   res.attachment('respaldo-congelamiento.pdf').type('application/pdf').send(archivo);
 }));
 mora.post('/:empresaId/periodos/:periodo/:documento', asyncH(async (req, res) => {
@@ -198,11 +224,18 @@ portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data:
 
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
+portalEmpleador.post('/tramites/:codigo/documentos/:tipo', asyncPortal(async (req, res) => {
+  const doc = await require('../trazabilidad-documental/portal').propio(req.params.codigo, req.portal.empresaId, req.params.tipo);
+  require('../trazabilidad-documental/documentos.service').enviar(res, doc);
+}));
+portalEmpleador.get('/tramites/:codigo/documentos-emitidos', asyncPortal(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ data: await require('../trazabilidad-documental/portal').listarTramite(req.params.codigo, req.portal.empresaId) });
+}));
 for (const tipo of ['recibo', 'complementaria']) {
   portalEmpleador.get(`/tramites/:codigo/${tipo}`, asyncPortal(async (req, res) => {
     const doc = await require('../gestion-planillas/recibos').documentoPropio(req.params.codigo, req.portal.empresaId, tipo === 'complementaria');
-    res.set('Content-Disposition', `attachment; filename="${doc.numero}.pdf"`);
-    res.type('application/pdf').send(doc.contenido);
+    require('../gestion-planillas/recibos').enviarRecibo(res, doc);
   }));
 }
 

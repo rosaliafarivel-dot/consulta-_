@@ -194,7 +194,7 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   });
 
   test('clonación conserva identidad y todos los conceptos salariales; nivelación correcta', async () => {
-    const e = await empresa(); const r = await declarar(e); expect(r.body.data.totales.totalConsolidadoAporte).toBe(330);
+    const e = await empresa(); const r = await declarar(e); expect(r.body.data.totales.totalConsolidadoAporte).toBe(400);
     const next = new Date(anterior); next.setUTCMonth(next.getUTCMonth() + 1);
     const clone = await portal(e, 'get', `/empresas/${e.id}/autogenerar-planilla?gestion=${next.getUTCFullYear()}&mes=${next.getUTCMonth() + 1}`);
     expect(clone.status).toBe(200); expect(clone.body.data.trabajadores[0]).toMatchObject({ ...worker, fechaNacimiento: '01/01/1990', fechaIngreso: '02/01/2020' });

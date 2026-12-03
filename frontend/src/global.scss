@@ -2,6 +2,7 @@
 @use './theme/gestion';
 @use './theme/material-acceso' as acceso;
 @use './theme/liquid-glass';
+@use './theme/paleta-portal';
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -46,18 +47,23 @@
   }
 
   ion-alert.portal-alerta .alert-title { color: var(--text-primary); }
-  ion-alert.portal-alerta .alert-message { color: var(--text-secondary); }
+  ion-alert.portal-alerta .alert-message {
+    color: var(--text-secondary);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
   ion-alert.portal-alerta .alert-button { color: var(--gestion-enlace); }
 
   ion-toast.portal-aviso {
-    --background: var(--surface-raised);
+    --background: var(--glass-surface-strong);
     --color: var(--text-primary);
     --border-radius: var(--radius-lg);
     --box-shadow: var(--gestion-sombra);
   }
 
   ion-toast.portal-aviso::part(wrapper) {
-    border: 1px solid var(--gestion-borde-control);
+    border: 1px solid var(--border-subtle);
+    @include acceso.flotante(var(--radius-lg), 94%, var(--glass-blur));
   }
 }
 
