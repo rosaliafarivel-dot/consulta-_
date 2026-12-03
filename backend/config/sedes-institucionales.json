@@ -1,0 +1,25 @@
+{
+  "institucion": "Caja de Salud de Caminos y R.A.",
+  "fuenteRegionales": "https://cajasaludcaminos.gob.bo/pages/nuestras-regionales.html",
+  "procedenciaDirecciones": "Datos proporcionados por el usuario. Las direcciones vacías requieren completar el catálogo institucional.",
+  "sedeHospital": "LP-HOSP-OBRAJES",
+  "sedes": [
+    { "codigo": "LP-OFICINA-NACIONAL", "nombre": "Oficina Nacional - Caja de Salud de Caminos y R.A.", "tipo": "oficina", "departamento": "La Paz", "ciudad": "La Paz", "direccion": "Calle 6 de Obrajes N° 723, Rincón Alto", "telefono": "+591 2 2916539", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "LP-REGIONAL-SOPOCACHI", "nombre": "Regional La Paz / Sopocachi - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "La Paz", "ciudad": "La Paz", "direccion": "Calle Rosendo Gutiérrez N° 386, Zona Sopocachi", "telefono": "+591 2 2443736", "nivel": "", "aliasFarmacia": ["La Paz"] },
+    { "codigo": "LP-HOSP-OBRAJES", "nombre": "Hospital de segundo nivel de Obrajes - Caja de Salud de Caminos y R.A.", "tipo": "hospital", "departamento": "La Paz", "ciudad": "La Paz", "direccion": "Calle 14 esquina Av. 14 de Septiembre N° 489, Obrajes", "telefono": "", "nivel": "Segundo nivel", "aliasFarmacia": [] },
+    { "codigo": "CB-REGIONAL", "nombre": "Regional Cochabamba - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Cochabamba", "ciudad": "Cochabamba", "direccion": "Calle Calancha N° 1417", "telefono": "", "nivel": "", "aliasFarmacia": ["Cochabamba"] },
+    { "codigo": "SC-REGIONAL", "nombre": "Regional Santa Cruz - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Santa Cruz", "ciudad": "Santa Cruz de la Sierra", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Santa Cruz"] },
+    { "codigo": "OR-REGIONAL", "nombre": "Regional Oruro - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Oruro", "ciudad": "Oruro", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Oruro"] },
+    { "codigo": "PT-REGIONAL", "nombre": "Regional Potosí - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Potosí", "ciudad": "Potosí", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Potosí"] },
+    { "codigo": "CH-REGIONAL", "nombre": "Regional Chuquisaca - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Chuquisaca", "ciudad": "Sucre", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Chuquisaca"] },
+    { "codigo": "TJ-REGIONAL", "nombre": "Regional Tarija - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Tarija", "ciudad": "Tarija", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Tarija"] },
+    { "codigo": "BN-REGIONAL", "nombre": "Regional Beni - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Beni", "ciudad": "Trinidad", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Beni"] },
+    { "codigo": "PD-REGIONAL", "nombre": "Regional Pando - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Pando", "ciudad": "Cobija", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": ["Pando"] },
+    { "codigo": "LP-OFICINA-REGIONAL", "nombre": "Oficina Regional La Paz - Caja de Salud de Caminos y R.A.", "tipo": "oficina", "departamento": "La Paz", "ciudad": "La Paz", "direccion": "Calle Gil Tapia Rada N° 2c", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "TJ-OFICINA-YACUIBA", "nombre": "Oficina Yacuiba - Caja de Salud de Caminos y R.A.", "tipo": "oficina", "departamento": "Tarija", "ciudad": "Yacuiba", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "BN-REGIONAL-RIBERALTA", "nombre": "Regional Riberalta - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Beni", "ciudad": "Riberalta", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "PT-POLICONSULTORIO-UYUNI", "nombre": "Policonsultorio Uyuni - Caja de Salud de Caminos y R.A.", "tipo": "policonsultorio", "departamento": "Potosí", "ciudad": "Uyuni", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "LP-POLICLINICO-EL-ALTO", "nombre": "Policlínico El Alto - Caja de Salud de Caminos y R.A.", "tipo": "policlinico", "departamento": "La Paz", "ciudad": "El Alto", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] },
+    { "codigo": "PT-REGIONAL-TUPIZA", "nombre": "Regional Tupiza - Caja de Salud de Caminos y R.A.", "tipo": "regional", "departamento": "Potosí", "ciudad": "Tupiza", "direccion": "", "telefono": "", "nivel": "", "aliasFarmacia": [] }
+  ]
+}

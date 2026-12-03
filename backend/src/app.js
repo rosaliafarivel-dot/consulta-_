@@ -21,6 +21,7 @@ const almacenesRoutes = require('./modules/almacenes/almacenes.routes');
 const empresasRoutes = require('./modules/empresas/empresas.routes');
 const planillasRoutes = require('./modules/planillas/planillas.routes');
 const bajasRoutes = require('./modules/bajas/bajas.routes');
+const carnetsRoutes = require('./modules/carnets/carnets.routes');
 const personasRoutes = require('./modules/personas/personas.routes');
 const afiliacionesRoutes = require('./modules/afiliaciones/afiliaciones.routes');
 const relacionesFamiliaresRoutes = require('./modules/relaciones-familiares/relaciones-familiares.routes');
@@ -82,6 +83,9 @@ const talleresVehiculoRoutes = require('./modules/talleres-vehiculo/talleres-veh
 const repuestosVehiculoRoutes = require('./modules/repuestos-vehiculo/repuestos-vehiculo.routes');
 const mantenimientosVehiculoRoutes = require('./modules/mantenimientos-vehiculo/mantenimientos-vehiculo.routes');
 const rrhhRoutes = require('./modules/rrhh/rrhh.routes');
+const incapacidadesRoutes = require('./modules/incapacidades/incapacidades.routes');
+const formulariosRoutes = require('./modules/formularios/formularios.routes');
+const lotesRoutes = require('./modules/lotes/lotes.routes');
 
 const app = express();
 
@@ -114,6 +118,7 @@ app.use('/api/planillas', planillasRoutes.porId);
 app.use('/api/personas', personasRoutes);
 app.use('/api/afiliaciones', afiliacionesRoutes);
 app.use('/api/bajas', bajasRoutes);
+app.use('/api/carnets', carnetsRoutes);
 app.use('/api/relaciones-familiares', relacionesFamiliaresRoutes);
 app.use('/api/validacion-identidad', validacionIdentidadRoutes);
 app.use('/api/padron', padronRoutes);
@@ -174,6 +179,9 @@ app.use('/api/talleres-vehiculo', talleresVehiculoRoutes);
 app.use('/api/repuestos-vehiculo', repuestosVehiculoRoutes);
 app.use('/api/mantenimientos-vehiculo', mantenimientosVehiculoRoutes);
 app.use('/api/rrhh', rrhhRoutes);
+app.use('/api/incapacidades', incapacidadesRoutes);
+app.use('/api/formularios', formulariosRoutes);
+app.use('/api/lotes-desvinculacion', lotesRoutes);
 app.use('/fhir', (req, res, next) => {
   res.type('application/fhir+json');
   next();

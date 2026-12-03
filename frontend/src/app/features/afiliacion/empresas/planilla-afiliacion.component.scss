@@ -1,0 +1,31 @@
+.planilla-afiliacion {
+  padding: var(--space-4);
+}
+
+.acciones-planilla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tabla-planilla {
+  overflow-x: auto;
+  margin: var(--space-3) 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th, td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--glass-border-soft);
+  vertical-align: top;
+}
+
+.error-planilla {
+  color: var(--status-danger, var(--ion-color-danger));
+}

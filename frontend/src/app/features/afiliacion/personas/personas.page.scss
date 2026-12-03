@@ -520,3 +520,139 @@
   line-height: 1.4;
   color: var(--text-secondary);
 }
+
+.beneficiario-formulario {
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-lg, 14px);
+}
+
+
+.matricula-bloque--detalle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.boton-generar-carnet {
+  min-height: 42px;
+  margin: 0;
+  font-weight: var(--fw-semibold, 600);
+  --padding-start: 14px;
+  --padding-end: 14px;
+}
+
+
+.ficha-detalle {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ficha-panel {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: 0 var(--space-4) var(--space-3);
+
+  .encabezado-identidad,
+  .datos,
+  .linea-tiempo,
+  .lista-compacta,
+  .vacio-inline,
+  .acciones-afiliacion {
+    padding-inline: 0;
+  }
+
+  .encabezado-identidad,
+  .acciones-afiliacion,
+  .matricula-bloque--detalle,
+  .aviso-revalidacion {
+    margin: 0;
+  }
+
+  .datos {
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+    row-gap: var(--space-4);
+  }
+
+  dd,
+  .compacta-cuerpo,
+  .tramo-cuerpo {
+    overflow-wrap: anywhere;
+  }
+
+  .tramo-periodo,
+  .tramo-detalle {
+    margin-top: var(--space-1, 4px);
+  }
+
+  .tramo-detalle {
+    line-height: 1.45;
+  }
+
+  .acciones-afiliacion {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--glass-border-soft);
+  }
+
+  .acciones-identidad,
+  .acciones-afiliacion,
+  .acciones-beneficiarios,
+  .compacta-acciones {
+    ion-button { margin: 0; }
+  }
+}
+
+.acciones-beneficiarios,
+.compacta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.ficha-panel .lista-compacta {
+  li {
+    padding: var(--space-3) 0;
+  }
+
+  &:not(.lista-compacta--beneficiarios) li:first-child {
+    padding-top: 0;
+  }
+
+  &:not(.lista-compacta--beneficiarios) li:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.ficha-panel .lista-compacta--beneficiarios {
+  li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--glass-border-soft);
+    border-radius: var(--radius-lg, 14px);
+    background: var(--surface-sunken, transparent);
+  }
+
+  li + li { margin-top: var(--space-2); }
+
+  .compacta-acciones { justify-content: flex-end; }
+}
+
+@container (max-width: 490px) {
+  .ficha-panel .lista-compacta--beneficiarios li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ficha-panel .lista-compacta--beneficiarios .compacta-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

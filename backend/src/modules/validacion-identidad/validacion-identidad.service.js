@@ -82,10 +82,10 @@ async function validarPersona(personaId, { fuente = 'SEGIP' } = {}, req) {
  * y no en el módulo de personas para que este siga siendo el único que escribe
  * `Persona.estadoIdentidad`.
  */
-async function invalidarPorCambioDeDatos(persona, campos, req) {
+async function invalidarPorCambioDeDatos(persona, campos, req, db = prisma) {
   if (persona.estadoIdentidad === 'PENDIENTE') return;
 
-  await prisma.persona.update({
+  await db.persona.update({
     where: { id: persona.id },
     data: { estadoIdentidad: 'PENDIENTE' },
   });
@@ -98,7 +98,7 @@ async function invalidarPorCambioDeDatos(persona, campos, req) {
     valorAnterior: persona.estadoIdentidad,
     valorNuevo: 'PENDIENTE',
     motivo: `Se modificaron datos de identidad (${campos.join(', ')}); requiere nueva contrastación`,
-  });
+  }, db);
 }
 
 /**

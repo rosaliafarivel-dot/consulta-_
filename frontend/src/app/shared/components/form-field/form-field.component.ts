@@ -12,6 +12,7 @@ let uidFormField = 0;
 @Component({
   standalone: false,
   selector: 'app-form-field',
+  host: { '[class.ff-invalido]': 'invalido', '[attr.aria-invalid]': 'invalido ? "true" : null', '[attr.aria-describedby]': 'invalido ? errorId : null' },
   templateUrl: './form-field.component.html',
   styleUrls: ['./form-field.component.scss']
 })
@@ -20,6 +21,8 @@ export class FormFieldComponent {
   @Input() control: AbstractControl | null = null;
   @Input() required = false;
   @Input() hint?: string;
+  /** Mensaje de validación provisto por formularios con validación al enviar. */
+  @Input() error: string | null = null;
   /** Mapa opcional para sobreescribir mensajes por clave de error. */
   @Input() mensajes?: Record<string, string>;
 
@@ -41,7 +44,7 @@ export class FormFieldComponent {
 
   /** true cuando el control está tocado y es inválido. */
   get invalido(): boolean {
-    return !!(this.control && this.control.touched && this.control.invalid);
+    return !!this.error || !!(this.control && this.control.touched && this.control.invalid);
   }
 
   /** Alias semántico para consumidores que quieran leer el mismo estado. */
@@ -54,6 +57,7 @@ export class FormFieldComponent {
    * dando prioridad al mapa `mensajes` provisto por el consumidor.
    */
   get errorTexto(): string | null {
+    if (this.error) return this.error;
     if (!this.invalido || !this.control?.errors) {
       return null;
     }

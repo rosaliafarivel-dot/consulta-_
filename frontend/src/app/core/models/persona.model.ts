@@ -10,7 +10,7 @@
 export type EstadoIdentidad = 'PENDIENTE' | 'VALIDADO' | 'OBSERVADO' | 'NO_VALIDADO';
 export type EstadoAfiliacion = 'PENDIENTE' | 'ACTIVA' | 'INACTIVA' | 'DESAFILIADA';
 export type EstadoRelacion = 'PENDIENTE' | 'VALIDADA' | 'OBSERVADA' | 'TERMINADA';
-export type CondicionAfiliado = 'TRABAJADOR' | 'RENTISTA' | 'DERECHOHABIENTE' | 'OTROS';
+export type CondicionAfiliado = 'TRABAJADOR' | 'RENTISTA' | 'DERECHOHABIENTE' | 'OTROS' | 'VOLUNTARIO' | 'TRANSFERENCIA';
 export type Parentesco = 'CONYUGE' | 'HIJO' | 'PADRE' | 'MADRE' | 'HERMANO' | 'OTRO';
 export type RolAfiliado = 'TITULAR' | 'BENEFICIARIO';
 export type FuenteValidacion = 'SEGIP' | 'OVT' | 'SEPREC' | 'GESTORA';
@@ -30,7 +30,10 @@ export interface Derechos {
 }
 
 /** Vista aplanada que consume todo el código clínico. */
+export type CategoriaPadron = 'TITULAR' | 'BENEFICIARIO' | 'BAJA' | 'OTRO';
+
 export interface Paciente {
+  categoriaPadron?: CategoriaPadron;
   id: number;
   tipoDocumento: string;
   numeroDocumento: string | null;
@@ -42,7 +45,7 @@ export interface Paciente {
   segundoApellido?: string | null;
   /** Calculado en el servidor: "Apellidos, Nombres". */
   nombreCompleto: string;
-  /** Matrícula del asegurado (CNS), `AAAA-MMDD-XYZ`. La asigna el servidor al registrar. */
+  /** Matrícula del asegurado (CNS), `AA-MMDD-XYZ`. La asigna el servidor al registrar. */
   matricula?: string | null;
 
   fechaNacimiento: string;
@@ -57,13 +60,19 @@ export interface Paciente {
   /** Celular, separado del fijo: es el que sirve para avisos y recordatorios. */
   telefonoMovil?: string | null;
   direccion?: string | null;
+  zona?: string | null;
+  correoContacto?: string | null;
+  nombreContacto?: string | null;
+  numeroContacto?: string | null;
 
   rol: RolAfiliado | null;
+  tiposBaja?: ('TITULAR' | 'BENEFICIARIO')[];
   parentesco?: Parentesco | null;
   titularPersonaId?: number | null;
   titularNombre?: string | null;
 
   enteGestor?: string | null;
+  regional?: string | null;
   empleador?: { id: number; razonSocial: string } | null;
 
   derechos: Derechos;
@@ -80,10 +89,11 @@ export interface Afiliacion {
   personaId: number;
   enteGestor: string;
   empleadorId: number | null;
-  empleador?: { id: number; razonSocial: string; nit: string } | null;
+  empleador?: { id: number; razonSocial: string; nit: string; numeroPatronal?: string | null } | null;
   condicion: CondicionAfiliado;
   /** Qué es ese "otro". Sólo con condición OTROS; null en las demás. */
   condicionDetalle?: string | null;
+  nroResolucionAsuss?: string | null;
   numeroPatronal?: string | null;
   /** Salario bruto declarado. null = no declarado, que no es lo mismo que 0. */
   totalGanado?: number | null;
@@ -102,6 +112,8 @@ export interface RelacionFamiliar {
   titularNombre: string | null;
   beneficiarioPersonaId: number;
   beneficiarioNombre: string | null;
+  beneficiarioTipoDocumento?: string | null;
+  beneficiarioNumeroDocumento?: string | null;
   parentesco: Parentesco;
   fechaInicio: string;
   fechaFin: string | null;
@@ -163,6 +175,7 @@ export interface ResultadoDerechos {
   derechos: Derechos;
   /** El documento coincide con varias personas: hace falta el complemento para desempatar. */
   requiereComplemento?: boolean;
+  coincidencias?: Pick<Paciente, 'id' | 'tipoDocumento' | 'numeroDocumento' | 'complemento' | 'nombreCompleto'>[];
 }
 
 /** La entidad empleadora del titular. */
@@ -170,11 +183,17 @@ export interface Empresa {
   mpr_id: number;
   mpr_razon_social: string;
   mpr_nit: string;
+  mpr_numero_patronal?: string | null;
+  mpr_celular_oficial?: string | null;
+  mpr_correo_oficial?: string | null;
+  mpr_empleado_contacto?: string | null;
+  mpr_regional_patronal?: string | null;
   mpr_tipo_empleador: string;
   mpr_direccion: string;
   mpr_telefono: string;
   mpr_sector: string;
   mpr_fecha_afiliacion: string;
+  /** alta | baja | baja_temporal */
   mpr_estado: string;
   /** Resolución de la ASUSS que autoriza a la empresa. Opcional. */
   mpr_nro_resolucion_asuss?: string | null;
@@ -184,6 +203,13 @@ export interface Empresa {
   /** Sólo en personas jurídicas; null si el empleador es INDEPENDIENTE.
    *  Ver `core/utils/empresa.util.ts`. */
   mpr_representante_legal?: string | null;
+  /** Contacto del representante legal; null si el empleador es INDEPENDIENTE. */
+  mpr_telefono_representante?: string | null;
+  mpr_correo_representante?: string | null;
+  /** Fecha de constitución de la empresa (AAAA-MM-DD). Opcional. */
+  mpr_fecha_constitucion?: string | null;
+  /** Nro. de matrícula SEPREC (Registro de Comercio). Opcional. */
+  mpr_seprec?: string | null;
 }
 
 /** Un renglón de la planilla: un tipo de asegurado con sus cantidades y montos. */

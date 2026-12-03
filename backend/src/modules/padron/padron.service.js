@@ -1,3 +1,4 @@
+const { normalizarRegional } = require('../../utils/regional-afiliacion');
 const prisma = require('../../config/prisma-client');
 const monitor = require('../../integrations/monitor.client');
 
@@ -31,7 +32,7 @@ async function calcularTotales() {
 
   const porRegional = new Map();
   const acumular = (regional, campo) => {
-    const clave = regional || 'SIN REGIONAL';
+    const clave = normalizarRegional(regional) ?? 'SIN REGIONAL';
     if (!porRegional.has(clave)) {
       porRegional.set(clave, {
         departamento: clave,

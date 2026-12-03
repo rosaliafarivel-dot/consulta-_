@@ -1,0 +1,64 @@
+<section class="editor-foto" aria-label="Editor de foto del carnet">
+  <div class="visor" [hidden]="estadoCamara === 'cerrada' && !imagen">
+    <video #video autoplay playsinline muted [hidden]="estadoCamara === 'cerrada'"
+      [style.aspect-ratio]="formato.ancho + ' / ' + formato.alto"
+      (loadeddata)="camaraLista()" aria-label="Vista de cámara"></video>
+    <canvas #lienzo [width]="formato.ancho" [height]="formato.alto" [hidden]="!imagen"
+      aria-label="Encuadre de la foto del carnet"></canvas>
+  </div>
+
+  <div class="controles">
+    <h3>{{ imagen ? 'Ajustar encuadre' : 'Tomar foto' }}</h3>
+    <p *ngIf="estadoCamara === 'abriendo' && !errorCamara" role="status">Abriendo cámara…</p>
+    <p *ngIf="errorCamara" role="status">{{ errorCamara }}</p>
+    <p *ngIf="errorImagen" class="error" role="alert">{{ errorImagen }}</p>
+
+    <div class="ajustes" *ngIf="imagen">
+      <label>
+        Acercar
+        <input type="range" min="1" max="3" step="0.01" [value]="encuadre.zoom"
+          [disabled]="procesando || guardando" (input)="ajustar('zoom', $event)">
+      </label>
+      <label>
+        Posición horizontal
+        <input type="range" min="-1" max="1" step="0.01" [value]="encuadre.horizontal"
+          [disabled]="procesando || guardando" (input)="ajustar('horizontal', $event)">
+      </label>
+      <label>
+        Posición vertical
+        <input type="range" min="-1" max="1" step="0.01" [value]="encuadre.vertical"
+          [disabled]="procesando || guardando" (input)="ajustar('vertical', $event)">
+      </label>
+      <ion-button size="small" fill="clear" (click)="centrar()" [disabled]="procesando || guardando">
+        Restablecer encuadre
+      </ion-button>
+    </div>
+
+    <input #archivo type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="elegirArchivo($event)">
+    <input #camaraNativa type="file" accept="image/*" capture="user" hidden (change)="elegirArchivo($event)">
+
+    <div class="acciones">
+      <ion-button *ngIf="estadoCamara === 'lista'" size="small" (click)="capturar()">
+        <ion-icon name="camera-outline" slot="start"></ion-icon>
+        Capturar
+      </ion-button>
+      <ion-button *ngIf="imagen" size="small" (click)="guardar()" [disabled]="procesando || guardando">
+        {{ guardando ? 'Guardando…' : 'Guardar foto' }}
+      </ion-button>
+      <ion-button *ngIf="estadoCamara === 'cerrada'" size="small" fill="outline"
+        [disabled]="procesando || guardando" (click)="iniciarCamara()">
+        {{ imagen ? 'Volver a tomar' : 'Activar cámara' }}
+      </ion-button>
+      <ion-button *ngIf="errorCamara" size="small" fill="outline" (click)="camaraNativa.click()"
+        [disabled]="procesando || guardando">
+        Cámara del dispositivo
+      </ion-button>
+      <ion-button size="small" fill="outline" (click)="archivo.click()" [disabled]="procesando || guardando">
+        Elegir archivo
+      </ion-button>
+      <ion-button size="small" fill="clear" color="medium" (click)="cancelar.emit()" [disabled]="guardando">
+        Cancelar
+      </ion-button>
+    </div>
+  </div>
+</section>

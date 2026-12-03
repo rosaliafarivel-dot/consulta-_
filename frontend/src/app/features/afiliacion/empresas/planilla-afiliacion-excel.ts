@@ -1,0 +1,211 @@
+export interface FilaAfiliadoExcel {
+  id: string;
+  nombre: string;
+  documento: string;
+}
+
+export interface FilaAfiliadoRevisada extends FilaAfiliadoExcel {
+  fila: number;
+  errores: string[];
+}
+
+export const COLUMNAS_AFILIACION = ['ID', 'Nombre', 'Número de carnet'] as const;
+const NS_HOJA = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const NS_PAQUETE = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const NS_OFICINA = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const MIME_EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+const MAX_BYTES_ARCHIVO = 6 * 1024 * 1024;
+const MAX_BYTES_XML = 20 * 1024 * 1024;
+const MAX_FILAS = 20_000;
+
+const prefijo = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const elementos = (origen: Document | Element, etiqueta: string): Element[] =>
+  Array.from(origen.getElementsByTagNameNS('*', etiqueta));
+
+function xmlSeguro(texto: string): string {
+  return texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function filasXml(filas: readonly FilaAfiliadoExcel[]): string {
+  const datos = [COLUMNAS_AFILIACION, ...filas.map(fila => [fila.id, fila.nombre, fila.documento])];
+  return datos.map((fila, indice) => {
+    const renglon = indice + 1;
+    const celdas = fila.map((dato, columna) => {
+      const referencia = String.fromCharCode(65 + columna) + renglon;
+      const estilo = indice === 0 ? 2 : 1;
+      return `<c r="${referencia}" t="inlineStr" s="${estilo}"><is><t xml:space="preserve">${xmlSeguro(dato)}</t></is></c>`;
+    }).join('');
+    return `<row r="${renglon}">${celdas}</row>`;
+  }).join('');
+}
+
+/** Escribe las tres celdas como texto, también en filas nuevas de la plantilla. */
+export async function crearExcelAfiliacion(filas: readonly FilaAfiliadoExcel[]): Promise<Blob> {
+  const { strToU8, zipSync } = await import('fflate');
+  const hoja = `<worksheet xmlns="${NS_HOJA}">
+    <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+    <cols><col min="1" max="1" width="14" style="1" customWidth="1"/><col min="2" max="2" width="46" style="1" customWidth="1"/>
+    <col min="3" max="3" width="24" style="1" customWidth="1"/></cols>
+    <sheetData>${filasXml(filas)}</sheetData><autoFilter ref="A1:C${filas.length + 1}"/>
+  </worksheet>`;
+  const estilos = `<styleSheet xmlns="${NS_HOJA}">
+    <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+    <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+    <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+    <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+    <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+      <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+      <xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  </styleSheet>`;
+  const aXml = (contenido: string) => strToU8(prefijo + contenido);
+  const archivos = {
+    '[Content_Types].xml': aXml(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+      <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+      <Default Extension="xml" ContentType="application/xml"/>
+      <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+    </Types>`),
+    '_rels/.rels': aXml(`<Relationships xmlns="${NS_PAQUETE}"><Relationship Id="rId1" Type="${NS_OFICINA}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    'xl/workbook.xml': aXml(`<workbook xmlns="${NS_HOJA}" xmlns:r="${NS_OFICINA}"><sheets><sheet name="Afiliados" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': aXml(`<Relationships xmlns="${NS_PAQUETE}">
+      <Relationship Id="rId1" Type="${NS_OFICINA}/worksheet" Target="worksheets/sheet1.xml"/>
+      <Relationship Id="rId2" Type="${NS_OFICINA}/styles" Target="styles.xml"/>
+    </Relationships>`),
+    'xl/styles.xml': aXml(estilos),
+    'xl/worksheets/sheet1.xml': aXml(hoja),
+  };
+  return new Blob([Uint8Array.from(zipSync(archivos, { level: 3 }))], { type: MIME_EXCEL });
+}
+
+function abrirXml(texto: string): Document {
+  if (/<!DOCTYPE/i.test(texto)) throw new Error('El libro contiene XML no válido');
+  const xml = new DOMParser().parseFromString(texto, 'application/xml');
+  if (elementos(xml, 'parsererror').length) throw new Error('El libro contiene XML no válido');
+  return xml;
+}
+
+function destinoHoja(libro: Document, relaciones: Document): string {
+  const hojas = elementos(libro, 'sheet').filter(hoja => !/hidden/i.test(hoja.getAttribute('state') ?? ''));
+  const hoja = hojas.find(item => item.getAttribute('name')?.trim().toLowerCase() === 'afiliados') ?? hojas[0];
+  const referencia = hoja?.getAttributeNS(NS_OFICINA, 'id') ?? hoja?.getAttribute('r:id');
+  const relacion = elementos(relaciones, 'Relationship').find(item => !!referencia && item.getAttribute('Id') === referencia);
+  const destino = relacion?.getAttribute('Target');
+  if (!destino || relacion?.getAttribute('TargetMode') === 'External') {
+    throw new Error('El libro no contiene una hoja visible de afiliados');
+  }
+  const ruta = destino.startsWith('/') ? destino.slice(1) : 'xl/' + destino;
+  return ruta.replace(/\/\.\//g, '/');
+}
+
+interface Celda {
+  texto: string;
+  problema: string | null;
+}
+
+const SIN_CELDA: Celda = { texto: '', problema: null };
+const textoAgrupado = (nodos: Element[]): string =>
+  nodos.filter(nodo => nodo.parentElement?.localName !== 'rPh').map(nodo => nodo.textContent ?? '').join('');
+
+function leerCelda(nodo: Element, textos: string[]): Celda {
+  if (elementos(nodo, 'f').length) return { texto: '', problema: 'contiene una fórmula' };
+  const tipo = nodo.getAttribute('t') ?? 'n';
+  const valor = elementos(nodo, 'v')[0]?.textContent ?? '';
+  if (tipo === 's') return { texto: textos[Number(valor)] ?? '', problema: null };
+  if (tipo === 'inlineStr') return { texto: textoAgrupado(elementos(nodo, 't')), problema: null };
+  if (!valor) return SIN_CELDA;
+  if (tipo === 'str' || (tipo === 'n' && /^\d{1,15}$/.test(valor))) return { texto: valor, problema: null };
+  return { texto: valor, problema: 'debe escribirse como texto' };
+}
+
+function nombreCanonico(valor: string): string {
+  return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function buscarColumnas(celdas: Map<string, Celda>): string[] {
+  const nombres = [
+    ['ID'],
+    ['NOMBRE', 'NOMBRECOMPLETO'],
+    ['NUMERODECARNET', 'NRODECARNET', 'NCARNET', 'CARNET', 'CI', 'CEDULADEIDENTIDAD'],
+  ];
+  return nombres.map(candidatos => {
+    const coincidencias = [...celdas.entries()].filter(([, celda]) => candidatos.includes(nombreCanonico(celda.texto)));
+    if (coincidencias.length !== 1) {
+      throw new Error('La primera fila con datos debe tener las columnas ID, Nombre y Número de carnet una sola vez');
+    }
+    return coincidencias[0][0];
+  });
+}
+
+function revisarHoja(hoja: Document, textos: string[]): FilaAfiliadoRevisada[] {
+  const datos: FilaAfiliadoRevisada[] = [];
+  let columnas: string[] | undefined;
+  elementos(hoja, 'row').forEach((renglon, indice) => {
+    const celdas = new Map(elementos(renglon, 'c').map(nodo => [
+      nodo.getAttribute('r')?.match(/^([A-Z]+)\d+$/)?.[1] ?? '', leerCelda(nodo, textos),
+    ]));
+    if (!columnas) {
+      if ([...celdas.values()].some(celda => celda.texto.trim() || celda.problema)) columnas = buscarColumnas(celdas);
+      return;
+    }
+    const valores = columnas.map(columna => celdas.get(columna) ?? SIN_CELDA);
+    if (valores.every(celda => !celda.texto.trim() && !celda.problema)) return;
+    if (datos.length >= MAX_FILAS) throw new Error(`La planilla admite hasta ${MAX_FILAS.toLocaleString('es-BO')} filas`);
+    const errores: string[] = [];
+    valores.forEach(({ texto, problema }, i) => {
+      if (problema) errores.push(`${COLUMNAS_AFILIACION[i]} ${problema}`);
+      else if (!texto.trim()) errores.push(`Falta ${COLUMNAS_AFILIACION[i]}`);
+    });
+    const [id, nombre, documento] = valores.map(({ texto }) => texto.trim().replace(/\s+/g, ' '));
+    const fila = Number(renglon.getAttribute('r')) || indice + 1;
+    datos.push({ fila, id, nombre, documento, errores });
+  });
+  if (!columnas) throw new Error('La hoja está vacía. Descarga la plantilla para ver los encabezados.');
+  verificarDuplicados(datos, 'id', 'ID');
+  verificarDuplicados(datos, 'documento', 'Número de carnet');
+  return datos;
+}
+
+function verificarDuplicados(filas: FilaAfiliadoRevisada[], campo: 'id' | 'documento', etiqueta: string): void {
+  const repetidos = new Map<string, FilaAfiliadoRevisada[]>();
+  for (const fila of filas) {
+    const clave = fila[campo].normalize('NFKC').toUpperCase().replace(/\s+/g, '');
+    if (!clave) continue;
+    const grupo = repetidos.get(clave);
+    if (grupo) grupo.push(fila);
+    else repetidos.set(clave, [fila]);
+  }
+  for (const grupo of repetidos.values()) {
+    if (grupo.length < 2) continue;
+    for (const fila of grupo) {
+      const otra = grupo[0] === fila ? grupo[1] : grupo[0];
+      fila.errores.push(`${etiqueta} duplicado con fila ${otra.fila}`);
+    }
+  }
+}
+
+export async function revisarExcelAfiliacion(archivo: Blob): Promise<FilaAfiliadoRevisada[]> {
+  if (!archivo.size || archivo.size > MAX_BYTES_ARCHIVO) throw new Error('Selecciona un Excel de hasta 6 MB');
+  const { strFromU8, unzipSync } = await import('fflate');
+  let bytesXml = 0;
+  const zip = unzipSync(new Uint8Array(await archivo.arrayBuffer()), {
+    filter(entrada) {
+      if (!entrada.name.startsWith('xl/') || !/\.(xml|rels)$/i.test(entrada.name)) return false;
+      bytesXml += entrada.originalSize;
+      if (bytesXml > MAX_BYTES_XML) throw new Error('La planilla expandida supera el tamaño permitido');
+      return true;
+    },
+  });
+  const leer = (ruta: string) => {
+    if (!zip[ruta]) throw new Error('Descarga la plantilla y guarda el archivo en formato Excel (.xlsx)');
+    return abrirXml(strFromU8(zip[ruta]));
+  };
+  const rutaHoja = destinoHoja(leer('xl/workbook.xml'), leer('xl/_rels/workbook.xml.rels'));
+  const textos = zip['xl/sharedStrings.xml']
+    ? elementos(leer('xl/sharedStrings.xml'), 'si').map(nodo => textoAgrupado(elementos(nodo, 't')))
+    : [];
+  return revisarHoja(leer(rutaHoja), textos);
+}

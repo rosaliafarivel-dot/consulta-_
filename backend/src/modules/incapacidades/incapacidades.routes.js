@@ -1,0 +1,40 @@
+const { Router } = require('express');
+const asyncHandler = require('../../middleware/async-handler');
+const { authJwt, requireRole } = require('../../middleware/auth-jwt');
+const service = require('./incapacidades.service');
+const reingresos = require('./reingresos.service');
+const ApiError = require('../../utils/api-error');
+const { listarModulos } = require('../modulos/modulos.service');
+const { TRANSICIONES } = require('../../utils/incapacidad');
+const router = Router();
+
+const puedeGestionarReingresos = requireRole(...reingresos.ROLES_REINGRESO);
+const accesoSubsidios = asyncHandler(async (req, _res, next) => {
+  const modulos = await listarModulos({ rolId: req.usuario.rolId, usuarioId: req.usuario.id });
+  if (!req.usuario.rolId || !modulos.some(({ mdl_ruta }) => mdl_ruta === '/subsidios')) {
+    throw new ApiError(403, 'no_autorizado', 'No tiene acceso al módulo de Subsidios');
+  }
+  next();
+});
+
+router.get('/reingresos', authJwt, puedeGestionarReingresos, accesoSubsidios, asyncHandler(async (req, res) => {
+  res.json({ data: await reingresos.listar(req.query) });
+}));
+router.post('/:id/reingreso', authJwt, puedeGestionarReingresos, accesoSubsidios, asyncHandler(async (req, res) => {
+  const { registro, creado } = await reingresos.registrar(req.params.id, req.body ?? {}, req);
+  res.status(creado ? 201 : 200).json({ data: registro });
+}));
+
+router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo() })));
+router.get('/reglas-subsidio', authJwt, requireRole('admin', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.reglasSubsidio() })));
+router.get('/reconocimientos/lista', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listarReconocimientos() })));
+router.get('/', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listar(req.query) })));
+router.get('/:id/empleador', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id, true) })));
+router.get('/:id', authJwt, requireRole('admin', 'medico', 'enfermeria', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id) })));
+router.post('/', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.crear(req.body || {}, req) })));
+router.post('/:id/calcular-subsidio', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.calcularSubsidio(req.params.id, req) })));
+router.post('/:id/ausencia', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.registrarAusencia(req.params.id, req.body || {}, req) })));
+router.post('/:id/pago', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.registrarPago(req.params.id, req.body || {}, req) })));
+router.post('/:id/solicitud-reconocimiento', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.solicitarReconocimiento(req.params.id, req) })));
+Object.keys(TRANSICIONES).forEach((accion) => router.post(`/:id/${accion}`, authJwt, asyncHandler(async (req, res) => res.json({ data: await service.transicionar(req.params.id, accion, req.body || {}, req) }))));
+module.exports = router;

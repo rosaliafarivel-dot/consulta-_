@@ -39,6 +39,12 @@ export class EstablecimientoService {
     return this.asegurarCargado();
   }
 
+  listarEstablecimientosParaLogin(): Observable<Establecimiento[]> {
+    return this.http.get<{ data: Establecimiento[] }>(`${environment.apiUrl}/establecimientos`, {
+      params: { paraLogin: 'true' }
+    }).pipe(map(({ data }) => data));
+  }
+
   crearEstablecimiento(datos: Omit<Establecimiento, 'stb_id'>): Observable<Establecimiento> {
     return this.http.post<{ data: Establecimiento }>(`${environment.apiUrl}/establecimientos`, datos).pipe(
       tap(({ data }) => this._establecimientos.next([...this._establecimientos.value, data])),

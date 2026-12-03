@@ -18,6 +18,37 @@
     <main class="shell__main" role="main" id="shell-content">
       <app-patient-header></app-patient-header>
       <app-breadcrumbs></app-breadcrumbs>
+      <div *ngIf="(moduloPorSede || (moduloAfiliacion && esRegionalLaPaz)) && !vistaPrincipal && sedeVisible as sede" class="shell__sede-contexto">
+        <ng-container *ngIf="moduloAfiliacion && esRegionalLaPaz">
+          <strong>Padrón · Regional La Paz</strong>
+          <small>Sede de registro: {{ sede.stb_nombre }}</small>
+        </ng-container>
+        <ng-container *ngIf="moduloPorSede">
+          <strong>Sede operativa · {{ sede.stb_nombre }}</strong>
+          <small *ngIf="esRegionalLaPaz">Regional La Paz</small>
+        </ng-container>
+      </div>
+
+      <div *ngIf="vistaPrincipal" class="shell__principal" role="status">
+        <span *ngIf="moduloAfiliacion && esRegionalLaPaz">Padrón · Regional La Paz</span>
+        <span *ngIf="moduloPorSede && !esRegionalLaPaz">Sede operativa · {{ sedeVisible ? nombreSedeOperativa(sedeVisible.stb_nombre) : 'Todas las sedes' }}</span>
+        <span *ngIf="!(moduloAfiliacion && esRegionalLaPaz) && !moduloPorSede">Servidor principal · {{ sedeOperacionId ? 'Consulta por sucursal' : 'Todas las sucursales' }}</span>
+        <div class="shell__selectores-sede">
+          <ion-select label="Servidor" labelPlacement="stacked" interface="popover" aria-label="Servidor"
+            [value]="opcionServidor" (ionChange)="seleccionarServidor($event.detail.value)">
+            <ion-select-option [value]="0">Todas las sucursales</ion-select-option>
+            <ion-select-option *ngIf="sedesLaPaz.length" [value]="opcionLaPaz">Regional La Paz - Caja de salud de Caminos y R.A</ion-select-option>
+            <ion-select-option *ngFor="let sede of sedesOtrasRegiones" [value]="sede.stb_id">{{ sede.stb_nombre }}</ion-select-option>
+          </ion-select>
+          <ion-select *ngIf="moduloPorSede && esRegionalLaPaz" label="Sede operativa" labelPlacement="stacked" interface="popover" aria-label="Sede operativa de La Paz"
+            [value]="sedeOperacionId" (ionChange)="seleccionarSedeOperacion($event.detail.value)">
+            <ion-select-option *ngFor="let sede of sedesLaPaz" [value]="sede.stb_id">{{ nombreSedeOperativa(sede.stb_nombre) }}</ion-select-option>
+          </ion-select>
+        </div>
+        <small *ngIf="!errorSedes && moduloAfiliacion && esRegionalLaPaz">Las sedes de La Paz comparten el padrón. Sede de registro: {{ sedeVisible?.stb_nombre }}.</small>
+        <small *ngIf="!errorSedes && moduloPorSede">{{ sedeOperacionId ? 'Los registros operativos corresponden a la sede seleccionada.' : 'Vista global de consulta. Selecciona una sede para ver sus registros por separado o guardar cambios.' }}</small>
+        <small *ngIf="errorSedes || (!(moduloAfiliacion && esRegionalLaPaz) && !moduloPorSede)">{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? (moduloActivo()?.mdl_ruta === '/afiliacion' ? 'Padrón y trámites de afiliación compartidos por regional; los registros conservan su sucursal de origen.' : 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.') : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
+      </div>
 
       <!-- Tablet: nav de sección horizontal sobre el contenido -->
       <app-module-nav

@@ -1,3 +1,4 @@
+const { normalizarRegional } = require('../../utils/regional-afiliacion');
 /**
  * Proyección `Paciente`: la vista aplanada que consume todo el código clínico.
  *
@@ -6,6 +7,7 @@
  * saber nada de Afiliacion ni RelacionFamiliar: solo lee `rol` y `derechos`.
  */
 
+const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
 const { enCesantia } = require('../../utils/baja');
 
 const ESTADOS_RELACION_CON_COBERTURA = ['VALIDADA', 'PENDIENTE', 'OBSERVADA'];
@@ -148,7 +150,8 @@ function mapPaciente(persona) {
 
   return {
     id: persona.id,
-    tipoDocumento: persona.tipoDocumento,
+    establecimientoId: persona.establecimientoId ?? null,
+    tipoDocumento: normalizarTipoDocumento(persona.tipoDocumento),
     numeroDocumento: persona.numeroDocumento,
     complemento: persona.complemento,
     lugarExpedicion: persona.lugarExpedicion,
@@ -170,12 +173,17 @@ function mapPaciente(persona) {
     telefono: persona.telefono,
     telefonoMovil: persona.telefonoMovil,
     direccion: persona.direccion,
+    zona: persona.domicilioZona?.zona ?? null,
+    correoContacto: persona.correoContacto,
+    nombreContacto: persona.nombreContacto,
+    numeroContacto: persona.numeroContacto,
 
     rol: afiliacionPropia || afiliacionCerrada ? 'TITULAR' : relacion ? 'BENEFICIARIO' : null,
     parentesco: relacion?.parentesco ?? null,
     titularPersonaId: relacion?.titularPersonaId ?? null,
     titularNombre: relacion?.titular ? nombreCompleto(relacion.titular) : null,
 
+    regional: normalizarRegional(afiliacionPropia?.regional ?? afiliacionDelTitular?.regional ?? afiliacionCerrada?.regional),
     enteGestor: afiliacionPropia?.enteGestor ?? afiliacionCerrada?.enteGestor ?? afiliacionDelTitular?.enteGestor ?? null,
     empleador: afiliacionPropia?.empleador
       ? { id: afiliacionPropia.empleador.id, razonSocial: afiliacionPropia.empleador.razonSocial }
@@ -194,6 +202,7 @@ function mapPaciente(persona) {
 
 /** Include de Prisma necesario para que mapPaciente tenga todo lo que precisa. */
 const INCLUDE_PACIENTE = {
+  domicilioZona: { select: { zona: true } },
   afiliaciones: {
     include: { empleador: true },
     orderBy: { fechaInicio: 'desc' },

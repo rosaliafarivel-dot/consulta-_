@@ -4,37 +4,38 @@
   <ng-container *ngIf="vista === 'busqueda'">
     <div class="page-header">
       <div class="page-header-left">
-        <h1 class="page-titulo">Generación de Carnets</h1>
-        <p class="page-subtitulo">Busque un asegurado por CI, matrícula o nombre para generar su carnet en PDF</p>
+        <h1 class="page-titulo">{{ soloKardex ? 'Kardex de afiliados' : 'Generación de Carnets' }}</h1>
+      </div>
+      <div class="carnet-acciones" *ngIf="!soloKardex">
+        <ion-button fill="outline" (click)="vista = 'bitacora'">Bitácora de carnets</ion-button>
+        <ion-button *ngIf="puedeConfigurarFirma" fill="outline" (click)="vista = 'firmas'">Firmas regionales</ion-button>
       </div>
     </div>
 
     <div class="busqueda-form">
-      <div class="seccion-titulo">Buscar asegurado</div>
+      <div class="seccion-titulo">Buscar afiliado</div>
 
       <ion-item>
-        <ion-label position="stacked">CI, matrícula o nombre</ion-label>
+        <ion-label position="stacked">Nombre, apellido, CI, matrícula o número de carnet</ion-label>
         <ion-input
-          [(ngModel)]="termino"
-          placeholder="Ej. 7123456, 1980-0510-ABC o Quispe"
+          [value]="termino"
+          placeholder="Ej. Maria Quispe, 7123456 o 2026-000001"
           type="text"
+          (ionFocus)="abrirSugerencias()"
+          (ionInput)="buscarTermino($event.detail.value ?? '')"
           (keyup.enter)="buscar()">
         </ion-input>
       </ion-item>
 
-      <div *ngIf="termino.trim().length > 0 && !terminoValido" class="hint-busqueda">
-        <ion-icon name="information-circle-outline"></ion-icon>
-        Ingrese al menos 3 caracteres para buscar
-      </div>
+      <p *ngIf="buscando" class="hint-busqueda" role="status">
+        <ion-spinner name="crescent" aria-hidden="true"></ion-spinner>
+        Consultando el padrón…
+      </p>
 
-      <div class="botones-accion" style="margin-top:16px">
-        <ion-button expand="block" color="primary" (click)="buscar()" [disabled]="!terminoValido || buscando">
-          <ion-icon name="search-outline" slot="start" *ngIf="!buscando"></ion-icon>
-          <ion-spinner name="crescent" slot="start" *ngIf="buscando"></ion-spinner>
-          {{ buscando ? 'Buscando...' : 'Buscar' }}
-        </ion-button>
-        <ion-button expand="block" fill="outline" color="medium" (click)="limpiar()" *ngIf="estadoBusqueda !== 'idle' || errorBusqueda">
-          Limpiar
+      <div class="botones-accion" *ngIf="errorBusqueda || estadoBusqueda === 'encontrado'">
+        <ion-button *ngIf="errorBusqueda" fill="outline" (click)="buscar()">Reintentar búsqueda</ion-button>
+        <ion-button *ngIf="estadoBusqueda === 'encontrado'" fill="outline" color="medium" (click)="buscarTermino('')">
+          Buscar otro afiliado
         </ion-button>
       </div>
     </div>
@@ -48,34 +49,34 @@
     <!-- No encontrado -->
     <div class="sin-resultados" *ngIf="estadoBusqueda === 'no_encontrado'">
       <ion-icon name="person-remove-outline"></ion-icon>
-      <p>No se encontró a nadie con <strong>{{ termino }}</strong></p>
+      <p *ngIf="termino.trim(); else sinAfiliados">No se encontró a nadie con <strong>{{ termino }}</strong></p>
+      <ng-template #sinAfiliados><p>No hay afiliados para mostrar.</p></ng-template>
     </div>
 
     <!-- Varias coincidencias -->
-    <div class="lista-resultados" *ngIf="estadoBusqueda === 'elegir'">
-      <div class="seccion-titulo">Coincidencias ({{ coincidencias.length }})</div>
-      <ion-card class="registro-card" *ngFor="let c of coincidencias">
-        <ion-card-content>
-          <div class="registro-info">
-            <div class="avatar-iniciales" [class.avatar-beneficiario]="c.rol === 'BENEFICIARIO'">
-              {{ c.nombres[0] }}{{ c.primerApellido[0] }}
-            </div>
-            <div class="datos-persona">
-              <h3>{{ c.nombreCompleto }}</h3>
-              <p>
-                CI: {{ c.numeroDocumento || 'sin documento' }} {{ c.lugarExpedicion }}
-                <span *ngIf="c.matricula"> · Mat. {{ c.matricula }}</span>
-              </p>
-              <p>
-                <ion-badge [color]="c.rol === 'BENEFICIARIO' ? 'tertiary' : 'primary'">{{ c.rol || 'SIN ROL' }}</ion-badge>
-              </p>
-            </div>
-          </div>
-          <ion-button expand="block" fill="outline" (click)="seleccionar(c)" [disabled]="buscando">
-            Elegir
-          </ion-button>
-        </ion-card-content>
-      </ion-card>
+    <div *ngIf="estadoBusqueda === 'elegir'">
+      <div class="lista-resultados" role="group" aria-label="Afiliados encontrados">
+        <ion-item *ngFor="let c of coincidencias" button detail (click)="seleccionar(c)" [disabled]="buscando">
+          <ion-label class="ion-text-wrap">
+            <h3>{{ c.nombreCompleto }}</h3>
+            <p>
+              {{ c.numeroDocumento || 'Sin documento' }} {{ c.lugarExpedicion }}
+              <span *ngIf="c.matricula"> · Mat. {{ c.matricula }}</span>
+              <span *ngIf="c.carnetEncontrado as carnet"> · Carnet {{ codigoCarnetBusqueda(carnet) }}</span>
+              <span *ngIf="c.rol"> · {{ c.rol | titlecase }}</span>
+            </p>
+          </ion-label>
+        </ion-item>
+      </div>
+      <nav class="botones-accion" *ngIf="paginasBusqueda > 1" aria-label="Páginas de coincidencias">
+        <ion-button fill="outline" size="small" (click)="buscar(paginaBusqueda - 1)" [disabled]="paginaBusqueda <= 1">
+          Anterior
+        </ion-button>
+        <span>Página {{ paginaBusqueda }} de {{ paginasBusqueda }}</span>
+        <ion-button fill="outline" size="small" (click)="buscar(paginaBusqueda + 1)" [disabled]="paginaBusqueda >= paginasBusqueda">
+          Siguiente
+        </ion-button>
+      </nav>
     </div>
 
     <!-- Resultados -->
@@ -96,7 +97,8 @@
             </div>
             <div class="datos-persona">
               <h3>{{ asegurado.nombreCompleto }}</h3>
-              <p>CI: {{ asegurado.numeroDocumento || 'sin documento' }} {{ asegurado.lugarExpedicion }}</p>
+              <p>CI: {{ asegurado.numeroDocumento || 'sin documento' }} {{ asegurado.lugarExpedicion }} · Matrícula: {{ asegurado.matricula || 'sin matrícula' }}</p>
+              <p *ngIf="conteos && !soloKardex">Carnets emitidos del titular: {{ conteos.titular }}</p>
               <p>
                 <span class="estado-badge" [ngClass]="asegurado.derechos.vigente ? 'estado-activo' : 'estado-inactivo'">
                   {{ asegurado.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos' }}
@@ -105,15 +107,19 @@
               </p>
             </div>
           </div>
-          <ion-button expand="block" color="primary" (click)="generarCarnetAsegurado()">
+          <ion-button *ngIf="!soloKardex" expand="block" color="primary" (click)="generarCarnetAsegurado()">
             <ion-icon name="card-outline" slot="start"></ion-icon>
             Generar Carnet de Asegurado
+          </ion-button>
+          <ion-button expand="block" fill="outline" (click)="verKardex()">
+            <ion-icon name="document-text-outline" slot="start"></ion-icon>
+            Ver kardex del titular
           </ion-button>
         </ion-card-content>
       </ion-card>
 
       <!-- Beneficiarios -->
-      <ng-container *ngIf="beneficiarios.length > 0">
+      <ng-container *ngIf="!soloKardex && beneficiarios.length > 0">
         <div class="seccion-titulo" style="margin-top:8px">
           Beneficiarios ({{ beneficiarios.length }})
         </div>
@@ -131,7 +137,8 @@
               </div>
               <div class="datos-persona">
                 <h3>{{ b.nombreCompleto }}</h3>
-                <p>CI: {{ b.numeroDocumento || 'sin documento' }} {{ b.lugarExpedicion }}</p>
+                <p>CI: {{ b.numeroDocumento || 'sin documento' }} {{ b.lugarExpedicion }} · Matrícula: {{ b.matricula || 'sin matrícula' }}</p>
+                <p *ngIf="conteos">Carnets emitidos: {{ conteos.porPersona[b.id] || 0 }}</p>
                 <p>
                   <span class="estado-badge" [ngClass]="b.derechos.vigente ? 'estado-activo' : 'estado-inactivo'">
                     {{ b.derechos.vigente ? 'Vigente' : 'Sin derechos' }}
@@ -148,26 +155,103 @@
         </ion-card>
       </ng-container>
 
-      <div class="sin-resultados" *ngIf="beneficiarios.length === 0">
+      <div class="sin-resultados" *ngIf="!soloKardex && beneficiarios.length === 0">
         <ion-icon name="information-circle-outline"></ion-icon>
         <p>No hay beneficiarios activos registrados para este asegurado</p>
       </div>
     </ng-container>
   </ng-container>
 
+  <section class="carnet-wrapper" *ngIf="vista === 'kardex' && asegurado">
+    <div class="carnet-toolbar">
+      <ion-button fill="clear" (click)="volverBusqueda()">
+        <ion-icon name="chevron-back" slot="start"></ion-icon> Volver a la búsqueda
+      </ion-button>
+    </div>
+    <h1 class="page-titulo">Kardex de afiliados</h1>
+    <h2 class="carnet-titulo">{{ asegurado.nombreCompleto }}</h2>
+    <p>Matrícula {{ asegurado.matricula || 'sin registrar' }}</p>
+    <div class="cargando-contenedor" *ngIf="cargandoKardex" role="status">
+      <ion-spinner name="crescent"></ion-spinner> Cargando kardex
+    </div>
+    <div class="sin-resultados" *ngIf="errorKardex">
+      <p>No se pudo consultar el kardex.</p>
+      <ion-button size="small" fill="outline" (click)="cargarKardex()">Reintentar</ion-button>
+    </div>
+    <ng-container *ngIf="kardex as historial">
+      <h3 class="seccion-titulo">Afiliaciones</h3>
+      <ion-list *ngIf="historial.afiliaciones.length; else sinAfiliaciones">
+        <ion-item *ngFor="let a of historial.afiliaciones">
+          <ion-label>
+            <h4>{{ condicionLabel(a.condicion) }}<ng-container *ngIf="a.empleador"> · {{ a.empleador.razonSocial }}</ng-container></h4>
+            <p>{{ a.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ a.fechaFin ? (a.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }} · {{ a.estado }}</p>
+            <p *ngIf="a.regional">Regional {{ a.regional }}</p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+      <ng-template #sinAfiliaciones><p>Sin afiliaciones registradas.</p></ng-template>
+
+      <h3 class="seccion-titulo">Relaciones familiares</h3>
+      <ion-list *ngIf="historial.relaciones.length; else sinRelaciones">
+        <ion-item *ngFor="let r of historial.relaciones">
+          <ion-label>
+            <h4>{{ r.beneficiarioNombre }} · {{ relacionLabel(r.parentesco) }}</h4>
+            <p>{{ r.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ r.fechaFin ? (r.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }} · {{ r.estado }}</p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+      <ng-template #sinRelaciones><p>Sin vínculos registrados.</p></ng-template>
+
+      <h3 class="seccion-titulo">Bajas del titular</h3>
+      <ion-list *ngIf="historial.bajas.length; else sinBajas">
+        <ion-item *ngFor="let baja of historial.bajas">
+          <ion-label>
+            <h4>{{ baja.fechaHechoGenerador | date:'dd/MM/yyyy':'UTC' }} · {{ baja.estado }}</h4>
+            <p>{{ baja.causal.split('_').join(' ') }}</p>
+            <p *ngIf="baja.cesantiaHasta">Cesantía hasta {{ baja.cesantiaHasta | date:'dd/MM/yyyy':'UTC' }}</p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+      <ng-template #sinBajas><p>Sin bajas registradas.</p></ng-template>
+
+      <h3 class="seccion-titulo">Carnets emitidos</h3>
+      <p>{{ conteos?.titular || 0 }} del titular · {{ conteos?.grupo || 0 }} en total para este grupo familiar</p>
+      <ion-list aria-label="Emisiones recientes" *ngIf="historial.emisiones.length">
+        <ion-item *ngFor="let emision of historial.emisiones">
+          <ion-label>
+            <h4>{{ numeroEmision(emision.gestion, emision.numero) }} · {{ emision.nombreCompleto }}</h4>
+            <p>{{ emision.emitidoEn | date:'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="emision.matricula"> · {{ emision.matricula }}</ng-container></p>
+          </ion-label>
+        </ion-item>
+      </ion-list>
+    </ng-container>
+  </section>
+
+  <section class="carnet-wrapper" *ngIf="vista === 'bitacora' || vista === 'firmas'">
+    <ion-button fill="clear" (click)="volverBusqueda()">
+      <ion-icon name="chevron-back" slot="start"></ion-icon>Volver a Carnets
+    </ion-button>
+    <app-carnets-gestion [modo]="vista"></app-carnets-gestion>
+  </section>
+
   <!-- ───── VISTA CARNET ───── -->
   <ng-container *ngIf="vista === 'carnet'">
 
     <div class="carnet-toolbar">
-      <div class="back-link" (click)="volverBusqueda()">
-        <ion-icon name="chevron-back"></ion-icon> Volver
-      </div>
+      <ion-button fill="clear" (click)="volverBusqueda()" [disabled]="generando || emitiendo || subiendoFoto">
+        <ion-icon name="chevron-back" slot="start"></ion-icon> Volver
+      </ion-button>
       <div class="carnet-acciones">
-        <ion-button fill="outline" (click)="descargar()" [disabled]="!pdfUrl || generando">
+        <ion-button *ngIf="!emitido" color="primary" (click)="emitir()" [disabled]="!pdfUrl || opcionesBloqueadas">
+          <ion-icon name="card-outline" slot="start" *ngIf="!emitiendo"></ion-icon>
+          <ion-spinner name="crescent" slot="start" *ngIf="emitiendo"></ion-spinner>
+          {{ integrantesLabel }}
+        </ion-button>
+        <ion-button *ngIf="emitido" fill="outline" (click)="descargar()" [disabled]="!pdfUrl">
           <ion-icon name="download-outline" slot="start"></ion-icon>
           Descargar PDF
         </ion-button>
-        <ion-button color="primary" (click)="imprimir()" [disabled]="!pdfUrl || generando">
+        <ion-button color="primary" (click)="imprimir()" [disabled]="!emitido || !pdfUrl">
           <ion-icon name="print-outline" slot="start"></ion-icon>
           Imprimir
         </ion-button>
@@ -176,11 +260,35 @@
 
     <div class="carnet-wrapper">
       <h2 class="carnet-titulo">{{ tituloCarnet }}</h2>
+      <p class="nota-estado" *ngIf="personaUnica && conteos">
+        Matrícula {{ personaUnica.matricula || 'sin registrar' }} · Carnets emitidos: {{ conteos.porPersona[personaUnica.id] || 0 }}
+      </p>
+      <p class="nota-estado" *ngIf="!emitido && carnets.length">Cantidad a emitir: {{ carnets.length }}</p>
+      <ng-container *ngIf="emitido">
+        <p class="nota-estado" role="status">{{ carnets.length }} {{ carnets.length === 1 ? 'carnet registrado' : 'carnets registrados' }}.</p>
+        <ul>
+          <li *ngFor="let carnet of carnets">{{ carnet.numeroEmision }} · {{ carnet.nombreCompleto }}</li>
+        </ul>
+      </ng-container>
 
-      <ion-segment [value]="variante" (ionChange)="cambiarVariante($any($event.detail.value))" class="carnet-variante">
+      <ion-segment [value]="variante" (ionChange)="cambiarVariante($any($event.detail.value))" [disabled]="opcionesBloqueadas" class="carnet-variante">
         <ion-segment-button value="normal"><ion-label>Letra normal</ion-label></ion-segment-button>
         <ion-segment-button value="grande"><ion-label>Letra grande</ion-label></ion-segment-button>
       </ion-segment>
+
+      <div class="carnet-opciones" *ngIf="carnets.length">
+        <ion-item>
+          <ion-select label="Tipografía" labelPlacement="stacked" interface="popover" [value]="tipografia"
+                      [disabled]="opcionesBloqueadas" (ionChange)="cambiarTipografia($event.detail.value)">
+            <ion-select-option *ngFor="let letra of tipografias" [value]="letra.valor">{{ letra.etiqueta }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+        <ion-item *ngFor="let carnet of carnets; let indice = index">
+          <ion-input [label]="carnets.length > 1 ? 'Teléfono de referencia de ' + carnet.nombreCompleto : 'Teléfono de referencia'"
+                     labelPlacement="stacked" [value]="carnet.telefonoReferencia" type="tel" inputmode="tel" [maxlength]="30"
+                     [disabled]="opcionesBloqueadas" (ionChange)="cambiarTelefonoReferencia(indice, $event)"></ion-input>
+        </ion-item>
+      </div>
 
       <p class="nota-estado" *ngFor="let aviso of avisos">
         <ion-icon name="warning-outline"></ion-icon> {{ aviso }}
@@ -198,20 +306,18 @@
         </div>
         <div class="foto-texto">
           <strong>{{ fotoActual ? 'Foto del carnet' : 'Sin foto' }}</strong>
-          <small *ngIf="puedeEditarFoto">Se recorta al marco del carnet y queda guardada para los próximos.</small>
-          <small *ngIf="!puedeEditarFoto">Solo afiliación o administración pueden cambiar la foto.</small>
         </div>
-        <div class="foto-botones" *ngIf="puedeEditarFoto">
-          <input #archivoFoto type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="fotoElegida($event)">
-          <ion-button size="small" fill="outline" (click)="elegirFoto()" [disabled]="subiendoFoto || generando">
-            <ion-spinner name="crescent" slot="start" *ngIf="subiendoFoto"></ion-spinner>
+        <div class="foto-botones" *ngIf="puedeEditarFoto && !emitido">
+          <ion-button size="small" fill="outline" (click)="abrirEditorFoto()" [disabled]="opcionesBloqueadas">
+            <ion-icon name="camera-outline" slot="start"></ion-icon>
             {{ fotoActual ? 'Cambiar foto' : 'Agregar foto' }}
           </ion-button>
-          <ion-button size="small" fill="clear" color="danger" (click)="quitarFoto()" *ngIf="fotoActual" [disabled]="subiendoFoto || generando">
+          <ion-button size="small" fill="clear" color="danger" (click)="quitarFoto()" *ngIf="fotoActual" [disabled]="opcionesBloqueadas">
             Quitar
           </ion-button>
         </div>
       </div>
+
 
       <div class="cargando-contenedor" *ngIf="generando">
         <ion-spinner name="crescent"></ion-spinner>
@@ -224,9 +330,24 @@
         <ion-button fill="outline" size="small" (click)="volverBusqueda()">Volver</ion-button>
       </div>
 
-      <iframe #marco *ngIf="pdfUrl && !generando" class="carnet-marco" title="Vista previa del carnet (PDF)" [src]="pdfUrl"></iframe>
+      <div class="controles-visor" *ngIf="pdfUrl && !generando && !editandoFoto">
+        <ion-select label="Acercamiento" interface="popover" [value]="zoomPdf ?? 'ajustar'"
+                    (ionChange)="seleccionarZoomPdf($event.detail.value === 'ajustar' ? null : $event.detail.value)">
+          <ion-select-option value="ajustar">Ajustar al ancho</ion-select-option>
+          <ion-select-option *ngFor="let nivel of nivelesZoomPdf" [value]="nivel">{{ nivel }} %</ion-select-option>
+        </ion-select>
+      </div>
+      <div class="visor-y-editor" [class.visor-y-editor--foto]="editandoFoto">
+      <app-editor-foto-carnet *ngIf="editandoFoto" [guardando]="subiendoFoto"
+        (vistaPrevia)="vistaPreviaEncuadre($event)" (confirmar)="guardarFoto($event)" (cancelar)="cerrarEditorFoto()"></app-editor-foto-carnet>
+        <div class="visor-carnet">
+          <p class="nota-estado" *ngIf="editandoFoto">Vista previa del carnet</p>
+          <iframe #marco *ngIf="(pdfEncuadreUrl ?? pdfUrl) as visor" [hidden]="generando"
+            class="carnet-marco" title="Vista previa del carnet (PDF)" [src]="visor"></iframe>
+        </div>
+      </div>
 
-      <p class="carnet-nota" *ngIf="pdfUrl && !generando">
+      <p class="carnet-nota" *ngIf="pdfUrl && emitido && !generando">
         <ion-icon name="information-circle-outline"></ion-icon>
         El PDF tiene dos hojas de 86 × 54 mm por carnet (frente y reverso). Si su navegador no muestra la vista previa,
         use «Descargar PDF».

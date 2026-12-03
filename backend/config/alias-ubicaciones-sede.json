@@ -1,0 +1,10 @@
+{
+  "LP-REGIONAL-SOPOCACHI": ["Policlinico La Paz", "Policonsultorio La Paz"],
+  "LP-HOSP-OBRAJES": ["Hospital Obrajes"],
+  "LP-OFICINA-NACIONAL": ["EDIFICIO - OFICINA ADMINISTRATIVA 1C", "Oficinas Administrativas Obrajes 1- C", "Oficina Administrativa 1C"],
+  "SC-REGIONAL": ["Policlinico Santa Cruz", "Policonsultorio Santa Cruz", "Hospital Santa Cruz"],
+  "CB-REGIONAL": ["Policlinico Cochabamba", "Policonsultorio Cochabamba"],
+  "TJ-REGIONAL": ["Policlinico Tarija", "Policonsultorio Tarija"],
+  "OR-REGIONAL": ["Policlinico Oruro", "Policonsultorio Oruro"],
+  "PT-REGIONAL": ["Policlinico Potosi", "Policonsultorio Potosi"]
+}

@@ -1,0 +1,19 @@
+{
+  "LP-OFICINA-NACIONAL": ["Oficina Nacional", "Administracion Central", "Oficina Nacional Administracion Central", "Nacional", "Central"],
+  "LP-REGIONAL-SOPOCACHI": ["La Paz", "Regional La Paz", "Sopocachi", "Policonsultorio Sopocachi", "Regional La Paz Policonsultorio Sopocachi"],
+  "LP-HOSP-OBRAJES": ["Hospital", "Obrajes", "Hospital Obrajes", "Hospital de Obrajes", "Hospital Caja de Salud de Caminos", "Hospital de segundo nivel de Obrajes", "Hospital La Paz", "Hospital segundo nivel La Paz Obrajes"],
+  "CB-REGIONAL": ["Cochabamba", "Regional Cochabamba"],
+  "SC-REGIONAL": ["Santa Cruz", "Regional Santa Cruz", "Santa Cruz de la Sierra"],
+  "OR-REGIONAL": ["Oruro", "Regional Oruro"],
+  "PT-REGIONAL": ["Potosi", "Regional Potosi"],
+  "CH-REGIONAL": ["Chuquisaca", "Regional Chuquisaca", "Sucre", "Regional Sucre"],
+  "TJ-REGIONAL": ["Tarija", "Regional Tarija"],
+  "BN-REGIONAL": ["Beni", "Regional Beni", "Trinidad", "Regional Trinidad"],
+  "PD-REGIONAL": ["Pando", "Regional Pando", "Cobija", "Regional Cobija"],
+  "LP-OFICINA-REGIONAL": ["Oficina Regional La Paz", "Oficina Regional Miraflores", "Oficina Regional Zona Sur", "Oficina Regional Miraflores Zona Sur", "Gil Tapia Rada"],
+  "TJ-OFICINA-YACUIBA": ["Yacuiba", "Oficina Yacuiba", "Regional Yacuiba", "Yacuiba Tarija", "Tarija Yacuiba"],
+  "BN-REGIONAL-RIBERALTA": ["Riberalta", "Regional Riberalta", "Riberalta Beni", "Beni Riberalta"],
+  "PT-POLICONSULTORIO-UYUNI": ["Uyuni", "Policonsultorio Uyuni", "Uyuni Potosi", "Potosi Uyuni"],
+  "LP-POLICLINICO-EL-ALTO": ["El Alto", "Policlinico El Alto", "Policonsultorio El Alto", "Regional El Alto"],
+  "PT-REGIONAL-TUPIZA": ["Tupiza", "Regional Tupiza", "Potosi Tupiza"]
+}

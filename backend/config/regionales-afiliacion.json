@@ -1,0 +1,13 @@
+{
+  "La Paz": ["LP-REGIONAL-SOPOCACHI", "LP-OFICINA-NACIONAL", "LP-HOSP-OBRAJES", "LP-OFICINA-REGIONAL", "LP-POLICLINICO-EL-ALTO"],
+  "Cochabamba": ["CB-REGIONAL"],
+  "Santa Cruz": ["SC-REGIONAL"],
+  "Oruro": ["OR-REGIONAL"],
+  "Potosí": ["PT-REGIONAL", "PT-POLICONSULTORIO-UYUNI"],
+  "Sucre": ["CH-REGIONAL"],
+  "Tarija": ["TJ-REGIONAL", "TJ-OFICINA-YACUIBA"],
+  "Trinidad": ["BN-REGIONAL"],
+  "Cobija": ["PD-REGIONAL"],
+  "Tupiza": ["PT-REGIONAL-TUPIZA"],
+  "Riberalta": ["BN-REGIONAL-RIBERALTA"]
+}

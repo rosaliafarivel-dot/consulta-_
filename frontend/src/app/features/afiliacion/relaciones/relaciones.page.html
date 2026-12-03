@@ -19,34 +19,43 @@
 
     <!-- Alta -->
     <app-section-card *ngIf="mostrandoAlta" titulo="Nuevo vínculo familiar">
-      <div class="form-grid">
-        <app-form-field label="Documento del titular" [required]="true">
-          <ion-input type="text" [(ngModel)]="docTitular" (keyup.enter)="buscarTitular()" placeholder="Ej. 7123456"></ion-input>
+      <div class="buscador-persona">
+        <app-form-field label="Buscar titular" [required]="true" hint="CI, certificado de nacimiento, pasaporte, C.E. o nombre">
+          <ion-input type="text" [(ngModel)]="docTitular" (ionFocus)="abrirListaTitulares()" (ionBlur)="cerrarListaTitulares()" (ionInput)="alEscribirTitular($event)" placeholder="Escriba nombre o documento"></ion-input>
         </app-form-field>
-        <ion-button size="small" fill="outline" (click)="buscarTitular()" [disabled]="buscandoTitular">
-          <ion-icon slot="start" name="search-outline"></ion-icon>Buscar titular
-        </ion-button>
+        <div class="resultados-persona" *ngIf="listaTitularesAbierta">
+          <div class="resultado-vacio" *ngIf="cargandoTitulares">Buscando titulares…</div>
+          <button type="button" *ngFor="let p of titulares; trackBy: trackPorId" (mousedown)="$event.preventDefault()" (click)="elegirTitular(p)">
+            <strong>{{ p.nombreCompleto }}</strong>
+            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }} · Titular vigente</span>
+          </button>
+          <div class="resultado-vacio" *ngIf="!cargandoTitulares && !titulares.length">No se encontró un titular con esos datos.</div>
+        </div>
       </div>
       <p class="hallazgo" *ngIf="titular">
         <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>
         Titular: <strong>{{ titular.nombreCompleto }}</strong> — {{ titular.empleador?.razonSocial || 'sin empleador' }}
       </p>
 
-      <div class="form-grid">
-        <app-form-field label="Documento del beneficiario" [required]="true"
-                        hint="La persona debe existir en el padrón">
-          <ion-input type="text" [(ngModel)]="docBeneficiario" (keyup.enter)="buscarBeneficiario()"></ion-input>
+      <div class="buscador-persona">
+        <app-form-field label="Buscar beneficiario" [required]="true" hint="CI, certificado de nacimiento, pasaporte, C.E. o nombre">
+          <ion-input type="text" [(ngModel)]="docBeneficiario" (ionFocus)="abrirListaBeneficiarios()" (ionBlur)="cerrarListaBeneficiarios()" (ionInput)="alEscribirBeneficiario($event)" placeholder="Escriba nombre o documento"></ion-input>
         </app-form-field>
-        <ion-button size="small" fill="outline" (click)="buscarBeneficiario()" [disabled]="buscandoBeneficiario">
-          <ion-icon slot="start" name="search-outline"></ion-icon>Buscar beneficiario
-        </ion-button>
+        <div class="resultados-persona" *ngIf="listaBeneficiariosAbierta">
+          <div class="resultado-vacio" *ngIf="cargandoBeneficiarios">Buscando personas…</div>
+          <button type="button" *ngFor="let p of beneficiarios" (mousedown)="$event.preventDefault()" (click)="elegirBeneficiario(p)">
+            <strong>{{ p.nombreCompleto }}</strong>
+            <span>{{ etiquetaTipoDocumento(p.tipoDocumento) }} · {{ p.numeroDocumento || 'Sin documento' }}</span>
+          </button>
+          <div class="resultado-vacio" *ngIf="!cargandoBeneficiarios && !beneficiarios.length">No se encontró una persona con esos datos.</div>
+        </div>
       </div>
       <p class="hallazgo" *ngIf="beneficiario">
         <ion-icon name="checkmark-circle" aria-hidden="true"></ion-icon>
         Beneficiario: <strong>{{ beneficiario.nombreCompleto }}</strong> — {{ beneficiario.edad }} años
       </p>
 
-      <div class="form-grid">
+      <div class="form-grid form-grid--pie">
         <app-form-field label="Parentesco" [required]="true">
           <ion-select [(ngModel)]="parentesco" interface="popover" placeholder="Seleccione">
             <ion-select-option *ngFor="let p of parentescos" [value]="p">{{ etiquetaParentesco(p) }}</ion-select-option>
@@ -82,7 +91,17 @@
       subtitulo="No hay relaciones familiares con ese filtro."></app-empty-state>
 
     <ng-container *ngIf="!cargando && relaciones.length">
-      <p class="recuento">{{ relaciones.length }} {{ relaciones.length === 1 ? 'vínculo' : 'vínculos' }}</p>
+      <p class="recuento">{{ totalRelaciones }} {{ totalRelaciones === 1 ? 'vínculo' : 'vínculos' }}</p>
+
+      <nav class="paginacion" *ngIf="totalPaginas > 1" aria-label="Paginación de relaciones familiares">
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina - 1)" [disabled]="pagina <= 1">
+          <ion-icon slot="start" name="chevron-back-outline"></ion-icon>Anterior
+        </ion-button>
+        <span>Página {{ pagina }} de {{ totalPaginas }}</span>
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina + 1)" [disabled]="pagina >= totalPaginas">
+          Siguiente<ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+        </ion-button>
+      </nav>
 
       <ul class="vinculos">
         <li
@@ -116,11 +135,22 @@
           </div>
 
           <div class="vinculo-acciones" *ngIf="r.vigente">
+            <ion-button *ngIf="puedeAcreditar(r)" size="small" fill="outline" (click)="acreditar(r)">Acreditar</ion-button>
             <ion-button size="small" fill="clear" (click)="observar(r)">Observar</ion-button>
             <ion-button size="small" fill="clear" color="danger" (click)="terminar(r)">Terminar</ion-button>
           </div>
         </li>
       </ul>
+
+      <nav class="paginacion" *ngIf="totalPaginas > 1" aria-label="Paginación de relaciones familiares">
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina - 1)" [disabled]="pagina <= 1">
+          <ion-icon slot="start" name="chevron-back-outline"></ion-icon>Anterior
+        </ion-button>
+        <span>Página {{ pagina }} de {{ totalPaginas }}</span>
+        <ion-button fill="outline" size="small" (click)="cambiarPagina(pagina + 1)" [disabled]="pagina >= totalPaginas">
+          Siguiente<ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+        </ion-button>
+      </nav>
     </ng-container>
 
   </app-page-scaffold>

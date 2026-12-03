@@ -1,26 +1,61 @@
 @use '../campos' as campos;
 
-.consulta-campos,
-.consulta-acciones,
-.detalle,
-.estados-fila,
-.estados-nota {
+.vigencia-layout {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.vigencia-panel,
+.coincidencias,
+.detalle {
   @include campos.margen-en-tarjeta;
+  padding-bottom: var(--space-3);
+  min-width: 0;
+}
+
+.vigencia-panel {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .consulta-campos {
   @include campos.caja-de-campo;
 
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  align-items: start;
   gap: var(--space-3);
+
+  app-form-field { min-width: 0; }
 }
 
 .consulta-acciones {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border-soft);
+
+  ion-button { margin: 0; }
+}
+
+.coincidencias {
+  padding-top: 0;
+  background: transparent;
+
+  ion-item {
+    --background: transparent;
+    --padding-start: 0;
+    --inner-padding-end: 0;
+  }
+
+  ion-label h3,
+  ion-label p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .veredicto {
@@ -28,12 +63,13 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
+  border: 1px solid var(--glass-border-soft);
   border-radius: var(--radius-lg);
-  margin-bottom: var(--space-3);
+  min-width: 0;
 
-  ion-icon { font-size: 44px; flex: 0 0 auto; }
+  ion-icon { font-size: 36px; flex: 0 0 auto; }
   h2 { margin: 0 0 4px; font-size: var(--fs-h3); font-weight: var(--fw-bold); }
-  p { margin: 0; color: var(--text-secondary); }
+  p { margin: 0; color: var(--text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
 
   &--ok {
     background: var(--status-success-soft, rgba(15, 118, 110, .10));
@@ -46,6 +82,29 @@
   }
 }
 
+.detalle {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: var(--space-4) var(--space-6);
+
+  div { min-width: 0; }
+
+  dt {
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+    font-size: var(--fs-caption);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-primary);
+    font-weight: var(--fw-medium);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+}
+
 .estados-fila {
   display: flex;
   flex-wrap: wrap;
@@ -53,25 +112,10 @@
 }
 
 .estados-nota {
-  margin: var(--space-3) 0 0;
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--glass-border-soft);
   font-size: var(--fs-caption);
   color: var(--text-secondary);
-}
-
-.detalle {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-2) var(--space-4);
-
-  div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: 6px 0;
-    border-bottom: 1px solid var(--glass-border-soft, rgba(0, 0, 0, .06));
-  }
-
-  dt { color: var(--text-secondary); font-size: var(--fs-caption); }
-  dd { margin: 0; font-weight: var(--fw-medium); text-align: right; }
+  line-height: 1.5;
 }

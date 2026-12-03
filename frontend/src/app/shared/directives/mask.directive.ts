@@ -6,8 +6,13 @@ import { NgControl } from '@angular/forms';
  * tanto en el FormControl como en el elemento nativo para que Ionic refleje el
  * valor. Soporta:
  *   - 'ci': solo dígitos, máximo 10.
+ *   - 'digitos': solo dígitos.
  *   - 'bp': dígitos y una sola '/', autoinsertada tras 3 dígitos → NNN/NNN.
  *   - 'mayusculas': texto en mayúsculas, conservando tildes y ñ.
+ *   - 'letras': sólo letras y espacios, en mayúsculas.
+ *   - 'alfanumerico': letras, números y espacios, en mayúsculas.
+ *   - 'correo': letras/números, punto y un único @.
+ *   - 'codigo-registro': letras, dígitos, guion, barra y punto.
  * Escucha `ionInput` (web components de Ionic) e `input` (inputs nativos).
  */
 @Directive({
@@ -15,7 +20,7 @@ import { NgControl } from '@angular/forms';
   selector: '[appMask]'
 })
 export class MaskDirective {
-  @Input('appMask') tipo: 'ci' | 'bp' | 'mayusculas' = 'ci';
+  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'mayusculas' | 'letras' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
 
   constructor(
     private readonly el: ElementRef<HTMLElement>,
@@ -43,6 +48,11 @@ export class MaskDirective {
     switch (this.tipo) {
       case 'bp': return this.sanearBp(bruto);
       case 'mayusculas': return bruto.toUpperCase();
+      case 'letras': return this.sanearLetras(bruto);
+      case 'alfanumerico': return this.sanearAlfanumerico(bruto);
+      case 'correo': return this.sanearCorreo(bruto);
+      case 'digitos': return bruto.replace(/\D/g, '');
+      case 'codigo-registro': return bruto.replace(/[^\p{L}0-9./-]/gu, '');
       default: return this.sanearCi(bruto);
     }
   }
@@ -74,6 +84,20 @@ export class MaskDirective {
       return `${limpio.slice(0, 3)}/${limpio.slice(3, 6)}`;
     }
     return limpio;
+  }
+
+  private sanearLetras(bruto: string): string {
+    return bruto.toUpperCase().replace(/[^\p{L}\s]/gu, '').replace(/\s{2,}/g, ' ');
+  }
+
+  private sanearAlfanumerico(bruto: string): string {
+    return bruto.toUpperCase().replace(/[^\p{L}\d\s]/gu, '').replace(/\s{2,}/g, ' ');
+  }
+
+  private sanearCorreo(bruto: string): string {
+    const limpio = bruto.toLowerCase().replace(/[^a-z0-9@.]/g, '');
+    const [usuario, ...resto] = limpio.split('@');
+    return resto.length ? `${usuario}@${resto.join('')}` : usuario;
   }
 
   private escribir(saneado: string): void {

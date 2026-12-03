@@ -91,7 +91,7 @@ function validar(d) {
       `causal debe ser una de: ${reglas.CAUSALES_ELEGIBLES.join(', ')}`);
   }
   if (definicion.exigeDetalle && !texto(d.causalDetalle)) {
-    throw new ApiError(400, 'detalle_requerido', 'Con la causal OTRO hay que detallar de qué se trata');
+    throw new ApiError(400, 'detalle_requerido', 'Describa el motivo de esta baja');
   }
   if (!d.fechaHechoGenerador) {
     throw new ApiError(400, 'datos_invalidos', 'La fecha del hecho que origina la baja es requerida');

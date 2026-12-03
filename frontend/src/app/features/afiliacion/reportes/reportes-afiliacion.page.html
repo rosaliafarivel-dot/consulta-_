@@ -1,0 +1,113 @@
+<ion-content>
+  <app-page-scaffold titulo="Reportes de afiliación">
+    <div acciones class="reportes-accesos">
+      <ion-button fill="outline" routerLink="/afiliacion/saneamiento">Saneamiento</ion-button>
+      <ion-button *ngIf="puedeConsultarLegado" fill="outline" routerLink="/afiliacion/padron-legado">Padrón anterior</ion-button>
+    </div>
+
+    <div class="reportes">
+      <app-section-card titulo="Reporte de titular y beneficiarios">
+        <div class="reporte-panel">
+          <form class="busqueda" (ngSubmit)="buscarTitulares()">
+            <app-form-field label="Buscar titular">
+              <ion-input name="busqueda" type="search" aria-label="Buscar titular" [(ngModel)]="busqueda"
+                placeholder="Nombre, documento o matrícula" [disabled]="cargandoBusqueda"></ion-input>
+            </app-form-field>
+            <ion-button type="submit" [disabled]="!busqueda.trim() || cargandoBusqueda">
+              <ion-icon slot="start" name="search-outline"></ion-icon>
+              Buscar
+            </ion-button>
+          </form>
+
+          <app-loading-state *ngIf="cargandoBusqueda"></app-loading-state>
+          <p role="alert" class="error" *ngIf="errorBusqueda">{{ errorBusqueda }}</p>
+
+          <ng-container *ngIf="!cargandoBusqueda && resultados as pagina">
+            <p class="reporte-vacio" *ngIf="!pagina.items.length">No se encontraron titulares.</p>
+            <ion-list class="reporte-resultados" *ngIf="pagina.items.length">
+              <ion-item *ngFor="let titular of pagina.items" button detail (click)="mostrarReporte(titular.id)">
+                <ion-label>
+                  <h3>{{ titular.nombreCompleto }}</h3>
+                  <p>{{ documento(titular) }} · Matrícula {{ titular.matricula || '—' }}</p>
+                </ion-label>
+              </ion-item>
+            </ion-list>
+            <app-paginador [pagina]="pagina.page" [porPagina]="pagina.limit" [total]="pagina.total"
+              (paginaCambio)="buscarPagina($event)"></app-paginador>
+          </ng-container>
+        </div>
+      </app-section-card>
+
+      <app-loading-state *ngIf="cargandoReporte"></app-loading-state>
+      <p role="alert" class="error" *ngIf="errorReporte">{{ errorReporte }}</p>
+
+      <app-section-card *ngIf="reporte as r" titulo="Grupo familiar">
+        <div class="reporte-panel">
+          <div class="reporte-acciones">
+            <ion-button fill="outline" (click)="imprimir()">
+              <ion-icon slot="start" name="print-outline"></ion-icon>
+              Imprimir reporte
+            </ion-button>
+          </div>
+
+          <article #reporteImprimible class="document">
+            <header class="document-head">
+              <span class="institution">INTEGRA</span>
+              <h2>Reporte de grupo familiar</h2>
+              <span class="brand">{{ r.fechaEmision | date:'dd/MM/yyyy' }}</span>
+            </header>
+
+            <div class="meta">
+              <strong>Titular</strong>
+              <span>{{ r.titular.nombreCompleto }}</span>
+              <span class="meta-right">{{ documento(r.titular) }}</span>
+            </div>
+            <div class="meta">
+              <strong>Matrícula</strong>
+              <span>{{ r.titular.matricula || '—' }}</span>
+              <span class="meta-right">Nacimiento {{ r.titular.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</span>
+            </div>
+            <div class="meta" *ngIf="r.afiliacion as a">
+              <strong>Afiliación</strong>
+              <span>{{ condicion(a) }} · {{ a.regional || a.enteGestor }}</span>
+              <span class="meta-right">{{ a.empleador?.razonSocial }}</span>
+            </div>
+            <div class="meta">
+              <strong>Derechos</strong>
+              <span>{{ r.titular.derechos.motivo }}</span>
+            </div>
+
+            <h3>Beneficiarios con vínculo vigente ({{ r.beneficiarios.length }})</h3>
+            <p class="reporte-vacio" *ngIf="!r.beneficiarios.length">Este titular no tiene vínculos familiares vigentes.</p>
+            <div class="tabla-contenedor" tabindex="0" role="region" aria-label="Beneficiarios con vínculo vigente" *ngIf="r.beneficiarios.length">
+              <table class="grid report-grid">
+                <thead>
+                  <tr>
+                    <th scope="col" class="left">Beneficiario</th>
+                    <th scope="col">Documento</th>
+                    <th scope="col">Matrícula</th>
+                    <th scope="col">Nacimiento</th>
+                    <th scope="col">Parentesco</th>
+                    <th scope="col">Vínculo</th>
+                    <th scope="col">Derechos</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let b of r.beneficiarios">
+                    <td class="left">{{ b.nombreCompleto }}</td>
+                    <td>{{ documento(b) }}</td>
+                    <td>{{ b.matricula || '—' }}</td>
+                    <td>{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td>
+                    <td>{{ b.parentesco ? parentescos[b.parentesco] : '—' }}</td>
+                    <td>{{ estadosRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
+                    <td>{{ b.derechos.vigente ? 'Vigentes' : 'Sin vigencia' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </app-section-card>
+    </div>
+  </app-page-scaffold>
+</ion-content>

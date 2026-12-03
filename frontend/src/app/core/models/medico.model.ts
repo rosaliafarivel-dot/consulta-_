@@ -7,6 +7,7 @@ export interface Medico {
   mdc_registro_profesional: string;
   mdc_especialidad_id: number;
   mdc_establecimiento_id: number;
+  mdc_sede_id?: number;
   mdc_telefono: string;
   mdc_email: string;
   mdc_usuario_id: number;
@@ -46,6 +47,7 @@ export interface Consultorio {
   cns_id: number;
   cns_nombre: string;
   cns_establecimiento_id: number;
+  cns_sede_id?: number;
   cns_especialidad_id: number;
   cns_piso: number;
   cns_numero: string;

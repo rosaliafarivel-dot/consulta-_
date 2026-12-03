@@ -1,0 +1,67 @@
+.editor-foto {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--ion-color-step-150, #d7d8da);
+  border-radius: 8px;
+}
+
+.visor {
+  flex: 0 1 210px;
+}
+
+video,
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+
+video {
+  object-fit: cover;
+  background: #202328;
+}
+
+[hidden] {
+  display: none;
+}
+
+.controles {
+  flex: 1 1 245px;
+  min-width: 0;
+}
+
+h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.ajustes {
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+
+  label {
+    display: grid;
+    gap: 2px;
+    font-size: 0.875rem;
+  }
+
+  ion-button {
+    justify-self: start;
+  }
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.error {
+  color: var(--ion-color-danger);
+}

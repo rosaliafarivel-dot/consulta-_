@@ -245,3 +245,16 @@
   .credentials-hint { margin-top: 12px; }
   .login-footer { margin-top: 12px; }
 }
+
+.selectores-servidor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+
+  ion-item { min-width: 0; flex: 1 1 11rem; }
+}
+
+.selectores-servidor ion-select::part(text) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

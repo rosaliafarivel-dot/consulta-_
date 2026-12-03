@@ -1,4 +1,6 @@
 import { Component } from '@angular/core';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
 import { ResultadoDerechos } from '../../../core/models/persona.model';
 import {
@@ -27,6 +29,7 @@ export class VerificarDerechosPage {
   resultado: ResultadoDerechos | null = null;
   verificando = false;
   error = '';
+  private consultaActual = 0;
 
   constructor(private padron: PadronService) {}
 
@@ -34,24 +37,39 @@ export class VerificarDerechosPage {
     const documento = this.numeroDocumento.trim();
     if (!documento) return;
 
+    this.resultado = null;
+    const complemento = this.complemento.trim().toUpperCase();
+    this.complemento = complemento;
+    this.consultar(this.padron.verificarDerechos(documento, this.tipoDocumento, complemento || undefined));
+  }
+
+  elegirPersona(id: number): void {
+    this.consultar(this.padron.obtenerPaciente(id).pipe(
+      map(paciente => ({ encontrado: true, paciente, derechos: paciente.derechos }))
+    ));
+  }
+
+  private consultar(consulta: Observable<ResultadoDerechos>): void {
+    const idConsulta = ++this.consultaActual;
     this.verificando = true;
     this.error = '';
-    this.resultado = null;
-
-    this.padron.verificarDerechos(documento, this.tipoDocumento, this.complemento.trim() || undefined)
-      .subscribe({
-        next: resultado => {
-          this.resultado = resultado;
-          this.verificando = false;
-        },
-        error: () => {
-          this.error = 'No se pudo consultar el padrón. Intente nuevamente.';
-          this.verificando = false;
-        }
-      });
+    consulta.subscribe({
+      next: resultado => {
+        if (idConsulta !== this.consultaActual) return;
+        this.resultado = resultado;
+        this.verificando = false;
+      },
+      error: () => {
+        if (idConsulta !== this.consultaActual) return;
+        this.error = 'No se pudo consultar el padrón. Intente nuevamente.';
+        this.verificando = false;
+      },
+    });
   }
 
   limpiar(): void {
+    this.consultaActual++;
+    this.verificando = false;
     this.numeroDocumento = '';
     this.complemento = '';
     this.resultado = null;

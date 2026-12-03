@@ -2,12 +2,15 @@
 
   <!-- LISTADO -->
   <ng-container *ngIf="vista==='listado'">
-    <div class="page-header">
+    <div class="page-header bajas-cabecera">
       <div class="page-header-left">
         <h1 class="page-titulo">Bajas</h1>
-        <p class="page-subtitulo">{{ bajas.length }} trámite(s)</p>
+        <p class="page-subtitulo" *ngIf="!cargandoListado && !errorListado">{{ bajas.length }} trámite(s)</p>
       </div>
-      <div class="page-header-actions hide-on-mobile">
+      <div class="page-header-actions bajas-acciones">
+        <ion-button fill="outline" routerLink="/afiliacion/bajas/lotes">
+          <ion-icon slot="start" name="layers-outline"></ion-icon>Lotes de desvinculación
+        </ion-button>
         <ion-button fill="outline" (click)="verVencimientos()">
           <ion-icon slot="start" name="hourglass-outline"></ion-icon>Vencimientos por edad
         </ion-button>
@@ -17,78 +20,105 @@
       </div>
     </div>
 
-    <ion-searchbar placeholder="Buscar por nombre, documento o matrícula..." debounce="350"
-                   (ionInput)="filtrar($event)"></ion-searchbar>
+    <ion-searchbar placeholder="Buscar por nombre, documento o matrícula" [debounce]="350"
+                   [value]="termino" (ionInput)="filtrar($event.detail.value ?? '')"></ion-searchbar>
 
     <div class="filtros">
-      <ion-select [(ngModel)]="filtroTipo" (ionChange)="cargar()" interface="popover" placeholder="Todo tipo">
+      <ion-select [(ngModel)]="filtroTipo" (ionChange)="filtrar()" aria-label="Tipo de afiliado" interface="popover" placeholder="Todo tipo">
         <ion-select-option value="">Titulares y beneficiarios</ion-select-option>
         <ion-select-option value="TITULAR">Titulares</ion-select-option>
         <ion-select-option value="BENEFICIARIO">Beneficiarios</ion-select-option>
       </ion-select>
-      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" interface="popover" placeholder="Todo estado">
+      <ion-select [(ngModel)]="filtroEstado" (ionChange)="filtrar()" aria-label="Estado de la baja" interface="popover" placeholder="Todo estado">
         <ion-select-option value="">Todo estado</ion-select-option>
         <ion-select-option value="REGISTRADA">Registradas</ion-select-option>
         <ion-select-option value="ANULADA">Anuladas</ion-select-option>
       </ion-select>
     </div>
 
-    <div class="cargando-contenedor" *ngIf="cargando">
+    <div class="cargando-contenedor" *ngIf="cargandoListado">
       <ion-spinner name="crescent"></ion-spinner><p>Cargando...</p>
     </div>
 
-    <div class="sin-resultados" *ngIf="!cargando && bajas.length===0">
+    <div class="sin-resultados" *ngIf="!cargandoListado && errorListado">
+      <p>No se pudieron cargar las bajas.</p>
+      <ion-button fill="outline" size="small" (click)="cargar()">Reintentar</ion-button>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargandoListado && !errorListado && bajas.length===0">
       <ion-icon name="person-remove-outline"></ion-icon>
       <p>No hay bajas registradas con esos criterios</p>
     </div>
 
-    <ion-list *ngIf="!cargando && bajas.length">
-      <ion-item *ngFor="let b of bajas" button detail (click)="verDetalle(b)">
-        <ion-icon slot="start" [name]="b.baj_tipo==='TITULAR' ? 'briefcase-outline' : 'people-outline'"
-                  [color]="b.baj_estado==='ANULADA' ? 'medium' : 'primary'"></ion-icon>
-        <ion-label>
-          <h2>{{ b.persona?.nombreCompleto }}</h2>
-          <p>{{ b.causalEtiqueta }} · {{ b.baj_fecha_hecho_generador | date:'dd/MM/yyyy' }}
-            <span *ngIf="b.empresa"> · {{ b.empresa.razonSocial }}</span>
-          </p>
-          <p class="linea-avisos">
-            <span class="etiqueta etiqueta-anulada" *ngIf="b.baj_estado==='ANULADA'">Anulada</span>
-            <span class="etiqueta etiqueta-cesantia" *ngIf="b.enCesantia">
-              En cesantía hasta {{ b.baj_cesantia_hasta | date:'dd/MM/yyyy' }}
-            </span>
-            <span class="etiqueta etiqueta-atraso" *ngIf="b.plazo.fueraDePlazo">
-              Reportada {{ b.plazo.diasDeAtraso }} día(s) fuera de plazo
-            </span>
-            <span class="etiqueta etiqueta-arrastre" *ngIf="b.beneficiariosArrastrados">
-              {{ b.beneficiariosArrastrados }} beneficiario(s) arrastrado(s)
-            </span>
-          </p>
-        </ion-label>
-      </ion-item>
-    </ion-list>
+    <div class="bajas-listado" *ngIf="!cargandoListado && !errorListado && bajas.length">
+      <div #tablaBajas class="bajas-desplazamiento" role="region" aria-label="Listado de bajas" tabindex="0">
+        <table class="bajas-tabla">
+          <thead>
+            <tr>
+              <th scope="col">Afiliado</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Fecha de baja</th>
+              <th scope="col">Empresa</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let b of bajasEnPagina">
+              <th scope="row">
+                {{ b.persona?.nombreCompleto || 'Sin nombre registrado' }}
+                <small>{{ b.baj_tipo | titlecase }}<ng-container *ngIf="b.persona?.numeroDocumento as documento"> · {{ documento }}</ng-container></small>
+              </th>
+              <td>{{ b.causalEtiqueta }}</td>
+              <td class="fecha-baja">{{ b.baj_fecha_hecho_generador | date:'dd/MM/yyyy' }}</td>
+              <td>{{ b.empresa?.razonSocial || '—' }}</td>
+              <td>
+                <span class="etiqueta" [ngClass]="b.baj_estado === 'ANULADA' ? 'etiqueta-anulada' : 'etiqueta-registrada'">
+                  {{ b.baj_estado | titlecase }}
+                </span>
+                <small *ngIf="b.enCesantia">Cesantía hasta {{ b.baj_cesantia_hasta | date:'dd/MM/yyyy' }}</small>
+                <small *ngIf="b.plazo.fueraDePlazo" class="texto-atraso">Fuera de plazo ({{ b.plazo.diasDeAtraso }} días)</small>
+                <small *ngIf="b.beneficiariosArrastrados">Beneficiarios afectados: {{ b.beneficiariosArrastrados }}</small>
+              </td>
+              <td>
+                <ion-button fill="outline" size="small" (click)="verDetalle(b)"
+                            [attr.aria-label]="'Ver detalle de la baja ' + (b.persona?.nombreCompleto || b.baj_id)">Ver detalle</ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <app-paginador [pagina]="paginaBajas" [total]="bajas.length" [porPagina]="bajasPorPagina"
+                     (paginaCambio)="cambiarPaginaBajas($event)"></app-paginador>
+    </div>
   </ng-container>
 
   <!-- DETALLE -->
-  <ng-container *ngIf="vista==='detalle' && seleccionada as b">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="person-remove-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>{{ b.persona?.nombreCompleto }}</h2>
+  <div class="baja-detalle" *ngIf="vista==='detalle' && seleccionada as b">
+    <ion-button class="baja-volver" fill="clear" (click)="volver()" [disabled]="guardando">
+      <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
+    </ion-button>
+
+    <header class="baja-cabecera">
+      <span class="baja-icono"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon></span>
+      <div class="baja-identidad">
+        <h1>{{ b.persona?.nombreCompleto || 'Detalle de la baja' }}</h1>
         <p>{{ b.causalEtiqueta }}<span *ngIf="b.baj_causal_detalle"> · {{ b.baj_causal_detalle }}</span></p>
       </div>
-    </div>
+      <span class="etiqueta" [ngClass]="b.baj_estado === 'ANULADA' ? 'etiqueta-anulada' : 'etiqueta-registrada'">
+        {{ b.baj_estado | titlecase }}
+      </span>
+    </header>
 
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Trámite</h3>
+    <div class="baja-detalle-secciones">
+      <section class="baja-panel" aria-labelledby="datos-baja">
+        <h2 id="datos-baja">Datos del trámite</h2>
         <dl class="datos-grid">
-          <div><dt>Tipo</dt><dd>{{ b.baj_tipo | titlecase }}</dd></div>
-          <div><dt>Hecho generador</dt><dd>{{ b.baj_fecha_hecho_generador | date:'dd/MM/yyyy' }}</dd></div>
-          <div><dt>Presentación</dt><dd>{{ b.baj_fecha_presentacion | date:'dd/MM/yyyy' }}</dd></div>
+          <div><dt>Tipo de afiliado</dt><dd>{{ b.baj_tipo | titlecase }}</dd></div>
+          <div><dt>Fecha de baja</dt><dd>{{ b.baj_fecha_hecho_generador | date:'dd/MM/yyyy' }}</dd></div>
+          <div><dt>Fecha de presentación</dt><dd>{{ b.baj_fecha_presentacion | date:'dd/MM/yyyy' }}</dd></div>
           <div *ngIf="b.empresa"><dt>Empresa</dt><dd>{{ b.empresa.razonSocial }}</dd></div>
           <div *ngIf="b.baj_meses_cotizados !== null"><dt>Meses cotizados</dt><dd>{{ b.baj_meses_cotizados }}</dd></div>
-          <div><dt>Estado</dt><dd>{{ b.baj_estado | titlecase }}</dd></div>
         </dl>
 
         <p class="aviso aviso-atraso" *ngIf="b.plazo.fueraDePlazo">
@@ -98,141 +128,183 @@
         </p>
         <p class="aviso aviso-cesantia" *ngIf="b.baj_cesantia_hasta">
           <ion-icon name="shield-checkmark-outline"></ion-icon>
-          Conserva prestaciones en especie hasta el {{ b.baj_cesantia_hasta | date:'dd/MM/yyyy' }}.
-          <strong *ngIf="!b.enCesantia"> Ya vencida.</strong>
+          <span>Cobertura por cesantía hasta el {{ b.baj_cesantia_hasta | date:'dd/MM/yyyy' }}.
+            <strong *ngIf="!b.enCesantia">Ya vencida.</strong>
+          </span>
         </p>
         <p class="aviso aviso-arrastre" *ngIf="b.beneficiariosArrastrados">
           <ion-icon name="people-outline"></ion-icon>
-          Arrastró a {{ b.beneficiariosArrastrados }} beneficiario(s): su derecho depende de la
-          vigencia laboral del titular.
+          Beneficiarios afectados por la baja del titular: {{ b.beneficiariosArrastrados }}.
         </p>
-        <p class="aviso" *ngIf="b.baj_observacion">{{ b.baj_observacion }}</p>
-      </div>
+        <div class="baja-observacion" *ngIf="b.baj_observacion">
+          <h3>Observaciones</h3>
+          <p>{{ b.baj_observacion }}</p>
+        </div>
+      </section>
 
-      <div class="detalle-seccion" *ngIf="b.documentosEsperados.length">
-        <h3 class="detalle-seccion-titulo">Requisitos</h3>
-        <ion-list>
-          <ion-item *ngFor="let tipo of b.documentosEsperados">
-            <ion-icon slot="start" [name]="b.documentosFaltantes.includes(tipo) ? 'close-circle-outline' : 'checkmark-circle-outline'"
-                      [color]="b.documentosFaltantes.includes(tipo) ? 'danger' : 'success'"></ion-icon>
-            <ion-label>
-              <h3>{{ etiquetaDocumento(tipo) }}</h3>
-              <p *ngFor="let d of b.documentos">
-                <ng-container *ngIf="d.dcr_tipo_documento===tipo && d.dcr_numero_documento">
-                  Nº {{ d.dcr_numero_documento }}
-                </ng-container>
-              </p>
-            </ion-label>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="botones-accion" *ngIf="b.baj_estado==='REGISTRADA' && !b.baj_baja_origen_id">
-        <ion-button expand="block" fill="outline" color="danger" (click)="anular(b)">
-          <ion-icon slot="start" name="arrow-undo-outline"></ion-icon>Anular baja
-        </ion-button>
-      </div>
+      <section class="baja-panel" *ngIf="b.documentosEsperados.length" aria-labelledby="requisitos-baja">
+        <h2 id="requisitos-baja">Requisitos</h2>
+        <ul class="baja-requisitos">
+          <li *ngFor="let tipo of b.documentosEsperados">
+            <div>
+              <strong>{{ etiquetaDocumento(tipo) }}</strong>
+              <ng-container *ngFor="let d of b.documentos">
+                <small *ngIf="d.dcr_tipo_documento === tipo && d.dcr_numero_documento">N.º {{ d.dcr_numero_documento }}</small>
+              </ng-container>
+            </div>
+            <span *ngIf="b.documentosFaltantes.includes(tipo); else requisitoNoPendiente" class="etiqueta etiqueta-atraso">Pendiente</span>
+            <ng-template #requisitoNoPendiente>
+              <span *ngIf="documentoRegistrado(b, tipo); else requisitoOpcional" class="etiqueta etiqueta-registrada">Presentado</span>
+            </ng-template>
+            <ng-template #requisitoOpcional><span class="etiqueta etiqueta-anulada">Opcional</span></ng-template>
+          </li>
+        </ul>
+      </section>
     </div>
-  </ng-container>
+
+    <div class="baja-detalle-acciones" *ngIf="b.baj_estado==='REGISTRADA' && !b.baj_baja_origen_id">
+      <ion-button fill="outline" color="danger" (click)="anular(b)" [disabled]="guardando">
+        <ion-icon slot="start" name="arrow-undo-outline"></ion-icon>{{ guardando ? 'Anulando…' : 'Anular baja' }}
+      </ion-button>
+    </div>
+  </div>
 
   <!-- VENCIMIENTOS POR EDAD -->
-  <ng-container *ngIf="vista==='vencimientos'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-titulo">Vencimientos por edad</h1>
-        <p class="page-subtitulo" *ngIf="catalogo">
-          Un hijo deja de ser beneficiario a los {{ catalogo.edadLimiteHijo }} años, salvo
-          certificado de estudios vigente, y nunca pasa de los {{ catalogo.edadLimiteHijoConEstudios }}.
-        </p>
-      </div>
-    </div>
+  <section class="vencimientos-vista" *ngIf="vista === 'vencimientos'" aria-labelledby="titulo-vencimientos">
+    <header class="vencimientos-encabezado">
+      <ion-button class="vencimientos-volver" fill="clear" (click)="volver()">
+        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
+      </ion-button>
+      <h1 id="titulo-vencimientos">Vencimientos por edad</h1>
+      <p *ngIf="catalogo">
+        Un hijo deja de ser beneficiario a los {{ catalogo.edadLimiteHijo }} años, salvo
+        certificado de estudios vigente, y nunca pasa de los {{ catalogo.edadLimiteHijoConEstudios }}.
+      </p>
+    </header>
 
-    <div class="cargando-contenedor" *ngIf="cargando">
-      <ion-spinner name="crescent"></ion-spinner><p>Calculando...</p>
+    <div class="cargando-contenedor" *ngIf="cargando" role="status">
+      <ion-spinner name="crescent" aria-hidden="true"></ion-spinner><p>Calculando vencimientos…</p>
     </div>
 
     <ng-container *ngIf="!cargando">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Ya vencidos ({{ vencimientos.vencidos.length }})</h3>
+      <section class="vencimientos-panel" aria-labelledby="titulo-vencidos">
+        <header class="vencimientos-panel-encabezado">
+          <h2 #inicioVencidos id="titulo-vencidos" tabindex="-1">Ya vencidos</h2>
+          <span class="vencimientos-contador">{{ vencimientos.vencidos.length }}</span>
+        </header>
         <div class="sin-resultados" *ngIf="!vencimientos.vencidos.length">
-          <ion-icon name="checkmark-circle-outline"></ion-icon>
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
           <p>Ningún hijo beneficiario superó el límite de edad</p>
         </div>
-        <ion-list *ngIf="vencimientos.vencidos.length">
-          <ion-item *ngFor="let v of vencimientos.vencidos">
-            <ion-label>
-              <h2>{{ v.beneficiario }}</h2>
-              <p>Nac. {{ v.fechaNacimiento | date:'dd/MM/yyyy' }} · titular {{ v.titular }}</p>
-              <p class="linea-avisos">
-                <span class="etiqueta etiqueta-atraso">
-                  Venció el {{ v.fechaLimite | date:'dd/MM/yyyy' }}
-                </span>
-              </p>
-            </ion-label>
-            <ion-button slot="end" fill="clear" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
-            <ion-button slot="end" fill="clear" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
-          </ion-item>
-        </ion-list>
-      </div>
+        <ng-container *ngIf="vencimientos.vencidos.length">
+          <ng-container *ngTemplateOutlet="tablaVencimientos; context: { $implicit: vencimientosEnPagina('vencidos'), vencidos: true, titulo: 'titulo-vencidos' }"></ng-container>
+          <app-paginador class="vencimientos-paginador" role="navigation" aria-label="Paginación de vencidos"
+                         [pagina]="paginasVencimientos.vencidos" [total]="vencimientos.vencidos.length" [porPagina]="vencimientosPorPagina"
+                         (paginaCambio)="cambiarPaginaVencimientos('vencidos', $event, inicioVencidos)"></app-paginador>
+        </ng-container>
+      </section>
 
-      <div class="detalle-seccion" *ngIf="vencimientos.porVencer.length">
-        <h3 class="detalle-seccion-titulo">Por vencer ({{ vencimientos.porVencer.length }})</h3>
-        <ion-list>
-          <ion-item *ngFor="let v of vencimientos.porVencer">
-            <ion-label>
-              <h2>{{ v.beneficiario }}</h2>
-              <p>Vence el {{ v.fechaLimite | date:'dd/MM/yyyy' }}, en {{ v.diasParaVencer }} día(s)</p>
-            </ion-label>
-            <ion-button slot="end" fill="clear" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
-          </ion-item>
-        </ion-list>
-      </div>
+      <section class="vencimientos-panel" *ngIf="vencimientos.porVencer.length" aria-labelledby="titulo-por-vencer">
+        <header class="vencimientos-panel-encabezado">
+          <h2 #inicioPorVencer id="titulo-por-vencer" tabindex="-1">Por vencer</h2>
+          <span class="vencimientos-contador">{{ vencimientos.porVencer.length }}</span>
+        </header>
+        <ng-container *ngTemplateOutlet="tablaVencimientos; context: { $implicit: vencimientosEnPagina('porVencer'), vencidos: false, titulo: 'titulo-por-vencer' }"></ng-container>
+        <app-paginador class="vencimientos-paginador" role="navigation" aria-label="Paginación de próximos vencimientos"
+                       [pagina]="paginasVencimientos.porVencer" [total]="vencimientos.porVencer.length" [porPagina]="vencimientosPorPagina"
+                       (paginaCambio)="cambiarPaginaVencimientos('porVencer', $event, inicioPorVencer)"></app-paginador>
+      </section>
     </ng-container>
-  </ng-container>
+
+    <ng-template #tablaVencimientos let-filas let-vencidos="vencidos" let-titulo="titulo">
+      <table class="vencimientos-tabla" role="table" [attr.aria-labelledby]="titulo">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Beneficiario</th>
+            <th role="columnheader" scope="col">Titular</th>
+            <th role="columnheader" scope="col">Vencimiento</th>
+            <th role="columnheader" scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr *ngFor="let v of filas" role="row">
+            <th class="vencimiento-persona" role="rowheader" scope="row">
+              {{ v.beneficiario }}
+              <small *ngIf="v.fechaNacimiento">Nac. {{ v.fechaNacimiento | date:'dd/MM/yyyy' }}</small>
+            </th>
+            <td class="vencimiento-titular" role="cell">
+              <span class="vencimiento-titular-etiqueta" aria-hidden="true">Titular</span>
+              {{ v.titular }}
+            </td>
+            <td class="vencimiento-fecha" role="cell">
+              <span class="vencimiento-estado" [class.vencimiento-estado--vencido]="vencidos">
+                {{ vencidos ? 'Venció el' : 'Vence el' }} {{ v.fechaLimite | date:'dd/MM/yyyy' }}
+              </span>
+              <small *ngIf="!vencidos">En {{ v.diasParaVencer }} {{ v.diasParaVencer === 1 ? 'día' : 'días' }}</small>
+            </td>
+            <td class="vencimiento-operaciones" role="cell">
+              <div class="vencimiento-botones">
+                <ion-button fill="outline" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
+                <ion-button *ngIf="vencidos" fill="outline" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </ng-template>
+  </section>
 
   <!-- NUEVA BAJA -->
-  <ng-container *ngIf="vista==='nueva'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="person-remove-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>Nueva baja</h2>
-        <p>Desvinculación de un titular o exclusión de un beneficiario</p>
+  <div class="baja-detalle" *ngIf="vista==='nueva'">
+    <ion-button class="baja-volver" fill="clear" (click)="volver()" [disabled]="guardando">
+      <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
+    </ion-button>
+    <header class="baja-cabecera">
+      <span class="baja-icono"><ion-icon name="person-remove-outline" aria-hidden="true"></ion-icon></span>
+      <div class="baja-identidad">
+        <h1>Nueva baja</h1>
+        <p>Selecciona al titular o beneficiario para registrar su baja.</p>
       </div>
-    </div>
+    </header>
 
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Persona</h3>
+    <div class="baja-formulario">
+      <section class="baja-panel" aria-labelledby="persona-nueva-baja">
+        <h2 id="persona-nueva-baja">Afiliado</h2>
         <div class="persona-elegida" *ngIf="persona">
           <div>
             <strong>{{ persona.nombreCompleto }}</strong>
-            <span *ngIf="persona.numeroDocumento"> · CI {{ persona.numeroDocumento }}</span>
+            <small *ngIf="persona.numeroDocumento">Documento {{ persona.numeroDocumento }}</small>
           </div>
-          <ion-button fill="clear" size="small" (click)="persona=null">Cambiar</ion-button>
+          <ion-button fill="outline" size="small" (click)="cambiarPersona()" [disabled]="guardando">Cambiar afiliado</ion-button>
         </div>
         <ng-container *ngIf="!persona">
-          <ion-searchbar placeholder="Buscar por nombre o documento (mínimo 3)" debounce="350"
-                         (ionInput)="buscarPersona($event)"></ion-searchbar>
-          <ion-list *ngIf="resultados.length">
-            <ion-item *ngFor="let p of resultados" button (click)="elegirPersona(p)">
-              <ion-label>
+          <ion-searchbar class="baja-buscador" placeholder="Buscar por nombre, documento o matrícula" aria-label="Buscar afiliado"
+                         [value]="terminoPersona" (ionFocus)="abrirBusquedaPersona()"
+                         (ionInput)="buscarPersona($event.detail.value ?? '')"></ion-searchbar>
+          <p class="baja-ayuda" role="status" *ngIf="buscando">Buscando afiliados…</p>
+          <p class="baja-ayuda" role="status" *ngIf="busquedaPersonaRealizada && !resultados.length">No se encontraron personas con una afiliación o vínculo familiar abierto.</p>
+          <div *ngIf="errorBusquedaPersona">
+            <p class="baja-ayuda" role="status">No se pudo consultar el padrón.</p>
+            <ion-button fill="outline" size="small" (click)="buscarPersona(terminoPersona)">Reintentar</ion-button>
+          </div>
+          <div class="baja-resultados" *ngIf="resultados.length" role="group" aria-label="Afiliados encontrados">
+            <ion-item *ngFor="let p of resultados" button detail (click)="elegirPersona(p)">
+              <ion-label class="ion-text-wrap">
                 <h3>{{ p.nombreCompleto }}</h3>
-                <p>{{ p.numeroDocumento }} · {{ p.rol || 'sin rol' }} ·
-                  {{ p.derechos.vigente ? 'derechos vigentes' : p.derechos.motivo }}</p>
+                <p>{{ p.numeroDocumento || 'Sin documento' }}<span *ngIf="p.matricula"> · Mat. {{ p.matricula }}</span>
+                  · {{ p.tiposBaja?.join(' / ') | titlecase }}</p>
               </ion-label>
             </ion-item>
-          </ion-list>
+          </div>
         </ng-container>
-      </div>
+      </section>
 
-      <div class="detalle-seccion" *ngIf="persona">
-        <h3 class="detalle-seccion-titulo">Motivo y fechas</h3>
-        <div class="form-grid">
-          <app-form-field label="Causal" [required]="true">
+      <section class="baja-panel" *ngIf="persona" aria-labelledby="motivo-nueva-baja">
+        <h2 id="motivo-nueva-baja">Motivo y fechas</h2>
+        <div class="baja-formulario-campos">
+          <app-form-field label="Motivo de la baja" [required]="true">
             <ion-select [(ngModel)]="causal" (ionChange)="alCambiarCausal()" interface="popover" placeholder="Seleccione">
-              <ion-select-option *ngFor="let c of catalogo?.causales" [value]="c.valor">
+              <ion-select-option *ngFor="let c of causalesDisponibles" [value]="c.valor">
                 {{ c.etiqueta }} ({{ c.tipo | titlecase }})
               </ion-select-option>
             </ion-select>
@@ -242,7 +314,7 @@
             <ion-input type="text" [(ngModel)]="causalDetalle" placeholder="De qué se trata"></ion-input>
           </app-form-field>
 
-          <app-form-field label="Fecha del hecho" [required]="true"
+          <app-form-field label="Fecha de baja" [required]="true"
                           [hint]="esDeTitular ? 'Último día trabajado' : ''">
             <ion-input type="date" [(ngModel)]="fechaHechoGenerador" [max]="hoy()"></ion-input>
           </app-form-field>
@@ -277,35 +349,35 @@
           <ion-icon name="people-outline"></ion-icon>
           La baja del titular da de baja también a todos sus beneficiarios vigentes.
         </p>
-      </div>
+      </section>
 
-      <div class="detalle-seccion" *ngIf="causalElegida?.documentos?.length">
-        <h3 class="detalle-seccion-titulo">Requisitos presentados</h3>
-        <p class="detalle-seccion-nota">
-          Los marcados con asterisco son obligatorios: sin ellos no se registra la baja.
-        </p>
-        <ion-list>
-          <ion-item *ngFor="let tipo of causalElegida?.documentos">
-            <ion-checkbox slot="start" [(ngModel)]="presentados[tipo].marcado"></ion-checkbox>
-            <ion-label>
-              {{ etiquetaDocumento(tipo) }}<span class="requerido" *ngIf="esObligatorio(tipo)"> *</span>
-            </ion-label>
-            <ion-input slot="end" class="numero-doc" placeholder="Nº"
-                       [(ngModel)]="presentados[tipo].numero" [disabled]="!presentados[tipo].marcado"></ion-input>
-          </ion-item>
-        </ion-list>
+      <section class="baja-panel" *ngIf="persona && causalElegida?.documentos?.length" aria-labelledby="requisitos-nueva-baja">
+        <h2 id="requisitos-nueva-baja">Documentos presentados</h2>
+        <p class="baja-ayuda">Marca los documentos que recibiste. El asterisco indica que son obligatorios.</p>
+        <ul class="baja-requisitos">
+          <li *ngFor="let tipo of causalElegida?.documentos">
+            <ng-container *ngIf="presentados[tipo] as documento">
+              <ion-checkbox labelPlacement="end" [(ngModel)]="documento.marcado">
+                {{ etiquetaDocumento(tipo) }}<span class="requerido" *ngIf="esObligatorio(tipo)"> *</span>
+              </ion-checkbox>
+              <ion-input class="numero-doc" placeholder="N.º de documento" [attr.aria-label]="'Número de ' + etiquetaDocumento(tipo)"
+                         [(ngModel)]="documento.numero" [disabled]="!documento.marcado"></ion-input>
+            </ng-container>
+          </li>
+        </ul>
         <p class="aviso aviso-atraso" *ngIf="faltantes.length">
           <ion-icon name="alert-circle-outline"></ion-icon>
-          Falta: {{ faltantes.length }} documento(s) obligatorio(s).
+          Documentos obligatorios pendientes: {{ faltantes.length }}.
         </p>
-      </div>
+      </section>
 
-      <div class="botones-accion" *ngIf="persona">
-        <ion-button expand="block" color="danger" (click)="registrar()" [disabled]="guardando||!formValido">
-          <ion-icon slot="start" name="person-remove-outline"></ion-icon>Registrar baja
+      <div class="baja-detalle-acciones" *ngIf="persona">
+        <ion-button color="primary" (click)="registrar()" [disabled]="guardando || !formValido">
+          <ion-icon slot="start" name="person-remove-outline" aria-hidden="true"></ion-icon>
+          {{ guardando ? 'Registrando…' : 'Registrar baja' }}
         </ion-button>
       </div>
     </div>
-  </ng-container>
+  </div>
 
 </ion-content>

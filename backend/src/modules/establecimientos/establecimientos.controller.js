@@ -3,7 +3,7 @@ const ApiError = require('../../utils/api-error');
 const service = require('./establecimientos.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const data = await service.listar();
+  const data = await service.listar({ paraLogin: req.query.paraLogin === 'true' });
   res.json({ data });
 });
 

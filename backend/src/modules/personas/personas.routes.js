@@ -11,12 +11,16 @@ const puedeEscribir = requireRole('admin', 'recepcionista');
 
 router.get('/', authJwt, controller.listar);
 router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
+router.get('/sugerencias-reserva', authJwt, controller.sugerenciasReserva);
+router.get('/matricula-previa', authJwt, puedeEscribir, controller.preverMatricula);
 router.get('/:id', authJwt, controller.obtener);
 router.get('/:id/beneficiarios', authJwt, controller.beneficiarios);
 router.get('/:id/foto', authJwt, foto.obtener);
 router.put('/:id/foto', authJwt, puedeEscribir, foto.recibirFoto, foto.guardar);
 router.delete('/:id/foto', authJwt, puedeEscribir, foto.eliminar);
 router.post('/', authJwt, puedeEscribir, controller.crear);
+router.post('/grupo-familiar', authJwt, puedeEscribir, controller.guardarGrupo);
+router.put('/:id/grupo-familiar', authJwt, puedeEscribir, controller.guardarGrupo);
 router.put('/:id', authJwt, puedeEscribir, controller.actualizar);
 
 module.exports = router;

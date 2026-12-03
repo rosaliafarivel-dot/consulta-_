@@ -3,7 +3,7 @@ const ApiError = require('../../utils/api-error');
 const { MOTIVOS_RECHAZO, parsearTelefono } = require('../../utils/padron-legado');
 
 const LIMITE_MAXIMO = 100;
-const MOTIVOS = Object.values(MOTIVOS_RECHAZO);
+const MOTIVOS = [...Object.values(MOTIVOS_RECHAZO), 'DATOS_INCOMPLETOS'];
 
 /** Lo que el saneamiento necesita ver de una fila rechazada, sin volcar `datos` entero. */
 function mapRechazada(f) {

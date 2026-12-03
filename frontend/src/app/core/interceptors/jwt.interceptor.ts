@@ -7,7 +7,6 @@ import {
 } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../services/auth.service';
 
@@ -21,26 +20,30 @@ import { AuthService } from '../services/auth.service';
 @Injectable()
 export class JwtInterceptor implements HttpInterceptor {
 
-  constructor(
-    private authService: AuthService,
-    private router: Router
-  ) {}
+  constructor(private authService: AuthService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+    if (req.method === 'POST' && req.url === `${environment.apiUrl}/auth/login`) {
+      return next.handle(req);
+    }
     if (!req.url.startsWith(environment.apiUrl) && !req.url.startsWith('/dicomweb')) {
       return next.handle(req);
     }
 
     const sesion = this.authService.obtenerSesion();
+    const sedeOperacion = this.authService.obtenerEstablecimientoOperacion()?.stb_id;
+    const cabeceras: Record<string, string> = sesion ? { Authorization: `Bearer ${sesion.token}` } : {};
+    if (sesion?.alcanceDatos === 'global_local' && sedeOperacion && sedeOperacion > 0) {
+      cabeceras['X-Integra-Sede-Operacion'] = String(sedeOperacion);
+    }
     const peticion = sesion
-      ? req.clone({ setHeaders: { Authorization: `Bearer ${sesion.token}` } })
+      ? req.clone({ setHeaders: cabeceras })
       : req;
 
     return next.handle(peticion).pipe(
       catchError(error => {
-        if (error?.status === 401) {
-          this.authService.cerrarSesion();
-          this.router.navigate(['/login']);
+        if (error?.status === 401 && sesion?.token && sesion.token === this.authService.obtenerSesion()?.token) {
+          this.authService.salirAlLogin();
         }
         return throwError(() => error);
       })

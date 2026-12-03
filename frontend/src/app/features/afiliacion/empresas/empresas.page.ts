@@ -1,7 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { AlertController } from '@ionic/angular';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
-import { requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
+import { correoValido, requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
 import { PadronService } from '../../../core/services/padron.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
@@ -13,20 +15,77 @@ import { ToastService } from '../../../shared/services/toast.service';
 export class EmpresasPage implements OnInit {
   empresas: Empresa[] = [];
   filtradas: Empresa[] = [];
+  readonly empresasPorPagina = 10;
+  paginaEmpresas = 1;
+  @ViewChild('tablaEmpresas') private tablaEmpresas?: ElementRef<HTMLDivElement>;
   cargando = false;
   cargado = false;
+  errorCarga = false;
   modoUltimas = false;
   terminoBusqueda = '';
-  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' = 'listado';
+  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' | 'planilla-afiliacion' = 'listado';
   seleccionada: Empresa | null = null;
-  guardado = false;
+  mostrandoDesafiliacion = false;
+  causalDesafiliacion = '';
+  resolucionDesafiliacion = '';
+  readonly causalesDesafiliacion = [
+    { valor: 'CAMBIO_ENTE_GESTOR', etiqueta: 'Cambio de ente gestor' },
+    { valor: 'CIERRE_EMPRESA', etiqueta: 'Cierre de la empresa' },
+  ];
 
   form: Partial<Empresa> = this.formVacio();
+  patronalPrevisto = '';
+  estadoPatronal = '';
+  private consultaPatronal = 0;
 
   // Normalizados a mayúsculas: antes convivían 'Servicios' y 'agropecuario'.
   readonly sectores = ['SALUD', 'EDUCACION', 'CONSTRUCCION', 'COMERCIO', 'INDUSTRIA', 'MANUFACTURA',
     'SERVICIOS', 'MINERIA', 'AGROPECUARIO', 'OTRO'];
-  readonly tiposEmpleador = ['PUBLICO', 'PRIVADO', 'MIXTO', 'INDEPENDIENTE'];
+  readonly tiposEmpleador = [
+    { valor: 'PRIVADO', etiqueta: 'Privada' },
+    { valor: 'PUBLICO', etiqueta: 'Pública' },
+    { valor: 'MICROEMPRESA', etiqueta: 'Microempresa' },
+    { valor: 'PASIVO', etiqueta: 'Pasivo' },
+    { valor: 'VOLUNTARIO', etiqueta: 'Voluntario' },
+  ];
+
+  get opcionesTipoEmpresa(): { valor: string; etiqueta: string }[] {
+    const anterior = this.seleccionada?.mpr_tipo_empleador;
+    if (anterior && !this.tiposEmpleador.some(t => t.valor === anterior)) {
+      return [...this.tiposEmpleador, { valor: anterior, etiqueta: `${anterior.replace(/_/g, ' ')} (registro anterior)` }];
+    }
+    return this.tiposEmpleador;
+  }
+  readonly actividadesPatronales = new Map([
+    ['AGROPECUARIO', '000 · Agricultura'],
+    ['MINERIA', '100 · Minería'],
+    ['INDUSTRIA', '200 · Industrias'],
+    ['MANUFACTURA', '300 · Industrias manufactureras'],
+    ['CONSTRUCCION', '400 · Construcción'],
+    ['ELECTRICIDAD', '500 · Electricidad'],
+    ['COMERCIO', '600 · Comercio'],
+    ['SEGUROS', '700 · Seguros'],
+    ['TRANSPORTE', '800 · Transporte'],
+    ['SERVICIOS', '900 · Servicios'],
+  ]);
+  get opcionesActividad(): { valor: string; etiqueta: string }[] {
+    const valores = this.seleccionada
+      ? new Set([...this.actividadesPatronales.keys(), ...this.sectores, this.seleccionada.mpr_sector].filter(Boolean))
+      : this.actividadesPatronales.keys();
+    return Array.from(valores, valor => ({
+      valor, etiqueta: this.actividadesPatronales.get(valor) ?? valor + ' (sin clave patronal)',
+    }));
+  }
+  readonly regionalesPatronales = [
+    ['01', 'La Paz'], ['02', 'Cochabamba'], ['03', 'Santa Cruz'], ['04', 'Oruro'],
+    ['05', 'Potosí'], ['06', 'Sucre'], ['07', 'Tarija'], ['08', 'Trinidad'],
+    ['09', 'Pando'], ['10', 'Tupiza'], ['21', 'Riberalta'],
+  ];
+  readonly estadosEmpresa = [
+    { valor: 'alta', etiqueta: 'Alta' },
+    { valor: 'baja', etiqueta: 'Baja' },
+    { valor: 'baja_temporal', etiqueta: 'Baja temporal' },
+  ];
 
   guardando = false;
 
@@ -215,20 +274,63 @@ export class EmpresasPage implements OnInit {
 
   /** Al pasar a INDEPENDIENTE se limpia el representante que ya no aplica. */
   alCambiarTipoEmpleador(): void {
-    if (!this.pideRepresentante) this.form.mpr_representante_legal = null;
+    if (!this.pideRepresentante) {
+      this.form.mpr_representante_legal = null;
+      this.form.mpr_telefono_representante = null;
+      this.form.mpr_correo_representante = null;
+    }
   }
 
-  constructor(private padron: PadronService, private toastService: ToastService) {}
+  etiquetaEstado(estado: string): string {
+    return this.estadosEmpresa.find(x => x.valor === estado)?.etiqueta ?? estado;
+  }
 
-  ngOnInit(): void {}
+  /** Clase del badge del listado: verde en alta, ámbar en baja temporal, gris en baja. */
+  claseEstado(estado: string): string {
+    if (estado === 'alta') return 'estado-activo';
+    if (estado === 'baja_temporal') return 'estado-temporal';
+    return 'estado-inactivo';
+  }
 
-  private cargar(): void {
+  constructor(private padron: PadronService, private auth: AuthService, private alertas: AlertController, private toastService: ToastService) {}
+
+  get puedePrepararDesafiliacion(): boolean {
+    const rol = this.auth.obtenerRolActual()?.rls_codigo;
+    return rol === 'admin' || rol === 'asuss';
+  }
+
+  get puedeConsultarPlanillaAfiliacion(): boolean {
+    const rol = this.auth.obtenerRolActual()?.rls_codigo;
+    return rol === 'admin' || rol === 'recepcionista';
+  }
+
+  ngOnInit(): void {
+    this.padron.listarActividadesEconomicas().subscribe({
+      next: actividades => {
+        for (const { codigo, nombre } of actividades) {
+          this.actividadesPatronales.set(codigo, `${codigo} · ${nombre}`);
+        }
+      },
+      error: () => this.toastService.error('No se pudo cargar el catálogo detallado de actividades económicas'),
+    });
+    this.cargar();
+  }
+
+  cargar(): void {
+    if (this.cargando) return;
     this.cargando = true;
-    this.padron.listarEmpresas().subscribe(lista => {
-      this.empresas = lista;
-      this.filtradas = lista;
-      this.cargando = false;
-      this.cargado = true;
+    this.errorCarga = false;
+    this.padron.listarEmpresas().subscribe({
+      next: lista => {
+        this.empresas = lista;
+        this.cargando = false;
+        this.cargado = true;
+        this.aplicarVista();
+      },
+      error: () => {
+        this.cargando = false;
+        this.errorCarga = true;
+      }
     });
   }
 
@@ -236,65 +338,127 @@ export class EmpresasPage implements OnInit {
   verUltimas5(): void {
     this.modoUltimas = true;
     this.terminoBusqueda = '';
+    this.cambiarPaginaEmpresas(1);
     if (this.cargado) {
-      this.aplicarUltimas5();
+      this.aplicarVista();
       return;
     }
-    this.cargando = true;
-    this.padron.listarEmpresas().subscribe(lista => {
-      this.empresas = lista;
-      this.cargando = false;
-      this.cargado = true;
-      this.aplicarUltimas5();
+    this.cargar();
+  }
+
+  filtrar(termino: string): void {
+    this.modoUltimas = false;
+    this.terminoBusqueda = termino;
+    this.cambiarPaginaEmpresas(1);
+    this.aplicarVista();
+  }
+
+  get empresasEnPagina(): Empresa[] {
+    const inicio = (this.paginaEmpresas - 1) * this.empresasPorPagina;
+    return this.filtradas.slice(inicio, inicio + this.empresasPorPagina);
+  }
+
+  cambiarPaginaEmpresas(pagina: number): void {
+    this.paginaEmpresas = pagina;
+    if (this.tablaEmpresas) this.tablaEmpresas.nativeElement.scrollTop = 0;
+  }
+
+  private aplicarVista(): void {
+    const termino = this.terminoBusqueda.trim().toLowerCase();
+    if (this.modoUltimas) {
+      this.filtradas = [...this.empresas].sort((a, b) => b.mpr_id - a.mpr_id).slice(0, 5);
+    } else if (!termino) {
+      this.filtradas = this.empresas;
+    } else {
+      this.filtradas = this.empresas.filter(e =>
+        e.mpr_razon_social.toLowerCase().includes(termino) || e.mpr_nit.includes(termino)
+      );
+    }
+
+    const ultimaPagina = Math.max(1, Math.ceil(this.filtradas.length / this.empresasPorPagina));
+    this.paginaEmpresas = Math.min(this.paginaEmpresas, ultimaPagina);
+  }
+
+  get estadosEmpresaEditables(): { valor: string; etiqueta: string }[] {
+    return this.estadosEmpresa.filter(estado => estado.valor !== 'baja' || this.seleccionada?.mpr_estado === 'baja');
+  }
+
+  abrirDesafiliacion(): void {
+    this.causalDesafiliacion = '';
+    this.resolucionDesafiliacion = '';
+    this.mostrandoDesafiliacion = true;
+  }
+
+  async confirmarDesafiliacion(): Promise<void> {
+    const empresa = this.seleccionada;
+    const causal = this.causalDesafiliacion;
+    const resolucion = this.resolucionDesafiliacion.trim();
+    if (!empresa || empresa.mpr_estado === 'baja' || this.guardando || !causal || !resolucion) return;
+    const alerta = await this.alertas.create({
+      header: 'Confirmar desafiliación',
+      message: `Se dará de baja el registro de ${empresa.mpr_razon_social}. Las afiliaciones de sus titulares y beneficiarios se tramitan por separado.`,
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        { text: 'Desafiliar empresa', role: 'confirm' },
+      ],
+    });
+    await alerta.present();
+    const { role } = await alerta.onDidDismiss();
+    if (role !== 'confirm' || this.guardando || this.seleccionada !== empresa) return;
+
+    this.guardando = true;
+    this.padron.desafiliarEmpresa(empresa.mpr_id, causal, resolucion).subscribe({
+      next: () => this.finalizarGuardado('Empresa desafiliada. Resolución ASUSS registrada.'),
+      error: err => {
+        this.guardando = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo desafiliar la empresa');
+      },
     });
   }
 
-  private aplicarUltimas5(): void {
-    this.filtradas = [...this.empresas].sort((a, b) => b.mpr_id - a.mpr_id).slice(0, 5);
-  }
-
-  filtrar(evento: Event): void {
-    this.modoUltimas = false;
-    const t = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
-    this.terminoBusqueda = t;
-    if (t.length < 4) {
-      this.filtradas = this.cargado ? [...this.empresas] : [];
-      return;
-    }
-    if (!this.cargado) {
-      this.padron.listarEmpresas().subscribe(lista => {
-        this.empresas = lista;
-        this.cargado = true;
-        this.aplicarFiltro(t);
-      });
-      return;
-    }
-    this.aplicarFiltro(t);
-  }
-
-  private aplicarFiltro(t: string): void {
-    this.filtradas = this.empresas.filter(e =>
-      e.mpr_razon_social.toLowerCase().includes(t) ||
-      e.mpr_nit.includes(t)
-    );
-  }
-
   verDetalle(e: Empresa): void {
+    this.mostrandoDesafiliacion = false;
     this.seleccionada = e;
     this.form = { ...e };
-    this.guardado = false;
     this.vista = 'detalle';
   }
 
   abrirNuevo(): void {
+    this.seleccionada = null;
     this.form = this.formVacio();
-    this.guardado = false;
     this.vista = 'nuevo';
+    this.actualizarPatronalPrevisto();
+  }
+
+  actualizarPatronalPrevisto(): void {
+    const consulta = ++this.consultaPatronal;
+    this.patronalPrevisto = '';
+    this.estadoPatronal = '';
+    const { mpr_sector: sector, mpr_regional_patronal: regional } = this.form;
+    if (this.vista !== 'nuevo' || !sector || !regional) return;
+
+    this.estadoPatronal = 'Calculando número patronal…';
+    this.padron.previsualizarPatronal(sector, regional).subscribe({
+      next: numero => {
+        if (consulta !== this.consultaPatronal || this.vista !== 'nuevo') return;
+        this.patronalPrevisto = numero;
+        this.estadoPatronal = 'Número previsto. Se confirma al guardar.';
+      },
+      error: err => {
+        if (consulta !== this.consultaPatronal || this.vista !== 'nuevo') return;
+        this.estadoPatronal = err?.error?.error?.message ?? 'No se pudo calcular el número previsto.';
+      },
+    });
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (!this.form.mpr_razon_social || !this.form.mpr_nit) {
       this.toastService.advertencia('Completa los campos requeridos');
+      return;
+    }
+    if (!this.seleccionada && !this.form.mpr_regional_patronal) {
+      this.toastService.advertencia('Selecciona la regional del número patronal');
       return;
     }
     // La licencia y el representante sólo se exigen al registrar: las empresas
@@ -304,21 +468,43 @@ export class EmpresasPage implements OnInit {
       this.toastService.advertencia('Indica la fecha de emisión de la licencia de funcionamiento');
       return;
     }
-    if (!this.seleccionada && this.pideRepresentante && !this.form.mpr_representante_legal?.trim()) {
-      this.toastService.advertencia('Indica el representante legal de la empresa');
+    if (!this.seleccionada && !(this.pideRepresentante && this.form.mpr_representante_legal?.trim()) &&
+        !this.form.mpr_empleado_contacto?.trim()) {
+      this.toastService.advertencia('Indica un representante legal o un empleado de contacto');
+      return;
+    }
+    const celularOficial = this.form.mpr_celular_oficial?.trim();
+    const correoOficial = this.form.mpr_correo_oficial?.trim();
+    if ((!this.seleccionada || celularOficial) && !/^[0-9]{8}$/.test(celularOficial ?? '')) {
+      this.toastService.advertencia('Indica un celular oficial de ocho dígitos');
+      return;
+    }
+    if ((!this.seleccionada || correoOficial) && !correoValido(correoOficial ?? '')) {
+      this.toastService.advertencia('Indica un correo electrónico oficial válido');
+      return;
+    }
+    const correo = this.form.mpr_correo_representante?.trim();
+    if (this.pideRepresentante && correo && !correoValido(correo)) {
+      this.toastService.advertencia('Escribe un correo válido para el representante, como nombre@empresa.com');
+      return;
+    }
+    const seprec = this.form.mpr_seprec?.trim();
+    if (seprec && seprec !== this.seleccionada?.mpr_seprec?.trim() && !/^\d+\/\d{4}$/.test(seprec)) {
+      this.toastService.advertencia('Escribe la matrícula SEPREC en formato 57653/2026');
       return;
     }
     this.guardando = true;
     if (this.seleccionada) {
-      this.padron.actualizarEmpresa(this.seleccionada.mpr_id, this.form).subscribe({
-        next: actualizada => {
-          this.guardando = false;
-          this.seleccionada = actualizada;
-          this.form = { ...actualizada };
-          if (this.cargado) this.cargar();
-          this.guardado = true;
-          this.toastService.exito('Empresa actualizada correctamente');
-        },
+      const cambios = { ...this.form };
+      if (cambios.mpr_estado === this.seleccionada.mpr_estado) delete cambios.mpr_estado;
+      if (!this.seleccionada.mpr_fecha_emision_licencia && !cambios.mpr_fecha_emision_licencia) {
+        delete cambios.mpr_fecha_emision_licencia;
+      }
+      if (!this.seleccionada.mpr_representante_legal?.trim() && !cambios.mpr_representante_legal?.trim()) {
+        delete cambios.mpr_representante_legal;
+      }
+      this.padron.actualizarEmpresa(this.seleccionada.mpr_id, cambios).subscribe({
+        next: () => this.finalizarGuardado('Empresa actualizada correctamente'),
         error: err => {
           this.guardando = false;
           this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar la empresa');
@@ -326,12 +512,9 @@ export class EmpresasPage implements OnInit {
       });
     } else {
       this.padron.crearEmpresa(this.form).subscribe({
-        next: () => {
-          this.guardando = false;
-          this.guardado = true;
-          if (this.cargado) this.cargar();
-          this.toastService.exito('Empresa registrada correctamente');
-        },
+        next: empresa => this.finalizarGuardado(empresa.mpr_numero_patronal
+          ? `Empresa registrada. Número patronal: ${empresa.mpr_numero_patronal}`
+          : 'Empresa registrada correctamente'),
         error: err => {
           this.guardando = false;
           this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la empresa');
@@ -339,7 +522,18 @@ export class EmpresasPage implements OnInit {
       });
     }
   }
-  volver(): void { this.vista = 'listado'; this.seleccionada = null; this.guardado = false; }
+  private finalizarGuardado(mensaje: string): void {
+    this.guardando = false;
+    this.volver();
+    this.cargar();
+    this.toastService.exito(mensaje);
+  }
+
+  volver(): void {
+    if (this.guardando) return;
+    this.vista = 'listado';
+    this.seleccionada = null;
+  }
 
   hoy(): string {
     return new Date().toISOString().split('T')[0];
@@ -348,8 +542,9 @@ export class EmpresasPage implements OnInit {
   private formVacio(): Partial<Empresa> {
     return {
       mpr_razon_social: '', mpr_nit: '', mpr_tipo_empleador: 'PRIVADO', mpr_direccion: '',
-      mpr_telefono: '', mpr_sector: 'SERVICIOS', mpr_fecha_afiliacion: this.hoy(), mpr_estado: 'activo',
-      mpr_nro_resolucion_asuss: '', mpr_fecha_emision_licencia: '', mpr_representante_legal: ''
+      mpr_telefono: '', mpr_sector: 'SERVICIOS', mpr_fecha_afiliacion: this.hoy(), mpr_estado: 'alta',
+      mpr_nro_resolucion_asuss: '', mpr_fecha_emision_licencia: '', mpr_representante_legal: '',
+      mpr_telefono_representante: '', mpr_correo_representante: '', mpr_fecha_constitucion: '', mpr_seprec: ''
     };
   }
 }

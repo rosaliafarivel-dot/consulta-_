@@ -1,0 +1,149 @@
+const prisma = require('../../config/prisma-client');
+const ApiError = require('../../utils/api-error');
+const { TRANSICIONES, soloFecha, diasInclusive, accionesPosibles } = require('../../utils/incapacidad');
+
+const clinico = ['admin', 'medico', 'enfermeria', 'asuss'];
+const tramite = [...clinico, 'recepcionista'];
+const actor = (req) => ({ id: req?.usuario?.id ?? null, rol: req?.usuario?.rolCodigo ?? null, nombre: req?.usuario?.nombre ?? 'Usuario del sistema', ip: req?.ip ?? null });
+const id = (v, campo = 'El identificador') => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, 'datos_invalidos', `${campo} no es válido`); return n; };
+
+const include = {
+  persona: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
+  empresa: { select: { id: true, razonSocial: true, nit: true } },
+  medico: { select: { id: true, nombre: true, apellidoPaterno: true, apellidoMaterno: true, registroProfesional: true } },
+  tipoContingencia: true, diagnostico: true, altaMedica: true,
+  calculos: { where: { reemplazadoPorId: null }, orderBy: { id: 'desc' }, take: 1 },
+  observaciones: { orderBy: { id: 'desc' } },
+};
+function nombre(p) { return p ? `${[p.primerApellido, p.segundoApellido].filter(Boolean).join(' ')}, ${p.nombres}` : null; }
+function mapear(c, restringido = false) {
+  const salida = {
+    id: c.id, numeroCertificado: c.numeroCertificado, numeroFormulario: c.numeroFormulario,
+    personaId: c.personaId, asegurado: c.persona ? { id: c.persona.id, nombreCompleto: nombre(c.persona), documento: c.persona.numeroDocumento, matricula: c.persona.matricula } : null,
+    empresa: c.empresa, medico: c.medico, contingencia: c.tipoContingencia,
+    fechaEmision: c.fechaEmision, fechaInicio: c.fechaInicio, fechaFin: c.fechaFin, cantidadDias: c.cantidadDias,
+    fechaPresentacionVigencia: c.fechaPresentacionVigencia, fechaPresentacionEmpleador: c.fechaPresentacionEmpleador,
+    estado: c.estado, observacion: c.observacion, accionesPosibles: accionesPosibles(c.estado),
+    altaMedica: c.altaMedica, calculoVigente: c.calculos?.[0] ?? null,
+  };
+  if (!restringido) { salida.diagnostico = c.diagnostico; salida.diagnosticoTexto = c.diagnosticoTexto; salida.observaciones = c.observaciones; }
+  return salida;
+}
+
+async function catalogo() {
+  const [contingencias, medicos, empresas] = await Promise.all([
+    prisma.tipoContingencia.findMany({ where: { activo: true }, orderBy: { orden: 'asc' } }),
+    prisma.medico.findMany({ where: { estado: 'activo' }, select: { id: true, nombre: true, apellidoPaterno: true, apellidoMaterno: true, registroProfesional: true } }),
+    prisma.empresa.findMany({ where: { estado: 'alta' }, select: { id: true, razonSocial: true, nit: true } }),
+  ]);
+  return { contingencias, medicos, empresas };
+}
+
+async function listar(filtro = {}) {
+  const where = {};
+  if (filtro.estado) where.estado = String(filtro.estado);
+  if (filtro.personaId) where.personaId = id(filtro.personaId, 'La persona');
+  if (filtro.empresaId) where.empresaId = id(filtro.empresaId, 'La empresa');
+  const filas = await prisma.certificadoIncapacidad.findMany({ where, include, orderBy: { id: 'desc' }, take: 200 });
+  return filas.map(mapear);
+}
+async function obtener(certificadoId, restringido = false) {
+  const fila = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) }, include });
+  if (!fila) throw new ApiError(404, 'incapacidad_no_encontrada', 'No se encontró el certificado de incapacidad');
+  return mapear(fila, restringido);
+}
+async function crear(datos, req) {
+  if (!clinico.includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'No tiene permiso clínico para emitir incapacidades');
+  const personaId = id(datos.personaId, 'La persona'); const medicoId = id(datos.medicoId, 'El médico'); const tipoContingenciaId = id(datos.tipoContingenciaId, 'La contingencia');
+  const inicio = soloFecha(datos.fechaInicio); const fin = soloFecha(datos.fechaFin); const dias = diasInclusive(inicio, fin);
+  if (!dias) throw new ApiError(400, 'periodo_invalido', 'La fecha final debe ser igual o posterior a la fecha inicial');
+  const [persona, medico, contingencia] = await Promise.all([prisma.persona.findUnique({ where: { id: personaId } }), prisma.medico.findUnique({ where: { id: medicoId } }), prisma.tipoContingencia.findUnique({ where: { id: tipoContingenciaId } })]);
+  if (!persona || !medico || !contingencia?.activo) throw new ApiError(400, 'datos_invalidos', 'Persona, médico o contingencia no válidos');
+  const empresaId = datos.empresaId ? id(datos.empresaId, 'La empresa') : null;
+  const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
+  const creado = await prisma.$transaction(async (tx) => {
+    const certificado = await tx.certificadoIncapacidad.create({ data: {
+      personaId, medicoId, empresaId, tipoContingenciaId,
+      diagnosticoId: datos.diagnosticoId ? id(datos.diagnosticoId, 'El diagnóstico') : null,
+      diagnosticoTexto: datos.diagnosticoTexto?.trim() || null,
+      fechaEmision, fechaInicio: inicio, fechaFin: fin, cantidadDias: dias,
+      fechaPresentacionVigencia: datos.fechaPresentacionVigencia ? new Date(datos.fechaPresentacionVigencia) : null,
+      observacion: datos.observacion?.trim() || null, usuarioRegistro: actor(req).id,
+    }, include });
+    await tx.transicionIncapacidad.create({ data: { certificadoId: certificado.id, accion: 'crear', estadoNuevo: 'BORRADOR', usuarioId: actor(req).id, usuario: actor(req).nombre, rol: actor(req).rol, ip: actor(req).ip } });
+    return certificado;
+  });
+  return mapear(creado);
+}
+async function transicionar(certificadoId, accion, datos, req) {
+  if (!tramite.includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'No tiene permiso para gestionar incapacidades');
+  const regla = TRANSICIONES[accion]; if (!regla) throw new ApiError(404, 'accion_no_encontrada', 'La acción solicitada no existe');
+  if (regla.roles && !regla.roles.includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'Su rol no puede realizar esta acción');
+  const resultado = await prisma.$transaction(async (tx) => {
+    const actual = await tx.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) } });
+    if (!actual) throw new ApiError(404, 'incapacidad_no_encontrada', 'No se encontró el certificado de incapacidad');
+    if (!regla.desde.includes(actual.estado)) throw new ApiError(409, 'transicion_invalida', `No se puede ${accion} un certificado en estado ${actual.estado}`);
+    const motivo = String(datos.observacion ?? '').trim(); if (regla.motivo && !motivo) throw new ApiError(400, 'observacion_requerida', 'Debe registrar el motivo de esta acción');
+    const actualizado = await tx.certificadoIncapacidad.update({ where: { id: actual.id }, data: { estado: regla.hasta, ...(accion === 'comunicar' ? { fechaPresentacionEmpleador: new Date() } : {}) }, include });
+    await tx.transicionIncapacidad.create({ data: { certificadoId: actual.id, accion, estadoAnterior: actual.estado, estadoNuevo: regla.hasta, usuarioId: actor(req).id, usuario: actor(req).nombre, rol: actor(req).rol, ip: actor(req).ip, observacion: motivo || null } });
+    if (accion === 'observar') await tx.observacionIncapacidad.create({ data: { certificadoId: actual.id, tipo: 'OBSERVACION', descripcion: motivo, usuario: actor(req).nombre, usuarioId: actor(req).id } });
+    return actualizado;
+  });
+  return mapear(resultado);
+}
+async function calcularSubsidio(certificadoId, req) {
+  if (!['admin', 'asuss'].includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'El cálculo de subsidio requiere autorización administrativa');
+  const certificado = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) }, include: { empresa: true } });
+  if (!certificado) throw new ApiError(404, 'incapacidad_no_encontrada', 'No se encontró el certificado de incapacidad');
+  const regla = await prisma.reglaSubsidio.findFirst({ where: { tipoContingenciaId: certificado.tipoContingenciaId, activa: true, vigenteDesde: { lte: certificado.fechaInicio }, OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: certificado.fechaInicio } }] }, orderBy: { vigenteDesde: 'desc' } });
+  if (!regla) throw new ApiError(409, 'regla_no_configurada', 'No existe una regla de subsidio vigente para esta contingencia');
+  const afiliacion = await prisma.afiliacion.findFirst({ where: { personaId: certificado.personaId, estado: 'ACTIVA' }, orderBy: { fechaInicio: 'desc' } });
+  const salario = Number(afiliacion?.totalGanado ?? 0); if (salario <= 0) throw new ApiError(409, 'salario_no_declarado', 'La afiliación no tiene salario cotizable para el cálculo');
+  const base = regla.topeSalarial ? Math.min(salario, Number(regla.topeSalarial)) : salario;
+  const diario = (base * Number(regla.porcentajeSubsidio) / 100) / 30;
+  const diasEmpleador = Math.min(certificado.cantidadDias, regla.diasACargoEmpleador); const diasEnte = Math.max(0, certificado.cantidadDias - diasEmpleador);
+  const creado = await prisma.$transaction(async (tx) => {
+    const anterior = await tx.calculoSubsidio.findFirst({ where: { certificadoId: certificado.id, reemplazadoPorId: null }, orderBy: { id: 'desc' } });
+    const nuevo = await tx.calculoSubsidio.create({ data: { certificadoId: certificado.id, reglaSubsidioId: regla.id, salarioBase: salario, baseCalculo: base, topeAplicado: base !== salario, porcentajeAplicado: regla.porcentajeSubsidio, diasTotales: certificado.cantidadDias, diasEmpleador, diasEnteGestor: diasEnte, montoDiario: diario, montoEmpleador: diario * diasEmpleador, montoEnteGestor: diario * diasEnte, montoTotal: diario * certificado.cantidadDias, usuarioId: actor(req).id, usuario: actor(req).nombre } });
+    if (anterior) await tx.calculoSubsidio.update({ where: { id: anterior.id }, data: { reemplazadoPorId: nuevo.id } });
+    await tx.certificadoIncapacidad.update({ where: { id: certificado.id }, data: { estado: 'CALCULADA' } });
+    return nuevo;
+  });
+  return creado;
+}
+async function reglasSubsidio() { return prisma.reglaSubsidio.findMany({ include: { tipoContingencia: true }, orderBy: [{ tipoContingenciaId: 'asc' }, { vigenteDesde: 'desc' }] }); }
+
+async function registrarAusencia(certificadoId, datos, req) {
+  const certificado = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) } });
+  if (!certificado) throw new ApiError(404, 'incapacidad_no_encontrada', 'No se encontró el certificado');
+  const desde = soloFecha(datos.fechaDesde); const hasta = soloFecha(datos.fechaHasta); const dias = diasInclusive(desde, hasta);
+  if (!dias) throw new ApiError(400, 'periodo_invalido', 'El período de ausencia no es válido');
+  return prisma.ausenciaLaboral.upsert({ where: { certificadoId: certificado.id }, create: { certificadoId: certificado.id, empresaId: certificado.empresaId, fechaDesde: desde, fechaHasta: hasta, diasAusencia: dias, observacion: String(datos.observacion ?? '').trim() || null, usuarioId: actor(req).id, usuario: actor(req).nombre }, update: { fechaDesde: desde, fechaHasta: hasta, diasAusencia: dias, observacion: String(datos.observacion ?? '').trim() || null, usuarioId: actor(req).id, usuario: actor(req).nombre } });
+}
+async function registrarPago(certificadoId, datos, req) {
+  if (!['admin', 'asuss'].includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'El pago requiere autorización administrativa');
+  const certificado = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) } });
+  if (!certificado) throw new ApiError(404, 'incapacidad_no_encontrada', 'No se encontró el certificado');
+  const calculo = await prisma.calculoSubsidio.findFirst({ where: { certificadoId: certificado.id, reemplazadoPorId: null }, orderBy: { id: 'desc' } });
+  if (!calculo) throw new ApiError(409, 'calculo_requerido', 'Calcule el subsidio antes de registrar el pago');
+  const montoPagado = Number(datos.montoPagado ?? calculo.montoTotal); if (!Number.isFinite(montoPagado) || montoPagado < 0) throw new ApiError(400, 'monto_invalido', 'El monto pagado no es válido');
+  return prisma.$transaction(async (tx) => {
+    const pago = await tx.pagoSubsidio.upsert({ where: { certificadoId: certificado.id }, create: { certificadoId: certificado.id, calculoSubsidioId: calculo.id, fechaPago: soloFecha(datos.fechaPago) || new Date(), montoPagado, montoReconocible: calculo.montoEnteGestor, medioPago: String(datos.medioPago ?? '').trim() || null, numeroComprobante: String(datos.numeroComprobante ?? '').trim() || null, observacion: String(datos.observacion ?? '').trim() || null, usuarioId: actor(req).id, usuario: actor(req).nombre }, update: { calculoSubsidioId: calculo.id, fechaPago: soloFecha(datos.fechaPago) || new Date(), montoPagado, montoReconocible: calculo.montoEnteGestor, medioPago: String(datos.medioPago ?? '').trim() || null, numeroComprobante: String(datos.numeroComprobante ?? '').trim() || null, observacion: String(datos.observacion ?? '').trim() || null, usuarioId: actor(req).id, usuario: actor(req).nombre } });
+    await tx.certificadoIncapacidad.update({ where: { id: certificado.id }, data: { estado: 'PAGADA' } });
+    return pago;
+  });
+}
+async function solicitarReconocimiento(certificadoId, req) {
+  if (!['admin', 'asuss'].includes(actor(req).rol)) throw new ApiError(403, 'no_autorizado', 'La solicitud requiere autorización administrativa');
+  const certificado = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) }, include: { pago: true } });
+  if (!certificado?.pago) throw new ApiError(409, 'pago_requerido', 'Registre el pago antes de solicitar reconocimiento');
+  const creado = await prisma.$transaction(async (tx) => {
+    const existe = await tx.solicitudReconocimiento.findUnique({ where: { certificadoId: certificado.id } }); if (existe) return existe;
+    const numero = `REC-${new Date().getFullYear()}-${String((await tx.solicitudReconocimiento.count()) + 1).padStart(6, '0')}`;
+    const solicitud = await tx.solicitudReconocimiento.create({ data: { numero, certificadoId: certificado.id, pagoSubsidioId: certificado.pago.id, empresaId: certificado.empresaId, montoSolicitado: certificado.pago.montoReconocible, estado: 'PRESENTADA', fechaPresentacion: new Date(), usuarioId: actor(req).id, usuario: actor(req).nombre } });
+    await tx.certificadoIncapacidad.update({ where: { id: certificado.id }, data: { estado: 'SOLICITUD_RECONOCIMIENTO' } }); return solicitud;
+  }); return creado;
+}
+async function listarReconocimientos() { return prisma.solicitudReconocimiento.findMany({ include: { empresa: true, certificado: { include: { persona: true } }, compensacion: true }, orderBy: { id: 'desc' }, take: 200 }); }
+
+module.exports = { catalogo, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };

@@ -9,6 +9,7 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
+    "prisma:generate:sync": "prisma generate --schema prisma/sync-client.prisma",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",
@@ -42,7 +43,7 @@
   "devDependencies": {
     "jest": "^29.7.0",
     "nodemon": "^3.1.4",
-    "prisma": "^5.20.0",
+    "prisma": "^5.22.0",
     "supertest": "^7.0.0"
   },
   "overrides": {

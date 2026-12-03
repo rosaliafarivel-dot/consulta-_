@@ -8,7 +8,13 @@ const { AsyncLocalStorage } = require('async_hooks');
 const almacen = new AsyncLocalStorage();
 
 function contextoSolicitud(req, res, next) {
-  almacen.run({ req }, next);
+  return conSolicitud(req, next);
+}
+
+// EventEmitter ejecuta sus callbacks en el contexto de quien emite el evento.
+// Reentrar explícitamente para tareas de finish/close, incluso fuera del router.
+function conSolicitud(req, ejecutar) {
+  return almacen.run({ req }, ejecutar);
 }
 
 /** Quién y desde dónde, en este instante. Fuera de una solicitud (scripts, seed) devuelve valores vacíos. */
@@ -17,4 +23,8 @@ function actorActual() {
   return { usuarioId: req?.usuario?.id ?? null, ip: req?.ip ?? '' };
 }
 
-module.exports = { contextoSolicitud, actorActual };
+function solicitudActual() {
+  return almacen.getStore()?.req ?? null;
+}
+
+module.exports = { contextoSolicitud, actorActual, solicitudActual, conSolicitud };

@@ -3,6 +3,16 @@
   height: 100%;
 }
 
+.shell__principal {
+  flex: 0 0 auto;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--ion-color-primary);
+  color: var(--ion-color-primary);
+  background: var(--surface-canvas);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .shell {
   display: flex;
   flex-direction: column;
@@ -69,4 +79,45 @@
     position: absolute;
     inset: 0;
   }
+}
+
+.shell__principal { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; }
+.shell__principal ion-select { flex: 1 1 22rem; max-width: 38rem; min-width: 0; font-size: .85rem; }
+.shell__principal small { flex-basis: 100%; font-weight: 400; color: var(--ion-color-medium); }
+
+.shell__sede-contexto {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .85rem;
+  padding: .6rem 1rem;
+  border-bottom: 1px solid var(--glass-border-soft, #d7d8da);
+  background: var(--surface-canvas);
+  font-size: .85rem;
+
+  small { color: var(--text-secondary, var(--ion-color-medium)); }
+}
+
+.shell__selectores-sede {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .5rem;
+  flex: 1 1 30rem;
+  width: 100%;
+  max-width: 36rem;
+
+  ion-select {
+    width: 100%;
+    min-height: 46px;
+    padding: .4rem .7rem;
+    border: 1px solid var(--glass-border-soft, #d7d8da);
+    border-radius: 8px;
+    color: var(--text-primary, inherit);
+  }
+}
+
+.shell__selectores-sede ion-select::part(text) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

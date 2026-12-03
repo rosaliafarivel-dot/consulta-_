@@ -1,4 +1,5 @@
 jest.mock('../../config/prisma-client', () => ({
+  $transaction: jest.fn(),
   persona: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), count: jest.fn() },
   auditoriaAfiliacion: { create: jest.fn(), createMany: jest.fn() },
   usuario: { findUnique: jest.fn() },
@@ -11,6 +12,7 @@ jest.mock('../validacion-identidad/validacion-identidad.service', () => ({
 const prisma = require('../../config/prisma-client');
 const validacionIdentidad = require('../validacion-identidad/validacion-identidad.service');
 const service = require('./personas.service');
+beforeEach(() => prisma.$transaction.mockImplementation(async cb => cb(prisma)));
 
 const persona = (extra = {}) => ({
   id: 1,
@@ -77,10 +79,10 @@ describe('personas.service — "sin dato" es null, no cadena vacía', () => {
     }));
   });
 
-  it('no toca los campos que no son de identidad impresa', async () => {
-    await service.actualizar(1, { direccion: 'av. montes 456', telefono: '77012345' }, {});
+  it('normaliza los datos de contacto sin símbolos', async () => {
+    await service.actualizar(1, { direccion: 'av montes 456', telefono: '77012345' }, {});
     expect(prisma.persona.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { direccion: 'av. montes 456', telefono: '77012345' },
+      data: { direccion: 'AV MONTES 456', telefono: '77012345' },
     }));
   });
 
@@ -126,9 +128,9 @@ describe('personas.service — búsqueda por documento', () => {
 
   it('con complemento filtra exacto', async () => {
     prisma.persona.findMany.mockResolvedValue([persona({ complemento: '1A' })]);
-    await service.verificarDerechos({ numeroDocumento: '3626966', complemento: '1A' });
+    await service.verificarDerechos({ numeroDocumento: '3626966', complemento: '-1a' });
     expect(prisma.persona.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { tipoDocumento: 'CI', numeroDocumento: '3626966', complemento: '1A' },
+      where: { tipoDocumento: 'CI', numeroDocumento: '3626966', complemento: { equals: '1a', mode: 'insensitive' } },
     }));
   });
 
@@ -149,6 +151,10 @@ describe('personas.service — búsqueda por documento', () => {
     expect(r.encontrado).toBe(false);
     expect(r.requiereComplemento).toBe(true);
     expect(r.paciente).toBeNull();
+    expect(r.coincidencias).toEqual([
+      expect.objectContaining({ id: 1, complemento: null }),
+      expect.objectContaining({ id: 2, complemento: '1A' }),
+    ]);
     expect(r.derechos.motivo).toMatch(/complemento/);
   });
 
@@ -226,5 +232,60 @@ describe('teléfono móvil y tipo de sangre', () => {
   it('una edición que no menciona el grupo no lo toca', async () => {
     await service.actualizar(1, { telefono: '2999888' });
     expect(datosDeEdicion()).not.toHaveProperty('grupoSanguineo');
+  });
+});
+
+
+describe('alta con afiliación inicial', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(async cb => cb(prisma));
+    prisma.persona.findFirst.mockResolvedValue(null);
+    prisma.persona.count.mockResolvedValue(0);
+    prisma.persona.create.mockResolvedValue(persona());
+    prisma.persona.findUnique.mockResolvedValue(persona());
+    prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
+  });
+  it('envía persona y afiliación a una sola escritura anidada, conservando condición y patronal', async () => {
+    await service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '1980-05-10', sexo: 'F',
+      afiliacionInicial: { enteGestor: 'CNS', condicion: 'RENTISTA', numeroPatronal: ' 00123 ', fechaInicio: '2026-11-18' } }, {});
+    expect(prisma.persona.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      afiliaciones: { create: expect.objectContaining({ condicion: 'RENTISTA', numeroPatronal: '00123' }) }
+    }) });
+  });
+  it('si falta el empleador del trabajador no crea una persona parcial', async () => {
+    await expect(service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '1980-05-10', sexo: 'F',
+      afiliacionInicial: { enteGestor: 'CNS', condicion: 'TRABAJADOR', fechaInicio: '2026-11-18' } }, {})).rejects.toMatchObject({ code: 'empleador_requerido' });
+    expect(prisma.persona.create).not.toHaveBeenCalled();
+  });
+  it('busca CN sin imponer CI cuando se usa la búsqueda automática', async () => {
+    prisma.persona.findMany.mockResolvedValue([persona({ tipoDocumento: 'CN', numeroDocumento: '4546878' })]);
+    const r = await service.verificarDerechos({ tipoDocumento: 'AUTO', numeroDocumento: '4546878' });
+    expect(prisma.persona.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { numeroDocumento: '4546878' } }));
+    expect(r.paciente.tipoDocumento).toBe('CERT_NAC');
+  });
+});
+
+
+describe('tipos de documento y fechas en el alta', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.$transaction.mockImplementation(async cb => cb(prisma));
+    prisma.persona.findFirst.mockResolvedValue(null); prisma.persona.count.mockResolvedValue(0);
+    prisma.persona.create.mockResolvedValue(persona()); prisma.persona.findUnique.mockResolvedValue(persona());
+    prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
+  });
+  it.each([['CE', 'CIE'], ['CIE', 'CIE'], ['CN', 'CERT_NAC'], ['CERT_NAC', 'CERT_NAC']])('guarda %s sin exigir expedición boliviana, normalizado como %s', async (tipo, esperado) => {
+    await service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '2026-01-01', sexo: 'F', tipoDocumento: tipo, numeroDocumento: '987654' }, {});
+    expect(prisma.persona.create).toHaveBeenCalledWith({ data: expect.objectContaining({ tipoDocumento: esperado, lugarExpedicion: null }) });
+  });
+  it.each(['2026-02-30', 'incorrecta', ''])('una fecha inválida devuelve 400, sin escribir ni producir 500: %s', async fechaNacimiento => {
+    await expect(service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento, sexo: 'F' }, {})).rejects.toMatchObject({ status: 400 });
+    expect(prisma.persona.create).not.toHaveBeenCalled();
+  });
+  it('la auditoría de alta participa en la misma transacción', async () => {
+    const fallo = new Error('auditoria'); prisma.auditoriaAfiliacion.create.mockRejectedValue(fallo);
+    await expect(service.crear({ nombres: 'Ana', primerApellido: 'Perez', fechaNacimiento: '2026-01-01', sexo: 'F' }, {})).rejects.toBe(fallo);
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 });

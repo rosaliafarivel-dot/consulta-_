@@ -1,0 +1,137 @@
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, distinctUntilChanged, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Afiliacion, Paciente, PacienteBeneficiario, Pagina } from '../../../core/models/persona.model';
+import { AuthService } from '../../../core/services/auth.service';
+import { PadronService } from '../../../core/services/padron.service';
+import { imprimirDocumento } from '../../enfermeria/print-document';
+import { CONDICIONES, ETIQUETA_PARENTESCO, ETIQUETA_RELACION } from '../estados-afiliacion';
+
+interface ReporteFamiliar {
+  titular: Paciente;
+  afiliacion: Afiliacion | null;
+  beneficiarios: PacienteBeneficiario[];
+  fechaEmision: Date;
+}
+
+@Component({
+  standalone: false,
+  selector: 'app-reportes-afiliacion',
+  templateUrl: './reportes-afiliacion.page.html',
+  styleUrls: ['./reportes-afiliacion.page.scss'],
+})
+export class ReportesAfiliacionPage implements OnInit {
+  @ViewChild('reporteImprimible', { read: ElementRef }) private reporteImprimible?: ElementRef<HTMLElement>;
+
+  readonly parentescos = ETIQUETA_PARENTESCO;
+  readonly estadosRelacion = ETIQUETA_RELACION;
+  readonly puedeConsultarLegado: boolean;
+
+  busqueda = '';
+  resultados?: Pagina<Paciente>;
+  cargandoBusqueda = false;
+  errorBusqueda = '';
+  reporte: ReporteFamiliar | null = null;
+  cargandoReporte = false;
+  errorReporte = '';
+
+  private busquedaActiva = '';
+
+  constructor(
+    private padron: PadronService,
+    auth: AuthService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private destroyRef: DestroyRef,
+  ) {
+    this.puedeConsultarLegado = auth.obtenerRolActual()?.rls_codigo === 'admin';
+  }
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(
+      map(params => Number(params.get('titularId'))),
+      distinctUntilChanged(),
+      tap(id => {
+        this.errorReporte = '';
+        this.reporte = null;
+        this.cargandoReporte = Number.isSafeInteger(id) && id > 0;
+      }),
+      switchMap(id => this.cargandoReporte ? this.cargarReporte(id) : of(null)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(reporte => {
+      this.reporte = reporte;
+      this.cargandoReporte = false;
+    });
+  }
+
+  buscarTitulares(): void {
+    this.busquedaActiva = this.busqueda.trim();
+    this.buscarPagina(1);
+  }
+
+  buscarPagina(page: number): void {
+    if (!this.busquedaActiva || this.cargandoBusqueda) return;
+    this.cargandoBusqueda = true;
+    this.errorBusqueda = '';
+    this.padron.buscarPacientes({ q: this.busquedaActiva, rol: 'TITULAR', page, limit: 15 }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: pagina => {
+        this.resultados = pagina;
+        this.cargandoBusqueda = false;
+      },
+      error: () => {
+        this.resultados = undefined;
+        this.errorBusqueda = 'No se pudo buscar en el padrón.';
+        this.cargandoBusqueda = false;
+      },
+    });
+  }
+
+  mostrarReporte(titularId: number): void {
+    this.resultados = undefined;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { titularId } });
+  }
+
+  imprimir(): void {
+    const reporte = this.reporteImprimible?.nativeElement;
+    if (reporte) imprimirDocumento('Reporte de grupo familiar', reporte.outerHTML, 'landscape');
+  }
+
+  documento(persona: Paciente): string {
+    if (!persona.numeroDocumento) return '—';
+    return [persona.tipoDocumento, persona.numeroDocumento, persona.complemento, persona.lugarExpedicion]
+      .filter(Boolean).join(' ');
+  }
+
+  condicion(afiliacion: Afiliacion): string {
+    return CONDICIONES.find(item => item.valor === afiliacion.condicion)?.etiqueta ?? afiliacion.condicion;
+  }
+
+  private cargarReporte(id: number) {
+    return forkJoin({
+      titular: this.padron.obtenerPaciente(id),
+      historial: this.padron.historialAfiliaciones(id),
+      beneficiarios: this.padron.beneficiariosDe(id),
+    }).pipe(
+      map(({ titular, historial, beneficiarios }): ReporteFamiliar | null => {
+        if (titular.rol !== 'TITULAR') {
+          this.errorReporte = 'La persona seleccionada no figura como titular.';
+          return null;
+        }
+
+        return {
+          titular,
+          afiliacion: historial.find(item => item.vigente) ?? historial[0] ?? null,
+          beneficiarios,
+          fechaEmision: new Date(),
+        };
+      }),
+      catchError(() => {
+        this.errorReporte = 'No se pudo cargar el reporte familiar.';
+        return of(null);
+      }),
+    );
+  }
+}

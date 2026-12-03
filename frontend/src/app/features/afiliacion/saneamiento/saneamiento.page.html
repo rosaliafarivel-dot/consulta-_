@@ -4,7 +4,7 @@
     subtitulo="Registros observados o sin validar. Se conservan para corregirlos, no se eliminan.">
 
     <!-- Totales: lo que se reporta a la ASUSS -->
-    <app-section-card *ngIf="reporte" titulo="Población asegurada">
+    <app-section-card *ngIf="reporte" titulo="Población asegurada" class="poblacion">
       <app-stat-row>
         <app-stat-card
           etiqueta="Titulares válidos"
@@ -25,17 +25,19 @@
           [valor]="reporte.nacional.recienNacidos"></app-stat-card>
       </app-stat-row>
 
-      <p class="nota">
-        Corte al {{ reporte.fechaCorte | date:'dd/MM/yyyy' }}. Sólo cuenta como población validada
-        quien tiene identidad validada y afiliación activa; los observados sí reciben atención,
-        pero no suman a este total.
-      </p>
+      <div class="pie-poblacion">
+        <p class="nota">
+          Corte al {{ reporte.fechaCorte | date:'dd/MM/yyyy' }}. Sólo cuenta como población validada
+          quien tiene identidad validada y afiliación activa; los observados sí reciben atención,
+          pero no suman a este total.
+        </p>
 
-      <ion-button class="accion-monitor" size="small" fill="outline" (click)="enviarAMonitor()" [disabled]="enviando">
-        <ion-spinner name="crescent" slot="start" *ngIf="enviando"></ion-spinner>
-        <ion-icon slot="start" name="cloud-upload-outline" *ngIf="!enviando"></ion-icon>
-        Enviar declaración a MONITOR
-      </ion-button>
+        <ion-button class="accion-monitor" size="small" fill="outline" (click)="enviarAMonitor()" [disabled]="enviando">
+          <ion-spinner name="crescent" slot="start" *ngIf="enviando"></ion-spinner>
+          <ion-icon slot="start" name="cloud-upload-outline" *ngIf="!enviando"></ion-icon>
+          Enviar declaración a MONITOR
+        </ion-button>
+      </div>
     </app-section-card>
 
     <app-loading-state *ngIf="cargando"></app-loading-state>
@@ -62,8 +64,8 @@
             <span class="fila-meta" *ngIf="item.ultimaValidacion">
               Última consulta a {{ item.ultimaValidacion.fuente }}:
               {{ item.ultimaValidacion.resultado }} — {{ item.ultimaValidacion.mensaje }}
-              <span *ngIf="item.ultimaValidacion.camposObservados?.length">
-                (campos: {{ item.ultimaValidacion.camposObservados.join(', ') }})
+              <span class="campos-observados" *ngIf="item.ultimaValidacion.camposObservados?.length">
+                Campos observados: {{ item.ultimaValidacion.camposObservados.join(', ') }}
               </span>
             </span>
             <span class="fila-meta" *ngIf="!item.ultimaValidacion">Nunca se contrastó con el registro civil.</span>
@@ -71,7 +73,7 @@
           <div class="fila-acciones">
             <app-status-chip [tono]="tono(item)" [texto]="texto(item)"></app-status-chip>
             <ion-button size="small" fill="outline" (click)="revalidar(item)">
-              <ion-icon slot="start" name="refresh-outline"></ion-icon>Revalidar
+              <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>Revalidar
             </ion-button>
           </div>
         </li>

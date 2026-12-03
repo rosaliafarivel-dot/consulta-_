@@ -50,26 +50,31 @@
             </button>
           </ion-item>
 
-          <ion-item class="input-item" lines="none">
-            <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
-            <ion-select
-              label="Establecimiento de Salud"
-              labelPlacement="floating"
-              placeholder="Seleccione un establecimiento"
-              interface="action-sheet"
-              name="establecimiento"
-              [(ngModel)]="establecimientoSeleccionado"
-              required>
-              <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">
-                {{ e.stb_nombre }} — {{ e.stb_ciudad }}
-              </ion-select-option>
-            </ion-select>
-          </ion-item>
+          <div class="selectores-servidor">
+            <ion-item class="input-item" lines="none">
+              <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
+              <ion-select label="Servidor" labelPlacement="floating" placeholder="Seleccione"
+                interface="action-sheet" name="servidor" [ngModel]="servidorSeleccionado"
+                (ngModelChange)="elegirServidor($event)" required>
+                <ion-select-option *ngIf="sedesLaPaz.length" [value]="opcionLaPaz">Regional La Paz - Caja de salud de Caminos y R.A</ion-select-option>
+                <ion-select-option *ngFor="let e of otrosServidores" [value]="e.stb_id">{{ e.stb_nombre }} — {{ e.stb_ciudad }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item *ngIf="servidorSeleccionado === opcionLaPaz && sedesLaPaz.length > 1" class="input-item" lines="none">
+              <ion-select label="Sede de ingreso" labelPlacement="floating" placeholder="Seleccione"
+                interface="action-sheet" name="establecimiento" [(ngModel)]="establecimientoSeleccionado" required>
+                <ion-select-option *ngFor="let e of sedesLaPaz" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+          </div>
 
           <ion-button expand="block" type="submit" class="btn-ingresar">
             <ion-icon name="log-in-outline" slot="start" aria-hidden="true"></ion-icon>
             Iniciar sesión en INTEGRA
           </ion-button>
+          <p *ngIf="establecimientoSeleccionado === -1" class="credentials-hint">
+            Vista global de este entorno. Solo administradores · Consulta global y edición por sucursal.
+          </p>
 
           <p class="credentials-hint">Requiere sus credenciales al administrador del sistema</p>
         </form>

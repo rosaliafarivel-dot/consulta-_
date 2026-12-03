@@ -1,0 +1,99 @@
+<ng-container *ngIf="modo === 'bitacora'; else firmas">
+  <h1>Bitácora de generación de carnets</h1>
+  <ng-container *ngIf="bitacora as registro">
+    <div class="filtros">
+      <ion-item>
+        <ion-select label="Gestión" interface="popover" [value]="registro.gestion" [disabled]="cargando"
+                    (ionChange)="cargarBitacora($event.detail.value)">
+          <ion-select-option *ngFor="let gestion of registro.gestiones" [value]="gestion">{{ gestion }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+      <p><strong>{{ registro.total }}</strong> carnets generados en la gestión {{ registro.gestion }}</p>
+    </div>
+    <ion-list *ngIf="registro.emisiones.length" aria-label="Carnets emitidos">
+      <ion-item *ngFor="let emision of registro.emisiones">
+        <ion-label>
+          <h2>{{ numeroEmision(emision.gestion, emision.numero) }} · {{ emision.nombreCompleto }}</h2>
+          <p>{{ emision.emitidoEn | date:'dd/MM/yyyy HH:mm':'-0400' }}<ng-container *ngIf="emision.matricula"> · {{ emision.matricula }}</ng-container><ng-container *ngIf="emision.usuario"> · {{ emision.usuario }}</ng-container></p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+    <p *ngIf="!registro.total && !cargando">Sin emisiones registradas para esta gestión.</p>
+    <nav class="filtros" *ngIf="registro.totalPaginas > 1" aria-label="Páginas de la bitácora">
+      <ion-button size="small" fill="outline" (click)="cargarBitacora(registro.gestion, registro.pagina - 1)"
+                  [disabled]="cargando || registro.pagina <= 1">Anterior</ion-button>
+      <span>Página {{ registro.pagina }} de {{ registro.totalPaginas }}</span>
+      <ion-button size="small" fill="outline" (click)="cargarBitacora(registro.gestion, registro.pagina + 1)"
+                  [disabled]="cargando || registro.pagina >= registro.totalPaginas">Siguiente</ion-button>
+    </nav>
+  </ng-container>
+  <ion-button *ngIf="error" fill="outline" (click)="cargarBitacora(bitacora?.gestion, bitacora?.pagina || 1)">Reintentar</ion-button>
+</ng-container>
+
+<ng-template #firmas>
+  <section class="jefatura" aria-labelledby="titulo-jefatura">
+    <header class="jefatura-encabezado">
+      <h1 id="titulo-jefatura">Jefatura médica por regional</h1>
+      <p>Configura el nombre y la firma que aparecerán en los carnets de cada regional.</p>
+    </header>
+
+    <div class="jefatura-paneles">
+      <app-section-card titulo="Datos de la regional">
+        <div class="jefatura-cuerpo">
+          <app-form-field label="Regional o departamento" [required]="true">
+            <ion-select aria-label="Regional o departamento" interface="popover" placeholder="Selecciona una regional"
+                        [value]="regional" [disabled]="cargando" (ionChange)="elegirRegional($event.detail.value)">
+              <ion-select-option *ngFor="let item of regiones" [value]="item.regional">{{ item.regional }}</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Nombre del jefe médico" [required]="true">
+            <ion-input aria-label="Nombre del jefe médico" [(ngModel)]="nombre" maxlength="120"
+                       placeholder="Nombre completo" [disabled]="!regional || cargando"></ion-input>
+          </app-form-field>
+        </div>
+      </app-section-card>
+
+      <app-section-card titulo="Firma del jefe médico">
+        <div class="jefatura-cuerpo">
+          <div class="firma-lienzo" [class.firma-lienzo--imagen]="vistaFirma || configuracion">
+            <img *ngIf="vistaFirma || configuracion?.firmaDataUrl as firma" [src]="firma"
+                 [alt]="vistaFirma ? 'Vista previa de la firma seleccionada' : 'Firma registrada para ' + regional">
+            <div class="firma-vacia" *ngIf="!vistaFirma && !configuracion">
+              <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+              <span>{{ regional ? 'Sin firma registrada' : 'Selecciona una regional para ver su firma' }}</span>
+            </div>
+          </div>
+
+          <div class="firma-archivo">
+            <input #archivo type="file" accept="image/png,image/jpeg" hidden (change)="elegirImagen($event)">
+            <ion-button fill="outline" type="button" (click)="archivo.click()" [disabled]="!regional || cargando"
+                        aria-describedby="firma-formatos">
+              <ion-icon name="cloud-upload-outline" slot="start" aria-hidden="true"></ion-icon>
+              {{ configuracion || imagen ? 'Cambiar archivo' : 'Cargar firma' }}
+            </ion-button>
+            <div class="firma-archivo-datos">
+              <span *ngIf="imagen" class="firma-nombre" role="status">{{ imagen.name }}</span>
+              <span id="firma-formatos">PNG o JPEG, hasta 1 MB</span>
+            </div>
+          </div>
+        </div>
+      </app-section-card>
+    </div>
+
+    <p *ngIf="error" class="jefatura-error" role="alert">{{ error }}</p>
+    <div class="jefatura-acciones">
+      <p *ngIf="guardado" class="jefatura-confirmacion" role="status">
+        <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        Firma actualizada para {{ regional }}.
+      </p>
+      <ion-button *ngIf="error && !regiones.length" fill="outline" (click)="cargarRegiones()">Reintentar</ion-button>
+      <ion-button (click)="guardar()" [disabled]="cargando || !regional || !nombre.trim() || !imagen">
+        <ion-spinner *ngIf="cargando" name="crescent" slot="start" aria-hidden="true"></ion-spinner>
+        Guardar nombre y firma
+      </ion-button>
+    </div>
+  </section>
+</ng-template>
+
+<ion-spinner *ngIf="cargando && modo === 'bitacora'" role="status" aria-label="Cargando"></ion-spinner>
+<p *ngIf="error && modo === 'bitacora'" role="alert">{{ error }}</p>
