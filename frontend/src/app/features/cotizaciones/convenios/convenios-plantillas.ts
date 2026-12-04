@@ -811,7 +811,7 @@ export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logo
       <tr><th>Entidad Bancaria Autorizada:</th><td>${orden.bancoDepositoInicial}</td></tr>
       <tr><th>Cuenta Fiscal Recaudadora:</th><td><strong>N° ${cuentaFiscal}</strong> (Caja de Salud de Caminos y R.A.)</td></tr>
       <tr><th>Fecha Única de Depósito (UFV):</th><td>${textoFecha}</td></tr>
-      <tr><th>Saldo Restante a Financiar (70%):</th><td>Bs ${fmt(orden.saldoInsoluto)}${textoCuotas}</td></tr>
+      <tr><th>Saldo Restante por Amortizar (70%):</th><td>Bs ${fmt(orden.saldoInsoluto)}${textoCuotas}</td></tr>
     </table>
     <div class="pago-wrap">
       <div class="monto-box">

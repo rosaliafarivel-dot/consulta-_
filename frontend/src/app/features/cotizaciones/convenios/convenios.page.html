@@ -156,7 +156,7 @@
               <th>Empresa / Patronal</th>
               <th>Fecha / UFV Reporte</th>
               <th>Deuda / Dep. 30%</th>
-              <th>Saldo a Financiar</th>
+              <th>Saldo por Amortizar</th>
               <th>Cuotas / Bloqueo</th>
               <th>Estado</th>
               <th>Acciones / Exportar</th>
@@ -321,13 +321,13 @@
           <strong>-Bs {{ convenioSeleccionado.cvp_cuota_inicial | number:'1.2-2' }}</strong>
         </div>
         <div class="dr-chip total">
-          <span>IMPORTE TOTAL FINANCIADO:</span>
+          <span>IMPORTE TOTAL POR AMORTIZAR (ADEUDA):</span>
           <strong>Bs {{ meta.importeTotalFinanciar | number:'1.2-2' }}</strong>
         </div>
       </div>
 
-      <!-- Sub-pestañas en Recepción de Pagos: Cuotas vs Extensión (Máx. 10 días) -->
-      <div class="page-header-actions" style="margin-bottom: 14px; width: fit-content;" *ngIf="convenioSeleccionado.cvp_estado === 'VIGENTE'">
+      <!-- Sub-pestañas en Detalle de Convenio: Tabla, Kardex de Cobro, Kardex de Pagados y Extensión -->
+      <div class="page-header-actions" style="margin-bottom: 14px; flex-wrap: wrap;">
         <ion-button
           size="small"
           [fill]="vistaDetalleConvenio === 'cuotas' ? 'solid' : 'outline'"
@@ -337,6 +337,23 @@
           Tabla de Amortización y Cobro
         </ion-button>
         <ion-button
+          size="small"
+          [fill]="vistaDetalleConvenio === 'kardex-cobro' ? 'solid' : 'outline'"
+          color="tertiary"
+          (click)="vistaDetalleConvenio = 'kardex-cobro'">
+          <ion-icon slot="start" name="receipt-outline"></ion-icon>
+          Kardex de Cobro (Por qué se cobra)
+        </ion-button>
+        <ion-button
+          size="small"
+          [fill]="vistaDetalleConvenio === 'kardex-pagados' ? 'solid' : 'outline'"
+          color="success"
+          (click)="vistaDetalleConvenio = 'kardex-pagados'">
+          <ion-icon slot="start" name="checkmark-done-circle-outline"></ion-icon>
+          Kardex de Pagados ({{ contarCuotasPagadas(convenioSeleccionado) }})
+        </ion-button>
+        <ion-button
+          *ngIf="convenioSeleccionado.cvp_estado === 'VIGENTE'"
           size="small"
           [fill]="vistaDetalleConvenio === 'extension' ? 'solid' : 'outline'"
           color="warning"
@@ -637,6 +654,216 @@
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- SUB-VISTA KARDEX DE COBRO (QUÉ SE ESTÁ COBRANDO Y POR QUÉ) -->
+      <div *ngIf="vistaDetalleConvenio === 'kardex-cobro'">
+        <div style="margin-bottom: 14px; padding: 12px 16px; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <strong style="font-size: 14px; color: var(--text-primary); display: block;">Kardex de Cobro — Origen y Sustento de la Deuda por Amortizar</strong>
+            <small style="font-size: 12.5px; color: var(--text-secondary);">
+              Haga clic en el enlace <strong>"Ver por qué se cobra"</strong> de cualquier concepto o cuota pendiente para revisar la norma legal, períodos en mora y fórmula aplicada.
+            </small>
+          </div>
+          <ion-button size="small" fill="outline" color="primary" (click)="irAReportesMoraEmpresa()">
+            <ion-icon slot="start" name="open-outline"></ion-icon>
+            Ir a Reportes y Detalle de Mora
+          </ion-button>
+        </div>
+
+        <h4 style="margin: 10px 0 8px; font-size: 13.5px; font-weight: 700; color: var(--text-primary);">
+          1. Composición de la Deuda Liquidada y Saldo por Amortizar
+        </h4>
+        <div class="table-responsive" style="margin-bottom: 18px;">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Concepto Cobrado</th>
+                <th>Norma / Respaldo</th>
+                <th class="text-right">Importe (Bs)</th>
+                <th class="text-center">Sustento (Enlace)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of kardexCobroConceptos" [style.fontWeight]="item.esTotal ? '700' : 'normal'">
+                <td>{{ item.concepto }}</td>
+                <td><small class="text-muted">{{ item.normaLegal }}</small></td>
+                <td class="text-right" [style.color]="item.esDescuento ? '#10b981' : item.esTotal ? '#f59e0b' : 'inherit'">
+                  {{ item.montoBs < 0 ? '-Bs ' + ((item.montoBs * -1) | number:'1.2-2') : 'Bs ' + (item.montoBs | number:'1.2-2') }}
+                </td>
+                <td class="text-center">
+                  <button
+                    type="button"
+                    (click)="abrirMotivoCobroConcepto(item)"
+                    style="background: transparent; border: 0; color: var(--ion-color-primary, #2563eb); text-decoration: underline; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                    <ion-icon name="link-outline"></ion-icon>
+                    Ver por qué se cobra
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4 style="margin: 10px 0 8px; font-size: 13.5px; font-weight: 700; color: var(--text-primary);">
+          2. Cuotas Pendientes por Amortizar ({{ kardexCobroCuotasPendientes.length }})
+        </h4>
+        <div class="empty-state" *ngIf="kardexCobroCuotasPendientes.length === 0">
+          <ion-icon name="checkmark-done-circle-outline" color="success"></ion-icon>
+          <p>Este convenio no tiene cuotas pendientes por cobrar; toda la deuda fue amortizada.</p>
+        </div>
+        <div class="table-responsive" *ngIf="kardexCobroCuotasPendientes.length > 0">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Cuota</th>
+                <th>Vencimiento</th>
+                <th class="text-right">Capital (Bs)</th>
+                <th class="text-right">Interés 1% (Bs)</th>
+                <th class="text-right">Cuota Base (Bs)</th>
+                <th class="text-right">Cuota UFVs</th>
+                <th class="text-center">Estado</th>
+                <th class="text-center">Sustento (Enlace)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cuota of kardexCobroCuotasPendientes">
+                <td><strong>#{{ cuota.numeroCuota }}</strong></td>
+                <td>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
+                <td class="text-right">Bs {{ cuota.capitalCuota | number:'1.2-2' }}</td>
+                <td class="text-right">Bs {{ cuota.interesCuota | number:'1.2-2' }}</td>
+                <td class="text-right"><strong>Bs {{ cuota.totalCuota | number:'1.2-2' }}</strong></td>
+                <td class="text-right">{{ (cuota.cuotaUfv || 0) | number:'1.2-2' }} UFV</td>
+                <td class="text-center">
+                  <span class="status-pill" [ngClass]="cuota.estado.toLowerCase()">{{ cuota.estado }}</span>
+                </td>
+                <td class="text-center">
+                  <button
+                    type="button"
+                    (click)="abrirMotivoCobroCuota(cuota)"
+                    style="background: transparent; border: 0; color: var(--ion-color-primary, #2563eb); text-decoration: underline; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                    <ion-icon name="link-outline"></ion-icon>
+                    Ver por qué se cobra
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUB-VISTA KARDEX DE PAGADOS -->
+      <div *ngIf="vistaDetalleConvenio === 'kardex-pagados'">
+        <div class="desglose-resumen-strip" style="margin-bottom: 14px;">
+          <div class="dr-chip">
+            <span>Total Pagado (30% + Cuotas):</span>
+            <strong style="color: #10b981;">Bs {{ totalPagadoKardex | number:'1.2-2' }}</strong>
+          </div>
+          <div class="dr-chip">
+            <span>Capital Amortizado en Cuotas:</span>
+            <strong>Bs {{ totalCapitalAmortizadoKardex | number:'1.2-2' }}</strong>
+          </div>
+          <div class="dr-chip total">
+            <span>SALDO PENDIENTE POR AMORTIZAR:</span>
+            <strong>Bs {{ saldoPorAmortizarKardex | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+
+        <div class="empty-state" *ngIf="kardexPagadosMovimientos.length === 0">
+          <ion-icon name="wallet-outline"></ion-icon>
+          <p>Todavía no se registran pagos en este convenio.</p>
+        </div>
+
+        <div class="table-responsive" *ngIf="kardexPagadosMovimientos.length > 0">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Movimiento / Cuota</th>
+                <th>Fecha de Pago</th>
+                <th>Comprobante / Respaldo</th>
+                <th class="text-right">Capital (Bs)</th>
+                <th class="text-right">Interés (Bs)</th>
+                <th class="text-right">Var. UFV (Bs)</th>
+                <th class="text-right">Total Pagado (Bs)</th>
+                <th class="text-right">Acumulado (Bs)</th>
+                <th class="text-center">Recibo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let mov of kardexPagadosMovimientos">
+                <td>
+                  <strong>{{ mov.titulo }}</strong>
+                  <div>
+                    <small class="text-muted">UFV Base: {{ mov.ufvBase | number:'1.5-5' }} → Dep.: {{ mov.ufvDeposito | number:'1.5-5' }}</small>
+                  </div>
+                </td>
+                <td>{{ mov.fechaPago | date:'dd/MM/yyyy' }}</td>
+                <td><small>{{ mov.comprobante }}</small></td>
+                <td class="text-right">Bs {{ mov.capitalBs | number:'1.2-2' }}</td>
+                <td class="text-right">Bs {{ mov.interesBs | number:'1.2-2' }}</td>
+                <td class="text-right">{{ mov.diferenciaUfvBs >= 0 ? '+' : '' }}Bs {{ mov.diferenciaUfvBs | number:'1.2-2' }}</td>
+                <td class="text-right"><strong style="color: #10b981;">Bs {{ mov.totalPagadoBs | number:'1.2-2' }}</strong></td>
+                <td class="text-right"><strong>Bs {{ mov.acumuladoBs | number:'1.2-2' }}</strong></td>
+                <td class="text-center">
+                  <ion-button
+                    *ngIf="mov.cuota"
+                    size="small"
+                    fill="outline"
+                    color="dark"
+                    (click)="imprimirReciboCuotaPdf(mov.cuota)">
+                    <ion-icon slot="start" name="print-outline"></ion-icon>
+                    Recibo PDF
+                  </ion-button>
+                  <span class="text-muted" *ngIf="!mov.cuota">Depósito 30%</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal explicativo: ¿Por qué se está cobrando este concepto/cuota? -->
+    <div
+      *ngIf="kardexMotivoSeleccionado as km"
+      style="position: fixed; inset: 0; z-index: 1250; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
+      (click)="cerrarMotivoCobro()">
+      <div
+        style="width: 100%; max-width: 560px; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
+        (click)="$event.stopPropagation()">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+          <div>
+            <strong style="font-size: 16px; color: var(--text-primary); display: block;">{{ km.titulo }}</strong>
+            <small style="font-size: 12.5px; color: var(--text-secondary);">{{ km.subtitulo }}</small>
+          </div>
+          <strong style="font-size: 16px; color: var(--ion-color-primary, #2563eb); white-space: nowrap;">Bs {{ km.montoBs | number:'1.2-2' }}</strong>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; font-size: 13px; color: var(--text-primary);">
+          <div style="padding: 10px 12px; border-radius: 10px; background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(59, 130, 246, 0.25);">
+            <strong>¿Por qué se cobra?</strong><br />
+            {{ km.explicacion }}
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.25);">
+            <strong>Norma legal aplicable:</strong> {{ km.normaLegal }}<br />
+            <strong>Fórmula / Base:</strong> {{ km.formula }}
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: var(--surface-alt, rgba(148, 163, 184, 0.12)); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));">
+            <strong>Períodos incluidos:</strong> {{ km.periodos }}<br />
+            <strong>Respaldo / Actuación:</strong> {{ km.respaldoCoactivo }}<br />
+            <strong>Fecha y UFV de corte:</strong> {{ km.fechaCorte }} (UFV {{ km.ufvCorte | number:'1.5-5' }})
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+          <ion-button size="small" fill="outline" color="primary" (click)="irAReportesMoraEmpresa()">
+            <ion-icon slot="start" name="open-outline"></ion-icon>
+            Ver Detalle de Mora
+          </ion-button>
+          <ion-button size="small" color="primary" (click)="cerrarMotivoCobro()">
+            Cerrar
+          </ion-button>
+        </div>
       </div>
     </div>
   </ng-container>
@@ -1437,7 +1664,7 @@
           </div>
 
           <div class="excel-field-row importe-total-row">
-            <label>IMPORTE TOTAL (Saldo a Financiar):</label>
+            <label>IMPORTE TOTAL POR AMORTIZAR (ADEUDA):</label>
             <div class="field-control text-right">
               <span class="importe-total-val">Bs {{ saldoInsoluto | number:'1.2-2' }}</span>
             </div>
@@ -1629,7 +1856,7 @@
           <div>
             <h3 class="excel-col-title">
               <span class="p30-step-badge" style="background: #10b981; margin-right: 6px;">Paso 4</span>
-              Cuotas a Financiar (70% Restante) y Cuadro Oficial de Amortización
+              Cuotas por Amortizar (70% Restante) y Cuadro Oficial de Amortización
             </h3>
             <p class="card-subtitulo">
               Descontado el 30% pagado en el Paso 3, elija el número de cuotas (máx. 60) para calcular la Tabla Oficial de Amortización (Interés 0.01 mensual · UFV {{ ufvReporte | number:'1.5-5' }}).
@@ -1687,7 +1914,7 @@
               <div
                 style="padding: 10px 14px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 12px; color: var(--text-primary); line-height: 1.4;">
                 <div>
-                  Saldo a Financiar (70%): <strong style="color: #10b981;">Bs {{ saldoInsoluto | number:'1.2-2' }}</strong>
+                  Saldo por Amortizar (70%): <strong style="color: #10b981;">Bs {{ saldoInsoluto | number:'1.2-2' }}</strong>
                   <span *ngIf="numeroCuotas > 0 && cuotasSimuladas.length > 0">
                     · Cuota: <strong>Bs {{ cuotasSimuladas[0].totalCuota | number:'1.2-2' }}</strong>
                   </span>

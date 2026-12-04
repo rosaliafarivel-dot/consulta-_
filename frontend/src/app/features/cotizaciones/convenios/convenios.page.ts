@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import qrcode from 'qrcode-generator';
@@ -244,7 +245,19 @@ export class ConveniosPage implements OnInit, OnDestroy {
   }
 
   // Sub-pestaña en Recepción de Pagos (cuotas vs extensión máx 10 días)
-  vistaDetalleConvenio: 'cuotas' | 'extension' = 'cuotas';
+  vistaDetalleConvenio: 'cuotas' | 'extension' | 'kardex-cobro' | 'kardex-pagados' = 'cuotas';
+  kardexMotivoSeleccionado: {
+    titulo: string;
+    subtitulo: string;
+    normaLegal: string;
+    montoBs: number;
+    formula: string;
+    explicacion: string;
+    periodos: string;
+    respaldoCoactivo: string;
+    fechaCorte: string;
+    ufvCorte: number;
+  } | null = null;
   cuotaParaAmpliar: CuotaConvenio | null = null;
   diasAmpliacion = 5;
   motivoAmpliacion = '';
@@ -351,7 +364,8 @@ export class ConveniosPage implements OnInit, OnDestroy {
     private toast: ToastService,
     private sanitizer: DomSanitizer,
     private gestionPlanillasService: GestionPlanillasService,
-    private portalPdfService: PortalDocumentosPdfService
+    private portalPdfService: PortalDocumentosPdfService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -2855,6 +2869,251 @@ export class ConveniosPage implements OnInit, OnDestroy {
 
   imprimirInformeCoactivoPdf(informe: InformeProcesoCoactivo): void {
     void this.imprimirEmision('informes-coactivos/' + informe.id + '/documento', 'Informe-coactivo.pdf');
+  }
+
+  get kardexCobroConceptos(): Array<{
+    clave: string;
+    concepto: string;
+    montoBs: number;
+    esDescuento?: boolean;
+    esTotal?: boolean;
+    normaLegal: string;
+    formula: string;
+    explicacion: string;
+  }> {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv || !meta) return [];
+    const tasaAnual = Number(meta.tasaInteresAnual || 0.0999);
+    const items: Array<{
+      clave: string;
+      concepto: string;
+      montoBs: number;
+      esDescuento?: boolean;
+      esTotal?: boolean;
+      normaLegal: string;
+      formula: string;
+      explicacion: string;
+    }> = [
+      {
+        clave: 'aportes',
+        concepto: 'Aportes Patronales Devengados (10% + Nivelación SMN)',
+        montoBs: Number(meta.aportesDevengados || 0),
+        normaLegal: 'Ley N° 924 / R.A. ASUSS N° 035/2026',
+        formula: '10% Total Ganado + 10% Diferencia (SMN Bs 3.300 - Haber Básico)',
+        explicacion:
+          'Corresponde al 10% obligatorio sobre las planillas salariales adeudadas (o por tasación si existe Informe Coactivo), incluyendo la nivelación al Salario Mínimo Nacional cuando corresponde.'
+      },
+      {
+        clave: 'actualizaciones',
+        concepto: 'Mantenimiento de Valor / Actualización UFV',
+        montoBs: Number(meta.actualizaciones || 0),
+        normaLegal: 'Ley N° 2434 / Art. 47 Código Tributario / D.S. 25714',
+        formula: 'Aporte Devengado × ((UFV Fecha Corte / UFV Vencimiento) - 1)',
+        explicacion:
+          'Actualización automática por la variación diaria de la Unidad de Fomento a la Vivienda (UFV) publicada por el BCB desde el vencimiento de cada período en mora hasta la fecha de liquidación.'
+      },
+      {
+        clave: 'intereses',
+        concepto: `Intereses por Mora (${(tasaAnual * 100).toFixed(2)}% anual BCB)`,
+        montoBs: Number(meta.intereses || 0),
+        normaLegal: 'D.S. N° 25714 / Tasa Activa Referencial BCB',
+        formula: 'Aporte Actualizado × (Tasa Anual / 360) × Días de Mora',
+        explicacion:
+          'Interés compensatorio por retraso en el pago posterior al último día hábil del mes siguiente al período cotizado, calculado día a día hasta la fecha de corte.'
+      },
+      {
+        clave: 'multas',
+        concepto: 'Multas Legales (10% s/Interés + 1% No Presentación)',
+        montoBs: Number(meta.multas || 0),
+        normaLegal: 'D.S. N° 25714 / Reglamento Interno de Cotizaciones CSCyRA',
+        formula: '10% sobre Intereses + 1% sobre Aportes por planilla fuera de plazo',
+        explicacion:
+          'Sanción reglamentaria aplicada por mora en el pago de aportes (10% del interés generado) y/o presentación extemporánea de planillas salariales.'
+      },
+      {
+        clave: 'gastos_judiciales',
+        concepto: 'Gastos Administrativos / Coactivos (3% Nota de Cargo)',
+        montoBs: Number(meta.gastosJudiciales || 0),
+        normaLegal: 'Reglamento de Cobranza Coactiva CSCyRA / D.S. 25714',
+        formula: '3% sobre Subtotal Liquidado cuando existe Nota de Cargo o Proceso Coactivo',
+        explicacion:
+          'Recargo procesal aplicado cuando la deuda cuenta con Nota de Cargo emitida o derivación a cobranza coactiva.'
+      },
+      {
+        clave: 'deposito_30',
+        concepto: 'Menos: Depósito Inicial Obligatorio (30%) ya Pagado',
+        montoBs: -Math.abs(Number(conv.cvp_cuota_inicial || 0)),
+        esDescuento: true,
+        normaLegal: 'D.S. N° 25714 (Art. de Suscripción de Convenio)',
+        formula: '30% × Subtotal Deuda Liquidada',
+        explicacion:
+          'Pago inicial obligatorio del 30% depositado en Banco Unión S.A. para formalizar el Plan de Pagos; se descuenta del total adeudado.'
+      },
+      {
+        clave: 'saldo_amortizar',
+        concepto: 'Importe Total por Amortizar (70% en Cuotas)',
+        montoBs: Number(meta.importeTotalFinanciar || 0),
+        esTotal: true,
+        normaLegal: 'D.S. N° 25714 (Tabla de Amortización en Bs y UFVs)',
+        formula: 'Subtotal Deuda Liquidada - Depósito Inicial 30%',
+        explicacion:
+          'Saldo de capital que el empleador adeuda y amortiza en cuotas mensuales iguales en UFVs con interés mensual del 1% (0.01).'
+      }
+    ];
+    return items.filter(i => i.esTotal || i.esDescuento || Math.abs(i.montoBs) > 0);
+  }
+
+  get kardexCobroCuotasPendientes(): CuotaConvenio[] {
+    return (this.convenioSeleccionado?.cuotas || []).filter(c => c.estado !== 'PAGADA');
+  }
+
+  get kardexPagadosMovimientos(): Array<{
+    tipo: 'INICIAL_30' | 'CUOTA';
+    titulo: string;
+    fechaPago: string;
+    comprobante: string;
+    ufvBase: number;
+    ufvDeposito: number;
+    capitalBs: number;
+    interesBs: number;
+    diferenciaUfvBs: number;
+    totalPagadoBs: number;
+    acumuladoBs: number;
+    cuota?: CuotaConvenio;
+  }> {
+    const conv = this.convenioSeleccionado;
+    if (!conv) return [];
+    const meta = conv.metadataAmortizacion;
+    const ufvBaseDefault = Number(meta?.ufvReporte || 0);
+    const movimientos: Array<{
+      tipo: 'INICIAL_30' | 'CUOTA';
+      titulo: string;
+      fechaPago: string;
+      comprobante: string;
+      ufvBase: number;
+      ufvDeposito: number;
+      capitalBs: number;
+      interesBs: number;
+      diferenciaUfvBs: number;
+      totalPagadoBs: number;
+      acumuladoBs: number;
+      cuota?: CuotaConvenio;
+    }> = [];
+
+    let acumulado = 0;
+    const inicial = Number(conv.cvp_cuota_inicial || 0);
+    if (inicial > 0) {
+      acumulado += inicial;
+      movimientos.push({
+        tipo: 'INICIAL_30',
+        titulo: 'Depósito Inicial Obligatorio (30%)',
+        fechaPago: String(meta?.fechaDepositoInicial || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+        comprobante: 'Banco Unión S.A. · Cta. 1-0000004928124',
+        ufvBase: ufvBaseDefault,
+        ufvDeposito: ufvBaseDefault,
+        capitalBs: inicial,
+        interesBs: 0,
+        diferenciaUfvBs: 0,
+        totalPagadoBs: inicial,
+        acumuladoBs: Number(acumulado.toFixed(2))
+      });
+    }
+
+    const cuotasPagadas = (conv.cuotas || [])
+      .filter(c => c.estado === 'PAGADA')
+      .sort((a, b) => a.numeroCuota - b.numeroCuota);
+
+    for (const c of cuotasPagadas) {
+      const pagado = Number(c.montoPagado || c.cuotaActualizadaBs || c.totalCuota || 0);
+      const difUfv = Number(c.diferenciaUfvBs ?? (pagado - Number(c.totalCuota || 0)));
+      acumulado += pagado;
+      movimientos.push({
+        tipo: 'CUOTA',
+        titulo: `Cuota #${c.numeroCuota} de ${conv.cvp_numero_cuotas}`,
+        fechaPago: String(c.fechaPago || c.fechaVencimiento || '').slice(0, 10),
+        comprobante: String(c.observaciones || 'Verificado en Ventanilla CSCyRA'),
+        ufvBase: Number(c.ufvBase || ufvBaseDefault),
+        ufvDeposito: Number(c.ufvDiaDeposito || c.ufvBase || ufvBaseDefault),
+        capitalBs: Number(c.capitalCuota || 0),
+        interesBs: Number(c.interesCuota || 0),
+        diferenciaUfvBs: difUfv,
+        totalPagadoBs: pagado,
+        acumuladoBs: Number(acumulado.toFixed(2)),
+        cuota: c
+      });
+    }
+
+    return movimientos;
+  }
+
+  get totalPagadoKardex(): number {
+    const movs = this.kardexPagadosMovimientos;
+    return movs.length ? movs[movs.length - 1].acumuladoBs : 0;
+  }
+
+  get totalCapitalAmortizadoKardex(): number {
+    return (this.convenioSeleccionado?.cuotas || [])
+      .filter(c => c.estado === 'PAGADA')
+      .reduce((acc, c) => acc + Number(c.capitalCuota || 0), 0);
+  }
+
+  get saldoPorAmortizarKardex(): number {
+    const total = Number(this.convenioSeleccionado?.metadataAmortizacion?.importeTotalFinanciar || 0);
+    return Math.max(0, Number((total - this.totalCapitalAmortizadoKardex).toFixed(2)));
+  }
+
+  abrirMotivoCobroConcepto(item: {
+    concepto: string;
+    montoBs: number;
+    normaLegal: string;
+    formula: string;
+    explicacion: string;
+  }): void {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv) return;
+    this.kardexMotivoSeleccionado = {
+      titulo: item.concepto,
+      subtitulo: `Convenio ${conv.cvp_numero_convenio} · ${this.obtenerNombreEmpresa(conv.cvp_empresa_id)}`,
+      normaLegal: item.normaLegal,
+      montoBs: Math.abs(item.montoBs),
+      formula: item.formula,
+      explicacion: item.explicacion,
+      periodos: meta?.notaPeriodoDeuda || 'Períodos en mora incluidos en la liquidación del convenio',
+      respaldoCoactivo: [meta?.notaCargoNumero, meta?.citeInformeTecnico, meta?.hojaRuta].filter(Boolean).join(' · ') || 'Liquidación oficial CSCyRA',
+      fechaCorte: String(meta?.fechaReporte || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+      ufvCorte: Number(meta?.ufvReporte || 0)
+    };
+  }
+
+  abrirMotivoCobroCuota(cuota: CuotaConvenio): void {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv) return;
+    const fmt = (n: number) => Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.kardexMotivoSeleccionado = {
+      titulo: `Cuota #${cuota.numeroCuota} de ${conv.cvp_numero_cuotas} (${cuota.estado})`,
+      subtitulo: `Vencimiento: ${String(cuota.fechaVencimiento || '').slice(0, 10)} · ${this.obtenerNombreEmpresa(conv.cvp_empresa_id)}`,
+      normaLegal: 'D.S. N° 25714 (Interés 1% mensual) + Ley N° 2434 (Actualización UFV)',
+      montoBs: Number(cuota.totalCuota || 0),
+      formula: `Capital Bs ${fmt(cuota.capitalCuota)} + Interés 1% Bs ${fmt(cuota.interesCuota)} = Base Bs ${fmt(cuota.totalCuota)} (${fmt(cuota.cuotaUfv || 0)} UFVs)`,
+      explicacion:
+        `Esta cuota amortiza Bs ${fmt(cuota.capitalCuota)} del saldo de capital inicial (Bs ${fmt(cuota.saldoInicialCuota)}) más el 1% mensual de interés de convenio. Al momento de pagar en banco se actualiza según la UFV oficial del BCB del día de depósito.`,
+      periodos: meta?.notaPeriodoDeuda || 'Períodos en mora del convenio',
+      respaldoCoactivo: [meta?.notaCargoNumero, meta?.citeInformeTecnico].filter(Boolean).join(' · ') || 'Tabla de Amortización suscrita',
+      fechaCorte: String(meta?.fechaReporte || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+      ufvCorte: Number(cuota.ufvBase || meta?.ufvReporte || 0)
+    };
+  }
+
+  cerrarMotivoCobro(): void {
+    this.kardexMotivoSeleccionado = null;
+  }
+
+  irAReportesMoraEmpresa(): void {
+    this.kardexMotivoSeleccionado = null;
+    void this.router.navigate(['/cotizaciones/reportes-generales']);
   }
 
   private async imprimirEmision(ruta: string, fichero: string, datos: object = {}, descargar = false): Promise<boolean> {
