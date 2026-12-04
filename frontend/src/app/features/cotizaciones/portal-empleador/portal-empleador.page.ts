@@ -4,6 +4,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Router } from '@angular/router';
+import { environment } from '../../../../environments/environment';
+import { EmpresaPortal, ProcesoCoactivoPortal } from '../../../core/models/empresa-portal.model';
 import {
   CotizacionesService,
   DiagnosticoPeriodosPortal,
@@ -22,40 +24,6 @@ import {
   TipoDocumentoPortalPdf,
   TrabajadorPdfItem,
 } from './services/portal-documentos-pdf.service';
-
-export interface ProcesoCoactivoPortal {
-  activo: boolean;
-  fechaInicioIso?: string | null;
-  fechaInicio?: string | null;
-  periodos?: string[];
-  periodosTexto?: string;
-  numeroInforme?: string | null;
-}
-
-export interface EmpresaPortal {
-  emp_id: number;
-  id: number;
-  razonSocial: string;
-  nit: string;
-  numeroPatronal: string;
-  tipoEmpleador?: string;
-  direccion?: string;
-  telefono?: string;
-  sector?: string;
-  email?: string;
-  representanteLegal?: string;
-  ciRepresentante?: string;
-  debeCambiarPassword?: boolean;
-  congelada?: boolean;
-  congelamiento?: {
-    id?: number;
-    fechaCongelamiento?: string | null;
-    motivo?: string | null;
-    referencia?: string | null;
-    numeroInforme?: string | null;
-  } | null;
-  procesoCoactivo?: ProcesoCoactivoPortal | null;
-}
 
 export interface TrabajadorGrilla {
   nro: number;
@@ -95,6 +63,7 @@ export interface TrabajadorGrilla {
 }
 
 type PasoPortal = 1 | 2 | 3 | 4 | 5;
+type VistaPortal = 'inicio' | 'asistente' | 'historial' | 'notaria' | 'validacion';
 type VistaIdentificacion = 'expandida' | 'compacta' | 'contraida';
 
 const PREFERENCIA_IDENTIFICACION = 'portal_vista_identificacion';
@@ -322,7 +291,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   // Estado de navegación
   pantalla: 'login' | 'cambio-password' | 'dashboard' = 'login';
-  vistaDashboard: 'inicio' | 'asistente' | 'historial' = 'inicio';
+  vistaDashboard: VistaPortal = 'inicio';
+  eventoMenuSuperior: MouseEvent | null = null;
+  borradorValidacionId: string | null = null;
+  readonly opcionesMenuSuperior: readonly VistaPortal[] = ['inicio', 'asistente', 'historial', 'notaria', 'validacion'];
+  readonly titulosVista: Record<VistaPortal, string> = {
+    inicio: 'Inicio',
+    asistente: 'Nueva declaración',
+    historial: 'Mis declaraciones',
+    notaria: 'Notaría',
+    validacion: 'Validación de Planilla Salarial',
+  };
   pasoActual: PasoPortal = 1;
   periodosSeleccionados: PeriodoEnPreparacion[] = [];
   conformidad = false;
@@ -507,7 +486,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     urlSegura: SafeResourceUrl;
   } | null = null;
 
+  private restauracionSesion?: Subscription;
+
   ngOnDestroy(): void {
+    this.restauracionSesion?.unsubscribe();
     this.cerrarPrevisualizacionPdf();
     this.consultaDocumentosHistorial?.unsubscribe();
     this.consultaRegistroDocumental?.unsubscribe();
@@ -568,20 +550,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   get tipoEmpresaTexto(): string {
-    return this.normalizarTipoEmpresaTexto(
-      this.empresaActiva?.tipoEmpleador || this.empresaActiva?.sector
-    );
-  }
-
-  normalizarTipoEmpresaTexto(raw?: string | null): string {
-    const limpio = String(raw || 'PRIVADO')
-      .trim()
-      .toUpperCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    if (limpio.startsWith('PUBL')) return 'PÚBLICA';
-    if (limpio.startsWith('PRIV')) return 'PRIVADA';
-    return 'OTROS';
+    switch (this.empresaActiva?.contextoEmpresa) {
+      case 'PUBLICO': return 'PÚBLICA';
+      case 'PRIVADO': return 'PRIVADA';
+      default: return 'SIN SEGMENTAR';
+    }
   }
 
   private obtenerSiglaRegionalActual(): string {
@@ -645,28 +618,20 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.cerrarSesion();
           return;
         }
-        this.empresaActiva = parsed.empresa;
-        this.tokenPortal = parsed.token;
-        this.sincronizarRepresentanteLegal();
-        if (this.cuentaCongelada) {
-          this.pantalla = 'dashboard';
-          this.vistaDashboard = 'inicio';
-        } else if (this.empresaActiva?.debeCambiarPassword) {
-          this.pantalla = 'cambio-password';
-        } else if (this.procesoCoactivoActivo) {
-          this.pantalla = 'dashboard';
-          this.vistaDashboard = 'historial';
-          this.modalProcesoCoactivoAbierto = true;
-          this.cargarMisDeclaraciones();
-          this.iniciarTiempoReal();
-        } else {
-          this.pantalla = 'dashboard';
-          this.vistaDashboard = 'inicio';
-          this.cargarMisDeclaraciones();
-          this.cargarPeriodosSugeridos();
-          this.iniciarTiempoReal();
-          this.autogenerarPlanillaDigital();
-        }
+        this.cargandoLogin = true;
+        this.restauracionSesion = this.cotizacionesService.obtenerSesionPortal().subscribe({
+          next: (empresa) => {
+            this.cargandoLogin = false;
+            this.establecerSesion({ token: parsed.token, empresa }, false);
+          },
+          error: (err) => {
+            this.cargandoLogin = false;
+            this.cerrarSesion();
+            if (err.status !== 401) {
+              this.mostrarAlerta('No se pudo recuperar la sesión', 'Verifique la conexión e inicie sesión nuevamente.');
+            }
+          }
+        });
       } catch {
         this.cerrarSesion();
       }
@@ -676,7 +641,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // --- Autenticación Patronal ---
 
   mostrarDemo = false;
-  readonly cuentasDemo = [
+  private accesosQaConsultados = false;
+  cuentasDemo: readonly { patronal: string; empresa: string; nit: string; contrasena?: string }[] = [
     { patronal: '420-01-0001', empresa: 'Empresa Pública Nacional de Vialidad (EPNV)', nit: '5010101003' },
     { patronal: '410-01-0001', empresa: 'Constructora Vial Andina S.A.', nit: '5010101001' },
     { patronal: '814-01-0001', empresa: 'Logística y Transportes Illimani S.R.L.', nit: '5010101002' },
@@ -690,9 +656,33 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     { patronal: '100-01-0001', empresa: 'Empresa Minera Nacional S.A.', nit: '1023456789' }
   ];
 
+  async alternarAccesosDemo(): Promise<void> {
+    this.mostrarDemo = !this.mostrarDemo;
+    if (!this.mostrarDemo || this.accesosQaConsultados || environment.production
+      || !['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
+    this.accesosQaConsultados = true;
+    try {
+      const respuesta = await fetch('/portal-qa.local.json', { cache: 'no-store', redirect: 'error' });
+      if (!respuesta.ok) return;
+      const accesos = await respuesta.json() as Record<string, unknown> | null;
+      if (!accesos || typeof accesos !== 'object') return;
+      const cuentas = [];
+      for (const cuenta of environment.cuentasQaPortal) {
+        const contrasena = accesos[cuenta.patronal];
+        if (typeof contrasena === 'string' && contrasena.length >= 8) cuentas.push({ ...cuenta, contrasena });
+      }
+      this.cuentasDemo = [...cuentas, ...this.cuentasDemo];
+    } catch {
+      // El Portal puede ejecutarse sin el servidor local de QA.
+    }
+  }
+
   accesoRapidoDemo(patronal: string): void {
+    const cuenta = this.cuentasDemo.find(item => item.patronal === patronal);
+    if (!cuenta) return;
     this.patronalInput = patronal;
     this.passwordInput = '12345678';
+    if (cuenta.contrasena) this.passwordInput = cuenta.contrasena;
     this.ingresarConCredenciales();
   }
 
@@ -727,7 +717,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       });
   }
 
-  establecerSesion(data: { token: string; empresa: any; debeCambiarPassword?: boolean; congelada?: boolean; congelamiento?: any; procesoCoactivo?: ProcesoCoactivoPortal | null }): void {
+  establecerSesion(data: { token: string; empresa: EmpresaPortal; debeCambiarPassword?: boolean; congelada?: boolean; congelamiento?: EmpresaPortal['congelamiento']; procesoCoactivo?: ProcesoCoactivoPortal | null }, avisar = true): void {
     this.tokenPortal = data.token;
     this.empresaActiva = data.empresa;
     this.sincronizarRepresentanteLegal();
@@ -758,7 +748,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.passwordActual = this.passwordInput;
       this.passwordNuevo = '';
       this.passwordConfirmar = '';
-      this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
+      if (avisar) this.mostrarToast('Por seguridad, debe actualizar su contraseña inicial antes de ingresar.');
     } else if (this.procesoCoactivoActivo) {
       this.pantalla = 'dashboard';
       this.vistaDashboard = 'historial';
@@ -772,7 +762,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.cargarPeriodosSugeridos();
       this.iniciarTiempoReal();
       this.autogenerarPlanillaDigital();
-      this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
+      if (avisar) this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
     }
   }
 
@@ -809,6 +799,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.tokenPortal = res.token;
           if (this.empresaActiva) {
             this.empresaActiva.debeCambiarPassword = false;
+            this.empresaActiva.contextoEmpresa = res.empresa.contextoEmpresa;
           }
           sessionStorage.setItem('integra_portal_empleador', JSON.stringify({
             token: this.tokenPortal,
@@ -849,6 +840,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.empresaActiva = null;
     this.tokenPortal = null;
     this.pantalla = 'login';
+    this.eventoMenuSuperior = null;
     this.vistaDashboard = 'inicio';
     this.pasoActual = 1;
     this.diagnosticoPeriodos = null;
@@ -859,13 +851,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.recalcularEnVivo();
   }
 
-  abrirVistaDashboard(vista: 'inicio' | 'asistente' | 'historial'): void {
+  abrirVistaDashboard(vista: VistaPortal, borradorId: string | null = null): void {
     if (this.declarandoEnLinea || this.verificandoPeriodo) return;
     if (vista === 'asistente' && this.procesoCoactivoActivo) {
       this.mostrarAvisoProcesoCoactivo();
       return;
     }
     this.vistaDashboard = vista;
+    this.borradorValidacionId = borradorId;
     this.cerrarPrevisualizacionPdf();
     this.menuMovilAbierto = false;
     this.consultaDocumentosHistorial?.unsubscribe();

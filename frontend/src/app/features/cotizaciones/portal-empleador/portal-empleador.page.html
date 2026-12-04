@@ -130,22 +130,23 @@
         <div class="login-demo">
           <button
             type="button"
-            (click)="mostrarDemo = !mostrarDemo"
+            (click)="alternarAccesosDemo()"
             [attr.aria-expanded]="mostrarDemo"
+            aria-controls="portal-cuentas-demo"
             class="login-demo-toggle">
             {{ mostrarDemo ? 'Ocultar accesos rápidos de prueba' : '¿Probar con cuentas de demostración?' }}
           </button>
         </div>
 
-        <div *ngIf="mostrarDemo" class="demo-selector-box">
-          <label class="demo-label">
+        <div *ngIf="mostrarDemo" class="demo-selector-box" id="portal-cuentas-demo">
+          <span class="demo-label" id="portal-cuentas-demo-titulo">
             Cuentas de demostración
-          </label>
-          <div class="demo-chips">
+          </span>
+          <div class="demo-chips" role="region" aria-labelledby="portal-cuentas-demo-titulo" tabindex="0">
             <button *ngFor="let cuenta of cuentasDemo"
-              type="button" class="chip-demo" [disabled]="cargandoLogin"
+              type="button" class="chip-demo" [title]="cuenta.empresa" [disabled]="cargandoLogin"
               (click)="accesoRapidoDemo(cuenta.patronal)">
-              <strong>{{ cuenta.empresa }}</strong><br>
+              <strong>{{ cuenta.empresa }}</strong>
               <span>Patronal: <code>{{ cuenta.patronal }}</code> · NIT: <code>{{ cuenta.nit }}</code></span>
             </button>
           </div>
@@ -275,6 +276,9 @@
           </span>
         </div>
       </div>
+      <span class="header-contexto-empresa" role="status">
+        {{ empresaActiva.contextoEmpresa ? 'EMPRESA ' + tipoEmpresaTexto : 'REVISAR TIPO EN AFILIACIONES' }}
+      </span>
       <div class="header-account">
         <span class="account-avatar" aria-hidden="true">
           <ion-icon name="business-outline">
@@ -300,6 +304,25 @@
           <ion-icon name="log-out-outline" aria-hidden="true">
           </ion-icon>
         </button>
+        <button type="button" id="portal-menu-superior" class="icon-button" aria-label="Menú del portal"
+          aria-haspopup="dialog" [attr.aria-expanded]="!!eventoMenuSuperior" title="Menú del portal"
+          (click)="eventoMenuSuperior = $event">
+          <ion-icon name="ellipsis-vertical-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <ion-popover *ngIf="eventoMenuSuperior as evento" class="portal-menu-superior" [isOpen]="true" [event]="evento"
+          side="bottom" alignment="end"
+          [dismissOnSelect]="true" [showBackdrop]="false" aria-label="Menú del portal"
+          (didDismiss)="eventoMenuSuperior = null">
+          <ng-template>
+            <nav aria-label="Secciones del portal">
+              <button *ngFor="let vista of opcionesMenuSuperior" type="button"
+                [attr.aria-current]="vistaDashboard === vista ? 'page' : null" (click)="abrirVistaDashboard(vista)">
+                {{ vista === 'validacion' ? 'Validar planilla salarial' : titulosVista[vista] }}
+              </button>
+              <button type="button" (click)="cerrarSesion()">Cerrar sesión</button>
+            </nav>
+          </ng-template>
+        </ion-popover>
       </div>
     </header>
     <div
@@ -387,15 +410,15 @@
             <ion-icon name="chevron-forward-outline" aria-hidden="true">
             </ion-icon>
             <span aria-current="page">
-              {{ vistaDashboard === 'asistente' ? 'Nueva declaración' : 'Mis declaraciones' }}
+              {{ titulosVista[vistaDashboard] }}
             </span>
           </nav>
           <div class="page-title-row">
             <div>
-              <h1>
-                {{ vistaDashboard === 'asistente' ? 'Nueva declaración' : 'Mis declaraciones' }}
+              <h1 id="portal-titulo-vista">
+                {{ titulosVista[vistaDashboard] }}
               </h1>
-              <p>
+              <p *ngIf="vistaDashboard === 'asistente' || vistaDashboard === 'historial'">
                 {{ vistaDashboard === 'asistente' ? 'Prepare su planilla, revise los aportes y emita su declaración.' : 'Consulte sus planillas y comprobantes emitidos.' }}
               </p>
             </div>
@@ -436,6 +459,27 @@
           </span>
           <ion-icon class="portal-home-arrow" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
         </button>
+      </div>
+      <div class="portal-home-secundarias">
+        <button type="button" class="portal-home-notaria" (click)="abrirVistaDashboard('notaria')">
+          <ion-icon name="documents-outline" aria-hidden="true"></ion-icon>
+          Notaría
+        </button>
+        <button type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
+          <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
+          Validar planilla salarial
+        </button>
+      </div>
+    </main>
+
+    <main *ngIf="vistaDashboard === 'validacion'" aria-labelledby="portal-titulo-vista">
+      <app-validacion-planillas [empresa]="empresaActiva" [idInicial]="borradorValidacionId"></app-validacion-planillas>
+    </main>
+
+    <main class="portal-notaria" *ngIf="vistaDashboard === 'notaria'" aria-labelledby="portal-titulo-vista">
+      <div class="portal-notaria-vacia">
+        <ion-icon name="documents-outline" aria-hidden="true"></ion-icon>
+        <p>No hay documentación disponible por el momento</p>
       </div>
     </main>
 
@@ -1845,6 +1889,8 @@
     <!-- VISTA SECUNDARIA: MIS DECLARACIONES ANTERIORES                 -->
     <!-- ============================================================== -->
     <main class="wizard-container history-container" *ngIf="vistaDashboard === 'historial'">
+      <app-validacion-planillas *ngIf="empresaActiva.contextoEmpresa" [empresa]="empresaActiva" [soloListado]="true"
+        (abrir)="abrirVistaDashboard('validacion', $event)"></app-validacion-planillas>
       <div class="loading-inline" role="status" *ngIf="cargandoDeclaraciones"><ion-spinner name="crescent"></ion-spinner> Cargando declaraciones…</div>
       <section class="step-card full-width">
         <div class="card-title-group">

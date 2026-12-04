@@ -129,17 +129,27 @@ async function obtenerCongelamientoActivo(empresaId) {
   };
 }
 
-function sesion(a, congelamiento = null, procesoCoactivo = null) {
+function contextoEmpresa({ tipoEmpleador }) {
+  if (tipoEmpleador === 'PUBLICO' || tipoEmpleador === 'PRIVADO') return tipoEmpleador;
+  return null;
+}
+
+function perfilEmpresa(a) {
   const e = a.empresa;
-  return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
-    debeCambiarPassword: a.debeCambiarPassword,
-    congelada: Boolean(congelamiento),
-    congelamiento,
-    procesoCoactivo,
-    empresa: { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
+  const { congelamiento, procesoCoactivo } = a;
+  return { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
       direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
+      contextoEmpresa: contextoEmpresa(e),
       congelada: Boolean(congelamiento), congelamiento, procesoCoactivo,
-      representanteLegal: e.representanteLegal || '' } };
+      representanteLegal: e.representanteLegal || '' };
+}
+
+function sesion(a) {
+  const e = a.empresa;
+  const empresa = perfilEmpresa(a);
+  const { debeCambiarPassword, congelada, congelamiento, procesoCoactivo } = empresa;
+  return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
+    empresa, debeCambiarPassword, congelada, congelamiento, procesoCoactivo };
 }
 async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
   if (typeof contrasena !== 'string' || !contrasena || Buffer.byteLength(contrasena) > 72) falla('Credenciales inválidas.', 401);
@@ -158,7 +168,7 @@ async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
     obtenerCongelamientoActivo(a.empresaId),
     obtenerProcesoCoactivoActivo(a.empresaId),
   ]);
-  return sesion(a, congelamiento, procesoCoactivo);
+  return sesion({ ...a, congelamiento, procesoCoactivo });
 }
 async function identidad(token, permitirCambio = false) {
   let p;
@@ -172,9 +182,7 @@ async function identidad(token, permitirCambio = false) {
     obtenerCongelamientoActivo(a.empresaId),
     obtenerProcesoCoactivoActivo(a.empresaId),
   ]);
-  a.congelamiento = congelamiento;
-  a.procesoCoactivo = procesoCoactivo;
-  return a;
+  return { ...a, congelamiento, procesoCoactivo, contextoEmpresa: contextoEmpresa(a.empresa) };
 }
 async function cambiarPassword(body, token) {
   const a = await identidad(token, true);
@@ -198,7 +206,12 @@ function limitarIntentos(req, res, next) {
   next();
 }
 async function autenticarPeticion(req, res, next) {
-  try { req.portal = await identidad(tokenDe(req), req.path === '/cambiar-password'); res.set('Cache-Control', 'no-store'); next(); }
+  try {
+    const permiteCambioPendiente = req.path === '/cambiar-password' || (req.method === 'GET' && req.path === '/sesion');
+    req.portal = await identidad(tokenDe(req), permiteCambioPendiente);
+    res.set('Cache-Control', 'no-store');
+    next();
+  }
   catch (e) { next(e); }
 }
 function limitarEmpresa(req, res, next) {
@@ -228,6 +241,7 @@ function bloquearSiProcesoCoactivo(req, res, next) {
 module.exports = {
   autenticar,
   identidad,
+  perfilEmpresa,
   cambiarPassword,
   autenticarPeticion,
   limitarEmpresa,

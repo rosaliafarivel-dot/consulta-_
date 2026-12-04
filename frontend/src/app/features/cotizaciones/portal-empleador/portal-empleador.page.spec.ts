@@ -9,6 +9,7 @@ import { IonicModule } from '@ionic/angular';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { EvolucionMoraComponent } from './evolucion-mora.component';
+import { ValidacionPlanillasComponent } from './validacion-planillas.component';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { StorageService } from '../../../core/services/storage.service';
@@ -60,7 +61,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     verificar = jasmine.createSpy('verificarPeriodoPortal').and.callFake(() => of({ verificacion: `verificado-${page.mes}`, portal: fuenteDocumental() }));
     presentar = jasmine.createSpy('presentarPeriodosPortal').and.returnValue(throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })));
     await TestBed.configureTestingModule({
-      declarations: [PortalEmpleadorPage, EvolucionMoraComponent],
+      declarations: [PortalEmpleadorPage, EvolucionMoraComponent, ValidacionPlanillasComponent],
       imports: [CommonModule, FormsModule, HttpClientTestingModule, IonicModule.forRoot({ animated: false })],
       providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },
         { provide: Router, useValue: {} },
@@ -94,7 +95,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   function dashboard(): void {
     page.empresaActiva = {
       emp_id: 1, id: 1, razonSocial: 'Empresa de prueba de interfaz',
-      nit: 'PRUEBA', numeroPatronal: 'PRUEBA'
+      nit: 'PRUEBA', numeroPatronal: 'PRUEBA', contextoEmpresa: 'PRIVADO'
     };
     page.pantalla = 'dashboard';
     page.vistaDashboard = 'asistente';
@@ -255,8 +256,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
 
   for (const debeCambiarPassword of [true, false]) {
     it(`restaura una sesión válida y respeta el cambio obligatorio: ${debeCambiarPassword}`, () => {
-      const empresa = { id: 1, razonSocial: 'Empresa QA', debeCambiarPassword };
-      const datos = JSON.stringify({ token: 'token-patronal-qa', empresa });
+      const empresa = { id: 1, razonSocial: 'Empresa QA', debeCambiarPassword, contextoEmpresa: 'PUBLICO' };
+      const datos = JSON.stringify({ token: 'token-patronal-qa', empresa: { ...empresa, contextoEmpresa: 'PRIVADO' } });
+      Object.assign(TestBed.inject(CotizacionesService), { obtenerSesionPortal: () => of(empresa) });
       sessionStorage.setItem('integra_portal_empleador', datos);
       spyOn(page, 'cargarMisDeclaraciones');
       spyOn(page, 'cargarPeriodosSugeridos');
@@ -267,10 +269,41 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       expect(page.pantalla).toBe(debeCambiarPassword ? 'cambio-password' : 'dashboard');
       expect(page.empresaActiva).toEqual(jasmine.objectContaining(empresa));
       expect(page.tokenPortal).toBe('token-patronal-qa');
-      expect(sessionStorage.getItem('integra_portal_empleador')).toBe(datos);
+      expect(JSON.parse(sessionStorage.getItem('integra_portal_empleador')!).empresa.contextoEmpresa).toBe('PUBLICO');
       expect(page.cargarMisDeclaraciones).toHaveBeenCalledTimes(debeCambiarPassword ? 0 : 1);
     });
   }
+
+  it('presenta los dos segmentos y distingue una empresa sin clasificación aplicable', () => {
+    dashboard();
+    const indicador = () => element.querySelector('.header-contexto-empresa')?.textContent?.trim();
+    page.empresaActiva!.contextoEmpresa = null;
+    fixture.detectChanges();
+    expect(indicador()).toBe('REVISAR TIPO EN AFILIACIONES');
+    page.empresaActiva!.contextoEmpresa = 'PUBLICO';
+    fixture.detectChanges();
+    expect(indicador()).toBe('EMPRESA PÚBLICA');
+    page.empresaActiva!.contextoEmpresa = 'PRIVADO';
+    page.vistaDashboard = 'historial';
+    fixture.detectChanges();
+    expect(indicador()).toBe('EMPRESA PRIVADA');
+  });
+
+  it('abre Notaría desde el inicio para ambos tipos de empresa', () => {
+    dashboard();
+    for (const tipo of ['PUBLICO', 'PRIVADO'] as const) {
+      page.empresaActiva!.contextoEmpresa = tipo;
+      page.abrirVistaDashboard('inicio');
+      fixture.detectChanges();
+      expect(element.querySelectorAll('.portal-home-option').length).toBe(2);
+      element.querySelector<HTMLButtonElement>('.portal-home-notaria')!.click();
+      fixture.detectChanges();
+      expect(page.vistaDashboard).toBe('notaria');
+      expect(element.querySelector('#portal-titulo-vista')?.textContent?.trim()).toBe('Notaría');
+      expect(element.querySelector('.portal-notaria')?.textContent).toContain('No hay documentación disponible por el momento');
+      expect(element.querySelector('.wizard-container')).toBeNull();
+    }
+  });
 
   it('mantiene el evento de acceso y el estado de carga', () => {
     const ingresar = spyOn(page, 'ingresarConCredenciales');
@@ -305,6 +338,21 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(alerta).toHaveBeenCalledWith('Contraseña requerida', jasmine.any(String));
     expect(element.querySelector('.demo-selector-box')).toBeNull();
     expect(page.cargandoLogin).toBeFalse();
+  });
+
+  it('usa la contraseña de la configuración local de la empresa QA seleccionada', async () => {
+    const autenticarPortal = jasmine.createSpy('autenticarPortal').and.returnValue(EMPTY);
+    Object.assign(TestBed.inject(CotizacionesService), { autenticarPortal });
+    const claveFixture = 'Credencial simulado sin acceso';
+    spyOn(window, 'fetch').and.resolveTo(new Response(JSON.stringify({ '900-01-9802': claveFixture })));
+    await page.alternarAccesosDemo();
+    fixture.detectChanges();
+    const accesos = element.querySelectorAll<HTMLButtonElement>('.chip-demo');
+    expect(accesos[0].textContent).toContain('900-01-9802');
+    accesos[0].click();
+    expect(autenticarPortal).toHaveBeenCalledOnceWith({
+      numeroPatronal: '900-01-9802', contrasena: claveFixture,
+    });
   });
   it('no inventa una sesión ante un cambio de contraseña sin token confirmado', () => {
     page.empresaActiva = { id: 1, emp_id: 1, razonSocial: 'QA', nit: 'QA', numeroPatronal: 'QA' };

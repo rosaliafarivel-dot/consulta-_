@@ -376,6 +376,7 @@ model CorrelativoPatronal {
 }
 
 model Empresa {
+  validacionesPlanilla PortalPlanillaValidacion[]
   expedientesDocumentales ExpedienteDocumental[]
   id              Int      @id @default(autoincrement()) @map("mpr_id")
   razonSocial     String   @map("mpr_razon_social")
@@ -5946,6 +5947,43 @@ model AccesoPortal {
   empresa             Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
   @@map("portal_accesos")
+}
+
+model PortalPlanillaValidacion {
+  id              String   @id @default(uuid()) @db.Uuid
+  empresaId       Int      @map("empresa_id")
+  numeroPatronal  String   @map("numero_patronal")
+  periodo         String   @db.VarChar(7)
+  nombreArchivo   String   @map("nombre_archivo")
+  tamanoArchivo   Int      @map("tamano_archivo")
+  hashArchivo     String   @map("hash_archivo") @db.Char(64)
+  archivoOriginal Bytes    @map("archivo_original")
+  filas           Json
+  resultado       Json
+  estado          String
+  version         Int      @default(1)
+  creadoEn        DateTime @default(now()) @map("creado_en")
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en")
+  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  eventos         PortalPlanillaValidacionEvento[]
+
+  @@unique([empresaId, numeroPatronal, periodo, hashArchivo], map: "portal_planilla_validacion_archivo_key")
+  @@index([empresaId, numeroPatronal, actualizadoEn], map: "portal_planilla_validacion_listado_idx")
+  @@map("portal_planilla_validacion")
+}
+
+model PortalPlanillaValidacionEvento {
+  id          BigInt   @id @default(autoincrement())
+  borradorId  String   @map("borrador_id") @db.Uuid
+  actor       String
+  accion      String
+  version     Int
+  detalle     Json
+  creadoEn    DateTime @default(now()) @map("creado_en")
+  borrador    PortalPlanillaValidacion @relation(fields: [borradorId], references: [id], onDelete: Restrict)
+
+  @@index([borradorId, id], map: "portal_planilla_validacion_evento_idx")
+  @@map("portal_planilla_validacion_evento")
 }
 
 /// Revisión durable por empresa, actualizada en la misma transacción de los datos.

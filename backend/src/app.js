@@ -97,7 +97,10 @@ app.use(helmet());
 app.use(cors({ origin: env.corsOrigin, exposedHeaders: ['X-Documento-UUID', 'Content-Disposition', 'X-Documento-Historico'] }));
 app.post(/^\/api\/portal-empleador\/(?:empresas\/\d+\/)?(?:declarar-en-linea|liquidacion\/previsualizar)\/?$/, express.json({ limit: '16mb' }));
 app.use(express.json());
-app.use(morgan('dev'));
+// Las búsquedas del validador pueden contener documentos de identidad.
+app.use(morgan('dev', {
+  skip: req => /^\/api\/portal-empleador\/validacion-planillas(?:\/|\?|$)/.test(req.originalUrl),
+}));
 app.use(/^\/api\/(?:cotizaciones|portal-empleador|empresas\/\d+\/cotizaciones)(?:\/|$)/,
   require('./modules/trazabilidad-documental/control-emision').controlarEmision);
 

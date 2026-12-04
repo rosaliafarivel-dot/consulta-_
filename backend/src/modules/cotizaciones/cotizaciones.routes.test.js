@@ -108,6 +108,41 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     prisma.empresa.findUnique.mockResolvedValue({ id: 1, razonSocial: 'MINERA BOLIVIA' });
   });
 
+  test.each([
+    ['PUBLICO', 'PUBLICO'],
+    ['PRIVADO', 'PRIVADO'],
+    ['MICROEMPRESA', null],
+    ['', null],
+  ])('deriva el contexto patronal de Afiliaciones (%s)', async (tipoEmpleador, contextoEmpresa) => {
+    const empresa = { ...acceso.empresa, tipoEmpleador, sector: 'PRIVADO' };
+    prisma.accesoPortal.findFirst.mockResolvedValue({ ...acceso, empresa });
+    const login = await request(app).post('/api/portal-empleador/auth')
+      .send({ numeroPatronal: acceso.numeroPatronal, contrasena: 'ClaveFixture123!', contextoEmpresa: 'PRIVADO' });
+    expect(login.status).toBe(200);
+    expect(login.body.data.empresa.contextoEmpresa).toBe(contextoEmpresa);
+    expect(jwt.decode(login.body.data.token).rolCodigo).toBe('PORTAL_EMPLEADOR');
+    expect(jwt.decode(login.body.data.token)).not.toHaveProperty('contextoEmpresa');
+  });
+
+  test('recupera el contexto vigente de la empresa vinculada a la sesión', async () => {
+    prisma.accesoPortal.findUnique.mockResolvedValue({
+      ...acceso, debeCambiarPassword: true, empresa: { ...acceso.empresa, tipoEmpleador: 'PUBLICO' },
+    });
+    const perfil = await request(app).get('/api/portal-empleador/sesion')
+      .set('Authorization', `Bearer ${tokenPortal}`);
+    expect(perfil.status).toBe(200);
+    expect(perfil.body.data).toMatchObject({ id: 1, contextoEmpresa: 'PUBLICO', debeCambiarPassword: true });
+    expect(perfil.body.data).not.toHaveProperty('passwordHash');
+    expect(perfil.headers['cache-control']).toBe('no-store');
+  });
+
+  test('la sesión patronal carece de acceso a la edición de empresas de Afiliaciones', async () => {
+    const respuesta = await request(app).put('/api/empresas/1')
+      .set('Authorization', `Bearer ${tokenPortal}`)
+      .send({ mpr_tipo_empleador: 'PUBLICO' });
+    expect(respuesta.status).toBe(403);
+  });
+
   test('POST /api/cotizaciones/calcular-aporte - devuelve simulación SMN por Haber Básico incluso con bonos', async () => {
     const res = await request(app)
       .post('/api/cotizaciones/calcular-aporte')
