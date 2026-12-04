@@ -2715,20 +2715,47 @@ export class ConveniosPage implements OnInit, OnDestroy {
       this.fechaDepositoInicial = hoy;
     }
     this.fechaLimiteQr = this.fechaDepositoInicial || this.fechaReporte || hoy;
-    const ruta = 'convenios/empresas/' + this.empresaSeleccionada.mpr_id + '/documentos/orden-inicial';
-    const emitido = await this.imprimirEmision(ruta, 'Formulario-Pago-30.pdf', {
-      fechaReporte: this.fechaReporte, fechaDepositoInicial: this.fechaDepositoInicial,
-      numeroCuotas: this.numeroCuotas, importeInicial: this.cuotaInicial
-    }, true);
-    if (!emitido) return;
-    this.generarQrPago30();
-    if (!this.ordenPago30Generada) {
-      this.ordenPago30Generada = true;
-      this.guardarEstadoQrEmpresa();
-    }
-    this.pago30ConfirmadoBanco = true;
-    if (!this.montoDepositadoInicial || this.montoDepositadoInicial <= 0) {
-      this.montoDepositadoInicial = this.cuotaInicial;
+    const emp = this.empresaSeleccionada;
+    const nitLimpio = String(emp.mpr_nit || 'empresa').replace(/[^a-zA-Z0-9_-]/g, '');
+    const fmt = (n: number) =>
+      Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    this.emitiendoDocumento = true;
+    try {
+      const ruta = 'convenios/empresas/' + emp.mpr_id + '/documentos/orden-inicial';
+      const respuesta = await firstValueFrom(this.emisionDocumental.cotizaciones(ruta, {
+        fechaReporte: this.fechaReporte,
+        fechaDepositoInicial: this.fechaDepositoInicial,
+        numeroCuotas: Math.max(0, Math.floor(Number(this.numeroCuotas) || 0)),
+        importeInicial: this.cuotaInicial
+      }));
+      const archivo = this.emisionDocumental.archivo(respuesta, `Orden-Deposito-30-${nitLimpio}.pdf`);
+      if (!this.ordenPago30Generada) {
+        this.ordenPago30Generada = true;
+        this.guardarEstadoQrEmpresa();
+      }
+      this.pago30ConfirmadoBanco = true;
+      if (!this.montoDepositadoInicial || this.montoDepositadoInicial <= 0) {
+        this.montoDepositadoInicial = this.cuotaInicial;
+      }
+      this.cerrarVisorDocConvenio();
+      const rawUrl = window.URL.createObjectURL(archivo.blob);
+      this.visorDocConvenio = {
+        titulo: `Orden de Depósito 30% Inicial · ${emp.mpr_razon_social}`,
+        subtitulo: `Cuenta Fiscal N° ${this.numeroCuentaFiscalPrueba} (${this.bancoDepositoInicial}) · Bs ${fmt(this.cuotaInicial)}`,
+        url: this.sanitizer.bypassSecurityTrustResourceUrl(rawUrl),
+        rawUrl,
+        blob: archivo.blob,
+        nombreArchivo: archivo.nombre,
+        esPdf: true
+      };
+    } catch (error) {
+      const detalle = error instanceof HttpErrorResponse && error.error instanceof Blob
+        ? await error.error.text().then(texto => JSON.parse(texto)?.error?.message as string | undefined).catch(() => undefined)
+        : undefined;
+      this.toast.error(detalle || 'No se pudo emitir la Orden de Depósito del 30%.');
+    } finally {
+      this.emitiendoDocumento = false;
     }
   }
 

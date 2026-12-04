@@ -127,14 +127,14 @@ async function deCobranza(id, tipo, usuario) {
 const ordenSchema = z.object({
   fechaReporte: z.iso.date(),
   fechaDepositoInicial: z.iso.date(),
-  numeroCuotas: z.number().int().min(1).max(60),
+  numeroCuotas: z.number().int().min(0).max(60).default(0),
   importeInicial: z.number().positive(),
 }).strict();
 
 async function ordenInicial(empresaId, solicitud, usuario) {
   const id = idValido(empresaId);
   const parseado = ordenSchema.safeParse(solicitud);
-  if (!parseado.success) throw new ApiError(400, 'orden_invalida', 'Revise la fecha y las cuotas de la orden inicial.');
+  if (!parseado.success) throw new ApiError(400, 'orden_invalida', 'Revise la fecha y el importe de la orden inicial.');
   const { fechaReporte, fechaDepositoInicial, numeroCuotas, importeInicial } = parseado.data;
   const e = await empresa(id);
   const deuda = await cotizaciones.obtenerDesgloseDeudaConvenioEmpresa(id, fechaReporte);
@@ -143,25 +143,25 @@ async function ordenInicial(empresaId, solicitud, usuario) {
     throw new ApiError(409, 'orden_no_disponible', 'Actualice la deuda oficial antes de emitir la orden de depósito.');
   }
   const banco = 'Banco Unión S.A.';
-  const orden = { bancoDepositoInicial: banco, cuotaInicial: deuda.cuotaInicial30, fechaDepositoInicial,
-    montoTotal: deuda.subtotalDeuda, numeroCuotas, numeroPatronal: deuda.numeroPatronal, saldoInsoluto: deuda.importeTotalFinanciar,
-    periodosEnMoraLista: deuda.periodosEnMoraLista };
-  // Este código preexistente identifica datos de pago en la plantilla. El QR
-  // documental, agregado por el motor, contiene exclusivamente la URL pública.
-  const qrPago = qrLocal(0, 'M');
-  qrPago.addData(['CSCRA|CONVENIO_DS25714|PAGO_30_INICIAL', 'ENTIDAD=Caja de Salud de Caminos y R.A.',
-    'BANCO=' + banco, 'CUENTA=1-0000000', 'EMPRESA=' + e.mpr_razon_social, 'NIT=' + e.mpr_nit,
-    'PATRONAL=' + deuda.numeroPatronal, 'MONEDA=BOB', 'IMPORTE_EXACTO=' + deuda.cuotaInicial30.toFixed(2),
-    'FECHA_LIMITE=' + fechaDepositoInicial, 'SOLO_30_PCT=SI'].join('\n'));
-  qrPago.make();
+  const cuentaFiscal = '1-0000004928124';
+  const orden = {
+    bancoDepositoInicial: banco,
+    cuentaFiscal,
+    cuotaInicial: deuda.cuotaInicial30,
+    fechaDepositoInicial,
+    ufvReporte: Number(deuda.ufvReporte || 0),
+    montoTotal: deuda.subtotalDeuda,
+    numeroCuotas,
+    numeroPatronal: deuda.numeroPatronal,
+    saldoInsoluto: deuda.importeTotalFinanciar,
+    periodosEnMoraLista: deuda.periodosEnMoraLista,
+  };
   const p = plantilla();
   const clave = registro.revisionDe({ empresaId: id, fechaReporte, orden });
   return emitir({
     origen: 'ORDEN_PAGO_CONVENIO', referencia: clave, empresaId: id, tipo: 'ORDEN_PAGO_INICIAL', usuario,
-    fecha: fechaReporte, nombre: 'Formulario-Pago-30-' + id + '.pdf', datos: { orden, e },
-    html: async () => p.ordenPagoInicialHtml(p.escaparDatosHtml(e), {
-      ...p.escaparDatosHtml(orden), qrPago30DataUrl: 'data:image/svg+xml;base64,' + Buffer.from(qrPago.createSvgTag(4, 16)).toString('base64'),
-    }, await obtenerLogo()),
+    fecha: fechaReporte, nombre: 'Orden-Deposito-30-' + id + '.pdf', datos: { orden, e },
+    html: async () => p.ordenPagoInicialHtml(p.escaparDatosHtml(e), p.escaparDatosHtml(orden), await obtenerLogo()),
   });
 }
 

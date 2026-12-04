@@ -737,24 +737,31 @@ export function informeCoactivoHtml(informe: InformeProcesoCoactivo, emp?: Empre
 
 interface OrdenPagoInicial {
   bancoDepositoInicial: string;
+  cuentaFiscal?: string;
   cuotaInicial: number;
   fechaDepositoInicial: string;
+  ufvReporte?: number;
   montoTotal: number;
   numeroCuotas: number;
   numeroPatronal: string;
   periodosEnMoraLista: string[];
-  qrPago30DataUrl: string;
+  qrPago30DataUrl?: string;
   saldoInsoluto: number;
 }
 
 export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logoUrl: string): string {
     const empleadorResponsable = emp.mpr_representante_legal || emp.mpr_razon_social;
-    const fmt = (n: number) => Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const cuentaFiscal = orden.cuentaFiscal || '1-0000004928124';
+    const fmt = (n: number, dec = 2) => Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const textoCuotas = orden.numeroCuotas > 0 ? ` (${orden.numeroCuotas} cuotas)` : ' (cuotas a definir en Paso 4)';
+    const textoFecha = orden.ufvReporte && orden.ufvReporte > 0
+      ? `${orden.fechaDepositoInicial} (UFV ${fmt(orden.ufvReporte, 5)})`
+      : orden.fechaDepositoInicial;
     const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>FORMULARIO DE PAGO 30% INICIAL - ${emp.mpr_razon_social}</title>
+  <title>ORDEN DE DEPÓSITO 30% INICIAL - ${emp.mpr_razon_social}</title>
   <style>
     @page { size: letter portrait; margin: 14mm; }
     body { font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; color: #111827; padding: 20px; }
@@ -763,19 +770,20 @@ export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logo
     .head-left { display: flex; align-items: center; gap: 12px; }
     .head-left img { width: 56px; }
     .head-titles { font-weight: 800; font-size: 12px; color: #0f4c81; line-height: 1.35; }
-    .badge { border: 1.5px solid #0f4c81; padding: 6px 12px; font-weight: 800; font-size: 12px; }
+    .badge { border: 1.5px solid #0f4c81; padding: 6px 12px; font-weight: 800; font-size: 12px; color: #0f4c81; }
     h2 { text-align: center; margin: 10px 0 14px 0; font-size: 15px; text-transform: uppercase; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
     th, td { border: 1px solid #334155; padding: 7px 10px; }
     th { background: #eff6ff; text-align: left; width: 34%; }
-    .pago-qr-wrap { display: flex; gap: 14px; align-items: stretch; margin: 12px 0; }
+    .pago-wrap { display: flex; gap: 14px; align-items: stretch; margin: 12px 0; }
     .monto-box { flex: 1; background: #fef2f2; border: 2px solid #b91c1c; padding: 14px; text-align: center; border-radius: 6px; display: flex; flex-direction: column; justify-content: center; }
     .monto-box .lbl { font-size: 11px; font-weight: 700; color: #7f1d1d; }
     .monto-box .val { font-size: 24px; font-weight: 800; color: #b91c1c; margin-top: 6px; }
-    .qr-box { width: 175px; border: 1.5px solid #0f4c81; background: #ffffff; border-radius: 6px; padding: 8px; text-align: center; }
-    .qr-box img { width: 128px; height: 128px; display: block; margin: 0 auto 4px auto; }
-    .qr-box .qr-lbl { font-size: 9.5px; font-weight: 800; color: #0f4c81; }
-    .qr-box .qr-sub { font-size: 8.5px; color: #475569; margin-top: 2px; }
+    .cuenta-box { flex: 1; background: #eff6ff; border: 2px solid #0f4c81; padding: 14px; text-align: center; border-radius: 6px; display: flex; flex-direction: column; justify-content: center; }
+    .cuenta-box .c-lbl { font-size: 11px; font-weight: 700; color: #0f4c81; }
+    .cuenta-box .c-banco { font-size: 13px; font-weight: 800; color: #1e293b; margin-top: 6px; }
+    .cuenta-box .c-num { font-size: 20px; font-weight: 800; color: #0f4c81; margin-top: 5px; letter-spacing: 0.5px; }
+    .cuenta-box .c-sub { font-size: 10.5px; color: #334155; margin-top: 4px; }
     .aviso-legal { background: #fffbeb; border: 1.5px solid #d97706; padding: 10px 14px; font-size: 11px; line-height: 1.45; border-radius: 6px; }
     .firmas { display: flex; justify-content: space-around; margin-top: 44px; text-align: center; }
     .firma { border-top: 1px solid #334155; width: 220px; padding-top: 5px; font-size: 10.5px; font-weight: 700; }
@@ -791,9 +799,9 @@ export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logo
           COTIZACIONES Y PLAN DE PAGOS (D.S. 25714)
         </div>
       </div>
-      <div class="badge">ORDEN DE PAGO 30% INICIAL</div>
+      <div class="badge">ORDEN DE DEPÓSITO 30%</div>
     </div>
-    <h2>Formulario de Depósito Inicial Obligatorio (30%)</h2>
+    <h2>Orden de Depósito Bancario Inicial Obligatorio (30%)</h2>
     <table>
       <tr><th>Razón Social / Empresa:</th><td><strong>${emp.mpr_razon_social}</strong></td></tr>
       <tr><th>Empleador / Rep. a Cargo:</th><td><strong>${empleadorResponsable}</strong></td></tr>
@@ -801,24 +809,25 @@ export function ordenPagoInicialHtml(emp: Empresa, orden: OrdenPagoInicial, logo
       <tr><th>Períodos en Mora Incluidos:</th><td>${orden.periodosEnMoraLista.join(', ') || 'Según liquidación'}</td></tr>
       <tr><th>Subtotal Deuda Liquidada:</th><td>Bs ${fmt(orden.montoTotal)}</td></tr>
       <tr><th>Entidad Bancaria Autorizada:</th><td>${orden.bancoDepositoInicial}</td></tr>
-      <tr><th>Cuenta Recaudadora CSCyRA:</th><td>Cta. Cte. Recaudadora Nº 1-0000000 (Caja de Salud de Caminos y R.A.)</td></tr>
-      <tr><th>Fecha Límite de Depósito:</th><td>${orden.fechaDepositoInicial}</td></tr>
-      <tr><th>Saldo Restante a Financiar (70%):</th><td>Bs ${fmt(orden.saldoInsoluto)} (${orden.numeroCuotas || 0} cuotas)</td></tr>
+      <tr><th>Cuenta Fiscal Recaudadora:</th><td><strong>N° ${cuentaFiscal}</strong> (Caja de Salud de Caminos y R.A.)</td></tr>
+      <tr><th>Fecha Única de Depósito (UFV):</th><td>${textoFecha}</td></tr>
+      <tr><th>Saldo Restante a Financiar (70%):</th><td>Bs ${fmt(orden.saldoInsoluto)}${textoCuotas}</td></tr>
     </table>
-    <div class="pago-qr-wrap">
+    <div class="pago-wrap">
       <div class="monto-box">
         <div class="lbl">IMPORTE EXACTO A DEPOSITAR EN BANCO (30% INICIAL OBLIGATORIO)</div>
         <div class="val">Bs ${fmt(orden.cuotaInicial)}</div>
         <div style="font-size:11px; font-weight:700; margin-top:6px;">SON: ${montoALiteralBolivianos(orden.cuotaInicial)}</div>
       </div>
-      <div class="qr-box">
-        <img src="${orden.qrPago30DataUrl}" alt="QR Pago 30%" />
-        <div class="qr-lbl">QR PAGO EXCLUSIVO 30%</div>
-        <div class="qr-sub">Bs ${fmt(orden.cuotaInicial)} · CSCyRA</div>
+      <div class="cuenta-box">
+        <div class="c-lbl">CUENTA FISCAL RECAUDADORA AUTORIZADA</div>
+        <div class="c-banco">${orden.bancoDepositoInicial.toUpperCase()}</div>
+        <div class="c-num">N° ${cuentaFiscal}</div>
+        <div class="c-sub">Caja de Salud de Caminos y R.A.</div>
       </div>
     </div>
     <div class="aviso-legal">
-      <strong>CLÁUSULA DE RESPONSABILIDAD (D.S. 25714):</strong> El empleador debe depositar <strong>EXCLUSIVAMENTE</strong> el importe exacto de <strong>Bs ${fmt(orden.cuotaInicial)}</strong> mediante ventanilla o código QR en la cuenta recaudadora autorizada. En caso de efectuar un depósito por un monto mayor o distinto al autorizado en el presente formulario, la <strong>Caja de Salud de Caminos y R.A. NO se hará responsable por pagos en demasía ni excedentes</strong>.
+      <strong>CLÁUSULA DE RESPONSABILIDAD (D.S. 25714):</strong> El empleador debe depositar <strong>EXCLUSIVAMENTE</strong> el importe exacto de <strong>Bs ${fmt(orden.cuotaInicial)}</strong> en la Cuenta Fiscal Recaudadora N° <strong>${cuentaFiscal}</strong> (${orden.bancoDepositoInicial}) en la fecha indicada. En caso de efectuar un depósito por un monto mayor o distinto al autorizado en la presente orden, la <strong>Caja de Salud de Caminos y R.A. NO se hará responsable por pagos en demasía ni excedentes</strong>.
     </div>
     <div class="firmas">
       <div class="firma">Unidad de Cotizaciones CSCyRA</div>
