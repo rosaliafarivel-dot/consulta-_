@@ -238,3 +238,20 @@ test('continúa calculando meses posteriores por tasación de oficio mientras la
   ]);
   expect(res.detallePeriodos.every(p => p.total > 0)).toBe(true);
 });
+
+test('genera correlativo anual CSC/DGE/DNAF/DS/COT/ITC/00X/202X para informes coactivos', async () => {
+  const { generarNumeroInformeCoactivo } = require('./correlativo-informe-coactivo');
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    informeCoactivo: {
+      findMany: jest.fn()
+        .mockResolvedValueOnce([
+          { numeroInforme: 'CSC/DGE/DNAF/DS/COT/ITC/001/2026' },
+          { numeroInforme: 'CSC/DGE/DNAF/DS/COT/ITC/020/2026' },
+        ])
+        .mockResolvedValueOnce([]),
+    },
+  };
+  expect(await generarNumeroInformeCoactivo(tx, '2026-12-04')).toBe('CSC/DGE/DNAF/DS/COT/ITC/021/2026');
+  expect(await generarNumeroInformeCoactivo(tx, '2027-01-10')).toBe('CSC/DGE/DNAF/DS/COT/ITC/001/2027');
+});

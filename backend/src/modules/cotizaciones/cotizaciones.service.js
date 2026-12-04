@@ -2274,12 +2274,13 @@ async function ejecutarResolucionConvenioTx(tx, convenio, motivoResolucion, usua
   }
 
   // Emitir Informe de Proceso Coactivo automático por el saldo insoluto
-  const numeroInforme = `INF-COAC-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+  const fechaInforme = new Date();
+  const numeroInforme = await require('./correlativo-informe-coactivo').generarNumeroInformeCoactivo(tx, fechaInforme);
   const informe = await tx.informeCoactivo.create({
     data: {
       empresaId: empId,
       numeroInforme,
-      fechaEmision: new Date(),
+      fechaEmision: fechaInforme,
       montoCoactivo: saldoRestante,
       estadoProceso: 'EN_PROCESO',
       detallePeriodos: `Saldo insoluto por resolución del Convenio ${convenio.numeroConvenio}`,
