@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PrevisualizacionMoraPortal } from '../models/liquidacion-portal.model';
+import { EmpresaPortal } from '../models/empresa-portal.model';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -523,6 +524,11 @@ export class CotizacionesService {
 
   // ─── Portal Externo del Empleador ──────────────────────────────────
 
+  obtenerSesionPortal(): Observable<EmpresaPortal> {
+    return this.http.get<{ data: EmpresaPortal }>(`${this.base}/portal-empleador/sesion`)
+      .pipe(map(res => res.data));
+  }
+
   autenticarPortal(credenciales: {
     nit?: string;
     numeroPatronal?: string;
@@ -692,9 +698,9 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
-  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: unknown }> {
+  cambiarPasswordPortal(empresaId: number, passwordActual: string, passwordNuevo: string): Observable<{ ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: EmpresaPortal }> {
     return this.http
-      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: unknown } }>(
+      .post<{ data: { ok: boolean; mensaje: string; debeCambiarPassword: boolean; token: string; empresa: EmpresaPortal } }>(
         `${this.base}/portal-empleador/cambiar-password`,
         { empresaId, passwordActual, passwordNuevo }
       )

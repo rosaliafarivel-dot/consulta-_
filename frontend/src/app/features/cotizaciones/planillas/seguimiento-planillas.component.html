@@ -97,7 +97,6 @@
               <div><strong>{{ e.datos.razonSocial }}</strong>
                 <span *ngIf="e.cantidadPendientes !== undefined">{{ e.cantidadPendientes }} {{ e.cantidadPendientes === 1 ? 'planilla pendiente' : 'planillas pendientes' }}</span>
                 <span *ngIf="e.primerPendiente as primero">Primer periodo pendiente <strong>{{ primero.periodo }}</strong></span>
-                <button *ngIf="filtros.empresaId !== e.empresaId" type="button" (click)="filtrarInstitucion(e.empresaId)">Filtrar institución</button>
               </div>
             </th>
           </tr>

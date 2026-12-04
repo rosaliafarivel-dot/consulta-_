@@ -1,0 +1,178 @@
+<p class="aviso error" role="alert" *ngIf="error">{{ error }}</p>
+<p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
+<p class="aviso" *ngIf="!disponible && !soloListado">Revise el tipo de empleador registrado en Afiliaciones para usar esta herramienta.</p>
+
+<ng-container *ngIf="disponible">
+  <section class="panel carga" *ngIf="!soloListado && !ficha" aria-labelledby="titulo-carga-planilla">
+    <h2 id="titulo-carga-planilla">Procesar planilla</h2>
+    <p>Compare el Excel del período con el padrón de Afiliaciones y guarde el resultado como borrador.</p>
+    <div class="acciones">
+      <label>Período <input type="month" [(ngModel)]="periodo" [max]="periodoMaximo" [disabled]="!!enviando"></label>
+      <label>Archivo XLSX <input type="file" (change)="elegirArchivo($event)" accept=".xlsx" [disabled]="!!enviando"></label>
+    </div>
+    <p *ngIf="archivo">{{ archivo.name }} · {{ archivo.size / 1024 | number:'1.0-1' }} KB</p>
+    <div class="acciones">
+      <button type="button" (click)="descargar()" [disabled]="!!enviando">Descargar plantilla Excel</button>
+      <button class="principal" type="button" (click)="subir()" [disabled]="!archivo || !periodo || !!enviando">Validar y guardar borrador</button>
+    </div>
+  </section>
+
+  <div class="aviso" role="status" *ngIf="enviando">
+    <strong>{{ enviando }}</strong>
+    <ng-container *ngIf="avanceCarga !== null">
+      <progress *ngIf="avanceCarga < 100; else analizando" max="100" [value]="avanceCarga" aria-label="Progreso de carga"></progress>
+      <ng-template #analizando><progress aria-label="Procesando archivo"></progress></ng-template>
+    </ng-container>
+  </div>
+
+  <section class="panel borradores" *ngIf="!ficha && (!soloListado || (listado?.total ?? 0) > 0)" aria-label="Borradores">
+    <h2>Borradores de validación</h2>
+    <p *ngIf="listado?.total === 0">No hay borradores guardados.</p>
+    <div *ngIf="listado?.items?.length" class="tabla" tabindex="0" role="region" aria-label="Borradores de validación">
+      <table>
+        <thead><tr><th>Período</th><th>Archivo</th><th>Estado</th><th>Actualización</th><th scope="col">Acción</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let borrador of listado?.items">
+            <td>{{ borrador.periodo }}</td><td>{{ borrador.nombreArchivo }}</td>
+            <td>{{ estados[borrador.estado] }}</td><td>{{ borrador.actualizadoEn | date:'short' }}</td>
+            <td><button type="button" (click)="seleccionar(borrador.id)" [disabled]="!!enviando">Retomar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="acciones" *ngIf="listado as lista">
+      <button type="button" *ngIf="lista.pagina > 1" (click)="cargarListado(lista.pagina - 1)">Página anterior</button>
+      <button type="button" *ngIf="lista.pagina * lista.tamano < lista.total" (click)="cargarListado(lista.pagina + 1)">Página siguiente</button>
+    </div>
+  </section>
+
+  <ng-container *ngIf="ficha as activa">
+    <section class="panel ficha" aria-label="Datos del borrador">
+      <div class="cabecera">
+        <div>
+          <h2>{{ empresa.razonSocial }}</h2>
+          <p>{{ empresa.numeroPatronal }} · {{ empresa.contextoEmpresa === 'PUBLICO' ? 'Empresa pública' : 'Empresa privada' }} · {{ activa.periodo }}</p>
+        </div>
+        <span class="estado" [class.correcto]="activa.estado === 'VALIDADA'" [class.error]="activa.estado !== 'VALIDADA'">
+          <ion-icon [name]="activa.estado === 'VALIDADA' ? 'checkmark-circle-outline' : 'lock-closed-outline'" aria-hidden="true"></ion-icon>
+          {{ estados[activa.estado] }}
+        </span>
+      </div>
+      <p>{{ activa.nombreArchivo }} · {{ activa.tamanoArchivo / 1024 | number:'1.0-1' }} KB ·
+        {{ activa.registrosArchivo === 1 ? '1 registro detectado' : activa.registrosArchivo + ' registros detectados' }}
+      </p>
+      <p class="metadatos">Borrador {{ activa.id }} · Versión {{ activa.version }}</p>
+      <p *ngIf="activa.resumen.observaciones" class="bloqueo">
+        {{ activa.resumen.observaciones === 1 ? '1 observación impide' : activa.resumen.observaciones + ' observaciones impiden' }} validar este borrador.
+      </p>
+      <div class="acciones">
+        <button type="button" (click)="volver()" [disabled]="!!enviando">Ver borradores</button>
+        <button type="button" (click)="validar()" [disabled]="!!enviando">Validar nuevamente</button>
+        <button type="button" (click)="descargar(true)" [disabled]="!!enviando || !activa.resumen.observaciones">Descargar Excel de subsanación</button>
+        <label class="subir">Cargar Excel de subsanación
+          <input type="file" (change)="elegirArchivo($event, true)" accept=".xlsx" [disabled]="!!enviando || !activa.resumen.observaciones">
+        </label>
+      </div>
+    </section>
+
+    <div class="indicadores" aria-label="Indicadores de validación">
+      <button type="button" (click)="cambiarVista('validadas', 'declaradas')"><strong>{{ activa.resumen.declaradas }}</strong>Declarados</button>
+      <button class="correcto" type="button" (click)="cambiarVista('validadas')"><strong>{{ activa.resumen.validadas }}</strong>Validados</button>
+      <button class="error" type="button" (click)="cambiarVista('observaciones', 'incorrectas')"><strong>{{ activa.resumen.incorrectas }}</strong>Incorrectos</button>
+      <button class="omision" type="button" (click)="cambiarVista('observaciones', 'OMITIDA')"><strong>{{ activa.resumen.omitidas }}</strong>Omitidos</button>
+      <button class="error" type="button" (click)="cambiarVista('observaciones', 'DUPLICADO')"><strong>{{ activa.resumen.duplicadas }}</strong>Duplicados</button>
+      <button class="pendiente" type="button" (click)="cambiarVista('observaciones')"><strong>{{ activa.resumen.observaciones }}</strong>Observaciones pendientes</button>
+      <button class="correcto" type="button" (click)="cambiarVista('validadas', 'subsanadas')"><strong>{{ activa.resumen.subsanadas }}</strong>Subsanados</button>
+      <button type="button" (click)="cambiarVista('validadas')"><strong>{{ activa.resumen.avance }}%</strong>Avance de validación</button>
+    </div>
+
+    <section #panelCorreccion class="panel" *ngIf="edicion as registro" tabindex="-1" aria-labelledby="titulo-correccion">
+      <h2 id="titulo-correccion">{{ registro.omitida ? 'Completar salario del trabajador omitido' : 'Corregir registro del borrador' }}</h2>
+      <p *ngIf="registro.datos['nombres']">{{ registro.datos['numeroDocumento'] }} · {{ registro.datos['nombres'] }} {{ registro.datos['primerApellido'] }} {{ registro.datos['segundoApellido'] }}</p>
+      <form (ngSubmit)="guardar()" *ngIf="registro.campos.length">
+        <div class="campos">
+          <label *ngFor="let campo of registro.campos">{{ campos[campo] }}
+            <input type="text" [id]="'corregir-' + campo" [name]="campo" [(ngModel)]="valores[campo]" maxlength="160" [disabled]="!!enviando">
+          </label>
+        </div>
+        <button type="submit" class="principal" [disabled]="!!enviando">Guardar corrección</button>
+      </form>
+      <div class="acciones">
+        <button type="button" (click)="edicion = null; confirmarRetiro = false">Cerrar corrección</button>
+        <button type="button" *ngIf="!registro.omitida && registro.id !== 'planilla' && !confirmarRetiro" (click)="confirmarRetiro = true">Retirar fila</button>
+        <ng-container *ngIf="confirmarRetiro">
+          <span>Se registrará el retiro y se verificará si el trabajador sigue siendo obligatorio.</span>
+          <button type="button" class="error" (click)="guardar(true)" [disabled]="!!enviando">Confirmar retiro</button>
+        </ng-container>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Resultados de validación">
+      <nav class="pestanas" aria-label="Vistas de resultados">
+        <button type="button" [attr.aria-current]="vista === 'observaciones' ? 'page' : null" (click)="cambiarVista('observaciones')">Observaciones</button>
+        <button type="button" [attr.aria-current]="vista === 'validadas' ? 'page' : null" (click)="cambiarVista('validadas')">Registros validados</button>
+        <button type="button" [attr.aria-current]="vista === 'historial' ? 'page' : null" (click)="cambiarVista('historial')">Historial de subsanaciones</button>
+      </nav>
+      <form class="acciones filtros" *ngIf="vista !== 'historial'" (ngSubmit)="consultar()">
+        <label>Buscar <input type="search" name="buscar" [(ngModel)]="buscar" placeholder="Documento, nombre o celda"></label>
+        <label *ngIf="vista === 'observaciones'">Tipo de error
+          <select name="filtro" [(ngModel)]="filtro" (ngModelChange)="consultar()">
+            <option value="">Todos</option><option *ngFor="let opcion of filtros" [value]="opcion[0]">{{ opcion[1] }}</option>
+          </select>
+        </label>
+        <label>Orden de origen
+          <select name="orden" [(ngModel)]="orden" (ngModelChange)="consultar()">
+            <option value="asc">Ascendente</option><option value="desc">Descendente</option>
+          </select>
+        </label>
+        <button type="submit">Buscar</button>
+      </form>
+      <p *ngIf="consultando" role="status">Consultando resultados…</p>
+      <p *ngIf="!consultando && !total">No hay resultados para esta vista.</p>
+      <div class="tabla" *ngIf="!consultando && total" tabindex="0" role="region" aria-label="Tabla de resultados">
+        <table *ngIf="vista === 'observaciones'">
+          <thead><tr><th>Observación y ubicación</th><th>Identidad declarada</th><th>Campo y dato oficial</th><th>Error y acción requerida</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let o of observaciones">
+              <td><small>{{ o.id }}</small><br>{{ o.hoja || 'Padrón' }}<ng-container *ngIf="o.fila"> · Fila {{ o.fila }} · {{ o.celda || 'Fila completa' }}</ng-container></td>
+              <td>{{ o.documento || '—' }}<br>{{ o.nombre }}</td>
+              <td>{{ o.etiqueta }}<ng-container *ngIf="o.oficial"><br><small>Registrado: {{ o.oficial }}</small></ng-container></td>
+              <td><strong>{{ o.detalle }}</strong><br>{{ o.accion }}<br><small>{{ o.codigo }}</small></td>
+              <td><span class="error">{{ o.estado }} · Bloqueante</span></td>
+              <td><button *ngIf="o.codigo !== 'PADRON_NO_VERIFICABLE' && o.codigo !== 'SIN_REGISTROS'" type="button" (click)="editar(o.registroId)" [disabled]="!!enviando">Revisar</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <table *ngIf="vista === 'validadas'">
+          <thead><tr><th>Ubicación</th><th>Documento</th><th>Nombres y apellidos</th><th>Días pagados</th><th>Haber básico</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let fila of validadas">
+              <td>{{ fila.hoja || 'Padrón' }} {{ fila.fila }}</td><td>{{ fila.datos['numeroDocumento'] }} {{ fila.datos['complemento'] }}</td>
+              <td>{{ fila.datos['nombres'] }} {{ fila.datos['primerApellido'] }} {{ fila.datos['segundoApellido'] }}</td>
+              <td>{{ fila.datos['diasPagados'] }}</td><td>{{ fila.datos['haberBasico'] }}</td>
+              <td>{{ fila.validada ? (fila.subsanada ? 'Subsanado y validado' : 'Validado') : 'Observado' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <table *ngIf="vista === 'historial'">
+          <thead><tr><th>Fecha</th><th>Operación</th><th>Responsable</th><th>Versión</th><th>Cambios</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let h of historial">
+              <td>{{ h.creadoEn | date:'short' }}</td><td>{{ eventos[h.accion] }}</td><td>{{ h.actor }}</td><td>{{ h.version }}</td>
+              <td>
+                <div *ngFor="let estado of h.estados">{{ estados[estado] }}</div>
+                <div *ngFor="let cambio of h.cambios">{{ cambio.retirado ? 'Fila retirada' : cambio.campos.join(', ') }} <small>{{ cambio.id }}</small></div>
+                <div *ngIf="h.resueltas">{{ h.resueltas }} observaciones resueltas</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="acciones paginador" *ngIf="total">
+        <button type="button" (click)="consultar(pagina - 1)" [disabled]="consultando || pagina === 1">Anterior</button>
+        <span>Página {{ pagina }} · {{ total }} resultados</span>
+        <button type="button" (click)="consultar(pagina + 1)" [disabled]="consultando || pagina * 50 >= total">Siguiente</button>
+      </div>
+    </section>
+  </ng-container>
+</ng-container>

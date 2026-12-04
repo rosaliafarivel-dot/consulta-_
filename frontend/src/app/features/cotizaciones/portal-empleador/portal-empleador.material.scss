@@ -30,9 +30,29 @@
 
   .portal-header {
     border: 1px solid;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     top: var(--portal-header-top);
     margin-bottom: 16px;
     @include acceso.flotante(var(--radius-xl), 82%, var(--glass-blur));
+  }
+
+  .header-contexto-empresa {
+    justify-self: center;
+    padding: 6px 12px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    background: var(--portal-surface-accent);
+    color: var(--gestion-enlace);
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .035em;
+    white-space: nowrap;
+  }
+
+  .portal-header .header-account {
+    justify-self: end;
+    max-width: 100%;
   }
 
   .portal-sidebar {
@@ -64,6 +84,80 @@
   }
 
   .header-account .icon-button { width: 44px; height: 44px; }
+  #portal-menu-superior ion-icon { pointer-events: none; }
+
+  .portal-menu-superior {
+    --width: min(240px, calc(100vw - 30px));
+    --offset-y: 8px;
+  }
+
+  .portal-menu-superior::part(content) {
+    border: 1px solid var(--border-subtle);
+    @include acceso.flotante(var(--radius-lg), 94%, var(--glass-blur));
+  }
+
+  .portal-menu-superior nav {
+    display: grid;
+    gap: 2px;
+    padding: 6px;
+  }
+
+  .portal-menu-superior button {
+    min-height: 44px;
+    padding: 8px 12px;
+    text-align: start;
+    background: transparent;
+    color: var(--text-primary);
+    border-radius: var(--radius-md);
+  }
+
+  .portal-menu-superior button:is(:hover, [aria-current="page"]) {
+    background: var(--gestion-seleccion);
+  }
+
+  .portal-home-notaria {
+    display: inline-flex;
+    align-items: center;
+    justify-self: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 16px;
+    border: 1px solid;
+    color: var(--gestion-enlace);
+    font-weight: 600;
+    @include acceso.flotante(var(--radius-lg), 76%, var(--glass-blur));
+  }
+
+  .portal-home-notaria:hover { border-color: var(--gestion-borde-seleccion); }
+
+  .portal-home-secundarias {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  :is(.portal-home-notaria, .portal-menu-superior button):focus-visible {
+    outline: 2px solid var(--gestion-enlace);
+    outline-offset: 2px;
+  }
+
+  .portal-notaria {
+    border: 1px solid;
+    @include acceso.flotante(var(--radius-xl), 82%, var(--glass-blur));
+  }
+
+  .portal-notaria-vacia {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: clamp(28px, 6vw, 64px) 16px;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+
+  .portal-notaria-vacia ion-icon { font-size: 24px; }
+  .portal-notaria-vacia p { margin: 0; }
 
   .dashboard-wrapper .icon-button:hover {
     background: var(--gestion-hover);
@@ -256,8 +350,9 @@
 }
 
 @media screen and (max-width: 600px) {
-  .dashboard-wrapper { --portal-sticky-offset: 80px; --portal-header-top: 8px; }
-  .portal-header { gap: 6px; margin-bottom: 12px; min-height: 60px; }
+  .dashboard-wrapper { --portal-sticky-offset: 108px; --portal-header-top: 8px; }
+  .portal-header { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 12px; min-height: 60px; }
+  .header-contexto-empresa { grid-column: 1 / -1; grid-row: 2; }
   .dashboard-wrapper .icon-button { width: 44px; height: 44px; }
   .header-brand { flex: 1; min-width: 0; }
   .header-brand div { min-width: 0; }
@@ -271,6 +366,10 @@
   .brand-symbol { width: 34px; height: 34px; font-size: 22px; }
   .account-avatar { display: none; }
   .periodos-progreso.edicion-activa { position: static; }
+}
+
+@media screen and (max-width: 360px) {
+  .portal-header .mobile-menu:not([hidden]) + .brand-symbol { display: none; }
 }
 
 @media screen and (prefers-reduced-motion: reduce) {

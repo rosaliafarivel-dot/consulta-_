@@ -18,6 +18,7 @@
     "demo:migrar-csc": "node scripts/migrar-empresas-csc-integranet.js && node scripts/configurar-afiliacion-demo-2026.js",
     "seed": "node seed/seed.js",
     "seed:ejemplo": "node seed/datos-ejemplo.js",
+    "seed:portal-segmentacion": "node scripts/sembrar-segmentacion-portal.cjs",
     "seed:personal-demo": "node seed/datos-demo-rrhh.js",
     "rrhh:empleados:importar": "node scripts/importar-empleados-mysql.js",
     "rrhh:importar-sql": "node scripts/importar-modulo-personal-sql.js",
@@ -58,6 +59,7 @@
     "qrcode-generator": "2.0.4",
     "typescript": "5.9.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "2.10.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
