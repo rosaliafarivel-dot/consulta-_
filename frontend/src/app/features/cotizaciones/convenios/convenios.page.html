@@ -852,29 +852,29 @@
       <!-- Globo / Modal de confirmación antes de habilitar al empleador -->
       <div
         *ngIf="modalHabilitarEmpleadorAbierto"
-        style="position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px;"
+        style="position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
         (click)="modalHabilitarEmpleadorAbierto = false">
         <div
-          style="width: 100%; max-width: 480px; border-radius: 14px; background: var(--md-surface-container-high, #1e293b); border: 1px solid rgba(245, 158, 11, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); padding: 20px;"
+          style="width: 100%; max-width: 500px; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
           (click)="$event.stopPropagation()">
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-            <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(245, 158, 11, 0.18); color: #f59e0b; display: inline-flex; align-items: center; justify-content: center; font-size: 20px;">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245, 158, 11, 0.16); color: #d97706; display: inline-flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0;">
               <ion-icon name="notifications-outline"></ion-icon>
             </div>
             <div>
-              <strong style="font-size: 15px; color: var(--text-primary); display: block;">Indicar al Empleador antes de Habilitar</strong>
-              <small style="font-size: 12px; color: var(--text-secondary);">{{ empresaSeleccionada?.mpr_razon_social }}</small>
+              <strong style="font-size: 16px; color: var(--text-primary); display: block;">Indicar al Empleador antes de Habilitar</strong>
+              <small style="font-size: 12.5px; color: var(--text-secondary);">{{ empresaSeleccionada?.mpr_razon_social }}</small>
             </div>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(59, 130, 246, 0.12); font-size: 13px; color: var(--text-primary);">
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(59, 130, 246, 0.28); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>1. Afiliaciones:</strong> Primero debe ir a Afiliaciones y actualizar sus trabajadores/empleadores.
             </div>
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); font-size: 13px; color: var(--text-primary);">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.32); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>2. Solo meses en mora:</strong> Luego debe subir sus planillas de <strong style="text-transform: capitalize;">{{ periodosEnMoraTexto }}</strong> en el sistema.
             </div>
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); font-size: 13px; color: var(--text-primary);">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(239, 68, 68, 0.10); border: 1px solid rgba(239, 68, 68, 0.28); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>3. COT-01 bloqueado:</strong> El sistema <strong>no le dejará generar el FORM-COT-01</strong> hasta que pague todas las cuotas de su Tabla de Amortización.
             </div>
           </div>
