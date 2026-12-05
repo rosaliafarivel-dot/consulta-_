@@ -89,8 +89,6 @@ describe('formato de los campos de empresa', () => {
     ['mpr_telefono', '+59171234567'],
     ['mpr_telefono_representante', '70A11223'],
     ['mpr_seprec', '00123456;'],
-    ['mpr_seprec', 'LP-001/2026.1'],
-    ['mpr_seprec', '00123456'],
     ['mpr_nro_resolucion_asuss', 'ASUSS/RA/0123;'],
   ])('rechaza un valor inválido en %s al crear o editar', async (campo, valor) => {
     await expect(service.crear(nueva({ [campo]: valor }))).rejects.toMatchObject({ status: 400 });
@@ -99,10 +97,10 @@ describe('formato de los campos de empresa', () => {
     expect(prisma.empresa.update).not.toHaveBeenCalled();
   });
 
-  it('conserva los ceros iniciales del correlativo de SEPREC', async () => {
-    await service.crear(nueva({ mpr_razon_social: 'Compañía Íntegra', mpr_nit: '00123', mpr_seprec: '001/2026' }));
+  it('conserva los ceros iniciales y los separadores admitidos en SEPREC', async () => {
+    await service.crear(nueva({ mpr_razon_social: 'Compañía Íntegra', mpr_nit: '00123', mpr_seprec: 'LP-001/2026.1' }));
     expect(datosEscritos(prisma.empresa.create)).toMatchObject({
-      razonSocial: 'Compañía Íntegra', nit: '00123', seprec: '001/2026',
+      razonSocial: 'Compañía Íntegra', nit: '00123', seprec: 'LP-001/2026.1',
     });
   });
 
@@ -220,14 +218,14 @@ describe('estado, constitución, SEPREC y contacto del representante', () => {
       mpr_tipo_empleador: 'PRIVADO',
       mpr_representante_legal: 'Ana Rojas',
       mpr_fecha_constitucion: '2010-05-20',
-      mpr_seprec: '00123456/2026',
+      mpr_seprec: '00123456',
       mpr_telefono_representante: '70112233',
       mpr_correo_representante: 'ana@empresa.bo',
       mpr_estado: 'baja_temporal',
     }));
     const data = datosEscritos(prisma.empresa.create);
     expect(data.fechaConstitucion).toEqual(new Date('2010-05-20'));
-    expect(data.seprec).toBe('00123456/2026');
+    expect(data.seprec).toBe('00123456');
     expect(data.estado).toBe('baja_temporal');
     expect(r.mpr_fecha_constitucion).toBe('2010-05-20');
     expect(r.mpr_correo_representante).toBe('ana@empresa.bo');
@@ -239,15 +237,9 @@ describe('estado, constitución, SEPREC y contacto del representante', () => {
     expect(datosEscritos(prisma.empresa.create).estado).toBe('alta');
   });
 
-  it.each(['baja', 'inactivo'])('exige el trámite de desafiliación para pasar a %s', async estado => {
-    await expect(service.actualizar(1, { mpr_estado: estado })).rejects.toMatchObject({ code: 'desafiliacion_requerida' });
-    expect(prisma.empresa.update).not.toHaveBeenCalled();
-  });
-
-  it('permite editar los otros datos de una empresa dada de baja', async () => {
-    prisma.empresa.findUnique.mockResolvedValue(empresa({ estado: 'baja' }));
-    await service.actualizar(1, { mpr_estado: 'inactivo', mpr_direccion: 'Av. Sucre' });
-    expect(datosEscritos(prisma.empresa.update)).toEqual({ direccion: 'Av. Sucre' });
+  it('acepta los estados antiguos y los convierte', async () => {
+    await service.actualizar(1, { mpr_estado: 'inactivo' });
+    expect(datosEscritos(prisma.empresa.update).estado).toBe('baja');
   });
 
   it('rechaza un estado desconocido', async () => {

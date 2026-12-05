@@ -4,6 +4,9 @@ const ApiError = require('../../utils/api-error');
 const { cargarSedesAfiliacion, filtroRegional } = require('../../middleware/regional-afiliacion');
 const { requiereRepresentanteLegal, normalizarEstadoEmpresa, correoValido, TIPOS_EMPRESA } = require('../../utils/empresa');
 const actividadesEconomicas = require('../../../config/actividades-economicas.json');
+const actividadesCaeb = require('../../../config/actividades-caeb-2022.json');
+const codigosCaeb = new Set(actividadesCaeb.map(actividad => actividad.codigo));
+const includeCaeb = { clasificacionCaeb: { select: { codigo: true } } };
 
 const clavesActividad = new Map(Object.entries({
   AGROPECUARIO: '000', MINERIA: '100', INDUSTRIA: '200', MANUFACTURA: '300',
@@ -16,7 +19,7 @@ for (const { codigo } of actividadesEconomicas) {
 }
 
 async function listar() {
-  const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' } });
+  const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' }, include: includeCaeb });
   return registros.map(mapEmpresa);
 }
 
@@ -53,32 +56,60 @@ function prefijoPatronal(sector, regional) {
   return `${actividad}-${regional}`;
 }
 
+const LIMITE_CORRELATIVO_PATRONAL = 999;
+
+function patronalAgotado() {
+  return new ApiError(409, 'correlativo_patronal_agotado', 'Ya no quedan números patronales para esta actividad y regional');
+}
+
 async function previsualizarPatronal(sector, regional) {
   const prefijo = prefijoPatronal(sector, regional);
-  const contador = await prisma.correlativoPatronal.findUnique({ where: { prefijo } });
-  const siguiente = (contador?.ultimo ?? 0) + 1;
-  if (siguiente > 9999) {
-    throw new ApiError(409, 'correlativo_patronal_agotado', 'Ya no quedan números patronales para esta actividad y regional');
+  const [contador, empresas] = await Promise.all([
+    prisma.correlativoPatronal.findUnique({ where: { prefijo } }),
+    prisma.empresa.findMany({
+      where: { numeroPatronal: { startsWith: prefijo } },
+      select: { numeroPatronal: true },
+    }),
+  ]);
+  const ocupados = new Set(empresas.map(empresa => empresa.numeroPatronal));
+  const cursor = Math.min(contador?.ultimo ?? 0, LIMITE_CORRELATIVO_PATRONAL);
+  // Buscar en el mismo orden que el disparador para que la previsión coincida con el alta.
+  for (let paso = 0; paso < LIMITE_CORRELATIVO_PATRONAL; paso++) {
+    const correlativo = (cursor + paso) % LIMITE_CORRELATIVO_PATRONAL + 1;
+    const registro = String(correlativo).padStart(3, '0');
+    const patronal = `${prefijo}-${registro}`;
+    if (!ocupados.has(patronal) && !ocupados.has(prefijo + registro) && !ocupados.has(`${prefijo}-0${registro}`)) {
+      return patronal;
+    }
   }
-  return `${prefijo}-${String(siguiente).padStart(4, '0')}`;
+  throw patronalAgotado();
 }
 
 async function crear(datos) {
   const data = datosDesdeEntrada(datos);
   data.regionalPatronal = datos.mpr_regional_patronal;
   data.numeroPatronal = `${prefijoPatronal(data.sector, data.regionalPatronal)}-`;
-  const creada = await prisma.empresa.create({ data });
-  return mapEmpresa(creada);
+  try {
+    const creada = await prisma.empresa.create({ data, include: includeCaeb });
+    return mapEmpresa(creada);
+  } catch (error) {
+    const mensajeBd = error.meta?.database_error ?? error.message;
+    if (typeof mensajeBd === 'string' && mensajeBd.includes('correlativo_patronal_agotado')) {
+      throw patronalAgotado();
+    }
+    throw error;
+  }
 }
 
 async function actualizar(id, datos) {
-  const existente = await prisma.empresa.findUnique({ where: { id: Number(id) } });
+  const existente = await prisma.empresa.findUnique({ where: { id: Number(id) }, include: includeCaeb });
   if (!existente) {
     throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
   }
   const actualizada = await prisma.empresa.update({
     where: { id: Number(id) },
     data: datosDesdeEntrada(datos, true, existente),
+    include: includeCaeb,
   });
   return mapEmpresa(actualizada);
 }
@@ -155,6 +186,18 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     set('telefono', textoValidado(d.mpr_telefono, existente?.telefono, soloDigitos, 'El teléfono solo puede contener números'));
   }
   if (d.mpr_sector !== undefined) set('sector', d.mpr_sector);
+  if (d.mpr_codigo_caeb !== undefined) {
+    const codigo = d.mpr_codigo_caeb;
+    if (codigo !== null && !codigosCaeb.has(codigo)) {
+      throw new ApiError(400, 'caeb_invalido', 'Seleccione un código del catálogo CAEB-2022');
+    }
+    if (codigo !== (existente?.clasificacionCaeb?.codigo ?? null)) {
+      const datosCaeb = { codigo };
+      data.clasificacionCaeb = parcial
+        ? { upsert: { create: datosCaeb, update: datosCaeb } }
+        : { create: datosCaeb };
+    }
+  }
   if (d.mpr_estado !== undefined) {
     const estado = normalizarEstadoEmpresa(d.mpr_estado);
     if (!estado) {
@@ -162,7 +205,7 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
     }
     const anterior = normalizarEstadoEmpresa(existente?.estado);
     if (estado === 'baja' && anterior !== 'baja') {
-      throw new ApiError(400, 'desafiliacion_requerida', 'Use Desafiliación de empresa e indique la resolución ASUSS');
+      throw new ApiError(400, 'desafiliacion_requerida', 'Use Desafiliación de empresa y seleccione el motivo');
     }
     if (estado !== anterior) set('estado', estado);
   }
@@ -239,12 +282,15 @@ async function desafiliar(id, datos, usuarioId) {
     throw new ApiError(400, 'causal_invalida', 'Elija Cambio de ente gestor o Cierre de la empresa');
   }
   const resolucion = typeof resolucionAsuss === 'string' ? resolucionAsuss.trim() : '';
-  if (!resolucion || resolucion.length > 120) {
-    throw new ApiError(400, 'resolucion_asuss_requerida', 'Ingrese el número de resolución ASUSS (hasta 120 caracteres)');
+  if ((resolucionAsuss != null && typeof resolucionAsuss !== 'string') || resolucion.length > 120) {
+    throw new ApiError(400, 'resolucion_asuss_invalida', 'Ingrese un número de resolución ASUSS de hasta 120 caracteres');
+  }
+  if (causal === 'CAMBIO_ENTE_GESTOR' && !resolucion) {
+    throw new ApiError(400, 'resolucion_asuss_requerida', 'Ingrese el número de resolución ASUSS para el cambio de ente gestor');
   }
 
   return prisma.$transaction(async tx => {
-    const empresa = await tx.empresa.findUnique({ where: { id: empresaId } });
+    const empresa = await tx.empresa.findUnique({ where: { id: empresaId }, include: includeCaeb });
     if (!empresa) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe');
     const { count } = await tx.empresa.updateMany({
       where: { id: empresaId, estado: { not: 'baja' } }, data: { estado: 'baja' },
@@ -256,10 +302,10 @@ async function desafiliar(id, datos, usuarioId) {
       numero: `LDV-${fecha.getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`,
       empresaId, causalPorDefecto: causal, fechaPorDefecto: fecha, estado: 'EMPRESA_DESAFILIADA',
       usuarioId, procesadoEn: fecha,
-      documentos: { create: {
+      ...(resolucion ? { documentos: { create: {
         tipoDocumento: 'RESOLUCION_ASUSS', numeroDocumento: resolucion,
         entidadEmisora: 'ASUSS', usuarioRegistro: usuarioId,
-      } },
+      } } } : {}),
     } });
     return mapEmpresa({ ...empresa, estado: 'baja' });
   });
@@ -279,6 +325,7 @@ function mapEmpresa(e) {
     mpr_direccion: e.direccion,
     mpr_telefono: e.telefono,
     mpr_sector: e.sector,
+    mpr_codigo_caeb: e.clasificacionCaeb?.codigo ?? null,
     mpr_estado: e.estado,
     mpr_fecha_afiliacion: e.fechaAfiliacion.toISOString().slice(0, 10),
     mpr_nro_resolucion_asuss: e.nroResolucionAsuss ?? null,
@@ -295,4 +342,4 @@ function mapEmpresa(e) {
   };
 }
 
-module.exports = { listar, afiliadosParaPlanilla, crear, actualizar, desafiliar, mapEmpresa, actividadesEconomicas, previsualizarPatronal };
+module.exports = { listar, afiliadosParaPlanilla, crear, actualizar, desafiliar, mapEmpresa, actividadesEconomicas, actividadesCaeb, previsualizarPatronal };

@@ -12,6 +12,7 @@ import { CarnetsPage } from './carnets/carnets.page';
 import { BajasPage } from './bajas/bajas.page';
 import { PadronLegadoPage } from './padron-legado/padron-legado.page';
 import { ReportesAfiliacionPage } from './reportes/reportes-afiliacion.page';
+import { BajasTemporalesComponent } from './reportes/bajas-temporales.component';
 import { CarnetsGestionComponent } from './carnets/carnets-gestion.component';
 import { EditorFotoCarnetComponent } from './carnets/editor-foto-carnet.component';
 
@@ -55,6 +56,6 @@ const routes: Routes = [
     PadronLegadoPage,
     ReportesAfiliacionPage
   ],
-  imports: [SharedModule, PlanillaAfiliacionComponent, EditorFotoCarnetComponent, RouterModule.forChild(routes)]
+  imports: [SharedModule, PlanillaAfiliacionComponent, EditorFotoCarnetComponent, BajasTemporalesComponent, RouterModule.forChild(routes)]
 })
 export class AfiliacionModule {}

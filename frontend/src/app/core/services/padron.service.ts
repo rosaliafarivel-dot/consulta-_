@@ -16,6 +16,13 @@ import {
  * Reemplaza a `AseguradoService`, que descargaba el padrón completo y filtraba
  * en el navegador. Acá toda búsqueda ocurre en el servidor.
  */
+export interface PersonaEnPlanilla {
+  nombreCompleto: string;
+  complemento: string;
+  empresa: { id: number; razonSocial: string; numeroPatronal: string | null };
+  personaId: number | null;
+}
+
 export interface RegistroGrupoFamiliar {
   persona: Record<string, string | null>;
   afiliacion?: Record<string, unknown>;
@@ -112,6 +119,13 @@ export class PadronService {
   crearPersona(datos: Partial<Paciente> & Record<string, unknown>): Observable<Paciente> {
     return this.http.post<{ data: Paciente }>(`${this.base}/personas`, datos).pipe(
       map(({ data }) => data)
+    );
+  }
+
+  buscarEnPlanillas(numeroDocumento: string, complemento: string): Observable<PersonaEnPlanilla[]> {
+    const params = { numeroDocumento, complemento };
+    return this.http.get<{ data: PersonaEnPlanilla[] }>(this.base + '/personas/precarga-planilla', { params }).pipe(
+      map(({ data }) => data),
     );
   }
 
@@ -264,6 +278,11 @@ export class PadronService {
     return this.http.get<{ data: { codigo: string; nombre: string }[] }>(
       `${this.base}/empresas/actividades-economicas`
     ).pipe(map(({ data }) => data));
+  }
+
+  listarActividadesCaeb(): Observable<{ codigo: string; nombre: string }[]> {
+    return this.http.get<{ data: { codigo: string; nombre: string }[] }>(`${this.base}/empresas/actividades-caeb`)
+      .pipe(map(({ data }) => data));
   }
 
   previsualizarPatronal(sector: string, regional: string): Observable<string> {

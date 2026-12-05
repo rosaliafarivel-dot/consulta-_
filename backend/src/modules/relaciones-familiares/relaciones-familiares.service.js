@@ -140,6 +140,9 @@ async function crear(datos, req, db = prisma) {
     throw new ApiError(409, 'titular_sin_afiliacion',
       'El titular seleccionado no tiene una afiliación ACTIVA y abierta en esta sucursal. Revise su historial de afiliación antes de asociar beneficiarios.');
   }
+  if (titular.afiliaciones.some(a => a.condicion === 'DERECHOHABIENTE')) {
+    throw new ApiError(409, 'derechohabiente_sin_beneficiarios', 'La condición Derechohabiente no permite registrar beneficiarios');
+  }
 
   await verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parentesco }, db);
 

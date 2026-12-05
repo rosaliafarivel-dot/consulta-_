@@ -68,6 +68,8 @@ export class EmpresasPage implements OnInit {
     ['TRANSPORTE', '800 · Transporte'],
     ['SERVICIOS', '900 · Servicios'],
   ]);
+  readonly actividadesCaeb = new Map<string, string>();
+  opcionesCaeb: { valor: string; etiqueta: string }[] = [];
   get opcionesActividad(): { valor: string; etiqueta: string }[] {
     const valores = this.seleccionada
       ? new Set([...this.actividadesPatronales.keys(), ...this.sectores, this.seleccionada.mpr_sector].filter(Boolean))
@@ -305,6 +307,16 @@ export class EmpresasPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.padron.listarActividadesCaeb().subscribe({
+      next: actividades => {
+        this.opcionesCaeb = actividades.map(({ codigo, nombre }) => {
+          const etiqueta = `${codigo} · ${nombre}`;
+          this.actividadesCaeb.set(codigo, etiqueta);
+          return { valor: codigo, etiqueta };
+        });
+      },
+      error: () => this.toastService.error('No se pudo cargar el catálogo CAEB-2022'),
+    });
     this.padron.listarActividadesEconomicas().subscribe({
       next: actividades => {
         for (const { codigo, nombre } of actividades) {
@@ -371,7 +383,9 @@ export class EmpresasPage implements OnInit {
       this.filtradas = this.empresas;
     } else {
       this.filtradas = this.empresas.filter(e =>
-        e.mpr_razon_social.toLowerCase().includes(termino) || e.mpr_nit.includes(termino)
+        e.mpr_razon_social.toLowerCase().includes(termino) ||
+        e.mpr_nit.includes(termino) ||
+        (e.mpr_numero_patronal?.toLowerCase().includes(termino) ?? false)
       );
     }
 
@@ -383,6 +397,10 @@ export class EmpresasPage implements OnInit {
     return this.estadosEmpresa.filter(estado => estado.valor !== 'baja' || this.seleccionada?.mpr_estado === 'baja');
   }
 
+  get requiereResolucionDesafiliacion(): boolean {
+    return this.causalDesafiliacion === 'CAMBIO_ENTE_GESTOR';
+  }
+
   abrirDesafiliacion(): void {
     this.causalDesafiliacion = '';
     this.resolucionDesafiliacion = '';
@@ -392,8 +410,9 @@ export class EmpresasPage implements OnInit {
   async confirmarDesafiliacion(): Promise<void> {
     const empresa = this.seleccionada;
     const causal = this.causalDesafiliacion;
-    const resolucion = this.resolucionDesafiliacion.trim();
-    if (!empresa || empresa.mpr_estado === 'baja' || this.guardando || !causal || !resolucion) return;
+    const resolucion = this.resolucionDesafiliacion?.trim() ?? '';
+    if (!empresa || empresa.mpr_estado === 'baja' || this.guardando || !causal ||
+        (this.requiereResolucionDesafiliacion && !resolucion)) return;
     const alerta = await this.alertas.create({
       header: 'Confirmar desafiliación',
       message: `Se dará de baja el registro de ${empresa.mpr_razon_social}. Las afiliaciones de sus titulares y beneficiarios se tramitan por separado.`,
@@ -408,7 +427,9 @@ export class EmpresasPage implements OnInit {
 
     this.guardando = true;
     this.padron.desafiliarEmpresa(empresa.mpr_id, causal, resolucion).subscribe({
-      next: () => this.finalizarGuardado('Empresa desafiliada. Resolución ASUSS registrada.'),
+      next: () => this.finalizarGuardado(resolucion
+        ? 'Empresa desafiliada. Resolución ASUSS registrada.'
+        : 'Empresa desafiliada por cierre.'),
       error: err => {
         this.guardando = false;
         this.toastService.error(err?.error?.error?.message ?? 'No se pudo desafiliar la empresa');

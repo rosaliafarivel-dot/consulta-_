@@ -6,6 +6,15 @@
     </div>
 
     <div class="reportes">
+      <ion-segment [value]="vista" aria-label="Tipo de reporte"
+        (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'">
+        <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>
+        <ion-segment-button value="familiar"><ion-label>Grupo familiar</ion-label></ion-segment-button>
+      </ion-segment>
+
+      <app-bajas-temporales-reporte *ngIf="vista === 'mensual'"></app-bajas-temporales-reporte>
+
+      <ng-container *ngIf="vista === 'familiar'">
       <app-section-card titulo="Reporte de titular y beneficiarios">
         <div class="reporte-panel">
           <form class="busqueda" (ngSubmit)="buscarTitulares()">
@@ -108,6 +117,7 @@
           </article>
         </div>
       </app-section-card>
+      </ng-container>
     </div>
   </app-page-scaffold>
 </ion-content>

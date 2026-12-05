@@ -192,6 +192,7 @@ export interface Empresa {
   mpr_direccion: string;
   mpr_telefono: string;
   mpr_sector: string;
+  mpr_codigo_caeb?: string | null;
   mpr_fecha_afiliacion: string;
   /** alta | baja | baja_temporal */
   mpr_estado: string;

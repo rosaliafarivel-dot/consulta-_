@@ -1,5 +1,6 @@
 import { Directive, ElementRef, HostListener, Input, Optional } from '@angular/core';
 import { NgControl } from '@angular/forms';
+import { sanearNombrePersona } from '../../core/utils/nombres-persona.util';
 
 /**
  * Máscara de entrada para campos clínicos. Sanea el texto crudo y lo reescribe
@@ -10,6 +11,7 @@ import { NgControl } from '@angular/forms';
  *   - 'bp': dígitos y una sola '/', autoinsertada tras 3 dígitos → NNN/NNN.
  *   - 'mayusculas': texto en mayúsculas, conservando tildes y ñ.
  *   - 'letras': sólo letras y espacios, en mayúsculas.
+ *   - 'nombre-persona': letras sin tilde, Ñ y espacios.
  *   - 'alfanumerico': letras, números y espacios, en mayúsculas.
  *   - 'correo': letras/números, punto y un único @.
  *   - 'codigo-registro': letras, dígitos, guion, barra y punto.
@@ -20,7 +22,7 @@ import { NgControl } from '@angular/forms';
   selector: '[appMask]'
 })
 export class MaskDirective {
-  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'mayusculas' | 'letras' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
+  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'mayusculas' | 'letras' | 'nombre-persona' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
 
   constructor(
     private readonly el: ElementRef<HTMLElement>,
@@ -49,6 +51,7 @@ export class MaskDirective {
       case 'bp': return this.sanearBp(bruto);
       case 'mayusculas': return bruto.toUpperCase();
       case 'letras': return this.sanearLetras(bruto);
+      case 'nombre-persona': return sanearNombrePersona(bruto);
       case 'alfanumerico': return this.sanearAlfanumerico(bruto);
       case 'correo': return this.sanearCorreo(bruto);
       case 'digitos': return bruto.replace(/\D/g, '');

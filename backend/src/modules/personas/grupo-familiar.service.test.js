@@ -1,6 +1,6 @@
 jest.mock('../../config/prisma-client', () => ({ $transaction: jest.fn() }));
 jest.mock('./personas.service', () => ({
-  crear: jest.fn(), actualizar: jest.fn(), obtenerPaciente: jest.fn(), esColisionMatricula: jest.fn(), validarRegistro: jest.fn(),
+  crear: jest.fn(), actualizar: jest.fn(), obtenerPaciente: jest.fn(), esColisionMatricula: jest.fn(),
 }));
 jest.mock('../afiliaciones/afiliaciones.service', () => ({
   vigenteDe: jest.fn(), crear: jest.fn(), actualizar: jest.fn(),

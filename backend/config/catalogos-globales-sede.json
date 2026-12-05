@@ -7,6 +7,8 @@
     "Modulo": "Navegación", "ModuloRol": "Permisos", "MenuRol": "Permisos", "ItemMenu": "Navegación",
     "CorrelativoPatronal": "Numeración de empresas compartida entre sedes de la misma base",
     "Establecimiento": "Catálogo necesario para elegir sede al ingresar", "Empresa": "Identidad legal del empleador por NIT; afiliados y planillas quedan separados por sede",
+    "EmpresaCaeb": "Clasificación económica de la empresa por el catálogo oficial CAEB del INE",
+    "BajaTemporalEmpleador": "Eventos del catálogo global de empleadores para el cuadro institucional de bajas temporales", "ReporteBajasTemporalesControl": "Fecha de inicio del historial del cuadro institucional",
     "Especialidad": "Catálogo clínico", "Diagnostico": "CIE", "Medicamento": "Catálogo farmacéutico",
     "EstudioLab": "Catálogo de estudios", "Vacuna": "Catálogo de vacunas", "EnfermedadNotificable": "Catálogo epidemiológico",
     "TipoContingencia": "Catálogo institucional", "ReglaSubsidio": "Normativa de cálculo",

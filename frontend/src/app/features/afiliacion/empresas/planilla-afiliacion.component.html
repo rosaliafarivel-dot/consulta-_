@@ -15,20 +15,26 @@
     <ion-button fill="outline" [disabled]="ocupado" (click)="padronActual()">Descargar afiliados del padrón</ion-button>
     <input #archivoExcel type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
            (change)="cargar($event)" hidden>
-    <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar Excel para depurar</ion-button>
+    <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar planilla Excel</ion-button>
   </div>
-  <p>Usa las columnas <strong>ID, Nombre y Número de carnet</strong>. La revisión identifica campos faltantes y duplicados antes de descargar la planilla depurada.</p>
-  <p role="status" *ngIf="ocupado"><ion-spinner name="crescent"></ion-spinner> Procesando planilla</p>
+  <p>Usa las columnas <strong>ID, Nombre y Número de carnet</strong>. Las filas válidas quedan disponibles por CI para el alta de afiliación. Para separar nombres compuestos, escribe «Primer apellido, segundo apellido, nombres».</p>
+  <p role="status" *ngIf="ocupado"><ion-spinner name="crescent"></ion-spinner> {{ leyendoGuardada ? 'Cargando planilla guardada' : 'Procesando planilla' }}</p>
   <p role="alert" *ngIf="error" class="error-planilla">{{ error }}</p>
   <p role="status" *ngIf="aviso">{{ aviso }}</p>
+  <ion-button *ngIf="!mostrandoGuardada" size="small" fill="clear" [disabled]="ocupado" (click)="recuperarGuardada()">
+    Ver planilla guardada
+  </ion-button>
 
   <section *ngIf="revisadas?.length">
     <h2 class="seccion-titulo">{{ archivo }}</h2>
-    <p>{{ revisadas?.length }} filas · {{ validas.length }} válidas · {{ conErrores.length }} por corregir</p>
+    <p>{{ revisadas?.length }} filas<span *ngIf="!mostrandoGuardada"> · {{ validas.length }} válidas · {{ conErrores.length }} por corregir</span></p>
     <div class="acciones-planilla">
-      <ion-button size="small" fill="outline" [disabled]="!soloErrores" (click)="filtrarErrores(false)">Todas las filas</ion-button>
-      <ion-button size="small" fill="outline" [disabled]="soloErrores || !conErrores.length" (click)="filtrarErrores(true)">Por corregir</ion-button>
-      <ion-button size="small" [disabled]="!validas.length || ocupado" (click)="validados()">Descargar planilla depurada</ion-button>
+      <ng-container *ngIf="!mostrandoGuardada">
+        <ion-button size="small" fill="outline" [disabled]="!soloErrores" (click)="filtrarErrores(false)">Todas las filas</ion-button>
+        <ion-button size="small" fill="outline" [disabled]="soloErrores || !conErrores.length" (click)="filtrarErrores(true)">Por corregir</ion-button>
+      </ng-container>
+      <ion-button *ngIf="validas.length && !guardadas && !ocupado" size="small" (click)="guardarParaAltas()">Reintentar guardado</ion-button>
+      <ion-button size="small" [disabled]="!validas.length || ocupado" (click)="validados()">{{ mostrandoGuardada ? 'Descargar planilla guardada' : 'Descargar planilla depurada' }}</ion-button>
     </div>
 
     <div class="tabla-planilla">

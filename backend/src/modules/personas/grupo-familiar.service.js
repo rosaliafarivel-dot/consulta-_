@@ -12,6 +12,9 @@ async function guardar({ titularId = null, persona, afiliacion, correccion, bene
       || !Number.isInteger(correccion.id) || !esObjeto(correccion.datos)))) {
     throw new ApiError(400, 'grupo_familiar_invalido', 'Revise los datos de la persona, la afiliación y sus beneficiarios');
   }
+  if (beneficiarios.length && afiliacion?.condicion === 'DERECHOHABIENTE') {
+    throw new ApiError(409, 'derechohabiente_sin_beneficiarios', 'La condición Derechohabiente no permite registrar beneficiarios');
+  }
   for (const beneficiario of beneficiarios) {
     if (!esObjeto(beneficiario) || !beneficiario.parentesco || !beneficiario.fechaInicio
       || (beneficiario.personaId === undefined ? !esObjeto(beneficiario.persona) :
@@ -41,6 +44,9 @@ async function guardar({ titularId = null, persona, afiliacion, correccion, bene
         }
         if (beneficiarios.length && !vigente) {
           throw new ApiError(409, 'titular_sin_afiliacion', 'Registre una afiliación como titular para agregar beneficiarios');
+        }
+        if (beneficiarios.length && vigente?.condicion === 'DERECHOHABIENTE') {
+          throw new ApiError(409, 'derechohabiente_sin_beneficiarios', 'La condición Derechohabiente no permite registrar beneficiarios');
         }
         for (const beneficiario of beneficiarios) {
           const beneficiarioPersonaId = beneficiario.personaId ?? (await personas.crear(beneficiario.persona, req, db)).id;

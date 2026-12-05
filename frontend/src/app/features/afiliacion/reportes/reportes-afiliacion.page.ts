@@ -28,6 +28,7 @@ export class ReportesAfiliacionPage implements OnInit {
   readonly estadosRelacion = ETIQUETA_RELACION;
   readonly puedeConsultarLegado: boolean;
 
+  vista: 'mensual' | 'familiar' = 'mensual';
   busqueda = '';
   resultados?: Pagina<Paciente>;
   cargandoBusqueda = false;
@@ -56,6 +57,7 @@ export class ReportesAfiliacionPage implements OnInit {
         this.errorReporte = '';
         this.reporte = null;
         this.cargandoReporte = Number.isSafeInteger(id) && id > 0;
+        if (this.cargandoReporte) this.vista = 'familiar';
       }),
       switchMap(id => this.cargandoReporte ? this.cargarReporte(id) : of(null)),
       takeUntilDestroyed(this.destroyRef),

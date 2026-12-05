@@ -1,0 +1,68 @@
+<app-section-card titulo="Baja temporal del empleador">
+  <div class="panel-bajas">
+    <form class="filtros-bajas" (ngSubmit)="cargar()" *ngIf="reporte">
+      <app-form-field label="Gestión">
+        <ion-select name="gestion" aria-label="Gestión" interface="popover" [ngModel]="gestion"
+          (ngModelChange)="cambiarGestion($event)" [disabled]="cargando">
+          <ion-select-option *ngFor="let anio of gestiones" [value]="anio">{{ anio }}</ion-select-option>
+        </ion-select>
+      </app-form-field>
+      <app-form-field label="Mes de corte">
+        <ion-select name="mesHasta" aria-label="Mes de corte" interface="popover" [(ngModel)]="mesHasta" [disabled]="cargando">
+          <ion-select-option *ngFor="let mes of mesesDisponibles; index as i" [value]="i + 1">{{ mes }}</ion-select-option>
+        </ion-select>
+      </app-form-field>
+      <div class="acciones-bajas">
+        <ion-button type="submit" [disabled]="cargando">Consultar</ion-button>
+        <ion-button type="button" fill="outline" (click)="imprimir()" [disabled]="cargando">
+          <ion-icon slot="start" name="print-outline"></ion-icon>
+          Imprimir cuadro
+        </ion-button>
+      </div>
+    </form>
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+    <div class="error-bajas" *ngIf="error">
+      <p role="alert">No se pudo cargar el cuadro de bajas temporales.</p>
+      <ion-button *ngIf="!reporte" fill="outline" (click)="cargar()">Reintentar</ion-button>
+    </div>
+
+    <article #cuadro class="hoja-bajas" *ngIf="reporte as r" [attr.aria-busy]="cargando">
+      <p class="cuadro-numero">Cuadro N.º 2</p>
+      <div class="tabla-bajas" role="region" aria-label="Cuadro mensual de bajas temporales por regional" tabindex="0">
+        <table class="cuadro-bajas" aria-label="Baja temporal del empleador" aria-describedby="cobertura-bajas">
+          <thead>
+            <tr>
+              <th rowspan="2" scope="col">REGIONAL</th>
+              <th [attr.colspan]="r.mesHasta" class="cuadro-titulo">
+                <span>CANTIDAD</span> BAJA TEMPORAL DEL EMPLEADOR
+              </th>
+              <th rowspan="2" scope="col">TOTAL</th>
+            </tr>
+            <tr>
+              <th *ngFor="let mes of meses.slice(0, r.mesHasta)" scope="col">{{ mes }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of r.filas">
+              <th scope="row">{{ fila.regional }}</th>
+              <td *ngFor="let cantidad of fila.meses">{{ cantidad ?? '—' }}</td>
+              <td class="total-regional">{{ fila.total ?? '—' }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">TOTALES</th>
+              <td *ngFor="let cantidad of r.totales.meses">{{ cantidad ?? '—' }}</td>
+              <td>{{ r.totales.total ?? '—' }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="cuadro-fuente">FUENTE: REGISTROS DE AFILIACIÓN DE INTEGRA · GESTIÓN {{ r.gestion }}</p>
+      <p class="cuadro-cobertura" id="cobertura-bajas">
+        Historial disponible desde el {{ r.capturaDesde | date:'dd/MM/yyyy':'UTC' }}. El guion indica meses sin historial.
+      </p>
+    </article>
+  </div>
+</app-section-card>

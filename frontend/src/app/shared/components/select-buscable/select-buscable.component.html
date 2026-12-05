@@ -1,10 +1,12 @@
 <button #disparador type="button" class="sb__campo" [disabled]="disabled" (click)="alternar()" (keydown.arrowdown)="abrir(); $event.preventDefault()"
   aria-haspopup="listbox" [attr.aria-expanded]="abierto" [attr.aria-label]="ariaLabel || null">
-  <span class="sb__texto" [class.sb__texto--vacio]="!etiquetaActual">{{ etiquetaActual || placeholder }}</span>
+  <span class="sb__texto" [class.sb__texto--vacio]="!etiquetaActual"
+    [class.sb__texto--completo]="mostrarEtiquetasCompletas">{{ etiquetaActual || placeholder }}</span>
   <ion-icon [name]="abierto ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
 </button>
 
-<div *ngIf="abierto" #panel class="sb__panel" [ngStyle]="estilo" role="presentation">
+<div *ngIf="abierto" #panel class="sb__panel" [class.sb__panel--etiquetas-completas]="mostrarEtiquetasCompletas"
+  [ngStyle]="estilo" role="presentation">
   <div class="sb__buscar">
     <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
     <input #entrada type="text" autocomplete="off" [placeholder]="placeholderBusqueda" aria-label="Buscar en la lista"

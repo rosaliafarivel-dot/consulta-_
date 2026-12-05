@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <ion-searchbar placeholder="Buscar empresa por nombre o NIT" [value]="terminoBusqueda"
+    <ion-searchbar placeholder="Buscar por nombre, NIT o número patronal" [value]="terminoBusqueda"
                    (ionInput)="filtrar($event.detail.value ?? '')"></ion-searchbar>
 
     <div class="cargando-contenedor" *ngIf="cargando">
@@ -47,10 +47,14 @@
             </thead>
             <tbody>
               <tr *ngFor="let e of empresasEnPagina" (click)="verDetalle(e)">
-                <th scope="row">{{ e.mpr_razon_social }}</th>
+                <th scope="row">
+                  {{ e.mpr_razon_social }}
+                  <small *ngIf="e.mpr_numero_patronal" class="empresa-patronal">Patronal {{ e.mpr_numero_patronal }}</small>
+                </th>
                 <td>{{ e.mpr_nit }}</td>
                 <td>
-                  <div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div>
+                  <div *ngIf="e.mpr_codigo_caeb as caeb; else rubroEmpresa">{{ actividadesCaeb.get(caeb) || caeb }}</div>
+                  <ng-template #rubroEmpresa><div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div></ng-template>
                   <div class="empresa-direccion" *ngIf="e.mpr_direccion">{{ e.mpr_direccion }}</div>
                 </td>
                 <td>{{ (e.mpr_fecha_afiliacion | date:'dd/MM/yyyy') || '—' }}</td>
@@ -111,12 +115,15 @@
             <ion-select-option *ngFor="let opcion of causalesDesafiliacion" [value]="opcion.valor">{{ opcion.etiqueta }}</ion-select-option>
           </ion-select>
         </app-form-field>
-        <app-form-field label="Número de resolución ASUSS" [required]="true" [control]="resolucion.control">
-          <ion-input name="resolucionDesafiliacion" aria-label="Número de resolución ASUSS" #resolucion="ngModel" required
-                     maxlength="120" [(ngModel)]="resolucionDesafiliacion" [disabled]="guardando"></ion-input>
+        <app-form-field label="Número de resolución ASUSS" [required]="requiereResolucionDesafiliacion" [control]="resolucion.control"
+                        [hint]="causalDesafiliacion === 'CIERRE_EMPRESA' ? 'Opcional para cierre de la empresa' : ''">
+          <ion-input name="resolucionDesafiliacion" aria-label="Número de resolución ASUSS" #resolucion="ngModel"
+                     [required]="requiereResolucionDesafiliacion" maxlength="120"
+                     [(ngModel)]="resolucionDesafiliacion" [disabled]="guardando"></ion-input>
         </app-form-field>
       </div>
-      <ion-button type="submit" color="danger" [disabled]="guardando || formDesafiliacion.invalid || !resolucionDesafiliacion.trim()">
+      <ion-button type="submit" color="danger"
+                  [disabled]="guardando || formDesafiliacion.invalid || (requiereResolucionDesafiliacion && !resolucionDesafiliacion?.trim())">
         Desafiliar empresa
       </ion-button>
       <ion-button type="button" fill="clear" [disabled]="guardando" (click)="mostrandoDesafiliacion = false">Cancelar</ion-button>
@@ -160,11 +167,19 @@
               <ion-select-option *ngFor="let t of opcionesTipoEmpresa" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Actividad económica" [required]="!seleccionada" [control]="sector.control">
-            <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Actividad económica"
+          <app-form-field label="Actividad económica (CAEB-2022)">
+            <app-select-buscable name="caeb" ariaLabel="Actividad económica CAEB" [(ngModel)]="form.mpr_codigo_caeb"
+                [opciones]="opcionesCaeb" [maxVisibles]="null" [mostrarEtiquetasCompletas]="true"
+                placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o descripción"
+                textoVacio="Sin clasificación CAEB">
+            </app-select-buscable>
+          </app-form-field>
+          <app-form-field label="Rubro patronal" [required]="!seleccionada" [control]="sector.control">
+            <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Rubro patronal"
                 [required]="!seleccionada" [ngModel]="form.mpr_sector"
                 (ngModelChange)="form.mpr_sector = $event; actualizarPatronalPrevisto()" [opciones]="opcionesActividad"
-                placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o actividad">
+                [maxVisibles]="null" [mostrarEtiquetasCompletas]="true"
+                placeholder="Selecciona un rubro" placeholderBusqueda="Busca por código o rubro">
             </app-select-buscable>
           </app-form-field>
           <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">

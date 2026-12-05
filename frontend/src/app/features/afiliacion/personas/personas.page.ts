@@ -1,11 +1,12 @@
 import { catchError, of, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { generarMatricula } from '../../../core/utils/matricula.util';
+import { sanearNombrePersona } from '../../../core/utils/nombres-persona.util';
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { AlertController, IonContent, ToastController } from '@ionic/angular';
 import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { normalizarRegional } from '../regional-afiliacion';
-import { PadronService, RegistroGrupoFamiliar } from '../../../core/services/padron.service';
+import { PadronService, PersonaEnPlanilla, RegistroGrupoFamiliar } from '../../../core/services/padron.service';
 import {
   Afiliacion, CategoriaPadron, Empresa, Paciente, PacienteBeneficiario, Parentesco, ValidacionIdentidad,
 } from '../../../core/models/persona.model';
@@ -113,6 +114,7 @@ export class PersonasPage implements OnInit, OnDestroy {
 
   get condicionEsTrabajador(): boolean { return this.formAfiliacion['condicion'] === 'TRABAJADOR'; }
   get condicionEsRentista(): boolean { return this.formAfiliacion['condicion'] === 'RENTISTA'; }
+  get condicionEsDerechohabiente(): boolean { return this.formAfiliacion['condicion'] === 'DERECHOHABIENTE'; }
 
   alCambiarEmpleador(valor: string | number | null): void {
     const empleador = this.empresas.find(e => e.mpr_id === Number(valor));
@@ -141,7 +143,12 @@ export class PersonasPage implements OnInit, OnDestroy {
   get empresas(): Empresa[] { return this._empresas; }
   set empresas(lista: Empresa[]) {
     this._empresas = lista;
-    this.opcionesEmpleadores = lista.map(e => ({ valor: String(e.mpr_id), etiqueta: e.mpr_razon_social, detalle: e.mpr_nit ? `NIT: ${e.mpr_nit}` : '' }));
+    this.opcionesEmpleadores = lista.map(e => ({
+      valor: String(e.mpr_id),
+      etiqueta: e.mpr_razon_social,
+      detalle: [e.mpr_numero_patronal && `Patronal ${e.mpr_numero_patronal}`, e.mpr_nit && `NIT: ${e.mpr_nit}`]
+        .filter(Boolean).join(' · '),
+    }));
   }
 
 
@@ -174,6 +181,12 @@ export class PersonasPage implements OnInit, OnDestroy {
   consultandoMatricula = false;
   avisoMatricula = '';
   private readonly cambioMatricula = new Subject<string | null>();
+  private readonly cambioPlanilla = new Subject<{ numeroDocumento: string; complemento: string } | null>();
+  coincidenciasPlanilla: PersonaEnPlanilla[] = [];
+  planillaSeleccionada: PersonaEnPlanilla | null = null;
+  consultandoPlanilla = false;
+  errorPlanilla = '';
+  private camposDesdePlanilla: { destino: Record<string, string>; campo: string; valor: string }[] = [];
   private readonly finPagina = new Subject<void>();
 
   ngOnDestroy(): void {
@@ -203,6 +216,19 @@ export class PersonasPage implements OnInit, OnDestroy {
       this.consultandoMatricula = false;
       this.matriculaPropuesta = typeof resultado === 'string' ? resultado : null;
       this.avisoMatricula = typeof resultado === 'object' && resultado !== null ? resultado.aviso : '';
+    });
+
+    this.cambioPlanilla.pipe(
+      switchMap(ci => ci ? timer(320).pipe(
+        switchMap(() => this.padron.buscarEnPlanillas(ci.numeroDocumento, ci.complemento)),
+        catchError(() => of(null)),
+      ) : of([])),
+      takeUntil(this.finPagina),
+    ).subscribe(filas => {
+      this.consultandoPlanilla = false;
+      this.errorPlanilla = filas === null ? 'No se pudo consultar la planilla. Puedes continuar el registro manualmente.' : '';
+      this.coincidenciasPlanilla = filas ?? [];
+      if (filas?.length === 1) this.aplicarPlanilla(filas[0]);
     });
 
     this.rolSeccion = this.route.snapshot.data['rol'] ?? '';
@@ -293,6 +319,7 @@ export class PersonasPage implements OnInit, OnDestroy {
   // ── Alta ──────────────────────────────────────────────────────────
 
   nueva(): void {
+    this.resetearPlanilla();
     this.cambioMatricula.next(null);
     this.editandoId = null;
     this.seleccionado = null;
@@ -359,9 +386,90 @@ export class PersonasPage implements OnInit, OnDestroy {
 
   /** Volver del formulario: al detalle si se estaba editando, al padrón si era un alta. */
   cancelarFormulario(): void {
+    this.resetearPlanilla();
     this.cambioMatricula.next(null);
     this.vista = this.editandoId && this.seleccionado ? 'detalle' : 'listado';
     this.editandoId = null;
+  }
+
+  consultarPlanilla(): void {
+    this.resetearPlanilla();
+    const rol = this.auth.obtenerRolActual()?.rls_codigo;
+    if (this.vista !== 'formulario' || this.editandoId !== null || this.requiereSucursalOperacion ||
+        (rol !== 'admin' && rol !== 'recepcionista') || this.formPersona['tipoDocumento'] !== 'CI') return;
+    const numeroDocumento = this.formPersona['numeroDocumento']?.trim() || '';
+    const complemento = this.formPersona['complemento']?.trim().toUpperCase() || '';
+    if (!/^\d{1,10}$/.test(numeroDocumento) || !/^[A-Z0-9]{0,16}$/.test(complemento)) return;
+    this.consultandoPlanilla = true;
+    this.cambioPlanilla.next({ numeroDocumento, complemento });
+  }
+
+  aplicarPlanilla(fila: PersonaEnPlanilla): void {
+    this.limpiarCamposDesdePlanilla();
+    this.planillaSeleccionada = fila;
+    if (fila.personaId) return;
+
+    const nombres = this.sugerirNombrePlanilla(fila.nombreCompleto);
+    for (const campo of CAMPOS_NOMBRE) this.completarDesdePlanilla(this.formPersona, campo, nombres[campo]);
+    this.completarDesdePlanilla(this.formPersona, 'complemento', fila.complemento);
+    if (!this.formAfiliacion['empleadorId']) {
+      this.completarDesdePlanilla(this.formAfiliacion, 'empleadorId', String(fila.empresa.id));
+      this.completarDesdePlanilla(this.formAfiliacion, 'numeroPatronal', fila.empresa.numeroPatronal ?? '');
+      this.completarDesdePlanilla(this.formAfiliacion, 'condicion', 'TRABAJADOR');
+    }
+    this.consultarMatriculaPrevia();
+  }
+
+  abrirPersonaDePlanilla(fila: PersonaEnPlanilla): void {
+    if (!fila.personaId) return;
+    this.padron.obtenerPaciente(fila.personaId).pipe(takeUntil(this.finPagina)).subscribe({
+      next: persona => {
+        if (this.planillaSeleccionada !== fila || this.vista !== 'formulario') return;
+        this.resetearPlanilla();
+        this.abrir(persona);
+      },
+      error: () => this.avisar('No se pudo abrir la ficha del padrón'),
+    });
+  }
+
+  private sugerirNombrePlanilla(nombre: string): Record<string, string> {
+    const limpiar = (valor: string) => sanearNombrePersona(valor).trim();
+    const partes = nombre.split(',').map(limpiar);
+    if (partes.length === 3) {
+      const [primerApellido, segundoApellido, nombres] = partes;
+      return { nombres, primerApellido, segundoApellido };
+    }
+    if (partes.length === 2) {
+      const [apellido, nombres] = partes;
+      const [primerApellido = '', ...resto] = apellido.split(' ');
+      return { nombres, primerApellido, segundoApellido: resto.join(' ') };
+    }
+    const palabras = limpiar(nombre).split(' ').filter(Boolean);
+    const cantidadApellidos = palabras.length > 2 ? 2 : Math.max(0, palabras.length - 1);
+    const nombres = palabras.splice(0, palabras.length - cantidadApellidos).join(' ');
+    const [primerApellido = '', segundoApellido = ''] = palabras;
+    return { nombres, primerApellido, segundoApellido };
+  }
+
+  private completarDesdePlanilla(destino: Record<string, string>, campo: string, valor: string): void {
+    if (!valor || destino[campo]?.trim()) return;
+    destino[campo] = valor;
+    this.camposDesdePlanilla.push({ destino, campo, valor });
+  }
+
+  private limpiarCamposDesdePlanilla(): void {
+    for (const { destino, campo, valor } of this.camposDesdePlanilla) {
+      if (destino[campo] === valor) destino[campo] = '';
+    }
+    this.camposDesdePlanilla = [];
+  }
+
+  private resetearPlanilla(): void {
+    const teniaDatos = this.camposDesdePlanilla.length > 0;
+    this.limpiarCamposDesdePlanilla();
+    this.planillaSeleccionada = null;
+    this.cambioPlanilla.next(null);
+    if (teniaDatos) this.consultarMatriculaPrevia();
   }
 
   get requiereSucursalOperacion(): boolean {
@@ -419,6 +527,7 @@ export class PersonasPage implements OnInit, OnDestroy {
         this.editandoId = null;
         this.avisar(solicitud.beneficiarios.length ? 'Grupo familiar registrado' :
           editando ? 'Datos guardados' : 'Persona registrada');
+        this.resetearPlanilla();
         this.abrir(persona);
       },
       error: err => {
@@ -434,10 +543,11 @@ export class PersonasPage implements OnInit, OnDestroy {
   }
 
   get permiteBeneficiarios(): boolean {
-    return this.afiliacionBloqueada || !!this.formAfiliacion['condicion'];
+    return !this.condicionEsDerechohabiente && (this.afiliacionBloqueada || !!this.formAfiliacion['condicion']);
   }
 
   agregarBeneficiario(): void {
+    if (!this.permiteBeneficiarios) return;
     this.beneficiariosEnFormulario.push({
       modo: 'nuevo', persona: this.formularioVacio(), parentesco: '',
       fechaInicio: this.formAfiliacion['fechaInicio'], consulta: '', resultados: [], existente: null
@@ -533,7 +643,9 @@ export class PersonasPage implements OnInit, OnDestroy {
       errores['afiliacion.nroResolucionAsuss'] = 'Ingrese el número de resolución ASUSS.';
     }
     if (this.beneficiariosEnFormulario.length && !this.permiteBeneficiarios) {
-      errores['afiliacion.condicion'] = 'Seleccione una condición para registrar beneficiarios.';
+      errores['afiliacion.condicion'] = this.condicionEsDerechohabiente
+        ? 'Quita los beneficiarios del formulario para guardar con la condición Derechohabiente.'
+        : 'Seleccione una condición para registrar beneficiarios.';
     }
     this.beneficiariosEnFormulario.forEach((b, i) => {
       if (!b.parentesco || !b.fechaInicio || (b.modo === 'nuevo' ? (!this.identidadValida(b.persona) || !!this.faltantesRegistro(b.persona).length) : !b.existente)) {

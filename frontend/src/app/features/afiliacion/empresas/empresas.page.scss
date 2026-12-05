@@ -375,3 +375,12 @@
     color: var(--ion-color-primary);
   }
 }
+
+.empresa-patronal {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}

@@ -29,3 +29,28 @@
 .sb__etiqueta { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb__detalle { font-size: .75rem; color: var(--ion-color-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb__aviso { padding: 10px; font-size: .8rem; color: var(--ion-color-medium); text-align: center; }
+
+.sb__texto--completo,
+.sb__panel--etiquetas-completas .sb__etiqueta {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+.sb__panel--etiquetas-completas .sb__lista {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+  scrollbar-color: var(--ion-color-medium, #747474) var(--surface-sunken, #eaeaea);
+  scrollbar-gutter: stable;
+
+  @supports selector(::-webkit-scrollbar) {
+    &::-webkit-scrollbar { width: 12px; }
+    &::-webkit-scrollbar-track { background: var(--surface-sunken, #eaeaea); }
+    &::-webkit-scrollbar-thumb {
+      border: 2px solid var(--surface-sunken, #eaeaea);
+      border-radius: 8px;
+      background: var(--ion-color-medium, #747474);
+    }
+  }
+}

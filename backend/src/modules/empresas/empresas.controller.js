@@ -54,10 +54,11 @@ const actualizar = asyncHandler(async (req, res) => {
 });
 
 const listarActividades = (_req, res) => res.json({ data: service.actividadesEconomicas });
+const listarCaeb = (_req, res) => res.json({ data: service.actividadesCaeb });
 
 const previsualizarPatronal = asyncHandler(async (req, res) => {
   const numero = await service.previsualizarPatronal(req.query.sector, req.query.regional);
   res.set('Cache-Control', 'no-store').json({ data: { numero } });
 });
 
-module.exports = { listar, listarActividades, crear, actualizar, previsualizarPatronal };
+module.exports = { listar, listarActividades, listarCaeb, crear, actualizar, previsualizarPatronal };

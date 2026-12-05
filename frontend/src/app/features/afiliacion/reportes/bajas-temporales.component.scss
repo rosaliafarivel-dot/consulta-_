@@ -1,0 +1,71 @@
+@use '../campos' as campos;
+
+.panel-bajas {
+  @include campos.margen-en-tarjeta;
+
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-bottom: var(--space-4);
+}
+
+.filtros-bajas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+
+  app-form-field { flex: 0 1 10rem; }
+}
+
+.acciones-bajas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  ion-button { min-height: 44px; margin: 0; }
+}
+
+.hoja-bajas {
+  min-width: 0;
+  padding: clamp(.65rem, 2vw, 1rem);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: var(--radius-md);
+  background: #fff;
+  color: #171717;
+}
+
+.tabla-bajas {
+  overflow-x: auto;
+  border: 1px solid #171717;
+
+  &:focus-visible { outline: 2px solid #335c9d; outline-offset: 2px; }
+}
+
+.cuadro-bajas {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  th, td { border: 1px solid #171717; padding: .38rem .6rem; text-align: center; }
+  th[scope='row'] { min-width: 8.5rem; text-align: left; }
+  tbody th { font-weight: 400; }
+  thead th, tfoot :is(th, td) { background: #416db5; border-color: #fff; color: #fff; font-weight: 700; }
+  thead th { padding-block: .55rem; }
+  thead { border-bottom: 2px solid #171717; }
+  tfoot { border-top: 2px solid #171717; }
+  td.total-regional { border-left-width: 2px; }
+  .cuadro-titulo span { display: block; margin-bottom: .2rem; }
+}
+
+.cuadro-numero, .cuadro-fuente, .cuadro-cobertura {
+  margin: .35rem 0;
+  font-size: .75rem;
+  line-height: 1.4;
+}
+
+.cuadro-cobertura { color: #444; }
+.error-bajas { color: var(--status-danger, var(--ion-color-danger)); }

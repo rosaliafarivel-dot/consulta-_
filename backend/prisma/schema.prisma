@@ -408,8 +408,38 @@ model Empresa {
   ausenciasLaborales AusenciaLaboral[]
   solicitudesReconocimiento SolicitudReconocimiento[]
   apiTokens ApiToken[]
+  ingresosPlanilla IngresoPlanillaAfiliacion[]
+  bajasTemporales BajaTemporalEmpleador[]
+  clasificacionCaeb EmpresaCaeb?
 
   @@map("empresas")
+}
+
+model EmpresaCaeb {
+  empresaId Int     @id @map("empresa_id")
+  codigo    String? @db.VarChar(5)
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("empresas_caeb")
+}
+
+model BajaTemporalEmpleador {
+  id             Int      @id @default(autoincrement())
+  empresaId      Int?     @map("empresa_id")
+  codigoRegional String?  @map("codigo_regional")
+  fecha          DateTime @db.Date
+
+  empresa Empresa? @relation(fields: [empresaId], references: [id], onDelete: SetNull)
+
+  @@index([fecha])
+  @@map("bajas_temporales_empleador")
+}
+
+model ReporteBajasTemporalesControl {
+  id           Boolean  @id @default(true)
+  capturaDesde DateTime @map("captura_desde") @db.Date
+
+  @@map("reporte_bajas_temporales_control")
 }
 
 /// Planilla de cotizaciones que una empresa presenta por un mes devengado.
@@ -559,6 +589,23 @@ model Persona {
   @@index([establecimientoId, primerApellido, nombres], map: "personas_sede_apellidos_nombres_idx")
   @@index([primerApellido, nombres])
   @@map("personas")
+}
+
+/// Filas del Excel disponibles para completar un alta futura.
+model IngresoPlanillaAfiliacion {
+  sedeId          Int      @map("sede_establecimiento_id")
+  empresaId       Int      @map("ipa_empresa_id")
+  numeroDocumento String   @map("ipa_numero_documento") @db.VarChar(10)
+  complemento     String   @default("") @map("ipa_complemento") @db.VarChar(16)
+  referencia      String   @map("ipa_referencia") @db.VarChar(80)
+  nombreCompleto  String   @map("ipa_nombre_completo") @db.VarChar(200)
+  actualizadoEn   DateTime @default(now()) @map("ipa_actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@id([sedeId, empresaId, numeroDocumento, complemento])
+  @@index([numeroDocumento, sedeId, complemento], map: "ingresos_planilla_ci_sede_idx")
+  @@map("ingresos_planilla_afiliacion")
 }
 
 model PersonaZona {

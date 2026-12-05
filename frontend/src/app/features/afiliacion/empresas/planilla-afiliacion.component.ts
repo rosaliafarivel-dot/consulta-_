@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { IonicModule } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { Empresa } from '../../../core/models/persona.model';
@@ -13,11 +13,13 @@ import { FilaAfiliadoExcel, FilaAfiliadoRevisada, crearExcelAfiliacion, revisarE
   templateUrl: './planilla-afiliacion.component.html',
   styleUrls: ['./planilla-afiliacion.component.scss'],
 })
-export class PlanillaAfiliacionComponent {
+export class PlanillaAfiliacionComponent implements OnInit {
   @Input({ required: true }) empresa!: Empresa;
   @Output() readonly volver = new EventEmitter<void>();
 
   ocupado = false;
+  leyendoGuardada = false;
+  mostrandoGuardada = false;
   archivo = '';
   error = '';
   aviso = '';
@@ -29,6 +31,27 @@ export class PlanillaAfiliacionComponent {
   readonly porPagina = 30;
 
   constructor(private http: HttpClient) {}
+
+  ngOnInit(): void {
+    void this.recuperarGuardada();
+  }
+
+  async recuperarGuardada(): Promise<void> {
+    this.leyendoGuardada = true;
+    await this.ejecutar(async () => {
+      const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion/guardada`;
+      const { data } = await firstValueFrom(this.http.get<{ data: FilaAfiliadoExcel[] }>(ruta));
+      this.mostrandoGuardada = true;
+      this.archivo = 'Planilla guardada';
+      this.guardadas = data.length;
+      this.revisadas = data.map((fila, i) => ({ ...fila, fila: i + 1, errores: [] }));
+      this.validas = this.revisadas;
+      this.conErrores = [];
+      this.filtrarErrores(false);
+      if (!data.length) this.aviso = 'Todavía no hay filas de planilla guardadas para esta empresa.';
+    }, 'No se pudo recuperar la planilla guardada.');
+    this.leyendoGuardada = false;
+  }
 
   get totalPaginas(): number {
     return Math.max(1, Math.ceil((this.filas?.length ?? 0) / this.porPagina));
@@ -54,7 +77,9 @@ export class PlanillaAfiliacionComponent {
     entrada.value = '';
     if (!archivo || this.ocupado) return;
 
+    this.mostrandoGuardada = false;
     this.archivo = archivo.name;
+    this.guardadas = 0;
     this.revisadas = null;
     this.validas = [];
     this.conErrores = [];
@@ -68,6 +93,19 @@ export class PlanillaAfiliacionComponent {
       this.filtrarErrores(!!this.conErrores.length);
       if (!filas.length) this.aviso = 'El archivo contiene solo los encabezados.';
     }, 'No se pudo leer el archivo de Excel');
+    if (this.validas.length) await this.guardarParaAltas();
+  }
+
+  guardadas = 0;
+
+  guardarParaAltas(): Promise<void> {
+    return this.ejecutar(async () => {
+      const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion`;
+      const filas = this.validas.map(({ id, nombre, documento }) => ({ id, nombre, documento }));
+      const { data } = await firstValueFrom(this.http.post<{ data: { guardadas: number } }>(ruta, { filas }));
+      this.guardadas = data.guardadas;
+      this.aviso = `${data.guardadas} filas de la planilla disponibles por CI en Registrar nueva persona.`;
+    }, 'No se pudieron guardar las filas para el alta.');
   }
 
   plantilla(): Promise<void> {
@@ -75,7 +113,7 @@ export class PlanillaAfiliacionComponent {
   }
 
   validados(): Promise<void> {
-    return this.ejecutar(() => this.descargar(this.validas, 'depurada'), 'No se pudo descargar la planilla depurada');
+    return this.ejecutar(() => this.descargar(this.validas, this.mostrandoGuardada ? 'guardada' : 'depurada'), 'No se pudo descargar la planilla');
   }
 
   padronActual(): Promise<void> {

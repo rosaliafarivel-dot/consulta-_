@@ -1,5 +1,6 @@
 import qrcode from 'qrcode-generator';
 import { Afiliacion, Paciente } from '../../../core/models/persona.model';
+import { nombreSinTildes } from '../../../core/utils/nombres-persona.util';
 import { ETIQUETA_PARENTESCO } from '../estados-afiliacion';
 import {
   CampoQr, QR_CAMPOS, QR_CONTENIDO, QR_CORRECCION, REGIONAL_POR_DEFECTO, VIGENCIA_ANIOS,
@@ -73,7 +74,8 @@ export function formatearDocumento(p: Pick<Paciente, 'numeroDocumento' | 'comple
 
 /** "Nombres Primer Segundo": el orden en que se lee un nombre en un carnet. */
 export function nombreParaCarnet(p: Pick<Paciente, 'nombres' | 'primerApellido' | 'segundoApellido'>): string {
-  return [p.nombres, p.primerApellido, p.segundoApellido].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const nombre = [p.nombres, p.primerApellido, p.segundoApellido].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  return nombreSinTildes(nombre);
 }
 
 /** Identificador corto de la persona: la matrícula, o el documento si aún no tiene. */
@@ -199,3 +201,4 @@ export function tramosQr(matriz: boolean[][]): { fila: number; col: number; larg
   });
   return tramos;
 }
+

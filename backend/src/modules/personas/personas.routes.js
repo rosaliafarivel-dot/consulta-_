@@ -2,6 +2,8 @@ const { Router } = require('express');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const controller = require('./personas.controller');
 const foto = require('./personas-foto.controller');
+const asyncHandler = require('../../middleware/async-handler');
+const { buscarEnPlanillas } = require('../empresas/planilla-afiliacion.service');
 
 const router = Router();
 
@@ -13,6 +15,10 @@ router.get('/', authJwt, controller.listar);
 router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
 router.get('/sugerencias-reserva', authJwt, controller.sugerenciasReserva);
 router.get('/matricula-previa', authJwt, puedeEscribir, controller.preverMatricula);
+router.get('/precarga-planilla', authJwt, puedeEscribir, asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ data: await buscarEnPlanillas(req.query, req) });
+}));
 router.get('/:id', authJwt, controller.obtener);
 router.get('/:id/beneficiarios', authJwt, controller.beneficiarios);
 router.get('/:id/foto', authJwt, foto.obtener);

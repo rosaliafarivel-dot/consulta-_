@@ -160,8 +160,16 @@ function revisarHoja(hoja: Document, textos: string[]): FilaAfiliadoRevisada[] {
       else if (!texto.trim()) errores.push(`Falta ${COLUMNAS_AFILIACION[i]}`);
     });
     const [id, nombre, documento] = valores.map(({ texto }) => texto.trim().replace(/\s+/g, ' '));
+    const carnet = documento.toUpperCase().replace(/^CI\s+/, '').replace(/\s*-\s*/, '-');
+    if (id.length > 80) errores.push('El ID supera los 80 caracteres');
+    if (nombre && (nombre.length > 200 || !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre) || !/\p{L}/u.test(nombre))) {
+      errores.push('Revise el nombre de la persona');
+    }
+    if (carnet && !/^\d{1,10}(?:-[A-Z0-9]{1,16})?$/.test(carnet)) {
+      errores.push('Escriba el CI como 5765312 o 5765312-1A');
+    }
     const fila = Number(renglon.getAttribute('r')) || indice + 1;
-    datos.push({ fila, id, nombre, documento, errores });
+    datos.push({ fila, id, nombre, documento: carnet, errores });
   });
   if (!columnas) throw new Error('La hoja está vacía. Descarga la plantilla para ver los encabezados.');
   verificarDuplicados(datos, 'id', 'ID');

@@ -18,7 +18,7 @@ const quitarAcentos = (t: string): string => t.normalize('NFD').replace(/[\u0300
  *
  * El desplegable se dibuja colgado de <body>: las tarjetas de INTEGRA tienen `backdrop-filter` y
  * `overflow: hidden`, que recortarían o descolocarían un panel posicionado dentro de ellas.
- * Muestra como máximo `maxVisibles` coincidencias; el resto se alcanza escribiendo.
+ * Muestra como máximo `maxVisibles` coincidencias. Con `null` muestra toda la lista.
  */
 @Component({
   standalone: false,
@@ -33,7 +33,8 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
   @Input() placeholderBusqueda = 'Escriba para buscar…';
   /** Texto de una primera opción que vale `null` (p. ej. «Todos»). Sin él no hay opción vacía. */
   @Input() textoVacio: string | null = null;
-  @Input() maxVisibles = 50;
+  @Input() maxVisibles: number | null = 50;
+  @Input() mostrarEtiquetasCompletas = false;
   @Input() disabled = false;
   @Input() ariaLabel = '';
   @Output() cambio = new EventEmitter<any>();
@@ -116,6 +117,7 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
     this.indiceActivo = 0;
     this.cdr.detectChanges();
     this.posicionar();
+    this.desplazarAlActivo();
   }
 
   teclas(ev: KeyboardEvent): void {
@@ -147,7 +149,7 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
     this.hayMas = false;
     for (const o of this.opciones) {
       if (q && !quitarAcentos(`${o.etiqueta} ${o.detalle ?? ''}`).includes(q)) continue;
-      if (coincidencias >= this.maxVisibles) { this.hayMas = true; break; }
+      if (this.maxVisibles !== null && coincidencias >= this.maxVisibles) { this.hayMas = true; break; }
       lista.push(o);
       coincidencias++;
     }
@@ -163,11 +165,14 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
     const arriba = r.top;
     const haciaAbajo = abajo >= 260 || abajo >= arriba;
     const espacio = Math.max(160, (haciaAbajo ? abajo : arriba) - 12);
+    const anchoMinimo = this.mostrarEtiquetasCompletas ? 480 : 220;
+    const ancho = Math.min(Math.max(anchoMinimo, r.width), window.innerWidth - 16);
+    const borde = haciaAbajo ? r.bottom : window.innerHeight - r.top;
     this.estilo = {
-      left: `${Math.max(8, r.left)}px`,
-      width: `${Math.max(220, r.width)}px`,
+      left: `${Math.max(8, Math.min(r.left, window.innerWidth - ancho - 8))}px`,
+      width: `${ancho}px`,
       maxHeight: `${Math.min(360, espacio)}px`,
-      ...(haciaAbajo ? { top: `${r.bottom + 4}px` } : { bottom: `${window.innerHeight - r.top + 4}px` })
+      [haciaAbajo ? 'top' : 'bottom']: `${Math.max(8, borde + 4)}px`,
     };
     this.cdr.detectChanges();
   };
