@@ -6,6 +6,7 @@ import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-p
 import { Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { EmpresaPortal, ProcesoCoactivoPortal } from '../../../core/models/empresa-portal.model';
+import { RepresentantePagador, SeleccionPagador, TrabajadorPagador } from '../../../core/models/representante-pagador.model';
 import {
   CotizacionesService,
   DiagnosticoPeriodosPortal,
@@ -490,6 +491,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.restauracionSesion?.unsubscribe();
+    this.consultaPagador?.unsubscribe();
     this.cerrarPrevisualizacionPdf();
     this.consultaDocumentosHistorial?.unsubscribe();
     this.consultaRegistroDocumental?.unsubscribe();
@@ -578,6 +580,15 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   misDeclaraciones: any[] = [];
   cargandoDeclaraciones: boolean = false;
   documentoHistorialSeleccionado: DatosDocumentosPortalPdf | null = null;
+  pagadorPresentacion: SeleccionPagador | null = null;
+  trabajadoresPagador: TrabajadorPagador[] = [];
+  pagadorHistorial: RepresentantePagador | null = null;
+  trabajadoresPagadorHistorial: TrabajadorPagador[] = [];
+  nuevoPagador: SeleccionPagador | null = null;
+  editandoPagador = false;
+  cargandoPagador = false;
+  errorPagador = '';
+  private consultaPagador?: Subscription;
   historialEsBorrador = false;
   imprimiendoHistorial = false;
   omitirLiquidacionImpresion = false;
@@ -821,6 +832,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   cerrarSesion(): void {
+    this.consultaPagador?.unsubscribe();
+    this.pagadorHistorial = null;
+    this.trabajadoresPagadorHistorial = [];
+    this.nuevoPagador = null;
+    this.trabajadoresPagador = [];
     this.canalPortal?.unsubscribe(); this.consultaHistorial?.unsubscribe(); this.misDeclaraciones = []; this.clavePresentacion = ''; this.conectadoPortal = false;
     this.consultaMora?.unsubscribe();
     this.consultaNomina?.unsubscribe();
@@ -1045,6 +1061,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   private reiniciarDeclaracion(): void {
+    this.pagadorPresentacion = null;
+    this.trabajadoresPagador = [];
     this.invalidarConformidad();
     this.periodosSeleccionados = [];
     this.documentosRevision = [];
@@ -1802,6 +1820,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!this.revisionHabilitada) return;
     this.actualizarDocumentosRevision();
     this.mostrarPaso(5);
+    this.pagadorPresentacion = null;
+    this.trabajadoresPagador = [];
+    if (!this.empresaActiva) return;
+    const periodos = this.periodosVerificados.map(p => ({ ...p.revision.solicitud, verificacion: p.revision.verificacion }));
+    this.consultaPagador?.unsubscribe();
+    this.errorPagador = '';
+    this.consultaPagador = this.cotizacionesService.candidatosPagador(this.empresaActiva.id, periodos).subscribe({
+      next: trabajadores => this.trabajadoresPagador = trabajadores,
+      error: err => this.errorPagador = err.error?.error?.message || 'No se pudo consultar el padrón del trámite.',
+    });
   }
 
   private actualizarDocumentosRevision(): void {
@@ -1833,13 +1861,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   declararPlanilla(): void {
     if (!this.empresaActiva || this.pasoActual !== 5 || !this.revisionHabilitada ||
-        !this.conformidad || this.declarandoEnLinea || this.declaracionFinalizada) return;
+        !this.conformidad || !this.pagadorPresentacion || this.declarandoEnLinea || this.declaracionFinalizada) return;
     this.declarandoEnLinea = true;
     this.errorPresentacion = '';
     this.clavePresentacion ||= crypto.randomUUID();
     const periodos = this.periodosVerificados.map(p => ({ ...p.revision.solicitud, verificacion: p.revision.verificacion }));
     this.confirmacionPortal = this.cotizacionesService.presentarPeriodosPortal<DeclaracionPresentada>(
-      this.empresaActiva.id, this.clavePresentacion, this.conformidad, periodos
+      this.empresaActiva.id, this.clavePresentacion, this.conformidad, periodos, this.pagadorPresentacion
     ).subscribe({
       next: declaraciones => {
         this.declarandoEnLinea = false;
@@ -2075,6 +2103,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaDocumentosHistorial?.unsubscribe();
     this.consultaRegistroDocumental?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
+    this.consultaPagador?.unsubscribe();
+    this.pagadorHistorial = null;
+    this.trabajadoresPagadorHistorial = [];
+    this.editandoPagador = false;
+    this.nuevoPagador = null;
+    this.errorPagador = '';
     this.documentosRegistrados = [];
     this.errorRegistroDocumental = false;
     this.botonDocumentosHistorial = boton;
@@ -2083,7 +2117,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.historialEsBorrador = String(datos.estado || datos.pls_estado).toUpperCase() === 'BORRADOR';
       this.documentoHistorialSeleccionado = this.construirDatosPdfDesdeHistorial(datos);
       const codigo = this.documentoHistorialSeleccionado?.codigoTramiteCut;
-      if (codigo && !this.historialEsBorrador) this.cargarRegistroDocumental(codigo);
+      if (codigo && !this.historialEsBorrador) {
+        this.cargarRegistroDocumental(codigo);
+        this.cargarPagadorHistorial(codigo);
+      }
       requestAnimationFrame(() => {
         if (!boton || this.botonDocumentosHistorial === boton) this.panelDocumentosHistorial?.nativeElement.focus();
       });
@@ -2104,11 +2141,55 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   cerrarDocumentosHistorial(): void {
+    this.consultaPagador?.unsubscribe();
+    this.cargandoPagador = false;
     this.consultaDocumentosHistorial?.unsubscribe();
     this.consultaRegistroDocumental?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
     this.botonDocumentosHistorial?.focus();
     this.botonDocumentosHistorial = undefined;
+  }
+
+  private cargarPagadorHistorial(codigo: string): void {
+    this.cargandoPagador = true;
+    this.consultaPagador = this.cotizacionesService.consultarPagador(codigo).subscribe({
+      next: ({ representante, trabajadores }) => {
+        this.cargandoPagador = false;
+        this.pagadorHistorial = representante;
+        this.trabajadoresPagadorHistorial = trabajadores;
+      },
+      error: err => {
+        this.cargandoPagador = false;
+        this.errorPagador = err.error?.error?.message || 'No se pudo consultar la designación.';
+      },
+    });
+  }
+
+  async guardarPagadorHistorial(): Promise<void> {
+    const codigo = this.documentoHistorialSeleccionado?.codigoTramiteCut;
+    const nuevo = this.nuevoPagador;
+    if (!codigo || !nuevo || this.cargandoPagador) return;
+    const alerta = await this.alertCtrl.create({ header: 'Cambiar representante/pagador',
+      message: '¿Confirma la nueva designación para este trámite?',
+      buttons: [{ text: 'Cancelar', role: 'cancel' }, { text: 'Confirmar', role: 'confirm' }] });
+    await alerta.present();
+    if ((await alerta.onDidDismiss()).role !== 'confirm' || this.documentoHistorialSeleccionado?.codigoTramiteCut !== codigo) return;
+    this.cargandoPagador = true;
+    this.errorPagador = '';
+    this.consultaPagador = this.cotizacionesService.cambiarPagador(codigo, this.pagadorHistorial?.version ?? 0, nuevo).subscribe({
+      next: pagador => {
+        this.cargandoPagador = false;
+        this.pagadorHistorial = pagador;
+        this.editandoPagador = false;
+        this.nuevoPagador = null;
+        void this.mostrarToast('Representante/pagador actualizado.');
+      },
+      error: err => {
+        this.cargandoPagador = false;
+        this.errorPagador = err.error?.error?.message || 'No se pudo actualizar la designación.';
+        if (err.status === 409) this.cargarPagadorHistorial(codigo);
+      },
+    });
   }
 
   private cargarRegistroDocumental(codigo: string): void {

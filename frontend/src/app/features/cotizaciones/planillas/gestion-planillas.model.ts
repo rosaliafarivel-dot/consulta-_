@@ -89,6 +89,7 @@ export interface ComprobanteOperacion {
 export interface OperacionPlanillas {
   id: string;
   empresaId: number;
+  tipoEmpleador?: string;
   revision: number;
   estado: 'ABIERTA' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
   total: string;
@@ -98,6 +99,9 @@ export interface OperacionPlanillas {
   financiera: { registrados: number; aceptados: number; pendientes: number; monto: string; importePendiente: string; diferencia: string };
   recibo: ReciboGestion | null;
   bloqueo: string | null;
+  representantes?: { id: string; periodos: string[]; pagador: import('../../../core/models/representante-pagador.model').RepresentantePagador | null }[];
+  recibosInstitucionales?: { uuid: string; tipo: string; titulo: string }[];
+  revisionRecibos?: string | null;
   cierre: { pendientes: string[]; impedimentos: string[] } | null;
 }
 export interface CambioComprobante {

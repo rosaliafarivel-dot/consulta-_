@@ -159,16 +159,67 @@
 
   <article class="panel decision-recibo" *ngIf="op.estado === 'ABIERTA' || op.estado === 'APROBADA'" aria-labelledby="titulo-decision-operacion">
     <h3 id="titulo-decision-operacion">Decisión institucional y recibo</h3>
+    <section *ngIf="op.representantes?.length" aria-label="Representante/Pagador designado">
+      <h4>Representante/Pagador designado</h4>
+      <div *ngFor="let grupo of op.representantes">
+        <p *ngIf="grupo.pagador as p; else sinPagador">
+          {{ grupo.periodos.join(', ') }} · {{ p.nombre }} · {{ p.documento }}{{ p.complemento ? '-' + p.complemento : '' }}
+          · {{ p.tipo === 'TRABAJADOR' ? 'Trabajador de la empresa' : 'Otro' }} · {{ p.fecha | date:'short':'-0400' }}
+        </p>
+        <ng-template #sinPagador><p>{{ grupo.periodos.join(', ') }} · Representante/pagador pendiente de designación</p></ng-template>
+      </div>
+      <p *ngIf="avisoPagador" role="status">{{ avisoPagador }}</p>
+      <button type="button" (click)="consultarHistorialPagador()">Consultar historial de designaciones</button>
+      <ul *ngIf="historialPagador as historial">
+        <li *ngFor="let grupo of historial">
+          {{ grupo.periodos.join(', ') }}
+          <ul><li *ngFor="let p of grupo.versiones">
+            Versión {{ p.version }} · {{ p.nombre }} · {{ p.documento }}{{ p.complemento ? '-' + p.complemento : '' }}
+            · {{ p.tipo === 'TRABAJADOR' ? 'Trabajador de la empresa' : 'Otro' }} · {{ p.actor }} · {{ p.fecha | date:'short':'-0400' }}
+          </li></ul>
+        </li>
+      </ul>
+    </section>
     <div *ngIf="op.recibo as r; else emision" class="recibo-emitido">
       <p role="status"><ion-icon [icon]="iconos.ACEPTADO" aria-hidden="true"></ion-icon> Recibo oficial emitido <strong>{{ r.numero }}</strong> · {{ bs(r.total) }}</p>
       <div class="acciones">
         <button type="button" id="recibo-oficial-operacion" class="aceptar" (click)="abrirRecibo(r)">Ver recibo oficial</button>
         <button type="button" *ngIf="r.datos?.af06" (click)="abrirRecibo(r, true)">Descargar Excel AF-06</button>
+        <button type="button" *ngFor="let documento of op.recibosInstitucionales"
+          (click)="descargarReciboInstitucional(documento.uuid, documento.tipo)">Descargar {{ documento.titulo }}</button>
       </div>
     </div>
     <ng-template #emision>
       <p class="aviso" *ngIf="op.estado === 'APROBADA'">Esta revisión aprobada no tiene un recibo disponible.</p>
       <ng-container *ngIf="op.cierre as cierre">
+        <section *ngIf="op.revisionRecibos" aria-label="Vista previa de recibos">
+          <h4>Vista previa de recibos</h4>
+          <p *ngIf="op.periodos[0] as primero">
+            <strong>{{ primero.datos.razonSocial }}</strong>
+            · N° patronal {{ primero.datos.codigoPatronal || 'Sin registro' }}
+            · {{ op.tipoEmpleador === 'PUBLICO' ? 'Empresa pública' : op.tipoEmpleador === 'PRIVADO' ? 'Empresa privada' : 'Tipo de empresa sin clasificar' }}
+            · {{ op.periodos.length }} {{ op.periodos.length === 1 ? 'declaración' : 'declaraciones' }} · {{ bs(op.total) }}
+          </p>
+          <ul *ngIf="vistasRecibos.length">
+            <li *ngFor="let periodo of op.periodos">{{ periodo.periodo }} · CUT {{ periodo.codigo || 'Sin código' }} · {{ bs(periodo.total) }}</li>
+          </ul>
+          <button type="button" (click)="previsualizarRecibos()" [disabled]="!editable || !puedeVerRecibos || hayBorradores || cargandoRecibos">
+            {{ cargandoRecibos ? 'Preparando recibos…' : vistasRecibos.length ? 'Actualizar borradores' : 'Ver ambos borradores' }}
+          </button>
+          <ng-container *ngIf="urlRecibo as vista">
+            <div class="acciones" role="group" aria-label="Seleccionar recibo">
+              <button *ngFor="let recibo of vistasRecibos; index as i" type="button" [class.aceptar]="reciboActivo === i"
+                [attr.aria-pressed]="reciboActivo === i" (click)="seleccionarRecibo(i, zoomRecibo)">{{ recibo.titulo }}</button>
+            </div>
+            <div class="acciones" role="group" aria-label="Zoom del recibo">
+              <button type="button" (click)="seleccionarRecibo(reciboActivo, 75)">Reducir</button>
+              <button type="button" (click)="seleccionarRecibo(reciboActivo)">Ajustar al ancho</button>
+              <button type="button" (click)="seleccionarRecibo(reciboActivo, 150)">Ampliar</button>
+            </div>
+            <iframe [src]="vista" [title]="vistasRecibos[reciboActivo].titulo" width="100%" height="540"></iframe>
+          </ng-container>
+          <p class="error" role="alert" *ngIf="error && !confirmacion">{{ error }}</p>
+        </section>
         <div id="estado-emision-operacion" aria-live="polite">
           <ul class="pendientes-recibo" *ngIf="cierre.pendientes.length || cierre.impedimentos.length">
             <li *ngFor="let pendiente of cierre.pendientes">{{ pendiente }}</li>

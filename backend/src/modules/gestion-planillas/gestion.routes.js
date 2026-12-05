@@ -41,7 +41,7 @@ const verificacion = z.object({ revision, tipo: z.enum(['COT01', 'PLANILLAS', 'L
   pago: z.object({ banco: z.string().max(120).optional(), comprobante: z.string().trim().max(120), fechaPago: z.string().optional(), fechaPresencial: z.string().optional(), monto: z.string().optional() }).optional() });
 const excepcional = z.object({ revision, excepcional: z.boolean(), justificacion: z.string().max(3000), confirmarArchivo: z.boolean().optional(), operacionId });
 const consultaComprobante = z.object({ tipo: z.enum(['PAGO', 'PAGO_GESTORA']), instancia, comprobante: z.string().trim().max(120), operacionId });
-const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80) });
+const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80), revisionRecibos: z.string().regex(/^[a-f0-9]{64}$/).optional() });
 router.get('/eventos', asyncHandler(async (req, res) => require('./tiempo-real').emitir(req, res, async () => { require('jsonwebtoken').verify(require('./acceso-portal').tokenDe(req), require('../../config/env').jwtSecret); await s.actor(req.usuario); return null; })));
 router.get('/cambios', json(async r => { await s.actor(r.usuario); return { revision: await require('./tiempo-real').revision() }; }));
 router.get('/sesion', json(async r => { const actor = await s.actor(r.usuario); const historico = await require('./recepcion').sincronizarHistorico(r.usuario); return { ...actor, historico }; }));
@@ -53,6 +53,12 @@ const ids = z.array(z.uuid());
 router.post('/seleccion', validar(z.object({ empresaId: z.number().int().positive().max(2147483647), ids })), json(r => operaciones.consultarSeleccion(r.body.empresaId, r.body.ids, r.usuario)));
 router.post('/operaciones', validar(z.object({ ids: ids.min(1) })), json(r => operaciones.abrir(r.body.ids, r.usuario)));
 router.get('/operaciones/:id', json(r => operaciones.detalle(r.params.id, r.usuario)));
+router.post('/operaciones/:id/recibos/vista-previa', validar(z.object({ revision })), json(r => operaciones.previsualizarRecibos(r.params.id, r.body.revision, r.usuario)));
+router.get('/operaciones/:id/representantes/historial', json(r => operaciones.historialPagadores(r.params.id, r.usuario)));
+router.get('/operaciones/:id/recibos/:uuid', asyncHandler(async (req, res) => {
+  const documento = await operaciones.archivoReciboInstitucional(req.params.id, req.params.uuid, req.usuario);
+  require('../trazabilidad-documental/documentos.service').enviar(res, documento);
+}));
 router.put('/operaciones/:id/periodos', validar(z.object({ ids, revision, confirmarArchivo: z.boolean().optional() })), json(r => operaciones.ajustar(r.params.id, r.body, r.usuario)));
 router.post('/operaciones/:id/disponibilidad', validar(z.object({ id: z.uuid(), numero: z.string().trim().max(120) })), json(r => operaciones.disponibilidad(r.params.id, r.body, r.usuario)));
 router.post('/operaciones/:id/comprobantes', validar(z.object({ revision, id: z.uuid().optional(),

@@ -1,5 +1,6 @@
 import { Component, EventEmitter, inject, Input, OnChanges, OnDestroy, Output, SimpleChanges, TemplateRef } from '@angular/core';
 import { checkmarkCircleOutline, closeCircleOutline, lockClosedOutline, timeOutline } from 'ionicons/icons';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { catchError, Observable, of, Subject, Subscription, switchMap, takeUntil, throwError, timer } from 'rxjs';
 import { GestionPlanillasService } from './gestion-planillas.service';
 import { formatoImporte } from './formato-importe';
@@ -32,6 +33,17 @@ const normalizarNumero = (numero: string) => numero.trim().replace(/[a-z]/g, let
 
 @Component({ standalone: false, selector: 'app-revision-operacion', templateUrl: './revision-operacion.component.html', styleUrls: ['./revision-operacion.component.scss'] })
 export class RevisionOperacionComponent implements OnChanges, OnDestroy {
+  private readonly sanitizador = inject(DomSanitizer);
+  vistasRecibos: { titulo: string; url: string }[] = [];
+  reciboActivo = 0;
+  zoomRecibo: number | null = null;
+  urlRecibo: SafeResourceUrl | null = null;
+  cargandoRecibos = false;
+  avisoPagador = '';
+  historialPagador: { periodos: string[]; versiones: (import('../../../core/models/representante-pagador.model').RepresentantePagador & { actor: string })[] }[] | null = null;
+  private revisionVista = '';
+  private confirmacionVista = '';
+  private consultaRecibos?: Subscription;
   @Input({ required: true }) id = '';
   @Input() actualizacion = 0;
   @Input({ required: true }) formularioDocumento!: TemplateRef<{ $implicit: DocumentoOperacion; habilitado: boolean }>;
@@ -85,11 +97,12 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
       this.justificaciones.clear();
       this.cargar();
     } else if (this.operacion?.estado === 'ABIERTA' && !this.guardando) {
-      if (this.hayBorradores || this.confirmacion || this.periodosDisponibles) this.cambiosRemotos = true;
+      if ((this.hayBorradores || this.confirmacion || this.periodosDisponibles) && !this.operacion.revisionRecibos) this.cambiosRemotos = true;
       else this.cargar(true);
     }
   }
   ngOnDestroy() {
+    this.limpiarVistaRecibos();
     this.destruido = true;
     this.consulta?.unsubscribe();
     this.comprobaciones.forEach(c => c.unsubscribe());
@@ -102,7 +115,10 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
       op.periodos.every(d => d.permisos.revisar) && !this.guardando && !this.validandoArchivo && !this.destruido;
   }
   get sinPendientes() { return this.operacion?.cierre?.pendientes.length === 0; }
-  get puedeAprobar() { return this.sinPendientes && this.operacion?.cierre?.impedimentos.length === 0; }
+  get puedeVerRecibos() { return this.sinPendientes && this.operacion?.cierre?.impedimentos.length === 0; }
+  get puedeAprobar() {
+    return this.puedeVerRecibos && (!this.operacion?.revisionRecibos || !!this.confirmacionVista && this.revisionVista === this.operacion.revisionRecibos);
+  }
   get hayBorradores() {
     return !!(this.operacion && this.cambiosDocumento(this.operacion.periodos)) ||
       [...this.pagos.values()].some(e => e.sucio || e.rechazando) ||
@@ -139,6 +155,15 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     });
   }
   private recibir(op: OperacionPlanillas) {
+    const anterior = this.operacion;
+    const cambioPagador = anterior?.id === op.id && JSON.stringify(anterior.representantes) !== JSON.stringify(op.representantes);
+    const renovarVista = anterior?.id === op.id && this.vistasRecibos.length > 0 && this.revisionVista !== op.revisionRecibos;
+    if (anterior?.id !== op.id || this.revisionVista && this.revisionVista !== op.revisionRecibos) {
+      this.limpiarVistaRecibos();
+      if (this.confirmacion === 'APROBADA') this.confirma = false;
+    }
+    if (cambioPagador) this.avisoPagador = 'La empresa actualizó la designación del representante/pagador.';
+    if (cambioPagador || anterior?.id !== op.id) this.historialPagador = null;
     this.operacion = op;
     const grupos = new Map<TipoRequisito, GrupoDocumental>();
     for (const d of op.periodos) {
@@ -162,6 +187,69 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     }
     for (const clave of this.pagos.keys()) if (!op.comprobantes.some(c => c.id === clave)) this.pagos.delete(clave);
     for (const clave of this.justificaciones.keys()) if (!op.periodos.some(d => d.id === clave)) this.justificaciones.delete(clave);
+    if (renovarVista && this.puedeVerRecibos && !this.hayBorradores) this.previsualizarRecibos();
+  }
+  private limpiarVistaRecibos(): void {
+    this.consultaRecibos?.unsubscribe();
+    this.vistasRecibos.forEach(v => URL.revokeObjectURL(v.url));
+    this.vistasRecibos = [];
+    this.urlRecibo = null;
+    this.revisionVista = '';
+    this.confirmacionVista = '';
+    this.cargandoRecibos = false;
+  }
+  seleccionarRecibo(indice: number, zoom: number | null = null): void {
+    const vista = this.vistasRecibos[indice];
+    if (!vista) return;
+    this.reciboActivo = indice;
+    this.zoomRecibo = zoom;
+    this.urlRecibo = this.sanitizador.bypassSecurityTrustResourceUrl(
+      vista.url + (zoom === null ? '#toolbar=0&view=FitH' : '#toolbar=0&zoom=' + zoom)
+    );
+  }
+  previsualizarRecibos(): void {
+    const op = this.operacion;
+    if (!op || !this.puedeVerRecibos || this.hayBorradores || this.cargandoRecibos) return;
+    this.limpiarVistaRecibos();
+    this.cargandoRecibos = true;
+    this.error = '';
+    this.consultaRecibos = this.api.vistaRecibos(op).pipe(takeUntil(this.destruir)).subscribe({
+      next: vista => {
+        this.cargandoRecibos = false;
+        if (this.operacion?.id !== op.id || this.operacion.revisionRecibos !== vista.revision) return;
+        this.revisionVista = vista.revision;
+        this.confirmacionVista = vista.confirmacion;
+        this.vistasRecibos = vista.archivos.map(a => {
+          const bytes = Uint8Array.from(atob(a.pdf), c => c.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          return { titulo: a.titulo, url };
+        });
+        this.seleccionarRecibo(Math.min(this.reciboActivo, this.vistasRecibos.length - 1), this.zoomRecibo);
+      },
+      error: e => { this.cargandoRecibos = false; this.error = this.textoError(e); },
+    });
+  }
+  descargarReciboInstitucional(uuid: string, tipo: string): void {
+    if (!this.operacion) return;
+    this.api.reciboInstitucional(this.operacion.id, uuid).pipe(takeUntil(this.destruir)).subscribe({
+      next: pdf => {
+        const url = URL.createObjectURL(pdf);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = tipo.toLowerCase() + '.pdf';
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: e => this.error = this.textoError(e),
+    });
+  }
+  consultarHistorialPagador(): void {
+    const id = this.operacion?.id;
+    if (!id) return;
+    this.api.historialPagadores(id).pipe(takeUntil(this.destruir)).subscribe({
+      next: historial => { if (this.operacion?.id === id) this.historialPagador = historial; },
+      error: e => this.error = this.textoError(e),
+    });
   }
   idDocumento(_i: number, d: DocumentoOperacion) { return d.clave; }
   idGrupo(_i: number, g: GrupoDocumental) { return g.tipo; }
@@ -363,7 +451,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     const op = this.operacion, tipo = this.confirmacion;
     if (!op || !tipo || !this.confirma || !this.editable || !this.sinPendientes || this.hayBorradores ||
         (tipo === 'APROBADA' ? !this.puedeAprobar : !this.motivo.trim())) return;
-    const peticion = this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre).pipe(
+    const peticion = this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre, this.confirmacionVista || undefined).pipe(
       catchError((error: { status?: number }) => error.status !== 409 ? throwError(() => error) :
         this.api.operacion(op.id).pipe(switchMap(actual => actual.estado === 'ABIERTA' ? throwError(() => error) : of(actual))))
     );

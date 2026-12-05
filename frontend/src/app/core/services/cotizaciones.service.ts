@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PrevisualizacionMoraPortal } from '../models/liquidacion-portal.model';
 import { EmpresaPortal } from '../models/empresa-portal.model';
+import { RepresentantePagador, SeleccionPagador, TrabajadorPagador } from '../models/representante-pagador.model';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -561,11 +562,26 @@ export class CotizacionesService {
     ).pipe(map(res => res.data));
   }
 
-  presentarPeriodosPortal<T>(empresaId: number, claveOperacion: string, conformidad: boolean, periodos: readonly object[]): Observable<T[]> {
+  presentarPeriodosPortal<T>(empresaId: number, claveOperacion: string, conformidad: boolean, periodos: readonly object[], representantePagador: SeleccionPagador): Observable<T[]> {
     return this.http.post<{ data: { declaraciones: T[] } }>(
       `${this.base}/portal-empleador/empresas/${empresaId}/declarar-en-linea`,
-      { claveOperacion, conformidad, periodos }
+      { claveOperacion, conformidad, periodos, representantePagador }
     ).pipe(map(res => res.data.declaraciones));
+  }
+
+  candidatosPagador(empresaId: number, periodos: readonly object[]): Observable<TrabajadorPagador[]> {
+    return this.http.post<{ data: TrabajadorPagador[] }>(`${this.base}/portal-empleador/empresas/${empresaId}/declarar-en-linea`,
+      { accion: 'candidatos-pagador', periodos }).pipe(map(res => res.data));
+  }
+
+  consultarPagador(codigo: string): Observable<{ representante: RepresentantePagador | null; trabajadores: TrabajadorPagador[] }> {
+    return this.http.get<{ data: { representante: RepresentantePagador | null; trabajadores: TrabajadorPagador[] } }>(
+      `${this.base}/portal-empleador/tramites/${encodeURIComponent(codigo)}/representante-pagador`).pipe(map(res => res.data));
+  }
+
+  cambiarPagador(codigo: string, version: number, representante: SeleccionPagador): Observable<RepresentantePagador> {
+    return this.http.patch<{ data: RepresentantePagador }>(
+      `${this.base}/portal-empleador/tramites/${encodeURIComponent(codigo)}/representante-pagador`, { version, representante }).pipe(map(res => res.data));
   }
 
   listarMisDeclaracionesPortal(empresaId: number): Observable<any[]> {

@@ -14,6 +14,7 @@ jest.mock('../../config/prisma-client', () => ({
     findFirst: jest.fn().mockResolvedValue(null),
   },
   eventoGestion: { create: jest.fn().mockResolvedValue({}) },
+  representantePagadorGestion: { create: jest.fn().mockResolvedValue({}) },
   $queryRaw: jest.fn().mockResolvedValue([]),
   usuario: { findUnique: jest.fn().mockResolvedValue({ id: 1, srs_usuario: 'admin' }) },
   eventoTrazabilidad: { create: jest.fn().mockResolvedValue({}) },
@@ -597,7 +598,8 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
       expect(verificar.status).toBe(201);
       const res = await request(app)
         .post('/api/portal-empleador/empresas/1/declarar-en-linea').set('Authorization', `Bearer ${tokenPortal}`)
-        .send({ ...payload, conformidad: true, verificacion: verificar.body.data.verificacion });
+        .send({ ...payload, conformidad: true, verificacion: verificar.body.data.verificacion,
+          representantePagador: { tipo: 'OTRO', nombre: 'Persona QA', documento: '12345' } });
 
       expect(res.status).toBe(201);
       expect(res.body.data.codigoTramite).toMatch(/^NTC-[A-Z]{2}-\d{2}-\d{6}$/);
