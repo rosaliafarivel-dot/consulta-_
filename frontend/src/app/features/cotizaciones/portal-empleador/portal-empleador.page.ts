@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ThemeService } from '../../../core/services/theme.service';
 import { StorageService } from '../../../core/services/storage.service';
@@ -24,6 +24,7 @@ import {
   TipoDocumentoPortalPdf,
   TrabajadorPdfItem,
 } from './services/portal-documentos-pdf.service';
+import { PortalTourService } from './portal-tour.service';
 
 export interface TrabajadorGrilla {
   nro: number;
@@ -133,6 +134,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (this.empresaActiva) {
       this.cargarMisDeclaraciones();
     }
+    this.programarTourAutomatico(350);
   }
 
   mostrarAvisoProcesoCoactivo(): void {
@@ -294,7 +296,17 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   vistaDashboard: VistaPortal = 'inicio';
   eventoMenuSuperior: MouseEvent | null = null;
   borradorValidacionId: string | null = null;
-  readonly opcionesMenuSuperior: readonly VistaPortal[] = ['inicio', 'asistente', 'historial', 'notaria', 'validacion'];
+  get esEmpresaPublica(): boolean {
+    if (this.empresaActiva?.contextoEmpresa !== undefined) {
+      return this.empresaActiva.contextoEmpresa === 'PUBLICO';
+    }
+    return String(this.empresaActiva?.tipoEmpleador || '').trim().toUpperCase() === 'PUBLICO';
+  }
+  get opcionesMenuSuperior(): readonly VistaPortal[] {
+    return this.esEmpresaPublica
+      ? ['inicio', 'asistente', 'historial', 'notaria', 'validacion']
+      : ['inicio', 'asistente', 'historial', 'notaria'];
+  }
   readonly titulosVista: Record<VistaPortal, string> = {
     inicio: 'Inicio',
     asistente: 'Nueva declaración',
@@ -487,8 +499,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   } | null = null;
 
   private restauracionSesion?: Subscription;
+  private temporizadorTour?: ReturnType<typeof setTimeout>;
+  private componenteDestruido = false;
+  private readonly portalTour = inject(PortalTourService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   ngOnDestroy(): void {
+    this.componenteDestruido = true;
     this.restauracionSesion?.unsubscribe();
     this.cerrarPrevisualizacionPdf();
     this.consultaDocumentosHistorial?.unsubscribe();
@@ -499,6 +516,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.confirmacionPortal?.unsubscribe();
     this.consultaPeriodos?.unsubscribe();
     clearTimeout(this.temporizadorMora);
+    clearTimeout(this.temporizadorTour);
+    this.portalTour.destruirTour();
   }
 
   factorUfvMora: number = 1.0;
@@ -763,7 +782,85 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.iniciarTiempoReal();
       this.autogenerarPlanillaDigital();
       if (avisar) this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
+      this.programarTourAutomatico(500);
     }
+  }
+
+  iniciarTourManual(): void {
+    if (this.cuentaCongelada || this.modalProcesoCoactivoAbierto || this.pantalla !== 'dashboard' || !this.empresaActiva) {
+      return;
+    }
+    this.menuMovilAbierto = false;
+    this.iniciarTourPortal(true);
+  }
+
+  private obtenerClaveTourEmpresa(): string {
+    const clave = this.empresaActiva?.id ?? this.empresaActiva?.numeroPatronal;
+    return clave !== undefined && clave !== null ? String(clave).trim() : '';
+  }
+
+  private programarTourAutomatico(retardoMs: number): void {
+    const clave = this.obtenerClaveTourEmpresa();
+    if (
+      !clave ||
+      this.cuentaCongelada ||
+      this.modalProcesoCoactivoAbierto ||
+      this.pantalla !== 'dashboard' ||
+      !this.portalTour.debeMostrarAutomaticamente(clave)
+    ) {
+      return;
+    }
+
+    clearTimeout(this.temporizadorTour);
+    this.temporizadorTour = setTimeout(() => {
+      if (
+        this.cuentaCongelada ||
+        this.modalProcesoCoactivoAbierto ||
+        this.pantalla !== 'dashboard' ||
+        !this.empresaActiva
+      ) {
+        return;
+      }
+      this.iniciarTourPortal(false);
+    }, retardoMs);
+  }
+
+  private iniciarTourPortal(manual: boolean): void {
+    const empresaKey = this.obtenerClaveTourEmpresa();
+    if (!empresaKey) return;
+
+    if (this.vistaDashboard === 'inicio') {
+      if (this.procesoCoactivoActivo) {
+        this.vistaDashboard = 'historial';
+        if (this.empresaActiva && !this.misDeclaraciones.length) {
+          this.cargarMisDeclaraciones();
+        }
+      } else {
+        this.abrirVistaDashboard('asistente');
+      }
+      this.cdr.detectChanges();
+    }
+
+    clearTimeout(this.temporizadorTour);
+    this.temporizadorTour = setTimeout(() => {
+      if (this.componenteDestruido || this.cuentaCongelada || this.modalProcesoCoactivoAbierto || this.pantalla !== 'dashboard') {
+        return;
+      }
+      this.portalTour.iniciarTour({
+        empresaKey,
+        manual,
+        procesoCoactivoActivo: this.procesoCoactivoActivo,
+        onFinalizar: () => {
+          if (this.componenteDestruido || this.pantalla !== 'dashboard' || !this.empresaActiva || this.cuentaCongelada) {
+            return;
+          }
+          if (!this.procesoCoactivoActivo && this.vistaDashboard !== 'asistente') {
+            this.abrirVistaDashboard('asistente');
+            this.cdr.detectChanges();
+          }
+        }
+      });
+    }, 60);
   }
 
   private sincronizarRepresentanteLegal(): void {
@@ -832,6 +929,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.habilitacionConvenio = null;
     this.avisoHabilitacionMostradoParaEmpresaId = null;
     clearTimeout(this.temporizadorMora);
+    clearTimeout(this.temporizadorTour);
     this.versionConsulta++;
     this.claveLiquidacion = '';
     this.liquidacionDisponible = false;
@@ -840,6 +938,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.empresaActiva = null;
     this.tokenPortal = null;
     this.pantalla = 'login';
+    this.portalTour.destruirTour();
     this.eventoMenuSuperior = null;
     this.vistaDashboard = 'inicio';
     this.pasoActual = 1;
@@ -853,6 +952,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   abrirVistaDashboard(vista: VistaPortal, borradorId: string | null = null): void {
     if (this.declarandoEnLinea || this.verificandoPeriodo) return;
+    if (vista === 'validacion' && !this.esEmpresaPublica) {
+      return;
+    }
     if (vista === 'asistente' && this.procesoCoactivoActivo) {
       this.mostrarAvisoProcesoCoactivo();
       return;

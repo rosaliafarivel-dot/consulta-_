@@ -89,9 +89,31 @@
             </td>
             <td class="importe">Bs {{ e.montoDeuda | number:'1.2-2':'es' }}<small *ngIf="!e.deudaCompleta">Liquidación parcial</small></td>
             <td><div class="acciones-fila">
-              <button type="button" class="secundario" title="Ver detalle" (click)="abrirEmpresa(e)" [attr.aria-label]="'Ver detalle de ' + e.nombreEmpresa"><ion-icon name="open-outline" aria-hidden="true"></ion-icon></button>
-              <button type="button" class="secundario" title="Histórico de liquidaciones" (click)="abrirEmpresa(e, 'historico')" [attr.aria-label]="'Histórico de liquidaciones de ' + e.nombreEmpresa"><ion-icon name="time-outline" aria-hidden="true"></ion-icon></button>
-              <button *ngIf="puedeNotificar(e)" type="button" class="secundario" title="Notificar" (click)="abrirNotificacion(e)" [attr.aria-label]="'Notificar a ' + e.nombreEmpresa"><ion-icon name="mail-outline" aria-hidden="true"></ion-icon></button>
+              <button *ngIf="puedeNotificar(e); else soloDetalle" type="button" class="accion-principal" (click)="cerrarMenuAccion(); abrirNotificacion(e)" [attr.aria-label]="'Notificar a ' + e.nombreEmpresa">
+                <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+                <span>Notificar</span>
+              </button>
+              <ng-template #soloDetalle>
+                <button type="button" class="secundario accion-principal" (click)="abrirEmpresa(e)" [attr.aria-label]="'Ver detalle de ' + e.nombreEmpresa">
+                  <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                  <span>Ver detalle</span>
+                </button>
+              </ng-template>
+              <div class="menu-acciones-wrap">
+                <button type="button" class="secundario boton-menu-acciones" (click)="alternarMenuAccion(e.empresaId, $event)" [attr.aria-expanded]="menuAccionAbiertoId === e.empresaId" [attr.aria-label]="'Más acciones para ' + e.nombreEmpresa">
+                  <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                </button>
+                <div class="menu-acciones-desplegable" *ngIf="menuAccionAbiertoId === e.empresaId" (click)="$event.stopPropagation()" role="menu">
+                  <button *ngIf="puedeNotificar(e)" type="button" role="menuitem" (click)="abrirEmpresa(e)">
+                    <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                    <span>Ver detalle</span>
+                  </button>
+                  <button type="button" role="menuitem" (click)="abrirEmpresa(e, 'historico')">
+                    <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+                    <span>Histórico de liquidaciones</span>
+                  </button>
+                </div>
+              </div>
             </div></td>
           </tr>
         </tbody>

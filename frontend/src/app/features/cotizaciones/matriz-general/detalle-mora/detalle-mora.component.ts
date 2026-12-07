@@ -203,7 +203,24 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     });
   }
 
+  menuAccionAbiertoId: number | null = null;
+
+  @HostListener('document:click')
+  alHacerClickFuera(): void {
+    this.menuAccionAbiertoId = null;
+  }
+
+  alternarMenuAccion(empresaId: number, evento: Event): void {
+    evento.stopPropagation();
+    this.menuAccionAbiertoId = this.menuAccionAbiertoId === empresaId ? null : empresaId;
+  }
+
+  cerrarMenuAccion(): void {
+    this.menuAccionAbiertoId = null;
+  }
+
   abrirEmpresa(e: EmpresaMora, vista: VistaEmpresaMora = 'resumen'): void {
+    this.cerrarMenuAccion();
     this.vistaEmpresa = vista;
     this.empresaDetalle = e;
   }

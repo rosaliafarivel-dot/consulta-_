@@ -1,0 +1,254 @@
+﻿/* ==========================================================================
+   Estilos Liquid Glass para el Product Tour (Driver.js) — Portal del Empleador
+   Paleta oficial INTEGRA:
+   #EE7901 | #C46000 | #221C17 | #2C241D | #31271F | #746354 | #FFE7CD | #F3EFE7 | #E7DFD4
+   ========================================================================== */
+
+body.driver-active .driver-active-element {
+  outline: 2px solid rgba(238, 121, 1, 0.78);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px rgba(238, 121, 1, 0.2), 0 0 24px rgba(238, 121, 1, 0.32);
+}
+
+.driver-popover.integra-tour-popover {
+  max-width: 360px;
+  padding: 1.25rem 1.35rem;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(49, 39, 31, 0.78), rgba(34, 28, 23, 0.88));
+  border: 1px solid rgba(255, 231, 205, 0.24);
+  box-shadow:
+    0 20px 50px -10px rgba(34, 28, 23, 0.65),
+    0 0 28px -8px rgba(238, 121, 1, 0.22),
+    inset 0 1.5px 1px rgba(255, 231, 205, 0.30);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+  color: #E7DFD4;
+  font-family: inherit;
+
+  .driver-popover-arrow-side-left.driver-popover-arrow {
+    border-left-color: rgba(49, 39, 31, 0.86);
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    border-right-color: transparent;
+  }
+
+  .driver-popover-arrow-side-right.driver-popover-arrow {
+    border-right-color: rgba(49, 39, 31, 0.86);
+    border-top-color: transparent;
+    border-bottom-color: transparent;
+    border-left-color: transparent;
+  }
+
+  .driver-popover-arrow-side-top.driver-popover-arrow {
+    border-top-color: rgba(49, 39, 31, 0.86);
+    border-left-color: transparent;
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+  }
+
+  .driver-popover-arrow-side-bottom.driver-popover-arrow {
+    border-bottom-color: rgba(49, 39, 31, 0.86);
+    border-left-color: transparent;
+    border-right-color: transparent;
+    border-top-color: transparent;
+  }
+
+  .driver-popover-close-btn {
+    top: 14px;
+    right: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #E7DFD4;
+    background: rgba(255, 231, 205, 0.08);
+    border: 1px solid rgba(255, 231, 205, 0.14);
+    font-size: 16px;
+    line-height: 1;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+
+    &:hover,
+    &:focus-visible {
+      color: #FFE7CD;
+      background: rgba(238, 121, 1, 0.24);
+      border-color: rgba(238, 121, 1, 0.55);
+      outline: none;
+    }
+  }
+
+  .driver-popover-title {
+    padding-right: 28px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: #F3EFE7;
+    margin-bottom: 0.45rem;
+  }
+
+  .driver-popover-description {
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: #E7DFD4;
+    margin-bottom: 0;
+  }
+
+  .driver-popover-footer {
+    margin-top: 1.1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid rgba(255, 231, 205, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .driver-popover-progress-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #FFE7CD;
+  }
+
+  .driver-popover-navigation-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    button {
+      border-radius: 9999px;
+      padding: 7px 14px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.2;
+      text-shadow: none;
+      cursor: pointer;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .driver-popover-prev-btn {
+      background: rgba(255, 231, 205, 0.10);
+      border: 1px solid rgba(255, 231, 205, 0.22);
+      color: #F3EFE7;
+
+      &:hover,
+      &:focus-visible {
+        background: rgba(255, 231, 205, 0.18);
+        border-color: rgba(255, 231, 205, 0.38);
+        outline: none;
+      }
+    }
+
+    .driver-popover-next-btn {
+      background: linear-gradient(135deg, #EE7901, #C46000);
+      border: 1px solid rgba(255, 231, 205, 0.28);
+      color: #F3EFE7;
+      box-shadow: 0 6px 16px -4px rgba(238, 121, 1, 0.45);
+
+      &:hover,
+      &:focus-visible {
+        background: linear-gradient(135deg, #EE7901, #EE7901);
+        box-shadow: 0 8px 20px -4px rgba(238, 121, 1, 0.62);
+        transform: translateY(-1px);
+        outline: none;
+      }
+    }
+  }
+
+  &.integra-tour-popover--light {
+    background: linear-gradient(155deg, rgba(243, 239, 231, 0.88), rgba(231, 223, 212, 0.78));
+    border: 1px solid rgba(255, 255, 255, 0.80);
+    box-shadow:
+      0 20px 50px -12px rgba(34, 28, 23, 0.22),
+      0 0 24px -8px rgba(238, 121, 1, 0.16),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.85);
+    color: #2C241D;
+
+    .driver-popover-arrow-side-left.driver-popover-arrow {
+      border-left-color: rgba(243, 239, 231, 0.92);
+    }
+
+    .driver-popover-arrow-side-right.driver-popover-arrow {
+      border-right-color: rgba(243, 239, 231, 0.92);
+    }
+
+    .driver-popover-arrow-side-top.driver-popover-arrow {
+      border-top-color: rgba(243, 239, 231, 0.92);
+    }
+
+    .driver-popover-arrow-side-bottom.driver-popover-arrow {
+      border-bottom-color: rgba(243, 239, 231, 0.92);
+    }
+
+    .driver-popover-close-btn {
+      color: #746354;
+      background: rgba(34, 28, 23, 0.06);
+      border-color: rgba(116, 99, 84, 0.22);
+
+      &:hover,
+      &:focus-visible {
+        color: #221C17;
+        background: rgba(238, 121, 1, 0.16);
+        border-color: rgba(196, 96, 0, 0.45);
+      }
+    }
+
+    .driver-popover-title {
+      color: #221C17;
+    }
+
+    .driver-popover-description {
+      color: #2C241D;
+    }
+
+    .driver-popover-footer {
+      border-top-color: rgba(116, 99, 84, 0.20);
+    }
+
+    .driver-popover-progress-text {
+      color: #C46000;
+    }
+
+    .driver-popover-navigation-btns {
+      .driver-popover-prev-btn {
+        background: rgba(255, 255, 255, 0.62);
+        border-color: rgba(116, 99, 84, 0.28);
+        color: #2C241D;
+
+        &:hover,
+        &:focus-visible {
+          background: rgba(255, 255, 255, 0.88);
+          border-color: rgba(116, 99, 84, 0.48);
+        }
+      }
+
+      .driver-popover-next-btn {
+        color: #F3EFE7;
+        border-color: rgba(196, 96, 0, 0.35);
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .driver-popover.integra-tour-popover {
+    max-width: calc(100vw - 24px);
+    padding: 1rem 1.1rem;
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.integra-tour-popover,
+  .driver-popover.integra-tour-popover .driver-popover-close-btn,
+  .driver-popover.integra-tour-popover .driver-popover-navigation-btns button {
+    transition: none;
+  }
+
+  .driver-popover.integra-tour-popover .driver-popover-navigation-btns .driver-popover-next-btn:hover {
+    transform: none;
+  }
+}
+

@@ -169,6 +169,12 @@
     margin-left: auto;
     min-width: 0;
   }
+  .header-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
   .account-avatar {
     width: 36px;
     height: 36px;
@@ -268,6 +274,27 @@
   }
   .nav-item.active small {
     color: var(--ref-blue-700);
+  }
+  .nav-item--guia {
+    margin-bottom: 0;
+    border-color: rgba(238, 121, 1, 0.24);
+    background: rgba(238, 121, 1, 0.06);
+    color: var(--csc-primary);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+
+    ion-icon {
+      color: #EE7901;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: rgba(238, 121, 1, 0.14);
+      border-color: rgba(196, 96, 0, 0.45);
+      color: #C46000;
+      outline: none;
+    }
   }
   summary::-webkit-details-marker {
     display: none;

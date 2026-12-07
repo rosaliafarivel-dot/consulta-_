@@ -284,7 +284,7 @@
           <ion-icon name="business-outline">
           </ion-icon>
         </span>
-        <div class="account-info">
+        <div class="account-info" data-tour="empresa-identidad">
           <strong>
             {{ empresaActiva.razonSocial }}
           </strong>
@@ -292,18 +292,20 @@
             N° Patronal {{ empresaActiva.numeroPatronal }}
           </span>
         </div>
-        <button
-          type="button"
-          class="icon-button btn-header-theme"
-          (click)="alternarTema()"
-          [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-          [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-          <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
-        </button>
-        <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
-          <ion-icon name="log-out-outline" aria-hidden="true">
-          </ion-icon>
-        </button>
+        <div class="header-controls" data-tour="header-controles">
+          <button
+            type="button"
+            class="icon-button btn-header-theme"
+            (click)="alternarTema()"
+            [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+            [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+            <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+          </button>
+          <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
+            <ion-icon name="log-out-outline" aria-hidden="true">
+            </ion-icon>
+          </button>
+        </div>
         <button type="button" id="portal-menu-superior" class="icon-button" aria-label="Menú del portal"
           aria-haspopup="dialog" [attr.aria-expanded]="!!eventoMenuSuperior" title="Menú del portal"
           (click)="eventoMenuSuperior = $event">
@@ -346,21 +348,21 @@
           </button>
         </div>
         <nav aria-label="Gestión de cotizaciones">
-          <button type="button" class="nav-item" (click)="abrirVistaDashboard('inicio')" title="Inicio" aria-label="Inicio">
+          <button type="button" class="nav-item" data-tour="nav-inicio" (click)="abrirVistaDashboard('inicio')" title="Inicio" aria-label="Inicio">
             <ion-icon name="home-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
               Inicio
             </span>
           </button>
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="abrirVistaDashboard('asistente')" title="Nueva declaración" aria-label="Nueva declaración">
+          <button type="button" class="nav-item" data-tour="nav-nueva-declaracion" [class.active]="vistaDashboard === 'asistente'" [attr.aria-current]="vistaDashboard === 'asistente' ? 'page' : null" (click)="abrirVistaDashboard('asistente')" title="Nueva declaración" aria-label="Nueva declaración">
             <ion-icon name="document-text-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
               Nueva declaración
             </span>
           </button>
-          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="abrirVistaDashboard('historial')" title="Mis declaraciones" aria-label="Mis declaraciones">
+          <button type="button" class="nav-item" data-tour="nav-mis-declaraciones" [class.active]="vistaDashboard === 'historial'" [attr.aria-current]="vistaDashboard === 'historial' ? 'page' : null" (click)="abrirVistaDashboard('historial')" title="Mis declaraciones" aria-label="Mis declaraciones">
             <ion-icon name="time-outline" aria-hidden="true">
             </ion-icon>
             <span class="sidebar-copy">
@@ -368,6 +370,16 @@
             </span>
           </button>
         </nav>
+        <button
+          type="button"
+          class="nav-item nav-item--guia"
+          data-tour="btn-guia-interactiva"
+          (click)="iniciarTourManual()"
+          title="Guía interactiva"
+          aria-label="Guía interactiva">
+          <ion-icon name="compass-outline" aria-hidden="true"></ion-icon>
+          <span class="sidebar-copy">Guía interactiva</span>
+        </button>
         <div class="sidebar-company sidebar-copy">
           <span class="eyebrow">
             EMPRESA REGISTRADA
@@ -393,7 +405,7 @@
           </span>
         </div>
       </aside>
-      <div class="portal-workspace" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
+      <div class="portal-workspace" data-tour="panel-principal" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
         <div class="portal-coactivo-banner" *ngIf="procesoCoactivoActivo && infoProcesoCoactivo as pc" role="status">
           <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
           <div class="pcb-texto">
@@ -465,14 +477,14 @@
           <ion-icon name="documents-outline" aria-hidden="true"></ion-icon>
           Notaría
         </button>
-        <button type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
+        <button *ngIf="esEmpresaPublica" type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
           <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
           Validar planilla salarial
         </button>
       </div>
     </main>
 
-    <main *ngIf="vistaDashboard === 'validacion'" aria-labelledby="portal-titulo-vista">
+    <main *ngIf="vistaDashboard === 'validacion' && esEmpresaPublica" aria-labelledby="portal-titulo-vista">
       <app-validacion-planillas [empresa]="empresaActiva" [idInicial]="borradorValidacionId"></app-validacion-planillas>
     </main>
 
@@ -1889,7 +1901,7 @@
     <!-- VISTA SECUNDARIA: MIS DECLARACIONES ANTERIORES                 -->
     <!-- ============================================================== -->
     <main class="wizard-container history-container" *ngIf="vistaDashboard === 'historial'">
-      <app-validacion-planillas *ngIf="empresaActiva.contextoEmpresa" [empresa]="empresaActiva" [soloListado]="true"
+      <app-validacion-planillas *ngIf="esEmpresaPublica" [empresa]="empresaActiva" [soloListado]="true"
         (abrir)="abrirVistaDashboard('validacion', $event)"></app-validacion-planillas>
       <div class="loading-inline" role="status" *ngIf="cargandoDeclaraciones"><ion-spinner name="crescent"></ion-spinner> Cargando declaraciones…</div>
       <section class="step-card full-width">
