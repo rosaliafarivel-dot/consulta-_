@@ -5,9 +5,14 @@ const backend = path.resolve(__dirname, '..');
 const { PrismaClient, Prisma } = require(path.join(backend,'node_modules/.prisma/integra-app-client'));
 require('dotenv').config({ path: path.join(backend, '.env') });
 const { DATABASE_URL } = process.env;
-const [carpeta, sedeDestino, usuarioOrigen, modo = 'verificar'] = process.argv.slice(2);
-assert.ok(carpeta && sedeDestino && usuarioOrigen && ['verificar', 'aplicar'].includes(modo),
-  'Uso: node scripts/importar-almacen-medicamentos.js <carpeta extraída del ZIP> <id sede> <id admin> [verificar|aplicar]');
+const args = process.argv.slice(2);
+// Conservar la invocación anterior con la carpeta extraída como primer argumento.
+const directorio = args.length && !/^\d+$/.test(args[0])
+  ? path.resolve(args.shift(), '05-base-de-datos')
+  : path.join(backend, 'seed');
+const [sedeDestino, usuarioOrigen, modo = 'verificar'] = args;
+assert.ok(sedeDestino && usuarioOrigen && ['verificar', 'aplicar', 'comparar'].includes(modo),
+  'Uso: npm run almacen-medicamentos:importar -- <id sede> <id admin> [verificar|aplicar|comparar]');
 const prisma = new PrismaClient({datasourceUrl:DATABASE_URL});
 const sede = Number(sedeDestino);
 const usuario = Number(usuarioOrigen);
@@ -16,10 +21,10 @@ const tablas = {
   alm_med_partidas:12, alm_med_productos:4497, alm_med_proveedores:156,
   alm_med_unidades_destino:31, alm_med_solicitantes:0, alm_med_ingresos:3,
   alm_med_lotes:322, alm_med_salidas:2, alm_med_detalle_salidas:2,
-  alm_med_cierres_mensuales:1, alm_med_cierre_mensual_detalles:319,
+  alm_med_cierres_mensuales:1, alm_med_cierre_mensual_detalles:0,
 };
 function leer(file) {
-  return fs.readFileSync(path.resolve(carpeta,'05-base-de-datos',file),'utf8').split(/\r?\n/);
+  return fs.readFileSync(path.join(directorio,file),'utf8').split(/\r?\n/);
 }
 const datos = Object.fromEntries(Object.keys(tablas).map(tabla=>[tabla,[]]));
 function registrar(tabla,header,values) {
@@ -59,18 +64,6 @@ for(const line of leer('alm_med_datos_reales.sql')){
   const values=tokens.map(v=>v==='NULL'?null:v.startsWith("'")?v.slice(1,-1).replaceAll("''","'"):v);
   registrar(tabla,header,values);
 }
-const referencia=leer('integra_almacen_test_completo.sql');
-const inicio=referencia.findIndex(l=>l.startsWith('COPY public.alm_med_cierre_mensual_detalles ('));
-assert.ok(inicio>=0);
-const campos=referencia[inicio].match(/\(([^)]+)\) FROM stdin;$/)[1];
-for(let i=inicio+1;referencia[i]!=='\\.';i++){
-  const values=referencia[i].split('\t').map(v=>{
-    if(v==='\\N')return null;
-    assert.ok(!v.includes('\\'));
-    return v;
-  });
-  registrar('alm_med_cierre_mensual_detalles',campos,values);
-}
 const models=Prisma.dmmf.datamodel.models;
 for(const [tabla,count] of Object.entries(tablas)){
   assert.equal(datos[tabla].length,count,tabla);
@@ -103,8 +96,24 @@ async function importar(tx){
   }
   console.log('Filas insertadas',tablas);
 }
-if(modo==='aplicar') {
-  prisma.$transaction(importar,{timeout:60000}).then(()=>console.log('COMMIT confirmado')).catch(e=>{
+async function comparar(tx) {
+  // Comparar los datos tipados de la fuente, permitiendo registros locales adicionales.
+  for (const [tabla, filas] of Object.entries(datos)) {
+    if (!filas.length) continue;
+    const [resultado] = await tx.$queryRawUnsafe(
+      'SELECT count(*)::int AS distintos FROM (' +
+      'SELECT * FROM json_populate_recordset(NULL::public.' + tabla + ', $1::json) ' +
+      'EXCEPT SELECT * FROM public.' + tabla + ') AS diferencias',
+      JSON.stringify(filas)
+    );
+    assert.equal(resultado.distintos, 0, tabla + ': filas de la fuente ausentes o modificadas');
+    console.log(tabla, filas.length, 'filas coincidentes');
+  }
+}
+if(modo!=='verificar') {
+  prisma.$transaction(modo === 'aplicar' ? importar : comparar,{timeout:60000}).then(()=>{
+    console.log(modo === 'aplicar' ? 'COMMIT confirmado' : 'Comparación finalizada');
+  }).catch(e=>{
     console.error(e.message.slice(-500));
     process.exitCode=1;
   }).finally(()=>prisma.$disconnect());

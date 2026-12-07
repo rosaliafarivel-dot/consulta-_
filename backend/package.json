@@ -22,6 +22,7 @@
     "seed:menus-nuevas-funciones": "node seed/seed-consulta-almacenes-menu.js",
     "seed:enfermeria-demo": "node seed/importar-moscow-demo.js",
     "seed:almacenes": "node scripts/sembrar-datos-almacenes.js",
+    "almacen-medicamentos:importar": "node scripts/importar-almacen-medicamentos.js",
     "test": "jest",
     "farmadoc:importar": "node scripts/importar-farmadoc.js",
     "farmadoc:recordatorio": "node scripts/farmadoc-recordatorio-cierre.js",
