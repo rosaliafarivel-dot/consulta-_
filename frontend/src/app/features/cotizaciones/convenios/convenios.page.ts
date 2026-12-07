@@ -144,6 +144,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
   pago30ConfirmadoBanco = false;
   cuentaBancariaCscra = 'Banco Unión S.A. · Cta. Fiscal Recaudadora N° 1-0000004928124 (CSCyRA)';
   private retomarDirectoAlCargar = false;
+  private irARegistroDepositoAlCargar = false;
 
   get deposito30Registrado(): boolean {
     return Boolean(
@@ -891,6 +892,10 @@ export class ConveniosPage implements OnInit, OnDestroy {
           this.sincronizarMontoTotalDesdeDesglose(true);
           if (usarFechaDeBd) {
             this.restaurarEstadoQrEmpresa(desglose.empresaId);
+          }
+          if (this.irARegistroDepositoAlCargar) {
+            this.irARegistroDepositoAlCargar = false;
+            this.desplazarARegistroDeposito();
           }
 
           if (mostrarNotificacion) {
@@ -2584,8 +2589,22 @@ export class ConveniosPage implements OnInit, OnDestroy {
       return;
     }
     this.retomarDirectoAlCargar = true;
+    this.irARegistroDepositoAlCargar = true;
     this.seleccionarEmpresaConvenio(emp);
     this.toast.exito(`Retomando trámite de ${emp.mpr_razon_social}. Registre el N° de Depósito en el Paso 3.2 y elija las cuotas en el Paso 4.`);
+  }
+
+  private desplazarARegistroDeposito(): void {
+    setTimeout(() => {
+      const bloque = document.getElementById('paso32-registro-deposito');
+      if (bloque) {
+        bloque.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setTimeout(() => {
+        const input = document.getElementById('input-nro-deposito-30') as HTMLInputElement | null;
+        if (input) input.focus({ preventScroll: true });
+      }, 320);
+    }, 180);
   }
 
   private restaurarEstadoQrEmpresa(empresaId: number): void {

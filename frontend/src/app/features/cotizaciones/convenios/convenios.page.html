@@ -1737,7 +1737,7 @@
         </div>
 
         <!-- PASO 3.2: REGISTRAR DEPÓSITO DEL 30% (N° DEPÓSITO, MONTO Y CUENTA) -->
-        <div class="p30-step-box" *ngIf="ordenPago30Generada && !qrVencido">
+        <div id="paso32-registro-deposito" class="p30-step-box" *ngIf="ordenPago30Generada && !qrVencido">
           <div class="p30-step-head">
             <span class="p30-step-badge step-2">Paso 3.2</span>
             <strong>Registrar Depósito del 30% (N° Depósito, Monto y Cuenta)</strong>
@@ -1747,6 +1747,7 @@
             <div class="input-group">
               <label class="input-label">N° de Depósito / Comprobante *:</label>
               <input
+                id="input-nro-deposito-30"
                 #compInicialInput
                 type="text"
                 inputmode="numeric"
