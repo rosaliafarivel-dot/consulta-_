@@ -1111,23 +1111,6 @@
             <ion-icon slot="start" name="refresh-outline"></ion-icon>
             Recalcular desde Base de Datos
           </ion-button>
-          <ion-button
-            size="small"
-            color="warning"
-            [disabled]="exportandoExcel || montoTotal <= 0"
-            (click)="descargarExcelSimulacionActual()">
-            <ion-icon slot="start" name="download-outline"></ion-icon>
-            Exportar Excel (.xlsx)
-          </ion-button>
-          <ion-button
-            size="small"
-            color="dark"
-            fill="outline"
-            [disabled]="montoTotal <= 0 || !ufvDisponibleBcb"
-            (click)="imprimirTablaAmortizacionOficialPdf()">
-            <ion-icon slot="start" name="print-outline"></ion-icon>
-            Imprimir / PDF Oficial
-          </ion-button>
         </div>
       </div>
 
@@ -2047,7 +2030,7 @@
         <ion-button
           fill="outline"
           color="warning"
-          [disabled]="exportandoExcel || montoTotal <= 0"
+          [disabled]="exportandoExcel || montoTotal <= 0 || numeroCuotas < 1 || cuotasSimuladas.length === 0"
           (click)="descargarExcelSimulacionActual()">
           <ion-icon slot="start" name="download-outline"></ion-icon>
           Descargar Excel (.xlsx)
@@ -2055,7 +2038,7 @@
         <ion-button
           fill="outline"
           color="dark"
-          [disabled]="montoTotal <= 0 || !ufvDisponibleBcb"
+          [disabled]="montoTotal <= 0 || !ufvDisponibleBcb || numeroCuotas < 1 || cuotasSimuladas.length === 0"
           (click)="imprimirTablaAmortizacionOficialPdf()">
           <ion-icon slot="start" name="print-outline"></ion-icon>
           Imprimir PDF Oficial
