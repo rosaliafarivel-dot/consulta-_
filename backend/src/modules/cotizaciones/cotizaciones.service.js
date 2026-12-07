@@ -854,6 +854,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   const id = enteroPositivo(empresaId, 'empresaId');
   const integracion = require('../gestion-planillas/portal-integracion.service');
   const preparar = async periodo => prepararDeclaracionPortal(id, periodo, req);
+  if (payload.accion === 'candidatos-pagador') return integracion.candidatosPagador(id, payload);
   if (payload.accion === 'verificar') {
     return integracion.verificarPeriodo(id, payload.periodo, payload.seleccion, payload.anteriores, preparar);
   }

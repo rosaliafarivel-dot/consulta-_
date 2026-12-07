@@ -1877,13 +1877,17 @@
         </ng-template>
 
         <div class="declaration-action-box" *ngIf="!declaracionFinalizada">
+          <app-selector-pagador [trabajadores]="trabajadoresPagador" [ocupado]="declarandoEnLinea"
+            (seleccion)="pagadorPresentacion = $event"></app-selector-pagador>
+          <p *ngIf="errorPagador" role="alert">{{ errorPagador }}</p>
+          <p class="terms-note">La persona designada será registrada como representante/pagador para la presentación presencial de la documentación y firma del Recibo de Ingreso Oficial. Podrá modificar esta designación posteriormente desde Mis declaraciones.</p>
           <label class="revision-conformidad">
             <input type="checkbox" [(ngModel)]="conformidad" [disabled]="declarandoEnLinea" />
             He revisado la información y los documentos correspondientes a los períodos seleccionados y manifiesto mi conformidad con los datos declarados.
           </label>
           <p class="terms-note">Al presentar, se generará un CUT por período y se habilitarán la descarga y la impresión definitivas.</p>
           <p class="mensaje-revision error-revision" *ngIf="errorPresentacion" role="alert">{{ errorPresentacion }}</p>
-          <button type="button" class="btn-primary-hero" [disabled]="!conformidad || declarandoEnLinea || generandoPdf" (click)="declararPlanilla()">
+          <button type="button" class="btn-primary-hero" [disabled]="!conformidad || !pagadorPresentacion || declarandoEnLinea || generandoPdf" (click)="declararPlanilla()">
             <ion-spinner *ngIf="declarandoEnLinea" name="crescent"></ion-spinner>
             {{ declarandoEnLinea ? 'Presentando…' : 'Presentar declaración' }}
           </button>
@@ -1932,6 +1936,24 @@
             </div>
           </div>
           <p class="hdp-guia">Abre el PDF para imprimirlo desde el visor o descárgalo para guardarlo.</p>
+          <section *ngIf="!historialEsBorrador" aria-label="Representante/Pagador designado">
+            <h4>Representante/Pagador designado</h4>
+            <p *ngIf="pagadorHistorial as pagador">
+              {{ pagador.nombre }} · {{ pagador.documento }}{{ pagador.complemento ? '-' + pagador.complemento : '' }}
+              · {{ pagador.tipo === 'TRABAJADOR' ? 'Trabajador de la empresa' : 'Otro' }}
+              · Actualizado {{ pagador.fecha | date:'short':'-0400' }}
+            </p>
+            <p *ngIf="!pagadorHistorial && !cargandoPagador && !errorPagador">Representante/pagador pendiente de designación</p>
+            <p *ngIf="errorPagador" role="alert">{{ errorPagador }}</p>
+            <button type="button" class="btn-secondary" *ngIf="!editandoPagador" [disabled]="cargandoPagador"
+              (click)="editandoPagador = true">Cambiar representante/pagador</button>
+            <ng-container *ngIf="editandoPagador">
+              <app-selector-pagador [trabajadores]="trabajadoresPagadorHistorial" [ocupado]="cargandoPagador"
+                (seleccion)="nuevoPagador = $event"></app-selector-pagador>
+              <button type="button" class="btn-secondary" [disabled]="cargandoPagador" (click)="editandoPagador = false; nuevoPagador = null">Cancelar</button>
+              <button type="button" class="btn-primary-hero" [disabled]="!nuevoPagador || cargandoPagador" (click)="guardarPagadorHistorial()">Guardar designación</button>
+            </ng-container>
+          </section>
           <ol class="pdf-download-list">
             <li class="pdf-download-item" *ngFor="let doc of documentosDescargaHistorial">
               <div class="pdf-item-info">

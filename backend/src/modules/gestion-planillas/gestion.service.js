@@ -404,6 +404,9 @@ async function decidir(id, body, usuario, controlar = false) {
   } else {
     try {
     await transaccion(id, body.revision, usuario, async (tx, d, responsable) => {
+      if (body.tipo === 'APROBADA' && require('./recibos-institucionales').aplica(d)) {
+        falla('Abra la revisión del empleador para comprobar los dos recibos antes de aprobar.', 422);
+      }
       if (requiereExplicacionExcepcional(d)) exigirExplicacionExcepcional();
       const revision = requisitos(d);
       if (documentosPendientes(revision)) throw new ApiError(422, 'documentos_pendientes', mensajeDocumentosPendientes);

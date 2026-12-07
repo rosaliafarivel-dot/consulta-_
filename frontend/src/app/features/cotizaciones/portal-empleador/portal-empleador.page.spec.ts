@@ -10,6 +10,7 @@ import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { EvolucionMoraComponent } from './evolucion-mora.component';
 import { ValidacionPlanillasComponent } from './validacion-planillas.component';
+import { SelectorPagadorComponent } from './selector-pagador.component';
 import { PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { CotizacionesService } from '../../../core/services/cotizaciones.service';
 import { StorageService } from '../../../core/services/storage.service';
@@ -61,7 +62,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     verificar = jasmine.createSpy('verificarPeriodoPortal').and.callFake(() => of({ verificacion: `verificado-${page.mes}`, portal: fuenteDocumental() }));
     presentar = jasmine.createSpy('presentarPeriodosPortal').and.returnValue(throwError(() => ({ error: { error: { message: 'UFV no disponible' } } })));
     await TestBed.configureTestingModule({
-      declarations: [PortalEmpleadorPage, EvolucionMoraComponent, ValidacionPlanillasComponent],
+      declarations: [PortalEmpleadorPage, EvolucionMoraComponent, ValidacionPlanillasComponent, SelectorPagadorComponent],
       imports: [CommonModule, FormsModule, HttpClientTestingModule, IonicModule.forRoot({ animated: false })],
       providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },
         { provide: Router, useValue: {} },
@@ -73,7 +74,9 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
           autogenerarPlanillaPortal: () => of({ trabajadores: [] }),
           previsualizarLiquidacionPortal: consultar,
           verificarPeriodoPortal: verificar,
-          presentarPeriodosPortal: presentar
+          presentarPeriodosPortal: presentar,
+          candidatosPagador: () => of([]),
+          consultarPagador: () => of({ representante: null, trabajadores: [] })
         } }
       ]
     }).compileComponents();
@@ -843,6 +846,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     dashboard();
     verificarPeriodo();
     page.conformidad = true;
+    page.pagadorPresentacion = { tipo: 'OTRO', nombre: 'Persona QA', documento: '12345' };
     page.declararPlanilla();
     expect(page.pasoActual).toBe(5);
     expect(page.declaracionFinalizada).toBeNull();
@@ -887,6 +891,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     presentar.and.returnValue(of([{ ...fuenteDocumental(), periodoGestion: 2026, periodoMes: 8,
       codigoTramite: 'NTC-LP-26-000099', presentadaEn: '2026-10-29T14:00:00Z' }]));
     page.conformidad = true;
+    page.pagadorPresentacion = { tipo: 'OTRO', nombre: 'Persona QA', documento: '12345' };
     page.declararPlanilla();
     fixture.detectChanges();
     expect(element.querySelector('.cut-success-view')?.textContent).toContain('Edificio Gaby, Av. 6 de Agosto');

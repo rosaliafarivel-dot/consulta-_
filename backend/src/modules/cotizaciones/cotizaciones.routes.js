@@ -226,6 +226,15 @@ portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data:
 
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
+portalEmpleador.get('/tramites/:codigo/representante-pagador', asyncPortal(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ data: await require('../gestion-planillas/representante-pagador').consultar(req.portal.empresaId, req.params.codigo) });
+}));
+portalEmpleador.patch('/tramites/:codigo/representante-pagador', asyncPortal(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const { empresaId, ...cambio } = req.body || {};
+  res.json({ data: await require('../gestion-planillas/representante-pagador').cambiar(req.portal.empresaId, req.params.codigo, cambio) });
+}));
 portalEmpleador.post('/tramites/:codigo/documentos/:tipo', asyncPortal(async (req, res) => {
   const doc = await require('../trazabilidad-documental/portal').propio(req.params.codigo, req.portal.empresaId, req.params.tipo);
   require('../trazabilidad-documental/documentos.service').enviar(res, doc);
