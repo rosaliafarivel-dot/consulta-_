@@ -562,12 +562,12 @@
         </div>
       </div>
 
-      <div class="loading-row" *ngIf="cargandoDetalleConvenio">
+      <div class="loading-row" *ngIf="vistaDetalleConvenio === 'cuotas' && cargandoDetalleConvenio">
         <ion-spinner name="crescent"></ion-spinner>
         <span>Cargando tabla de amortización...</span>
       </div>
 
-      <div class="table-responsive" *ngIf="!cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
+      <div class="table-responsive" *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
         <table class="custom-table excel-amortizacion-table">
           <thead>
             <tr>
@@ -703,52 +703,6 @@
                   <button
                     type="button"
                     (click)="abrirMotivoCobroConcepto(item)"
-                    style="background: transparent; border: 0; color: var(--ion-color-primary, #2563eb); text-decoration: underline; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                    <ion-icon name="link-outline"></ion-icon>
-                    Ver por qué se cobra
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h4 style="margin: 10px 0 8px; font-size: 13.5px; font-weight: 700; color: var(--text-primary);">
-          2. Cuotas Pendientes por Amortizar ({{ kardexCobroCuotasPendientes.length }})
-        </h4>
-        <div class="empty-state" *ngIf="kardexCobroCuotasPendientes.length === 0">
-          <ion-icon name="checkmark-done-circle-outline" color="success"></ion-icon>
-          <p>Este convenio no tiene cuotas pendientes por cobrar; toda la deuda fue amortizada.</p>
-        </div>
-        <div class="table-responsive" *ngIf="kardexCobroCuotasPendientes.length > 0">
-          <table class="custom-table">
-            <thead>
-              <tr>
-                <th>Cuota</th>
-                <th>Vencimiento</th>
-                <th class="text-right">Capital (Bs)</th>
-                <th class="text-right">Interés 1% (Bs)</th>
-                <th class="text-right">Cuota Base (Bs)</th>
-                <th class="text-right">Cuota UFVs</th>
-                <th class="text-center">Estado</th>
-                <th class="text-center">Sustento (Enlace)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let cuota of kardexCobroCuotasPendientes">
-                <td><strong>#{{ cuota.numeroCuota }}</strong></td>
-                <td>{{ cuota.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
-                <td class="text-right">Bs {{ cuota.capitalCuota | number:'1.2-2' }}</td>
-                <td class="text-right">Bs {{ cuota.interesCuota | number:'1.2-2' }}</td>
-                <td class="text-right"><strong>Bs {{ cuota.totalCuota | number:'1.2-2' }}</strong></td>
-                <td class="text-right">{{ (cuota.cuotaUfv || 0) | number:'1.2-2' }} UFV</td>
-                <td class="text-center">
-                  <span class="status-pill" [ngClass]="cuota.estado.toLowerCase()">{{ cuota.estado }}</span>
-                </td>
-                <td class="text-center">
-                  <button
-                    type="button"
-                    (click)="abrirMotivoCobroCuota(cuota)"
                     style="background: transparent; border: 0; color: var(--ion-color-primary, #2563eb); text-decoration: underline; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
                     <ion-icon name="link-outline"></ion-icon>
                     Ver por qué se cobra
