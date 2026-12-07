@@ -3343,6 +3343,13 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
     const mesesPlazo = esMinera ? 2 : 1;
     return new Date(Date.UTC(Number(gestion), Number(mes) + mesesPlazo, 0)).toISOString().slice(0, 10);
   };
+  const estaPeriodoVencidoParaConvenio = (gestion, mes, estadoCoactivo) => {
+    if (estadoCoactivo?.enInformeCoactivo) return true;
+    const fVenc = calcularVencimientoPorSector(gestion, mes);
+    const dRep = new Date(`${fechaReporteStr}T12:00:00Z`);
+    const dVenc = new Date(`${fVenc}T12:00:00Z`);
+    return dRep.getTime() > dVenc.getTime();
+  };
 
   const periodosCubiertosPorPlanilla = new Set();
 
@@ -3351,12 +3358,18 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
       const cap = Number(p.totalAporte) || 0;
       if (cap <= 0) continue;
 
+      const estadoCoactivo = obtenerEstadoCoactivoPeriodo(p.periodoGestion, p.periodoMes);
+      // Regla de mora: solo entran a Plan de Pagos los períodos ya vencidos (diasMora > 0) o en Informe Coactivo.
+      // Los períodos vigentes dentro de plazo (ej. mes actual o siguiente aún no vencido) se declaran y pagan normalmente.
+      if (!estaPeriodoVencidoParaConvenio(p.periodoGestion, p.periodoMes, estadoCoactivo)) {
+        periodosCubiertosPorPlanilla.add(`${p.periodoGestion}-${p.periodoMes}`);
+        continue;
+      }
+
       periodosCubiertosPorPlanilla.add(`${p.periodoGestion}-${p.periodoMes}`);
       const nombreMes = (NOMBRES_MESES[p.periodoMes - 1] || `Mes ${p.periodoMes}`).toLowerCase();
       const etiqueta = `${nombreMes} ${p.periodoGestion}`;
       etiquetasPeriodos.push(etiqueta);
-
-      const estadoCoactivo = obtenerEstadoCoactivoPeriodo(p.periodoGestion, p.periodoMes);
       const estadoUpper = String(p.estado || '').toUpperCase();
       const cantidadDetalles = Number(p._count?.detalles || 0);
       const realmenteSubida =
@@ -3450,6 +3463,8 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
     // Filas en MatrizControlAportes sin planilla subida: aplicar Tasación si tiene Informe Coactivo, o habilitar regularización
     for (const m of matrizSinPlanilla) {
       const estadoCoactivo = obtenerEstadoCoactivoPeriodo(m.periodoGestion, m.periodoMes);
+      // Excluir períodos aún dentro de plazo (no vencidos) que no tienen Informe Coactivo
+      if (!estaPeriodoVencidoParaConvenio(m.periodoGestion, m.periodoMes, estadoCoactivo)) continue;
       const calculadoPorTasacion = Boolean(estadoCoactivo.enInformeCoactivo);
       const refTasacion = calculadoPorTasacion
         ? obtenerPlanillaReferenciaTasacion(m.periodoGestion, m.periodoMes)
@@ -4507,11 +4522,14 @@ async function listarResumenMoraEmpresas() {
           },
           select: {
             id: true,
+            periodoGestion: true,
+            periodoMes: true,
             estadoAporte: true,
             montoAdeudado: true,
             planillaSalariosId: true,
           },
         },
+        sector: true,
       },
     }),
     prisma.planillaSalarios.findMany({
@@ -4522,6 +4540,8 @@ async function listarResumenMoraEmpresas() {
       select: {
         id: true,
         empresaId: true,
+        periodoGestion: true,
+        periodoMes: true,
         totalAporte: true,
       },
     }),
@@ -4535,13 +4555,24 @@ async function listarResumenMoraEmpresas() {
     planillasPorEmpresa.get(p.empresaId).push(p);
   }
 
+  const hoyIsoResumen = new Date().toISOString().slice(0, 10);
+  const periodoVencidoResumen = (sector, gestion, mes, estadoAporte) => {
+    if (String(estadoAporte || '').toUpperCase() === 'COACTIVO') return true;
+    const esMineraEmp = String(sector || 'SERVICIOS').toUpperCase().includes('MINER');
+    const mesesPlazo = esMineraEmp ? 2 : 1;
+    const fVenc = new Date(Date.UTC(Number(gestion), Number(mes) + mesesPlazo, 0)).toISOString().slice(0, 10);
+    return hoyIsoResumen > fVenc;
+  };
+
   return empresas.map(e => {
-    const periodosMatriz = e.matrizAportes || [];
+    const periodosMatriz = (e.matrizAportes || []).filter(m =>
+      periodoVencidoResumen(e.sector, m.periodoGestion, m.periodoMes, m.estadoAporte)
+    );
     const idsPlanillasContadas = new Set(
       periodosMatriz.map(m => m.planillaSalariosId).filter(Boolean)
     );
     const planillasExtra = (planillasPorEmpresa.get(e.id) || []).filter(
-      p => !idsPlanillasContadas.has(p.id)
+      p => !idsPlanillasContadas.has(p.id) && periodoVencidoResumen(e.sector, p.periodoGestion, p.periodoMes, '')
     );
     const totalPeriodos = periodosMatriz.length + planillasExtra.length;
     const montoReferencial = redondear(

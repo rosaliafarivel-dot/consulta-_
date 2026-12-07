@@ -13,9 +13,24 @@ const titulos = {
 };
 const tiposRestringidos = ['COT_01', 'PAQUETE_TRAMITE'];
 
-async function cotBloqueado(empresaId) {
+const NOMBRES_MESES_PORTAL = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+async function cotBloqueado(empresaId, gestion = null, mes = null) {
   const convenio = await require('../cotizaciones/cotizaciones.service').obtenerHabilitacionPlanillasEmpresa(empresaId);
-  return convenio?.habilitado && convenio.cotBloqueado;
+  if (!(convenio?.habilitado && convenio.cotBloqueado)) return false;
+  if (gestion && mes && Array.isArray(convenio.mesesHabilitados) && convenio.mesesHabilitados.length > 0) {
+    const nombreMes = NOMBRES_MESES_PORTAL[Number(mes) - 1] || '';
+    const claveNum = `${Number(gestion)}-${String(Number(mes)).padStart(2, '0')}`;
+    const claveTxt = `${nombreMes} ${Number(gestion)}`.toLowerCase();
+    return convenio.mesesHabilitados.some(m => {
+      const norm = String(m || '').trim().toLowerCase();
+      return norm === claveTxt || norm === claveNum;
+    });
+  }
+  return true;
 }
 
 async function alcancePortal(empresaId) {
@@ -96,7 +111,7 @@ async function propio(codigo, empresaId, tipo) {
   if (!planilla && !previo?.datos?.original) {
     throw new ApiError(404, 'tramite_no_encontrado', 'Documento no disponible para este trámite.');
   }
-  if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId)) {
+  if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId, original.periodoGestion, original.periodoMes)) {
     throw new ApiError(403, 'cot01_bloqueado', 'El formulario COT-01 seguirá bloqueado hasta la cancelación del convenio.');
   }
   const original = planilla || { ...previo.datos.original, id: previo.planillaId, empresaId };
