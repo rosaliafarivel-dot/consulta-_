@@ -167,15 +167,63 @@ function requisitosCierre(op, periodos, financiera, checklists) {
 async function presentar(db, op, u, bloqueo = null) {
   const financiera = conciliacion(op);
   const ds = await expedientes(db, op);
+  const formatos = require('./recibos-institucionales');
+  const representantes = await formatos.designaciones(db, ds);
+  const recibosInstitucionales = representantes.length && op.estado === 'APROBADA' ? await db.documentoEmitido.findMany({
+    where: { expediente: { origen: 'OPERACION_PAGO', referencia: op.id }, tipo: { in: Object.keys(formatos.tipos) } },
+    select: { uuid: true, tipo: true, titulo: true },
+  }) : [];
   const documentos = ds.map(d => ({ ...require('./gestion.service').presentar(d, u),
     requisitos: revisionDocumental(d, financiera.pago), situacion: reglas.situacion(d, financiera.pago) }));
   const evidencias = ds.flatMap(d => d.documentos.filter(a => a.tipo === 'PAGO').map(archivo => ({ declaracionId: d.id, archivo })));
-  return { id: op.id, empresaId: op.empresaId, revision: op.revision, estado: op.estado, total: op.total.toFixed(2),
+  return { id: op.id, empresaId: op.empresaId, tipoEmpleador: ds[0]?.empresa?.tipoEmpleador,
+    revision: op.revision, estado: op.estado, total: op.total.toFixed(2),
     periodos: documentos, evidencias, comprobantes: op.comprobantes.filter(c => c.estado !== 'RETIRADO').map(({ evidencias, ...c }) => ({
       ...c, adjunto: evidencias.find(a => a.id === c.evidencia) || null,
     })), financiera,
-    recibo: op.recibo, bloqueo,
+    recibo: op.recibo, bloqueo, representantes, recibosInstitucionales,
+    revisionRecibos: representantes.length ? formatos.huellaVista(op, representantes) : null,
     cierre: op.estado === 'ABIERTA' ? requisitosCierre(op, ds, financiera, documentos.map(d => d.requisitos)) : null };
+}
+
+async function previsualizarRecibos(id, revision, usuario) {
+  return mutar(id, usuario, revision, async (tx, op, u) => {
+    exigirAbierta(op);
+    const ds = await expedientes(tx, op);
+    const financiera = conciliacion(op);
+    const cierre = requisitosCierre(op, ds, financiera, ds.map(d => revisionDocumental(d, financiera.pago)));
+    if (cierre.pendientes.length || cierre.impedimentos.length) falla(cierre.pendientes[0] || cierre.impedimentos[0], 422);
+    const formatos = require('./recibos-institucionales');
+    const representantes = await formatos.designaciones(tx, ds);
+    if (!representantes.length) falla('Esta revisión usa el formato de recibo histórico.', 422);
+    const datos = formatos.contexto(op, ds, financiera.pago, representantes, new Date());
+    const archivos = await Promise.all(Object.entries(formatos.tipos).map(async ([tipo, titulo]) => ({
+      tipo, titulo, pdf: (await formatos.renderizar(tipo, datos, true)).toString('base64'),
+    })));
+    const revisionVista = formatos.huellaVista(op, representantes);
+    return { revision: revisionVista, confirmacion: formatos.confirmacionVista(revisionVista, u.id), archivos };
+  });
+}
+
+async function archivoReciboInstitucional(id, uuid, usuario) {
+  await actor(usuario, true);
+  const formatos = require('./recibos-institucionales');
+  return require('../trazabilidad-documental/documentos.service').consultar(uuid, {
+    tipo: { in: Object.keys(formatos.tipos) },
+    expediente: { origen: 'OPERACION_PAGO', referencia: id },
+  }, true);
+}
+
+async function historialPagadores(id, usuario) {
+  await actor(usuario, true);
+  const op = await cargar(prisma, id);
+  if (!op) falla('Revisión no encontrada.', 404);
+  const grupos = await require('./recibos-institucionales').designaciones(prisma, await expedientes(prisma, op));
+  return Promise.all(grupos.map(async ({ id: declaracionId, periodos }) => ({
+    periodos, versiones: await prisma.representantePagadorGestion.findMany({
+      where: { declaracionId }, orderBy: { version: 'desc' },
+    }),
+  })));
 }
 
 async function detalle(id, usuario) {
@@ -375,7 +423,16 @@ async function decidir(id, body, usuario) {
     if (ds.some(reglas.requiereExplicacionExcepcional)) reglas.exigirExplicacionExcepcional();
     if (cierre.pendientes.length) throw new ApiError(422, 'documentos_pendientes', cierre.pendientes[0]);
     if (aprobar && cierre.impedimentos.length) falla(cierre.impedimentos[0], 422);
+    let datosInstitucionales = null;
+    const formatos = require('./recibos-institucionales');
     if (aprobar) {
+      const representantes = await formatos.designaciones(tx, ds);
+      if (representantes.length) {
+        if (body.revisionRecibos !== formatos.confirmacionVista(formatos.huellaVista(op, representantes), u.id)) {
+          throw new ApiError(409, 'recibos_desactualizados', 'Revise la vista previa con la designación y los importes actuales antes de emitir.');
+        }
+        datosInstitucionales = formatos.contexto(op, ds, financiera.pago, representantes, new Date());
+      }
       for (const c of op.comprobantes.filter(c => c.estado === 'ACEPTADO' && c.evidencia)) {
         await validarVinculoEvidencia(tx, op, c, c.evidencia);
       }
@@ -390,7 +447,8 @@ async function decidir(id, body, usuario) {
       if (d.planillaId) await tx.planillaSalarios.update({ where: { id: d.planillaId }, data: { estado: body.tipo } });
     }
     if (aprobar) {
-      const recibo = await require('./recibos').emitirOperacion(tx, op, ds, decisiones[0], u.nombre, financiera.pago);
+      const recibo = await require('./recibos').emitirOperacion(tx, op, ds, decisiones[0], u.nombre, financiera.pago, datosInstitucionales?.representantes);
+      if (datosInstitucionales) await formatos.emitir(tx, op, decisiones[0], datosInstitucionales);
       for (const d of ds) {
         const [gestion, mes] = d.periodo.split('-').map(Number);
         await require('./gestion.service').regularizarMatriz(tx, d, financiera.pago.fechaPago, recibo.numero, gestion, mes);
@@ -402,4 +460,4 @@ async function decidir(id, body, usuario) {
   });
 }
 
-module.exports = { consultarSeleccion, abrir, contextoExpediente, detalle, ajustar, comprobante, disponibilidad, adjuntarEvidencia, evidencia, decidir, selectRecibo };
+module.exports = { consultarSeleccion, abrir, contextoExpediente, detalle, ajustar, comprobante, disponibilidad, adjuntarEvidencia, evidencia, decidir, selectRecibo, previsualizarRecibos, archivoReciboInstitucional, historialPagadores };

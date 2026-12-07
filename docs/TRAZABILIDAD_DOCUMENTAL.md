@@ -52,6 +52,7 @@ Cada fila oficial usa el motor para emitir e insertar QR y UUID, vincular el exp
 | FORM-COT-01 | Portal y Ventanilla | jsPDF y AutoTable, `portal-documentos-plantilla.ts` | Planilla salarial | Integrado |
 | Paquete documental del trámite | Portal | PDF-LIB concatena las plantillas anteriores | Planilla salarial | Integrado |
 | Recibo oficial de aportes AF-06, individual y consolidado | Cotizaciones y Portal | PDF-LIB, `af06.js` y `recibos.js` | Planilla, declaración u operación consolidada | Integrado |
+| Recibo de Ingreso Oficial y Recibo de Pago de Aportes | Gestión de Planillas y Portal | PDF-LIB, `recibos-institucionales.js` | Operación de pago del Portal | Integrado |
 | Boleta complementaria | Cotizaciones y Portal | PDF-LIB, `recibos.js` | Expediente del recibo individual | Integrado |
 | Kárdex de Cotizaciones | Matriz general | PDF-LIB, `kardex-pdf.js` | Empresa, gestión y selección de consulta | Integrado |
 | Matriz general de aportes | Matriz general | PDF-LIB, `matriz-general-pdf.js` | Gestión y selección de consulta | Integrado |

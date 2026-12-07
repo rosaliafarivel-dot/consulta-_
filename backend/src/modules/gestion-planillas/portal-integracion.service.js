@@ -6,6 +6,7 @@ const { falla, dinero, diaBolivia } = require('./reglas');
 const portalPeriodos = require('../cotizaciones/portal-empleador-periodos.service');
 const { obtenerBaseUltimaPlanillaPresentada } = require('../../services/liquidacion-portal.service');
 const { jwtSecret } = require('../../config/env');
+const pagadores = require('./representante-pagador');
 const json = v => JSON.parse(JSON.stringify(v));
 const claveValida = clave => typeof clave === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(clave);
 const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v;
@@ -140,6 +141,15 @@ async function verificarPeriodo(empresaId, periodo, seleccion, anteriores, prepa
 }
 
 const claveMesOperacion = (clave, periodo, i) => i === 0 ? clave : `${clave}:${claveMes(periodo)}`;
+async function candidatosPagador(empresaId, payload) {
+  const periodos = ordenarPeriodos(payload.periodos);
+  const planillas = periodos.map(p => {
+    if (leerVerificacion(empresaId, p).huella !== huellaPeriodo(p)) falla('Vuelva a verificar los períodos antes de elegir al pagador.', 422);
+    return { periodo: claveMes(p), detalles: (p.trabajadores || p.lineas || p.detalles || []).map(t => ({ ciTrabajador: t.ci || t.ciTrabajador })) };
+  });
+  return pagadores.candidatos(prisma, empresaId, planillas);
+}
+
 async function guardarConjunto(empresaId, payload, preparar) {
   const { claveOperacion: clave, conformidad } = payload;
   if (conformidad !== true || !claveValida(clave)) falla('Registre su conformidad para confirmar la presentación.');
@@ -152,6 +162,10 @@ async function guardarConjunto(empresaId, payload, preparar) {
     if (expediente.empresaId !== empresaId || original?.portalDatos?.grupo?.huella !== huellaGrupo) {
       falla('El identificador de presentación pertenece a otro contenido.', 409);
     }
+    const designacionOriginal = original?.portalDatos?.grupo?.huellaPagador;
+    if (designacionOriginal && designacionOriginal !== huella(pagadores.validar(payload.representantePagador))) {
+      falla('El identificador de presentación pertenece a otra designación de pagador.', 409);
+    }
     if (periodos.length === 1) return [original];
     const restantes = await db.declaracionGestion.findMany({ where: { empresaId, envioId: { in: periodos.slice(1).map((p, i) => `PORTAL:${claveMesOperacion(clave, p, i + 1)}`) } }, orderBy: { periodo: 'asc' } });
     if (restantes.length !== periodos.length - 1) falla('La operación confirmada tiene expedientes faltantes.', 409);
@@ -159,6 +173,7 @@ async function guardarConjunto(empresaId, payload, preparar) {
   }
   const anterior = await recuperar(prisma);
   if (anterior) return anterior;
+  const representante = pagadores.validar(payload.representantePagador);
   const preparadas = [];
   for (const p of periodos) {
     const verificacion = leerVerificacion(empresaId, p);
@@ -184,18 +199,21 @@ async function guardarConjunto(empresaId, payload, preparar) {
       }
     }
     const conformidadPortal = { usuario: `empleador-${empresaId}`, fecha, grupoId: clave, periodos: periodos.map(claveMes) };
-    const grupo = { id: clave, huella: huellaGrupo, conformidad: conformidadPortal,
+    const grupo = { id: clave, huella: huellaGrupo, huellaPagador: huella(representante), conformidad: conformidadPortal,
       periodos: preparadas.map(({ gestion, mes, datos }) => ({ gestion, mes, regional: datos.formulario.regionalMora,
         salarioCotizable: new Prisma.Decimal(datos.totales.totalGanadoGlobal).plus(datos.tabla2_diferenciaSmn.totalDiferenciaSmn).toNumber(),
         liquidacion: { ...datos.liquidacion, puntos: [] } })) };
+    let ancla;
     for (const [i, preparada] of preparadas.entries()) {
       const p = await guardarPeriodo(tx, preparada, fecha, grupo);
-      await presentar(tx, p, claveMesOperacion(clave, preparada, i), fecha, conformidadPortal);
+      const declaracion = await presentar(tx, p, claveMesOperacion(clave, preparada, i), fecha, conformidadPortal);
+      ancla ||= declaracion.id;
       await portalPeriodos.sincronizarMatrizPortalTx(tx, {
         empresaId, periodoGestion: preparada.gestion, periodoMes: preparada.mes, planillaSalariosId: p.id,
         montoAdeudado: preparada.datos.liquidacion.resultado.totalLiquidacionMora, observacion: `Declarada en Portal (${p.codigoTramite})`,
       });
     }
+    await pagadores.guardar(tx, empresaId, ancla, 1, representante, preparadas.map(p => ({ periodo: claveMes(p), detalles: p.lineas })));
     return recuperar(tx);
   }, opcionesTransaccion);
 }
@@ -233,4 +251,4 @@ async function consultaPropia(codigo, empresaId) {
   if (!fila) falla('Declaración no encontrada en su empresa.', 404);
   return fila;
 }
-module.exports = { guardar, guardarConjunto, verificarPeriodo, historial, consultaPropia, recuperarEnvio, huellaSolicitud };
+module.exports = { guardar, guardarConjunto, verificarPeriodo, historial, consultaPropia, recuperarEnvio, huellaSolicitud, candidatosPagador };

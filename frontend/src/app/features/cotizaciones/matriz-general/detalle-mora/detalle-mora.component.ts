@@ -81,6 +81,27 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
 
   get opcionesTipo(): string[] { return this.tipos; }
 
+  private contarDocumentosMora(e: EmpresaMora): { na: number; nc: number; ic: number } {
+    const avisos = new Set<string>();
+    const cargos = new Set<string>();
+    const informes = new Set<string>((e.informes || []).map(i => i.numeroInforme).filter(Boolean));
+    for (const p of e.detallePeriodos || []) {
+      if (p.aviso?.numeroNota) avisos.add(p.aviso.numeroNota);
+      if (p.cargo?.numeroNota) cargos.add(p.cargo.numeroNota);
+      if (p.informe?.numeroInforme) informes.add(p.informe.numeroInforme);
+    }
+    return { na: avisos.size, nc: cargos.size, ic: informes.size };
+  }
+
+  pildorasDocumentosMora(e: EmpresaMora): { clave: string; etapa: EstadoPrincipalMora; cantidad: number; titulo: string }[] {
+    const { na, nc, ic } = this.contarDocumentosMora(e);
+    const items: { clave: string; etapa: EstadoPrincipalMora; cantidad: number; titulo: string }[] = [];
+    if (ic) items.push({ clave: 'IC', etapa: 'PROCESO_COACTIVO', cantidad: ic, titulo: `${ic} ${ic === 1 ? 'Informe Coactivo' : 'Informes Coactivos'}` });
+    if (nc) items.push({ clave: 'NC', etapa: 'NOTA_DE_CARGO', cantidad: nc, titulo: `${nc} ${nc === 1 ? 'Nota de Cobro' : 'Notas de Cobro'}` });
+    if (na) items.push({ clave: 'NA', etapa: 'NOTA_DE_AVISO', cantidad: na, titulo: `${na} ${na === 1 ? 'Nota de Aviso' : 'Notas de Aviso'}` });
+    return items;
+  }
+
   ngOnInit(): void {
     this.cargar();
     this.form.controls.q.valueChanges.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargar());

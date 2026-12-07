@@ -27,6 +27,7 @@ test('toda generación de PDF en Cotizaciones, Mora y Portal está inventariada'
     [frontend + 'portal-empleador/services/portal-documentos-plantilla.ts']: 3,
     [gestion + 'af06.js']: 1,
     [gestion + 'recibos.js']: 1,
+    [gestion + 'recibos-institucionales.js']: 1,
     [gestion + 'kardex-pdf.js']: 1,
     [gestion + 'matriz-general-pdf.js']: 1,
     [gestion + 'estado-ingresos-pdf.js']: 1,
@@ -61,6 +62,8 @@ test('los puntos de entrega y emisión oficiales llaman al registro central', ()
   }
   expect(fuentes.get(gestion + 'recibos.js')).toMatch(/trazabilidad\.emitir\(/);
   expect(fuentes.get(gestion + 'recibos.js')).toMatch(/trazabilidad\.enviar\(res, recibo\.documento\)/);
+  expect(fuentes.get(gestion + 'recibos-institucionales.js')).toMatch(/registro\.emitir\(\{/);
+  expect(fuentes.get(gestion + 'gestion.routes.js')).toMatch(/\.enviar\(res, documento\)/);
   expect(fuentes.get(gestion + 'gestion.routes.js')).toMatch(/\.enviar\(res, pdf\)/);
   expect(fuentes.get(cot + 'cotizaciones.routes.js')).toMatch(/\.enviar\(res, doc\)/);
   expect(fuentes.get(cot + 'cotizaciones.routes.js')).toMatch(/registroDocumental\(\)\.enviar\(res, await .*emitirDetalle/);

@@ -9,6 +9,7 @@ const ApiError = require('../../utils/api-error');
 const { prepararPeriodos, calcularPeriodo, liquidarPeriodo, calcularGastosJudiciales, decimal, moneda, totalizar, parte,
   ESTADOS, diaLocalBolivia, fechaCivilIso, evaluarActuacion, seguimientoConvenio, informeActivo } = require('./mora-periodos');
 const { cargarMapaFeriados, feriadosParaEmpresa, sumarDiasHabiles } = require('./feriados-mora');
+const { generarNumeroInformeCoactivo } = require('./correlativo-informe-coactivo');
 
 async function obtenerMapaFeriados() {
   if (!prisma.rrhhFeriado?.findMany) return null;
@@ -506,8 +507,9 @@ async function emitirDocumento(empresaId, periodo, tipo, usuarioId, opciones = {
         recargo3Pct: gastos, totalConRecargo: moneda(decimal(p.totalDevengados).plus(gastos)),
       } });
     } else if (tipo === 'informe' && (!opciones.notaCargoId || opciones.notaCargoId === p.cargo.id)) {
+      const numeroInforme = opciones.numero || await generarNumeroInformeCoactivo(tx, hoy);
       documento = await tx.informeCoactivo.create({ data: {
-        ...comunes, notaCargoId: p.cargo.id, numeroInforme: opciones.numero || `INF-COAC-${sufijo}`, montoCoactivo: p.total,
+        ...comunes, notaCargoId: p.cargo.id, numeroInforme, montoCoactivo: p.total,
         detallePeriodos: JSON.stringify([periodo]), abogadoId: opciones.abogadoId,
       } });
     } else {
@@ -563,8 +565,9 @@ async function avanzarEtapasEmpresa(empresaId, ahora = new Date(), { usuarioId =
           resumen.cargos += 1;
           cambio = true;
         } else if (p.actuacion.tipo === 'informe' && p.cargo && !p.informe) {
+          const numeroInforme = await generarNumeroInformeCoactivo(tx, fechaDoc);
           await tx.informeCoactivo.create({ data: {
-            ...comunes, notaCargoId: p.cargo.id, numeroInforme: `INF-COAC-AUTO-${sufijo}`,
+            ...comunes, notaCargoId: p.cargo.id, numeroInforme,
             montoCoactivo: p.total ?? 0, detallePeriodos: JSON.stringify([p.periodo]), estadoProceso: 'EN_PROCESO',
           } });
           resumen.informes += 1;

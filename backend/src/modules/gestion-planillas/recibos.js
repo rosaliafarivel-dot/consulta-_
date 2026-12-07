@@ -84,7 +84,7 @@ async function emitir(tx, d, decision, funcionario) {
     datos, sello, numeroComplementaria, contenido: pdf.contenido,
     complementaria: complemento?.contenido ?? null } });
 }
-async function emitirOperacion(tx, op, ds, decision, funcionario, pago) {
+async function emitirOperacion(tx, op, ds, decision, funcionario, pago, representantes) {
   const total = op.total.toFixed(2);
   const montos = new Map(op.periodos.map(p => [p.declaracionId, p.importe]));
   const sumaPeriodos = ds.reduce((s, d) => s.plus(montos.get(d.id)), new Prisma.Decimal(0));
@@ -98,7 +98,8 @@ async function emitirOperacion(tx, op, ds, decision, funcionario, pago) {
   const datos = { version: 3, trazabilidad: true, numero, numeroComplementaria: null, fecha: decision.fecha.toISOString(), decisionId: decision.id,
     operacionId: op.id, declaracionId: primera.id, codigo: primera.codigo, periodo: primera.periodo, empresaId: op.empresaId,
     razonSocial: primera.datos.razonSocial, nit: primera.datos.nit || null, patronal: primera.datos.codigoPatronal || null,
-    periodos, af06: consolidar(periodos), totalDeclarado: total, pagado: total, saldo: '0.00', pago, funcionario };
+    periodos, af06: consolidar(periodos), totalDeclarado: total, pagado: total, saldo: '0.00', pago, funcionario,
+    ...(representantes && { representantes: JSON.parse(JSON.stringify(representantes)) }) };
   const sello = firma(datos);
   const pdf = await emitirPdf(tx, datos, sello, decision);
   return tx.reciboGestion.create({ data: { operacionId: op.id, decisionId: decision.id, numero, fecha: decision.fecha,

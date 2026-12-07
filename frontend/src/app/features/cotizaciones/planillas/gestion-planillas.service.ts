@@ -72,7 +72,18 @@ export class GestionPlanillasService {
   evidenciaOperacion(operacionId: string, id: string) {
     return this.http.get(`${this.base}/operaciones/${operacionId}/comprobantes/${id}/evidencia`, { responseType: 'blob' });
   }
-  decidirOperacion(op: OperacionPlanillas, tipo: 'APROBADA' | 'RECHAZADA', motivo: string, claveOperacion: string) {
-    return this.http.post<{ data: OperacionPlanillas }>(`${this.base}/operaciones/${op.id}/decision`, { revision: op.revision, tipo, motivo, claveOperacion, confirmado: true }).pipe(map(r => r.data));
+  vistaRecibos(op: OperacionPlanillas) {
+    return this.http.post<{ data: { revision: string; confirmacion: string; archivos: { tipo: string; titulo: string; pdf: string }[] } }>(
+      `${this.base}/operaciones/${op.id}/recibos/vista-previa`, { revision: op.revision }).pipe(map(r => r.data));
+  }
+  historialPagadores(id: string) {
+    return this.http.get<{ data: { periodos: string[]; versiones: (import('../../../core/models/representante-pagador.model').RepresentantePagador & { actor: string })[] }[] }>(
+      `${this.base}/operaciones/${id}/representantes/historial`).pipe(map(r => r.data));
+  }
+  reciboInstitucional(id: string, uuid: string) {
+    return this.http.get(`${this.base}/operaciones/${id}/recibos/${uuid}`, { responseType: 'blob' });
+  }
+  decidirOperacion(op: OperacionPlanillas, tipo: 'APROBADA' | 'RECHAZADA', motivo: string, claveOperacion: string, revisionRecibos?: string) {
+    return this.http.post<{ data: OperacionPlanillas }>(`${this.base}/operaciones/${op.id}/decision`, { revision: op.revision, tipo, motivo, claveOperacion, confirmado: true, revisionRecibos }).pipe(map(r => r.data));
   }
 }

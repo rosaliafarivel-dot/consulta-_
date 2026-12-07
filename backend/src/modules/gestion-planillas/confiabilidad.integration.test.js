@@ -11,7 +11,9 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   const gestion = anterior.getUTCFullYear(), mes = anterior.getUTCMonth() + 1;
   const worker = { ci: 'QA-001', apellidosNombres: 'Trabajadora de prueba', sexo: 'F', fechaNacimiento: '1990-01-01', fechaIngreso: '2020-01-02',
     paisNacionalidad: 'Bolivia', cargo: 'QA', tipoPersonal: 'PERMANENTE', horasDia: 4, diasPagados: 30, haberBasico: 2500, bonoAntiguedad: 100, bonoProduccion: 500, trabajoExtraordinario: 100, totalGanado: 3200 };
-  const body = (extra = {}) => ({ gestion, mes, fechaPago: hoy, presentar: true, claveOperacion: crypto.randomUUID(), trabajadores: [{ ...worker }], ...extra });
+  const body = (extra = {}) => ({ gestion, mes, fechaPago: hoy, regionalMora: 'REGIONAL LA PAZ', presentar: true,
+    claveOperacion: crypto.randomUUID(), trabajadores: [{ ...worker }],
+    representantePagador: { tipo: 'OTRO', nombre: 'Responsable Ficticio QA', documento: '940001' }, ...extra });
   const cab = t => ({ Authorization: `Bearer ${t}` });
   beforeAll(async () => {
     base = await require('./base-pruebas').preparar({ tablasAdicionales: ['sanciones_planilla'] }); p = base.p;
@@ -54,14 +56,26 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
     const d = await interno('get', `/buscar?codigo=${res.body.data.codigoTramite}`); expect(d.status).toBe(200);
     return d.body.data;
   }
-  async function verificar(d, monto = d.total) {
-    for (const requisito of d.requisitos.filter(r => r.aplica)) {
-      const res = await interno('post', `/${d.id}/verificaciones`, { revision: d.revision, tipo: requisito.tipo, verificado: true,
-        pago: { banco: 'Banco QA', comprobante: `QA-${d.id}-${requisito.tipo}`, fechaPago: hoy, fechaPresencial: hoy, monto } });
+  async function verificar(d) {
+    const baseOperacion = (await interno('post', '/operaciones', { ids: [d.id] })).body.data;
+    for (const requisito of baseOperacion.periodos[0].requisitos.filter(r => r.aplica)) {
+      const res = await interno('post', `/${d.id}/verificaciones`, { revision: d.revision, operacionId: baseOperacion.id,
+        tipo: requisito.tipo, verificado: true, pago: { comprobante: `GESTORA-${d.id}` } });
       expect(res.status).toBe(200); d = res.body.data;
     }
-    return d;
+    const ruta = `/operaciones/${baseOperacion.id}`;
+    const inicial = (await interno('post', ruta + '/comprobantes', { revision: baseOperacion.revision, accion: 'AGREGAR' })).body.data;
+    const pagada = await interno('post', ruta + '/comprobantes', { revision: inicial.revision, accion: 'ACEPTAR',
+      id: inicial.comprobantes[0].id, numero: `QA-${d.id}`, fechaPago: hoy, monto: d.total });
+    expect(pagada.status).toBe(200);
+    const op = pagada.body.data;
+    const preliminar = await interno('post', ruta + '/recibos/vista-previa', { revision: op.revision });
+    expect(preliminar.body).toHaveProperty('data.confirmacion');
+    return { op, ruta, confirmacion: preliminar.body.data.confirmacion };
   }
+  const aprobar = ({ op, ruta, confirmacion }, claveOperacion, motivo = '') => interno('post', ruta + '/decision', {
+    revision: op.revision, tipo: 'APROBADA', motivo, confirmado: true, claveOperacion, revisionRecibos: confirmacion,
+  });
   const decidir = (d, tipo = 'APROBADA', claveOperacion = crypto.randomUUID()) => interno('post', `/${d.id}/decision`, { revision: d.revision, tipo, motivo: tipo === 'RECHAZADA' ? 'Corregir nómina' : '', confirmado: true, claveOperacion });
 
   test('rechaza claves universales, NIT parcial, contraseña vacía y cambios falsos', async () => {
@@ -107,12 +121,12 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
   });
 
   test('doble decisión simultánea recupera el mismo recibo y rechaza cambios de contenido', async () => {
-    const e = await empresa(), d = await verificar(await expediente(e)), clave = crypto.randomUUID();
-    const respuestas = await Promise.all([decidir(d, 'APROBADA', clave), decidir(d, 'APROBADA', clave)]);
+    const e = await empresa(), d = await expediente(e), operacion = await verificar(d), clave = crypto.randomUUID();
+    const respuestas = await Promise.all([aprobar(operacion, clave), aprobar(operacion, clave)]);
     expect(respuestas.map(r => r.status)).toEqual([200, 200]);
-    expect(respuestas[0].body.data.decision.recibo.numero).toBe(respuestas[1].body.data.decision.recibo.numero);
+    expect(respuestas[0].body.data.recibo.numero).toBe(respuestas[1].body.data.recibo.numero);
     expect(await p.reciboGestion.count({ where: { decision: { declaracionId: d.id } } })).toBe(1);
-    const alterada = await interno('post', `/${d.id}/decision`, { revision: d.revision, tipo: 'APROBADA', motivo: 'Otro contenido', confirmado: true, claveOperacion: clave });
+    const alterada = await aprobar(operacion, clave, 'Otro contenido');
     expect(alterada.status).toBe(409);
   });
 
@@ -152,13 +166,13 @@ suite('Regresión conjunta: seguridad, dinero, documentos y concurrencia', () =>
     }
     expect((await decidir(inicial)).status).toBe(422);
     expect(await p.decisionGestion.findUnique({ where: { declaracionId: inicial.id } })).toBeNull();
-    const d = await verificar(inicial);
+    const d = inicial, operacion = await verificar(inicial);
     const clave = crypto.randomUUID();
-    const aprobada = await decidir(d, 'APROBADA', clave);
+    const aprobada = await aprobar(operacion, clave);
     expect(aprobada.status).toBe(200);
-    expect(aprobada.body.data.decision.recibo.datos.saldo).toBe('0.00');
-    expect(aprobada.body.data.decision.recibo.numeroComplementaria).toBeNull();
-    expect((await decidir(d, 'APROBADA', clave)).body.data.decision.recibo.numero).toBe(aprobada.body.data.decision.recibo.numero);
+    expect(aprobada.body.data.recibo.datos.saldo).toBe('0.00');
+    expect(aprobada.body.data.recibo.numeroComplementaria).toBeNull();
+    expect((await aprobar(operacion, clave)).body.data.recibo.numero).toBe(aprobada.body.data.recibo.numero);
     expect((await portal(e, 'get', '/tramites/'+d.codigo+'/recibo')).status).toBe(200);
     expect((await portal(e, 'get', '/tramites/'+d.codigo+'/complementaria')).status).toBe(404);
     const ajena = await empresa();

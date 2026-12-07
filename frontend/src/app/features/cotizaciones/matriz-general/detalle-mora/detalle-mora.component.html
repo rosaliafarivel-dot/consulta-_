@@ -81,7 +81,12 @@
             <td class="patronal">{{ e.numeroPatronal || 'Sin dato' }}</td>
             <td>{{ e.primerPeriodoMora || '—' }}</td>
             <td>{{ e.cantidadMesesMora }}</td>
-            <td><span *ngIf="e.estadoPrincipal as estado" class="estado" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</span></td>
+            <td>
+              <span *ngIf="e.estadoPrincipal as estado" class="estado" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</span>
+              <div class="estado-pildoras" *ngIf="pildorasDocumentosMora(e) as pildoras" [hidden]="!pildoras.length">
+                <span *ngFor="let p of pildoras" class="mini-pildora" [attr.data-estado-mora]="p.etapa" [attr.title]="p.titulo">{{ p.clave }} {{ p.cantidad }}</span>
+              </div>
+            </td>
             <td class="importe">Bs {{ e.montoDeuda | number:'1.2-2':'es' }}<small *ngIf="!e.deudaCompleta">Liquidación parcial</small></td>
             <td><div class="acciones-fila">
               <button type="button" class="secundario" title="Ver detalle" (click)="abrirEmpresa(e)" [attr.aria-label]="'Ver detalle de ' + e.nombreEmpresa"><ion-icon name="open-outline" aria-hidden="true"></ion-icon></button>

@@ -854,6 +854,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
   const id = enteroPositivo(empresaId, 'empresaId');
   const integracion = require('../gestion-planillas/portal-integracion.service');
   const preparar = async periodo => prepararDeclaracionPortal(id, periodo, req);
+  if (payload.accion === 'candidatos-pagador') return integracion.candidatosPagador(id, payload);
   if (payload.accion === 'verificar') {
     return integracion.verificarPeriodo(id, payload.periodo, payload.seleccion, payload.anteriores, preparar);
   }
@@ -2520,12 +2521,13 @@ async function ejecutarResolucionConvenioTx(tx, convenio, motivoResolucion, usua
   }
 
   // Emitir Informe de Proceso Coactivo automático por el saldo insoluto
-  const numeroInforme = `INF-COAC-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+  const fechaInforme = new Date();
+  const numeroInforme = await require('./correlativo-informe-coactivo').generarNumeroInformeCoactivo(tx, fechaInforme);
   const informe = await tx.informeCoactivo.create({
     data: {
       empresaId: empId,
       numeroInforme,
-      fechaEmision: new Date(),
+      fechaEmision: fechaInforme,
       montoCoactivo: saldoRestante,
       estadoProceso: 'EN_PROCESO',
       detallePeriodos: `Saldo insoluto por resolución del Convenio ${convenio.numeroConvenio}`,

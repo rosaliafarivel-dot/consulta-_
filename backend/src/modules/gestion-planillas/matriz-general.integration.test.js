@@ -5,7 +5,7 @@ suite('Matriz general: fuentes oficiales y API', () => {
   beforeAll(async () => {
     base = await require('./base-pruebas').preparar(); p = base.p;
     // Tablas de consulta adicionales en el esquema efímero; nunca se modifica public.
-    for (const tabla of ['notas_aviso', 'notas_cargo', 'sanciones_planilla', 'mora_congelamientos', 'mora_congelamientos_periodos']) {
+    for (const tabla of ['notas_aviso', 'notas_cargo', 'sanciones_planilla', 'mora_congelamientos_periodos']) {
       await p.$executeRawUnsafe(`CREATE TABLE "${base.esquema}"."${tabla}" (LIKE public."${tabla}" INCLUDING ALL)`);
     }
     await p.rol.create({ data: { id: 910001, codigo: 'admin', nombre: 'QA Matriz' } });

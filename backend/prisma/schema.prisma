@@ -5754,6 +5754,7 @@ model DeclaracionGestion {
   decision                 DecisionGestion?
   eventos                  EventoGestion[]
   periodosOperacion        PeriodoOperacionGestion[]
+  designacionesPagador    RepresentantePagadorGestion[]
 
   @@unique([id, empresaId])
   @@index([estado, recibidoEn])
@@ -5761,6 +5762,22 @@ model DeclaracionGestion {
   @@index([empresaId, periodo, recibidoEn])
   @@index([planillaId])
   @@map("gestion_declaraciones")
+}
+
+model RepresentantePagadorGestion {
+  declaracionId String
+  version Int
+  tipo String
+  personaId Int?
+  nombre String
+  documento String
+  complemento String?
+  actor String
+  fecha DateTime @default(now())
+  declaracion DeclaracionGestion @relation(fields: [declaracionId], references: [id], onDelete: Restrict)
+
+  @@id([declaracionId, version])
+  @@map("gestion_representantes_pagador")
 }
 
 model DocumentoGestion {
