@@ -1,4 +1,8 @@
+import { CAMPOS_PLANILLA } from './planilla-campos';
+import { TIPOS_DOCUMENTO } from '../estados-afiliacion';
+
 export interface FilaAfiliadoExcel {
+  campos?: string[];
   id: string;
   nombre: string;
   documento: string;
@@ -29,7 +33,9 @@ function xmlSeguro(texto: string): string {
 }
 
 function filasXml(filas: readonly FilaAfiliadoExcel[]): string {
-  const datos = [COLUMNAS_AFILIACION, ...filas.map(fila => [fila.id, fila.nombre, fila.documento])];
+  const datos = filas.every(fila => !!fila.campos)
+    ? [CAMPOS_PLANILLA, ...filas.map(fila => fila.campos!)]
+    : [COLUMNAS_AFILIACION, ...filas.map(fila => [fila.id, fila.nombre, fila.documento])];
   return datos.map((fila, indice) => {
     const renglon = indice + 1;
     const celdas = fila.map((dato, columna) => {
@@ -47,8 +53,8 @@ export async function crearExcelAfiliacion(filas: readonly FilaAfiliadoExcel[]):
   const hoja = `<worksheet xmlns="${NS_HOJA}">
     <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
     <cols><col min="1" max="1" width="14" style="1" customWidth="1"/><col min="2" max="2" width="46" style="1" customWidth="1"/>
-    <col min="3" max="3" width="24" style="1" customWidth="1"/></cols>
-    <sheetData>${filasXml(filas)}</sheetData><autoFilter ref="A1:C${filas.length + 1}"/>
+    <col min="3" max="17" width="24" style="1" customWidth="1"/></cols>
+    <sheetData>${filasXml(filas)}</sheetData><autoFilter ref="A1:${filas.every(f => !!f.campos) ? "Q" : "C"}${filas.length + 1}"/>
   </worksheet>`;
   const estilos = `<styleSheet xmlns="${NS_HOJA}">
     <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
@@ -131,16 +137,18 @@ function buscarColumnas(celdas: Map<string, Celda>): string[] {
     ['NOMBRE', 'NOMBRECOMPLETO'],
     ['NUMERODECARNET', 'NRODECARNET', 'NCARNET', 'CARNET', 'CI', 'CEDULADEIDENTIDAD'],
   ];
-  return nombres.map(candidatos => {
+  const detallada = [...celdas.values()].some(c => nombreCanonico(c.texto) === 'DOCUMENTO');
+  return (detallada ? CAMPOS_PLANILLA.map(c => [nombreCanonico(c)]) : nombres).map(candidatos => {
     const coincidencias = [...celdas.entries()].filter(([, celda]) => candidatos.includes(nombreCanonico(celda.texto)));
     if (coincidencias.length !== 1) {
+      if (detallada) throw new Error('Columna ausente o repetida: ' + candidatos[0]);
       throw new Error('La primera fila con datos debe tener las columnas ID, Nombre y Número de carnet una sola vez');
     }
     return coincidencias[0][0];
   });
 }
 
-function revisarHoja(hoja: Document, textos: string[]): FilaAfiliadoRevisada[] {
+function revisarHoja(hoja: Document, textos: string[], calendario1904: boolean): FilaAfiliadoRevisada[] {
   const datos: FilaAfiliadoRevisada[] = [];
   let columnas: string[] | undefined;
   elementos(hoja, 'row').forEach((renglon, indice) => {
@@ -155,6 +163,27 @@ function revisarHoja(hoja: Document, textos: string[]): FilaAfiliadoRevisada[] {
     if (valores.every(celda => !celda.texto.trim() && !celda.problema)) return;
     if (datos.length >= MAX_FILAS) throw new Error(`La planilla admite hasta ${MAX_FILAS.toLocaleString('es-BO')} filas`);
     const errores: string[] = [];
+    if (columnas.length === CAMPOS_PLANILLA.length) {
+      const fila = Number(renglon.getAttribute('r')) || indice + 1;
+      const campos = valores.map(c => c.texto.trim());
+      valores.forEach((c, i) => { if (c.problema) errores.push(CAMPOS_PLANILLA[i] + ' ' + c.problema); });
+      const tipo = TIPOS_DOCUMENTO.find(t => [t.valor,t.etiqueta].some(v => nombreCanonico(v) === nombreCanonico(campos[0])));
+      if (!tipo) errores.push('Revise el tipo de documento');
+      if (!(tipo?.valor === 'CI' ? /^\d{1,10}$/ : /^[a-z0-9-]{1,40}$/i).test(campos[1])) errores.push('Revise el número de documento');
+      if (!/^[a-z0-9]{0,16}$/i.test(campos[2])) errores.push('Revise el complemento');
+      if (!campos[4] || !campos[5]) errores.push('Complete nombres y primer apellido');
+      const nombre = campos.slice(4,7).filter(Boolean).join(' ');
+      if (nombre.length > 200 || !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre)) errores.push('Revise el nombre');
+      if (campos.some(v => v.length > 300)) errores.push('Un campo supera los 300 caracteres');
+      if (/^\d{1,5}$/.test(campos[7])) {
+        const base = calendario1904 ? Date.UTC(1904,0,1) : Date.UTC(1899,11,Number(campos[7]) < 60 ? 31 : 30);
+        campos[7] = new Date(base + Number(campos[7]) * 86400000).toISOString().slice(0,10);
+      }
+      const documento = [campos[1],campos[2]].filter(Boolean).join('-').toUpperCase();
+      const id = [tipo?.valor,campos[1],campos[2]].join(':').toUpperCase();
+      datos.push({fila, id, nombre, documento, campos, errores});
+      return;
+    }
     valores.forEach(({ texto, problema }, i) => {
       if (problema) errores.push(`${COLUMNAS_AFILIACION[i]} ${problema}`);
       else if (!texto.trim()) errores.push(`Falta ${COLUMNAS_AFILIACION[i]}`);
@@ -172,6 +201,10 @@ function revisarHoja(hoja: Document, textos: string[]): FilaAfiliadoRevisada[] {
     datos.push({ fila, id, nombre, documento: carnet, errores });
   });
   if (!columnas) throw new Error('La hoja está vacía. Descarga la plantilla para ver los encabezados.');
+  if (columnas.length === CAMPOS_PLANILLA.length) {
+    verificarDuplicados(datos, 'id', 'Documento');
+    return datos;
+  }
   verificarDuplicados(datos, 'id', 'ID');
   verificarDuplicados(datos, 'documento', 'Número de carnet');
   return datos;
@@ -215,5 +248,6 @@ export async function revisarExcelAfiliacion(archivo: Blob): Promise<FilaAfiliad
   const textos = zip['xl/sharedStrings.xml']
     ? elementos(leer('xl/sharedStrings.xml'), 'si').map(nodo => textoAgrupado(elementos(nodo, 't')))
     : [];
-  return revisarHoja(leer(rutaHoja), textos);
+  const calendario = elementos(leer('xl/workbook.xml'), 'workbookPr')[0]?.getAttribute('date1904');
+  return revisarHoja(leer(rutaHoja), textos, calendario === '1' || calendario === 'true');
 }

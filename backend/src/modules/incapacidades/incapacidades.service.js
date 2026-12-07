@@ -30,13 +30,69 @@ function mapear(c, restringido = false) {
   return salida;
 }
 
-async function catalogo() {
+async function catalogo(soloContingencias = false) {
+  if (soloContingencias) return { contingencias: await prisma.tipoContingencia.findMany({
+    where: { activo: true }, select: { id: true, nombre: true, codigo: true }, orderBy: { orden: 'asc' },
+  }) };
   const [contingencias, medicos, empresas] = await Promise.all([
     prisma.tipoContingencia.findMany({ where: { activo: true }, orderBy: { orden: 'asc' } }),
     prisma.medico.findMany({ where: { estado: 'activo' }, select: { id: true, nombre: true, apellidoPaterno: true, apellidoMaterno: true, registroProfesional: true } }),
     prisma.empresa.findMany({ where: { estado: 'alta' }, select: { id: true, razonSocial: true, nit: true } }),
   ]);
   return { contingencias, medicos, empresas };
+}
+
+async function buscarOpciones(tipo, valor) {
+  if (!['empresa', 'medico', 'asegurado'].includes(tipo)) throw new ApiError(400, 'tipo_invalido', 'Selector desconocido');
+  const q = typeof valor === 'string' ? valor.trim().slice(0, 100) : '';
+  if (q.length < 2) return [];
+  const take = 8;
+  if (tipo === 'asegurado') {
+    const personas = await require('../personas/personas.service').listar({ q, limit: take }, true);
+    return personas.map(p => ({ id: p.id, nombre: nombre(p), detalle: [
+      [p.numeroDocumento, p.complemento].filter(Boolean).join('-'), p.matricula || p.padronLegado?.matriculaLegada,
+    ].filter(Boolean).join(' · ') }));
+  }
+  const campos = tipo === 'empresa' ? ['razonSocial', 'nit', 'numeroPatronal']
+    : ['nombre', 'apellidoPaterno', 'apellidoMaterno', 'registroProfesional'];
+  const AND = q.split(/\s+/).map(contains => ({
+    OR: campos.map(campo => ({ [campo]: { contains, mode: 'insensitive' } })),
+  }));
+  if (tipo === 'empresa') {
+    const empresas = await prisma.empresa.findMany({ where: { estado: 'alta', AND }, take,
+      orderBy: [{ razonSocial: 'asc' }, { id: 'asc' }], select: { id: true, razonSocial: true, nit: true } });
+    return empresas.map(e => ({ id: e.id, nombre: e.razonSocial, detalle: e.nit }));
+  }
+  const medicos = await prisma.medico.findMany({ where: { estado: 'activo', AND }, take,
+    orderBy: [{ apellidoPaterno: 'asc' }, { nombre: 'asc' }, { id: 'asc' }], select: include.medico.select });
+  return medicos.map(m => ({ id: m.id, nombre: [m.nombre,m.apellidoPaterno,m.apellidoMaterno].filter(Boolean).join(' '),
+    detalle: m.registroProfesional }));
+}
+
+async function empresaRegistrada(personaId, db = prisma) {
+  const afiliaciones = { where: { empleadorId: { not: null }, fechaFin: null, estado: 'ACTIVA' },
+    orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }], take: 1,
+    select: { empleador: { select: { id: true, razonSocial: true } } } };
+  const ficha = { afiliaciones, padronLegado: { select: { datos: true } } };
+  const persona = await db.persona.findUnique({ where: { id: id(personaId) }, select: {
+    ...ficha, relacionComoBeneficiario: { orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }], take: 1,
+      select: { titular: { select: ficha }, estado: true, fechaFin: true } },
+  } });
+  if (!persona) throw new ApiError(404, 'persona_no_encontrada', 'Asegurado no encontrado');
+  const propia = persona.afiliaciones[0]?.empleador;
+  if (propia) return { ...propia, origen: 'Afiliación del asegurado' };
+  const vinculo = persona.relacionComoBeneficiario[0];
+  const vigente = vinculo?.estado === 'VALIDADA' && !vinculo.fechaFin;
+  const titular = vinculo?.titular;
+  if (vigente && titular?.afiliaciones[0]?.empleador) return { ...titular.afiliaciones[0].empleador, origen: 'Afiliación del titular' };
+  for (const [registro, origen] of [[persona, 'Padrón histórico del asegurado'], [titular, 'Padrón histórico del titular']]) {
+    const valor = String(registro?.padronLegado?.datos?.codempr ?? '').trim();
+    if (!valor) continue;
+    const matches = await db.empresa.findMany({ where: { OR: [{ numeroPatronal: valor }, { nit: valor },
+      { razonSocial: { equals: valor, mode: 'insensitive' } }] }, select: { id: true, razonSocial: true }, take: 2 });
+    return { id: matches.length === 1 ? matches[0].id : null, razonSocial: valor, origen };
+  }
+  return null;
 }
 
 async function listar(filtro = {}) {
@@ -59,7 +115,7 @@ async function crear(datos, req) {
   if (!dias) throw new ApiError(400, 'periodo_invalido', 'La fecha final debe ser igual o posterior a la fecha inicial');
   const [persona, medico, contingencia] = await Promise.all([prisma.persona.findUnique({ where: { id: personaId } }), prisma.medico.findUnique({ where: { id: medicoId } }), prisma.tipoContingencia.findUnique({ where: { id: tipoContingenciaId } })]);
   if (!persona || !medico || !contingencia?.activo) throw new ApiError(400, 'datos_invalidos', 'Persona, médico o contingencia no válidos');
-  const empresaId = datos.empresaId ? id(datos.empresaId, 'La empresa') : null;
+  const empresaId = (await empresaRegistrada(personaId))?.id ?? null;
   const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
   const creado = await prisma.$transaction(async (tx) => {
     const certificado = await tx.certificadoIncapacidad.create({ data: {
@@ -146,4 +202,4 @@ async function solicitarReconocimiento(certificadoId, req) {
 }
 async function listarReconocimientos() { return prisma.solicitudReconocimiento.findMany({ include: { empresa: true, certificado: { include: { persona: true } }, compensacion: true }, orderBy: { id: 'desc' }, take: 200 }); }
 
-module.exports = { catalogo, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };
+module.exports = { catalogo, buscarOpciones, empresaRegistrada, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };

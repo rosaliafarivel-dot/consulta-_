@@ -17,7 +17,7 @@
            (change)="cargar($event)" hidden>
     <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar planilla Excel</ion-button>
   </div>
-  <p>Usa las columnas <strong>ID, Nombre y Número de carnet</strong>. Las filas válidas quedan disponibles por CI para el alta de afiliación. Para separar nombres compuestos, escribe «Primer apellido, segundo apellido, nombres».</p>
+  <p>Completa una fila por persona en la plantilla de 17 columnas. También puedes cargar el formato anterior de ID, nombre y número de carnet. Al volver a esta empresa verás la última planilla guardada.</p>
   <p role="status" *ngIf="ocupado"><ion-spinner name="crescent"></ion-spinner> {{ leyendoGuardada ? 'Cargando planilla guardada' : 'Procesando planilla' }}</p>
   <p role="alert" *ngIf="error" class="error-planilla">{{ error }}</p>
   <p role="status" *ngIf="aviso">{{ aviso }}</p>
@@ -39,11 +39,12 @@
 
     <div class="tabla-planilla">
       <table aria-label="Resultado de la revisión del Excel">
-        <thead><tr><th scope="col">Fila</th><th scope="col">ID</th><th scope="col">Nombre</th>
-          <th scope="col">Número de carnet</th><th scope="col">Resultado</th></tr></thead>
+        <thead><tr><th scope="col">Fila</th><ng-container *ngIf="revisadas?.[0]?.campos; else encabezadosAnteriores"><th scope="col" *ngFor="let campo of columnas">{{ campo }}</th></ng-container>
+          <ng-template #encabezadosAnteriores><th scope="col">ID</th><th scope="col">Nombre</th><th scope="col">Número de carnet</th></ng-template><th scope="col">Resultado</th></tr></thead>
         <tbody>
           <tr *ngFor="let fila of filasVisibles">
-            <td>{{ fila.fila }}</td><td>{{ fila.id }}</td><td>{{ fila.nombre }}</td><td>{{ fila.documento }}</td>
+            <td>{{ fila.fila }}</td><ng-container *ngIf="fila.campos; else filaAnterior"><td *ngFor="let valor of fila.campos">{{ valor }}</td></ng-container>
+            <ng-template #filaAnterior><td>{{ fila.id }}</td><td>{{ fila.nombre }}</td><td>{{ fila.documento }}</td></ng-template>
             <td [class.error-planilla]="fila.errores.length">{{ fila.errores.length ? fila.errores.join(' · ') : 'Válida' }}</td>
           </tr>
         </tbody>

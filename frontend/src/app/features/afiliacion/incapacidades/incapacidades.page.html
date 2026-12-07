@@ -12,32 +12,8 @@
         <h2 id="titulo-nuevo-cit">Nuevo certificado</h2>
         <p class="ayuda">El certificado se guarda como borrador. El cálculo de subsidio se habilita después de validarlo.</p>
         <h3>Asegurado <span class="requerido">*</span></h3>
-        <div class="seleccion" *ngIf="persona as elegida; else buscarAsegurado">
-          <div>
-            <strong>{{ elegida.nombreCompleto }}</strong>
-            <small>{{ elegida.numeroDocumento || 'Sin documento' }}<span *ngIf="elegida.matricula"> · Mat. {{ elegida.matricula }}</span></small>
-          </div>
-          <ion-button fill="outline" size="small" type="button" (click)="limpiarPaciente()" [disabled]="guardando">Cambiar asegurado</ion-button>
-        </div>
-        <ng-template #buscarAsegurado>
-          <ion-searchbar aria-label="Buscar asegurado" placeholder="Buscar por nombre, documento o matrícula"
-            [value]="terminoPaciente" (ionFocus)="estadoBusqueda === 'inicial' && buscarPaciente(terminoPaciente)"
-            (ionInput)="buscarPaciente($event.detail.value ?? '')"></ion-searchbar>
-          <p class="ayuda" role="status" *ngIf="estadoBusqueda === 'buscando'">Buscando asegurados…</p>
-          <p class="ayuda" role="status" *ngIf="estadoBusqueda === 'listo' && !pacientes.length">No se encontraron coincidencias.</p>
-          <div *ngIf="estadoBusqueda === 'error'">
-            <p class="ayuda" role="status">No se pudo consultar el padrón.</p>
-            <ion-button size="small" fill="outline" type="button" (click)="buscarPaciente(terminoPaciente)">Reintentar</ion-button>
-          </div>
-          <div class="sugerencias" *ngIf="pacientes.length" role="group" aria-label="Asegurados encontrados">
-            <ion-item *ngFor="let p of pacientes" button detail (click)="elegir(p)">
-              <ion-label class="ion-text-wrap">
-                <h3>{{ p.nombreCompleto }}</h3>
-                <p>{{ p.numeroDocumento || 'Sin documento' }}<span *ngIf="p.matricula"> · Mat. {{ p.matricula }}</span></p>
-              </ion-label>
-            </ion-item>
-          </div>
-        </ng-template>
+        <app-selector-certificado tipo="asegurado" etiqueta="Asegurado" pista="Buscar por nombre, documento o matrícula"
+          [bloqueado]="guardando" (seleccion)="seleccionarAsegurado($event)"></app-selector-certificado>
       </section>
 
       <section class="panel" aria-labelledby="datos-cit">
@@ -46,7 +22,7 @@
           <p class="ayuda" role="status">No se pudieron cargar las opciones del certificado.</p>
           <ion-button size="small" fill="outline" type="button" (click)="cargarCatalogo()">Reintentar</ion-button>
         </div>
-        <p class="ayuda" *ngIf="!catalogo && !errorCatalogo" role="status">Cargando médicos y contingencias…</p>
+        <p class="ayuda" *ngIf="!catalogo && !errorCatalogo" role="status">Cargando contingencias…</p>
         <div class="campos">
           <app-form-field label="Contingencia" [required]="true" [control]="contingencia.control">
             <ion-select name="contingencia" #contingencia="ngModel" aria-label="Contingencia" required
@@ -55,21 +31,13 @@
               <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Médico" [required]="true" [control]="medico.control">
-            <ion-select name="medico" #medico="ngModel" aria-label="Médico" required
-                        interface="popover" placeholder="Selecciona un médico" [(ngModel)]="form.medicoId"
-                        [disabled]="!catalogo || guardando">
-              <ion-select-option *ngFor="let m of catalogo?.medicos" [value]="m.id">
-                {{ m.nombre }} {{ m.apellidoPaterno }} {{ m.apellidoMaterno }}
-              </ion-select-option>
-            </ion-select>
+          <app-form-field label="Médico" [required]="true">
+            <app-selector-certificado tipo="medico" etiqueta="Médico" pista="Nombre o registro profesional"
+              [bloqueado]="guardando" (seleccion)="form.medicoId = $event?.id ?? null"></app-selector-certificado>
           </app-form-field>
           <app-form-field label="Empresa">
-            <ion-select name="empresa" aria-label="Empresa" interface="popover" placeholder="Sin empresa"
-                        [(ngModel)]="form.empresaId" [disabled]="!catalogo || guardando">
-              <ion-select-option [value]="null">Sin empresa</ion-select-option>
-              <ion-select-option *ngFor="let e of catalogo?.empresas" [value]="e.id">{{ e.razonSocial }}</ion-select-option>
-            </ion-select>
+            <p class="empresa-registrada" role="status">{{ form.personaId ? empresaTexto : 'Sin empresa' }}</p>
+            <small class="origen" *ngIf="origenEmpresa">{{ origenEmpresa }}</small>
           </app-form-field>
           <app-form-field label="Inicio del reposo" [required]="true" [control]="inicio.control">
             <ion-input type="date" name="inicio" #inicio="ngModel" aria-label="Inicio del reposo" required
@@ -94,7 +62,7 @@
 
       <div class="barra">
         <ion-button type="button" fill="outline" (click)="cerrarFormulario()" [disabled]="guardando">Cancelar</ion-button>
-        <ion-button type="submit" [disabled]="!catalogo || guardando">{{ guardando ? 'Guardando…' : 'Guardar borrador' }}</ion-button>
+        <ion-button type="submit" [disabled]="!catalogo || !form.medicoId || !form.personaId || guardando">{{ guardando ? 'Guardando…' : 'Guardar borrador' }}</ion-button>
       </div>
     </form>
 

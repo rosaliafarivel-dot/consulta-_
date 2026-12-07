@@ -25,7 +25,12 @@ router.post('/:id/reingreso', authJwt, puedeGestionarReingresos, accesoSubsidios
   res.status(creado ? 201 : 200).json({ data: registro });
 }));
 
-router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo() })));
+router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo(req.query.solo === 'contingencias') })));
+router.get('/asegurados/:id/empresa', authJwt, asyncHandler(async (req, res) =>
+  res.set('Cache-Control', 'private, no-store').json({ data: await service.empresaRegistrada(req.params.id) })));
+router.get('/opciones/:tipo', authJwt, asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({ data: await service.buscarOpciones(req.params.tipo, req.query.q) });
+}));
 router.get('/reglas-subsidio', authJwt, requireRole('admin', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.reglasSubsidio() })));
 router.get('/reconocimientos/lista', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listarReconocimientos() })));
 router.get('/', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listar(req.query) })));

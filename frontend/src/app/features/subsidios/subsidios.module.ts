@@ -5,6 +5,7 @@ import { IncapacidadesPage } from '../afiliacion/incapacidades/incapacidades.pag
 import { SubsidiosPage } from '../afiliacion/subsidios/subsidios.page';
 
 import { ReingresoPage } from './reingreso/reingreso.page';
+import { SelectorCertificadoComponent } from '../afiliacion/incapacidades/selector-certificado.component';
 
 const routes: Routes = [
   { path: 'formularios', component: SubsidiosPage, data: { vista: 'formularios' } },
@@ -17,7 +18,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [IncapacidadesPage, SubsidiosPage, ReingresoPage],
+  declarations: [IncapacidadesPage, SubsidiosPage, ReingresoPage, SelectorCertificadoComponent],
   imports: [SharedModule, RouterModule.forChild(routes)],
 })
 export class SubsidiosModule {}

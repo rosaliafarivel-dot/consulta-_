@@ -287,7 +287,15 @@ function filtroCarnetEmitido(termino, alcance) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, categoriaPadron, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, sugerencias = false, page = 1, limit = 25, buscarCarnet = false } = {}) {
+function identificaciones(where, take) {
+  return prisma.persona.findMany({
+    where, take, orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
+    select: { id: true, nombres: true, primerApellido: true, segundoApellido: true,
+      numeroDocumento: true, complemento: true, matricula: true, padronLegado: { select: { matriculaLegada: true } } },
+  });
+}
+
+async function listar({ q, rol, categoriaPadron, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, sugerencias = false, page = 1, limit = 25, buscarCarnet = false } = {}, soloIdentificacion = false) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -301,6 +309,10 @@ async function listar({ q, rol, categoriaPadron, estadoIdentidad, conObservacion
   if (estadoIdentidad) condiciones.push({ estadoIdentidad });
 
   const termino = typeof q === 'string' ? q.trim() : '';
+  if (soloIdentificacion && /^\d{5,}$/.test(termino)) {
+    const exactas = await identificaciones({ numeroDocumento: termino }, tomar);
+    if (exactas.length) return exactas;
+  }
   const carnet = buscarCarnet ? filtroCarnetEmitido(termino, alcance) : null;
   const agregarBusqueda = filtro => condiciones.push(carnet
     ? { OR: [filtro, { carnetsEmitidos: { some: carnet } }] }
@@ -330,10 +342,19 @@ async function listar({ q, rol, categoriaPadron, estadoIdentidad, conObservacion
       const alternativas = [
         { numeroDocumento: { contains: termino, mode: 'insensitive' } },
         { tipoDocumento: { contains: termino, mode: 'insensitive' } },
-        ...alternativasNombre(termino),
+        ...(!soloIdentificacion || !/^\d+$/.test(termino) ? alternativasNombre(termino) : []),
         { matricula: { startsWith: termino.toUpperCase() } },
-        { padronLegado: { is: { matriculaLegada: { startsWith: termino.toUpperCase() } } } },
       ];
+      const matriculaLegada = { startsWith: termino.toUpperCase() };
+      if (soloIdentificacion && /\d/.test(termino)) {
+        const legados = await prisma.padronLegado.findMany({
+          where: { matriculaLegada, personaId: { not: null } },
+          select: { personaId: true }, orderBy: [{ matriculaLegada: 'asc' }, { personaId: 'asc' }], take: tomar,
+        });
+        if (legados.length) alternativas.push({ id: { in: legados.map(p => p.personaId) } });
+      } else {
+        alternativas.push({ padronLegado: { is: { matriculaLegada } } });
+      }
       const palabras = termino.split(/[\s,]+/u).filter(Boolean);
       if (palabras.length > 1) {
         alternativas.push({ AND: palabras.map(palabra => ({ OR: alternativasNombre(palabra) })) });
@@ -401,6 +422,8 @@ async function listar({ q, rol, categoriaPadron, estadoIdentidad, conObservacion
   if (categoriaPadron === 'OTRO') condiciones.push(sinTitular, sinVinculo, { NOT: bajaPadron });
 
   const where = condiciones.length ? { AND: condiciones } : {};
+
+  if (soloIdentificacion) return identificaciones(where, tomar);
 
   if (sugerencias) return sugerenciasConDerechos(where, termino);
 

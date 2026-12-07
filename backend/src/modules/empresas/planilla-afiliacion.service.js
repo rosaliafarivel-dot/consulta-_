@@ -8,6 +8,12 @@ const ApiError = require('../../utils/api-error');
 const MAX_FILAS = 20_000;
 const CI = /^(\d{1,10})(?:\s*-\s*([A-Z0-9]{1,16}))?$/;
 const texto = (valor) => typeof valor === 'string' ? valor.trim() : '';
+const normalizarTipo = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const tiposDocumento = new Map([
+  ['CEDULA DE IDENTIDAD', 'CI'], ['CERTIFICADO DE NACIMIENTO', 'CERT_NAC'],
+  ['PASAPORTE', 'PAS'], ['CEDULA DE IDENTIDAD DE EXTRANJERO', 'CIE'],
+  ['CI', 'CI'], ['CERT_NAC', 'CERT_NAC'], ['PAS', 'PAS'], ['CIE', 'CIE'],
+]);
 
 function validarFilas(filas) {
   if (!Array.isArray(filas) || filas.length < 1 || filas.length > MAX_FILAS) {
@@ -62,12 +68,68 @@ async function listarPlanillaGuardada(id, req) {
   }));
 }
 
-async function importarPlanilla(id, filas, req) {
+async function recuperarCarga(id, req) {
+  const empresaId = validarEmpresaId(id);
+  const global = esSesionPrincipal(req) && !req.sedeOperacionId;
+  const sedeId = global ? null : sedeDeSolicitud(req);
+  const carga = await prisma.cargaPlanillaAfiliacion.findFirst({
+    where: { empresaId, ...(sedeId ? { sedeId } : {}) },
+    orderBy: [{ actualizadoEn: 'desc' }, { sedeId: 'asc' }],
+    select: { archivo: true, filas: true },
+  });
+  return carga ?? { archivo: 'Planilla guardada', filas: await listarPlanillaGuardada(id, req) };
+}
+
+function prepararCarga(filas) {
+  if (!Array.isArray(filas) || !filas.length || filas.length > MAX_FILAS) {
+    throw new ApiError(400, 'planilla_invalida', 'La planilla debe contener entre 1 y 20.000 filas.');
+  }
+  const claves = new Set();
+  const indicesCI = [];
+  const guardadas = filas.map((f, i) => {
+    if (!Array.isArray(f?.campos)) {
+      indicesCI.push(f);
+      return { id: f?.id, nombre: f?.nombre, documento: f?.documento };
+    }
+    if (f.campos.length !== 17 || f.campos.some(v => typeof v !== 'string' || v.length > 300)) {
+      throw new ApiError(400, 'campos_invalidos', 'Revise las columnas de la fila ' + (i+1));
+    }
+    const campos = f.campos.map(v => v.trim());
+    const tipo = tiposDocumento.get(normalizarTipo(campos[0]));
+    const numero = campos[1].toUpperCase();
+    const comp = campos[2].toUpperCase();
+    const id = [tipo,numero,comp].join(':');
+    const nombre = campos.slice(4,7).filter(Boolean).join(' ');
+    if (!tipo || !(tipo === 'CI' ? /^\d{1,10}$/ : /^[A-Z0-9-]{1,40}$/).test(numero) ||
+        !/^[A-Z0-9]{0,16}$/.test(comp) || !campos[4] || !campos[5] || nombre.length > 200 ||
+        !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre) || claves.has(id)) {
+      throw new ApiError(400, 'fila_planilla_invalida', 'Documento o nombre inválido o repetido en la fila ' + (i+1));
+    }
+    claves.add(id);
+    const documento = [numero,comp].filter(Boolean).join('-');
+    if (tipo === 'CI') {
+      const nombreParaAlta = [campos[5], campos[6], campos[4]].join(', ');
+      indicesCI.push({ id, nombre: nombreParaAlta.length <= 200 ? nombreParaAlta : nombre, documento });
+    }
+    return { id, nombre, documento, campos };
+  });
+  return { guardadas, ingresos: indicesCI.length ? validarFilas(indicesCI) : [] };
+}
+
+async function importarPlanilla(id, filas, req, archivo) {
   const empresaId = validarEmpresaId(id);
   const sedeId = sedeDeSolicitud(req);
-  const ingresos = validarFilas(filas);
-  // Una sola instrucción permite repetir una carga o corregir filas sin borrar otras planillas.
-  const guardadas = await sqlDeRegistro(prisma, 'empresa', { id: empresaId }, () => prisma.$executeRaw`
+  const { guardadas, ingresos } = prepararCarga(filas);
+  const nombreArchivo = texto(archivo).slice(0,255) || 'Planilla guardada';
+  // Confirmar juntos la última planilla y los carnets disponibles para altas.
+  await sqlDeRegistro(prisma, 'empresa', { id: empresaId }, () => prisma.$transaction(async tx => {
+    await tx.$executeRaw`
+      INSERT INTO cargas_planilla_afiliacion (sede_establecimiento_id, empresa_id, archivo, filas)
+      VALUES (${sedeId}, ${empresaId}, ${nombreArchivo}, ${JSON.stringify(guardadas)}::jsonb)
+      ON CONFLICT (sede_establecimiento_id, empresa_id) DO UPDATE SET
+        archivo = EXCLUDED.archivo, filas = EXCLUDED.filas, actualizado_en = CURRENT_TIMESTAMP
+    `;
+    if (ingresos.length) await tx.$executeRaw`
     INSERT INTO "ingresos_planilla_afiliacion" (
       "sede_establecimiento_id", "ipa_empresa_id", "ipa_numero_documento", "ipa_complemento",
       "ipa_referencia", "ipa_nombre_completo"
@@ -80,8 +142,9 @@ async function importarPlanilla(id, filas, req) {
     ON CONFLICT ("sede_establecimiento_id", "ipa_empresa_id", "ipa_numero_documento", "ipa_complemento")
     DO UPDATE SET "ipa_referencia" = EXCLUDED."ipa_referencia",
       "ipa_nombre_completo" = EXCLUDED."ipa_nombre_completo", "ipa_actualizado_en" = CURRENT_TIMESTAMP
-  `);
-  return { guardadas };
+  `;
+  }));
+  return { guardadas: guardadas.length };
 }
 
 async function buscarEnPlanillas({ numeroDocumento: valor, complemento: valorComplemento }, req) {
@@ -112,4 +175,4 @@ async function buscarEnPlanillas({ numeroDocumento: valor, complemento: valorCom
   return filas.map(fila => ({ ...fila, personaId: porComplemento.get(fila.complemento) ?? null }));
 }
 
-module.exports = { importarPlanilla, buscarEnPlanillas, listarPlanillaGuardada };
+module.exports = { recuperarCarga, importarPlanilla, buscarEnPlanillas, listarPlanillaGuardada };

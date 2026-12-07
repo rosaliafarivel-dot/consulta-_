@@ -1,9 +1,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular';
-import { Subscription, switchMap, timer } from 'rxjs';
-import { CatalogoIncapacidad, Incapacidad, IncapacidadesService } from '../../../core/services/incapacidades.service';
-import { PadronService } from '../../../core/services/padron.service';
-import { Paciente } from '../../../core/models/persona.model';
+import { Subscription } from 'rxjs';
+import { CatalogoIncapacidad, Incapacidad, IncapacidadesService, OpcionCertificado } from '../../../core/services/incapacidades.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 @Component({
@@ -14,7 +12,7 @@ import { ToastService } from '../../../shared/services/toast.service';
 })
 export class IncapacidadesPage implements OnInit, OnDestroy {
   lista: Incapacidad[] = [];
-  catalogo: CatalogoIncapacidad | null = null;
+  catalogo: Pick<CatalogoIncapacidad, 'contingencias'> | null = null;
   cargando = true;
   errorListado = false;
   errorCatalogo = false;
@@ -27,33 +25,48 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   filtroTexto = '';
   filtroEstado = '';
 
-  terminoPaciente = '';
-  pacientes: Paciente[] = [];
-  persona: Paciente | null = null;
-  estadoBusqueda: 'inicial' | 'buscando' | 'listo' | 'error' = 'inicial';
-  private consultaPaciente?: Subscription;
+  private consultaCatalogo?: Subscription;
 
   form = this.formularioVacio();
+  empresaTexto = 'Selecciona primero al asegurado.';
+  origenEmpresa = '';
+  private consultaEmpresa?: Subscription;
+
+  seleccionarAsegurado(persona: OpcionCertificado | null): void {
+    this.form.personaId = persona?.id ?? null;
+    this.consultaEmpresa?.unsubscribe();
+    this.form.empresaId = null;
+    this.origenEmpresa = '';
+    this.empresaTexto = persona ? 'Consultando empresa…' : 'Selecciona primero al asegurado.';
+    if (persona) this.consultaEmpresa = this.api.empresaRegistrada(persona.id).subscribe({
+      next: empresa => {
+        this.empresaTexto = empresa?.razonSocial ?? 'Sin empresa registrada';
+        this.origenEmpresa = empresa?.origen ?? '';
+        this.form.empresaId = empresa?.id ?? null;
+      },
+      error: () => { this.empresaTexto = 'No se pudo consultar la empresa.'; },
+    });
+  }
 
   constructor(
     private api: IncapacidadesService,
-    private padron: PadronService,
     private toast: ToastService,
     private alertas: AlertController,
   ) {}
 
   ngOnInit(): void {
     this.cargar();
-    this.cargarCatalogo();
   }
 
   ngOnDestroy(): void {
-    this.consultaPaciente?.unsubscribe();
+    this.consultaEmpresa?.unsubscribe();
+    this.consultaCatalogo?.unsubscribe();
   }
 
   cargarCatalogo(): void {
     this.errorCatalogo = false;
-    this.api.catalogo().subscribe({
+    this.consultaCatalogo?.unsubscribe();
+    this.consultaCatalogo = this.api.contingencias().subscribe({
       next: catalogo => { this.catalogo = catalogo; },
       error: () => { this.errorCatalogo = true; },
     });
@@ -93,47 +106,22 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
 
   abrirFormulario(): void {
     this.form = this.formularioVacio();
+    this.seleccionarAsegurado(null);
     this.nueva = true;
+    this.cargarCatalogo();
   }
 
   cerrarFormulario(): void {
     if (this.guardando) return;
-    this.limpiarPaciente();
+    this.consultaCatalogo?.unsubscribe();
+    this.seleccionarAsegurado(null);
+    this.catalogo = null;
     this.nueva = false;
-  }
-
-  buscarPaciente(termino: string): void {
-    this.consultaPaciente?.unsubscribe();
-    this.terminoPaciente = termino;
-    this.pacientes = [];
-    this.estadoBusqueda = 'buscando';
-    this.consultaPaciente = timer(250).pipe(
-      switchMap(() => this.padron.buscarPacientes({ q: termino.trim() || undefined, limit: 5 }))
-    ).subscribe({
-      next: resultado => {
-        this.pacientes = resultado.items.slice(0, 5);
-        this.estadoBusqueda = 'listo';
-      },
-      error: () => { this.estadoBusqueda = 'error'; },
-    });
-  }
-
-  elegir(paciente: Paciente): void {
-    this.limpiarPaciente();
-    this.persona = paciente;
-  }
-
-  limpiarPaciente(): void {
-    this.consultaPaciente?.unsubscribe();
-    this.persona = null;
-    this.pacientes = [];
-    this.terminoPaciente = '';
-    this.estadoBusqueda = 'inicial';
   }
 
   guardar(): void {
     if (this.guardando) return;
-    if (!this.persona) {
+    if (!this.form.personaId) {
       this.toast.advertencia('Selecciona al asegurado');
       return;
     }
@@ -143,7 +131,6 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
     this.guardando = true;
     this.api.crear({
       ...this.form,
-      personaId: this.persona.id,
       medicoId: Number(this.form.medicoId),
       tipoContingenciaId: Number(this.form.tipoContingenciaId),
       empresaId: this.form.empresaId ? Number(this.form.empresaId) : null,
@@ -228,6 +215,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
     const hoy = new Date();
     const fecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     return {
+      personaId: null as number | null,
       medicoId: null as number | null,
       tipoContingenciaId: null as number | null,
       empresaId: null as number | null,

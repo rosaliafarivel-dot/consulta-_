@@ -5,6 +5,7 @@ import { IonicModule } from '@ionic/angular';
 import { firstValueFrom } from 'rxjs';
 import { Empresa } from '../../../core/models/persona.model';
 import { environment } from '../../../../environments/environment';
+import { CAMPOS_PLANILLA } from './planilla-campos';
 import { FilaAfiliadoExcel, FilaAfiliadoRevisada, crearExcelAfiliacion, revisarExcelAfiliacion } from './planilla-afiliacion-excel';
 
 @Component({
@@ -17,6 +18,7 @@ export class PlanillaAfiliacionComponent implements OnInit {
   @Input({ required: true }) empresa!: Empresa;
   @Output() readonly volver = new EventEmitter<void>();
 
+  readonly columnas = CAMPOS_PLANILLA;
   ocupado = false;
   leyendoGuardada = false;
   mostrandoGuardada = false;
@@ -39,10 +41,11 @@ export class PlanillaAfiliacionComponent implements OnInit {
   async recuperarGuardada(): Promise<void> {
     this.leyendoGuardada = true;
     await this.ejecutar(async () => {
-      const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion/guardada`;
-      const { data } = await firstValueFrom(this.http.get<{ data: FilaAfiliadoExcel[] }>(ruta));
+      const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion/guardada?vista=carga`;
+      const { data: carga } = await firstValueFrom(this.http.get<{ data: { archivo: string; filas: FilaAfiliadoExcel[] } }>(ruta));
+      const data = carga.filas;
       this.mostrandoGuardada = true;
-      this.archivo = 'Planilla guardada';
+      this.archivo = carga.archivo;
       this.guardadas = data.length;
       this.revisadas = data.map((fila, i) => ({ ...fila, fila: i + 1, errores: [] }));
       this.validas = this.revisadas;
@@ -101,10 +104,10 @@ export class PlanillaAfiliacionComponent implements OnInit {
   guardarParaAltas(): Promise<void> {
     return this.ejecutar(async () => {
       const ruta = `${environment.apiUrl}/empresas/${this.empresa.mpr_id}/planilla-afiliacion`;
-      const filas = this.validas.map(({ id, nombre, documento }) => ({ id, nombre, documento }));
-      const { data } = await firstValueFrom(this.http.post<{ data: { guardadas: number } }>(ruta, { filas }));
+      const filas = this.validas.map(({ id, nombre, documento, campos }) => ({ id, nombre, documento, campos }));
+      const { data } = await firstValueFrom(this.http.post<{ data: { guardadas: number } }>(ruta, { filas, archivo: this.archivo }));
       this.guardadas = data.guardadas;
-      this.aviso = `${data.guardadas} filas de la planilla disponibles por CI en Registrar nueva persona.`;
+      this.aviso = `${data.guardadas} filas guardadas para esta empresa.`;
     }, 'No se pudieron guardar las filas para el alta.');
   }
 

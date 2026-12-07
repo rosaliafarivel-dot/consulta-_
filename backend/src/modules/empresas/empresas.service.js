@@ -36,11 +36,18 @@ async function afiliadosParaPlanilla(id, req) {
   const alcance = sedeId ? { sedeId: filtroRegional(sedeId, req) } : {};
   const afiliados = await prisma.persona.findMany({
     where: { afiliaciones: { some: { empleadorId: empresaId, fechaFin: null, estado: 'ACTIVA', ...alcance } } },
-    select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, complemento: true },
+    select: { id: true, tipoDocumento: true, nombres: true, primerApellido: true, segundoApellido: true,
+      numeroDocumento: true, complemento: true, lugarExpedicion: true, fechaNacimiento: true,
+      sexo: true, estadoCivil: true, nacionalidad: true, telefono: true, telefonoMovil: true,
+      domicilioZona: { select: { zona: true } }, direccion: true, grupoSanguineo: true, correoContacto: true },
     orderBy: [{ primerApellido: 'asc' }, { segundoApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
   });
   return afiliados.map(persona => ({
     id: String(persona.id),
+    campos: [persona.tipoDocumento, persona.numeroDocumento, persona.complemento, persona.lugarExpedicion,
+      persona.nombres, persona.primerApellido, persona.segundoApellido, persona.fechaNacimiento?.toISOString().slice(0,10),
+      persona.sexo, persona.estadoCivil, persona.nacionalidad, persona.telefono, persona.telefonoMovil,
+      persona.domicilioZona?.zona, persona.direccion, persona.grupoSanguineo, persona.correoContacto].map(v => v ?? ''),
     nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
     documento: persona.numeroDocumento
       ? [persona.numeroDocumento, persona.complemento].filter(Boolean).join('-')

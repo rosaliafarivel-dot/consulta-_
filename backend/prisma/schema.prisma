@@ -424,6 +424,7 @@ model Empresa {
   solicitudesReconocimiento SolicitudReconocimiento[]
   apiTokens ApiToken[]
   ingresosPlanilla IngresoPlanillaAfiliacion[]
+  cargasPlanilla CargaPlanillaAfiliacion[]
   bajasTemporales BajaTemporalEmpleador[]
   clasificacionCaeb EmpresaCaeb?
 
@@ -621,6 +622,18 @@ model IngresoPlanillaAfiliacion {
   @@id([sedeId, empresaId, numeroDocumento, complemento])
   @@index([numeroDocumento, sedeId, complemento], map: "ingresos_planilla_ci_sede_idx")
   @@map("ingresos_planilla_afiliacion")
+}
+
+model CargaPlanillaAfiliacion {
+  sedeId Int @map("sede_establecimiento_id")
+  empresaId Int @map("empresa_id")
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  archivo String
+  filas Json
+  actualizadoEn DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  @@id([sedeId, empresaId])
+  @@map("cargas_planilla_afiliacion")
 }
 
 model PersonaZona {

@@ -11,8 +11,23 @@ export interface CatalogoIncapacidad { contingencias: Array<{ id: number; codigo
 export class IncapacidadesService {
   private readonly base = `${environment.apiUrl}/incapacidades`;
   constructor(private http: HttpClient) {}
+  empresaRegistrada(id: number) {
+    return this.http.get<{ data: { id: number | null; razonSocial: string; origen: string } | null }>(
+      `${this.base}/asegurados/${id}/empresa`).pipe(map(r => r.data));
+  }
   listar(): Observable<Incapacidad[]> { return this.http.get<{ data: Incapacidad[] }>(this.base).pipe(map(r => r.data)); }
   catalogo(): Observable<CatalogoIncapacidad> { return this.http.get<{ data: CatalogoIncapacidad }>(`${this.base}/catalogo`).pipe(map(r => r.data)); }
+  contingencias() {
+    return this.http.get<{ data: Pick<CatalogoIncapacidad, 'contingencias'> }>(`${this.base}/catalogo`, {
+      params: { solo: 'contingencias' },
+    }).pipe(map(r => r.data));
+  }
+  buscarOpciones(tipo: TipoSelector, q: string) {
+    return this.http.get<{ data: OpcionCertificado[] }>(`${this.base}/opciones/${tipo}`, { params: { q } }).pipe(map(r => r.data));
+  }
   crear(datos: Record<string, unknown>): Observable<Incapacidad> { return this.http.post<{ data: Incapacidad }>(this.base, datos).pipe(map(r => r.data)); }
   accion(id: number, accion: string, observacion = ''): Observable<Incapacidad> { return this.http.post<{ data: Incapacidad }>(`${this.base}/${id}/${accion}`, { observacion }).pipe(map(r => r.data)); }
 }
+export type TipoSelector = 'empresa' | 'medico' | 'asegurado';
+export interface EmpresaAfiliacion { id: number; razonSocial: string; }
+export interface OpcionCertificado { id: number; nombre: string; detalle: string | null; empresas?: EmpresaAfiliacion[]; }
