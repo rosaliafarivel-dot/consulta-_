@@ -162,6 +162,10 @@ const obtenerConvenio = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtenerConvenio(req.params.id) });
 });
 
+const actualizarDatosInformeTecnicoConvenio = asyncHandler(async (req, res) => {
+  res.json({ data: await service.actualizarDatosInformeTecnicoConvenio(req.params.id, req.body || {}) });
+});
+
 const pagarCuota = asyncHandler(async (req, res) => {
   res.json({ data: await service.pagarCuota(req.params.cuotaId, req.body || {}, req) });
 });
@@ -363,6 +367,7 @@ module.exports = {
   listarConveniosPorEmpresa,
   verificarComprobanteConvenio,
   obtenerConvenio,
+  actualizarDatosInformeTecnicoConvenio,
   pagarCuota,
   ampliarCuotaConvenio,
   registrarIncumplimientoCuota,

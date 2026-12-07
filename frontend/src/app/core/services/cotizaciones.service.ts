@@ -215,6 +215,24 @@ export class CotizacionesService {
       .pipe(map(res => res.data));
   }
 
+  actualizarInformeTecnicoConvenio(id: number, datos: {
+    citeInformeTecnico?: string;
+    hojaRuta?: string;
+    fechaHojaRuta?: string;
+    numeroReciboOficial?: string;
+    fechaReciboOficial?: string;
+    numeroDepositoInicial?: string;
+    notaCargoNumero?: string;
+    matriculaSeprec?: string;
+    testimonioPoder?: string;
+    testimonioConstitucion?: string;
+    requisitosPresentados?: string[];
+  }): Observable<ConvenioPago> {
+    return this.http
+      .patch<{ data: ConvenioPago }>(`${this.base}/cotizaciones/convenios/${id}/informe-tecnico`, datos)
+      .pipe(map(res => res.data));
+  }
+
   crearConvenio(datos: {
     empresaId: number;
     numeroConvenio?: string;

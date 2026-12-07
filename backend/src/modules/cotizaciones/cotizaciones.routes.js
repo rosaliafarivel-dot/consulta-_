@@ -196,6 +196,7 @@ general.get('/convenios/comprobantes/verificar', authJwt, controller.verificarCo
 general.get('/convenios/habilitaciones-planillas', authJwt, controller.listarHabilitacionesPlanillasConvenio);
 general.get('/convenios/habilitaciones-planillas/:empresaId', authJwt, controller.obtenerHabilitacionPlanillasEmpresa);
 general.post('/convenios/habilitaciones-planillas', authJwt, controller.configurarHabilitacionPlanillasEmpresa);
+general.patch('/convenios/:id/informe-tecnico', authJwt, controller.actualizarDatosInformeTecnicoConvenio);
 general.get('/convenios/:id', authJwt, controller.obtenerConvenio);
 
 // * POST /api/cotizaciones/convenios/cuotas/:cuotaId/pagar

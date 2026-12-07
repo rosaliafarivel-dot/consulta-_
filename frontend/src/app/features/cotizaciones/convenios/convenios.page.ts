@@ -2918,8 +2918,90 @@ export class ConveniosPage implements OnInit, OnDestroy {
     void this.imprimirEmision('informes-coactivos/' + informe.id + '/documento', 'Informe-coactivo.pdf');
   }
 
+  modalInformeTecnicoAbierto = false;
+  guardandoInformeTecnico = false;
+  convenioInformeTecnico: ConvenioPago | null = null;
+  formInformeTecnico = {
+    citeInformeTecnico: '',
+    hojaRuta: '',
+    fechaHojaRuta: new Date().toISOString().slice(0, 10),
+    numeroReciboOficial: '',
+    fechaReciboOficial: new Date().toISOString().slice(0, 10),
+    numeroDepositoInicial: '',
+    notaCargoNumero: '',
+    matriculaSeprec: '',
+    testimonioPoder: '',
+    testimonioConstitucion: '',
+    requisitos: [] as Array<{ id: string; label: string; checked: boolean }>
+  };
+
   imprimirInformeTecnicoPdf(convenio: ConvenioPago): void {
-    void this.imprimirEmision('convenios/' + convenio.cvp_id + '/documentos/informe-tecnico', `Informe-Tecnico-${convenio.cvp_numero_convenio}.pdf`);
+    const meta = convenio.metadataAmortizacion;
+    const fechaBase = String(meta?.fechaReporte || convenio.cvp_fecha_suscripcion || new Date().toISOString()).slice(0, 10);
+    const gestion = fechaBase.slice(0, 4);
+    const guardados = new Set((meta?.requisitosPresentados || []).map(r => r.toLowerCase()));
+    this.convenioInformeTecnico = convenio;
+    this.formInformeTecnico = {
+      citeInformeTecnico: meta?.citeInformeTecnico || `DGE/DNSEG/COT-LP OFICINA NACIONAL/CONVENIO/INF. Nº${String(convenio.cvp_id).padStart(3, '0')}/${gestion}`,
+      hojaRuta: meta?.hojaRuta || '',
+      fechaHojaRuta: String(meta?.fechaHojaRuta || fechaBase).slice(0, 10),
+      numeroReciboOficial: meta?.numeroReciboOficial || '',
+      fechaReciboOficial: String(meta?.fechaReciboOficial || meta?.fechaDepositoInicial || fechaBase).slice(0, 10),
+      numeroDepositoInicial: meta?.numeroDepositoInicial || '',
+      notaCargoNumero: meta?.notaCargoNumero || '',
+      matriculaSeprec: meta?.matriculaSeprec || '',
+      testimonioPoder: meta?.testimonioPoder || '',
+      testimonioConstitucion: meta?.testimonioConstitucion || '',
+      requisitos: this.requisitosInformeChecklist.map(r => ({
+        ...r,
+        checked: guardados.size > 0 ? guardados.has(r.label.toLowerCase()) : true
+      }))
+    };
+    this.modalInformeTecnicoAbierto = true;
+  }
+
+  cerrarModalInformeTecnico(): void {
+    this.modalInformeTecnicoAbierto = false;
+    this.convenioInformeTecnico = null;
+  }
+
+  async guardarYEmitirInformeTecnicoPdf(): Promise<void> {
+    if (!this.convenioInformeTecnico || this.guardandoInformeTecnico) return;
+    const conv = this.convenioInformeTecnico;
+    this.guardandoInformeTecnico = true;
+    try {
+      const actualizado = await firstValueFrom(
+        this.cotizacionesService.actualizarInformeTecnicoConvenio(conv.cvp_id, {
+          citeInformeTecnico: this.formInformeTecnico.citeInformeTecnico.trim(),
+          hojaRuta: this.formInformeTecnico.hojaRuta.trim(),
+          fechaHojaRuta: this.formInformeTecnico.fechaHojaRuta,
+          numeroReciboOficial: this.formInformeTecnico.numeroReciboOficial.trim(),
+          fechaReciboOficial: this.formInformeTecnico.fechaReciboOficial,
+          numeroDepositoInicial: this.formInformeTecnico.numeroDepositoInicial.trim(),
+          notaCargoNumero: this.formInformeTecnico.notaCargoNumero.trim(),
+          matriculaSeprec: this.formInformeTecnico.matriculaSeprec.trim(),
+          testimonioPoder: this.formInformeTecnico.testimonioPoder.trim(),
+          testimonioConstitucion: this.formInformeTecnico.testimonioConstitucion.trim(),
+          requisitosPresentados: this.formInformeTecnico.requisitos.filter(r => r.checked).map(r => r.label)
+        })
+      );
+      this.conveniosRegistrados = this.conveniosRegistrados.map(item =>
+        item.cvp_id === actualizado.cvp_id ? { ...item, ...actualizado } : item
+      );
+      if (this.convenioSeleccionado?.cvp_id === actualizado.cvp_id) {
+        this.convenioSeleccionado = { ...this.convenioSeleccionado, ...actualizado };
+      }
+      this.cerrarModalInformeTecnico();
+      await this.imprimirEmision(
+        'convenios/' + conv.cvp_id + '/documentos/informe-tecnico',
+        `Informe-Tecnico-${conv.cvp_numero_convenio}.pdf`
+      );
+    } catch (err: unknown) {
+      const msg = (err as { error?: { error?: { message?: string } } })?.error?.error?.message;
+      this.toast.error(msg || 'No se pudieron guardar los datos del Informe Técnico.');
+    } finally {
+      this.guardandoInformeTecnico = false;
+    }
   }
 
   get kardexCobroConceptos(): Array<{

@@ -2177,4 +2177,98 @@
     </div>
   </div>
 
+  <!-- Modal editable: Datos del Informe Técnico antes de emitir PDF -->
+  <div
+    *ngIf="modalInformeTecnicoAbierto && convenioInformeTecnico as convInf"
+    style="position: fixed; inset: 0; z-index: 1260; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
+    (click)="cerrarModalInformeTecnico()">
+    <div
+      style="width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
+      (click)="$event.stopPropagation()">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <strong style="font-size: 16px; color: var(--text-primary); display: block;">
+            Editar Datos del Informe Técnico · {{ convInf.cvp_numero_convenio }}
+          </strong>
+          <small style="font-size: 12.5px; color: var(--text-secondary);">
+            {{ obtenerNombreEmpresa(convInf.cvp_empresa_id) }} · Modifique Hoja de Ruta, CITE, Recibo o requisitos antes de emitir el PDF oficial.
+          </small>
+        </div>
+        <ion-button size="small" fill="clear" color="medium" (click)="cerrarModalInformeTecnico()">
+          <ion-icon name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <div class="p30-grid" style="margin-bottom: 14px;">
+        <div class="input-group">
+          <label class="input-label">CITE Informe Técnico:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.citeInformeTecnico" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Hoja de Ruta de Recepción:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.hojaRuta" class="custom-input" placeholder="Ej: 1436" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Fecha Hoja de Ruta:</label>
+          <input type="date" [(ngModel)]="formInformeTecnico.fechaHojaRuta" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Nota de Cargo:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.notaCargoNumero" class="custom-input" placeholder="Ej: 038/2026" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Recibo Oficial de Caja (30%):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.numeroReciboOficial" class="custom-input" placeholder="Ej: 690903" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Fecha Recibo Oficial de Caja:</label>
+          <input type="date" [(ngModel)]="formInformeTecnico.fechaReciboOficial" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Depósito Bancario (30%):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.numeroDepositoInicial" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Matrícula SEPREC:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.matriculaSeprec" class="custom-input" placeholder="Ej: Nº 486824/2026" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Poder Rep. Legal (Testimonio Nº):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.testimonioPoder" class="custom-input" placeholder="Ej: Testimonio Nº 1329/2014" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Escritura Constitución (Testimonio Nº):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.testimonioConstitucion" class="custom-input" placeholder="Ej: Testimonio Nº 243/2000" />
+        </div>
+      </div>
+
+      <div style="margin-bottom: 16px;">
+        <strong style="font-size: 12.5px; color: var(--text-primary); display: block; margin-bottom: 6px;">
+          Requisitos documentales presentados (8 documentos):
+        </strong>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px;">
+          <label
+            *ngFor="let req of formInformeTecnico.requisitos"
+            style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-alt, rgba(148, 163, 184, 0.1)); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3)); font-size: 12px; color: var(--text-primary); cursor: pointer;">
+            <input type="checkbox" [(ngModel)]="req.checked" />
+            <span>{{ req.label }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        <ion-button size="small" fill="outline" color="medium" (click)="cerrarModalInformeTecnico()">
+          Cancelar
+        </ion-button>
+        <ion-button size="small" color="primary" [disabled]="guardandoInformeTecnico" (click)="guardarYEmitirInformeTecnicoPdf()">
+          <ion-spinner *ngIf="guardandoInformeTecnico" name="crescent"></ion-spinner>
+          <span *ngIf="!guardandoInformeTecnico" style="display: inline-flex; align-items: center; gap: 6px;">
+            <ion-icon name="print-outline"></ion-icon>
+            Guardar y Emitir Informe Técnico PDF
+          </span>
+        </ion-button>
+      </div>
+    </div>
+  </div>
+
 </ion-content>

@@ -2310,6 +2310,45 @@ async function listarConvenios(filtros = {}) {
   return convenios.map(mapConvenio);
 }
 
+async function actualizarDatosInformeTecnicoConvenio(id, datos = {}) {
+  const convId = enteroPositivo(id, 'convenioId');
+  const existente = await prisma.convenioPago.findUnique({
+    where: { id: convId },
+    include: { cuotas: { orderBy: { numeroCuota: 'asc' } } },
+  });
+  if (!existente) {
+    throw new ApiError(404, 'convenio_no_encontrado', 'El convenio solicitado no existe.');
+  }
+
+  const metaActual = extraerMetadataAmortizacion(existente.observaciones) || {};
+  const metaActualizada = {
+    ...metaActual,
+    citeInformeTecnico: textoOpcional(datos.citeInformeTecnico) ?? metaActual.citeInformeTecnico ?? '',
+    hojaRuta: textoOpcional(datos.hojaRuta) ?? metaActual.hojaRuta ?? '',
+    fechaHojaRuta: textoOpcional(datos.fechaHojaRuta) ?? metaActual.fechaHojaRuta ?? '',
+    numeroReciboOficial: textoOpcional(datos.numeroReciboOficial) ?? metaActual.numeroReciboOficial ?? '',
+    fechaReciboOficial: textoOpcional(datos.fechaReciboOficial) ?? metaActual.fechaReciboOficial ?? '',
+    numeroDepositoInicial: textoOpcional(datos.numeroDepositoInicial) ?? metaActual.numeroDepositoInicial ?? '',
+    matriculaSeprec: textoOpcional(datos.matriculaSeprec) ?? metaActual.matriculaSeprec ?? '',
+    testimonioPoder: textoOpcional(datos.testimonioPoder) ?? metaActual.testimonioPoder ?? '',
+    testimonioConstitucion: textoOpcional(datos.testimonioConstitucion) ?? metaActual.testimonioConstitucion ?? '',
+    notaCargoNumero: textoOpcional(datos.notaCargoNumero) ?? metaActual.notaCargoNumero ?? '',
+    requisitosPresentados: Array.isArray(datos.requisitosPresentados)
+      ? datos.requisitosPresentados.map(r => String(r || '').trim()).filter(Boolean)
+      : (metaActual.requisitosPresentados || []),
+  };
+
+  const obsLimpias = limpiarObservacionesAmortizacion(existente.observaciones);
+  const nuevasObservaciones = `${obsLimpias ? `${obsLimpias}\n` : ''}AMORTIZACION_DS25714:${JSON.stringify(metaActualizada)}`;
+
+  const actualizado = await prisma.convenioPago.update({
+    where: { id: convId },
+    data: { observaciones: nuevasObservaciones },
+    include: { cuotas: { orderBy: { numeroCuota: 'asc' } } },
+  });
+  return mapConvenio(actualizado);
+}
+
 async function obtenerConvenio(id) {
   const cvpId = enteroPositivo(id, 'id');
   const convenio = await prisma.convenioPago.findUnique({
@@ -4873,6 +4912,7 @@ module.exports = {
   verificarDisponibilidadComprobanteConvenio,
   listarConvenios,
   obtenerConvenio,
+  actualizarDatosInformeTecnicoConvenio,
   pagarCuota,
   ampliarCuotaConvenio,
   registrarIncumplimientoCuota,
