@@ -77,6 +77,10 @@ general.post('/convenios/:id/documentos/amortizacion', authJwt, asyncH(async (re
   await require('../gestion-planillas/gestion.service').actor(req.usuario);
   registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'AMORTIZACION', null, req.usuario));
 }));
+general.post('/convenios/:id/documentos/informe-tecnico', authJwt, asyncH(async (req, res) => {
+  await require('../gestion-planillas/gestion.service').actor(req.usuario);
+  registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'INFORME_TECNICO', null, req.usuario));
+}));
 general.post('/convenios/:id/cuotas/:cuotaId/documentos/recibo', authJwt, asyncH(async (req, res) => {
   await require('../gestion-planillas/gestion.service').actor(req.usuario);
   registroDocumental().enviar(res, await emitirConvenios().deConvenio(req.params.id, 'RECIBO_CUOTA', req.params.cuotaId, req.usuario));

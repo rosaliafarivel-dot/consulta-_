@@ -214,6 +214,10 @@
                     <ion-icon slot="start" name="print-outline"></ion-icon>
                     PDF
                   </ion-button>
+                  <ion-button size="small" fill="outline" color="secondary" title="Emitir Informe Técnico oficial de Convenio de Pagos (PDF con QR)" (click)="imprimirInformeTecnicoPdf(c)">
+                    <ion-icon slot="start" name="document-text-outline"></ion-icon>
+                    Inf. Técnico
+                  </ion-button>
                   <input
                     #fileInputConv
                     type="file"
@@ -290,6 +294,10 @@
           <ion-button size="small" fill="outline" color="dark" (click)="imprimirTablaAmortizacionOficialPdf(convenioSeleccionado)">
             <ion-icon slot="start" name="print-outline"></ion-icon>
             Imprimir PDF Oficial
+          </ion-button>
+          <ion-button size="small" fill="solid" color="secondary" (click)="imprimirInformeTecnicoPdf(convenioSeleccionado)">
+            <ion-icon slot="start" name="document-text-outline"></ion-icon>
+            Informe Técnico PDF
           </ion-button>
         </div>
       </div>
@@ -2016,6 +2024,74 @@
           <span *ngIf="deposito30Registrado && numeroCuotas < 1"> • Ingrese el <strong>Número de cuotas (1 a 60)</strong> en el <strong>Paso 4</strong>.</span>
           <span *ngIf="!ufvDisponibleBcb"> • Seleccione una fecha con UFV oficial publicada por el BCB.</span>
         </span>
+      </div>
+
+      <!-- Bloque colapsable: Respaldo para Informe Técnico y Checklist de 8 Requisitos -->
+      <div
+        style="margin: 14px 0; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35)); background: var(--surface-alt, rgba(59, 130, 246, 0.05)); overflow: hidden;">
+        <button
+          type="button"
+          (click)="mostrarRequisitosInforme = !mostrarRequisitosInforme"
+          style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: transparent; border: 0; color: var(--text-primary); cursor: pointer; text-align: left;">
+          <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px;">
+            <ion-icon name="document-text-outline" style="font-size: 17px; color: var(--ion-color-primary, #2563eb);"></ion-icon>
+            Respaldo para Informe Técnico y Checklist de 8 Requisitos (Opcional)
+          </span>
+          <span style="font-size: 12px; color: var(--ion-color-primary, #2563eb); font-weight: 600;">
+            {{ mostrarRequisitosInforme ? 'Ocultar ▲' : 'Completar datos ▼' }}
+          </span>
+        </button>
+
+        <div *ngIf="mostrarRequisitosInforme" style="padding: 12px 14px; border-top: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.35)); display: flex; flex-direction: column; gap: 12px;">
+          <div class="p30-grid">
+            <div class="input-group">
+              <label class="input-label">Nº Recibo Oficial de Caja (30%):</label>
+              <input type="text" [(ngModel)]="numeroReciboOficial" class="custom-input" placeholder="Ej: 690903" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Fecha Recibo Oficial de Caja:</label>
+              <input type="date" [(ngModel)]="fechaReciboOficial" class="custom-input" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Hoja de Ruta de Recepción:</label>
+              <input type="text" [(ngModel)]="hojaRuta" class="custom-input" placeholder="Ej: 1436" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Fecha Hoja de Ruta:</label>
+              <input type="date" [(ngModel)]="fechaHojaRuta" class="custom-input" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">CITE Informe Técnico:</label>
+              <input type="text" [(ngModel)]="citeInformeTecnico" class="custom-input" placeholder="Ej: DGE/DNSEG/COT-LP.../INF. Nº003/2026" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Matrícula de Comercio SEPREC:</label>
+              <input type="text" [(ngModel)]="matriculaSeprec" class="custom-input" placeholder="Ej: Nº 486824/2024" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Poder Rep. Legal (Testimonio Nº):</label>
+              <input type="text" [(ngModel)]="testimonioPoder" class="custom-input" placeholder="Ej: Testimonio Nº 1329/2014" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Escritura Constitución (Testimonio Nº):</label>
+              <input type="text" [(ngModel)]="testimonioConstitucion" class="custom-input" placeholder="Ej: Testimonio Nº 243/2000" />
+            </div>
+          </div>
+
+          <div>
+            <strong style="font-size: 12.5px; color: var(--text-primary); display: block; margin-bottom: 6px;">
+              Requisitos documentales presentados por la empresa (8 documentos):
+            </strong>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px;">
+              <label
+                *ngFor="let req of requisitosInformeChecklist"
+                style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3)); font-size: 12px; color: var(--text-primary); cursor: pointer;">
+                <input type="checkbox" [(ngModel)]="req.checked" />
+                <span>{{ req.label }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="btn-guardar-row">

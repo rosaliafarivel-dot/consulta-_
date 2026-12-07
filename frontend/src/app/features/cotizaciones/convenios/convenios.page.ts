@@ -266,6 +266,25 @@ export class ConveniosPage implements OnInit, OnDestroy {
   // Notas legales automáticas generadas desde los períodos reales de la empresa en BD
   notaPeriodoDeuda = '';
   notaCargoNumero = '';
+  citeInformeTecnico = '';
+  hojaRuta = '';
+  fechaHojaRuta = new Date().toISOString().slice(0, 10);
+  numeroReciboOficial = '';
+  fechaReciboOficial = new Date().toISOString().slice(0, 10);
+  matriculaSeprec = '';
+  testimonioPoder = '';
+  testimonioConstitucion = '';
+  mostrarRequisitosInforme = false;
+  requisitosInformeChecklist = [
+    { id: 'recibo30', label: 'Recibo Oficial de Caja original del 30% de la deuda', checked: true },
+    { id: 'nit', label: 'Fotocopia del NIT', checked: true },
+    { id: 'seprec', label: 'Certificado de Actualización de Matrícula de Comercio (SEPREC)', checked: true },
+    { id: 'ci_rep', label: 'Fotocopia de Cédula de Identidad del Representante Legal', checked: true },
+    { id: 'poder', label: 'Fotocopia de Poder a favor del Representante Legal (Testimonio)', checked: true },
+    { id: 'constitucion', label: 'Fotocopia de Escritura Pública de Constitución (Testimonio)', checked: true },
+    { id: 'croquis_dom', label: 'Fotocopia croquis Domicilio Fiscal', checked: true },
+    { id: 'croquis_rep', label: 'Fotocopia croquis Representante Legal', checked: true },
+  ];
   lugarFechaPie = '';
   observaciones = '';
 
@@ -2007,6 +2026,15 @@ export class ConveniosPage implements OnInit, OnDestroy {
       fechasPago: this.cuotasSimuladas.map(c => c.fechaPago),
       notaPeriodoDeuda: this.notaPeriodoDeuda,
       notaCargoNumero: this.notaCargoNumero,
+      citeInformeTecnico: this.citeInformeTecnico.trim(),
+      hojaRuta: this.hojaRuta.trim(),
+      fechaHojaRuta: this.fechaHojaRuta,
+      numeroReciboOficial: this.numeroReciboOficial.trim(),
+      fechaReciboOficial: this.fechaReciboOficial,
+      matriculaSeprec: this.matriculaSeprec.trim(),
+      testimonioPoder: this.testimonioPoder.trim(),
+      testimonioConstitucion: this.testimonioConstitucion.trim(),
+      requisitosPresentados: this.requisitosInformeChecklist.filter(r => r.checked).map(r => r.label),
       lugarFechaPie: this.lugarFechaPie,
       observaciones: this.observaciones,
       enProcesoJudicial: this.enProcesoJudicial,
@@ -2871,6 +2899,10 @@ export class ConveniosPage implements OnInit, OnDestroy {
     void this.imprimirEmision('informes-coactivos/' + informe.id + '/documento', 'Informe-coactivo.pdf');
   }
 
+  imprimirInformeTecnicoPdf(convenio: ConvenioPago): void {
+    void this.imprimirEmision('convenios/' + convenio.cvp_id + '/documentos/informe-tecnico', `Informe-Tecnico-${convenio.cvp_numero_convenio}.pdf`);
+  }
+
   get kardexCobroConceptos(): Array<{
     clave: string;
     concepto: string;
@@ -2899,37 +2931,37 @@ export class ConveniosPage implements OnInit, OnDestroy {
         clave: 'aportes',
         concepto: 'Aportes Patronales Devengados (10% + Nivelación SMN)',
         montoBs: Number(meta.aportesDevengados || 0),
-        normaLegal: 'Ley N° 924 / R.A. ASUSS N° 035/2026',
+        normaLegal: 'Código de Seguridad Social (Ley 14/12/1956) · D.S. 05315 Arts. 436 y 438 · D.L. 11477 · D.L. 13214 (Ley 006) · R.A. ASUSS N° 035/2026',
         formula: '10% Total Ganado + 10% Diferencia (SMN Bs 3.300 - Haber Básico)',
         explicacion:
-          'Corresponde al 10% obligatorio sobre las planillas salariales adeudadas (o por tasación si existe Informe Coactivo), incluyendo la nivelación al Salario Mínimo Nacional cuando corresponde.'
+          'Corresponde al 10% obligatorio sobre las planillas salariales adeudadas dentro del plazo de 30 días de vencido el mes (Art. 436 D.S. 05315), incluyendo nivelación al Salario Mínimo Nacional cuando corresponde (o por tasación si existe Informe Coactivo).'
       },
       {
         clave: 'actualizaciones',
         concepto: 'Mantenimiento de Valor / Actualización UFV',
         montoBs: Number(meta.actualizaciones || 0),
-        normaLegal: 'Ley N° 2434 / Art. 47 Código Tributario / D.S. 25714',
+        normaLegal: 'Ley N° 2434 (21/12/2002) · D.S. N° 25714 Art. 2 par. I inc. b)',
         formula: 'Aporte Devengado × ((UFV Fecha Corte / UFV Vencimiento) - 1)',
         explicacion:
-          'Actualización automática por la variación diaria de la Unidad de Fomento a la Vivienda (UFV) publicada por el BCB desde el vencimiento de cada período en mora hasta la fecha de liquidación.'
+          'Actualización y mantenimiento de valor por la variación diaria de la Unidad de Fomento a la Vivienda (UFV) publicada por el BCB desde el vencimiento de cada período en mora hasta la fecha de liquidación.'
       },
       {
         clave: 'intereses',
         concepto: `Intereses por Mora (${(tasaAnual * 100).toFixed(2)}% anual BCB)`,
         montoBs: Number(meta.intereses || 0),
-        normaLegal: 'D.S. N° 25714 / Tasa Activa Referencial BCB',
+        normaLegal: 'D.S. N° 25714 (23/03/2000) Art. 2 par. I inc. a) · Tasa Activa Referencial BCB',
         formula: 'Aporte Actualizado × (Tasa Anual / 360) × Días de Mora',
         explicacion:
-          'Interés compensatorio por retraso en el pago posterior al último día hábil del mes siguiente al período cotizado, calculado día a día hasta la fecha de corte.'
+          'Interés equivalente a la tasa activa bancaria comercial promedio nominal publicada por el BCB, aplicado día a día por pago fuera de término.'
       },
       {
         clave: 'multas',
         concepto: 'Multas Legales (10% s/Interés + 1% No Presentación)',
         montoBs: Number(meta.multas || 0),
-        normaLegal: 'D.S. N° 25714 / Reglamento Interno de Cotizaciones CSCyRA',
-        formula: '10% sobre Intereses + 1% sobre Aportes por planilla fuera de plazo',
+        normaLegal: 'D.S. N° 25714 Art. 2 par. I incs. c) y e) · Reglamento Interno de Cotizaciones CSCyRA',
+        formula: '10% sobre Intereses (inc. c) + 1% sobre Aportes por entrega fuera de 30 días (inc. e)',
         explicacion:
-          'Sanción reglamentaria aplicada por mora en el pago de aportes (10% del interés generado) y/o presentación extemporánea de planillas salariales.'
+          'Multa equivalente al 10% de los intereses devengados (inc. c) y/o multa igual al 1% mensual por incumplimiento en la entrega de planillas dentro de los 30 días de vencido el mes (inc. e).'
       },
       {
         clave: 'gastos_judiciales',

@@ -164,6 +164,14 @@ export interface MetadataAmortizacionDs25714 {
   notaCargoNumero?: string;
   citeInformeTecnico?: string;
   hojaRuta?: string;
+  fechaHojaRuta?: string;
+  numeroReciboOficial?: string;
+  fechaReciboOficial?: string;
+  numeroDepositoInicial?: string;
+  matriculaSeprec?: string;
+  testimonioPoder?: string;
+  testimonioConstitucion?: string;
+  requisitosPresentados?: string[];
   lugarFechaPie?: string;
 }
 

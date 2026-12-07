@@ -2216,6 +2216,16 @@ async function crearConvenio(datos, req = null) {
     notaCargoNumero: textoOpcional(datos.notaCargoNumero) || '',
     citeInformeTecnico: textoOpcional(datos.citeInformeTecnico) || '',
     hojaRuta: textoOpcional(datos.hojaRuta) || '',
+    fechaHojaRuta: textoOpcional(datos.fechaHojaRuta) || '',
+    numeroReciboOficial: textoOpcional(datos.numeroReciboOficial) || '',
+    fechaReciboOficial: textoOpcional(datos.fechaReciboOficial) || '',
+    numeroDepositoInicial: textoOpcional(datos.nroComprobanteInicial || datos.numeroDepositoInicial) || '',
+    matriculaSeprec: textoOpcional(datos.matriculaSeprec) || '',
+    testimonioPoder: textoOpcional(datos.testimonioPoder) || '',
+    testimonioConstitucion: textoOpcional(datos.testimonioConstitucion) || '',
+    requisitosPresentados: Array.isArray(datos.requisitosPresentados)
+      ? datos.requisitosPresentados.map(r => String(r || '').trim()).filter(Boolean)
+      : [],
     lugarFechaPie: textoOpcional(datos.lugarFechaPie) || `La Paz, ${infoUfv.fechaReporte}`,
   };
 

@@ -10,6 +10,7 @@ const { htmlPdf } = require('./html-pdf');
 
 const tipos = {
   AMORTIZACION: 'Tabla de amortización',
+  INFORME_TECNICO: 'Informe técnico de convenio de pagos',
   RECIBO_CUOTA: 'Recibo de amortización de cuota',
   ORDEN_DEPOSITO_CUOTA: 'Orden de depósito de cuota de convenio',
   NOTA_AVISO: 'Nota de Aviso',
@@ -76,12 +77,22 @@ async function deConvenio(id, tipo, cuotaId, usuario) {
     numeroCuota: c.numeroCuota, fechaVencimiento: c.fechaVencimiento, saldoInicialCuota: c.saldoInicialCuota,
     interesCuota: c.interesCuota, capitalCuota: c.capitalCuota, totalCuota: c.totalCuota, cuotaUfv: c.cuotaUfv,
   })) };
+  const nombreArchivo = cuota
+    ? 'Recibo_Cuota_' + cuota.numeroCuota + '_' + id + '.pdf'
+    : tipo === 'INFORME_TECNICO'
+      ? 'Informe_Tecnico_Convenio_' + id + '.pdf'
+      : 'Tabla_Amortizacion_' + id + '.pdf';
+  const familia = cuota ? 'RECIBO_CUOTA_' + cuota.id : tipo;
+  const logoActual = tipo === 'INFORME_TECNICO' ? await obtenerLogo() : '';
   return emitir({ origen: 'CONVENIO_PAGO', referencia: id, empresaId, tipo, usuario,
-    familia: cuota ? 'RECIBO_CUOTA_' + cuota.id : tipo, fecha: convenio.cvp_fecha_suscripcion,
-    nombre: cuota ? 'Recibo_Cuota_' + cuota.numeroCuota + '_' + id + '.pdf' : 'Tabla_Amortizacion_' + id + '.pdf',
+    familia, fecha: convenio.cvp_fecha_suscripcion,
+    nombre: nombreArchivo,
     datos,
-    html: () => cuota ? p.reciboCuotaHtml(p.escaparDatosHtml(convenio), p.escaparDatosHtml(cuota), p.escaparDatosHtml(e))
-      : p.tablaAmortizacionHtml(p.escaparDatosHtml(convenio), p.escaparDatosHtml(e)),
+    html: () => cuota
+      ? p.reciboCuotaHtml(p.escaparDatosHtml(convenio), p.escaparDatosHtml(cuota), p.escaparDatosHtml(e))
+      : tipo === 'INFORME_TECNICO'
+        ? p.informeTecnicoConvenioHtml(p.escaparDatosHtml(convenio), p.escaparDatosHtml(e), logoActual)
+        : p.tablaAmortizacionHtml(p.escaparDatosHtml(convenio), p.escaparDatosHtml(e)),
   });
 }
 
