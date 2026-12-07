@@ -1,5 +1,6 @@
 import { Component, HostListener, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin, Subject, Subscription } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import { DetalleMoraService } from './detalle-mora.service';
@@ -37,6 +38,7 @@ const NOMBRES_CANAL: Record<CanalNotificacion, string> = {
 })
 export class DetalleMoraComponent implements OnInit, OnDestroy {
   private readonly api = inject(DetalleMoraService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destruir = new Subject<void>();
   private consulta?: Subscription;
   private modalSub?: Subscription;
@@ -104,6 +106,19 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargar();
+    this.route.queryParamMap.pipe(takeUntil(this.destruir)).subscribe(params => {
+      const id = Number(params.get('empresaId'));
+      if (!Number.isInteger(id) || id < 1) return;
+      const vistaParam = params.get('vista') as VistaEmpresaMora | null;
+      const vistasValidas: VistaEmpresaMora[] = ['resumen', 'periodos', 'notas', 'historico', 'planes', 'juridico'];
+      const vista: VistaEmpresaMora = vistaParam && vistasValidas.includes(vistaParam) ? vistaParam : 'periodos';
+      this.api.empresa(id).pipe(takeUntil(this.destruir)).subscribe({
+        next: empresa => this.abrirEmpresa(empresa, vista),
+        error: () => {
+          this.error = 'No se pudo abrir el detalle de mora de la empresa seleccionada.';
+        }
+      });
+    });
     this.form.controls.q.valueChanges.pipe(debounceTime(300), takeUntil(this.destruir)).subscribe(() => this.cargar());
     this.form.controls.tipo.valueChanges.pipe(takeUntil(this.destruir)).subscribe(() => this.cargar());
   }

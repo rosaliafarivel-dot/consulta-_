@@ -226,13 +226,13 @@ export class ConveniosPage implements OnInit, OnDestroy {
   get todasPlanillasSubidasPorEmpleador(): boolean {
     return (
       this.detallePeriodosDeuda.length > 0 &&
-      this.detallePeriodosDeuda.every(d => Boolean(d.planillaPresentada || d.calculadoPorTasacion))
+      this.detallePeriodosDeuda.every(d => Boolean(d.planillaPresentada))
     );
   }
 
   get periodosPendientesSubidaTexto(): string {
     return this.detallePeriodosDeuda
-      .filter(d => !d.planillaPresentada && !d.calculadoPorTasacion)
+      .filter(d => !d.planillaPresentada)
       .map(d => d.periodo)
       .join(', ');
   }
@@ -242,7 +242,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
   }
 
   get tienePeriodosHabilitadosRegularizar(): boolean {
-    return this.detallePeriodosDeuda.some(d => !d.planillaPresentada && !d.calculadoPorTasacion);
+    return this.detallePeriodosDeuda.some(d => !d.planillaPresentada);
   }
 
   // Sub-pestaña en Recepción de Pagos (cuotas vs extensión máx 10 días)
@@ -1381,7 +1381,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
     }
     this.guardandoHabilitacion = true;
     const mesesRegularizables = this.detallePeriodosDeuda.length > 0
-      ? this.detallePeriodosDeuda.filter(dp => !dp.calculadoPorTasacion).map(dp => dp.periodo)
+      ? this.detallePeriodosDeuda.filter(dp => !dp.planillaPresentada).map(dp => dp.periodo)
       : this.periodosEnMoraLista;
 
     this.cotizacionesService
@@ -1633,13 +1633,18 @@ export class ConveniosPage implements OnInit, OnDestroy {
   irARecepcionConvenioActivo(): void {
     const id = this.convenioVigenteActivo?.id;
     this.vista = 'listado';
-    this.cargarConvenios();
     if (id) {
       const encontrado = this.conveniosRegistrados.find(c => c.cvp_id === id);
       if (encontrado) {
         this.verDetalleConvenio(encontrado);
+        const cuotaPendiente = (encontrado.cuotas || []).find(c => c.estado === 'PENDIENTE');
+        if (cuotaPendiente) {
+          this.iniciarPagoCuota(cuotaPendiente);
+        }
+        return;
       }
     }
+    this.cargarConvenios();
   }
 
   confirmarEstadoJudicial(enJudicial: boolean): void {
@@ -2230,7 +2235,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
   get todasPlanillasFisicasCotejadas(): boolean {
     if (this.detallePeriodosDeuda.length === 0) return true;
     return this.detallePeriodosDeuda.every(
-      dp => Boolean(dp.calculadoPorTasacion || (dp.planillaPresentada && this.planillasFisicasVerificadas[dp.periodo]))
+      dp => Boolean(dp.planillaPresentada && this.planillasFisicasVerificadas[dp.periodo])
     );
   }
 
@@ -2512,6 +2517,14 @@ export class ConveniosPage implements OnInit, OnDestroy {
     } catch {
       // Ignorar si localStorage no está disponible
     }
+  }
+
+  get tramitesEnEsperaVisibles() {
+    if (this.empresaSeleccionada) {
+      if (this.convenioVigenteActivo) return [];
+      return this.tramitesEnEsperaVoucher.filter(t => t.empresaId === this.empresaSeleccionada!.mpr_id);
+    }
+    return this.tramitesEnEsperaVoucher;
   }
 
   get tramitesEnEsperaVoucher(): Array<{
@@ -3245,8 +3258,11 @@ export class ConveniosPage implements OnInit, OnDestroy {
   }
 
   irAReportesMoraEmpresa(): void {
+    const empresaId = this.convenioSeleccionado?.cvp_empresa_id || this.empresaSeleccionada?.mpr_id || undefined;
     this.kardexMotivoSeleccionado = null;
-    void this.router.navigate(['/cotizaciones/reportes-generales']);
+    void this.router.navigate(['/cotizaciones/reportes-generales/detalle-mora'], {
+      queryParams: empresaId ? { empresaId, vista: 'periodos' } : undefined
+    });
   }
 
   private async imprimirEmision(ruta: string, fichero: string, datos: object = {}, descargar = false): Promise<boolean> {

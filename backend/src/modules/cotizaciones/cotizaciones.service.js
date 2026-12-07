@@ -2022,6 +2022,19 @@ async function crearConvenio(datos, req = null) {
     );
   }
 
+  // Regla institucional: la empresa debe tener subidas todas sus planillas en mora antes de entrar a Plan de Pagos
+  const desglosePrevio = await obtenerDesgloseDeudaConvenioEmpresa(empresaId, datos.fechaReporte).catch(() => null);
+  if (desglosePrevio && Array.isArray(desglosePrevio.detallePeriodos) && desglosePrevio.detallePeriodos.length > 0) {
+    const periodosSinPlanilla = desglosePrevio.detallePeriodos.filter(p => !p.planillaPresentada).map(p => p.periodo);
+    if (periodosSinPlanilla.length > 0) {
+      throw new ApiError(
+        409,
+        'planillas_pendientes_subida',
+        `La empresa debe subir primero todas sus planillas en mora (${periodosSinPlanilla.join(', ')}) antes de ingresar a un Plan de Pagos.`
+      );
+    }
+  }
+
   // Desglose D.S. 25714 (si se envían los componentes individuales, se consolida el montoTotal)
   const tieneDesglose =
     datos.aportesDevengados !== undefined ||
