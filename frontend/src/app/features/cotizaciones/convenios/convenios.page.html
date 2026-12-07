@@ -1851,19 +1851,7 @@
             </div>
 
             <div class="input-group">
-              <label class="input-label">Día Fijo Mensual (1 al 25) *:</label>
-              <input
-                type="number"
-                class="custom-input"
-                [ngModel]="diaBasePagoMensual"
-                (ngModelChange)="alCambiarDiaBasePagoMensual($event)"
-                min="1"
-                max="31"
-                placeholder="Ej: 16 (del 1 al 25)" />
-            </div>
-
-            <div class="input-group">
-              <label class="input-label">Fecha de 1ª Cuota (1 al 25 · solo días hábiles) *:</label>
+              <label class="input-label">Fecha de 1ª Cuota (día 1 al 25 · solo días hábiles) *:</label>
               <input
                 #inputFechaPrimeraCuota
                 type="date"
@@ -1896,7 +1884,7 @@
 
           <div class="empty-state" *ngIf="cuotasSimuladas.length === 0">
             <ion-icon name="calculator-outline"></ion-icon>
-            <p>Ingrese el <strong>Número de cuotas (1 a 60)</strong> y elija el <strong>Día de pago (1 al 25)</strong> para calcular el Cuadro Oficial de Amortización.</p>
+            <p>Ingrese el <strong>Número de cuotas (1 a 60)</strong> y elija la <strong>Fecha de 1ª Cuota (día 1 al 25)</strong> para calcular el Cuadro Oficial de Amortización.</p>
           </div>
 
           <div class="table-responsive" *ngIf="cuotasSimuladas.length > 0">
