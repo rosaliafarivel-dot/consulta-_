@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { ActivoService } from '../../../core/services/activo.service';
 import { ActivoCatalogoItem, NombreCatalogo } from '../../../core/models/activo.model';
 import { AccionTabla, ColumnaTabla } from '../../../shared/components/data-table/data-table.component';
@@ -11,7 +11,10 @@ import { mensajeError } from '../activos.util';
   selector: 'app-catalogos-activos',
   templateUrl: './catalogos.page.html'
 })
-export class CatalogosActivosPage implements OnInit {
+export class CatalogosActivosPage {
+  editor = false;
+  guardando = false;
+  readonly singular = { categorias: 'categoría', zonas: 'zona', areas: 'área' };
   tab: NombreCatalogo = 'categorias';
   items: ActivoCatalogoItem[] = [];
   cargando = true;
@@ -42,20 +45,21 @@ export class CatalogosActivosPage implements OnInit {
     if (item) this.editar(item);
   }
 
-  ngOnInit(): void { this.cargar(); }
+  ionViewWillEnter(): void { this.cargar(); }
 
   cambiarTab(): void { this.cancelar(); this.cargar(); }
 
   cargar(): void {
     this.cargando = true;
+    this.items = [];
     this.activos.obtenerCatalogo().subscribe({
       next: c => { this.items = c[this.tab]; this.cargando = false; },
       error: e => { this.cargando = false; this.toast.error(mensajeError(e)); }
     });
   }
 
-  editar(i: ActivoCatalogoItem): void { this.editandoId = i.id; this.form = { ...i }; }
-  cancelar(): void { this.editandoId = null; this.form = { nombre: '' }; }
+  editar(i: ActivoCatalogoItem): void { this.editor = true; this.editandoId = i.id; this.form = { ...i }; }
+  cancelar(): void { this.editor = false; this.editandoId = null; this.form = { nombre: '' }; }
 
   guardar(): void {
     if (!this.form.nombre?.trim()) { this.toast.advertencia('El nombre es obligatorio'); return; }
@@ -65,9 +69,10 @@ export class CatalogosActivosPage implements OnInit {
     const p = this.editandoId
       ? this.activos.actualizarCatalogo(this.tab, this.editandoId, datos)
       : this.activos.crearCatalogo(this.tab, datos);
+    this.guardando = true;
     p.subscribe({
-      next: () => { this.toast.exito('Guardado'); this.cancelar(); this.cargar(); },
-      error: e => this.toast.error(mensajeError(e))
+      next: () => { this.guardando = false; this.toast.exito('Guardado'); this.cancelar(); this.cargar(); },
+      error: e => { this.guardando = false; this.toast.error(mensajeError(e)); }
     });
   }
 

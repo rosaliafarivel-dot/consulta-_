@@ -1,0 +1,171 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>Reembolsos Mensuales de Medicamentos</h1>
+        <p class="subtitulo">Ingreso virtual por factura y egreso consolidado automático con Costo Promedio Ponderado (CPP)</p>
+      </div>
+      <div class="acciones">
+        <span class="estado info">Nota: {{ numeroNota }}</span>
+        <span class="estado resuelta">No altera stock físico regular</span>
+      </div>
+    </header>
+
+    <div *ngIf="mensaje" class="alerta alerta-exito" role="status">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ mensaje }}</span>
+    </div>
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+      <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <section class="panel">
+      <h2 class="panel-titulo">1. Cabecera del Reembolso</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="rmb-fecha">Fecha de registro *</label>
+          <input id="rmb-fecha" type="date" [(ngModel)]="fechaIngreso" (change)="actualizarCorrelativo()" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-almacen">Almacén</label>
+          <input id="rmb-almacen" type="text" [(ngModel)]="almacen" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-prov">Proveedor / Origen</label>
+          <input id="rmb-prov" type="text" [(ngModel)]="proveedorNombre" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-rec">Recibido por *</label>
+          <input id="rmb-rec" type="text" [(ngModel)]="recibidoPor" placeholder="Responsable" />
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="rmb-obs">Observación del mes</label>
+        <textarea id="rmb-obs" [(ngModel)]="observacion" rows="2"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">2. Detalle de Facturas por Paciente</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="rmb-prod">Medicamento *</label>
+          <app-alm-glass-select
+            inputId="rmb-prod"
+            [opciones]="opcionesProductos"
+            [(ngModel)]="nuevoProductoId"
+            [busquedaRemota]="true"
+            [cargando]="buscandoProductos"
+            placeholder="Seleccione medicamento..."
+            buscadorPlaceholder="Buscar código o nombre..."
+            (buscarRemoto)="buscarProductosRemoto($event)"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="rmb-fac">N.º Factura / Referencia</label>
+          <input id="rmb-fac" type="text" [(ngModel)]="nuevaFacturaRef" placeholder="Ej. FAC-00123" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-fac-fecha">Fecha de la factura</label>
+          <input id="rmb-fac-fecha" type="date" [(ngModel)]="nuevaFechaFactura" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-cant">Cantidad *</label>
+          <input id="rmb-cant" type="number" [(ngModel)]="nuevaCantidad" min="1" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="rmb-pu">Precio unitario (Bs.) *</label>
+          <input id="rmb-pu" type="number" [(ngModel)]="nuevoPrecioUnitario" step="0.0001" min="0" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-secundario btn-compacto" title="Agregar línea (o presione Enter)" (click)="agregarItem()">
+            <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+            <span>Agregar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Medicamento</th>
+              <th>Ref. Factura</th>
+              <th class="centro">Fecha Factura</th>
+              <th class="num">Cantidad</th>
+              <th class="num">P. Unit. (Bs.)</th>
+              <th class="num">Importe (Bs.)</th>
+              <th class="centro">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of items; let idx = index">
+              <td>{{ it.productoNombre }}</td>
+              <td><strong>{{ it.codigoLoteReferencia }}</strong></td>
+              <td class="centro num">{{ it.fechaFactura }}</td>
+              <td class="num">{{ it.cantidad }}</td>
+              <td class="num">{{ it.precioUnitario | number:'1.4-4' }}</td>
+              <td class="num"><strong>{{ it.importe | number:'1.2-2' }}</strong></td>
+              <td class="centro">
+                <button type="button" class="btn-peligro btn-compacto" (click)="onAccionItem({ accion: 'eliminar', fila: { _idx: idx } })">
+                  <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+                  <span>Quitar</span>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="items.length === 0">
+              <td colspan="7" class="sin-datos">Sin facturas cargadas.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">3. Vista Previa de Consolidación CPP (Egreso Automático)</h2>
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Medicamento Consolidado</th>
+              <th class="num">Cant. Total</th>
+              <th class="num">CPP Calculado (Bs.)</th>
+              <th class="num">Total Consolidado (Bs.)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let g of filasConsolidadoCpp">
+              <td>{{ g['productoNombre'] }}</td>
+              <td class="num">{{ g['cantidadTotal'] }}</td>
+              <td class="num"><strong>{{ g['cppFmt'] }}</strong></td>
+              <td class="num"><strong>{{ g['importeTotalFmt'] }}</strong></td>
+            </tr>
+            <tr *ngIf="filasConsolidadoCpp.length === 0">
+              <td colspan="4" class="sin-datos">Agregue facturas arriba para previsualizar el Costo Promedio Ponderado.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pie-operacion">
+        <span class="subtitulo">Se generará el ingreso virtual y el egreso consolidado en una sola transacción.</span>
+        <button type="button" class="btn-primario" [disabled]="procesando || items.length === 0" (click)="procesar()">
+          <ion-icon name="checkmark-done-outline" aria-hidden="true"></ion-icon>
+          <span>{{ procesando ? 'Procesando...' : 'Procesar Reembolso y Generar Egreso CPP' }}</span>
+        </button>
+      </div>
+    </section>
+  </main>
+</ion-content>

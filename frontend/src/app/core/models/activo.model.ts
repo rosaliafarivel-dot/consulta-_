@@ -29,6 +29,8 @@ export interface ActivoCustodio {
 }
 
 export interface ActivoFijo {
+  fotoId?: number;
+  fechaAsignacion?: string | null;
   id: number;
   codigo: string;
   nombre: string;
@@ -100,6 +102,11 @@ export interface ActivoPagina<T> {
 }
 
 export interface ActivoFiltros {
+  tipoFecha?: 'alta' | 'transferencia' | 'baja';
+  desde?: string;
+  hasta?: string;
+  fotos?: 'con' | 'sin' | '';
+  asignables?: boolean;
   q?: string;
   estado?: string;
   calidad?: string;
@@ -126,6 +133,10 @@ export interface ActivoCatalogo {
 }
 
 export interface ActivoResumen {
+  recientes?: Pick<ActivoFijo, 'id' | 'codigo' | 'nombre' | 'fechaAlta'>[];
+  custodiosActivos?: number;
+  categorias?: number;
+  usuarios?: number;
   total: number;
   vigentes: number;
   porEstado: Record<string, number>;

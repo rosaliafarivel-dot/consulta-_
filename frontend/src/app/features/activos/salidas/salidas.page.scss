@@ -1,0 +1,51 @@
+.form-panel { container-type: inline-size; }
+.controles, .vistas, .acciones {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.controles { margin-bottom: 12px; gap: 14px; justify-content: space-between; }
+ion-searchbar { padding: 0; flex: 1 1 320px; --box-shadow: none; --border-radius: 10px; --background: var(--surface-sunken); }
+.vistas { background: var(--surface-sunken); border-radius: 12px; padding: 4px; }
+button {
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: .85rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  min-height: 38px;
+  border-radius: 9px;
+}
+button:hover, button[aria-pressed=true] { color: var(--brand-primary-strong); background: var(--brand-primary-soft); }
+button:disabled { opacity: .55; }
+:is(a, button):focus-visible { outline: 2px solid var(--brand-primary); }
+.acciones button { display: inline-flex; align-items: center; gap: 5px; color: var(--brand-primary); border: 1px solid var(--border-subtle); }
+.acciones ion-icon { font-size: 1.1rem; }
+.fila {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 3fr 2fr 2.6fr 8rem 10rem;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+article, .encabezado, .mensaje { border-top: 1px solid var(--border-subtle); padding: 14px 8px; }
+.encabezado { color: var(--text-secondary); font-size: .82rem; font-weight: 600; background: var(--surface-sunken); }
+b, small { display: block; margin-top: 3px; }
+small { font-size: .84rem; color: var(--text-secondary); }
+a { font-weight: 600; color: var(--brand-primary); }
+.nota { padding-top: 6px; overflow-wrap: anywhere; }
+.vencida, .mensaje { color: var(--status-danger); }
+@container (max-width: 940px) {
+  .fila { grid-template-columns: 1fr 1fr; }
+  .encabezado { display: none; }
+  app-status-chip { grid-column: 2; grid-row: 1; justify-self: end; }
+  .acciones { grid-column: 1 / -1; }
+}
+@container (max-width: 500px) {
+  .vistas { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .fila { grid-template-columns: minmax(0, 1fr) auto; }
+  .fila > div:not(:first-child) { grid-column: 1 / -1; }
+}

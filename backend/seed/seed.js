@@ -1387,6 +1387,10 @@ async function main() {
   await seedUsuarios();
   await seedModulos();
   await seedMenus();
+  // En una base vacía las migraciones se aplican antes de que existan los roles.
+  const menuAlmacen = fs.readFileSync(path.join(__dirname,
+    '../prisma/migrations/20261206091000_menu_almacen_medicamentos/migration.sql'), 'utf8');
+  await prisma.$executeRawUnsafe(menuAlmacen);
 
   await seedEstablecimientos();
   await seedEspecialidades();

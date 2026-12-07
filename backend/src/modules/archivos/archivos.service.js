@@ -22,9 +22,12 @@ for (const modelo of Prisma.dmmf.datamodel.models) {
   }
 }
 
-async function comprobarEntidad(entidadTipo, entidadId) {
+async function comprobarEntidad(entidadTipo, entidadId, desdeActivos) {
   const modelo = ENTIDADES_AFILIACION[entidadTipo];
   if (!solicitudActual() || !modelo) return;
+  if (modelo === 'activoFijo' && !desdeActivos) {
+    throw new ApiError(403, 'acceso_activos', 'Consulte o gestione las fotos desde Activos Fijos.');
+  }
   if (!Number.isSafeInteger(Number(entidadId)) || Number(entidadId) < 1) {
     throw new ApiError(400, 'entidad_requerida', 'Seleccione el registro al que pertenece el archivo');
   }
@@ -35,9 +38,9 @@ async function comprobarEntidad(entidadTipo, entidadId) {
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../../uploads');
 
-async function listar({ entidadTipo, entidadId }) {
+async function listar({ entidadTipo, entidadId }, desdeActivos = false) {
   const where = {};
-  await comprobarEntidad(entidadTipo, entidadId);
+  await comprobarEntidad(entidadTipo, entidadId, desdeActivos);
   if (solicitudActual() && !entidadTipo) {
     where.entidadTipo = { notIn: Object.keys(ENTIDADES_AFILIACION) };
   }
@@ -47,14 +50,19 @@ async function listar({ entidadTipo, entidadId }) {
   return registros.map(mapArchivo);
 }
 
-async function subir({ entidadTipo, entidadId, subidoPor, archivo }) {
+async function subir({ entidadTipo, entidadId, subidoPor, archivo }, desdeActivos = false) {
   if (!archivo) {
     throw new ApiError(400, 'datos_invalidos', 'Falta el archivo (campo "file")');
   }
   if (!entidadTipo || !entidadId) {
     throw new ApiError(400, 'datos_invalidos', 'entidadTipo y entidadId son requeridos');
   }
-  await comprobarEntidad(entidadTipo, entidadId);
+  try {
+    await comprobarEntidad(entidadTipo, entidadId, desdeActivos);
+  } catch (error) {
+    if (archivo.path) await fs.promises.unlink(archivo.path).catch(() => {});
+    throw error;
+  }
 
   const creado = await prisma.archivoAdjunto.create({
     data: {
@@ -70,21 +78,21 @@ async function subir({ entidadTipo, entidadId, subidoPor, archivo }) {
   return mapArchivo(creado);
 }
 
-async function obtenerRuta(id) {
+async function obtenerRuta(id, desdeActivos = false) {
   const registro = await prisma.archivoAdjunto.findUnique({ where: { id: Number(id) } });
   if (!registro) {
     throw new ApiError(404, 'archivo_no_encontrado', 'El archivo no existe');
   }
-  await comprobarEntidad(registro.entidadTipo, registro.entidadId);
+  await comprobarEntidad(registro.entidadTipo, registro.entidadId, desdeActivos);
   return { rutaAbsoluta: path.join(UPLOADS_DIR, registro.ruta), nombre: registro.nombre, mime: registro.mime };
 }
 
-async function eliminar(id) {
+async function eliminar(id, desdeActivos = false) {
   const registro = await prisma.archivoAdjunto.findUnique({ where: { id: Number(id) } });
   if (!registro) {
     throw new ApiError(404, 'archivo_no_encontrado', 'El archivo no existe');
   }
-  await comprobarEntidad(registro.entidadTipo, registro.entidadId);
+  await comprobarEntidad(registro.entidadTipo, registro.entidadId, desdeActivos);
   await prisma.archivoAdjunto.delete({ where: { id: Number(id) } });
   const rutaAbsoluta = path.join(UPLOADS_DIR, registro.ruta);
   fs.promises.unlink(rutaAbsoluta).catch(() => {});

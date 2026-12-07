@@ -1,0 +1,58 @@
+<div class="gs" [class.gs--abierto]="abierto" [class.gs--disabled]="disabled">
+  <button
+    type="button"
+    class="gs__trigger"
+    [id]="inputId || null"
+    [disabled]="disabled"
+    [attr.aria-expanded]="abierto"
+    aria-haspopup="listbox"
+    (click)="alternar()"
+  >
+    <span class="gs__texto" [class.gs__placeholder]="!opcionSeleccionada">{{ etiquetaMostrada }}</span>
+    <ion-icon name="chevron-down-outline" class="gs__flecha" aria-hidden="true"></ion-icon>
+  </button>
+
+  <div *ngIf="abierto" class="gs__panel" role="listbox">
+    <div class="gs__buscador">
+      <ion-icon name="search-outline" class="gs__buscador-icono" aria-hidden="true"></ion-icon>
+      <input
+        #buscadorInput
+        type="search"
+        class="gs__input"
+        [ngModel]="busqueda"
+        (ngModelChange)="onBusquedaChange($event)"
+        [placeholder]="buscadorPlaceholder"
+        (click)="$event.stopPropagation()"
+      />
+    </div>
+
+    <ul class="gs__lista">
+      <li *ngIf="cargando" class="gs__vacio">Buscando...</li>
+      <li *ngFor="let op of opcionesFiltradas; trackBy: identificar">
+        <button
+          type="button"
+          class="gs__opcion"
+          [class.gs__opcion--activa]="op.valor === valorActual"
+          role="option"
+          [attr.aria-selected]="op.valor === valorActual"
+          (click)="seleccionar(op)"
+        >
+          <span class="gs__opcion-titulo">{{ op.etiqueta }}</span>
+          <small *ngIf="op.subetiqueta" class="gs__opcion-sub">{{ op.subetiqueta }}</small>
+        </button>
+      </li>
+      <li *ngIf="mostrarCrearNuevo">
+        <button
+          type="button"
+          class="gs__opcion gs__opcion--activa"
+          (click)="seleccionarNuevo()"
+        >
+          <span class="gs__opcion-titulo">+ Usar "{{ busqueda.trim() }}"</span>
+        </button>
+      </li>
+      <li *ngIf="opcionesFiltradas.length === 0 && !mostrarCrearNuevo" class="gs__vacio">
+        Sin coincidencias para "{{ busqueda }}"
+      </li>
+    </ul>
+  </div>
+</div>

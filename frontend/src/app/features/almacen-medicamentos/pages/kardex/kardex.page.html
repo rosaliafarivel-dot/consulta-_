@@ -1,0 +1,127 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>Kardex / Movimientos</h1>
+        <p class="subtitulo">Línea cronológica unificada de ingresos, salidas y reembolsos con valoración CPP</p>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn-secundario" (click)="exportarPdf()">
+          <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+          <span>Exportar PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <section class="filtros" aria-label="Filtros de Kardex">
+      <div class="filtros-principales">
+        <div class="campo buscador">
+          <label for="kar-buscar">Producto o código</label>
+          <app-alm-glass-select
+            inputId="kar-buscar"
+            [opciones]="opcionesProductos"
+            [(ngModel)]="buscar"
+            [busquedaRemota]="true"
+            [cargando]="buscandoProductos"
+            placeholder="Todos los productos"
+            buscadorPlaceholder="Buscar código o nombre..."
+            (buscarRemoto)="buscarProductosRemoto($event)"
+            (cambio)="cargar()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="kar-proc">Proveedor o Destino</label>
+          <app-alm-glass-select
+            inputId="kar-proc"
+            [opciones]="opcionesProcedencia"
+            [(ngModel)]="procedencia"
+            placeholder="Todos (Proveedor / Destino)"
+            buscadorPlaceholder="Buscar proveedor o unidad..."
+            (cambio)="cargar()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="kar-tipo">Tipo de movimiento</label>
+          <app-alm-glass-select
+            inputId="kar-tipo"
+            [opciones]="opcionesTipo"
+            [(ngModel)]="tipo"
+            buscadorPlaceholder="Filtrar tipo..."
+            (cambio)="cargar()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-primario" (click)="cargar()">
+            <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+            <span>Consultar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="desplegable-filtros expandido">
+        <div class="desplegable-filtros-inner">
+          <div class="campo">
+            <label for="kar-desde">Fecha desde</label>
+            <input id="kar-desde" type="date" [(ngModel)]="fechaDesde" />
+          </div>
+          <div class="campo">
+            <label for="kar-hasta">Fecha hasta</label>
+            <input id="kar-hasta" type="date" [(ngModel)]="fechaHasta" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="tabla-scroll">
+      <table class="tabla-gestion tabla-densa">
+        <thead>
+          <tr>
+            <th class="centro">Fecha</th>
+            <th class="centro">Tipo</th>
+            <th>Referencia</th>
+            <th>Código</th>
+            <th>Producto</th>
+            <th>Proveedor / Destino</th>
+            <th>Lote</th>
+            <th class="num">Cant.</th>
+            <th class="num">P. Unit.</th>
+            <th class="num">Total (Bs.)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let m of movimientos">
+            <td class="centro num">{{ m.fecha || '—' }}</td>
+            <td class="centro">
+              <span
+                class="estado"
+                [ngClass]="{
+                  aprobada: m.tipo === 'INGRESO',
+                  rechazada: m.tipo === 'SALIDA',
+                  info: m.tipo === 'REEMBOLSO_INGRESO' || m.tipo === 'EGRESO_REEMBOLSO'
+                }"
+              >
+                {{ m.tipo.replace('_', ' ') }}
+              </span>
+            </td>
+            <td><strong>{{ m.referencia }}</strong></td>
+            <td>{{ m.codigo || '—' }}</td>
+            <td>{{ m.producto || '—' }}</td>
+            <td>{{ m.procedencia || '—' }}</td>
+            <td>{{ m.lote || '—' }}</td>
+            <td class="num"><strong>{{ m.cantidad }}</strong></td>
+            <td class="num">{{ m.precioUnitario | number:'1.4-4' }}</td>
+            <td class="num"><strong>{{ m.total | number:'1.2-2' }}</strong></td>
+          </tr>
+          <tr *ngIf="movimientos.length === 0">
+            <td colspan="10" class="sin-datos">No hay movimientos registrados para los filtros seleccionados.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</ion-content>

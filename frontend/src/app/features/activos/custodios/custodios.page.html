@@ -1,50 +1,65 @@
 <ion-content>
-  <div class="page-header">
-    <div class="page-header-left">
-      <h1 class="page-titulo">Custodios</h1>
-      <p class="page-subtitulo">Funcionarios a cuyo cargo están los activos</p>
+  <header class="page-header">
+    <div>
+      <h1 class="page-titulo">{{ vista === 'bienes' ? seleccionado?.nombreCompleto : vista === 'listado' ? 'Custodios' : editandoId ? 'Editar custodio' : 'Nuevo custodio' }}</h1>
+      <p class="page-subtitulo" *ngIf="vista === 'bienes'">{{ seleccionado?.cargo }} · {{ seleccionado?.area || 'Sin área' }}</p>
+      <p class="page-subtitulo" *ngIf="vista === 'formulario' && form.fechaRegistro">Registrado el {{ fecha(form.fechaRegistro, true) }}</p>
     </div>
-    <div class="page-header-right" *ngIf="vista === 'listado'">
-      <ion-button (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo custodio</ion-button>
+    <div class="page-header-right">
+      <ion-button *ngIf="vista === 'listado'" (click)="nuevo()"><ion-icon name="add-outline" slot="start"></ion-icon>Nuevo custodio</ion-button>
+      <ion-button *ngIf="vista !== 'listado'" fill="outline" (click)="cancelar()" [disabled]="guardando">
+        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>Custodios
+      </ion-button>
+      <ion-button *ngIf="vista === 'bienes'" [disabled]="!bienes.length" (click)="informeAsignados(seleccionado)">
+        <ion-icon name="print-outline" slot="start"></ion-icon>Informe de asignados
+      </ion-button>
     </div>
-  </div>
+  </header>
 
-  <div class="form-panel" *ngIf="vista === 'listado'">
-    <app-section-card [titulo]="'Custodios (' + items.length + ')'">
-      <app-loading-state *ngIf="cargando" texto="Cargando custodios…"></app-loading-state>
-      <app-data-table *ngIf="!cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
-        [buscable]="true" placeholderBusqueda="Buscar por nombre, CI, cargo o área…" [porPagina]="50" [acciones]="acciones" (accionEjecutada)="ejecutarAccion($event)"
-        mensajeVacio="No hay custodios" (filaSeleccionada)="editar($event)"></app-data-table>
-    </app-section-card>
-  </div>
+  <app-section-card [hidden]="vista !== 'listado'" [titulo]="'Directorio · ' + items.length">
+    <app-loading-state *ngIf="cargando" texto="Cargando custodios…"></app-loading-state>
+    <app-data-table [hidden]="cargando" [columnas]="columnas" [filas]="filas" [filasClicables]="true"
+      [buscable]="true" placeholderBusqueda="Nombre, CI, cargo o área" [porPagina]="25" [acciones]="acciones"
+      (accionEjecutada)="ejecutarAccion($event)" mensajeVacio="Sin custodios" (filaSeleccionada)="verBienes($event['id'])">
+      <ion-checkbox tablaControles [(ngModel)]="incluirInactivos" (ionChange)="buscar()">Incluir inactivos</ion-checkbox>
+    </app-data-table>
+  </app-section-card>
 
-  <div class="form-panel" *ngIf="vista === 'formulario'">
-    <app-section-card [titulo]="editandoId ? 'Editar custodio' : 'Nuevo custodio'">
-      <ion-list>
-        <ion-item><ion-label position="stacked">Nombre <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.nombre"></ion-input></ion-item>
-        <ion-item><ion-label position="stacked">Apellido</ion-label><ion-input [(ngModel)]="form.apellido"></ion-input></ion-item>
-        <ion-item><ion-label position="stacked">CI</ion-label><ion-input [(ngModel)]="form.ci"></ion-input></ion-item>
-        <ion-item><ion-label position="stacked">Cargo <span class="requerido">*</span></ion-label><ion-input [(ngModel)]="form.cargo"></ion-input></ion-item>
-        <ion-item><ion-label position="stacked">Modalidad</ion-label><ion-input [(ngModel)]="form.modalidad"></ion-input></ion-item>
-        <ion-item>
-          <ion-label position="stacked">Área</ion-label>
-          <ion-select [(ngModel)]="form.areaId" interface="popover">
-            <ion-select-option [value]="null">Sin área</ion-select-option>
-            <ion-select-option *ngFor="let a of areas" [value]="a.id">{{ a.nombre }}</ion-select-option>
-          </ion-select>
-        </ion-item>
-        <ion-item>
-          <ion-label position="stacked">ID de usuario INTEGRA (para «Mis activos»)</ion-label>
-          <ion-input type="number" [(ngModel)]="form.usuarioId"></ion-input>
-        </ion-item>
-        <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-textarea [(ngModel)]="form.observaciones" rows="2"></ion-textarea></ion-item>
-      </ion-list>
-      <div class="acciones">
-        <ion-button [disabled]="guardando" (click)="guardar()">Guardar</ion-button>
-        <ion-button fill="outline" (click)="cancelar()">Cancelar</ion-button>
-        <ion-button *ngIf="editandoId" fill="outline" (click)="informeAsignados()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Informe de activos asignados</ion-button>
-        <ion-button *ngIf="editandoId" color="danger" fill="clear" (click)="quitar()">Quitar</ion-button>
+  <app-section-card *ngIf="vista === 'bienes'" [titulo]="'Activos asignados · ' + bienes.length">
+    <app-loading-state *ngIf="!consultaBienes?.closed" texto="Cargando activos…"></app-loading-state>
+    <app-data-table *ngIf="consultaBienes?.closed" [columnas]="columnasBienes" [filas]="filasBienes" [filasClicables]="true"
+      [buscable]="true" placeholderBusqueda="Buscar entre los bienes asignados" [porPagina]="25"
+      mensajeVacio="Sin activos asignados" (filaSeleccionada)="abrirActivo($event['id'])"></app-data-table>
+  </app-section-card>
+
+  <ng-container *ngIf="vista === 'formulario'">
+    <app-section-card titulo="Datos personales">
+      <div class="campos">
+        <label>Nombre *<input required [(ngModel)]="form.nombre"></label>
+        <label>Apellido<input [(ngModel)]="form.apellido"></label>
+        <label>Cédula de identidad<input [(ngModel)]="form.ci"></label>
+        <label>Fecha de nacimiento<input type="date" [(ngModel)]="form.fechaNacimiento"></label>
       </div>
     </app-section-card>
-  </div>
+    <app-section-card titulo="Datos laborales">
+      <div class="campos">
+        <label>Cargo *<input required [(ngModel)]="form.cargo"></label>
+        <label>Modalidad<input list="modalidades-activos" [(ngModel)]="form.modalidad"></label>
+        <datalist id="modalidades-activos"><option value="ITEM"></option><option value="LABORAL"></option><option value="LINEA"></option></datalist>
+        <label>Área<select [(ngModel)]="form.areaId">
+          <option [ngValue]="null">Sin área</option>
+          <option *ngFor="let a of areas" [ngValue]="a.id">{{ a.nombre }}</option>
+        </select></label>
+        <label>ID de usuario para Mis activos<input type="number" min="1" [(ngModel)]="form.usuarioId"></label>
+        <label class="ancho">Observaciones<textarea rows="2" [(ngModel)]="form.observaciones"></textarea></label>
+      </div>
+      <ion-checkbox *ngIf="editandoId && incluirInactivos" [(ngModel)]="form.activo">Custodio activo</ion-checkbox>
+    </app-section-card>
+    <div class="acciones">
+      <ion-button [disabled]="guardando" (click)="guardar()">Guardar custodio</ion-button>
+      <ion-button [disabled]="guardando" fill="outline" (click)="cancelar()">Cancelar</ion-button>
+      <ion-button *ngIf="editandoId" fill="clear" (click)="informeAsignados()">Informe de asignados</ion-button>
+      <ion-button *ngIf="editandoId" [disabled]="guardando" color="danger" fill="clear" (click)="quitar()">Quitar</ion-button>
+    </div>
+  </ng-container>
 </ion-content>

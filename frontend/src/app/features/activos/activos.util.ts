@@ -30,6 +30,7 @@ export function formatearFecha(iso: string | null | undefined, soloFecha = false
 
 /** Mensaje legible de un error HTTP del backend ({ error: { message } }). */
 export function mensajeError(err: any, porDefecto = 'No se pudo completar la operación'): string {
+  if (err instanceof Error && err.name === 'Error') return err.message || porDefecto;
   return err?.error?.message || err?.error?.error?.message || porDefecto;
 }
 

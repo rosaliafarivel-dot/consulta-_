@@ -1,0 +1,196 @@
+:host {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+
+.gs {
+  position: relative;
+  width: 100%;
+}
+
+.gs__trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-control);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--surface-alt);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    background: var(--surface-sunken);
+    color: var(--text-tertiary);
+    cursor: not-allowed;
+  }
+}
+
+.gs--abierto .gs__trigger {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 18%, transparent);
+}
+
+.gs__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gs__placeholder {
+  color: var(--text-tertiary);
+}
+
+.gs__flecha {
+  flex: 0 0 auto;
+  font-size: 16px;
+  color: var(--text-secondary);
+  transition: transform 180ms ease;
+}
+
+.gs--abierto .gs__flecha {
+  transform: rotate(180deg);
+}
+
+/* Panel Glassmorphism anclado directamente debajo del botón */
+.gs__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  min-width: 220px;
+  z-index: 90;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-raised) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: var(--gestion-sombra);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+:host-context(.ion-palette-dark) .gs__panel {
+  background: color-mix(in srgb, var(--surface-elevated, #3D3127) 86%, transparent);
+  border-color: var(--border-strong, #89705B);
+}
+
+.gs__buscador {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-sunken) 65%, transparent);
+}
+
+.gs__buscador-icono {
+  font-size: 16px;
+  color: var(--text-secondary);
+  flex: 0 0 auto;
+}
+
+.gs__input {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-control);
+  background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+
+  &::placeholder {
+    color: var(--text-tertiary);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--brand-primary);
+  }
+}
+
+/* Máximo 10 filas visibles (10 × 38px = 380px) con scroll derecho */
+.gs__lista {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.gs__lista::-webkit-scrollbar {
+  width: 7px;
+}
+
+.gs__lista::-webkit-scrollbar-thumb {
+  background: var(--border-control);
+  border-radius: 999px;
+}
+
+.gs__opcion {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+
+  &:hover {
+    background: var(--surface-alt);
+  }
+}
+
+.gs__opcion--activa {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.gs__opcion-titulo {
+  line-height: 1.25;
+}
+
+.gs__opcion-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.gs__vacio {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}

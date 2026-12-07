@@ -25,7 +25,7 @@ const TIPOS_ASIGNACION = ['ASIGNACION', 'NUEVA_ADQUISICION', 'TRANSFERENCIA', 'M
 const MOTIVOS_SALIDA = ['MANTENIMIENTO', 'REPARACION_EXTERNA', 'PRESTAMO_EVENTO', 'CALIBRACION', 'OTRO'];
 
 /** Estados en los que el activo debería tener un custodio vigente. */
-const ESTADOS_CON_CUSTODIO = ['ASIGNACION', 'TRANSFERENCIA', 'MANTENIMIENTO', 'DEVUELTO', 'EN_SALIDA'];
+const ESTADOS_CON_CUSTODIO = ['NUEVA_ADQUISICION', 'ASIGNACION', 'TRANSFERENCIA', 'MANTENIMIENTO', 'DEVUELTO', 'EN_SALIDA'];
 
 /** `tipo` de la fila de historial que registra la devolución al encargado de Activos Fijos. */
 const TIPO_DEVOLUCION = 'DEVOLUCION';
@@ -99,9 +99,14 @@ function estadoTrasRetorno(estadoAnterior) {
 /** Una salida está vencida si tiene fecha estimada de retorno anterior a hoy y sigue abierta. */
 function salidaVencida(salida, hoy = new Date()) {
   if (salida.fechaRetornoReal || !salida.fechaRetornoEstimada) return false;
-  const limite = new Date(salida.fechaRetornoEstimada);
-  limite.setUTCHours(23, 59, 59, 999);
-  return limite < hoy;
+  return new Date(salida.fechaRetornoEstimada) < diaBolivia(hoy);
+}
+
+// Las columnas DATE se representan a medianoche UTC. El día operativo cambia a las 04:00 UTC.
+function diaBolivia(instante) {
+  const fecha = new Date(Number(instante) - 4 * 3600000);
+  fecha.setUTCHours(0, 0, 0, 0);
+  return fecha;
 }
 
 /**
@@ -143,5 +148,6 @@ module.exports = {
   puedeEditarse,
   estadoTrasRetorno,
   salidaVencida,
+  diaBolivia,
   validarActivo,
 };

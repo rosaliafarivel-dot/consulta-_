@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { ActivoService } from '../../../core/services/activo.service';
 import { ActivoCatalogo, ActivoCustodio, ActivoFijo, ResultadoAsignacionMultiple, TipoAsignacion } from '../../../core/models/activo.model';
@@ -13,7 +14,7 @@ import { actasDeDevolucion, mensajeError, textoEstado } from '../activos.util';
   templateUrl: './asignacion.page.html',
   styleUrls: ['./asignacion.page.scss']
 })
-export class AsignacionMultiplePage implements OnInit, OnDestroy {
+export class AsignacionMultiplePage implements OnDestroy {
   catalogo: ActivoCatalogo | null = null;
   custodiosOpc: OpcionBuscable[] = [];
   q = '';
@@ -24,7 +25,10 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
   tipo: TipoAsignacion = 'ASIGNACION';
   observaciones = '';
   buscando = false;
-  yaBusco = false;
+  pagina = 1;
+  readonly porPagina = 25;
+  errorCatalogo = '';
+  errorBusqueda = '';
   /** Atajo para el caso típico tras la migración: activos con estado de asignación pero sin custodio vigente. */
   soloSinCustodio = false;
   guardando = false;
@@ -33,24 +37,45 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
   abrirActas: (() => void) | null = null;
   readonly textoEstado = textoEstado;
   private temporizador?: ReturnType<typeof setTimeout>;
+  private consulta?: Subscription;
 
   constructor(private activos: ActivoService, private toast: ToastService, private pdf: PdfActivosService, private ruta: ActivatedRoute) {}
 
-  ngOnInit(): void {
-    // Llegan desde el aviso de Resumen con ?sinCustodio=1: se listan de una vez.
-    if (this.ruta.snapshot.queryParamMap.get('sinCustodio') === '1') { this.soloSinCustodio = true; this.buscar(); }
+  ionViewWillEnter(): void {
+    const lote = this.activos.asignablesSeleccionados;
+    const sinCustodio = this.ruta.snapshot.queryParamMap.get('sinCustodio') === '1';
+    if (lote.length || sinCustodio) {
+      this.seleccionados = new Map(lote.map(a => [a.id, a]));
+      this.activos.asignablesSeleccionados = [];
+      this.q = '';
+      this.soloSinCustodio = sinCustodio;
+      this.custodioId = null;
+      this.observaciones = '';
+      this.tipo = 'ASIGNACION';
+    }
+    this.buscar();
+    this.cargarCatalogo();
+  }
+
+  cargarCatalogo(): void {
+    this.catalogo = null;
+    this.errorCatalogo = '';
     this.activos.obtenerCatalogo().subscribe({
       next: c => {
         this.catalogo = c;
         this.custodiosOpc = c.custodios.map(x => ({
-          valor: x.id, etiqueta: x.nombreCompleto, detalle: [x.cargo, x.area].filter(Boolean).join(' · ') || null
+          valor: x.id, etiqueta: x.nombreCompleto, detalle: [x.ci, x.cargo, x.area].filter(Boolean).join(' · ') || null
         }));
+        if (!this.custodioElegido) this.custodioId = null;
       },
-      error: e => this.toast.error(mensajeError(e))
+      error: e => this.errorCatalogo = mensajeError(e, 'No se pudieron cargar los custodios.')
     });
   }
 
-  ngOnDestroy(): void { clearTimeout(this.temporizador); }
+  ngOnDestroy(): void {
+    clearTimeout(this.temporizador);
+    this.consulta?.unsubscribe();
+  }
 
   get custodioElegido(): ActivoCustodio | null {
     return this.custodioId ? this.catalogo?.custodios.find(c => c.id === this.custodioId) ?? null : null;
@@ -58,32 +83,39 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
 
   get lista(): ActivoFijo[] { return [...this.seleccionados.values()]; }
 
-  /** Busca al dejar de escribir (con 2+ letras), sin botón: menos pasos. */
   alEscribir(texto: string): void {
     this.q = texto;
     clearTimeout(this.temporizador);
-    if (texto.trim().length < 2 && !(this.soloSinCustodio && !texto.trim())) return;
+    this.consulta?.unsubscribe();
+    this.buscando = true;
     this.temporizador = setTimeout(() => this.buscar(), 350);
   }
 
-  buscar(): void {
+  buscar(pagina = 1): void {
     clearTimeout(this.temporizador);
-    if (!this.q.trim() && !this.soloSinCustodio) return;
+    this.consulta?.unsubscribe();
+    this.pagina = pagina;
     this.buscando = true;
-    this.yaBusco = true;
-    this.activos.listar({ q: this.q, sinCustodio: this.soloSinCustodio, porPagina: 50 }).subscribe({
+    this.errorBusqueda = '';
+    this.consulta = this.activos.listar({
+      q: this.q, sinCustodio: this.soloSinCustodio, asignables: true, pagina, porPagina: this.porPagina
+    }).subscribe({
       next: r => {
-        this.resultados = r.items.filter(a => a.estado !== 'BAJA' && a.estado !== 'EN_SALIDA');
+        this.resultados = r.items;
         this.totalResultados = r.total;
         this.buscando = false;
       },
-      error: e => { this.buscando = false; this.toast.error(mensajeError(e)); }
+      error: e => {
+        this.resultados = [];
+        this.buscando = false;
+        this.errorBusqueda = mensajeError(e, 'No se pudieron cargar los activos.');
+      }
     });
   }
 
   alternarSinCustodio(): void {
     this.soloSinCustodio = !this.soloSinCustodio;
-    if (this.soloSinCustodio || this.q.trim()) this.buscar(); else { this.resultados = []; this.totalResultados = 0; this.yaBusco = false; }
+    this.buscar();
   }
 
   alternar(a: ActivoFijo): void {
@@ -107,10 +139,13 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
   }
 
   confirmar(): void {
+    if (this.guardando || this.seleccionados.size > 500) return;
     const destino = this.custodioElegido;
     if (!this.custodioId || !destino) { this.toast.advertencia('Elija el custodio destino'); return; }
     if (this.seleccionados.size === 0) { this.toast.advertencia('Seleccione al menos un activo'); return; }
     this.guardando = true;
+    this.resultado = null;
+    this.abrirActas = null;
     const enviados = this.lista;
     const { tipo, observaciones } = this;
     this.activos.asignarMultiple({ activoIds: enviados.map(a => a.id), custodioId: this.custodioId, tipo, observaciones }).subscribe({
@@ -119,10 +154,11 @@ export class AsignacionMultiplePage implements OnInit, OnDestroy {
         this.resultado = r;
         const omitidos = new Set(r.omitidos.map(o => o.id));
         const asignados = enviados.filter(a => !omitidos.has(a.id));
-        this.seleccionados.clear();
-        this.resultados = [];
+        enviados.forEach(a => this.seleccionados.delete(a.id));
+        this.buscar();
         if (r.advertencia) this.toast.advertencia(r.advertencia);
-        this.toast.exito(`${r.asignados} activo(s) asignados${r.devoluciones.length ? ` (${r.devoluciones.length} pasaron antes por Activos Fijos)` : ''}`);
+        if (r.omitidos.length) this.toast.advertencia('Revise los activos omitidos en el resultado.');
+        else this.toast.exito('Asignación registrada.');
         if (asignados.length) {
           // Las actas salen al asignar: una de devolución por cada custodio que entregó + la de asignación.
           const devoluciones = actasDeDevolucion(r.devoluciones, new Map(asignados.map(a => [a.id, a])), { observaciones });

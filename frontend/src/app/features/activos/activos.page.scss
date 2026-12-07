@@ -1,0 +1,70 @@
+app-activos :is(app-custodios, app-catalogos-activos, app-asignacion-multiple, app-salidas-activos, app-bajas-activos, app-mis-activos) {
+  ion-content {
+    --margen: clamp(14px, 2vw, 32px);
+    --padding-top: var(--margen);
+    --padding-bottom: calc(var(--margen) + env(safe-area-inset-bottom));
+    --padding-start: var(--margen);
+    --padding-end: var(--margen);
+    --background: var(--surface-canvas);
+  }
+  .page-header {
+    padding: 0;
+    margin-bottom: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .page-titulo { font-size: 1.65rem; letter-spacing: -.025em; }
+  .page-header-right, .acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  ion-button { --border-radius: 10px; margin: 0; text-transform: none; }
+  .form-panel { padding: 0; }
+  .form-panel > ion-segment { max-width: 540px; margin: 0 0 16px; }
+  app-section-card {
+    min-width: 0;
+    margin-bottom: 16px;
+    .tarjeta-seccion {
+      background: var(--surface-raised);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      box-shadow: none;
+      backdrop-filter: none;
+      padding: clamp(14px, 1.45vw, 24px);
+    }
+    .tarjeta-titulo {
+      color: var(--text-primary);
+      padding: 0 0 16px;
+      font-size: 1.06rem;
+      text-transform: none;
+      letter-spacing: -.015em;
+    }
+    .tarjeta-cuerpo { gap: 12px; padding: 0; }
+  }
+  app-data-table {
+    min-width: 0;
+    .dt__scroll { border-radius: 10px; }
+    .dt__barra { padding: 0 0 14px; }
+    .dt__th { text-transform: none; font-size: .82rem; letter-spacing: normal; }
+    .dt__td { font-size: .88rem; }
+    .dt__td:first-child { font-weight: 600; }
+  }
+  .campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+    gap: 16px;
+    label { display: grid; gap: 7px; color: var(--text-secondary); font-size: .86rem; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-raised);
+      color: var(--text-primary);
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 400;
+      padding: 10px 12px;
+    }
+    :focus-visible { outline: 2px solid var(--brand-primary); }
+    .ancho { grid-column: 1 / -1; }
+  }
+}

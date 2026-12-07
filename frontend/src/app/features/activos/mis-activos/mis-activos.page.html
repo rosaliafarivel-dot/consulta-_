@@ -2,20 +2,74 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Mis activos</h1>
-      <p class="page-subtitulo">Bienes que tiene a su cargo</p>
+      <p class="page-subtitulo" *ngIf="custodio">{{ custodio.nombreCompleto }}<span *ngIf="custodio.area"> · {{ custodio.area }}</span></p>
     </div>
-    <div class="page-header-right" *ngIf="items.length">
-      <ion-button fill="outline" (click)="acta()"><ion-icon name="document-text-outline" slot="start"></ion-icon>Informe PDF</ion-button>
+    <div class="page-header-right" *ngIf="custodio">
+      <ion-button fill="outline" (click)="acta(true)" [disabled]="imprimiendo || cargando || (!q && !total)">
+        Mis activos por grupo (PDF)
+      </ion-button>
+      <ion-button fill="outline" (click)="acta()" [disabled]="imprimiendo || cargando || (!q && !total)">
+        <ion-icon name="document-text-outline" slot="start"></ion-icon>
+        {{ imprimiendo ? 'Preparando PDF…' : 'Informe completo (PDF)' }}
+      </ion-button>
     </div>
   </div>
   <div class="form-panel">
-    <app-loading-state *ngIf="cargando" texto="Cargando sus activos…"></app-loading-state>
-    <app-empty-state *ngIf="!cargando && !custodio" icono="person-circle-outline"
+    <app-loading-state *ngIf="cargando && !custodio" texto="Cargando sus activos…"></app-loading-state>
+    <div role="alert" *ngIf="error">{{ error }} <ion-button fill="outline" (click)="buscar(pagina)">Reintentar</ion-button></div>
+    <app-empty-state *ngIf="!cargando && !custodio && !error" icono="person-circle-outline"
       titulo="Su usuario no está enlazado a un custodio"
       subtitulo="Pida al encargado de activos que enlace su usuario en Custodios.">
     </app-empty-state>
-    <app-section-card *ngIf="!cargando && custodio" [titulo]="custodio.nombreCompleto + ' — ' + total + ' activos'">
-      <app-data-table [columnas]="columnas" [filas]="filas" [buscable]="true" placeholderBusqueda="Buscar entre mis activos…" [porPagina]="50" mensajeVacio="No tiene activos a su cargo"></app-data-table>
+    <app-section-card *ngIf="custodio" titulo="Bienes a mi cargo">
+      <ion-progress-bar *ngIf="cargando" type="indeterminate"></ion-progress-bar>
+      <app-data-table [columnas]="columnas" [filas]="filas" [buscable]="true" placeholderBusqueda="Código, nombre, categoría o serie"
+        [textoBusqueda]="q" [porPagina]="porPagina" [total]="total" [servidor]="true" [paginaActual]="pagina"
+        (paginaCambio)="buscar($event)" (busqueda)="q = $event; buscar()"
+        [filasClicables]="true" (filaSeleccionada)="abrirFicha($event['id'])"
+        [mensajeVacio]="cargando ? 'Buscando…' : error ? '' : q ? 'Sin coincidencias' : 'No tiene activos a su cargo'">
+        <p tablaFiltros class="ayuda" *ngIf="items.length">Seleccione un activo para consultar su ficha, fotos e historial.</p>
+      </app-data-table>
     </app-section-card>
   </div>
+  <ion-modal [isOpen]="!!detalle" (didDismiss)="cerrarFicha()" aria-label="Ficha del activo">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>Ficha del activo</ion-title>
+          <ion-buttons slot="end"><ion-button (click)="cerrarFicha()">Cerrar</ion-button></ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content>
+        <article *ngIf="detalle as a">
+          <strong>{{ a.codigo }}</strong>
+          <h2>{{ a.nombre }}</h2>
+          <p *ngIf="a.descripcion">{{ a.descripcion }}</p>
+          <dl>
+            <div><dt>Marca</dt><dd>{{ a.marca || '—' }}</dd></div>
+            <div><dt>Modelo</dt><dd>{{ a.modelo || '—' }}</dd></div>
+            <div><dt>Serie</dt><dd>{{ a.serie || '—' }}</dd></div>
+            <div><dt>Categoría</dt><dd>{{ a.categoria || '—' }}</dd></div>
+            <div><dt>Zona</dt><dd>{{ a.zona || '—' }}</dd></div>
+            <div><dt>Calidad</dt><dd>{{ textoCalidad(a.calidad) }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ textoEstado(a.estado) }}</dd></div>
+            <div><dt>Fecha de alta</dt><dd>{{ formatearFecha(a.fechaAlta) }}</dd></div>
+            <div><dt>Última transferencia</dt><dd>{{ formatearFecha(a.fechaTransferencia) }}</dd></div>
+          </dl>
+          <ion-button fill="outline" (click)="pdf.historialActivo(a, a.asignaciones)">
+            <ion-icon slot="start" name="time-outline"></ion-icon> Historial (PDF)
+          </ion-button>
+          <ion-button fill="outline" (click)="pdf.etiquetaQr(a, true)">
+            <ion-icon slot="start" name="qr-code-outline"></ion-icon> Etiqueta QR
+          </ion-button>
+          <div *ngIf="fotos.length">
+            <ion-select *ngIf="fotos.length > 1" label="Foto" [value]="fotoId" (ionChange)="verFoto($event.detail.value)">
+              <ion-select-option *ngFor="let f of fotos; index as i" [value]="f.id">{{ i + 1 }} de {{ fotos.length }}</ion-select-option>
+            </ion-select>
+            <img *ngIf="fotoUrl" [src]="fotoUrl" [alt]="a.nombre">
+          </div>
+        </article>
+      </ion-content>
+    </ng-template>
+  </ion-modal>
 </ion-content>

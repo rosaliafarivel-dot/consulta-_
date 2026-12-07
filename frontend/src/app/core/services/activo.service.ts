@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { EMPTY, Observable } from 'rxjs';
+import { expand, map, toArray } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
   ActivoCatalogo, ActivoCatalogoItem, ActivoFoto, ActivoCustodio, ActivoDetalle, ActivoConDevolucion, ActivoFijo, ActivoFiltros,
@@ -11,6 +11,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class ActivoService {
+  asignablesSeleccionados: ActivoFijo[] = [];
   private base = `${environment.apiUrl}/activos`;
 
   constructor(private http: HttpClient) {}
@@ -65,6 +66,25 @@ export class ActivoService {
   listar(filtros: ActivoFiltros = {}): Observable<ActivoPagina<ActivoFijo>> {
     return this.get('/', this.paramsDe(filtros));
   }
+
+  /** Los informes abarcan el resultado completo, aunque la API limite cada página a 200. */
+  listarTodos(filtros: ActivoFiltros, propios = false): Observable<ActivoFijo[]> {
+    const consulta = { ...filtros, porPagina: 200 };
+    const leer = (pagina: number): Observable<ActivoPagina<ActivoFijo>> =>
+      propios ? this.misActivos({ ...consulta, pagina }) : this.listar({ ...consulta, pagina });
+    return leer(1).pipe(
+      expand(r => r.items.length && r.pagina * r.porPagina < r.total ? leer(r.pagina + 1) : EMPTY),
+      toArray(),
+      map(paginas => {
+        const items: ActivoFijo[] = [];
+        for (const pagina of paginas) items.push(...pagina.items);
+        if (paginas.some(r => r.total !== items.length) || new Set(items.map(a => a.id)).size !== items.length) {
+          throw new Error('El inventario cambió durante la consulta. Vuelve a generar el informe.');
+        }
+        return items;
+      })
+    );
+  }
   misActivos(filtros: ActivoFiltros = {}): Observable<ActivoPagina<ActivoFijo> & { custodio: ActivoCustodio | null }> {
     return this.get('/mis-activos', this.paramsDe(filtros));
   }
@@ -103,8 +123,8 @@ export class ActivoService {
   }
 
   // ── Salidas ─────────────────────────────────────────────────
-  listarSalidas(estado: 'abiertas' | 'cerradas' | 'todas' = 'abiertas'): Observable<{ items: ActivoSalida[]; total: number }> {
-    return this.get('/salidas', new HttpParams().set('estado', estado));
+  listarSalidas(estado: 'abiertas' | 'cerradas' | 'vencidas' | 'todas' = 'abiertas', filtros: ActivoFiltros = {}): Observable<{ items: ActivoSalida[]; total: number }> {
+    return this.get('/salidas', this.paramsDe({ ...filtros, estado }));
   }
   registrarSalida(id: number, datos: { motivo: MotivoSalida; destino: string; fechaRetornoEstimada?: string | null; observaciones?: string }): Observable<ActivoSalida> {
     return this.post(`/${id}/salidas`, datos);

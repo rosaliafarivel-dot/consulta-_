@@ -1,0 +1,156 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>{{ editandoId ? 'Editar Salida N.º ' + numeroSalida : 'Registrar Nota de Salida' }}</h1>
+        <p class="subtitulo">Despacho a unidades solicitantes con descuento atómico de lotes FEFO</p>
+      </div>
+      <div class="acciones">
+        <span class="estado info">Correlativo mensual: N.º {{ numeroSalida }}</span>
+        <span *ngIf="editandoId" class="estado">Modo Edición</span>
+      </div>
+    </header>
+
+    <div *ngIf="mensaje" class="alerta alerta-exito" role="status">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ mensaje }}</span>
+    </div>
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+      <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <section class="panel">
+      <h2 class="panel-titulo">1. Datos del Despacho</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="sal-fecha">Fecha de salida *</label>
+          <input id="sal-fecha" type="date" [(ngModel)]="fechaSalida" (change)="actualizarCorrelativo(); cargarLotesProducto()" />
+        </div>
+
+        <div class="campo">
+          <label for="sal-unidad">Unidad destino *</label>
+          <app-alm-glass-select
+            inputId="sal-unidad"
+            [opciones]="opcionesUnidades"
+            [(ngModel)]="unidadDestinoId"
+            placeholder="Seleccione unidad..."
+            buscadorPlaceholder="Buscar unidad destino..."
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="sal-pedido">N.º Pedido</label>
+          <input id="sal-pedido" type="text" [(ngModel)]="numeroPedido" />
+        </div>
+
+        <div class="campo">
+          <label for="sal-sol">Solicitado por *</label>
+          <input id="sal-sol" type="text" list="lista-solicitantes" [(ngModel)]="solicitadoPor" placeholder="Nombre del solicitante" />
+          <datalist id="lista-solicitantes">
+            <option *ngFor="let s of solicitantes" [value]="s.nombre"></option>
+          </datalist>
+        </div>
+
+        <div class="campo">
+          <label for="sal-entregado">Entregado a</label>
+          <input id="sal-entregado" type="text" [(ngModel)]="entregadoA" placeholder="Persona que recibe" />
+        </div>
+
+        <div class="campo">
+          <label for="sal-origen">Almacén origen</label>
+          <input id="sal-origen" type="text" [(ngModel)]="almacenOrigen" />
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="sal-obs">Observaciones</label>
+        <textarea id="sal-obs" [(ngModel)]="observaciones" rows="2"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">2. Selección de Lotes</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="sal-prod">Producto *</label>
+          <app-alm-glass-select
+            inputId="sal-prod"
+            [opciones]="opcionesProductos"
+            [(ngModel)]="productoSeleccionadoId"
+            [busquedaRemota]="true"
+            [cargando]="buscandoProductos"
+            placeholder="Seleccione producto..."
+            buscadorPlaceholder="Buscar código o nombre..."
+            (buscarRemoto)="buscarProductosRemoto($event)"
+            (cambio)="cargarLotesProducto()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="sal-lote">Lote disponible (FEFO) *</label>
+          <app-alm-glass-select
+            inputId="sal-lote"
+            [opciones]="opcionesLotes"
+            [(ngModel)]="loteSeleccionadoId"
+            placeholder="Seleccione lote..."
+            buscadorPlaceholder="Buscar lote..."
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="sal-cant">Cantidad a despachar *</label>
+          <input id="sal-cant" type="number" [(ngModel)]="cantidadDespacho" min="1" (keydown.enter)="agregarDetalle()" />
+        </div>
+
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-secundario" (click)="agregarDetalle()">
+            <ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon>
+            <span>Agregar lote</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Lote FEFO</th>
+              <th class="num">Stock Lote</th>
+              <th class="num">Cantidad</th>
+              <th class="centro">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of detalle; let idx = index">
+              <td>{{ d.productoNombre }}</td>
+              <td><strong>{{ d.codigoLote }}</strong></td>
+              <td class="num">{{ d.disponible }}</td>
+              <td class="num"><strong>{{ d.cantidad }}</strong></td>
+              <td class="centro">
+                <button type="button" class="btn-peligro btn-compacto" (click)="onAccionDetalle({ accion: 'eliminar', fila: { _idx: idx } })">
+                  <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+                  <span>Quitar</span>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="detalle.length === 0">
+              <td colspan="5" class="sin-datos">No hay lotes agregados a la nota de salida.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pie-operacion">
+        <span class="subtitulo">El stock se descuenta atómicamente al confirmar.</span>
+        <button type="button" class="btn-primario" [disabled]="guardando || detalle.length === 0" (click)="guardar()">
+          <ion-icon name="send-outline" aria-hidden="true"></ion-icon>
+          <span>{{ guardando ? 'Procesando...' : (editandoId ? 'Actualizar Salida' : 'Registrar Salida') }}</span>
+        </button>
+      </div>
+    </section>
+  </main>
+</ion-content>

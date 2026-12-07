@@ -1,6 +1,9 @@
 {
   "descripcion": "Excepciones institucionales compartidas. Los datos operativos de todos los demás modelos requieren sede.",
   "modelos": {
+    "AlmMedPartida": "Partidas presupuestarias del almacén de medicamentos",
+    "AlmMedProducto": "Catálogo de medicamentos e insumos del almacén",
+    "AlmMedProveedor": "Proveedores del almacén de medicamentos",
     "CorrelativoCarnet": "Correlativo único institucional por gestión",
     "FirmaRegionalCarnet": "Configuración de firma por departamento",
     "Rol": "Seguridad institucional", "Usuario": "Identidad de acceso; permisos y perfil no dependen de cambiar la sede de sesión",

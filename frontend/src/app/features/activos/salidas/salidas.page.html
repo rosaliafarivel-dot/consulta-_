@@ -2,21 +2,65 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Salidas de activos</h1>
-      <p class="page-subtitulo">Reparaciones, calibraciones y préstamos. Para registrar una salida abra el activo en Inventario.</p>
+      <p class="page-subtitulo">Para registrar una salida, abra la ficha del activo en Inventario.</p>
     </div>
+    <ion-button fill="outline" routerLink="/activos/inventario">Ir a Inventario</ion-button>
   </div>
-  <div class="form-panel">
-    <ion-segment [(ngModel)]="filtro" (ionChange)="cargar()">
-      <ion-segment-button value="abiertas"><ion-label>Abiertas</ion-label></ion-segment-button>
-      <ion-segment-button value="cerradas"><ion-label>Retornadas</ion-label></ion-segment-button>
-      <ion-segment-button value="todas"><ion-label>Todas</ion-label></ion-segment-button>
-    </ion-segment>
 
-    <app-loading-state *ngIf="cargando" texto="Cargando salidas…"></app-loading-state>
-    <app-section-card *ngIf="!cargando" [titulo]="'Salidas (' + items.length + ')'">
-      <app-data-table [columnas]="columnas" [filas]="filas" [acciones]="acciones"
-        [buscable]="true" placeholderBusqueda="Buscar por código, activo, destino o custodio…" [porPagina]="50" (accionEjecutada)="ejecutarAccion($event)"
-        mensajeVacio="No hay salidas en esta vista"></app-data-table>
+  <div class="form-panel">
+    <app-section-card>
+      <div class="controles">
+        <div class="vistas" role="group" aria-label="Estado de la salida">
+          <button type="button" *ngFor="let v of vistas" [attr.aria-pressed]="v.valor === filtro"
+            (click)="filtro = v.valor; cargar()">{{ v.nombre }}</button>
+        </div>
+        <ion-searchbar [debounce]="350" [value]="q" (ionInput)="q = $event.detail.value || ''; cargar()"
+          placeholder="Código, activo, custodio o destino" aria-label="Buscar salidas"></ion-searchbar>
+      </div>
+
+      <app-loading-state *ngIf="cargando" texto="Cargando salidas…"></app-loading-state>
+      <div class="mensaje" role="alert" *ngIf="error">
+        {{ error }} <ion-button fill="outline" (click)="cargar(pagina)">Reintentar</ion-button>
+      </div>
+      <ng-container *ngIf="!cargando && !error">
+        <app-empty-state *ngIf="!items.length" icono="exit-outline"
+          [titulo]="q ? 'Sin coincidencias' : 'Sin salidas en esta vista'"></app-empty-state>
+        <div class="fila encabezado" *ngIf="items.length" aria-hidden="true">
+          <span>Activo y custodio</span><span>Motivo y destino</span><span>Fechas</span><span>Estado</span>
+        </div>
+        <article *ngFor="let s of items" [attr.aria-label]="'Salida de ' + (s.activo?.codigo || s.activoId)">
+          <div class="fila">
+            <div>
+              <a routerLink="/activos/inventario" [queryParams]="{ activoId: s.activoId }">{{ s.activo?.codigo || s.activoId }}</a>
+              <b>{{ s.activo?.nombre }}</b>
+              <small>{{ s.activo?.custodio?.nombreCompleto || 'Sin custodio' }}</small>
+            </div>
+            <div>
+              <b>{{ motivos[s.motivo] || s.motivo }}</b>
+              <small>{{ s.destino || 'Sin destino' }}</small>
+            </div>
+            <div>
+              <small>Salida {{ formatearFecha(s.fechaSalida) }}</small>
+              <small *ngIf="s.fechaRetornoEstimada" [class.vencida]="s.vencida">Previsto {{ formatearFecha(s.fechaRetornoEstimada, true) }}</small>
+              <small *ngIf="s.fechaRetornoReal">Retorno {{ formatearFecha(s.fechaRetornoReal) }}</small>
+              <small *ngIf="s.abierta && !s.fechaRetornoEstimada">Sin fecha prevista</small>
+            </div>
+            <app-status-chip [tono]="s.vencida ? 'danger' : s.abierta ? 'warning' : 'success'"
+              [texto]="s.vencida ? 'Vencida' : s.abierta ? 'Abierta' : 'Retornada'"></app-status-chip>
+            <div class="acciones">
+              <button type="button" (click)="comprobante(s)" [disabled]="!s.activo" title="Comprobante de salida (PDF)" aria-label="Comprobante de salida (PDF)">
+                <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+              </button>
+              <button type="button" *ngIf="s.abierta" (click)="retornar(s)" [disabled]="retornando"
+                [attr.aria-label]="'Registrar retorno de ' + (s.activo?.codigo || s.activoId)">
+                <ion-icon name="return-down-back-outline" aria-hidden="true"></ion-icon> Retorno
+              </button>
+            </div>
+          </div>
+          <small *ngIf="s.observaciones" class="nota">{{ s.observaciones }}</small>
+        </article>
+        <app-paginador [pagina]="pagina" [porPagina]="porPagina" [total]="total" (paginaCambio)="cargar($event)"></app-paginador>
+      </ng-container>
     </app-section-card>
   </div>
 </ion-content>

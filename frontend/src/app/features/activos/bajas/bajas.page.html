@@ -2,18 +2,37 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Activos dados de baja</h1>
-      <p class="page-subtitulo">Para dar de baja un activo ábralo en Inventario (sólo administradores)</p>
+      <p class="page-subtitulo">Un administrador puede registrar la baja desde la ficha del activo en Inventario.</p>
     </div>
+    <ion-button fill="outline" routerLink="/activos/inventario">Ir a Inventario</ion-button>
   </div>
   <div class="form-panel">
-    <app-section-card [titulo]="'Bajas (' + total + ')'">
+    <app-section-card>
+      <div class="campos">
+        <label>Fecha de baja desde
+          <input type="date" [(ngModel)]="desde" (change)="buscar()">
+        </label>
+        <label>Hasta
+          <input type="date" [(ngModel)]="hasta" (change)="buscar()">
+        </label>
+        <label>Calidad
+          <select [(ngModel)]="calidad" (ngModelChange)="buscar()">
+            <option value="">Todas</option>
+            <option *ngFor="let opcion of calidades" [value]="opcion[0]">{{ opcion[1].texto }}</option>
+          </select>
+        </label>
+      </div>
       <ion-progress-bar *ngIf="cargando" type="indeterminate"></ion-progress-bar>
-      <p class="page-subtitulo ayuda">Toque una fila o <ion-icon name="document-text-outline"></ion-icon> para abrir el acta de baja; con <ion-icon name="qr-code-outline"></ion-icon> se imprime la etiqueta QR.</p>
+      <div role="alert" *ngIf="error">
+        {{ error }} <ion-button fill="outline" (click)="buscar(pagina)">Reintentar</ion-button>
+      </div>
       <app-data-table [columnas]="columnas" [filas]="filas" [filasClicables]="true" [acciones]="acciones"
-        [buscable]="true" placeholderBusqueda="Buscar por código o nombre…" [textoBusqueda]="q"
+        [buscable]="true" placeholderBusqueda="Código, nombre, categoría o custodio" [textoBusqueda]="q"
         [servidor]="true" [total]="total" [paginaActual]="pagina" [porPagina]="porPagina"
         (busqueda)="alBuscarTexto($event)" (paginaCambio)="buscar($event)"
-        (accionEjecutada)="ejecutarAccion($event)" mensajeVacio="No hay activos dados de baja" (filaSeleccionada)="actaBaja($event)">
+        (accionEjecutada)="ejecutarAccion($event)" [mensajeVacio]="cargando ? 'Buscando…' : error ? '' : 'Sin bajas en esta consulta'" (filaSeleccionada)="actaBaja($event)">
+        <ion-button tablaControles fill="clear" *ngIf="q || calidad || desde || hasta" (click)="limpiar()">Limpiar filtros</ion-button>
+        <p tablaFiltros class="ayuda" *ngIf="items.length">Seleccione una fila para abrir el acta o <ion-icon name="eye-outline" aria-hidden="true"></ion-icon> para consultar la ficha.</p>
       </app-data-table>
     </app-section-card>
   </div>

@@ -20,11 +20,13 @@ const crearCatalogo = (nombre) =>
 
 const actualizarCatalogo = (nombre) =>
   asyncHandler(async (req, res) => {
+    if (nombre === 'zonas') await service.exigirZonaPermitida(req.params.id, req.usuario);
     res.json({ data: await service.actualizarCatalogo(nombre, req.params.id, req.body || {}) });
   });
 
 const eliminarCatalogo = (nombre) =>
   asyncHandler(async (req, res) => {
+    if (nombre === 'zonas') await service.exigirZonaPermitida(req.params.id, req.usuario);
     await service.eliminarCatalogo(nombre, req.params.id);
     res.status(204).send();
   });
@@ -53,7 +55,7 @@ const listar = asyncHandler(async (req, res) => {
 });
 
 const misActivos = asyncHandler(async (req, res) => {
-  res.json({ data: await service.listarMisActivos(req.usuario.id, req.query) });
+  res.json({ data: await service.listarMisActivos(req.usuario.id, req.query, req.usuario) });
 });
 
 const obtener = asyncHandler(async (req, res) => {

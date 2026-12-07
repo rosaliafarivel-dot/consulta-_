@@ -1,8 +1,187 @@
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.paneles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-.aviso { margin-bottom: 16px; }
+.resumen {
+  container-type: inline-size;
+  max-width: 1480px;
+  margin: auto;
+  padding: clamp(14px, 2vw, 32px);
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
 
-.aviso { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.aviso__enlace { color: var(--brand-primary); font-size: .85rem; font-weight: 600; text-decoration: none; }
-.aviso__enlace:hover { text-decoration: underline; }
+header, .acciones, .pie, .estados, .distribucion, .calidad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+header { margin-bottom: 20px; }
+h1, h2 { margin: 0; letter-spacing: -.025em; font-weight: 700; }
+h1 { font-size: 1.65rem; }
+h2 { font-size: 1.06rem; }
+button, a, article h2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: .86rem;
+  font-weight: 600;
+}
+button {
+  min-height: 42px;
+  padding: 8px 13px;
+  background: var(--surface-raised);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-family: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: default; }
+button:not(:disabled):hover { background: var(--brand-primary-soft); }
+a { text-decoration: none; color: var(--brand-primary); min-height: 36px; }
+a:hover { text-decoration: underline; }
+:is(button, a):focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+ion-icon { flex: none; font-size: 1.18em; }
+.acciones { justify-content: start; gap: 8px; }
+.nuevo { background: var(--brand-primary); color: var(--text-on-brand); border-radius: 10px; padding: 10px 14px; min-height: 42px; }
+.accesos li { padding: 4px 0; justify-content: space-between; border-bottom: 1px solid var(--border-subtle); }
+.accesos small { white-space: nowrap; }
+
+.indicadores, .detalle {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: clamp(12px, 1.5cqi, 20px);
+}
+.detalle {
+  margin-top: clamp(12px, 1.5cqi, 20px);
+  grid-template-columns: 5fr 6fr;
+  align-items: start;
+}
+article, section {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  padding: clamp(16px, 2cqi, 26px);
+}
+article {
+  --tono: var(--status-success);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding-bottom: 10px;
+
+  h2 { color: var(--text-secondary); font-size: .95rem; letter-spacing: normal; }
+  h2 ion-icon { color: var(--tono); font-size: 1.28rem; }
+  strong { font-size: clamp(2rem, 3.4cqi, 3rem); line-height: 1.55; letter-spacing: -.04em; color: var(--tono); }
+}
+.alerta { --tono: var(--status-danger); }
+.pendiente { --tono: var(--status-warning); }
+.cifra, .pie, .estados span, p, small {
+  color: var(--text-secondary);
+  font-size: .84rem;
+}
+.cifra strong { margin-right: 4px; }
+.pie {
+  margin-top: auto;
+  padding-top: 6px;
+  min-height: 43px;
+  width: 100%;
+  border-top: 1px solid var(--border-subtle);
+}
+.inventario {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(115deg, #ffb967, #ff9847);
+  border-color: transparent;
+  h2, strong, a { color: #342010; }
+  .pie { border-color: #34201035; }
+  .cubo {
+    position: absolute;
+    z-index: -1;
+    right: 7%;
+    top: 13%;
+    font-size: 48px;
+    color: #69320c;
+    border-radius: 50%;
+    box-shadow: 0 0 0 18px #ffffff25, 0 0 0 42px #ffffff20, 0 0 0 66px #ffffff18;
+  }
+}
+.calidad { justify-content: space-evenly; gap: 20px; padding: 26px 0; }
+.anillo {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: clamp(130px, 14cqi, 180px);
+  aspect-ratio: 1;
+  div {
+    border-radius: inherit;
+    background: var(--surface-raised);
+    width: 76%;
+    height: 76%;
+    display: grid;
+    align-content: center;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: .8rem;
+  }
+  b { font-size: 1.35rem; color: var(--text-primary); }
+}
+ul { margin: 0; padding: 0; list-style: none; }
+.calidad ul { flex: 1 0 190px; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+  b { margin-left: auto; }
+  small { min-width: 3.4rem; text-align: right; }
+}
+.punto { width: 10px; height: 10px; border-radius: 50%; }
+.estados { border-top: 1px solid var(--border-subtle); padding: 20px 0 8px; }
+.selector {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  background: var(--surface-sunken);
+  border-radius: 12px;
+  button { background: transparent; border: none; min-height: 34px; padding: 6px 12px; }
+  [aria-pressed=true] { background: var(--brand-primary-soft); color: var(--brand-primary-strong); }
+}
+p { margin: 12px 0 6px; }
+.grupos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  span { font-size: .81rem; }
+}
+.barra {
+  grid-column: 1 / -1;
+  background: var(--border-subtle);
+  height: 7px;
+  border-radius: 8px;
+  overflow: hidden;
+  div { height: 100%; background: var(--brand-primary); border-radius: inherit; }
+}
+.mas { border: none; color: var(--brand-primary); margin-top: 8px; }
+.mensaje { padding: 14px 0; color: var(--status-danger); }
+
+@container (max-width: 780px) {
+  .detalle { grid-template-columns: 1fr; }
+  .indicadores { grid-template-columns: 1fr 1fr; }
+  .inventario { grid-column: 1 / -1; }
+  .calidad ul { max-width: 320px; }
+}
+@container (max-width: 490px) {
+  .indicadores { grid-template-columns: 1fr; }
+  .acciones { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .acciones button { padding: 8px; height: 100%; }
+  .acciones button:not(:first-child) ion-icon { display: none; }
+  .selector { width: 100%; }
+  .selector button { flex: auto; min-height: 40px; padding: 6px; }
+  .calidad ul { flex-basis: 100%; }
+}

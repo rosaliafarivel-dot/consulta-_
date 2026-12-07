@@ -1,0 +1,302 @@
+<ion-content>
+  <main class="gestion">
+    <!-- 1. Cabecera -->
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>Inventario de Almacén</h1>
+        <p class="subtitulo">Control de existencias físicas consolidadas por producto y lotes FEFO</p>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn-secundario" (click)="exportar('pdf')">
+          <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+          <span>Exportar PDF</span>
+        </button>
+        <button type="button" class="btn-exito" (click)="exportar('excel')">
+          <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+          <span>Exportar Excel</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. Feedback -->
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+      <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <!-- 3. Tarjetas KPI Interactivas -->
+    <section class="indicadores" aria-label="Indicadores de inventario">
+      <button
+        type="button"
+        class="indicador"
+        [attr.aria-pressed]="kpiActivo === 'TODOS'"
+        (click)="seleccionarKpi('TODOS')"
+      >
+        <div class="indicador-icono">
+          <ion-icon name="cube-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <strong>{{ totalProductos }}</strong>
+        <span>Total de productos en catálogo</span>
+      </button>
+
+      <button
+        type="button"
+        class="indicador indicador-exito"
+        [attr.aria-pressed]="kpiActivo === 'OPTIMO'"
+        (click)="seleccionarKpi('OPTIMO')"
+      >
+        <div class="indicador-icono">
+          <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <strong>{{ totalOptimo }}</strong>
+        <span>Stock óptimo disponible</span>
+      </button>
+
+      <button
+        type="button"
+        class="indicador indicador-alerta"
+        [attr.aria-pressed]="kpiActivo === 'CRITICO'"
+        (click)="seleccionarKpi('CRITICO')"
+      >
+        <div class="indicador-icono">
+          <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+        </div>
+        <strong>{{ totalCritico }}</strong>
+        <span>Stock crítico / por vencer / vencidos</span>
+      </button>
+    </section>
+
+    <!-- 4. Panel de Filtros -->
+    <section class="filtros" aria-label="Filtros de inventario">
+      <div class="filtros-principales">
+        <div class="campo buscador">
+          <label for="inv-buscar">Buscar medicamento o código LINAME</label>
+          <input
+            id="inv-buscar"
+            type="search"
+            [(ngModel)]="buscar"
+            (ngModelChange)="pagina = 1"
+            placeholder="Ej. J0501, Paracetamol, 500 mg..."
+          />
+        </div>
+
+        <div class="campo">
+          <label for="inv-estado">Estado de stock</label>
+          <app-alm-glass-select
+            inputId="inv-estado"
+            [opciones]="opcionesEstadoStock"
+            [(ngModel)]="estadoStock"
+            buscadorPlaceholder="Filtrar estado..."
+            (cambio)="cargar()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="inv-venc">Vencimiento</label>
+          <app-alm-glass-select
+            inputId="inv-venc"
+            [opciones]="opcionesVencimiento"
+            [(ngModel)]="vencimiento"
+            buscadorPlaceholder="Filtrar vencimiento..."
+            (cambio)="cargar()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-primario" (click)="cargar()">
+            <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+            <span>Actualizar</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="acciones-filtros">
+        <div class="acciones-grupo">
+          <button
+            type="button"
+            class="btn-ctrl btn-compacto mas-filtros"
+            [attr.aria-expanded]="masFiltrosAbierto"
+            (click)="masFiltrosAbierto = !masFiltrosAbierto"
+          >
+            <span>Más filtros</span>
+            <span *ngIf="cantidadFiltrosSecundarios > 0" class="cantidad-filtros">{{ cantidadFiltrosSecundarios }}</span>
+            <ion-icon name="chevron-down-outline" class="flecha" aria-hidden="true"></ion-icon>
+          </button>
+
+          <button type="button" class="btn-limpiar btn-compacto" (click)="limpiarFiltros()">
+            <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>
+            <span>Limpiar</span>
+          </button>
+        </div>
+
+        <span class="subtitulo">Mostrando {{ itemsFiltrados.length }} producto(s)</span>
+      </div>
+
+      <div class="desplegable-filtros" [class.expandido]="masFiltrosAbierto">
+        <div class="desplegable-filtros-inner">
+          <div class="campo">
+            <label for="inv-grupo">Grupo / Partida oficial</label>
+            <app-alm-glass-select
+              inputId="inv-grupo"
+              [opciones]="opcionesGrupos"
+              [(ngModel)]="grupoFiltro"
+              buscadorPlaceholder="Buscar grupo oficial..."
+              (cambio)="pagina = 1"
+            ></app-alm-glass-select>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Maestro-Detalle: Tabla + Expediente de Lotes FEFO -->
+    <section class="maestro-detalle-grid">
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Producto</th>
+              <th class="num">Stock</th>
+              <th class="centro">Próx. Venc.</th>
+              <th class="centro">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let item of itemsPagina"
+              class="clicable"
+              [class.seleccionada]="seleccionado?.id === item.id"
+              (click)="seleccionarProducto(item)"
+            >
+              <td><strong>{{ item.codigo }}</strong></td>
+              <td>
+                <div>{{ nombreCompleto(item) }}</div>
+                <small class="subtitulo">{{ item.formaFarmaceutica || '—' }}</small>
+              </td>
+              <td class="num"><strong>{{ item.stockTotal }}</strong></td>
+              <td class="centro num">{{ item.proximoVencimiento || '—' }}</td>
+              <td class="centro">
+                <span class="estado" [ngClass]="claseEstadoStock(item.estadoStock)">
+                  {{ item.estadoStock.replace('_', ' ') }}
+                </span>
+              </td>
+            </tr>
+            <tr *ngIf="itemsPagina.length === 0">
+              <td colspan="5" class="sin-datos">No se encontraron productos con los filtros aplicados.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="tabla-pie" *ngIf="itemsFiltrados.length > 0">
+          <span>Página {{ pagina }} de {{ totalPaginas }} ({{ itemsFiltrados.length }} registros)</span>
+          <div class="paginacion">
+            <button type="button" class="btn-ctrl btn-compacto" [disabled]="pagina <= 1" (click)="cambiarPagina(-1)">
+              Anterior
+            </button>
+            <button type="button" class="btn-ctrl btn-compacto" [disabled]="pagina >= totalPaginas" (click)="cambiarPagina(1)">
+              Siguiente
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Detalle del Producto y Lotes FEFO -->
+      <aside class="panel" aria-label="Detalle del producto">
+        <ng-container *ngIf="seleccionado; else sinSeleccionTpl">
+          <div class="cabecera">
+            <div class="cabecera-texto">
+              <p class="eyebrow">FICHA TÉCNICA · {{ seleccionado.codigo }}</p>
+              <h2 class="titulo-detalle">{{ nombreCompleto(seleccionado) }}</h2>
+            </div>
+            <span class="estado" [ngClass]="claseEstadoStock(seleccionado.estadoStock)">
+              {{ seleccionado.estadoStock.replace('_', ' ') }}
+            </span>
+          </div>
+
+          <dl class="datos">
+            <div>
+              <dt>Forma Farmacéutica</dt>
+              <dd>{{ seleccionado.formaFarmaceutica || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Presentación</dt>
+              <dd>{{ seleccionado.unidadPresentacion || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Grupo Oficial</dt>
+              <dd>{{ seleccionado.grupoProducto || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Stock Mínimo</dt>
+              <dd>{{ seleccionado.stockMinimo }}</dd>
+            </div>
+          </dl>
+
+          <dl class="economia">
+            <div>
+              <dt>Stock Total Disponible</dt>
+              <dd>{{ seleccionado.stockTotal }} u.</dd>
+            </div>
+            <div>
+              <dt>Valoración Total</dt>
+              <dd>Bs. {{ valorTotalSeleccionado | number:'1.2-2' }}</dd>
+            </div>
+            <div>
+              <dt>Estado Vencimiento</dt>
+              <dd>
+                <span class="estado" [ngClass]="claseEstadoVencimiento(seleccionado.estadoVencimiento)">
+                  {{ seleccionado.estadoVencimiento.replace('_', ' ') }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+
+          <details class="documento" open>
+            <summary class="documento-titulo">
+              <span>Lotes FEFO Disponibles ({{ seleccionado.lotes.length }})</span>
+              <span class="estado info">{{ seleccionado.lotes.length }} lote(s)</span>
+            </summary>
+            <div class="documento-cuerpo">
+              <div class="tabla-scroll">
+                <table class="tabla-gestion">
+                  <thead>
+                    <tr>
+                      <th>Lote</th>
+                      <th class="centro">Vencimiento</th>
+                      <th class="num">Disp.</th>
+                      <th class="num">P. Unit.</th>
+                      <th class="num">Valor Bs.</th>
+                      <th>Proveedor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let lote of seleccionado.lotes">
+                      <td><strong>{{ lote.codigoLote }}</strong></td>
+                      <td class="centro num">{{ lote.fechaVencimiento || 'Sin venc.' }}</td>
+                      <td class="num">{{ lote.cantidadActual }}</td>
+                      <td class="num">{{ lote.precioUnitario | number:'1.4-4' }}</td>
+                      <td class="num">{{ (lote.valorActual || 0) | number:'1.2-2' }}</td>
+                      <td>{{ lote.proveedor || '—' }}</td>
+                    </tr>
+                    <tr *ngIf="seleccionado.lotes.length === 0">
+                      <td colspan="6" class="sin-datos">Sin lotes físicos disponibles.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </ng-container>
+
+        <ng-template #sinSeleccionTpl>
+          <p class="eyebrow">DETALLE DE LOTES FEFO</p>
+          <p class="subtitulo">
+            Seleccione un medicamento en la tabla izquierda para ver su ficha técnica, valoración económica y lotes disponibles.
+          </p>
+        </ng-template>
+      </aside>
+    </section>
+  </main>
+</ion-content>

@@ -1,0 +1,145 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>Reportes y Reimpresión</h1>
+        <p class="subtitulo">Historial de notas de ingreso y salida con exportación PDF/Excel y edición controlada</p>
+      </div>
+    </header>
+
+    <nav class="pestanas" aria-label="Tipo de documento">
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="pestana === 'ingresos'"
+        [attr.aria-current]="pestana === 'ingresos' ? 'page' : null"
+        (click)="pestana = 'ingresos'; cargar()"
+      >
+        <ion-icon name="arrow-down-circle-outline" aria-hidden="true"></ion-icon>
+        <span>Notas de Ingreso</span>
+      </button>
+
+      <button
+        type="button"
+        class="pestana"
+        [class.activa]="pestana === 'salidas'"
+        [attr.aria-current]="pestana === 'salidas' ? 'page' : null"
+        (click)="pestana = 'salidas'; cargar()"
+      >
+        <ion-icon name="arrow-up-circle-outline" aria-hidden="true"></ion-icon>
+        <span>Notas de Salida</span>
+      </button>
+    </nav>
+
+    <section class="filtros">
+      <div class="filtros-principales">
+        <div class="campo buscador">
+          <label for="rep-buscar">Buscar nota, remisión o pedido</label>
+          <input id="rep-buscar" type="search" [(ngModel)]="buscar" (keyup.enter)="cargar()" placeholder="Número de nota o documento..." />
+        </div>
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-primario" (click)="cargar()">
+            <ion-icon name="search-outline" aria-hidden="true"></ion-icon>
+            <span>Buscar</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div *ngIf="pestana === 'ingresos'" class="tabla-scroll">
+      <table class="tabla-gestion">
+        <thead>
+          <tr>
+            <th>N.º Nota</th>
+            <th class="centro">Fecha</th>
+            <th>Proveedor</th>
+            <th>Tipo</th>
+            <th class="centro">Estado</th>
+            <th class="centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let i of ingresos">
+            <td><strong>{{ i.numeroNota }}</strong></td>
+            <td class="centro num">{{ i.fecha }}</td>
+            <td>{{ i.proveedor }}</td>
+            <td>{{ i.tipoIngreso === 'compra_local' ? 'Compra local' : i.tipoIngreso === 'transferencia' ? 'Transferencia' : i.tipoIngreso === 'reembolso' ? 'Reembolso' : i.tipoIngreso }}</td>
+            <td class="centro">
+              <span class="estado" [ngClass]="i.periodoCerrado ? 'resuelta' : (i.editado ? '' : 'aprobada')">
+                {{ i.periodoCerrado ? 'Cerrado' : i.editado ? 'Editado' : 'Abierto' }}
+              </span>
+            </td>
+            <td class="centro">
+              <div class="acciones-grupo" style="justify-content: center;">
+                <button type="button" class="btn-ctrl btn-compacto" (click)="onAccionIngreso({ accion: 'pdf', fila: i })">
+                  <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+                  <span>PDF</span>
+                </button>
+                <button type="button" class="btn-exito btn-compacto" (click)="onAccionIngreso({ accion: 'excel', fila: i })">
+                  <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+                  <span>Excel</span>
+                </button>
+                <button *ngIf="puedeOperar && i.puedeEditar" type="button" class="btn-secundario btn-compacto" (click)="onAccionIngreso({ accion: 'editar', fila: i })">
+                  <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+                  <span>Editar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="ingresos.length === 0">
+            <td colspan="6" class="sin-datos">No se encontraron notas de ingreso.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="pestana === 'salidas'" class="tabla-scroll">
+      <table class="tabla-gestion">
+        <thead>
+          <tr>
+            <th>N.º Salida</th>
+            <th class="centro">Fecha</th>
+            <th>Unidad Destino</th>
+            <th>Pedido</th>
+            <th class="centro">Estado</th>
+            <th class="centro">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of salidas">
+            <td><strong>N.º {{ s.numeroSalida }}</strong></td>
+            <td class="centro num">{{ s.fecha }}</td>
+            <td>{{ s.destino }}</td>
+            <td>{{ s.numeroPedido || '—' }}</td>
+            <td class="centro">
+              <span class="estado" [ngClass]="s.periodoCerrado ? 'resuelta' : (s.editado ? '' : 'aprobada')">
+                {{ s.periodoCerrado ? 'Cerrado' : s.editado ? 'Editado' : 'Abierto' }}
+              </span>
+            </td>
+            <td class="centro">
+              <div class="acciones-grupo" style="justify-content: center;">
+                <button type="button" class="btn-ctrl btn-compacto" (click)="onAccionSalida({ accion: 'pdf', fila: s })">
+                  <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+                  <span>PDF</span>
+                </button>
+                <button type="button" class="btn-exito btn-compacto" (click)="onAccionSalida({ accion: 'excel', fila: s })">
+                  <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+                  <span>Excel</span>
+                </button>
+                <button *ngIf="puedeOperar && s.puedeEditar" type="button" class="btn-secundario btn-compacto" (click)="onAccionSalida({ accion: 'editar', fila: s })">
+                  <ion-icon name="create-outline" aria-hidden="true"></ion-icon>
+                  <span>Editar</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr *ngIf="salidas.length === 0">
+            <td colspan="6" class="sin-datos">No se encontraron notas de salida.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</ion-content>

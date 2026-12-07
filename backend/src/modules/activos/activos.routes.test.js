@@ -1,6 +1,7 @@
 jest.mock('../../config/prisma-client', () => ({}));
 
 const router = require('./activos.routes');
+const controller = require('./activos.controller');
 
 const rutas = router.stack.filter(l => l.route).map(l => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`);
 
@@ -21,17 +22,21 @@ describe('rutas de activos', () => {
 
   test('subir foto exige gestión y pasa por multer antes del controller', () => {
     const capa = router.stack.find(l => l.route && l.route.path === '/:id/fotos' && l.route.methods.post);
-    // authJwt, requireRole(...), multer.single, controller
-    expect(capa.route.stack.length).toBe(4);
+    expect(capa.route.stack[2].handle).toBe(controller.zonaDelActivo);
+    expect(capa.route.stack[4].handle).toBe(controller.subirFoto);
   });
 
   test('eliminar un activo y darlo de baja quedan sólo para admin; ver la ficha lo permite al custodio', () => {
-    const roles = (metodo, ruta) => {
+    const permite = (metodo, ruta, rolCodigo) => {
       const capa = router.stack.find(l => l.route && l.route.path === ruta && l.route.methods[metodo]);
-      return capa.route.stack.length;
+      const next = jest.fn();
+      capa.route.stack[1].handle({ usuario: { rolCodigo } }, {}, next);
+      return next.mock.calls[0][0] === undefined;
     };
-    expect(roles('delete', '/:id')).toBe(3);
-    expect(roles('post', '/:id/baja')).toBe(3);
-    expect(roles('get', '/:id')).toBe(3);
+    for (const rol of ['admin', 'encargado_activos', 'custodio_activos']) {
+      expect(permite('delete', '/:id', rol)).toBe(rol === 'admin');
+      expect(permite('post', '/:id/baja', rol)).toBe(rol === 'admin');
+      expect(permite('get', '/:id', rol)).toBe(true);
+    }
   });
 });

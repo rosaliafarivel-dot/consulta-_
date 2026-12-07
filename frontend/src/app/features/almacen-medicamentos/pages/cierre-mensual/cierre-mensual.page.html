@@ -1,0 +1,198 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>Cierre y Resumen Mensual</h1>
+        <p class="subtitulo">Tablas A (Cuenta 121) y B (Balance Físico-Valorado) de las 20 partidas oficiales</p>
+      </div>
+      <div class="acciones">
+        <button type="button" class="btn-exito" (click)="exportarExcelResumen()">
+          <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+          <span>Excel Tablas A y B</span>
+        </button>
+        <button
+          type="button"
+          class="btn-primario"
+          *ngIf="puedeOperar"
+          [disabled]="cerrando || !resumen || resumen.meta.estado === 'CERRADO'"
+          (click)="congelarCierre()"
+        >
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+          <span>{{ cerrando ? 'Congelando...' : 'Congelar Cierre' }}</span>
+        </button>
+      </div>
+    </header>
+
+    <div *ngIf="mensaje" class="alerta alerta-exito" role="status">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ mensaje }}</span>
+    </div>
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+      <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <div *ngIf="resumen?.meta?.advertencia as advertencia" class="alerta alerta-error" role="status">
+      <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+      <span>{{ advertencia }}</span>
+    </div>
+    <section class="filtros">
+      <div class="filtros-principales">
+        <div class="campo">
+          <label for="cie-per">Periodo (YYYY-MM) *</label>
+          <input id="cie-per" type="month" [(ngModel)]="periodo" [disabled]="cerrando" (change)="mensaje = ''; cargarResumen()" />
+        </div>
+        <div class="campo">
+          <label for="cie-alm">Almacén</label>
+          <input id="cie-alm" type="text" [(ngModel)]="almacen" [disabled]="cerrando" (change)="cargarResumen()" />
+        </div>
+        <div class="campo" *ngIf="puedeOperar">
+          <label for="cie-obs">Observación de cierre</label>
+          <input id="cie-obs" type="text" [(ngModel)]="observacion" placeholder="Nota opcional..." />
+        </div>
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-secundario" (click)="cargarResumen()">
+            <ion-icon name="refresh-outline" aria-hidden="true"></ion-icon>
+            <span>Calcular</span>
+          </button>
+        </div>
+      </div>
+
+      <dl class="economia" *ngIf="resumen">
+        <div>
+          <dt>Estado del Periodo</dt>
+          <dd>
+            <span class="estado" [ngClass]="resumen.meta.estado === 'CERRADO' ? 'aprobada' : ''">
+              {{ resumen.meta.estado }}
+            </span>
+          </dd>
+        </div>
+        <div>
+          <dt>Total Ingresos</dt>
+          <dd>Bs. {{ resumen.totalesA.totalIngresos | number:'1.2-2' }}</dd>
+        </div>
+        <div>
+          <dt>Total Egresos</dt>
+          <dd>Bs. {{ resumen.totalesA.egresos | number:'1.2-2' }}</dd>
+        </div>
+        <div>
+          <dt>Saldo del Mes</dt>
+          <dd>Bs. {{ resumen.totalesA.saldoMes | number:'1.2-2' }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">Tabla A — Resumen Cuenta 121 (Financiera / Contable)</h2>
+      <div class="tabla-scroll">
+        <table class="tabla-gestion tabla-densa">
+          <thead>
+            <tr>
+              <th class="centro">N.º</th>
+              <th>Partida / Grupo Oficial</th>
+              <th class="num">S. Ant.</th>
+              <th class="num">Transf.</th>
+              <th class="num">C. Local</th>
+              <th class="num">Tot. Ing.</th>
+              <th class="num">Egresos</th>
+              <th class="num">Saldo Mes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of resumen?.tablaA || []">
+              <td class="centro">{{ r.numero }}</td>
+              <td>{{ r.grupo }}</td>
+              <td class="num">{{ r.saldoAnterior | number:'1.2-2' }}</td>
+              <td class="num">{{ r.transferencias | number:'1.2-2' }}</td>
+              <td class="num">{{ r.comprasLocales | number:'1.2-2' }}</td>
+              <td class="num">{{ r.totalIngresos | number:'1.2-2' }}</td>
+              <td class="num">{{ r.egresos | number:'1.2-2' }}</td>
+              <td class="num"><strong>{{ r.saldoMes | number:'1.2-2' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">Tabla B — Balance Mensual Físico-Valorado</h2>
+      <div class="tabla-scroll">
+        <table class="tabla-gestion tabla-densa">
+          <thead>
+            <tr>
+              <th class="centro">N.º</th>
+              <th>Grupo Oficial</th>
+              <th class="num">Cant. Ini.</th>
+              <th class="num">Cant. Ent.</th>
+              <th class="num">Cant. Sal.</th>
+              <th class="num">Cant. Fin.</th>
+              <th class="num">Valor Final (Bs.)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of resumen?.tablaB || []">
+              <td class="centro">{{ r.numero }}</td>
+              <td>{{ r.grupo }}</td>
+              <td class="num">{{ r.cantidades.saldoInicial | number:'1.0-0' }}</td>
+              <td class="num">{{ r.cantidades.entradas | number:'1.0-0' }}</td>
+              <td class="num">{{ r.cantidades.salidas | number:'1.0-0' }}</td>
+              <td class="num">{{ r.cantidades.saldoFinal | number:'1.0-0' }}</td>
+              <td class="num"><strong>{{ r.valores.saldoFinal | number:'1.2-2' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">Historial de Cierres Congelados</h2>
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Periodo</th>
+              <th>Almacén</th>
+              <th class="num">Ítems</th>
+              <th class="num">Saldo Mes (Bs.)</th>
+              <th>Cerrado por</th>
+              <th class="centro">Estado</th>
+              <th class="centro">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let h of filasHistorial">
+            <tr>
+              <td><strong>{{ h['periodoMes'] }}</strong></td>
+              <td>{{ h['almacen'] }}</td>
+              <td class="num">{{ h['totalItems'] }}</td>
+              <td class="num"><strong>{{ h['saldoFmt'] }}</strong></td>
+              <td>{{ h['usuario'] }}</td>
+              <td class="centro"><span class="estado aprobada">{{ h['estado'] }}</span></td>
+              <td class="centro">
+                <div class="acciones-grupo" style="justify-content: center;">
+                  <button type="button" class="btn-ctrl btn-compacto" (click)="onAccionHistorial({ accion: 'pdf', fila: h })">
+                    <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+                    <span>PDF</span>
+                  </button>
+                  <button type="button" class="btn-exito btn-compacto" (click)="onAccionHistorial({ accion: 'excel', fila: h })">
+                    <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>
+                    <span>Excel</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="h['advertencia']">
+              <td colspan="7" style="white-space: normal">{{ h['advertencia'] }}</td>
+            </tr>
+            </ng-container>
+            <tr *ngIf="filasHistorial.length === 0">
+              <td colspan="7" class="sin-datos">Aún no existen cierres mensuales congelados.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</ion-content>

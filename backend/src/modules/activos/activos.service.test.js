@@ -10,6 +10,7 @@ jest.mock('../../config/prisma-client', () => {
     activoSalida: { findUnique: jest.fn(), count: jest.fn() },
     activoCustodio: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn() },
     usuario: { findUnique: jest.fn() },
+    usuarioZona: { findMany: jest.fn().mockResolvedValue([{ zonaId: 1 }]) },
     $transaction: jest.fn(async (fn) => fn(tx)),
     __tx: tx,
   };
@@ -35,6 +36,25 @@ beforeEach(() => {
 });
 
 describe('asignar', () => {
+  test('el buscador acepta fechas locales y respeta la zona y la elegibilidad para asignar', async () => {
+    prisma.activoFijo.count.mockResolvedValueOnce(0);
+    prisma.activoFijo.findMany.mockResolvedValueOnce([]);
+    await service.listar({ q: '31/12/2026', asignables: '1' }, { alcance: { zonaIds: [1] } });
+    const where = prisma.activoFijo.count.mock.calls[0][0].where;
+    expect(where.zonaId).toEqual({ in: [1] });
+    expect(where.AND[0]).toEqual({ estado: { notIn: ['BAJA', 'EN_SALIDA'] } });
+    expect(where.AND[1].OR).toContainEqual({ fechaAlta: {
+      gte: new Date('2026-12-31T04:00:00Z'), lt: new Date('2027-01-01T04:00:00Z'),
+    } });
+  });
+  test('si otra operación cambió el activo no abre ni cierra custodias', async () => {
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon());
+    prisma.activoCustodio.findUnique.mockResolvedValueOnce(custodio(2));
+    tx.activoFijo.update.mockRejectedValueOnce({ code: 'P2025' });
+    await expect(service.asignar(10, { custodioId: 2, tipo: 'ASIGNACION' })).rejects.toMatchObject({ status: 409 });
+    expect(tx.activoAsignacion.create).not.toHaveBeenCalled();
+    expect(tx.activoAsignacion.update).not.toHaveBeenCalled();
+  });
   test('cierra la custodia vigente, abre la nueva y guarda quién lo tenía', async () => {
     prisma.activoFijo.findUnique
       .mockResolvedValueOnce(activoCon({ asignaciones: [vigente()] }))
@@ -48,7 +68,7 @@ describe('asignar', () => {
       data: expect.objectContaining({ activoId: 10, custodioId: 2, custodioAnterior: 'Ana Rojas - FARMACIA', tipo: 'TRANSFERENCIA', usuarioId: 5 }),
     });
     expect(tx.activoFijo.update).toHaveBeenCalledWith({
-      where: { id: 10 },
+      where: { id: 10, estado: 'ASIGNACION', zonaId: 1 },
       data: { estado: 'TRANSFERENCIA', fechaTransferencia: expect.any(Date) },
     });
   });
@@ -99,6 +119,19 @@ describe('asignarMultiple', () => {
 });
 
 describe('salidas', () => {
+  test('el comprobante conserva al custodio de la salida después de transferir el bien', async () => {
+    const transferencia = new Date('2026-10-03T12:00:00Z');
+    prisma.activoFijo.findUnique.mockResolvedValueOnce(activoCon({
+      asignaciones: [
+        vigente({ custodioId: 2, custodio: custodio(2), fechaAsignacion: transferencia }),
+        vigente({ fechaAsignacion: new Date('2026-09-01'), fechaDevolucion: transferencia }),
+      ],
+      salidas: [{ fechaSalida: new Date('2026-10-01'), fechaRetornoReal: new Date('2026-10-02') }],
+    }));
+    const ficha = await service.obtener(10);
+    expect(ficha.custodio.id).toBe(2);
+    expect(ficha.salidas[0].activo.custodio.id).toBe(1);
+  });
   test('la salida deja al activo EN_SALIDA sin cambiar de custodio y recuerda su estado', async () => {
     prisma.activoFijo.findUnique.mockResolvedValue(activoCon({ estado: 'TRANSFERENCIA', asignaciones: [vigente()] }));
     prisma.usuario.findUnique.mockResolvedValue({ usuario: 'kdu' });
@@ -109,7 +142,7 @@ describe('salidas', () => {
     expect(tx.activoSalida.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ estadoAnterior: 'TRANSFERENCIA', registradoPor: 'kdu', fechaRetornoEstimada: new Date('2026-10-05T00:00:00.000Z') }),
     });
-    expect(tx.activoFijo.update).toHaveBeenCalledWith({ where: { id: 10 }, data: { estado: 'EN_SALIDA' } });
+    expect(tx.activoFijo.update).toHaveBeenCalledWith({ where: { id: 10, estado: 'TRANSFERENCIA', zonaId: 1 }, data: { estado: 'EN_SALIDA' } });
     expect(tx.activoAsignacion.update).not.toHaveBeenCalled();
     expect(tx.activoAsignacion.create).not.toHaveBeenCalled();
     expect(s.abierta).toBe(true);
@@ -156,7 +189,7 @@ describe('baja', () => {
       .mockResolvedValueOnce(activoCon({ estado: 'BAJA', fechaBaja: new Date(), motivoBaja: 'obsoleto' }));
     const a = await service.darDeBaja(10, { motivo: ' obsoleto ' });
     expect(prisma.activoFijo.update).toHaveBeenCalledWith({
-      where: { id: 10 },
+      where: { id: 10, estado: 'ASIGNACION', zonaId: 1 },
       data: { estado: 'BAJA', fechaBaja: expect.any(Date), motivoBaja: 'obsoleto' },
     });
     expect(a.estado).toBe('BAJA');
@@ -247,6 +280,29 @@ describe('acceso del custodio', () => {
 });
 
 describe('fotos', () => {
+  test('una descarga genérica no elude el control de custodia y zona', async () => {
+    const { conSolicitud } = require('../../middleware/contexto-solicitud');
+    prisma.archivoAdjunto.findUnique.mockResolvedValue({ id: 1, entidadTipo: 'activo_fijo', entidadId: 10, ruta: 'foto.jpg' });
+    prisma.activoFijo.findUnique.mockResolvedValue(activoCon());
+    const usuario = { id: 8, rolCodigo: 'encargado_activos' };
+    await conSolicitud({ usuario }, async () => {
+      await expect(archivos.obtenerRuta(1)).rejects.toMatchObject({ status: 403 });
+      await expect(service.obtenerFoto(1, { usuario })).resolves.toHaveProperty('rutaAbsoluta');
+    });
+  });
+  test('la galería combina portada, intervalo inclusivo en Bolivia y zonas autorizadas', async () => {
+    prisma.archivoAdjunto.groupBy = jest.fn().mockResolvedValue([{ entidadId: 10, _min: { id: 42 } }]);
+    prisma.activoFijo.count.mockResolvedValueOnce(1);
+    prisma.activoFijo.findMany.mockResolvedValueOnce([activoCon()]);
+    const filtro = { fotos: 'con', desde: '2026-09-01', hasta: '2026-09-01' };
+    const r = await service.listar(filtro, { alcance: { zonaIds: [1] } });
+    expect(r.items[0].fotoId).toBe(42);
+    expect(prisma.activoFijo.count).toHaveBeenCalledWith({ where: {
+      id: { in: [10] }, zonaId: { in: [1] },
+      fechaAlta: { gte: new Date('2026-09-01T04:00:00Z'), lt: new Date('2026-09-02T04:00:00Z') },
+    } });
+    await expect(service.listar({ desde: '2026-02-30' })).rejects.toMatchObject({ status: 400 });
+  });
   const fs = require('fs');
   const archivos = require('../archivos/archivos.service');
 
@@ -265,7 +321,7 @@ describe('fotos', () => {
     prisma.activoFijo.findUnique.mockResolvedValue(activoCon());
     prisma.archivoAdjunto.count.mockResolvedValue(0);
     await service.subirFoto(10, jpg, { usuarioId: 5 });
-    expect(archivos.subir).toHaveBeenCalledWith({ entidadTipo: 'activo_fijo', entidadId: 10, subidoPor: 5, archivo: jpg });
+    expect(archivos.subir).toHaveBeenCalledWith({ entidadTipo: 'activo_fijo', entidadId: 10, subidoPor: 5, archivo: jpg }, true);
   });
 
   test('rechaza lo que no es imagen y borra el archivo que dejó multer', async () => {
@@ -394,7 +450,7 @@ describe('devolver', () => {
     expect(tx.activoAsignacion.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ custodioId: 9, custodioAnterior: 'Ana Rojas - FARMACIA', tipo: 'DEVOLUCION', observaciones: 'ya no lo usa', usuarioId: 5 }),
     });
-    expect(tx.activoFijo.update).toHaveBeenCalledWith({ where: { id: 10 }, data: { estado: 'DEVUELTO', fechaTransferencia: expect.any(Date) } });
+    expect(tx.activoFijo.update).toHaveBeenCalledWith({ where: { id: 10, estado: 'ASIGNACION', zonaId: 1 }, data: { estado: 'DEVUELTO', fechaTransferencia: expect.any(Date) } });
     expect(r.devolucion).toMatchObject({ de: { id: 1 }, a: { id: 9 } });
   });
 

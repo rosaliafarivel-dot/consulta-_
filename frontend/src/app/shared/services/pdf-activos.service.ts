@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import jsPDF from 'jspdf';
 import qrcode from 'qrcode-generator';
 import { anchoEnModulos, caracteresInvalidos, codificarCode39 } from '../utils/code39';
-import { ActivoAsignacion, ActivoCustodio, ActivoFijo, ActivoSalida, MOTIVO_SALIDA_UI } from '../../core/models/activo.model';
+import { ActivoAsignacion, ActivoCustodio, ActivoFijo, ActivoSalida, CALIDAD_ACTIVO_UI, ESTADO_ACTIVO_UI, MOTIVO_SALIDA_UI } from '../../core/models/activo.model';
 import { ToastService } from './toast.service';
 
 /** Lo mínimo que necesitan los formularios de un activo (sirve tanto el listado como la ficha). */
@@ -22,6 +22,7 @@ export interface ActivoParaActa {
 export interface ActivoParaEtiqueta {
   codigo: string;
   nombre: string;
+  zona?: string | null;
   calidad?: string | null;
   descripcion?: string | null;
   categoria?: string | null;
@@ -46,21 +47,19 @@ export interface DatosActaDevolucion {
 }
 
 const FINALIDAD_CUSTODIA =
-  'Para informar a la Unidad de Activos Fijos quien sera el funcionario Responsable de los bienes detallados y cual sera su ' +
-  'ubicacion fisica dentro de la CSC(Dependencia Especifica) y cual sera su Ubicacion Fisica dentro de la CSC(Dependencia Especifica).';
+  'Informar a la Unidad de Activos Fijos quién es responsable de los bienes y en qué dependencia de la Caja de Salud de Caminos están ubicados.';
 
 const FINALIDAD_SALIDA =
-  'Dejar constancia de la salida temporal de un bien de Activos Fijos, sin que esto implique un cambio de custodio: ' +
-  'el responsable sigue siendo el mismo funcionario hasta que el bien regrese.';
+  'Dejar constancia de la salida temporal de un bien. El custodio mantiene la responsabilidad hasta el retorno del bien.';
 
 const GLOSA = [
-  'Utilizara con RESPONSABILIDAD los Equipos Portatiles (Notebook, Proyectores Multimedia, otros), ya que en caso de perdida, tendra que restituir dicho bien.',
-  'Sera responsable del uso y resguardo de todos los bienes detallados y asignados en su Acta Personal.',
-  'Cuidara que estos Bienes esten destinados exclusivamente para fines institucionales.',
-  'Adoptara todas las medidas posibles para que estos Bienes no esten expuestos a situaciones de deterioro, daño, robo o hurto.',
-  'Velara por que estos Bienes no sean sometidos a usos inadecuados o negligentes que deriven en su perdida o destruccion, ya que, inmediatamente, tendra que restituir a la C.S.C. el valor total de los bienes afectados.',
-  'Solicitara, oportunamente, el mantenimiento preventivo de estos Bienes cada vez que fuera necesario (vehiculos o maquinarias especializadas).',
-  'Asimismo, antes de reasignar o cambiar de ubicacion fisica estos Bienes, solicitara autorizacion a la Unidad de Activos Fijos, mediante los formularios explicados de esta Unidad.'
+  'Utilizará con RESPONSABILIDAD los Equipos Portátiles (Notebook, Proyectores Multimedia, otros), ya que en caso de pérdida, tendrá que restituir dicho bien.',
+  'Será responsable del uso y resguardo de todos los bienes detallados y asignados en su Acta Personal.',
+  'Cuidará que estos Bienes estén destinados exclusivamente para fines institucionales.',
+  'Adoptará todas las medidas posibles para que estos Bienes no estén expuestos a situaciones de deterioro, daño, robo o hurto.',
+  'Velará por que estos Bienes no sean sometidos a usos inadecuados o negligentes que deriven en su pérdida o destrucción, ya que, inmediatamente, tendrá que restituir a la C.S.C. el valor total de los bienes afectados.',
+  'Solicitará, oportunamente, el mantenimiento preventivo de estos Bienes cada vez que fuera necesario (vehículos o maquinarias especializadas).',
+  'Asimismo, antes de reasignar o cambiar de ubicación física estos Bienes, solicitará autorización a la Unidad de Activos Fijos, mediante los formularios explicados de esta Unidad.'
 ];
 
 type Columna = { titulo: string; ancho: number; alinear?: 'left' | 'center' };
@@ -80,7 +79,7 @@ const OPACIDAD_MARCA = 0.07;
 
 /**
  * Formularios oficiales de la Unidad de Activos Fijos (FORM-01-CSC-UAF y FORM-02-CSC-UAF),
- * reproducidos de SIACFI con el mismo contenido, las mismas medidas y los mismos nombres de archivo:
+ * basados en los formularios de SIACFI:
  * encabezado con logos, secciones numeradas, glosa de responsabilidad y cuadros de firma.
  */
 @Injectable({ providedIn: 'root' })
@@ -91,7 +90,7 @@ export class PdfActivosService {
 
   // ── Formularios ──────────────────────────────────────────────
 
-  /** ACTA DE ASIGNACION: lo que recibe un custodio (uno o varios activos). */
+  /** ACTA DE ASIGNACIÓN: lo que recibe un custodio (uno o varios activos). */
   actaAsignacion(custodio: ActivoCustodio, activos: ActivoParaActa[], opciones: OpcionesActaAsignacion = {}): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
@@ -100,7 +99,7 @@ export class PdfActivosService {
     });
   }
 
-  /** ACTA DE DEVOLUCION: el custodio anterior devuelve el bien (o varios) al encargado de Activos Fijos. */
+  /** ACTA DE DEVOLUCIÓN: el custodio anterior devuelve el bien (o varios) al encargado de Activos Fijos. */
   actaDevolucion(datos: DatosActaDevolucion): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
@@ -127,58 +126,58 @@ export class PdfActivosService {
   }
 
   private pintarAsignacion(doc: jsPDF, custodio: ActivoCustodio, activos: ActivoParaActa[], opciones: OpcionesActaAsignacion): void {
-    let y = this.encabezado(doc, 'ACTA DE ASIGNACION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
-    y = this.fechaYMotivo(doc, y, opciones.fecha, 'MOTIVO DE LA ASIGNACION DEL BIEN', opciones.tipo);
-    y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
+    let y = this.encabezado(doc, 'ACTA DE ASIGNACIÓN', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
+    y = this.fechaYMotivo(doc, y, opciones.fecha, 'MOTIVO DE LA ASIGNACIÓN DEL BIEN', opciones.tipo);
+    y = this.seccion(doc, y, '1)  CUSTODIA DE LOS BIENES');
     y = this.campos(doc, y, [
-      ['NOMBRE DEL CUSTODIO:', custodio.nombreCompleto, 80],
+      ['NOMBRE DEL CUSTODIO:', custodio.nombreCompleto, 110],
       ['C.I. DEL CUSTODIO:', custodio.ci || '—', 60],
       ['UNIDAD/REGIONAL:', custodio.area || '—', 80]
     ]);
-    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES');
     y = this.tabla(doc, y, [
-      { titulo: 'N#', ancho: 10, alinear: 'center' },
-      { titulo: 'CODIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
-      { titulo: 'DESCRIPCION DEL BIEN', ancho: 60 },
-      { titulo: 'NUMERO DE SERIE', ancho: 35, alinear: 'center' },
-      { titulo: 'ESTADO DEL BIEN', ancho: 20, alinear: 'center' },
+      { titulo: 'N°', ancho: 10, alinear: 'center' },
+      { titulo: 'CÓDIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
+      { titulo: 'DESCRIPCIÓN DEL BIEN', ancho: 60 },
+      { titulo: 'NÚMERO DE SERIE', ancho: 35, alinear: 'center' },
+      { titulo: 'CALIDAD', ancho: 20, alinear: 'center' },
       { titulo: 'OBSERVACIONES', ancho: 45, alinear: 'center' }
     ], activos.map((a, i) => [String(i + 1), a.codigo, this.descripcion(a), a.serie || '', a.calidad, opciones.observaciones || '']));
     y = this.observaciones(doc, y, null);
     y = this.glosa(doc, y);
     this.firmas(doc, y, [
-      { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
+      { rol: 'ENTREGUÉ CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
       { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
-      { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
+      { rol: 'RECIBÍ CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
     ]);
   }
 
   private pintarDevolucion(doc: jsPDF, datos: DatosActaDevolucion): void {
-    let y = this.encabezado(doc, 'ACTA DE DEVOLUCION', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
-    y = this.fechaYMotivo(doc, y, datos.fecha, 'MOTIVO DE LA DEVOLUCION DEL BIEN', datos.tipo);
-    y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
+    let y = this.encabezado(doc, 'ACTA DE DEVOLUCIÓN', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
+    y = this.fechaYMotivo(doc, y, datos.fecha, 'MOTIVO DE LA DEVOLUCIÓN DEL BIEN', datos.tipo);
+    y = this.seccion(doc, y, '1)  CUSTODIA DE LOS BIENES');
     y = this.campos(doc, y, [
       ['NOMBRE DEL CUSTODIO ANTERIOR:', datos.custodioAnterior || '—', 80],
       ['NOMBRE DEL ENCARGADO DE ACTIVOS:', datos.encargado || '—', 60],
       ['UNIDAD/REGIONAL DEL CUSTODIO:', datos.area || '—', 60]
     ], 52);
-    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+    y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES');
     y = this.tabla(doc, y, [
-      { titulo: 'ID', ancho: 10, alinear: 'center' },
-      { titulo: 'CODIGO ACTIVO', ancho: 20, alinear: 'center' },
-      { titulo: 'DESCRIPCION', ancho: 40 },
-      { titulo: 'MARCA', ancho: 25, alinear: 'center' },
-      { titulo: 'MODELO', ancho: 25, alinear: 'center' },
+      { titulo: 'N°', ancho: 10, alinear: 'center' },
+      { titulo: 'CÓDIGO ACTIVO', ancho: 20, alinear: 'center' },
+      { titulo: 'DESCRIPCIÓN', ancho: 40 },
+      { titulo: 'MARCA', ancho: 22, alinear: 'center' },
+      { titulo: 'MODELO', ancho: 23, alinear: 'center' },
       { titulo: 'SERIE', ancho: 25, alinear: 'center' },
-      { titulo: 'ESTADO', ancho: 20, alinear: 'center' },
-      { titulo: 'OBSERVACIONES', ancho: 25, alinear: 'center' }
+      { titulo: 'CALIDAD', ancho: 20, alinear: 'center' },
+      { titulo: 'OBSERVACIONES', ancho: 30, alinear: 'center' }
     ], datos.activos.map((a, i) => [String(i + 1), a.codigo, this.descripcion(a), a.marca || '', a.modelo || '', a.serie || '', a.calidad, datos.observaciones || '']));
     y = this.observaciones(doc, y, null);
     y = this.glosa(doc, y);
     this.firmas(doc, y, [
-      { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
+      { rol: 'ENTREGUÉ CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
       { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
-      { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
+      { rol: 'RECIBÍ CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
     ]);
   }
 
@@ -186,25 +185,25 @@ export class PdfActivosService {
   actaBaja(activo: Pick<ActivoFijo, 'codigo' | 'nombre' | 'descripcion' | 'calidad' | 'categoria' | 'custodio' | 'fechaBaja' | 'fechaTransferencia' | 'motivoBaja'>): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
-      let y = this.encabezado(doc, 'ACTA DE BAJA DE ACTIVO', 'FORM-01-CSC-UAF', FINALIDAD_CUSTODIA);
-      y = this.fecha(doc, 47.6, activo.fechaBaja || activo.fechaTransferencia);
-      y = this.seccion(doc, y, '1)  ASIGNACION DE CUSTODIO DE BIENES DE ACTIVOS FIJOS');
+      let y = this.encabezado(doc, 'ACTA DE BAJA DE ACTIVO', 'FORM-01-CSC-UAF', 'Dejar constancia de la baja del bien y su motivo.');
+      y = this.fecha(doc, 47.6, activo.fechaBaja);
+      y = this.seccion(doc, y, '1)  CUSTODIA DE LOS BIENES');
       y = this.campos(doc, y, [
         ['NOMBRE DEL CUSTODIO:', activo.custodio?.nombreCompleto || 'No asignado', 60],
         ['UNIDAD/REGIONAL:', activo.custodio?.area || '—', 60]
       ], 40);
-      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES');
       // «Nombre» y «Descripción» se repiten cuando el activo no tiene descripción propia: se muestra una sola vez.
       const descripcion = activo.descripcion?.trim() && activo.descripcion.trim() !== activo.nombre.trim() ? activo.descripcion.trim() : '';
       y = this.tabla(doc, y, [
-        { titulo: 'N#', ancho: 10, alinear: 'center' },
-        { titulo: 'CODIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
-        { titulo: 'DESCRIPCION DEL BIEN', ancho: 55 },
+        { titulo: 'N°', ancho: 10, alinear: 'center' },
+        { titulo: 'CÓDIGO DEL ACTIVO', ancho: 20, alinear: 'center' },
+        { titulo: 'DESCRIPCIÓN DEL BIEN', ancho: 55 },
         { titulo: 'NOMBRE', ancho: 35, alinear: 'center' },
-        { titulo: 'ESTADO DEL BIEN', ancho: 20, alinear: 'center' },
-        { titulo: 'CATEGORIA', ancho: 50, alinear: 'center' }
+        { titulo: 'CALIDAD', ancho: 20, alinear: 'center' },
+        { titulo: 'CATEGORÍA', ancho: 50, alinear: 'center' }
       ], [['1', activo.codigo, descripcion || activo.nombre, descripcion ? activo.nombre : '', activo.calidad, activo.categoria || 'No especificado']]);
-      y = this.observaciones(doc, y, activo.motivoBaja);
+      y = this.observaciones(doc, y, activo.motivoBaja || 'Sin motivo registrado', '3)  MOTIVO DE BAJA');
       y = this.glosa(doc, y);
       this.firmas(doc, y, [
         { rol: 'APRUEBO BAJA', cargo: 'RESPONSABLE DE ACTIVOS' },
@@ -233,15 +232,15 @@ export class PdfActivosService {
       y = this.seccion(doc, y, '2)  CUSTODIO ACTUAL (no cambia con esta salida)');
       y = this.campos(doc, y, [
         ['NOMBRE DEL CUSTODIO:', custodio?.nombreCompleto || 'Sin asignar', 80],
-        ['AREA:', custodio?.area || '—', 80]
+        ['ÁREA:', custodio?.area || '—', 80]
       ], 38);
       y = this.seccion(doc, y, '3)  DETALLE DEL BIEN');
       y = this.tabla(doc, y, [
-        { titulo: 'CODIGO DEL ACTIVO', ancho: 30, alinear: 'center' },
-        { titulo: 'DESCRIPCION DEL BIEN', ancho: 85 },
-        { titulo: 'NUMERO DE SERIE', ancho: 35, alinear: 'center' },
+        { titulo: 'CÓDIGO DEL ACTIVO', ancho: 30, alinear: 'center' },
+        { titulo: 'DESCRIPCIÓN DEL BIEN', ancho: 85 },
+        { titulo: 'NÚMERO DE SERIE', ancho: 35, alinear: 'center' },
         { titulo: 'ESTADO ANTERIOR', ancho: 40, alinear: 'center' }
-      ], [[activo.codigo, activo.descripcion || activo.nombre, activo.serie || '', salida.estadoAnterior || '']]);
+      ], [[activo.codigo, this.descripcion(activo), activo.serie || '', salida.estadoAnterior || '']]);
       if (salida.observaciones) y = this.observaciones(doc, y, salida.observaciones, '4)  OBSERVACIONES');
       y = this.glosa(doc, y);
       this.firmas(doc, y, [
@@ -263,149 +262,201 @@ export class PdfActivosService {
         ['NOMBRE DEL CUSTODIO:', custodio.nombreCompleto, 80],
         ['UNIDAD/REGIONAL:', custodio.area || '—', 80]
       ]);
-      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES A CARGOS');
+      y = this.seccion(doc, y, '2)  DETALLE DE LOS BIENES');
       y = this.tabla(doc, y, [
-        { titulo: 'CODIGO', ancho: 20, alinear: 'center' },
+        { titulo: 'CÓDIGO', ancho: 20, alinear: 'center' },
         { titulo: 'NOMBRE', ancho: 40 },
-        { titulo: 'FECHA DE ASIGNACION', ancho: 25, alinear: 'center' },
+        { titulo: 'FECHA DE ASIGNACIÓN', ancho: 25, alinear: 'center' },
         { titulo: 'CALIDAD', ancho: 15, alinear: 'center' },
-        { titulo: 'CATEGORIA', ancho: 40 },
-        { titulo: 'DESCRIPCION', ancho: 50 }
+        { titulo: 'CATEGORÍA', ancho: 40 },
+        { titulo: 'DESCRIPCIÓN', ancho: 50 }
       ], activos.map(a => [a.codigo, a.nombre, a.fechaAsignacion ? this.fechaCorta(a.fechaAsignacion) : '', a.calidad, a.categoria || '', a.descripcion || '']));
       y = this.observaciones(doc, y, null);
       y = this.glosa(doc, y);
       this.firmas(doc, y, [
-        { rol: 'ENTREGUE CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
+        { rol: 'ENTREGUÉ CONFORME', cargo: 'RESPONSABLE DEL ACTIVO' },
         { rol: 'APRUEBO TRANSFERENCIA', cargo: 'UNIDAD DE ACTIVOS FIJOS' },
-        { rol: 'RECIBI CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
+        { rol: 'RECIBÍ CONFORME', cargo: 'RESPONSABLE DEL CENTRO' }
       ]);
       this.entregar(doc, `informe_asignados_${custodio.apellido || custodio.nombre}.pdf`);
     });
   }
 
   /** Historial de custodia de un solo activo (el «reporte por parámetro» de SIACFI). */
-  historialActivo(activo: { codigo: string; nombre: string }, asignaciones: ActivoAsignacion[]): Promise<void> {
+  historialActivo(activo: { codigo: string; nombre: string; estado?: string }, asignaciones: ActivoAsignacion[]): Promise<void> {
     return this.generar(async () => {
       const doc = await this.nuevoDocumento();
       let y = this.encabezado(doc, 'HISTORIAL DE CUSTODIA', 'FORM-01-CSC-UAF', 'Detalle de todas las asignaciones y transferencias de custodio de un activo fijo.');
       y = this.fecha(doc, y, new Date(), true, 35);
       y = this.campos(doc, y, [
-        ['CODIGO DEL ACTIVO:', activo.codigo, 60],
+        ['CÓDIGO DEL ACTIVO:', activo.codigo, 60],
         ['NOMBRE DEL ACTIVO:', activo.nombre, 110]
       ], 38);
       y = this.seccion(doc, y, 'ASIGNACIONES');
-      const orden = [...asignaciones].sort((a, b) => a.id - b.id);
+      const orden = [...asignaciones].sort((a, b) => Date.parse(a.fechaAsignacion) - Date.parse(b.fechaAsignacion) || a.id - b.id);
       this.tabla(doc, y, [
         { titulo: 'N°', ancho: 10, alinear: 'center' },
         { titulo: 'EMPLEADO ASIGNADO', ancho: 45 },
         { titulo: 'EMPLEADO ANTERIOR', ancho: 40 },
         { titulo: 'OBSERVACIONES', ancho: 35 },
-        { titulo: 'FECHA DE ASIGNACION', ancho: 30, alinear: 'center' },
-        { titulo: 'FECHA DE DEVOLUCION', ancho: 30, alinear: 'center' }
+        { titulo: 'FECHA DE ASIGNACIÓN', ancho: 30, alinear: 'center' },
+        { titulo: 'FECHA DE DEVOLUCIÓN', ancho: 30, alinear: 'center' }
       ], orden.map((a, i) => [
         String(i + 1), a.custodio?.nombreCompleto || `Custodio #${a.custodioId}`, a.custodioAnterior || '', a.observaciones || '',
-        this.fechaCorta(a.fechaAsignacion), a.fechaDevolucion ? this.fechaCorta(a.fechaDevolucion) : 'Vigente'
+        this.fechaCorta(a.fechaAsignacion), a.fechaDevolucion ? this.fechaCorta(a.fechaDevolucion) : activo.estado === 'BAJA' ? 'Hasta la baja' : 'Vigente'
       ]));
       this.entregar(doc, `historial_${activo.codigo}.pdf`);
     });
   }
 
-  /** Resumen de Activos Fijos por grupo contable (horizontal), con las medidas de reportedegrupos.php. */
-  resumenPorGrupo(filas: { nombre: string; cantidad: number }[], titulo2 = 'Ordenado por grupo contable'): Promise<void> {
+  resumenPorGrupo(filas: { nombre: string; cantidad: number }[], titulo2 = 'Ordenado por grupo contable', custodio?: string): Promise<void> {
     return this.generar(async () => {
+      const grupo = titulo2.replace(/^Ordenado por /, '');
+      const titulo = `Resumen de activos por ${grupo}`;
+      const total = filas.reduce((suma, fila) => suma + fila.cantidad, 0);
+      const unidad = grupo === 'área del custodio' ? 'asignaciones vigentes' : 'activos vigentes';
       const doc = await this.nuevoDocumento('l');
-      await this.marcaDeAgua(doc);
-      await this.logos(doc, { izquierdo: [235, 10, 30, 30], derecho: [20, 10, 26.2, 30] });
-      doc.setFont('helvetica', 'bold').setFontSize(20);
-      doc.text('Resumen de Activos Fijos por grupo', 142.5, 17, { align: 'center' });
-      doc.text(titulo2, 142.5, 27, { align: 'center' });
-      doc.setFont('helvetica', 'normal').setFontSize(7);
-      doc.text(`Fecha y hora de impresion: ${this.fechaPhp(new Date(), true, false, true).replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3-$2-$1')}`, 277, 45.5, { align: 'right' });
-
-      let y = 50;
-      const cabecera = () => {
-        doc.setFont('helvetica', 'bold').setFontSize(12);
-        doc.text('Grupo contable', MARGEN, y + 6.5);
-        doc.text('Cantidad de activos', MARGEN + 80, y + 6.5);
-        y += 10;
-      };
-      cabecera();
-      let total = 0;
-      for (const f of filas) {
-        if (y > 190) { doc.addPage('a4', 'l'); await this.marcaDeAgua(doc); y = 20; cabecera(); }
-        doc.setFont('helvetica', 'normal').setFontSize(8).text(f.nombre, MARGEN, y + 6.3);
-        doc.setFont('helvetica', 'bold').text(String(f.cantidad), MARGEN + 80, y + 6.3);
-        total += f.cantidad;
-        y += 10;
-      }
-      if (y > 190) { doc.addPage('a4', 'l'); await this.marcaDeAgua(doc); y = 20; }
-      doc.setFont('helvetica', 'bold').setFontSize(12);
-      doc.text('Total de productos', MARGEN, y + 6.5);
-      doc.text(String(total), MARGEN + 80, y + 6.5);
-      this.entregar(doc, 'Resumen de activos por grupo.pdf');
+      const y = this.encabezadoReporte(doc, titulo, [custodio, `${total} ${unidad}`].filter(Boolean).join(' · '));
+      this.tabla(doc, y, [
+        { titulo: grupo.toLocaleUpperCase('es'), ancho: 177 },
+        { titulo: 'CANTIDAD', ancho: 50, alinear: 'center' },
+        { titulo: 'PORCENTAJE', ancho: 50, alinear: 'center' }
+      ], filas.map(fila => {
+        const porcentaje = total ? fila.cantidad / total : 0;
+        return [fila.nombre, String(fila.cantidad), porcentaje.toLocaleString('es-BO', { style: 'percent', maximumFractionDigits: 1 })];
+      }));
+      this.entregar(doc, `${titulo}.pdf`);
     });
   }
 
-  // ── Etiqueta QR ──────────────────────────────────────────────
+  informeInventario(activos: ActivoFijo[], filtros: string): Promise<void> {
+    return this.generar(async () => {
+      const doc = await this.nuevoDocumento('l');
+      const y = this.encabezadoReporte(doc, 'Inventario de activos fijos', `${activos.length} bienes · ${filtros || 'Sin filtros'}`);
+      this.tabla(doc, y, [
+        { titulo: 'CÓDIGO', ancho: 28 },
+        { titulo: 'BIEN / MARCA / MODELO', ancho: 56 },
+        { titulo: 'SERIE', ancho: 32 },
+        { titulo: 'CATEGORÍA', ancho: 39 },
+        { titulo: 'ZONA', ancho: 34 },
+        { titulo: 'CUSTODIO / ÁREA', ancho: 54 },
+        { titulo: 'ESTADO / CALIDAD', ancho: 34 }
+      ], activos.map(a => [
+        a.codigo, [a.nombre, a.marca, a.modelo].filter(Boolean).join(' · '), a.serie || '-',
+        a.categoria || '-', a.zona || '-',
+        a.custodio ? [a.custodio.nombreCompleto, a.custodio.area].filter(Boolean).join('\n') : 'Sin custodio',
+        [ESTADO_ACTIVO_UI[a.estado]?.texto ?? a.estado, CALIDAD_ACTIVO_UI[a.calidad]?.texto ?? a.calidad].join('\n')
+      ]));
+      this.entregar(doc, 'Inventario de activos fijos.pdf');
+    });
+  }
 
-  /**
-   * Etiqueta de 80 × 55 mm igual a la de SIACFI (codigoactivo.php): logo a la izquierda, QR con los
-   * datos del activo a la derecha, y debajo el área, el código y «CAJA DE SALUD DE CAMINOS Y R.A. /
-   * REGIONAL LA-PAZ».
-   */
-  etiquetaQr(activo: ActivoParaEtiqueta): Promise<void> {
+  private encabezadoReporte(doc: jsPDF, titulo: string, detalle: string): number {
+    doc.addImage(this.imagenes.get('izquierdo')!, 'JPEG', 10, 9, 24, 24);
+    doc.addImage(this.imagenes.get('derecho')!, 'PNG', 266, 9, 21, 24);
+    doc.setTextColor(58, 81, 98).setFont('helvetica', 'bold').setFontSize(9);
+    doc.text('CAJA DE SALUD DE CAMINOS Y R.A.   /   ACTIVOS FIJOS', 40, 13);
+    doc.setFont('helvetica', 'normal').text(this.fechaHora(new Date(), true), 260, 13, { align: 'right' });
+    doc.setTextColor(27, 47, 63).setFont('helvetica', 'bold').setFontSize(16).text(titulo, 40, 22);
+    doc.setFont('helvetica', 'normal').setFontSize(9);
+    const lineas = doc.splitTextToSize(detalle, 220) as string[];
+    doc.text(lineas, 40, 29);
+    doc.setTextColor(0);
+    return 36 + lineas.length * 4;
+  }
+
+  /** Etiqueta individual. La ficha conserva los campos originales de SIACFI. */
+  etiquetaQr(activo: ActivoParaEtiqueta, soloCodigo = false): Promise<void> {
     return this.generar(async () => {
       await this.cargarImagen('izquierdo');
-      const doc = new jsPDF({ unit: 'mm', format: [55, 80], orientation: 'landscape' });
-
-      // Contenido del QR: los mismos rótulos y el mismo orden que SIACFI. Sin acentos para que
-      // cualquier lector lo decodifique igual.
-      const dato = (v?: string | null) => this.sinAcentos((v ?? '').toString().trim());
-      const fecha = (v?: string | null) => (v ? this.fechaIso(v) : '');
-      const area = dato(activo.custodio?.area);
-      const qrTexto =
-        `Asignado:  ${dato(activo.custodio?.nombreCompleto)}\n\n` +
-        `Calidad:  ${dato(activo.calidad)}\n\n` +
-        `Descripcion:  ${dato(activo.descripcion).slice(0, 80)}\n\n` +
-        `Area:  ${area}\n\n` +
-        `Nombre:  ${dato(activo.nombre)}\n\n` +
-        `Categoria:  ${dato(activo.categoria)}\n\n` +
-        `Codigo:  ${dato(activo.codigo)}\n\n` +
-        `Estado:  ${dato(activo.estado)}\n\n` +
-        `Fecha de adquisicion:  ${fecha(activo.fechaAlta)}\n\n` +
-        `Fecha de transferencia:  ${fecha(activo.fechaTransferencia)}\n\n`;
-
-      // Logo (izquierda) y recuadro gris del QR (derecha), como en SIACFI.
-      doc.addImage(this.imagenes.get('izquierdo')!, IMAGENES.izquierdo.formato, 5.5, 5, 32, 30);
-      doc.setFillColor(226, 225, 224).rect(42, 5, 35, 28, 'F');
-      const qr = qrcode(0, 'L');
-      qr.addData(qrTexto);
-      qr.make();
-      const celdas = qr.getModuleCount();
-      const lado = 26;                 // el QR se dibuja cuadrado (más fácil de leer) dentro del recuadro
-      const paso = lado / celdas;
-      const x0 = 42 + (35 - lado) / 2;
-      const y0 = 5 + (28 - lado) / 2;
-      doc.setFillColor(0, 0, 0);
-      for (let f = 0; f < celdas; f++) {
-        for (let c = 0; c < celdas; c++) {
-          if (qr.isDark(f, c)) doc.rect(x0 + c * paso, y0 + f * paso, paso + 0.02, paso + 0.02, 'F');
-        }
-      }
-
-      // Texto inferior.
-      doc.setTextColor(0, 0, 0).setFont('times', 'bold').setFontSize(6);
-      const lineasArea = doc.splitTextToSize(`${area} - R. T. A. F. - 2010`, 33) as string[];
-      lineasArea.forEach((l, i) => doc.text(l, 22, 38.2 + i * 3, { align: 'center' }));
-      doc.setFont('courier', 'bold').setFontSize(10);
-      doc.text(activo.codigo, 59, 39.2, { align: 'center' });
-      doc.setFont('times', 'bold').setFontSize(6);
-      doc.text('CAJA DE SALUD DE CAMINOS Y R.A.', 59, 43.2, { align: 'center' });
-      doc.setFontSize(10).setTextColor(0, 0, 128);
-      doc.text('REGIONAL LA-PAZ', 59, 47.8, { align: 'center' });
-
+      const doc = new jsPDF({ format: [55, 80], orientation: 'landscape', compress: true, floatPrecision: 4 });
+      this.pintarEtiqueta(doc, activo, 0, 0, soloCodigo);
       this.entregar(doc, 'Codigo de activo.pdf');
     });
+  }
+
+  /** Diez etiquetas recortables de 80 × 55 mm por hoja. El QR solo lleva el código estable del bien. */
+  etiquetasQr(activos: ActivoParaEtiqueta[]): Promise<void> {
+    return this.generar(async () => {
+      if (!activos.length) return;
+      await this.cargarImagen('izquierdo');
+      const doc = new jsPDF({ format: 'a4', compress: true, floatPrecision: 4 });
+      for (let i = 0; i < activos.length; i++) {
+        if (i && i % 10 === 0) {
+          doc.addPage();
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        const x = 25 + (i % 2) * 80;
+        const y = 11 + Math.floor((i % 10) / 2) * 55;
+        doc.setDrawColor(180).setLineWidth(0.15).rect(x, y, 80, 55);
+        this.pintarEtiqueta(doc, activos[i], x, y, true);
+      }
+      this.entregar(doc, 'Etiquetas de activos.pdf', false);
+    });
+  }
+
+  private pintarEtiqueta(doc: jsPDF, activo: ActivoParaEtiqueta, x: number, y: number, soloCodigo: boolean): void {
+    const fecha = (v?: string | null) => v ? this.fechaPhp(v, false, false) : '';
+    const texto = soloCodigo ? activo.codigo : [
+      `Asignado:  ${activo.custodio?.nombreCompleto || ''}`,
+      `Calidad:  ${activo.calidad || ''}`,
+      `Descripcion:  ${activo.descripcion?.slice(0, 80) || ''}`,
+      `Area:  ${activo.custodio?.area || ''}`,
+      `Nombre:  ${activo.nombre}`,
+      `Categoria:  ${activo.categoria || ''}`,
+      `Codigo:  ${activo.codigo}`,
+      `Estado:  ${activo.estado || ''}`,
+      `Fecha de adquisicion:  ${fecha(activo.fechaAlta)}`,
+      `Fecha de transferencia:  ${fecha(activo.fechaTransferencia)}`
+    ].join('\n\n');
+    const qr = qrcode(0, soloCodigo ? 'M' : 'L');
+    const anterior = qrcode.stringToBytes;
+    qrcode.stringToBytes = (valor: string) => Array.from(new TextEncoder().encode(valor));
+    try {
+      qr.addData(texto);
+      qr.make();
+    } finally {
+      qrcode.stringToBytes = anterior;
+    }
+
+    // Conservar cuatro módulos blancos por lado y unir las barras contiguas.
+    const celdas = qr.getModuleCount();
+    const paso = 39 / (celdas + 8);
+    doc.setFillColor(0, 0, 0);
+    for (let f = 0; f < celdas; f++) {
+      for (let c = 0; c < celdas; c++) {
+        if (!qr.isDark(f, c)) continue;
+        const inicio = c;
+        while (c + 1 < celdas && qr.isDark(f, c + 1)) c++;
+        doc.rect(x + 39 + (inicio + 4) * paso, y + 2 + (f + 4) * paso, (c - inicio + 1) * paso, paso + .008, 'F');
+      }
+    }
+
+    const centro = x + 21;
+    doc.addImage(this.imagenes.get('izquierdo')!, 'JPEG', centro - 9, y + 3, 18, 18, 'institucion');
+    doc.setTextColor(27, 47, 63).setFont('helvetica', 'bold').setFontSize(6);
+    doc.text('UNIDAD DE ACTIVOS FIJOS', centro, y + 24, { align: 'center' });
+    doc.setFontSize(8);
+    this.rotulo(doc, activo.nombre, centro, y + 29, 35, 2);
+    const ubicacion = soloCodigo ? activo.zona : activo.custodio?.area || activo.zona;
+    if (ubicacion) {
+      doc.setFont('helvetica', 'normal').setFontSize(6);
+      this.rotulo(doc, ubicacion, centro, y + 36, 35, 2);
+    }
+    doc.setDrawColor(160, 171, 178).line(x + 4, y + 41, x + 76, y + 41);
+    this.codigoEtiqueta(doc, activo.codigo, x + 40, y + 49, 72);
+  }
+
+  private rotulo(doc: jsPDF, texto: string, x: number, y: number, ancho: number, max: number): void {
+    const lineas = doc.splitTextToSize(texto, ancho) as string[];
+    if (lineas.length > max) lineas[max - 1] = lineas[max - 1].slice(0, -3) + '...';
+    doc.text(lineas.slice(0, max), x, y, { align: 'center' });
+  }
+
+  private codigoEtiqueta(doc: jsPDF, codigo: string, x: number, y: number, ancho: number): void {
+    doc.setFont('courier', 'bold').setFontSize(13);
+    doc.setFontSize(13 * Math.min(1, ancho / doc.getTextWidth(codigo)));
+    doc.text(codigo, x, y, { align: 'center' });
   }
 
   /** Etiqueta con código de barras Code 39 (para lectores de barras). Devuelve false si el código no se puede representar. */
@@ -422,7 +473,7 @@ export class PdfActivosService {
         if (e.barra) doc.rect(x, 4, w, 18, 'F');
         x += w;
       }
-      doc.setFont('helvetica', 'bold').setFontSize(10).text(`*${activo.codigo.toUpperCase()}*`, 35, 27, { align: 'center' });
+      this.codigoEtiqueta(doc, activo.codigo, 35, 27, 62);
       doc.setFont('helvetica', 'normal').setFontSize(7);
       doc.text(doc.splitTextToSize(activo.nombre, 62).slice(0, 2) as string[], 35, 32, { align: 'center' });
       this.entregar(doc, `codigo-barras-${activo.codigo}.pdf`);
@@ -450,7 +501,18 @@ export class PdfActivosService {
    * Muestra el PDF como SIACFI (Output 'I'): en una pestaña nueva, listo para imprimir. Si el
    * navegador bloquea la ventana emergente, descarga el archivo.
    */
-  private entregar(doc: jsPDF, nombreArchivo: string): void {
+  private entregar(doc: jsPDF, nombreArchivo: string, paginar = true): void {
+    const hojas = doc.getNumberOfPages();
+    if (paginar && hojas > 1) {
+      const ancho = doc.internal.pageSize.getWidth();
+      const y = doc.internal.pageSize.getHeight() - 8;
+      doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(58, 81, 98);
+      for (let hoja = 1; hoja <= hojas; hoja++) {
+        doc.setPage(hoja);
+        doc.text('Caja de Salud de Caminos y R.A.  /  Unidad de Activos Fijos', MARGEN, y);
+        doc.text(`Página ${hoja} de ${hojas}`, ancho - MARGEN, y, { align: 'right' });
+      }
+    }
     const url = URL.createObjectURL(doc.output('blob'));
     const ventana = window.open(url, '_blank');
     if (!ventana) {
@@ -465,10 +527,10 @@ export class PdfActivosService {
   }
 
   private async nuevoDocumento(orientacion: 'p' | 'l' = 'p'): Promise<jsPDF> {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: orientacion });
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: orientacion, compress: true });
     // Las tres imágenes se cargan una sola vez; el resto del dibujo es síncrono.
     await Promise.all((Object.keys(IMAGENES) as (keyof typeof IMAGENES)[]).map(k => this.cargarImagen(k)));
-    if (orientacion === 'p') await this.marcaDeAgua(doc);
+    this.marcaDeAguaSync(doc);
     return doc;
   }
 
@@ -487,19 +549,6 @@ export class PdfActivosService {
     });
     this.imagenes.set(clave, dataUrl);
     return dataUrl;
-  }
-
-  /** Marca de agua centrada y muy tenue, para que no tape el texto. */
-  private async marcaDeAgua(doc: jsPDF): Promise<void> {
-    await this.cargarImagen('marca');
-    this.marcaDeAguaSync(doc);
-  }
-
-  private async logos(doc: jsPDF, pos: { izquierdo: number[]; derecho: number[] }): Promise<void> {
-    const [xi, yi, wi, hi] = pos.izquierdo;
-    const [xd, yd, wd, hd] = pos.derecho;
-    doc.addImage(await this.cargarImagen('izquierdo'), IMAGENES.izquierdo.formato, xi, yi, wi, hi);
-    doc.addImage(await this.cargarImagen('derecho'), IMAGENES.derecho.formato, xd, yd, wd, hd);
   }
 
   private encabezado(doc: jsPDF, titulo: string, formulario: string, finalidad: string): number {
@@ -526,7 +575,7 @@ export class PdfActivosService {
    * leen en UTC para que no se corran un día.
    */
   private fecha(doc: jsPDF, y: number, valor?: string | Date | null, conHora = false, anchoCaja = 0): number {
-    const texto = this.fechaPhp(valor ?? new Date(), conHora, !conHora && !!valor);
+    const texto = valor ? this.fechaPhp(valor, conHora, false) : 'Sin fecha registrada';
     doc.setFont('helvetica', 'bold').setFontSize(10).text('FECHA:', MARGEN, y + 5);
     doc.setFont('helvetica', 'normal');
     if (anchoCaja) {
@@ -545,7 +594,7 @@ export class PdfActivosService {
   private fechaYMotivo(doc: jsPDF, y: number, valor: string | Date | null | undefined, titulo: string, tipo?: string | null): number {
     const texto = this.fechaPhp(valor ?? new Date(), true, false, true);
     doc.setFont('helvetica', 'bold').setFontSize(10).text('FECHA:', MARGEN, y + 5.5);
-    doc.setFont('helvetica', 'normal').setLineWidth(0.2).rect(MARGEN + 17, y, 35, 8);
+    doc.setFont('helvetica', 'normal').setFontSize(9).setLineWidth(0.2).rect(MARGEN + 17, y, 35, 8);
     doc.text(texto, MARGEN + 18, y + 5.5);
 
     doc.setFont('helvetica', 'bold').setFontSize(8).setFillColor(220, 220, 220);
@@ -554,11 +603,11 @@ export class PdfActivosService {
     y += 8;
     const marcaAsignacion = tipo === 'ASIGNACION';
     const marcaTransferencia = tipo === 'TRANSFERENCIA';
-    const marcaOtro = !!tipo && !marcaAsignacion && !marcaTransferencia;
+    const mantenimiento = tipo === 'MANTENIMIENTO';
     const casillas: [string, boolean, number][] = [
-      ['ASIGNACION', marcaAsignacion, 30],
-      ['TRANSFERENCIA PRESTAMO', marcaTransferencia, 32],
-      ['ADQUISICION NUEVA', marcaOtro, 28]
+      ['ASIGNACIÓN', marcaAsignacion, 30],
+      ['TRANSFERENCIA PRÉSTAMO', marcaTransferencia, 32],
+      [mantenimiento ? 'MANTENIMIENTO' : 'ADQUISICIÓN NUEVA', mantenimiento || tipo === 'NUEVA_ADQUISICION', 28]
     ];
     let x = 95;
     for (const [rotulo, marcada, ancho] of casillas) {
@@ -586,60 +635,75 @@ export class PdfActivosService {
     doc.setLineWidth(0.2).rect(MARGEN, y, ANCHO, 5.5, 'FD');
     doc.text(texto, MARGEN + 1.5, y + 4);
     doc.setFillColor(255, 255, 255);
-    return y + 9;
+    return y + 8;
   }
 
   /** Pares «etiqueta: valor» con el valor dentro de un recuadro, como en el formulario. */
   private campos(doc: jsPDF, y: number, filas: [string, string, number][], anchoEtiqueta = 36): number {
     for (const [etiqueta, valor, ancho] of filas) {
-      y = this.salto(doc, y, 10);
-      doc.setFont('helvetica', 'normal').setFontSize(7).text(etiqueta, MARGEN, y + 4.3);
-      doc.setLineWidth(0.2).rect(MARGEN + anchoEtiqueta, y, ancho, 6);
-      const linea = doc.splitTextToSize(valor || '—', ancho - 2)[0] as string;
-      doc.text(linea, MARGEN + anchoEtiqueta + 1.5, y + 4.2);
-      y += 8;
+      doc.setFont('helvetica', 'normal').setFontSize(7);
+      const lineas = doc.splitTextToSize(valor || '—', ancho - 3) as string[];
+      const alto = Math.max(6, 3 * lineas.length + 3);
+      y = this.salto(doc, y, alto + 2);
+      doc.text(etiqueta, MARGEN, y + 4.3);
+      doc.setLineWidth(0.2).rect(MARGEN + anchoEtiqueta, y, ancho, alto);
+      doc.text(lineas, MARGEN + anchoEtiqueta + 1.5, y + 4.2);
+      y += alto + 1;
     }
     return y + 1;
   }
 
   private tabla(doc: jsPDF, y: number, columnas: Columna[], filas: string[][]): number {
+    const informe = doc.internal.pageSize.getWidth() > 210.5;
+    const limite = doc.internal.pageSize.getHeight() - 15;
+    const alturaLinea = informe ? 3.8 : 3.2;
+    const altoMinimo = informe ? 9 : 12;
     const cabecera = () => {
       doc.setFont('helvetica', 'bold').setFontSize(8);
       const lineas = columnas.map(c => doc.splitTextToSize(c.titulo, c.ancho - 2) as string[]);
       const alto = Math.max(8, Math.max(...lineas.map(l => l.length)) * 3.6 + 2);
       let x = MARGEN;
       doc.setLineWidth(0.2);
+      if (informe) doc.setDrawColor(185, 198, 207);
       columnas.forEach((c, i) => {
-        doc.rect(x, y, c.ancho, alto);
+        doc.setFillColor(231, 237, 241).rect(x, y, c.ancho, alto, 'FD');
         const bloque = lineas[i].length * 3.6;
         doc.text(lineas[i], x + c.ancho / 2, y + (alto - bloque) / 2 + 3, { align: 'center' });
         x += c.ancho;
       });
       y += alto;
+      doc.setFont('helvetica', 'normal').setFontSize(informe ? 9 : 7);
+    };
+    const nuevaHoja = () => {
+      doc.addPage();
+      this.marcaDeAguaSync(doc);
+      y = 16;
+      cabecera();
     };
     cabecera();
-    doc.setFont('helvetica', 'normal').setFontSize(7);
     for (const fila of filas) {
-      const lineas = fila.map((t, i) => doc.splitTextToSize(t ?? '', columnas[i].ancho - 2) as string[]);
-      const alto = Math.max(12, Math.max(...lineas.map(l => l.length)) * 3.2 + 4);
-      if (y + alto > LIMITE_PAGINA) {
-        doc.addPage();
-        this.marcaDeAguaSync(doc);
-        y = 20;
-        cabecera();
-        doc.setFont('helvetica', 'normal').setFontSize(7);
+      const lineas = fila.map((t, i) => doc.splitTextToSize(t ?? '', columnas[i].ancho - 3) as string[]);
+      const longitud = Math.max(...lineas.map(l => l.length));
+      // Mantener juntas las filas normales y repartir las descripciones muy extensas entre hojas.
+      for (let inicio = 0; inicio < longitud;) {
+        const restante = Math.max(altoMinimo, (longitud - inicio) * alturaLinea + 4);
+        if (y + Math.min(restante, limite - 40) > limite) nuevaHoja();
+        const cantidad = Math.min(longitud - inicio, Math.floor((limite - y - 4) / alturaLinea));
+        const alto = Math.max(altoMinimo, cantidad * alturaLinea + 4);
+        let x = MARGEN;
+        columnas.forEach((c, i) => {
+          doc.rect(x, y, c.ancho, alto);
+          const texto = lineas[i].slice(inicio, inicio + cantidad);
+          if (texto.length) {
+            const yTexto = y + (alto - texto.length * alturaLinea) / 2 + alturaLinea * .8;
+            if (c.alinear === 'center') doc.text(texto, x + c.ancho / 2, yTexto, { align: 'center' });
+            else doc.text(texto, x + 1.5, yTexto);
+          }
+          x += c.ancho;
+        });
+        y += alto;
+        inicio += cantidad;
       }
-      let x = MARGEN;
-      doc.setLineWidth(0.2);
-      columnas.forEach((c, i) => {
-        doc.rect(x, y, c.ancho, alto);
-        const bloque = lineas[i].length * 3.2;
-        const yTexto = y + (alto - bloque) / 2 + 2.6;
-        if (c.alinear === 'center') doc.text(lineas[i], x + c.ancho / 2, yTexto, { align: 'center' });
-        else doc.text(lineas[i], x + 1.5, yTexto);
-        x += c.ancho;
-      });
-      y += alto;
     }
     return y + 4;
   }
@@ -654,11 +718,11 @@ export class PdfActivosService {
     y = this.salto(doc, y, alto);
     doc.setLineWidth(0.3).rect(MARGEN, y, ANCHO, alto);
     doc.text(lineas, MARGEN + 2, y + 5);
-    return y + alto + 5;
+    return y + alto + 3;
   }
 
   private glosa(doc: jsPDF, y: number): number {
-    y = this.salto(doc, y, 78);
+    y = this.salto(doc, y, 111);
     doc.setFont('helvetica', 'bold').setFontSize(10).setFillColor(220, 220, 220);
     doc.setLineWidth(0.2).rect(MARGEN, y, ANCHO, 5.5, 'FD');
     doc.text('GLOSA DE RESPONSABILIDAD', 105, y + 4, { align: 'center' });
@@ -685,7 +749,7 @@ export class PdfActivosService {
   /** Cuadros de firma de 60 mm: 3 en x = 10 / 75 / 140; 2 en x = 27 / 110 (posiciones del PDF de SIACFI). */
   private firmas(doc: jsPDF, y: number, firmas: Firma[]): void {
     const anchoCaja = 60;
-    const altoRotulo = 16;
+    const altoRotulo = 13;
     const altoCaja = 30;
     y = this.salto(doc, y + 2, altoRotulo + altoCaja + 3);
     const posiciones = firmas.length === 3 ? [10, 75, 140] : firmas.length === 2 ? [27, 110] : [75];
@@ -694,8 +758,8 @@ export class PdfActivosService {
       doc.setLineWidth(0.2);
       doc.rect(x, y, anchoCaja, altoRotulo);
       doc.setFont('helvetica', 'normal').setFontSize(7);
-      doc.text(f.rol, x + anchoCaja / 2, y + 6, { align: 'center' });
-      doc.text(f.cargo, x + anchoCaja / 2, y + 12, { align: 'center' });
+      doc.text(f.rol, x + anchoCaja / 2, y + 5, { align: 'center' });
+      doc.text(f.cargo, x + anchoCaja / 2, y + 10, { align: 'center' });
       doc.rect(x, y + altoRotulo, anchoCaja, altoCaja);
     });
   }
@@ -724,13 +788,9 @@ export class PdfActivosService {
     d.restoreGraphicsState();
   }
 
-  private descripcion(a: ActivoParaActa): string {
+  private descripcion(a: Pick<ActivoParaActa, 'nombre' | 'descripcion'>): string {
     const extra = a.descripcion?.trim();
     return extra && extra !== a.nombre.trim() ? `${a.nombre} — ${extra}` : a.nombre;
-  }
-
-  private sinAcentos(t: string): string {
-    return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
   /** AAAA-MM-DD [HH:mm[:ss]] como los PDF de SIACFI. `utc` para columnas de fecha sin hora. */
@@ -745,11 +805,6 @@ export class PdfActivosService {
     if (!conHora) return dia;
     const hh = p['hour'] === '24' ? '00' : p['hour'];
     return `${dia} ${hh}:${p['minute']}${segundos ? ':' + p['second'] : ''}`;
-  }
-
-  private fechaIso(v: string | Date): string {
-    const d = new Date(v);
-    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
   }
 
   private fechaCorta(v: string | Date, utc = false): string {

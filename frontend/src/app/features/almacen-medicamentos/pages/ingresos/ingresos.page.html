@@ -1,0 +1,201 @@
+<ion-content>
+  <main class="gestion">
+    <header class="cabecera">
+      <div class="cabecera-texto">
+        <p class="eyebrow">ALMACÉN / GESTIÓN DE MEDICAMENTOS</p>
+        <h1>{{ editandoId ? 'Editar Nota de Ingreso ' + numeroNota : 'Registrar Nota de Ingreso' }}</h1>
+        <p class="subtitulo">Recepción de compras locales, transferencias y apertura con trazabilidad por lote</p>
+      </div>
+      <div class="acciones">
+        <span class="estado info">Correlativo: {{ numeroNota }}</span>
+        <span *ngIf="editandoId" class="estado">Modo Edición</span>
+      </div>
+    </header>
+
+    <div *ngIf="mensaje" class="alerta alerta-exito" role="status">
+      <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ mensaje }}</span>
+    </div>
+    <div *ngIf="error" class="alerta alerta-error" role="alert">
+      <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+      <span>{{ error }}</span>
+    </div>
+
+    <section class="panel">
+      <h2 class="panel-titulo">1. Datos de Cabecera</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="ing-fecha">Fecha de ingreso *</label>
+          <input id="ing-fecha" type="date" [(ngModel)]="fechaIngreso" (change)="actualizarCorrelativo()" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-tipo">Tipo de ingreso *</label>
+          <app-alm-glass-select
+            inputId="ing-tipo"
+            [opciones]="opcionesTipoIngreso"
+            [(ngModel)]="tipoIngreso"
+            [disabled]="!!editandoId"
+            buscadorPlaceholder="Buscar tipo..."
+            (cambio)="actualizarCorrelativo()"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="ing-almacen">Almacén *</label>
+          <input id="ing-almacen" type="text" [(ngModel)]="almacen" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-prov">Proveedor *</label>
+          <app-alm-glass-select
+            inputId="ing-prov"
+            [opciones]="opcionesProveedores"
+            [(ngModel)]="proveedorNombre"
+            [permitirNuevo]="true"
+            placeholder="Seleccione proveedor..."
+            buscadorPlaceholder="Buscar o escribir proveedor..."
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="ing-remision">N.º Remisión</label>
+          <input id="ing-remision" type="text" [(ngModel)]="numeroRemision" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-factura">N.º Factura</label>
+          <input id="ing-factura" type="text" [(ngModel)]="numeroFactura" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-oc">N.º Orden de Compra</label>
+          <input id="ing-oc" type="text" [(ngModel)]="numeroOrdenCompra" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-recibido">Recibido por *</label>
+          <input id="ing-recibido" type="text" [(ngModel)]="recibidoPor" placeholder="Nombre del responsable" />
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="ing-obs">Observación</label>
+        <textarea id="ing-obs" [(ngModel)]="observacion" rows="2"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-titulo">2. Agregar Ítems / Lotes</h2>
+      <div class="form-grid">
+        <div class="campo">
+          <label for="ing-prod">Producto *</label>
+          <app-alm-glass-select
+            inputId="ing-prod"
+            [opciones]="opcionesProductos"
+            [(ngModel)]="nuevoProductoId"
+            [busquedaRemota]="true"
+            [cargando]="buscandoProductos"
+            placeholder="Seleccione producto..."
+            buscadorPlaceholder="Buscar código o nombre..."
+            (buscarRemoto)="buscarProductosRemoto($event)"
+          ></app-alm-glass-select>
+        </div>
+
+        <div class="campo">
+          <label for="ing-lote">Código de lote</label>
+          <input id="ing-lote" type="text" [(ngModel)]="nuevoCodigoLote" placeholder="Ej. L-2026A" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-venc">Fecha de vencimiento</label>
+          <input id="ing-venc" type="date" [(ngModel)]="nuevaFechaVencimiento" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-cant">Cantidad *</label>
+          <input id="ing-cant" type="number" [(ngModel)]="nuevaCantidad" min="1" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-precio">Precio unitario (Bs.) *</label>
+          <input id="ing-precio" type="number" [(ngModel)]="nuevoPrecioUnitario" step="0.0001" min="0" (keydown.enter)="agregarItem()" />
+        </div>
+
+        <div class="campo">
+          <label for="ing-importe">Importe total (Bs.)</label>
+          <input
+            id="ing-importe"
+            type="text"
+            [value]="nuevoImporteTotal | number:'1.2-2'"
+            readonly
+            tabindex="-1"
+            style="text-align: right; font-variant-numeric: tabular-nums; opacity: 0.9; cursor: default;"
+          />
+        </div>
+
+        <div class="campo">
+          <label>&nbsp;</label>
+          <button type="button" class="btn-secundario" (click)="agregarItem()">
+            <ion-icon name="add-circle-outline" aria-hidden="true"></ion-icon>
+            <span>Agregar ítem</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tabla-scroll">
+        <table class="tabla-gestion">
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Lote</th>
+              <th class="centro">Vencimiento</th>
+              <th class="num">Cantidad</th>
+              <th class="num">P. Unit. (Bs.)</th>
+              <th class="num">Importe (Bs.)</th>
+              <th class="centro">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of items; let idx = index">
+              <td>{{ it.productoNombre }}</td>
+              <td><strong>{{ it.codigoLote }}</strong></td>
+              <td class="centro num">{{ it.fechaVencimiento || 'Sin venc.' }}</td>
+              <td class="num">{{ it.cantidad }}</td>
+              <td class="num">{{ it.precioUnitario | number:'1.4-4' }}</td>
+              <td class="num"><strong>{{ it.importeTotal | number:'1.2-2' }}</strong></td>
+              <td class="centro">
+                <button type="button" class="btn-peligro btn-compacto" (click)="onAccionItem({ accion: 'eliminar', fila: { _idx: idx } })">
+                  <ion-icon name="trash-outline" aria-hidden="true"></ion-icon>
+                  <span>Quitar</span>
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="items.length === 0">
+              <td colspan="7" class="sin-datos">Aún no se agregaron ítems a la nota de ingreso.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <dl class="economia">
+        <div>
+          <dt>Cantidad de Ítems</dt>
+          <dd>{{ items.length }}</dd>
+        </div>
+        <div>
+          <dt>Total Nota de Ingreso</dt>
+          <dd>Bs. {{ totalGeneral | number:'1.2-2' }}</dd>
+        </div>
+      </dl>
+
+      <div class="pie-operacion">
+        <span class="subtitulo">El correlativo anual se asigna automáticamente al guardar.</span>
+        <button type="button" class="btn-primario" [disabled]="guardando || items.length === 0" (click)="guardar()">
+          <ion-icon name="save-outline" aria-hidden="true"></ion-icon>
+          <span>{{ guardando ? 'Guardando...' : (editandoId ? 'Actualizar Nota' : 'Registrar Ingreso') }}</span>
+        </button>
+      </div>
+    </section>
+  </main>
+</ion-content>

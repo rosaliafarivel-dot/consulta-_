@@ -36,6 +36,9 @@ describe('reglas de activos fijos', () => {
     expect(a.salidaVencida({ fechaRetornoEstimada: '2026-09-10', fechaRetornoReal: null }, hoy)).toBe(false);
     expect(a.salidaVencida({ fechaRetornoEstimada: '2026-09-01', fechaRetornoReal: new Date() }, hoy)).toBe(false);
     expect(a.salidaVencida({ fechaRetornoEstimada: null, fechaRetornoReal: null }, hoy)).toBe(false);
+    const salida = { fechaRetornoEstimada: '2026-09-10' };
+    expect(a.salidaVencida(salida, new Date('2026-09-11T03:59:59Z'))).toBe(false);
+    expect(a.salidaVencida(salida, new Date('2026-09-11T04:00:00Z'))).toBe(true);
   });
 
   test('validarActivo junta todos los errores', () => {

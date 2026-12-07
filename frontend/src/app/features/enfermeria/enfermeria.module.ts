@@ -1,5 +1,9 @@
-import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { inject, NgModule } from '@angular/core';
+import { CanActivateFn, Router, RouterModule, Routes } from '@angular/router';
+import { of } from 'rxjs';
+import { catchError, filter, map, take, timeout } from 'rxjs/operators';
+import { AuthService } from '../../core/services/auth.service';
+import { ModuloService } from '../../core/services/modulo.service';
 import { SharedModule } from '../../shared/shared.module';
 import { EnfermeriaPage } from './enfermeria.page';
 import { ProduccionEnfermeriaPage } from './produccion/produccion.page';
@@ -10,6 +14,22 @@ import { GestionTurnosPage } from './gestion-turnos/gestion-turnos.page';
 import { CuadernoInternacionPage as LibroInternacionPage } from './libros/internacion/cuaderno-internacion.page';
 import { CuadernoEmergenciaPage as LibroEmergenciaPage } from './libros/emergencia/cuaderno-emergencia.page';
 import { InformeDiarioPage } from './libros/informe-diario/informe-diario.page';
+
+// El acceso histórico abre el almacén regional cuando la sesión tiene ese permiso.
+const abrirAlmacen: CanActivateFn = () => {
+  const rol = inject(AuthService).obtenerRolActual();
+  const router = inject(Router);
+  if (!rol || rol.rls_codigo === 'enfermeria_exclusiva') return true;
+  return inject(ModuloService).obtenerModulosPorRol(rol.rls_id).pipe(
+    // El catálogo emite [] mientras la primera consulta HTTP está en curso.
+    filter(modulos => modulos.length > 0),
+    timeout(15000),
+    take(1),
+    map(modulos => modulos.some(m => m.mdl_ruta === '/almacen-medicamentos')
+      ? router.parseUrl('/almacen-medicamentos/inventario') : true),
+    catchError(() => of(true))
+  );
+};
 
 const routes: Routes = [
   { path: '', redirectTo: 'notas', pathMatch: 'full' },
@@ -34,7 +54,8 @@ const routes: Routes = [
   { path: 'permutas', component: GestionTurnosPage, data: { seccion: 'permutas' } },
   { path: 'novedades', component: GestionTurnosPage, data: { seccion: 'novedades' } },
   { path: 'informes-turnos', component: GestionTurnosPage, data: { seccion: 'informes-turnos' } },
-  { path: 'almacen-medicamentos', component: AlmacenMedicamentosEnfermeriaPage },
+  { path: 'almacen-medicamentos', component: AlmacenMedicamentosEnfermeriaPage, canActivate: [abrirAlmacen] },
+  { path: 'almacen-enfermeria', component: AlmacenMedicamentosEnfermeriaPage },
   { path: '**', redirectTo: 'notas' }
 ];
 

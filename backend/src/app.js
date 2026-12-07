@@ -19,6 +19,7 @@ const enfermerasRoutes = require('./modules/enfermeras/enfermeras.routes');
 const diagnosticosRoutes = require('./modules/diagnosticos/diagnosticos.routes');
 const medicamentosRoutes = require('./modules/medicamentos/medicamentos.routes');
 const almacenesRoutes = require('./modules/almacenes/almacenes.routes');
+const almacenMedicamentosRoutes = require('./modules/almacen-medicamentos/almacen-medicamentos.routes');
 const empresasRoutes = require('./modules/empresas/empresas.routes');
 const planillasRoutes = require('./modules/planillas/planillas.routes');
 const bajasRoutes = require('./modules/bajas/bajas.routes');
@@ -118,6 +119,7 @@ app.use('/api/enfermeras', enfermerasRoutes);
 app.use('/api/diagnosticos', diagnosticosRoutes);
 app.use('/api/medicamentos', medicamentosRoutes);
 app.use('/api/almacenes', almacenesRoutes);
+app.use('/api/almacen-medicamentos', almacenMedicamentosRoutes);
 // Las planillas de una empresa cuelgan de ella; el router anidado va primero
 // para que /api/empresas/:empresaId/planillas no lo capture el de empresas.
 app.use('/api/empresas/:empresaId/planillas', planillasRoutes.porEmpresa);
