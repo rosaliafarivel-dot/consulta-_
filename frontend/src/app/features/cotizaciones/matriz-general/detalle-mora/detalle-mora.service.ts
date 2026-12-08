@@ -45,7 +45,13 @@ export class DetalleMoraService {
   notificarEmpresa(empresaId: number, canales: CanalNotificacion[], forzarReenvio = false, etapa?: EtapaNotificable) {
     return this.http
       .post<{ data: ResultadoNotificacionManual }>(`${this.base}/${empresaId}/notificar`, { canales, forzarReenvio, etapa })
-      .pipe(timeout(30000), map(r => r.data));
+      .pipe(timeout(60000), map(r => r.data));
+  }
+
+  descargarNotaAvisoPdf(empresaId: number, etapa: EtapaNotificable = 'NOTA_DE_AVISO') {
+    return this.http
+      .get(`${this.base}/${empresaId}/nota-aviso-pdf`, { params: { etapa }, responseType: 'blob' })
+      .pipe(timeout(60000));
   }
 
   historialNotificaciones(empresaId: number) {
