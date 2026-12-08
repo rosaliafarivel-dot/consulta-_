@@ -189,6 +189,9 @@
             <button type="button" class="primario" (click)="enviarNotificacion()" [disabled]="enviandoManual || !canalesSeleccionados.size">
               {{ enviandoManual ? 'Enviando…' : 'Enviar notificación' }}
             </button>
+            <button *ngIf="vp.etapaAccion === 'NOTA_DE_AVISO' || vp.etapaAccion === 'NOTA_DE_CARGO'" type="button" class="secundario" (click)="descargarPdfNotaAviso()" [disabled]="descargandoPdf">
+              {{ descargandoPdf ? 'Generando PDF…' : (vp.etapaAccion === 'NOTA_DE_CARGO' ? 'Descargar PDF Nota de Cargo' : 'Descargar PDF Nota de Aviso') }}
+            </button>
             <a *ngIf="whatsappUrlDemo" class="btn-whatsapp" [href]="whatsappUrlDemo" target="_blank" rel="noopener noreferrer">
               Abrir mensaje en WhatsApp
             </a>

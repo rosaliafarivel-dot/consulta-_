@@ -9,10 +9,24 @@ const obtenerDestinatario = (empresa) => {
 const configurado = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 
 async function enviar({ payload }) {
-  const { destinatario, asunto, mensaje } = payload;
+  const { destinatario, asunto, mensaje, adjuntos } = payload;
   const remitente = process.env.SMTP_FROM || process.env.SMTP_USER || 'notificaciones@cscyra.local';
+  const attachments = Array.isArray(adjuntos) && adjuntos.length
+    ? adjuntos.map(a => ({ filename: a.filename, content: a.content, contentType: a.contentType || 'application/pdf' }))
+    : undefined;
   if (!configurado()) {
-    return { estado: 'SIMULADO', proveedor: 'DEMO_LOG', respuestaExterna: { from: remitente, to: destinatario, subject: asunto, text: mensaje }, errorDetalle: null };
+    return {
+      estado: 'SIMULADO',
+      proveedor: 'DEMO_LOG',
+      respuestaExterna: {
+        from: remitente,
+        to: destinatario,
+        subject: asunto,
+        text: mensaje,
+        attachments: attachments ? attachments.map(a => a.filename) : [],
+      },
+      errorDetalle: null,
+    };
   }
   try {
     const nodemailer = require('nodemailer');
@@ -24,8 +38,8 @@ async function enviar({ payload }) {
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
       connectionTimeout: 15000,
     });
-    const info = await transporte.sendMail({ from: remitente, to: destinatario, subject: asunto, text: mensaje });
-    return { estado: 'ENVIADO', proveedor: 'SMTP', respuestaExterna: { messageId: info.messageId, accepted: info.accepted }, errorDetalle: null };
+    const info = await transporte.sendMail({ from: remitente, to: destinatario, subject: asunto, text: mensaje, attachments });
+    return { estado: 'ENVIADO', proveedor: 'SMTP', respuestaExterna: { messageId: info.messageId, accepted: info.accepted, attachments: attachments ? attachments.map(a => a.filename) : [] }, errorDetalle: null };
   } catch (error) {
     return { estado: 'FALLIDO', proveedor: 'SMTP', respuestaExterna: null, errorDetalle: error.message };
   }
