@@ -212,7 +212,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const fecha = pc?.fechaInicio || 'fecha registrada';
     void this.mostrarAlerta(
       'Proceso Coactivo pendiente',
-      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${periodos} (iniciado el ${fecha}), debiendo apersonarse al Edificio Gaby en la Av. 6 de Agosto para conciliar.`
+      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${periodos} (iniciado el ${fecha}), debiendo apersonarse a la Oficina Nacional (6 de Obrajes, Rincón Alto) para conciliar.`
     );
   }
 

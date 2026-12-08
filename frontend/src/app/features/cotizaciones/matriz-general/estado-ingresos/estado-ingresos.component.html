@@ -158,7 +158,7 @@
     </div>
   </ng-container>
 
-  <!-- Panel Generador de Estado de Ingresos Diario en PDF -->
+  <!-- Panel Generador de Estado de Ingresos en PDF -->
   <section class="panel-reporte-diario-pdf" aria-labelledby="titulo-reporte-diario">
     <div class="prd-cabecera">
       <div class="prd-info">
@@ -166,22 +166,31 @@
           <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
         </div>
         <div>
-          <h3 id="titulo-reporte-diario">Generar Estado de Ingresos Diario en PDF</h3>
-          <p>Reporte de cierre diario con las 33 columnas de información oficial. Los ingresos conjuntos de múltiples períodos se unifican en un único renglón sin desglose para cuadre exacto.</p>
+          <h3 id="titulo-reporte-diario">Generar Estado de Ingresos en PDF</h3>
+          <p>Reporte con las 33 columnas de información oficial por rango de fechas o cierre del día de hoy. Los ingresos conjuntos de múltiples períodos se unifican en un único renglón sin desglose para cuadre exacto.</p>
         </div>
       </div>
       <div class="prd-formulario">
         <label class="prd-campo-fecha">
-          <span>Fecha de emisión del recibo (Día)</span>
-          <input type="date" [(ngModel)]="diaReporte" [disabled]="generandoPdf" aria-label="Fecha para Estado de Ingresos Diario">
+          <span>Desde (Fecha inicial)</span>
+          <input type="date" [(ngModel)]="desdeReporte" [max]="fechaMaxReporte" [disabled]="generandoPdf" aria-label="Fecha inicial para Estado de Ingresos en PDF">
         </label>
-        <button type="button" class="btn-generar-diario" (click)="abrirVistaPreviaDiaria()" [disabled]="generandoPdf || !diaReporte">
+        <label class="prd-campo-fecha">
+          <span>Hasta (Fecha final)</span>
+          <input type="date" [(ngModel)]="hastaReporte" [max]="fechaMaxReporte" [disabled]="generandoPdf" aria-label="Fecha final para Estado de Ingresos en PDF">
+        </label>
+        <button type="button" class="btn-generar-diario" (click)="abrirVistaPreviaRango()" [disabled]="!puedeGenerarRango">
           <ion-icon name="eye-outline" *ngIf="!generandoPdf" aria-hidden="true"></ion-icon>
           <span *ngIf="generandoPdf" class="spinner-inline"></span>
-          <span>{{ generandoPdf ? 'Generando PDF…' : 'Vista previa del PDF' }}</span>
+          <span>{{ generandoPdf ? 'Generando PDF…' : 'Vista previa (Rango)' }}</span>
+        </button>
+        <button type="button" class="btn-generar-hoy" (click)="abrirVistaPreviaHoy()" [disabled]="generandoPdf">
+          <ion-icon name="today-outline" *ngIf="!generandoPdf" aria-hidden="true"></ion-icon>
+          <span>PDF de Hoy ({{ fechaMaxReporte | date:'dd/MM/yyyy':'+0000' }})</span>
         </button>
       </div>
     </div>
+    <p *ngIf="errorRangoReporte" class="error prd-error" role="alert">{{ errorRangoReporte }}</p>
     <p *ngIf="errorPdf" class="error prd-error" role="alert">{{ errorPdf }}</p>
   </section>
 
@@ -193,7 +202,7 @@
           <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
           <div>
             <h3 id="modal-pdf-titulo">Estado de Ingresos Diarios — CSCyRA</h3>
-            <small>Emisión oficial de caja del {{ diaReporte | date:'dd/MM/yyyy':'+0000' }} · Formato institucional A1 (33 columnas)</small>
+            <small>Emisión oficial de caja {{ subtituloModalPdf }} · Formato institucional A1 (33 columnas)</small>
           </div>
         </div>
         <div class="pph-actions">

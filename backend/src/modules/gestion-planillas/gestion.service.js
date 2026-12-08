@@ -147,7 +147,7 @@ async function listar(q, usuario) {
       orderBy,
       select: { id: true, codigo: true, empresaId: true, periodo: true, recibidoEn: true, diaPresentacion: true, fechaLimite: true,
         fueraPlazo: true, estado: true, total: true, datos: true, pagoVerificado: true, excepcional: true,
-        empresa: { select: { razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } } },
+        empresa: { select: { razonSocial: true, nit: true, numeroPatronal: true, accesoPortal: { select: { numeroPatronal: true } } } },
         verificaciones: { where: { tipo: 'PAGO', instancia: { not: 'principal' } }, orderBy: { secuencia: 'desc' },
           select: { tipo: true, instancia: true, pago: true, verificado: true, retirado: true } },
         decision: { select: { funcionario: true, fecha: true, tipo: true } } } });
@@ -159,7 +159,7 @@ async function listar(q, usuario) {
       primerPendiente: cronologia.get(d.empresaId)[0] || null,
       cantidadPendientes: cronologia.get(d.empresaId).length,
       bloqueo: d.estado === 'PENDIENTE' ? orden.bloqueo(d.periodo, cronologia.get(d.empresaId).filter(f => f.periodo < d.periodo)) : null,
-      datos: { razonSocial: empresa.razonSocial, codigoPatronal: empresa.accesoPortal?.numeroPatronal || d.datos.codigoPatronal, nit: empresa.nit,
+      datos: { razonSocial: empresa.razonSocial, codigoPatronal: empresa.accesoPortal?.numeroPatronal || empresa.numeroPatronal || d.datos.codigoPatronal, nit: empresa.nit,
       dependientes: d.datos.dependientes, horaRecepcionDisponible: d.datos.horaRecepcionDisponible, aporte: d.datos.aporte, complementarios: d.datos.complementarios, recargos: d.datos.recargos }, situacion: situacion(d, pagoConsolidado({ ...d, verificaciones })) })),
       total, pagina, paginas, resumen: {
         registradas: porEstado.reduce((cantidad, fila) => cantidad + fila._count._all, 0),
@@ -173,8 +173,8 @@ async function empresas(q, usuario) {
   await actor(usuario);
   const texto = String(q || '').trim().slice(0, 120);
   if (texto.length < 2) return [];
-  return prisma.empresa.findMany({ where: texto ? { OR: [{ razonSocial: { contains: texto, mode: 'insensitive' } }, { nit: { contains: texto } }, { accesoPortal: { numeroPatronal: { contains: texto, mode: 'insensitive' } } }] } : {},
-    select: { id: true, razonSocial: true, nit: true, accesoPortal: { select: { numeroPatronal: true } } }, orderBy: { razonSocial: 'asc' }, take: 30 });
+  return prisma.empresa.findMany({ where: texto ? { OR: [{ razonSocial: { contains: texto, mode: 'insensitive' } }, { nit: { contains: texto } }, { numeroPatronal: { contains: texto, mode: 'insensitive' } }, { accesoPortal: { numeroPatronal: { contains: texto, mode: 'insensitive' } } }] } : {},
+    select: { id: true, razonSocial: true, nit: true, numeroPatronal: true, accesoPortal: { select: { numeroPatronal: true } } }, orderBy: { razonSocial: 'asc' }, take: 30 });
 }
 async function transaccion(id, revision, usuario, accion, control) {
   const u = await actor(usuario, true);

@@ -825,7 +825,7 @@ async function autogenerarBorradorPlanilla(empresaId, gestion, mes) {
       id: empresa.id,
       razonSocial: empresa.razonSocial,
       nit: empresa.nit,
-      numeroPatronal: acceso?.numeroPatronal || null,
+      numeroPatronal: acceso?.numeroPatronal || empresa.numeroPatronal || null,
       sector: empresa.sector || 'PRIVADO',
       tipoEmpleador: empresa.tipoEmpleador || empresa.sector || 'PRIVADO',
     },
@@ -1035,7 +1035,7 @@ async function prepararDeclaracionPortal(id, payload, req) {
     )}... | ${calculo.totales.trabajadoresBajoSmn} caso(s) < SMN 3.300 Bs`;
 
   const acceso = await prisma.accesoPortal.findUnique({ where: { empresaId: id } });
-  const numeroPatronal = acceso?.numeroPatronal || empresa.nroResolucionAsuss || `01-${String(empresa.nit).slice(0, 7)}-01`;
+  const numeroPatronal = acceso?.numeroPatronal || empresa.numeroPatronal || empresa.nroResolucionAsuss || `01-${String(empresa.nit).slice(0, 7)}-01`;
   const datos = {
     ...calculo,
     ...(convalidacion && {
@@ -2236,6 +2236,7 @@ async function crearConvenio(datos, req = null) {
   const numeroPatronal =
     textoOpcional(datos.numeroPatronal) ||
     acceso?.numeroPatronal ||
+    empresa.numeroPatronal ||
     empresa.nroResolucionAsuss ||
     `927-0${String(empresa.id).padStart(4, '0')}`;
 
@@ -3318,6 +3319,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
     : null;
   const numeroPatronal =
     acceso?.numeroPatronal ||
+    empresa.numeroPatronal ||
     afilConPatronal?.numeroPatronal ||
     empresa.nroResolucionAsuss ||
     `927-0${String(empresa.id).padStart(4, '0')}`;
@@ -4674,7 +4676,7 @@ async function listarResumenMoraEmpresas() {
       empresaId: e.id,
       razonSocial: e.razonSocial,
       nit: e.nit,
-      numeroPatronal: e.accesoPortal?.numeroPatronal || '',
+      numeroPatronal: e.accesoPortal?.numeroPatronal || e.numeroPatronal || '',
       estado: e.estado,
       periodosEnMora: totalPeriodos,
       montoReferencial,

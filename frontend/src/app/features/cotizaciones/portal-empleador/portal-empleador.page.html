@@ -426,7 +426,7 @@
           <div class="pcb-texto">
             <strong>Proceso Coactivo pendiente</strong> · Período(s): <strong>{{ pc.periodosTexto }}</strong>
             <span *ngIf="pc.fechaInicio"> (iniciado el <strong>{{ pc.fechaInicio }}</strong>)</span>.
-            Declaración de nuevos meses bloqueada. Apersónese al <strong>Edificio Gaby (Av. 6 de Agosto)</strong> para conciliar.
+            Declaración de nuevos meses bloqueada. Apersónese a la <strong>Oficina Nacional (6 de Obrajes, Rincón Alto)</strong> para conciliar.
           </div>
         </div>
         <div class="workspace-heading" *ngIf="vistaDashboard !== 'inicio'">
@@ -3302,7 +3302,7 @@
         <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
         <p class="pcm-mensaje">
           Su cuenta fue congelada por proceso de cobranza coactiva y las funciones operativas del portal han sido bloqueadas.
-          Para su conciliación y regularización, debe apersonarse a las oficinas del <strong>Edificio Gaby</strong>.
+          Para su conciliación y regularización, debe apersonarse a las oficinas de la <strong>Oficina Nacional (6 de Obrajes, Rincón Alto)</strong>.
         </p>
         <div class="pcm-meta" *ngIf="infoCongelamiento as info">
           <span *ngIf="info.fechaCongelamiento"><strong>Fecha de congelamiento:</strong> {{ info.fechaCongelamiento }}</span>
@@ -3325,11 +3325,11 @@
         <div class="pcm-icon is-warning">
           <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
         </div>
-        <h2 id="titulo-proceso-coactivo">Notificación de Proceso Coactivo</h2>
+        <h2 id="titulo-proceso-coactivo">Aviso de Proceso Coactivo</h2>
         <p class="pcm-empresa">{{ empresaActiva?.razonSocial }} · N° Patronal {{ empresaActiva?.numeroPatronal }}</p>
         <p class="pcm-mensaje" *ngIf="infoProcesoCoactivo as pc">
           Su empresa ingresó en <strong>Proceso Coactivo</strong> en fecha <strong>{{ pc.fechaInicio }}</strong> correspondiente al período <strong>{{ pc.periodosTexto }}</strong>.
-          Para regularizar su situación, debe apersonarse a las oficinas del <strong>Edificio Gaby (Av. 6 de Agosto)</strong> para realizar la conciliación correspondiente.
+          Para regularizar su situación, debe apersonarse a las oficinas de la <strong>Oficina Nacional (6 de Obrajes, Rincón Alto)</strong> para realizar la conciliación correspondiente.
         </p>
         <div class="pcm-meta" *ngIf="infoProcesoCoactivo as pc">
           <span *ngIf="pc.numeroInforme"><strong>Informe Coactivo:</strong> {{ pc.numeroInforme }}</span>

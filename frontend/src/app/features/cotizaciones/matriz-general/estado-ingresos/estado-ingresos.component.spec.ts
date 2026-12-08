@@ -133,13 +133,14 @@ describe('Estado de Ingresos: consulta operativa', () => {
     expect(el.querySelector('.badge-periodo-destacado')?.textContent).toContain('Período consultado');
   });
 
-  it('genera y abre la vista previa del Estado de Ingresos Diario en PDF con modal y 33 columnas', () => {
+  it('genera y abre la vista previa del Estado de Ingresos en PDF por rango y para el día de hoy bloqueando fechas futuras', () => {
     responder(); const c = fixture.componentInstance, el: HTMLElement = fixture.nativeElement;
-    c.diaReporte = '2026-11-25';
-    c.abrirVistaPreviaDiaria();
+    c.desdeReporte = '2026-11-20';
+    c.hastaReporte = '2026-11-25';
+    c.abrirVistaPreviaRango();
     const req = http.expectOne(r => r.url === url + '/vista-previa');
     expect(req.request.params.get('fecha')).toBe('recibo');
-    expect(req.request.params.get('desde')).toBe('2026-11-25');
+    expect(req.request.params.get('desde')).toBe('2026-11-20');
     expect(req.request.params.get('hasta')).toBe('2026-11-25');
     expect(req.request.params.get('formato')).toBe('detalle');
     req.flush(new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }));
@@ -148,12 +149,27 @@ describe('Estado de Ingresos: consulta operativa', () => {
     expect(c.modalPdfAbierto).toBeTrue();
     expect(el.querySelector('.pdf-preview-modal-window')).not.toBeNull();
     expect(el.querySelector('#iframePdfIngresos')).not.toBeNull();
-    expect(el.querySelector('.pph-title-group small')?.textContent).toContain('25/11/2026');
+    expect(el.querySelector('.pph-title-group small')?.textContent).toContain('del 20/11/2026 al 25/11/2026');
 
-    // Cerrar modal
     c.cerrarModalPdf();
     fixture.detectChanges();
     expect(c.modalPdfAbierto).toBeFalse();
     expect(el.querySelector('.pdf-preview-modal-window')).toBeNull();
+
+    // Bloquea fechas futuras y rangos invertidos
+    c.desdeReporte = '2099-01-01';
+    c.hastaReporte = '2099-01-02';
+    expect(c.puedeGenerarRango).toBeFalse();
+    expect(c.errorRangoReporte).toContain('futura');
+    c.abrirVistaPreviaRango();
+    http.expectNone(url + '/vista-previa');
+
+    // Botón PDF de Hoy usa la fecha actual de Bolivia
+    const hoy = c.diaHoyBolivia();
+    c.abrirVistaPreviaHoy();
+    const reqHoy = http.expectOne(r => r.url === url + '/vista-previa');
+    expect(reqHoy.request.params.get('desde')).toBe(hoy);
+    expect(reqHoy.request.params.get('hasta')).toBe(hoy);
+    reqHoy.flush(new Blob(['%PDF-1.4 mock'], { type: 'application/pdf' }));
   });
 });

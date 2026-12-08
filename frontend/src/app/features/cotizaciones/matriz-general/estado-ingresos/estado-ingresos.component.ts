@@ -17,7 +17,7 @@ import { ColumnaIngreso, ConsultaIngresos, DeclaracionComponenteIngreso, Filtros
 export class EstadoIngresosComponent implements OnInit, OnDestroy {
   private readonly api = inject(EstadoIngresosService);
   private readonly documentos = inject(DocumentosEmitidosService);
-  private diaEnVistaPrevia = '';
+  private rangoEnVistaPrevia: { desde: string; hasta: string } | null = null;
   private readonly fb = inject(FormBuilder);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destruir = new Subject<void>();
@@ -30,7 +30,9 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   visibles = new Set<string>();
   abiertos = new Set<string>();
   subAbiertos = new Set<string>();
-  diaReporte: string = this.diaHoyBolivia();
+  readonly fechaMaxReporte: string = this.diaHoyBolivia();
+  desdeReporte: string = this.fechaMaxReporte;
+  hastaReporte: string = this.fechaMaxReporte;
   generandoPdf = false;
   modalPdfAbierto = false;
   pdfUrlSegura: SafeResourceUrl | null = null;
@@ -116,12 +118,41 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
     const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit' });
     return formatter.format(new Date());
   }
+  get errorRangoReporte(): string {
+    const hoy = this.diaHoyBolivia();
+    if ((this.desdeReporte && this.desdeReporte > hoy) || (this.hastaReporte && this.hastaReporte > hoy)) {
+      return 'No se puede seleccionar una fecha futura para generar el reporte.';
+    }
+    if (this.desdeReporte && this.hastaReporte && this.desdeReporte > this.hastaReporte) {
+      return 'La fecha «Desde» debe ser anterior o igual a «Hasta».';
+    }
+    return '';
+  }
+  get puedeGenerarRango(): boolean {
+    return !this.generandoPdf && !!this.desdeReporte && !!this.hastaReporte && !this.errorRangoReporte;
+  }
+  get subtituloModalPdf(): string {
+    if (!this.rangoEnVistaPrevia) return '';
+    const { desde, hasta } = this.rangoEnVistaPrevia;
+    const fmt = (iso: string) => iso.split('-').reverse().join('/');
+    return desde === hasta ? `del ${fmt(desde)}` : `del ${fmt(desde)} al ${fmt(hasta)}`;
+  }
   abrirVistaPreviaDiaria(): void {
-    if (!this.diaReporte || this.generandoPdf) return;
+    this.abrirVistaPreviaRango();
+  }
+  abrirVistaPreviaRango(): void {
+    if (!this.puedeGenerarRango) return;
+    this.abrirVistaPreviaConRango(this.desdeReporte, this.hastaReporte);
+  }
+  abrirVistaPreviaHoy(): void {
+    if (this.generandoPdf) return;
+    const hoy = this.diaHoyBolivia();
+    this.abrirVistaPreviaConRango(hoy, hoy);
+  }
+  private abrirVistaPreviaConRango(desde: string, hasta: string): void {
     this.generandoPdf = true;
     this.errorPdf = '';
-    const dia = this.diaReporte;
-    this.api.vistaPrevia({ fecha: 'recibo', desde: dia, hasta: dia, formato: 'detalle' })
+    this.api.vistaPrevia({ fecha: 'recibo', desde, hasta, formato: 'detalle' })
       .pipe(takeUntil(this.destruir))
       .subscribe({
         next: blob => {
@@ -129,12 +160,12 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
           if (this.pdfBlobUrl) URL.revokeObjectURL(this.pdfBlobUrl);
           this.pdfBlobUrl = URL.createObjectURL(blob);
           this.pdfUrlSegura = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfBlobUrl + '#toolbar=0');
-          this.diaEnVistaPrevia = dia;
+          this.rangoEnVistaPrevia = { desde, hasta };
           this.modalPdfAbierto = true;
         },
         error: (e: unknown) => {
           this.generandoPdf = false;
-          let mensaje = 'No se pudo generar el reporte en PDF para el día seleccionado.';
+          let mensaje = 'No se pudo generar el reporte en PDF para el rango seleccionado.';
           if (e instanceof HttpErrorResponse && e.error instanceof Blob) {
             void e.error.text().then(t => {
               try {
@@ -164,16 +195,17 @@ export class EstadoIngresosComponent implements OnInit, OnDestroy {
   }
 
   private emitirDiario(imprimir: boolean): void {
-    if (!this.modalPdfAbierto || this.generandoPdf || !this.diaEnVistaPrevia) return;
-    const dia = this.diaEnVistaPrevia;
+    if (!this.modalPdfAbierto || this.generandoPdf || !this.rangoEnVistaPrevia) return;
+    const { desde, hasta } = this.rangoEnVistaPrevia;
+    const nombreArchivo = desde === hasta ? `estado-ingresos-${desde}.pdf` : `estado-ingresos-${desde}_al_${hasta}.pdf`;
     this.generandoPdf = true;
-    this.api.imprimir({ fecha: 'recibo', desde: dia, hasta: dia, formato: 'detalle' })
+    this.api.imprimir({ fecha: 'recibo', desde, hasta, formato: 'detalle' })
       .pipe(takeUntil(this.destruir))
       .subscribe({
         next: blob => {
           this.generandoPdf = false;
           if (imprimir) this.documentos.imprimir(blob, () => { this.errorPdf = 'Descargue el PDF para imprimirlo desde su visor.'; });
-          else this.documentos.descargar(blob, `estado-ingresos-${dia}.pdf`);
+          else this.documentos.descargar(blob, nombreArchivo);
         },
         error: () => {
           this.generandoPdf = false;

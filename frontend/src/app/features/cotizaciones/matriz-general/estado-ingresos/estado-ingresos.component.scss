@@ -34,7 +34,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-w
 .error { color: var(--ref-red-700); background: var(--ref-neutral-050); padding: 14px; border-radius: 6px; } .aviso { color: var(--ref-green-700); padding: 12px; background: var(--ref-neutral-050); }
 .tabla-scroll { overflow-x: auto; border: 2px solid var(--ref-neutral-500); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; } th { background: var(--ref-neutral-050); color: var(--ref-neutral-700); font-size: 12px; font-weight: 600; text-align: left; }
-th, td { padding: 12px 10px; border-bottom: 1px solid var(--ref-neutral-300); vertical-align: middle; } th { min-width: 105px; border-bottom: 2px solid var(--ref-neutral-500); } th:first-child { min-width: 48px; }
+th, td { padding: 12px 10px; border-bottom: 1px solid var(--ref-neutral-300); vertical-align: middle; }
+th:not(:last-child), td:not(:last-child) { border-right: 1px solid color-mix(in srgb, var(--border-subtle, rgba(255, 255, 255, 0.14)) 55%, transparent); }
+th { min-width: 105px; border-bottom: 2px solid var(--ref-neutral-500); } th:first-child { min-width: 48px; }
 .impresion > span { font-size: 12px; color: var(--ref-neutral-600); }
 td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px; font-weight: 600; }
 .importe { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; } td small { display: block; font-size: 11px; margin-top: 5px; color: var(--ref-amber-700); white-space: normal; }
@@ -112,6 +114,9 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
     padding: 8px 10px;
     border-bottom: 1px solid var(--ref-neutral-300);
   }
+  th:not(:last-child), td:not(:last-child) {
+    border-right: 1px solid color-mix(in srgb, var(--border-subtle, rgba(255, 255, 255, 0.14)) 55%, transparent);
+  }
   td {
     padding: 9px 10px;
     border-bottom: 1px solid var(--ref-neutral-200);
@@ -149,7 +154,7 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
   margin-right: 6px;
   white-space: nowrap;
 }
-.fila-subdetalle > td {
+.fila-subdetalle > td { border-right: 0;
   padding: 0;
 }
 .tarjeta-declaracion-individual {
@@ -170,7 +175,7 @@ td { max-width: 270px; overflow-wrap: anywhere; } td.empresa { min-width: 150px;
   .enlace-expediente { font-size: 12px; font-weight: 600; color: var(--ref-blue-800); text-decoration: underline; }
 }
 .expandida { background: var(--ref-neutral-050); } .sin-valor { color: var(--ref-neutral-600); font-style: italic; }
-.fila-detalle > td { padding: 0; } .detalle { background: var(--ref-neutral-050); padding: 22px; } .detalle-cabecera { align-items: start; margin-bottom: 18px; } .detalle-cabecera p { font-size: 12px; margin: 0; }
+.fila-detalle > td { padding: 0; border-right: 0; } .detalle { background: var(--ref-neutral-050); padding: 22px; } .detalle-cabecera { align-items: start; margin-bottom: 18px; } .detalle-cabecera p { font-size: 12px; margin: 0; }
 .enlaces a { color: var(--ref-blue-800); font-size: 12px; font-weight: 600; padding: 8px 0; }
 .grupos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .grupos section { min-width: 0; background: var(--ref-white); border: 1px solid var(--ref-neutral-200); border-radius: 6px; padding: 14px; }
 h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margin: 0; } dl > div { border-top: 1px solid var(--ref-neutral-100); padding: 9px 0; } dt { font-size: 11px; color: var(--ref-neutral-600); line-height: 1.4; } dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -292,6 +297,36 @@ h4 { font-size: 13px; color: var(--ref-blue-800); margin: 0 0 12px; } dl { margi
       &:disabled {
         background: var(--surface-sunken);
         color: var(--gestion-deshabilitado);
+        cursor: not-allowed;
+      }
+
+      ion-icon {
+        font-size: 18px;
+      }
+    }
+
+    .btn-generar-hoy {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--ref-white);
+      color: var(--ref-blue-800);
+      border: 1px solid var(--ref-blue-800);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+
+      &:hover:not(:disabled) {
+        background: var(--ref-blue-050);
+      }
+
+      &:disabled {
+        background: var(--surface-sunken);
+        color: var(--gestion-deshabilitado);
+        border-color: var(--ref-neutral-300);
         cursor: not-allowed;
       }
 

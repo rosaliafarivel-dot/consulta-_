@@ -220,7 +220,7 @@ function limitarEmpresa(req, res, next) {
       if (id !== undefined && Number(id) !== req.portal.empresaId) falla('No tiene acceso a esta empresa.', 403);
     }
     if (req.portal?.congelamiento && req.path !== '/cambiar-password') {
-      falla('Su cuenta se encuentra congelada. Apersónese a las oficinas del Edificio Gaby para su conciliación.', 423);
+      falla('Su cuenta se encuentra congelada. Apersónese a las oficinas de la Oficina Nacional (6 de Obrajes, Rincón Alto) para su conciliación.', 423);
     }
     if (req.body && !Buffer.isBuffer(req.body)) req.body.empresaId = req.portal.empresaId;
     next();
@@ -232,7 +232,7 @@ function bloquearSiProcesoCoactivo(req, res, next) {
     return next(new ApiError(
       423,
       'PROCESO_COACTIVO_PENDIENTE',
-      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${pc.periodosTexto} (iniciado el ${pc.fechaInicio}). Apersónese al Edificio Gaby (Av. 6 de Agosto) para conciliar.`
+      `No puede declarar períodos porque cuenta con un Proceso Coactivo pendiente correspondiente a ${pc.periodosTexto} (iniciado el ${pc.fechaInicio}). Apersónese a la Oficina Nacional (6 de Obrajes, Rincón Alto) para conciliar.`
     ));
   }
   return next();

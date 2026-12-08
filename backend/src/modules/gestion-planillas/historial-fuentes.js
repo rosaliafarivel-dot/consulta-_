@@ -15,7 +15,7 @@ function presentarFuente(p, u) {
   return { id: `fuente:${p.id}`, codigo, empresaId: p.empresaId, periodo: `${p.periodoGestion}-${String(p.periodoMes).padStart(2, '0')}`,
     estado: p.estado, revision: p.versionPortal, total: String(total), recibidoEn: null, diaPresentacion: dia,
     fechaLimite: limite,
-    datos: { razonSocial: p.empresa.razonSocial, codigoPatronal: p.empresa.accesoPortal?.numeroPatronal || null, dependientes: p.numeroEmpleados,
+    datos: { razonSocial: p.empresa.razonSocial, codigoPatronal: p.empresa.accesoPortal?.numeroPatronal || p.empresa.numeroPatronal || null, dependientes: p.numeroEmpleados,
       aporte, totalCalculado: String(total), complementarios: '0.00', recargos: new Prisma.Decimal(total).minus(aporte).toFixed(2),
       creadoEn: p.creadoEn.toISOString(), presentadoEn: fecha?.toISOString() || (p.estado !== 'BORRADOR' ? p.fechaPresentacion.toISOString().slice(0, 10) : null),
       horaPresentacionDisponible: !!fecha, horaRecepcionDisponible: false, detalles: json(p.detalles), portal: fuente,

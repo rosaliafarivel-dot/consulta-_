@@ -19,9 +19,10 @@ function validar(query) {
   return r.data;
 }
 function empresa(e, gestion) {
-  return { id: e.id, numeroPatronal: e.accesoPortal?.numeroPatronal || null,
+  return { id: e.id, numeroPatronal: e.accesoPortal?.numeroPatronal || e.numeroPatronal || null,
     nit: e.nit, representanteLegal: e.representanteLegal || null, nombre: e.razonSocial,
-    direccion: e.direccion || null, telefono: e.telefono || null, gestion, zona: null, correo: null };
+    direccion: e.direccion || null, telefono: e.telefono || null, gestion, zona: null,
+    correo: e.correoNotificaciones || e.correoOficial || e.correoRepresentante || null };
 }
 function presentar(r, indice) {
   const original = ingreso(r, indice), c = original.campos;

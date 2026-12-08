@@ -40,7 +40,7 @@ function condiciones(q) {
       Prisma.sql`r.numero`,
       Prisma.sql`d.codigo`,
       Prisma.sql`COALESCE(r.datos->>'razonSocial', d.datos->>'razonSocial')`,
-      Prisma.sql`COALESCE(r.datos->>'patronal', d.datos->>'codigoPatronal')`,
+      Prisma.sql`COALESCE(r.datos->>'patronal', d.datos->>'codigoPatronal', e.mpr_numero_patronal)`,
       Prisma.sql`COALESCE(r.datos->>'nit', d.datos->>'nit')`,
       Prisma.sql`r.datos->'pago'->>'comprobante'`,
       Prisma.sql`r.datos::text`
@@ -114,7 +114,7 @@ function presentar(r, numero) {
         numero: `${numero}.${idx + 1}`,
         fechaRecibo: diaBolivia(new Date(r.fecha)),
         recibo: r.numero,
-        patronal: datos.patronal || origen.codigoPatronal || null,
+        patronal: datos.patronal || origen.codigoPatronal || r.patronalEmpresa || null,
         rubro: r.rubro || null,
         empresa: datos.razonSocial || origen.razonSocial || null,
         concepto: `Aportes / ${p.periodo}`,
@@ -154,7 +154,7 @@ function presentar(r, numero) {
     declaraciones,
     campos: {
       numero, fechaRecibo: diaBolivia(new Date(r.fecha)), recibo: r.numero,
-      patronal: datos.patronal || origen.codigoPatronal || null, rubro: r.rubro || null,
+      patronal: datos.patronal || origen.codigoPatronal || r.patronalEmpresa || null, rubro: r.rubro || null,
       empresa: datos.razonSocial || origen.razonSocial || null, concepto,
       fechaDeposito: pago.fechaPago || null, comprobante: pago.comprobante || null,
       deposito: importe(pago.monto), trabajadores: af.trabajadores ?? null,
@@ -188,7 +188,7 @@ async function consultar(tx, q, imprimir = false) {
   do {
     const filas = await tx.$queryRaw(Prisma.sql`SELECT r.id, r.numero, r.fecha, r.total, r.datos,
       COALESCE(op.total, d.total) AS liquidado, d.id AS "declaracionId", d."empresaId", d.codigo, d.periodo,
-      d.datos AS origen, e.mpr_sector AS rubro ${uniones} WHERE ${where}
+      d.datos AS origen, e.mpr_sector AS rubro, e.mpr_numero_patronal AS "patronalEmpresa" ${uniones} WHERE ${where}
       ORDER BY ${fecha} ${orden} NULLS LAST, r.fecha ${orden}, r.id ${orden}
       LIMIT ${tomar} OFFSET ${offset}`);
     registros.push(...filas.map((r, i) => presentar(r, offset + i + 1)));

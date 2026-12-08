@@ -32,11 +32,11 @@ function cte(q, empresaId) {
   if (q.sector) filtro.push(Prisma.sql`e.mpr_sector = ${q.sector}`);
   if (q.q) {
     const texto = '%' + q.q.normalize('NFD').replace(/\p{M}/gu, '').replace(/[\\%_]/g, '\\$&') + '%';
-    filtro.push(Prisma.sql`translate(concat_ws(' ', e.mpr_razon_social, e.mpr_nit, a."numeroPatronal"), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun') ILIKE ${texto}`);
+    filtro.push(Prisma.sql`translate(concat_ws(' ', e.mpr_razon_social, e.mpr_nit, a."numeroPatronal", e.mpr_numero_patronal), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun') ILIKE ${texto}`);
   }
   return Prisma.sql`WITH empresas_base AS (
     SELECT e.mpr_id AS id, e.mpr_razon_social AS nombre, e.mpr_nit AS nit,
-      a."numeroPatronal" AS patronal, e.mpr_sector AS sector, e.mpr_tipo_empleador AS tipo,
+      COALESCE(a."numeroPatronal", e.mpr_numero_patronal) AS patronal, e.mpr_sector AS sector, e.mpr_tipo_empleador AS tipo,
       (extract(year FROM e.mpr_fecha_afiliacion)::int * 12 + extract(month FROM e.mpr_fecha_afiliacion)::int) AS "inicioAfiliacion"
     FROM empresas e LEFT JOIN portal_accesos a ON a."empresaId" = e.mpr_id
     WHERE ${Prisma.join(filtro, ' AND ')}
@@ -173,9 +173,10 @@ function presentarDetalle(e, periodos, q) {
     ...(e.notasAviso || []).map(n => ({ id: `aviso-${n.id}`, tipo: 'Nota de aviso', numero: n.numeroNota, emision: n.fechaEmision.toISOString().slice(0, 10), vencimiento: n.fechaVencimiento.toISOString().slice(0, 10), monto: decimal(n.montoNotificado), estado: n.estado, periodos: n.periodosDeudores || null, observaciones: n.observaciones || null, entrega: null, receptor: null, firma: null })),
     ...(e.notasCargo || []).map(n => ({ id: `cargo-${n.id}`, tipo: 'Nota de cargo', numero: n.numeroNota, emision: n.fechaEmision.toISOString().slice(0, 10), vencimiento: null, monto: decimal(n.totalConRecargo), estado: n.estado, periodos: null, observaciones: n.observaciones || null, entrega: null, receptor: null, firma: null })),
   ].sort((a, b) => b.emision.localeCompare(a.emision) || a.id.localeCompare(b.id));
-  const ficha = { nombre: e.razonSocial, nit: e.nit, patronal: e.accesoPortal?.numeroPatronal || null,
+  const ficha = { nombre: e.razonSocial, nit: e.nit, patronal: e.accesoPortal?.numeroPatronal || e.numeroPatronal || null,
     representante: e.representanteLegal || null, direccion: e.direccion || null, telefono: e.telefono || null,
-    sector: e.sector, tipo: e.tipoEmpleador, estado: e.estado, observaciones: null, zona: null, correo: null };
+    sector: e.sector, tipo: e.tipoEmpleador, estado: e.estado, observaciones: null, zona: null,
+    correo: e.correoNotificaciones || e.correoOficial || e.correoRepresentante || null };
   const congelamientos = (e.congelamientosMora || []).map(c => ({
     fecha: c.fecha.toISOString().slice(0, 10), monto: decimal(c.total), periodos: c.periodos.map(p => p.periodo),
   }));
