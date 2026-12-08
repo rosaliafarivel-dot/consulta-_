@@ -329,7 +329,7 @@
       </div>
     </app-section-card>
 
-    <app-section-card *ngIf="editandoId === null && (consultandoPlanilla || errorPlanilla || coincidenciasPlanilla.length)" titulo="Datos de planilla">
+    <app-section-card *ngIf="consultandoPlanilla || errorPlanilla || coincidenciasPlanilla.length" titulo="Datos de planilla">
       <div class="precarga-planilla">
         <p *ngIf="consultandoPlanilla" role="status">Consultando la planilla por documento…</p>
         <p *ngIf="errorPlanilla" role="status">{{ errorPlanilla }}</p>
@@ -345,9 +345,9 @@
         <div *ngIf="planillaSeleccionada as fila" class="precarga-origen" role="status">
           <strong>{{ fila.nombreCompleto }}</strong>
           <span>{{ fila.empresa.razonSocial }}</span>
-          <ng-container *ngIf="fila.personaId; else revisarDatosPlanilla">
+          <ng-container *ngIf="fila.personaId && editandoId === null; else revisarDatosPlanilla">
             <p>Esta persona ya tiene una ficha en el padrón.</p>
-            <ion-button size="small" fill="outline" (click)="abrirPersonaDePlanilla(fila)">Abrir ficha existente</ion-button>
+            <ion-button size="small" fill="outline" (click)="abrirPersonaDePlanilla(fila)">Continuar con la ficha existente</ion-button>
           </ng-container>
           <ng-template #revisarDatosPlanilla>
             <p>Revisa los datos recuperados de la planilla y completa los campos pendientes antes de guardar.</p>
@@ -643,10 +643,10 @@
       Selecciona la sucursal de operación en la barra superior antes de guardar.
     </p>
     <div class="acciones-alta">
-      <ion-button (click)="guardarFormulario()" [disabled]="guardando">
+      <ion-button (click)="guardarFormulario()" [disabled]="guardando || consultandoPlanilla">
         <ion-spinner name="crescent" slot="start" *ngIf="guardando"></ion-spinner>
         <ion-icon slot="start" name="save-outline" *ngIf="!guardando"></ion-icon>
-        {{ editandoId ? 'Guardar cambios' : 'Registrar' }}
+        {{ editandoId ? 'Guardar cambios' : planillaSeleccionada?.personaId ? 'Continuar con la ficha existente' : 'Registrar' }}
       </ion-button>
       <ion-button fill="outline" color="medium" (click)="cancelarFormulario()">Cancelar</ion-button>
     </div>

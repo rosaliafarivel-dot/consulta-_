@@ -29,3 +29,18 @@ th, td {
 .error-planilla {
   color: var(--status-danger, var(--ion-color-danger));
 }
+
+.guia-planilla {
+  max-width: 64rem;
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 12px;
+  background: var(--surface-raised);
+
+  summary { padding: .85rem 1rem; cursor: pointer; font-weight: 600; }
+  .guia-tabla { overflow-x: auto; }
+  th, td { padding: .5rem .75rem; }
+  thead th { background: var(--ion-color-light); color: var(--ion-color-light-contrast); }
+  th[scope="rowgroup"] { width: 30%; border-right: 1px solid var(--glass-border-soft); }
+  tbody td:first-of-type { font-weight: 600; }
+  tbody:last-child :is(th, td) { border-bottom: 0; }
+}

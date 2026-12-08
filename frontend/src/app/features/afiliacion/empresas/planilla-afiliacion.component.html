@@ -18,16 +18,47 @@
     <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar planilla Excel</ion-button>
   </div>
   <p>Completa una fila por persona en la plantilla de 17 columnas. También puedes cargar el formato anterior de ID, nombre y número de carnet. Al volver a esta empresa verás la última planilla guardada.</p>
-  <details>
+  <details class="guia-planilla">
     <summary>Guía de códigos para llenar la planilla</summary>
-    <dl>
-      <dt>Documento de identidad</dt><dd>CI · Cédula de identidad; CN · Certificado de nacimiento; P · Pasaporte; CIE · Cédula de identidad de extranjero.</dd>
-      <dt>Lugar de expedición</dt><dd>LP · La Paz, CB · Cochabamba, SC · Santa Cruz, OR · Oruro, PT · Potosí, CH · Chuquisaca, TJ · Tarija, BE · Beni, PD · Pando, EX · Extranjero.</dd>
-      <dt>Sexo</dt><dd>M · Masculino, F · Femenino.</dd>
-      <dt>Estado civil</dt><dd>S · Soltero/a, C · Casado/a, D · Divorciado/a, V · Viudo/a.</dd>
-      <dt>Fecha de nacimiento</dt><dd>Usa una fecha de Excel o escribe día/mes/año, por ejemplo 09/02/1990.</dd>
-      <dt>Número de documento</dt><dd>Escríbelo como texto para conservar los ceros iniciales. Coloca el complemento en su propia columna.</dd>
-    </dl>
+    <div class="guia-tabla">
+      <table aria-label="Códigos y formatos de la planilla de afiliación">
+        <thead><tr><th scope="col">Campo</th><th scope="col">Código o formato</th><th scope="col">Descripción</th></tr></thead>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="4">Documento de identidad</th><td>CI</td><td>Cédula de identidad</td></tr>
+          <tr><td>CN</td><td>Certificado de nacimiento</td></tr>
+          <tr><td>P</td><td>Pasaporte</td></tr>
+          <tr><td>CIE</td><td>Cédula de identidad de extranjero</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="10">Lugar de expedición</th><td>LP</td><td>La Paz</td></tr>
+          <tr><td>CB</td><td>Cochabamba</td></tr>
+          <tr><td>SC</td><td>Santa Cruz</td></tr>
+          <tr><td>OR</td><td>Oruro</td></tr>
+          <tr><td>PT</td><td>Potosí</td></tr>
+          <tr><td>CH</td><td>Chuquisaca</td></tr>
+          <tr><td>TJ</td><td>Tarija</td></tr>
+          <tr><td>BE</td><td>Beni</td></tr>
+          <tr><td>PD</td><td>Pando</td></tr>
+          <tr><td>EX</td><td>Extranjero</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="2">Sexo</th><td>M</td><td>Masculino</td></tr>
+          <tr><td>F</td><td>Femenino</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="4">Estado civil</th><td>S</td><td>Soltero/a</td></tr>
+          <tr><td>C</td><td>Casado/a</td></tr>
+          <tr><td>D</td><td>Divorciado/a</td></tr>
+          <tr><td>V</td><td>Viudo/a</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="1">Fecha de nacimiento</th><td>Día/mes/año</td><td>Usa una fecha de Excel o escribe día/mes/año, por ejemplo 09/02/1990.</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="1">Número de documento</th><td>Texto</td><td>Escríbelo como texto para conservar los ceros iniciales. Coloca el complemento en su propia columna.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </details>
   <p role="status" *ngIf="ocupado"><ion-spinner name="crescent"></ion-spinner> {{ leyendoGuardada ? 'Cargando planilla guardada' : 'Procesando planilla' }}</p>
   <p role="alert" *ngIf="error" class="error-planilla">{{ error }}</p>

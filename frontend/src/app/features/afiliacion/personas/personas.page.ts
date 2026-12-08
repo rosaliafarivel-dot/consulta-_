@@ -227,8 +227,9 @@ export class PersonasPage implements OnInit, OnDestroy {
     ).subscribe(filas => {
       this.consultandoPlanilla = false;
       this.errorPlanilla = filas === null ? 'No se pudo consultar la planilla. Puedes continuar el registro manualmente.' : '';
-      this.coincidenciasPlanilla = filas ?? [];
-      if (filas?.length === 1) this.aplicarPlanilla(filas[0]);
+      this.coincidenciasPlanilla = (filas ?? []).filter(fila =>
+        this.editandoId === null || fila.personaId === this.editandoId);
+      if (this.coincidenciasPlanilla.length === 1) this.aplicarPlanilla(this.coincidenciasPlanilla[0]);
     });
 
     this.rolSeccion = this.route.snapshot.data['rol'] ?? '';
@@ -337,7 +338,7 @@ export class PersonasPage implements OnInit, OnDestroy {
    * cambia con sus propias acciones porque lleva historial (se cierra una y se
    * abre otra), no se sobrescribe.
    */
-  editar(agregarVinculo = false): void {
+  editar(agregarVinculo = false, fila?: PersonaEnPlanilla): void {
     if (!this.seleccionado) return;
     this.errorFormulario = '';
     this.intentoRegistro = false;
@@ -353,6 +354,10 @@ export class PersonasPage implements OnInit, OnDestroy {
           : this.afiliacionVacia();
         this.beneficiariosEnFormulario = [];
         this.vista = 'formulario';
+        if (!this.afiliacionBloqueada) {
+          if (fila && fila.personaId === persona.id) this.aplicarPlanilla(fila);
+          else this.consultarPlanilla();
+        }
         if (agregarVinculo && this.permiteBeneficiarios) this.agregarBeneficiario();
       },
       error: () => this.avisar('No se pudo cargar la afiliación para editar')
@@ -395,7 +400,7 @@ export class PersonasPage implements OnInit, OnDestroy {
   consultarPlanilla(): void {
     this.resetearPlanilla();
     const rol = this.auth.obtenerRolActual()?.rls_codigo;
-    if (this.vista !== 'formulario' || this.editandoId !== null || this.requiereSucursalOperacion ||
+    if (this.vista !== 'formulario' || this.afiliacionBloqueada || this.requiereSucursalOperacion ||
         (rol !== 'admin' && rol !== 'recepcionista')) return;
     const numeroDocumento = this.formPersona['numeroDocumento']?.trim() || '';
     const complemento = this.formPersona['complemento']?.trim().toUpperCase() || '';
@@ -408,7 +413,6 @@ export class PersonasPage implements OnInit, OnDestroy {
   aplicarPlanilla(fila: PersonaEnPlanilla): void {
     this.limpiarCamposDesdePlanilla();
     this.planillaSeleccionada = fila;
-    if (fila.personaId) return;
 
     if (fila.campos?.length === 17) {
       const [, , , expedicion, nombres, primerApellido, segundoApellido, fecha, sexo, civil,
@@ -427,6 +431,12 @@ export class PersonasPage implements OnInit, OnDestroy {
     }
     this.completarDesdePlanilla(this.formPersona, 'complemento', fila.complemento);
     if (!this.formAfiliacion['empleadorId']) {
+      const valor = String(fila.empresa.id);
+      if (!this.opcionesEmpleadores.some(opcion => opcion.valor === valor)) {
+        this.opcionesEmpleadores = [...this.opcionesEmpleadores, {
+          valor, etiqueta: fila.empresa.razonSocial, detalle: fila.empresa.numeroPatronal ?? '',
+        }];
+      }
       this.completarDesdePlanilla(this.formAfiliacion, 'empleadorId', String(fila.empresa.id));
       this.completarDesdePlanilla(this.formAfiliacion, 'numeroPatronal', fila.empresa.numeroPatronal ?? '');
       this.completarDesdePlanilla(this.formAfiliacion, 'condicion', 'TRABAJADOR');
@@ -441,6 +451,7 @@ export class PersonasPage implements OnInit, OnDestroy {
         if (this.planillaSeleccionada !== fila || this.vista !== 'formulario') return;
         this.resetearPlanilla();
         this.abrir(persona);
+        this.editar(false, fila);
       },
       error: () => this.avisar('No se pudo abrir la ficha del padrón'),
     });
@@ -493,7 +504,11 @@ export class PersonasPage implements OnInit, OnDestroy {
   }
 
   guardarFormulario(): void {
-    if (this.guardando) return;
+    if (this.guardando || this.consultandoPlanilla) return;
+    if (this.editandoId === null && this.planillaSeleccionada?.personaId) {
+      this.abrirPersonaDePlanilla(this.planillaSeleccionada);
+      return;
+    }
     if (this.requiereSucursalOperacion) {
       this.errorFormulario = 'Selecciona la sucursal de operación en la barra superior antes de guardar.';
       return;
