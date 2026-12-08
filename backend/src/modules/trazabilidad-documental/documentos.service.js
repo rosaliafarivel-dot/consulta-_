@@ -27,7 +27,7 @@ async function cambiarEstado(tx, documento, estadoNuevo, motivo, usuarioId) {
   } });
 }
 
-async function sustituirDocumentosPortal(tx, planillaId) {
+async function sustituirDocumentosPortal(tx, planillaId, motivo = 'Rectificación del trámite del Portal.') {
   const origen = 'PLANILLA_SALARIOS';
   const referencia = String(planillaId);
   await bloquearOrigen(tx, origen, referencia);
@@ -35,7 +35,7 @@ async function sustituirDocumentosPortal(tx, planillaId) {
     where: { expediente: { origen, referencia }, estado: 'VIGENTE', tipo: { in: tiposPortal } },
     select: { id: true, estado: true },
   });
-  for (const documento of vigentes) await cambiarEstado(tx, documento, 'SUSTITUIDO', 'Rectificación del trámite del Portal.');
+  for (const documento of vigentes) await cambiarEstado(tx, documento, 'SUSTITUIDO', motivo);
 }
 
 function urlPublica(uuid) {

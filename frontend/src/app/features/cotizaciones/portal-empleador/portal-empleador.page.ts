@@ -1,4 +1,5 @@
-import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, HostListener, ElementRef, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { PortalTourService } from './portal-tour.service';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ThemeService } from '../../../core/services/theme.service';
 import { StorageService } from '../../../core/services/storage.service';
@@ -16,7 +17,8 @@ import { AlertController, IonContent, LoadingController, ToastController } from 
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { GrupoDeclaracionPortal, PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom, of, switchMap, map } from 'rxjs';
+import { ConvalidacionPortal, ValidacionPlanillasService } from './validacion-planillas.service';
 import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import {
   DatosDocumentosPortalPdf,
@@ -64,8 +66,17 @@ export interface TrabajadorGrilla {
 }
 
 type PasoPortal = 1 | 2 | 3 | 4 | 5;
-type VistaPortal = 'inicio' | 'asistente' | 'historial' | 'notaria' | 'validacion' | 'endeudamiento';
+type VistaPortal = 'inicio' | 'asistente' | 'historial' | 'notaria' | 'validacion' | 'notificaciones' | 'guia' | 'reglamento' | 'endeudamiento';
 type VistaIdentificacion = 'expandida' | 'compacta' | 'contraida';
+
+interface ContextoRectificacionPortal {
+  gestion: number;
+  mes: number;
+  estado: string;
+  codigoAnterior: string | null;
+  motivo: string | null;
+  fechaDecision: string | null;
+}
 
 const PREFERENCIA_IDENTIFICACION = 'portal_vista_identificacion';
 const VISTAS_IDENTIFICACION: Record<VistaIdentificacion, { siguiente: VistaIdentificacion; etiqueta: string; icono: string }> = {
@@ -107,6 +118,60 @@ type PeriodoVerificado = PeriodoEnPreparacion & { revision: NonNullable<PeriodoE
   ]
 })
 export class PortalEmpleadorPage implements OnInit, OnDestroy {
+  private readonly validacionPlanillas = inject(ValidacionPlanillasService);
+  convalidaciones: Record<string, ConvalidacionPortal> = {};
+  contextoRectificacion: ContextoRectificacionPortal | null = null;
+  pagadorAnteriorRectificacion: (Partial<RepresentantePagador> & { personaId?: number | null }) | null = null;
+  private formularioBaseRectificacion: Record<string, any> | null = null;
+  get esEmpresaPublica(): boolean { return this.empresaActiva?.contextoEmpresa === 'PUBLICO'; }
+  get periodoValidacion(): string { return `${this.gestion}-${String(this.mes).padStart(2, '0')}`; }
+  get convalidacionActual(): ConvalidacionPortal | undefined { return this.convalidaciones[this.periodoValidacion]; }
+  get declaracionesRequierenAtencion(): any[] {
+    return (this.misDeclaraciones || []).filter(d => {
+      const est = String(d?.estado || d?.pls_estado || '').toUpperCase();
+      return est === 'RECHAZADA' || est === 'OBSERVADA';
+    });
+  }
+  etiquetaEstadoConvalidacion(estado?: string): string {
+    switch (estado) {
+      case 'VALIDADA': return 'Convalidada';
+      case 'SIN_PLANILLA': return 'Sin planilla cargada';
+      case 'REVALIDACION_REQUERIDA': return 'Revalidación requerida tras rechazo';
+      case 'VIGENCIA_PERDIDA': return 'Vigencia perdida por cambios en Afiliaciones';
+      case 'OBSERVADA': return 'Observada';
+      case 'EN_SUBSANACION': return 'En subsanación';
+      case 'PENDIENTE_REGULARIZACION': return 'Pendiente de regularización en Afiliaciones';
+      default: return estado || 'Pendiente';
+    }
+  }
+  abrirSubsanacion(): void {
+    const id = this.convalidacionActual?.estado === 'SIN_PLANILLA' ? null : (this.convalidacionActual?.id ?? null);
+    this.abrirVistaDashboard('validacion', id);
+  }
+  retomarDesdeConvalidacion(periodoIso: string): void {
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(periodoIso || '');
+    if (match) {
+      const gestion = Number(match[1]);
+      const mes = Number(match[2]);
+      delete this.convalidaciones[periodoIso];
+      this.vistaDashboard = 'asistente';
+      this.menuMovilAbierto = false;
+      const sugerido = this.diagnosticoPeriodos?.periodos.find(p => p.gestion === gestion && p.mes === mes);
+      if (!this.diagnosticoPeriodos || (sugerido && this.puedeSeleccionarPeriodo(sugerido))) {
+        const objetivo = { gestion, mes };
+        this.periodosSeleccionados = [objetivo];
+        this.abrirPeriodo(objetivo);
+        return;
+      }
+    }
+    this.abrirVistaDashboard('asistente');
+  }
+  salirContextoRectificacion(): void {
+    this.contextoRectificacion = null;
+    this.pagadorAnteriorRectificacion = null;
+    this.formularioBaseRectificacion = null;
+    this.abrirVistaDashboard('historial');
+  }
   @HostListener('window:portal-sesion-expirada') sesionExpirada(): void { this.cerrarSesion(); this.mostrarAlerta('Sesión finalizada', 'Inicie sesión nuevamente con sus credenciales patronales.'); }
   vistaAmpliadaTabla: 'nomina' | 'smn' | null = null;
 
@@ -130,6 +195,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   cerrarModalProcesoCoactivo(): void {
     this.modalProcesoCoactivoAbierto = false;
+    this.programarGuia();
     this.vistaDashboard = 'historial';
     if (this.empresaActiva) {
       this.cargarMisDeclaraciones();
@@ -365,15 +431,24 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   vistaDashboard: VistaPortal = 'inicio';
   eventoMenuSuperior: MouseEvent | null = null;
   borradorValidacionId: string | null = null;
-  readonly opcionesMenuSuperior: readonly VistaPortal[] = ['inicio', 'asistente', 'historial', 'notaria', 'validacion'];
-  readonly titulosVista: Record<VistaPortal, string> = {
-    inicio: 'Inicio',
-    asistente: 'Nueva declaración',
-    historial: 'Mis declaraciones',
-    notaria: 'Notaría',
-    validacion: 'Validación de Planilla Salarial',
-    endeudamiento: 'Planillas de Endeudamiento',
-  };
+  get opcionesMenuSuperior(): readonly VistaPortal[] {
+    return this.esEmpresaPublica
+      ? ['inicio', 'asistente', 'historial', 'validacion', 'notificaciones', 'guia', 'reglamento', 'notaria']
+      : ['inicio', 'asistente', 'historial', 'notaria'];
+  }
+  get titulosVista(): Record<VistaPortal, string> {
+    return {
+      inicio: 'Inicio',
+      asistente: 'Nueva declaración',
+      historial: 'Mis declaraciones',
+      notaria: 'Notaría',
+      validacion: 'Validación de Planilla Salarial',
+      notificaciones: 'Notificaciones',
+      guia: 'Guía de usuario',
+      reglamento: 'Reglamento',
+      endeudamiento: 'Planillas de Endeudamiento',
+    };
+  }
   periodoEndeudamientoActivo: { gestion: number; mes: number; label: string } | null = null;
   nominaEndeudamiento: Array<{
     nro: number;
@@ -552,6 +627,35 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private claveLiquidacion = '';
   private versionConsulta = 0;
   private temporizadorMora?: ReturnType<typeof setTimeout>;
+  private temporizadorGuia?: ReturnType<typeof setTimeout>;
+  private readonly portalTour = inject(PortalTourService);
+  private readonly detectorCambios = inject(ChangeDetectorRef);
+
+  iniciarGuiaInteractiva(): void {
+    this.programarGuia(true);
+  }
+
+  private programarGuia(manual = false): void {
+    const empresa = this.empresaActiva;
+    if (!empresa || this.pantalla !== 'dashboard' || this.cuentaCongelada || this.modalProcesoCoactivoAbierto) return;
+    const empresaKey = String(empresa.id);
+    if (!manual && !this.portalTour.debeMostrarAutomaticamente(empresaKey)) return;
+
+    clearTimeout(this.temporizadorGuia);
+    this.temporizadorGuia = setTimeout(() => {
+      if (this.empresaActiva?.id !== empresa.id || this.pantalla !== 'dashboard' || this.cuentaCongelada || this.modalProcesoCoactivoAbierto) return;
+      if (this.vistaDashboard === 'inicio') {
+        this.abrirVistaDashboard(this.procesoCoactivoActivo ? 'historial' : 'asistente');
+        this.detectorCambios.detectChanges();
+      }
+      this.portalTour.iniciarTour({ empresaKey, manual, procesoCoactivoActivo: this.procesoCoactivoActivo, empresaPublica: this.esEmpresaPublica });
+    }, manual ? 0 : 500);
+  }
+
+  private cancelarGuia(): void {
+    clearTimeout(this.temporizadorGuia);
+    this.portalTour.destruirTour();
+  }
   private readonly sanitizer = inject(DomSanitizer);
   private focoAnteriorPdf?: HTMLElement;
 
@@ -594,6 +698,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   private restauracionSesion?: Subscription;
 
   ngOnDestroy(): void {
+    this.cancelarGuia();
     this.restauracionSesion?.unsubscribe();
     this.consultaPagador?.unsubscribe();
     this.cerrarPrevisualizacionPdf();
@@ -756,49 +861,73 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   // --- Autenticación Patronal ---
 
   mostrarDemo = false;
-  private accesosQaConsultados = false;
-  cuentasDemo: readonly { patronal: string; empresa: string; nit: string; contrasena?: string }[] = [
-    { patronal: '420-01-0001', empresa: 'Empresa Pública Nacional de Vialidad (EPNV)', nit: '5010101003' },
-    { patronal: '410-01-0001', empresa: 'Constructora Vial Andina S.A.', nit: '5010101001' },
-    { patronal: '814-01-0001', empresa: 'Logística y Transportes Illimani S.R.L.', nit: '5010101002' },
-    { patronal: '450-07-0001', empresa: 'Corporación Caminera del Sur S.A.M.', nit: '5010101004' },
-    { patronal: '410-03-0001', empresa: 'Ingeniería y Puentes del Oriente S.R.L.', nit: '5010101005' },
-    { patronal: '900-01-0003', empresa: 'S Y C', nit: '100010000' },
-    { patronal: '900-01-0002', empresa: 'Servicios Integrales del Altiplano QA S.R.L.', nit: '1026111601' },
-    { patronal: '300-02-0001', empresa: 'Industrias Textiles Bolivia S.R.L.', nit: '2034567890' },
-    { patronal: '000-03-0001', empresa: 'Agropecuaria Oriental S.A.', nit: '3045678901' },
-    { patronal: '900-01-0001', empresa: 'ABC Software SRL', nit: '4056789012' },
-    { patronal: '100-01-0001', empresa: 'Empresa Minera Nacional S.A.', nit: '1023456789' }
-  ];
+  cargandoDemos = false;
+  mensajeDemos = '';
+  cuentasDemo: { patronal: string; empresa: string; nit: string; contrasena?: string }[] = [];
+
+  get ofreceAccesosDemo(): boolean {
+    return !environment.production && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  }
 
   async alternarAccesosDemo(): Promise<void> {
+    if (!this.ofreceAccesosDemo) return;
     this.mostrarDemo = !this.mostrarDemo;
-    if (!this.mostrarDemo || this.accesosQaConsultados || environment.production
-      || !['localhost', '127.0.0.1'].includes(window.location.hostname)) return;
-    this.accesosQaConsultados = true;
+    if (!this.mostrarDemo || this.cargandoDemos) return;
+
+    this.cargandoDemos = true;
+    this.mensajeDemos = '';
+    try {
+      const [compartidas, locales] = await Promise.all([
+        firstValueFrom(this.cotizacionesService.listarAccesosDemo()).catch(() => []),
+        this.cargarAccesosQa(),
+      ]);
+      const patronalesQa = new Set(locales.map(cuenta => cuenta.patronal));
+      this.cuentasDemo = [...locales, ...compartidas.filter(cuenta => !patronalesQa.has(cuenta.patronal))];
+      if (!this.cuentasDemo.length) this.mensajeDemos = 'No hay cuentas de demostración habilitadas en esta base local.';
+    } finally {
+      this.cargandoDemos = false;
+    }
+  }
+
+  private async cargarAccesosQa() {
     try {
       const respuesta = await fetch('/portal-qa.local.json', { cache: 'no-store', redirect: 'error' });
-      if (!respuesta.ok) return;
+      if (!respuesta.ok) return [];
       const accesos = await respuesta.json() as Record<string, unknown> | null;
-      if (!accesos || typeof accesos !== 'object') return;
-      const cuentas = [];
+      if (!accesos || typeof accesos !== 'object') return [];
+      const cuentas: typeof this.cuentasDemo = [];
       for (const cuenta of environment.cuentasQaPortal) {
         const contrasena = accesos[cuenta.patronal];
         if (typeof contrasena === 'string' && contrasena.length >= 8) cuentas.push({ ...cuenta, contrasena });
       }
-      this.cuentasDemo = [...cuentas, ...this.cuentasDemo];
+      return cuentas;
     } catch {
-      // El Portal puede ejecutarse sin el servidor local de QA.
+      return [];
     }
   }
 
   accesoRapidoDemo(patronal: string): void {
+    if (!this.ofreceAccesosDemo || this.cargandoLogin) return;
     const cuenta = this.cuentasDemo.find(item => item.patronal === patronal);
     if (!cuenta) return;
     this.patronalInput = patronal;
-    this.passwordInput = '12345678';
-    if (cuenta.contrasena) this.passwordInput = cuenta.contrasena;
-    this.ingresarConCredenciales();
+    this.passwordInput = cuenta.contrasena ?? '';
+    if (cuenta.contrasena) {
+      this.ingresarConCredenciales();
+      return;
+    }
+    this.cargandoLogin = true;
+    this.cotizacionesService.iniciarAccesoDemo(patronal).subscribe({
+      next: sesion => {
+        this.cargandoLogin = false;
+        this.establecerSesion(sesion);
+      },
+      error: () => {
+        this.cargandoLogin = false;
+        this.cuentasDemo = this.cuentasDemo.filter(item => item.patronal !== patronal);
+        this.mensajeDemos = 'Este acceso de demostración ya no está disponible. Abra la lista nuevamente para actualizarla.';
+      },
+    });
   }
 
   ingresarConCredenciales(): void {
@@ -878,6 +1007,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       this.iniciarTiempoReal();
       this.autogenerarPlanillaDigital();
       if (avisar) this.mostrarToast(`Bienvenido al Portal Patronal: ${this.empresaActiva?.razonSocial}`);
+      this.programarGuia();
     }
   }
 
@@ -927,6 +1057,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           this.iniciarTiempoReal();
           this.autogenerarPlanillaDigital();
           this.mostrarToast('Contraseña actualizada correctamente. Bienvenido al tablero.');
+          this.programarGuia();
         },
         error: () => {
           this.cargandoCambioPassword = false;
@@ -936,6 +1067,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   cerrarSesion(): void {
+    this.cancelarGuia();
+    this.convalidaciones = {};
+    this.contextoRectificacion = null;
+    this.pagadorAnteriorRectificacion = null;
+    this.formularioBaseRectificacion = null;
     this.consultaPagador?.unsubscribe();
     this.pagadorHistorial = null;
     this.trabajadoresPagadorHistorial = [];
@@ -974,6 +1110,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   abrirVistaDashboard(vista: VistaPortal, borradorId: string | null = null): void {
     if (this.declarandoEnLinea || this.verificandoPeriodo) return;
+    if (vista === 'validacion' && !this.esEmpresaPublica) {
+      return;
+    }
     if (vista === 'asistente' && this.procesoCoactivoActivo) {
       this.mostrarAvisoProcesoCoactivo();
       return;
@@ -1049,6 +1188,10 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           ? 'Su empresa se encuentra al día hasta el período actual. No tiene declaraciones pendientes.'
           : this.periodoSeleccionadoInfo()?.motivoBloqueo || 'Seleccione el período habilitado por correlatividad antes de continuar.';
       this.mostrarAlerta('Período no habilitado', msg);
+      return;
+    }
+    if (paso === 2 && this.esEmpresaPublica && this.convalidacionActual?.estado !== 'VALIDADA') {
+      this.autogenerarPlanillaDigital();
       return;
     }
     if (paso === 2 && !this.trabajadoresGrilla.length && !this.cargandoAutogeneracion && !this.periodoEnEdicion?.borrador) {
@@ -1161,6 +1304,21 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.empresaTelefono = this.empresaActiva?.telefono || '';
     this.empresaZona = this.empresaCalle = this.empresaNro = '';
     this.sincronizarRepresentanteLegal();
+    if (this.formularioBaseRectificacion && this.contextoRectificacion?.gestion === periodo.gestion && this.contextoRectificacion?.mes === periodo.mes) {
+      const f = this.formularioBaseRectificacion;
+      if (f['regionalMora']) this.regionalMora = f['regionalMora'];
+      if (f['tipoTramiteCot01']) this.tipoTramiteCot01 = f['tipoTramiteCot01'];
+      if (f['formCot02Nro']) this.formCot02Nro = f['formCot02Nro'];
+      if (f['formCot03Nro']) this.formCot03Nro = f['formCot03Nro'];
+      if (f['formularioInspeccion']) this.formularioInspeccion = f['formularioInspeccion'];
+      if (f['empresaContacto']) {
+        this.empresaEmail = f['empresaContacto'].email || this.empresaEmail;
+        this.empresaTelefono = f['empresaContacto'].telefono || this.empresaTelefono;
+        this.empresaZona = f['empresaContacto'].zona || this.empresaZona;
+        this.empresaCalle = f['empresaContacto'].calle || this.empresaCalle;
+        this.empresaNro = f['empresaContacto'].nro || this.empresaNro;
+      }
+    }
     this.recalcularEnVivo();
     this.onPeriodoChange();
   }
@@ -1304,6 +1462,16 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       return;
     }
     if (this.pasoActual !== 1 || this.declarandoEnLinea || this.verificandoPeriodo) return;
+    if (this.contextoRectificacion && (item.gestion !== this.contextoRectificacion.gestion || item.mes !== this.contextoRectificacion.mes)) {
+      this.mostrarAlerta(
+        'Período en rectificación',
+        `Se encuentra rectificando el período ${this.nombreMes(this.contextoRectificacion.mes)} ${this.contextoRectificacion.gestion}. Complete esta presentación antes de seleccionar otro período.`
+      );
+      return;
+    }
+    if (this.contextoRectificacion && this.estaSeleccionado(item)) {
+      return;
+    }
     const seleccionado = this.estaSeleccionado(item);
     if (!seleccionado && !this.puedeSeleccionarPeriodo(item)) {
       this.mostrarAlerta('Período bloqueado', item.motivoBloqueo || 'Por correlatividad, debe regularizar primero el período sugerido.');
@@ -1333,9 +1501,30 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     const gestionObj = Number(dec.periodoGestion ?? dec.pls_periodo_gestion);
     const mesObj = Number(dec.periodoMes ?? dec.pls_periodo_mes);
     if (!gestionObj || !mesObj) return;
+    const estadoDec = String(dec.estado ?? dec.pls_estado ?? '').toUpperCase();
+    delete this.convalidaciones[`${gestionObj}-${String(mesObj).padStart(2, '0')}`];
     this.vistaDashboard = 'asistente';
     this.menuMovilAbierto = false;
     this.reiniciarDeclaracion();
+    if (estadoDec === 'RECHAZADA' || estadoDec === 'OBSERVADA') {
+      this.contextoRectificacion = {
+        gestion: gestionObj,
+        mes: mesObj,
+        estado: estadoDec,
+        codigoAnterior: dec.codigoTramite || null,
+        motivo: dec.decision?.motivo || dec.motivoRechazo || null,
+        fechaDecision: dec.decision?.fecha || null,
+      };
+      this.pagadorAnteriorRectificacion = dec.representantePagador || null;
+      this.formularioBaseRectificacion = dec.portalDatos?.formulario || null;
+    } else {
+      this.contextoRectificacion = null;
+      this.pagadorAnteriorRectificacion = null;
+      this.formularioBaseRectificacion = null;
+    }
+    if (!this.diagnosticoPeriodos) {
+      this.cargarPeriodosSugeridos(true);
+    }
     const periodo = { gestion: gestionObj, mes: mesObj };
     this.periodosSeleccionados = [periodo];
     this.abrirPeriodo(periodo);
@@ -1376,6 +1565,12 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaNomina?.unsubscribe();
     this.consultaNomina = this.cotizacionesService
       .autogenerarPlanillaPortal(this.empresaActiva.id, this.gestion, this.mes)
+      .pipe(switchMap(data => this.esEmpresaPublica
+        ? this.validacionPlanillas.periodo(this.periodoValidacion).pipe(map(ficha => {
+          this.convalidaciones[this.periodoValidacion] = ficha;
+          return { ...data, trabajadores: ficha.trabajadores || [], origenDatos: 'PLANILLA_CONVALIDADA',
+            descripcionOrigen: ficha.mensaje || 'Planilla salarial convalidada contra Afiliaciones.' };
+        })) : of(data)))
       .subscribe({
         next: (data) => {
           this.cargandoAutogeneracion = false;
@@ -1866,6 +2061,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       : this.fechaPagoMora;
     return {
       versionPortal: this.versionPortal,
+      convalidacion: this.esEmpresaPublica ? { id: this.convalidacionActual?.id, version: this.convalidacionActual?.version } : undefined,
       gestion: this.gestion,
       mes: this.mes,
       fechaPago: fechaPagoValida,
@@ -1988,6 +2184,8 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
           return;
         }
         this.declaracionFinalizada = declaraciones;
+        this.contextoRectificacion = null;
+        this.formularioBaseRectificacion = null;
         this.cerrarPrevisualizacionPdf();
         this.actualizarDocumentosRevision();
         this.cargarMisDeclaraciones();
@@ -2099,6 +2297,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   iniciarOtraDeclaracion(): void {
+    this.contextoRectificacion = null;
+    this.pagadorAnteriorRectificacion = null;
+    this.formularioBaseRectificacion = null;
     this.reiniciarDeclaracion();
     this.cargarPeriodosSugeridos(false);
   }
@@ -2114,8 +2315,6 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       'APROBADA',
       'PARCIAL',
       'VIGENTE',
-      'OBSERVADA',
-      'RECHAZADA',
       'EN_MORA',
     ].includes(estado);
   }

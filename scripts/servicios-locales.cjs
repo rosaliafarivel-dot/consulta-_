@@ -21,7 +21,8 @@ async function start(name, cwd, args, url) {
   }
   const log = fs.openSync(path.join(local, `${name}.log`), 'a');
   const child = spawn(process.execPath, args, {
-    cwd, detached: true, windowsHide: true, stdio: ['ignore', log, log]
+    cwd, detached: true, windowsHide: true, stdio: ['ignore', log, log],
+    env: name === 'backend' ? { ...process.env, PORTAL_ACCESOS_DEMO: '1' } : process.env
   });
   child.on('error', error => console.error(`${name}: ${error.message}`));
   child.unref();
@@ -40,9 +41,8 @@ async function start(name, cwd, args, url) {
 
 (async () => {
   await start('backend', path.join(root, 'backend'), ['src/server.js'], 'http://localhost:3011/api/health');
-  await start('frontend', path.join(root, 'integra'), [
+  await start('frontend', path.join(root, 'frontend'), [
     'node_modules/@angular/cli/bin/ng.js', 'serve', '--host', '127.0.0.1', '--port', '4211'
   ], 'http://localhost:4211/portal-empleador');
   console.log('Portal: http://localhost:4211/portal-empleador');
-  setInterval(() => {}, 10000);
 })().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -1,5 +1,5 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { SeleccionPagador, TrabajadorPagador } from '../../../core/models/representante-pagador.model';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { RepresentantePagador, SeleccionPagador, TrabajadorPagador } from '../../../core/models/representante-pagador.model';
 
 @Component({
   selector: 'app-selector-pagador',
@@ -37,9 +37,10 @@ import { SeleccionPagador, TrabajadorPagador } from '../../../core/models/repres
     div input, select { min-height: 42px; padding: 6px; width: 100%; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--text-primary); background: var(--surface-raised); }
   `],
 })
-export class SelectorPagadorComponent {
+export class SelectorPagadorComponent implements OnChanges {
   @Input() ocupado = false;
   @Input() trabajadores: readonly TrabajadorPagador[] = [];
+  @Input() inicial: (Partial<RepresentantePagador> & { personaId?: number | null }) | null = null;
   @Output() seleccion = new EventEmitter<SeleccionPagador | null>();
   tipo: SeleccionPagador['tipo'] = 'TRABAJADOR';
   personaId: number | null = null;
@@ -47,6 +48,28 @@ export class SelectorPagadorComponent {
   nombre = '';
   documento = '';
   complemento = '';
+  private editadoManualmente = false;
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['inicial']) this.editadoManualmente = false;
+    if (!this.inicial || this.editadoManualmente) return;
+    if (this.inicial.tipo === 'OTRO' && this.inicial.nombre && this.inicial.documento) {
+      this.tipo = 'OTRO';
+      this.nombre = this.inicial.nombre;
+      this.documento = this.inicial.documento;
+      this.complemento = this.inicial.complemento || '';
+      this.actualizar();
+    } else if (this.inicial.tipo === 'TRABAJADOR' && this.trabajadores.length) {
+      const encontrado = this.trabajadores.find(t =>
+        (this.inicial?.personaId && t.personaId === this.inicial.personaId)
+        || (this.inicial?.documento && t.documento === this.inicial.documento && (t.complemento || '') === (this.inicial.complemento || ''))
+      );
+      if (encontrado) {
+        this.tipo = 'TRABAJADOR';
+        this.personaId = encontrado.personaId;
+        this.actualizar();
+      }
+    }
+  }
   private normalizar(valor: string): string {
     return valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
   }
@@ -61,7 +84,7 @@ export class SelectorPagadorComponent {
     return p?.nombre && p.documento ? `${p.nombre} · ${p.documento}${p.complemento ? '-' + p.complemento : ''}` : '';
   }
   filtrar(busqueda: string): void { this.busqueda = busqueda; }
-  elegir(tipo: SeleccionPagador['tipo']): void { this.tipo = tipo; this.actualizar(); }
+  elegir(tipo: SeleccionPagador['tipo']): void { this.editadoManualmente = true; this.tipo = tipo; this.actualizar(); }
   actualizar(): void {
     const nombre = this.nombre.trim(), documento = this.documento.trim(), complemento = this.complemento.trim();
     if (this.tipo === 'TRABAJADOR') {

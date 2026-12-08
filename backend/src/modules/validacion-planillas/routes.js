@@ -14,8 +14,8 @@ const procesos = new Set();
 const tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 router.use((req, res, next) => {
-  if (!['PUBLICO', 'PRIVADO'].includes(req.portal.contextoEmpresa)) {
-    return next(new ApiError(403, 'tipo_empresa_no_segmentado', 'Revise el tipo de empleador registrado en Afiliaciones para usar esta herramienta.'));
+  if (req.portal.contextoEmpresa !== 'PUBLICO') {
+    return next(new ApiError(403, 'solo_empresa_publica', 'La validación de planilla salarial está habilitada únicamente para empresas públicas.'));
   }
   next();
 });
@@ -62,6 +62,7 @@ const enviarXlsx = (nombre, operacion) => asyncHandler(async (req, res) => {
 
 router.get('/plantilla', enviarXlsx('plantilla-validacion-planilla.xlsx', () => generarExcel()));
 router.get('/campos', responder(() => CAMPOS));
+router.get('/periodo/:periodo', responder(req => require('./convalidacion').consultar(require('../../config/prisma-client'), req.portal, req.params.periodo)));
 router.get('/', responder(req => servicio.listar(req.portal, req.query)));
 router.post('/', limitarSubida, responder(req => servicio.crear(req.portal, req.body.periodo, req.file, req.body.nombre)));
 router.get('/:id', responder(req => servicio.obtener(req.portal, req.params.id)));

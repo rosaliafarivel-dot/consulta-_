@@ -19,6 +19,8 @@ import { PortalDocumentosPdfService } from './services/portal-documentos-pdf.ser
 import jsPDF from 'jspdf';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
 import { DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
+import { ValidacionPlanillasService } from './validacion-planillas.service';
+import { PortalTourService } from './portal-tour.service';
 
 describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => {
   let fixture: ComponentFixture<PortalEmpleadorPage>;
@@ -28,6 +30,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   let verificar: jasmine.Spy;
   let presentar: jasmine.Spy;
   let storage: jasmine.SpyObj<StorageService>;
+  let guia: jasmine.SpyObj<PortalTourService>;
   const resultado: ResultadoMoraPortal = {
     fechaPago: '2026-10-29', diasRetrasoMora: 29, esPeriodoEnMora: true,
     factorUfvMora: 1.00399832, aporteBaseMora: 400, aporteActualizadoMora: 401.5993,
@@ -55,6 +58,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   });
 
   beforeEach(async () => {
+    guia = jasmine.createSpyObj<PortalTourService>('PortalTourService', ['debeMostrarAutomaticamente', 'iniciarTour', 'destruirTour']);
     storage = jasmine.createSpyObj<StorageService>('StorageService', ['obtener', 'guardar']);
     storage.obtener.and.returnValue(null);
     storage.obtener.withArgs('portal_vista_identificacion').and.returnValue('expandida');
@@ -65,10 +69,12 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       declarations: [PortalEmpleadorPage, EvolucionMoraComponent, ValidacionPlanillasComponent, SelectorPagadorComponent],
       imports: [CommonModule, FormsModule, HttpClientTestingModule, IonicModule.forRoot({ animated: false })],
       providers: [{ provide: TiempoRealPlanillasService, useValue: { observar: () => EMPTY } },
+        { provide: PortalTourService, useValue: guia },
         { provide: Router, useValue: {} },
         { provide: StorageService, useValue: storage },
         { provide: CotizacionesService, useValue: {
           listarEmpresasDemoPortal: () => of([]),
+          listarAccesosDemo: () => of([]),
           listarMisDeclaracionesPortal: () => of([]),
           obtenerHabilitacionConvenioPortal: () => of({ habilitado: false }),
           autogenerarPlanillaPortal: () => of({ trabajadores: [] }),
@@ -95,6 +101,30 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture?.destroy();
   });
 
+  it('recupera la planilla validada del periodo publico y conserva su referencia', () => {
+    dashboard(); page.empresaActiva!.contextoEmpresa = 'PUBLICO'; page.gestion = 2026; page.mes = 1;
+    const consulta = spyOn(TestBed.inject(ValidacionPlanillasService), 'periodo').and.returnValue(of({
+      id: 'planilla-qa', version: 3, estado: 'VALIDADA', mensaje: '', trabajadores: [trabajador()],
+    }));
+    page.autogenerarPlanillaDigital();
+    expect(consulta).toHaveBeenCalledOnceWith('2026-01');
+    expect(page.trabajadoresGrilla[0].haberBasico).toBe(4000);
+    expect(page.convalidacionActual?.version).toBe(3);
+    expect(page.origenAutogeneracion).toBe('PLANILLA_CONVALIDADA');
+  });
+  it('no sustituye una planilla publica observada por datos del padron', () => {
+    dashboard(); page.empresaActiva!.contextoEmpresa = 'PUBLICO';
+    spyOn(TestBed.inject(ValidacionPlanillasService), 'periodo').and.returnValue(of({
+      estado: 'OBSERVADA', mensaje: 'Resuelva las observaciones', trabajadores: [],
+    }));
+    page.autogenerarPlanillaDigital();
+    expect(page.trabajadoresGrilla).toEqual([]);
+    expect(page.convalidacionActual?.estado).toBe('OBSERVADA');
+  });
+  it('conserva el flujo privado sin consultar convalidaciones', () => {
+    dashboard(); const consultar = spyOn(TestBed.inject(ValidacionPlanillasService), 'periodo');
+    page.autogenerarPlanillaDigital(); expect(consultar).not.toHaveBeenCalled();
+  });
   function dashboard(): void {
     page.empresaActiva = {
       emp_id: 1, id: 1, razonSocial: 'Empresa de prueba de interfaz',
@@ -357,6 +387,19 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
       numeroPatronal: '900-01-9802', contrasena: claveFixture,
     });
   });
+  it('abre una sesión demo compartida con el patronal y sin enviar contraseña', async () => {
+    const cuenta = { patronal: '900-01-0002', empresa: 'Demo compartida', nit: '1026111601' };
+    const iniciarAccesoDemo = jasmine.createSpy('iniciarAccesoDemo').and.returnValue(EMPTY);
+    Object.assign(TestBed.inject(CotizacionesService), { listarAccesosDemo: () => of([cuenta]), iniciarAccesoDemo });
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 404 }));
+    await page.alternarAccesosDemo();
+    fixture.detectChanges();
+
+    element.querySelector<HTMLButtonElement>('.chip-demo')!.click();
+
+    expect(iniciarAccesoDemo).toHaveBeenCalledOnceWith(cuenta.patronal);
+    expect(page.passwordInput).toBe('');
+  });
   it('no inventa una sesión ante un cambio de contraseña sin token confirmado', () => {
     page.empresaActiva = { id: 1, emp_id: 1, razonSocial: 'QA', nit: 'QA', numeroPatronal: 'QA' };
     page.pantalla = 'cambio-password'; page.passwordActual = 'AnteriorQA!'; page.passwordNuevo = page.passwordConfirmar = 'NuevaClaveQA!';
@@ -609,11 +652,33 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(element.querySelector('.periodo-fallback-badge')).not.toBeNull();
   });
 
-  it('cambia entre historial y asistente sin sección de plantilla Excel y conserva la sesión', () => {
+  it('abre manualmente la guía interactiva desde el menú lateral', fakeAsync(() => {
+    dashboard();
+    element.querySelector<HTMLButtonElement>('[data-tour="btn-guia-interactiva"]')!.click();
+    tick();
+    expect(guia.iniciarTour).toHaveBeenCalledWith(jasmine.objectContaining({ empresaKey: '1', manual: true }));
+  }));
+
+  it('cambia entre historial y asistente sin sección de plantilla Excel y diferencia menú lateral público y privado', () => {
     dashboard();
     expect(element.querySelector('.nav-resources')).toBeNull();
-    const nav = element.querySelectorAll<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button');
-    expect(nav.length).toBe(3);
+    let nav = element.querySelectorAll<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button');
+    expect(nav.length).toBe(5);
+    expect(Array.from(nav).map(b => b.textContent?.trim())).toEqual(['Inicio', 'Nueva declaración', 'Mis declaraciones', 'Notaría', 'Guía interactiva']);
+
+    page.empresaActiva!.contextoEmpresa = 'PUBLICO';
+    fixture.detectChanges();
+    nav = element.querySelectorAll<HTMLButtonElement>('nav[aria-label="Gestión de cotizaciones"] > button');
+    expect(nav.length).toBe(9);
+    expect(Array.from(nav).map(b => b.textContent?.trim())).toEqual([
+      'Inicio', 'Nueva declaración', 'Mis declaraciones', 'Validación de Planilla Salarial',
+      'Notificaciones', 'Guía de usuario', 'Reglamento', 'Notaría', 'Guía interactiva',
+    ]);
+    nav[4].click();
+    fixture.detectChanges();
+    expect(page.vistaDashboard).toBe('notificaciones');
+    expect(element.querySelector('.portal-notaria-vacia')?.textContent).toContain('Notificaciones');
+
     nav[2].click();
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('historial');
@@ -623,6 +688,88 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
     expect(page.vistaDashboard).toBe('asistente');
     expect(page.empresaActiva?.numeroPatronal).toBe('PRUEBA');
+  });
+
+  it('presenta los escenarios A, B/D y C de Convalidación de planillas y bloquea el avance público cuando no está validada', () => {
+    dashboard();
+    page.empresaActiva!.contextoEmpresa = 'PUBLICO';
+    page.gestion = 2026;
+    page.mes = 2;
+    page.convalidaciones['2026-02'] = {
+      estado: 'SIN_PLANILLA',
+      mensaje: 'No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.',
+      trabajadores: [],
+    };
+    fixture.detectChanges();
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain(
+      'No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.'
+    );
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain('Ir a Convalidación de planillas');
+    expect(element.querySelector<HTMLButtonElement>('.step-actions .btn-primary')!.disabled).toBeTrue();
+
+    page.convalidaciones['2026-02'] = {
+      id: 'borrador-obs', version: 2, periodo: '2026-02', nombreArchivo: 'planilla-feb.xlsx',
+      estado: 'OBSERVADA', mensaje: 'Resuelva las observaciones pendientes y vuelva a validar la planilla antes de continuar.',
+      resumen: { declaradas: 2, validadas: 1, incorrectas: 1, omitidas: 0, duplicadas: 0, subsanadas: 0, observaciones: 1, avance: 50 },
+      observaciones: [{ id: 'OBS-1', registroId: 'r1', hoja: 'Planilla', fila: 3, celda: 'E3', documento: '991100', nombre: 'Juan Perez', etiqueta: 'Haber básico', oficial: null, codigo: 'SALARIO_INVALIDO', detalle: 'El haber básico debe ser mayor a cero.', accion: 'Corrija el importe.', estado: 'PENDIENTE' }],
+      trabajadores: [],
+    };
+    fixture.detectChanges();
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain('Subsanar observaciones');
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain('El haber básico debe ser mayor a cero.');
+    expect(element.querySelector<HTMLButtonElement>('.step-actions .btn-primary')!.disabled).toBeTrue();
+
+    page.convalidaciones['2026-02'] = {
+      id: 'borrador-ok', version: 3, periodo: '2026-02', nombreArchivo: 'planilla-feb.xlsx',
+      fechaConvalidacion: '2026-03-05T14:30:00Z', estado: 'VALIDADA', mensaje: '',
+      trabajadores: [trabajador()],
+    };
+    page.trabajadoresGrilla = [trabajador()];
+    page.recalcularEnVivo();
+    fixture.detectChanges();
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain('planilla-feb.xlsx');
+    expect(element.querySelector('.convalidacion-vinculo-card')?.textContent).toContain('Versión 3');
+    const btnContinuar = element.querySelector<HTMLButtonElement>('.step-actions .btn-primary')!;
+    expect(btnContinuar.disabled).toBeFalse();
+    expect(btnContinuar.textContent).toContain('Continuar declaración');
+  });
+
+  it('muestra tarjeta destacada de declaración rechazada con Volver a declarar, fija el período y conserva el representante/pagador', () => {
+    dashboard();
+    page.vistaDashboard = 'historial';
+    page.misDeclaraciones = [{
+      codigoTramite: 'NTC-LP-26-000088',
+      periodoGestion: 2026,
+      periodoMes: 2,
+      numeroEmpleados: 1,
+      subtotalAporteGeneral: 400,
+      subtotalAporteDiferenciaSmn: 0,
+      totalAporteConsolidado: 400,
+      estado: 'RECHAZADA',
+      editableEnPortal: true,
+      motivoRechazo: 'Diferencia en depósito bancario',
+      decision: { tipo: 'RECHAZADA', fecha: '2026-03-10T15:00:00Z', motivo: 'Diferencia en depósito bancario' },
+      documentosAfectados: [{ tipo: 'PAGO', nombre: 'Comprobante de pago', motivo: 'Importe no coincide' }],
+      representantePagador: { tipo: 'OTRO', nombre: 'Pagador Conservado QA', documento: '774411', version: 1 },
+      detalles: [],
+    }];
+    fixture.detectChanges();
+
+    const card = element.querySelector('.declaracion-atencion-card.is-rechazada')!;
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain('Rechazada');
+    expect(card.textContent).toContain('Acción pendiente');
+    expect(card.textContent).toContain('Diferencia en depósito bancario');
+    expect(card.textContent).toContain('Comprobante de pago');
+    const btnVolver = card.querySelector<HTMLButtonElement>('button')!;
+    expect(btnVolver.textContent).toContain('Volver a declarar');
+    btnVolver.click();
+    fixture.detectChanges();
+
+    expect(page.vistaDashboard).toBe('asistente');
+    expect(page.contextoRectificacion).toEqual(jasmine.objectContaining({ gestion: 2026, mes: 2, estado: 'RECHAZADA', codigoAnterior: 'NTC-LP-26-000088' }));
+    expect(page.pagadorAnteriorRectificacion).toEqual(jasmine.objectContaining({ nombre: 'Pagador Conservado QA', documento: '774411' }));
+    expect(element.querySelector('.rectificacion-contexto-banner')?.textContent).toContain('NTC-LP-26-000088');
   });
 
   it('expone el estado del menú y conserva los tres documentos de impresión', () => {
@@ -833,7 +980,7 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     fixture.detectChanges();
 
     expect(element.querySelector('.history-container .rechazo-nota')?.textContent).toContain('Falta sello bancario');
-    const btnEditar = element.querySelector<HTMLButtonElement>('button[aria-label="Corregir declaración"]')!;
+    const btnEditar = element.querySelector<HTMLButtonElement>('button[aria-label="Subsanar observaciones"]')!;
     expect(btnEditar).not.toBeNull();
     btnEditar.click();
     fixture.detectChanges();
@@ -959,9 +1106,10 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
   it('permite imprimir y descargar documentos presentados desde Mis declaraciones', () => {
     dashboard();
     page.vistaDashboard = 'historial';
-    for (const estado of ['PRESENTADA', 'PENDIENTE', 'BORRADOR', 'APROBADA', 'RECHAZADA']) {
+    for (const estado of ['PRESENTADA', 'PENDIENTE', 'BORRADOR', 'APROBADA']) {
       expect(page.puedeDescargarDocumentosHistorial({ estado })).toBeTrue();
     }
+    expect(page.puedeDescargarDocumentosHistorial({ estado: 'RECHAZADA' })).toBeFalse();
     page.misDeclaraciones = [
       {
         id: 55,
@@ -1097,6 +1245,44 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(celdaTotalEfectivo.title).toContain('10% Nivelación');
     expect(page.totalBonosBajoSmn).toBe(1000);
     expect(page.totalAporteBonos10BajoSmn).toBe(100);
+  });
+
+  it('muestra Validar planilla salarial solo para empresas PUBLICO y la oculta en empresas PRIVADO o sin segmentar', () => {
+    page.pantalla = 'dashboard';
+    page.vistaDashboard = 'inicio';
+    page.empresaActiva = {
+      id: 10,
+      razonSocial: 'Constructora Privada S.R.L.',
+      nit: '10203040',
+      numeroPatronal: '410-01-0010',
+      tipoEmpleador: 'PRIVADO',
+      contextoEmpresa: 'PRIVADO'
+    };
+    fixture.detectChanges();
+
+    expect(page.esEmpresaPublica).toBeFalse();
+    expect(page.opcionesMenuSuperior).not.toContain('validacion');
+    expect(element.querySelector('.portal-home-validacion')).toBeNull();
+
+    page.abrirVistaDashboard('validacion');
+    expect(page.vistaDashboard).toBe('inicio');
+
+    page.vistaDashboard = 'historial';
+    fixture.detectChanges();
+    expect(element.querySelector('app-validacion-planillas')).toBeNull();
+
+    page.empresaActiva = {
+      ...page.empresaActiva,
+      razonSocial: 'Entidad Pública Estatal',
+      tipoEmpleador: 'PUBLICO',
+      contextoEmpresa: 'PUBLICO'
+    };
+    page.vistaDashboard = 'inicio';
+    fixture.detectChanges();
+
+    expect(page.esEmpresaPublica).toBeTrue();
+    expect(page.opcionesMenuSuperior).toContain('validacion');
+    expect(element.querySelector('.portal-home-validacion')).not.toBeNull();
   });
 
 });

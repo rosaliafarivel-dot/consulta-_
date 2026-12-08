@@ -91,7 +91,7 @@ export interface OperacionPlanillas {
   empresaId: number;
   tipoEmpleador?: string;
   revision: number;
-  estado: 'ABIERTA' | 'APROBADA' | 'RECHAZADA' | 'CANCELADA';
+  estado: 'ABIERTA' | 'APROBADA' | 'RECHAZADA' | 'OBSERVADA' | 'CANCELADA';
   total: string;
   periodos: DeclaracionGestion[];
   comprobantes: ComprobanteOperacion[];

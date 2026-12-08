@@ -1,6 +1,6 @@
 <p class="aviso error" role="alert" *ngIf="error">{{ error }}</p>
 <p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
-<p class="aviso" *ngIf="!disponible && !soloListado">Revise el tipo de empleador registrado en Afiliaciones para usar esta herramienta.</p>
+<p class="aviso" *ngIf="!disponible && !soloListado">Esta herramienta está habilitada únicamente para empresas públicas.</p>
 
 <ng-container *ngIf="disponible">
   <section class="panel carga" *ngIf="!soloListado && !ficha" aria-labelledby="titulo-carga-planilla">
@@ -68,6 +68,7 @@
       <div class="acciones">
         <button type="button" (click)="volver()" [disabled]="!!enviando">Ver borradores</button>
         <button type="button" (click)="validar()" [disabled]="!!enviando">Validar nuevamente</button>
+        <button class="principal" type="button" *ngIf="!soloListado && activa.estado === 'VALIDADA' && empresa.contextoEmpresa === 'PUBLICO'" (click)="continuarDeclaracion.emit(activa.periodo)" [disabled]="!!enviando">Continuar en Nueva declaración</button>
         <button type="button" (click)="descargar(true)" [disabled]="!!enviando || !activa.resumen.observaciones">Descargar Excel de subsanación</button>
         <label class="subir">Cargar Excel de subsanación
           <input type="file" (change)="elegirArchivo($event, true)" accept=".xlsx" [disabled]="!!enviando || !activa.resumen.observaciones">

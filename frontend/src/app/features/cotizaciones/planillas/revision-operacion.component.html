@@ -40,6 +40,7 @@
         <button type="button" (click)="periodosDisponibles = null" [disabled]="guardando">Cerrar</button>
       </div>
     </section>
+    <p class="error" *ngIf="op.estado === 'OBSERVADA'">Revisión observada. El empleador debe volver a presentar los períodos observados.</p>
     <p class="error" *ngIf="op.estado === 'RECHAZADA'">Revisión rechazada. Los periodos siguen pendientes de regularización.</p>
     <p class="aviso" *ngIf="op.estado === 'CANCELADA'">La revisión fue cancelada.</p>
   </article>
@@ -232,10 +233,11 @@
           <button type="button" class="aceptar" (click)="preparar('APROBADA')" [disabled]="!editable || !puedeAprobar || hayBorradores"
             aria-describedby="estado-emision-operacion">Aprobar y emitir recibo</button>
           <button type="button" class="rechazar" (click)="preparar('RECHAZADA')" [disabled]="!editable || !sinPendientes || hayBorradores">Rechazar revisión</button>
+          <button type="button" class="rechazar" (click)="preparar('OBSERVADA')" [disabled]="!editable || !sinPendientes || hayBorradores">Observar revisión</button>
         </div>
         <div *ngIf="confirmacion">
-          <label>{{ confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la revisión *' : 'Observación de aprobación (opcional)' }}
-            <textarea [(ngModel)]="motivo" [disabled]="guardando" maxlength="3000" rows="3" [required]="confirmacion === 'RECHAZADA'"></textarea>
+          <label>{{ confirmacion === 'OBSERVADA' ? 'Motivo de la observación *' : confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la revisión *' : 'Observación de aprobación (opcional)' }}
+            <textarea [(ngModel)]="motivo" [disabled]="guardando" maxlength="3000" rows="3" [required]="confirmacion !== 'APROBADA'"></textarea>
           </label>
           <label class="casilla"><input type="checkbox" [(ngModel)]="confirma" [disabled]="guardando"> Confirmo los periodos, el importe y la decisión definitiva.</label>
           <p class="error" role="alert" *ngIf="error">{{ error }}</p>

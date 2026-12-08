@@ -304,10 +304,68 @@
     background: currentColor;
   }
 
-  .status-badge.en_curso, .status-badge.pendiente, .diag-pill.warn {
-    background: var(--gestion-seleccion);
-    color: var(--gestion-enlace);
+  .status-badge.borrador, .status-badge.en_curso, .status-badge.pendiente, .diag-pill.neutral {
+    background: color-mix(in srgb, var(--text-secondary, #64748b) 14%, transparent);
+    color: var(--text-secondary, #64748b);
   }
+
+  .status-badge.observada, .status-badge.saldo_pendiente, .diag-pill.warn {
+    background: color-mix(in srgb, #d97706 16%, transparent);
+    color: var(--status-warning, #d97706);
+  }
+
+  .rectificacion-contexto-banner,
+  .convalidacion-vinculo-card,
+  .declaracion-atencion-card {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+
+  .rectificacion-contexto-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    border-left: 4px solid var(--ref-red-700, #dc2626);
+    background: var(--status-danger-soft);
+  }
+  .rectificacion-contexto-banner.is-observada {
+    border-left-color: #d97706;
+    background: color-mix(in srgb, #f59e0b 12%, var(--surface-raised));
+  }
+  .rectificacion-contexto-banner .rcb-main { display: grid; gap: 4px; }
+  .rectificacion-contexto-banner p, .rectificacion-contexto-banner small { margin: 0; }
+
+  .convalidacion-vinculo-card.is-validada { border-left: 4px solid var(--ref-green-700, #15803d); }
+  .convalidacion-vinculo-card.is-observada { border-left: 4px solid #d97706; }
+  .convalidacion-vinculo-card.is-sin-planilla { border-left: 4px solid var(--text-secondary, #64748b); }
+  .cvc-header, .dac-top, .das-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .cvc-header h3, .dac-top h3, .das-header h2 { margin: 0; font-size: 1.02rem; }
+  .cvc-sub, .cvc-mensaje, .cvc-more { margin: 6px 0; font-size: .88rem; }
+  .cvc-meta, .dac-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px 14px;
+    margin: 10px 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--portal-surface-inset);
+  }
+  .cvc-meta dt, .dac-details dt { font-size: .74rem; opacity: .76; }
+  .cvc-meta dd, .dac-details dd { margin: 2px 0 0; font-weight: 600; font-size: .88rem; }
+  .cvc-observaciones, .dac-afectados ul { margin: 8px 0; padding-left: 18px; font-size: .84rem; display: grid; gap: 4px; }
+  .cvc-actions, .dac-actions, .dac-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .dac-badges { margin-top: 0; }
+  .declaraciones-atencion-section { margin-bottom: 18px; display: grid; gap: 12px; }
+  .das-grid { display: grid; gap: 12px; }
+  .declaracion-atencion-card.is-rechazada { border-left: 4px solid var(--ref-red-700, #dc2626); }
+  .declaracion-atencion-card.is-observada { border-left: 4px solid #d97706; }
+  .dac-eyebrow { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .78; }
+  .dac-pending-tag { font-size: .74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border-subtle); }
 
   .periodo-card-note { color: var(--gestion-enlace); }
 

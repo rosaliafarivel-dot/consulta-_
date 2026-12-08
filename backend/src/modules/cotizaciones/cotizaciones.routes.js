@@ -123,6 +123,11 @@ mora.post('/:empresaId/notificar', asyncH(async (req, res) => {
 mora.get('/:empresaId/notificaciones', asyncH(async (req, res) => {
   res.json({ success: true, data: await notifMora().listarHistorialNotificaciones(req.params.empresaId) });
 }));
+mora.get('/:empresaId/nota-aviso-pdf', asyncH(async (req, res) => {
+  const etapa = req.query.etapa === 'NOTA_DE_CARGO' ? 'NOTA_DE_CARGO' : 'NOTA_DE_AVISO';
+  const doc = await notifMora().generarPdfEtapaEmpresa(req.params.empresaId, etapa, { usuarioId: req.usuario?.id ?? null });
+  return registroDocumental().enviar(res, doc);
+}));
 mora.get('/:empresaId', asyncH(async (req, res) => {
   res.json({ data: await detalleMora().consultarEmpresa(req.params.empresaId) });
 }));
@@ -226,6 +231,11 @@ const portalEmpleador = Router();
 const acceso = require('../gestion-planillas/acceso-portal');
 portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmpleadorPortal);
 const asyncPortal = require('../../middleware/async-handler');
+const demoLocal = require('../gestion-planillas/accesos-demo-locales');
+portalEmpleador.get('/accesos-demo', demoLocal.soloDemoLocal, acceso.limitarIntentos,
+  asyncPortal(async (req, res) => res.json({ data: await demoLocal.listar() })));
+portalEmpleador.post('/accesos-demo/auth', demoLocal.soloDemoLocal, acceso.limitarIntentos,
+  asyncPortal(async (req, res) => res.json({ data: await demoLocal.iniciar(req.body?.numeroPatronal) })));
 portalEmpleador.get('/sesion', acceso.autenticarPeticion, (req, res) => res.json({ data: acceso.perfilEmpresa(req.portal) }));
 portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
 portalEmpleador.use('/validacion-planillas', require('../validacion-planillas/routes'));

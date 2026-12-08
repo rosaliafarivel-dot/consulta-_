@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnInit, Output, ViewChild, afterNextRender, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, EventEmitter, Injector, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild, afterNextRender, inject } from '@angular/core';
 import { HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize, of, switchMap } from 'rxjs';
@@ -14,11 +14,13 @@ import {
   templateUrl: './validacion-planillas.component.html',
   styleUrls: ['./validacion-planillas.component.scss'],
 })
-export class ValidacionPlanillasComponent implements OnInit {
+export class ValidacionPlanillasComponent implements OnInit, OnChanges {
   @Input({ required: true }) empresa!: EmpresaPortal;
   @Input() idInicial: string | null = null;
+  @Input() periodoInicial: string | null = null;
   @Input() soloListado = false;
   @Output() abrir = new EventEmitter<string>();
+  @Output() continuarDeclaracion = new EventEmitter<string>();
   @ViewChild('panelCorreccion') private panelCorreccion?: ElementRef<HTMLElement>;
   private readonly servicio = inject(ValidacionPlanillasService);
   private readonly destruccion = inject(DestroyRef);
@@ -65,9 +67,25 @@ export class ValidacionPlanillasComponent implements OnInit {
   valores: ValoresPlanilla = {};
   confirmarRetiro = false;
 
-  get disponible(): boolean { return this.empresa.contextoEmpresa === 'PUBLICO' || this.empresa.contextoEmpresa === 'PRIVADO'; }
+  get disponible(): boolean {
+    if (this.empresa.contextoEmpresa !== undefined) {
+      return this.empresa.contextoEmpresa === 'PUBLICO';
+    }
+    return String(this.empresa.tipoEmpleador || '').trim().toUpperCase() === 'PUBLICO';
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['periodoInicial'] && !changes['periodoInicial'].firstChange && this.periodoInicial) {
+      this.periodo = this.periodoInicial;
+    }
+    if (changes['idInicial'] && !changes['idInicial'].firstChange && this.disponible) {
+      if (this.idInicial) this.seleccionar(this.idInicial);
+      else { this.ficha = null; this.cargarListado(); }
+    }
+  }
 
   ngOnInit(): void {
+    if (this.periodoInicial) this.periodo = this.periodoInicial;
     if (!this.disponible) return;
     if (this.idInicial) this.seleccionar(this.idInicial);
     else this.cargarListado();

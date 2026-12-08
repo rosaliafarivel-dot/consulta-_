@@ -144,6 +144,26 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     expect(respuesta.status).toBe(403);
   });
 
+  test('permite validacion-planillas solo a empresas con tipoEmpleador PUBLICO y rechaza PRIVADO/otros con 403', async () => {
+    prisma.accesoPortal.findUnique.mockResolvedValue({
+      ...acceso,
+      empresa: { ...acceso.empresa, tipoEmpleador: 'PUBLICO' },
+    });
+    const okPublica = await request(app).get('/api/portal-empleador/validacion-planillas/campos')
+      .set('Authorization', `Bearer ${tokenPortal}`);
+    expect(okPublica.status).toBe(200);
+
+    for (const tipoNoPublico of ['PRIVADO', 'MIXTO', 'MICROEMPRESA', '']) {
+      prisma.accesoPortal.findUnique.mockResolvedValue({
+        ...acceso,
+        empresa: { ...acceso.empresa, tipoEmpleador: tipoNoPublico },
+      });
+      const rechazo = await request(app).get('/api/portal-empleador/validacion-planillas/campos')
+        .set('Authorization', `Bearer ${tokenPortal}`);
+      expect(rechazo.status).toBe(403);
+    }
+  });
+
   test('POST /api/cotizaciones/calcular-aporte - devuelve simulación SMN por Haber Básico incluso con bonos', async () => {
     const res = await request(app)
       .post('/api/cotizaciones/calcular-aporte')

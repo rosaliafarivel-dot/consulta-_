@@ -38,11 +38,12 @@ function datosEmpresa(e) {
   return {
     mpr_id: e.id, mpr_razon_social: e.razonSocial, mpr_nit: e.nit,
     mpr_representante_legal: e.representanteLegal, mpr_direccion: e.direccion, mpr_telefono: e.telefono,
+    mpr_regional_patronal: e.regionalPatronal, mpr_tipo_empleador: e.tipoEmpleador,
   };
 }
 async function empresa(id) {
   const encontrada = await prisma.empresa.findUnique({ where: { id }, select: {
-    id: true, razonSocial: true, nit: true, representanteLegal: true, direccion: true, telefono: true,
+    id: true, razonSocial: true, nit: true, representanteLegal: true, direccion: true, telefono: true, regionalPatronal: true, tipoEmpleador: true,
   } });
   if (!encontrada) throw new ApiError(404, 'empresa_no_encontrada', 'La empresa no existe.');
   return datosEmpresa(encontrada);
@@ -248,4 +249,148 @@ async function ordenCuota(convenioId, cuotaId, solicitud, { usuario = null, empr
   });
 }
 
-module.exports = { deConvenio, deCobranza, ordenInicial, ordenCuota };
+async function notaAvisoDesdeMora({ empresaId, fila, usuarioId = null }) {
+  const id = idValido(empresaId);
+  const p = plantilla();
+  const e = await empresa(id);
+  const existente = typeof prisma.notaAviso?.findFirst === 'function'
+    ? await prisma.notaAviso.findFirst({
+      where: { empresaId: id, estado: { not: 'ANULADA' } },
+      orderBy: { id: 'desc' },
+    })
+    : null;
+  const fechaEmision = existente?.fechaEmision || new Date();
+  const numeroNota = existente?.numeroNota || `NAV-${id}-${String(fila.primerVencimientoMora || dia(fechaEmision)).replace(/[^0-9A-Za-z-]/g, '')}`;
+  const periodosLista = (fila.periodosSeleccionados || fila.detallePeriodos || []).map(per => per.periodo).filter(Boolean);
+  const periodosDetalle = (fila.periodosSeleccionados || fila.detallePeriodos || []).map(per => ({
+    periodo: per.periodo,
+    capital: Number(per.capital || 0),
+    actualizacionUfv: Number(per.actualizacionUfv || 0),
+    intereses: Number(per.intereses || 0),
+    multas: Number(per.multas || 0),
+    total: Number(per.total || 0),
+  }));
+  const doc = {
+    id: existente?.id || 0,
+    empresaId: id,
+    numeroNota,
+    fechaEmision: dia(fechaEmision),
+    montoNotificado: Number(fila.montoDeuda || 0),
+    periodosDeudores: fila.periodosEnMora || null,
+  };
+  const desglose = {
+    numeroPatronal: fila.numeroPatronal || 'S/N',
+    aportesDevengados: Number(fila.desgloseMora?.capital ?? fila.desgloseDeuda?.capital ?? 0),
+    actualizaciones: Number(fila.desgloseMora?.actualizacionUfv ?? fila.desgloseDeuda?.actualizacionUfv ?? 0),
+    intereses: Number(fila.desgloseMora?.intereses ?? fila.desgloseDeuda?.intereses ?? 0),
+    multas: Number(fila.desgloseMora?.multas ?? fila.desgloseDeuda?.multas ?? 0),
+    periodosEnMoraLista: periodosLista,
+    periodosDetalle,
+  };
+  const referencia = existente ? `AVISO:${existente.id}` : `AVISO_MORA:${id}:${fila.primerVencimientoMora || dia(fechaEmision)}`;
+  const familia = existente ? `NOTA_AVISO_${existente.id}` : `NOTA_AVISO_MORA_${id}`;
+  const datos = { doc, e, desglose };
+  return emitir({
+    origen: 'COBRANZA_MORA',
+    referencia,
+    empresaId: id,
+    tipo: 'NOTA_AVISO',
+    familia,
+    usuario: { id: usuarioId ?? null },
+    fecha: fechaEmision,
+    nombre: `Nota_de_Aviso_${(fila.numeroPatronal || id).toString().replace(/[^0-9A-Za-z_-]/g, '_')}.pdf`,
+    datos,
+    html: async () => {
+      const v = p.escaparDatosHtml(datos);
+      return p.notaAvisoHtml(v.doc, v.e, v.desglose, await obtenerLogo());
+    },
+  });
+}
+
+async function notaCargoDesdeMora({ empresaId, fila, usuarioId = null }) {
+  const id = idValido(empresaId);
+  const p = plantilla();
+  const e = await empresa(id);
+  const avisoDb = typeof prisma.notaAviso?.findFirst === 'function'
+    ? await prisma.notaAviso.findFirst({
+      where: { empresaId: id, estado: { not: 'ANULADA' } },
+      orderBy: { id: 'desc' },
+    })
+    : null;
+  const notifAviso = typeof prisma.notificacionMora?.findFirst === 'function'
+    ? await prisma.notificacionMora.findFirst({
+      where: { empresaId: id, etapaAccion: 'NOTA_DE_AVISO', estado: { in: ['ENVIADO', 'SIMULADO'] } },
+      orderBy: { enviadoEn: 'desc' },
+    })
+    : null;
+  if (!avisoDb && !notifAviso) {
+    throw new ApiError(409, 'nota_aviso_requerida', 'No se puede emitir una Nota de Cargo sin una Nota de Aviso previa.');
+  }
+  const cargoDb = typeof prisma.notaCargo?.findFirst === 'function'
+    ? await prisma.notaCargo.findFirst({
+      where: { empresaId: id, estado: { not: 'ANULADA' } },
+      orderBy: { id: 'desc' },
+    })
+    : null;
+  const fechaEmision = cargoDb?.fechaEmision || new Date();
+  const numeroNota = cargoDb?.numeroNota || `NC-${id}-${String(fila.primerVencimientoMora || dia(fechaEmision)).replace(/[^0-9A-Za-z-]/g, '')}`;
+  const montoBase = Number(fila.montoDeuda || 0);
+  const recargo3Pct = Number((montoBase * 0.03).toFixed(2));
+  const totalConRecargo = Number((montoBase + recargo3Pct).toFixed(2));
+  const periodosLista = (fila.periodosSeleccionados || fila.detallePeriodos || []).map(per => per.periodo).filter(Boolean);
+  const periodosDetalle = (fila.periodosSeleccionados || fila.detallePeriodos || []).map(per => ({
+    periodo: per.periodo,
+    capital: Number(per.capital || 0),
+    actualizacionUfv: Number(per.actualizacionUfv || 0),
+    intereses: Number(per.intereses || 0),
+    multas: Number(per.multas || 0),
+    total: Number(per.total || 0),
+  }));
+  const doc = {
+    id: cargoDb?.id || 0,
+    empresaId: id,
+    numeroNota,
+    fechaEmision: dia(fechaEmision),
+    montoBase,
+    recargo3Pct,
+    totalConRecargo,
+    observaciones: fila.periodosEnMora || null,
+  };
+  const fechaAvisoBase = avisoDb?.fechaEmision || notifAviso.enviadoEn;
+  const vinculo = {
+    id: avisoDb?.id || 0,
+    empresaId: id,
+    numeroNota: avisoDb?.numeroNota || `NAV-${id}-${String(fila.primerVencimientoMora || dia(fechaAvisoBase)).replace(/[^0-9A-Za-z-]/g, '')}`,
+    fechaEmision: dia(fechaAvisoBase),
+    archivoFirmadoFecha: dia(notifAviso?.enviadoEn || avisoDb?.archivoFirmadoFecha || fechaAvisoBase),
+  };
+  const desglose = {
+    numeroPatronal: fila.numeroPatronal || 'S/N',
+    aportesDevengados: Number(fila.desgloseMora?.capital ?? fila.desgloseDeuda?.capital ?? 0),
+    actualizaciones: Number(fila.desgloseMora?.actualizacionUfv ?? fila.desgloseDeuda?.actualizacionUfv ?? 0),
+    intereses: Number(fila.desgloseMora?.intereses ?? fila.desgloseDeuda?.intereses ?? 0),
+    multas: Number(fila.desgloseMora?.multas ?? fila.desgloseDeuda?.multas ?? 0),
+    periodosEnMoraLista: periodosLista,
+    periodosDetalle,
+  };
+  const referencia = avisoDb ? `AVISO:${avisoDb.id}` : `CARGO_MORA:${id}:${fila.primerVencimientoMora || dia(fechaEmision)}`;
+  const familia = cargoDb ? `NOTA_CARGO_${cargoDb.id}` : `NOTA_CARGO_MORA_${id}`;
+  const datos = { doc, e, vinculo, desglose };
+  return emitir({
+    origen: 'COBRANZA_MORA',
+    referencia,
+    empresaId: id,
+    tipo: 'NOTA_CARGO',
+    familia,
+    usuario: { id: usuarioId ?? null },
+    fecha: fechaEmision,
+    nombre: `Nota_de_Cargo_${(fila.numeroPatronal || id).toString().replace(/[^0-9A-Za-z_-]/g, '_')}.pdf`,
+    datos,
+    html: async () => {
+      const v = p.escaparDatosHtml(datos);
+      return p.notaCargoHtml(v.doc, v.e, v.desglose, v.vinculo, await obtenerLogo());
+    },
+  });
+}
+
+module.exports = { deConvenio, deCobranza, ordenInicial, ordenCuota, notaAvisoDesdeMora, notaCargoDesdeMora };

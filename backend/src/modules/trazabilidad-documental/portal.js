@@ -35,6 +35,7 @@ async function cotBloqueado(empresaId, gestion = null, mes = null) {
 
 async function alcancePortal(empresaId) {
   return {
+    estado: 'VIGENTE',
     expediente: { empresaId, origen: { in: ['PLANILLA_SALARIOS', 'GESTION_PLANILLAS', 'OPERACION_PAGO'] } },
     ...(await cotBloqueado(empresaId) && { tipo: { notIn: tiposRestringidos } }),
   };
@@ -81,7 +82,7 @@ async function generar(expediente, origen, tipo, usuarioId, historico = false) {
     vigente: async tx => {
       const planilla = await tx.planillaSalarios.findUnique({ where: { id: origen.id },
         select: { codigoTramite: true, presentadaEn: true, estado: true } });
-      return planilla?.codigoTramite === expediente.codigo && planilla.estado !== 'BORRADOR' &&
+        return planilla?.codigoTramite === expediente.codigo && !['BORRADOR', 'RECHAZADA', 'OBSERVADA'].includes(planilla.estado) &&
         Number(planilla.presentadaEn) === Number(new Date(expediente.presentadaEn));
     },
     nombre: tipo === 'PAQUETE_TRAMITE' ? 'Documentos_' + expediente.codigo + '.pdf' : elegidos[0].nombreArchivo,
@@ -103,28 +104,28 @@ async function generar(expediente, origen, tipo, usuarioId, historico = false) {
 
 async function propio(codigo, empresaId, tipo) {
   const planilla = await prisma.planillaSalarios.findFirst({ where: {
-    codigoTramite: codigo, empresaId, presentadaEn: { not: null }, estado: { not: 'BORRADOR' },
+    codigoTramite: codigo, empresaId, presentadaEn: { not: null }, estado: { notIn: ['BORRADOR', 'RECHAZADA', 'OBSERVADA'] },
   } });
-  const previo = !planilla && await prisma.declaracionGestion.findFirst({
-    where: { codigo, empresaId }, select: { planillaId: true, datos: true },
-  });
-  if (!planilla && !previo?.datos?.original) {
+  if (!planilla) {
     throw new ApiError(404, 'tramite_no_encontrado', 'Documento no disponible para este trámite.');
   }
   if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId, original.periodoGestion, original.periodoMes)) {
     throw new ApiError(403, 'cot01_bloqueado', 'El formulario COT-01 seguirá bloqueado hasta la cancelación del convenio.');
   }
-  const original = planilla || { ...previo.datos.original, id: previo.planillaId, empresaId };
-  return generar(expedienteDePlanilla(original), original, tipo, undefined, !planilla);
+  return generar(expedienteDePlanilla(planilla), planilla, tipo, undefined, false);
 }
 
 async function listarTramite(codigo, empresaId) {
   const declaracion = await prisma.declaracionGestion.findFirst({ where: { codigo, empresaId },
-    select: { id: true, planillaId: true } });
-  const planilla = declaracion?.planillaId ? { id: declaracion.planillaId } : await prisma.planillaSalarios.findFirst({
-    where: { codigoTramite: codigo, empresaId, presentadaEn: { not: null } }, select: { id: true },
-  });
+    select: { id: true, planillaId: true, estado: true } });
+  if (['RECHAZADA', 'OBSERVADA'].includes(declaracion?.estado)) return [];
+  const planilla = declaracion?.planillaId
+    ? await prisma.planillaSalarios.findUnique({ where: { id: declaracion.planillaId }, select: { id: true, estado: true, codigoTramite: true } })
+    : await prisma.planillaSalarios.findFirst({
+      where: { codigoTramite: codigo, empresaId, presentadaEn: { not: null } }, select: { id: true, estado: true, codigoTramite: true },
+    });
   if (!planilla && !declaracion) return [];
+  if (planilla && (['BORRADOR', 'RECHAZADA', 'OBSERVADA'].includes(planilla.estado) || planilla.codigoTramite !== codigo)) return [];
   const fuentes = [];
   if (planilla) fuentes.push({ origen: 'PLANILLA_SALARIOS', referencia: String(planilla.id) });
   if (declaracion) {
