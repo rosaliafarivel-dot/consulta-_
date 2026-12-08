@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of, catchError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
@@ -11,6 +11,12 @@ export interface CatalogoIncapacidad { contingencias: Array<{ id: number; codigo
 export class IncapacidadesService {
   private readonly base = `${environment.apiUrl}/incapacidades`;
   constructor(private http: HttpClient) {}
+  kardex(id: number) {
+    return this.http.get<{data: Array<{numeroCertificado:string; fechaInicio:string; fechaFin:string; cantidadDias:number;
+      tipoBaja:string|null; etapaMaternidad:string|null; estado:string; tipoContingencia:{nombre:string}}> }>(
+      this.base + '/asegurados/' + id + '/kardex').pipe(map(r => ({ filas:r.data, error:false })),
+      catchError(() => of({ filas:[], error:true })));
+  }
   empresaRegistrada(id: number) {
     return this.http.get<{ data: { id: number | null; razonSocial: string; origen: string } | null }>(
       `${this.base}/asegurados/${id}/empresa`).pipe(map(r => r.data));

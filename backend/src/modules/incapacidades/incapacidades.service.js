@@ -4,6 +4,7 @@ const { TRANSICIONES, soloFecha, diasInclusive, accionesPosibles } = require('..
 
 const clinico = ['admin', 'medico', 'enfermeria', 'asuss'];
 const tramite = [...clinico, 'recepcionista'];
+const codigosCertificado = ['RIESGO_PROFESIONAL', 'MATERNIDAD', 'ENFERMEDAD_COMUN'];
 const actor = (req) => ({ id: req?.usuario?.id ?? null, rol: req?.usuario?.rolCodigo ?? null, nombre: req?.usuario?.nombre ?? 'Usuario del sistema', ip: req?.ip ?? null });
 const id = (v, campo = 'El identificador') => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, 'datos_invalidos', `${campo} no es válido`); return n; };
 
@@ -20,6 +21,7 @@ function mapear(c, restringido = false) {
   const salida = {
     id: c.id, numeroCertificado: c.numeroCertificado, numeroFormulario: c.numeroFormulario,
     personaId: c.personaId, asegurado: c.persona ? { id: c.persona.id, nombreCompleto: nombre(c.persona), documento: c.persona.numeroDocumento, matricula: c.persona.matricula } : null,
+    tipoBaja: c.tipoBaja, etapaMaternidad: c.etapaMaternidad,
     empresa: c.empresa, medico: c.medico, contingencia: c.tipoContingencia,
     fechaEmision: c.fechaEmision, fechaInicio: c.fechaInicio, fechaFin: c.fechaFin, cantidadDias: c.cantidadDias,
     fechaPresentacionVigencia: c.fechaPresentacionVigencia, fechaPresentacionEmpleador: c.fechaPresentacionEmpleador,
@@ -32,10 +34,10 @@ function mapear(c, restringido = false) {
 
 async function catalogo(soloContingencias = false) {
   if (soloContingencias) return { contingencias: await prisma.tipoContingencia.findMany({
-    where: { activo: true }, select: { id: true, nombre: true, codigo: true }, orderBy: { orden: 'asc' },
+    where: { activo: true, codigo: { in: codigosCertificado } }, select: { id: true, nombre: true, codigo: true }, orderBy: { orden: 'asc' },
   }) };
   const [contingencias, medicos, empresas] = await Promise.all([
-    prisma.tipoContingencia.findMany({ where: { activo: true }, orderBy: { orden: 'asc' } }),
+    prisma.tipoContingencia.findMany({ where: { activo: true, codigo: { in: codigosCertificado } }, orderBy: { orden: 'asc' } }),
     prisma.medico.findMany({ where: { estado: 'activo' }, select: { id: true, nombre: true, apellidoPaterno: true, apellidoMaterno: true, registroProfesional: true } }),
     prisma.empresa.findMany({ where: { estado: 'alta' }, select: { id: true, razonSocial: true, nit: true } }),
   ]);
@@ -75,7 +77,7 @@ async function empresaRegistrada(personaId, db = prisma) {
     select: { empleador: { select: { id: true, razonSocial: true } } } };
   const ficha = { afiliaciones, padronLegado: { select: { datos: true } } };
   const persona = await db.persona.findUnique({ where: { id: id(personaId) }, select: {
-    ...ficha, relacionComoBeneficiario: { orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }], take: 1,
+    ...ficha, relacionComoBeneficiario: { where: { estado: 'VALIDADA', fechaFin: null }, orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }], take: 1,
       select: { titular: { select: ficha }, estado: true, fechaFin: true } },
   } });
   if (!persona) throw new ApiError(404, 'persona_no_encontrada', 'Asegurado no encontrado');
@@ -90,11 +92,18 @@ async function empresaRegistrada(personaId, db = prisma) {
     if (!valor) continue;
     const matches = await db.empresa.findMany({ where: { OR: [{ numeroPatronal: valor }, { nit: valor },
       { razonSocial: { equals: valor, mode: 'insensitive' } }] }, select: { id: true, razonSocial: true }, take: 2 });
-    return { id: matches.length === 1 ? matches[0].id : null, razonSocial: valor, origen };
+    return matches.length === 1 ? { ...matches[0], origen } : { id: null, razonSocial: valor, origen };
   }
   return null;
 }
 
+async function kardex(personaId) {
+  return prisma.certificadoIncapacidad.findMany({
+    where: { personaId: id(personaId) }, orderBy: [{ fechaInicio: 'desc' }, { id: 'desc' }],
+    select: { numeroCertificado: true, fechaInicio: true, fechaFin: true, cantidadDias: true, estado: true,
+      tipoBaja: true, etapaMaternidad: true, tipoContingencia: { select: { nombre:true } } },
+  });
+}
 async function listar(filtro = {}) {
   const where = {};
   if (filtro.estado) where.estado = String(filtro.estado);
@@ -114,12 +123,15 @@ async function crear(datos, req) {
   const inicio = soloFecha(datos.fechaInicio); const fin = soloFecha(datos.fechaFin); const dias = diasInclusive(inicio, fin);
   if (!dias) throw new ApiError(400, 'periodo_invalido', 'La fecha final debe ser igual o posterior a la fecha inicial');
   const [persona, medico, contingencia] = await Promise.all([prisma.persona.findUnique({ where: { id: personaId } }), prisma.medico.findUnique({ where: { id: medicoId } }), prisma.tipoContingencia.findUnique({ where: { id: tipoContingenciaId } })]);
-  if (!persona || !medico || !contingencia?.activo) throw new ApiError(400, 'datos_invalidos', 'Persona, médico o contingencia no válidos');
+  if (!persona || !medico || !contingencia?.activo || !codigosCertificado.includes(contingencia.codigo)) throw new ApiError(400, 'datos_invalidos', 'Persona, médico o contingencia no válidos');
+  if (!['PRIMERA','CONTINUA'].includes(datos.tipoBaja)) throw new ApiError(400,'tipo_invalido','Seleccione el tipo de baja');
+  const maternidad = contingencia.codigo === 'MATERNIDAD';
+  if (maternidad && !['PRENATAL','POSNATAL'].includes(datos.etapaMaternidad)) throw new ApiError(400,'etapa_invalida','Seleccione prenatal o posnatal');
   const empresaId = (await empresaRegistrada(personaId))?.id ?? null;
   const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
   const creado = await prisma.$transaction(async (tx) => {
     const certificado = await tx.certificadoIncapacidad.create({ data: {
-      personaId, medicoId, empresaId, tipoContingenciaId,
+      personaId, medicoId, empresaId, tipoContingenciaId, tipoBaja: datos.tipoBaja, etapaMaternidad: maternidad ? datos.etapaMaternidad : null,
       diagnosticoId: datos.diagnosticoId ? id(datos.diagnosticoId, 'El diagnóstico') : null,
       diagnosticoTexto: datos.diagnosticoTexto?.trim() || null,
       fechaEmision, fechaInicio: inicio, fechaFin: fin, cantidadDias: dias,
@@ -202,4 +214,4 @@ async function solicitarReconocimiento(certificadoId, req) {
 }
 async function listarReconocimientos() { return prisma.solicitudReconocimiento.findMany({ include: { empresa: true, certificado: { include: { persona: true } }, compensacion: true }, orderBy: { id: 'desc' }, take: 200 }); }
 
-module.exports = { catalogo, buscarOpciones, empresaRegistrada, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };
+module.exports = { kardex, catalogo, buscarOpciones, empresaRegistrada, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };

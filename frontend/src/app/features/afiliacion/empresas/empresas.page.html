@@ -129,7 +129,23 @@
       <ion-button type="button" fill="clear" [disabled]="guardando" (click)="mostrandoDesafiliacion = false">Cancelar</ion-button>
     </form>
 
-    <ion-button *ngIf="seleccionada && puedeConsultarPlanillaAfiliacion" fill="outline"
+    <p role="alert" *ngIf="seleccionada && errorAviso">{{ errorAviso }}</p>
+    <ng-container *ngIf="seleccionada && avisoTardio as aviso">
+      <ng-container *ngIf="aviso.tramites">
+        <article #notaEmpleador>
+          <h3>Aviso de presentación fuera de plazo</h3>
+          <p>{{ seleccionada?.mpr_razon_social }} · {{ aviso.tramites }} bajas presentadas después de 30 días calendario.</p>
+          <p>Importe estimado con base disponible: Bs {{ aviso.estimado | number:'1.2-2' }}.</p>
+          <p>Regla provisional sujeta a revisión: 10 % del salario mensual declarado, prorrateado por los días de atraso sobre 30 días.</p>
+          <p *ngIf="aviso.sinBase">{{ aviso.sinBase }} trámites pendientes de salario base.</p>
+        </article>
+        <ion-button fill="outline" (click)="imprimirAviso(notaEmpleador)">Imprimir aviso al empleador</ion-button>
+        <ion-button *ngIf="seleccionada?.mpr_correo_oficial && seleccionada as empresa" fill="outline"
+                    (click)="correoAviso(empresa, notaEmpleador)">Preparar correo al empleador</ion-button>
+      </ng-container>
+    </ng-container>
+    <ion-button *ngIf="seleccionada" fill="outline" routerLink="/subsidios/lotes" [queryParams]="{empresaId: seleccionada.mpr_id}">Lote de desvinculación</ion-button>
+      <ion-button *ngIf="seleccionada && puedeConsultarPlanillaAfiliacion" fill="outline"
                 (click)="vista = 'planilla-afiliacion'" [disabled]="guardando">
       <ion-icon slot="start" name="document-text-outline"></ion-icon>Planilla digital de afiliación
     </ion-button>

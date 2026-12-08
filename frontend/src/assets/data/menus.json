@@ -118,7 +118,7 @@
       "mns_ruta": "/afiliacion/bajas",
       "mns_padre_id": null,
       "mns_orden": 6,
-      "mns_activo": true
+      "mns_activo": false
     },
     {
       "mns_id": 209,

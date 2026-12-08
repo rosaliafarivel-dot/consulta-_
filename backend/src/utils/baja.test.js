@@ -106,11 +106,11 @@ describe('límite de edad de los hijos', () => {
     expect(r.fechaLimite).toBe('2026-10-15');
   });
 
-  it('con prórroga vigente se extiende, y el límite pasa a ser los 25', () => {
+  it('con ampliación vigente vence en la fecha aprobada', () => {
     const r = hijo('2007-05-10', '2027-03-01');
     expect(r.vencido).toBe(false);
     expect(r.prorrogaVigente).toBe(true);
-    expect(r.fechaLimite).toBe('2032-05-10');
+    expect(r.fechaLimite).toBe('2027-03-01');
   });
 
   it('una prórroga ya vencida no salva al hijo', () => {

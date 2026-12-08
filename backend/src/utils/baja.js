@@ -201,8 +201,10 @@ function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta 
     && diasEntre(hoy, prorrogaEstudiosHasta) >= 0
     && diasEntre(hoy, tope) >= 0;
 
-  // Con prórroga vigente el vencimiento se corre al tope de los 25.
-  const limite = prorrogaVigente ? tope : cumple(EDAD_LIMITE_HIJO);
+  const limiteOrdinario = cumple(EDAD_LIMITE_HIJO);
+  const limite = prorrogaEstudiosHasta
+    ? new Date(Math.max(limiteOrdinario.getTime(), Math.min(soloFecha(prorrogaEstudiosHasta).getTime(), tope.getTime())))
+    : limiteOrdinario;
   const diasParaVencer = diasEntre(hoy, limite);
 
   return {

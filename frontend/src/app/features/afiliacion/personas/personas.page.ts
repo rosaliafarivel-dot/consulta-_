@@ -181,12 +181,12 @@ export class PersonasPage implements OnInit, OnDestroy {
   consultandoMatricula = false;
   avisoMatricula = '';
   private readonly cambioMatricula = new Subject<string | null>();
-  private readonly cambioPlanilla = new Subject<{ numeroDocumento: string; complemento: string } | null>();
+  private readonly cambioPlanilla = new Subject<{ numeroDocumento: string; complemento: string; tipoDocumento: string } | null>();
   coincidenciasPlanilla: PersonaEnPlanilla[] = [];
   planillaSeleccionada: PersonaEnPlanilla | null = null;
   consultandoPlanilla = false;
   errorPlanilla = '';
-  private camposDesdePlanilla: { destino: Record<string, string>; campo: string; valor: string }[] = [];
+  private camposDesdePlanilla: { destino: Record<string, string>; campo: string; valor: string; anterior: string }[] = [];
   private readonly finPagina = new Subject<void>();
 
   ngOnDestroy(): void {
@@ -220,7 +220,7 @@ export class PersonasPage implements OnInit, OnDestroy {
 
     this.cambioPlanilla.pipe(
       switchMap(ci => ci ? timer(320).pipe(
-        switchMap(() => this.padron.buscarEnPlanillas(ci.numeroDocumento, ci.complemento)),
+        switchMap(() => this.padron.buscarEnPlanillas(ci.numeroDocumento, ci.complemento, ci.tipoDocumento)),
         catchError(() => of(null)),
       ) : of([])),
       takeUntil(this.finPagina),
@@ -396,12 +396,13 @@ export class PersonasPage implements OnInit, OnDestroy {
     this.resetearPlanilla();
     const rol = this.auth.obtenerRolActual()?.rls_codigo;
     if (this.vista !== 'formulario' || this.editandoId !== null || this.requiereSucursalOperacion ||
-        (rol !== 'admin' && rol !== 'recepcionista') || this.formPersona['tipoDocumento'] !== 'CI') return;
+        (rol !== 'admin' && rol !== 'recepcionista')) return;
     const numeroDocumento = this.formPersona['numeroDocumento']?.trim() || '';
     const complemento = this.formPersona['complemento']?.trim().toUpperCase() || '';
-    if (!/^\d{1,10}$/.test(numeroDocumento) || !/^[A-Z0-9]{0,16}$/.test(complemento)) return;
+    const tipoDocumento = this.formPersona['tipoDocumento'];
+    if (!(tipoDocumento === 'CI' ? /^\d{1,10}$/ : /^[A-Z0-9-]{1,40}$/i).test(numeroDocumento) || !/^[A-Z0-9]{0,16}$/.test(complemento)) return;
     this.consultandoPlanilla = true;
-    this.cambioPlanilla.next({ numeroDocumento, complemento });
+    this.cambioPlanilla.next({ numeroDocumento, complemento, tipoDocumento });
   }
 
   aplicarPlanilla(fila: PersonaEnPlanilla): void {
@@ -409,8 +410,21 @@ export class PersonasPage implements OnInit, OnDestroy {
     this.planillaSeleccionada = fila;
     if (fila.personaId) return;
 
-    const nombres = this.sugerirNombrePlanilla(fila.nombreCompleto);
-    for (const campo of CAMPOS_NOMBRE) this.completarDesdePlanilla(this.formPersona, campo, nombres[campo]);
+    if (fila.campos?.length === 17) {
+      const [, , , expedicion, nombres, primerApellido, segundoApellido, fecha, sexo, civil,
+        nacionalidad, telefono, telefonoMovil, zona, direccion, sangre, correoContacto] = fila.campos;
+      const estados: Record<string,string> = { S:'SOLTERO', C:'CASADO', D:'DIVORCIADO', V:'VIUDO' };
+      const partes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(fecha);
+      const fechaNacimiento = partes ? [partes[3], partes[2].padStart(2,'0'), partes[1].padStart(2,'0')].join('-') : fecha;
+      const sexos: Record<string,string> = { MASCULINO: 'M', FEMENINO: 'F' };
+      const datos = { nombres, primerApellido, segundoApellido, fechaNacimiento, sexo: sexos[sexo.toUpperCase()] ?? sexo.toUpperCase(),
+        lugarExpedicion: expedicion.toUpperCase(), estadoCivil: estados[civil.toUpperCase()] ?? civil.toUpperCase(),
+        nacionalidad, telefono, telefonoMovil, zona, direccion, grupoSanguineo: sangre.toUpperCase(), correoContacto };
+      for (const [campo, valor] of Object.entries(datos)) this.completarDesdePlanilla(this.formPersona, campo, valor);
+    } else {
+      const nombres = this.sugerirNombrePlanilla(fila.nombreCompleto);
+      for (const campo of CAMPOS_NOMBRE) this.completarDesdePlanilla(this.formPersona, campo, nombres[campo]);
+    }
     this.completarDesdePlanilla(this.formPersona, 'complemento', fila.complemento);
     if (!this.formAfiliacion['empleadorId']) {
       this.completarDesdePlanilla(this.formAfiliacion, 'empleadorId', String(fila.empresa.id));
@@ -452,14 +466,15 @@ export class PersonasPage implements OnInit, OnDestroy {
   }
 
   private completarDesdePlanilla(destino: Record<string, string>, campo: string, valor: string): void {
-    if (!valor || destino[campo]?.trim()) return;
+    const anterior = destino[campo] ?? '';
+    if (!valor || (anterior.trim() && !(campo === 'nacionalidad' && anterior === 'BOLIVIANA'))) return;
     destino[campo] = valor;
-    this.camposDesdePlanilla.push({ destino, campo, valor });
+    this.camposDesdePlanilla.push({ destino, campo, valor, anterior });
   }
 
   private limpiarCamposDesdePlanilla(): void {
-    for (const { destino, campo, valor } of this.camposDesdePlanilla) {
-      if (destino[campo] === valor) destino[campo] = '';
+    for (const { destino, campo, valor, anterior } of this.camposDesdePlanilla) {
+      if (destino[campo] === valor) destino[campo] = anterior;
     }
     this.camposDesdePlanilla = [];
   }

@@ -6,6 +6,17 @@
     </div>
 
     <div class="reportes">
+      <app-section-card titulo="Cuadro de afiliaciones">
+        <div class="reporte-panel">
+          <ion-select label="Reporte" [(ngModel)]="tipoCuadro" interface="popover">
+            <ion-select-option value="empresas">Empresas (empleadores)</ion-select-option>
+            <ion-select-option value="afiliados">Afiliados (población asegurada)</ion-select-option>
+          </ion-select>
+          <ion-input type="month" label="Mes de corte" [(ngModel)]="periodoCuadro"></ion-input>
+          <ion-button [disabled]="generandoCuadro || !periodoCuadro" (click)="descargarCuadro()">{{ generandoCuadro ? 'Generando…' : 'Descargar Excel' }}</ion-button>
+          <p role="alert" *ngIf="errorCuadro">{{ errorCuadro }}</p>
+        </div>
+      </app-section-card>
       <ion-segment [value]="vista" aria-label="Tipo de reporte"
         (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'">
         <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>

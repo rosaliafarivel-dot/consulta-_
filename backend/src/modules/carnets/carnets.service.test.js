@@ -1,6 +1,7 @@
 jest.mock('../../config/prisma-client', () => ({
   persona: { findUnique: jest.fn() },
   relacionFamiliar: { findMany: jest.fn() },
+  correlativoCarnet: { upsert: jest.fn() },
   carnetEmitido: { findMany: jest.fn(), createMany: jest.fn(), groupBy: jest.fn() },
   $transaction: jest.fn(),
 }));
@@ -17,26 +18,25 @@ beforeEach(() => {
   prisma.persona.findUnique.mockResolvedValue({ id: 1 });
   prisma.relacionFamiliar.findMany.mockResolvedValue([{ beneficiarioPersonaId: 2 }]);
   prisma.carnetEmitido.findMany.mockResolvedValue([]);
+  prisma.correlativoCarnet.upsert.mockResolvedValue({ ultimoNumero: 2 });
   prisma.carnetEmitido.groupBy.mockResolvedValue([
     { personaId: 1, _count: { _all: 1 } }, { personaId: 2, _count: { _all: 1 } },
   ]);
 });
 
 test('cuenta un solo carnet por cada integrante de una emisión familiar', async () => {
-  await expect(emitir(1, { operacionId, personas: [2, 1, 2] }, 8)).resolves.toEqual(totales);
+  const emisiones = [1,2].map(personaId => ({ personaId, numero: personaId, gestion: expect.any(Number), emitidoEn: expect.any(Date) }));
+  await expect(emitir(1, { operacionId, personas: [2, 1, 2] }, 8)).resolves.toEqual({ ...totales, emisiones });
   expect(prisma.carnetEmitido.createMany).toHaveBeenCalledWith({
-    data: [
-      { titularPersonaId: 1, personaId: 1, operacionId, usuarioId: 8 },
-      { titularPersonaId: 1, personaId: 2, operacionId, usuarioId: 8 },
-    ],
-    skipDuplicates: true,
+    data: emisiones.map(emision => ({...emision, titularPersonaId: 1, operacionId, usuarioId: 8})),
   });
 });
 
 test('reintenta un conflicto de serialización y no vuelve a contar una operación confirmada', async () => {
   prisma.$transaction.mockRejectedValueOnce({ code: 'P2034' });
-  prisma.carnetEmitido.findMany.mockResolvedValue([{ personaId: 1 }, { personaId: 2 }]);
-  await expect(emitir(1, { operacionId, personas: [1, 2] }, 8)).resolves.toEqual(totales);
+  const emisiones = [{ personaId: 1, numero: 7 }, { personaId: 2, numero: 8 }];
+  prisma.carnetEmitido.findMany.mockResolvedValue(emisiones);
+  await expect(emitir(1, { operacionId, personas: [1, 2] }, 8)).resolves.toEqual({ ...totales, emisiones });
   expect(prisma.$transaction).toHaveBeenCalledTimes(2);
   expect(prisma.carnetEmitido.createMany).not.toHaveBeenCalled();
 });

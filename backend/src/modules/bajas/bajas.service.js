@@ -460,15 +460,18 @@ async function vencimientos({ incluirPorVencer = true } = {}) {
  * beneficio se extiende hasta la fecha indicada, con tope a los 25 años que
  * aplica `evaluarLimiteEdad`.
  */
-async function prorrogarPorEstudios(relacionId, { hasta, observacion }, req) {
-  if (!hasta || String(hasta).trim() === '') {
-    throw new ApiError(400, 'datos_invalidos', 'La fecha hasta la que se extiende es requerida');
+async function prorrogarPorEstudios(relacionId, { institucion, tipoRespaldo, archivoId, observacion }, req) {
+  const meses = new Map([['INSTITUTO', 3], ['PRIVADA', 6], ['PUBLICA', 12]]).get(institucion);
+  if (!meses || !(tipoRespaldo === 'CERTIFICADO' || (institucion === 'PUBLICA' && tipoRespaldo === 'MATRICULA'))) {
+    throw new ApiError(400, 'respaldo_invalido', 'Seleccione la institución y el respaldo correspondiente');
   }
-  const fecha = soloFecha(hasta);
-  if (Number.isNaN(fecha.getTime())) {
-    throw new ApiError(400, 'datos_invalidos', 'La fecha de prórroga no es válida');
-  }
-  const relacion = await prisma.relacionFamiliar.findUnique({ where: { id: Number(relacionId) } });
+  if (!Number.isSafeInteger(archivoId) || !await prisma.archivoAdjunto.findFirst({ where: {
+    id: archivoId, entidadTipo: 'relacion_familiar', entidadId: Number(relacionId), tamano: { gt: 0 },
+  }})) throw new ApiError(400, 'respaldo_invalido', 'Adjunte el respaldo del beneficiario');
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+  const relacion = await prisma.relacionFamiliar.findUnique({
+    where: { id: Number(relacionId) }, include: { beneficiario: { select: { fechaNacimiento: true } } },
+  });
   if (!relacion) throw new ApiError(404, 'relacion_no_encontrada', 'La relación familiar no existe');
   if (relacion.fechaFin !== null) {
     throw new ApiError(409, 'relacion_cerrada', 'La relación ya está cerrada: no se puede prorrogar');
@@ -477,22 +480,23 @@ async function prorrogarPorEstudios(relacionId, { hasta, observacion }, req) {
     throw new ApiError(400, 'datos_invalidos', 'La prórroga por estudios sólo aplica a los hijos');
   }
 
-  const actualizada = await prisma.relacionFamiliar.update({
-    where: { id: relacion.id },
-    data: { prorrogaEstudiosHasta: fecha, observacion: texto(observacion) ?? relacion.observacion },
+  const tope = reglas.sumarMeses(relacion.beneficiario.fechaNacimiento, 12 * reglas.EDAD_LIMITE_HIJO_CON_ESTUDIOS);
+  if (aISO(tope) <= hoy) throw new ApiError(409, 'edad_limite', 'El beneficiario alcanzó el límite de edad para la ampliación');
+  const fecha = new Date(Math.min(tope, reglas.sumarMeses(hoy, meses)));
+  if (relacion.prorrogaEstudiosHasta > fecha) throw new ApiError(409, 'ampliacion_vigente', 'Ya existe una ampliación con fecha posterior');
+  return prisma.$transaction(async tx => {
+    const cambio = await tx.relacionFamiliar.updateMany({
+      where: { id: relacion.id, fechaFin: null, prorrogaEstudiosHasta: relacion.prorrogaEstudiosHasta },
+      data: { prorrogaEstudiosHasta: fecha, observacion: texto(observacion) ?? relacion.observacion },
+    });
+    if (!cambio.count) throw new ApiError(409,'relacion_modificada','La relación cambió. Actualice la bandeja.');
+    await auditoria.registrar(req, {
+      operacion: 'ACTUALIZACION', entidad: 'relacion_familiar', entidadId: relacion.id,
+      campo: 'prorrogaEstudiosHasta', valorAnterior: aISO(relacion.prorrogaEstudiosHasta), valorNuevo: aISO(fecha),
+      motivo: [institucion, tipoRespaldo, 'Adjunto ' + archivoId, texto(observacion)].filter(Boolean).join(' · '),
+    }, tx);
+    return { rlf_id: relacion.id, prorrogaEstudiosHasta: aISO(fecha) };
   });
-
-  await auditoria.registrar(req, {
-    operacion: 'ACTUALIZACION',
-    entidad: 'relacion_familiar',
-    entidadId: relacion.id,
-    campo: 'prorrogaEstudiosHasta',
-    valorAnterior: aISO(relacion.prorrogaEstudiosHasta),
-    valorNuevo: aISO(fecha),
-    motivo: texto(observacion) ?? 'Certificado de estudios vigente',
-  });
-
-  return { rlf_id: actualizada.id, prorrogaEstudiosHasta: aISO(actualizada.prorrogaEstudiosHasta) };
 }
 
 const nombreDe = (p) => (p

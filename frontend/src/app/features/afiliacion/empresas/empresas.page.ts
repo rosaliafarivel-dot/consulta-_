@@ -5,6 +5,7 @@ import { correoValido, requiereRepresentanteLegal } from '../../../core/utils/em
 import { PadronService } from '../../../core/services/padron.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { imprimirDocumento } from '../../enfermeria/print-document';
 
 @Component({
   standalone: false,
@@ -438,10 +439,28 @@ export class EmpresasPage implements OnInit {
   }
 
   verDetalle(e: Empresa): void {
-    this.mostrandoDesafiliacion = false;
     this.seleccionada = e;
+    this.avisoTardio = null;
+    this.errorAviso = '';
+    this.padron.avisoCotizacion(e.mpr_id).subscribe({
+      next: aviso => { if (this.seleccionada?.mpr_id === e.mpr_id) this.avisoTardio = aviso; },
+      error: err => { if (err.status !== 403 && this.seleccionada?.mpr_id === e.mpr_id) this.errorAviso = 'No se pudo consultar el aviso de cotizaciones.'; },
+    });
+    this.mostrandoDesafiliacion = false;
     this.form = { ...e };
     this.vista = 'detalle';
+  }
+  avisoTardio: { tramites:number; sinBase:number; estimado:number } | null = null;
+  errorAviso = '';
+  imprimirAviso(elemento: HTMLElement): void {
+    imprimirDocumento('Aviso de presentación fuera de plazo', elemento.outerHTML, 'portrait');
+  }
+  correoAviso(empresa: Empresa, elemento: HTMLElement): void {
+    const correo = empresa.mpr_correo_oficial?.trim();
+    if (!correo) return;
+    const asunto = 'INTEGRA · Aviso provisional de cotizaciones por presentación fuera de plazo';
+    window.location.href = 'mailto:' + encodeURIComponent(correo) + '?subject=' +
+      encodeURIComponent(asunto) + '&body=' + encodeURIComponent(elemento.innerText);
   }
 
   abrirNuevo(): void {

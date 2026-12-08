@@ -2,9 +2,11 @@ jest.mock('../../config/prisma-client', () => {
   const tx = {
     baja: { create: jest.fn(), update: jest.fn() },
     afiliacion: { update: jest.fn() },
-    relacionFamiliar: { update: jest.fn() },
+    relacionFamiliar: { update: jest.fn(), updateMany: jest.fn() },
+    auditoriaAfiliacion: { create: jest.fn() },
   };
   return {
+    archivoAdjunto: { findFirst: jest.fn() },
     persona: { findUnique: jest.fn() },
     afiliacion: { findFirst: jest.fn(), update: jest.fn() },
     relacionFamiliar: { findFirst: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
@@ -53,6 +55,39 @@ beforeEach(() => {
   tx.baja.update.mockResolvedValue(bajaGuardada());
   tx.afiliacion.update.mockResolvedValue({});
   tx.relacionFamiliar.update.mockResolvedValue({});
+});
+
+describe('ampliación de prestación de servicios', () => {
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-07T16:00:00Z'));
+    prisma.archivoAdjunto.findFirst.mockResolvedValue({ id: 4 });
+    prisma.relacionFamiliar.findUnique.mockResolvedValue({
+      id: 1, parentesco: 'HIJO', fechaFin: null, prorrogaEstudiosHasta: null,
+      beneficiario: { fechaNacimiento: new Date('2006-09-01') },
+    });
+    tx.relacionFamiliar.updateMany.mockResolvedValue({ count: 1 });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ['INSTITUTO','CERTIFICADO','2027-03-07'],
+    ['PRIVADA','CERTIFICADO','2027-06-07'],
+    ['PUBLICA','MATRICULA','2027-12-07'],
+    ['PUBLICA','CERTIFICADO','2027-12-07'],
+  ])('registra la fecha y el respaldo de %s con %s', async (institucion, tipoRespaldo, fecha) => {
+    const resultado = await service.prorrogarPorEstudios(1, { institucion, tipoRespaldo, archivoId: 4, observacion: 'Presentado' });
+    expect(resultado.prorrogaEstudiosHasta).toBe(fecha);
+    expect(tx.auditoriaAfiliacion.create.mock.calls[0][0].data.motivo).toContain('Adjunto 4');
+  });
+
+  it('rechaza matrícula de universidad privada y adjuntos de otra relación', async () => {
+    await expect(service.prorrogarPorEstudios(1,{ institucion:'PRIVADA',tipoRespaldo:'MATRICULA',archivoId:4 }))
+      .rejects.toMatchObject({code:'respaldo_invalido'});
+    prisma.archivoAdjunto.findFirst.mockResolvedValue(null);
+    await expect(service.prorrogarPorEstudios(1,{ institucion:'PUBLICA',tipoRespaldo:'MATRICULA',archivoId:4 }))
+      .rejects.toMatchObject({code:'respaldo_invalido'});
+    expect(tx.relacionFamiliar.updateMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('requisitos documentales', () => {

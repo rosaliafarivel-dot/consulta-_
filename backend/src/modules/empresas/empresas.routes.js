@@ -7,6 +7,14 @@ const { importarPlanilla, listarPlanillaGuardada, recuperarCarga } = require('./
 const { reporteBajasTemporales } = require('./reporte-bajas-temporales.service');
 
 const router = Router();
+router.get('/reportes/cuadro-nacional', authJwt, asyncHandler(async (req, res) => {
+  const buffer = await require('./cuadros-afiliacion').generar(req.query);
+  res.set('Cache-Control','private, no-store').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(Buffer.from(buffer));
+}));
+const { avisoCotizacion } = require('./cotizacion-tardia.service');
+router.get('/:id/cotizacion-tardia', authJwt, requireRole('admin', 'recepcionista', 'asuss'), asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ data: await avisoCotizacion(req.params.id) });
+}));
 
 router.get('/', authJwt, controller.listar);
 router.get('/reportes/bajas-temporales', authJwt, asyncHandler(async (req, res) => {

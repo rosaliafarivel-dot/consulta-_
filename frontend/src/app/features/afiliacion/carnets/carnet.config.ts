@@ -58,14 +58,6 @@ export const QR_CORRECCION: 'L' | 'M' = 'L';
 
 export type VarianteLetra = 'normal' | 'grande';
 
-export const TIPOGRAFIAS_CARNET = [
-  { valor: 'Saira', etiqueta: 'Saira condensada' },
-  { valor: 'helvetica', etiqueta: 'Helvetica' },
-  { valor: 'times', etiqueta: 'Times' },
-] as const;
-
-export type TipografiaCarnet = typeof TIPOGRAFIAS_CARNET[number]['valor'];
-
 /** Cuerpo de letra, en puntos, por variante. La grande corresponde a `credencialresp.php` del sistema anterior (8 pt). */
 export const LETRAS: Record<VarianteLetra, { etiqueta: number; valor: number }> = {
   normal: { etiqueta: 8, valor: 6.5 },
@@ -87,9 +79,4 @@ export const RECURSOS_CARNET = {
   frente: 'assets/carnet/carnet-frente-v2.jpg',
   reverso: 'assets/carnet/carnet-reverso.jpg',
   logo: 'assets/login/simbolo-caja.png',
-  fuentes: {
-    regular: 'assets/carnet/fonts/SairaExtraCondensed-Regular.ttf',
-    semibold: 'assets/carnet/fonts/SairaExtraCondensed-SemiBold.ttf',
-    bold: 'assets/carnet/fonts/SairaExtraCondensed-Bold.ttf',
-  },
 } as const;

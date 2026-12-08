@@ -33,6 +33,8 @@ export interface Derechos {
 export type CategoriaPadron = 'TITULAR' | 'BENEFICIARIO' | 'BAJA' | 'OTRO';
 
 export interface Paciente {
+  fechaBajaCarnet?: string | null;
+  fechaCesantiaCarnet?: string | null;
   categoriaPadron?: CategoriaPadron;
   id: number;
   tipoDocumento: string;

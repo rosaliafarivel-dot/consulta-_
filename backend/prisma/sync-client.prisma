@@ -4813,6 +4813,8 @@ model TipoContingencia {
 }
 
 model CertificadoIncapacidad {
+  tipoBaja String? @map("cit_tipo_baja")
+  etapaMaternidad String? @map("cit_etapa_maternidad")
   /// Sede propietaria; se asigna desde la sesión en el backend.
   sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("cit_id")

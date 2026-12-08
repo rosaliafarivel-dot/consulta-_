@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Output, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { AlertController } from '@ionic/angular';
 import {
@@ -23,6 +23,7 @@ type Vista = 'listado' | 'nueva' | 'detalle' | 'vencimientos';
   styleUrls: ['./bajas.page.scss'],
 })
 export class BajasPage implements OnInit, OnDestroy {
+  @Output() derechosModificados = new EventEmitter<void>();
   vista: Vista = 'listado';
   cargando = false;
   guardando = false;
@@ -177,24 +178,28 @@ export class BajasPage implements OnInit, OnDestroy {
     this.alCambiarCausal();
   }
 
-  async prorrogar(v: VencimientoEdad): Promise<void> {
-    const alerta = await this.alertas.create({
-      header: 'Prorrogar por estudios',
-      message: 'Indica hasta qué fecha se extiende el beneficio.',
-      inputs: [{ name: 'hasta', type: 'date', value: this.hoy(), attributes: { 'aria-label': 'Fecha de prórroga' } }],
-      buttons: [
-        { text: 'Cancelar', role: 'cancel' },
-        { text: 'Guardar', handler: ({ hasta }: { hasta: string }) => {
-          if (!hasta) { this.toast.advertencia('Indica la fecha de prórroga'); return false; }
-          this.padron.prorrogarPorEstudios(v.rlf_id, hasta).subscribe({
-            next: () => { this.toast.exito('Prórroga registrada'); this.verVencimientos(); },
-            error: err => this.toast.error(this.mensaje(err)),
-          });
-          return true;
-        } },
-      ],
+  ampliacion: VencimientoEdad | null = null;
+  institucion = 'INSTITUTO';
+  tipoRespaldo = 'CERTIFICADO';
+  notaAmpliacion = '';
+  respaldo: File | null = null;
+  prorrogar(v: VencimientoEdad): void {
+    this.ampliacion = v;
+    this.institucion = 'INSTITUTO';
+    this.tipoRespaldo = 'CERTIFICADO';
+    this.notaAmpliacion = '';
+    this.respaldo = null;
+  }
+  elegirRespaldo(event: Event): void {
+    this.respaldo = (event.target as HTMLInputElement).files?.[0] ?? null;
+  }
+  guardarAmpliacion(): void {
+    if (!this.ampliacion || !this.respaldo || this.guardando) return;
+    this.guardando = true;
+    this.padron.ampliarPrestaciones(this.ampliacion.rlf_id, this.institucion, this.tipoRespaldo, this.notaAmpliacion, this.respaldo).subscribe({
+      next: () => { this.guardando = false; this.ampliacion = null; this.derechosModificados.emit(); this.toast.exito('Ampliación registrada'); this.verVencimientos(); },
+      error: err => { this.guardando = false; this.toast.error(this.mensaje(err)); },
     });
-    await alerta.present();
   }
 
   // ── Alta ────────────────────────────────────────────────────────────
@@ -331,7 +336,7 @@ export class BajasPage implements OnInit, OnDestroy {
     }).subscribe({
       next: baja => {
         this.guardando = false;
-        this.toast.exito(baja.beneficiariosArrastrados
+        this.derechosModificados.emit(); this.toast.exito(baja.beneficiariosArrastrados
           ? `Baja registrada; ${baja.beneficiariosArrastrados} beneficiario(s) dados de baja con ella`
           : 'Baja registrada');
         this.seleccionada = baja;
@@ -368,7 +373,7 @@ export class BajasPage implements OnInit, OnDestroy {
     this.padron.anularBaja(b.baj_id, motivo).subscribe({
       next: actualizada => {
         this.guardando = false;
-        this.toast.exito('Baja anulada');
+        this.derechosModificados.emit(); this.toast.exito('Baja anulada');
         this.seleccionada = actualizada;
         this.cargar();
       },

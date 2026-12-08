@@ -1,11 +1,27 @@
 <ion-content>
   <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
     <div class="barra" *ngIf="!nueva">
-      <ion-button (click)="abrirFormulario()">
+      <ion-button fill="outline" (click)="verKardex = !verKardex; buscarKardex(null)">Kardex de bajas temporales</ion-button>
+      <ion-button (click)="verKardex = false; abrirFormulario()">
         <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nuevo certificado
       </ion-button>
     </div>
 
+    <section class="panel" *ngIf="verKardex && !nueva">
+      <h2>Kardex de bajas temporales</h2>
+      <app-selector-certificado tipo="asegurado" etiqueta="Asegurado" pista="Buscar por nombre, documento o matrícula" (seleccion)="buscarKardex($event)"></app-selector-certificado>
+      <ng-container *ngIf="historial | async as k">
+        <p *ngIf="k.error" role="alert">No se pudo cargar el kardex.</p>
+        <p *ngIf="!k.error && !k.filas.length">Sin certificados registrados.</p>
+        <ion-list *ngIf="k.filas.length">
+          <ion-item *ngFor="let c of k.filas"><ion-label class="ion-text-wrap">
+            <h3>{{ c.numeroCertificado }} · {{ c.tipoContingencia.nombre }} {{ c.etapaMaternidad | lowercase }}</h3>
+            <p>{{ c.fechaInicio | date:'dd/MM/yyyy':'UTC' }} al {{ c.fechaFin | date:'dd/MM/yyyy':'UTC' }} · {{ c.cantidadDias }} días</p>
+            <p>{{ c.tipoBaja === 'PRIMERA' ? 'Primera baja' : c.tipoBaja === 'CONTINUA' ? 'Baja continua' : 'Tipo sin registrar' }} · {{ c.estado }}</p>
+          </ion-label></ion-item>
+        </ion-list>
+      </ng-container>
+    </section>
     <form class="formulario" *ngIf="nueva" #certificado="ngForm"
           (ngSubmit)="certificado.control.markAllAsTouched(); certificado.valid && guardar()">
       <section class="panel" aria-labelledby="titulo-nuevo-cit">
@@ -31,21 +47,32 @@
               <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}</ion-select-option>
             </ion-select>
           </app-form-field>
+          <app-form-field *ngIf="maternidad" label="Etapa de maternidad" [required]="true">
+            <ion-select name="etapa" aria-label="Etapa de maternidad" required [(ngModel)]="form.etapaMaternidad">
+              <ion-select-option value="PRENATAL">Prenatal</ion-select-option><ion-select-option value="POSNATAL">Posnatal</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Tipo de baja" [required]="true">
+            <ion-select name="tipoBaja" aria-label="Tipo de baja" required [(ngModel)]="form.tipoBaja">
+              <ion-select-option value="PRIMERA">Primera baja</ion-select-option><ion-select-option value="CONTINUA">Baja continua</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field label="Cantidad de días"><output aria-live="polite">{{ cantidadDias ?? '—' }}</output></app-form-field>
           <app-form-field label="Médico" [required]="true">
             <app-selector-certificado tipo="medico" etiqueta="Médico" pista="Nombre o registro profesional"
               [bloqueado]="guardando" (seleccion)="form.medicoId = $event?.id ?? null"></app-selector-certificado>
           </app-form-field>
           <app-form-field label="Empresa">
-            <p class="empresa-registrada" role="status">{{ form.personaId ? empresaTexto : 'Sin empresa' }}</p>
+            <p class="empresa-registrada" role="status">{{ empresaTexto }}</p>
             <small class="origen" *ngIf="origenEmpresa">{{ origenEmpresa }}</small>
           </app-form-field>
-          <app-form-field label="Inicio del reposo" [required]="true" [control]="inicio.control">
-            <ion-input type="date" name="inicio" #inicio="ngModel" aria-label="Inicio del reposo" required
+          <app-form-field label="Fecha inicio" [required]="true" [control]="inicio.control">
+            <ion-input type="date" name="inicio" #inicio="ngModel" aria-label="Fecha inicio" required
                        [(ngModel)]="form.fechaInicio" [disabled]="guardando"></ion-input>
           </app-form-field>
-          <app-form-field label="Fin del reposo" [required]="true" [control]="fin.control"
+          <app-form-field label="Fecha fin" [required]="true" [control]="fin.control"
                           [error]="periodoInvalido ? 'La fecha final debe ser igual o posterior a la inicial' : null">
-            <ion-input type="date" name="fin" #fin="ngModel" aria-label="Fin del reposo" required
+            <ion-input type="date" name="fin" #fin="ngModel" aria-label="Fecha fin" required
                        [(ngModel)]="form.fechaFin" [min]="form.fechaInicio" [disabled]="guardando"></ion-input>
           </app-form-field>
           <app-form-field label="Diagnóstico clínico">

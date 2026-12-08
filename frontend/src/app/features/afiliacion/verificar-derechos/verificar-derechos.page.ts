@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
@@ -31,7 +32,16 @@ export class VerificarDerechosPage {
   error = '';
   private consultaActual = 0;
 
-  constructor(private padron: PadronService) {}
+  readonly abrirBajas: boolean;
+  bajasInicializadas = false;
+  constructor(private padron: PadronService, ruta: ActivatedRoute) {
+    this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
+    this.bajasInicializadas = this.abrirBajas;
+  }
+
+  actualizarDerechos(): void {
+    if (this.resultado?.paciente) this.elegirPersona(this.resultado.paciente.id);
+  }
 
   verificar(): void {
     const documento = this.numeroDocumento.trim();

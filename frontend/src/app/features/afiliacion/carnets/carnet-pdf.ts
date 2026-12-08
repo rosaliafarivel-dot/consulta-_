@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import {
-  CONTACTO_INSTITUCIONAL, FIRMA_AFILIACIONES, LETRAS, MARCO_FOTO, TEXTO_LEGAL, TipografiaCarnet, VarianteLetra,
+  CONTACTO_INSTITUCIONAL, FIRMA_AFILIACIONES, LETRAS, MARCO_FOTO, TEXTO_LEGAL, VarianteLetra,
 } from './carnet.config';
 import { DatosCarnet, matrizQr, tramosQr } from './carnet.util';
 
@@ -20,8 +20,6 @@ export interface RecursosPdf {
   /** Isotipo institucional PNG como data URL. */
   logoCaja: string;
   firmaAfiliaciones?: string;
-  /** Fuentes Saira ExtraCondensed (TTF) en base64. */
-  fuentes: { regular: string; semibold: string; bold: string };
 }
 
 type Doc = jsPDF;
@@ -47,8 +45,7 @@ function fechaCredencial(fecha: string): string {
 // ── Texto ────────────────────────────────────────────────────────────
 
 function estiloTexto(doc: Doc, estilo: Estilo): void {
-  const familia = doc.getFont().fontName;
-  doc.setFont(familia, estilo === 'semibold' && familia !== 'Saira' ? 'bold' : estilo);
+  doc.setFont('helvetica', estilo === 'semibold' ? 'bold' : estilo);
 }
 
 /** Achica la letra hasta que el texto cabe; si ni así, lo corta con puntos suspensivos. */
@@ -103,12 +100,6 @@ function dibujarFrente(doc: Doc, r: RecursosPdf, d: DatosCarnet, variante: Varia
   linea(doc, d.tipo === 'asegurado' ? 'CARNET DE ASEGURADO' : 'CARNET DE BENEFICIARIO', X_IZQ, 7.6, {
     estilo: 'bold', tam: 13.2, tamMin: 10, color: NEGRO, ancho: 56,
   });
-  linea(doc, d.rotulo, X_IZQ, 12.2, { estilo: 'bold', tam: 9, color: NEGRO, ancho: 45, tamMin: 7 });
-  if (d.numeroEmision) {
-    linea(doc, `N.º ${d.numeroEmision}`, 61, 12.2, {
-      estilo: 'bold', tam: 7.4, tamMin: 5.5, color: NEGRO, ancho: 25, alinear: 'right',
-    });
-  }
   doc.addImage(r.logoCaja, 'PNG', 70.3, 1.8, 8.5, 8.5);
   linea(doc, 'CAJA DE SALUD', 74.5, 12.5, { estilo: 'bold', tam: 5.8, tamMin: 5, color: NEGRO, ancho: 22, alinear: 'center' });
   linea(doc, 'DE CAMINOS Y R.A.', 74.5, 15.1, { estilo: 'bold', tam: 5.8, tamMin: 5, color: NEGRO, ancho: 25, alinear: 'center' });
@@ -134,13 +125,11 @@ function dibujarFrente(doc: Doc, r: RecursosPdf, d: DatosCarnet, variante: Varia
 
   const filas: Par[][] = [
     [{ etiqueta: 'Nombre:', valor: d.nombreCompleto }],
-    [{ etiqueta: 'Matrícula:', valor: d.matricula }, { etiqueta: 'C.I.:', valor: d.documento }],
-    [{ etiqueta: 'Regional:', valor: d.regional }, { etiqueta: 'T. de sangre:', valor: d.grupoSanguineo }],
-    [{ etiqueta: 'Empresa:', valor: d.empresa }],
+    [{ etiqueta: 'Documento identidad:', valor: d.documento }],
+    [{ etiqueta: 'Matrícula afiliado:', valor: d.matricula }],
     [{ etiqueta: 'Nº patronal:', valor: d.numeroPatronal }],
-    [{ etiqueta: 'Emitido:', valor: fechaCredencial(d.emitido) }, { etiqueta: 'Válido:', valor: fechaCredencial(d.valido) }],
-    ...(d.telefonoReferencia ? [[{ etiqueta: 'Tel. de referencia:', valor: d.telefonoReferencia }]] : []),
-    [{ etiqueta: 'Dirección:', valor: d.direccion }],
+    [{ etiqueta: 'Fecha baja:', valor: d.fechaBaja ?? null }],
+    [{ etiqueta: 'Fecha cesantía:', valor: d.fechaCesantia ?? null }],
   ];
   const PASO = 4.45;
   filas.forEach((fila, i) => dibujarPares(17.2 + i * PASO, fila));
@@ -228,6 +217,7 @@ function parrafo(doc: Doc, titulo: string, cuerpo: string, x: number, y: number,
 
 function dibujarReverso(doc: Doc, r: RecursosPdf, d: DatosCarnet): void {
   doc.addImage(r.fondoReverso, 'JPEG', 0, 0, ANCHO, ALTO);
+  linea(doc, [d.rotulo, d.numeroEmision].filter(Boolean).join(' · '), 57, 3.5, { tam: 6, ancho: 26 });
 
   const nombreTitular = d.tipo === 'asegurado' ? d.nombreCompleto : (d.titularNombre ?? d.nombreCompleto);
   const wNombre = linea(doc, 'Nombre titular:', X_IZQ, 6.1, { estilo: 'bold', tam: 7.5, color: NEGRO });
@@ -287,6 +277,12 @@ function dibujarReverso(doc: Doc, r: RecursosPdf, d: DatosCarnet): void {
 
   // Teléfonos institucionales al pie de la credencial, sobre la franja naranja.
   let x = X_IZQ;
+  [
+    'Empresa: ' + (d.empresa || '—'),
+    'Dirección: ' + (d.direccion || '—'),
+    'Regional: ' + d.regional + '   Sangre: ' + (d.grupoSanguineo || '—') + '   Tel.: ' + (d.telefonoReferencia || '—'),
+    'Emisión: ' + fechaCredencial(d.emitido) + '   Válido hasta: ' + fechaCredencial(d.valido),
+  ].forEach((dato, i) => linea(doc, dato, 29, 29.6 + i * 2, { tam: 5.5, tamMin: 4.5, ancho: 55 }));
   const yTel = 49.2;
   [['Telf. emergencias:', CONTACTO_INSTITUCIONAL.telefonoEmergencias], ['Número fijo:', CONTACTO_INSTITUCIONAL.telefonoFijo]].forEach(([et, valor]) => {
     if (!valor) return;
@@ -307,19 +303,11 @@ function dibujarReverso(doc: Doc, r: RecursosPdf, d: DatosCarnet): void {
  */
 export function construirPdf(
   JsPdf: typeof jsPDF, recursos: RecursosPdf, carnets: DatosCarnet[], variante: VarianteLetra = 'normal', vistaPrevia = false,
-  tipografia: TipografiaCarnet = 'Saira',
 ): ArrayBuffer {
   if (carnets.length === 0) throw new Error('No hay carnets para imprimir');
 
   const doc = new JsPdf({ orientation: 'landscape', unit: 'mm', format: [ANCHO, ALTO], compress: true, putOnlyUsedFonts: true });
-  if (tipografia === 'Saira') {
-    const { regular, semibold, bold } = recursos.fuentes;
-    [['Regular', 'normal', regular], ['SemiBold', 'semibold', semibold], ['Bold', 'bold', bold]].forEach(([archivo, estilo, base64]) => {
-      doc.addFileToVFS(`Saira-${archivo}.ttf`, base64);
-      doc.addFont(`Saira-${archivo}.ttf`, 'Saira', estilo);
-    });
-  }
-  doc.setFont(tipografia, 'normal');
+  doc.setFont('helvetica', 'normal');
 
   carnets.forEach((d, i) => {
     if (i > 0) doc.addPage([ANCHO, ALTO], 'landscape');

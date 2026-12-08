@@ -277,12 +277,7 @@
       </ion-segment>
 
       <div class="carnet-opciones" *ngIf="carnets.length">
-        <ion-item>
-          <ion-select label="Tipografía" labelPlacement="stacked" interface="popover" [value]="tipografia"
-                      [disabled]="opcionesBloqueadas" (ionChange)="cambiarTipografia($event.detail.value)">
-            <ion-select-option *ngFor="let letra of tipografias" [value]="letra.valor">{{ letra.etiqueta }}</ion-select-option>
-          </ion-select>
-        </ion-item>
+
         <ion-item *ngFor="let carnet of carnets; let indice = index">
           <ion-input [label]="carnets.length > 1 ? 'Teléfono de referencia de ' + carnet.nombreCompleto : 'Teléfono de referencia'"
                      labelPlacement="stacked" [value]="carnet.telefonoReferencia" type="tel" inputmode="tel" [maxlength]="30"

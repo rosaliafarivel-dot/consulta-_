@@ -1,6 +1,6 @@
 <ion-content>
   <app-page-scaffold
-    titulo="Verificar derechos"
+    titulo="Vigencia de Derechos"
     subtitulo="Consulta por documento. Cubre titulares y beneficiarios.">
 
     <div class="vigencia-layout">
@@ -120,6 +120,10 @@
           </app-section-card>
         </ng-container>
       </ng-container>
+      <details class="gestion-bajas" #panelBajas [open]="abrirBajas" (toggle)="bajasInicializadas = bajasInicializadas || panelBajas.open">
+        <summary>Gestionar bajas</summary>
+        <app-bajas *ngIf="bajasInicializadas" (derechosModificados)="actualizarDerechos()"></app-bajas>
+      </details>
     </div>
   </app-page-scaffold>
 </ion-content>

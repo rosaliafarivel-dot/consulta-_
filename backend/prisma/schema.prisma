@@ -611,7 +611,9 @@ model Persona {
 model IngresoPlanillaAfiliacion {
   sedeId          Int      @map("sede_establecimiento_id")
   empresaId       Int      @map("ipa_empresa_id")
-  numeroDocumento String   @map("ipa_numero_documento") @db.VarChar(10)
+  tipoDocumento   String   @default("CI") @map("ipa_tipo_documento")
+  campos          Json?    @map("ipa_campos")
+  numeroDocumento String   @map("ipa_numero_documento") @db.VarChar(40)
   complemento     String   @default("") @map("ipa_complemento") @db.VarChar(16)
   referencia      String   @map("ipa_referencia") @db.VarChar(80)
   nombreCompleto  String   @map("ipa_nombre_completo") @db.VarChar(200)
@@ -619,7 +621,7 @@ model IngresoPlanillaAfiliacion {
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  @@id([sedeId, empresaId, numeroDocumento, complemento])
+  @@id([sedeId, empresaId, tipoDocumento, numeroDocumento, complemento])
   @@index([numeroDocumento, sedeId, complemento], map: "ingresos_planilla_ci_sede_idx")
   @@map("ingresos_planilla_afiliacion")
 }
@@ -4946,6 +4948,8 @@ model TipoContingencia {
 }
 
 model CertificadoIncapacidad {
+  tipoBaja String? @map("cit_tipo_baja")
+  etapaMaternidad String? @map("cit_etapa_maternidad")
   /// Sede propietaria; se asigna desde la sesión en el backend.
   sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("cit_id")

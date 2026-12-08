@@ -1,5 +1,12 @@
 @use '../campos' as campos;
 
+.gestion-bajas {
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 12px;
+  summary { padding: 1rem; cursor: pointer; font-weight: 600; }
+}
 .vigencia-layout {
   display: grid;
   gap: var(--space-4);

@@ -18,6 +18,17 @@
     <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar planilla Excel</ion-button>
   </div>
   <p>Completa una fila por persona en la plantilla de 17 columnas. También puedes cargar el formato anterior de ID, nombre y número de carnet. Al volver a esta empresa verás la última planilla guardada.</p>
+  <details>
+    <summary>Guía de códigos para llenar la planilla</summary>
+    <dl>
+      <dt>Documento de identidad</dt><dd>CI · Cédula de identidad; CN · Certificado de nacimiento; P · Pasaporte; CIE · Cédula de identidad de extranjero.</dd>
+      <dt>Lugar de expedición</dt><dd>LP · La Paz, CB · Cochabamba, SC · Santa Cruz, OR · Oruro, PT · Potosí, CH · Chuquisaca, TJ · Tarija, BE · Beni, PD · Pando, EX · Extranjero.</dd>
+      <dt>Sexo</dt><dd>M · Masculino, F · Femenino.</dd>
+      <dt>Estado civil</dt><dd>S · Soltero/a, C · Casado/a, D · Divorciado/a, V · Viudo/a.</dd>
+      <dt>Fecha de nacimiento</dt><dd>Usa una fecha de Excel o escribe día/mes/año, por ejemplo 09/02/1990.</dd>
+      <dt>Número de documento</dt><dd>Escríbelo como texto para conservar los ceros iniciales. Coloca el complemento en su propia columna.</dd>
+    </dl>
+  </details>
   <p role="status" *ngIf="ocupado"><ion-spinner name="crescent"></ion-spinner> {{ leyendoGuardada ? 'Cargando planilla guardada' : 'Procesando planilla' }}</p>
   <p role="alert" *ngIf="error" class="error-planilla">{{ error }}</p>
   <p role="status" *ngIf="aviso">{{ aviso }}</p>

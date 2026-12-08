@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -17,6 +17,7 @@ import {
  * en el navegador. Acá toda búsqueda ocurre en el servidor.
  */
 export interface PersonaEnPlanilla {
+  campos?: string[] | null;
   nombreCompleto: string;
   complemento: string;
   empresa: { id: number; razonSocial: string; numeroPatronal: string | null };
@@ -122,8 +123,8 @@ export class PadronService {
     );
   }
 
-  buscarEnPlanillas(numeroDocumento: string, complemento: string): Observable<PersonaEnPlanilla[]> {
-    const params = { numeroDocumento, complemento };
+  buscarEnPlanillas(numeroDocumento: string, complemento: string, tipoDocumento = 'CI'): Observable<PersonaEnPlanilla[]> {
+    const params = { numeroDocumento, complemento, tipoDocumento };
     return this.http.get<{ data: PersonaEnPlanilla[] }>(this.base + '/personas/precarga-planilla', { params }).pipe(
       map(({ data }) => data),
     );
@@ -274,6 +275,15 @@ export class PadronService {
     );
   }
 
+  cuadroAfiliacion(tipo: string, gestion: number, mes: number) {
+    return this.http.get(this.base + '/empresas/reportes/cuadro-nacional', { params: {tipo, gestion, mes}, responseType: 'blob' });
+  }
+
+  avisoCotizacion(empresaId: number) {
+    return this.http.get<{data: {tramites:number; sinBase:number; estimado:number}}>(
+      this.base + '/empresas/' + empresaId + '/cotizacion-tardia').pipe(map(r => r.data));
+  }
+
   listarActividadesEconomicas(): Observable<{ codigo: string; nombre: string }[]> {
     return this.http.get<{ data: { codigo: string; nombre: string }[] }>(
       `${this.base}/empresas/actividades-economicas`
@@ -361,8 +371,13 @@ export class PadronService {
       .pipe(map(({ data }) => data));
   }
 
-  prorrogarPorEstudios(relacionId: number, hasta: string, observacion?: string): Observable<unknown> {
-    return this.http.post<{ data: unknown }>(`${this.base}/bajas/prorrogas/${relacionId}`,
-      { hasta, observacion }).pipe(map(({ data }) => data));
+  ampliarPrestaciones(relacionId: number, institucion: string, tipoRespaldo: string, observacion: string, respaldo: File) {
+    const form = new FormData();
+    form.append('entidadTipo', 'relacion_familiar');
+    form.append('entidadId', String(relacionId));
+    form.append('file', respaldo);
+    return this.http.post<{ data: { id: number } }>(this.base + '/archivos', form).pipe(
+      switchMap(({ data }) => this.http.post(this.base + '/bajas/prorrogas/' + relacionId,
+        { institucion, tipoRespaldo, observacion, archivoId: data.id })));
   }
 }

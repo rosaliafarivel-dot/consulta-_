@@ -8,6 +8,15 @@ const nombre = 'ANA QUISPE ÑAUPA';
 const rutaHoja = 'xl/worksheets/sheet1.xml';
 
 describe('Planilla digital de afiliación', () => {
+  it('acepta los cuatro códigos de la guía con el mismo número de documento', async () => {
+    const filas = ['CI', 'CN', 'P', 'CIE'].map(tipo => ({
+      id: '', nombre: '', documento: '', campos: [tipo, '565443344', '', 'LP', 'Abel', 'Prado', 'Molero',
+        '1990-02-09', 'M', 'S', 'BOLIVIANA', '', '', '', '', '', ''],
+    }));
+    const resultado = await revisarExcelAfiliacion(await crearExcelAfiliacion(filas));
+    expect(resultado.map(f => f.errores)).toEqual([[], [], [], []]);
+    expect(new Set(resultado.map(f => f.id)).size).toBe(4);
+  });
   it('recupera el archivo y sus columnas al abrir nuevamente la misma empresa', async () => {
     const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get', 'post']);
     const abrir = () => {

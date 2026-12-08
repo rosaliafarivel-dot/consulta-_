@@ -1,14 +1,14 @@
-<ion-content>
+<div class="gestion-bajas-contenido">
 
   <!-- LISTADO -->
   <ng-container *ngIf="vista==='listado'">
     <div class="page-header bajas-cabecera">
       <div class="page-header-left">
-        <h1 class="page-titulo">Bajas</h1>
+        <h2 class="page-titulo">Trámites de baja</h2>
         <p class="page-subtitulo" *ngIf="!cargandoListado && !errorListado">{{ bajas.length }} trámite(s)</p>
       </div>
       <div class="page-header-actions bajas-acciones">
-        <ion-button fill="outline" routerLink="/afiliacion/bajas/lotes">
+        <ion-button fill="outline" routerLink="/subsidios/lotes">
           <ion-icon slot="start" name="layers-outline"></ion-icon>Lotes de desvinculación
         </ion-button>
         <ion-button fill="outline" (click)="verVencimientos()">
@@ -176,6 +176,22 @@
         <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
       </ion-button>
       <h1 id="titulo-vencimientos">Vencimientos por edad</h1>
+      <section *ngIf="ampliacion as v" class="baja-observacion">
+        <h2>Ampliación de prestación de servicios · {{ v.beneficiario }}</h2>
+        <ion-select label="Institución" [(ngModel)]="institucion" (ionChange)="tipoRespaldo = 'CERTIFICADO'">
+          <ion-select-option value="INSTITUTO">Instituto · 3 meses</ion-select-option>
+          <ion-select-option value="PRIVADA">Universidad privada · 6 meses</ion-select-option>
+          <ion-select-option value="PUBLICA">Universidad pública · 12 meses</ion-select-option>
+        </ion-select>
+        <ion-select label="Documento de respaldo" [(ngModel)]="tipoRespaldo">
+          <ion-select-option value="CERTIFICADO">Certificado de estudios</ion-select-option>
+          <ion-select-option *ngIf="institucion === 'PUBLICA'" value="MATRICULA">Matrícula universitaria</ion-select-option>
+        </ion-select>
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png" aria-label="Adjuntar respaldo" (change)="elegirRespaldo($event)">
+        <ion-textarea label="Observaciones" [(ngModel)]="notaAmpliacion"></ion-textarea>
+        <ion-button [disabled]="guardando || !respaldo" (click)="guardarAmpliacion()">Guardar ampliación</ion-button>
+        <ion-button fill="clear" [disabled]="guardando" (click)="ampliacion = null">Cancelar</ion-button>
+      </section>
       <p *ngIf="catalogo">
         Un hijo deja de ser beneficiario a los {{ catalogo.edadLimiteHijo }} años, salvo
         certificado de estudios vigente, y nunca pasa de los {{ catalogo.edadLimiteHijoConEstudios }}.
@@ -244,7 +260,7 @@
             </td>
             <td class="vencimiento-operaciones" role="cell">
               <div class="vencimiento-botones">
-                <ion-button fill="outline" size="small" (click)="prorrogar(v)">Prorrogar</ion-button>
+                <ion-button fill="outline" size="small" (click)="prorrogar(v)">Ampliación de prestación de servicios</ion-button>
                 <ion-button *ngIf="vencidos" fill="outline" size="small" color="danger" (click)="darDeBajaPorEdad(v)">Dar de baja</ion-button>
               </div>
             </td>
@@ -380,4 +396,4 @@
     </div>
   </div>
 
-</ion-content>
+</div>

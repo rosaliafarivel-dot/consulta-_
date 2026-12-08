@@ -25,6 +25,8 @@ router.post('/:id/reingreso', authJwt, puedeGestionarReingresos, accesoSubsidios
   res.status(creado ? 201 : 200).json({ data: registro });
 }));
 
+router.get('/asegurados/:id/kardex', authJwt, accesoSubsidios, asyncHandler(async (req,res) =>
+  res.set('Cache-Control','private, no-store').json({data: await service.kardex(req.params.id)})));
 router.get('/catalogo', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.catalogo(req.query.solo === 'contingencias') })));
 router.get('/asegurados/:id/empresa', authJwt, asyncHandler(async (req, res) =>
   res.set('Cache-Control', 'private, no-store').json({ data: await service.empresaRegistrada(req.params.id) })));

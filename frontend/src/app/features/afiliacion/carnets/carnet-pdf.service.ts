@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { Injectable } from '@angular/core';
 import type { jsPDF } from 'jspdf';
-import { RECURSOS_CARNET, TipografiaCarnet, VarianteLetra } from './carnet.config';
+import { RECURSOS_CARNET, VarianteLetra } from './carnet.config';
 import { construirPdf, RecursosPdf } from './carnet-pdf';
 import { DatosCarnet } from './carnet.util';
 
@@ -36,10 +36,8 @@ export class CarnetPdfService {
         if (!respuesta.ok) throw new Error(`No se pudo cargar ${ruta} (${respuesta.status})`);
         return respuesta.arrayBuffer();
       };
-      const f = RECURSOS_CARNET.fuentes;
-      const [frente, reverso, logo, regular, semibold, bold, firma] = await Promise.all([
+      const [frente, reverso, logo, firma] = await Promise.all([
         bajar(RECURSOS_CARNET.frente), bajar(RECURSOS_CARNET.reverso), bajar(RECURSOS_CARNET.logo),
-        bajar(f.regular), bajar(f.semibold), bajar(f.bold),
         firstValueFrom(this.http.get(`${environment.apiUrl}/carnets/firma-afiliaciones`, { responseType: 'arraybuffer' })),
       ]);
       return {
@@ -47,7 +45,6 @@ export class CarnetPdfService {
         fondoReverso: `data:image/jpeg;base64,${aBase64(reverso)}`,
         logoCaja: `data:image/png;base64,${aBase64(logo)}`,
         firmaAfiliaciones: firma?.byteLength ? `data:image/png;base64,${aBase64(firma)}` : undefined,
-        fuentes: { regular: aBase64(regular), semibold: aBase64(semibold), bold: aBase64(bold) },
       };
     })().catch(err => {
       this.recursos = undefined; // si falló la red, el próximo intento vuelve a probar
@@ -57,8 +54,8 @@ export class CarnetPdfService {
   }
 
   /** PDF con frente y reverso de cada carnet, en el orden recibido. */
-  async generar(carnets: DatosCarnet[], variante: VarianteLetra, vistaPrevia = false, tipografia: TipografiaCarnet = 'Saira'): Promise<Blob> {
+  async generar(carnets: DatosCarnet[], variante: VarianteLetra, vistaPrevia = false): Promise<Blob> {
     const [JsPdf, recursos] = await Promise.all([this.cargarMotor(), this.cargarRecursos()]);
-    return new Blob([construirPdf(JsPdf, recursos, carnets, variante, vistaPrevia, tipografia)], { type: 'application/pdf' });
+    return new Blob([construirPdf(JsPdf, recursos, carnets, variante, vistaPrevia)], { type: 'application/pdf' });
   }
 }

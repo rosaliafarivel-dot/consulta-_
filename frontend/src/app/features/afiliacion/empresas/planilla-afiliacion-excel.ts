@@ -1,5 +1,5 @@
 import { CAMPOS_PLANILLA } from './planilla-campos';
-import { TIPOS_DOCUMENTO } from '../estados-afiliacion';
+import { EXPEDICIONES, TIPOS_DOCUMENTO } from '../estados-afiliacion';
 
 export interface FilaAfiliadoExcel {
   campos?: string[];
@@ -167,8 +167,15 @@ function revisarHoja(hoja: Document, textos: string[], calendario1904: boolean):
       const fila = Number(renglon.getAttribute('r')) || indice + 1;
       const campos = valores.map(c => c.texto.trim());
       valores.forEach((c, i) => { if (c.problema) errores.push(CAMPOS_PLANILLA[i] + ' ' + c.problema); });
-      const tipo = TIPOS_DOCUMENTO.find(t => [t.valor,t.etiqueta].some(v => nombreCanonico(v) === nombreCanonico(campos[0])));
+      const alias: Record<string,string> = {CN:'CERT_NAC', P:'PAS'};
+      const documentoEntrada = alias[campos[0].toUpperCase()] ?? campos[0];
+      const tipo = TIPOS_DOCUMENTO.find(t => [t.valor,t.etiqueta].some(v => nombreCanonico(v) === nombreCanonico(documentoEntrada)));
       if (!tipo) errores.push('Revise el tipo de documento');
+      if (campos[3] && !EXPEDICIONES.includes(campos[3].toUpperCase())) errores.push('Revise el código del lugar de expedición');
+      if (campos[8] && !['M','F','MASCULINO','FEMENINO'].includes(campos[8].toUpperCase())) errores.push('Sexo: use M o F');
+      if (campos[9] && !['S','C','D','V','SOLTERO','CASADO','DIVORCIADO','VIUDO'].includes(campos[9].toUpperCase())) {
+        errores.push('Estado civil: use S, C, D o V');
+      }
       if (!(tipo?.valor === 'CI' ? /^\d{1,10}$/ : /^[a-z0-9-]{1,40}$/i).test(campos[1])) errores.push('Revise el número de documento');
       if (!/^[a-z0-9]{0,16}$/i.test(campos[2])) errores.push('Revise el complemento');
       if (!campos[4] || !campos[5]) errores.push('Complete nombres y primer apellido');

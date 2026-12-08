@@ -63,4 +63,4 @@ async function reporteBajasTemporales(gestionSolicitada, mesSolicitado) {
   return { gestion, mesHasta, gestionActual, mesActual, capturaDesde, filas: [...filas.values()], totales };
 }
 
-module.exports = { reporteBajasTemporales };
+module.exports = { reporteBajasTemporales, regionales };

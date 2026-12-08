@@ -27,6 +27,18 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
 
   private consultaCatalogo?: Subscription;
 
+  verKardex = false;
+  historial?: ReturnType<IncapacidadesService['kardex']>;
+  buscarKardex(persona: OpcionCertificado | null): void {
+    this.historial = persona ? this.api.kardex(persona.id) : undefined;
+  }
+  get maternidad(): boolean {
+    return this.catalogo?.contingencias.find(c => c.id === this.form.tipoContingenciaId)?.codigo === 'MATERNIDAD';
+  }
+  get cantidadDias(): number | null {
+    const diferencia = Date.parse(this.form.fechaFin) - Date.parse(this.form.fechaInicio);
+    return Number.isFinite(diferencia) && diferencia >= 0 ? diferencia / 86400000 + 1 : null;
+  }
   form = this.formularioVacio();
   empresaTexto = 'Selecciona primero al asegurado.';
   origenEmpresa = '';
@@ -221,7 +233,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       empresaId: null as number | null,
       fechaInicio: fecha,
       fechaFin: fecha,
-      diagnosticoTexto: '',
+      tipoBaja: '', etapaMaternidad: '', diagnosticoTexto: '',
       observacion: '',
     };
   }

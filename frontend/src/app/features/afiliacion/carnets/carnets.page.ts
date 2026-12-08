@@ -13,7 +13,7 @@ import { ToastService } from '../../../shared/services/toast.service';
 import { CONDICIONES, ETIQUETA_PARENTESCO } from '../estados-afiliacion';
 import { CarnetPdfService } from './carnet-pdf.service';
 import { CarnetEncontrado, CarnetsService, ConteosCarnet, formatearNumeroEmision, KardexTitular, ResultadoBusquedaCarnet } from './carnets.service';
-import { FOTO_SUBIDA, TIPOGRAFIAS_CARNET, TipografiaCarnet, VarianteLetra } from './carnet.config';
+import { FOTO_SUBIDA, VarianteLetra } from './carnet.config';
 import {
   ComplementosCarnet, DatosCarnet, datosCarnetBeneficiario, datosCarnetTitular, telefonoReferenciaValido,
 } from './carnet.util';
@@ -69,8 +69,6 @@ export class CarnetsPage implements OnInit, OnDestroy {
   private integrantes: Integrante[] = [];
   carnets: DatosCarnet[] = [];
   variante: VarianteLetra = 'normal';
-  readonly tipografias = TIPOGRAFIAS_CARNET;
-  tipografia: TipografiaCarnet = 'Saira';
   generando = false;
   emitiendo = false;
   emitido = false;
@@ -412,7 +410,7 @@ export class CarnetsPage implements OnInit, OnDestroy {
   /** (Re)genera el PDF con los datos y la variante actuales y lo pone en la vista previa. */
   private async renderizar(): Promise<void> {
     const solicitud = this.solicitud;
-    const pdfBlob = await this.pdf.generar(this.carnets, this.variante, true, this.tipografia);
+    const pdfBlob = await this.pdf.generar(this.carnets, this.variante, true);
     if (solicitud !== this.solicitud) return;
     this.mostrarPdf(pdfBlob);
   }
@@ -447,13 +445,6 @@ export class CarnetsPage implements OnInit, OnDestroy {
 
   get opcionesBloqueadas(): boolean {
     return this.generando || this.emitiendo || this.emitido || this.fotoEnCurso;
-  }
-
-  async cambiarTipografia(tipografia: TipografiaCarnet): Promise<void> {
-    if (tipografia === this.tipografia || this.opcionesBloqueadas) return;
-    if (!this.tipografias.some(({ valor }) => valor === tipografia)) return;
-    this.tipografia = tipografia;
-    await this.actualizarVistaPrevia();
   }
 
   async cambiarTelefonoReferencia(indice: number, evento: CustomEvent<{ value?: string | null }>): Promise<void> {
@@ -524,7 +515,7 @@ export class CarnetsPage implements OnInit, OnDestroy {
         if (!registro) throw new Error('No se pudo recuperar el número de cada carnet');
         return { ...carnet, numeroEmision: this.numeroEmision(registro.gestion, registro.numero) };
       });
-      const pdfDefinitivo = await this.pdf.generar(this.carnets, this.variante, false, this.tipografia);
+      const pdfDefinitivo = await this.pdf.generar(this.carnets, this.variante, false);
       if (solicitud !== this.solicitud) return;
       this.emitido = true;
       this.mostrarPdf(pdfDefinitivo);
@@ -593,7 +584,7 @@ export class CarnetsPage implements OnInit, OnDestroy {
       if (!carnet) return;
       try {
         const fotoDataUrl = lienzo.toDataURL('image/jpeg', FOTO_SUBIDA.calidad);
-        const blob = await this.pdf.generar([{ ...carnet, fotoDataUrl }], this.variante, true, this.tipografia);
+        const blob = await this.pdf.generar([{ ...carnet, fotoDataUrl }], this.variante, true);
         if (revision !== this.revisionEncuadre || !this.editandoFoto) return;
         this.liberarVistaPreviaEncuadre();
         this.urlEncuadreCruda = URL.createObjectURL(blob);

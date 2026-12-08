@@ -29,6 +29,28 @@ export class ReportesAfiliacionPage implements OnInit {
   readonly puedeConsultarLegado: boolean;
 
   vista: 'mensual' | 'familiar' = 'mensual';
+  tipoCuadro = 'empresas';
+  periodoCuadro = new Intl.DateTimeFormat('en-CA', {timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).slice(0,7);
+  generandoCuadro = false;
+  errorCuadro = '';
+  descargarCuadro(): void {
+    if (this.generandoCuadro || !this.periodoCuadro) return;
+    const [gestion,mes] = this.periodoCuadro.split('-').map(Number);
+    const nombre = 'Afiliaciones-' + this.tipoCuadro + '-' + this.periodoCuadro + '.xlsx';
+    this.generandoCuadro = true;
+    this.errorCuadro = '';
+    this.padron.cuadroAfiliacion(this.tipoCuadro, gestion, mes).subscribe({
+      next: blob => {
+        const enlace = document.createElement('a');
+        enlace.href = URL.createObjectURL(blob);
+        enlace.download = nombre;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+        this.generandoCuadro = false;
+      },
+      error: () => { this.errorCuadro = 'No se pudo generar el cuadro de afiliación.'; this.generandoCuadro = false; },
+    });
+  }
   busqueda = '';
   resultados?: Pagina<Paciente>;
   cargandoBusqueda = false;

@@ -4,6 +4,7 @@ const { cargarSedesAfiliacion, filtroRegional } = require('../../middleware/regi
 const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const { esSesionPrincipal } = require('../../config/servidor-principal-local');
 const ApiError = require('../../utils/api-error');
+const { filtroTipoDocumento } = require('../../utils/documento-identidad');
 
 const MAX_FILAS = 20_000;
 const CI = /^(\d{1,10})(?:\s*-\s*([A-Z0-9]{1,16}))?$/;
@@ -12,31 +13,20 @@ const normalizarTipo = valor => valor.normalize('NFD').replace(/[\u0300-\u036f]/
 const tiposDocumento = new Map([
   ['CEDULA DE IDENTIDAD', 'CI'], ['CERTIFICADO DE NACIMIENTO', 'CERT_NAC'],
   ['PASAPORTE', 'PAS'], ['CEDULA DE IDENTIDAD DE EXTRANJERO', 'CIE'],
-  ['CI', 'CI'], ['CERT_NAC', 'CERT_NAC'], ['PAS', 'PAS'], ['CIE', 'CIE'],
+  ['P', 'PAS'], ['CN', 'CERT_NAC'], ['CI', 'CI'], ['CERT_NAC', 'CERT_NAC'], ['PAS', 'PAS'], ['CIE', 'CIE'],
 ]);
 
-function validarFilas(filas) {
-  if (!Array.isArray(filas) || filas.length < 1 || filas.length > MAX_FILAS) {
-    throw new ApiError(400, 'planilla_invalida', 'Envíe entre 1 y 20.000 filas válidas de la planilla.');
+function validarFilaCI(fila, indice) {
+  const referencia = texto(fila?.id);
+  const nombreCompleto = texto(fila?.nombre).replace(/\s+/g, ' ');
+  const ci = CI.exec(texto(fila?.documento).toUpperCase().replace(/^CI\s+/, ''));
+  if (!referencia || referencia.length > 80 || !nombreCompleto || nombreCompleto.length > 200 ||
+      !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombreCompleto) || !/\p{L}/u.test(nombreCompleto) || !ci) {
+    throw new ApiError(400, 'fila_planilla_invalida', `La fila válida n.º ${indice + 1} debe incluir ID, nombre y un CI como 5765312 o 5765312-1A.`);
   }
-  const documentos = new Set();
-  return filas.map((fila, indice) => {
-    const referencia = texto(fila?.id);
-    const nombreCompleto = texto(fila?.nombre).replace(/\s+/g, ' ');
-    const ci = CI.exec(texto(fila?.documento).toUpperCase().replace(/^CI\s+/, ''));
-    if (!referencia || referencia.length > 80 || !nombreCompleto || nombreCompleto.length > 200 ||
-        !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombreCompleto) || !/\p{L}/u.test(nombreCompleto) || !ci) {
-      throw new ApiError(400, 'fila_planilla_invalida', `La fila válida n.º ${indice + 1} debe incluir ID, nombre y un CI como 5765312 o 5765312-1A.`);
-    }
-    const numeroDocumento = ci[1];
-    const complemento = ci[2] ?? '';
-    const clave = `${numeroDocumento}-${complemento}`;
-    if (documentos.has(clave)) {
-      throw new ApiError(400, 'ci_planilla_duplicado', `La fila válida n.º ${indice + 1} repite el carnet de otra fila.`);
-    }
-    documentos.add(clave);
-    return { referencia, nombreCompleto, numeroDocumento, complemento };
-  });
+  const numeroDocumento = ci[1];
+  const complemento = ci[2] ?? '';
+  return { referencia, nombreCompleto, numeroDocumento, complemento };
 }
 
 function validarEmpresaId(id) {
@@ -56,7 +46,7 @@ async function listarPlanillaGuardada(id, req) {
   const sedeId = vistaGlobal ? null : sedeDeSolicitud(req);
   if (sedeId) await cargarSedesAfiliacion(prisma, sedeId, req);
   const filas = await prisma.ingresoPlanillaAfiliacion.findMany({
-    where: { empresaId, ...(sedeId ? { sedeId: filtroRegional(sedeId, req) } : {}) },
+    where: { empresaId, tipoDocumento: 'CI', ...(sedeId ? { sedeId: filtroRegional(sedeId, req) } : {}) },
     distinct: ['numeroDocumento', 'complemento'],
     orderBy: [{ actualizadoEn: 'desc' }, { numeroDocumento: 'asc' }, { complemento: 'asc' }, { sedeId: 'asc' }],
     select: { referencia: true, nombreCompleto: true, numeroDocumento: true, complemento: true },
@@ -85,10 +75,14 @@ function prepararCarga(filas) {
     throw new ApiError(400, 'planilla_invalida', 'La planilla debe contener entre 1 y 20.000 filas.');
   }
   const claves = new Set();
-  const indicesCI = [];
+  const ingresos = [];
   const guardadas = filas.map((f, i) => {
     if (!Array.isArray(f?.campos)) {
-      indicesCI.push(f);
+      const ingreso = validarFilaCI(f, i);
+      const clave = ['CI', ingreso.numeroDocumento, ingreso.complemento].join(':');
+      if (claves.has(clave)) throw new ApiError(400, 'documento_duplicado', 'Documento repetido en la planilla');
+      claves.add(clave);
+      ingresos.push({ ...ingreso, tipoDocumento: 'CI' });
       return { id: f?.id, nombre: f?.nombre, documento: f?.documento };
     }
     if (f.campos.length !== 17 || f.campos.some(v => typeof v !== 'string' || v.length > 300)) {
@@ -107,13 +101,11 @@ function prepararCarga(filas) {
     }
     claves.add(id);
     const documento = [numero,comp].filter(Boolean).join('-');
-    if (tipo === 'CI') {
-      const nombreParaAlta = [campos[5], campos[6], campos[4]].join(', ');
-      indicesCI.push({ id, nombre: nombreParaAlta.length <= 200 ? nombreParaAlta : nombre, documento });
-    }
+    ingresos.push({ referencia: id, tipoDocumento: tipo, nombreCompleto: nombre,
+      numeroDocumento: numero, complemento: comp, campos });
     return { id, nombre, documento, campos };
   });
-  return { guardadas, ingresos: indicesCI.length ? validarFilas(indicesCI) : [] };
+  return { guardadas, ingresos };
 }
 
 async function importarPlanilla(id, filas, req, archivo) {
@@ -132,43 +124,45 @@ async function importarPlanilla(id, filas, req, archivo) {
     if (ingresos.length) await tx.$executeRaw`
     INSERT INTO "ingresos_planilla_afiliacion" (
       "sede_establecimiento_id", "ipa_empresa_id", "ipa_numero_documento", "ipa_complemento",
-      "ipa_referencia", "ipa_nombre_completo"
+      "ipa_referencia", "ipa_nombre_completo", "ipa_tipo_documento", "ipa_campos"
     )
     SELECT ${sedeId}::int, ${empresaId}::int, fila."numeroDocumento", fila."complemento",
-      fila."referencia", fila."nombreCompleto"
+      fila."referencia", fila."nombreCompleto", fila."tipoDocumento", fila.campos
     FROM jsonb_to_recordset(${JSON.stringify(ingresos)}::jsonb)
-      AS fila("numeroDocumento" text, "complemento" text, "referencia" text, "nombreCompleto" text)
+      AS fila("numeroDocumento" text, "complemento" text, "referencia" text, "nombreCompleto" text, "tipoDocumento" text, campos jsonb)
     ORDER BY fila."numeroDocumento", fila."complemento"
-    ON CONFLICT ("sede_establecimiento_id", "ipa_empresa_id", "ipa_numero_documento", "ipa_complemento")
-    DO UPDATE SET "ipa_referencia" = EXCLUDED."ipa_referencia",
+    ON CONFLICT ("sede_establecimiento_id", "ipa_empresa_id", "ipa_tipo_documento", "ipa_numero_documento", "ipa_complemento")
+    DO UPDATE SET ipa_campos = EXCLUDED.ipa_campos, "ipa_referencia" = EXCLUDED."ipa_referencia",
       "ipa_nombre_completo" = EXCLUDED."ipa_nombre_completo", "ipa_actualizado_en" = CURRENT_TIMESTAMP
   `;
   }));
   return { guardadas: guardadas.length };
 }
 
-async function buscarEnPlanillas({ numeroDocumento: valor, complemento: valorComplemento }, req) {
-  const numeroDocumento = texto(valor);
+async function buscarEnPlanillas({ numeroDocumento: valor, complemento: valorComplemento, tipoDocumento: tipo = 'CI' }, req) {
+  const numeroDocumento = texto(valor).toUpperCase();
+  const tipoDocumento = tiposDocumento.get(normalizarTipo(texto(tipo)));
   const complemento = texto(valorComplemento).toUpperCase();
-  if (!/^\d{1,10}$/.test(numeroDocumento) || !/^[A-Z0-9]{0,16}$/.test(complemento)) {
-    throw new ApiError(400, 'ci_invalido', 'Ingrese un número de carnet válido.');
+  if (!tipoDocumento || !(tipoDocumento === 'CI' ? /^\d{1,10}$/ : /^[A-Z0-9-]{1,40}$/).test(numeroDocumento) || !/^[A-Z0-9]{0,16}$/.test(complemento)) {
+    throw new ApiError(400, 'documento_invalido', 'Revise el tipo, número y complemento del documento.');
   }
   const sedeId = sedeDeSolicitud(req);
   await cargarSedesAfiliacion(prisma, sedeId, req);
   const alcance = filtroRegional(sedeId, req);
   const filas = await prisma.ingresoPlanillaAfiliacion.findMany({
-    where: { sedeId: alcance, numeroDocumento, ...(complemento ? { complemento } : {}) },
+    where: { sedeId: alcance, tipoDocumento, numeroDocumento, ...(complemento ? { complemento } : {}) },
     distinct: ['empresaId', 'complemento'],
     orderBy: [{ actualizadoEn: 'desc' }, { sedeId: 'asc' }],
     select: {
-      nombreCompleto: true, complemento: true,
+      nombreCompleto: true, campos: true, complemento: true,
       empresa: { select: { id: true, razonSocial: true, numeroPatronal: true } },
     },
   });
   if (!filas.length) return [];
 
   const existentes = await prisma.persona.findMany({
-    where: { establecimientoId: alcance, tipoDocumento: 'CI', numeroDocumento },
+    where: { establecimientoId: alcance, tipoDocumento: filtroTipoDocumento(tipoDocumento),
+      numeroDocumento: { equals: numeroDocumento, mode: 'insensitive' } },
     select: { id: true, complemento: true },
   });
   const porComplemento = new Map(existentes.map(p => [p.complemento?.toUpperCase() ?? '', p.id]));

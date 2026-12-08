@@ -109,6 +109,7 @@
         <div class="ficha-panel">
           <div class="encabezado-identidad">
             <div class="estados-fila">
+              <span *ngIf="p.rol === 'TITULAR' || p.fechaCesantiaCarnet">Cesantía · {{ (p.fechaCesantiaCarnet | date:'dd/MM/yyyy':'UTC') || 'Sin fecha registrada' }}</span>
               <app-status-chip [tono]="tonoAfiliacion(p)" [texto]="textoAfiliacion(p)"></app-status-chip>
               <app-status-chip [tono]="tonoIdentidad(p)" [texto]="textoIdentidad(p)"></app-status-chip>
             </div>
@@ -311,7 +312,7 @@
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.numeroDocumento')" data-campo="persona.numeroDocumento" label="Número de documento" [required]="editandoId === null">
-          <ion-input type="text" inputmode="numeric" appMask="ci" [(ngModel)]="formPersona['numeroDocumento']"
+          <ion-input type="text" [inputmode]="formPersona['tipoDocumento'] === 'CI' ? 'numeric' : 'text'" [appMask]="formPersona['tipoDocumento'] === 'CI' ? 'ci' : 'mayusculas'" [(ngModel)]="formPersona['numeroDocumento']"
                      (ngModelChange)="consultarPlanilla()"></ion-input>
         </app-form-field>
 
@@ -330,7 +331,7 @@
 
     <app-section-card *ngIf="editandoId === null && (consultandoPlanilla || errorPlanilla || coincidenciasPlanilla.length)" titulo="Datos de planilla">
       <div class="precarga-planilla">
-        <p *ngIf="consultandoPlanilla" role="status">Consultando la planilla por CI…</p>
+        <p *ngIf="consultandoPlanilla" role="status">Consultando la planilla por documento…</p>
         <p *ngIf="errorPlanilla" role="status">{{ errorPlanilla }}</p>
         <ng-container *ngIf="coincidenciasPlanilla.length > 1">
           <p>Hay varias coincidencias. Selecciona la persona y la empresa correspondientes.</p>
@@ -349,7 +350,7 @@
             <ion-button size="small" fill="outline" (click)="abrirPersonaDePlanilla(fila)">Abrir ficha existente</ion-button>
           </ng-container>
           <ng-template #revisarDatosPlanilla>
-            <p>Revisa los nombres y apellidos sugeridos y completa los demás datos antes de guardar.</p>
+            <p>Revisa los datos recuperados de la planilla y completa los campos pendientes antes de guardar.</p>
           </ng-template>
         </div>
       </div>

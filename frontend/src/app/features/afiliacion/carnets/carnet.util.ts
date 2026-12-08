@@ -14,6 +14,8 @@ import {
  */
 
 export interface DatosCarnet {
+  fechaBaja?: string | null;
+  fechaCesantia?: string | null;
   numeroEmision?: string | null;
   firmaRegional?: { jefeMedico: string; firmaDataUrl: string } | null;
   tipo: 'asegurado' | 'beneficiario';
@@ -120,6 +122,8 @@ function armar(
 ): DatosCarnet {
   const sinQr = {
     ...base,
+    fechaBaja: p.fechaBajaCarnet?.slice(0,10).split('-').reverse().join('/') ?? null,
+    fechaCesantia: p.fechaCesantiaCarnet?.slice(0,10).split('-').reverse().join('/') ?? null,
     nombreCompleto: nombreParaCarnet(p),
     matricula: p.matricula ?? null,
     documento: formatearDocumento(p),

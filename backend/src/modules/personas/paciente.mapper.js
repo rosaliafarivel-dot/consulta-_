@@ -147,9 +147,26 @@ function mapPaciente(persona) {
   const afiliacionCerradaDelTitular = relacionCerrada
     ? (relacionCerrada.titular?.afiliaciones ?? [])[0] ?? null
     : null;
+  let fechaBajaCarnet = null;
+  let fechaCesantiaCarnet = null;
+  if (!afiliacionPropia && !relacion) {
+    const finPropio = soloFecha(afiliacionCerrada?.fechaFin);
+    const finFamiliar = soloFecha(relacionCerrada?.fechaFin);
+    if (finFamiliar && (!finPropio || finFamiliar > finPropio)) {
+      fechaBajaCarnet = finFamiliar;
+      if (finFamiliar === soloFecha(afiliacionCerradaDelTitular?.fechaFin)) {
+        fechaCesantiaCarnet = soloFecha(afiliacionCerradaDelTitular?.cesantiaHasta);
+      }
+    } else if (finPropio) {
+      fechaBajaCarnet = finPropio;
+      fechaCesantiaCarnet = soloFecha(afiliacionCerrada?.cesantiaHasta);
+    }
+  }
 
   return {
     id: persona.id,
+    fechaBajaCarnet,
+    fechaCesantiaCarnet,
     establecimientoId: persona.establecimientoId ?? null,
     tipoDocumento: normalizarTipoDocumento(persona.tipoDocumento),
     numeroDocumento: persona.numeroDocumento,
