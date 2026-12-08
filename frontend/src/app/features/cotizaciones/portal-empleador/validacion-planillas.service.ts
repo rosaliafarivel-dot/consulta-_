@@ -15,6 +15,15 @@ export interface BorradorPlanilla {
   actualizadoEn: string;
 }
 
+export interface ConvalidacionPortal {
+  id?: string; version?: number; periodo?: string; estado: string; mensaje: string;
+  nombreArchivo?: string; fechaConvalidacion?: string;
+  resumen?: FichaPlanilla['resumen'];
+  observaciones?: ObservacionPlanilla[];
+  totales?: { totalTrabajadores: number; totalHaberBasico: number; totalGanadoGlobal: number } | null;
+  trabajadores: import('./portal-empleador.page').TrabajadorGrilla[];
+}
+
 export interface FichaPlanilla extends BorradorPlanilla {
   registrosArchivo: number;
   tamanoArchivo: number;
@@ -78,6 +87,9 @@ export interface Resultados<P> {
 export class ValidacionPlanillasService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/portal-empleador/validacion-planillas`;
+  periodo(periodo: string): Observable<ConvalidacionPortal> {
+    return this.http.get<{ data: ConvalidacionPortal }>(`${this.base}/periodo/${periodo}`).pipe(map(r => r.data));
+  }
 
   listado(pagina: number): Observable<Resultados<BorradorPlanilla>> {
     return this.http.get<{ data: Resultados<BorradorPlanilla> }>(this.base, { params: { pagina } }).pipe(map(r => r.data));

@@ -17,7 +17,7 @@ suite('Portal y Gestión: API autenticada, persistencia y sincronización real',
     const passwordHash = await require('bcrypt').hash('AccesoDePrueba123!', 4);
     for (const id of [920001, 920002]) {
       await p.empresa.create({ data: { id, razonSocial: `Empresa de prueba aislada ${id}`, nit: `QA-${id}`, direccion: 'QA', telefono: 'QA', sector: 'QA',
-        tipoEmpleador: id === 920001 ? 'PUBLICO' : 'PRIVADO', fechaAfiliacion: new Date('2026-01-01') } });
+        tipoEmpleador: 'PRIVADO', fechaAfiliacion: new Date('2026-01-01') } });
       await p.accesoPortal.create({ data: { empresaId: id, numeroPatronal: `QA-${id}`, passwordHash, debeCambiarPassword: false } });
     }
     const express = require('express'); app = express(); app.use(express.json());

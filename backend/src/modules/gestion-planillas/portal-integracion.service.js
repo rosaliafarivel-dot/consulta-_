@@ -15,7 +15,8 @@ const huella = valor => crypto.createHash('sha256').update(JSON.stringify(ordena
 function huellaSolicitud(payload, canonica = true) {
   const formulario = Object.fromEntries(['tipoTramiteCot01', 'formCot02Nro', 'formCot03Nro', 'formularioInspeccion', 'seccionC', 'seccionD', 'representanteLegal', 'regionalMora'].map(k => [k, payload[k]]));
   const valor = { gestion: Number(payload.gestion || payload.periodoGestion), mes: Number(payload.mes || payload.periodoMes),
-    trabajadores: payload.trabajadores || payload.lineas || payload.detalles, fechaPago: payload.fechaPago, formulario };
+    trabajadores: payload.trabajadores || payload.lineas || payload.detalles, fechaPago: payload.fechaPago, formulario,
+    ...(payload.convalidacion && { convalidacion: payload.convalidacion }) };
   return crypto.createHash('sha256').update(JSON.stringify(canonica ? ordenar(valor) : valor)).digest('hex');
 }
 async function recuperarEnvio(empresaId, payload, db = prisma) {
@@ -63,6 +64,9 @@ async function planillaEditable(db, empresaId, gestion, mes, version) {
 }
 
 async function guardarPeriodo(tx, { empresaId, gestion, mes, lineas, datos, observaciones, usuarioId, payload }, fecha, grupo = null) {
+  const empresa = await tx.empresa.findUnique({ where: { id: empresaId } });
+  if (!empresa) falla('Empresa no encontrada.', 404);
+  await require('../validacion-planillas/convalidacion').exigir(tx, empresa, payload);
   await portalPeriodos.validarPeriodoDeclarablePortal(empresaId, gestion, mes, fecha, tx);
   let p = await planillaEditable(tx, empresaId, gestion, mes, payload.versionPortal);
   if (p?.estado === 'RECHAZADA' || p?.estado === 'OBSERVADA') {
@@ -92,12 +96,21 @@ async function guardarPeriodo(tx, { empresaId, gestion, mes, lineas, datos, obse
   return guardada;
 }
 
-const opcionesTransaccion = { timeout: 30000, maxWait: 15000 };
+const opcionesTransaccion = { timeout: 30000, maxWait: 15000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
+async function transaccionSegura(operacion) {
+  for (let intento = 0; intento < 3; intento++) {
+    try { return await prisma.$transaction(operacion, opcionesTransaccion); }
+    catch (e) {
+      if (e.code !== 'P2034') throw e;
+      if (intento === 2) falla('La declaración cambió durante la presentación. Actualice su estado y vuelva a intentar.', 409);
+    }
+  }
+}
 async function guardar(preparada) {
-  return prisma.$transaction(async tx => {
+  return transaccionSegura(async tx => {
     await tx.$queryRaw`SELECT mpr_id FROM empresas WHERE mpr_id = ${preparada.empresaId} FOR UPDATE`;
     return guardarPeriodo(tx, preparada, new Date());
-  }, opcionesTransaccion);
+  });
 }
 
 const claveMes = p => `${p.gestion}-${String(p.mes).padStart(2, '0')}`;
@@ -184,7 +197,7 @@ async function guardarConjunto(empresaId, payload, preparar) {
     }
     preparadas.push(preparada);
   }
-  return prisma.$transaction(async tx => {
+  return transaccionSegura(async tx => {
     await tx.$queryRaw`SELECT mpr_id FROM empresas WHERE mpr_id = ${empresaId} FOR UPDATE`;
     const repetido = await recuperar(tx);
     if (repetido) return repetido;
@@ -215,19 +228,28 @@ async function guardarConjunto(empresaId, payload, preparar) {
     }
     await pagadores.guardar(tx, empresaId, ancla, 1, representante, preparadas.map(p => ({ periodo: claveMes(p), detalles: p.lineas })));
     return recuperar(tx);
-  }, opcionesTransaccion);
+  });
 }
 async function historial(empresaId) {
   const filas = await prisma.planillaSalarios.findMany({ where: { empresaId }, orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }], take: 120,
-    include: { detalles: true, declaracionesGestion: { orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }], include: { decision: { select: { tipo: true, fecha: true, motivo: true,
-      recibo: { select: require('./operaciones').selectRecibo }, operacion: { select: { recibo: { select: require('./operaciones').selectRecibo } } } } } } } } });
+    include: { detalles: true, declaracionesGestion: { take: 1, orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }], include: {
+      designacionesPagador: { take: 1, orderBy: { version: 'desc' }, select: { tipo: true, personaId: true, nombre: true, documento: true, complemento: true, version: true, fecha: true } },
+      decision: { select: { tipo: true, fecha: true, motivo: true, checklist: true,
+        recibo: { select: require('./operaciones').selectRecibo }, operacion: { select: { recibo: { select: require('./operaciones').selectRecibo } } } } } } } } });
   return filas.flatMap(actual => {
-    const versiones = actual.declaracionesGestion.length ? actual.declaracionesGestion : [null];
-    if (actual.estado === 'BORRADOR' && actual.declaracionesGestion.length) versiones.unshift(null);
+    const versiones = actual.estado === 'BORRADOR' ? [null] : [actual.declaracionesGestion[0] || null];
     return versiones.map(d => {
     const p = d?.datos?.original || actual;
     const estado = d ? (d.estado === 'PENDIENTE' ? 'PRESENTADA' : d.estado) : p.estado;
     const motivoRechazo = d?.decision?.motivo || portalPeriodos.extraerMotivoRechazo(p) || null;
+    const documentosAfectados = ['RECHAZADA', 'OBSERVADA'].includes(estado) && Array.isArray(d?.decision?.checklist)
+      ? d.decision.checklist.filter(r => r?.estadoRevision === 'RECHAZADO' || (Array.isArray(r?.adicionales) && r.adicionales.some(a => a?.inconsistencia || a?.faltante)))
+          .map(r => ({
+            tipo: r.tipo,
+            nombre: r.nombre,
+            motivo: r.verificacion?.observaciones?.trim() || r.adicionales?.find(a => a?.observaciones?.trim())?.observaciones?.trim() || null,
+          }))
+      : [];
     return { estado, periodoGestion: p.periodoGestion, periodoMes: p.periodoMes, numeroEmpleados: p.numeroEmpleados,
       subtotalAporteGeneral: p.portalDatos?.totales?.subtotalPlanillaGeneral ?? null, subtotalAporteDiferenciaSmn: p.portalDatos?.totales?.subtotalPlanillaDiferencia ?? null,
       totalAporteConsolidado: p.totalAporte.toString(), pls_id: p.id, pls_periodo_gestion: p.periodoGestion, pls_periodo_mes: p.periodoMes, pls_numero_empleados: p.numeroEmpleados,
@@ -239,6 +261,8 @@ async function historial(empresaId) {
         recibo: d.decision.recibo || d.decision.operacion?.recibo || null,
       } : null, versionPortal: actual.versionPortal,
       motivoRechazo,
+      documentosAfectados,
+      representantePagador: d?.designacionesPagador?.[0] || null,
       editableEnPortal: ['BORRADOR', 'RECHAZADA', 'OBSERVADA', 'EN_MORA'].includes(estado) && (!d || d.id === actual.declaracionesGestion[0]?.id) && ['BORRADOR', 'RECHAZADA', 'OBSERVADA', 'EN_MORA'].includes(actual.estado),
       detalles: p.detalles || [],
       portalDatos: p.portalDatos || null,

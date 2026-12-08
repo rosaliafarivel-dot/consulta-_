@@ -5,7 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, interval, Subject, Subscription, timer } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
 import { alertCircleOutline, checkmarkCircleOutline, chevronDownOutline, closeCircleOutline, eyeOutline, informationCircleOutline, listOutline, timeOutline, trashOutline } from 'ionicons/icons';
-import { GestionPlanillasService } from './gestion-planillas.service';
+import { GestionPlanillasService, VersionRechazadaGestion } from './gestion-planillas.service';
 import { tiposPdf } from './documentos-portal';
 import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import { RevisionOperacionComponent, VistaDocumentoOperacion } from './revision-operacion.component';
@@ -34,6 +34,58 @@ const MENSAJE_DOCUMENTOS_PENDIENTES = 'Existen documentos pendientes de revisió
 
 @Component({ standalone: false, selector: 'app-planillas', templateUrl: './planillas.page.html', styleUrls: ['./planillas.page.scss'] })
 export class PlanillasPage implements OnInit, OnDestroy {
+  versionesRechazadas: VersionRechazadaGestion[] = [];
+  cargandoRechazadas = false;
+  rechazadasConsultadas = false;
+  errorRechazadas = '';
+  filtrosRechazadas: { q: string; periodo: string; tipoEmpleador: '' | 'PUBLICO' | 'PRIVADO' } = { q: '', periodo: '', tipoEmpleador: '' };
+  listadoRechazadas: { registros: VersionRechazadaGestion[]; total: number; pagina: number; paginas: number } | null = null;
+  cargandoListadoRechazadas = false;
+  errorListadoRechazadas = '';
+  cargarRechazadas(): void {
+    if (!this.declaracion || typeof this.api.rechazadas !== 'function') return;
+    const id = this.declaracion.id;
+    this.cargandoRechazadas = true;
+    this.versionesRechazadas = []; this.errorRechazadas = '';
+    this.api.rechazadas(this.declaracion.id).pipe(takeUntil(this.destruir)).subscribe({
+      next: filas => {
+        if (this.declaracion?.id === id) {
+          this.cargandoRechazadas = false;
+          this.rechazadasConsultadas = true;
+          this.versionesRechazadas = filas;
+        }
+      },
+      error: () => {
+        if (this.declaracion?.id === id) {
+          this.cargandoRechazadas = false;
+          this.rechazadasConsultadas = true;
+          this.errorRechazadas = 'No se pudo recuperar el historial de declaraciones rechazadas.';
+        }
+      },
+    });
+  }
+  buscarListadoRechazadas(pagina = 1): void {
+    if (typeof this.api.listarRechazadas !== 'function') return;
+    this.cargandoListadoRechazadas = true;
+    this.errorListadoRechazadas = '';
+    this.api.listarRechazadas({ ...this.filtrosRechazadas, pagina }).pipe(takeUntil(this.destruir)).subscribe({
+      next: res => {
+        this.cargandoListadoRechazadas = false;
+        this.listadoRechazadas = res;
+      },
+      error: () => {
+        this.cargandoListadoRechazadas = false;
+        this.errorListadoRechazadas = 'No se pudo consultar el historial institucional de declaraciones rechazadas.';
+      },
+    });
+  }
+  limpiarFiltrosRechazadas(): void {
+    this.filtrosRechazadas = { q: '', periodo: '', tipoEmpleador: '' };
+    this.buscarListadoRechazadas(1);
+  }
+  etiquetaEstadoExpediente(estado?: string): string {
+    return (estado && (this.estadosExpediente as Record<string, string>)[estado]) || estado || '';
+  }
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly tiempoReal = inject(TiempoRealPlanillasService);
@@ -69,12 +121,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
   private consulta?: Subscription;
   private consultaEmpresas?: Subscription;
   private consultaHistorial?: Subscription;
-  vista: 'seguimiento' | 'revision' | 'historial' = 'seguimiento';
+  vista: 'seguimiento' | 'revision' | 'historial' | 'rechazadas' = 'seguimiento';
   operacionId: string | null = null;
   contextoRevision: { id: number; nombre: string } | null = null;
   selectorAbierto = true;
   @ViewChild(RevisionOperacionComponent) private revisionOperacion?: RevisionOperacionComponent;
-  origen: 'seguimiento' | 'historial' = 'seguimiento';
+  origen: 'seguimiento' | 'historial' | 'rechazadas' = 'seguimiento';
   codigo = '';
   declaracion: DeclaracionGestion | null = null;
   empresas: EmpresaGestion[] = [];
@@ -91,7 +143,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
   actualizacion = 0;
   private desfaseReloj = 0;
   pago: PagoGestion = this.nuevoPago();
-  confirmacion: 'APROBADA' | 'RECHAZADA' | null = null;
+  confirmacion: 'APROBADA' | 'RECHAZADA' | 'OBSERVADA' | null = null;
   motivo = '';
   confirmarRevision = false;
   claveOperacion = '';
@@ -159,11 +211,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
     });
   }
   ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
-  cambiarVista(vista: 'seguimiento' | 'revision' | 'historial') {
+  cambiarVista(vista: 'seguimiento' | 'revision' | 'historial' | 'rechazadas') {
     if (vista === this.vista || this.guardando || this.confirmacion || this.revisionOperacion?.guardando) return;
     if (this.operacionId && !this.salirOperacion()) return;
     this.vista = vista;
     if (vista === 'seguimiento') requestAnimationFrame(() => document.getElementById('titulo-seguimiento-planillas')?.focus());
+    if (vista === 'rechazadas' && !this.listadoRechazadas && !this.cargandoListadoRechazadas) this.buscarListadoRechazadas(1);
   }
   salirOperacion() {
     if (this.revisionOperacion?.guardando) return false;
@@ -201,7 +254,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
       error: e => { this.guardando = false; this.mostrarError(e); },
     });
   }
-  abrir(id: string, origen: 'seguimiento' | 'historial') {
+  abrir(id: string, origen: 'seguimiento' | 'historial' | 'rechazadas') {
     this.origen = origen;
     this.vista = 'revision';
     this.cargar(id);
@@ -216,6 +269,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
   }
   cargar(id?: string) {
     if (this.guardando) return;
+    this.versionesRechazadas = []; this.errorRechazadas = ''; this.rechazadasConsultadas = false; this.cargandoRechazadas = false;
     if (!id && !this.codigo.trim()) { this.error = 'Introduzca el código COT-01 completo.'; return; }
     this.consulta?.unsubscribe(); this.cerrarVisor(); this.error = ''; this.mensaje = ''; this.cargando = true; this.declaracion = null;
     this.cerrarHistorial(); this.historialExpediente = null;
@@ -649,18 +703,18 @@ export class PlanillasPage implements OnInit, OnDestroy {
   errorVisor() { this.cerrarVisor(); this.error = 'No se pudo visualizar el archivo. Puede reintentar; su revisión presencial no se ha modificado.'; }
   descargar() { if (!this.visor) return; const a = document.createElement('a'); a.href = this.visor.url; a.download = this.visor.nombre; a.click(); }
   imprimir() { if (this.visor) window.open(this.visor.url, '_blank', 'noopener,noreferrer'); }
-  prepararDecision(tipo: 'APROBADA' | 'RECHAZADA') {
+  prepararDecision(tipo: 'APROBADA' | 'RECHAZADA' | 'OBSERVADA') {
     if (this.orientarCierre) { this.indicarPendienteCierre(); return; }
     if (!this.cierreHabilitado || (tipo === 'APROBADA' && !this.aprobarHabilitado)) return;
     this.confirmacion = tipo; this.motivo = ''; this.confirmarRevision = false; this.claveOperacion = crypto.randomUUID(); this.error = '';
   }
   confirmar() {
     if (this.confirmacion && this.orientarCierre) { this.indicarPendienteCierre(); return; }
-    if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || !this.cierreHabilitado || (this.confirmacion === 'APROBADA' && !this.aprobarHabilitado) || (this.confirmacion === 'RECHAZADA' && !this.motivo.trim())) return;
+    if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || !this.cierreHabilitado || (this.confirmacion === 'APROBADA' && !this.aprobarHabilitado) || (this.confirmacion !== 'APROBADA' && !this.motivo.trim())) return;
     this.guardando = true; this.error = '';
     this.api.decidir(this.declaracion, this.confirmacion, this.motivo.trim(), this.claveOperacion).pipe(takeUntil(this.destruir)).subscribe({ next: d => {
       this.recibir(d); this.guardando = false; this.confirmacion = null; this.actualizacion++;
-      this.mensaje = d.avisoRecibo || `Declaración ${d.estado === 'APROBADA' ? 'aprobada' : 'rechazada'}. Decisión definitiva registrada.`;
+      this.mensaje = d.avisoRecibo || `Declaración ${d.estado === 'APROBADA' ? 'aprobada' : d.estado === 'OBSERVADA' ? 'observada' : 'rechazada'}. Decisión definitiva registrada.`;
     }, error: e => {
       this.guardando = false; this.mostrarError(e);
       if (e.error?.error?.code === 'explicacion_excepcional_requerida') this.enfocarExplicacion();

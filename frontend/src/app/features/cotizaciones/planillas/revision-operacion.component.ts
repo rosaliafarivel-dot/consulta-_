@@ -70,7 +70,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   cambiosRemotos = false;
   periodosDisponibles: ObligacionGestion[] | null = null;
   seleccionAjuste: string[] = [];
-  confirmacion: 'APROBADA' | 'RECHAZADA' | null = null;
+  confirmacion: 'APROBADA' | 'RECHAZADA' | 'OBSERVADA' | null = null;
   motivo = '';
   confirma = false;
   private claveCierre = '';
@@ -439,7 +439,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
       this.pagos.clear();
     });
   }
-  preparar(tipo: 'APROBADA' | 'RECHAZADA') {
+  preparar(tipo: 'APROBADA' | 'RECHAZADA' | 'OBSERVADA') {
     if (!this.editable || !this.sinPendientes || this.hayBorradores || (tipo === 'APROBADA' && !this.puedeAprobar)) return;
     this.confirmacion = tipo;
     this.motivo = '';

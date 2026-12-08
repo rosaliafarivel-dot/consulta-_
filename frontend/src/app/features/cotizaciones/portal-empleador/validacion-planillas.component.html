@@ -68,6 +68,7 @@
       <div class="acciones">
         <button type="button" (click)="volver()" [disabled]="!!enviando">Ver borradores</button>
         <button type="button" (click)="validar()" [disabled]="!!enviando">Validar nuevamente</button>
+        <button class="principal" type="button" *ngIf="!soloListado && activa.estado === 'VALIDADA' && empresa.contextoEmpresa === 'PUBLICO'" (click)="continuarDeclaracion.emit(activa.periodo)" [disabled]="!!enviando">Continuar en Nueva declaración</button>
         <button type="button" (click)="descargar(true)" [disabled]="!!enviando || !activa.resumen.observaciones">Descargar Excel de subsanación</button>
         <label class="subir">Cargar Excel de subsanación
           <input type="file" (change)="elegirArchivo($event, true)" accept=".xlsx" [disabled]="!!enviando || !activa.resumen.observaciones">

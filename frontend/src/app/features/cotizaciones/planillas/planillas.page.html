@@ -2,7 +2,7 @@
   <main class="gestion">
     <header class="cabecera"><div><p class="eyebrow">COTIZACIONES / CONTROL DOCUMENTAL</p><h1>Gestión de Planillas</h1><p>Recepción, revisión y seguimiento de declaraciones patronales.</p></div><button type="button" *ngIf="puedeRevisar" [disabled]="sincronizando || guardando" (click)="sincronizar()">{{ sincronizando ? 'Actualizando…' : 'Actualizar recibidas' }}</button></header>
     <p class="sincronizacion" role="status">{{ conectado ? '● Actualización automática conectada' : 'Reconectando · Consulta automática de respaldo activa' }}</p><p class="advertencia" *ngIf="actualizacionPendiente">Hay cambios confirmados en el servidor. Termine o guarde su revisión y actualice el expediente.</p>
-    <nav class="pestanas" aria-label="Gestión de Planillas"><button type="button" [attr.aria-current]="vista === 'seguimiento' ? 'page' : null" (click)="cambiarVista('seguimiento')">Seguimiento de Planillas</button><button type="button" [attr.aria-current]="vista === 'revision' ? 'page' : null" (click)="cambiarVista('revision')">Búsqueda General de Declaratoria</button><button type="button" [attr.aria-current]="vista === 'historial' ? 'page' : null" (click)="cambiarVista('historial')">Historial de Empresa</button></nav>
+    <nav class="pestanas" aria-label="Gestión de Planillas"><button type="button" [attr.aria-current]="vista === 'seguimiento' ? 'page' : null" (click)="cambiarVista('seguimiento')">Seguimiento de Planillas</button><button type="button" [attr.aria-current]="vista === 'revision' ? 'page' : null" (click)="cambiarVista('revision')">Búsqueda General de Declaratoria</button><button type="button" [attr.aria-current]="vista === 'historial' ? 'page' : null" (click)="cambiarVista('historial')">Historial de Empresa</button><button type="button" [attr.aria-current]="vista === 'rechazadas' ? 'page' : null" (click)="cambiarVista('rechazadas')">Historial de declaraciones rechazadas</button></nav>
     <div class="mensaje exito" role="status" *ngIf="mensaje">{{ mensaje }}</div><div class="mensaje error" role="alert" *ngIf="error && !confirmacion">{{ error }} <button type="button" *ngIf="declaracion" [disabled]="guardando" (click)="cargar(declaracion.id)">Actualizar expediente</button></div>
     <section [hidden]="vista !== 'seguimiento'" aria-labelledby="titulo-seguimiento-planillas">
       <h2 id="titulo-seguimiento-planillas" tabindex="-1">Seguimiento de Planillas</h2>
@@ -27,7 +27,7 @@
           (abrir)="cargar($event)"></app-seguimiento-planillas>
       </details>
       <ng-container *ngIf="declaracion as d">
-        <div class="acciones"><button type="button" (click)="cambiarVista(origen)">Volver a {{ origen === 'seguimiento' ? 'Seguimiento' : 'Historial' }}</button><button type="button" [disabled]="guardando" (click)="cargar(d.id)">Actualizar expediente</button>
+        <div class="acciones"><button type="button" (click)="cambiarVista(origen)">Volver a {{ origen === 'seguimiento' ? 'Seguimiento' : origen === 'rechazadas' ? 'Historial de declaraciones rechazadas' : 'Historial' }}</button><button type="button" [disabled]="guardando" (click)="cargar(d.id)">Actualizar expediente</button>
           <button type="button" *ngIf="puedeRevisar" [disabled]="guardando || !!confirmacion" (click)="seleccionarPeriodos(seguimiento, d)">Seleccionar periodos</button></div>
         <section class="panel advertencia" *ngIf="d.bloqueo as b" role="alert">
           <h3>Existe un periodo anterior pendiente</h3>
@@ -134,10 +134,29 @@
                 (click)="prepararDecision('APROBADA')">APROBAR DECLARACIÓN</button>
               <button type="button" class="rechazar" [disabled]="!cierreHabilitado && !orientarCierre" [attr.aria-disabled]="cierreHabilitado ? null : 'true'"
                 (click)="prepararDecision('RECHAZADA')">RECHAZAR DECLARACIÓN</button>
+                <button type="button" class="rechazar" [disabled]="!cierreHabilitado" (click)="prepararDecision('OBSERVADA')">OBSERVAR DECLARACIÓN</button>
             </div>
           </ng-container>
-          <div *ngIf="d.decision as decision"><p><strong>{{ decision.tipo === 'APROBADA' ? 'Aprobado' : 'Rechazado' }} por {{ decision.funcionario }}</strong> · {{ decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</p><p *ngIf="decision.motivo">Justificación / observaciones: {{ decision.motivo }}</p><p class="ayuda">Decisión definitiva. El responsable y la revisión histórica no pueden modificarse.</p><button type="button" *ngIf="decision.recibo" (click)="abrirRecibo()">Abrir recibo de aportes</button><button type="button" *ngIf="decision.recibo?.numeroComplementaria" (click)="abrirRecibo(true)">Abrir boleta complementaria</button><small *ngIf="decision.recibo">{{ decision.recibo.numero }} · {{ bs(decision.recibo.total) }} · Emisión {{ decision.recibo.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></div>
+          <div *ngIf="d.decision as decision"><p><strong>{{ decision.tipo === 'APROBADA' ? 'Aprobado' : decision.tipo === 'OBSERVADA' ? 'Observado' : 'Rechazado' }} por {{ decision.funcionario }}</strong> · {{ decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</p><p *ngIf="decision.motivo">Justificación / observaciones: {{ decision.motivo }}</p><p class="ayuda">Decisión definitiva. El responsable y la revisión histórica no pueden modificarse.</p><button type="button" *ngIf="decision.recibo" (click)="abrirRecibo()">Abrir recibo de aportes</button><button type="button" *ngIf="decision.recibo?.numeroComplementaria" (click)="abrirRecibo(true)">Abrir boleta complementaria</button><small *ngIf="decision.recibo">{{ decision.recibo.numero }} · {{ bs(decision.recibo.total) }} · Emisión {{ decision.recibo.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></div>
           <p class="advertencia" *ngIf="(d.estado === 'APROBADA' || d.estado === 'RECHAZADA') && !d.decision">Estado final del registro legado. No consta una decisión trazable ni un recibo original en esta fuente; no se atribuye un responsable ni se genera una aprobación retroactiva.</p>
+        </article>
+        <article class="panel" *ngIf="!d.id.startsWith('fuente:')">
+          <div class="revision-cabecera">
+            <h2>Historial de declaraciones rechazadas</h2>
+            <button type="button" [disabled]="cargandoRechazadas" (click)="cargarRechazadas()">
+              {{ cargandoRechazadas ? 'Consultando…' : rechazadasConsultadas ? 'Actualizar antecedentes rechazados' : 'Consultar versiones rechazadas' }}
+            </button>
+          </div>
+          <p class="ayuda">Consulta de auditoría institucional sobre versiones rechazadas previas o actuales vinculadas a este período y empresa.</p>
+          <p role="alert" class="error-validacion" *ngIf="errorRechazadas">{{ errorRechazadas }}</p>
+          <p class="ayuda" *ngIf="rechazadasConsultadas && !cargandoRechazadas && !versionesRechazadas.length && !errorRechazadas">
+            No se registran versiones rechazadas para esta obligación.
+          </p>
+          <div class="lista-versiones-rechazadas" *ngIf="versionesRechazadas.length">
+            <ng-container *ngFor="let version of versionesRechazadas">
+              <ng-container *ngTemplateOutlet="fichaVersionRechazada; context: { $implicit: version, actualId: d.id }"></ng-container>
+            </ng-container>
+          </div>
         </article>
         <article class="panel historial-expediente" *ngIf="!d.id.startsWith('fuente:')">
           <h2 class="historial-titulo">
@@ -198,6 +217,163 @@
     <section [hidden]="!!operacionId || vista !== 'historial'"><h2>Historial de Empresa</h2><div class="selector-empresa"><div class="autocompletar"><label for="empresa-busqueda">Razón social, NIT o código patronal</label><input id="empresa-busqueda" role="combobox" autocomplete="off" aria-autocomplete="list" aria-controls="empresas-opciones" [attr.aria-expanded]="sugerenciasAbiertas" [attr.aria-activedescendant]="indiceEmpresa >= 0 ? 'empresa-opcion-' + indiceEmpresa : null" [(ngModel)]="textoEmpresa" (ngModelChange)="buscarEmpresas()" (keydown)="teclaEmpresa($event)" (focus)="sugerenciasAbiertas = !empresa" placeholder="Escriba al menos dos caracteres">
       <div class="sugerencias" *ngIf="sugerenciasAbiertas"><ul id="empresas-opciones" role="listbox"><li *ngFor="let e of empresas; let i = index" role="option" [id]="'empresa-opcion-' + i" [attr.aria-selected]="i === indiceEmpresa" [class.activa]="i === indiceEmpresa" (mousedown)="$event.preventDefault()" (click)="seleccionarEmpresa(e)">{{ e.razonSocial }}<small>NIT {{ e.nit }} · Patronal {{ e.accesoPortal?.numeroPatronal || 'No registrado' }}</small></li></ul><p role="status">{{ cargandoEmpresas ? 'Buscando…' : textoEmpresa.trim().length < 2 ? 'Escriba al menos dos caracteres.' : !empresas.length ? 'No se encontraron empresas.' : '' }}</p></div></div><button type="button" (click)="limpiarEmpresa()">Limpiar selección</button></div><p class="error" *ngIf="errorEmpresas">{{ errorEmpresas }}</p><p *ngIf="empresa">Empresa seleccionada: <strong>{{ empresa.razonSocial }}</strong> · NIT {{ empresa.nit }}</p>
       <app-seguimiento-planillas [historial]="true" [empresa]="empresa" [actualizacion]="actualizacion" (abrir)="abrir($event, 'historial')"></app-seguimiento-planillas></section>
+    <section [hidden]="!!operacionId || vista !== 'rechazadas'" aria-labelledby="titulo-historial-rechazadas">
+      <h2 id="titulo-historial-rechazadas">Historial de declaraciones rechazadas</h2>
+      <p class="ayuda">Registro institucional de auditoría de versiones rechazadas, motivos comunicados, observaciones internas, nóminas, importes y versiones sustitutas. Acceso exclusivo para funcionarios autorizados.</p>
+      <form class="panel filtros-rechazadas" (ngSubmit)="buscarListadoRechazadas(1)">
+        <div class="form-grid">
+          <label>Empresa, NIT, N° patronal o CUT
+            <input type="search" name="qRechazadas" [(ngModel)]="filtrosRechazadas.q" placeholder="Ej. NTC-LP-26, razón social o patronal" maxlength="160">
+          </label>
+          <label>Período (AAAA-MM)
+            <input type="month" name="periodoRechazadas" [(ngModel)]="filtrosRechazadas.periodo">
+          </label>
+          <label>Tipo de empresa
+            <select name="tipoEmpleadorRechazadas" [(ngModel)]="filtrosRechazadas.tipoEmpleador">
+              <option value="">Todas</option>
+              <option value="PUBLICO">Pública</option>
+              <option value="PRIVADO">Privada</option>
+            </select>
+          </label>
+        </div>
+        <div class="acciones">
+          <button type="submit" class="primario" [disabled]="cargandoListadoRechazadas">{{ cargandoListadoRechazadas ? 'Consultando…' : 'Buscar antecedentes' }}</button>
+          <button type="button" [disabled]="cargandoListadoRechazadas" (click)="limpiarFiltrosRechazadas()">Limpiar filtros</button>
+        </div>
+      </form>
+      <p role="alert" class="mensaje error" *ngIf="errorListadoRechazadas">{{ errorListadoRechazadas }}</p>
+      <p role="status" class="mensaje" *ngIf="cargandoListadoRechazadas">Cargando historial institucional de declaraciones rechazadas…</p>
+      <ng-container *ngIf="listadoRechazadas as res">
+        <p class="vacio" *ngIf="!res.registros.length && !cargandoListadoRechazadas">No se encontraron declaraciones rechazadas con los criterios seleccionados.</p>
+        <div class="lista-versiones-rechazadas" *ngIf="res.registros.length">
+          <ng-container *ngFor="let version of res.registros">
+            <ng-container *ngTemplateOutlet="fichaVersionRechazada; context: { $implicit: version, actualId: null }"></ng-container>
+          </ng-container>
+        </div>
+        <nav class="acciones" aria-label="Paginación de declaraciones rechazadas" *ngIf="res.paginas > 1">
+          <button type="button" [disabled]="cargandoListadoRechazadas || res.pagina <= 1" (click)="buscarListadoRechazadas(res.pagina - 1)">Página anterior</button>
+          <span>Página {{ res.pagina }} de {{ res.paginas }} ({{ res.total }} versión(es) rechazada(s))</span>
+          <button type="button" [disabled]="cargandoListadoRechazadas || res.pagina >= res.paginas" (click)="buscarListadoRechazadas(res.pagina + 1)">Página siguiente</button>
+        </nav>
+      </ng-container>
+    </section>
+
+    <ng-template #fichaVersionRechazada let-v let-actualId="actualId">
+      <article class="version-rechazada-card">
+        <div class="titulo-expediente">
+          <div>
+            <p class="eyebrow">VERSIÓN RECHAZADA {{ v.version }}<ng-container *ngIf="v.totalVersiones"> DE {{ v.totalVersiones }}</ng-container> · CUT ORIGINAL {{ v.codigo }}</p>
+            <h3>{{ v.empresa?.razonSocial || 'Empresa registrada' }} · Período {{ v.periodo }}</h3>
+          </div>
+          <div class="vr-etiquetas">
+            <span class="etiqueta rechazado">Versión {{ v.version }} · Rechazada</span>
+            <span class="etiqueta" [class.aprobado]="v.estadoVigente === 'APROBADA'" [class.pendiente]="v.estadoVigente === 'PENDIENTE'" [class.rechazado]="v.estadoVigente === 'RECHAZADA'">
+              Estado vigente: {{ etiquetaEstadoExpediente(v.estadoVigente) }}
+            </span>
+          </div>
+        </div>
+
+        <dl class="datos">
+          <div><dt>Número patronal</dt><dd>{{ v.empresa?.numeroPatronal || 'No registrado' }}</dd></div>
+          <div><dt>Tipo de empresa</dt><dd>{{ v.empresa?.tipoEmpleador === 'PUBLICO' ? 'Pública' : 'Privada' }}<ng-container *ngIf="v.empresa?.nit"> · NIT {{ v.empresa?.nit }}</ng-container></dd></div>
+          <div><dt>Identificador de declaración</dt><dd>{{ v.id }}</dd></div>
+          <div><dt>CUT original</dt><dd>{{ v.codigo }}</dd></div>
+          <div><dt>Fecha y hora de presentación</dt><dd>{{ v.presentadoEn ? (v.presentadoEn | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'No registrada' }}</dd></div>
+          <div><dt>Fecha y hora del rechazo</dt><dd>{{ v.rechazadoEn ? (v.rechazadoEn | date:'dd/MM/yyyy HH:mm:ss':'-0400') : 'No registrada' }}</dd></div>
+          <div><dt>Funcionario responsable</dt><dd>{{ v.funcionario || 'No registrado' }}</dd></div>
+          <div>
+            <dt>Versión sustituta</dt>
+            <dd>
+              <ng-container *ngIf="v.versionSustituta as sust; else pendienteSustitucion">
+                Versión {{ sust.version }} · {{ sust.codigo }} ({{ etiquetaEstadoExpediente(sust.estado) }})
+              </ng-container>
+              <ng-template #pendienteSustitucion>{{ v.sustituidaPor ? 'Sustituida por nueva presentación' : 'Pendiente de nueva presentación' }}</ng-template>
+            </dd>
+          </div>
+        </dl>
+
+        <div class="vr-motivos">
+          <p class="justificacion"><strong>Motivo del rechazo:</strong> {{ v.motivo || 'Sin motivo registrado' }}</p>
+          <p class="justificacion" *ngIf="v.observacionesInstitucionales?.justificacionExcepcional as notaInterna">
+            <strong>Nota interna (caso excepcional):</strong> {{ notaInterna }}
+          </p>
+          <ul *ngIf="v.observacionesInstitucionales?.documentos?.length" class="vr-lista-obs">
+            <li *ngFor="let docObs of v.observacionesInstitucionales.documentos">
+              <strong>{{ docObs.nombre }} ({{ docObs.estadoRevision }}):</strong> {{ docObs.observaciones || 'Revisado' }}
+            </li>
+          </ul>
+        </div>
+
+        <dl class="economia" *ngIf="v.importes as imp">
+          <div><dt>Dependientes</dt><dd>{{ v.datosSalariales?.dependientes ?? (v.nomina?.length || 0) }}</dd></div>
+          <div *ngIf="v.datosSalariales?.totalGanadoGlobal !== null && v.datosSalariales?.totalGanadoGlobal !== undefined">
+            <dt>Total ganado salarial</dt><dd>{{ bs(v.datosSalariales.totalGanadoGlobal) }}</dd>
+          </div>
+          <div *ngIf="v.datosSalariales?.subtotalPlanillaDiferencia !== null && v.datosSalariales?.subtotalPlanillaDiferencia !== undefined">
+            <dt>Aporte nivelación SMN</dt><dd>{{ bs(v.datosSalariales.subtotalPlanillaDiferencia) }}</dd>
+          </div>
+          <div><dt>Aporte consolidado</dt><dd>{{ bs(imp.aporte) }}</dd></div>
+          <div *ngIf="imp.actualizacion !== null && imp.actualizacion !== undefined"><dt>Actualización UFV</dt><dd>{{ bs(imp.actualizacion) }}</dd></div>
+          <div *ngIf="imp.intereses !== null && imp.intereses !== undefined"><dt>Intereses</dt><dd>{{ bs(imp.intereses) }}</dd></div>
+          <div *ngIf="imp.multas !== null && imp.multas !== undefined"><dt>Multas</dt><dd>{{ bs(imp.multas) }}</dd></div>
+          <div><dt>Recargos totales</dt><dd>{{ bs(imp.recargos) }}</dd></div>
+          <div class="total"><dt>Total calculado (versión {{ v.version }})</dt><dd>{{ bs(imp.total) }}</dd></div>
+        </dl>
+
+        <p class="ayuda" *ngIf="v.datosSalariales?.convalidacion as conv">
+          Planilla pública convalidada asociada: {{ conv.nombreArchivo || conv.id }} · Versión {{ conv.version }}
+        </p>
+
+        <div class="vr-pagadores" *ngIf="v.representantes?.length">
+          <strong>Representante/pagador histórico:</strong>
+          <span *ngFor="let rep of v.representantes">
+            {{ rep.nombre }} ({{ rep.documento }}{{ rep.complemento ? '-' + rep.complemento : '' }} · {{ rep.tipo === 'TRABAJADOR' ? 'Trabajador' : 'Otro' }} · v{{ rep.version }})
+          </span>
+        </div>
+
+        <details *ngIf="v.nomina?.length">
+          <summary>Consultar nómina salarial de la versión {{ v.version }} ({{ v.nomina.length }} dependiente(s))</summary>
+          <div class="tabla-scroll">
+            <table>
+              <thead><tr><th>CI</th><th>Trabajador / Cargo</th><th>Haber básico</th><th>Total ganado</th><th>Diferencia SMN</th><th>Aporte 10% Dif.</th><th>Aporte Total</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let t of v.nomina">
+                  <td>{{ t.ciTrabajador || 'No registrado' }}</td>
+                  <td>{{ t.nombreTrabajador }}<small>{{ t.cargo }}</small></td>
+                  <td>{{ bs(t.haberBasico) }}</td>
+                  <td>{{ bs(t.totalGanado) }}</td>
+                  <td>{{ aplicaNivelacionSmn(t) ? bs(diferenciaSmnDetalle(t)) : '—' }}</td>
+                  <td>{{ aplicaNivelacionSmn(t) ? bs(aporteDiferenciaDetalle(t)) : '—' }}</td>
+                  <td>{{ bs(t.montoAporte) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+
+        <details *ngIf="v.documentosEmitidos?.length || v.documentos?.length">
+          <summary>Documentos asociados a la versión {{ v.version }} ({{ (v.documentosEmitidos?.length || 0) + (v.documentos?.length || 0) }})</summary>
+          <ul class="vr-lista-docs">
+            <li *ngFor="let doc of v.documentosEmitidos">
+              <span><strong>{{ doc.titulo }}</strong> · {{ doc.codigo }} · v{{ doc.version }} · Estado: {{ doc.estado }}</span>
+              <span class="vr-doc-links">
+                <a [routerLink]="['/verificar/documento', doc.uuid]" target="_blank" rel="noopener">Verificar QR</a>
+              </span>
+            </li>
+            <li *ngFor="let adj of v.documentos">
+              <span><strong>{{ adj.tipo }}</strong> · {{ adj.nombre }} (SHA-256: {{ adj.sha256 | slice:0:12 }}…)</span>
+            </li>
+          </ul>
+        </details>
+
+        <div class="acciones">
+          <button type="button" *ngIf="actualId !== v.id" (click)="abrir(v.id, vista === 'rechazadas' ? 'rechazadas' : origen)">Consultar expediente original</button>
+          <button type="button" class="primario" *ngIf="v.idVigente && v.idVigente !== v.id && actualId !== v.idVigente" (click)="abrir(v.idVigente, vista === 'rechazadas' ? 'rechazadas' : origen)">
+            Abrir presentación vigente ({{ v.codigoVigente }})
+          </button>
+        </div>
+      </article>
+    </ng-template>
     <ng-template #filaDocumentoOperacion let-doc let-habilitado="habilitado">
       <div class="requisito">
         <div class="documento-adicional" [class.permite-retirar]="doc.v && habilitado">
@@ -331,7 +507,7 @@
                   </details>
           </ng-template>
   </main>
-  <ion-modal [isOpen]="!!confirmacion" [backdropDismiss]="false" (didDismiss)="alCerrarConfirmacion()" class="decision-modal"><ng-template><ion-header><ion-toolbar><ion-title>Confirmar decisión institucional</ion-title></ion-toolbar></ion-header><ion-content><div class="modal-contenido" *ngIf="declaracion as d"><p class="eyebrow">{{ confirmacion === 'APROBADA' ? 'APROBACIÓN' : 'RECHAZO' }}</p><h2>{{ d.datos.razonSocial }}</h2><dl class="datos"><div><dt>COT-01</dt><dd>{{ d.codigo }}</dd></div><div><dt>Periodo</dt><dd>{{ d.periodo }}</dd></div><div><dt>Total</dt><dd>{{ bs(d.total) }}</dd></div><div><dt>Funcionario responsable</dt><dd>{{ d.funcionarioActual }}</dd></div></dl><label>{{ confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la declaración *' : 'Observaciones de aprobación (opcional)' }}<textarea rows="4" maxlength="3000" [(ngModel)]="motivo" [disabled]="guardando" [required]="confirmacion === 'RECHAZADA'" [attr.aria-invalid]="confirmacion === 'RECHAZADA' && !motivo.trim()" aria-describedby="motivo-declaracion"></textarea></label><p class="error-validacion" id="motivo-declaracion" *ngIf="confirmacion === 'RECHAZADA' && !motivo.trim()">Indique el motivo del rechazo de la declaración.</p><label class="check"><input type="checkbox" [(ngModel)]="confirmarRevision" [disabled]="guardando">Confirmo la empresa, el periodo, el importe y el resultado de la revisión. La decisión será definitiva.</label><p role="alert" class="mensaje error" *ngIf="error">{{ error }}</p><div class="acciones"><button type="button" [disabled]="guardando" (click)="confirmacion = null">Cancelar</button><button type="button" class="primario" [disabled]="!cierreHabilitado || !confirmarRevision || (confirmacion === 'APROBADA' && !aprobarHabilitado) || (confirmacion === 'RECHAZADA' && !motivo.trim())" (click)="confirmar()">{{ guardando ? 'Guardando…' : 'Confirmar decisión definitiva' }}</button></div></div></ion-content></ng-template></ion-modal>
+  <ion-modal [isOpen]="!!confirmacion" [backdropDismiss]="false" (didDismiss)="alCerrarConfirmacion()" class="decision-modal"><ng-template><ion-header><ion-toolbar><ion-title>Confirmar decisión institucional</ion-title></ion-toolbar></ion-header><ion-content><div class="modal-contenido" *ngIf="declaracion as d"><p class="eyebrow">{{ confirmacion === 'APROBADA' ? 'APROBACIÓN' : confirmacion === 'OBSERVADA' ? 'OBSERVACIÓN' : 'RECHAZO' }}</p><h2>{{ d.datos.razonSocial }}</h2><dl class="datos"><div><dt>COT-01</dt><dd>{{ d.codigo }}</dd></div><div><dt>Periodo</dt><dd>{{ d.periodo }}</dd></div><div><dt>Total</dt><dd>{{ bs(d.total) }}</dd></div><div><dt>Funcionario responsable</dt><dd>{{ d.funcionarioActual }}</dd></div></dl><label>{{ confirmacion === 'OBSERVADA' ? 'Motivo de la observación *' : confirmacion === 'RECHAZADA' ? 'Motivo del rechazo de la declaración *' : 'Observaciones de aprobación (opcional)' }}<textarea rows="4" maxlength="3000" [(ngModel)]="motivo" [disabled]="guardando" [required]="confirmacion !== 'APROBADA'" [attr.aria-invalid]="confirmacion !== 'APROBADA' && !motivo.trim()" aria-describedby="motivo-declaracion"></textarea></label><p class="error-validacion" id="motivo-declaracion" *ngIf="confirmacion !== 'APROBADA' && !motivo.trim()">Indique el motivo de la decisión.</p><label class="check"><input type="checkbox" [(ngModel)]="confirmarRevision" [disabled]="guardando">Confirmo la empresa, el periodo, el importe y el resultado de la revisión. La decisión será definitiva.</label><p role="alert" class="mensaje error" *ngIf="error">{{ error }}</p><div class="acciones"><button type="button" [disabled]="guardando" (click)="confirmacion = null">Cancelar</button><button type="button" class="primario" [disabled]="!cierreHabilitado || !confirmarRevision || (confirmacion === 'APROBADA' && !aprobarHabilitado) || (confirmacion !== 'APROBADA' && !motivo.trim())" (click)="confirmar()">{{ guardando ? 'Guardando…' : 'Confirmar decisión definitiva' }}</button></div></div></ion-content></ng-template></ion-modal>
   <ion-modal [isOpen]="!!visor" (didDismiss)="cerrarVisor()" class="visor-modal">
     <ng-template>
       <ion-header><ion-toolbar><ion-title>Vista documental</ion-title><ion-buttons slot="end"><ion-button (click)="cerrarVisor()">Cerrar</ion-button></ion-buttons></ion-toolbar></ion-header>

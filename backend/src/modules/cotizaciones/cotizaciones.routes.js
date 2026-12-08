@@ -216,6 +216,11 @@ const portalEmpleador = Router();
 const acceso = require('../gestion-planillas/acceso-portal');
 portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmpleadorPortal);
 const asyncPortal = require('../../middleware/async-handler');
+const demoLocal = require('../gestion-planillas/accesos-demo-locales');
+portalEmpleador.get('/accesos-demo', demoLocal.soloDemoLocal, acceso.limitarIntentos,
+  asyncPortal(async (req, res) => res.json({ data: await demoLocal.listar() })));
+portalEmpleador.post('/accesos-demo/auth', demoLocal.soloDemoLocal, acceso.limitarIntentos,
+  asyncPortal(async (req, res) => res.json({ data: await demoLocal.iniciar(req.body?.numeroPatronal) })));
 portalEmpleador.get('/sesion', acceso.autenticarPeticion, (req, res) => res.json({ data: acceso.perfilEmpresa(req.portal) }));
 portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
 portalEmpleador.use('/validacion-planillas', require('../validacion-planillas/routes'));

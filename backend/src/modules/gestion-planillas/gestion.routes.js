@@ -17,6 +17,7 @@ const consulta = z.object({
   fechas: z.enum(['todas', 'hoy', 'semana', 'mes', 'rango']).optional(),
   desde: z.string().max(10).optional(), hasta: z.string().max(10).optional(), periodo: z.string().max(7).optional(),
   estado: z.enum(['BORRADOR', 'PENDIENTE', 'PRESENTADA', 'OBSERVADA', 'APROBADA', 'RECHAZADA']).optional(),
+  tipoEmpleador: z.enum(['PUBLICO', 'PRIVADO']).optional(),
   operacionId: z.uuid().optional(),
 }).strict();
 router.use((req, res, next) => {
@@ -41,11 +42,12 @@ const verificacion = z.object({ revision, tipo: z.enum(['COT01', 'PLANILLAS', 'L
   pago: z.object({ banco: z.string().max(120).optional(), comprobante: z.string().trim().max(120), fechaPago: z.string().optional(), fechaPresencial: z.string().optional(), monto: z.string().optional() }).optional() });
 const excepcional = z.object({ revision, excepcional: z.boolean(), justificacion: z.string().max(3000), confirmarArchivo: z.boolean().optional(), operacionId });
 const consultaComprobante = z.object({ tipo: z.enum(['PAGO', 'PAGO_GESTORA']), instancia, comprobante: z.string().trim().max(120), operacionId });
-const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80), revisionRecibos: z.string().regex(/^[a-f0-9]{64}$/).optional() });
+const decision = z.object({ revision: z.number().int().nonnegative(), tipo: z.enum(['APROBADA', 'RECHAZADA', 'OBSERVADA']), motivo: z.string().max(3000), confirmado: z.literal(true), claveOperacion: z.string().min(16).max(80), revisionRecibos: z.string().regex(/^[a-f0-9]{64}$/).optional() });
 router.get('/eventos', asyncHandler(async (req, res) => require('./tiempo-real').emitir(req, res, async () => { require('jsonwebtoken').verify(require('./acceso-portal').tokenDe(req), require('../../config/env').jwtSecret); await s.actor(req.usuario); return null; })));
 router.get('/cambios', json(async r => { await s.actor(r.usuario); return { revision: await require('./tiempo-real').revision() }; }));
 router.get('/sesion', json(async r => { const actor = await s.actor(r.usuario); const historico = await require('./recepcion').sincronizarHistorico(r.usuario); return { ...actor, historico }; }));
 router.get('/declaraciones', json(r => s.listar(r.query, r.usuario)));
+router.get('/rechazadas', json(r => s.listarRechazadas(r.query, r.usuario)));
 router.get('/empresas', json(r => s.empresas(r.query.q, r.usuario)));
 router.get('/buscar', json(r => s.buscar(r.query.codigo || '', r.usuario, true)));
 router.post('/sincronizar', json(r => require('./recepcion').sincronizarHistorico(r.usuario)));
@@ -79,6 +81,7 @@ router.get('/operaciones/:id/comprobantes/:comprobanteId/evidencia', asyncHandle
 router.get('/:id', json(r => s.detalle(r.params.id, r.usuario, true)));
 router.get('/:id/auditoria', json(r => s.auditoria(r.params.id, r.query.pagina, r.usuario)));
 router.get('/:id/historial', json(r => s.historial(r.params.id, r.query.pagina, r.usuario)));
+router.get('/:id/rechazadas', json(r => s.historialRechazadas(r.params.id, r.usuario)));
 router.get('/:id/documentos-portal', json(r => s.documentosPortal(r.params.id, r.usuario, r.query)));
 router.post('/:id/documentos-portal/:tipo', asyncHandler(async (req, res) => {
   const pdf = await require('../trazabilidad-documental/portal').institucional(req.params.id, req.params.tipo, req.usuario, req.query);
