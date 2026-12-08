@@ -1,14 +1,8 @@
 import { Afiliacion, Paciente } from '../../../core/models/persona.model';
 import {
-  datosCarnetBeneficiario, datosCarnetTitular, escaparHtml, fechaCarnet, formatearDocumento,
-  htmlCarnet, nombreParaCarnet, RecursosCarnet, sumarAnios, svgQr, textoQr,
+  datosCarnetBeneficiario, datosCarnetTitular, fechaCarnet, formatearDocumento,
+  contenidoQr, identificador, matrizQr, nombreParaCarnet, sumarAnios, tramosQr,
 } from './carnet.util';
-
-const RECURSOS: RecursosCarnet = {
-  frente: 'http://x/frente.jpg',
-  reverso: 'http://x/reverso.jpg',
-  fuentes: { regular: 'http://x/r.ttf', light: 'http://x/l.ttf', semibold: 'http://x/s.ttf', bold: 'http://x/b.ttf' },
-};
 
 const persona = (extra: Partial<Paciente> = {}): Paciente => ({
   id: 1,
@@ -70,16 +64,12 @@ describe('carnet.util — textos', () => {
   });
 
   it('el QR lleva la matrícula y, sin ella, el documento', () => {
-    expect(textoQr(persona())).toBe('1980-5510-QMM');
-    expect(textoQr(persona({ matricula: null }))).toBe('1234567');
-    expect(textoQr(persona({ matricula: null, complemento: '1A' }))).toBe('1234567-1A');
-    expect(textoQr(persona({ matricula: null, numeroDocumento: null }))).toBeNull();
+    expect(identificador(persona())).toBe('1980-5510-QMM');
+    expect(identificador(persona({ matricula: null }))).toBe('1234567');
+    expect(identificador(persona({ matricula: null, complemento: '1A' }))).toBe('1234567-1A');
+    expect(identificador(persona({ matricula: null, numeroDocumento: null }))).toBeNull();
   });
 
-  it('escapa HTML', () => {
-    expect(escaparHtml(`<b onclick="x()">O'Brien & Co</b>`)).toBe('&lt;b onclick=&quot;x()&quot;&gt;O&#39;Brien &amp; Co&lt;/b&gt;');
-    expect(escaparHtml(null)).toBe('');
-  });
 });
 
 describe('carnet.util — datos del titular', () => {
@@ -89,7 +79,7 @@ describe('carnet.util — datos del titular', () => {
       tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null,
       empresa: 'SERVICIO NACIONAL DE CAMINOS', numeroPatronal: '01-123456-7', regional: 'COCHABAMBA',
       matricula: '1980-5510-QMM', documento: '1234567 LP', grupoSanguineo: 'O+',
-      emitido: '2026 / 09 / 30', valido: '2031 / 09 / 30', qrTexto: '1980-5510-QMM',
+      emitido: '2026 / 09 / 30', valido: '2031 / 09 / 30', qrEtiqueta: '1980-5510-QMM',
     };
     (Object.keys(esperado) as (keyof typeof d)[]).forEach(k => expect(d[k]).toEqual(esperado[k]!));
   });
@@ -137,56 +127,25 @@ describe('carnet.util — datos del beneficiario', () => {
   });
 });
 
-describe('carnet.util — QR', () => {
-  it('genera un SVG escalable con módulos', () => {
-    const svg = svgQr('1980-5510-QMM');
-    expect(svg.startsWith('<svg')).toBe(true);
-    expect(svg).toContain('viewBox="0 0 ');
-    expect(svg).toContain('<path d="M');
+describe('carnet.util QR', () => {
+  it('genera una matriz cuadrada y determinista', () => {
+    const matriz = matrizQr('ABC-123');
+    expect(matriz.length).toBeGreaterThan(20);
+    expect(matriz.every(f => f.length === matriz.length)).toBeTrue();
+    expect(matriz).toEqual(matrizQr('ABC-123'));
+    expect(matriz).not.toEqual(matrizQr('ABC-124'));
   });
-
-  it('es determinista: el mismo texto da el mismo QR', () => {
-    expect(svgQr('ABC-123')).toBe(svgQr('ABC-123'));
-    expect(svgQr('ABC-123')).not.toBe(svgQr('ABC-124'));
+  it('agrupa todos los modulos contiguos sin perder celdas', () => {
+    expect(tramosQr([[true, true, false, true], [false, true, true, false]])).toEqual([
+      { fila: 0, col: 0, largo: 2 }, { fila: 0, col: 3, largo: 1 }, { fila: 1, col: 1, largo: 2 },
+    ]);
   });
-});
-
-describe('carnet.util — documento HTML', () => {
-  it('trae frente y reverso con el tamaño de tarjeta', () => {
-    const html = htmlCarnet(datosCarnetTitular(persona(), afiliacion(), HOY), RECURSOS);
-    expect(html).toContain('@page { size: 86mm 54mm; margin: 0; }');
-    expect(html.match(/class="hoja /g)?.length).toBe(2);
-    expect(html).toContain('CARNET DE ASEGURADO');
-    expect(html).toContain('1980-5510-QMM');
-    expect(html).toContain('http://x/frente.jpg');
-  });
-
-  it('el carnet de beneficiario cambia el título y muestra al titular', () => {
-    const d = datosCarnetBeneficiario(persona({ parentesco: 'HIJO', rol: 'BENEFICIARIO' }), persona(), afiliacion(), HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).toContain('CARNET DE BENEFICIARIO');
-    expect(html).not.toContain('CARNET DE ASEGURADO');
-    expect(html).toContain('Titular:');
-    expect(html).toContain('HIJO/A');
-  });
-
-  it('los datos de la persona no pueden inyectar HTML', () => {
-    const d = datosCarnetTitular(persona({ nombres: '<img src=x onerror=alert(1)>', direccion: '"><script>x</script>' }), afiliacion(), HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).not.toContain('<img src=x');
-    expect(html).not.toContain('<script>x');
-    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-  });
-
-  it('un dato que falta se muestra como guion, no como "null"', () => {
-    const d = datosCarnetTitular(persona({ grupoSanguineo: null, direccion: null }), null, HOY);
-    const html = htmlCarnet(d, RECURSOS);
-    expect(html).not.toContain('null');
-    expect(html).toContain('<span class="val sin">—</span>');
-  });
-
-  it('sin matrícula ni documento no dibuja el QR', () => {
-    const d = datosCarnetTitular(persona({ matricula: null, numeroDocumento: null }), null, HOY);
-    expect(htmlCarnet(d, RECURSOS)).not.toContain('class="abs qr"');
+  it('incluye campos configurados y omite datos ausentes', () => {
+    const datos = datosCarnetTitular(persona({ grupoSanguineo: null }), afiliacion(), HOY);
+    expect(datos.qrTexto).toContain('Nombre: MARIA ELENA QUISPE MAMANI');
+    expect(datos.qrTexto).toContain('1980-5510-QMM');
+    expect(datos.qrTexto).not.toContain('null');
+    expect(datos.qrTexto).not.toContain('T. de sangre:');
+    expect(contenidoQr(datos, null, 'matricula')).toBe('1980-5510-QMM');
   });
 });

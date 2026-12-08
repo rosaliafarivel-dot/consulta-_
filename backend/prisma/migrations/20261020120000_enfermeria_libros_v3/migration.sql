@@ -132,8 +132,9 @@ INSERT INTO "menus" ("mns_id","mns_modulo_id","mns_nombre","mns_icono","mns_ruta
 (2720,27,'Informe diario por servicios','document-text-outline','/enfermeria/informe-diario',NULL,20,TRUE)
 ON CONFLICT ("mns_id") DO UPDATE SET "mns_nombre"=EXCLUDED."mns_nombre","mns_icono"=EXCLUDED."mns_icono","mns_ruta"=EXCLUDED."mns_ruta","mns_orden"=EXCLUDED."mns_orden","mns_activo"=EXCLUDED."mns_activo";
 
-INSERT INTO "menu_rol" ("mns_id","rls_id") VALUES
-(2720,1),(2720,2),(2720,3),(2720,27)
+INSERT INTO "menu_rol" ("mns_id","rls_id")
+SELECT 2720, "rls_id" FROM "roles"
+WHERE "rls_codigo" IN ('admin', 'medico', 'enfermeria', 'jefatura_enfermeria')
 ON CONFLICT ("mns_id","rls_id") DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('menus','mns_id'), GREATEST((SELECT MAX("mns_id") FROM "menus"),1));

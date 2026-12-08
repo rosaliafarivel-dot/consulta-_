@@ -62,7 +62,7 @@ describe('AuthService', () => {
 
       const req = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
       expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ usuario: 'admin', contrasena: 'Admin@2026' });
+      expect(req.request.body).toEqual({ usuario: 'admin', contrasena: 'Admin@2026', establecimientoId: undefined });
 
       req.flush({ data: { token: 'jwt-de-prueba', usuario: mockUsuario, rol: mockRol } });
 
@@ -76,7 +76,9 @@ describe('AuthService', () => {
       expect(storageService.obtenerSesion()).toEqual({
         usuario: mockUsuario,
         rol: mockRol,
-        token: 'jwt-de-prueba'
+        token: 'jwt-de-prueba',
+        alcanceDatos: 'sede',
+        soloLectura: false
       });
     });
 
