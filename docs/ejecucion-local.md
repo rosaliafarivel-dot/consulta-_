@@ -25,6 +25,8 @@ Al volver a ejecutarlo conserva los datos y reutiliza los servicios que ya está
 
 ## Registros y acceso
 
+En el Portal local, **¿Probar con cuentas de demostración?** muestra las cuentas patronales del respaldo compartido que están activas y conservan su contraseña de demostración. El iniciador local habilita esta opción. Para iniciar el backend manualmente, defina `PORTAL_ACCESOS_DEMO=1` en el entorno del proceso. El acceso rápido requiere una conexión local y se desactiva en producción.
+
 - `.local/postgres.log`
 - `.local/backend.log`
 - `.local/frontend.log` cuando el frontend es iniciado por el lanzador.

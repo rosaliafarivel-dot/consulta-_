@@ -3,11 +3,10 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const accesoPortal = require('./acceso-portal');
 const { portal: compartidas } = require('../../../demo/accesos-demo.json');
-const legadas = require('../../../demo/accesos-portal-legados.json');
 const { leerAccesos } = require('../../../scripts/portal-qa-accesos.cjs');
 
 function cuentasDemo() {
-  const cuentas = [...compartidas, ...legadas];
+  const cuentas = [...compartidas];
   try {
     const qa = leerAccesos();
     for (const [numeroPatronal, contrasena] of Object.entries(qa)) {
