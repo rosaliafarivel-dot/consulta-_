@@ -7,6 +7,7 @@ ALTER TABLE gestion_decisiones DROP CONSTRAINT IF EXISTS gestion_decision_tipo,
     AND (tipo = 'APROBADA' OR gestion_explicacion_informada(motivo))) NOT VALID;
 ALTER TABLE gestion_operaciones DROP CONSTRAINT IF EXISTS gestion_operaciones_estado_check,
   ADD CONSTRAINT gestion_operaciones_estado_check CHECK (estado IN ('ABIERTA', 'APROBADA', 'RECHAZADA', 'OBSERVADA', 'CANCELADA'));
+ALTER TABLE gestion_operaciones DROP CONSTRAINT IF EXISTS gestion_observacion_operacion_motivo;
 ALTER TABLE gestion_operaciones ADD CONSTRAINT gestion_observacion_operacion_motivo
   CHECK (estado <> 'OBSERVADA' OR (motivo IS NOT NULL AND motivo ~ '[^[:space:]]'));
 
