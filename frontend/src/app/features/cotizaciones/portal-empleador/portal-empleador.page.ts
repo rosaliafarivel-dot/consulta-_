@@ -17,7 +17,7 @@ import { AlertController, IonContent, LoadingController, ToastController } from 
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { GrupoDeclaracionPortal, PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
-import { Subscription, firstValueFrom, of, switchMap, map } from 'rxjs';
+import { Subscription, catchError, firstValueFrom, of, switchMap, map } from 'rxjs';
 import { ConvalidacionPortal, ValidacionPlanillasService } from './validacion-planillas.service';
 import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import {
@@ -54,6 +54,10 @@ export interface TrabajadorGrilla {
   totalDescuentos?: number;
   liquidoPagable?: number;
   firma?: string;
+  itemBaja?: string;
+  cuentaBancariaEnmascarada?: string;
+  estructuraProgramatica?: string;
+  origenSigep?: boolean;
   esMenorSmn?: boolean;
   totalBonos?: number;
   diferenciaSmn?: number;
@@ -66,7 +70,7 @@ export interface TrabajadorGrilla {
 }
 
 type PasoPortal = 1 | 2 | 3 | 4 | 5;
-type VistaPortal = 'inicio' | 'asistente' | 'historial' | 'notaria' | 'validacion' | 'notificaciones' | 'guia' | 'reglamento';
+type VistaPortal = 'inicio' | 'asistente' | 'historial' | 'notaria' | 'validacion' | 'notificaciones' | 'guia' | 'reglamento' | 'endeudamiento';
 type VistaIdentificacion = 'expandida' | 'compacta' | 'contraida';
 
 interface ContextoRectificacionPortal {
@@ -340,10 +344,80 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     cotBloqueado: boolean;
     todasCuotasPagadas: boolean;
   } | null = null;
+  senalConvenioPortal: {
+    tieneConvenioActivo: boolean;
+    habilitarImpresionUltimaPlanilla: boolean;
+    cuotasTotales: number;
+    cuotasPagadas: number;
+    todasCuotasPagadas: boolean;
+    puedeGenerarCot: boolean;
+    convenio: {
+      id: number;
+      numeroConvenio: string;
+      fechaSuscripcion: string;
+      estado: string;
+    } | null;
+    proximaCuota?: {
+      id: number;
+      numeroCuota: number;
+      fechaVencimiento: string;
+      cuotaBaseBs: number;
+      cuotaUfv: number;
+      ufvBase: number;
+      fechaDeposito: string;
+      ufvDia: number;
+      ufvDisponible: boolean;
+      ultimaFechaBcb: string | null;
+      mensajeErrorUfv: string;
+      montoActualizadoBs: number;
+      diferenciaUfvBs: number;
+      banco: string;
+      cuentaFiscal: string;
+      empresaNombre: string;
+      nit: string;
+      numeroPatronal: string;
+      representanteLegal: string;
+    } | null;
+    ultimaPlanillaPresentada: {
+      id: number;
+      periodoGestion: number;
+      periodoMes: number;
+      periodoTexto: string;
+      fechaPresentacion?: string;
+      estado: string;
+      totalAporte: number;
+    } | null;
+    mesesAdeudados: Array<{ planillaId: number; periodoGestion: number; periodoMes: number; periodoTexto: string; estado: string; totalAporte: number }>;
+  } | null = null;
   private avisoHabilitacionMostradoParaEmpresaId: number | null = null;
+  fechaDepositoCuotaPortal = '';
+  visorOrdenCuotaPortal: {
+    titulo: string;
+    subtitulo: string;
+    urlSegura: SafeResourceUrl;
+    rawUrl: string;
+    nombreArchivo: string;
+  } | null = null;
 
   get cotBloqueadoPorConvenio(): boolean {
-    return Boolean(this.habilitacionConvenio?.habilitado && this.habilitacionConvenio?.cotBloqueado);
+    const porHabilitacion = Boolean(this.habilitacionConvenio?.habilitado && this.habilitacionConvenio?.cotBloqueado);
+    const porConvenioActivo = Boolean(this.senalConvenioPortal?.tieneConvenioActivo && !this.senalConvenioPortal?.puedeGenerarCot);
+    return porHabilitacion || porConvenioActivo;
+  }
+
+  esCotBloqueadoParaDocumento(datos?: DatosDocumentosPortalPdf | null): boolean {
+    if (!this.cotBloqueadoPorConvenio) return false;
+    if (!datos) return true;
+    const etiquetaDoc = `${this.nombreMes(datos.mes)} ${datos.gestion}`.toLowerCase();
+    const mesesHab = (this.habilitacionConvenio?.mesesHabilitados || []).map(m => String(m || '').trim().toLowerCase());
+    const mesesConv = (this.senalConvenioPortal?.mesesAdeudados || []).map(m => `${this.nombreMes(m.periodoMes)} ${m.periodoGestion}`.toLowerCase());
+    const listaBloqueados = [...new Set([...mesesHab, ...mesesConv])];
+    // Si existen meses específicos en mora/plan de pagos, bloquear COT-01 SOLO para esos meses;
+    // los meses posteriores nuevos (ej. Diciembre) pueden emitir su COT-01 normalmente tras suscribir el Plan de Pagos.
+    if (listaBloqueados.length > 0) {
+      return listaBloqueados.includes(etiquetaDoc);
+    }
+    return true;
   }
   iniciarTiempoReal(): void {
     this.canalPortal?.unsubscribe();
@@ -376,8 +450,42 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       notificaciones: 'Notificaciones',
       guia: 'Guía de usuario',
       reglamento: 'Reglamento',
+      endeudamiento: 'Planillas de Endeudamiento',
     };
   }
+  periodoEndeudamientoActivo: { gestion: number; mes: number; label: string } | null = null;
+  nominaEndeudamiento: Array<{
+    nro: number;
+    ci: string;
+    apellidosNombres: string;
+    sexo: string;
+    cargo: string;
+    fechaIngreso: string;
+    horasDia: number;
+    diasPagados: number;
+    haberBasico: number;
+    bonoAntiguedad: number;
+    bonoProduccion: number;
+    subsidioFrontera: number;
+    trabajoExtraordinario: number;
+    pagoDominical: number;
+    otrosBonos: number;
+    totalGanado: number;
+    afp: number;
+    rcIva: number;
+    otrosDescuentos: number;
+    liquidoPagable: number;
+    esMenorSmn: boolean;
+    diferenciaSmn: number;
+    aporteGeneral10: number;
+    aporteDiferencia10: number;
+    aporte10: number;
+  }> = [];
+  cargandoNominaEndeudamiento = false;
+  enviandoPlanillaEndeudamiento = false;
+  imprimiendoPlanillaEndeudamiento = false;
+  mensajeExitoEndeudamiento = '';
+  mesesEndeudamientoSubidosLocal: Record<string, boolean> = {};
   pasoActual: PasoPortal = 1;
   periodosSeleccionados: PeriodoEnPreparacion[] = [];
   conformidad = false;
@@ -982,6 +1090,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaDocumentosHistorial?.unsubscribe();
     this.documentoHistorialSeleccionado = null;
     this.habilitacionConvenio = null;
+    this.senalConvenioPortal = null;
     this.avisoHabilitacionMostradoParaEmpresaId = null;
     clearTimeout(this.temporizadorMora);
     this.versionConsulta++;
@@ -1019,6 +1128,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaDocumentosHistorial?.unsubscribe();
     this.botonDocumentosHistorial = undefined;
     this.documentoHistorialSeleccionado = null;
+    if (vista === 'endeudamiento') {
+      const lista = this.mesesEndeudamientoLista;
+      if (lista.length > 0 && !this.periodoEndeudamientoActivo) {
+        this.seleccionarMesEndeudamiento(lista[0]);
+      }
+      return;
+    }
     if (vista === 'asistente') {
       if (this.empresaActiva && !this.diagnosticoPeriodos && !this.periodosSeleccionados.length) {
         this.cargarPeriodosSugeridos();
@@ -1453,11 +1569,24 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaNomina?.unsubscribe();
     this.consultaNomina = this.cotizacionesService
       .autogenerarPlanillaPortal(this.empresaActiva.id, this.gestion, this.mes)
+      .pipe(catchError(err => {
+        if (!this.esEmpresaPublica) throw err;
+        return of({
+          trabajadores: [],
+          versionPortal: 0,
+          origenDatos: 'PLANILLA_CONVALIDADA',
+          descripcionOrigen: err?.error?.error?.message || '',
+        });
+      }))
       .pipe(switchMap(data => this.esEmpresaPublica
         ? this.validacionPlanillas.periodo(this.periodoValidacion).pipe(map(ficha => {
           this.convalidaciones[this.periodoValidacion] = ficha;
-          return { ...data, trabajadores: ficha.trabajadores || [], origenDatos: 'PLANILLA_CONVALIDADA',
-            descripcionOrigen: ficha.mensaje || 'Planilla salarial convalidada contra Afiliaciones.' };
+          return {
+            ...data,
+            trabajadores: ficha.trabajadores || [],
+            origenDatos: 'PLANILLA_CONVALIDADA',
+            descripcionOrigen: (data as any).descripcionOrigen || ficha.mensaje || 'Planilla salarial convalidada contra Afiliaciones.',
+          };
         })) : of(data)))
       .subscribe({
         next: (data) => {
@@ -1782,8 +1911,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       t.totalBonos = totBonos;
       t.totalGanado = tg;
 
-      // Descuentos de Ley (Afp Gestora 12.71%, RC-IVA, Otros)
-      const afp = Number((tg * 0.1271).toFixed(2));
+      // Descuentos de Ley (para SIGEP convalidada respeta AFP origen; caso contrario 12.71%)
+      // El aporte CSC 10% sobre Total Ganado y Nivelación SMN no deducen descuentos de ley.
+      const afp = t.origenSigep && t.afp !== undefined && t.afp !== null && Number.isFinite(Number(t.afp))
+        ? Number(Number(t.afp).toFixed(2))
+        : Number((tg * 0.1271).toFixed(2));
       t.afp = afp;
       const rc = Number(t.rcIva) || 0;
       const otros = Number(t.otrosDescuentos) || 0;
@@ -1975,7 +2107,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         tipoPersonal: t.tipoPersonal, horasDia: t.horasDia, diasPagados: t.diasPagados,
         haberBasico: t.haberBasico, bonoAntiguedad: t.bonoAntiguedad, bonoProduccion: t.bonoProduccion,
         subsidioFrontera: t.subsidioFrontera, trabajoExtraordinario: t.trabajoExtraordinario, pagoDominical: t.pagoDominical,
-        otrosBonos: t.otrosBonos, rcIva: t.rcIva, otrosDescuentos: t.otrosDescuentos, firma: t.firma,
+        otrosBonos: t.otrosBonos, rcIva: t.rcIva, afp: t.afp, otrosDescuentos: t.otrosDescuentos, firma: t.firma,
+        ...(t.origenSigep && {
+          origenSigep: true,
+          itemBaja: t.itemBaja,
+          cuentaBancariaEnmascarada: t.cuentaBancariaEnmascarada,
+          estructuraProgramatica: t.estructuraProgramatica,
+        }),
       }))
     };
   }
@@ -2048,7 +2186,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   documentosDelPeriodo(datos: DatosDocumentosPortalPdf): DocumentoPortalPdfItem[] {
     return this.pdfDocumentosService.obtenerDocumentosDisponibles(datos)
       .filter(doc => !this.liquidacionConjunta || doc.tipo !== 'LIQUIDACION_MORA')
-      .filter(doc => !this.cotBloqueadoPorConvenio || doc.tipo !== 'COT_01');
+      .filter(doc => !this.esCotBloqueadoParaDocumento(datos) || doc.tipo !== 'COT_01');
   }
 
   get totalRevision(): number {
@@ -2097,18 +2235,18 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     if (!this.documentoHistorialSeleccionado) return [];
     return this.pdfDocumentosService
       .obtenerDocumentosDisponibles(this.documentoHistorialSeleccionado)
-      .filter(doc => !this.cotBloqueadoPorConvenio || doc.tipo !== 'COT_01');
+      .filter(doc => !this.esCotBloqueadoParaDocumento(this.documentoHistorialSeleccionado) || doc.tipo !== 'COT_01');
   }
 
   async descargarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
-    if (this.cotBloqueadoPorConvenio && tipo === 'COT_01') {
+    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (this.esCotBloqueadoParaDocumento(datos) && tipo === 'COT_01') {
       this.mostrarAlerta(
         'FORM-COT-01 Bloqueado',
-        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
+        'Este período corresponde a meses en mora / Plan de Pagos. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
       );
       return;
     }
-    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!datos || this.generandoPdf || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.generandoPdf = true;
     try {
@@ -2125,14 +2263,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   async previsualizarDocumentoPdf(tipo: TipoDocumentoPortalPdf, desdeHistorial = false, documento?: DatosDocumentosPortalPdf): Promise<void> {
-    if (this.cotBloqueadoPorConvenio && tipo === 'COT_01') {
+    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (this.esCotBloqueadoParaDocumento(datos) && tipo === 'COT_01') {
       this.mostrarAlerta(
         'FORM-COT-01 Bloqueado',
-        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
+        'Este período corresponde a meses en mora / Plan de Pagos. El FORM-COT-01 se habilitará recién cuando pague el 100% de las cuotas de su Tabla de Amortización.'
       );
       return;
     }
-    const datos = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!datos || this.generandoPdf) return;
     this.generandoPdf = true;
     try {
@@ -2260,14 +2398,14 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   }
 
   async imprimirTodoDesdeHistorial(documento?: DatosDocumentosPortalPdf, desdeHistorial = true): Promise<void> {
-    if (this.cotBloqueadoPorConvenio) {
+    const doc = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
+    if (this.esCotBloqueadoParaDocumento(doc)) {
       this.mostrarAlerta(
         'FORM-COT-01 Bloqueado',
-        'Su empresa está habilitada únicamente para subir sus planillas de endeudamiento. Descargue o imprima solo su Planilla de Sueldos; el FORM-COT-01 se habilitará cuando pague todas las cuotas de su Tabla de Amortización.'
+        'Este período corresponde a meses en mora / Plan de Pagos. Descargue o imprima solo su Planilla de Sueldos; el FORM-COT-01 se habilitará cuando pague todas las cuotas de su Tabla de Amortización.'
       );
       return;
     }
-    const doc = desdeHistorial ? this.documentoHistorialSeleccionado : documento;
     if (!doc || this.imprimiendoHistorial || !this.puedeEmitirDocumentos(desdeHistorial)) return;
     this.imprimiendoHistorial = true;
     try {
@@ -2458,7 +2596,31 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       aporteBonos10: this.aporteBonos10Trabajador(t),
       aporteDiferencia10: Number(t.aporteDiferencia10) || 0,
       aporteTotalTrabajador: Number(t.aporteTotalTrabajador) || 0,
+      ...(t.origenSigep && {
+        origenSigep: true,
+        itemBaja: t.itemBaja,
+        cuentaBancariaEnmascarada: t.cuentaBancariaEnmascarada,
+        estructuraProgramatica: t.estructuraProgramatica,
+      }),
     };
+  }
+
+  descargarExcelSigepHistorial(): void {
+    const idSigep = this.documentoHistorialSeleccionado?.sigep?.id;
+    if (!idSigep || this.generandoPdf) return;
+    this.generandoPdf = true;
+    this.validacionPlanillas.exportarSigep(idSigep).subscribe({
+      next: blob => {
+        this.generandoPdf = false;
+        const nombre = `planilla-convalidada-sigep-${this.documentoHistorialSeleccionado?.gestion}-${String(this.documentoHistorialSeleccionado?.mes).padStart(2, '0')}.xlsx`;
+        this.emisionDocumental.descargar(blob, nombre);
+        this.mostrarToast(`Excel descargado: ${nombre}`);
+      },
+      error: () => {
+        this.generandoPdf = false;
+        void this.mostrarAlerta('Excel no disponible', 'No se pudo generar la planilla SIGEP convalidada.');
+      },
+    });
   }
 
   private construirDatosPdfDesdeHistorial(dec: any): DatosDocumentosPortalPdf {
@@ -2659,6 +2821,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       importeTotalACancelar: Number(totalLiquidacion.toFixed(2)),
       importeTotalEnLetras: cot01.importeTotalEnLetras || numeroALetras(totalLiquidacion),
       grupo: dec.portalDatos?.grupo,
+      sigep: dec.portalDatos?.sigep || null,
     };
   }
 
@@ -2705,6 +2868,506 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         this.habilitacionConvenio = null;
       }
     });
+
+    this.cotizacionesService.obtenerSenalConvenioPortal(empresaId).subscribe({
+      next: senal => {
+        if (this.empresaActiva?.id !== empresaId) return;
+        this.senalConvenioPortal = senal;
+        if (senal?.proximaCuota?.fechaDeposito) {
+          this.fechaDepositoCuotaPortal = senal.proximaCuota.fechaDeposito;
+        }
+      },
+      error: () => {
+        this.senalConvenioPortal = null;
+      }
+    });
+  }
+
+  alCambiarFechaDepositoCuotaPortal(nuevaFecha: string): void {
+    this.fechaDepositoCuotaPortal = nuevaFecha;
+    const empId = this.empresaActiva?.id;
+    if (!empId || !nuevaFecha || !/^\d{4}-\d{2}-\d{2}$/.test(nuevaFecha)) return;
+    this.cotizacionesService.obtenerSenalConvenioPortal(empId, nuevaFecha).subscribe({
+      next: senal => {
+        if (this.empresaActiva?.id !== empId) return;
+        this.senalConvenioPortal = senal;
+      },
+      error: () => {}
+    });
+  }
+
+  cerrarVisorOrdenCuotaPortal(): void {
+    if (this.visorOrdenCuotaPortal?.rawUrl) {
+      window.URL.revokeObjectURL(this.visorOrdenCuotaPortal.rawUrl);
+    }
+    this.visorOrdenCuotaPortal = null;
+  }
+
+  descargarOrdenCuotaPortalEnVisor(): void {
+    if (!this.visorOrdenCuotaPortal) return;
+    const a = document.createElement('a');
+    a.href = this.visorOrdenCuotaPortal.rawUrl;
+    a.download = this.visorOrdenCuotaPortal.nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+
+  async abrirOrdenDepositoCuotaPortalPdf(): Promise<void> {
+    const prox = this.senalConvenioPortal?.proximaCuota;
+    const conv = this.senalConvenioPortal?.convenio;
+    if (!prox || !conv || !prox.ufvDisponible || prox.montoActualizadoBs <= 0 || this.generandoPdf) return;
+
+    const fmt = (n: number, dec = 2) =>
+      Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const razon = prox.empresaNombre || this.empresaActiva?.razonSocial || 'EMPRESA EMPLEADORA';
+    const nit = prox.nit || this.empresaActiva?.nit || 'S/N';
+    const nitLimpio = String(nit).replace(/[^a-zA-Z0-9_-]/g, '');
+
+    this.generandoPdf = true;
+    try {
+      const respuesta = await firstValueFrom(
+        this.emisionDocumental.portalConvenioOrdenCuota(conv.id, prox.id, prox.fechaDeposito)
+      );
+      const archivo = this.emisionDocumental.archivo(
+        respuesta,
+        `Orden-Cuota-${prox.numeroCuota}-${nitLimpio}.pdf`
+      );
+      this.cerrarVisorOrdenCuotaPortal();
+      const rawUrl = window.URL.createObjectURL(archivo.blob);
+      this.visorOrdenCuotaPortal = {
+        titulo: `Orden de Depósito — Cuota #${prox.numeroCuota} (${conv.numeroConvenio})`,
+        subtitulo: `${razon} · Monto exacto UFV del ${prox.fechaDeposito}: Bs ${fmt(prox.montoActualizadoBs)}`,
+        urlSegura: this.sanitizer.bypassSecurityTrustResourceUrl(rawUrl),
+        rawUrl,
+        nombreArchivo: archivo.nombre
+      };
+    } catch {
+      void this.mostrarAlerta(
+        'No se pudo emitir la Orden de Depósito',
+        'Verifique la fecha de depósito con UFV publicada e intente nuevamente.'
+      );
+    } finally {
+      this.generandoPdf = false;
+    }
+  }
+
+  get mesesEndeudamientoLista(): Array<{ gestion: number; mes: number; label: string; clave: string; yaSubida: boolean }> {
+    const mesesNombres = [
+      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+    ];
+    const crudos = this.habilitacionConvenio?.mesesHabilitados || [];
+    const salida: Array<{ gestion: number; mes: number; label: string; clave: string; yaSubida: boolean }> = [];
+    for (const texto of crudos) {
+      const partes = String(texto || '').trim().toLowerCase().split(/\s+/);
+      const mesIdx = mesesNombres.indexOf(partes[0]);
+      const gestion = Number(partes[1]);
+      if (mesIdx < 0 || !Number.isFinite(gestion)) continue;
+      const mes = mesIdx + 1;
+      const clave = `${gestion}-${String(mes).padStart(2, '0')}`;
+      const yaEnHistorial = this.misDeclaraciones.some(
+        d =>
+          Number(d.periodoGestion ?? d.pls_periodo_gestion) === gestion &&
+          Number(d.periodoMes ?? d.pls_periodo_mes) === mes &&
+          ['PRESENTADA', 'APROBADA', 'EN_REVISION'].includes(String(d.estado ?? d.pls_estado ?? '').toUpperCase())
+      );
+      salida.push({
+        gestion,
+        mes,
+        label: `${this.nombreMes(mes)} ${gestion}`,
+        clave,
+        yaSubida: Boolean(this.mesesEndeudamientoSubidosLocal[clave] || yaEnHistorial)
+      });
+    }
+    return salida;
+  }
+
+  get totalGanadoEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.totalGanado) || 0), 0).toFixed(2));
+  }
+
+  get totalAporteEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.aporte10) || 0), 0).toFixed(2));
+  }
+
+  get trabajadoresBajoSmnEndeudamiento() {
+    return this.nominaEndeudamiento.filter(r => r.esMenorSmn);
+  }
+
+  get totalHaberBasicoEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.haberBasico) || 0), 0).toFixed(2));
+  }
+
+  get totalDiferenciaSmnEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.diferenciaSmn) || 0), 0).toFixed(2));
+  }
+
+  get totalAporteDiferenciaSmnEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.aporteDiferencia10) || 0), 0).toFixed(2));
+  }
+
+  get totalLiquidoEndeudamiento(): number {
+    return Number(this.nominaEndeudamiento.reduce((s, r) => s + (Number(r.liquidoPagable) || 0), 0).toFixed(2));
+  }
+
+  seleccionarMesEndeudamiento(item: { gestion: number; mes: number; label: string }): void {
+    if (!this.empresaActiva) return;
+    this.periodoEndeudamientoActivo = { gestion: item.gestion, mes: item.mes, label: item.label };
+    this.mensajeExitoEndeudamiento = '';
+    this.cargandoNominaEndeudamiento = true;
+    this.cotizacionesService.autogenerarPlanillaPortal(this.empresaActiva.id, item.gestion, item.mes).subscribe({
+      next: resp => {
+        this.cargandoNominaEndeudamiento = false;
+        const lista = Array.isArray(resp?.trabajadores) ? resp.trabajadores : [];
+        this.nominaEndeudamiento = lista.map((t: any, i: number) => {
+          const fila = {
+            nro: i + 1,
+            ci: String(t.ci || ''),
+            apellidosNombres: String(t.apellidosNombres || ''),
+            sexo: String(t.sexo || 'V'),
+            cargo: String(t.cargo || 'EMPLEADO'),
+            fechaIngreso: String(t.fechaIngreso || ''),
+            horasDia: Number(t.horasDia) || 8,
+            diasPagados: Number(t.diasPagados) || 30,
+            haberBasico: Number(t.haberBasico) || 0,
+            bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
+            bonoProduccion: Number(t.bonoProduccion) || 0,
+            subsidioFrontera: Number(t.subsidioFrontera) || 0,
+            trabajoExtraordinario: Number(t.trabajoExtraordinario) || 0,
+            pagoDominical: Number(t.pagoDominical) || 0,
+            otrosBonos: Number(t.otrosBonos) || 0,
+            totalGanado: 0,
+            afp: 0,
+            rcIva: Number(t.rcIva) || 0,
+            otrosDescuentos: Number(t.otrosDescuentos) || 0,
+            liquidoPagable: 0,
+            esMenorSmn: false,
+            diferenciaSmn: 0,
+            aporteGeneral10: 0,
+            aporteDiferencia10: 0,
+            aporte10: 0
+          };
+          this.recalcularFilaEndeudamiento(fila);
+          return fila;
+        });
+      },
+      error: () => {
+        this.cargandoNominaEndeudamiento = false;
+        this.nominaEndeudamiento = [];
+      }
+    });
+  }
+
+  recalcularFilaEndeudamiento(fila: PortalEmpleadorPage['nominaEndeudamiento'][number]): void {
+    const hb = Math.max(0, Number(fila.haberBasico) || 0);
+    const bAnt = Math.max(0, Number(fila.bonoAntiguedad) || 0);
+    const bProd = Math.max(0, Number(fila.bonoProduccion) || 0);
+    const sFron = Math.max(0, Number(fila.subsidioFrontera) || 0);
+    const hExt = Math.max(0, Number(fila.trabajoExtraordinario) || 0);
+    const dom = Math.max(0, Number(fila.pagoDominical) || 0);
+    const otros = Math.max(0, Number(fila.otrosBonos) || 0);
+    const tg = Number((hb + bAnt + bProd + sFron + hExt + dom + otros).toFixed(2));
+    const afp = Number((tg * 0.1271).toFixed(2));
+    const rcIva = Math.max(0, Number(fila.rcIva) || 0);
+    const oDesc = Math.max(0, Number(fila.otrosDescuentos) || 0);
+    const liq = Number(Math.max(0, tg - afp - rcIva - oDesc).toFixed(2));
+    const esMenor = hb < 3300;
+    const difSmn = esMenor ? Number(Math.max(0, 3300 - hb).toFixed(2)) : 0;
+    const apGen = Number((tg * 0.10).toFixed(2));
+    const apDif = Number((difSmn * 0.10).toFixed(2));
+
+    fila.haberBasico = hb;
+    fila.bonoAntiguedad = bAnt;
+    fila.bonoProduccion = bProd;
+    fila.subsidioFrontera = sFron;
+    fila.trabajoExtraordinario = hExt;
+    fila.pagoDominical = dom;
+    fila.otrosBonos = otros;
+    fila.totalGanado = tg;
+    fila.afp = afp;
+    fila.rcIva = rcIva;
+    fila.otrosDescuentos = oDesc;
+    fila.liquidoPagable = liq;
+    fila.esMenorSmn = esMenor;
+    fila.diferenciaSmn = difSmn;
+    fila.aporteGeneral10 = apGen;
+    fila.aporteDiferencia10 = apDif;
+    fila.aporte10 = Number((apGen + apDif).toFixed(2));
+  }
+
+  enviarPlanillaEndeudamientoSinCot(): void {
+    if (!this.empresaActiva || !this.periodoEndeudamientoActivo || this.nominaEndeudamiento.length === 0) return;
+    this.enviandoPlanillaEndeudamiento = true;
+    this.mensajeExitoEndeudamiento = '';
+    const { gestion, mes, label } = this.periodoEndeudamientoActivo;
+    this.cotizacionesService
+      .subirPlanillaEndeudamientoPortal(this.empresaActiva.id, {
+        periodoGestion: gestion,
+        periodoMes: mes,
+        trabajadores: this.nominaEndeudamiento.map(r => ({
+          ci: r.ci,
+          apellidosNombres: r.apellidosNombres,
+          cargo: r.cargo,
+          haberBasico: r.haberBasico,
+          totalGanado: r.totalGanado
+        }))
+      })
+      .subscribe({
+        next: res => {
+          this.enviandoPlanillaEndeudamiento = false;
+          const clave = `${gestion}-${String(mes).padStart(2, '0')}`;
+          this.mesesEndeudamientoSubidosLocal[clave] = true;
+          this.mensajeExitoEndeudamiento =
+            res?.mensaje ||
+            `Planilla de ${label} subida correctamente (SIN FORM-COT-01). Acuda al funcionario de Cotizaciones para continuar con su Tabla de Amortización.`;
+          this.cargarMisDeclaraciones();
+          this.cargarPeriodosSugeridos(true);
+        },
+        error: err => {
+          this.enviandoPlanillaEndeudamiento = false;
+          this.mostrarAlerta(
+            'No se pudo subir la planilla',
+            err?.error?.error?.message || 'Verifique que la empresa esté habilitada por el funcionario.'
+          );
+        }
+      });
+  }
+
+  get todasPlanillasEndeudamientoSubidas(): boolean {
+    const lista = this.mesesEndeudamientoLista;
+    return lista.length > 0 && lista.every(m => m.yaSubida);
+  }
+
+  private construirDatosPdfEndeudamiento(
+    gestion: number,
+    mes: number,
+    filas: PortalEmpleadorPage['nominaEndeudamiento']
+  ): DatosDocumentosPortalPdf {
+    const emp = this.empresaActiva!;
+    const trabajadores: TrabajadorPdfItem[] = filas.map(f => ({
+      ci: f.ci,
+      apellidosNombres: f.apellidosNombres,
+      sexo: f.sexo || 'V',
+      cargo: f.cargo || 'EMPLEADO',
+      fechaIngreso: f.fechaIngreso || '',
+      horasDia: f.horasDia || 8,
+      diasPagados: f.diasPagados || 30,
+      haberBasico: f.haberBasico,
+      bonoAntiguedad: f.bonoAntiguedad,
+      bonoProduccion: f.bonoProduccion,
+      subsidioFrontera: f.subsidioFrontera,
+      trabajoExtraordinario: f.trabajoExtraordinario,
+      pagoDominical: f.pagoDominical,
+      otrosBonos: f.otrosBonos,
+      totalGanado: f.totalGanado,
+      afp: f.afp,
+      rcIva: f.rcIva,
+      otrosDescuentos: f.otrosDescuentos,
+      totalDescuentos: Number((f.afp + f.rcIva + f.otrosDescuentos).toFixed(2)),
+      liquidoPagable: f.liquidoPagable,
+      tipoPersonal: 'PERMANENTE',
+      esMenorSmn: f.esMenorSmn,
+      diferenciaSmn: f.diferenciaSmn,
+      aporteDiferencia10: f.aporteDiferencia10,
+      aporteTotalTrabajador: f.aporte10
+    }));
+    const bajoSmn = trabajadores.filter(t => t.esMenorSmn);
+    const totalHb = Number(trabajadores.reduce((s, t) => s + t.haberBasico, 0).toFixed(2));
+    const totalBAnt = Number(trabajadores.reduce((s, t) => s + t.bonoAntiguedad, 0).toFixed(2));
+    const totalOtros = Number(trabajadores.reduce((s, t) => s + t.otrosBonos, 0).toFixed(2));
+    const totalGanado = Number(trabajadores.reduce((s, t) => s + t.totalGanado, 0).toFixed(2));
+    const totalDifSmn = Number(trabajadores.reduce((s, t) => s + t.diferenciaSmn, 0).toFixed(2));
+    const totalAfp = Number(trabajadores.reduce((s, t) => s + t.afp, 0).toFixed(2));
+    const totalLiq = Number(trabajadores.reduce((s, t) => s + t.liquidoPagable, 0).toFixed(2));
+    const totalAporte = Number(trabajadores.reduce((s, t) => s + t.aporteTotalTrabajador, 0).toFixed(2));
+    const nombreMes = this.nombreMes(mes).toUpperCase();
+
+    return {
+      codigoTramiteCut: `ENDEUD-${gestion}-${String(mes).padStart(2, '0')}`,
+      gestion,
+      mes,
+      nombreMes,
+      fechaDeclaracionTexto: new Date().toLocaleDateString('es-BO'),
+      empresa: {
+        razonSocial: emp.razonSocial,
+        numeroPatronal: emp.numeroPatronal,
+        nit: emp.nit,
+        tipoEmpresa: emp.sector || 'PRIVADA',
+        email: emp.email || '',
+        telefono: emp.telefono || '',
+        zona: emp.direccion || ''
+      },
+      representanteLegal: {
+        nombre: emp.representanteLegal || emp.razonSocial,
+        ci: emp.ciRepresentante || ''
+      },
+      tipoTramiteCot01: 'PLANILLA ENDEUDAMIENTO (COT-01 BLOQUEADO)',
+      smnVigente: 3300,
+      trabajadores,
+      trabajadoresBajoSmn: bajoSmn,
+      totales: {
+        totalHaberBasico: totalHb,
+        totalBonoAntiguedad: totalBAnt,
+        totalOtrosBonos: totalOtros,
+        totalGanadoGlobal: totalGanado,
+        totalDiferenciaSmn: totalDifSmn,
+        subtotalPlanillaDiferencia: Number((totalGanado + totalDifSmn).toFixed(2)),
+        totalAfp1271: totalAfp,
+        totalDescuentosGlobal: totalAfp,
+        totalLiquidoPagable: totalLiq,
+        totalConsolidadoAporte: totalAporte
+      },
+      seccionC: {
+        permanentes: { nro: trabajadores.length, totalPlanilla: totalGanado, importe: Number((totalGanado * 0.1).toFixed(2)) },
+        eventuales: { nro: 0, totalPlanilla: 0, importe: 0 },
+        rentistas: { nro: 0, totalPlanilla: 0, importe: 0 },
+        voluntarios: { nro: 0, totalPlanilla: 0, importe: 0 },
+        diferenciaSmn: { nro: bajoSmn.length, totalPlanilla: totalDifSmn, importe: Number((totalDifSmn * 0.1).toFixed(2)) },
+        totalCotizaciones: { nro: trabajadores.length, totalPlanilla: Number((totalGanado + totalDifSmn).toFixed(2)), importe: totalAporte }
+      },
+      mora: {
+        esPeriodoEnMora: true,
+        regionalMora: 'LA PAZ',
+        fechaObligacionFormal: '',
+        fechaPago: new Date().toISOString().slice(0, 10),
+        fechaAnteriorPago: '',
+        diasRetraso: 0,
+        tasaInteresAnual: 9.99,
+        ufvFechaObligacion: null,
+        ufvFechaAnteriorPago: null,
+        factorUfv: 1,
+        aporteBase: totalAporte,
+        aporteActualizado: totalAporte,
+        actualizacionUfv: 0,
+        intereses: 0,
+        multa10Interes: 0,
+        cotizacionUltimaActualizada: 0,
+        multa1PorcientoPlazo: 0,
+        totalRecargos: 0,
+        totalLiquidacion: totalAporte
+      },
+      importeTotalACancelar: totalAporte,
+      importeTotalEnLetras: numeroALetras(totalAporte)
+    };
+  }
+
+  private async obtenerFilasMesEndeudamiento(gestion: number, mes: number): Promise<PortalEmpleadorPage['nominaEndeudamiento']> {
+    if (
+      this.periodoEndeudamientoActivo &&
+      this.periodoEndeudamientoActivo.gestion === gestion &&
+      this.periodoEndeudamientoActivo.mes === mes &&
+      this.nominaEndeudamiento.length > 0
+    ) {
+      return this.nominaEndeudamiento;
+    }
+    if (!this.empresaActiva) return [];
+    const resp = await new Promise<any>(resolve => {
+      this.cotizacionesService.autogenerarPlanillaPortal(this.empresaActiva!.id, gestion, mes).subscribe({
+        next: r => resolve(r),
+        error: () => resolve(null)
+      });
+    });
+    const lista = Array.isArray(resp?.trabajadores) ? resp.trabajadores : [];
+    return lista.map((t: any, i: number) => {
+      const fila = {
+        nro: i + 1,
+        ci: String(t.ci || ''),
+        apellidosNombres: String(t.apellidosNombres || ''),
+        sexo: String(t.sexo || 'V'),
+        cargo: String(t.cargo || 'EMPLEADO'),
+        fechaIngreso: String(t.fechaIngreso || ''),
+        horasDia: Number(t.horasDia) || 8,
+        diasPagados: Number(t.diasPagados) || 30,
+        haberBasico: Number(t.haberBasico) || 0,
+        bonoAntiguedad: Number(t.bonoAntiguedad) || 0,
+        bonoProduccion: Number(t.bonoProduccion) || 0,
+        subsidioFrontera: Number(t.subsidioFrontera) || 0,
+        trabajoExtraordinario: Number(t.trabajoExtraordinario) || 0,
+        pagoDominical: Number(t.pagoDominical) || 0,
+        otrosBonos: Number(t.otrosBonos) || 0,
+        totalGanado: 0,
+        afp: 0,
+        rcIva: Number(t.rcIva) || 0,
+        otrosDescuentos: Number(t.otrosDescuentos) || 0,
+        liquidoPagable: 0,
+        esMenorSmn: false,
+        diferenciaSmn: 0,
+        aporteGeneral10: 0,
+        aporteDiferencia10: 0,
+        aporte10: 0
+      };
+      this.recalcularFilaEndeudamiento(fila);
+      return fila;
+    });
+  }
+
+  async imprimirPlanillaEndeudamientoPdf(item?: { gestion: number; mes: number; label: string }): Promise<void> {
+    if (!this.empresaActiva || this.imprimiendoPlanillaEndeudamiento) return;
+    const objetivo = item || this.periodoEndeudamientoActivo;
+    if (!objetivo) return;
+    this.imprimiendoPlanillaEndeudamiento = true;
+    try {
+      const filas = await this.obtenerFilasMesEndeudamiento(objetivo.gestion, objetivo.mes);
+      const datos = this.construirDatosPdfEndeudamiento(objetivo.gestion, objetivo.mes, filas);
+      const { doc, nombreArchivo } = await this.pdfDocumentosService.construirDocumento('PLANILLA_SUELDOS', datos);
+      const blob = doc.output('blob');
+      const url = URL.createObjectURL(blob);
+      const ventana = window.open(url, '_blank');
+      if (!ventana) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivo;
+        a.click();
+      }
+      this.mostrarToast(`Planilla lista para imprimir: ${objetivo.label}`);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      this.mostrarAlerta('Error al generar PDF', 'No se pudo generar la Planilla de Sueldos para imprimir.');
+    } finally {
+      this.imprimiendoPlanillaEndeudamiento = false;
+    }
+  }
+
+  async descargarTodasPlanillasEndeudamientoPdf(): Promise<void> {
+    if (!this.empresaActiva || this.imprimiendoPlanillaEndeudamiento) return;
+    const lista = this.mesesEndeudamientoLista;
+    if (!lista.length) return;
+    this.imprimiendoPlanillaEndeudamiento = true;
+    try {
+      for (const item of lista) {
+        const filas = await this.obtenerFilasMesEndeudamiento(item.gestion, item.mes);
+        const datos = this.construirDatosPdfEndeudamiento(item.gestion, item.mes, filas);
+        if (datos.codigoTramiteCut && !datos.codigoTramiteCut.startsWith('BORRADOR')) {
+          const respuesta = await firstValueFrom(this.emisionDocumental.portal(datos.codigoTramiteCut, 'PLANILLA_SUELDOS'));
+          const archivo = this.emisionDocumental.archivo(respuesta, `Planilla_${item.gestion}_${item.mes}.pdf`);
+          this.emisionDocumental.descargar(archivo.blob, archivo.nombre);
+        } else {
+          const { doc, nombreArchivo } = await this.pdfDocumentosService.construirDocumento('PLANILLA_SUELDOS', datos);
+          this.pdfDocumentosService.marcarPrevisualizacion(doc);
+          this.emisionDocumental.descargar(doc.output('blob'), nombreArchivo);
+        }
+      }
+      this.mostrarToast(`Se descargaron ${lista.length} Planilla(s) de Sueldos oficiales (sin COT-01).`);
+    } catch {
+      this.mostrarAlerta('Error al descargar PDFs', 'No se pudieron descargar todas las planillas.');
+    } finally {
+      this.imprimiendoPlanillaEndeudamiento = false;
+    }
+  }
+
+  abrirDocumentosUltimaPlanillaConvenio(): void {
+    const ult = this.senalConvenioPortal?.ultimaPlanillaPresentada;
+    this.abrirVistaDashboard('historial');
+    if (!ult) return;
+    const encontrada = this.misDeclaraciones.find(
+      d =>
+        Number(d.periodoGestion ?? d.pls_periodo_gestion) === Number(ult.periodoGestion) &&
+        Number(d.periodoMes ?? d.pls_periodo_mes) === Number(ult.periodoMes)
+    );
+    if (encontrada) {
+      this.abrirDocumentosHistorial(encontrada);
+    }
   }
 
   // --- Auxiliares UI ---

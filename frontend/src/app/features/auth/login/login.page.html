@@ -14,11 +14,8 @@
     </header>
 
     <section class="login-card" aria-label="Acceso a INTEGRA">
-      <div class="hospital-panel" role="img" aria-label="Personal de salud en un hospital">
-        <img src="assets/login/hospital.jpg" alt="" class="hospital-photo">
-      </div>
-
-      <section class="form-panel">
+      <!-- Sección izquierda (35–40 %): Autenticación y selector de regional sincronizado -->
+      <section class="form-panel" aria-label="Formulario de inicio de sesión">
         <header class="brand-header">
           <h1 class="brand-title">
             <img src="assets/login/integra-login-claro.png" alt="INTEGRA — Caja de Salud de Caminos y R.A."
@@ -26,6 +23,7 @@
             <img src="assets/login/integra-login-oscuro.png" alt="INTEGRA — Caja de Salud de Caminos y R.A."
               class="brand-logo marca-oscura" width="1774" height="887">
           </h1>
+          <p class="brand-subtitle">Caja de Salud de Caminos y R.A.</p>
         </header>
 
         <form class="login-form" (ngSubmit)="ingresar()" novalidate>
@@ -59,15 +57,19 @@
             </button>
           </ion-item>
 
-          <ion-item class="input-item" lines="none">
+          <ion-item class="input-item" [class.input-item--seleccionado]="establecimientoSeleccionado !== null" lines="none">
             <ion-icon name="medkit-outline" slot="start" aria-hidden="true"></ion-icon>
             <ion-select
-              label="Establecimiento de Salud"
+              #selectorSede
+              label="Establecimiento / Regional"
               labelPlacement="floating"
-              placeholder="Seleccione un establecimiento"
-              interface="action-sheet"
+              placeholder="Seleccione una regional o sede"
+              interface="popover"
+              [interfaceOptions]="{ cssClass: 'login-selector-sede' }"
               name="establecimiento"
               [(ngModel)]="establecimientoSeleccionado"
+              [selectedText]="etiquetaEstablecimientoSeleccionado"
+              [disabled]="cargandoEstablecimientos"
               required>
               <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">
                 {{ e.stb_nombre }} — {{ e.stb_ciudad }}
@@ -75,10 +77,15 @@
             </ion-select>
           </ion-item>
 
+          <p *ngIf="errorEstablecimientos" class="credentials-hint credentials-hint--alerta" role="alert">
+            No se pudo cargar el listado de regionales. Verifique la conexión con el servidor.
+          </p>
+
           <ion-button expand="block" type="submit" class="btn-ingresar">
             <ion-icon name="log-in-outline" slot="start" aria-hidden="true"></ion-icon>
             Iniciar sesión en INTEGRA
           </ion-button>
+
           <p *ngIf="establecimientoSeleccionado === -1" class="credentials-hint">
             Vista global de este entorno. Solo administradores · Consulta global y edición por sucursal.
           </p>
@@ -86,6 +93,16 @@
           <p class="credentials-hint">Requiere sus credenciales al administrador del sistema</p>
         </form>
       </section>
+
+      <!-- Sección derecha (60–65 %): Mapa interactivo minimalista de Bolivia -->
+      <div class="map-panel">
+        <app-mapa-bolivia-login
+          [establecimientos]="establecimientos"
+          [seleccionadoId]="establecimientoSeleccionado"
+          [cargando]="cargandoEstablecimientos"
+          (seleccionarEstablecimiento)="seleccionarEstablecimientoDesdeMapa($event)">
+        </app-mapa-bolivia-login>
+      </div>
     </section>
 
     <footer class="login-footer">ASUSS · Estado Plurinacional de Bolivia | v2.0 · 2026</footer>

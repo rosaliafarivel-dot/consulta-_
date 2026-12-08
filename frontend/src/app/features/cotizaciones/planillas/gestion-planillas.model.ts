@@ -17,11 +17,17 @@ export interface DatosGestion {
   razonSocial: string; codigoPatronal: string | null; dependientes: number; aporte: string; complementarios: string; recargos: string;
   creadoEn?: string; presentadoEn?: string; horaPresentacionDisponible?: boolean; horaRecepcionDisponible?: boolean; codigoAsignadoInternamente?: boolean; advertencia?: string; totalCalculado?: string;
   detalles?: { ciTrabajador?: string; nombreTrabajador?: string; cargo?: string; haberBasico: string; totalGanado: string; montoAporte: string; porcentajeAporte?: string | number; smnVigente?: string | number; esPlanillaDiferencia?: boolean; baseCalculo?: string | number }[];
-  portal?: { liquidacion: { fechaObligacionFormal: string; ufvObligacion?: { valor: number }; ufvPago?: { valor: number }; resultado: Record<string, number | string> } };
+  portal?: {
+    liquidacion: { fechaObligacionFormal: string; ufvObligacion?: { valor: number }; ufvPago?: { valor: number }; resultado: Record<string, number | string> };
+    trabajadores?: Array<Record<string, any>>;
+    totales?: Record<string, any>;
+    sigep?: { id?: string; version?: number; metadatos?: Record<string, any> | null; totales?: Record<string, any> | null } | null;
+  };
   liquidacion?: { ufvVencimiento: string; ufvLiquidacion: string; interesesMora: string; multaSobreIntereses: string; totalLiquidado: string } | null;
 }
 export interface DeclaracionGestion {
   id: string; codigo: string; empresaId: number; periodo: string; recibidoEn: string; diaPresentacion: string; fechaLimite: string;
+  empresa?: { id: number; razonSocial: string; nit: string; tipoEmpleador: string; sector?: string };
   estado: EstadoDeclaracion; revision: number; total: string; datos: DatosGestion; pagoVerificado: PagoGestion | null;
   situacion: { fueraPlazo: boolean; presentacionTardia: boolean; pagoTardio: boolean; pago: string };
   requisitos: RequisitoGestion[]; impedimentos: string[]; permisos: { revisar: boolean }; funcionarioActual: string;

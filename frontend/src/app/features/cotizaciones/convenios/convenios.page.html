@@ -3,34 +3,35 @@
   <!-- Header -->
   <div class="page-header">
     <div class="page-header-left">
+      <p class="page-eyebrow">COTIZACIONES / CONVENIOS Y COBRANZA</p>
       <h1 class="page-titulo">Convenio de Plan de Pagos</h1>
       <p class="page-subtitulo">
         Tabla de Amortizaciones oficial (D.S. 25714 de 23/marzo/2000 y Ley 2434), desglose de deuda en Bs/UFVs y gestión de cuotas.
       </p>
     </div>
-    <div class="page-header-actions">
-      <ion-button
-        [fill]="vista === 'habilitar-planillas' ? 'solid' : 'outline'"
-        color="tertiary"
+    <nav class="pestanas convenios-pestanas" aria-label="Vistas de convenios">
+      <button
+        type="button"
+        [attr.aria-current]="vista === 'habilitar-planillas' ? 'page' : null"
         (click)="abrirHabilitarPlanillas()">
-        <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+        <ion-icon name="cloud-upload-outline"></ion-icon>
         Habilitar Planillas
-      </ion-button>
-      <ion-button
-        [fill]="vista === 'nuevo-convenio' ? 'solid' : 'outline'"
-        color="primary"
+      </button>
+      <button
+        type="button"
+        [attr.aria-current]="vista === 'nuevo-convenio' ? 'page' : null"
         (click)="abrirNuevoConvenio()">
-        <ion-icon slot="start" name="calculator-outline"></ion-icon>
+        <ion-icon name="calculator-outline"></ion-icon>
         Generar Plan de Pagos
-      </ion-button>
-      <ion-button
-        [fill]="vista === 'listado' ? 'solid' : 'outline'"
-        color="warning"
+      </button>
+      <button
+        type="button"
+        [attr.aria-current]="vista === 'listado' ? 'page' : null"
         (click)="irAListadoConvenios()">
-        <ion-icon slot="start" name="cash-outline"></ion-icon>
+        <ion-icon name="cash-outline"></ion-icon>
         Recepción de Pagos
-      </ion-button>
-    </div>
+      </button>
+    </nav>
   </div>
 
   <!-- ========================================== -->
@@ -155,10 +156,10 @@
               <th>Empresa / Patronal</th>
               <th>Fecha / UFV Reporte</th>
               <th>Deuda / Dep. 30%</th>
-              <th>Saldo a Financiar</th>
-              <th>Cuotas / Bloqueo</th>
+              <th>Saldo por Amortizar</th>
+              <th>Cuotas</th>
               <th>Estado</th>
-              <th>Acciones / Exportar</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -180,19 +181,9 @@
               </td>
               <td class="monto-cell">Bs {{ c.cvp_saldo_insoluto | number:'1.2-2' }}</td>
               <td>
-                <div>
-                  <span class="cuotas-progress">
-                    {{ contarCuotasPagadas(c) }} / {{ c.cvp_numero_cuotas }} pagadas
-                  </span>
-                </div>
-                <div style="margin-top: 4px;">
-                  <span class="badge-al-dia" *ngIf="c.cvp_estado !== 'RESUELTO'">
-                    <ion-icon name="checkmark-circle"></ion-icon> Levantado ({{ c.cvp_cuotas_incumplidas }}/2)
-                  </span>
-                  <span class="badge-en-mora" *ngIf="c.cvp_estado === 'RESUELTO'">
-                    <ion-icon name="alert-circle"></ion-icon> Bloqueo Activo ({{ c.cvp_cuotas_incumplidas }}/2)
-                  </span>
-                </div>
+                <span class="cuotas-progress">
+                  {{ contarCuotasPagadas(c) }} / {{ c.cvp_numero_cuotas }} pagadas
+                </span>
               </td>
               <td>
                 <span class="status-pill" [ngClass]="c.cvp_estado.toLowerCase()">
@@ -204,46 +195,6 @@
                   <ion-button size="small" fill="solid" color="primary" (click)="verDetalleConvenio(c)">
                     <ion-icon slot="start" name="calendar-outline"></ion-icon>
                     Cuotas
-                  </ion-button>
-                  <ion-button size="small" fill="outline" color="success" (click)="descargarExcelConvenioGuardado(c)">
-                    <ion-icon slot="start" name="download-outline"></ion-icon>
-                    Excel
-                  </ion-button>
-                  <ion-button size="small" fill="outline" color="dark" (click)="imprimirTablaAmortizacionOficialPdf(c)">
-                    <ion-icon slot="start" name="print-outline"></ion-icon>
-                    PDF
-                  </ion-button>
-                  <input
-                    #fileInputConv
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    style="display: none;"
-                    (change)="alSeleccionarPdfConvenio(c, $event)" />
-                  <ion-button
-                    size="small"
-                    fill="outline"
-                    color="tertiary"
-                    [disabled]="subiendoPdfId === c.cvp_id"
-                    (click)="fileInputConv.click()">
-                    <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
-                    {{ c.tieneArchivoFirmado ? 'Actualizar Firmado' : 'Subir Firmado' }}
-                  </ion-button>
-                  <ion-button
-                    *ngIf="c.tieneArchivoFirmado"
-                    size="small"
-                    color="tertiary"
-                    (click)="verPdfFirmadoConvenio(c)">
-                    <ion-icon slot="start" name="document-attach-outline"></ion-icon>
-                    Ver Firmado
-                  </ion-button>
-                  <ion-button
-                    *ngIf="c.cvp_estado === 'VIGENTE'"
-                    size="small"
-                    fill="outline"
-                    color="danger"
-                    (click)="resolverConvenio(c)">
-                    <ion-icon slot="start" name="warning-outline"></ion-icon>
-                    Resolver
                   </ion-button>
                 </div>
               </td>
@@ -290,6 +241,31 @@
             <ion-icon slot="start" name="print-outline"></ion-icon>
             Imprimir PDF Oficial
           </ion-button>
+          <input
+            #fileInputConvDetalle
+            type="file"
+            accept="application/pdf,.pdf"
+            style="display: none;"
+            (change)="alSeleccionarPdfConvenio(convenioSeleccionado, $event)" />
+          <ion-button
+            size="small"
+            fill="outline"
+            color="primary"
+            title="Adjuntar PDF escaneado del Convenio / Tabla de Amortizaciones ya firmado y sellado por la empresa y la CSCyRA"
+            [disabled]="subiendoPdfId === convenioSeleccionado.cvp_id"
+            (click)="fileInputConvDetalle.click()">
+            <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
+            {{ convenioSeleccionado.tieneArchivoFirmado ? 'Actualizar Firmado' : 'Subir Firmado' }}
+          </ion-button>
+          <ion-button
+            *ngIf="convenioSeleccionado.tieneArchivoFirmado"
+            size="small"
+            color="primary"
+            title="Visualizar el PDF del Convenio firmado y sellado guardado en el expediente"
+            (click)="verPdfFirmadoConvenio(convenioSeleccionado)">
+            <ion-icon slot="start" name="document-attach-outline"></ion-icon>
+            Ver Firmado
+          </ion-button>
         </div>
       </div>
 
@@ -320,38 +296,50 @@
           <strong>-Bs {{ convenioSeleccionado.cvp_cuota_inicial | number:'1.2-2' }}</strong>
         </div>
         <div class="dr-chip total">
-          <span>IMPORTE TOTAL FINANCIADO:</span>
+          <span>IMPORTE TOTAL POR AMORTIZAR (ADEUDA):</span>
           <strong>Bs {{ meta.importeTotalFinanciar | number:'1.2-2' }}</strong>
         </div>
       </div>
 
-      <!-- Sub-pestañas en Recepción de Pagos: Cuotas vs Extensión (Máx. 10 días) -->
-      <div class="page-header-actions" style="margin-bottom: 14px; width: fit-content;" *ngIf="convenioSeleccionado.cvp_estado === 'VIGENTE'">
-        <ion-button
-          size="small"
-          [fill]="vistaDetalleConvenio === 'cuotas' ? 'solid' : 'outline'"
-          color="primary"
+      <!-- Sub-pestañas en Detalle de Convenio: Tabla, Kardex de Cobro, Kardex de Pagados y Extensión -->
+      <nav class="convenios-pestanas convenios-sub-pestanas" aria-label="Subvistas del convenio" style="margin-bottom: 16px;">
+        <button
+          type="button"
+          [attr.aria-current]="vistaDetalleConvenio === 'cuotas' ? 'page' : null"
           (click)="vistaDetalleConvenio = 'cuotas'">
-          <ion-icon slot="start" name="list-outline"></ion-icon>
+          <ion-icon name="list-outline"></ion-icon>
           Tabla de Amortización y Cobro
-        </ion-button>
-        <ion-button
-          size="small"
-          [fill]="vistaDetalleConvenio === 'extension' ? 'solid' : 'outline'"
-          color="warning"
+        </button>
+        <button
+          type="button"
+          [attr.aria-current]="vistaDetalleConvenio === 'kardex-cobro' ? 'page' : null"
+          (click)="vistaDetalleConvenio = 'kardex-cobro'">
+          <ion-icon name="receipt-outline"></ion-icon>
+          Kardex de Cobro (Por qué se cobra)
+        </button>
+        <button
+          type="button"
+          [attr.aria-current]="vistaDetalleConvenio === 'kardex-pagados' ? 'page' : null"
+          (click)="vistaDetalleConvenio = 'kardex-pagados'">
+          <ion-icon name="checkmark-done-circle-outline"></ion-icon>
+          Kardex de Pagados ({{ contarCuotasPagadas(convenioSeleccionado) }})
+        </button>
+        <button
+          *ngIf="convenioSeleccionado.cvp_estado === 'VIGENTE'"
+          type="button"
+          [attr.aria-current]="vistaDetalleConvenio === 'extension' ? 'page' : null"
           (click)="abrirExtensionCuota()">
-          <ion-icon slot="start" name="time-outline"></ion-icon>
+          <ion-icon name="time-outline"></ion-icon>
           Extensión de Cuotas (Máx. 10 días)
-        </ion-button>
-        <ion-button
-          size="small"
-          [color]="todasCuotasConvenioPagadas() ? 'warning' : 'medium'"
+        </button>
+        <button
+          type="button"
           [disabled]="!todasCuotasConvenioPagadas()"
           (click)="intentarImprimirCotConvenio()">
-          <ion-icon slot="start" [name]="todasCuotasConvenioPagadas() ? 'document-text-outline' : 'lock-closed-outline'"></ion-icon>
+          <ion-icon [name]="todasCuotasConvenioPagadas() ? 'document-text-outline' : 'lock-closed-outline'"></ion-icon>
           {{ todasCuotasConvenioPagadas() ? 'COT-01 Habilitado' : 'COT-01 Bloqueado (' + contarCuotasConvenio().pagadas + '/' + contarCuotasConvenio().totales + ' cuotas)' }}
-        </ion-button>
-      </div>
+        </button>
+      </nav>
 
       <!-- Pestaña de Extensión de Cuotas (Máx. 10 días, antes del vencimiento, sin mover otras fechas) -->
       <div class="pago-cuota-box" *ngIf="vistaDetalleConvenio === 'extension' && convenioSeleccionado.cvp_estado === 'VIGENTE'">
@@ -445,14 +433,21 @@
               (input)="soloDigitosComprobante(compCuotaInput.value, 'cuota', compCuotaInput)"
               class="custom-input"
               placeholder="Ej: 88451209 (solo números)" />
+            <small *ngIf="errorComprobanteCuota" style="display: block; color: #fbbf24; font-size: 11.5px; font-weight: 600; margin-top: 2px;">
+              {{ errorComprobanteCuota }}
+            </small>
           </div>
           <div class="input-group">
             <label class="input-label">Fecha del Depósito Bancario:</label>
             <input
               type="date"
               [(ngModel)]="pagoFecha"
+              [max]="fechaMaximaUfvBcb || null"
               (ngModelChange)="alCambiarFechaPagoCuota()"
               class="custom-input" />
+            <small *ngIf="fechaMaximaUfvBcb && pagoUfvDisponible" style="font-size: 11px; color: var(--text-secondary);">
+              UFV oficial BCB disponible hasta: <strong>{{ fechaMaximaUfvBcb | date:'dd/MM/yyyy' }}</strong>
+            </small>
           </div>
           <div class="input-group">
             <label class="input-label">UFV del Día del Depósito (BCB):</label>
@@ -460,7 +455,8 @@
               class="custom-input readonly-field"
               style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
               <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
-              <strong>{{ pagoUfvDiaDeposito | number:'1.5-5' }}</strong>
+              <strong *ngIf="pagoUfvDisponible">{{ pagoUfvDiaDeposito | number:'1.5-5' }}</strong>
+              <span *ngIf="!pagoUfvDisponible" style="color: #fbbf24; font-weight: 600; font-size: 12px;">Sin UFV publicada</span>
             </div>
           </div>
           <div class="input-group">
@@ -469,9 +465,10 @@
               class="custom-input readonly-field"
               style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
               <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
-              <strong>Bs {{ pagoCuotaActualizadaBs | number:'1.2-2' }}</strong>
+              <strong *ngIf="pagoUfvDisponible">Bs {{ pagoCuotaActualizadaBs | number:'1.2-2' }}</strong>
+              <span *ngIf="!pagoUfvDisponible" style="color: var(--text-secondary);">—</span>
             </div>
-            <small class="debt-hint ok" *ngIf="pagoDiferenciaUfvBs !== 0">
+            <small class="debt-hint ok" *ngIf="pagoUfvDisponible && pagoDiferenciaUfvBs !== 0">
               Diferencia variación UFV: {{ pagoDiferenciaUfvBs >= 0 ? '+' : '' }}Bs {{ pagoDiferenciaUfvBs | number:'1.2-2' }}
             </small>
           </div>
@@ -481,7 +478,8 @@
               class="custom-input readonly-field"
               style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
               <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
-              <strong>Bs {{ pagoMonto | number:'1.2-2' }}</strong>
+              <strong *ngIf="pagoUfvDisponible">Bs {{ pagoMonto | number:'1.2-2' }}</strong>
+              <span *ngIf="!pagoUfvDisponible" style="color: var(--text-secondary);">—</span>
             </div>
           </div>
           <div class="input-group">
@@ -492,13 +490,31 @@
               class="custom-input"
               placeholder="Opcional: observaciones de recepción en ventanilla" />
           </div>
+          <div *ngIf="!pagoUfvDisponible && errorPagoUfv" style="grid-column: 1 / -1; margin-top: -4px;">
+            <small style="display: block; color: #fbbf24; font-size: 12px; font-weight: 600;">
+              {{ errorPagoUfv }}
+            </small>
+          </div>
         </div>
 
         <div class="btn-guardar-row">
           <ion-button size="small" fill="outline" color="medium" (click)="cancelarPagoCuota()">
             Cancelar
           </ion-button>
-          <ion-button size="small" color="success" [disabled]="procesandoPagoCuota" (click)="confirmarPagoCuota()">
+          <ion-button
+            size="small"
+            fill="outline"
+            color="primary"
+            [disabled]="!pagoUfvDisponible || pagoUfvDiaDeposito <= 0 || pagoCuotaActualizadaBs <= 0"
+            (click)="imprimirOrdenDepositoCuotaPdf()">
+            <ion-icon slot="start" name="print-outline"></ion-icon>
+            Emitir Orden de Depósito — Cuota #{{ cuotaEnPago.numeroCuota }} (PDF)
+          </ion-button>
+          <ion-button
+            size="small"
+            color="success"
+            [disabled]="procesandoPagoCuota || !pagoUfvDisponible || pagoUfvDiaDeposito <= 0 || pagoMonto <= 0 || !pagoNroComprobante.trim() || !!errorComprobanteCuota"
+            (click)="confirmarPagoCuota()">
             <ion-spinner *ngIf="procesandoPagoCuota" name="crescent"></ion-spinner>
             <span *ngIf="!procesandoPagoCuota">
               <ion-icon slot="start" name="checkmark-done-outline"></ion-icon>
@@ -508,12 +524,30 @@
         </div>
       </div>
 
-      <div class="loading-row" *ngIf="cargandoDetalleConvenio">
+      <div class="loading-row" *ngIf="vistaDetalleConvenio === 'cuotas' && cargandoDetalleConvenio">
         <ion-spinner name="crescent"></ion-spinner>
         <span>Cargando tabla de amortización...</span>
       </div>
 
-      <div class="table-responsive" *ngIf="!cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
+      <div
+        *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length"
+        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+        <small style="font-size: 12px; color: var(--text-secondary);">
+          Desplázate horizontalmente para ver cuotas, UFV y acciones:
+        </small>
+        <div style="display: inline-flex; gap: 8px;">
+          <ion-button size="small" fill="outline" color="medium" (click)="desplazarTablaCuotas(-360)">
+            <ion-icon slot="start" name="chevron-back-outline"></ion-icon>
+            Izquierda
+          </ion-button>
+          <ion-button size="small" fill="outline" color="primary" (click)="desplazarTablaCuotas(360)">
+            Derecha
+            <ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+          </ion-button>
+        </div>
+      </div>
+
+      <div id="tabla-cuotas-scroll" class="table-responsive" *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
         <table class="custom-table excel-amortizacion-table">
           <thead>
             <tr>
@@ -609,6 +643,170 @@
           </tbody>
         </table>
       </div>
+
+      <!-- SUB-VISTA KARDEX DE COBRO (QUÉ SE ESTÁ COBRANDO Y POR QUÉ) -->
+      <div *ngIf="vistaDetalleConvenio === 'kardex-cobro'">
+        <div style="margin-bottom: 14px; padding: 12px 16px; border-radius: 12px; background: var(--surface-raised, var(--ref-white)); border: 1px solid var(--border-subtle, var(--ref-neutral-200)); border-left: 4px solid var(--brand-primary, var(--gestion-accion)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <strong style="font-size: 14px; color: var(--text-primary); display: block;">Kardex de Cobro — Origen y Sustento de la Deuda por Amortizar</strong>
+            <small style="font-size: 12.5px; color: var(--text-secondary);">
+              Haga clic en el enlace <strong>"Ver por qué se cobra"</strong> de cualquier concepto o cuota pendiente para revisar la norma legal, períodos en mora y fórmula aplicada.
+            </small>
+          </div>
+          <ion-button size="small" fill="outline" color="primary" (click)="irAReportesMoraEmpresa()">
+            <ion-icon slot="start" name="open-outline"></ion-icon>
+            Ir a Reportes y Detalle de Mora
+          </ion-button>
+        </div>
+
+        <h4 style="margin: 10px 0 8px; font-size: 13.5px; font-weight: 700; color: var(--text-primary);">
+          1. Composición de la Deuda Liquidada y Saldo por Amortizar
+        </h4>
+        <div class="table-responsive" style="margin-bottom: 18px;">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Concepto Cobrado</th>
+                <th>Norma / Respaldo</th>
+                <th class="text-right">Importe (Bs)</th>
+                <th class="text-center">Sustento (Enlace)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of kardexCobroConceptos" [style.fontWeight]="item.esTotal ? '700' : 'normal'">
+                <td>{{ item.concepto }}</td>
+                <td><small class="text-muted">{{ item.normaLegal }}</small></td>
+                <td class="text-right" [style.color]="item.esDescuento ? '#10b981' : item.esTotal ? '#f59e0b' : 'inherit'">
+                  {{ item.montoBs < 0 ? '-Bs ' + ((item.montoBs * -1) | number:'1.2-2') : 'Bs ' + (item.montoBs | number:'1.2-2') }}
+                </td>
+                <td class="text-center">
+                  <button
+                    type="button"
+                    (click)="abrirMotivoCobroConcepto(item)"
+                    style="background: transparent; border: 0; color: var(--ion-color-primary, #2563eb); text-decoration: underline; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                    <ion-icon name="link-outline"></ion-icon>
+                    Ver por qué se cobra
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SUB-VISTA KARDEX DE PAGADOS -->
+      <div *ngIf="vistaDetalleConvenio === 'kardex-pagados'">
+        <div class="desglose-resumen-strip" style="margin-bottom: 14px;">
+          <div class="dr-chip">
+            <span>Total Pagado (30% + Cuotas):</span>
+            <strong style="color: #10b981;">Bs {{ totalPagadoKardex | number:'1.2-2' }}</strong>
+          </div>
+          <div class="dr-chip">
+            <span>Capital Amortizado en Cuotas:</span>
+            <strong>Bs {{ totalCapitalAmortizadoKardex | number:'1.2-2' }}</strong>
+          </div>
+          <div class="dr-chip total">
+            <span>SALDO PENDIENTE POR AMORTIZAR:</span>
+            <strong>Bs {{ saldoPorAmortizarKardex | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+
+        <div class="empty-state" *ngIf="kardexPagadosMovimientos.length === 0">
+          <ion-icon name="wallet-outline"></ion-icon>
+          <p>Todavía no se registran pagos en este convenio.</p>
+        </div>
+
+        <div class="table-responsive" *ngIf="kardexPagadosMovimientos.length > 0">
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Movimiento / Cuota</th>
+                <th>Fecha de Pago</th>
+                <th>Comprobante / Respaldo</th>
+                <th class="text-right">Capital (Bs)</th>
+                <th class="text-right">Interés (Bs)</th>
+                <th class="text-right">Var. UFV (Bs)</th>
+                <th class="text-right">Total Pagado (Bs)</th>
+                <th class="text-right">Acumulado (Bs)</th>
+                <th class="text-center">Recibo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let mov of kardexPagadosMovimientos">
+                <td>
+                  <strong>{{ mov.titulo }}</strong>
+                  <div>
+                    <small class="text-muted">UFV Base: {{ mov.ufvBase | number:'1.5-5' }} → Dep.: {{ mov.ufvDeposito | number:'1.5-5' }}</small>
+                  </div>
+                </td>
+                <td>{{ mov.fechaPago | date:'dd/MM/yyyy' }}</td>
+                <td><small>{{ mov.comprobante }}</small></td>
+                <td class="text-right">Bs {{ mov.capitalBs | number:'1.2-2' }}</td>
+                <td class="text-right">Bs {{ mov.interesBs | number:'1.2-2' }}</td>
+                <td class="text-right">{{ mov.diferenciaUfvBs >= 0 ? '+' : '' }}Bs {{ mov.diferenciaUfvBs | number:'1.2-2' }}</td>
+                <td class="text-right"><strong style="color: #10b981;">Bs {{ mov.totalPagadoBs | number:'1.2-2' }}</strong></td>
+                <td class="text-right"><strong>Bs {{ mov.acumuladoBs | number:'1.2-2' }}</strong></td>
+                <td class="text-center">
+                  <ion-button
+                    *ngIf="mov.cuota"
+                    size="small"
+                    fill="outline"
+                    color="dark"
+                    (click)="imprimirReciboCuotaPdf(mov.cuota)">
+                    <ion-icon slot="start" name="print-outline"></ion-icon>
+                    Recibo PDF
+                  </ion-button>
+                  <span class="text-muted" *ngIf="!mov.cuota">Depósito 30%</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal explicativo: ¿Por qué se está cobrando este concepto/cuota? -->
+    <div
+      *ngIf="kardexMotivoSeleccionado as km"
+      style="position: fixed; inset: 0; z-index: 1250; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
+      (click)="cerrarMotivoCobro()">
+      <div
+        style="width: 100%; max-width: 560px; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
+        (click)="$event.stopPropagation()">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+          <div>
+            <strong style="font-size: 16px; color: var(--text-primary); display: block;">{{ km.titulo }}</strong>
+            <small style="font-size: 12.5px; color: var(--text-secondary);">{{ km.subtitulo }}</small>
+          </div>
+          <strong style="font-size: 16px; color: var(--ion-color-primary, #2563eb); white-space: nowrap;">Bs {{ km.montoBs | number:'1.2-2' }}</strong>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; font-size: 13px; color: var(--text-primary);">
+          <div style="padding: 10px 12px; border-radius: 10px; background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(59, 130, 246, 0.25);">
+            <strong>¿Por qué se cobra?</strong><br />
+            {{ km.explicacion }}
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.25);">
+            <strong>Norma legal aplicable:</strong> {{ km.normaLegal }}<br />
+            <strong>Fórmula / Base:</strong> {{ km.formula }}
+          </div>
+          <div style="padding: 10px 12px; border-radius: 10px; background: var(--surface-alt, rgba(148, 163, 184, 0.12)); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));">
+            <strong>Períodos incluidos:</strong> {{ km.periodos }}<br />
+            <strong>Respaldo / Actuación:</strong> {{ km.respaldoCoactivo }}<br />
+            <strong>Fecha y UFV de corte:</strong> {{ km.fechaCorte }} (UFV {{ km.ufvCorte | number:'1.5-5' }})
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+          <ion-button size="small" fill="outline" color="primary" (click)="irAReportesMoraEmpresa()">
+            <ion-icon slot="start" name="open-outline"></ion-icon>
+            Ver Detalle de Mora
+          </ion-button>
+          <ion-button size="small" color="primary" (click)="cerrarMotivoCobro()">
+            Cerrar
+          </ion-button>
+        </div>
+      </div>
     </div>
   </ng-container>
 
@@ -617,23 +815,24 @@
   <!-- ====================================================================== -->
   <ng-container *ngIf="vista === 'habilitar-planillas'">
     <div class="content-card glass">
-      <div class="excel-sheet-header" style="padding: 14px 18px;">
-        <div class="esh-title">HABILITAR PLANILLAS DE ENDEUDAMIENTO</div>
-        <div class="esh-subtitle">Habilita al empleador para subir solo sus planillas en mora (con FORM-COT-01 bloqueado)</div>
+      <div class="excel-sheet-header">
+        <p class="esh-eyebrow">CONVENIOS / PLANILLAS DE ENDEUDAMIENTO</p>
+        <h2 class="esh-title">Habilitar Planillas de Endeudamiento</h2>
+        <p class="esh-subtitle">Habilita al empleador para subir solo sus planillas en mora (con FORM-COT-01 bloqueado).</p>
       </div>
 
       <!-- Desplegable colapsable: Indicaciones para el empleador -->
       <div
-        style="margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(59, 130, 246, 0.30); background: rgba(59, 130, 246, 0.08); overflow: hidden;">
+        style="margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--border-subtle, var(--ref-neutral-200)); background: var(--surface-raised, var(--ref-white)); overflow: hidden;">
         <button
           type="button"
           (click)="mostrarIndicacionesEmpleador = !mostrarIndicacionesEmpleador"
           style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: transparent; border: 0; color: var(--text-primary); cursor: pointer; text-align: left;">
           <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;">
-            <ion-icon name="information-circle-outline" style="font-size: 18px; color: #60a5fa;"></ion-icon>
+            <ion-icon name="information-circle-outline" style="font-size: 18px; color: var(--brand-primary, var(--gestion-accion));"></ion-icon>
             Indicaciones para el empleador (Requisitos para Tabla de Amortización)
           </span>
-          <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #60a5fa; font-weight: 600;">
+          <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--gestion-enlace); font-weight: 600;">
             {{ mostrarIndicacionesEmpleador ? 'Ocultar' : 'Ver indicaciones' }}
             <ion-icon [name]="mostrarIndicacionesEmpleador ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
           </span>
@@ -641,7 +840,7 @@
 
         <div
           *ngIf="mostrarIndicacionesEmpleador"
-          style="padding: 0 14px 12px; border-top: 1px dashed rgba(59, 130, 246, 0.25); display: flex; flex-direction: column; gap: 6px; padding-top: 10px; font-size: 12.5px; color: var(--text-primary);">
+          style="padding: 0 14px 12px; border-top: 1px dashed var(--border-subtle, var(--ref-neutral-200)); display: flex; flex-direction: column; gap: 6px; padding-top: 10px; font-size: 12.5px; color: var(--text-primary);">
           <div><strong>1. Actualizar en Afiliaciones:</strong> Indicar al empleador que primero debe ir a <strong>Afiliaciones</strong> para actualizar sus trabajadores/empleadores.</div>
           <div><strong>2. Subir planillas adeudadas:</strong> Luego debe subir en el sistema únicamente las planillas de los meses en mora (el <strong>FORM-COT-01</strong> quedará bloqueado hasta cancelar todas las cuotas).</div>
           <div><strong>3. Tabla de Amortización:</strong> Recién cuando suba sus planillas se habilitará el ingreso a la <strong>Tabla de Amortización</strong> con la liquidación actualizada.</div>
@@ -663,10 +862,6 @@
               style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); color: var(--text-secondary);">
               Sin habilitar
             </span>
-            <ion-button size="small" fill="outline" color="primary" (click)="calcularDeudaEmpresaSeleccionada(true)">
-              <ion-icon slot="start" name="refresh-outline"></ion-icon>
-              Actualizar
-            </ion-button>
           </div>
         </div>
 
@@ -743,12 +938,12 @@
       <div class="judicial-selector-card" *ngIf="empresaSeleccionada">
         <div class="js-header" style="margin-bottom: 10px; gap: 10px; flex-wrap: wrap;">
           <div>
-            <strong>2. Planillas Subidas por el Empleador ({{ detallePeriodosDeuda.length }})</strong>
+            <strong>2. Planillas y Evaluación Coactiva por Período ({{ detallePeriodosDeuda.length }})</strong>
             <div *ngIf="!todasPlanillasSubidasPorEmpleador && detallePeriodosDeuda.length > 0" style="font-size: 12px; color: #f59e0b; margin-top: 3px;">
-              ⏳ Falta que el empleador suba: <strong style="text-transform: capitalize;">{{ periodosPendientesSubidaTexto }}</strong> (solo después podrá entrar a la Tabla de Amortización).
+              ⏳ Pendiente de Planilla (Habilitado para regularizar): <strong style="text-transform: capitalize;">{{ periodosPendientesSubidaTexto }}</strong>. El empleador debe regularizar en Afiliaciones y presentar en el Portal del Empleador.
             </div>
             <div *ngIf="todasPlanillasSubidasPorEmpleador" style="font-size: 12px; color: #10b981; margin-top: 3px;">
-              ✓ Todas las planillas adeudadas fueron subidas. Puede pasar a la Tabla de Amortización con liquidación actualizada.
+              ✓ Todos los períodos están listos (regularizados o calculados por tasación). Puede pasar a la Tabla de Amortización con liquidación actualizada.
             </div>
           </div>
           <ion-button
@@ -766,7 +961,7 @@
             <thead>
               <tr>
                 <th>Mes</th>
-                <th>Estado Planilla</th>
+                <th>Estado Planilla / Regla</th>
                 <th class="text-right">Aporte 10%</th>
                 <th class="text-right">Días Mora</th>
                 <th class="text-right">Liquidación Act. (Bs)</th>
@@ -778,13 +973,22 @@
               <tr *ngFor="let dp of detallePeriodosDeuda">
                 <td><strong style="text-transform: capitalize;">{{ dp.periodo }}</strong></td>
                 <td>
-                  <span *ngIf="dp.planillaPresentada" style="color: #10b981; font-weight: 700;">✓ Subida</span>
-                  <span *ngIf="!dp.planillaPresentada" style="color: #ef4444; font-weight: 700;">✕ No subió</span>
+                  <span *ngIf="dp.planillaPresentada" style="display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); color: #047857;">
+                    ✓ Por Planilla Declarada
+                  </span>
+                  <span *ngIf="!dp.planillaPresentada" style="display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.16); color: #b45309;">
+                    Pendiente de Planilla (Debe subirla)
+                  </span>
+                  <div *ngIf="dp.calculadoPorTasacion" style="margin-top: 3px;">
+                    <span style="display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--gestion-seleccion); color: var(--gestion-enlace); border: 1px solid var(--gestion-borde-seleccion);">
+                      Por Tasación (Informe Coactivo{{ dp.informeCoactivoNumero ? ' · ' + dp.informeCoactivoNumero : '' }})
+                    </span>
+                  </div>
                 </td>
                 <td class="text-right">{{ dp.aporteDevengado | number:'1.2-2' }}</td>
                 <td class="text-right">{{ dp.diasMora }}</td>
                 <td class="text-right"><strong>{{ dp.subtotal | number:'1.2-2' }}</strong></td>
-                <td class="text-center"><span style="color: #f87171; font-weight: 700;">🔒 Bloqueado</span></td>
+                <td class="text-center"><span style="color: #b91c1c; font-weight: 700;">🔒 Bloqueado</span></td>
                 <td class="text-center">
                   <ion-button
                     *ngIf="dp.planillaPresentada"
@@ -795,7 +999,9 @@
                     <ion-icon slot="start" name="eye-outline"></ion-icon>
                     Ver Planilla
                   </ion-button>
-                  <span *ngIf="!dp.planillaPresentada" style="font-size: 11.5px; color: #ef4444; font-weight: 600;">No subió</span>
+                  <span *ngIf="!dp.planillaPresentada" style="font-size: 11.5px; color: #b45309; font-weight: 600;">
+                    Afiliaciones / Portal
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -806,29 +1012,29 @@
       <!-- Globo / Modal de confirmación antes de habilitar al empleador -->
       <div
         *ngIf="modalHabilitarEmpleadorAbierto"
-        style="position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px;"
+        style="position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
         (click)="modalHabilitarEmpleadorAbierto = false">
         <div
-          style="width: 100%; max-width: 480px; border-radius: 14px; background: var(--md-surface-container-high, #1e293b); border: 1px solid rgba(245, 158, 11, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); padding: 20px;"
+          style="width: 100%; max-width: 500px; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
           (click)="$event.stopPropagation()">
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
-            <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(245, 158, 11, 0.18); color: #f59e0b; display: inline-flex; align-items: center; justify-content: center; font-size: 20px;">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(245, 158, 11, 0.16); color: #d97706; display: inline-flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0;">
               <ion-icon name="notifications-outline"></ion-icon>
             </div>
             <div>
-              <strong style="font-size: 15px; color: var(--text-primary); display: block;">Indicar al Empleador antes de Habilitar</strong>
-              <small style="font-size: 12px; color: var(--text-secondary);">{{ empresaSeleccionada?.mpr_razon_social }}</small>
+              <strong style="font-size: 16px; color: var(--text-primary); display: block;">Indicar al Empleador antes de Habilitar</strong>
+              <small style="font-size: 12.5px; color: var(--text-secondary);">{{ empresaSeleccionada?.mpr_razon_social }}</small>
             </div>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;">
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(59, 130, 246, 0.12); font-size: 13px; color: var(--text-primary);">
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(59, 130, 246, 0.10); border: 1px solid rgba(59, 130, 246, 0.28); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>1. Afiliaciones:</strong> Primero debe ir a Afiliaciones y actualizar sus trabajadores/empleadores.
             </div>
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); font-size: 13px; color: var(--text-primary);">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.32); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>2. Solo meses en mora:</strong> Luego debe subir sus planillas de <strong style="text-transform: capitalize;">{{ periodosEnMoraTexto }}</strong> en el sistema.
             </div>
-            <div style="padding: 9px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.12); font-size: 13px; color: var(--text-primary);">
+            <div style="padding: 10px 13px; border-radius: 10px; background: rgba(239, 68, 68, 0.10); border: 1px solid rgba(239, 68, 68, 0.28); font-size: 13px; line-height: 1.45; color: var(--text-primary);">
               <strong>3. COT-01 bloqueado:</strong> El sistema <strong>no le dejará generar el FORM-COT-01</strong> hasta que pague todas las cuotas de su Tabla de Amortización.
             </div>
           </div>
@@ -876,40 +1082,23 @@
             <ion-icon slot="start" name="refresh-outline"></ion-icon>
             Recalcular desde Base de Datos
           </ion-button>
-          <ion-button
-            size="small"
-            color="warning"
-            [disabled]="exportandoExcel || montoTotal <= 0"
-            (click)="descargarExcelSimulacionActual()">
-            <ion-icon slot="start" name="download-outline"></ion-icon>
-            Exportar Excel (.xlsx)
-          </ion-button>
-          <ion-button
-            size="small"
-            color="dark"
-            fill="outline"
-            [disabled]="montoTotal <= 0 || !ufvDisponibleBcb"
-            (click)="imprimirTablaAmortizacionOficialPdf()">
-            <ion-icon slot="start" name="print-outline"></ion-icon>
-            Imprimir / PDF Oficial
-          </ion-button>
         </div>
       </div>
 
       <!-- ENCABEZADO OFICIAL DE LA HOJA DE CÁLCULO -->
       <div class="excel-sheet-header">
-        <div class="esh-title">TABLA DE AMORTIZACIONES</div>
-        <div class="esh-subtitle">(de conformidad a D.S. 25714 de 23/marzo/2000)</div>
-        <div class="esh-currency">(EXPRESADO EN BOLIVIANOS)</div>
+        <p class="esh-eyebrow">CONVENIOS / D.S. 25714 · EXPRESADO EN BOLIVIANOS</p>
+        <h2 class="esh-title">Tabla de Amortizaciones</h2>
+        <p class="esh-subtitle">De conformidad al D.S. 25714 de 23/marzo/2000 y Ley 2434.</p>
       </div>
 
-      <!-- PASO PREVIO: SELECCIÓN DE EMPRESA Y PREGUNTA OBLIGATORIA DE PROCESO JUDICIAL -->
-      <div class="judicial-selector-card" *ngIf="estadoJudicialConfirmado !== 'libre'">
+      <!-- SELECCIÓN DE EMPRESA EN MORA -->
+      <div class="judicial-selector-card">
         <div class="js-header">
           <div>
-            <strong>Paso Previo Obligatorio · Verificación de Proceso Judicial</strong>
+            <strong>Seleccionar Empresa en Mora</strong>
             <p>
-              Antes de ingresar a la Tabla de Amortizaciones, consulte con Asesoría Legal / Área Judicial si la empresa ya se encuentra en Proceso Judicial.
+              Seleccione la empresa con períodos en mora para generar su Plan de Pagos (Tabla de Amortizaciones).
             </p>
           </div>
         </div>
@@ -974,39 +1163,10 @@
             <span style="text-transform: capitalize; color: #f59e0b; font-weight: 700;"> {{ periodosPendientesSubidaTexto }}</span>.
             Habilite al empleador y espere a que suba sus planillas para entrar a la Tabla de Amortización.
           </div>
-          <ion-button size="small" color="tertiary" (click)="abrirHabilitarPlanillas()">
+          <ion-button size="small" color="primary" (click)="abrirHabilitarPlanillas()">
             <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
             Ir a Habilitar Planillas
           </ion-button>
-        </div>
-
-        <div class="judicial-question-box" *ngIf="empresaSeleccionada && !convenioVigenteActivo && estadoJudicialConfirmado === 'pendiente'">
-          <div class="jq-text">
-            <strong>¿La empresa {{ empresaSeleccionada.mpr_razon_social }} se encuentra actualmente en Proceso Judicial?</strong>
-            <p *ngIf="informeJudicialActivoNumero" class="jq-ref-coactivo">
-              <ion-icon name="information-circle-outline"></ion-icon>
-              Referencia en sistema: existe Informe Coactivo ({{ informeJudicialActivoNumero }}). Verifique si ya inició el Proceso Judicial en Asesoría Legal antes de continuar.
-            </p>
-          </div>
-          <div class="jq-actions">
-            <ion-button
-              size="small"
-              fill="solid"
-              color="warning"
-              [disabled]="!todasPlanillasSubidasPorEmpleador"
-              (click)="confirmarEstadoJudicial(false)">
-              <ion-icon slot="start" name="checkmark-circle-outline"></ion-icon>
-              No, continuar a Tabla de Amortizaciones
-            </ion-button>
-            <ion-button
-              size="small"
-              fill="outline"
-              color="danger"
-              (click)="confirmarEstadoJudicial(true)">
-              <ion-icon slot="start" name="hand-left-outline"></ion-icon>
-              Sí, está en Judiciales (Bloquear)
-            </ion-button>
-          </div>
         </div>
       </div>
 
@@ -1014,11 +1174,11 @@
       <div
         class="judicial-selector-card"
         style="margin-top: 14px;"
-        *ngIf="estadoJudicialConfirmado !== 'libre' && tramitesEnEsperaVoucher.length > 0">
+        *ngIf="tramitesEnEsperaVisibles.length > 0">
         <div class="js-header" style="margin-bottom: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <ion-icon name="time-outline" style="color: #f59e0b; font-size: 18px;"></ion-icon>
-            <strong>En Espera del Depósito ({{ tramitesEnEsperaVoucher.length }})</strong>
+            <strong>En Espera del Depósito ({{ tramitesEnEsperaVisibles.length }})</strong>
           </div>
           <small style="color: var(--text-secondary);">Retome cuando el empleador vuelva con su comprobante de depósito</small>
         </div>
@@ -1030,12 +1190,12 @@
                 <th>Empresa</th>
                 <th>NIT</th>
                 <th class="text-right">Monto 30% (Bs)</th>
-                <th class="text-center">Vigencia QR</th>
+                <th class="text-center">Fecha de Orden</th>
                 <th class="text-center">Acción</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let t of tramitesEnEsperaVoucher">
+              <tr *ngFor="let t of tramitesEnEsperaVisibles">
                 <td><strong>{{ t.razonSocial }}</strong></td>
                 <td>{{ t.nit || '—' }}</td>
                 <td class="text-right"><strong style="color: #10b981;">{{ t.cuotaInicial | number:'1.2-2' }}</strong></td>
@@ -1071,45 +1231,7 @@
         </div>
       </div>
 
-      <!-- VERIFICACIÓN JUDICIAL PREVIA (BLOQUEO SI EL FUNCIONARIO CONFIRMA PROCESO JUDICIAL) -->
-      <div class="judicial-check-banner danger" *ngIf="!convenioVigenteActivo && estadoJudicialConfirmado === 'judicial'">
-        <ion-icon name="hand-left-outline"></ion-icon>
-        <div>
-          <strong>⛔ EMPRESA EN PROCESO JUDICIAL (BLOQUEADA)</strong>
-          <p>
-            Se confirmó que la empresa se encuentra en Proceso Judicial. Conforme a normativa,
-            <strong>NO puede acogerse a Convenio ni Plan de Pagos</strong>. Seleccione otra empresa habilitada o vuelva al listado.
-          </p>
-        </div>
-      </div>
-      <div class="btn-guardar-row" *ngIf="estadoJudicialConfirmado === 'judicial'">
-        <ion-button fill="outline" color="medium" (click)="irAListadoConvenios()">
-          Volver al Listado de Convenios
-        </ion-button>
-      </div>
-      <div
-        *ngIf="!convenioVigenteActivo && estadoJudicialConfirmado === 'libre' && empresaSeleccionada"
-        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 14px; margin-bottom: 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.40); font-size: 12.5px; color: var(--text-primary);">
-        <span style="display: inline-flex; align-items: center; gap: 6px;">
-          <ion-icon name="shield-checkmark-outline" style="color: #10b981; font-size: 18px;"></ion-icon>
-          <strong style="color: #10b981;">✓ Sin Proceso Judicial</strong>
-          <span>· {{ empresaSeleccionada.mpr_razon_social }}</span>
-        </span>
-        <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-secondary);">
-          <span *ngIf="ultimaPlanillaPresentada">
-            Última planilla: <strong style="color: var(--text-primary);">{{ ultimaPlanillaPresentada.periodoTexto }}</strong>
-            ({{ ultimaPlanillaPresentada.estado }})
-          </span>
-          <button
-            type="button"
-            (click)="estadoJudicialConfirmado = 'pendiente'"
-            style="background: transparent; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 6px; padding: 2px 8px; color: var(--text-secondary); font-size: 11px; cursor: pointer;">
-            Cambiar empresa
-          </button>
-        </span>
-      </div>
-
-      <ng-container *ngIf="!convenioVigenteActivo && estadoJudicialConfirmado === 'libre' && empresaSeleccionada">
+      <ng-container *ngIf="!convenioVigenteActivo && empresaSeleccionada && todasPlanillasSubidasPorEmpleador">
 
       <!-- ================================================================== -->
       <!-- PASO 1: PLANILLAS SUBIDAS POR EL EMPLEADOR Y COTEJO FÍSICO         -->
@@ -1156,7 +1278,27 @@
             </thead>
             <tbody>
               <tr *ngFor="let dp of detallePeriodosDeuda">
-                <td><strong style="text-transform: capitalize;">{{ dp.periodo }}</strong></td>
+                <td>
+                  <strong style="text-transform: capitalize;">{{ dp.periodo }}</strong>
+                  <div *ngIf="dp.planillaPresentada" style="margin-top: 2px;">
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); color: #047857;">
+                      Por Planilla Declarada
+                    </span>
+                  </div>
+                  <div *ngIf="dp.calculadoPorTasacion" style="margin-top: 2px;">
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--gestion-seleccion); color: var(--gestion-enlace); border: 1px solid var(--gestion-borde-seleccion);">
+                      Por Tasación (Informe Coactivo)
+                    </span>
+                    <div *ngIf="dp.planillaReferenciaTasacion" style="font-size: 10.5px; color: var(--text-secondary);">
+                      Ref: {{ dp.planillaReferenciaTasacion.periodoTexto }}
+                    </div>
+                  </div>
+                  <div *ngIf="!dp.calculadoPorTasacion && !dp.planillaPresentada" style="margin-top: 2px;">
+                    <span style="font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(245, 158, 11, 0.16); color: #b45309;">
+                      Pendiente de Planilla
+                    </span>
+                  </div>
+                </td>
                 <td>{{ dp.fechaVencimiento | date:'dd/MM/yyyy' }}</td>
                 <td>
                   <span class="badge-en-mora" *ngIf="dp.diasMora > 0">{{ dp.diasMora }} días</span>
@@ -1172,7 +1314,7 @@
           </table>
         </div>
 
-        <!-- Revisión del Funcionario: Planillas subidas por el empleador + Cotejo con Físico -->
+        <!-- Revisión del Funcionario: Planillas subidas por el empleador + Cotejo con Físico + Tasación Coactiva -->
         <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--md-outline-variant, #cbd5e1);">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
             <strong style="font-size: 12.5px; color: var(--text-primary);">
@@ -1191,20 +1333,32 @@
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <strong style="font-size: 12.5px; text-transform: capitalize; color: var(--text-primary);">{{ dp.periodo }}</strong>
                   <span
+                    *ngIf="dp.calculadoPorTasacion"
+                    style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--gestion-seleccion); color: var(--gestion-enlace); border: 1px solid var(--gestion-borde-seleccion);">
+                    Por Tasación (Informe Coactivo)
+                  </span>
+                  <span
+                    *ngIf="dp.calculadoPorTasacion && dp.planillaReferenciaTasacion"
+                    style="font-size: 11px; color: var(--text-secondary);">
+                    Ref. última planilla: <strong>{{ dp.planillaReferenciaTasacion.periodoTexto }}</strong>
+                    <span *ngIf="dp.informeCoactivoNumero"> · {{ dp.informeCoactivoNumero }}</span>
+                  </span>
+                  <span
                     *ngIf="dp.planillaPresentada"
-                    style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(59, 130, 246, 0.16); color: #60a5fa;">
-                    Subida por Empleador ({{ dp.estadoPlanilla }})
+                    style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(16, 185, 129, 0.14); color: #047857;">
+                    ✓ Por Planilla Declarada ({{ dp.estadoPlanilla }})
                   </span>
                   <span
                     *ngIf="!dp.planillaPresentada"
-                    style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(239, 68, 68, 0.16); color: #f87171;">
-                    ✕ No subió en el Portal
+                    style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.16); color: #b45309;">
+                    Pendiente de Planilla
                   </span>
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+
                   <ion-button
-                    *ngIf="dp.planillaPresentada"
+                    *ngIf="!dp.calculadoPorTasacion && dp.planillaPresentada"
                     size="small"
                     fill="outline"
                     color="primary"
@@ -1214,6 +1368,7 @@
                   </ion-button>
 
                   <ion-button
+                    *ngIf="!dp.calculadoPorTasacion"
                     size="small"
                     [fill]="planillasFisicasVerificadas[dp.periodo] ? 'solid' : 'outline'"
                     [color]="planillasFisicasVerificadas[dp.periodo] ? 'warning' : 'medium'"
@@ -1335,10 +1490,10 @@
             <div class="gastos-auto-pill" [class.activo]="aplicarGastosJudiciales3Pct">
               <ion-icon [name]="aplicarGastosJudiciales3Pct ? 'checkmark-circle' : 'information-circle-outline'"></ion-icon>
               <span *ngIf="aplicarGastosJudiciales3Pct">
-                3% Gastos Judiciales automáticos (Nota de Cargo{{ notaCargoNumero ? ' Nº ' + notaCargoNumero : '' }})
+                3% Gastos Judiciales automáticos ({{ notaCargoNumero ? 'Nota de Cargo Nº ' + notaCargoNumero : (informeJudicialActivoNumero ? 'Proceso Coactivo · ' + informeJudicialActivoNumero : 'Proceso Coactivo / Nota de Cargo') }})
               </span>
               <span *ngIf="!aplicarGastosJudiciales3Pct">
-                Sin Nota de Cargo emitida (Gastos Judiciales: Bs 0,00)
+                Solo Nota de Aviso / Sin Proceso Coactivo (Gastos Judiciales: Bs 0,00)
               </span>
             </div>
           </div>
@@ -1347,11 +1502,10 @@
             <label>Aportes Devengados (Bs):</label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="aportesDevengados"
+                type="text"
+                [ngModel]="aportesDevengados | number:'1.2-2'"
                 class="custom-input text-right readonly-field"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
@@ -1359,11 +1513,10 @@
             <label>Actualizaciones (Bs):</label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="actualizaciones"
+                type="text"
+                [ngModel]="actualizaciones | number:'1.2-2'"
                 class="custom-input text-right readonly-field"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
@@ -1371,11 +1524,10 @@
             <label>Intereses (Bs):</label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="intereses"
+                type="text"
+                [ngModel]="intereses | number:'1.2-2'"
                 class="custom-input text-right readonly-field"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
@@ -1383,11 +1535,10 @@
             <label>Multas (Bs):</label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="multas"
+                type="text"
+                [ngModel]="multas | number:'1.2-2'"
                 class="custom-input text-right readonly-field"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
@@ -1395,11 +1546,10 @@
             <label>Gastos Judiciales (Bs):</label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="gastosJudiciales"
+                type="text"
+                [ngModel]="gastosJudiciales | number:'1.2-2'"
                 class="custom-input text-right readonly-field"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
@@ -1416,20 +1566,21 @@
               <input
                 type="date"
                 [(ngModel)]="fechaDepositoInicial"
+                [max]="fechaMaximaUfvBcb || null"
+                (ngModelChange)="alCambiarFechaDepositoInicial()"
                 class="inline-date-input" />
             </label>
             <div class="field-control">
               <input
-                type="number"
-                [ngModel]="cuotaInicial"
+                type="text"
+                [ngModel]="cuotaInicial | number:'1.2-2'"
                 class="custom-input text-right readonly-field negative-input"
-                readonly
-                step="0.01" />
+                readonly />
             </div>
           </div>
 
           <div class="excel-field-row importe-total-row">
-            <label>IMPORTE TOTAL (Saldo a Financiar):</label>
+            <label>IMPORTE TOTAL POR AMORTIZAR (ADEUDA):</label>
             <div class="field-control text-right">
               <span class="importe-total-val">Bs {{ saldoInsoluto | number:'1.2-2' }}</span>
             </div>
@@ -1438,17 +1589,17 @@
       </div>
 
       <!-- ================================================================== -->
-      <!-- PASO 3: PAGO DEL 30% INICIAL OBLIGATORIO (QR -> REGISTRO DEPÓSITO) -->
+      <!-- PASO 3: PAGO DEL 30% INICIAL OBLIGATORIO (CUENTA BANCARIA -> DEPÓSITO) -->
       <!-- ================================================================== -->
       <div class="pago-30-card" *ngIf="montoTotal > 0 && !enProcesoJudicial">
         <div class="p30-header">
           <div>
             <h3 class="excel-col-title">
               <span class="p30-step-badge" style="margin-right: 6px;">Paso 3</span>
-              Pago del 30% Inicial Obligatorio (Formulario QR y Registro de Depósito)
+              Pago del 30% Inicial Obligatorio (Orden de Depósito Bancario y Registro)
             </h3>
             <p class="card-subtitulo">
-              Primero genere e imprima el formulario con Código QR para que la empresa pague el 30% en el banco; cuando retorne con la boleta, registre el depósito para habilitar la Tabla de Amortización.
+              Primero emita e imprima la Orden de Depósito con el N° de Cuenta Fiscal para que la empresa pague el 30% en el banco; cuando retorne con la boleta, registre el depósito para habilitar la Tabla de Amortización.
             </p>
           </div>
         </div>
@@ -1456,17 +1607,17 @@
         <div class="p30-legal-warning">
           <ion-icon name="alert-circle-outline"></ion-icon>
           <span>
-            <strong>IMPORTANTE:</strong> El empleador debe pagar <strong>EXCLUSIVAMENTE</strong> el importe exacto de
+            <strong>IMPORTANTE:</strong> El empleador debe depositar <strong>EXCLUSIVAMENTE</strong> el importe exacto de
             <strong>Bs {{ cuotaInicial | number:'1.2-2' }}</strong> (30% inicial) en la cuenta <strong>{{ cuentaBancariaCscra }}</strong>. Si realiza un depósito por un monto mayor,
             <strong>la Caja de Salud de Caminos y R.A. NO se hará responsable por pagos en demasía</strong>.
           </span>
         </div>
 
-        <!-- PASO 3.1: GENERAR E IMPRIMIR QR PARA EL BANCO -->
+        <!-- PASO 3.1: EMITIR E IMPRIMIR ORDEN CON NÚMERO DE CUENTA PARA EL BANCO -->
         <div class="p30-step-box">
           <div class="p30-step-head">
             <span class="p30-step-badge">Paso 3.1</span>
-            <strong>Generar Código QR e Imprimir Formulario para Pago en Banco</strong>
+            <strong>Emitir e Imprimir Orden de Depósito por Número de Cuenta Bancaria</strong>
           </div>
 
           <div class="p30-qr-layout">
@@ -1499,35 +1650,37 @@
                 </div>
               </div>
               <div class="input-group" style="grid-column: 1 / -1;">
-                <label class="input-label">Cuenta Recaudadora CSCyRA:</label>
+                <label class="input-label">N° de Cuenta Fiscal Recaudadora CSCyRA (Prueba):</label>
                 <div
                   class="custom-input readonly-field"
                   style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
                   <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
-                  <span>{{ cuentaBancariaCscra }}</span>
+                  <strong>{{ numeroCuentaFiscalPrueba }}</strong>
+                  <span style="opacity: 0.85;">· {{ bancoDepositoInicial }} (CSCyRA)</span>
                 </div>
               </div>
               <div class="input-group">
-                <label class="input-label">Fecha Límite / Vencimiento del QR:</label>
-                <input
-                  type="date"
-                  [(ngModel)]="fechaDepositoInicial"
-                  [readonly]="ordenPago30Generada"
-                  [class.readonly-field]="ordenPago30Generada"
-                  class="custom-input" />
+                <label class="input-label">Fecha Única de Depósito (por UFV diaria):</label>
+                <div
+                  class="custom-input readonly-field"
+                  style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
+                  <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
+                  <strong>{{ fechaDepositoInicial | date:'dd/MM/yyyy' }}</strong>
+                  <small style="opacity: 0.8;">(UFV {{ ufvReporte | number:'1.5-5' }})</small>
+                </div>
               </div>
               <div class="input-group" style="display: flex; align-items: flex-end;">
                 <span class="debt-hint ok" *ngIf="ordenPago30Generada && !qrVencido" style="margin: 0; padding: 8px 10px;">
-                  ✓ El QR ya fue generado y descargado · Vigente hasta el <strong>{{ fechaVencimientoQr }}</strong>
+                  ✓ Orden emitida <strong>solo para el {{ fechaVencimientoQr | date:'dd/MM/yyyy' }}</strong> (si no deposita en esta fecha, vence por cambio de UFV)
                 </span>
                 <span class="debt-hint" *ngIf="qrVencido" style="margin: 0; padding: 8px 10px; background: #fee2e2; color: #991b1b; border-radius: 8px;">
-                  ⛔ QR vencido (venció el {{ fechaVencimientoQr }}). Genere un nuevo QR vigente.
+                  ⛔ Orden vencida (era válida solo para el {{ fechaVencimientoQr | date:'dd/MM/yyyy' }}). Actualice la fecha para recalcular UFV y emitir nueva orden.
                 </span>
               </div>
               <div class="input-group" style="grid-column: 1 / -1; display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; align-items: center;">
                 <ion-button size="small" color="primary" (click)="imprimirFormularioPago30Pdf()">
                   <ion-icon slot="start" name="print-outline"></ion-icon>
-                  {{ ordenPago30Generada ? 'Reimprimir Formulario con QR (PDF)' : 'Generar QR e Imprimir Formulario (PDF)' }}
+                  {{ ordenPago30Generada ? 'Reimprimir Orden de Depósito (PDF)' : 'Emitir e Imprimir Orden de Depósito (PDF)' }}
                 </ion-button>
                 <ion-button
                   *ngIf="!ordenPago30Generada"
@@ -1535,30 +1688,27 @@
                   fill="outline"
                   color="primary"
                   (click)="generarOrdenPago30SoloQr()">
-                  <ion-icon slot="start" name="qr-code-outline"></ion-icon>
-                  Solo Generar QR en Pantalla
+                  <ion-icon slot="start" name="card-outline"></ion-icon>
+                  Habilitar Registro sin Imprimir
                 </ion-button>
               </div>
             </div>
 
-            <div class="p30-qr-box" *ngIf="ordenPago30Generada && !qrVencido && qrPago30DataUrl">
-              <img [src]="qrPago30DataUrl" alt="QR de Pago 30% Inicial" />
-              <div class="p30-qr-title">QR Pago Exclusivo 30%</div>
-              <div class="p30-qr-amount">Bs {{ cuotaInicial | number:'1.2-2' }}</div>
-              <small>Válido solo hasta el {{ fechaVencimientoQr }}</small>
-            </div>
-            <div class="p30-qr-box p30-qr-placeholder" *ngIf="!ordenPago30Generada || qrVencido">
-              <ion-icon [name]="qrVencido ? 'alert-circle-outline' : 'qr-code-outline'"></ion-icon>
-              <div class="p30-qr-title">{{ qrVencido ? 'QR Vencido' : 'QR pendiente de generación' }}</div>
-              <small>
-                {{ qrVencido ? 'El plazo venció el ' + fechaVencimientoQr + '. Genere un nuevo QR.' : 'Presione "Generar QR e Imprimir Formulario" para emitir la orden del banco.' }}
-              </small>
+            <div class="p30-qr-box" style="display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 18px 14px; text-align: center; gap: 6px;">
+              <ion-icon name="business-outline" style="font-size: 32px; color: var(--brand-primary, var(--gestion-accion));"></ion-icon>
+              <div class="p30-qr-title" style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;">Cuenta Fiscal Autorizada</div>
+              <strong style="font-size: 13px; color: var(--text-primary);">{{ bancoDepositoInicial }}</strong>
+              <div style="padding: 6px 12px; border-radius: 8px; background: var(--gestion-seleccion); border: 1px solid var(--gestion-borde-seleccion); font-size: 15px; font-weight: 800; color: var(--gestion-enlace); letter-spacing: 0.5px;">
+                {{ numeroCuentaFiscalPrueba }}
+              </div>
+              <div class="p30-qr-amount" style="margin-top: 4px;">Bs {{ cuotaInicial | number:'1.2-2' }}</div>
+              <small>Depósito exclusivo el {{ fechaDepositoInicial | date:'dd/MM/yyyy' }}</small>
             </div>
           </div>
         </div>
 
         <!-- PASO 3.2: REGISTRAR DEPÓSITO DEL 30% (N° DEPÓSITO, MONTO Y CUENTA) -->
-        <div class="p30-step-box" *ngIf="ordenPago30Generada && !qrVencido">
+        <div id="paso32-registro-deposito" class="p30-step-box" *ngIf="ordenPago30Generada && !qrVencido">
           <div class="p30-step-head">
             <span class="p30-step-badge step-2">Paso 3.2</span>
             <strong>Registrar Depósito del 30% (N° Depósito, Monto y Cuenta)</strong>
@@ -1568,6 +1718,7 @@
             <div class="input-group">
               <label class="input-label">N° de Depósito / Comprobante *:</label>
               <input
+                id="input-nro-deposito-30"
                 #compInicialInput
                 type="text"
                 inputmode="numeric"
@@ -1576,6 +1727,9 @@
                 (input)="soloDigitosComprobante(compInicialInput.value, 'inicial', compInicialInput)"
                 class="custom-input highlight"
                 placeholder="Ej: 88451209 (solo números)" />
+              <small *ngIf="errorComprobanteInicial" style="display: block; color: #fbbf24; font-size: 11.5px; font-weight: 600; margin-top: 2px;">
+                {{ errorComprobanteInicial }}
+              </small>
             </div>
             <div class="input-group">
               <label class="input-label">Monto Depositado (30% exacto):</label>
@@ -1596,12 +1750,14 @@
               </div>
             </div>
             <div class="input-group">
-              <label class="input-label">Fecha de Depósito:</label>
-              <input
-                type="date"
-                [(ngModel)]="fechaDepositoInicial"
-                (ngModelChange)="generarQrPago30()"
-                class="custom-input" />
+              <label class="input-label">Fecha de Depósito (día exacto liquidado):</label>
+              <div
+                class="custom-input readonly-field"
+                style="display: flex; align-items: center; gap: 8px; cursor: not-allowed; user-select: none;">
+                <ion-icon name="lock-closed-outline" style="font-size: 14px; opacity: 0.7; flex-shrink: 0;"></ion-icon>
+                <strong>{{ fechaDepositoInicial | date:'dd/MM/yyyy' }}</strong>
+                <small style="opacity: 0.8;">(UFV {{ ufvReporte | number:'1.5-5' }})</small>
+              </div>
             </div>
           </div>
         </div>
@@ -1617,7 +1773,7 @@
           <div>
             <h3 class="excel-col-title">
               <span class="p30-step-badge" style="background: #10b981; margin-right: 6px;">Paso 4</span>
-              Cuotas a Financiar (70% Restante) y Cuadro Oficial de Amortización
+              Cuotas por Amortizar (70% Restante) y Cuadro Oficial de Amortización
             </h3>
             <p class="card-subtitulo">
               Descontado el 30% pagado en el Paso 3, elija el número de cuotas (máx. 60) para calcular la Tabla Oficial de Amortización (Interés 0.01 mensual · UFV {{ ufvReporte | number:'1.5-5' }}).
@@ -1630,7 +1786,7 @@
           style="padding: 14px 16px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 13px; color: var(--text-primary); display: flex; align-items: center; gap: 10px;">
           <ion-icon name="lock-closed-outline" style="font-size: 20px; color: #f59e0b; flex-shrink: 0;"></ion-icon>
           <span>
-            Complete el <strong>Paso 3</strong> (genere el QR del 30% y registre el <strong>N° de Depósito</strong>, <strong>Monto exacto</strong> y <strong>Cuenta</strong>) para desbloquear el cálculo de cuotas y la Tabla de Amortización.
+            Complete el <strong>Paso 3</strong> (emita la Orden de Depósito del 30% y registre el <strong>N° de Depósito</strong> en la cuenta <strong>{{ numeroCuentaFiscalPrueba }}</strong>) para desbloquear el cálculo de cuotas y la Tabla de Amortización.
           </span>
         </div>
 
@@ -1648,21 +1804,42 @@
                 max="60"
                 placeholder="Ej: 6, 12, 24..." />
             </div>
+
+            <div class="input-group">
+              <label class="input-label">Fecha de 1ª Cuota (día 1 al 25 · solo días hábiles) *:</label>
+              <input
+                #inputFechaPrimeraCuota
+                type="date"
+                [ngModel]="fechaPrimeraCuotaElegida"
+                (ngModelChange)="alCambiarFechaPrimeraCuota($event, inputFechaPrimeraCuota)"
+                class="custom-input" />
+            </div>
+
             <div class="input-group">
               <div
-                style="padding: 10px 14px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 12.5px; color: var(--text-primary); line-height: 1.4;">
-                Deuda Total: <strong>Bs {{ montoTotal | number:'1.2-2' }}</strong> − 30% Pagado: <strong>Bs {{ cuotaInicial | number:'1.2-2' }}</strong> =
-                Saldo a Financiar (70%): <strong style="color: #10b981;">Bs {{ saldoInsoluto | number:'1.2-2' }}</strong>
-                <span *ngIf="numeroCuotas > 0 && cuotasSimuladas.length > 0">
-                  · Cuota mensual aprox.: <strong>Bs {{ cuotasSimuladas[0].totalCuota | number:'1.2-2' }}</strong>
-                </span>
+                style="padding: 10px 14px; border-radius: 8px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 12px; color: var(--text-primary); line-height: 1.4;">
+                <div>
+                  Saldo por Amortizar (70%): <strong style="color: #10b981;">Bs {{ saldoInsoluto | number:'1.2-2' }}</strong>
+                  <span *ngIf="numeroCuotas > 0 && cuotasSimuladas.length > 0">
+                    · Cuota: <strong>Bs {{ cuotasSimuladas[0].totalCuota | number:'1.2-2' }}</strong>
+                  </span>
+                </div>
+                <small style="display: block; margin-top: 3px; color: var(--text-secondary);">
+                  Rango permitido: <strong>1 al 25</strong> (por febrero). Si cae sábado, domingo o feriado pasa al siguiente día hábil.
+                </small>
               </div>
+            </div>
+
+            <div *ngIf="errorFechaCuotaRango" style="grid-column: 1 / -1; margin-top: -6px;">
+              <small style="display: block; color: #fbbf24; font-size: 12px; font-weight: 600;">
+                {{ errorFechaCuotaRango }}
+              </small>
             </div>
           </div>
 
           <div class="empty-state" *ngIf="cuotasSimuladas.length === 0">
             <ion-icon name="calculator-outline"></ion-icon>
-            <p>Ingrese el <strong>Número de cuotas (1 a 60)</strong> para calcular el Cuadro Oficial de Amortización.</p>
+            <p>Ingrese el <strong>Número de cuotas (1 a 60)</strong> y elija la <strong>Fecha de 1ª Cuota (día 1 al 25)</strong> para calcular el Cuadro Oficial de Amortización.</p>
           </div>
 
           <div class="table-responsive" *ngIf="cuotasSimuladas.length > 0">
@@ -1670,7 +1847,7 @@
               <thead>
                 <tr>
                   <th class="text-center">CUOTAS</th>
-                  <th class="text-center">FECHA<br />DE PAGO</th>
+                  <th class="text-center">FECHA DE PAGO<br /><small style="font-weight: 500;">(Día hábil)</small></th>
                   <th class="text-right">CAPITAL<br />INICIAL</th>
                   <th class="text-right">INTERES<br />0.01</th>
                   <th class="text-right">CUOTA AMORTIZ.<br />MENSUAL Bs.</th>
@@ -1682,10 +1859,20 @@
                 <tr *ngFor="let c of cuotasSimuladas">
                   <td class="text-center"><strong>{{ c.numero }}</strong></td>
                   <td class="text-center">
-                    <input
-                      type="date"
-                      [(ngModel)]="c.fechaPago"
-                      class="table-date-input" />
+                    <div
+                      [title]="c.motivoAjusteHabil || 'Día hábil programado'"
+                      style="display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 10px; border-radius: 6px; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.25); cursor: not-allowed; user-select: none;">
+                      <span style="display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: 12.5px;">
+                        <ion-icon name="lock-closed-outline" style="font-size: 12px; opacity: 0.7;"></ion-icon>
+                        {{ c.fechaPago | date:'dd/MM/yyyy' }}
+                        <small style="opacity: 0.8; font-weight: 600;">({{ c.diaSemanaTexto }})</small>
+                      </span>
+                      <small
+                        *ngIf="c.ajustadaPorHabil"
+                        style="font-size: 10.5px; color: #fbbf24; font-weight: 600;">
+                        ↪ {{ c.motivoAjusteHabil }}
+                      </small>
+                    </div>
                   </td>
                   <td class="num-col">{{ c.saldoInicial | number:'1.2-2' }}</td>
                   <td class="num-col">{{ c.interes | number:'1.2-2' }}</td>
@@ -1730,24 +1917,92 @@
         <span>
           <strong>Para habilitar «Guardar Convenio y Tabla de Amortizaciones»:</strong>
           <span *ngIf="!todasPlanillasFisicasCotejadas"> • Coteje las planillas con el físico en el <strong>Paso 1</strong>.</span>
-          <span *ngIf="!deposito30Registrado"> • Genere el QR y registre el <strong>N° de Depósito, monto exacto y cuenta</strong> en el <strong>Paso 3</strong>.</span>
+          <span *ngIf="!deposito30Registrado"> • Emita la Orden de Depósito y registre el <strong>N° de Depósito, monto exacto y cuenta</strong> en el <strong>Paso 3</strong>.</span>
           <span *ngIf="deposito30Registrado && numeroCuotas < 1"> • Ingrese el <strong>Número de cuotas (1 a 60)</strong> en el <strong>Paso 4</strong>.</span>
           <span *ngIf="!ufvDisponibleBcb"> • Seleccione una fecha con UFV oficial publicada por el BCB.</span>
         </span>
+      </div>
+
+      <!-- Bloque colapsable: Respaldo para Informe Técnico y Checklist de 8 Requisitos -->
+      <div
+        style="margin: 14px 0; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35)); background: var(--surface-alt, rgba(59, 130, 246, 0.05)); overflow: hidden;">
+        <button
+          type="button"
+          (click)="mostrarRequisitosInforme = !mostrarRequisitosInforme"
+          style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: transparent; border: 0; color: var(--text-primary); cursor: pointer; text-align: left;">
+          <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px;">
+            <ion-icon name="document-text-outline" style="font-size: 17px; color: var(--ion-color-primary, #2563eb);"></ion-icon>
+            Respaldo para Informe Técnico y Checklist de 8 Requisitos (Opcional)
+          </span>
+          <span style="font-size: 12px; color: var(--ion-color-primary, #2563eb); font-weight: 600;">
+            {{ mostrarRequisitosInforme ? 'Ocultar ▲' : 'Completar datos ▼' }}
+          </span>
+        </button>
+
+        <div *ngIf="mostrarRequisitosInforme" style="padding: 12px 14px; border-top: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.35)); display: flex; flex-direction: column; gap: 12px;">
+          <div class="p30-grid">
+            <div class="input-group">
+              <label class="input-label">Nº Recibo Oficial de Caja (30%):</label>
+              <input type="text" [(ngModel)]="numeroReciboOficial" class="custom-input" placeholder="Ej: 690903" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Fecha Recibo Oficial de Caja:</label>
+              <input type="date" [(ngModel)]="fechaReciboOficial" class="custom-input" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Hoja de Ruta de Recepción:</label>
+              <input type="text" [(ngModel)]="hojaRuta" class="custom-input" placeholder="Ej: 1436" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Fecha Hoja de Ruta:</label>
+              <input type="date" [(ngModel)]="fechaHojaRuta" class="custom-input" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">CITE Informe Técnico:</label>
+              <input type="text" [(ngModel)]="citeInformeTecnico" class="custom-input" placeholder="Ej: DGE/DNSEG/COT-LP.../INF. Nº003/2026" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Matrícula de Comercio SEPREC:</label>
+              <input type="text" [(ngModel)]="matriculaSeprec" class="custom-input" placeholder="Ej: Nº 486824/2024" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Poder Rep. Legal (Testimonio Nº):</label>
+              <input type="text" [(ngModel)]="testimonioPoder" class="custom-input" placeholder="Ej: Testimonio Nº 1329/2014" />
+            </div>
+            <div class="input-group">
+              <label class="input-label">Escritura Constitución (Testimonio Nº):</label>
+              <input type="text" [(ngModel)]="testimonioConstitucion" class="custom-input" placeholder="Ej: Testimonio Nº 243/2000" />
+            </div>
+          </div>
+
+          <div>
+            <strong style="font-size: 12.5px; color: var(--text-primary); display: block; margin-bottom: 6px;">
+              Requisitos documentales presentados por la empresa (8 documentos):
+            </strong>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px;">
+              <label
+                *ngFor="let req of requisitosInformeChecklist"
+                style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3)); font-size: 12px; color: var(--text-primary); cursor: pointer;">
+                <input type="checkbox" [(ngModel)]="req.checked" />
+                <span>{{ req.label }}</span>
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="btn-guardar-row">
         <ion-button
           fill="outline"
           color="medium"
-          (click)="ordenPago30Generada && !qrVencido ? dejarEnEsperaYAtenderOtraEmpresa() : (estadoJudicialConfirmado = 'pendiente')">
+          (click)="ordenPago30Generada && !qrVencido ? dejarEnEsperaYAtenderOtraEmpresa() : (empresaSeleccionada = null)">
           <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
           Volver
         </ion-button>
         <ion-button
           fill="outline"
           color="warning"
-          [disabled]="exportandoExcel || montoTotal <= 0"
+          [disabled]="exportandoExcel || montoTotal <= 0 || numeroCuotas < 1 || cuotasSimuladas.length === 0"
           (click)="descargarExcelSimulacionActual()">
           <ion-icon slot="start" name="download-outline"></ion-icon>
           Descargar Excel (.xlsx)
@@ -1755,14 +2010,14 @@
         <ion-button
           fill="outline"
           color="dark"
-          [disabled]="montoTotal <= 0 || !ufvDisponibleBcb"
+          [disabled]="montoTotal <= 0 || !ufvDisponibleBcb || numeroCuotas < 1 || cuotasSimuladas.length === 0"
           (click)="imprimirTablaAmortizacionOficialPdf()">
           <ion-icon slot="start" name="print-outline"></ion-icon>
           Imprimir PDF Oficial
         </ion-button>
         <ion-button
           color="primary"
-          [disabled]="guardando || montoTotal <= 0 || !ufvDisponibleBcb || numeroCuotas < 1 || enProcesoJudicial || !todasPlanillasFisicasCotejadas || !deposito30Registrado"
+          [disabled]="guardando || montoTotal <= 0 || !ufvDisponibleBcb || numeroCuotas < 1 || cuotasSimuladas.length === 0 || !!errorFechaCuotaRango || enProcesoJudicial || !todasPlanillasFisicasCotejadas || !deposito30Registrado"
           (click)="guardarConvenio()">
           <ion-spinner *ngIf="guardando" name="crescent"></ion-spinner>
           <span *ngIf="!guardando">
@@ -1783,14 +2038,23 @@
     <div
       style="width: min(1100px, 95vw); height: 88vh; display: flex; flex-direction: column; border-radius: 14px; background: var(--md-surface-container-high, #1e293b); border: 1px solid rgba(59, 130, 246, 0.45); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); overflow: hidden;"
       (click)="$event.stopPropagation()">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--md-outline-variant, #334155);">
-        <div>
-          <strong style="font-size: 15px; color: var(--text-primary); text-transform: capitalize; display: block;">
-            Planilla de Sueldos y Salarios · {{ planillaEnVistaPrevia.periodo }}
-          </strong>
-          <small style="font-size: 12px; color: var(--text-secondary);">
-            {{ empresaSeleccionada?.mpr_razon_social }} · {{ planillaEnVistaPrevia.codigoTramite || 'Registrada' }} · {{ planillaEnVistaPrevia.estadoPlanilla || 'PRESENTADA' }}
-          </small>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--md-outline-variant, #334155); background: #0f172a;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <button
+            type="button"
+            (click)="cerrarVistaPlanillaEmpleador()"
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: 1px solid #64748b; background: #1e293b; color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;">
+            <ion-icon name="arrow-back-outline" style="font-size: 16px;"></ion-icon>
+            Volver
+          </button>
+          <div>
+            <strong style="font-size: 15px; color: #f8fafc; text-transform: capitalize; display: block;">
+              Planilla de Sueldos y Salarios · {{ planillaEnVistaPrevia.periodo }}
+            </strong>
+            <small style="font-size: 12px; color: #cbd5e1;">
+              {{ empresaSeleccionada?.mpr_razon_social }} · {{ planillaEnVistaPrevia.codigoTramite || 'Registrada' }} · {{ planillaEnVistaPrevia.estadoPlanilla || 'PRESENTADA' }}
+            </small>
+          </div>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
           <ion-button
@@ -1801,10 +2065,13 @@
             <ion-icon slot="start" name="download-outline"></ion-icon>
             Descargar PDF
           </ion-button>
-          <ion-button size="small" fill="outline" color="light" (click)="cerrarVistaPlanillaEmpleador()">
-            <ion-icon slot="start" name="close-outline"></ion-icon>
+          <button
+            type="button"
+            (click)="cerrarVistaPlanillaEmpleador()"
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: 1px solid #ef4444; background: rgba(239, 68, 68, 0.18); color: #fecaca; font-size: 13px; font-weight: 700; cursor: pointer;">
+            <ion-icon name="close-outline" style="font-size: 16px;"></ion-icon>
             Cerrar
-          </ion-button>
+          </button>
         </div>
       </div>
 
@@ -1824,6 +2091,153 @@
           [src]="visorPlanillaPdfUrl"
           title="Vista oficial de Planilla de Sueldos"
           style="width: 100%; height: 100%; border: 0; background: #ffffff;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visor Oficial en Pantalla para Recibo PDF, Orden de Depósito y Reportes de Convenio -->
+  <div
+    *ngIf="visorDocConvenio"
+    style="position: fixed; inset: 0; z-index: 1250; background: rgba(15, 23, 42, 0.82); display: flex; align-items: center; justify-content: center; padding: 16px;"
+    (click)="cerrarVisorDocConvenio()">
+    <div
+      style="width: min(1060px, 95vw); height: 88vh; display: flex; flex-direction: column; border-radius: 14px; background: #1e293b; border: 1px solid rgba(59, 130, 246, 0.45); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); overflow: hidden;"
+      (click)="$event.stopPropagation()">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #334155; background: #0f172a;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <button
+            type="button"
+            (click)="cerrarVisorDocConvenio()"
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: 1px solid #64748b; background: #1e293b; color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;">
+            <ion-icon name="arrow-back-outline" style="font-size: 16px;"></ion-icon>
+            Volver
+          </button>
+          <div>
+            <strong style="font-size: 15px; color: #f8fafc; display: block;">
+              {{ visorDocConvenio.titulo }}
+            </strong>
+            <small style="font-size: 12px; color: #cbd5e1;">
+              {{ visorDocConvenio.subtitulo }}
+            </small>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ion-button
+            size="small"
+            color="warning"
+            (click)="descargarVisorDocConvenio()">
+            <ion-icon slot="start" name="download-outline"></ion-icon>
+            {{ visorDocConvenio.esPdf ? 'Descargar PDF' : 'Descargar Documento' }}
+          </ion-button>
+          <button
+            type="button"
+            (click)="cerrarVisorDocConvenio()"
+            style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: 1px solid #ef4444; background: rgba(239, 68, 68, 0.18); color: #fecaca; font-size: 13px; font-weight: 700; cursor: pointer;">
+            <ion-icon name="close-outline" style="font-size: 16px;"></ion-icon>
+            Cerrar
+          </button>
+        </div>
+      </div>
+
+      <div style="flex: 1; position: relative; background: #0f172a;">
+        <iframe
+          [src]="visorDocConvenio.url"
+          [title]="visorDocConvenio.titulo"
+          style="width: 100%; height: 100%; border: 0; background: #ffffff;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal editable: Datos del Informe Técnico antes de emitir PDF -->
+  <div
+    *ngIf="modalInformeTecnicoAbierto && convenioInformeTecnico as convInf"
+    style="position: fixed; inset: 0; z-index: 1260; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px;"
+    (click)="cerrarModalInformeTecnico()">
+    <div
+      style="width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; border-radius: 16px; background: var(--surface-raised, #ffffff); border: 1px solid var(--border-strong, rgba(142, 112, 91, 0.35)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); padding: 22px;"
+      (click)="$event.stopPropagation()">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;">
+        <div>
+          <strong style="font-size: 16px; color: var(--text-primary); display: block;">
+            Editar Datos del Informe Técnico · {{ convInf.cvp_numero_convenio }}
+          </strong>
+          <small style="font-size: 12.5px; color: var(--text-secondary);">
+            {{ obtenerNombreEmpresa(convInf.cvp_empresa_id) }} · Modifique Hoja de Ruta, CITE, Recibo o requisitos antes de emitir el PDF oficial.
+          </small>
+        </div>
+        <ion-button size="small" fill="clear" color="medium" (click)="cerrarModalInformeTecnico()">
+          <ion-icon name="close-outline"></ion-icon>
+        </ion-button>
+      </div>
+
+      <div class="p30-grid" style="margin-bottom: 14px;">
+        <div class="input-group">
+          <label class="input-label">CITE Informe Técnico:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.citeInformeTecnico" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Hoja de Ruta de Recepción:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.hojaRuta" class="custom-input" placeholder="Ej: 1436" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Fecha Hoja de Ruta:</label>
+          <input type="date" [(ngModel)]="formInformeTecnico.fechaHojaRuta" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Nota de Cargo:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.notaCargoNumero" class="custom-input" placeholder="Ej: 038/2026" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Recibo Oficial de Caja (30%):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.numeroReciboOficial" class="custom-input" placeholder="Ej: 690903" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Fecha Recibo Oficial de Caja:</label>
+          <input type="date" [(ngModel)]="formInformeTecnico.fechaReciboOficial" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Nº Depósito Bancario (30%):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.numeroDepositoInicial" class="custom-input" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Matrícula SEPREC:</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.matriculaSeprec" class="custom-input" placeholder="Ej: Nº 486824/2026" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Poder Rep. Legal (Testimonio Nº):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.testimonioPoder" class="custom-input" placeholder="Ej: Testimonio Nº 1329/2014" />
+        </div>
+        <div class="input-group">
+          <label class="input-label">Escritura Constitución (Testimonio Nº):</label>
+          <input type="text" [(ngModel)]="formInformeTecnico.testimonioConstitucion" class="custom-input" placeholder="Ej: Testimonio Nº 243/2000" />
+        </div>
+      </div>
+
+      <div style="margin-bottom: 16px;">
+        <strong style="font-size: 12.5px; color: var(--text-primary); display: block; margin-bottom: 6px;">
+          Requisitos documentales presentados (8 documentos):
+        </strong>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px;">
+          <label
+            *ngFor="let req of formInformeTecnico.requisitos"
+            style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-alt, rgba(148, 163, 184, 0.1)); border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3)); font-size: 12px; color: var(--text-primary); cursor: pointer;">
+            <input type="checkbox" [(ngModel)]="req.checked" />
+            <span>{{ req.label }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+        <ion-button size="small" fill="outline" color="medium" (click)="cerrarModalInformeTecnico()">
+          Cancelar
+        </ion-button>
+        <ion-button size="small" color="primary" [disabled]="guardandoInformeTecnico" (click)="guardarYEmitirInformeTecnicoPdf()">
+          <ion-spinner *ngIf="guardandoInformeTecnico" name="crescent"></ion-spinner>
+          <span *ngIf="!guardandoInformeTecnico" style="display: inline-flex; align-items: center; gap: 6px;">
+            <ion-icon name="print-outline"></ion-icon>
+            Guardar y Emitir Informe Técnico PDF
+          </span>
+        </ion-button>
       </div>
     </div>
   </div>

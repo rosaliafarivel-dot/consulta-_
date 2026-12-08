@@ -10,19 +10,31 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+
+  .page-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ref-neutral-600);
+    margin: 0;
+  }
 
   .page-titulo {
-    font-size: 24px;
+    font-size: 28px;
     font-weight: 700;
-    margin: 0 0 4px 0;
-    color: var(--text-primary);
+    margin: 5px 0 10px 0;
+    color: var(--text-primary, var(--ref-neutral-800));
+    line-height: 1.2;
   }
 
   .page-subtitulo {
-    font-size: 14px;
-    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ref-neutral-600);
     margin: 0;
+    line-height: 1.5;
   }
 }
 
@@ -31,15 +43,15 @@
   align-items: flex-start;
   gap: 16px;
   padding: 16px 20px;
-  border-radius: 12px;
-  background: var(--ref-blue-050);
-  border: 1px solid var(--ref-blue-200);
-  border-left: 5px solid var(--ref-blue-800);
+  border-radius: 14px;
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
+  border-left: 4px solid var(--brand-primary, var(--gestion-accion));
   margin-bottom: 24px;
 
   .normativa-icon ion-icon {
     font-size: 32px;
-    color: var(--ref-blue-800);
+    color: var(--brand-primary, var(--gestion-accion));
   }
 
   &.normativa-compact {
@@ -66,12 +78,12 @@
     .normativa-title {
       font-size: 14px;
       font-weight: 700;
-      color: var(--ref-blue-900);
+      color: var(--text-primary, var(--ref-neutral-800));
       margin-bottom: 2px;
     }
     p {
       font-size: 13px;
-      color: var(--ref-blue-800);
+      color: var(--ref-neutral-600);
       line-height: 1.5;
       margin: 6px 0 0 0;
     }
@@ -96,7 +108,8 @@
 }
 
 .table-responsive {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 62vh;
 }
 
 .custom-table {
@@ -106,12 +119,19 @@
   text-align: left;
 
   th {
-    background: var(--ref-neutral-050);
+    background: var(--surface-sunken, var(--ref-neutral-050));
     padding: 12px 14px;
     font-weight: 600;
     color: var(--ref-neutral-600);
     border-bottom: 1px solid var(--ref-neutral-200);
     white-space: nowrap;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    box-shadow: inset 0 -1px 0 var(--border-subtle, var(--ref-neutral-200));
   }
 
   td {
@@ -123,7 +143,7 @@
 
   .monto-cell {
     font-weight: 600;
-    color: var(--ref-blue-800);
+    color: var(--gestion-enlace);
   }
 }
 
@@ -221,17 +241,18 @@
   display: inline-block;
   padding: 3px 8px;
   border-radius: 8px;
-  background: var(--ref-blue-050);
-  color: var(--ref-blue-800);
+  background: var(--gestion-seleccion);
+  color: var(--gestion-enlace);
+  border: 1px solid var(--gestion-borde-seleccion);
   font-size: 12px;
   font-weight: 600;
 }
 
 .pago-cuota-box {
-  background: var(--ref-blue-050);
-  border: 1px solid var(--ref-blue-200);
-  border-left: 4px solid var(--ref-blue-800);
-  border-radius: 12px;
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
+  border-left: 4px solid var(--brand-primary, var(--gestion-accion));
+  border-radius: 14px;
   padding: 18px 20px;
   margin-bottom: 20px;
 
@@ -242,13 +263,13 @@
       margin: 0 0 4px 0;
       font-size: 16px;
       font-weight: 700;
-      color: var(--ref-blue-900);
+      color: var(--text-primary, var(--ref-neutral-800));
     }
 
     p {
       margin: 0;
       font-size: 13px;
-      color: var(--ref-blue-800);
+      color: var(--ref-neutral-600);
     }
   }
 }
@@ -268,7 +289,7 @@
   color: var(--ref-neutral-600);
 
   &.ok {
-    color: var(--ref-blue-800);
+    color: var(--gestion-enlace);
     font-weight: 600;
   }
 }
@@ -317,22 +338,22 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
   padding: 16px 20px;
-  border-radius: 12px;
-  background: var(--ref-blue-050);
-  border: 1px solid var(--ref-blue-200);
+  border-radius: 14px;
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
   margin-bottom: 24px;
 
   .rf-item {
     display: flex;
     flex-direction: column;
 
-    .lbl { font-size: 11px; text-transform: uppercase; color: var(--ref-blue-800); font-weight: 600; }
+    .lbl { font-size: 11px; text-transform: uppercase; color: var(--ref-neutral-600); font-weight: 600; }
     .val {
       font-size: 18px;
       font-weight: 700;
       color: var(--ref-neutral-950);
 
-      &.highlight { color: var(--ref-blue-800); font-size: 22px; }
+      &.highlight { color: var(--brand-primary, var(--gestion-accion)); font-size: 22px; }
     }
   }
 }
@@ -404,11 +425,11 @@
     }
 
     &.total {
-      background: var(--ref-blue-050);
-      border-color: var(--ref-blue-200);
+      background: var(--gestion-seleccion);
+      border-color: var(--gestion-borde-seleccion);
 
       strong {
-        color: var(--ref-blue-900);
+        color: var(--gestion-enlace);
         font-size: 14px;
       }
     }
@@ -422,9 +443,9 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 12px 16px;
-  background: var(--ref-blue-050);
-  border: 1px solid var(--ref-blue-200);
-  border-radius: 10px;
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
+  border-radius: 12px;
   margin-bottom: 20px;
 
   .pe-left {
@@ -439,7 +460,7 @@
       gap: 6px;
       font-size: 12px;
       font-weight: 700;
-      color: var(--ref-blue-900);
+      color: var(--text-primary, var(--ref-neutral-800));
     }
 
     .pe-buttons {
@@ -451,16 +472,16 @@
     .pe-chip-btn {
       padding: 6px 12px;
       border-radius: 8px;
-      border: 1px solid var(--ref-blue-300, #93c5fd);
+      border: 1px solid var(--gestion-borde-seleccion);
       background: var(--ref-white);
-      color: var(--ref-blue-900);
+      color: var(--gestion-enlace);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
 
       &:hover {
-        background: var(--ref-blue-800);
+        background: var(--brand-primary, var(--gestion-accion));
         color: #ffffff;
       }
     }
@@ -474,31 +495,47 @@
 }
 
 .excel-sheet-header {
-  text-align: center;
-  padding: 14px 16px;
-  border-bottom: 2px solid var(--ref-neutral-200);
+  text-align: left;
+  padding: 4px 2px 16px 2px;
+  border-bottom: 1px solid var(--md-outline-variant, var(--ref-neutral-200));
   margin-bottom: 20px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+
+  .esh-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ref-neutral-600);
+    margin: 0;
+  }
 
   .esh-title {
-    font-size: 18px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    text-decoration: underline;
-    color: var(--ref-neutral-900);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: normal;
+    text-decoration: none;
+    color: var(--text-primary, var(--ref-neutral-800));
+    margin: 5px 0 10px 0;
+    line-height: 1.2;
   }
 
   .esh-subtitle {
     font-size: 13px;
-    font-weight: 700;
-    color: var(--ref-neutral-700);
-    margin-top: 2px;
+    font-weight: 400;
+    color: var(--ref-neutral-600);
+    margin: 0;
+    line-height: 1.5;
   }
 
   .esh-currency {
     font-size: 11px;
     font-weight: 700;
+    letter-spacing: 0.08em;
     color: var(--ref-neutral-600);
-    margin-top: 2px;
+    margin-top: 4px;
   }
 }
 
@@ -535,7 +572,7 @@
   .excel-col-title {
     font-size: 14px;
     font-weight: 700;
-    color: var(--ref-blue-900);
+    color: var(--text-primary, var(--ref-neutral-800));
     margin: 0 0 12px 0;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--ref-neutral-200);
@@ -547,7 +584,7 @@
     gap: 6px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--ref-blue-800);
+    color: var(--gestion-enlace);
     cursor: pointer;
   }
 }
@@ -588,9 +625,9 @@
 
     &.highlight {
       font-weight: 700;
-      color: var(--text-primary);
-      background: rgba(59, 130, 246, 0.14);
-      border-color: rgba(59, 130, 246, 0.45);
+      color: var(--gestion-enlace);
+      background: var(--gestion-seleccion);
+      border-color: var(--gestion-borde-seleccion);
     }
 
     &.readonly-field {
@@ -637,22 +674,22 @@
   }
 
   &.importe-total-row {
-    background: var(--ref-blue-050);
-    border: 1px solid var(--ref-blue-200);
-    border-bottom: 3px double var(--ref-blue-900);
+    background: var(--gestion-seleccion);
+    border: 1px solid var(--gestion-borde-seleccion);
+    border-bottom: 3px double var(--brand-primary, var(--gestion-accion));
     padding: 10px 12px;
     border-radius: 6px;
     margin-top: 6px;
 
     label {
       font-weight: 800;
-      color: var(--ref-blue-900);
+      color: var(--gestion-enlace);
     }
 
     .importe-total-val {
       font-size: 17px;
       font-weight: 800;
-      color: var(--ref-blue-900);
+      color: var(--gestion-enlace);
       font-variant-numeric: tabular-nums;
     }
   }
@@ -758,7 +795,7 @@
   padding: 14px 18px;
   background: var(--md-surface-container-low, rgba(148, 163, 184, 0.1));
   border: 1px solid var(--md-outline-variant, var(--ref-neutral-200));
-  border-left: 4px solid var(--ref-blue-800);
+  border-left: 4px solid var(--brand-primary, var(--gestion-accion));
   border-radius: 10px;
 
   .efn-note-static {
@@ -846,7 +883,7 @@
 
     &:hover,
     &.selected {
-      background: rgba(59, 130, 246, 0.16);
+      background: var(--gestion-seleccion);
     }
 
     .co-main {
@@ -911,8 +948,8 @@
   margin: 14px 0 18px 0;
   padding: 12px 16px;
   border-radius: 12px;
-  background: var(--ref-blue-050);
-  border: 1px solid var(--ref-blue-200);
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
 
   .pa-header {
     display: flex;
@@ -935,7 +972,7 @@
     gap: 6px;
     font-size: 13px;
     font-weight: 700;
-    color: var(--ref-blue-900);
+    color: var(--text-primary, var(--ref-neutral-800));
   }
 
   .pa-sector-badge {
@@ -967,8 +1004,8 @@
     padding: 4px 10px;
     border-radius: 999px;
     background: var(--ref-white);
-    border: 1px solid var(--ref-blue-200);
-    color: var(--ref-blue-900);
+    border: 1px solid var(--gestion-borde-seleccion);
+    color: var(--gestion-enlace);
   }
 
   .compact-detail-table {
@@ -1036,8 +1073,8 @@
   margin-top: 16px;
   padding: 16px 18px;
   border-radius: 12px;
-  background: var(--ref-white);
-  border: 1.5px solid var(--ref-blue-200);
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
 
   .p30-header {
     display: flex;
@@ -1093,8 +1130,8 @@
     padding: 12px;
     border-radius: 10px;
     background: var(--md-surface-container, var(--ion-card-background, #ffffff));
-    border: 1.5px solid var(--ref-blue-700, #0f4c81);
-    box-shadow: 0 2px 6px rgba(15, 76, 129, 0.08);
+    border: 1px solid var(--border-subtle, var(--ref-neutral-200));
+    box-shadow: var(--gestion-sombra);
 
     img {
       width: 148px;
@@ -1269,7 +1306,75 @@
 
 /* Mejora visual institucional compatible con tema claro y oscuro */
 .page-header {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+}
+
+.convenios-pestanas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr));
+  gap: 5px;
+  padding: 5px;
+  border-radius: 16px;
+  @include material.panel(16px);
+
+  button {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 11px 16px;
+    min-height: 42px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ref-neutral-600);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+
+    ion-icon {
+      font-size: 16px;
+    }
+
+    &:hover:not([aria-current='page']) {
+      background: color-mix(in srgb, var(--ref-neutral-100) 65%, transparent);
+      color: var(--ref-neutral-800);
+    }
+
+    &[aria-current='page'] {
+      color: var(--gestion-enlace);
+      background: var(--gestion-seleccion);
+      border-color: var(--gestion-borde-seleccion);
+      box-shadow: 0 1px 5px color-mix(in srgb, var(--ref-neutral-950) 9.4%, transparent);
+    }
+  }
+}
+
+.convenios-sub-pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button {
+    flex: 1 1 170px;
+    padding: 9px 12px;
+    min-height: 38px;
+    font-size: 12.5px;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .convenios-pestanas {
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
 }
 
 .page-header-actions {
@@ -1277,8 +1382,8 @@
   gap: 8px;
   padding: 4px;
   border-radius: 12px;
-  background: var(--md-surface-container-high, rgba(148, 163, 184, 0.16));
-  border: 1px solid var(--md-outline-variant, rgba(148, 163, 184, 0.28));
+  background: var(--surface-raised, var(--ref-white));
+  border: 1px solid var(--border-subtle, var(--ref-neutral-200));
 
   ion-button {
     --border-radius: 9px;
@@ -1288,21 +1393,25 @@
 }
 
 .excel-sheet-header {
-  background: linear-gradient(135deg, #0f4c81 0%, #1e3a8a 100%);
-  color: #ffffff;
-  border-radius: 12px;
-  padding: 14px 20px;
-  margin-bottom: 16px;
-  box-shadow: 0 4px 12px rgba(15, 76, 129, 0.16);
+  background: transparent;
+  color: var(--text-primary, var(--ref-neutral-800));
+  border-radius: 0;
+  padding: 4px 2px 16px 2px;
+  margin-bottom: 18px;
+  box-shadow: none;
+
+  .esh-eyebrow {
+    color: var(--ref-neutral-600);
+  }
 
   .esh-title {
-    color: #ffffff;
-    letter-spacing: 0.6px;
+    color: var(--text-primary, var(--ref-neutral-800));
+    letter-spacing: normal;
   }
 
   .esh-subtitle,
   .esh-currency {
-    color: #dbeafe;
+    color: var(--ref-neutral-600);
   }
 }
 

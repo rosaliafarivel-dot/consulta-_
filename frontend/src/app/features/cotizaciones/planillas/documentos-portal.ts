@@ -22,6 +22,7 @@ export interface ExpedienteDocumentalPortal {
     totales: Omit<DatosPdf['totales'], 'totalDiferenciaSmn' | 'totalOtrosDescuentos'> & { totalOtrosDesc?: number };
     liquidacion: LiquidacionConfirmadaPortal;
     grupo?: GrupoDeclaracionPortal;
+    sigep?: DatosPdf['sigep'];
   };
 }
 
@@ -61,6 +62,7 @@ export function datosPdfPortal(expediente: ExpedienteDocumentalPortal): DatosPdf
     },
     mora: moraPdfPortal(liquidacion, formulario.regionalMora),
     grupo: portal.grupo,
+    sigep: portal.sigep || null,
     importeTotalACancelar: importe, importeTotalEnLetras: formulario.importeTotalEnLetras || numeroALetras(importe),
   };
 }

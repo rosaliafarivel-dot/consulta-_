@@ -35,6 +35,7 @@ import { FichaObstetricaComponent } from './components/ficha-obstetrica/ficha-ob
 import { FichaPediatricaComponent } from './components/ficha-pediatrica/ficha-pediatrica.component';
 import { FichaGinecologicaComponent } from './components/ficha-ginecologica/ficha-ginecologica.component';
 import { FichaOftalmologicaComponent } from './components/ficha-oftalmologica/ficha-oftalmologica.component';
+import { PlanillaSigepVistaComponent } from './components/planilla-sigep-vista/planilla-sigep-vista.component';
 
 const LIBRERIA = [
   ModuloMenuComponent,
@@ -64,7 +65,8 @@ const LIBRERIA = [
   GraficoLineasComponent,
   CurvaCrecimientoComponent,
   FichaObstetricaComponent,
-  FichaPediatricaComponent
+  FichaPediatricaComponent,
+  PlanillaSigepVistaComponent
 ];
 
 @NgModule({

@@ -162,6 +162,10 @@ const obtenerConvenio = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtenerConvenio(req.params.id) });
 });
 
+const actualizarDatosInformeTecnicoConvenio = asyncHandler(async (req, res) => {
+  res.json({ data: await service.actualizarDatosInformeTecnicoConvenio(req.params.id, req.body || {}) });
+});
+
 const pagarCuota = asyncHandler(async (req, res) => {
   res.json({ data: await service.pagarCuota(req.params.cuotaId, req.body || {}, req) });
 });
@@ -176,7 +180,8 @@ const ampliarCuotaConvenio = asyncHandler(async (req, res) => {
 
 const obtenerSenalConvenioPortal = asyncHandler(async (req, res) => {
   const empresaId = req.params.empresaId || req.query.empresaId;
-  res.json({ data: await service.obtenerSenalConvenioPortal(empresaId) });
+  const fechaPago = req.query.fechaPago || req.query.fecha || null;
+  res.json({ data: await service.obtenerSenalConvenioPortal(empresaId, fechaPago) });
 });
 
 const listarHabilitacionesPlanillasConvenio = asyncHandler(async (req, res) => {
@@ -186,6 +191,11 @@ const listarHabilitacionesPlanillasConvenio = asyncHandler(async (req, res) => {
 const obtenerHabilitacionPlanillasEmpresa = asyncHandler(async (req, res) => {
   const empresaId = req.params.empresaId || req.query.empresaId;
   res.json({ data: await service.obtenerHabilitacionPlanillasEmpresa(empresaId) });
+});
+
+const subirPlanillaEndeudamientoPortal = asyncHandler(async (req, res) => {
+  const empresaId = req.portalEmpresaId || req.params.empresaId;
+  res.status(201).json({ data: await service.subirPlanillaEndeudamientoPortal(empresaId, req.body || {}) });
 });
 
 const configurarHabilitacionPlanillasEmpresa = asyncHandler(async (req, res) => {
@@ -199,6 +209,12 @@ const resolverConvenioPorIncumplimiento = asyncHandler(async (req, res) => {
 const consultarUfvTablaAmortizacion = asyncHandler(async (req, res) => {
   const fecha = req.params.fecha || req.query.fecha || new Date().toISOString().slice(0, 10);
   res.json({ data: await service.obtenerUfvTablaAmortizacion(fecha) });
+});
+
+const verificarComprobanteConvenio = asyncHandler(async (req, res) => {
+  const numero = req.query.numero || '';
+  const empresaId = req.query.empresaId || null;
+  res.json({ data: await service.verificarDisponibilidadComprobanteConvenio(numero, empresaId) });
 });
 
 const obtenerDesgloseDeudaConvenioEmpresa = asyncHandler(async (req, res) => {
@@ -349,7 +365,9 @@ module.exports = {
   crearConvenio,
   listarConvenios,
   listarConveniosPorEmpresa,
+  verificarComprobanteConvenio,
   obtenerConvenio,
+  actualizarDatosInformeTecnicoConvenio,
   pagarCuota,
   ampliarCuotaConvenio,
   registrarIncumplimientoCuota,
@@ -360,6 +378,7 @@ module.exports = {
   listarResumenMoraEmpresas,
   listarHabilitacionesPlanillasConvenio,
   obtenerHabilitacionPlanillasEmpresa,
+  subirPlanillaEndeudamientoPortal,
   configurarHabilitacionPlanillasEmpresa,
   listarNotasAviso,
   crearNotaAviso,

@@ -83,6 +83,18 @@ router.get('/:id/auditoria', json(r => s.auditoria(r.params.id, r.query.pagina, 
 router.get('/:id/historial', json(r => s.historial(r.params.id, r.query.pagina, r.usuario)));
 router.get('/:id/rechazadas', json(r => s.historialRechazadas(r.params.id, r.usuario)));
 router.get('/:id/documentos-portal', json(r => s.documentosPortal(r.params.id, r.usuario, r.query)));
+router.get('/:id/sigep/original', asyncHandler(async (req, res) => {
+  const a = await s.archivoSigepOriginal(req.params.id, req.usuario, req.query);
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(a.nombre)}`);
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(a.contenido);
+}));
+router.get('/:id/sigep/convalidada', asyncHandler(async (req, res) => {
+  const a = await s.archivoSigepConvalidado(req.params.id, req.usuario, req.query);
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(a.nombre)}`);
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(a.contenido);
+}));
 router.post('/:id/documentos-portal/:tipo', asyncHandler(async (req, res) => {
   const pdf = await require('../trazabilidad-documental/portal').institucional(req.params.id, req.params.tipo, req.usuario, req.query);
   require('../trazabilidad-documental/documentos.service').enviar(res, pdf);

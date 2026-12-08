@@ -37,6 +37,10 @@ export interface TrabajadorPdfItem {
   totalDescuentos?: number;
   liquidoPagable: number;
   tipoPersonal?: string;
+  itemBaja?: string;
+  cuentaBancariaEnmascarada?: string;
+  estructuraProgramatica?: string;
+  origenSigep?: boolean;
   esMenorSmn: boolean;
   diferenciaSmn: number;
   aporteBonos10?: number;
@@ -133,6 +137,12 @@ export interface DatosDocumentosPortalPdf {
   importeTotalACancelar: number;
   importeTotalEnLetras: string;
   grupo?: GrupoDeclaracionPortal;
+  sigep?: {
+    id?: string;
+    version?: number;
+    metadatos?: Record<string, any> | null;
+    totales?: Record<string, any> | null;
+  } | null;
 }
 
 export function moraPdfPortal(liquidacion: LiquidacionConfirmadaPortal, regionalMora = ''): DatosDocumentosPortalPdf['mora'] {
@@ -251,6 +261,9 @@ export class PortalDocumentosPlantilla {
 
   async construirPlanillaSueldosDoc(datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    if (datos.sigep) {
+      return this.construirPlanillaSueldosSigepDoc(doc, datos);
+    }
     const logo = await this.obtenerLogoCscra();
     const margenX = 6;
     const anchoTotal = 285;
@@ -395,6 +408,184 @@ export class PortalDocumentosPlantilla {
       headerHeight: 8.2,
     });
 
+    y = this.dibujarSubtablaSmn(doc, margenX, y, anchoTotal, datos);
+
+    this.aplicarPiesDePagina(doc, datos.codigoTramiteCut);
+
+    const mesPad = String(datos.mes).padStart(2, '0');
+    return { doc, nombreArchivo: `Planilla_Sueldos_${datos.codigoTramiteCut}_${datos.gestion}-${mesPad}.pdf` };
+  }
+
+  private async construirPlanillaSueldosSigepDoc(doc: jsPDF, datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
+    const meta = datos.sigep?.metadatos || {};
+    const margenX = 6;
+    const anchoTotal = 285;
+    let y = 7;
+
+    // Cabecera institucional superior de 3 columnas compatible SIGEP
+    doc.setDrawColor(148, 163, 184);
+    doc.setFillColor(248, 250, 252);
+    doc.rect(margenX, y, anchoTotal, 18, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(31, 59, 92);
+    doc.text(String(meta['institucion'] || datos.empresa.razonSocial || '').toUpperCase(), margenX + 3, y + 6, { maxWidth: 80 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`N° Patronal: ${datos.empresa.numeroPatronal || '—'} · NIT: ${datos.empresa.nit || '—'}`, margenX + 3, y + 11.5);
+    doc.text(`Trámite CUT: ${datos.codigoTramiteCut}`, margenX + 3, y + 15.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('PLANILLA MENSUAL DE SUELDOS', margenX + anchoTotal / 2, y + 5.5, { align: 'center' });
+    doc.setFontSize(8);
+    doc.setTextColor(31, 59, 92);
+    doc.text(String(meta['urh'] || 'FORMATO COMPATIBLE SIGEP · SECTOR PÚBLICO'), margenX + anchoTotal / 2, y + 10.5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Mes: ${meta['mesTexto'] || datos.nombreMes} / Gestión: ${meta['gestion'] || datos.gestion}`, margenX + anchoTotal / 2, y + 15, { align: 'center' });
+
+    doc.setFontSize(6.5);
+    doc.text(`Planilla N°: ${meta['nroPlanilla'] || '—'} · Tipo: ${meta['tipoPlanilla'] || 'Ordinaria'}`, margenX + anchoTotal - 3, y + 5.5, { align: 'right' });
+    doc.text(`Estado origen Excel: ${meta['estadoOrigen'] || 'No consignado'}`, margenX + anchoTotal - 3, y + 10, { align: 'right' });
+    doc.text(`Validación INTEGRA: CONVALIDADA`, margenX + anchoTotal - 3, y + 14.5, { align: 'right' });
+    y += 19.5;
+
+    // Banda administrativa y barra programática
+    doc.setFillColor(241, 245, 249);
+    doc.rect(margenX, y, anchoTotal, 10, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.3);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`Entidades: ${meta['entidades'] || datos.empresa.numeroPatronal || '—'}  |  URH: ${meta['urhRango'] || '—'}`, margenX + 2.5, y + 4);
+    doc.text(`Período Pago: ${meta['periodoPago'] || `${datos.nombreMes}/${datos.gestion}`}  |  Modalidad: ${meta['modalidad'] || 'PERSONAL DE PLANTA'}`, margenX + 95, y + 4);
+    doc.text(`Usuario origen: ${meta['usuarioOrigen'] || '—'}  |  Elaboración: ${meta['fechaElaboracion'] || '—'}`, margenX + anchoTotal - 2.5, y + 4, { align: 'right' });
+    const estruc = meta['estructuraProgramatica']?.['resumen'] || (meta['estructurasProgramaticas'] || []).join(' · ') || 'Estructura Programática según planilla convalidada';
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(31, 59, 92);
+    doc.text(`Estructura Programática: ${estruc}`, margenX + 2.5, y + 8.2, { maxWidth: anchoTotal - 5 });
+    y += 11.5;
+
+    const columnasSigep: ColumnaTablaPdf[] = [
+      { titulo: 'Nombre Completo', ancho: 44, alineacion: 'left' },
+      { titulo: 'Doc. Ident.', ancho: 15, alineacion: 'left' },
+      { titulo: 'Nac.', ancho: 7, alineacion: 'center' },
+      { titulo: 'Fecha Nac.', ancho: 15, alineacion: 'center' },
+      { titulo: 'Item / Baja', ancho: 11, alineacion: 'center' },
+      { titulo: 'Días', ancho: 8, alineacion: 'center' },
+      { titulo: 'Nro. Cuenta Bancaria', ancho: 21, alineacion: 'left' },
+      { titulo: 'Puesto Organiz. / Función', ancho: 31, alineacion: 'left' },
+      { titulo: 'Haber Básico', ancho: 15, alineacion: 'right' },
+      { titulo: 'Bono Antig.', ancho: 14, alineacion: 'right' },
+      { titulo: 'Otros Ingr.', ancho: 14, alineacion: 'right' },
+      { titulo: 'Total Ingresos', ancho: 16, alineacion: 'right' },
+      { titulo: 'RC-IVA', ancho: 11, alineacion: 'right' },
+      { titulo: 'AFP', ancho: 14, alineacion: 'right' },
+      { titulo: 'Otros Desc.', ancho: 14, alineacion: 'right' },
+      { titulo: 'Total Desc.', ancho: 15, alineacion: 'right' },
+      { titulo: 'Líquido Pagable', ancho: 20, alineacion: 'right' },
+    ];
+
+    const filasSigep: FilaTablaPdf[] = datos.trabajadores.map(t => {
+      const afp = Number(t.afp) || 0;
+      const rcIva = Number(t.rcIva) || 0;
+      const oDesc = Number(t.otrosDescuentos) || 0;
+      const tDesc = t.totalDescuentos !== undefined ? Number(t.totalDescuentos) : Number((afp + rcIva + oDesc).toFixed(2));
+      return {
+        celdas: [
+          t.apellidosNombres || '—',
+          t.ci || '—',
+          t.paisNacionalidad || 'BO',
+          t.fechaNacimiento || '—',
+          t.itemBaja || '—',
+          String(t.diasPagados || 30),
+          t.cuentaBancariaEnmascarada || '—',
+          t.cargo || 'SERVIDOR PUBLICO',
+          this.formatearMonto(t.haberBasico),
+          this.formatearMonto(t.bonoAntiguedad),
+          this.formatearMonto(t.otrosBonos),
+          this.formatearMonto(t.totalGanado),
+          this.formatearMonto(rcIva),
+          this.formatearMonto(afp),
+          this.formatearMonto(oDesc),
+          this.formatearMonto(tDesc),
+          this.formatearMonto(t.liquidoPagable),
+        ],
+      };
+    });
+
+    const totOtrosIng = datos.totales.totalOtrosBonos;
+    const totRcIva = datos.totales.totalRcIva ?? datos.trabajadores.reduce((s, t) => s + (Number(t.rcIva) || 0), 0);
+    const totOtrosDesc = datos.totales.totalOtrosDescuentos ?? datos.trabajadores.reduce((s, t) => s + (Number(t.otrosDescuentos) || 0), 0);
+    const totDesc = datos.totales.totalDescuentosGlobal ?? ((Number(datos.totales.totalAfp1271) || 0) + totRcIva + totOtrosDesc);
+    const celdaTotales = (etiqueta: string): FilaTablaPdf => ({
+      esTotal: true,
+      celdas: [
+        etiqueta, '', '', '', '', '', '', '',
+        this.formatearMonto(datos.totales.totalHaberBasico),
+        this.formatearMonto(datos.totales.totalBonoAntiguedad),
+        this.formatearMonto(totOtrosIng),
+        this.formatearMonto(datos.totales.totalGanadoGlobal),
+        this.formatearMonto(totRcIva),
+        this.formatearMonto(datos.totales.totalAfp1271),
+        this.formatearMonto(totOtrosDesc),
+        this.formatearMonto(totDesc),
+        this.formatearMonto(datos.totales.totalLiquidoPagable),
+      ],
+    });
+    filasSigep.push(celdaTotales('Totales por Estructura Programática:'));
+    filasSigep.push(celdaTotales('Totales:'));
+
+    y = this.dibujarTabla(doc, margenX, y, columnasSigep, filasSigep, {
+      headerFontSize: 4.8,
+      bodyFontSize: 4.9,
+      padding: 0.75,
+      headerHeight: 8.5,
+      headerFill: [31, 59, 92],
+      headerTextColor: 255,
+      rowAlternateFill: [248, 250, 252],
+    });
+
+    y += 3.5;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.2);
+    doc.setTextColor(31, 59, 92);
+    doc.text(
+      `Total Funcionarios: ${datos.trabajadores.length}  |  Aporte Patronal CSCyRA (Base Total Ganado 10% + Nivelación SMN, sin deducción de AFP/RC-IVA): Bs ${this.formatearMonto(datos.totales.totalConsolidadoAporte ?? datos.seccionC.totalCotizaciones.importe)}`,
+      margenX,
+      y
+    );
+    y += 3;
+
+    y = this.dibujarSubtablaSmn(doc, margenX, y, anchoTotal, datos);
+
+    const notaLegalY = Math.min(doc.internal.pageSize.getHeight() - 25, y + 4);
+    doc.setDrawColor(148, 163, 184);
+    doc.rect(margenX, notaLegalY, 130, 14);
+    doc.rect(margenX + anchoTotal - 130, notaLegalY, 130, 14);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(31, 59, 92);
+    doc.text('CONTROL DOCUMENTAL: CAJA DE SALUD DE CAMINOS Y R.A.', margenX + 65, notaLegalY + 5, { align: 'center' });
+    doc.text('REFERENCIA EMPLEADOR: ENTIDAD PÚBLICA DECLARANTE', margenX + anchoTotal - 65, notaLegalY + 5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Representación oficial INTEGRA sujeta a verificación bancaria y documental', margenX + 65, notaLegalY + 10.5, { align: 'center' });
+    doc.text(`${datos.empresa.razonSocial} · Archivo convalidado en Portal`, margenX + anchoTotal - 65, notaLegalY + 10.5, { align: 'center' });
+
+    this.aplicarPiesDePagina(doc, datos.codigoTramiteCut);
+
+    const mesPad = String(datos.mes).padStart(2, '0');
+    return { doc, nombreArchivo: `Planilla_Sueldos_SIGEP_${datos.codigoTramiteCut}_${datos.gestion}-${mesPad}.pdf` };
+  }
+
+  private dibujarSubtablaSmn(doc: jsPDF, margenX: number, cursorY: number, anchoTotal: number, datos: DatosDocumentosPortalPdf): number {
+    let y = cursorY;
     if (datos.trabajadoresBajoSmn.length > 0) {
       if (y > 145) {
         doc.addPage();
@@ -479,18 +670,14 @@ export class PortalDocumentosPlantilla {
         ],
       });
 
-      this.dibujarTabla(doc, margenX, y, columnasSmn, filasSmn, {
+      y = this.dibujarTabla(doc, margenX, y, columnasSmn, filasSmn, {
         headerFontSize: 5.5,
         bodyFontSize: 5.7,
         padding: 1,
         headerHeight: 8.5,
       });
     }
-
-    this.aplicarPiesDePagina(doc, datos.codigoTramiteCut);
-
-    const mesPad = String(datos.mes).padStart(2, '0');
-    return { doc, nombreArchivo: `Planilla_Sueldos_${datos.codigoTramiteCut}_${datos.gestion}-${mesPad}.pdf` };
+    return y;
   }
 
   async construirLiquidacionMoraDoc(datos: DatosDocumentosPortalPdf): Promise<{ doc: jsPDF; nombreArchivo: string }> {
@@ -1199,6 +1386,9 @@ export class PortalDocumentosPlantilla {
       bodyFontSize?: number;
       padding?: number;
       headerHeight?: number;
+      headerFill?: [number, number, number];
+      headerTextColor?: number;
+      rowAlternateFill?: [number, number, number];
     }
   ): number {
     const altoPagina = doc.internal.pageSize.getHeight();
@@ -1232,13 +1422,18 @@ export class PortalDocumentosPlantilla {
       let cx = x;
       doc.setDrawColor(0);
       for (const col of columnas) {
-        this.dibujarCasilla(doc, cx, cursorY, col.ancho, altoHeader);
+        if (opciones?.headerFill) {
+          doc.setFillColor(...opciones.headerFill);
+          doc.rect(cx, cursorY, col.ancho, altoHeader, 'FD');
+        } else {
+          this.dibujarCasilla(doc, cx, cursorY, col.ancho, altoHeader);
+        }
         cx += col.ancho;
       }
       cx = x;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(headerFontSize);
-      doc.setTextColor(0);
+      doc.setTextColor(opciones?.headerTextColor ?? 0);
       for (const col of columnas) {
         const tx =
           col.alineacion === 'right'
@@ -1256,6 +1451,7 @@ export class PortalDocumentosPlantilla {
 
     dibujarCabecera();
 
+    let indiceFila = 0;
     for (const fila of filas) {
       doc.setFont('helvetica', fila.esTotal ? 'bold' : 'normal');
       doc.setFontSize(bodyFontSize);
@@ -1272,14 +1468,23 @@ export class PortalDocumentosPlantilla {
         dibujarCabecera();
       }
 
-      // Paso 1: Todas las casillas blancas, incluidos destacados y totales
+      // Paso 1: Todas las casillas blancas, o alternadas para SIGEP y totales
       let cx = x;
       doc.setDrawColor(0);
       for (let idx = 0; idx < columnas.length; idx++) {
         const col = columnas[idx];
-        this.dibujarCasilla(doc, cx, cursorY, col.ancho, altoFila);
+        if (fila.esTotal && opciones?.headerFill) {
+          doc.setFillColor(237, 242, 247);
+          doc.rect(cx, cursorY, col.ancho, altoFila, 'FD');
+        } else if (!fila.esTotal && opciones?.rowAlternateFill && indiceFila % 2 === 1) {
+          doc.setFillColor(...opciones.rowAlternateFill);
+          doc.rect(cx, cursorY, col.ancho, altoFila, 'FD');
+        } else {
+          this.dibujarCasilla(doc, cx, cursorY, col.ancho, altoFila);
+        }
         cx += col.ancho;
       }
+      indiceFila++;
 
       // Paso 2: Textos sobre celdas
       cx = x;

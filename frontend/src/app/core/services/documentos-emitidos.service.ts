@@ -25,6 +25,14 @@ export class DocumentosEmitidosService {
       {}, { observe: 'response', responseType: 'blob' });
   }
 
+  portalConvenioOrdenCuota(convenioId: number, cuotaId: number, fechaPago: string): Observable<HttpResponse<Blob>> {
+    return this.http.post(
+      `${this.base}/portal-empleador/convenios/${convenioId}/cuotas/${cuotaId}/documentos/orden-deposito`,
+      { fechaPago },
+      { observe: 'response', responseType: 'blob' }
+    );
+  }
+
   ventanilla(id: string, tipo: string, operacionId?: string): Observable<HttpResponse<Blob>> {
     return this.http.post(`${this.base}/cotizaciones/gestion-planillas/${encodeURIComponent(id)}/documentos-portal/${encodeURIComponent(tipo)}`,
       {}, { params: operacionId ? { operacionId } : {}, observe: 'response', responseType: 'blob' });

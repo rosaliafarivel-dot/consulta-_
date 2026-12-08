@@ -19,6 +19,11 @@ async function obtenerBaseUltimaPlanillaPresentada(empresaId, gestion, mes, db =
     where: {
       empresaId: empId,
       estado: { in: ESTADOS_PLANILLA_PRESENTADA },
+      NOT: {
+        matrizControl: {
+          estadoAporte: 'EN_CONVENIO',
+        },
+      },
       OR: [
         { periodoGestion: { lt: gestion } },
         { periodoGestion: gestion, periodoMes: { lt: mes } },

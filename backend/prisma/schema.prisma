@@ -5975,6 +5975,8 @@ model PortalPlanillaValidacion {
   tamanoArchivo   Int      @map("tamano_archivo")
   hashArchivo     String   @map("hash_archivo") @db.Char(64)
   archivoOriginal Bytes    @map("archivo_original")
+  formato         String   @default("ESTANDAR") @db.VarChar(20)
+  metadatos       Json?
   filas           Json
   resultado       Json
   estado          String

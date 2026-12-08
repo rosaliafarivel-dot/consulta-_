@@ -37,7 +37,9 @@ export class ValidacionPlanillasComponent implements OnInit, OnChanges {
   };
   readonly filtros = [
     ['incorrectas', 'Registros incorrectos'], ['OMITIDA', 'Omisiones'], ['DUPLICADO', 'Duplicados'],
-    ['SIN_AFILIACION_VALIDA', 'Sin afiliación válida'], ['SALARIO_INVALIDO', 'Datos salariales'],
+    ['SIN_AFILIACION_VALIDA', 'Sin afiliación válida'], ['SALARIO_INVALIDO', 'Datos salariales y sumas'],
+    ['TOTALES_PLANILLA_INCONSISTENTES', 'Totales SIGEP inconsistentes'],
+    ['PERIODO_INCOMPATIBLE', 'Período incompatible'],
     ['POSIBLE_ERROR_ESCRITURA', 'Posible error ortográfico'], ['IDENTIDAD_INCOMPATIBLE', 'Identidad incompatible'],
     ['DOCUMENTO', 'Documento inválido'], ['PADRON_NO_VERIFICABLE', 'Padrón por regularizar'],
   ];
@@ -227,14 +229,27 @@ export class ValidacionPlanillasComponent implements OnInit, OnChanges {
 
   descargar(subsanacion = false): void {
     const id = subsanacion ? this.ficha?.id : undefined;
-    this.iniciar('Generando Excel', this.servicio.excel(id), archivo => {
+    this.iniciar('Generando Excel', this.servicio.excel(id, subsanacion ? undefined : this.periodo), archivo => {
       const url = URL.createObjectURL(archivo);
       const a = document.createElement('a');
       a.href = url;
-      a.download = subsanacion ? 'subsanacion-planilla.xlsx' : 'plantilla-validacion-planilla.xlsx';
+      a.download = subsanacion ? 'subsanacion-planilla.xlsx' : `plantilla-planilla-salarial-sigep-${this.periodo}.xlsx`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (this.vista === 'historial') this.consultar();
+    });
+  }
+
+  descargarSigepConvalidada(): void {
+    if (!this.ficha) return;
+    const { id, periodo } = this.ficha;
+    this.iniciar('Generando planilla SIGEP', this.servicio.exportarSigep(id), archivo => {
+      const url = URL.createObjectURL(archivo);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `planilla-convalidada-sigep-${periodo}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
   }
 

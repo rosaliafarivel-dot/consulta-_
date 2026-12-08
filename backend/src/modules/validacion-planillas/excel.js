@@ -2,6 +2,7 @@ const { randomUUID } = require('node:crypto');
 const ExcelJS = require('exceljs');
 const yauzl = require('yauzl');
 const ApiError = require('../../utils/api-error');
+const { esLibroSigep, leerArchivoSigep, generarExcelSigep } = require('./sigep');
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILAS = 5000;
@@ -21,6 +22,34 @@ const CAMPOS = {
   horasExtras: 'Horas extras',
   dominicales: 'Dominicales',
   otrosBonos: 'Otros bonos',
+};
+const ETIQUETAS_CAMPOS = {
+  ...CAMPOS,
+  nombreCompleto: 'Nombre completo',
+  nac: 'Nacionalidad',
+  fechaNacimiento: 'Fecha de nacimiento',
+  itemBaja: 'Item / Baja',
+  cargo: 'Puesto Organiz. / Función',
+  otrosIngresos: 'Otros ingresos',
+  totalIngresos: 'Total ingresos',
+  rcIva: 'RC-IVA',
+  afp: 'AFP',
+  otrosDescuentos: 'Otros descuentos',
+  totalDescuentos: 'Total descuentos',
+  liquidoPagable: 'Líquido pagable',
+};
+const CAMPOS_SUBSANACION_SIGEP = {
+  nombreCompleto: 'Nombre completo',
+  numeroDocumento: 'Doc. Identificación',
+  complemento: 'Complemento',
+  cargo: 'Puesto Organiz. / Función',
+  diasPagados: 'Días Trab.',
+  haberBasico: 'Haber Básico',
+  bonoAntiguedad: 'Bono Antigüedad',
+  otrosIngresos: 'Otros Ingresos',
+  rcIva: 'RC-IVA',
+  afp: 'AFP',
+  otrosDescuentos: 'Otros Descuentos',
 };
 const CLAVES = Object.keys(CAMPOS);
 const SALARIOS = CLAVES.slice(6);
@@ -102,7 +131,8 @@ function validarArchivo(archivo) {
   }
 }
 
-async function leerArchivo(archivo, subsanacion = false) {
+async function leerArchivoDetallado(archivo, opciones = {}) {
+  const { subsanacion = false, formato = null, periodo = null } = typeof opciones === 'boolean' ? { subsanacion: opciones } : opciones;
   validarArchivo(archivo);
   const libro = new ExcelJS.Workbook();
   try {
@@ -111,7 +141,16 @@ async function leerArchivo(archivo, subsanacion = false) {
   } catch {
     throw archivoInvalido('El XLSX está dañado, supera el límite de procesamiento o contiene macros o referencias externas.');
   }
-  const encabezados = subsanacion ? { ...META, ...CAMPOS } : CAMPOS;
+  if (!subsanacion && esLibroSigep(libro)) {
+    if (libro.worksheets.some(h => h.state !== 'visible') || libro.worksheets.some(h => h.rowCount > MAX_FILAS + 60)) {
+      throw archivoInvalido('El archivo contiene hojas ocultas o más de 5.000 filas.');
+    }
+    const resultadoSigep = leerArchivoSigep(libro, { maxFilas: MAX_FILAS, periodo });
+    if (!resultadoSigep.filas.length) throw archivoInvalido('El XLSX SIGEP no contiene registros de trabajadores para procesar.');
+    return resultadoSigep;
+  }
+  const camposBase = subsanacion && formato === 'SIGEP' ? CAMPOS_SUBSANACION_SIGEP : CAMPOS;
+  const encabezados = subsanacion ? { ...META, ...camposBase } : camposBase;
   const filas = [];
   for (const hoja of libro.worksheets) {
     if (!subsanacion && hoja.name === 'Instrucciones') continue;
@@ -139,22 +178,34 @@ async function leerArchivo(archivo, subsanacion = false) {
     });
   }
   if (!filas.length) throw archivoInvalido('El XLSX no contiene registros para procesar.');
-  return filas;
+  return { formato: 'ESTANDAR', filas, metadatos: null };
 }
 
-async function generarExcel(registros = null) {
+async function leerArchivo(archivo, subsanacion = false, opciones = {}) {
+  const res = await leerArchivoDetallado(archivo, typeof subsanacion === 'object' ? subsanacion : { ...opciones, subsanacion });
+  return res.filas;
+}
+
+async function generarExcel(registros = null, opciones = {}) {
+  if (opciones?.formato === 'SIGEP' && !registros) {
+    return generarExcelSigep(opciones);
+  }
   const libro = new ExcelJS.Workbook();
   libro.creator = 'INTEGRA 2.0 - CSCyRA';
   const hoja = libro.addWorksheet(registros ? 'Subsanación' : 'Planilla salarial', { views: [{ state: 'frozen', ySplit: 1 }] });
-  const encabezados = registros ? { ...META, ...CAMPOS } : CAMPOS;
+  const camposBase = opciones?.formato === 'SIGEP' ? CAMPOS_SUBSANACION_SIGEP : CAMPOS;
+  const encabezados = registros ? { ...META, ...camposBase } : camposBase;
   hoja.columns = Object.entries(encabezados).map(([key, header]) => ({
-    key, header, width: ['errores', 'acciones', 'editables'].includes(key) ? 44 : Math.max(18, header.length + 3),
+    key, header, width: ['errores', 'acciones', 'editables', 'nombreCompleto'].includes(key) ? 44 : Math.max(18, header.length + 3),
     style: ['numeroDocumento', 'complemento', 'id', 'borrador', 'periodo'].includes(key) ? { numFmt: '@' } : {},
   }));
   hoja.getRow(1).font = { color: { argb: 'FFFFFFFF' }, bold: true };
-  hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF744326' } };
+  hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opciones?.formato === 'SIGEP' ? 'FF1F3B5C' : 'FF744326' } };
   if (registros) hoja.addRows(registros);
   return Buffer.from(await libro.xlsx.writeBuffer());
 }
 
-module.exports = { MAX_BYTES, MAX_FILAS, CAMPOS, CLAVES, SALARIOS, normalizar, validarArchivo, leerArchivo, generarExcel };
+module.exports = {
+  MAX_BYTES, MAX_FILAS, CAMPOS, ETIQUETAS_CAMPOS, CAMPOS_SUBSANACION_SIGEP, CLAVES, SALARIOS,
+  normalizar, validarArchivo, leerArchivo, leerArchivoDetallado, generarExcel,
+};

@@ -117,6 +117,12 @@ export class GestionPlanillasService {
   documentosPortal(id: string, operacionId?: string) {
     return this.http.get<{ data: ExpedienteDocumentalPortal }>(`${this.base}/${id}/documentos-portal`, { params: operacionId ? { operacionId } : undefined }).pipe(map(r => r.data));
   }
+  sigepOriginal(id: string, operacionId?: string) {
+    return this.http.get(`${this.base}/${encodeURIComponent(id)}/sigep/original`, { responseType: 'blob', params: operacionId ? { operacionId } : undefined });
+  }
+  sigepConvalidada(id: string, operacionId?: string) {
+    return this.http.get(`${this.base}/${encodeURIComponent(id)}/sigep/convalidada`, { responseType: 'blob', params: operacionId ? { operacionId } : undefined });
+  }
   decidir(d: DeclaracionGestion, tipo: string, motivo: string, claveOperacion: string) {
     return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/decision`, { revision: d.revision, tipo, motivo, claveOperacion, confirmado: true }).pipe(map(r => r.data));
   }

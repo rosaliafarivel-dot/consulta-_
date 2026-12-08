@@ -1,0 +1,583 @@
+<section
+  #panelRed
+  class="mapa-red"
+  [class.mapa-red--iluminada]="tieneIluminacionFocalizada && vistaActiva === 'mapa'"
+  [class.mapa-red--vista-foto]="vistaActiva === 'fotografia'"
+  [class.mapa-red--transicion]="enTransicionVista"
+  [style.--luz-x]="posicionLuzActual.xPct + '%'"
+  [style.--luz-y]="posicionLuzActual.yPct + '%'"
+  aria-label="Red institucional INTEGRA — Panel visual interactivo">
+
+  <!-- Capa 1: Fondo ambiental cálido con gradientes de profundidad -->
+  <div class="mapa-capa-fondo" aria-hidden="true"></div>
+
+  <!-- Capa 2: Texturas cartográficas geométricas discretas en segundo plano -->
+  <div class="mapa-capa-textura" aria-hidden="true"></div>
+
+  <!-- Capa 3: Iluminación ambiental dinámica calculada sobre coordenadas proyectadas y zoom -->
+  <div class="mapa-capa-iluminacion" aria-hidden="true"></div>
+
+  <!-- Capa 10: Marco perimetral translúcido con reflejo luminoso discreto -->
+  <div class="marco-perimetral-luminoso" aria-hidden="true"></div>
+
+  <header class="mapa-red__cabecera">
+    <div class="mapa-red__titulos">
+      <div class="mapa-red__encabezado-linea">
+        <h2 class="mapa-red__titulo">
+          {{ vistaActiva === 'mapa' ? 'Red institucional INTEGRA' : 'Sede institucional INTEGRA' }}
+        </h2>
+        <span *ngIf="vistaActiva === 'mapa' && nivelVista !== 'nacional'" class="nivel-badge">
+          {{ nivelVista === 'ciudad' ? (grupoEnfocado?.titulo || 'Vista regional') : (marcadorSeleccionado?.ciudad || 'Sucursal') }}
+        </span>
+        <span *ngIf="vistaActiva === 'fotografia'" class="nivel-badge">
+          Caja de Salud de Caminos y R.A.
+        </span>
+      </div>
+      <p class="mapa-red__subtitulo">
+        <ng-container *ngIf="vistaActiva === 'mapa'; else subtituloFoto">
+          <ng-container [ngSwitch]="nivelVista">
+            <span *ngSwitchCase="'ciudad'">Seleccione una sucursal enfocada o ajuste el zoom del mapa</span>
+            <span *ngSwitchCase="'sucursal'">Sucursal seleccionada en el mapa y sincronizada con el selector</span>
+            <span *ngSwitchDefault>Explore las ciudades iluminadas o acérquese con la rueda del ratón</span>
+          </ng-container>
+        </ng-container>
+        <ng-template #subtituloFoto>
+          <span>Vista fotográfica institucional · El selector lateral continúa activo</span>
+        </ng-template>
+      </p>
+    </div>
+
+    <!-- Capa 9: Controles de navegación, zoom y botón único de intercambio -->
+    <div class="mapa-red__herramientas">
+      <button
+        *ngIf="vistaActiva === 'mapa' && servidorPrincipal"
+        type="button"
+        class="chip-central"
+        [class.chip-central--activo]="seleccionadoId === servidorPrincipal.stb_id"
+        [attr.aria-pressed]="seleccionadoId === servidorPrincipal.stb_id"
+        (click)="elegirServidorPrincipal()">
+        <ion-icon name="globe-outline" aria-hidden="true"></ion-icon>
+        <span>{{ servidorPrincipal.stb_nombre }}</span>
+      </button>
+
+      <button
+        *ngIf="vistaActiva === 'mapa' && puedeVolverACiudad"
+        type="button"
+        class="chip-retorno"
+        (click)="volverAVistaCiudad()"
+        title="Volver a todas las sucursales de esta ciudad">
+        <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
+        <span>Volver a ciudad</span>
+      </button>
+
+      <button
+        *ngIf="vistaActiva === 'mapa' && vistaModificada"
+        type="button"
+        class="chip-retorno chip-retorno--nacional"
+        (click)="restablecerVistaNacional()"
+        title="Volver al mapa nacional de Bolivia">
+        <ion-icon name="earth-outline" aria-hidden="true"></ion-icon>
+        <span>Vista nacional</span>
+      </button>
+
+      <div
+        *ngIf="vistaActiva === 'mapa'"
+        class="controles-zoom"
+        role="group"
+        aria-label="Controles de vista del mapa">
+        <button
+          type="button"
+          class="zoom-btn"
+          [disabled]="zoomActual >= zoomMax"
+          (click)="acercar()"
+          aria-label="Acercar mapa"
+          title="Acercar mapa">
+          <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button
+          type="button"
+          class="zoom-btn"
+          [disabled]="zoomActual <= zoomMin"
+          (click)="alejar()"
+          aria-label="Alejar mapa"
+          title="Alejar mapa">
+          <ion-icon name="remove-outline" aria-hidden="true"></ion-icon>
+        </button>
+        <button
+          *ngIf="vistaModificada"
+          type="button"
+          class="zoom-btn zoom-btn--reset"
+          (click)="restablecerVistaNacional()"
+          aria-label="Restablecer vista nacional del mapa"
+          title="Restablecer vista nacional">
+          <ion-icon name="locate-outline" aria-hidden="true"></ion-icon>
+        </button>
+      </div>
+
+      <!-- Botón único de intercambio en esquina superior derecha -->
+      <button
+        type="button"
+        class="btn-intercambio-vista"
+        [class.btn-intercambio-vista--foto]="vistaActiva === 'fotografia'"
+        [attr.aria-pressed]="vistaActiva === 'fotografia'"
+        [attr.aria-label]="etiquetaBotonIntercambio"
+        [title]="etiquetaBotonIntercambio"
+        (click)="intercambiarVista()">
+        <span class="btn-intercambio-vista__iconos" aria-hidden="true">
+          <ion-icon
+            name="images-outline"
+            class="icono-cambio icono-cambio--foto"
+            [class.icono-cambio--activo]="vistaActiva === 'mapa'"></ion-icon>
+          <ion-icon
+            name="map-outline"
+            class="icono-cambio icono-cambio--mapa"
+            [class.icono-cambio--activo]="vistaActiva === 'fotografia'"></ion-icon>
+        </span>
+        <span class="btn-intercambio-vista__texto">{{ etiquetaBotonIntercambio }}</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenedor visual compartido con dimensiones, marco y transiciones cristal unificadas -->
+  <div class="panel-escenario" [class.panel-escenario--transicionando]="enTransicionVista">
+    <!-- Escena A: Mapa interactivo de Bolivia con Glassmorphism territorial y marcadores Liquid Glass -->
+    <div
+      class="escena-panel escena-mapa"
+      [class.escena-panel--activa]="vistaActiva === 'mapa'"
+      [class.escena-panel--oculta]="vistaActiva !== 'mapa'"
+      [attr.aria-hidden]="vistaActiva !== 'mapa'"
+      [attr.inert]="vistaActiva !== 'mapa' ? '' : null">
+      <div
+        #lienzoMapa
+        class="mapa-red__lienzo"
+        [class.mapa-red__lienzo--arrastrable]="zoomActual > 1.02"
+        [class.mapa-red__lienzo--arrastrando]="arrastrando"
+        (wheel)="alHacerScrollZoom($event, lienzoMapa)"
+        (dblclick)="alDobleClicMapa($event, lienzoMapa)"
+        (pointerdown)="alIniciarArrastre($event)"
+        (pointermove)="alMoverArrastre($event, lienzoMapa)"
+        (pointerup)="alFinalizarArrastre($event)"
+        (pointercancel)="alFinalizarArrastre($event)"
+        (pointerleave)="alFinalizarArrastre($event)">
+
+        <svg
+          #svgMapa
+          class="bolivia-svg"
+          [attr.viewBox]="viewBoxActual"
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="Mapa territorial WGS84 de Bolivia con sus nueve departamentos y regionales INTEGRA">
+          <defs>
+            <filter id="resplandor-naranja" x="-70%" y="-70%" width="240%" height="240%">
+              <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#EE7901" flood-opacity="0.68" />
+            </filter>
+            <filter id="sombra-territorio" x="-14%" y="-14%" width="128%" height="128%">
+              <feDropShadow dx="0" dy="14" stdDeviation="20" flood-color="#221C17" flood-opacity="0.30" />
+            </filter>
+            <filter id="sombra-marcador" x="-50%" y="-50%" width="200%" height="200%">
+              <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#221C17" flood-opacity="0.36" />
+            </filter>
+            <radialGradient id="grad-aura-ubicacion" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#EE7901" stop-opacity="0.36" />
+              <stop offset="48%" stop-color="#C46000" stop-opacity="0.14" />
+              <stop offset="100%" stop-color="#EE7901" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="grad-cristal-claro" x1="12%" y1="8%" x2="88%" y2="92%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.92" />
+              <stop offset="48%" stop-color="#F3EFE7" stop-opacity="0.86" />
+              <stop offset="100%" stop-color="#E7DFD4" stop-opacity="0.90" />
+            </linearGradient>
+            <linearGradient id="grad-cristal-oscuro" x1="12%" y1="8%" x2="88%" y2="92%">
+              <stop offset="0%" stop-color="#31271F" stop-opacity="0.90" />
+              <stop offset="52%" stop-color="#2C241D" stop-opacity="0.82" />
+              <stop offset="100%" stop-color="#221C17" stop-opacity="0.88" />
+            </linearGradient>
+            <linearGradient id="grad-cristal-activo" x1="10%" y1="10%" x2="90%" y2="90%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.68" />
+              <stop offset="55%" stop-color="#EE7901" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#C46000" stop-opacity="0.38" />
+            </linearGradient>
+            <linearGradient id="grad-reflejo-cristal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.34" />
+              <stop offset="28%" stop-color="#FFE7CD" stop-opacity="0.08" />
+              <stop offset="52%" stop-color="#F3EFE7" stop-opacity="0.22" />
+              <stop offset="76%" stop-color="#FFE7CD" stop-opacity="0.03" />
+              <stop offset="100%" stop-color="#EE7901" stop-opacity="0.10" />
+            </linearGradient>
+            <radialGradient id="grad-orbe-cristal" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.98" />
+              <stop offset="58%" stop-color="#F3EFE7" stop-opacity="0.92" />
+              <stop offset="100%" stop-color="#E7DFD4" stop-opacity="0.88" />
+            </radialGradient>
+            <radialGradient id="grad-orbe-naranja" cx="35%" cy="28%" r="70%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.96" />
+              <stop offset="38%" stop-color="#EE7901" stop-opacity="0.96" />
+              <stop offset="100%" stop-color="#C46000" stop-opacity="0.98" />
+            </radialGradient>
+            <linearGradient id="grad-orbe-reflejo" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#FFE7CD" stop-opacity="0.86" />
+              <stop offset="100%" stop-color="#FFE7CD" stop-opacity="0" />
+            </linearGradient>
+            <clipPath id="clip-bolivia-silueta">
+              <path *ngFor="let d of departamentos; trackBy: trackByDepto" [attr.d]="d.d" />
+            </clipPath>
+          </defs>
+
+          <!-- Capa 4: Silueta territorial elevada con sombra y relieve perimetral de vidrio -->
+          <g class="bolivia-silueta-base" filter="url(#sombra-territorio)" aria-hidden="true">
+            <path
+              *ngFor="let d of departamentos; trackBy: trackByDepto"
+              [attr.d]="d.d"
+              vector-effect="non-scaling-stroke"
+              class="silueta-borde-externo" />
+          </g>
+
+          <!-- Capa 5: Superficies de cristal esmerilado y límites de los nueve departamentos -->
+          <g class="bolivia-departamentos">
+            <path
+              *ngFor="let d of departamentos; let idx = index; trackBy: trackByDepto"
+              [attr.d]="d.d"
+              vector-effect="non-scaling-stroke"
+              class="depto-path"
+              [class.depto-path--habilitado]="d.habilitado"
+              [class.depto-path--sin-sede]="!d.habilitado"
+              [class.depto-path--hover]="hoverDeptoSlug === d.slug"
+              [class.depto-path--activo]="departamentoActivoSlug === d.slug || seleccionadoId === -1"
+              [class.depto-path--atenuado]="nivelVista !== 'nacional' && departamentoActivoSlug !== d.slug"
+              [style.--orden]="idx"
+              [attr.aria-disabled]="!d.habilitado"
+              (mouseenter)="hoverDeptoSlug = d.slug"
+              (mouseleave)="hoverDeptoSlug = null"
+              (click)="elegirDepartamento(d)">
+              <title>{{ d.nombre }}{{ d.habilitado ? ' (' + d.cantidadSedes + ' sede(s) disponible(s))' : ' — Sin regional habilitada' }}</title>
+            </path>
+          </g>
+
+          <!-- Capa 5B: Reflejos especulares de vidrio esmerilado sobre la silueta territorial -->
+          <g class="bolivia-reflejo-cristal" clip-path="url(#clip-bolivia-silueta)" aria-hidden="true">
+            <rect
+              x="-50"
+              y="-50"
+              width="1100"
+              height="1220"
+              fill="url(#grad-reflejo-cristal)"
+              class="cristal-superficie-brillo" />
+          </g>
+
+          <!-- Capa 6: Resaltado perimetral luminoso sobre el departamento activo o en hover -->
+          <g class="bolivia-depto-resaltado" aria-hidden="true">
+            <ng-container *ngFor="let d of departamentos; trackBy: trackByDepto">
+              <path
+                *ngIf="departamentoActivoSlug === d.slug || hoverDeptoSlug === d.slug"
+                [attr.d]="d.d"
+                vector-effect="non-scaling-stroke"
+                class="depto-contorno-luminoso"
+                [class.depto-contorno-luminoso--activo]="departamentoActivoSlug === d.slug" />
+            </ng-container>
+          </g>
+
+          <!-- Capa 3B (dentro de SVG): Ondas radiales ambientales sincronizadas al punto activo -->
+          <g
+            *ngIf="tieneIluminacionFocalizada"
+            class="bolivia-ondas-ambientales"
+            [attr.transform]="'translate(' + puntoIluminacionActual.x + ', ' + puntoIluminacionActual.y + ')'"
+            aria-hidden="true">
+            <g class="marcador-escala" [attr.transform]="'scale(' + escalaMarcador + ')'">
+              <circle class="ambiente-aura" r="155" cx="0" cy="0" fill="url(#grad-aura-ubicacion)" />
+              <circle class="ambiente-onda" r="52" cx="0" cy="0" />
+              <circle class="ambiente-onda ambiente-onda--retardo" r="84" cx="0" cy="0" />
+            </g>
+          </g>
+
+          <!-- Nombres discretos de los nueve departamentos en Nivel 1 -->
+          <g
+            class="bolivia-etiquetas"
+            [class.bolivia-etiquetas--atenuadas]="nivelVista !== 'nacional'"
+            aria-hidden="true">
+            <text
+              *ngFor="let d of departamentos; trackBy: trackByDepto"
+              [attr.x]="d.labelX"
+              [attr.y]="d.labelY"
+              class="depto-etiqueta"
+              [class.depto-etiqueta--activa]="departamentoActivoSlug === d.slug || hoverDeptoSlug === d.slug"
+              [class.depto-etiqueta--sin-sede]="!d.habilitado">
+              {{ d.nombre }}
+            </text>
+          </g>
+
+          <!-- Capa 7 (Nivel 1): Agrupaciones Liquid Glass grandes con orden Z y colisión de etiquetas -->
+          <g *ngIf="mostrarClustersNacionales" class="bolivia-clusters">
+            <g
+              *ngFor="let g of gruposNacionalesVista; let idx = index; trackBy: trackByGrupo"
+              class="marcador-cluster"
+              [class.marcador-cluster--grupo]="g.cantidad > 1"
+              [class.marcador-cluster--activo]="g.esActivo"
+              [class.marcador-cluster--hover]="g.esHover"
+              [class.marcador-cluster--inactivo]="g.disponibles === 0"
+              [style.--orden]="idx"
+              [attr.transform]="'translate(' + g.x + ', ' + g.y + ')'"
+              role="button"
+              [attr.tabindex]="g.disponibles > 0 ? 0 : -1"
+              [attr.aria-label]="g.cantidad > 1 ? ('Acercar a ' + g.titulo + ' con ' + g.cantidad + ' sucursales') : ('Seleccionar ' + g.marcadores[0].nombre + ' en ' + g.titulo)"
+              (mouseenter)="hoverGrupo = g; hoverDeptoSlug = g.departamentoSlug"
+              (mouseleave)="hoverGrupo = null; hoverDeptoSlug = null"
+              (focus)="hoverGrupo = g; hoverDeptoSlug = g.departamentoSlug"
+              (blur)="hoverGrupo = null; hoverDeptoSlug = null"
+              (click)="elegirGrupoNacional(g)"
+              (keydown.enter)="elegirGrupoDesdeTeclado($event, g)"
+              (keydown.space)="elegirGrupoDesdeTeclado($event, g)">
+
+              <g class="marcador-escala" [attr.transform]="'scale(' + escalaMarcador + ')'">
+                <circle class="marcador-hit" [attr.r]="g.cantidad > 1 ? 54 : 48" cx="0" cy="0" />
+
+                <!-- Orbe simétrico centrado estrictamente en (0, 0) para escalar sin desplazar la posición -->
+                <g class="marcador-orbe" [attr.filter]="g.esHover || g.esActivo ? 'url(#sombra-marcador)' : null">
+                  <circle
+                    *ngIf="ondaClicClave === g.clave"
+                    class="marcador-onda-clic"
+                    [attr.r]="g.cantidad > 1 ? 26 : 20"
+                    cx="0"
+                    cy="0" />
+
+                  <ng-container *ngIf="g.cantidad > 1; else pinIndividualNacional">
+                    <circle class="cluster-halo" r="37" cx="0" cy="0" />
+                    <circle class="cluster-expansion-ring" r="29" cx="0" cy="0" />
+                    <circle class="cluster-anillo" r="23.5" cx="0" cy="0" />
+                    <ellipse class="orbe-reflejo" cx="0" cy="-9.5" rx="14" ry="6.8" fill="url(#grad-orbe-reflejo)" />
+                    <text class="cluster-contador" x="0" y="1">{{ g.cantidad }}</text>
+                  </ng-container>
+
+                  <ng-template #pinIndividualNacional>
+                    <ng-container *ngIf="g.esActivo; else haloReposoNacional">
+                      <circle class="marcador-pulso" r="21" cx="0" cy="0" />
+                      <circle class="marcador-anillo-externo" r="26.5" cx="0" cy="0" />
+                      <circle class="marcador-halo" r="32" cx="0" cy="0" filter="url(#resplandor-naranja)" />
+                    </ng-container>
+                    <ng-template #haloReposoNacional>
+                      <circle class="orbe-halo-reposo" r="27" cx="0" cy="0" />
+                    </ng-template>
+                    <circle class="marcador-anillo" r="18.5" cx="0" cy="0" />
+                    <ellipse class="orbe-reflejo" cx="0" cy="-7.2" rx="10.5" ry="5" fill="url(#grad-orbe-reflejo)" />
+                    <circle class="marcador-nucleo" r="8.5" cx="0" cy="0" />
+                  </ng-template>
+                </g>
+
+                <!-- Etiqueta legible con detección de colisiones y ampliación en hover -->
+                <text
+                  *ngIf="g.etiqueta.visible"
+                  class="cluster-ciudad"
+                  [class.cluster-ciudad--hover]="g.esHover"
+                  [class.cluster-ciudad--activa]="g.esActivo"
+                  [attr.x]="g.etiqueta.dx"
+                  [attr.y]="g.etiqueta.dy"
+                  [attr.text-anchor]="g.etiqueta.textAnchor">
+                  {{ g.nombreEtiqueta }}
+                </text>
+              </g>
+            </g>
+          </g>
+
+          <!-- Capa 7 (Niveles 2 y 3): Vista de Ciudad y Detalle de Sucursales -->
+          <g *ngIf="!mostrarClustersNacionales" class="bolivia-marcadores">
+            <ng-container *ngFor="let item of marcadoresDetalleVisibles; trackBy: trackByMarcadorDetalle">
+              <line
+                *ngIf="item.desplazado && esMarcadorEnFoco(item.marcador)"
+                [attr.x1]="item.marcador.x"
+                [attr.y1]="item.marcador.y"
+                [attr.x2]="item.x"
+                [attr.y2]="item.y"
+                vector-effect="non-scaling-stroke"
+                class="marcador-conector" />
+            </ng-container>
+
+            <g
+              *ngFor="let item of marcadoresDetalleVisibles; let idx = index; trackBy: trackByMarcadorDetalle"
+              class="marcador-regional"
+              [class.marcador-regional--activo]="item.esActivo"
+              [class.marcador-regional--hover]="item.esHover"
+              [class.marcador-regional--inactivo]="!item.marcador.disponible"
+              [class.marcador-regional--atenuado]="!esMarcadorEnFoco(item.marcador)"
+              [style.--orden]="idx"
+              [attr.transform]="'translate(' + item.x + ', ' + item.y + ')'"
+              role="button"
+              [attr.tabindex]="item.marcador.disponible ? 0 : -1"
+              [attr.aria-pressed]="item.esActivo"
+              [attr.aria-label]="'Seleccionar ' + item.marcador.nombre + ' en ' + item.marcador.ciudad + ', ' + item.marcador.departamento"
+              (mouseenter)="hoverMarcador = item.marcador; hoverDeptoSlug = item.marcador.departamentoSlug"
+              (mouseleave)="hoverMarcador = null; hoverDeptoSlug = null"
+              (focus)="hoverMarcador = item.marcador; hoverDeptoSlug = item.marcador.departamentoSlug"
+              (blur)="hoverMarcador = null; hoverDeptoSlug = null"
+              (click)="elegirMarcador(item.marcador)"
+              (keydown.enter)="elegirDesdeTeclado($event, item.marcador)"
+              (keydown.space)="elegirDesdeTeclado($event, item.marcador)">
+
+              <g class="marcador-escala" [attr.transform]="'scale(' + escalaMarcador + ')'">
+                <circle class="marcador-hit" r="48" cx="0" cy="0" />
+
+                <g class="marcador-orbe" [attr.filter]="item.esHover || item.esActivo ? 'url(#sombra-marcador)' : null">
+                  <circle
+                    *ngIf="ondaClicClave === 'm:' + item.marcador.id"
+                    class="marcador-onda-clic"
+                    r="21"
+                    cx="0"
+                    cy="0" />
+
+                  <ng-container *ngIf="item.esActivo; else haloReposoSucursal">
+                    <circle class="marcador-pulso" r="22" cx="0" cy="0" />
+                    <circle class="marcador-pulso marcador-pulso--retardo" r="22" cx="0" cy="0" />
+                    <circle class="marcador-anillo-externo" r="27" cx="0" cy="0" />
+                    <circle class="marcador-halo" r="34" cx="0" cy="0" filter="url(#resplandor-naranja)" />
+                  </ng-container>
+                  <ng-template #haloReposoSucursal>
+                    <circle *ngIf="esMarcadorEnFoco(item.marcador)" class="orbe-halo-reposo" r="27" cx="0" cy="0" />
+                  </ng-template>
+
+                  <circle class="marcador-anillo" [attr.r]="esMarcadorEnFoco(item.marcador) ? 18.5 : 13" cx="0" cy="0" />
+                  <ellipse
+                    *ngIf="esMarcadorEnFoco(item.marcador)"
+                    class="orbe-reflejo"
+                    cx="0"
+                    cy="-7.2"
+                    rx="10.5"
+                    ry="5"
+                    fill="url(#grad-orbe-reflejo)" />
+                  <circle class="marcador-nucleo" [attr.r]="esMarcadorEnFoco(item.marcador) ? 8.8 : 6" cx="0" cy="0" />
+                </g>
+
+                <text
+                  *ngIf="esMarcadorEnFoco(item.marcador) && item.etiqueta.visible"
+                  class="sucursal-etiqueta"
+                  [class.sucursal-etiqueta--hover]="item.esHover"
+                  [class.sucursal-etiqueta--activa]="item.esActivo"
+                  [attr.x]="item.etiqueta.dx"
+                  [attr.y]="item.etiqueta.dy"
+                  [attr.text-anchor]="item.etiqueta.textAnchor">
+                  {{ item.marcador.nombreCorto }}
+                </text>
+              </g>
+            </g>
+          </g>
+        </svg>
+
+        <!-- Capa 8A: Tarjeta flotante Glassmorphism rica al pasar el cursor o enfocar por teclado -->
+        <div
+          *ngIf="vistaActiva === 'mapa' && hoverMarcador as hm; else tooltipGrupo"
+          class="mapa-tooltip"
+          role="status"
+          aria-live="polite">
+          <strong class="mapa-tooltip__titulo">{{ hm.nombre }}</strong>
+          <span class="mapa-tooltip__meta">{{ hm.referenciaUbicacion }}</span>
+          <span class="mapa-tooltip__cta">Seleccionar sucursal</span>
+        </div>
+
+        <ng-template #tooltipGrupo>
+          <div *ngIf="vistaActiva === 'mapa' && hoverGrupo as hg" class="mapa-tooltip" role="status" aria-live="polite">
+            <strong class="mapa-tooltip__titulo">{{ hg.titulo }}</strong>
+            <span class="mapa-tooltip__meta">
+              {{ hg.disponibles }} {{ hg.disponibles === 1 ? 'establecimiento disponible' : 'establecimientos disponibles' }}
+            </span>
+            <span class="mapa-tooltip__cta">
+              {{ hg.cantidad > 1 ? 'Explorar establecimientos' : 'Acercar y seleccionar sede' }}
+            </span>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+
+    <!-- Escena B: Fotografía institucional con marco de cristal e iluminación periférica -->
+    <div
+      class="escena-panel escena-foto"
+      [class.escena-panel--activa]="vistaActiva === 'fotografia'"
+      [class.escena-panel--oculta]="vistaActiva !== 'fotografia'"
+      [attr.aria-hidden]="vistaActiva !== 'fotografia'"
+      [attr.inert]="vistaActiva !== 'fotografia' ? '' : null">
+      <div class="foto-cuadro-cristal">
+        <div class="foto-reflejo-borde" aria-hidden="true"></div>
+        <img
+          [src]="rutaFotografiaInstitucional"
+          alt="Fachada moderna de la Caja de Salud de Caminos y R.A. con logotipo institucional"
+          class="foto-institucional-img"
+          loading="eager"
+          decoding="async" />
+      </div>
+    </div>
+
+    <!-- Velo cristal translúcido que acompaña la transición reversible entre vistas -->
+    <div
+      class="velo-cristal"
+      [class.velo-cristal--activo]="enTransicionVista"
+      aria-hidden="true"></div>
+  </div>
+
+  <!-- Indicadores discretos seleccionables (control manual por el usuario, sin carrusel automático) -->
+  <div class="indicadores-vista" role="group" aria-label="Cambiar vista del panel visual">
+    <button
+      type="button"
+      class="indicador-capsula"
+      [class.indicador-capsula--activo]="vistaActiva === 'mapa'"
+      [attr.aria-pressed]="vistaActiva === 'mapa'"
+      aria-label="Mapa interactivo"
+      title="Mapa interactivo"
+      (click)="seleccionarVista('mapa')">
+      <span class="indicador-capsula__punto" aria-hidden="true"></span>
+      <span class="indicador-capsula__texto">Mapa interactivo</span>
+    </button>
+    <button
+      type="button"
+      class="indicador-capsula"
+      [class.indicador-capsula--activo]="vistaActiva === 'fotografia'"
+      [attr.aria-pressed]="vistaActiva === 'fotografia'"
+      aria-label="Fotografía institucional"
+      title="Fotografía institucional"
+      (click)="seleccionarVista('fotografia')">
+      <span class="indicador-capsula__punto" aria-hidden="true"></span>
+      <span class="indicador-capsula__texto">Fotografía institucional</span>
+    </button>
+  </div>
+
+  <!-- Capa 8B: Tarjeta flotante Liquid Glass con la regional o sucursal seleccionada -->
+  <aside
+    *ngIf="establecimientoSeleccionado as sel"
+    class="tarjeta-regional"
+    aria-live="polite"
+    aria-label="Regional seleccionada">
+    <div class="tarjeta-regional__pulso" aria-hidden="true"></div>
+    <div class="tarjeta-regional__cuerpo">
+      <span class="tarjeta-regional__eyebrow">
+        {{ sel.stb_id === -1 ? 'RED NACIONAL INTEGRA' : ('REGIONAL ' + (sel.stb_departamento || sel.stb_ciudad) | uppercase) }}
+      </span>
+      <strong class="tarjeta-regional__nombre">{{ sel.stb_nombre }}</strong>
+      <p class="tarjeta-regional__detalle">
+        <ng-container *ngIf="sel.stb_id === -1; else detalleSede">
+          {{ sel.stb_ciudad }}
+        </ng-container>
+        <ng-template #detalleSede>
+          {{ marcadorSeleccionado?.referenciaUbicacion || (sel.stb_ciudad + ' · Punto de conexión seleccionado') }}
+          <span *ngIf="marcadorSeleccionado?.esAproximada" class="tarjeta-regional__aprox">
+            Ref. urbana aproximada
+          </span>
+        </ng-template>
+      </p>
+    </div>
+    <span class="tarjeta-regional__estado" [class.tarjeta-regional__estado--disponible]="sel.stb_estado === 'activo'">
+      <span class="estado-punto" aria-hidden="true"></span>
+      {{ sel.stb_estado === 'activo' ? 'Disponible' : 'No disponible' }}
+    </span>
+  </aside>
+
+  <!-- Guías contextuales -->
+  <div *ngIf="!establecimientoSeleccionado && !cargando && vistaActiva === 'mapa' && nivelVista === 'ciudad' && grupoEnfocado as gf" class="tarjeta-guia">
+    <ion-icon name="business-outline" aria-hidden="true"></ion-icon>
+    <span>Enfoque en <strong>{{ gf.titulo }}</strong>: seleccione una sucursal en el mapa para sincronizarla.</span>
+  </div>
+
+  <div *ngIf="!establecimientoSeleccionado && !cargando && vistaActiva === 'mapa' && nivelVista === 'nacional' && marcadores.length > 0" class="tarjeta-guia">
+    <ion-icon name="navigate-circle-outline" aria-hidden="true"></ion-icon>
+    <span>Pase el cursor sobre una ciudad o haga clic para acercar y elegir sucursal.</span>
+  </div>
+
+  <div *ngIf="!establecimientoSeleccionado && !cargando && vistaActiva === 'fotografia'" class="tarjeta-guia">
+    <ion-icon name="business-outline" aria-hidden="true"></ion-icon>
+    <span>Seleccione su regional en el desplegable lateral o cambie al mapa interactivo.</span>
+  </div>
+</section>

@@ -2,16 +2,17 @@ const { createHash, randomUUID } = require('node:crypto');
 const { Prisma } = require('@prisma/client');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
-const { CAMPOS, CLAVES, validarArchivo, leerArchivo, generarExcel, normalizar } = require('./excel');
+const { CAMPOS, ETIQUETAS_CAMPOS, CAMPOS_SUBSANACION_SIGEP, CLAVES, validarArchivo, leerArchivoDetallado, generarExcel, normalizar } = require('./excel');
+const { generarExcelSigep, aCentavos, deCentavos } = require('./sigep');
 const { limitesPeriodo, consultarPadron } = require('./afiliaciones');
 const { conciliar } = require('./conciliacion');
 
 const selectFicha = {
   id: true, periodo: true, nombreArchivo: true, tamanoArchivo: true, version: true, estado: true,
-  creadoEn: true, actualizadoEn: true, resultado: true, filas: true,
+  formato: true, metadatos: true, creadoEn: true, actualizadoEn: true, resultado: true, filas: true,
 };
 const selectListado = {
-  id: true, periodo: true, nombreArchivo: true, version: true, estado: true, actualizadoEn: true,
+  id: true, periodo: true, nombreArchivo: true, version: true, estado: true, formato: true, actualizadoEn: true,
 };
 const alcance = (portal) => ({ empresaId: portal.empresaId, numeroPatronal: portal.numeroPatronal });
 const actor = (portal) => `empleador-${portal.empresaId}`;
@@ -50,12 +51,55 @@ async function listar(portal, consulta) {
   return { items, ...paginas(total, pagina) };
 }
 
-async function evaluar(db, portal, periodo, filas) {
-  return conciliar(filas, await consultarPadron(db, portal, periodo));
+async function evaluar(db, portal, periodo, filas, metadatos = null) {
+  return conciliar(filas, await consultarPadron(db, portal, periodo), metadatos);
 }
 
 function evidencia(resultado) {
   return { estado: resultado.estado, resumen: resultado.resumen, observaciones: resultado.pendientes };
+}
+
+function recalcularFilaSigep(datos) {
+  const num = v => {
+    const n = Number(String(v ?? 0).replace(',', '.'));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const hb = num(datos.haberBasico);
+  const bAnt = num(datos.bonoAntiguedad);
+  const oIng = num(datos.otrosIngresos ?? datos.otrosBonos);
+  const rcIva = num(datos.rcIva);
+  const afp = num(datos.afp);
+  const oDesc = num(datos.otrosDescuentos);
+  const totalIng = deCentavos(aCentavos(hb) + aCentavos(bAnt) + aCentavos(oIng));
+  const totalDesc = deCentavos(aCentavos(rcIva) + aCentavos(afp) + aCentavos(oDesc));
+  const liquido = deCentavos(aCentavos(totalIng) - aCentavos(totalDesc));
+  return {
+    ...datos,
+    formato: 'SIGEP',
+    otrosIngresos: oIng,
+    otrosBonos: oIng,
+    totalIngresos: totalIng,
+    totalDescuentos: totalDesc,
+    liquidoPagable: liquido,
+    erroresAritmeticos: liquido < 0
+      ? [{ campo: 'liquidoPagable', detalle: `Líquido Pagable negativo (${liquido.toFixed(2)}): los descuentos superan los ingresos.` }]
+      : [],
+  };
+}
+
+function recalcularTotalesSigep(filas, metadatos) {
+  if (!metadatos || metadatos.formato !== 'SIGEP') return metadatos;
+  const activas = filas.filter(f => !f.retirada && !f.invalidas?.length);
+  const campos = ['haberBasico', 'bonoAntiguedad', 'otrosIngresos', 'totalIngresos', 'rcIva', 'afp', 'otrosDescuentos', 'totalDescuentos', 'liquidoPagable'];
+  const totalesCalculados = {};
+  for (const c of campos) {
+    totalesCalculados[c] = deCentavos(activas.reduce((acc, f) => acc + (aCentavos(f.datos?.[c] ?? 0) || 0), 0));
+  }
+  return {
+    ...metadatos,
+    totalesCalculados,
+    totalFuncionariosCalculado: filas.filter(f => !f.retirada).length,
+  };
 }
 
 async function crear(portal, periodo, archivo, nombreOriginal) {
@@ -66,16 +110,17 @@ async function crear(portal, periodo, archivo, nombreOriginal) {
   const existente = () => prisma.portalPlanillaValidacion.findFirst({ where, select: selectFicha });
   const previo = await existente();
   if (previo) return actualizar(portal, previo.id, previo.version, 'REVALIDACION', () => []);
-  const filas = await leerArchivo(archivo);
+  const { formato, filas, metadatos } = await leerArchivoDetallado(archivo, { periodo });
   const nombreArchivo = String(nombreOriginal || archivo.originalname).replace(/[\p{C}/\\]/gu, '').slice(0, 200) || 'planilla.xlsx';
   try {
     return await prisma.$transaction(async db => {
-      const resultado = await evaluar(db, portal, periodo, filas);
+      const resultado = await evaluar(db, portal, periodo, filas, metadatos);
       const borrador = await db.portalPlanillaValidacion.create({
         data: {
-          ...where, nombreArchivo, tamanoArchivo: archivo.buffer.length, archivoOriginal: archivo.buffer, filas, resultado, estado: resultado.estado,
+          ...where, nombreArchivo, tamanoArchivo: archivo.buffer.length, archivoOriginal: archivo.buffer,
+          formato, ...(metadatos && { metadatos }), filas, resultado, estado: resultado.estado,
           eventos: { create: { actor: actor(portal), accion: 'CARGA_INICIAL', version: 1,
-            detalle: { hashArchivo, estados: ['BORRADOR', 'EN_VALIDACION', resultado.estado], ...evidencia(resultado) } } },
+            detalle: { hashArchivo, formato, estados: ['BORRADOR', 'EN_VALIDACION', resultado.estado], ...evidencia(resultado) } } },
         },
         select: selectFicha,
       });
@@ -92,6 +137,8 @@ async function crear(portal, periodo, archivo, nombreOriginal) {
 
 function hojaSubsanacion(borrador) {
   const { resultado } = borrador;
+  const esSigep = borrador.formato === 'SIGEP';
+  const camposEtiquetas = esSigep ? CAMPOS_SUBSANACION_SIGEP : CAMPOS;
   const porId = new Map(resultado.pendientes.map(obs => [obs.id, obs]));
   const subsanables = Object.values(resultado.subsanables).filter(fila => fila.campos.length);
   subsanables.sort((a, b) => Number(a.omitida) - Number(b.omitida)
@@ -101,9 +148,9 @@ function hojaSubsanacion(borrador) {
   return subsanables.map(fila => ({
     borrador: borrador.id, version: borrador.version, periodo: borrador.periodo, id: fila.id,
     observaciones: fila.observaciones.join(' | '), hoja: fila.hoja, fila: fila.fila,
-    errores: fila.observaciones.map(id => porId.get(id).detalle).join(' | ').slice(0, 2400),
-    acciones: [...new Set(fila.observaciones.map(id => porId.get(id).accion))].join(' | ').slice(0, 2400),
-    editables: fila.campos.map(c => CAMPOS[c]).join(' | '),
+    errores: fila.observaciones.map(id => porId.get(id)?.detalle || '').join(' | ').slice(0, 2400),
+    acciones: [...new Set(fila.observaciones.map(id => porId.get(id)?.accion || ''))].join(' | ').slice(0, 2400),
+    editables: fila.campos.map(c => camposEtiquetas[c] || ETIQUETAS_CAMPOS[c] || c).join(' | '),
     ...fila.datos,
   }));
 }
@@ -112,7 +159,7 @@ async function descargar(portal, id) {
   const borrador = await buscar(prisma, portal, id);
   const registros = hojaSubsanacion(borrador);
   if (!registros.length) throw error('El borrador no tiene registros subsanables por Excel.');
-  const buffer = await generarExcel(registros);
+  const buffer = await generarExcel(registros, { formato: borrador.formato });
   await prisma.portalPlanillaValidacionEvento.create({ data: {
     borradorId: borrador.id, actor: actor(portal), accion: 'DESCARGA_SUBSANACION', version: borrador.version,
     detalle: { registros: registros.length },
@@ -152,7 +199,8 @@ function leerCorrecciones(borrador, filasExcel) {
     for (const meta of ['observaciones', 'hoja', 'fila', 'errores', 'acciones', 'editables']) {
       if (String(entrada[meta] ?? '') !== String(original[meta] ?? '')) throw error(`Se modificaron los metadatos protegidos de la fila ${fila.fila}.`);
     }
-    const datos = Object.fromEntries(CLAVES.filter(c => (entrada[c] ?? '') !== (original[c] ?? '')).map(c => [c, entrada[c]]));
+    const clavesComparar = borrador.formato === 'SIGEP' ? Object.keys(CAMPOS_SUBSANACION_SIGEP) : CLAVES;
+    const datos = Object.fromEntries(clavesComparar.filter(c => (entrada[c] ?? '') !== (original[c] ?? '')).map(c => [c, entrada[c]]));
     if (Object.keys(datos).length) ediciones.push({ id: entrada.id, datos });
   }
   if (!ediciones.length) throw error('El Excel no contiene correcciones.');
@@ -167,7 +215,7 @@ async function actualizar(portal, id, version, accion, preparar) {
       if (borrador.version !== version) throw conflicto();
       // Vuelve a verificar el padrón antes de autorizar omisiones o campos de corrección.
       const padron = await consultarPadron(db, portal, borrador.periodo);
-      const vigente = conciliar(borrador.filas, padron);
+      const vigente = conciliar(borrador.filas, padron, borrador.metadatos);
       const ediciones = preparar(borrador);
       const filas = new Map(borrador.filas.map(f => [f.id, f]));
       const cambios = [];
@@ -176,17 +224,29 @@ async function actualizar(portal, id, version, accion, preparar) {
         const autorizada = validarEdicion(edicion, vigente);
         const anterior = filas.get(edicion.id);
         const datos = Object.fromEntries(Object.entries(edicion.datos ?? {}).map(([c, v]) => [c, typeof v === 'string' ? v.trim() : v]));
+        let combinados = anterior ? { ...anterior.datos, ...datos } : { ...autorizada.datos, ...datos };
+        if (borrador.formato === 'SIGEP' || combinados.formato === 'SIGEP') {
+          combinados = recalcularFilaSigep(combinados);
+        }
         const fila = anterior
-          ? { ...anterior, datos: { ...anterior.datos, ...datos }, invalidas: anterior.invalidas.filter(c => !Object.hasOwn(datos, c)) }
-          : { id: randomUUID(), hoja: null, fila: null, origenPadron: true, celdas: {}, datos: { ...autorizada.datos, ...datos }, invalidas: [] };
+          ? { ...anterior, datos: combinados, invalidas: anterior.invalidas.filter(c => !Object.hasOwn(datos, c)) }
+          : { id: randomUUID(), hoja: null, fila: null, origenPadron: true, celdas: {}, datos: combinados, invalidas: [] };
         filas.set(fila.id, { ...fila, subsanada: true, retirada: !!edicion.retirar });
         cambios.push({ id: fila.id, registroObservado: edicion.id, retirado: !!edicion.retirar, campos: Object.keys(datos), antes: anterior ?? null, despues: filas.get(fila.id) });
       }
       const todas = [...filas.values()];
-      const resultado = conciliar(todas, padron);
+      const metadatosActualizados = recalcularTotalesSigep(todas, borrador.metadatos);
+      const resultado = conciliar(todas, padron, metadatosActualizados);
       const guardado = await db.portalPlanillaValidacion.updateMany({
         where: { id, version, ...alcance(portal) },
-        data: { filas: todas, resultado, estado: resultado.estado, version: { increment: 1 }, actualizadoEn: new Date() },
+        data: {
+          filas: todas,
+          resultado,
+          ...(metadatosActualizados && { metadatos: metadatosActualizados }),
+          estado: resultado.estado,
+          version: { increment: 1 },
+          actualizadoEn: new Date(),
+        },
       });
       if (!guardado.count) throw conflicto();
       const nuevas = new Set(resultado.pendientes.map(o => o.id));
@@ -219,7 +279,7 @@ async function resultados(portal, id, consulta) {
     ]);
     const items = eventos.map(e => ({
       id: e.id.toString(), actor: e.actor, accion: e.accion, version: e.version, creadoEn: e.creadoEn,
-      cambios: e.detalle.cambios?.map(c => ({ id: c.id, retirado: c.retirado, campos: c.campos.map(k => CAMPOS[k]) })) ?? [],
+      cambios: e.detalle.cambios?.map(c => ({ id: c.id, retirado: c.retirado, campos: c.campos.map(k => ETIQUETAS_CAMPOS[k] || CAMPOS[k] || k) })) ?? [],
       resueltas: e.detalle.resueltas?.length ?? 0, estados: e.detalle.estados ?? [], registros: e.detalle.registros ?? null,
     }));
     return { items, ...paginas(total, pagina) };
@@ -234,7 +294,7 @@ async function resultados(portal, id, consulta) {
     : resultado.pendientes.filter(o => !consulta.filtro || o.codigo === consulta.filtro
       || (consulta.filtro === 'incorrectas' && declaradas.has(o.registroId)));
   const filtrados = registros.filter(r => !busqueda || normalizar(r.datos
-    ? [r.datos.numeroDocumento, r.datos.nombres, r.datos.primerApellido, r.datos.segundoApellido].join(' ')
+    ? [r.datos.numeroDocumento, r.datos.nombreCompleto, r.datos.nombres, r.datos.primerApellido, r.datos.segundoApellido, r.datos.cargo, r.datos.itemBaja].join(' ')
     : [r.documento, r.nombre, r.codigo, r.celda, r.detalle].join(' ')).includes(busqueda));
   if (consulta.orden === 'desc') filtrados.reverse();
   const items = filtrados.slice(inicio, inicio + 50).map(r => ({
@@ -243,8 +303,58 @@ async function resultados(portal, id, consulta) {
   return { items, ...paginas(filtrados.length, pagina) };
 }
 
+async function plantillaPublica(portal, periodoSolicitado = null) {
+  const periodoValido = /^\d{4}-(0[1-9]|1[0-2])$/.test(periodoSolicitado || '') ? periodoSolicitado : new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date()).slice(0, 7);
+  limitesPeriodo(periodoValido);
+  const [empresa, padron] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: portal.empresaId }, select: { razonSocial: true, nit: true } }),
+    consultarPadron(prisma, portal, periodoValido).catch(() => []),
+  ]);
+  const filasPadron = padron
+    .filter(a => a.verificada && a.identidad?.numeroDocumento)
+    .map((a, idx) => ({
+      nombreCompleto: [a.identidad.primerApellido, a.identidad.segundoApellido, a.identidad.nombres].filter(Boolean).join(' '),
+      documentoOriginal: [a.identidad.numeroDocumento, a.identidad.complemento].filter(Boolean).join('-'),
+      nac: a.identidad.nacionalidad || 'BO',
+      fechaNacimiento: a.identidad.fechaNacimiento ? new Date(a.identidad.fechaNacimiento).toISOString().slice(0, 10).split('-').reverse().join('/') : '',
+      itemBaja: String(idx + 1),
+      diasPagados: 30,
+      cuentaBancariaEnmascarada: '',
+      cargo: a.cargo || 'SERVIDOR PUBLICO',
+      haberBasico: 0,
+      bonoAntiguedad: 0,
+      otrosIngresos: 0,
+      rcIva: 0,
+      afp: 0,
+      otrosDescuentos: 0,
+    }));
+  return generarExcelSigep({
+    empresa: { razonSocial: empresa?.razonSocial, numeroPatronal: portal.numeroPatronal, nit: empresa?.nit },
+    periodo: periodoValido,
+    filas: filasPadron,
+    modo: 'PLANTILLA',
+  });
+}
+
+async function exportarConvalidada(portal, id) {
+  const [borrador, empresa] = await Promise.all([
+    buscar(prisma, portal, id),
+    prisma.empresa.findUnique({ where: { id: portal.empresaId }, select: { razonSocial: true, nit: true } }),
+  ]);
+  if (borrador.formato !== 'SIGEP') {
+    throw error('Este borrador corresponde al formato estándar y no cuenta con exportación SIGEP.');
+  }
+  return generarExcelSigep({
+    empresa: { razonSocial: empresa?.razonSocial, numeroPatronal: portal.numeroPatronal, nit: empresa?.nit },
+    periodo: borrador.periodo,
+    filas: borrador.filas.filter(f => !f.retirada),
+    metadatos: borrador.metadatos || {},
+    modo: 'CONVALIDADA',
+  });
+}
+
 module.exports = {
-  listar, crear, descargar, resultados,
+  listar, crear, descargar, resultados, plantillaPublica, exportarConvalidada,
   obtener: async (portal, id) => datosParaInterfaz(await buscar(prisma, portal, id)),
   registro: async (portal, id, registroId) => {
     const { resultado } = await buscar(prisma, portal, id);
@@ -254,9 +364,9 @@ module.exports = {
   corregir: (portal, id, version, edicion) => actualizar(portal, id, version,
     edicion.retirar ? 'RETIRO_REGISTRO' : 'CORRECCION_INDIVIDUAL', () => [edicion]),
   subsanar: async (portal, id, version, archivo) => {
-    await buscar(prisma, portal, id, { id: true });
-    const filas = await leerArchivo(archivo, true);
-    return actualizar(portal, id, version, 'SUBSANACION_EXCEL', borrador => leerCorrecciones(borrador, filas));
+    const b = await buscar(prisma, portal, id, { id: true, formato: true });
+    const res = await leerArchivoDetallado(archivo, { subsanacion: true, formato: b.formato });
+    return actualizar(portal, id, version, 'SUBSANACION_EXCEL', borrador => leerCorrecciones(borrador, res.filas));
   },
   validar: (portal, id, version) => actualizar(portal, id, version, 'REVALIDACION', () => []),
 };

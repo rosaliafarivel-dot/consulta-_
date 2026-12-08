@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import qrcode from 'qrcode-generator';
@@ -29,6 +30,9 @@ import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 export interface CuotaSimulada {
   numero: number;
   fechaPago: string;
+  diaSemanaTexto?: string;
+  ajustadaPorHabil?: boolean;
+  motivoAjusteHabil?: string;
   saldoInicial: number;
   capital: number;
   interes: number;
@@ -44,7 +48,10 @@ export interface CuotaSimulada {
   templateUrl: './convenios.page.html',
   styleUrls: ['./convenios.page.scss']
 })
-export class ConveniosPage implements OnInit {
+export class ConveniosPage implements OnInit, OnDestroy {
+  private syncPlanillasTimer?: ReturnType<typeof setInterval>;
+  private sincronizandoSilencioso = false;
+  private readonly alVolverFocoVentana = () => this.sincronizarPlanillasSilencioso();
   empresas: Empresa[] = [];
   empresaSeleccionada: Empresa | null = null;
   cargandoEmpresas = false;
@@ -81,12 +88,15 @@ export class ConveniosPage implements OnInit {
   plazoDiasSectorActual = 30;
   detallePeriodosDeuda: Array<{
     periodo: string;
+    periodoGestion?: number;
+    periodoMes?: number;
     fechaVencimiento: string;
     diasMora: number;
     aporteDevengado: number;
     actualizacionUfv: number;
     interes: number;
     multa: number;
+    multaNoPresentacion1Pct?: number;
     subtotal: number;
     planillaPresentada?: boolean;
     planillaId?: number | null;
@@ -94,32 +104,54 @@ export class ConveniosPage implements OnInit {
     numeroEmpleados?: number;
     estadoPlanilla?: string;
     fechaPresentacion?: string | null;
+    enInformeCoactivo?: boolean;
+    informeCoactivoNumero?: string | null;
+    calculadoPorTasacion?: boolean;
+    habilitadoRegularizacion?: boolean;
+    estadoRegularizacion?: 'TASACION_COACTIVO' | 'PLANILLA_REGULARIZADA' | 'PENDIENTE_REGULARIZAR';
+    planillaReferenciaTasacion?: {
+      id: number;
+      periodoTexto: string;
+      periodoGestion: number;
+      periodoMes: number;
+      totalGanado: number;
+      totalAporte: number;
+      numeroEmpleados: number;
+    } | null;
   }> = [];
   mostrarDetallePeriodos = false;
 
   // Depósito Inicial (30% exacto + Formulario de Pago / Boleta Bancaria)
   porcentajeInicial = 30;
   fechaDepositoInicial = new Date().toISOString().slice(0, 10);
+  fechaLimiteQr = new Date().toISOString().slice(0, 10);
+  ufvDiaDeposito30 = 0;
   cuotaInicial = 0;
   montoTotal = 0;
   bancoDepositoInicial = 'Banco Unión S.A.';
+  numeroCuentaFiscalPrueba = '1-0000004928124';
   nroComprobanteInicial = '';
+  errorComprobanteInicial = '';
+  private checkCompInicialTimer?: ReturnType<typeof setTimeout>;
+  private checkCompInicialSeq = 0;
   montoDepositadoInicial: number | null = null;
-  cuentaDepositoInicial = '1-0000000 (Banco Unión S.A.)';
+  cuentaDepositoInicial = '1-0000004928124 (Banco Unión S.A.)';
   empleadorACargo = '';
   qrPago30DataUrl = '';
   ordenPago30Generada = false;
   qrVencido = false;
   fechaVencimientoQr = '';
   pago30ConfirmadoBanco = false;
-  cuentaBancariaCscra = 'Banco Unión S.A. · Cta. Cte. Recaudadora Nº 1-0000000 (CSCyRA)';
+  cuentaBancariaCscra = 'Banco Unión S.A. · Cta. Fiscal Recaudadora N° 1-0000004928124 (CSCyRA)';
   private retomarDirectoAlCargar = false;
+  private irARegistroDepositoAlCargar = false;
 
   get deposito30Registrado(): boolean {
     return Boolean(
       this.ordenPago30Generada &&
       !this.qrVencido &&
       this.nroComprobanteInicial.trim().length > 0 &&
+      !this.errorComprobanteInicial &&
       this.cuentaDepositoInicial.trim().length > 0 &&
       this.cuotaInicial > 0
     );
@@ -134,7 +166,7 @@ export class ConveniosPage implements OnInit {
     totalAporte: number;
   } | null = null;
   verificandoJudicial = false;
-  estadoJudicialConfirmado: 'pendiente' | 'libre' | 'judicial' = 'pendiente';
+  estadoJudicialConfirmado: 'pendiente' | 'libre' | 'judicial' = 'libre';
   enProcesoJudicial = false;
   informeJudicialActivoNumero = '';
   convenioVigenteActivo: {
@@ -205,8 +237,28 @@ export class ConveniosPage implements OnInit {
       .join(', ');
   }
 
+  get tienePeriodosEnTasacionCoactivo(): boolean {
+    return this.detallePeriodosDeuda.some(d => Boolean(d.calculadoPorTasacion));
+  }
+
+  get tienePeriodosHabilitadosRegularizar(): boolean {
+    return this.detallePeriodosDeuda.some(d => !d.planillaPresentada);
+  }
+
   // Sub-pestaña en Recepción de Pagos (cuotas vs extensión máx 10 días)
-  vistaDetalleConvenio: 'cuotas' | 'extension' = 'cuotas';
+  vistaDetalleConvenio: 'cuotas' | 'extension' | 'kardex-cobro' | 'kardex-pagados' = 'cuotas';
+  kardexMotivoSeleccionado: {
+    titulo: string;
+    subtitulo: string;
+    normaLegal: string;
+    montoBs: number;
+    formula: string;
+    explicacion: string;
+    periodos: string;
+    respaldoCoactivo: string;
+    fechaCorte: string;
+    ufvCorte: number;
+  } | null = null;
   cuotaParaAmpliar: CuotaConvenio | null = null;
   diasAmpliacion = 5;
   motivoAmpliacion = '';
@@ -215,6 +267,25 @@ export class ConveniosPage implements OnInit {
   // Notas legales automáticas generadas desde los períodos reales de la empresa en BD
   notaPeriodoDeuda = '';
   notaCargoNumero = '';
+  citeInformeTecnico = '';
+  hojaRuta = '';
+  fechaHojaRuta = new Date().toISOString().slice(0, 10);
+  numeroReciboOficial = '';
+  fechaReciboOficial = new Date().toISOString().slice(0, 10);
+  matriculaSeprec = '';
+  testimonioPoder = '';
+  testimonioConstitucion = '';
+  mostrarRequisitosInforme = false;
+  requisitosInformeChecklist = [
+    { id: 'recibo30', label: 'Recibo Oficial de Caja original del 30% de la deuda', checked: true },
+    { id: 'nit', label: 'Fotocopia del NIT', checked: true },
+    { id: 'seprec', label: 'Certificado de Actualización de Matrícula de Comercio (SEPREC)', checked: true },
+    { id: 'ci_rep', label: 'Fotocopia de Cédula de Identidad del Representante Legal', checked: true },
+    { id: 'poder', label: 'Fotocopia de Poder a favor del Representante Legal (Testimonio)', checked: true },
+    { id: 'constitucion', label: 'Fotocopia de Escritura Pública de Constitución (Testimonio)', checked: true },
+    { id: 'croquis_dom', label: 'Fotocopia croquis Domicilio Fiscal', checked: true },
+    { id: 'croquis_rep', label: 'Fotocopia croquis Representante Legal', checked: true },
+  ];
   lugarFechaPie = '';
   observaciones = '';
 
@@ -225,6 +296,11 @@ export class ConveniosPage implements OnInit {
 
   cuotasSimuladas: CuotaSimulada[] = [];
   fechasPagoPersonalizadas: string[] = [];
+  readonly diasPagoPermitidos: number[] = Array.from({ length: 25 }, (_, idx) => idx + 1);
+  diaBasePagoMensual = 15;
+  mesInicioCuotas = '';
+  fechaPrimeraCuotaElegida = '';
+  errorFechaCuotaRango = '';
 
   // Convenios registrados en base de datos
   conveniosRegistrados: ConvenioPago[] = [];
@@ -273,10 +349,15 @@ export class ConveniosPage implements OnInit {
   convenioSeleccionado: ConvenioPago | null = null;
   cargandoDetalleConvenio = false;
   cuotaEnPago: CuotaConvenio | null = null;
-  pagoBanco = 'Banco Unión S.A.';
+  pagoBanco = 'Banco Unión S.A. · Cta. Fiscal N° 1-0000004928124';
   pagoNroComprobante = '';
+  errorComprobanteCuota = '';
+  private checkCompCuotaTimer?: ReturnType<typeof setTimeout>;
+  private checkCompCuotaSeq = 0;
   pagoFecha = new Date().toISOString().slice(0, 10);
   pagoUfvDiaDeposito = 0;
+  pagoUfvDisponible = true;
+  errorPagoUfv = '';
   pagoCuotaActualizadaBs = 0;
   pagoDiferenciaUfvBs = 0;
   pagoMonto = 0;
@@ -285,6 +366,16 @@ export class ConveniosPage implements OnInit {
 
   private readonly emisionDocumental = inject(DocumentosEmitidosService);
   emitiendoDocumento = false;
+
+  visorDocConvenio: {
+    titulo: string;
+    subtitulo: string;
+    url: SafeResourceUrl;
+    rawUrl: string;
+    blob?: Blob;
+    nombreArchivo: string;
+    esPdf: boolean;
+  } | null = null;
   readonly bancosDisponibles = ['Banco Unión S.A.'];
 
   constructor(
@@ -293,7 +384,8 @@ export class ConveniosPage implements OnInit {
     private toast: ToastService,
     private sanitizer: DomSanitizer,
     private gestionPlanillasService: GestionPlanillasService,
-    private portalPdfService: PortalDocumentosPdfService
+    private portalPdfService: PortalDocumentosPdfService,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
@@ -303,6 +395,78 @@ export class ConveniosPage implements OnInit {
     this.cargarResumenMoraEmpresas();
     this.cargarConvenios();
     this.cargarTitulosCoactivos();
+    this.iniciarSincronizacionSilenciosaPlanillas();
+  }
+
+  ngOnDestroy(): void {
+    if (this.syncPlanillasTimer) {
+      clearInterval(this.syncPlanillasTimer);
+      this.syncPlanillasTimer = undefined;
+    }
+    window.removeEventListener('focus', this.alVolverFocoVentana);
+    document.removeEventListener('visibilitychange', this.alVolverFocoVentana);
+  }
+
+  private iniciarSincronizacionSilenciosaPlanillas(): void {
+    window.addEventListener('focus', this.alVolverFocoVentana);
+    document.addEventListener('visibilitychange', this.alVolverFocoVentana);
+    this.syncPlanillasTimer = setInterval(() => {
+      if (document.hidden) return;
+      this.sincronizarPlanillasSilencioso();
+    }, 3500);
+  }
+
+  private sincronizarPlanillasSilencioso(): void {
+    if (this.sincronizandoSilencioso || this.calculandoDeudaMora) return;
+    if (!this.empresaSeleccionada) return;
+    if (this.vista !== 'habilitar-planillas' && this.vista !== 'nuevo-convenio') return;
+    if (this.vista === 'nuevo-convenio' && this.ordenPago30Generada && !this.qrVencido) return;
+
+    const empId = this.empresaSeleccionada.mpr_id;
+    const fechaConsulta = this.fechaReporte || new Date().toISOString().slice(0, 10);
+    this.sincronizandoSilencioso = true;
+
+    this.cotizacionesService.obtenerDesgloseDeudaConvenioEmpresa(empId, fechaConsulta).subscribe({
+      next: desglose => {
+        this.sincronizandoSilencioso = false;
+        if (!this.empresaSeleccionada || this.empresaSeleccionada.mpr_id !== empId) return;
+
+        const firmaAnterior = JSON.stringify(
+          (this.detallePeriodosDeuda || []).map(d => `${d.periodo}:${d.planillaPresentada}:${d.planillaId}:${d.subtotal}`)
+        );
+        const nuevosPeriodos = desglose.detallePeriodos || [];
+        const firmaNueva = JSON.stringify(
+          nuevosPeriodos.map((d: { periodo: string; planillaPresentada?: boolean; planillaId?: number | null; subtotal: number }) => `${d.periodo}:${d.planillaPresentada}:${d.planillaId}:${d.subtotal}`)
+        );
+        if (firmaAnterior === firmaNueva) return;
+
+        this.detallePeriodosDeuda = nuevosPeriodos;
+        this.periodosEnMoraDetectados = desglose.periodosEnMoraCount || 0;
+        this.periodosEnMoraLista = desglose.periodosEnMoraLista || [];
+        this.ultimaPlanillaPresentada = desglose.ultimaPlanillaPresentada || null;
+
+        if (desglose.tieneDeudaEnBd && desglose.subtotalDeuda > 0) {
+          this.aportesDevengados = desglose.aportesDevengados;
+          this.actualizaciones = desglose.actualizaciones;
+          this.intereses = desglose.intereses;
+          this.multas = desglose.multas;
+          const tieneNotaCargoOCoactivo =
+            Boolean(desglose.notaCargoNumero) ||
+            Boolean(desglose.informeCoactivoActivo) ||
+            Boolean(desglose.enProcesoJudicial);
+          this.aplicarGastosJudiciales3Pct = tieneNotaCargoOCoactivo;
+          this.gastosJudiciales = tieneNotaCargoOCoactivo
+            ? (Number(desglose.gastosJudiciales) > 0
+                ? Number(desglose.gastosJudiciales)
+                : Number(((this.aportesDevengados + this.actualizaciones) * 0.03).toFixed(2)))
+            : 0;
+          this.sincronizarMontoTotalDesdeDesglose(true);
+        }
+      },
+      error: () => {
+        this.sincronizandoSilencioso = false;
+      }
+    });
   }
 
   cargarResumenMoraEmpresas(): void {
@@ -566,6 +730,15 @@ export class ConveniosPage implements OnInit {
     const anio = Number(this.fechaReporte.slice(0, 4));
     if (anio < 2000 || anio > 2100) return;
 
+    // El depósito del 30% y el QR son válidos únicamente para la fecha exacta liquidada (por variación diaria de UFV)
+    this.fechaDepositoInicial = this.fechaReporte;
+    this.fechaLimiteQr = this.fechaReporte;
+    if (this.ordenPago30Generada && this.fechaVencimientoQr && this.fechaVencimientoQr !== this.fechaReporte) {
+      this.ordenPago30Generada = false;
+      this.qrPago30DataUrl = '';
+      this.nroComprobanteInicial = '';
+    }
+
     const seq = ++this.consultaUfvSeq;
     const fechaConsultada = this.fechaReporte;
     this.actualizarLugarFechaAutomatico();
@@ -598,6 +771,7 @@ export class ConveniosPage implements OnInit {
         this.ufvDisponibleBcb = true;
         this.errorUfvBcb = '';
         this.ufvReporte = info.ufvReporte;
+        this.ufvDiaDeposito30 = info.ufvReporte;
         this.fuenteUfvActual = info.fuenteUfv || 'Banco Central de Bolivia (API oficial)';
         this.fechasPagoPersonalizadas = [];
         this.recalcularCuotas();
@@ -611,6 +785,17 @@ export class ConveniosPage implements OnInit {
         this.cuotasSimuladas = [];
       }
     });
+  }
+
+  alCambiarFechaDepositoInicial(): void {
+    if (!this.fechaDepositoInicial || !/^\d{4}-\d{2}-\d{2}$/.test(this.fechaDepositoInicial)) return;
+    const anio = Number(this.fechaDepositoInicial.slice(0, 4));
+    if (anio < 2000 || anio > 2100) return;
+
+    // Como la UFV varía cada día, la fecha de depósito del 30%, la fecha de reporte y la vigencia del QR deben ser el mismo día
+    this.fechaReporte = this.fechaDepositoInicial;
+    this.fechaLimiteQr = this.fechaDepositoInicial;
+    this.alCambiarFechaReporte();
   }
 
   sincronizarUfvDesdeBcb(): void {
@@ -663,10 +848,12 @@ export class ConveniosPage implements OnInit {
         if (this.retomarDirectoAlCargar && !desglose.convenioVigenteActivo) {
           this.estadoJudicialConfirmado = 'libre';
           this.retomarDirectoAlCargar = false;
-        } else {
-          this.estadoJudicialConfirmado = 'pendiente';
+          this.enProcesoJudicial = false;
+        } else if (usarFechaDeBd) {
+          this.estadoJudicialConfirmado = 'libre';
+          this.enProcesoJudicial = false;
+          this.planillasFisicasVerificadas = {};
         }
-        this.enProcesoJudicial = false;
         this.informeJudicialActivoNumero = desglose.informeCoactivoActivo?.numeroInforme || '';
         this.convenioVigenteActivo = desglose.convenioVigenteActivo || null;
         this.empleadorACargo =
@@ -685,14 +872,31 @@ export class ConveniosPage implements OnInit {
           this.multas = desglose.multas;
           this.notaPeriodoDeuda = desglose.notaPeriodoDeuda || '';
           this.notaCargoNumero = desglose.notaCargoNumero || '';
-          const tieneNotaCargo = Boolean(desglose.notaCargoNumero);
-          this.aplicarGastosJudiciales3Pct = tieneNotaCargo;
-          this.gastosJudiciales = tieneNotaCargo ? desglose.gastosJudiciales : 0;
-          this.fechaDepositoInicial = this.fechaReporte;
+          const tieneNotaCargoOCoactivo =
+            Boolean(desglose.notaCargoNumero) ||
+            Boolean(desglose.informeCoactivoActivo) ||
+            Boolean(desglose.enProcesoJudicial);
+          this.aplicarGastosJudiciales3Pct = tieneNotaCargoOCoactivo;
+          this.gastosJudiciales = tieneNotaCargoOCoactivo
+            ? (Number(desglose.gastosJudiciales) > 0
+                ? Number(desglose.gastosJudiciales)
+                : Number(((this.aportesDevengados + this.actualizaciones) * 0.03).toFixed(2)))
+            : 0;
+          if (!this.ordenPago30Generada || this.qrVencido) {
+            this.fechaDepositoInicial = this.fechaReporte;
+            this.fechaLimiteQr = this.fechaReporte;
+          }
+          this.ufvDiaDeposito30 = this.ufvReporte;
           this.fechasPagoPersonalizadas = [];
           this.origenDesgloseActual = `${desglose.periodosEnMoraCount} período(s) liquidado(s) desde Base de Datos (${desglose.empresaNombre})`;
           this.sincronizarMontoTotalDesdeDesglose(true);
-          this.restaurarEstadoQrEmpresa(desglose.empresaId);
+          if (usarFechaDeBd) {
+            this.restaurarEstadoQrEmpresa(desglose.empresaId);
+          }
+          if (this.irARegistroDepositoAlCargar) {
+            this.irARegistroDepositoAlCargar = false;
+            this.desplazarARegistroDeposito();
+          }
 
           if (mostrarNotificacion) {
             this.toast.exito(
@@ -1176,12 +1380,16 @@ export class ConveniosPage implements OnInit {
       return;
     }
     this.guardandoHabilitacion = true;
+    const mesesRegularizables = this.detallePeriodosDeuda.length > 0
+      ? this.detallePeriodosDeuda.filter(dp => !dp.planillaPresentada).map(dp => dp.periodo)
+      : this.periodosEnMoraLista;
+
     this.cotizacionesService
       .configurarHabilitacionPlanillasEmpresa({
         empresaId: this.empresaSeleccionada.mpr_id,
         habilitado: habilitar,
         avisoAfiliacionesConfirmado: this.avisoAfiliacionesCheck,
-        mesesHabilitados: this.periodosEnMoraLista,
+        mesesHabilitados: mesesRegularizables,
         observaciones: this.observacionesHabilitacion
       })
       .subscribe({
@@ -1425,13 +1633,18 @@ export class ConveniosPage implements OnInit {
   irARecepcionConvenioActivo(): void {
     const id = this.convenioVigenteActivo?.id;
     this.vista = 'listado';
-    this.cargarConvenios();
     if (id) {
       const encontrado = this.conveniosRegistrados.find(c => c.cvp_id === id);
       if (encontrado) {
         this.verDetalleConvenio(encontrado);
+        const cuotaPendiente = (encontrado.cuotas || []).find(c => c.estado === 'PENDIENTE');
+        if (cuotaPendiente) {
+          this.iniciarPagoCuota(cuotaPendiente);
+        }
+        return;
       }
     }
+    this.cargarConvenios();
   }
 
   confirmarEstadoJudicial(enJudicial: boolean): void {
@@ -1476,7 +1689,7 @@ export class ConveniosPage implements OnInit {
       `PATRONAL=${this.numeroPatronal || 'S/N'}`,
       'MONEDA=BOB',
       `IMPORTE_EXACTO=${this.cuotaInicial.toFixed(2)}`,
-      `FECHA_LIMITE=${this.fechaDepositoInicial}`,
+      `FECHA_LIMITE=${this.fechaLimiteQr || this.fechaDepositoInicial}`,
       'SOLO_30_PCT=SI'
     ].join('\n');
 
@@ -1487,8 +1700,181 @@ export class ConveniosPage implements OnInit {
     this.qrPago30DataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
+  private calcularPascuaUtc(anio: number): Date {
+    const a = anio % 19;
+    const b = Math.floor(anio / 100);
+    const c = anio % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const mes = Math.floor((h + l - 7 * m + 114) / 31);
+    const dia = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(Date.UTC(anio, mes - 1, dia, 12, 0, 0));
+  }
+
+  private obtenerFeriadosBoliviaPorAnio(anio: number): Map<string, string> {
+    const mapa = new Map<string, string>();
+    const fijos: Array<[number, number, string]> = [
+      [1, 1, 'Año Nuevo'],
+      [1, 22, 'Día del Estado Plurinacional'],
+      [5, 1, 'Día del Trabajo'],
+      [6, 21, 'Año Nuevo Andino Amazónico'],
+      [8, 6, 'Día de la Independencia'],
+      [11, 2, 'Todos Santos'],
+      [12, 25, 'Navidad']
+    ];
+    for (const [mes, dia, nombre] of fijos) {
+      const fecha = new Date(Date.UTC(anio, mes - 1, dia, 12, 0, 0));
+      const iso = fecha.toISOString().slice(0, 10);
+      mapa.set(iso, nombre);
+      // Normativa boliviana (D.S. 2750): feriado en domingo se traslada al lunes siguiente
+      if (fecha.getUTCDay() === 0) {
+        const lunes = new Date(fecha.getTime() + 86400000);
+        mapa.set(lunes.toISOString().slice(0, 10), `${nombre} (trasladado a lunes)`);
+      }
+    }
+
+    const pascua = this.calcularPascuaUtc(anio);
+    const sumarDias = (base: Date, dias: number) =>
+      new Date(base.getTime() + dias * 86400000).toISOString().slice(0, 10);
+    mapa.set(sumarDias(pascua, -48), 'Carnaval (Lunes)');
+    mapa.set(sumarDias(pascua, -47), 'Carnaval (Martes)');
+    mapa.set(sumarDias(pascua, -2), 'Viernes Santo');
+    mapa.set(sumarDias(pascua, 60), 'Corpus Christi');
+    return mapa;
+  }
+
+  private ajustarADiaHabilBolivia(anio: number, mesIndex0: number, diaBase1a25: number): {
+    fechaIso: string;
+    diaSemanaTexto: string;
+    ajustada: boolean;
+    motivo: string;
+  } {
+    const nombresDias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const diaSeguro = Math.min(25, Math.max(1, Math.floor(Number(diaBase1a25) || 15)));
+    let cursor = new Date(Date.UTC(anio, mesIndex0, diaSeguro, 12, 0, 0));
+    const isoOriginal = cursor.toISOString().slice(0, 10);
+    const motivos: string[] = [];
+
+    for (let guard = 0; guard < 10; guard++) {
+      const dow = cursor.getUTCDay();
+      const iso = cursor.toISOString().slice(0, 10);
+      const feriados = this.obtenerFeriadosBoliviaPorAnio(cursor.getUTCFullYear());
+      const nombreFeriado = feriados.get(iso);
+
+      if (dow === 6) {
+        if (!motivos.includes('Sábado')) motivos.push('Sábado');
+        cursor = new Date(cursor.getTime() + 86400000);
+        continue;
+      }
+      if (dow === 0) {
+        if (!motivos.includes('Domingo')) motivos.push('Domingo');
+        cursor = new Date(cursor.getTime() + 86400000);
+        continue;
+      }
+      if (nombreFeriado) {
+        motivos.push(`Feriado: ${nombreFeriado}`);
+        cursor = new Date(cursor.getTime() + 86400000);
+        continue;
+      }
+      break;
+    }
+
+    const fechaFinal = cursor.toISOString().slice(0, 10);
+    const dowFinal = cursor.getUTCDay();
+    return {
+      fechaIso: fechaFinal,
+      diaSemanaTexto: nombresDias[dowFinal] || '',
+      ajustada: fechaFinal !== isoOriginal,
+      motivo:
+        fechaFinal !== isoOriginal
+          ? `Día ${diaSeguro} inhábil (${motivos.join(' / ')}) → pasa a ${nombresDias[dowFinal]}`
+          : ''
+    };
+  }
+
+  private sincronizarParametrosInicioCuotasDesdeReporte(): void {
+    const baseStr = this.fechaReporte || new Date().toISOString().slice(0, 10);
+    const dBase = new Date(`${baseStr}T12:00:00Z`);
+    if (!this.diaBasePagoMensual || this.diaBasePagoMensual < 1 || this.diaBasePagoMensual > 25) {
+      this.diaBasePagoMensual = Math.min(25, Math.max(1, dBase.getUTCDate()));
+    }
+    const sigMes = new Date(Date.UTC(dBase.getUTCFullYear(), dBase.getUTCMonth() + 1, 1, 12, 0, 0));
+    const ymMinimo = sigMes.toISOString().slice(0, 7);
+    if (!this.mesInicioCuotas || this.mesInicioCuotas < ymMinimo) {
+      this.mesInicioCuotas = ymMinimo;
+    }
+    const [anioIni, mesIni] = this.mesInicioCuotas.split('-').map(Number);
+    const primeraHabil = this.ajustarADiaHabilBolivia(anioIni, (mesIni || 1) - 1, this.diaBasePagoMensual);
+    this.fechaPrimeraCuotaElegida = primeraHabil.fechaIso;
+  }
+
+  alCambiarDiaBasePagoMensual(nuevoDia: number | string): void {
+    const raw = String(nuevoDia ?? '').trim();
+    if (!raw) {
+      this.errorFechaCuotaRango = '⚠ Ingrese un día válido entre el 1 y el 25 de cada mes.';
+      this.cuotasSimuladas = [];
+      return;
+    }
+    const dia = Math.floor(Number(raw));
+    this.diaBasePagoMensual = dia;
+    if (Number.isNaN(dia) || dia < 1 || dia > 25) {
+      this.errorFechaCuotaRango = `⚠ No puede elegir el día ${dia || raw}. Solo se permite del 1 al 25 de cada mes (por febrero); elija otra fecha.`;
+      this.cuotasSimuladas = [];
+      return;
+    }
+    this.errorFechaCuotaRango = '';
+    this.fechasPagoPersonalizadas = [];
+    this.sincronizarParametrosInicioCuotasDesdeReporte();
+    this.recalcularCuotas(false);
+  }
+
+  alCambiarFechaPrimeraCuota(fechaStr: string, inputEl?: HTMLInputElement): void {
+    this.fechaPrimeraCuotaElegida = fechaStr;
+    if (!fechaStr || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) return;
+    const [anio, mes, diaElegido] = fechaStr.split('-').map(Number);
+    if (!anio || !mes || !diaElegido) return;
+
+    if (diaElegido < 1 || diaElegido > 25) {
+      this.diaBasePagoMensual = diaElegido;
+      this.errorFechaCuotaRango = `⚠ No puede elegir el día ${diaElegido}. Solo se permite del 1 al 25 de cada mes (por febrero); elija otra fecha.`;
+      this.cuotasSimuladas = [];
+      return;
+    }
+
+    this.errorFechaCuotaRango = '';
+    const diaBase = diaElegido;
+
+    const baseStr = this.fechaReporte || new Date().toISOString().slice(0, 10);
+    const dBase = new Date(`${baseStr}T12:00:00Z`);
+    const sigMes = new Date(Date.UTC(dBase.getUTCFullYear(), dBase.getUTCMonth() + 1, 1, 12, 0, 0));
+    const ymMinimo = sigMes.toISOString().slice(0, 7);
+    const ymElegido = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
+
+    this.mesInicioCuotas = ymElegido < ymMinimo ? ymMinimo : ymElegido;
+    this.diaBasePagoMensual = diaBase;
+
+    const [aFinal, mFinal] = this.mesInicioCuotas.split('-').map(Number);
+    const ajustada = this.ajustarADiaHabilBolivia(aFinal, mFinal - 1, diaBase);
+    this.fechaPrimeraCuotaElegida = ajustada.fechaIso;
+    if (inputEl && inputEl.value !== ajustada.fechaIso) {
+      inputEl.value = ajustada.fechaIso;
+    }
+    this.fechasPagoPersonalizadas = [];
+    this.recalcularCuotas(false);
+  }
 
   recalcularCuotas(conservarFechasPersonalizadas = false): void {
+    if (this.errorFechaCuotaRango || this.diaBasePagoMensual < 1 || this.diaBasePagoMensual > 25) {
+      this.cuotasSimuladas = [];
+      return;
+    }
     const total = Number(this.montoTotal) || 0;
     const inicial = Number(this.cuotaInicial) || 0;
     const saldo = Number(Math.max(0, total - inicial).toFixed(2));
@@ -1500,6 +1886,8 @@ export class ConveniosPage implements OnInit {
     const n = Math.min(60, nRaw);
     const r = (Number(this.tasaInteresMensual) || 1.0) / 100; // 0.01 (1% mensual D.S. 25714)
     const ufv = Number(this.ufvReporte) > 0 ? Number(this.ufvReporte) : 2.5407;
+
+    this.sincronizarParametrosInicioCuotasDesdeReporte();
 
     if (!conservarFechasPersonalizadas && this.fechasPagoPersonalizadas.length !== n) {
       this.fechasPagoPersonalizadas = [];
@@ -1517,7 +1905,9 @@ export class ConveniosPage implements OnInit {
     const cuotaMensualRedondeada = Number(cuotaMensualExacta.toFixed(2));
     const cuotaUfvFija = Number((cuotaMensualExacta / ufv).toFixed(2));
 
-    const fechaBase = this.fechaReporte ? new Date(`${this.fechaReporte}T12:00:00Z`) : new Date();
+    const [anioIni, mesIni] = (this.mesInicioCuotas || '').split('-').map(Number);
+    const anioArranque = anioIni || new Date().getUTCFullYear();
+    const mesArranque0 = (mesIni || 1) - 1;
 
     for (let i = 1; i <= n; i++) {
       const interes = Number((saldoActual * r).toFixed(2));
@@ -1525,16 +1915,18 @@ export class ConveniosPage implements OnInit {
       const totalCuota = cuotaMensualRedondeada;
       const saldoFinal = Math.max(0, Number((saldoActual - capital).toFixed(2)));
 
-      let fechaPagoIso = this.fechasPagoPersonalizadas[i - 1];
-      if (!fechaPagoIso) {
-        const dVenc = new Date(fechaBase);
-        dVenc.setUTCMonth(dVenc.getUTCMonth() + i);
-        fechaPagoIso = dVenc.toISOString().slice(0, 10);
-      }
+      const infoHabil = this.ajustarADiaHabilBolivia(
+        anioArranque,
+        mesArranque0 + (i - 1),
+        this.diaBasePagoMensual
+      );
 
       this.cuotasSimuladas.push({
         numero: i,
-        fechaPago: fechaPagoIso,
+        fechaPago: infoHabil.fechaIso,
+        diaSemanaTexto: infoHabil.diaSemanaTexto,
+        ajustadaPorHabil: infoHabil.ajustada,
+        motivoAjusteHabil: infoHabil.motivo,
         saldoInicial: Number(saldoActual.toFixed(2)),
         capital,
         interes,
@@ -1644,6 +2036,15 @@ export class ConveniosPage implements OnInit {
       fechasPago: this.cuotasSimuladas.map(c => c.fechaPago),
       notaPeriodoDeuda: this.notaPeriodoDeuda,
       notaCargoNumero: this.notaCargoNumero,
+      citeInformeTecnico: this.citeInformeTecnico.trim(),
+      hojaRuta: this.hojaRuta.trim(),
+      fechaHojaRuta: this.fechaHojaRuta,
+      numeroReciboOficial: this.numeroReciboOficial.trim(),
+      fechaReciboOficial: this.fechaReciboOficial,
+      matriculaSeprec: this.matriculaSeprec.trim(),
+      testimonioPoder: this.testimonioPoder.trim(),
+      testimonioConstitucion: this.testimonioConstitucion.trim(),
+      requisitosPresentados: this.requisitosInformeChecklist.filter(r => r.checked).map(r => r.label),
       lugarFechaPie: this.lugarFechaPie,
       observaciones: this.observaciones,
       enProcesoJudicial: this.enProcesoJudicial,
@@ -1821,9 +2222,12 @@ export class ConveniosPage implements OnInit {
       return;
     }
     this.cuotaEnPago = cuota;
-    this.pagoBanco = 'Banco Unión S.A.';
+    this.pagoBanco = 'Banco Unión S.A. · Cta. Fiscal N° 1-0000004928124';
     this.pagoNroComprobante = '';
+    this.errorComprobanteCuota = '';
     this.pagoFecha = new Date().toISOString().slice(0, 10);
+    this.pagoUfvDisponible = true;
+    this.errorPagoUfv = '';
     this.pagoObservaciones = '';
     this.alCambiarFechaPagoCuota();
   }
@@ -1920,22 +2324,49 @@ export class ConveniosPage implements OnInit {
     const f = this.pagoFecha || new Date().toISOString().slice(0, 10);
     this.cotizacionesService.consultarUfvTablaAmortizacion(f).subscribe({
       next: info => {
+        if (info.ultimaFechaBcb) {
+          this.fechaMaximaUfvBcb = info.ultimaFechaBcb;
+        }
+        if (info.ufvDisponible === false || !info.ufvDiaReporte || info.ufvDiaReporte <= 0) {
+          this.pagoUfvDisponible = false;
+          this.pagoUfvDiaDeposito = 0;
+          this.pagoCuotaActualizadaBs = 0;
+          this.pagoDiferenciaUfvBs = 0;
+          this.pagoMonto = 0;
+          this.errorPagoUfv =
+            `⚠ Aún no tenemos la UFV oficial del BCB para el ${f}` +
+            (this.fechaMaximaUfvBcb ? ` (publicada únicamente hasta el ${this.fechaMaximaUfvBcb})` : '') +
+            '. Elija una fecha válida con UFV publicada.';
+          return;
+        }
+        this.pagoUfvDisponible = true;
+        this.errorPagoUfv = '';
         this.pagoUfvDiaDeposito = info.ufvDiaReporte;
         this.recalcularMontoActualizadoPagoCuota();
       },
       error: () => {
-        this.recalcularMontoActualizadoPagoCuota();
+        this.pagoUfvDisponible = false;
+        this.pagoUfvDiaDeposito = 0;
+        this.pagoCuotaActualizadaBs = 0;
+        this.pagoDiferenciaUfvBs = 0;
+        this.pagoMonto = 0;
+        this.errorPagoUfv = `⚠ No se pudo consultar la UFV oficial del BCB para el ${f}.`;
       }
     });
   }
 
   recalcularMontoActualizadoPagoCuota(): void {
-    if (!this.cuotaEnPago) return;
+    if (!this.cuotaEnPago || !this.pagoUfvDisponible || this.pagoUfvDiaDeposito <= 0) {
+      this.pagoCuotaActualizadaBs = 0;
+      this.pagoDiferenciaUfvBs = 0;
+      this.pagoMonto = 0;
+      return;
+    }
     const ufvBase =
-      this.cuotaEnPago.ufvBase || this.convenioSeleccionado?.metadataAmortizacion?.ufvReporte || 2.5407;
+      this.cuotaEnPago.ufvBase || this.convenioSeleccionado?.metadataAmortizacion?.ufvReporte || 0;
     const cuotaUfv =
-      this.cuotaEnPago.cuotaUfv || Number((Number(this.cuotaEnPago.totalCuota) / ufvBase).toFixed(2));
-    const ufvDep = Number(this.pagoUfvDiaDeposito) || ufvBase;
+      this.cuotaEnPago.cuotaUfv || (ufvBase > 0 ? Number((Number(this.cuotaEnPago.totalCuota) / ufvBase).toFixed(2)) : 0);
+    const ufvDep = Number(this.pagoUfvDiaDeposito);
 
     this.pagoCuotaActualizadaBs = Number((cuotaUfv * ufvDep).toFixed(2));
     this.pagoDiferenciaUfvBs = Number((this.pagoCuotaActualizadaBs - Number(this.cuotaEnPago.totalCuota)).toFixed(2));
@@ -1948,8 +2379,16 @@ export class ConveniosPage implements OnInit {
 
   confirmarPagoCuota(): void {
     if (!this.cuotaEnPago || !this.convenioSeleccionado) return;
+    if (!this.pagoUfvDisponible || this.pagoUfvDiaDeposito <= 0) {
+      this.toast.advertencia(this.errorPagoUfv || 'La fecha seleccionada aún no cuenta con UFV publicada por el BCB.');
+      return;
+    }
     if (!this.pagoNroComprobante.trim()) {
       this.toast.advertencia('Ingrese el N° de comprobante bancario');
+      return;
+    }
+    if (this.errorComprobanteCuota) {
+      this.toast.advertencia(this.errorComprobanteCuota);
       return;
     }
     if (!this.pagoMonto || this.pagoMonto <= 0) {
@@ -1966,6 +2405,7 @@ export class ConveniosPage implements OnInit {
       .pagarCuota(this.cuotaEnPago.cuc_id, Number(this.pagoMonto), {
         fechaPago: this.pagoFecha,
         ufvDiaDeposito: Number(this.pagoUfvDiaDeposito),
+        nroComprobante: this.pagoNroComprobante.trim(),
         observaciones: obsTexto
       })
       .subscribe({
@@ -2050,7 +2490,7 @@ export class ConveniosPage implements OnInit {
 
   private guardarEstadoQrEmpresa(): void {
     if (!this.empresaSeleccionada || this.cuotaInicial <= 0) return;
-    const fechaVenc = (this.fechaDepositoInicial || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const fechaVenc = (this.fechaLimiteQr || this.fechaDepositoInicial || new Date().toISOString().slice(0, 10)).slice(0, 10);
     this.fechaVencimientoQr = fechaVenc;
     this.qrVencido = false;
     const registro = {
@@ -2059,6 +2499,13 @@ export class ConveniosPage implements OnInit {
       nit: this.empresaSeleccionada.mpr_nit || '',
       cuotaInicial: this.cuotaInicial,
       montoTotal: this.montoTotal,
+      aportesDevengados: this.aportesDevengados,
+      actualizaciones: this.actualizaciones,
+      intereses: this.intereses,
+      multas: this.multas,
+      gastosJudiciales: this.gastosJudiciales,
+      fechaReporteQr: this.fechaReporte,
+      fechaDepositoInicial: this.fechaDepositoInicial,
       fechaVencimientoQr: fechaVenc,
       empleadorACargo: this.empleadorACargo,
       numeroCuotas: this.numeroCuotas,
@@ -2070,6 +2517,14 @@ export class ConveniosPage implements OnInit {
     } catch {
       // Ignorar si localStorage no está disponible
     }
+  }
+
+  get tramitesEnEsperaVisibles() {
+    if (this.empresaSeleccionada) {
+      if (this.convenioVigenteActivo) return [];
+      return this.tramitesEnEsperaVoucher.filter(t => t.empresaId === this.empresaSeleccionada!.mpr_id);
+    }
+    return this.tramitesEnEsperaVoucher;
   }
 
   get tramitesEnEsperaVoucher(): Array<{
@@ -2121,7 +2576,7 @@ export class ConveniosPage implements OnInit {
     const nombre = this.empresaSeleccionada?.mpr_razon_social || 'la empresa';
     this.guardarEstadoQrEmpresa();
     this.empresaSeleccionada = null;
-    this.estadoJudicialConfirmado = 'pendiente';
+    this.estadoJudicialConfirmado = 'libre';
     this.enProcesoJudicial = false;
     this.convenioVigenteActivo = null;
     this.ordenPago30Generada = false;
@@ -2147,8 +2602,22 @@ export class ConveniosPage implements OnInit {
       return;
     }
     this.retomarDirectoAlCargar = true;
+    this.irARegistroDepositoAlCargar = true;
     this.seleccionarEmpresaConvenio(emp);
     this.toast.exito(`Retomando trámite de ${emp.mpr_razon_social}. Registre el N° de Depósito en el Paso 3.2 y elija las cuotas en el Paso 4.`);
+  }
+
+  private desplazarARegistroDeposito(): void {
+    setTimeout(() => {
+      const bloque = document.getElementById('paso32-registro-deposito');
+      if (bloque) {
+        bloque.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      setTimeout(() => {
+        const input = document.getElementById('input-nro-deposito-30') as HTMLInputElement | null;
+        if (input) input.focus({ preventScroll: true });
+      }, 320);
+    }, 180);
   }
 
   private restaurarEstadoQrEmpresa(empresaId: number): void {
@@ -2173,11 +2642,22 @@ export class ConveniosPage implements OnInit {
         this.pago30ConfirmadoBanco = false;
         this.qrPago30DataUrl = '';
       } else {
-        // QR vigente: restaurar automáticamente para que pueda reimprimir o registrar comprobante
+        // QR vigente para ese día exacto: restaurar liquidación y UFV de esa fecha
         this.qrVencido = false;
         this.ordenPago30Generada = true;
         this.pago30ConfirmadoBanco = true;
+        this.fechaLimiteQr = fechaVenc;
         this.fechaDepositoInicial = fechaVenc;
+        this.fechaReporte = fechaVenc;
+        if (Number(saved.montoTotal) > 0 && Number(saved.cuotaInicial) > 0) {
+          this.aportesDevengados = Number(saved.aportesDevengados ?? this.aportesDevengados);
+          this.actualizaciones = Number(saved.actualizaciones ?? this.actualizaciones);
+          this.intereses = Number(saved.intereses ?? this.intereses);
+          this.multas = Number(saved.multas ?? this.multas);
+          this.gastosJudiciales = Number(saved.gastosJudiciales ?? this.gastosJudiciales);
+          this.montoTotal = Number(saved.montoTotal);
+          this.cuotaInicial = Number(saved.cuotaInicial);
+        }
         this.montoDepositadoInicial = this.cuotaInicial > 0 ? this.cuotaInicial : Number(saved.cuotaInicial || 0);
         if (saved.empleadorACargo) {
           this.empleadorACargo = saved.empleadorACargo;
@@ -2187,9 +2667,9 @@ export class ConveniosPage implements OnInit {
         }
         if (Number(saved.numeroCuotas) > 0 && this.numeroCuotas < 1) {
           this.numeroCuotas = Number(saved.numeroCuotas);
-          this.recalcularCuotas();
         }
         this.generarQrPago30();
+        this.recalcularCuotas();
       }
     } catch {
       this.ordenPago30Generada = false;
@@ -2208,22 +2688,21 @@ export class ConveniosPage implements OnInit {
   generarOrdenPago30SoloQr(): void {
     if (!this.empresaSeleccionada || this.cuotaInicial <= 0) return;
     const hoy = new Date().toISOString().slice(0, 10);
-    if (!this.fechaDepositoInicial || this.fechaDepositoInicial < hoy) {
-      this.fechaDepositoInicial = hoy;
-    }
-    this.generarQrPago30();
+    this.fechaLimiteQr = this.fechaDepositoInicial || this.fechaReporte || hoy;
     this.ordenPago30Generada = true;
     this.pago30ConfirmadoBanco = true;
     if (!this.montoDepositadoInicial || this.montoDepositadoInicial <= 0) {
       this.montoDepositadoInicial = this.cuotaInicial;
     }
     this.guardarEstadoQrEmpresa();
-    this.toast.exito(`QR ya generado y descargado (vigente hasta el ${this.fechaVencimientoQr}). Registre el N° de Depósito, monto y cuenta para calcular las cuotas.`);
+    this.toast.exito(
+      `Orden de Depósito habilitada para la Cta. Fiscal N° ${this.numeroCuentaFiscalPrueba} (válida el ${this.fechaVencimientoQr}). Registre el N° de Depósito cuando vuelva del banco.`
+    );
   }
 
   confirmarPago30EnBanco(): void {
     if (this.qrVencido) {
-      this.toast.error('El código QR está vencido. Debe generar un nuevo QR vigente.');
+      this.toast.error('La Orden de Depósito está vencida por cambio de UFV. Genere una nueva orden con la fecha actual.');
       return;
     }
     this.pago30ConfirmadoBanco = true;
@@ -2231,14 +2710,76 @@ export class ConveniosPage implements OnInit {
 
   soloDigitosComprobante(valor: string, destino: 'inicial' | 'cuota', inputEl?: HTMLInputElement): void {
     const limpio = String(valor || '').replace(/\D+/g, '');
-    if (destino === 'inicial') {
-      this.nroComprobanteInicial = limpio;
-    } else {
-      this.pagoNroComprobante = limpio;
-    }
     if (inputEl && inputEl.value !== limpio) {
       inputEl.value = limpio;
     }
+    if (destino === 'inicial') {
+      const cambio = this.nroComprobanteInicial !== limpio;
+      this.nroComprobanteInicial = limpio;
+      if (cambio) {
+        this.validarComprobanteEnTiempoReal(limpio, 'inicial');
+      }
+    } else {
+      const cambio = this.pagoNroComprobante !== limpio;
+      this.pagoNroComprobante = limpio;
+      if (cambio) {
+        this.validarComprobanteEnTiempoReal(limpio, 'cuota');
+      }
+    }
+  }
+
+  private validarComprobanteEnTiempoReal(limpio: string, destino: 'inicial' | 'cuota'): void {
+    if (destino === 'inicial') {
+      if (this.checkCompInicialTimer) clearTimeout(this.checkCompInicialTimer);
+      if (!limpio) {
+        this.errorComprobanteInicial = '';
+        return;
+      }
+      const nitEmp = String(this.empresaSeleccionada?.mpr_nit || '').replace(/\D+/g, '');
+      const patEmp = String(this.numeroPatronal || '').replace(/\D+/g, '');
+      if ((nitEmp && limpio === nitEmp) || (patEmp && limpio === patEmp)) {
+        this.errorComprobanteInicial =
+          '⚠ Ese número corresponde al NIT o N° Patronal del empleador. Ingrese el N° real de la Boleta Bancaria.';
+        return;
+      }
+      const seq = ++this.checkCompInicialSeq;
+      const empId = this.empresaSeleccionada?.mpr_id || null;
+      this.checkCompInicialTimer = setTimeout(() => {
+        this.cotizacionesService.verificarComprobanteConvenio(limpio, empId).subscribe({
+          next: res => {
+            if (seq !== this.checkCompInicialSeq) return;
+            this.errorComprobanteInicial = res.disponible ? '' : res.mensaje;
+          },
+          error: () => {}
+        });
+      }, 220);
+      return;
+    }
+
+    if (this.checkCompCuotaTimer) clearTimeout(this.checkCompCuotaTimer);
+    if (!limpio) {
+      this.errorComprobanteCuota = '';
+      return;
+    }
+    const empConv = this.empresas.find(e => e.mpr_id === Number(this.convenioSeleccionado?.cvp_empresa_id));
+    const nitConv = String(empConv?.mpr_nit || this.convenioSeleccionado?.metadataAmortizacion?.nit || '').replace(/\D+/g, '');
+    const patConv = String(this.convenioSeleccionado?.metadataAmortizacion?.numeroPatronal || '').replace(/\D+/g, '');
+    if ((nitConv && limpio === nitConv) || (patConv && limpio === patConv)) {
+      this.errorComprobanteCuota =
+        '⚠ Ese número corresponde al NIT o N° Patronal del empleador. Ingrese el N° real de la Boleta Bancaria.';
+      return;
+    }
+    const seq = ++this.checkCompCuotaSeq;
+    const empId = Number(this.convenioSeleccionado?.cvp_empresa_id) || null;
+    this.checkCompCuotaTimer = setTimeout(() => {
+      this.cotizacionesService.verificarComprobanteConvenio(limpio, empId).subscribe({
+        next: res => {
+          if (seq !== this.checkCompCuotaSeq) return;
+          this.errorComprobanteCuota = res.disponible ? '' : res.mensaje;
+        },
+        error: () => {}
+      });
+    }, 220);
   }
 
   async imprimirFormularioPago30Pdf(): Promise<void> {
@@ -2247,83 +2788,127 @@ export class ConveniosPage implements OnInit {
     if (!this.ordenPago30Generada && (!this.fechaDepositoInicial || this.fechaDepositoInicial < hoy)) {
       this.fechaDepositoInicial = hoy;
     }
-    const ruta = 'convenios/empresas/' + this.empresaSeleccionada.mpr_id + '/documentos/orden-inicial';
-    const emitido = await this.imprimirEmision(ruta, 'Formulario-Pago-30.pdf', {
-      fechaReporte: this.fechaReporte, fechaDepositoInicial: this.fechaDepositoInicial,
-      numeroCuotas: this.numeroCuotas, importeInicial: this.cuotaInicial
-    }, true);
-    if (!emitido) return;
-    this.generarQrPago30();
-    if (!this.ordenPago30Generada) {
-      this.ordenPago30Generada = true;
-      this.guardarEstadoQrEmpresa();
-    }
-    this.pago30ConfirmadoBanco = true;
-    if (!this.montoDepositadoInicial || this.montoDepositadoInicial <= 0) {
-      this.montoDepositadoInicial = this.cuotaInicial;
+    this.fechaLimiteQr = this.fechaDepositoInicial || this.fechaReporte || hoy;
+    const emp = this.empresaSeleccionada;
+    const nitLimpio = String(emp.mpr_nit || 'empresa').replace(/[^a-zA-Z0-9_-]/g, '');
+    const fmt = (n: number) =>
+      Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    this.emitiendoDocumento = true;
+    try {
+      const ruta = 'convenios/empresas/' + emp.mpr_id + '/documentos/orden-inicial';
+      const respuesta = await firstValueFrom(this.emisionDocumental.cotizaciones(ruta, {
+        fechaReporte: this.fechaReporte,
+        fechaDepositoInicial: this.fechaDepositoInicial,
+        numeroCuotas: Math.max(0, Math.floor(Number(this.numeroCuotas) || 0)),
+        importeInicial: this.cuotaInicial
+      }));
+      const archivo = this.emisionDocumental.archivo(respuesta, `Orden-Deposito-30-${nitLimpio}.pdf`);
+      if (!this.ordenPago30Generada) {
+        this.ordenPago30Generada = true;
+        this.guardarEstadoQrEmpresa();
+      }
+      this.pago30ConfirmadoBanco = true;
+      if (!this.montoDepositadoInicial || this.montoDepositadoInicial <= 0) {
+        this.montoDepositadoInicial = this.cuotaInicial;
+      }
+      this.cerrarVisorDocConvenio();
+      const rawUrl = window.URL.createObjectURL(archivo.blob);
+      this.visorDocConvenio = {
+        titulo: `Orden de Depósito 30% Inicial · ${emp.mpr_razon_social}`,
+        subtitulo: `Cuenta Fiscal N° ${this.numeroCuentaFiscalPrueba} (${this.bancoDepositoInicial}) · Bs ${fmt(this.cuotaInicial)}`,
+        url: this.sanitizer.bypassSecurityTrustResourceUrl(rawUrl),
+        rawUrl,
+        blob: archivo.blob,
+        nombreArchivo: archivo.nombre,
+        esPdf: true
+      };
+    } catch (error) {
+      const detalle = error instanceof HttpErrorResponse && error.error instanceof Blob
+        ? await error.error.text().then(texto => JSON.parse(texto)?.error?.message as string | undefined).catch(() => undefined)
+        : undefined;
+      this.toast.error(detalle || 'No se pudo emitir la Orden de Depósito del 30%.');
+    } finally {
+      this.emitiendoDocumento = false;
     }
   }
 
-  private abrirVentanaImpresion(html: string, autoPrint = false): void {
-    const barraImpresion = `
-      <style>
-        .no-print-bar {
-          position: sticky; top: 0; z-index: 9999;
-          display: flex; justify-content: flex-end; gap: 10px;
-          padding: 10px 16px; margin: -20px -20px 16px -20px;
-          background: #0f172a; color: #fff; font-family: Arial, sans-serif;
-        }
-        .no-print-bar button {
-          border: none; border-radius: 6px; padding: 8px 14px;
-          font-weight: 700; cursor: pointer; font-size: 12px;
-        }
-        .no-print-bar .btn-print { background: #2563eb; color: #fff; }
-        .no-print-bar .btn-close { background: #334155; color: #e2e8f0; }
-        @media print { .no-print-bar { display: none !important; } }
-      </style>
-      <div class="no-print-bar">
-        <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
-        <button class="btn-close" onclick="window.close()">Cerrar</button>
-      </div>`;
+  cerrarVisorDocConvenio(): void {
+    if (this.visorDocConvenio?.rawUrl) {
+      window.URL.revokeObjectURL(this.visorDocConvenio.rawUrl);
+    }
+    this.visorDocConvenio = null;
+  }
 
-    const scriptAutoPrint = autoPrint
-      ? `<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 250); });</script>`
-      : '';
+  descargarVisorDocConvenio(): void {
+    if (!this.visorDocConvenio) return;
+    const a = document.createElement('a');
+    a.href = this.visorDocConvenio.rawUrl;
+    a.download = this.visorDocConvenio.nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
 
-    const htmlConBarra = html.includes('<body>')
-      ? html.replace('<body>', `<body>${barraImpresion}`).replace('</body>', `${scriptAutoPrint}</body>`)
-      : `${barraImpresion}${html}${scriptAutoPrint}`;
+  private abrirVentanaImpresion(html: string, _autoPrint = false): void {
+    // Limpiar cualquier script de auto-impresión que en navegadores embebidos (Antigravity/Electron)
+    // dispara el diálogo "Esta aplicación no admite la vista previa de impresión"
+    const htmlLimpio = html.replace(/<script>[\s\S]*?<\/script>/gi, '');
+    const matchTitle = htmlLimpio.match(/<title>(.*?)<\/title>/i);
+    const titulo = matchTitle ? matchTitle[1] : 'Vista Previa Oficial de Documento';
+    this.cerrarVisorDocConvenio();
+    const blob = new Blob([htmlLimpio], { type: 'text/html;charset=utf-8' });
+    const rawUrl = window.URL.createObjectURL(blob);
+    this.visorDocConvenio = {
+      titulo,
+      subtitulo: 'Vista previa en pantalla · Caja de Salud de Caminos y R.A.',
+      url: this.sanitizer.bypassSecurityTrustResourceUrl(rawUrl),
+      rawUrl,
+      blob,
+      nombreArchivo: `${titulo.replace(/[^a-zA-Z0-9_-]+/g, '_')}.html`,
+      esPdf: false
+    };
+  }
 
-    const blob = new Blob([htmlConBarra], { type: 'text/html;charset=utf-8' });
-    const url = window.URL.createObjectURL(blob);
-    const win = window.open(url, '_blank');
-
-    if (win) {
-      setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+  async imprimirOrdenDepositoCuotaPdf(): Promise<void> {
+    if (!this.cuotaEnPago || !this.convenioSeleccionado || this.emitiendoDocumento) return;
+    if (!this.pagoUfvDisponible || this.pagoUfvDiaDeposito <= 0) {
+      this.toast.advertencia(this.errorPagoUfv || 'Seleccione una fecha con UFV oficial publicada por el BCB.');
       return;
     }
+    const conv = this.convenioSeleccionado;
+    const cuota = this.cuotaEnPago;
+    const emp = this.empresas.find(e => e.mpr_id === conv.cvp_empresa_id);
+    const razon = conv.metadataAmortizacion?.empresaNombre || emp?.mpr_razon_social || 'EMPRESA AFILIADA';
+    const nit = conv.metadataAmortizacion?.nit || emp?.mpr_nit || 'S/N';
+    const nitLimpio = String(nit).replace(/[^a-zA-Z0-9_-]/g, '');
+    const fmt = (n: number, dec = 2) =>
+      Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-    // Fallback sin pop-up: imprimir mediante iframe oculto
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.src = url;
-    iframe.onload = () => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } finally {
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-          window.URL.revokeObjectURL(url);
-        }, 2000);
-      }
-    };
-    document.body.appendChild(iframe);
+    this.emitiendoDocumento = true;
+    try {
+      const ruta = `convenios/${conv.cvp_id}/cuotas/${cuota.id}/documentos/orden-deposito`;
+      const respuesta = await firstValueFrom(this.emisionDocumental.cotizaciones(ruta, { fechaPago: this.pagoFecha }));
+      const archivo = this.emisionDocumental.archivo(respuesta, `Orden-Cuota-${cuota.numeroCuota}-${nitLimpio}.pdf`);
+      this.cerrarVisorDocConvenio();
+      const rawUrl = window.URL.createObjectURL(archivo.blob);
+      this.visorDocConvenio = {
+        titulo: `Orden de Depósito — Cuota #${cuota.numeroCuota} (${conv.cvp_numero_convenio})`,
+        subtitulo: `${razon} · Monto exacto UFV del ${this.pagoFecha}: Bs ${fmt(this.pagoCuotaActualizadaBs)}`,
+        url: this.sanitizer.bypassSecurityTrustResourceUrl(rawUrl),
+        rawUrl,
+        blob: archivo.blob,
+        nombreArchivo: archivo.nombre,
+        esPdf: true
+      };
+    } catch (error) {
+      const detalle = error instanceof HttpErrorResponse && error.error instanceof Blob
+        ? await error.error.text().then(texto => JSON.parse(texto)?.error?.message as string | undefined).catch(() => undefined)
+        : undefined;
+      this.toast.error(detalle || 'No se pudo emitir la Orden de Depósito en el registro documental.');
+    } finally {
+      this.emitiendoDocumento = false;
+    }
   }
 
   imprimirReciboCuotaPdf(cuota: CuotaConvenio): void {
@@ -2344,6 +2929,346 @@ export class ConveniosPage implements OnInit {
 
   imprimirInformeCoactivoPdf(informe: InformeProcesoCoactivo): void {
     void this.imprimirEmision('informes-coactivos/' + informe.id + '/documento', 'Informe-coactivo.pdf');
+  }
+
+  modalInformeTecnicoAbierto = false;
+  guardandoInformeTecnico = false;
+  convenioInformeTecnico: ConvenioPago | null = null;
+  formInformeTecnico = {
+    citeInformeTecnico: '',
+    hojaRuta: '',
+    fechaHojaRuta: new Date().toISOString().slice(0, 10),
+    numeroReciboOficial: '',
+    fechaReciboOficial: new Date().toISOString().slice(0, 10),
+    numeroDepositoInicial: '',
+    notaCargoNumero: '',
+    matriculaSeprec: '',
+    testimonioPoder: '',
+    testimonioConstitucion: '',
+    requisitos: [] as Array<{ id: string; label: string; checked: boolean }>
+  };
+
+  imprimirInformeTecnicoPdf(convenio: ConvenioPago): void {
+    const meta = convenio.metadataAmortizacion;
+    const fechaBase = String(meta?.fechaReporte || convenio.cvp_fecha_suscripcion || new Date().toISOString()).slice(0, 10);
+    const gestion = fechaBase.slice(0, 4);
+    const guardados = new Set((meta?.requisitosPresentados || []).map(r => r.toLowerCase()));
+    this.convenioInformeTecnico = convenio;
+    this.formInformeTecnico = {
+      citeInformeTecnico: meta?.citeInformeTecnico || `DGE/DNSEG/COT-LP OFICINA NACIONAL/CONVENIO/INF. Nº${String(convenio.cvp_id).padStart(3, '0')}/${gestion}`,
+      hojaRuta: meta?.hojaRuta || '',
+      fechaHojaRuta: String(meta?.fechaHojaRuta || fechaBase).slice(0, 10),
+      numeroReciboOficial: meta?.numeroReciboOficial || '',
+      fechaReciboOficial: String(meta?.fechaReciboOficial || meta?.fechaDepositoInicial || fechaBase).slice(0, 10),
+      numeroDepositoInicial: meta?.numeroDepositoInicial || '',
+      notaCargoNumero: meta?.notaCargoNumero || '',
+      matriculaSeprec: meta?.matriculaSeprec || '',
+      testimonioPoder: meta?.testimonioPoder || '',
+      testimonioConstitucion: meta?.testimonioConstitucion || '',
+      requisitos: this.requisitosInformeChecklist.map(r => ({
+        ...r,
+        checked: guardados.size > 0 ? guardados.has(r.label.toLowerCase()) : true
+      }))
+    };
+    this.modalInformeTecnicoAbierto = true;
+  }
+
+  cerrarModalInformeTecnico(): void {
+    this.modalInformeTecnicoAbierto = false;
+    this.convenioInformeTecnico = null;
+  }
+
+  async guardarYEmitirInformeTecnicoPdf(): Promise<void> {
+    if (!this.convenioInformeTecnico || this.guardandoInformeTecnico) return;
+    const conv = this.convenioInformeTecnico;
+    this.guardandoInformeTecnico = true;
+    try {
+      const actualizado = await firstValueFrom(
+        this.cotizacionesService.actualizarInformeTecnicoConvenio(conv.cvp_id, {
+          citeInformeTecnico: this.formInformeTecnico.citeInformeTecnico.trim(),
+          hojaRuta: this.formInformeTecnico.hojaRuta.trim(),
+          fechaHojaRuta: this.formInformeTecnico.fechaHojaRuta,
+          numeroReciboOficial: this.formInformeTecnico.numeroReciboOficial.trim(),
+          fechaReciboOficial: this.formInformeTecnico.fechaReciboOficial,
+          numeroDepositoInicial: this.formInformeTecnico.numeroDepositoInicial.trim(),
+          notaCargoNumero: this.formInformeTecnico.notaCargoNumero.trim(),
+          matriculaSeprec: this.formInformeTecnico.matriculaSeprec.trim(),
+          testimonioPoder: this.formInformeTecnico.testimonioPoder.trim(),
+          testimonioConstitucion: this.formInformeTecnico.testimonioConstitucion.trim(),
+          requisitosPresentados: this.formInformeTecnico.requisitos.filter(r => r.checked).map(r => r.label)
+        })
+      );
+      this.conveniosRegistrados = this.conveniosRegistrados.map(item =>
+        item.cvp_id === actualizado.cvp_id ? { ...item, ...actualizado } : item
+      );
+      if (this.convenioSeleccionado?.cvp_id === actualizado.cvp_id) {
+        this.convenioSeleccionado = { ...this.convenioSeleccionado, ...actualizado };
+      }
+      this.cerrarModalInformeTecnico();
+      await this.imprimirEmision(
+        'convenios/' + conv.cvp_id + '/documentos/informe-tecnico',
+        `Informe-Tecnico-${conv.cvp_numero_convenio}.pdf`
+      );
+    } catch (err: unknown) {
+      const msg = (err as { error?: { error?: { message?: string } } })?.error?.error?.message;
+      this.toast.error(msg || 'No se pudieron guardar los datos del Informe Técnico.');
+    } finally {
+      this.guardandoInformeTecnico = false;
+    }
+  }
+
+  get kardexCobroConceptos(): Array<{
+    clave: string;
+    concepto: string;
+    montoBs: number;
+    esDescuento?: boolean;
+    esTotal?: boolean;
+    normaLegal: string;
+    formula: string;
+    explicacion: string;
+  }> {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv || !meta) return [];
+    const tasaAnual = Number(meta.tasaInteresAnual || 0.0999);
+    const items: Array<{
+      clave: string;
+      concepto: string;
+      montoBs: number;
+      esDescuento?: boolean;
+      esTotal?: boolean;
+      normaLegal: string;
+      formula: string;
+      explicacion: string;
+    }> = [
+      {
+        clave: 'aportes',
+        concepto: 'Aportes Patronales Devengados (10% + Nivelación SMN)',
+        montoBs: Number(meta.aportesDevengados || 0),
+        normaLegal: 'Código de Seguridad Social (Ley 14/12/1956) · D.S. 05315 Arts. 436 y 438 · D.L. 11477 · D.L. 13214 (Ley 006) · R.A. ASUSS N° 035/2026',
+        formula: '10% Total Ganado + 10% Diferencia (SMN Bs 3.300 - Haber Básico)',
+        explicacion:
+          'Corresponde al 10% obligatorio sobre las planillas salariales adeudadas dentro del plazo de 30 días de vencido el mes (Art. 436 D.S. 05315), incluyendo nivelación al Salario Mínimo Nacional cuando corresponde (o por tasación si existe Informe Coactivo).'
+      },
+      {
+        clave: 'actualizaciones',
+        concepto: 'Mantenimiento de Valor / Actualización UFV',
+        montoBs: Number(meta.actualizaciones || 0),
+        normaLegal: 'Ley N° 2434 (21/12/2002) · D.S. N° 25714 Art. 2 par. I inc. b)',
+        formula: 'Aporte Devengado × ((UFV Fecha Corte / UFV Vencimiento) - 1)',
+        explicacion:
+          'Actualización y mantenimiento de valor por la variación diaria de la Unidad de Fomento a la Vivienda (UFV) publicada por el BCB desde el vencimiento de cada período en mora hasta la fecha de liquidación.'
+      },
+      {
+        clave: 'intereses',
+        concepto: `Intereses por Mora (${(tasaAnual * 100).toFixed(2)}% anual BCB)`,
+        montoBs: Number(meta.intereses || 0),
+        normaLegal: 'D.S. N° 25714 (23/03/2000) Art. 2 par. I inc. a) · Tasa Activa Referencial BCB',
+        formula: 'Aporte Actualizado × (Tasa Anual / 360) × Días de Mora',
+        explicacion:
+          'Interés equivalente a la tasa activa bancaria comercial promedio nominal publicada por el BCB, aplicado día a día por pago fuera de término.'
+      },
+      {
+        clave: 'multas',
+        concepto: 'Multas Legales (10% s/Interés + 1% No Presentación)',
+        montoBs: Number(meta.multas || 0),
+        normaLegal: 'D.S. N° 25714 Art. 2 par. I incs. c) y e) · Reglamento Interno de Cotizaciones CSCyRA',
+        formula: '10% sobre Intereses (inc. c) + 1% sobre Aportes por entrega fuera de 30 días (inc. e)',
+        explicacion:
+          'Multa equivalente al 10% de los intereses devengados (inc. c) y/o multa igual al 1% mensual por incumplimiento en la entrega de planillas dentro de los 30 días de vencido el mes (inc. e).'
+      },
+      {
+        clave: 'gastos_judiciales',
+        concepto: 'Gastos Administrativos / Coactivos (3% Nota de Cargo)',
+        montoBs: Number(meta.gastosJudiciales || 0),
+        normaLegal: 'Reglamento de Cobranza Coactiva CSCyRA / D.S. 25714',
+        formula: '3% sobre Subtotal Liquidado cuando existe Nota de Cargo o Proceso Coactivo',
+        explicacion:
+          'Recargo procesal aplicado cuando la deuda cuenta con Nota de Cargo emitida o derivación a cobranza coactiva.'
+      },
+      {
+        clave: 'deposito_30',
+        concepto: 'Menos: Depósito Inicial Obligatorio (30%) ya Pagado',
+        montoBs: -Math.abs(Number(conv.cvp_cuota_inicial || 0)),
+        esDescuento: true,
+        normaLegal: 'D.S. N° 25714 (Art. de Suscripción de Convenio)',
+        formula: '30% × Subtotal Deuda Liquidada',
+        explicacion:
+          'Pago inicial obligatorio del 30% depositado en Banco Unión S.A. para formalizar el Plan de Pagos; se descuenta del total adeudado.'
+      },
+      {
+        clave: 'saldo_amortizar',
+        concepto: 'Importe Total por Amortizar (70% en Cuotas)',
+        montoBs: Number(meta.importeTotalFinanciar || 0),
+        esTotal: true,
+        normaLegal: 'D.S. N° 25714 (Tabla de Amortización en Bs y UFVs)',
+        formula: 'Subtotal Deuda Liquidada - Depósito Inicial 30%',
+        explicacion:
+          'Saldo de capital que el empleador adeuda y amortiza en cuotas mensuales iguales en UFVs con interés mensual del 1% (0.01).'
+      }
+    ];
+    return items.filter(i => i.esTotal || i.esDescuento || Math.abs(i.montoBs) > 0);
+  }
+
+  get kardexCobroCuotasPendientes(): CuotaConvenio[] {
+    return (this.convenioSeleccionado?.cuotas || []).filter(c => c.estado !== 'PAGADA');
+  }
+
+  get kardexPagadosMovimientos(): Array<{
+    tipo: 'INICIAL_30' | 'CUOTA';
+    titulo: string;
+    fechaPago: string;
+    comprobante: string;
+    ufvBase: number;
+    ufvDeposito: number;
+    capitalBs: number;
+    interesBs: number;
+    diferenciaUfvBs: number;
+    totalPagadoBs: number;
+    acumuladoBs: number;
+    cuota?: CuotaConvenio;
+  }> {
+    const conv = this.convenioSeleccionado;
+    if (!conv) return [];
+    const meta = conv.metadataAmortizacion;
+    const ufvBaseDefault = Number(meta?.ufvReporte || 0);
+    const movimientos: Array<{
+      tipo: 'INICIAL_30' | 'CUOTA';
+      titulo: string;
+      fechaPago: string;
+      comprobante: string;
+      ufvBase: number;
+      ufvDeposito: number;
+      capitalBs: number;
+      interesBs: number;
+      diferenciaUfvBs: number;
+      totalPagadoBs: number;
+      acumuladoBs: number;
+      cuota?: CuotaConvenio;
+    }> = [];
+
+    let acumulado = 0;
+    const inicial = Number(conv.cvp_cuota_inicial || 0);
+    if (inicial > 0) {
+      acumulado += inicial;
+      movimientos.push({
+        tipo: 'INICIAL_30',
+        titulo: 'Depósito Inicial Obligatorio (30%)',
+        fechaPago: String(meta?.fechaDepositoInicial || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+        comprobante: 'Banco Unión S.A. · Cta. 1-0000004928124',
+        ufvBase: ufvBaseDefault,
+        ufvDeposito: ufvBaseDefault,
+        capitalBs: inicial,
+        interesBs: 0,
+        diferenciaUfvBs: 0,
+        totalPagadoBs: inicial,
+        acumuladoBs: Number(acumulado.toFixed(2))
+      });
+    }
+
+    const cuotasPagadas = (conv.cuotas || [])
+      .filter(c => c.estado === 'PAGADA')
+      .sort((a, b) => a.numeroCuota - b.numeroCuota);
+
+    for (const c of cuotasPagadas) {
+      const pagado = Number(c.montoPagado || c.cuotaActualizadaBs || c.totalCuota || 0);
+      const difUfv = Number(c.diferenciaUfvBs ?? (pagado - Number(c.totalCuota || 0)));
+      acumulado += pagado;
+      movimientos.push({
+        tipo: 'CUOTA',
+        titulo: `Cuota #${c.numeroCuota} de ${conv.cvp_numero_cuotas}`,
+        fechaPago: String(c.fechaPago || c.fechaVencimiento || '').slice(0, 10),
+        comprobante: String(c.observaciones || 'Verificado en Ventanilla CSCyRA'),
+        ufvBase: Number(c.ufvBase || ufvBaseDefault),
+        ufvDeposito: Number(c.ufvDiaDeposito || c.ufvBase || ufvBaseDefault),
+        capitalBs: Number(c.capitalCuota || 0),
+        interesBs: Number(c.interesCuota || 0),
+        diferenciaUfvBs: difUfv,
+        totalPagadoBs: pagado,
+        acumuladoBs: Number(acumulado.toFixed(2)),
+        cuota: c
+      });
+    }
+
+    return movimientos;
+  }
+
+  get totalPagadoKardex(): number {
+    const movs = this.kardexPagadosMovimientos;
+    return movs.length ? movs[movs.length - 1].acumuladoBs : 0;
+  }
+
+  get totalCapitalAmortizadoKardex(): number {
+    return (this.convenioSeleccionado?.cuotas || [])
+      .filter(c => c.estado === 'PAGADA')
+      .reduce((acc, c) => acc + Number(c.capitalCuota || 0), 0);
+  }
+
+  get saldoPorAmortizarKardex(): number {
+    const total = Number(this.convenioSeleccionado?.metadataAmortizacion?.importeTotalFinanciar || 0);
+    return Math.max(0, Number((total - this.totalCapitalAmortizadoKardex).toFixed(2)));
+  }
+
+  abrirMotivoCobroConcepto(item: {
+    concepto: string;
+    montoBs: number;
+    normaLegal: string;
+    formula: string;
+    explicacion: string;
+  }): void {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv) return;
+    this.kardexMotivoSeleccionado = {
+      titulo: item.concepto,
+      subtitulo: `Convenio ${conv.cvp_numero_convenio} · ${this.obtenerNombreEmpresa(conv.cvp_empresa_id)}`,
+      normaLegal: item.normaLegal,
+      montoBs: Math.abs(item.montoBs),
+      formula: item.formula,
+      explicacion: item.explicacion,
+      periodos: meta?.notaPeriodoDeuda || 'Períodos en mora incluidos en la liquidación del convenio',
+      respaldoCoactivo: [meta?.notaCargoNumero, meta?.citeInformeTecnico, meta?.hojaRuta].filter(Boolean).join(' · ') || 'Liquidación oficial CSCyRA',
+      fechaCorte: String(meta?.fechaReporte || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+      ufvCorte: Number(meta?.ufvReporte || 0)
+    };
+  }
+
+  abrirMotivoCobroCuota(cuota: CuotaConvenio): void {
+    const conv = this.convenioSeleccionado;
+    const meta = conv?.metadataAmortizacion;
+    if (!conv) return;
+    const fmt = (n: number) => Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.kardexMotivoSeleccionado = {
+      titulo: `Cuota #${cuota.numeroCuota} de ${conv.cvp_numero_cuotas} (${cuota.estado})`,
+      subtitulo: `Vencimiento: ${String(cuota.fechaVencimiento || '').slice(0, 10)} · ${this.obtenerNombreEmpresa(conv.cvp_empresa_id)}`,
+      normaLegal: 'D.S. N° 25714 (Interés 1% mensual) + Ley N° 2434 (Actualización UFV)',
+      montoBs: Number(cuota.totalCuota || 0),
+      formula: `Capital Bs ${fmt(cuota.capitalCuota)} + Interés 1% Bs ${fmt(cuota.interesCuota)} = Base Bs ${fmt(cuota.totalCuota)} (${fmt(cuota.cuotaUfv || 0)} UFVs)`,
+      explicacion:
+        `Esta cuota amortiza Bs ${fmt(cuota.capitalCuota)} del saldo de capital inicial (Bs ${fmt(cuota.saldoInicialCuota)}) más el 1% mensual de interés de convenio. Al momento de pagar en banco se actualiza según la UFV oficial del BCB del día de depósito.`,
+      periodos: meta?.notaPeriodoDeuda || 'Períodos en mora del convenio',
+      respaldoCoactivo: [meta?.notaCargoNumero, meta?.citeInformeTecnico].filter(Boolean).join(' · ') || 'Tabla de Amortización suscrita',
+      fechaCorte: String(meta?.fechaReporte || conv.cvp_fecha_suscripcion || '').slice(0, 10),
+      ufvCorte: Number(cuota.ufvBase || meta?.ufvReporte || 0)
+    };
+  }
+
+  cerrarMotivoCobro(): void {
+    this.kardexMotivoSeleccionado = null;
+  }
+
+  desplazarTablaCuotas(deltaX: number): void {
+    const contenedor = document.getElementById('tabla-cuotas-scroll');
+    if (!contenedor) return;
+    contenedor.scrollBy({ left: deltaX, behavior: 'smooth' });
+  }
+
+  irAReportesMoraEmpresa(): void {
+    const empresaId = this.convenioSeleccionado?.cvp_empresa_id || this.empresaSeleccionada?.mpr_id || undefined;
+    this.kardexMotivoSeleccionado = null;
+    void this.router.navigate(['/cotizaciones/reportes-generales/detalle-mora'], {
+      queryParams: empresaId ? { empresaId, vista: 'periodos' } : undefined
+    });
   }
 
   private async imprimirEmision(ruta: string, fichero: string, datos: object = {}, descargar = false): Promise<boolean> {
