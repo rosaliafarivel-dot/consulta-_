@@ -437,20 +437,26 @@
     color: var(--ref-green-700);
     background: var(--ref-green-050);
   }
-  .status-badge.presentada {
+  .status-badge.presentada,
+  .status-badge.en_revision {
     color: var(--ref-blue-800);
     background: var(--ref-blue-050);
   }
-  .status-badge.en_mora,
   .status-badge.observada,
+  .status-badge.saldo_pendiente {
+    color: var(--ref-amber-700);
+    background: var(--ref-amber-050);
+  }
+  .status-badge.en_mora,
   .status-badge.rechazada {
     color: var(--ref-red-700);
     background: var(--ref-red-050);
   }
+  .status-badge.borrador,
   .status-badge.en_curso,
   .status-badge.pendiente {
-    color: var(--ref-amber-700);
-    background: var(--ref-amber-050);
+    color: var(--text-secondary, #475569);
+    background: var(--ref-neutral-100, rgba(148, 163, 184, 0.16));
   }
   .rechazo-nota {
     display: block;

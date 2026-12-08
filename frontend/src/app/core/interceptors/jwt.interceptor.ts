@@ -40,7 +40,7 @@ export class JwtInterceptor implements HttpInterceptor {
         try { return JSON.parse(sessionStorage.getItem('integra_portal_empleador') || 'null')?.token; }
         catch { return undefined; }
       };
-      const esLogin = ruta === `${api}/portal-empleador/auth`;
+      const esLogin = ruta === `${api}/portal-empleador/auth` || ruta === `${api}/portal-empleador/accesos-demo/auth`;
       const token = tokenActual();
       const peticionPortal = token && !esLogin ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
       // Una sesión patronal no cierra ni sustituye la sesión institucional de otra pestaña.

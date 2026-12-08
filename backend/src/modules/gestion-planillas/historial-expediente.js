@@ -18,6 +18,7 @@ const operaciones = {
   PAGO_OPERACION_RETIRAR: ['general', 'Se retiró un comprobante de pago.'],
   PAGO_OPERACION_ADJUNTAR: ['informativo', 'Se adjuntó evidencia a un comprobante de pago.'],
   OPERACION_APROBADA: ['aceptado', 'Se regularizaron los periodos y se emitió un recibo único.'],
+  CIERRE_OPERACION_OBSERVADA: ['general', 'Se observó la revisión de los períodos seleccionados.'],
   CIERRE_OPERACION_RECHAZADA: ['rechazado', 'Se rechazó la revisión de los periodos seleccionados.'],
 };
 const estados = { ACEPTADO: 'Aceptado', RECHAZADO: 'Rechazado', EN_REVISION: 'En revisión' };
@@ -121,7 +122,9 @@ async function consultar(id, pagina) {
   const usuarios = ids.length ? await prisma.usuario.findMany({ where: { id: { in: ids } }, select: { id: true, nombre: true, apellido: true } }) : [];
   const funcionarios = new Map(usuarios.map(u => [u.id, `${u.nombre} ${u.apellido}`.trim()]));
   const entradas = [...historialDocumental(d.verificaciones), ...historialOperativo(d.eventos, funcionarios)];
-  if (['APROBADA', 'RECHAZADA'].includes(d.decision?.tipo)) {
+  if (d.decision?.tipo === 'OBSERVADA') {
+    entradas.unshift(entrada(d.decision, 'general', 'Se observó la declaración.', null, detalleTexto('Motivo', d.decision.motivo)));
+  } else if (['APROBADA', 'RECHAZADA'].includes(d.decision?.tipo)) {
     const rechazada = d.decision.tipo === 'RECHAZADA';
     entradas.unshift(entrada(d.decision, rechazada ? 'rechazado' : 'aceptado', rechazada ? 'Se rechazó la declaración.' : 'Se aprobó la declaración.',
       null, detalleTexto('Motivo', rechazada ? d.decision.motivo : null)));

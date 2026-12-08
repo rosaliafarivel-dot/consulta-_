@@ -48,6 +48,8 @@ export interface DiagnosticoPeriodosPortal {
   enMoraCount: number;
   pendientesCount: number;
   rechazadasCount: number;
+  rechazadasSoloCount?: number;
+  observadasCount?: number;
   periodoSugerido: {
     gestion: number;
     mes: number;
@@ -532,6 +534,18 @@ export class CotizacionesService {
     return this.http
       .get<{ data: any[] }>(`${this.base}/portal-empleador/empresas-demo`)
       .pipe(map(res => res.data));
+  }
+
+  listarAccesosDemo() {
+    return this.http.get<{ data: { patronal: string; empresa: string; nit: string }[] }>(
+      `${this.base}/portal-empleador/accesos-demo`
+    ).pipe(map(res => res.data));
+  }
+
+  iniciarAccesoDemo(numeroPatronal: string) {
+    return this.http.post<{ data: { token: string; empresa: EmpresaPortal } }>(
+      `${this.base}/portal-empleador/accesos-demo/auth`, { numeroPatronal }
+    ).pipe(map(res => res.data));
   }
 
   autogenerarPlanillaPortal(empresaId: number, gestion?: number, mes?: number): Observable<any> {

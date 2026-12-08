@@ -22,6 +22,7 @@ async function preparar({ tablasAdicionales = [] } = {}) {
     'gestion_reservas_comprobantes', 'gestion_decisiones', 'gestion_recibos',
     'gestion_operaciones', 'gestion_operacion_periodos', 'gestion_operacion_comprobantes',
     'gestion_operacion_evidencias', 'gestion_eventos',
+    'portal_planilla_validacion', 'portal_planilla_validacion_evento',
     ...tablasAdicionales,
   ])) {
     await p.$executeRawUnsafe(`CREATE TABLE "${esquema}"."${tabla}" (LIKE public."${tabla}" INCLUDING ALL)`);
@@ -37,7 +38,8 @@ async function preparar({ tablasAdicionales = [] } = {}) {
   const sqlVistas = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261128210000_cotizaciones_vistas_y_controles/migration.sql'), 'utf8');
   const sqlDocumentos = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261202150000_trazabilidad_documental/migration.sql'), 'utf8');
   const sqlPagadores = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261204150000_gestion_representante_pagador/migration.sql'), 'utf8');
-  for (const rawSql of [idxTriggers >= 0 ? sqlBase.slice(idxTriggers) : '', sqlVistas, sqlDocumentos, sqlPagadores]) {
+  const sqlObservadas = fs.readFileSync(path.join(__dirname, '../../../prisma/migrations/20261207120000_rectificar_declaracion_observada/migration.sql'), 'utf8');
+  for (const rawSql of [idxTriggers >= 0 ? sqlBase.slice(idxTriggers) : '', sqlVistas, sqlDocumentos, sqlPagadores, sqlObservadas]) {
     const sql = rawSql.replace(/^(?:--.*|BEGIN;|COMMIT;)$/gm, '');
     let inicio = 0, bloque = false;
     await p.$transaction(async tx => {

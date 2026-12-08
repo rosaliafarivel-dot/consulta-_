@@ -28,8 +28,10 @@ describe('Gestión de Planillas: revisión', () => {
   let ionicInicializado = false;
   beforeEach(async () => {
     cambios = new Subject();
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion']);
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'rechazadas', 'listarRechazadas', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
+    api.rechazadas.and.returnValue(of([]));
+    api.listarRechazadas.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1 }));
     api.listar.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1, resumen: { pendientes: 0, dentro: 0, mora: 0, aprobadas: 0, rechazadas: 0 }, consultadoEn: '2026-11-11', puedeRevisar: true }));
     TestBed.configureTestingModule({ declarations: [CotizacionesPage, PlanillasPage, SeguimientoPlanillasComponent, RevisionOperacionComponent], imports: [CommonModule, FormsModule, HttpClientTestingModule, RouterTestingModule, IonicModule.forRoot({ mode: 'md', animated: false })], providers: [
       { provide: TiempoRealPlanillasService, useValue: { observar: () => cambios } }, { provide: GestionPlanillasService, useValue: api },
@@ -398,9 +400,9 @@ describe('Gestión de Planillas: revisión', () => {
     api.detalle.and.returnValue(of({ ...declaracion(), id: 'otro', requisitos: [] })); c.cargar('otro');
     expect(c.confirmacion).toBeNull(); expect(c.motivo).toBe(''); expect(c.edicion(r).observaciones).toBe(''); expect(c.pendientesDocumentales).toBeFalse(); fixture.destroy();
   });
-  it('renderiza sólo las tres pestañas solicitadas y transfiere el identificador sin otra búsqueda', () => {
+  it('renderiza las cuatro pestañas institucionales y transfiere el identificador sin otra búsqueda', () => {
     const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.pestanas button').length).toBe(3);
+    expect(fixture.nativeElement.querySelectorAll('.pestanas button').length).toBe(4);
     api.detalle.and.returnValue(of(declaracion())); fixture.componentInstance.abrir('exacto', 'seguimiento'); fixture.detectChanges();
     expect(api.detalle).toHaveBeenCalledWith('exacto'); expect(api.buscar).not.toHaveBeenCalled(); expect(fixture.componentInstance.vista).toBe('revision');
     expect(fixture.nativeElement.textContent).toContain('Empresa QA'); fixture.destroy();
@@ -409,7 +411,9 @@ describe('Gestión de Planillas: revisión', () => {
     const fixture = TestBed.createComponent(PlanillasPage); fixture.detectChanges();
     const elemento = fixture.nativeElement as HTMLElement;
     const tabs = Array.from(elemento.querySelectorAll<HTMLButtonElement>('.pestanas button'));
-    expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Seguimiento de Planillas', 'Búsqueda General de Declaratoria', 'Historial de Empresa']);
+    expect(tabs.map(tab => tab.textContent?.trim())).toEqual([
+      'Seguimiento de Planillas', 'Búsqueda General de Declaratoria', 'Historial de Empresa', 'Historial de declaraciones rechazadas',
+    ]);
     const pagina = fixture.componentInstance as unknown as Record<string, unknown>;
     for (const metodo of ['abrirNuevaPlanillaManual', 'guardarPlanillaManual', 'cargarRecibosTesoreria', 'confirmarEmisionReciboOficial']) expect(pagina[metodo]).toBeUndefined();
     expect(elemento.querySelector('.manual-container, .tesoreria-container')).toBeNull();
@@ -632,6 +636,7 @@ describe('Gestión de Planillas: revisión', () => {
 
   it('previsualiza los tres PDF oficiales y conserva la edición aunque falle una consulta', async () => {
     const fixture = TestBed.createComponent(PlanillasPage), c = fixture.componentInstance;
+    const crearUrl = spyOn(URL, 'createObjectURL').and.callThrough();
     const tipos = ['COT01', 'PLANILLAS', 'LIQUIDACION'] as const;
     const requisitos: RequisitoGestion[] = tipos.map(tipo => ({ tipo, nombre: tipo, origen: 'DIGITAL', fuenteDisponible: true,
       aplica: true, disponible: true, verificado: false, archivos: [], verificacion: null }));
@@ -659,7 +664,8 @@ describe('Gestión de Planillas: revisión', () => {
     for (const r of requisitos) {
       await c.abrirDocumentoPortal(r);
       expect(c.visor?.mime).withContext(r.tipo).toBe('application/pdf');
-      if (c.visor) expect((await (await fetch(c.visor.url)).text()).slice(0, 5)).toBe('%PDF-');
+      const documento = crearUrl.calls.mostRecent().args[0] as Blob;
+      expect((await documento.text()).slice(0, 5)).toBe('%PDF-');
       if (r.tipo === 'COT01') {
         const abierto = new Promise<void>(resolver => modal.addEventListener('ionModalDidPresent', () => resolver(), { once: true }));
         fixture.detectChanges();
@@ -751,5 +757,58 @@ describe('Gestión de Planillas: revisión', () => {
       muestra.remove();
       root.classList.toggle('ion-palette-dark', oscuroAnterior);
     }
+  });
+
+  it('permite consultar el Historial de declaraciones rechazadas desde la pestaña interna y desde el detalle', () => {
+    const versionRechazada = {
+      id: 'dec-v1',
+      codigo: 'NTC-LP-26-000101',
+      periodo: '2026-01',
+      version: 1,
+      totalVersiones: 2,
+      empresa: { id: 77, razonSocial: 'Ministerio Ficticio QA', nit: '10203040', numeroPatronal: '900-01-0077', tipoEmpleador: 'PUBLICO' },
+      presentadoEn: '2026-02-10T10:00:00Z',
+      rechazadoEn: '2026-02-11T15:30:00Z',
+      funcionario: 'Revisor Institucional QA',
+      motivo: 'Inconsistencia en comprobante bancario',
+      observacionesInstitucionales: {
+        justificacionExcepcional: 'Revisión con nota interna de auditoría',
+        documentos: [{ tipo: 'PAGO', nombre: 'Comprobante de pago', estadoRevision: 'RECHAZADO', observaciones: 'Falta sello legible' }],
+      },
+      datosSalariales: { dependientes: 1, totalHaberBasico: 3500, totalGanadoGlobal: 3500, subtotalPlanillaGeneral: 350, subtotalPlanillaDiferencia: 0, trabajadoresBajoSmn: 0, convalidacion: { id: 'conv-1', version: 2, nombreArchivo: 'planilla.xlsx' } },
+      nomina: [{ ciTrabajador: '990001', nombreTrabajador: 'Persona Ficticia', cargo: 'Técnico', haberBasico: '3500.00', totalGanado: '3500.00', montoAporte: '350.00' }],
+      importes: { aporte: '350.00', complementarios: '0.00', recargos: '0.00', actualizacion: 0, intereses: 0, multas: 0, total: '350.00' },
+      documentos: [],
+      documentosEmitidos: [{ uuid: '00000000-0000-4000-8000-000000000099', codigo: 'DOC-2026-QA', tipo: 'COT_01', titulo: 'Formulario COT-01', version: 1, estado: 'SUSTITUIDO', emitidoEn: '2026-02-10T10:05:00Z' }],
+      representantes: [{ version: 1, tipo: 'OTRO', nombre: 'Pagador Histórico QA', documento: '887766' }],
+      sustituidaPor: 'dec-v2',
+      versionSustituta: { id: 'dec-v2', codigo: 'NTC-LP-26-000102', version: 2, estado: 'PENDIENTE', recibidoEn: '2026-02-12T09:00:00Z' },
+      estadoVigente: 'PENDIENTE',
+      codigoVigente: 'NTC-LP-26-000102',
+      idVigente: 'dec-v2',
+    };
+    api.listarRechazadas.and.returnValue(of({ registros: [versionRechazada], total: 1, pagina: 1, paginas: 1 }));
+    api.rechazadas.and.returnValue(of([versionRechazada]));
+    const fixture = TestBed.createComponent(PlanillasPage);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const tabBtn = Array.from(root.querySelectorAll<HTMLButtonElement>('.pestanas button'))
+      .find(b => b.textContent?.includes('Historial de declaraciones rechazadas'))!;
+    expect(tabBtn).toBeTruthy();
+    tabBtn.click();
+    fixture.detectChanges();
+
+    expect(api.listarRechazadas).toHaveBeenCalled();
+    const card = root.querySelector('.version-rechazada-card')!;
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain('Ministerio Ficticio QA');
+    expect(card.textContent).toContain('900-01-0077');
+    expect(card.textContent).toContain('Pública');
+    expect(card.textContent).toContain('NTC-LP-26-000101');
+    expect(card.textContent).toContain('Revisor Institucional QA');
+    expect(card.textContent).toContain('Inconsistencia en comprobante bancario');
+    expect(card.textContent).toContain('Pagador Histórico QA');
+    expect(card.textContent).toContain('NTC-LP-26-000102');
   });
 });

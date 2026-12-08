@@ -5,8 +5,89 @@ import { environment } from '../../../../environments/environment';
 import type { ExpedienteDocumentalPortal } from './documentos-portal';
 import { AccionDocumento, CambioComprobante, ConsultaGestion, DeclaracionGestion, DisponibilidadComprobante, EmpresaGestion, FiltrosGestion, HistorialExpediente, OperacionPlanillas, PagoGestion, SeleccionGestion, TipoRequisito } from './gestion-planillas.model';
 
+export interface VersionRechazadaGestion {
+  id: string;
+  codigo: string;
+  periodo: string;
+  version: number;
+  totalVersiones?: number;
+  empresa?: {
+    id: number;
+    razonSocial: string;
+    nit: string;
+    numeroPatronal: string | null;
+    tipoEmpleador: string;
+  };
+  presentadoEn?: string;
+  recibidoEn?: string;
+  rechazadoEn: string | null;
+  funcionario?: string | null;
+  motivo: string | null;
+  observacionesInstitucionales?: {
+    justificacionExcepcional: string | null;
+    documentos: { tipo: string; nombre: string; estadoRevision: string; observaciones: string | null }[];
+  };
+  datosSalariales?: {
+    dependientes: number;
+    totalHaberBasico: number | string | null;
+    totalGanadoGlobal: number | string | null;
+    subtotalPlanillaGeneral: number | string | null;
+    subtotalPlanillaDiferencia: number | string | null;
+    trabajadoresBajoSmn: number | null;
+    convalidacion: { id: string; version: number; nombreArchivo?: string; fechaConvalidacion?: string } | null;
+  };
+  nomina?: any[];
+  importes?: {
+    aporte: string;
+    complementarios: string;
+    recargos: string;
+    actualizacion: number | string | null;
+    intereses: number | string | null;
+    multas: number | string | null;
+    total: string;
+  };
+  documentos?: any[];
+  documentosEmitidos?: {
+    uuid: string;
+    codigo: string;
+    tipo: string;
+    titulo: string;
+    version: number;
+    estado: string;
+    emitidoEn: string;
+    expedienteCodigo?: string;
+  }[];
+  representantes?: {
+    version: number;
+    tipo: string;
+    nombre: string;
+    documento: string;
+    complemento?: string | null;
+    fecha?: string;
+  }[];
+  sustituidaPor: string | null;
+  versionSustituta?: {
+    id: string;
+    codigo: string;
+    version: number;
+    estado: string;
+    recibidoEn: string;
+  } | null;
+  estadoVigente: string;
+  codigoVigente?: string;
+  idVigente?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class GestionPlanillasService {
+  rechazadas(id: string) {
+    return this.http.get<{ data: VersionRechazadaGestion[] }>(`${this.base}/${encodeURIComponent(id)}/rechazadas`).pipe(map(r => r.data));
+  }
+  listarRechazadas(filtros: { q?: string; periodo?: string; tipoEmpleador?: string; pagina?: number } = {}) {
+    let params = new HttpParams();
+    Object.entries(filtros).forEach(([k, v]) => { if (v !== '' && v !== undefined && v !== null) params = params.set(k, String(v)); });
+    return this.http.get<{ data: { registros: VersionRechazadaGestion[]; total: number; pagina: number; paginas: number } }>(`${this.base}/rechazadas`, { params }).pipe(map(r => r.data));
+  }
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/cotizaciones/gestion-planillas`;
   sesion() { return this.http.get<{ data: { puedeRevisar: boolean; nombre: string } }>(`${this.base}/sesion`).pipe(map(r => r.data)); }
@@ -83,7 +164,7 @@ export class GestionPlanillasService {
   reciboInstitucional(id: string, uuid: string) {
     return this.http.get(`${this.base}/operaciones/${id}/recibos/${uuid}`, { responseType: 'blob' });
   }
-  decidirOperacion(op: OperacionPlanillas, tipo: 'APROBADA' | 'RECHAZADA', motivo: string, claveOperacion: string, revisionRecibos?: string) {
+  decidirOperacion(op: OperacionPlanillas, tipo: 'APROBADA' | 'RECHAZADA' | 'OBSERVADA', motivo: string, claveOperacion: string, revisionRecibos?: string) {
     return this.http.post<{ data: OperacionPlanillas }>(`${this.base}/operaciones/${op.id}/decision`, { revision: op.revision, tipo, motivo, claveOperacion, confirmado: true, revisionRecibos }).pipe(map(r => r.data));
   }
 }

@@ -874,6 +874,7 @@ async function declararPlanillaEnLineaPortal(empresaId, payload, req = null) {
 async function prepararDeclaracionPortal(id, payload, req) {
   rechazarUfvManual(payload);
   const empresa = await validarEmpresa(id);
+  const convalidacion = await require('../validacion-planillas/convalidacion').exigir(prisma, empresa, payload);
 
   const periodoGestion = Number(payload.gestion || payload.periodoGestion) || new Date().getFullYear();
   const periodoMes = enteroMes(payload.mes || payload.periodoMes || (new Date().getMonth() + 1));
@@ -955,11 +956,14 @@ async function prepararDeclaracionPortal(id, payload, req) {
   const numeroPatronal = acceso?.numeroPatronal || empresa.nroResolucionAsuss || `01-${String(empresa.nit).slice(0, 7)}-01`;
   const datos = {
     ...calculo,
+    ...(convalidacion && { convalidacion: { id: convalidacion.id, version: convalidacion.version, periodo: convalidacion.periodo,
+      nombreArchivo: convalidacion.nombreArchivo, fechaConvalidacion: convalidacion.fechaConvalidacion } }),
     liquidacion,
     sha256,
     empresa: {
       id,
       razonSocial: empresa.razonSocial,
+      tipoEmpleador: empresa.tipoEmpleador,
       nit: empresa.nit,
       numeroPatronal,
       sector: empresa.sector || 'PRIVADO',

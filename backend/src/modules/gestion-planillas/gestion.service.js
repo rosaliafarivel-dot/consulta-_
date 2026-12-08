@@ -393,8 +393,9 @@ async function documentosPortal(id, usuario, control) {
 }
 async function decidir(id, body, usuario, controlar = false) {
   const u = await actor(usuario, true);
-  if (!['APROBADA', 'RECHAZADA'].includes(body.tipo) || body.confirmado !== true || !/^[\w-]{16,80}$/.test(body.claveOperacion || '')) falla('Confirme la decisión y su identificador de operación.');
+  if (!['APROBADA', 'RECHAZADA', 'OBSERVADA'].includes(body.tipo) || body.confirmado !== true || !/^[\w-]{16,80}$/.test(body.claveOperacion || '')) falla('Confirme la decisión y su identificador de operación.');
   const motivo = String(body.motivo || '').trim();
+  if (body.tipo === 'OBSERVADA' && !motivo) throw new ApiError(422, 'motivo_observacion_requerido', 'Indique el motivo de la observación.');
   if (body.tipo === 'RECHAZADA' && !motivo) throw new ApiError(422, 'motivo_rechazo_requerido', 'Indique el motivo del rechazo de la declaración.');
   if (motivo.length > 3000) falla('El motivo no debe superar 3000 caracteres.');
   const previa = await prisma.decisionGestion.findUnique({ where: { declaracionId: id } });
@@ -416,6 +417,7 @@ async function decidir(id, body, usuario, controlar = false) {
         usuarioId: responsable.id, funcionario: responsable.nombre, motivo, checklist: json(revision) } });
       await tx.declaracionGestion.update({ where: { id }, data: { estado: body.tipo } });
       if (d.planillaId) await tx.planillaSalarios.update({ where: { id: d.planillaId }, data: { estado: body.tipo } });
+      if (d.planillaId && body.tipo !== 'APROBADA') await require('../trazabilidad-documental/documentos.service').sustituirDocumentosPortal(tx, d.planillaId, motivo);
       if (body.tipo === 'APROBADA') {
         const pago = pagoConsolidado(d);
         const recibo = await require('./recibos').emitir(tx, { ...d, pagoVerificado: pago }, decision, responsable.nombre);
@@ -459,5 +461,191 @@ async function historial(id, pagina, usuario) {
   await actor(usuario);
   return require('./historial-expediente').consultar(id, pagina);
 }
+function construirVersionRechazada(d, indice, versiones, emitidos = []) {
+  const siguiente = versiones[indice + 1] || null;
+  const ultima = versiones.at(-1) || d;
+  const portal = d.datos?.portal || d.datos?.original?.portalDatos || null;
+  const liq = portal?.liquidacion?.resultado || null;
+  const checklist = Array.isArray(d.decision?.checklist) ? d.decision.checklist : [];
+  const observacionesInstitucionales = {
+    justificacionExcepcional: d.justificacionExcepcional || null,
+    documentos: checklist.filter(r => r?.aplica !== false && (r?.estadoRevision === 'RECHAZADO' || r?.verificacion?.observaciones?.trim()))
+      .map(r => ({
+        tipo: r.tipo,
+        nombre: r.nombre,
+        estadoRevision: r.estadoRevision,
+        observaciones: r.verificacion?.observaciones?.trim() || null,
+      })),
+  };
+  const documentosEmitidos = emitidos.filter(doc => doc.codigoTramite === d.codigo);
+  return {
+    id: d.id,
+    codigo: d.codigo,
+    periodo: d.periodo,
+    version: indice + 1,
+    totalVersiones: versiones.length,
+    empresa: {
+      id: d.empresaId,
+      razonSocial: d.empresa?.razonSocial || d.datos?.razonSocial || '',
+      nit: d.empresa?.nit || d.datos?.nit || '',
+      numeroPatronal: d.empresa?.accesoPortal?.numeroPatronal || d.datos?.codigoPatronal || portal?.empresa?.numeroPatronal || null,
+      tipoEmpleador: d.empresa?.tipoEmpleador || portal?.empresa?.tipoEmpleador || 'PRIVADO',
+    },
+    presentadoEn: d.datos?.presentadoEn || d.recibidoEn,
+    recibidoEn: d.recibidoEn,
+    rechazadoEn: d.decision?.fecha || null,
+    funcionario: d.decision?.funcionario || null,
+    motivo: d.decision?.motivo || null,
+    observacionesInstitucionales,
+    datosSalariales: {
+      dependientes: d.datos?.dependientes ?? (d.datos?.detalles || []).length,
+      totalHaberBasico: portal?.totales?.totalHaberBasico ?? null,
+      totalGanadoGlobal: portal?.totales?.totalGanadoGlobal ?? null,
+      subtotalPlanillaGeneral: portal?.totales?.subtotalPlanillaGeneral ?? d.datos?.aporte ?? null,
+      subtotalPlanillaDiferencia: portal?.totales?.subtotalPlanillaDiferencia ?? null,
+      trabajadoresBajoSmn: portal?.totales?.trabajadoresBajoSmn ?? null,
+      convalidacion: portal?.convalidacion || null,
+    },
+    nomina: d.datos?.detalles || d.datos?.original?.detalles || [],
+    importes: {
+      aporte: d.datos?.aporte || '0.00',
+      complementarios: d.datos?.complementarios || '0.00',
+      recargos: d.datos?.recargos || '0.00',
+      actualizacion: liq?.actualizacion ?? liq?.mantenimientoValor ?? null,
+      intereses: liq?.interesMora ?? liq?.interesesMora ?? null,
+      multas: liq?.multaSobreInteres ?? liq?.multaSobreIntereses ?? null,
+      total: d.total.toFixed(2),
+    },
+    datos: d.datos,
+    documentos: d.documentos || [],
+    documentosEmitidos,
+    representantes: d.designacionesPagador || [],
+    sustituidaPor: siguiente?.id ?? null,
+    versionSustituta: siguiente ? {
+      id: siguiente.id,
+      codigo: siguiente.codigo,
+      version: indice + 2,
+      estado: siguiente.estado,
+      recibidoEn: siguiente.recibidoEn,
+    } : null,
+    estadoVigente: ultima.estado,
+    codigoVigente: ultima.codigo,
+    idVigente: ultima.id,
+  };
+}
+async function documentosEmitidosDePlanillas(planillaIds, versionesPorPlanilla) {
+  const ids = [...new Set(planillaIds.filter(Boolean).map(String))];
+  if (!ids.length || !prisma.documentoEmitido?.findMany) return new Map();
+  const revisionDoc = require('../trazabilidad-documental/documentos.service').revisionDocumental;
+  const mapaRevision = new Map();
+  for (const versiones of versionesPorPlanilla.values()) {
+    for (const v of versiones) {
+      const fecha = v.datos?.original?.presentadaEn || v.datos?.presentadoEn || v.recibidoEn;
+      if (v.codigo && fecha) {
+        mapaRevision.set(revisionDoc(`${v.codigo}:${new Date(fecha).toISOString()}`), v.codigo);
+      }
+    }
+  }
+  const docs = await prisma.documentoEmitido.findMany({
+    where: { expediente: { origen: 'PLANILLA_SALARIOS', referencia: { in: ids } } },
+    select: {
+      uuid: true, codigo: true, tipo: true, titulo: true, version: true, estado: true, emitidoEn: true, revisionOrigen: true,
+      expediente: { select: { referencia: true, codigo: true } },
+    },
+    orderBy: [{ version: 'asc' }],
+  });
+  const porPlanilla = new Map();
+  for (const doc of docs) {
+    const ref = doc.expediente.referencia;
+    const lista = porPlanilla.get(ref) || [];
+    lista.push({
+      uuid: doc.uuid, codigo: doc.codigo, tipo: doc.tipo, titulo: doc.titulo,
+      version: doc.version, estado: doc.estado, emitidoEn: doc.emitidoEn,
+      expedienteCodigo: doc.expediente.codigo,
+      codigoTramite: mapaRevision.get(doc.revisionOrigen) || null,
+    });
+    porPlanilla.set(ref, lista);
+  }
+  return porPlanilla;
+}
+async function historialRechazadas(id, usuario) {
+  await actor(usuario);
+  const vigente = await prisma.declaracionGestion.findUnique({ where: { id }, select: { id: true, planillaId: true, empresaId: true } });
+  if (!vigente) return [];
+  const where = vigente.planillaId
+    ? { planillaId: vigente.planillaId, empresaId: vigente.empresaId }
+    : { id: vigente.id, empresaId: vigente.empresaId };
+  const versiones = await prisma.declaracionGestion.findMany({
+    where,
+    orderBy: [{ recibidoEn: 'asc' }, { id: 'asc' }],
+    include: {
+      empresa: { select: { id: true, razonSocial: true, nit: true, tipoEmpleador: true, accesoPortal: { select: { numeroPatronal: true } } } },
+      decision: true,
+      documentos: { select: documentosSelect },
+      designacionesPagador: { orderBy: { version: 'desc' } },
+    },
+  });
+  const porPlanilla = new Map([[String(vigente.planillaId || ''), versiones]]);
+  const emitidos = await documentosEmitidosDePlanillas([vigente.planillaId], porPlanilla);
+  const docsPlanilla = emitidos.get(String(vigente.planillaId || '')) || [];
+  return versiones.flatMap((d, indice) => d.estado !== 'RECHAZADA' ? [] : [construirVersionRechazada(d, indice, versiones, docsPlanilla)]);
+}
+async function listarRechazadas(q, usuario) {
+  await actor(usuario);
+  const base = filtros({ ...q, ambito: 'revision', estado: 'RECHAZADA' }, true);
+  if (q.tipoEmpleador) base.empresa = { ...(base.empresa || {}), tipoEmpleador: q.tipoEmpleador };
+  const paginaSolicitada = Math.max(1, Math.min(100000, Math.floor(Number(q.pagina) || 1)));
+  const total = await prisma.declaracionGestion.count({ where: base });
+  const paginas = Math.max(1, Math.ceil(total / 20));
+  const pagina = Math.min(paginaSolicitada, paginas);
+  const rechazadas = await prisma.declaracionGestion.findMany({
+    where: base,
+    orderBy: [{ recibidoEn: 'desc' }, { id: 'desc' }],
+    skip: (pagina - 1) * 20,
+    take: 20,
+    select: { id: true, planillaId: true, empresaId: true },
+  });
+  if (!rechazadas.length) return { registros: [], total, pagina, paginas };
+  const planillaIds = [...new Set(rechazadas.map(r => r.planillaId).filter(Boolean))];
+  const sinPlanillaIds = rechazadas.filter(r => !r.planillaId).map(r => r.id);
+  const condicionesVersiones = [
+    ...(planillaIds.length ? [{ planillaId: { in: planillaIds } }] : []),
+    ...(sinPlanillaIds.length ? [{ id: { in: sinPlanillaIds } }] : []),
+  ];
+  const todasVersiones = await prisma.declaracionGestion.findMany({
+    where: { OR: condicionesVersiones },
+    orderBy: [{ recibidoEn: 'asc' }, { id: 'asc' }],
+    include: {
+      empresa: { select: { id: true, razonSocial: true, nit: true, tipoEmpleador: true, accesoPortal: { select: { numeroPatronal: true } } } },
+      decision: true,
+      documentos: { select: documentosSelect },
+      designacionesPagador: { orderBy: { version: 'desc' } },
+    },
+  });
+  const grupos = new Map();
+  for (const v of todasVersiones) {
+    const clave = v.planillaId ? `P:${v.planillaId}` : `D:${v.id}`;
+    const lista = grupos.get(clave) || [];
+    lista.push(v);
+    grupos.set(clave, lista);
+  }
+  const emitidos = await documentosEmitidosDePlanillas(
+    planillaIds,
+    new Map([...grupos.entries()].filter(([k]) => k.startsWith('P:')).map(([k, v]) => [k.slice(2), v]))
+  );
+  const porId = new Map();
+  for (const [clave, versiones] of grupos.entries()) {
+    const docsPlanilla = clave.startsWith('P:') ? (emitidos.get(clave.slice(2)) || []) : [];
+    versiones.forEach((v, idx) => {
+      if (v.estado === 'RECHAZADA') porId.set(v.id, construirVersionRechazada(v, idx, versiones, docsPlanilla));
+    });
+  }
+  return {
+    registros: rechazadas.map(r => porId.get(r.id)).filter(Boolean),
+    total,
+    pagina,
+    paginas,
+  };
+}
 module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, verificarIntegridadArchivo, filtros,
-  cambiarExcepcional, consultarComprobante, documentosPortal, historial, include, presentar, regularizarMatriz };
+  cambiarExcepcional, consultarComprobante, documentosPortal, historial, historialRechazadas, listarRechazadas, include, presentar, regularizarMatriz };

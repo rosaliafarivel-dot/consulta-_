@@ -62,6 +62,7 @@ const enviarXlsx = (nombre, operacion) => asyncHandler(async (req, res) => {
 
 router.get('/plantilla', enviarXlsx('plantilla-validacion-planilla.xlsx', () => generarExcel()));
 router.get('/campos', responder(() => CAMPOS));
+router.get('/periodo/:periodo', responder(req => require('./convalidacion').consultar(require('../../config/prisma-client'), req.portal, req.params.periodo)));
 router.get('/', responder(req => servicio.listar(req.portal, req.query)));
 router.post('/', limitarSubida, responder(req => servicio.crear(req.portal, req.body.periodo, req.file, req.body.nombre)));
 router.get('/:id', responder(req => servicio.obtener(req.portal, req.params.id)));

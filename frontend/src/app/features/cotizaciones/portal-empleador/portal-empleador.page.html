@@ -127,7 +127,7 @@
           </span>
         </button>
 
-        <div class="login-demo">
+        <div class="login-demo" *ngIf="ofreceAccesosDemo">
           <button
             type="button"
             (click)="alternarAccesosDemo()"
@@ -142,6 +142,8 @@
           <span class="demo-label" id="portal-cuentas-demo-titulo">
             Cuentas de demostración
           </span>
+          <p *ngIf="cargandoDemos" role="status">Consultando cuentas disponibles…</p>
+          <p *ngIf="mensajeDemos" role="status">{{ mensajeDemos }}</p>
           <div class="demo-chips" role="region" aria-labelledby="portal-cuentas-demo-titulo" tabindex="0">
             <button *ngFor="let cuenta of cuentasDemo"
               type="button" class="chip-demo" [title]="cuenta.empresa" [disabled]="cargandoLogin"
@@ -292,20 +294,18 @@
             N° Patronal {{ empresaActiva.numeroPatronal }}
           </span>
         </div>
-        <div class="header-controls" data-tour="header-controles">
-          <button
-            type="button"
-            class="icon-button btn-header-theme"
-            (click)="alternarTema()"
-            [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
-            [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
-            <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
-          </button>
-          <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
-            <ion-icon name="log-out-outline" aria-hidden="true">
-            </ion-icon>
-          </button>
-        </div>
+        <button
+          type="button"
+          class="icon-button btn-header-theme" data-tour="header-controles"
+          (click)="alternarTema()"
+          [title]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+          [attr.aria-label]="esModoOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+          <ion-icon [name]="esModoOscuro ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+        </button>
+        <button type="button" class="icon-button btn-header-logout" (click)="cerrarSesion()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <ion-icon name="log-out-outline" aria-hidden="true">
+          </ion-icon>
+        </button>
         <button type="button" id="portal-menu-superior" class="icon-button" aria-label="Menú del portal"
           aria-haspopup="dialog" [attr.aria-expanded]="!!eventoMenuSuperior" title="Menú del portal"
           (click)="eventoMenuSuperior = $event">
@@ -319,8 +319,9 @@
             <nav aria-label="Secciones del portal">
               <button *ngFor="let vista of opcionesMenuSuperior" type="button"
                 [attr.aria-current]="vistaDashboard === vista ? 'page' : null" (click)="abrirVistaDashboard(vista)">
-                {{ vista === 'validacion' ? 'Validar planilla salarial' : titulosVista[vista] }}
+                {{ titulosVista[vista] }}
               </button>
+              <button type="button" (click)="iniciarGuiaInteractiva()">Guía interactiva</button>
               <button type="button" (click)="cerrarSesion()">Cerrar sesión</button>
             </nav>
           </ng-template>
@@ -369,17 +370,17 @@
               Mis declaraciones
             </span>
           </button>
+          <button type="button" class="nav-item" data-tour="nav-validacion" *ngIf="esEmpresaPublica" [class.active]="vistaDashboard === 'validacion'" (click)="abrirVistaDashboard('validacion')" title="Validación de Planilla Salarial" aria-label="Validación de Planilla Salarial" [attr.aria-current]="vistaDashboard === 'validacion' ? 'page' : null">
+            <ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Validación de Planilla Salarial</span>
+          </button>
+          <button type="button" class="nav-item" *ngIf="esEmpresaPublica" [class.active]="vistaDashboard === 'notificaciones'" (click)="abrirVistaDashboard('notificaciones')" title="Notificaciones" aria-label="Notificaciones" [attr.aria-current]="vistaDashboard === 'notificaciones' ? 'page' : null"><ion-icon name="notifications-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Notificaciones</span></button>
+          <button type="button" class="nav-item" *ngIf="esEmpresaPublica" [class.active]="vistaDashboard === 'guia'" (click)="abrirVistaDashboard('guia')" title="Guía de usuario" aria-label="Guía de usuario" [attr.aria-current]="vistaDashboard === 'guia' ? 'page' : null"><ion-icon name="help-circle-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Guía de usuario</span></button>
+          <button type="button" class="nav-item" *ngIf="esEmpresaPublica" [class.active]="vistaDashboard === 'reglamento'" (click)="abrirVistaDashboard('reglamento')" title="Reglamento" aria-label="Reglamento" [attr.aria-current]="vistaDashboard === 'reglamento' ? 'page' : null"><ion-icon name="book-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Reglamento</span></button>
+          <button type="button" class="nav-item" [class.active]="vistaDashboard === 'notaria'" (click)="abrirVistaDashboard('notaria')" title="Notaría" aria-label="Notaría" [attr.aria-current]="vistaDashboard === 'notaria' ? 'page' : null"><ion-icon name="create-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Notaría</span></button>
+          <button type="button" class="nav-item" data-tour="btn-guia-interactiva" (click)="iniciarGuiaInteractiva()" aria-label="Guía interactiva" title="Guía interactiva">
+            <ion-icon name="compass-outline" aria-hidden="true"></ion-icon><span class="sidebar-copy">Guía interactiva</span>
+          </button>
         </nav>
-        <button
-          type="button"
-          class="nav-item nav-item--guia"
-          data-tour="btn-guia-interactiva"
-          (click)="iniciarTourManual()"
-          title="Guía interactiva"
-          aria-label="Guía interactiva">
-          <ion-icon name="compass-outline" aria-hidden="true"></ion-icon>
-          <span class="sidebar-copy">Guía interactiva</span>
-        </button>
         <div class="sidebar-company sidebar-copy">
           <span class="eyebrow">
             EMPRESA REGISTRADA
@@ -479,13 +480,14 @@
         </button>
         <button *ngIf="esEmpresaPublica" type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
           <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
-          Validar planilla salarial
+          {{ esEmpresaPublica ? 'Convalidación de planillas' : 'Validar planilla salarial' }}
         </button>
       </div>
     </main>
 
     <main *ngIf="vistaDashboard === 'validacion' && esEmpresaPublica" aria-labelledby="portal-titulo-vista">
-      <app-validacion-planillas [empresa]="empresaActiva" [idInicial]="borradorValidacionId"></app-validacion-planillas>
+      <app-validacion-planillas [empresa]="empresaActiva" [idInicial]="borradorValidacionId" [periodoInicial]="periodoValidacion"
+        (continuarDeclaracion)="retomarDesdeConvalidacion($event)"></app-validacion-planillas>
     </main>
 
     <main class="portal-notaria" *ngIf="vistaDashboard === 'notaria'" aria-labelledby="portal-titulo-vista">
@@ -601,9 +603,10 @@
           </div>
 
           <div class="diag-counters" *ngIf="diag.enMoraCount > 0 || diag.rechazadasCount > 0 || diag.pendientesCount > 0">
-            <span class="diag-pill danger" *ngIf="diag.rechazadasCount > 0">{{ diag.rechazadasCount }} observado(s)</span>
+            <span class="diag-pill danger" *ngIf="(diag.rechazadasSoloCount ?? diag.rechazadasCount) > 0">{{ diag.rechazadasSoloCount ?? diag.rechazadasCount }} rechazada(s)</span>
+            <span class="diag-pill warn" *ngIf="(diag.observadasCount ?? 0) > 0">{{ diag.observadasCount }} observada(s)</span>
             <span class="diag-pill danger" *ngIf="diag.enMoraCount > 0">{{ diag.enMoraCount }} en mora</span>
-            <span class="diag-pill warn" *ngIf="diag.pendientesCount > 0">{{ diag.pendientesCount }} pendiente(s) / en curso</span>
+            <span class="diag-pill neutral" *ngIf="diag.pendientesCount > 0">{{ diag.pendientesCount }} pendiente(s) / en curso</span>
           </div>
         </div>
 
@@ -666,7 +669,100 @@
           <strong>{{ nombreMes(mes) }} {{ gestion }}</strong>
         </div>
 
+        <div class="rectificacion-contexto-banner" *ngIf="contextoRectificacion as ctx" [class.is-observada]="ctx.estado === 'OBSERVADA'" role="status">
+          <div class="rcb-main">
+            <span class="status-badge" [ngClass]="ctx.estado.toLowerCase()">{{ ctx.estado === 'RECHAZADA' ? 'Rechazada · Nueva presentación' : 'Observada · Subsanación' }}</span>
+            <strong>Período fijado: {{ nombreMes(ctx.mes) }} {{ ctx.gestion }}<ng-container *ngIf="ctx.codigoAnterior"> · Trámite previo {{ ctx.codigoAnterior }}</ng-container></strong>
+            <p *ngIf="ctx.motivo">Motivo comunicado: {{ ctx.motivo }}</p>
+            <small>La nueva presentación sustituirá operativamente la versión anterior de este período sin duplicar obligaciones.</small>
+          </div>
+          <button type="button" class="btn-secondary btn-compact" (click)="salirContextoRectificacion()">Volver a Mis declaraciones</button>
+        </div>
+
         <div class="loading-inline" role="status" *ngIf="cargandoAutogeneracion"><ion-spinner name="crescent"></ion-spinner> Recuperando la nómina del período…</div>
+        <article class="convalidacion-vinculo-card" *ngIf="esEmpresaPublica && !seleccionVacia && !cargandoAutogeneracion"
+          [class.is-validada]="convalidacionActual?.estado === 'VALIDADA'"
+          [class.is-observada]="convalidacionActual && convalidacionActual.estado !== 'VALIDADA' && convalidacionActual.estado !== 'SIN_PLANILLA'"
+          [class.is-sin-planilla]="!convalidacionActual || convalidacionActual.estado === 'SIN_PLANILLA'"
+          aria-live="polite">
+          <div class="cvc-header">
+            <div>
+              <h3>Convalidación de planillas · {{ nombreMes(mes) }} {{ gestion }}</h3>
+              <p class="cvc-sub">Requisito obligatorio previo a la declaración de empresas públicas</p>
+            </div>
+            <span class="status-badge" [ngClass]="convalidacionActual?.estado === 'VALIDADA' ? 'aprobada' : (!convalidacionActual || convalidacionActual.estado === 'SIN_PLANILLA') ? 'borrador' : 'observada'">
+              {{ etiquetaEstadoConvalidacion(convalidacionActual?.estado) }}
+            </span>
+          </div>
+
+          <ng-container *ngIf="convalidacionActual as ficha; else escenarioSinPlanilla">
+            <ng-container *ngIf="ficha.estado === 'SIN_PLANILLA'">
+              <p class="cvc-mensaje">{{ ficha.mensaje || 'No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.' }}</p>
+              <div class="cvc-actions">
+                <button type="button" class="btn-primary" (click)="abrirSubsanacion()">
+                  <ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon>
+                  <span>Ir a Convalidación de planillas</span>
+                </button>
+                <button type="button" class="btn-secondary btn-compact" [disabled]="cargandoAutogeneracion" (click)="autogenerarPlanillaDigital()">Actualizar estado</button>
+              </div>
+            </ng-container>
+
+            <ng-container *ngIf="ficha.estado !== 'SIN_PLANILLA' && ficha.estado !== 'VALIDADA'">
+              <p class="cvc-mensaje">{{ ficha.mensaje }}</p>
+              <dl class="cvc-meta" *ngIf="ficha.id">
+                <div><dt>Período</dt><dd>{{ ficha.periodo }}</dd></div>
+                <div><dt>Archivo</dt><dd>{{ ficha.nombreArchivo }}</dd></div>
+                <div><dt>Versión</dt><dd>Versión {{ ficha.version }}</dd></div>
+                <div *ngIf="ficha.resumen"><dt>Registros</dt><dd>{{ ficha.resumen.validadas }} válidos · {{ ficha.resumen.observaciones }} observación(es)</dd></div>
+              </dl>
+              <ul class="cvc-observaciones" *ngIf="ficha.observaciones?.length">
+                <li *ngFor="let obs of ficha.observaciones | slice:0:5">
+                  <strong>{{ obs.documento || obs.hoja || 'Planilla' }}<ng-container *ngIf="obs.nombre"> · {{ obs.nombre }}</ng-container>:</strong>
+                  {{ obs.detalle }}
+                </li>
+              </ul>
+              <p class="cvc-more" *ngIf="(ficha.observaciones?.length || 0) > 5">
+                Y {{ (ficha.observaciones?.length || 0) - 5 }} observación(es) adicional(es) en el borrador.
+              </p>
+              <div class="cvc-actions">
+                <button type="button" class="btn-primary" (click)="abrirSubsanacion()">
+                  <ion-icon name="build-outline" aria-hidden="true"></ion-icon>
+                  <span>Subsanar observaciones</span>
+                </button>
+                <button type="button" class="btn-secondary btn-compact" [disabled]="cargandoAutogeneracion" (click)="autogenerarPlanillaDigital()">Actualizar estado</button>
+              </div>
+            </ng-container>
+
+            <ng-container *ngIf="ficha.estado === 'VALIDADA'">
+              <p class="cvc-mensaje">Planilla salarial correctamente convalidada contra Afiliaciones e incorporada al ciclo de declaración.</p>
+              <dl class="cvc-meta">
+                <div><dt>Período</dt><dd>{{ ficha.periodo }}</dd></div>
+                <div><dt>Trabajadores</dt><dd>{{ totalesGrilla.totalTrabajadores }}</dd></div>
+                <div><dt>Fecha de convalidación</dt><dd>{{ ficha.fechaConvalidacion | date:'dd/MM/yyyy HH:mm':'-0400' }}</dd></div>
+                <div><dt>Archivo</dt><dd>{{ ficha.nombreArchivo }}</dd></div>
+                <div><dt>Versión</dt><dd>Versión {{ ficha.version }}</dd></div>
+                <div><dt>Estado</dt><dd>Convalidada</dd></div>
+                <div><dt>Total haber básico</dt><dd>Bs {{ totalesGrilla.totalHaberBasico | number:'1.2-2' }}</dd></div>
+                <div><dt>Total ganado</dt><dd>Bs {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</dd></div>
+                <div><dt>Aporte consolidado</dt><dd>Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</dd></div>
+              </dl>
+              <div class="cvc-actions">
+                <button type="button" class="btn-secondary btn-compact" (click)="abrirSubsanacion()">Consultar planilla en Convalidación</button>
+                <button type="button" class="btn-secondary btn-compact" [disabled]="cargandoAutogeneracion" (click)="autogenerarPlanillaDigital()">Reverificar vigencia</button>
+              </div>
+            </ng-container>
+          </ng-container>
+
+          <ng-template #escenarioSinPlanilla>
+            <p class="cvc-mensaje">No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.</p>
+            <div class="cvc-actions">
+              <button type="button" class="btn-primary" (click)="abrirSubsanacion()">
+                <ion-icon name="cloud-upload-outline" aria-hidden="true"></ion-icon>
+                <span>Ir a Convalidación de planillas</span>
+              </button>
+            </div>
+          </ng-template>
+        </article>
         <div class="overview-grid" *ngIf="!seleccionVacia" [attr.aria-busy]="cargandoAutogeneracion">
           <article class="overview-card"><span class="overview-icon"><ion-icon name="people-outline" aria-hidden="true"></ion-icon></span><span>Dependientes</span><strong>{{ totalesGrilla.totalTrabajadores }}</strong><small>En la nómina del período</small></article>
           <article class="overview-card"><span class="overview-icon"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon></span><span>Total ganado</span><strong><small>Bs</small> {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</strong><small>Planilla salarial</small></article>
@@ -685,8 +781,8 @@
         </div>
 
         <div class="step-actions right">
-          <button type="button" class="btn-primary" [disabled]="seleccionVacia || cargandoPeriodos || cargandoAutogeneracion || !esPeriodoActualDeclarable()" (click)="irAPaso(2)">
-            <span>{{ diagnosticoPeriodos?.sinPendientes ? 'Sin períodos pendientes' : 'Continuar a nómina' }}</span>
+          <button type="button" class="btn-primary" [disabled]="seleccionVacia || cargandoPeriodos || cargandoAutogeneracion || !esPeriodoActualDeclarable() || (esEmpresaPublica && convalidacionActual?.estado !== 'VALIDADA')" (click)="irAPaso(2)">
+            <span>{{ diagnosticoPeriodos?.sinPendientes ? 'Sin períodos pendientes' : esEmpresaPublica ? 'Continuar declaración' : 'Continuar a nómina' }}</span>
             <ion-icon name="arrow-forward-outline"></ion-icon>
           </button>
         </div>
@@ -842,37 +938,37 @@
                 [class.row-alerta-smn]="t.esMenorSmn" [class.fila-seleccionada]="filaNominaSeleccionada === t">
                 <td class="fija-numero"><ng-container *ngTemplateOutlet="numeroIdentificacion; context: { $implicit: t, numero: i + 1 }"></ng-container></td>
                 <td class="fija-ci">
-                  <input aria-label="CI del dependiente" type="text" [(ngModel)]="t.ci" class="cell-input"
+                  <input [disabled]="esEmpresaPublica" aria-label="CI del dependiente" type="text" [(ngModel)]="t.ci" class="cell-input"
                     placeholder="CI" readonly [title]="t.ci" />
                 </td>
                 <td class="fija-nombre">
-                  <input aria-label="Nombre del dependiente" type="text" [(ngModel)]="t.apellidosNombres"
+                  <input [disabled]="esEmpresaPublica" aria-label="Nombre del dependiente" type="text" [(ngModel)]="t.apellidosNombres"
                     class="cell-input" placeholder="Nombre completo" readonly [title]="t.apellidosNombres" />
                 </td>
                 <td>
-                  <input aria-label="País de nacionalidad" type="text" [(ngModel)]="t.paisNacionalidad" class="cell-input" placeholder="Bolivia" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
+                  <input [disabled]="esEmpresaPublica" aria-label="País de nacionalidad" type="text" [(ngModel)]="t.paisNacionalidad" class="cell-input" placeholder="Bolivia" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
                 </td>
                 <td>
-                  <input aria-label="Fecha de nacimiento" type="text" [(ngModel)]="t.fechaNacimiento" class="cell-input text-center" placeholder="dd/mm/aaaa" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Fecha de nacimiento" type="text" [(ngModel)]="t.fechaNacimiento" class="cell-input text-center" placeholder="dd/mm/aaaa" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
                 </td>
                 <td>
-                  <input aria-label="Sexo" type="text" [(ngModel)]="t.sexo" class="cell-input text-center" placeholder="V/M" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Sexo" type="text" [(ngModel)]="t.sexo" class="cell-input text-center" placeholder="V/M" readonly title="Dato oficial sincronizado desde el Módulo de Afiliaciones" />
                 </td>
                 <td>
-                  <input aria-label="Cargo del dependiente" type="text" [(ngModel)]="t.cargo" class="cell-input" placeholder="Cargo" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Cargo del dependiente" type="text" [(ngModel)]="t.cargo" class="cell-input" placeholder="Cargo" />
                 </td>
                 <td>
-                  <input aria-label="Fecha de ingreso" type="text" [(ngModel)]="t.fechaIngreso" class="cell-input text-center" placeholder="dd/mm/aaaa" readonly title="Fecha de inicio registrada en el Módulo de Afiliaciones" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Fecha de ingreso" type="text" [(ngModel)]="t.fechaIngreso" class="cell-input text-center" placeholder="dd/mm/aaaa" readonly title="Fecha de inicio registrada en el Módulo de Afiliaciones" />
                 </td>
                 <td>
-                  <input aria-label="Horas pagadas por día" type="number" [(ngModel)]="t.horasDia" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center cell-compact" min="1" max="24" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Horas pagadas por día" type="number" [(ngModel)]="t.horasDia" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center cell-compact" min="1" max="24" />
                 </td>
                 <td>
-                  <input aria-label="Días pagados" type="number" [(ngModel)]="t.diasPagados" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center cell-compact" min="1" max="30" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Días pagados" type="number" [(ngModel)]="t.diasPagados" (ngModelChange)="recalcularEnVivo()" class="cell-input text-center cell-compact" min="1" max="30" />
                 </td>
 
                 <td class="cell-haber-basico text-right">
-                  <input
+                  <input [disabled]="esEmpresaPublica"
                     aria-label="Haber básico"
                     type="number"
                     [(ngModel)]="t.haberBasico"
@@ -883,22 +979,22 @@
                   <span *ngIf="t.esMenorSmn" class="badge-sub-smn" title="Haber Básico menor al SMN (Bs 3.300,00)">Aplica SMN</span>
                 </td>
                 <td>
-                  <input aria-label="Bono de antigüedad" type="number" [(ngModel)]="t.bonoAntiguedad" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Bono de antigüedad" type="number" [(ngModel)]="t.bonoAntiguedad" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input aria-label="Bono de producción" type="number" [(ngModel)]="t.bonoProduccion" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Bono de producción" type="number" [(ngModel)]="t.bonoProduccion" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input aria-label="Subsidio de frontera" type="number" [(ngModel)]="t.subsidioFrontera" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Subsidio de frontera" type="number" [(ngModel)]="t.subsidioFrontera" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input aria-label="Trabajo extraordinario y nocturno" type="number" [(ngModel)]="t.trabajoExtraordinario" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Trabajo extraordinario y nocturno" type="number" [(ngModel)]="t.trabajoExtraordinario" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input aria-label="Pago dominical y domingo trabajado" type="number" [(ngModel)]="t.pagoDominical" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Pago dominical y domingo trabajado" type="number" [(ngModel)]="t.pagoDominical" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td>
-                  <input aria-label="Otros bonos" type="number" [(ngModel)]="t.otrosBonos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Otros bonos" type="number" [(ngModel)]="t.otrosBonos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" step="10" />
                 </td>
                 <td class="text-right col-highlight">
                   <strong>{{ t.totalGanado | number:'1.2-2' }}</strong>
@@ -906,10 +1002,10 @@
 
                 <td class="text-right text-muted">{{ t.afp | number:'1.2-2' }}</td>
                 <td>
-                  <input aria-label="RC-IVA" type="number" [(ngModel)]="t.rcIva" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
+                  <input [disabled]="esEmpresaPublica" aria-label="RC-IVA" type="number" [(ngModel)]="t.rcIva" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
                 </td>
                 <td>
-                  <input aria-label="Otros descuentos" type="number" [(ngModel)]="t.otrosDescuentos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
+                  <input [disabled]="esEmpresaPublica" aria-label="Otros descuentos" type="number" [(ngModel)]="t.otrosDescuentos" (ngModelChange)="recalcularEnVivo()" class="cell-input text-right" />
                 </td>
                 <td class="text-right text-bold">{{ t.totalDescuentos | number:'1.2-2' }}</td>
                 <td class="text-right">
@@ -920,7 +1016,7 @@
                 </td>
 
                 <td>
-                  <select aria-label="Tipo de personal" [(ngModel)]="t.tipoPersonal" (change)="recalcularEnVivo()" class="cell-select">
+                  <select [disabled]="esEmpresaPublica" aria-label="Tipo de personal" [(ngModel)]="t.tipoPersonal" (change)="recalcularEnVivo()" class="cell-select">
                     <option value="PERMANENTE">Permanente (10%)</option>
                     <option value="EVENTUAL">Eventual (10%)</option>
                     <option value="RENTISTA">Rentista (3%)</option>
@@ -1877,7 +1973,7 @@
         </ng-template>
 
         <div class="declaration-action-box" *ngIf="!declaracionFinalizada">
-          <app-selector-pagador [trabajadores]="trabajadoresPagador" [ocupado]="declarandoEnLinea"
+          <app-selector-pagador [trabajadores]="trabajadoresPagador" [inicial]="pagadorAnteriorRectificacion" [ocupado]="declarandoEnLinea"
             (seleccion)="pagadorPresentacion = $event"></app-selector-pagador>
           <p *ngIf="errorPagador" role="alert">{{ errorPagador }}</p>
           <p class="terms-note">La persona designada será registrada como representante/pagador para la presentación presencial de la documentación y firma del Recibo de Ingreso Oficial. Podrá modificar esta designación posteriormente desde Mis declaraciones.</p>
@@ -1904,7 +2000,58 @@
     <!-- ============================================================== -->
     <!-- VISTA SECUNDARIA: MIS DECLARACIONES ANTERIORES                 -->
     <!-- ============================================================== -->
+    <main class="portal-notaria" *ngIf="vistaDashboard === 'notificaciones' || vistaDashboard === 'guia' || vistaDashboard === 'reglamento'" aria-labelledby="portal-titulo-vista">
+      <div class="portal-notaria-vacia">
+        <ion-icon [name]="vistaDashboard === 'notificaciones' ? 'notifications-outline' : vistaDashboard === 'guia' ? 'help-circle-outline' : 'book-outline'" aria-hidden="true"></ion-icon>
+        <p>No hay información disponible en {{ titulosVista[vistaDashboard] }} por el momento.</p>
+      </div>
+    </main>
     <main class="wizard-container history-container" *ngIf="vistaDashboard === 'historial'">
+      <section class="declaraciones-atencion-section" *ngIf="declaracionesRequierenAtencion.length" aria-label="Declaraciones pendientes que requieren atención">
+        <div class="das-header">
+          <h2>Declaraciones que requieren atención</h2>
+          <span class="diag-pill danger">{{ declaracionesRequierenAtencion.length }} acción(es) pendiente(s)</span>
+        </div>
+        <div class="das-grid">
+          <article class="declaracion-atencion-card" *ngFor="let dec of declaracionesRequierenAtencion"
+            [class.is-rechazada]="dec.estado === 'RECHAZADA'" [class.is-observada]="dec.estado === 'OBSERVADA'">
+            <div class="dac-top">
+              <div>
+                <span class="dac-eyebrow">Período {{ nombreMes(dec.periodoMes) }} / {{ dec.periodoGestion }}<ng-container *ngIf="dec.codigoTramite"> · {{ dec.codigoTramite }}</ng-container></span>
+                <h3>{{ dec.estado === 'RECHAZADA' ? 'Declaración rechazada' : 'Declaración observada' }}</h3>
+              </div>
+              <div class="dac-badges">
+                <span class="status-badge" [ngClass]="(dec.estado || '').toLowerCase()">{{ etiquetaEstadoDeclaracion(dec.estado) }}</span>
+                <span class="dac-pending-tag">Acción pendiente</span>
+              </div>
+            </div>
+            <dl class="dac-details">
+              <div *ngIf="dec.decision?.fecha">
+                <dt>{{ dec.estado === 'RECHAZADA' ? 'Fecha del rechazo' : 'Fecha de observación' }}</dt>
+                <dd>{{ dec.decision.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</dd>
+              </div>
+              <div>
+                <dt>{{ dec.estado === 'RECHAZADA' ? 'Motivo del rechazo' : 'Motivo de la observación' }}</dt>
+                <dd>{{ dec.decision?.motivo || dec.motivoRechazo || 'Revise las observaciones registradas y realice nuevamente la presentación.' }}</dd>
+              </div>
+            </dl>
+            <div class="dac-afectados" *ngIf="dec.documentosAfectados?.length">
+              <strong>Documentos o campos afectados:</strong>
+              <ul>
+                <li *ngFor="let af of dec.documentosAfectados">
+                  <span>{{ af.nombre }}</span><ng-container *ngIf="af.motivo">: {{ af.motivo }}</ng-container>
+                </li>
+              </ul>
+            </div>
+            <div class="dac-actions" *ngIf="dec.editableEnPortal">
+              <button type="button" class="btn-primary" (click)="corregirDeclaracionDesdeHistorial(dec)">
+                <ion-icon [name]="dec.estado === 'RECHAZADA' ? 'refresh-outline' : 'create-outline'" aria-hidden="true"></ion-icon>
+                <span>{{ dec.estado === 'RECHAZADA' ? 'Volver a declarar' : 'Subsanar observaciones' }}</span>
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
       <app-validacion-planillas *ngIf="esEmpresaPublica" [empresa]="empresaActiva" [soloListado]="true"
         (abrir)="abrirVistaDashboard('validacion', $event)"></app-validacion-planillas>
       <div class="loading-inline" role="status" *ngIf="cargandoDeclaraciones"><ion-spinner name="crescent"></ion-spinner> Cargando declaraciones…</div>
@@ -2062,8 +2209,8 @@
                     type="button"
                     class="btn-table-action"
                     (click)="corregirDeclaracionDesdeHistorial(dec)"
-                    aria-label="Corregir declaración">
-                    <ion-icon aria-hidden="true" name="create-outline"></ion-icon> Corregir declaración
+                    [attr.aria-label]="dec.estado === 'RECHAZADA' ? 'Volver a declarar' : 'Subsanar observaciones'">
+                    <ion-icon aria-hidden="true" name="create-outline"></ion-icon> {{ dec.estado === 'RECHAZADA' ? 'Volver a declarar' : 'Subsanar observaciones' }}
                   </button>
                   <button
                     *ngIf="puedeDescargarDocumentosHistorial(dec)"

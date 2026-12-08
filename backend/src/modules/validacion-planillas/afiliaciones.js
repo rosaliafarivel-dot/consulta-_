@@ -35,7 +35,7 @@ async function consultarPadron(db, portal, periodo) {
       OR: [{ fechaFin: null }, { fechaFin: { gte: inicio } }],
     },
     select: {
-      id: true, estado: true, numeroPatronal: true, fechaInicio: true, fechaFin: true,
+      id: true, estado: true, condicion: true, numeroPatronal: true, fechaInicio: true, fechaFin: true,
       persona: { select: {
         id: true, tipoDocumento: true, numeroDocumento: true, complemento: true,
         nombres: true, primerApellido: true, segundoApellido: true,
@@ -63,6 +63,7 @@ async function consultarPadron(db, portal, periodo) {
     porPersona.set(id, {
       id: `padron-${id}`,
       identidad: identidadDe(afiliacion.persona),
+      tipoPersonal: afiliacion.condicion === 'RENTISTA' ? 'RENTISTA' : 'PERMANENTE',
       fechaIngreso: fechaCivil(afiliacion.fechaInicio),
       fechaBaja: afiliacion.fechaFin ? fechaCivil(afiliacion.fechaFin) : null,
       verificada,

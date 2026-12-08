@@ -409,6 +409,7 @@ async function evidencia(id, comprobanteId, usuario) {
 
 async function decidir(id, body, usuario) {
   const motivo = body.motivo.trim();
+  if (body.tipo === 'OBSERVADA' && !motivo) throw new ApiError(422, 'motivo_observacion_requerido', 'Indique el motivo de la observación.');
   if (body.tipo === 'RECHAZADA' && !motivo) throw new ApiError(422, 'motivo_rechazo_requerido', 'Indique el motivo del rechazo de la revisión.');
   return mutar(id, usuario, body.revision, async (tx, op, u) => {
     if (op.estado === body.tipo && op.claveCierre === body.claveOperacion && op.cerradoPor === u.id && op.motivo === motivo) return;
@@ -445,6 +446,7 @@ async function decidir(id, body, usuario) {
       await tx.declaracionGestion.update({ where: { id: d.id }, data: { estado: body.tipo, revision: { increment: 1 },
         ...(aprobar && { fueraPlazo: reglas.situacion(d, financiera.pago).fueraPlazo }) } });
       if (d.planillaId) await tx.planillaSalarios.update({ where: { id: d.planillaId }, data: { estado: body.tipo } });
+      if (d.planillaId && !aprobar) await require('../trazabilidad-documental/documentos.service').sustituirDocumentosPortal(tx, d.planillaId, motivo);
     }
     if (aprobar) {
       const recibo = await require('./recibos').emitirOperacion(tx, op, ds, decisiones[0], u.nombre, financiera.pago, datosInstitucionales?.representantes);
@@ -454,7 +456,7 @@ async function decidir(id, body, usuario) {
         await require('./gestion.service').regularizarMatriz(tx, d, financiera.pago.fechaPago, recibo.numero, gestion, mes);
       }
     }
-    await registrarEvento(tx, op, u, aprobar ? 'OPERACION_APROBADA' : 'CIERRE_OPERACION_RECHAZADA', { total: op.total, periodos: op.periodos.length });
+    await registrarEvento(tx, op, u, aprobar ? 'OPERACION_APROBADA' : body.tipo === 'OBSERVADA' ? 'CIERRE_OPERACION_OBSERVADA' : 'CIERRE_OPERACION_RECHAZADA', { total: op.total, periodos: op.periodos.length });
     await tx.operacionGestion.update({ where: { id }, data: { estado: body.tipo, claveCierre: body.claveOperacion,
       cerradoPor: u.id, motivo, revision: { increment: 1 } } });
   });

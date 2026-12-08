@@ -7,6 +7,7 @@ export interface OpcionesPortalTour {
   empresaKey: string;
   manual?: boolean;
   procesoCoactivoActivo?: boolean;
+  empresaPublica?: boolean;
   onFinalizar?: () => void;
 }
 
@@ -41,7 +42,7 @@ export class PortalTourService {
   iniciarTour(opciones: OpcionesPortalTour): boolean {
     this.destruirTour();
 
-    const pasos = this.construirPasos(Boolean(opciones.procesoCoactivoActivo));
+    const pasos = this.construirPasos(Boolean(opciones.procesoCoactivoActivo), Boolean(opciones.empresaPublica));
     if (!pasos.length) {
       opciones.onFinalizar?.();
       return false;
@@ -61,6 +62,7 @@ export class PortalTourService {
       allowClose: true,
       overlayClickBehavior: 'close',
       allowKeyboardControl: true,
+      disableActiveInteraction: true,
       smoothScroll: false,
       stagePadding: 8,
       stageRadius: 14,
@@ -97,10 +99,10 @@ export class PortalTourService {
     return limpio ? `${PREFIJO_TOUR_STORAGE}${limpio}` : '';
   }
 
-  private construirPasos(procesoCoactivoActivo: boolean): DriveStep[] {
+  private construirPasos(procesoCoactivoActivo: boolean, empresaPublica: boolean): DriveStep[] {
     const descripcionNuevaDeclaracion = procesoCoactivoActivo
       ? 'Las nuevas declaraciones se encuentran temporalmente bloqueadas por un Proceso Coactivo pendiente. Se habilitarán nuevamente tras la conciliación en oficinas del Edificio Gaby.'
-      : 'Inicie aquí su planilla mensual en pasos guiados: elija el período, revise la nómina y nivelación al SMN (con vista ampliada), seleccione su fecha de pago y genere sus documentos.';
+      : 'Seleccione el período habilitado, revise la nómina y la liquidación, elija al representante o pagador y confirme la declaración.';
 
     const candidatos: Array<{ selector: string; step: DriveStep; requerido?: boolean }> = [
       {
@@ -130,6 +132,7 @@ export class PortalTourService {
       },
       {
         selector: '[data-tour="nav-nueva-declaracion"]',
+        requerido: true,
         step: {
           popover: {
             title: 'Presentar Nueva Declaración',
@@ -141,11 +144,12 @@ export class PortalTourService {
       },
       {
         selector: '[data-tour="nav-mis-declaraciones"]',
+        requerido: true,
         step: {
           popover: {
             title: 'Historial y Formularios',
             description:
-              'Acceda a todas sus declaraciones anteriores, verifique su estado de aprobación en ventanilla y descargue sus comprobantes y formularios oficiales (COT-01, COT-02, COT-03).',
+              'Consulte el estado y los documentos vigentes de cada período. Si una declaración fue observada o rechazada, aquí puede volver a presentarla.',
             side: 'right',
             align: 'start'
           }
@@ -177,6 +181,21 @@ export class PortalTourService {
         }
       }
     ];
+
+    if (empresaPublica) {
+      candidatos.splice(3, 0, {
+        selector: '[data-tour="nav-validacion"]',
+        requerido: true,
+        step: {
+          popover: {
+            title: 'Validación de Planilla Salarial',
+            description: 'Cargue el Excel del período y resuelva las observaciones. Nueva declaración recuperará la planilla validada.',
+            side: 'right',
+            align: 'start'
+          }
+        }
+      });
+    }
 
     const pasos: DriveStep[] = [];
     for (const item of candidatos) {

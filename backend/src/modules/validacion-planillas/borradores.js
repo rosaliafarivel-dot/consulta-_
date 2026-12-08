@@ -65,7 +65,7 @@ async function crear(portal, periodo, archivo, nombreOriginal) {
   const where = { ...alcance(portal), periodo, hashArchivo };
   const existente = () => prisma.portalPlanillaValidacion.findFirst({ where, select: selectFicha });
   const previo = await existente();
-  if (previo) return datosParaInterfaz(previo);
+  if (previo) return actualizar(portal, previo.id, previo.version, 'REVALIDACION', () => []);
   const filas = await leerArchivo(archivo);
   const nombreArchivo = String(nombreOriginal || archivo.originalname).replace(/[\p{C}/\\]/gu, '').slice(0, 200) || 'planilla.xlsx';
   try {
@@ -186,7 +186,7 @@ async function actualizar(portal, id, version, accion, preparar) {
       const resultado = conciliar(todas, padron);
       const guardado = await db.portalPlanillaValidacion.updateMany({
         where: { id, version, ...alcance(portal) },
-        data: { filas: todas, resultado, estado: resultado.estado, version: { increment: 1 } },
+        data: { filas: todas, resultado, estado: resultado.estado, version: { increment: 1 }, actualizadoEn: new Date() },
       });
       if (!guardado.count) throw conflicto();
       const nuevas = new Set(resultado.pendientes.map(o => o.id));

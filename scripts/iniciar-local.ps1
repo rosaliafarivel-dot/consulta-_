@@ -85,7 +85,25 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo inspeccionar la base local.' }
     if ([int]$tables -eq 0) {
         Write-Host 'Restaurando el respaldo incluido en el repositorio...'
-        Run-Checked (Join-Path $pgBin 'psql.exe') ($connection + @('-d', 'integra', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-q', '-f', (Join-Path $backendRoot 'prisma/backup_integra.sql')))
+        $manifest = Get-Content -LiteralPath (Join-Path $backendRoot 'demo/base-compartida.manifest.json') -Raw | ConvertFrom-Json
+        $backup = Join-Path $projectRoot $manifest.archivo
+        if ((Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash -ne $manifest.sha256) {
+            throw 'El respaldo compartido no coincide con la huella del manifiesto.'
+        }
+        $sqlTemporal = Join-Path $localRoot ('restauracion-' + [Guid]::NewGuid().ToString('N') + '.sql')
+        try {
+            $entrada = [IO.File]::OpenRead($backup)
+            try {
+                $gzip = [IO.Compression.GZipStream]::new($entrada, [IO.Compression.CompressionMode]::Decompress)
+                try {
+                    $salida = [IO.File]::Create($sqlTemporal)
+                    try { $gzip.CopyTo($salida) } finally { $salida.Dispose() }
+                } finally { $gzip.Dispose() }
+            } finally { $entrada.Dispose() }
+            Run-Checked (Join-Path $pgBin 'psql.exe') ($connection + @('-d', 'integra', '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-q', '-f', $sqlTemporal))
+        } finally {
+            Remove-Item -LiteralPath $sqlTemporal -ErrorAction SilentlyContinue
+        }
         $demoConfig = Get-Content -LiteralPath (Join-Path $backendRoot 'demo/configuracion-demo.json') -Raw | ConvertFrom-Json
         $demoKey = $demoConfig.claveSelladoRecibos
         $demoEnv = [IO.File]::ReadAllText($envPath)

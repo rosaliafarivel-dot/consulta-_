@@ -324,11 +324,17 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
   let enMoraCount = 0;
   let pendientesCount = 0;
   let rechazadasCount = 0;
+  let rechazadasSoloCount = 0;
+  let observadasCount = 0;
 
   const periodos = periodosBase.map((item) => {
     if (item.estadoPeriodo === 'EN_MORA') enMoraCount++;
     if (item.estadoPeriodo === 'PENDIENTE' || item.estadoPeriodo === 'EN_CURSO') pendientesCount++;
-    if (ESTADOS_RECHAZO.has(item.estadoPeriodo)) rechazadasCount++;
+    if (ESTADOS_RECHAZO.has(item.estadoPeriodo)) {
+      rechazadasCount++;
+      if (item.estadoPeriodo === 'RECHAZADA') rechazadasSoloCount++;
+      if (item.estadoPeriodo === 'OBSERVADA') observadasCount++;
+    }
 
     const esObjetivo = Boolean(periodoObjetivo && item.clave === periodoObjetivo.clave);
     let habilitado = false;
@@ -383,7 +389,9 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
 
   if (primeroRechazado) {
     motivoSugerencia = 'RECHAZO_PRIORITARIO';
-    mensajeResumen = `El período ${primeroRechazado.label} fue observado/rechazado en Ventanilla. Corríjalo y re-envíelo antes de continuar con otros períodos.`;
+    mensajeResumen = primeroRechazado.estadoPeriodo === 'RECHAZADA'
+      ? `El período ${primeroRechazado.label} fue rechazado en Gestión de Planillas. Vuelva a declarar ese período antes de continuar con otros meses.`
+      : `El período ${primeroRechazado.label} fue observado en revisión documental. Subsane las observaciones y re-envíelo antes de continuar con otros períodos.`;
   } else if (primeroNoCubierto) {
     if (primeroNoCubierto.estadoPeriodo === 'EN_MORA') {
       motivoSugerencia = 'MORA_MAS_ANTIGUA';
@@ -418,6 +426,8 @@ async function obtenerPeriodosSugeridos(empresaId, ahora = new Date(), db = pris
     enMoraCount,
     pendientesCount,
     rechazadasCount,
+    rechazadasSoloCount,
+    observadasCount,
     periodoSugerido: periodoObjetivo
       ? {
           gestion: periodoObjetivo.gestion,
