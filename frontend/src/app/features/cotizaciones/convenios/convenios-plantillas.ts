@@ -10,6 +10,7 @@ const entidadesHtml: Record<string, string> = {
 
 export function escaparDatosHtml<T>(datos: T): T {
   if (typeof datos === 'string') return datos.replace(/[&<>"']/g, letra => entidadesHtml[letra]) as T;
+  if (datos instanceof Date) return datos.toISOString() as unknown as T;
   if (Array.isArray(datos)) return datos.map(escaparDatosHtml) as T;
   if (datos && typeof datos === 'object') {
     const copia: Record<string, unknown> = {};
@@ -255,11 +256,16 @@ export function reciboCuotaHtml(conv: ConvenioPago, cuota: CuotaConvenio, emp?: 
 }
 
 export function notaAvisoHtml(aviso: NotaAvisoCoactiva, emp: Empresa, desglose: Partial<DesgloseDeudaConvenioEmpresa> | null, logoUrl: string): string {
+    const empExt = emp as Empresa & { mpr_regional_patronal?: string | null; mpr_tipo_empleador?: string | null };
     const razon = (emp?.mpr_razon_social || `EMPRESA #${aviso.empresaId}`).toUpperCase();
-    const representante = (emp?.mpr_representante_legal || 'REPRESENTANTE LEGAL REGISTRADO').toUpperCase();
+    const fallbackRep = empExt?.mpr_tipo_empleador === 'INDEPENDIENTE'
+      ? 'TITULAR / PROPIETARIO (EMPLEADOR INDEPENDIENTE)'
+      : 'REPRESENTANTE LEGAL REGISTRADO';
+    const representante = (emp?.mpr_representante_legal || fallbackRep).toUpperCase();
     const domicilio = (emp?.mpr_direccion || 'NO REGISTRADO').toUpperCase();
     const telefono = emp?.mpr_telefono || 'S/N';
     const nit = emp?.mpr_nit || 'S/N';
+    const regional = (empExt?.mpr_regional_patronal || 'LA PAZ').toUpperCase();
     const patronal = desglose?.numeroPatronal || 'S/N';
     const rangoPeriodos = extraerRangoPeriodos(desglose?.periodosEnMoraLista, aviso.periodosDeudores || undefined);
 
@@ -277,14 +283,50 @@ export function notaAvisoHtml(aviso: NotaAvisoCoactiva, emp: Empresa, desglose: 
       multasTotal = Number((montoTotal - (aportePatronal + actualizaciones + intereses)).toFixed(2));
     }
 
-    const multa10Intereses = Number(Math.min(multasTotal, Number((intereses * 0.1).toFixed(2))).toFixed(2));
-    const multa1NoPres = Number(Math.max(0, multasTotal - multa10Intereses).toFixed(2));
+    const detDesglose = desglose as (Partial<DesgloseDeudaConvenioEmpresa> & {
+      multa10Intereses?: number;
+      multa1NoPres?: number;
+      periodosDetalle?: { periodo: string; capital: number; actualizacionUfv: number; intereses: number; multas: number; total: number }[];
+    }) | null;
+    const multa10Intereses = detDesglose?.multa10Intereses !== undefined
+      ? Number(detDesglose.multa10Intereses)
+      : Number(Math.min(multasTotal, Number((intereses * 0.1).toFixed(2))).toFixed(2));
+    const multa1NoPres = detDesglose?.multa1NoPres !== undefined
+      ? Number(detDesglose.multa1NoPres)
+      : Number(Math.max(0, multasTotal - multa10Intereses).toFixed(2));
     const totalFinal = montoTotal > 0 ? montoTotal : Number((aportePatronal + actualizaciones + intereses + multa10Intereses + multa1NoPres).toFixed(2));
 
     const fmt = (n: number) =>
       n > 0 ? Number(n).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
     const fmtTotal = (n: number) =>
       Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const filasAnexo = (detDesglose?.periodosDetalle || []).map(p => `
+      <tr>
+        <td>${formatearPeriodoMesAnio(p.periodo)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.capital)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.actualizacionUfv)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.intereses)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.multas)}</td>
+        <td style="text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">${fmtTotal(p.total)}</td>
+      </tr>`).join('');
+    const anexoHtml = filasAnexo ? `
+    <table class="liq" style="margin-top: 8px; font-size: 9.5px;">
+      <thead>
+        <tr>
+          <th colspan="6" style="text-align:left; font-size:10px; padding:4px 8px;">ANEXO: DETALLE POR PERÍODO EN MORA (Bs)</th>
+        </tr>
+        <tr>
+          <th>PERÍODO</th>
+          <th>APORTE 10%</th>
+          <th>ACTUALIZACIÓN</th>
+          <th>INTERESES</th>
+          <th>MULTAS</th>
+          <th>TOTAL Bs</th>
+        </tr>
+      </thead>
+      <tbody>${filasAnexo}</tbody>
+    </table>` : '';
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -337,7 +379,7 @@ export function notaAvisoHtml(aviso: NotaAvisoCoactiva, emp: Empresa, desglose: 
         <div class="brand-titles">
           CAJA DE SALUD DE CAMINOS Y R.A.<br />
           COTIZACIONES<br />
-          ADMINISTRACIÓN REGIONAL: LA PAZ
+          ADMINISTRACIÓN REGIONAL: ${regional}
         </div>
       </div>
       <div class="correlativo-box">Nº ${aviso.numeroNota}</div>
@@ -435,29 +477,21 @@ export function notaAvisoHtml(aviso: NotaAvisoCoactiva, emp: Empresa, desglose: 
       <tr>
         <td style="width: 22%; font-weight: 700;">OBSERVACIONES:</td>
         <td style="text-align: center;">
-          La presente Nota de Aviso, debe ser cancelada en el plazo de <strong>tres (3) días hábiles</strong> a partir de la fecha de recepción indefectiblemente, caso contrario se procederá a girar la Nota de Cargo, con los recargos de Ley y proceder a su cobro por la vía coactiva social.
+          La presente Nota de Aviso, debe ser cancelada en el plazo de <strong>diez (10) días hábiles</strong> a partir de la fecha de recepción indefectiblemente, caso contrario se procederá a girar la Nota de Cargo, con los recargos de Ley y proceder a su cobro por la vía coactiva social.
         </td>
       </tr>
     </table>
 
-    <table class="firmas-table">
+    <table class="obs-table">
       <tr>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">RESPONSABLE DE COTIZACIONES<br />REGIONAL</div>
-        </td>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">DIRECTOR NACIONAL DE PLANIFICACIÓN O ADMINISTRADOR REGIONAL</div>
-        </td>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">DIRECTOR GENERAL EJECUTIVO<br />O JEFE MÉDICO REGIONAL</div>
+        <td style="text-align: center; font-size: 10px; font-weight: 600;">
+          Documento emitido digitalmente por INTEGRA · Verificable mediante código QR
         </td>
       </tr>
     </table>
+    ${anexoHtml}
 
-    <div class="pie-fecha">LUGAR Y FECHA DE EMISIÓN: ${formatearFechaLargaEmision(aviso.fechaEmision)}</div>
+    <div class="pie-fecha">LUGAR Y FECHA DE EMISIÓN: ${formatearFechaLargaEmision(aviso.fechaEmision, regional)}</div>
   </div>
 </body>
 </html>`;
@@ -465,11 +499,16 @@ export function notaAvisoHtml(aviso: NotaAvisoCoactiva, emp: Empresa, desglose: 
 }
 
 export function notaCargoHtml(cargo: NotaCargoCoactiva, emp: Empresa, desglose: Partial<DesgloseDeudaConvenioEmpresa> | null, avisoVinculado: NotaAvisoCoactiva | undefined, logoUrl: string): string {
+    const empExt = emp as Empresa & { mpr_regional_patronal?: string | null; mpr_tipo_empleador?: string | null };
     const razon = (emp?.mpr_razon_social || `EMPRESA #${cargo.empresaId}`).toUpperCase();
-    const representante = (emp?.mpr_representante_legal || 'REPRESENTANTE LEGAL REGISTRADO').toUpperCase();
+    const fallbackRep = empExt?.mpr_tipo_empleador === 'INDEPENDIENTE'
+      ? 'TITULAR / PROPIETARIO (EMPLEADOR INDEPENDIENTE)'
+      : 'REPRESENTANTE LEGAL REGISTRADO';
+    const representante = (emp?.mpr_representante_legal || fallbackRep).toUpperCase();
     const domicilio = (emp?.mpr_direccion || 'NO REGISTRADO').toUpperCase();
     const telefono = emp?.mpr_telefono || 'S/N';
     const nit = emp?.mpr_nit || 'S/N';
+    const regional = (empExt?.mpr_regional_patronal || 'LA PAZ').toUpperCase();
     const patronal = desglose?.numeroPatronal || 'S/N';
     const rangoPeriodos = extraerRangoPeriodos(desglose?.periodosEnMoraLista, cargo.observaciones || '');
 
@@ -490,8 +529,17 @@ export function notaCargoHtml(cargo: NotaCargoCoactiva, emp: Empresa, desglose: 
       multasTotal = Number((montoBase - (aportePatronal + actualizaciones + intereses)).toFixed(2));
     }
 
-    const multa10Intereses = Number(Math.min(multasTotal, Number((intereses * 0.1).toFixed(2))).toFixed(2));
-    const multa1NoPres = Number(Math.max(0, multasTotal - multa10Intereses).toFixed(2));
+    const detDesglose = desglose as (Partial<DesgloseDeudaConvenioEmpresa> & {
+      multa10Intereses?: number;
+      multa1NoPres?: number;
+      periodosDetalle?: { periodo: string; capital: number; actualizacionUfv: number; intereses: number; multas: number; total: number }[];
+    }) | null;
+    const multa10Intereses = detDesglose?.multa10Intereses !== undefined
+      ? Number(detDesglose.multa10Intereses)
+      : Number(Math.min(multasTotal, Number((intereses * 0.1).toFixed(2))).toFixed(2));
+    const multa1NoPres = detDesglose?.multa1NoPres !== undefined
+      ? Number(detDesglose.multa1NoPres)
+      : Number(Math.max(0, multasTotal - multa10Intereses).toFixed(2));
 
     const obsTexto = avisoVinculado
       ? `Conforme a la NOTA DE AVISO Nº ${avisoVinculado.numeroNota} de fecha ${formatearFechaCorta(avisoVinculado.fechaEmision)} y notificado en fecha ${formatearFechaCorta(avisoVinculado.archivoFirmadoFecha || avisoVinculado.fechaEmision)}.`
@@ -501,6 +549,33 @@ export function notaCargoHtml(cargo: NotaCargoCoactiva, emp: Empresa, desglose: 
       n > 0 ? Number(n).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
     const fmtTotal = (n: number) =>
       Number(n || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const filasAnexo = (detDesglose?.periodosDetalle || []).map(p => `
+      <tr>
+        <td>${formatearPeriodoMesAnio(p.periodo)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.capital)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.actualizacionUfv)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.intereses)}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums;">${fmtTotal(p.multas)}</td>
+        <td style="text-align:right; font-weight:700; font-variant-numeric:tabular-nums;">${fmtTotal(p.total)}</td>
+      </tr>`).join('');
+    const anexoHtml = filasAnexo ? `
+    <table class="liq" style="margin-top: 8px; font-size: 9.5px;">
+      <thead>
+        <tr>
+          <th colspan="6" style="text-align:left; font-size:10px; padding:4px 8px;">ANEXO: DETALLE POR PERÍODO EN MORA (Bs)</th>
+        </tr>
+        <tr>
+          <th>PERÍODO</th>
+          <th>APORTE 10%</th>
+          <th>ACTUALIZACIÓN</th>
+          <th>INTERESES</th>
+          <th>MULTAS</th>
+          <th>TOTAL Bs</th>
+        </tr>
+      </thead>
+      <tbody>${filasAnexo}</tbody>
+    </table>` : '';
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -556,7 +631,7 @@ export function notaCargoHtml(cargo: NotaCargoCoactiva, emp: Empresa, desglose: 
         <div class="brand-titles">
           CAJA DE SALUD DE CAMINOS Y R.A.<br />
           COTIZACIONES<br />
-          ADMINISTRACIÓN REGIONAL: LA PAZ
+          ADMINISTRACIÓN REGIONAL: ${regional}
         </div>
       </div>
       <div class="correlativo-box">Nº ${cargo.numeroNota}</div>
@@ -663,24 +738,16 @@ export function notaCargoHtml(cargo: NotaCargoCoactiva, emp: Empresa, desglose: 
       </tr>
     </table>
 
-    <table class="firmas-table">
+    <table class="obs-table">
       <tr>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">RESPONSABLE DE COTIZACIONES<br />REGIONAL</div>
-        </td>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">DIRECTOR NACIONAL DE PLANIFICACIÓN O ADMINISTRADOR REGIONAL</div>
-        </td>
-        <td>
-          <div class="firma-espacio"></div>
-          <div class="firma-cargo">DIRECTOR GENERAL EJECUTIVO<br />O JEFE MÉDICO REGIONAL</div>
+        <td style="text-align: center; font-size: 10px; font-weight: 600;">
+          Documento emitido digitalmente por INTEGRA · Verificable mediante código QR
         </td>
       </tr>
     </table>
+    ${anexoHtml}
 
-    <div class="pie-fecha">LUGAR Y FECHA DE EMISIÓN: ${formatearFechaLargaEmision(cargo.fechaEmision)}</div>
+    <div class="pie-fecha">LUGAR Y FECHA DE EMISIÓN: ${formatearFechaLargaEmision(cargo.fechaEmision, regional)}</div>
   </div>
 </body>
 </html>`;
@@ -895,25 +962,45 @@ function formatearFechaCorta(fechaIso?: string | null): string {
     return `${dd}/${mm}/${yyyy}`;
 }
 
-function formatearFechaLargaEmision(fechaIso?: string | null): string {
+function tituloRegional(regional?: string | null): string {
+    const limpio = String(regional || '').trim();
+    if (!limpio) return 'La Paz';
+    return limpio.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function formatearFechaLargaEmision(fechaIso?: string | null, regional?: string | null): string {
     const meses = [
       'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
       'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
     ];
+    const ciudad = tituloRegional(regional);
     const d = fechaIso ? new Date(fechaIso) : new Date();
-    if (isNaN(d.getTime())) return `La Paz, ${fechaIso}`;
-    return `La Paz, ${d.getUTCDate()} de ${meses[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+    if (isNaN(d.getTime())) return `${ciudad}, ${fechaIso}`;
+    return `${ciudad}, ${d.getUTCDate()} de ${meses[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+}
+
+function formatearPeriodoMesAnio(valor: string): string {
+    const meses = [
+      'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
+      'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
+    ];
+    const m = String(valor || '').trim().match(/^(\d{4})-(\d{2})$/);
+    if (m) {
+      const idx = Number(m[2]) - 1;
+      if (idx >= 0 && idx < 12) return `${meses[idx]}/${m[1]}`;
+    }
+    return String(valor || '').trim().toUpperCase();
 }
 
 function extraerRangoPeriodos(periodosLista?: string[], textoAlterno?: string): string {
     if (periodosLista && periodosLista.length > 0) {
-      if (periodosLista.length === 1) return periodosLista[0].toUpperCase();
-      return `${periodosLista[0].toUpperCase()} a ${periodosLista[periodosLista.length - 1].toUpperCase()}`;
+      if (periodosLista.length === 1) return formatearPeriodoMesAnio(periodosLista[0]);
+      return `${formatearPeriodoMesAnio(periodosLista[0])} a ${formatearPeriodoMesAnio(periodosLista[periodosLista.length - 1])}`;
     }
     if (textoAlterno && textoAlterno.trim()) {
       const partes = textoAlterno.split(',').map(s => s.trim()).filter(Boolean);
-      if (partes.length > 1) return `${partes[0].toUpperCase()} a ${partes[partes.length - 1].toUpperCase()}`;
-      return textoAlterno.trim().toUpperCase();
+      if (partes.length > 1) return `${formatearPeriodoMesAnio(partes[0])} a ${formatearPeriodoMesAnio(partes[partes.length - 1])}`;
+      return formatearPeriodoMesAnio(textoAlterno);
     }
     return 'MES/AÑO a MES/AÑO';
 }

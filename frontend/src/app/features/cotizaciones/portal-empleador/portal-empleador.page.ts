@@ -364,7 +364,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
   get opcionesMenuSuperior(): readonly VistaPortal[] {
     return this.esEmpresaPublica
       ? ['inicio', 'asistente', 'historial', 'validacion', 'notificaciones', 'guia', 'reglamento', 'notaria']
-      : ['inicio', 'asistente', 'historial', 'notaria', 'validacion'];
+      : ['inicio', 'asistente', 'historial', 'notaria'];
   }
   get titulosVista(): Record<VistaPortal, string> {
     return {
@@ -1005,6 +1005,9 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
 
   abrirVistaDashboard(vista: VistaPortal, borradorId: string | null = null): void {
     if (this.declarandoEnLinea || this.verificandoPeriodo) return;
+    if (vista === 'validacion' && !this.esEmpresaPublica) {
+      return;
+    }
     if (vista === 'asistente' && this.procesoCoactivoActivo) {
       this.mostrarAvisoProcesoCoactivo();
       return;

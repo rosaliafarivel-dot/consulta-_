@@ -67,7 +67,12 @@ export class ValidacionPlanillasComponent implements OnInit, OnChanges {
   valores: ValoresPlanilla = {};
   confirmarRetiro = false;
 
-  get disponible(): boolean { return this.empresa.contextoEmpresa === 'PUBLICO' || this.empresa.contextoEmpresa === 'PRIVADO'; }
+  get disponible(): boolean {
+    if (this.empresa.contextoEmpresa !== undefined) {
+      return this.empresa.contextoEmpresa === 'PUBLICO';
+    }
+    return String(this.empresa.tipoEmpleador || '').trim().toUpperCase() === 'PUBLICO';
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['periodoInicial'] && !changes['periodoInicial'].firstChange && this.periodoInicial) {

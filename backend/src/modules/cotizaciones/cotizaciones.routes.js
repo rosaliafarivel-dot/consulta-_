@@ -115,6 +115,11 @@ mora.post('/:empresaId/notificar', asyncH(async (req, res) => {
 mora.get('/:empresaId/notificaciones', asyncH(async (req, res) => {
   res.json({ success: true, data: await notifMora().listarHistorialNotificaciones(req.params.empresaId) });
 }));
+mora.get('/:empresaId/nota-aviso-pdf', asyncH(async (req, res) => {
+  const etapa = req.query.etapa === 'NOTA_DE_CARGO' ? 'NOTA_DE_CARGO' : 'NOTA_DE_AVISO';
+  const doc = await notifMora().generarPdfEtapaEmpresa(req.params.empresaId, etapa, { usuarioId: req.usuario?.id ?? null });
+  return registroDocumental().enviar(res, doc);
+}));
 mora.get('/:empresaId', asyncH(async (req, res) => {
   res.json({ data: await detalleMora().consultarEmpresa(req.params.empresaId) });
 }));

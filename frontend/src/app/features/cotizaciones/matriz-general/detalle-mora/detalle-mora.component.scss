@@ -59,16 +59,100 @@ label { display: flex; flex-direction: column; gap: 7px; font-size: 12px; font-w
 table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 th { background: var(--ref-neutral-050); color: var(--ref-neutral-700); font-size: 12px; line-height: 1.5; padding: 13px 12px; font-weight: 600; }
 td { padding: 14px 12px; line-height: 1.5; border-top: 1px solid var(--ref-neutral-200); vertical-align: top; }
+th:not(:first-child), td:not(:first-child) { text-align: center; }
+th:not(:last-child), td:not(:last-child) { border-right: 1px solid color-mix(in srgb, var(--border-subtle, rgba(255, 255, 255, 0.14)) 55%, transparent); }
+tbody > tr:nth-child(even) > td { background: color-mix(in srgb, var(--surface-raised, rgba(255, 255, 255, 0.04)) 45%, transparent); }
 tbody > tr:hover > td { background: var(--ref-neutral-050); }
 .empresa { font-weight: 600; min-width: 150px; max-width: 280px; overflow-wrap: anywhere; }
 .patronal, td:nth-child(3) { white-space: nowrap; }
-.acciones-fila { display: flex; flex-wrap: wrap; gap: 4px; min-width: 92px; }
-.acciones-fila button { display: grid; place-items: center; min-width: 44px; padding: 6px; }
-.acciones-fila ion-icon { font-size: 17px; }
+.acciones-fila { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 152px; }
+.acciones-fila .accion-principal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #e5aa46;
+  border: 1px solid #f0bc63;
+  color: #1f170c;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.acciones-fila .accion-principal:hover {
+  background: #f0b856;
+  border-color: #f6c978;
+}
+.acciones-fila .accion-principal.secundario {
+  background: color-mix(in srgb, var(--surface-raised, #241f19) 85%, transparent);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.2));
+  color: var(--text-primary, #f3ede4);
+}
+.acciones-fila .accion-principal.secundario:hover {
+  background: var(--surface-sunken, rgba(255, 255, 255, 0.09));
+}
+.acciones-fila .boton-menu-acciones {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-raised, #241f19) 85%, transparent);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.2));
+  color: var(--text-primary, #f3ede4);
+}
+.acciones-fila .boton-menu-acciones:hover,
+.acciones-fila .boton-menu-acciones[aria-expanded='true'] {
+  background: rgba(229, 170, 70, 0.26);
+  border-color: rgba(240, 188, 99, 0.65);
+  color: #f6c978;
+}
+.acciones-fila ion-icon { font-size: 16px; }
+.menu-acciones-wrap { position: relative; }
+.menu-acciones-desplegable {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface-raised, #28221b);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.menu-acciones-desplegable button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary, #f3ede4);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-acciones-desplegable button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
 td small { display: block; font-size: 11px; color: var(--ref-neutral-600); font-weight: 400; }
-.importe { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.importe { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .estado { @include mora.etiqueta; }
-.estado-pildoras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.estado-pildoras { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 5px; }
 .mini-pildora { @include mora.etiqueta; font-size: 10px; padding: 2px 7px; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
 .nota { margin: 10px 0 0; font-size: 12px; color: var(--ref-neutral-600); }
 

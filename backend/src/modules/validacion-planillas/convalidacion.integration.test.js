@@ -82,7 +82,7 @@ suite('Convalidación pública: API y PostgreSQL aislado', () => {
   test('recupera la planilla convalidada, bloquea período no correlativo y verifica usando el motor financiero existente', async () => {
     const estadoActual = (await consultar(publica)).body.data;
     expect(estadoActual).toMatchObject({ id: ficha.id, estado: 'VALIDADA', version: ficha.version, totales: { totalTrabajadores: 1, totalHaberBasico: 3500, totalGanadoGlobal: 3500 } });
-    expect((await consultar(privada)).body.data.estado).toBe('SIN_PLANILLA');
+    expect((await consultar(privada)).status).toBe(403);
     // Intento de declarar período no correlativo (2026-03 con 2026-01 pendiente)
     const noCorrelativo = await request(app).post('/api/portal-empleador/declarar-en-linea').set(cab(privada))
       .send({ accion: 'verificar', periodo: { gestion: 2026, mes: 3, versionPortal: 0, fechaPago: '2026-03-20', trabajadores: require('./convalidacion').trabajadoresDe(filas) }, seleccion: [{ gestion: 2026, mes: 3 }], anteriores: [] });

@@ -406,7 +406,7 @@
           </span>
         </div>
       </aside>
-      <div class="portal-workspace" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
+      <div class="portal-workspace" data-tour="panel-principal" [class.workspace-nomina]="vistaDashboard === 'asistente' && pasoActual === 2">
         <div class="portal-coactivo-banner" *ngIf="procesoCoactivoActivo && infoProcesoCoactivo as pc" role="status">
           <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
           <div class="pcb-texto">
@@ -478,14 +478,14 @@
           <ion-icon name="documents-outline" aria-hidden="true"></ion-icon>
           Notaría
         </button>
-        <button type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
+        <button *ngIf="esEmpresaPublica" type="button" class="portal-home-notaria portal-home-validacion" (click)="abrirVistaDashboard('validacion')">
           <ion-icon name="clipboard-outline" aria-hidden="true"></ion-icon>
           {{ esEmpresaPublica ? 'Convalidación de planillas' : 'Validar planilla salarial' }}
         </button>
       </div>
     </main>
 
-    <main *ngIf="vistaDashboard === 'validacion'" aria-labelledby="portal-titulo-vista">
+    <main *ngIf="vistaDashboard === 'validacion' && esEmpresaPublica" aria-labelledby="portal-titulo-vista">
       <app-validacion-planillas [empresa]="empresaActiva" [idInicial]="borradorValidacionId" [periodoInicial]="periodoValidacion"
         (continuarDeclaracion)="retomarDesdeConvalidacion($event)"></app-validacion-planillas>
     </main>
@@ -2052,7 +2052,7 @@
           </article>
         </div>
       </section>
-      <app-validacion-planillas *ngIf="empresaActiva.contextoEmpresa" [empresa]="empresaActiva" [soloListado]="true"
+      <app-validacion-planillas *ngIf="esEmpresaPublica" [empresa]="empresaActiva" [soloListado]="true"
         (abrir)="abrirVistaDashboard('validacion', $event)"></app-validacion-planillas>
       <div class="loading-inline" role="status" *ngIf="cargandoDeclaraciones"><ion-spinner name="crescent"></ion-spinner> Cargando declaraciones…</div>
       <section class="step-card full-width">

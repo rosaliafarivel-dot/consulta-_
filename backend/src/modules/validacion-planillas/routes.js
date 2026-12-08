@@ -14,8 +14,8 @@ const procesos = new Set();
 const tipoXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 router.use((req, res, next) => {
-  if (!['PUBLICO', 'PRIVADO'].includes(req.portal.contextoEmpresa)) {
-    return next(new ApiError(403, 'tipo_empresa_no_segmentado', 'Revise el tipo de empleador registrado en Afiliaciones para usar esta herramienta.'));
+  if (req.portal.contextoEmpresa !== 'PUBLICO') {
+    return next(new ApiError(403, 'solo_empresa_publica', 'La validación de planilla salarial está habilitada únicamente para empresas públicas.'));
   }
   next();
 });

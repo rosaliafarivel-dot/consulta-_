@@ -94,7 +94,9 @@ describe('Detalle Mora', () => {
 
   it('muestra cada período, consulta el histórico y vuelve al listado', () => {
     const el: HTMLElement = fixture.nativeElement;
-    el.querySelector<HTMLButtonElement>('button[aria-label="Ver detalle de Caminos SRL"]')!.click(); fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Más acciones para Caminos SRL"]')!.click(); fixture.detectChanges();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')).find(b => b.textContent?.trim() === 'Ver detalle')!.click();
+    fixture.detectChanges();
     http.expectOne(url + '/1').flush({ data: empresa() }); fixture.detectChanges();
     const tab = (nombre: string) => Array.from(el.querySelectorAll<HTMLButtonElement>('nav.pestanas button')).find(b => b.textContent?.trim() === nombre)!;
     Array.from(el.querySelectorAll<HTMLButtonElement>('.indicador')).find(b => b.textContent?.includes('Nota de Cobro'))!.click();
@@ -114,7 +116,8 @@ describe('Detalle Mora', () => {
 
   it('abre directamente el histórico y consulta todo el rango solicitado', () => {
     const el: HTMLElement = fixture.nativeElement;
-    el.querySelector<HTMLButtonElement>('button[aria-label="Histórico de liquidaciones de Caminos SRL"]')!.click();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Más acciones para Caminos SRL"]')!.click(); fixture.detectChanges();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')).find(b => b.textContent?.trim() === 'Histórico de liquidaciones')!.click();
     fixture.detectChanges();
     http.expectOne(url + '/1').flush({ data: empresa() });
     http.expectOne(url + '/1/historico').flush({ data: [] });

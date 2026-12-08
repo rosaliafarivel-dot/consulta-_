@@ -1247,4 +1247,42 @@ describe('PortalEmpleadorPage: presentación y continuidad del trámite', () => 
     expect(page.totalAporteBonos10BajoSmn).toBe(100);
   });
 
+  it('muestra Validar planilla salarial solo para empresas PUBLICO y la oculta en empresas PRIVADO o sin segmentar', () => {
+    page.pantalla = 'dashboard';
+    page.vistaDashboard = 'inicio';
+    page.empresaActiva = {
+      id: 10,
+      razonSocial: 'Constructora Privada S.R.L.',
+      nit: '10203040',
+      numeroPatronal: '410-01-0010',
+      tipoEmpleador: 'PRIVADO',
+      contextoEmpresa: 'PRIVADO'
+    };
+    fixture.detectChanges();
+
+    expect(page.esEmpresaPublica).toBeFalse();
+    expect(page.opcionesMenuSuperior).not.toContain('validacion');
+    expect(element.querySelector('.portal-home-validacion')).toBeNull();
+
+    page.abrirVistaDashboard('validacion');
+    expect(page.vistaDashboard).toBe('inicio');
+
+    page.vistaDashboard = 'historial';
+    fixture.detectChanges();
+    expect(element.querySelector('app-validacion-planillas')).toBeNull();
+
+    page.empresaActiva = {
+      ...page.empresaActiva,
+      razonSocial: 'Entidad Pública Estatal',
+      tipoEmpleador: 'PUBLICO',
+      contextoEmpresa: 'PUBLICO'
+    };
+    page.vistaDashboard = 'inicio';
+    fixture.detectChanges();
+
+    expect(page.esEmpresaPublica).toBeTrue();
+    expect(page.opcionesMenuSuperior).toContain('validacion');
+    expect(element.querySelector('.portal-home-validacion')).not.toBeNull();
+  });
+
 });

@@ -1,6 +1,6 @@
 <p class="aviso error" role="alert" *ngIf="error">{{ error }}</p>
 <p class="aviso" role="status" *ngIf="mensaje">{{ mensaje }}</p>
-<p class="aviso" *ngIf="!disponible && !soloListado">Revise el tipo de empleador registrado en Afiliaciones para usar esta herramienta.</p>
+<p class="aviso" *ngIf="!disponible && !soloListado">Esta herramienta está habilitada únicamente para empresas públicas.</p>
 
 <ng-container *ngIf="disponible">
   <section class="panel carga" *ngIf="!soloListado && !ficha" aria-labelledby="titulo-carga-planilla">
