@@ -11,22 +11,37 @@ export interface BorradorPlanilla {
   periodo: string;
   nombreArchivo: string;
   estado: string;
+  formato?: string;
   version: number;
   actualizadoEn: string;
 }
 
 export interface ConvalidacionPortal {
   id?: string; version?: number; periodo?: string; estado: string; mensaje: string;
+  formato?: string;
+  metadatos?: Record<string, any> | null;
   nombreArchivo?: string; fechaConvalidacion?: string;
   resumen?: FichaPlanilla['resumen'];
   observaciones?: ObservacionPlanilla[];
-  totales?: { totalTrabajadores: number; totalHaberBasico: number; totalGanadoGlobal: number } | null;
+  totales?: {
+    totalTrabajadores: number;
+    totalHaberBasico: number;
+    totalBonoAntiguedad?: number;
+    totalOtrosIngresos?: number;
+    totalGanadoGlobal: number;
+    totalRcIva?: number;
+    totalAfp?: number;
+    totalOtrosDescuentos?: number;
+    totalDescuentos?: number;
+    totalLiquidoPagable?: number;
+  } | null;
   trabajadores: import('./portal-empleador.page').TrabajadorGrilla[];
 }
 
 export interface FichaPlanilla extends BorradorPlanilla {
   registrosArchivo: number;
   tamanoArchivo: number;
+  metadatos?: Record<string, any> | null;
   resumen: {
     declaradas: number; validadas: number; incorrectas: number; omitidas: number;
     duplicadas: number; observaciones: number; subsanadas: number; avance: number;
@@ -137,7 +152,15 @@ export class ValidacionPlanillasService {
     return this.http.post<{ data: FichaPlanilla }>(`${this.base}/${id}/revalidar`, { version }).pipe(map(r => r.data));
   }
 
-  excel(id?: string): Observable<Blob> {
-    return this.http.get(id ? `${this.base}/${id}/subsanacion` : `${this.base}/plantilla`, { responseType: 'blob' });
+  excel(id?: string, periodo?: string): Observable<Blob> {
+    if (id) return this.http.get(`${this.base}/${id}/subsanacion`, { responseType: 'blob' });
+    return this.http.get(`${this.base}/plantilla`, {
+      responseType: 'blob',
+      params: periodo ? { periodo } : undefined,
+    });
+  }
+
+  exportarSigep(id: string): Observable<Blob> {
+    return this.http.get(`${this.base}/${id}/excel`, { responseType: 'blob' });
   }
 }

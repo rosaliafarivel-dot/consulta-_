@@ -4,15 +4,15 @@
 
 <ng-container *ngIf="disponible">
   <section class="panel carga" *ngIf="!soloListado && !ficha" aria-labelledby="titulo-carga-planilla">
-    <h2 id="titulo-carga-planilla">Procesar planilla</h2>
-    <p>Compare el Excel del período con el padrón de Afiliaciones y guarde el resultado como borrador.</p>
+    <h2 id="titulo-carga-planilla">Convalidación de planilla salarial (Formato SIGEP)</h2>
+    <p>Cargue la Planilla Mensual de Sueldos SIGEP (.xlsx) del período para validarla contra Afiliaciones y preparar su declaración.</p>
     <div class="acciones">
       <label>Período <input type="month" [(ngModel)]="periodo" [max]="periodoMaximo" [disabled]="!!enviando"></label>
-      <label>Archivo XLSX <input type="file" (change)="elegirArchivo($event)" accept=".xlsx" [disabled]="!!enviando"></label>
+      <label>Archivo XLSX SIGEP <input type="file" (change)="elegirArchivo($event)" accept=".xlsx" [disabled]="!!enviando"></label>
     </div>
     <p *ngIf="archivo">{{ archivo.name }} · {{ archivo.size / 1024 | number:'1.0-1' }} KB</p>
     <div class="acciones">
-      <button type="button" (click)="descargar()" [disabled]="!!enviando">Descargar plantilla Excel</button>
+      <button type="button" (click)="descargar()" [disabled]="!!enviando">Descargar plantilla de planilla salarial</button>
       <button class="principal" type="button" (click)="subir()" [disabled]="!archivo || !periodo || !!enviando">Validar y guardar borrador</button>
     </div>
   </section>
@@ -60,7 +60,30 @@
       </div>
       <p>{{ activa.nombreArchivo }} · {{ activa.tamanoArchivo / 1024 | number:'1.0-1' }} KB ·
         {{ activa.registrosArchivo === 1 ? '1 registro detectado' : activa.registrosArchivo + ' registros detectados' }}
+        <ng-container *ngIf="activa.formato === 'SIGEP'"> · Formato SIGEP</ng-container>
       </p>
+      <div class="sigep-resumen-meta" *ngIf="activa.formato === 'SIGEP' && activa.metadatos as meta" style="padding:10px 12px; border:1px solid var(--border-subtle); border-radius:8px; background:var(--surface-sunken); margin-block:8px; font-size:.84rem;">
+        <p style="margin:0 0 4px;">
+          <strong>{{ meta['institucion'] || empresa.razonSocial }}</strong>
+          <ng-container *ngIf="meta['urh']"> · {{ meta['urh'] }}</ng-container>
+          <ng-container *ngIf="meta['nroPlanilla']"> · Planilla N° {{ meta['nroPlanilla'] }}</ng-container>
+          <ng-container *ngIf="meta['tipoPlanilla']"> · Tipo: {{ meta['tipoPlanilla'] }}</ng-container>
+        </p>
+        <p style="margin:0 0 4px;" *ngIf="meta['estructuraProgramatica']?.['resumen'] as ep">
+          <strong>Estructura Programática:</strong> {{ ep }}
+        </p>
+        <p style="margin:0 0 4px;" *ngIf="meta['totalesCalculados'] as tc">
+          <strong>Totales SIGEP:</strong>
+          Haber Básico Bs {{ tc['haberBasico'] | number:'1.2-2' }} ·
+          Bono Antig. Bs {{ tc['bonoAntiguedad'] | number:'1.2-2' }} ·
+          Otros Ingr. Bs {{ tc['otrosIngresos'] | number:'1.2-2' }} ·
+          <strong>Total Ingresos Bs {{ tc['totalIngresos'] | number:'1.2-2' }}</strong> ·
+          AFP Bs {{ tc['afp'] | number:'1.2-2' }} ·
+          Total Desc. Bs {{ tc['totalDescuentos'] | number:'1.2-2' }} ·
+          <strong>Líquido Pagable Bs {{ tc['liquidoPagable'] | number:'1.2-2' }}</strong>
+        </p>
+        <p style="margin:0; font-size:.78rem;" *ngIf="meta['avisoEstadoOrigen']">{{ meta['avisoEstadoOrigen'] }}</p>
+      </div>
       <p class="metadatos">Borrador {{ activa.id }} · Versión {{ activa.version }}</p>
       <p *ngIf="activa.resumen.observaciones" class="bloqueo">
         {{ activa.resumen.observaciones === 1 ? '1 observación impide' : activa.resumen.observaciones + ' observaciones impiden' }} validar este borrador.
@@ -68,6 +91,7 @@
       <div class="acciones">
         <button type="button" (click)="volver()" [disabled]="!!enviando">Ver borradores</button>
         <button type="button" (click)="validar()" [disabled]="!!enviando">Validar nuevamente</button>
+        <button type="button" *ngIf="activa.formato === 'SIGEP'" (click)="descargarSigepConvalidada()" [disabled]="!!enviando">Descargar planilla SIGEP (.xlsx)</button>
         <button class="principal" type="button" *ngIf="!soloListado && activa.estado === 'VALIDADA' && empresa.contextoEmpresa === 'PUBLICO'" (click)="continuarDeclaracion.emit(activa.periodo)" [disabled]="!!enviando">Continuar en Nueva declaración</button>
         <button type="button" (click)="descargar(true)" [disabled]="!!enviando || !activa.resumen.observaciones">Descargar Excel de subsanación</button>
         <label class="subir">Cargar Excel de subsanación
@@ -89,7 +113,7 @@
 
     <section #panelCorreccion class="panel" *ngIf="edicion as registro" tabindex="-1" aria-labelledby="titulo-correccion">
       <h2 id="titulo-correccion">{{ registro.omitida ? 'Completar salario del trabajador omitido' : 'Corregir registro del borrador' }}</h2>
-      <p *ngIf="registro.datos['nombres']">{{ registro.datos['numeroDocumento'] }} · {{ registro.datos['nombres'] }} {{ registro.datos['primerApellido'] }} {{ registro.datos['segundoApellido'] }}</p>
+      <p *ngIf="registro.datos['nombreCompleto'] || registro.datos['nombres']">{{ registro.datos['numeroDocumento'] }} · {{ registro.datos['nombreCompleto'] || (registro.datos['nombres'] + ' ' + (registro.datos['primerApellido'] || '') + ' ' + (registro.datos['segundoApellido'] || '')) }}</p>
       <form (ngSubmit)="guardar()" *ngIf="registro.campos.length">
         <div class="campos">
           <label *ngFor="let campo of registro.campos">{{ campos[campo] }}
@@ -145,14 +169,44 @@
           </tbody>
         </table>
         <table *ngIf="vista === 'validadas'">
-          <thead><tr><th>Ubicación</th><th>Documento</th><th>Nombres y apellidos</th><th>Días pagados</th><th>Haber básico</th><th>Estado</th></tr></thead>
-          <tbody>
-            <tr *ngFor="let fila of validadas">
-              <td>{{ fila.hoja || 'Padrón' }} {{ fila.fila }}</td><td>{{ fila.datos['numeroDocumento'] }} {{ fila.datos['complemento'] }}</td>
-              <td>{{ fila.datos['nombres'] }} {{ fila.datos['primerApellido'] }} {{ fila.datos['segundoApellido'] }}</td>
-              <td>{{ fila.datos['diasPagados'] }}</td><td>{{ fila.datos['haberBasico'] }}</td>
-              <td>{{ fila.validada ? (fila.subsanada ? 'Subsanado y validado' : 'Validado') : 'Observado' }}</td>
+          <thead *ngIf="activa.formato === 'SIGEP'; else theadEstandar">
+            <tr>
+              <th>Ubicación</th><th>Doc. Ident.</th><th>Nombre Completo</th><th>Item</th><th>Días</th>
+              <th>Puesto / Función</th><th>Haber Básico</th><th>Bono Antig.</th><th>Otros Ingr.</th>
+              <th>Total Ingresos</th><th>RC-IVA</th><th>AFP</th><th>Otros Desc.</th><th>Líquido Pagable</th><th>Estado</th>
             </tr>
+          </thead>
+          <ng-template #theadEstandar>
+            <thead><tr><th>Ubicación</th><th>Documento</th><th>Nombres y apellidos</th><th>Días pagados</th><th>Haber básico</th><th>Estado</th></tr></thead>
+          </ng-template>
+          <tbody>
+            <ng-container *ngFor="let fila of validadas">
+              <tr *ngIf="activa.formato === 'SIGEP'; else filaEstandar">
+                <td>{{ fila.hoja || 'Padrón' }} {{ fila.fila }}</td>
+                <td>{{ fila.datos['documentoOriginal'] || fila.datos['numeroDocumento'] }}</td>
+                <td>{{ fila.datos['nombreCompleto'] }}</td>
+                <td>{{ fila.datos['itemBaja'] || '—' }}</td>
+                <td>{{ fila.datos['diasPagados'] }}</td>
+                <td>{{ fila.datos['cargo'] || '—' }}</td>
+                <td>{{ fila.datos['haberBasico'] | number:'1.2-2' }}</td>
+                <td>{{ fila.datos['bonoAntiguedad'] | number:'1.2-2' }}</td>
+                <td>{{ fila.datos['otrosIngresos'] | number:'1.2-2' }}</td>
+                <td><strong>{{ fila.datos['totalIngresos'] | number:'1.2-2' }}</strong></td>
+                <td>{{ fila.datos['rcIva'] | number:'1.2-2' }}</td>
+                <td>{{ fila.datos['afp'] | number:'1.2-2' }}</td>
+                <td>{{ fila.datos['otrosDescuentos'] | number:'1.2-2' }}</td>
+                <td><strong>{{ fila.datos['liquidoPagable'] | number:'1.2-2' }}</strong></td>
+                <td>{{ fila.validada ? (fila.subsanada ? 'Subsanado y validado' : 'Validado') : 'Observado' }}</td>
+              </tr>
+              <ng-template #filaEstandar>
+                <tr>
+                  <td>{{ fila.hoja || 'Padrón' }} {{ fila.fila }}</td><td>{{ fila.datos['numeroDocumento'] }} {{ fila.datos['complemento'] }}</td>
+                  <td>{{ fila.datos['nombres'] }} {{ fila.datos['primerApellido'] }} {{ fila.datos['segundoApellido'] }}</td>
+                  <td>{{ fila.datos['diasPagados'] }}</td><td>{{ fila.datos['haberBasico'] }}</td>
+                  <td>{{ fila.validada ? (fila.subsanada ? 'Subsanado y validado' : 'Validado') : 'Observado' }}</td>
+                </tr>
+              </ng-template>
+            </ng-container>
           </tbody>
         </table>
         <table *ngIf="vista === 'historial'">

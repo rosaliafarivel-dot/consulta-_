@@ -1113,8 +1113,22 @@
                 <div><dt>Estado</dt><dd>Convalidada</dd></div>
                 <div><dt>Total haber básico</dt><dd>Bs {{ totalesGrilla.totalHaberBasico | number:'1.2-2' }}</dd></div>
                 <div><dt>Total ganado</dt><dd>Bs {{ totalesGrilla.totalGanadoGlobal | number:'1.2-2' }}</dd></div>
+                <div *ngIf="ficha.formato === 'SIGEP'"><dt>Líquido pagable SIGEP</dt><dd>Bs {{ totalesGrilla.totalLiquidoPagable | number:'1.2-2' }}</dd></div>
                 <div><dt>Aporte consolidado</dt><dd>Bs {{ totalesGrilla.totalConsolidadoAporte | number:'1.2-2' }}</dd></div>
               </dl>
+              <details *ngIf="ficha.formato === 'SIGEP'" style="margin-top:10px;">
+                <summary><strong>Ver Planilla Mensual de Sueldos SIGEP ({{ totalesGrilla.totalTrabajadores }} funcionarios)</strong></summary>
+                <app-planilla-sigep-vista
+                  [institucion]="empresaActiva.razonSocial || ''"
+                  [razonSocial]="empresaActiva.razonSocial || ''"
+                  [numeroPatronal]="empresaActiva.numeroPatronal || ''"
+                  [nit]="empresaActiva.nit || ''"
+                  [periodo]="ficha.periodo || periodoValidacion"
+                  [metadatos]="ficha.metadatos || null"
+                  [trabajadores]="trabajadoresGrilla"
+                  [totalesAporte]="{ totalGanado: totalesGrilla.totalGanadoGlobal, aporteBase: totalesGrilla.subtotalPlanillaGeneral, diferenciaSmn: totalesGrilla.totalDiferenciaSmn, aporteDiferencia: totalesGrilla.subtotalPlanillaDiferencia, aporteTotal: totalesGrilla.totalConsolidadoAporte }">
+                </app-planilla-sigep-vista>
+              </details>
               <div class="cvc-actions">
                 <button type="button" class="btn-secondary btn-compact" (click)="abrirSubsanacion()">Consultar planilla en Convalidación</button>
                 <button type="button" class="btn-secondary btn-compact" [disabled]="cargandoAutogeneracion" (click)="autogenerarPlanillaDigital()">Reverificar vigencia</button>
@@ -2441,6 +2455,10 @@
               </p>
             </div>
             <div class="hdp-header-actions">
+              <button type="button" class="btn-secondary btn-compact" *ngIf="esEmpresaPublica && documentoHistorialSeleccionado?.sigep?.id" [disabled]="generandoPdf" (click)="descargarExcelSigepHistorial()">
+                <ion-icon name="document-outline"></ion-icon>
+                <span>Descargar Excel SIGEP</span>
+              </button>
               <button type="button" class="btn-secondary btn-compact" [disabled]="!puedeEmitirDocumentos(true)" (click)="imprimirTodoDesdeHistorial()">
                 <ion-icon name="print-outline"></ion-icon>
                 <span>Imprimir paquete PDF</span>

@@ -416,6 +416,25 @@
           <dl class="economia"><div><dt>Aporte patronal registrado</dt><dd>{{ bs(d.datos.aporte) }}</dd></div><div><dt>Complementarios</dt><dd>{{ bs(d.datos.complementarios) }}</dd></div><div><dt>Recargos / actualización</dt><dd>{{ bs(d.datos.recargos) }}</dd></div><div class="total"><dt>Total declarado</dt><dd>{{ bs(d.total) }}</dd></div><div><dt>Total calculado en origen</dt><dd>{{ bs(d.datos.totalCalculado) }}</dd></div></dl>
           <details *ngIf="d.datos.liquidacion as l"><summary>Liquidación y UFV registradas</summary><p>UFV vencimiento: {{ l.ufvVencimiento }} · UFV liquidación: {{ l.ufvLiquidacion }}</p><p>Intereses: {{ bs(l.interesesMora) }} · Multa: {{ bs(l.multaSobreIntereses) }} · Total: {{ bs(l.totalLiquidado) }}</p></details>
           <details *ngIf="d.datos.detalles?.length"><summary>Consultar nómina registrada ({{ d.datos.detalles?.length }} filas)</summary><div class="tabla-scroll"><table><thead><tr><th>CI</th><th>Trabajador / Cargo</th><th>Haber básico</th><th>Total ganado</th><th>Diferencia SMN</th><th>Aporte 10% Dif.</th><th>Aporte Total</th></tr></thead><tbody><tr *ngFor="let t of d.datos.detalles"><td>{{ t.ciTrabajador || 'No registrado' }}</td><td>{{ t.nombreTrabajador }}<small>{{ t.cargo }}{{ aplicaNivelacionSmn(t) ? ' · Nivelación SMN (HB < 3.300)' : '' }}</small></td><td>{{ bs(t.haberBasico) }}</td><td>{{ bs(t.totalGanado) }}</td><td>{{ aplicaNivelacionSmn(t) ? bs(diferenciaSmnDetalle(t)) : '—' }}</td><td>{{ aplicaNivelacionSmn(t) ? bs(aporteDiferenciaDetalle(t)) : '—' }}</td><td>{{ bs(t.montoAporte) }}</td></tr></tbody></table></div></details>
+          <details *ngIf="tieneSigep(d)" open>
+            <summary><strong>Planilla Mensual de Sueldos — Empresa Pública (SIGEP)</strong></summary>
+            <app-planilla-sigep-vista
+              [institucion]="d.datos.razonSocial"
+              [razonSocial]="d.datos.razonSocial"
+              [numeroPatronal]="d.datos.codigoPatronal || ''"
+              [nit]="d.datos.nit || ''"
+              [codigoCut]="d.codigo"
+              [periodo]="d.periodo"
+              [metadatos]="d.datos.portal?.sigep?.metadatos || null"
+              [trabajadores]="trabajadoresSigep(d)"
+              [totalesAporte]="totalesAporteSigep(d)"
+              [mostrarAccionesDescarga]="true"
+              [descargandoOriginal]="descargandoSigepOriginal"
+              [descargandoConvalidada]="descargandoSigepConvalidada"
+              (descargarOriginal)="descargarSigepExcel(d, false)"
+              (descargarConvalidada)="descargarSigepExcel(d, true)">
+            </app-planilla-sigep-vista>
+          </details>
         </article>
     </ng-template>
           <ng-template #formularioDocumento let-r let-v="adicional" let-d="declaracion" let-expediente="expediente" let-habilitado="habilitado">

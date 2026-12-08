@@ -391,6 +391,85 @@ async function documentosPortal(id, usuario, control) {
   await evento(prisma, id, u, 'CONSULTAR_DOCUMENTOS_PORTAL');
   return { codigo: d.codigo, gestion: original.periodoGestion, mes: original.periodoMes, presentadaEn: original.presentadaEn, portal: { ...portal, formulario } };
 }
+async function buscarBorradorSigepExpediente(d) {
+  const sigepId = d.datos?.portal?.convalidacion?.id || d.datos?.portal?.sigep?.id || null;
+  if (sigepId) {
+    const porId = await prisma.portalPlanillaValidacion.findFirst({
+      where: { id: sigepId, empresaId: d.empresaId, periodo: d.periodo },
+      select: { id: true, nombreArchivo: true, archivoOriginal: true, formato: true, metadatos: true, filas: true },
+    });
+    if (porId) return porId;
+  }
+  return prisma.portalPlanillaValidacion.findFirst({
+    where: { empresaId: d.empresaId, periodo: d.periodo, formato: 'SIGEP', estado: 'VALIDADA' },
+    orderBy: [{ actualizadoEn: 'desc' }, { id: 'desc' }],
+    select: { id: true, nombreArchivo: true, archivoOriginal: true, formato: true, metadatos: true, filas: true },
+  });
+}
+async function archivoSigepOriginal(id, usuario, control) {
+  const u = await actor(usuario);
+  const d = await prisma.declaracionGestion.findUnique({
+    where: { id },
+    select: { id: true, empresaId: true, periodo: true, codigo: true, datos: true, empresa: { select: { tipoEmpleador: true } } },
+  });
+  if (!d) falla('Declaración no encontrada.', 404);
+  if (u.puedeRevisar && control?.operacionId) await operaciones.contextoExpediente(prisma, d, control.operacionId);
+  if (d.empresa?.tipoEmpleador !== 'PUBLICO') falla('Solo las empresas públicas utilizan el formato SIGEP.', 404);
+  const b = await buscarBorradorSigepExpediente(d);
+  if (!b?.archivoOriginal?.length) falla('Esta declaración no conserva un archivo Excel SIGEP original adjunto.', 404);
+  await evento(prisma, id, u, 'CONSULTAR_DOCUMENTO', 'PLANILLA_SIGEP_ORIGINAL');
+  return { nombre: b.nombreArchivo || `planilla-original-${d.codigo}-${d.periodo}.xlsx`, contenido: b.archivoOriginal };
+}
+async function archivoSigepConvalidado(id, usuario, control) {
+  const u = await actor(usuario);
+  const d = await prisma.declaracionGestion.findUnique({
+    where: { id },
+    select: {
+      id: true, empresaId: true, periodo: true, codigo: true, datos: true,
+      empresa: { select: { razonSocial: true, nit: true, tipoEmpleador: true, accesoPortal: { select: { numeroPatronal: true } } } },
+    },
+  });
+  if (!d) falla('Declaración no encontrada.', 404);
+  if (u.puedeRevisar && control?.operacionId) await operaciones.contextoExpediente(prisma, d, control.operacionId);
+  if (d.empresa?.tipoEmpleador !== 'PUBLICO') falla('Solo las empresas públicas utilizan el formato SIGEP.', 404);
+  const b = await buscarBorradorSigepExpediente(d);
+  const portal = d.datos?.portal || {};
+  const trabajadoresPortal = Array.isArray(portal.trabajadores) ? portal.trabajadores : [];
+  if (!b && !portal.sigep && !trabajadoresPortal.some(t => t.origenSigep)) {
+    falla('No se encontraron datos SIGEP convalidados para esta declaración.', 404);
+  }
+  const filas = b?.filas?.length
+    ? b.filas.filter(f => !f.retirada)
+    : trabajadoresPortal.map(t => ({
+      nombreCompleto: t.apellidosNombres,
+      documentoOriginal: t.ci,
+      nac: t.paisNacionalidad || 'BO',
+      fechaNacimiento: t.fechaNacimiento || '',
+      itemBaja: t.itemBaja || '',
+      diasPagados: t.diasPagados,
+      cuentaBancariaEnmascarada: t.cuentaBancariaEnmascarada || '',
+      cargo: t.cargo || '',
+      haberBasico: t.haberBasico,
+      bonoAntiguedad: t.bonoAntiguedad,
+      otrosIngresos: t.otrosBonos,
+      rcIva: t.rcIva || 0,
+      afp: t.afp || 0,
+      otrosDescuentos: t.otrosDescuentos || 0,
+    }));
+  const contenido = await require('../validacion-planillas/sigep').generarExcelSigep({
+    empresa: {
+      razonSocial: d.empresa.razonSocial,
+      nit: d.empresa.nit,
+      numeroPatronal: d.empresa.accesoPortal?.numeroPatronal || portal.empresa?.numeroPatronal || '',
+    },
+    periodo: d.periodo,
+    filas,
+    metadatos: b?.metadatos || portal.sigep?.metadatos || {},
+    modo: 'CONVALIDADA',
+  });
+  await evento(prisma, id, u, 'CONSULTAR_DOCUMENTO', 'PLANILLA_SIGEP_CONVALIDADA');
+  return { nombre: `planilla-convalidada-${d.codigo}-${d.periodo}.xlsx`, contenido };
+}
 async function decidir(id, body, usuario, controlar = false) {
   const u = await actor(usuario, true);
   if (!['APROBADA', 'RECHAZADA', 'OBSERVADA'].includes(body.tipo) || body.confirmado !== true || !/^[\w-]{16,80}$/.test(body.claveOperacion || '')) falla('Confirme la decisión y su identificador de operación.');
@@ -648,4 +727,4 @@ async function listarRechazadas(q, usuario) {
   };
 }
 module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, verificarIntegridadArchivo, filtros,
-  cambiarExcepcional, consultarComprobante, documentosPortal, historial, historialRechazadas, listarRechazadas, include, presentar, regularizarMatriz };
+  cambiarExcepcional, consultarComprobante, documentosPortal, archivoSigepOriginal, archivoSigepConvalidado, historial, historialRechazadas, listarRechazadas, include, presentar, regularizarMatriz };

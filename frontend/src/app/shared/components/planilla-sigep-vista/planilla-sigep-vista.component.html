@@ -1,0 +1,156 @@
+<section class="sigep-contenedor" aria-label="Vista institucional de Planilla Mensual de Sueldos SIGEP">
+  <div class="sigep-toolbar">
+    <div class="sigep-badges">
+      <span class="badge-sigep">FORMATO SIGEP · SECTOR PÚBLICO</span>
+      <span class="badge-tipo" *ngIf="metadatos?.['tipoPlanilla']">{{ metadatos?.['tipoPlanilla'] }}</span>
+      <span class="badge-aviso" *ngIf="metadatos?.['estadoOrigen']">
+        Estado en Excel origen: {{ metadatos?.['estadoOrigen'] }} (solo referencia documental)
+      </span>
+    </div>
+    <div class="sigep-acciones">
+      <button type="button" *ngIf="mostrarAccionesDescarga" [disabled]="descargandoOriginal" (click)="descargarOriginal.emit()">
+        {{ descargandoOriginal ? 'Descargando…' : 'Descargar Excel original' }}
+      </button>
+      <button type="button" *ngIf="mostrarAccionesDescarga" [disabled]="descargandoConvalidada" (click)="descargarConvalidada.emit()">
+        {{ descargandoConvalidada ? 'Generando…' : 'Descargar Excel convalidado' }}
+      </button>
+      <button type="button" class="btn-imprimir" (click)="imprimir()">Imprimir vista</button>
+    </div>
+  </div>
+
+  <div class="sigep-aviso-fiscal" *ngIf="totalesAporte as ap">
+    <strong>Cotejo contributivo CSCyRA (Ley 924 / D.S. 25714):</strong>
+    Base imponible Total Ganado = <strong>Bs {{ monto(totalesColumnas.totalIngresos) }}</strong> ·
+    Nivelación SMN = <strong>Bs {{ monto(ap.diferenciaSmn ?? 0) }}</strong> ·
+    Aporte 10% Nivelación = <strong>Bs {{ monto(ap.aporteDiferencia ?? 0) }}</strong> ·
+    <strong>Aporte Patronal Declarado = Bs {{ monto(ap.aporteTotal ?? ap.aporteBase ?? 0) }}</strong>.
+    <span class="nota-no-deducible">AFP, RC-IVA y Otros Descuentos nunca se deducen de la base imponible CSC.</span>
+  </div>
+
+  <article class="sigep-hoja" id="hoja-planilla-sigep">
+    <header class="hoja-cabecera">
+      <div class="cab-izq">
+        <strong>{{ (metadatos?.['institucion'] || institucion || razonSocial) | uppercase }}</strong>
+        <small>N° Patronal: {{ numeroPatronal || 'Sin registro' }} · NIT: {{ nit || '—' }}</small>
+        <small *ngIf="codigoCut">Trámite COT-01: {{ codigoCut }}</small>
+      </div>
+      <div class="cab-centro">
+        <h3>PLANILLA MENSUAL DE SUELDOS</h3>
+        <p>{{ metadatos?.['urh'] || 'FORMATO OFICIAL SIGEP — SECTOR PÚBLICO' }}</p>
+        <span>Mes: <strong>{{ mesTexto }}</strong> | Gestión: <strong>{{ gestionTexto }}</strong></span>
+      </div>
+      <div class="cab-der">
+        <span>Fecha Impresión: {{ metadatos?.['fechaImpresion'] || '—' }}</span>
+        <span>Usuario Origen: {{ metadatos?.['usuarioOrigen'] || '—' }}</span>
+        <span>Planilla N°: {{ metadatos?.['nroPlanilla'] || '—' }} · Tipo: {{ metadatos?.['tipoPlanilla'] || 'Ordinaria' }}</span>
+        <span>Ambiente / Reporte: {{ metadatos?.['ambiente'] || 'SIGEP' }}{{ metadatos?.['reporte'] ? ' / ' + metadatos?.['reporte'] : '' }}</span>
+      </div>
+    </header>
+
+    <div class="meta-banda">
+      <div><strong>Entidades:</strong> {{ metadatos?.['entidades'] || numeroPatronal || '—' }}</div>
+      <div><strong>URH:</strong> {{ metadatos?.['urhRango'] || '—' }}</div>
+      <div><strong>Período de Pago:</strong> {{ metadatos?.['periodoPago'] || (mesTexto + ' ' + gestionTexto) }}</div>
+      <div><strong>Modalidad:</strong> {{ metadatos?.['modalidad'] || 'PERSONAL DE PLANTA' }}</div>
+      <div><strong>Fecha Elaboración:</strong> {{ metadatos?.['fechaElaboracion'] || '—' }}</div>
+    </div>
+
+    <div class="barra-programatica">
+      <strong>Estructura Programática:</strong> {{ estructuraResumen }}
+    </div>
+
+    <div class="sigep-tabla-scroll" tabindex="0" role="region" aria-label="Tabla salarial SIGEP de 17 columnas">
+      <table class="sigep-tabla">
+        <thead>
+          <tr>
+            <th>Nombre Completo</th>
+            <th>Doc. Ident.</th>
+            <th>Nac.</th>
+            <th>Fecha Nac.</th>
+            <th>Item / Baja</th>
+            <th>Días</th>
+            <th>Nro. Cuenta Bancaria</th>
+            <th>Puesto Organiz. / Función</th>
+            <th class="num">Haber Básico</th>
+            <th class="num">Bono Antig.</th>
+            <th class="num">Otros Ingr.</th>
+            <th class="num">Total Ingresos</th>
+            <th class="num">RC-IVA</th>
+            <th class="num">AFP</th>
+            <th class="num">Otros Desc.</th>
+            <th class="num">Total Desc.</th>
+            <th class="num">Líquido Pagable</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let t of filasVisibles">
+            <td>{{ t.apellidosNombres || t.nombreCompleto || '—' }}</td>
+            <td>{{ t.ci || t.documentoOriginal || t.numeroDocumento || '—' }}</td>
+            <td class="centro">{{ t.paisNacionalidad || t.nac || 'BO' }}</td>
+            <td class="centro">{{ t.fechaNacimiento || '—' }}</td>
+            <td class="centro">{{ t.itemBaja || '—' }}</td>
+            <td class="centro">{{ t.diasPagados ?? 30 }}</td>
+            <td>{{ t.cuentaBancariaEnmascarada || '—' }}</td>
+            <td>{{ t.cargo || 'SERVIDOR PUBLICO' }}</td>
+            <td class="num">{{ monto(t.haberBasico) }}</td>
+            <td class="num">{{ monto(t.bonoAntiguedad) }}</td>
+            <td class="num">{{ monto(t.otrosIngresos ?? t.otrosBonos) }}</td>
+            <td class="num"><strong>{{ monto(t.totalIngresos ?? t.totalGanado ?? (num(t.haberBasico) + num(t.bonoAntiguedad) + num(t.otrosIngresos ?? t.otrosBonos))) }}</strong></td>
+            <td class="num">{{ monto(t.rcIva) }}</td>
+            <td class="num">{{ monto(t.afp) }}</td>
+            <td class="num">{{ monto(t.otrosDescuentos) }}</td>
+            <td class="num">{{ monto(t.totalDescuentos ?? (num(t.rcIva) + num(t.afp) + num(t.otrosDescuentos))) }}</td>
+            <td class="num"><strong>{{ monto(t.liquidoPagable ?? (num(t.totalIngresos ?? t.totalGanado) - num(t.totalDescuentos ?? (num(t.rcIva) + num(t.afp) + num(t.otrosDescuentos))))) }}</strong></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr class="fila-total">
+            <td colspan="8">Totales por Estructura Programática:</td>
+            <td class="num">{{ monto(totalesColumnas.haberBasico) }}</td>
+            <td class="num">{{ monto(totalesColumnas.bonoAntiguedad) }}</td>
+            <td class="num">{{ monto(totalesColumnas.otrosIngresos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.totalIngresos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.rcIva) }}</td>
+            <td class="num">{{ monto(totalesColumnas.afp) }}</td>
+            <td class="num">{{ monto(totalesColumnas.otrosDescuentos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.totalDescuentos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.liquidoPagable) }}</td>
+          </tr>
+          <tr class="fila-total">
+            <td colspan="8">Totales:</td>
+            <td class="num">{{ monto(totalesColumnas.haberBasico) }}</td>
+            <td class="num">{{ monto(totalesColumnas.bonoAntiguedad) }}</td>
+            <td class="num">{{ monto(totalesColumnas.otrosIngresos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.totalIngresos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.rcIva) }}</td>
+            <td class="num">{{ monto(totalesColumnas.afp) }}</td>
+            <td class="num">{{ monto(totalesColumnas.otrosDescuentos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.totalDescuentos) }}</td>
+            <td class="num">{{ monto(totalesColumnas.liquidoPagable) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="hoja-pie-conteo">
+      <strong>Total Funcionarios: {{ totalFilas }}</strong>
+      <div class="paginador-sigep" *ngIf="totalFilas > tamanoPagina">
+        <button type="button" *ngIf="!verTodas" [disabled]="pagina <= 1" (click)="cambiarPagina(pagina - 1)">Anterior</button>
+        <span *ngIf="!verTodas">Página {{ pagina }} de {{ totalPaginas }}</span>
+        <button type="button" *ngIf="!verTodas" [disabled]="pagina >= totalPaginas" (click)="cambiarPagina(pagina + 1)">Siguiente</button>
+        <button type="button" *ngIf="totalFilas <= 250" (click)="alternarVerTodas()">{{ verTodas ? 'Paginar vista' : 'Ver todos los registros' }}</button>
+      </div>
+    </div>
+
+    <footer class="hoja-sellos">
+      <div class="sello-caja">
+        <strong>SELLO REFERENCIAL: CAJA DE SALUD DE CAMINOS Y R.A.</strong>
+        <small>DPTO. NAL. DE SEGURO Y COTIZACIONES · VALIDACIÓN INTEGRA</small>
+      </div>
+      <div class="sello-caja">
+        <strong>SELLO REFERENCIAL: {{ razonSocial || institucion | uppercase }}</strong>
+        <small>UNIDAD DE RECURSOS HUMANOS · ARCHIVO CONVALIDADO</small>
+      </div>
+    </footer>
+  </article>
+</section>

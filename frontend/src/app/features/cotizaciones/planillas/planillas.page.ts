@@ -844,6 +844,50 @@ export class PlanillasPage implements OnInit, OnDestroy {
     if (!this.aplicaNivelacionSmn(t)) return '0.00';
     return (Number(this.diferenciaSmnDetalle(t)) * 0.10).toFixed(2);
   }
+  tieneSigep(d: DeclaracionGestion | null | undefined): boolean {
+    if (!d) return false;
+    const trabajadores = d.datos?.portal?.trabajadores || [];
+    return Boolean(d.datos?.portal?.sigep || trabajadores.some(t => t?.['origenSigep']));
+  }
+  trabajadoresSigep(d: DeclaracionGestion | null | undefined): Array<Record<string, any>> {
+    return d?.datos?.portal?.trabajadores || [];
+  }
+  totalesAporteSigep(d: DeclaracionGestion | null | undefined) {
+    if (!d) return null;
+    const totales = d.datos?.portal?.totales || {};
+    return {
+      totalGanado: totales['totalGanadoGlobal'] ?? null,
+      aporteBase: totales['subtotalPlanillaGeneral'] ?? d.datos.aporte,
+      diferenciaSmn: totales['totalDiferenciaSmn'] ?? 0,
+      aporteDiferencia: totales['subtotalPlanillaDiferencia'] ?? 0,
+      aporteTotal: d.datos.aporte,
+    };
+  }
+  descargandoSigepOriginal = false;
+  descargandoSigepConvalidada = false;
+  async descargarSigepExcel(d: DeclaracionGestion, convalidada: boolean) {
+    if (convalidada ? this.descargandoSigepConvalidada : this.descargandoSigepOriginal) return;
+    if (convalidada) this.descargandoSigepConvalidada = true;
+    else this.descargandoSigepOriginal = true;
+    this.error = '';
+    try {
+      const peticion = convalidada
+        ? this.api.sigepConvalidada(d.id, this.operacionId ?? undefined)
+        : this.api.sigepOriginal(d.id, this.operacionId ?? undefined);
+      const blob = await firstValueFrom(peticion);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${convalidada ? 'planilla-convalidada-sigep' : 'planilla-original-sigep'}-${d.codigo}-${d.periodo}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      this.mostrarError(e);
+    } finally {
+      this.descargandoSigepOriginal = false;
+      this.descargandoSigepConvalidada = false;
+    }
+  }
   private mostrarError(e: unknown) { this.error = this.textoError(e); }
   private textoError(e: unknown) { const error = e as { error?: { error?: { message?: string } } }; return error?.error?.error?.message || 'No se pudo completar la operación. Verifique la conexión y reintente.'; }
 }

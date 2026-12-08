@@ -2,7 +2,7 @@ const { Router } = require('express');
 const multer = require('multer');
 const ApiError = require('../../utils/api-error');
 const asyncHandler = require('../../middleware/async-handler');
-const { MAX_BYTES, CAMPOS, generarExcel } = require('./excel');
+const { MAX_BYTES, ETIQUETAS_CAMPOS } = require('./excel');
 const servicio = require('./borradores');
 
 const router = Router();
@@ -60,12 +60,13 @@ const enviarXlsx = (nombre, operacion) => asyncHandler(async (req, res) => {
   }
 });
 
-router.get('/plantilla', enviarXlsx('plantilla-validacion-planilla.xlsx', () => generarExcel()));
-router.get('/campos', responder(() => CAMPOS));
+router.get('/plantilla', enviarXlsx('plantilla-planilla-salarial-sigep.xlsx', req => servicio.plantillaPublica(req.portal, req.query.periodo)));
+router.get('/campos', responder(() => ETIQUETAS_CAMPOS));
 router.get('/periodo/:periodo', responder(req => require('./convalidacion').consultar(require('../../config/prisma-client'), req.portal, req.params.periodo)));
 router.get('/', responder(req => servicio.listar(req.portal, req.query)));
 router.post('/', limitarSubida, responder(req => servicio.crear(req.portal, req.body.periodo, req.file, req.body.nombre)));
 router.get('/:id', responder(req => servicio.obtener(req.portal, req.params.id)));
+router.get('/:id/excel', enviarXlsx('planilla-convalidada-sigep.xlsx', req => servicio.exportarConvalidada(req.portal, req.params.id)));
 router.get('/:id/resultados', responder(req => servicio.resultados(req.portal, req.params.id, req.query)));
 router.get('/:id/registros/:registroId', responder(req => servicio.registro(req.portal, req.params.id, req.params.registroId)));
 router.patch('/:id/registros/:registroId', responder(req => servicio.corregir(req.portal, req.params.id, req.body.version, {

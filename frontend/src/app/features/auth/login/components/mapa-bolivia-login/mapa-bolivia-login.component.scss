@@ -1,0 +1,363 @@
+@use '../../../../../../theme/material-acceso' as acceso;
+
+%flotante {
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-elevated) 96%, transparent), color-mix(in srgb, var(--surface-raised) 88%, transparent));
+  backdrop-filter: blur(12px) saturate(115%);
+  box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--gestion-sombra);
+  border-radius: 999px;
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-primary);
+  --luz-x: 50%;
+  --luz-y: 50%;
+  --lf-a: rgb(238 121 1 / 16%);
+  --lf-b: rgb(255 231 205 / 26%);
+  --m-bg: radial-gradient(ellipse 68% 60% at 22% 18%, rgb(255 231 205 / 62%), transparent 68%), radial-gradient(ellipse 64% 58% at 84% 78%, rgb(238 121 1 / 13%), transparent 70%), linear-gradient(145deg, #dcd2c4 0%, #f0eae0 52%, #dfd5c7 100%);
+  --tx-op: 0.46;
+  --tx-ln: rgb(116 99 84 / 10%);
+  --tx-pt: rgb(116 99 84 / 16%);
+  --mc-bd: rgb(196 96 0 / 26%);
+  --mc-gl: rgb(255 231 205 / 45%);
+  --mc-sh: rgb(34 28 23 / 8%);
+  --sl-bg: rgb(243 239 231 / 72%);
+  --sl-bd: rgb(116 99 84 / 52%);
+  --dp-bg: url(#grad-cristal-claro);
+  --dp-bd: rgb(116 99 84 / 74%);
+  --dp-ac: var(--institucional-contraste);
+  --et-fg: #55463a;
+  --et-ac: var(--institucional-profundo);
+  --et-hl: rgb(243 239 231 / 96%);
+  --pn-bg: url(#grad-orbe-cristal);
+  --pn-st: var(--institucional-contraste);
+  --pn-ex: var(--institucional-contraste);
+  --pn-af: url(#grad-orbe-naranja);
+  --pn-as: var(--institucional-crema);
+  --pn-an: var(--institucional-profundo);
+  --ft-bg: linear-gradient(145deg, rgb(255 231 205 / 48%), rgb(231 223 212 / 58%));
+  --ft-bd: rgb(238 121 1 / 38%);
+  --es-bg: rgb(231 223 212 / 68%);
+  --es-fg: var(--institucional-tenue);
+  --ok-bg: rgb(255 231 205 / 88%);
+  --ok-fg: var(--institucional-contraste);
+}
+
+:host-context(.ion-palette-dark) {
+  --lf-a: rgb(238 121 1 / 25%);
+  --lf-b: rgb(196 96 0 / 15%);
+  --m-bg: radial-gradient(ellipse 62% 54% at 18% 16%, rgb(238 121 1 / 16%), transparent 68%), radial-gradient(ellipse 66% 58% at 86% 84%, rgb(196 96 0 / 18%), transparent 70%), radial-gradient(ellipse 52% 48% at 54% 44%, rgb(255 231 205 / 6%), transparent 72%), linear-gradient(152deg, var(--institucional-profundo) 0%, var(--institucional-secundario) 48%, #261f19 100%);
+  --tx-op: 0.36;
+  --tx-ln: rgb(255 231 205 / 7%);
+  --tx-pt: rgb(255 231 205 / 12%);
+  --mc-bd: rgb(238 121 1 / 28%);
+  --mc-gl: rgb(255 231 205 / 18%);
+  --mc-sh: rgb(34 28 23 / 38%);
+  --sl-bg: rgb(49 39 31 / 74%);
+  --sl-bd: rgb(255 231 205 / 30%);
+  --dp-bg: url(#grad-cristal-oscuro);
+  --dp-bd: rgb(255 231 205 / 36%);
+  --dp-ac: var(--institucional-naranja);
+  --et-fg: rgb(231 223 212 / 72%);
+  --et-ac: var(--institucional-crema);
+  --et-hl: rgb(34 28 23 / 95%);
+  --pn-bg: url(#grad-orbe-cristal);
+  --pn-st: var(--institucional-naranja);
+  --pn-ex: var(--institucional-crema);
+  --pn-af: url(#grad-orbe-naranja);
+  --pn-as: var(--institucional-crema);
+  --pn-an: var(--institucional-hueso);
+  --ft-bg: linear-gradient(145deg, rgb(49 39 31 / 72%), rgb(34 28 23 / 82%));
+  --ft-bd: rgb(238 121 1 / 44%);
+  --es-bg: rgb(49 39 31 / 82%);
+  --es-fg: var(--institucional-beige);
+  --ok-bg: rgb(74 52 32 / 86%);
+  --ok-fg: var(--institucional-crema);
+}
+
+.mapa-red { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 550px; padding: 18px 22px 14px; overflow: hidden; }
+
+.mapa-capa-fondo, .mapa-capa-textura, .mapa-capa-iluminacion, .marco-perimetral-luminoso, .velo-cristal, .foto-reflejo-borde,
+.bolivia-reflejo-cristal, .bolivia-depto-resaltado, .bolivia-ondas-ambientales, .bolivia-etiquetas,
+.marcador-halo, .marcador-pulso, .marcador-anillo-externo, .marcador-conector, .orbe-reflejo, .orbe-halo-reposo, .marcador-onda-clic, .cluster-expansion-ring {
+  pointer-events: none;
+}
+
+.mapa-capa-fondo { position: absolute; inset: -12%; z-index: 0; background: var(--m-bg); animation: deriva 24s ease-in-out infinite alternate; }
+.mapa-red--vista-foto .mapa-capa-fondo { animation-play-state: paused; }
+
+.mapa-capa-textura {
+  position: absolute; inset: 0; z-index: 0; opacity: var(--tx-op);
+  background-image: linear-gradient(to right, var(--tx-ln) 1px, transparent 1px), linear-gradient(to bottom, var(--tx-ln) 1px, transparent 1px), radial-gradient(circle, var(--tx-pt) 1px, transparent 1.2px);
+  background-size: 46px 46px, 46px 46px, 23px 23px;
+  mask-image: radial-gradient(ellipse 88% 82% at 52% 50%, #000 45%, transparent 100%);
+}
+
+.mapa-capa-iluminacion {
+  position: absolute; inset: 0; z-index: 1; opacity: 0.62; transition: opacity 260ms ease;
+  background: radial-gradient(circle 340px at var(--luz-x) var(--luz-y), var(--lf-a) 0%, var(--lf-b) 38%, transparent 74%);
+}
+.mapa-red--iluminada .mapa-capa-iluminacion { opacity: 0.98; }
+
+.marco-perimetral-luminoso {
+  position: absolute; inset: 10px; z-index: 1; border-radius: 22px;
+  border: 1px solid var(--mc-bd); box-shadow: inset 0 1px 0 var(--mc-gl), 0 10px 28px var(--mc-sh);
+}
+
+.mapa-red__cabecera { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; padding: 2px 4px 0; z-index: 4; }
+.mapa-red__encabezado-linea, .mapa-red__herramientas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mapa-red__herramientas { justify-content: flex-end; }
+.mapa-red__titulo { margin: 0; font-size: clamp(17px, 1.48vw, 20px); font-weight: 700; letter-spacing: -0.01em; }
+.mapa-red__subtitulo { margin: 3px 0 0; font-size: 13px; color: var(--text-secondary); }
+
+.nivel-badge {
+  display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  border: 1px solid rgb(238 121 1 / 38%); background: rgb(238 121 1 / 16%); color: var(--institucional-contraste);
+}
+:host-context(.ion-palette-dark) .nivel-badge { color: var(--institucional-crema); }
+
+.chip-central, .chip-retorno {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; color: var(--text-primary);
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: border-color 200ms ease, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  @extend %flotante;
+  ion-icon { font-size: 15px; color: var(--institucional-naranja); }
+  &:hover { transform: translateY(-1.5px) scale(1.02); border-color: var(--institucional-naranja); }
+  &:active { transform: scale(0.96); }
+}
+.chip-central--activo { border-color: var(--institucional-naranja); }
+
+.controles-zoom { display: inline-flex; align-items: center; gap: 4px; padding: 4px; @extend %flotante; border-radius: 12px; }
+
+.zoom-btn {
+  display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--text-primary); cursor: pointer; transition: background-color 180ms ease, transform 180ms ease, color 180ms ease;
+  ion-icon { font-size: 17px; }
+  &:hover:not(:disabled) { background: rgb(238 121 1 / 18%); color: var(--institucional-contraste); transform: scale(1.08); }
+  &:active:not(:disabled) { transform: scale(0.92); }
+  &:disabled { opacity: 0.35; cursor: default; }
+  &--reset { color: var(--institucional-naranja); }
+}
+
+.btn-intercambio-vista {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px;
+  color: var(--text-primary); font-size: 12.5px; font-weight: 700; cursor: pointer;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 220ms ease;
+  @extend %flotante;
+  border-color: var(--ft-bd);
+
+  &::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(120deg, transparent 20%, rgb(255 231 205 / 34%) 50%, transparent 80%);
+    transform: translateX(-110%); transition: transform 520ms ease;
+  }
+  &:hover { transform: translateY(-1.5px) scale(1.02); border-color: var(--institucional-naranja); box-shadow: inset 0 1px 0 var(--mc-gl), 0 8px 20px rgb(238 121 1 / 20%); &::before { transform: translateX(110%); } }
+  &:active { transform: translateY(0) scale(0.96); }
+  &:focus-visible { outline: 2px solid var(--institucional-naranja); outline-offset: 2px; }
+}
+
+.btn-intercambio-vista__iconos { position: relative; display: grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; }
+.icono-cambio {
+  position: absolute; font-size: 17px; color: var(--institucional-naranja); opacity: 0; transform: scale(0.55) rotate(-25deg);
+  transition: opacity 320ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  &--activo { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.panel-escenario { position: relative; z-index: 2; flex: 1; min-width: 0; min-height: 390px; border-radius: 20px; overflow: hidden; }
+
+.escena-panel {
+  position: absolute; inset: 0; display: flex; flex-direction: column; will-change: transform, opacity, filter; transform-origin: center;
+  transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1), transform 560ms cubic-bezier(0.22, 1, 0.36, 1), filter 520ms ease, visibility 0ms linear;
+  &--activa { opacity: 1; transform: scale(1) translateZ(0); filter: blur(0); pointer-events: auto; visibility: visible; z-index: 2; }
+  &--oculta { opacity: 0; transform: scale(0.955) translateZ(0); filter: blur(8px); pointer-events: none; visibility: hidden; z-index: 1; transition-delay: 0ms, 0ms, 0ms, 560ms; * { animation-play-state: paused !important; } }
+}
+
+.velo-cristal {
+  position: absolute; inset: 0; z-index: 5; opacity: 0; border-radius: 20px;
+  background: radial-gradient(ellipse 72% 68% at 50% 48%, rgb(255 231 205 / 24%), rgb(238 121 1 / 10%) 62%, transparent 100%);
+  backdrop-filter: blur(0px); transition: opacity 420ms ease, backdrop-filter 420ms ease;
+  &--activo { opacity: 0.72; backdrop-filter: blur(6px); }
+}
+
+.mapa-red__lienzo {
+  position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; user-select: none; touch-action: none;
+  &--arrastrable { cursor: grab; }
+  &--arrastrando { cursor: grabbing; }
+}
+
+.bolivia-svg { display: block; width: 100%; height: 100%; max-height: min(540px, calc(100dvh - 250px)); overflow: visible; animation: mapaIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.silueta-borde-externo { fill: var(--sl-bg); stroke: var(--sl-bd); stroke-width: 3.4; stroke-linejoin: round; }
+
+.depto-path {
+  fill: var(--dp-bg); fill-opacity: 0.87; stroke: var(--dp-bd); stroke-width: 1.45; stroke-linejoin: round;
+  transition: fill-opacity 240ms ease, stroke 240ms ease, stroke-width 220ms ease, opacity 260ms ease;
+  &--habilitado { cursor: pointer; }
+  &--sin-sede { fill-opacity: 0.62; stroke: var(--sl-bd); cursor: default; }
+  &--atenuado { opacity: 0.45; }
+  &--hover { fill: url(#grad-cristal-activo); fill-opacity: 0.72; stroke: var(--institucional-naranja); stroke-width: 1.9; }
+  &--activo { fill: url(#grad-cristal-activo); fill-opacity: 0.90; stroke: var(--dp-ac); stroke-width: 2.2; opacity: 1; }
+}
+
+.cristal-superficie-brillo { mix-blend-mode: soft-light; }
+
+.depto-contorno-luminoso {
+  fill: none; stroke: rgb(238 121 1 / 78%); stroke-width: 2.4; stroke-linejoin: round;
+  &--activo { stroke: var(--institucional-naranja); stroke-width: 2.8; filter: drop-shadow(0 0 6px rgb(238 121 1 / 48%)); }
+}
+
+.ambiente-aura { animation: respira 4.8s ease-in-out infinite alternate; }
+.ambiente-onda { fill: none; stroke: rgb(238 121 1 / 34%); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: onda 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; &--retardo { animation-delay: 2.2s; } }
+.bolivia-etiquetas { transition: opacity 220ms ease; &--atenuadas { opacity: 0; } }
+
+.depto-etiqueta {
+  font-family: inherit; font-size: 18px; font-weight: 600; letter-spacing: 0.03em; text-anchor: middle; dominant-baseline: central; fill: var(--et-fg);
+  &--sin-sede { opacity: 0.58; }
+  &--activa { fill: var(--et-ac); font-weight: 700; }
+}
+
+/* Marcadores Liquid Glass ampliados con crecimiento simétrico centrado en (0, 0) */
+.marcador-hit { fill: transparent; }
+
+.marcador-cluster, .marcador-regional {
+  cursor: pointer; outline: none; transition: opacity 220ms ease;
+  .marcador-orbe {
+    transform-origin: 0 0;
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: pinIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(60ms + var(--orden, 0) * 16ms);
+  }
+  &:hover .marcador-orbe, &:focus-visible .marcador-orbe, &--hover .marcador-orbe { transform: scale(1.34); }
+  &:active .marcador-orbe { transform: scale(1.14); }
+  &--inactivo { cursor: not-allowed; opacity: 0.45; }
+}
+
+.marcador-regional--atenuado { opacity: 0.36; }
+
+.cluster-halo { fill: rgb(238 121 1 / 24%); transition: fill 200ms ease; }
+.cluster-expansion-ring { fill: none; stroke: rgb(238 121 1 / 52%); stroke-width: 1.9; stroke-dasharray: 5 3.5; transition: stroke 200ms ease, stroke-width 200ms ease; }
+.cluster-anillo { fill: url(#grad-orbe-naranja); stroke: var(--institucional-crema); stroke-width: 2.8; }
+.cluster-contador { font-family: inherit; font-size: 21px; font-weight: 800; text-anchor: middle; dominant-baseline: central; fill: var(--institucional-hueso); pointer-events: none; }
+
+.marcador-cluster:hover .cluster-halo, .marcador-cluster--hover .cluster-halo { fill: rgb(238 121 1 / 40%); }
+.marcador-cluster:hover .cluster-expansion-ring, .marcador-cluster--hover .cluster-expansion-ring { stroke: var(--institucional-crema); stroke-width: 2.6; }
+
+.orbe-halo-reposo { fill: rgb(238 121 1 / 18%); transition: fill 200ms ease; }
+.marcador-regional:hover .orbe-halo-reposo, .marcador-cluster:hover .orbe-halo-reposo { fill: rgb(238 121 1 / 36%); }
+
+.marcador-onda-clic {
+  fill: none; stroke: var(--institucional-naranja); stroke-width: 3.4;
+  transform-origin: 0 0; animation: ondaClic 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cluster-ciudad, .sucursal-etiqueta {
+  font-family: inherit; font-size: 27px; font-weight: 700; dominant-baseline: central;
+  fill: var(--et-ac); paint-order: stroke; stroke: var(--et-hl); stroke-width: 6.5px; stroke-linejoin: round; pointer-events: none;
+  transition: font-size 200ms cubic-bezier(0.22, 1, 0.36, 1), fill 180ms ease;
+}
+
+.cluster-ciudad--hover, .sucursal-etiqueta--hover { font-size: 33px; font-weight: 800; fill: var(--institucional-naranja); }
+.cluster-ciudad--activa, .sucursal-etiqueta--activa { font-size: 31px; font-weight: 800; fill: var(--institucional-contraste); }
+:host-context(.ion-palette-dark) { .cluster-ciudad--activa, .sucursal-etiqueta--activa { fill: var(--institucional-naranja); } }
+
+.marcador-conector { stroke: rgb(196 96 0 / 74%); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.marcador-anillo { fill: var(--pn-bg); stroke: var(--pn-st); stroke-width: 3; transition: stroke 200ms ease, stroke-width 200ms ease; }
+.marcador-nucleo { fill: var(--institucional-naranja); transition: fill 200ms ease; }
+.marcador-anillo-externo { fill: none; stroke: var(--pn-ex); stroke-width: 2.2; stroke-dasharray: 5 3; }
+.marcador-regional--activo .marcador-anillo, .marcador-cluster--activo .marcador-anillo { fill: var(--pn-af); stroke: var(--pn-as); stroke-width: 3.6; }
+.marcador-regional--activo .marcador-nucleo, .marcador-cluster--activo .marcador-nucleo { fill: var(--pn-an); }
+.marcador-halo { fill: rgb(238 121 1 / 32%); }
+.marcador-pulso { fill: none; stroke: var(--institucional-naranja); stroke-width: 2.6; transform-origin: 0 0; animation: pulsoPin 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite; &--retardo { animation-delay: 1.2s; } }
+
+.escena-foto { align-items: center; justify-content: center; padding: 12px 16px; }
+
+.foto-cuadro-cristal {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; max-height: 100%; padding: 8px;
+  border-radius: 24px; overflow: hidden; border: 1px solid var(--ft-bd); background: var(--ft-bg);
+  box-shadow: inset 0 1px 0 var(--mc-gl), 0 18px 42px rgb(34 28 23 / 24%), 0 0 36px rgb(238 121 1 / 16%);
+}
+
+.foto-reflejo-borde { position: absolute; inset: 0; border-radius: inherit; z-index: 2; background: linear-gradient(135deg, rgb(255 231 205 / 22%) 0%, transparent 34%, transparent 74%, rgb(238 121 1 / 12%) 100%); }
+
+.foto-institucional-img {
+  display: block; width: auto; height: auto; max-width: 100%; max-height: min(465px, calc(100dvh - 285px));
+  aspect-ratio: 463 / 464; object-fit: contain; object-position: center; border-radius: 17px;
+  animation: fotoSutil 20s ease-in-out infinite alternate;
+}
+
+.indicadores-vista { position: relative; z-index: 4; align-self: center; display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 4px 8px; @extend %flotante; }
+
+.indicador-capsula {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--text-secondary); font-size: 11px; font-weight: 600; cursor: pointer; transition: color 200ms ease, background-color 220ms ease;
+  &:hover { color: var(--text-primary); }
+  &__punto { width: 8px; height: 8px; border-radius: 999px; background: rgb(116 99 84 / 48%); transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, box-shadow 220ms ease; }
+  &--activo { color: var(--et-ac); background: rgb(238 121 1 / 12%); .indicador-capsula__punto { width: 24px; background: var(--institucional-naranja); box-shadow: 0 0 8px rgb(238 121 1 / 55%); } }
+}
+
+.mapa-tooltip {
+  position: absolute; top: 10px; left: 12px; z-index: 6; max-width: min(330px, calc(100% - 24px)); padding: 10px 14px;
+  pointer-events: none; animation: cardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  @extend %flotante;
+  border-color: rgb(238 121 1 / 42%);
+  border-radius: 14px;
+
+  &__titulo { display: block; font-size: clamp(16px, 1.35vw, 18.5px); font-weight: 800; line-height: 1.25; color: var(--text-primary); }
+  &__meta { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-secondary); }
+  &__cta { display: inline-block; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--institucional-naranja); }
+}
+
+.tarjeta-regional {
+  position: relative; z-index: 4; width: 100%; box-sizing: border-box; margin-top: 8px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 12px; padding: 10px 15px; animation: cardIn 240ms ease both;
+  @extend %flotante;
+  border-color: rgb(238 121 1 / 40%); border-radius: 16px;
+}
+
+.tarjeta-regional__pulso { width: 11px; height: 11px; flex-shrink: 0; border-radius: 50%; background: var(--institucional-naranja); box-shadow: 0 0 0 5px rgb(238 121 1 / 24%); }
+.tarjeta-regional__cuerpo { flex: 1; min-width: 0; }
+.tarjeta-regional__eyebrow { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--institucional-contraste); }
+:host-context(.ion-palette-dark) .tarjeta-regional__eyebrow { color: var(--institucional-naranja); }
+.tarjeta-regional__nombre { display: block; font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tarjeta-regional__detalle { margin: 2px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.tarjeta-regional__aprox { padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: rgb(238 121 1 / 15%); color: var(--ok-fg); }
+
+.tarjeta-regional__estado {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; flex-shrink: 0;
+  border: 1px solid rgb(116 99 84 / 32%); background: var(--es-bg); color: var(--es-fg);
+  .estado-punto { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  &--disponible { border-color: rgb(238 121 1 / 44%); background: var(--ok-bg); color: var(--ok-fg); }
+}
+
+.tarjeta-guia {
+  position: relative; z-index: 4; align-self: center; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; box-sizing: border-box;
+  margin-top: 8px; flex-shrink: 0; padding: 9px 14px; font-size: 12px; color: var(--text-secondary); animation: cardIn 240ms ease both;
+  @extend %flotante;
+  ion-icon { font-size: 17px; color: var(--institucional-naranja); flex-shrink: 0; }
+}
+
+@keyframes deriva { 0% { transform: translate3d(-1.5%, -1%, 0) scale(1); } 100% { transform: translate3d(1.5%, 1.5%, 0) scale(1.03); } }
+@keyframes fotoSutil { 0% { transform: scale(1); } 100% { transform: scale(1.022); } }
+@keyframes respira { 0% { opacity: 0.7; } 100% { opacity: 1; } }
+@keyframes onda { 0% { transform: scale(0.7); opacity: 0.55; } 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes ondaClic { 0% { transform: scale(0.8); opacity: 0.9; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes mapaIn { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: scale(1); } }
+@keyframes pinIn { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+@keyframes pulsoPin { 0% { transform: scale(0.9); opacity: 0.85; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 960px) {
+  .mapa-red { min-height: 410px; padding: 16px 14px 14px; }
+  .panel-escenario { min-height: 320px; }
+  .bolivia-svg { max-height: 320px; }
+  .foto-institucional-img { max-height: 300px; }
+  .indicador-capsula__texto { display: none; }
+  .tarjeta-regional { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important; }
+}

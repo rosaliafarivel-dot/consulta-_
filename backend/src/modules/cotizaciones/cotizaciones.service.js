@@ -438,8 +438,12 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       if (!reglasPortal && tg === 0 && hb > 0) tg = hb;
     }
 
-    // Retención AFP 12.71%
-    const afp = Number((tg * 0.1271).toFixed(2));
+    // Retención AFP: para planillas públicas SIGEP convalidadas respeta el aporte AFP/Gestora declarado; caso contrario aplica 12.71%.
+    // El aporte patronal CSC (10% o 3%) y la nivelación SMN NUNCA deducen AFP, RC-IVA ni otros descuentos.
+    const afpDeclarado = Number(t.afp);
+    const afp = t.origenSigep === true && Number.isFinite(afpDeclarado) && afpDeclarado >= 0
+      ? Number(afpDeclarado.toFixed(2))
+      : Number((tg * 0.1271).toFixed(2));
     const rcIva = Number(Number(t.rcIva || 0).toFixed(2));
     const oDesc = Number(Number(t.otrosDescuentos || 0).toFixed(2));
     const tDesc = Number((afp + rcIva + oDesc).toFixed(2));
@@ -499,6 +503,12 @@ function calcularLiquidacionNominaDigital(trabajadores = [], reglasPortal = fals
       liquidoPagable: liq,
       firma: String(t.firma || '').trim(),
       tipoPersonal: t.tipoPersonal || 'PERMANENTE',
+      ...(t.origenSigep === true && {
+        origenSigep: true,
+        itemBaja: String(t.itemBaja || '').trim(),
+        cuentaBancariaEnmascarada: String(t.cuentaBancariaEnmascarada || '').trim(),
+        estructuraProgramatica: String(t.estructuraProgramatica || '').trim(),
+      }),
       // Dimensiones de Aporte Legal CSC:
       esMenorSmn,
       smnVigente: SMN,
@@ -948,8 +958,17 @@ async function prepararDeclaracionPortal(id, payload, req) {
     throw new ApiError(400, 'datos_invalidos', 'Debe incluir al menos un trabajador en la planilla digital.');
   }
 
-  // Recalcular formalmente todas las líneas
-  const calculo = calcularLiquidacionNominaDigital(trabajadoresEntrada, true);
+  // Recalcular formalmente todas las líneas (solo planillas SIGEP públicas convalidadas conservan AFP origen)
+  const trabajadoresNormalizados = convalidacion?.formato === 'SIGEP'
+    ? trabajadoresEntrada.map((t, i) => ({
+      ...t,
+      origenSigep: true,
+      itemBaja: convalidacion.trabajadores[i]?.itemBaja || t.itemBaja || '',
+      cuentaBancariaEnmascarada: convalidacion.trabajadores[i]?.cuentaBancariaEnmascarada || t.cuentaBancariaEnmascarada || '',
+      estructuraProgramatica: convalidacion.trabajadores[i]?.estructuraProgramatica || t.estructuraProgramatica || '',
+    }))
+    : trabajadoresEntrada.map(({ origenSigep, ...resto }) => resto);
+  const calculo = calcularLiquidacionNominaDigital(trabajadoresNormalizados, true);
   const liquidacion = await LiquidacionPortal.previsualizar({ ...payload, empresaId: id, gestion: periodoGestion, mes: periodoMes }, calculo);
   if (!liquidacion.resultado) {
     throw new ApiError(422, 'ufv_no_disponible', liquidacion.mensaje + ' Fechas: ' + liquidacion.faltantes.join(', ') + '. Última fecha verificada: ' + (liquidacion.ultimaFechaDisponible || 'sin registros'));
@@ -1019,8 +1038,24 @@ async function prepararDeclaracionPortal(id, payload, req) {
   const numeroPatronal = acceso?.numeroPatronal || empresa.nroResolucionAsuss || `01-${String(empresa.nit).slice(0, 7)}-01`;
   const datos = {
     ...calculo,
-    ...(convalidacion && { convalidacion: { id: convalidacion.id, version: convalidacion.version, periodo: convalidacion.periodo,
-      nombreArchivo: convalidacion.nombreArchivo, fechaConvalidacion: convalidacion.fechaConvalidacion } }),
+    ...(convalidacion && {
+      convalidacion: {
+        id: convalidacion.id,
+        version: convalidacion.version,
+        periodo: convalidacion.periodo,
+        formato: convalidacion.formato || 'ESTANDAR',
+        nombreArchivo: convalidacion.nombreArchivo,
+        fechaConvalidacion: convalidacion.fechaConvalidacion,
+      },
+      ...(convalidacion.formato === 'SIGEP' && {
+        sigep: {
+          id: convalidacion.id,
+          version: convalidacion.version,
+          metadatos: convalidacion.metadatos || null,
+          totales: convalidacion.totales || null,
+        },
+      }),
+    }),
     liquidacion,
     sha256,
     empresa: {

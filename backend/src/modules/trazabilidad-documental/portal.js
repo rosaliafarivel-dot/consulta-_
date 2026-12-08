@@ -109,7 +109,7 @@ async function propio(codigo, empresaId, tipo) {
   if (!planilla) {
     throw new ApiError(404, 'tramite_no_encontrado', 'Documento no disponible para este trámite.');
   }
-  if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId, original.periodoGestion, original.periodoMes)) {
+  if (tiposRestringidos.includes(tipo) && await cotBloqueado(empresaId, planilla.periodoGestion, planilla.periodoMes)) {
     throw new ApiError(403, 'cot01_bloqueado', 'El formulario COT-01 seguirá bloqueado hasta la cancelación del convenio.');
   }
   return generar(expedienteDePlanilla(planilla), planilla, tipo, undefined, false);

@@ -9,7 +9,9 @@ suite('Convalidación pública: API y PostgreSQL aislado', () => {
   const cab = token => ({ Authorization: `Bearer ${token}` });
   beforeAll(async () => {
     process.env.DOCUMENTOS_URL_PUBLICA ||= 'http://localhost:4211';
-    base = await require('../gestion-planillas/base-pruebas').preparar({ tablasAdicionales: ['portal_planilla_validacion', 'portal_planilla_validacion_evento'] });
+    base = await require('../gestion-planillas/base-pruebas').preparar({
+      tablasAdicionales: ['portal_planilla_validacion', 'portal_planilla_validacion_evento', 'notas_aviso', 'notas_cargo'],
+    });
     p = base.p;
     await p.rol.create({ data: { id: 970001, codigo: 'admin', nombre: 'Administrador QA' } });
     await p.usuario.create({ data: { id: 970001, nombre: 'Revisor', apellido: 'Ficticio', usuario: 'revisor_qa', email: 'qa@example.invalid', passwordHash: 'NO_LOGIN', rolId: 970001 } });
@@ -156,7 +158,119 @@ suite('Convalidación pública: API y PostgreSQL aislado', () => {
         expect(tabRechazadas.body.data.registros).toHaveLength(2);
       }
     }
-  });
+  }, 30000);
+  test('flujo integral SIGEP para empresa pública: plantilla, carga, verificación financiera, Ventanilla original/convalidada y bloqueo privado', async () => {
+    // 1. Bloqueo de empresa privada en rutas SIGEP / validacion-planillas
+    const privPlantilla = await request(app).get('/api/portal-empleador/validacion-planillas/plantilla?periodo=2026-01').set(cab(privada));
+    expect(privPlantilla.status).toBe(403);
+    expect(privPlantilla.body.error.code).toBe('solo_empresa_publica');
+
+    // 2. Descarga de plantilla SIGEP por la empresa pública (incluye afiliado vigente del padrón)
+    const pubPlantilla = await request(app)
+      .get('/api/portal-empleador/validacion-planillas/plantilla?periodo=2026-02')
+      .set(cab(publica))
+      .buffer(true).parse((res, fn) => { const chunks = []; res.on('data', d => chunks.push(d)); res.on('end', () => fn(null, Buffer.concat(chunks))); });
+    expect(pubPlantilla.status).toBe(200);
+    const ExcelJS = require('exceljs');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(pubPlantilla.body);
+    const ws = wb.getWorksheet('Planilla de Sueldos');
+    expect(ws).toBeTruthy();
+    // Completa salario real bajo SMN (HB=2500 + BonoAnt=1000 -> TG=3500 -> AFP=444.85)
+    ws.getRow(10).getCell(9).value = 2500;
+    ws.getRow(10).getCell(10).value = 1000;
+    ws.getRow(10).getCell(11).value = 0;
+    ws.getRow(10).getCell(13).value = 0;
+    ws.getRow(10).getCell(14).value = 444.85;
+    ws.getRow(10).getCell(15).value = 0;
+    const sigepBuffer = Buffer.from(await wb.xlsx.writeBuffer());
+
+    // 3. Carga y validación del borrador SIGEP
+    const subidaSigep = await request(app).post('/api/portal-empleador/validacion-planillas').set(cab(publica))
+      .field('periodo', '2026-02').attach('archivo', sigepBuffer, 'sigep-feb-2026.xlsx');
+    expect(subidaSigep.status).toBe(200);
+    expect(subidaSigep.body.data.formato).toBe('SIGEP');
+    expect(subidaSigep.body.data.estado).toBe('VALIDADA');
+
+    // Aprobación simulada de enero con recibo y matriz regularizada antes de declarar febrero
+    const enePub = await p.declaracionGestion.findFirst({ where: { empresaId: 970001, periodo: '2026-01' }, orderBy: { recibidoEn: 'desc' } });
+    if (enePub && enePub.estado === 'PENDIENTE') {
+      await p.decisionGestion.create({
+        data: {
+          declaracionId: enePub.id,
+          claveOperacion: require('crypto').randomUUID(),
+          tipo: 'APROBADA',
+          usuarioId: 970001,
+          funcionario: 'Revisor QA',
+          motivo: '',
+          checklist: [],
+          recibo: {
+            create: {
+              numero: 'REC-QA-0001',
+              total: enePub.total,
+              fecha: new Date('2026-01-25'),
+              datos: {},
+              sello: 'QA',
+              contenido: Buffer.from('%PDF-1.4\n%%EOF'),
+            },
+          },
+        },
+      });
+      await p.declaracionGestion.update({ where: { id: enePub.id }, data: { estado: 'APROBADA' } });
+      await p.planillaSalarios.update({ where: { id: enePub.planillaId }, data: { estado: 'APROBADA' } });
+      await p.matrizControlAportes.upsert({
+        where: { empresaId_periodoGestion_periodoMes: { empresaId: 970001, periodoGestion: 2026, periodoMes: 1 } },
+        create: { empresaId: 970001, periodoGestion: 2026, periodoMes: 1, planillaSalariosId: enePub.planillaId, estadoAporte: 'VIGENTE', fechaPago: new Date('2026-01-25'), fechaVencimiento: new Date('2026-02-28'), montoAdeudado: 0 },
+        update: { estadoAporte: 'VIGENTE', fechaPago: new Date('2026-01-25'), montoAdeudado: 0 },
+      });
+    }
+
+    // 4. Consulta y declaración en línea conservando formato SIGEP, AFP origen y nivelación SMN
+    const fichaFeb = (await request(app).get('/api/portal-empleador/validacion-planillas/periodo/2026-02').set(cab(publica))).body.data;
+    expect(fichaFeb.formato).toBe('SIGEP');
+    expect(fichaFeb.trabajadores[0]).toMatchObject({ ci: '990001', haberBasico: 2500, bonoAntiguedad: 1000, afp: 444.85, origenSigep: true });
+
+    const reqFeb = { gestion: 2026, mes: 2, fechaPago: '2026-02-20', versionPortal: 0, convalidacion: { id: fichaFeb.id, version: fichaFeb.version }, trabajadores: fichaFeb.trabajadores };
+    const revFeb = await request(app).post('/api/portal-empleador/declarar-en-linea').set(cab(publica))
+      .send({ accion: 'verificar', periodo: reqFeb, seleccion: [{ gestion: 2026, mes: 2 }], anteriores: [] });
+    expect(revFeb.status).toBe(201);
+    const presFeb = await request(app).post('/api/portal-empleador/declarar-en-linea').set(cab(publica)).send({
+      periodos: [{ ...reqFeb, verificacion: revFeb.body.data.verificacion }],
+      conformidad: true,
+      claveOperacion: require('crypto').randomUUID(),
+      representantePagador: { tipo: 'OTRO', nombre: 'Pagador SIGEP QA', documento: '970001' },
+    });
+    expect(presFeb.status).toBe(201);
+    expect(presFeb.body.data.declaraciones[0].totales).toMatchObject({
+      totalGanadoGlobal: 3500,
+      subtotalPlanillaGeneral: 350,
+      subtotalPlanillaDiferencia: 80,
+      totalConsolidadoAporte: 430,
+      totalAfp1271: 444.85,
+      totalLiquidoPagable: 3055.15,
+    });
+
+    // 5. Ventanilla: descarga Excel original, Excel convalidado y PDF trazable SIGEP
+    const decFeb = await p.declaracionGestion.findFirst({ where: { empresaId: 970001, periodo: '2026-02' }, orderBy: { recibidoEn: 'desc' } });
+    const origResp = await request(app)
+      .get(`/api/cotizaciones/gestion-planillas/${decFeb.id}/sigep/original`).set(cab(adminToken))
+      .buffer(true).parse((res, fn) => { const chunks = []; res.on('data', d => chunks.push(d)); res.on('end', () => fn(null, Buffer.concat(chunks))); });
+    expect(origResp.status).toBe(200);
+    expect(Buffer.compare(origResp.body, sigepBuffer)).toBe(0);
+
+    const convResp = await request(app)
+      .get(`/api/cotizaciones/gestion-planillas/${decFeb.id}/sigep/convalidada`).set(cab(adminToken))
+      .buffer(true).parse((res, fn) => { const chunks = []; res.on('data', d => chunks.push(d)); res.on('end', () => fn(null, Buffer.concat(chunks))); });
+    expect(convResp.status).toBe(200);
+    expect(convResp.body.length).toBeGreaterThan(2000);
+
+    const pdfSigep = await request(app).post(`/api/cotizaciones/gestion-planillas/${decFeb.id}/documentos-portal/PLANILLA_SUELDOS`).set(cab(adminToken));
+    expect(pdfSigep.status).toBe(200);
+
+    // 6. Control IDOR y aislamiento de rol: privada/empresa ajena bloqueada en exportación SIGEP y rutas de Ventanilla
+    expect((await request(app).get(`/api/portal-empleador/validacion-planillas/${fichaFeb.id}/excel`).set(cab(privada))).status).toBe(403);
+    expect([401, 403]).toContain((await request(app).get(`/api/cotizaciones/gestion-planillas/${decFeb.id}/sigep/original`).set(cab(publica))).status);
+  }, 30000);
   test('cambios en Afiliaciones invalidan la convalidación sin crear personas', async () => {
     await p.persona.update({ where: { id: 970001 }, data: { primerApellido: 'Actualizada' } });
     expect((await consultar(publica)).body.data.estado).not.toBe('VALIDADA');

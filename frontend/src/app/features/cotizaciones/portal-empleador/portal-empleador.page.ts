@@ -17,7 +17,7 @@ import { AlertController, IonContent, LoadingController, ToastController } from 
 import { numeroALetras } from '../../../core/utils/numero-a-letras.util';
 import { GrupoDeclaracionPortal, PrevisualizacionMoraPortal, ResultadoMoraPortal } from '../../../core/models/liquidacion-portal.model';
 import { datosPdfPortal, ExpedienteDocumentalPortal } from '../planillas/documentos-portal';
-import { Subscription, firstValueFrom, of, switchMap, map } from 'rxjs';
+import { Subscription, catchError, firstValueFrom, of, switchMap, map } from 'rxjs';
 import { ConvalidacionPortal, ValidacionPlanillasService } from './validacion-planillas.service';
 import { DocumentoRegistrado, DocumentosEmitidosService } from '../../../core/services/documentos-emitidos.service';
 import {
@@ -54,6 +54,10 @@ export interface TrabajadorGrilla {
   totalDescuentos?: number;
   liquidoPagable?: number;
   firma?: string;
+  itemBaja?: string;
+  cuentaBancariaEnmascarada?: string;
+  estructuraProgramatica?: string;
+  origenSigep?: boolean;
   esMenorSmn?: boolean;
   totalBonos?: number;
   diferenciaSmn?: number;
@@ -1565,11 +1569,24 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
     this.consultaNomina?.unsubscribe();
     this.consultaNomina = this.cotizacionesService
       .autogenerarPlanillaPortal(this.empresaActiva.id, this.gestion, this.mes)
+      .pipe(catchError(err => {
+        if (!this.esEmpresaPublica) throw err;
+        return of({
+          trabajadores: [],
+          versionPortal: 0,
+          origenDatos: 'PLANILLA_CONVALIDADA',
+          descripcionOrigen: err?.error?.error?.message || '',
+        });
+      }))
       .pipe(switchMap(data => this.esEmpresaPublica
         ? this.validacionPlanillas.periodo(this.periodoValidacion).pipe(map(ficha => {
           this.convalidaciones[this.periodoValidacion] = ficha;
-          return { ...data, trabajadores: ficha.trabajadores || [], origenDatos: 'PLANILLA_CONVALIDADA',
-            descripcionOrigen: ficha.mensaje || 'Planilla salarial convalidada contra Afiliaciones.' };
+          return {
+            ...data,
+            trabajadores: ficha.trabajadores || [],
+            origenDatos: 'PLANILLA_CONVALIDADA',
+            descripcionOrigen: (data as any).descripcionOrigen || ficha.mensaje || 'Planilla salarial convalidada contra Afiliaciones.',
+          };
         })) : of(data)))
       .subscribe({
         next: (data) => {
@@ -1894,8 +1911,11 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       t.totalBonos = totBonos;
       t.totalGanado = tg;
 
-      // Descuentos de Ley (Afp Gestora 12.71%, RC-IVA, Otros)
-      const afp = Number((tg * 0.1271).toFixed(2));
+      // Descuentos de Ley (para SIGEP convalidada respeta AFP origen; caso contrario 12.71%)
+      // El aporte CSC 10% sobre Total Ganado y Nivelación SMN no deducen descuentos de ley.
+      const afp = t.origenSigep && t.afp !== undefined && t.afp !== null && Number.isFinite(Number(t.afp))
+        ? Number(Number(t.afp).toFixed(2))
+        : Number((tg * 0.1271).toFixed(2));
       t.afp = afp;
       const rc = Number(t.rcIva) || 0;
       const otros = Number(t.otrosDescuentos) || 0;
@@ -2087,7 +2107,13 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
         tipoPersonal: t.tipoPersonal, horasDia: t.horasDia, diasPagados: t.diasPagados,
         haberBasico: t.haberBasico, bonoAntiguedad: t.bonoAntiguedad, bonoProduccion: t.bonoProduccion,
         subsidioFrontera: t.subsidioFrontera, trabajoExtraordinario: t.trabajoExtraordinario, pagoDominical: t.pagoDominical,
-        otrosBonos: t.otrosBonos, rcIva: t.rcIva, otrosDescuentos: t.otrosDescuentos, firma: t.firma,
+        otrosBonos: t.otrosBonos, rcIva: t.rcIva, afp: t.afp, otrosDescuentos: t.otrosDescuentos, firma: t.firma,
+        ...(t.origenSigep && {
+          origenSigep: true,
+          itemBaja: t.itemBaja,
+          cuentaBancariaEnmascarada: t.cuentaBancariaEnmascarada,
+          estructuraProgramatica: t.estructuraProgramatica,
+        }),
       }))
     };
   }
@@ -2570,7 +2596,31 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       aporteBonos10: this.aporteBonos10Trabajador(t),
       aporteDiferencia10: Number(t.aporteDiferencia10) || 0,
       aporteTotalTrabajador: Number(t.aporteTotalTrabajador) || 0,
+      ...(t.origenSigep && {
+        origenSigep: true,
+        itemBaja: t.itemBaja,
+        cuentaBancariaEnmascarada: t.cuentaBancariaEnmascarada,
+        estructuraProgramatica: t.estructuraProgramatica,
+      }),
     };
+  }
+
+  descargarExcelSigepHistorial(): void {
+    const idSigep = this.documentoHistorialSeleccionado?.sigep?.id;
+    if (!idSigep || this.generandoPdf) return;
+    this.generandoPdf = true;
+    this.validacionPlanillas.exportarSigep(idSigep).subscribe({
+      next: blob => {
+        this.generandoPdf = false;
+        const nombre = `planilla-convalidada-sigep-${this.documentoHistorialSeleccionado?.gestion}-${String(this.documentoHistorialSeleccionado?.mes).padStart(2, '0')}.xlsx`;
+        this.emisionDocumental.descargar(blob, nombre);
+        this.mostrarToast(`Excel descargado: ${nombre}`);
+      },
+      error: () => {
+        this.generandoPdf = false;
+        void this.mostrarAlerta('Excel no disponible', 'No se pudo generar la planilla SIGEP convalidada.');
+      },
+    });
   }
 
   private construirDatosPdfDesdeHistorial(dec: any): DatosDocumentosPortalPdf {
@@ -2771,6 +2821,7 @@ export class PortalEmpleadorPage implements OnInit, OnDestroy {
       importeTotalACancelar: Number(totalLiquidacion.toFixed(2)),
       importeTotalEnLetras: cot01.importeTotalEnLetras || numeroALetras(totalLiquidacion),
       grupo: dec.portalDatos?.grupo,
+      sigep: dec.portalDatos?.sigep || null,
     };
   }
 

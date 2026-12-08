@@ -3,20 +3,50 @@ const { conciliar } = require('./conciliacion');
 const { consultarPadron, limitesPeriodo } = require('./afiliaciones');
 
 const numero = v => Number(String(v ?? 0).replace(',', '.'));
+const redondear = v => Math.round((v + Number.EPSILON) * 100) / 100;
+
 function trabajadoresDe(filas, padron = []) {
   const identidad = d => JSON.stringify([String(d.numeroDocumento).trim().toUpperCase(), String(d.complemento || '').trim().toUpperCase()]);
   const tipos = new Map(padron.map(p => [identidad(p.identidad), p.tipoPersonal]));
   return filas.filter(f => !f.retirada).map((f, i) => {
     const d = f.datos;
-    return { nro: i + 1, ci: [d.numeroDocumento, d.complemento].filter(Boolean).join('-'),
-      apellidosNombres: [d.nombres, d.primerApellido, d.segundoApellido].filter(Boolean).join(' '),
-      cargo: 'EMPLEADO', tipoPersonal: tipos.get(identidad(d)) || 'PERMANENTE', sexo: '', horasDia: 8,
-      diasPagados: numero(d.diasPagados), haberBasico: numero(d.haberBasico),
-      bonoAntiguedad: numero(d.bonoAntiguedad), bonoProduccion: numero(d.bonoProduccion),
-      subsidioFrontera: numero(d.subsidioFrontera), trabajoExtraordinario: numero(d.horasExtras),
-      pagoDominical: numero(d.dominicales), otrosBonos: numero(d.otrosBonos) };
+    const esSigep = d.formato === 'SIGEP';
+    const base = {
+      nro: i + 1,
+      ci: [d.numeroDocumento, d.complemento].filter(Boolean).join('-'),
+      apellidosNombres: esSigep ? (d.nombreCompleto || [d.primerApellido, d.segundoApellido, d.nombres].filter(Boolean).join(' '))
+        : [d.nombres, d.primerApellido, d.segundoApellido].filter(Boolean).join(' '),
+      cargo: d.cargo || 'EMPLEADO',
+      tipoPersonal: tipos.get(identidad(d)) || 'PERMANENTE',
+      sexo: '',
+      horasDia: 8,
+      diasPagados: numero(d.diasPagados),
+      haberBasico: numero(d.haberBasico),
+      bonoAntiguedad: numero(d.bonoAntiguedad),
+      bonoProduccion: numero(d.bonoProduccion),
+      subsidioFrontera: numero(d.subsidioFrontera),
+      trabajoExtraordinario: numero(d.horasExtras),
+      pagoDominical: numero(d.dominicales),
+      otrosBonos: esSigep ? numero(d.otrosIngresos ?? d.otrosBonos) : numero(d.otrosBonos),
+    };
+    if (!esSigep) return base;
+    return {
+      ...base,
+      origenSigep: true,
+      paisNacionalidad: d.nac || d.nacionalidad || 'BO',
+      fechaNacimiento: d.fechaNacimiento || '',
+      itemBaja: d.itemBaja || '',
+      cuentaBancariaEnmascarada: d.cuentaBancariaEnmascarada || '',
+      estructuraProgramatica: d.estructuraProgramatica || '',
+      rcIva: numero(d.rcIva),
+      afp: numero(d.afp),
+      otrosDescuentos: numero(d.otrosDescuentos),
+      totalDescuentos: numero(d.totalDescuentos),
+      liquidoPagable: numero(d.liquidoPagable),
+    };
   });
 }
+
 async function consultar(db, portal, periodo) {
   if (!Number.isSafeInteger(portal.empresaId) || !portal.numeroPatronal) throw new ApiError(403, 'alcance_patronal_invalido', 'No se pudo identificar la empresa y su número patronal.');
   limitesPeriodo(periodo);
@@ -26,31 +56,48 @@ async function consultar(db, portal, periodo) {
   });
   if (!b) return { estado: 'SIN_PLANILLA', mensaje: 'No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.', observaciones: [], trabajadores: [] };
   const padron = await consultarPadron(db, portal, periodo);
-  const resultado = conciliar(b.filas, padron);
+  const resultado = conciliar(b.filas, padron, b.metadatos);
   const devolucion = await db.declaracionGestion.findFirst({ where: { empresaId: portal.empresaId, periodo, estado: { in: ['RECHAZADA', 'OBSERVADA'] } },
     orderBy: { recibidoEn: 'desc' }, select: { decision: { select: { fecha: true } } } });
   const requiereRevision = Boolean(devolucion?.decision?.fecha && b.actualizadoEn <= devolucion.decision.fecha);
   const vigenciaPerdida = !requiereRevision && b.estado === 'VALIDADA' && resultado.estado !== 'VALIDADA';
   const vigente = !requiereRevision && b.estado === 'VALIDADA' && resultado.estado === 'VALIDADA';
   const trabajadores = vigente ? trabajadoresDe(b.filas, padron) : [];
-  const redondear = v => Math.round((v + Number.EPSILON) * 100) / 100;
   const totales = vigente ? trabajadores.reduce((acc, t) => {
     const ganado = redondear(t.haberBasico + t.bonoAntiguedad + t.bonoProduccion + t.subsidioFrontera + t.trabajoExtraordinario + t.pagoDominical + t.otrosBonos);
+    const rcIva = Number(t.rcIva || 0);
+    const afp = Number(t.afp || 0);
+    const oDesc = Number(t.otrosDescuentos || 0);
+    const tDesc = redondear(rcIva + afp + oDesc);
+    const liq = redondear(ganado - tDesc);
     return {
       totalTrabajadores: acc.totalTrabajadores + 1,
       totalHaberBasico: redondear(acc.totalHaberBasico + t.haberBasico),
+      totalBonoAntiguedad: redondear(acc.totalBonoAntiguedad + t.bonoAntiguedad),
+      totalOtrosIngresos: redondear(acc.totalOtrosIngresos + t.otrosBonos),
       totalGanadoGlobal: redondear(acc.totalGanadoGlobal + ganado),
+      totalRcIva: redondear(acc.totalRcIva + rcIva),
+      totalAfp: redondear(acc.totalAfp + afp),
+      totalOtrosDescuentos: redondear(acc.totalOtrosDescuentos + oDesc),
+      totalDescuentos: redondear(acc.totalDescuentos + tDesc),
+      totalLiquidoPagable: redondear(acc.totalLiquidoPagable + liq),
     };
-  }, { totalTrabajadores: 0, totalHaberBasico: 0, totalGanadoGlobal: 0 }) : null;
+  }, {
+    totalTrabajadores: 0, totalHaberBasico: 0, totalBonoAntiguedad: 0, totalOtrosIngresos: 0,
+    totalGanadoGlobal: 0, totalRcIva: 0, totalAfp: 0, totalOtrosDescuentos: 0, totalDescuentos: 0, totalLiquidoPagable: 0,
+  }) : null;
   const estado = vigente ? 'VALIDADA' : requiereRevision ? 'REVALIDACION_REQUERIDA' : vigenciaPerdida ? 'VIGENCIA_PERDIDA' : resultado.estado;
   const mensaje = vigente ? ''
-    : requiereRevision ? 'La declaración anterior de este período requiere una nueva presentaci?n. Revise y vuelva a convalidar la planilla antes de continuar.'
+    : requiereRevision ? 'La declaración anterior de este período requiere una nueva presentación. Revise y vuelva a convalidar la planilla antes de continuar.'
     : vigenciaPerdida ? 'Existen modificaciones posteriores en Afiliaciones que afectan la validez de la planilla. Valide y subsane las observaciones antes de continuar.'
     : 'Resuelva las observaciones pendientes y vuelva a validar la planilla antes de continuar.';
-  return { id: b.id, version: b.version, periodo, nombreArchivo: b.nombreArchivo,
+  return {
+    id: b.id, version: b.version, periodo, nombreArchivo: b.nombreArchivo,
+    formato: b.formato || 'ESTANDAR', metadatos: b.metadatos || null,
     fechaConvalidacion: b.actualizadoEn, estado,
     resumen: resultado.resumen, observaciones: resultado.pendientes,
-    trabajadores, totales, mensaje };
+    trabajadores, totales, mensaje,
+  };
 }
 async function exigir(db, empresa, payload) {
   if (empresa.tipoEmpleador !== 'PUBLICO') return null;
@@ -64,6 +111,7 @@ async function exigir(db, empresa, payload) {
   }
   const recibidos = payload.trabajadores || payload.lineas || payload.detalles;
   const campos = ['ci', 'apellidosNombres', 'diasPagados', 'haberBasico', 'bonoAntiguedad', 'bonoProduccion', 'subsidioFrontera', 'trabajoExtraordinario', 'pagoDominical', 'otrosBonos'];
+  if (ficha.formato === 'SIGEP') campos.push('rcIva', 'afp', 'otrosDescuentos');
   if (!Array.isArray(recibidos) || recibidos.length !== ficha.trabajadores.length || ficha.trabajadores.some((t, i) =>
     campos.some(c => typeof t[c] === 'number' ? numero(recibidos[i]?.[c]) !== t[c] : recibidos[i]?.[c] !== t[c])
     || recibidos[i]?.tipoPersonal !== t.tipoPersonal)) {
