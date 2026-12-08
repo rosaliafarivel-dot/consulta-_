@@ -65,7 +65,12 @@ export class ValidacionPlanillasComponent implements OnInit {
   valores: ValoresPlanilla = {};
   confirmarRetiro = false;
 
-  get disponible(): boolean { return this.empresa.contextoEmpresa === 'PUBLICO' || this.empresa.contextoEmpresa === 'PRIVADO'; }
+  get disponible(): boolean {
+    if (this.empresa.contextoEmpresa !== undefined) {
+      return this.empresa.contextoEmpresa === 'PUBLICO';
+    }
+    return String(this.empresa.tipoEmpleador || '').trim().toUpperCase() === 'PUBLICO';
+  }
 
   ngOnInit(): void {
     if (!this.disponible) return;

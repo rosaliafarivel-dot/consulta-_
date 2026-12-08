@@ -4,6 +4,7 @@
 @use './theme/liquid-glass';
 @use './theme/paleta-portal';
 @use './theme/paleta-integra';
+@use './theme/tour-popover';
 
 @import "@ionic/angular/css/core.css";
 @import "@ionic/angular/css/normalize.css";
@@ -16,6 +17,9 @@
 @import "@ionic/angular/css/text-transformation.css";
 @import "@ionic/angular/css/flex-utils.css";
 @import "@ionic/angular/css/palettes/dark.class.css";
+// Driver.js (Product Tour): CSS base GLOBAL. Debe vivir aquí (nunca en un .scss de componente)
+// porque el popover/overlay se monta en <body>, fuera del alcance encapsulado.
+@import "driver.js/dist/driver.css";
 
 @include seleccion.controles();
 

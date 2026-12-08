@@ -203,7 +203,24 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     });
   }
 
+  menuAccionAbiertoId: number | null = null;
+
+  @HostListener('document:click')
+  alHacerClickFuera(): void {
+    this.menuAccionAbiertoId = null;
+  }
+
+  alternarMenuAccion(empresaId: number, evento: Event): void {
+    evento.stopPropagation();
+    this.menuAccionAbiertoId = this.menuAccionAbiertoId === empresaId ? null : empresaId;
+  }
+
+  cerrarMenuAccion(): void {
+    this.menuAccionAbiertoId = null;
+  }
+
   abrirEmpresa(e: EmpresaMora, vista: VistaEmpresaMora = 'resumen'): void {
+    this.cerrarMenuAccion();
     this.vistaEmpresa = vista;
     this.empresaDetalle = e;
   }
@@ -228,6 +245,7 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     this.canalesSeleccionados.clear();
     this.forzarReenvio = false;
     this.whatsappUrlDemo = null;
+    this.descargandoPdf = false;
 
     this.modalSub = forkJoin({
       vista: this.api.vistaPrevia(e.empresaId, etapa),
@@ -253,6 +271,8 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     this.historial = [];
     this.whatsappUrlDemo = null;
   }
+
+  descargandoPdf = false;
 
   alternarCanal(canal: CanalNotificacion): void {
     if (this.canalesSeleccionados.has(canal)) this.canalesSeleccionados.delete(canal);
@@ -292,6 +312,30 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.enviandoManual = false;
         this.errorModal = err?.error?.error?.message || err?.error?.message || 'No se pudo enviar la notificación.';
+      }
+    });
+  }
+
+  descargarPdfNotaAviso(): void {
+    if (!this.empresaModal || this.descargandoPdf) return;
+    const emp = this.empresaModal;
+    const etapa: EtapaNotificable = this.vistaPrevia?.etapaAccion === 'NOTA_DE_CARGO' ? 'NOTA_DE_CARGO' : 'NOTA_DE_AVISO';
+    const prefijo = etapa === 'NOTA_DE_CARGO' ? 'Nota_de_Cargo' : 'Nota_de_Aviso';
+    this.descargandoPdf = true;
+    this.errorModal = '';
+    this.api.descargarNotaAvisoPdf(emp.empresaId, etapa).pipe(takeUntil(this.destruir)).subscribe({
+      next: blob => {
+        this.descargandoPdf = false;
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `${prefijo}_${(emp.numeroPatronal || emp.empresaId).toString().replace(/[^0-9A-Za-z_-]/g, '_')}.pdf`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      },
+      error: (err) => {
+        this.descargandoPdf = false;
+        this.errorModal = err?.error?.error?.message || err?.error?.message || `No se pudo generar el PDF de la ${etapa === 'NOTA_DE_CARGO' ? 'Nota de Cargo' : 'Nota de Aviso'}.`;
       }
     });
   }
