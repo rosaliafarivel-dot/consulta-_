@@ -97,7 +97,7 @@ suite('Convalidación pública: API y PostgreSQL aislado', () => {
     const body = payload(); body.trabajadores[0].haberBasico = 5000;
     expect((await verificar(publica, body)).status).toBe(422);
   });
-  test.each([[970001, 'PUBLICO'], [970002, 'PRIVADO']])('empresa %s (%s): observaci?n, dos rechazos, concurrencia e historial', async (empresaId, tipo) => {
+  test.each([[970001, 'PUBLICO'], [970002, 'PRIVADO']])('empresa %s (%s): observación, dos rechazos, concurrencia e historial', async (empresaId, tipo) => {
     const servicio = require('../gestion-planillas/gestion.service');
     const usuario = { id: 970001 };
     const token = tipo === 'PUBLICO' ? publica : privada;
