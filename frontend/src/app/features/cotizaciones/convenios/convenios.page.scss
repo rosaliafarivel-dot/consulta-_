@@ -108,7 +108,8 @@
 }
 
 .table-responsive {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 62vh;
 }
 
 .custom-table {
@@ -118,12 +119,19 @@
   text-align: left;
 
   th {
-    background: var(--ref-neutral-050);
+    background: var(--surface-sunken, var(--ref-neutral-050));
     padding: 12px 14px;
     font-weight: 600;
     color: var(--ref-neutral-600);
     border-bottom: 1px solid var(--ref-neutral-200);
     white-space: nowrap;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    box-shadow: inset 0 -1px 0 var(--border-subtle, var(--ref-neutral-200));
   }
 
   td {
@@ -135,7 +143,7 @@
 
   .monto-cell {
     font-weight: 600;
-    color: var(--ref-blue-800);
+    color: var(--gestion-enlace);
   }
 }
 

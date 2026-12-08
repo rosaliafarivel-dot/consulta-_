@@ -3257,6 +3257,12 @@ export class ConveniosPage implements OnInit, OnDestroy {
     this.kardexMotivoSeleccionado = null;
   }
 
+  desplazarTablaCuotas(deltaX: number): void {
+    const contenedor = document.getElementById('tabla-cuotas-scroll');
+    if (!contenedor) return;
+    contenedor.scrollBy({ left: deltaX, behavior: 'smooth' });
+  }
+
   irAReportesMoraEmpresa(): void {
     const empresaId = this.convenioSeleccionado?.cvp_empresa_id || this.empresaSeleccionada?.mpr_id || undefined;
     this.kardexMotivoSeleccionado = null;

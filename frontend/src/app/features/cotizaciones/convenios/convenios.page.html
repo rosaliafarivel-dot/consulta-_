@@ -529,7 +529,25 @@
         <span>Cargando tabla de amortización...</span>
       </div>
 
-      <div class="table-responsive" *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
+      <div
+        *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length"
+        style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+        <small style="font-size: 12px; color: var(--text-secondary);">
+          Desplázate horizontalmente para ver cuotas, UFV y acciones:
+        </small>
+        <div style="display: inline-flex; gap: 8px;">
+          <ion-button size="small" fill="outline" color="medium" (click)="desplazarTablaCuotas(-360)">
+            <ion-icon slot="start" name="chevron-back-outline"></ion-icon>
+            Izquierda
+          </ion-button>
+          <ion-button size="small" fill="outline" color="primary" (click)="desplazarTablaCuotas(360)">
+            Derecha
+            <ion-icon slot="end" name="chevron-forward-outline"></ion-icon>
+          </ion-button>
+        </div>
+      </div>
+
+      <div id="tabla-cuotas-scroll" class="table-responsive" *ngIf="vistaDetalleConvenio === 'cuotas' && !cargandoDetalleConvenio && convenioSeleccionado.cuotas?.length">
         <table class="custom-table excel-amortizacion-table">
           <thead>
             <tr>
