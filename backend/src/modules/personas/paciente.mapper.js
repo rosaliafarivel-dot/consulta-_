@@ -8,7 +8,7 @@ const { normalizarRegional } = require('../../utils/regional-afiliacion');
  */
 
 const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
-const { enCesantia } = require('../../utils/baja');
+const { enCesantia, evaluarLimiteEdad } = require('../../utils/baja');
 
 const ESTADOS_RELACION_CON_COBERTURA = ['VALIDADA', 'PENDIENTE', 'OBSERVADA'];
 
@@ -46,7 +46,7 @@ function nombreCompleto(persona) {
  */
 function calcularDerechos({
   afiliacionPropia, afiliacionCerrada, relacion, afiliacionDelTitular,
-  afiliacionCerradaDelTitular, estadoIdentidad,
+  afiliacionCerradaDelTitular, estadoIdentidad, fechaNacimiento,
 }) {
   const base = {
     estadoIdentidad, estadoAfiliacion: null, estadoRelacion: null,
@@ -66,6 +66,9 @@ function calcularDerechos({
   }
 
   if (relacion) {
+    const edad = evaluarLimiteEdad({ ...relacion, fechaNacimiento });
+    if (edad.vencido) return { ...base, vigente: false, estadoAfiliacion: afiliacionDelTitular?.estado ?? null,
+      estadoRelacion: relacion.estado, motivo: 'Vencimiento por edad el ' + fechaLegible(edad.fechaLimite) };
     const relacionCubre = ESTADOS_RELACION_CON_COBERTURA.includes(relacion.estado);
     const titularActivo = afiliacionDelTitular?.estado === 'ACTIVA';
     let motivo;
@@ -213,6 +216,7 @@ function mapPaciente(persona) {
       afiliacionDelTitular,
       afiliacionCerradaDelTitular,
       estadoIdentidad: persona.estadoIdentidad,
+      fechaNacimiento: persona.fechaNacimiento,
     }),
   };
 }

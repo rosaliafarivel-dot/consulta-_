@@ -420,7 +420,7 @@ function mapBaja(b) {
  */
 async function vencimientos({ incluirPorVencer = true } = {}) {
   const relaciones = await prisma.relacionFamiliar.findMany({
-    where: { fechaFin: null, parentesco: 'HIJO' },
+    where: { fechaFin: null, parentesco: { in: reglas.parentescosHijo, mode: 'insensitive' } },
     include: {
       beneficiario: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, fechaNacimiento: true, numeroDocumento: true, matricula: true } },
       titular: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true } },
@@ -476,7 +476,7 @@ async function prorrogarPorEstudios(relacionId, { institucion, tipoRespaldo, arc
   if (relacion.fechaFin !== null) {
     throw new ApiError(409, 'relacion_cerrada', 'La relación ya está cerrada: no se puede prorrogar');
   }
-  if (relacion.parentesco !== 'HIJO') {
+  if (!reglas.parentescosHijo.includes(relacion.parentesco.trim().toUpperCase())) {
     throw new ApiError(400, 'datos_invalidos', 'La prórroga por estudios sólo aplica a los hijos');
   }
 

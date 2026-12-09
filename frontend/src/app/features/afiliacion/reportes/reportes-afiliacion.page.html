@@ -1,12 +1,12 @@
 <ion-content>
-  <app-page-scaffold titulo="Reportes de afiliación">
-    <div acciones class="reportes-accesos">
+  <app-page-scaffold [titulo]="desdeFichaTitular ? 'Reporte familiar' : 'Reportes de afiliación'">
+    <div acciones *ngIf="!desdeFichaTitular" class="reportes-accesos">
       <ion-button fill="outline" routerLink="/afiliacion/saneamiento">Saneamiento</ion-button>
       <ion-button *ngIf="puedeConsultarLegado" fill="outline" routerLink="/afiliacion/padron-legado">Padrón anterior</ion-button>
     </div>
 
     <div class="reportes">
-      <app-section-card titulo="Cuadro de afiliaciones">
+      <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Cuadro de afiliaciones">
         <div class="reporte-panel">
           <ion-select label="Reporte" [(ngModel)]="tipoCuadro" interface="popover">
             <ion-select-option value="empresas">Empresas (empleadores)</ion-select-option>
@@ -17,16 +17,16 @@
           <p role="alert" *ngIf="errorCuadro">{{ errorCuadro }}</p>
         </div>
       </app-section-card>
-      <ion-segment [value]="vista" aria-label="Tipo de reporte"
+      <ion-segment *ngIf="!desdeFichaTitular" [value]="vista" aria-label="Tipo de reporte"
         (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'">
         <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>
-        <ion-segment-button value="familiar"><ion-label>Grupo familiar</ion-label></ion-segment-button>
+        <ion-segment-button value="familiar"><ion-label>Reporte familiar</ion-label></ion-segment-button>
       </ion-segment>
 
       <app-bajas-temporales-reporte *ngIf="vista === 'mensual'"></app-bajas-temporales-reporte>
 
       <ng-container *ngIf="vista === 'familiar'">
-      <app-section-card titulo="Reporte de titular y beneficiarios">
+      <app-section-card *ngIf="!desdeFichaTitular" titulo="Reporte de titular y beneficiarios">
         <div class="reporte-panel">
           <form class="busqueda" (ngSubmit)="buscarTitulares()">
             <app-form-field label="Buscar titular">

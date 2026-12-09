@@ -21,6 +21,24 @@ const afiliacion = (extra = {}) => ({
 });
 
 describe('mapPaciente — derechos', () => {
+  it('evalúa el vencimiento de una hija desde su cumpleaños en Bolivia y respeta la ampliación vigente', () => {
+    jest.useFakeTimers();
+    try {
+      const ficha = { ...base, fechaNacimiento: '2007-12-09', relacionComoBeneficiario: [{
+        estado: 'VALIDADA', fechaFin: null, parentesco: 'HIJA', titularPersonaId: 2,
+        titular: { ...base, afiliaciones: [afiliacion()] },
+      }] };
+      jest.setSystemTime(new Date('2026-12-09T03:59:59Z'));
+      expect(mapPaciente(ficha).derechos.vigente).toBe(true);
+      jest.setSystemTime(new Date('2026-12-09T04:00:00Z'));
+      expect(mapPaciente(ficha).derechos.vigente).toBe(false);
+      ficha.relacionComoBeneficiario[0].prorrogaEstudiosHasta = '2027-03-09';
+      expect(mapPaciente(ficha).derechos.vigente).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('titular con afiliación activa tiene derechos vigentes', () => {
     const p = mapPaciente({ ...base, afiliaciones: [afiliacion()] });
     expect(p.rol).toBe('TITULAR');
@@ -42,6 +60,7 @@ describe('mapPaciente — derechos', () => {
     const p = mapPaciente({
       ...base,
       id: 5,
+      fechaNacimiento: new Date(),
       afiliaciones: [],
       relacionComoBeneficiario: [{
         estado: 'VALIDADA', fechaFin: null, parentesco: 'HIJO', titularPersonaId: 1,
@@ -57,6 +76,7 @@ describe('mapPaciente — derechos', () => {
     const p = mapPaciente({
       ...base,
       id: 5,
+      fechaNacimiento: new Date(),
       relacionComoBeneficiario: [{
         estado: 'VALIDADA', fechaFin: null, parentesco: 'HIJO', titularPersonaId: 1,
         titular: {
@@ -73,6 +93,7 @@ describe('mapPaciente — derechos', () => {
     const p = mapPaciente({
       ...base,
       id: 5,
+      fechaNacimiento: new Date(),
       relacionComoBeneficiario: [{
         estado: 'TERMINADA', fechaFin: null, parentesco: 'CONYUGE', titularPersonaId: 1,
         titular: { nombres: 'Juan', primerApellido: 'Mamani', segundoApellido: null, afiliaciones: [afiliacion()] },

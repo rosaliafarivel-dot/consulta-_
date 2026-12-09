@@ -5147,6 +5147,7 @@ model LoteDesvinculacion {
 }
 
 model DetalleLoteDesvinculacion {
+  numeroFormulario String? @map("dld_numero_formulario") @db.VarChar(80)
   /// Sede propietaria; se asigna desde la sesión en el backend.
   sedeId Int? @map("sede_establecimiento_id")
   id Int @id @default(autoincrement()) @map("dld_id")

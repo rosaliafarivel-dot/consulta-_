@@ -186,8 +186,10 @@ function requisitosFaltantes(causal, tiposPresentados = []) {
  * vigente, y en ningún caso pasa de los 25. Los demás parentescos no vencen
  * por edad.
  */
-function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta }, hoy = new Date()) {
-  if (parentesco !== 'HIJO') return { aplica: false, vencido: false, porVencer: false };
+const parentescosHijo = ['HIJO', 'HIJA', 'HIJO/A', 'HIJO(A)'];
+const fechaBolivia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' });
+function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta }, hoy = fechaBolivia.format(new Date())) {
+  if (!fechaNacimiento || !parentescosHijo.includes(String(parentesco).trim().toUpperCase())) return { aplica: false, vencido: false, porVencer: false };
 
   const nacimiento = soloFecha(fechaNacimiento);
   const cumple = (edad) => {
@@ -199,7 +201,7 @@ function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta 
   const tope = cumple(EDAD_LIMITE_HIJO_CON_ESTUDIOS);
   const prorrogaVigente = prorrogaEstudiosHasta
     && diasEntre(hoy, prorrogaEstudiosHasta) >= 0
-    && diasEntre(hoy, tope) >= 0;
+    && diasEntre(hoy, tope) > 0;
 
   const limiteOrdinario = cumple(EDAD_LIMITE_HIJO);
   const limite = prorrogaEstudiosHasta
@@ -207,10 +209,11 @@ function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta 
     : limiteOrdinario;
   const diasParaVencer = diasEntre(hoy, limite);
 
+  const vencido = diasParaVencer < 0 || (diasParaVencer === 0 && (!prorrogaVigente || +limite === +tope));
   return {
     aplica: true,
-    vencido: diasParaVencer < 0,
-    porVencer: diasParaVencer >= 0 && diasParaVencer <= DIAS_AVISO_VENCIMIENTO,
+    vencido,
+    porVencer: !vencido && diasParaVencer <= DIAS_AVISO_VENCIMIENTO,
     fechaLimite: aISO(limite),
     diasParaVencer,
     prorrogaVigente: !!prorrogaVigente,
@@ -222,5 +225,5 @@ module.exports = {
   PLAZO_REPORTE_DIAS, MESES_CESANTIA, MESES_COTIZADOS_MINIMOS,
   EDAD_LIMITE_HIJO, EDAD_LIMITE_HIJO_CON_ESTUDIOS, DIAS_AVISO_VENCIMIENTO,
   diasEntre, sumarMeses, evaluarPlazo, calcularCesantia, enCesantia,
-  requisitosFaltantes, evaluarLimiteEdad,
+  requisitosFaltantes, evaluarLimiteEdad, parentescosHijo,
 };

@@ -176,6 +176,7 @@
         <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
       </ion-button>
       <h1 id="titulo-vencimientos">Vencimientos por edad</h1>
+      <ion-searchbar aria-label="Buscar beneficiario en vencimientos" placeholder="Buscar por CI, nombre o matrícula" [value]="filtroVencimientos" (ionInput)="filtrarVencimientos($event.detail.value ?? '')"></ion-searchbar>
       <section *ngIf="ampliacion as v" class="baja-observacion">
         <h2>Ampliación de prestación de servicios · {{ v.beneficiario }}</h2>
         <ion-select label="Institución" [(ngModel)]="institucion" (ionChange)="tipoRespaldo = 'CERTIFICADO'">

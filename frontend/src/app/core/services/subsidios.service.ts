@@ -19,7 +19,7 @@ export interface LoteDesvinculacion {
   causalPorDefecto: string | null; fechaPorDefecto: string | null;
   empresa?: { razonSocial: string };
   documentos?: { tipoDocumento: string; numeroDocumento: string | null }[];
-  detalles: { id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
+  detalles: { numeroFormulario: string | null; id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
 }
 
 export interface ReconocimientoSubsidio {
@@ -68,6 +68,9 @@ export class SubsidiosService {
     return this.http.post<{ data: LoteDesvinculacion }>(`${this.base}/lotes-desvinculacion/${id}/detalles`, { personaIds }).pipe(map(r => r.data));
   }
 
+  guardarFormularioBaja(loteId:number, detalleId:number, numeroFormulario:string) {
+    return this.http.patch<{data:{numeroFormulario:string|null}}>(this.base + '/lotes-desvinculacion/' + loteId + '/detalles/' + detalleId + '/formulario', {numeroFormulario});
+  }
   quitarTrabajador(id: number, detalleId: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/lotes-desvinculacion/${id}/detalles/${detalleId}`);
   }

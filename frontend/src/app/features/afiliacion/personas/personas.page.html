@@ -97,7 +97,9 @@
   <app-page-scaffold
     *ngIf="vista === 'detalle' && seleccionado as p"
     [titulo]="p.nombreCompleto"
-    subtitulo="Identidad, afiliación y vínculos familiares">
+    [subtitulo]="p.rol === 'TITULAR' || rolSeccion === 'TITULAR' || p.fechaCesantiaCarnet
+      ? 'Cesantía · ' + ((p.fechaCesantiaCarnet | date:'dd/MM/yyyy':'UTC') || 'Sin fecha registrada')
+      : 'Identidad, afiliación y vínculos familiares'">
 
     <button type="button" class="volver" (click)="volver()">
       <ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon>
@@ -109,7 +111,6 @@
         <div class="ficha-panel">
           <div class="encabezado-identidad">
             <div class="estados-fila">
-              <span *ngIf="p.rol === 'TITULAR' || p.fechaCesantiaCarnet">Cesantía · {{ (p.fechaCesantiaCarnet | date:'dd/MM/yyyy':'UTC') || 'Sin fecha registrada' }}</span>
               <app-status-chip [tono]="tonoAfiliacion(p)" [texto]="textoAfiliacion(p)"></app-status-chip>
               <app-status-chip [tono]="tonoIdentidad(p)" [texto]="textoIdentidad(p)"></app-status-chip>
             </div>
@@ -219,7 +220,7 @@
 
           <div class="acciones-afiliacion" *ngIf="p.rol === 'TITULAR'">
             <ion-button size="small" fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ personaId: p.id }">Kardex de afiliados</ion-button>
-            <ion-button size="small" fill="outline" routerLink="/afiliacion/reportes" [queryParams]="{ titularId: p.id }">Reporte familiar</ion-button>
+            <ion-button size="small" fill="outline" routerLink="/afiliacion/reportes" [queryParams]="{ titularId: p.id, origen: 'titular' }">Reporte familiar</ion-button>
             <ion-button size="small" fill="outline" (click)="cambiarEmpleador()">
               <ion-icon slot="start" name="swap-horizontal-outline"></ion-icon>Cambiar empleador
             </ion-button>

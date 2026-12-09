@@ -74,6 +74,15 @@ router.post('/:id/detalles', ...roles, asyncHandler(async (req, res) => {
   });
   res.status(201).json({ data });
 }));
+router.patch('/:id/detalles/:detalleId/formulario', ...roles, asyncHandler(async (req,res) => {
+  const lote = await obtenerLote(req.params.id, prisma, true);
+  const valor = req.body?.numeroFormulario;
+  if (typeof valor !== 'string' || valor.trim().length > 80) throw new ApiError(400,'formulario_invalido','Ingrese hasta 80 caracteres');
+  const numeroFormulario = valor.trim() || null;
+  const cambio = await prisma.detalleLoteDesvinculacion.updateMany({ where: { id:id(req.params.detalleId), loteId:lote.id, lote:{estado:'BORRADOR'} }, data:{numeroFormulario} });
+  if (!cambio.count) throw new ApiError(409,'detalle_no_editable','El trabajador ya no pertenece a un borrador editable');
+  res.json({data:{numeroFormulario}});
+}));
 router.delete('/:id/detalles/:detalleId', ...roles, asyncHandler(async (req, res) => {
   const lote = await obtenerLote(req.params.id, prisma, true);
   const detalle = lote.detalles.find(d => d.id === id(req.params.detalleId, 'detalle'));

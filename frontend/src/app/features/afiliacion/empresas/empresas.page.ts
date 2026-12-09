@@ -451,6 +451,8 @@ export class EmpresasPage implements OnInit {
 
   verDetalle(e: Empresa): void {
     this.seleccionada = e;
+    this.montoLiquidado = '';
+    this.referenciaLiquidacion = '';
     this.avisoTardio = null;
     this.errorAviso = '';
     this.padron.avisoCotizacion(e.mpr_id).subscribe({
@@ -461,7 +463,12 @@ export class EmpresasPage implements OnInit {
     this.form = { ...e };
     this.vista = 'detalle';
   }
-  avisoTardio: { tramites:number; sinBase:number; estimado:number } | null = null;
+  montoLiquidado = '';
+  referenciaLiquidacion = '';
+  get liquidacionCompleta(): boolean {
+    return /^\d{1,12}([.,]\d{1,2})?$/.test(this.montoLiquidado) && !!this.referenciaLiquidacion.trim();
+  }
+  avisoTardio: { tramites: number } | null = null;
   errorAviso = '';
   imprimirAviso(elemento: HTMLElement): void {
     imprimirDocumento('Aviso de presentación fuera de plazo', elemento.outerHTML, 'portrait');
@@ -469,7 +476,7 @@ export class EmpresasPage implements OnInit {
   correoAviso(empresa: Empresa, elemento: HTMLElement): void {
     const correo = empresa.mpr_correo_oficial?.trim();
     if (!correo) return;
-    const asunto = 'INTEGRA · Aviso provisional de cotizaciones por presentación fuera de plazo';
+    const asunto = 'INTEGRA · Aviso de cotizaciones por presentación fuera de plazo';
     window.location.href = 'mailto:' + encodeURIComponent(correo) + '?subject=' +
       encodeURIComponent(asunto) + '&body=' + encodeURIComponent(elemento.innerText);
   }

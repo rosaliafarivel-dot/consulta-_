@@ -256,6 +256,14 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     });
   }
 
+  guardarFormularioBaja(detalle: LoteDesvinculacion['detalles'][number], numero:string): void {
+    if (!this.loteAbierto || this.guardando) return;
+    this.guardando = true;
+    this.api.guardarFormularioBaja(this.loteAbierto.id, detalle.id, numero).subscribe({
+      next: ({data}) => { detalle.numeroFormulario = data.numeroFormulario; this.guardando = false; this.toast.exito('Número de formulario guardado'); },
+      error: () => { this.guardando = false; this.toast.error('No se pudo guardar el número de formulario'); },
+    });
+  }
   quitarTrabajador(detalleId: number): void {
     if (!this.loteAbierto || this.guardando) return;
     const lote = this.loteAbierto;

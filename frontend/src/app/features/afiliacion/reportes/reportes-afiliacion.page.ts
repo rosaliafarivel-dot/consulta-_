@@ -29,6 +29,7 @@ export class ReportesAfiliacionPage implements OnInit {
   readonly puedeConsultarLegado: boolean;
 
   vista: 'mensual' | 'familiar' = 'mensual';
+  desdeFichaTitular = false;
   tipoCuadro = 'empresas';
   periodoCuadro = new Intl.DateTimeFormat('en-CA', {timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).slice(0,7);
   generandoCuadro = false;
@@ -73,15 +74,16 @@ export class ReportesAfiliacionPage implements OnInit {
 
   ngOnInit(): void {
     this.route.queryParamMap.pipe(
-      map(params => Number(params.get('titularId'))),
-      distinctUntilChanged(),
-      tap(id => {
+      map(params => ({ id: Number(params.get('titularId')), desdeFicha: params.get('origen') === 'titular' })),
+      distinctUntilChanged((a, b) => a.id === b.id && a.desdeFicha === b.desdeFicha),
+      tap(({ id, desdeFicha }) => {
+        this.desdeFichaTitular = desdeFicha;
         this.errorReporte = '';
         this.reporte = null;
         this.cargandoReporte = Number.isSafeInteger(id) && id > 0;
-        if (this.cargandoReporte) this.vista = 'familiar';
+        this.vista = desdeFicha || this.cargandoReporte ? 'familiar' : 'mensual';
       }),
-      switchMap(id => this.cargandoReporte ? this.cargarReporte(id) : of(null)),
+      switchMap(({ id }) => this.cargandoReporte ? this.cargarReporte(id) : of(null)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(reporte => {
       this.reporte = reporte;

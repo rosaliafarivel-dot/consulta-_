@@ -38,6 +38,15 @@ export class BajasPage implements OnInit, OnDestroy {
   @ViewChild('tablaBajas') private tablaBajas?: ElementRef<HTMLDivElement>;
   seleccionada: Baja | null = null;
   vencimientos: Vencimientos = { vencidos: [], porVencer: [] };
+  private bandejaCompleta: Vencimientos = { vencidos: [], porVencer: [] };
+  filtroVencimientos = '';
+  filtrarVencimientos(valor: string): void {
+    this.filtroVencimientos = valor;
+    const palabras = valor.trim().toLocaleLowerCase().split(/\s+/);
+    const coincide = (v: VencimientoEdad) => palabras.every(p => [v.beneficiario, v.numeroDocumento, v.matricula].join(' ').toLocaleLowerCase().includes(p));
+    this.vencimientos = { vencidos: this.bandejaCompleta.vencidos.filter(coincide), porVencer: this.bandejaCompleta.porVencer.filter(coincide) };
+    this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
+  }
   readonly vencimientosPorPagina = 20;
   paginasVencimientos: Record<keyof Vencimientos, number> = { vencidos: 1, porVencer: 1 };
 
@@ -139,7 +148,8 @@ export class BajasPage implements OnInit, OnDestroy {
     this.cargando = true;
     this.padron.vencimientosPorEdad().subscribe({
       next: vencimientos => {
-        this.vencimientos = vencimientos;
+        this.bandejaCompleta = vencimientos;
+        this.filtrarVencimientos(this.filtroVencimientos);
         this.paginasVencimientos.vencidos = this.paginaVencimientosValida('vencidos', this.paginasVencimientos.vencidos);
         this.paginasVencimientos.porVencer = this.paginaVencimientosValida('porVencer', this.paginasVencimientos.porVencer);
         this.cargando = false;

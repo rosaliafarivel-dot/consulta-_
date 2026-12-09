@@ -280,7 +280,7 @@ export class PadronService {
   }
 
   avisoCotizacion(empresaId: number) {
-    return this.http.get<{data: {tramites:number; sinBase:number; estimado:number}}>(
+    return this.http.get<{data: {tramites: number}}>(
       this.base + '/empresas/' + empresaId + '/cotizacion-tardia').pipe(map(r => r.data));
   }
 
