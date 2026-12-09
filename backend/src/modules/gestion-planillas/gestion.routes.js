@@ -102,6 +102,11 @@ router.post('/:id/documentos-portal/:tipo', asyncHandler(async (req, res) => {
 router.post('/:id/verificaciones', validar(verificacion), json(r => s.verificar(r.params.id, r.body, r.usuario, true)));
 router.post('/:id/caso-excepcional', validar(excepcional), json(r => s.cambiarExcepcional(r.params.id, r.body, r.usuario, true)));
 router.post('/:id/disponibilidad-comprobante', validar(consultaComprobante), json(r => s.consultarComprobante(r.params.id, r.body, r.usuario, true)));
+router.post('/:id/recibos-institucionales/vista-previa', validar(z.object({ revision })), json(r => s.previsualizarRecibosIndividual(r.params.id, r.body.revision, r.usuario)));
+router.get('/:id/recibos-institucionales/:uuid', asyncHandler(async (req, res) => {
+  const documento = await s.archivoReciboInstitucionalIndividual(req.params.id, req.params.uuid, req.usuario);
+  require('../trazabilidad-documental/documentos.service').enviar(res, documento);
+}));
 router.post('/:id/decision', validar(decision), json(r => s.decidir(r.params.id, r.body, r.usuario, true)));
 router.get('/:id/documentos/:archivoId', asyncHandler(async (req, res) => {
   const a = await s.archivo(req.params.id, req.params.archivoId, req.usuario, req.query);

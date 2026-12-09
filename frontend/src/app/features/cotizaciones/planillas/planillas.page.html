@@ -16,6 +16,7 @@
         [estadoDocumento]="estadoOperacionDocumento" [cambiosDocumento]="cambiosOperacionDocumento"
         (volver)="salirOperacion()" (cambiada)="cambioOperacion()"
         (previsualizar)="verDocumentoOperacion($event)" (recibo)="consultarRecibo($event.declaracionId, $event.documento)"
+        (reciboInstitucional)="abrirReciboInstitucional($event.uuid, $event.titulo, undefined, $event.operacionId)"
         (excel)="exportarReciboExcel($event.declaracionId, $event.documento)"></app-revision-operacion>
       <ng-container *ngIf="!operacionId">
       <form class="buscar-codigo" (ngSubmit)="cargar()"><label>Código COT-01 exacto<input name="codigo" type="search" [(ngModel)]="codigo" placeholder="Ingrese el código completo de la declaración" [disabled]="guardando" maxlength="120"></label><button type="submit" class="primario" [disabled]="cargando || guardando || !codigo.trim()">Buscar declaración</button></form>
@@ -38,7 +39,7 @@
             <button type="button" (click)="cambiarVista(origen)">Cerrar</button>
           </div>
         </section>
-        <div class="acciones" *ngIf="puedeRevisar && d.estado === 'PENDIENTE' && ((!d.bloqueo && d.permisos.revisar) || d.operacionAbiertaId)">
+        <div class="acciones" *ngIf="puedeRevisar && d.estado === 'PENDIENTE' && ((!d.bloqueo && d.permisos.revisar && !d.pagoVerificado) || d.operacionAbiertaId)">
           <button type="button" class="primario" [disabled]="guardando" (click)="iniciarIndividual(d)">{{ d.operacionAbiertaId ? 'Recuperar revisión abierta' : 'Revisar con pago consolidado' }}</button>
         </div>
         <ng-container *ngTemplateOutlet="fichaDeclaracion; context: { $implicit: d }"></ng-container>
@@ -129,6 +130,22 @@
             </p>
             <p class="advertencia" *ngIf="cambiosSinGuardar">Confirme las decisiones documentales y guarde la explicación pendiente antes de continuar.</p>
             <ul *ngIf="impedimentosAprobacion.length" aria-label="Impedimentos para aprobar"><li *ngFor="let problema of impedimentosAprobacion">{{ problema }}</li></ul>
+            <section *ngIf="d.requiereRecibosInstitucionales" class="vista-recibos-institucionales" aria-label="Vista previa de recibos institucionales">
+              <h3>Vista previa de recibos institucionales</h3>
+              <p class="ayuda" *ngIf="!aprobarBaseHabilitado">Complete la revisión documental y la acreditación del pago para generar los borradores del Recibo de Ingreso Oficial y del Recibo de Pago de Aportes.</p>
+              <div class="acciones" *ngIf="aprobarBaseHabilitado">
+                <button type="button" (click)="previsualizarRecibos()" [disabled]="cargandoRecibos">
+                  {{ cargandoRecibos ? 'Preparando recibos…' : vistasRecibos.length ? 'Actualizar borradores' : 'Ver ambos borradores' }}
+                </button>
+              </div>
+              <ng-container *ngIf="urlRecibo as vista">
+                <div class="acciones" role="group" aria-label="Seleccionar recibo">
+                  <button *ngFor="let recibo of vistasRecibos; index as i" type="button" [class.primario]="reciboActivo === i"
+                    [attr.aria-pressed]="reciboActivo === i" (click)="seleccionarRecibo(i)">{{ recibo.titulo }}</button>
+                </div>
+                <iframe [src]="vista" [title]="vistasRecibos[reciboActivo].titulo" width="100%" height="540"></iframe>
+              </ng-container>
+            </section>
             <div class="acciones">
               <button type="button" class="primario" [disabled]="!aprobarHabilitado && !orientarCierre" [attr.aria-disabled]="aprobarHabilitado ? null : 'true'"
                 (click)="prepararDecision('APROBADA')">APROBAR DECLARACIÓN</button>
@@ -137,7 +154,7 @@
                 <button type="button" class="rechazar" [disabled]="!cierreHabilitado" (click)="prepararDecision('OBSERVADA')">OBSERVAR DECLARACIÓN</button>
             </div>
           </ng-container>
-          <div *ngIf="d.decision as decision"><p><strong>{{ decision.tipo === 'APROBADA' ? 'Aprobado' : decision.tipo === 'OBSERVADA' ? 'Observado' : 'Rechazado' }} por {{ decision.funcionario }}</strong> · {{ decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</p><p *ngIf="decision.motivo">Justificación / observaciones: {{ decision.motivo }}</p><p class="ayuda">Decisión definitiva. El responsable y la revisión histórica no pueden modificarse.</p><button type="button" *ngIf="decision.recibo" (click)="abrirRecibo()">Abrir recibo de aportes</button><button type="button" *ngIf="decision.recibo?.numeroComplementaria" (click)="abrirRecibo(true)">Abrir boleta complementaria</button><small *ngIf="decision.recibo">{{ decision.recibo.numero }} · {{ bs(decision.recibo.total) }} · Emisión {{ decision.recibo.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></div>
+          <div *ngIf="d.decision as decision"><p><strong>{{ decision.tipo === 'APROBADA' ? 'Aprobado' : decision.tipo === 'OBSERVADA' ? 'Observado' : 'Rechazado' }} por {{ decision.funcionario }}</strong> · {{ decision.fecha | date:'dd/MM/yyyy HH:mm:ss':'-0400' }}</p><p *ngIf="decision.motivo">Justificación / observaciones: {{ decision.motivo }}</p><p class="ayuda">Decisión definitiva. El responsable y la revisión histórica no pueden modificarse.</p><div class="acciones"><button type="button" *ngIf="decision.recibo" [disabled]="visorCargando" (click)="abrirRecibo()">Abrir recibo de aportes</button><button type="button" *ngIf="decision.recibo?.numeroComplementaria" [disabled]="visorCargando" (click)="abrirRecibo(true)">Abrir boleta complementaria</button><ng-container *ngFor="let documento of d.recibosInstitucionales"><button type="button" [disabled]="visorCargando" (click)="abrirReciboInstitucional(documento.uuid, documento.titulo)">Previsualizar {{ documento.titulo }}</button><button type="button" (click)="descargarReciboInstitucional(documento.uuid, documento.tipo)">Descargar {{ documento.titulo }}</button></ng-container></div><small *ngIf="decision.recibo">{{ decision.recibo.numero }} · {{ bs(decision.recibo.total) }} · Emisión {{ decision.recibo.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></div>
           <p class="advertencia" *ngIf="(d.estado === 'APROBADA' || d.estado === 'RECHAZADA') && !d.decision">Estado final del registro legado. No consta una decisión trazable ni un recibo original en esta fuente; no se atribuye un responsable ni se genera una aprobación retroactiva.</p>
         </article>
         <article class="panel" *ngIf="!d.id.startsWith('fuente:')">
@@ -537,11 +554,6 @@
             <button type="button" (click)="descargar()">Descargar archivo</button>
             <button type="button" (click)="imprimir()">Abrir para imprimir</button>
             <button type="button" (click)="errorVisor()">No puedo visualizar el documento</button>
-            <ng-container *ngIf="v.mime !== 'application/pdf'">
-              <button type="button" [disabled]="zoomImagen <= 1" (click)="zoomImagen = zoomImagen - 0.25" aria-label="Reducir imagen">−</button>
-              <button type="button" [disabled]="zoomImagen >= 3" (click)="zoomImagen = zoomImagen + 0.25" aria-label="Ampliar imagen">+</button>
-              <button type="button" (click)="zoomImagen = 1">Ajustar a ventana</button>
-            </ng-container>
           </div>
           <p *ngIf="errorRegistroDocumental" role="status">{{ errorRegistroDocumental }}</p>
           <details *ngIf="documentosRelacionados.length">
@@ -559,10 +571,8 @@
               </li>
             </ul>
           </details>
-          <iframe *ngIf="v.mime === 'application/pdf' && v.generadoLocalmente" [src]="v.segura" title="Documento PDF del Portal" (error)="errorVisor()"></iframe>
-          <iframe *ngIf="v.mime === 'application/pdf' && !v.generadoLocalmente" [src]="v.segura" title="Documento PDF"
-            sandbox="allow-same-origin allow-scripts allow-downloads" (error)="errorVisor()"></iframe>
-          <div class="imagen-scroll" *ngIf="v.mime !== 'application/pdf'"><img [src]="v.url" [alt]="v.nombre" [style.width.%]="zoomImagen * 100" (error)="errorVisor()"></div>
+          <iframe *ngIf="v.mime === 'application/pdf'" [src]="v.segura" [title]="v.generadoLocalmente ? 'Documento PDF del Portal' : 'Documento PDF'" (error)="errorVisor()"></iframe>
+          <div class="imagen-scroll" *ngIf="v.mime !== 'application/pdf'"><img [src]="v.seguraImagen" [alt]="v.nombre" (error)="errorVisor()"></div>
         </div>
       </ion-content>
     </ng-template>

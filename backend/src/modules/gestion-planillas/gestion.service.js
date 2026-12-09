@@ -39,6 +39,22 @@ async function detalle(id, usuario, controlar = false) {
   const d = await prisma.declaracionGestion.findUnique({ where: { id }, include });
   if (!d) falla('Declaración no encontrada.', 404);
   const datos = presentar(d, u);
+  const formatos = require('./recibos-institucionales');
+  if (formatos.aplica(d)) {
+    const representantes = await formatos.designaciones(prisma, [d]);
+    datos.requiereRecibosInstitucionales = true;
+    datos.representantes = representantes;
+    if (d.estado === 'PENDIENTE') {
+      datos.revisionRecibos = formatos.huellaVista({ id: d.id, revision: d.revision }, representantes);
+    } else if (d.estado === 'APROBADA' && prisma.documentoEmitido?.findMany) {
+      const fuentes = [{ origen: 'GESTION_PLANILLAS', referencia: d.id }];
+      if (d.decision?.operacionId) fuentes.push({ origen: 'OPERACION_PAGO', referencia: d.decision.operacionId });
+      datos.recibosInstitucionales = await prisma.documentoEmitido.findMany({
+        where: { tipo: { in: Object.keys(formatos.tipos) }, expediente: { OR: fuentes } },
+        select: { uuid: true, tipo: true, titulo: true },
+      });
+    }
+  }
   if (controlar && d.estado === 'PENDIENTE') {
     const [filas, activa] = await Promise.all([orden.obligaciones(prisma, d.empresaId),
       prisma.operacionGestion.findFirst({ where: { empresaId: d.empresaId, estado: 'ABIERTA' }, select: { id: true } })]);
@@ -359,7 +375,7 @@ function verificarIntegridadArchivo(archivo) {
 }
 async function archivo(id, archivoId, usuario, control) {
   const u = await actor(usuario);
-  if (u.puedeRevisar && control) {
+  if (u.puedeRevisar && control?.operacionId) {
     const d = await prisma.declaracionGestion.findUnique({ where: { id } });
     if (d) await operaciones.contextoExpediente(prisma, d, control.operacionId);
   }
@@ -372,7 +388,7 @@ async function archivo(id, archivoId, usuario, control) {
 async function documentosPortal(id, usuario, control) {
   const u = await actor(usuario);
   const d = await prisma.declaracionGestion.findUnique({ where: { id }, select: { id: true, estado: true, codigo: true, empresaId: true, periodo: true, planillaId: true, datos: true } });
-  if (d && u.puedeRevisar && control) await operaciones.contextoExpediente(prisma, d, control.operacionId);
+  if (d && u.puedeRevisar && control?.operacionId) await operaciones.contextoExpediente(prisma, d, control.operacionId);
   const original = d?.datos?.original;
   const portal = original?.portalDatos;
   if (!portal?.liquidacion?.resultado || !portal.liquidacion.parametrosInstitucionales || !portal.totales || !portal.trabajadores?.length || !original.presentadaEn) {
@@ -470,6 +486,41 @@ async function archivoSigepConvalidado(id, usuario, control) {
   await evento(prisma, id, u, 'CONSULTAR_DOCUMENTO', 'PLANILLA_SIGEP_CONVALIDADA');
   return { nombre: `planilla-convalidada-${d.codigo}-${d.periodo}.xlsx`, contenido };
 }
+function normalizarPagoParaRecibos(pago) {
+  if (!pago) return null;
+  return Array.isArray(pago.pagos) && pago.pagos.length ? pago : { pagos: [pago] };
+}
+async function previsualizarRecibosIndividual(id, revisionEsperada, usuario) {
+  const u = await actor(usuario, true);
+  const d = await prisma.declaracionGestion.findUnique({ where: { id }, include });
+  if (!d) falla('Declaración no encontrada.', 404);
+  if (d.estado !== 'PENDIENTE') falla('La declaración ya tiene una decisión definitiva.', 409);
+  if (d.revision !== revisionEsperada) throw new ApiError(409, 'revision_cambio', 'Otro funcionario actualizó el expediente. Consulte los cambios antes de continuar.');
+  const formatos = require('./recibos-institucionales');
+  if (!formatos.aplica(d)) falla('Esta declaración usa el formato de recibo histórico.', 422);
+  if (requiereExplicacionExcepcional(d)) exigirExplicacionExcepcional();
+  const revision = requisitos(d);
+  if (documentosPendientes(revision)) throw new ApiError(422, 'documentos_pendientes', mensajeDocumentosPendientes);
+  const faltantes = impedimentos(d);
+  if (faltantes.length) falla(faltantes[0], 422);
+  const pago = pagoConsolidado(d);
+  if (!pago) falla('Debe acreditar el pago total antes de previsualizar los recibos.', 422);
+  const representantes = await formatos.designaciones(prisma, [d]);
+  const datos = formatos.contexto({ id: d.id, total: d.total }, [d], normalizarPagoParaRecibos(pago), representantes, new Date());
+  const archivos = await Promise.all(Object.entries(formatos.tipos).map(async ([tipo, titulo]) => ({
+    tipo, titulo, pdf: (await formatos.renderizar(tipo, datos, true)).toString('base64'),
+  })));
+  const revisionVista = formatos.huellaVista({ id: d.id, revision: d.revision }, representantes);
+  return { revision: revisionVista, confirmacion: formatos.confirmacionVista(revisionVista, u.id), archivos };
+}
+async function archivoReciboInstitucionalIndividual(id, uuid, usuario) {
+  await actor(usuario, true);
+  const formatos = require('./recibos-institucionales');
+  return require('../trazabilidad-documental/documentos.service').consultar(uuid, {
+    tipo: { in: Object.keys(formatos.tipos) },
+    expediente: { OR: [{ origen: 'GESTION_PLANILLAS', referencia: id }] },
+  }, true);
+}
 async function decidir(id, body, usuario, controlar = false) {
   const u = await actor(usuario, true);
   if (!['APROBADA', 'RECHAZADA', 'OBSERVADA'].includes(body.tipo) || body.confirmado !== true || !/^[\w-]{16,80}$/.test(body.claveOperacion || '')) falla('Confirme la decisión y su identificador de operación.');
@@ -484,14 +535,18 @@ async function decidir(id, body, usuario, controlar = false) {
   } else {
     try {
     await transaccion(id, body.revision, usuario, async (tx, d, responsable) => {
-      if (body.tipo === 'APROBADA' && require('./recibos-institucionales').aplica(d)) {
-        falla('Abra la revisión del empleador para comprobar los dos recibos antes de aprobar.', 422);
-      }
       if (requiereExplicacionExcepcional(d)) exigirExplicacionExcepcional();
       const revision = requisitos(d);
       if (documentosPendientes(revision)) throw new ApiError(422, 'documentos_pendientes', mensajeDocumentosPendientes);
       const faltantes = impedimentos(d);
       if (body.tipo === 'APROBADA' && faltantes.length) falla(`No se puede aprobar: ${faltantes.join('; ')}.`, 422);
+      const formatos = require('./recibos-institucionales');
+      let datosInstitucionales = null;
+      if (body.tipo === 'APROBADA' && formatos.aplica(d)) {
+        const representantes = await formatos.designaciones(tx, [d]);
+        const pago = pagoConsolidado(d);
+        datosInstitucionales = formatos.contexto({ id: d.id, total: d.total }, [d], normalizarPagoParaRecibos(pago), representantes, new Date());
+      }
       const decision = await tx.decisionGestion.create({ data: { declaracionId: id, claveOperacion: body.claveOperacion, tipo: body.tipo,
         usuarioId: responsable.id, funcionario: responsable.nombre, motivo, checklist: json(revision) } });
       await tx.declaracionGestion.update({ where: { id }, data: { estado: body.tipo } });
@@ -500,6 +555,7 @@ async function decidir(id, body, usuario, controlar = false) {
       if (body.tipo === 'APROBADA') {
         const pago = pagoConsolidado(d);
         const recibo = await require('./recibos').emitir(tx, { ...d, pagoVerificado: pago }, decision, responsable.nombre);
+        if (datosInstitucionales) await formatos.emitir(tx, { id: d.id, empresaId: d.empresaId }, decision, datosInstitucionales, 'GESTION_PLANILLAS');
         const [gestion, mes] = d.periodo.split('-').map(Number);
         await regularizarMatriz(tx, d, pago.fechaPago, recibo.numero, gestion, mes);
       }
@@ -726,5 +782,5 @@ async function listarRechazadas(q, usuario) {
     paginas,
   };
 }
-module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, recuperarRecibo, auditoria, validarArchivo, verificarIntegridadArchivo, filtros,
+module.exports = { actor, detalle, buscar, listar, empresas, verificar, archivo, decidir, previsualizarRecibosIndividual, archivoReciboInstitucionalIndividual, recuperarRecibo, auditoria, validarArchivo, verificarIntegridadArchivo, filtros,
   cambiarExcepcional, consultarComprobante, documentosPortal, archivoSigepOriginal, archivoSigepConvalidado, historial, historialRechazadas, listarRechazadas, include, presentar, regularizarMatriz };

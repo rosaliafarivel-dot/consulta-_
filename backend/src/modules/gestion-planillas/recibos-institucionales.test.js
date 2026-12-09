@@ -33,13 +33,17 @@ test('concilia montos de períodos discontinuos, recargos y desglose de multas p
   const revision = { total: new Prisma.Decimal('666.95') };
   const datos = contexto(revision, filas, pago, [{ pagador }], fecha);
   expect(datos).toMatchObject({ total: '666.95', aporte: '660.00', salario: '6600.00', actualizacion: '2.35',
-    intereses: '1.15', multaIntereses: '0.12', multaPlanillas: '3.33', multas: '3.45',
+    intereses: '1.15', multaIntereses: '0.12', multaPlanillas: '3.33', multaBaja: '0.00',
+    multaAfiliacion: '0.00', multaNovedades: '0.00', multas: '3.45', ministerioSalud: '0.00',
     mora: [['2026-01', 20], ['2026-05', 0]] });
   for (const tipo of Object.keys(tipos)) {
     const pdf = await PDFDocument.load(await renderizar(tipo, datos, true));
     expect(pdf.getPageCount()).toBe(1);
   }
   expect(() => contexto({ total: new Prisma.Decimal('666.94') }, filas, pago, [{ pagador }], fecha)).toThrow(/no concilian/);
+  const sinSalario = periodo('2026-01');
+  sinSalario.datos.portal.formulario.seccionC.totalCotizaciones.totalPlanilla = 0;
+  expect(() => contexto({ total: new Prisma.Decimal('330.00') }, [sinSalario], pago, [{ pagador }], fecha)).toThrow(/no son válidos/);
 });
 
 test('informa tasas incompatibles y exige una designación común para consolidar', () => {

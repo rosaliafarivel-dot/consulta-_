@@ -429,7 +429,7 @@ async function decidir(id, body, usuario) {
     if (aprobar) {
       const representantes = await formatos.designaciones(tx, ds);
       if (representantes.length) {
-        if (body.revisionRecibos !== formatos.confirmacionVista(formatos.huellaVista(op, representantes), u.id)) {
+        if (body.revisionRecibos && body.revisionRecibos !== formatos.confirmacionVista(formatos.huellaVista(op, representantes), u.id)) {
           throw new ApiError(409, 'recibos_desactualizados', 'Revise la vista previa con la designación y los importes actuales antes de emitir.');
         }
         datosInstitucionales = formatos.contexto(op, ds, financiera.pago, representantes, new Date());

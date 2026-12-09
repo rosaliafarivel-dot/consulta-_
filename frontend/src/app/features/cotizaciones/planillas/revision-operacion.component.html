@@ -186,8 +186,10 @@
       <div class="acciones">
         <button type="button" id="recibo-oficial-operacion" class="aceptar" (click)="abrirRecibo(r)">Ver recibo oficial</button>
         <button type="button" *ngIf="r.datos?.af06" (click)="abrirRecibo(r, true)">Descargar Excel AF-06</button>
-        <button type="button" *ngFor="let documento of op.recibosInstitucionales"
-          (click)="descargarReciboInstitucional(documento.uuid, documento.tipo)">Descargar {{ documento.titulo }}</button>
+        <ng-container *ngFor="let documento of op.recibosInstitucionales">
+          <button type="button" (click)="previsualizarReciboInstitucional(documento.uuid, documento.titulo)">Previsualizar {{ documento.titulo }}</button>
+          <button type="button" (click)="descargarReciboInstitucional(documento.uuid, documento.tipo)">Descargar {{ documento.titulo }}</button>
+        </ng-container>
       </div>
     </div>
     <ng-template #emision>
@@ -195,6 +197,7 @@
       <ng-container *ngIf="op.cierre as cierre">
         <section *ngIf="op.revisionRecibos" aria-label="Vista previa de recibos">
           <h4>Vista previa de recibos</h4>
+          <p class="aviso" *ngIf="!puedeVerRecibos">Complete la revisión documental y la conciliación bancaria para generar la vista previa de ambos recibos institucionales.</p>
           <p *ngIf="op.periodos[0] as primero">
             <strong>{{ primero.datos.razonSocial }}</strong>
             · N° patronal {{ primero.datos.codigoPatronal || 'Sin registro' }}
@@ -210,12 +213,7 @@
           <ng-container *ngIf="urlRecibo as vista">
             <div class="acciones" role="group" aria-label="Seleccionar recibo">
               <button *ngFor="let recibo of vistasRecibos; index as i" type="button" [class.aceptar]="reciboActivo === i"
-                [attr.aria-pressed]="reciboActivo === i" (click)="seleccionarRecibo(i, zoomRecibo)">{{ recibo.titulo }}</button>
-            </div>
-            <div class="acciones" role="group" aria-label="Zoom del recibo">
-              <button type="button" (click)="seleccionarRecibo(reciboActivo, 75)">Reducir</button>
-              <button type="button" (click)="seleccionarRecibo(reciboActivo)">Ajustar al ancho</button>
-              <button type="button" (click)="seleccionarRecibo(reciboActivo, 150)">Ampliar</button>
+                [attr.aria-pressed]="reciboActivo === i" (click)="seleccionarRecibo(i)">{{ recibo.titulo }}</button>
             </div>
             <iframe [src]="vista" [title]="vistasRecibos[reciboActivo].titulo" width="100%" height="540"></iframe>
           </ng-container>

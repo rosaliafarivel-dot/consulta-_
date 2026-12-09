@@ -28,7 +28,7 @@ describe('Gestión de Planillas: revisión', () => {
   let ionicInicializado = false;
   beforeEach(async () => {
     cambios = new Subject();
-    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'rechazadas', 'listarRechazadas', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion']);
+    api = jasmine.createSpyObj('GestionPlanillasService', ['sesion', 'empresas', 'listar', 'detalle', 'buscar', 'verificar', 'decidir', 'recibo', 'reciboExcel', 'comprobar', 'casoExcepcional', 'archivo', 'documentosPortal', 'historial', 'rechazadas', 'listarRechazadas', 'operacion', 'seleccion', 'iniciarOperacion', 'decidirOperacion', 'vistaRecibos', 'vistaRecibosIndividual', 'reciboInstitucionalIndividual']);
     api.sesion.and.returnValue(of({ puedeRevisar: true, nombre: 'Revisor' })); api.empresas.and.returnValue(of([]));
     api.rechazadas.and.returnValue(of([]));
     api.listarRechazadas.and.returnValue(of({ registros: [], total: 0, pagina: 1, paginas: 1 }));
@@ -810,5 +810,109 @@ describe('Gestión de Planillas: revisión', () => {
     expect(card.textContent).toContain('Inconsistencia en comprobante bancario');
     expect(card.textContent).toContain('Pagador Histórico QA');
     expect(card.textContent).toContain('NTC-LP-26-000102');
+  });
+
+  it('previsualiza automáticamente los dos recibos institucionales en revisión individual del Portal y envía la confirmación al aprobar', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    const base64Pdf = btoa('%PDF-1.4 mock');
+    const reqs: RequisitoGestion[] = [
+      { tipo: 'COT01', nombre: 'Formulario COT-01', origen: 'DIGITAL', aplica: true, disponible: true, verificado: true, estadoRevision: 'ACEPTADO', archivos: [], verificacion: { tipo: 'COT01', verificado: true, inconsistencia: false, observaciones: '', funcionario: 'Revisor', fecha: '2026-12-09T12:00:00Z' } },
+      { tipo: 'PAGO', nombre: 'Comprobante de pago', origen: 'PRESENCIAL', aplica: true, disponible: true, verificado: true, estadoRevision: 'ACEPTADO', archivos: [], verificacion: { tipo: 'PAGO', verificado: true, inconsistencia: false, observaciones: '', funcionario: 'Revisor', fecha: '2026-12-09T12:00:00Z', pago: { banco: 'Banco Unión S.A.', comprobante: '85858585', fechaPago: '2026-12-01', fechaPresencial: '2026-12-09', monto: '330.01' } } },
+    ];
+    const d: DeclaracionGestion = {
+      ...declaracion(),
+      requiereRecibosInstitucionales: true,
+      revisionRecibos: 'huella-recibos-qa',
+      impedimentos: [],
+      requisitos: reqs,
+      pagoVerificado: { banco: 'Banco Unión S.A.', comprobante: '85858585', fechaPago: '2026-12-01', fechaPresencial: '2026-12-09', monto: '330.01' },
+      montoAcreditado: '330.01',
+    };
+    api.detalle.and.returnValue(of(d));
+    api.vistaRecibosIndividual.and.returnValue(of({
+      revision: 'huella-recibos-qa',
+      confirmacion: 'confirmacion-qa-64',
+      archivos: [
+        { tipo: 'RECIBO_INGRESO_OFICIAL', titulo: 'Recibo de Ingreso Oficial', pdf: base64Pdf },
+        { tipo: 'RECIBO_PAGO_APORTES', titulo: 'Recibo de Pago de Aportes', pdf: base64Pdf },
+      ],
+    }));
+    c.cargar(d.id);
+    tick();
+    fixture.detectChanges();
+
+    expect(api.vistaRecibosIndividual).toHaveBeenCalledWith(d);
+    expect(c.vistasRecibos.length).toBe(2);
+    expect(c.aprobarHabilitado).toBeTrue();
+
+    c.prepararDecision('APROBADA');
+    c.confirmarRevision = true;
+    api.decidir.and.returnValue(of({ ...d, estado: 'APROBADA' }));
+    c.confirmar();
+    tick();
+
+    expect(api.decidir).toHaveBeenCalledWith(d, 'APROBADA', '', jasmine.any(String), 'confirmacion-qa-64');
+    fixture.destroy();
+  }));
+
+  it('permite aprobar declaración del Portal aunque no se hayan previsualizado los borradores de recibo', fakeAsync(() => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    const d: DeclaracionGestion = {
+      ...declaracion(),
+      requiereRecibosInstitucionales: true,
+      revisionRecibos: 'huella-recibos-qa',
+      impedimentos: [],
+      requisitos: [],
+      pagoVerificado: { banco: 'Banco Unión S.A.', comprobante: '85858585', fechaPago: '2026-12-01', fechaPresencial: '2026-12-09', monto: '330.01' },
+      montoAcreditado: '330.01',
+    };
+    api.detalle.and.returnValue(of(d));
+    api.vistaRecibosIndividual.and.returnValue(throwError(() => ({ status: 503 })));
+    c.cargar(d.id);
+    tick();
+    expect(c.vistasRecibos.length).toBe(0);
+    expect(c.aprobarHabilitado).toBeTrue();
+
+    c.prepararDecision('APROBADA');
+    c.confirmarRevision = true;
+    api.decidir.and.returnValue(of({ ...d, estado: 'APROBADA' }));
+    c.confirmar();
+    tick();
+
+    expect(api.decidir).toHaveBeenCalledWith(d, 'APROBADA', '', jasmine.any(String));
+    fixture.destroy();
+  }));
+
+  it('renderiza PDF en visor sin atributo sandbox, normaliza MIME de adjuntos y omite botones de zoom en recibos', async () => {
+    const fixture = TestBed.createComponent(PlanillasPage);
+    const c = fixture.componentInstance;
+    const modal = fixture.nativeElement.querySelector('ion-modal.visor-modal') as HTMLElement;
+
+    const recibido = new Blob(['%PDF-1.4\n%recibo'], { type: 'application/pdf' });
+    api.reciboInstitucionalIndividual.and.returnValue(of(recibido));
+    await c.abrirReciboInstitucional('uuid-recibo-1', 'Recibo de Ingreso Oficial', 'dec-1');
+    const abierto = new Promise<void>(resolver => modal.addEventListener('ionModalDidPresent', () => resolver(), { once: true }));
+    fixture.detectChanges();
+    await abierto;
+
+    const iframe = modal.querySelector<HTMLIFrameElement>('iframe[title="Documento PDF"]');
+    expect(iframe).not.toBeNull();
+    expect(iframe?.hasAttribute('sandbox')).toBeFalse();
+    expect(modal.textContent).not.toContain('Reducir');
+    expect(modal.textContent).not.toContain('Ajustar a ventana');
+
+    const cerrado = new Promise<void>(resolver => modal.addEventListener('ionModalDidDismiss', () => resolver(), { once: true }));
+    c.cerrarVisor();
+    fixture.detectChanges();
+    await cerrado;
+
+    api.archivo.and.returnValue(of(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'application/octet-stream' })));
+    await c.abrirArchivo({ id: 'adj-img', tipo: 'PAGO', nombre: 'comprobante.jpg', mime: 'image/jpg', origen: 'PRESENCIAL' }, declaracion());
+    expect(c.visor?.mime).toBe('image/jpeg');
+    expect(fixture.nativeElement.textContent).not.toContain('Ajustar al ancho');
+    c.cerrarVisor();
+    fixture.destroy();
   });
 });

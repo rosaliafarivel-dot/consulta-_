@@ -1,7 +1,7 @@
 import { TiempoRealPlanillasService } from '../../../core/services/tiempo-real-planillas.service';
 import { Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, SafeUrl } from '@angular/platform-browser';
 import { firstValueFrom, interval, Subject, Subscription, timer } from 'rxjs';
 import { debounceTime, switchMap, takeUntil } from 'rxjs/operators';
 import { alertCircleOutline, checkmarkCircleOutline, chevronDownOutline, closeCircleOutline, eyeOutline, informationCircleOutline, listOutline, timeOutline, trashOutline } from 'ionicons/icons';
@@ -152,11 +152,17 @@ export class PlanillasPage implements OnInit, OnDestroy {
   cargandoHistorial = false;
   errorHistorial = false;
   private paginaSolicitada = 1;
-  visor: { url: string; segura: SafeResourceUrl; nombre: string; mime: string; generadoLocalmente: boolean } | null = null;
+  vistasRecibos: { titulo: string; url: string }[] = [];
+  reciboActivo = 0;
+  urlRecibo: SafeResourceUrl | null = null;
+  cargandoRecibos = false;
+  private revisionVista: string | null = null;
+  private confirmacionVista: string | null = null;
+  private consultaRecibos?: Subscription;
+  visor: { url: string; segura: SafeResourceUrl; seguraImagen: SafeUrl; nombre: string; mime: string; generadoLocalmente: boolean } | null = null;
   documentosRelacionados: DocumentoRegistrado[] = [];
   errorRegistroDocumental = '';
   visorCargando = false;
-  zoomImagen = 1;
   private visorSecuencia = 0;
   private destruido = false;
 
@@ -210,7 +216,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
       }, error: e => this.mostrarError(e) });
     });
   }
-  ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
+  ngOnDestroy() { this.destruido = true; this.consulta?.unsubscribe(); this.consultaEmpresas?.unsubscribe(); this.limpiarVistaRecibos(); this.destruir.next(); this.destruir.complete(); this.cerrarVisor(); }
   cambiarVista(vista: 'seguimiento' | 'revision' | 'historial' | 'rechazadas') {
     if (vista === this.vista || this.guardando || this.confirmacion || this.revisionOperacion?.guardando) return;
     if (this.operacionId && !this.salirOperacion()) return;
@@ -281,6 +287,10 @@ export class PlanillasPage implements OnInit, OnDestroy {
     });
   }
   private recibir(d: DeclaracionGestion, conservar = false, excluir?: string) {
+    const anterior = this.declaracion;
+    if (anterior?.id !== d.id || (this.revisionVista && this.revisionVista !== d.revisionRecibos)) {
+      this.limpiarVistaRecibos();
+    }
     const borradores = conservar ? new Map<string, RevisionDocumento>(this.documentosEditables().filter(({ r, v }) => this.hayCambios(r, v))
       .map(({ r, v }) => [this.clave(r, v), this.edicion(r, v)])) : new Map<string, RevisionDocumento>();
     this.limpiarEdiciones();
@@ -299,6 +309,9 @@ export class PlanillasPage implements OnInit, OnDestroy {
       if (this.esComprobante(r) && borrador.pago.comprobante.trim()) this.validarComprobante(r, v);
     }
     this.actualizarHistorial(d);
+    if (d.requiereRecibosInstitucionales && d.revisionRecibos && this.aprobarBaseHabilitado && !this.vistasRecibos.length && !this.cargandoRecibos) {
+      this.previsualizarRecibos();
+    }
   }
   private limpiarEdiciones() {
     this.consultasComprobante.forEach(consulta => consulta.unsubscribe());
@@ -331,7 +344,69 @@ export class PlanillasPage implements OnInit, OnDestroy {
     return this.editable && !this.duplicidadLocal && !this.explicacionPendiente && !this.pendientesDocumentales &&
       !this.declaracion?.impedimentosCierre?.length;
   }
-  get aprobarHabilitado() { return this.cierreHabilitado && this.pagoCompleto && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
+  get aprobarBaseHabilitado() { return this.cierreHabilitado && this.pagoCompleto && !this.cambiosSinGuardar && this.declaracion?.impedimentos.length === 0; }
+  get aprobarHabilitado() { return this.aprobarBaseHabilitado; }
+  private limpiarVistaRecibos(): void {
+    this.consultaRecibos?.unsubscribe();
+    this.vistasRecibos.forEach(v => URL.revokeObjectURL(v.url));
+    this.vistasRecibos = [];
+    this.urlRecibo = null;
+    this.revisionVista = null;
+    this.confirmacionVista = null;
+    this.cargandoRecibos = false;
+  }
+  seleccionarRecibo(indice: number): void {
+    const vista = this.vistasRecibos[indice];
+    if (!vista) return;
+    this.reciboActivo = indice;
+    this.urlRecibo = this.sanitizer.bypassSecurityTrustResourceUrl(vista.url + '#toolbar=0&view=FitH');
+  }
+  previsualizarRecibos(): void {
+    const d = this.declaracion;
+    if (!d || !d.requiereRecibosInstitucionales || !this.aprobarBaseHabilitado || this.cargandoRecibos) return;
+    this.limpiarVistaRecibos();
+    this.cargandoRecibos = true;
+    this.error = '';
+    this.consultaRecibos = this.api.vistaRecibosIndividual(d).pipe(takeUntil(this.destruir)).subscribe({
+      next: vista => {
+        this.cargandoRecibos = false;
+        if (this.declaracion?.id !== d.id || this.declaracion.revisionRecibos !== vista.revision) return;
+        this.revisionVista = vista.revision;
+        this.confirmacionVista = vista.confirmacion;
+        this.vistasRecibos = vista.archivos.map(a => {
+          const bytes = Uint8Array.from(atob(a.pdf), c => c.charCodeAt(0));
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          return { titulo: a.titulo, url };
+        });
+        this.seleccionarRecibo(Math.min(this.reciboActivo, this.vistasRecibos.length - 1));
+      },
+      error: e => { this.cargandoRecibos = false; this.mostrarError(e); },
+    });
+  }
+  async abrirReciboInstitucional(uuid: string, titulo: string, declaracionId = this.declaracion?.id, operacionId?: string): Promise<void> {
+    if (this.visorCargando) return;
+    if (!operacionId && !declaracionId) return;
+    await this.previsualizar(async () => ({
+      blob: await firstValueFrom(operacionId ? this.api.reciboInstitucional(operacionId, uuid) : this.api.reciboInstitucionalIndividual(declaracionId!, uuid)),
+      nombre: `${titulo}.pdf`,
+      mimeSugerido: 'application/pdf',
+    }));
+  }
+  descargarReciboInstitucional(uuid: string, tipo: string): void {
+    const d = this.declaracion;
+    if (!d) return;
+    this.api.reciboInstitucionalIndividual(d.id, uuid).pipe(takeUntil(this.destruir)).subscribe({
+      next: pdf => {
+        const url = URL.createObjectURL(pdf);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = tipo.toLowerCase() + '.pdf';
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: e => this.mostrarError(e),
+    });
+  }
   clave(r: RequisitoGestion, v?: VerificacionGestion, expediente?: DeclaracionGestion, instancia = v?.instancia || 'principal') {
     return `${expediente ? expediente.id + ':' : ''}${r.tipo}-${instancia}`;
   }
@@ -597,6 +672,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     await this.previsualizar(async () => ({
       blob: await firstValueFrom(operacionId ? this.api.archivo(d.id, a.id, operacionId) : this.api.archivo(d.id, a.id)),
       nombre: a.nombre,
+      mimeSugerido: a.mime,
     }));
   }
   archivoVinculado(r: RequisitoGestion, v?: VerificacionGestion, d?: DeclaracionGestion) {
@@ -613,7 +689,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     if (!d || !tipo || !r.fuenteDisponible) return;
     await this.previsualizar(async () => {
       const respuesta = await firstValueFrom(this.emisionDocumental.ventanilla(d.id, tipo, operacionId));
-      return this.emisionDocumental.archivo(respuesta, tipo + '.pdf');
+      return { ...this.emisionDocumental.archivo(respuesta, tipo + '.pdf'), mimeSugerido: 'application/pdf' };
     });
   }
   private cargarDocumentosRelacionados(uuid: string, secuencia: number): void {
@@ -631,7 +707,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
   async abrirDocumentoRegistrado(documento: DocumentoRegistrado): Promise<void> {
     await this.previsualizar(async () => {
       const respuesta = await firstValueFrom(this.emisionDocumental.copia(documento.uuid));
-      return this.emisionDocumental.archivo(respuesta, documento.codigo + '.pdf');
+      return { ...this.emisionDocumental.archivo(respuesta, documento.codigo + '.pdf'), mimeSugerido: 'application/pdf' };
     });
   }
   verDocumentoOperacion(v: VistaDocumentoOperacion) {
@@ -640,13 +716,14 @@ export class PlanillasPage implements OnInit, OnDestroy {
       void this.previsualizar(async () => ({ blob: await firstValueFrom(this.api.evidenciaOperacion(v.operacionId, c.id)), nombre: c.nombre }));
     } else if (v.archivo) void this.abrirArchivo(v.archivo, v.declaracion, v.operacionId);
   }
-  private async previsualizar(cargar: () => Promise<{ blob: Blob; nombre: string; generadoLocalmente?: boolean; uuid?: string }>) {
+  private async previsualizar(cargar: () => Promise<{ blob: Blob; nombre: string; generadoLocalmente?: boolean; uuid?: string; mimeSugerido?: string }>) {
     this.error = ''; this.visorCargando = true;
     const secuencia = ++this.visorSecuencia;
     try {
-      const { blob, nombre, generadoLocalmente, uuid } = await cargar();
+      const { blob, nombre, generadoLocalmente, uuid, mimeSugerido } = await cargar();
+      const mime = await this.resolverMimeVisor(blob, nombre, mimeSugerido);
       if (secuencia === this.visorSecuencia && !this.destruido) {
-        this.mostrarVisor(blob, nombre, generadoLocalmente);
+        this.mostrarVisor(blob, nombre, generadoLocalmente, mime);
         if (uuid) this.cargarDocumentosRelacionados(uuid, this.visorSecuencia);
       }
     } catch (e) {
@@ -654,10 +731,13 @@ export class PlanillasPage implements OnInit, OnDestroy {
       const respuesta = e as { status?: number; error?: unknown } | null | undefined;
       let mensaje = e instanceof Error ? e.message : respuesta?.status === 404 ? 'Documento no disponible para este expediente.' :
         respuesta?.status === 403 ? 'Su sesión no tiene permiso para consultar este documento.' : this.textoError(e);
-      if (respuesta?.error instanceof Blob && respuesta.error.type.includes('json')) {
+      if (respuesta?.error instanceof Blob && (respuesta.error.type.includes('json') || respuesta.error.type === '')) {
         try {
-          const detalle: { error?: { message?: unknown } } = JSON.parse(await respuesta.error.text());
-          if (typeof detalle?.error?.message === 'string') mensaje = detalle.error.message;
+          const texto = await respuesta.error.text();
+          if (texto.trim().startsWith('{')) {
+            const detalle: { error?: { message?: unknown } } = JSON.parse(texto);
+            if (typeof detalle?.error?.message === 'string') mensaje = detalle.error.message;
+          }
         } catch {
           // Si la respuesta del visor no trae un mensaje legible, usar el de la consulta.
         }
@@ -675,7 +755,7 @@ export class PlanillasPage implements OnInit, OnDestroy {
     if (!numero || this.visorCargando) return;
     await this.previsualizar(async () => {
       const blob = await firstValueFrom(complementaria ? this.api.complementaria(id) : this.api.recibo(id));
-      return { blob, nombre: `${numero}.pdf` };
+      return { blob, nombre: `${numero}.pdf`, mimeSugerido: 'application/pdf' };
     });
   }
   async descargarReciboExcel(d = this.declaracion) {
@@ -692,14 +772,45 @@ export class PlanillasPage implements OnInit, OnDestroy {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) { this.mostrarError(e); }
   }
-  private mostrarVisor(blob: Blob, nombre: string, generadoLocalmente = false) {
-    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Formato no compatible.');
-    this.cerrarVisor();
-    const url = URL.createObjectURL(blob);
-    // Sólo URLs blob de un archivo autenticado o de nuestro generador oficial.
-    this.visor = { url, segura: this.sanitizer.bypassSecurityTrustResourceUrl(url), nombre, mime: blob.type, generadoLocalmente };
+  private async resolverMimeVisor(blob: Blob, nombre: string, mimeSugerido?: string): Promise<string> {
+    const normalizar = (tipo?: string) => {
+      const base = String(tipo || '').split(';')[0].trim().toLowerCase();
+      return base === 'image/jpg' ? 'image/jpeg' : base;
+    };
+    const compatibles = new Set(['application/pdf', 'image/png', 'image/jpeg']);
+    const directo = normalizar(blob.type);
+    if (compatibles.has(directo)) return directo;
+    if (!directo || directo === 'application/octet-stream') {
+      const bytes = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+      if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return 'application/pdf';
+      if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+      if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
+      const sugerido = normalizar(mimeSugerido);
+      if (compatibles.has(sugerido)) return sugerido;
+      const ext = nombre.split('.').pop()?.toLowerCase();
+      if (ext === 'pdf') return 'application/pdf';
+      if (ext === 'png') return 'image/png';
+      if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+    }
+    throw new Error('Formato no compatible.');
   }
-  cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorCargando = false; this.zoomImagen = 1; this.documentosRelacionados = []; this.errorRegistroDocumental = ''; }
+  private mostrarVisor(blob: Blob, nombre: string, generadoLocalmente = false, mimeNormalizado?: string) {
+    const mime = mimeNormalizado || blob.type;
+    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(mime)) throw new Error('Formato no compatible.');
+    this.cerrarVisor();
+    const contenido = blob.type === mime ? blob : new Blob([blob], { type: mime });
+    const url = URL.createObjectURL(contenido);
+    // Sólo URLs blob de un archivo autenticado o de nuestro generador oficial.
+    this.visor = {
+      url,
+      segura: this.sanitizer.bypassSecurityTrustResourceUrl(url),
+      seguraImagen: this.sanitizer.bypassSecurityTrustUrl(url),
+      nombre,
+      mime,
+      generadoLocalmente,
+    };
+  }
+  cerrarVisor() { this.visorSecuencia++; if (this.visor) URL.revokeObjectURL(this.visor.url); this.visor = null; this.visorCargando = false; this.documentosRelacionados = []; this.errorRegistroDocumental = ''; }
   errorVisor() { this.cerrarVisor(); this.error = 'No se pudo visualizar el archivo. Puede reintentar; su revisión presencial no se ha modificado.'; }
   descargar() { if (!this.visor) return; const a = document.createElement('a'); a.href = this.visor.url; a.download = this.visor.nombre; a.click(); }
   imprimir() { if (this.visor) window.open(this.visor.url, '_blank', 'noopener,noreferrer'); }
@@ -712,7 +823,13 @@ export class PlanillasPage implements OnInit, OnDestroy {
     if (this.confirmacion && this.orientarCierre) { this.indicarPendienteCierre(); return; }
     if (!this.declaracion || !this.confirmacion || !this.confirmarRevision || !this.cierreHabilitado || (this.confirmacion === 'APROBADA' && !this.aprobarHabilitado) || (this.confirmacion !== 'APROBADA' && !this.motivo.trim())) return;
     this.guardando = true; this.error = '';
-    this.api.decidir(this.declaracion, this.confirmacion, this.motivo.trim(), this.claveOperacion).pipe(takeUntil(this.destruir)).subscribe({ next: d => {
+    const confirmacion = this.confirmacion === 'APROBADA' && this.confirmacionVista && this.revisionVista === this.declaracion.revisionRecibos
+      ? this.confirmacionVista
+      : undefined;
+    const peticion = confirmacion
+      ? this.api.decidir(this.declaracion, this.confirmacion, this.motivo.trim(), this.claveOperacion, confirmacion)
+      : this.api.decidir(this.declaracion, this.confirmacion, this.motivo.trim(), this.claveOperacion);
+    peticion.pipe(takeUntil(this.destruir)).subscribe({ next: d => {
       this.recibir(d); this.guardando = false; this.confirmacion = null; this.actualizacion++;
       this.mensaje = d.avisoRecibo || `Declaración ${d.estado === 'APROBADA' ? 'aprobada' : d.estado === 'OBSERVADA' ? 'observada' : 'rechazada'}. Decisión definitiva registrada.`;
     }, error: e => {

@@ -123,8 +123,15 @@ export class GestionPlanillasService {
   sigepConvalidada(id: string, operacionId?: string) {
     return this.http.get(`${this.base}/${encodeURIComponent(id)}/sigep/convalidada`, { responseType: 'blob', params: operacionId ? { operacionId } : undefined });
   }
-  decidir(d: DeclaracionGestion, tipo: string, motivo: string, claveOperacion: string) {
-    return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/decision`, { revision: d.revision, tipo, motivo, claveOperacion, confirmado: true }).pipe(map(r => r.data));
+  decidir(d: DeclaracionGestion, tipo: string, motivo: string, claveOperacion: string, revisionRecibos?: string) {
+    return this.http.post<{ data: DeclaracionGestion }>(`${this.base}/${d.id}/decision`, { revision: d.revision, tipo, motivo, claveOperacion, confirmado: true, ...(revisionRecibos && { revisionRecibos }) }).pipe(map(r => r.data));
+  }
+  vistaRecibosIndividual(d: DeclaracionGestion) {
+    return this.http.post<{ data: { revision: string; confirmacion: string; archivos: { tipo: string; titulo: string; pdf: string }[] } }>(
+      `${this.base}/${d.id}/recibos-institucionales/vista-previa`, { revision: d.revision }).pipe(map(r => r.data));
+  }
+  reciboInstitucionalIndividual(id: string, uuid: string) {
+    return this.http.get(`${this.base}/${id}/recibos-institucionales/${uuid}`, { responseType: 'blob' });
   }
   recibo(id: string) { return this.http.post(`${this.base}/${id}/recibo`, {}, { responseType: 'blob' }); }
   reciboExcel(id: string) { return this.http.get(`${this.base}/${id}/recibo.xlsx`, { responseType: 'blob' }); }

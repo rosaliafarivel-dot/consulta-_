@@ -39,6 +39,10 @@ export interface DeclaracionGestion {
   cantidadPendientes?: number;
   seleccionable?: boolean;
   operacionAbiertaId?: string | null;
+  requiereRecibosInstitucionales?: boolean;
+  revisionRecibos?: string | null;
+  recibosInstitucionales?: { uuid: string; tipo: string; titulo: string }[];
+  representantes?: { id: string; periodos: string[]; pagador: import('../../../core/models/representante-pagador.model').RepresentantePagador | null }[];
   decision: { tipo: string; funcionario: string; fecha: string; motivo: string; recibo?: ReciboGestion | null } | null;
 }
 export interface ConsultaGestion { registros: DeclaracionGestion[]; total: number; pagina: number; paginas: number;

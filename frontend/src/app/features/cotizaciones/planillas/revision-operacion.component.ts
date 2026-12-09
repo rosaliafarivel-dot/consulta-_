@@ -36,7 +36,6 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   private readonly sanitizador = inject(DomSanitizer);
   vistasRecibos: { titulo: string; url: string }[] = [];
   reciboActivo = 0;
-  zoomRecibo: number | null = null;
   urlRecibo: SafeResourceUrl | null = null;
   cargandoRecibos = false;
   avisoPagador = '';
@@ -54,6 +53,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   @Output() cambiada = new EventEmitter<void>();
   @Output() previsualizar = new EventEmitter<VistaDocumentoOperacion>();
   @Output() recibo = new EventEmitter<AccesoReciboOperacion>();
+  @Output() reciboInstitucional = new EventEmitter<{ operacionId: string; uuid: string; titulo: string }>();
   @Output() excel = new EventEmitter<AccesoReciboOperacion>();
   private readonly api = inject(GestionPlanillasService);
   private readonly destruir = new Subject<void>();
@@ -116,9 +116,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   }
   get sinPendientes() { return this.operacion?.cierre?.pendientes.length === 0; }
   get puedeVerRecibos() { return this.sinPendientes && this.operacion?.cierre?.impedimentos.length === 0; }
-  get puedeAprobar() {
-    return this.puedeVerRecibos && (!this.operacion?.revisionRecibos || !!this.confirmacionVista && this.revisionVista === this.operacion.revisionRecibos);
-  }
+  get puedeAprobar() { return this.puedeVerRecibos; }
   get hayBorradores() {
     return !!(this.operacion && this.cambiosDocumento(this.operacion.periodos)) ||
       [...this.pagos.values()].some(e => e.sucio || e.rechazando) ||
@@ -188,6 +186,7 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     for (const clave of this.pagos.keys()) if (!op.comprobantes.some(c => c.id === clave)) this.pagos.delete(clave);
     for (const clave of this.justificaciones.keys()) if (!op.periodos.some(d => d.id === clave)) this.justificaciones.delete(clave);
     if (renovarVista && this.puedeVerRecibos && !this.hayBorradores) this.previsualizarRecibos();
+    else if (op.revisionRecibos && this.puedeVerRecibos && !this.hayBorradores && !this.vistasRecibos.length && !this.cargandoRecibos) this.previsualizarRecibos();
   }
   private limpiarVistaRecibos(): void {
     this.consultaRecibos?.unsubscribe();
@@ -198,14 +197,11 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     this.confirmacionVista = '';
     this.cargandoRecibos = false;
   }
-  seleccionarRecibo(indice: number, zoom: number | null = null): void {
+  seleccionarRecibo(indice: number): void {
     const vista = this.vistasRecibos[indice];
     if (!vista) return;
     this.reciboActivo = indice;
-    this.zoomRecibo = zoom;
-    this.urlRecibo = this.sanitizador.bypassSecurityTrustResourceUrl(
-      vista.url + (zoom === null ? '#toolbar=0&view=FitH' : '#toolbar=0&zoom=' + zoom)
-    );
+    this.urlRecibo = this.sanitizador.bypassSecurityTrustResourceUrl(vista.url + '#toolbar=0&view=FitH');
   }
   previsualizarRecibos(): void {
     const op = this.operacion;
@@ -224,10 +220,14 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
           const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
           return { titulo: a.titulo, url };
         });
-        this.seleccionarRecibo(Math.min(this.reciboActivo, this.vistasRecibos.length - 1), this.zoomRecibo);
+        this.seleccionarRecibo(Math.min(this.reciboActivo, this.vistasRecibos.length - 1));
       },
       error: e => { this.cargandoRecibos = false; this.error = this.textoError(e); },
     });
+  }
+  previsualizarReciboInstitucional(uuid: string, titulo: string): void {
+    if (!this.operacion) return;
+    this.reciboInstitucional.emit({ operacionId: this.operacion.id, uuid, titulo });
   }
   descargarReciboInstitucional(uuid: string, tipo: string): void {
     if (!this.operacion) return;
@@ -451,7 +451,10 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
     const op = this.operacion, tipo = this.confirmacion;
     if (!op || !tipo || !this.confirma || !this.editable || !this.sinPendientes || this.hayBorradores ||
         (tipo === 'APROBADA' ? !this.puedeAprobar : !this.motivo.trim())) return;
-    const peticion = this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre, this.confirmacionVista || undefined).pipe(
+    const confirmacion = tipo === 'APROBADA' && this.confirmacionVista && this.revisionVista === op.revisionRecibos
+      ? this.confirmacionVista
+      : undefined;
+    const peticion = this.api.decidirOperacion(op, tipo, this.motivo.trim(), this.claveCierre, confirmacion).pipe(
       catchError((error: { status?: number }) => error.status !== 409 ? throwError(() => error) :
         this.api.operacion(op.id).pipe(switchMap(actual => actual.estado === 'ABIERTA' ? throwError(() => error) : of(actual))))
     );
