@@ -149,6 +149,15 @@ export class PersonasPage implements OnInit, OnDestroy {
       detalle: [e.mpr_numero_patronal && `Patronal ${e.mpr_numero_patronal}`, e.mpr_nit && `NIT: ${e.mpr_nit}`]
         .filter(Boolean).join(' · '),
     }));
+    if (this.planillaSeleccionada) this.incluirEmpleadorDePlanilla(this.planillaSeleccionada.empresa);
+  }
+
+  private incluirEmpleadorDePlanilla(empresa: PersonaEnPlanilla['empresa']): void {
+    const valor = String(empresa.id);
+    if (this.opcionesEmpleadores.some(opcion => opcion.valor === valor)) return;
+    this.opcionesEmpleadores = [...this.opcionesEmpleadores, {
+      valor, etiqueta: empresa.razonSocial, detalle: empresa.numeroPatronal ?? '',
+    }];
   }
 
 
@@ -431,12 +440,7 @@ export class PersonasPage implements OnInit, OnDestroy {
     }
     this.completarDesdePlanilla(this.formPersona, 'complemento', fila.complemento);
     if (!this.formAfiliacion['empleadorId']) {
-      const valor = String(fila.empresa.id);
-      if (!this.opcionesEmpleadores.some(opcion => opcion.valor === valor)) {
-        this.opcionesEmpleadores = [...this.opcionesEmpleadores, {
-          valor, etiqueta: fila.empresa.razonSocial, detalle: fila.empresa.numeroPatronal ?? '',
-        }];
-      }
+      this.incluirEmpleadorDePlanilla(fila.empresa);
       this.completarDesdePlanilla(this.formAfiliacion, 'empleadorId', String(fila.empresa.id));
       this.completarDesdePlanilla(this.formAfiliacion, 'numeroPatronal', fila.empresa.numeroPatronal ?? '');
       this.completarDesdePlanilla(this.formAfiliacion, 'condicion', 'TRABAJADOR');

@@ -53,9 +53,9 @@
                 </th>
                 <td>{{ e.mpr_nit }}</td>
                 <td>
-                  <div *ngIf="e.mpr_codigo_caeb as caeb; else rubroEmpresa">{{ actividadesCaeb.get(caeb) || caeb }}</div>
-                  <ng-template #rubroEmpresa><div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div></ng-template>
-                  <div class="empresa-direccion" *ngIf="e.mpr_direccion">{{ e.mpr_direccion }}</div>
+                  <div>{{ actividadesPatronales.get(e.mpr_sector) || e.mpr_sector || '—' }}</div>
+                  <small *ngIf="e.mpr_codigo_caeb as caeb">CAEB-2022: {{ actividadesCaeb.get(caeb) || caeb }}</small>
+                  <div class="empresa-direccion" *ngIf="e.mpr_direccion">{{ e.mpr_direccion }}<span *ngIf="e.mpr_numero_direccion"> · N.º {{ e.mpr_numero_direccion }}</span><span *ngIf="e.mpr_zona"> · {{ e.mpr_zona }}</span></div>
                 </td>
                 <td>{{ (e.mpr_fecha_afiliacion | date:'dd/MM/yyyy') || '—' }}</td>
                 <td><span class="estado-badge" [ngClass]="claseEstado(e.mpr_estado)">{{ etiquetaEstado(e.mpr_estado) }}</span></td>
@@ -183,13 +183,6 @@
               <ion-select-option *ngFor="let t of opcionesTipoEmpresa" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
             </ion-select>
           </app-form-field>
-          <app-form-field label="Actividad económica (CAEB-2022)">
-            <app-select-buscable name="caeb" ariaLabel="Actividad económica CAEB" [(ngModel)]="form.mpr_codigo_caeb"
-                [opciones]="opcionesCaeb" [maxVisibles]="null" [mostrarEtiquetasCompletas]="true"
-                placeholder="Selecciona una actividad" placeholderBusqueda="Busca por código o descripción"
-                textoVacio="Sin clasificación CAEB">
-            </app-select-buscable>
-          </app-form-field>
           <app-form-field label="Rubro patronal" [required]="!seleccionada" [control]="sector.control">
             <app-select-buscable name="sector" #sector="ngModel" ariaLabel="Rubro patronal"
                 [required]="!seleccionada" [ngModel]="form.mpr_sector"
@@ -197,10 +190,20 @@
                 [maxVisibles]="null" [mostrarEtiquetasCompletas]="true"
                 placeholder="Selecciona un rubro" placeholderBusqueda="Busca por código o rubro">
             </app-select-buscable>
+            <ion-button *ngIf="errorRubros" type="button" fill="clear" (click)="cargarRubros()">Reintentar carga de rubros</ion-button>
+          </app-form-field>
+          <app-form-field label="Descripción">
+            <ion-textarea aria-label="Descripción del rubro patronal" [value]="descripcionRubro" [readonly]="true" [autoGrow]="true" rows="1"></ion-textarea>
           </app-form-field>
           <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
             <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" [required]="!seleccionada"
                        [(ngModel)]="form.mpr_direccion" placeholder="Dirección de la empresa"></ion-input>
+          </app-form-field>
+          <app-form-field label="Número">
+            <ion-input name="numeroDireccion" aria-label="Número de dirección" [(ngModel)]="form.mpr_numero_direccion" placeholder="Ej. 125-B o S/N"></ion-input>
+          </app-form-field>
+          <app-form-field label="Zona">
+            <ion-input name="zona" aria-label="Zona de la empresa" [(ngModel)]="form.mpr_zona"></ion-input>
           </app-form-field>
           <app-form-field label="Teléfono" [required]="!seleccionada" [control]="telefono.control">
             <ion-input name="telefono" #telefono="ngModel" aria-label="Teléfono" [required]="!seleccionada" type="tel" inputmode="numeric"

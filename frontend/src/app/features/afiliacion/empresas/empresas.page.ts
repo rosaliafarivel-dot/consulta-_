@@ -70,14 +70,19 @@ export class EmpresasPage implements OnInit {
     ['SERVICIOS', '900 · Servicios'],
   ]);
   readonly actividadesCaeb = new Map<string, string>();
-  opcionesCaeb: { valor: string; etiqueta: string }[] = [];
+  errorRubros = false;
+  private rubrosCatalogados: { valor: string; etiqueta: string }[] = [];
   get opcionesActividad(): { valor: string; etiqueta: string }[] {
-    const valores = this.seleccionada
-      ? new Set([...this.actividadesPatronales.keys(), ...this.sectores, this.seleccionada.mpr_sector].filter(Boolean))
-      : this.actividadesPatronales.keys();
-    return Array.from(valores, valor => ({
-      valor, etiqueta: this.actividadesPatronales.get(valor) ?? valor + ' (sin clave patronal)',
-    }));
+    if (!this.seleccionada) return this.rubrosCatalogados;
+    const anteriores = new Set([...this.sectores, this.seleccionada.mpr_sector].filter(valor =>
+      valor && !this.actividadesPatronales.has(valor)));
+    return [...this.rubrosCatalogados, ...Array.from(anteriores, valor => ({
+      valor, etiqueta: valor + ' (sin clave patronal)',
+    }))];
+  }
+  get descripcionRubro(): string {
+    const etiqueta = this.actividadesPatronales.get(this.form.mpr_sector ?? '');
+    return etiqueta?.split(' · ').slice(1).join(' · ') || '';
   }
   readonly regionalesPatronales = [
     ['01', 'La Paz'], ['02', 'Cochabamba'], ['03', 'Santa Cruz'], ['04', 'Oruro'],
@@ -310,23 +315,29 @@ export class EmpresasPage implements OnInit {
   ngOnInit(): void {
     this.padron.listarActividadesCaeb().subscribe({
       next: actividades => {
-        this.opcionesCaeb = actividades.map(({ codigo, nombre }) => {
+        actividades.forEach(({ codigo, nombre }) => {
           const etiqueta = `${codigo} · ${nombre}`;
           this.actividadesCaeb.set(codigo, etiqueta);
-          return { valor: codigo, etiqueta };
         });
       },
       error: () => this.toastService.error('No se pudo cargar el catálogo CAEB-2022'),
     });
+    this.cargarRubros();
+    this.cargar();
+  }
+
+  cargarRubros(): void {
+    this.errorRubros = false;
     this.padron.listarActividadesEconomicas().subscribe({
       next: actividades => {
         for (const { codigo, nombre } of actividades) {
-          this.actividadesPatronales.set(codigo, `${codigo} · ${nombre}`);
+          this.actividadesPatronales.set(codigo, `${codigo.padStart(3, '0')} · ${nombre}`);
         }
+        this.rubrosCatalogados = Array.from(this.actividadesPatronales, ([valor, etiqueta]) => ({ valor, etiqueta }))
+          .sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, 'es'));
       },
-      error: () => this.toastService.error('No se pudo cargar el catálogo detallado de actividades económicas'),
+      error: () => { this.errorRubros = true; },
     });
-    this.cargar();
   }
 
   cargar(): void {

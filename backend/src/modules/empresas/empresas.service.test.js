@@ -43,6 +43,14 @@ const nueva = (extra = {}) => ({
   ...extra,
 });
 
+it('guarda número y zona por separado al crear y editar una empresa del rubro 999', async () => {
+  const alta = await service.crear(nueva({ mpr_sector: '999', mpr_numero_direccion: ' 125-B ', mpr_zona: 'Centro' }));
+  expect(alta).toMatchObject({ mpr_sector: '999', mpr_numero_direccion: '125-B', mpr_zona: 'Centro' });
+  await service.actualizar(1, { mpr_numero_direccion: 'S/N', mpr_zona: '' });
+  expect(datosEscritos(prisma.empresa.update)).toMatchObject({ numeroDireccion: 'S/N', zona: null });
+  expect(datosEscritos(prisma.empresa.update)).not.toHaveProperty('direccion');
+});
+
 it('guarda el contacto oficial de la empresa separado del representante', async () => {
   const resultado = await service.crear(nueva({
     mpr_celular_oficial: '70112233',

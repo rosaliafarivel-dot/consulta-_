@@ -1,0 +1,75 @@
+<ion-content>
+  <app-page-scaffold titulo="Reingreso" subtitulo="Registro del retorno laboral tras una incapacidad temporal">
+    <form #formulario class="formulario" *ngIf="seleccionado as certificado" tabindex="-1" #form="ngForm" (ngSubmit)="registrar()">
+      <h2>Registrar reingreso</h2>
+      <p><strong>{{ certificado.afiliado }}</strong> · Certificado {{ certificado.numeroCertificado }}</p>
+      <div class="campos">
+        <app-form-field label="Fecha de reingreso" [required]="true" [control]="campoFecha.control">
+          <ion-input name="fechaReingreso" #campoFecha="ngModel" type="date"
+                     [min]="fechaMinima" required [(ngModel)]="fechaReingreso" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Nota">
+          <ion-textarea name="observacion" rows="3" [(ngModel)]="observacion" [disabled]="guardando"></ion-textarea>
+        </app-form-field>
+      </div>
+      <div class="acciones">
+        <ion-button type="submit" [disabled]="guardando || !fechaReingreso || fechaReingreso < fechaMinima">
+          Guardar reingreso
+        </ion-button>
+        <ion-button type="button" fill="outline" color="medium" (click)="seleccionado = null" [disabled]="guardando">
+          Cancelar
+        </ion-button>
+      </div>
+    </form>
+
+    <div class="filtros" role="search">
+      <ion-searchbar [debounce]="300" [value]="busqueda" aria-label="Buscar certificado o afiliado"
+                     placeholder="Certificado, documento, matrícula o nombre"
+                     (ionInput)="busqueda = $event.detail.value ?? ''; cargar()"></ion-searchbar>
+      <ion-toggle [(ngModel)]="soloRegistrados" (ionChange)="cargar()">Solo registrados</ion-toggle>
+    </div>
+
+    <app-loading-state *ngIf="cargando"></app-loading-state>
+    <p class="error" *ngIf="!cargando && error" role="alert">
+      {{ error }}
+      <ion-button size="small" fill="clear" (click)="cargar(pagina)">Reintentar</ion-button>
+    </p>
+    <app-empty-state *ngIf="!cargando && !error && !filas.length" icono="search-outline"
+                     titulo="Sin resultados" subtitulo="Pruebe con otro certificado o afiliado."></app-empty-state>
+
+    <ng-container *ngIf="!cargando && !error && filas.length">
+      <div class="tabla-contenedor" role="region" tabindex="0" aria-label="Certificados y registros de reingreso">
+        <table>
+          <thead>
+            <tr><th scope="col">Certificado</th><th scope="col">Afiliado</th><th scope="col">Incapacidad</th><th scope="col">Reingreso</th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let certificado of filas">
+              <td>{{ certificado.numeroCertificado }}</td>
+              <td>
+                <strong>{{ certificado.afiliado }}</strong>
+                <p *ngIf="certificado.documento">{{ certificado.documento }}</p>
+                <p *ngIf="certificado.empresa">{{ certificado.empresa }}</p>
+              </td>
+              <td>{{ certificado.fechaInicio | date:'dd/MM/yyyy':'UTC' }} al {{ certificado.fechaFin | date:'dd/MM/yyyy':'UTC' }}</td>
+              <td>
+                <ng-container *ngIf="certificado.reingreso as reingreso; else registrarAccion">
+                  <strong>{{ reingreso.fechaReingreso | date:'dd/MM/yyyy':'UTC' }}</strong>
+                  <p *ngIf="reingreso.observacion">{{ reingreso.observacion }}</p>
+                  <p class="auditoria">Por {{ reingreso.usuario }} · {{ reingreso.registradoEn | date:'dd/MM/yyyy HH:mm' }}</p>
+                </ng-container>
+                <ng-template #registrarAccion>
+                  <ion-button size="small" fill="outline" [disabled]="guardando" (click)="elegir(certificado)"
+                              [attr.aria-label]="'Registrar reingreso de ' + certificado.afiliado">
+                    Registrar
+                  </ion-button>
+                </ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <app-paginador [pagina]="pagina" [total]="total" [porPagina]="porPagina" (paginaCambio)="cargar($event)"></app-paginador>
+    </ng-container>
+  </app-page-scaffold>
+</ion-content>

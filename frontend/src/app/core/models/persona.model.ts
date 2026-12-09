@@ -192,6 +192,8 @@ export interface Empresa {
   mpr_regional_patronal?: string | null;
   mpr_tipo_empleador: string;
   mpr_direccion: string;
+  mpr_numero_direccion?: string | null;
+  mpr_zona?: string | null;
   mpr_telefono: string;
   mpr_sector: string;
   mpr_codigo_caeb?: string | null;

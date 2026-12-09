@@ -368,6 +368,8 @@ model Empresa {
   regionalPatronal String? @map("mpr_regional_patronal")
   tipoEmpleador   String   @default("PRIVADO") @map("mpr_tipo_empleador")
   direccion       String   @map("mpr_direccion")
+  numeroDireccion String?  @map("mpr_numero_direccion")
+  zona            String?  @map("mpr_zona")
   telefono        String   @map("mpr_telefono")
   sector          String   @map("mpr_sector")
   /// Estado de la empresa en el padrón: alta | baja | baja_temporal.

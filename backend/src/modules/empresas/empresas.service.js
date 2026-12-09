@@ -188,6 +188,8 @@ function datosDesdeEntrada(d, parcial = false, existente = null) {
   if (d.mpr_empleado_contacto !== undefined) {
     set('empleadoContacto', textoOpcional(d.mpr_empleado_contacto)?.toUpperCase() ?? null);
   }
+  if (d.mpr_numero_direccion !== undefined) set('numeroDireccion', textoOpcional(d.mpr_numero_direccion));
+  if (d.mpr_zona !== undefined) set('zona', textoOpcional(d.mpr_zona));
   if (d.mpr_direccion !== undefined) set('direccion', d.mpr_direccion);
   if (d.mpr_telefono !== undefined) {
     set('telefono', textoValidado(d.mpr_telefono, existente?.telefono, soloDigitos, 'El teléfono solo puede contener números'));
@@ -330,6 +332,8 @@ function mapEmpresa(e) {
     mpr_regional_patronal: e.regionalPatronal ?? null,
     mpr_tipo_empleador: e.tipoEmpleador,
     mpr_direccion: e.direccion,
+    mpr_numero_direccion: e.numeroDireccion ?? null,
+    mpr_zona: e.zona ?? null,
     mpr_telefono: e.telefono,
     mpr_sector: e.sector,
     mpr_codigo_caeb: e.clasificacionCaeb?.codigo ?? null,

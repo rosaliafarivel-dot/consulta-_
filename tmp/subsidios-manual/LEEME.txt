@@ -1,0 +1,15 @@
+Copia del módulo Subsidios de INTEGRA
+
+Contenido con rutas originales:
+- frontend/src/app/features/subsidios (rutas formularios, incapacidades, reingreso, reconocimientos y lotes)
+- frontend/src/app/features/afiliacion/subsidios y afiliacion/incapacidades (pantallas compartidas)
+- servicios frontend de subsidios e incapacidades
+- app-routing.module.ts y catálogos menus.json / modulos.json
+- backend/src/modules/incapacidades, backend/src/app.js y backend/prisma/schema.prisma
+
+Instalación manual:
+1. Extraer en la raíz del proyecto INTEGRA para conservar las rutas frontend/ y backend/.
+2. Revisar y fusionar app-routing.module.ts, backend/src/app.js, backend/prisma/schema.prisma, menus.json y modulos.json con los archivos existentes; esos archivos contienen otras rutas, módulos y modelos y no deben sobrescribirse a ciegas.
+3. Instalar/generar el cliente Prisma y compilar frontend/backend siguiendo el procedimiento normal del proyecto.
+
+La carpeta compartida features/afiliacion/incapacidades se incluye porque el módulo Subsidios la importa.
