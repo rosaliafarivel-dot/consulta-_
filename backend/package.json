@@ -15,7 +15,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "db:restaurar": "node scripts/restaurar-base-local.cjs",
     "db:exportar": "node scripts/exportar-base-local.cjs",
-    "demo:migrar-csc": "node scripts/migrar-empresas-csc-integranet.js && node scripts/configurar-afiliacion-demo-2026.js",
+    "demo:pruebas-portal": "node scripts/crear-empresas-prueba-portal.cjs",
     "seed": "node seed/seed.js",
     "seed:ejemplo": "node seed/datos-ejemplo.js",
     "seed:portal-segmentacion": "node scripts/sembrar-segmentacion-portal.cjs",

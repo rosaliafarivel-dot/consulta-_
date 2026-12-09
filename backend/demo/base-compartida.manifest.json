@@ -1,17 +1,17 @@
 {
   "version": 2,
   "tipo": "BASE_COMPARTIDA_INTEGRANET_COTIZACIONES_PORTAL",
-  "exportadaEn": "2026-11-29T08:25:50.675Z",
+  "exportadaEn": "2026-12-09T15:48:23.814Z",
   "archivo": "backend/prisma/backup_integra.sql.gz",
   "compresion": "gzip",
-  "sha256": "bdfb2e0eccb981903fb6f7146af3f8f4359c65b751615443957679ba3729e37a",
-  "bytes": 34062742,
+  "sha256": "ba13187ac21e78ef2e9dee8ec9563afc58ef4f3dfd6e6e2e7783c78707da2ccf",
+  "bytes": 14303190,
   "resumen": {
-    "empresas": 11,
-    "personas": 159,
-    "planillas": 95,
-    "recibos": 60,
+    "empresas": 3,
+    "personas": 48,
+    "planillas": 13,
+    "recibos": 12,
     "accesosIntegra": 5,
-    "accesosPortal": 11
+    "accesosPortal": 3
   }
 }

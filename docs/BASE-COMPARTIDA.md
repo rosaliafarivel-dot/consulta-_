@@ -1,28 +1,18 @@
 # Base compartida de desarrollo y accesos del equipo
 
-El repositorio incluye una copia completa de la base local de demostración en `backend/prisma/backup_integra.sql`. La exportación del 20/11/2026 contiene **113 tablas, 7 usuarios institucionales, 6 empresas, 34 personas, 31 afiliaciones, 11 expedientes y 5 recibos**. Incluye los trabajadores, planillas, permisos, historial y escenarios de Altiplano QA, Textiles, Agropecuaria, ABC y S Y C.
+El repositorio incluye una copia completa de la base local de demostración en `backend/prisma/backup_integra.sql.gz`. La exportación vigente (`2026-12-09`) contiene **3 empresas de prueba, 48 personas, 13 planillas, 12 recibos, 5 accesos internos de INTEGRA y 3 accesos del Portal del Empleador** (escenarios: mora con proceso coactivo, mora de 1 mes y al día con pago pendiente).
 
-`backend/demo/base-compartida.manifest.json` registra la fecha, el SHA-256 del respaldo, el conteo exacto de cada tabla y los estados de los expedientes en el momento de exportación. Esa es la referencia del estado compartido: después de preparar los escenarios iniciales se realizaron operaciones adicionales en la demo local, que también se conservan en esta copia.
+`backend/demo/base-compartida.manifest.json` registra la fecha, el SHA-256 del respaldo y el conteo exacto de cada tabla. Los accesos rápidos locales del Portal se alimentan desde `backend/demo/accesos-demo.json` (y opcionalmente `.local/portal-pruebas-accesos.json` / `.local/portal-qa-accesos.json`).
 
-## Usuarios y contraseñas comunes
+## Empresas de prueba vigentes
 
-El archivo **`backend/demo/accesos-demo.json`** contiene las credenciales de desarrollo, verificadas contra los hashes de esta base. Se versiona expresamente para que todo el equipo use los mismos accesos en la demo.
+| Escenario | Empresa (`PRIVADO`) | N° Patronal | NIT |
+|---|---|---|---|
+| Mora y proceso coactivo | Constructora Andina Coactivo S.R.L. (Prueba) | `910-01-0001` | `9901010011` |
+| Solo mora de 1 mes | Comercial Altiplano Mora 1 Mes S.R.L. (Prueba) | `910-01-0002` | `9901010022` |
+| Al día con pago pendiente | Servicios Digitales Horizonte S.R.L. (Prueba) | `910-01-0003` | `9901010033` |
 
-| Acceso | Usuario / patronal | Contraseña de demostración |
-|---|---|---|
-| INTEGRA administrador | admin | Admin@2026 |
-| INTEGRA Cotizaciones | qa_altiplano_cotizaciones | CotizacionesQA!9d457e |
-| INTEGRA Afiliaciones | qa_altiplano_afiliaciones | AfiliacionesQA!ff544b |
-| Portal S Y C | 730-01-0005 | 12345678 |
-| Portal Altiplano QA | 730-99-9001 | 12345678 |
-| Portal Textiles | 730-99-9002 | 12345678 |
-| Portal Agropecuaria | 730-99-9003 | 12345678 |
-| Portal ABC Software | 730-99-9004 | 12345678 |
-| Portal Minera Nacional | 730-01-0001 | 12345678 |
-
-Los demás usuarios institucionales y sus claves están en el mismo JSON. Las seis cuentas patronales de la tabla y los siete usuarios de INTEGRA se autenticaron satisfactoriamente contra una restauración del respaldo.
-
-Estas claves son públicas dentro del repositorio y corresponden exclusivamente a desarrollo. Cada equipo genera por separado la contraseña técnica de PostgreSQL y el JWT del servidor. Las claves privadas del equipo de origen y las API keys externas no se incluyen.
+Las credenciales de demostración se conservan en `backend/demo/accesos-demo.json` exclusivamente para desarrollo local. Cada equipo genera por separado la contraseña técnica de PostgreSQL y el JWT del servidor. Las claves privadas del equipo de origen y las API keys externas no se incluyen.
 
 ## Instalación nueva en Windows
 

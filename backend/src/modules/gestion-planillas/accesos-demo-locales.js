@@ -1,9 +1,27 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const bcrypt = require('bcrypt');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const accesoPortal = require('./acceso-portal');
 const { portal: compartidas } = require('../../../demo/accesos-demo.json');
 const { leerAccesos } = require('../../../scripts/portal-qa-accesos.cjs');
+
+const RUTA_ACCESOS_PRUEBA = path.resolve(__dirname, '../../../../.local/portal-pruebas-accesos.json');
+
+function leerAccesosPruebaLocales() {
+  try {
+    if (!fs.existsSync(RUTA_ACCESOS_PRUEBA)) return [];
+    const datos = JSON.parse(fs.readFileSync(RUTA_ACCESOS_PRUEBA, 'utf8'));
+    if (!Array.isArray(datos)) return [];
+    return datos.filter(c =>
+      typeof c?.numeroPatronal === 'string' && c.numeroPatronal
+      && typeof c?.nit === 'string' && c.nit
+      && typeof c?.contrasena === 'string' && c.contrasena.length >= 8 && Buffer.byteLength(c.contrasena) <= 72);
+  } catch {
+    return [];
+  }
+}
 
 function cuentasDemo() {
   const cuentas = [...compartidas];
@@ -14,6 +32,9 @@ function cuentasDemo() {
     }
   } catch {
     // Las cuentas QA privadas se añaden solo cuando el entorno local las ha preparado.
+  }
+  for (const prueba of leerAccesosPruebaLocales()) {
+    if (!cuentas.some(c => c.numeroPatronal === prueba.numeroPatronal)) cuentas.push(prueba);
   }
   return cuentas;
 }
