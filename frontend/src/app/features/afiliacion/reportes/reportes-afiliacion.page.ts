@@ -1,10 +1,10 @@
 import { Component, DestroyRef, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, distinctUntilChanged, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, forkJoin, map, of, Subscription, switchMap, tap } from 'rxjs';
 import { Afiliacion, Paciente, PacienteBeneficiario, Pagina } from '../../../core/models/persona.model';
 import { AuthService } from '../../../core/services/auth.service';
-import { PadronService } from '../../../core/services/padron.service';
+import { PadronService, TablaCuadroAfiliacion } from '../../../core/services/padron.service';
 import { imprimirDocumento } from '../../enfermeria/print-document';
 import { CONDICIONES, ETIQUETA_PARENTESCO, ETIQUETA_RELACION } from '../estados-afiliacion';
 
@@ -34,6 +34,38 @@ export class ReportesAfiliacionPage implements OnInit {
   periodoCuadro = new Intl.DateTimeFormat('en-CA', {timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).slice(0,7);
   generandoCuadro = false;
   errorCuadro = '';
+  tablas: TablaCuadroAfiliacion[] = [];
+  tabla?: TablaCuadroAfiliacion;
+  paginaTabla = 1;
+  readonly filasPorPagina = 25;
+  cargandoTablas = false;
+  errorTablas = '';
+  private consultaTablas?: Subscription;
+
+  consultarTablas(): void {
+    this.consultaTablas?.unsubscribe();
+    this.tablas = [];
+    this.tabla = undefined;
+    this.errorTablas = '';
+    this.cargandoTablas = false;
+    if (!/^\d{4}-\d{2}$/.test(this.periodoCuadro)) return;
+    const [gestion, mes] = this.periodoCuadro.split('-').map(Number);
+    this.cargandoTablas = true;
+    this.consultaTablas = this.padron.tablasCuadroAfiliacion(this.tipoCuadro, gestion, mes)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: tablas => {
+          this.tablas = tablas;
+          this.tabla = tablas[0];
+          this.paginaTabla = 1;
+          this.cargandoTablas = false;
+        },
+        error: () => {
+          this.errorTablas = 'No se pudieron cargar los cuadros. Revisa el mes de corte e intenta de nuevo.';
+          this.cargandoTablas = false;
+        },
+      });
+  }
+
   descargarCuadro(): void {
     if (this.generandoCuadro || !this.periodoCuadro) return;
     const [gestion,mes] = this.periodoCuadro.split('-').map(Number);
@@ -82,6 +114,7 @@ export class ReportesAfiliacionPage implements OnInit {
         this.reporte = null;
         this.cargandoReporte = Number.isSafeInteger(id) && id > 0;
         this.vista = desdeFicha || this.cargandoReporte ? 'familiar' : 'mensual';
+        if (this.vista === 'mensual' && !this.tablas.length && !this.cargandoTablas) this.consultarTablas();
       }),
       switchMap(({ id }) => this.cargandoReporte ? this.cargarReporte(id) : of(null)),
       takeUntilDestroyed(this.destroyRef),

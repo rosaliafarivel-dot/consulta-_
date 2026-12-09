@@ -7,6 +7,10 @@ const { importarPlanilla, listarPlanillaGuardada, recuperarCarga } = require('./
 const { reporteBajasTemporales } = require('./reporte-bajas-temporales.service');
 
 const router = Router();
+router.get('/reportes/cuadro-nacional/tablas', authJwt, asyncHandler(async (req, res) => {
+  const data = await require('./cuadros-afiliacion').tablas(req.query);
+  res.set('Cache-Control', 'private, no-store').json({ data });
+}));
 router.get('/reportes/cuadro-nacional', authJwt, asyncHandler(async (req, res) => {
   const buffer = await require('./cuadros-afiliacion').generar(req.query);
   res.set('Cache-Control','private, no-store').type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').send(Buffer.from(buffer));

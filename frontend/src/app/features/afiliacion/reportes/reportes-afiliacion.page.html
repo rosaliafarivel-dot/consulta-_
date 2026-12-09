@@ -8,17 +8,38 @@
     <div class="reportes">
       <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Cuadro de afiliaciones">
         <div class="reporte-panel">
-          <ion-select label="Reporte" [(ngModel)]="tipoCuadro" interface="popover">
+          <ion-select label="Tipo de reporte" [ngModel]="tipoCuadro" (ngModelChange)="tipoCuadro = $event; consultarTablas()" interface="popover">
             <ion-select-option value="empresas">Empresas (empleadores)</ion-select-option>
             <ion-select-option value="afiliados">Afiliados (población asegurada)</ion-select-option>
           </ion-select>
-          <ion-input type="month" label="Mes de corte" [(ngModel)]="periodoCuadro"></ion-input>
+          <ion-input type="month" label="Mes de corte" [ngModel]="periodoCuadro" (ngModelChange)="periodoCuadro = $event; consultarTablas()"></ion-input>
           <ion-button [disabled]="generandoCuadro || !periodoCuadro" (click)="descargarCuadro()">{{ generandoCuadro ? 'Generando…' : 'Descargar Excel' }}</ion-button>
+          <app-loading-state *ngIf="cargandoTablas"></app-loading-state>
+          <div *ngIf="errorTablas" role="alert">{{ errorTablas }} <ion-button fill="clear" (click)="consultarTablas()">Reintentar</ion-button></div>
+          <ng-container *ngIf="tabla as actual">
+            <ion-select label="Cuadro" interface="popover" [ngModel]="actual" (ngModelChange)="tabla = $event; paginaTabla = 1">
+              <ion-select-option *ngFor="let opcion of tablas" [value]="opcion">{{ opcion.nombre }}</ion-select-option>
+            </ion-select>
+            <h3>{{ actual.titulo }}</h3>
+            <div class="tabla-contenedor" tabindex="0" role="region" [attr.aria-label]="actual.titulo">
+              <table class="grid">
+                <thead><tr><th scope="col" *ngFor="let columna of actual.columnas">{{ columna }}</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let fila of actual.filas | slice:(paginaTabla-1)*filasPorPagina:paginaTabla*filasPorPagina">
+                    <td *ngFor="let valor of fila">{{ valor ?? '—' }}</td>
+                  </tr>
+                  <tr *ngIf="!actual.filas.length"><td [attr.colspan]="actual.columnas.length">Sin registros para este período.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <app-paginador *ngIf="actual.filas.length > filasPorPagina" [pagina]="paginaTabla" [total]="actual.filas.length"
+              [porPagina]="filasPorPagina" (paginaCambio)="paginaTabla = $event"></app-paginador>
+          </ng-container>
           <p role="alert" *ngIf="errorCuadro">{{ errorCuadro }}</p>
         </div>
       </app-section-card>
       <ion-segment *ngIf="!desdeFichaTitular" [value]="vista" aria-label="Tipo de reporte"
-        (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'">
+        (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'; vista === 'mensual' && !tablas.length && !cargandoTablas && consultarTablas()">
         <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>
         <ion-segment-button value="familiar"><ion-label>Reporte familiar</ion-label></ion-segment-button>
       </ion-segment>

@@ -33,7 +33,7 @@ function hoja(libro, nombre, titulo, cabecera, filas) {
   return h;
 }
 
-async function empresas(libro, anio, mes, fin) {
+async function empresas(agregar, anio, mes, fin) {
   const inicio = new Date(Date.UTC(anio,0,1));
   const [lista, planillas, bajas, cierres] = await Promise.all([
     prisma.empresa.findMany({where:{fechaAfiliacion:{lt:fin}}, select:{id:true,razonSocial:true,tipoEmpleador:true,
@@ -57,9 +57,9 @@ async function empresas(libro, anio, mes, fin) {
     const partes = (n) => Array.from({length:12/n},(_,i)=>i*n<mes ? sumar(v.slice(i*n,(i+1)*n)) : null);
     return [r,...v,sumar(v),...partes(3),...partes(6)];
   }
-  hoja(libro,'A Empresas nuevas','Afiliación mensual de empresas nuevas',columnas,[
+  agregar('A Empresas nuevas','Afiliación mensual de empresas nuevas',columnas,[
     ...regiones.map((r,i)=>periodo(r,mensuales[i])),periodo('TOTAL',meses.slice(0,mes).map((_,i)=>sumar(mensuales.map(v=>v[i]))))]);
-  hoja(libro,'B Nómina de empresas','Lista de nuevas empresas',['Regional','Razón social','Fecha de ingreso','Tipo de empresa','N.º patronal'],
+  agregar('B Nómina de empresas','Lista de nuevas empresas',['Regional','Razón social','Fecha de ingreso','Tipo de empresa','N.º patronal'],
     nuevas.map(e=>[regionalEmpresa(e),e.razonSocial,e.fechaAfiliacion.toISOString().slice(0,10),e.tipoEmpleador,e.numeroPatronal]));
   const cerradas = new Map(cierres.map(c=>[c.empresaId,c.procesadoEn]));
   const temporales = new Map(bajas.map(b=>[b.empresaId,b.fecha]));
@@ -76,18 +76,18 @@ async function empresas(libro, anio, mes, fin) {
     return {e,grupo,mesesSinPlanilla,bajaTemporal};
   });
   const contarPendientes = (r,g) => pendientes.filter(p=>regionalEmpresa(p.e)===r && p.grupo===g).length;
-  hoja(libro,'C Resumen','Empleadores registrados hasta el corte',['Regional','Registradas','Nuevas','Bajas definitivas registradas del período','Bajas temporales registradas del período','Más de 3 meses sin planilla','Con planilla del mes'],
+  agregar('C Resumen','Empleadores registrados hasta el corte',['Regional','Registradas','Nuevas','Bajas definitivas registradas del período','Bajas temporales registradas del período','Más de 3 meses sin planilla','Con planilla del mes'],
     regiones.map(r=>[r,lista.filter(e=>regionalEmpresa(e)===r).length,nuevas.filter(e=>regionalEmpresa(e)===r).length,
       lista.filter(e=>regionalEmpresa(e)===r && cerradas.get(e.id)>=inicio).length,
       bajas.filter(b=>b.fecha>=inicio && (regionales.get(b.codigoRegional)||'SIN REGIONAL')===r).length,
       contarPendientes(r,'Más de 3 meses sin planilla'),lista.filter(e=>regionalEmpresa(e)===r && cotiza(e,anio,mes)).length]));
   const grupos = ['Baja temporal registrada','Más de 3 meses sin planilla','Otros casos'];
-  hoja(libro,'D Inactivas','Empleadores pendientes de verificación por Cotizaciones',['Regional',...grupos,'Total'],
+  agregar('D Inactivas','Empleadores pendientes de verificación por Cotizaciones',['Regional',...grupos,'Total'],
     regiones.map(r=>{ const cantidades=grupos.map(g=>contarPendientes(r,g)); return [r,...cantidades,sumar(cantidades)]; }));
-  hoja(libro,'E Nómina inactivas','Empleadores sin planilla en el mes · mora sujeta a conciliación de pagos',['Regional','Tipo','Empleador','N.º patronal','Clasificación','Fecha de baja temporal registrada','Meses consecutivos sin planilla','Observaciones'],
+  agregar('E Nómina inactivas','Empleadores sin planilla en el mes · mora sujeta a conciliación de pagos',['Regional','Tipo','Empleador','N.º patronal','Clasificación','Fecha de baja temporal registrada','Meses consecutivos sin planilla','Observaciones'],
     pendientes.map(({e,grupo,mesesSinPlanilla,bajaTemporal})=>[regionalEmpresa(e),e.tipoEmpleador,e.razonSocial,e.numeroPatronal,grupo,bajaTemporal?.toISOString().slice(0,10),mesesSinPlanilla,null]));
   const serie = (grupo) => meses.slice(0,mes).map((_,i)=>grupo.filter(e=>cotiza(e,anio,i+1)).length);
-  hoja(libro,'F Cotizantes','Empleadores con planilla por mes devengado',['Regional','Diciembre '+(anio-1),...meses.slice(0,mes)],
+  agregar('F Cotizantes','Empleadores con planilla por mes devengado',['Regional','Diciembre '+(anio-1),...meses.slice(0,mes)],
     regiones.map(r=>[r,lista.filter(e=>regionalEmpresa(e)===r && cotiza(e,anio-1,12)).length,...serie(lista.filter(e=>regionalEmpresa(e)===r))]));
   const tipos = [...new Set(lista.map(e=>e.tipoEmpleador))].sort();
   function desglose(grupo,y,m) {
@@ -97,12 +97,12 @@ async function empresas(libro, anio, mes, fin) {
     return [declaran,registradas.length-declaran,registradas.length];
   }
   const gruposTipo = regiones.flatMap(r=>tipos.map(t=>({r,t,grupo:lista.filter(e=>regionalEmpresa(e)===r && e.tipoEmpleador===t)})));
-  hoja(libro,'G Cotizantes por tipo','Declaraciones por regional y tipo de empleador',['Regional','Tipo','Mes','Con planilla','Sin planilla en los registros consultados','Total con afiliación abierta'],
+  agregar('G Cotizantes por tipo','Declaraciones por regional y tipo de empleador',['Regional','Tipo','Mes','Con planilla','Sin planilla en los registros consultados','Total con afiliación abierta'],
     gruposTipo.flatMap(({r,t,grupo})=>meses.slice(0,mes).map((m,i)=>[r,t,m,...desglose(grupo,anio,i+1)])));
   const anios = Array.from({length:7},(_,i)=>anio-6+i);
-  hoja(libro,'H Comparativo','Empleadores en el mismo mes de cada gestión',['Regional','Tipo','Gestión','Con planilla','Sin planilla en los registros consultados','Total con afiliación abierta'],
+  agregar('H Comparativo','Empleadores en el mismo mes de cada gestión',['Regional','Tipo','Gestión','Con planilla','Sin planilla en los registros consultados','Total con afiliación abierta'],
     gruposTipo.flatMap(({r,t,grupo})=>anios.map(y=>[r,t,y,...desglose(grupo,y,mes)])));
-  hoja(libro,'I Contraste regional','Conciliación con información remitida por las regionales',['Regional',...anios.slice(1).map(String),'Cifra remitida por regional','Diferencia'],
+  agregar('I Contraste regional','Conciliación con información remitida por las regionales',['Regional',...anios.slice(1).map(String),'Cifra remitida por regional','Diferencia'],
     regiones.map((r,i)=>[r,...anios.slice(1).map(y=>lista.filter(e=>regionalEmpresa(e)===r && cotiza(e,y,mes)).length),null,{formula:'IF(ISNUMBER(H'+(i+4)+'),G'+(i+4)+'-H'+(i+4)+',"")'}]));
 }
 
@@ -112,7 +112,7 @@ function finExclusivo(periodo) {
   return periodo.fechaFin.getTime() + (periodo.estado==='INACTIVA' ? 86400000 : 0);
 }
 
-async function poblacion(libro, anio, mes, fin) {
+async function poblacion(agregar, anio, mes, fin) {
   const [afiliaciones, vinculos] = await Promise.all([
     prisma.afiliacion.findMany({where:{fechaInicio:{lt:fin},estado:{in:['ACTIVA','DESAFILIADA','INACTIVA']}},
       select:{personaId:true,regional:true,condicion:true,estado:true,fechaInicio:true,fechaFin:true,empleador:{select:{tipoEmpleador:true}}},
@@ -190,10 +190,10 @@ async function poblacion(libro, anio, mes, fin) {
   const sectores = ['Activo','Pasivo'];
   const porSector = (r,s,filas) => contar(filas.filter(f=>f.sector===s),r);
   const movimiento = (r,s,i) => movimientos.get(JSON.stringify([r,s,i])) || {altas:[0,0],bajas:[0,0]};
-  hoja(libro,'J Población asegurada','Población al corte y cotejo externo',['Regional','Titulares activos','Beneficiarios activos','Titulares pasivos','Beneficiarios pasivos','Total INTEGRA','Total SIGMED','Diferencia'],
+  agregar('J Población asegurada','Población al corte y cotejo externo',['Regional','Titulares activos','Beneficiarios activos','Titulares pasivos','Beneficiarios pasivos','Total INTEGRA','Total SIGMED','Diferencia'],
     regiones.map((r,i)=>[r,...sectores.flatMap(s=>porSector(r,s,actual)),sumar(contar(actual,r)),null,{formula:'IF(ISNUMBER(G'+(i+4)+'),F'+(i+4)+'-G'+(i+4)+',"")'}]));
   const inicial = corte(anio-1,12);
-  hoja(libro,'K Altas por mes','Altas a la cobertura por mes y sector',['Regional','Sector','Período','Titulares','Beneficiarios','Total'],
+  agregar('K Altas por mes','Altas a la cobertura por mes y sector',['Regional','Sector','Período','Titulares','Beneficiarios','Total'],
     regiones.flatMap(r=>sectores.flatMap(s=>{
       const previos = porSector(r,s,inicial);
       const altas = meses.slice(0,mes).map((m,i)=>movimiento(r,s,i).altas);
@@ -205,29 +205,46 @@ async function poblacion(libro, anio, mes, fin) {
       return [fila('Vigentes a diciembre de '+(anio-1),previos),...altas.map((v,i)=>fila(meses[i],v)),
         ...consolidar('Trimestre',3),...consolidar('Semestre',6),...consolidar('Altas de la gestión al corte',12)];
     })));
-  hoja(libro,'L Población al corte','Movimientos de la gestión y población vigente al cierre',['Regional','Sector','Altas titulares','Altas beneficiarios','Bajas titulares','Bajas beneficiarios','Vigentes titulares','Vigentes beneficiarios','Total vigente'],
+  agregar('L Población al corte','Movimientos de la gestión y población vigente al cierre',['Regional','Sector','Altas titulares','Altas beneficiarios','Bajas titulares','Bajas beneficiarios','Vigentes titulares','Vigentes beneficiarios','Total vigente'],
     regiones.flatMap(r=>sectores.map(s=>{
       const v = porSector(r,s,actual);
       const movs = meses.slice(0,mes).map((_,i)=>movimiento(r,s,i));
       return [r,s,...['altas','bajas'].flatMap(evento=>[0,1].map(tipo=>sumar(movs.map(m=>m[evento][tipo])))),...v,sumar(v)];
     })));
   const tipos = [...new Set(historia.flat().map(f=>f.tipo))];
-  hoja(libro,'M Comparativo','Población protegida al mismo mes de cada gestión',['Regional','Tipo','Población',...anios.map(String)],
+  agregar('M Comparativo','Población protegida al mismo mes de cada gestión',['Regional','Tipo','Población',...anios.map(String)],
     regiones.flatMap(r=>tipos.flatMap(t=>['Titulares','Beneficiarios'].map((grupo,i)=>[r,t,grupo,...historia.map(filas=>contar(filas.filter(f=>f.tipo===t),r)[i])]))));
-  hoja(libro,'N Contraste regional','Conciliación con población reportada por cada regional',['Regional',...anios.slice(1).map(String),'Cifra remitida por regional','Diferencia'],
+  agregar('N Contraste regional','Conciliación con población reportada por cada regional',['Regional',...anios.slice(1).map(String),'Cifra remitida por regional','Diferencia'],
     regiones.map((r,i)=>[r,...historia.slice(1).map(filas=>sumar(contar(filas,r))),null,{formula:'IF(ISNUMBER(H'+(i+4)+'),G'+(i+4)+'-H'+(i+4)+',"")'}]));
 }
 
-async function generar({tipo,gestion,mes}) {
+async function construir({tipo,gestion,mes}, agregar) {
   const anio = Number(gestion), m = Number(mes);
   const hoy = new Intl.DateTimeFormat('en-CA',{timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   if (!['empresas','afiliados'].includes(tipo) || !Number.isInteger(anio) || anio<1900 || anio>2100 ||
       !Number.isInteger(m) || m<1 || m>12 || anio*100+m>Number(hoy.slice(0,7).replace('-',''))) throw new ApiError(400,'periodo_invalido','Revise la gestión y el mes');
-  const libro = new ExcelJS.Workbook();
   const req = solicitudActual();
   const alcance = !req || (esSesionPrincipal(req) && !req.sedeOperacionId) ? 'Consolidado de la base' : 'Alcance de la sede de la sesión';
-  libro.subject = 'Gestión ' + anio + ' · Corte a ' + meses[m-1] + ' · ' + alcance + ' · Fuente: registros disponibles en INTEGRA. Las planillas son declaraciones.';
-  await (tipo==='empresas'?empresas:poblacion)(libro,anio,m,new Date(Date.UTC(anio,m,1)));
+  const descripcion = 'Gestión ' + anio + ' · Corte a ' + meses[m-1] + ' · ' + alcance + ' · Fuente: registros disponibles en INTEGRA. Las planillas son declaraciones.';
+  await (tipo==='empresas'?empresas:poblacion)((...args) => agregar(descripcion, ...args),anio,m,new Date(Date.UTC(anio,m,1)));
+}
+
+async function tablas(query) {
+  const cuadros = [];
+  await construir(query, (_descripcion, nombre, titulo, columnas, filas) => {
+    cuadros.push({ nombre, titulo, columnas, filas: filas.map(fila => fila.map(valor =>
+      valor && typeof valor === 'object' && 'formula' in valor ? valor.result ?? null : valor ?? null
+    )) });
+  });
+  return cuadros;
+}
+
+async function generar(query) {
+  const libro = new ExcelJS.Workbook();
+  await construir(query, (descripcion, ...args) => {
+    libro.subject = descripcion;
+    hoja(libro, ...args);
+  });
   return libro.xlsx.writeBuffer();
 }
-module.exports = { generar };
+module.exports = { generar, tablas };

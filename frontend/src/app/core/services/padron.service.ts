@@ -275,6 +275,12 @@ export class PadronService {
     );
   }
 
+  tablasCuadroAfiliacion(tipo: string, gestion: number, mes: number) {
+    return this.http.get<{data: TablaCuadroAfiliacion[]}>(this.base + '/empresas/reportes/cuadro-nacional/tablas', {
+      params: {tipo, gestion, mes}
+    }).pipe(map(res => res.data));
+  }
+
   cuadroAfiliacion(tipo: string, gestion: number, mes: number) {
     return this.http.get(this.base + '/empresas/reportes/cuadro-nacional', { params: {tipo, gestion, mes}, responseType: 'blob' });
   }
@@ -380,4 +386,11 @@ export class PadronService {
       switchMap(({ data }) => this.http.post(this.base + '/bajas/prorrogas/' + relacionId,
         { institucion, tipoRespaldo, observacion, archivoId: data.id })));
   }
+}
+
+export interface TablaCuadroAfiliacion {
+  nombre: string;
+  titulo: string;
+  columnas: string[];
+  filas: (string | number | null)[][];
 }
