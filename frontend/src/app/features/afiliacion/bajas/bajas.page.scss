@@ -454,9 +454,13 @@
   gap: var(--space-2);
 
   ion-button {
-    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
     margin: 0;
-    white-space: nowrap;
+    white-space: normal;
+    --padding-top: 0.45em;
+    --padding-bottom: 0.45em;
   }
 }
 

@@ -103,6 +103,25 @@ table {
 
 .monto { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+.numero-formulario {
+  box-sizing: border-box;
+  width: 11rem;
+  max-width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  vertical-align: middle;
+
+  &:focus-visible {
+    outline: 2px solid var(--ion-color-primary);
+    outline-offset: 1px;
+  }
+}
+
 .etiqueta {
   display: inline-block;
   padding: 4px 8px;
