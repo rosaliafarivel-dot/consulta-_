@@ -14,7 +14,29 @@ const {
   formatoKm,
 } = require('../../utils/vehiculos');
 
-const INCLUDE = { asignacion: { include: { vehiculo: true, conductor: true } }, entrada: true };
+const SELECT_SALIDA = {
+  id: true,
+  asignacionId: true,
+  fechaHoraSalida: true,
+  kilometrajeSalida: true,
+  destino: true,
+  motivo: true,
+  unidadSolicitante: true,
+  nombreAutoriza: true,
+  valeCombustible: true,
+  litrosCombustible: true,
+  observaciones: true,
+  estado: true,
+  asignacion: {
+    select: {
+      vehiculoId: true,
+      conductorId: true,
+      vehiculo: { select: { id: true, placa: true, marca: true, modelo: true } },
+      conductor: { select: { id: true, nombreCompleto: true, categoriaLicencia: true } },
+    },
+  },
+  entrada: { select: { fechaHoraEntrada: true, kilometrajeEntrada: true, observaciones: true } },
+};
 
 function mapSalida(s) {
   const entrada = s.entrada;
@@ -50,7 +72,7 @@ async function listar({ estado } = {}) {
   const where = estado ? { estado: String(estado) } : {};
   const filas = await prisma.salidaVehiculo.findMany({
     where,
-    include: INCLUDE,
+    select: SELECT_SALIDA,
     orderBy: [{ estado: 'asc' }, { fechaHoraSalida: 'desc' }],
     take: 200,
   });
@@ -58,7 +80,7 @@ async function listar({ estado } = {}) {
 }
 
 async function obtener(id) {
-  const s = await prisma.salidaVehiculo.findUnique({ where: { id: idEntero(id) }, include: INCLUDE });
+  const s = await prisma.salidaVehiculo.findUnique({ where: { id: idEntero(id) }, select: SELECT_SALIDA });
   if (!s) throw noEncontrado('salida_no_encontrada', 'La salida no existe');
   return mapSalida(s);
 }
@@ -67,7 +89,11 @@ async function obtener(id) {
 async function asignacionesDisponibles() {
   const filas = await prisma.asignacionVehiculo.findMany({
     where: { estado: 'activa', salidas: { none: { estado: 'en_curso' } } },
-    include: { vehiculo: true, conductor: true },
+    select: {
+      id: true,
+      vehiculo: { select: { placa: true, marca: true, modelo: true, kilometraje: true } },
+      conductor: { select: { nombreCompleto: true } },
+    },
     orderBy: { vehiculo: { placa: 'asc' } },
   });
   return filas.map((a) => ({
@@ -125,6 +151,7 @@ async function crear(entrada = {}, { usuarioId }) {
         observaciones,
         usuarioRegistroId: Number(usuarioId),
       },
+      select: { id: true },
     });
     return creada.id;
   });
@@ -159,11 +186,13 @@ async function registrarEntrada(id, entrada = {}, { usuarioId }) {
 
     await tx.entradaVehiculo.create({
       data: { salidaId, kilometrajeEntrada, observaciones, usuarioRegistroId: Number(usuarioId) },
+      select: { id: true },
     });
-    await tx.salidaVehiculo.update({ where: { id: salidaId }, data: { estado: 'finalizada' } });
+    await tx.salidaVehiculo.update({ where: { id: salidaId }, data: { estado: 'finalizada' }, select: { id: true } });
     await tx.vehiculo.update({
       where: { id: vehiculo.veh_id },
       data: { kilometraje: Math.max(vehiculo.veh_kilometraje, kilometrajeEntrada) },
+      select: { id: true },
     });
   });
 

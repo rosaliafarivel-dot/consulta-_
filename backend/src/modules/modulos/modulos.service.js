@@ -27,11 +27,17 @@ async function listarModulos({ rolId, usuarioId } = {}) {
  * `menu_rol` la ven todos los roles con acceso al módulo; con filas, sólo esos
  * roles. Sin `rolId` sólo se devuelven las opciones sin restricción.
  */
-async function listarMenusDeModulo(moduloId, rolId) {
+async function listarMenusDeModulo(moduloId, rolId, rolCodigo) {
   const visiblePara = [{ roles: { none: {} } }];
   if (rolId !== undefined && rolId !== null) visiblePara.push({ roles: { some: { rolId: Number(rolId) } } });
+  const esMenuChofer = rolCodigo === 'chofer' && Number(moduloId) === 23;
   const menus = await prisma.itemMenu.findMany({
-    where: { moduloId: Number(moduloId), activo: true, OR: visiblePara },
+    where: {
+      moduloId: Number(moduloId),
+      activo: true,
+      OR: visiblePara,
+      ...(esMenuChofer ? { ruta: { in: ['/vehiculos/flota', '/vehiculos/rastreo'] } } : {}),
+    },
     orderBy: { orden: 'asc' },
   });
   return menus.map(mapMenu);

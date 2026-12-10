@@ -51,6 +51,7 @@ model Usuario {
 
   rol Rol @relation(fields: [rolId], references: [id])
   empresa Empresa? @relation(fields: [empresaId], references: [id])
+  conductor Conductor?
 
   farmadocPerfil               FarmadocPerfil?
   farmadocMovimientosCreados   FarmadocMovimiento[]        @relation("FarmadocMovimientoCreadoPor")
@@ -1910,7 +1911,9 @@ model Conductor {
   estado                   String   @default("activo") @map("cnd_estado") // activo | inactivo
   creadoEn                 DateTime @default(now()) @map("cnd_creado_en")
   actualizadoEn            DateTime @updatedAt @map("cnd_actualizado_en")
+  usuarioId                Int?     @unique @map("cnd_usuario_id")
 
+  usuario      Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
   asignaciones AsignacionVehiculo[]
 
   @@map("conductores")

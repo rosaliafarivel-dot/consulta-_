@@ -59,4 +59,14 @@ function requireRole(...rolesPermitidos) {
   };
 }
 
-module.exports = { authJwt, requireRole };
+function denyRole(...rolesDenegados) {
+  return function checkDeniedRole(req, res, next) {
+    if (!req.usuario) return next(new ApiError(401, 'no_autenticado', 'Falta el token de autenticación'));
+    if (rolesDenegados.includes(req.usuario.rolCodigo)) {
+      return next(new ApiError(403, 'no_autorizado', 'No tiene permiso para consultar este recurso'));
+    }
+    return next();
+  };
+}
+
+module.exports = { authJwt, requireRole, denyRole };

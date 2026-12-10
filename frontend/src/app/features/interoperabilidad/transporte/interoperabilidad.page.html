@@ -1,21 +1,11 @@
 <ion-content>
 <div class="page-header">
   <div class="page-header-left">
-    <h1 class="page-titulo">Interoperabilidad</h1>
-    <p class="page-subtitulo">Transporte HL7 v2 (MLLP) y recepción DICOM (STOW-RS) hacia/desde sistemas externos</p>
+    <h1 class="page-titulo">{{ pestania === 'hl7' ? 'HL7 / LIS' : 'PACS / DICOM' }}</h1>
+    <p class="page-subtitulo" *ngIf="pestania === 'hl7'">Configura el intercambio HL7 v2 y revisa los mensajes enviados al LIS.</p>
+    <p class="page-subtitulo" *ngIf="pestania === 'dicom'">Configura la recepción DICOM y revisa los estudios recibidos desde el PACS.</p>
   </div>
 </div>
-
-<ion-segment [(ngModel)]="pestania" class="segmento-tabs">
-  <ion-segment-button value="hl7">
-    <ion-icon name="pulse-outline"></ion-icon>
-    <ion-label>HL7 / LIS</ion-label>
-  </ion-segment-button>
-  <ion-segment-button value="dicom">
-    <ion-icon name="images-outline"></ion-icon>
-    <ion-label>PACS / DICOM</ion-label>
-  </ion-segment-button>
-</ion-segment>
 
 <div class="cargando-contenedor" *ngIf="cargando">
   <ion-spinner name="crescent"></ion-spinner><p>Cargando configuración...</p>

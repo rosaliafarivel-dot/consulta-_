@@ -4,7 +4,7 @@ const service = require('./vehiculos.service');
 
 const listar = asyncHandler(async (req, res) => {
   const { estado, tipo, q, disponibles } = req.query;
-  res.json({ data: await service.listar({ estado, tipo, q, disponibles: disponibles === '1' || disponibles === 'true' }) });
+  res.json({ data: await service.listar({ estado, tipo, q, disponibles: disponibles === '1' || disponibles === 'true', usuarioId: req.usuario.id, rolCodigo: req.usuario.rolCodigo }) });
 });
 
 const resumen = asyncHandler(async (req, res) => {
@@ -12,7 +12,7 @@ const resumen = asyncHandler(async (req, res) => {
 });
 
 const obtener = asyncHandler(async (req, res) => {
-  res.json({ data: await service.obtener(req.params.id) });
+  res.json({ data: await service.obtener(req.params.id, req.usuario) });
 });
 
 const crear = asyncHandler(async (req, res) => {
@@ -31,7 +31,7 @@ const actualizarUbicacion = asyncHandler(async (req, res) => {
   if (veh_lat === undefined || veh_lng === undefined || !Number.isFinite(lat) || !Number.isFinite(lng)) {
     throw new ApiError(400, 'datos_invalidos', 'veh_lat y veh_lng deben ser coordenadas numéricas');
   }
-  res.json({ data: await service.actualizarUbicacion(req.params.id, lat, lng) });
+  res.json({ data: await service.actualizarUbicacion(req.params.id, lat, lng, req.usuario) });
 });
 
 module.exports = { listar, resumen, obtener, crear, actualizar, actualizarUbicacion };

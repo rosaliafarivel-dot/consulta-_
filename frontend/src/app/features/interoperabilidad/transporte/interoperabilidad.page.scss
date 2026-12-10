@@ -1,0 +1,3 @@
+@use '../comun' as comun;
+
+:host { @include comun.tablas-y-secciones; }

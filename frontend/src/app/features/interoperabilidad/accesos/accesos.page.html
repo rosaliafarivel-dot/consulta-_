@@ -1,0 +1,74 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Bitácora de acceso</h1>
+    <p class="page-subtitulo">Qué pidió cada consumidor de la API, y qué se le respondió</p>
+  </div>
+</div>
+
+<div class="detalle-seccion">
+  <div class="filtros">
+    <ion-item>
+      <ion-label position="stacked">Consumidor</ion-label>
+      <ion-select [(ngModel)]="filtro.tokenId" (ionChange)="cargar()" placeholder="Todos">
+        <ion-select-option [value]="null">Todos</ion-select-option>
+        <ion-select-option *ngFor="let t of tokens" [value]="t.atk_id">{{ t.atk_consumidor }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Desde</ion-label>
+      <ion-input type="date" [(ngModel)]="filtro.desde" (ionBlur)="cargar()"></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-label position="stacked">Hasta</ion-label>
+      <ion-input type="date" [(ngModel)]="filtro.hasta" (ionBlur)="cargar()"></ion-input>
+    </ion-item>
+    <ion-item lines="none">
+      <ion-checkbox slot="start" [(ngModel)]="filtro.soloRechazos"></ion-checkbox>
+      <ion-label>Sólo los rechazados</ion-label>
+    </ion-item>
+    <ion-button fill="outline" color="medium" size="small" (click)="limpiar()">Limpiar</ion-button>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando bitácora...</p>
+</div>
+
+<div class="detalle-seccion" *ngIf="!cargando">
+  <div class="lista-tabla" *ngIf="visibles.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Consumidor</th>
+          <th>Petición</th>
+          <th>Permiso exigido</th>
+          <th>Resultado</th>
+          <th>Duración</th>
+          <th>Origen</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let a of visibles">
+          <td>{{ a.aac_fecha | date:'short' }}</td>
+          <td>
+            {{ a.aac_consumidor ?? 'Sin identificar' }}
+            <div class="nota" *ngIf="a.aac_prefijo">{{ a.aac_prefijo }}…</div>
+          </td>
+          <td class="col-uid">{{ a.aac_metodo }} {{ a.aac_ruta }}</td>
+          <td><span class="chip-scope" *ngIf="a.aac_scope">{{ a.aac_scope }}</span></td>
+          <td><span class="estado-badge" [ngClass]="claseStatus(a.aac_status)">{{ a.aac_status }}</span></td>
+          <td>{{ a.aac_duracion_ms }} ms</td>
+          <td class="col-uid">{{ a.aac_ip }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="visibles.length === 0">
+    <ion-icon name="document-text-outline"></ion-icon>
+    <p>No hay accesos registrados con esos filtros</p>
+  </div>
+</div>
+</ion-content>

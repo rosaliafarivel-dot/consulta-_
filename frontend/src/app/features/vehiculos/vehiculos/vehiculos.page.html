@@ -8,9 +8,9 @@
         <h1 class="page-titulo">Flota y Ambulancias</h1>
         <p class="page-subtitulo">{{ vehiculosFiltrados.length }} {{ vehiculosFiltrados.length === 1 ? 'unidad' : 'unidades' }} en esta vista</p>
       </div>
-      <div class="flota-lista-acciones" *ngIf="puedeGestionar">
-        <ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>{{ filtroCategoria === 'ambulancias' ? 'Nueva Ambulancia' : 'Nuevo Vehículo' }}</ion-button>
-        <ion-button fill="outline" (click)="verMapa()"><ion-icon slot="start" name="map-outline"></ion-icon>GPS de toda la flota</ion-button>
+      <div class="flota-lista-acciones">
+        <ion-button *ngIf="puedeGestionar" (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>{{ filtroCategoria === 'ambulancias' ? 'Nueva Ambulancia' : 'Nuevo Vehículo' }}</ion-button>
+        <ion-button fill="outline" (click)="verMapa()"><ion-icon slot="start" name="map-outline"></ion-icon>{{ esChofer ? 'GPS de mi vehículo' : 'GPS de toda la flota' }}</ion-button>
       </div>
     </div>
 
@@ -83,41 +83,13 @@
     <main class="gps-flota-vista">
       <header class="gps-flota-cabecera">
         <ion-button class="gps-volver" fill="clear" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver a la tabla</ion-button>
-        <div class="gps-titulo"><h1>GPS de toda la flota</h1><p>{{ gpsEnVivoCount }} en vivo · {{ gpsGuardadasCount }} con última ubicación · {{ gpsSinReporteCount }} sin reporte</p></div>
+        <div class="gps-titulo"><h1>{{ esChofer ? 'GPS de mi vehículo asignado' : 'GPS de toda la flota' }}</h1><p>{{ gpsEnVivoCount }} en vivo · {{ gpsGuardadasCount }} con última ubicación · {{ gpsSinReporteCount }} sin reporte</p></div>
         <span class="gps-espaciador"></span>
         <ion-button fill="outline" (click)="cargar()"><ion-icon slot="start" name="refresh-outline"></ion-icon>Actualizar</ion-button>
       </header>
       <div class="gps-panel-mapa">
-        <aside class="gps-panel-lateral">
-          <div class="gps-herramientas">
-            <ion-searchbar [(ngModel)]="gpsBusqueda" (ngModelChange)="actualizarMarcadoresMapa()" [debounce]="150" mode="md" placeholder="Buscar placa o modelo" aria-label="Buscar unidad GPS"></ion-searchbar>
-            <div class="gps-filtros" role="group" aria-label="Filtrar por estado GPS">
-              <button type="button" [attr.aria-pressed]="gpsEstado === 'todos'" (click)="gpsEstado = 'todos'; actualizarMarcadoresMapa()">Todas <b>{{ vehiculosGpsBase.length }}</b></button>
-              <button type="button" [attr.aria-pressed]="gpsEstado === 'live'" (click)="gpsEstado = 'live'; actualizarMarcadoresMapa()">En vivo <b>{{ gpsEnVivoCount }}</b></button>
-              <button type="button" [attr.aria-pressed]="gpsEstado === 'saved'" (click)="gpsEstado = 'saved'; actualizarMarcadoresMapa()">Última ubicación <b>{{ gpsGuardadasCount }}</b></button>
-              <button type="button" [attr.aria-pressed]="gpsEstado === 'none'" (click)="gpsEstado = 'none'; actualizarMarcadoresMapa()">Sin reporte <b>{{ gpsSinReporteCount }}</b></button>
-            </div>
-            <div class="gps-filtros gps-filtro-tipo" role="group" aria-label="Filtrar por tipo de unidad">
-              <button type="button" [attr.aria-pressed]="gpsTipo === 'todos'" (click)="gpsTipo = 'todos'; actualizarMarcadoresMapa()">Toda la flota</button>
-              <button type="button" [attr.aria-pressed]="gpsTipo === 'flota'" (click)="gpsTipo = 'flota'; actualizarMarcadoresMapa()"><i class="gps-punto-flota"></i>Vehículos</button>
-              <button type="button" [attr.aria-pressed]="gpsTipo === 'ambulancias'" (click)="gpsTipo = 'ambulancias'; actualizarMarcadoresMapa()"><i class="gps-punto-ambulancia"></i>Ambulancias</button>
-            </div>
-          </div>
-          <div class="gps-lista-unidades">
-            <article class="gps-unidad" *ngFor="let v of vehiculosMapaFiltrados" [class.gps-unidad-ambulancia]="v.veh_tipo === 'ambulancia'">
-              <button type="button" class="gps-unidad-main" [attr.aria-current]="gpsSeleccionadoId === v.veh_id" (click)="seleccionarVehiculoGps(v.veh_id)">
-                <i class="gps-unidad-punto" [ngClass]="[estadoGpsClase(v), v.veh_tipo === 'ambulancia' ? 'ambulancia' : 'flota']"></i>
-                <span class="gps-unidad-texto"><strong>{{ v.veh_placa }}</strong><small>{{ v.veh_marca }} {{ v.veh_modelo }} · {{ etiquetaTipoGps(v) }}</small></span>
-                <span class="gps-unidad-hora" [class.en-vivo]="ubicacionEsReciente(v)">{{ etiquetaTiempoGps(v) }}</span>
-              </button>
-              <ion-button *ngIf="estadoGps(v) === 'none'" class="gps-reportar-mini" fill="clear" size="small" (click)="registrarUbicacion(v, $event)" aria-label="Reportar posición"><ion-icon slot="icon-only" name="locate-outline"></ion-icon></ion-button>
-            </article>
-            <div class="gps-lista-vacia" *ngIf="vehiculosMapaFiltrados.length === 0">Ninguna unidad coincide con los filtros.</div>
-          </div>
-        </aside>
-        <section class="gps-mapa-area">
-          <div id="mapa-flota-unificada" class="gps-mapa" [class.gps-mapa-oscuro]="gpsTema === 'dark'"></div>
-          <div class="gps-mapa-tiles" role="group" aria-label="Estilo del mapa"><button type="button" [attr.aria-pressed]="gpsTema === 'dark'" (click)="cambiarTemaGps('dark')">Oscuro</button><button type="button" [attr.aria-pressed]="gpsTema === 'light'" (click)="cambiarTemaGps('light')">Claro</button></div>
+        <section class="gps-mapa-area" aria-label="Mapa de ubicación de vehículos">
+          <div id="mapa-flota-unificada" class="gps-mapa"></div>
           <div class="gps-ruta-hint" *ngIf="vehiculoOrigenRuta">Elige el destino haciendo clic en el mapa · <button type="button" (click)="cancelarRutaGps()">Cancelar</button></div>
           <section class="gps-ficha" *ngIf="vehiculoGpsSeleccionado as v">
             <button type="button" class="gps-ficha-cerrar" aria-label="Cerrar ficha" (click)="cerrarFichaGps()">×</button>
@@ -126,6 +98,42 @@
             <dl><dt>Estado</dt><dd>{{ estadoGps(v) === 'live' ? 'GPS en vivo' : estadoGps(v) === 'saved' ? 'Última ubicación guardada' : 'Sin ubicación reportada' }}</dd><ng-container *ngIf="v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null"><dt>Reportó</dt><dd>{{ etiquetaTiempoGps(v) }}</dd><dt>Coordenadas</dt><dd>{{ v.veh_ubicacion_lat | number:'1.5-5' }}, {{ v.veh_ubicacion_lng | number:'1.5-5' }}</dd></ng-container></dl>
             <div class="gps-ficha-acciones"><ion-button *ngIf="v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null" (click)="iniciarRutaGps(v)">Trazar ruta</ion-button><ion-button fill="outline" (click)="registrarUbicacion(v, $event)">{{ estadoGps(v) === 'none' ? 'Reportar posición' : 'Actualizar posición' }}</ion-button></div>
           </section>
+        </section>
+
+        <section class="gps-tabla-section" aria-label="Tabla de vehículos y ambulancias">
+          <header class="gps-tabla-cabecera">
+            <div><h2>{{ esChofer ? 'Mi unidad asignada' : 'Vehículos y ambulancias' }}</h2><p>{{ vehiculosMapaFiltrados.length }} {{ vehiculosMapaFiltrados.length === 1 ? 'unidad visible' : 'unidades visibles' }}</p></div>
+            <div class="gps-herramientas">
+              <ion-searchbar *ngIf="!esChofer" [(ngModel)]="gpsBusqueda" (ngModelChange)="actualizarMarcadoresMapa()" [debounce]="150" mode="md" placeholder="Buscar placa o modelo" aria-label="Buscar unidad GPS"></ion-searchbar>
+              <div class="gps-filtros" role="group" aria-label="Filtrar por estado GPS" *ngIf="!esChofer">
+                <button type="button" [attr.aria-pressed]="gpsEstado === 'todos'" (click)="gpsEstado = 'todos'; actualizarMarcadoresMapa()">Todas <b>{{ vehiculosGpsBase.length }}</b></button>
+                <button type="button" [attr.aria-pressed]="gpsEstado === 'live'" (click)="gpsEstado = 'live'; actualizarMarcadoresMapa()">En vivo <b>{{ gpsEnVivoCount }}</b></button>
+                <button type="button" [attr.aria-pressed]="gpsEstado === 'saved'" (click)="gpsEstado = 'saved'; actualizarMarcadoresMapa()">Última ubicación <b>{{ gpsGuardadasCount }}</b></button>
+                <button type="button" [attr.aria-pressed]="gpsEstado === 'none'" (click)="gpsEstado = 'none'; actualizarMarcadoresMapa()">Sin reporte <b>{{ gpsSinReporteCount }}</b></button>
+              </div>
+              <div class="gps-filtros gps-filtro-tipo" role="group" aria-label="Filtrar por tipo de unidad" *ngIf="puedeGestionar">
+                <button type="button" [attr.aria-pressed]="gpsTipo === 'todos'" (click)="gpsTipo = 'todos'; actualizarMarcadoresMapa()">Toda la flota</button>
+                <button type="button" [attr.aria-pressed]="gpsTipo === 'flota'" (click)="gpsTipo = 'flota'; actualizarMarcadoresMapa()"><i class="gps-punto-flota"></i>Vehículos</button>
+                <button type="button" [attr.aria-pressed]="gpsTipo === 'ambulancias'" (click)="gpsTipo = 'ambulancias'; actualizarMarcadoresMapa()"><i class="gps-punto-ambulancia"></i>Ambulancias</button>
+              </div>
+            </div>
+          </header>
+          <div class="gps-tabla-scroll">
+            <table class="gps-tabla">
+              <thead><tr><th>Unidad</th><th>Tipo</th><th>Estado GPS</th><th>Último reporte</th><th>Ubicación</th><th class="gps-col-acciones">Acción</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let v of vehiculosMapaFiltrados" [class.seleccionado]="gpsSeleccionadoId === v.veh_id" (click)="seleccionarVehiculoGps(v.veh_id)">
+                  <td data-label="Unidad"><span class="gps-tabla-unidad"><i class="gps-unidad-punto" [ngClass]="[estadoGpsClase(v), v.veh_tipo === 'ambulancia' ? 'ambulancia' : 'flota']"></i><span><strong>{{ v.veh_placa }}</strong><small>{{ v.veh_marca }} {{ v.veh_modelo }}</small></span></span></td>
+                  <td data-label="Tipo">{{ etiquetaTipoGps(v) }}</td>
+                  <td data-label="Estado GPS"><span class="gps-estado-texto" [ngClass]="estadoGpsClase(v)"><i class="gps-unidad-punto" [ngClass]="[estadoGpsClase(v), v.veh_tipo === 'ambulancia' ? 'ambulancia' : 'flota']"></i>{{ estadoGps(v) === 'live' ? 'En vivo' : estadoGps(v) === 'saved' ? 'Última ubicación' : 'Sin reporte' }}</span></td>
+                  <td data-label="Último reporte">{{ etiquetaTiempoGps(v) }}</td>
+                  <td data-label="Ubicación"><ng-container *ngIf="v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null; else sinCoordenadas">{{ v.veh_ubicacion_lat | number:'1.4-4' }}, {{ v.veh_ubicacion_lng | number:'1.4-4' }}</ng-container><ng-template #sinCoordenadas>—</ng-template></td>
+                  <td data-label="Acción" class="gps-col-acciones"><ion-button fill="clear" size="small" (click)="seleccionarVehiculoGps(v.veh_id); $event.stopPropagation()"><ion-icon slot="start" name="locate-outline"></ion-icon>Ver en mapa</ion-button><ion-button *ngIf="estadoGps(v) === 'none'" fill="clear" size="small" (click)="registrarUbicacion(v, $event)"><ion-icon slot="start" name="navigate-outline"></ion-icon>Reportar</ion-button></td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="gps-tabla-vacia" *ngIf="vehiculosMapaFiltrados.length === 0">{{ esChofer ? 'No hay un vehículo activo vinculado a tu cuenta. Contacta a administración para asociar tu usuario al conductor.' : 'Ninguna unidad coincide con los filtros.' }}</div>
+          </div>
         </section>
       </div>
     </main>

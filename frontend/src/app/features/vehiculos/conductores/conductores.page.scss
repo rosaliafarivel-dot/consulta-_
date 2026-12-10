@@ -4,6 +4,7 @@
   max-width: 960px;
   margin: 0 auto;
   gap: var(--space-3, 12px);
+  color-scheme: light;
 }
 
 .conductor-seccion {
@@ -78,6 +79,9 @@
     --padding-top: 6px;
     --padding-bottom: 6px;
     --background: var(--surface-raised);
+    --color: var(--text-primary);
+    --placeholder-color: var(--text-tertiary);
+    --placeholder-opacity: 1;
   }
 }
 

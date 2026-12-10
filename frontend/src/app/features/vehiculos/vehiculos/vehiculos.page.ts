@@ -51,7 +51,6 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
   gpsBusqueda = '';
   gpsEstado: 'todos' | 'live' | 'saved' | 'none' = 'todos';
   gpsTipo: 'todos' | 'flota' | 'ambulancias' = 'todos';
-  gpsTema: 'dark' | 'light' = 'dark';
   gpsSeleccionadoId: number | null = null;
 
   private mapa: L.Map | null = null;
@@ -80,6 +79,10 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     return ['admin', 'transporte'].includes(this.authService.obtenerRolActual()?.rls_codigo ?? '');
   }
 
+  get esChofer(): boolean {
+    return this.authService.obtenerRolActual()?.rls_codigo === 'chofer';
+  }
+
   ngOnInit(): void {
     const categoriaInicial = this.route.snapshot.queryParamMap.get('vista');
     if (categoriaInicial === 'ambulancias' || this.route.snapshot.data['categoriaInicial'] === 'ambulancias') {
@@ -101,7 +104,9 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
       }
     });
     this.cargar();
-    this.establecimientoService.listarEstablecimientos().subscribe(l => this.establecimientos = l);
+    if (this.puedeGestionar) {
+      this.establecimientoService.listarEstablecimientos().subscribe(l => this.establecimientos = l);
+    }
   }
 
   ngOnDestroy(): void {
@@ -200,10 +205,6 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
   cerrarFichaGps(): void {
     this.gpsSeleccionadoId = null;
     this.actualizarMarcadoresMapa();
-  }
-
-  cambiarTemaGps(tema: 'dark' | 'light'): void {
-    this.gpsTema = tema;
   }
 
   iniciarRutaGps(v: Vehiculo): void {

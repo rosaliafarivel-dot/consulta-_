@@ -13,7 +13,11 @@
     border: 1px solid var(--ion-color-medium-tint);
     border-radius: 8px;
     --padding-start: 12px;
-    background: var(--ion-background-color);
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    --background: var(--surface-raised);
+    --color: var(--text-primary);
+    --placeholder-color: var(--text-tertiary);
     height: 44px;
     font-size: 0.9rem;
   }
@@ -67,14 +71,9 @@
   border-radius: 20px;
   font-size: 0.78rem;
   font-weight: 500;
-  background: rgba(198, 40, 40, 0.1);
-  color: #C62828;
+  background: var(--status-danger-soft);
+  color: var(--status-danger);
   white-space: nowrap;
-
-  @media (prefers-color-scheme: dark) {
-    background: rgba(198, 40, 40, 0.2);
-    color: #EF9A9A;
-  }
 }
 
 .estado-badge {
@@ -87,13 +86,8 @@
   letter-spacing: 0.04em;
 }
 
-.estado-activo   { background: rgba(76,175,80,0.12); color: #2e7d32; }
-.estado-inactivo { background: rgba(158,158,158,0.15); color: var(--ion-color-medium); }
-
-@media (prefers-color-scheme: dark) {
-  .estado-activo   { background: rgba(76,175,80,0.2); color: #81C784; }
-  .estado-inactivo { background: rgba(158,158,158,0.2); }
-}
+.estado-activo   { background: var(--status-success-soft); color: var(--status-success); }
+.estado-inactivo { background: var(--status-info-soft); color: var(--text-secondary); }
 
 .sin-resultados-tabla {
   padding: 48px 0;

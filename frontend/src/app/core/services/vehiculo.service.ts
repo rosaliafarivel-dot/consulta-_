@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
-  AsignacionDisponible, AsignacionVehiculo, Conductor, Mantenimiento, MantenimientoDetalle,
+  AsignacionDisponible, AsignacionVehiculo, Conductor, CuentaChoferVehiculo, Mantenimiento, MantenimientoDetalle,
   Repuesto, ResumenVehiculos, SalidaVehiculo, Taller, Vehiculo, VehiculoDetalle, VehiculoParaMantenimiento
 } from '../models/vehiculo.model';
 
@@ -43,6 +43,9 @@ export class VehiculoService {
   // ── Conductores ──────────────────────────────────────────────────
   listarConductores(filtros: { estado?: string; q?: string } = {}): Observable<Conductor[]> {
     return this.get('/conductores', filtros);
+  }
+  listarCuentasChofer(conductorId?: number): Observable<CuentaChoferVehiculo[]> {
+    return this.get('/conductores/cuentas-chofer', conductorId ? { conductorId: String(conductorId) } : undefined);
   }
   listarConductoresDisponibles(): Observable<Conductor[]> { return this.get('/conductores', { disponibles: '1' }); }
   crearConductor(datos: Partial<Conductor>): Observable<Conductor> { return this.post('/conductores', datos); }

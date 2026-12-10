@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { AlertController } from '@ionic/angular';
-import { Conductor } from '../../../core/models/vehiculo.model';
+import { Conductor, CuentaChoferVehiculo } from '../../../core/models/vehiculo.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { VehiculoService } from '../../../core/services/vehiculo.service';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -12,7 +12,8 @@ const FORM_VACIO = {
   cnd_categoria_licencia: 'B',
   cnd_fecha_vencimiento_licencia: '',
   cnd_telefono: '',
-  cnd_correo: ''
+  cnd_correo: '',
+  cnd_usuario_id: null as number | null
 };
 
 @Component({
@@ -27,6 +28,7 @@ export class ConductoresPage implements OnInit {
   vista: 'listado' | 'form' = 'listado';
 
   conductores: Conductor[] = [];
+  cuentasChofer: CuentaChoferVehiculo[] = [];
   busqueda = '';
   filtroEstado = '';
 
@@ -76,6 +78,7 @@ export class ConductoresPage implements OnInit {
   abrirNuevo(): void {
     this.editandoId = null;
     this.form = { ...FORM_VACIO };
+    this.cargarCuentasChofer();
     this.vista = 'form';
   }
 
@@ -84,12 +87,34 @@ export class ConductoresPage implements OnInit {
     this.form = {
       cnd_nombre_completo: c.cnd_nombre_completo, cnd_ci: c.cnd_ci, cnd_numero_licencia: c.cnd_numero_licencia,
       cnd_categoria_licencia: c.cnd_categoria_licencia, cnd_fecha_vencimiento_licencia: c.cnd_fecha_vencimiento_licencia,
-      cnd_telefono: c.cnd_telefono ?? '', cnd_correo: c.cnd_correo ?? ''
+      cnd_telefono: c.cnd_telefono ?? '', cnd_correo: c.cnd_correo ?? '', cnd_usuario_id: c.cnd_usuario_id ?? null
     };
+    this.cargarCuentasChofer(c.cnd_id);
     this.vista = 'form';
   }
 
   volver(): void { this.vista = 'listado'; }
+
+  private cargarCuentasChofer(conductorId?: number): void {
+    this.vehiculoService.listarCuentasChofer(conductorId).subscribe({
+      next: cuentas => {
+        this.cuentasChofer = cuentas;
+        if (this.form.cnd_usuario_id && !cuentas.some(c => c.srs_id === this.form.cnd_usuario_id)) {
+          const actual = this.conductores.find(c => c.cnd_id === conductorId);
+          if (actual?.cnd_usuario_id === this.form.cnd_usuario_id) {
+            this.cuentasChofer = [{
+              srs_id: this.form.cnd_usuario_id,
+              srs_nombre: actual.cnd_usuario_nombre?.split(' ')[0] ?? 'Cuenta',
+              srs_apellido: actual.cnd_usuario_nombre?.split(' ').slice(1).join(' ') ?? 'vinculada',
+              srs_usuario: actual.cnd_usuario ?? '',
+              srs_establecimiento_id: null
+            }, ...cuentas];
+          }
+        }
+      },
+      error: () => { this.cuentasChofer = []; this.toastService.error('No se pudieron cargar las cuentas de chofer'); }
+    });
+  }
 
   guardar(): void {
     const f = this.form;

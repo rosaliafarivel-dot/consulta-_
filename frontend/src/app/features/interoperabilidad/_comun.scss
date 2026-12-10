@@ -1,0 +1,117 @@
+// Estilos comunes de las pantallas de interoperabilidad (HL7, DICOM, tokens y
+// bitácora de acceso). Vienen de la pantalla única que agrupaba HL7 y DICOM en
+// pestañas, antes de partirse en cuatro rutas.
+//
+// Mixin y no reglas sueltas, como `afiliacion/_campos.scss`: así cada página
+// decide si los necesita en vez de arrastrarlos por el solo hecho de importar.
+//
+//   @use '../comun' as comun;
+//   :host { @include comun.tablas-y-secciones; }
+
+@mixin tablas-y-secciones {
+  .detalle-seccion {
+    margin: 0 16px 24px;
+    color: var(--text-primary, var(--ion-text-color));
+
+    .detalle-seccion-titulo {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary, var(--ion-color-medium));
+      margin: 0 0 8px;
+      padding-left: 4px;
+    }
+
+    .seccion-ayuda {
+      font-size: 0.85rem;
+      color: var(--text-secondary, var(--ion-color-medium));
+      margin: 0 0 12px;
+      padding-left: 4px;
+    }
+  }
+
+  .detalle-seccion .sin-resultados {
+    min-height: 150px;
+    margin: 8px 0 0;
+    padding: 28px 20px;
+    border: 1px dashed var(--glass-border-soft, var(--ion-border-color));
+    border-radius: 12px;
+    background: var(--surface-raised, var(--ion-item-background));
+  }
+
+  .botones-accion {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 0 8px;
+  }
+
+  // ── Tabla de bitácora ─────────────────────────────────────────────
+  .lista-tabla {
+    overflow-x: auto;
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface-raised, var(--ion-item-background, var(--ion-background-color)));
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+    }
+
+    thead tr {
+      background: var(--surface-sunken, var(--ion-color-light));
+      th {
+        padding: 11px 14px;
+        text-align: left;
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-secondary, var(--ion-color-medium));
+        border-bottom: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+        white-space: nowrap;
+      }
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--glass-border-soft, var(--ion-color-light));
+      &:last-child { border-bottom: none; }
+      &:hover { background: var(--surface-sunken, var(--ion-color-light)); }
+    }
+
+    td { padding: 12px 14px; vertical-align: middle; color: var(--text-primary, var(--ion-text-color)); }
+  }
+
+  .estado-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-transform: capitalize;
+    letter-spacing: 0.02em;
+  }
+
+  .estado-enviado { background: var(--status-success-soft, rgba(76,175,80,0.12)); color: var(--status-success, #2e7d32); }
+  .estado-fallido { background: var(--status-danger-soft, rgba(244,67,54,0.12)); color: var(--status-danger, #c62828); }
+  .estado-pendiente { background: var(--surface-sunken, rgba(158,158,158,0.15)); color: var(--text-secondary, #616161); }
+
+  .mensaje-error {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    color: var(--status-danger, var(--ion-color-danger));
+    max-width: 260px;
+    white-space: normal;
+  }
+
+  .col-uid {
+    font-family: monospace;
+    font-size: 0.78rem;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

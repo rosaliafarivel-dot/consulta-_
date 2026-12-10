@@ -191,6 +191,7 @@ app.use('/api/mantenimientos-vehiculo', mantenimientosVehiculoRoutes);
 app.use('/api/rrhh', rrhhRoutes);
 app.use('/api/incapacidades', incapacidadesRoutes);
 app.use('/api/api-tokens', apiTokensRoutes);
+app.use('/api/interop/v1', interopRoutes);
 app.use('/interop/v1', interopRoutes);
 app.use('/api/formularios', formulariosRoutes);
 app.use('/api/lotes-desvinculacion', lotesRoutes);

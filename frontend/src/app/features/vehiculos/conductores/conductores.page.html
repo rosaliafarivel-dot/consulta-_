@@ -58,6 +58,7 @@
             <span class="estado-badge" [ngClass]="c.cnd_estado === 'activo' ? 'estado-success' : 'estado-neutral'">{{ c.cnd_estado === 'activo' ? 'Activo' : 'Inactivo' }}</span>
           </div>
           <div class="card-veh-meta"><span>CI {{ c.cnd_ci }}</span><span>Lic. {{ c.cnd_numero_licencia }} ({{ c.cnd_categoria_licencia }})</span></div>
+          <div class="card-veh-meta" *ngIf="c.cnd_usuario"><span>Cuenta Chofer · {{ c.cnd_usuario }}</span></div>
           <div class="card-veh-meta">
             <span>Vence {{ c.cnd_fecha_vencimiento_licencia }}</span>
             <span class="estado-badge estado-danger" *ngIf="c.cnd_licencia_vencida">Vencida</span>
@@ -98,6 +99,26 @@
             </app-form-field>
             <app-form-field label="Cédula de identidad" [required]="true" hint="Incluye la extensión del departamento.">
               <ion-input inputmode="numeric" placeholder="Ej. 1234567 LP" [(ngModel)]="form.cnd_ci" name="ci"></ion-input>
+            </app-form-field>
+          </div>
+        </section>
+
+        <section class="conductor-seccion">
+          <div class="seccion-info">
+            <div class="seccion-encabezado">
+              <span class="seccion-icono"><ion-icon name="person-circle-outline"></ion-icon></span>
+              <h2>Acceso al sistema</h2>
+            </div>
+            <p>Vincula la cuenta con rol Chofer para limitar su acceso a su vehículo asignado.</p>
+          </div>
+          <div class="form-grid-conductor">
+            <app-form-field label="Cuenta de chofer" hint="Opcional. Una cuenta solo puede vincularse a un conductor.">
+              <ion-select [(ngModel)]="form.cnd_usuario_id" name="cuentaChofer" interface="popover" placeholder="Sin cuenta vinculada">
+                <ion-select-option [value]="null">Sin cuenta vinculada</ion-select-option>
+                <ion-select-option *ngFor="let cuenta of cuentasChofer" [value]="cuenta.srs_id">
+                  {{ cuenta.srs_nombre }} {{ cuenta.srs_apellido }} · {{ cuenta.srs_usuario }}
+                </ion-select-option>
+              </ion-select>
             </app-form-field>
           </div>
         </section>

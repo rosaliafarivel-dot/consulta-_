@@ -1,0 +1,180 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Tokens de API</h1>
+    <p class="page-subtitulo">Credenciales de los sistemas que consumen la API de interoperabilidad</p>
+  </div>
+  <div class="page-header-right">
+    <ion-button fill="outline" color="medium" routerLink="/interoperabilidad/endpoints">
+      <ion-icon name="code-slash-outline" slot="start"></ion-icon>Referencia de la API
+    </ion-button>
+    <ion-button color="primary" (click)="abrirFormulario()" *ngIf="!formAbierto">
+      <ion-icon name="add-outline" slot="start"></ion-icon>Emitir token
+    </ion-button>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando...</p>
+</div>
+
+<ng-container *ngIf="!cargando">
+
+  <!-- ═══ El token recién emitido: se ve UNA sola vez ═══ -->
+  <div class="aviso-token" *ngIf="recienEmitido">
+    <div class="aviso-token-cabecera">
+      <ion-icon name="key-outline"></ion-icon>
+      <div>
+        <h2>Copie el token ahora</h2>
+        <p>
+          Es la única vez que se muestra: lo que queda guardado es su huella, no el token.
+          Si lo pierde, hay que rotarlo.
+        </p>
+      </div>
+    </div>
+    <code class="token-plano">{{ recienEmitido.atk_token }}</code>
+    <div class="aviso-token-acciones">
+      <ion-button size="small" color="primary" (click)="copiar()">
+        <ion-icon name="copy-outline" slot="start"></ion-icon>Copiar
+      </ion-button>
+      <ion-button size="small" fill="outline" color="medium" routerLink="/interoperabilidad/endpoints">
+        <ion-icon name="code-slash-outline" slot="start"></ion-icon>Ver los endpoints
+      </ion-button>
+      <ion-button size="small" fill="outline" color="medium" (click)="cerrarRecienEmitido()">
+        Ya lo guardé
+      </ion-button>
+    </div>
+  </div>
+
+  <!-- ═══ Emisión ═══ -->
+  <div class="detalle-seccion" *ngIf="formAbierto">
+    <h2 class="detalle-seccion-titulo">Emitir un token</h2>
+    <ion-list>
+      <ion-item>
+        <ion-label position="stacked">Consumidor <ion-text color="danger">*</ion-text></ion-label>
+        <ion-input [(ngModel)]="form.consumidor" placeholder="Ej: Ministerio de Salud — SNIS"></ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Perfil</ion-label>
+        <ion-select [(ngModel)]="form.perfil" (ionChange)="perfilElegido()" placeholder="Elija un perfil para proponer los permisos">
+          <ion-select-option *ngFor="let p of catalogo?.perfiles" [value]="p.codigo">{{ p.nombre }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Tipo <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="form.tipo">
+          <ion-select-option value="institucional">Institucional (ve todo el padrón)</ion-select-option>
+          <ion-select-option value="empresa">Empresa (acotado a una sola)</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item *ngIf="form.tipo === 'empresa'">
+        <ion-label position="stacked">Empresa <ion-text color="danger">*</ion-text></ion-label>
+        <ion-select [(ngModel)]="form.empresaId" placeholder="Elija la empresa">
+          <ion-select-option *ngFor="let e of empresas" [value]="e.mpr_id">{{ e.mpr_razon_social }}</ion-select-option>
+        </ion-select>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Expira el (opcional)</ion-label>
+        <ion-input type="date" [(ngModel)]="form.expiraEn"></ion-input>
+      </ion-item>
+
+      <ion-item>
+        <ion-label position="stacked">Notas (opcional)</ion-label>
+        <ion-input [(ngModel)]="form.notas" placeholder="Para qué se emitió, a quién se le entregó"></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <h2 class="detalle-seccion-titulo con-espacio">Grupos de servicios <ion-text color="danger">*</ion-text></h2>
+    <p class="seccion-ayuda">Sólo lectura. El token no puede escribir nada.</p>
+    <ion-list>
+      <ion-item *ngFor="let s of catalogo?.scopes">
+        <ion-checkbox slot="start"
+          [checked]="form.scopes.includes(s.codigo)"
+          (ionChange)="alternarScope(s.codigo)"></ion-checkbox>
+        <ion-label>
+          <strong>{{ s.codigo }}</strong>
+          <p>{{ s.descripcion }}</p>
+        </ion-label>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion">
+      <ion-button expand="block" color="primary" [disabled]="!formValido || guardando" (click)="emitir()">
+        <ion-icon name="key-outline" slot="start"></ion-icon>Emitir
+      </ion-button>
+      <ion-button expand="block" fill="outline" color="medium" (click)="cerrarFormulario()">Cancelar</ion-button>
+    </div>
+  </div>
+
+  <!-- ═══ Listado ═══ -->
+  <div class="detalle-seccion">
+    <h2 class="detalle-seccion-titulo">Tokens emitidos</h2>
+    <ion-item lines="none" class="item-filtro">
+      <ion-checkbox slot="start" [(ngModel)]="mostrarRevocados"></ion-checkbox>
+      <ion-label>Mostrar también los revocados</ion-label>
+    </ion-item>
+
+    <div class="lista-tabla" *ngIf="tokensVisibles.length > 0">
+      <table>
+        <thead>
+          <tr>
+            <th>Consumidor</th>
+            <th>Alcance</th>
+            <th>Prefijo</th>
+            <th>Permisos</th>
+            <th>Último uso</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let t of tokensVisibles">
+            <td>
+              {{ t.atk_consumidor }}
+              <div class="nota" *ngIf="t.atk_notas">{{ t.atk_notas }}</div>
+            </td>
+            <td>
+              <span *ngIf="t.atk_tipo === 'institucional'">Institucional</span>
+              <span *ngIf="t.atk_tipo === 'empresa'">{{ t.atk_empresa?.mpr_razon_social ?? 'Empresa' }}</span>
+            </td>
+            <td class="col-uid">{{ t.atk_prefijo }}…</td>
+            <td>
+              <span class="chip-scope" *ngFor="let s of t.atk_scopes" [title]="descripcionScope(s)">{{ s }}</span>
+            </td>
+            <td>{{ t.atk_ultimo_uso_en ? (t.atk_ultimo_uso_en | date:'short') : 'Nunca' }}</td>
+            <td>
+              <span class="estado-badge" [ngClass]="t.atk_estado === 'activo' ? 'estado-enviado' : 'estado-fallido'">
+                {{ t.atk_estado }}
+              </span>
+              <div class="nota" *ngIf="t.atk_expira_en">Expira {{ t.atk_expira_en | date:'shortDate' }}</div>
+            </td>
+            <td class="col-acciones">
+              <ion-button size="small" fill="outline" color="warning"
+                [disabled]="procesando === t.atk_id"
+                (click)="rotar(t)">
+                <ion-icon name="refresh-outline" slot="start"></ion-icon>Rotar
+              </ion-button>
+              <ion-button size="small" fill="outline" color="danger"
+                *ngIf="t.atk_estado === 'activo'"
+                [disabled]="procesando === t.atk_id"
+                (click)="revocar(t)">
+                <ion-icon name="ban-outline" slot="start"></ion-icon>Revocar
+              </ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sin-resultados" *ngIf="tokensVisibles.length === 0">
+      <ion-icon name="key-outline"></ion-icon>
+      <p>No hay tokens emitidos</p>
+    </div>
+  </div>
+
+</ng-container>
+</ion-content>

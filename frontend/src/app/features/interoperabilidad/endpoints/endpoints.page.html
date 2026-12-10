@@ -1,0 +1,179 @@
+<ion-content>
+<div class="page-header">
+  <div class="page-header-left">
+    <h1 class="page-titulo">Referencia de la API</h1>
+    <p class="page-subtitulo">Qué endpoints hay, qué devuelven y con qué permiso</p>
+  </div>
+</div>
+
+<div class="cargando-contenedor" *ngIf="cargando">
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando referencia...</p>
+</div>
+
+<ng-container *ngIf="!cargando && catalogo">
+
+  <!-- ═══ Cómo autenticar ═══ -->
+  <div class="detalle-seccion">
+    <h2 class="detalle-seccion-titulo">Cómo se llama a la API</h2>
+    <div class="tarjeta-auth">
+      <dl>
+        <dt>Base</dt>
+        <dd><code>{{ catalogo.base }}</code></dd>
+        <dt>Encabezado</dt>
+        <dd><code>{{ catalogo.autenticacion.encabezado }}</code></dd>
+        <dt>Formato del token</dt>
+        <dd><code>{{ catalogo.autenticacion.formato }}</code></dd>
+      </dl>
+      <p class="nota-auth">{{ catalogo.autenticacion.nota }}</p>
+      <p class="aviso-lectura" *ngIf="catalogo.soloLectura">
+        <ion-icon name="eye-outline"></ion-icon>
+        <span>
+          La API es de <strong>sólo lectura</strong>: todos los endpoints son <code>GET</code> y
+          ninguno recibe cuerpo de petición. Los parámetros viajan en la ruta o en el query.
+        </span>
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══ Buscador ═══ -->
+  <div class="detalle-seccion">
+    <ion-searchbar
+      [(ngModel)]="filtro"
+      placeholder="Buscar por ruta, descripción o permiso"
+      class="buscador"></ion-searchbar>
+  </div>
+
+  <!-- ═══ Endpoints ═══ -->
+  <div class="detalle-seccion" *ngFor="let grupo of gruposVisibles">
+    <h2 class="detalle-seccion-titulo">{{ grupo.nombre }}</h2>
+
+    <div class="endpoint" *ngFor="let e of grupo.endpoints" [class.abierto]="estaAbierto(e)">
+
+      <button type="button" class="endpoint-cabecera" (click)="alternar(e)">
+        <span class="metodo">{{ e.metodo }}</span>
+        <code class="ruta">{{ rutaCompleta(e) }}</code>
+        <span class="resumen">{{ e.resumen }}</span>
+        <span class="chip-scope" *ngIf="e.scope">{{ e.scope }}</span>
+        <span class="chip-scope sin-scope" *ngIf="!e.scope">sin permiso extra</span>
+        <ion-icon [name]="estaAbierto(e) ? 'chevron-up-outline' : 'chevron-down-outline'"></ion-icon>
+      </button>
+
+      <div class="endpoint-cuerpo" *ngIf="estaAbierto(e)">
+        <p class="endpoint-descripcion">{{ e.descripcion }}</p>
+
+        <!-- Parámetros de ruta -->
+        <ng-container *ngIf="parametrosDe(e, 'ruta').length > 0">
+          <h3 class="sub-titulo">Parámetros de la ruta</h3>
+          <div class="lista-tabla">
+            <table>
+              <thead>
+                <tr><th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Ejemplo</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of parametrosDe(e, 'ruta')">
+                  <td><code>{{ p.nombre }}</code> <span class="req">obligatorio</span></td>
+                  <td>{{ p.tipo }}</td>
+                  <td>{{ p.descripcion }}</td>
+                  <td><code>{{ p.ejemplo }}</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+
+        <!-- Parámetros de query -->
+        <ng-container *ngIf="parametrosDe(e, 'query').length > 0">
+          <h3 class="sub-titulo">Parámetros de consulta</h3>
+          <div class="lista-tabla">
+            <table>
+              <thead>
+                <tr><th>Nombre</th><th>Tipo</th><th>Descripción</th><th>Ejemplo</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of parametrosDe(e, 'query')">
+                  <td>
+                    <code>{{ p.nombre }}</code>
+                    <span class="req" *ngIf="p.requerido">obligatorio</span>
+                  </td>
+                  <td>{{ p.tipo }}</td>
+                  <td>{{ p.descripcion }}</td>
+                  <td><code>{{ p.ejemplo }}</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+
+        <p class="sin-parametros" *ngIf="e.parametros.length === 0">
+          No toma parámetros.
+        </p>
+
+        <!-- Cuerpo: siempre ninguno, y se dice -->
+        <h3 class="sub-titulo">Cuerpo de la petición</h3>
+        <p class="sin-cuerpo">
+          Ninguno. <code>{{ e.metodo }}</code> no lleva cuerpo; use los parámetros de arriba.
+        </p>
+
+        <!-- Respuesta / curl -->
+        <div class="pestanias">
+          <button type="button" [class.activa]="vista === 'respuesta'" (click)="vista = 'respuesta'">
+            Respuesta de ejemplo
+          </button>
+          <button type="button" [class.activa]="vista === 'curl'" (click)="vista = 'curl'">
+            Llamada de ejemplo
+          </button>
+        </div>
+
+        <div class="bloque-codigo" *ngIf="vista === 'respuesta'">
+          <div class="bloque-cabecera">
+            <span>200 OK · application/json</span>
+            <ion-button size="small" fill="clear" (click)="copiar(comoJson(e.ejemploRespuesta), 'Ejemplo')">
+              <ion-icon name="copy-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+          </div>
+          <pre>{{ comoJson(e.ejemploRespuesta) }}</pre>
+        </div>
+
+        <div class="bloque-codigo" *ngIf="vista === 'curl'">
+          <div class="bloque-cabecera">
+            <span>Reemplace <code>$TOKEN</code> y el servidor</span>
+            <ion-button size="small" fill="clear" (click)="copiar(e.curl, 'Comando')">
+              <ion-icon name="copy-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+          </div>
+          <pre>{{ e.curl }}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sin-resultados" *ngIf="gruposVisibles.length === 0">
+    <ion-icon name="search-outline"></ion-icon>
+    <p>Ningún endpoint coincide con «{{ filtro }}»</p>
+  </div>
+
+  <!-- ═══ Errores ═══ -->
+  <div class="detalle-seccion">
+    <h2 class="detalle-seccion-titulo">Errores</h2>
+    <p class="seccion-ayuda">
+      Cualquier endpoint puede devolverlos. La respuesta de error siempre tiene la forma
+      <code>{{ '{' }} "error": {{ '{' }} "code", "message" {{ '}' }} {{ '}' }}</code>.
+    </p>
+    <div class="lista-tabla">
+      <table>
+        <thead>
+          <tr><th>Status</th><th>Código</th><th>Cuándo ocurre</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let err of catalogo.errores">
+            <td><span class="estado-badge" [ngClass]="err.status < 500 ? 'estado-pendiente' : 'estado-fallido'">{{ err.status }}</span></td>
+            <td><code>{{ err.code }}</code></td>
+            <td>{{ err.cuando }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</ng-container>
+</ion-content>

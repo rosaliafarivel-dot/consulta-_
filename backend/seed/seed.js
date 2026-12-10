@@ -108,6 +108,14 @@ async function seedModulos() {
       });
     }
   }
+  const rolChofer = await prisma.rol.findUnique({ where: { codigo: 'chofer' }, select: { id: true } });
+  if (rolChofer) {
+    await prisma.moduloRol.upsert({
+      where: { moduloId_rolId: { moduloId: 23, rolId: rolChofer.id } },
+      update: {},
+      create: { moduloId: 23, rolId: rolChofer.id },
+    });
+  }
   console.log(`Módulos migrados: ${modulos.length}`);
 }
 

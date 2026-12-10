@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { forkJoin } from 'rxjs';
 import { AsignacionVehiculo, Conductor, Vehiculo } from '../../../core/models/vehiculo.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { VehiculoService } from '../../../core/services/vehiculo.service';
@@ -46,9 +47,22 @@ export class AsignacionesPage implements OnInit {
 
   abrirNueva(): void {
     this.form = { asv_vehiculo_id: null, asv_conductor_id: null, asv_observaciones_inicio: '' };
-    this.vehiculoService.listarVehiculos({ estado: 'disponible' }).subscribe(l => this.vehiculosDisponibles = l);
-    this.vehiculoService.listarConductoresDisponibles().subscribe(l => this.conductoresDisponibles = l);
+    this.vehiculosDisponibles = [];
+    this.conductoresDisponibles = [];
     this.vista = 'nueva';
+    forkJoin({
+      vehiculos: this.vehiculoService.listarVehiculos({ estado: 'disponible' }),
+      conductores: this.vehiculoService.listarConductoresDisponibles(),
+      asignaciones: this.vehiculoService.listarAsignaciones('activa')
+    }).subscribe({
+      next: ({ vehiculos, conductores, asignaciones }) => {
+        const vehiculosOcupados = new Set(asignaciones.map(a => a.asv_vehiculo_id));
+        const conductoresOcupados = new Set(asignaciones.map(a => a.asv_conductor_id));
+        this.vehiculosDisponibles = vehiculos.filter(v => v.veh_estado === 'disponible' && !vehiculosOcupados.has(v.veh_id));
+        this.conductoresDisponibles = conductores.filter(c => c.cnd_estado === 'activo' && !c.cnd_licencia_vencida && !conductoresOcupados.has(c.cnd_id));
+      },
+      error: () => this.toastService.error('No se pudieron cargar las opciones disponibles para la asignación')
+    });
   }
 
   volver(): void { this.vista = 'listado'; }

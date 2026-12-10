@@ -74,7 +74,18 @@ export interface Conductor {
   cnd_licencia_vencida: boolean;
   cnd_telefono: string | null;
   cnd_correo: string | null;
+  cnd_usuario_id?: number | null;
+  cnd_usuario_nombre?: string | null;
+  cnd_usuario?: string | null;
   cnd_estado: EstadoConductor;
+}
+
+export interface CuentaChoferVehiculo {
+  srs_id: number;
+  srs_nombre: string;
+  srs_apellido: string;
+  srs_usuario: string;
+  srs_establecimiento_id: number | null;
 }
 
 export interface AsignacionVehiculo {

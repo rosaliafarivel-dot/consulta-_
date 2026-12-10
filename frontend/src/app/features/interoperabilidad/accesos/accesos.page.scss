@@ -1,0 +1,30 @@
+@use '../comun' as comun;
+
+:host { @include comun.tablas-y-secciones; }
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+
+  ion-item { flex: 1 1 200px; --padding-start: 4px; }
+  ion-button { flex: 0 0 auto; margin-bottom: 8px; }
+}
+
+.chip-scope {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-sunken, var(--ion-color-light));
+  font-size: 0.7rem;
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.nota {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-family: monospace;
+  color: var(--ion-color-medium);
+}

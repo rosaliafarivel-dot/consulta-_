@@ -48,6 +48,10 @@ const routes: Routes = [
       { path: 'rrhh', loadChildren: () => import('./features/rrhh/rrhh.module').then(m => m.RrhhModule) },
       { path: 'ambulancias', redirectTo: '/vehiculos/rastreo', pathMatch: 'prefix' },
       { path: 'trabajo-social', loadChildren: () => import('./features/trabajo-social/trabajo-social.module').then(m => m.TrabajoSocialModule) },
+      // Rutas antiguas de Interoperabilidad redirigen al módulo independiente.
+      { path: 'configurar/interoperabilidad/:seccion', redirectTo: '/interoperabilidad/:seccion' },
+      { path: 'configurar/interoperabilidad', redirectTo: '/interoperabilidad', pathMatch: 'full' },
+      { path: 'interoperabilidad', loadChildren: () => import('./features/interoperabilidad/interoperabilidad.module').then(m => m.InteroperabilidadModule) },
       { path: 'configurar', loadChildren: () => import('./features/configurar/configurar.module').then(m => m.ConfigurarModule) },
       { path: 'vacunacion', loadChildren: () => import('./features/vacunacion/vacunacion.module').then(m => m.VacunacionModule) },
       { path: 'banco-sangre', loadChildren: () => import('./features/banco-sangre/banco-sangre.module').then(m => m.BancoSangreModule) },

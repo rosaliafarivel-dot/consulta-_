@@ -1,0 +1,223 @@
+@use '../comun' as comun;
+
+:host { @include comun.tablas-y-secciones; }
+
+code {
+  font-family: monospace;
+  font-size: 0.82em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-sunken, var(--ion-color-light));
+}
+
+.sub-titulo {
+  margin: 18px 0 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary, var(--ion-color-medium));
+}
+
+// ── Cómo autenticar ───────────────────────────────────────────────
+.tarjeta-auth {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-raised, var(--ion-item-background, var(--ion-background-color)));
+  border: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+
+  dl {
+    display: grid;
+    // La etiqueta se ajusta a su contenido y el valor toma el resto.
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0 0 12px;
+
+    dt { font-size: 0.78rem; color: var(--text-secondary, var(--ion-color-medium)); }
+    dd { margin: 0; word-break: break-all; }
+  }
+
+  .nota-auth {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-secondary, var(--ion-color-medium));
+  }
+}
+
+.aviso-lectura {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--status-success-soft, rgba(0, 121, 107, 0.08));
+  font-size: 0.84rem;
+
+  ion-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 2px; color: var(--status-success, #00796b); }
+}
+
+.buscador {
+  padding: 0;
+  --box-shadow: none;
+  --background: var(--surface-raised, var(--ion-color-light));
+}
+
+// ── Un endpoint ───────────────────────────────────────────────────
+.endpoint {
+  border: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: var(--surface-raised, var(--ion-item-background, var(--ion-background-color)));
+
+  &.abierto { border-color: var(--brand-primary, var(--ion-color-primary)); }
+}
+
+.endpoint-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+
+  &:hover { background: var(--surface-sunken, var(--ion-color-light)); }
+
+  .metodo {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--status-success-soft, rgba(0, 121, 107, 0.14));
+    color: var(--status-success, #00695c);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .ruta {
+    flex-shrink: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  .resumen {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary, var(--ion-color-medium));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  ion-icon { flex-shrink: 0; color: var(--text-secondary, var(--ion-color-medium)); }
+}
+
+// En pantalla angosta la cabecera se apila: si no, la ruta se parte y no se lee.
+@media (max-width: 768px) {
+  .endpoint-cabecera {
+    flex-wrap: wrap;
+    .resumen { flex-basis: 100%; white-space: normal; }
+  }
+}
+
+.endpoint-cuerpo {
+  padding: 4px 14px 16px;
+  border-top: 1px solid var(--glass-border-soft, var(--ion-color-light));
+}
+
+.endpoint-descripcion {
+  margin: 12px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.chip-scope {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-sunken, var(--ion-color-light));
+  font-size: 0.68rem;
+  font-family: monospace;
+  white-space: nowrap;
+
+  &.sin-scope { font-family: inherit; font-style: italic; color: var(--text-secondary, var(--ion-color-medium)); }
+}
+
+.req {
+  margin-left: 6px;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--status-danger, var(--ion-color-danger));
+}
+
+.sin-parametros,
+.sin-cuerpo {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary, var(--ion-color-medium));
+}
+
+// ── Respuesta y curl ──────────────────────────────────────────────
+.pestanias {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 0;
+  border-bottom: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+
+  button {
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, var(--ion-color-medium));
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &.activa {
+      color: var(--ion-color-primary);
+      border-bottom-color: var(--ion-color-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.bloque-codigo {
+  margin-top: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-sunken, var(--ion-color-light));
+
+  .bloque-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px 4px 12px;
+    border-bottom: 1px solid var(--glass-border-soft, var(--ion-color-light-shade));
+    font-size: 0.72rem;
+    color: var(--text-secondary, var(--ion-color-medium));
+
+    ion-button { --padding-start: 6px; --padding-end: 6px; margin: 0; height: 28px; }
+  }
+
+  pre {
+    margin: 0;
+    padding: 12px;
+    // El JSON se desborda a lo ancho: se deja scrollear en vez de partir las
+    // líneas, que rompería la sangría y haría el ejemplo menos legible.
+    overflow-x: auto;
+    font-family: monospace;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+}

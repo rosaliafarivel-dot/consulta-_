@@ -16,7 +16,13 @@ const {
 // Estados en los que un vehículo puede quedar al cerrar su asignación.
 const ESTADOS_AL_CERRAR = ['disponible', 'en_mantenimiento', 'fuera_de_servicio'];
 
-const INCLUDE = { vehiculo: true, conductor: true };
+const INCLUDE = {
+  vehiculo: true,
+  // La vista de asignaciones solo necesita estos datos. Seleccionar todas las
+  // columnas del conductor hacía fallar la lista antes de aplicar migraciones
+  // aditivas pendientes en instalaciones actualizadas por etapas.
+  conductor: { select: { id: true, nombreCompleto: true, ci: true } },
+};
 
 function mapAsignacion(a) {
   return {

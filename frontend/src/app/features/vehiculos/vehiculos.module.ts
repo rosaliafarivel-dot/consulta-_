@@ -12,11 +12,13 @@ import { TalleresPage } from './talleres/talleres.page';
 import { RepuestosPage } from './repuestos/repuestos.page';
 import { PersonalAmbulanciaPage } from '../ambulancias/personal/personal.page';
 import { ProgramacionPage as ProgramacionAmbulanciasPage } from '../ambulancias/programacion/programacion.page';
+import { ChoferFlotaGuard } from './chofer-flota.guard';
 
 const routes: Routes = [
   {
     path: '',
     component: VehiculosPage,
+    canActivateChild: [ChoferFlotaGuard],
     children: [
       { path: 'dashboard',    component: DashboardVehiculosPage },
       { path: 'flota',        component: VehiculosListaPage },

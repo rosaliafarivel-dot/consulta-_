@@ -1,0 +1,88 @@
+@use '../comun' as comun;
+
+:host { @include comun.tablas-y-secciones; }
+
+.detalle-seccion-titulo.con-espacio { margin-top: 20px; }
+
+.item-filtro { margin-bottom: 8px; --padding-start: 4px; }
+
+// ── El token recién emitido ───────────────────────────────────────
+// Panel que no se va solo: se cierra a mano. El token existe una sola vez y un
+// aviso que se desvanece se lleva la credencial con él.
+.aviso-token {
+  margin: 0 16px 24px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ion-color-warning);
+  background: color-mix(in srgb, var(--status-warning, #f9a825) 9%, var(--surface-raised));
+
+  .aviso-token-cabecera {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+
+    ion-icon {
+      font-size: 1.5rem;
+      color: var(--status-warning, var(--ion-color-warning));
+      flex-shrink: 0;
+    }
+
+    h2 {
+      margin: 0 0 4px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text-secondary, var(--ion-color-medium));
+    }
+  }
+}
+
+.token-plano {
+  display: block;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-sunken, var(--ion-color-light));
+  color: var(--text-primary, var(--ion-text-color));
+  font-family: monospace;
+  font-size: 0.82rem;
+  // El token es largo: que corte en varias líneas y se pueda seleccionar entero,
+  // en vez de recortarse con puntos suspensivos.
+  word-break: break-all;
+  user-select: all;
+}
+
+.aviso-token-acciones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+// ── Listado ───────────────────────────────────────────────────────
+.chip-scope {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-sunken, var(--ion-color-light));
+  font-size: 0.7rem;
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.nota {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--text-secondary, var(--ion-color-medium));
+  max-width: 220px;
+  white-space: normal;
+}
+
+.col-acciones {
+  white-space: nowrap;
+  ion-button { margin-right: 4px; }
+}

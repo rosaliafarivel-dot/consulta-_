@@ -13,7 +13,7 @@ const listar = asyncHandler(async (req, res) => {
 });
 
 const menusDeModulo = asyncHandler(async (req, res) => {
-  const data = await service.listarMenusDeModulo(req.params.id, req.usuario?.rolId);
+  const data = await service.listarMenusDeModulo(req.params.id, req.usuario?.rolId, req.usuario?.rolCodigo);
   res.json({ data });
 });
 

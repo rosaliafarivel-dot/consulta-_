@@ -333,6 +333,20 @@
       "mdl_activo": true
     },
     {
+      "mdl_id": 36,
+      "mdl_nombre": "Interoperabilidad",
+      "mdl_descripcion": "Administración de la API REST y conexión con sistemas externos autorizados",
+      "mdl_icono": "git-network-outline",
+      "mdl_ruta": "/interoperabilidad",
+      "mdl_orden": 25,
+      "mdl_color": "#1976D2",
+      "mdl_roles": [
+        1
+      ],
+      "mdl_grupo": "Administración",
+      "mdl_activo": true
+    },
+    {
       "mdl_id": 23,
       "mdl_nombre": "Flota y Ambulancias",
       "mdl_descripcion": "Gestión unificada de vehículos, ambulancias, personal, servicios y rastreo GPS",
@@ -355,7 +369,7 @@
       "mdl_descripcion": "Inventario de bienes, custodios, asignaciones, salidas y bajas",
       "mdl_icono": "cube-outline",
       "mdl_ruta": "/activos",
-      "mdl_orden": 25,
+      "mdl_orden": 26,
       "mdl_color": "#B8860B",
       "mdl_roles": [
         1,
@@ -371,7 +385,7 @@
       "mdl_descripcion": "Punto de venta, pedidos de cocina, caja, inventario y promociones de la cafetería",
       "mdl_icono": "cafe-outline",
       "mdl_ruta": "/cafeteria",
-      "mdl_orden": 26,
+      "mdl_orden": 27,
       "mdl_color": "#6D4C41",
       "mdl_roles": [
         1,
@@ -403,7 +417,7 @@
       "mdl_descripcion": "Almacén central: existencias por lote, notas de ingreso y salida, kardex y cierre mensual valorado",
       "mdl_icono": "file-tray-stacked-outline",
       "mdl_ruta": "/inventario-institucional",
-      "mdl_orden": 27,
+      "mdl_orden": 28,
       "mdl_color": "#0B3D62",
       "mdl_roles": [
         1,

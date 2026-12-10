@@ -105,10 +105,19 @@ async function existenteOFalla(id, cliente = prisma) {
 }
 
 // ── Consultas ───────────────────────────────────────────────────────
-async function listar({ estado, tipo, q, disponibles } = {}) {
+async function listar({ estado, tipo, q, disponibles, usuarioId, rolCodigo } = {}) {
   const where = {};
-  if (disponibles) where.estado = 'disponible';
+  const condiciones = [];
+  if (disponibles || String(estado) === 'disponible') {
+    condiciones.push({ estado: 'disponible', asignaciones: { none: { estado: 'activa' } } });
+  }
   else if (estado) where.estado = String(estado);
+  if (rolCodigo === 'chofer') {
+    const id = Number(usuarioId);
+    if (!Number.isSafeInteger(id) || id < 1) return [];
+    condiciones.push({ asignaciones: { some: { estado: 'activa', conductor: { usuarioId: id } } } });
+  }
+  if (condiciones.length) where.AND = condiciones;
   if (tipo) where.tipo = String(tipo);
   const busqueda = texto(q);
   if (busqueda) {
@@ -119,14 +128,19 @@ async function listar({ estado, tipo, q, disponibles } = {}) {
 }
 
 /** Detalle + asignación activa (si la hay) y últimas salidas del vehículo. */
-async function obtener(id) {
-  const v = await existenteOFalla(id);
+async function obtener(id, { usuarioId, rolCodigo } = {}) {
+  const v = rolCodigo === 'chofer'
+    ? await prisma.vehiculo.findFirst({
+        where: { id: Number(id), asignaciones: { some: { estado: 'activa', conductor: { usuarioId: Number(usuarioId) } } } },
+      })
+    : await existenteOFalla(id);
+  if (!v) throw noEncontrado('vehiculo_no_encontrado', 'El vehículo no existe o no está asignado a esta cuenta');
   const ambulancia = v.tipo === 'ambulancia'
     ? await prisma.ambulancia.findFirst({ where: { vehiculoId: v.id } })
     : null;
   const activa = await prisma.asignacionVehiculo.findFirst({
     where: { vehiculoId: v.id, estado: 'activa' },
-    include: { conductor: true },
+    include: { conductor: { select: { id: true, nombreCompleto: true } } },
   });
   const abierto = await prisma.mantenimiento.findFirst({
     where: { vehiculoId: v.id, estado: 'en_proceso' },
@@ -298,11 +312,16 @@ async function actualizar(id, entrada) {
   }
 }
 
-async function actualizarUbicacion(id, lat, lng) {
+async function actualizarUbicacion(id, lat, lng, { usuarioId, rolCodigo } = {}) {
   if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
     throw invalido('Latitud/longitud fuera de rango', 'ubicacion_invalida');
   }
-  const actual = await existenteOFalla(id);
+  const actual = rolCodigo === 'chofer'
+    ? await prisma.vehiculo.findFirst({
+        where: { id: Number(id), asignaciones: { some: { estado: 'activa', conductor: { usuarioId: Number(usuarioId) } } } },
+      })
+    : await existenteOFalla(id);
+  if (!actual) throw noEncontrado('vehiculo_no_encontrado', 'El vehículo no existe o no está asignado a esta cuenta');
   const actualizado = await prisma.vehiculo.update({
     where: { id: actual.id },
     data: { ubicacionLat: lat, ubicacionLng: lng, ubicacionActualizadaEn: new Date() },

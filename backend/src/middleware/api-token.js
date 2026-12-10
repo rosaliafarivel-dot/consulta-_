@@ -4,7 +4,7 @@ const ApiError = require('../utils/api-error');
 
 function registrar(req, res, tokenId, scope) {
   const inicio = Date.now();
-  res.on('finish', () => prisma.accesoApi.create({ data: { tokenId, metodo: req.method, ruta: req.originalUrl.split('?')[0], scope: scope || null, status: res.statusCode, duracionMs: Date.now() - inicio, ip: req.ip || req.socket?.remoteAddress || 'desconocida', userAgent: req.get('user-agent') || null } }).catch(() => {}));
+  res.on('finish', () => prisma.accesoApi.create({ data: { tokenId, metodo: req.method, ruta: req.originalUrl.split('?')[0], scope: scope || req.apiScope || null, status: res.statusCode, duracionMs: Date.now() - inicio, ip: req.ip || req.socket?.remoteAddress || 'desconocida', userAgent: req.get('user-agent') || null } }).catch(() => {}));
 }
 async function autenticarApiToken(req, res, next) {
   try {
@@ -23,5 +23,5 @@ async function autenticarApiToken(req, res, next) {
     next();
   } catch (error) { next(error); }
 }
-function requireScope(scope) { return (req, res, next) => { if (!req.apiToken?.scopes.includes(scope)) return next(new ApiError(403, 'scope_insuficiente', `El token no tiene el permiso ${scope}`)); req.apiScope = scope; next(); }; }
+function requireScope(scope) { return (req, res, next) => { req.apiScope = scope; if (!req.apiToken?.scopes.includes(scope)) return next(new ApiError(403, 'scope_insuficiente', `El token no tiene el permiso ${scope}`)); next(); }; }
 module.exports = { autenticarApiToken, requireScope };

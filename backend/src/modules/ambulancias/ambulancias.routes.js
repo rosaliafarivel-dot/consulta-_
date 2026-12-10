@@ -1,23 +1,24 @@
 const { Router } = require('express');
-const { authJwt } = require('../../middleware/auth-jwt');
+const { authJwt, requireRole, denyRole } = require('../../middleware/auth-jwt');
+const { ROLES_GESTION } = require('../../utils/vehiculos');
 const controller = require('./ambulancias.controller');
 
 const router = Router();
 
-router.get('/', authJwt, controller.listar);
-router.post('/', authJwt, controller.crear);
-router.put('/:id', authJwt, controller.actualizar);
-router.put('/:id/ubicacion', authJwt, controller.actualizarUbicacion);
+router.get('/', authJwt, denyRole('chofer'), controller.listar);
+router.post('/', authJwt, requireRole(...ROLES_GESTION), controller.crear);
+router.put('/:id', authJwt, requireRole(...ROLES_GESTION), controller.actualizar);
+router.put('/:id/ubicacion', authJwt, requireRole(...ROLES_GESTION), controller.actualizarUbicacion);
 
-router.get('/personal', authJwt, controller.listarPersonal);
-router.post('/personal', authJwt, controller.crearPersonal);
-router.put('/personal/:id', authJwt, controller.actualizarPersonal);
+router.get('/personal', authJwt, denyRole('chofer'), controller.listarPersonal);
+router.post('/personal', authJwt, requireRole(...ROLES_GESTION), controller.crearPersonal);
+router.put('/personal/:id', authJwt, requireRole(...ROLES_GESTION), controller.actualizarPersonal);
 
-router.get('/programacion', authJwt, controller.listarProgramacion);
-router.get('/programacion-vehiculos', authJwt, controller.listarProgramacionVehiculos);
-router.post('/programacion-vehiculos/:vehiculoId', authJwt, controller.crearProgramacionVehiculo);
-router.post('/:ambulanciaId/programacion', authJwt, controller.crearProgramacion);
-router.put('/programacion/:id', authJwt, controller.actualizarProgramacion);
-router.delete('/programacion/:id', authJwt, controller.eliminarProgramacion);
+router.get('/programacion', authJwt, denyRole('chofer'), controller.listarProgramacion);
+router.get('/programacion-vehiculos', authJwt, denyRole('chofer'), controller.listarProgramacionVehiculos);
+router.post('/programacion-vehiculos/:vehiculoId', authJwt, requireRole(...ROLES_GESTION), controller.crearProgramacionVehiculo);
+router.post('/:ambulanciaId/programacion', authJwt, requireRole(...ROLES_GESTION), controller.crearProgramacion);
+router.put('/programacion/:id', authJwt, requireRole(...ROLES_GESTION), controller.actualizarProgramacion);
+router.delete('/programacion/:id', authJwt, requireRole(...ROLES_GESTION), controller.eliminarProgramacion);
 
 module.exports = router;

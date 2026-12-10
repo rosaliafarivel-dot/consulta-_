@@ -2,9 +2,8 @@
 // asignaciones-vehiculo y salidas-vehiculo): catálogos, roles y validadores.
 const ApiError = require('./api-error');
 
-// Roles que pueden escribir en el dominio. La lectura queda abierta a cualquier
-// usuario autenticado (auditores, gerencia, etc.). `transporte` = "Encargado de
-// Transporte" del sistema PHP original.
+// Roles que pueden administrar los datos del dominio. Las lecturas siguen
+// disponibles para otros roles, salvo chofer, que sólo consulta su unidad.
 const ROLES_GESTION = ['admin', 'transporte'];
 
 const TIPOS_VEHICULO = ['ambulancia', 'automovil', 'camioneta', 'motocicleta', 'furgon', 'otro'];

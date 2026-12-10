@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ConfiguracionInteroperabilidad, Hl7Service, MensajeHl7 } from '../../../core/services/hl7.service';
 import { DicomService, EventoDicom } from '../../../core/services/dicom.service';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -26,9 +27,17 @@ export class InteroperabilidadPage implements OnInit {
   mensajes: MensajeHl7[] = [];
   eventosDicom: EventoDicom[] = [];
 
-  constructor(private hl7Service: Hl7Service, private dicomService: DicomService, private toastService: ToastService) {}
+  constructor(
+    private hl7Service: Hl7Service,
+    private dicomService: DicomService,
+    private toastService: ToastService,
+    private route: ActivatedRoute
+  ) {}
 
   ngOnInit(): void {
+    this.route.data.subscribe(data => {
+      this.pestania = data['pestania'] === 'dicom' ? 'dicom' : 'hl7';
+    });
     this.cargar();
   }
 
