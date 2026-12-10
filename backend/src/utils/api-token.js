@@ -4,6 +4,8 @@ const SCOPES = {
   'afiliacion:lectura': 'Consulta de asegurados y derecho vigente',
   'empresas:lectura': 'Consulta de empresas empleadoras',
   'agenda:lectura': 'Disponibilidad y planificaciones médicas',
+  'reservas:lectura': 'Consulta de reservas con los datos necesarios para su identificación',
+  'reservas:escritura': 'Creación y gestión de reservas de fichas',
   'produccion:lectura': 'Indicadores agregados de producción',
   'catalogos:lectura': 'Catálogos institucionales',
   'ambulancias:lectura': 'Consulta de ambulancias',

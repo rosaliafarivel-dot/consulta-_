@@ -63,7 +63,8 @@ export interface EndpointInterop {
   resumen: string;
   descripcion: string;
   parametros: ParametroEndpoint[];
-  cuerpo: null;
+  cuerpo: unknown | null;
+  statusRespuesta: number;
   ejemploRespuesta: unknown;
   curl: string;
 }

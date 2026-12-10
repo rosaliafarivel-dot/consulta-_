@@ -49,7 +49,7 @@ async function listar({ desde, hasta } = {}) {
  * caer dentro del rango planificado y alinear con la duración de cita del bloque, y
  * la modalidad (presencial/virtual) consume atómicamente su cupo correspondiente.
  */
-async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones }) {
+async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones, canal = 'ventanilla' }) {
   if (personaId !== undefined && (!Number.isSafeInteger(Number(personaId)) || Number(personaId) <= 0)) {
     throw new ApiError(400, 'datos_invalidos', 'El identificador del paciente no es válido');
   }
@@ -122,7 +122,7 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
           hora,
           turno,
           estado: 'confirmada',
-          canal: 'ventanilla',
+          canal,
           observaciones: observaciones ?? '',
         },
       });

@@ -7,7 +7,8 @@ const api = require('../../utils/api-token');
 const { catalogo: catalogoEndpoints } = require('./endpoints');
 const router = Router();
 const admin = [authJwt, requireRole('admin', 'asuss')];
-const scopesExpuestos = ['empresas:lectura', 'afiliacion:lectura', 'catalogos:lectura'];
+const scopesExpuestos = ['empresas:lectura', 'afiliacion:lectura', 'catalogos:lectura', 'agenda:lectura', 'reservas:lectura', 'reservas:escritura'];
+const scopesInstitucionales = ['agenda:lectura', 'reservas:lectura', 'reservas:escritura'];
 const includeEmpresa = { empresa: { select: { id: true, razonSocial: true, nit: true } } };
 const mapear = (t) => ({ id: t.id, empresaId: t.empresaId, consumidor: t.consumidor, tipo: t.tipo, empresa: t.empresa, prefijo: t.prefijo, scopes: t.scopes, estado: t.estado, expiraEn: t.expiraEn, ultimoUsoEn: t.ultimoUsoEn, notas: t.notas, creadoEn: t.creadoEn, revocadoEn: t.revocadoEn });
 
@@ -20,6 +21,7 @@ router.get('/catalogo', ...admin, (req, res) => res.json({ data: {
     { codigo: 'asuss_consulta', nombre: 'ASUSS · consulta institucional', tipo: 'institucional', scopes: ['empresas:lectura', 'afiliacion:lectura', 'catalogos:lectura'] },
     { codigo: 'empresa_consulta', nombre: 'Empresa · consulta propia', tipo: 'empresa', scopes: ['empresas:lectura', 'afiliacion:lectura'] },
     { codigo: 'catalogos', nombre: 'Consulta de establecimientos', tipo: 'institucional', scopes: ['catalogos:lectura'] },
+    { codigo: 'reserva_fichas', nombre: 'ASUSS · Reserva de Fichas', tipo: 'institucional', scopes: ['agenda:lectura', 'reservas:lectura', 'reservas:escritura'] },
   ],
 } }));
 router.get('/endpoints', ...admin, (req, res) => res.json({ data: catalogoEndpoints() }));
@@ -33,7 +35,10 @@ router.get('/', ...admin, asyncHandler(async (req, res) => {
   res.json({ data: tokens.map(mapear) });
 }));
 router.post('/', ...admin, asyncHandler(async (req, res) => {
-  const consumidor = String(req.body?.consumidor ?? '').trim(); const tipo = String(req.body?.tipo ?? 'institucional'); const scopes = api.normalizarScopes(req.body?.scopes).filter(scope => scopesExpuestos.includes(scope));
+  const consumidor = String(req.body?.consumidor ?? '').trim(); const tipo = String(req.body?.tipo ?? 'institucional');
+  const scopes = api.normalizarScopes(req.body?.scopes).filter(scope =>
+    scopesExpuestos.includes(scope) && (tipo !== 'empresa' || !scopesInstitucionales.includes(scope))
+  );
   if (!consumidor || !['institucional', 'empresa'].includes(tipo) || !scopes.length) throw new ApiError(400, 'datos_invalidos', 'Consumidor, tipo y al menos un alcance son obligatorios');
   const empresaId = tipo === 'empresa' ? Number(req.body?.empresaId) : null;
   if (tipo === 'empresa' && (!Number.isInteger(empresaId) || !(await prisma.empresa.findUnique({ where: { id: empresaId } })))) throw new ApiError(400, 'empresa_invalida', 'El token de empresa requiere una empresa existente');

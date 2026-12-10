@@ -32,6 +32,9 @@
           ninguno recibe cuerpo de petición. Los parámetros viajan en la ruta o en el query.
         </span>
       </p>
+      <p class="nota-auth" *ngIf="!catalogo.soloLectura">
+        La API incluye consultas y operaciones de gestión. Cada operación requiere el permiso indicado.
+      </p>
     </div>
   </div>
 
@@ -108,11 +111,15 @@
           No toma parámetros.
         </p>
 
-        <!-- Cuerpo: siempre ninguno, y se dice -->
+        <!-- Cuerpo de petición -->
         <h3 class="sub-titulo">Cuerpo de la petición</h3>
-        <p class="sin-cuerpo">
+        <p class="sin-cuerpo" *ngIf="e.cuerpo === null">
           Ninguno. <code>{{ e.metodo }}</code> no lleva cuerpo; use los parámetros de arriba.
         </p>
+        <div class="bloque-codigo" *ngIf="e.cuerpo !== null">
+          <div class="bloque-cabecera"><span>application/json</span></div>
+          <pre>{{ comoJson(e.cuerpo) }}</pre>
+        </div>
 
         <!-- Respuesta / curl -->
         <div class="pestanias">
@@ -126,7 +133,7 @@
 
         <div class="bloque-codigo" *ngIf="vista === 'respuesta'">
           <div class="bloque-cabecera">
-            <span>200 OK · application/json</span>
+            <span>{{ e.statusRespuesta }} · application/json</span>
             <ion-button size="small" fill="clear" (click)="copiar(comoJson(e.ejemploRespuesta), 'Ejemplo')">
               <ion-icon name="copy-outline" slot="icon-only"></ion-icon>
             </ion-button>
