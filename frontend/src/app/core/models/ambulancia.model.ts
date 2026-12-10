@@ -66,6 +66,7 @@ export type EstadoServicioAmbulancia = 'en_curso' | 'completado' | 'cancelado';
 export interface ServicioAmbulancia {
   sva_id: number;
   sva_ambulancia_id: number;
+  sva_vehiculo_id?: number | null;
   sva_ambulancia_placa: string | null;
   sva_personal_id: number | null;
   sva_personal_nombre: string | null;

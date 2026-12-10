@@ -19,7 +19,7 @@ const FORM_VACIO = {
   standalone: false,
   selector: 'app-vehiculos-conductores',
   templateUrl: './conductores.page.html',
-  styleUrls: ['../vehiculos.shared.scss']
+  styleUrls: ['../vehiculos.shared.scss', './conductores.page.scss']
 })
 export class ConductoresPage implements OnInit {
   cargando = true;
@@ -54,6 +54,23 @@ export class ConductoresPage implements OnInit {
       next: lista => { this.conductores = lista; this.cargando = false; },
       error: () => { this.cargando = false; this.toastService.error('No se pudo cargar los conductores'); }
     });
+  }
+
+  filtrarEstado(estado: string): void {
+    this.filtroEstado = estado;
+    this.cargar();
+  }
+
+  inicialesConductor(nombre: string): string {
+    const partes = nombre.trim().split(/\s+/).filter(Boolean);
+    if (partes.length === 0) return '—';
+    return `${partes[0][0]}${partes.length > 1 ? partes[partes.length - 1][0] : ''}`.toLocaleUpperCase();
+  }
+
+  formatearVencimiento(fecha: string): string {
+    if (!fecha) return '—';
+    const coincidencia = fecha.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return coincidencia ? `${coincidencia[3]}/${coincidencia[2]}/${coincidencia[1]}` : fecha;
   }
 
   abrirNuevo(): void {

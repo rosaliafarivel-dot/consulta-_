@@ -57,38 +57,19 @@
   </ng-container>
 
   <ng-container *ngIf="vista === 'form'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="construct-outline"></ion-icon></div>
-      <div class="detalle-header-texto"><h2>{{ editandoId ? 'Editar Taller' : 'Nuevo Taller' }}</h2><p>Taller interno o proveedor externo</p></div>
-    </div>
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <ion-list>
-          <ion-item><ion-label position="stacked">Nombre *</ion-label><ion-input [(ngModel)]="form.tlv_nombre"></ion-input></ion-item>
-          <ion-item>
-            <ion-label position="stacked">Tipo *</ion-label>
-            <ion-select [(ngModel)]="form.tlv_tipo" interface="action-sheet">
-              <ion-select-option value="interno">Interno</ion-select-option>
-              <ion-select-option value="externo">Externo</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item *ngIf="form.tlv_tipo === 'externo'"><ion-label position="stacked">Empresa externa *</ion-label><ion-input [(ngModel)]="form.tlv_empresa_externa"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Especialidad</ion-label><ion-input [(ngModel)]="form.tlv_especialidad"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Teléfono</ion-label><ion-input type="tel" [(ngModel)]="form.tlv_telefono"></ion-input></ion-item>
-          <ion-item *ngIf="editandoId">
-            <ion-label position="stacked">Estado</ion-label>
-            <ion-select [(ngModel)]="form.tlv_estado" interface="action-sheet">
-              <ion-select-option value="activo">Activo</ion-select-option>
-              <ion-select-option value="inactivo">Inactivo</ion-select-option>
-            </ion-select>
-          </ion-item>
-        </ion-list>
-      </div>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
-        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar' }}</ion-button>
-      </div>
+    <div class="vf-form">
+      <header class="vf-head"><div class="vf-heading"><span class="vf-icon"><ion-icon name="construct-outline"></ion-icon></span><div><h1>{{ editandoId ? 'Editar taller' : 'Nuevo taller' }}</h1><p>Taller interno o proveedor externo.</p></div></div><ion-button class="vf-back" fill="clear" size="small" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button></header>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="business-outline"></ion-icon>Datos del taller</h2><p>Registra la información del taller para utilizarlo en mantenimientos.</p></div>
+        <div class="vf-fields">
+          <app-form-field label="Nombre" [required]="true"><ion-input [(ngModel)]="form.tlv_nombre" placeholder="Nombre del taller"></ion-input></app-form-field>
+          <app-form-field label="Tipo" [required]="true"><ion-select [(ngModel)]="form.tlv_tipo" interface="popover"><ion-select-option value="interno">Interno</ion-select-option><ion-select-option value="externo">Externo</ion-select-option></ion-select></app-form-field>
+          <app-form-field *ngIf="form.tlv_tipo === 'externo'" label="Empresa externa" [required]="true"><ion-input [(ngModel)]="form.tlv_empresa_externa"></ion-input></app-form-field>
+          <app-form-field label="Especialidad"><ion-input [(ngModel)]="form.tlv_especialidad"></ion-input></app-form-field>
+          <app-form-field label="Teléfono"><ion-input type="tel" [(ngModel)]="form.tlv_telefono"></ion-input></app-form-field>
+          <app-form-field *ngIf="editandoId" label="Estado"><ion-select [(ngModel)]="form.tlv_estado" interface="popover"><ion-select-option value="activo">Activo</ion-select-option><ion-select-option value="inactivo">Inactivo</ion-select-option></ion-select></app-form-field>
+        </div>
+      </section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando…' : 'Guardar taller' }}</ion-button></div></footer>
     </div>
   </ng-container>
 </ion-content>

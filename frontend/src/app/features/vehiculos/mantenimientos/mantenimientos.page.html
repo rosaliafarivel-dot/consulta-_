@@ -67,43 +67,20 @@
 
   <!-- ══════════════ ALTA ══════════════ -->
   <ng-container *ngIf="vista === 'nuevo'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="build-outline"></ion-icon></div>
-      <div class="detalle-header-texto"><h2>Nuevo Mantenimiento</h2><p>Sólo vehículos sin asignación activa ni mantenimiento abierto</p></div>
-    </div>
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Vehículo *</ion-label>
-            <ion-select [(ngModel)]="form.mtv_vehiculo_id" (ionChange)="alElegirVehiculo()" interface="action-sheet" placeholder="Selecciona un vehículo">
-              <ion-select-option *ngFor="let v of vehiculos" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Taller *</ion-label>
-            <ion-select [(ngModel)]="form.mtv_taller_id" interface="action-sheet" placeholder="Selecciona un taller">
-              <ion-select-option *ngFor="let t of talleres" [value]="t.tlv_id">{{ t.tlv_nombre }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Tipo *</ion-label>
-            <ion-select [(ngModel)]="form.mtv_tipo" interface="action-sheet">
-              <ion-select-option value="preventivo">Preventivo</ion-select-option>
-              <ion-select-option value="correctivo">Correctivo</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item><ion-label position="stacked">Kilometraje de ingreso * (no puede ser menor al actual)</ion-label><ion-input type="number" [(ngModel)]="form.mtv_kilometraje_ingreso"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Descripción *</ion-label><ion-textarea [(ngModel)]="form.mtv_descripcion" maxlength="1000" rows="3"></ion-textarea></ion-item>
-        </ion-list>
-        <p class="dato-secundario" *ngIf="vehiculos.length === 0">No hay vehículos disponibles para mantenimiento.</p>
-        <p class="dato-secundario" *ngIf="talleres.length === 0">No hay talleres activos. Registra uno en Talleres.</p>
-      </div>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
-        <ion-button (click)="guardarNuevo()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Registrar ingreso' }}</ion-button>
-      </div>
+    <div class="vf-form">
+      <header class="vf-head"><div class="vf-heading"><span class="vf-icon"><ion-icon name="build-outline"></ion-icon></span><div><h1>Nuevo mantenimiento</h1><p>Sólo vehículos sin asignación activa ni mantenimiento abierto.</p></div></div><ion-button class="vf-back" fill="clear" size="small" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button></header>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="construct-outline"></ion-icon>Servicio de mantenimiento</h2><p>Indica la unidad, el taller y el estado técnico al ingresar.</p></div>
+        <div class="vf-fields">
+          <app-form-field label="Vehículo" [required]="true"><ion-select [(ngModel)]="form.mtv_vehiculo_id" (ionChange)="alElegirVehiculo()" interface="popover" placeholder="Selecciona un vehículo"><ion-select-option *ngFor="let v of vehiculos" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option></ion-select></app-form-field>
+          <app-form-field label="Taller" [required]="true"><ion-select [(ngModel)]="form.mtv_taller_id" interface="popover" placeholder="Selecciona un taller"><ion-select-option *ngFor="let t of talleres" [value]="t.tlv_id">{{ t.tlv_nombre }}</ion-select-option></ion-select></app-form-field>
+          <app-form-field label="Tipo" [required]="true"><ion-select [(ngModel)]="form.mtv_tipo" interface="popover"><ion-select-option value="preventivo">Preventivo</ion-select-option><ion-select-option value="correctivo">Correctivo</ion-select-option></ion-select></app-form-field>
+          <app-form-field label="Kilometraje de ingreso" [required]="true" hint="No puede ser menor al kilometraje actual."><ion-input type="number" [(ngModel)]="form.mtv_kilometraje_ingreso"></ion-input></app-form-field>
+          <app-form-field class="vf-wide" label="Descripción del trabajo" [required]="true"><ion-textarea [(ngModel)]="form.mtv_descripcion" maxlength="1000" rows="3" placeholder="Describe el trabajo requerido"></ion-textarea></app-form-field>
+          <p class="vf-note vf-wide" *ngIf="vehiculos.length === 0">No hay vehículos disponibles para mantenimiento.</p>
+          <p class="vf-note vf-wide" *ngIf="talleres.length === 0">No hay talleres activos. Registra uno en Talleres.</p>
+        </div>
+      </section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardarNuevo()" [disabled]="guardando">{{ guardando ? 'Guardando…' : 'Registrar ingreso' }}</ion-button></div></footer>
     </div>
   </ng-container>
 

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -33,7 +33,7 @@ const FORM_VACIO = {
   standalone: false,
   selector: 'app-vehiculos-flota',
   templateUrl: './vehiculos.page.html',
-  styleUrls: ['../vehiculos.shared.scss']
+  styleUrls: ['../vehiculos.shared.scss', './vehiculos.page.scss']
 })
 export class VehiculosListaPage implements OnInit, OnDestroy {
   readonly tipos = TIPOS_VEHICULO;
@@ -48,8 +48,17 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
   busqueda = '';
   filtroEstado = '';
   filtroCategoria: 'todos' | 'flota' | 'ambulancias' = 'todos';
+  gpsBusqueda = '';
+  gpsEstado: 'todos' | 'live' | 'saved' | 'none' = 'todos';
+  gpsTipo: 'todos' | 'flota' | 'ambulancias' = 'todos';
+  gpsTema: 'dark' | 'light' = 'dark';
+  gpsSeleccionadoId: number | null = null;
 
   private mapa: L.Map | null = null;
+  private marcadores = new Map<number, { marcador: L.Marker; enVivo: boolean; ambulancia: boolean; seleccionado: boolean }>();
+  private capaRuta: L.GeoJSON | null = null;
+  vehiculoOrigenRuta: Vehiculo | null = null;
+  private intervaloGps: ReturnType<typeof setInterval> | null = null;
   private readonly destruir$ = new Subject<void>();
 
   detalle: VehiculoDetalle | null = null;
@@ -61,6 +70,7 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     private establecimientoService: EstablecimientoService,
     private authService: AuthService,
     private toastService: ToastService,
+    private ngZone: NgZone,
     private route: ActivatedRoute,
     private router: Router
   ) {}
@@ -86,6 +96,7 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     this.route.data.pipe(takeUntil(this.destruir$)).subscribe(data => {
       if (data['vistaInicial'] === 'mapa') {
         this.vista = 'mapa';
+        this.iniciarActualizacionMapa();
         setTimeout(() => this.inicializarMapa(), 50);
       }
     });
@@ -94,6 +105,7 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.intervaloGps) clearInterval(this.intervaloGps);
     this.mapa?.remove();
     this.destruir$.next();
     this.destruir$.complete();
@@ -101,14 +113,17 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
 
   cargar(): void {
     this.vehiculoService.listarVehiculos({
-      q: this.busqueda.trim() || undefined,
-      estado: this.filtroEstado || undefined,
-      tipo: this.filtroCategoria === 'ambulancias' ? 'ambulancia' : undefined
+      q: this.vista === 'mapa' ? undefined : this.busqueda.trim() || undefined,
+      estado: this.vista === 'mapa' ? undefined : this.filtroEstado || undefined,
+      tipo: this.vista !== 'mapa' && this.filtroCategoria === 'ambulancias' ? 'ambulancia' : undefined
     }).subscribe({
       next: lista => {
         this.vehiculos = lista;
         this.cargando = false;
-        if (this.vista === 'mapa') setTimeout(() => this.inicializarMapa(), 50);
+        if (this.vista === 'mapa') {
+          if (this.mapa) this.actualizarMarcadoresMapa();
+          else setTimeout(() => this.inicializarMapa(), 50);
+        }
       },
       error: () => { this.cargando = false; this.toastService.error('No se pudo cargar la flota'); }
     });
@@ -124,6 +139,96 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
     return this.vehiculosFiltrados.filter(v => v.veh_ubicacion_lat == null || v.veh_ubicacion_lng == null);
   }
 
+  get vehiculosGpsBase(): Vehiculo[] {
+    const q = this.gpsBusqueda.trim().toLocaleLowerCase();
+    return this.vehiculos.filter(v => {
+      const tipoOk = this.gpsTipo === 'todos' || (this.gpsTipo === 'ambulancias') === (v.veh_tipo === 'ambulancia');
+      const textoOk = !q || `${v.veh_placa} ${v.veh_marca} ${v.veh_modelo}`.toLocaleLowerCase().includes(q);
+      return tipoOk && textoOk;
+    });
+  }
+
+  get vehiculosMapaFiltrados(): Vehiculo[] {
+    const prioridad = { live: 0, saved: 1, none: 2 };
+    return this.vehiculosGpsBase
+      .filter(v => this.gpsEstado === 'todos' || this.estadoGps(v) === this.gpsEstado)
+      .sort((a, b) => prioridad[this.estadoGps(a)] - prioridad[this.estadoGps(b)]
+        || this.edadUbicacion(a) - this.edadUbicacion(b));
+  }
+
+  get vehiculoGpsSeleccionado(): Vehiculo | null {
+    return this.vehiculos.find(v => v.veh_id === this.gpsSeleccionadoId) ?? null;
+  }
+
+  get gpsEnVivoCount(): number { return this.vehiculosGpsBase.filter(v => this.estadoGps(v) === 'live').length; }
+  get gpsGuardadasCount(): number { return this.vehiculosGpsBase.filter(v => this.estadoGps(v) === 'saved').length; }
+  get gpsSinReporteCount(): number { return this.vehiculosGpsBase.filter(v => this.estadoGps(v) === 'none').length; }
+
+  estadoGps(v: Vehiculo): 'live' | 'saved' | 'none' {
+    if (v.veh_ubicacion_lat == null || v.veh_ubicacion_lng == null) return 'none';
+    return this.ubicacionEsReciente(v) ? 'live' : 'saved';
+  }
+
+  estadoGpsClase(v: Vehiculo): string { return `estado-${this.estadoGps(v)}`; }
+
+  private edadUbicacion(v: Vehiculo): number {
+    return v.veh_ubicacion_actualizada_en ? Date.now() - new Date(v.veh_ubicacion_actualizada_en).getTime() : Number.MAX_SAFE_INTEGER;
+  }
+
+  etiquetaTipoGps(v: Vehiculo): string {
+    return v.veh_tipo === 'ambulancia' ? 'Ambulancia' : this.etiquetaTipo(v.veh_tipo);
+  }
+
+  etiquetaTiempoGps(v: Vehiculo): string {
+    if (this.estadoGps(v) === 'live') return 'En vivo';
+    if (this.estadoGps(v) === 'none') return 'Sin reporte';
+    if (!v.veh_ubicacion_actualizada_en) return 'Ubicación guardada';
+    const minutos = Math.max(1, Math.round(this.edadUbicacion(v) / 60000));
+    return minutos < 60 ? `hace ${minutos} min` : minutos < 1440 ? `hace ${Math.round(minutos / 60)} h` : `hace ${Math.round(minutos / 1440)} d`;
+  }
+
+  seleccionarVehiculoGps(id: number, volar = true): void {
+    const vehiculo = this.vehiculos.find(v => v.veh_id === id);
+    if (!vehiculo) return;
+    this.gpsSeleccionadoId = id;
+    if (volar && this.mapa && vehiculo.veh_ubicacion_lat != null && vehiculo.veh_ubicacion_lng != null) {
+      this.mapa.flyTo([vehiculo.veh_ubicacion_lat, vehiculo.veh_ubicacion_lng], Math.max(this.mapa.getZoom(), 14), { duration: 0.5 });
+    }
+    this.actualizarMarcadoresMapa();
+  }
+
+  cerrarFichaGps(): void {
+    this.gpsSeleccionadoId = null;
+    this.actualizarMarcadoresMapa();
+  }
+
+  cambiarTemaGps(tema: 'dark' | 'light'): void {
+    this.gpsTema = tema;
+  }
+
+  iniciarRutaGps(v: Vehiculo): void {
+    if (v.veh_ubicacion_lat == null || v.veh_ubicacion_lng == null) return;
+    this.gpsSeleccionadoId = v.veh_id;
+    this.vehiculoOrigenRuta = v;
+    if (this.mapa) this.mapa.getContainer().style.cursor = 'crosshair';
+    this.toastService.exito('Haz clic en el mapa para elegir el destino de la ruta.');
+  }
+
+  cancelarRutaGps(): void {
+    this.vehiculoOrigenRuta = null;
+    if (this.mapa) this.mapa.getContainer().style.cursor = '';
+    this.capaRuta?.remove();
+    this.capaRuta = null;
+  }
+
+  get vehiculosEnVivo(): number {
+    return this.vehiculosFiltrados.filter(v => this.ubicacionEsReciente(v)).length;
+  }
+
+  get ubicacionesGuardadas(): number {
+    return this.vehiculosFiltrados.filter(v => v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null && !this.ubicacionEsReciente(v)).length;
+  }
+
   cambiarCategoria(valor: unknown): void {
     const seleccion = (valor as CustomEvent<{ value?: string }>).detail?.value;
     this.filtroCategoria = seleccion === 'flota' || seleccion === 'ambulancias' ? seleccion : 'todos';
@@ -132,18 +237,22 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
 
   verMapa(): void {
     this.vista = 'mapa';
-    this.vehiculoService.listarVehiculos().subscribe({
-      next: lista => { this.vehiculos = lista; setTimeout(() => this.inicializarMapa(), 50); },
-      error: () => this.toastService.error('No se pudo cargar la ubicación de la flota')
-    });
+    this.gpsBusqueda = '';
+    this.gpsEstado = 'todos';
+    this.gpsTipo = 'todos';
+    this.gpsSeleccionadoId = null;
+    this.vehiculoOrigenRuta = null;
+    this.iniciarActualizacionMapa();
+    this.cargar();
   }
 
   private inicializarMapa(): void {
     this.mapa?.remove();
     this.mapa = null;
+    this.marcadores.clear();
     const contenedor = document.getElementById('mapa-flota-unificada');
     if (!contenedor) return;
-    const conUbicacion = this.vehiculosFiltrados.filter(v => v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null);
+    const conUbicacion = this.vehiculosMapaFiltrados.filter(v => v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null);
     const centroRegional = centroDeSede(this.authService.obtenerEstablecimientoOperacion());
     const primero = conUbicacion[0];
     const centro: [number, number] = centroRegional ?? (primero
@@ -151,17 +260,94 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
       : [-17, -65]);
     this.mapa = L.map(contenedor).setView(centro, centroRegional || primero ? 12 : 5);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
+      attribution: '© OpenStreetMap contributors', maxZoom: 19
     }).addTo(this.mapa);
-    conUbicacion.forEach(v => {
-      const ambulancia = v.veh_tipo === 'ambulancia';
-      L.circleMarker([v.veh_ubicacion_lat!, v.veh_ubicacion_lng!], {
-        radius: 9, color: ambulancia ? '#C62828' : '#00796B', fillOpacity: 0.9
-      }).addTo(this.mapa as L.Map)
-        .bindPopup(`<strong>${v.veh_placa}</strong><br>${v.veh_marca} ${v.veh_modelo}<br>${ambulancia ? 'Ambulancia' : this.etiquetaTipo(v.veh_tipo)} · ${this.etiquetaEstado(v.veh_estado)}`);
+    this.mapa.on('click', evento => {
+      if (this.vehiculoOrigenRuta) void this.ngZone.run(() => this.trazarRuta(this.vehiculoOrigenRuta as Vehiculo, evento.latlng));
     });
+    this.actualizarMarcadoresMapa();
     if (!centroRegional && conUbicacion.length > 1) {
       this.mapa.fitBounds(conUbicacion.map(v => [v.veh_ubicacion_lat!, v.veh_ubicacion_lng!]) as [number, number][], { padding: [30, 30] });
+    }
+  }
+
+  actualizarMarcadoresMapa(): void {
+    if (!this.mapa) return;
+    const ubicados = this.vehiculosMapaFiltrados.filter(v => v.veh_ubicacion_lat != null && v.veh_ubicacion_lng != null);
+    const ids = new Set(ubicados.map(v => v.veh_id));
+    this.marcadores.forEach(({ marcador }, id) => {
+      if (!ids.has(id)) { marcador.remove(); this.marcadores.delete(id); }
+    });
+    ubicados.forEach(v => {
+      const ambulancia = v.veh_tipo === 'ambulancia';
+      const enVivo = this.ubicacionEsReciente(v);
+      const seleccionado = this.gpsSeleccionadoId === v.veh_id;
+      let estadoMarcador = this.marcadores.get(v.veh_id);
+      if (!estadoMarcador) {
+        const marcador = L.marker([v.veh_ubicacion_lat!, v.veh_ubicacion_lng!], { icon: this.iconoGps(enVivo, ambulancia, seleccionado) }).addTo(this.mapa as L.Map);
+        marcador.on('click', evento => {
+          L.DomEvent.stopPropagation(evento.originalEvent);
+          this.ngZone.run(() => this.seleccionarVehiculoGps(v.veh_id, false));
+        });
+        estadoMarcador = { marcador, enVivo, ambulancia, seleccionado };
+        this.marcadores.set(v.veh_id, estadoMarcador);
+      }
+      estadoMarcador.marcador.setLatLng([v.veh_ubicacion_lat!, v.veh_ubicacion_lng!]);
+      if (estadoMarcador.enVivo !== enVivo || estadoMarcador.ambulancia !== ambulancia || estadoMarcador.seleccionado !== seleccionado) {
+        estadoMarcador.marcador.setIcon(this.iconoGps(enVivo, ambulancia, seleccionado));
+        estadoMarcador.enVivo = enVivo;
+        estadoMarcador.ambulancia = ambulancia;
+        estadoMarcador.seleccionado = seleccionado;
+      }
+      estadoMarcador.marcador.bindPopup(`<strong>${v.veh_placa}</strong><br>${v.veh_marca} ${v.veh_modelo}<br>${ambulancia ? 'Ambulancia' : this.etiquetaTipo(v.veh_tipo)} · ${this.etiquetaEstado(v.veh_estado)}<br><strong>${enVivo ? '● GPS en vivo' : '○ Ubicación guardada'}</strong><br>${this.etiquetaActualizacion(v)}`);
+    });
+  }
+
+  private iconoGps(enVivo: boolean, ambulancia: boolean, seleccionado = false): L.DivIcon {
+    const clase = enVivo ? 'gps-en-vivo' : 'gps-guardado';
+    const tipo = ambulancia ? 'gps-ambulancia' : 'gps-flota';
+    const ondas = enVivo ? '<i class="gps-onda"></i><i class="gps-onda gps-onda-segunda"></i>' : '';
+    return L.divIcon({
+      className: 'gps-icono-contenedor',
+      html: `<span class="gps-icono ${clase} ${tipo} ${seleccionado ? 'gps-seleccionado' : ''}">${ondas}<b></b></span>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
+    });
+  }
+
+  private iniciarActualizacionMapa(): void {
+    if (this.intervaloGps) clearInterval(this.intervaloGps);
+    this.intervaloGps = setInterval(() => this.cargar(), 5000);
+  }
+
+  ubicacionEsReciente(v: Vehiculo): boolean {
+    if (!v.veh_ubicacion_actualizada_en) return false;
+    const edad = Date.now() - new Date(v.veh_ubicacion_actualizada_en).getTime();
+    return edad >= 0 && edad <= 30000;
+  }
+
+  etiquetaActualizacion(v: Vehiculo): string {
+    if (!v.veh_ubicacion_actualizada_en) return 'Sin hora de reporte';
+    return `Actualizado ${new Date(v.veh_ubicacion_actualizada_en).toLocaleTimeString()}`;
+  }
+
+  private async trazarRuta(vehiculo: Vehiculo, destino: L.LatLng): Promise<void> {
+    if (vehiculo.veh_ubicacion_lat == null || vehiculo.veh_ubicacion_lng == null || !this.mapa) return;
+    const origen = `${vehiculo.veh_ubicacion_lng},${vehiculo.veh_ubicacion_lat}`;
+    const fin = `${destino.lng},${destino.lat}`;
+    try {
+      const respuesta = await fetch(`https://router.project-osrm.org/route/v1/driving/${origen};${fin}?overview=full&geometries=geojson`);
+      if (!respuesta.ok) throw new Error('No se pudo consultar la ruta');
+      const resultado = await respuesta.json();
+      const geometria = resultado.routes?.[0]?.geometry;
+      if (!geometria) throw new Error('No se encontró una ruta por calles entre esos puntos');
+      this.capaRuta?.remove();
+      this.capaRuta = L.geoJSON(geometria, { style: { color: '#2563EB', weight: 5, opacity: 0.85 } }).addTo(this.mapa);
+      this.mapa.fitBounds(this.capaRuta.getBounds(), { padding: [32, 32] });
+      this.vehiculoOrigenRuta = null;
+      this.mapa.getContainer().style.cursor = '';
+    } catch (error) {
+      this.toastService.error(error instanceof Error ? error.message : 'No se pudo dibujar la ruta');
     }
   }
 
@@ -228,6 +414,10 @@ export class VehiculosListaPage implements OnInit, OnDestroy {
 
   volver(): void {
     if (this.vista === 'mapa') {
+      if (this.intervaloGps) clearInterval(this.intervaloGps);
+      this.intervaloGps = null;
+      this.vehiculoOrigenRuta = null;
+      this.capaRuta = null;
       this.mapa?.remove();
       this.mapa = null;
       this.vista = 'listado';

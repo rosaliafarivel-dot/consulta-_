@@ -13,11 +13,13 @@
 .gps-ubicacion { display: block; color: var(--ion-color-success-shade); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .gps-sin-ubicacion { display: block; color: var(--ion-color-medium); font-size: .8rem; }
 .mapa-flota-unificada { height: min(58vh, 560px); min-height: 340px; margin: 0 16px 16px; border-radius: 12px; z-index: 0; }
-.leyenda-gps { display: flex; gap: 18px; padding: 0 18px 10px; color: var(--ion-color-medium); font-size: .82rem; }
+.leyenda-gps { display: flex; flex-wrap: wrap; gap: 18px; padding: 0 18px 10px; color: var(--ion-color-medium); font-size: .82rem; }
 .leyenda-gps span { display: inline-flex; align-items: center; gap: 6px; }
 .gps-punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .gps-punto-flota { background: #00796B; }
 .gps-punto-ambulancia { background: #C62828; }
+.gps-punto-vivo { background: #16A34A; box-shadow: 0 0 0 3px #16A34A33; }
+.gps-punto-guardado { background: #737373; opacity: .65; }
 .panel-sin-gps { margin: 0 16px 24px; padding: 16px; border: 1px solid var(--ion-color-light-shade); border-radius: 12px; background: var(--ion-item-background, var(--ion-background-color)); }
 .panel-sin-gps h2 { margin: 0 0 6px; font-size: 1rem; }
 .panel-sin-gps p { margin: 0 0 10px; color: var(--ion-color-medium); font-size: .84rem; }

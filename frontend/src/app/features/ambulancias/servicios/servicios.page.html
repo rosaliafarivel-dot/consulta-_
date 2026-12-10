@@ -49,7 +49,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr *ngFor="let s of filtrados">
+            <tr *ngFor="let s of serviciosPagina">
               <td><span class="dato-principal">{{ s.sva_ambulancia_placa }}</span></td>
               <td>{{ etiquetaTipo(s.sva_tipo_servicio) }}</td>
               <td>
@@ -78,6 +78,12 @@
             </tr>
           </tbody>
         </table>
+
+        <div class="barra-filtros" *ngIf="filtrados.length > porPagina">
+          <ion-button fill="outline" size="small" [disabled]="pagina === 1" (click)="pagina = pagina - 1">Anterior</ion-button>
+          <span>Página {{ pagina }} de {{ paginasTotales }}</span>
+          <ion-button fill="outline" size="small" [disabled]="pagina === paginasTotales" (click)="pagina = pagina + 1">Siguiente</ion-button>
+        </div>
 
         <div class="sin-resultados" *ngIf="filtrados.length === 0">
           <ion-icon name="medkit-outline"></ion-icon>

@@ -68,41 +68,31 @@
   </ng-container>
 
   <ng-container *ngIf="vista === 'form'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="cube-outline"></ion-icon></div>
-      <div class="detalle-header-texto"><h2>{{ editandoId ? 'Editar Repuesto' : 'Nuevo Repuesto' }}</h2><p>Catálogo y stock de repuestos de la flota</p></div>
-    </div>
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <ion-list>
-          <ion-item><ion-label position="stacked">Código *</ion-label><ion-input [(ngModel)]="form.rpv_codigo" placeholder="Ej. REP-0012"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Nombre *</ion-label><ion-input [(ngModel)]="form.rpv_nombre"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Categoría</ion-label><ion-input [(ngModel)]="form.rpv_categoria"></ion-input></ion-item>
-          <ion-item>
-            <ion-label position="stacked">Tipo de vehículo</ion-label>
-            <ion-select [(ngModel)]="form.rpv_tipo_vehiculo" interface="action-sheet">
-              <ion-select-option value="">Cualquiera</ion-select-option>
-              <ion-select-option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item><ion-label position="stacked">Ubicación</ion-label><ion-input [(ngModel)]="form.rpv_ubicacion"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Stock actual</ion-label><ion-input type="number" min="0" [(ngModel)]="form.rpv_stock_actual"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Stock mínimo</ion-label><ion-input type="number" min="0" [(ngModel)]="form.rpv_stock_minimo"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Costo unitario</ion-label><ion-input inputmode="decimal" [(ngModel)]="form.rpv_costo_unitario"></ion-input></ion-item>
-          <ion-item *ngIf="editandoId">
-            <ion-label position="stacked">Estado</ion-label>
-            <ion-select [(ngModel)]="form.rpv_estado" interface="action-sheet">
-              <ion-select-option value="activo">Activo</ion-select-option>
-              <ion-select-option value="inactivo">Inactivo</ion-select-option>
-            </ion-select>
-          </ion-item>
-        </ion-list>
-      </div>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
-        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar' }}</ion-button>
-      </div>
+    <div class="vf-form">
+      <header class="vf-head">
+        <div class="vf-heading"><span class="vf-icon"><ion-icon name="cube-outline"></ion-icon></span><div><h1>{{ editandoId ? 'Editar repuesto' : 'Nuevo repuesto' }}</h1><p>Catálogo y stock de repuestos de la flota.</p></div></div>
+        <ion-button class="vf-back" fill="clear" size="small" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button>
+      </header>
+      <section class="vf-card">
+        <div class="vf-info"><h2 class="vf-card-title"><ion-icon name="cube-outline"></ion-icon>Identificación del repuesto</h2><p>Datos para reconocer y clasificar la pieza dentro del inventario.</p></div>
+        <div class="vf-fields vf-three">
+          <app-form-field label="Código" [required]="true"><ion-input [(ngModel)]="form.rpv_codigo" placeholder="Ej. REP-0012"></ion-input></app-form-field>
+          <app-form-field label="Nombre" [required]="true"><ion-input [(ngModel)]="form.rpv_nombre" placeholder="Nombre del repuesto"></ion-input></app-form-field>
+          <app-form-field label="Categoría"><ion-input [(ngModel)]="form.rpv_categoria"></ion-input></app-form-field>
+          <app-form-field label="Tipo de vehículo"><ion-select [(ngModel)]="form.rpv_tipo_vehiculo" interface="popover"><ion-select-option value="">Cualquiera</ion-select-option><ion-select-option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</ion-select-option></ion-select></app-form-field>
+          <app-form-field label="Ubicación"><ion-input [(ngModel)]="form.rpv_ubicacion" placeholder="Ubicación en almacén"></ion-input></app-form-field>
+          <app-form-field *ngIf="editandoId" label="Estado"><ion-select [(ngModel)]="form.rpv_estado" interface="popover"><ion-select-option value="activo">Activo</ion-select-option><ion-select-option value="inactivo">Inactivo</ion-select-option></ion-select></app-form-field>
+        </div>
+      </section>
+      <section class="vf-card">
+        <div class="vf-info"><h2 class="vf-card-title"><ion-icon name="layers-outline"></ion-icon>Inventario y costo</h2><p>Define las existencias disponibles y el nivel mínimo de reposición.</p></div>
+        <div class="vf-fields">
+          <app-form-field label="Stock actual"><ion-input type="number" min="0" [(ngModel)]="form.rpv_stock_actual"></ion-input></app-form-field>
+          <app-form-field label="Stock mínimo"><ion-input type="number" min="0" [(ngModel)]="form.rpv_stock_minimo"></ion-input></app-form-field>
+          <app-form-field label="Costo unitario"><ion-input inputmode="decimal" [(ngModel)]="form.rpv_costo_unitario"></ion-input></app-form-field>
+        </div>
+      </section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando…' : 'Guardar repuesto' }}</ion-button></div></footer>
     </div>
   </ng-container>
 </ion-content>

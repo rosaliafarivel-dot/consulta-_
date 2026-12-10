@@ -84,38 +84,28 @@
   </ng-container>
 
   <ng-container *ngIf="vista === 'nueva'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="link-outline"></ion-icon></div>
-      <div class="detalle-header-texto"><h2>Nueva Asignación</h2><p>Sólo vehículos disponibles y conductores activos con licencia vigente</p></div>
-    </div>
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Vehículo *</ion-label>
-            <ion-select [(ngModel)]="form.asv_vehiculo_id" interface="action-sheet" placeholder="Selecciona un vehículo">
-              <ion-select-option *ngFor="let v of vehiculosDisponibles" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Conductor *</ion-label>
-            <ion-select [(ngModel)]="form.asv_conductor_id" interface="action-sheet" placeholder="Selecciona un conductor">
-              <ion-select-option *ngFor="let c of conductoresDisponibles" [value]="c.cnd_id">{{ c.cnd_nombre_completo }} (Cat. {{ c.cnd_categoria_licencia }})</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Observaciones</ion-label>
-            <ion-textarea [(ngModel)]="form.asv_observaciones_inicio" maxlength="500" rows="2"></ion-textarea>
-          </ion-item>
-        </ion-list>
-        <p class="dato-secundario" *ngIf="vehiculosDisponibles.length === 0">No hay vehículos disponibles.</p>
-        <p class="dato-secundario" *ngIf="conductoresDisponibles.length === 0">No hay conductores disponibles.</p>
-      </div>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
-        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Asignar' }}</ion-button>
-      </div>
+    <div class="vf-form">
+      <header class="vf-head">
+        <div class="vf-heading"><span class="vf-icon"><ion-icon name="link-outline"></ion-icon></span><div><h1>Nueva asignación</h1><p>Sólo vehículos disponibles y conductores activos con licencia vigente.</p></div></div>
+        <ion-button class="vf-back" fill="clear" size="small" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button>
+      </header>
+      <section class="vf-card">
+        <div class="vf-info"><h2 class="vf-card-title"><ion-icon name="car-outline"></ion-icon>Vehículo y conductor</h2><p>Selecciona una unidad y un conductor habilitado para crear la asignación.</p></div>
+        <div class="vf-fields">
+          <app-form-field label="Vehículo" [required]="true">
+            <ion-select [(ngModel)]="form.asv_vehiculo_id" interface="popover" placeholder="Selecciona un vehículo"><ion-select-option *ngFor="let v of vehiculosDisponibles" [value]="v.veh_id">{{ v.veh_placa }} — {{ v.veh_marca }} {{ v.veh_modelo }}</ion-select-option></ion-select>
+          </app-form-field>
+          <app-form-field label="Conductor" [required]="true">
+            <ion-select [(ngModel)]="form.asv_conductor_id" interface="popover" placeholder="Selecciona un conductor"><ion-select-option *ngFor="let c of conductoresDisponibles" [value]="c.cnd_id">{{ c.cnd_nombre_completo }} (Cat. {{ c.cnd_categoria_licencia }})</ion-select-option></ion-select>
+          </app-form-field>
+          <app-form-field class="vf-wide" label="Observaciones">
+            <ion-textarea [(ngModel)]="form.asv_observaciones_inicio" maxlength="500" rows="2" placeholder="Información adicional (opcional)"></ion-textarea>
+          </app-form-field>
+          <p class="vf-note vf-wide" *ngIf="vehiculosDisponibles.length === 0">No hay vehículos disponibles.</p>
+          <p class="vf-note vf-wide" *ngIf="conductoresDisponibles.length === 0">No hay conductores disponibles.</p>
+        </div>
+      </section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando…' : 'Asignar' }}</ion-button></div></footer>
     </div>
   </ng-container>
 </ion-content>

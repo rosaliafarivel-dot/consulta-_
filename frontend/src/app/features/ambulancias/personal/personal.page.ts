@@ -42,7 +42,13 @@ export class PersonalAmbulanciaPage implements OnInit {
   establecimientos: Establecimiento[] = [];
   terminoBusqueda = '';
   filtroTipo: TipoPersonalAmbulancia | 'todos' = 'todos';
+  filtroEstado: 'todos' | 'activo' | 'inactivo' = 'todos';
+  filtroEstablecimiento: number | null = null;
   filasFiltradas: PersonalAmbulancia[] = [];
+  filasPorPagina = 50;
+  paginaActual = 0;
+  ordenPor: 'nombre' | 'ci' | 'tipo' | 'establecimiento' = 'nombre';
+  ordenDireccion: 1 | -1 = 1;
 
   form = { ...FORM_VACIO };
 
@@ -60,6 +66,7 @@ export class PersonalAmbulanciaPage implements OnInit {
   private cargar(): void {
     this.ambulanciaService.listarPersonal().subscribe(lista => {
       this.personal = lista;
+      this.paginaActual = 0;
       this.aplicarFiltro();
       this.cargando = false;
     });
@@ -67,10 +74,12 @@ export class PersonalAmbulanciaPage implements OnInit {
 
   filtrar(evento: Event): void {
     this.terminoBusqueda = (evento.target as HTMLIonSearchbarElement).value?.toLowerCase() ?? '';
+    this.paginaActual = 0;
     this.aplicarFiltro();
   }
 
   aplicarFiltros(): void {
+    this.paginaActual = 0;
     this.aplicarFiltro();
   }
 
@@ -80,8 +89,64 @@ export class PersonalAmbulanciaPage implements OnInit {
       const nombreCompleto = `${p.pam_nombre} ${p.pam_apellido_paterno} ${p.pam_apellido_materno}`.toLowerCase();
       const coincideTexto = !t || nombreCompleto.includes(t) || p.pam_ci.toLowerCase().includes(t);
       const coincideTipo = this.filtroTipo === 'todos' || p.pam_tipo === this.filtroTipo;
-      return coincideTexto && coincideTipo;
+      const coincideEstado = this.filtroEstado === 'todos' || p.pam_estado === this.filtroEstado;
+      const coincideEstablecimiento = this.filtroEstablecimiento === null || p.pam_establecimiento_id === this.filtroEstablecimiento;
+      return coincideTexto && coincideTipo && coincideEstado && coincideEstablecimiento;
     });
+  }
+
+  get filasOrdenadas(): PersonalAmbulancia[] {
+    return [...this.filasFiltradas].sort((a, b) => {
+      const valor = (p: PersonalAmbulancia): string => this.ordenPor === 'nombre'
+        ? `${p.pam_nombre} ${p.pam_apellido_paterno} ${p.pam_apellido_materno}`.trim()
+        : this.ordenPor === 'ci' ? p.pam_ci
+        : this.ordenPor === 'tipo' ? this.etiquetaTipo[p.pam_tipo]
+        : this.nombreEstablecimiento(p.pam_establecimiento_id);
+      return valor(a).localeCompare(valor(b), 'es') * this.ordenDireccion;
+    });
+  }
+
+  get filasPagina(): PersonalAmbulancia[] {
+    const inicio = this.paginaActual * this.filasPorPagina;
+    return this.filasOrdenadas.slice(inicio, inicio + this.filasPorPagina);
+  }
+
+  get paginasTotales(): number { return Math.max(1, Math.ceil(this.filasFiltradas.length / this.filasPorPagina)); }
+  get indiceInicio(): number { return this.filasFiltradas.length ? this.paginaActual * this.filasPorPagina + 1 : 0; }
+  get indiceFin(): number { return Math.min(this.filasFiltradas.length, (this.paginaActual + 1) * this.filasPorPagina); }
+
+  filtrarEstado(estado: 'todos' | 'activo' | 'inactivo'): void {
+    this.filtroEstado = estado;
+    this.aplicarFiltros();
+  }
+
+  limpiarFiltros(): void {
+    this.terminoBusqueda = '';
+    this.filtroTipo = 'todos';
+    this.filtroEstado = 'todos';
+    this.filtroEstablecimiento = null;
+    this.aplicarFiltros();
+  }
+
+  ordenarPor(campo: 'nombre' | 'ci' | 'tipo' | 'establecimiento'): void {
+    this.ordenDireccion = this.ordenPor === campo ? (this.ordenDireccion === 1 ? -1 : 1) : 1;
+    this.ordenPor = campo;
+  }
+
+  cambiarTamanoPagina(valor: string | number): void {
+    this.filasPorPagina = Number(valor) || 50;
+    this.paginaActual = 0;
+  }
+
+  iniciales(nombre: string, apellido: string): string {
+    return `${nombre.trim()[0] ?? ''}${apellido.trim()[0] ?? ''}`.toLocaleUpperCase() || '—';
+  }
+
+  claseTipo(tipo: TipoPersonalAmbulancia | ''): string {
+    if (tipo === 'chofer') return 'chofer';
+    if (tipo === 'paramedico') return 'para';
+    if (tipo === 'chofer_paramedico') return 'ambos';
+    return 'none';
   }
 
   nombreEstablecimiento(id: number): string {

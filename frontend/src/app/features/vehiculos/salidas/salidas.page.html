@@ -1,75 +1,67 @@
 <ion-content>
   <ng-container *ngIf="vista === 'listado'">
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-titulo">Salidas y Entradas</h1>
-        <p class="page-subtitulo">Movimientos de flota y servicios de ambulancia en un solo lugar</p>
+    <main class="salidas-denso">
+      <header class="salidas-encabezado">
+        <h1>Salidas y entradas</h1>
+        <div class="salidas-resumen" role="group" aria-label="Resumen de movimientos">
+          <button type="button" [attr.aria-pressed]="!filtroResumen" (click)="filtroResumen = ''; paginaActual = 0"><b>{{ movimientosBase.length | number }}</b>Todos</button>
+          <button type="button" [attr.aria-pressed]="filtroResumen === 'en_curso'" (click)="filtroResumen = 'en_curso'; paginaActual = 0"><b>{{ movimientosEnCurso | number }}</b>En curso</button>
+          <button type="button" [attr.aria-pressed]="filtroResumen === 'finalizada'" (click)="filtroResumen = 'finalizada'; paginaActual = 0"><b>{{ movimientosFinalizados | number }}</b>Finalizados</button>
+          <button type="button" *ngIf="movimientosCancelados" [attr.aria-pressed]="filtroResumen === 'cancelado'" (click)="filtroResumen = 'cancelado'; paginaActual = 0"><b>{{ movimientosCancelados | number }}</b>Cancelados</button>
+        </div>
+        <div class="salidas-acciones">
+          <ion-button *ngIf="puedeGestionar" (click)="abrirNueva()"><ion-icon slot="start" name="add-outline"></ion-icon>Salida de flota</ion-button>
+          <ion-button color="danger" (click)="abrirNuevoServicio()"><ion-icon slot="start" name="medkit-outline"></ion-icon>Servicio de ambulancia</ion-button>
+        </div>
+      </header>
+
+      <div class="salidas-filtros">
+        <ion-searchbar [(ngModel)]="busquedaMovimientos" (ngModelChange)="paginaActual = 0" [debounce]="200" mode="md" placeholder="Buscar placa, conductor o destino" aria-label="Buscar movimientos"></ion-searchbar>
+        <div class="salidas-segmento" role="group" aria-label="Tipo de unidad">
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'todos'" (click)="filtroTipo = 'todos'; paginaActual = 0">Todos</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'flota'" (click)="filtroTipo = 'flota'; paginaActual = 0">Flota</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'ambulancia'" (click)="filtroTipo = 'ambulancia'; paginaActual = 0">Ambulancias</button>
+        </div>
+        <label>Desde <ion-input type="date" [(ngModel)]="fechaDesde" (ngModelChange)="paginaActual = 0"></ion-input></label>
+        <label>Hasta <ion-input type="date" [(ngModel)]="fechaHasta" (ngModelChange)="paginaActual = 0"></ion-input></label>
+        <ion-button fill="clear" class="salidas-limpiar" (click)="limpiarFiltros()">Limpiar filtros</ion-button>
       </div>
-    </div>
 
-    <div class="acciones-salida">
-      <ion-button *ngIf="puedeGestionar" (click)="abrirNueva()"><ion-icon slot="start" name="car-outline"></ion-icon>Salida de flota</ion-button>
-      <ion-button color="danger" (click)="abrirNuevoServicio()"><ion-icon slot="start" name="medkit-outline"></ion-icon>Servicio de ambulancia</ion-button>
-    </div>
-
-    <div class="barra-filtros">
-      <ion-select [(ngModel)]="filtroTipo" interface="popover" aria-label="Tipo de movimiento">
-        <ion-select-option value="todos">Flota y ambulancias</ion-select-option>
-        <ion-select-option value="flota">Solo flota</ion-select-option>
-        <ion-select-option value="ambulancia">Solo ambulancias</ion-select-option>
-      </ion-select>
-      <ion-select [(ngModel)]="filtroEstado" interface="popover" aria-label="Filtrar por estado">
-        <ion-select-option value="">Todos los estados</ion-select-option>
-        <ion-select-option value="en_curso">En curso</ion-select-option>
-        <ion-select-option value="finalizada">Finalizadas</ion-select-option>
-        <ion-select-option value="cancelado">Canceladas</ion-select-option>
-      </ion-select>
-    </div>
-
-    <div class="panel-accion" *ngIf="registrando">
-      <h3>Registrar entrada de {{ registrando.veh_placa }} (salió con {{ registrando.slv_kilometraje_salida | number:'1.0-0' }} km)</h3>
-      <ion-list>
-        <ion-item><ion-label position="stacked">Kilometraje de entrada *</ion-label><ion-input type="number" [(ngModel)]="formEntrada.etv_kilometraje_entrada"></ion-input></ion-item>
-        <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-textarea [(ngModel)]="formEntrada.etv_observaciones" maxlength="500" rows="2"></ion-textarea></ion-item>
-      </ion-list>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="registrando = null">Cancelar</ion-button>
-        <ion-button (click)="confirmarEntrada()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Registrar entrada' }}</ion-button>
+      <div class="panel-accion salidas-entrada-inline" *ngIf="registrando">
+        <h3>Registrar entrada de {{ registrando.veh_placa }} <span>(salió con {{ registrando.slv_kilometraje_salida | number:'1.0-0' }} km)</span></h3>
+        <ion-list><ion-item><ion-label position="stacked">Kilometraje de entrada *</ion-label><ion-input type="number" [(ngModel)]="formEntrada.etv_kilometraje_entrada"></ion-input></ion-item><ion-item><ion-label position="stacked">Observaciones</ion-label><ion-textarea [(ngModel)]="formEntrada.etv_observaciones" maxlength="500" rows="2"></ion-textarea></ion-item></ion-list>
+        <div class="panel-botones"><ion-button fill="outline" (click)="registrando = null">Cancelar</ion-button><ion-button (click)="confirmarEntrada()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Registrar entrada' }}</ion-button></div>
       </div>
-    </div>
 
-    <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando movimientos...</p></div>
-
-    <ng-container *ngIf="!cargando">
-      <div class="lista-tabla">
-        <table class="tabla-veh tabla-movimientos">
-          <thead><tr><th>Unidad</th><th>Tipo</th><th>Detalle / ruta</th><th>Salida</th><th>Retorno</th><th class="num">Km</th><th>Estado</th><th *ngIf="mostrarColumnaAcciones">Acción</th></tr></thead>
+      <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando movimientos...</p></div>
+      <section class="salidas-tabla-wrap" *ngIf="!cargando">
+        <div class="salidas-tabla-scroll"><table class="salidas-tabla">
+          <thead><tr>
+            <th class="w-t"></th><th class="w-u sortable" [attr.aria-sort]="ordenPor === 'placa' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('placa')">Unidad</th><th>Motivo y destino</th><th class="w-c sortable" [attr.aria-sort]="ordenPor === 'conductor' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('conductor')">Conductor</th><th class="w-d sortable" [attr.aria-sort]="ordenPor === 'fechaSalida' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('fechaSalida')">Salida</th><th class="w-d">Retorno</th><th class="w-k sortable" [attr.aria-sort]="ordenPor === 'kmTotal' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('kmTotal')">Km</th><th class="w-e">Estado</th><th class="w-x"></th>
+          </tr></thead>
           <tbody>
-            <tr *ngFor="let m of movimientos">
-              <td><span class="dato-principal">{{ m.placa }}</span><span class="dato-secundario">{{ m.unidad }}</span></td>
-              <td><span class="tipo-movimiento" [class.tipo-ambulancia]="m.tipo === 'ambulancia'">{{ m.tipo === 'ambulancia' ? 'Ambulancia' : 'Flota' }}</span></td>
-              <td>
-                <span class="dato-principal">{{ m.detalle }}</span><span class="dato-secundario">{{ m.ruta }}</span>
-                <span class="dato-secundario" *ngIf="m.conductor">Conductor: {{ m.conductor }}</span>
-              </td>
-              <td>{{ m.fechaSalida | date:'dd/MM/yyyy HH:mm' }}<span class="dato-secundario" *ngIf="m.kmSalida !== undefined">{{ m.kmSalida | number:'1.0-0' }} km</span></td>
-              <td>{{ m.fechaRetorno ? (m.fechaRetorno | date:'dd/MM/yyyy HH:mm') : '—' }}<span class="dato-secundario" *ngIf="m.kmEntrada !== null && m.kmEntrada !== undefined">{{ m.kmEntrada | number:'1.0-0' }} km</span></td>
-              <td class="num">{{ m.kmTotal !== null && m.kmTotal !== undefined ? (m.kmTotal | number:'1.0-0') : '—' }}</td>
-              <td><span class="estado-badge" [ngClass]="claseEstado(m.estado)">{{ estadoTexto(m.estado) }}</span></td>
-              <td *ngIf="puedeGestionar || m.tipo === 'ambulancia'" class="acciones-movimiento">
-                <ng-container *ngIf="m.salidaFlota as s">
-                  <ion-button size="small" fill="outline" *ngIf="puedeGestionar && s.slv_estado === 'en_curso'" (click)="abrirEntrada(s)">Registrar entrada</ion-button>
-                </ng-container>
-                <ng-container *ngIf="m.servicioAmbulancia as s">
-                  <ion-button *ngIf="s.sva_estado === 'en_curso'" fill="clear" color="success" size="small" [disabled]="procesandoServicioId === s.sva_id" (click)="finalizarServicio(s)">Finalizar</ion-button>
-                  <ion-button *ngIf="s.sva_estado === 'en_curso'" fill="clear" color="danger" size="small" [disabled]="procesandoServicioId === s.sva_id" (click)="cancelarServicio(s)">Cancelar</ion-button>
-                </ng-container>
-              </td>
-            </tr>
+            <ng-container *ngFor="let m of movimientosPagina">
+              <tr class="salida-fila" [class.ambulancia]="m.tipo === 'ambulancia'" [class.expandida]="detalleAbierto(m)" [attr.aria-expanded]="detalleAbierto(m)" (click)="alternarDetalle(m)">
+                <td class="tipo-icon"><ion-icon [name]="m.tipo === 'ambulancia' ? 'medkit-outline' : 'car-outline'"></ion-icon></td>
+                <td><strong class="placa">{{ m.placa }}</strong><span class="modelo">{{ m.unidad }}</span></td>
+                <td class="destino-celda"><strong>{{ m.detalle }}</strong><span>{{ m.ruta }}</span></td>
+                <td>{{ m.conductor || '—' }}</td>
+                <td class="fecha-celda">{{ m.fechaSalida | date:'dd/MM/yy HH:mm' }}</td>
+                <td class="fecha-celda">{{ m.fechaRetorno ? (m.fechaRetorno | date:'dd/MM/yy HH:mm') : '—' }}</td>
+                <td class="km-celda">{{ m.kmTotal !== null && m.kmTotal !== undefined ? (m.kmTotal | number:'1.0-0') : '—' }}</td>
+                <td><span class="salida-estado" [ngClass]="m.estado">{{ estadoTexto(m.estado) }}</span></td>
+                <td class="salida-acciones" (click)="$event.stopPropagation()">
+                  <ng-container *ngIf="m.salidaFlota as s"><ion-button size="small" fill="outline" *ngIf="puedeGestionar && s.slv_estado === 'en_curso'" (click)="abrirEntrada(s)">Registrar entrada</ion-button></ng-container>
+                  <ng-container *ngIf="m.servicioAmbulancia as s"><ion-button *ngIf="s.sva_estado === 'en_curso'" fill="clear" color="success" size="small" [disabled]="procesandoServicioId === s.sva_id" (click)="finalizarServicio(s)">Finalizar</ion-button><ion-button *ngIf="s.sva_estado === 'en_curso'" fill="clear" color="danger" size="small" [disabled]="procesandoServicioId === s.sva_id" (click)="cancelarServicio(s)">Cancelar</ion-button></ng-container>
+                </td>
+              </tr>
+              <tr class="salida-detalle" *ngIf="detalleAbierto(m)"><td colspan="9"><div class="salida-detalle-grid"><div><span>Motivo</span>{{ m.detalle }}</div><div><span>Destino</span>{{ m.ruta }}</div><div><span>Conductor</span>{{ m.conductor || '—' }}</div><div><span>Odómetro de salida</span>{{ m.kmSalida !== undefined ? (m.kmSalida | number:'1.0-0') + ' km' : '—' }}</div><div><span>Odómetro de entrada</span>{{ m.kmEntrada !== undefined && m.kmEntrada !== null ? (m.kmEntrada | number:'1.0-0') + ' km' : '—' }}</div><div><span>Recorrido</span>{{ m.kmTotal !== undefined && m.kmTotal !== null ? (m.kmTotal | number:'1.0-0') + ' km' : '—' }}</div></div></td></tr>
+            </ng-container>
+            <tr *ngIf="movimientos.length === 0"><td colspan="9" class="salidas-vacio">Ningún movimiento coincide con los filtros.</td></tr>
           </tbody>
-        </table>
-        <div class="sin-resultados" *ngIf="movimientos.length === 0"><ion-icon name="swap-horizontal-outline"></ion-icon><p>No hay movimientos para mostrar</p></div>
-      </div>
+        </table></div>
+        <footer class="salidas-pager"><span>{{ indiceInicio }}–{{ indiceFin }} de {{ movimientos.length | number }} movimientos</span><span class="pager-spacer"></span><label>Filas <ion-select [ngModel]="filasPorPagina" (ngModelChange)="cambiarTamanoPagina($event)" interface="popover"><ion-select-option [value]="25">25</ion-select-option><ion-select-option [value]="50">50</ion-select-option><ion-select-option [value]="100">100</ion-select-option></ion-select></label><ion-button fill="clear" [disabled]="paginaActual === 0" (click)="paginaActual = paginaActual - 1">‹</ion-button><span>{{ paginaActual + 1 }} / {{ paginasTotales }}</span><ion-button fill="clear" [disabled]="paginaActual >= paginasTotales - 1" (click)="paginaActual = paginaActual + 1">›</ion-button></footer>
+      </section>
 
       <div class="lista-cards">
         <div class="card-veh" *ngFor="let m of movimientos">
@@ -85,24 +77,27 @@
         </div>
         <div class="sin-resultados" *ngIf="movimientos.length === 0"><ion-icon name="swap-horizontal-outline"></ion-icon><p>No hay movimientos</p></div>
       </div>
-    </ng-container>
+    </main>
   </ng-container>
 
   <ng-container *ngIf="vista === 'nueva'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver a Salidas y Entradas</div>
-    <div class="detalle-header"><div class="detalle-header-icono"><ion-icon name="car-outline"></ion-icon></div><div class="detalle-header-texto"><h2>Salida de flota</h2><p>Control de vehículo, conductor y kilometraje</p></div></div>
-    <div class="detalle-body"><div class="detalle-seccion"><ion-list>
-      <ion-item><ion-label position="stacked">Vehículo y conductor *</ion-label><ion-select [(ngModel)]="form.slv_asignacion_id" (ionChange)="alElegirAsignacion()" interface="action-sheet" placeholder="Selecciona una asignación"><ion-select-option *ngFor="let a of asignaciones" [value]="a.asv_id">{{ a.veh_placa }} — {{ a.cnd_nombre_completo }}</ion-select-option></ion-select></ion-item>
-      <ion-item><ion-label position="stacked">Kilometraje de salida *</ion-label><ion-input type="number" [(ngModel)]="form.slv_kilometraje_salida"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Destino *</ion-label><ion-input [(ngModel)]="form.slv_destino"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Motivo *</ion-label><ion-input [(ngModel)]="form.slv_motivo"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Unidad solicitante</ion-label><ion-input [(ngModel)]="form.slv_unidad_solicitante"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Autoriza</ion-label><ion-input [(ngModel)]="form.slv_nombre_autoriza"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Vale de combustible</ion-label><ion-input [(ngModel)]="form.slv_vale_combustible"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Litros de combustible</ion-label><ion-input inputmode="decimal" [(ngModel)]="form.slv_litros_combustible"></ion-input></ion-item>
-      <ion-item><ion-label position="stacked">Observaciones</ion-label><ion-textarea [(ngModel)]="form.slv_observaciones" maxlength="500" rows="2"></ion-textarea></ion-item>
-    </ion-list><p class="dato-secundario" *ngIf="asignaciones.length === 0">No hay asignaciones activas disponibles para una salida.</p></div>
-      <div class="panel-botones"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Registrar salida' }}</ion-button></div>
+    <div class="vf-form">
+      <header class="vf-head"><div class="vf-heading"><span class="vf-icon"><ion-icon name="car-outline"></ion-icon></span><div><h1>Salida de flota</h1><p>Control de vehículo, conductor y kilometraje.</p></div></div><ion-button class="vf-back" fill="clear" size="small" (click)="volver()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button></header>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="navigate-outline"></ion-icon>Datos de salida</h2><p>Registra el destino y los datos operativos del viaje.</p></div>
+        <div class="vf-fields vf-three">
+          <app-form-field class="vf-wide" label="Vehículo y conductor" [required]="true"><ion-select [(ngModel)]="form.slv_asignacion_id" (ionChange)="alElegirAsignacion()" interface="popover" placeholder="Selecciona una asignación"><ion-select-option *ngFor="let a of asignaciones" [value]="a.asv_id">{{ a.veh_placa }} — {{ a.cnd_nombre_completo }}</ion-select-option></ion-select></app-form-field>
+          <app-form-field label="Kilometraje de salida" [required]="true"><ion-input type="number" [(ngModel)]="form.slv_kilometraje_salida" placeholder="Lectura del odómetro"></ion-input></app-form-field>
+          <app-form-field label="Destino" [required]="true"><ion-input [(ngModel)]="form.slv_destino" placeholder="Lugar de destino"></ion-input></app-form-field>
+          <app-form-field label="Motivo" [required]="true"><ion-input [(ngModel)]="form.slv_motivo" placeholder="Motivo del viaje"></ion-input></app-form-field>
+          <app-form-field label="Unidad solicitante"><ion-input [(ngModel)]="form.slv_unidad_solicitante"></ion-input></app-form-field>
+          <app-form-field label="Autoriza"><ion-input [(ngModel)]="form.slv_nombre_autoriza"></ion-input></app-form-field>
+          <app-form-field label="Vale de combustible"><ion-input [(ngModel)]="form.slv_vale_combustible"></ion-input></app-form-field>
+          <app-form-field label="Litros de combustible"><ion-input inputmode="decimal" [(ngModel)]="form.slv_litros_combustible"></ion-input></app-form-field>
+          <app-form-field class="vf-wide" label="Observaciones"><ion-textarea [(ngModel)]="form.slv_observaciones" maxlength="500" rows="2"></ion-textarea></app-form-field>
+          <p class="vf-note vf-wide" *ngIf="asignaciones.length === 0">No hay asignaciones activas disponibles para una salida.</p>
+        </div>
+      </section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" (click)="volver()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando…' : 'Registrar salida' }}</ion-button></div></footer>
     </div>
   </ng-container>
 

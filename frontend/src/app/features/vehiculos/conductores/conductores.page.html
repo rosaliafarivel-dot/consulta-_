@@ -1,24 +1,25 @@
 <ion-content>
 
   <ng-container *ngIf="vista === 'listado'">
+    <div class="conductores-vista">
     <div class="page-header">
       <div class="page-header-left">
         <h1 class="page-titulo">Conductores</h1>
-        <p class="page-subtitulo">{{ conductores.length }} conductor(es)</p>
+        <p class="page-subtitulo">{{ conductores.length }} {{ conductores.length === 1 ? 'conductor registrado' : 'conductores registrados' }}</p>
       </div>
       <div class="page-header-actions hide-on-mobile" *ngIf="puedeGestionar">
         <ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Conductor</ion-button>
       </div>
     </div>
 
-    <div class="barra-filtros">
+    <div class="conductores-filtros">
       <ion-searchbar [(ngModel)]="busqueda" (ionInput)="cargar()" [debounce]="300" mode="md"
         placeholder="Buscar nombre, cédula o licencia..." class="search-input"></ion-searchbar>
-      <ion-select [(ngModel)]="filtroEstado" (ionChange)="cargar()" placeholder="Estado" interface="popover" aria-label="Filtrar por estado">
-        <ion-select-option value="">Todos</ion-select-option>
-        <ion-select-option value="activo">Activos</ion-select-option>
-        <ion-select-option value="inactivo">Inactivos</ion-select-option>
-      </ion-select>
+      <div class="conductores-filtros-estado" role="group" aria-label="Filtrar por estado">
+        <button type="button" class="conductores-chip" [class.seleccionado]="filtroEstado === ''" [attr.aria-pressed]="filtroEstado === ''" (click)="filtrarEstado('')">Todos</button>
+        <button type="button" class="conductores-chip" [class.seleccionado]="filtroEstado === 'activo'" [attr.aria-pressed]="filtroEstado === 'activo'" (click)="filtrarEstado('activo')">Activos</button>
+        <button type="button" class="conductores-chip" [class.seleccionado]="filtroEstado === 'inactivo'" [attr.aria-pressed]="filtroEstado === 'inactivo'" (click)="filtrarEstado('inactivo')">Inactivos</button>
+      </div>
     </div>
 
     <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando conductores...</p></div>
@@ -26,28 +27,29 @@
     <ng-container *ngIf="!cargando">
       <div class="lista-tabla">
         <table class="tabla-veh">
-          <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Vencimiento</th><th>Estado</th><th *ngIf="puedeGestionar"></th></tr></thead>
+          <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Vencimiento</th><th>Estado</th><th *ngIf="puedeGestionar"><span class="sr-only">Acciones</span></th></tr></thead>
           <tbody>
             <tr *ngFor="let c of conductores">
-              <td><span class="dato-principal">{{ c.cnd_nombre_completo }}</span><span class="dato-secundario">{{ c.cnd_telefono || '' }}</span></td>
-              <td>{{ c.cnd_ci }}</td>
-              <td>{{ c.cnd_numero_licencia }} <span class="dato-secundario">Cat. {{ c.cnd_categoria_licencia }}</span></td>
+              <td><div class="conductor-identidad"><span class="conductor-avatar" aria-hidden="true">{{ inicialesConductor(c.cnd_nombre_completo) }}</span><span><strong>{{ c.cnd_nombre_completo }}</strong><small *ngIf="c.cnd_telefono">{{ c.cnd_telefono }}</small></span></div></td>
+              <td class="conductor-numero">{{ c.cnd_ci }}</td>
+              <td><span class="conductor-numero">{{ c.cnd_numero_licencia }}</span><span class="conductor-categoria">Cat. {{ c.cnd_categoria_licencia }}</span></td>
               <td>
-                {{ c.cnd_fecha_vencimiento_licencia }}
-                <span class="estado-badge estado-danger" *ngIf="c.cnd_licencia_vencida">Vencida</span>
+                <span class="conductor-numero" [class.conductor-vencido]="c.cnd_licencia_vencida">{{ formatearVencimiento(c.cnd_fecha_vencimiento_licencia) }}</span>
+                <span class="conductor-vencimiento" *ngIf="c.cnd_licencia_vencida">Vencida</span>
               </td>
-              <td><span class="estado-badge" [ngClass]="c.cnd_estado === 'activo' ? 'estado-success' : 'estado-neutral'">{{ c.cnd_estado === 'activo' ? 'Activo' : 'Inactivo' }}</span></td>
+              <td><span class="conductor-estado" [ngClass]="c.cnd_estado === 'activo' ? 'activo' : 'inactivo'"><i></i>{{ c.cnd_estado === 'activo' ? 'Activo' : 'Inactivo' }}</span></td>
               <td *ngIf="puedeGestionar">
-                <ion-button size="small" fill="clear" (click)="abrirEdicion(c)" aria-label="Editar conductor"><ion-icon slot="icon-only" name="create-outline"></ion-icon></ion-button>
+                <div class="conductor-acciones"><ion-button size="small" fill="clear" (click)="abrirEdicion(c)" aria-label="Editar conductor"><ion-icon slot="icon-only" name="create-outline"></ion-icon></ion-button>
                 <ion-button size="small" fill="clear" (click)="alternarEstado(c)" [attr.aria-label]="c.cnd_estado === 'activo' ? 'Desactivar' : 'Activar'">
                   <ion-icon slot="icon-only" [name]="c.cnd_estado === 'activo' ? 'ban-outline' : 'checkmark-circle-outline'"></ion-icon>
-                </ion-button>
+                </ion-button></div>
               </td>
             </tr>
           </tbody>
         </table>
         <div class="sin-resultados" *ngIf="conductores.length === 0"><ion-icon name="people-outline"></ion-icon><p>Sin conductores</p></div>
       </div>
+      <p class="conductores-conteo" *ngIf="conductores.length">Mostrando {{ conductores.length }} {{ conductores.length === 1 ? 'conductor' : 'conductores' }}</p>
 
       <div class="lista-cards">
         <div class="card-veh" *ngFor="let c of conductores" (click)="puedeGestionar && abrirEdicion(c)">
@@ -68,41 +70,93 @@
     <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil" *ngIf="puedeGestionar">
       <ion-fab-button (click)="abrirNuevo()" aria-label="Nuevo conductor"><ion-icon name="add"></ion-icon></ion-fab-button>
     </ion-fab>
+    </div>
   </ng-container>
 
   <ng-container *ngIf="vista === 'form'">
-    <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="people-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>{{ editandoId ? 'Editar Conductor' : 'Nuevo Conductor' }}</h2>
-        <p>Datos personales y licencia de conducir</p>
+    <app-page-scaffold
+      [titulo]="editandoId ? 'Editar conductor' : 'Nuevo conductor'"
+      [subtitulo]="editandoId ? 'Actualiza los datos personales y de licencia.' : 'Registra los datos personales y la licencia de conducir.'">
+      <div acciones class="acciones-formulario">
+        <ion-button fill="clear" size="small" (click)="volver()">
+          <ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver
+        </ion-button>
       </div>
-    </div>
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <ion-list>
-          <ion-item><ion-label position="stacked">Nombre completo *</ion-label><ion-input [(ngModel)]="form.cnd_nombre_completo"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Cédula de identidad *</ion-label><ion-input [(ngModel)]="form.cnd_ci"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">N° de licencia *</ion-label><ion-input [(ngModel)]="form.cnd_numero_licencia"></ion-input></ion-item>
-          <ion-item>
-            <ion-label position="stacked">Categoría *</ion-label>
-            <ion-select [(ngModel)]="form.cnd_categoria_licencia" interface="action-sheet">
-              <ion-select-option value="A">A</ion-select-option>
-              <ion-select-option value="B">B</ion-select-option>
-              <ion-select-option value="C">C</ion-select-option>
-              <ion-select-option value="M">M (motocicleta)</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item><ion-label position="stacked">Vencimiento de licencia *</ion-label><ion-input type="date" [(ngModel)]="form.cnd_fecha_vencimiento_licencia"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Teléfono</ion-label><ion-input type="tel" [(ngModel)]="form.cnd_telefono"></ion-input></ion-item>
-          <ion-item><ion-label position="stacked">Correo</ion-label><ion-input type="email" [(ngModel)]="form.cnd_correo"></ion-input></ion-item>
-        </ion-list>
-      </div>
-      <div class="panel-botones">
-        <ion-button fill="outline" (click)="volver()">Cancelar</ion-button>
-        <ion-button (click)="guardar()" [disabled]="guardando">{{ guardando ? 'Guardando...' : 'Guardar' }}</ion-button>
-      </div>
-    </div>
+
+      <form class="formulario-conductor" (ngSubmit)="guardar()">
+        <section class="conductor-seccion">
+          <div class="seccion-info">
+            <div class="seccion-encabezado">
+              <span class="seccion-icono"><ion-icon name="id-card-outline"></ion-icon></span>
+              <h2>Identificación</h2>
+            </div>
+            <p>Datos personales tal como figuran en el documento de identidad.</p>
+          </div>
+          <div class="form-grid-conductor">
+            <app-form-field label="Nombre completo" [required]="true">
+              <ion-input autocomplete="name" placeholder="Ej. Juan Carlos Pérez Mamani" [(ngModel)]="form.cnd_nombre_completo" name="nombre"></ion-input>
+            </app-form-field>
+            <app-form-field label="Cédula de identidad" [required]="true" hint="Incluye la extensión del departamento.">
+              <ion-input inputmode="numeric" placeholder="Ej. 1234567 LP" [(ngModel)]="form.cnd_ci" name="ci"></ion-input>
+            </app-form-field>
+          </div>
+        </section>
+
+        <section class="conductor-seccion">
+          <div class="seccion-info">
+            <div class="seccion-encabezado">
+              <span class="seccion-icono"><ion-icon name="card-outline"></ion-icon></span>
+              <h2>Licencia de conducir</h2>
+            </div>
+            <p>La licencia debe estar vigente para asignar vehículos.</p>
+          </div>
+          <div class="form-grid-conductor">
+            <app-form-field label="Número de licencia" [required]="true">
+              <ion-input placeholder="Ej. 4567891" [(ngModel)]="form.cnd_numero_licencia" name="licencia"></ion-input>
+            </app-form-field>
+            <app-form-field label="Categoría" [required]="true">
+              <ion-select [(ngModel)]="form.cnd_categoria_licencia" name="categoria" interface="popover" placeholder="Selecciona una categoría">
+                <ion-select-option value="A">A</ion-select-option>
+                <ion-select-option value="B">B</ion-select-option>
+                <ion-select-option value="C">C</ion-select-option>
+                <ion-select-option value="M">M · Motocicleta</ion-select-option>
+              </ion-select>
+            </app-form-field>
+            <app-form-field label="Vencimiento de licencia" [required]="true">
+              <ion-input type="date" [(ngModel)]="form.cnd_fecha_vencimiento_licencia" name="vencimiento"></ion-input>
+            </app-form-field>
+          </div>
+        </section>
+
+        <section class="conductor-seccion">
+          <div class="seccion-info">
+            <div class="seccion-encabezado">
+              <span class="seccion-icono"><ion-icon name="call-outline"></ion-icon></span>
+              <h2>Contacto</h2>
+            </div>
+            <p>Opcional, pero útil para avisos y emergencias.</p>
+          </div>
+          <div class="form-grid-conductor">
+            <app-form-field label="Teléfono" hint="Opcional">
+              <ion-input type="tel" autocomplete="tel" placeholder="Ej. 71234567" [(ngModel)]="form.cnd_telefono" name="telefono"></ion-input>
+            </app-form-field>
+            <app-form-field label="Correo electrónico" hint="Opcional">
+              <ion-input type="email" autocomplete="email" placeholder="nombre@correo.com" [(ngModel)]="form.cnd_correo" name="correo"></ion-input>
+            </app-form-field>
+          </div>
+        </section>
+
+        <div class="acciones-formulario acciones-formulario-pie">
+          <p class="nota-obligatorios"><span aria-hidden="true">*</span> Campos obligatorios</p>
+          <div class="botones-formulario">
+            <ion-button type="button" fill="outline" color="medium" (click)="volver()">Cancelar</ion-button>
+            <ion-button type="submit" [disabled]="guardando">
+              <ion-icon slot="start" [name]="guardando ? 'sync-outline' : 'save-outline'"></ion-icon>
+              {{ guardando ? 'Guardando…' : 'Guardar conductor' }}
+            </ion-button>
+          </div>
+        </div>
+      </form>
+    </app-page-scaffold>
   </ng-container>
 </ion-content>

@@ -32,10 +32,25 @@ async function crear({ ambulanciaId, personalId, tipoServicio, paciente, ci, tri
   if (!origen || !String(origen).trim()) throw new ApiError(400, 'origen_requerido', 'El origen es obligatorio');
   if (!destino || !String(destino).trim()) throw new ApiError(400, 'destino_requerido', 'El destino es obligatorio');
 
-  const ambulancia = await prisma.ambulancia.findUnique({ where: { id: Number(ambulanciaId) } });
+  const ambulancia = await prisma.ambulancia.findUnique({ where: { id: Number(ambulanciaId) }, include: { vehiculo: true } });
   if (!ambulancia) throw new ApiError(404, 'ambulancia_no_encontrada', 'La ambulancia no existe');
 
   const creado = await prisma.$transaction(async (tx) => {
+    // Alinear el despacho con Flotas. Una ambulancia vinculada a un vehículo
+    // fuera de servicio o en taller no puede salir, aunque su ficha diga disponible.
+    if (ambulancia.vehiculo) {
+      const [vehiculo] = await tx.$queryRaw`SELECT veh_id, veh_estado FROM vehiculos WHERE veh_id = ${ambulancia.vehiculo.id} FOR UPDATE`;
+      if (!vehiculo || vehiculo.veh_estado !== 'disponible') {
+        throw new ApiError(409, 'vehiculo_no_disponible', 'El vehículo está asignado, en mantenimiento o fuera de servicio');
+      }
+    }
+    if (personalId) {
+      await tx.$queryRaw`SELECT pam_id FROM personal_ambulancia WHERE pam_id = ${Number(personalId)} FOR UPDATE`;
+      const personal = await tx.personalAmbulancia.findUnique({ where: { id: Number(personalId) } });
+      if (!personal || personal.estado !== 'activo') throw new ApiError(409, 'personal_no_disponible', 'El personal seleccionado no está activo');
+      const ocupado = await tx.servicioAmbulancia.findFirst({ where: { personalId: Number(personalId), estado: 'en_curso' }, select: { id: true } });
+      if (ocupado) throw new ApiError(409, 'personal_no_disponible', 'El personal seleccionado ya está en otro servicio');
+    }
     // Reserva atómica: si dos despachos concurrentes apuntan a la misma ambulancia,
     // solo uno gana (count === 1); el otro aborta antes de crear el servicio.
     const reserva = await tx.ambulancia.updateMany({
@@ -44,6 +59,9 @@ async function crear({ ambulanciaId, personalId, tipoServicio, paciente, ci, tri
     });
     if (reserva.count === 0) {
       throw new ApiError(409, 'ambulancia_no_disponible', 'La ambulancia ya está en servicio o no está disponible');
+    }
+    if (ambulancia.vehiculo) {
+      await tx.vehiculo.update({ where: { id: ambulancia.vehiculo.id }, data: { estado: 'asignado' } });
     }
     return tx.servicioAmbulancia.create({
       data: {
@@ -83,12 +101,14 @@ async function finalizar(id, { observaciones } = {}) {
     // Libera la ambulancia solo si sigue en_servicio (pudo pasarse a mantenimiento
     // independientemente mientras tanto — no forzamos ese caso).
     await tx.ambulancia.updateMany({ where: { id: servicio.ambulanciaId, estado: 'en_servicio' }, data: { estado: 'disponible' } });
+    const ambulancia = await tx.ambulancia.findUnique({ where: { id: servicio.ambulanciaId }, select: { vehiculoId: true } });
+    if (ambulancia?.vehiculoId) await tx.vehiculo.updateMany({ where: { id: ambulancia.vehiculoId, estado: 'asignado' }, data: { estado: 'disponible' } });
     return tx.servicioAmbulancia.findUnique({ where: { id: servicio.id }, include: { ambulancia: true, personal: true } });
   });
   return mapServicio(actualizado);
 }
 
-async function cancelar(id, motivo) {
+async function cancelar(id, { motivo, usuarioId } = {}) {
   const servicio = await prisma.servicioAmbulancia.findUnique({ where: { id: Number(id) } });
   if (!servicio) throw new ApiError(404, 'servicio_no_encontrado', 'El servicio no existe');
   if (servicio.estado !== 'en_curso') {
@@ -97,12 +117,17 @@ async function cancelar(id, motivo) {
   const actualizado = await prisma.$transaction(async (tx) => {
     const transicion = await tx.servicioAmbulancia.updateMany({
       where: { id: servicio.id, estado: 'en_curso' },
-      data: { estado: 'cancelado', observaciones: motivo ? `Cancelado: ${motivo}` : servicio.observaciones },
+      data: {
+        estado: 'cancelado',
+        observaciones: [servicio.observaciones, `Cancelado${motivo ? ` por: ${String(motivo).trim()}` : ''}${usuarioId ? ` (usuario ${usuarioId})` : ''} el ${new Date().toISOString()}`].filter(Boolean).join('\n'),
+      },
     });
     if (transicion.count === 0) {
       throw new ApiError(409, 'estado_invalido', 'Solo un servicio en curso puede cancelarse');
     }
     await tx.ambulancia.updateMany({ where: { id: servicio.ambulanciaId, estado: 'en_servicio' }, data: { estado: 'disponible' } });
+    const ambulancia = await tx.ambulancia.findUnique({ where: { id: servicio.ambulanciaId }, select: { vehiculoId: true } });
+    if (ambulancia?.vehiculoId) await tx.vehiculo.updateMany({ where: { id: ambulancia.vehiculoId, estado: 'asignado' }, data: { estado: 'disponible' } });
     return tx.servicioAmbulancia.findUnique({ where: { id: servicio.id }, include: { ambulancia: true, personal: true } });
   });
   return mapServicio(actualizado);
@@ -112,6 +137,7 @@ function mapServicio(s) {
   return {
     sva_id: s.id,
     sva_ambulancia_id: s.ambulanciaId,
+    sva_vehiculo_id: s.ambulancia?.vehiculoId ?? null,
     sva_ambulancia_placa: s.ambulancia?.placa ?? null,
     sva_personal_id: s.personalId,
     sva_personal_nombre: s.personal ? `${s.personal.nombre} ${s.personal.apellidoPaterno}` : null,

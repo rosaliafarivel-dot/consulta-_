@@ -39,7 +39,13 @@ async function actualizar(id, datos) {
     const combinada = { ...actual, ...cambios };
     let vehiculoId = actual.vehiculoId;
     if (vehiculoId) {
-      await tx.vehiculo.update({ where: { id: vehiculoId }, data: datosVehiculoDesdeAmbulancia(combinada) });
+      const datosVehiculo = datosVehiculoDesdeAmbulancia(combinada);
+      // Estado, kilometraje y ubicación son datos operativos de Flotas. Una
+      // edición de la ficha técnica de Ambulancias no debe sobrescribirlos.
+      for (const campo of ['estado', 'kilometraje', 'ubicacionLat', 'ubicacionLng', 'ubicacionActualizadaEn']) {
+        delete datosVehiculo[campo];
+      }
+      await tx.vehiculo.update({ where: { id: vehiculoId }, data: datosVehiculo });
     } else {
       const vehiculo = await tx.vehiculo.upsert({
         where: { placa: combinada.placa },

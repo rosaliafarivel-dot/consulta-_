@@ -5,6 +5,7 @@ import { AmbulanciaService } from '../../../core/services/ambulancia.service';
 import { AsignacionDisponible, SalidaVehiculo } from '../../../core/models/vehiculo.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { VehiculoService } from '../../../core/services/vehiculo.service';
+import { RastreoVehiculoService } from '../../../core/services/rastreo-vehiculo.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 const FORM_FLOTA = {
@@ -58,8 +59,16 @@ export class SalidasPage implements OnInit {
 
   salidas: SalidaVehiculo[] = [];
   serviciosAmbulancia: ServicioAmbulancia[] = [];
-  filtroEstado = '';
   filtroTipo: 'todos' | TipoMovimiento = 'todos';
+  busquedaMovimientos = '';
+  fechaDesde = '';
+  fechaHasta = '';
+  filtroResumen: '' | 'en_curso' | 'finalizada' | 'cancelado' = '';
+  filasPorPagina = 50;
+  paginaActual = 0;
+  ordenPor: 'placa' | 'conductor' | 'fechaSalida' | 'kmTotal' = 'fechaSalida';
+  ordenDireccion: 1 | -1 = -1;
+  detalleMovimientoAbierto: string | null = null;
 
   asignaciones: AsignacionDisponible[] = [];
   ambulanciasDisponibles: Ambulancia[] = [];
@@ -82,6 +91,7 @@ export class SalidasPage implements OnInit {
     private vehiculoService: VehiculoService,
     private ambulanciaService: AmbulanciaService,
     private authService: AuthService,
+    private rastreo: RastreoVehiculoService,
     private toastService: ToastService
   ) {}
 
@@ -94,6 +104,38 @@ export class SalidasPage implements OnInit {
   }
 
   get movimientos(): Movimiento[] {
+    return this.movimientosBase
+      .filter(m => !this.filtroResumen || (this.filtroResumen === 'finalizada' ? m.estado === 'finalizada' : m.estado === this.filtroResumen))
+      .sort((a, b) => {
+        const x = a[this.ordenPor];
+        const y = b[this.ordenPor];
+        if (x == null && y == null) return 0;
+        if (x == null) return 1;
+        if (y == null) return -1;
+        const cmp = this.ordenPor === 'fechaSalida'
+          ? new Date(x as string).getTime() - new Date(y as string).getTime()
+          : typeof x === 'number' && typeof y === 'number'
+            ? x - y
+            : String(x).localeCompare(String(y), 'es');
+        return cmp * this.ordenDireccion;
+      });
+  }
+
+  private get movimientosOrigenFiltrado(): Movimiento[] {
+    const query = this.busquedaMovimientos.trim().toLocaleLowerCase();
+    const desde = this.fechaDesde ? new Date(`${this.fechaDesde}T00:00:00`) : null;
+    const hasta = this.fechaHasta ? new Date(`${this.fechaHasta}T23:59:59`) : null;
+    const base = [...this.todosLosMovimientos]
+      .filter(m => this.filtroTipo === 'todos' || m.tipo === this.filtroTipo)
+      .filter(m => {
+        if (query && !`${m.placa} ${m.unidad} ${m.conductor ?? ''} ${m.detalle} ${m.ruta}`.toLocaleLowerCase().includes(query)) return false;
+        const fecha = new Date(m.fechaSalida);
+        return (!desde || fecha >= desde) && (!hasta || fecha <= hasta);
+      });
+    return base;
+  }
+
+  private get todosLosMovimientos(): Movimiento[] {
     const flota: Movimiento[] = this.salidas.map(s => ({
       tipo: 'flota', placa: s.veh_placa, unidad: `${s.veh_marca} ${s.veh_modelo}`,
       conductor: s.cnd_nombre_completo, detalle: s.slv_motivo, ruta: s.slv_destino, fechaSalida: s.slv_fecha_hora_salida,
@@ -109,10 +151,65 @@ export class SalidasPage implements OnInit {
       estado: s.sva_estado === 'en_curso' ? 'en_curso' : s.sva_estado === 'cancelado' ? 'cancelado' : 'finalizada',
       servicioAmbulancia: s
     }));
-    return [...flota, ...ambulancias]
-      .filter(m => this.filtroTipo === 'todos' || m.tipo === this.filtroTipo)
-      .filter(m => !this.filtroEstado || m.estado === this.filtroEstado)
-      .sort((a, b) => new Date(b.fechaSalida).getTime() - new Date(a.fechaSalida).getTime());
+    return [...flota, ...ambulancias];
+  }
+
+  get movimientosPagina(): Movimiento[] {
+    const inicio = this.paginaActual * this.filasPorPagina;
+    return this.movimientos.slice(inicio, inicio + this.filasPorPagina);
+  }
+
+  get paginasTotales(): number {
+    return Math.max(1, Math.ceil(this.movimientos.length / this.filasPorPagina));
+  }
+
+  get movimientosBase(): Movimiento[] {
+    return this.movimientosOrigenFiltrado;
+  }
+
+  get movimientosEnCurso(): number { return this.movimientosBase.filter(m => m.estado === 'en_curso').length; }
+  get movimientosFinalizados(): number { return this.movimientosBase.filter(m => m.estado === 'finalizada').length; }
+  get movimientosCancelados(): number { return this.movimientosBase.filter(m => m.estado === 'cancelado').length; }
+
+  claveMovimiento(m: Movimiento): string {
+    return `${m.tipo}-${m.salidaFlota?.slv_id ?? m.servicioAmbulancia?.sva_id ?? m.fechaSalida}`;
+  }
+
+  alternarDetalle(m: Movimiento): void {
+    const clave = this.claveMovimiento(m);
+    this.detalleMovimientoAbierto = this.detalleMovimientoAbierto === clave ? null : clave;
+  }
+
+  detalleAbierto(m: Movimiento): boolean {
+    return this.detalleMovimientoAbierto === this.claveMovimiento(m);
+  }
+
+  ordenarPor(campo: 'placa' | 'conductor' | 'fechaSalida' | 'kmTotal'): void {
+    this.ordenDireccion = this.ordenPor === campo ? (this.ordenDireccion === 1 ? -1 : 1) : 1;
+    this.ordenPor = campo;
+    this.paginaActual = 0;
+  }
+
+  limpiarFiltros(): void {
+    this.busquedaMovimientos = '';
+    this.fechaDesde = '';
+    this.fechaHasta = '';
+    this.filtroTipo = 'todos';
+    this.filtroResumen = '';
+    this.paginaActual = 0;
+  }
+
+  cambiarTamanoPagina(valor: string | number): void {
+    this.filasPorPagina = Number(valor) || 50;
+    this.paginaActual = 0;
+  }
+
+  get indiceInicio(): number {
+    return this.movimientos.length ? this.paginaActual * this.filasPorPagina + 1 : 0;
+  }
+
+  get indiceFin(): number {
+    return Math.min(this.movimientos.length, (this.paginaActual + 1) * this.filasPorPagina);
   }
 
   ngOnInit(): void {
@@ -168,9 +265,11 @@ export class SalidasPage implements OnInit {
     }
     this.guardando = true;
     this.vehiculoService.crearSalida({ ...f }).subscribe({
-      next: () => {
+      next: salida => {
         this.guardando = false;
         this.toastService.exito('Salida registrada');
+        this.rastreo.iniciar(salida.slv_vehiculo_id, mensaje => this.toastService.advertencia(mensaje));
+        this.toastService.advertencia('Rastreo activo mientras INTEGRA permanezca abierto en este dispositivo');
         this.cargar();
         this.vista = 'listado';
       },
@@ -193,9 +292,13 @@ export class SalidasPage implements OnInit {
       paciente: f.paciente.trim(), ci: f.ci.trim() || undefined,
       origen: f.origen.trim(), destino: f.destino.trim(), observaciones: f.observaciones.trim() || undefined
     }).subscribe({
-      next: () => {
+      next: servicio => {
         this.guardando = false;
         this.toastService.exito('Servicio de ambulancia registrado en salidas');
+        if (servicio.sva_vehiculo_id) {
+          this.rastreo.iniciar(servicio.sva_vehiculo_id, mensaje => this.toastService.advertencia(mensaje));
+          this.toastService.advertencia('Rastreo activo mientras INTEGRA permanezca abierto en este dispositivo');
+        }
         this.cargar();
         this.vista = 'listado';
       },
@@ -220,6 +323,7 @@ export class SalidasPage implements OnInit {
       this.toastService.advertencia('Ingresa el kilometraje de entrada');
       return;
     }
+    const vehiculoId = this.registrando.slv_vehiculo_id;
     this.guardando = true;
     this.vehiculoService.registrarEntrada(this.registrando.slv_id, {
       etv_kilometraje_entrada: this.formEntrada.etv_kilometraje_entrada,
@@ -228,6 +332,7 @@ export class SalidasPage implements OnInit {
       next: () => {
         this.guardando = false;
         this.registrando = null;
+        this.rastreo.detener(vehiculoId);
         this.toastService.exito('Entrada registrada');
         this.cargar();
       },
@@ -241,7 +346,7 @@ export class SalidasPage implements OnInit {
   finalizarServicio(s: ServicioAmbulancia): void {
     this.procesandoServicioId = s.sva_id;
     this.ambulanciaService.finalizarServicio(s.sva_id).subscribe({
-      next: () => { this.procesandoServicioId = null; this.toastService.exito('Servicio finalizado; la ambulancia vuelve a estar disponible'); this.cargar(); },
+      next: () => { this.procesandoServicioId = null; if (s.sva_vehiculo_id) this.rastreo.detener(s.sva_vehiculo_id); this.toastService.exito('Servicio finalizado; la ambulancia vuelve a estar disponible'); this.cargar(); },
       error: err => { this.procesandoServicioId = null; this.toastService.error(err?.error?.error?.message ?? 'No se pudo finalizar'); this.cargar(); }
     });
   }
@@ -249,7 +354,7 @@ export class SalidasPage implements OnInit {
   cancelarServicio(s: ServicioAmbulancia): void {
     this.procesandoServicioId = s.sva_id;
     this.ambulanciaService.cancelarServicio(s.sva_id, 'Cancelado desde Salidas y Entradas').subscribe({
-      next: () => { this.procesandoServicioId = null; this.toastService.exito('Servicio cancelado'); this.cargar(); },
+      next: () => { this.procesandoServicioId = null; if (s.sva_vehiculo_id) this.rastreo.detener(s.sva_vehiculo_id); this.toastService.exito('Servicio cancelado'); this.cargar(); },
       error: err => { this.procesandoServicioId = null; this.toastService.error(err?.error?.error?.message ?? 'No se pudo cancelar'); this.cargar(); }
     });
   }

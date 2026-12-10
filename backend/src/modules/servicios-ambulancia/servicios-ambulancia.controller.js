@@ -1,5 +1,6 @@
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./servicios-ambulancia.service');
+const { solicitudActual } = require('../../middleware/contexto-solicitud');
 
 const listar = asyncHandler(async (req, res) => {
   res.json({ data: await service.listar({ ambulanciaId: req.query.ambulanciaId, estado: req.query.estado }) });
@@ -14,7 +15,8 @@ const finalizar = asyncHandler(async (req, res) => {
 });
 
 const cancelar = asyncHandler(async (req, res) => {
-  res.json({ data: await service.cancelar(req.params.id, req.body?.motivo) });
+  const usuarioId = req.usuario?.id ?? solicitudActual()?.usuario?.id;
+  res.json({ data: await service.cancelar(req.params.id, { motivo: req.body?.motivo, usuarioId }) });
 });
 
 module.exports = { listar, crear, finalizar, cancelar };

@@ -2,211 +2,64 @@
 
   <!-- ══════════════════ LISTADO ══════════════════ -->
   <ng-container *ngIf="vista === 'listado'">
-
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-titulo">Personal de Ambulancias</h1>
-        <p class="page-subtitulo">{{ filasFiltradas.length }} de {{ personal.length }} miembro(s)</p>
+    <main class="personal-denso">
+      <header class="personal-cabecera"><div><h1>Personal de ambulancias</h1><p>{{ filasFiltradas.length }} de {{ personal.length }} miembros</p></div><ion-button (click)="abrirNuevo()"><ion-icon slot="start" name="add-outline"></ion-icon>Nuevo miembro</ion-button></header>
+      <div class="personal-filtros">
+        <ion-searchbar [(ngModel)]="terminoBusqueda" (ionInput)="filtrar($event)" placeholder="Buscar por nombre o CI" mode="md" [debounce]="250" aria-label="Buscar personal"></ion-searchbar>
+        <div class="personal-segmento" role="group" aria-label="Tipo de personal">
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'todos'" (click)="filtroTipo = 'todos'; aplicarFiltros()">Todos</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'chofer'" (click)="filtroTipo = 'chofer'; aplicarFiltros()">Chofer</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'paramedico'" (click)="filtroTipo = 'paramedico'; aplicarFiltros()">Paramédico</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'chofer_paramedico'" (click)="filtroTipo = 'chofer_paramedico'; aplicarFiltros()">Chofer y paramédico</button>
+          <button type="button" [attr.aria-pressed]="filtroTipo === 'otro'" (click)="filtroTipo = 'otro'; aplicarFiltros()">Otros</button>
+        </div>
+        <ion-select [(ngModel)]="filtroEstablecimiento" (ionChange)="aplicarFiltros()" interface="popover" aria-label="Filtrar por establecimiento"><ion-select-option [value]="null">Todos los establecimientos</ion-select-option><ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option></ion-select>
+        <div class="personal-segmento personal-estado-filtros" role="group" aria-label="Estado"><button type="button" [attr.aria-pressed]="filtroEstado === 'todos'" (click)="filtrarEstado('todos')">Todos</button><button type="button" [attr.aria-pressed]="filtroEstado === 'activo'" (click)="filtrarEstado('activo')">Activos</button><button type="button" [attr.aria-pressed]="filtroEstado === 'inactivo'" (click)="filtrarEstado('inactivo')">Inactivos</button></div>
+        <ion-button fill="clear" class="personal-limpiar" (click)="limpiarFiltros()">Limpiar</ion-button>
       </div>
-      <div class="page-header-actions hide-on-mobile">
-        <ion-button (click)="abrirNuevo()">
-          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nuevo Miembro
-        </ion-button>
-      </div>
-    </div>
-
-    <div class="barra-filtros">
-      <ion-searchbar
-        [(ngModel)]="terminoBusqueda"
-        (ionInput)="filtrar($event)"
-        placeholder="Buscar nombre, CI..."
-        mode="md"
-        [debounce]="250"
-        class="search-input">
-      </ion-searchbar>
-      <ion-select
-        [(ngModel)]="filtroTipo"
-        (ionChange)="aplicarFiltros()"
-        interface="popover"
-        placeholder="Tipo"
-        class="filtro-select">
-        <ion-select-option value="todos">Todos los tipos</ion-select-option>
-        <ion-select-option value="chofer">Chofer</ion-select-option>
-        <ion-select-option value="chofer_paramedico">Chofer y Paramédico</ion-select-option>
-        <ion-select-option value="paramedico">Solo Paramédico</ion-select-option>
-        <ion-select-option value="otro">Otro</ion-select-option>
-      </ion-select>
-    </div>
-
-    <div class="cargando-contenedor" *ngIf="cargando">
-      <ion-spinner name="crescent"></ion-spinner>
-      <p>Cargando personal...</p>
-    </div>
-
-    <ng-container *ngIf="!cargando">
-
-      <!-- ── Tabla desktop ─────────────────────────────── -->
-      <div class="lista-tabla">
-        <table class="personal-table">
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>CI</th>
-              <th>Tipo</th>
-              <th>Especialidad</th>
-              <th>Licencia</th>
-              <th>Establecimiento</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
+      <div class="cargando-contenedor" *ngIf="cargando"><ion-spinner name="crescent"></ion-spinner><p>Cargando personal...</p></div>
+      <section class="personal-tabla-wrap" *ngIf="!cargando">
+        <div class="personal-tabla-scroll"><table class="personal-tabla">
+          <thead><tr><th class="sortable" [attr.aria-sort]="ordenPor === 'nombre' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('nombre')">Nombre</th><th class="sortable" [attr.aria-sort]="ordenPor === 'ci' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('ci')">CI</th><th class="sortable" [attr.aria-sort]="ordenPor === 'tipo' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('tipo')">Tipo</th><th>Especialidad</th><th>Licencia</th><th class="sortable" [attr.aria-sort]="ordenPor === 'establecimiento' ? (ordenDireccion === 1 ? 'ascending' : 'descending') : null" (click)="ordenarPor('establecimiento')">Establecimiento</th><th>Estado</th></tr></thead>
           <tbody>
-            <tr *ngFor="let p of filasFiltradas">
-              <td><span class="dato-principal">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }} {{ p.pam_apellido_materno }}</span></td>
-              <td>{{ p.pam_ci }}</td>
-              <td><span class="chip-tipo">{{ etiquetaTipo[p.pam_tipo] }}</span></td>
-              <td>{{ p.pam_especialidad || '—' }}</td>
-              <td>{{ p.pam_licencia_conducir || '—' }}</td>
-              <td>{{ nombreEstablecimiento(p.pam_establecimiento_id) }}</td>
-              <td>
-                <span class="estado-badge" [ngClass]="p.pam_estado === 'activo' ? 'estado-activo' : 'estado-inactivo'"
-                  (click)="cambiarEstado(p)" style="cursor:pointer">
-                  {{ p.pam_estado === 'activo' ? 'Activo' : 'Inactivo' }}
-                </span>
-              </td>
+            <tr *ngFor="let p of filasPagina">
+              <td data-l="Nombre"><div class="personal-identidad"><span class="personal-avatar" [ngClass]="claseTipo(p.pam_tipo)">{{ iniciales(p.pam_nombre, p.pam_apellido_paterno) }}</span><span class="personal-nombre-celda">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }} {{ p.pam_apellido_materno }}</span></div></td>
+              <td class="personal-num" data-l="CI">{{ p.pam_ci }}</td>
+              <td data-l="Tipo"><span class="personal-tipo" [ngClass]="claseTipo(p.pam_tipo)"><i></i><i *ngIf="p.pam_tipo === 'chofer_paramedico'" class="segundo-dot"></i>{{ etiquetaTipo[p.pam_tipo] }}</span></td>
+              <td data-l="Especialidad">{{ p.pam_especialidad || '—' }}</td>
+              <td class="personal-num" data-l="Licencia">{{ p.pam_licencia_conducir || '—' }}</td>
+              <td data-l="Establecimiento">{{ nombreEstablecimiento(p.pam_establecimiento_id) }}</td>
+              <td data-l="Estado"><button type="button" class="personal-estado" [ngClass]="p.pam_estado" (click)="cambiarEstado(p)" [attr.aria-label]="p.pam_estado === 'activo' ? 'Desactivar miembro' : 'Activar miembro'"><i></i>{{ p.pam_estado === 'activo' ? 'Activo' : 'Inactivo' }}</button></td>
             </tr>
+            <tr *ngIf="filasFiltradas.length === 0"><td colspan="7" class="personal-vacio">Ningún miembro coincide con los filtros.</td></tr>
           </tbody>
-        </table>
-
-        <div class="sin-resultados-tabla" *ngIf="filasFiltradas.length === 0">
-          <ion-icon name="search-outline"></ion-icon>
-          <p>Sin personal para los filtros seleccionados</p>
-        </div>
-      </div>
-
-      <!-- ── Cards móvil ───────────────────────────────── -->
-      <div class="lista-cards">
-        <div class="personal-card" *ngFor="let p of filasFiltradas">
-          <div class="personal-card-top">
-            <span class="medico-nombre">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }}</span>
-            <span class="estado-badge" [ngClass]="p.pam_estado === 'activo' ? 'estado-activo' : 'estado-inactivo'"
-              (click)="cambiarEstado(p)">
-              {{ p.pam_estado === 'activo' ? 'Activo' : 'Inactivo' }}
-            </span>
-          </div>
-          <span class="chip-tipo">{{ etiquetaTipo[p.pam_tipo] }}</span>
-          <div class="medico-card-meta">
-            <span><ion-icon name="card-outline"></ion-icon> {{ p.pam_ci }}</span>
-            <span *ngIf="p.pam_especialidad"><ion-icon name="medkit-outline"></ion-icon> {{ p.pam_especialidad }}</span>
-            <span><ion-icon name="business-outline"></ion-icon> {{ nombreEstablecimiento(p.pam_establecimiento_id) }}</span>
-          </div>
-        </div>
-
-        <div class="sin-resultados" *ngIf="filasFiltradas.length === 0">
-          <ion-icon name="search-outline"></ion-icon>
-          <p>Sin personal para los filtros seleccionados</p>
-        </div>
-      </div>
-
-    </ng-container>
-
-    <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-movil">
-      <ion-fab-button (click)="abrirNuevo()" color="primary">
-        <ion-icon name="add"></ion-icon>
-      </ion-fab-button>
-    </ion-fab>
-
+        </table></div>
+        <footer class="personal-pager"><span>{{ indiceInicio }}–{{ indiceFin }} de {{ filasFiltradas.length }} miembros</span><span class="personal-pager-space"></span><label>Filas <ion-select [ngModel]="filasPorPagina" (ngModelChange)="cambiarTamanoPagina($event)" interface="popover"><ion-select-option [value]="25">25</ion-select-option><ion-select-option [value]="50">50</ion-select-option><ion-select-option [value]="100">100</ion-select-option></ion-select></label><ion-button fill="clear" [disabled]="paginaActual === 0" (click)="paginaActual = paginaActual - 1">‹</ion-button><span>{{ paginaActual + 1 }} / {{ paginasTotales }}</span><ion-button fill="clear" [disabled]="paginaActual >= paginasTotales - 1" (click)="paginaActual = paginaActual + 1">›</ion-button></footer>
+      </section>
+    </main>
   </ng-container>
 
   <!-- ══════════════════ NUEVO ══════════════════ -->
   <ng-container *ngIf="vista === 'nuevo'">
-    <div class="back-link" (click)="cancelar()">
-      <ion-icon name="chevron-back"></ion-icon> Volver
-    </div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="people-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>Nuevo Miembro de Tripulación</h2>
-        <p>Datos del personal de ambulancia</p>
-      </div>
-    </div>
-
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Datos personales</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">CI *</ion-label>
-            <ion-input [(ngModel)]="form.pam_ci" placeholder="Ej. 4567890"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Nombre(s) *</ion-label>
-            <ion-input [(ngModel)]="form.pam_nombre"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Apellido paterno *</ion-label>
-            <ion-input [(ngModel)]="form.pam_apellido_paterno"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Apellido materno</ion-label>
-            <ion-input [(ngModel)]="form.pam_apellido_materno"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Teléfono</ion-label>
-            <ion-input [(ngModel)]="form.pam_telefono" type="tel"></ion-input>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Datos técnicos y médicos especializados</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Tipo *</ion-label>
-            <ion-select [(ngModel)]="form.pam_tipo" interface="action-sheet">
-              <ion-select-option value="chofer">Chofer</ion-select-option>
-              <ion-select-option value="chofer_paramedico">Chofer y Paramédico</ion-select-option>
-              <ion-select-option value="paramedico">Solo Paramédico</ion-select-option>
-              <ion-select-option value="otro">Otro</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Especialidad médica</ion-label>
-            <ion-input [(ngModel)]="form.pam_especialidad" placeholder="Ej. Enfermería, Medicina de urgencias"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Licencia de conducir</ion-label>
-            <ion-input [(ngModel)]="form.pam_licencia_conducir" placeholder="Categoría / número"></ion-input>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Asignación</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Establecimiento *</ion-label>
-            <ion-select [(ngModel)]="form.pam_establecimiento_id" interface="action-sheet">
-              <ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Estado</ion-label>
-            <ion-select [(ngModel)]="form.pam_estado" interface="action-sheet">
-              <ion-select-option value="activo">Activo</ion-select-option>
-              <ion-select-option value="inactivo">Inactivo</ion-select-option>
-            </ion-select>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
-          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Personal
-        </ion-button>
-        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
-          Cancelar
-        </ion-button>
-      </div>
+    <div class="vf-form">
+      <header class="vf-head"><div class="vf-heading"><span class="vf-icon"><ion-icon name="people-outline"></ion-icon></span><div><h1>Nuevo miembro de tripulación</h1><p>Datos del personal de ambulancia.</p></div></div><ion-button class="vf-back" fill="clear" size="small" (click)="cancelar()"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Volver</ion-button></header>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="person-outline"></ion-icon>Identificación y contacto</h2><p>Datos personales tal como figuran en el documento de identidad.</p></div><div class="vf-fields vf-three">
+        <app-form-field label="CI" [required]="true"><ion-input [(ngModel)]="form.pam_ci" placeholder="Ej. 4567890"></ion-input></app-form-field>
+        <app-form-field label="Nombre(s)" [required]="true"><ion-input [(ngModel)]="form.pam_nombre"></ion-input></app-form-field>
+        <app-form-field label="Apellido paterno" [required]="true"><ion-input [(ngModel)]="form.pam_apellido_paterno"></ion-input></app-form-field>
+        <app-form-field label="Apellido materno"><ion-input [(ngModel)]="form.pam_apellido_materno"></ion-input></app-form-field>
+        <app-form-field label="Teléfono"><ion-input [(ngModel)]="form.pam_telefono" type="tel"></ion-input></app-form-field>
+      </div></section>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="medkit-outline"></ion-icon>Perfil operativo</h2><p>Define las funciones y credenciales del integrante.</p></div><div class="vf-fields">
+        <app-form-field label="Tipo de personal" [required]="true"><ion-select [(ngModel)]="form.pam_tipo" interface="popover"><ion-select-option value="chofer">Chofer</ion-select-option><ion-select-option value="chofer_paramedico">Chofer y Paramédico</ion-select-option><ion-select-option value="paramedico">Solo Paramédico</ion-select-option><ion-select-option value="otro">Otro</ion-select-option></ion-select></app-form-field>
+        <app-form-field label="Especialidad médica"><ion-input [(ngModel)]="form.pam_especialidad" placeholder="Ej. Enfermería, Medicina de urgencias"></ion-input></app-form-field>
+        <app-form-field label="Licencia de conducir"><ion-input [(ngModel)]="form.pam_licencia_conducir" placeholder="Categoría / número"></ion-input></app-form-field>
+      </div></section>
+      <section class="vf-card"><div class="vf-info"><h2 class="vf-card-title"><ion-icon name="business-outline"></ion-icon>Asignación</h2><p>Vincula el miembro a su establecimiento y estado.</p></div><div class="vf-fields">
+        <app-form-field label="Establecimiento" [required]="true"><ion-select [(ngModel)]="form.pam_establecimiento_id" interface="popover"><ion-select-option *ngFor="let e of establecimientos" [value]="e.stb_id">{{ e.stb_nombre }}</ion-select-option></ion-select></app-form-field>
+        <app-form-field label="Estado"><ion-select [(ngModel)]="form.pam_estado" interface="popover"><ion-select-option value="activo">Activo</ion-select-option><ion-select-option value="inactivo">Inactivo</ion-select-option></ion-select></app-form-field>
+      </div></section>
+      <footer class="vf-footer"><p class="vf-note"><span class="required-marker">*</span> Campos obligatorios</p><div class="vf-footer-actions"><ion-button fill="outline" color="medium" (click)="cancelar()">Cancelar</ion-button><ion-button (click)="guardar()" [disabled]="guardando"><ion-icon slot="start" name="save-outline"></ion-icon>{{ guardando ? 'Guardando…' : 'Registrar personal' }}</ion-button></div></footer>
     </div>
   </ng-container>
 

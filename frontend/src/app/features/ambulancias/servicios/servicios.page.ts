@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Ambulancia, PersonalAmbulancia, ServicioAmbulancia, TipoServicioAmbulancia } from '../../../core/models/ambulancia.model';
 import { AmbulanciaService } from '../../../core/services/ambulancia.service';
+import { RastreoVehiculoService } from '../../../core/services/rastreo-vehiculo.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
 const FORM_VACIO = {
@@ -40,14 +41,21 @@ export class ServiciosAmbulanciaPage implements OnInit {
 
   servicios: ServicioAmbulancia[] = [];
   filtrados: ServicioAmbulancia[] = [];
+  pagina = 1;
+  readonly porPagina = 50;
   filtroEstado: ServicioAmbulancia['sva_estado'] | 'todos' = 'todos';
 
   ambulanciasDisponibles: Ambulancia[] = [];
   personal: PersonalAmbulancia[] = [];
+  motivoCancelacion = '';
 
   form = { ...FORM_VACIO };
 
-  constructor(private ambulanciaService: AmbulanciaService, private toastService: ToastService) {}
+  constructor(
+    private ambulanciaService: AmbulanciaService,
+    private rastreo: RastreoVehiculoService,
+    private toastService: ToastService
+  ) {}
 
   ngOnInit(): void {
     this.cargar();
@@ -71,6 +79,16 @@ export class ServiciosAmbulanciaPage implements OnInit {
 
   aplicarFiltro(): void {
     this.filtrados = this.servicios.filter(s => this.filtroEstado === 'todos' || s.sva_estado === this.filtroEstado);
+    this.pagina = 1;
+  }
+
+  get serviciosPagina(): ServicioAmbulancia[] {
+    const inicio = (this.pagina - 1) * this.porPagina;
+    return this.filtrados.slice(inicio, inicio + this.porPagina);
+  }
+
+  get paginasTotales(): number {
+    return Math.max(1, Math.ceil(this.filtrados.length / this.porPagina));
   }
 
   etiquetaTipo(valor: TipoServicioAmbulancia): string {
@@ -107,9 +125,13 @@ export class ServiciosAmbulanciaPage implements OnInit {
       destino: this.form.destino.trim(),
       observaciones: this.form.observaciones.trim() || undefined,
     }).subscribe({
-      next: () => {
+      next: servicio => {
         this.guardando = false;
         this.toastService.exito('Servicio de ambulancia registrado');
+        if (servicio.sva_vehiculo_id) {
+          this.rastreo.iniciar(servicio.sva_vehiculo_id, mensaje => this.toastService.advertencia(mensaje));
+          this.toastService.advertencia('Rastreo activo mientras INTEGRA permanezca abierto en este dispositivo');
+        }
         this.cargar();
         this.cancelar();
       },
@@ -125,6 +147,7 @@ export class ServiciosAmbulanciaPage implements OnInit {
     this.ambulanciaService.finalizarServicio(s.sva_id).subscribe({
       next: () => {
         this.procesandoId = null;
+        if (s.sva_vehiculo_id) this.rastreo.detener(s.sva_vehiculo_id);
         this.toastService.exito('Servicio finalizado; la ambulancia vuelve a estar disponible');
         this.cargar();
       },
@@ -137,10 +160,17 @@ export class ServiciosAmbulanciaPage implements OnInit {
   }
 
   cancelarServicio(s: ServicioAmbulancia): void {
+    const motivo = window.prompt('Motivo de cancelación del servicio');
+    if (motivo === null) return;
+    if (!motivo.trim()) {
+      this.toastService.advertencia('Indica el motivo de cancelación');
+      return;
+    }
     this.procesandoId = s.sva_id;
-    this.ambulanciaService.cancelarServicio(s.sva_id).subscribe({
+    this.ambulanciaService.cancelarServicio(s.sva_id, motivo.trim()).subscribe({
       next: () => {
         this.procesandoId = null;
+        if (s.sva_vehiculo_id) this.rastreo.detener(s.sva_vehiculo_id);
         this.toastService.exito('Servicio cancelado');
         this.cargar();
       },
