@@ -16,7 +16,9 @@ import { PacienteContextoService, PacienteContexto } from '../../../core/service
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { ConsultaExternaService, EstadoAfiliadoConsulta } from '../../../core/services/consulta-externa.service';
 import { FichaEspecialidadService } from '../../../core/services/ficha-especialidad.service';
+import { esMedicinaGeneralEsp } from '../../../core/utils/derivaciones-consulta.util';
 import {
   DatosFicha, FichaGinecologica, FichaObstetrica, FichaOdontologica,
   FichaOftalmologica, FichaPediatrica,
@@ -53,6 +55,8 @@ export class ConsultaPage implements OnInit {
   private avisoFaltantesEnviado = false;
 
   paciente: PacienteContexto | null = null;
+  estadoAfiliado: EstadoAfiliadoConsulta | null = null;
+  atencionEspecialidadId: number | null = null;
 
   /** El módulo siempre arranca en el listado de admitidos de hoy, salvo que ya venga un paciente en contexto. */
   vista: 'listado' | 'formulario' = 'listado';
@@ -106,18 +110,21 @@ export class ConsultaPage implements OnInit {
     private fichas: FichaEspecialidadService,
     private datos: DataService,
     private vacunacion: VacunacionService,
+    private consultaExternaSrv: ConsultaExternaService,
     private router: Router
   ) {}
 
   ngOnInit(): void {
     this.paciente = this.pacienteContexto.pacienteActual;
     this.vista = this.paciente ? 'formulario' : 'listado';
+    this.atencionEspecialidadId = this.paciente?.especialidadId ?? null;
 
-    if (this.vista === 'listado') {
-      this.medicoService.listarEspecialidades().subscribe(lista => {
-        this.especialidades = lista;
-        this.cargandoEspecialidades = false;
-      });
+    this.medicoService.listarEspecialidades().subscribe(lista => {
+      this.especialidades = lista;
+      this.cargandoEspecialidades = false;
+    });
+    if (this.paciente?.id) {
+      this.cargarEstadoAfiliadoContexto(this.paciente.id);
     }
     this.medicoService.listarConsultorios().subscribe(lista => {
       this.consultoriosMapa = new Map(lista.map(c => [c.cns_id, c]));
@@ -186,10 +193,27 @@ export class ConsultaPage implements OnInit {
 
   /** Selecciona un paciente del listado y abre el formulario de consulta para él. */
   seleccionarPaciente(item: PacienteAtendido): void {
-    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id);
+    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id, item.reserva.rsr_especialidad_id);
     this.paciente = this.pacienteContexto.pacienteActual;
+    this.atencionEspecialidadId = item.reserva.rsr_especialidad_id;
+    this.cargarEstadoAfiliadoContexto(item.paciente.id);
     this.prepararFicha(item);
     this.vista = 'formulario';
+  }
+
+  private cargarEstadoAfiliadoContexto(personaId: number): void {
+    this.consultaExternaSrv.obtenerEstadoAfiliado(personaId).pipe(catchError(() => of(null))).subscribe(est => {
+      this.estadoAfiliado = est;
+    });
+  }
+
+  get atencionEsMedicinaGeneral(): boolean {
+    const esp = this.especialidades.find(e => e.spc_id === this.atencionEspecialidadId);
+    return esMedicinaGeneralEsp(esp);
+  }
+
+  get nombreEspecialidadAtencion(): string {
+    return this.nombreEspecialidad(this.atencionEspecialidadId) || 'Consulta Externa';
   }
 
   /**
@@ -423,8 +447,12 @@ export class ConsultaPage implements OnInit {
   }
 
   guardar(): void {
+    if (!this.paciente?.id || !this.paciente?.derechosVigentes) {
+      this.toastService.error('Para pasar a Consulta Médica el paciente debe estar verificado en Afiliaciones con derechos vigentes.');
+      return;
+    }
     this.clinicoService.crearNotaConsulta({
-      pacienteId: this.paciente?.id ?? null,
+      pacienteId: this.paciente.id,
       reservaId: this.paciente?.reservaId ?? null,
       subjetivo: this.form.subjetivo,
       objetivo: this.form.objetivo,
@@ -491,6 +519,24 @@ export class ConsultaPage implements OnInit {
 
   continuarAPrescripcion(): void {
     this.router.navigate(['/consulta-externa/prescripcion']);
+  }
+
+  irADerivar(modo: 'INTERNA' | 'EXTERNA'): void {
+    if (modo === 'EXTERNA' && this.atencionEsMedicinaGeneral) {
+      this.toastService.advertencia('Medicina General no puede derivar directo a Consultores Externos; derive primero a Medicina Interna, Medicina Familiar o especialidad interna.');
+      return;
+    }
+    const queryParams: Record<string, string | number> = { nuevo: '1', modo };
+    if (this.atencionEspecialidadId) queryParams['origen'] = this.atencionEspecialidadId;
+    this.router.navigate(['/consulta-externa/interconsultas'], { queryParams });
+  }
+
+  irALaboratorio(): void {
+    this.router.navigate(['/consulta-externa/laboratorio']);
+  }
+
+  irAAdmisionAfiliados(): void {
+    this.router.navigate(['/consulta-externa/admision'], { queryParams: { tab: 'afiliados' } });
   }
 
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */

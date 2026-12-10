@@ -87,9 +87,9 @@
 <ng-container *ngIf="vista === 'formulario'">
 <div class="back-link" (click)="volverAlListado()"><ion-icon name="chevron-back"></ion-icon> Volver al listado</div>
 
-<div class="voz-alerta" *ngIf="!paciente">
-  <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
-  No hay paciente en atención. Los datos se registrarán sin paciente identificado.
+<div class="voz-alerta" *ngIf="!paciente || !paciente.derechosVigentes">
+  <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+  No hay un paciente afiliado vigente seleccionado. Admite primero al asegurado desde <strong>Admisión / Afiliaciones</strong>.
 </div>
 
 <div class="voz-alerta" *ngIf="camposFaltantes.length > 0 && modoVoz === 'inactivo'">

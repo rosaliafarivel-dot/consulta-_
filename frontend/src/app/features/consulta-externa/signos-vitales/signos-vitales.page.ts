@@ -185,7 +185,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
 
   /** Selecciona un paciente del listado y abre el formulario de registro para él. */
   seleccionarPaciente(item: PacienteAtendido): void {
-    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id);
+    this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id, item.reserva.rsr_especialidad_id);
     this.paciente = this.pacienteContexto.pacienteActual;
     this.vista = 'formulario';
   }
@@ -347,6 +347,10 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   }
 
   guardar(): void {
+    if (!this.paciente?.id || !this.paciente?.derechosVigentes) {
+      this.toast.error('El paciente debe estar verificado en Afiliaciones con derechos vigentes antes de registrar signos vitales.');
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.toast.error('Corrija los valores marcados antes de guardar.');

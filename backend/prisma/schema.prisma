@@ -194,11 +194,12 @@ model Especialidad {
   fichasPresenciales Int     @map("spc_fichas_presenciales")
   activa             Boolean @default(true) @map("spc_activa")
 
-  consultorios    Consultorio[]
-  medicos         Medico[]
-  reservas        Reserva[]
-  interconsultas  Interconsulta[]
-  planificaciones PlanificacionMedica[]
+  consultorios       Consultorio[]
+  medicos            Medico[]
+  reservas           Reserva[]
+  interconsultas     Interconsulta[]
+  consultoresExternos ConsultorExterno[]
+  planificaciones    PlanificacionMedica[]
 
   @@map("especialidades")
 }
@@ -580,6 +581,7 @@ model Persona {
   administracionesMedicamento AdministracionMedicamento[]
   certificadosIncapacidad     CertificadoIncapacidad[]
   detallesLoteDesvinculacion  DetalleLoteDesvinculacion[]
+  carpetasGarantiaCarnet      CarpetaGarantiaCarnet[]
 
   /// Regla 1 de duplicidad: una persona por documento.
   @@unique([tipoDocumento, numeroDocumento, complemento])
@@ -947,16 +949,86 @@ model Interconsulta {
   motivo            String    @map("itc_motivo")
   urgente           Boolean   @default(false) @map("itc_urgente")
   estado            String    @default("pendiente") @map("itc_estado")
-  fechaSolicitud    DateTime  @default(now()) @map("itc_fecha_solicitud") @db.Date
-  fechaRespuesta    DateTime? @map("itc_fecha_respuesta") @db.Date
-  respuesta         String?   @map("itc_respuesta")
+  fechaSolicitud       DateTime  @default(now()) @map("itc_fecha_solicitud") @db.Date
+  fechaRespuesta       DateTime? @map("itc_fecha_respuesta") @db.Date
+  respuesta            String?   @map("itc_respuesta")
+  tipoDerivacion       String    @default("INTERNA") @map("itc_tipo_derivacion")
+  especialidadOrigenId Int?      @map("itc_especialidad_origen_id")
+  consultorExternoId   Int?      @map("itc_consultor_externo_id")
+  documentosAdjuntos   String?   @map("itc_documentos_adjuntos")
+  codigoDerivacion     String?   @map("itc_codigo_derivacion")
+  tipoAtencionDm11     String?   @default("VALORACION") @map("itc_tipo_atencion_dm11")
+  numeroDm11           String?   @map("itc_numero_dm11")
+  lugarFunciones       String?   @map("itc_lugar_funciones")
+  carpetaGarantiaId    Int?      @map("itc_carpeta_garantia_id")
+  destinoTransferencia String?   @map("itc_destino_transferencia")
 
-  paciente     Persona?     @relation(fields: [pacienteId], references: [id])
-  especialidad Especialidad @relation(fields: [especialidadId], references: [id])
-  medico       Medico?      @relation(fields: [medicoId], references: [id])
+  paciente         Persona?          @relation(fields: [pacienteId], references: [id])
+  especialidad     Especialidad      @relation(fields: [especialidadId], references: [id])
+  medico           Medico?           @relation(fields: [medicoId], references: [id])
+  consultorExterno ConsultorExterno? @relation(fields: [consultorExternoId], references: [id])
 
   @@map("interconsultas")
   @@index([sedeId], map: "sede_interconsultas_idx")
+}
+
+model ConsultorExterno {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId                Int?      @map("sede_establecimiento_id")
+  id                    Int       @id @default(autoincrement()) @map("cst_id")
+  nombreCompleto        String    @map("cst_nombre_completo")
+  especialidadNombre    String    @map("cst_especialidad_nombre")
+  especialidadId        Int?      @map("cst_especialidad_id")
+  direccion             String    @map("cst_direccion")
+  edificio              String?   @map("cst_edificio")
+  pisoOficina           String?   @map("cst_piso_oficina")
+  telefono              String?   @map("cst_telefono")
+  horarios              String?   @map("cst_horarios")
+  atencionEnPoliclinico Boolean   @default(false) @map("cst_atencion_policlinico")
+  convenioVigente       Boolean   @default(true) @map("cst_convenio_vigente")
+  activo                Boolean   @default(true) @map("cst_activo")
+  observaciones         String?   @map("cst_observaciones")
+  creadoEn              DateTime  @default(now()) @map("cst_creado_en")
+  actualizadoEn         DateTime  @updatedAt @map("cst_actualizado_en")
+
+  especialidad   Especialidad?   @relation(fields: [especialidadId], references: [id])
+  interconsultas Interconsulta[]
+
+  @@map("consultores_externos")
+  @@index([sedeId], map: "sede_consultores_externos_idx")
+  @@index([especialidadId], map: "consultores_externos_esp_idx")
+}
+
+model CarpetaGarantiaCarnet {
+  /// Sede propietaria; se asigna desde la sesión en el backend.
+  sedeId                Int?      @map("sede_establecimiento_id")
+  id                    Int       @id @default(autoincrement()) @map("cgc_id")
+  personaId             Int       @map("cgc_persona_id")
+  reservaId             Int?      @map("cgc_reserva_id")
+  numeroCarpeta         String    @map("cgc_numero_carpeta")
+  estadoCarpeta         String    @default("ABIERTA") @map("cgc_estado_carpeta")
+  enCesantia            Boolean   @default(false) @map("cgc_en_cesantia")
+  carnetRetenido        Boolean   @default(false) @map("cgc_carnet_retenido")
+  numeroDocumentoCarnet String?   @map("cgc_numero_documento_carnet")
+  motivoRetencion       String?   @map("cgc_motivo_retencion")
+  fechaApertura         DateTime  @default(now()) @map("cgc_fecha_apertura")
+  fechaRetencion        DateTime? @map("cgc_fecha_retencion")
+  fechaLimiteRetorno    DateTime? @map("cgc_fecha_limite_retorno")
+  fechaDevolucion       DateTime? @map("cgc_fecha_devolucion")
+  usuarioRegistroId     Int?      @map("cgc_usuario_registro_id")
+  interconsultaId       Int?      @map("cgc_interconsulta_id")
+  fileEntregadoDetalle  String?   @map("cgc_file_detalle")
+  fileDevuelto          Boolean   @default(false) @map("cgc_file_devuelto")
+  informeRecibido       String?   @map("cgc_informe_recibido")
+  observaciones         String?   @map("cgc_observaciones")
+  creadoEn              DateTime  @default(now()) @map("cgc_creado_en")
+  actualizadoEn         DateTime  @updatedAt @map("cgc_actualizado_en")
+
+  persona Persona @relation(fields: [personaId], references: [id])
+
+  @@map("carpetas_garantia_carnet")
+  @@index([sedeId], map: "sede_carpetas_garantia_carnet_idx")
+  @@index([personaId, carnetRetenido], map: "carpetas_garantia_persona_idx")
 }
 
 model Prescripcion {

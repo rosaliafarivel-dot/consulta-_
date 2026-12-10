@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -48,6 +48,14 @@ export class InterconsultaService {
       tap(actualizada => this._interconsultas.next(
         this._interconsultas.value.map(i => i.itc_id === id ? actualizada : i)
       ))
+    );
+  }
+
+  descargarHojaDerivacionPdf(interconsultaId: number): Observable<HttpResponse<Blob>> {
+    return this.http.post(
+      `${environment.apiUrl}/interconsultas/${interconsultaId}/documentos/derivacion`,
+      {},
+      { observe: 'response', responseType: 'blob' }
     );
   }
 }

@@ -5,6 +5,7 @@
     "Modulo": "Navegación", "ModuloRol": "Permisos", "MenuRol": "Permisos", "ItemMenu": "Navegación",
     "CorrelativoPatronal": "Numeración de empresas compartida entre sedes de la misma base",
     "Establecimiento": "Catálogo necesario para elegir sede al ingresar", "Empresa": "Identidad legal del empleador por NIT; afiliados y planillas quedan separados por sede",
+    "ConsultorExterno": "Directorio institucional de médicos consultores externos asociados con la CSCyRA",
     "Especialidad": "Catálogo clínico", "Diagnostico": "CIE", "Medicamento": "Catálogo farmacéutico",
     "EstudioLab": "Catálogo de estudios", "Vacuna": "Catálogo de vacunas", "EnfermedadNotificable": "Catálogo epidemiológico",
     "TipoContingencia": "Catálogo institucional", "ReglaSubsidio": "Normativa de cálculo",

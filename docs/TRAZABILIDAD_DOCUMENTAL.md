@@ -64,6 +64,7 @@ Cada fila oficial usa el motor para emitir e insertar QR y UUID, vincular el exp
 | Nota de Cargo/Cobro | Mora y Convenios | HTML institucional y Chromium, `convenios-plantillas.ts` | Actuación y aviso vinculado | Integrado |
 | Informe coactivo | Mora y Convenios | HTML institucional y Chromium, `convenios-plantillas.ts` | Actuación y cargo o aviso vinculado | Integrado |
 | Detalle de mora, incluidos sus cortes | Mora | HTML de impresión y Chromium, `mora.js` | Corte persistido o empresa y selección de consulta | Integrado |
+| Boleta Interna, Form. DM-11, Hoja de Transferencia y Comprobante de Garantía de Carnet | Consulta Externa | HTML institucional y Chromium, `trazabilidad-documental/consulta-externa.js` | Interconsulta / CarpetaGarantiaCarnet | Integrado |
 
 Las vistas previas del Portal y de Estado de ingresos, la simulación de amortización y la vista de una planilla sin fuente presentada son borradores. Los comprobantes bancarios, documentos firmados aportados y respaldos de congelamiento se conservan como archivos recibidos. Las exportaciones de datos a Excel existentes en INTEGRA siguen su flujo habitual.
 

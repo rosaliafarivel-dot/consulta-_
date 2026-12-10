@@ -9,6 +9,7 @@ import { MedicoService } from '../../../core/services/medico.service';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
 import { Especialidad, Medico } from '../../../core/models/medico.model';
 import { ProductividadService, IndicadoresPeriodo } from '../../../core/services/productividad.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
 import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../../../core/models/reserva.model';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -43,6 +44,8 @@ export class DashboardPage implements OnInit {
   jornada = '';
   filtro: Filtro = 'pendientes';
   indicadoresDia: IndicadoresPeriodo | null = null;
+  carnetsRetenidosCount = 0;
+  carnetsVencidosCount = 0;
   readonly opcionesMotivoInasistencia = OPCIONES_MOTIVO_INASISTENCIA;
   private filas: FilaWorklist[] = [];
 
@@ -52,12 +55,17 @@ export class DashboardPage implements OnInit {
     private medicoSrv: MedicoService,
     private contexto: PacienteContextoService,
     private productividadSrv: ProductividadService,
+    private consultaExternaSrv: ConsultaExternaService,
     private alertController: AlertController,
     private toastService: ToastService,
     private router: Router
   ) {}
 
   ngOnInit(): void {
+    this.consultaExternaSrv.listarCarpetasGarantia(true).pipe(catchError(() => of([]))).subscribe(lista => {
+      this.carnetsRetenidosCount = lista.length;
+      this.carnetsVencidosCount = lista.filter(c => c.cgc_plazo_vencido).length;
+    });
     combineLatest({
       reservas: this.reservaSrv.listarReservas(),
       especialidades: this.medicoSrv.listarEspecialidades(),
@@ -167,12 +175,18 @@ export class DashboardPage implements OnInit {
 
   /** Carga el paciente al contexto y avanza al primer paso de la atención. */
   atender(fila: FilaWorklist): void {
-    if (fila.paciente) {
-      this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id);
+    if (!fila.paciente || !fila.paciente.derechos.vigente) {
+      this.toastService.error('Solo pueden atenderse afiliados verificados con derechos vigentes o en cesantía.');
+      return;
     }
+    this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id, fila.reserva.rsr_especialidad_id);
     this.router.navigate([fila.especialidadCodigo === CODIGO_ESPECIALIDAD.ODONTOLOGIA
       ? '/consulta-externa/consulta'
       : '/consulta-externa/signos-vitales']);
+  }
+
+  irA(ruta: string, queryParams?: Record<string, string>): void {
+    this.router.navigate([ruta], queryParams ? { queryParams } : undefined);
   }
 
   puedeMarcarInasistencia(estado: Reserva['rsr_estado']): boolean {

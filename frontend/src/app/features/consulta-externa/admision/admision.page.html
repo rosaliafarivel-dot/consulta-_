@@ -1,128 +1,655 @@
 <ion-content>
 <div class="page-header">
   <div class="page-header-left">
-    <h1 class="page-titulo">Admisión</h1>
-    <p class="page-subtitulo">Solo se admiten pacientes con ficha registrada hoy en la especialidad elegida</p>
+    <h1 class="page-titulo">Admisión, Afiliaciones y Archivo Clínico</h1>
+    <p class="page-subtitulo">Paso 1 obligatorio: verificar afiliación vigente o cesantía, abrir carpeta base y controlar carnet en garantía</p>
   </div>
 </div>
 
-<div class="filtros-barra">
-  <ion-item class="filtro-item">
-    <ion-label position="stacked">Especialidad</ion-label>
-    <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
-      <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
-    </ion-select>
-  </ion-item>
-  <ion-item class="filtro-item">
-    <ion-label position="stacked">Fecha</ion-label>
-    <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
-  </ion-item>
-</div>
+<ion-segment [ngModel]="tabActiva" (ngModelChange)="onCambiarTab($event)" mode="md" style="margin-bottom: 14px;">
+  <ion-segment-button value="afiliados">
+    <ion-label>1. Buscar en Afiliaciones</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="fichas">
+    <ion-label>2. Fichas de Hoy</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="garantias">
+    <ion-label>3. Carnets en Garantía</ion-label>
+  </ion-segment-button>
+  <ion-segment-button value="dm11">
+    <ion-label>4. DM-11 / Transferencia</ion-label>
+  </ion-segment-button>
+</ion-segment>
 
-<ng-container *ngIf="especialidadId && !persona && !admitido">
-  <p class="conteo-fichas">{{ fichasHoy.length }} ficha(s) hoy en {{ nombreEspecialidad(especialidadId) }}</p>
-
-  <div class="cargando-contenedor" *ngIf="cargandoFichas">
-    <ion-spinner name="crescent"></ion-spinner><p>Cargando fichas...</p>
-  </div>
-
-  <div class="vista-mobile" *ngIf="!cargandoFichas && fichasHoy.length > 0">
-    <div class="card-item" *ngFor="let f of fichasHoy" [class.fila-deshabilitada]="!f.habilitada" (click)="seleccionarFicha(f)">
-      <div class="card-item-inner">
-        <div class="card-item-badge" [ngClass]="f.habilitada ? 'badge-confirmada' : 'badge-atendida'">{{ f.habilitada ? 'Pendiente' : 'Admitido' }}</div>
-        <div class="card-item-main">
-          <div class="card-item-icono">
-            <ion-icon name="person-outline"></ion-icon>
-          </div>
-          <div class="card-item-content">
-            <h3 class="card-item-titulo">{{ f.reserva.rsr_hora }} — {{ f.nombreCompleto }}</h3>
-            <p class="card-item-sub">CI: {{ f.ci }} · {{ f.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-            <p class="card-item-meta">Consultorio: {{ f.consultorioNombre }}</p>
-          </div>
-          <ion-icon *ngIf="f.habilitada" name="chevron-forward" class="chevron-icono"></ion-icon>
-        </div>
-      </div>
+<!-- TAB 1: VERIFICACIÓN OBLIGATORIA EN AFILIACIONES + APERTURA DE CARPETA + GARANTÍA CI -->
+<ng-container *ngIf="tabActiva === 'afiliados'">
+  <div class="filtros-barra" style="align-items: flex-end;">
+    <ion-item class="filtro-item" style="flex: 2;">
+      <ion-label position="stacked">Buscar asegurado en Afiliaciones (CI, matrícula, nombres o apellidos)</ion-label>
+      <ion-input
+        type="text"
+        [(ngModel)]="terminoAfiliado"
+        (keyup.enter)="buscarEnAfiliaciones()"
+        placeholder="Ej: 4512890 o apellido">
+      </ion-input>
+    </ion-item>
+    <div style="display: flex; gap: 8px; padding-bottom: 4px;">
+      <ion-button color="primary" (click)="buscarEnAfiliaciones()" [disabled]="buscandoAfiliados">
+        <ion-icon name="search-outline" slot="start"></ion-icon>
+        {{ buscandoAfiliados ? 'Buscando...' : 'Consultar Afiliaciones' }}
+      </ion-button>
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!cargandoFichas && fichasHoy.length > 0">
+  <div class="vista-table" *ngIf="!afiliadoSeleccionado && resultadosAfiliados.length > 0">
     <table class="data-table">
       <thead>
         <tr>
-          <th>Consultorio</th>
-          <th>Hora</th>
-          <th>Paciente</th>
+          <th>Matrícula</th>
+          <th>Asegurado</th>
           <th>CI</th>
-          <th>Tipo</th>
-          <th>Estado</th>
+          <th>Calidad</th>
+          <th>Estado en Afiliaciones</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let f of fichasHoy" [class.fila-deshabilitada]="!f.habilitada" (click)="seleccionarFicha(f)">
-          <td><span class="td-principal">{{ f.consultorioNombre }}</span></td>
-          <td><span class="td-principal">{{ f.reserva.rsr_hora }}</span></td>
+        <tr *ngFor="let p of resultadosAfiliados" (click)="seleccionarAfiliado(p)" style="cursor: pointer;">
+          <td><span class="td-principal">{{ p.matricula || 'Sin matrícula' }}</span></td>
           <td class="td-paciente">
             <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
-            <div><span class="td-principal">{{ f.nombreCompleto }}</span></div>
+            <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
           </td>
-          <td><span class="td-secondary">{{ f.ci }}</span></td>
-          <td><span class="td-secondary">{{ f.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
+          <td><span class="td-secondary">{{ p.numeroDocumento || 'S/D' }}{{ p.complemento ? '-' + p.complemento : '' }}</span></td>
+          <td><span class="td-secondary">{{ p.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}</span></td>
           <td>
-            <ion-badge [color]="f.habilitada ? 'warning' : 'medium'">{{ f.habilitada ? 'Pendiente' : 'Admitido' }}</ion-badge>
+            <ion-badge [color]="p.derechos.enCesantia ? 'warning' : p.derechos.vigente ? 'success' : 'danger'">
+              {{ p.derechos.enCesantia ? 'En Cesantía (Requiere CI)' : p.derechos.vigente ? 'Afiliado Vigente' : 'Sin Cobertura' }}
+            </ion-badge>
           </td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <div class="sin-resultados" *ngIf="!cargandoFichas && fichasHoy.length === 0">
-    <ion-icon name="calendar-outline"></ion-icon>
-    <p>No hay fichas registradas hoy en {{ nombreEspecialidad(especialidadId) }}</p>
+  <div class="sin-resultados" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && resultadosAfiliados.length === 0">
+    <ion-icon name="id-card-outline"></ion-icon>
+    <p>Busque al asegurado por CI, matrícula o apellido para jalar su información de Afiliaciones</p>
+  </div>
+
+  <ng-container *ngIf="afiliadoSeleccionado as afi">
+    <div style="margin-bottom: 10px;">
+      <ion-button fill="clear" size="small" (click)="afiliadoSeleccionado = null; estadoAfiliado = null">
+        <ion-icon name="chevron-back" slot="start"></ion-icon> Volver a resultados
+      </ion-button>
+    </div>
+
+    <div class="detalle-header">
+      <div class="detalle-header-icono">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ afi.nombreCompleto }}</h2>
+        <p>
+          CI: {{ afi.numeroDocumento || 'S/D' }}{{ afi.complemento ? '-' + afi.complemento : '' }}
+          &nbsp;·&nbsp; Matrícula: <strong>{{ afi.matricula || 'Pendiente' }}</strong>
+          &nbsp;·&nbsp; {{ afi.edad }} años
+        </p>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
+          <ion-badge [color]="afi.derechos.vigente ? (afi.derechos.enCesantia ? 'warning' : 'success') : 'danger'">
+            {{ afi.derechos.motivo }}
+          </ion-badge>
+          <ion-badge color="primary">
+            {{ afi.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Asegurado Titular' }}
+          </ion-badge>
+          <ion-badge *ngIf="afi.empleador?.razonSocial" color="medium">
+            {{ afi.empleador?.razonSocial }}
+          </ion-badge>
+        </div>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div *ngIf="!afi.derechos.vigente" style="padding: 12px 14px; border-radius: 10px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; margin-bottom: 14px;">
+        <strong>Acceso bloqueado a Consulta Externa:</strong> El paciente no cuenta con derechos vigentes en Afiliaciones ({{ afi.derechos.motivo }}). Debe regularizar su situación en Afiliaciones antes de pasar a consulta.
+      </div>
+
+      <ng-container *ngIf="afi.derechos.vigente">
+        <div class="detalle-seccion" *ngIf="estadoAfiliado">
+          <h3 class="detalle-seccion-titulo">Ciclo del Asegurado y Garantía de Carnet (Plazo 15 días)</h3>
+
+          <!-- Stepper de 6 pasos del Ciclo Institucional -->
+          <div *ngIf="estadoAfiliado.cicloPasos as cp" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px;">
+            <div style="padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(34, 197, 94, 0.45); background: rgba(34, 197, 94, 0.12); font-size: 12px;">
+              <strong>1. Afiliaciones</strong><br />
+              <span>{{ cp.enCesantia ? 'En Cesantía (OK con CI)' : 'Afiliado Vigente ✓' }}</span>
+            </div>
+            <div [style.border]="'1px solid ' + (cp.carpetaAbierta ? 'rgba(34, 197, 94, 0.45)' : 'rgba(238, 121, 1, 0.4)')"
+                 [style.background]="cp.carpetaAbierta ? 'rgba(34, 197, 94, 0.12)' : 'rgba(238, 121, 1, 0.08)'"
+                 style="padding: 8px 10px; border-radius: 8px; font-size: 12px;">
+              <strong>2. Carpeta Base / Admisión</strong><br />
+              <span>{{ estadoAfiliado.numeroCarpetaSugerido }} {{ cp.carpetaAbierta ? '✓' : 'Pendiente' }}</span>
+            </div>
+            <div [style.border]="'1px solid ' + (cp.consultaRegistrada ? 'rgba(34, 197, 94, 0.45)' : 'rgba(148, 163, 184, 0.35)')"
+                 [style.background]="cp.consultaRegistrada ? 'rgba(34, 197, 94, 0.12)' : 'rgba(148, 163, 184, 0.08)'"
+                 style="padding: 8px 10px; border-radius: 8px; font-size: 12px;">
+              <strong>3. Consulta / Diagnóstico</strong><br />
+              <span>{{ cp.consultaRegistrada ? 'Nota clínica registrada ✓' : 'Sin nota clínica' }} ({{ estadoAfiliado.cantidadEstudiosRecientes }} est.)</span>
+            </div>
+            <div [style.border]="'1px solid ' + (cp.derivacionEmitida ? 'rgba(245, 158, 11, 0.55)' : 'rgba(148, 163, 184, 0.35)')"
+                 [style.background]="cp.derivacionEmitida ? 'rgba(245, 158, 11, 0.14)' : 'rgba(148, 163, 184, 0.08)'"
+                 style="padding: 8px 10px; border-radius: 8px; font-size: 12px;">
+              <strong>4. Derivación / DM-11 / Transf.</strong><br />
+              <span>{{ estadoAfiliado.interconsultas.length }} emitida(s)</span>
+            </div>
+            <div [style.border]="'1px solid ' + (cp.carnetRetenidoPendiente ? 'rgba(245, 158, 11, 0.65)' : 'rgba(148, 163, 184, 0.35)')"
+                 [style.background]="cp.carnetRetenidoPendiente ? 'rgba(245, 158, 11, 0.16)' : 'rgba(148, 163, 184, 0.08)'"
+                 style="padding: 8px 10px; border-radius: 8px; font-size: 12px;">
+              <strong>5. Carnet + File en Salida</strong><br />
+              <span>{{ cp.carnetRetenidoPendiente ? 'CI Retenido (En Curso)' : 'Sin retención activa' }}</span>
+            </div>
+            <div [style.border]="'1px solid ' + (cp.cicloCerradoDevolucion ? 'rgba(34, 197, 94, 0.55)' : 'rgba(148, 163, 184, 0.35)')"
+                 [style.background]="cp.cicloCerradoDevolucion ? 'rgba(34, 197, 94, 0.14)' : 'rgba(148, 163, 184, 0.08)'"
+                 style="padding: 8px 10px; border-radius: 8px; font-size: 12px;">
+              <strong>6. Retorno y Devolución CI</strong><br />
+              <span>{{ cp.cicloCerradoDevolucion ? 'Ciclo cerrado ✓' : 'Pendiente de retorno' }}</span>
+            </div>
+          </div>
+
+          <div class="detalle-info-row">
+            <span class="detalle-info-label">N° Carpeta Base</span>
+            <span class="detalle-info-valor"><strong>{{ estadoAfiliado.numeroCarpetaSugerido }}</strong> {{ estadoAfiliado.esPrimeraVez ? '(Primera vez — Apertura en Medicina General)' : '(Carpeta existente)' }}</span>
+          </div>
+
+          <div *ngIf="estadoAfiliado.carpetaActiva as capAct" style="margin-top: 8px;">
+            <div *ngIf="capAct.cgc_carnet_retenido"
+                 [style.background]="capAct.cgc_plazo_vencido ? 'rgba(239, 68, 68, 0.14)' : 'rgba(245, 158, 11, 0.14)'"
+                 [style.border]="'1px solid ' + (capAct.cgc_plazo_vencido ? 'rgba(239, 68, 68, 0.55)' : 'rgba(245, 158, 11, 0.55)')"
+                 style="padding: 10px 12px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <div style="font-size: 12.5px;">
+                <strong [style.color]="capAct.cgc_plazo_vencido ? '#fca5a5' : '#fbbf24'">
+                  Carnet CI {{ capAct.cgc_numero_documento_carnet }} retenido en garantía
+                  <span *ngIf="capAct.cgc_plazo_vencido"> · PLAZO DE 15 DÍAS VENCIDO</span>
+                  <span *ngIf="!capAct.cgc_plazo_vencido && capAct.cgc_dias_restantes !== null && capAct.cgc_dias_restantes !== undefined">
+                    · Quedan {{ capAct.cgc_dias_restantes }} día(s) para retorno
+                  </span>
+                </strong>
+                <div style="opacity: 0.88; margin-top: 2px;">
+                  File entregado: {{ capAct.cgc_file_detalle || 'Historia Base / Ficha Clínica' }}
+                  <span *ngIf="capAct.cgc_fecha_limite_retorno"> · Vence: {{ capAct.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</span>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(capAct.cgc_id)">
+                  <ion-icon name="receipt-outline" slot="start"></ion-icon>
+                  Comprobante Carnet (PDF)
+                </ion-button>
+                <ion-button size="small" color="success" (click)="irADevolucionDesdeAfiliado(capAct)">
+                  <ion-icon name="return-down-back-outline" slot="start"></ion-icon>
+                  Registrar Retorno / Devolver Carnet
+                </ion-button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <app-section-card titulo="Entrega de Ficha Clínica / Garantía de Carnet y Pase a Consulta">
+          <ion-list>
+            <ion-item>
+              <ion-label position="stacked">Especialidad de atención (inicio recomendado: Medicina General)</ion-label>
+              <ion-select [(ngModel)]="especialidadDirectaId" interface="action-sheet">
+                <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label>Entrega de Historia Base / Ficha Clínica al asegurado</ion-label>
+              <ion-checkbox slot="end" [(ngModel)]="entregarFichaClinica" (ionChange)="alCambiarEntregaFicha()"></ion-checkbox>
+            </ion-item>
+            <ion-item>
+              <ion-label>
+                Retener Carnet de Identidad (CI) como garantía de retorno
+                <p *ngIf="requiereGarantiaCarnet" style="font-size: 11px; color: #f59e0b; margin: 2px 0 0 0;">
+                  Obligatorio {{ afi.derechos.enCesantia ? 'por encontrarse en período de CESANTÍA' : 'para retirar su Historia Base / Ficha Clínica' }}.
+                </p>
+              </ion-label>
+              <ion-checkbox slot="end" [(ngModel)]="carnetRetenido" [disabled]="requiereGarantiaCarnet"></ion-checkbox>
+            </ion-item>
+            <ion-item *ngIf="carnetRetenido">
+              <ion-label position="stacked">N° de Carnet de Identidad dejado en garantía *</ion-label>
+              <ion-input type="text" [(ngModel)]="numeroCarnetGarantia" placeholder="Ej: 4512890"></ion-input>
+            </ion-item>
+            <ion-item *ngIf="entregarFichaClinica">
+              <ion-label position="stacked">Detalle del File / Documentos entregados al asegurado</ion-label>
+              <ion-input type="text" [(ngModel)]="fileEntregadoDetalle" placeholder="Ej: Historia Clínica Base + Laboratorios + Placa"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Observaciones de recepción / documentación</ion-label>
+              <ion-input type="text" [(ngModel)]="observacionesCarpeta" placeholder="Opcional: ej. recoge historia base para especialista"></ion-input>
+            </ion-item>
+          </ion-list>
+
+          <div class="botones-accion" style="margin-top: 12px;">
+            <ion-button expand="block" color="primary" [disabled]="admitiendo" (click)="admitirDesdeAfiliaciones()">
+              <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>
+              {{ admitiendo ? 'Registrando...' : 'Abrir Carpeta y Admitir a Consulta' }}
+            </ion-button>
+            <ion-button expand="block" color="warning" [disabled]="admitiendo" (click)="irAEmitirDm11('EXTERNA')">
+              <ion-icon name="document-attach-outline" slot="start"></ion-icon>
+              Emitir Form. DM-11 (Consultor Externo sin cobro)
+            </ion-button>
+            <ion-button expand="block" color="tertiary" [disabled]="admitiendo" (click)="irAEmitirDm11('TRANSFERENCIA')">
+              <ion-icon name="medkit-outline" slot="start"></ion-icon>
+              Emitir Hoja de Transferencia Médica Externa
+            </ion-button>
+            <ion-button expand="block" fill="outline" color="warning" [disabled]="admitiendo" (click)="soloRegistrarCarpetaYCarnet()">
+              <ion-icon name="folder-open-outline" slot="start"></ion-icon>
+              Solo Registrar Entrega de Historia Base / Carnet
+            </ion-button>
+          </div>
+        </app-section-card>
+      </ng-container>
+    </div>
+  </ng-container>
+</ng-container>
+
+<!-- TAB 2: FICHAS DEL DÍA -->
+<ng-container *ngIf="tabActiva === 'fichas'">
+  <div class="filtros-barra">
+    <ion-item class="filtro-item">
+      <ion-label position="stacked">Especialidad</ion-label>
+      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
+        <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="filtro-item">
+      <ion-label position="stacked">Fecha</ion-label>
+      <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
+    </ion-item>
+  </div>
+
+  <ng-container *ngIf="especialidadId && !persona && !admitido">
+    <p class="conteo-fichas">{{ fichasHoy.length }} ficha(s) hoy en {{ nombreEspecialidad(especialidadId) }}</p>
+
+    <div class="cargando-contenedor" *ngIf="cargandoFichas">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando fichas...</p>
+    </div>
+
+    <div class="vista-table" *ngIf="!cargandoFichas && fichasHoy.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Consultorio</th>
+            <th>Hora</th>
+            <th>Paciente</th>
+            <th>CI</th>
+            <th>Tipo / Cobertura</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of fichasHoy" [class.fila-deshabilitada]="!f.habilitada" (click)="seleccionarFicha(f)">
+            <td><span class="td-principal">{{ f.consultorioNombre }}</span></td>
+            <td><span class="td-principal">{{ f.reserva.rsr_hora }}</span></td>
+            <td class="td-paciente">
+              <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+              <div><span class="td-principal">{{ f.nombreCompleto }}</span></div>
+            </td>
+            <td><span class="td-secondary">{{ f.ci }}</span></td>
+            <td>
+              <span class="td-secondary">{{ f.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span>
+              <ion-badge *ngIf="f.paciente.derechos.enCesantia" color="warning" style="margin-left: 6px;">Cesantía</ion-badge>
+            </td>
+            <td>
+              <ion-badge [color]="f.habilitada ? 'warning' : 'medium'">{{ f.habilitada ? 'Pendiente' : 'Admitido' }}</ion-badge>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargandoFichas && fichasHoy.length === 0">
+      <ion-icon name="calendar-outline"></ion-icon>
+      <p>No hay fichas registradas hoy en {{ nombreEspecialidad(especialidadId) }}</p>
+    </div>
+  </ng-container>
+
+  <div class="sin-resultados" *ngIf="!especialidadId">
+    <ion-icon name="medical-outline"></ion-icon>
+    <p>Selecciona una especialidad para ver las fichas reservadas hoy o usa la pestaña "Buscar en Afiliaciones"</p>
+  </div>
+
+  <ng-container *ngIf="persona && reservaHoy && !admitido">
+    <div class="detalle-header">
+      <div class="detalle-header-icono">
+        <ion-icon name="person-circle-outline"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ persona.nombreCompleto }}</h2>
+        <p>
+          CI: {{ persona.numeroDocumento || 'S/D' }}{{ persona.complemento ? '-' + persona.complemento : '' }}
+          &nbsp;·&nbsp; {{ persona.edad }} años
+          &nbsp;·&nbsp; {{ persona.sexo === 'M' ? 'Masculino' : 'Femenino' }}
+        </p>
+        <ion-badge [color]="persona.derechos.vigente ? (persona.derechos.enCesantia ? 'warning' : 'success') : 'danger'">
+          {{ persona.derechos.motivo }}
+        </ion-badge>
+        <ion-badge [color]="persona.rol === 'BENEFICIARIO' ? 'tertiary' : 'primary'">
+          {{ persona.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Asegurado titular' }}
+        </ion-badge>
+      </div>
+    </div>
+
+    <div class="detalle-body">
+      <div class="detalle-seccion">
+        <h3 class="detalle-seccion-titulo">Ficha de hoy y Garantía de Carnet</h3>
+        <div class="detalle-info-row"><span class="detalle-info-label">Especialidad</span><span class="detalle-info-valor">{{ nombreEspecialidad(especialidadId) }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Hora</span><span class="detalle-info-valor">{{ reservaHoy.rsr_hora }}</span></div>
+        <div class="detalle-info-row"><span class="detalle-info-label">Modalidad</span><span class="detalle-info-valor">{{ reservaHoy.rsr_modalidad | titlecase }}</span></div>
+      </div>
+
+      <ion-list *ngIf="persona.derechos.vigente">
+        <ion-item>
+          <ion-label>Entrega de Ficha Clínica / Carpeta Base</ion-label>
+          <ion-checkbox slot="end" [(ngModel)]="entregarFichaClinica" (ionChange)="alCambiarEntregaFicha()"></ion-checkbox>
+        </ion-item>
+        <ion-item>
+          <ion-label>Carnet dejado en garantía {{ persona.derechos.enCesantia ? '(Obligatorio por Cesantía)' : '' }}</ion-label>
+          <ion-checkbox slot="end" [(ngModel)]="carnetRetenido" [disabled]="persona.derechos.enCesantia || entregarFichaClinica"></ion-checkbox>
+        </ion-item>
+        <ion-item *ngIf="carnetRetenido">
+          <ion-label position="stacked">N° Carnet en garantía *</ion-label>
+          <ion-input type="text" [(ngModel)]="numeroCarnetGarantia"></ion-input>
+        </ion-item>
+      </ion-list>
+
+      <div class="botones-accion">
+        <ion-button expand="block" color="primary" [disabled]="admitiendo || !persona.derechos.vigente" (click)="admitir()">
+          <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>Admitir a consulta
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" (click)="nuevaBusqueda()">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
+        </ion-button>
+      </div>
+    </div>
+  </ng-container>
+</ng-container>
+
+<!-- TAB 3: CONTROL DE CARNETS RETENIDOS EN GARANTÍA Y DEVOLUCIONES -->
+<ng-container *ngIf="tabActiva === 'garantias'">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+    <ion-item lines="none" style="flex: 1;">
+      <ion-label>Mostrar únicamente carnets retenidos pendientes de devolución</ion-label>
+      <ion-toggle [(ngModel)]="soloCarnetsRetenidos" (ionChange)="cargarCarpetasGarantia()" slot="end"></ion-toggle>
+    </ion-item>
+    <ion-button size="small" fill="outline" (click)="cargarCarpetasGarantia()">
+      <ion-icon name="refresh-outline" slot="start"></ion-icon> Actualizar lista
+    </ion-button>
+  </div>
+
+  <!-- Panel inline de Cierre de Retorno (File + Contrareferencia + Devolución CI) -->
+  <app-section-card *ngIf="carpetaParaDevolucion as capDev" titulo="Confirmar Retorno de File, Contrareferencia y Devolución de Carnet" style="margin-bottom: 14px;">
+    <div style="padding: 10px 12px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.45); margin-bottom: 10px; font-size: 13px;">
+      <strong>Carpeta:</strong> {{ capDev.cgc_numero_carpeta }} ·
+      <strong>Asegurado:</strong> {{ capDev.pacienteNombre || ('Paciente #' + capDev.cgc_persona_id) }} ·
+      <strong>CI en garantía:</strong> {{ capDev.cgc_numero_documento_carnet || capDev.pacienteCi || 'S/D' }}<br />
+      <span><strong>File entregado:</strong> {{ capDev.cgc_file_detalle || 'Historia Base / Ficha Clínica' }}</span>
+      <span *ngIf="capDev.cgc_fecha_limite_retorno"> · <strong>Plazo retorno:</strong> {{ capDev.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</span>
+    </div>
+
+    <ion-list>
+      <ion-item>
+        <ion-label>
+          El asegurado devolvió su File / Historia Base completa (sin extravío)
+          <p style="font-size: 11px; color: #f59e0b;">Requisito obligatorio para entregar el Carnet en garantía.</p>
+        </ion-label>
+        <ion-checkbox slot="end" [(ngModel)]="retornoFileDevuelto"></ion-checkbox>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Informe médico / Contrareferencia recibida (original y copia) *</ion-label>
+        <ion-textarea [(ngModel)]="retornoInformeRecibido" rows="2" autoGrow placeholder="Ej: Informe médico externo + resultados de estudio adjuntos al File; pasa a médico tratante"></ion-textarea>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Observaciones de cierre en archivo (opcional)</ion-label>
+        <ion-input [(ngModel)]="retornoObservaciones" placeholder="Ej: CI devuelto al titular conforme en ventanilla"></ion-input>
+      </ion-item>
+    </ion-list>
+
+    <div class="botones-accion" style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+      <ion-button color="success" [disabled]="confirmandoDevolucion || !retornoFileDevuelto" (click)="confirmarDevolucionCarnet()">
+        <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+        {{ confirmandoDevolucion ? 'Registrando retorno...' : 'Confirmar Retorno, Cerrar Derivación y Devolver Carnet' }}
+      </ion-button>
+      <ion-button fill="outline" color="medium" [disabled]="confirmandoDevolucion" (click)="cancelarDevolucionCarnet()">
+        Cancelar
+      </ion-button>
+    </div>
+  </app-section-card>
+
+  <div class="cargando-contenedor" *ngIf="cargandoGarantias">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando archivo de carnets...</p>
+  </div>
+
+  <div class="vista-table" *ngIf="!cargandoGarantias && carpetasGarantia.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Carpeta Base</th>
+          <th>Asegurado</th>
+          <th>CI Garantía</th>
+          <th>File Entregado</th>
+          <th>Motivo / Plazo 15d</th>
+          <th>Estado</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of carpetasGarantia">
+          <td><strong>{{ c.cgc_numero_carpeta }}</strong></td>
+          <td>{{ c.pacienteNombre || ('Paciente #' + c.cgc_persona_id) }}</td>
+          <td><strong>{{ c.cgc_numero_documento_carnet || c.pacienteCi || 'S/D' }}</strong></td>
+          <td><span class="td-secondary">{{ c.cgc_file_detalle || 'Historia Base / Ficha' }}</span></td>
+          <td>
+            <ion-badge [color]="c.cgc_en_cesantia ? 'warning' : 'primary'">
+              {{ c.cgc_en_cesantia ? 'Cesantía' : (c.cgc_motivo_retencion || 'Entrega Historia Base') }}
+            </ion-badge>
+            <div *ngIf="c.cgc_carnet_retenido && c.cgc_fecha_limite_retorno" style="margin-top: 4px;">
+              <ion-badge [color]="c.cgc_plazo_vencido ? 'danger' : (c.cgc_dias_restantes !== null && c.cgc_dias_restantes !== undefined && c.cgc_dias_restantes <= 3 ? 'warning' : 'success')">
+                {{ c.cgc_plazo_vencido ? 'VENCIDO (+15d)' : ('Quedan ' + (c.cgc_dias_restantes ?? 0) + 'd') }}
+              </ion-badge>
+              <small style="display: block; opacity: 0.78;">Límite: {{ c.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</small>
+            </div>
+          </td>
+          <td>
+            <ion-badge [color]="c.cgc_carnet_retenido ? 'warning' : 'success'">
+              {{ c.cgc_carnet_retenido ? 'Carnet Retenido' : 'Devuelto' }}
+            </ion-badge>
+          </td>
+          <td>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+              <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(c.cgc_id)">
+                <ion-icon name="receipt-outline" slot="start"></ion-icon>
+                Comprobante
+              </ion-button>
+              <ion-button *ngIf="c.cgc_carnet_retenido" size="small" color="success" (click)="iniciarDevolucionCarnet(c)">
+                <ion-icon name="return-down-back-outline" slot="start"></ion-icon>
+                Registrar Retorno
+              </ion-button>
+            </div>
+            <div *ngIf="!c.cgc_carnet_retenido" style="font-size: 11.5px; opacity: 0.85; margin-top: 4px;">
+              Devuelto {{ c.cgc_fecha_devolucion | date:'dd/MM/yyyy' }}
+              <span *ngIf="c.cgc_informe_recibido"> · {{ c.cgc_informe_recibido }}</span>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargandoGarantias && carpetasGarantia.length === 0">
+    <ion-icon name="folder-open-outline"></ion-icon>
+    <p>No existen carnets pendientes en garantía</p>
   </div>
 </ng-container>
 
-<div class="sin-resultados" *ngIf="!especialidadId">
-  <ion-icon name="medical-outline"></ion-icon>
-  <p>Selecciona primero una especialidad para ver las fichas de hoy</p>
-</div>
-
-<ng-container *ngIf="persona && reservaHoy && !admitido">
-  <div class="detalle-header">
-    <div class="detalle-header-icono">
-      <ion-icon name="person-circle-outline"></ion-icon>
-    </div>
-    <div class="detalle-header-texto">
-      <h2>{{ persona.nombreCompleto }}</h2>
-      <p>
-        CI: {{ persona.numeroDocumento || 'S/D' }}{{ persona.complemento ? '-' + persona.complemento : '' }}
-        &nbsp;·&nbsp; {{ persona.edad }} años
-        &nbsp;·&nbsp; {{ persona.sexo === 'M' ? 'Masculino' : 'Femenino' }}
-      </p>
-      <ion-badge [color]="persona.derechos.vigente ? 'success' : 'danger'">
-        {{ persona.derechos.vigente ? 'Derechos vigentes' : persona.derechos.motivo }}
-      </ion-badge>
-      <ion-badge [color]="persona.rol === 'BENEFICIARIO' ? 'tertiary' : 'primary'">
-        {{ persona.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Asegurado titular' }}
-      </ion-badge>
-    </div>
+<!-- TAB 4: EMISIÓN DE FORM. DM-11 O HOJA DE TRANSFERENCIA EXTERNA (CAJA / ADMISIONES) -->
+<ng-container *ngIf="tabActiva === 'dm11'">
+  <div *ngIf="!afiliadoSeleccionado" style="padding: 16px; border-radius: 12px; border: 1px solid rgba(238, 121, 1, 0.35); background: rgba(44, 36, 29, 0.72);">
+    <strong style="display: block; font-size: 14px; margin-bottom: 6px;">Paso previo: Seleccione al asegurado en Afiliaciones</strong>
+    <p style="font-size: 12.5px; opacity: 0.85; margin: 0 0 12px 0;">
+      Para emitir la Solicitud de Atención Externa (Form. DM-11) o la Hoja de Transferencia Médica y retener su carnet como garantía del File, primero busque al afiliado para cargar sus datos desde Afiliaciones.
+    </p>
+    <ion-button color="primary" size="small" (click)="onCambiarTab('afiliados')">
+      <ion-icon name="search-outline" slot="start"></ion-icon>
+      Ir a Buscar en Afiliaciones
+    </ion-button>
   </div>
 
-  <div class="detalle-body">
-    <div class="detalle-seccion">
-      <h3 class="detalle-seccion-titulo">Ficha de hoy</h3>
-      <div class="detalle-info-row"><span class="detalle-info-label">Especialidad</span><span class="detalle-info-valor">{{ nombreEspecialidad(especialidadId) }}</span></div>
-      <div class="detalle-info-row"><span class="detalle-info-label">Hora</span><span class="detalle-info-valor">{{ reservaHoy.rsr_hora }}</span></div>
-      <div class="detalle-info-row"><span class="detalle-info-label">Modalidad</span><span class="detalle-info-valor">{{ reservaHoy.rsr_modalidad | titlecase }}</span></div>
+  <ng-container *ngIf="afiliadoSeleccionado as afiDm11">
+    <div class="detalle-header" style="margin-bottom: 12px;">
+      <div class="detalle-header-icono">
+        <ion-icon name="document-attach-outline"></ion-icon>
+      </div>
+      <div class="detalle-header-texto">
+        <h2>{{ dm11Form.tipoDerivacion === 'TRANSFERENCIA' ? 'Hoja de Transferencia Médica Externa' : 'Form. DM-11 — Solicitud de Atención Externa' }}</h2>
+        <p>
+          Paciente: <strong>{{ afiDm11.nombreCompleto }}</strong> ·
+          Matrícula: <strong>{{ afiDm11.matricula || '—' }}</strong> ·
+          Empresa: <strong>{{ afiDm11.empleador?.razonSocial || 'Institucional' }}</strong>
+        </p>
+        <ion-badge [color]="afiDm11.derechos.vigente ? 'success' : 'danger'">
+          {{ afiDm11.derechos.motivo }}
+        </ion-badge>
+      </div>
+      <div>
+        <ion-button size="small" fill="outline" (click)="onCambiarTab('afiliados')">Cambiar Asegurado</ion-button>
+      </div>
     </div>
 
-    <div class="botones-accion">
-      <ion-button expand="block" color="primary" [disabled]="admitiendo || !persona.derechos.vigente" (click)="admitir()">
-        <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>Admitir a consulta
-      </ion-button>
-      <ion-button expand="block" fill="outline" color="medium" (click)="nuevaBusqueda()">
-        <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda
-      </ion-button>
+    <div *ngIf="ultimoDm11Emitido as emit" style="padding: 12px 14px; border-radius: 10px; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+      <div>
+        <strong>✓ {{ emit.tipoDerivacion === 'TRANSFERENCIA' ? 'Hoja de Transferencia' : 'Form. DM-11' }} emitido: {{ emit.numero }}</strong>
+        <small style="display: block;">Destino: {{ emit.consultorNombre }} · File entregado y Carnet retenido en garantía (plazo 15 días)</small>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <ion-button size="small" color="warning" (click)="abrirPdfDm11(emit.id)">
+          <ion-icon name="print-outline" slot="start"></ion-icon>
+          Reabrir {{ emit.tipoDerivacion === 'TRANSFERENCIA' ? 'Transferencia' : 'Form. DM-11' }} (PDF)
+        </ion-button>
+        <ion-button *ngIf="estadoAfiliado?.carpetaActiva as capEm" size="small" fill="outline" color="warning" (click)="descargarComprobanteCarnet(capEm.cgc_id)">
+          <ion-icon name="receipt-outline" slot="start"></ion-icon>
+          Comprobante Carnet (PDF)
+        </ion-button>
+      </div>
     </div>
-  </div>
+
+    <app-section-card titulo="Emisión de Derivación Externa con Garantía de File y Carnet" *ngIf="afiDm11.derechos.vigente">
+      <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Documento / Modalidad de Salida *</ion-label>
+          <ion-segment [ngModel]="dm11Form.tipoDerivacion" (ngModelChange)="alCambiarModoDerivacionDm11($event)" mode="md">
+            <ion-segment-button value="EXTERNA">
+              <ion-label>Form. DM-11 (Consultor Externo)</ion-label>
+            </ion-segment-button>
+            <ion-segment-button value="TRANSFERENCIA">
+              <ion-label>Hoja de Transferencia Externa</ion-label>
+            </ion-segment-button>
+          </ion-segment>
+        </ion-item>
+
+        <ion-item *ngIf="dm11Form.tipoDerivacion === 'TRANSFERENCIA'">
+          <ion-label position="stacked">Hospital / Clínica / Centro Médico de Destino *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.destinoTransferencia" placeholder="Ej: Hospital Obrero N° 1 / Instituto Nacional de Tórax"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">
+            {{ dm11Form.tipoDerivacion === 'TRANSFERENCIA' ? 'Consultor Externo (opcional si deriva a centro/hospital)' : 'Consultor Externo Asociado (Señor Dr.) *' }}
+          </ion-label>
+          <ion-select [(ngModel)]="dm11Form.consultorExternoId" (ngModelChange)="alCambiarConsultorOTipoDm11()" placeholder="Seleccionar médico externo" interface="action-sheet">
+            <ion-select-option *ngFor="let c of consultoresExternos" [value]="c.cst_id">
+              {{ c.cst_especialidad_nombre }} — {{ c.cst_nombre_completo }}
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+
+        <div *ngIf="consultorDm11Seleccionado as cSel" style="margin: 6px 16px; padding: 8px 12px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.4); font-size: 12px;">
+          <strong>{{ cSel.cst_nombre_completo }} · {{ cSel.cst_especialidad_nombre }}</strong> — {{ cSel.cst_direccion }} {{ cSel.cst_edificio }} {{ cSel.cst_piso_oficina }} · Telf: {{ cSel.cst_telefono || '—' }} · {{ cSel.cst_horarios }}
+        </div>
+
+        <ion-item *ngIf="dm11Form.tipoDerivacion === 'EXTERNA'">
+          <ion-label position="stacked">Tipo de Atención (Form. DM-11) *</ion-label>
+          <ion-segment [(ngModel)]="dm11Form.tipoAtencionDm11" (ngModelChange)="alCambiarConsultorOTipoDm11()" mode="md">
+            <ion-segment-button value="VALORACION"><ion-label>Valoración</ion-label></ion-segment-button>
+            <ion-segment-button value="CONTROL"><ion-label>Control</ion-label></ion-segment-button>
+            <ion-segment-button value="ESTUDIO"><ion-label>Estudio / Examen</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Atención Profesional / Resumen Clínico de Derivación *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.motivo" placeholder="Ej: VALORACIÓN POR ESPECIALIDAD - UROLOGÍA / TRANSFERENCIA POR TRAUMATOLOGÍA"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">A solicitud del Dr. *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.medicoSolicitante" placeholder="Nombre del médico que solicita"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Especialidad solicitante *</ion-label>
+          <ion-select [(ngModel)]="dm11Form.especialidadOrigenId" interface="action-sheet">
+            <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Lugar de funciones</ion-label>
+          <ion-input [(ngModel)]="dm11Form.lugarFunciones" placeholder="LA PAZ"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Detalle del File / Historia Base que se entrega al asegurado *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.fileEntregadoDetalle" placeholder="Ej: Historia Clínica Base + Placas RX + Laboratorios"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Documentos adjuntos impresos</ion-label>
+          <ion-input [(ngModel)]="dm11Form.documentosAdjuntos"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label>
+            Carnet dejado en garantía para retiro de File y atención externa (Obligatorio, plazo 15 días)
+            <p *ngIf="estadoAfiliado?.carpetaActiva?.cgc_carnet_retenido" style="color: #fbbf24; font-size: 11px;">
+              Ya registra Carnet N° {{ estadoAfiliado?.carpetaActiva?.cgc_numero_documento_carnet }} retenido en garantía.
+            </p>
+          </ion-label>
+          <ion-checkbox slot="end" [(ngModel)]="dm11Form.carnetRetenido" [disabled]="true"></ion-checkbox>
+        </ion-item>
+
+        <ion-item *ngIf="!estadoAfiliado?.carpetaActiva?.cgc_carnet_retenido">
+          <ion-label position="stacked">N° Carnet dejado en garantía (CI o Carnet Asegurado) *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.numeroDocumentoCarnet"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label>Prioridad Urgente</ion-label>
+          <ion-toggle [(ngModel)]="dm11Form.urgente" slot="end" color="danger"></ion-toggle>
+        </ion-item>
+      </ion-list>
+
+      <div class="botones-accion" style="margin-top: 12px;">
+        <ion-button expand="block" color="warning"
+          [disabled]="emitiendoDm11 || (dm11Form.tipoDerivacion === 'EXTERNA' ? !dm11Form.consultorExternoId : (!dm11Form.destinoTransferencia.trim() && !dm11Form.consultorExternoId))"
+          (click)="emitirFormDm11()">
+          <ion-icon name="document-text-outline" slot="start"></ion-icon>
+          {{ emitiendoDm11
+            ? 'Emitiendo documento...'
+            : (dm11Form.tipoDerivacion === 'TRANSFERENCIA'
+                ? 'Retener Carnet, Entregar File y Emitir Hoja de Transferencia (PDF)'
+                : 'Retener Carnet, Entregar File y Emitir Form. DM-11 (PDF)') }}
+        </ion-button>
+      </div>
+    </app-section-card>
+  </ng-container>
 </ng-container>
 </ion-content>

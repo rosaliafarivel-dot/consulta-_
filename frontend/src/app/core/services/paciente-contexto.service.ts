@@ -27,9 +27,14 @@ export interface PacienteContexto {
   parentesco?: string | null;
   /** ¿Se le puede atender? Es distinto de estar validado ante la ASUSS. */
   derechosVigentes: boolean;
+  enCesantia?: boolean;
+  cesantiaHasta?: string | null;
+  matricula?: string | null;
   alertas: AlertaClinica[];
   /** Reserva de la que proviene esta atención (si el paciente llegó desde el worklist). */
   reservaId: number | null;
+  /** Especialidad actual de atención cuando proviene de Admisión o Worklist. */
+  especialidadId?: number | null;
 }
 
 /**
@@ -50,8 +55,8 @@ export class PacienteContextoService {
   }
 
   /** Establece el paciente activo a partir de un registro del padrón. `reservaId` se pasa cuando la atención parte de una reserva del worklist. */
-  establecerDesdePaciente(p: Paciente, reservaId: number | null = null): void {
-    this._paciente.next(this.mapear(p, reservaId));
+  establecerDesdePaciente(p: Paciente, reservaId: number | null = null, especialidadId: number | null = null): void {
+    this._paciente.next(this.mapear(p, reservaId, especialidadId));
   }
 
   /** Quita el paciente del contexto (cierre de atención). */
@@ -59,7 +64,7 @@ export class PacienteContextoService {
     this._paciente.next(null);
   }
 
-  private mapear(p: Paciente, reservaId: number | null): PacienteContexto {
+  private mapear(p: Paciente, reservaId: number | null, especialidadId: number | null = null): PacienteContexto {
     return {
       id: p.id,
       ci: p.numeroDocumento ?? 'S/D',
@@ -71,8 +76,12 @@ export class PacienteContextoService {
       rol: p.rol,
       parentesco: p.parentesco ?? null,
       derechosVigentes: p.derechos.vigente,
+      enCesantia: Boolean(p.derechos.enCesantia),
+      cesantiaHasta: p.derechos.cesantiaHasta ?? null,
+      matricula: p.matricula ?? null,
       alertas: this.derivarAlertas(p),
-      reservaId
+      reservaId,
+      especialidadId
     };
   }
 
@@ -85,6 +94,12 @@ export class PacienteContextoService {
 
     if (!p.derechos.vigente) {
       alertas.push({ tipo: 'danger', icono: 'close-circle-outline', texto: p.derechos.motivo });
+    } else if (p.derechos.enCesantia) {
+      alertas.push({
+        tipo: 'warning',
+        icono: 'id-card-outline',
+        texto: `En cesantía${p.derechos.cesantiaHasta ? ' hasta ' + p.derechos.cesantiaHasta : ''} — requiere Carnet de Identidad en garantía`
+      });
     }
 
     if (p.derechos.estadoIdentidad === 'OBSERVADO') {

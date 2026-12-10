@@ -94,9 +94,61 @@
   </div>
 </div>
 
-<div class="voz-alerta" *ngIf="!paciente">
-  <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
-  No hay paciente en atención. La consulta se registrará sin paciente identificado.
+<div class="voz-alerta" *ngIf="!paciente || !paciente.derechosVigentes" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+  <div>
+    <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+    Atención bloqueada: todo paciente en Consulta Externa debe provenir verificado de <strong>Afiliaciones</strong> (vigente o cesantía con carnet).
+  </div>
+  <ion-button size="small" color="primary" (click)="irAAdmisionAfiliados()">
+    Ir a Admisión / Afiliaciones
+  </ion-button>
+</div>
+
+<div
+  *ngIf="paciente && paciente.derechosVigentes"
+  style="margin-bottom: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(44, 36, 29, 0.72); border: 1px solid rgba(238, 121, 1, 0.35);">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <div>
+      <strong style="font-size: 14px;">{{ paciente.nombreCompleto }}</strong>
+      <small style="display: block; font-size: 12px; opacity: 0.85;">
+        CI: {{ paciente.ci }} · Matrícula: {{ paciente.matricula || '—' }} · Atención en: <strong>{{ nombreEspecialidadAtencion }}</strong>
+        <span *ngIf="estadoAfiliado?.numeroCarpetaSugerido"> · Carpeta: <strong>{{ estadoAfiliado?.numeroCarpetaSugerido }}</strong></span>
+      </small>
+    </div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+      <ion-badge *ngIf="paciente.enCesantia" color="warning">En Cesantía</ion-badge>
+      <ion-badge *ngIf="estadoAfiliado?.carpetaActiva?.cgc_carnet_retenido" color="warning">
+        Carnet CI {{ estadoAfiliado?.carpetaActiva?.cgc_numero_documento_carnet }} en garantía
+      </ion-badge>
+      <ion-badge *ngIf="(estadoAfiliado?.cantidadEstudiosRecientes || 0) > 0" color="primary">
+        {{ estadoAfiliado?.cantidadEstudiosRecientes }} estudio(s) Lab / Imagen
+      </ion-badge>
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+    <ion-button size="small" fill="outline" color="primary" (click)="irADerivar('INTERNA')">
+      <ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>
+      Derivar Interna ({{ atencionEsMedicinaGeneral ? 'Policlínico' : 'Especialidad' }})
+    </ion-button>
+    <ion-button
+      size="small"
+      fill="outline"
+      color="warning"
+      [disabled]="atencionEsMedicinaGeneral"
+      [title]="atencionEsMedicinaGeneral ? 'Medicina General no deriva directo a consultores externos; derive primero a Medicina Interna o Familiar.' : 'Derivar a consultor externo asociado'"
+      (click)="irADerivar('EXTERNA')">
+      <ion-icon name="medkit-outline" slot="start"></ion-icon>
+      Derivar a Consultor Externo
+    </ion-button>
+    <ion-button size="small" fill="outline" color="medium" (click)="irALaboratorio()">
+      <ion-icon name="flask-outline" slot="start"></ion-icon>
+      Solicitar Laboratorio / Placa
+    </ion-button>
+    <ion-button size="small" fill="outline" color="medium" (click)="continuarAPrescripcion()">
+      <ion-icon name="document-text-outline" slot="start"></ion-icon>
+      Ir a Prescripción
+    </ion-button>
+  </div>
 </div>
 
 <div class="voz-alerta" *ngIf="camposFaltantes.length > 0 && !procesandoVoz">
@@ -189,7 +241,7 @@
     </app-section-card>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.subjetivo||!form.diagnosticoId">
+      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!paciente || !paciente.derechosVigentes || !form.subjetivo || !form.diagnosticoId">
         <ion-icon name="save-outline" slot="start"></ion-icon>Guardar consulta
       </ion-button>
     </div>
@@ -203,6 +255,15 @@
   <div class="botones-accion">
     <ion-button expand="block" color="primary" (click)="continuarAPrescripcion()">
       <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Prescripción
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="primary" (click)="irADerivar('INTERNA')">
+      <ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>Derivar a Especialidad Interna
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="warning" [disabled]="atencionEsMedicinaGeneral" (click)="irADerivar('EXTERNA')">
+      <ion-icon name="medkit-outline" slot="start"></ion-icon>Derivar a Consultor Externo Asociado
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="medium" (click)="irALaboratorio()">
+      <ion-icon name="flask-outline" slot="start"></ion-icon>Solicitar Laboratorio / Placa
     </ion-button>
     <ion-button expand="block" fill="outline" (click)="finalizarAtencion()">
       <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Finalizar atención

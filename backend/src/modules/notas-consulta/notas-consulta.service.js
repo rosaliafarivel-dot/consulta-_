@@ -1,18 +1,18 @@
 const prisma = require('../../config/prisma-client');
+const { validarAfiliadoParaConsulta } = require('../consulta-externa/afiliado-consulta.helper');
 
 /**
  * Nota de Consulta Externa: cubre dos escrituras del mismo flujo de atención
  * (admisión → signos vitales → consulta) que antes no persistían nada.
- * - signos-vitales.page.ts crea una fila solo con los campos de vitales.
- * - consulta.page.ts crea una fila con la nota SOAP + diagnóstico.
- * No se fuerza un único registro por atención: cada pantalla persiste el
- * momento en que el usuario la completa, igual que EvolucionMedica en
- * Internación (crear + listar, sin upsert).
+ * Exige obligatoriamente que el paciente exista en Afiliaciones y tenga
+ * derechos vigentes (incluyendo período de cesantía activo).
  */
 async function crear(datos) {
+  await validarAfiliadoParaConsulta(datos.pacienteId);
+
   const creado = await prisma.notaConsulta.create({
     data: {
-      pacienteId: datos.pacienteId != null ? Number(datos.pacienteId) : null,
+      pacienteId: Number(datos.pacienteId),
       reservaId: datos.reservaId != null ? Number(datos.reservaId) : null,
       subjetivo: datos.subjetivo ?? null,
       objetivo: datos.objetivo ?? null,

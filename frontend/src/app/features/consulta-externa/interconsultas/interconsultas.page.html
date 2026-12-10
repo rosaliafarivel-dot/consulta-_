@@ -1,54 +1,45 @@
 <ion-content>
-<ng-container *ngIf="vista==='listado'">
+<ng-container *ngIf="vista==='listado' || vista==='consultores'">
   <div class="page-header">
     <div class="page-header-left">
-      <h1 class="page-titulo">Interconsultas</h1>
-      <p class="page-subtitulo">{{ interconsultas.length }} interconsulta(s)</p>
+      <h1 class="page-titulo">Interconsultas y Derivaciones a Consultores Externos</h1>
+      <p class="page-subtitulo">Regla por niveles: Medicina General deriva a especialidades internas; Medicina Interna y Familiar derivan a Neurología y Consultores Externos</p>
     </div>
-    <div class="page-header-actions hide-on-mobile">
+    <div class="page-header-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <ion-button fill="outline" color="warning" (click)="vista = vista === 'consultores' ? 'listado' : 'consultores'">
+        <ion-icon slot="start" name="medkit-outline"></ion-icon>
+        {{ vista === 'consultores' ? 'Ver Derivaciones (' + interconsultas.length + ')' : 'Consultores Externos (' + consultoresExternos.length + ')' }}
+      </ion-button>
       <ion-button (click)="abrirNuevo()">
         <ion-icon slot="start" name="add-circle-outline"></ion-icon>
-        Nueva Interconsulta
+        Nueva Derivación
       </ion-button>
     </div>
   </div>
+</ng-container>
 
+<!-- LISTADO DE INTERCONSULTAS / DERIVACIONES -->
+<ng-container *ngIf="vista==='listado'">
   <div class="cargando-contenedor" *ngIf="cargando">
     <ion-spinner name="crescent"></ion-spinner><p>Cargando...</p>
-  </div>
-
-  <div class="vista-mobile" *ngIf="!cargando && interconsultas.length > 0">
-    <div class="card-item" *ngFor="let ic of interconsultas" (click)="verDetalle(ic)">
-      <div class="card-item-inner">
-        <div class="card-item-badge" [ngClass]="'badge-' + ic.itc_estado">{{ etiquetaEstado(ic.itc_estado) }}</div>
-        <div class="card-item-main">
-          <div class="card-item-icono">
-            <ion-icon name="swap-horizontal-outline"></ion-icon>
-          </div>
-          <div class="card-item-content">
-            <h3 class="card-item-titulo">{{ nombreEspecialidad(ic.itc_especialidad_id) }} <ion-badge *ngIf="ic.itc_urgente" color="danger" class="badge-urgente">URGENTE</ion-badge></h3>
-            <p class="card-item-sub">{{ ic.itc_paciente_nombre }}</p>
-            <p class="card-item-sub">{{ ic.itc_motivo }}</p>
-            <p class="card-item-meta">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</p>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 
   <div class="vista-table" *ngIf="!cargando && interconsultas.length > 0">
     <table class="data-table">
       <thead>
         <tr>
+          <th>Código</th>
           <th>Paciente</th>
-          <th>Especialidad</th>
-          <th>Motivo</th>
+          <th>Tipo</th>
+          <th>Destino / Consultor</th>
           <th>Fecha</th>
           <th>Estado</th>
+          <th>PDF</th>
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let ic of interconsultas" (click)="verDetalle(ic)">
+        <tr *ngFor="let ic of interconsultas" (click)="verDetalle(ic)" style="cursor: pointer;">
+          <td><strong>{{ ic.itc_codigo_derivacion || ('IC-' + ic.itc_id) }}</strong></td>
           <td class="td-paciente">
             <div class="td-icono"><ion-icon name="swap-horizontal-outline"></ion-icon></div>
             <div>
@@ -56,10 +47,24 @@
               <ion-badge *ngIf="ic.itc_urgente" color="danger" class="badge-urgente badge-urgente-tabla">URGENTE</ion-badge>
             </div>
           </td>
-          <td><span class="td-secondary">{{ nombreEspecialidad(ic.itc_especialidad_id) }}</span></td>
-          <td><span class="td-secondary">{{ ic.itc_motivo }}</span></td>
+          <td>
+            <ion-badge [color]="ic.itc_tipo_derivacion === 'INTERNA' ? 'primary' : (ic.itc_tipo_derivacion === 'TRANSFERENCIA' ? 'tertiary' : 'warning')">
+              {{ etiquetaTipoDerivacion(ic.itc_tipo_derivacion) }}
+            </ion-badge>
+          </td>
+          <td>
+            <div class="td-principal">{{ ic.itc_especialidad_nombre || nombreEspecialidad(ic.itc_especialidad_id) }}</div>
+            <small *ngIf="ic.itc_destino_transferencia" style="color: #93c5fd; display: block;">{{ ic.itc_destino_transferencia }}</small>
+            <small *ngIf="ic.itc_consultor_externo" style="color: #f59e0b;">{{ ic.itc_consultor_externo.cst_nombre_completo }}</small>
+          </td>
           <td><span class="td-principal">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</span></td>
           <td><ion-badge [color]="colorEstado(ic.itc_estado)">{{ etiquetaEstado(ic.itc_estado) }}</ion-badge></td>
+          <td>
+            <ion-button size="small" fill="outline" color="warning" [disabled]="generandoPdf" (click)="descargarHojaDerivacion(ic.itc_id); $event.stopPropagation()">
+              <ion-icon name="print-outline" slot="start"></ion-icon>
+              {{ etiquetaPdfDerivacion(ic.itc_tipo_derivacion, true) }}
+            </ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -67,31 +72,111 @@
 
   <div class="sin-resultados" *ngIf="!cargando && interconsultas.length===0">
     <ion-icon name="swap-horizontal-outline"></ion-icon>
-    <p>No hay interconsultas registradas</p>
-    <p class="sin-subtitulo">Use el botón + para solicitar una</p>
-  </div>
-
-  <div class="botones-accion hide-on-desktop" *ngIf="!cargando">
-    <ion-button expand="block" (click)="abrirNuevo()">
-      <ion-icon slot="start" name="add-circle-outline"></ion-icon>
-      Nueva Interconsulta
-    </ion-button>
+    <p>No hay interconsultas ni derivaciones registradas</p>
+    <p class="sin-subtitulo">Use "Nueva Derivación" para generar una boleta interna o externa</p>
   </div>
 </ng-container>
 
-<!-- SELECCIÓN DE PACIENTE (solo cuando no hay paciente ya en contexto) -->
+<!-- DIRECTORIO EDITABLE DE CONSULTORES EXTERNOS ASOCIADOS -->
+<ng-container *ngIf="vista==='consultores'">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+    <p style="margin: 0; font-size: 13px; opacity: 0.85;">
+      Catálogo institucional de médicos especialistas externos asociados con la Caja de Salud de Caminos y R.A.
+    </p>
+    <ion-button size="small" color="primary" (click)="mostrarFormConsultor = !mostrarFormConsultor">
+      <ion-icon name="person-add-outline" slot="start"></ion-icon>
+      {{ mostrarFormConsultor ? 'Cerrar Formulario' : 'Agregar Consultor Externo' }}
+    </ion-button>
+  </div>
+
+  <app-section-card *ngIf="mostrarFormConsultor" titulo="Registrar Nuevo Consultor Externo Asociado" style="margin-bottom: 14px;">
+    <ion-list>
+      <ion-item>
+        <ion-label position="stacked">Nombre completo del Doctor/a *</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_nombre_completo" placeholder="Ej: Dra. María Gómez"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Especialidad *</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_especialidad_nombre" placeholder="Ej: Ginecología / Neurología"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Dirección *</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_direccion" placeholder="Av. / Calle"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Edificio</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_edificio"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Piso / Consultorio / Oficina</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_piso_oficina"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Teléfonos</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_telefono"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label position="stacked">Horarios / Días de atención</ion-label>
+        <ion-input [(ngModel)]="nuevoConsultor.cst_horarios" placeholder="Ej: Lunes a viernes o Solo días viernes"></ion-input>
+      </ion-item>
+      <ion-item>
+        <ion-label>Atiende en Policlínico Central CSCyRA</ion-label>
+        <ion-checkbox slot="end" [(ngModel)]="nuevoConsultor.cst_atencion_policlinico"></ion-checkbox>
+      </ion-item>
+    </ion-list>
+    <div style="margin-top: 10px; display: flex; justify-content: flex-end;">
+      <ion-button color="primary" [disabled]="guardandoConsultor" (click)="guardarConsultorExterno()">
+        {{ guardandoConsultor ? 'Guardando...' : 'Guardar Consultor Externo' }}
+      </ion-button>
+    </div>
+  </app-section-card>
+
+  <div class="vista-table">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Especialidad</th>
+          <th>Médico Asociado</th>
+          <th>Consultorio y Dirección</th>
+          <th>Teléfono</th>
+          <th>Horario / Modalidad</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let c of consultoresExternos">
+          <td><ion-badge color="warning">{{ c.cst_especialidad_nombre }}</ion-badge></td>
+          <td><strong>{{ c.cst_nombre_completo }}</strong></td>
+          <td>
+            <div>{{ c.cst_direccion }}</div>
+            <small style="opacity: 0.8;" *ngIf="c.cst_edificio || c.cst_piso_oficina">
+              {{ c.cst_edificio }}{{ c.cst_edificio && c.cst_piso_oficina ? ' · ' : '' }}{{ c.cst_piso_oficina }}
+            </small>
+          </td>
+          <td>{{ c.cst_telefono || '—' }}</td>
+          <td>
+            <span [style.color]="c.cst_atencion_policlinico ? '#fbbf24' : 'inherit'" style="font-weight: 600;">
+              {{ c.cst_horarios || 'Atención externa' }}
+            </span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</ng-container>
+
+<!-- SELECCIÓN DE PACIENTE (cuando no hay paciente ya en contexto) -->
 <ng-container *ngIf="vista==='seleccion-paciente'">
   <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
   <div class="page-header">
     <div class="page-header-left">
-      <h1 class="page-titulo">Nueva Interconsulta</h1>
-      <p class="page-subtitulo">Elige un paciente admitido hoy</p>
+      <h1 class="page-titulo">Nueva Derivación / Interconsulta</h1>
+      <p class="page-subtitulo">Elige un paciente admitido hoy (verificado en Afiliaciones)</p>
     </div>
   </div>
 
   <div class="filtros-barra">
     <ion-item class="filtro-item">
-      <ion-label position="stacked">Especialidad</ion-label>
+      <ion-label position="stacked">Especialidad de origen</ion-label>
       <ion-select [(ngModel)]="especialidadAdmisionId" (ngModelChange)="onEspecialidadAdmisionChange()" placeholder="Seleccionar especialidad" interface="action-sheet">
         <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
@@ -109,24 +194,6 @@
       <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
     </div>
 
-    <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
-      <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-        <div class="card-item-inner">
-          <div class="card-item-main">
-            <div class="card-item-icono">
-              <ion-icon name="person-outline"></ion-icon>
-            </div>
-            <div class="card-item-content">
-              <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
-              <p class="card-item-sub">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-              <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
-            </div>
-            <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
       <table class="data-table">
         <thead>
@@ -139,7 +206,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+          <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)" style="cursor: pointer;">
             <td><span class="td-principal">{{ p.consultorioNombre }}</span></td>
             <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
             <td class="td-paciente">
@@ -158,11 +225,6 @@
       <p>No hay pacientes admitidos hoy en {{ nombreEspecialidad(especialidadAdmisionId) }}</p>
     </div>
   </ng-container>
-
-  <div class="sin-resultados" *ngIf="!especialidadAdmisionId">
-    <ion-icon name="medical-outline"></ion-icon>
-    <p>Selecciona una especialidad para ver los pacientes admitidos hoy</p>
-  </div>
 </ng-container>
 
 <!-- DETALLE -->
@@ -173,8 +235,17 @@
       <ion-icon name="swap-horizontal-outline"></ion-icon>
     </div>
     <div class="detalle-header-texto">
-      <h2>{{ nombreEspecialidad(seleccionada.itc_especialidad_id) }} <ion-badge *ngIf="seleccionada.itc_urgente" color="danger">URGENTE</ion-badge></h2>
+      <h2>
+        {{ seleccionada.itc_codigo_derivacion || ('IC-' + seleccionada.itc_id) }} · {{ seleccionada.itc_especialidad_nombre || nombreEspecialidad(seleccionada.itc_especialidad_id) }}
+        <ion-badge *ngIf="seleccionada.itc_urgente" color="danger">URGENTE</ion-badge>
+      </h2>
       <p>{{ seleccionada.itc_paciente_nombre }}</p>
+    </div>
+    <div>
+      <ion-button size="small" color="warning" [disabled]="generandoPdf" (click)="descargarHojaDerivacion(seleccionada.itc_id)">
+        <ion-icon name="print-outline" slot="start"></ion-icon>
+        {{ etiquetaPdfDerivacion(seleccionada.itc_tipo_derivacion) }}
+      </ion-button>
     </div>
   </div>
 
@@ -185,6 +256,25 @@
     </div>
 
     <ion-list lines="full">
+      <ion-item>
+        <ion-label>
+          <p class="dato-lbl">Tipo de Derivación</p>
+          <h3>{{ etiquetaTipoDerivacion(seleccionada.itc_tipo_derivacion) }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item *ngIf="seleccionada.itc_destino_transferencia">
+        <ion-label>
+          <p class="dato-lbl">Centro / Hospital de Transferencia</p>
+          <h3>{{ seleccionada.itc_destino_transferencia }}</h3>
+        </ion-label>
+      </ion-item>
+      <ion-item *ngIf="seleccionada.itc_consultor_externo as cext">
+        <ion-label>
+          <p class="dato-lbl">Consultor Externo Designado</p>
+          <h3><strong>{{ cext.cst_nombre_completo }}</strong> — {{ cext.cst_especialidad_nombre }}</h3>
+          <p>{{ cext.cst_direccion }} {{ cext.cst_edificio }} {{ cext.cst_piso_oficina }} · Telf. {{ cext.cst_telefono }} · {{ cext.cst_horarios }}</p>
+        </ion-label>
+      </ion-item>
       <ion-item>
         <ion-label>
           <p class="dato-lbl">Solicitada por</p>
@@ -203,10 +293,10 @@
           <h3>{{ seleccionada.itc_motivo }}</h3>
         </ion-label>
       </ion-item>
-      <ion-item *ngIf="seleccionada.itc_fecha_respuesta">
+      <ion-item *ngIf="seleccionada.itc_documentos_adjuntos">
         <ion-label>
-          <p class="dato-lbl">Última respuesta</p>
-          <h3>{{ seleccionada.itc_fecha_respuesta | date:'dd/MM/yyyy' }}</h3>
+          <p class="dato-lbl">Documentos / Estudios que lleva el paciente</p>
+          <h3>{{ seleccionada.itc_documentos_adjuntos }}</h3>
         </ion-label>
       </ion-item>
     </ion-list>
@@ -226,12 +316,7 @@
         <ion-label position="stacked">
           {{ formGestion.estado === 'rechazada' ? 'Motivo del rechazo' : 'Respuesta / nota clínica' }}
         </ion-label>
-        <ion-textarea
-          [(ngModel)]="formGestion.respuesta"
-          rows="4"
-          autoGrow
-          [placeholder]="formGestion.estado === 'rechazada' ? 'Explique por qué se rechaza...' : 'Dictamen, indicaciones para el médico solicitante...'">
-        </ion-textarea>
+        <ion-textarea [(ngModel)]="formGestion.respuesta" rows="4" autoGrow></ion-textarea>
       </ion-item>
     </ion-list>
     <div class="botones-accion">
@@ -242,7 +327,7 @@
   </div>
 </ng-container>
 
-<!-- NUEVO -->
+<!-- NUEVA DERIVACIÓN / INTERCONSULTA -->
 <ng-container *ngIf="vista==='nuevo'">
   <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
   <div class="detalle-header">
@@ -250,55 +335,166 @@
       <ion-icon name="swap-horizontal-outline"></ion-icon>
     </div>
     <div class="detalle-header-texto">
-      <h2>Nueva interconsulta</h2>
-      <p>Complete los datos de la solicitud</p>
+      <h2>Nueva Derivación / Interconsulta</h2>
+      <p>Complete el origen, destino autorizado y documentos que lleva el asegurado</p>
     </div>
   </div>
 
   <div class="detalle-body">
     <div class="exito-contenedor" *ngIf="enviada">
       <ion-icon name="send"></ion-icon>
-      <p>Interconsulta enviada</p>
+      <p>Derivación registrada ({{ ultimaCreada?.itc_codigo_derivacion || '' }})</p>
       <small>{{ nombreEspecialidad(form.especialidadId) }}<span *ngIf="paciente"> — {{ paciente.nombreCompleto }}</span></small>
-      <div class="botones-accion">
-        <ion-button expand="block" (click)="volver()">Ver listado</ion-button>
+      <div class="botones-accion" style="margin-top: 12px;">
+        <ion-button *ngIf="ultimaCreada?.itc_id" expand="block" color="warning" [disabled]="generandoPdf" (click)="descargarHojaDerivacion(ultimaCreada!.itc_id)">
+          <ion-icon slot="start" name="print-outline"></ion-icon>
+          Imprimir {{ etiquetaPdfDerivacion(ultimaCreada?.itc_tipo_derivacion) }}
+        </ion-button>
+        <ion-button expand="block" fill="outline" (click)="volver()">Ver listado</ion-button>
       </div>
     </div>
 
     <ng-container *ngIf="!enviada">
-      <div class="voz-alerta" *ngIf="!paciente">
-        <ion-icon name="alert-circle-outline" color="warning"></ion-icon>
-        No hay paciente en atención. La interconsulta se registrará sin paciente identificado.
+      <div class="voz-alerta" *ngIf="!paciente || !paciente.derechosVigentes">
+        <ion-icon name="alert-circle-outline" color="danger"></ion-icon>
+        Solo se puede derivar a un paciente verificado en Afiliaciones con derechos vigentes.
       </div>
 
-      <app-section-card titulo="Solicitar interconsulta">
+      <app-section-card titulo="Regla y Destino de Derivación" *ngIf="paciente && paciente.derechosVigentes">
         <ion-list>
-          <ion-item *ngIf="paciente" lines="none">
+          <ion-item lines="none">
             <ion-icon name="person-outline" slot="start" color="primary"></ion-icon>
             <ion-label>
-              <p class="dato-lbl">Paciente</p>
-              <h3>{{ paciente.nombreCompleto }}</h3>
+              <p class="dato-lbl">Paciente Afiliado</p>
+              <h3>{{ paciente.nombreCompleto }} (CI: {{ paciente.ci }})</h3>
             </ion-label>
           </ion-item>
+
           <ion-item>
-            <ion-label position="stacked">Especialidad destino *</ion-label>
-            <ion-select [(ngModel)]="form.especialidadId" placeholder="Seleccionar especialidad" interface="action-sheet">
+            <ion-label position="stacked">Especialidad que deriva (Origen) *</ion-label>
+            <ion-select [(ngModel)]="form.especialidadOrigenId" (ngModelChange)="alCambiarOrigen()" placeholder="Ej: Medicina General / Medicina Interna" interface="action-sheet">
               <ion-select-option *ngFor="let e of especialidadesSelector" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
             </ion-select>
           </ion-item>
+
+          <div *ngIf="origenEsMedicinaGeneral" style="margin: 8px 16px; padding: 8px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); font-size: 12px; color: #fbbf24;">
+            <strong>Regla Medicina General:</strong> Puede derivar a especialidades internas del Policlínico (Medicina Familiar, Medicina Interna, Ginecología, Odontología, Cardiología, Pediatría, etc.). No puede derivar directamente a Neurología ni a Consultores Externos.
+          </div>
+
           <ion-item>
-            <ion-label position="stacked">Motivo de la interconsulta *</ion-label>
-            <ion-textarea [(ngModel)]="form.motivo" rows="4" autoGrow placeholder="Descripción del motivo..."></ion-textarea>
+            <ion-label position="stacked">Tipo de Derivación *</ion-label>
+            <ion-segment [ngModel]="form.tipoDerivacion" (ngModelChange)="alCambiarTipoDerivacion($event)" mode="md">
+              <ion-segment-button value="INTERNA">
+                <ion-label>Interna (Policlínico)</ion-label>
+              </ion-segment-button>
+              <ion-segment-button value="EXTERNA" [disabled]="!puedeElegirDerivacionExterna">
+                <ion-label>Consultor (DM-11)</ion-label>
+              </ion-segment-button>
+              <ion-segment-button value="TRANSFERENCIA" [disabled]="!puedeElegirDerivacionExterna">
+                <ion-label>Transferencia Médica</ion-label>
+              </ion-segment-button>
+            </ion-segment>
           </ion-item>
+
+          <ion-item *ngIf="form.tipoDerivacion === 'INTERNA'">
+            <ion-label position="stacked">Especialidad destino autorizada *</ion-label>
+            <ion-select [(ngModel)]="form.especialidadId" placeholder="Seleccionar especialidad" interface="action-sheet">
+              <ion-select-option *ngFor="let e of especialidadesDestinoFiltradas" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+            </ion-select>
+          </ion-item>
+
+          <ng-container *ngIf="form.tipoDerivacion === 'TRANSFERENCIA'">
+            <ion-item>
+              <ion-label position="stacked">Hospital / Centro Médico Externo de Transferencia *</ion-label>
+              <ion-input [(ngModel)]="form.destinoTransferencia" placeholder="Ej: Hospital Obrero N° 1 / Instituto Nacional de Tórax"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Especialidad destino de transferencia *</ion-label>
+              <ion-select [(ngModel)]="form.especialidadId" placeholder="Seleccionar especialidad" interface="action-sheet">
+                <ion-select-option *ngFor="let e of especialidadesSelector" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Consultor Externo de referencia (opcional)</ion-label>
+              <ion-select [(ngModel)]="form.consultorExternoId" placeholder="Opcional" interface="action-sheet">
+                <ion-select-option *ngFor="let c of consultoresExternos" [value]="c.cst_id">
+                  {{ c.cst_especialidad_nombre }} — {{ c.cst_nombre_completo }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-label position="stacked">Lugar de funciones / Regional</ion-label>
+              <ion-input [(ngModel)]="form.lugarFunciones" placeholder="LA PAZ"></ion-input>
+            </ion-item>
+          </ng-container>
+
+          <ng-container *ngIf="form.tipoDerivacion === 'EXTERNA'">
+            <ion-item>
+              <ion-label position="stacked">Consultor Externo Asociado *</ion-label>
+              <ion-select [(ngModel)]="form.consultorExternoId" (ngModelChange)="alCambiarConsultorExterno()" placeholder="Seleccionar médico externo" interface="action-sheet">
+                <ion-select-option *ngFor="let c of consultoresExternos" [value]="c.cst_id">
+                  {{ c.cst_especialidad_nombre }} — {{ c.cst_nombre_completo }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+
+            <div *ngIf="consultorSeleccionado as c" style="margin: 8px 16px; padding: 10px 12px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.4); font-size: 12.5px;">
+              <strong>{{ c.cst_nombre_completo }} · {{ c.cst_especialidad_nombre }}</strong><br />
+              <span>Dirección: {{ c.cst_direccion }} {{ c.cst_edificio }} {{ c.cst_piso_oficina }}</span><br />
+              <span>Teléfonos: <strong>{{ c.cst_telefono || '—' }}</strong> · Horario: <strong>{{ c.cst_horarios || 'Previa cita' }}</strong></span>
+            </div>
+
+            <ion-item *ngIf="!form.especialidadId">
+              <ion-label position="stacked">Especialidad destino *</ion-label>
+              <ion-select [(ngModel)]="form.especialidadId" placeholder="Vincular especialidad" interface="action-sheet">
+                <ion-select-option *ngFor="let e of especialidadesSelector" [value]="e.spc_id">{{ e.spc_nombre }}</ion-select-option>
+              </ion-select>
+            </ion-item>
+
+            <ion-item>
+              <ion-label position="stacked">Tipo de Atención Form. DM-11 *</ion-label>
+              <ion-segment [(ngModel)]="form.tipoAtencionDm11" (ngModelChange)="alCambiarTipoAtencionDm11()" mode="md">
+                <ion-segment-button value="VALORACION"><ion-label>Valoración</ion-label></ion-segment-button>
+                <ion-segment-button value="CONTROL"><ion-label>Control</ion-label></ion-segment-button>
+                <ion-segment-button value="ESTUDIO"><ion-label>Estudio</ion-label></ion-segment-button>
+              </ion-segment>
+            </ion-item>
+
+            <ion-item>
+              <ion-label position="stacked">Lugar de funciones (Form. DM-11)</ion-label>
+              <ion-input [(ngModel)]="form.lugarFunciones" placeholder="LA PAZ"></ion-input>
+            </ion-item>
+          </ng-container>
+
+          <ion-item>
+            <ion-label position="stacked">Motivo clínico de derivación (según formulario/laboratorio/placa) *</ion-label>
+            <ion-textarea [(ngModel)]="form.motivo" rows="3" autoGrow placeholder="Descripción clínica y justificación..."></ion-textarea>
+          </ion-item>
+
+          <ion-item>
+            <ion-label position="stacked">Documentos / estudios que lleva el paciente</ion-label>
+            <ion-textarea [(ngModel)]="form.documentosAdjuntos" rows="2" autoGrow placeholder="Ej: Resultados de laboratorio, placa radiográfica, resumen historia clínica..."></ion-textarea>
+          </ion-item>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 16px 10px 16px;">
+            <ion-button *ngFor="let ch of chipsDocumentos" size="small" fill="outline" color="medium" (click)="agregarDocumentoChip(ch)">
+              + {{ ch }}
+            </ion-button>
+          </div>
+
           <ion-item>
             <ion-label>Marcar como urgente</ion-label>
             <ion-toggle [(ngModel)]="form.urgente" slot="end" color="danger"></ion-toggle>
           </ion-item>
         </ion-list>
       </app-section-card>
+
       <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="enviar()" [disabled]="!form.especialidadId||!form.motivo.trim()">
-          <ion-icon name="send-outline" slot="start"></ion-icon>Enviar solicitud
+        <ion-button
+          expand="block"
+          color="primary"
+          (click)="enviar()"
+          [disabled]="!paciente || !paciente.derechosVigentes || !form.especialidadId || !form.motivo.trim() || (form.tipoDerivacion === 'EXTERNA' && !form.consultorExternoId) || (form.tipoDerivacion === 'TRANSFERENCIA' && !form.destinoTransferencia.trim() && !form.consultorExternoId)">
+          <ion-icon name="send-outline" slot="start"></ion-icon>Registrar Derivación y Emitir Documento
         </ion-button>
       </div>
     </ng-container>

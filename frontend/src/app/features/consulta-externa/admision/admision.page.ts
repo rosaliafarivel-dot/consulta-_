@@ -1,20 +1,23 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Paciente } from '../../../core/models/persona.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
+import { CarpetaGarantiaCarnet, ConsultorExterno } from '../../../core/models/clinico.model';
 import { Reserva } from '../../../core/models/reserva.model';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { InterconsultaService } from '../../../core/services/interconsulta.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { ConsultaExternaService, EstadoAfiliadoConsulta } from '../../../core/services/consulta-externa.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
 
-/** Fila del listado de fichas de hoy para la especialidad elegida. */
 interface FichaHoy {
   reserva: Reserva;
   paciente: Paciente;
@@ -22,15 +25,9 @@ interface FichaHoy {
   ci: string;
   tipo: 'titular' | 'beneficiario';
   consultorioNombre: string;
-  /** Habilitada = aún no admitida (estado 'confirmada'); deshabilitada = ya admitida ('atendida'). */
   habilitada: boolean;
 }
 
-/**
- * Admisión restringida por ficha del día: solo se puede admitir a quien tenga una
- * reserva real, de hoy, en la especialidad elegida — no cualquier CI válido (antes
- * bastaba con que el CI existiera en el padrón).
- */
 @Component({
   standalone: false,
   selector: 'app-admision',
@@ -38,22 +35,67 @@ interface FichaHoy {
   styleUrls: ['./admision.page.scss']
 })
 export class AdmisionPage implements OnInit {
+  tabActiva: 'afiliados' | 'fichas' | 'garantias' | 'dm11' = 'afiliados';
+
   especialidades: Especialidad[] = [];
   get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   especialidadId: number | null = null;
+  especialidadDirectaId: number | null = null;
   cargandoEspecialidades = true;
 
-  /** Fecha contra la que se validan las fichas — siempre hoy, de solo lectura (no es un filtro editable). */
   readonly fechaValidacion = this.hoy();
 
-  /** Fichas (reservas confirmadas o ya atendidas) de hoy para la especialidad elegida. */
+  // Tab Fichas del día
   fichasHoy: FichaHoy[] = [];
   cargandoFichas = false;
   private consultoriosMapa = new Map<number, Consultorio>();
-
-  /** Persona de la ficha seleccionada, tal como viene del padrón. */
   persona: Paciente | null = null;
   reservaHoy: Reserva | null = null;
+
+  // Tab Afiliaciones (Paso 1) & Carpeta / Carnet en garantía
+  terminoAfiliado = '';
+  buscandoAfiliados = false;
+  resultadosAfiliados: Paciente[] = [];
+  afiliadoSeleccionado: Paciente | null = null;
+  estadoAfiliado: EstadoAfiliadoConsulta | null = null;
+  cargandoEstadoAfiliado = false;
+
+  entregarFichaClinica = true;
+  carnetRetenido = false;
+  numeroCarnetGarantia = '';
+  fileEntregadoDetalle = 'Historia Clínica Base + Ficha Médica';
+  observacionesCarpeta = '';
+
+  // Tab Carnets en garantía / Archivo y Retorno (plazo 15 días)
+  carpetasGarantia: CarpetaGarantiaCarnet[] = [];
+  cargandoGarantias = false;
+  soloCarnetsRetenidos = true;
+  carpetaParaDevolucion: CarpetaGarantiaCarnet | null = null;
+  retornoFileDevuelto = true;
+  retornoInformeRecibido = '';
+  retornoObservaciones = '';
+  confirmandoDevolucion = false;
+  descargandoComprobante = false;
+
+  // Tab Emitir Form. DM-11 / Hoja de Transferencia (Caja / Admisiones)
+  consultoresExternos: ConsultorExterno[] = [];
+  dm11Form = {
+    tipoDerivacion: 'EXTERNA' as 'EXTERNA' | 'TRANSFERENCIA',
+    consultorExternoId: null as number | null,
+    destinoTransferencia: '',
+    especialidadOrigenId: null as number | null,
+    medicoSolicitante: '',
+    tipoAtencionDm11: 'VALORACION' as 'VALORACION' | 'CONTROL' | 'ESTUDIO' | 'TRANSFERENCIA',
+    motivo: '',
+    lugarFunciones: 'LA PAZ',
+    documentosAdjuntos: 'Form. DM-11 + Carnet de Asegurado + Estudios/Placas',
+    fileEntregadoDetalle: 'Historia Clínica Base + Estudios / Placas',
+    carnetRetenido: true,
+    numeroDocumentoCarnet: '',
+    urgente: false,
+  };
+  emitiendoDm11 = false;
+  ultimoDm11Emitido: { id: number; numero: string; consultorNombre: string; tipoDerivacion: 'EXTERNA' | 'TRANSFERENCIA' } | null = null;
 
   admitiendo = false;
   admitido = false;
@@ -61,21 +103,385 @@ export class AdmisionPage implements OnInit {
   constructor(
     private medicoService: MedicoService,
     private padron: PadronService,
+    private consultaExternaSrv: ConsultaExternaService,
+    private interconsultaService: InterconsultaService,
+    private authService: AuthService,
     private contexto: PacienteContextoService,
     private reservaService: ReservaService,
     private toastService: ToastService,
     private alertController: AlertController,
+    private route: ActivatedRoute,
     private router: Router
   ) {}
 
   ngOnInit(): void {
+    const tabParam = this.route.snapshot.queryParamMap.get('tab');
+    if (tabParam === 'fichas' || tabParam === 'garantias' || tabParam === 'afiliados' || tabParam === 'dm11') {
+      this.tabActiva = tabParam;
+    }
+
+    const u = this.authService.obtenerUsuarioActual();
+    if (u) {
+      this.dm11Form.medicoSolicitante = `${u.srs_nombre || ''} ${u.srs_apellido || ''}`.trim();
+    }
+
     this.medicoService.listarEspecialidades().subscribe(lista => {
       this.especialidades = lista;
       this.cargandoEspecialidades = false;
+      const mg = this.especialidadesSelector.find(e => e.spc_codigo === 'MG' || e.spc_nombre.toLowerCase().includes('medicina general'));
+      if (mg && !this.especialidadDirectaId) {
+        this.especialidadDirectaId = mg.spc_id;
+      }
+      if (mg && !this.dm11Form.especialidadOrigenId) {
+        this.dm11Form.especialidadOrigenId = mg.spc_id;
+      }
     });
     this.medicoService.listarConsultorios().subscribe(lista => {
       this.consultoriosMapa = new Map(lista.map(c => [c.cns_id, c]));
     });
+    this.consultaExternaSrv.listarConsultoresExternos().pipe(catchError(() => of([] as ConsultorExterno[]))).subscribe(lista => {
+      this.consultoresExternos = lista;
+    });
+
+    if (this.tabActiva === 'garantias') {
+      this.cargarCarpetasGarantia();
+    }
+  }
+
+  onCambiarTab(tab: 'afiliados' | 'fichas' | 'garantias' | 'dm11'): void {
+    this.tabActiva = tab;
+    if (tab === 'garantias') {
+      this.cargarCarpetasGarantia();
+    }
+  }
+
+  irAEmitirDm11(modo: 'EXTERNA' | 'TRANSFERENCIA' = 'EXTERNA'): void {
+    if (this.afiliadoSeleccionado) {
+      this.dm11Form.numeroDocumentoCarnet = this.numeroCarnetGarantia || this.afiliadoSeleccionado.numeroDocumento || this.afiliadoSeleccionado.matricula || '';
+      this.dm11Form.carnetRetenido = true;
+    }
+    this.dm11Form.tipoDerivacion = modo;
+    if (modo === 'TRANSFERENCIA') {
+      this.dm11Form.tipoAtencionDm11 = 'TRANSFERENCIA';
+      this.dm11Form.documentosAdjuntos = 'Hoja de Transferencia Médica + Historia Base + Estudios/Placas';
+    } else if (this.dm11Form.tipoAtencionDm11 === 'TRANSFERENCIA') {
+      this.dm11Form.tipoAtencionDm11 = 'VALORACION';
+      this.dm11Form.documentosAdjuntos = 'Form. DM-11 + Carnet de Asegurado + Estudios/Placas';
+    }
+    this.ultimoDm11Emitido = null;
+    this.tabActiva = 'dm11';
+  }
+
+  irADevolucionDesdeAfiliado(c: CarpetaGarantiaCarnet): void {
+    this.tabActiva = 'garantias';
+    this.iniciarDevolucionCarnet(c);
+    this.cargarCarpetasGarantia();
+  }
+
+  descargarComprobanteCarnet(carpetaId: number): void {
+    if (!carpetaId || this.descargandoComprobante) return;
+    this.descargandoComprobante = true;
+    this.consultaExternaSrv.descargarComprobanteGarantiaPdf(carpetaId).subscribe({
+      next: resp => {
+        this.descargandoComprobante = false;
+        const blob = resp.body;
+        if (!blob) return;
+        const url = window.URL.createObjectURL(blob);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      },
+      error: () => {
+        this.descargandoComprobante = false;
+        this.toastService.error('No se pudo generar el Comprobante de Garantía de Carnet PDF.');
+      }
+    });
+  }
+
+  get consultorDm11Seleccionado(): ConsultorExterno | null {
+    return this.consultoresExternos.find(c => c.cst_id === this.dm11Form.consultorExternoId) ?? null;
+  }
+
+  alCambiarModoDerivacionDm11(modo: 'EXTERNA' | 'TRANSFERENCIA'): void {
+    this.dm11Form.tipoDerivacion = modo;
+    if (modo === 'TRANSFERENCIA') {
+      this.dm11Form.tipoAtencionDm11 = 'TRANSFERENCIA';
+      this.dm11Form.documentosAdjuntos = 'Hoja de Transferencia Médica + Historia Base + Estudios/Placas';
+      if (!this.dm11Form.motivo.trim()) {
+        this.dm11Form.motivo = 'TRANSFERENCIA MÉDICA EXTERNA PARA ATENCIÓN ESPECIALIZADA / RESOLUCIÓN';
+      }
+    } else {
+      if (this.dm11Form.tipoAtencionDm11 === 'TRANSFERENCIA') {
+        this.dm11Form.tipoAtencionDm11 = 'VALORACION';
+      }
+      this.dm11Form.documentosAdjuntos = 'Form. DM-11 + Carnet de Asegurado + Estudios/Placas';
+      this.alCambiarConsultorOTipoDm11();
+    }
+  }
+
+  alCambiarConsultorOTipoDm11(): void {
+    if (this.dm11Form.tipoDerivacion === 'TRANSFERENCIA') return;
+    const c = this.consultorDm11Seleccionado;
+    if (!c) return;
+    if (this.dm11Form.tipoAtencionDm11 === 'CONTROL') {
+      this.dm11Form.motivo = `CONTROL POR ESPECIALIDAD - ${c.cst_especialidad_nombre.toUpperCase()}`;
+    } else if (this.dm11Form.tipoAtencionDm11 === 'VALORACION') {
+      this.dm11Form.motivo = `VALORACIÓN POR ESPECIALIDAD - ${c.cst_especialidad_nombre.toUpperCase()}`;
+    } else if (!this.dm11Form.motivo.trim()) {
+      this.dm11Form.motivo = `ESTUDIO / PROCEDIMIENTO - ${c.cst_especialidad_nombre.toUpperCase()}`;
+    }
+  }
+
+  emitirFormDm11(): void {
+    const p = this.afiliadoSeleccionado;
+    if (!p || !p.derechos?.vigente || this.emitiendoDm11) return;
+    const esTransferencia = this.dm11Form.tipoDerivacion === 'TRANSFERENCIA';
+    if (!esTransferencia && !this.dm11Form.consultorExternoId) {
+      this.toastService.advertencia('Seleccione el Consultor Externo Asociado.');
+      return;
+    }
+    if (esTransferencia && !this.dm11Form.destinoTransferencia.trim() && !this.dm11Form.consultorExternoId) {
+      this.toastService.advertencia('Indique el Hospital / Centro Externo de destino para la Transferencia Médica.');
+      return;
+    }
+    const yaRetenido = Boolean(this.estadoAfiliado?.carpetaActiva?.cgc_carnet_retenido);
+    const numCarnet = (this.dm11Form.numeroDocumentoCarnet || p.numeroDocumento || p.matricula || '').trim();
+    if (!yaRetenido && (!this.dm11Form.carnetRetenido || !numCarnet)) {
+      this.toastService.error('Para derivar al asegurado con su File debe dejar retenido el Carnet en garantía.');
+      return;
+    }
+
+    this.emitiendoDm11 = true;
+    this.consultaExternaSrv.emitirSolicitudDm11({
+      personaId: p.id,
+      tipoDerivacion: this.dm11Form.tipoDerivacion,
+      consultorExternoId: this.dm11Form.consultorExternoId,
+      destinoTransferencia: esTransferencia ? (this.dm11Form.destinoTransferencia.trim() || undefined) : undefined,
+      especialidadOrigenId: this.dm11Form.especialidadOrigenId,
+      medicoSolicitante: this.dm11Form.medicoSolicitante.trim() || 'Médico Tratante CSCyRA',
+      tipoAtencionDm11: esTransferencia ? 'TRANSFERENCIA' : this.dm11Form.tipoAtencionDm11,
+      motivo: this.dm11Form.motivo.trim() || undefined,
+      lugarFunciones: this.dm11Form.lugarFunciones.trim() || 'LA PAZ',
+      documentosAdjuntos: this.dm11Form.documentosAdjuntos.trim() || undefined,
+      fileEntregadoDetalle: this.dm11Form.fileEntregadoDetalle.trim() || undefined,
+      carnetRetenido: yaRetenido || this.dm11Form.carnetRetenido,
+      numeroDocumentoCarnet: numCarnet,
+      urgente: this.dm11Form.urgente,
+    }).subscribe({
+      next: res => {
+        this.emitiendoDm11 = false;
+        const numero = res.interconsulta.itc_numero_dm11 || res.interconsulta.itc_codigo_derivacion || `DM11-${res.interconsulta.itc_id}`;
+        const consultorNombre = esTransferencia
+          ? (res.interconsulta.itc_destino_transferencia || res.interconsulta.itc_consultor_externo?.cst_nombre_completo || 'Centro Externo')
+          : (res.interconsulta.itc_consultor_externo?.cst_nombre_completo || 'Consultor Externo');
+        this.ultimoDm11Emitido = {
+          id: res.interconsulta.itc_id,
+          numero,
+          consultorNombre,
+          tipoDerivacion: this.dm11Form.tipoDerivacion,
+        };
+        this.toastService.exito(`${esTransferencia ? 'Hoja de Transferencia' : 'Form. DM-11'} ${numero} emitido (plazo retorno 15 días).`);
+        this.seleccionarAfiliado(p);
+        this.abrirPdfDm11(res.interconsulta.itc_id);
+      },
+      error: err => {
+        this.emitiendoDm11 = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo emitir el documento de derivación externa.');
+      }
+    });
+  }
+
+  abrirPdfDm11(interconsultaId: number): void {
+    this.interconsultaService.descargarHojaDerivacionPdf(interconsultaId).subscribe({
+      next: resp => {
+        const blob = resp.body;
+        if (!blob) return;
+        const url = window.URL.createObjectURL(blob);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      },
+      error: () => this.toastService.error('No se pudo abrir el PDF del Form. DM-11.')
+    });
+  }
+
+  buscarEnAfiliaciones(): void {
+    const q = this.terminoAfiliado.trim();
+    if (q.length < 2) {
+      this.toastService.advertencia('Ingrese al menos 2 caracteres (CI, matrícula o apellido/nombre).');
+      return;
+    }
+    this.buscandoAfiliados = true;
+    this.afiliadoSeleccionado = null;
+    this.estadoAfiliado = null;
+    this.padron.buscarPacientes({ q, limit: 15 }).subscribe({
+      next: res => {
+        this.resultadosAfiliados = res.items;
+        this.buscandoAfiliados = false;
+      },
+      error: () => {
+        this.resultadosAfiliados = [];
+        this.buscandoAfiliados = false;
+        this.toastService.error('No se pudo consultar el padrón de Afiliaciones.');
+      }
+    });
+  }
+
+  seleccionarAfiliado(p: Paciente): void {
+    this.afiliadoSeleccionado = p;
+    this.estadoAfiliado = null;
+    this.entregarFichaClinica = true;
+    this.numeroCarnetGarantia = p.numeroDocumento || '';
+    this.carnetRetenido = Boolean(p.derechos?.enCesantia) || this.entregarFichaClinica;
+    this.observacionesCarpeta = '';
+
+    if (!p.derechos?.vigente) {
+      return;
+    }
+    this.cargandoEstadoAfiliado = true;
+    this.consultaExternaSrv.obtenerEstadoAfiliado(p.id).subscribe({
+      next: est => {
+        this.estadoAfiliado = est;
+        this.cargandoEstadoAfiliado = false;
+        if (est.requiereCarnetGarantiaObligatorio || this.entregarFichaClinica) {
+          this.carnetRetenido = true;
+        }
+      },
+      error: () => {
+        this.cargandoEstadoAfiliado = false;
+      }
+    });
+  }
+
+  alCambiarEntregaFicha(): void {
+    if (this.afiliadoSeleccionado?.derechos?.enCesantia || this.entregarFichaClinica) {
+      this.carnetRetenido = true;
+    }
+  }
+
+  get requiereGarantiaCarnet(): boolean {
+    return Boolean(this.afiliadoSeleccionado?.derechos?.enCesantia || this.entregarFichaClinica);
+  }
+
+  admitirDesdeAfiliaciones(): void {
+    const p = this.afiliadoSeleccionado;
+    if (!p || !p.derechos?.vigente || this.admitiendo) return;
+
+    if (this.requiereGarantiaCarnet && (!this.carnetRetenido || !this.numeroCarnetGarantia.trim())) {
+      this.toastService.error('Debe registrar el Carnet de Identidad dejado en garantía (obligatorio por entrega de ficha o cesantía).');
+      return;
+    }
+
+    this.admitiendo = true;
+    this.consultaExternaSrv.admisionDirectaAfiliado({
+      personaId: p.id,
+      especialidadId: this.especialidadDirectaId,
+      entregarFichaClinica: this.entregarFichaClinica,
+      carnetRetenido: this.carnetRetenido,
+      numeroDocumentoCarnet: this.numeroCarnetGarantia.trim(),
+      fileEntregadoDetalle: this.fileEntregadoDetalle.trim() || 'Historia Base / Ficha Clínica',
+      observaciones: this.observacionesCarpeta.trim() || undefined,
+    }).subscribe({
+      next: res => {
+        this.admitiendo = false;
+        this.contexto.establecerDesdePaciente(res.paciente, res.reserva.rsr_id, res.especialidad.spc_id);
+        this.toastService.exito(`Carpeta ${res.carpeta.cgc_numero_carpeta} registrada. Pase a atención.`);
+        const esOdo = res.especialidad.spc_codigo === CODIGO_ESPECIALIDAD.ODONTOLOGIA;
+        this.router.navigate([esOdo ? '/consulta-externa/consulta' : '/consulta-externa/signos-vitales']);
+      },
+      error: err => {
+        this.admitiendo = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo completar la admisión desde Afiliaciones.');
+      }
+    });
+  }
+
+  soloRegistrarCarpetaYCarnet(): void {
+    const p = this.afiliadoSeleccionado;
+    if (!p || !p.derechos?.vigente || this.admitiendo) return;
+    if (this.requiereGarantiaCarnet && (!this.carnetRetenido || !this.numeroCarnetGarantia.trim())) {
+      this.toastService.error('Debe registrar el Carnet de Identidad en garantía.');
+      return;
+    }
+
+    this.admitiendo = true;
+    this.consultaExternaSrv.abrirCarpetaGarantia({
+      personaId: p.id,
+      entregarFichaClinica: this.entregarFichaClinica,
+      carnetRetenido: this.carnetRetenido,
+      numeroDocumentoCarnet: this.numeroCarnetGarantia.trim(),
+      fileEntregadoDetalle: this.fileEntregadoDetalle.trim() || 'Historia Base / Ficha Clínica',
+      observaciones: this.observacionesCarpeta.trim() || 'Entrega de Historia Base / Ficha Clínica en Ventanilla',
+    }).subscribe({
+      next: cap => {
+        this.admitiendo = false;
+        this.toastService.exito(`Carpeta ${cap.cgc_numero_carpeta} y garantía de carnet registradas (plazo 15 días).`);
+        this.seleccionarAfiliado(p);
+      },
+      error: err => {
+        this.admitiendo = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la carpeta/garantía.');
+      }
+    });
+  }
+
+  cargarCarpetasGarantia(): void {
+    this.cargandoGarantias = true;
+    this.consultaExternaSrv.listarCarpetasGarantia(this.soloCarnetsRetenidos).subscribe({
+      next: lista => {
+        this.carpetasGarantia = lista;
+        this.cargandoGarantias = false;
+      },
+      error: () => {
+        this.carpetasGarantia = [];
+        this.cargandoGarantias = false;
+      }
+    });
+  }
+
+  iniciarDevolucionCarnet(c: CarpetaGarantiaCarnet): void {
+    this.carpetaParaDevolucion = c;
+    this.retornoFileDevuelto = true;
+    this.retornoInformeRecibido = '';
+    this.retornoObservaciones = '';
+  }
+
+  cancelarDevolucionCarnet(): void {
+    this.carpetaParaDevolucion = null;
+    this.retornoInformeRecibido = '';
+    this.retornoObservaciones = '';
+  }
+
+  confirmarDevolucionCarnet(): void {
+    const c = this.carpetaParaDevolucion;
+    if (!c || this.confirmandoDevolucion) return;
+    if (!this.retornoFileDevuelto) {
+      this.toastService.error('El asegurado debe entregar su File / Historia Base completa antes de recuperar su Carnet.');
+      return;
+    }
+
+    this.confirmandoDevolucion = true;
+    this.consultaExternaSrv.devolverCarnetGarantia(c.cgc_id, {
+      fileDevuelto: this.retornoFileDevuelto,
+      informeRecibido: this.retornoInformeRecibido.trim() || 'Informe de atención externa y contrareferencia devueltos en archivo',
+      observaciones: this.retornoObservaciones.trim() || undefined,
+    }).subscribe({
+      next: () => {
+        this.confirmandoDevolucion = false;
+        this.toastService.exito('File recibido, contrareferencia registrada y Carnet devuelto al asegurado.');
+        this.carpetaParaDevolucion = null;
+        this.cargarCarpetasGarantia();
+        if (this.afiliadoSeleccionado?.id === c.cgc_persona_id) {
+          this.seleccionarAfiliado(this.afiliadoSeleccionado);
+        }
+      },
+      error: err => {
+        this.confirmandoDevolucion = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar el retorno del File y devolución del Carnet.');
+      }
+    });
+  }
+
+  devolverCarnet(c: CarpetaGarantiaCarnet): void {
+    this.iniciarDevolucionCarnet(c);
   }
 
   onEspecialidadChange(): void {
@@ -91,7 +497,6 @@ export class AdmisionPage implements OnInit {
     return codigoEspecialidad(this.especialidades, this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
   }
 
-  /** Carga el listado de fichas (reservas) de hoy para la especialidad elegida. */
   private cargarFichasHoy(): void {
     if (!this.especialidadId) {
       this.fichasHoy = [];
@@ -111,7 +516,6 @@ export class AdmisionPage implements OnInit {
         ? of([] as (FichaHoy | null)[])
         : forkJoin(reservas.map(r => this.padron.obtenerPaciente(r.rsr_persona_id).pipe(
             map(p => this.mapearFicha(r, p)),
-            // Una persona que ya no está en el padrón no debe tumbar todo el listado.
             catchError(() => of(null))
           )))
       )
@@ -139,16 +543,21 @@ export class AdmisionPage implements OnInit {
     };
   }
 
-  /** Selecciona directamente una ficha del listado (equivalente a encontrarla por CI, sin tipear). */
   seleccionarFicha(item: FichaHoy): void {
     if (!item.habilitada) return;
     this.persona = item.paciente;
     this.reservaHoy = item.reserva;
+    this.entregarFichaClinica = true;
+    this.numeroCarnetGarantia = item.paciente.numeroDocumento || '';
+    this.carnetRetenido = Boolean(item.paciente.derechos?.enCesantia) || this.entregarFichaClinica;
   }
 
-  /** Pide confirmación antes de admitir — cerrar una ficha es una acción irreversible desde esta pantalla. */
   async admitir(): Promise<void> {
     if (!this.reservaHoy || !this.persona) return;
+    if ((this.persona.derechos?.enCesantia || this.entregarFichaClinica) && (!this.carnetRetenido || !this.numeroCarnetGarantia.trim())) {
+      this.toastService.error('Registre el Carnet de Identidad en garantía antes de admitir.');
+      return;
+    }
 
     const alert = await this.alertController.create({
       header: 'Confirmar admisión',
@@ -170,12 +579,19 @@ export class AdmisionPage implements OnInit {
     if (!this.reservaHoy || !this.persona) return;
     this.admitiendo = true;
 
-    // La reserva apunta siempre a quien se atiende, sea titular o beneficiario:
-    // el contexto recibe exactamente esa persona.
-    this.contexto.establecerDesdePaciente(this.persona, this.reservaHoy.rsr_id);
-
-    this.reservaService.actualizarEstado(this.reservaHoy.rsr_id, 'atendida').subscribe({
+    this.consultaExternaSrv.abrirCarpetaGarantia({
+      personaId: this.persona.id,
+      reservaId: this.reservaHoy.rsr_id,
+      entregarFichaClinica: this.entregarFichaClinica,
+      carnetRetenido: this.carnetRetenido,
+      numeroDocumentoCarnet: this.numeroCarnetGarantia.trim(),
+      fileEntregadoDetalle: this.entregarFichaClinica ? (this.fileEntregadoDetalle.trim() || 'Historia Base / Ficha Clínica') : undefined,
+      observaciones: `Admisión de ficha ${this.reservaHoy.rsr_hora} (${this.nombreEspecialidad(this.especialidadId)})`,
+    }).pipe(
+      switchMap(() => this.reservaService.actualizarEstado(this.reservaHoy!.rsr_id, 'atendida'))
+    ).subscribe({
       next: () => {
+        this.contexto.establecerDesdePaciente(this.persona!, this.reservaHoy!.rsr_id, this.reservaHoy!.rsr_especialidad_id);
         this.admitiendo = false;
         this.admitido = true;
         this.router.navigate([this.requiereSignosVitales()
@@ -184,7 +600,7 @@ export class AdmisionPage implements OnInit {
       },
       error: err => {
         this.admitiendo = false;
-        this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar el estado de la reserva.');
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo completar la admisión.');
       }
     });
   }

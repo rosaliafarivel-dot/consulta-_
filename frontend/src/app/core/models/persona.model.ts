@@ -24,6 +24,8 @@ export type ResultadoValidacion = 'COINCIDE' | 'NO_COINCIDE' | 'NO_ENCONTRADO' |
 export interface Derechos {
   vigente: boolean;
   motivo: string;
+  enCesantia?: boolean;
+  cesantiaHasta?: string | null;
   estadoIdentidad: EstadoIdentidad | null;
   estadoAfiliacion: EstadoAfiliacion | null;
   estadoRelacion?: EstadoRelacion | null;

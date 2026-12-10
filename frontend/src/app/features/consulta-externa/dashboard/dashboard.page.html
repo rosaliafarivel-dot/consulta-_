@@ -23,7 +23,35 @@
   <app-stat-card [valor]="indicadoresDia.citasAtendidas" etiqueta="Atendidas hoy" icono="checkmark-done-outline" tono="success"></app-stat-card>
   <app-stat-card [valor]="indicadoresDia.inasistencias" etiqueta="Inasistencias hoy" icono="close-circle-outline" tono="danger"></app-stat-card>
   <app-stat-card [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'" etiqueta="Ocupación de la jornada" icono="speedometer-outline" tono="primary"></app-stat-card>
+  <app-stat-card [valor]="carnetsRetenidosCount" etiqueta="Carnets en garantía" icono="id-card-outline" tono="warning"></app-stat-card>
 </app-stat-row>
+
+<div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px 0;">
+  <ion-button size="small" color="primary" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+    <ion-icon name="person-add-outline" slot="start"></ion-icon>
+    Admisión / Verificar Afiliado
+  </ion-button>
+  <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'garantias' })">
+    <ion-icon name="id-card-outline" slot="start"></ion-icon>
+    Retorno / Carnets ({{ carnetsRetenidosCount }}){{ carnetsVencidosCount > 0 ? ' · ' + carnetsVencidosCount + ' vencido(s) >15d' : '' }}
+  </ion-button>
+  <ion-button size="small" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'dm11' })">
+    <ion-icon name="document-attach-outline" slot="start"></ion-icon>
+    Emitir Form. DM-11 / Transferencia
+  </ion-button>
+  <ion-button size="small" fill="outline" color="primary" (click)="irA('/consulta-externa/consulta')">
+    <ion-icon name="medical-outline" slot="start"></ion-icon>
+    Consulta Médica
+  </ion-button>
+  <ion-button size="small" fill="outline" color="primary" (click)="irA('/consulta-externa/interconsultas', { tab: 'consultores' })">
+    <ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>
+    Derivaciones y Consultores Externos
+  </ion-button>
+  <ion-button size="small" fill="outline" color="medium" (click)="irA('/consulta-externa/laboratorio')">
+    <ion-icon name="flask-outline" slot="start"></ion-icon>
+    Laboratorio
+  </ion-button>
+</div>
 
 <ion-segment [(ngModel)]="filtro" mode="md">
   <ion-segment-button value="pendientes">

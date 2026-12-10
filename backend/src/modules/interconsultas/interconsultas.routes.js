@@ -7,5 +7,6 @@ const router = Router();
 router.get('/', authJwt, controller.listar);
 router.post('/', authJwt, controller.crear);
 router.patch('/:id/gestion', authJwt, controller.actualizarGestion);
+router.post('/:id/documentos/derivacion', authJwt, controller.hojaDerivacionPdf);
 
 module.exports = router;
