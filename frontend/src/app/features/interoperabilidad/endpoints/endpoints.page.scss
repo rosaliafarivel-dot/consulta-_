@@ -61,6 +61,7 @@ code {
   padding: 0;
   --box-shadow: none;
   --background: var(--surface-raised, var(--ion-color-light));
+  --border-radius: 10px;
 }
 
 // ── Un endpoint ───────────────────────────────────────────────────
