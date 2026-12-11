@@ -635,11 +635,24 @@
 
         <ion-item>
           <ion-label position="stacked">A solicitud del Dr. *</ion-label>
-          <ion-input [(ngModel)]="dm11Form.medicoSolicitante" placeholder="Nombre del médico que solicita"></ion-input>
+          <ion-select [ngModel]="dm11DoctorSeleccionadoClave" (ngModelChange)="alCambiarDoctorSolicitante($event)" placeholder="Seleccionar médico que solicita" interface="action-sheet">
+            <ion-select-option *ngFor="let doc of doctoresSolicitantes" [value]="doc.clave">
+              {{ doc.nombre }} — {{ doc.especialidadNombre }}
+            </ion-select-option>
+            <ion-select-option value="__OTRO__">Otro médico (escribir manualmente)</ion-select-option>
+          </ion-select>
+        </ion-item>
+
+        <ion-item *ngIf="dm11DoctorSeleccionadoClave === '__OTRO__'">
+          <ion-label position="stacked">Nombre del médico solicitante (manual) *</ion-label>
+          <ion-input [(ngModel)]="dm11Form.medicoSolicitante" placeholder="Nombre completo del médico"></ion-input>
         </ion-item>
 
         <ion-item>
-          <ion-label position="stacked">Especialidad solicitante *</ion-label>
+          <ion-label position="stacked">
+            Especialidad solicitante *
+            <span *ngIf="dm11DoctorSeleccionadoClave && dm11DoctorSeleccionadoClave !== '__OTRO__'" style="font-size: 11px; color: #f59e0b;">(asignada automáticamente según el médico)</span>
+          </ion-label>
           <ion-select [(ngModel)]="dm11Form.especialidadOrigenId" interface="action-sheet">
             <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
           </ion-select>

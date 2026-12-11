@@ -13,7 +13,7 @@ import { AlertController } from '@ionic/angular';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Paciente } from '../../../core/models/persona.model';
-import { Especialidad, Consultorio } from '../../../core/models/medico.model';
+import { Especialidad, Consultorio, Medico } from '../../../core/models/medico.model';
 import { CarpetaGarantiaCarnet, ConsultorExterno } from '../../../core/models/clinico.model';
 import { Reserva } from '../../../core/models/reserva.model';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
@@ -34,6 +34,13 @@ interface FichaHoy {
   tipo: 'titular' | 'beneficiario';
   consultorioNombre: string;
   habilitada: boolean;
+}
+
+interface DoctorSolicitanteOpcion {
+  clave: string;
+  nombre: string;
+  especialidadId: number | null;
+  especialidadNombre: string;
 }
 
 @Component({
@@ -88,6 +95,9 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
   // Tab Emitir Form. DM-11 / Hoja de Transferencia (Caja / Admisiones)
   consultoresExternos: ConsultorExterno[] = [];
+  medicosInternos: Medico[] = [];
+  doctoresSolicitantes: DoctorSolicitanteOpcion[] = [];
+  dm11DoctorSeleccionadoClave = '';
   dm11Form = {
     tipoDerivacion: 'EXTERNA' as 'EXTERNA' | 'TRANSFERENCIA',
     consultorExternoId: null as number | null,
@@ -150,6 +160,11 @@ export class AdmisionPage implements OnInit, OnDestroy {
       if (mg && !this.dm11Form.especialidadOrigenId) {
         this.dm11Form.especialidadOrigenId = mg.spc_id;
       }
+      this.reconstruirDoctoresSolicitantes();
+    });
+    this.medicoService.listarMedicos().pipe(catchError(() => of([] as Medico[]))).subscribe(lista => {
+      this.medicosInternos = lista;
+      this.reconstruirDoctoresSolicitantes();
     });
     this.medicoService.listarConsultorios().subscribe(lista => {
       this.consultoriosMapa = new Map(lista.map(c => [c.cns_id, c]));
@@ -234,6 +249,79 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
   get consultorDm11Seleccionado(): ConsultorExterno | null {
     return this.consultoresExternos.find(c => c.cst_id === this.dm11Form.consultorExternoId) ?? null;
+  }
+
+  private buscarEspecialidadPorCodigoONombre(codigo: string, textoNombre: string): Especialidad | undefined {
+    const cUp = codigo.toUpperCase();
+    return this.especialidadesSelector.find(e => (e.spc_codigo || '').toUpperCase() === cUp)
+      ?? this.especialidadesSelector.find(e => e.spc_nombre.toLowerCase().includes(textoNombre.toLowerCase()));
+  }
+
+  private reconstruirDoctoresSolicitantes(): void {
+    const opciones: DoctorSolicitanteOpcion[] = [];
+    const vistos = new Set<string>();
+
+    for (const m of this.medicosInternos) {
+      const nombre = [m.mdc_nombre, m.mdc_apellido_paterno, m.mdc_apellido_materno].filter(Boolean).join(' ').trim();
+      const espNombre = this.nombreEspecialidad(m.mdc_especialidad_id) || 'Especialidad Médica';
+      const key = nombre.toLowerCase();
+      if (nombre && !vistos.has(key)) {
+        vistos.add(key);
+        opciones.push({
+          clave: `MED:${m.mdc_id}`,
+          nombre,
+          especialidadId: m.mdc_especialidad_id,
+          especialidadNombre: espNombre,
+        });
+      }
+    }
+
+    const referentesDm11: Array<{ nombre: string; codigo: string; texto: string }> = [
+      { nombre: 'Juan Luna Aguilar', codigo: 'MG', texto: 'medicina general' },
+      { nombre: 'Sol Mamani', codigo: 'GIN', texto: 'ginecolog' },
+      { nombre: 'Evelyn Valda', codigo: 'PED', texto: 'pediatr' },
+      { nombre: 'Benjamín Castelo', codigo: 'MI', texto: 'medicina interna' },
+    ];
+    for (const r of referentesDm11) {
+      if (vistos.has(r.nombre.toLowerCase())) continue;
+      const esp = this.buscarEspecialidadPorCodigoONombre(r.codigo, r.texto);
+      vistos.add(r.nombre.toLowerCase());
+      opciones.push({
+        clave: `REF:${r.codigo}:${r.nombre}`,
+        nombre: r.nombre,
+        especialidadId: esp?.spc_id ?? null,
+        especialidadNombre: esp?.spc_nombre ?? 'Consulta Externa',
+      });
+    }
+
+    this.doctoresSolicitantes = opciones;
+
+    if (!this.dm11DoctorSeleccionadoClave && opciones.length > 0) {
+      const u = this.authService.obtenerUsuarioActual();
+      const medUsuario = u ? this.medicosInternos.find(m => m.mdc_usuario_id === u.srs_id) : null;
+      if (medUsuario) {
+        this.alCambiarDoctorSolicitante(`MED:${medUsuario.mdc_id}`);
+      } else {
+        const mgDef = opciones.find(o => o.especialidadNombre.toLowerCase().includes('medicina general')) ?? opciones[0];
+        this.alCambiarDoctorSolicitante(mgDef.clave);
+      }
+    }
+  }
+
+  alCambiarDoctorSolicitante(clave: string): void {
+    this.dm11DoctorSeleccionadoClave = clave;
+    if (clave === '__OTRO__') {
+      if (this.doctoresSolicitantes.some(d => d.nombre === this.dm11Form.medicoSolicitante)) {
+        this.dm11Form.medicoSolicitante = '';
+      }
+      return;
+    }
+    const sel = this.doctoresSolicitantes.find(d => d.clave === clave);
+    if (!sel) return;
+    this.dm11Form.medicoSolicitante = sel.nombre;
+    if (sel.especialidadId) {
+      this.dm11Form.especialidadOrigenId = sel.especialidadId;
+    }
   }
 
   alCambiarModoDerivacionDm11(modo: 'EXTERNA' | 'TRANSFERENCIA'): void {
