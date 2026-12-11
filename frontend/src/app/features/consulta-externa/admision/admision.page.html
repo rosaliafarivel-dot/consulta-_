@@ -515,71 +515,120 @@
     </app-section-card>
   </ng-container>
 
-  <!-- Listado general de carnets (se oculta mientras se registra una devolución) -->
+  <!-- Listado general de carnets y respaldo de atendidos (se oculta mientras se registra una devolución) -->
   <ng-container *ngIf="!carpetaParaDevolucion">
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
-      <ion-item lines="none" style="flex: 1;">
-        <ion-label>Mostrar únicamente carnets retenidos pendientes de devolución</ion-label>
-        <ion-toggle [(ngModel)]="soloCarnetsRetenidos" (ionChange)="cargarCarpetasGarantia()" slot="end"></ion-toggle>
+    <ion-segment [ngModel]="subTabGarantias" (ngModelChange)="alCambiarSubTabGarantias($event)" mode="md" style="margin-bottom: 12px;">
+      <ion-segment-button value="pendientes">
+        <ion-label>Pendientes de Retorno</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="atendidos">
+        <ion-label>Historial de Atendidos / Devueltos</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+
+    <div class="filtros-barra" style="align-items: flex-end; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+      <ion-item class="filtro-item" style="flex: 2; min-width: 240px;">
+        <ion-label position="stacked">Filtrar por asegurado, CI, carpeta, N° DM-11 o informe</ion-label>
+        <ion-input
+          type="text"
+          [(ngModel)]="filtroGarantiaTexto"
+          placeholder="Ej: Garcia, 6789012, DM11-2026 o HB-PER">
+        </ion-input>
       </ion-item>
-      <ion-button size="small" fill="outline" (click)="cargarCarpetasGarantia()">
-        <ion-icon name="refresh-outline" slot="start"></ion-icon> Actualizar lista
-      </ion-button>
+      <div style="padding-bottom: 4px;">
+        <ion-button size="small" fill="outline" (click)="cargarCarpetasGarantia()" [disabled]="cargandoGarantias">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>
+          Actualizar lista
+        </ion-button>
+      </div>
     </div>
 
     <div class="cargando-contenedor" *ngIf="cargandoGarantias">
-      <ion-spinner name="crescent"></ion-spinner><p>Cargando archivo de carnets...</p>
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>{{ subTabGarantias === 'pendientes' ? 'Cargando carnets pendientes en garantía...' : 'Cargando historial de atendidos y carnets devueltos...' }}</p>
     </div>
 
-    <div class="vista-table" *ngIf="!cargandoGarantias && carpetasGarantia.length > 0">
+    <div class="vista-table" *ngIf="!cargandoGarantias && carpetasGarantiaVisibles.length > 0">
+      <p class="conteo-fichas" style="margin: 0 0 8px 0;">
+        {{ subTabGarantias === 'pendientes'
+          ? ('Pendientes de devolución: ' + carpetasGarantiaVisibles.length + ' carnet(s) retenido(s)')
+          : ('Respaldo de atendidos y devueltos: ' + carpetasGarantiaVisibles.length + ' registro(s)') }}
+      </p>
       <table class="data-table">
         <thead>
           <tr>
             <th>Carpeta Base</th>
             <th>Asegurado</th>
             <th>CI Garantía</th>
-            <th>File Entregado</th>
-            <th>Motivo / Plazo 15d</th>
+            <th>{{ subTabGarantias === 'pendientes' ? 'File Entregado / Derivación' : 'Derivación / Form. DM-11' }}</th>
+            <th>{{ subTabGarantias === 'pendientes' ? 'Motivo / Plazo 15d' : 'Respaldo de Retorno e Informe' }}</th>
             <th>Estado</th>
-            <th>Acción</th>
+            <th>{{ subTabGarantias === 'pendientes' ? 'Acción' : 'Documentos de Respaldo' }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let c of carpetasGarantia">
+          <tr *ngFor="let c of carpetasGarantiaVisibles">
             <td><strong>{{ c.cgc_numero_carpeta }}</strong></td>
             <td>{{ c.pacienteNombre || ('Paciente #' + c.cgc_persona_id) }}</td>
             <td><strong>{{ c.cgc_numero_documento_carnet || c.pacienteCi || 'S/D' }}</strong></td>
-            <td><span class="td-secondary">{{ c.cgc_file_detalle || 'Historia Base / Ficha' }}</span></td>
             <td>
-              <ion-badge [color]="c.cgc_en_cesantia ? 'warning' : 'primary'">
-                {{ c.cgc_en_cesantia ? 'Cesantía' : (c.cgc_motivo_retencion || 'Entrega Historia Base') }}
-              </ion-badge>
-              <div *ngIf="c.cgc_carnet_retenido && c.cgc_fecha_limite_retorno" style="margin-top: 4px;">
-                <ion-badge [color]="c.cgc_plazo_vencido ? 'danger' : (c.cgc_dias_restantes !== null && c.cgc_dias_restantes !== undefined && c.cgc_dias_restantes <= 3 ? 'warning' : 'success')">
-                  {{ c.cgc_plazo_vencido ? 'VENCIDO (+15d)' : ('Quedan ' + (c.cgc_dias_restantes ?? 0) + 'd') }}
-                </ion-badge>
-                <small style="display: block; opacity: 0.78;">Límite: {{ c.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</small>
+              <span class="td-secondary">{{ c.cgc_file_detalle || 'Historia Base / Ficha' }}</span>
+              <div *ngIf="c.derivacionesVinculadas && c.derivacionesVinculadas.length > 0" style="margin-top: 4px;">
+                <div *ngFor="let dv of c.derivacionesVinculadas" style="font-size: 11.5px; margin-top: 2px;">
+                  <ion-badge color="warning">{{ dv.itc_codigo }}</ion-badge>
+                  <span style="margin-left: 4px; opacity: 0.9;">{{ dv.itc_destino }}</span>
+                </div>
               </div>
             </td>
             <td>
+              <ng-container *ngIf="subTabGarantias === 'pendientes'; else respaldoRetornoTpl">
+                <ion-badge [color]="c.cgc_en_cesantia ? 'warning' : 'primary'">
+                  {{ c.cgc_en_cesantia ? 'Cesantía' : (c.cgc_motivo_retencion || 'Entrega Historia Base') }}
+                </ion-badge>
+                <div *ngIf="c.cgc_carnet_retenido && c.cgc_fecha_limite_retorno" style="margin-top: 4px;">
+                  <ion-badge [color]="c.cgc_plazo_vencido ? 'danger' : (c.cgc_dias_restantes !== null && c.cgc_dias_restantes !== undefined && c.cgc_dias_restantes <= 3 ? 'warning' : 'success')">
+                    {{ c.cgc_plazo_vencido ? 'VENCIDO (+15d)' : ('Quedan ' + (c.cgc_dias_restantes ?? 0) + 'd') }}
+                  </ion-badge>
+                  <small style="display: block; opacity: 0.78;">Límite: {{ c.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</small>
+                </div>
+              </ng-container>
+              <ng-template #respaldoRetornoTpl>
+                <div style="font-size: 12px;">
+                  <strong>Informe / Contrareferencia:</strong>
+                  <span class="td-secondary" style="display: block;">{{ c.cgc_informe_recibido || c.cgc_observaciones || 'File retornado completo en Archivo' }}</span>
+                  <small style="display: block; opacity: 0.78; margin-top: 3px;">
+                    Salida: {{ c.cgc_fecha_apertura ? (c.cgc_fecha_apertura | date:'dd/MM/yyyy') : '—' }} ·
+                    Retorno: <strong>{{ c.cgc_fecha_devolucion ? (c.cgc_fecha_devolucion | date:'dd/MM/yyyy HH:mm') : 'Cerrado' }}</strong>
+                  </small>
+                </div>
+              </ng-template>
+            </td>
+            <td>
               <ion-badge [color]="c.cgc_carnet_retenido ? 'warning' : 'success'">
-                {{ c.cgc_carnet_retenido ? 'Carnet Retenido' : 'Devuelto' }}
+                {{ c.cgc_carnet_retenido ? 'Carnet Retenido' : 'Atendido / Devuelto' }}
               </ion-badge>
             </td>
             <td>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                 <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(c.cgc_id)">
                   <ion-icon name="receipt-outline" slot="start"></ion-icon>
-                  Comprobante
+                  Comprobante PDF
                 </ion-button>
                 <ion-button *ngIf="c.cgc_carnet_retenido" size="small" color="success" (click)="iniciarDevolucionCarnet(c)">
                   <ion-icon name="return-down-back-outline" slot="start"></ion-icon>
                   Registrar Retorno
                 </ion-button>
-              </div>
-              <div *ngIf="!c.cgc_carnet_retenido" style="font-size: 11.5px; opacity: 0.85; margin-top: 4px;">
-                Devuelto {{ c.cgc_fecha_devolucion | date:'dd/MM/yyyy' }}
-                <span *ngIf="c.cgc_informe_recibido"> · {{ c.cgc_informe_recibido }}</span>
+                <ng-container *ngIf="!c.cgc_carnet_retenido && c.derivacionesVinculadas">
+                  <ion-button
+                    *ngFor="let dv of c.derivacionesVinculadas"
+                    size="small"
+                    fill="outline"
+                    color="medium"
+                    (click)="abrirPdfDm11(dv.itc_id, dv.itc_codigo, $any(dv.itc_tipo_derivacion))">
+                    <ion-icon name="document-outline" slot="start"></ion-icon>
+                    {{ dv.itc_codigo }} PDF
+                  </ion-button>
+                </ng-container>
               </div>
             </td>
           </tr>
@@ -587,9 +636,13 @@
       </table>
     </div>
 
-    <div class="sin-resultados" *ngIf="!cargandoGarantias && carpetasGarantia.length === 0">
+    <div class="sin-resultados" *ngIf="!cargandoGarantias && carpetasGarantiaVisibles.length === 0">
       <ion-icon name="folder-open-outline"></ion-icon>
-      <p>No existen carnets pendientes en garantía</p>
+      <p>
+        {{ subTabGarantias === 'pendientes'
+          ? 'No existen carnets pendientes en garantía'
+          : 'Aún no hay carnets devueltos en el historial de atendidos' }}
+      </p>
     </div>
   </ng-container>
 </ng-container>
@@ -599,6 +652,15 @@
   <!-- Vista principal: solo pacientes que tienen Form. DM-11 / Transferencia emitida -->
   <ng-container *ngIf="!mostrandoFormularioDm11">
     <app-section-card titulo="Pacientes con Form. DM-11 o Hoja de Transferencia Emitida" style="margin-bottom: 14px;">
+      <ion-segment [(ngModel)]="subTabDm11" mode="md" style="margin-bottom: 12px;">
+        <ion-segment-button value="en_curso">
+          <ion-label>En Curso ({{ derivacionesExternasDm11EnCursoCount }})</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="atendidos">
+          <ion-label>Atendidos / Cerrados ({{ derivacionesExternasDm11AtendidosCount }})</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+
       <div class="filtros-barra" style="align-items: flex-end; margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
         <ion-item class="filtro-item" style="flex: 2; min-width: 240px;">
           <ion-label position="stacked">Filtrar por paciente, N° DM-11 o consultor externo</ion-label>
@@ -627,7 +689,13 @@
 
       <div class="sin-resultados" *ngIf="!cargandoDerivacionesDm11 && derivacionesExternasDm11Filtradas.length === 0">
         <ion-icon name="document-text-outline"></ion-icon>
-        <p>{{ filtroDm11Texto.trim() ? 'No hay registros que coincidan con el filtro.' : 'Aún no existen pacientes con Form. DM-11 o Transferencia emitida.' }}</p>
+        <p>
+          {{ filtroDm11Texto.trim()
+            ? 'No hay registros que coincidan con el filtro.'
+            : (subTabDm11 === 'en_curso'
+              ? 'No hay Form. DM-11 ni Transferencias pendientes en curso.'
+              : 'Aún no hay Form. DM-11 ni Transferencias cerradas en el historial de atendidos.') }}
+        </p>
       </div>
 
       <div class="vista-table" *ngIf="!cargandoDerivacionesDm11 && derivacionesExternasDm11Filtradas.length > 0">
@@ -639,7 +707,7 @@
               <th>Paciente / Asegurado</th>
               <th>Consultor Externo / Destino</th>
               <th>Médico Solicitante</th>
-              <th>Fecha</th>
+              <th>{{ subTabDm11 === 'atendidos' ? 'Informe de Retorno / Cierre' : 'Fecha Emisión' }}</th>
               <th>Estado</th>
               <th style="text-align: right;">Documento</th>
             </tr>
@@ -659,10 +727,21 @@
                 </span>
               </td>
               <td><span class="td-secondary">{{ ic.itc_medico_solicitante || '—' }}</span></td>
-              <td><span class="td-secondary">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</span></td>
+              <td>
+                <ng-container *ngIf="subTabDm11 === 'atendidos'; else fechaDm11Tpl">
+                  <span class="td-secondary">{{ ic.itc_respuesta || 'Atendido y file devuelto' }}</span>
+                  <small style="display: block; opacity: 0.78;">
+                    Emisión: {{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}
+                    <span *ngIf="ic.itc_fecha_respuesta"> · Retorno: {{ ic.itc_fecha_respuesta | date:'dd/MM/yyyy HH:mm' }}</span>
+                  </small>
+                </ng-container>
+                <ng-template #fechaDm11Tpl>
+                  <span class="td-secondary">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</span>
+                </ng-template>
+              </td>
               <td>
                 <ion-badge [color]="ic.itc_estado === 'resuelta' ? 'success' : ic.itc_estado === 'rechazada' ? 'danger' : 'warning'">
-                  {{ ic.itc_estado }}
+                  {{ ic.itc_estado === 'resuelta' ? 'Atendido / Cerrado' : ic.itc_estado }}
                 </ion-badge>
               </td>
               <td style="text-align: right;">

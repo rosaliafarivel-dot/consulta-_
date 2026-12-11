@@ -100,6 +100,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
   // Tab Carnets en garantía / Archivo y Retorno (plazo 15 días)
   carpetasGarantia: CarpetaGarantiaCarnet[] = [];
   cargandoGarantias = false;
+  subTabGarantias: 'pendientes' | 'atendidos' = 'pendientes';
+  filtroGarantiaTexto = '';
   soloCarnetsRetenidos = true;
   carpetaParaDevolucion: CarpetaGarantiaCarnet | null = null;
   retornoFileDevuelto = true;
@@ -115,6 +117,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
   dm11DoctorSeleccionadoClave = '';
   derivacionesExternasDm11: Interconsulta[] = [];
   cargandoDerivacionesDm11 = false;
+  subTabDm11: 'en_curso' | 'atendidos' = 'en_curso';
   mostrandoFormularioDm11 = false;
   filtroDm11Texto = '';
   private dm11Sub?: Subscription;
@@ -233,10 +236,23 @@ export class AdmisionPage implements OnInit, OnDestroy {
     });
   }
 
+  get derivacionesExternasDm11EnCursoCount(): number {
+    return this.derivacionesExternasDm11.filter(ic => ic.itc_estado !== 'resuelta' && ic.itc_estado !== 'rechazada').length;
+  }
+
+  get derivacionesExternasDm11AtendidosCount(): number {
+    return this.derivacionesExternasDm11.filter(ic => ic.itc_estado === 'resuelta' || ic.itc_estado === 'rechazada').length;
+  }
+
   get derivacionesExternasDm11Filtradas(): Interconsulta[] {
+    const base = this.derivacionesExternasDm11.filter(ic =>
+      this.subTabDm11 === 'atendidos'
+        ? (ic.itc_estado === 'resuelta' || ic.itc_estado === 'rechazada')
+        : (ic.itc_estado !== 'resuelta' && ic.itc_estado !== 'rechazada')
+    );
     const q = this.filtroDm11Texto.trim().toLowerCase();
-    if (!q) return this.derivacionesExternasDm11;
-    return this.derivacionesExternasDm11.filter(ic => {
+    if (!q) return base;
+    return base.filter(ic => {
       const texto = [
         ic.itc_numero_dm11,
         ic.itc_codigo_derivacion,
@@ -245,6 +261,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
         ic.itc_destino_transferencia,
         ic.itc_medico_solicitante,
         ic.itc_especialidad_nombre,
+        ic.itc_respuesta,
         this.nombreEspecialidad(ic.itc_especialidad_id),
       ].filter(Boolean).join(' ').toLowerCase();
       return texto.includes(q);
@@ -737,7 +754,40 @@ export class AdmisionPage implements OnInit, OnDestroy {
     });
   }
 
+  alCambiarSubTabGarantias(tab: 'pendientes' | 'atendidos'): void {
+    this.subTabGarantias = tab;
+    this.soloCarnetsRetenidos = tab === 'pendientes';
+    this.carpetaParaDevolucion = null;
+    this.cargarCarpetasGarantia();
+  }
+
+  get carpetasGarantiaVisibles(): CarpetaGarantiaCarnet[] {
+    const porEstado = this.carpetasGarantia.filter(c =>
+      this.subTabGarantias === 'pendientes'
+        ? c.cgc_carnet_retenido
+        : (!c.cgc_carnet_retenido || c.cgc_estado_carpeta === 'DEVUELTA')
+    );
+    const q = this.filtroGarantiaTexto.trim().toLowerCase();
+    if (!q) return porEstado;
+    return porEstado.filter(c => {
+      const derivTexto = (c.derivacionesVinculadas || [])
+        .map(d => `${d.itc_codigo} ${d.itc_destino} ${d.itc_medico_solicitante || ''}`)
+        .join(' ');
+      const texto = [
+        c.cgc_numero_carpeta,
+        c.pacienteNombre,
+        c.pacienteCi,
+        c.cgc_numero_documento_carnet,
+        c.cgc_informe_recibido,
+        c.cgc_observaciones,
+        derivTexto,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return texto.includes(q);
+    });
+  }
+
   cargarCarpetasGarantia(): void {
+    this.soloCarnetsRetenidos = this.subTabGarantias === 'pendientes';
     this.cargandoGarantias = true;
     this.consultaExternaSrv.listarCarpetasGarantia(this.soloCarnetsRetenidos).subscribe({
       next: lista => {
@@ -783,6 +833,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
         this.toastService.exito('File recibido, contrareferencia registrada y Carnet devuelto al asegurado.');
         this.carpetaParaDevolucion = null;
         this.cargarCarpetasGarantia();
+        this.cargarDerivacionesDm11();
         if (this.afiliadoSeleccionado?.id === c.cgc_persona_id) {
           this.seleccionarAfiliado(this.afiliadoSeleccionado);
         }

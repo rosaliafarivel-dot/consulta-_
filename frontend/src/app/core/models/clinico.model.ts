@@ -56,6 +56,16 @@ export interface ConsultorExterno {
   cst_observaciones?: string | null;
 }
 
+export interface DerivacionVinculadaGarantia {
+  itc_id: number;
+  itc_codigo: string;
+  itc_tipo_derivacion: 'INTERNA' | 'EXTERNA' | 'TRANSFERENCIA' | string;
+  itc_destino: string;
+  itc_medico_solicitante?: string | null;
+  itc_estado: string;
+  itc_respuesta?: string | null;
+}
+
 export interface CarpetaGarantiaCarnet {
   cgc_id: number;
   cgc_persona_id: number;
@@ -80,6 +90,7 @@ export interface CarpetaGarantiaCarnet {
   pacienteNombre?: string;
   pacienteCi?: string;
   pacienteMatricula?: string | null;
+  derivacionesVinculadas?: DerivacionVinculadaGarantia[];
 }
 
 export interface Interconsulta {

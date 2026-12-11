@@ -155,7 +155,49 @@ async function listarCarpetasGarantia({ soloRetenidos = false, personaId = null 
     orderBy: [{ carnetRetenido: 'desc' }, { id: 'desc' }],
     take: 100,
   });
-  return filas.map(f => mapCarpetaGarantia(f, f.persona));
+
+  const derivacionesPorCarpeta = new Map();
+  const derivacionesPorId = new Map();
+  if (filas.length > 0 && typeof prisma.interconsulta?.findMany === 'function') {
+    const carpetaIds = filas.map(f => f.id);
+    const interconsultaIds = filas.map(f => f.interconsultaId).filter(Boolean);
+    const filtrosIc = [{ carpetaGarantiaId: { in: carpetaIds } }];
+    if (interconsultaIds.length > 0) filtrosIc.push({ id: { in: interconsultaIds } });
+
+    const derivaciones = await prisma.interconsulta.findMany({
+      where: { OR: filtrosIc },
+      include: { especialidad: true, consultorExterno: true },
+      orderBy: { id: 'desc' },
+    }).catch(() => []);
+
+    for (const ic of derivaciones) {
+      const dto = {
+        itc_id: ic.id,
+        itc_codigo: ic.numeroDm11 || ic.codigoDerivacion || `DER-${ic.id}`,
+        itc_tipo_derivacion: ic.tipoDerivacion || 'INTERNA',
+        itc_destino: ic.consultorExterno?.nombreCompleto || ic.destinoTransferencia || ic.especialidad?.nombre || '—',
+        itc_medico_solicitante: ic.medicoSolicitante || null,
+        itc_estado: ic.estado,
+        itc_respuesta: ic.respuesta || null,
+      };
+      derivacionesPorId.set(ic.id, dto);
+      if (ic.carpetaGarantiaId) {
+        const lista = derivacionesPorCarpeta.get(ic.carpetaGarantiaId) || [];
+        lista.push(dto);
+        derivacionesPorCarpeta.set(ic.carpetaGarantiaId, lista);
+      }
+    }
+  }
+
+  return filas.map(f => {
+    const base = mapCarpetaGarantia(f, f.persona);
+    const porCarpeta = derivacionesPorCarpeta.get(f.id) || [];
+    const directa = f.interconsultaId ? derivacionesPorId.get(f.interconsultaId) : null;
+    const combinadas = directa && !porCarpeta.some(d => d.itc_id === directa.itc_id)
+      ? [directa, ...porCarpeta]
+      : porCarpeta;
+    return { ...base, derivacionesVinculadas: combinadas };
+  });
 }
 
 async function abrirCarpetaGarantia(payload = {}, usuarioId = null) {
@@ -249,11 +291,10 @@ async function devolverCarnetGarantia(id, payload = {}) {
     });
 
     if (typeof tx.interconsulta?.updateMany === 'function') {
-      const whereIc = existente.interconsultaId
-        ? { id: existente.interconsultaId, estado: { in: ['pendiente', 'aceptada'] } }
-        : { carpetaGarantiaId: regId, estado: { in: ['pendiente', 'aceptada'] } };
+      const orVinculos = [{ carpetaGarantiaId: regId }];
+      if (existente.interconsultaId) orVinculos.push({ id: existente.interconsultaId });
       await tx.interconsulta.updateMany({
-        where: whereIc,
+        where: { OR: orVinculos, estado: { in: ['pendiente', 'aceptada'] } },
         data: {
           estado: 'resuelta',
           fechaRespuesta: new Date(),
