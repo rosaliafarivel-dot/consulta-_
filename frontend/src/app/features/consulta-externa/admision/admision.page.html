@@ -102,7 +102,7 @@
 
   <div class="vista-table" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && filtroRolAfiliado === 'DESAFILIADOS' && resultadosDesafiliados.length > 0">
     <p class="conteo-fichas" style="margin: 0 0 8px 0;">
-      Historial de Desafiliados / Bajas: {{ resultadosDesafiliados.length }} registro(s)
+      Historial de Desafiliados atendidos en Consulta Externa: {{ resultadosDesafiliados.length }} registro(s)
     </p>
     <table class="data-table">
       <thead>
@@ -110,7 +110,7 @@
           <th>Matrícula</th>
           <th>Ex-asegurado / Paciente</th>
           <th>CI</th>
-          <th>Calidad / Empleador</th>
+          <th>Atenciones en Consulta</th>
           <th>Causal / Motivo</th>
           <th>Fecha Baja</th>
           <th>Estado</th>
@@ -121,13 +121,13 @@
           <td><span class="td-principal">{{ d.matricula || 'Sin matrícula' }}</span></td>
           <td class="td-paciente">
             <div class="td-icono"><ion-icon name="person-remove-outline"></ion-icon></div>
-            <div><span class="td-principal">{{ d.nombreCompleto }}</span></div>
+            <div>
+              <span class="td-principal">{{ d.nombreCompleto }}</span>
+              <small *ngIf="d.empresaNombre" style="display: block; opacity: 0.78;">{{ d.empresaNombre }}</small>
+            </div>
           </td>
           <td><span class="td-secondary">{{ d.ci }}</span></td>
-          <td>
-            <span class="td-secondary">{{ d.tipo === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}</span>
-            <small *ngIf="d.empresaNombre" style="display: block; opacity: 0.78;">{{ d.empresaNombre }}</small>
-          </td>
+          <td><span class="td-secondary">{{ d.atencionesResumen }}</span></td>
           <td><span class="td-secondary">{{ d.causal }}</span></td>
           <td><span class="td-secondary">{{ d.fechaBaja ? (d.fechaBaja | date:'dd/MM/yyyy') : '—' }}</span></td>
           <td>
@@ -142,7 +142,7 @@
 
   <div class="sin-resultados" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && ((filtroRolAfiliado !== 'DESAFILIADOS' && resultadosAfiliados.length === 0) || (filtroRolAfiliado === 'DESAFILIADOS' && resultadosDesafiliados.length === 0))">
     <ion-icon name="id-card-outline"></ion-icon>
-    <p>{{ filtroRolAfiliado === 'DESAFILIADOS' ? 'No se encontraron desafiliados ni bajas registradas' : 'No se encontraron afiliados vigentes para el filtro seleccionado' }}</p>
+    <p>{{ filtroRolAfiliado === 'DESAFILIADOS' ? 'No existen pacientes desafiliados que hayan sido atendidos en Consulta Externa' : 'No se encontraron afiliados vigentes para el filtro seleccionado' }}</p>
     <ion-button *ngIf="filtroRolAfiliado !== 'TODOS'" size="small" fill="outline" (click)="alCambiarFiltroRol('TODOS')">
       Ver Todos los Afiliados Vigentes
     </ion-button>

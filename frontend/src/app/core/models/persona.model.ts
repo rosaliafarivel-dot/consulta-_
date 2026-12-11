@@ -73,6 +73,12 @@ export interface Paciente {
   empleador?: { id: number; razonSocial: string } | null;
 
   derechos: Derechos;
+  atencionesConsultaCount?: {
+    notas: number;
+    carpetas: number;
+    citasAtendidas: number;
+    derivaciones: number;
+  };
 }
 
 /** Beneficiario listado desde su titular: añade datos del vínculo. */

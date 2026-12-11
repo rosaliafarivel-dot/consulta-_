@@ -51,6 +51,7 @@ interface DesafiliadoHistorialItem {
   tipo: string;
   empresaNombre: string | null;
   causal: string;
+  atencionesResumen: string;
   fechaBaja: string | null;
   estadoEtiqueta: string;
   enCesantia: boolean;
@@ -560,15 +561,23 @@ export class AdmisionPage implements OnInit, OnDestroy {
       this.resultadosAfiliados = [];
       forkJoin({
         bajas: this.padron.listarBajas(q.length >= 2 ? { q } : {}).pipe(catchError(() => of([] as Baja[]))),
-        sinCobertura: this.padron.buscarPacientes({
+        sinCoberturaAtendidos: this.padron.buscarPacientes({
           ...(q.length >= 2 ? { q } : {}),
           derechosVigentes: false,
+          conAtencionConsulta: true,
           limit: 50,
         }).pipe(catchError(() => of({ total: 0, page: 1, limit: 50, items: [] as Paciente[] }))),
       }).subscribe({
-        next: ({ bajas, sinCobertura }) => {
+        next: ({ bajas, sinCoberturaAtendidos }) => {
           const mapa = new Map<number, DesafiliadoHistorialItem>();
-          for (const p of sinCobertura.items) {
+          for (const p of sinCoberturaAtendidos.items) {
+            const c = p.atencionesConsultaCount;
+            const partesAtencion = c ? [
+              c.citasAtendidas > 0 ? `${c.citasAtendidas} cita(s) atendida(s)` : '',
+              c.notas > 0 ? `${c.notas} nota(s) clínica(s)` : '',
+              c.carpetas > 0 ? `${c.carpetas} carpeta(s)` : '',
+              c.derivaciones > 0 ? `${c.derivaciones} derivación(es)` : '',
+            ].filter(Boolean) : [];
             mapa.set(p.id, {
               personaId: p.id,
               nombreCompleto: p.nombreCompleto,
@@ -577,29 +586,27 @@ export class AdmisionPage implements OnInit, OnDestroy {
               tipo: p.rol === 'BENEFICIARIO' ? 'BENEFICIARIO' : 'TITULAR',
               empresaNombre: p.empleador?.razonSocial ?? null,
               causal: p.derechos?.motivo || 'Sin cobertura activa',
+              atencionesResumen: partesAtencion.join(' · ') || 'Atendido en Consulta Externa',
               fechaBaja: null,
               estadoEtiqueta: 'Sin Cobertura / Desafiliado',
               enCesantia: false,
               paciente: p,
             });
           }
+          // Solo enriquece con datos de Baja formal a quienes sí tuvieron atención en Consulta Externa.
           for (const b of bajas) {
             const previo = mapa.get(b.baj_persona_id);
+            if (!previo) continue;
             mapa.set(b.baj_persona_id, {
-              personaId: b.baj_persona_id,
-              nombreCompleto: previo?.nombreCompleto || b.persona?.nombreCompleto || `Persona #${b.baj_persona_id}`,
-              ci: previo?.ci || b.persona?.numeroDocumento || 'S/D',
-              matricula: previo?.matricula || b.persona?.matricula || null,
-              tipo: b.baj_tipo,
-              empresaNombre: b.empresa?.razonSocial || previo?.empresaNombre || null,
-              causal: b.causalEtiqueta || b.baj_causal,
-              fechaBaja: b.baj_fecha_hecho_generador || b.baj_fecha_presentacion || null,
+              ...previo,
+              tipo: b.baj_tipo || previo.tipo,
+              empresaNombre: b.empresa?.razonSocial || previo.empresaNombre,
+              causal: b.causalEtiqueta || b.baj_causal || previo.causal,
+              fechaBaja: b.baj_fecha_hecho_generador || b.baj_fecha_presentacion || previo.fechaBaja,
               estadoEtiqueta: b.enCesantia ? 'Baja en Cesantía' : (b.baj_estado === 'ANULADA' ? 'Baja Anulada' : 'Baja Registrada'),
               enCesantia: Boolean(b.enCesantia),
-              paciente: previo?.paciente,
             });
           }
-          // Mostrar primero las bajas formales con fecha reciente y luego el resto alfabético.
           this.resultadosDesafiliados = Array.from(mapa.values()).sort((a, b) => {
             if (a.fechaBaja && !b.fechaBaja) return -1;
             if (!a.fechaBaja && b.fechaBaja) return 1;
@@ -611,7 +618,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
         error: () => {
           this.resultadosDesafiliados = [];
           this.buscandoAfiliados = false;
-          this.toastService.error('No se pudo consultar el historial de desafiliados.');
+          this.toastService.error('No se pudo consultar el historial de desafiliados atendidos.');
         },
       });
       return;

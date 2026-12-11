@@ -106,4 +106,17 @@ describe('personas.service.listar — búsqueda por matrícula', () => {
     const desafiliados = await service.listar({ derechosVigentes: false });
     expect(desafiliados.items.map(p => p.id)).toEqual([2]);
   });
+
+  it('filtra conAtencionConsulta solo para personas con atención clínica en Consulta Externa', async () => {
+    await service.listar({ derechosVigentes: false, conAtencionConsulta: true });
+    const consulta = prisma.persona.findMany.mock.calls[0][0];
+    expect(consulta.where.AND).toContainEqual({
+      OR: [
+        { notasConsulta: { some: {} } },
+        { carpetasGarantiaCarnet: { some: {} } },
+        { reservas: { some: { estado: 'atendida' } } },
+        { interconsultas: { some: {} } },
+      ],
+    });
+  });
 });

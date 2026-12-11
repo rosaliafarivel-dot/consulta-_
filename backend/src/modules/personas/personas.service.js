@@ -228,7 +228,7 @@ function separarCi(entrada) {
  * Búsqueda en el servidor. Reemplaza el patrón anterior de descargar todo el
  * padrón y filtrar en el navegador.
  */
-async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, page = 1, limit = 25 } = {}) {
+async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, paraVinculo, derechosVigentes, conAtencionConsulta, page = 1, limit = 25 } = {}) {
   const tomar = Math.min(Number(limit) || 25, LIMITE_MAXIMO);
   const saltar = (Math.max(Number(page) || 1, 1) - 1) * tomar;
 
@@ -331,9 +331,64 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
     });
   }
 
+  if (conAtencionConsulta === 'true' || conAtencionConsulta === true) {
+    condiciones.push({
+      OR: [
+        { notasConsulta: { some: {} } },
+        { carpetasGarantiaCarnet: { some: {} } },
+        { reservas: { some: { estado: 'atendida' } } },
+        { interconsultas: { some: {} } },
+      ],
+    });
+  }
+
   const where = condiciones.length ? { AND: condiciones } : {};
 
-  if (derechosVigentes === true || derechosVigentes === 'true' || derechosVigentes === false || derechosVigentes === 'false') {
+  const exigirVigentesSolo = derechosVigentes === true || derechosVigentes === 'true' || derechosVigentes === false || derechosVigentes === 'false';
+  const filtrarAtencion = conAtencionConsulta === 'true' || conAtencionConsulta === true;
+  const includeConsulta = (buscarParaBaja || filtrarAtencion) ? {
+    ...INCLUDE_PACIENTE,
+    _count: {
+      select: {
+        ...(buscarParaBaja ? {
+          afiliaciones: { where: abierto },
+          relacionComoBeneficiario: { where: abierto },
+        } : {}),
+        ...(filtrarAtencion ? {
+          notasConsulta: true,
+          carpetasGarantiaCarnet: true,
+          reservas: { where: { estado: 'atendida' } },
+          interconsultas: true,
+        } : {}),
+      },
+    },
+  } : INCLUDE_PACIENTE;
+
+  const mapConExtras = (fila) => {
+    const paciente = mapPaciente(fila);
+    const extraAtencion = filtrarAtencion && fila._count
+      ? {
+          atencionesConsultaCount: {
+            notas: fila._count.notasConsulta || 0,
+            carpetas: fila._count.carpetasGarantiaCarnet || 0,
+            citasAtendidas: fila._count.reservas || 0,
+            derivaciones: fila._count.interconsultas || 0,
+          },
+        }
+      : {};
+    const tiposBaja = [];
+    if (buscarParaBaja && fila._count) {
+      if (fila._count.afiliaciones) tiposBaja.push('TITULAR');
+      if (fila._count.relacionComoBeneficiario) tiposBaja.push('BENEFICIARIO');
+    }
+    return {
+      ...paciente,
+      ...(buscarParaBaja ? { tiposBaja } : {}),
+      ...extraAtencion,
+    };
+  };
+
+  if (exigirVigentesSolo) {
     const exigirVigentes = derechosVigentes === true || derechosVigentes === 'true';
     // Evaluar el mismo cálculo de derechos que utiliza el padrón antes de paginar.
     // Incluye beneficiarios y cobertura durante cesantía, con el alcance de sede vigente.
@@ -341,10 +396,10 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
     let total = 0;
     const lote = 100;
     for (let skip = 0; ; skip += lote) {
-      const filas = await prisma.persona.findMany({ where, include: INCLUDE_PACIENTE,
+      const filas = await prisma.persona.findMany({ where, include: includeConsulta,
         orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }], skip, take: lote });
       for (const fila of filas) {
-        const paciente = mapPaciente(fila);
+        const paciente = mapConExtras(fila);
         if (Boolean(paciente.derechos.vigente) !== exigirVigentes) continue;
         if (total >= saltar && items.length < tomar) items.push(paciente);
         total++;
@@ -358,27 +413,14 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
     prisma.persona.count({ where }),
     prisma.persona.findMany({
       where,
-      include: buscarParaBaja ? {
-        ...INCLUDE_PACIENTE,
-        _count: { select: {
-          afiliaciones: { where: abierto },
-          relacionComoBeneficiario: { where: abierto },
-        } },
-      } : INCLUDE_PACIENTE,
+      include: includeConsulta,
       orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
       skip: saltar,
       take: tomar,
     }),
   ]);
 
-  const items = filas.map(fila => {
-    const paciente = mapPaciente(fila);
-    if (!buscarParaBaja) return paciente;
-    const tiposBaja = [];
-    if (fila._count.afiliaciones) tiposBaja.push('TITULAR');
-    if (fila._count.relacionComoBeneficiario) tiposBaja.push('BENEFICIARIO');
-    return { ...paciente, tiposBaja };
-  });
+  const items = filas.map(mapConExtras);
   return { total, page: Number(page) || 1, limit: tomar, items };
 }
 
