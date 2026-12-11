@@ -38,6 +38,19 @@ describe('personas.service.listar — búsqueda por matrícula', () => {
     expect(or).toContainEqual({ primerApellido: { contains: 'rada', mode: 'insensitive' } });
   });
 
+  it('busca por nombre completo y apellidos separados por espacios', async () => {
+    const or = await alternativas('MIGUEL QA FLORES PRUEBA');
+    expect(or).toContainEqual({
+      AND: ['MIGUEL', 'QA', 'FLORES', 'PRUEBA'].map((palabra) => ({
+        OR: [
+          { nombres: { contains: palabra, mode: 'insensitive' } },
+          { primerApellido: { contains: palabra, mode: 'insensitive' } },
+          { segundoApellido: { contains: palabra, mode: 'insensitive' } },
+        ],
+      })),
+    });
+  });
+
   it('busca el CI con complemento como dos campos exactos', async () => {
     await service.listar({ q: 'CI 5465465 -1b' });
     expect(prisma.persona.findMany.mock.calls[0][0].where.AND).toContainEqual({

@@ -264,6 +264,18 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
     } else if (filtroCi) {
       condiciones.push(filtroCi);
     } else {
+      const palabras = termino.split(/\s+/).filter(Boolean).slice(0, 6);
+      const filtroNombrePorPalabras = palabras.length > 1
+        ? [{
+            AND: palabras.map((palabra) => ({
+              OR: [
+                { nombres: { contains: palabra, mode: 'insensitive' } },
+                { primerApellido: { contains: palabra, mode: 'insensitive' } },
+                { segundoApellido: { contains: palabra, mode: 'insensitive' } },
+              ],
+            })),
+          }]
+        : [];
       condiciones.push({
         OR: [
           { numeroDocumento: { contains: termino, mode: 'insensitive' } },
@@ -273,6 +285,7 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
           { segundoApellido: { contains: termino, mode: 'insensitive' } },
           { matricula: { startsWith: termino.toUpperCase() } },
           { padronLegado: { is: { matriculaLegada: { startsWith: termino.toUpperCase() } } } },
+          ...filtroNombrePorPalabras,
         ],
       });
     }
