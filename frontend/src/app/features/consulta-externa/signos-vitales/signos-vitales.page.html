@@ -8,79 +8,84 @@
     </div>
   </div>
 
-  <div class="filtros-barra">
-    <ion-item class="filtro-item">
+  <div class="filtros-barra" style="align-items: flex-end; gap: 10px; flex-wrap: wrap;">
+    <ion-item class="filtro-item" style="flex: 2; min-width: 220px;">
       <ion-label position="stacked">Especialidad</ion-label>
-      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
+      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Todas las especialidades" interface="action-sheet" [disabled]="cargandoEspecialidades">
+        <ion-select-option [value]="null">Todas las especialidades</ion-select-option>
         <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
-    <ion-item class="filtro-item">
+    <ion-item class="filtro-item" style="flex: 1; min-width: 150px;">
       <ion-label position="stacked">Fecha</ion-label>
       <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
     </ion-item>
+    <div style="padding-bottom: 4px;">
+      <ion-button size="small" fill="outline" color="warning" (click)="cargarPacientesAtendidos()" [disabled]="cargandoPacientes">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>
+        Actualizar
+      </ion-button>
+    </div>
   </div>
 
-  <ng-container *ngIf="especialidadId">
-    <p class="conteo-fichas">{{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy en {{ nombreEspecialidad(especialidadId) }}</p>
+  <p class="conteo-fichas">
+    {{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy
+    {{ especialidadId ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
+  </p>
 
-    <div class="cargando-contenedor" *ngIf="cargandoPacientes">
-      <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
-    </div>
+  <div class="cargando-contenedor" *ngIf="cargandoPacientes">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
+  </div>
 
-    <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
-      <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-        <div class="card-item-inner">
-          <div class="card-item-main">
-            <div class="card-item-icono">
-              <ion-icon name="person-outline"></ion-icon>
-            </div>
-            <div class="card-item-content">
-              <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
-              <p class="card-item-sub">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-              <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
-            </div>
-            <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+  <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+    <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+      <div class="card-item-inner">
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="person-outline"></ion-icon>
           </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
+            <p class="card-item-sub">{{ p.especialidadNombre }} · CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
+            <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
         </div>
       </div>
     </div>
+  </div>
 
-    <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Consultorio</th>
-            <th>Hora</th>
-            <th>Paciente</th>
-            <th>CI</th>
-            <th>Tipo</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-            <td><span class="td-principal">{{ p.consultorioNombre }}</span></td>
-            <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
-            <td class="td-paciente">
-              <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
-              <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
-            </td>
-            <td><span class="td-secondary">{{ p.ci }}</span></td>
-            <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+  <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Especialidad</th>
+          <th>Consultorio</th>
+          <th>Hora</th>
+          <th>Paciente</th>
+          <th>CI</th>
+          <th>Tipo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+          <td><span class="td-principal">{{ p.especialidadNombre }}</span></td>
+          <td><span class="td-secondary">{{ p.consultorioNombre }}</span></td>
+          <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+            <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
+          </td>
+          <td><span class="td-secondary">{{ p.ci }}</span></td>
+          <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
-    <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
-      <ion-icon name="heart-outline"></ion-icon>
-      <p>No hay pacientes admitidos hoy en {{ nombreEspecialidad(especialidadId) }}</p>
-    </div>
-  </ng-container>
-
-  <div class="sin-resultados" *ngIf="!especialidadId">
-    <ion-icon name="medical-outline"></ion-icon>
-    <p>Selecciona una especialidad para ver los pacientes admitidos hoy</p>
+  <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
+    <ion-icon name="heart-outline"></ion-icon>
+    <p>No hay pacientes admitidos hoy{{ especialidadId ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
   </div>
 </ng-container>
 

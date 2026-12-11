@@ -36,6 +36,7 @@ interface PacienteAtendido {
   nombreCompleto: string;
   ci: string;
   tipo: 'titular' | 'beneficiario';
+  especialidadNombre: string;
   consultorioNombre: string;
 }
 
@@ -122,6 +123,9 @@ export class ConsultaPage implements OnInit {
     this.medicoService.listarEspecialidades().subscribe(lista => {
       this.especialidades = lista;
       this.cargandoEspecialidades = false;
+      if (this.vista === 'listado') {
+        this.cargarPacientesAtendidos();
+      }
     });
     if (this.paciente?.id) {
       this.cargarEstadoAfiliadoContexto(this.paciente.id);
@@ -144,18 +148,13 @@ export class ConsultaPage implements OnInit {
     this.cargarPacientesAtendidos();
   }
 
-  /** Carga los pacientes admitidos hoy (reserva en estado 'atendida') para la especialidad elegida. */
-  private cargarPacientesAtendidos(): void {
-    if (!this.especialidadId) {
-      this.pacientesAtendidos = [];
-      return;
-    }
+  /** Carga en vivo los pacientes admitidos hoy (reserva en estado 'atendida'), para todas o una especialidad. */
+  cargarPacientesAtendidos(): void {
     this.cargandoPacientes = true;
-    this.reservaService.listarReservas().pipe(
+    this.reservaService.reservasEnRango(this.fechaValidacion, this.fechaValidacion).pipe(
       map(reservas => reservas
         .filter(r =>
-          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
-          r.rsr_fecha === this.fechaValidacion &&
+          (!this.especialidadId || mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId)) &&
           r.rsr_estado === 'atendida'
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
@@ -187,6 +186,7 @@ export class ConsultaPage implements OnInit {
       nombreCompleto: p.nombreCompleto,
       ci: p.numeroDocumento ?? 'S/D',
       tipo: p.rol === 'BENEFICIARIO' ? 'beneficiario' : 'titular',
+      especialidadNombre: this.nombreEspecialidad(r.rsr_especialidad_id) || 'Consulta',
       consultorioNombre: this.consultoriosMapa.get(r.rsr_consultorio_id)?.cns_nombre ?? '—'
     };
   }
@@ -366,7 +366,10 @@ export class ConsultaPage implements OnInit {
       this.medicoService.listarEspecialidades().subscribe(lista => {
         this.especialidades = lista;
         this.cargandoEspecialidades = false;
+        this.cargarPacientesAtendidos();
       });
+    } else {
+      this.cargarPacientesAtendidos();
     }
   }
 
