@@ -536,16 +536,67 @@
 
 <!-- TAB 4: EMISIÓN DE FORM. DM-11 O HOJA DE TRANSFERENCIA EXTERNA (CAJA / ADMISIONES) -->
 <ng-container *ngIf="tabActiva === 'dm11'">
-  <div *ngIf="!afiliadoSeleccionado" style="padding: 16px; border-radius: 12px; border: 1px solid rgba(238, 121, 1, 0.35); background: rgba(44, 36, 29, 0.72);">
-    <strong style="display: block; font-size: 14px; margin-bottom: 6px;">Paso previo: Seleccione al asegurado en Afiliaciones</strong>
-    <p style="font-size: 12.5px; opacity: 0.85; margin: 0 0 12px 0;">
-      Para emitir la Solicitud de Atención Externa (Form. DM-11) o la Hoja de Transferencia Médica y retener su carnet como garantía del File, primero busque al afiliado para cargar sus datos desde Afiliaciones.
-    </p>
-    <ion-button color="primary" size="small" (click)="onCambiarTab('afiliados')">
-      <ion-icon name="search-outline" slot="start"></ion-icon>
-      Ir a Buscar en Afiliaciones
-    </ion-button>
-  </div>
+  <ng-container *ngIf="!afiliadoSeleccionado">
+    <app-section-card titulo="1. Seleccione al asegurado para emitir Form. DM-11 o Transferencia" style="margin-bottom: 14px;">
+      <ion-segment [ngModel]="filtroRolAfiliado" (ngModelChange)="alCambiarFiltroRol($event)" mode="md" style="margin-bottom: 10px;">
+        <ion-segment-button value="BENEFICIARIO"><ion-label>Beneficiarios</ion-label></ion-segment-button>
+        <ion-segment-button value="TODOS"><ion-label>Todos</ion-label></ion-segment-button>
+        <ion-segment-button value="TITULAR"><ion-label>Solo Titulares</ion-label></ion-segment-button>
+      </ion-segment>
+
+      <div class="filtros-barra" style="align-items: flex-end; margin-bottom: 10px;">
+        <ion-item class="filtro-item" style="flex: 2;">
+          <ion-label position="stacked">Buscar asegurado en Afiliaciones (CI, matrícula o nombre completo)</ion-label>
+          <ion-input
+            type="text"
+            [(ngModel)]="terminoAfiliado"
+            (keyup.enter)="buscarEnAfiliaciones()"
+            placeholder="Ej: QA260002, matrícula o nombre (vacío = listar)">
+          </ion-input>
+        </ion-item>
+        <div style="display: flex; gap: 8px; padding-bottom: 4px;">
+          <ion-button color="primary" (click)="buscarEnAfiliaciones()" [disabled]="buscandoAfiliados">
+            <ion-icon name="search-outline" slot="start"></ion-icon>
+            {{ buscandoAfiliados ? 'Buscando...' : 'Buscar' }}
+          </ion-button>
+        </div>
+      </div>
+
+      <div class="cargando-contenedor" *ngIf="buscandoAfiliados">
+        <ion-spinner name="crescent"></ion-spinner><p>Buscando asegurados en Afiliaciones...</p>
+      </div>
+
+      <div class="vista-table" *ngIf="!buscandoAfiliados && resultadosAfiliados.length > 0">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Matrícula</th>
+              <th>Paciente / Asegurado</th>
+              <th>CI</th>
+              <th>Calidad</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let p of resultadosAfiliados" (click)="seleccionarAfiliado(p); irAEmitirDm11(dm11Form.tipoDerivacion)" style="cursor: pointer;">
+              <td><span class="td-principal">{{ p.matricula || 'Sin matrícula' }}</span></td>
+              <td><strong>{{ p.nombreCompleto }}</strong></td>
+              <td><span class="td-secondary">{{ p.numeroDocumento || 'S/D' }}</span></td>
+              <td>
+                <span class="td-secondary">{{ p.rol === 'BENEFICIARIO' ? ('Beneficiario' + (p.parentesco ? ' (' + p.parentesco + ')' : '')) : 'Titular' }}</span>
+                <small *ngIf="p.rol === 'BENEFICIARIO' && p.titularNombre" style="display: block; opacity: 0.78;">Titular: {{ p.titularNombre }}</small>
+              </td>
+              <td>
+                <ion-badge [color]="p.derechos.enCesantia ? 'warning' : p.derechos.vigente ? 'success' : 'danger'">
+                  {{ p.derechos.enCesantia ? 'En Cesantía' : p.derechos.vigente ? 'Vigente' : 'Sin Cobertura' }}
+                </ion-badge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </app-section-card>
+  </ng-container>
 
   <ng-container *ngIf="afiliadoSeleccionado as afiDm11">
     <div class="detalle-header" style="margin-bottom: 12px;">
@@ -564,7 +615,7 @@
         </ion-badge>
       </div>
       <div>
-        <ion-button size="small" fill="outline" (click)="onCambiarTab('afiliados')">Cambiar Asegurado</ion-button>
+        <ion-button size="small" fill="outline" (click)="afiliadoSeleccionado = null; estadoAfiliado = null">Cambiar Asegurado</ion-button>
       </div>
     </div>
 
@@ -724,6 +775,50 @@
       </div>
     </app-section-card>
   </ng-container>
+
+  <app-section-card titulo="Historial de Form. DM-11 y Transferencias Emitidas" style="margin-top: 14px;">
+    <div *ngIf="cargandoDerivacionesDm11" style="padding: 18px; text-align: center;">
+      <ion-spinner name="crescent"></ion-spinner>
+    </div>
+
+    <div *ngIf="!cargandoDerivacionesDm11 && derivacionesExternasDm11.length === 0" class="vacio-card" style="padding: 18px; text-align: center; opacity: 0.75;">
+      Aún no hay Form. DM-11 ni Hojas de Transferencia emitidas.
+    </div>
+
+    <div *ngIf="!cargandoDerivacionesDm11 && derivacionesExternasDm11.length > 0" class="tabla-wrap" style="overflow-x: auto;">
+      <table class="tabla-admision" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+        <thead>
+          <tr>
+            <th style="text-align: left; padding: 8px;">Código / N°</th>
+            <th style="text-align: left; padding: 8px;">Tipo</th>
+            <th style="text-align: left; padding: 8px;">Paciente</th>
+            <th style="text-align: left; padding: 8px;">Destino / Consultor</th>
+            <th style="text-align: left; padding: 8px;">Fecha</th>
+            <th style="text-align: left; padding: 8px;">Estado</th>
+            <th style="text-align: right; padding: 8px;">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ic of derivacionesExternasDm11" style="border-top: 1px solid rgba(128,128,128,0.18);">
+            <td style="padding: 8px;"><strong>{{ ic.itc_numero_dm11 || ic.itc_codigo_derivacion || ('DER-' + ic.itc_id) }}</strong></td>
+            <td style="padding: 8px;">{{ ic.itc_tipo_derivacion === 'TRANSFERENCIA' ? 'Transferencia' : 'Form. DM-11' }}</td>
+            <td style="padding: 8px;">{{ ic.itc_paciente_nombre || ('Persona #' + ic.itc_paciente_id) }}</td>
+            <td style="padding: 8px;">
+              {{ ic.itc_consultor_externo?.cst_nombre_completo || ic.itc_destino_transferencia || ic.itc_especialidad_nombre || nombreEspecialidad(ic.itc_especialidad_id) }}
+            </td>
+            <td style="padding: 8px;">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</td>
+            <td style="padding: 8px;">{{ ic.itc_estado }}</td>
+            <td style="padding: 8px; text-align: right;">
+              <ion-button size="small" fill="outline" color="warning" (click)="abrirPdfDm11(ic.itc_id, ic.itc_numero_dm11 || ic.itc_codigo_derivacion || ('DER-' + ic.itc_id))">
+                <ion-icon name="document-outline" slot="start"></ion-icon>
+                Ver PDF
+              </ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </app-section-card>
 </ng-container>
 
 <!-- Visor PDF integrado (evita bloqueos de ventanas emergentes) -->

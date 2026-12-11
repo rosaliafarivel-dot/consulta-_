@@ -14,7 +14,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Paciente } from '../../../core/models/persona.model';
 import { Especialidad, Consultorio, Medico } from '../../../core/models/medico.model';
-import { CarpetaGarantiaCarnet, ConsultorExterno } from '../../../core/models/clinico.model';
+import { CarpetaGarantiaCarnet, ConsultorExterno, Interconsulta } from '../../../core/models/clinico.model';
 import { Reserva } from '../../../core/models/reserva.model';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
 import { ReservaService } from '../../../core/services/reserva.service';
@@ -98,6 +98,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
   medicosInternos: Medico[] = [];
   doctoresSolicitantes: DoctorSolicitanteOpcion[] = [];
   dm11DoctorSeleccionadoClave = '';
+  derivacionesExternasDm11: Interconsulta[] = [];
+  cargandoDerivacionesDm11 = false;
   dm11Form = {
     tipoDerivacion: 'EXTERNA' as 'EXTERNA' | 'TRANSFERENCIA',
     consultorExternoId: null as number | null,
@@ -177,6 +179,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
       this.cargarCarpetasGarantia();
     } else if (this.tabActiva === 'afiliados') {
       this.cargarAfiliados();
+    } else if (this.tabActiva === 'dm11') {
+      this.cargarTabDm11();
     }
   }
 
@@ -186,7 +190,38 @@ export class AdmisionPage implements OnInit, OnDestroy {
       this.cargarCarpetasGarantia();
     } else if (tab === 'afiliados' && this.resultadosAfiliados.length === 0 && !this.afiliadoSeleccionado) {
       this.cargarAfiliados();
+    } else if (tab === 'dm11') {
+      this.cargarTabDm11();
     }
+  }
+
+  cargarTabDm11(): void {
+    this.cargarDerivacionesDm11();
+    if (!this.afiliadoSeleccionado && this.contexto.pacienteActual?.id) {
+      this.padron.obtenerPaciente(this.contexto.pacienteActual.id).pipe(
+        catchError(() => of(null))
+      ).subscribe(p => {
+        if (p && !this.afiliadoSeleccionado) {
+          this.seleccionarAfiliado(p);
+          this.dm11Form.numeroDocumentoCarnet = this.numeroCarnetGarantia || p.numeroDocumento || p.matricula || '';
+          this.dm11Form.carnetRetenido = true;
+        }
+      });
+    } else if (!this.afiliadoSeleccionado && this.resultadosAfiliados.length === 0) {
+      this.cargarAfiliados();
+    }
+  }
+
+  private cargarDerivacionesDm11(): void {
+    this.cargandoDerivacionesDm11 = true;
+    this.interconsultaService.listarInterconsultas().pipe(
+      catchError(() => of([] as Interconsulta[]))
+    ).subscribe(lista => {
+      this.derivacionesExternasDm11 = lista
+        .filter(ic => ic.itc_tipo_derivacion === 'EXTERNA' || ic.itc_tipo_derivacion === 'TRANSFERENCIA' || Boolean(ic.itc_numero_dm11))
+        .sort((a, b) => b.itc_id - a.itc_id);
+      this.cargandoDerivacionesDm11 = false;
+    });
   }
 
   irAEmitirDm11(modo: 'EXTERNA' | 'TRANSFERENCIA' = 'EXTERNA'): void {
@@ -204,6 +239,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
     }
     this.ultimoDm11Emitido = null;
     this.tabActiva = 'dm11';
+    this.cargarTabDm11();
   }
 
   irADevolucionDesdeAfiliado(c: CarpetaGarantiaCarnet): void {
@@ -403,6 +439,12 @@ export class AdmisionPage implements OnInit, OnDestroy {
           tipoDerivacion: this.dm11Form.tipoDerivacion,
         };
         this.toastService.exito(`${esTransferencia ? 'Hoja de Transferencia' : 'Form. DM-11'} ${numero} emitido (plazo retorno 15 días).`);
+        if (res.interconsulta?.itc_id) {
+          this.derivacionesExternasDm11 = [
+            res.interconsulta,
+            ...this.derivacionesExternasDm11.filter(d => d.itc_id !== res.interconsulta.itc_id),
+          ];
+        }
         this.seleccionarAfiliado(p);
         this.abrirPdfDm11(res.interconsulta.itc_id, numero);
       },
