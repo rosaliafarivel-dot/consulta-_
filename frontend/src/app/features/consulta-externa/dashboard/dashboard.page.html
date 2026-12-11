@@ -1,77 +1,164 @@
-<ion-content>
-<div class="worklist-cabecera">
-  <div class="wc-titulo">
-    <ion-icon name="today-outline"></ion-icon>
-    <div>
-      <h1>Agenda de la jornada</h1>
-      <p *ngIf="jornada">{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
+<ion-content class="consulta-dashboard-content">
+<div class="dashboard-shell">
+  <!-- Cabecera institucional Liquid Glass (sin gradiente lila) -->
+  <section class="worklist-cabecera">
+    <div class="wc-titulo">
+      <div class="wc-icono-caja">
+        <ion-icon name="today-outline"></ion-icon>
+      </div>
+      <div class="wc-texto">
+        <span class="wc-eyebrow">CONSULTA EXTERNA · CSCYRA</span>
+        <h1>Agenda de la jornada</h1>
+        <p *ngIf="jornada">{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
+      </div>
     </div>
-  </div>
-  <div class="wc-contadores">
-    <div class="wc-stat">
-      <span class="wc-num">{{ totalPendientes }}</span>
-      <span class="wc-lbl">En espera</span>
+
+    <div class="wc-contadores">
+      <button type="button" class="wc-stat wc-stat--destacado" (click)="filtro = 'pendientes'">
+        <span class="wc-num">{{ totalPendientes }}</span>
+        <span class="wc-lbl">En espera</span>
+      </button>
+      <button type="button" class="wc-stat" (click)="filtro = 'todas'">
+        <span class="wc-num">{{ total }}</span>
+        <span class="wc-lbl">Total citas</span>
+      </button>
     </div>
-    <div class="wc-stat">
-      <span class="wc-num">{{ total }}</span>
-      <span class="wc-lbl">Total</span>
+  </section>
+
+  <!-- Indicadores del día -->
+  <app-stat-row *ngIf="indicadoresDia" class="dashboard-stats">
+    <app-stat-card
+      class="stat-clicable"
+      (click)="filtro = 'todas'"
+      [valor]="indicadoresDia.citasAtendidas"
+      etiqueta="Atendidas hoy"
+      icono="checkmark-done-outline"
+      tono="success">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="indicadoresDia.inasistencias"
+      etiqueta="Inasistencias hoy"
+      icono="close-circle-outline"
+      tono="danger">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'"
+      etiqueta="Ocupación de la jornada"
+      icono="speedometer-outline"
+      tono="primary">
+    </app-stat-card>
+    <app-stat-card
+      class="stat-clicable"
+      (click)="irA('/consulta-externa/admision', { tab: 'garantias' })"
+      [valor]="carnetsRetenidosCount"
+      etiqueta="Carnets en garantía"
+      icono="id-card-outline"
+      tono="warning">
+    </app-stat-card>
+  </app-stat-row>
+
+  <!-- Grilla ordenada de accesos rápidos -->
+  <section class="accesos-rapidos-panel">
+    <div class="ar-header">
+      <h2>Accesos directos</h2>
+      <span>Flujo institucional de atención y control</span>
     </div>
-  </div>
-</div>
 
-<app-stat-row *ngIf="indicadoresDia">
-  <app-stat-card [valor]="indicadoresDia.citasAtendidas" etiqueta="Atendidas hoy" icono="checkmark-done-outline" tono="success"></app-stat-card>
-  <app-stat-card [valor]="indicadoresDia.inasistencias" etiqueta="Inasistencias hoy" icono="close-circle-outline" tono="danger"></app-stat-card>
-  <app-stat-card [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'" etiqueta="Ocupación de la jornada" icono="speedometer-outline" tono="primary"></app-stat-card>
-  <app-stat-card [valor]="carnetsRetenidosCount" etiqueta="Carnets en garantía" icono="id-card-outline" tono="warning"></app-stat-card>
-</app-stat-row>
+    <div class="accesos-grid">
+      <button type="button" class="acceso-card acceso-card--principal" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+        <div class="ac-icono"><ion-icon name="person-add-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Admisión y Afiliaciones</strong>
+          <small>Verificar vigencia y abrir carpeta base</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
 
-<div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px 0;">
-  <ion-button size="small" color="primary" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
-    <ion-icon name="person-add-outline" slot="start"></ion-icon>
-    Admisión / Verificar Afiliado
-  </ion-button>
-  <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'garantias' })">
-    <ion-icon name="id-card-outline" slot="start"></ion-icon>
-    Retorno / Carnets ({{ carnetsRetenidosCount }}){{ carnetsVencidosCount > 0 ? ' · ' + carnetsVencidosCount + ' vencido(s) >15d' : '' }}
-  </ion-button>
-  <ion-button size="small" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'dm11' })">
-    <ion-icon name="document-attach-outline" slot="start"></ion-icon>
-    Emitir Form. DM-11 / Transferencia
-  </ion-button>
-  <ion-button size="small" fill="outline" color="primary" (click)="irA('/consulta-externa/consulta')">
-    <ion-icon name="medical-outline" slot="start"></ion-icon>
-    Consulta Médica
-  </ion-button>
-  <ion-button size="small" fill="outline" color="primary" (click)="irA('/consulta-externa/interconsultas', { tab: 'consultores' })">
-    <ion-icon name="swap-horizontal-outline" slot="start"></ion-icon>
-    Derivaciones y Consultores Externos
-  </ion-button>
-  <ion-button size="small" fill="outline" color="medium" (click)="irA('/consulta-externa/laboratorio')">
-    <ion-icon name="flask-outline" slot="start"></ion-icon>
-    Laboratorio
-  </ion-button>
-</div>
+      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/admision', { tab: 'garantias' })">
+        <div class="ac-icono"><ion-icon name="id-card-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Retorno y Carnets ({{ carnetsRetenidosCount }})</strong>
+          <small *ngIf="carnetsVencidosCount > 0" class="ac-alerta">{{ carnetsVencidosCount }} plazo(s) vencido(s) &gt;15d</small>
+          <small *ngIf="carnetsVencidosCount === 0">Garantía de File y devolución de CI</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
 
-<ion-segment [(ngModel)]="filtro" mode="md">
-  <ion-segment-button value="pendientes">
-    <ion-label>En espera ({{ totalPendientes }})</ion-label>
-  </ion-segment-button>
-  <ion-segment-button value="todas">
-    <ion-label>Todas ({{ total }})</ion-label>
-  </ion-segment-button>
-</ion-segment>
+      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/admision', { tab: 'dm11' })">
+        <div class="ac-icono"><ion-icon name="document-attach-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Form. DM-11 / Transferencia</strong>
+          <small>Derivaciones emitidas e historial</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
 
-<div class="cargando-contenedor" *ngIf="cargando">
-  <ion-spinner name="crescent"></ion-spinner>
-  <p>Cargando agenda…</p>
-</div>
+      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/consulta')">
+        <div class="ac-icono"><ion-icon name="medical-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Consulta Médica</strong>
+          <small>Atención clínica y diagnóstico</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
 
-<div class="sin-resultados" *ngIf="!cargando && filasFiltradas.length === 0">
-  <ion-icon name="calendar-clear-outline"></ion-icon>
-  <p>Sin pacientes en esta vista</p>
-  <p class="sin-subtitulo">No hay reservas que coincidan con el filtro seleccionado</p>
-</div>
+      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/interconsultas', { tab: 'consultores' })">
+        <div class="ac-icono"><ion-icon name="swap-horizontal-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Consultores Externos</strong>
+          <small>Especialidades asociadas e interconsultas</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
+
+      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/laboratorio')">
+        <div class="ac-icono"><ion-icon name="flask-outline"></ion-icon></div>
+        <div class="ac-info">
+          <strong>Laboratorio</strong>
+          <small>Órdenes y resultados clínicos</small>
+        </div>
+        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
+      </button>
+    </div>
+  </section>
+
+  <!-- Agenda / Worklist en tarjeta unificada -->
+  <section class="agenda-panel">
+    <ion-segment [(ngModel)]="filtro" mode="md" class="agenda-segment">
+      <ion-segment-button value="pendientes">
+        <ion-label>En espera ({{ totalPendientes }})</ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="todas">
+        <ion-label>Todas ({{ total }})</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+
+    <div class="cargando-contenedor" *ngIf="cargando">
+      <ion-spinner name="crescent"></ion-spinner>
+      <p>Cargando agenda…</p>
+    </div>
+
+    <div class="sin-resultados" *ngIf="!cargando && filasFiltradas.length === 0">
+      <div class="sr-icono">
+        <ion-icon name="calendar-clear-outline"></ion-icon>
+      </div>
+      <h3>Sin pacientes en espera</h3>
+      <p class="sin-subtitulo">
+        {{ filtro === 'pendientes' && total > 0
+          ? 'Todas las reservas registradas para hoy ya fueron atendidas o cerradas.'
+          : 'No hay reservas registradas para el filtro seleccionado.' }}
+      </p>
+      <div class="sr-acciones">
+        <ion-button *ngIf="filtro === 'pendientes' && total > 0" size="small" color="warning" (click)="filtro = 'todas'">
+          <ion-icon name="list-outline" slot="start"></ion-icon>
+          Ver todas las citas ({{ total }})
+        </ion-button>
+        <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+          <ion-icon name="person-add-outline" slot="start"></ion-icon>
+          Ir a Admisión / Afiliados
+        </ion-button>
+      </div>
+    </div>
 
 <div class="worklist vista-mobile" *ngIf="!cargando && filasFiltradas.length > 0">
   <div class="wl-fila" *ngFor="let f of filasFiltradas" (click)="atender(f)">
@@ -159,5 +246,7 @@
       </tr>
     </tbody>
   </table>
+</div>
+  </section>
 </div>
 </ion-content>
