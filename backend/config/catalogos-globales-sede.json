@@ -6,6 +6,7 @@
     "AlmMedProveedor": "Proveedores del almacén de medicamentos",
     "AlmMedUnidadDestino": "Directorio de unidades receptoras para despachos del almacén de medicamentos",
     "CorrelativoCarnet": "Correlativo único institucional por gestión",
+    "CorrelativoInformeVigencia": "Correlativo institucional de informes de vigencia por gestión",
     "FirmaRegionalCarnet": "Configuración de firma por departamento",
     "Rol": "Seguridad institucional", "Usuario": "Identidad de acceso; permisos y perfil no dependen de cambiar la sede de sesión",
     "Modulo": "Navegación", "ModuloRol": "Permisos", "MenuRol": "Permisos", "ItemMenu": "Navegación",

@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, distinctUntilChanged, forkJoin, map, of, Subscription, switchMap, tap } from 'rxjs';
 import { Afiliacion, Paciente, PacienteBeneficiario, Pagina } from '../../../core/models/persona.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { IncapacidadesService } from '../../../core/services/incapacidades.service';
 import { PadronService, TablaCuadroAfiliacion } from '../../../core/services/padron.service';
 import { imprimirDocumento } from '../../enfermeria/print-document';
 import { CONDICIONES, ETIQUETA_PARENTESCO, ETIQUETA_RELACION } from '../estados-afiliacion';
@@ -36,6 +37,8 @@ export class ReportesAfiliacionPage implements OnInit {
   errorCuadro = '';
   generandoBajas = false;
   errorBajas = '';
+  generandoIncapacidades = false;
+  errorIncapacidades = '';
   tablas: TablaCuadroAfiliacion[] = [];
   tabla?: TablaCuadroAfiliacion;
   paginaTabla = 1;
@@ -105,6 +108,29 @@ export class ReportesAfiliacionPage implements OnInit {
       error: () => { this.generandoBajas = false; this.errorBajas = 'No se pudo generar el reporte de bajas.'; },
     });
   }
+
+  descargarReporteIncapacidades(): void {
+    if (!/^\d{4}-\d{2}$/.test(this.periodoCuadro) || this.generandoIncapacidades) return;
+    const [gestion, mes] = this.periodoCuadro.split('-').map(Number);
+    this.generandoIncapacidades = true;
+    this.errorIncapacidades = '';
+    this.incapacidades.reporteMensual(gestion, mes).subscribe({
+      next: archivo => {
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `incapacidades-${this.periodoCuadro}.xlsx`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        this.generandoIncapacidades = false;
+      },
+      error: () => {
+        this.generandoIncapacidades = false;
+        this.errorIncapacidades = 'No se pudo generar el reporte mensual de incapacidades.';
+      },
+    });
+  }
+
   busqueda = '';
   resultados?: Pagina<Paciente>;
   cargandoBusqueda = false;
@@ -117,6 +143,7 @@ export class ReportesAfiliacionPage implements OnInit {
 
   constructor(
     private padron: PadronService,
+    private incapacidades: IncapacidadesService,
     auth: AuthService,
     private route: ActivatedRoute,
     private router: Router,

@@ -378,6 +378,13 @@ model CorrelativoPatronal {
   @@map("correlativos_patronales")
 }
 
+model CorrelativoInformeVigencia {
+  gestion Int @id
+  ultimo  Int
+
+  @@map("correlativos_informe_vigencia")
+}
+
 model Empresa {
   id              Int      @id @default(autoincrement()) @map("mpr_id")
   razonSocial     String   @map("mpr_razon_social")

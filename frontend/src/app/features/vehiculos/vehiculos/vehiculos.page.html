@@ -234,10 +234,10 @@
           </div>
           <div class="vehiculo-campos-grid">
             <app-form-field label="Placa" [required]="true">
-              <ion-input name="placa" [(ngModel)]="form.veh_placa" placeholder="Ej. 1234-ABC"></ion-input>
+              <ion-input name="placa" [ngModel]="form.veh_placa" (ngModelChange)="form.veh_placa = ($event || '').toUpperCase()" placeholder="Ej. 1234-ABC"></ion-input>
             </app-form-field>
             <app-form-field label="Marca" [required]="true">
-              <ion-input name="marca" [(ngModel)]="form.veh_marca" placeholder="Ej. Toyota"></ion-input>
+              <ion-input name="marca" [ngModel]="form.veh_marca" (ngModelChange)="form.veh_marca = ($event || '').toUpperCase()" placeholder="Ej. Toyota"></ion-input>
             </app-form-field>
             <app-form-field label="Modelo" [required]="true">
               <ion-input name="modelo" [(ngModel)]="form.veh_modelo" placeholder="Ej. Hilux"></ion-input>
@@ -266,10 +266,10 @@
           </div>
           <div class="vehiculo-campos-grid">
             <app-form-field label="N° de motor · Opcional">
-              <ion-input name="motor" [(ngModel)]="form.veh_numero_motor" placeholder="Ej. 2TR-1234567"></ion-input>
+              <ion-input name="motor" [ngModel]="form.veh_numero_motor" (ngModelChange)="form.veh_numero_motor = ($event || '').toUpperCase()" placeholder="Ej. 2TR-1234567"></ion-input>
             </app-form-field>
             <app-form-field label="N° de chasis · Opcional">
-              <ion-input name="chasis" [(ngModel)]="form.veh_numero_chasis" placeholder="Ej. 8BR532EC..."></ion-input>
+              <ion-input name="chasis" [ngModel]="form.veh_numero_chasis" (ngModelChange)="form.veh_numero_chasis = ($event || '').toUpperCase()" placeholder="Ej. 8BR532EC..."></ion-input>
             </app-form-field>
             <app-form-field label="Capacidad de pasajeros · Opcional">
               <ion-input name="capacidad" type="number" [(ngModel)]="form.veh_capacidad_pasajeros" placeholder="Ej. 5"></ion-input>

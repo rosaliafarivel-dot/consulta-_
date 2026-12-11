@@ -24,6 +24,7 @@ import { imprimirDocumento } from '../../enfermeria/print-document';
 })
 export class VerificarDerechosPage {
   readonly tiposDocumento = TIPOS_DOCUMENTO;
+  readonly etiquetasRelacion = ETIQUETA_RELACION;
 
   tipoDocumento = 'CI';
   numeroDocumento = '';
@@ -33,6 +34,8 @@ export class VerificarDerechosPage {
   error = '';
   folioInforme: string | null = null;
   emitiendoInforme = false;
+  fechaConsulta: Date | null = null;
+  mostrarSalario = false;
   beneficiarios: PacienteBeneficiario[] = [];
   cargandoBeneficiarios = false;
   private consultaActual = 0;
@@ -72,6 +75,8 @@ export class VerificarDerechosPage {
       next: resultado => {
         if (idConsulta !== this.consultaActual) return;
         this.resultado = resultado;
+        this.fechaConsulta = new Date();
+        this.mostrarSalario = false;
         this.beneficiarios = [];
         const titular = resultado.paciente;
         if (titular?.rol === 'TITULAR') {
@@ -101,9 +106,20 @@ export class VerificarDerechosPage {
     this.numeroDocumento = '';
     this.complemento = '';
     this.resultado = null;
+    this.fechaConsulta = null;
+    this.mostrarSalario = false;
     this.error = '';
     this.beneficiarios = [];
     this.cargandoBeneficiarios = false;
+  }
+
+  alternarSalario(): void {
+    this.mostrarSalario = !this.mostrarSalario;
+  }
+
+  get iniciales(): string {
+    const paciente = this.resultado?.paciente;
+    return `${paciente?.nombres?.trim().charAt(0) ?? ''}${paciente?.primerApellido?.trim().charAt(0) ?? ''}`.toUpperCase() || '•';
   }
 
   // El estado de identidad se muestra aparte del de afiliación a propósito: una
@@ -177,7 +193,13 @@ export class VerificarDerechosPage {
         imprimirDocumento('Informe de vigencia de derechos · ' + folio, html, 'portrait');
         this.emitiendoInforme = false;
       },
-      error: () => { this.emitiendoInforme = false; this.error = 'No se pudo generar el correlativo del informe.'; },
+      error: (respuesta) => {
+        this.emitiendoInforme = false;
+        const detalle = respuesta?.error?.error?.message || respuesta?.error?.message;
+        this.error = detalle
+          ? `No se pudo generar el correlativo del informe: ${detalle}`
+          : 'No se pudo generar el correlativo del informe. Intente nuevamente.';
+      },
     });
   }
 }

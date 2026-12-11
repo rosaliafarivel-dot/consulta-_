@@ -47,6 +47,15 @@
           <p class="error" role="alert" *ngIf="errorBajas">{{ errorBajas }}</p>
         </div>
       </app-section-card>
+      <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Bajas por incapacidad temporal">
+        <div class="reporte-panel">
+          <p>Genera el detalle mensual de certificados de incapacidad temporal del mes seleccionado en el cuadro de afiliaciones.</p>
+          <ion-button [disabled]="generandoIncapacidades || !periodoCuadro" (click)="descargarReporteIncapacidades()">
+            {{ generandoIncapacidades ? 'Generando reporte…' : 'Descargar reporte mensual' }}
+          </ion-button>
+          <p class="error" role="alert" *ngIf="errorIncapacidades">{{ errorIncapacidades }}</p>
+        </div>
+      </app-section-card>
       <ion-segment *ngIf="!desdeFichaTitular" [value]="vista" aria-label="Tipo de reporte"
         (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'; vista === 'mensual' && !tablas.length && !cargandoTablas && consultarTablas()">
         <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>

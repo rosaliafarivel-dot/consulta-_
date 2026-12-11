@@ -9,12 +9,12 @@ async function listar() {
 }
 
 async function crear(datos) {
-  const existente = await prisma.ambulancia.findUnique({ where: { placa: datos.amb_placa } });
+  const data = datosDesdeEntrada(datos);
+  const existente = await prisma.ambulancia.findUnique({ where: { placa: data.placa } });
   if (existente) {
     throw new ApiError(409, 'placa_duplicada', 'Ya existe una ambulancia con esa placa');
   }
   const creada = await prisma.$transaction(async (tx) => {
-    const data = datosDesdeEntrada(datos);
     const vehiculo = await tx.vehiculo.upsert({
       where: { placa: data.placa },
       update: datosVehiculoDesdeAmbulancia(data),
@@ -94,15 +94,17 @@ async function actualizarUbicacion(id, lat, lng) {
 function datosDesdeEntrada(d, parcial = false) {
   const data = {};
   const set = (campo, valor) => { if (!parcial || valor !== undefined) data[campo] = valor; };
-  if (d.amb_placa !== undefined) set('placa', d.amb_placa);
-  if (d.amb_marca !== undefined) set('marca', d.amb_marca);
+  const mayusculas = valor => valor == null ? valor : String(valor).trim().toUpperCase();
+  const mayusculasOpcionales = valor => valor == null ? null : (String(valor).trim().toUpperCase() || null);
+  if (d.amb_placa !== undefined) set('placa', mayusculas(d.amb_placa));
+  if (d.amb_marca !== undefined) set('marca', mayusculas(d.amb_marca));
   if (d.amb_modelo !== undefined) set('modelo', d.amb_modelo);
   if (d.amb_anio !== undefined) set('anio', d.amb_anio);
   if (d.amb_tipo !== undefined) set('tipo', d.amb_tipo);
   if (d.amb_establecimiento_id !== undefined) set('establecimientoId', d.amb_establecimiento_id);
   if (d.amb_estado !== undefined) set('estado', d.amb_estado);
-  if (d.amb_numero_chasis !== undefined) set('numeroChasis', d.amb_numero_chasis);
-  if (d.amb_numero_motor !== undefined) set('numeroMotor', d.amb_numero_motor);
+  if (d.amb_numero_chasis !== undefined) set('numeroChasis', mayusculasOpcionales(d.amb_numero_chasis));
+  if (d.amb_numero_motor !== undefined) set('numeroMotor', mayusculasOpcionales(d.amb_numero_motor));
   if (d.amb_capacidad_pacientes !== undefined) set('capacidadPacientes', d.amb_capacidad_pacientes);
   if (d.amb_equipamiento !== undefined) set('equipamiento', d.amb_equipamiento);
   if (d.amb_kilometraje !== undefined) set('kilometraje', d.amb_kilometraje);
@@ -122,14 +124,14 @@ function datosVehiculoDesdeAmbulancia(a) {
     fuera_servicio: 'fuera_de_servicio',
   })[a.estado] ?? 'disponible';
   return {
-    placa: a.placa,
-    marca: a.marca,
+    placa: String(a.placa ?? '').trim().toUpperCase(),
+    marca: String(a.marca ?? '').trim().toUpperCase(),
     modelo: a.modelo,
     anio: a.anio,
     tipo: 'ambulancia',
     estado,
-    numeroChasis: a.numeroChasis ?? null,
-    numeroMotor: a.numeroMotor ?? null,
+    numeroChasis: a.numeroChasis == null ? null : String(a.numeroChasis).trim().toUpperCase() || null,
+    numeroMotor: a.numeroMotor == null ? null : String(a.numeroMotor).trim().toUpperCase() || null,
     capacidadPasajeros: a.capacidadPacientes ?? 1,
     kilometraje: a.kilometraje ?? 0,
     fechaAdquisicion: a.fechaAdquisicion ?? null,
@@ -140,15 +142,15 @@ function datosVehiculoDesdeAmbulancia(a) {
 function mapAmbulancia(a) {
   return {
     amb_id: a.id,
-    amb_placa: a.placa,
-    amb_marca: a.marca,
+    amb_placa: String(a.placa ?? '').trim().toUpperCase(),
+    amb_marca: String(a.marca ?? '').trim().toUpperCase(),
     amb_modelo: a.modelo,
     amb_anio: a.anio,
     amb_tipo: a.tipo,
     amb_establecimiento_id: a.establecimientoId,
     amb_estado: a.estado,
-    amb_numero_chasis: a.numeroChasis,
-    amb_numero_motor: a.numeroMotor,
+    amb_numero_chasis: a.numeroChasis == null ? null : String(a.numeroChasis).trim().toUpperCase(),
+    amb_numero_motor: a.numeroMotor == null ? null : String(a.numeroMotor).trim().toUpperCase(),
     amb_capacidad_pacientes: a.capacidadPacientes,
     amb_equipamiento: a.equipamiento,
     amb_kilometraje: a.kilometraje,

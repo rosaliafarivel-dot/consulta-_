@@ -565,13 +565,12 @@ async function siguienteCorrelativoInformeVigencia() {
   const gestion = Number(new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/La_Paz', year: 'numeric',
   }).format(new Date()));
-  const [fila] = await prisma.$queryRaw`
-    INSERT INTO correlativos_informe_vigencia (gestion, ultimo)
-    VALUES (${gestion}, 1)
-    ON CONFLICT (gestion) DO UPDATE
-      SET ultimo = correlativos_informe_vigencia.ultimo + 1
-    RETURNING ultimo
-  `;
+  const fila = await prisma.correlativoInformeVigencia.upsert({
+    where: { gestion },
+    create: { gestion, ultimo: 1 },
+    update: { ultimo: { increment: 1 } },
+    select: { ultimo: true },
+  });
   return `IVD-${gestion}-${String(fila.ultimo).padStart(6, '0')}`;
 }
 

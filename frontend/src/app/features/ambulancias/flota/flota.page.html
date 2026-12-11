@@ -217,11 +217,11 @@
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Placa *</ion-label>
-            <ion-input [(ngModel)]="form.amb_placa" placeholder="Ej. 1234-ABC"></ion-input>
+            <ion-input [ngModel]="form.amb_placa" (ngModelChange)="form.amb_placa = ($event || '').toUpperCase()" placeholder="Ej. 1234-ABC"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Marca *</ion-label>
-            <ion-input [(ngModel)]="form.amb_marca" placeholder="Ej. Toyota"></ion-input>
+            <ion-input [ngModel]="form.amb_marca" (ngModelChange)="form.amb_marca = ($event || '').toUpperCase()" placeholder="Ej. Toyota"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Modelo *</ion-label>
@@ -252,11 +252,11 @@
           </ion-item>
           <ion-item>
             <ion-label position="stacked">N° chasis</ion-label>
-            <ion-input [(ngModel)]="form.amb_numero_chasis"></ion-input>
+            <ion-input [ngModel]="form.amb_numero_chasis" (ngModelChange)="form.amb_numero_chasis = ($event || '').toUpperCase()"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">N° motor</ion-label>
-            <ion-input [(ngModel)]="form.amb_numero_motor"></ion-input>
+            <ion-input [ngModel]="form.amb_numero_motor" (ngModelChange)="form.amb_numero_motor = ($event || '').toUpperCase()"></ion-input>
           </ion-item>
           <ion-item>
             <ion-label position="stacked">Capacidad de pacientes</ion-label>

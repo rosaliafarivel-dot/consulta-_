@@ -77,14 +77,14 @@ function normalizarVehiculo(entrada = {}, { parcial = false } = {}) {
 function mapVehiculo(v) {
   return {
     veh_id: v.id,
-    veh_placa: v.placa,
-    veh_marca: v.marca,
+    veh_placa: String(v.placa ?? '').trim().toUpperCase(),
+    veh_marca: String(v.marca ?? '').trim().toUpperCase(),
     veh_modelo: v.modelo,
     veh_anio: v.anio,
     veh_color: v.color,
     veh_tipo: v.tipo,
-    veh_numero_motor: v.numeroMotor,
-    veh_numero_chasis: v.numeroChasis,
+    veh_numero_motor: v.numeroMotor == null ? null : String(v.numeroMotor).trim().toUpperCase(),
+    veh_numero_chasis: v.numeroChasis == null ? null : String(v.numeroChasis).trim().toUpperCase(),
     veh_capacidad_pasajeros: v.capacidadPasajeros,
     veh_kilometraje: v.kilometraje,
     veh_estado: v.estado,
