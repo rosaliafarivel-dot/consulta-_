@@ -333,7 +333,8 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
 
   const where = condiciones.length ? { AND: condiciones } : {};
 
-  if (derechosVigentes === true || derechosVigentes === 'true') {
+  if (derechosVigentes === true || derechosVigentes === 'true' || derechosVigentes === false || derechosVigentes === 'false') {
+    const exigirVigentes = derechosVigentes === true || derechosVigentes === 'true';
     // Evaluar el mismo cálculo de derechos que utiliza el padrón antes de paginar.
     // Incluye beneficiarios y cobertura durante cesantía, con el alcance de sede vigente.
     const items = [];
@@ -344,7 +345,7 @@ async function listar({ q, rol, estadoIdentidad, conObservaciones, paraBaja, par
         orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }], skip, take: lote });
       for (const fila of filas) {
         const paciente = mapPaciente(fila);
-        if (!paciente.derechos.vigente) continue;
+        if (Boolean(paciente.derechos.vigente) !== exigirVigentes) continue;
         if (total >= saltar && items.length < tomar) items.push(paciente);
         total++;
       }

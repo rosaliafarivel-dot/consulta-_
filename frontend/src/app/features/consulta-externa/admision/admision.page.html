@@ -28,16 +28,21 @@
       <ion-label>Beneficiarios</ion-label>
     </ion-segment-button>
     <ion-segment-button value="TODOS">
-      <ion-label>Todos (Titulares y Beneficiarios)</ion-label>
+      <ion-label>Todos (Afiliados)</ion-label>
     </ion-segment-button>
     <ion-segment-button value="TITULAR">
       <ion-label>Solo Titulares</ion-label>
+    </ion-segment-button>
+    <ion-segment-button value="DESAFILIADOS">
+      <ion-label>Historial de Desafiliados</ion-label>
     </ion-segment-button>
   </ion-segment>
 
   <div class="filtros-barra" style="align-items: flex-end;">
     <ion-item class="filtro-item" style="flex: 2;">
-      <ion-label position="stacked">Buscar asegurado en Afiliaciones (CI, matrícula, nombres o apellidos)</ion-label>
+      <ion-label position="stacked">
+        {{ filtroRolAfiliado === 'DESAFILIADOS' ? 'Buscar en historial de desafiliados / bajas (CI, matrícula o nombre)' : 'Buscar afiliado vigente en Afiliaciones (CI, matrícula, nombres o apellidos)' }}
+      </ion-label>
       <ion-input
         type="text"
         [(ngModel)]="terminoAfiliado"
@@ -54,12 +59,12 @@
   </div>
 
   <div class="cargando-contenedor" *ngIf="buscandoAfiliados">
-    <ion-spinner name="crescent"></ion-spinner><p>Consultando padrón de Afiliaciones...</p>
+    <ion-spinner name="crescent"></ion-spinner><p>{{ filtroRolAfiliado === 'DESAFILIADOS' ? 'Cargando historial de desafiliados y bajas...' : 'Consultando afiliados vigentes en Afiliaciones...' }}</p>
   </div>
 
-  <div class="vista-table" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && resultadosAfiliados.length > 0">
+  <div class="vista-table" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && filtroRolAfiliado !== 'DESAFILIADOS' && resultadosAfiliados.length > 0">
     <p class="conteo-fichas" style="margin: 0 0 8px 0;">
-      Mostrando {{ resultadosAfiliados.length }} {{ filtroRolAfiliado === 'BENEFICIARIO' ? 'beneficiario(s)' : filtroRolAfiliado === 'TITULAR' ? 'titular(es)' : 'asegurado(s)' }} de Afiliaciones (clic para seleccionar)
+      Mostrando {{ resultadosAfiliados.length }} {{ filtroRolAfiliado === 'BENEFICIARIO' ? 'beneficiario(s) vigentes' : filtroRolAfiliado === 'TITULAR' ? 'titular(es) vigentes' : 'afiliado(s) vigentes' }} (clic para seleccionar)
     </p>
     <table class="data-table">
       <thead>
@@ -86,21 +91,60 @@
             </small>
           </td>
           <td>
-            <ion-badge [color]="p.derechos.enCesantia ? 'warning' : p.derechos.vigente ? 'success' : 'danger'">
-              {{ p.derechos.enCesantia ? 'En Cesantía (Requiere CI)' : p.derechos.vigente ? 'Afiliado Vigente' : 'Sin Cobertura' }}
+            <ion-badge [color]="p.derechos.enCesantia ? 'warning' : 'success'">
+              {{ p.derechos.enCesantia ? 'En Cesantía (Requiere CI)' : 'Afiliado Vigente' }}
             </ion-badge>
-            <small *ngIf="!p.derechos.vigente" style="display: block; opacity: 0.72; font-size: 11px;">{{ p.derechos.motivo }}</small>
           </td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <div class="sin-resultados" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && resultadosAfiliados.length === 0">
+  <div class="vista-table" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && filtroRolAfiliado === 'DESAFILIADOS' && resultadosDesafiliados.length > 0">
+    <p class="conteo-fichas" style="margin: 0 0 8px 0;">
+      Historial de Desafiliados / Bajas: {{ resultadosDesafiliados.length }} registro(s)
+    </p>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Matrícula</th>
+          <th>Ex-asegurado / Paciente</th>
+          <th>CI</th>
+          <th>Calidad / Empleador</th>
+          <th>Causal / Motivo</th>
+          <th>Fecha Baja</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let d of resultadosDesafiliados" (click)="seleccionarDesafiliado(d)" style="cursor: pointer;">
+          <td><span class="td-principal">{{ d.matricula || 'Sin matrícula' }}</span></td>
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="person-remove-outline"></ion-icon></div>
+            <div><span class="td-principal">{{ d.nombreCompleto }}</span></div>
+          </td>
+          <td><span class="td-secondary">{{ d.ci }}</span></td>
+          <td>
+            <span class="td-secondary">{{ d.tipo === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}</span>
+            <small *ngIf="d.empresaNombre" style="display: block; opacity: 0.78;">{{ d.empresaNombre }}</small>
+          </td>
+          <td><span class="td-secondary">{{ d.causal }}</span></td>
+          <td><span class="td-secondary">{{ d.fechaBaja ? (d.fechaBaja | date:'dd/MM/yyyy') : '—' }}</span></td>
+          <td>
+            <ion-badge [color]="d.enCesantia ? 'warning' : 'danger'">
+              {{ d.estadoEtiqueta }}
+            </ion-badge>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && ((filtroRolAfiliado !== 'DESAFILIADOS' && resultadosAfiliados.length === 0) || (filtroRolAfiliado === 'DESAFILIADOS' && resultadosDesafiliados.length === 0))">
     <ion-icon name="id-card-outline"></ion-icon>
-    <p>No se encontraron registros para el filtro seleccionado</p>
+    <p>{{ filtroRolAfiliado === 'DESAFILIADOS' ? 'No se encontraron desafiliados ni bajas registradas' : 'No se encontraron afiliados vigentes para el filtro seleccionado' }}</p>
     <ion-button *ngIf="filtroRolAfiliado !== 'TODOS'" size="small" fill="outline" (click)="alCambiarFiltroRol('TODOS')">
-      Ver Todos (Titulares y Beneficiarios)
+      Ver Todos los Afiliados Vigentes
     </ion-button>
   </div>
 

@@ -12,7 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { Paciente } from '../../../core/models/persona.model';
+import { Baja, Paciente } from '../../../core/models/persona.model';
 import { Especialidad, Consultorio, Medico } from '../../../core/models/medico.model';
 import { CarpetaGarantiaCarnet, ConsultorExterno, Interconsulta } from '../../../core/models/clinico.model';
 import { Reserva } from '../../../core/models/reserva.model';
@@ -43,6 +43,20 @@ interface DoctorSolicitanteOpcion {
   especialidadNombre: string;
 }
 
+interface DesafiliadoHistorialItem {
+  personaId: number;
+  nombreCompleto: string;
+  ci: string;
+  matricula: string | null;
+  tipo: string;
+  empresaNombre: string | null;
+  causal: string;
+  fechaBaja: string | null;
+  estadoEtiqueta: string;
+  enCesantia: boolean;
+  paciente?: Paciente;
+}
+
 @Component({
   standalone: false,
   selector: 'app-admision',
@@ -69,9 +83,10 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
   // Tab Afiliaciones (Paso 1) & Carpeta / Carnet en garantía
   terminoAfiliado = '';
-  filtroRolAfiliado: 'BENEFICIARIO' | 'TODOS' | 'TITULAR' = 'BENEFICIARIO';
+  filtroRolAfiliado: 'BENEFICIARIO' | 'TODOS' | 'TITULAR' | 'DESAFILIADOS' = 'BENEFICIARIO';
   buscandoAfiliados = false;
   resultadosAfiliados: Paciente[] = [];
+  resultadosDesafiliados: DesafiliadoHistorialItem[] = [];
   afiliadoSeleccionado: Paciente | null = null;
   estadoAfiliado: EstadoAfiliadoConsulta | null = null;
   cargandoEstadoAfiliado = false;
@@ -239,6 +254,10 @@ export class AdmisionPage implements OnInit, OnDestroy {
   abrirNuevoDm11(): void {
     this.mostrandoFormularioDm11 = true;
     this.ultimoDm11Emitido = null;
+    if (this.filtroRolAfiliado === 'DESAFILIADOS') {
+      this.filtroRolAfiliado = 'BENEFICIARIO';
+      this.resultadosAfiliados = [];
+    }
     if (!this.afiliadoSeleccionado && this.contexto.pacienteActual?.id) {
       this.padron.obtenerPaciente(this.contexto.pacienteActual.id).pipe(
         catchError(() => of(null))
@@ -507,7 +526,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
     });
   }
 
-  alCambiarFiltroRol(rol: 'BENEFICIARIO' | 'TODOS' | 'TITULAR'): void {
+  alCambiarFiltroRol(rol: 'BENEFICIARIO' | 'TODOS' | 'TITULAR' | 'DESAFILIADOS'): void {
     this.filtroRolAfiliado = rol;
     this.afiliadoSeleccionado = null;
     this.estadoAfiliado = null;
@@ -519,10 +538,74 @@ export class AdmisionPage implements OnInit, OnDestroy {
     this.buscandoAfiliados = true;
     this.afiliadoSeleccionado = null;
     this.estadoAfiliado = null;
+
+    if (this.filtroRolAfiliado === 'DESAFILIADOS') {
+      this.resultadosAfiliados = [];
+      forkJoin({
+        bajas: this.padron.listarBajas(q.length >= 2 ? { q } : {}).pipe(catchError(() => of([] as Baja[]))),
+        sinCobertura: this.padron.buscarPacientes({
+          ...(q.length >= 2 ? { q } : {}),
+          derechosVigentes: false,
+          limit: 50,
+        }).pipe(catchError(() => of({ total: 0, page: 1, limit: 50, items: [] as Paciente[] }))),
+      }).subscribe({
+        next: ({ bajas, sinCobertura }) => {
+          const mapa = new Map<number, DesafiliadoHistorialItem>();
+          for (const p of sinCobertura.items) {
+            mapa.set(p.id, {
+              personaId: p.id,
+              nombreCompleto: p.nombreCompleto,
+              ci: `${p.numeroDocumento || 'S/D'}${p.complemento ? '-' + p.complemento : ''}`,
+              matricula: p.matricula ?? null,
+              tipo: p.rol === 'BENEFICIARIO' ? 'BENEFICIARIO' : 'TITULAR',
+              empresaNombre: p.empleador?.razonSocial ?? null,
+              causal: p.derechos?.motivo || 'Sin cobertura activa',
+              fechaBaja: null,
+              estadoEtiqueta: 'Sin Cobertura / Desafiliado',
+              enCesantia: false,
+              paciente: p,
+            });
+          }
+          for (const b of bajas) {
+            const previo = mapa.get(b.baj_persona_id);
+            mapa.set(b.baj_persona_id, {
+              personaId: b.baj_persona_id,
+              nombreCompleto: previo?.nombreCompleto || b.persona?.nombreCompleto || `Persona #${b.baj_persona_id}`,
+              ci: previo?.ci || b.persona?.numeroDocumento || 'S/D',
+              matricula: previo?.matricula || b.persona?.matricula || null,
+              tipo: b.baj_tipo,
+              empresaNombre: b.empresa?.razonSocial || previo?.empresaNombre || null,
+              causal: b.causalEtiqueta || b.baj_causal,
+              fechaBaja: b.baj_fecha_hecho_generador || b.baj_fecha_presentacion || null,
+              estadoEtiqueta: b.enCesantia ? 'Baja en Cesantía' : (b.baj_estado === 'ANULADA' ? 'Baja Anulada' : 'Baja Registrada'),
+              enCesantia: Boolean(b.enCesantia),
+              paciente: previo?.paciente,
+            });
+          }
+          // Mostrar primero las bajas formales con fecha reciente y luego el resto alfabético.
+          this.resultadosDesafiliados = Array.from(mapa.values()).sort((a, b) => {
+            if (a.fechaBaja && !b.fechaBaja) return -1;
+            if (!a.fechaBaja && b.fechaBaja) return 1;
+            if (a.fechaBaja && b.fechaBaja) return b.fechaBaja.localeCompare(a.fechaBaja);
+            return a.nombreCompleto.localeCompare(b.nombreCompleto);
+          });
+          this.buscandoAfiliados = false;
+        },
+        error: () => {
+          this.resultadosDesafiliados = [];
+          this.buscandoAfiliados = false;
+          this.toastService.error('No se pudo consultar el historial de desafiliados.');
+        },
+      });
+      return;
+    }
+
+    this.resultadosDesafiliados = [];
     this.padron.buscarPacientes({
       ...(q.length >= 2 ? { q } : {}),
       ...(this.filtroRolAfiliado !== 'TODOS' ? { rol: this.filtroRolAfiliado } : {}),
-      limit: 30,
+      derechosVigentes: true,
+      limit: 50,
     }).subscribe({
       next: res => {
         this.resultadosAfiliados = res.items;
@@ -533,6 +616,17 @@ export class AdmisionPage implements OnInit, OnDestroy {
         this.buscandoAfiliados = false;
         this.toastService.error('No se pudo consultar el padrón de Afiliaciones.');
       }
+    });
+  }
+
+  seleccionarDesafiliado(item: DesafiliadoHistorialItem): void {
+    if (item.paciente) {
+      this.seleccionarAfiliado(item.paciente);
+      return;
+    }
+    this.padron.obtenerPaciente(item.personaId).subscribe({
+      next: p => this.seleccionarAfiliado(p),
+      error: () => this.toastService.error('No se pudo cargar el detalle del asegurado desafiliado.'),
     });
   }
 

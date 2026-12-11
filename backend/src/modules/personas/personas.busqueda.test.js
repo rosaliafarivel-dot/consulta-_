@@ -85,4 +85,25 @@ describe('personas.service.listar — búsqueda por matrícula', () => {
     expect(consulta.take).toBe(5);
     expect(resultado.items.map(p => p.tiposBaja)).toEqual([['TITULAR'], ['BENEFICIARIO']]);
   });
+
+  it('separa afiliados con derechos vigentes de quienes no tienen cobertura', async () => {
+    prisma.persona.findMany.mockResolvedValue([
+      {
+        id: 1, nombres: 'JUAN', primerApellido: 'VIGENTE', fechaNacimiento: new Date('1990-01-01'),
+        afiliaciones: [{ id: 10, estado: 'ACTIVA', fechaFin: null, empresa: { id: 1, razonSocial: 'EMPRESA DEMO', nit: '100' } }],
+        relacionComoBeneficiario: [],
+      },
+      {
+        id: 2, nombres: 'MARIA', primerApellido: 'SIN_COBERTURA', fechaNacimiento: new Date('1992-01-01'),
+        afiliaciones: [],
+        relacionComoBeneficiario: [],
+      },
+    ]);
+
+    const vigentes = await service.listar({ derechosVigentes: true });
+    expect(vigentes.items.map(p => p.id)).toEqual([1]);
+
+    const desafiliados = await service.listar({ derechosVigentes: false });
+    expect(desafiliados.items.map(p => p.id)).toEqual([2]);
+  });
 });
