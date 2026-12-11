@@ -108,9 +108,10 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   try {
     creada = await prisma.$transaction(async (tx) => {
       // El helper valida que la persona pertenezca a la sede antes de autorizar
-      // el advisory lock que hace atómico el límite de una ficha diaria.
+      // el advisory lock. Se usa executeRaw porque la función de PostgreSQL
+      // retorna void y queryRaw intentaría deserializarlo como una columna.
       await sqlDeRegistro(tx, 'persona', { id: persona.id }, () =>
-        tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`
+        tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`
       );
       const reservaDelDia = await tx.reserva.findFirst({
         where: { personaId: persona.id, fecha: bloque.fecha, estado: { not: 'cancelada' } },
