@@ -1,5 +1,13 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit } from '@angular/core';
+import {
+  VisorPdfDocumento,
+  abrirVisorEnPestana,
+  crearVisorPdf,
+  descargarVisorPdf,
+  revocarVisorPdf,
+} from '../../../core/utils/pdf-visor.util';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { forkJoin, of } from 'rxjs';
@@ -34,7 +42,7 @@ interface FichaHoy {
   templateUrl: './admision.page.html',
   styleUrls: ['./admision.page.scss']
 })
-export class AdmisionPage implements OnInit {
+export class AdmisionPage implements OnInit, OnDestroy {
   tabActiva: 'afiliados' | 'fichas' | 'garantias' | 'dm11' = 'afiliados';
 
   especialidades: Especialidad[] = [];
@@ -96,6 +104,7 @@ export class AdmisionPage implements OnInit {
   };
   emitiendoDm11 = false;
   ultimoDm11Emitido: { id: number; numero: string; consultorNombre: string; tipoDerivacion: 'EXTERNA' | 'TRANSFERENCIA' } | null = null;
+  visorPdf: VisorPdfDocumento | null = null;
 
   admitiendo = false;
   admitido = false;
@@ -111,8 +120,13 @@ export class AdmisionPage implements OnInit {
     private toastService: ToastService,
     private alertController: AlertController,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private sanitizer: DomSanitizer
   ) {}
+
+  ngOnDestroy(): void {
+    revocarVisorPdf(this.visorPdf);
+  }
 
   ngOnInit(): void {
     const tabParam = this.route.snapshot.queryParamMap.get('tab');
@@ -186,15 +200,31 @@ export class AdmisionPage implements OnInit {
         this.descargandoComprobante = false;
         const blob = resp.body;
         if (!blob) return;
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+        this.mostrarVisorPdf(blob, 'Comprobante de Garantía de Carnet (File)', `Comprobante_Carnet_${carpetaId}.pdf`);
       },
       error: () => {
         this.descargandoComprobante = false;
         this.toastService.error('No se pudo generar el Comprobante de Garantía de Carnet PDF.');
       }
     });
+  }
+
+  mostrarVisorPdf(blob: Blob, titulo: string, nombreArchivo: string): void {
+    revocarVisorPdf(this.visorPdf);
+    this.visorPdf = crearVisorPdf(this.sanitizer, blob, titulo, nombreArchivo);
+  }
+
+  cerrarVisorPdf(): void {
+    revocarVisorPdf(this.visorPdf);
+    this.visorPdf = null;
+  }
+
+  descargarPdfActual(): void {
+    descargarVisorPdf(this.visorPdf);
+  }
+
+  abrirPdfNuevaPestana(): void {
+    abrirVisorEnPestana(this.visorPdf);
   }
 
   get consultorDm11Seleccionado(): ConsultorExterno | null {
@@ -281,7 +311,7 @@ export class AdmisionPage implements OnInit {
         };
         this.toastService.exito(`${esTransferencia ? 'Hoja de Transferencia' : 'Form. DM-11'} ${numero} emitido (plazo retorno 15 días).`);
         this.seleccionarAfiliado(p);
-        this.abrirPdfDm11(res.interconsulta.itc_id);
+        this.abrirPdfDm11(res.interconsulta.itc_id, numero);
       },
       error: err => {
         this.emitiendoDm11 = false;
@@ -290,14 +320,16 @@ export class AdmisionPage implements OnInit {
     });
   }
 
-  abrirPdfDm11(interconsultaId: number): void {
+  abrirPdfDm11(interconsultaId: number, codigo?: string): void {
     this.interconsultaService.descargarHojaDerivacionPdf(interconsultaId).subscribe({
       next: resp => {
         const blob = resp.body;
         if (!blob) return;
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+        const etiqueta = codigo || this.ultimoDm11Emitido?.numero || `Derivacion_${interconsultaId}`;
+        const titulo = this.dm11Form.tipoDerivacion === 'TRANSFERENCIA'
+          ? `Hoja de Transferencia Médica (${etiqueta})`
+          : `Form. DM-11 — Solicitud de Atención Externa (${etiqueta})`;
+        this.mostrarVisorPdf(blob, titulo, `${etiqueta}.pdf`);
       },
       error: () => this.toastService.error('No se pudo abrir el PDF del Form. DM-11.')
     });

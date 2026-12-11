@@ -500,4 +500,26 @@
     </ng-container>
   </div>
 </ng-container>
+
+<!-- Visor PDF integrado -->
+<div *ngIf="visorPdf as pdf" style="position: fixed; inset: 0; z-index: 9999; background: rgba(18, 14, 11, 0.86); backdrop-filter: blur(8px); display: flex; flex-direction: column; padding: 16px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px 12px 0 0; background: #2C241D; border: 1px solid rgba(238, 121, 1, 0.45); color: #F3EFE7;">
+    <strong style="font-size: 14px;">{{ pdf.titulo }}</strong>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <ion-button size="small" fill="outline" color="warning" (click)="abrirPdfNuevaPestana()">
+        <ion-icon name="open-outline" slot="start"></ion-icon>
+        Abrir en pestaña
+      </ion-button>
+      <ion-button size="small" color="warning" (click)="descargarPdfActual()">
+        <ion-icon name="download-outline" slot="start"></ion-icon>
+        Descargar PDF
+      </ion-button>
+      <ion-button size="small" color="medium" (click)="cerrarVisorPdf()">
+        <ion-icon name="close-outline" slot="start"></ion-icon>
+        Cerrar
+      </ion-button>
+    </div>
+  </div>
+  <iframe [src]="pdf.segura" [title]="pdf.titulo" style="flex: 1; width: 100%; border: 1px solid rgba(238, 121, 1, 0.45); border-top: none; border-radius: 0 0 12px 12px; background: #ffffff;"></iframe>
+</div>
 </ion-content>

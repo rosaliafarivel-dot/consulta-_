@@ -1,10 +1,18 @@
 import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import {
+  VisorPdfDocumento,
+  abrirVisorEnPestana,
+  crearVisorPdf,
+  descargarVisorPdf,
+  revocarVisorPdf,
+} from '../../../core/utils/pdf-visor.util';
+import {
   esMedicinaGeneralEsp,
   especialidadesDestinoPermitidas,
   puedeDerivarAExterno
 } from '../../../core/utils/derivaciones-consulta.util';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
@@ -36,7 +44,7 @@ interface PacienteAtendido {
   templateUrl: './interconsultas.page.html',
   styleUrls: ['./interconsultas.page.scss']
 })
-export class InterconsultasPage implements OnInit {
+export class InterconsultasPage implements OnInit, OnDestroy {
   especialidades: Especialidad[] = [];
   get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
   consultoresExternos: ConsultorExterno[] = [];
@@ -46,6 +54,7 @@ export class InterconsultasPage implements OnInit {
   enviada = false;
   ultimaCreada: Interconsulta | null = null;
   generandoPdf = false;
+  visorPdf: VisorPdfDocumento | null = null;
 
   form = {
     tipoDerivacion: 'INTERNA' as 'INTERNA' | 'EXTERNA' | 'TRANSFERENCIA',
@@ -102,8 +111,13 @@ export class InterconsultasPage implements OnInit {
     private reservaService: ReservaService,
     private authService: AuthService,
     private toastService: ToastService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private sanitizer: DomSanitizer
   ) {}
+
+  ngOnDestroy(): void {
+    revocarVisorPdf(this.visorPdf);
+  }
 
   ngOnInit(): void {
     this.paciente = this.pacienteContexto.pacienteActual;
@@ -377,15 +391,30 @@ export class InterconsultasPage implements OnInit {
         this.generandoPdf = false;
         const blob = resp.body;
         if (!blob) return;
-        const url = window.URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+        const ic = this.interconsultas.find(i => i.itc_id === interconsultaId) ?? this.seleccionada ?? this.ultimaCreada;
+        const codigo = ic?.itc_numero_dm11 || ic?.itc_codigo_derivacion || `Derivacion_${interconsultaId}`;
+        const titulo = `${this.etiquetaPdfDerivacion(ic?.itc_tipo_derivacion)} — ${codigo}`;
+        revocarVisorPdf(this.visorPdf);
+        this.visorPdf = crearVisorPdf(this.sanitizer, blob, titulo, `${codigo}.pdf`);
       },
       error: err => {
         this.generandoPdf = false;
         this.toastService.error(err?.error?.error?.message ?? 'No se pudo generar la Hoja de Derivación PDF.');
       }
     });
+  }
+
+  cerrarVisorPdf(): void {
+    revocarVisorPdf(this.visorPdf);
+    this.visorPdf = null;
+  }
+
+  descargarPdfActual(): void {
+    descargarVisorPdf(this.visorPdf);
+  }
+
+  abrirPdfNuevaPestana(): void {
+    abrirVisorEnPestana(this.visorPdf);
   }
 
   guardarConsultorExterno(): void {
