@@ -22,6 +22,8 @@ export interface DatosCarnet {
   /** "TITULAR" o el parentesco ("HIJO/A", "CÓNYUGE"…). */
   rotulo: string;
   nombreCompleto: string;
+  apellidos?: string;
+  nombres?: string;
   matricula: string | null;
   documento: string | null;
   regional: string;
@@ -33,6 +35,8 @@ export interface DatosCarnet {
   telefonoReferencia: string | null;
   /** Solo en el carnet de beneficiario. */
   titularNombre: string | null;
+  titularApellidos?: string | null;
+  titularNombres?: string | null;
   titularMatricula: string | null;
   emitido: string;
   valido: string;
@@ -117,7 +121,8 @@ export function telefonoReferenciaValido(valor: string): boolean {
 }
 
 function armar(
-  base: Pick<DatosCarnet, 'tipo' | 'rotulo' | 'titularNombre' | 'titularMatricula'>,
+  base: Pick<DatosCarnet, 'tipo' | 'rotulo' | 'titularNombre' | 'titularMatricula'>
+    & Partial<Pick<DatosCarnet, 'titularApellidos' | 'titularNombres'>>,
   p: Paciente, afiliacion: Afiliacion | null, empleador: string | null, hoy: Date, c: ComplementosCarnet,
 ): DatosCarnet {
   const sinQr = {
@@ -125,6 +130,8 @@ function armar(
     fechaBaja: p.fechaBajaCarnet?.slice(0,10).split('-').reverse().join('/') ?? null,
     fechaCesantia: p.fechaCesantiaCarnet?.slice(0,10).split('-').reverse().join('/') ?? null,
     nombreCompleto: nombreParaCarnet(p),
+    apellidos: nombreSinTildes([p.primerApellido, p.segundoApellido].filter(Boolean).join(' ')),
+    nombres: nombreSinTildes(p.nombres),
     matricula: p.matricula ?? null,
     documento: formatearDocumento(p),
     regional: afiliacion?.regional?.trim() || p.regional?.trim() || REGIONAL_POR_DEFECTO,
@@ -146,7 +153,11 @@ export function datosCarnetTitular(
   p: Paciente, afiliacion: Afiliacion | null, hoy = new Date(), complementos: ComplementosCarnet = {},
 ): DatosCarnet {
   const empleador = p.empleador?.razonSocial ?? afiliacion?.empleador?.razonSocial ?? null;
-  return armar({ tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null, titularMatricula: p.matricula ?? null },
+  return armar({
+    tipo: 'asegurado', rotulo: 'TITULAR', titularNombre: null, titularMatricula: p.matricula ?? null,
+    titularApellidos: nombreSinTildes([p.primerApellido, p.segundoApellido].filter(Boolean).join(' ')),
+    titularNombres: nombreSinTildes(p.nombres),
+  },
     p, afiliacion, empleador, hoy, complementos);
 }
 
@@ -160,6 +171,8 @@ export function datosCarnetBeneficiario(
     {
       tipo: 'beneficiario', rotulo: parentesco.toUpperCase(), titularNombre: nombreParaCarnet(titular),
       titularMatricula: titular.matricula ?? null,
+      titularApellidos: nombreSinTildes([titular.primerApellido, titular.segundoApellido].filter(Boolean).join(' ')),
+      titularNombres: nombreSinTildes(titular.nombres),
     },
     b, afiliacionTitular, empleador, hoy, complementos,
   );

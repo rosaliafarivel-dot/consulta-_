@@ -98,7 +98,37 @@
               <div *ngIf="p.titularNombre"><dt>Titular</dt><dd>{{ p.titularNombre }}</dd></div>
               <div *ngIf="p.enteGestor"><dt>Ente gestor</dt><dd>{{ p.enteGestor }}</dd></div>
               <div *ngIf="p.empleador"><dt>Entidad empleadora</dt><dd>{{ p.empleador.razonSocial }}</dd></div>
+              <ng-container *ngIf="p.afiliacionActual as afiliacion">
+                <div><dt>Matrícula del asegurado</dt><dd>{{ p.matricula || 'Sin matrícula' }}</dd></div>
+                <div><dt>Ocupación</dt><dd>{{ afiliacion.ocupacion || 'Sin dato' }}</dd></div>
+                <div><dt>Fecha de ingreso al trabajo</dt><dd>{{ afiliacion.fechaIngresoTrabajo | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+                <div><dt>Fecha de afiliación</dt><dd>{{ afiliacion.fechaAfiliacion | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+                <div><dt>Fecha de baja</dt><dd>{{ afiliacion.fechaBaja ? (afiliacion.fechaBaja | date:'dd/MM/yyyy':'UTC') : '—' }}</dd></div>
+                <div><dt>Fecha de cesantía</dt><dd>{{ afiliacion.fechaCesantia ? (afiliacion.fechaCesantia | date:'dd/MM/yyyy':'UTC') : '—' }}</dd></div>
+                <div><dt>Salario mensual</dt><dd>{{ afiliacion.salarioMensual != null ? ('Bs ' + (afiliacion.salarioMensual | number:'1.2-2')) : 'Sin dato' }}</dd></div>
+                <div><dt>Observación</dt><dd>{{ afiliacion.observacion || '—' }}</dd></div>
+              </ng-container>
             </dl>
+          </app-section-card>
+
+          <ion-button fill="outline" [disabled]="emitiendoInforme" (click)="imprimirInforme()">
+            {{ emitiendoInforme ? 'Preparando informe…' : 'Imprimir informe de vigencia' }}
+          </ion-button>
+
+          <app-section-card *ngIf="p.rol === 'TITULAR'" titulo="Beneficiarios">
+            <div class="tabla-beneficiarios-scroll" role="region" aria-label="Beneficiarios del titular" tabindex="0">
+              <table class="tabla-beneficiarios">
+                <thead><tr><th>Matrícula</th><th>Nombre</th><th>Parentesco</th><th>Fecha nacimiento</th><th>Observación</th><th>Extinción</th><th>Estado</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let b of beneficiarios">
+                    <td>{{ b.matricula || '—' }}</td><td>{{ b.nombreCompleto }}</td><td>{{ b.parentesco || '—' }}</td>
+                    <td>{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ b.observacionRelacion || '—' }}</td>
+                    <td>{{ b.fechaExtincion ? (b.fechaExtincion | date:'dd/MM/yyyy':'UTC') : '—' }}</td><td>{{ b.estadoRelacion }}</td>
+                  </tr>
+                  <tr *ngIf="!beneficiarios.length"><td colspan="7">Sin beneficiarios registrados.</td></tr>
+                </tbody>
+              </table>
+            </div>
           </app-section-card>
 
           <!-- Las tres dimensiones se muestran por separado, como exige la normativa. -->

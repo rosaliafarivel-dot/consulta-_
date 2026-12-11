@@ -34,6 +34,8 @@ export class ReportesAfiliacionPage implements OnInit {
   periodoCuadro = new Intl.DateTimeFormat('en-CA', {timeZone:'America/La_Paz',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).slice(0,7);
   generandoCuadro = false;
   errorCuadro = '';
+  generandoBajas = false;
+  errorBajas = '';
   tablas: TablaCuadroAfiliacion[] = [];
   tabla?: TablaCuadroAfiliacion;
   paginaTabla = 1;
@@ -82,6 +84,25 @@ export class ReportesAfiliacionPage implements OnInit {
         this.generandoCuadro = false;
       },
       error: () => { this.errorCuadro = 'No se pudo generar el cuadro de afiliación.'; this.generandoCuadro = false; },
+    });
+  }
+
+  descargarCorrelativosBajas(): void {
+    if (!/^\d{4}-\d{2}$/.test(this.periodoCuadro) || this.generandoBajas) return;
+    const [gestion, mes] = this.periodoCuadro.split('-').map(Number);
+    this.generandoBajas = true;
+    this.errorBajas = '';
+    this.padron.reporteCorrelativosBajas(gestion, mes).subscribe({
+      next: archivo => {
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `bajas-correlativos-${this.periodoCuadro}.xlsx`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        this.generandoBajas = false;
+      },
+      error: () => { this.generandoBajas = false; this.errorBajas = 'No se pudo generar el reporte de bajas.'; },
     });
   }
   busqueda = '';

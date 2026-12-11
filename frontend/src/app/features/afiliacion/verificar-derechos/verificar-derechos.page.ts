@@ -3,12 +3,13 @@ import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
-import { ResultadoDerechos } from '../../../core/models/persona.model';
+import { PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
 import {
   ETIQUETA_AFILIACION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO, ETIQUETA_RELACION,
   TIPOS_DOCUMENTO, TONO_AFILIACION, TONO_IDENTIDAD, TONO_RELACION,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
+import { imprimirDocumento } from '../../enfermeria/print-document';
 
 /**
  * Verificación de derechos. Cubre tanto titulares como beneficiarios, porque
@@ -30,6 +31,10 @@ export class VerificarDerechosPage {
   resultado: ResultadoDerechos | null = null;
   verificando = false;
   error = '';
+  folioInforme: string | null = null;
+  emitiendoInforme = false;
+  beneficiarios: PacienteBeneficiario[] = [];
+  cargandoBeneficiarios = false;
   private consultaActual = 0;
 
   readonly abrirBajas: boolean;
@@ -67,6 +72,19 @@ export class VerificarDerechosPage {
       next: resultado => {
         if (idConsulta !== this.consultaActual) return;
         this.resultado = resultado;
+        this.beneficiarios = [];
+        const titular = resultado.paciente;
+        if (titular?.rol === 'TITULAR') {
+          this.cargandoBeneficiarios = true;
+          this.padron.beneficiariosDe(titular.id, true).subscribe(filas => {
+            if (this.resultado?.paciente?.id === titular.id) {
+              this.beneficiarios = filas;
+              this.cargandoBeneficiarios = false;
+            }
+          }, () => {
+            if (this.resultado?.paciente?.id === titular.id) this.cargandoBeneficiarios = false;
+          });
+        } else this.cargandoBeneficiarios = false;
         this.verificando = false;
       },
       error: () => {
@@ -84,6 +102,8 @@ export class VerificarDerechosPage {
     this.complemento = '';
     this.resultado = null;
     this.error = '';
+    this.beneficiarios = [];
+    this.cargandoBeneficiarios = false;
   }
 
   // El estado de identidad se muestra aparte del de afiliación a propósito: una
@@ -121,5 +141,43 @@ export class VerificarDerechosPage {
   get parentescoLegible(): string {
     const parentesco = this.resultado?.paciente?.parentesco;
     return parentesco ? ETIQUETA_PARENTESCO[parentesco] : '';
+  }
+
+  imprimirInforme(): void {
+    const paciente = this.resultado?.paciente;
+    if (!paciente || this.emitiendoInforme) return;
+    this.emitiendoInforme = true;
+    this.padron.correlativoInformeVigencia().subscribe({
+      next: folio => {
+        this.folioInforme = folio;
+        const afiliacion = paciente.afiliacionActual;
+        const escapar = (valor: unknown) => String(valor ?? '—').replace(/[&<>"']/g, caracter => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[caracter] ?? caracter));
+        const filas = [
+          ['Matrícula del asegurado', paciente.matricula || 'Sin matrícula'],
+          ['Ocupación', afiliacion?.ocupacion || 'Sin dato'],
+          ['Fecha de ingreso al trabajo', afiliacion?.fechaIngresoTrabajo || 'Sin dato'],
+          ['Fecha de afiliación', afiliacion?.fechaAfiliacion || 'Sin dato'],
+          ['Estado', afiliacion?.estado || this.textoAfiliacion],
+          ['Fecha de baja', afiliacion?.fechaBaja || '—'],
+          ['Fecha de cesantía', afiliacion?.fechaCesantia || '—'],
+          ['Salario mensual', afiliacion?.salarioMensual == null ? 'Sin dato' : 'Bs ' + Number(afiliacion.salarioMensual).toFixed(2)],
+          ['Observación', afiliacion?.observacion || '—'],
+        ];
+        const tablaBeneficiarios = paciente.rol === 'TITULAR'
+          ? `<h2>Beneficiarios</h2><table><thead><tr><th>Matrícula</th><th>Nombre</th><th>Parentesco</th><th>Nacimiento</th><th>Observación</th><th>Extinción</th><th>Estado</th></tr></thead><tbody>
+            ${this.beneficiarios.map(b=>`<tr><td>${escapar(b.matricula)}</td><td>${escapar(b.nombreCompleto)}</td><td>${escapar(b.parentesco)}</td><td>${escapar(b.fechaNacimiento)}</td><td>${escapar(b.observacionRelacion)}</td><td>${escapar(b.fechaExtincion)}</td><td>${escapar(b.estadoRelacion)}</td></tr>`).join('')}</tbody></table>`
+          : '';
+        const html = `<h1>INFORME DE VIGENCIA DE DERECHOS</h1><p>Correlativo: ${escapar(folio)}</p>
+          <p>Fecha de emisión: ${escapar(new Date().toLocaleDateString('es-BO'))}</p>
+          <h2>Datos del asegurado</h2><p><strong>${escapar(paciente.nombreCompleto)}</strong></p>
+          <p>Documento: ${escapar(paciente.tipoDocumento)} ${escapar(paciente.numeroDocumento)}</p>
+          <table><tbody>${filas.map(([a,b])=>`<tr><th>${escapar(a)}</th><td>${escapar(b)}</td></tr>`).join('')}</tbody></table>${tablaBeneficiarios}`;
+        imprimirDocumento('Informe de vigencia de derechos · ' + folio, html, 'portrait');
+        this.emitiendoInforme = false;
+      },
+      error: () => { this.emitiendoInforme = false; this.error = 'No se pudo generar el correlativo del informe.'; },
+    });
   }
 }

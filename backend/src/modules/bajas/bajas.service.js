@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const auditoria = require('../../utils/auditoria-afiliacion');
 const reglas = require('../../utils/baja');
+const ExcelJS = require('exceljs');
 
 /**
  * Trámite de baja.
@@ -503,7 +504,57 @@ const nombreDe = (p) => (p
   ? `${[p.primerApellido, p.segundoApellido].filter(Boolean).join(' ')}, ${p.nombres}`
   : null);
 
+async function reporteCorrelativos({ gestion, mes }) {
+  const anio = Number(gestion), mesCorte = Number(mes);
+  if (!/^\d{4}$/.test(String(gestion)) || !Number.isInteger(anio) || anio < 1900 || anio > 2100 ||
+      !Number.isInteger(mesCorte) || mesCorte < 1 || mesCorte > 12) {
+    throw new ApiError(400, 'periodo_invalido', 'Seleccione una gestión y un mes válidos');
+  }
+  const filas = await prisma.baja.findMany({
+    where: { estado: 'REGISTRADA', fechaPresentacion: { gte: new Date(Date.UTC(anio, mesCorte - 1, 1)), lt: new Date(Date.UTC(anio, mesCorte, 1)) } },
+    include: { persona: { select: { numeroDocumento: true, matricula: true, nombres: true, primerApellido: true, segundoApellido: true } },
+      empresa: { select: { razonSocial: true, numeroPatronal: true } } },
+    orderBy: [{ fechaPresentacion: 'asc' }, { id: 'asc' }],
+  });
+  const libro = new ExcelJS.Workbook();
+  const diario = libro.addWorksheet('Bajas diarias');
+  diario.addRow(['Fecha', 'Total', 'Empresas · titulares', 'Afiliados · beneficiarios']);
+  const porDia = new Map();
+  const porTipo = new Map();
+  for (const baja of filas) {
+    const dia = baja.fechaPresentacion.toISOString().slice(0, 10);
+    if (!porDia.has(dia)) porDia.set(dia, { total: 0, titulares: 0, beneficiarios: 0 });
+    const grupoDia = porDia.get(dia);
+    grupoDia.total++;
+    const esTitular = baja.tipo === 'TITULAR';
+    grupoDia[esTitular ? 'titulares' : 'beneficiarios']++;
+    const etiqueta = esTitular ? 'Empresas · titulares' : 'Afiliados · beneficiarios';
+    porTipo.set(etiqueta, (porTipo.get(etiqueta) || 0) + 1);
+  }
+  for (const [dia, grupo] of porDia) diario.addRow([dia, grupo.total, grupo.titulares, grupo.beneficiarios]);
+  const mensual = libro.addWorksheet('Bajas mensuales');
+  mensual.addRow(['Grupo', 'Total']);
+  for (const [grupo, total] of porTipo) mensual.addRow([grupo, total]);
+  const detalle = libro.addWorksheet('Detalle');
+  detalle.addRow(['Correlativo', 'Fecha de presentación', 'Grupo', 'Afiliado', 'Documento', 'Matrícula', 'Empresa', 'N.º patronal', 'Causal', 'Estado']);
+  for (const baja of filas) {
+    detalle.addRow([
+      `BAJ-${anio}-${String(baja.id).padStart(6, '0')}`, baja.fechaPresentacion.toISOString().slice(0, 10),
+      baja.tipo === 'TITULAR' ? 'Empresa · titular' : 'Afiliado · beneficiario',
+      nombreDe(baja.persona), baja.persona.numeroDocumento, baja.persona.matricula,
+      baja.empresa?.razonSocial, baja.empresa?.numeroPatronal, baja.causal, baja.estado,
+    ]);
+  }
+  for (const hoja of libro.worksheets) {
+    hoja.getRow(1).font = { bold: true };
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    hoja.columns.forEach(col => { col.width = Math.min(55, Math.max(14, ...col.values.slice(1, 80).map(v => String(v ?? '').length + 2))); });
+    hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hoja.columnCount } };
+  }
+  return libro.xlsx.writeBuffer();
+}
+
 module.exports = {
-  listar, obtener, catalogo, crear, anular, vencimientos, prorrogarPorEstudios,
+  reporteCorrelativos, listar, obtener, catalogo, crear, anular, vencimientos, prorrogarPorEstudios,
   mapBaja, ESTADOS,
 };

@@ -208,6 +208,18 @@ function mapPaciente(persona) {
     empleador: afiliacionPropia?.empleador
       ? { id: afiliacionPropia.empleador.id, razonSocial: afiliacionPropia.empleador.razonSocial }
       : null,
+    afiliacionActual: afiliacionPropia || afiliacionCerrada ? {
+      id: (afiliacionPropia || afiliacionCerrada).id,
+      condicion: (afiliacionPropia || afiliacionCerrada).condicion,
+      ocupacion: (afiliacionPropia || afiliacionCerrada).cargo ?? null,
+      fechaIngresoTrabajo: (afiliacionPropia || afiliacionCerrada).fechaIngresoTrabajo || (afiliacionPropia || afiliacionCerrada).fechaInicio,
+      fechaAfiliacion: (afiliacionPropia || afiliacionCerrada).fechaInicio,
+      fechaBaja: (afiliacionPropia || afiliacionCerrada).fechaFin,
+      fechaCesantia: (afiliacionPropia || afiliacionCerrada).cesantiaHasta ?? null,
+      salarioMensual: (afiliacionPropia || afiliacionCerrada).totalGanado ?? null,
+      estado: (afiliacionPropia || afiliacionCerrada).estado,
+      observacion: (afiliacionPropia || afiliacionCerrada).motivo ?? null,
+    } : null,
 
     derechos: calcularDerechos({
       afiliacionPropia,

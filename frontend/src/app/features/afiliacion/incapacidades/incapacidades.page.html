@@ -2,10 +2,64 @@
   <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
     <div class="barra" *ngIf="!nueva">
       <ion-button fill="outline" (click)="verKardex = !verKardex; buscarKardex(null)">Kardex de bajas temporales</ion-button>
+      <ion-input type="month" aria-label="Mes del reporte de incapacidades" [(ngModel)]="periodoReporte"></ion-input>
+      <ion-button fill="outline" [disabled]="generandoReporte || !periodoReporte" (click)="descargarReporteMensual()">
+        {{ generandoReporte ? 'Generando reporte…' : 'Reporte mensual de incapacidades' }}
+      </ion-button>
       <ion-button (click)="verKardex = false; abrirFormulario()">
         <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nuevo certificado
       </ion-button>
     </div>
+
+    <form class="panel formulario" *ngIf="correccion as certificado" (ngSubmit)="guardarCorreccion()">
+      <h2>Corregir certificado {{ certificado.numeroCertificado }}</h2>
+      <p class="ayuda">La justificación y los valores anteriores y nuevos se guardarán en el historial del certificado.</p>
+      <div class="campos">
+        <app-form-field label="Contingencia">
+          <ion-select name="correccionContingencia" interface="popover" [(ngModel)]="formularioCorreccion.tipoContingenciaId" [disabled]="guardando || !catalogoCorreccion">
+            <ion-select-option *ngFor="let opcion of catalogoCorreccion?.contingencias" [value]="opcion.id">{{ opcion.nombre }}</ion-select-option>
+          </ion-select>
+        </app-form-field>
+        <app-form-field *ngIf="maternidadCorreccion" label="Etapa de maternidad">
+          <ion-select name="correccionEtapa" [(ngModel)]="formularioCorreccion.etapaMaternidad" [disabled]="guardando">
+            <ion-select-option value="PRENATAL">Prenatal</ion-select-option><ion-select-option value="POSNATAL">Posnatal</ion-select-option>
+          </ion-select>
+        </app-form-field>
+        <app-form-field label="Tipo de baja">
+          <ion-select name="correccionTipoBaja" [(ngModel)]="formularioCorreccion.tipoBaja" [disabled]="guardando">
+            <ion-select-option value="PRIMERA">Primera baja</ion-select-option><ion-select-option value="CONTINUA">Baja continua</ion-select-option>
+          </ion-select>
+        </app-form-field>
+        <app-form-field label="Médico">
+          <ion-select name="correccionMedico" interface="popover" [(ngModel)]="formularioCorreccion.medicoId" [disabled]="guardando || !catalogoCorreccion">
+            <ion-select-option *ngFor="let medico of catalogoCorreccion?.medicos" [value]="medico.id">
+              {{ medico.apellidoPaterno }} {{ medico.apellidoMaterno }} {{ medico.nombre }}
+            </ion-select-option>
+          </ion-select>
+        </app-form-field>
+        <app-form-field label="Fecha de inicio" [required]="true">
+          <ion-input type="date" name="correccionInicio" [(ngModel)]="formularioCorreccion.fechaInicio" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Fecha de fin" [required]="true">
+          <ion-input type="date" name="correccionFin" [(ngModel)]="formularioCorreccion.fechaFin" [min]="formularioCorreccion.fechaInicio" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Diagnóstico clínico">
+          <ion-input name="correccionDiagnostico" [(ngModel)]="formularioCorreccion.diagnosticoTexto" [disabled]="guardando"></ion-input>
+        </app-form-field>
+        <app-form-field label="Justificación de la modificación" [required]="true">
+          <ion-textarea name="correccionJustificacion" rows="3" minlength="10" maxlength="1000"
+            [(ngModel)]="formularioCorreccion.justificacion" [disabled]="guardando"></ion-textarea>
+        </app-form-field>
+      </div>
+      <div class="barra">
+        <ion-button type="button" fill="outline" [disabled]="guardando" (click)="correccion = null">Cancelar</ion-button>
+        <ion-button type="submit" [disabled]="guardando || !catalogoCorreccion || !formularioCorreccion.tipoContingenciaId ||
+          !formularioCorreccion.medicoId || !formularioCorreccion.tipoBaja || !formularioCorreccion.fechaInicio || !formularioCorreccion.fechaFin ||
+          formularioCorreccion.fechaFin < formularioCorreccion.fechaInicio || formularioCorreccion.justificacion.trim().length < 10">
+          {{ guardando ? 'Guardando…' : 'Guardar corrección' }}
+        </ion-button>
+      </div>
+    </form>
 
     <section class="panel" *ngIf="verKardex && !nueva">
       <h2>Kardex de bajas temporales</h2>
@@ -140,6 +194,11 @@
                                     [color]="a === 'anular' ? 'danger' : 'primary'" [disabled]="accionEnCurso"
                                     (click)="ejecutar(i, a)">{{ etiqueta(a) }}</ion-button>
                       </div>
+                      <ion-button *ngIf="i.estado !== 'BORRADOR' && i.estado !== 'ANULADA'" size="small" fill="outline" (click)="imprimirCit(i)">
+                        Imprimir CIT
+                      </ion-button>
+                      <ion-button *ngIf="puedeCorregir && i.estado !== 'ANULADA'" size="small" fill="outline"
+                        [disabled]="guardando" (click)="abrirCorreccion(i)">Corregir con justificación</ion-button>
                       <ng-template #sinAcciones>—</ng-template>
                     </td>
                   </tr>

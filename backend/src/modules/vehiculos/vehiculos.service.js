@@ -35,7 +35,7 @@ function normalizarVehiculo(entrada = {}, { parcial = false } = {}) {
   };
 
   if (requerido('veh_placa')) d.placa = textoRequerido(entrada.veh_placa, 'La placa').toUpperCase();
-  if (requerido('veh_marca')) d.marca = textoRequerido(entrada.veh_marca, 'La marca');
+  if (requerido('veh_marca')) d.marca = textoRequerido(entrada.veh_marca, 'La marca').toUpperCase();
   if (requerido('veh_modelo')) d.modelo = textoRequerido(entrada.veh_modelo, 'El modelo');
 
   if (requerido('veh_anio')) {
@@ -48,8 +48,8 @@ function normalizarVehiculo(entrada = {}, { parcial = false } = {}) {
     d.tipo = tipo;
   }
   if (tiene('veh_color')) d.color = textoOpcional(entrada.veh_color);
-  if (tiene('veh_numero_motor')) d.numeroMotor = textoOpcional(entrada.veh_numero_motor);
-  if (tiene('veh_numero_chasis')) d.numeroChasis = textoOpcional(entrada.veh_numero_chasis);
+  if (tiene('veh_numero_motor')) d.numeroMotor = textoOpcional(entrada.veh_numero_motor)?.toUpperCase() ?? null;
+  if (tiene('veh_numero_chasis')) d.numeroChasis = textoOpcional(entrada.veh_numero_chasis)?.toUpperCase() ?? null;
   if (tiene('veh_capacidad_pasajeros')) {
     d.capacidadPasajeros = texto(entrada.veh_capacidad_pasajeros) === ''
       ? null

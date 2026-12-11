@@ -38,6 +38,15 @@
           <p role="alert" *ngIf="errorCuadro">{{ errorCuadro }}</p>
         </div>
       </app-section-card>
+      <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Correlativos de bajas">
+        <div class="reporte-panel">
+          <p>Incluye el resumen diario, el total mensual por empresas y afiliados, y el detalle de registros del mes seleccionado arriba.</p>
+          <ion-button [disabled]="generandoBajas || !periodoCuadro" (click)="descargarCorrelativosBajas()">
+            {{ generandoBajas ? 'Generando…' : 'Descargar reporte de bajas' }}
+          </ion-button>
+          <p class="error" role="alert" *ngIf="errorBajas">{{ errorBajas }}</p>
+        </div>
+      </app-section-card>
       <ion-segment *ngIf="!desdeFichaTitular" [value]="vista" aria-label="Tipo de reporte"
         (ionChange)="vista = $event.detail.value === 'familiar' ? 'familiar' : 'mensual'; vista === 'mensual' && !tablas.length && !cargandoTablas && consultarTablas()">
         <ion-segment-button value="mensual"><ion-label>Cuadro mensual</ion-label></ion-segment-button>

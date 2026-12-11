@@ -126,3 +126,13 @@
   color: var(--text-secondary);
   line-height: 1.5;
 }
+
+.tabla-beneficiarios-scroll { max-width: 100%; overflow-x: auto; }
+.tabla-beneficiarios { min-width: 58rem; width: 100%; border-collapse: collapse; }
+.tabla-beneficiarios th, .tabla-beneficiarios td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--glass-border-soft);
+  text-align: start;
+  vertical-align: top;
+}
+.tabla-beneficiarios th { background: var(--surface-sunken); color: var(--text-secondary); }

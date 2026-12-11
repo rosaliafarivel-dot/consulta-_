@@ -76,6 +76,11 @@ export interface Paciente {
   enteGestor?: string | null;
   regional?: string | null;
   empleador?: { id: number; razonSocial: string } | null;
+  afiliacionActual?: {
+    id: number; condicion: string; ocupacion: string | null; fechaIngresoTrabajo: string;
+    fechaAfiliacion: string; fechaBaja: string | null; fechaCesantia: string | null;
+    salarioMensual: number | null; estado: string; observacion: string | null;
+  } | null;
 
   derechos: Derechos;
 }
@@ -84,6 +89,8 @@ export interface Paciente {
 export interface PacienteBeneficiario extends Paciente {
   relacionId: number;
   estadoRelacion: EstadoRelacion;
+  fechaExtincion?: string | null;
+  observacionRelacion?: string | null;
 }
 
 export interface Afiliacion {
@@ -102,6 +109,7 @@ export interface Afiliacion {
   cargo?: string | null;
   regional?: string | null;
   fechaInicio: string;
+  fechaIngresoTrabajo?: string | null;
   fechaFin: string | null;
   estado: EstadoAfiliacion;
   motivo?: string | null;

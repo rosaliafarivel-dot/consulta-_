@@ -102,6 +102,7 @@ function mapAfiliacion(a) {
     cargo: a.cargo,
     regional: normalizarRegional(a.regional),
     fechaInicio: a.fechaInicio,
+    fechaIngresoTrabajo: a.fechaIngresoTrabajo ?? a.fechaInicio,
     fechaFin: a.fechaFin,
     estado: a.estado,
     motivo: a.motivo,
@@ -140,6 +141,12 @@ function validar(d, { requierePersona = true } = {}) {
     throw new ApiError(400, 'empleador_requerido', 'Un afiliado TRABAJADOR debe tener entidad empleadora');
   }
   if (!d.fechaInicio) throw new ApiError(400, 'datos_invalidos', 'fechaInicio es requerida');
+  if (d.fechaIngresoTrabajo) {
+    const fechaIngreso = soloFecha(d.fechaIngresoTrabajo);
+    if (!Number.isFinite(fechaIngreso.getTime()) || fechaIngreso.toISOString().slice(0, 10) !== String(d.fechaIngresoTrabajo).slice(0, 10)) {
+      throw new ApiError(400, 'fecha_invalida', 'La fecha de ingreso al trabajo no es válida');
+    }
+  }
 }
 
 /** El empleador es obligatorio para trabajador y opcional para las demás condiciones. */
@@ -163,7 +170,8 @@ function datosIniciales(datos) {
     condicion: datos.condicion, condicionDetalle: datoDeCondicion(datos.condicion, datos),
 
     totalGanado: totalGanadoDesde(datos.totalGanado), cargo: mayusculas(datos.cargo), regional: normalizarRegional(mayusculas(datos.regional)),
-    fechaInicio, estado: 'ACTIVA', motivo: texto(datos.motivo),
+    fechaInicio, fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
+    estado: 'ACTIVA', motivo: texto(datos.motivo),
   };
 }
 
@@ -198,6 +206,7 @@ async function crear(datos, req, db = prisma) {
         cargo: mayusculas(datos.cargo),
         regional: normalizarRegional(mayusculas(datos.regional)),
         fechaInicio: soloFecha(datos.fechaInicio),
+        fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
         estado: ESTADOS.includes(datos.estado) ? datos.estado : 'ACTIVA',
         motivo: datos.motivo ?? null,
       },
@@ -225,7 +234,7 @@ async function crear(datos, req, db = prisma) {
  * cambiarlos in situ borraría el historial que exige la normativa. Para ellos
  * están `cambiarEmpleador` y `desafiliar`.
  */
-const CAMPOS_CORREGIBLES = ['enteGestor', 'numeroPatronal', 'cargo', 'regional', 'condicionDetalle', 'totalGanado', 'nroResolucionAsuss'];
+const CAMPOS_CORREGIBLES = ['enteGestor', 'numeroPatronal', 'cargo', 'regional', 'condicionDetalle', 'totalGanado', 'nroResolucionAsuss', 'fechaIngresoTrabajo'];
 
 /** Corrección de un dato mal tipeado en la afiliación vigente. */
 async function actualizar(id, datos, req, db = prisma) {
@@ -242,6 +251,13 @@ async function actualizar(id, datos, req, db = prisma) {
     if (campo === 'totalGanado') data[campo] = totalGanadoDesde(datos[campo]);
     else if (campo === 'regional') data[campo] = normalizarRegional(mayusculas(datos[campo]));
     else if (campo === 'cargo') data[campo] = mayusculas(datos[campo]);
+    else if (campo === 'fechaIngresoTrabajo') {
+      const fecha = soloFecha(datos[campo]);
+      if (!datos[campo] || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== String(datos[campo]).slice(0, 10)) {
+        throw new ApiError(400, 'fecha_invalida', 'La fecha de ingreso al trabajo no es válida');
+      }
+      data[campo] = fecha;
+    }
     else data[campo] = texto(datos[campo]);
   });
   if (data.enteGestor === null) {
@@ -326,6 +342,7 @@ async function cambiarEmpleador(personaId, datos, req) {
         cargo: mayusculas(datos.cargo),
         regional: normalizarRegional(mayusculas(datos.regional)) ?? vigenteActual.regional,
         fechaInicio: inicioNuevo,
+        fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
         estado: 'ACTIVA',
       },
       include: { empleador: true },

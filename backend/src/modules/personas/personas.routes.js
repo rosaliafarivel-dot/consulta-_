@@ -13,6 +13,7 @@ const puedeEscribir = requireRole('admin', 'recepcionista');
 
 router.get('/', authJwt, controller.listar);
 router.get('/verificar-derechos', authJwt, controller.verificarDerechos);
+router.post('/informe-vigencia/correlativo', authJwt, controller.correlativoInformeVigencia);
 router.get('/sugerencias-reserva', authJwt, controller.sugerenciasReserva);
 router.get('/matricula-previa', authJwt, puedeEscribir, controller.preverMatricula);
 router.get('/precarga-planilla', authJwt, puedeEscribir, asyncHandler(async (req, res) => {

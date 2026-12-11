@@ -4,7 +4,15 @@ import { Observable, of, catchError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
-export interface Incapacidad { id: number; numeroCertificado: string; estado: string; fechaInicio: string; fechaFin: string; cantidadDias: number; asegurado?: { nombreCompleto: string; documento?: string | null; matricula?: string | null } | null; empresa?: { razonSocial: string } | null; contingencia?: { nombre: string } | null; accionesPosibles: string[]; }
+export interface Incapacidad {
+  id: number; numeroCertificado: string; numeroFormulario?: string | null; estado: string;
+  fechaEmision?: string; fechaInicio: string; fechaFin: string; cantidadDias: number;
+  tipoBaja?: string | null; etapaMaternidad?: string | null; tipoContingenciaId?: number; diagnosticoTexto?: string | null; observacion?: string | null;
+  asegurado?: { nombreCompleto: string; documento?: string | null; matricula?: string | null } | null;
+  empresa?: { razonSocial: string; nit?: string | null } | null;
+  medico?: { id: number; nombre: string; apellidoPaterno?: string | null; apellidoMaterno?: string | null; registroProfesional?: string | null } | null;
+  contingencia?: { id: number; codigo: string; nombre: string } | null; accionesPosibles: string[];
+}
 export interface CatalogoIncapacidad { contingencias: Array<{ id: number; codigo: string; nombre: string }>; medicos: Array<{ id: number; nombre: string; apellidoPaterno: string; apellidoMaterno: string }>; empresas: Array<{ id: number; razonSocial: string }>; }
 
 @Injectable({ providedIn: 'root' })
@@ -22,6 +30,11 @@ export class IncapacidadesService {
       `${this.base}/asegurados/${id}/empresa`).pipe(map(r => r.data));
   }
   listar(): Observable<Incapacidad[]> { return this.http.get<{ data: Incapacidad[] }>(this.base).pipe(map(r => r.data)); }
+  reporteMensual(gestion: number, mes: number) {
+    return this.http.get(this.base + '/reportes/mensual.xlsx', {
+      params: { gestion, mes }, responseType: 'blob',
+    });
+  }
   catalogo(): Observable<CatalogoIncapacidad> { return this.http.get<{ data: CatalogoIncapacidad }>(`${this.base}/catalogo`).pipe(map(r => r.data)); }
   contingencias() {
     return this.http.get<{ data: Pick<CatalogoIncapacidad, 'contingencias'> }>(`${this.base}/catalogo`, {
@@ -33,6 +46,9 @@ export class IncapacidadesService {
   }
   crear(datos: Record<string, unknown>): Observable<Incapacidad> { return this.http.post<{ data: Incapacidad }>(this.base, datos).pipe(map(r => r.data)); }
   accion(id: number, accion: string, observacion = ''): Observable<Incapacidad> { return this.http.post<{ data: Incapacidad }>(`${this.base}/${id}/${accion}`, { observacion }).pipe(map(r => r.data)); }
+  corregirConJustificacion(id: number, datos: Record<string, unknown>): Observable<Incapacidad> {
+    return this.http.patch<{data: Incapacidad}>(`${this.base}/${id}/correccion-justificada`, datos).pipe(map(r => r.data));
+  }
 }
 export type TipoSelector = 'empresa' | 'medico' | 'asegurado';
 export interface EmpresaAfiliacion { id: number; razonSocial: string; }

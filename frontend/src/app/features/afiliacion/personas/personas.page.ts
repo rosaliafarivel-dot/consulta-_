@@ -316,7 +316,7 @@ export class PersonasPage implements OnInit, OnDestroy {
     this.padron.historialAfiliaciones(personaId).subscribe(l => {
       if (this.seleccionado?.id === personaId) this.afiliaciones = l;
     });
-    this.padron.beneficiariosDe(personaId).subscribe(l => (this.beneficiarios = l));
+    this.padron.beneficiariosDe(personaId, true).subscribe(l => (this.beneficiarios = l));
     this.padron.historialValidaciones(personaId).subscribe(l => (this.validaciones = l));
   }
 
@@ -535,6 +535,7 @@ export class PersonasPage implements OnInit, OnDestroy {
         cargo: a['cargo'],
         regional: this.regionalEnteGestor,
         totalGanado: a['totalGanado'],
+        fechaIngresoTrabajo: a['fechaIngresoTrabajo'],
         ...(this.condicionPideDetalle ? { condicionDetalle: a['condicionDetalle'] } : {}),
         ...(this.condicionPideResolucion ? { nroResolucionAsuss: a['nroResolucionAsuss'] } : {})
       });
@@ -665,6 +666,7 @@ export class PersonasPage implements OnInit, OnDestroy {
         if (this.condicionEsTrabajador && !a['empleadorId']) errores['afiliacion.empleadorId'] = 'Seleccione la entidad empleadora.';
         if (!a['fechaInicio']) errores['afiliacion.fechaInicio'] = 'Ingrese la fecha de inicio.';
       }
+      if (this.condicionEsTrabajador && !a['fechaIngresoTrabajo']) errores['afiliacion.fechaIngresoTrabajo'] = 'Ingrese la fecha de ingreso al trabajo.';
       if (this.condicionPideDetalle && !a['condicionDetalle']?.trim()) errores['afiliacion.condicionDetalle'] = 'Describa la condición Otros.';
       if (a['totalGanado'] !== '' && (!Number.isFinite(Number(a['totalGanado'])) || Number(a['totalGanado']) < 0)) errores['afiliacion.totalGanado'] = 'Ingrese un monto mayor o igual a cero.';
     }
@@ -716,7 +718,8 @@ export class PersonasPage implements OnInit, OnDestroy {
       totalGanado: a.totalGanado != null ? String(a.totalGanado) : '',
       cargo: a.cargo ?? '',
       regional: a.regional ?? '',
-      fechaInicio: (a.fechaInicio ?? '').slice(0, 10)
+      fechaInicio: (a.fechaInicio ?? '').slice(0, 10),
+      fechaIngresoTrabajo: (a.fechaIngresoTrabajo ?? a.fechaInicio ?? '').slice(0, 10)
     };
   }
 
@@ -957,7 +960,8 @@ export class PersonasPage implements OnInit, OnDestroy {
   private afiliacionVacia(): Record<string, string> {
     return {
       enteGestor: this.auth.obtenerEstablecimientoOperacion()?.stb_ente_gestor || 'CNS', condicion: '', condicionDetalle: '', nroResolucionAsuss: '', empleadorId: '', numeroPatronal: '',
-      totalGanado: '', cargo: '', regional: this.regionalDeSesion ?? '', fechaInicio: new Date().toISOString().slice(0, 10)
+      totalGanado: '', cargo: '', regional: this.regionalDeSesion ?? '',
+      fechaInicio: new Date().toISOString().slice(0, 10), fechaIngresoTrabajo: new Date().toISOString().slice(0, 10)
     };
   }
 

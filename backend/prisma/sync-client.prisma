@@ -619,6 +619,7 @@ model Afiliacion {
   cargo            String?   @map("afl_cargo")
   regional         String?   @map("afl_regional")
   fechaInicio      DateTime  @map("afl_fecha_inicio") @db.Date
+  fechaIngresoTrabajo DateTime? @map("afl_fecha_ingreso_trabajo") @db.Date
   fechaFin         DateTime? @map("afl_fecha_fin") @db.Date
   estado           String    @default("PENDIENTE") @map("afl_estado")
   /// Hasta cuÃ¡ndo el dado de baja conserva derecho a prestaciones en especie.

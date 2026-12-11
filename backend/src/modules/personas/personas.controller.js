@@ -18,7 +18,12 @@ const obtener = asyncHandler(async (req, res) => {
 });
 
 const beneficiarios = asyncHandler(async (req, res) => {
-  res.json({ data: await service.beneficiariosDe(req.params.id) });
+  res.json({ data: await service.beneficiariosDe(req.params.id, { incluirHistorial: req.query.historial === 'true' }) });
+});
+
+const correlativoInformeVigencia = asyncHandler(async (_req, res) => {
+  const correlativo = await service.siguienteCorrelativoInformeVigencia();
+  res.set('Cache-Control', 'no-store').json({ data: { correlativo } });
 });
 
 const verificarDerechos = asyncHandler(async (req, res) => {
@@ -55,4 +60,4 @@ const preverMatricula = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'private, no-store').json({ data: { matricula } });
 });
 
-module.exports = { preverMatricula, guardarGrupo, sugerenciasReserva, listar, obtener, beneficiarios, verificarDerechos, crear, actualizar };
+module.exports = { preverMatricula, guardarGrupo, sugerenciasReserva, listar, obtener, beneficiarios, verificarDerechos, correlativoInformeVigencia, crear, actualizar };

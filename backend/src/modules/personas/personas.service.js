@@ -545,9 +545,9 @@ async function verificarDerechos({ tipoDocumento = 'CI', numeroDocumento, comple
   return { encontrado: true, paciente, derechos: paciente.derechos };
 }
 
-async function beneficiariosDe(titularPersonaId) {
+async function beneficiariosDe(titularPersonaId, { incluirHistorial = false } = {}) {
   const relaciones = await prisma.relacionFamiliar.findMany({
-    where: { titularPersonaId: Number(titularPersonaId), fechaFin: null },
+    where: { titularPersonaId: Number(titularPersonaId), ...(incluirHistorial ? {} : { fechaFin: null }) },
     include: { beneficiario: { include: INCLUDE_PACIENTE } },
     orderBy: { fechaInicio: 'asc' },
   });
@@ -556,7 +556,23 @@ async function beneficiariosDe(titularPersonaId) {
     relacionId: r.id,
     parentesco: r.parentesco,
     estadoRelacion: r.estado,
+    fechaExtincion: r.fechaFin,
+    observacionRelacion: r.observacion,
   }));
+}
+
+async function siguienteCorrelativoInformeVigencia() {
+  const gestion = Number(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz', year: 'numeric',
+  }).format(new Date()));
+  const [fila] = await prisma.$queryRaw`
+    INSERT INTO correlativos_informe_vigencia (gestion, ultimo)
+    VALUES (${gestion}, 1)
+    ON CONFLICT (gestion) DO UPDATE
+      SET ultimo = correlativos_informe_vigencia.ultimo + 1
+    RETURNING ultimo
+  `;
+  return `IVD-${gestion}-${String(fila.ultimo).padStart(6, '0')}`;
 }
 
 async function crear(datos, req, db = prisma) {
@@ -742,6 +758,7 @@ module.exports = {
   obtenerPaciente,
   verificarDerechos,
   beneficiariosDe,
+  siguienteCorrelativoInformeVigencia,
   crear,
   actualizar,
   buscarDuplicado,

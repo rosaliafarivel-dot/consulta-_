@@ -1,4 +1,5 @@
 const prisma = require('../../config/prisma-client');
+const ExcelJS = require('exceljs');
 const ApiError = require('../../utils/api-error');
 const { TRANSICIONES, soloFecha, diasInclusive, accionesPosibles } = require('../../utils/incapacidad');
 
@@ -214,4 +215,99 @@ async function solicitarReconocimiento(certificadoId, req) {
 }
 async function listarReconocimientos() { return prisma.solicitudReconocimiento.findMany({ include: { empresa: true, certificado: { include: { persona: true } }, compensacion: true }, orderBy: { id: 'desc' }, take: 200 }); }
 
-module.exports = { kardex, catalogo, buscarOpciones, empresaRegistrada, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos };
+async function reporteMensual({ gestion, mes }) {
+  const anio = Number(gestion), mesCorte = Number(mes);
+  if (!/^\d{4}$/.test(String(gestion)) || !Number.isInteger(anio) || anio < 1900 || anio > 2100 ||
+      !Number.isInteger(mesCorte) || mesCorte < 1 || mesCorte > 12) {
+    throw new ApiError(400, 'periodo_invalido', 'Seleccione una gestión y un mes válidos');
+  }
+  const certificados = await prisma.certificadoIncapacidad.findMany({
+    where: { fechaEmision: { gte: new Date(Date.UTC(anio, mesCorte - 1, 1)), lt: new Date(Date.UTC(anio, mesCorte, 1)) } },
+    include, orderBy: [{ fechaEmision: 'asc' }, { id: 'asc' }],
+  });
+  const libro = new ExcelJS.Workbook();
+  const resumen = libro.addWorksheet('Resumen mensual');
+  resumen.addRow(['Contingencia', 'Estado', 'Certificados', 'Días de reposo']);
+  const grupos = new Map();
+  for (const c of certificados) {
+    const llave = JSON.stringify([c.tipoContingencia.nombre, c.estado]);
+    const fila = grupos.get(llave) || { nombre: c.tipoContingencia.nombre, estado: c.estado, cantidad: 0, dias: 0 };
+    fila.cantidad++;
+    fila.dias += c.cantidadDias;
+    grupos.set(llave, fila);
+  }
+  for (const fila of grupos.values()) resumen.addRow([fila.nombre, fila.estado, fila.cantidad, fila.dias]);
+  const detalle = libro.addWorksheet('Certificados');
+  detalle.addRow(['Correlativo CIT', 'Fecha emisión', 'Afiliado', 'Documento', 'Matrícula', 'Empresa', 'Contingencia', 'Etapa', 'Tipo de baja', 'Inicio', 'Fin', 'Días', 'Médico', 'Estado']);
+  for (const c of certificados) {
+    detalle.addRow([c.numeroCertificado, c.fechaEmision.toISOString().slice(0, 10), nombre(c.persona),
+      c.persona.numeroDocumento, c.persona.matricula, c.empresa?.razonSocial, c.tipoContingencia.nombre,
+      c.etapaMaternidad, c.tipoBaja, c.fechaInicio.toISOString().slice(0, 10), c.fechaFin.toISOString().slice(0, 10),
+      c.cantidadDias, [c.medico.nombre, c.medico.apellidoPaterno, c.medico.apellidoMaterno].filter(Boolean).join(' '), c.estado]);
+  }
+  for (const hoja of libro.worksheets) {
+    hoja.getRow(1).font = { bold: true };
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    hoja.columns.forEach(col => { col.width = Math.min(55, Math.max(14, ...col.values.slice(1, 80).map(v => String(v ?? '').length + 2))); });
+    hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hoja.columnCount } };
+  }
+  return libro.xlsx.writeBuffer();
+}
+
+async function corregirConJustificacion(certificadoId, datos, req) {
+  if (!['admin', 'recepcionista'].includes(actor(req).rol)) {
+    throw new ApiError(403, 'no_autorizado', 'Sólo Afiliaciones puede corregir un certificado con justificación');
+  }
+  const certificadoIdValidado = id(certificadoId, 'El certificado');
+  const justificacion = typeof datos.justificacion === 'string' ? datos.justificacion.trim() : '';
+  if (justificacion.length < 10 || justificacion.length > 1000) {
+    throw new ApiError(400, 'justificacion_invalida', 'Explique la corrección en 10 a 1000 caracteres');
+  }
+  const actual = await prisma.certificadoIncapacidad.findUnique({
+    where: { id: certificadoIdValidado },
+    select: { id: true, estado: true, actualizadoEn: true, tipoBaja: true, etapaMaternidad: true, cantidadDias: true,
+      tipoContingenciaId: true, medicoId: true, fechaInicio: true, fechaFin: true,
+      diagnosticoTexto: true, observacion: true },
+  });
+  if (!actual || actual.estado === 'ANULADA') throw new ApiError(409, 'certificado_no_editable', 'El certificado no está disponible para corrección');
+  const inicio = datos.fechaInicio === undefined ? actual.fechaInicio : soloFecha(datos.fechaInicio);
+  const fin = datos.fechaFin === undefined ? actual.fechaFin : soloFecha(datos.fechaFin);
+  const dias = diasInclusive(inicio, fin);
+  if (!dias) throw new ApiError(400, 'periodo_invalido', 'La fecha final debe ser igual o posterior a la inicial');
+  const tipoBaja = datos.tipoBaja === undefined ? actual.tipoBaja : String(datos.tipoBaja);
+  if (!['PRIMERA', 'CONTINUA'].includes(tipoBaja)) throw new ApiError(400, 'tipo_invalido', 'Seleccione primera baja o baja continua');
+  const contingenciaId = datos.tipoContingenciaId === undefined ? actual.tipoContingenciaId : id(datos.tipoContingenciaId, 'La contingencia');
+  const contingencia = await prisma.tipoContingencia.findUnique({ where: { id: contingenciaId }, select: { id: true, codigo: true, activo: true } });
+  if (!contingencia?.activo || !codigosCertificado.includes(contingencia.codigo)) throw new ApiError(400, 'datos_invalidos', 'Seleccione una contingencia válida');
+  const etapa = contingencia.codigo === 'MATERNIDAD' ? (datos.etapaMaternidad ?? actual.etapaMaternidad) : null;
+  if (contingencia.codigo === 'MATERNIDAD' && !['PRENATAL', 'POSNATAL'].includes(etapa)) {
+    throw new ApiError(400, 'etapa_invalida', 'Seleccione prenatal o posnatal');
+  }
+  const medicoId = datos.medicoId === undefined ? actual.medicoId : id(datos.medicoId, 'El médico');
+  if (datos.medicoId !== undefined && !await prisma.medico.findFirst({ where: { id: medicoId, estado: 'activo' }, select: { id: true } })) {
+    throw new ApiError(400, 'medico_invalido', 'Seleccione un médico activo');
+  }
+  const diagnosticoTexto = datos.diagnosticoTexto === undefined ? actual.diagnosticoTexto : String(datos.diagnosticoTexto ?? '').trim() || null;
+  const observacion = datos.observacion === undefined ? actual.observacion : String(datos.observacion ?? '').trim() || null;
+  const cambios = { tipoBaja, etapaMaternidad: etapa, tipoContingenciaId: contingenciaId, medicoId,
+    fechaInicio: inicio, fechaFin: fin, cantidadDias: dias, diagnosticoTexto, observacion };
+  return prisma.$transaction(async tx => {
+    const actualizado = await tx.certificadoIncapacidad.updateMany({
+      where: { id: actual.id, actualizadoEn: actual.actualizadoEn },
+      data: cambios,
+    });
+    if (!actualizado.count) throw new ApiError(409, 'certificado_modificado', 'El certificado cambió. Actualice la pantalla antes de corregirlo.');
+    const nuevo = await tx.certificadoIncapacidad.findUnique({ where: { id: actual.id }, include });
+    const antes = Object.fromEntries(Object.keys(cambios).map(campo => [campo, actual[campo] ?? null]));
+    const despues = Object.fromEntries(Object.keys(cambios).map(campo => [campo, nuevo[campo] ?? null]));
+    await tx.transicionIncapacidad.create({ data: {
+      certificadoId: actual.id, accion: 'CORRECCION_JUSTIFICADA',
+      estadoAnterior: actual.estado, estadoNuevo: actual.estado,
+      usuarioId: actor(req).id, usuario: actor(req).nombre, rol: actor(req).rol, ip: actor(req).ip,
+      observacion: JSON.stringify({ justificacion, antes, despues }),
+    } });
+    return mapear(nuevo);
+  });
+}
+
+module.exports = { kardex, catalogo, buscarOpciones, empresaRegistrada, listar, obtener, crear, transicionar, calcularSubsidio, reglasSubsidio, registrarAusencia, registrarPago, solicitarReconocimiento, listarReconocimientos, reporteMensual, corregirConJustificacion };

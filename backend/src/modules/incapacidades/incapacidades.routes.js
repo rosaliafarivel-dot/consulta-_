@@ -7,6 +7,13 @@ const ApiError = require('../../utils/api-error');
 const { listarModulos } = require('../modulos/modulos.service');
 const { TRANSICIONES } = require('../../utils/incapacidad');
 const router = Router();
+router.get('/reportes/mensual.xlsx', authJwt, asyncHandler(async (req, res) => {
+  const archivo = await service.reporteMensual(req.query);
+  res.set('Cache-Control', 'private, no-store')
+    .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .attachment(`incapacidades-${req.query.gestion}-${String(req.query.mes).padStart(2, '0')}.xlsx`)
+    .send(Buffer.from(archivo));
+}));
 
 const puedeGestionarReingresos = requireRole(...reingresos.ROLES_REINGRESO);
 const accesoSubsidios = asyncHandler(async (req, _res, next) => {
@@ -37,6 +44,9 @@ router.get('/reglas-subsidio', authJwt, requireRole('admin', 'asuss'), asyncHand
 router.get('/reconocimientos/lista', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listarReconocimientos() })));
 router.get('/', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.listar(req.query) })));
 router.get('/:id/empleador', authJwt, asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id, true) })));
+router.patch('/:id/correccion-justificada', authJwt, requireRole('admin', 'recepcionista'), asyncHandler(async (req, res) => {
+  res.json({ data: await service.corregirConJustificacion(req.params.id, req.body || {}, req) });
+}));
 router.get('/:id', authJwt, requireRole('admin', 'medico', 'enfermeria', 'asuss'), asyncHandler(async (req, res) => res.json({ data: await service.obtener(req.params.id) })));
 router.post('/', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.crear(req.body || {}, req) })));
 router.post('/:id/calcular-subsidio', authJwt, asyncHandler(async (req, res) => res.status(201).json({ data: await service.calcularSubsidio(req.params.id, req) })));

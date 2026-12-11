@@ -3,6 +3,8 @@ import { AlertController } from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { CatalogoIncapacidad, Incapacidad, IncapacidadesService, OpcionCertificado } from '../../../core/services/incapacidades.service';
 import { ToastService } from '../../../shared/services/toast.service';
+import { imprimirDocumento } from '../../enfermeria/print-document';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   standalone: false,
@@ -19,6 +21,14 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   nueva = false;
   guardando = false;
   accionEnCurso = false;
+  puedeCorregir = false;
+  correccion: Incapacidad | null = null;
+  catalogoCorreccion: CatalogoIncapacidad | null = null;
+  formularioCorreccion = { fechaInicio: '', fechaFin: '', diagnosticoTexto: '', justificacion: '',
+    tipoContingenciaId: 0, etapaMaternidad: '', tipoBaja: '', medicoId: 0 };
+  periodoReporte = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit' })
+    .format(new Date()).slice(0, 7);
+  generandoReporte = false;
 
   readonly porPagina = 10;
   pagina = 1;
@@ -64,7 +74,10 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
     private api: IncapacidadesService,
     private toast: ToastService,
     private alertas: AlertController,
-  ) {}
+    auth: AuthService,
+  ) {
+    this.puedeCorregir = ['admin', 'recepcionista'].includes(auth.obtenerRolActual()?.rls_codigo ?? '');
+  }
 
   ngOnInit(): void {
     this.cargar();
@@ -73,6 +86,24 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.consultaEmpresa?.unsubscribe();
     this.consultaCatalogo?.unsubscribe();
+  }
+
+  descargarReporteMensual(): void {
+    if (!/^\d{4}-\d{2}$/.test(this.periodoReporte) || this.generandoReporte) return;
+    const [gestion, mes] = this.periodoReporte.split('-').map(Number);
+    this.generandoReporte = true;
+    this.api.reporteMensual(gestion, mes).subscribe({
+      next: archivo => {
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `incapacidades-${this.periodoReporte}.xlsx`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        this.generandoReporte = false;
+      },
+      error: () => { this.generandoReporte = false; this.toast.error('No se pudo generar el reporte mensual.'); },
+    });
   }
 
   cargarCatalogo(): void {
@@ -205,6 +236,70 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   etiquetaEstado(estado: string): string {
     const texto = estado.toLowerCase().replace(/_/g, ' ');
     return texto.charAt(0).toUpperCase() + texto.slice(1);
+  }
+
+  imprimirCit(item: Incapacidad): void {
+    const escapar = (valor: unknown) => String(valor ?? '—').replace(/[&<>"']/g, caracter => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[caracter] ?? caracter));
+    const filas = [
+      ['Formulario', item.numeroFormulario], ['Certificado', item.numeroCertificado],
+      ['Asegurado', item.asegurado?.nombreCompleto], ['Documento', item.asegurado?.documento],
+      ['Matrícula', item.asegurado?.matricula], ['Empresa', item.empresa?.razonSocial],
+      ['Contingencia', item.contingencia?.nombre], ['Etapa de maternidad', item.etapaMaternidad],
+      ['Tipo de baja', item.tipoBaja], ['Fecha de emisión', item.fechaEmision],
+      ['Fecha de inicio', item.fechaInicio], ['Fecha de fin', item.fechaFin],
+      ['Cantidad de días', item.cantidadDias], ['Médico', [item.medico?.nombre, item.medico?.apellidoPaterno, item.medico?.apellidoMaterno].filter(Boolean).join(' ')],
+      ['Registro profesional', item.medico?.registroProfesional], ['Diagnóstico', item.diagnosticoTexto],
+      ['Observación', item.observacion],
+    ];
+    const html = `<h1>CERTIFICADO DE INCAPACIDAD TEMPORAL</h1><table><tbody>${filas.map(([etiqueta,valor]) =>
+      `<tr><th>${escapar(etiqueta)}</th><td>${escapar(valor)}</td></tr>`).join('')}</tbody></table>
+      <p>Estado: ${escapar(this.etiquetaEstado(item.estado))}</p><div class="firmas"><span>Médico</span><span>Asegurado</span></div>`;
+    imprimirDocumento('Certificado de incapacidad temporal · ' + item.numeroCertificado, html, 'portrait');
+  }
+
+  abrirCorreccion(item: Incapacidad): void {
+    this.correccion = item;
+    this.catalogoCorreccion = null;
+    this.formularioCorreccion = {
+      fechaInicio: item.fechaInicio.slice(0, 10),
+      fechaFin: item.fechaFin.slice(0, 10),
+      diagnosticoTexto: item.diagnosticoTexto ?? '',
+      justificacion: '',
+      tipoContingenciaId: item.contingencia?.id ?? 0,
+      etapaMaternidad: item.etapaMaternidad ?? '',
+      tipoBaja: item.tipoBaja ?? '',
+      medicoId: item.medico?.id ?? 0,
+    };
+    this.api.catalogo().subscribe({
+      next: catalogo => { if (this.correccion?.id === item.id) this.catalogoCorreccion = catalogo; },
+      error: () => this.toast.error('No se cargaron las opciones para la corrección'),
+    });
+  }
+
+  get maternidadCorreccion(): boolean {
+    return this.catalogoCorreccion?.contingencias.find(c => c.id === this.formularioCorreccion.tipoContingenciaId)?.codigo === 'MATERNIDAD';
+  }
+
+  guardarCorreccion(): void {
+    const certificado = this.correccion;
+    const formulario = this.formularioCorreccion;
+    if (!certificado || this.guardando || formulario.justificacion.trim().length < 10 ||
+        formulario.fechaFin < formulario.fechaInicio) return;
+    this.guardando = true;
+    this.api.corregirConJustificacion(certificado.id, formulario).subscribe({
+      next: () => {
+        this.guardando = false;
+        this.correccion = null;
+        this.toast.exito('Corrección guardada con su justificación e historial.');
+        this.cargar();
+      },
+      error: respuesta => {
+        this.guardando = false;
+        this.toast.error(respuesta?.error?.error?.message ?? 'No se pudo corregir el certificado');
+      },
+    });
   }
 
   private aplicarAccion(item: Incapacidad, accion: string, motivo = ''): void {

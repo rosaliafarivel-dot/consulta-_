@@ -106,6 +106,14 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   let creada;
   try {
     creada = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`;
+      const reservaDelDia = await tx.reserva.findFirst({
+        where: { personaId: persona.id, fecha: bloque.fecha, estado: { not: 'cancelada' } },
+        select: { id: true },
+      });
+      if (reservaDelDia) {
+        throw new ApiError(409, 'reserva_diaria_existente', 'El paciente ya tiene una ficha reservada para ese día');
+      }
       // Reserva atómica del cupo de la modalidad elegida (lanza 409 si no queda cupo).
       await planificacionesService.reservarCupo(tx, bloque.id, modalidad);
 

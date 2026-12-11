@@ -182,6 +182,20 @@
         </div>
       </app-section-card>
 
+      <app-section-card titulo="Afiliación vigente" *ngIf="p.rol === 'TITULAR'">
+        <div class="ficha-panel">
+          <dl class="datos">
+            <div><dt>Ocupación</dt><dd>{{ afiliacionVigente?.cargo || 'Sin dato' }}</dd></div>
+            <div><dt>Fecha de ingreso al trabajo</dt><dd>{{ (afiliacionVigente?.fechaIngresoTrabajo || afiliacionVigente?.fechaInicio) | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+            <div><dt>Fecha de afiliación</dt><dd>{{ afiliacionVigente?.fechaInicio | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+            <div><dt>Estado</dt><dd>{{ afiliacionVigente?.estado || 'Sin afiliación vigente' }}</dd></div>
+            <div><dt>Fecha de baja</dt><dd>{{ afiliacionVigente?.fechaFin ? (afiliacionVigente?.fechaFin | date:'dd/MM/yyyy':'UTC') : '—' }}</dd></div>
+            <div><dt>Fecha de cesantía</dt><dd>{{ p.fechaCesantiaCarnet ? (p.fechaCesantiaCarnet | date:'dd/MM/yyyy':'UTC') : '—' }}</dd></div>
+            <div><dt>Salario mensual</dt><dd>{{ afiliacionVigente?.totalGanado != null ? ('Bs ' + (afiliacionVigente?.totalGanado | number:'1.2-2')) : 'Sin dato' }}</dd></div>
+          </dl>
+        </div>
+      </app-section-card>
+
       <app-section-card titulo="Historial de afiliación">
         <div class="ficha-panel">
           <app-empty-state
@@ -237,25 +251,19 @@
             <ion-button *ngIf="afiliacionVigente && afiliacionVigente.condicion !== 'DERECHOHABIENTE'" size="small" fill="solid" (click)="editar(true)">Agregar beneficiario</ion-button>
             <ion-button size="small" fill="clear" routerLink="/afiliacion/relaciones">Administrar vínculos</ion-button>
           </div>
-          <p class="vacio-inline" *ngIf="!beneficiarios.length">Sin vínculos familiares vigentes.</p>
-
-          <ul class="lista-compacta lista-compacta--beneficiarios" *ngIf="beneficiarios.length">
-            <li *ngFor="let b of beneficiarios">
-              <span class="avatar avatar--beneficiario" aria-hidden="true">{{ iniciales(b) }}</span>
-              <span class="compacta-cuerpo">
-                <span class="compacta-nombre">{{ b.nombreCompleto }}</span>
-                <span class="compacta-meta">
-                  {{ etiquetaParentesco(b) }}
-                  <span class="dato-documento">{{ b.numeroDocumento || 'sin documento' }}</span>
-                </span>
-              </span>
-              <div class="compacta-acciones">
-                <app-status-chip [tono]="tonoRelacionBeneficiario(b)" [texto]="textoRelacionBeneficiario(b)"></app-status-chip>
-                <ion-button *ngIf="b.matricula" size="small" fill="outline" routerLink="/afiliacion/carnets"
-                            [queryParams]="{ personaId: b.id, titularId: p.id }">Generar carnet</ion-button>
-              </div>
-            </li>
-          </ul>
+          <p class="vacio-inline" *ngIf="!beneficiarios.length">Sin beneficiarios registrados.</p>
+          <div class="tabla-desplazamiento" *ngIf="beneficiarios.length" role="region" aria-label="Beneficiarios del titular" tabindex="0">
+            <table class="tabla-beneficiarios">
+              <thead><tr><th>Matrícula</th><th>Nombre</th><th>Parentesco</th><th>Fecha nacimiento</th><th>Observación</th><th>Extinción</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody><tr *ngFor="let b of beneficiarios">
+                <td>{{ b.matricula || '—' }}</td><td>{{ b.nombreCompleto }}</td><td>{{ etiquetaParentesco(b) }}</td>
+                <td>{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td><td>{{ b.observacionRelacion || '—' }}</td>
+                <td>{{ b.fechaExtincion ? (b.fechaExtincion | date:'dd/MM/yyyy':'UTC') : '—' }}</td><td>{{ textoRelacionBeneficiario(b) }}</td>
+                <td><ion-button *ngIf="b.matricula" size="small" fill="outline" routerLink="/afiliacion/carnets"
+                  [queryParams]="{ personaId: b.id, titularId: p.id }">Generar carnet</ion-button></td>
+              </tr></tbody>
+            </table>
+          </div>
         </div>
       </app-section-card>
 
@@ -527,6 +535,11 @@
                         [hint]="afiliacionBloqueada ? 'Inicio del período vigente' : ''">
           <ion-input type="date" [(ngModel)]="formAfiliacion['fechaInicio']"
                      [disabled]="afiliacionBloqueada"></ion-input>
+        </app-form-field>
+
+        <app-form-field [error]="errorCampo('afiliacion.fechaIngresoTrabajo')" data-campo="afiliacion.fechaIngresoTrabajo"
+                        label="Fecha de ingreso al trabajo" [required]="condicionEsTrabajador">
+          <ion-input type="date" [(ngModel)]="formAfiliacion['fechaIngresoTrabajo']"></ion-input>
         </app-form-field>
       </div>
     </app-section-card>

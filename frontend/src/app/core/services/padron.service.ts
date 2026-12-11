@@ -111,9 +111,16 @@ export class PadronService {
     );
   }
 
-  beneficiariosDe(titularPersonaId: number): Observable<PacienteBeneficiario[]> {
-    return this.http.get<{ data: PacienteBeneficiario[] }>(`${this.base}/personas/${titularPersonaId}/beneficiarios`).pipe(
+  beneficiariosDe(titularPersonaId: number, incluirHistorial = false): Observable<PacienteBeneficiario[]> {
+    return this.http.get<{ data: PacienteBeneficiario[] }>(`${this.base}/personas/${titularPersonaId}/beneficiarios`,
+      incluirHistorial ? { params: { historial: 'true' } } : {}).pipe(
       map(({ data }) => data)
+    );
+  }
+
+  correlativoInformeVigencia(): Observable<string> {
+    return this.http.post<{data: {correlativo: string}}>(`${this.base}/personas/informe-vigencia/correlativo`, {}).pipe(
+      map(({data}) => data.correlativo)
     );
   }
 
@@ -283,6 +290,12 @@ export class PadronService {
 
   cuadroAfiliacion(tipo: string, gestion: number, mes: number) {
     return this.http.get(this.base + '/empresas/reportes/cuadro-nacional', { params: {tipo, gestion, mes}, responseType: 'blob' });
+  }
+
+  reporteCorrelativosBajas(gestion: number, mes: number) {
+    return this.http.get(this.base + '/bajas/reportes/correlativos.xlsx', {
+      params: { gestion, mes }, responseType: 'blob',
+    });
   }
 
   avisoCotizacion(empresaId: number) {
