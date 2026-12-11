@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const planificacionesService = require('../planificaciones/planificaciones.service');
 
 const MODALIDADES = ['presencial', 'virtual'];
@@ -106,7 +107,11 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   let creada;
   try {
     creada = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`;
+      // El helper valida que la persona pertenezca a la sede antes de autorizar
+      // el advisory lock que hace atómico el límite de una ficha diaria.
+      await sqlDeRegistro(tx, 'persona', { id: persona.id }, () =>
+        tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`
+      );
       const reservaDelDia = await tx.reserva.findFirst({
         where: { personaId: persona.id, fecha: bloque.fecha, estado: { not: 'cancelada' } },
         select: { id: true },
@@ -137,9 +142,7 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
     });
   } catch (err) {
     // Red de seguridad de la restricción única (rsr_medico_id, rsr_fecha, rsr_hora):
-    // dos creaciones simultáneas para el mismo horario exacto pueden pasar ambas la
-    // validación de cupo (que es por modalidad, no por minuto exacto); la BD rechaza
-    // la segunda con P2002 y la convertimos en un 409 limpio.
+    // la BD rechaza la segunda solicitud concurrente del mismo horario.
     if (err && err.code === 'P2002') {
       throw new ApiError(409, 'horario_ocupado', 'Ese horario ya está reservado');
     }
