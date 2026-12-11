@@ -191,6 +191,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
   onCambiarTab(tab: 'afiliados' | 'fichas' | 'garantias' | 'dm11'): void {
     this.tabActiva = tab;
     if (tab === 'garantias') {
+      this.carpetaParaDevolucion = null;
       this.cargarCarpetasGarantia();
     } else if (tab === 'afiliados' && this.resultadosAfiliados.length === 0 && !this.afiliadoSeleccionado) {
       this.cargarAfiliados();

@@ -419,119 +419,135 @@
 
 <!-- TAB 3: CONTROL DE CARNETS RETENIDOS EN GARANTÍA Y DEVOLUCIONES -->
 <ng-container *ngIf="tabActiva === 'garantias'">
-  <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
-    <ion-item lines="none" style="flex: 1;">
-      <ion-label>Mostrar únicamente carnets retenidos pendientes de devolución</ion-label>
-      <ion-toggle [(ngModel)]="soloCarnetsRetenidos" (ionChange)="cargarCarpetasGarantia()" slot="end"></ion-toggle>
-    </ion-item>
-    <ion-button size="small" fill="outline" (click)="cargarCarpetasGarantia()">
-      <ion-icon name="refresh-outline" slot="start"></ion-icon> Actualizar lista
-    </ion-button>
-  </div>
-
-  <!-- Panel inline de Cierre de Retorno (File + Contrareferencia + Devolución CI) -->
-  <app-section-card *ngIf="carpetaParaDevolucion as capDev" titulo="Confirmar Retorno de File, Contrareferencia y Devolución de Carnet" style="margin-bottom: 14px;">
-    <div style="padding: 10px 12px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.45); margin-bottom: 10px; font-size: 13px;">
-      <strong>Carpeta:</strong> {{ capDev.cgc_numero_carpeta }} ·
-      <strong>Asegurado:</strong> {{ capDev.pacienteNombre || ('Paciente #' + capDev.cgc_persona_id) }} ·
-      <strong>CI en garantía:</strong> {{ capDev.cgc_numero_documento_carnet || capDev.pacienteCi || 'S/D' }}<br />
-      <span><strong>File entregado:</strong> {{ capDev.cgc_file_detalle || 'Historia Base / Ficha Clínica' }}</span>
-      <span *ngIf="capDev.cgc_fecha_limite_retorno"> · <strong>Plazo retorno:</strong> {{ capDev.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</span>
-    </div>
-
-    <ion-list>
-      <ion-item>
-        <ion-label>
-          El asegurado devolvió su File / Historia Base completa (sin extravío)
-          <p style="font-size: 11px; color: #f59e0b;">Requisito obligatorio para entregar el Carnet en garantía.</p>
-        </ion-label>
-        <ion-checkbox slot="end" [(ngModel)]="retornoFileDevuelto"></ion-checkbox>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Informe médico / Contrareferencia recibida (original y copia) *</ion-label>
-        <ion-textarea [(ngModel)]="retornoInformeRecibido" rows="2" autoGrow placeholder="Ej: Informe médico externo + resultados de estudio adjuntos al File; pasa a médico tratante"></ion-textarea>
-      </ion-item>
-      <ion-item>
-        <ion-label position="stacked">Observaciones de cierre en archivo (opcional)</ion-label>
-        <ion-input [(ngModel)]="retornoObservaciones" placeholder="Ej: CI devuelto al titular conforme en ventanilla"></ion-input>
-      </ion-item>
-    </ion-list>
-
-    <div class="botones-accion" style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
-      <ion-button color="success" [disabled]="confirmandoDevolucion || !retornoFileDevuelto" (click)="confirmarDevolucionCarnet()">
-        <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
-        {{ confirmandoDevolucion ? 'Registrando retorno...' : 'Confirmar Retorno, Cerrar Derivación y Devolver Carnet' }}
+  <!-- Vista enfocada de devolución de un único carnet -->
+  <ng-container *ngIf="carpetaParaDevolucion as capDev">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+      <ion-button size="small" fill="outline" color="medium" [disabled]="confirmandoDevolucion" (click)="cancelarDevolucionCarnet()">
+        <ion-icon name="arrow-back-outline" slot="start"></ion-icon>
+        Volver al listado
       </ion-button>
-      <ion-button fill="outline" color="medium" [disabled]="confirmandoDevolucion" (click)="cancelarDevolucionCarnet()">
-        Cancelar
+      <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(capDev.cgc_id)">
+        <ion-icon name="receipt-outline" slot="start"></ion-icon>
+        Comprobante (PDF)
       </ion-button>
     </div>
-  </app-section-card>
 
-  <div class="cargando-contenedor" *ngIf="cargandoGarantias">
-    <ion-spinner name="crescent"></ion-spinner><p>Cargando archivo de carnets...</p>
-  </div>
+    <app-section-card titulo="Confirmar Retorno de File, Contrareferencia y Devolución de Carnet" style="margin-bottom: 14px;">
+      <div style="padding: 10px 12px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.45); margin-bottom: 10px; font-size: 13px;">
+        <strong>Carpeta:</strong> {{ capDev.cgc_numero_carpeta }} ·
+        <strong>Asegurado:</strong> {{ capDev.pacienteNombre || ('Paciente #' + capDev.cgc_persona_id) }} ·
+        <strong>CI en garantía:</strong> {{ capDev.cgc_numero_documento_carnet || capDev.pacienteCi || 'S/D' }}<br />
+        <span><strong>File entregado:</strong> {{ capDev.cgc_file_detalle || 'Historia Base / Ficha Clínica' }}</span>
+        <span *ngIf="capDev.cgc_fecha_limite_retorno"> · <strong>Plazo retorno:</strong> {{ capDev.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</span>
+      </div>
 
-  <div class="vista-table" *ngIf="!cargandoGarantias && carpetasGarantia.length > 0">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Carpeta Base</th>
-          <th>Asegurado</th>
-          <th>CI Garantía</th>
-          <th>File Entregado</th>
-          <th>Motivo / Plazo 15d</th>
-          <th>Estado</th>
-          <th>Acción</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let c of carpetasGarantia">
-          <td><strong>{{ c.cgc_numero_carpeta }}</strong></td>
-          <td>{{ c.pacienteNombre || ('Paciente #' + c.cgc_persona_id) }}</td>
-          <td><strong>{{ c.cgc_numero_documento_carnet || c.pacienteCi || 'S/D' }}</strong></td>
-          <td><span class="td-secondary">{{ c.cgc_file_detalle || 'Historia Base / Ficha' }}</span></td>
-          <td>
-            <ion-badge [color]="c.cgc_en_cesantia ? 'warning' : 'primary'">
-              {{ c.cgc_en_cesantia ? 'Cesantía' : (c.cgc_motivo_retencion || 'Entrega Historia Base') }}
-            </ion-badge>
-            <div *ngIf="c.cgc_carnet_retenido && c.cgc_fecha_limite_retorno" style="margin-top: 4px;">
-              <ion-badge [color]="c.cgc_plazo_vencido ? 'danger' : (c.cgc_dias_restantes !== null && c.cgc_dias_restantes !== undefined && c.cgc_dias_restantes <= 3 ? 'warning' : 'success')">
-                {{ c.cgc_plazo_vencido ? 'VENCIDO (+15d)' : ('Quedan ' + (c.cgc_dias_restantes ?? 0) + 'd') }}
+      <ion-list>
+        <ion-item>
+          <ion-label>
+            El asegurado devolvió su File / Historia Base completa (sin extravío)
+            <p style="font-size: 11px; color: #f59e0b;">Requisito obligatorio para entregar el Carnet en garantía.</p>
+          </ion-label>
+          <ion-checkbox slot="end" [(ngModel)]="retornoFileDevuelto"></ion-checkbox>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Informe médico / Contrareferencia recibida (original y copia) *</ion-label>
+          <ion-textarea [(ngModel)]="retornoInformeRecibido" rows="2" autoGrow placeholder="Ej: Informe médico externo + resultados de estudio adjuntos al File; pasa a médico tratante"></ion-textarea>
+        </ion-item>
+        <ion-item>
+          <ion-label position="stacked">Observaciones de cierre en archivo (opcional)</ion-label>
+          <ion-input [(ngModel)]="retornoObservaciones" placeholder="Ej: CI devuelto al titular conforme en ventanilla"></ion-input>
+        </ion-item>
+      </ion-list>
+
+      <div class="botones-accion" style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <ion-button color="warning" [disabled]="confirmandoDevolucion || !retornoFileDevuelto" (click)="confirmarDevolucionCarnet()">
+          <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>
+          {{ confirmandoDevolucion ? 'Registrando retorno...' : 'Confirmar Retorno, Cerrar Derivación y Devolver Carnet' }}
+        </ion-button>
+        <ion-button fill="outline" color="medium" [disabled]="confirmandoDevolucion" (click)="cancelarDevolucionCarnet()">
+          Cancelar / Volver al listado
+        </ion-button>
+      </div>
+    </app-section-card>
+  </ng-container>
+
+  <!-- Listado general de carnets (se oculta mientras se registra una devolución) -->
+  <ng-container *ngIf="!carpetaParaDevolucion">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+      <ion-item lines="none" style="flex: 1;">
+        <ion-label>Mostrar únicamente carnets retenidos pendientes de devolución</ion-label>
+        <ion-toggle [(ngModel)]="soloCarnetsRetenidos" (ionChange)="cargarCarpetasGarantia()" slot="end"></ion-toggle>
+      </ion-item>
+      <ion-button size="small" fill="outline" (click)="cargarCarpetasGarantia()">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon> Actualizar lista
+      </ion-button>
+    </div>
+
+    <div class="cargando-contenedor" *ngIf="cargandoGarantias">
+      <ion-spinner name="crescent"></ion-spinner><p>Cargando archivo de carnets...</p>
+    </div>
+
+    <div class="vista-table" *ngIf="!cargandoGarantias && carpetasGarantia.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Carpeta Base</th>
+            <th>Asegurado</th>
+            <th>CI Garantía</th>
+            <th>File Entregado</th>
+            <th>Motivo / Plazo 15d</th>
+            <th>Estado</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of carpetasGarantia">
+            <td><strong>{{ c.cgc_numero_carpeta }}</strong></td>
+            <td>{{ c.pacienteNombre || ('Paciente #' + c.cgc_persona_id) }}</td>
+            <td><strong>{{ c.cgc_numero_documento_carnet || c.pacienteCi || 'S/D' }}</strong></td>
+            <td><span class="td-secondary">{{ c.cgc_file_detalle || 'Historia Base / Ficha' }}</span></td>
+            <td>
+              <ion-badge [color]="c.cgc_en_cesantia ? 'warning' : 'primary'">
+                {{ c.cgc_en_cesantia ? 'Cesantía' : (c.cgc_motivo_retencion || 'Entrega Historia Base') }}
               </ion-badge>
-              <small style="display: block; opacity: 0.78;">Límite: {{ c.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</small>
-            </div>
-          </td>
-          <td>
-            <ion-badge [color]="c.cgc_carnet_retenido ? 'warning' : 'success'">
-              {{ c.cgc_carnet_retenido ? 'Carnet Retenido' : 'Devuelto' }}
-            </ion-badge>
-          </td>
-          <td>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
-              <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(c.cgc_id)">
-                <ion-icon name="receipt-outline" slot="start"></ion-icon>
-                Comprobante
-              </ion-button>
-              <ion-button *ngIf="c.cgc_carnet_retenido" size="small" color="success" (click)="iniciarDevolucionCarnet(c)">
-                <ion-icon name="return-down-back-outline" slot="start"></ion-icon>
-                Registrar Retorno
-              </ion-button>
-            </div>
-            <div *ngIf="!c.cgc_carnet_retenido" style="font-size: 11.5px; opacity: 0.85; margin-top: 4px;">
-              Devuelto {{ c.cgc_fecha_devolucion | date:'dd/MM/yyyy' }}
-              <span *ngIf="c.cgc_informe_recibido"> · {{ c.cgc_informe_recibido }}</span>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+              <div *ngIf="c.cgc_carnet_retenido && c.cgc_fecha_limite_retorno" style="margin-top: 4px;">
+                <ion-badge [color]="c.cgc_plazo_vencido ? 'danger' : (c.cgc_dias_restantes !== null && c.cgc_dias_restantes !== undefined && c.cgc_dias_restantes <= 3 ? 'warning' : 'success')">
+                  {{ c.cgc_plazo_vencido ? 'VENCIDO (+15d)' : ('Quedan ' + (c.cgc_dias_restantes ?? 0) + 'd') }}
+                </ion-badge>
+                <small style="display: block; opacity: 0.78;">Límite: {{ c.cgc_fecha_limite_retorno | date:'dd/MM/yyyy' }}</small>
+              </div>
+            </td>
+            <td>
+              <ion-badge [color]="c.cgc_carnet_retenido ? 'warning' : 'success'">
+                {{ c.cgc_carnet_retenido ? 'Carnet Retenido' : 'Devuelto' }}
+              </ion-badge>
+            </td>
+            <td>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <ion-button size="small" fill="outline" color="warning" [disabled]="descargandoComprobante" (click)="descargarComprobanteCarnet(c.cgc_id)">
+                  <ion-icon name="receipt-outline" slot="start"></ion-icon>
+                  Comprobante
+                </ion-button>
+                <ion-button *ngIf="c.cgc_carnet_retenido" size="small" color="success" (click)="iniciarDevolucionCarnet(c)">
+                  <ion-icon name="return-down-back-outline" slot="start"></ion-icon>
+                  Registrar Retorno
+                </ion-button>
+              </div>
+              <div *ngIf="!c.cgc_carnet_retenido" style="font-size: 11.5px; opacity: 0.85; margin-top: 4px;">
+                Devuelto {{ c.cgc_fecha_devolucion | date:'dd/MM/yyyy' }}
+                <span *ngIf="c.cgc_informe_recibido"> · {{ c.cgc_informe_recibido }}</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-  <div class="sin-resultados" *ngIf="!cargandoGarantias && carpetasGarantia.length === 0">
-    <ion-icon name="folder-open-outline"></ion-icon>
-    <p>No existen carnets pendientes en garantía</p>
-  </div>
+    <div class="sin-resultados" *ngIf="!cargandoGarantias && carpetasGarantia.length === 0">
+      <ion-icon name="folder-open-outline"></ion-icon>
+      <p>No existen carnets pendientes en garantía</p>
+    </div>
+  </ng-container>
 </ng-container>
 
 <!-- TAB 4: FORM. DM-11 Y HOJAS DE TRANSFERENCIA EXTERNA (SOLO PACIENTES CON DM-11 / EMISIÓN BAJO DEMANDA) -->
