@@ -31,7 +31,7 @@ interface FilaWorklist {
   motivo: string;
 }
 
-type Filtro = 'pendientes' | 'todas';
+type Filtro = 'todas';
 
 @Component({
   standalone: false,
@@ -42,7 +42,7 @@ type Filtro = 'pendientes' | 'todas';
 export class DashboardPage implements OnInit {
   cargando = true;
   jornada = '';
-  filtro: Filtro = 'pendientes';
+  filtro: Filtro = 'todas';
   indicadoresDia: IndicadoresPeriodo | null = null;
   carnetsRetenidosCount = 0;
   carnetsVencidosCount = 0;
@@ -123,9 +123,11 @@ export class DashboardPage implements OnInit {
   }
 
   get filasFiltradas(): FilaWorklist[] {
-    return this.filtro === 'pendientes'
-      ? this.filas.filter(f => this.esPendiente(f.estado))
-      : this.filas;
+    return this.filas;
+  }
+
+  get totalAtendidas(): number {
+    return this.filas.filter(f => f.estado === 'atendida').length;
   }
 
   get totalPendientes(): number {

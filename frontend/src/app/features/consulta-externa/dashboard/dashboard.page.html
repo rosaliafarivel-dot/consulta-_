@@ -14,22 +14,20 @@
     </div>
 
     <div class="wc-contadores">
-      <button type="button" class="wc-stat wc-stat--destacado" (click)="filtro = 'pendientes'">
-        <span class="wc-num">{{ totalPendientes }}</span>
-        <span class="wc-lbl">En espera</span>
-      </button>
-      <button type="button" class="wc-stat" (click)="filtro = 'todas'">
+      <div class="wc-stat wc-stat--destacado">
+        <span class="wc-num">{{ totalAtendidas }}</span>
+        <span class="wc-lbl">Atendidas hoy</span>
+      </div>
+      <div class="wc-stat">
         <span class="wc-num">{{ total }}</span>
-        <span class="wc-lbl">Total citas</span>
-      </button>
+        <span class="wc-lbl">Total jornada</span>
+      </div>
     </div>
   </section>
 
   <!-- Indicadores del día -->
   <app-stat-row *ngIf="indicadoresDia" class="dashboard-stats">
     <app-stat-card
-      class="stat-clicable"
-      (click)="filtro = 'todas'"
       [valor]="indicadoresDia.citasAtendidas"
       etiqueta="Atendidas hoy"
       icono="checkmark-done-outline"
@@ -124,14 +122,16 @@
 
   <!-- Agenda / Worklist en tarjeta unificada -->
   <section class="agenda-panel">
-    <ion-segment [(ngModel)]="filtro" mode="md" class="agenda-segment">
-      <ion-segment-button value="pendientes">
-        <ion-label>En espera ({{ totalPendientes }})</ion-label>
-      </ion-segment-button>
-      <ion-segment-button value="todas">
-        <ion-label>Todas ({{ total }})</ion-label>
-      </ion-segment-button>
-    </ion-segment>
+    <div class="agenda-header">
+      <div>
+        <h2>Atenciones y citas de la jornada ({{ total }})</h2>
+        <span>Registro directo de admisiones y citas atendidas del día</span>
+      </div>
+      <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+        <ion-icon name="person-add-outline" slot="start"></ion-icon>
+        Nueva Admisión
+      </ion-button>
+    </div>
 
     <div class="cargando-contenedor" *ngIf="cargando">
       <ion-spinner name="crescent"></ion-spinner>
@@ -142,18 +142,12 @@
       <div class="sr-icono">
         <ion-icon name="calendar-clear-outline"></ion-icon>
       </div>
-      <h3>Sin pacientes en espera</h3>
+      <h3>Sin atenciones registradas hoy</h3>
       <p class="sin-subtitulo">
-        {{ filtro === 'pendientes' && total > 0
-          ? 'Todas las reservas registradas para hoy ya fueron atendidas o cerradas.'
-          : 'No hay reservas registradas para el filtro seleccionado.' }}
+        Admita a un asegurado en Admisión para abrir su carpeta e iniciar su atención en Consulta Externa.
       </p>
       <div class="sr-acciones">
-        <ion-button *ngIf="filtro === 'pendientes' && total > 0" size="small" color="warning" (click)="filtro = 'todas'">
-          <ion-icon name="list-outline" slot="start"></ion-icon>
-          Ver todas las citas ({{ total }})
-        </ion-button>
-        <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+        <ion-button size="small" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
           <ion-icon name="person-add-outline" slot="start"></ion-icon>
           Ir a Admisión / Afiliados
         </ion-button>
