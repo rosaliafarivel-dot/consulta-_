@@ -62,6 +62,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
   // Tab Afiliaciones (Paso 1) & Carpeta / Carnet en garantía
   terminoAfiliado = '';
+  filtroRolAfiliado: 'BENEFICIARIO' | 'TODOS' | 'TITULAR' = 'BENEFICIARIO';
   buscandoAfiliados = false;
   resultadosAfiliados: Paciente[] = [];
   afiliadoSeleccionado: Paciente | null = null;
@@ -159,6 +160,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
     if (this.tabActiva === 'garantias') {
       this.cargarCarpetasGarantia();
+    } else if (this.tabActiva === 'afiliados') {
+      this.cargarAfiliados();
     }
   }
 
@@ -166,6 +169,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
     this.tabActiva = tab;
     if (tab === 'garantias') {
       this.cargarCarpetasGarantia();
+    } else if (tab === 'afiliados' && this.resultadosAfiliados.length === 0 && !this.afiliadoSeleccionado) {
+      this.cargarAfiliados();
     }
   }
 
@@ -335,16 +340,23 @@ export class AdmisionPage implements OnInit, OnDestroy {
     });
   }
 
-  buscarEnAfiliaciones(): void {
+  alCambiarFiltroRol(rol: 'BENEFICIARIO' | 'TODOS' | 'TITULAR'): void {
+    this.filtroRolAfiliado = rol;
+    this.afiliadoSeleccionado = null;
+    this.estadoAfiliado = null;
+    this.cargarAfiliados();
+  }
+
+  cargarAfiliados(): void {
     const q = this.terminoAfiliado.trim();
-    if (q.length < 2) {
-      this.toastService.advertencia('Ingrese al menos 2 caracteres (CI, matrícula o apellido/nombre).');
-      return;
-    }
     this.buscandoAfiliados = true;
     this.afiliadoSeleccionado = null;
     this.estadoAfiliado = null;
-    this.padron.buscarPacientes({ q, limit: 15 }).subscribe({
+    this.padron.buscarPacientes({
+      ...(q.length >= 2 ? { q } : {}),
+      ...(this.filtroRolAfiliado !== 'TODOS' ? { rol: this.filtroRolAfiliado } : {}),
+      limit: 30,
+    }).subscribe({
       next: res => {
         this.resultadosAfiliados = res.items;
         this.buscandoAfiliados = false;
@@ -355,6 +367,15 @@ export class AdmisionPage implements OnInit, OnDestroy {
         this.toastService.error('No se pudo consultar el padrón de Afiliaciones.');
       }
     });
+  }
+
+  buscarEnAfiliaciones(): void {
+    const q = this.terminoAfiliado.trim();
+    if (q.length === 1) {
+      this.toastService.advertencia('Ingrese al menos 2 caracteres (o deje vacío para listar todos).');
+      return;
+    }
+    this.cargarAfiliados();
   }
 
   seleccionarAfiliado(p: Paciente): void {

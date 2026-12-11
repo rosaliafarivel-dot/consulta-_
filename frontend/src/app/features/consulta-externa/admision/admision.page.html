@@ -23,6 +23,18 @@
 
 <!-- TAB 1: VERIFICACIÓN OBLIGATORIA EN AFILIACIONES + APERTURA DE CARPETA + GARANTÍA CI -->
 <ng-container *ngIf="tabActiva === 'afiliados'">
+  <ion-segment [ngModel]="filtroRolAfiliado" (ngModelChange)="alCambiarFiltroRol($event)" mode="md" style="margin-bottom: 10px;">
+    <ion-segment-button value="BENEFICIARIO">
+      <ion-label>Beneficiarios</ion-label>
+    </ion-segment-button>
+    <ion-segment-button value="TODOS">
+      <ion-label>Todos (Titulares y Beneficiarios)</ion-label>
+    </ion-segment-button>
+    <ion-segment-button value="TITULAR">
+      <ion-label>Solo Titulares</ion-label>
+    </ion-segment-button>
+  </ion-segment>
+
   <div class="filtros-barra" style="align-items: flex-end;">
     <ion-item class="filtro-item" style="flex: 2;">
       <ion-label position="stacked">Buscar asegurado en Afiliaciones (CI, matrícula, nombres o apellidos)</ion-label>
@@ -30,7 +42,7 @@
         type="text"
         [(ngModel)]="terminoAfiliado"
         (keyup.enter)="buscarEnAfiliaciones()"
-        placeholder="Ej: 4512890 o apellido">
+        placeholder="Ej: 4512890, matrícula o nombre completo (vacío = listar)">
       </ion-input>
     </ion-item>
     <div style="display: flex; gap: 8px; padding-bottom: 4px;">
@@ -41,14 +53,21 @@
     </div>
   </div>
 
-  <div class="vista-table" *ngIf="!afiliadoSeleccionado && resultadosAfiliados.length > 0">
+  <div class="cargando-contenedor" *ngIf="buscandoAfiliados">
+    <ion-spinner name="crescent"></ion-spinner><p>Consultando padrón de Afiliaciones...</p>
+  </div>
+
+  <div class="vista-table" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && resultadosAfiliados.length > 0">
+    <p class="conteo-fichas" style="margin: 0 0 8px 0;">
+      Mostrando {{ resultadosAfiliados.length }} {{ filtroRolAfiliado === 'BENEFICIARIO' ? 'beneficiario(s)' : filtroRolAfiliado === 'TITULAR' ? 'titular(es)' : 'asegurado(s)' }} de Afiliaciones (clic para seleccionar)
+    </p>
     <table class="data-table">
       <thead>
         <tr>
           <th>Matrícula</th>
-          <th>Asegurado</th>
+          <th>Asegurado / Paciente</th>
           <th>CI</th>
-          <th>Calidad</th>
+          <th>Calidad / Titular</th>
           <th>Estado en Afiliaciones</th>
         </tr>
       </thead>
@@ -60,11 +79,17 @@
             <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
           </td>
           <td><span class="td-secondary">{{ p.numeroDocumento || 'S/D' }}{{ p.complemento ? '-' + p.complemento : '' }}</span></td>
-          <td><span class="td-secondary">{{ p.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}</span></td>
+          <td>
+            <span class="td-secondary">{{ p.rol === 'BENEFICIARIO' ? ('Beneficiario' + (p.parentesco ? ' (' + p.parentesco + ')' : '')) : 'Titular' }}</span>
+            <small *ngIf="p.rol === 'BENEFICIARIO' && p.titularNombre" style="display: block; opacity: 0.8;">
+              Titular: {{ p.titularNombre }}
+            </small>
+          </td>
           <td>
             <ion-badge [color]="p.derechos.enCesantia ? 'warning' : p.derechos.vigente ? 'success' : 'danger'">
               {{ p.derechos.enCesantia ? 'En Cesantía (Requiere CI)' : p.derechos.vigente ? 'Afiliado Vigente' : 'Sin Cobertura' }}
             </ion-badge>
+            <small *ngIf="!p.derechos.vigente" style="display: block; opacity: 0.72; font-size: 11px;">{{ p.derechos.motivo }}</small>
           </td>
         </tr>
       </tbody>
@@ -73,7 +98,10 @@
 
   <div class="sin-resultados" *ngIf="!buscandoAfiliados && !afiliadoSeleccionado && resultadosAfiliados.length === 0">
     <ion-icon name="id-card-outline"></ion-icon>
-    <p>Busque al asegurado por CI, matrícula o apellido para jalar su información de Afiliaciones</p>
+    <p>No se encontraron registros para el filtro seleccionado</p>
+    <ion-button *ngIf="filtroRolAfiliado !== 'TODOS'" size="small" fill="outline" (click)="alCambiarFiltroRol('TODOS')">
+      Ver Todos (Titulares y Beneficiarios)
+    </ion-button>
   </div>
 
   <ng-container *ngIf="afiliadoSeleccionado as afi">
