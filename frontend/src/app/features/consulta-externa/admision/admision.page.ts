@@ -32,6 +32,7 @@ interface FichaHoy {
   nombreCompleto: string;
   ci: string;
   tipo: 'titular' | 'beneficiario';
+  especialidadNombre: string;
   consultorioNombre: string;
   habilitada: boolean;
 }
@@ -200,6 +201,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
 
     if (this.tabActiva === 'garantias') {
       this.cargarCarpetasGarantia();
+    } else if (this.tabActiva === 'fichas') {
+      this.cargarFichasHoy();
     } else if (this.tabActiva === 'afiliados') {
       this.cargarAfiliados();
     } else if (this.tabActiva === 'dm11') {
@@ -212,6 +215,8 @@ export class AdmisionPage implements OnInit, OnDestroy {
     if (tab === 'garantias') {
       this.carpetaParaDevolucion = null;
       this.cargarCarpetasGarantia();
+    } else if (tab === 'fichas') {
+      this.cargarFichasHoy();
     } else if (tab === 'afiliados' && this.resultadosAfiliados.length === 0 && !this.afiliadoSeleccionado) {
       this.cargarAfiliados();
     } else if (tab === 'dm11') {
@@ -866,21 +871,17 @@ export class AdmisionPage implements OnInit, OnDestroy {
   }
 
   private requiereSignosVitales(): boolean {
-    return codigoEspecialidad(this.especialidades, this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
+    const espId = this.reservaHoy?.rsr_especialidad_id ?? this.especialidadId;
+    return codigoEspecialidad(this.especialidades, espId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
   }
 
-  private cargarFichasHoy(): void {
-    if (!this.especialidadId) {
-      this.fichasHoy = [];
-      return;
-    }
+  cargarFichasHoy(): void {
     this.cargandoFichas = true;
-    this.reservaService.listarReservas().pipe(
+    this.reservaService.reservasEnRango(this.fechaValidacion, this.fechaValidacion).pipe(
       map(reservas => reservas
         .filter(r =>
-          mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
-          r.rsr_fecha === this.fechaValidacion &&
-          (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
+          (!this.especialidadId || mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId)) &&
+          (r.rsr_estado === 'confirmada' || r.rsr_estado === 'pendiente' || r.rsr_estado === 'atendida')
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -910,8 +911,9 @@ export class AdmisionPage implements OnInit, OnDestroy {
       nombreCompleto: p.nombreCompleto,
       ci: p.numeroDocumento ?? 'S/D',
       tipo: p.rol === 'BENEFICIARIO' ? 'beneficiario' : 'titular',
+      especialidadNombre: this.nombreEspecialidad(r.rsr_especialidad_id) || 'Consulta',
       consultorioNombre: this.consultoriosMapa.get(r.rsr_consultorio_id)?.cns_nombre ?? '—',
-      habilitada: r.rsr_estado === 'confirmada'
+      habilitada: r.rsr_estado === 'confirmada' || r.rsr_estado === 'pendiente'
     };
   }
 
@@ -931,9 +933,10 @@ export class AdmisionPage implements OnInit, OnDestroy {
       return;
     }
 
+    const espNombre = this.nombreEspecialidad(this.reservaHoy.rsr_especialidad_id) || this.nombreEspecialidad(this.especialidadId);
     const alert = await this.alertController.create({
       header: 'Confirmar admisión',
-      message: `¿Confirma que desea admitir a ${this.persona.nombreCompleto} a consulta de ${this.nombreEspecialidad(this.especialidadId)} (${this.reservaHoy.rsr_hora})?`,
+      message: `¿Confirma que desea admitir a ${this.persona.nombreCompleto} a consulta de ${espNombre} (${this.reservaHoy.rsr_hora})?`,
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
         { text: 'Admitir', role: 'confirm' }
@@ -950,6 +953,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
   private ejecutarAdmision(): void {
     if (!this.reservaHoy || !this.persona) return;
     this.admitiendo = true;
+    const espNombre = this.nombreEspecialidad(this.reservaHoy.rsr_especialidad_id) || this.nombreEspecialidad(this.especialidadId);
 
     this.consultaExternaSrv.abrirCarpetaGarantia({
       personaId: this.persona.id,
@@ -958,7 +962,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
       carnetRetenido: this.carnetRetenido,
       numeroDocumentoCarnet: this.numeroCarnetGarantia.trim(),
       fileEntregadoDetalle: this.entregarFichaClinica ? (this.fileEntregadoDetalle.trim() || 'Historia Base / Ficha Clínica') : undefined,
-      observaciones: `Admisión de ficha ${this.reservaHoy.rsr_hora} (${this.nombreEspecialidad(this.especialidadId)})`,
+      observaciones: `Admisión de ficha ${this.reservaHoy.rsr_hora} (${espNombre})`,
     }).pipe(
       switchMap(() => this.reservaService.actualizarEstado(this.reservaHoy!.rsr_id, 'atendida'))
     ).subscribe({
