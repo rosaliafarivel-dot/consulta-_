@@ -35,13 +35,25 @@ function fechaLargaEs(f) {
   return `${diaNum} DE ${mesNom} DE ${anio}`;
 }
 
-function renderizarFormDm11Html({ ic, paciente, titularMatricula, titularNombre, origen, carpeta, logoUrl }) {
+function nombreFormatoDm11(persona, fallback = '') {
+  if (!persona) return String(fallback || '').replace(/,/g, '').replace(/\s+/g, ' ').trim();
+  return [persona.primerApellido, persona.segundoApellido, persona.nombres]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatricula, titularNombre, titularEmpresa, origen, carpeta, logoUrl }) {
   const c = ic.consultorExterno;
   const esBeneficiario = paciente?.rol === 'BENEFICIARIO';
   const nroAsegurado = titularMatricula || paciente?.matricula || 'S/N';
   const nroBeneficiario = esBeneficiario ? (paciente?.matricula || 'S/N') : 'XXXXXX';
-  const nombreTitular = esBeneficiario ? (titularNombre || paciente?.titularNombre || 'TITULAR') : 'EL MISMO';
-  const empresaNombre = paciente?.empleador?.razonSocial || 'AFILIACIÓN INSTITUCIONAL';
+  const nombrePaciente = pacienteNombreDm11 || nombreFormatoDm11(null, paciente?.nombreCompleto || ic.pacienteNombre);
+  const nombreTitular = esBeneficiario
+    ? (titularNombre || nombreFormatoDm11(null, paciente?.titularNombre) || 'TITULAR')
+    : 'EL MISMO';
+  const empresaNombre = paciente?.empleador?.razonSocial || titularEmpresa || 'AFILIACIÓN INSTITUCIONAL';
   const lugarFunciones = ic.lugarFunciones || 'LA PAZ';
   const numeroDm11 = ic.numeroDm11 || ic.codigoDerivacion || `DM11-${new Date(ic.fechaSolicitud).getFullYear()}-${String(ic.id).padStart(5, '0')}`;
   const tipoAt = String(ic.tipoAtencionDm11 || 'VALORACION').toUpperCase();
@@ -141,7 +153,7 @@ function renderizarFormDm11Html({ ic, paciente, titularMatricula, titularNombre,
 
     <div class="campo-linea">
       <span class="campo-lbl">Al paciente:</span>
-      <span class="campo-val">${esc(paciente?.nombreCompleto || ic.pacienteNombre)}</span>
+      <span class="campo-val">${esc(nombrePaciente)}</span>
     </div>
     <div class="campo-linea">
       <span class="campo-lbl">De nuestro Asegurado:</span>
@@ -464,11 +476,13 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
       : null;
 
   const paciente = ic.paciente ? mapPaciente(ic.paciente) : null;
+  const pacienteNombreDm11 = nombreFormatoDm11(ic.paciente, ic.pacienteNombre);
   const relTitular = ic.paciente?.relacionComoBeneficiario?.[0]?.titular || null;
   const titularMatricula = relTitular?.matricula || paciente?.matricula || null;
   const titularNombre = relTitular
-    ? `${relTitular.primerApellido || ''} ${relTitular.segundoApellido || ''} ${relTitular.nombres || ''}`.trim()
-    : paciente?.titularNombre || null;
+    ? nombreFormatoDm11(relTitular)
+    : nombreFormatoDm11(null, paciente?.titularNombre || '');
+  const titularEmpresa = relTitular?.afiliaciones?.[0]?.empleador?.razonSocial || null;
 
   const esTransferencia = ic.tipoDerivacion === 'TRANSFERENCIA';
   const esExterna = !esTransferencia && (ic.tipoDerivacion === 'EXTERNA' || Boolean(ic.consultorExterno));
@@ -505,13 +519,14 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
         ? `Form. DM-11 Solicitud de Atención Externa (${ic.especialidad?.nombre || ''})`
         : `Boleta de Interconsulta Interna (${ic.especialidad?.nombre || ''})`,
     revision: registro.revisionDe(snapshot),
+    versionPlantilla: esExterna ? '2' : '1',
     usuarioId: usuario?.id ?? null,
     nombre: `${esTransferencia ? 'Transferencia' : esExterna ? 'Form_DM11' : 'Interconsulta'}_${codigo}.pdf`,
     renderizar: async () => htmlPdf(
       esTransferencia
         ? renderizarTransferenciaHtml({ ic, paciente, titularMatricula, titularNombre, origen, carpeta, ultimaNota, logoUrl })
         : esExterna
-          ? renderizarFormDm11Html({ ic, paciente, titularMatricula, titularNombre, origen, carpeta, logoUrl })
+          ? renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatricula, titularNombre, titularEmpresa, origen, carpeta, logoUrl })
           : renderizarBoletaInternaHtml({ ic, paciente, origen, carpeta, logoUrl })
     ),
   }));
