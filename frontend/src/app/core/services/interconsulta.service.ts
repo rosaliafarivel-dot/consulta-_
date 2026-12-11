@@ -34,6 +34,19 @@ export class InterconsultaService {
     return this.asegurarCargado();
   }
 
+  /** Fuerza recarga desde backend (útil cuando otra vista emite un Form. DM-11 o transferencia). */
+  recargarInterconsultas(): Observable<Interconsulta[]> {
+    this.cargado = true;
+    return this.http.get<{ data: Interconsulta[] }>(`${environment.apiUrl}/interconsultas`).pipe(
+      map(({ data }) => data),
+      tap(data => this._interconsultas.next(data)),
+      catchError(err => {
+        this.cargado = false;
+        throw err;
+      })
+    );
+  }
+
   crear(datos: Omit<Interconsulta, 'itc_id' | 'itc_estado' | 'itc_fecha_solicitud'>): Observable<Interconsulta> {
     return this.http.post<{ data: Interconsulta }>(`${environment.apiUrl}/interconsultas`, datos).pipe(
       map(({ data }) => data),

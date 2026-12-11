@@ -10,7 +10,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { Paciente } from '../../../core/models/persona.model';
 import { Especialidad, Consultorio, Medico } from '../../../core/models/medico.model';
@@ -100,6 +100,9 @@ export class AdmisionPage implements OnInit, OnDestroy {
   dm11DoctorSeleccionadoClave = '';
   derivacionesExternasDm11: Interconsulta[] = [];
   cargandoDerivacionesDm11 = false;
+  mostrandoFormularioDm11 = false;
+  filtroDm11Texto = '';
+  private dm11Sub?: Subscription;
   dm11Form = {
     tipoDerivacion: 'EXTERNA' as 'EXTERNA' | 'TRANSFERENCIA',
     consultorExternoId: null as number | null,
@@ -138,6 +141,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
   ) {}
 
   ngOnDestroy(): void {
+    this.dm11Sub?.unsubscribe();
     revocarVisorPdf(this.visorPdf);
   }
 
@@ -191,12 +195,49 @@ export class AdmisionPage implements OnInit, OnDestroy {
     } else if (tab === 'afiliados' && this.resultadosAfiliados.length === 0 && !this.afiliadoSeleccionado) {
       this.cargarAfiliados();
     } else if (tab === 'dm11') {
+      this.mostrandoFormularioDm11 = false;
       this.cargarTabDm11();
     }
   }
 
   cargarTabDm11(): void {
     this.cargarDerivacionesDm11();
+  }
+
+  private cargarDerivacionesDm11(): void {
+    this.dm11Sub?.unsubscribe();
+    this.cargandoDerivacionesDm11 = true;
+    this.dm11Sub = this.interconsultaService.recargarInterconsultas().pipe(
+      catchError(() => of([] as Interconsulta[]))
+    ).subscribe(lista => {
+      this.derivacionesExternasDm11 = lista
+        .filter(ic => ic.itc_tipo_derivacion === 'EXTERNA' || ic.itc_tipo_derivacion === 'TRANSFERENCIA' || Boolean(ic.itc_numero_dm11))
+        .sort((a, b) => b.itc_id - a.itc_id);
+      this.cargandoDerivacionesDm11 = false;
+    });
+  }
+
+  get derivacionesExternasDm11Filtradas(): Interconsulta[] {
+    const q = this.filtroDm11Texto.trim().toLowerCase();
+    if (!q) return this.derivacionesExternasDm11;
+    return this.derivacionesExternasDm11.filter(ic => {
+      const texto = [
+        ic.itc_numero_dm11,
+        ic.itc_codigo_derivacion,
+        ic.itc_paciente_nombre,
+        ic.itc_consultor_externo?.cst_nombre_completo,
+        ic.itc_destino_transferencia,
+        ic.itc_medico_solicitante,
+        ic.itc_especialidad_nombre,
+        this.nombreEspecialidad(ic.itc_especialidad_id),
+      ].filter(Boolean).join(' ').toLowerCase();
+      return texto.includes(q);
+    });
+  }
+
+  abrirNuevoDm11(): void {
+    this.mostrandoFormularioDm11 = true;
+    this.ultimoDm11Emitido = null;
     if (!this.afiliadoSeleccionado && this.contexto.pacienteActual?.id) {
       this.padron.obtenerPaciente(this.contexto.pacienteActual.id).pipe(
         catchError(() => of(null))
@@ -212,16 +253,9 @@ export class AdmisionPage implements OnInit, OnDestroy {
     }
   }
 
-  private cargarDerivacionesDm11(): void {
-    this.cargandoDerivacionesDm11 = true;
-    this.interconsultaService.listarInterconsultas().pipe(
-      catchError(() => of([] as Interconsulta[]))
-    ).subscribe(lista => {
-      this.derivacionesExternasDm11 = lista
-        .filter(ic => ic.itc_tipo_derivacion === 'EXTERNA' || ic.itc_tipo_derivacion === 'TRANSFERENCIA' || Boolean(ic.itc_numero_dm11))
-        .sort((a, b) => b.itc_id - a.itc_id);
-      this.cargandoDerivacionesDm11 = false;
-    });
+  volverAListaDm11(): void {
+    this.mostrandoFormularioDm11 = false;
+    this.cargarDerivacionesDm11();
   }
 
   irAEmitirDm11(modo: 'EXTERNA' | 'TRANSFERENCIA' = 'EXTERNA'): void {
@@ -238,6 +272,7 @@ export class AdmisionPage implements OnInit, OnDestroy {
       this.dm11Form.documentosAdjuntos = 'Form. DM-11 + Carnet de Asegurado + Estudios/Placas';
     }
     this.ultimoDm11Emitido = null;
+    this.mostrandoFormularioDm11 = true;
     this.tabActiva = 'dm11';
     this.cargarTabDm11();
   }
@@ -455,13 +490,14 @@ export class AdmisionPage implements OnInit, OnDestroy {
     });
   }
 
-  abrirPdfDm11(interconsultaId: number, codigo?: string): void {
+  abrirPdfDm11(interconsultaId: number, codigo?: string, tipoDerivacion?: Interconsulta['itc_tipo_derivacion']): void {
     this.interconsultaService.descargarHojaDerivacionPdf(interconsultaId).subscribe({
       next: resp => {
         const blob = resp.body;
         if (!blob) return;
         const etiqueta = codigo || this.ultimoDm11Emitido?.numero || `Derivacion_${interconsultaId}`;
-        const titulo = this.dm11Form.tipoDerivacion === 'TRANSFERENCIA'
+        const esTransferencia = tipoDerivacion ? tipoDerivacion === 'TRANSFERENCIA' : this.dm11Form.tipoDerivacion === 'TRANSFERENCIA';
+        const titulo = esTransferencia
           ? `Hoja de Transferencia Médica (${etiqueta})`
           : `Form. DM-11 — Solicitud de Atención Externa (${etiqueta})`;
         this.mostrarVisorPdf(blob, titulo, `${etiqueta}.pdf`);
