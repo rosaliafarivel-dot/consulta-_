@@ -71,13 +71,10 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.consultaExternaSrv.listarCarpetasGarantia(true).pipe(
-      catchError(() => of([])),
+    this.cargarContadorGarantias();
+    this.consultaExternaSrv.cambiosGarantia$.pipe(
       takeUntil(this.destruir$)
-    ).subscribe(lista => {
-      this.carnetsRetenidosCount = lista.length;
-      this.carnetsVencidosCount = lista.filter(c => c.cgc_plazo_vencido).length;
-    });
+    ).subscribe(() => this.cargarContadorGarantias());
 
     this.reservaSrv.listarReservas().pipe(
       catchError(() => of([] as Reserva[])),
@@ -137,7 +134,23 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.fecha$.next(limpia);
   }
 
+  ionViewWillEnter(): void {
+    this.cargarContadorGarantias();
+    this.fecha$.next(this.jornada || this.fechaHoy);
+  }
+
+  private cargarContadorGarantias(): void {
+    this.consultaExternaSrv.listarCarpetasGarantia(true).pipe(
+      catchError(() => of([])),
+      takeUntil(this.destruir$)
+    ).subscribe(lista => {
+      this.carnetsRetenidosCount = lista.length;
+      this.carnetsVencidosCount = lista.filter(c => c.cgc_plazo_vencido).length;
+    });
+  }
+
   recargarFechaActual(): void {
+    this.cargarContadorGarantias();
     this.fecha$.next(this.jornada || this.fechaHoy);
   }
 

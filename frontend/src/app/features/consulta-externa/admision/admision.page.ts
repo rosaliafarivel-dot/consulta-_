@@ -210,6 +210,16 @@ export class AdmisionPage implements OnInit, OnDestroy {
     }
   }
 
+  ionViewWillEnter(): void {
+    if (this.tabActiva === 'garantias' && !this.carpetaParaDevolucion) {
+      this.cargarCarpetasGarantia();
+    } else if (this.tabActiva === 'fichas') {
+      this.cargarFichasHoy();
+    } else if (this.tabActiva === 'dm11' && !this.mostrandoFormularioDm11) {
+      this.cargarTabDm11();
+    }
+  }
+
   onCambiarTab(tab: 'afiliados' | 'fichas' | 'garantias' | 'dm11'): void {
     this.tabActiva = tab;
     if (tab === 'garantias') {

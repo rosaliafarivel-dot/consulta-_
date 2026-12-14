@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, Subject } from 'rxjs';
+import { map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { CarpetaGarantiaCarnet, ConsultorExterno } from '../models/clinico.model';
 import { Paciente } from '../models/persona.model';
@@ -42,6 +42,9 @@ export interface EstadoAfiliadoConsulta {
 export class ConsultaExternaService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/consulta-externa`;
+  private readonly _cambiosGarantia = new Subject<void>();
+  /** Emite cada vez que se retiene o devuelve un carnet en garantía. */
+  readonly cambiosGarantia$ = this._cambiosGarantia.asObservable();
 
   obtenerEstadoAfiliado(personaId: number): Observable<EstadoAfiliadoConsulta> {
     return this.http
@@ -65,7 +68,10 @@ export class ConsultaExternaService {
   }> {
     return this.http
       .post<{ data: any }>(`${this.base}/admision-directa`, payload)
-      .pipe(map(({ data }) => data));
+      .pipe(
+        map(({ data }) => data),
+        tap(() => this._cambiosGarantia.next())
+      );
   }
 
   emitirSolicitudDm11(payload: {
@@ -87,7 +93,10 @@ export class ConsultaExternaService {
   }): Observable<{ interconsulta: any; carpeta: CarpetaGarantiaCarnet }> {
     return this.http
       .post<{ data: any }>(`${this.base}/dm11/emitir`, payload)
-      .pipe(map(({ data }) => data));
+      .pipe(
+        map(({ data }) => data),
+        tap(() => this._cambiosGarantia.next())
+      );
   }
 
   listarCarpetasGarantia(soloRetenidos = false, personaId?: number): Observable<CarpetaGarantiaCarnet[]> {
@@ -111,7 +120,10 @@ export class ConsultaExternaService {
   }): Observable<CarpetaGarantiaCarnet> {
     return this.http
       .post<{ data: CarpetaGarantiaCarnet }>(`${this.base}/carpetas-garantia/abrir`, payload)
-      .pipe(map(({ data }) => data));
+      .pipe(
+        map(({ data }) => data),
+        tap(() => this._cambiosGarantia.next())
+      );
   }
 
   devolverCarnetGarantia(
@@ -121,7 +133,10 @@ export class ConsultaExternaService {
     const body = typeof payload === 'string' ? { observaciones: payload, fileDevuelto: true } : payload;
     return this.http
       .post<{ data: CarpetaGarantiaCarnet }>(`${this.base}/carpetas-garantia/${carpetaId}/devolver-carnet`, body)
-      .pipe(map(({ data }) => data));
+      .pipe(
+        map(({ data }) => data),
+        tap(() => this._cambiosGarantia.next())
+      );
   }
 
   descargarComprobanteGarantiaPdf(carpetaId: number): Observable<HttpResponse<Blob>> {
