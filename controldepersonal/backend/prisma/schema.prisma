@@ -1,0 +1,512 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Regional {
+  id            Int      @id @default(autoincrement())
+  codigo        String   @unique @db.VarChar(50)
+  nombre        String   @db.VarChar(120)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  usuarios                Usuario[]
+  empleados               Empleado[]
+  contratos               Contrato[]
+  adendas                 AdendaContrato[]
+  expedientes             ExpedienteContratacion[]
+  vacaciones              Vacacion[]
+  bajasMedicas            BajaMedica[]
+  asistencias             Asistencia[]
+  configuracionesAsist    ConfiguracionAsistencia[]
+  horariosReferencia      HorarioReferencia[]
+  feriados                Feriado[]
+  bienesRentas            BienesRentasCumpleanos[]
+  auditorias              Auditoria[]
+
+  @@map("regionales")
+}
+
+model Rol {
+  id          Int       @id @default(autoincrement())
+  nombre      String    @unique @db.VarChar(80)
+  descripcion String?   @db.Text
+  usuarios    Usuario[]
+
+  @@map("roles")
+}
+
+model Usuario {
+  id                  Int       @id @default(autoincrement())
+  nombreUsuario       String    @unique @map("nombre_usuario") @db.VarChar(50)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  nombreCompleto      String    @map("nombre_completo") @db.VarChar(150)
+  idRol               Int       @map("id_rol")
+  idEmpleado          Int?      @map("id_empleado")
+  idRegional          Int?      @map("id_regional")
+  activo              Boolean   @default(true)
+  debeCambiarPassword Boolean   @default(false) @map("debe_cambiar_password")
+  accesoTotal         Boolean   @default(false) @map("acceso_total")
+  creadoEn            DateTime  @default(now()) @map("creado_en")
+
+  rol                 Rol       @relation(fields: [idRol], references: [id])
+  regional            Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+  empleado            Empleado? @relation(fields: [idEmpleado], references: [id], onDelete: SetNull)
+  auditorias          Auditoria[]
+  vacacionesMovs      VacacionMovimiento[]
+
+  @@map("usuarios")
+}
+
+model TipoContrato {
+  id          Int        @id @default(autoincrement())
+  nombre      String     @unique @db.VarChar(80)
+  descripcion String?    @db.VarChar(255)
+  empleados   Empleado[]
+  modalidades FileModalidad[]
+
+  @@map("tipos_contrato")
+}
+
+model Empleado {
+  id              Int       @id @default(autoincrement())
+  nombre          String    @db.VarChar(100)
+  apellido        String    @db.VarChar(100)
+  cargo           String?   @db.VarChar(255)
+  tipoPersonal    String?   @map("tipo_personal") @db.VarChar(30)
+  monto           Decimal   @default(0.00) @db.Decimal(10, 2)
+  ci              String    @db.VarChar(30)
+  sexo            String?   @db.VarChar(20)
+  fechaNacimiento DateTime? @map("fecha_nacimiento") @db.Date
+  telefono        String?   @db.VarChar(30)
+  direccion       String?   @db.VarChar(255)
+  localizacion    String?   @db.VarChar(120)
+  nroItem         String?   @map("nro_item") @db.VarChar(50)
+  nroMemorandum   String?   @map("nro_memorandum") @db.VarChar(80)
+  idRegional      Int?      @map("id_regional")
+  idTipoContrato  Int?      @map("id_tipo_contrato")
+  fechaIngreso    DateTime? @map("fecha_ingreso") @db.Date
+  fechaBaja       DateTime? @map("fecha_baja") @db.Date
+  motivoBaja      String?   @map("motivo_baja") @db.VarChar(120)
+  noRecontratable Boolean   @default(false) @map("no_recontratable")
+  activo          Boolean   @default(true)
+  creadoEn        DateTime  @default(now()) @map("creado_en")
+
+  regional              Regional?                @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+  tipoContrato          TipoContrato?            @relation(fields: [idTipoContrato], references: [id], onDelete: SetNull)
+  usuarios              Usuario[]
+  contratos             Contrato[]
+  adendas               AdendaContrato[]
+  documentos            Documento[]
+  expedientes           ExpedienteContratacion[]
+  historialModalidades  HistorialModalidad[]
+  movimientos           MovimientoPersonal[]
+  vacaciones            Vacacion[]
+  saldosVacaciones      SaldoVacacion[]
+  vacacionesMovimientos VacacionMovimiento[]
+  bajasMedicas          BajaMedica[]
+  asistencias           Asistencia[]
+  bienesRentas          BienesRentasCumpleanos[]
+  sanciones             SancionDisciplinaria[]
+  suplencias            Suplencia[]
+
+  @@index([ci])
+  @@index([idRegional])
+  @@map("empleados")
+}
+
+model Contrato {
+  id           Int       @id @default(autoincrement())
+  idEmpleado   Int       @map("id_empleado")
+  idRegional   Int?      @map("id_regional")
+  nContrato    String?   @map("n_contrato") @db.VarChar(80)
+  cargo        String?   @db.VarChar(150)
+  monto        Decimal?  @default(0.00) @db.Decimal(10, 2)
+  fechaInicio  DateTime  @map("fecha_inicio") @db.Date
+  fechaFin     DateTime? @map("fecha_fin") @db.Date
+  archivoRuta  String?   @map("archivo_ruta") @db.VarChar(255)
+  estado       String    @default("Vigente") @db.VarChar(30)
+  observaciones String?  @db.Text
+  creadoEn     DateTime  @default(now()) @map("creado_en")
+
+  empleado     Empleado         @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional     Regional?        @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+  adendas      AdendaContrato[]
+
+  @@map("contratos")
+}
+
+model AdendaContrato {
+  id                  Int       @id @default(autoincrement())
+  idContrato          Int       @map("id_contrato")
+  idEmpleado          Int       @map("id_empleado")
+  idRegional          Int?      @map("id_regional")
+  nroAdenda           String    @map("nro_adenda") @db.VarChar(50)
+  fechaInicioAmpliada DateTime  @map("fecha_inicio_ampliada") @db.Date
+  fechaFinAmpliada    DateTime  @map("fecha_fin_ampliada") @db.Date
+  montoAjustado       Decimal?  @map("monto_ajustado") @db.Decimal(10, 2)
+  objetoAdenda        String    @map("objeto_adenda") @db.Text
+  rutaArchivo         String?   @map("ruta_archivo") @db.VarChar(255)
+  estado              String    @default("Vigente") @db.VarChar(30)
+  creadoPor           Int?      @map("creado_por")
+  creadoEn            DateTime  @default(now()) @map("creado_en")
+
+  contrato            Contrato  @relation(fields: [idContrato], references: [id], onDelete: Cascade)
+  empleado            Empleado  @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional            Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("adendas_contrato")
+}
+
+model TipoDocumento {
+  id          Int         @id @default(autoincrement())
+  nombre      String      @unique @db.VarChar(100)
+  descripcion String?     @db.VarChar(255)
+  documentos  Documento[]
+
+  @@map("tipos_documento")
+}
+
+model Documento {
+  id              Int           @id @default(autoincrement())
+  idEmpleado      Int           @map("id_empleado")
+  idTipoDocumento Int           @map("id_tipo_documento")
+  nombreArchivo   String        @map("nombre_archivo") @db.VarChar(255)
+  rutaArchivo     String        @map("ruta_archivo") @db.VarChar(255)
+  creadoEn        DateTime      @default(now()) @map("creado_en")
+
+  empleado        Empleado      @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  tipoDocumento   TipoDocumento @relation(fields: [idTipoDocumento], references: [id])
+
+  @@map("documentos")
+}
+
+model FileCategoria {
+  id         Int             @id @default(autoincrement())
+  nombre     String          @unique @db.VarChar(120)
+  orden      Int             @default(1)
+  requisitos FileRequisito[]
+
+  @@map("file_categorias")
+}
+
+model FileModalidad {
+  id             Int                      @id @default(autoincrement())
+  codigo         String                   @unique @db.VarChar(40)
+  nombre         String                   @db.VarChar(120)
+  idTipoContrato Int?                     @map("id_tipo_contrato")
+  tipoContrato   TipoContrato?            @relation(fields: [idTipoContrato], references: [id], onDelete: SetNull)
+  requisitos     FileRequisito[]
+  expedientes    ExpedienteContratacion[]
+
+  @@map("file_modalidades")
+}
+
+model FileRequisito {
+  id          Int             @id @default(autoincrement())
+  idModalidad Int             @map("id_modalidad")
+  idCategoria Int             @map("id_categoria")
+  nombre      String          @db.VarChar(200)
+  descripcion String?         @db.VarChar(255)
+  orden       Int             @default(1)
+  obligatorio Boolean         @default(true)
+  activo      Boolean         @default(true)
+
+  modalidad   FileModalidad   @relation(fields: [idModalidad], references: [id], onDelete: Cascade)
+  categoria   FileCategoria   @relation(fields: [idCategoria], references: [id], onDelete: Cascade)
+  documentos  FileDocumento[]
+
+  @@map("file_requisitos")
+}
+
+model ExpedienteContratacion {
+  id            Int             @id @default(autoincrement())
+  idEmpleado    Int             @map("id_empleado")
+  idModalidad   Int             @map("id_modalidad")
+  idRegional    Int?            @map("id_regional")
+  codigo        String?         @db.VarChar(60)
+  estado        String          @default("En Proceso") @db.VarChar(40)
+  observaciones String?         @db.Text
+  creadoEn      DateTime        @default(now()) @map("creado_en")
+
+  empleado      Empleado        @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  modalidad     FileModalidad   @relation(fields: [idModalidad], references: [id])
+  regional      Regional?       @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+  documentos    FileDocumento[]
+
+  @@map("expedientes_contratacion")
+}
+
+model FileDocumento {
+  id            Int                    @id @default(autoincrement())
+  idExpediente  Int                    @map("id_expediente")
+  idRequisito   Int                    @map("id_requisito")
+  nombreArchivo String                 @map("nombre_archivo") @db.VarChar(255)
+  rutaArchivo   String                 @map("ruta_archivo") @db.VarChar(255)
+  estado        String                 @default("Pendiente") @db.VarChar(30)
+  observacion   String?                @db.Text
+  subidoPor     Int?                   @map("subido_por")
+  revisadoPor   Int?                   @map("revisado_por")
+  creadoEn      DateTime               @default(now()) @map("creado_en")
+
+  expediente    ExpedienteContratacion @relation(fields: [idExpediente], references: [id], onDelete: Cascade)
+  requisito     FileRequisito          @relation(fields: [idRequisito], references: [id], onDelete: Cascade)
+
+  @@map("file_documentos")
+}
+
+model HistorialModalidad {
+  id                Int      @id @default(autoincrement())
+  idEmpleado        Int      @map("id_empleado")
+  modalidadAnterior String?  @map("modalidad_anterior") @db.VarChar(100)
+  modalidadNueva    String   @map("modalidad_nueva") @db.VarChar(100)
+  motivo            String?  @db.Text
+  idUsuario         Int?     @map("id_usuario")
+  creadoEn          DateTime @default(now()) @map("creado_en")
+
+  empleado          Empleado @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+
+  @@map("historial_modalidades")
+}
+
+model MovimientoPersonal {
+  id                    Int      @id @default(autoincrement())
+  idEmpleado            Int      @map("id_empleado")
+  tipoMovimiento        String   @default("TRASLADO_REGIONAL") @map("tipo_movimiento") @db.VarChar(50)
+  idRegionalOrigen      Int?     @map("id_regional_origen")
+  regionalOrigenNombre  String?  @map("regional_origen_nombre") @db.VarChar(120)
+  idRegionalDestino     Int?     @map("id_regional_destino")
+  regionalDestinoNombre String?  @map("regional_destino_nombre") @db.VarChar(120)
+  fechaEfectiva         DateTime @map("fecha_efectiva") @db.Date
+  nroMemorandum         String?  @map("nro_memorandum") @db.VarChar(80)
+  motivo                String?  @db.Text
+  nuevoCargo            String?  @map("nuevo_cargo") @db.VarChar(150)
+  nuevaUnidad           String?  @map("nueva_unidad") @db.VarChar(150)
+  idUsuarioRegistro     Int?     @map("id_usuario_registro")
+  creadoEn              DateTime @default(now()) @map("creado_en")
+
+  empleado              Empleado @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+
+  @@map("movimientos_personal")
+}
+
+model TipoPermiso {
+  id                Int        @id @default(autoincrement())
+  nombre            String     @unique @db.VarChar(100)
+  requiereRespaldo  Boolean    @default(false) @map("requiere_respaldo")
+  descuentaVacacion Boolean    @default(false) @map("descuenta_vacacion")
+  activo            Boolean    @default(true)
+  vacaciones        Vacacion[]
+
+  @@map("tipos_permiso")
+}
+
+model Vacacion {
+  id              Int          @id @default(autoincrement())
+  idEmpleado      Int          @map("id_empleado")
+  idRegional      Int?         @map("id_regional")
+  idTipoPermiso   Int?         @map("id_tipo_permiso")
+  tipoSolicitud   String       @default("vacacion") @map("tipo_solicitud") @db.VarChar(30)
+  fechaInicio     DateTime     @map("fecha_inicio") @db.Date
+  fechaFin        DateTime     @map("fecha_fin") @db.Date
+  diasSolicitados Decimal      @map("dias_solicitados") @db.Decimal(4, 1)
+  motivo          String?      @db.Text
+  rutaArchivo     String?      @map("ruta_archivo") @db.VarChar(255)
+  estado          String       @default("pendiente") @db.VarChar(30)
+  aprobadoPor     Int?         @map("aprobado_por")
+  observacion     String?      @db.Text
+  creadoEn        DateTime     @default(now()) @map("creado_en")
+
+  empleado        Empleado     @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional        Regional?    @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+  tipoPermiso     TipoPermiso? @relation(fields: [idTipoPermiso], references: [id], onDelete: SetNull)
+
+  @@map("vacaciones")
+}
+
+model SaldoVacacion {
+  id            Int      @id @default(autoincrement())
+  idEmpleado    Int      @map("id_empleado")
+  anio          Int
+  diasAsignados Decimal  @default(0.0) @map("dias_asignados") @db.Decimal(4, 1)
+  diasUsados    Decimal  @default(0.0) @map("dias_usados") @db.Decimal(4, 1)
+  diasAnulados  Decimal  @default(0.0) @map("dias_anulados") @db.Decimal(4, 1)
+  estadoGestion String   @default("Vigente") @map("estado_gestion") @db.VarChar(40)
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+
+  empleado      Empleado @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+
+  @@unique([idEmpleado, anio])
+  @@map("saldos_vacaciones")
+}
+
+model VacacionMovimiento {
+  id              Int      @id @default(autoincrement())
+  idEmpleado      Int      @map("id_empleado")
+  tipoMovimiento  String   @map("tipo_movimiento") @db.VarChar(30)
+  dias            Decimal  @default(0.0) @db.Decimal(4, 1)
+  saldoAnterior   Decimal  @default(0.0) @map("saldo_anterior") @db.Decimal(4, 1)
+  saldoNuevo      Decimal  @default(0.0) @map("saldo_nuevo") @db.Decimal(4, 1)
+  motivo          String   @db.VarChar(500)
+  idUsuario       Int      @map("id_usuario")
+  fechaMovimiento DateTime @default(now()) @map("fecha_movimiento")
+
+  empleado        Empleado @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  usuario         Usuario  @relation(fields: [idUsuario], references: [id])
+
+  @@map("vacaciones_movimientos")
+}
+
+model BajaMedica {
+  id              Int       @id @default(autoincrement())
+  idEmpleado      Int       @map("id_empleado")
+  idRegional      Int?      @map("id_regional")
+  tipoIncapacidad String    @default("Enfermedad Común") @map("tipo_incapacidad") @db.VarChar(80)
+  fechaInicio     DateTime  @map("fecha_inicio") @db.Date
+  fechaFin        DateTime  @map("fecha_fin") @db.Date
+  dias            Int       @default(1)
+  nroCertificado  String?   @map("nro_certificado") @db.VarChar(80)
+  centroMedico    String?   @map("centro_medico") @db.VarChar(150)
+  diagnostico     String?   @db.Text
+  rutaArchivo     String?   @map("ruta_archivo") @db.VarChar(255)
+  estado          String    @default("Vigente") @db.VarChar(30)
+  registradoPor   Int?      @map("registrado_por")
+  creadoEn        DateTime  @default(now()) @map("creado_en")
+
+  empleado        Empleado  @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional        Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("bajas_medicas")
+}
+
+model ConfiguracionAsistencia {
+  id                Int       @id @default(autoincrement())
+  idRegional        Int?      @unique @map("id_regional")
+  horaEntrada       String    @default("08:30:00") @map("hora_entrada") @db.VarChar(10)
+  minutosTolerancia Int       @default(10) @map("minutos_tolerancia")
+  horaSalida        String    @default("16:30:00") @map("hora_salida") @db.VarChar(10)
+
+  regional          Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("configuracion_asistencia")
+}
+
+model HorarioReferencia {
+  id                Int       @id @default(autoincrement())
+  idRegional        Int?      @map("id_regional")
+  nombre            String    @db.VarChar(100)
+  horaEntrada       String    @map("hora_entrada") @db.VarChar(10)
+  horaSalida        String    @map("hora_salida") @db.VarChar(10)
+  toleranciaMinutos Int       @default(10) @map("tolerancia_minutos")
+  activo            Boolean   @default(true)
+
+  regional          Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("horarios_referencia")
+}
+
+model Feriado {
+  id          Int       @id @default(autoincrement())
+  idRegional  Int?      @map("id_regional")
+  fecha       DateTime  @db.Date
+  descripcion String    @db.VarChar(150)
+  nacional    Boolean   @default(true)
+
+  regional    Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("feriados")
+}
+
+model Asistencia {
+  id             Int       @id @default(autoincrement())
+  idEmpleado     Int       @map("id_empleado")
+  idRegional     Int?      @map("id_regional")
+  fecha          DateTime  @db.Date
+  horaEntrada    String?   @map("hora_entrada") @db.VarChar(10)
+  horaSalida     String?   @map("hora_salida") @db.VarChar(10)
+  minutosRetraso Int       @default(0) @map("minutos_retraso")
+  estado         String    @default("Presente") @db.VarChar(30)
+  observacion    String?   @db.Text
+  creadoEn       DateTime  @default(now()) @map("creado_en")
+
+  empleado       Empleado  @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional       Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("asistencia")
+}
+
+model BienesRentasCumpleanos {
+  id                Int       @id @default(autoincrement())
+  idEmpleado        Int       @map("id_empleado")
+  idRegional        Int?      @map("id_regional")
+  anio              Int
+  fechaPresentacion DateTime? @map("fecha_presentacion") @db.Date
+  nroDeclaracion    String?   @map("nro_declaracion") @db.VarChar(80)
+  rutaArchivo       String?   @map("ruta_archivo") @db.VarChar(255)
+  estado            String    @default("Pendiente") @db.VarChar(30)
+  observacion       String?   @db.Text
+  creadoEn          DateTime  @default(now()) @map("creado_en")
+
+  empleado          Empleado  @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+  regional          Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("bienes_rentas_cumpleanos")
+}
+
+model Auditoria {
+  id            Int       @id @default(autoincrement())
+  idUsuario     Int?      @map("id_usuario")
+  idRegional    Int?      @map("id_regional")
+  accion        String    @db.VarChar(80)
+  tablaAfectada String    @map("tabla_afectada") @db.VarChar(80)
+  descripcion   String    @db.Text
+  fecha         DateTime  @default(now())
+
+  usuario       Usuario?  @relation(fields: [idUsuario], references: [id], onDelete: SetNull)
+  regional      Regional? @relation(fields: [idRegional], references: [id], onDelete: SetNull)
+
+  @@map("auditoria")
+}
+
+model SancionDisciplinaria {
+  id            Int      @id @default(autoincrement())
+  idEmpleado    Int      @map("id_empleado")
+  idRegional    Int?     @map("id_regional")
+  tipo          String   @db.VarChar(60) // Amonestación escrita | Multa | Suspensión temporal | Destitución
+  articuloRef   String?  @map("articulo_ref") @db.VarChar(40)
+  diasSancion   Int      @default(0) @map("dias_sancion")
+  nroMemorandum String?  @map("nro_memorandum") @db.VarChar(80)
+  motivo        String   @db.Text
+  fechaSancion  DateTime @map("fecha_sancion") @db.Date
+  registradoPor Int?     @map("registrado_por")
+  creadoEn      DateTime @default(now()) @map("creado_en")
+
+  empleado      Empleado @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+
+  @@map("sanciones_disciplinarias")
+}
+
+model Suplencia {
+  id                 Int       @id @default(autoincrement())
+  idEmpleado         Int       @map("id_empleado") // Empleado que realiza la suplencia
+  idRegional         Int?      @map("id_regional")
+  empleadoSuplido    String    @map("empleado_suplido") @db.VarChar(150)
+  cargoSuplido       String    @map("cargo_suplido") @db.VarChar(150)
+  motivoAusencia     String    @map("motivo_ausencia") @db.VarChar(80) // Vacación | Baja Médica | Comisión | Beca
+  diferenciaSalarial Decimal   @default(0.00) @map("diferencia_salarial") @db.Decimal(10, 2)
+  fechaInicio        DateTime  @map("fecha_inicio") @db.Date
+  fechaFin           DateTime? @map("fecha_fin") @db.Date
+  nroMemorandum      String?   @map("nro_memorandum") @db.VarChar(80)
+  estado             String    @default("Vigente") @db.VarChar(30)
+  registradoPor      Int?      @map("registrado_por")
+  creadoEn           DateTime  @default(now()) @map("creado_en")
+
+  empleado           Empleado  @relation(fields: [idEmpleado], references: [id], onDelete: Cascade)
+
+  @@map("suplencias")
+}
