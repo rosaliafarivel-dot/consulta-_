@@ -244,6 +244,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (this.personaEncontrada && !this.personaEncontrada.derechos.vigente) {
       this.toastService.advertencia('El paciente no tiene derechos vigentes.');
       return;

@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, ViewChild } from '@angular/core';
+import { BajasPage } from '../bajas/bajas.page';
 import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -45,6 +46,18 @@ export class VerificarDerechosPage {
   constructor(private padron: PadronService, ruta: ActivatedRoute) {
     this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
     this.bajasInicializadas = this.abrirBajas;
+  }
+
+  @ViewChild(BajasPage) private bajas?: BajasPage;
+
+  ionViewWillEnter(): void {
+    this.bajas?.actualizarAlVolver();
+  }
+
+  mostrarBajas(abierto: boolean): void {
+    if (!abierto) return;
+    this.bajasInicializadas = true;
+    this.bajas?.actualizarAlVolver();
   }
 
   actualizarDerechos(): void {
@@ -183,7 +196,7 @@ export class VerificarDerechosPage {
         ];
         const tablaBeneficiarios = paciente.rol === 'TITULAR'
           ? `<h2>Beneficiarios</h2><table><thead><tr><th>Matrícula</th><th>Nombre</th><th>Parentesco</th><th>Nacimiento</th><th>Observación</th><th>Extinción</th><th>Estado</th></tr></thead><tbody>
-            ${this.beneficiarios.map(b=>`<tr><td>${escapar(b.matricula)}</td><td>${escapar(b.nombreCompleto)}</td><td>${escapar(b.parentesco)}</td><td>${escapar(b.fechaNacimiento)}</td><td>${escapar(b.observacionRelacion)}</td><td>${escapar(b.fechaExtincion)}</td><td>${escapar(b.estadoRelacion)}</td></tr>`).join('')}</tbody></table>`
+            ${this.beneficiarios.map(b=>`<tr><td>${escapar(b.matricula)}</td><td>${escapar(b.nombreCompleto)}</td><td>${escapar(b.parentesco)}</td><td>${escapar(b.fechaNacimiento)}</td><td>${escapar(b.observacionRelacion)}</td><td>${escapar(b.fechaExtincion)}</td><td>${escapar(b.vencidoPorEdad ? 'Vencido por edad' : b.estadoRelacion)}</td></tr>`).join('')}</tbody></table>`
           : '';
         const html = `<h1>INFORME DE VIGENCIA DE DERECHOS</h1><p>Correlativo: ${escapar(folio)}</p>
           <p>Fecha de emisión: ${escapar(new Date().toLocaleDateString('es-BO'))}</p>

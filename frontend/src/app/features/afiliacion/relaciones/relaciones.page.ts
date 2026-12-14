@@ -69,6 +69,9 @@ export class RelacionesPage implements OnInit, OnDestroy {
   private subBeneficiarios?: Subscription;
   private cierreListaBeneficiarios?: ReturnType<typeof setTimeout>;
   parentesco: Parentesco | '' = '';
+  discapacidad = false;
+  numeroCertificadoDiscapacidad = '';
+  resolucionProcedencia = '';
   fechaInicio = new Date().toISOString().slice(0, 10);
   guardando = false;
 
@@ -185,6 +188,9 @@ export class RelacionesPage implements OnInit, OnDestroy {
     this.beneficiarios = [];
     this.listaBeneficiariosAbierta = false;
     this.parentesco = '';
+    this.discapacidad = false;
+    this.numeroCertificadoDiscapacidad = '';
+    this.resolucionProcedencia = '';
     this.fechaInicio = new Date().toISOString().slice(0, 10);
   }
 
@@ -272,6 +278,9 @@ export class RelacionesPage implements OnInit, OnDestroy {
       titularPersonaId: this.titular!.id,
       beneficiarioPersonaId: this.beneficiario!.id,
       parentesco: this.parentesco,
+      discapacidad: this.discapacidad,
+      numeroCertificadoDiscapacidad: this.numeroCertificadoDiscapacidad,
+      resolucionProcedencia: this.resolucionProcedencia,
       fechaInicio: this.fechaInicio
     }).subscribe({
       next: r => {

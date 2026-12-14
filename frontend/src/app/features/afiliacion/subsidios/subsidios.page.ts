@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/co
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SubsidiosService, LoteDesvinculacion, PersonaLote } from '../../../core/services/subsidios.service';
+import { Empresa } from '../../../core/models/persona.model';
 import { PadronService } from '../../../core/services/padron.service';
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -53,6 +54,8 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   revisionLote = '';
 
   empresas: OpcionBuscable[] = [];
+  empleadores = new Map<number, Empresa>();
+  fueraDePlazo = 0;
   cargandoEmpresas = false;
   errorEmpresas = false;
   serie = 'A';
@@ -65,7 +68,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     { valor: 'CIERRE_EMPRESA', etiqueta: 'Cierre de la empresa' },
   ];
   @ViewChild('listadoLotes') private listadoLotes?: ElementRef<HTMLElement>;
-  fecha = new Date().toISOString().slice(0, 10);
+  fecha = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
 
   constructor(
     private api: SubsidiosService,
@@ -111,7 +114,11 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     this.errorEmpresas = false;
     this.padron.listarEmpresas().subscribe({
       next: empresas => {
-        this.empresas = empresas.map(e => ({ valor: e.mpr_id, etiqueta: e.mpr_razon_social, detalle: e.mpr_nit }));
+        this.empleadores = new Map(empresas.map(e => [e.mpr_id, e]));
+        this.empresas = empresas.map(e => ({
+          valor: e.mpr_id, etiqueta: e.mpr_razon_social,
+          detalle: [e.mpr_nit, e.mpr_numero_patronal].filter(Boolean).join(' · '),
+        }));
         this.cargandoEmpresas = false;
       },
       error: () => { this.errorEmpresas = true; this.cargandoEmpresas = false; },
@@ -222,6 +229,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
 
   abrirLote(lote: LoteDesvinculacion): void {
     this.loteAbierto = lote;
+    this.fueraDePlazo = lote.detalles.filter(d => d.fueraDePlazo).length;
     this.candidatosPagina = 1;
     this.candidatosBusqueda = '';
     this.seleccionados.clear();
@@ -280,6 +288,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
     this.api.revisarLote(this.loteAbierto.id).subscribe({
       next: r => {
         this.guardando = false; this.loteAbierto = r.lote;
+        this.fueraDePlazo = r.lote.detalles.filter(d => d.fueraDePlazo).length;
         this.revisionLote = r.advertencias.length ? r.advertencias.map(a => a.mensaje).join('. ') :
           r.listoParaProcesar ? 'Borrador revisado. Los trabajadores seleccionados mantienen su afiliación activa. Aún no se ejecutó ninguna baja.' : 'Agregue trabajadores para revisar el borrador.';
       },

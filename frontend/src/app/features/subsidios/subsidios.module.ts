@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
 import { IncapacidadesPage } from '../afiliacion/incapacidades/incapacidades.page';
+import { AvisoCotizacionComponent } from '../afiliacion/empresas/aviso-cotizacion.component';
 import { SubsidiosPage } from '../afiliacion/subsidios/subsidios.page';
 
 import { ReingresoPage } from './reingreso/reingreso.page';
@@ -19,6 +20,6 @@ const routes: Routes = [
 
 @NgModule({
   declarations: [IncapacidadesPage, SubsidiosPage, ReingresoPage, SelectorCertificadoComponent],
-  imports: [SharedModule, RouterModule.forChild(routes)],
+  imports: [SharedModule, AvisoCotizacionComponent, RouterModule.forChild(routes)],
 })
 export class SubsidiosModule {}

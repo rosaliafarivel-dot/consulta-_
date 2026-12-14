@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { evaluarLimiteEdad } = require('../../utils/baja');
 const { sqlDeRegistro } = require('../../middleware/sql-sede');
 const planificacionesService = require('../planificaciones/planificaciones.service');
 
@@ -44,6 +45,23 @@ async function listar({ desde, hasta } = {}) {
   return registros.map(mapReserva);
 }
 
+// Serializa también las reprogramaciones. Tras validar la sede de la persona,
+// sólo se consulta la existencia de otra ficha, sin exponer datos de otras sedes.
+async function verificarFichaDiaria(tx, personaId, fecha, excluirId = 0) {
+  await sqlDeRegistro(tx, 'persona', { id: personaId }, async () => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${personaId}::int)`;
+    const [resultado] = await tx.$queryRaw`
+      SELECT EXISTS (
+        SELECT 1 FROM "reservas"
+        WHERE rsr_persona_id = ${personaId} AND rsr_fecha = ${fecha.toISOString().slice(0, 10)}::date
+          AND rsr_estado <> 'cancelada' AND rsr_id <> ${excluirId}
+      ) AS ocupada`;
+    if (resultado.ocupada) {
+      throw new ApiError(409, 'reserva_diaria_existente', 'El paciente ya tiene una ficha reservada para ese día');
+    }
+  });
+}
+
 /**
  * Crea una reserva contra un bloque de `PlanificacionMedica` real (ver módulo
  * `planificaciones`) en vez de aceptar médico/fecha/hora/turno libres: la hora debe
@@ -78,9 +96,12 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   // Sin derechos vigentes no se agenda. La identidad no validada NO bloquea:
   // solo advierte en la cabecera de paciente.
   const afiliacionPropia = persona.afiliaciones[0] ?? null;
-  const relacion = persona.relacionComoBeneficiario.find((r) => r.estado !== 'TERMINADA') ?? null;
+  const relacion = persona.relacionComoBeneficiario.find((r) => !['TERMINADA', 'BAJA'].includes(r.estado)) ?? null;
   const afiliacionCobertura = afiliacionPropia ?? relacion?.titular?.afiliaciones?.[0] ?? null;
-  if (afiliacionCobertura?.estado !== 'ACTIVA') {
+  const vencidoPorEdad = !afiliacionPropia && relacion && evaluarLimiteEdad({
+    ...relacion, fechaNacimiento: persona.fechaNacimiento,
+  }).vencido;
+  if (afiliacionCobertura?.estado !== 'ACTIVA' || vencidoPorEdad) {
     throw new ApiError(409, 'sin_derechos_vigentes',
       `${persona.nombres} ${persona.primerApellido} no tiene derechos vigentes`);
   }
@@ -107,19 +128,7 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   let creada;
   try {
     creada = await prisma.$transaction(async (tx) => {
-      // El helper valida que la persona pertenezca a la sede antes de autorizar
-      // el advisory lock. Se usa executeRaw porque la función de PostgreSQL
-      // retorna void y queryRaw intentaría deserializarlo como una columna.
-      await sqlDeRegistro(tx, 'persona', { id: persona.id }, () =>
-        tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_diaria'), ${persona.id})`
-      );
-      const reservaDelDia = await tx.reserva.findFirst({
-        where: { personaId: persona.id, fecha: bloque.fecha, estado: { not: 'cancelada' } },
-        select: { id: true },
-      });
-      if (reservaDelDia) {
-        throw new ApiError(409, 'reserva_diaria_existente', 'El paciente ya tiene una ficha reservada para ese día');
-      }
+      await verificarFichaDiaria(tx, persona.id, bloque.fecha);
       // Reserva atómica del cupo de la modalidad elegida (lanza 409 si no queda cupo).
       await planificacionesService.reservarCupo(tx, bloque.id, modalidad);
 
@@ -170,8 +179,12 @@ async function actualizarEstado(id, { estado, motivoInasistencia, motivoNoAsigna
     throw new ApiError(404, 'reserva_no_encontrada', 'La reserva no existe');
   }
 
+  if (actual.estado === 'cancelada' && estado !== 'cancelada') {
+    throw new ApiError(409, 'reserva_cancelada', 'La ficha fue cancelada. Registre una nueva reserva para asignar un cupo.');
+  }
+
   const actualizada = await tx.reserva.update({
-    where: { id: Number(id) },
+    where: { id: Number(id), estado: actual.estado },
     data: {
       estado,
       motivoInasistencia: estado === 'no_asistio' ? (motivoInasistencia ?? actual.motivoInasistencia ?? null) : null,
@@ -235,6 +248,7 @@ async function reprogramar(id, { planificacionId, hora }) {
   let movida;
   try {
     movida = await prisma.$transaction(async (tx) => {
+      await verificarFichaDiaria(tx, actual.personaId, bloque.fecha, actual.id);
       if (!mismoBloque) {
         await planificacionesService.reservarCupo(tx, bloque.id, actual.modalidad);
         if (actual.planificacionId) {
@@ -242,7 +256,7 @@ async function reprogramar(id, { planificacionId, hora }) {
         }
       }
       return tx.reserva.update({
-        where: { id: actual.id },
+        where: { id: actual.id, estado: actual.estado, planificacionId: actual.planificacionId, hora: actual.hora },
         data: {
           medicoId: bloque.medicoId,
           consultorioId: bloque.consultorioId,
@@ -256,6 +270,9 @@ async function reprogramar(id, { planificacionId, hora }) {
       });
     });
   } catch (err) {
+    if (err?.code === 'P2025') {
+      throw new ApiError(409, 'reserva_modificada', 'La reserva cambió. Actualice la agenda antes de reprogramarla.');
+    }
     if (err && err.code === 'P2002') {
       throw new ApiError(409, 'horario_ocupado', 'Ese horario ya está reservado');
     }

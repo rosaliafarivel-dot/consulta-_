@@ -186,10 +186,11 @@ function requisitosFaltantes(causal, tiposPresentados = []) {
  * vigente, y en ningún caso pasa de los 25. Los demás parentescos no vencen
  * por edad.
  */
-const parentescosHijo = ['HIJO', 'HIJA', 'HIJO/A', 'HIJO(A)'];
+const parentescosHijo = ['HIJO', 'HIJA', 'HIJO/A', 'HIJO(A)', 'HIJO/HIJA', 'HIJA/HIJO'];
+const esHijo = parentesco => parentescosHijo.includes(String(parentesco).replace(/\s+/g, '').toUpperCase());
 const fechaBolivia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' });
 function evaluarLimiteEdad({ parentesco, fechaNacimiento, prorrogaEstudiosHasta }, hoy = fechaBolivia.format(new Date())) {
-  if (!fechaNacimiento || !parentescosHijo.includes(String(parentesco).trim().toUpperCase())) return { aplica: false, vencido: false, porVencer: false };
+  if (!fechaNacimiento || !esHijo(parentesco)) return { aplica: false, vencido: false, porVencer: false };
 
   const nacimiento = soloFecha(fechaNacimiento);
   const cumple = (edad) => {
@@ -225,5 +226,5 @@ module.exports = {
   PLAZO_REPORTE_DIAS, MESES_CESANTIA, MESES_COTIZADOS_MINIMOS,
   EDAD_LIMITE_HIJO, EDAD_LIMITE_HIJO_CON_ESTUDIOS, DIAS_AVISO_VENCIMIENTO,
   diasEntre, sumarMeses, evaluarPlazo, calcularCesantia, enCesantia,
-  requisitosFaltantes, evaluarLimiteEdad, parentescosHijo,
+  requisitosFaltantes, evaluarLimiteEdad, parentescosHijo, esHijo, fechaBolivia,
 };

@@ -65,6 +65,18 @@
         <app-form-field label="Fecha de incorporación" [required]="true">
           <ion-input type="date" [(ngModel)]="fechaInicio"></ion-input>
         </app-form-field>
+        <app-form-field label="Discapacidad">
+          <ion-select [(ngModel)]="discapacidad" interface="popover">
+            <ion-select-option [value]="false">NO</ion-select-option>
+            <ion-select-option [value]="true">SÍ</ion-select-option>
+          </ion-select>
+        </app-form-field>
+        <app-form-field *ngIf="discapacidad" label="N.º Certificado / Resolución de Invalidez o Discapacidad">
+          <ion-input maxlength="120" [(ngModel)]="numeroCertificadoDiscapacidad"></ion-input>
+        </app-form-field>
+        <app-form-field *ngIf="discapacidad" label="N.º Resolución de procedencia">
+          <ion-input maxlength="120" [(ngModel)]="resolucionProcedencia"></ion-input>
+        </app-form-field>
       </div>
 
       <p class="nota">
@@ -113,6 +125,7 @@
 
           <div class="vinculo-cuerpo">
             <span class="vinculo-nombre">{{ r.beneficiarioNombre }}</span>
+            <small *ngIf="r.discapacidad">Discapacidad · Certificado o resolución {{ r.numeroCertificadoDiscapacidad || 'sin registrar' }} · Procedencia {{ r.resolucionProcedencia || 'sin registrar' }}</small>
             <span class="vinculo-meta">
               {{ etiquetaParentesco(r.parentesco) }} de {{ r.titularNombre }}
             </span>

@@ -6,19 +6,19 @@
     </ion-button>
   </header>
 
-  <section class="filters" *ngIf="requierePaciente && seccion !== 'signos-vitales'">
+  <section class="filters" *ngIf="requierePaciente">
     <div class="patient-search">
-      <ion-searchbar placeholder="Buscar paciente por nombre o documento" [debounce]="250" (ionInput)="buscarPaciente($event)"></ion-searchbar>
+      <ion-searchbar [value]="textoPaciente" placeholder="Buscar paciente por nombre o documento" [debounce]="250" (ionInput)="buscarPaciente($event)"></ion-searchbar>
       <ion-button *ngIf="pacienteId" fill="outline" size="small" (click)="limpiarPaciente()">Mostrar todos</ion-button>
     </div>
     <div class="patient-results" *ngIf="mostrarResultadosPaciente">
-      <p *ngIf="pacientes.length">Selecciona un resultado para filtrar la tabla:</p>
+      <p *ngIf="pacientes.length">Selecciona al paciente</p>
       <div class="table-scroll" *ngIf="pacientes.length">
         <table class="picker-table patient-picker-table">
           <thead><tr><th>Paciente</th><th>Documento</th><th>Acción</th></tr></thead>
           <tbody><tr *ngFor="let p of pacientes">
             <td>{{ p.nombreCompleto }}</td><td>{{ p.numeroDocumento || 'Sin documento' }}</td>
-            <td><ion-button size="small" (click)="seleccionarPaciente(p)">Seleccionar</ion-button></td>
+            <td><ion-button size="small" (click)="seleccionarPaciente(p)">{{ seccion === 'signos-vitales' ? 'Registrar signos vitales' : 'Seleccionar' }}</ion-button></td>
           </tr></tbody>
         </table>
       </div>
@@ -30,12 +30,7 @@
     </div>
   </section>
 
-  <div class="selected-patient" *ngIf="seccion === 'signos-vitales' && pacienteSeleccionado">
-    Paciente seleccionado: <strong>{{ pacienteSeleccionado.nombreCompleto }}</strong>
-    <span>{{ pacienteSeleccionado.numeroDocumento || 'Sin documento' }}</span>
-    <ion-button size="small" fill="outline" (click)="limpiarPaciente()">Mostrar todos</ion-button>
-  </div>
-  <div class="selection-hint" *ngIf="requierePaciente && seccion !== 'signos-vitales' && !pacienteId && permiteCrear">Selecciona un paciente para crear un registro. La tabla muestra los registros existentes de todos los pacientes.</div>
+  <div class="selection-hint" *ngIf="requierePaciente && !pacienteId && permiteCrear">Selecciona un paciente para crear un registro. La tabla muestra los registros existentes de todos los pacientes.</div>
   <div class="alert-hint" *ngIf="seccion === 'alertas'">Umbrales iniciales heredados de Moscow: SpO₂ &lt; 90%, pulso &gt; 130 lpm y temperatura &gt; 39 °C. El responsable clínico debe confirmarlos.</div>
 
   <section class="form-card" *ngIf="formularioAbierto && puedeMostrarFormulario">

@@ -89,6 +89,7 @@ export interface Paciente {
 export interface PacienteBeneficiario extends Paciente {
   relacionId: number;
   estadoRelacion: EstadoRelacion;
+  vencidoPorEdad?: boolean;
   fechaExtincion?: string | null;
   observacionRelacion?: string | null;
 }
@@ -125,6 +126,9 @@ export interface RelacionFamiliar {
   beneficiarioTipoDocumento?: string | null;
   beneficiarioNumeroDocumento?: string | null;
   parentesco: Parentesco;
+  discapacidad?: boolean;
+  numeroCertificadoDiscapacidad?: string | null;
+  resolucionProcedencia?: string | null;
   fechaInicio: string;
   fechaFin: string | null;
   estado: EstadoRelacion;

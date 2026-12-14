@@ -8,7 +8,7 @@ const { normalizarRegional } = require('../../utils/regional-afiliacion');
  */
 
 const { normalizarTipoDocumento } = require('../../utils/documento-identidad');
-const { enCesantia, evaluarLimiteEdad } = require('../../utils/baja');
+const { enCesantia, evaluarLimiteEdad, fechaBolivia } = require('../../utils/baja');
 
 const ESTADOS_RELACION_CON_COBERTURA = ['VALIDADA', 'PENDIENTE', 'OBSERVADA'];
 
@@ -26,11 +26,11 @@ const fechaLegible = (v) => {
 };
 
 function calcularEdad(fechaNacimiento) {
-  const hoy = new Date();
+  const hoy = new Date(fechaBolivia.format(new Date()));
   const nac = new Date(fechaNacimiento);
-  let edad = hoy.getFullYear() - nac.getFullYear();
-  const m = hoy.getMonth() - nac.getMonth();
-  if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) edad -= 1;
+  let edad = hoy.getUTCFullYear() - nac.getUTCFullYear();
+  const m = hoy.getUTCMonth() - nac.getUTCMonth();
+  if (m < 0 || (m === 0 && hoy.getUTCDate() < nac.getUTCDate())) edad -= 1;
   return edad;
 }
 
@@ -138,7 +138,7 @@ function mapPaciente(persona) {
   const afiliacionPropia = vigente(persona.afiliaciones);
   const afiliacionCerrada = afiliacionPropia ? null : (persona.afiliaciones ?? [])[0] ?? null;
   const relacion = (persona.relacionComoBeneficiario ?? []).find(
-    (r) => r.fechaFin === null && r.estado !== 'TERMINADA',
+    (r) => r.fechaFin === null && !['TERMINADA', 'BAJA'].includes(r.estado),
   ) ?? null;
   const afiliacionDelTitular = relacion ? vigente(relacion.titular?.afiliaciones) : null;
   // Sólo para la cesantía: si no hay relación vigente, la última cerrada y la

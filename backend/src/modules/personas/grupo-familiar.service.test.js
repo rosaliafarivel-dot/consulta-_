@@ -1,6 +1,6 @@
 jest.mock('../../config/prisma-client', () => ({ $transaction: jest.fn() }));
 jest.mock('./personas.service', () => ({
-  crear: jest.fn(), actualizar: jest.fn(), obtenerPaciente: jest.fn(), esColisionMatricula: jest.fn(),
+  validarRegistro: jest.fn(), crear: jest.fn(), actualizar: jest.fn(), obtenerPaciente: jest.fn(), esColisionMatricula: jest.fn(),
 }));
 jest.mock('../afiliaciones/afiliaciones.service', () => ({
   vigenteDe: jest.fn(), crear: jest.fn(), actualizar: jest.fn(),
@@ -19,7 +19,7 @@ const grupo = {
   persona: { nombres: 'ANA' },
   afiliacion: { condicion: 'TRANSFERENCIA' },
   beneficiarios: [
-    { persona: { nombres: 'LUISA' }, parentesco: 'HIJO', fechaInicio: '2026-12-02' },
+    { persona: { nombres: 'LUISA' }, discapacidad: true, resolucionProcedencia: '001', parentesco: 'HIJO', fechaInicio: '2026-12-02' },
     { personaId: 3, parentesco: 'CONYUGE', fechaInicio: '2026-12-02' },
   ],
 };
@@ -39,7 +39,7 @@ it('guarda titular, afiliación, beneficiario nuevo y vínculo existente en la m
   expect(afiliaciones.crear).toHaveBeenCalledWith({ ...grupo.afiliacion, personaId: 1 }, req, db);
   expect(personas.crear).toHaveBeenNthCalledWith(2, grupo.beneficiarios[0].persona, req, db);
   expect(relaciones.crear.mock.calls).toEqual([
-    [{ titularPersonaId: 1, beneficiarioPersonaId: 2, parentesco: 'HIJO', fechaInicio: '2026-12-02' }, req, db],
+    [{ titularPersonaId: 1, beneficiarioPersonaId: 2, discapacidad: true, resolucionProcedencia: '001', parentesco: 'HIJO', fechaInicio: '2026-12-02' }, req, db],
     [{ titularPersonaId: 1, beneficiarioPersonaId: 3, parentesco: 'CONYUGE', fechaInicio: '2026-12-02' }, req, db],
   ]);
 });

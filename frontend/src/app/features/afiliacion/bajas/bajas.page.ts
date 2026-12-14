@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Output, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, HostListener, ElementRef, EventEmitter, Output, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { Subscription, switchMap, timer } from 'rxjs';
 import { AlertController } from '@ionic/angular';
 import {
@@ -40,12 +40,12 @@ export class BajasPage implements OnInit, OnDestroy {
   vencimientos: Vencimientos = { vencidos: [], porVencer: [] };
   private bandejaCompleta: Vencimientos = { vencidos: [], porVencer: [] };
   filtroVencimientos = '';
-  filtrarVencimientos(valor: string): void {
+  filtrarVencimientos(valor: string, reiniciar = true): void {
     this.filtroVencimientos = valor;
     const palabras = valor.trim().toLocaleLowerCase().split(/\s+/);
     const coincide = (v: VencimientoEdad) => palabras.every(p => [v.beneficiario, v.numeroDocumento, v.matricula].join(' ').toLocaleLowerCase().includes(p));
     this.vencimientos = { vencidos: this.bandejaCompleta.vencidos.filter(coincide), porVencer: this.bandejaCompleta.porVencer.filter(coincide) };
-    this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
+    if (reiniciar) this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
   }
   readonly vencimientosPorPagina = 20;
   paginasVencimientos: Record<keyof Vencimientos, number> = { vencidos: 1, porVencer: 1 };
@@ -142,14 +142,22 @@ export class BajasPage implements OnInit, OnDestroy {
 
   // ── Bandeja de vencimientos ─────────────────────────────────────────
 
+  @HostListener('window:focus')
+  actualizarAlVolver(): void {
+    if (this.vista === 'vencimientos' && !this.cargando && !this.guardando && !this.ampliacion) this.verVencimientos();
+  }
+
   verVencimientos(): void {
-    if (this.vista !== 'vencimientos') this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
+    if (this.vista !== 'vencimientos') {
+      this.filtroVencimientos = '';
+      this.paginasVencimientos = { vencidos: 1, porVencer: 1 };
+    }
     this.vista = 'vencimientos';
     this.cargando = true;
     this.padron.vencimientosPorEdad().subscribe({
       next: vencimientos => {
         this.bandejaCompleta = vencimientos;
-        this.filtrarVencimientos(this.filtroVencimientos);
+        this.filtrarVencimientos(this.filtroVencimientos, false);
         this.paginasVencimientos.vencidos = this.paginaVencimientosValida('vencidos', this.paginasVencimientos.vencidos);
         this.paginasVencimientos.porVencer = this.paginaVencimientosValida('porVencer', this.paginasVencimientos.porVencer);
         this.cargando = false;

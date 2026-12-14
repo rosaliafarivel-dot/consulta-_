@@ -19,7 +19,7 @@ export interface LoteDesvinculacion {
   causalPorDefecto: string | null; fechaPorDefecto: string | null;
   empresa?: { razonSocial: string };
   documentos?: { tipoDocumento: string; numeroDocumento: string | null }[];
-  detalles: { numeroFormulario: string | null; id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
+  detalles: { fueraDePlazo: boolean; numeroFormulario: string | null; id: number; personaId: number; causal: string; fechaDesvinculacion: string; persona: PersonaLote }[];
 }
 
 export interface ReconocimientoSubsidio {

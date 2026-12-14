@@ -3,7 +3,7 @@ jest.mock('../../config/prisma-client', () => ({
   planificacionMedica: { findUnique: jest.fn(), updateMany: jest.fn() },
   ausencia: { findFirst: jest.fn() },
   reserva: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
-  $transaction: jest.fn(),
+  $transaction: jest.fn(), $executeRaw: jest.fn(), $queryRaw: jest.fn(),
 }));
 
 const prisma = require('../../config/prisma-client');
@@ -49,6 +49,7 @@ describe('reservas.service.crear', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     prisma.persona.findFirst.mockResolvedValue(titularActivo);
+    prisma.$queryRaw.mockResolvedValue([{ ocupada: false }]);
     prisma.planificacionMedica.findUnique.mockResolvedValue(bloqueActivo);
     prisma.ausencia.findFirst.mockResolvedValue(null);
     prisma.planificacionMedica.updateMany.mockResolvedValue({ count: 1 });
@@ -56,6 +57,15 @@ describe('reservas.service.crear', () => {
     // mismos mocks (mismo patrón usado en el resto del backend para testear código
     // que usa $transaction con callback).
     prisma.$transaction.mockImplementation((cb) => cb(prisma));
+  });
+
+  it('rechaza una segunda ficha aunque se elija otra modalidad y conserva el cupo', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ ocupada: true }]);
+    await expect(service.crear({ ...datosValidos, modalidad: 'virtual' }))
+      .rejects.toMatchObject({ status: 409, code: 'reserva_diaria_existente' });
+    expect(prisma.$queryRaw).toHaveBeenCalledWith(expect.anything(), 1, '2026-01-01', 0);
+    expect(prisma.planificacionMedica.updateMany).not.toHaveBeenCalled();
+    expect(prisma.reserva.create).not.toHaveBeenCalled();
   });
 
   it('rechaza con 400 si la modalidad no es válida', async () => {
@@ -163,6 +173,12 @@ describe('reservas.service.crear', () => {
 });
 
 describe('reservas.service.actualizarEstado', () => {
+  it('una ficha cancelada no puede reactivarse omitiendo la verificación diaria', async () => {
+    prisma.reserva.findUnique.mockResolvedValue({ id: 1, estado: 'cancelada' });
+    await expect(service.actualizarEstado(1, { estado: 'confirmada' }))
+      .rejects.toMatchObject({ status: 409, code: 'reserva_cancelada' });
+  });
+
   beforeEach(() => {
     jest.resetAllMocks();
   });

@@ -90,17 +90,25 @@ export class ReportesAfiliacionPage implements OnInit {
     });
   }
 
+  tipoBajas = 'todos';
+  frecuenciaBajas = 'mensual';
+  fechaBajas = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
+  get periodoBajas(): string {
+    return this.frecuenciaBajas === 'mensual' ? this.periodoCuadro : this.fechaBajas;
+  }
+
   descargarCorrelativosBajas(): void {
-    if (!/^\d{4}-\d{2}$/.test(this.periodoCuadro) || this.generandoBajas) return;
-    const [gestion, mes] = this.periodoCuadro.split('-').map(Number);
+    if (!this.periodoBajas || this.generandoBajas) return;
+    const [gestion, mes, dia] = this.periodoBajas.split('-').map(Number);
+    const nombre = `bajas-correlativos-${this.tipoBajas}-${this.periodoBajas}.xlsx`;
     this.generandoBajas = true;
     this.errorBajas = '';
-    this.padron.reporteCorrelativosBajas(gestion, mes).subscribe({
+    this.padron.reporteCorrelativosBajas(gestion, mes, this.tipoBajas, dia).subscribe({
       next: archivo => {
         const url = URL.createObjectURL(archivo);
         const enlace = document.createElement('a');
         enlace.href = url;
-        enlace.download = `bajas-correlativos-${this.periodoCuadro}.xlsx`;
+        enlace.download = nombre;
         enlace.click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
         this.generandoBajas = false;

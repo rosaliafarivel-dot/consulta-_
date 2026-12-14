@@ -31,6 +31,9 @@ function mapRelacion(r) {
     beneficiarioTipoDocumento: r.beneficiario ? normalizarTipoDocumento(r.beneficiario.tipoDocumento) : null,
     beneficiarioNumeroDocumento: r.beneficiario?.numeroDocumento ?? null,
     parentesco: r.parentesco,
+    discapacidad: r.discapacidad,
+    numeroCertificadoDiscapacidad: r.numeroCertificadoDiscapacidad,
+    resolucionProcedencia: r.resolucionProcedencia,
     fechaInicio: r.fechaInicio,
     fechaFin: r.fechaFin,
     estado: r.estado,
@@ -112,6 +115,17 @@ async function verificarRegla4({ titularPersonaId, beneficiarioPersonaId, parent
 
 async function crear(datos, req, db = prisma) {
   const { titularPersonaId, beneficiarioPersonaId, parentesco, fechaInicio } = datos;
+  const { discapacidad = false } = datos;
+  if (typeof discapacidad !== 'boolean') {
+    throw new ApiError(400, 'discapacidad_invalida', 'Seleccione Sí o No en Discapacidad');
+  }
+  const numeroRespaldo = valor => {
+    if (!discapacidad || valor == null) return null;
+    if (typeof valor !== 'string' || valor.trim().length > 120) {
+      throw new ApiError(400, 'respaldo_invalido', 'El número de certificado o resolución admite hasta 120 caracteres');
+    }
+    return valor.trim() || null;
+  };
   if (!titularPersonaId || !beneficiarioPersonaId || !parentesco || !fechaInicio) {
     throw new ApiError(400, 'datos_invalidos',
       'titularPersonaId, beneficiarioPersonaId, parentesco y fechaInicio son requeridos');
@@ -154,6 +168,9 @@ async function crear(datos, req, db = prisma) {
     const relacion = await tx.relacionFamiliar.create({
       data: {
         titularPersonaId: Number(titularPersonaId), beneficiarioPersonaId: Number(beneficiarioPersonaId), parentesco,
+        discapacidad,
+        numeroCertificadoDiscapacidad: numeroRespaldo(datos.numeroCertificadoDiscapacidad),
+        resolucionProcedencia: numeroRespaldo(datos.resolucionProcedencia),
         fechaInicio: inicio, estado,
         documentoRespaldoId: datos.documentoRespaldoId ? Number(datos.documentoRespaldoId) : null,
         observacion: datos.observacion ?? null,

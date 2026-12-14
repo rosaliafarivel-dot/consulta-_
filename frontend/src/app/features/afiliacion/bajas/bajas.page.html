@@ -176,6 +176,9 @@
         <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a Bajas
       </ion-button>
       <h1 id="titulo-vencimientos">Vencimientos por edad</h1>
+      <ion-button fill="outline" size="small" [disabled]="cargando || guardando" (click)="verVencimientos()">
+        <ion-icon slot="start" name="refresh-outline"></ion-icon>Actualizar
+      </ion-button>
       <ion-searchbar aria-label="Buscar beneficiario en vencimientos" placeholder="Buscar por CI, nombre o matrícula" [value]="filtroVencimientos" (ionInput)="filtrarVencimientos($event.detail.value ?? '')"></ion-searchbar>
       <section *ngIf="ampliacion as v" class="baja-observacion">
         <h2>Ampliación de prestación de servicios · {{ v.beneficiario }}</h2>
@@ -247,6 +250,7 @@
           <tr *ngFor="let v of filas" role="row">
             <th class="vencimiento-persona" role="rowheader" scope="row">
               {{ v.beneficiario }}
+              <small *ngIf="v.numeroDocumento">Doc. {{ v.numeroDocumento }}</small>
               <small *ngIf="v.fechaNacimiento">Nac. {{ v.fechaNacimiento | date:'dd/MM/yyyy' }}</small>
             </th>
             <td class="vencimiento-titular" role="cell">

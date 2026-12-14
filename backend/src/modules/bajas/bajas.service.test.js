@@ -6,6 +6,8 @@ jest.mock('../../config/prisma-client', () => {
     auditoriaAfiliacion: { create: jest.fn() },
   };
   return {
+    bajaTemporalEmpleador: { findMany: jest.fn() },
+    loteDesvinculacion: { findMany: jest.fn() },
     archivoAdjunto: { findFirst: jest.fn() },
     persona: { findUnique: jest.fn() },
     afiliacion: { findFirst: jest.fn(), update: jest.fn() },
@@ -55,6 +57,40 @@ beforeEach(() => {
   tx.baja.update.mockResolvedValue(bajaGuardada());
   tx.afiliacion.update.mockResolvedValue({});
   tx.relacionFamiliar.update.mockResolvedValue({});
+});
+
+it('incluye el día en que cumple 19 años en Bolivia, excepto con ampliación vigente', async () => {
+  jest.useFakeTimers().setSystemTime(new Date('2026-12-15T02:00:00Z'));
+  try {
+    const hija = { id: 1, parentesco: ' Hijo / Hija ', beneficiario: { fechaNacimiento: new Date('2007-12-14') } };
+    prisma.relacionFamiliar.findMany.mockResolvedValue([hija,
+      { ...hija, id: 2, prorrogaEstudiosHasta: new Date('2027-04-10') }]);
+    const { vencidos } = await service.vencimientos();
+    expect(vencidos.map(r => r.rlf_id)).toEqual([1]);
+  } finally { jest.useRealTimers(); }
+});
+
+it('separa bajas reales de empresas, titulares y beneficiarios en el Excel diario', async () => {
+  const fecha = new Date('2026-09-10');
+  prisma.baja.findMany.mockResolvedValue([bajaGuardada({ persona: {} }),
+    bajaGuardada({ id: 51, tipo: 'BENEFICIARIO', persona: {} })]);
+  prisma.bajaTemporalEmpleador.findMany.mockResolvedValue([{ id: 3, fecha }]);
+  prisma.loteDesvinculacion.findMany.mockResolvedValue([{ id: 1, procesadoEn: new Date('2026-09-11T02:00:00Z') }]);
+  const libro = new (require('exceljs').Workbook)();
+  await libro.xlsx.load(await service.reporteCorrelativos({ gestion: 2026, mes: 9, dia: 10 }));
+  expect(libro.getWorksheet('Total del día').getRow(2).values.slice(1)).toEqual(['2026-09-10', 1, 1, 1, 1, 4]);
+  expect(libro.getWorksheet('Afiliados').getCell('A2').value).toBe('BAJ-2026-000050');
+  expect(libro.getWorksheet('Empresas').getCell('A3').value).toBe('DES-2026-000001');
+});
+
+it('limita la exportación mensual a afiliados y no consulta empresas', async () => {
+  prisma.baja.findMany.mockResolvedValue([bajaGuardada({ persona: {} })]);
+  const libro = new (require('exceljs').Workbook)();
+  await libro.xlsx.load(await service.reporteCorrelativos({ gestion: 2026, mes: 9, tipo: 'afiliados' }));
+  expect(libro.getWorksheet('Bajas mensuales').getRow(2).values.slice(1)).toEqual(['2026-09', 1, 0, 1]);
+  expect(libro.getWorksheet('Empresas')).toBeUndefined();
+  expect(prisma.loteDesvinculacion.findMany).not.toHaveBeenCalled();
+  expect(prisma.bajaTemporalEmpleador.findMany).not.toHaveBeenCalled();
 });
 
 describe('ampliación de prestación de servicios', () => {

@@ -1,3 +1,13 @@
+.registro-empleador {
+  margin: 12px 0;
+  padding: 14px;
+  background: var(--surface-raised);
+  border: 1px solid var(--glass-border-soft);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  p { margin: 6px 0 0; color: var(--text-secondary); }
+}
+
 .secciones {
   display: flex;
   flex-wrap: wrap;

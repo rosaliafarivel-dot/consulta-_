@@ -30,6 +30,9 @@ export interface RegistroGrupoFamiliar {
   correccion?: { id: number; datos: Record<string, string | null> };
   beneficiarios: ({
     parentesco: string;
+    discapacidad?: boolean;
+    numeroCertificadoDiscapacidad?: string | null;
+    resolucionProcedencia?: string | null;
     fechaInicio: string;
   } & ({ personaId: number } | { persona: Record<string, string | null> }))[];
 }
@@ -292,9 +295,9 @@ export class PadronService {
     return this.http.get(this.base + '/empresas/reportes/cuadro-nacional', { params: {tipo, gestion, mes}, responseType: 'blob' });
   }
 
-  reporteCorrelativosBajas(gestion: number, mes: number) {
+  reporteCorrelativosBajas(gestion: number, mes: number, tipo = 'todos', dia?: number) {
     return this.http.get(this.base + '/bajas/reportes/correlativos.xlsx', {
-      params: { gestion, mes }, responseType: 'blob',
+      params: { gestion, mes, tipo, ...(dia ? { dia } : {}) }, responseType: 'blob',
     });
   }
 

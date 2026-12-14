@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { evaluarLimiteEdad } = require('../../utils/baja');
 const auditoria = require('../../utils/auditoria-afiliacion');
 const { GRUPOS_SANGUINEOS, normalizarGrupo } = require('../../utils/sangre');
 const { mapPaciente, nombreCompleto, INCLUDE_PACIENTE } = require('./paciente.mapper');
@@ -556,6 +557,9 @@ async function beneficiariosDe(titularPersonaId, { incluirHistorial = false } = 
     relacionId: r.id,
     parentesco: r.parentesco,
     estadoRelacion: r.estado,
+    vencidoPorEdad: !r.fechaFin && !['TERMINADA', 'BAJA'].includes(r.estado) && evaluarLimiteEdad({
+      ...r, fechaNacimiento: r.beneficiario.fechaNacimiento,
+    }).vencido,
     fechaExtincion: r.fechaFin,
     observacionRelacion: r.observacion,
   }));

@@ -10,7 +10,7 @@ const catalogo = asyncHandler(async (req, res) => {
 });
 
 const vencimientos = asyncHandler(async (req, res) => {
-  res.json({ data: await service.vencimientos(req.query) });
+  res.set('Cache-Control', 'private, no-store').json({ data: await service.vencimientos(req.query) });
 });
 
 const obtener = asyncHandler(async (req, res) => {

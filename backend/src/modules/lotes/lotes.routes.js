@@ -4,6 +4,7 @@ const asyncHandler = require('../../middleware/async-handler');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
+const { evaluarPlazo, fechaBolivia } = require('../../utils/baja');
 const router = Router();
 const roles = [authJwt, requireRole('admin', 'asuss')];
 const RESOLUCION_ASUSS = 'RESOLUCION_ASUSS';
@@ -12,11 +13,17 @@ const include = { documentos: {
   where: { tipoDocumento: RESOLUCION_ASUSS }, select: { tipoDocumento: true, numeroDocumento: true },
 }, empresa: { select: { id: true, razonSocial: true, nit: true } }, detalles: { include: { persona: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true } } }, orderBy: { id: 'asc' } } };
 const afiliacionLaboral = empresaId => ({ empleadorId: empresaId, condicion: 'TRABAJADOR', estado: 'ACTIVA', fechaFin: null });
+function conPlazo(lote) {
+  const fecha = fechaBolivia.format(lote.procesadoEn ?? new Date());
+  return { ...lote, detalles: lote.detalles.map(d => ({
+    ...d, fueraDePlazo: evaluarPlazo(d.fechaDesvinculacion, fecha).fueraDePlazo,
+  })) };
+}
 async function obtenerLote(loteId, db = prisma, editable = false) {
   const lote = await db.loteDesvinculacion.findUnique({ where: { id: id(loteId) }, include });
   if (!lote) throw new ApiError(404, 'lote_no_encontrado', 'El lote no existe en esta sucursal');
   if (editable && lote.estado !== 'BORRADOR') throw new ApiError(409, 'lote_no_editable', 'El lote ya no está en borrador');
-  return lote;
+  return conPlazo(lote);
 }
 function fechaDesde(valor) {
   const texto = valor instanceof Date ? valor.toISOString().slice(0, 10) : String(valor ?? '');
@@ -28,7 +35,7 @@ router.get('/', ...roles, asyncHandler(async (req, res) => {
   const where = {};
   if (req.query.empresaId) where.empresaId = id(req.query.empresaId, 'empresa');
   if (req.query.estado) where.estado = String(req.query.estado);
-  res.json({ data: await prisma.loteDesvinculacion.findMany({ where, include, orderBy: { id: 'desc' } }) });
+  res.json({ data: (await prisma.loteDesvinculacion.findMany({ where, include, orderBy: { id: 'desc' } })).map(conPlazo) });
 }));
 router.post('/', ...roles, asyncHandler(async (req, res) => {
   const empresaId = id(req.body?.empresaId, 'empresa');

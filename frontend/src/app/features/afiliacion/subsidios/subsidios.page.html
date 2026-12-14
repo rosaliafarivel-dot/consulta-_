@@ -1,3 +1,10 @@
+<ng-template #registroEmpleador let-e>
+  <div *ngIf="e" class="registro-empleador">
+    <strong>Registro de empleadores · {{ e.mpr_razon_social }}</strong>
+    <p>N.º patronal {{ e.mpr_numero_patronal || '—' }} · NIT {{ e.mpr_nit }} · Regional {{ e.mpr_regional_patronal || '—' }}</p>
+    <p>Contacto · {{ e.mpr_empleado_contacto || e.mpr_representante_legal || '—' }} · {{ e.mpr_celular_oficial || e.mpr_telefono || '—' }} · {{ e.mpr_correo_oficial || 'Sin correo oficial' }}</p>
+  </div>
+</ng-template>
 <ion-content>
   <app-page-scaffold titulo="Formularios y subsidios"
     subtitulo="Registra formularios físicos, prepara lotes de desvinculación y consulta reconocimientos de subsidios.">
@@ -49,7 +56,7 @@
         <app-form-field label="Empresa" [required]="true" [control]="campoEmpresa.control">
           <app-select-buscable name="empresa" #campoEmpresa="ngModel" ariaLabel="Empresa" required [(ngModel)]="empresaId"
             [opciones]="empresas" [maxVisibles]="5" [disabled]="guardando || cargandoEmpresas || errorEmpresas"
-            [placeholder]="cargandoEmpresas ? 'Cargando empresas…' : 'Selecciona una empresa'" placeholderBusqueda="Buscar por nombre o NIT">
+            [placeholder]="cargandoEmpresas ? 'Cargando empresas…' : 'Selecciona una empresa'" placeholderBusqueda="Buscar por nombre, NIT o N.º patronal">
           </app-select-buscable>
         </app-form-field>
         <app-form-field label="Causal por defecto" [required]="true">
@@ -59,6 +66,7 @@
           <ion-input name="fecha" aria-label="Fecha de desvinculación" type="date" [(ngModel)]="fecha" [disabled]="guardando"></ion-input>
         </app-form-field>
       </div>
+      <ng-container *ngTemplateOutlet="registroEmpleador; context: { $implicit: empleadores.get(empresaId || 0) }"></ng-container>
       <div class="acciones">
         <ion-button type="submit" [disabled]="guardando || cargandoEmpresas || errorEmpresas">
           {{ guardando ? 'Guardando…' : 'Crear borrador' }}
@@ -68,9 +76,13 @@
 
     <section class="panel formulario" *ngIf="vista === 'lotes' && loteAbierto as borrador">
       <div class="lote-cabecera">
-        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ etiquetaCausal(borrador.causalPorDefecto) }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy' }}</p></div>
+        <div><h2>{{ borrador.numero }} · {{ borrador.empresa?.razonSocial }}</h2><p class="ayuda">{{ etiquetaEstado(borrador.estado) }} · {{ etiquetaCausal(borrador.causalPorDefecto) }} · {{ borrador.fechaPorDefecto | date:'dd/MM/yyyy':'UTC' }}</p></div>
         <ion-button fill="clear" [disabled]="guardando" (click)="volverAlListado()">Volver al listado</ion-button>
       </div>
+      <ng-container *ngIf="empleadores.get(borrador.empresaId) as empresa">
+        <ng-container *ngTemplateOutlet="registroEmpleador; context: { $implicit: empresa }"></ng-container>
+        <app-aviso-cotizacion [empresa]="empresa" [tramites]="fueraDePlazo" [lote]="borrador.numero"></app-aviso-cotizacion>
+      </ng-container>
       <p *ngIf="borrador.documentos?.[0]?.numeroDocumento as resolucion">Resolución ASUSS {{ resolucion }}</p>
       <ng-container *ngIf="borrador.estado === 'BORRADOR'">
         <h3>Agregar trabajadores</h3>
@@ -97,7 +109,7 @@
         <table><thead><tr><th>Trabajador</th><th>Documento</th><th>Causal</th><th>Fecha</th><th>N.º Formulario</th><th>Acción</th></tr></thead>
           <tbody><tr *ngFor="let detalle of borrador.detalles">
             <td>{{ detalle.persona.primerApellido }} {{ detalle.persona.segundoApellido }} {{ detalle.persona.nombres }}</td>
-            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ etiquetaCausal(detalle.causal) }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy' }}</td>
+            <td>{{ detalle.persona.numeroDocumento || '—' }}</td><td>{{ etiquetaCausal(detalle.causal) }}</td><td>{{ detalle.fechaDesvinculacion | date:'dd/MM/yyyy':'UTC' }}<small *ngIf="detalle.fueraDePlazo"> · Fuera de plazo</small></td>
             <td><ng-container *ngIf="borrador.estado === 'BORRADOR'; else numeroGuardado">
               <input #numeroBaja class="numero-formulario" type="text" aria-label="Número de formulario de baja" maxlength="80" [value]="detalle.numeroFormulario || ''" [disabled]="guardando">
               <ion-button size="small" fill="clear" [disabled]="guardando" (click)="guardarFormularioBaja(detalle, numeroBaja.value)">Guardar</ion-button>

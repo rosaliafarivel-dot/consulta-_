@@ -651,6 +651,9 @@ model RelacionFamiliar {
   fechaFin              DateTime? @map("rlf_fecha_fin") @db.Date
   estado                String    @default("PENDIENTE") @map("rlf_estado")
   documentoRespaldoId   Int?      @map("rlf_documento_respaldo_id")
+  discapacidad                  Boolean @default(false) @map("rlf_discapacidad")
+  numeroCertificadoDiscapacidad String? @map("rlf_numero_certificado_discapacidad")
+  resolucionProcedencia         String? @map("rlf_resolucion_procedencia")
   /// Hijo mayor de 19 con certificado de estudios vigente: hasta cuÃ¡ndo se le
   /// extiende el beneficio, con tope a los 25 aÃ±os. NULL = sin prÃ³rroga.
   prorrogaEstudiosHasta DateTime? @map("rlf_prorroga_estudios_hasta") @db.Date

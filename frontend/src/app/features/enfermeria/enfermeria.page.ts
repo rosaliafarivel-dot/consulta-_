@@ -62,7 +62,6 @@ export class EnfermeriaPage implements OnInit {
       this.selectorPersonalAbierto = false;
       this.cargar();
     });
-    this.api.pacientes().subscribe({ next: p => this.pacientes = p, error: () => this.toast.error('No se pudo cargar el padrón de pacientes') });
   }
 
   cambiarPaciente(): void { this.form = { verificacion: {} }; this.formularioAbierto = false; this.textoMedicamento = ''; this.cargar(); }
@@ -85,15 +84,22 @@ export class EnfermeriaPage implements OnInit {
       if (requestId !== this.pacienteBusquedaId) return;
       this.pacientes = rows;
       this.mostrarResultadosPaciente = true;
-    }, error: () => { if (requestId === this.pacienteBusquedaId) { this.pacientes = []; this.mostrarResultadosPaciente = true; } } });
+    }, error: () => {
+      if (requestId !== this.pacienteBusquedaId) return;
+      this.pacientes = [];
+      this.mostrarResultadosPaciente = false;
+      this.toast.error('No se pudo consultar el padrón de pacientes');
+    } });
   }
   seleccionarPaciente(p: PacienteEnfermeria): void {
+    this.pacienteBusquedaId++;
     this.pacienteId = p.id;
     this.pacienteSeleccionado = p;
     this.textoPaciente = '';
     this.pacientes = [];
     this.mostrarResultadosPaciente = false;
     this.cambiarPaciente();
+    if (this.seccion === 'signos-vitales') this.formularioAbierto = true;
   }
   registrarSignosDesdeFila(row: any): void {
     const id = Number(row?.pacienteId ?? row?.personaId ?? row?.persona?.id);
@@ -129,6 +135,7 @@ export class EnfermeriaPage implements OnInit {
     this.cargar();
   }
   limpiarPaciente(): void {
+    this.pacienteBusquedaId++;
     this.pacienteId = null;
     this.pacienteSeleccionado = null;
     this.textoPaciente = '';

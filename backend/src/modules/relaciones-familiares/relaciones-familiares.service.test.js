@@ -34,6 +34,15 @@ describe('relaciones-familiares.service.crear', () => {
     prisma.usuario.findUnique.mockResolvedValue({ usuario: 'admin' });
   });
 
+  it.each([true, false])('guarda los respaldos solo con discapacidad activa (%s)', async discapacidad => {
+    await service.crear({ ...datosValidos, discapacidad,
+      numeroCertificadoDiscapacidad: ' 001-A ', resolucionProcedencia: ' 007 ' });
+    expect(prisma.relacionFamiliar.create.mock.calls[0][0].data).toMatchObject({
+      discapacidad, numeroCertificadoDiscapacidad: discapacidad ? '001-A' : null,
+      resolucionProcedencia: discapacidad ? '007' : null,
+    });
+  });
+
   it('rechaza que una persona sea beneficiaria de sí misma', async () => {
     await expect(service.crear({ ...datosValidos, beneficiarioPersonaId: 1 }))
       .rejects.toMatchObject({ status: 400, code: 'relacion_invalida' });

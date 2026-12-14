@@ -24,6 +24,9 @@ interface BeneficiarioEnFormulario {
   modo: 'nuevo' | 'existente';
   persona: Record<string, string>;
   parentesco: Parentesco | '';
+  discapacidad: boolean;
+  numeroCertificadoDiscapacidad: string;
+  resolucionProcedencia: string;
   fechaInicio: string;
   consulta: string;
   resultados: Paciente[];
@@ -522,6 +525,9 @@ export class PersonasPage implements OnInit, OnDestroy {
       persona: this.sinVacios(this.formPersona),
       beneficiarios: this.beneficiariosEnFormulario.map(b => ({
         parentesco: b.parentesco,
+        discapacidad: b.discapacidad,
+        numeroCertificadoDiscapacidad: b.numeroCertificadoDiscapacidad,
+        resolucionProcedencia: b.resolucionProcedencia,
         fechaInicio: b.fechaInicio,
         ...(b.existente ? { personaId: b.existente.id } : { persona: this.sinVacios(b.persona) })
       }))
@@ -585,6 +591,7 @@ export class PersonasPage implements OnInit, OnDestroy {
     if (!this.permiteBeneficiarios) return;
     this.beneficiariosEnFormulario.push({
       modo: 'nuevo', persona: this.formularioVacio(), parentesco: '',
+      discapacidad: false, numeroCertificadoDiscapacidad: '', resolucionProcedencia: '',
       fechaInicio: this.formAfiliacion['fechaInicio'], consulta: '', resultados: [], existente: null
     });
   }
@@ -906,11 +913,11 @@ export class PersonasPage implements OnInit, OnDestroy {
   }
 
   tonoRelacionBeneficiario(b: PacienteBeneficiario): TonoEstado {
-    return TONO_RELACION[b.estadoRelacion];
+    return b.vencidoPorEdad ? TONO_RELACION.TERMINADA : TONO_RELACION[b.estadoRelacion];
   }
 
   textoRelacionBeneficiario(b: PacienteBeneficiario): string {
-    return ETIQUETA_RELACION[b.estadoRelacion];
+    return b.vencidoPorEdad ? 'Vencido por edad' : ETIQUETA_RELACION[b.estadoRelacion];
   }
 
   etiquetaParentesco(b: PacienteBeneficiario): string {

@@ -2,6 +2,7 @@ jest.mock('../../config/prisma-client', () => ({
   planificacionMedica: { findUnique: jest.fn(), updateMany: jest.fn() },
   ausencia: { findFirst: jest.fn() },
   reserva: { findUnique: jest.fn(), update: jest.fn(), findMany: jest.fn() },
+  $executeRaw: jest.fn(), $queryRaw: jest.fn(),
   $transaction: jest.fn(),
 }));
 
@@ -23,7 +24,7 @@ const bloqueNuevo = {
 
 const reservaActual = (extra = {}) => ({
   id: 1, estado: 'confirmada', modalidad: 'presencial', planificacionId: 10, hora: '08:00',
-  medicoId: 1, fecha: new Date('2026-10-01T00:00:00.000Z'), ...extra,
+  personaId: 8, medicoId: 1, fecha: new Date('2026-10-01T00:00:00.000Z'), ...extra,
 });
 
 const movida = {
@@ -34,12 +35,21 @@ const movida = {
 describe('reservas.service.reprogramar', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    prisma.$queryRaw.mockResolvedValue([{ ocupada: false }]);
     prisma.reserva.findUnique.mockResolvedValue(reservaActual());
     prisma.planificacionMedica.findUnique.mockResolvedValue(bloqueNuevo);
     prisma.planificacionMedica.updateMany.mockResolvedValue({ count: 1 });
     prisma.ausencia.findFirst.mockResolvedValue(null);
     prisma.reserva.update.mockResolvedValue(movida);
     prisma.$transaction.mockImplementation((cb) => cb(prisma));
+  });
+
+  it('rechaza mover a un día ocupado sin consumir un cupo', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ ocupada: true }]);
+    await expect(service.reprogramar(1, { planificacionId: 20, hora: '09:00' }))
+      .rejects.toMatchObject({ status: 409, code: 'reserva_diaria_existente' });
+    expect(prisma.planificacionMedica.updateMany).not.toHaveBeenCalled();
+    expect(prisma.reserva.update).not.toHaveBeenCalled();
   });
 
   it('404 si la reserva no existe', async () => {
@@ -99,7 +109,7 @@ describe('reservas.service.reprogramar', () => {
   it('mueve la reserva a la agenda del bloque nuevo (médico, consultorio, fecha, turno)', async () => {
     await service.reprogramar(1, { planificacionId: 20, hora: '09:00' });
     expect(prisma.reserva.update).toHaveBeenCalledWith({
-      where: { id: 1 },
+      where: { id: 1, estado: 'confirmada', planificacionId: 10, hora: '08:00' },
       data: expect.objectContaining({
         medicoId: 2, consultorioId: 3, especialidadId: 4, establecimientoId: 1,
         planificacionId: 20, fecha: bloqueNuevo.fecha, hora: '09:00', turno: 'mañana',

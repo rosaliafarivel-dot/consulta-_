@@ -40,8 +40,18 @@
       </app-section-card>
       <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Correlativos de bajas">
         <div class="reporte-panel">
-          <p>Incluye el resumen diario, el total mensual por empresas y afiliados, y el detalle de registros del mes seleccionado arriba.</p>
-          <ion-button [disabled]="generandoBajas || !periodoCuadro" (click)="descargarCorrelativosBajas()">
+          <ion-select label="Grupo" [(ngModel)]="tipoBajas" interface="popover">
+            <ion-select-option value="todos">Empresas y afiliados</ion-select-option>
+            <ion-select-option value="empresas">Empresas</ion-select-option>
+            <ion-select-option value="afiliados">Afiliados</ion-select-option>
+          </ion-select>
+          <ion-select label="Periodo" [(ngModel)]="frecuenciaBajas" interface="popover">
+            <ion-select-option value="mensual">Mensual</ion-select-option>
+            <ion-select-option value="diaria">Diario</ion-select-option>
+          </ion-select>
+          <ion-input *ngIf="frecuenciaBajas === 'diaria'" type="date" label="Fecha" [(ngModel)]="fechaBajas"></ion-input>
+          <p *ngIf="frecuenciaBajas === 'mensual'">Mes de corte del cuadro de afiliaciones · {{ periodoCuadro }}</p>
+          <ion-button [disabled]="generandoBajas || !periodoBajas" (click)="descargarCorrelativosBajas()">
             {{ generandoBajas ? 'Generando…' : 'Descargar reporte de bajas' }}
           </ion-button>
           <p class="error" role="alert" *ngIf="errorBajas">{{ errorBajas }}</p>
@@ -158,7 +168,7 @@
                     <td>{{ b.matricula || '—' }}</td>
                     <td>{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td>
                     <td>{{ b.parentesco ? parentescos[b.parentesco] : '—' }}</td>
-                    <td>{{ estadosRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
+                    <td>{{ b.vencidoPorEdad ? 'Vencido por edad' : estadosRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
                     <td>{{ b.derechos.vigente ? 'Vigentes' : 'Sin vigencia' }}</td>
                   </tr>
                 </tbody>

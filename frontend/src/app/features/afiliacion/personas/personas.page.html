@@ -567,6 +567,18 @@
           <app-form-field label="Inicio del vínculo" [required]="true">
             <ion-input type="date" [(ngModel)]="b.fechaInicio"></ion-input>
           </app-form-field>
+          <app-form-field label="Discapacidad">
+            <ion-select [(ngModel)]="b.discapacidad" interface="popover">
+              <ion-select-option [value]="false">NO</ion-select-option>
+              <ion-select-option [value]="true">SÍ</ion-select-option>
+            </ion-select>
+          </app-form-field>
+          <app-form-field *ngIf="b.discapacidad" label="N.º Certificado / Resolución de Invalidez o Discapacidad">
+            <ion-input maxlength="120" [(ngModel)]="b.numeroCertificadoDiscapacidad"></ion-input>
+          </app-form-field>
+          <app-form-field *ngIf="b.discapacidad" label="N.º Resolución de procedencia">
+            <ion-input maxlength="120" [(ngModel)]="b.resolucionProcedencia"></ion-input>
+          </app-form-field>
         </div>
 
         <ng-container *ngIf="b.modo === 'existente'; else identidadBeneficiario">

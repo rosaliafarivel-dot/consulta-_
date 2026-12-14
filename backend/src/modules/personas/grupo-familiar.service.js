@@ -54,6 +54,9 @@ async function guardar({ titularId = null, persona, afiliacion, correccion, bene
             titularPersonaId: titular.id,
             beneficiarioPersonaId,
             parentesco: beneficiario.parentesco,
+            discapacidad: beneficiario.discapacidad,
+            numeroCertificadoDiscapacidad: beneficiario.numeroCertificadoDiscapacidad,
+            resolucionProcedencia: beneficiario.resolucionProcedencia,
             fechaInicio: beneficiario.fechaInicio,
           }, req, db);
         }

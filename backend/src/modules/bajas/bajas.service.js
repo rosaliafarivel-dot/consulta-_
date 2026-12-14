@@ -421,19 +421,20 @@ function mapBaja(b) {
  */
 async function vencimientos({ incluirPorVencer = true } = {}) {
   const relaciones = await prisma.relacionFamiliar.findMany({
-    where: { fechaFin: null, parentesco: { in: reglas.parentescosHijo, mode: 'insensitive' } },
+    where: { fechaFin: null, estado: { notIn: ['TERMINADA', 'BAJA'] }, parentesco: { contains: 'hij', mode: 'insensitive' } },
     include: {
       beneficiario: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, fechaNacimiento: true, numeroDocumento: true, matricula: true } },
       titular: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true } },
     },
   });
 
+  const hoy = reglas.fechaBolivia.format(new Date());
   const filas = relaciones.map((r) => {
     const evaluacion = reglas.evaluarLimiteEdad({
       parentesco: r.parentesco,
       fechaNacimiento: r.beneficiario.fechaNacimiento,
       prorrogaEstudiosHasta: r.prorrogaEstudiosHasta,
-    });
+    }, hoy);
     return {
       rlf_id: r.id,
       beneficiarioPersonaId: r.beneficiarioPersonaId,
@@ -477,7 +478,7 @@ async function prorrogarPorEstudios(relacionId, { institucion, tipoRespaldo, arc
   if (relacion.fechaFin !== null) {
     throw new ApiError(409, 'relacion_cerrada', 'La relación ya está cerrada: no se puede prorrogar');
   }
-  if (!reglas.parentescosHijo.includes(relacion.parentesco.trim().toUpperCase())) {
+  if (!reglas.esHijo(relacion.parentesco)) {
     throw new ApiError(400, 'datos_invalidos', 'La prórroga por estudios sólo aplica a los hijos');
   }
 
@@ -504,49 +505,92 @@ const nombreDe = (p) => (p
   ? `${[p.primerApellido, p.segundoApellido].filter(Boolean).join(' ')}, ${p.nombres}`
   : null);
 
-async function reporteCorrelativos({ gestion, mes }) {
+async function reporteCorrelativos({ gestion, mes, dia, tipo = 'todos' }) {
   const anio = Number(gestion), mesCorte = Number(mes);
   if (!/^\d{4}$/.test(String(gestion)) || !Number.isInteger(anio) || anio < 1900 || anio > 2100 ||
       !Number.isInteger(mesCorte) || mesCorte < 1 || mesCorte > 12) {
     throw new ApiError(400, 'periodo_invalido', 'Seleccione una gestión y un mes válidos');
   }
-  const filas = await prisma.baja.findMany({
-    where: { estado: 'REGISTRADA', fechaPresentacion: { gte: new Date(Date.UTC(anio, mesCorte - 1, 1)), lt: new Date(Date.UTC(anio, mesCorte, 1)) } },
-    include: { persona: { select: { numeroDocumento: true, matricula: true, nombres: true, primerApellido: true, segundoApellido: true } },
-      empresa: { select: { razonSocial: true, numeroPatronal: true } } },
-    orderBy: [{ fechaPresentacion: 'asc' }, { id: 'asc' }],
-  });
+  const diasMes = new Date(Date.UTC(anio, mesCorte, 0)).getUTCDate();
+  if (!['empresas', 'afiliados', 'todos'].includes(tipo) ||
+      (dia !== undefined && (!/^\d{1,2}$/.test(String(dia)) || Number(dia) < 1 || Number(dia) > diasMes))) {
+    throw new ApiError(400, 'filtro_invalido', 'Seleccione un día y un grupo válidos');
+  }
+  const inicio = Number(dia ?? 1);
+  const fin = dia === undefined ? diasMes : inicio;
+  const rango = {
+    gte: new Date(Date.UTC(anio, mesCorte - 1, inicio)),
+    lt: new Date(Date.UTC(anio, mesCorte - 1, fin + 1)),
+  };
+  // Las fechas de baja son DATE. La desafiliación guarda el instante en UTC.
+  const medianocheBolivia = fecha => new Date(aISO(fecha) + 'T00:00:00-04:00');
+  const empresa = { select: { razonSocial: true, numeroPatronal: true, nit: true } };
+  const [personas, temporales, cierres] = await Promise.all([
+    tipo === 'empresas' ? [] : prisma.baja.findMany({
+      where: { estado: 'REGISTRADA', fechaPresentacion: rango },
+      include: { empresa, persona: { select: { numeroDocumento: true, matricula: true,
+        nombres: true, primerApellido: true, segundoApellido: true } } },
+      orderBy: [{ fechaPresentacion: 'asc' }, { id: 'asc' }],
+    }),
+    tipo === 'afiliados' ? [] : prisma.bajaTemporalEmpleador.findMany({
+      where: { fecha: rango }, include: { empresa },
+    }),
+    tipo === 'afiliados' ? [] : prisma.loteDesvinculacion.findMany({
+      where: { estado: 'EMPRESA_DESAFILIADA', procesadoEn: {
+        gte: medianocheBolivia(rango.gte), lt: medianocheBolivia(rango.lt),
+      } },
+      include: { empresa },
+    }),
+  ]);
+  const correlativo = (prefijo, id) => `${prefijo}-${anio}-${String(id).padStart(6, '0')}`;
   const libro = new ExcelJS.Workbook();
+  const resumen = libro.addWorksheet(dia === undefined ? 'Bajas mensuales' : 'Total del día');
   const diario = libro.addWorksheet('Bajas diarias');
-  diario.addRow(['Fecha', 'Total', 'Empresas · titulares', 'Afiliados · beneficiarios']);
+  const columnas = ['Empresas temporales', 'Empresas desafiliadas', 'Titulares', 'Beneficiarios'];
+  const grupos = tipo === 'empresas' ? [0, 1] : tipo === 'afiliados' ? [2, 3] : [0, 1, 2, 3];
   const porDia = new Map();
-  const porTipo = new Map();
-  for (const baja of filas) {
-    const dia = baja.fechaPresentacion.toISOString().slice(0, 10);
-    if (!porDia.has(dia)) porDia.set(dia, { total: 0, titulares: 0, beneficiarios: 0 });
-    const grupoDia = porDia.get(dia);
-    grupoDia.total++;
-    const esTitular = baja.tipo === 'TITULAR';
-    grupoDia[esTitular ? 'titulares' : 'beneficiarios']++;
-    const etiqueta = esTitular ? 'Empresas · titulares' : 'Afiliados · beneficiarios';
-    porTipo.set(etiqueta, (porTipo.get(etiqueta) || 0) + 1);
+  for (let d = inicio; d <= fin; d++) {
+    porDia.set(aISO(new Date(Date.UTC(anio, mesCorte - 1, d))), [0, 0, 0, 0]);
   }
-  for (const [dia, grupo] of porDia) diario.addRow([dia, grupo.total, grupo.titulares, grupo.beneficiarios]);
-  const mensual = libro.addWorksheet('Bajas mensuales');
-  mensual.addRow(['Grupo', 'Total']);
-  for (const [grupo, total] of porTipo) mensual.addRow([grupo, total]);
-  const detalle = libro.addWorksheet('Detalle');
-  detalle.addRow(['Correlativo', 'Fecha de presentación', 'Grupo', 'Afiliado', 'Documento', 'Matrícula', 'Empresa', 'N.º patronal', 'Causal', 'Estado']);
-  for (const baja of filas) {
-    detalle.addRow([
-      `BAJ-${anio}-${String(baja.id).padStart(6, '0')}`, baja.fechaPresentacion.toISOString().slice(0, 10),
-      baja.tipo === 'TITULAR' ? 'Empresa · titular' : 'Afiliado · beneficiario',
-      nombreDe(baja.persona), baja.persona.numeroDocumento, baja.persona.matricula,
-      baja.empresa?.razonSocial, baja.empresa?.numeroPatronal, baja.causal, baja.estado,
-    ]);
+  if (tipo !== 'afiliados') {
+    const hoja = libro.addWorksheet('Empresas');
+    hoja.addRow(['Correlativo', 'Fecha', 'Tipo', 'Empresa', 'NIT', 'N.º patronal', 'Causal', 'Lote']);
+    const eventos = [
+      ...temporales.map(r => ({ fecha: aISO(r.fecha), grupo: 0, id: r.id, empresa: r.empresa,
+        causal: 'BAJA_TEMPORAL', lote: null })),
+      ...cierres.map(r => ({ fecha: reglas.fechaBolivia.format(r.procesadoEn), grupo: 1, id: r.id,
+        empresa: r.empresa, causal: r.causalPorDefecto, lote: r.numero })),
+    ].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.grupo - b.grupo || a.id - b.id);
+    for (const e of eventos) {
+      porDia.get(e.fecha)[e.grupo]++;
+      hoja.addRow([correlativo(e.grupo ? 'DES' : 'BTE', e.id), e.fecha, e.grupo ? 'Definitiva' : 'Temporal',
+        e.empresa?.razonSocial ?? 'Sin registro', e.empresa?.nit, e.empresa?.numeroPatronal, e.causal, e.lote]);
+    }
   }
+  if (tipo !== 'empresas') {
+    const hoja = libro.addWorksheet('Afiliados');
+    hoja.addRow(['Correlativo', 'Fecha de presentación', 'Tipo', 'Afiliado', 'Documento', 'Matrícula', 'Empresa', 'N.º patronal', 'Causal']);
+    for (const r of personas) {
+      const fecha = aISO(r.fechaPresentacion);
+      porDia.get(fecha)[r.tipo === 'TITULAR' ? 2 : 3]++;
+      hoja.addRow([correlativo('BAJ', r.id), fecha, r.tipo, nombreDe(r.persona), r.persona.numeroDocumento,
+        r.persona.matricula, r.empresa?.razonSocial, r.empresa?.numeroPatronal, r.causal]);
+    }
+  }
+  const totales = grupos.map(() => 0);
+  const sumar = valores => valores.reduce((a, b) => a + b, 0);
+  diario.addRow(['Fecha', ...grupos.map(i => columnas[i]), 'Total']);
+  for (const [fecha, valores] of porDia) {
+    const conteos = grupos.map(i => valores[i]);
+    conteos.forEach((n, i) => { totales[i] += n; });
+    diario.addRow([fecha, ...conteos, sumar(conteos)]);
+  }
+  resumen.addRow(['Periodo', ...grupos.map(i => columnas[i]), 'Total']);
+  resumen.addRow([aISO(rango.gte).slice(0, dia === undefined ? 7 : 10), ...totales, sumar(totales)]);
   for (const hoja of libro.worksheets) {
-    hoja.getRow(1).font = { bold: true };
+    hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF315783' } };
+    hoja.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' };
     hoja.views = [{ state: 'frozen', ySplit: 1 }];
     hoja.columns.forEach(col => { col.width = Math.min(55, Math.max(14, ...col.values.slice(1, 80).map(v => String(v ?? '').length + 2))); });
     hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: hoja.columnCount } };

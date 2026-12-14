@@ -123,32 +123,14 @@
         </app-form-field>
       </div>
       <ion-button type="submit" color="danger"
-                  [disabled]="guardando || formDesafiliacion.invalid || (requiereResolucionDesafiliacion && !resolucionDesafiliacion?.trim())">
+                  [disabled]="guardando || formDesafiliacion.invalid || (requiereResolucionDesafiliacion && !(resolucionDesafiliacion || '').trim())">
         Desafiliar empresa
       </ion-button>
       <ion-button type="button" fill="clear" [disabled]="guardando" (click)="mostrandoDesafiliacion = false">Cancelar</ion-button>
     </form>
 
     <p role="alert" *ngIf="seleccionada && errorAviso">{{ errorAviso }}</p>
-    <ng-container *ngIf="seleccionada && avisoTardio as aviso">
-      <ng-container *ngIf="aviso.tramites">
-        <label>Monto liquidado por Cotizaciones (Bs)
-          <input #monto inputmode="decimal" [value]="montoLiquidado" (input)="montoLiquidado = monto.value.trim()">
-        </label>
-        <label>Referencia de la liquidación
-          <input #referencia maxlength="160" [value]="referenciaLiquidacion" (input)="referenciaLiquidacion = referencia.value">
-        </label>
-        <article #notaEmpleador>
-          <h3>Aviso de presentación fuera de plazo</h3>
-          <p>{{ seleccionada?.mpr_razon_social }} · {{ aviso.tramites }} bajas presentadas después de 30 días calendario.</p>
-          <p *ngIf="liquidacionCompleta">Monto adeudado según liquidación {{ referenciaLiquidacion }}: Bs {{ montoLiquidado }}.</p>
-          <p *ngIf="!liquidacionCompleta">Pendiente de consignar la liquidación de Cotizaciones.</p>
-        </article>
-        <ion-button fill="outline" [disabled]="!liquidacionCompleta" (click)="imprimirAviso(notaEmpleador)">Imprimir aviso al empleador</ion-button>
-        <ion-button *ngIf="seleccionada?.mpr_correo_oficial && seleccionada as empresa" fill="outline"
-                    [disabled]="!liquidacionCompleta" (click)="correoAviso(empresa, notaEmpleador)">Preparar correo al empleador</ion-button>
-      </ng-container>
-    </ng-container>
+    <app-aviso-cotizacion *ngIf="seleccionada && avisoTardio" [empresa]="seleccionada" [tramites]="avisoTardio.tramites"></app-aviso-cotizacion>
     <ion-button *ngIf="seleccionada" fill="outline" routerLink="/subsidios/lotes" [queryParams]="{empresaId: seleccionada.mpr_id}">Lote de desvinculación</ion-button>
       <ion-button *ngIf="seleccionada && puedeConsultarPlanillaAfiliacion" fill="outline"
                 (click)="vista = 'planilla-afiliacion'" [disabled]="guardando">

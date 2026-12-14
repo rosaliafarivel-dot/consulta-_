@@ -22,10 +22,11 @@ async function existePersona(id) {
 }
 async function pacientes(q = '') {
   const termino = String(q || '').trim();
-  const where = termino ? { OR: [
-    { nombres: { contains: termino, mode: 'insensitive' } }, { primerApellido: { contains: termino, mode: 'insensitive' } },
-    { segundoApellido: { contains: termino, mode: 'insensitive' } }, { numeroDocumento: { contains: termino, mode: 'insensitive' } }
-  ] } : {};
+  const where = termino ? { AND: termino.split(/\s+/).map(palabra => ({
+    OR: ['nombres', 'primerApellido', 'segundoApellido', 'numeroDocumento'].map(campo => ({
+      [campo]: { contains: palabra, mode: 'insensitive' },
+    })),
+  })) } : {};
   const rows = await prisma.persona.findMany({ where, take: 50, orderBy: [{ primerApellido: 'asc' }, { nombres: 'asc' }], select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, fechaNacimiento: true, sexo: true } });
   return rows.map(p => ({ ...p, nombreCompleto: [p.nombres, p.primerApellido, p.segundoApellido].filter(Boolean).join(' ') }));
 }

@@ -183,7 +183,7 @@
                     <td data-label="Fecha de nacimiento" class="mono">{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td>
                     <td data-label="Observación">{{ b.observacionRelacion || '—' }}</td>
                     <td data-label="Extinción" class="mono">{{ b.fechaExtincion ? (b.fechaExtincion | date:'dd/MM/yyyy':'UTC') : '—' }}</td>
-                    <td data-label="Estado">{{ etiquetasRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
+                    <td data-label="Estado">{{ b.vencidoPorEdad ? 'Vencido por edad' : etiquetasRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
                   </tr>
                   <tr *ngIf="!beneficiarios.length && !cargandoBeneficiarios">
                     <td colspan="7" class="tabla-vacia">Este titular no tiene beneficiarios registrados.</td>
@@ -221,7 +221,7 @@
         </ng-container>
       </ng-container>
 
-      <details class="gestion-bajas" #panelBajas [open]="abrirBajas" (toggle)="bajasInicializadas = bajasInicializadas || panelBajas.open">
+      <details class="gestion-bajas" #panelBajas [open]="abrirBajas" (toggle)="mostrarBajas(panelBajas.open)">
         <summary>Gestionar bajas</summary>
         <app-bajas *ngIf="bajasInicializadas" (derechosModificados)="actualizarDerechos()"></app-bajas>
       </details>
