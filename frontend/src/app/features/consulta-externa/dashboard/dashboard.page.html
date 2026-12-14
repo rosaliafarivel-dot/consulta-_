@@ -8,7 +8,7 @@
       </div>
       <div class="wc-texto">
         <span class="wc-eyebrow">CONSULTA EXTERNA · CSCYRA</span>
-        <h1>Agenda de la jornada</h1>
+        <h1>Atenciones del día</h1>
         <p *ngIf="jornada">{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
       </div>
     </div>
@@ -16,11 +16,11 @@
     <div class="wc-contadores">
       <div class="wc-stat wc-stat--destacado">
         <span class="wc-num">{{ totalAtendidas }}</span>
-        <span class="wc-lbl">Atendidas hoy</span>
+        <span class="wc-lbl">{{ esHoy ? 'Atendidas hoy' : 'Atendidas' }}</span>
       </div>
       <div class="wc-stat">
         <span class="wc-num">{{ total }}</span>
-        <span class="wc-lbl">Total jornada</span>
+        <span class="wc-lbl">{{ esHoy ? 'Total hoy' : 'Total del día' }}</span>
       </div>
     </div>
   </section>
@@ -29,19 +29,19 @@
   <app-stat-row *ngIf="indicadoresDia" class="dashboard-stats">
     <app-stat-card
       [valor]="indicadoresDia.citasAtendidas"
-      etiqueta="Atendidas hoy"
+      [etiqueta]="esHoy ? 'Atendidas hoy' : 'Atendidas en fecha'"
       icono="checkmark-done-outline"
       tono="success">
     </app-stat-card>
     <app-stat-card
       [valor]="indicadoresDia.inasistencias"
-      etiqueta="Inasistencias hoy"
+      [etiqueta]="esHoy ? 'Inasistencias hoy' : 'Inasistencias'"
       icono="close-circle-outline"
       tono="danger">
     </app-stat-card>
     <app-stat-card
       [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'"
-      etiqueta="Ocupación de la jornada"
+      etiqueta="Ocupación del día"
       icono="speedometer-outline"
       tono="primary">
     </app-stat-card>
@@ -120,36 +120,60 @@
     </div>
   </section>
 
-  <!-- Agenda / Worklist en tarjeta unificada -->
+  <!-- Agenda / Atenciones del día en tarjeta unificada -->
   <section class="agenda-panel">
     <div class="agenda-header">
       <div>
-        <h2>Atenciones y citas de la jornada ({{ total }})</h2>
-        <span>Registro directo de admisiones y citas atendidas del día</span>
+        <h2>Atenciones y citas del día ({{ total }})</h2>
+        <span>{{ esHoy ? 'Mostrando movimientos de hoy en tiempo real' : 'Consultando historial de la fecha seleccionada' }}</span>
       </div>
-      <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
-        <ion-icon name="person-add-outline" slot="start"></ion-icon>
-        Nueva Admisión
-      </ion-button>
+      <div class="agenda-controles">
+        <label class="fecha-selector-pill" title="Consultar atenciones de otra fecha">
+          <ion-icon name="calendar-outline"></ion-icon>
+          <input type="date" [ngModel]="jornada" (ngModelChange)="cambiarFecha($event)" />
+        </label>
+        <ion-button *ngIf="!esHoy" size="small" fill="outline" color="medium" (click)="irAHoy()">
+          Hoy
+        </ion-button>
+        <ion-button size="small" fill="outline" color="medium" (click)="recargarFechaActual()" [disabled]="cargando">
+          <ion-icon name="refresh-outline" slot="start"></ion-icon>
+          Actualizar
+        </ion-button>
+        <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
+          <ion-icon name="person-add-outline" slot="start"></ion-icon>
+          Nueva Admisión
+        </ion-button>
+      </div>
     </div>
 
     <div class="cargando-contenedor" *ngIf="cargando">
       <ion-spinner name="crescent"></ion-spinner>
-      <p>Cargando agenda…</p>
+      <p>Cargando atenciones…</p>
     </div>
 
     <div class="sin-resultados" *ngIf="!cargando && filasFiltradas.length === 0">
       <div class="sr-icono">
         <ion-icon name="calendar-clear-outline"></ion-icon>
       </div>
-      <h3>Sin atenciones registradas hoy</h3>
+      <h3>{{ esHoy ? 'Sin atenciones registradas hoy' : 'Sin atenciones en esta fecha' }}</h3>
       <p class="sin-subtitulo">
-        Admita a un asegurado en Admisión para abrir su carpeta e iniciar su atención en Consulta Externa.
+        {{ esHoy
+          ? 'Aún no se admitieron asegurados en el día de hoy. Admite un asegurado en Admisión para iniciar atención.'
+          : 'No hay admisiones o citas registradas para esta fecha.' }}
       </p>
       <div class="sr-acciones">
         <ion-button size="small" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
           <ion-icon name="person-add-outline" slot="start"></ion-icon>
           Ir a Admisión / Afiliados
+        </ion-button>
+        <ion-button
+          *ngIf="ultimaFechaConDatos && ultimaFechaConDatos !== jornada"
+          size="small"
+          fill="outline"
+          color="warning"
+          (click)="irAUltimaFecha()">
+          <ion-icon name="time-outline" slot="start"></ion-icon>
+          Ver último día con atenciones ({{ ultimaFechaConDatos | date:'dd/MM/yyyy' }})
         </ion-button>
       </div>
     </div>

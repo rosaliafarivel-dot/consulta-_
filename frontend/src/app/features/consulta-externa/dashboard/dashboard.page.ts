@@ -1,8 +1,8 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { combineLatest, forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Subject, combineLatest, forkJoin, of } from 'rxjs';
+import { catchError, map, switchMap, takeUntil } from 'rxjs/operators';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
@@ -39,15 +39,19 @@ type Filtro = 'todas';
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss']
 })
-export class DashboardPage implements OnInit {
+export class DashboardPage implements OnInit, OnDestroy {
   cargando = true;
-  jornada = '';
+  readonly fechaHoy = this.fechaLocalHoy();
+  jornada = this.fechaHoy;
+  ultimaFechaConDatos: string | null = null;
   filtro: Filtro = 'todas';
   indicadoresDia: IndicadoresPeriodo | null = null;
   carnetsRetenidosCount = 0;
   carnetsVencidosCount = 0;
   readonly opcionesMotivoInasistencia = OPCIONES_MOTIVO_INASISTENCIA;
   private filas: FilaWorklist[] = [];
+  private readonly fecha$ = new BehaviorSubject<string>(this.fechaHoy);
+  private readonly destruir$ = new Subject<void>();
 
   constructor(
     private reservaSrv: ReservaService,
@@ -61,37 +65,56 @@ export class DashboardPage implements OnInit {
     private router: Router
   ) {}
 
+  ngOnDestroy(): void {
+    this.destruir$.next();
+    this.destruir$.complete();
+  }
+
   ngOnInit(): void {
-    this.consultaExternaSrv.listarCarpetasGarantia(true).pipe(catchError(() => of([]))).subscribe(lista => {
+    this.consultaExternaSrv.listarCarpetasGarantia(true).pipe(
+      catchError(() => of([])),
+      takeUntil(this.destruir$)
+    ).subscribe(lista => {
       this.carnetsRetenidosCount = lista.length;
       this.carnetsVencidosCount = lista.filter(c => c.cgc_plazo_vencido).length;
     });
+
+    this.reservaSrv.listarReservas().pipe(
+      catchError(() => of([] as Reserva[])),
+      takeUntil(this.destruir$)
+    ).subscribe(todas => {
+      const fechas = [...new Set(todas.map(r => r.rsr_fecha))].sort();
+      this.ultimaFechaConDatos = fechas[fechas.length - 1] ?? null;
+    });
+
     combineLatest({
-      reservas: this.reservaSrv.listarReservas(),
+      fecha: this.fecha$,
       especialidades: this.medicoSrv.listarEspecialidades(),
       medicos: this.medicoSrv.listarMedicos()
     }).pipe(
-      switchMap(({ reservas, especialidades, medicos }) => {
-        // La jornada = fecha más reciente presente en los datos (evita worklist vacío
-        // cuando el reloj no coincide con la data estática de la demo).
-        const fechas = [...new Set(reservas.map(r => r.rsr_fecha))].sort();
-        this.jornada = fechas[fechas.length - 1] ?? '';
-        const delDia = reservas.filter(r => r.rsr_fecha === this.jornada);
-
-        if (delDia.length === 0) return of([] as FilaWorklist[]);
-
-        return forkJoin(delDia.map(r => this.padron.obtenerPaciente(r.rsr_persona_id).pipe(
-          // Una persona que ya no está en el padrón deja la fila con datos mínimos.
-          catchError(() => of(null)),
-          map(p => this.armarFila(r, p, especialidades, medicos))
-        )));
-      })
+      switchMap(({ fecha, especialidades, medicos }) => {
+        this.cargando = true;
+        this.jornada = fecha;
+        return this.reservaSrv.reservasEnRango(fecha, fecha).pipe(
+          catchError(() => of([] as Reserva[])),
+          switchMap(delDia => {
+            if (delDia.length === 0) return of([] as FilaWorklist[]);
+            return forkJoin(delDia.map(r => this.padron.obtenerPaciente(r.rsr_persona_id).pipe(
+              // Una persona que ya no está en el padrón deja la fila con datos mínimos.
+              catchError(() => of(null)),
+              map(p => this.armarFila(r, p, especialidades, medicos))
+            )));
+          })
+        );
+      }),
+      takeUntil(this.destruir$)
     ).subscribe({
       next: filas => {
         this.filas = filas.sort((x, y) => x.hora.localeCompare(y.hora));
 
         if (this.jornada) {
           this.productividadSrv.indicadoresPeriodo(this.jornada, this.jornada)
+            .pipe(catchError(() => of(null)), takeUntil(this.destruir$))
             .subscribe(ind => this.indicadoresDia = ind);
         }
 
@@ -102,6 +125,38 @@ export class DashboardPage implements OnInit {
         this.cargando = false;
       }
     });
+  }
+
+  get esHoy(): boolean {
+    return this.jornada === this.fechaHoy;
+  }
+
+  cambiarFecha(fecha: string): void {
+    const limpia = (fecha || '').trim();
+    if (!limpia) return;
+    this.fecha$.next(limpia);
+  }
+
+  recargarFechaActual(): void {
+    this.fecha$.next(this.jornada || this.fechaHoy);
+  }
+
+  irAHoy(): void {
+    this.fecha$.next(this.fechaHoy);
+  }
+
+  irAUltimaFecha(): void {
+    if (this.ultimaFechaConDatos) {
+      this.fecha$.next(this.ultimaFechaConDatos);
+    }
+  }
+
+  private fechaLocalHoy(): string {
+    const ahora = new Date();
+    const y = ahora.getFullYear();
+    const m = String(ahora.getMonth() + 1).padStart(2, '0');
+    const d = String(ahora.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 
   private armarFila(r: Reserva, p: Paciente | null, especialidades: Especialidad[], medicos: Medico[]): FilaWorklist {
