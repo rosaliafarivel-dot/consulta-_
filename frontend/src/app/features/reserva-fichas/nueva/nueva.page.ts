@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Especialidad } from '../../../core/models/medico.model';
 import { DisponibilidadPlanificacion, ModalidadCita } from '../../../core/models/reserva.model';
@@ -9,7 +10,7 @@ import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ETIQUETA_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
-import { forkJoin, Subscription } from 'rxjs';
+import { forkJoin, map, Observable, Subscription } from 'rxjs';
 
 @Component({
   standalone: false,
@@ -40,6 +41,8 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   vieneDeAgenda = false;
   /** Fecha de la cita creada, para posicionar la agenda al volver. */
   fechaCreada = '';
+  admiteExtras = false;
+  fichaCreada: number | null = null;
 
   /** Bloques planificados activos que matchean la especialidad elegida. */
   bloques: DisponibilidadPlanificacion[] = [];
@@ -59,6 +62,12 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
 
   enviado = false;
   guardando = false;
+  tipoCupo: 'regular' | 'extra' = 'regular';
+  private readonly fichaje = inject(FichajeService);
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/fichaje/');
+  }
 
   constructor(
     private medicoService: MedicoService,
@@ -71,6 +80,10 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.fichaje.puedeRecibir().subscribe({
+      next: permitido => this.admiteExtras = permitido,
+      error: () => this.admiteExtras = false,
+    });
     this.vieneDeAgenda = this.route.snapshot.queryParamMap.get('volverA') === 'agenda';
 
     this.medicoService.listarEspecialidades().subscribe(lista => {
@@ -204,8 +217,10 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     forkJoin(ids.map(id => this.planificacionService.disponibilidad(id))).subscribe({ next: resultados => {
       if (consulta !== this.consultaDisponibilidad) return;
       const bloques: DisponibilidadPlanificacion[] = ([] as DisponibilidadPlanificacion[]).concat(...resultados);
-      this.bloques = bloques;
-      const fechasUnicas = [...new Set(bloques.map(b => b.pln_fecha))].sort();
+      this.bloques = bloques.filter(b => this.tipoCupo === 'extra'
+        ? (b.pln_cupos_extra ?? 0) > 0
+        : b.pln_cupos_presenciales_disponibles > 0 || b.pln_cupos_virtuales_disponibles > 0);
+      const fechasUnicas = [...new Set(this.bloques.map(b => b.pln_fecha))].sort();
       this.fechasDisponibles = fechasUnicas.map(fecha => {
         const [y, m, d] = fecha.split('-').map(Number);
         return { fecha, fechaObj: new Date(y, m - 1, d) };
@@ -225,6 +240,10 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   seleccionarBloqueYHora(bloque: DisponibilidadPlanificacion, hora: string): void {
     this.bloqueSeleccionado = bloque;
     this.form.hora = hora;
+    if (this.tipoCupo === 'extra') {
+      this.form.modalidad = 'presencial';
+      return;
+    }
     // Si la modalidad elegida ya no tiene cupo en este bloque, cae a la que sí tenga.
     if (this.form.modalidad === 'presencial' && bloque.pln_cupos_presenciales_disponibles === 0) {
       this.form.modalidad = 'virtual';
@@ -254,32 +273,44 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
       return;
     }
     this.guardando = true;
-    this.reservaService.crear({
+    const datos = {
       personaId: this.personaEncontrada.id,
       ci: this.personaEncontrada.numeroDocumento ?? '',
       planificacionId: this.bloqueSeleccionado.pln_id,
       hora: this.form.hora,
       modalidad: this.form.modalidad,
       observaciones: this.form.observaciones
-    }).subscribe({
-      next: () => {
+    };
+    if (this.tipoCupo === 'extra' && datos.observaciones.trim().length < 3) {
+      this.guardando = false;
+      this.toastService.advertencia('Indique el motivo de la solicitud.');
+      return;
+    }
+    const peticion: Observable<number | null> = this.tipoCupo === 'extra'
+      ? this.fichaje.solicitarExtra({ personaId: datos.personaId, planificacionId: datos.planificacionId,
+          hora: datos.hora, motivo: datos.observaciones }).pipe(map(() => null))
+      : this.reservaService.crear(datos).pipe(map(reserva => reserva.rsr_id));
+    peticion.subscribe({
+      next: ficha => {
         this.guardando = false;
-        // Se guarda la fecha antes de limpiar, para poder abrir la agenda en el
-        // día de la cita: si no, la agenda arranca en hoy y la reserva recién
-        // creada no aparece en el listado.
+        this.fichaCreada = ficha;
         this.fechaCreada = this.form.fecha;
         this.enviado = true;
       },
       error: err => {
         this.guardando = false;
-        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la reserva');
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la operación');
       }
     });
   }
 
   /** Vuelve a la agenda posicionada en el día de la cita recién registrada. */
   verEnAgenda(): void {
-    this.router.navigate(['/reserva-fichas/agenda'], {
+    if (this.tipoCupo === 'extra') {
+      void this.router.navigate(['/fichaje/turnos/solicitudes']);
+      return;
+    }
+    this.router.navigate([this.enFichaje ? '/fichaje/turnos' : '/reserva-fichas/agenda'], {
       queryParams: { fecha: this.fechaCreada || undefined }
     });
   }
@@ -288,5 +319,6 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.cambiarPaciente();
     this.form = { especialidadId: null, fecha: '', hora: '', modalidad: 'presencial', observaciones: '' };
     this.enviado = false;
+    this.fichaCreada = null;
   }
 }

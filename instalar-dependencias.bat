@@ -31,6 +31,22 @@ call npm run prisma:generate
 if errorlevel 1 goto error
 popd
 
+echo Preparando Control de Personal...
+pushd "%ROOT%controldepersonal\backend"
+call npm ci
+if errorlevel 1 goto error
+call npm run prisma:generate
+if errorlevel 1 goto error
+call npm run build
+if errorlevel 1 goto error
+popd
+pushd "%ROOT%controldepersonal\frontend"
+call npm ci
+if errorlevel 1 goto error
+call npm run build
+if errorlevel 1 goto error
+popd
+
 echo Dependencias listas. No se aplicaron migraciones a la base de datos.
 pause
 exit /b 0

@@ -12,10 +12,14 @@
 <ng-container *ngIf="vista==='listado'">
   <div class="page-header">
     <div class="page-header-left">
-      <h1 class="page-titulo">Planificación</h1>
+      <h1 class="page-titulo">{{ enFichaje ? 'Horarios y cupos' : 'Planificación' }}</h1>
       <p class="page-subtitulo">{{ filtradas.length }} bloque(s) de agenda planificados</p>
     </div>
     <div class="page-header-actions">
+      <ion-button *ngIf="enFichaje" fill="outline" routerLink="/fichaje/horarios/ausencias">Ausencias</ion-button>
+      <ion-button *ngIf="enFichaje" fill="outline" routerLink="/fichaje/horarios/solicitudes">
+        Solicitudes extraordinarias
+      </ion-button>
       <ion-button fill="outline" (click)="cargar(); consultarDisponibilidad()">
         <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>Actualizar
       </ion-button>

@@ -20,6 +20,25 @@ async function crear(datos) {
   return mapConsultorio(registro);
 }
 
+async function actualizar(id, datos) {
+  const actual = await prisma.consultorio.findUnique({ where: { id: Number(id) } });
+  if (!actual) {
+    const ApiError = require('../../utils/api-error');
+    throw new ApiError(404, 'consultorio_no_encontrado', 'El consultorio no existe');
+  }
+  const registro = await prisma.consultorio.update({
+    where: { id: Number(id) },
+    data: {
+      nombre: datos.cns_nombre ?? actual.nombre,
+      especialidadId: datos.cns_especialidad_id != null ? Number(datos.cns_especialidad_id) : actual.especialidadId,
+      piso: datos.cns_piso != null ? Number(datos.cns_piso) : actual.piso,
+      numero: datos.cns_numero ?? actual.numero,
+      activo: datos.cns_activo !== undefined ? Boolean(datos.cns_activo) : actual.activo,
+    },
+  });
+  return mapConsultorio(registro);
+}
+
 function mapConsultorio(c) {
   return {
     cns_id: c.id,
@@ -33,4 +52,4 @@ function mapConsultorio(c) {
   };
 }
 
-module.exports = { listar, crear, mapConsultorio };
+module.exports = { listar, crear, actualizar, mapConsultorio };

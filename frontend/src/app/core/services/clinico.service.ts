@@ -43,6 +43,9 @@ export interface NotaConsulta {
   saturacion?: number | null;
   frecuenciaCardiaca?: number | null;
   frecuenciaRespiratoria?: number | null;
+  fichajeUsuarioId?: number | null;
+  fichajeRiesgo?: string | null;
+  fichajeGlucemia?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })

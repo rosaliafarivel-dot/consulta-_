@@ -1,7 +1,7 @@
 <ion-content>
 <div class="page-header">
   <div class="page-header-left">
-    <h1 class="page-titulo">Nueva Reserva</h1>
+    <h1 class="page-titulo">Nueva reserva</h1>
     <p class="page-subtitulo">Registrar una nueva cita médica</p>
   </div>
 </div>
@@ -68,6 +68,13 @@
     <div class="detalle-seccion" *ngIf="personaEncontrada">
       <h3 class="detalle-seccion-titulo">Datos de la cita</h3>
       <ion-list>
+        <ion-item *ngIf="admiteExtras">
+          <ion-label position="stacked">Tipo de cupo</ion-label>
+          <ion-segment [(ngModel)]="tipoCupo" (ngModelChange)="onEspecialidadChange()">
+            <ion-segment-button value="regular"><ion-label>Regular</ion-label></ion-segment-button>
+            <ion-segment-button value="extra"><ion-label>Extraordinario</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
         <ion-item>
           <ion-label position="stacked">Especialidad <ion-text color="danger">*</ion-text></ion-label>
           <ion-select [(ngModel)]="form.especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet">
@@ -92,13 +99,14 @@
             <div class="bloque-medico" *ngFor="let b of bloquesDelDia">
               <p class="bloque-medico-nombre">{{ b.pln_medico_nombre }} · {{ b.pln_consultorio_nombre }}</p>
               <p class="bloque-medico-cupos">
-                Presencial: {{ b.pln_cupos_presenciales_disponibles }} disp. · Virtual: {{ b.pln_cupos_virtuales_disponibles }} disp.
+                <span *ngIf="tipoCupo === 'extra'">Cupos extraordinarios disponibles: {{ b.pln_cupos_extra }}</span>
+                <span *ngIf="tipoCupo !== 'extra'">Presencial: {{ b.pln_cupos_presenciales_disponibles }} disp. · Virtual: {{ b.pln_cupos_virtuales_disponibles }} disp.</span>
               </p>
               <div class="filtros-chips">
                 <button *ngFor="let h of b.pln_horas" type="button" class="dia-chip"
                         [class.dia-chip-activo]="bloqueSeleccionado?.pln_id === b.pln_id && form.hora === h"
                         [class.dia-chip-ocupada]="b.pln_horas_ocupadas.includes(h)"
-                        [disabled]="b.pln_horas_ocupadas.includes(h) || (b.pln_cupos_presenciales_disponibles === 0 && b.pln_cupos_virtuales_disponibles === 0)"
+                        [disabled]="b.pln_horas_ocupadas.includes(h) || (tipoCupo === 'extra' ? (b.pln_cupos_extra ?? 0) <= 0 : (b.pln_cupos_presenciales_disponibles === 0 && b.pln_cupos_virtuales_disponibles === 0))"
                         (click)="seleccionarBloqueYHora(b, h)">
                   <span class="dia-chip-num">{{ h }}</span>
                 </button>
@@ -110,16 +118,16 @@
         <ion-item [disabled]="!bloqueSeleccionado">
           <ion-label position="stacked">Modalidad <ion-text color="danger">*</ion-text></ion-label>
           <ion-segment [(ngModel)]="form.modalidad">
-            <ion-segment-button value="presencial" [disabled]="bloqueSeleccionado && bloqueSeleccionado.pln_cupos_presenciales_disponibles === 0">
+            <ion-segment-button value="presencial" [disabled]="tipoCupo !== 'extra' && bloqueSeleccionado && bloqueSeleccionado.pln_cupos_presenciales_disponibles === 0">
               <ion-label>Presencial</ion-label>
             </ion-segment-button>
-            <ion-segment-button value="virtual" [disabled]="bloqueSeleccionado && bloqueSeleccionado.pln_cupos_virtuales_disponibles === 0">
+            <ion-segment-button value="virtual" [disabled]="tipoCupo === 'extra' || (bloqueSeleccionado && bloqueSeleccionado.pln_cupos_virtuales_disponibles === 0)">
               <ion-label>Virtual</ion-label>
             </ion-segment-button>
           </ion-segment>
         </ion-item>
         <ion-item>
-          <ion-label position="stacked">Observaciones</ion-label>
+          <ion-label position="stacked">{{ tipoCupo === 'extra' ? 'Motivo de la solicitud *' : 'Observaciones' }}</ion-label>
           <ion-textarea [(ngModel)]="form.observaciones" placeholder="Motivo de la consulta..." rows="3" autoGrow></ion-textarea>
         </ion-item>
       </ion-list>
@@ -128,7 +136,7 @@
     <div class="botones-accion" *ngIf="personaEncontrada">
       <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
         <ion-icon name="calendar-outline" slot="start"></ion-icon>
-        Registrar Reserva
+        {{ tipoCupo === 'extra' ? 'Solicitar cupo extraordinario' : 'Registrar reserva' }}
       </ion-button>
       <ion-button expand="block" fill="outline" color="medium" (click)="limpiar()">
         Limpiar
@@ -139,12 +147,13 @@
 
 <div *ngIf="enviado" class="exito-contenedor">
   <ion-icon name="checkmark-circle" color="success"></ion-icon>
-  <h2>Reserva registrada</h2>
-  <p>La cita quedó agendada para el {{ fechaCreada | date:'dd/MM/yyyy' }}.</p>
+  <h2>{{ tipoCupo === 'extra' ? 'Solicitud enviada' : 'Reserva registrada' }}</h2>
+  <p *ngIf="fichaCreada">Ficha N° <strong>{{ fichaCreada }}</strong> para el {{ fechaCreada | date:'dd/MM/yyyy' }}.</p>
+  <p *ngIf="!fichaCreada">{{ tipoCupo === 'extra' ? 'La solicitud quedó pendiente de autorización.' : ('La cita quedó agendada para el ' + (fechaCreada | date:'dd/MM/yyyy') + '.') }}</p>
   <div class="exito-acciones">
     <ion-button (click)="verEnAgenda()">
       <ion-icon slot="start" name="calendar-outline"></ion-icon>
-      Ver en la agenda
+      {{ tipoCupo === 'extra' ? 'Ver solicitudes' : 'Ver en la agenda' }}
     </ion-button>
     <ion-button fill="outline" (click)="limpiar()">Registrar otra</ion-button>
   </div>

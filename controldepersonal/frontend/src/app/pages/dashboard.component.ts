@@ -4,7 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { API_URL, AuthService } from '../core/auth.service';
 
-declare const Chart: any;
+import Chart from 'chart.js/auto';
 
 @Component({
   selector: 'app-dashboard',
@@ -279,9 +279,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private renderChart(datos: number[]): void {
     const canvas = this.chartCanvas?.nativeElement;
-    if (!canvas || typeof Chart === 'undefined') return;
+    if (!canvas) return;
     this.chartInstance?.destroy();
-    this.chartInstance = new Chart(canvas.getContext('2d'), {
+    this.chartInstance = new Chart(canvas, {
       type: 'line',
       data: {
         labels: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'],

@@ -1,0 +1,38 @@
+<ion-content>
+  <section class="fichaje">
+    <div class="cabecera-cola">
+      <div>
+        <h1>{{ titulo }}</h1>
+        <p>Fichas recibidas en la agenda de hoy</p>
+      </div>
+      <ion-button fill="outline" [routerLink]="esTriaje ? '/consulta-externa/signos-vitales' : '/consulta-externa/consulta'">
+        Pacientes de admisión
+      </ion-button>
+    </div>
+    <p *ngIf="cargando" role="status">Cargando turnos de hoy…</p>
+    <p *ngIf="error" role="alert">{{ error }}</p>
+    <p *ngIf="!cargando && !error && !turnos.length">No hay turnos en esta cola hoy.</p>
+    <article class="fichaje-panel turno" *ngFor="let turno of turnos">
+      <div>
+        <strong>Ficha {{ turno.id }} · {{ turno.hora }}</strong>
+        <h2>{{ turno.persona.nombres }} {{ turno.persona.primerApellido }} {{ turno.persona.segundoApellido }}</h2>
+        <p>{{ turno.especialidad.nombre }} · {{ turno.consultorio.nombre }} · {{ turno.medico.nombre }} {{ turno.medico.apellidoPaterno }}</p>
+        <p class="estado">{{ etiqueta(turno) }}</p>
+      </div>
+      <div class="acciones">
+        <ng-container *ngIf="esTriaje && turno.fichajeEstado !== 'ESPERA_CONSULTORIO'">
+          <ion-button fill="outline" [disabled]="ocupado !== null" (click)="llamar(turno)">Llamar</ion-button>
+          <ion-button [routerLink]="['/consulta-externa/fichaje/signos-vitales/registro', turno.id]">Registrar signos</ion-button>
+        </ng-container>
+        <ng-container *ngIf="!esTriaje && turno.fichajeEstado !== 'FINALIZADA'">
+          <ion-button *ngIf="turno.fichajeEstado === 'ESPERA_CONSULTORIO'" fill="outline"
+            [disabled]="ocupado !== null" (click)="llamar(turno)">Llamar</ion-button>
+          <ion-button *ngIf="turno.fichajeEstado === 'ESPERA_CONSULTORIO'" [disabled]="ocupado !== null"
+            (click)="iniciar(turno)">Iniciar atención</ion-button>
+          <ion-button *ngIf="turno.fichajeEstado === 'EN_CONSULTA'"
+            [routerLink]="['/consulta-externa/fichaje/consultorios/atencion', turno.id]">Continuar</ion-button>
+        </ng-container>
+      </div>
+    </article>
+  </section>
+</ion-content>

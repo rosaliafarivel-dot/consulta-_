@@ -18,7 +18,7 @@ async function listarSolicitudes() {
 }
 
 /** Crea la solicitud y, para cada estudio pedido, la muestra pendiente de toma correspondiente. */
-async function agregarSolicitud({ paciente, ci, estudios, medicoSolicitante, medicoId, urgente }) {
+async function agregarSolicitud({ paciente, ci, estudios, medicoSolicitante, medicoId, urgente, fichajeReservaId, prs_paciente_id }) {
   const ahora = new Date();
   const catalogo = await prisma.estudioLab.findMany({ where: { nombre: { in: estudios } } });
 
@@ -27,6 +27,8 @@ async function agregarSolicitud({ paciente, ci, estudios, medicoSolicitante, med
       data: {
         paciente, ci, estudios, medicoSolicitante,
         medicoId: medicoId ?? null,
+        fichajeReservaId: fichajeReservaId != null ? Number(fichajeReservaId) : null,
+        fichajePacienteId: prs_paciente_id != null ? Number(prs_paciente_id) : null,
         fecha: ahora, hora: ahora.toTimeString().slice(0, 5),
         estado: 'pendiente', urgente: !!urgente,
       },

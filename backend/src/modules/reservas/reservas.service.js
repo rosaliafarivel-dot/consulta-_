@@ -62,24 +62,8 @@ async function verificarFichaDiaria(tx, personaId, fecha, excluirId = 0) {
   });
 }
 
-/**
- * Crea una reserva contra un bloque de `PlanificacionMedica` real (ver módulo
- * `planificaciones`) en vez de aceptar médico/fecha/hora/turno libres: la hora debe
- * caer dentro del rango planificado y alinear con la duración de cita del bloque, y
- * la modalidad (presencial/virtual) consume atómicamente su cupo correspondiente.
- */
-async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones, canal = 'ventanilla' }) {
-  if (personaId !== undefined && (!Number.isSafeInteger(Number(personaId)) || Number(personaId) <= 0)) {
-    throw new ApiError(400, 'datos_invalidos', 'El identificador del paciente no es válido');
-  }
-  if (!MODALIDADES.includes(modalidad)) {
-    throw new ApiError(400, 'modalidad_invalida', `modalidad debe ser uno de: ${MODALIDADES.join(', ')}`);
-  }
-
-  // Titulares y beneficiarios son ahora la misma entidad, así que basta una
-  // búsqueda. Reserva.personaId guarda SIEMPRE a quien se atiende (antes el
-  // campo equivalente guardaba a veces al titular del paciente).
-  const persona = await prisma.persona.findFirst({
+async function personaConDerechos({ personaId, ci }, cliente = prisma) {
+  const persona = await cliente.persona.findFirst({
     where: personaId !== undefined ? { id: Number(personaId) } : { numeroDocumento: ci },
     include: {
       afiliaciones: { where: { fechaFin: null } },
@@ -90,11 +74,9 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
     },
   });
   if (!persona) {
-    throw new ApiError(404, 'persona_no_encontrada', `No existe una persona con documento ${ci}`);
+    throw new ApiError(404, 'persona_no_encontrada', `No existe una persona con documento ${ci ?? personaId}`);
   }
 
-  // Sin derechos vigentes no se agenda. La identidad no validada NO bloquea:
-  // solo advierte en la cabecera de paciente.
   const afiliacionPropia = persona.afiliaciones[0] ?? null;
   const relacion = persona.relacionComoBeneficiario.find((r) => !['TERMINADA', 'BAJA'].includes(r.estado)) ?? null;
   const afiliacionCobertura = afiliacionPropia ?? relacion?.titular?.afiliaciones?.[0] ?? null;
@@ -106,7 +88,27 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
       `${persona.nombres} ${persona.primerApellido} no tiene derechos vigentes`);
   }
 
-  const bloque = await prisma.planificacionMedica.findUnique({ where: { id: Number(planificacionId) } });
+  return persona;
+}
+
+/**
+ * Crea una reserva contra un bloque de `PlanificacionMedica` real (ver módulo
+ * `planificaciones`) en vez de aceptar médico/fecha/hora/turno libres: la hora debe
+ * caer dentro del rango planificado y alinear con la duración de cita del bloque, y
+ * la modalidad (presencial/virtual) consume atómicamente su cupo correspondiente.
+ */
+async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones, canal = 'ventanilla' }, opciones = {}) {
+  if (personaId !== undefined && (!Number.isSafeInteger(Number(personaId)) || Number(personaId) <= 0)) {
+    throw new ApiError(400, 'datos_invalidos', 'El identificador del paciente no es válido');
+  }
+  if (!MODALIDADES.includes(modalidad)) {
+    throw new ApiError(400, 'modalidad_invalida', `modalidad debe ser uno de: ${MODALIDADES.join(', ')}`);
+  }
+
+  const cliente = opciones.transaccion ?? prisma;
+  const persona = await personaConDerechos({ personaId, ci }, cliente);
+
+  const bloque = await cliente.planificacionMedica.findUnique({ where: { id: Number(planificacionId) } });
   if (!bloque || bloque.estado !== 'activo') {
     throw new ApiError(404, 'planificacion_no_encontrada', 'El bloque de planificación no existe o no está activo');
   }
@@ -116,7 +118,7 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
     throw new ApiError(400, 'hora_invalida', 'La hora no corresponde a un turno válido de ese bloque planificado');
   }
 
-  const ausencia = await prisma.ausencia.findFirst({
+  const ausencia = await cliente.ausencia.findFirst({
     where: { medicoId: bloque.medicoId, fechaDesde: { lte: bloque.fecha }, fechaHasta: { gte: bloque.fecha } },
   });
   if (ausencia) {
@@ -124,35 +126,46 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   }
 
   const turno = planificacionesService.turnoDeHora(hora);
+  const ejecutar = async (tx) => {
+    await verificarFichaDiaria(tx, persona.id, bloque.fecha);
+    if (opciones.cupoExtra) {
+      await sqlDeRegistro(tx, 'planificacionMedica', { id: bloque.id }, () =>
+        tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('fichaje_extra'), ${bloque.id}::int)`
+      );
+      const actualesExtra = await tx.reserva.count({
+        where: { planificacionId: bloque.id, fichajeExtra: true, estado: { not: 'cancelada' } },
+      });
+      if (actualesExtra >= (bloque.fichajeCuposExtra ?? 0)) {
+        throw new ApiError(409, 'sin_cupo_extra', 'No quedan cupos extraordinarios disponibles en este bloque');
+      }
+    } else {
+      await planificacionesService.reservarCupo(tx, bloque.id, modalidad);
+    }
+
+    return tx.reserva.create({
+      data: {
+        personaId: persona.id,
+        medicoId: bloque.medicoId,
+        consultorioId: bloque.consultorioId,
+        especialidadId: bloque.especialidadId,
+        establecimientoId: bloque.establecimientoId,
+        planificacionId: bloque.id,
+        modalidad,
+        fecha: bloque.fecha,
+        hora,
+        turno,
+        estado: 'confirmada',
+        canal,
+        observaciones: observaciones ?? '',
+        ...(opciones.cupoExtra ? { fichajeExtra: true } : {}),
+      },
+    });
+  };
 
   let creada;
   try {
-    creada = await prisma.$transaction(async (tx) => {
-      await verificarFichaDiaria(tx, persona.id, bloque.fecha);
-      // Reserva atómica del cupo de la modalidad elegida (lanza 409 si no queda cupo).
-      await planificacionesService.reservarCupo(tx, bloque.id, modalidad);
-
-      return tx.reserva.create({
-        data: {
-          personaId: persona.id,
-          medicoId: bloque.medicoId,
-          consultorioId: bloque.consultorioId,
-          especialidadId: bloque.especialidadId,
-          establecimientoId: bloque.establecimientoId,
-          planificacionId: bloque.id,
-          modalidad,
-          fecha: bloque.fecha,
-          hora,
-          turno,
-          estado: 'confirmada',
-          canal,
-          observaciones: observaciones ?? '',
-        },
-      });
-    });
+    creada = opciones.transaccion ? await ejecutar(opciones.transaccion) : await prisma.$transaction(ejecutar);
   } catch (err) {
-    // Red de seguridad de la restricción única (rsr_medico_id, rsr_fecha, rsr_hora):
-    // la BD rechaza la segunda solicitud concurrente del mismo horario.
     if (err && err.code === 'P2002') {
       throw new ApiError(409, 'horario_ocupado', 'Ese horario ya está reservado');
     }
@@ -183,10 +196,17 @@ async function actualizarEstado(id, { estado, motivoInasistencia, motivoNoAsigna
     throw new ApiError(409, 'reserva_cancelada', 'La ficha fue cancelada. Registre una nueva reserva para asignar un cupo.');
   }
 
+  if (actual.fichajeEstado && actual.estado !== estado && (estado === 'atendida' || estado === 'no_asistio' || estado === 'pendiente')) {
+    throw new ApiError(409, 'ficha_recibida', 'La ficha ya está en atención. Continúe desde Consulta Externa.');
+  }
+  if (['EN_CONSULTA', 'FINALIZADA'].includes(actual.fichajeEstado) && estado !== actual.estado) {
+    throw new ApiError(409, 'consulta_en_curso', 'No se puede cambiar el estado de una consulta iniciada o finalizada.');
+  }
   const actualizada = await tx.reserva.update({
-    where: { id: Number(id), estado: actual.estado },
+    where: { id: Number(id), estado: actual.estado, fichajeEstado: actual.fichajeEstado },
     data: {
       estado,
+      ...(estado !== 'confirmada' && actual.fichajeEstado && estado !== actual.estado ? { fichajeEstado: null } : {}),
       motivoInasistencia: estado === 'no_asistio' ? (motivoInasistencia ?? actual.motivoInasistencia ?? null) : null,
       motivoNoAsignada: estado === 'cancelada' ? (motivoNoAsignada ?? actual.motivoNoAsignada ?? null) : null,
     },
@@ -194,7 +214,7 @@ async function actualizarEstado(id, { estado, motivoInasistencia, motivoNoAsigna
 
   // Libera el cupo del bloque planificado solo al cancelar (una reserva "no_asistio"
   // sigue habiendo ocupado un cupo real que ya no puede reasignarse retroactivamente).
-  if (estado === 'cancelada' && actual.estado !== 'cancelada' && actual.planificacionId) {
+  if (estado === 'cancelada' && actual.estado !== 'cancelada' && actual.planificacionId && !actual.fichajeExtra) {
     await planificacionesService.liberarCupo(tx, actual.planificacionId, actual.modalidad);
   }
 
@@ -217,6 +237,12 @@ async function reprogramar(id, { planificacionId, hora }) {
   const actual = await prisma.reserva.findUnique({ where: { id: Number(id) } });
   if (!actual) {
     throw new ApiError(404, 'reserva_no_encontrada', 'La reserva no existe');
+  }
+  if (actual.fichajeExtra && actual.planificacionId !== Number(planificacionId)) {
+    throw new ApiError(409, 'cupo_extra_autorizado', 'El cupo extraordinario se autorizó para este bloque. Solicite uno nuevo para cambiar de bloque.');
+  }
+  if (actual.fichajeEstado) {
+    throw new ApiError(409, 'consulta_iniciada', 'Ya se registró el ingreso. No se puede reprogramar la ficha.');
   }
   if (!ESTADOS_REPROGRAMABLES.includes(actual.estado)) {
     throw new ApiError(409, 'estado_no_reprogramable',
@@ -256,7 +282,7 @@ async function reprogramar(id, { planificacionId, hora }) {
         }
       }
       return tx.reserva.update({
-        where: { id: actual.id, estado: actual.estado, planificacionId: actual.planificacionId, hora: actual.hora },
+        where: { id: actual.id, estado: actual.estado, planificacionId: actual.planificacionId, hora: actual.hora, fichajeEstado: actual.fichajeEstado },
         data: {
           medicoId: bloque.medicoId,
           consultorioId: bloque.consultorioId,
@@ -301,6 +327,8 @@ function mapReserva(r) {
     rsr_creado_en: r.creadoEn.toISOString(),
     rsr_motivo_inasistencia: r.motivoInasistencia,
     rsr_motivo_no_asignada: r.motivoNoAsignada,
+    rsr_fichaje_estado: r.fichajeEstado ?? null,
+    rsr_fichaje_extra: Boolean(r.fichajeExtra),
     // Solo cuando la consulta incluyó a la persona (ver `listar`).
     ...(r.persona ? {
       rsr_persona_nombre: [r.persona.nombres, r.persona.primerApellido, r.persona.segundoApellido].filter(Boolean).join(' '),
@@ -311,4 +339,4 @@ function mapReserva(r) {
   };
 }
 
-module.exports = { listar, crear, actualizarEstado, reprogramar, mapReserva };
+module.exports = { listar, crear, actualizarEstado, reprogramar, mapReserva, personaConDerechos };

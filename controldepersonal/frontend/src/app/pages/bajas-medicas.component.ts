@@ -145,7 +145,7 @@ import { API_URL, AuthService } from '../core/auth.service';
                     <button class="btn btn-sm btn-outline-danger py-0 px-2 me-1" (click)="verPdf(b.rutaArchivo, 'C.I.T. ' + (b.nroCertificado || b.id))">
                       <i class="bi bi-file-earmark-pdf me-1"></i> Ver
                     </button>
-                    <a class="btn btn-sm btn-outline-secondary py-0 px-1" [href]="'http://localhost:3001/' + cleanPath(b.rutaArchivo)" target="_blank" title="Descargar">
+                    <a class="btn btn-sm btn-outline-secondary py-0 px-1" [href]="'/personal-api/documentos/' + cleanPath(b.rutaArchivo)" target="_blank" title="Descargar">
                       <i class="bi bi-download"></i>
                     </a>
                   } @else {
@@ -526,7 +526,7 @@ export class BajasMedicasComponent implements OnInit {
 
   verPdf(ruta: string, titulo: string): void {
     const clean = this.cleanPath(ruta);
-    const full = `http://localhost:3001/${clean}`;
+    const full = `/personal-api/documentos/${clean}`;
     this.pdfTitulo.set(titulo);
     this.esImagen.set(/\.(png|jpe?g|webp|gif)$/i.test(clean));
     this.archivoRawUrl.set(full);

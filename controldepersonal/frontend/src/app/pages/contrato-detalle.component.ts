@@ -143,7 +143,7 @@ import { API_URL, AuthService } from '../core/auth.service';
                             <button class="btn btn-sm btn-outline-danger me-1 py-0 px-1" title="Ver PDF" (click)="verPdf(c.archivoRuta, 'Contrato ' + (c.nContrato || c.id))">
                               <i class="bi bi-eye"></i>
                             </button>
-                            <a class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" [href]="'http://localhost:3001/' + cleanPath(c.archivoRuta)" target="_blank" title="Abrir / Imprimir PDF">
+                            <a class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" [href]="'/personal-api/documentos/' + cleanPath(c.archivoRuta)" target="_blank" title="Abrir / Imprimir PDF">
                               <i class="bi bi-printer"></i>
                             </a>
                           }
@@ -386,7 +386,7 @@ export class ContratoDetalleComponent implements OnInit {
 
   verPdf(ruta: string, titulo: string): void {
     this.pdfTitulo.set(titulo);
-    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`http://localhost:3001/${this.cleanPath(ruta)}`));
+    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`/personal-api/documentos/${this.cleanPath(ruta)}`));
   }
 
   formatMonto(v: any): string {

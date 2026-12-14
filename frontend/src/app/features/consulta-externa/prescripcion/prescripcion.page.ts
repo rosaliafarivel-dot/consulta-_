@@ -375,7 +375,8 @@ export class PrescripcionPage implements OnInit {
 
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */
   finalizarAtencion(): void {
+    const enFichaje = this.router.url.startsWith('/consulta-externa/fichaje/');
     this.pacienteContexto.limpiar();
-    this.router.navigate(['/consulta-externa/dashboard']);
+    this.router.navigate([enFichaje ? '/consulta-externa/fichaje/consultorios' : '/consulta-externa/dashboard']);
   }
 }

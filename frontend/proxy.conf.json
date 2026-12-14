@@ -1,4 +1,7 @@
 {
+  "/personal-app": { "target": "http://127.0.0.1:3001", "changeOrigin": true },
+  "/personal-api": { "target": "http://127.0.0.1:3001", "changeOrigin": true },
+  "/api/fichaje/tiempo-real": { "target": "http://localhost:3011", "ws": true, "changeOrigin": false },
   "/api": {
     "target": "http://localhost:3011",
     "secure": false,

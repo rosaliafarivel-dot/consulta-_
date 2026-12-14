@@ -11,11 +11,27 @@ import { InterconsultasPage } from './interconsultas/interconsultas.page';
 import { RecursosConsultaPage } from './recursos/recursos.page';
 import { CeLaboratorioPage } from './laboratorio/laboratorio.page';
 
+import { ColaSignosPage, ColaConsultoriosPage } from '../fichaje/cola-fichaje.page';
+import { fichajeGuard, fichajePacienteGuard } from '../fichaje/fichaje.guard';
+
 const routes: Routes = [
   {
     path: '',
     component: ConsultaExternaPage,
     children: [
+      {
+        path: 'fichaje',
+        canActivateChild: [fichajeGuard],
+        children: [
+          { path: 'signos-vitales', component: ColaSignosPage },
+          { path: 'signos-vitales/registro/:id', component: SignosVitalesPage, canActivate: [fichajePacienteGuard], data: { cola: 'signos-vitales' } },
+          { path: 'consultorios', component: ColaConsultoriosPage },
+          { path: 'consultorios/atencion/:id', component: ConsultaPage, canActivate: [fichajePacienteGuard], data: { cola: 'consultorios' } },
+          { path: 'consultorios/laboratorio', component: CeLaboratorioPage },
+          { path: 'consultorios/interconsultas', component: InterconsultasPage },
+          { path: 'consultorios/prescripcion', component: PrescripcionPage },
+        ]
+      },
       { path: 'dashboard', component: DashboardPage },
       { path: 'admision', component: AdmisionPage },
       { path: 'signos-vitales', component: SignosVitalesPage },
@@ -32,7 +48,7 @@ const routes: Routes = [
 
 @NgModule({
   declarations: [
-    ConsultaExternaPage, DashboardPage,
+    ConsultaExternaPage, DashboardPage, ColaSignosPage, ColaConsultoriosPage,
     AdmisionPage, SignosVitalesPage, ConsultaPage, PrescripcionPage,
     InterconsultasPage, RecursosConsultaPage, CeLaboratorioPage
   ],

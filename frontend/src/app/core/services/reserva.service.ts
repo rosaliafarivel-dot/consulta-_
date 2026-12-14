@@ -35,7 +35,8 @@ export class ReservaService {
     return this._reservas$.asObservable();
   }
 
-  private refrescar(): void {
+  refrescar(): void {
+    if (!this._reservas$) return;
     this.http.get<{ data: Reserva[] }>(`${environment.apiUrl}/reservas`).subscribe({
       next: ({ data }) => this._reservas$!.next(data),
       // Si falla, no dejamos la caché atascada: la próxima llamada a listarReservas() reintenta.

@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -9,135 +9,88 @@ import { Subscription } from 'rxjs';
   styleUrls: ['./control-personal.page.scss'],
   standalone: false,
 })
-export class ControlPersonalPage implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('cpFrame') cpFrame?: ElementRef<HTMLIFrameElement>;
+export class ControlPersonalPage implements OnInit, OnDestroy {
+  @ViewChild('cpFrame') frame?: ElementRef<HTMLIFrameElement>;
+  readonly opciones = [
+    ['home', 'Resumen'], ['empleados', 'Personal'], ['file', 'File y contrataciones'],
+    ['contratos', 'Contratos'], ['adendas', 'Adendas'], ['vacaciones', 'Vacaciones y licencias'],
+    ['bajas-medicas', 'Bajas médicas'], ['usuarios', 'Usuarios'], ['auditoria', 'Auditoría'],
+  ];
+  ruta = 'home';
+  url?: SafeResourceUrl;
+  regional = '';
+  error = '';
+  cargando = true;
+  private consulta?: Subscription;
+  private observador?: MutationObserver;
+  private espera?: ReturnType<typeof setTimeout>;
 
-  private readonly origin = 'http://localhost:4200';
-  readonly controlPersonalUrlRaw = this.origin;
-  controlPersonalUrl: SafeResourceUrl;
-
-  private currentRuta = 'home';
-  private initialLoaded = false;
-  private routeSub?: Subscription;
-  private themeObserver?: MutationObserver;
-
-  cpLoggedIn = false;
-  cpUsuario = '';
-  cpRol = '';
-  cpRegional = '';
-  cpIsGestor = false;
-  cpRegionalId: number | null = null;
-  cpRegionales: Array<{ id: number; nombre: string }> = [];
-
-  private readonly messageListener = (event: MessageEvent) => {
-    if (event.origin !== this.origin) return;
-    const data = event.data;
-    if (!data || data.type !== 'cp-state') return;
-
-    this.cpLoggedIn = Boolean(data.loggedIn);
-    if (this.cpLoggedIn) {
-      this.cpUsuario = data.usuario || '';
-      this.cpRol = data.rol || '';
-      this.cpRegional = data.regional || '';
-      this.cpIsGestor = Boolean(data.isGestor);
-      this.cpRegionalId = data.regionalId != null ? Number(data.regionalId) : null;
-      this.cpRegionales = Array.isArray(data.regionales) ? data.regionales : [];
-    } else {
-      this.cpUsuario = '';
-      this.cpRol = '';
-      this.cpRegional = '';
-      this.cpIsGestor = false;
-      this.cpRegionalId = null;
-      this.cpRegionales = [];
-    }
-  };
-
-  constructor(
-    private sanitizer: DomSanitizer,
-    private route: ActivatedRoute
-  ) {
-    const rutaInicial = this.sanitizeRuta(this.route.snapshot.queryParamMap.get('ruta'));
-    this.currentRuta = rutaInicial;
-    const url = `${this.origin}/${rutaInicial}?embed=1&theme=${this.getCurrentTheme()}`;
-    this.controlPersonalUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
-  }
+  constructor(private sanitizer: DomSanitizer, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
-    window.addEventListener('message', this.messageListener);
-    this.routeSub = this.route.queryParamMap.subscribe((params) => {
-      const ruta = this.sanitizeRuta(params.get('ruta'));
-      this.currentRuta = ruta;
-      if (this.initialLoaded) {
-        this.postToFrame({ type: 'integra-nav', ruta });
-      }
+    window.addEventListener('message', this.mensaje);
+    this.observador = new MutationObserver(() => this.enviar({ type: 'integra-theme', theme: this.tema() }));
+    for (const nodo of [document.body, document.documentElement]) {
+      this.observador.observe(nodo, { attributes: true, attributeFilter: ['class'] });
+    }
+    this.consulta = this.route.queryParamMap.subscribe(params => {
+      this.ruta = this.opciones.find(([ruta]) => ruta === params.get('ruta'))?.[0] || 'home';
+      if (!this.url || this.error || this.cargando) this.abrir();
+      else this.enviar({ type: 'integra-nav', ruta: this.ruta });
     });
   }
 
-  ngAfterViewInit(): void {
-    this.themeObserver = new MutationObserver(() => {
-      this.postToFrame({ type: 'integra-theme', theme: this.getCurrentTheme() });
-    });
-    this.themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-    this.themeObserver.observe(document.body, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
+  seleccionar(ruta: string): void {
+    if (!this.cargando && !this.error && this.route.snapshot.queryParamMap.get('ruta') === ruta) {
+      this.enviar({ type: 'integra-nav', ruta });
+    }
+  }
+
+  abrir(): void {
+    clearTimeout(this.espera);
+    this.error = '';
+    this.cargando = true;
+    this.regional = '';
+    sessionStorage.setItem('cp_integra', '1');
+    this.url = this.sanitizer.bypassSecurityTrustResourceUrl(
+      '/personal-app/' + this.ruta + '?embed=1&theme=' + this.tema()
+    );
+    this.espera = setTimeout(() => {
+      this.error = 'No respondió el servicio de Control de personal. Compruebe que esté iniciado.';
+      this.url = undefined;
+      this.cargando = false;
+    }, 20000);
+  }
+
+  private mensaje = (evento: MessageEvent) => {
+    if (evento.origin !== location.origin || evento.source !== this.frame?.nativeElement.contentWindow) return;
+    const datos = evento.data;
+    if (datos?.type === 'cp-ruta') {
+      this.ruta = this.opciones.find(([ruta]) => ruta === datos.ruta)?.[0] || this.ruta;
+      return;
+    }
+    if (datos?.type === 'cp-error') {
+      this.error = datos.mensaje || 'No se pudo abrir Control de personal.';
+      this.url = undefined;
+    } else if (datos?.type === 'cp-state' && datos.loggedIn) {
+      this.regional = datos.regional;
+    } else return;
+    clearTimeout(this.espera);
+    this.cargando = false;
+  };
+
+  private enviar(datos: object): void {
+    this.frame?.nativeElement.contentWindow?.postMessage(datos, location.origin);
+  }
+
+  private tema(): string {
+    return document.querySelector('.ion-palette-dark') ? 'dark' : 'light';
   }
 
   ngOnDestroy(): void {
-    window.removeEventListener('message', this.messageListener);
-    this.routeSub?.unsubscribe();
-    this.themeObserver?.disconnect();
-  }
-
-  onFrameLoad(): void {
-    this.initialLoaded = true;
-    this.postToFrame({ type: 'integra-theme', theme: this.getCurrentTheme() });
-    this.postToFrame({ type: 'integra-request-state' });
-  }
-
-  cerrarSesionCp(): void {
-    this.postToFrame({ type: 'integra-logout' });
-  }
-
-  irCambiarPassword(): void {
-    this.postToFrame({ type: 'integra-nav', ruta: 'cambiar-password' });
-  }
-
-  onRegionalChange(event: Event): void {
-    const value = Number((event.target as HTMLSelectElement).value);
-    if (!Number.isNaN(value) && value > 0) {
-      this.cpRegionalId = value;
-      this.postToFrame({ type: 'integra-regional', regionalId: value });
-    }
-  }
-
-  recargarFrame(): void {
-    const el = this.cpFrame?.nativeElement;
-    if (el) {
-      el.src = `${this.origin}/${this.currentRuta}?embed=1&theme=${this.getCurrentTheme()}`;
-    }
-  }
-
-  private getCurrentTheme(): 'dark' | 'light' {
-    const isDark =
-      document.documentElement.classList.contains('ion-palette-dark') ||
-      document.body.classList.contains('ion-palette-dark');
-    return isDark ? 'dark' : 'light';
-  }
-
-  private sanitizeRuta(raw: string | null): string {
-    const clean = (raw || 'home').replace(/^\/+/, '').trim();
-    return clean || 'home';
-  }
-
-  private postToFrame(payload: Record<string, unknown>): void {
-    const win = this.cpFrame?.nativeElement?.contentWindow;
-    if (win) {
-      win.postMessage(payload, this.origin);
-    }
+    clearTimeout(this.espera);
+    window.removeEventListener('message', this.mensaje);
+    this.consulta?.unsubscribe();
+    this.observador?.disconnect();
   }
 }

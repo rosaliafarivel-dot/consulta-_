@@ -150,6 +150,35 @@ async function seedMenus() {
   console.log(`Menús migrados: ${menus.length}`);
 }
 
+// La migración crea Fichaje antes de cargar los roles en una instalación nueva.
+// Usar las rutas evita asumir que todos los centros tienen los mismos IDs.
+async function seedAccesosFichaje() {
+  const modulo = await prisma.modulo.findFirst({
+    where: { ruta: '/fichaje', activo: true },
+    include: { menus: true, moduloRoles: true },
+  });
+  if (!modulo || modulo.moduloRoles.length) return;
+  const secciones = {
+    admin: modulo.menus.map(m => m.ruta),
+    recepcionista: ['/fichaje/turnos', '/fichaje/llamados'],
+    medico: ['/fichaje/consultorios', '/fichaje/llamados'],
+    enfermeria: ['/fichaje/signos-vitales', '/fichaje/llamados'],
+  };
+  const roles = await prisma.rol.findMany({ where: { codigo: { in: Object.keys(secciones) } } });
+  if (!roles.some(r => r.codigo === 'admin')) return;
+  await prisma.$transaction([
+    prisma.menuRol.createMany({
+      data: roles.flatMap(r => modulo.menus.filter(m => secciones[r.codigo].includes(m.ruta))
+        .map(m => ({ menuId: m.id, rolId: r.id }))),
+      skipDuplicates: true,
+    }),
+    prisma.moduloRol.createMany({
+      data: roles.map(r => ({ moduloId: modulo.id, rolId: r.id })),
+      skipDuplicates: true,
+    }),
+  ]);
+}
+
 async function seedEstablecimientos() {
   const { establecimientos } = leerJson('establecimientos.json');
   for (const e of establecimientos) {
@@ -1395,6 +1424,7 @@ async function main() {
   await seedUsuarios();
   await seedModulos();
   await seedMenus();
+  await seedAccesosFichaje();
   // En una base vacía las migraciones se aplican antes de que existan los roles.
   const menuAlmacen = fs.readFileSync(path.join(__dirname,
     '../prisma/migrations/20261206091000_menu_almacen_medicamentos/migration.sql'), 'utf8');

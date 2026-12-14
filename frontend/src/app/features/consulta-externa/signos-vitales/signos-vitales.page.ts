@@ -1,6 +1,7 @@
 import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, forkJoin, of } from 'rxjs';
@@ -65,6 +66,15 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
 
   modoVoz: 'inactivo' | 'escuchando' | 'procesando' = 'inactivo';
   camposFaltantes: string[] = [];
+  private readonly fichaje = inject(FichajeService);
+  guardandoFichaje = false;
+  glucemia: number | null = null;
+  riesgo: 'BAJO' | 'MEDIO' | 'ALTO' | null = null;
+  observaciones = '';
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/consulta-externa/fichaje/');
+  }
 
   private destruir$ = new Subject<void>();
 
@@ -163,7 +173,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
         .filter(r =>
           mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
-          r.rsr_estado === 'atendida' && codigoEspecialidad(this.especialidades, r.rsr_especialidad_id) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA
+          !r.rsr_fichaje_estado && r.rsr_estado === 'atendida' && codigoEspecialidad(this.especialidades, r.rsr_especialidad_id) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -226,6 +236,10 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.camposFaltantes = [];
     this.modoVoz = 'inactivo';
     this.pacienteContexto.limpiar();
+    if (this.enFichaje) {
+      void this.router.navigate(['/consulta-externa/fichaje/signos-vitales']);
+      return;
+    }
     this.paciente = null;
     this.vista = 'listado';
     if (this.especialidades.length === 0) {
@@ -371,15 +385,14 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       this.toast.error('Corrija los valores marcados antes de guardar.');
       return;
     }
-    if (!this.hayAlgunSigno) {
+    if (!this.hayAlgunSigno && !(this.enFichaje && this.glucemia)) {
       this.toast.advertencia('Registre al menos un signo vital.');
       return;
     }
     const v = this.form.value;
     const paciente = this.paciente;
-    this.clinicoService.crearNotaConsulta({
-      pacienteId: paciente?.id ?? null,
-      reservaId: paciente?.reservaId ?? null,
+    if (this.enFichaje && (!paciente?.reservaId || this.guardandoFichaje)) return;
+    const datos = {
       peso: v.peso,
       talla: v.talla,
       perimetroCefalico: this.pidePerimetroCefalico ? v.perimetroCefalico : null,
@@ -388,13 +401,22 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       saturacion: v.saturacion,
       frecuenciaCardiaca: v.frecuenciaCardiaca,
       frecuenciaRespiratoria: v.frecuenciaRespiratoria
-    }).subscribe({
+    };
+    const peticion = this.enFichaje && paciente?.reservaId
+      ? this.fichaje.guardarSignos(paciente.reservaId, {
+          ...datos, glucemia: this.glucemia, riesgo: this.riesgo, observaciones: this.observaciones
+        })
+      : this.clinicoService.crearNotaConsulta({ ...datos, pacienteId: paciente?.id ?? null, reservaId: paciente?.reservaId ?? null });
+    this.guardandoFichaje = this.enFichaje;
+    peticion.subscribe({
       next: () => {
+        this.guardandoFichaje = false;
         if (this.paciente !== paciente || this.pacienteContexto.pacienteActual !== paciente) return;
         this.guardado = true;
         this.toast.exito('Signos vitales registrados correctamente.');
       },
       error: err => {
+        this.guardandoFichaje = false;
         this.toast.error(err?.error?.error?.message ?? 'No se pudieron guardar los signos vitales.');
       }
     });
@@ -419,6 +441,9 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
 
   private reiniciarFormulario(): void {
     this.form.reset({ presionArterial: '' });
+    this.glucemia = null;
+    this.riesgo = null;
+    this.observaciones = '';
     this.imc = null;
     this.guardado = false;
     this.camposFaltantes = [];

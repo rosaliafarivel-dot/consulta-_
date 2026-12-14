@@ -262,11 +262,19 @@ async function obtenerDisponibilidad({ especialidadId, medicoId, fecha, establec
     reservasExistentes.map(r => claveHora(r.medicoId, r.fecha.toISOString().slice(0, 10), r.hora))
   );
 
+  const extras = await prisma.reserva.groupBy({
+    by: ['planificacionId'],
+    where: { planificacionId: { in: bloques.map(b => b.id) }, fichajeExtra: true, estado: { not: 'cancelada' } },
+    _count: { _all: true },
+  });
+  const extrasPorBloque = new Map(extras.map(e => [e.planificacionId, e._count._all]));
+
   return bloques
     .filter(b => !enAusencia(b.medicoId, b.fecha))
     .map(b => {
       const fechaStr = b.fecha.toISOString().slice(0, 10);
       const horas = generarHoras(b.horaInicio, b.horaFin, b.duracionCitaMinutos);
+      const cuposExtra = Math.max(0, (b.fichajeCuposExtra ?? 0) - (extrasPorBloque.get(b.id) ?? 0));
       return {
         pln_id: b.id,
         pln_fecha: fechaStr,
@@ -279,11 +287,12 @@ async function obtenerDisponibilidad({ especialidadId, medicoId, fecha, establec
         pln_duracion_cita_minutos: b.duracionCitaMinutos,
         pln_cupos_presenciales_disponibles: b.cuposPresenciales - b.cuposPresencialesOcupados,
         pln_cupos_virtuales_disponibles: b.cuposVirtuales - b.cuposVirtualesOcupados,
+        pln_cupos_extra: cuposExtra,
         pln_horas: horas,
         pln_horas_ocupadas: horas.filter(h => horasOcupadas.has(claveHora(b.medicoId, fechaStr, h))),
       };
     })
-    .filter(b => b.pln_cupos_presenciales_disponibles > 0 || b.pln_cupos_virtuales_disponibles > 0);
+    .filter(b => b.pln_cupos_presenciales_disponibles > 0 || b.pln_cupos_virtuales_disponibles > 0 || b.pln_cupos_extra > 0);
 }
 
 /**
@@ -334,6 +343,7 @@ function mapPlanificacion(p) {
     pln_cupos_presenciales_ocupados: p.cuposPresencialesOcupados,
     pln_cupos_virtuales: p.cuposVirtuales,
     pln_cupos_virtuales_ocupados: p.cuposVirtualesOcupados,
+    pln_cupos_extra: p.fichajeCuposExtra ?? 0,
     pln_estado: p.estado,
     pln_creado_en: p.creadoEn.toISOString(),
   };

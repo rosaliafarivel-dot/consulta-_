@@ -233,7 +233,7 @@ type SeccionVac = 'portada' | 'licencias' | 'vacaciones' | 'anuladas';
                       <td><span class="badge bg-primary">Pide: {{ v.diasSolicitados }} día(s)</span></td>
                       <td>
                         @if (v.rutaArchivo) {
-                          <a class="btn btn-sm btn-outline-primary py-0 px-2 me-1" [href]="'http://localhost:3001/' + v.rutaArchivo" target="_blank" title="Ver archivo subido por funcionario">
+                          <a class="btn btn-sm btn-outline-primary py-0 px-2 me-1" [href]="'/personal-api/documentos/' + v.rutaArchivo" target="_blank" title="Ver archivo subido por funcionario">
                             <i class="bi bi-file-earmark-pdf me-1"></i> Archivo
                           </a>
                         }
@@ -405,7 +405,7 @@ type SeccionVac = 'portada' | 'licencias' | 'vacaciones' | 'anuladas';
                   <td><span class="badge bg-primary px-2 py-1">Pide: {{ v.diasSolicitados }} día(s)</span></td>
                   <td>
                     @if (v.rutaArchivo) {
-                      <a class="btn btn-sm btn-outline-primary py-0 px-2 me-1" [href]="'http://localhost:3001/' + v.rutaArchivo" target="_blank">
+                      <a class="btn btn-sm btn-outline-primary py-0 px-2 me-1" [href]="'/personal-api/documentos/' + v.rutaArchivo" target="_blank">
                         <i class="bi bi-file-earmark-pdf me-1"></i> Archivo
                       </a>
                     }
@@ -587,7 +587,7 @@ type SeccionVac = 'portada' | 'licencias' | 'vacaciones' | 'anuladas';
             </div>
             <div class="modal-footer border-0 no-print">
               @if (b.rutaArchivo) {
-                <a class="btn btn-outline-primary btn-sm fw-semibold me-auto" [href]="'http://localhost:3001/' + b.rutaArchivo" target="_blank">
+                <a class="btn btn-outline-primary btn-sm fw-semibold me-auto" [href]="'/personal-api/documentos/' + b.rutaArchivo" target="_blank">
                   <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i> Ver Documento Subido por Funcionario
                 </a>
               }

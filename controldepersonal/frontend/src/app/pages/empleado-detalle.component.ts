@@ -838,7 +838,7 @@ export class EmpleadoDetalleComponent implements OnInit {
   }
 
   pdfFileUrl(ruta: string): string {
-    return 'http://localhost:3001/' + String(ruta || '').replace(/^\/+/, '');
+    return '/personal-api/documentos/' + String(ruta || '').replace(/^\/+/, '');
   }
 
   formatMonto(v: any): string {

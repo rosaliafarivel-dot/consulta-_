@@ -168,11 +168,30 @@
         <div class="sev-fila" *ngIf="severidad('fr', form.value.frecuenciaRespiratoria) as t">
           <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
         </div>
+
+        <ng-container *ngIf="enFichaje">
+          <ion-item>
+            <ion-label position="stacked">Glucemia (mg/dL)</ion-label>
+            <ion-input type="number" inputmode="numeric" [(ngModel)]="glucemia" [ngModelOptions]="{ standalone: true }" placeholder="Ej: 95"></ion-input>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Clasificación de riesgo</ion-label>
+            <ion-select [(ngModel)]="riesgo" [ngModelOptions]="{ standalone: true }" placeholder="Seleccionar riesgo" interface="popover">
+              <ion-select-option value="BAJO">Bajo</ion-select-option>
+              <ion-select-option value="MEDIO">Medio</ion-select-option>
+              <ion-select-option value="ALTO">Alto</ion-select-option>
+            </ion-select>
+          </ion-item>
+          <ion-item>
+            <ion-label position="stacked">Observaciones de triaje</ion-label>
+            <ion-textarea [(ngModel)]="observaciones" [ngModelOptions]="{ standalone: true }" rows="2" autoGrow placeholder="Notas clínicas de recepción / triaje..."></ion-textarea>
+          </ion-item>
+        </ng-container>
       </app-section-card>
 
       <div class="botones-accion">
-        <ion-button expand="block" (click)="guardar()">
-          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar signos vitales
+        <ion-button expand="block" (click)="guardar()" [disabled]="guardandoFichaje">
+          <ion-icon name="save-outline" slot="start"></ion-icon>{{ enFichaje ? 'Guardar y derivar a consultorio' : 'Guardar signos vitales' }}
         </ion-button>
         <ion-button expand="block" fill="clear" (click)="nuevo()">Limpiar</ion-button>
       </div>
@@ -195,14 +214,14 @@
       </app-stat-row>
 
       <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="continuarAConsulta()">
+        <ion-button *ngIf="!enFichaje" expand="block" color="primary" (click)="continuarAConsulta()">
           <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Consulta
         </ion-button>
-        <ion-button expand="block" fill="outline" (click)="nuevo()">
+        <ion-button *ngIf="!enFichaje" expand="block" fill="outline" (click)="nuevo()">
           <ion-icon name="add-outline" slot="start"></ion-icon>Nuevo registro
         </ion-button>
-        <ion-button expand="block" fill="clear" (click)="volverAlListado()">
-          <ion-icon name="list-outline" slot="start"></ion-icon>Volver al listado
+        <ion-button expand="block" [fill]="enFichaje ? 'solid' : 'clear'" (click)="volverAlListado()">
+          <ion-icon name="list-outline" slot="start"></ion-icon>{{ enFichaje ? 'Volver a la cola' : 'Volver al listado' }}
         </ion-button>
       </div>
     </app-success-inline>

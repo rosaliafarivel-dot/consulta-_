@@ -182,6 +182,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   embedMode = signal(false);
 
   private readonly messageListener = (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
     const data = event.data;
     if (data?.type === 'integra-theme' && (data.theme === 'dark' || data.theme === 'light')) {
       localStorage.setItem('integra_theme', data.theme);
@@ -200,7 +201,7 @@ export class LoginComponent implements OnInit, OnDestroy {
       document.body.classList.add('embed-integra');
       window.addEventListener('message', this.messageListener);
       if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'cp-state', loggedIn: false }, '*');
+        window.parent.postMessage({ type: 'cp-state', loggedIn: false }, window.location.origin);
       }
     }
     const qTheme = qp.get('theme');

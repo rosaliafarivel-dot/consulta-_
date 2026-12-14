@@ -59,7 +59,7 @@
         <span class="wl-nombre">{{ f.nombre }}</span>
         <ion-badge [color]="colorEstado(f.estado)">
           <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
-          {{ textoEstado(f.estado) }}
+          {{ textoEstado(f.estado, f.reserva.rsr_fichaje_estado) }}
         </ion-badge>
       </div>
       <div class="wl-meta">
@@ -74,14 +74,14 @@
       </p>
     </div>
     <ion-button
-      *ngIf="puedeMarcarInasistencia(f.estado)"
+      *ngIf="!f.reserva.rsr_fichaje_estado && puedeMarcarInasistencia(f.estado)"
       fill="clear"
       color="medium"
       class="wl-accion"
       (click)="marcarInasistencia(f); $event.stopPropagation()">
       No asistió
     </ion-button>
-    <ion-button fill="clear" class="wl-accion" (click)="atender(f); $event.stopPropagation()">
+    <ion-button *ngIf="f.reserva.rsr_fichaje_estado !== 'FINALIZADA'" fill="clear" class="wl-accion" (click)="atender(f); $event.stopPropagation()">
       Atender
       <ion-icon name="arrow-forward" slot="end"></ion-icon>
     </ion-button>
@@ -114,12 +114,12 @@
         <td>
           <ion-badge [color]="colorEstado(f.estado)">
             <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
-            {{ textoEstado(f.estado) }}
+            {{ textoEstado(f.estado, f.reserva.rsr_fichaje_estado) }}
           </ion-badge>
         </td>
         <td class="td-acciones">
           <ion-button
-            *ngIf="puedeMarcarInasistencia(f.estado)"
+            *ngIf="!f.reserva.rsr_fichaje_estado && puedeMarcarInasistencia(f.estado)"
             fill="clear"
             size="small"
             color="medium"

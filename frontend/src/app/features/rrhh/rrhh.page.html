@@ -5,7 +5,7 @@
       <div class="head-actions"><ion-button fill="outline" *ngIf="seccion === 'adendas' || seccion === 'informes'" (click)="cambiar('consultoria')"><ion-icon slot="start" name="arrow-back-outline"></ion-icon>Consultoría</ion-button>
       <ion-button *ngIf="seccion !== 'configuracion' && seccion !== 'consultoria'" (click)="nuevo()"><ion-icon slot="start" name="add-outline"></ion-icon>{{ textoNuevo }}</ion-button></div>
     </header>
-    <section class="welcome-banner" *ngIf="seccion === 'inicio'"><div><span>INTEGRA · RECURSOS HUMANOS</span><h1>Bienvenido a Recursos Humanos</h1><p>Personal, contratos y trámites institucionales en un solo lugar.</p></div><ion-icon name="people-outline" aria-hidden="true"></ion-icon></section>
+    <section class="welcome-banner" *ngIf="seccion === 'inicio'"><div><span>INTEGRA · RECURSOS HUMANOS</span><h1>Bienvenido a Recursos Humanos</h1><p>Personal, contratos y trámites institucionales en un solo lugar.</p></div><ion-button routerLink="/rrhh/control-personal" color="light"><ion-icon slot="start" name="people-circle-outline"></ion-icon>Control de personal</ion-button></section>
     <div class="feedback" *ngIf="mensaje" role="status"><ion-icon name="information-circle-outline"></ion-icon><span>{{ mensaje }}</span><ion-button size="small" fill="clear" (click)="mensaje=''">Cerrar</ion-button></div>
     <section class="dashboard" *ngIf="seccion === 'inicio'">
       <p *ngIf="cargando">Cargando indicadores…</p>

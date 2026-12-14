@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { combineLatest, Subscription } from 'rxjs';
 import { Especialidad, Medico, Consultorio, Establecimiento } from '../../../core/models/medico.model';
 import { PlanificacionMedica, DisponibilidadPlanificacion } from '../../../core/models/reserva.model';
@@ -24,6 +25,7 @@ const ERRORES_CONFLICTO: Record<string, string> = {
   styleUrls: ['./planificacion.page.scss']
 })
 export class PlanificacionPage implements OnInit, OnDestroy {
+  private readonly router = inject(Router);
   private inicio?: Subscription;
   planificaciones: PlanificacionMedica[] = [];
   filtradas: PlanificacionMedica[] = [];
@@ -331,6 +333,10 @@ export class PlanificacionPage implements OnInit, OnDestroy {
     this.vista = 'listado';
     this.seleccionada = null;
     this.guardado = false;
+  }
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/fichaje/');
   }
 
   nombreMedico(id: number): string {

@@ -2,7 +2,7 @@
 <ng-container *ngIf="vista==='listado'">
   <div class="page-header">
     <div class="page-header-left">
-      <h1 class="page-titulo">Consultorios</h1>
+      <h1 class="page-titulo">{{ enFichaje ? 'Gestión de consultorios' : 'Consultorios' }}</h1>
       <p class="page-subtitulo">{{ filtrados.length }} consultorio(s)</p>
     </div>
     <div class="page-header-actions hide-on-mobile">
@@ -24,7 +24,7 @@
   <div class="vista-mobile" *ngIf="!cargando && filtrados.length > 0">
     <div class="card-item" *ngFor="let c of filasPagina" (click)="verDetalle(c)">
       <div class="card-item-inner">
-        <div class="card-item-badge" [ngClass]="c.cns_activo ? 'badge-success' : 'badge-medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</div>
+        <div class="card-item-badge" [ngClass]="c.cns_activo ? 'badge-success' : 'badge-medium'">{{ enFichaje ? estadoOperativo(c) : (c.cns_activo ? 'Activo' : 'Inactivo') }}</div>
         <div class="card-item-main">
           <div class="card-item-icono">
             <ion-icon name="business-outline"></ion-icon>
@@ -64,9 +64,11 @@
           <td><span class="td-principal">{{ c.cns_piso }}</span></td>
           <td><span class="td-secondary">{{ nombreEspecialidad(c.cns_especialidad_id) }}</span></td>
           <td>
-            <ion-badge [color]="c.cns_activo?'success':'medium'">{{ c.cns_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
+            <ion-badge [color]="c.cns_activo?'success':'medium'">{{ enFichaje ? estadoOperativo(c) : (c.cns_activo ? 'Activo' : 'Inactivo') }}</ion-badge>
           </td>
           <td class="td-acciones">
+            <ion-button *ngIf="estaOcupado(c)" size="small" fill="outline" color="warning"
+              (click)="$event.stopPropagation(); liberar(c)">Liberar</ion-button>
             <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(c)">Ver detalle</ion-button>
           </td>
         </tr>
@@ -92,7 +94,7 @@
     <div class="detalle-header-texto">
       <h2>{{ seleccionado.cns_nombre }}</h2>
       <p>Piso {{ seleccionado.cns_piso }} — N° {{ seleccionado.cns_numero }}</p>
-      <ion-badge [color]="seleccionado.cns_activo?'success':'medium'">{{ seleccionado.cns_activo ? 'Activo' : 'Inactivo' }}</ion-badge>
+      <ion-badge [color]="seleccionado.cns_activo?'success':'medium'">{{ enFichaje ? estadoOperativo(seleccionado) : (seleccionado.cns_activo ? 'Activo' : 'Inactivo') }}</ion-badge>
     </div>
   </div>
 
@@ -131,6 +133,9 @@
         </ion-list>
       </div>
       <div class="botones-accion">
+        <ion-button *ngIf="estaOcupado(seleccionado)" expand="block" fill="outline" color="warning" (click)="liberar(seleccionado)">
+          <ion-icon slot="start" name="lock-open-outline"></ion-icon>Liberar consultorio
+        </ion-button>
         <ion-button expand="block" color="primary" (click)="guardar()">
           <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
         </ion-button>

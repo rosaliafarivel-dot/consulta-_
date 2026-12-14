@@ -17,4 +17,13 @@ const crear = asyncHandler(async (req, res) => {
   res.status(201).json({ data });
 });
 
-module.exports = { listar, crear };
+const actualizar = asyncHandler(async (req, res) => {
+  const { cns_nombre, cns_numero, cns_especialidad_id } = req.body || {};
+  if (!cns_nombre || !cns_numero || !cns_especialidad_id) {
+    throw new ApiError(400, 'datos_invalidos', 'cns_nombre, cns_numero y cns_especialidad_id son requeridos');
+  }
+  const data = await service.actualizar(req.params.id, req.body);
+  res.json({ data });
+});
+
+module.exports = { listar, crear, actualizar };

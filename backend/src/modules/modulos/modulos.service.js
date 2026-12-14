@@ -7,19 +7,16 @@ async function listarModulos({ rolId, usuarioId } = {}) {
     include: { moduloRoles: true },
   });
 
+  // Fichaje sigue a Afiliación sin renumerar el catálogo de las sedes.
+  const catalogo = modulos.map(mapModulo).sort((a, b) => a.mdl_orden - b.mdl_orden);
+
   // Sin rolId se usa desde la matriz administrativa y se conserva el catálogo completo.
-  if (rolId === undefined || rolId === null || rolId === '') return modulos.map(mapModulo);
+  if (rolId === undefined || rolId === null || rolId === '') return catalogo;
   const excepciones = usuarioId
     ? await prisma.usuarioModulo.findMany({ where: { usuarioId: Number(usuarioId) }, select: { moduloId: true, permitido: true } })
     : [];
   const porModulo = new Map(excepciones.map((e) => [e.moduloId, e.permitido]));
-  return modulos
-    .filter((m) => {
-      const permisoRol = m.moduloRoles.some((r) => r.rolId === Number(rolId));
-      const permisoPersonal = porModulo.get(m.id);
-      return permisoPersonal === undefined ? permisoRol : permisoPersonal;
-    })
-    .map(mapModulo);
+  return catalogo.filter(m => porModulo.get(m.mdl_id) ?? m.mdl_roles.includes(Number(rolId)));
 }
 
 /**
@@ -50,7 +47,7 @@ function mapModulo(m) {
     mdl_descripcion: m.descripcion,
     mdl_icono: m.icono,
     mdl_ruta: m.ruta,
-    mdl_orden: m.orden,
+    mdl_orden: m.ruta === '/fichaje' ? 1.5 : m.orden,
     mdl_color: m.color,
     mdl_grupo: m.grupo,
     mdl_roles: m.moduloRoles.map((mr) => mr.rolId),

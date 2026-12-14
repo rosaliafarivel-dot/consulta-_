@@ -15,7 +15,9 @@ const agregarSolicitud = asyncHandler(async (req, res) => {
   if (!paciente || !ci || !Array.isArray(estudios) || estudios.length === 0) {
     throw new ApiError(400, 'datos_invalidos', 'paciente, ci y al menos un estudio son requeridos');
   }
-  const data = await service.agregarSolicitud(req.body);
+  const data = await service.agregarSolicitud({
+    ...req.body, fichajeReservaId: req.fichajeReserva?.id, prs_paciente_id: req.fichajeReserva?.personaId,
+  });
   res.status(201).json({ data });
 });
 

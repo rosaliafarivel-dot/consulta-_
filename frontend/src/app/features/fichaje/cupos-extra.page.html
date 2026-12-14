@@ -1,0 +1,35 @@
+<ion-content>
+  <section class="fichaje">
+    <ion-button fill="clear" [routerLink]="coordinacion ? '/fichaje/horarios' : '/fichaje/turnos'">Volver</ion-button>
+    <h1>Solicitudes extraordinarias</h1>
+    <p *ngIf="error" role="alert">{{ error }}</p>
+    <p *ngIf="!error && !solicitudes.length">No hay solicitudes registradas.</p>
+    <article class="fichaje-panel turno" *ngFor="let solicitud of solicitudes">
+      <div>
+        <h2>{{ solicitud.persona.nombres }} {{ solicitud.persona.primerApellido }}</h2>
+        <p>{{ solicitud.planificacion.fecha | date:'dd/MM/yyyy':'UTC' }} · {{ solicitud.hora }} · {{ solicitud.planificacion.medico.nombre }} {{ solicitud.planificacion.medico.apellidoPaterno }}</p>
+        <p>{{ solicitud.motivo }}</p>
+        <p class="estado">{{ solicitud.estado | titlecase }}<span *ngIf="solicitud.reservaId"> · Ficha {{ solicitud.reservaId }}</span></p>
+      </div>
+      <div class="acciones" *ngIf="coordinacion && solicitud.estado === 'PENDIENTE'">
+        <ion-button fill="outline" [disabled]="ocupado" (click)="resolver(solicitud, false)">Rechazar</ion-button>
+        <ion-button [disabled]="ocupado" (click)="resolver(solicitud, true)">Autorizar</ion-button>
+      </div>
+    </article>
+    <ng-container *ngIf="coordinacion">
+      <h2>Capacidad extraordinaria por bloque</h2>
+      <p *ngIf="!bloques.length">No hay bloques activos próximos.</p>
+      <article class="fichaje-panel turno" *ngFor="let bloque of bloques">
+        <div>
+          <strong>{{ bloque.pln_fecha | date:'dd/MM/yyyy':'UTC' }} · {{ bloque.pln_hora_inicio }}–{{ bloque.pln_hora_fin }}</strong>
+          <p>{{ medicos.get(bloque.pln_medico_id) }}</p>
+        </div>
+        <div class="acciones">
+          <ion-input type="number" min="0" step="1" label="Cupos extraordinarios" labelPlacement="stacked"
+            [(ngModel)]="limites[bloque.pln_id]"></ion-input>
+          <ion-button [disabled]="ocupado" (click)="guardarLimite(bloque)">Guardar límite</ion-button>
+        </div>
+      </article>
+    </ng-container>
+  </section>
+</ion-content>

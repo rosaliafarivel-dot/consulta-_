@@ -5,11 +5,14 @@ const fundaciones = require('./rrhh-fundaciones.controller');
 const avanzado = require('./rrhh-avanzado.controller');
 const empleados = require('../rrhh-empleados/rrhh-empleados.routes');
 
+const asyncHandler = require('../../middleware/async-handler');
+const { sesionPersonal } = require('./control-personal');
 const router = Router();
 router.use(authJwt, requireRole('admin', 'rrhh'));
 
 // Fundaciones institucionales. Las rutas específicas van antes de /:id de
 // otros recursos para conservar una API explícita y fácil de auditar.
+router.get('/control-personal/sesion', asyncHandler(sesionPersonal));
 router.get('/catalogos', fundaciones.listarCatalogos);
 router.post('/catalogos/:tipo', fundaciones.crearCatalogo);
 router.put('/catalogos/:tipo/:id', fundaciones.actualizarCatalogo);

@@ -1,58 +1,20 @@
-<ion-content class="cp-content" [scrollY]="false">
-  <div class="cp-embed-wrapper">
-    <div class="cp-embed-bar">
-      <div class="cp-embed-title">
-        <ion-icon name="people-circle-outline"></ion-icon>
-        <span>Recursos Humanos — Control de Personal</span>
-
-        <span *ngIf="cpLoggedIn" class="cp-user-chip">
-          <ion-icon name="person-outline"></ion-icon>
-          <span class="cp-user-name">{{ cpUsuario }}</span>
-          <span class="cp-user-rol" *ngIf="cpRol">{{ cpRol }}</span>
-        </span>
-
-        <select
-          *ngIf="cpLoggedIn && cpIsGestor && cpRegionales.length > 0"
-          class="cp-regional-select"
-          [value]="cpRegionalId"
-          (change)="onRegionalChange($event)"
-          title="Cambiar regional"
-        >
-          <option *ngFor="let r of cpRegionales" [value]="r.id" [selected]="r.id === cpRegionalId">{{ r.nombre }}</option>
-        </select>
-
-        <span *ngIf="cpLoggedIn && !cpIsGestor && cpRegional" class="cp-regional-chip">
-          <ion-icon name="location-outline"></ion-icon>
-          {{ cpRegional }}
-        </span>
-      </div>
-      <div class="cp-embed-actions">
-        <ion-button *ngIf="cpLoggedIn" size="small" fill="outline" (click)="irCambiarPassword()" title="Cambiar contraseña">
-          <ion-icon slot="start" name="key-outline"></ion-icon>
-          Contraseña
-        </ion-button>
-        <ion-button *ngIf="cpLoggedIn" size="small" fill="outline" color="danger" (click)="cerrarSesionCp()" title="Cerrar sesión y cambiar de usuario">
-          <ion-icon slot="start" name="log-out-outline"></ion-icon>
-          Cambiar usuario
-        </ion-button>
-        <ion-button size="small" fill="outline" (click)="recargarFrame()">
-          <ion-icon slot="start" name="refresh-outline"></ion-icon>
-          Recargar
-        </ion-button>
-        <ion-button size="small" fill="solid" color="primary" [href]="controlPersonalUrlRaw" target="_blank" rel="noopener">
-          <ion-icon slot="start" name="open-outline"></ion-icon>
-          Abrir en pestaña nueva
-        </ion-button>
-      </div>
-    </div>
-    <iframe
-      #cpFrame
-      class="cp-embed-iframe"
-      [src]="controlPersonalUrl"
-      (load)="onFrameLoad()"
-      title="Recursos Humanos — Control de Personal"
-      allow="camera; microphone; fullscreen; clipboard-read; clipboard-write"
-      frameborder="0"
-    ></iframe>
-  </div>
+<ion-content [scrollY]="false">
+  <main>
+    <header>
+      <h1>Control de personal</h1>
+      <span>{{ regional }}</span>
+    </header>
+    <nav aria-label="Control de personal">
+      <a *ngFor="let opcion of opciones" routerLink="/rrhh/control-personal"
+         [queryParams]="{ ruta: opcion[0] }" [attr.aria-current]="ruta === opcion[0] ? 'page' : null"
+         (click)="seleccionar(opcion[0])">{{ opcion[1] }}</a>
+    </nav>
+    <section *ngIf="error" role="alert">
+      <p>{{ error }}</p>
+      <ion-button fill="outline" (click)="abrir()">Reintentar</ion-button>
+    </section>
+    <section *ngIf="cargando" role="status"><ion-spinner></ion-spinner> Cargando datos de personal…</section>
+    <iframe *ngIf="url" #cpFrame [src]="url" title="Control de personal"
+      [class.esperando]="cargando" allow="fullscreen"></iframe>
+  </main>
 </ion-content>

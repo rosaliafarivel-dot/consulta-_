@@ -41,6 +41,10 @@ if not exist "%INTEGRA_ROOT%backend\.env" (
   exit /b 1
 )
 
+if exist "%INTEGRA_ROOT%controldepersonal\backend\.env" (
+  start "INTEGRA Control de Personal" /D "%INTEGRA_ROOT%controldepersonal" cmd /k "call INICIAR_SISTEMA.bat"
+)
+
 start "INTEGRA Backend" /D "%INTEGRA_ROOT%backend" cmd /k "npm run dev"
 start "INTEGRA Frontend" /D "%INTEGRA_ROOT%frontend" cmd /k "ionic serve"
 

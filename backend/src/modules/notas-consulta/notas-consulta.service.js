@@ -9,8 +9,8 @@ const prisma = require('../../config/prisma-client');
  * momento en que el usuario la completa, igual que EvolucionMedica en
  * Internación (crear + listar, sin upsert).
  */
-async function crear(datos) {
-  const creado = await prisma.notaConsulta.create({
+async function crear(datos, tx = prisma, fichaje = {}) {
+  const creado = await tx.notaConsulta.create({
     data: {
       pacienteId: datos.pacienteId != null ? Number(datos.pacienteId) : null,
       reservaId: datos.reservaId != null ? Number(datos.reservaId) : null,
@@ -29,6 +29,9 @@ async function crear(datos) {
       saturacion: datos.saturacion != null ? Number(datos.saturacion) : null,
       frecuenciaCardiaca: datos.frecuenciaCardiaca != null ? Number(datos.frecuenciaCardiaca) : null,
       frecuenciaRespiratoria: datos.frecuenciaRespiratoria != null ? Number(datos.frecuenciaRespiratoria) : null,
+      ...(fichaje.fichajeUsuarioId != null ? { fichajeUsuarioId: Number(fichaje.fichajeUsuarioId) } : {}),
+      ...(fichaje.fichajeRiesgo != null ? { fichajeRiesgo: fichaje.fichajeRiesgo } : {}),
+      ...(fichaje.fichajeGlucemia != null ? { fichajeGlucemia: Number(fichaje.fichajeGlucemia) } : {}),
     },
   });
   return mapNota(creado);
@@ -63,6 +66,9 @@ function mapNota(n) {
     saturacion: n.saturacion,
     frecuenciaCardiaca: n.frecuenciaCardiaca,
     frecuenciaRespiratoria: n.frecuenciaRespiratoria,
+    fichajeUsuarioId: n.fichajeUsuarioId ?? null,
+    fichajeRiesgo: n.fichajeRiesgo ?? null,
+    fichajeGlucemia: n.fichajeGlucemia ?? null,
   };
 }
 

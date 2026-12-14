@@ -1,3 +1,4 @@
+import { prefijoIntegra } from '../middlewares/integra';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../utils/prisma';
@@ -6,14 +7,30 @@ import { registrarAuditoria } from '../utils/auditoria';
 import { validarPasswordSegura } from '../utils/password';
 
 const router = Router();
+router.use(authenticate);
 
-router.get('/', authenticate, async (req: AuthRequest, res) => {
+router.param('id', async (_req, res, next, valor) => {
+  const id = Number(valor);
+  if (!Number.isSafeInteger(id) || id < 1) { res.sendStatus(400); return; }
+  const usuario = await prisma.usuario.findUnique({ where: { id }, select: { nombreUsuario: true } });
+  if (usuario?.nombreUsuario.startsWith(prefijoIntegra)) { res.sendStatus(403); return; }
+  next();
+});
+router.use((req, res, next) => {
+  if (String(req.body?.nombreUsuario ?? '').trim().toLowerCase().startsWith(prefijoIntegra)) {
+    res.sendStatus(400);
+    return;
+  }
+  next();
+});
+
+router.get('/', async (req: AuthRequest, res) => {
   const idRegional = req.activeRegionalId!;
   const esGestor = isGestorUser(req.user);
 
   const [usuarios, roles, regionales] = await Promise.all([
     prisma.usuario.findMany({
-      where: esGestor ? { OR: [{ idRegional }, { nombreUsuario: 'gestor' }] } : { idRegional },
+      where: { NOT: { nombreUsuario: { startsWith: prefijoIntegra } }, ...(esGestor ? { OR: [{ idRegional }, { nombreUsuario: 'gestor' }] } : { idRegional }) },
       include: { rol: true, regional: true, empleado: { select: { telefono: true } } },
       orderBy: { nombreCompleto: 'asc' },
     }),
@@ -39,7 +56,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
   });
 });
 
-router.post('/', authenticate, async (req: AuthRequest, res) => {
+router.post('/', async (req: AuthRequest, res) => {
   const esGestor = isGestorUser(req.user);
   const esAdmin = req.user!.rol.toLowerCase() === 'administrador';
 
@@ -92,7 +109,7 @@ router.post('/', authenticate, async (req: AuthRequest, res) => {
         idRegional: targetRegionalId,
         idRol: rol.id,
         activo: true,
-        nombreUsuario: { not: 'gestor' },
+        nombreUsuario: { not: 'gestor' }, NOT: { nombreUsuario: { startsWith: prefijoIntegra } },
       },
     });
     if (yaTieneRol) {
@@ -130,7 +147,7 @@ router.post('/', authenticate, async (req: AuthRequest, res) => {
   });
 });
 
-router.patch('/:id/estado', authenticate, async (req: AuthRequest, res) => {
+router.patch('/:id/estado', async (req: AuthRequest, res) => {
   if (!isGestorUser(req.user) && req.user!.rol.toLowerCase() !== 'administrador') {
     res.status(403).json({ error: 'Sin permisos' });
     return;
@@ -142,7 +159,7 @@ router.patch('/:id/estado', authenticate, async (req: AuthRequest, res) => {
   res.json({ id: u.id, activo: u.activo });
 });
 
-router.put('/:id', authenticate, async (req: AuthRequest, res) => {
+router.put('/:id', async (req: AuthRequest, res) => {
   if (!isGestorUser(req.user) && req.user!.rol.toLowerCase() !== 'administrador') {
     res.status(403).json({ error: 'Sin permisos' });
     return;
@@ -165,7 +182,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res) => {
           idRegional: targetRegionalId,
           idRol: targetRolId,
           activo: true,
-          nombreUsuario: { not: 'gestor' },
+          nombreUsuario: { not: 'gestor' }, NOT: { nombreUsuario: { startsWith: prefijoIntegra } },
         },
       });
       if (yaTieneRol) {
@@ -190,7 +207,7 @@ router.put('/:id', authenticate, async (req: AuthRequest, res) => {
   res.json(actualizado);
 });
 
-router.patch('/:id/password', authenticate, async (req: AuthRequest, res) => {
+router.patch('/:id/password', async (req: AuthRequest, res) => {
   if (!isGestorUser(req.user) && req.user!.rol.toLowerCase() !== 'administrador') {
     res.status(403).json({ error: 'Sin permisos' });
     return;

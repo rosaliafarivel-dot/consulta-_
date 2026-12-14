@@ -3,6 +3,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import path from 'path';
+import { entregarDocumento } from './routes/documentos';
 
 import authRoutes from './routes/auth.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -18,39 +19,46 @@ import adendasRoutes from './routes/adendas.routes';
 import miRoutes from './routes/mi.routes';
 import regionalesRoutes from './routes/regionales.routes';
 
-const app = express();
+export const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
-app.use(helmet({ crossOriginResourcePolicy: false }));
-app.use(cors({ origin: true, credentials: true }));
+app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null, imgSrc: ["'self'", 'data:', 'blob:'] } } }));
+const origins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+app.use(cors({ origin: origins }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
-app.use('/archivos', express.static(path.join(process.cwd(), 'archivos')));
+const frontend = path.resolve(__dirname, '../../frontend/dist/frontend/browser');
+app.use('/personal-app', express.static(frontend, { redirect: false }));
+app.get('/personal-app/{*ruta}', (_req, res) => res.sendFile(path.join(frontend, 'index.html')));
 
-app.get('/api/health', (_req, res) => {
+const api = express.Router();
+api.get('/documentos/*ruta', entregarDocumento);
+
+api.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'Control de Personal API (Node + TypeScript + Prisma + PostgreSQL)' });
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/empleados', empleadosRoutes);
-app.use('/api/movimientos', movimientosRoutes);
-app.use('/api/contratos', contratosRoutes);
-app.use('/api/file', fileRoutes);
-app.use('/api/vacaciones', vacacionesRoutes);
-app.use('/api/bajas-medicas', bajasRoutes);
-app.use('/api/usuarios', usuariosRoutes);
-app.use('/api/sistema', sistemaRoutes);
-app.use('/api/adendas', adendasRoutes);
-app.use('/api/mi', miRoutes);
-app.use('/api/regionales', regionalesRoutes);
+api.use('/auth', authRoutes);
+api.use('/dashboard', dashboardRoutes);
+api.use('/empleados', empleadosRoutes);
+api.use('/movimientos', movimientosRoutes);
+api.use('/contratos', contratosRoutes);
+api.use('/file', fileRoutes);
+api.use('/vacaciones', vacacionesRoutes);
+api.use('/bajas-medicas', bajasRoutes);
+api.use('/usuarios', usuariosRoutes);
+api.use('/sistema', sistemaRoutes);
+api.use('/adendas', adendasRoutes);
+api.use('/mi', miRoutes);
+api.use('/regionales', regionalesRoutes);
+
+app.use(['/api', '/personal-api'], api);
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
-  res.status(500).json({ error: err.message || 'Error interno del servidor' });
+  res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-app.listen(PORT, () => {
+if (require.main === module) app.listen(PORT, process.env.HOST || '127.0.0.1', () => {
   console.log(`Control de Personal API corriendo en http://localhost:${PORT}`);
 });

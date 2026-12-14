@@ -152,6 +152,19 @@ describe('reservas.service.crear', () => {
     await expect(service.crear(datosValidos)).rejects.toMatchObject({ status: 409, code: 'horario_ocupado' });
   });
 
+  it('reserva el cupo sin registrar la llegada por adelantado', async () => {
+    prisma.reserva.create.mockImplementation(async ({ data }) => ({ ...data, id: 4, creadoEn: new Date() }));
+    const ficha = await service.crear(datosValidos);
+    expect(ficha.rsr_fichaje_estado).toBeNull();
+  });
+
+  it('también aplica el límite diario al autorizar un cupo extraordinario', async () => {
+    prisma.$queryRaw.mockResolvedValue([{ ocupada: true }]);
+    await expect(service.crear(datosValidos, { transaccion: prisma, cupoExtra: true }))
+      .rejects.toMatchObject({ code: 'reserva_diaria_existente' });
+    expect(prisma.reserva.create).not.toHaveBeenCalled();
+  });
+
   it('propaga cualquier otro error de la BD sin enmascararlo', async () => {
     const otroError = new Error('conexión perdida');
     prisma.reserva.create.mockRejectedValue(otroError);
@@ -199,6 +212,27 @@ describe('reservas.service.actualizarEstado', () => {
     expect(prisma.planificacionMedica.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ id: 10 }) })
     );
+  });
+
+  it('al cancelar un cupo extraordinario no libera un cupo regular', async () => {
+    const ficha = { id: 5, estado: 'confirmada', fichajeExtra: true, planificacionId: 10, modalidad: 'presencial' };
+    prisma.reserva.findUnique.mockResolvedValue(ficha);
+    prisma.reserva.update.mockResolvedValue({ ...ficha, estado: 'cancelada', fecha: new Date(), creadoEn: new Date() });
+    await service.actualizarEstado(5, { estado: 'cancelada' });
+    expect(prisma.planificacionMedica.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['ESPERA_SIGNOS', 'ESPERA_CONSULTORIO'])('impide cerrar en admisión una ficha en %s', async fichajeEstado => {
+    prisma.reserva.findUnique.mockResolvedValue({ id: 5, estado: 'confirmada', fichajeEstado });
+    await expect(service.actualizarEstado(5, { estado: 'atendida' })).rejects.toMatchObject({ code: 'ficha_recibida' });
+    expect(prisma.reserva.update).not.toHaveBeenCalled();
+  });
+
+  it('impide cancelar o reprogramar mientras el consultorio está ocupado', async () => {
+    prisma.reserva.findUnique.mockResolvedValue({ id: 5, estado: 'confirmada', fichajeEstado: 'EN_CONSULTA' });
+    await expect(service.actualizarEstado(5, { estado: 'cancelada' })).rejects.toMatchObject({ status: 409 });
+    await expect(service.reprogramar(5, datosValidos)).rejects.toMatchObject({ status: 409 });
+    expect(prisma.reserva.update).not.toHaveBeenCalled();
   });
 
   it('no intenta liberar cupo si la reserva no estaba ligada a ninguna planificación', async () => {

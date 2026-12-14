@@ -57,7 +57,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
     const rolId = this.auth.obtenerSesion()?.rol.rls_id;
     if (rolId != null) {
-      this.moduloService.obtenerModulosPorRol(rolId)
+      this.moduloService.obtenerNavegacion(rolId)
         .pipe(takeUntil(this.destruir$))
         .subscribe(mods => {
           this.modulos.set(mods);
@@ -119,7 +119,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   get moduloPorSede(): boolean {
     const ruta = this.moduloActivo()?.mdl_ruta;
-    return ruta === '/vehiculos' || ruta === '/activos';
+    return ruta === '/vehiculos' || ruta === '/activos' || ruta === '/fichaje' || ruta === '/reserva-fichas' || ruta === '/consulta-externa';
   }
 
   get sedeVisible() {
@@ -136,7 +136,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private recalcularModulo(url: string): void {
     const limpia = (url.split('?')[0] || '').replace(/\/+$/, '');
-    const activo = this.modulos().find(m => this.coincide(limpia, m.mdl_ruta)) ?? null;
+    const activo = this.modulos().find(m => this.coincide(limpia, m.mdl_ruta))
+      ?? (this.coincide(limpia, '/fichaje') ? this.modulos().find(m => m.mdl_ruta === '/reserva-fichas')
+        ?? this.modulos().find(m => m.mdl_ruta === '/consulta-externa') : null)
+      ?? null;
     this.moduloActivo.set(activo);
   }
 

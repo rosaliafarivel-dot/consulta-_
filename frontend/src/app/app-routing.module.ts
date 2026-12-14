@@ -22,6 +22,7 @@ const routes: Routes = [
       { path: 'seguridad', loadChildren: () => import('./features/seguridad/seguridad.module').then(m => m.SeguridadModule) },
       { path: 'afiliacion', loadChildren: () => import('./features/afiliacion/afiliacion.module').then(m => m.AfiliacionModule) },
       { path: 'subsidios', loadChildren: () => import('./features/subsidios/subsidios.module').then(m => m.SubsidiosModule) },
+      { path: 'fichaje', loadChildren: () => import('./features/fichaje/fichaje.module').then(m => m.FichajeModule) },
       { path: 'reserva-fichas', loadChildren: () => import('./features/reserva-fichas/reserva-fichas.module').then(m => m.ReservaFichasModule) },
       { path: 'consulta-externa', loadChildren: () => import('./features/consulta-externa/consulta-externa.module').then(m => m.ConsultaExternaModule) },
       { path: 'farmacia', loadChildren: () => import('./features/farmacia/farmacia.module').then(m => m.FarmaciaModule) },
@@ -46,7 +47,7 @@ const routes: Routes = [
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },
       { path: 'rrhh', loadChildren: () => import('./features/rrhh/rrhh.module').then(m => m.RrhhModule) },
-      { path: 'control-personal', loadChildren: () => import('./features/control-personal/control-personal.module').then(m => m.ControlPersonalModule) },
+      { path: 'control-personal', redirectTo: 'rrhh/control-personal', pathMatch: 'full' },
       { path: 'ambulancias', redirectTo: '/vehiculos/rastreo', pathMatch: 'prefix' },
       { path: 'trabajo-social', loadChildren: () => import('./features/trabajo-social/trabajo-social.module').then(m => m.TrabajoSocialModule) },
       // Rutas antiguas de Interoperabilidad redirigen al módulo independiente.

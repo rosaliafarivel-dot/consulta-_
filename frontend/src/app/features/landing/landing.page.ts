@@ -36,7 +36,7 @@ export class LandingPage implements OnInit {
 
   private cargarModulos(): void {
     const rolId = this.sesion!.usuario.srs_rol_id;
-    this.moduloService.obtenerModulosPorRol(rolId).subscribe(modulos => {
+    this.moduloService.obtenerNavegacion(rolId).subscribe(modulos => {
       this.modulos = modulos;
       this.grupos = agruparModulos(modulos);
       this.gruposExpandido = estadoInicialAcordeon(this.grupos);

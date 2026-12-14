@@ -1,9 +1,13 @@
-import { Component, OnInit } from '@angular/core';
-import { combineLatest } from 'rxjs';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Subscription, catchError, combineLatest, exhaustMap, of } from 'rxjs';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { Consultorio, Especialidad } from '../../../core/models/medico.model';
 import { MedicoService } from '../../../core/services/medico.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: false,
@@ -11,7 +15,11 @@ import { AuthService } from '../../../core/services/auth.service';
   templateUrl: './consultorios.page.html',
   styleUrls: ['./consultorios.page.scss']
 })
-export class ConsultoriosPage implements OnInit {
+export class ConsultoriosPage implements OnInit, OnDestroy {
+  private readonly fichaje = inject(FichajeService);
+  private suscripcionOcupacion?: Subscription;
+  ocupacion = new Map<number, string>();
+  errorOcupacion = false;
   consultorios: Consultorio[] = [];
   filtrados: Consultorio[] = [];
   readonly porPagina = 10;
@@ -33,11 +41,56 @@ export class ConsultoriosPage implements OnInit {
   constructor(
     private medicoService: MedicoService,
     private toastService: ToastService,
-    private authService: AuthService
+    private authService: AuthService,
+    private router: Router,
+    private http: HttpClient
   ) {}
 
   ngOnInit(): void {
     this.cargar();
+  }
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/fichaje/');
+  }
+
+  ionViewWillEnter(): void {
+    if (!this.enFichaje) return;
+    this.ionViewDidLeave();
+    this.suscripcionOcupacion = this.fichaje.cambios('gestion-consultorios').pipe(
+      exhaustMap(() => this.fichaje.ocupacion().pipe(catchError(() => of(null))))
+    ).subscribe(filas => {
+      this.errorOcupacion = filas === null;
+      this.ocupacion = new Map((filas ?? []).map(fila => [fila.consultorioId, fila.profesional]));
+    });
+  }
+
+  ionViewDidLeave(): void {
+    this.suscripcionOcupacion?.unsubscribe();
+  }
+
+  ngOnDestroy(): void {
+    this.ionViewDidLeave();
+  }
+
+  estadoOperativo(c: Consultorio): string {
+    if (!c.cns_activo) return 'Inactivo';
+    const profesional = this.ocupacion.get(c.cns_id);
+    return this.errorOcupacion ? 'Ocupación sin actualizar' : profesional ? `Ocupado · ${profesional}` : 'Disponible';
+  }
+
+  estaOcupado(c: Consultorio): boolean {
+    return this.enFichaje && c.cns_activo && this.ocupacion.has(c.cns_id);
+  }
+
+  liberar(c: Consultorio): void {
+    this.fichaje.liberarConsultorio(c.cns_id).subscribe({
+      next: () => {
+        this.ocupacion.delete(c.cns_id);
+        this.toastService.exito(`Consultorio ${c.cns_nombre} liberado.`);
+      },
+      error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo liberar el consultorio.')
+    });
   }
 
   private cargar(): void {
@@ -85,11 +138,15 @@ export class ConsultoriosPage implements OnInit {
     }
     const establecimientoId = this.authService.obtenerUsuarioActual()?.srs_establecimiento_id ?? 1;
     const datos: Omit<Consultorio, 'cns_id'> = { ...this.form, cns_establecimiento_id: establecimientoId };
-    this.medicoService.crearConsultorio(datos).subscribe({
+    const editando = this.router.url.startsWith('/fichaje/') && this.vista === 'detalle' && this.seleccionado;
+    const peticion = editando
+      ? this.http.put(`${environment.apiUrl}/fichaje/institucional/gestion-consultorios/consultorios/${editando.cns_id}`, datos)
+      : this.medicoService.crearConsultorio(datos);
+    peticion.subscribe({
       next: () => {
         this.guardado = true;
         this.cargar();
-        this.toastService.exito('Consultorio registrado correctamente');
+        this.toastService.exito(editando ? 'Consultorio actualizado correctamente' : 'Consultorio registrado correctamente');
       },
       error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar el consultorio')
     });

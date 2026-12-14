@@ -19,7 +19,7 @@ async function buscarPorCodigo(codigo) {
   return registro ? mapPrescripcion(registro) : null;
 }
 
-async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre, prs_diagnostico_id, prs_items }) {
+async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre, prs_diagnostico_id, prs_items, fichajeReservaId }) {
   if (!Array.isArray(prs_items) || prs_items.length === 0) {
     throw new ApiError(400, 'datos_invalidos', 'La prescripción debe tener al menos un ítem');
   }
@@ -27,7 +27,9 @@ async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre,
   const creada = await prisma.$transaction(async (tx) => {
     const anio = new Date().getFullYear();
     const total = await tx.prescripcion.count();
-    const codigo = `RX-${anio}-${String(total + 1).padStart(5, '0')}`;
+    const codigo = fichajeReservaId
+      ? `RX-${anio}-F-${Number(fichajeReservaId)}-${Date.now().toString(36).slice(-4).toUpperCase()}`
+      : `RX-${anio}-${String(total + 1).padStart(5, '0')}`;
 
     const prescripcion = await tx.prescripcion.create({
       data: {
@@ -36,6 +38,7 @@ async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre,
         pacienteNombre: prs_paciente_nombre,
         medicoNombre: prs_medico_nombre,
         diagnosticoId: prs_diagnostico_id ?? null,
+        fichajeReservaId: fichajeReservaId != null ? Number(fichajeReservaId) : null,
         fecha: new Date(),
         estado: 'emitida',
         items: {

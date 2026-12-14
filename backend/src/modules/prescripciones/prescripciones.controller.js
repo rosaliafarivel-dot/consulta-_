@@ -17,7 +17,7 @@ const emitir = asyncHandler(async (req, res) => {
   if (!prs_paciente_nombre || !prs_medico_nombre) {
     throw new ApiError(400, 'datos_invalidos', 'prs_paciente_nombre y prs_medico_nombre son requeridos');
   }
-  const data = await service.emitir({ ...req.body, prs_items });
+  const data = await service.emitir({ ...req.body, prs_items, fichajeReservaId: req.fichajeReserva?.id });
   res.status(201).json({ data });
 });
 

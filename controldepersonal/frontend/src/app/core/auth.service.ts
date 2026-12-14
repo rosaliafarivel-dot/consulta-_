@@ -23,14 +23,22 @@ export interface UserSession {
   regional?: Regional | null;
 }
 
-export const API_URL = 'http://localhost:3001/api';
+export const API_URL = '/personal-api';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  readonly integrado = window.parent !== window;
+
+  sesionIntegra(): { token: string; alcanceDatos?: string; establecimientoOperacion?: { stb_id: number } } | null {
+    if (!this.integrado) return null;
+    try { return JSON.parse(localStorage.getItem('integra_sesion') || 'null'); }
+    catch { return null; }
+  }
+
   private tokenKey = 'cp_jwt_token';
   private regKey = 'cp_active_regional_id';
 
-  token = signal<string | null>(localStorage.getItem(this.tokenKey));
+  token = signal<string | null>(this.integrado ? null : localStorage.getItem(this.tokenKey));
   user = signal<UserSession | null>(null);
   regionales = signal<Regional[]>([]);
   activeRegionalId = signal<number>(Number(localStorage.getItem(this.regKey) || 1));
@@ -48,7 +56,19 @@ export class AuthService {
     return this.regionales().find((r) => r.id === id) || this.user()?.regional || { id: 1, codigo: 'LA_PAZ', nombre: 'La Paz' };
   });
 
-  constructor(private http: HttpClient, private router: Router) {}
+  constructor(private http: HttpClient, private router: Router) {
+    window.addEventListener('storage', event => {
+      if (this.integrado) {
+        if (event.key === 'integra_sesion') location.reload();
+        return;
+      }
+      if (event.key === this.tokenKey && event.newValue !== this.token()) {
+        this.user.set(null);
+        this.token.set(event.newValue);
+        this.router.navigate(['/login']);
+      }
+    });
+  }
 
   getToken(): string | null {
     return this.token();
@@ -72,7 +92,9 @@ export class AuthService {
       tap((res) => {
         this.user.set(res.user);
         this.regionales.set(res.regionales);
-        if (!localStorage.getItem(this.regKey) && res.user.idRegional) {
+        if (this.integrado && res.user.idRegional) {
+          this.activeRegionalId.set(res.user.idRegional);
+        } else if (!localStorage.getItem(this.regKey) && res.user.idRegional) {
           this.setActiveRegional(res.user.idRegional);
         }
       })
@@ -85,6 +107,11 @@ export class AuthService {
   }
 
   logout() {
+    if (this.integrado) {
+      window.parent.postMessage({ type: 'cp-error', mensaje: 'Vuelva a abrir Control de personal desde Recursos Humanos.' }, location.origin);
+      return;
+    }
+    this.http.post(API_URL + '/auth/logout', {}).subscribe({ error: () => undefined });
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.regKey);
     this.token.set(null);

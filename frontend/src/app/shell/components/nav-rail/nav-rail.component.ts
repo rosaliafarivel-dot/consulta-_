@@ -47,7 +47,7 @@ export class NavRailComponent implements OnInit, OnDestroy {
 
     const rolId = this.auth.obtenerSesion()?.rol.rls_id;
     if (rolId != null) {
-      this.moduloService.obtenerModulosPorRol(rolId)
+      this.moduloService.obtenerNavegacion(rolId)
         .pipe(takeUntil(this.destruir$))
         .subscribe(mods => {
           this.modulos.set(mods);
@@ -84,6 +84,9 @@ export class NavRailComponent implements OnInit, OnDestroy {
 
   esActivo(ruta: string): boolean {
     const url = (this.urlActual().split('?')[0] || '').replace(/\/+$/, '');
+    if (url.startsWith('/fichaje/') && !this.modulos().some(m => m.mdl_ruta === '/fichaje')) {
+      return ruta === (this.modulos().some(m => m.mdl_ruta === '/reserva-fichas') ? '/reserva-fichas' : '/consulta-externa');
+    }
     return url === ruta || url.startsWith(ruta + '/');
   }
 

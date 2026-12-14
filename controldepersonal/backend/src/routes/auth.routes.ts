@@ -1,7 +1,8 @@
+import { prefijoIntegra } from '../middlewares/integra';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../utils/prisma';
-import { authenticate, AuthRequest, isGestorUser, signToken } from '../middlewares/auth';
+import { authenticate, AuthRequest, isGestorUser, signToken, sesionDocumentos } from '../middlewares/auth';
 import { registrarAuditoria } from '../utils/auditoria';
 import { validarPasswordSegura } from '../utils/password';
 
@@ -11,7 +12,7 @@ router.post('/login', async (req, res) => {
   const usuario = String(req.body?.usuario || '').trim();
   const password = String(req.body?.password || '');
 
-  if (!usuario || !password) {
+  if (!usuario || !password || usuario.toLowerCase().startsWith(prefijoIntegra)) {
     res.status(400).json({ error: 'Usuario y contraseña obligatorios' });
     return;
   }
@@ -50,6 +51,7 @@ router.post('/login', async (req, res) => {
     `Inicio de sesión exitoso (${user.regional?.nombre || 'La Paz'})`
   );
 
+  sesionDocumentos(res, token);
   res.json({
     token,
     user: {
@@ -61,15 +63,22 @@ router.post('/login', async (req, res) => {
   });
 });
 
+router.post('/logout', (_req, res) => {
+  sesionDocumentos(res);
+  res.sendStatus(204);
+});
+
 router.get('/me', authenticate, async (req: AuthRequest, res) => {
   const user = await prisma.usuario.findUnique({
     where: { id: req.user!.id },
     include: { rol: true, regional: true },
   });
-  if (!user) {
+  if (!user?.activo) {
     res.status(404).json({ error: 'Usuario no encontrado' });
     return;
   }
+  const integrado = req.headers.authorization!.startsWith('Integra ');
+  if (!integrado) sesionDocumentos(res, req.headers.authorization!.slice(7));
   const activeReg = await prisma.regional.findUnique({ where: { id: req.activeRegionalId } });
   const regionales = isGestorUser(req.user)
     ? await prisma.regional.findMany({ where: { activo: true }, orderBy: { nombre: 'asc' } })
@@ -96,6 +105,7 @@ router.get('/me', authenticate, async (req: AuthRequest, res) => {
 });
 
 router.post('/cambiar-password', authenticate, async (req: AuthRequest, res) => {
+  if (req.user!.nombreUsuario.startsWith(prefijoIntegra)) { res.sendStatus(403); return; }
   const actual = String(req.body?.actual || '');
   const nueva = String(req.body?.nueva || '');
 

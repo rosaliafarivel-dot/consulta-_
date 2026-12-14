@@ -1,11 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { AlertController } from '@ionic/angular';
-import { combineLatest } from 'rxjs';
+import { Subject, Subscription, combineLatest, of, timer, EMPTY, catchError, switchMap, startWith, debounceTime } from 'rxjs';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../../../core/models/reserva.model';
 import { Medico, Especialidad } from '../../../core/models/medico.model';
 import { ReservaService } from '../../../core/services/reserva.service';
-import { PadronService } from '../../../core/services/padron.service';
-import { Paciente } from '../../../core/models/persona.model';
 import { MedicoService } from '../../../core/services/medico.service';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -16,7 +15,10 @@ import { ToastService } from '../../../shared/services/toast.service';
   templateUrl: './agenda.page.html',
   styleUrls: ['./agenda.page.scss']
 })
-export class AgendaPage implements OnInit {
+export class AgendaPage implements OnInit, OnDestroy {
+  private readonly fichaje = inject(FichajeService);
+  private actualizaciones?: Subscription;
+  private listado?: Subscription;
   reservas: Reserva[] = [];
   filtradas: Reserva[] = [];
   readonly porPagina = 10;
@@ -34,10 +36,12 @@ export class AgendaPage implements OnInit {
   seleccionada: Reserva | null = null;
   terminoBusqueda = '';
   filtroEstado = 'todas';
+  private readonly fechaLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' });
   fechaFiltro: string = this.hoy();
 
-  /** Pacientes ya resueltos por id, para no repetir la consulta por fila. */
-  private readonly pacientes = new Map<number, Paciente>();
+  private readonly recargar = new Subject<void>();
+  puedeRecibir = false;
+  registrando: number | null = null;
 
   readonly estados = ['todas', 'pendiente', 'confirmada', 'atendida', 'cancelada', 'no_asistio'];
   readonly opcionesMotivoInasistencia = OPCIONES_MOTIVO_INASISTENCIA;
@@ -45,7 +49,6 @@ export class AgendaPage implements OnInit {
   constructor(
     private reservaService: ReservaService,
     private medicoService: MedicoService,
-    private padron: PadronService,
     private router: Router,
     private route: ActivatedRoute,
     private alertController: AlertController,
@@ -58,22 +61,68 @@ export class AgendaPage implements OnInit {
     const fecha = this.route.snapshot.queryParamMap.get('fecha');
     if (fecha) this.fechaFiltro = fecha;
 
-    combineLatest([
-      this.reservaService.listarReservas(),
+    this.listado = combineLatest([
+      this.recargar.pipe(
+        startWith(undefined),
+        debounceTime(80),
+        switchMap(() => this.reservaService.reservasEnRango(this.fechaFiltro, this.fechaFiltro).pipe(
+          catchError(err => {
+            this.cargando = false;
+            this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar la agenda.');
+            return EMPTY;
+          })
+        ))
+      ),
       this.medicoService.listarMedicos(),
       this.medicoService.listarEspecialidades()
-    ]).subscribe(([reservas, medicos, especialidades]) => {
+    ]).subscribe({ next: ([reservas, medicos, especialidades]) => {
       this.reservas = reservas.sort((a, b) => a.rsr_fecha.localeCompare(b.rsr_fecha));
       this.medicos = medicos;
       this.especialidades = especialidades;
-      // Refresca la selección con la copia actualizada tras un cambio de estado,
-      // para que el detalle abierto no quede mostrando datos obsoletos.
       if (this.seleccionada) {
-        this.seleccionada = this.reservas.find(r => r.rsr_id === this.seleccionada!.rsr_id) ?? this.seleccionada;
+        this.seleccionada = this.reservas.find(r => r.rsr_id === this.seleccionada!.rsr_id) ?? null;
+        if (!this.seleccionada) this.vista = 'listado';
       }
       this.aplicarFiltros();
       this.cargando = false;
-    });
+    }, error: err => {
+      this.cargando = false;
+      this.toastService.error(err?.error?.error?.message ?? 'No se pudo cargar la agenda.');
+    } });
+  }
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/fichaje/');
+  }
+
+  ionViewWillEnter(): void {
+    this.ionViewDidLeave();
+    this.actualizaciones = this.fichaje.puedeRecibir().pipe(
+      catchError(() => of(false)),
+      switchMap(permitido => {
+        this.puedeRecibir = permitido;
+        return permitido ? this.fichaje.cambios('turnos') : timer(0, 30000);
+      })
+    ).subscribe(() => this.recargar.next());
+  }
+
+  ionViewDidLeave(): void {
+    this.actualizaciones?.unsubscribe();
+  }
+
+  ngOnDestroy(): void {
+    this.ionViewDidLeave();
+    this.listado?.unsubscribe();
+  }
+
+  estadoVisible(reserva: Reserva): string {
+    if (reserva.rsr_estado === 'confirmada') {
+      if (reserva.rsr_fichaje_estado === 'ESPERA_SIGNOS') return 'Espera signos vitales';
+      if (reserva.rsr_fichaje_estado === 'ESPERA_CONSULTORIO') return 'Espera consultorio';
+      if (reserva.rsr_fichaje_estado === 'EN_CONSULTA') return 'En consulta';
+      if (this.puedeRecibir && reserva.rsr_fecha === this.hoy()) return 'Por recibir';
+    }
+    return this.etiquetaEstado(reserva.rsr_estado);
   }
 
   filtrar(evento?: Event): void {
@@ -90,42 +139,49 @@ export class AgendaPage implements OnInit {
       const porFecha = !this.fechaFiltro || r.rsr_fecha === this.fechaFiltro;
       const porEstado = this.filtroEstado === 'todas' || r.rsr_estado === this.filtroEstado;
       const porBusqueda = !this.terminoBusqueda
-        || this.nombrePaciente(r.rsr_persona_id).toLowerCase().includes(this.terminoBusqueda)
-        || this.documentoPaciente(r.rsr_persona_id).includes(this.terminoBusqueda)
+        || (r.rsr_persona_nombre ?? '').toLowerCase().includes(this.terminoBusqueda)
+        || (r.rsr_persona_documento ?? '').toLowerCase().includes(this.terminoBusqueda)
+        || String(r.rsr_id) === this.terminoBusqueda.replace(/^#/, '')
         || this.nombreMedico(r.rsr_medico_id).toLowerCase().includes(this.terminoBusqueda);
       return porFecha && porEstado && porBusqueda;
     });
-    this.resolverPacientes();
+    this.pagina = Math.max(1, Math.min(this.pagina, Math.ceil(this.filtradas.length / this.porPagina)));
   }
 
-  /**
-   * La reserva sólo guarda el id de la persona; la agenda mostraba ese número
-   * crudo en la columna del asegurado. Se resuelven los nombres de las filas
-   * visibles y se cachean.
-   */
-  private resolverPacientes(): void {
-    const pendientes = [...new Set(this.filtradas.map(r => r.rsr_persona_id))]
-      .filter(id => !this.pacientes.has(id));
-
-    pendientes.forEach(id => {
-      this.padron.obtenerPaciente(id).subscribe({
-        next: p => this.pacientes.set(id, p),
-        // Si la persona ya no existe, la fila conserva el id como referencia.
-        error: () => undefined
-      });
-    });
-  }
-
-  nombrePaciente(personaId: number): string {
-    return this.pacientes.get(personaId)?.nombreCompleto ?? `#${personaId}`;
-  }
-
-  documentoPaciente(personaId: number): string {
-    return this.pacientes.get(personaId)?.numeroDocumento ?? '—';
+  cambiarFecha(): void {
+    if (!this.fechaFiltro) this.fechaFiltro = this.hoy();
+    this.pagina = 1;
+    this.cargando = true;
+    this.reservas = [];
+    this.filtradas = [];
+    this.recargar.next();
   }
 
   hoy(): string {
-    return new Date().toISOString().split('T')[0];
+    return this.fechaLocal.format(new Date());
+  }
+
+  admiteLlegada(r: Reserva): boolean {
+    return this.puedeRecibir && r.rsr_estado === 'confirmada' && !r.rsr_fichaje_estado && r.rsr_fecha === this.hoy();
+  }
+
+  registrarLlegada(r: Reserva): void {
+    if (this.registrando !== null || !this.admiteLlegada(r)) return;
+    this.registrando = r.rsr_id;
+    this.fichaje.registrarLlegada(r.rsr_id).subscribe({
+      next: () => {
+        this.registrando = null;
+        this.recargar.next();
+        this.reservaService.refrescar();
+        const destino = r.rsr_modalidad === 'virtual' ? 'consultorio' : 'signos vitales';
+        this.toastService.exito(`Ficha N.º ${r.rsr_id} en espera de ${destino}.`);
+      },
+      error: err => {
+        this.registrando = null;
+        this.recargar.next();
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la llegada.');
+      }
+    });
   }
 
   cambiarEstado(estado: string): void {
@@ -136,6 +192,7 @@ export class AgendaPage implements OnInit {
     }
     if (!this.seleccionada) return;
     this.reservaService.actualizarEstado(this.seleccionada.rsr_id, estado as Reserva['rsr_estado']).subscribe({
+      next: () => this.recargar.next(),
       error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar el estado de la reserva')
     });
   }
@@ -164,6 +221,7 @@ export class AgendaPage implements OnInit {
 
     const motivo = data?.values as MotivoInasistencia | undefined;
     this.reservaService.actualizarEstado(this.seleccionada.rsr_id, 'no_asistio', { motivoInasistencia: motivo }).subscribe({
+      next: () => this.recargar.next(),
       error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la inasistencia')
     });
   }
@@ -178,9 +236,7 @@ export class AgendaPage implements OnInit {
   }
 
   abrirNuevaReserva(): void {
-    // Se avisa de dónde viene para poder devolver al usuario a la agenda, en la
-    // fecha de la cita, en vez de dejarlo en otra sección del módulo.
-    this.router.navigate(['/reserva-fichas/nueva'], {
+    this.router.navigate([this.enFichaje ? '/fichaje/turnos/nueva' : '/reserva-fichas/nueva'], {
       queryParams: { volverA: 'agenda', fecha: this.fechaFiltro }
     });
   }

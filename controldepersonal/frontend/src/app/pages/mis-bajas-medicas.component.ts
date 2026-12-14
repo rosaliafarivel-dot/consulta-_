@@ -103,7 +103,7 @@ import { API_URL } from '../core/auth.service';
                       <button class="btn btn-sm btn-outline-primary py-0 px-2 me-1" (click)="verPdf(b.rutaArchivo, 'Certificado #' + b.id)">
                         <i class="bi bi-eye me-1"></i> Ver
                       </button>
-                      <a class="btn btn-sm btn-outline-secondary py-0 px-1" [href]="'http://localhost:3001/' + cleanPath(b.rutaArchivo)" target="_blank" title="Descargar">
+                      <a class="btn btn-sm btn-outline-secondary py-0 px-1" [href]="'/personal-api/documentos/' + cleanPath(b.rutaArchivo)" target="_blank" title="Descargar">
                         <i class="bi bi-download"></i>
                       </a>
                     } @else {
@@ -358,6 +358,6 @@ export class MisBajasMedicasComponent implements OnInit {
 
   verPdf(ruta: string, titulo: string): void {
     this.pdfTitulo.set(titulo);
-    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`http://localhost:3001/${this.cleanPath(ruta)}`));
+    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`/personal-api/documentos/${this.cleanPath(ruta)}`));
   }
 }

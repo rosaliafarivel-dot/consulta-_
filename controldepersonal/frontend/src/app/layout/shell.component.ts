@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
-import { RouterLink, RouterLinkActive, RouterOutlet, Router, ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { NavigationEnd, RouterLink, RouterLinkActive, RouterOutlet, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { API_URL, AuthService } from '../core/auth.service';
@@ -233,7 +234,9 @@ export class ShellComponent implements OnInit, OnDestroy {
     esConsultor: false,
   });
 
+  private navegacion?: Subscription;
   private readonly messageListener = (event: MessageEvent) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
     const data = event.data;
     if (!data || typeof data !== 'object') return;
     if (data.type === 'integra-theme' && (data.theme === 'dark' || data.theme === 'light')) {
@@ -280,6 +283,16 @@ export class ShellComponent implements OnInit, OnDestroy {
     }
 
     this.aplicarTheme(this.theme());
+    if (this.auth.integrado) {
+      this.navegacion = this.router.events.subscribe(event => {
+        if (event instanceof NavigationEnd) {
+          const ruta = event.urlAfterRedirects.split(/[/?]/)[1];
+          this.notifyParent({ type: 'cp-ruta', ruta });
+        }
+      });
+      this.emitStateToParent();
+      return;
+    }
     this.auth.loadMe().subscribe({
       next: () => {
         this.cargarIndicadores();
@@ -293,7 +306,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   }
 
   private emitStateToParent(): void {
-    if (!this.embedMode()) return;
+    if (!this.embedMode() || !this.auth.user()) return;
     this.notifyParent({
       type: 'cp-state',
       loggedIn: true,
@@ -308,11 +321,12 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   private notifyParent(payload: Record<string, unknown>): void {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage(payload, '*');
+      window.parent.postMessage(payload, window.location.origin);
     }
   }
 
   ngOnDestroy(): void {
+    this.navegacion?.unsubscribe();
     window.removeEventListener('message', this.messageListener);
     document.body.classList.remove('embed-integra');
   }

@@ -28,6 +28,12 @@ export class StorageService {
 
   cerrarSesion(): void {
     this.eliminar(SESION_KEY);
+    if (localStorage.getItem('cp_jwt_token') || sessionStorage.getItem('cp_integra')) {
+      sessionStorage.removeItem('cp_integra');
+      localStorage.removeItem('cp_jwt_token');
+      localStorage.removeItem('cp_active_regional_id');
+      void fetch('/personal-api/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined);
+    }
   }
 
   haySesion(): boolean {

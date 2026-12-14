@@ -1009,6 +1009,6 @@ export class FileComponent implements OnInit {
   verPdf(ruta: string, titulo: string): void {
     const clean = ruta.replace(/^\/+/, '');
     this.pdfTitulo.set(titulo);
-    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`http://localhost:3001/${clean}`));
+    this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`/personal-api/documentos/${clean}`));
   }
 }

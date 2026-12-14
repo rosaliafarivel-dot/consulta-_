@@ -103,7 +103,7 @@ export class AdmisionPage implements OnInit {
         .filter(r =>
           mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
-          (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
+          !r.rsr_fichaje_estado && (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -199,6 +199,6 @@ export class AdmisionPage implements OnInit {
   }
 
   private hoy(): string {
-    return new Date().toISOString().split('T')[0];
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
   }
 }

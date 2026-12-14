@@ -14,3 +14,8 @@ backend/.env
 # Sistema / IDE
 .DS_Store
 Thumbs.db
+
+# Archivos privados generados en cada instalación
+backend/archivos/
+backend/uploads/
+backup*.sql

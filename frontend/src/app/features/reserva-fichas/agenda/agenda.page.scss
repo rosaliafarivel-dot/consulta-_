@@ -10,3 +10,14 @@
 
   .td-secondary { font-size: var(--fs-caption); }
 }
+
+.tabla-reservas .data-table {
+  .td-acciones { min-width: 10rem; }
+  ion-badge { white-space: normal; text-align: center; }
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

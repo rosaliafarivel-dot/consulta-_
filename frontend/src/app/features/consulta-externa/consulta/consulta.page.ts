@@ -1,5 +1,6 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap, take } from 'rxjs/operators';
@@ -50,6 +51,13 @@ export class ConsultaPage implements OnInit {
 
   procesandoVoz = false;
   camposFaltantes: string[] = [];
+  private readonly fichaje = inject(FichajeService);
+  guardandoFichaje = false;
+  cargandoBorrador = false;
+
+  get enFichaje(): boolean {
+    return this.router.url.startsWith('/consulta-externa/fichaje/');
+  }
   private avisoFaltantesEnviado = false;
 
   paciente: PacienteContexto | null = null;
@@ -139,6 +147,26 @@ export class ConsultaPage implements OnInit {
     this.vista = contexto ? 'formulario' : 'listado';
     if (!contexto?.reservaId) return;
     this.cargarFichaDeContexto();
+    if (this.enFichaje) {
+      this.cargandoBorrador = true;
+      this.fichaje.borrador(contexto.reservaId).subscribe({
+        next: borrador => {
+          this.cargandoBorrador = false;
+          if (borrador && this.paciente === contexto) {
+            const { subjetivo, objetivo, analisis, plan, indicaciones, diagnosticoId, diagnosticoTipo } = borrador;
+            this.form = {
+              subjetivo: subjetivo ?? '', objetivo: objetivo ?? '', analisis: analisis ?? '', plan: plan ?? '',
+              indicaciones: indicaciones ?? '', diagnosticoId: diagnosticoId ?? null,
+              diagnosticoTipo: diagnosticoTipo === 'presuntivo' ? 'presuntivo' : 'definitivo',
+            };
+          }
+        },
+        error: err => {
+          this.cargandoBorrador = false;
+          this.toastService.error(err?.error?.error?.message ?? 'No se pudo recuperar el borrador.');
+        }
+      });
+    }
   }
 
   cargarFichaDeContexto(): void {
@@ -152,8 +180,9 @@ export class ConsultaPage implements OnInit {
       return;
     }
     this.cargandoFicha = true;
+    const fechaReserva = contexto.fechaReserva ?? this.fechaValidacion;
     forkJoin([this.medicoService.listarEspecialidades().pipe(take(1)),
-      this.reservaService.reservasEnRango(this.fechaValidacion, this.fechaValidacion),
+      this.reservaService.reservasEnRango(fechaReserva, fechaReserva),
       this.padron.obtenerPaciente(contexto.id)]).subscribe({
       next: ([especialidades, reservas, paciente]) => {
         if (carga !== this.cargaFicha || this.pacienteContexto.pacienteActual !== contexto) return;
@@ -191,7 +220,7 @@ export class ConsultaPage implements OnInit {
         .filter(r =>
           mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
-          r.rsr_estado === 'atendida'
+          !r.rsr_fichaje_estado && r.rsr_estado === 'atendida'
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -387,6 +416,10 @@ export class ConsultaPage implements OnInit {
     }
     this.nueva();
     this.pacienteContexto.limpiar();
+    if (this.enFichaje) {
+      void this.router.navigate(['/consulta-externa/fichaje/consultorios']);
+      return;
+    }
     this.paciente = null;
     this.vista = 'listado';
     if (this.especialidades.length === 0) {
@@ -474,10 +507,11 @@ export class ConsultaPage implements OnInit {
   }
 
   guardar(): void {
-    if (this.cargandoFicha || this.errorFicha) return;
-    this.clinicoService.crearNotaConsulta({
-      pacienteId: this.paciente?.id ?? null,
-      reservaId: this.paciente?.reservaId ?? null,
+    if (this.cargandoFicha || this.errorFicha || this.guardandoFichaje || this.cargandoBorrador) return;
+    const fichaje = this.enFichaje;
+    const reservaId = this.paciente?.reservaId;
+    if (fichaje && !reservaId) return;
+    const datos = {
       subjetivo: this.form.subjetivo,
       objetivo: this.form.objetivo,
       analisis: this.form.analisis,
@@ -485,21 +519,42 @@ export class ConsultaPage implements OnInit {
       diagnosticoId: this.form.diagnosticoId,
       diagnosticoTipo: this.form.diagnosticoTipo,
       indicaciones: this.form.indicaciones
-    }).subscribe({
+    };
+    const peticion = fichaje && reservaId
+      ? this.fichaje.finalizar(reservaId, datos)
+      : this.clinicoService.crearNotaConsulta({ ...datos, pacienteId: this.paciente?.id ?? null, reservaId: reservaId ?? null });
+    this.guardandoFichaje = fichaje;
+    peticion.subscribe({
       next: nota => {
+        this.guardandoFichaje = false;
         this.guardado = true;
         this.toastService.exito('Nota de consulta guardada correctamente.');
         if (this.codigoEspecialidad) this.guardarFicha(nota.id);
-        // Consulta guardada = atención cerrada: si el paciente vino de una reserva del
-        // worklist, se refleja el cambio para que el dashboard deje de listarla como pendiente.
-        if (this.paciente?.reservaId != null) {
+        if (!fichaje && this.paciente?.reservaId != null) {
           this.reservaService.actualizarEstado(this.paciente.reservaId, 'atendida').subscribe({
             error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo actualizar el estado de la reserva.')
           });
         }
       },
       error: err => {
+        this.guardandoFichaje = false;
         this.toastService.error(err?.error?.error?.message ?? 'No se pudo guardar la nota de consulta.');
+      }
+    });
+  }
+
+  guardarBorrador(): void {
+    const reservaId = this.paciente?.reservaId;
+    if (!reservaId || this.guardandoFichaje || this.cargandoBorrador) return;
+    this.guardandoFichaje = true;
+    this.fichaje.guardarBorrador(reservaId, this.form).subscribe({
+      next: () => {
+        this.guardandoFichaje = false;
+        this.toastService.exito('Borrador guardado.');
+      },
+      error: err => {
+        this.guardandoFichaje = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo guardar el borrador.');
       }
     });
   }
@@ -545,12 +600,12 @@ export class ConsultaPage implements OnInit {
   }
 
   continuarAPrescripcion(): void {
-    this.router.navigate(['/consulta-externa/prescripcion']);
+    this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios/prescripcion' : '/consulta-externa/prescripcion']);
   }
 
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */
   finalizarAtencion(): void {
     this.pacienteContexto.limpiar();
-    this.router.navigate(['/consulta-externa/dashboard']);
+    this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios' : '/consulta-externa/dashboard']);
   }
 }

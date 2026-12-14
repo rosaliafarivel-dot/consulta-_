@@ -191,8 +191,12 @@
     </app-section-card>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!form.subjetivo||!form.diagnosticoId">
-        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar consulta
+      <ion-button *ngIf="enFichaje" expand="block" fill="outline" (click)="guardarBorrador()" [disabled]="guardandoFichaje || cargandoBorrador">
+        Guardar borrador
+      </ion-button>
+      <ion-button expand="block" color="primary" (click)="guardar()"
+        [disabled]="!form.subjetivo || (!form.diagnosticoId && (!enFichaje || !form.analisis)) || guardandoFichaje || cargandoBorrador">
+        <ion-icon name="save-outline" slot="start"></ion-icon>{{ enFichaje ? 'Finalizar consulta' : 'Guardar consulta' }}
       </ion-button>
     </div>
   </div>
@@ -206,10 +210,12 @@
     <ion-button expand="block" color="primary" (click)="continuarAPrescripcion()">
       <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Prescripción
     </ion-button>
+    <ion-button *ngIf="enFichaje" expand="block" fill="outline" routerLink="/consulta-externa/fichaje/consultorios/laboratorio">Solicitar laboratorio</ion-button>
+    <ion-button *ngIf="enFichaje" expand="block" fill="outline" routerLink="/consulta-externa/fichaje/consultorios/interconsultas">Solicitar interconsulta</ion-button>
     <ion-button expand="block" fill="outline" (click)="finalizarAtencion()">
-      <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Finalizar atención
+      <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>{{ enFichaje ? 'Volver a la cola' : 'Finalizar atención' }}
     </ion-button>
-    <ion-button expand="block" fill="clear" (click)="nueva()">Nueva consulta</ion-button>
+    <ion-button *ngIf="!enFichaje" expand="block" fill="clear" (click)="nueva()">Nueva consulta</ion-button>
     <ion-button expand="block" fill="clear" (click)="volverAlListado()">
       <ion-icon name="list-outline" slot="start"></ion-icon>Volver al listado
     </ion-button>

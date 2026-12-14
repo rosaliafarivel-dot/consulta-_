@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { combineLatest, forkJoin, of } from 'rxjs';
+import { combineLatest, forkJoin, of, Subscription } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
@@ -38,7 +38,8 @@ type Filtro = 'pendientes' | 'todas';
   templateUrl: './dashboard.page.html',
   styleUrls: ['./dashboard.page.scss']
 })
-export class DashboardPage implements OnInit {
+export class DashboardPage implements OnDestroy {
+  private listado?: Subscription;
   cargando = true;
   jornada = '';
   filtro: Filtro = 'pendientes';
@@ -57,17 +58,16 @@ export class DashboardPage implements OnInit {
     private router: Router
   ) {}
 
-  ngOnInit(): void {
-    combineLatest({
-      reservas: this.reservaSrv.listarReservas(),
+  ionViewWillEnter(): void {
+    this.listado?.unsubscribe();
+    this.jornada = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
+    this.cargando = true;
+    this.listado = combineLatest({
+      reservas: this.reservaSrv.reservasEnRango(this.jornada, this.jornada),
       especialidades: this.medicoSrv.listarEspecialidades(),
       medicos: this.medicoSrv.listarMedicos()
     }).pipe(
       switchMap(({ reservas, especialidades, medicos }) => {
-        // La jornada = fecha más reciente presente en los datos (evita worklist vacío
-        // cuando el reloj no coincide con la data estática de la demo).
-        const fechas = [...new Set(reservas.map(r => r.rsr_fecha))].sort();
-        this.jornada = fechas[fechas.length - 1] ?? '';
         const delDia = reservas.filter(r => r.rsr_fecha === this.jornada);
 
         if (delDia.length === 0) return of([] as FilaWorklist[]);
@@ -94,6 +94,10 @@ export class DashboardPage implements OnInit {
         this.cargando = false;
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.listado?.unsubscribe();
   }
 
   private armarFila(r: Reserva, p: Paciente | null, especialidades: Especialidad[], medicos: Medico[]): FilaWorklist {
@@ -154,7 +158,10 @@ export class DashboardPage implements OnInit {
     return mapa[estado] ?? 'ellipse-outline';
   }
 
-  textoEstado(estado: Reserva['rsr_estado']): string {
+  textoEstado(estado: Reserva['rsr_estado'], etapa: Reserva['rsr_fichaje_estado']): string {
+    if (etapa === 'ESPERA_SIGNOS') return 'Espera signos vitales';
+    if (etapa === 'ESPERA_CONSULTORIO') return 'Espera consulta';
+    if (etapa === 'EN_CONSULTA') return 'En consulta';
     const mapa: Record<Reserva['rsr_estado'], string> = {
       pendiente: 'Por confirmar',
       confirmada: 'En espera',
@@ -167,6 +174,16 @@ export class DashboardPage implements OnInit {
 
   /** Carga el paciente al contexto y avanza al primer paso de la atención. */
   atender(fila: FilaWorklist): void {
+    const etapa = fila.reserva.rsr_fichaje_estado;
+    if (etapa === 'FINALIZADA') return;
+    if (etapa) {
+      const seccion = etapa === 'ESPERA_SIGNOS' ? 'signos-vitales' : 'consultorios';
+      const ruta = ['/consulta-externa/fichaje', seccion];
+      if (etapa === 'ESPERA_SIGNOS') ruta.push('registro', String(fila.reserva.rsr_id));
+      if (etapa === 'EN_CONSULTA') ruta.push('atencion', String(fila.reserva.rsr_id));
+      void this.router.navigate(ruta);
+      return;
+    }
     if (fila.paciente) {
       this.contexto.establecerDesdePaciente(fila.paciente, fila.reserva.rsr_id, fila.especialidadCodigo);
     }
@@ -202,6 +219,7 @@ export class DashboardPage implements OnInit {
 
     const motivo = data?.values as MotivoInasistencia | undefined;
     this.reservaSrv.actualizarEstado(fila.reserva.rsr_id, 'no_asistio', { motivoInasistencia: motivo }).subscribe({
+      next: () => this.ionViewWillEnter(),
       error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la inasistencia.')
     });
   }

@@ -109,6 +109,15 @@ app.use(auditoria);
 app.use(restringirEnfermeriaExclusiva);
 
 app.use('/api/auth', authRoutes);
+app.use('/api/fichaje', require('./modules/fichaje/fichaje.routes'));
+app.use('/api/fichaje', require('./modules/fichaje/fichaje.institucional')({
+  personas: personasRoutes, medicos: medicosRoutes, usuarios: usuariosRoutes,
+  especialidades: especialidadesRoutes, establecimientos: establecimientosRoutes, consultorios: consultoriosRoutes,
+  reservas: reservasRoutes, planificaciones: planificacionesRoutes, ausencias: ausenciasRoutes,
+  diagnosticos: diagnosticosRoutes, medicamentos: medicamentosRoutes, 'notas-consulta': notasConsultaRoutes,
+  fichas: fichasRoutes, prescripciones: prescripcionesRoutes, laboratorio: laboratorioRoutes,
+  interconsultas: interconsultasRoutes, vacunacion: vacunacionRoutes, odontologia: odontologiaRoutes,
+}));
 app.use('/api/modulos', modulosRoutes);
 app.use('/api/permisos', permisosRoutes);
 app.use('/api/establecimientos', establecimientosRoutes);

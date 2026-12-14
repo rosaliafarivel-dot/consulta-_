@@ -100,6 +100,15 @@ export class ModuloService {
     );
   }
 
+  // Agrupar solo la navegación. Los guardias y la matriz conservan ambos permisos.
+  obtenerNavegacion(rolId: number): Observable<Modulo[]> {
+    return this.obtenerModulosPorRol(rolId).pipe(map(modulos =>
+      modulos.some(m => m.mdl_ruta === '/reserva-fichas' || m.mdl_ruta === '/consulta-externa')
+        ? modulos.filter(m => m.mdl_ruta !== '/fichaje')
+        : modulos
+    ));
+  }
+
   /** Vuelve a pedir las excepciones del usuario en sesión (tras editar sus propios permisos). */
   refrescarAccesos(): void {
     this.accesos.next(null);
@@ -108,7 +117,7 @@ export class ModuloService {
   }
 
   obtenerMenusDeModulo(moduloId: number): Observable<ItemMenu[]> {
-    return this.http.get<{ data: ItemMenu[] }>(`${environment.apiUrl}/modulos/${moduloId}/menus`).pipe(
+    const catalogo = this.http.get<{ data: ItemMenu[] }>(`${environment.apiUrl}/modulos/${moduloId}/menus`).pipe(
       map(({ data }) => {
         const menus = data.filter(m => m.mns_activo && !(
           moduloId === 17 && (m.mns_ruta === '/configurar/interoperabilidad' || m.mns_nombre === 'Interoperabilidad')
@@ -120,6 +129,54 @@ export class ModuloService {
         return menus.sort((a, b) => a.mns_orden - b.mns_orden);
       })
     );
+    if (moduloId !== 3 && moduloId !== 4) return catalogo;
+    const accesos = this.http.get<{ data: ItemMenu[] }>(environment.apiUrl + '/fichaje/accesos').pipe(
+      map(res => res.data), catchError(() => of([] as ItemMenu[]))
+    );
+    if (moduloId === 4) {
+      const rol = this.auth.obtenerRolActual();
+      const modulos = rol ? this.obtenerModulosPorRol(rol.rls_id) : of([] as Modulo[]);
+      return combineLatest([catalogo, accesos, modulos]).pipe(map(([consulta, fichaje, propios]) => {
+        const rutas = new Set(fichaje.map(m => m.mns_ruta));
+        const secciones = consulta.map(item => {
+          if (item.mns_ruta === '/consulta-externa/signos-vitales' && rutas.has('/fichaje/signos-vitales')) {
+            return { ...item, mns_ruta: '/consulta-externa/fichaje/signos-vitales' };
+          }
+          if (item.mns_ruta === '/consulta-externa/consulta' && rutas.has('/fichaje/consultorios')) {
+            return { ...item, mns_ruta: '/consulta-externa/fichaje/consultorios' };
+          }
+          return item;
+        });
+        // Enfermería puede operar la pantalla aunque no tenga acceso a la agenda.
+        const llamados = fichaje.find(m => m.mns_ruta === '/fichaje/llamados');
+        if (llamados && !propios.some(m => m.mdl_ruta === '/reserva-fichas')) secciones.push(llamados);
+        return secciones;
+      }));
+    }
+    return combineLatest([catalogo, accesos]).pipe(map(([reservas, fichaje]) => {
+      if (!fichaje.length) return reservas;
+      const buscar = (ruta: string) => fichaje.find(m => m.mns_ruta === '/fichaje/' + ruta);
+      const agenda: ItemMenu[] = [], config: ItemMenu[] = [], reportes: ItemMenu[] = [];
+      for (const item of reservas) {
+        const nombre = item.mns_ruta.split('/').pop();
+        if (nombre === 'agenda' || nombre === 'nueva' || nombre === 'calendario') {
+          agenda.push(nombre === 'agenda' && buscar('turnos') ? { ...item, mns_nombre: 'Agenda y recepción' } : item);
+        } else if (nombre === 'indicadores' || nombre === 'reporte') {
+          reportes.push(item);
+        } else {
+          const ampliado = nombre === 'planificacion' ? buscar('horarios')
+            : nombre === 'consultorios' ? buscar('gestion-consultorios') : undefined;
+          config.push(ampliado ?? (nombre === 'consultorios' ? { ...item, mns_nombre: 'Gestión de consultorios' } : item));
+        }
+      }
+      const profesionales = buscar('profesionales');
+      if (profesionales) config.push(profesionales);
+      const llamados = buscar('llamados');
+      if (llamados) agenda.push(llamados);
+      const agrupar = (items: ItemMenu[], grupo: string) => items.map(m => ({ ...m, mns_grupo: grupo }));
+      return [...agrupar(agenda, 'Reservas'),
+        ...agrupar(config, 'Configuración'), ...agrupar(reportes, 'Seguimiento')];
+    }));
   }
 
   private accesosDelUsuario(): Observable<AccesosPropios> {
