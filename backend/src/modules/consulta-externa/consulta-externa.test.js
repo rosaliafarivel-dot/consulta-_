@@ -3,10 +3,12 @@ jest.mock('../../config/prisma-client', () => ({
   especialidad: { findUnique: jest.fn(), findFirst: jest.fn() },
   medico: { findFirst: jest.fn() },
   consultorio: { findFirst: jest.fn() },
-  reserva: { findMany: jest.fn(), create: jest.fn() },
+  reserva: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
   consultorExterno: { findUnique: jest.fn(), findMany: jest.fn() },
-  carpetaGarantiaCarnet: { create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
-  interconsulta: { create: jest.fn(), update: jest.fn() },
+  carpetaGarantiaCarnet: { create: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+  interconsulta: { create: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+  notaConsulta: { findMany: jest.fn() },
+  diagnostico: { findUnique: jest.fn() },
   $transaction: jest.fn(),
 }));
 
@@ -14,7 +16,7 @@ const prisma = require('../../config/prisma-client');
 const { validarAfiliadoParaConsulta, validarReglaDerivacion } = require('./afiliado-consulta.helper');
 const consultaExternaService = require('./consulta-externa.service');
 
-describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Derivación', () => {
+describe('Consulta Externa — Afiliaciones, Admisión Directa y Reglas de Derivación', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -62,90 +64,6 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
     expect(resCes.derechos.enCesantia).toBe(true);
   });
 
-  test('exige dejar Carnet de Identidad en garantía al entregar historia base o en cesantía, y permite devolverlo', async () => {
-    const futuro = new Date(Date.now() + 15 * 86400000);
-    prisma.persona.findUnique.mockResolvedValue(personaMock({ activa: false, cesantiaHasta: futuro }));
-
-    await expect(
-      consultaExternaService.abrirCarpetaGarantia({ personaId: 10, carnetRetenido: false })
-    ).rejects.toMatchObject({ status: 422, code: 'carnet_garantia_requerido' });
-
-    prisma.carpetaGarantiaCarnet.create.mockResolvedValueOnce({
-      id: 77,
-      personaId: 10,
-      reservaId: null,
-      numeroCarpeta: 'HB-88-0412-JPL',
-      estadoCarpeta: 'ENTREGADA_PACIENTE',
-      enCesantia: true,
-      carnetRetenido: true,
-      numeroDocumentoCarnet: '7891234',
-      motivoRetencion: 'CESANTIA',
-      fechaApertura: new Date('2026-12-10'),
-      fechaRetencion: new Date('2026-12-10'),
-      fechaDevolucion: null,
-      observaciones: null,
-      persona: { nombres: 'Juan', primerApellido: 'Pérez', segundoApellido: 'López', numeroDocumento: '7891234', matricula: '88-0412-JPL' },
-    });
-
-    const abierta = await consultaExternaService.abrirCarpetaGarantia({
-      personaId: 10,
-      entregarFichaClinica: true,
-      carnetRetenido: true,
-      numeroDocumentoCarnet: '7891234',
-    }, 1);
-    expect(abierta.cgc_carnet_retenido).toBe(true);
-    expect(abierta.cgc_motivo_retencion).toBe('CESANTIA');
-
-    prisma.carpetaGarantiaCarnet.findUnique.mockResolvedValueOnce({
-      id: 77, carnetRetenido: true, estadoCarpeta: 'ENTREGADA_PACIENTE', interconsultaId: 50, observaciones: null,
-    });
-    await expect(
-      consultaExternaService.devolverCarnetGarantia(77, { fileDevuelto: false })
-    ).rejects.toMatchObject({ status: 422, code: 'file_no_devuelto' });
-
-    prisma.carpetaGarantiaCarnet.findUnique.mockResolvedValueOnce({
-      id: 77, carnetRetenido: true, estadoCarpeta: 'ENTREGADA_PACIENTE', interconsultaId: 50, observaciones: null,
-    });
-    const icUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
-    prisma.$transaction.mockImplementationOnce(async (cb) => {
-      const tx = {
-        carpetaGarantiaCarnet: {
-          update: jest.fn().mockResolvedValue({
-            id: 77,
-            personaId: 10,
-            reservaId: null,
-            interconsultaId: 50,
-            numeroCarpeta: 'HB-88-0412-JPL',
-            estadoCarpeta: 'DEVUELTA',
-            enCesantia: true,
-            carnetRetenido: false,
-            fileDevuelto: true,
-            informeRecibido: 'Contrareferencia recibida original y copia',
-            numeroDocumentoCarnet: '7891234',
-            motivoRetencion: 'CESANTIA',
-            fechaApertura: new Date('2026-12-10'),
-            fechaRetencion: new Date('2026-12-10'),
-            fechaLimiteRetorno: new Date('2026-12-25'),
-            fechaDevolucion: new Date('2026-12-12'),
-            observaciones: 'Carpeta/ficha retornada; carnet devuelto al asegurado.',
-            persona: { nombres: 'Juan', primerApellido: 'Pérez', segundoApellido: 'López', numeroDocumento: '7891234', matricula: '88-0412-JPL' },
-          }),
-        },
-        interconsulta: { updateMany: icUpdateMany },
-      };
-      return cb(tx);
-    });
-
-    const devuelta = await consultaExternaService.devolverCarnetGarantia(77, {
-      fileDevuelto: true,
-      informeRecibido: 'Contrareferencia recibida original y copia',
-    });
-    expect(devuelta.cgc_carnet_retenido).toBe(false);
-    expect(devuelta.cgc_estado_carpeta).toBe('DEVUELTA');
-    expect(devuelta.cgc_file_devuelto).toBe(true);
-    expect(icUpdateMany).toHaveBeenCalled();
-  });
-
   test('Medicina General deriva a especialidades internas pero NO a Neurología ni a Consultores Externos', async () => {
     const mg = { id: 1, codigo: 'MG', nombre: 'Medicina General' };
     const mi = { id: 26, codigo: 'MI', nombre: 'Medicina Interna' };
@@ -186,7 +104,7 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
     expect(miExt.consultorExterno.nombreCompleto).toBe('Dra. Samadhi Salguedo');
   });
 
-  test('emitirSolicitudDm11 exige carnet en garantía y genera correlativo DM11 con tipo VALORACION/CONTROL', async () => {
+  test('emitirSolicitudDm11 genera correlativo DM11 con tipo VALORACION/CONTROL sin requerir carnet en garantía', async () => {
     prisma.persona.findUnique.mockResolvedValue(personaMock({ activa: true }));
     prisma.consultorExterno.findUnique.mockResolvedValue({
       id: 9,
@@ -197,33 +115,7 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
       activo: true,
       convenioVigente: true,
     });
-    prisma.carpetaGarantiaCarnet.findFirst.mockResolvedValueOnce(null);
 
-    await expect(
-      consultaExternaService.emitirSolicitudDm11({
-        personaId: 10,
-        consultorExternoId: 9,
-        tipoAtencionDm11: 'VALORACION',
-        carnetRetenido: false,
-      })
-    ).rejects.toMatchObject({ status: 422, code: 'carnet_garantia_requerido' });
-
-    prisma.carpetaGarantiaCarnet.findFirst.mockResolvedValueOnce(null);
-    const carpetaCreada = {
-      id: 88,
-      personaId: 10,
-      reservaId: null,
-      numeroCarpeta: 'HB-88-0412-JPL',
-      estadoCarpeta: 'ENTREGADA_PACIENTE',
-      enCesantia: false,
-      carnetRetenido: true,
-      numeroDocumentoCarnet: '7891234',
-      motivoRetencion: 'DERIVACION_EXTERNA',
-      fechaApertura: new Date('2026-12-10'),
-      fechaRetencion: new Date('2026-12-10'),
-      fechaDevolucion: null,
-      observaciones: 'Retención por Form. DM-11',
-    };
     const icActualizada = {
       id: 15,
       pacienteId: 10,
@@ -240,7 +132,7 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
       numeroDm11: 'DM11-2026-00015',
       codigoDerivacion: 'DM11-2026-00015',
       lugarFunciones: 'LA PAZ',
-      carpetaGarantiaId: 88,
+      carpetaGarantiaId: null,
       consultorExternoId: 9,
       consultorExterno: {
         id: 9,
@@ -260,10 +152,6 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
     };
     prisma.$transaction.mockImplementationOnce(async (cb) => {
       const tx = {
-        carpetaGarantiaCarnet: {
-          create: jest.fn().mockResolvedValue(carpetaCreada),
-          update: jest.fn().mockResolvedValue({ ...carpetaCreada, interconsultaId: 15 }),
-        },
         interconsulta: {
           create: jest.fn().mockResolvedValue({ id: 15 }),
           update: jest.fn().mockResolvedValue(icActualizada),
@@ -277,16 +165,14 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
       consultorExternoId: 9,
       medicoSolicitante: 'Dr. Juan Luna Aguilar',
       tipoAtencionDm11: 'VALORACION',
-      carnetRetenido: true,
-      numeroDocumentoCarnet: '7891234',
     }, { id: 1, establecimientoId: 1 });
 
     expect(emitido.interconsulta.itc_numero_dm11).toBe('DM11-2026-00015');
     expect(emitido.interconsulta.itc_tipo_atencion_dm11).toBe('VALORACION');
-    expect(emitido.carpeta.cgc_carnet_retenido).toBe(true);
+    expect(emitido.carpeta).toBeNull();
   });
 
-  test('admisionDirectaAfiliado consulta Medico con estado activo y crea reserva + carpeta con plazo de 15 días', async () => {
+  test('admisionDirectaAfiliado consulta Medico con estado activo y crea reserva + carpeta base sin retención de carnet', async () => {
     prisma.persona.findUnique.mockResolvedValue(personaMock({ activa: true }));
     prisma.especialidad.findFirst.mockResolvedValue({ id: 1, codigo: 'MG', nombre: 'Medicina General' });
     prisma.medico.findFirst.mockResolvedValue({ id: 3, especialidadId: 1, estado: 'activo' });
@@ -303,12 +189,12 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
         carpetaGarantiaCarnet: {
           create: jest.fn().mockResolvedValue({
             id: 601, personaId: 10, reservaId: 501, numeroCarpeta: 'HB-88-0412-JPL',
-            estadoCarpeta: 'ENTREGADA_PACIENTE', enCesantia: false, carnetRetenido: true,
-            numeroDocumentoCarnet: '7891234', motivoRetencion: 'ENTREGA_HISTORIA_BASE',
-            fileEntregadoDetalle: 'Historia Clínica Base',
+            estadoCarpeta: 'ABIERTA', enCesantia: false, carnetRetenido: false,
+            numeroDocumentoCarnet: null, motivoRetencion: null,
+            fileEntregadoDetalle: null,
             fechaApertura: new Date('2026-12-10'),
-            fechaRetencion: new Date('2026-12-10'),
-            fechaLimiteRetorno: new Date('2026-12-25'),
+            fechaRetencion: null,
+            fechaLimiteRetorno: null,
             fechaDevolucion: null,
           }),
         },
@@ -318,18 +204,51 @@ describe('Consulta Externa — Afiliaciones, Garantía de Carnet y Reglas de Der
 
     const res = await consultaExternaService.admisionDirectaAfiliado({
       personaId: 10,
-      entregarFichaClinica: true,
-      carnetRetenido: true,
-      numeroDocumentoCarnet: '7891234',
-      fileEntregadoDetalle: 'Historia Clínica Base',
     }, { id: 1, establecimientoId: 1 });
 
     expect(prisma.medico.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ estado: 'activo' }),
     }));
     expect(res.reserva.rsr_id).toBe(501);
-    expect(res.carpeta.cgc_carnet_retenido).toBe(true);
-    expect(res.carpeta.cgc_file_detalle).toBe('Historia Clínica Base');
-    expect(res.carpeta.cgc_fecha_limite_retorno).toBeTruthy();
+    expect(res.carpeta.cgc_carnet_retenido).toBe(false);
+    expect(res.carpeta.cgc_estado_carpeta).toBe('ABIERTA');
+  });
+
+  test('obtenerEstadoAfiliado incluye ultimaAtencionDiagnostico con CIE-10 y médico tratante', async () => {
+    prisma.persona.findUnique.mockResolvedValue(personaMock({ activa: true }));
+    prisma.carpetaGarantiaCarnet.findMany.mockResolvedValue([]);
+    prisma.interconsulta.findMany.mockResolvedValue([]);
+    prisma.notaConsulta.findMany.mockResolvedValue([
+      {
+        id: 88,
+        pacienteId: 10,
+        reservaId: 39,
+        fecha: new Date('2026-12-14T15:00:00.000Z'),
+        subjetivo: 'Dolor torácico',
+        objetivo: 'PA 140/90',
+        analisis: 'Hipertensión arterial en estudio',
+        plan: 'Valoración cardiológica externa',
+        indicaciones: null,
+        diagnosticoId: 1,
+        diagnosticoTipo: 'definitivo',
+      },
+    ]);
+    prisma.diagnostico.findUnique.mockResolvedValue({ id: 1, codigoCie10: 'I10', nombre: 'Hipertensión esencial' });
+    prisma.reserva.findUnique.mockResolvedValue({
+      id: 39,
+      especialidadId: 4,
+      especialidad: { nombre: 'Cardiología' },
+      medico: { nombre: 'Carlos', apellidoPaterno: 'Mendoza' },
+    });
+
+    const estado = await consultaExternaService.obtenerEstadoAfiliado(10);
+
+    expect(estado.ultimaAtencionDiagnostico).toMatchObject({
+      notaId: 88,
+      diagnosticoCodigo: 'I10',
+      diagnosticoNombre: 'Hipertensión esencial',
+      especialidadNombre: 'Cardiología',
+      medicoNombre: 'Carlos Mendoza',
+    });
   });
 });

@@ -36,6 +36,7 @@ export interface NotaConsulta {
   indicaciones?: string | null;
   peso?: number | null;
   talla?: number | null;
+  imc?: number | null;
   /** Antropometría pediátrica; se grafica contra las tablas OMS. */
   perimetroCefalico?: number | null;
   temperatura?: number | null;
@@ -43,6 +44,7 @@ export interface NotaConsulta {
   saturacion?: number | null;
   frecuenciaCardiaca?: number | null;
   frecuenciaRespiratoria?: number | null;
+  observaciones?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -64,10 +66,11 @@ export class ClinicoService {
 
   /** Persiste una nota de consulta (SOAP y/o signos vitales) en el backend. */
   /** Historial de notas del paciente: de ahí sale la serie antropométrica. */
-  listarNotasConsulta(filtros: { pacienteId?: number; reservaId?: number }): Observable<(NotaConsulta & { id: number; fecha: string })[]> {
+  listarNotasConsulta(filtros: { pacienteId?: number; reservaId?: number; reservaIds?: number[] }): Observable<(NotaConsulta & { id: number; fecha: string })[]> {
     const params: Record<string, string> = {};
     if (filtros.pacienteId) params['pacienteId'] = String(filtros.pacienteId);
     if (filtros.reservaId) params['reservaId'] = String(filtros.reservaId);
+    if (filtros.reservaIds?.length) params['reservaIds'] = filtros.reservaIds.join(',');
     return this.http.get<{ data: (NotaConsulta & { id: number; fecha: string })[] }>(
       `${environment.apiUrl}/notas-consulta`, { params }
     ).pipe(map(({ data }) => data));

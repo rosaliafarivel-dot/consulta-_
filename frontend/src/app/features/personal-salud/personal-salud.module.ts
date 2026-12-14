@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
+import { PersonalSaludVistasModule } from './personal-salud-vistas.module';
 import { PersonalSaludPage } from './personal-salud.page';
 import { MedicosPersonalPage } from './medicos/medicos.page';
 import { EnfermerasPage } from './enfermeras/enfermeras.page';
@@ -19,7 +20,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [PersonalSaludPage, MedicosPersonalPage, EnfermerasPage],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  declarations: [PersonalSaludPage, EnfermerasPage],
+  imports: [SharedModule, PersonalSaludVistasModule, RouterModule.forChild(routes)]
 })
 export class PersonalSaludModule {}

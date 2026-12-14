@@ -4,93 +4,213 @@
   <div class="page-header">
     <div class="page-header-left">
       <h1 class="page-titulo">Prescripción Médica</h1>
-      <p class="page-subtitulo">Pacientes admitidos hoy, pendientes de prescripción</p>
+      <p class="page-subtitulo">Pacientes atendidos/admitidos y búsqueda rápida de asegurados para recetas</p>
     </div>
   </div>
 
-  <div class="filtros-barra">
-    <ion-item class="filtro-item">
-      <ion-label position="stacked">Especialidad</ion-label>
-      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Seleccionar especialidad" interface="action-sheet" [disabled]="cargandoEspecialidades">
-        <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
-      </ion-select>
-    </ion-item>
-    <ion-item class="filtro-item">
-      <ion-label position="stacked">Fecha</ion-label>
-      <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
-    </ion-item>
-  </div>
-
-  <ng-container *ngIf="especialidadId">
-    <p class="conteo-fichas">{{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy en {{ nombreEspecialidad(especialidadId) }}</p>
-
-    <div class="cargando-contenedor" *ngIf="cargandoPacientes">
-      <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
+  <!-- Buscador rápido por CI, matrícula o nombre -->
+  <div style="padding: 0 var(--space-4) var(--space-3);">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end;">
+      <ion-item class="filtro-item" style="flex: 3; min-width: 250px;">
+        <ion-label position="stacked">Buscar asegurado (CI, matrícula o nombre)</ion-label>
+        <ion-input
+          [(ngModel)]="terminoBusquedaAsegurado"
+          (keyup.enter)="buscarAsegurados()"
+          placeholder="Ej: QA260001, 1984-0512-QPL, Quispe..."
+          [clearInput]="true">
+        </ion-input>
+      </ion-item>
+      <div style="padding-bottom: 4px; display: flex; gap: 6px;">
+        <ion-button size="small" color="primary" (click)="buscarAsegurados()" [disabled]="buscandoAsegurados || !terminoBusquedaAsegurado.trim()">
+          <ion-icon name="search-outline" slot="start"></ion-icon>
+          {{ buscandoAsegurados ? 'Buscando...' : 'Buscar asegurado' }}
+        </ion-button>
+        <ion-button *ngIf="terminoBusquedaAsegurado || busquedaAseguradoRealizada" size="small" fill="outline" color="medium" (click)="limpiarBusquedaAsegurados()">
+          Limpiar
+        </ion-button>
+      </div>
     </div>
 
-    <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
-      <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-        <div class="card-item-inner">
-          <div class="card-item-main">
-            <div class="card-item-icono">
-              <ion-icon name="person-outline"></ion-icon>
-            </div>
-            <div class="card-item-content">
-              <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
-              <p class="card-item-sub">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-              <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
-            </div>
-            <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+    <div *ngIf="resultadosAsegurados.length > 0" style="margin-top: 8px; padding: 10px; border-radius: 10px; border: 1px solid rgba(238, 121, 1, 0.35); background: rgba(44, 36, 29, 0.55);">
+      <strong style="font-size: 12.5px; display: block; margin-bottom: 6px;">Asegurados encontrados ({{ resultadosAsegurados.length }})</strong>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div *ngFor="let a of resultadosAsegurados"
+             (click)="seleccionarAseguradoRapido(a)"
+             style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">
+          <div>
+            <strong>{{ a.nombreCompleto }}</strong>
+            <small style="display: block; opacity: 0.85;">
+              CI: {{ a.numeroDocumento || 'S/D' }} · Matrícula: {{ a.matricula || 'Sin matrícula' }} · {{ a.rol === 'BENEFICIARIO' ? 'Beneficiario' : 'Titular' }}
+            </small>
+          </div>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <ion-badge [color]="a.derechos.vigente ? 'success' : 'danger'">
+              {{ a.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos' }}
+            </ion-badge>
+            <ion-button size="small" fill="outline" color="warning">Abrir receta</ion-button>
           </div>
         </div>
       </div>
     </div>
+    <p *ngIf="busquedaAseguradoRealizada && resultadosAsegurados.length === 0" style="margin: 6px 0 0; font-size: 12.5px; opacity: 0.8;">
+      No se encontraron asegurados con ese criterio.
+    </p>
+  </div>
 
-    <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Consultorio</th>
-            <th>Hora</th>
-            <th>Paciente</th>
-            <th>CI</th>
-            <th>Tipo</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-            <td><span class="td-principal">{{ p.consultorioNombre }}</span></td>
-            <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
-            <td class="td-paciente">
-              <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
-              <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
-            </td>
-            <td><span class="td-secondary">{{ p.ci }}</span></td>
-            <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
-          </tr>
-        </tbody>
-      </table>
+  <!-- Filtros de bandeja diaria -->
+  <div class="filtros-barra" style="align-items: flex-end; gap: 10px; flex-wrap: wrap;">
+    <ion-item class="filtro-item" style="flex: 2; min-width: 220px;">
+      <ion-label position="stacked">Especialidad</ion-label>
+      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" interface="action-sheet" [disabled]="cargandoEspecialidades">
+        <ion-select-option value="TODAS">Todas las especialidades</ion-select-option>
+        <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item class="filtro-item" style="flex: 1; min-width: 150px;">
+      <ion-label position="stacked">Fecha</ion-label>
+      <ion-input type="date" [(ngModel)]="fechaValidacion" (ngModelChange)="onFechaChange()"></ion-input>
+    </ion-item>
+    <div style="padding-bottom: 4px;">
+      <ion-button size="small" fill="outline" color="warning" (click)="cargarPacientesAtendidos()" [disabled]="cargandoPacientes">
+        <ion-icon name="refresh-outline" slot="start"></ion-icon>
+        Actualizar
+      </ion-button>
     </div>
+  </div>
 
-    <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
-      <ion-icon name="medical-outline"></ion-icon>
-      <p>No hay pacientes admitidos hoy en {{ nombreEspecialidad(especialidadId) }}</p>
+  <p class="conteo-fichas">
+    {{ pacientesAtendidos.length }} paciente(s) admitido(s)/atendido(s) ({{ fechaValidacion }})
+    {{ especialidadId !== 'TODAS' ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
+  </p>
+
+  <div class="cargando-contenedor" *ngIf="cargandoPacientes">
+    <ion-spinner name="crescent"></ion-spinner><p>Cargando pacientes...</p>
+  </div>
+
+  <div class="vista-mobile" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+    <div class="card-item" *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+      <div class="card-item-inner">
+        <div class="card-item-main">
+          <div class="card-item-icono">
+            <ion-icon name="person-outline"></ion-icon>
+          </div>
+          <div class="card-item-content">
+            <h3 class="card-item-titulo">{{ p.numeroFicha }} · {{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
+            <p class="card-item-sub">Matrícula: {{ p.matricula }} · {{ p.especialidadNombre }} · CI: {{ p.ci }}</p>
+            <p class="card-item-sub" *ngIf="p.diagnosticoId">Dx: {{ p.diagnosticoTexto }}</p>
+            <p class="card-item-meta" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+              <span>{{ p.consultorioNombre }}</span>
+              <ion-badge [color]="p.estadoRecetaColor">
+                Receta: {{ p.estadoRecetaEtiqueta }}
+              </ion-badge>
+            </p>
+          </div>
+          <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
+        </div>
+      </div>
     </div>
-  </ng-container>
+  </div>
 
-  <div class="sin-resultados" *ngIf="!especialidadId">
+  <div class="vista-table" *ngIf="!cargandoPacientes && pacientesAtendidos.length > 0">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>N° Ficha</th>
+          <th>Hora</th>
+          <th>Especialidad</th>
+          <th>Matrícula</th>
+          <th>Asegurado</th>
+          <th>Diagnóstico CIE-10</th>
+          <th>Estado Receta</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
+          <td><strong>{{ p.numeroFicha }}</strong></td>
+          <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
+          <td>
+            <ion-badge color="medium">{{ p.especialidadNombre }}</ion-badge>
+            <small class="td-secondary" style="display: block;">{{ p.consultorioNombre }}</small>
+          </td>
+          <td><span class="td-secondary">{{ p.matricula }}</span></td>
+          <td class="td-paciente">
+            <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+            <div>
+              <span class="td-principal">{{ p.nombreCompleto }}</span>
+              <small class="td-secondary" style="display: block;">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</small>
+            </div>
+          </td>
+          <td>
+            <span class="td-secondary">{{ p.diagnosticoTexto }}</span>
+          </td>
+          <td>
+            <ion-badge [color]="p.estadoRecetaColor">{{ p.estadoRecetaEtiqueta }}</ion-badge>
+            <small *ngIf="p.recetaEmitida" class="td-secondary" style="display: block;">{{ p.recetaEmitida.prs_codigo }}</small>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
     <ion-icon name="medical-outline"></ion-icon>
-    <p>Selecciona una especialidad para ver los pacientes admitidos hoy</p>
+    <p>No hay pacientes admitidos/atendidos el {{ fechaValidacion }}{{ especialidadId !== 'TODAS' ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
   </div>
 </ng-container>
 
 <ng-container *ngIf="vista === 'formulario'">
-<div class="back-link" (click)="volverAlListado()"><ion-icon name="chevron-back"></ion-icon> Volver al listado</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+  <div class="back-link" (click)="volverAlListado()"><ion-icon name="chevron-back"></ion-icon> Volver al listado</div>
+  <ion-button *ngIf="paciente?.reservaId" size="small" fill="outline" color="primary" (click)="volverAConsulta()">
+    <ion-icon name="arrow-back-outline" slot="start"></ion-icon>Volver a Consulta Médica
+  </ion-button>
+</div>
 
 <div class="page-header">
   <div class="page-header-left">
     <h1 class="page-titulo">Prescripción Médica</h1>
-    <p class="page-subtitulo">{{ paciente ? ('Emitir receta para ' + paciente.nombreCompleto) : 'Emitir receta para el paciente' }}</p>
+    <p class="page-subtitulo">
+      {{ paciente ? ('Receta para ' + paciente.nombreCompleto) : 'Emitir receta médica' }}
+    </p>
+  </div>
+</div>
+
+<!-- Tarjeta de identificación del asegurado y alertas clínicas/alergias -->
+<div *ngIf="paciente" class="form-panel" style="padding-bottom: 8px;">
+  <div style="padding: 12px 14px; border-radius: 12px; background: rgba(44, 36, 29, 0.72); border: 1px solid rgba(238, 121, 1, 0.35);">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+      <div>
+        <strong style="font-size: 14px;">{{ paciente.nombreCompleto }}</strong>
+        <small style="display: block; font-size: 12px; opacity: 0.85;">
+          CI: {{ paciente.ci }} · Matrícula: {{ paciente.matricula || '—' }} · {{ paciente.edad }} años ({{ paciente.genero }})
+          <span *ngIf="paciente.especialidadId"> · Atención: <strong>{{ nombreEspecialidad(paciente.especialidadId) }}</strong></span>
+        </small>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <ion-badge [color]="paciente.derechosVigentes ? 'success' : 'danger'">
+          {{ paciente.derechosVigentes ? 'Derechos vigentes' : 'Sin derechos vigentes' }}
+        </ion-badge>
+        <ion-badge *ngIf="paciente.enCesantia" color="warning">En Cesantía</ion-badge>
+        <ion-badge *ngIf="paciente.reservaId" color="primary">Ficha {{ formatearFicha(paciente.reservaId) }}</ion-badge>
+      </div>
+    </div>
+
+    <div *ngIf="!cargandoAlergias && alergiasPaciente.length > 0"
+         style="margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(220, 38, 38, 0.16); border: 1px solid rgba(248, 113, 113, 0.55);">
+      <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: #fca5a5;">
+        <ion-icon name="warning-outline"></ion-icon>
+        <strong style="font-size: 12.5px;">ALERTA DE ALERGIAS REGISTRADAS ({{ alergiasPaciente.length }})</strong>
+      </div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <ion-badge *ngFor="let al of alergiasPaciente" color="danger">
+          {{ al.sustancia }} ({{ al.gravedad }}){{ al.reaccion ? ' — ' + al.reaccion : '' }}
+        </ion-badge>
+      </div>
+    </div>
+
+    <p *ngIf="!cargandoAlergias && alergiasPaciente.length === 0" style="margin: 8px 0 0; font-size: 12px; opacity: 0.8;">
+      Sin alergias medicamentosas o clínicas activas registradas.
+    </p>
   </div>
 </div>
 
@@ -100,17 +220,30 @@
 </div>
 
 <div class="cargando-contenedor" *ngIf="cargando">
-  <ion-spinner name="crescent"></ion-spinner><p>Cargando datos...</p>
+  <ion-spinner name="crescent"></ion-spinner><p>Cargando vademécum y diagnósticos...</p>
 </div>
 
 <ng-container *ngIf="!cargando && !emitida">
   <div class="form-panel">
-    <app-section-card titulo="Diagnóstico asociado">
+    <app-section-card titulo="Diagnóstico CIE-10 asociado">
       <ion-list>
+        <ion-item>
+          <ion-label position="stacked">Buscar código o nombre CIE-10</ion-label>
+          <ion-input [(ngModel)]="busquedaCie10" placeholder="Ej: I10, J00, faringitis..." [clearInput]="true"></ion-input>
+        </ion-item>
+        <div *ngIf="sugerenciasCie10.length > 0" style="padding: 6px 12px; display: flex; flex-direction: column; gap: 4px;">
+          <button
+            type="button"
+            *ngFor="let d of sugerenciasCie10"
+            (click)="seleccionarDiagnosticoRapido(d)"
+            style="text-align: left; padding: 6px 10px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.35); color: inherit; cursor: pointer;">
+            <strong>{{ d.dgn_codigo_cie10 }}</strong> — {{ d.dgn_nombre }}
+          </button>
+        </div>
         <ion-item>
           <ion-label position="stacked">Diagnóstico CIE-10</ion-label>
           <ion-select [(ngModel)]="diagnosticoId" placeholder="Seleccionar diagnóstico" interface="action-sheet">
-            <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
+            <ion-select-option *ngFor="let d of diagnosticosFiltrados" [value]="d.dgn_id">
               {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
             </ion-select-option>
           </ion-select>
@@ -118,63 +251,116 @@
       </ion-list>
     </app-section-card>
 
-    <app-section-card titulo="Agregar medicamento">
+    <app-section-card [titulo]="editandoIndex !== null ? 'Editar medicamento de la receta' : 'Agregar medicamento (Vademécum)'">
       <p *ngIf="dictadosPendientes.length" role="status">{{ dictadosPendientes.length }} medicamento(s) dictado(s) pendientes de revisar.</p>
       <ion-button *ngIf="dictadosPendientes.length && puedeCargarDictado" fill="outline" (click)="cargarSiguienteDictado()">Cargar siguiente medicamento dictado</ion-button>
+
       <ion-list>
         <ion-item *ngIf="!esOtros">
-          <ion-label position="stacked">Medicamento</ion-label>
-          <ion-select [(ngModel)]="nuevoItem.medicamentoId" (ngModelChange)="onMedicamentoChange()" placeholder="Seleccionar" interface="action-sheet">
-            <ion-select-option *ngFor="let m of medicamentos" [value]="m.mdm_id">{{ m.mdm_nombre_comercial }}</ion-select-option>
-            <ion-select-option [value]="OTROS">Otros...</ion-select-option>
+          <ion-label position="stacked">Buscar medicamento por nombre, principio activo o código</ion-label>
+          <ion-input [(ngModel)]="busquedaMedicamento" placeholder="Ej: Paracetamol, Enalapril, Amoxicilina..." [clearInput]="true"></ion-input>
+        </ion-item>
+        <div *ngIf="!esOtros && sugerenciasMedicamentos.length > 0" style="padding: 6px 12px; display: flex; flex-direction: column; gap: 4px;">
+          <button
+            type="button"
+            *ngFor="let m of sugerenciasMedicamentos"
+            (click)="seleccionarMedicamentoRapido(m)"
+            style="text-align: left; padding: 6px 10px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.35); color: inherit; cursor: pointer;">
+            <strong>{{ m.mdm_nombre_comercial }}</strong> · {{ m.mdm_principio_activo }} ({{ m.mdm_forma_farmaceutica }} · {{ m.mdm_via_administracion }})
+          </button>
+        </div>
+
+        <ion-item *ngIf="!esOtros">
+          <ion-label position="stacked">Medicamento *</ion-label>
+          <ion-select [(ngModel)]="nuevoItem.medicamentoId" (ngModelChange)="onMedicamentoChange()" placeholder="Seleccionar del catálogo" interface="action-sheet">
+            <ion-select-option *ngFor="let m of medicamentosFiltrados" [value]="m.mdm_id">
+              {{ m.mdm_nombre_comercial }} ({{ m.mdm_principio_activo }})
+            </ion-select-option>
+            <ion-select-option [value]="OTROS">Otros (fuera de catálogo)...</ion-select-option>
           </ion-select>
         </ion-item>
         <ion-item *ngIf="esOtros">
-          <ion-label position="stacked">Medicamento</ion-label>
-          <ion-input [(ngModel)]="nuevoItem.nombreLibre" placeholder="otros"></ion-input>
+          <ion-label position="stacked">Medicamento (fuera de catálogo) *</ion-label>
+          <ion-input [(ngModel)]="nuevoItem.nombreLibre" placeholder="Nombre y concentración del medicamento"></ion-input>
           <ion-button slot="end" fill="clear" (click)="esOtros=false; nuevoItem.medicamentoId=null; nuevoItem.nombreLibre=''">
             <ion-icon name="close-outline" slot="icon-only"></ion-icon>
           </ion-button>
         </ion-item>
+
+        <div *ngIf="alergiaCoincidente as alMatch"
+             style="margin: 6px 12px; padding: 8px 10px; border-radius: 8px; background: rgba(220, 38, 38, 0.2); border: 1px solid rgba(248, 113, 113, 0.7); color: #fecaca; font-size: 12.5px;">
+          <strong>¡Precaución de alergia!</strong> El medicamento coincide con alergia registrada a <strong>{{ alMatch.sustancia }}</strong> ({{ alMatch.gravedad }}).
+        </div>
+
         <ion-item>
-          <ion-label position="stacked">Dosis</ion-label>
-          <ion-input [(ngModel)]="nuevoItem.dosis" placeholder="Ej: 1 tableta"></ion-input>
+          <ion-label position="stacked">Dosis *</ion-label>
+          <ion-input [(ngModel)]="nuevoItem.dosis" placeholder="Ej: 1 tableta / 500 mg"></ion-input>
         </ion-item>
+
         <ion-item>
-          <ion-label position="stacked">Frecuencia</ion-label>
+          <ion-label position="stacked">Vía de administración *</ion-label>
+          <ion-select [(ngModel)]="nuevoItem.via" placeholder="Seleccionar vía" interface="popover">
+            <ion-select-option *ngFor="let v of viasAdministracion" [value]="v">{{ v }}</ion-select-option>
+            <ion-select-option *ngIf="nuevoItem.via && !viasAdministracion.includes(nuevoItem.via)" [value]="nuevoItem.via">{{ nuevoItem.via }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Frecuencia *</ion-label>
           <ion-select [(ngModel)]="nuevoItem.frecuencia" placeholder="Seleccionar" interface="action-sheet">
             <ion-select-option *ngFor="let f of frecuencias" [value]="f">{{ f }}</ion-select-option>
             <ion-select-option *ngIf="nuevoItem.frecuencia && !frecuencias.includes(nuevoItem.frecuencia)" [value]="nuevoItem.frecuencia">{{ nuevoItem.frecuencia }}</ion-select-option>
           </ion-select>
         </ion-item>
+
         <ion-item>
-          <ion-label position="stacked">Duración</ion-label>
+          <ion-label position="stacked">Duración (días) *</ion-label>
           <ion-select [(ngModel)]="nuevoItem.duracion" placeholder="Seleccionar" interface="action-sheet">
             <ion-select-option *ngFor="let d of duraciones" [value]="d">{{ d }}</ion-select-option>
             <ion-select-option *ngIf="nuevoItem.duracion && !duraciones.includes(nuevoItem.duracion)" [value]="nuevoItem.duracion">{{ nuevoItem.duracion }}</ion-select-option>
           </ion-select>
         </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Cantidad total a dispensar *</ion-label>
+          <ion-input [(ngModel)]="nuevoItem.cantidadTotal" placeholder="Ej: 15 comprimidos / 1 frasco / 30 tabletas"></ion-input>
+        </ion-item>
+
+        <ion-item>
+          <ion-label position="stacked">Indicaciones al paciente</ion-label>
+          <ion-textarea [(ngModel)]="nuevoItem.indicaciones" rows="2" autoGrow placeholder="Ej: Tomar después de alimentos, no suspender antes de completar días..."></ion-textarea>
+        </ion-item>
       </ion-list>
-      <div class="botones-accion">
-        <ion-button expand="block" fill="outline" color="primary" (click)="agregarItem()" [disabled]="(!esOtros && !nuevoItem.medicamentoId) || (esOtros && !nuevoItem.nombreLibre.trim()) || !nuevoItem.dosis || !nuevoItem.frecuencia || !nuevoItem.duracion">
-          <ion-icon name="add-circle-outline" slot="start"></ion-icon>Agregar a receta
+
+      <div class="botones-accion" style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <ion-button expand="block" fill="outline" color="primary" style="flex: 1;" (click)="agregarItem()" [disabled]="!itemFormularioValido">
+          <ion-icon [name]="editandoIndex !== null ? 'checkmark-outline' : 'add-circle-outline'" slot="start"></ion-icon>
+          {{ editandoIndex !== null ? 'Guardar cambios del ítem' : 'Agregar a receta' }}
+        </ion-button>
+        <ion-button *ngIf="editandoIndex !== null" fill="clear" color="medium" (click)="cancelarEdicionItem()">
+          Cancelar edición
         </ion-button>
       </div>
     </app-section-card>
 
-    <ng-container *ngIf="items.length>0">
-      <app-section-card titulo="Receta ({{ items.length }} ítem/s)">
+    <ng-container *ngIf="items.length > 0">
+      <app-section-card [titulo]="'Receta actual (' + items.length + ' ítem/s)'">
         <div class="items-receta vista-mobile">
           <div class="item-receta-card" *ngFor="let item of items; let i=index">
             <div class="item-receta-icono"><ion-icon name="medkit-outline"></ion-icon></div>
             <div class="item-receta-content">
-              <h4>{{ nombreItem(item) }}</h4>
-              <p>{{ item.dosis }} — {{ item.frecuencia }}</p>
-              <p>{{ item.duracion }}</p>
+              <h4>{{ nombreItem(item) }} · Cant: {{ item.cantidadTotal }}</h4>
+              <p>{{ item.dosis }} · Vía: {{ item.via }} — {{ item.frecuencia }} — {{ item.duracion }}</p>
+              <p *ngIf="item.indicaciones"><em>{{ item.indicaciones }}</em></p>
             </div>
-            <ion-button fill="clear" color="danger" (click)="eliminarItem(i)">
-              <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
-            </ion-button>
+            <div style="display: flex; gap: 4px;">
+              <ion-button fill="clear" color="primary" (click)="editarItem(i)" title="Editar ítem">
+                <ion-icon name="create-outline" slot="icon-only"></ion-icon>
+              </ion-button>
+              <ion-button fill="clear" color="danger" (click)="eliminarItem(i)" title="Quitar ítem">
+                <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+              </ion-button>
+            </div>
           </div>
         </div>
         <table class="data-table vista-table">
@@ -182,18 +368,32 @@
             <tr>
               <th>Medicamento</th>
               <th>Dosis</th>
+              <th>Vía</th>
               <th>Frecuencia</th>
               <th>Duración</th>
-              <th class="th-acciones"></th>
+              <th>Cant. Total</th>
+              <th class="th-acciones">Acciones</th>
             </tr>
           </thead>
           <tbody>
             <tr *ngFor="let item of items; let i=index">
-              <td><span class="td-principal">{{ nombreItem(item) }}</span></td>
+              <td>
+                <span class="td-principal">{{ nombreItem(item) }}</span>
+                <small *ngIf="item.indicaciones" class="td-secondary" style="display: block;">{{ item.indicaciones }}</small>
+              </td>
               <td><span class="td-principal">{{ item.dosis }}</span></td>
+              <td><span class="td-secondary">{{ item.via }}</span></td>
               <td><span class="td-secondary">{{ item.frecuencia }}</span></td>
               <td><span class="td-secondary">{{ item.duracion }}</span></td>
-              <td class="td-acciones"><ion-icon name="trash-outline" (click)="eliminarItem(i)"></ion-icon></td>
+              <td><strong>{{ item.cantidadTotal }}</strong></td>
+              <td class="td-acciones">
+                <ion-button fill="clear" size="small" color="primary" (click)="editarItem(i)" title="Editar ítem">
+                  <ion-icon name="create-outline" slot="icon-only"></ion-icon>
+                </ion-button>
+                <ion-button fill="clear" size="small" color="danger" (click)="eliminarItem(i)" title="Quitar ítem">
+                  <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+                </ion-button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -201,12 +401,19 @@
     </ng-container>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" [disabled]="items.length===0" (click)="emitir()">
-        <ion-icon name="document-text-outline" slot="start"></ion-icon>Emitir prescripción
+      <ion-button expand="block" color="primary" [disabled]="guardando || items.length === 0" (click)="emitir()">
+        <ion-spinner *ngIf="guardando" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!guardando" name="document-text-outline" slot="start"></ion-icon>
+        {{ guardando ? 'Guardando receta...' : 'Emitir y guardar prescripción' }}
       </ion-button>
-      <ion-button expand="block" fill="outline" color="medium" [disabled]="items.length===0" (click)="imprimir()">
-        <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir documento
-      </ion-button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <ion-button expand="block" fill="outline" color="warning" style="flex: 1;" [disabled]="items.length === 0" (click)="verPdfReceta(null)">
+          <ion-icon name="eye-outline" slot="start"></ion-icon>Vista previa PDF
+        </ion-button>
+        <ion-button expand="block" fill="outline" color="medium" style="flex: 1;" [disabled]="items.length === 0" (click)="imprimir(null)">
+          <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir / Descargar PDF
+        </ion-button>
+      </div>
     </div>
   </div>
 </ng-container>
@@ -216,8 +423,14 @@
   <p>Prescripción emitida</p>
   <small>{{ codigoEmitido }} — {{ items.length }} medicamento(s) prescrito(s)</small>
   <div class="botones-accion">
-    <ion-button expand="block" fill="outline" color="medium" (click)="imprimir()">
-      <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir documento
+    <ion-button expand="block" color="warning" (click)="verPdfReceta(ultimaRecetaEmitida)">
+      <ion-icon name="eye-outline" slot="start"></ion-icon>Ver Receta Médica (PDF)
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="medium" (click)="imprimir(ultimaRecetaEmitida)">
+      <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir / Descargar PDF
+    </ion-button>
+    <ion-button expand="block" fill="outline" color="primary" *ngIf="paciente?.reservaId" (click)="volverAConsulta()">
+      <ion-icon name="arrow-back-outline" slot="start"></ion-icon>Volver a Consulta Médica
     </ion-button>
     <ion-button expand="block" color="primary" (click)="finalizarAtencion()">
       <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>Finalizar atención
@@ -227,6 +440,49 @@
       <ion-icon name="list-outline" slot="start"></ion-icon>Volver al listado
     </ion-button>
   </div>
+</div>
+
+<!-- Historial de recetas del paciente (disponible siempre al seleccionar paciente y tras emitir) -->
+<div class="form-panel" *ngIf="paciente && !cargando" style="margin-top: 10px;">
+  <app-section-card [titulo]="'Historial de recetas del paciente (' + historialRecetas.length + ')'">
+    <p *ngIf="cargandoHistorial" style="margin: 0; font-size: 13px; opacity: 0.8;">Consultando recetas previas...</p>
+    <p *ngIf="!cargandoHistorial && historialRecetas.length === 0" style="margin: 0; font-size: 13px; opacity: 0.8;">
+      El asegurado no registra prescripciones médicas anteriores.
+    </p>
+    <div *ngIf="!cargandoHistorial && historialRecetas.length > 0" style="display: flex; flex-direction: column; gap: 8px;">
+      <div *ngFor="let rec of historialRecetas"
+           style="padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(238, 121, 1, 0.3); font-size: 12.5px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div>
+            <strong>{{ rec.prs_codigo }}</strong> · {{ rec.prs_fecha | date:'dd/MM/yyyy':'UTC' }} ·
+            <ion-badge [color]="rec.prs_estado === 'dispensada' ? 'success' : 'primary'">{{ rec.prs_estado }}</ion-badge>
+            <span *ngIf="rec.prs_reserva_id" style="margin-left: 6px; opacity: 0.8;">({{ formatearFicha(rec.prs_reserva_id) }})</span>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <ion-button size="small" fill="outline" color="warning" (click)="verPdfReceta(rec)">
+              <ion-icon name="eye-outline" slot="start"></ion-icon>Ver PDF
+            </ion-button>
+            <ion-button size="small" fill="outline" color="medium" (click)="imprimir(rec)">
+              <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir PDF
+            </ion-button>
+          </div>
+        </div>
+        <div *ngIf="rec.prs_diagnostico_id" style="color: #fbbf24; margin-top: 4px;">
+          Dx: {{ nombreDiagnostico(rec.prs_diagnostico_id) }}
+        </div>
+        <div style="margin-top: 4px; opacity: 0.9;">
+          Médico: {{ rec.prs_medico_nombre }}
+          <ul style="margin: 4px 0 0 16px; padding: 0;">
+            <li *ngFor="let it of rec.prs_items">
+              <strong>{{ it.itp_medicamento_nombre }}</strong> — {{ it.itp_dosis }} · Vía: {{ it.itp_via }} · {{ it.itp_frecuencia }} · {{ it.itp_duracion }}
+              <span *ngIf="it.itp_cantidad_total"> · Cant: {{ it.itp_cantidad_total }}</span>
+              <span *ngIf="it.itp_indicaciones"> ({{ it.itp_indicaciones }})</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </app-section-card>
 </div>
 
 <ion-fab vertical="bottom" horizontal="end" slot="fixed" class="fab-voz" *ngIf="!cargando && !emitida">
@@ -243,4 +499,26 @@
   </ion-fab-button>
 </ion-fab>
 </ng-container>
+
+<!-- Visor PDF de Receta Médica -->
+<div *ngIf="visorPdf as pdf" style="position: fixed; inset: 0; z-index: 9999; background: rgba(18, 14, 11, 0.86); backdrop-filter: blur(8px); display: flex; flex-direction: column; padding: 16px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px 12px 0 0; background: #2C241D; border: 1px solid rgba(238, 121, 1, 0.45); color: #F3EFE7;">
+    <strong style="font-size: 14px;">{{ pdf.titulo }}</strong>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <ion-button size="small" fill="outline" color="warning" (click)="abrirPdfNuevaPestana()">
+        <ion-icon name="open-outline" slot="start"></ion-icon>Abrir en pestaña
+      </ion-button>
+      <ion-button size="small" color="warning" (click)="descargarPdfActual()">
+        <ion-icon name="download-outline" slot="start"></ion-icon>Descargar PDF
+      </ion-button>
+      <ion-button size="small" color="medium" (click)="cerrarVisorPdf()">
+        <ion-icon name="close-outline" slot="start"></ion-icon>Cerrar
+      </ion-button>
+    </div>
+  </div>
+  <iframe
+    [src]="pdf.segura"
+    style="flex: 1; width: 100%; border: 1px solid rgba(238, 121, 1, 0.35); border-top: none; border-radius: 0 0 12px 12px; background: #1e1915;">
+  </iframe>
+</div>
 </ion-content>

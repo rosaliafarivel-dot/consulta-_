@@ -77,8 +77,18 @@ export class ReservaService {
    * Reservas de un rango de fechas (ambos extremos incluidos), directo del backend y
    * sin pasar por la caché: el calendario pide solo el mes o la semana que muestra.
    */
-  reservasEnRango(desde: string, hasta: string): Observable<Reserva[]> {
-    const params = new HttpParams().set('desde', desde).set('hasta', hasta);
+  reservasEnRango(
+    desde: string,
+    hasta: string,
+    filtros?: { especialidadId?: number | 'TODAS' | null; estado?: Reserva['rsr_estado'] | string }
+  ): Observable<Reserva[]> {
+    let params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    if (filtros?.especialidadId && filtros.especialidadId !== 'TODAS') {
+      params = params.set('especialidadId', String(filtros.especialidadId));
+    }
+    if (filtros?.estado) {
+      params = params.set('estado', filtros.estado);
+    }
     return this.http.get<{ data: Reserva[] }>(`${environment.apiUrl}/reservas`, { params }).pipe(
       map(({ data }) => data)
     );
@@ -115,17 +125,26 @@ export class ReservaService {
     );
   }
 
+  private fechaLocalHoy(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   /** Reservas de hoy que aún no fueron atendidas (creadas ya en 'confirmada', ver reservas.service.js). */
   reservasPendientesHoy(): Observable<Reserva[]> {
-    const hoy = new Date().toISOString().split('T')[0];
-    return this.listarReservas().pipe(
-      map(lista => lista.filter(r => r.rsr_fecha === hoy && r.rsr_estado === 'confirmada'))
+    const hoy = this.fechaLocalHoy();
+    return this.reservasEnRango(hoy, hoy).pipe(
+      map(lista => lista.filter(r => r.rsr_estado === 'confirmada' || r.rsr_estado === 'pendiente'))
     );
+  }
+
+  invalidarCache(): void {
+    if (this._reservas$) this.refrescar();
   }
 
   /** Busca la reserva de hoy (confirmada, aún no atendida) para un asegurado, si existe. */
   reservaDeHoyPorPaciente(personaId: number): Observable<Reserva | undefined> {
-    const hoy = new Date().toISOString().split('T')[0];
+    const hoy = this.fechaLocalHoy();
     return this.listarReservas().pipe(
       map(lista => lista.find(r => r.rsr_persona_id === personaId && r.rsr_fecha === hoy && r.rsr_estado === 'confirmada'))
     );

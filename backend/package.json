@@ -57,6 +57,7 @@
     "pdf-lib": "^1.17.1",
     "puppeteer-core": "24.31.0",
     "qrcode-generator": "2.0.4",
+    "socket.io": "^4.8.4",
     "typescript": "5.9.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yauzl": "2.10.0",

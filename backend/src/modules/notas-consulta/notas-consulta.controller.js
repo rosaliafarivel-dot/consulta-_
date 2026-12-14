@@ -7,7 +7,7 @@ const crear = asyncHandler(async (req, res) => {
     pacienteId, reservaId,
     subjetivo, objetivo, analisis, plan, diagnosticoId, diagnosticoTipo, indicaciones,
     peso, talla, perimetroCefalico, temperatura, presionArterial, saturacion,
-    frecuenciaCardiaca, frecuenciaRespiratoria,
+    frecuenciaCardiaca, frecuenciaRespiratoria, observaciones,
   } = req.body || {};
 
   const tieneSoap = subjetivo || objetivo || analisis || plan;
@@ -23,14 +23,14 @@ const crear = asyncHandler(async (req, res) => {
     pacienteId, reservaId,
     subjetivo, objetivo, analisis, plan, diagnosticoId, diagnosticoTipo, indicaciones,
     peso, talla, perimetroCefalico, temperatura, presionArterial, saturacion,
-    frecuenciaCardiaca, frecuenciaRespiratoria,
+    frecuenciaCardiaca, frecuenciaRespiratoria, observaciones,
   });
   res.status(201).json({ data });
 });
 
 const listar = asyncHandler(async (req, res) => {
-  const { pacienteId, reservaId } = req.query;
-  res.json({ data: await service.listar({ pacienteId, reservaId }) });
+  const { pacienteId, reservaId, reservaIds } = req.query;
+  res.json({ data: await service.listar({ pacienteId, reservaId, reservaIds }) });
 });
 
 module.exports = {

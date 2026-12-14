@@ -41,12 +41,16 @@ export interface ItemPrescripcion {
   itp_frecuencia: string;
   itp_duracion: string;
   itp_via: string;
+  itp_cantidad_total?: string | null;
+  itp_indicaciones?: string | null;
 }
 
 export interface Prescripcion {
   prs_id: number;
   prs_codigo: string;
   prs_paciente_id: number | null;
+  prs_reserva_id?: number | null;
+  prs_nota_consulta_id?: number | null;
   prs_paciente_nombre: string;
   prs_medico_nombre: string;
   prs_diagnostico_id: number | null;

@@ -11,14 +11,14 @@
   <div class="filtros-barra" style="align-items: flex-end; gap: 10px; flex-wrap: wrap;">
     <ion-item class="filtro-item" style="flex: 2; min-width: 220px;">
       <ion-label position="stacked">Especialidad</ion-label>
-      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Todas las especialidades" interface="action-sheet" [disabled]="cargandoEspecialidades">
-        <ion-select-option [value]="null">Todas las especialidades</ion-select-option>
+      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" interface="action-sheet" [disabled]="cargandoEspecialidades">
+        <ion-select-option value="TODAS">Todas las especialidades</ion-select-option>
         <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="filtro-item" style="flex: 1; min-width: 150px;">
       <ion-label position="stacked">Fecha</ion-label>
-      <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
+      <ion-input type="date" [(ngModel)]="fechaValidacion" (ngModelChange)="onFechaChange()"></ion-input>
     </ion-item>
     <div style="padding-bottom: 4px;">
       <ion-button size="small" fill="outline" color="warning" (click)="cargarPacientesAtendidos()" [disabled]="cargandoPacientes">
@@ -29,8 +29,8 @@
   </div>
 
   <p class="conteo-fichas">
-    {{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy
-    {{ especialidadId ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
+    {{ pacientesAtendidos.length }} paciente(s) admitido(s) el {{ fechaValidacion | date:'dd/MM/yyyy':'UTC' }}
+    {{ especialidadId !== 'TODAS' ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
   </p>
 
   <div class="cargando-contenedor" *ngIf="cargandoPacientes">
@@ -45,9 +45,15 @@
             <ion-icon name="person-outline"></ion-icon>
           </div>
           <div class="card-item-content">
-            <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
-            <p class="card-item-sub">{{ p.especialidadNombre }} · CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-            <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
+            <h3 class="card-item-titulo">{{ p.numeroFicha }} · {{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
+            <p class="card-item-sub">
+              <ion-badge color="medium" style="margin-right: 6px;">{{ p.especialidadNombre }}</ion-badge>
+              Matrícula: {{ p.matricula }} · CI: {{ p.ci }}
+            </p>
+            <p class="card-item-meta">
+              Consultorio: {{ p.consultorioNombre }} ·
+              <ion-badge [color]="p.estadoColor">{{ p.estadoEtiqueta }}</ion-badge>
+            </p>
           </div>
           <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
         </div>
@@ -59,25 +65,32 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Especialidad</th>
-          <th>Consultorio</th>
+          <th>N° Ficha</th>
           <th>Hora</th>
+          <th>Especialidad</th>
+          <th>Matrícula</th>
           <th>Paciente</th>
-          <th>CI</th>
-          <th>Tipo</th>
+          <th>Consultorio</th>
+          <th>Estado</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-          <td><span class="td-principal">{{ p.especialidadNombre }}</span></td>
-          <td><span class="td-secondary">{{ p.consultorioNombre }}</span></td>
+          <td><strong>{{ p.numeroFicha }}</strong></td>
           <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
+          <td><ion-badge color="medium">{{ p.especialidadNombre }}</ion-badge></td>
+          <td><span class="td-secondary">{{ p.matricula }}</span></td>
           <td class="td-paciente">
             <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
-            <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
+            <div>
+              <span class="td-principal">{{ p.nombreCompleto }}</span>
+              <small class="td-secondary" style="display: block;">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</small>
+            </div>
           </td>
-          <td><span class="td-secondary">{{ p.ci }}</span></td>
-          <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
+          <td><span class="td-secondary">{{ p.consultorioNombre }}</span></td>
+          <td>
+            <ion-badge [color]="p.estadoColor">{{ p.estadoEtiqueta }}</ion-badge>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -85,7 +98,7 @@
 
   <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
     <ion-icon name="heart-outline"></ion-icon>
-    <p>No hay pacientes admitidos hoy{{ especialidadId ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
+    <p>No hay pacientes admitidos el {{ fechaValidacion | date:'dd/MM/yyyy':'UTC' }}{{ especialidadId !== 'TODAS' ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
   </div>
 </ng-container>
 
@@ -146,11 +159,19 @@
           <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
         </div>
 
-        <app-form-field label="Presión arterial" [control]="form.controls['presionArterial']" hint="Formato sistólica/diastólica, ej. 120/80">
-          <ion-input type="text" inputmode="numeric" appMask="bp" formControlName="presionArterial" placeholder="120/80"></ion-input>
+        <app-form-field label="Presión sistólica (mmHg)" [control]="form.controls['presionSistolica']" hint="Rango lógico 60 – 260 (Normal 90 – 139)">
+          <ion-input type="number" inputmode="numeric" formControlName="presionSistolica" placeholder="Ej: 120"></ion-input>
+        </app-form-field>
+
+        <app-form-field
+          label="Presión diastólica (mmHg)"
+          [control]="form.controls['presionDiastolica']"
+          [error]="form.touched && form.errors?.['presionIncompleta'] ? 'Complete ambas presiones (sistólica y diastólica)' : (form.touched && form.errors?.['presionInvertida'] ? 'La diastólica debe ser menor que la sistólica' : null)"
+          hint="Rango lógico 30 – 160 (Normal 60 – 89)">
+          <ion-input type="number" inputmode="numeric" formControlName="presionDiastolica" placeholder="Ej: 80"></ion-input>
         </app-form-field>
         <div class="sev-fila" *ngIf="severidadPA() as t">
-          <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
+          <app-status-chip [tono]="t" [texto]="'PA ' + form.value.presionArterial + ' · ' + textoTono(t)"></app-status-chip>
         </div>
 
         <app-form-field label="Saturación O₂ (%)" [control]="form.controls['saturacion']" hint="Normal ≥ 95 %">
@@ -173,13 +194,17 @@
         <div class="sev-fila" *ngIf="severidad('fr', form.value.frecuenciaRespiratoria) as t">
           <app-status-chip [tono]="t" [texto]="textoTono(t)"></app-status-chip>
         </div>
+
+        <app-form-field label="Observaciones" [control]="form.controls['observaciones']" hint="Notas de triage o enfermería (máx. 500 caracteres)">
+          <ion-textarea formControlName="observaciones" rows="2" autoGrow placeholder="Ej: Paciente en reposo 5 minutos, refiere cefalea leve..."></ion-textarea>
+        </app-form-field>
       </app-section-card>
 
       <div class="botones-accion">
-        <ion-button expand="block" (click)="guardar()">
-          <ion-icon name="save-outline" slot="start"></ion-icon>Guardar signos vitales
+        <ion-button expand="block" [disabled]="guardando" (click)="guardar()">
+          <ion-icon name="save-outline" slot="start"></ion-icon>{{ guardando ? 'Guardando...' : 'Guardar signos vitales' }}
         </ion-button>
-        <ion-button expand="block" fill="clear" (click)="nuevo()">Limpiar</ion-button>
+        <ion-button expand="block" fill="clear" [disabled]="guardando" (click)="nuevo()">Limpiar</ion-button>
       </div>
 
     </form>

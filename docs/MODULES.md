@@ -2,13 +2,14 @@
 
 > Inventario verificado por carpetas/rutas el 2026-12-08. "Páginas" = archivos `*.page.ts` en el feature. La madurez funcional de cada módulo es **[POR CONFIRMAR]** salvo Cotizaciones.
 
-## Frontend (`frontend/src/app/features/`, 34 módulos)
+## Frontend (`frontend/src/app/features/`, 35 módulos)
 | Ruta | Feature | Páginas | Notas |
 |---|---|---|---|
 | `/login` | `auth` | 1 | Pública |
 | `/landing`, `/perfil` | `landing`, `perfil` | 1, 1 | |
 | `/seguridad`, `/configurar` | `seguridad`, `configurar` | 5, 4 | Usuarios/roles/permisos |
 | `/afiliacion` | `afiliacion` | 14 | Personas, empresas, afiliaciones |
+| `/fichaje` | `fichaje` | 7 | Nativo Angular (`mdl_id = 41`); reutiliza `ReservaVistasModule` y `PersonalSaludVistasModule` + Socket.IO |
 | `/reserva-fichas`, `/consulta-externa` | | 11, 9 | Dictado IA/voz en consulta |
 | `/cotizaciones` | `cotizaciones` | 7 | **Ver §Cotizaciones** |
 | `/portal-empleador`, `/verificar/documento/:uuid` | dentro de `cotizaciones/` | — | Públicas, paleta propia |

@@ -56,7 +56,17 @@ function renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatri
   const empresaNombre = paciente?.empleador?.razonSocial || titularEmpresa || 'AFILIACIÓN INSTITUCIONAL';
   const lugarFunciones = ic.lugarFunciones || 'LA PAZ';
   const numeroDm11 = ic.numeroDm11 || ic.codigoDerivacion || `DM11-${new Date(ic.fechaSolicitud).getFullYear()}-${String(ic.id).padStart(5, '0')}`;
-  const tipoAt = String(ic.tipoAtencionDm11 || 'VALORACION').toUpperCase();
+  const etiquetasTipo = {
+    CONSULTA_EXTERNA: 'CONSULTA EXTERNA',
+    CONSULTA_ESTUDIOS: 'CONSULTA + ESTUDIOS',
+    PROCEDIMIENTO: 'PROCEDIMIENTO MÉDICO',
+    VALORACION: 'VALORACIÓN',
+    CONTROL: 'CONTROL',
+    ESTUDIO: 'ESTUDIO / EXAMEN',
+    TRANSFERENCIA: 'TRANSFERENCIA',
+  };
+  const tipoAtRaw = String(ic.tipoAtencionDm11 || 'CONSULTA_EXTERNA').toUpperCase();
+  const tipoAt = etiquetasTipo[tipoAtRaw] || tipoAtRaw.replace(/_/g, ' ');
   const lineaPrestacion = String(ic.motivo || '').trim()
     || `${tipoAt} POR ESPECIALIDAD - ${(ic.especialidad?.nombre || c?.especialidadNombre || '').toUpperCase()}`;
 
@@ -190,10 +200,8 @@ function renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatri
     </div>` : ''}
 
     <div class="garantia-badge">
-      <strong>GARANTÍA EN ADMISIONES / ARCHIVO Y DOCUMENTOS QUE LLEVA EL PACIENTE:</strong>
-      ${carpeta?.carnetRetenido
-        ? `Carnet dejado en garantía N° <strong>${esc(carpeta.numeroDocumentoCarnet || paciente?.numeroDocumento || '')}</strong> (Carpeta ${esc(carpeta.numeroCarpeta)}). `
-        : (carpeta?.numeroCarpeta ? `Carpeta Base: <strong>${esc(carpeta.numeroCarpeta)}</strong>. ` : '')}
+      <strong>DOCUMENTOS QUE LLEVA EL PACIENTE:</strong>
+      ${carpeta?.numeroCarpeta ? `Carpeta Base: <strong>${esc(carpeta.numeroCarpeta)}</strong>. ` : ''}
       Documentos adjuntos: ${esc(ic.documentosAdjuntos || 'Estudios/Laboratorio/Placas y Carnet de Asegurado')}.
     </div>
 
@@ -206,15 +214,17 @@ function renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatri
     <div class="firmas-grid">
       <div class="firma-col">
         <div style="height:22px;"></div>
-        Jefe Médico Regional
+        Médico Solicitante<br />
+        <small style="font-weight:600; color:#475569;">${esc(ic.medicoSolicitante)}</small>
       </div>
       <div class="firma-col">
-        <div class="sello-adm">ADMISIONES · VIGENCIA DE DERECHOS</div><br />
-        Encargado / Auxiliar de Admisiones
+        <div class="sello-adm">AUTORIZACIÓN · JEFATURA MÉDICA</div><br />
+        Jefatura Médica
       </div>
       <div class="firma-col">
         <div style="height:22px;"></div>
-        Administrador Regional
+        Asegurado<br />
+        <small style="font-weight:600; color:#475569;">${esc(nombrePaciente)}</small>
       </div>
     </div>
   </div>
@@ -283,12 +293,11 @@ function renderizarTransferenciaHtml({ ic, paciente, titularMatricula, titularNo
       <th>Peso / Talla / SatO₂:</th><td>${esc(ultimaNota.peso || '—')} kg · ${esc(ultimaNota.talla || '—')} cm · ${esc(ultimaNota.saturacion || '—')}%</td></tr>
     </table>` : ''}
 
-    <div class="sec">Motivo Clínico de Transferencia y File Entregado</div>
+    <div class="sec">Motivo Clínico de Transferencia y Documentos Adjuntos</div>
     <div class="motivo-box">${esc(ic.motivo)}</div>
     <div class="garantia">
-      <strong>FILE ENTREGADO Y GARANTÍA DE CARNET (PLAZO 15 DÍAS):</strong>
-      ${carpeta?.carnetRetenido ? `Carnet retenido en garantía N° <strong>${esc(carpeta.numeroDocumentoCarnet || '')}</strong> · ` : ''}
-      File / Documentos: ${esc(carpeta?.fileEntregadoDetalle || ic.documentosAdjuntos || 'Historia Clínica Base + Estudios/Placas')}.
+      <strong>DOCUMENTOS ADJUNTOS:</strong>
+      ${esc(ic.documentosAdjuntos || 'Resumen Clínico + Estudios/Placas')}.
     </div>
 
     <div class="firmas">
@@ -299,88 +308,6 @@ function renderizarTransferenciaHtml({ ic, paciente, titularMatricula, titularNo
   </div>
 </body>
 </html>`;
-}
-
-async function comprobanteGarantiaCarnet(carpetaId, usuario = null) {
-  const id = Number(carpetaId);
-  if (!Number.isSafeInteger(id) || id < 1) {
-    throw new ApiError(400, 'identificador_invalido', 'Identificador de carpeta/garantía inválido.');
-  }
-  const c = await prisma.carpetaGarantiaCarnet.findUnique({
-    where: { id },
-    include: { persona: { include: INCLUDE_PACIENTE } },
-  });
-  if (!c) {
-    throw new ApiError(404, 'registro_no_encontrado', 'El registro de carpeta/garantía no existe.');
-  }
-  const paciente = c.persona ? mapPaciente(c.persona) : null;
-  const logoUrl = await obtenerLogo();
-  const limite = c.fechaLimiteRetorno || (c.fechaRetencion ? new Date(new Date(c.fechaRetencion).getTime() + 15 * 86400000) : null);
-  const devuelto = !c.carnetRetenido && c.estadoCarpeta === 'DEVUELTA';
-
-  return sqlDeRegistro(prisma, 'carpetaGarantiaCarnet', { id: c.id }, () => registro.emitir({
-    origen: 'CONSULTA_EXTERNA_GARANTIA',
-    referencia: String(c.id),
-    empresaId: null,
-    gestion: new Date(c.fechaApertura).getFullYear(),
-    tipo: 'COMPROBANTE_GARANTIA_CARNET',
-    titulo: `Comprobante de Garantía de Carnet y File (${c.numeroCarpeta})`,
-    revision: registro.revisionDe({ id: c.id, carnetRetenido: c.carnetRetenido, estadoCarpeta: c.estadoCarpeta, fechaDevolucion: c.fechaDevolucion }),
-    usuarioId: usuario?.id ?? null,
-    nombre: `Comprobante_Garantia_${c.numeroCarpeta}_${c.id}.pdf`,
-    renderizar: async () => htmlPdf(`<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Comprobante Garantía ${esc(c.numeroCarpeta)}</title>
-  <style>
-    @page { size: letter portrait; margin: 16mm; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #1f2937; }
-    .card { max-width: 660px; margin: 0 auto; border: 2px solid #221C17; border-radius: 6px; padding: 16px 20px; }
-    .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #EE7901; padding-bottom: 10px; margin-bottom: 12px; }
-    .head img { width: 46px; }
-    h1 { font-size: 14px; margin: 0; color: #221C17; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-    th, td { border: 1px solid #d6cec2; padding: 6px 8px; text-align: left; }
-    th { background: #FAF7F2; width: 34%; }
-    .estado { padding: 8px 12px; border-radius: 4px; font-weight: 800; text-align: center; margin: 10px 0; border: 1.5px solid ${devuelto ? '#15803d' : '#d97706'}; background: ${devuelto ? '#f0fdf4' : '#fffbeb'}; color: ${devuelto ? '#166534' : '#92400e'}; }
-    .firmas { display: flex; justify-content: space-between; margin-top: 34px; text-align: center; }
-    .firma { border-top: 1px solid #31271F; width: 42%; padding-top: 5px; font-size: 10px; font-weight: 700; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="head">
-      <div style="display:flex;align-items:center;gap:10px;">
-        ${logoUrl ? `<img src="${logoUrl}" alt="CSCyRA" />` : ''}
-        <div>
-          <h1>CAJA DE SALUD DE CAMINOS Y R.A. — ADMISIONES / ARCHIVO</h1>
-          <small style="color:#746354;font-weight:700;">CONSTANCIA DE ENTREGA DE FILE Y GARANTÍA DE CARNET</small>
-        </div>
-      </div>
-      <strong style="color:#C46000;">${esc(c.numeroCarpeta)}</strong>
-    </div>
-    <div class="estado">
-      ${devuelto ? 'CICLO CERRADO: FILE RETORNADO Y CARNET DEVUELTO AL ASEGURADO' : 'CARNET EN GARANTÍA EN ARCHIVO / ADMISIONES (PLAZO MÁX. 15 DÍAS)'}
-    </div>
-    <table>
-      <tr><th>Asegurado / Paciente:</th><td><strong>${esc(paciente?.nombreCompleto || '—')}</strong></td></tr>
-      <tr><th>Matrícula / Cobertura:</th><td>${esc(paciente?.matricula || 'S/N')} · ${esc(paciente?.derechos?.motivo || '')}</td></tr>
-      <tr><th>N° Carnet en Garantía:</th><td><strong>${esc(c.numeroDocumentoCarnet || paciente?.numeroDocumento || '—')}</strong> (${esc(c.motivoRetencion || 'GARANTÍA DE FILE')})</td></tr>
-      <tr><th>File / Documentación Entregada:</th><td>${esc(c.fileEntregadoDetalle || 'Historia Clínica Base / Ficha Clínica')}</td></tr>
-      <tr><th>Fecha de Entrega:</th><td>${esc(dia(c.fechaRetencion || c.fechaApertura))} · <strong>Fecha Límite Retorno:</strong> ${esc(dia(limite))}</td></tr>
-      ${devuelto ? `<tr><th>Fecha Devolución Carnet:</th><td><strong>${esc(dia(c.fechaDevolucion))}</strong> · File Devuelto: SÍ</td></tr>` : ''}
-      ${c.informeRecibido ? `<tr><th>Informe Externo Recibido:</th><td>${esc(c.informeRecibido)}</td></tr>` : ''}
-    </table>
-    <p style="font-size:10px;color:#4b5563;">El asegurado deja su Carnet como garantía única para el retiro del File / atención externa y lo recupera inmediatamente al retornar el File junto con el informe del médico externo en el plazo de 15 días.</p>
-    <div class="firmas">
-      <div class="firma">Asegurado / Quién Retira y Retorna</div>
-      <div class="firma">Ventanilla Admisiones / Archivo CSCyRA</div>
-    </div>
-  </div>
-</body>
-</html>`),
-  }));
 }
 
 function renderizarBoletaInternaHtml({ ic, paciente, origen, carpeta, logoUrl }) {
@@ -519,7 +446,7 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
         ? `Form. DM-11 Solicitud de Atención Externa (${ic.especialidad?.nombre || ''})`
         : `Boleta de Interconsulta Interna (${ic.especialidad?.nombre || ''})`,
     revision: registro.revisionDe(snapshot),
-    versionPlantilla: esExterna ? '2' : '1',
+    versionPlantilla: esExterna ? '3' : '1',
     usuarioId: usuario?.id ?? null,
     nombre: `${esTransferencia ? 'Transferencia' : esExterna ? 'Form_DM11' : 'Interconsulta'}_${codigo}.pdf`,
     renderizar: async () => htmlPdf(
@@ -532,4 +459,4 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
   }));
 }
 
-module.exports = { hojaDerivacion, comprobanteGarantiaCarnet };
+module.exports = { hojaDerivacion };

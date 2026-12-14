@@ -1,12 +1,14 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, Subscription, switchMap, timer } from 'rxjs';
 import { LaboratorioService, SolicitudLab, EstudioLab } from '../../../core/services/laboratorio.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
 import { MedicoService } from '../../../core/services/medico.service';
 import { Medico } from '../../../core/models/medico.model';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
-import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
+import { PacienteContexto, PacienteContextoService } from '../../../core/services/paciente-contexto.service';
 
 @Component({
   standalone: false,
@@ -47,6 +49,8 @@ export class CeLaboratorioPage implements OnInit, OnDestroy {
   // Búsqueda de estudios
   terminoBusquedaEstudio = '';
   estudiosSugeridos: EstudioLab[] = [];
+  pacienteContextoActual: PacienteContexto | null = null;
+  private queryParamsSub?: Subscription;
 
   form: {
     paciente: string; ci: string; medicoSolicitante: string;
@@ -58,16 +62,38 @@ export class CeLaboratorioPage implements OnInit, OnDestroy {
     private labService: LaboratorioService,
     private padron: PadronService,
     private medicoService: MedicoService,
+    private authService: AuthService,
     private toastService: ToastService,
-    private pacienteContexto: PacienteContextoService
+    private pacienteContexto: PacienteContextoService,
+    private route: ActivatedRoute,
+    private router: Router
   ) {}
 
   ngOnInit(): void {
     this.cargarListado();
     this.cargarCatalogos();
+    this.queryParamsSub = this.route.queryParamMap.subscribe(qp => {
+      this.pacienteContextoActual = this.pacienteContexto.pacienteActual;
+      if (qp.get('nuevo') === '1' && this.pacienteContextoActual && this.vista !== 'nuevo') {
+        this.abrirNuevo();
+      }
+    });
+  }
+
+  ionViewWillEnter(): void {
+    this.pacienteContextoActual = this.pacienteContexto.pacienteActual;
+    const qp = this.route.snapshot.queryParamMap;
+    if (
+      qp.get('nuevo') === '1' &&
+      this.pacienteContextoActual &&
+      (this.vista !== 'nuevo' || this.form.ci !== this.pacienteContextoActual.ci)
+    ) {
+      this.abrirNuevo();
+    }
   }
 
   ngOnDestroy(): void {
+    this.queryParamsSub?.unsubscribe();
     this.consultaPaciente?.unsubscribe();
     this.consultaListado?.unsubscribe();
     this.consultaCatalogos?.unsubscribe();
@@ -99,6 +125,9 @@ export class CeLaboratorioPage implements OnInit, OnDestroy {
         this.catalogoEstudios = catalogo;
         this.medicosLista = medicos;
         this.cargandoCatalogos = false;
+        if (this.vista === 'nuevo' && !this.medicoEncontrado && !this.form.medicoSolicitante) {
+          this.autoseleccionarMedicoSesion();
+        }
       },
       error: () => { this.cargandoCatalogos = false; this.errorCatalogos = true; },
     });
@@ -129,18 +158,36 @@ export class CeLaboratorioPage implements OnInit, OnDestroy {
     this.terminoBusquedaEstudio = '';
     this.vista = 'nuevo';
 
-    // Si hay un paciente en atención (admitido desde el dashboard/admisión), se precarga
+    // Si hay un paciente en atención (admitido desde el dashboard/admisión/consulta), se precarga
     // en vez de forzar a buscarlo de nuevo por CI.
     const paciente = this.pacienteContexto.pacienteActual;
+    this.pacienteContextoActual = paciente;
     if (paciente) {
       this.form.ci = paciente.ci;
       this.form.paciente = paciente.nombreCompleto;
       this.estadoBusqueda = 'encontrado';
-      this.consultaPaciente = this.padron.buscarPorDocumento(paciente.ci).subscribe({
+      const buscar$ = paciente.id
+        ? this.padron.obtenerPaciente(paciente.id)
+        : this.padron.buscarPorDocumento(paciente.ci);
+      this.consultaPaciente = buscar$.subscribe({
         next: encontrado => (this.pacienteEncontrado = encontrado ?? null),
         error: () => (this.pacienteEncontrado = null)
       });
     }
+    this.autoseleccionarMedicoSesion();
+  }
+
+  private autoseleccionarMedicoSesion(): void {
+    const usuario = this.authService.obtenerUsuarioActual();
+    if (!usuario) return;
+    const med = this.medicosLista.find(m => m.mdc_usuario_id === usuario.srs_id);
+    if (med) {
+      this.seleccionarMedico(med);
+    }
+  }
+
+  volverAConsulta(): void {
+    this.router.navigate(['/consulta-externa/consulta']);
   }
 
   volver(): void {

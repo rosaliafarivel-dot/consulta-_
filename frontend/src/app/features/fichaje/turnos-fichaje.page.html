@@ -1,0 +1,20 @@
+<div class="fichaje-topbar">
+  <strong>Fichaje y Emisión de Turnos</strong>
+  <div class="acciones">
+    <ion-button size="small" [fill]="vista === 'emitir' ? 'solid' : 'outline'" (click)="vista = 'emitir'">Emitir ficha</ion-button>
+    <ion-button size="small" [fill]="vista === 'agenda' ? 'solid' : 'outline'" (click)="vista = 'agenda'">Turnos / Agenda</ion-button>
+    <ion-button size="small" [fill]="vista === 'extra' ? 'solid' : 'outline'" (click)="vista = 'extra'">Cupos extraordinarios</ion-button>
+    <ion-button size="small" fill="clear" routerLink="/fichaje/signos-vitales">Ir a cola de signos</ion-button>
+  </div>
+</div>
+<div class="fichaje-kpis" *ngIf="indicadores as ind">
+  <span class="kpi-pill">Atendidas hoy: <strong>{{ ind.citasAtendidas }}</strong></span>
+  <span class="kpi-pill">Inasistencias hoy: <strong>{{ ind.inasistencias }}</strong></span>
+  <span class="kpi-pill">Ocupación del día: <strong>{{ (ind.tasaOcupacion * 100) | number:'1.0-0' }}%</strong></span>
+  <span class="kpi-pill">Consultorios en atención: <strong>{{ consultoriosOcupados }}</strong></span>
+</div>
+<div class="fichaje-stage">
+  <app-nueva-reserva *ngIf="vista === 'emitir'"></app-nueva-reserva>
+  <app-agenda *ngIf="vista === 'agenda'"></app-agenda>
+  <app-cupos-extra *ngIf="vista === 'extra'" [coordinacion]="false"></app-cupos-extra>
+</div>

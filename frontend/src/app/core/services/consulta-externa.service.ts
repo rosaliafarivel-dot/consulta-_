@@ -1,18 +1,16 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
-import { Observable, Subject } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { CarpetaGarantiaCarnet, ConsultorExterno } from '../models/clinico.model';
+import { CarpetaGarantiaCarnet, ConsultorExterno, Interconsulta } from '../models/clinico.model';
 import { Paciente } from '../models/persona.model';
-import { Reserva } from '../models/reserva.model';
 
 export interface EstadoAfiliadoConsulta {
   paciente: Paciente;
   numeroCarpetaSugerido: string;
   carpetaActiva: CarpetaGarantiaCarnet | null;
   historialCarpetas: CarpetaGarantiaCarnet[];
-  requiereCarnetGarantiaObligatorio: boolean;
   esPrimeraVez: boolean;
   cicloPasos?: {
     afiliadoVerificado: boolean;
@@ -20,9 +18,24 @@ export interface EstadoAfiliadoConsulta {
     carpetaAbierta: boolean;
     consultaRegistrada: boolean;
     derivacionEmitida: boolean;
-    carnetRetenidoPendiente: boolean;
-    cicloCerradoDevolucion: boolean;
   };
+  ultimaAtencionDiagnostico?: {
+    notaId: number;
+    fecha: string;
+    subjetivo?: string | null;
+    objetivo?: string | null;
+    analisis?: string | null;
+    plan?: string | null;
+    indicaciones?: string | null;
+    diagnosticoId?: number | null;
+    diagnosticoCodigo?: string | null;
+    diagnosticoNombre?: string | null;
+    diagnosticoTipo?: string | null;
+    reservaId?: number | null;
+    especialidadId?: number | null;
+    especialidadNombre?: string | null;
+    medicoNombre?: string | null;
+  } | null;
   interconsultas: Array<{
     itc_id: number;
     itc_especialidad_nombre: string;
@@ -36,42 +49,25 @@ export interface EstadoAfiliadoConsulta {
   }>;
   cantidadNotasPrevias: number;
   cantidadEstudiosRecientes: number;
+  alergias?: Array<{
+    id: number;
+    tipo: string;
+    sustancia: string;
+    reaccion?: string | null;
+    gravedad: 'leve' | 'moderada' | 'grave' | string;
+    observaciones?: string | null;
+  }>;
 }
 
 @Injectable({ providedIn: 'root' })
 export class ConsultaExternaService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiUrl}/consulta-externa`;
-  private readonly _cambiosGarantia = new Subject<void>();
-  /** Emite cada vez que se retiene o devuelve un carnet en garantía. */
-  readonly cambiosGarantia$ = this._cambiosGarantia.asObservable();
 
   obtenerEstadoAfiliado(personaId: number): Observable<EstadoAfiliadoConsulta> {
     return this.http
       .get<{ data: EstadoAfiliadoConsulta }>(`${this.base}/afiliado/${personaId}/estado`)
       .pipe(map(({ data }) => data));
-  }
-
-  admisionDirectaAfiliado(payload: {
-    personaId: number;
-    especialidadId?: number | null;
-    entregarFichaClinica: boolean;
-    carnetRetenido: boolean;
-    numeroDocumentoCarnet?: string;
-    fileEntregadoDetalle?: string;
-    observaciones?: string;
-  }): Observable<{
-    paciente: Paciente;
-    reserva: Reserva;
-    carpeta: CarpetaGarantiaCarnet;
-    especialidad: { spc_id: number; spc_codigo: string | null; spc_nombre: string };
-  }> {
-    return this.http
-      .post<{ data: any }>(`${this.base}/admision-directa`, payload)
-      .pipe(
-        map(({ data }) => data),
-        tap(() => this._cambiosGarantia.next())
-      );
   }
 
   emitirSolicitudDm11(payload: {
@@ -82,69 +78,16 @@ export class ConsultaExternaService {
     especialidadDestinoId?: number | null;
     especialidadOrigenId?: number | null;
     medicoSolicitante: string;
-    tipoAtencionDm11: 'VALORACION' | 'CONTROL' | 'ESTUDIO' | 'TRANSFERENCIA';
+    tipoAtencionDm11: 'CONSULTA_EXTERNA' | 'CONSULTA_ESTUDIOS' | 'PROCEDIMIENTO' | 'VALORACION' | 'CONTROL' | 'ESTUDIO' | 'TRANSFERENCIA';
     motivo?: string;
     lugarFunciones?: string;
     documentosAdjuntos?: string;
-    fileEntregadoDetalle?: string;
-    carnetRetenido: boolean;
-    numeroDocumentoCarnet?: string;
-    urgente?: boolean;
-  }): Observable<{ interconsulta: any; carpeta: CarpetaGarantiaCarnet }> {
-    return this.http
-      .post<{ data: any }>(`${this.base}/dm11/emitir`, payload)
-      .pipe(
-        map(({ data }) => data),
-        tap(() => this._cambiosGarantia.next())
-      );
-  }
-
-  listarCarpetasGarantia(soloRetenidos = false, personaId?: number): Observable<CarpetaGarantiaCarnet[]> {
-    let params = new HttpParams();
-    if (soloRetenidos) params = params.set('soloRetenidos', 'true');
-    if (personaId != null) params = params.set('personaId', String(personaId));
-    return this.http
-      .get<{ data: CarpetaGarantiaCarnet[] }>(`${this.base}/carpetas-garantia`, { params })
-      .pipe(map(({ data }) => data));
-  }
-
-  abrirCarpetaGarantia(payload: {
-    personaId: number;
-    reservaId?: number | null;
-    entregarFichaClinica?: boolean;
     carnetRetenido?: boolean;
-    numeroDocumentoCarnet?: string;
-    motivoRetencion?: string;
-    fileEntregadoDetalle?: string;
-    observaciones?: string;
-  }): Observable<CarpetaGarantiaCarnet> {
+    urgente?: boolean;
+  }): Observable<{ interconsulta: Interconsulta; carpeta: CarpetaGarantiaCarnet | null }> {
     return this.http
-      .post<{ data: CarpetaGarantiaCarnet }>(`${this.base}/carpetas-garantia/abrir`, payload)
-      .pipe(
-        map(({ data }) => data),
-        tap(() => this._cambiosGarantia.next())
-      );
-  }
-
-  devolverCarnetGarantia(
-    carpetaId: number,
-    payload: { fileDevuelto?: boolean; informeRecibido?: string; observaciones?: string } | string = {}
-  ): Observable<CarpetaGarantiaCarnet> {
-    const body = typeof payload === 'string' ? { observaciones: payload, fileDevuelto: true } : payload;
-    return this.http
-      .post<{ data: CarpetaGarantiaCarnet }>(`${this.base}/carpetas-garantia/${carpetaId}/devolver-carnet`, body)
-      .pipe(
-        map(({ data }) => data),
-        tap(() => this._cambiosGarantia.next())
-      );
-  }
-
-  descargarComprobanteGarantiaPdf(carpetaId: number): Observable<HttpResponse<Blob>> {
-    return this.http.post(
-      `${this.base}/carpetas-garantia/${carpetaId}/documentos/comprobante`,
-      {},
-      { observe: 'response', responseType: 'blob' }
-    );
+      .post<{ data: { interconsulta: Interconsulta; carpeta: CarpetaGarantiaCarnet | null } }>(`${this.base}/dm11/emitir`, payload)
+      .pipe(map(({ data }) => data));
   }
 
   listarConsultoresExternos(incluirInactivos = false): Observable<ConsultorExterno[]> {

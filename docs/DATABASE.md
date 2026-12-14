@@ -3,8 +3,8 @@
 > Verificado el 2026-12-09 (`backend/prisma/schema.prisma`, `backend/prisma/migrations/`). No se leyó ninguna base real.
 
 ## Datos generales
-- PostgreSQL + Prisma 5. Esquema: 6.412 líneas, **276 modelos**, **1 enum** (`EstadoDocumentoEmitido`: VIGENTE, SUSTITUIDO, ANULADO). Archivo auxiliar `backend/prisma/inventario-institucional.prisma`.
-- **102 migraciones** en `backend/prisma/migrations/` (de `20260911180053_fase0_fundaciones` a `20261208140000_validacion_planillas_sigep_metadatos`).
+- PostgreSQL + Prisma 5. Esquema: **280 modelos**, **1 enum** (`EstadoDocumentoEmitido`: VIGENTE, SUSTITUIDO, ANULADO). Archivo auxiliar `backend/prisma/inventario-institucional.prisma`.
+- **108 migraciones** en `backend/prisma/migrations/` (hasta `20261214170000_fichaje_nativo_integrado`).
 - Instancia local del proyecto: puerto 5433, BD `integra` (`scripts/iniciar-local.ps1`). Respaldo demo: `backend/demo/base-compartida.manifest.json` (SHA-256 y conteos; ver `docs/BASE-COMPARTIDA.md`). Las credenciales demo están en `backend/demo/accesos-demo.json`: **no copiarlas a documentación**.
 
 ## Convenciones

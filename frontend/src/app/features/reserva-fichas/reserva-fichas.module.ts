@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
+import { ReservaVistasModule } from './reserva-vistas.module';
 import { ReservaFichasPage } from './reserva-fichas.page';
 import { DashboardPage } from './dashboard/dashboard.page';
 import { NuevaReservaPage } from './nueva/nueva.page';
@@ -36,10 +37,13 @@ const routes: Routes = [
 
 @NgModule({
   declarations: [
-    ReservaFichasPage, DashboardPage,
-    NuevaReservaPage, PlanificacionPage, AgendaPage, EspecialidadesPage, ConsultoriosPage, AusenciasPage,
-    IndicadoresPage, CalendarioPage, ReporteCitasPage
+    ReservaFichasPage,
+    DashboardPage,
+    AusenciasPage,
+    IndicadoresPage,
+    CalendarioPage,
+    ReporteCitasPage,
   ],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  imports: [SharedModule, ReservaVistasModule, RouterModule.forChild(routes)]
 })
 export class ReservaFichasModule {}

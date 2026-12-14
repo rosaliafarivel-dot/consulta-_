@@ -7,84 +7,150 @@ export interface ItemRecetaPdf {
   frecuencia: string;
   duracion: string;
   via: string;
+  cantidadTotal?: string | null;
+  indicaciones?: string | null;
 }
 
 export interface DatosRecetaPdf {
   codigo: string;
   paciente: string;
+  ci?: string;
+  matricula?: string | null;
+  especialidad?: string;
   medico: string;
   fecha: string;
   diagnostico?: string;
+  alergias?: string[];
   items: ItemRecetaPdf[];
 }
 
 /**
- * Genera el PDF de una receta médica. El logo INTEGRA se dibuja como texto
- * estilizado (no hay asset de imagen del logo en el proyecto todavía);
- * reemplazar por doc.addImage() cuando exista un logo real en src/assets.
+ * Genera o previsualiza el PDF de una receta médica con diseño institucional CSCyRA.
  */
 @Injectable({ providedIn: 'root' })
 export class PdfPrescripcionService {
 
-  generar(datos: DatosRecetaPdf): void {
+  private construirDocumento(datos: DatosRecetaPdf): jsPDF {
     const doc = new jsPDF();
     const margenX = 15;
-    let y = 20;
+    let y = 18;
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.setTextColor(15, 98, 254);
-    doc.text('INTEGRA', margenX, y);
+    doc.setFontSize(18);
+    doc.setTextColor(180, 83, 9);
+    doc.text('CAJA DE SALUD DE CAMINOS Y R.A.', margenX, y);
 
-    doc.setFontSize(11);
+    doc.setFontSize(10);
     doc.setTextColor(90, 90, 90);
     doc.setFont('helvetica', 'normal');
-    doc.text('Sistema de Gestión en Salud', margenX, y + 6);
+    doc.text('INTEGRA — Receta Médica de Consulta Externa', margenX, y + 6);
 
-    y += 16;
-    doc.setDrawColor(200, 200, 200);
+    y += 14;
+    doc.setDrawColor(210, 160, 100);
     doc.line(margenX, y, 195, y);
 
-    y += 10;
-    doc.setFontSize(14);
+    y += 9;
+    doc.setFontSize(13);
     doc.setTextColor(20, 20, 20);
     doc.setFont('helvetica', 'bold');
-    doc.text('Receta Médica', margenX, y);
-    doc.setFont('helvetica', 'normal');
+    doc.text('RECETA MÉDICA', margenX, y);
     doc.setFontSize(10);
-    doc.text(datos.codigo, 195, y, { align: 'right' });
+    doc.text(`N° ${datos.codigo}`, 195, y, { align: 'right' });
 
-    y += 10;
-    doc.setFontSize(11);
-    doc.text(`Paciente: ${datos.paciente}`, margenX, y);
-    y += 6;
-    doc.text(`Médico: ${datos.medico}`, margenX, y);
-    y += 6;
-    doc.text(`Fecha: ${datos.fecha}`, margenX, y);
+    y += 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    doc.text(`Asegurado: ${datos.paciente}`, margenX, y);
+    y += 5.5;
+    const lineaIdentidad = [
+      datos.ci ? `CI: ${datos.ci}` : null,
+      datos.matricula ? `Matrícula: ${datos.matricula}` : null,
+      datos.especialidad ? `Especialidad: ${datos.especialidad}` : null,
+    ].filter(Boolean).join('   ·   ');
+    if (lineaIdentidad) {
+      doc.text(lineaIdentidad, margenX, y);
+      y += 5.5;
+    }
+    doc.text(`Médico prescriptor: ${datos.medico}`, margenX, y);
+    doc.text(`Fecha: ${datos.fecha}`, 195, y, { align: 'right' });
     if (datos.diagnostico) {
-      y += 6;
-      doc.text(`Diagnóstico: ${datos.diagnostico}`, margenX, y);
+      y += 5.5;
+      const diagLines = doc.splitTextToSize(`Diagnóstico CIE-10: ${datos.diagnostico}`, 180);
+      doc.text(diagLines, margenX, y);
+      y += (diagLines.length - 1) * 5;
     }
 
-    y += 10;
-    doc.setFont('helvetica', 'bold');
-    doc.text('Medicamentos prescritos', margenX, y);
-    y += 8;
+    if (datos.alergias && datos.alergias.length > 0) {
+      y += 7;
+      doc.setTextColor(185, 28, 28);
+      doc.setFont('helvetica', 'bold');
+      const alergiaLines = doc.splitTextToSize(`ALERTA ALERGIAS: ${datos.alergias.join(' | ')}`, 180);
+      doc.text(alergiaLines, margenX, y);
+      y += (alergiaLines.length - 1) * 5;
+      doc.setTextColor(20, 20, 20);
+      doc.setFont('helvetica', 'normal');
+    }
 
-    doc.setFont('helvetica', 'normal');
+    y += 9;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(margenX, y, 195, y);
+    y += 7;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('Rp/ Medicamentos prescritos', margenX, y);
+    y += 7;
+
+    doc.setFontSize(10);
     datos.items.forEach((item, i) => {
-      if (y > 270) {
+      if (y > 260) {
         doc.addPage();
         y = 20;
       }
       doc.setFont('helvetica', 'bold');
-      doc.text(`${i + 1}. ${item.nombre}`, margenX, y);
+      const encabezado = item.cantidadTotal
+        ? `${i + 1}. ${item.nombre}  —  Cantidad total: ${item.cantidadTotal}`
+        : `${i + 1}. ${item.nombre}`;
+      const encLines = doc.splitTextToSize(encabezado, 180);
+      doc.text(encLines, margenX, y);
+      y += encLines.length * 5;
+
       doc.setFont('helvetica', 'normal');
-      y += 6;
-      doc.text(`${item.dosis} — ${item.frecuencia} — ${item.duracion} — Vía: ${item.via}`, margenX + 5, y);
-      y += 8;
+      const detalle = `Dosis: ${item.dosis}  |  Vía: ${item.via || 'Oral'}  |  Frecuencia: ${item.frecuencia}  |  Duración: ${item.duracion}`;
+      const detLines = doc.splitTextToSize(detalle, 175);
+      doc.text(detLines, margenX + 4, y);
+      y += detLines.length * 4.8;
+
+      if (item.indicaciones) {
+        doc.setTextColor(70, 70, 70);
+        const indLines = doc.splitTextToSize(`Indicaciones: ${item.indicaciones}`, 175);
+        doc.text(indLines, margenX + 4, y);
+        y += indLines.length * 4.8;
+        doc.setTextColor(20, 20, 20);
+      }
+      y += 4;
     });
 
+    const firmaY = Math.min(272, Math.max(y + 16, 235));
+    if (firmaY > 275) {
+      doc.addPage();
+    }
+    doc.setDrawColor(160, 160, 160);
+    doc.line(125, firmaY, 190, firmaY);
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    doc.text('Firma y Sello Médico', 157.5, firmaY + 5, { align: 'center' });
+
+    return doc;
+  }
+
+  generarBlob(datos: DatosRecetaPdf): Blob {
+    const doc = this.construirDocumento(datos);
+    return doc.output('blob');
+  }
+
+  generar(datos: DatosRecetaPdf): void {
+    const doc = this.construirDocumento(datos);
     doc.save(`receta-${datos.codigo}.pdf`);
   }
 }

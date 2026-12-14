@@ -2,7 +2,7 @@ jest.mock('../../config/prisma-client', () => ({
   persona: { findFirst: jest.fn() },
   planificacionMedica: { findUnique: jest.fn(), updateMany: jest.fn() },
   ausencia: { findFirst: jest.fn() },
-  reserva: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn() },
+  reserva: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn(), create: jest.fn() },
   $transaction: jest.fn(),
 }));
 
@@ -198,5 +198,45 @@ describe('reservas.service.actualizarEstado', () => {
     await service.actualizarEstado(2, { estado: 'cancelada' }, prisma);
 
     expect(prisma.planificacionMedica.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('reservas.service.listar', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    prisma.reserva.findMany.mockResolvedValue([]);
+  });
+
+  it('omite el filtro de especialidad cuando recibe TODAS pero aplica estado si es válido', async () => {
+    await service.listar({
+      desde: '2026-12-14',
+      hasta: '2026-12-14',
+      especialidadId: 'TODAS',
+      estado: 'atendida',
+    });
+
+    expect(prisma.reserva.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          estado: 'atendida',
+          fecha: expect.objectContaining({ gte: expect.any(Date), lt: expect.any(Date) }),
+        }),
+      })
+    );
+    const callWhere = prisma.reserva.findMany.mock.calls[0][0].where;
+    expect(callWhere.especialidadId).toBeUndefined();
+  });
+
+  it('filtra por especialidadId numérico cuando se envía una especialidad específica', async () => {
+    await service.listar({
+      desde: '2026-12-14',
+      hasta: '2026-12-14',
+      especialidadId: '14',
+      estado: 'invalido',
+    });
+
+    const callWhere = prisma.reserva.findMany.mock.calls[0][0].where;
+    expect(callWhere.especialidadId).toBe(14);
+    expect(callWhere.estado).toBeUndefined();
   });
 });

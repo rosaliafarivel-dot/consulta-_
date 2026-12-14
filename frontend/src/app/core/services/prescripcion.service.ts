@@ -34,6 +34,23 @@ export class PrescripcionService {
     return this.asegurarCargado();
   }
 
+  /** Consulta puntual por HTTP (completa al responder, apta para forkJoin en bandeja e historial). */
+  consultarPrescripciones(
+    filtros?: number | { pacienteId?: number; reservaId?: number; reservaIds?: number[] }
+  ): Observable<Prescripcion[]> {
+    const params: Record<string, string> = {};
+    if (typeof filtros === 'number') {
+      params['pacienteId'] = String(filtros);
+    } else if (filtros) {
+      if (filtros.pacienteId) params['pacienteId'] = String(filtros.pacienteId);
+      if (filtros.reservaId) params['reservaId'] = String(filtros.reservaId);
+      if (filtros.reservaIds?.length) params['reservaIds'] = filtros.reservaIds.join(',');
+    }
+    return this.http.get<{ data: Prescripcion[] }>(`${environment.apiUrl}/prescripciones`, { params }).pipe(
+      map(({ data }) => data)
+    );
+  }
+
   buscarPorCodigo(codigo: string): Observable<Prescripcion | null> {
     return this.http.get<{ data: Prescripcion | null }>(`${environment.apiUrl}/prescripciones/codigo/${codigo.trim().toUpperCase()}`).pipe(
       map(({ data }) => data)

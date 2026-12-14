@@ -35,6 +35,10 @@ export interface PacienteContexto {
   reservaId: number | null;
   /** Especialidad actual de atención cuando proviene de Admisión o Worklist. */
   especialidadId?: number | null;
+  /** Última nota de consulta médica guardada en esta sesión de atención. */
+  notaConsultaId?: number | null;
+  /** Diagnóstico CIE-10 registrado en la consulta médica actual para heredar en Prescripción. */
+  diagnosticoId?: number | null;
 }
 
 /**
@@ -57,6 +61,16 @@ export class PacienteContextoService {
   /** Establece el paciente activo a partir de un registro del padrón. `reservaId` se pasa cuando la atención parte de una reserva del worklist. */
   establecerDesdePaciente(p: Paciente, reservaId: number | null = null, especialidadId: number | null = null): void {
     this._paciente.next(this.mapear(p, reservaId, especialidadId));
+  }
+
+  /** Actualiza datos vinculados a la atención médica en curso sin perder al asegurado en contexto. */
+  actualizarAtencion(parcial: { notaConsultaId?: number | null; diagnosticoId?: number | null }): void {
+    const actual = this._paciente.value;
+    if (!actual) return;
+    this._paciente.next({
+      ...actual,
+      ...parcial,
+    });
   }
 
   /** Quita el paciente del contexto (cierre de atención). */
@@ -98,7 +112,7 @@ export class PacienteContextoService {
       alertas.push({
         tipo: 'warning',
         icono: 'id-card-outline',
-        texto: `En cesantía${p.derechos.cesantiaHasta ? ' hasta ' + p.derechos.cesantiaHasta : ''} — requiere Carnet de Identidad en garantía`
+        texto: `En período de cesantía${p.derechos.cesantiaHasta ? ' hasta ' + p.derechos.cesantiaHasta : ''}`
       });
     }
 

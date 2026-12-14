@@ -2,6 +2,13 @@ const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const { validarAfiliadoParaConsulta } = require('./afiliado-consulta.helper');
 
+function fechaLocalIso(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function numeroCarpetaBase(paciente) {
   return `HB-${paciente.matricula || `PER-${String(paciente.id).padStart(5, '0')}`}`;
 }
@@ -73,7 +80,7 @@ function mapCarpetaGarantia(reg, persona = null) {
 async function obtenerEstadoAfiliado(personaId) {
   const paciente = await validarAfiliadoParaConsulta(personaId);
 
-  const [carpetas, interconsultas, notas, labs, rx] = await Promise.all([
+  const [carpetas, interconsultas, notas, labs, rx, alergias] = await Promise.all([
     prisma.carpetaGarantiaCarnet.findMany({
       where: { personaId: paciente.id },
       orderBy: { id: 'desc' },
@@ -104,19 +111,57 @@ async function obtenerEstadoAfiliado(personaId) {
           take: 8,
         }).catch(() => [])
       : [],
+    typeof prisma.alergiaPaciente?.findMany === 'function'
+      ? prisma.alergiaPaciente.findMany({
+          where: { personaId: paciente.id, estado: 'activa' },
+          orderBy: { id: 'asc' },
+        }).catch(() => [])
+      : [],
   ]);
 
-  const carpetaActiva = carpetas.find(c => c.carnetRetenido || c.estadoCarpeta !== 'DEVUELTA') || carpetas[0] || null;
+  const ultimaNotaMedica = notas.find((n) => n.diagnosticoId != null || n.subjetivo || n.analisis || n.plan) || notas[0] || null;
+  let ultimaAtencionDiagnostico = null;
+  if (ultimaNotaMedica) {
+    const [diag, resVinculada] = await Promise.all([
+      ultimaNotaMedica.diagnosticoId && typeof prisma.diagnostico?.findUnique === 'function'
+        ? prisma.diagnostico.findUnique({ where: { id: ultimaNotaMedica.diagnosticoId } }).catch(() => null)
+        : null,
+      ultimaNotaMedica.reservaId && typeof prisma.reserva?.findUnique === 'function'
+        ? prisma.reserva.findUnique({
+            where: { id: ultimaNotaMedica.reservaId },
+            include: { medico: true, especialidad: true },
+          }).catch(() => null)
+        : null,
+    ]);
+    ultimaAtencionDiagnostico = {
+      notaId: ultimaNotaMedica.id,
+      fecha: ultimaNotaMedica.fecha instanceof Date ? ultimaNotaMedica.fecha.toISOString() : String(ultimaNotaMedica.fecha),
+      subjetivo: ultimaNotaMedica.subjetivo ?? null,
+      objetivo: ultimaNotaMedica.objetivo ?? null,
+      analisis: ultimaNotaMedica.analisis ?? null,
+      plan: ultimaNotaMedica.plan ?? null,
+      indicaciones: ultimaNotaMedica.indicaciones ?? null,
+      diagnosticoId: diag?.id ?? ultimaNotaMedica.diagnosticoId ?? null,
+      diagnosticoCodigo: diag?.codigoCie10 ?? null,
+      diagnosticoNombre: diag?.nombre ?? null,
+      diagnosticoTipo: ultimaNotaMedica.diagnosticoTipo ?? null,
+      reservaId: ultimaNotaMedica.reservaId ?? null,
+      especialidadId: resVinculada?.especialidadId ?? null,
+      especialidadNombre: resVinculada?.especialidad?.nombre ?? null,
+      medicoNombre: resVinculada?.medico
+        ? `${resVinculada.medico.nombre} ${resVinculada.medico.apellidoPaterno}`.trim()
+        : null,
+    };
+  }
+
+  const carpetaActiva = carpetas[0] || null;
   const esPrimeraVez = carpetas.length === 0 && notas.length === 0;
-  const algunaDevuelta = carpetas.some(c => c.estadoCarpeta === 'DEVUELTA' && c.fileDevuelto);
   const cicloPasos = {
     afiliadoVerificado: Boolean(paciente.derechos?.vigente),
     enCesantia: Boolean(paciente.derechos?.enCesantia),
     carpetaAbierta: carpetas.length > 0,
     consultaRegistrada: notas.length > 0,
     derivacionEmitida: interconsultas.length > 0,
-    carnetRetenidoPendiente: Boolean(carpetaActiva?.carnetRetenido),
-    cicloCerradoDevolucion: !carpetaActiva?.carnetRetenido && (algunaDevuelta || interconsultas.some(ic => ic.estado === 'resuelta')),
   };
 
   return {
@@ -124,9 +169,9 @@ async function obtenerEstadoAfiliado(personaId) {
     numeroCarpetaSugerido: carpetaActiva?.numeroCarpeta || numeroCarpetaBase(paciente),
     carpetaActiva: carpetaActiva ? mapCarpetaGarantia(carpetaActiva) : null,
     historialCarpetas: carpetas.map(c => mapCarpetaGarantia(c)),
-    requiereCarnetGarantiaObligatorio: Boolean(paciente.derechos?.enCesantia),
     esPrimeraVez,
     cicloPasos,
+    ultimaAtencionDiagnostico,
     interconsultas: interconsultas.map(ic => ({
       itc_id: ic.id,
       itc_especialidad_nombre: ic.especialidad?.nombre || '—',
@@ -140,197 +185,25 @@ async function obtenerEstadoAfiliado(personaId) {
     })),
     cantidadNotasPrevias: notas.length,
     cantidadEstudiosRecientes: (labs?.length || 0) + (rx?.length || 0),
+    alergias: (alergias || []).map(a => ({
+      id: a.id,
+      tipo: a.tipo,
+      sustancia: a.sustancia,
+      reaccion: a.reaccion ?? null,
+      gravedad: a.gravedad,
+      observaciones: a.observaciones ?? null,
+    })),
   };
-}
-
-async function listarCarpetasGarantia({ soloRetenidos = false, personaId = null } = {}) {
-  const where = {};
-  if (soloRetenidos) where.carnetRetenido = true;
-  if (personaId != null) where.personaId = Number(personaId);
-  const filas = await prisma.carpetaGarantiaCarnet.findMany({
-    where,
-    include: {
-      persona: { select: { nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
-    },
-    orderBy: [{ carnetRetenido: 'desc' }, { id: 'desc' }],
-    take: 100,
-  });
-
-  const derivacionesPorCarpeta = new Map();
-  const derivacionesPorId = new Map();
-  if (filas.length > 0 && typeof prisma.interconsulta?.findMany === 'function') {
-    const carpetaIds = filas.map(f => f.id);
-    const interconsultaIds = filas.map(f => f.interconsultaId).filter(Boolean);
-    const filtrosIc = [{ carpetaGarantiaId: { in: carpetaIds } }];
-    if (interconsultaIds.length > 0) filtrosIc.push({ id: { in: interconsultaIds } });
-
-    const derivaciones = await prisma.interconsulta.findMany({
-      where: { OR: filtrosIc },
-      include: { especialidad: true, consultorExterno: true },
-      orderBy: { id: 'desc' },
-    }).catch(() => []);
-
-    for (const ic of derivaciones) {
-      const dto = {
-        itc_id: ic.id,
-        itc_codigo: ic.numeroDm11 || ic.codigoDerivacion || `DER-${ic.id}`,
-        itc_tipo_derivacion: ic.tipoDerivacion || 'INTERNA',
-        itc_destino: ic.consultorExterno?.nombreCompleto || ic.destinoTransferencia || ic.especialidad?.nombre || '—',
-        itc_medico_solicitante: ic.medicoSolicitante || null,
-        itc_estado: ic.estado,
-        itc_respuesta: ic.respuesta || null,
-      };
-      derivacionesPorId.set(ic.id, dto);
-      if (ic.carpetaGarantiaId) {
-        const lista = derivacionesPorCarpeta.get(ic.carpetaGarantiaId) || [];
-        lista.push(dto);
-        derivacionesPorCarpeta.set(ic.carpetaGarantiaId, lista);
-      }
-    }
-  }
-
-  return filas.map(f => {
-    const base = mapCarpetaGarantia(f, f.persona);
-    const porCarpeta = derivacionesPorCarpeta.get(f.id) || [];
-    const directa = f.interconsultaId ? derivacionesPorId.get(f.interconsultaId) : null;
-    const combinadas = directa && !porCarpeta.some(d => d.itc_id === directa.itc_id)
-      ? [directa, ...porCarpeta]
-      : porCarpeta;
-    return { ...base, derivacionesVinculadas: combinadas };
-  });
-}
-
-async function abrirCarpetaGarantia(payload = {}, usuarioId = null) {
-  const paciente = await validarAfiliadoParaConsulta(payload.personaId);
-  const enCesantia = Boolean(paciente.derechos?.enCesantia);
-  const entregarFichaClinica = Boolean(payload.entregarFichaClinica);
-  const carnetRetenido = Boolean(payload.carnetRetenido);
-  const numeroCarnet = String(payload.numeroDocumentoCarnet || paciente.numeroDocumento || '').trim();
-
-  if ((enCesantia || entregarFichaClinica) && !carnetRetenido) {
-    throw new ApiError(
-      422,
-      'carnet_garantia_requerido',
-      enCesantia
-        ? 'Paciente en período de cesantía: debe registrar la retención del Carnet de Identidad en garantía para entregar ficha/atención.'
-        : 'Para entregar la Historia Base / Ficha Clínica al paciente debe retener su Carnet de Identidad como garantía de devolución.'
-    );
-  }
-  if (carnetRetenido && !numeroCarnet) {
-    throw new ApiError(400, 'documento_carnet_requerido', 'Indique el número de Carnet de Identidad dejado en garantía.');
-  }
-
-  const motivo = payload.motivoRetencion
-    || (enCesantia ? 'CESANTIA' : entregarFichaClinica ? 'ENTREGA_HISTORIA_BASE' : null);
-  const estadoCarpeta = entregarFichaClinica ? 'ENTREGADA_PACIENTE' : 'ABIERTA';
-
-  const ahora = new Date();
-  const creada = await prisma.carpetaGarantiaCarnet.create({
-    data: {
-      personaId: paciente.id,
-      reservaId: payload.reservaId ? Number(payload.reservaId) : null,
-      interconsultaId: payload.interconsultaId ? Number(payload.interconsultaId) : null,
-      numeroCarpeta: String(payload.numeroCarpeta || numeroCarpetaBase(paciente)),
-      estadoCarpeta,
-      enCesantia,
-      carnetRetenido,
-      numeroDocumentoCarnet: carnetRetenido ? numeroCarnet : null,
-      motivoRetencion: carnetRetenido ? motivo : null,
-      fileEntregadoDetalle: payload.fileEntregadoDetalle
-        ? String(payload.fileEntregadoDetalle).trim()
-        : (entregarFichaClinica ? 'Historia Base / Ficha Clínica completa' : null),
-      fechaApertura: ahora,
-      fechaRetencion: carnetRetenido ? ahora : null,
-      fechaLimiteRetorno: carnetRetenido ? fechaLimiteQuinceDias(ahora) : null,
-      usuarioRegistroId: usuarioId ? Number(usuarioId) : null,
-      observaciones: payload.observaciones ? String(payload.observaciones).trim() : null,
-    },
-    include: {
-      persona: { select: { nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
-    },
-  });
-
-  return mapCarpetaGarantia(creada, creada.persona);
-}
-
-async function devolverCarnetGarantia(id, payload = {}) {
-  const regId = Number(id);
-  const existente = await prisma.carpetaGarantiaCarnet.findUnique({ where: { id: regId } });
-  if (!existente) {
-    throw new ApiError(404, 'registro_no_encontrado', 'El registro de carpeta/garantía no existe.');
-  }
-  if (!existente.carnetRetenido && existente.estadoCarpeta === 'DEVUELTA') {
-    throw new ApiError(409, 'carnet_ya_devuelto', 'El carnet en garantía ya fue devuelto.');
-  }
-  if (payload.fileDevuelto === false) {
-    throw new ApiError(422, 'file_no_devuelto', 'Debe confirmar la devolución completa del File / Historia Base antes de entregar el Carnet en garantía.');
-  }
-
-  const informeRecibido = payload.informeRecibido ? String(payload.informeRecibido).trim() : null;
-  const obsExtra = payload.observaciones ? String(payload.observaciones).trim() : '';
-  const obsFinal = [
-    existente.observaciones,
-    informeRecibido ? `Informe externo: ${informeRecibido}` : null,
-    obsExtra ? `Devolución: ${obsExtra}` : 'File retornado completo; carnet devuelto al asegurado.',
-  ].filter(Boolean).join(' · ');
-
-  const actualizado = await prisma.$transaction(async (tx) => {
-    const carp = await tx.carpetaGarantiaCarnet.update({
-      where: { id: regId },
-      data: {
-        carnetRetenido: false,
-        estadoCarpeta: 'DEVUELTA',
-        fileDevuelto: true,
-        informeRecibido,
-        fechaDevolucion: new Date(),
-        observaciones: obsFinal,
-      },
-      include: {
-        persona: { select: { nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
-      },
-    });
-
-    if (typeof tx.interconsulta?.updateMany === 'function') {
-      const orVinculos = [{ carpetaGarantiaId: regId }];
-      if (existente.interconsultaId) orVinculos.push({ id: existente.interconsultaId });
-      await tx.interconsulta.updateMany({
-        where: { OR: orVinculos, estado: { in: ['pendiente', 'aceptada'] } },
-        data: {
-          estado: 'resuelta',
-          fechaRespuesta: new Date(),
-          respuesta: informeRecibido || 'Asegurado retornó con File completo e informe externo en Archivo/Admisiones.',
-        },
-      });
-    }
-
-    return carp;
-  });
-
-  return mapCarpetaGarantia(actualizado, actualizado.persona);
 }
 
 /**
  * Admisión directa desde Afiliaciones (sin cita previa web):
  * - Verifica afiliación/cesantía vigente.
- * - Registra apertura de carpeta base / entrega de ficha y retención obligatoria de CI cuando corresponde.
- * - Emite y deja atendida la reserva del día (por defecto Medicina General) para pasar directo a Signos Vitales / Consulta.
+ * - Registra apertura de carpeta base y emite la reserva del día para pasar a Signos Vitales / Consulta.
  */
 async function admisionDirectaAfiliado(payload = {}, usuario = null) {
   const paciente = await validarAfiliadoParaConsulta(payload.personaId);
   const enCesantia = Boolean(paciente.derechos?.enCesantia);
-  const entregarFichaClinica = payload.entregarFichaClinica !== undefined ? Boolean(payload.entregarFichaClinica) : true;
-  const carnetRetenido = Boolean(payload.carnetRetenido);
-  const numeroCarnet = String(payload.numeroDocumentoCarnet || paciente.numeroDocumento || '').trim();
-
-  if ((enCesantia || entregarFichaClinica) && !carnetRetenido) {
-    throw new ApiError(
-      422,
-      'carnet_garantia_requerido',
-      enCesantia
-        ? 'Paciente en período de cesantía: debe retener su Carnet de Identidad como garantía para entregar la ficha clínica y admitirlo.'
-        : 'Para entregar la Historia Base / Ficha Clínica el paciente debe dejar su Carnet de Identidad en garantía.'
-    );
-  }
 
   let especialidad = payload.especialidadId
     ? await prisma.especialidad.findUnique({ where: { id: Number(payload.especialidadId) } })
@@ -345,19 +218,44 @@ async function admisionDirectaAfiliado(payload = {}, usuario = null) {
     throw new ApiError(404, 'especialidad_no_encontrada', 'No se encontró la especialidad Medicina General.');
   }
 
-  let medico = await prisma.medico.findFirst({ where: { especialidadId: especialidad.id, estado: 'activo' }, orderBy: { id: 'asc' } });
+  const sedeObjetivo = usuario?.establecimientoId ? Number(usuario.establecimientoId) : 1;
+
+  // Priorizar médico y consultorio activos de la misma sede para evitar que el filtro
+  // multi-sede (`sede-afiliacion.js`) oculte la reserva en Signos Vitales / Consulta Médica.
+  let medico = await prisma.medico.findFirst({
+    where: { especialidadId: especialidad.id, estado: 'activo', sedeId: sedeObjetivo },
+    orderBy: { id: 'asc' },
+  });
   if (!medico) {
-    medico = await prisma.medico.findFirst({ where: { estado: 'activo' }, orderBy: { id: 'asc' } });
+    medico = await prisma.medico.findFirst({
+      where: { estado: 'activo', sedeId: sedeObjetivo },
+      orderBy: { id: 'asc' },
+    });
   }
-  let consultorio = await prisma.consultorio.findFirst({ where: { especialidadId: especialidad.id, activo: true }, orderBy: { id: 'asc' } });
+  if (!medico) {
+    medico = await prisma.medico.findFirst({ where: { especialidadId: especialidad.id, estado: 'activo' }, orderBy: { id: 'asc' } })
+      || await prisma.medico.findFirst({ where: { estado: 'activo' }, orderBy: { id: 'asc' } });
+  }
+
+  let consultorio = await prisma.consultorio.findFirst({
+    where: { especialidadId: especialidad.id, activo: true, sedeId: sedeObjetivo },
+    orderBy: { id: 'asc' },
+  });
   if (!consultorio) {
-    consultorio = await prisma.consultorio.findFirst({ where: { activo: true }, orderBy: { id: 'asc' } });
+    consultorio = await prisma.consultorio.findFirst({
+      where: { activo: true, sedeId: sedeObjetivo },
+      orderBy: { id: 'asc' },
+    });
+  }
+  if (!consultorio) {
+    consultorio = await prisma.consultorio.findFirst({ where: { especialidadId: especialidad.id, activo: true }, orderBy: { id: 'asc' } })
+      || await prisma.consultorio.findFirst({ where: { activo: true }, orderBy: { id: 'asc' } });
   }
   if (!medico || !consultorio) {
     throw new ApiError(409, 'recurso_no_disponible', 'No existe médico o consultorio activo configurado para admitir en Consulta Externa.');
   }
 
-  const hoyStr = new Date().toISOString().slice(0, 10);
+  const hoyStr = fechaLocalIso();
   const fechaDate = new Date(`${hoyStr}T00:00:00.000Z`);
   const existentesHoy = await prisma.reserva.findMany({
     where: { medicoId: medico.id, fecha: fechaDate },
@@ -394,6 +292,7 @@ async function admisionDirectaAfiliado(payload = {}, usuario = null) {
         hora: horaLibre,
         turno: horaLibre < '12:00' ? 'mañana' : 'tarde',
         estado: 'atendida',
+        fichajeEstado: 'ESPERA_SIGNOS',
         canal: 'ventanilla',
         observaciones: payload.observaciones
           ? String(payload.observaciones).trim()
@@ -402,24 +301,21 @@ async function admisionDirectaAfiliado(payload = {}, usuario = null) {
     });
 
     const ahoraCarp = new Date();
-    const motivoRetencion = enCesantia ? 'CESANTIA' : entregarFichaClinica ? 'ENTREGA_HISTORIA_BASE' : null;
     const carpeta = await tx.carpetaGarantiaCarnet.create({
       data: {
         sedeId: usuario?.establecimientoId || consultorio.establecimientoId || 1,
         personaId: paciente.id,
         reservaId: reserva.id,
         numeroCarpeta: String(payload.numeroCarpeta || numeroCarpetaBase(paciente)),
-        estadoCarpeta: entregarFichaClinica ? 'ENTREGADA_PACIENTE' : 'ABIERTA',
+        estadoCarpeta: 'ABIERTA',
         enCesantia,
-        carnetRetenido,
-        numeroDocumentoCarnet: carnetRetenido ? numeroCarnet : null,
-        motivoRetencion: carnetRetenido ? motivoRetencion : null,
-        fileEntregadoDetalle: payload.fileEntregadoDetalle
-          ? String(payload.fileEntregadoDetalle).trim()
-          : (entregarFichaClinica ? 'Historia Base / Ficha Clínica completa' : null),
+        carnetRetenido: false,
+        numeroDocumentoCarnet: null,
+        motivoRetencion: null,
+        fileEntregadoDetalle: null,
         fechaApertura: ahoraCarp,
-        fechaRetencion: carnetRetenido ? ahoraCarp : null,
-        fechaLimiteRetorno: carnetRetenido ? fechaLimiteQuinceDias(ahoraCarp) : null,
+        fechaRetencion: null,
+        fechaLimiteRetorno: null,
         usuarioRegistroId: usuario?.id ? Number(usuario.id) : null,
         observaciones: payload.observaciones ? String(payload.observaciones).trim() : null,
       },
@@ -427,6 +323,13 @@ async function admisionDirectaAfiliado(payload = {}, usuario = null) {
 
     return { reserva, carpeta };
   });
+
+  try {
+    const { notificar } = require('../fichaje/fichaje.socket');
+    notificar(resultado.reserva.sedeId || resultado.reserva.establecimientoId, 'signos-vitales', 'turnos');
+  } catch {
+    // Opcional en entornos de prueba sin socket activo.
+  }
 
   return {
     paciente,
@@ -521,11 +424,9 @@ async function actualizarConsultorExterno(id, payload = {}) {
 }
 
 /**
- * Emite una Solicitud de Atención Externa (Form. DM-11) desde Admisiones / Caja:
+ * Emite una Solicitud de Atención Externa (Form. DM-11) o Transferencia desde Admisiones:
  * - Valida afiliado vigente o en cesantía.
- * - Exige retener Carnet (CI o Carnet de Asegurado) en garantía salvo que ya exista
- *   una garantía activa retenida para el mismo paciente.
- * - Registra la derivación externa con su correlativo oficial DM-11.
+ * - Registra la derivación externa con su correlativo oficial DM-11 / TRF.
  */
 async function emitirSolicitudDm11(payload = {}, usuario = null) {
   const paciente = await validarAfiliadoParaConsulta(payload.personaId);
@@ -568,9 +469,10 @@ async function emitirSolicitudDm11(payload = {}, usuario = null) {
     throw new ApiError(409, 'especialidad_no_configurada', 'No se encontró especialidad asociada para la solicitud externa.');
   }
 
-  const tipoAtencion = ['VALORACION', 'CONTROL', 'ESTUDIO', 'TRANSFERENCIA'].includes(String(payload.tipoAtencionDm11 || '').toUpperCase())
+  const tiposDm11Validos = ['CONSULTA_EXTERNA', 'CONSULTA_ESTUDIOS', 'PROCEDIMIENTO', 'VALORACION', 'CONTROL', 'ESTUDIO', 'TRANSFERENCIA'];
+  const tipoAtencion = tiposDm11Validos.includes(String(payload.tipoAtencionDm11 || '').toUpperCase())
     ? String(payload.tipoAtencionDm11).toUpperCase()
-    : (esTransferencia ? 'TRANSFERENCIA' : 'VALORACION');
+    : (esTransferencia ? 'TRANSFERENCIA' : 'CONSULTA_EXTERNA');
   const espLabel = consultor ? consultor.especialidadNombre.toUpperCase() : 'ATENCIÓN EXTERNA';
   const motivoLimpio = String(payload.motivo || '').trim()
     || (esTransferencia
@@ -582,57 +484,13 @@ async function emitirSolicitudDm11(payload = {}, usuario = null) {
     || (usuario ? `${usuario.nombre || ''} ${usuario.apellido || ''}`.trim() : '')
     || 'Médico Tratante CSCyRA';
   const lugarFunciones = String(payload.lugarFunciones || 'LA PAZ').trim().toUpperCase();
-  const fileDetalle = String(payload.fileEntregadoDetalle || '').trim()
-    || (esTransferencia
-      ? `File Historia Base (${numeroCarpetaBase(paciente)}) + Hoja de Transferencia + Estudios`
-      : `File Historia Base (${numeroCarpetaBase(paciente)}) + Form. DM-11 + Estudios/Placas`);
-
-  let carpetaExistente = await prisma.carpetaGarantiaCarnet.findFirst({
-    where: { personaId: paciente.id, carnetRetenido: true },
-    orderBy: { id: 'desc' },
-  });
-  const retieneAhora = Boolean(payload.carnetRetenido);
-  const numeroCarnet = String(payload.numeroDocumentoCarnet || paciente.numeroDocumento || paciente.matricula || '').trim();
-
-  if (!carpetaExistente && (!retieneAhora || !numeroCarnet)) {
-    throw new ApiError(
-      422,
-      'carnet_garantia_requerido',
-      esTransferencia
-        ? 'Para entregar el File y emitir la Transferencia Externa el asegurado debe dejar su Carnet en garantía.'
-        : 'Para emitir el Form. DM-11 de atención externa el asegurado debe dejar su Carnet en garantía hasta su retorno.'
-    );
-  }
+  const docsDefault = esTransferencia
+    ? 'Hoja de Transferencia Médica + Historia Base + Estudios/Placas'
+    : 'Form. DM-11 + Carnet de Asegurado + Estudios/Placas';
 
   const anio = new Date().getFullYear();
   const ahora = new Date();
   const resultado = await prisma.$transaction(async (tx) => {
-    let carpeta = carpetaExistente;
-    if (!carpeta) {
-      carpeta = await tx.carpetaGarantiaCarnet.create({
-        data: {
-          sedeId: usuario?.establecimientoId || 1,
-          personaId: paciente.id,
-          numeroCarpeta: numeroCarpetaBase(paciente),
-          estadoCarpeta: 'ENTREGADA_PACIENTE',
-          enCesantia: Boolean(paciente.derechos?.enCesantia),
-          carnetRetenido: true,
-          numeroDocumentoCarnet: numeroCarnet,
-          motivoRetencion: paciente.derechos?.enCesantia
-            ? 'CESANTIA'
-            : (esTransferencia ? 'TRANSFERENCIA_EXTERNA' : 'DERIVACION_EXTERNA'),
-          fileEntregadoDetalle: fileDetalle,
-          fechaApertura: ahora,
-          fechaRetencion: ahora,
-          fechaLimiteRetorno: fechaLimiteQuinceDias(ahora),
-          usuarioRegistroId: usuario?.id ? Number(usuario.id) : null,
-          observaciones: esTransferencia
-            ? `Retención por Transferencia Externa (${destinoTransferencia || consultor?.nombreCompleto})`
-            : `Retención por Form. DM-11 (${consultor?.nombreCompleto} · ${consultor?.especialidadNombre})`,
-        },
-      });
-    }
-
     const creada = await tx.interconsulta.create({
       data: {
         sedeId: usuario?.establecimientoId || 1,
@@ -650,10 +508,10 @@ async function emitirSolicitudDm11(payload = {}, usuario = null) {
         destinoTransferencia,
         documentosAdjuntos: payload.documentosAdjuntos
           ? String(payload.documentosAdjuntos).trim()
-          : fileDetalle,
+          : docsDefault,
         tipoAtencionDm11: tipoAtencion,
         lugarFunciones,
-        carpetaGarantiaId: carpeta.id,
+        carpetaGarantiaId: null,
       },
     });
 
@@ -670,14 +528,7 @@ async function emitirSolicitudDm11(payload = {}, usuario = null) {
       },
     });
 
-    if (carpeta && !carpeta.interconsultaId) {
-      carpeta = await tx.carpetaGarantiaCarnet.update({
-        where: { id: carpeta.id },
-        data: { interconsultaId: actualizada.id },
-      });
-    }
-
-    return { interconsulta: actualizada, carpeta };
+    return { interconsulta: actualizada, carpeta: null };
   });
 
   return {
@@ -702,15 +553,12 @@ async function emitirSolicitudDm11(payload = {}, usuario = null) {
       itc_consultor_externo_id: resultado.interconsulta.consultorExternoId,
       itc_consultor_externo: resultado.interconsulta.consultorExterno ? mapConsultorExterno(resultado.interconsulta.consultorExterno) : null,
     },
-    carpeta: mapCarpetaGarantia(resultado.carpeta),
+    carpeta: null,
   };
 }
 
 module.exports = {
   obtenerEstadoAfiliado,
-  listarCarpetasGarantia,
-  abrirCarpetaGarantia,
-  devolverCarnetGarantia,
   admisionDirectaAfiliado,
   emitirSolicitudDm11,
   listarConsultoresExternos,

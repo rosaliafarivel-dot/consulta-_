@@ -80,6 +80,9 @@ model Usuario {
   almMedIngresos                AlmMedIngreso[]
   almMedSalidas                 AlmMedSalida[]
   almMedCierresMensuales        AlmMedCierreMensual[]
+  llamadosFichaje               FichajeLlamado[]
+  solicitudesExtraCreadas       FichajeSolicitudExtra[] @relation("FichajeSolicitudCreador")
+  solicitudesExtraResueltas     FichajeSolicitudExtra[] @relation("FichajeSolicitudResolutor")
 
   @@map("usuarios")
 }
@@ -177,6 +180,8 @@ model Establecimiento {
   almMedDetalleSalidas   AlmMedDetalleSalida[]
   almMedCierresMensuales AlmMedCierreMensual[]
   almMedCierreDetalles   AlmMedCierreMensualDetalle[]
+  llamadosFichaje        FichajeLlamado[]
+  fichajeSolicitudes     FichajeSolicitudExtra[]
 
   @@map("establecimientos")
 }
@@ -582,6 +587,7 @@ model Persona {
   certificadosIncapacidad     CertificadoIncapacidad[]
   detallesLoteDesvinculacion  DetalleLoteDesvinculacion[]
   carpetasGarantiaCarnet      CarpetaGarantiaCarnet[]
+  fichajeSolicitudes          FichajeSolicitudExtra[]
 
   /// Regla 1 de duplicidad: una persona por documento.
   @@unique([tipoDocumento, numeroDocumento, complemento])
@@ -867,6 +873,8 @@ model Reserva {
   creadoEn           DateTime @default(now()) @map("rsr_creado_en")
   motivoInasistencia String?  @map("rsr_motivo_inasistencia")
   motivoNoAsignada   String?  @map("rsr_motivo_no_asignada")
+  fichajeEstado      String?  @map("fichaje_estado")
+  fichajeExtra       Boolean  @default(false) @map("fichaje_extra")
 
   persona                Persona                @relation(fields: [personaId], references: [id])
   medico                 Medico                 @relation(fields: [medicoId], references: [id])
@@ -879,13 +887,13 @@ model Reserva {
   especialidad           Especialidad           @relation(fields: [especialidadId], references: [id])
   establecimiento        Establecimiento        @relation(fields: [establecimientoId], references: [id])
   planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id], onDelete: Restrict)
+  llamadosFichaje        FichajeLlamado[]
+  solicitudExtra         FichajeSolicitudExtra?
+  solicitudesLab         SolicitudLab[]
 
-  // Red de seguridad a nivel de BD contra el doble-booking del mismo mÃ©dico en el
-  // mismo horario (el chequeo de aplicaciÃ³n en reservas.service.js.crear() ya lo
-  // valida, pero no es atÃ³mico frente a dos solicitudes concurrentes).
-  @@unique([medicoId, fecha, hora])
   @@map("reservas")
   @@index([sedeId], map: "sede_reservas_idx")
+  @@index([sedeId, fecha, fichajeEstado], map: "reservas_fichaje_cola_idx")
 }
 
 model Ausencia {
@@ -923,17 +931,60 @@ model PlanificacionMedica {
   cuposPresencialesOcupados Int      @default(0) @map("pln_cupos_presenciales_ocupados")
   cuposVirtuales            Int      @map("pln_cupos_virtuales")
   cuposVirtualesOcupados    Int      @default(0) @map("pln_cupos_virtuales_ocupados")
+  fichajeCuposExtra         Int      @default(0) @map("fichaje_cupos_extra")
   estado                    String   @default("activo") @map("pln_estado")
   creadoEn                  DateTime @default(now()) @map("pln_creado_en")
 
-  establecimiento Establecimiento @relation(fields: [establecimientoId], references: [id])
-  especialidad    Especialidad    @relation(fields: [especialidadId], references: [id])
-  consultorio     Consultorio     @relation(fields: [consultorioId], references: [id])
-  medico          Medico          @relation(fields: [medicoId], references: [id])
-  reservas        Reserva[]
+  establecimiento  Establecimiento         @relation(fields: [establecimientoId], references: [id])
+  especialidad     Especialidad            @relation(fields: [especialidadId], references: [id])
+  consultorio      Consultorio             @relation(fields: [consultorioId], references: [id])
+  medico           Medico                  @relation(fields: [medicoId], references: [id])
+  reservas         Reserva[]
+  solicitudesExtra FichajeSolicitudExtra[]
 
   @@map("planificaciones_medicas")
   @@index([sedeId], map: "sede_planificaciones_medicas_idx")
+}
+
+model FichajeLlamado {
+  sedeId    Int      @map("sede_establecimiento_id")
+  id        Int      @id @default(autoincrement())
+  reservaId Int      @map("reserva_id")
+  usuarioId Int      @map("usuario_id")
+  destino   String
+  creadoEn  DateTime @default(now()) @map("creado_en")
+
+  sede    Establecimiento @relation(fields: [sedeId], references: [id])
+  reserva Reserva         @relation(fields: [reservaId], references: [id])
+  usuario Usuario         @relation(fields: [usuarioId], references: [id])
+
+  @@index([sedeId, creadoEn, id], map: "fichaje_llamados_sede_fecha_idx")
+  @@map("fichaje_llamados")
+}
+
+model FichajeSolicitudExtra {
+  sedeId          Int       @map("sede_establecimiento_id")
+  id              Int       @id @default(autoincrement())
+  personaId       Int       @map("persona_id")
+  planificacionId Int       @map("planificacion_id")
+  solicitadoPorId Int       @map("solicitado_por")
+  resueltoPorId   Int?      @map("resuelto_por")
+  reservaId       Int?      @unique @map("reserva_id")
+  hora            String
+  motivo          String
+  estado          String    @default("PENDIENTE")
+  creadoEn        DateTime  @default(now()) @map("creado_en")
+  resueltoEn      DateTime? @map("resuelto_en")
+
+  sede          Establecimiento     @relation(fields: [sedeId], references: [id])
+  persona       Persona             @relation(fields: [personaId], references: [id])
+  planificacion PlanificacionMedica @relation(fields: [planificacionId], references: [id])
+  solicitadoPor Usuario             @relation("FichajeSolicitudCreador", fields: [solicitadoPorId], references: [id])
+  resueltoPor   Usuario?            @relation("FichajeSolicitudResolutor", fields: [resueltoPorId], references: [id])
+  reserva       Reserva?            @relation(fields: [reservaId], references: [id])
+
+  @@index([sedeId, estado, id], map: "fichaje_extra_sede_estado_idx")
+  @@map("fichaje_solicitudes_extra")
 }
 
 model Interconsulta {
@@ -1037,6 +1088,8 @@ model Prescripcion {
   id             Int      @id @default(autoincrement()) @map("prs_id")
   codigo         String   @unique @map("prs_codigo")
   pacienteId     Int?     @map("prs_paciente_id")
+  reservaId      Int?     @map("prs_reserva_id")
+  notaConsultaId Int?     @map("prs_nota_consulta_id")
   pacienteNombre String   @map("prs_paciente_nombre")
   medicoNombre   String   @map("prs_medico_nombre")
   diagnosticoId  Int?     @map("prs_diagnostico_id")
@@ -1049,19 +1102,22 @@ model Prescripcion {
 
   @@map("prescripciones")
   @@index([sedeId], map: "sede_prescripciones_idx")
+  @@index([reservaId], map: "prescripciones_reserva_idx")
 }
 
 model ItemPrescripcion {
   /// Sede propietaria; se asigna desde la sesión en el backend.
   sedeId Int? @map("sede_establecimiento_id")
-  id                Int    @id @default(autoincrement())
-  prescripcionId    Int    @map("prs_id")
-  medicamentoId     Int?   @map("itp_medicamento_id")
-  medicamentoNombre String @map("itp_medicamento_nombre")
-  dosis             String @map("itp_dosis")
-  frecuencia        String @map("itp_frecuencia")
-  duracion          String @map("itp_duracion")
-  via               String @map("itp_via")
+  id                Int     @id @default(autoincrement())
+  prescripcionId    Int     @map("prs_id")
+  medicamentoId     Int?    @map("itp_medicamento_id")
+  medicamentoNombre String  @map("itp_medicamento_nombre")
+  dosis             String  @map("itp_dosis")
+  frecuencia        String  @map("itp_frecuencia")
+  duracion          String  @map("itp_duracion")
+  via               String  @map("itp_via")
+  cantidadTotal     String? @map("itp_cantidad_total")
+  indicaciones      String? @map("itp_indicaciones")
 
   prescripcion     Prescripcion                @relation(fields: [prescripcionId], references: [id], onDelete: Cascade)
   medicamento      Medicamento?                @relation(fields: [medicamentoId], references: [id])
@@ -1609,15 +1665,18 @@ model SolicitudLab {
   estudios          String[] @map("sol_estudios")
   medicoSolicitante String   @map("sol_medico_solicitante")
   medicoId          Int?     @map("sol_medico_id")
+  reservaId         Int?     @map("sol_reserva_id")
   fecha             DateTime @map("sol_fecha") @db.Date
   hora              String   @map("sol_hora")
   estado            String   @default("pendiente") @map("sol_estado")
   urgente           Boolean  @default(false) @map("sol_urgente")
 
-  medico Medico? @relation(fields: [medicoId], references: [id])
+  medico  Medico?  @relation(fields: [medicoId], references: [id])
+  reserva Reserva? @relation(fields: [reservaId], references: [id])
 
   @@map("solicitudes_lab")
   @@index([sedeId], map: "sede_solicitudes_lab_idx")
+  @@index([reservaId], map: "solicitudes_lab_reserva_idx")
 }
 
 model Muestra {
@@ -2342,6 +2401,7 @@ model NotaConsulta {
   saturacion             Float?  @map("ntc_saturacion")
   frecuenciaCardiaca     Float?  @map("ntc_frecuencia_cardiaca")
   frecuenciaRespiratoria Float?  @map("ntc_frecuencia_respiratoria")
+  observaciones          String? @map("ntc_observaciones")
 
   @@map("notas_consulta")
   @@index([sedeId], map: "sede_notas_consulta_idx")

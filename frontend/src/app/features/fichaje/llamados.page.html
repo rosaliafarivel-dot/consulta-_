@@ -1,0 +1,45 @@
+<ion-content>
+  <section class="fichaje tablero">
+    <header class="encabezado">
+      <div>
+        <h1>Llamado de pacientes</h1>
+        <p *ngIf="sede">{{ sede }}</p>
+      </div>
+      <div class="acciones">
+        <button
+          *ngIf="sonidoDisponible"
+          type="button"
+          class="aviso-sonoro"
+          aria-label="Avisos sonoros"
+          [attr.aria-pressed]="sonido"
+          (click)="alternarSonido()">
+          <ion-icon [name]="sonido ? 'volume-high-outline' : 'volume-mute-outline'" aria-hidden="true"></ion-icon>
+          {{ sonido ? 'Silenciar avisos' : 'Activar avisos sonoros' }}
+        </button>
+        <ion-button *ngIf="pantallaCompletaDisponible" fill="outline" (click)="alternarPantallaCompleta()">
+          Pantalla completa
+        </ion-button>
+      </div>
+    </header>
+
+    <p *ngIf="cargando" role="status">Cargando llamados…</p>
+    <p *ngIf="error" role="alert">{{ error }}</p>
+    <p *ngIf="!cargando && !error && !llamados.length" class="fichaje-panel">Aún no hay llamados registrados hoy.</p>
+
+    <div *ngIf="llamados[0] as actual" class="fichaje-panel llamado-actual" aria-live="polite">
+      <span>Llamado actual</span>
+      <strong>Ficha {{ actual.reservaId }}</strong>
+      <p>{{ actual.destino }}</p>
+    </div>
+
+    <div *ngIf="llamados.length > 1">
+      <h2>Llamados anteriores</h2>
+      <ol class="historial">
+        <li class="fichaje-panel" *ngFor="let llamado of llamados.slice(1)">
+          <strong>Ficha {{ llamado.reservaId }}</strong>
+          <span>{{ llamado.destino }}</span>
+        </li>
+      </ol>
+    </div>
+  </section>
+</ion-content>

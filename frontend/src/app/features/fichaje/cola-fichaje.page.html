@@ -1,0 +1,70 @@
+<ion-content>
+  <section class="fichaje">
+    <header class="fichaje-header">
+      <div>
+        <h1>{{ titulo }}</h1>
+        <p>{{ subtitulo }}</p>
+      </div>
+      <div class="acciones">
+        <ion-button fill="outline" routerLink="/fichaje/llamados">Pantalla de llamados</ion-button>
+        <ion-button fill="outline" [routerLink]="esTriaje ? '/consulta-externa/signos-vitales' : '/consulta-externa/consulta'">
+          Ir a bandeja Consulta Externa
+        </ion-button>
+      </div>
+    </header>
+
+    <p *ngIf="cargando" role="status">Cargando turnos de hoy…</p>
+    <p *ngIf="error" role="alert">{{ error }}</p>
+    <p *ngIf="!cargando && !error && !turnos.length" class="fichaje-panel">
+      No hay turnos en esta cola hoy.
+    </p>
+
+    <article class="fichaje-panel turno" *ngFor="let turno of turnos">
+      <div>
+        <div class="fichaje-meta">
+          <strong>Ficha #{{ turno.id }} · {{ turno.hora }}</strong>
+          <span class="badge-estado" [ngClass]="{
+            'badge-listo': turno.fichajeEstado === 'ESPERA_CONSULTORIO' || turno.fichajeEstado === 'FINALIZADA',
+            'badge-proceso': turno.fichajeEstado === 'EN_CONSULTA'
+          }">{{ etiqueta(turno) }}</span>
+          <span class="badge-estado badge-extra" *ngIf="turno.fichajeExtra">Cupo extra</span>
+        </div>
+        <h2>{{ nombrePaciente(turno) }}</h2>
+        <p>
+          CI: {{ turno.persona.numeroDocumento || 'S/D' }}
+          <span *ngIf="turno.persona.matricula"> · Matrícula: {{ turno.persona.matricula }}</span>
+        </p>
+        <p>{{ turno.especialidad.nombre }} · {{ turno.consultorio.nombre }} · Dr. {{ turno.medico.nombre }} {{ turno.medico.apellidoPaterno }}</p>
+      </div>
+
+      <div class="acciones">
+        <ng-container *ngIf="esTriaje && turno.fichajeEstado !== 'ESPERA_CONSULTORIO'">
+          <ion-button fill="outline" [disabled]="ocupado !== null" (click)="llamar(turno)">Llamar</ion-button>
+          <ion-button [disabled]="ocupado !== null" (click)="irASignos(turno)">Registrar signos</ion-button>
+        </ng-container>
+
+        <ng-container *ngIf="!esTriaje && turno.fichajeEstado !== 'FINALIZADA'">
+          <ion-button
+            *ngIf="turno.fichajeEstado === 'ESPERA_CONSULTORIO'"
+            fill="outline"
+            [disabled]="ocupado !== null"
+            (click)="llamar(turno)">
+            Llamar
+          </ion-button>
+          <ion-button
+            *ngIf="turno.fichajeEstado === 'ESPERA_CONSULTORIO'"
+            [disabled]="ocupado !== null"
+            (click)="iniciarYConsultar(turno)">
+            Iniciar atención
+          </ion-button>
+          <ion-button
+            *ngIf="turno.fichajeEstado === 'EN_CONSULTA'"
+            [disabled]="ocupado !== null"
+            (click)="iniciarYConsultar(turno)">
+            Continuar en Consulta Médica
+          </ion-button>
+        </ng-container>
+      </div>
+    </article>
+  </section>
+</ion-content>

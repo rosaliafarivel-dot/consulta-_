@@ -11,14 +11,14 @@
   <div class="filtros-barra" style="align-items: flex-end; gap: 10px; flex-wrap: wrap;">
     <ion-item class="filtro-item" style="flex: 2; min-width: 220px;">
       <ion-label position="stacked">Especialidad</ion-label>
-      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" placeholder="Todas las especialidades" interface="action-sheet" [disabled]="cargandoEspecialidades">
-        <ion-select-option [value]="null">Todas las especialidades</ion-select-option>
+      <ion-select [(ngModel)]="especialidadId" (ngModelChange)="onEspecialidadChange()" interface="action-sheet" [disabled]="cargandoEspecialidades">
+        <ion-select-option value="TODAS">Todas las especialidades</ion-select-option>
         <ion-select-option *ngFor="let esp of especialidadesSelector" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
       </ion-select>
     </ion-item>
     <ion-item class="filtro-item" style="flex: 1; min-width: 150px;">
       <ion-label position="stacked">Fecha</ion-label>
-      <ion-input type="date" [value]="fechaValidacion" readonly disabled></ion-input>
+      <ion-input type="date" [(ngModel)]="fechaValidacion" (ngModelChange)="onFechaChange()"></ion-input>
     </ion-item>
     <div style="padding-bottom: 4px;">
       <ion-button size="small" fill="outline" color="warning" (click)="cargarPacientesAtendidos()" [disabled]="cargandoPacientes">
@@ -29,8 +29,8 @@
   </div>
 
   <p class="conteo-fichas">
-    {{ pacientesAtendidos.length }} paciente(s) admitido(s) hoy
-    {{ especialidadId ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
+    {{ pacientesAtendidos.length }} paciente(s) admitido(s) ({{ fechaValidacion }})
+    {{ especialidadId !== 'TODAS' ? ('en ' + nombreEspecialidad(especialidadId)) : 'en todas las especialidades' }}
   </p>
 
   <div class="cargando-contenedor" *ngIf="cargandoPacientes">
@@ -45,9 +45,17 @@
             <ion-icon name="person-outline"></ion-icon>
           </div>
           <div class="card-item-content">
-            <h3 class="card-item-titulo">{{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
-            <p class="card-item-sub">{{ p.especialidadNombre }} · CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Asegurado titular' : 'Beneficiario' }}</p>
-            <p class="card-item-meta">Consultorio: {{ p.consultorioNombre }}</p>
+            <h3 class="card-item-titulo">{{ p.numeroFicha }} · {{ p.reserva.rsr_hora }} — {{ p.nombreCompleto }}</h3>
+            <p class="card-item-sub">Matrícula: {{ p.matricula }} · {{ p.especialidadNombre }} · CI: {{ p.ci }}</p>
+            <p class="card-item-meta" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+              <span>{{ p.consultorioNombre }}</span>
+              <ion-badge [color]="p.signosRegistrados ? 'success' : 'warning'">
+                {{ p.signosRegistrados ? 'Signos tomados' : 'Signos pendientes' }}
+              </ion-badge>
+              <ion-badge [color]="p.estadoConsultaColor">
+                Consulta: {{ p.estadoConsultaEtiqueta }}
+              </ion-badge>
+            </p>
           </div>
           <ion-icon name="chevron-forward" class="chevron-icono"></ion-icon>
         </div>
@@ -59,25 +67,41 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>Especialidad</th>
-          <th>Consultorio</th>
+          <th>N° Ficha</th>
           <th>Hora</th>
+          <th>Especialidad</th>
+          <th>Matrícula</th>
           <th>Paciente</th>
-          <th>CI</th>
-          <th>Tipo</th>
+          <th>Signos Vitales</th>
+          <th>Estado Consulta</th>
         </tr>
       </thead>
       <tbody>
         <tr *ngFor="let p of pacientesAtendidos" (click)="seleccionarPaciente(p)">
-          <td><span class="td-principal">{{ p.especialidadNombre }}</span></td>
-          <td><span class="td-secondary">{{ p.consultorioNombre }}</span></td>
+          <td><strong>{{ p.numeroFicha }}</strong></td>
           <td><span class="td-principal">{{ p.reserva.rsr_hora }}</span></td>
+          <td>
+            <ion-badge color="medium">{{ p.especialidadNombre }}</ion-badge>
+            <small class="td-secondary" style="display: block;">{{ p.consultorioNombre }}</small>
+          </td>
+          <td><span class="td-secondary">{{ p.matricula }}</span></td>
           <td class="td-paciente">
             <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
-            <div><span class="td-principal">{{ p.nombreCompleto }}</span></div>
+            <div>
+              <span class="td-principal">{{ p.nombreCompleto }}</span>
+              <small class="td-secondary" style="display: block;">CI: {{ p.ci }} · {{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</small>
+            </div>
           </td>
-          <td><span class="td-secondary">{{ p.ci }}</span></td>
-          <td><span class="td-secondary">{{ p.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
+          <td>
+            <ion-badge [color]="p.signosRegistrados ? 'success' : 'warning'">
+              {{ p.signosRegistrados ? 'Signos tomados' : 'Pendientes' }}
+            </ion-badge>
+          </td>
+          <td>
+            <ion-badge [color]="p.estadoConsultaColor">
+              {{ p.estadoConsultaEtiqueta }}
+            </ion-badge>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -85,7 +109,7 @@
 
   <div class="sin-resultados" *ngIf="!cargandoPacientes && pacientesAtendidos.length === 0">
     <ion-icon name="medical-outline"></ion-icon>
-    <p>No hay pacientes admitidos hoy{{ especialidadId ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
+    <p>No hay pacientes admitidos el {{ fechaValidacion }}{{ especialidadId !== 'TODAS' ? (' en ' + nombreEspecialidad(especialidadId)) : '' }}</p>
   </div>
 </ng-container>
 
@@ -122,9 +146,6 @@
     </div>
     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
       <ion-badge *ngIf="paciente.enCesantia" color="warning">En Cesantía</ion-badge>
-      <ion-badge *ngIf="estadoAfiliado?.carpetaActiva?.cgc_carnet_retenido" color="warning">
-        Carnet CI {{ estadoAfiliado?.carpetaActiva?.cgc_numero_documento_carnet }} en garantía
-      </ion-badge>
       <ion-badge *ngIf="(estadoAfiliado?.cantidadEstudiosRecientes || 0) > 0" color="primary">
         {{ estadoAfiliado?.cantidadEstudiosRecientes }} estudio(s) Lab / Imagen
       </ion-badge>
@@ -167,6 +188,162 @@
 
 <ng-container *ngIf="!cargando && !guardado">
   <div class="form-panel">
+    <app-section-card titulo="Signos Vitales Registrados" *ngIf="paciente && paciente.derechosVigentes">
+      <div *ngIf="cargandoSignosVitales" style="padding: 8px 0; font-size: 13px; opacity: 0.8;">
+        Consultando signos vitales registrados...
+      </div>
+      <div *ngIf="!cargandoSignosVitales && signosVitalesActuales as sv">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin-bottom: 8px;">
+          <div *ngIf="sv.presionArterial" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">Presión Arterial</small>
+            <strong>{{ sv.presionArterial }} mmHg</strong>
+          </div>
+          <div *ngIf="sv.frecuenciaCardiaca != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">FC</small>
+            <strong>{{ sv.frecuenciaCardiaca }} lpm</strong>
+          </div>
+          <div *ngIf="sv.frecuenciaRespiratoria != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">FR</small>
+            <strong>{{ sv.frecuenciaRespiratoria }} rpm</strong>
+          </div>
+          <div *ngIf="sv.temperatura != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">Temperatura</small>
+            <strong>{{ sv.temperatura }} °C</strong>
+          </div>
+          <div *ngIf="sv.saturacion != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">SpO₂</small>
+            <strong>{{ sv.saturacion }} %</strong>
+          </div>
+          <div *ngIf="sv.peso != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">Peso</small>
+            <strong>{{ sv.peso }} kg</strong>
+          </div>
+          <div *ngIf="sv.talla != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">Talla</small>
+            <strong>{{ sv.talla }} cm</strong>
+          </div>
+          <div *ngIf="imcSignosActuales() as imcSv" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">IMC</small>
+            <strong>{{ imcSv }}</strong>
+          </div>
+          <div *ngIf="sv.perimetroCefalico != null" style="padding: 8px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.35);">
+            <small style="opacity: 0.75; display: block;">Perím. Cefálico</small>
+            <strong>{{ sv.perimetroCefalico }} cm</strong>
+          </div>
+        </div>
+        <p *ngIf="sv.observaciones" style="margin: 6px 0 4px 0; font-size: 12.5px;">
+          <strong>Observaciones de enfermería:</strong> {{ sv.observaciones }}
+        </p>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <small style="opacity: 0.75;">Registrado el {{ sv.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+          <ion-button size="small" fill="clear" (click)="irASignosVitales()">Actualizar signos</ion-button>
+        </div>
+      </div>
+      <div *ngIf="!cargandoSignosVitales && !signosVitalesActuales" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <small style="opacity: 0.85;">Aún no se registraron signos vitales para esta atención.</small>
+        <ion-button size="small" fill="outline" color="warning" (click)="irASignosVitales()">
+          <ion-icon name="heart-outline" slot="start"></ion-icon>
+          Registrar Signos Vitales
+        </ion-button>
+      </div>
+    </app-section-card>
+
+    <app-section-card titulo="Historial Clínico Previo" *ngIf="paciente && paciente.derechosVigentes">
+      <div *ngIf="cargandoHistorial" style="padding: 6px 0; font-size: 13px; opacity: 0.8;">
+        Consultando historial clínico del asegurado...
+      </div>
+      <ng-container *ngIf="!cargandoHistorial">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <ion-badge color="primary">{{ historialNotas.length }} consulta(s)</ion-badge>
+            <ion-badge color="medium">{{ historialPrescripciones.length }} receta(s)</ion-badge>
+            <ion-badge color="medium">{{ historialLaboratorios.length }} lab(s)</ion-badge>
+            <ion-badge color="medium">{{ estadoAfiliado?.interconsultas?.length || 0 }} derivación(es)</ion-badge>
+          </div>
+          <ion-button
+            *ngIf="historialNotas.length > 0 || historialPrescripciones.length > 0 || historialLaboratorios.length > 0 || (estadoAfiliado?.interconsultas?.length || 0) > 0"
+            size="small"
+            fill="outline"
+            (click)="mostrarDetalleHistorial = !mostrarDetalleHistorial">
+            <ion-icon [name]="mostrarDetalleHistorial ? 'chevron-up-outline' : 'chevron-down-outline'" slot="start"></ion-icon>
+            {{ mostrarDetalleHistorial ? 'Ocultar historial' : 'Ver historial completo' }}
+          </ion-button>
+        </div>
+
+        <p *ngIf="historialNotas.length === 0 && historialPrescripciones.length === 0 && historialLaboratorios.length === 0 && !(estadoAfiliado?.interconsultas?.length)"
+           style="margin: 0; font-size: 12.5px; opacity: 0.8;">
+          Sin atenciones clínicas, recetas ni estudios previos registrados.
+        </p>
+
+        <!-- Vista rápida de la última consulta previa -->
+        <div *ngIf="historialNotas.length > 0 && !mostrarDetalleHistorial"
+             style="padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.28); font-size: 12.5px;">
+          <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+            <strong>Última consulta: {{ historialNotas[0].fecha | date:'dd/MM/yyyy HH:mm' }}</strong>
+            <span *ngIf="historialNotas[0].diagnosticoId" style="color: #fbbf24;">
+              {{ nombreDiagnostico(historialNotas[0].diagnosticoId) }}
+            </span>
+          </div>
+          <div *ngIf="historialNotas[0].subjetivo"><strong>Motivo:</strong> {{ historialNotas[0].subjetivo }}</div>
+          <div *ngIf="historialNotas[0].plan"><strong>Plan:</strong> {{ historialNotas[0].plan }}</div>
+        </div>
+
+        <!-- Detalle completo desplegable -->
+        <div *ngIf="mostrarDetalleHistorial" style="display: flex; flex-direction: column; gap: 10px;">
+          <div *ngIf="historialNotas.length > 0">
+            <strong style="font-size: 12.5px; display: block; margin-bottom: 4px;">Consultas registradas</strong>
+            <div *ngFor="let n of historialNotas.slice(0, 6)"
+                 style="padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; border: 1px solid rgba(238, 121, 1, 0.25); font-size: 12.5px;">
+              <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <strong>{{ n.fecha | date:'dd/MM/yyyy HH:mm' }}</strong>
+                <ion-badge *ngIf="n.reservaId && n.reservaId === paciente.reservaId" color="success">Atención actual</ion-badge>
+              </div>
+              <div *ngIf="n.diagnosticoId" style="color: #fbbf24; margin-top: 2px;">
+                {{ nombreDiagnostico(n.diagnosticoId) }} ({{ n.diagnosticoTipo || 'definitivo' }})
+              </div>
+              <div *ngIf="n.subjetivo"><strong>S:</strong> {{ n.subjetivo }}</div>
+              <div *ngIf="n.objetivo"><strong>O:</strong> {{ n.objetivo }}</div>
+              <div *ngIf="n.analisis"><strong>A:</strong> {{ n.analisis }}</div>
+              <div *ngIf="n.plan"><strong>P:</strong> {{ n.plan }}</div>
+              <div *ngIf="n.indicaciones"><strong>Indicaciones:</strong> {{ n.indicaciones }}</div>
+            </div>
+          </div>
+
+          <div *ngIf="historialPrescripciones.length > 0">
+            <strong style="font-size: 12.5px; display: block; margin-bottom: 4px;">Prescripciones previas</strong>
+            <div *ngFor="let pr of historialPrescripciones.slice(0, 4)"
+                 style="padding: 6px 10px; margin-bottom: 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px;">
+              <strong>{{ pr.prs_codigo }}</strong> · {{ pr.prs_fecha | date:'dd/MM/yyyy' }} ·
+              <ion-badge color="medium">{{ pr.prs_estado }}</ion-badge>
+              <div style="opacity: 0.85; margin-top: 2px;">
+                <span *ngFor="let it of pr.prs_items; let last = last">
+                  {{ it.itp_medicamento_nombre }} ({{ it.itp_dosis }}, {{ it.itp_frecuencia }}){{ last ? '' : ' · ' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="historialLaboratorios.length > 0">
+            <strong style="font-size: 12.5px; display: block; margin-bottom: 4px;">Solicitudes de Laboratorio</strong>
+            <div *ngFor="let lb of historialLaboratorios.slice(0, 4)"
+                 style="padding: 6px 10px; margin-bottom: 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px;">
+              {{ lb.fecha | date:'dd/MM/yyyy':'UTC' }} {{ lb.hora }} · {{ lb.estudios.join(', ') }} ·
+              <ion-badge color="medium">{{ lb.estado }}</ion-badge>
+            </div>
+          </div>
+
+          <div *ngIf="(estadoAfiliado?.interconsultas?.length || 0) > 0">
+            <strong style="font-size: 12.5px; display: block; margin-bottom: 4px;">Interconsultas y Derivaciones</strong>
+            <div *ngFor="let ic of estadoAfiliado!.interconsultas.slice(0, 4)"
+                 style="padding: 6px 10px; margin-bottom: 4px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px;">
+              <strong>{{ ic.itc_numero_dm11 || ('IC-' + ic.itc_id) }}</strong> · {{ ic.itc_fecha_solicitud }} ·
+              {{ ic.itc_especialidad_nombre }} ({{ ic.itc_tipo_derivacion }}) — {{ ic.itc_motivo }}
+            </div>
+          </div>
+        </div>
+      </ng-container>
+    </app-section-card>
+
     <app-section-card titulo="Notas SOAP">
       <ion-list>
         <ion-item>
@@ -191,9 +368,22 @@
     <app-section-card titulo="Diagnóstico CIE-10">
       <ion-list>
         <ion-item>
-          <ion-label position="stacked">Diagnóstico</ion-label>
+          <ion-label position="stacked">Buscar código o diagnóstico CIE-10</ion-label>
+          <ion-input [(ngModel)]="busquedaCie10" placeholder="Ej: J00, faringitis, hipertensión..." [clearInput]="true"></ion-input>
+        </ion-item>
+        <div *ngIf="sugerenciasCie10.length > 0" style="padding: 6px 12px; display: flex; flex-direction: column; gap: 4px;">
+          <button
+            type="button"
+            *ngFor="let d of sugerenciasCie10"
+            (click)="seleccionarDiagnosticoRapido(d)"
+            style="text-align: left; padding: 6px 10px; border-radius: 8px; background: rgba(238, 121, 1, 0.12); border: 1px solid rgba(238, 121, 1, 0.35); color: inherit; cursor: pointer;">
+            <strong>{{ d.dgn_codigo_cie10 }}</strong> — {{ d.dgn_nombre }}
+          </button>
+        </div>
+        <ion-item>
+          <ion-label position="stacked">Diagnóstico seleccionado *</ion-label>
           <ion-select [(ngModel)]="form.diagnosticoId" placeholder="Seleccionar diagnóstico" interface="action-sheet">
-            <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
+            <ion-select-option *ngFor="let d of diagnosticosFiltrados" [value]="d.dgn_id">
               {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
             </ion-select-option>
           </ion-select>
@@ -246,8 +436,10 @@
     </app-section-card>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="!paciente || !paciente.derechosVigentes || !form.subjetivo || !form.diagnosticoId">
-        <ion-icon name="save-outline" slot="start"></ion-icon>Guardar consulta
+      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando || !paciente || !paciente.derechosVigentes || !form.subjetivo.trim() || !form.diagnosticoId">
+        <ion-spinner *ngIf="guardando" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!guardando" name="save-outline" slot="start"></ion-icon>
+        {{ guardando ? 'Guardando...' : 'Guardar consulta' }}
       </ion-button>
     </div>
   </div>

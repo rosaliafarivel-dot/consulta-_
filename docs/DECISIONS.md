@@ -50,3 +50,6 @@ Estado: Aceptada con riesgo. Fuente: `docs/BASE-COMPARTIDA.md`. Las claves demo 
 
 ## ADR-014 — Arranque local con `migrate deploy` + `db push`
 Estado: Aceptada con riesgo. Fuente: `scripts/iniciar-local.ps1` (comentario: esquema con modelos sin migración versionada; sin `--accept-data-loss`). **[POR CONFIRMAR]** plan para versionar esas migraciones.
+
+## ADR-015 — Integración nativa de Fichaje (`mdl_id = 41`) sin iframe ni acoplamiento de rutas en Consulta Externa
+Estado: Aceptada (2026-12-14). `FichajeModule` se registra con `mdl_id = 41` (preservando `mdl_id = 40` de Cotizaciones y Mora), reutiliza vistas nativas de `ReservaVistasModule` y `PersonalSaludVistasModule` en lugar de `fichaje-main` (`:3012`), sincroniza su flujo con Consulta Externa mediante `fichaje_estado` compartido en `reservas` (`ESPERA_SIGNOS` → `ESPERA_CONSULTORIO` → `EN_CONSULTA` → `FINALIZADA`) y traspasa el contexto clínico vía `PacienteContextoService`, sin condicionales `router.url.startsWith('/fichaje/')` dentro de Consulta Externa. Verificado: `20261214170000_fichaje_nativo_integrado`, pruebas Jest (`4` suites, `28/28`) y `tsc -p tsconfig.app.json --noEmit` (`0`).

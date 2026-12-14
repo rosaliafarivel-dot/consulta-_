@@ -3,8 +3,8 @@ const ApiError = require('../../utils/api-error');
 const service = require('./reservas.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const { desde, hasta } = req.query;
-  const data = await service.listar({ desde, hasta });
+  const { desde, hasta, especialidadId, estado } = req.query;
+  const data = await service.listar({ desde, hasta, especialidadId, estado });
   res.json({ data });
 });
 

@@ -1,270 +1,216 @@
 <ion-content class="consulta-dashboard-content">
 <div class="dashboard-shell">
-  <!-- Cabecera institucional Liquid Glass (sin gradiente lila) -->
+  <!-- Cabecera institucional -->
   <section class="worklist-cabecera">
     <div class="wc-titulo">
       <div class="wc-icono-caja">
-        <ion-icon name="today-outline"></ion-icon>
+        <ion-icon name="document-attach-outline"></ion-icon>
       </div>
       <div class="wc-texto">
         <span class="wc-eyebrow">CONSULTA EXTERNA · CSCYRA</span>
-        <h1>Atenciones del día</h1>
-        <p *ngIf="jornada">{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
+        <h1>Derivaciones Externas y Transferencias</h1>
+        <p>{{ jornada | date:"EEEE, d 'de' MMMM yyyy":'':'es' }}</p>
       </div>
     </div>
 
     <div class="wc-contadores">
-      <div class="wc-stat wc-stat--destacado">
-        <span class="wc-num">{{ totalAtendidas }}</span>
-        <span class="wc-lbl">{{ esHoy ? 'Atendidas hoy' : 'Atendidas' }}</span>
+      <div class="wc-stat wc-stat--destacado" (click)="irAHoy()">
+        <span class="wc-num">{{ derivacionesEmitidasHoy }}</span>
+        <span class="wc-lbl">{{ esHoy ? 'Emitidas hoy' : 'En fecha' }}</span>
       </div>
-      <div class="wc-stat">
-        <span class="wc-num">{{ total }}</span>
-        <span class="wc-lbl">{{ esHoy ? 'Total hoy' : 'Total del día' }}</span>
+      <div class="wc-stat" (click)="irADetalleDerivaciones()">
+        <span class="wc-num">{{ derivacionesPendientesRetorno }}</span>
+        <span class="wc-lbl">Pendientes</span>
       </div>
     </div>
   </section>
 
-  <!-- Indicadores del día -->
-  <app-stat-row *ngIf="indicadoresDia" class="dashboard-stats">
+  <!-- Indicadores exclusivos de derivación externa -->
+  <app-stat-row class="dashboard-stats">
     <app-stat-card
-      [valor]="indicadoresDia.citasAtendidas"
-      [etiqueta]="esHoy ? 'Atendidas hoy' : 'Atendidas en fecha'"
-      icono="checkmark-done-outline"
-      tono="success">
-    </app-stat-card>
-    <app-stat-card
-      [valor]="indicadoresDia.inasistencias"
-      [etiqueta]="esHoy ? 'Inasistencias hoy' : 'Inasistencias'"
-      icono="close-circle-outline"
-      tono="danger">
-    </app-stat-card>
-    <app-stat-card
-      [valor]="(indicadoresDia.tasaOcupacion*100 | number:'1.0-0') + '%'"
-      etiqueta="Ocupación del día"
-      icono="speedometer-outline"
+      [valor]="derivacionesEmitidasHoy"
+      [etiqueta]="esHoy ? 'Derivaciones emitidas hoy' : 'Derivaciones en fecha'"
+      icono="document-attach-outline"
       tono="primary">
     </app-stat-card>
     <app-stat-card
-      class="stat-clicable"
-      (click)="irA('/consulta-externa/admision', { tab: 'garantias' })"
-      [valor]="carnetsRetenidosCount"
-      etiqueta="Carnets en garantía"
-      icono="id-card-outline"
+      [valor]="derivacionesPendientesRetorno"
+      etiqueta="Pendientes de retorno / informe"
+      icono="time-outline"
       tono="warning">
+    </app-stat-card>
+    <app-stat-card
+      [valor]="derivacionesMes"
+      etiqueta="Derivaciones del mes"
+      icono="calendar-outline"
+      tono="success">
     </app-stat-card>
   </app-stat-row>
 
-  <!-- Grilla ordenada de accesos rápidos -->
-  <section class="accesos-rapidos-panel">
-    <div class="ar-header">
-      <h2>Accesos directos</h2>
-      <span>Flujo institucional de atención y control</span>
-    </div>
-
-    <div class="accesos-grid">
-      <button type="button" class="acceso-card acceso-card--principal" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
-        <div class="ac-icono"><ion-icon name="person-add-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Admisión y Afiliaciones</strong>
-          <small>Verificar vigencia y abrir carpeta base</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-
-      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/admision', { tab: 'garantias' })">
-        <div class="ac-icono"><ion-icon name="id-card-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Retorno y Carnets ({{ carnetsRetenidosCount }})</strong>
-          <small *ngIf="carnetsVencidosCount > 0" class="ac-alerta">{{ carnetsVencidosCount }} plazo(s) vencido(s) &gt;15d</small>
-          <small *ngIf="carnetsVencidosCount === 0">Garantía de File y devolución de CI</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-
-      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/admision', { tab: 'dm11' })">
-        <div class="ac-icono"><ion-icon name="document-attach-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Form. DM-11 / Transferencia</strong>
-          <small>Derivaciones emitidas e historial</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-
-      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/consulta')">
-        <div class="ac-icono"><ion-icon name="medical-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Consulta Médica</strong>
-          <small>Atención clínica y diagnóstico</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-
-      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/interconsultas', { tab: 'consultores' })">
-        <div class="ac-icono"><ion-icon name="swap-horizontal-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Consultores Externos</strong>
-          <small>Especialidades asociadas e interconsultas</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-
-      <button type="button" class="acceso-card" (click)="irA('/consulta-externa/laboratorio')">
-        <div class="ac-icono"><ion-icon name="flask-outline"></ion-icon></div>
-        <div class="ac-info">
-          <strong>Laboratorio</strong>
-          <small>Órdenes y resultados clínicos</small>
-        </div>
-        <ion-icon name="chevron-forward-outline" class="ac-flecha"></ion-icon>
-      </button>
-    </div>
-  </section>
-
-  <!-- Agenda / Atenciones del día en tarjeta unificada -->
+  <!-- Listado unificado de derivaciones externas DM-11 y transferencias -->
   <section class="agenda-panel">
     <div class="agenda-header">
       <div>
-        <h2>Atenciones y citas del día ({{ total }})</h2>
-        <span>{{ esHoy ? 'Mostrando movimientos de hoy en tiempo real' : 'Consultando historial de la fecha seleccionada' }}</span>
+        <h2>Derivaciones externas y transferencias recientes (DM-11) ({{ derivacionesMostradas.length }})</h2>
+        <span>
+          {{ soloFechaSeleccionada
+            ? 'Mostrando derivaciones emitidas en la fecha seleccionada'
+            : 'Historial reciente de Form. DM-11 y Transferencias Externas emitidas' }}
+        </span>
       </div>
       <div class="agenda-controles">
-        <label class="fecha-selector-pill" title="Consultar atenciones de otra fecha">
+        <label class="fecha-selector-pill" title="Filtrar derivaciones por fecha">
           <ion-icon name="calendar-outline"></ion-icon>
           <input type="date" [ngModel]="jornada" (ngModelChange)="cambiarFecha($event)" />
         </label>
+        <ion-button *ngIf="soloFechaSeleccionada" size="small" fill="outline" color="medium" (click)="verTodasRecientes()">
+          Ver recientes
+        </ion-button>
         <ion-button *ngIf="!esHoy" size="small" fill="outline" color="medium" (click)="irAHoy()">
           Hoy
         </ion-button>
-        <ion-button size="small" fill="outline" color="medium" (click)="recargarFechaActual()" [disabled]="cargando">
+        <ion-button size="small" fill="outline" color="medium" (click)="recargar()" [disabled]="cargando">
           <ion-icon name="refresh-outline" slot="start"></ion-icon>
           Actualizar
         </ion-button>
-        <ion-button size="small" fill="outline" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
-          <ion-icon name="person-add-outline" slot="start"></ion-icon>
-          Nueva Admisión
+        <ion-button size="small" color="warning" (click)="irANuevaDerivacion()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+          + Nueva Derivación / DM-11
         </ion-button>
       </div>
     </div>
 
     <div class="cargando-contenedor" *ngIf="cargando">
       <ion-spinner name="crescent"></ion-spinner>
-      <p>Cargando atenciones…</p>
+      <p>Cargando derivaciones externas...</p>
     </div>
 
-    <div class="sin-resultados" *ngIf="!cargando && filasFiltradas.length === 0">
+    <div class="sin-resultados" *ngIf="!cargando && derivacionesMostradas.length === 0">
       <div class="sr-icono">
-        <ion-icon name="calendar-clear-outline"></ion-icon>
+        <ion-icon name="document-attach-outline"></ion-icon>
       </div>
-      <h3>{{ esHoy ? 'Sin atenciones registradas hoy' : 'Sin atenciones en esta fecha' }}</h3>
+      <h3>{{ soloFechaSeleccionada ? 'Sin derivaciones registradas en esta fecha' : 'Sin derivaciones externas registradas' }}</h3>
       <p class="sin-subtitulo">
-        {{ esHoy
-          ? 'Aún no se admitieron asegurados en el día de hoy. Admite un asegurado en Admisión para iniciar atención.'
-          : 'No hay admisiones o citas registradas para esta fecha.' }}
+        {{ soloFechaSeleccionada
+          ? 'No se emitieron Form. DM-11 ni Transferencias en la fecha seleccionada.'
+          : 'Aún no se han emitido formularios DM-11 ni Hojas de Transferencia Externa.' }}
       </p>
       <div class="sr-acciones">
-        <ion-button size="small" color="warning" (click)="irA('/consulta-externa/admision', { tab: 'afiliados' })">
-          <ion-icon name="person-add-outline" slot="start"></ion-icon>
-          Ir a Admisión / Afiliados
+        <ion-button size="small" color="warning" (click)="irANuevaDerivacion()">
+          <ion-icon name="add-circle-outline" slot="start"></ion-icon>
+          + Nueva Derivación / DM-11
         </ion-button>
-        <ion-button
-          *ngIf="ultimaFechaConDatos && ultimaFechaConDatos !== jornada"
-          size="small"
-          fill="outline"
-          color="warning"
-          (click)="irAUltimaFecha()">
-          <ion-icon name="time-outline" slot="start"></ion-icon>
-          Ver último día con atenciones ({{ ultimaFechaConDatos | date:'dd/MM/yyyy' }})
+        <ion-button *ngIf="soloFechaSeleccionada" size="small" fill="outline" color="medium" (click)="verTodasRecientes()">
+          Ver derivaciones recientes
         </ion-button>
       </div>
     </div>
 
-<div class="worklist vista-mobile" *ngIf="!cargando && filasFiltradas.length > 0">
-  <div class="wl-fila" *ngFor="let f of filasFiltradas" (click)="atender(f)">
-    <div class="wl-hora">
-      <ion-icon name="time-outline"></ion-icon>
-      <span>{{ f.hora }}</span>
-    </div>
-    <div class="wl-avatar" [class.femenino]="f.genero === 'F'">
-      <ion-icon [name]="f.genero === 'F' ? 'woman' : 'man'"></ion-icon>
-    </div>
-    <div class="wl-datos">
-      <div class="wl-nombre-linea">
-        <span class="wl-nombre">{{ f.nombre }}</span>
-        <ion-badge [color]="colorEstado(f.estado)">
-          <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
-          {{ textoEstado(f.estado) }}
-        </ion-badge>
+    <!-- Vista móvil (solo < 768px) -->
+    <div class="worklist vista-mobile" *ngIf="!cargando && derivacionesMostradas.length > 0">
+      <div class="wl-fila" *ngFor="let ic of derivacionesMostradas" (click)="verPdf(ic)">
+        <div class="wl-avatar">
+          <ion-icon name="document-attach-outline"></ion-icon>
+        </div>
+        <div class="wl-datos">
+          <div class="wl-nombre-linea">
+            <span class="wl-nombre">{{ codigoDerivacion(ic) }} · {{ ic.itc_paciente_nombre }}</span>
+            <ion-badge [color]="colorEstado(ic.itc_estado)">
+              <ion-icon [name]="iconoEstado(ic.itc_estado)"></ion-icon>
+              {{ etiquetaEstado(ic.itc_estado) }}
+            </ion-badge>
+          </div>
+          <div class="wl-meta">
+            <span>{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</span>
+            <span class="wl-sep">·</span>
+            <span class="wl-esp">{{ destinoDerivacion(ic) }}</span>
+            <span class="wl-sep" *ngIf="ic.itc_especialidad_nombre">·</span>
+            <span *ngIf="ic.itc_especialidad_nombre">{{ ic.itc_especialidad_nombre }}</span>
+          </div>
+          <p class="wl-motivo" *ngIf="ic.itc_motivo">
+            <ion-icon name="document-text-outline"></ion-icon>{{ ic.itc_motivo }}
+          </p>
+        </div>
+        <ion-button fill="clear" class="wl-accion" (click)="verPdf(ic); $event.stopPropagation()">
+          PDF
+          <ion-icon name="print-outline" slot="end"></ion-icon>
+        </ion-button>
       </div>
-      <div class="wl-meta">
-        <span *ngIf="f.edad !== null">{{ f.edad }} años</span>
-        <span class="wl-sep" *ngIf="f.edad !== null">·</span>
-        <span class="wl-esp">{{ f.especialidad }}</span>
-        <span class="wl-sep">·</span>
-        <span>{{ f.medico }}</span>
-      </div>
-      <p class="wl-motivo" *ngIf="f.motivo">
-        <ion-icon name="document-text-outline"></ion-icon>{{ f.motivo }}
-      </p>
     </div>
-    <ion-button
-      *ngIf="puedeMarcarInasistencia(f.estado)"
-      fill="clear"
-      color="medium"
-      class="wl-accion"
-      (click)="marcarInasistencia(f); $event.stopPropagation()">
-      No asistió
-    </ion-button>
-    <ion-button fill="clear" class="wl-accion" (click)="atender(f); $event.stopPropagation()">
-      Atender
-      <ion-icon name="arrow-forward" slot="end"></ion-icon>
-    </ion-button>
-  </div>
-</div>
 
-<div class="vista-table" *ngIf="!cargando && filasFiltradas.length > 0">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Hora</th>
-        <th>Paciente</th>
-        <th>Edad</th>
-        <th>Especialidad</th>
-        <th>Médico</th>
-        <th>Estado</th>
-        <th class="th-acciones">Acciones</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr *ngFor="let f of filasFiltradas" (click)="atender(f)">
-        <td><span class="td-principal">{{ f.hora }}</span></td>
-        <td class="td-paciente">
-          <div class="td-icono"><ion-icon [name]="f.genero === 'F' ? 'woman' : 'man'"></ion-icon></div>
-          <div><span class="td-principal">{{ f.nombre }}</span></div>
-        </td>
-        <td><span class="td-secondary">{{ f.edad !== null ? f.edad + ' años' : '—' }}</span></td>
-        <td><span class="td-secondary">{{ f.especialidad }}</span></td>
-        <td><span class="td-secondary">{{ f.medico }}</span></td>
-        <td>
-          <ion-badge [color]="colorEstado(f.estado)">
-            <ion-icon [name]="iconoEstado(f.estado)"></ion-icon>
-            {{ textoEstado(f.estado) }}
-          </ion-badge>
-        </td>
-        <td class="td-acciones">
-          <ion-button
-            *ngIf="puedeMarcarInasistencia(f.estado)"
-            fill="clear"
-            size="small"
-            color="medium"
-            (click)="marcarInasistencia(f); $event.stopPropagation()">
-            No asistió
-          </ion-button>
-          <ion-icon name="arrow-forward"></ion-icon>
-        </td>
-      </tr>
-    </tbody>
-  </table>
-</div>
+    <!-- Vista escritorio (solo >= 768px) -->
+    <div class="vista-table" *ngIf="!cargando && derivacionesMostradas.length > 0">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>N° DM-11</th>
+            <th>Fecha</th>
+            <th>Paciente / Asegurado</th>
+            <th>Especialidad / Consultor Externo</th>
+            <th>Estado</th>
+            <th class="th-acciones">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ic of derivacionesMostradas" (click)="irADetalleDerivaciones()">
+            <td>
+              <span class="td-principal">{{ codigoDerivacion(ic) }}</span>
+              <small style="display: block; opacity: 0.78;">{{ etiquetaTipo(ic) }}</small>
+            </td>
+            <td><span class="td-secondary">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</span></td>
+            <td class="td-paciente">
+              <div class="td-icono"><ion-icon name="person-outline"></ion-icon></div>
+              <div>
+                <span class="td-principal">{{ ic.itc_paciente_nombre || ('Persona #' + ic.itc_paciente_id) }}</span>
+                <small *ngIf="ic.itc_medico_solicitante" style="display: block; opacity: 0.75;">Solicita: {{ ic.itc_medico_solicitante }}</small>
+              </div>
+            </td>
+            <td>
+              <span class="td-principal">{{ destinoDerivacion(ic) }}</span>
+              <small *ngIf="ic.itc_especialidad_nombre" style="display: block; opacity: 0.78;">{{ ic.itc_especialidad_nombre }}</small>
+            </td>
+            <td>
+              <ion-badge [color]="colorEstado(ic.itc_estado)">
+                <ion-icon [name]="iconoEstado(ic.itc_estado)"></ion-icon>
+                {{ etiquetaEstado(ic.itc_estado) }}
+              </ion-badge>
+            </td>
+            <td class="td-acciones">
+              <ion-button size="small" fill="outline" color="warning" [disabled]="generandoPdf" (click)="verPdf(ic); $event.stopPropagation()">
+                <ion-icon name="print-outline" slot="start"></ion-icon>
+                PDF
+              </ion-button>
+              <ion-button size="small" fill="clear" (click)="irADetalleDerivaciones(); $event.stopPropagation()">
+                Detalle
+                <ion-icon name="arrow-forward" slot="end"></ion-icon>
+              </ion-button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
+</div>
+
+<!-- Visor PDF integrado -->
+<div *ngIf="visorPdf as pdf" style="position: fixed; inset: 0; z-index: 9999; background: rgba(18, 14, 11, 0.86); backdrop-filter: blur(8px); display: flex; flex-direction: column; padding: 16px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px 12px 0 0; background: #2C241D; border: 1px solid rgba(238, 121, 1, 0.45); color: #F3EFE7;">
+    <strong style="font-size: 14px;">{{ pdf.titulo }}</strong>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <ion-button size="small" fill="outline" color="warning" (click)="abrirPdfNuevaPestana()">
+        <ion-icon name="open-outline" slot="start"></ion-icon>
+        Abrir en pestaña
+      </ion-button>
+      <ion-button size="small" color="warning" (click)="descargarPdfActual()">
+        <ion-icon name="download-outline" slot="start"></ion-icon>
+        Descargar PDF
+      </ion-button>
+      <ion-button size="small" color="medium" (click)="cerrarVisorPdf()">
+        <ion-icon name="close-outline" slot="start"></ion-icon>
+        Cerrar
+      </ion-button>
+    </div>
+  </div>
+  <iframe [src]="pdf.segura" [title]="pdf.titulo" style="flex: 1; width: 100%; border: 1px solid rgba(238, 121, 1, 0.45); border-top: none; border-radius: 0 0 12px 12px; background: #ffffff;"></iframe>
 </div>
 </ion-content>

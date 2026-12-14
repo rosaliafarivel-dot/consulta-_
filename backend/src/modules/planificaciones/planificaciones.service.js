@@ -334,6 +334,7 @@ function mapPlanificacion(p) {
     pln_cupos_presenciales_ocupados: p.cuposPresencialesOcupados,
     pln_cupos_virtuales: p.cuposVirtuales,
     pln_cupos_virtuales_ocupados: p.cuposVirtualesOcupados,
+    pln_cupos_extra: p.fichajeCuposExtra ?? 0,
     pln_estado: p.estado,
     pln_creado_en: p.creadoEn.toISOString(),
   };

@@ -3,7 +3,8 @@ const ApiError = require('../../utils/api-error');
 const service = require('./prescripciones.service');
 
 const listar = asyncHandler(async (req, res) => {
-  const data = await service.listar();
+  const { pacienteId, reservaId, reservaIds } = req.query;
+  const data = await service.listar({ pacienteId, reservaId, reservaIds });
   res.json({ data });
 });
 

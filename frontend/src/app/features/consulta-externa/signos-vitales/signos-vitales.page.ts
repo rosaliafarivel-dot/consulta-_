@@ -1,6 +1,6 @@
 import { especialidadesUnicas, mismaEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { FormBuilder, FormGroup } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subject, forkJoin, of } from 'rxjs';
 import { takeUntil, catchError, map, switchMap } from 'rxjs/operators';
@@ -22,15 +22,36 @@ import {
 } from '../../../shared/validators/clinical.validators';
 import { edadEnMeses } from '../../../core/utils/antropometria.util';
 
-/** Fila del listado de pacientes ya admitidos hoy (esperando registro de signos vitales). */
+/** Fila del listado de pacientes ya admitidos hoy (esperando o con registro de signos vitales). */
 interface PacienteAtendido {
   reserva: Reserva;
   paciente: Paciente;
+  numeroFicha: string;
+  matricula: string;
   nombreCompleto: string;
   ci: string;
   tipo: 'titular' | 'beneficiario';
   especialidadNombre: string;
   consultorioNombre: string;
+  signosRegistrados: boolean;
+  consultaRegistrada: boolean;
+  estadoEtiqueta: string;
+  estadoColor: 'warning' | 'primary' | 'success';
+}
+
+function presionCoherenteValidator(grupo: AbstractControl): ValidationErrors | null {
+  const sysRaw = grupo.get('presionSistolica')?.value;
+  const diaRaw = grupo.get('presionDiastolica')?.value;
+  const haySys = sysRaw !== null && sysRaw !== undefined && sysRaw !== '';
+  const hayDia = diaRaw !== null && diaRaw !== undefined && diaRaw !== '';
+  if (!haySys && !hayDia) return null;
+  if (haySys !== hayDia) return { presionIncompleta: true };
+  const sys = Number(sysRaw);
+  const dia = Number(diaRaw);
+  if (Number.isFinite(sys) && Number.isFinite(dia) && sys <= dia) {
+    return { presionInvertida: true };
+  }
+  return null;
 }
 
 const ETIQUETAS_SIGNOS: Record<string, string> = {
@@ -39,9 +60,12 @@ const ETIQUETAS_SIGNOS: Record<string, string> = {
   perimetroCefalico: 'Perímetro cefálico',
   temperatura: 'Temperatura',
   presionArterial: 'Presión arterial',
-  saturacion: 'Saturación',
+  presionSistolica: 'Presión sistólica',
+  presionDiastolica: 'Presión diastólica',
+  saturacion: 'Saturación O₂',
   frecuenciaCardiaca: 'Frecuencia cardíaca',
-  frecuenciaRespiratoria: 'Frecuencia respiratoria'
+  frecuenciaRespiratoria: 'Frecuencia respiratoria',
+  observaciones: 'Observaciones'
 };
 
 type TonoEstado = 'success' | 'warning' | 'danger' | 'neutral';
@@ -67,6 +91,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   camposFaltantes: string[] = [];
 
   private destruir$ = new Subject<void>();
+  private recargarLista$ = new Subject<void>();
 
   paciente: PacienteContexto | null = null;
 
@@ -74,13 +99,15 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   vista: 'listado' | 'formulario' = 'listado';
   especialidades: Especialidad[] = [];
   get especialidadesSelector(): Especialidad[] { return especialidadesUnicas(this.especialidades); }
-  especialidadId: number | null = null;
+  especialidadId: number | 'TODAS' = 'TODAS';
   cargandoEspecialidades = true;
-  readonly fechaValidacion = this.hoy();
+  fechaValidacion = this.hoy();
 
   pacientesAtendidos: PacienteAtendido[] = [];
   cargandoPacientes = false;
+  guardando = false;
   private consultoriosMapa = new Map<number, Consultorio>();
+  private catalogosCargados = false;
 
   constructor(
     private fb: FormBuilder,
@@ -97,32 +124,153 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.paciente = this.pacienteContexto.pacienteActual;
-    this.vista = this.paciente ? 'formulario' : 'listado';
-
-    if (this.vista === 'listado') {
-      this.medicoService.listarEspecialidades().subscribe(lista => {
-        this.especialidades = lista;
-        this.cargandoEspecialidades = false;
-        this.cargarPacientesAtendidos();
-      });
-    }
-    this.medicoService.listarConsultorios().subscribe(lista => {
-      this.consultoriosMapa = new Map(lista.map(c => [c.cns_id, c]));
-    });
-
     this.form = this.fb.group({
-      peso:                  [null, [rangoNumerico(0.5, 400)]],
-      talla:                 [null, [rangoNumerico(20, 250)]],
-      perimetroCefalico:     [null, [rangoNumerico(25, 65)]],
-      temperatura:           [null, [rangoNumerico(30, 45)]],
-      presionArterial:       ['',   [bpValidator()]],
-      saturacion:            [null, [rangoNumerico(50, 100)]],
-      frecuenciaCardiaca:    [null, [rangoNumerico(20, 250)]],
-      frecuenciaRespiratoria:[null, [rangoNumerico(4, 80)]]
+      peso:                   [null, [rangoNumerico(0.5, 400)]],
+      talla:                  [null, [rangoNumerico(20, 250)]],
+      perimetroCefalico:      [null, [rangoNumerico(25, 65)]],
+      temperatura:            [null, [rangoNumerico(30, 45)]],
+      presionSistolica:       [null, [rangoNumerico(60, 260)]],
+      presionDiastolica:      [null, [rangoNumerico(30, 160)]],
+      presionArterial:        ['',   [bpValidator()]],
+      saturacion:             [null, [rangoNumerico(50, 100)]],
+      frecuenciaCardiaca:     [null, [rangoNumerico(20, 250)]],
+      frecuenciaRespiratoria: [null, [rangoNumerico(4, 80)]],
+      observaciones:          ['',   [Validators.maxLength(500)]]
+    }, { validators: presionCoherenteValidator });
+
+    this.form.valueChanges.pipe(takeUntil(this.destruir$)).subscribe(() => {
+      this.sincronizarPresion();
+      this.calcularImc();
     });
 
-    this.form.valueChanges.pipe(takeUntil(this.destruir$)).subscribe(() => this.calcularImc());
+    this.recargarLista$.pipe(
+      switchMap(() => {
+        const fecha = /^\d{4}-\d{2}-\d{2}$/.test(this.fechaValidacion) ? this.fechaValidacion : this.hoy();
+        this.cargandoPacientes = true;
+        return this.reservaService.reservasEnRango(fecha, fecha, { estado: 'confirmada,atendida' }).pipe(
+          map(reservas => reservas
+            .filter(r =>
+              this.especialidadId === 'TODAS' ||
+              mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId)
+            )
+            .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
+          ),
+          switchMap(reservas => {
+            if (reservas.length === 0) {
+              return of([] as PacienteAtendido[]);
+            }
+            const reservaIds = reservas.map(r => r.rsr_id);
+            return forkJoin({
+              pacientes: forkJoin(reservas.map(r => this.padron.obtenerPaciente(r.rsr_persona_id).pipe(
+                catchError(() => of(null))
+              ))),
+              notas: this.clinicoService.listarNotasConsulta({ reservaIds }).pipe(catchError(() => of([])))
+            }).pipe(
+              map(({ pacientes, notas }) => {
+                const notasPorReserva = new Map<number, typeof notas>();
+                for (const n of notas) {
+                  if (n.reservaId == null) continue;
+                  const arr = notasPorReserva.get(n.reservaId) ?? [];
+                  arr.push(n);
+                  notasPorReserva.set(n.reservaId, arr);
+                }
+                return reservas
+                  .map((r, idx) => {
+                    const p = pacientes[idx];
+                    if (!p) return null;
+                    return this.mapearPaciente(r, p, notasPorReserva.get(r.rsr_id) ?? []);
+                  })
+                  .filter((f): f is PacienteAtendido => !!f);
+              })
+            );
+          }),
+          catchError(() => of([] as PacienteAtendido[]))
+        );
+      }),
+      takeUntil(this.destruir$)
+    ).subscribe(filas => {
+      this.pacientesAtendidos = filas;
+      this.cargandoPacientes = false;
+    });
+
+    this.sincronizarVistaInicial();
+  }
+
+  ionViewWillEnter(): void {
+    this.sincronizarVistaInicial();
+  }
+
+  private sincronizarVistaInicial(): void {
+    this.paciente = this.pacienteContexto.pacienteActual;
+    if (this.paciente?.derechosVigentes) {
+      this.vista = 'formulario';
+      this.guardado = false;
+      this.precargarSignosDeReserva(this.paciente.reservaId);
+    } else {
+      this.vista = 'listado';
+      this.fechaValidacion = this.fechaValidacion || this.hoy();
+    }
+
+    if (!this.catalogosCargados) {
+      forkJoin({
+        especialidades: this.medicoService.listarEspecialidades(),
+        consultorios: this.medicoService.listarConsultorios()
+      }).pipe(takeUntil(this.destruir$)).subscribe(({ especialidades, consultorios }) => {
+        this.especialidades = especialidades;
+        this.consultoriosMapa = new Map(consultorios.map(c => [c.cns_id, c]));
+        this.cargandoEspecialidades = false;
+        this.catalogosCargados = true;
+        if (this.vista === 'listado') {
+          this.cargarPacientesAtendidos();
+        }
+      });
+    } else if (this.vista === 'listado') {
+      this.cargarPacientesAtendidos();
+    }
+  }
+
+  private sincronizarPresion(): void {
+    const sys = this.form.controls['presionSistolica'].value;
+    const dia = this.form.controls['presionDiastolica'].value;
+    const compuesta = (sys != null && sys !== '' && dia != null && dia !== '')
+      ? `${Math.round(Number(sys))}/${Math.round(Number(dia))}`
+      : '';
+    if (this.form.controls['presionArterial'].value !== compuesta) {
+      this.form.controls['presionArterial'].setValue(compuesta, { emitEvent: false });
+    }
+  }
+
+  private precargarSignosDeReserva(reservaId: number | null): void {
+    this.form.reset({ presionArterial: '', observaciones: '' });
+    this.imc = null;
+    this.camposFaltantes = [];
+    if (!reservaId) return;
+    this.clinicoService.listarNotasConsulta({ reservaId }).pipe(
+      catchError(() => of([])),
+      takeUntil(this.destruir$)
+    ).subscribe(notas => {
+      const conSignos = [...notas].reverse().find(n =>
+        n.peso != null || n.talla != null || n.temperatura != null ||
+        !!n.presionArterial || n.saturacion != null || n.frecuenciaCardiaca != null ||
+        n.frecuenciaRespiratoria != null
+      );
+      if (!conSignos) return;
+      const m = /^(\d{2,3})\/(\d{2,3})$/.exec((conSignos.presionArterial || '').trim());
+      this.form.patchValue({
+        peso: conSignos.peso ?? null,
+        talla: conSignos.talla ?? null,
+        perimetroCefalico: conSignos.perimetroCefalico ?? null,
+        temperatura: conSignos.temperatura ?? null,
+        presionSistolica: m ? Number(m[1]) : null,
+        presionDiastolica: m ? Number(m[2]) : null,
+        presionArterial: conSignos.presionArterial ?? '',
+        saturacion: conSignos.saturacion ?? null,
+        frecuenciaCardiaca: conSignos.frecuenciaCardiaca ?? null,
+        frecuenciaRespiratoria: conSignos.frecuenciaRespiratoria ?? null,
+        observaciones: conSignos.observaciones ?? '',
+      });
+      this.form.markAsPristine();
+    });
   }
 
   ngOnDestroy(): void {
@@ -130,7 +278,8 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.destruir$.complete();
   }
 
-  nombreEspecialidad(id: number | null): string {
+  nombreEspecialidad(id: number | 'TODAS' | null): string {
+    if (id == null || id === 'TODAS') return 'Todas las especialidades';
     return this.especialidades.find(e => e.spc_id === id)?.spc_nombre ?? '';
   }
 
@@ -138,46 +287,65 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.cargarPacientesAtendidos();
   }
 
-  /** Carga en vivo los pacientes ya admitidos hoy (reserva en estado 'atendida'), para todas o una especialidad. */
-  cargarPacientesAtendidos(): void {
-    this.cargandoPacientes = true;
-    this.reservaService.reservasEnRango(this.fechaValidacion, this.fechaValidacion).pipe(
-      map(reservas => reservas
-        .filter(r =>
-          (!this.especialidadId || mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId)) &&
-          r.rsr_estado === 'atendida'
-        )
-        .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
-      ),
-      switchMap(reservas => reservas.length === 0
-        ? of([] as (PacienteAtendido | null)[])
-        : forkJoin(reservas.map(r => this.padron.obtenerPaciente(r.rsr_persona_id).pipe(
-            map(p => this.mapearPaciente(r, p)),
-            // Una persona que ya no está en el padrón no debe tumbar todo el worklist.
-            catchError(() => of(null))
-          )))
-      )
-    ).subscribe({
-      next: filas => {
-        this.pacientesAtendidos = filas.filter((f): f is PacienteAtendido => !!f);
-        this.cargandoPacientes = false;
-      },
-      error: () => {
-        this.pacientesAtendidos = [];
-        this.cargandoPacientes = false;
-      }
-    });
+  onFechaChange(): void {
+    if (!this.fechaValidacion || !/^\d{4}-\d{2}-\d{2}$/.test(this.fechaValidacion)) {
+      this.fechaValidacion = this.hoy();
+    }
+    this.cargarPacientesAtendidos();
   }
 
-  private mapearPaciente(r: Reserva, p: Paciente): PacienteAtendido {
+  /** Carga en vivo los pacientes ya admitidos en la fecha elegida (formato YYYY-MM-DD local). */
+  cargarPacientesAtendidos(): void {
+    if (!this.catalogosCargados) return;
+    this.recargarLista$.next();
+  }
+
+  private mapearPaciente(
+    r: Reserva,
+    p: Paciente,
+    notas: Array<{
+      peso?: number | null;
+      talla?: number | null;
+      temperatura?: number | null;
+      presionArterial?: string | null;
+      saturacion?: number | null;
+      frecuenciaCardiaca?: number | null;
+      frecuenciaRespiratoria?: number | null;
+      subjetivo?: string | null;
+      diagnosticoId?: number | null;
+    }>
+  ): PacienteAtendido {
+    const signosRegistrados = notas.some(n =>
+      n.peso != null || n.talla != null || n.temperatura != null ||
+      !!n.presionArterial || n.saturacion != null || n.frecuenciaCardiaca != null ||
+      n.frecuenciaRespiratoria != null
+    );
+    const consultaRegistrada = notas.some(n => !!(n.subjetivo || n.diagnosticoId != null));
+    const estadoEtiqueta = consultaRegistrada
+      ? 'Consulta completada'
+      : signosRegistrados
+        ? 'Signos registrados'
+        : 'Pendiente de signos';
+    const estadoColor: 'warning' | 'primary' | 'success' = consultaRegistrada
+      ? 'success'
+      : signosRegistrados
+        ? 'primary'
+        : 'warning';
+
     return {
       reserva: r,
       paciente: p,
+      numeroFicha: `F-${String(r.rsr_id).padStart(5, '0')}`,
+      matricula: p.matricula || 'Sin matrícula',
       nombreCompleto: p.nombreCompleto,
       ci: p.numeroDocumento ?? 'S/D',
       tipo: p.rol === 'BENEFICIARIO' ? 'beneficiario' : 'titular',
       especialidadNombre: this.nombreEspecialidad(r.rsr_especialidad_id) || 'Consulta',
-      consultorioNombre: this.consultoriosMapa.get(r.rsr_consultorio_id)?.cns_nombre ?? '—'
+      consultorioNombre: this.consultoriosMapa.get(r.rsr_consultorio_id)?.cns_nombre ?? '—',
+      signosRegistrados,
+      consultaRegistrada,
+      estadoEtiqueta,
+      estadoColor,
     };
   }
 
@@ -185,7 +353,9 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   seleccionarPaciente(item: PacienteAtendido): void {
     this.pacienteContexto.establecerDesdePaciente(item.paciente, item.reserva.rsr_id, item.reserva.rsr_especialidad_id);
     this.paciente = this.pacienteContexto.pacienteActual;
+    this.guardado = false;
     this.vista = 'formulario';
+    this.precargarSignosDeReserva(item.reserva.rsr_id);
   }
 
   /** Vuelve al listado de admitidos (con la misma confirmación de descarte que "Limpiar"). */
@@ -199,7 +369,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       });
       if (!ok) return;
     }
-    this.form.reset({ presionArterial: '' });
+    this.form.reset({ presionArterial: '', observaciones: '' });
     this.imc = null;
     this.guardado = false;
     this.camposFaltantes = [];
@@ -207,12 +377,8 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.pacienteContexto.limpiar();
     this.paciente = null;
     this.vista = 'listado';
-    if (this.especialidades.length === 0) {
-      this.medicoService.listarEspecialidades().subscribe(lista => {
-        this.especialidades = lista;
-        this.cargandoEspecialidades = false;
-        this.cargarPacientesAtendidos();
-      });
+    if (!this.catalogosCargados) {
+      this.sincronizarVistaInicial();
     } else {
       this.cargarPacientesAtendidos();
     }
@@ -229,7 +395,8 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   }
 
   private hoy(): string {
-    return new Date().toISOString().split('T')[0];
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   private calcularImc(): void {
@@ -293,7 +460,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.modoVoz = 'escuchando';
     this.camposFaltantes = [];
 
-    this.vozService.iniciarEscucha('es-ES').subscribe({
+    this.vozService.iniciarEscucha('es-ES').pipe(takeUntil(this.destruir$)).subscribe({
       next: transcript => {
         this.modoVoz = 'procesando';
         this.procesarTranscripcion(transcript);
@@ -307,7 +474,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   }
 
   private procesarTranscripcion(texto: string): void {
-    this.deepseekService.extraerSignosVitales(texto, this.form.value).subscribe({
+    this.deepseekService.extraerSignosVitales(texto, this.form.value).pipe(takeUntil(this.destruir$)).subscribe({
       next: extraccion => {
         const parche: Record<string, number | string> = {};
         (['peso', 'talla', 'temperatura', 'saturacion', 'frecuenciaCardiaca', 'frecuenciaRespiratoria'] as const)
@@ -320,17 +487,21 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
           });
         if (extraccion.presionArterial && !this.form.value.presionArterial) {
           parche['presionArterial'] = extraccion.presionArterial;
+          const m = /^(\d{2,3})\/(\d{2,3})$/.exec(extraccion.presionArterial.trim());
+          if (m) {
+            parche['presionSistolica'] = Number(m[1]);
+            parche['presionDiastolica'] = Number(m[2]);
+          }
         }
 
         this.form.patchValue(parche);
-        this.camposFaltantes = extraccion.camposFaltantes ?? [];
+        this.camposFaltantes = (extraccion.camposFaltantes ?? []).map(c => ETIQUETAS_SIGNOS[c] ?? c);
         this.modoVoz = 'inactivo';
 
         if (this.camposFaltantes.length === 0) {
           this.toast.exito('Signos vitales completados por voz');
         } else {
-          const nombres = this.camposFaltantes.map(c => ETIQUETAS_SIGNOS[c] ?? c).join(', ');
-          this.toast.advertencia(`Faltan datos: ${nombres}. Puedes seguir dictando.`);
+          this.toast.advertencia(`Faltan datos: ${this.camposFaltantes.join(', ')}. Puedes seguir dictando.`);
         }
       },
       error: (err: Error) => {
@@ -343,18 +514,27 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   get hayAlgunSigno(): boolean {
     const v = this.form.value;
     return !!(v.peso || v.talla || v.perimetroCefalico || v.temperatura ||
-              v.presionArterial || v.saturacion ||
-              v.frecuenciaCardiaca || v.frecuenciaRespiratoria);
+              v.presionArterial || v.presionSistolica || v.presionDiastolica ||
+              v.saturacion || v.frecuenciaCardiaca || v.frecuenciaRespiratoria);
   }
 
   guardar(): void {
+    if (this.guardando) return;
     if (!this.paciente?.id || !this.paciente?.derechosVigentes) {
       this.toast.error('El paciente debe estar verificado en Afiliaciones con derechos vigentes antes de registrar signos vitales.');
       return;
     }
+    this.sincronizarPresion();
+    this.form.updateValueAndValidity();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.toast.error('Corrija los valores marcados antes de guardar.');
+      if (this.form.errors?.['presionIncompleta']) {
+        this.toast.error('Ingrese tanto la presión sistólica como la diastólica.');
+      } else if (this.form.errors?.['presionInvertida']) {
+        this.toast.error('La presión sistólica debe ser mayor que la diastólica.');
+      } else {
+        this.toast.error('Corrija los valores marcados antes de guardar.');
+      }
       return;
     }
     if (!this.hayAlgunSigno) {
@@ -362,9 +542,10 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       return;
     }
     const v = this.form.value;
+    this.guardando = true;
     this.clinicoService.crearNotaConsulta({
-      pacienteId: this.paciente?.id ?? null,
-      reservaId: this.paciente?.reservaId ?? null,
+      pacienteId: this.paciente.id,
+      reservaId: this.paciente.reservaId ?? null,
       peso: v.peso,
       talla: v.talla,
       perimetroCefalico: this.pidePerimetroCefalico ? v.perimetroCefalico : null,
@@ -372,13 +553,17 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       presionArterial: v.presionArterial || null,
       saturacion: v.saturacion,
       frecuenciaCardiaca: v.frecuenciaCardiaca,
-      frecuenciaRespiratoria: v.frecuenciaRespiratoria
-    }).subscribe({
+      frecuenciaRespiratoria: v.frecuenciaRespiratoria,
+      observaciones: (v.observaciones || '').trim() || null
+    }).pipe(takeUntil(this.destruir$)).subscribe({
       next: () => {
+        this.guardando = false;
         this.guardado = true;
-        this.toast.exito('Signos vitales registrados correctamente.');
+        this.reservaService.invalidarCache();
+        this.toast.exito('Signos vitales registrados y vinculados a la atención médica.');
       },
       error: err => {
+        this.guardando = false;
         this.toast.error(err?.error?.error?.message ?? 'No se pudieron guardar los signos vitales.');
       }
     });
@@ -398,7 +583,7 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
       });
       if (!ok) return;
     }
-    this.form.reset({ presionArterial: '' });
+    this.form.reset({ presionArterial: '', observaciones: '' });
     this.imc = null;
     this.guardado = false;
     this.camposFaltantes = [];

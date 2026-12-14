@@ -1,0 +1,111 @@
+<ion-content>
+  <section class="fichaje">
+    <header class="fichaje-header">
+      <div>
+        <h1>{{ esCoordinacion ? 'Autorización y Capacidad Extraordinaria' : 'Solicitudes de Cupo Extraordinario' }}</h1>
+        <p>{{ esCoordinacion
+          ? 'Autoriza sobrecupos extraordinarios y configura el límite permitido por bloque planificado.'
+          : 'Solicita un cupo adicional cuando la agenda regular está completa.' }}</p>
+      </div>
+    </header>
+
+    <article class="fichaje-panel" style="margin-bottom: 1.25rem;" *ngIf="!esCoordinacion">
+      <h2>Nueva solicitud extraordinaria</h2>
+      <div class="grid-cupo-extra">
+        <ion-item fill="outline">
+          <ion-input
+            label="Buscar asegurado (CI, matrícula o nombre)"
+            labelPlacement="stacked"
+            [(ngModel)]="terminoPaciente"
+            (ionInput)="buscarPaciente()"
+            placeholder="Mín. 2 caracteres">
+          </ion-input>
+        </ion-item>
+
+        <ion-item fill="outline">
+          <ion-select
+            label="Bloque con cupo extra"
+            labelPlacement="stacked"
+            [(ngModel)]="planificacionId"
+            (ionChange)="onBloqueChange()"
+            placeholder="Seleccionar bloque">
+            <ion-select-option *ngFor="let bloque of bloquesParaSolicitud" [value]="bloque.pln_id">
+              {{ bloque.pln_fecha | date:'dd/MM/yyyy':'UTC' }} · {{ bloque.pln_hora_inicio }}–{{ bloque.pln_hora_fin }} · {{ medicos.get(bloque.pln_medico_id) }} (Máx: {{ bloque.pln_cupos_extra }})
+            </ion-select-option>
+          </ion-select>
+        </ion-item>
+
+        <ion-item fill="outline">
+          <ion-select
+            label="Hora solicitada"
+            labelPlacement="stacked"
+            [(ngModel)]="horaSeleccionada"
+            [disabled]="!horasBloque.length"
+            placeholder="Hora">
+            <ion-select-option *ngFor="let h of horasBloque" [value]="h">{{ h }}</ion-select-option>
+          </ion-select>
+        </ion-item>
+      </div>
+
+      <div *ngIf="pacientesEncontrados.length" style="margin-bottom: .75rem; display: flex; flex-wrap: wrap; gap: .5rem;">
+        <ion-button
+          size="small"
+          fill="outline"
+          *ngFor="let p of pacientesEncontrados"
+          (click)="seleccionarPaciente(p)">
+          {{ p.nombreCompleto }} · {{ p.numeroDocumento || 'S/D' }}
+        </ion-button>
+      </div>
+
+      <div class="acciones">
+        <ion-item fill="outline" style="flex: 1 1 280px;">
+          <ion-input
+            label="Motivo clínico o administrativo"
+            labelPlacement="stacked"
+            [(ngModel)]="motivo"
+            placeholder="Ej. Paciente con referencia urgente">
+          </ion-input>
+        </ion-item>
+        <ion-button [disabled]="ocupado" (click)="enviarSolicitud()">Enviar solicitud</ion-button>
+      </div>
+    </article>
+
+    <p *ngIf="error" role="alert">{{ error }}</p>
+    <p *ngIf="!error && !solicitudes.length" class="fichaje-panel">No hay solicitudes extraordinarias registradas.</p>
+
+    <article class="fichaje-panel turno" *ngFor="let solicitud of solicitudes">
+      <div>
+        <h2>{{ solicitud.persona.nombres }} {{ solicitud.persona.primerApellido }}</h2>
+        <p>{{ solicitud.planificacion.fecha | date:'dd/MM/yyyy':'UTC' }} · {{ solicitud.hora }} · {{ solicitud.planificacion.medico.nombre }} {{ solicitud.planificacion.medico.apellidoPaterno }}</p>
+        <p>{{ solicitud.motivo }}</p>
+        <p class="estado">{{ solicitud.estado | titlecase }}<span *ngIf="solicitud.reservaId"> · Ficha #{{ solicitud.reservaId }}</span></p>
+      </div>
+      <div class="acciones" *ngIf="esCoordinacion && solicitud.estado === 'PENDIENTE'">
+        <ion-button fill="outline" [disabled]="ocupado" (click)="resolver(solicitud, false)">Rechazar</ion-button>
+        <ion-button [disabled]="ocupado" (click)="resolver(solicitud, true)">Autorizar</ion-button>
+      </div>
+    </article>
+
+    <ng-container *ngIf="esCoordinacion">
+      <h2 style="margin-top: 1.5rem;">Capacidad extraordinaria por bloque</h2>
+      <p *ngIf="!bloques.length" class="fichaje-panel">No hay bloques activos próximos.</p>
+      <article class="fichaje-panel turno" *ngFor="let bloque of bloques">
+        <div>
+          <strong>{{ bloque.pln_fecha | date:'dd/MM/yyyy':'UTC' }} · {{ bloque.pln_hora_inicio }}–{{ bloque.pln_hora_fin }}</strong>
+          <p>{{ medicos.get(bloque.pln_medico_id) }}</p>
+        </div>
+        <div class="acciones">
+          <ion-input
+            type="number"
+            min="0"
+            step="1"
+            label="Cupos extraordinarios"
+            labelPlacement="stacked"
+            [(ngModel)]="limites[bloque.pln_id]">
+          </ion-input>
+          <ion-button [disabled]="ocupado" (click)="guardarLimite(bloque)">Guardar límite</ion-button>
+        </div>
+      </article>
+    </ng-container>
+  </section>
+</ion-content>

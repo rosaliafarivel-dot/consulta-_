@@ -36,6 +36,8 @@ export interface Reserva {
   rsr_motivo_inasistencia?: MotivoInasistencia | null;
   /** Solo aplica cuando rsr_estado === 'cancelada' y el espacio no se reasignó a otro paciente. */
   rsr_motivo_no_asignada?: MotivoNoAsignada | null;
+  rsr_fichaje_estado?: 'ESPERA_SIGNOS' | 'ESPERA_CONSULTORIO' | 'EN_CONSULTA' | 'FINALIZADA' | null;
+  rsr_fichaje_extra?: boolean;
   /** Nombre y documento de la persona; el listado del backend los incluye para no resolverlos de a uno. */
   rsr_persona_nombre?: string | null;
   rsr_persona_documento?: string | null;
@@ -56,6 +58,7 @@ export interface PlanificacionMedica {
   pln_cupos_presenciales_ocupados: number;
   pln_cupos_virtuales: number;
   pln_cupos_virtuales_ocupados: number;
+  pln_cupos_extra?: number;
   pln_estado: 'activo' | 'suspendido';
   pln_creado_en: string;
 }
