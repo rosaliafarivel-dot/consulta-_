@@ -1,0 +1,16 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+.angular/
+*.log
+
+# Datos binarios locales de PostgreSQL (se respalda vía backup_controldepersonal.sql)
+.pgdata/
+
+# Variables de entorno locales
+.env
+backend/.env
+
+# Sistema / IDE
+.DS_Store
+Thumbs.db

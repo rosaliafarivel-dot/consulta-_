@@ -46,6 +46,7 @@ const routes: Routes = [
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },
       { path: 'rrhh', loadChildren: () => import('./features/rrhh/rrhh.module').then(m => m.RrhhModule) },
+      { path: 'control-personal', loadChildren: () => import('./features/control-personal/control-personal.module').then(m => m.ControlPersonalModule) },
       { path: 'ambulancias', redirectTo: '/vehiculos/rastreo', pathMatch: 'prefix' },
       { path: 'trabajo-social', loadChildren: () => import('./features/trabajo-social/trabajo-social.module').then(m => m.TrabajoSocialModule) },
       // Rutas antiguas de Interoperabilidad redirigen al módulo independiente.

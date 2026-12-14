@@ -1,0 +1,841 @@
+/* ============================================================================
+ * SISTEMA INTEGRA — TEMA CORPORATIVO INSTITUCIONAL (Portado a Angular)
+ * ============================================================================ */
+
+:root {
+  --csc-blue: #1E3A8A;
+  --csc-blue-light: #2563EB;
+  --csc-bg: #F1F5F9;
+
+  --integra-primary: #2563EB;
+  --integra-primary-hover: #1D4ED8;
+  --integra-navy: #1E3A8A;
+  --integra-deep: #0F172A;
+  --integra-blue-light: #EFF6FF;
+  --integra-blue-subtle: #DBEAFE;
+  --integra-avatar: #1E40AF;
+
+  --bg-page: #F1F5F9;
+  --bg-card: #FFFFFF;
+  --border-subtle: #E2E8F0;
+  --text-main: #0F172A;
+  --text-muted: #475569;
+  --text-light: #64748B;
+
+  --integra-green: #10B981;
+  --integra-red: #EF4444;
+  --integra-amber: #F59E0B;
+  --integra-cyan: #0284C7;
+}
+
+body {
+  background-color: var(--bg-page) !important;
+  color: var(--text-main);
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  margin: 0;
+}
+
+/* 1. SIDEBAR INTEGRA */
+.sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background: #FFFFFF !important;
+  color: var(--text-muted) !important;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04) !important;
+}
+
+.sidebar .brand {
+  padding: 1.25rem 1rem 1rem !important;
+  text-align: center;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  background: #FFFFFF !important;
+}
+
+.csc-logo-card {
+  background: #FFFFFF;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  display: inline-block;
+
+  img {
+    max-width: 145px;
+    height: auto;
+    display: block;
+  }
+}
+
+.sidebar-nav {
+  padding: 0.75rem !important;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.csc-section-title {
+  font-size: 0.72rem;
+  letter-spacing: 0.8px;
+  color: #64748B;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 14px 12px 6px;
+}
+
+.sidebar a {
+  color: #475569 !important;
+  text-decoration: none !important;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem !important;
+  border-radius: 10px !important;
+  margin-bottom: 0.35rem !important;
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-left: 4px solid transparent !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar a i {
+  font-size: 1.15rem !important;
+  width: 1.35rem;
+  text-align: center;
+  color: #64748B !important;
+  transition: color 0.2s ease, transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.sidebar a:hover {
+  background: #F1F5F9 !important;
+  color: #1D4ED8 !important;
+  border-left-color: #93C5FD !important;
+  transform: translateX(3px);
+}
+
+.sidebar a:hover i {
+  color: #2563EB !important;
+}
+
+.sidebar a.active {
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  font-weight: 700 !important;
+  border: 1px solid #BFDBFE !important;
+  border-left: 4px solid #2563EB !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08) !important;
+}
+
+.sidebar a.active i {
+  color: #2563EB !important;
+}
+
+@media (max-width: 991.98px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: -280px;
+    bottom: 0;
+    z-index: 1050;
+    transition: left 0.25s ease;
+  }
+  .sidebar.show {
+    left: 0;
+  }
+  .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 1040;
+  }
+}
+
+/* 2. TOPBAR */
+.topbar {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding: 0.75rem 1.75rem !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+}
+
+.user-chip {
+  background: #F8FAFC !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 999px !important;
+  padding: 0.3rem 0.95rem 0.3rem 0.35rem !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-weight: 600 !important;
+  color: #1E3A8A !important;
+  font-size: 0.9rem !important;
+}
+
+.user-chip .avatar {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50% !important;
+  background: #1E40AF !important;
+  color: #FFFFFF !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem !important;
+  font-weight: 700 !important;
+  flex-shrink: 0;
+}
+
+.btn-logout {
+  background: #FFFFFF !important;
+  color: var(--integra-red) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  border-radius: 999px !important;
+  padding: 0.4rem 1rem !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem !important;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-logout:hover {
+  background: var(--integra-red) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 3px 10px rgba(239, 68, 68, 0.25) !important;
+}
+
+.btn-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #1E3A8A;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-theme-toggle:hover {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1D4ED8;
+}
+
+/* 3. BANNER INTEGRA */
+.banner-integra {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+  color: #FFFFFF !important;
+  border-radius: 16px !important;
+  padding: 1.5rem 1.75rem !important;
+  box-shadow: 0 6px 20px rgba(30, 58, 138, 0.16) !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.banner-integra::after {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0) 70%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.banner-integra .badge-rol {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #FFFFFF !important;
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  font-weight: 600;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+
+/* 4. CARDS, STAT-BOX & MODULOS */
+.card {
+  background-color: #FFFFFF !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05) !important;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card.rounded-4 {
+  border-radius: 16px !important;
+}
+
+.card-header {
+  background-color: #FFFFFF !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  font-weight: 700;
+}
+
+.stat-box {
+  background: #FFFFFF !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-left: 5px solid var(--integra-primary) !important;
+  padding: 1.25rem !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  transition: all 0.2s ease;
+}
+
+.stat-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08) !important;
+}
+
+.stat-box .stat-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-light);
+  margin-bottom: 0.25rem;
+}
+
+.stat-box .stat-value {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--integra-navy);
+  line-height: 1.1;
+}
+
+/* Tarjetas KPI modernas (estilo ícono circular + etiqueta + número grande) */
+.kpi-card {
+  background: #FFFFFF;
+  border-radius: 16px;
+  border: 1px solid #E2E8F0;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.kpi-card.kpi-clickable {
+  cursor: pointer;
+}
+
+.kpi-card .kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+  flex-shrink: 0;
+}
+
+.kpi-card .kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748B;
+  margin-bottom: 0.25rem;
+  line-height: 1.25;
+}
+
+.kpi-card .kpi-value {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.1;
+}
+
+.kpi-icon-blue   { background: rgba(37, 99, 235, 0.12);  color: #2563EB; }
+.kpi-icon-indigo { background: rgba(99, 102, 241, 0.13); color: #4F46E5; }
+.kpi-icon-green  { background: rgba(16, 185, 129, 0.13); color: #059669; }
+.kpi-icon-amber  { background: rgba(245, 158, 11, 0.14); color: #D97706; }
+.kpi-icon-red    { background: rgba(239, 68, 68, 0.12);  color: #DC2626; }
+.kpi-icon-orange { background: rgba(249, 115, 22, 0.13); color: #EA580C; }
+.kpi-icon-slate  { background: rgba(100, 116, 139, 0.14); color: #475569; }
+
+.modulo-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.modulo-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.09) !important;
+}
+
+.section-title {
+  color: #1E3A8A !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.5px;
+  font-size: 0.85rem !important;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn-primary {
+  background-color: #2563EB !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+
+.btn-primary:hover {
+  background-color: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+}
+
+.csc-subtabs .nav-link {
+  font-weight: 600;
+  color: #475569;
+}
+
+.csc-subtabs .nav-link.active {
+  color: var(--csc-blue);
+}
+
+.login-bg {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0b2447 0%, #19376d 50%, #0f2d4a 100%);
+}
+
+/* 5. MODO NOCHE (DARK THEME) */
+html[data-theme="dark"] {
+  --bg-page: #0B1120;
+  --bg-card: #111827;
+  --border-subtle: #1F2937;
+  --text-main: #F1F5F9;
+  --text-muted: #94A3B8;
+  --text-light: #94A3B8;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0B1120 !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .sidebar,
+html[data-theme="dark"] .sidebar .brand,
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] footer.bg-white {
+  background: #111827 !important;
+  border-color: #1F2937 !important;
+}
+
+html[data-theme="dark"] .sidebar a {
+  color: #CBD5E1 !important;
+}
+
+html[data-theme="dark"] .sidebar a i {
+  color: #94A3B8 !important;
+}
+
+html[data-theme="dark"] .sidebar a:hover {
+  background: #1E293B !important;
+  color: #60A5FA !important;
+}
+
+html[data-theme="dark"] .sidebar a.active {
+  background: rgba(37, 99, 235, 0.2) !important;
+  color: #93C5FD !important;
+  border-color: #1D4ED8 !important;
+  border-left-color: #3B82F6 !important;
+}
+
+html[data-theme="dark"] .topbar .regional-label {
+  color: #93C5FD !important;
+}
+
+html[data-theme="dark"] .user-chip {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .btn-logout {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #FCA5A5 !important;
+}
+
+html[data-theme="dark"] .btn-theme-toggle {
+  background: #1E293B;
+  border-color: #334155;
+  color: #FBBF24;
+}
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .stat-box,
+html[data-theme="dark"] .list-group-item,
+html[data-theme="dark"] .modal-content {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  border-color: #1F2937 !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .kpi-card {
+  background: #1C1B29 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-theme="dark"] .kpi-card:hover {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html[data-theme="dark"] .kpi-card .kpi-label {
+  color: #CBD5E1 !important;
+}
+
+html[data-theme="dark"] .kpi-card .kpi-value {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .kpi-icon-blue   { background: rgba(96, 165, 250, 0.16); color: #7DD3FC; }
+html[data-theme="dark"] .kpi-icon-indigo { background: rgba(129, 140, 248, 0.18); color: #A5B4FC; }
+html[data-theme="dark"] .kpi-icon-green  { background: rgba(16, 185, 129, 0.18); color: #34D399; }
+html[data-theme="dark"] .kpi-icon-amber  { background: rgba(245, 158, 11, 0.18); color: #FBBF24; }
+html[data-theme="dark"] .kpi-icon-red    { background: rgba(248, 113, 113, 0.18); color: #F87171; }
+html[data-theme="dark"] .kpi-icon-orange { background: rgba(251, 146, 60, 0.18); color: #FB923C; }
+html[data-theme="dark"] .kpi-icon-slate  { background: rgba(148, 163, 184, 0.18); color: #CBD5E1; }
+
+html[data-theme="dark"] .card-header {
+  background-color: #161F30 !important;
+  border-color: #1F2937 !important;
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .section-title {
+  color: #93C5FD !important;
+}
+
+html[data-theme="dark"] .text-dark {
+  color: #F1F5F9 !important;
+}
+
+html[data-theme="dark"] .text-muted,
+html[data-theme="dark"] .text-secondary {
+  color: #94A3B8 !important;
+}
+
+html[data-theme="dark"] .table {
+  --bs-table-bg: #111827;
+  --bs-table-color: #E2E8F0;
+  --bs-table-border-color: #1F2937;
+  --bs-table-hover-bg: #1E293B;
+  --bs-table-hover-color: #F8FAFC;
+  color: #E2E8F0 !important;
+}
+
+html[data-theme="dark"] .table thead th,
+html[data-theme="dark"] .table-light {
+  background-color: #1E293B !important;
+  color: #CBD5E1 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select {
+  background-color: #0F172A !important;
+  border-color: #334155 !important;
+  color: #F1F5F9 !important;
+}
+
+@media print {
+  .sidebar, .topbar, .footer-integra, .no-print, .btn-volver-atras {
+    display: none !important;
+  }
+  .main-wrapper {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  .modal {
+    position: static !important;
+    overflow: visible !important;
+  }
+  .modal-dialog {
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+}
+
+/* ============================================================================
+ * 6. MODO EMBEBIDO EN INTEGRANET (body.embed-integra)
+ *    Warm stone neutrals + institutional orange (#ED7900) — matches integranet
+ * ============================================================================ */
+body.embed-integra {
+  --csc-blue: #BC5700;
+  --csc-blue-light: #ED7900;
+  --integra-primary: #ED7900;
+  --integra-primary-hover: #BC5700;
+  --integra-navy: #231C16;
+  --integra-deep: #231C16;
+  --integra-blue-light: #FFF2E3;
+  --integra-blue-subtle: #FFD2A3;
+  --integra-avatar: #ED7900;
+
+  --bg-page: #F8F5F1;
+  --bg-card: #FFFFFF;
+  --border-subtle: #E3DCD3;
+  --text-main: #231C16;
+  --text-muted: #5C5047;
+  --text-light: #766A5F;
+
+  background-color: #F8F5F1 !important;
+  color: #231C16 !important;
+}
+
+body.embed-integra .embed-shell {
+  min-height: 100vh;
+}
+
+body.embed-integra .banner-integra {
+  background: linear-gradient(135deg, #BC5700 0%, #ED7900 58%, #FFA14A 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 24px rgba(188, 87, 0, 0.22) !important;
+  border: 1px solid rgba(255, 210, 163, 0.3) !important;
+}
+
+body.embed-integra .banner-integra .badge-rol {
+  background: rgba(35, 28, 22, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+}
+
+body.embed-integra .card,
+body.embed-integra .stat-box,
+body.embed-integra .kpi-card {
+  background: #FFFFFF !important;
+  background-color: #FFFFFF !important;
+  border-color: #E3DCD3 !important;
+  box-shadow: 0 2px 10px rgba(35, 28, 22, 0.05) !important;
+}
+
+body.embed-integra .card-header {
+  background-color: #EFEAE3 !important;
+  border-bottom-color: #E3DCD3 !important;
+  color: #231C16 !important;
+}
+
+body.embed-integra .stat-box {
+  border-left-color: #ED7900 !important;
+}
+
+body.embed-integra .stat-box .stat-value,
+body.embed-integra .kpi-card .kpi-value {
+  color: #231C16 !important;
+}
+
+body.embed-integra .kpi-card .kpi-label {
+  color: #766A5F !important;
+}
+
+body.embed-integra .kpi-icon-blue {
+  background: rgba(237, 121, 0, 0.14) !important;
+  color: #BC5700 !important;
+}
+
+body.embed-integra .section-title {
+  color: #BC5700 !important;
+}
+
+body.embed-integra .btn-primary {
+  background-color: #ED7900 !important;
+  border-color: #ED7900 !important;
+  color: #FFFFFF !important;
+}
+
+body.embed-integra .btn-primary:hover,
+body.embed-integra .btn-primary:focus {
+  background-color: #BC5700 !important;
+  border-color: #BC5700 !important;
+}
+
+body.embed-integra .btn-outline-primary {
+  color: #BC5700 !important;
+  border-color: #ED7900 !important;
+}
+
+body.embed-integra .btn-outline-primary:hover,
+body.embed-integra .btn-outline-primary.active {
+  background-color: #ED7900 !important;
+  border-color: #ED7900 !important;
+  color: #FFFFFF !important;
+}
+
+body.embed-integra .text-primary {
+  color: #BC5700 !important;
+}
+
+body.embed-integra .bg-primary {
+  background-color: #ED7900 !important;
+}
+
+body.embed-integra .nav-tabs .nav-link.active,
+body.embed-integra .csc-subtabs .nav-link.active {
+  color: #BC5700 !important;
+  border-color: #E3DCD3 #E3DCD3 #FFFFFF !important;
+  background-color: #FFFFFF !important;
+}
+
+body.embed-integra .nav-pills .nav-link.active {
+  background-color: #ED7900 !important;
+  color: #FFFFFF !important;
+}
+
+body.embed-integra .table thead th,
+body.embed-integra .table-light {
+  background-color: #EFEAE3 !important;
+  color: #463B31 !important;
+  border-color: #E3DCD3 !important;
+}
+
+body.embed-integra .form-control:focus,
+body.embed-integra .form-select:focus {
+  border-color: #ED7900 !important;
+  box-shadow: 0 0 0 0.2rem rgba(237, 121, 0, 0.2) !important;
+}
+
+/* MODO OSCURO EMBEBIDO EN INTEGRANET */
+html[data-theme="dark"] body.embed-integra {
+  --bg-page: #1A1511;
+  --bg-card: #231C16;
+  --border-subtle: #463B31;
+  --text-main: #F5EFE8;
+  --text-muted: #B8AAA0;
+  --text-light: #9A8E82;
+
+  background-color: #1A1511 !important;
+  color: #F5EFE8 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .banner-integra {
+  background: linear-gradient(135deg, #5C3515 0%, #9C4400 48%, #ED7900 100%) !important;
+  border-color: rgba(255, 161, 74, 0.28) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+html[data-theme="dark"] body.embed-integra .card,
+html[data-theme="dark"] body.embed-integra .stat-box,
+html[data-theme="dark"] body.embed-integra .kpi-card,
+html[data-theme="dark"] body.embed-integra .list-group-item,
+html[data-theme="dark"] body.embed-integra .modal-content {
+  background: #231C16 !important;
+  background-color: #231C16 !important;
+  border-color: #463B31 !important;
+  color: #F5EFE8 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28) !important;
+}
+
+html[data-theme="dark"] body.embed-integra .card-header {
+  background-color: #2E251E !important;
+  border-color: #463B31 !important;
+  color: #F5EFE8 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .stat-box {
+  border-left-color: #FFA14A !important;
+}
+
+html[data-theme="dark"] body.embed-integra .stat-box .stat-value,
+html[data-theme="dark"] body.embed-integra .kpi-card .kpi-value {
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] body.embed-integra .kpi-card .kpi-label,
+html[data-theme="dark"] body.embed-integra .text-muted,
+html[data-theme="dark"] body.embed-integra .text-secondary {
+  color: #B8AAA0 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .text-dark {
+  color: #F5EFE8 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .section-title,
+html[data-theme="dark"] body.embed-integra .text-primary {
+  color: #FFA14A !important;
+}
+
+html[data-theme="dark"] body.embed-integra .kpi-icon-blue {
+  background: rgba(255, 161, 74, 0.16) !important;
+  color: #FFA14A !important;
+}
+
+html[data-theme="dark"] body.embed-integra .btn-outline-primary {
+  color: #FFA14A !important;
+  border-color: #ED7900 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .btn-outline-primary:hover,
+html[data-theme="dark"] body.embed-integra .btn-outline-primary.active {
+  background-color: #ED7900 !important;
+  border-color: #ED7900 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] body.embed-integra .nav-tabs {
+  border-bottom-color: #463B31 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .nav-tabs .nav-link {
+  color: #B8AAA0 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .nav-tabs .nav-link.active,
+html[data-theme="dark"] body.embed-integra .csc-subtabs .nav-link.active {
+  background-color: #352C24 !important;
+  border-color: #463B31 #463B31 #352C24 !important;
+  color: #FFA14A !important;
+}
+
+html[data-theme="dark"] body.embed-integra .table {
+  --bs-table-bg: #231C16;
+  --bs-table-color: #F5EFE8;
+  --bs-table-border-color: #352C24;
+  --bs-table-hover-bg: #2E251E;
+  --bs-table-hover-color: #FFFFFF;
+  color: #F5EFE8 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .table thead th,
+html[data-theme="dark"] body.embed-integra .table-light {
+  background-color: #352C24 !important;
+  color: #E3DCD3 !important;
+  border-color: #463B31 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .form-control,
+html[data-theme="dark"] body.embed-integra .form-select,
+html[data-theme="dark"] body.embed-integra .input-group-text {
+  background-color: #1A1511 !important;
+  border-color: #463B31 !important;
+  color: #F5EFE8 !important;
+}
+
+html[data-theme="dark"] body.embed-integra .bg-light,
+html[data-theme="dark"] body.embed-integra .bg-white {
+  background-color: #2E251E !important;
+  color: #F5EFE8 !important;
+}
