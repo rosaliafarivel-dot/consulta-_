@@ -51,3 +51,5 @@ Para aplicar migraciones Prisma de forma explícita, desde `backend` ejecuta `np
 El frontend vigente es `frontend`; el backend vigente es `backend`. No uses las carpetas archivadas para iniciar ni editar el proyecto.
 
 `respaldo/frontend-original` conserva la carpeta `integra` anterior. `respaldo/ai-integra-2.0-main` conserva el paquete original recibido. Ninguna se utiliza para iniciar la aplicación.
+
+<!-- deploy-check -->
