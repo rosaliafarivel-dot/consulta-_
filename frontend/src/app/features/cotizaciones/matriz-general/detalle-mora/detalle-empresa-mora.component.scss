@@ -1,0 +1,77 @@
+@use './estados-mora' as mora;
+
+@include mora.colores;
+
+:host { display: block; min-width: 0; color: var(--text-primary); }
+article, section, form { display: grid; gap: var(--space-4); }
+h2, h3, h4, p, figure, dl { margin: 0; }
+h2 { margin-top: var(--space-2); }
+p, li { line-height: var(--lh-normal); }
+.cabecera, .acciones, .pestanas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.cabecera { justify-content: space-between; }
+button, input, textarea, select, summary {
+  min-height: 44px; background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font: inherit; padding: var(--space-2) var(--space-3);
+}
+button, summary { cursor: pointer; font-weight: var(--fw-semibold); }
+button:hover, summary:hover { background: var(--surface-sunken); }
+button:disabled { cursor: default; opacity: .62; }
+:where(button, input, textarea, select, summary, .tabla-scroll):focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.principal { background: var(--ion-color-primary); color: var(--ion-color-primary-contrast); border-color: var(--ion-color-primary); }
+.principal:hover { background: var(--ion-color-primary-shade); }
+.volver { padding-inline: var(--space-2); }
+.pestanas, .filtros { border-bottom: 1px solid var(--border-subtle); padding-bottom: var(--space-3); }
+.pestanas button[aria-pressed='true'] { border-color: var(--brand-primary); background: var(--status-info-soft); color: var(--status-info); }
+.filtros { display: flex; flex-wrap: wrap; align-items: end; }
+.filtros label { flex: 1 1 135px; }
+label { display: grid; gap: var(--space-1); font-size: var(--fs-body-sm); font-weight: var(--fw-semibold); }
+input, textarea, select { min-width: 0; width: 100%; }
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: var(--space-2); }
+.indicadores > div, .corte, figure, .pendientes { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); }
+.indicadores dt, figcaption span, td small { font-size: var(--fs-caption); color: var(--text-secondary); }
+.indicadores dd { font-weight: var(--fw-bold); font-size: var(--fs-h4); margin: var(--space-1) 0 0; font-variant-numeric: tabular-nums; }
+.indicadores .fecha { font-size: var(--fs-body); }
+.indicador { display: grid; align-content: start; gap: var(--space-1); text-align: start; padding: var(--space-3); }
+.indicador span, .indicador small { color: var(--text-secondary); font-size: var(--fs-caption); }
+.indicador strong { font-size: var(--fs-h4); font-variant-numeric: tabular-nums; }
+.indicador[data-estado-mora], .pestanas [data-estado-mora][aria-pressed='true'] { border-inline-start: 3px solid var(--color-etapa); }
+.etapa { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.etapa[data-estado-mora] { @include mora.etiqueta; }
+.etapa[data-etapa='EN_PLAZO'], .etapa[data-etapa='SIN_LIQUIDACION'] { background: var(--status-warning-soft); color: var(--status-warning); }
+.etapa[data-etapa='HABILITADA'] { background: var(--status-info-soft); color: var(--status-info); }
+.actuacion button { display: block; margin-top: var(--space-2); }
+.saldos-periodo, .hitos, .actuacion { min-width: 8rem; }
+.historico-scroll td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.importe-eje { fill: var(--text-secondary); font-size: 12px; }
+.marca-congelamiento { stroke: var(--brand-tertiary); stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.leyenda-congelamiento { color: var(--brand-tertiary); font-size: var(--fs-caption); }
+.alerta, .error, .aviso { padding: var(--space-3); border: 1px solid currentColor; border-radius: var(--radius-sm); }
+.alerta { background: var(--status-warning-soft); color: var(--status-warning); }
+.registro-congelado { border-color: var(--color-etapa); color: var(--text-primary); background: color-mix(in srgb, var(--color-etapa) 10%, var(--surface-raised)); }
+.alerta .acciones { margin-top: var(--space-2); }
+.error { background: var(--status-danger-soft); color: var(--status-danger); }
+.aviso { background: var(--status-success-soft); color: var(--status-success); }
+.tabla-scroll { min-width: 0; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+.historico-scroll { max-height: 36rem; }
+table { width: 100%; border-collapse: collapse; text-align: start; font-size: var(--fs-body-sm); }
+td, th { padding: var(--space-2); border-bottom: 1px solid var(--border-subtle); vertical-align: middle; text-align: left; }
+th { background: var(--surface-sunken); }
+td small, figcaption span { display: block; }
+.desglose-periodo { background: var(--surface-sunken); }
+.desglose-periodo p { margin-top: var(--space-2); }
+figure svg { display: block; width: 100%; height: auto; max-height: 250px; }
+.eje, .serie { fill: none; vector-effect: non-scaling-stroke; }
+.eje { stroke: var(--border-subtle); }
+.serie { stroke: var(--brand-primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+circle { fill: var(--brand-primary); }
+.fechas-grafico { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--text-secondary); }
+dialog {
+  width: min(540px, calc(100% - 24px)); max-height: 90dvh; padding: var(--space-5);
+  color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+}
+dialog::backdrop { background: var(--gestion-velo); }
+@media print {
+  button, .pestanas, .filtros, dialog { display: none !important; }
+  .tabla-scroll { max-height: none; overflow: visible; }
+  tr, .alerta, figure { break-inside: avoid; }
+}

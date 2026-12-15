@@ -13,6 +13,9 @@ async function authJwt(req, res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwtSecret);
+    if (payload.rolCodigo === 'PORTAL_EMPLEADOR' || payload.aud === 'portal-empleador') {
+      return next(new ApiError(403, 'sesion_patronal', 'La sesión del empleador solo permite acceder al portal.'));
+    }
     req.usuario = {
       id: payload.sub, rolId: payload.rolId, rolCodigo: payload.rolCodigo,
       establecimientoId: payload.establecimientoId,

@@ -1,0 +1,121 @@
+@use '../material-cotizaciones' as material;
+
+:host {
+  display: block;
+  height: 100%;
+  color: var(--ref-neutral-800);
+}
+
+ion-content {
+  --background: var(--ref-neutral-050);
+}
+
+.matriz-general {
+  padding: 28px clamp(16px, 3vw, 44px) 60px;
+  max-width: 1600px;
+  margin: auto;
+  min-width: 0;
+}
+
+.cabecera {
+  margin-bottom: 24px;
+
+  .eyebrow {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .09em;
+    color: var(--ref-neutral-600);
+  }
+
+  h1 {
+    margin: 5px 0 10px;
+    font-size: 28px;
+    font-weight: 700;
+  }
+}
+
+.pestanas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  background: var(--ref-neutral-100);
+  padding: 5px;
+  border-radius: 9px;
+  margin-bottom: 25px;
+
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 13px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: var(--ref-neutral-600);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--ref-blue-900);
+      background: var(--ref-neutral-050);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--ref-blue-700);
+      outline-offset: 2px;
+    }
+
+    &.activa {
+      background: var(--ref-white);
+      color: var(--ref-blue-900);
+      box-shadow: 0 1px 5px color-mix(in srgb, var(--ref-neutral-950) 9.4%, transparent);
+    }
+  }
+}
+
+.panel {
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-200);
+  border-radius: 10px;
+  padding: 22px;
+  min-width: 0;
+}
+
+@media (max-width: 650px) {
+  .matriz-general {
+    padding: 18px 12px 40px;
+  }
+
+  .cabecera h1 {
+    font-size: 24px;
+  }
+
+  .pestanas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+
+    a {
+      padding: 10px 5px;
+      font-size: 12px;
+    }
+  }
+
+  .panel {
+    padding: 16px 12px;
+  }
+}
+
+@media screen {
+  ion-content { @include material.lienzo(); }
+  .panel { @include material.panel(); }
+  .pestanas { @include material.navegacion; }
+  .pestanas a.activa {
+    color: var(--brand-primary);
+    background: var(--gestion-seleccion);
+    border-color: var(--gestion-borde-seleccion);
+  }
+}

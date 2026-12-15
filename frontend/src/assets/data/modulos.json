@@ -443,6 +443,18 @@
       ],
       "mdl_grupo": "EMR",
       "mdl_activo": true
+    },
+    {
+      "mdl_id": 45,
+      "mdl_nombre": "Cotizaciones y Mora",
+      "mdl_descripcion": "Planillas de aportes, reportes de mora, convenios de pago y gestión documental",
+      "mdl_icono": "cash-outline",
+      "mdl_ruta": "/cotizaciones",
+      "mdl_orden": 5,
+      "mdl_color": "#0F766E",
+      "mdl_roles": [1],
+      "mdl_grupo": "EMR",
+      "mdl_activo": true
     }
   ]
 }

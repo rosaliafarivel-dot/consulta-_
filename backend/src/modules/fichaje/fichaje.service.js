@@ -46,7 +46,7 @@ function validar(esquema, datos) {
 function hoy() {
   const partes = new Intl.DateTimeFormat('en', {
     timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts();
+  }).formatToParts(new Date());
   const campos = Object.fromEntries(partes.map(({ type, value }) => [type, value]));
   return new Date(`${campos.year}-${campos.month}-${campos.day}T00:00:00.000Z`);
 }

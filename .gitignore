@@ -7,3 +7,9 @@
 /frontend/frontend.zip
 /respaldo/*.sql
 /respaldo/*.zip
+
+# Cotizaciones y Mora
+/backend/generated/documentos/**/*.pdf
+/backend/generated/documentos/
+/backend/.local/
+/backend/demo/accesos-demo.json

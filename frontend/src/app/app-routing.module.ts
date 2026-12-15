@@ -10,6 +10,11 @@ const routes: Routes = [
     path: 'login',
     loadChildren: () => import('./features/auth/login/login.module').then(m => m.LoginModule)
   },
+  {
+    path: 'verificar/documento/:uuid',
+    data: { paletaPortal: true },
+    loadChildren: () => import('./features/cotizaciones/verificar-documento/verificar-documento.module').then(m => m.VerificarDocumentoModule)
+  },
   // Todas las rutas autenticadas viven dentro del shell global.
   {
     path: '',
@@ -44,6 +49,7 @@ const routes: Routes = [
       { path: 'asuss', loadChildren: () => import('./features/asuss/asuss.module').then(m => m.AsussModule) },
       { path: 'almacenes', loadChildren: () => import('./features/almacenes/almacenes.module').then(m => m.AlmacenesModule) },
       { path: 'almacen-medicamentos', loadChildren: () => import('./features/almacen-medicamentos/almacen-medicamentos.module').then(m => m.AlmacenMedicamentosModule) },
+      { path: 'cotizaciones', loadChildren: () => import('./features/cotizaciones/cotizaciones.module').then(m => m.CotizacionesModule) },
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },
       { path: 'rrhh', loadChildren: () => import('./features/rrhh/rrhh.module').then(m => m.RrhhModule) },

@@ -1,0 +1,90 @@
+// Las pantallas de cotizaciones comparten la paleta del shell, incluidos los diálogos.
+:is(app-cotizaciones, app-verificar-documento) {
+  // Equivalencias locales de la paleta del módulo original.
+  --ref-white: var(--surface-raised);
+  --ref-neutral-050: var(--surface-canvas);
+  --ref-neutral-100: var(--surface-sunken);
+  --ref-neutral-200: var(--border-subtle);
+  --ref-neutral-300: var(--border-strong);
+  --ref-neutral-400: var(--text-tertiary);
+  --ref-neutral-500: var(--text-secondary);
+  --ref-neutral-600: var(--text-secondary);
+  --ref-neutral-700: var(--text-primary);
+  --ref-neutral-800: var(--text-primary);
+  --ref-neutral-900: var(--text-primary);
+  --ref-neutral-950: var(--text-primary);
+  --ref-blue-050: var(--brand-primary-soft);
+  --ref-blue-200: var(--brand-primary);
+  --ref-blue-700: var(--brand-primary);
+  --ref-blue-800: var(--brand-primary);
+  --ref-blue-900: var(--brand-primary-strong);
+  --ref-teal-500: var(--brand-secondary);
+  --ref-teal-800: var(--brand-secondary);
+  --ref-violet-800: var(--brand-tertiary);
+  --ref-violet-050: color-mix(in srgb, var(--brand-tertiary) 12%, var(--surface-raised));
+  --ref-amber-050: var(--status-warning-soft);
+  --ref-amber-700: var(--status-warning);
+  --ref-red-050: var(--status-danger-soft);
+  --ref-red-700: var(--status-danger);
+  --ref-green-050: var(--status-success-soft);
+  --ref-green-700: var(--status-success);
+  --gestion-accion: var(--brand-primary);
+  --gestion-en-accion: var(--text-on-brand);
+  --gestion-campo: var(--surface-sunken);
+  --gestion-seleccion: var(--brand-primary-soft);
+  --gestion-borde-seleccion: var(--brand-primary);
+  --gestion-borde-control: var(--border-strong);
+  --gestion-enlace: var(--brand-primary);
+  --gestion-enfoque: var(--brand-primary);
+  --gestion-deshabilitado: var(--text-tertiary);
+  --gestion-hover: color-mix(in srgb, var(--brand-primary) 9%, var(--surface-raised));
+  --gestion-velo: rgba(12, 9, 6, .64);
+  --gestion-sombra: var(--elevation-1);
+  --gestion-fondo-logo: #fff;
+  --glass-reflejo: var(--glass-border);
+  --surface-elevated: var(--surface-raised);
+  --md-surface-container: var(--surface-raised);
+  --md-surface-container-high: color-mix(in srgb, var(--text-primary) 5%, var(--surface-raised));
+  --md-surface-container-low: var(--surface-canvas);
+  --md-outline: var(--border-strong);
+  --md-outline-variant: var(--border-subtle);
+  --portal-luz: var(--brand-primary-soft);
+  --portal-luz-secundaria: var(--status-success-soft);
+  --status-cobro: var(--status-success);
+  color: var(--text-primary);
+  color-scheme: light;
+
+  ion-content { --background: var(--surface-canvas); --color: var(--text-primary); }
+  :is(button, input, select, textarea) { font-family: inherit; max-width: 100%; min-width: 0; }
+  :is(input, textarea)::placeholder { color: var(--text-tertiary); opacity: 1; }
+  :is(input, select, textarea):focus-visible { outline: 2px solid var(--gestion-enfoque); outline-offset: 2px; }
+  select option { background: var(--surface-raised); color: var(--text-primary); }
+  .pestanas > :is(button, a) { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .pestanas > [aria-current=page] {
+    background: var(--gestion-seleccion);
+    color: var(--brand-primary);
+    border-color: var(--gestion-borde-seleccion);
+  }
+
+  .cabecera :is(h1, h2), .page-titulo { color: var(--text-primary); }
+  :is(.cabecera, .page-header) p { color: var(--text-secondary); }
+  :is(.cabecera .eyebrow, .page-header .page-eyebrow) { color: var(--brand-primary); }
+  @media (max-width: 1510px) {
+    .pestanas.pestanas { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .cabecera.cabecera { flex-wrap: wrap; }
+  }
+  @media (max-width: 720px) {
+    .indicadores.indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel.panel { padding: 12px; }
+  }
+}
+.ion-palette-dark :is(app-cotizaciones, app-verificar-documento) {
+  color-scheme: dark;
+  :is(input:not([type=checkbox],[type=radio],[type=file]), textarea, select):not(:disabled) {
+    background-color: var(--surface-sunken);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+  :is(input, select, textarea):disabled { color: var(--text-secondary); }
+  .refuerzo, .advertencia { color: var(--status-warning); }
+}

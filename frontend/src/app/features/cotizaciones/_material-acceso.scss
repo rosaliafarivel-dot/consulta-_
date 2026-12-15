@@ -1,0 +1,46 @@
+@mixin lienzo($propiedad: background) {
+  #{$propiedad}:
+    radial-gradient(ellipse 82% 110% at 86% 117%, transparent 45%,
+      color-mix(in srgb, var(--gestion-accion) 23%, transparent) 58%, transparent 72%),
+    radial-gradient(ellipse at 72% 84%, color-mix(in srgb, var(--gestion-accion) 18%, transparent), transparent 56%),
+    radial-gradient(ellipse at 16% 18%, var(--gestion-seleccion), transparent 62%),
+    var(--surface-canvas);
+}
+
+@mixin panel {
+  border: 1px solid var(--border-subtle);
+  @include flotante(var(--radius-xl), 87%, 18px);
+}
+
+@mixin flotante($radio, $opacidad: 88%, $blur: 12px) {
+  background: var(--surface-raised);
+  border-color: var(--border-subtle);
+  border-radius: $radio;
+  box-shadow: var(--gestion-sombra);
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--surface-elevated) 96%, transparent),
+      color-mix(in srgb, var(--surface-raised) $opacidad, transparent));
+    -webkit-backdrop-filter: blur($blur) saturate(115%);
+    backdrop-filter: blur($blur) saturate(115%);
+    box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--gestion-sombra);
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    background: var(--surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--gestion-borde-control);
+    box-shadow: none;
+  }
+}
+
+@mixin relieve {
+  background-image: linear-gradient(150deg, color-mix(in srgb, var(--glass-reflejo) 46%, transparent), transparent 58%);
+  box-shadow: inset 0 1px 0 var(--glass-reflejo), var(--elevation-1);
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    background-image: none;
+    box-shadow: none;
+  }
+}

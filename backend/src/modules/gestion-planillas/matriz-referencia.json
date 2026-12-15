@@ -1,0 +1,3523 @@
+{
+  "archivo": "MATRIZ GENERAL 2026.xlsx",
+  "version": 1,
+  "uso": "Referencia de estructura y encabezados; sin movimientos importados.",
+  "hojas": [
+    {
+      "nombre": "EMPRESAS COTIZANTES",
+      "filas": 771,
+      "columnas": 181,
+      "filasEncabezado": [
+        10,
+        11
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "A10",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "B10",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "C10",
+              "texto": "OBS"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "D10",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "E10",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "F10",
+              "texto": "NOMBRE REPRESENTANTE LEGAL"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "G10",
+              "texto": "DOMICILIO FISCAL"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": "identificacion",
+          "encabezados": [
+            {
+              "celda": "H10",
+              "texto": "TELEFONO"
+            }
+          ]
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "I10",
+              "texto": "DEVENGADOS"
+            },
+            {
+              "celda": "I11",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "I10",
+              "texto": "DEVENGADOS"
+            },
+            {
+              "celda": "J11",
+              "texto": "Nº TRABAJADRES"
+            }
+          ]
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "I10",
+              "texto": "DEVENGADOS"
+            },
+            {
+              "celda": "K11",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "L",
+          "numero": 12,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "L11",
+              "texto": "APORTE 10%"
+            }
+          ]
+        },
+        {
+          "columna": "M",
+          "numero": 13,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "M10",
+              "texto": "MULTAS"
+            },
+            {
+              "celda": "M11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "N",
+          "numero": 14,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "N11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "O",
+          "numero": 15,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "O11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "P",
+          "numero": 16,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "P11",
+              "texto": "MULTA 1% S/PLLAS"
+            }
+          ]
+        },
+        {
+          "columna": "Q",
+          "numero": 17,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "Q10",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "R",
+          "numero": 18,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "R10",
+              "texto": "MINISTERIO DE SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "S",
+          "numero": 19,
+          "grupo": "devengados",
+          "encabezados": [
+            {
+              "celda": "S11",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "T",
+          "numero": 20,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "T10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "U",
+          "numero": 21,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "U10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "V",
+          "numero": 22,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "V10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "W",
+          "numero": 23,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "W10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "X",
+          "numero": 24,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "X10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "X11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "Y",
+          "numero": 25,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "X10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "Y11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "Z",
+          "numero": 26,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "X10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "Z11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "AA",
+          "numero": 27,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "X10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AA11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "AB",
+          "numero": 28,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "AB10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AB11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "AC",
+          "numero": 29,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "AB10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AC11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "AD",
+          "numero": 30,
+          "grupo": "enero",
+          "encabezados": [
+            {
+              "celda": "AD10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "AE",
+          "numero": 31,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AE10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "AF",
+          "numero": 32,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AF10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "AG",
+          "numero": 33,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AG10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "AH",
+          "numero": 34,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AH10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "AI",
+          "numero": 35,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AI10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AI11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "AJ",
+          "numero": 36,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AI10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AJ11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "AK",
+          "numero": 37,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AI10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AK11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "AL",
+          "numero": 38,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AI10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AL11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "AM",
+          "numero": 39,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AM10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AM11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "AN",
+          "numero": 40,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AM10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AN11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "AO",
+          "numero": 41,
+          "grupo": "febrero",
+          "encabezados": [
+            {
+              "celda": "AO10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "AP",
+          "numero": 42,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AP10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "AQ",
+          "numero": 43,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AQ10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "AR",
+          "numero": 44,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AR10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "AS",
+          "numero": 45,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AS10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "AT",
+          "numero": 46,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AT10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AT11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "AU",
+          "numero": 47,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AT10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AU11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "AV",
+          "numero": 48,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AT10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AV11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "AW",
+          "numero": 49,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AT10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "AW11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "AX",
+          "numero": 50,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AX10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AX11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "AY",
+          "numero": 51,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AX10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "AY11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "AZ",
+          "numero": 52,
+          "grupo": "marzo",
+          "encabezados": [
+            {
+              "celda": "AZ10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "BA",
+          "numero": 53,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BA10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "BB",
+          "numero": 54,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BB10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "BC",
+          "numero": 55,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BC10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "BD",
+          "numero": 56,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BD10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "BE",
+          "numero": 57,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BE10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BE11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "BF",
+          "numero": 58,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BE10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BF11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "BG",
+          "numero": 59,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BE10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BG11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "BH",
+          "numero": 60,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BE10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BH11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "BI",
+          "numero": 61,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BI10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "BI11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "BJ",
+          "numero": 62,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BI10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "BJ11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "BK",
+          "numero": 63,
+          "grupo": "abril",
+          "encabezados": [
+            {
+              "celda": "BK10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "BL",
+          "numero": 64,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BL10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "BM",
+          "numero": 65,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BM10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "BN",
+          "numero": 66,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BN10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "BO",
+          "numero": 67,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BO10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "BP",
+          "numero": 68,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BP10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BP11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "BQ",
+          "numero": 69,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BP10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BQ11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "BR",
+          "numero": 70,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BP10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BR11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "BS",
+          "numero": 71,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BP10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "BS11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "BT",
+          "numero": 72,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BT10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "BT11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "BU",
+          "numero": 73,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BT10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "BU11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "BV",
+          "numero": 74,
+          "grupo": "retroactivo",
+          "encabezados": [
+            {
+              "celda": "BV10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "BW",
+          "numero": 75,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "BW10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "BX",
+          "numero": 76,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "BX10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "BY",
+          "numero": 77,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "BY10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "BZ",
+          "numero": 78,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "BZ10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "CA",
+          "numero": 79,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CA10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CA11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "CB",
+          "numero": 80,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CA10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CB11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "CC",
+          "numero": 81,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CA10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CC11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "CD",
+          "numero": 82,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CA10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CD11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "CE",
+          "numero": 83,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CE10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "CE11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "CF",
+          "numero": 84,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CE10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "CF11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "CG",
+          "numero": 85,
+          "grupo": "mayo",
+          "encabezados": [
+            {
+              "celda": "CG10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "CH",
+          "numero": 86,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CH10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "CI",
+          "numero": 87,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CI10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "CJ",
+          "numero": 88,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CJ10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "CK",
+          "numero": 89,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CK10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "CL",
+          "numero": 90,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CL10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CL11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "CM",
+          "numero": 91,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CL10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CM11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "CN",
+          "numero": 92,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CL10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CN11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "CO",
+          "numero": 93,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CL10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CO11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "CP",
+          "numero": 94,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CP10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "CP11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "CQ",
+          "numero": 95,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CP10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "CQ11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "CR",
+          "numero": 96,
+          "grupo": "junio",
+          "encabezados": [
+            {
+              "celda": "CR10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "CS",
+          "numero": 97,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CS10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "CT",
+          "numero": 98,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CT10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "CU",
+          "numero": 99,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CU10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "CV",
+          "numero": 100,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CV10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "CW",
+          "numero": 101,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CW10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CW11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "CX",
+          "numero": 102,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CW10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CX11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "CY",
+          "numero": 103,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CW10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CY11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "CZ",
+          "numero": 104,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "CW10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "CZ11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "DA",
+          "numero": 105,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "DA10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DA11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "DB",
+          "numero": 106,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "DA10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DB11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "DC",
+          "numero": 107,
+          "grupo": "julio",
+          "encabezados": [
+            {
+              "celda": "DC10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "DD",
+          "numero": 108,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DD10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "DE",
+          "numero": 109,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DE10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "DF",
+          "numero": 110,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DF10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "DG",
+          "numero": 111,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DG10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "DH",
+          "numero": 112,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DH10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DH11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "DI",
+          "numero": 113,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DH10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DI11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "DJ",
+          "numero": 114,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DH10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DJ11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "DK",
+          "numero": 115,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DH10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DK11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "DL",
+          "numero": 116,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DL10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DL11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "DM",
+          "numero": 117,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DL10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DM11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "DN",
+          "numero": 118,
+          "grupo": "agosto",
+          "encabezados": [
+            {
+              "celda": "DN10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "DO",
+          "numero": 119,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DO10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "DP",
+          "numero": 120,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DP10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "DQ",
+          "numero": 121,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DQ10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "DR",
+          "numero": 122,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DR10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "DS",
+          "numero": 123,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DS10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DS11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "DT",
+          "numero": 124,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DS10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DT11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "DU",
+          "numero": 125,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DS10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DU11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "DV",
+          "numero": 126,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DS10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "DV11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "DW",
+          "numero": 127,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DW10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DW11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "DX",
+          "numero": 128,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DW10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "DX11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "DY",
+          "numero": 129,
+          "grupo": "septiembre",
+          "encabezados": [
+            {
+              "celda": "DY10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "DZ",
+          "numero": 130,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "DZ10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "EA",
+          "numero": 131,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EA10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "EB",
+          "numero": 132,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EB10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "EC",
+          "numero": 133,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EC10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "ED",
+          "numero": 134,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "ED10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "ED11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "EE",
+          "numero": 135,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "ED10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EE11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "EF",
+          "numero": 136,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "ED10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EF11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "EG",
+          "numero": 137,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "ED10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EG11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "EH",
+          "numero": 138,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EH10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "EH11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "EI",
+          "numero": 139,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EH10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "EI11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "EJ",
+          "numero": 140,
+          "grupo": "octubre",
+          "encabezados": [
+            {
+              "celda": "EJ10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "EK",
+          "numero": 141,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EK10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "EL",
+          "numero": 142,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EL10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "EM",
+          "numero": 143,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EM10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "EN",
+          "numero": 144,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EN10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "EO",
+          "numero": 145,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EO10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EO11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "EP",
+          "numero": 146,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EO10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EP11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "EQ",
+          "numero": 147,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EO10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EQ11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "ER",
+          "numero": 148,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EO10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "ER11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "ES",
+          "numero": 149,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "ES10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "ES11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "ET",
+          "numero": 150,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "ES10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "ET11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "EU",
+          "numero": 151,
+          "grupo": "noviembre",
+          "encabezados": [
+            {
+              "celda": "EU10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "EV",
+          "numero": 152,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EV10",
+              "texto": "MES"
+            }
+          ]
+        },
+        {
+          "columna": "EW",
+          "numero": 153,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EW10",
+              "texto": "NRO. TRAB."
+            }
+          ]
+        },
+        {
+          "columna": "EX",
+          "numero": 154,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EX10",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "EY",
+          "numero": 155,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EY10",
+              "texto": "APORTES 10%"
+            }
+          ]
+        },
+        {
+          "columna": "EZ",
+          "numero": 156,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EZ10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "EZ11",
+              "texto": "ACTUALIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "FA",
+          "numero": 157,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EZ10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "FA11",
+              "texto": "INTERES"
+            }
+          ]
+        },
+        {
+          "columna": "FB",
+          "numero": 158,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EZ10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "FB11",
+              "texto": "MULTAS"
+            }
+          ]
+        },
+        {
+          "columna": "FC",
+          "numero": 159,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "EZ10",
+              "texto": "RECARGOS"
+            },
+            {
+              "celda": "FC11",
+              "texto": "MULTA 1% S/PLANILLAS"
+            }
+          ]
+        },
+        {
+          "columna": "FD",
+          "numero": 160,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "FD10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "FD11",
+              "texto": " BAJAS MEDICAS"
+            }
+          ]
+        },
+        {
+          "columna": "FE",
+          "numero": 161,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "FD10",
+              "texto": "DEDUCCIONES"
+            },
+            {
+              "celda": "FE11",
+              "texto": "MIN. SALUD 5%"
+            }
+          ]
+        },
+        {
+          "columna": "FF",
+          "numero": 162,
+          "grupo": "diciembre",
+          "encabezados": [
+            {
+              "celda": "FF10",
+              "texto": "APORTE NETO"
+            }
+          ]
+        },
+        {
+          "columna": "FG",
+          "numero": 163,
+          "grupo": "totalGeneral",
+          "encabezados": [
+            {
+              "celda": "FG10",
+              "texto": "TOTAL GENERAL"
+            }
+          ]
+        },
+        {
+          "columna": "FH",
+          "numero": 164,
+          "grupo": "sinEncabezado",
+          "encabezados": []
+        },
+        {
+          "columna": "FI",
+          "numero": 165,
+          "grupo": "sinEncabezado",
+          "encabezados": []
+        },
+        {
+          "columna": "FJ",
+          "numero": 166,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FJ10",
+              "texto": "ANTERIORES A DICIEMBRE/2023"
+            }
+          ]
+        },
+        {
+          "columna": "FK",
+          "numero": 167,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FK10",
+              "texto": "ENERO"
+            }
+          ]
+        },
+        {
+          "columna": "FL",
+          "numero": 168,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FL10",
+              "texto": "FEBRERO"
+            }
+          ]
+        },
+        {
+          "columna": "FM",
+          "numero": 169,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FM10",
+              "texto": "MARZO"
+            }
+          ]
+        },
+        {
+          "columna": "FN",
+          "numero": 170,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FN10",
+              "texto": "ABRIL"
+            }
+          ]
+        },
+        {
+          "columna": "FO",
+          "numero": 171,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FO10",
+              "texto": "RETROACTIVO"
+            }
+          ]
+        },
+        {
+          "columna": "FP",
+          "numero": 172,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FP10",
+              "texto": "MAYO"
+            }
+          ]
+        },
+        {
+          "columna": "FQ",
+          "numero": 173,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FQ10",
+              "texto": "JUNIO"
+            }
+          ]
+        },
+        {
+          "columna": "FR",
+          "numero": 174,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FR10",
+              "texto": "JULIO"
+            }
+          ]
+        },
+        {
+          "columna": "FS",
+          "numero": 175,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FS10",
+              "texto": "AGOSTO"
+            }
+          ]
+        },
+        {
+          "columna": "FT",
+          "numero": 176,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FT10",
+              "texto": "SEPTIEMBRE"
+            }
+          ]
+        },
+        {
+          "columna": "FU",
+          "numero": 177,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FU10",
+              "texto": "OCTUBRE "
+            }
+          ]
+        },
+        {
+          "columna": "FV",
+          "numero": 178,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FV10",
+              "texto": "NOVIEMBRE "
+            }
+          ]
+        },
+        {
+          "columna": "FW",
+          "numero": 179,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FW10",
+              "texto": "DICIEMBRE "
+            }
+          ]
+        },
+        {
+          "columna": "FX",
+          "numero": 180,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FX10",
+              "texto": "TOTAL GENERAL"
+            }
+          ]
+        },
+        {
+          "columna": "FY",
+          "numero": 181,
+          "grupo": "resumenDeuda",
+          "encabezados": [
+            {
+              "celda": "FY10",
+              "texto": "MES ADEUDADO"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "lista del galeno",
+      "filas": 617,
+      "columnas": 9,
+      "filasEncabezado": [
+        1
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C1",
+              "texto": "No."
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D1",
+              "texto": "Nombre de la Emprsa"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E1",
+              "texto": "Nro. Patronal"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F1",
+              "texto": "NIT"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G1",
+              "texto": "Estado"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": []
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA ENERO-23",
+      "filas": 106,
+      "columnas": 5,
+      "filasEncabezado": [
+        7,
+        8
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A7",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B7",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C7",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D7",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E7",
+              "texto": "OBSERVACIONES"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA FEBRERO-23",
+      "filas": 117,
+      "columnas": 5,
+      "filasEncabezado": [
+        7,
+        8
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A7",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B7",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C7",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D7",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E7",
+              "texto": "OBSERVACIONES"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA MARZO-23",
+      "filas": 148,
+      "columnas": 14,
+      "filasEncabezado": [
+        7,
+        8
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B7",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C7",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D7",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E7",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F7",
+              "texto": "ACCIONES A TOMAR POR COTIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G7",
+              "texto": "ESTADO"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "L",
+          "numero": 12,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "M",
+          "numero": 13,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "N",
+          "numero": 14,
+          "grupo": null,
+          "encabezados": []
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA ABRIL -23A",
+      "filas": 847,
+      "columnas": 15,
+      "filasEncabezado": [
+        7,
+        8
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B7",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C7",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D7",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E7",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F7",
+              "texto": "ACCIONES A TOMAR POR COTIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G7",
+              "texto": "ESTADO"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "H7",
+              "texto": "ANTERIORES Y DICIEMBRE/2022"
+            }
+          ]
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "I7",
+              "texto": "ENERO"
+            }
+          ]
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "J7",
+              "texto": "FEBRERO"
+            }
+          ]
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "K7",
+              "texto": "MARZO"
+            }
+          ]
+        },
+        {
+          "columna": "L",
+          "numero": 12,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "L7",
+              "texto": "MES DEUDA"
+            }
+          ]
+        },
+        {
+          "columna": "M",
+          "numero": 13,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "M7",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "N",
+          "numero": 14,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "N7",
+              "texto": "ANTECEDENTES NOTAS "
+            }
+          ]
+        },
+        {
+          "columna": "O",
+          "numero": 15,
+          "grupo": null,
+          "encabezados": []
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA MAYO -23",
+      "filas": 1306,
+      "columnas": 15,
+      "filasEncabezado": [
+        8,
+        9
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B8",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C8",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D8",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E8",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F8",
+              "texto": "ACCIONES A TOMAR POR COTIZACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G8",
+              "texto": "ESTADO"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "H8",
+              "texto": "ANTERIORES Y DICIEMBRE/2022"
+            }
+          ]
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "I8",
+              "texto": "ENERO"
+            }
+          ]
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "J8",
+              "texto": "FEBRERO"
+            }
+          ]
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "K8",
+              "texto": "MARZO"
+            }
+          ]
+        },
+        {
+          "columna": "L",
+          "numero": 12,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "L8",
+              "texto": "ABRIL"
+            }
+          ]
+        },
+        {
+          "columna": "M",
+          "numero": 13,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "M8",
+              "texto": "MES DEUDA"
+            }
+          ]
+        },
+        {
+          "columna": "N",
+          "numero": 14,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "N8",
+              "texto": "SALARIO COTIZABLE"
+            }
+          ]
+        },
+        {
+          "columna": "O",
+          "numero": 15,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "O8",
+              "texto": "ANTECEDENTES NOTAS "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "CRONOGRAMA1",
+      "filas": 489,
+      "columnas": 14,
+      "filasEncabezado": [
+        6,
+        7
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A6",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B6",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C6",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D6",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E6",
+              "texto": "FECHA DE PRESENTACION PAGO DE APORTES"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E6",
+              "texto": "FECHA DE PRESENTACION PAGO DE APORTES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "L",
+          "numero": 12,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "M",
+          "numero": 13,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "N",
+          "numero": 14,
+          "grupo": null,
+          "encabezados": []
+        }
+      ]
+    },
+    {
+      "nombre": "Hoja2",
+      "filas": 28,
+      "columnas": 7,
+      "filasEncabezado": [
+        3
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A3",
+              "texto": "ENTIDAD"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B3",
+              "texto": "NIT"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C3",
+              "texto": "Nº PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D3",
+              "texto": "OBSERVACION"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E3",
+              "texto": "NOMBRE QUIEN PRESENTA POR LA EMPRESA"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F3",
+              "texto": "TELEFONO"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G3",
+              "texto": "FIRMA"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "EM.COTI-22",
+      "filas": 407,
+      "columnas": 4,
+      "filasEncabezado": [
+        8,
+        9
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A8",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B8",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C8",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D8",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "EM.MORA FEBRERO-23 (2)",
+      "filas": 120,
+      "columnas": 11,
+      "filasEncabezado": [
+        8,
+        9
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A8",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B8",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C8",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D8",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E8",
+              "texto": "OBSERVACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "F8",
+              "texto": "OBSERVACIONES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "G8",
+              "texto": "Nº NOTA DE AVISO"
+            }
+          ]
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "H8",
+              "texto": "Nº NOTA DE CARGO"
+            }
+          ]
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "I8",
+              "texto": "ZONA"
+            }
+          ]
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "J8",
+              "texto": "DIRECCION"
+            }
+          ]
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "K8",
+              "texto": "FECHA DE ENTREGA"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "CRONOGRAMA1 (2)",
+      "filas": 485,
+      "columnas": 11,
+      "filasEncabezado": [
+        6,
+        7
+      ],
+      "columnasReferencia": [
+        {
+          "columna": "A",
+          "numero": 1,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "A6",
+              "texto": "NRO"
+            }
+          ]
+        },
+        {
+          "columna": "B",
+          "numero": 2,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "B6",
+              "texto": "RAZON SOCIAL"
+            }
+          ]
+        },
+        {
+          "columna": "C",
+          "numero": 3,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "C6",
+              "texto": "N I T"
+            }
+          ]
+        },
+        {
+          "columna": "D",
+          "numero": 4,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "D6",
+              "texto": "NUMERO PATRONAL"
+            }
+          ]
+        },
+        {
+          "columna": "E",
+          "numero": 5,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E6",
+              "texto": "FECHA DE PRESENTACION PAGO DE APORTES"
+            }
+          ]
+        },
+        {
+          "columna": "F",
+          "numero": 6,
+          "grupo": null,
+          "encabezados": [
+            {
+              "celda": "E6",
+              "texto": "FECHA DE PRESENTACION PAGO DE APORTES"
+            }
+          ]
+        },
+        {
+          "columna": "G",
+          "numero": 7,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "H",
+          "numero": 8,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "I",
+          "numero": 9,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "J",
+          "numero": 10,
+          "grupo": null,
+          "encabezados": []
+        },
+        {
+          "columna": "K",
+          "numero": 11,
+          "grupo": null,
+          "encabezados": []
+        }
+      ]
+    },
+    {
+      "nombre": "Hoja1",
+      "filas": 0,
+      "columnas": 0,
+      "filasEncabezado": [],
+      "columnasReferencia": []
+    }
+  ]
+}

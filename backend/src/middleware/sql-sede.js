@@ -12,5 +12,14 @@ async function sqlDeRegistro(db, modelo, where, ejecutar) {
   return autorizacion.run(true, async () => await ejecutar());
 }
 
+// Consultas parametrizadas de reportes y bloqueos del registro nacional de empleadores.
+const sqlCotizaciones = db => async (...args) => {
+  const req = solicitudActual();
+  if (req && !req.accesoCotizaciones && !req.portal?.empresaId) {
+    throw new ApiError(403, 'sin_acceso_cotizaciones', 'Se requiere acceso a Cotizaciones y Mora.');
+  }
+  return autorizacion.run(true, async () => await db.$queryRaw(...args));
+};
+
 const sqlAutorizado = () => autorizacion.getStore() === true;
-module.exports = { sqlDeRegistro, sqlAutorizado };
+module.exports = { sqlDeRegistro, sqlAutorizado, sqlCotizaciones };

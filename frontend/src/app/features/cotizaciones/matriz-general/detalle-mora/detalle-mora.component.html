@@ -1,0 +1,225 @@
+<section [attr.aria-labelledby]="empresaDetalle ? null : 'titulo-detalle-mora'">
+  <ng-container *ngIf="!empresaDetalle; else expediente">
+    <header class="encabezado">
+      <div>
+        <h2 id="titulo-detalle-mora">Detalle Mora</h2>
+        <p class="ayuda" *ngIf="resultado as res">Corte al {{ res.fechaCorte | date:'dd/MM/yyyy':'UTC' }}</p>
+      </div>
+      <div class="acciones-cabecera">
+        <a class="enlace-accion" routerLink="/cotizaciones/convenios">Ver planes de pago</a>
+        <button type="button" class="secundario" (click)="ejecutarNotificacionesAutomaticas()" [disabled]="ejecutandoAuto || cargando">
+          {{ ejecutandoAuto ? 'Ejecutando notificaciones…' : 'Ejecutar notificaciones automáticas' }}
+        </button>
+        <button type="button" class="primario" (click)="cargar()" [disabled]="cargando">{{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
+      </div>
+    </header>
+
+    <p *ngIf="avisoAuto" class="aviso" role="status">{{ avisoAuto }}</p>
+    <div class="resumen" aria-label="Filtrar empresas por estado" *ngIf="resultado as res">
+      <button *ngFor="let c of categorias" type="button" class="kpi" [attr.data-estado-mora]="c.codigo"
+        [class.activa]="!principal && accion === c.codigo" (click)="filtrarPorAccion(c.codigo)"
+        [attr.aria-pressed]="!principal && accion === c.codigo">
+        <span><ion-icon [name]="c.icono" aria-hidden="true"></ion-icon>{{ c.nombre }}</span>
+        <strong>{{ res.resumen[c.campo] }}</strong>
+      </button>
+    </div>
+    <section *ngIf="resultado as res" class="distribucion" aria-labelledby="titulo-distribucion-mora">
+      <div class="distribucion-cabecera">
+        <div>
+          <h3 id="titulo-distribucion-mora">Distribución por estado principal</h3>
+          <p class="ayuda">Cada empresa cuenta una vez en el gráfico. Las tarjetas pueden incluirla en varias etapas.</p>
+        </div>
+        <button *ngIf="principal || accion !== 'TODAS'" class="secundario" type="button" (click)="filtrarPorAccion('TODAS')">Ver todas</button>
+      </div>
+      <div class="distribucion-contenido">
+        <svg class="dona" viewBox="0 0 160 160" role="img" [attr.aria-label]="res.totalDistribucion + ' empresas en seguimiento'">
+          <circle class="dona-fondo" cx="80" cy="80" r="62" />
+          <ng-container *ngFor="let s of segmentos">
+            <circle *ngIf="s.cantidad" class="segmento" cx="80" cy="80" r="62" pathLength="100" transform="rotate(-90 80 80)"
+              [attr.data-estado-mora]="s.estado" [class.atenuado]="(destacado || principal) && (destacado || principal) !== s.estado"
+              [attr.stroke-dasharray]="s.porcentaje + ' ' + (100 - s.porcentaje)" [attr.stroke-dashoffset]="-s.inicio"
+              (pointerenter)="destacado = s.estado" (pointerleave)="destacado = undefined" (click)="filtrarPorPrincipal(s.estado)">
+              <title>{{ nombresEstado[s.estado] }} · {{ s.cantidad }} · {{ s.porcentaje | number:'1.0-2':'es' }} %</title>
+            </circle>
+          </ng-container>
+          <text x="80" y="80" text-anchor="middle" dominant-baseline="central">{{ res.totalDistribucion }}</text>
+        </svg>
+        <ul class="leyenda" aria-label="Filtrar por estado principal">
+          <li *ngFor="let s of segmentos">
+            <button type="button" [attr.data-estado-mora]="s.estado" [attr.aria-pressed]="principal === s.estado"
+              (click)="filtrarPorPrincipal(s.estado)" (pointerenter)="destacado = s.estado" (pointerleave)="destacado = undefined"
+              (focus)="destacado = s.estado" (blur)="destacado = undefined">
+              <span class="punto" aria-hidden="true"></span><span>{{ nombresEstado[s.estado] }}</span>
+              <strong>{{ s.cantidad }}</strong><span class="porcentaje">{{ s.porcentaje | number:'1.0-2':'es' }} %</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <form class="filtros" [formGroup]="form" (ngSubmit)="cargar()" aria-label="Filtros del detalle de mora">
+      <label>Buscar empresa<input type="search" formControlName="q" maxlength="120" placeholder="Nombre, NIT o número patronal"></label>
+      <label>Tipo de empleador<select formControlName="tipo"><option value="TODOS">Todos</option><option *ngFor="let t of opcionesTipo" [value]="t">{{ t }}</option></select></label>
+    </form>
+
+    <label class="alcance"><input type="checkbox" [(ngModel)]="incluirSinMovimientos" (change)="cargar()"> Incluir empresas sin movimientos de cotizaciones</label>
+    <p class="ayuda" *ngIf="incluirSinMovimientos">Los períodos sin planilla se muestran para revisión. Una liquidación parcial no confirma el total adeudado.</p>
+    <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+    <p *ngIf="cargando && !resultado" role="status">Cargando empresas…</p>
+    <div *ngIf="resultado && !cargando && !resultado.empresas.length && !error" class="vacio" role="status">
+      <h3>Sin resultados</h3><p>No hay empresas que coincidan con los filtros seleccionados.</p>
+    </div>
+
+    <div class="tabla-scroll" *ngIf="resultado?.empresas?.length" [attr.aria-busy]="cargando" tabindex="0" aria-label="Empresas por estado de cobranza">
+      <table>
+        <thead><tr>
+          <th scope="col">Empresa</th><th scope="col">N.º patronal</th><th scope="col">Primer período en mora</th>
+          <th scope="col">Períodos</th><th scope="col">Estado principal</th><th scope="col" class="importe">Deuda actualizada</th>
+          <th scope="col">Acciones</th>
+        </tr></thead>
+        <tbody>
+          <tr *ngFor="let e of resultado!.empresas; trackBy: trackEmpresa">
+            <td class="empresa">{{ e.nombreEmpresa }}<small>NIT {{ e.nit }} · {{ e.tipo }}</small></td>
+            <td class="patronal">{{ e.numeroPatronal || 'Sin dato' }}</td>
+            <td>{{ e.primerPeriodoMora || '—' }}</td>
+            <td>{{ e.cantidadMesesMora }}</td>
+            <td>
+              <span *ngIf="e.estadoPrincipal as estado" class="estado" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</span>
+              <div class="estado-pildoras" *ngIf="pildorasDocumentosMora(e) as pildoras" [hidden]="!pildoras.length">
+                <span *ngFor="let p of pildoras" class="mini-pildora" [attr.data-estado-mora]="p.etapa" [attr.title]="p.titulo">{{ p.clave }} {{ p.cantidad }}</span>
+              </div>
+            </td>
+            <td class="importe">Bs {{ e.montoDeuda | number:'1.2-2':'es' }}<small *ngIf="!e.deudaCompleta">Liquidación parcial</small></td>
+            <td><div class="acciones-fila">
+              <button *ngIf="puedeNotificar(e); else soloDetalle" type="button" class="accion-principal" (click)="cerrarMenuAccion(); abrirNotificacion(e)" [attr.aria-label]="'Notificar a ' + e.nombreEmpresa">
+                <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+                <span>Notificar</span>
+              </button>
+              <ng-template #soloDetalle>
+                <button type="button" class="secundario accion-principal" (click)="abrirEmpresa(e)" [attr.aria-label]="'Ver detalle de ' + e.nombreEmpresa">
+                  <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                  <span>Ver detalle</span>
+                </button>
+              </ng-template>
+              <div class="menu-acciones-wrap">
+                <button type="button" class="secundario boton-menu-acciones" (click)="alternarMenuAccion(e.empresaId, $event)" [attr.aria-expanded]="menuAccionAbiertoId === e.empresaId" [attr.aria-label]="'Más acciones para ' + e.nombreEmpresa">
+                  <ion-icon name="ellipsis-vertical" aria-hidden="true"></ion-icon>
+                </button>
+                <div class="menu-acciones-desplegable" *ngIf="menuAccionAbiertoId === e.empresaId" (click)="$event.stopPropagation()" role="menu">
+                  <button *ngIf="puedeNotificar(e)" type="button" role="menuitem" (click)="abrirEmpresa(e)">
+                    <ion-icon name="open-outline" aria-hidden="true"></ion-icon>
+                    <span>Ver detalle</span>
+                  </button>
+                  <button type="button" role="menuitem" (click)="abrirEmpresa(e, 'historico')">
+                    <ion-icon name="time-outline" aria-hidden="true"></ion-icon>
+                    <span>Histórico de liquidaciones</span>
+                  </button>
+                </div>
+              </div>
+            </div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav class="paginas" *ngIf="resultado && resultado.paginas > 1" aria-label="Páginas de empresas en mora">
+      <button type="button" class="secundario" [disabled]="cargando || resultado.pagina === 1" (click)="cargar(resultado.pagina - 1)">Anterior</button>
+      <span>{{ resultado.total }} empresas · Página {{ resultado.pagina }} de {{ resultado.paginas }}</span>
+      <button type="button" class="secundario" [disabled]="cargando || resultado.pagina === resultado.paginas" (click)="cargar(resultado.pagina + 1)">Siguiente</button>
+    </nav>
+    <details class="archivo">
+      <summary>Consultar histórico por empresa</summary>
+      <form class="buscar-archivo" (ngSubmit)="buscarArchivo()">
+        <label>Empresa, número patronal o NIT<input name="archivo" type="search" [(ngModel)]="consultaArchivo" minlength="2" maxlength="120" required></label>
+        <button type="submit" class="secundario" [disabled]="consultaArchivo.trim().length < 2 || cargandoArchivo">Buscar</button>
+      </form>
+      <p *ngIf="cargandoArchivo" class="ayuda" role="status">Consultando histórico…</p>
+      <p *ngIf="errorArchivo" class="error" role="alert">{{ errorArchivo }}</p>
+      <p *ngIf="resultadosArchivo?.length === 0" class="ayuda" role="status">No se encontraron empresas con cortes de mora.</p>
+      <ul class="coincidencias" *ngIf="resultadosArchivo?.length">
+        <li *ngFor="let e of resultadosArchivo"><button type="button" class="secundario" (click)="abrirArchivo(e.empresaId)" [disabled]="cargandoArchivo">
+          {{ e.nombreEmpresa }} · {{ e.numeroPatronal || e.nit }}</button></li>
+      </ul>
+    </details>
+  </ng-container>
+
+  <ng-template #expediente>
+    <app-detalle-empresa-mora *ngIf="empresaDetalle as empresa" [empresa]="empresa" [vistaInicial]="vistaEmpresa" [puedeCongelar]="resultado?.puedeCongelar ?? false"
+      (volver)="volver()" (notificar)="abrirNotificacion(empresa)" />
+  </ng-template>
+
+
+  <div class="modal-velo" *ngIf="empresaModal as emp" role="dialog" aria-modal="true" aria-labelledby="modal-notif-titulo" (click)="cerrarNotificacion()">
+    <div class="modal-notificacion" (click)="$event.stopPropagation()">
+      <header class="modal-cabecera">
+        <div>
+          <span class="sobre-titulo">{{ emp.numeroPatronal || 'Sin N° patronal' }} · {{ emp.ultimaAccionNombre }}</span>
+          <h3 id="modal-notif-titulo">Notificar a {{ emp.nombreEmpresa }}</h3>
+        </div>
+        <button type="button" class="secundario" (click)="cerrarNotificacion()" aria-label="Cerrar ventana de notificación">Cerrar</button>
+      </header>
+
+      <div class="modal-cuerpo">
+        <p *ngIf="cargandoModal" class="ayuda" role="status">Cargando canales e historial de notificaciones…</p>
+        <p *ngIf="errorModal" class="error" role="alert">{{ errorModal }}</p>
+        <p *ngIf="avisoModal" class="aviso" role="status">{{ avisoModal }}</p>
+
+        <ng-container *ngIf="vistaPrevia as vp">
+          <div class="canales-bloque">
+            <h4>Canales de notificación</h4><div class="acciones-cabecera" *ngIf="vp.etapas.length > 1"><button *ngFor="let etapa of vp.etapas" type="button" [attr.aria-pressed]="vp.etapaAccion === etapa" (click)="abrirNotificacion(emp, etapa)">{{ nombresEstado[etapa] }}</button></div>
+            <div class="canales-grid">
+              <label class="canal-item" *ngFor="let c of vp.canales" [class.deshabilitado]="!c.habilitado">
+                <input type="checkbox" [checked]="canalesSeleccionados.has(c.canal)" [disabled]="!c.habilitado" (change)="alternarCanal(c.canal)">
+                <div>
+                  <strong>{{ nombreCanal(c.canal) }} <span class="badge-proximamente" *ngIf="c.proximamente">Próximamente</span></strong>
+                  <small *ngIf="c.destinatario">{{ c.destinatario }}</small>
+                  <small *ngIf="!c.destinatario && !c.proximamente">Sin contacto registrado</small>
+                  <small *ngIf="c.proximamente">Integración AGETIC en fase posterior</small>
+                </div>
+              </label>
+            </div>
+            <label class="reenvio-check" *ngIf="vp.notificable">
+              <input type="checkbox" [checked]="forzarReenvio" (change)="forzarReenvio = !forzarReenvio">
+              <span>Forzar reenvío si esta etapa ya fue notificada anteriormente</span>
+            </label>
+          </div>
+
+          <div class="vista-previa-bloque" *ngIf="vp.notificable; else noNotificable">
+            <h4>Vista previa del mensaje oficial</h4>
+            <p class="asunto-previo"><strong>Asunto:</strong> {{ vp.asunto }}</p>
+            <pre class="vista-previa-msg">{{ vp.mensaje }}</pre>
+          </div>
+          <ng-template #noNotificable>
+            <p class="nota">No hay períodos habilitados para notificación en esta etapa.</p>
+          </ng-template>
+
+          <div class="modal-acciones" *ngIf="vp.notificable">
+            <button type="button" class="primario" (click)="enviarNotificacion()" [disabled]="enviandoManual || !canalesSeleccionados.size">
+              {{ enviandoManual ? 'Enviando…' : 'Enviar notificación' }}
+            </button>
+            <button *ngIf="vp.etapaAccion === 'NOTA_DE_AVISO' || vp.etapaAccion === 'NOTA_DE_CARGO'" type="button" class="secundario" (click)="descargarPdfNotaAviso()" [disabled]="descargandoPdf">
+              {{ descargandoPdf ? 'Generando PDF…' : (vp.etapaAccion === 'NOTA_DE_CARGO' ? 'Descargar PDF Nota de Cargo' : 'Descargar PDF Nota de Aviso') }}
+            </button>
+            <a *ngIf="whatsappUrlDemo" class="btn-whatsapp" [href]="whatsappUrlDemo" target="_blank" rel="noopener noreferrer">
+              Abrir mensaje en WhatsApp
+            </a>
+          </div>
+        </ng-container>
+
+        <div class="historial-bloque">
+          <h4>Historial de notificaciones ({{ historial.length }})</h4>
+          <p *ngIf="!cargandoModal && !historial.length" class="ayuda">No existen notificaciones registradas para esta empresa.</p>
+          <ul class="historial-lista" *ngIf="historial.length">
+            <li *ngFor="let h of historial">
+              <div class="hist-cabecera">
+                <strong>{{ nombreCanal(h.canal) }} · {{ h.etapaAccion.replace('_', ' ') }}</strong>
+                <span class="hist-estado" [attr.data-estado]="h.estado">{{ h.estado }}</span>
+              </div>
+              <small>{{ h.destinatario }} · {{ h.enviadoEn | date:'dd/MM/yyyy HH:mm' }} · {{ h.esAutomatico ? 'Automática' : 'Manual' }} ({{ h.proveedor }})</small>
+              <a *ngIf="h.whatsappUrl" class="hist-wa-link" [href]="h.whatsappUrl" target="_blank" rel="noopener noreferrer">Abrir en WhatsApp</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,143 @@
+:host { display: block; min-width: 0; color: var(--ref-neutral-800); }
+button, input:not([type=checkbox]), select {
+  font: inherit;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: inherit;
+  background: var(--ref-white);
+  border: 1px solid var(--ref-neutral-300);
+  border-radius: var(--planillas-radio-control, 12px);
+}
+button { cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+button:disabled { opacity: 1; color: var(--gestion-deshabilitado); background: var(--surface-sunken); cursor: not-allowed; }
+button:not(:disabled):hover { background: var(--gestion-hover); }
+button:not(:disabled):active { background: var(--ref-neutral-200); }
+:focus-visible { outline: 2px solid var(--ref-blue-700); outline-offset: 2px; }
+.indicadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.indicadores button {
+  --indicador-color: var(--ref-blue-800);
+  --indicador-fondo: var(--ref-blue-050);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: start;
+  gap: 8px;
+  min-height: 114px;
+  padding: 14px;
+  text-align: left;
+  border-color: var(--ref-neutral-200);
+  border-radius: var(--planillas-radio-panel, 20px);
+  background: color-mix(in srgb, var(--gestion-seleccion) 16%, var(--surface-raised));
+}
+.indicadores [aria-pressed=true] { border-color: var(--indicador-color); background: var(--gestion-seleccion); }
+.indicadores ion-icon {
+  box-sizing: border-box;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 7px;
+  border-radius: 50%;
+  color: var(--indicador-color);
+  background: var(--indicador-fondo);
+}
+.indicadores strong { align-self: center; font-size: clamp(26px, 2.4vw, 34px); line-height: 1; font-variant-numeric: tabular-nums; }
+.indicadores span { grid-column: 1 / -1; font-size: 13px; font-weight: 650; line-height: 1.35; }
+.indicadores .indicador-exito { --indicador-color: var(--ref-green-700); --indicador-fondo: var(--ref-green-050); }
+.indicadores .indicador-alerta { --indicador-color: var(--ref-amber-700); --indicador-fondo: var(--ref-amber-050); }
+.indicadores .indicador-mora { --indicador-color: var(--ref-red-700); --indicador-fondo: var(--ref-red-050); }
+
+small { display: block; color: var(--ref-neutral-600); font-size: 12px; line-height: 1.35; }
+.filtros {
+  border: 1px solid var(--ref-neutral-200);
+  border-radius: var(--planillas-radio-panel, 20px);
+  background: var(--ref-white);
+  padding: 14px;
+  margin: 16px 0 12px;
+}
+.filtros-principales, .filtros-secundarios { display: grid; align-items: end; gap: 10px 12px; }
+.filtros-principales { grid-template-columns: minmax(160px, 2fr) repeat(3, minmax(0, 1fr)); }
+.filtros-historial { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.filtros-secundarios { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); min-height: 0; padding-inline: 3px; }
+.filtros label { display: grid; min-width: 0; gap: 4px; font-size: 12px; font-weight: 600; }
+.filtros input, .filtros select { width: 100%; min-width: 0; font-size: 13px; }
+.filtros .buscador input { border-color: var(--ref-blue-700); }
+.acciones-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.mas-filtros, .limpiar-filtros { color: var(--ref-blue-800); font-size: 13px; font-weight: 650; }
+.mas-filtros { display: inline-flex; align-items: center; gap: 7px; }
+.limpiar-filtros { border-color: transparent; }
+.cantidad-filtros { padding: 1px 7px; background: var(--ref-blue-050); border-radius: 999px; }
+.flecha { transition: transform 180ms ease; }
+.mas-filtros[aria-expanded=true] .flecha { transform: rotate(180deg); }
+.desplegable-filtros { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 180ms ease; }
+.desplegable-filtros:not(.expandido) > div { overflow: hidden; }
+.desplegable-filtros.expandido { grid-template-rows: 1fr; }
+.filtros-secundarios > label { margin-block: 8px 4px; }
+.tabla-scroll {
+  max-height: 66vh;
+  overflow: auto;
+  scroll-padding-block-start: 38px;
+  border: 1px solid var(--ref-neutral-200);
+  border-radius: var(--planillas-radio-panel, 20px);
+  background: var(--ref-white);
+}
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+caption { text-align: left; padding: 8px 12px; font-weight: 650; }
+thead th { position: sticky; top: 0; z-index: 1; background: var(--ref-neutral-100); font-size: 12px; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--ref-neutral-200); text-align: left; vertical-align: middle; }
+td { overflow-wrap: anywhere; }
+tr:hover td { background: var(--gestion-hover); }
+.institucion, .codigo { min-width: 110px; }
+.periodo { min-width: 76px; }
+.periodo, .fecha-recepcion, .importe { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.grupo-institucion th { background: var(--ref-neutral-050); color: var(--ref-neutral-800); }
+.grupo-institucion th div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.grupo-institucion th span { font-size: 12px; font-weight: 400; color: var(--ref-neutral-600); }
+.grupo-institucion button, .abrir { border-color: transparent; color: var(--ref-blue-800); font-size: 13px; font-weight: 650; }
+.grupo-institucion button { margin-inline-start: auto; }
+.abrir { white-space: nowrap; }
+.estado { display: inline-block; inline-size: max-content; max-inline-size: 155px; overflow-wrap: normal; padding: 3px 8px; border-radius: 999px; background: var(--ref-amber-050); color: var(--ref-amber-700); font-size: 12px; }
+.estado.resuelta { background: var(--ref-neutral-100); color: var(--ref-neutral-700); }
+.estado.aprobada { background: var(--ref-green-050); color: var(--ref-green-700); }
+.estado.rechazada { background: var(--ref-red-050); color: var(--ref-red-700); }
+.mora { color: var(--ref-red-700); font-weight: 600; }
+.paginacion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+.paginacion small { margin-inline-start: auto; }
+.mensaje, .vacio, .error { padding: 12px; border-radius: var(--planillas-radio-control, 12px); background: var(--ref-neutral-050); color: var(--ref-neutral-700); }
+.error { color: var(--ref-red-700); }
+.error p { margin: 0 0 8px; }
+.error button + button { margin-inline-start: 8px; }
+.resumen-empresa { border-inline-start: 3px solid var(--ref-blue-800); padding-inline-start: 12px; }
+.resumen-empresa h3 { margin-bottom: 4px; font-size: 17px; }
+.resumen-empresa p { font-size: 13px; }
+.seleccion-periodos {
+  border: 1px solid var(--ref-blue-200);
+  border-radius: var(--planillas-radio-panel, 20px);
+  background: var(--ref-blue-050);
+  padding: 12px 14px;
+  margin: 8px 0;
+}
+.seleccion-periodos header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.seleccion-periodos h3 { margin: 0; font-size: 16px; }
+.total-seleccion { font-size: 19px; color: var(--ref-blue-800); }
+.seleccion-periodos ul { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 8px 0; list-style: none; }
+.seleccion-periodos li { padding: 3px 8px; border-radius: 999px; background: var(--ref-white); font-size: 12px; overflow-wrap: anywhere; }
+.primario { color: var(--ref-blue-800); font-weight: 650; border-color: var(--ref-blue-700); }
+.seleccion-fila { padding-block: 0; }
+.seleccion-fila label { display: grid; place-items: center; inline-size: 44px; min-block-size: 44px; }
+.seleccion-fila [aria-disabled=true] { cursor: not-allowed; }
+.fila-seleccionada td, .fila-seleccionada:hover td { background: var(--ref-blue-050); }
+@media (prefers-reduced-motion: reduce) {
+  button, .flecha, .desplegable-filtros { transition: none; }
+}
+@media (min-width: 1600px) {
+  .indicadores { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 930px) {
+  .filtros-principales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .indicadores button { padding: 10px; min-height: 92px; }
+  .filtros .buscador, .filtros-principales label:last-child { grid-column: 1 / -1; }
+  .tabla-scroll { max-height: 68vh; }
+  .paginacion small { margin-inline-start: 0; }
+}

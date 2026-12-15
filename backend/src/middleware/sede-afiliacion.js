@@ -187,6 +187,14 @@ function crearMiddlewareSede(prisma) {
     // El token de API aún no se ha autenticado al buscar su prefijo. Este
     // indicador sólo lo establece el middleware servidor, nunca una cabecera.
     if (params.model === 'ApiToken' && req.autenticandoApiToken) return next(params);
+    // El portal no opera en una sede. Solo consulta afiliaciones de su propio empleador.
+    if (params.model === 'Afiliacion' && req.portal && ['findMany', 'findFirst'].includes(params.action)) {
+      const id = req.portal.empresaId;
+      if (!Number.isSafeInteger(id) || id < 1 || params.args?.where?.empleadorId !== id) {
+        throw new ApiError(403, 'empresa_no_autorizada', 'Empleador no autorizado.');
+      }
+      return next(params);
+    }
     if (['EventoTrazabilidad', 'EventoAuditoria', 'AccesoApi'].includes(params.model) &&
       params.action === 'create' && !req.usuario?.establecimientoId && !req.apiToken?.sedeId) {
       params.args = clonarConsulta(params.args || {});

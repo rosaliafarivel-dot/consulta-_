@@ -1,0 +1,34 @@
+<ion-content class="verificacion">
+  <main>
+    <article>
+      <header>
+        <img src="assets/icon/logo-cscra.png" alt="Caja de Salud de Caminos y R.A." />
+        <button type="button" class="tema" (click)="tema.alternar()">
+          <ion-icon [name]="tema.oscuroActivo() ? 'sunny-outline' : 'moon-outline'" aria-hidden="true"></ion-icon>
+          {{ tema.oscuroActivo() ? 'Modo claro' : 'Modo oscuro' }}
+        </button>
+      </header>
+      <h1>Verificación documental</h1>
+      <p *ngIf="cargando" role="status">Consultando el registro…</p>
+      <p *ngIf="error" role="alert">{{ error }}</p>
+      <ng-container *ngIf="documento as doc">
+        <h2 class="estado" [attr.data-estado]="doc.estado">{{ estados[doc.estado] }}</h2>
+        <dl>
+          <div><dt>Institución</dt><dd>{{ doc.institucion }}</dd></div>
+          <div><dt>Tipo de documento</dt><dd>{{ doc.titulo }}</dd></div>
+          <div><dt>Documento</dt><dd>{{ doc.codigo }}</dd></div>
+          <div><dt>Expediente</dt><dd>{{ doc.expediente.codigo }}</dd></div>
+          <div><dt>Versión</dt><dd>{{ doc.version }}</dd></div>
+          <div><dt>Emisión (Bolivia)</dt><dd>{{ doc.emitidoEn | date:'dd/MM/yyyy HH:mm':'-0400' }}</dd></div>
+        </dl>
+        <section aria-labelledby="titulo-integridad">
+          <h2 id="titulo-integridad">Verificar integridad del PDF</h2>
+          <p>El QR confirma el registro y el estado documental. Seleccione el PDF para comparar sus bytes con el original.</p>
+          <label for="verificar-pdf">Seleccionar PDF (máximo 30 MB)</label>
+          <input #archivo id="verificar-pdf" type="file" accept="application/pdf,.pdf" (change)="comprobarArchivo(archivo)" />
+          <p role="status">{{ comprobando ? 'Calculando la huella en este dispositivo…' : integridad }}</p>
+        </section>
+      </ng-container>
+    </article>
+  </main>
+</ion-content>

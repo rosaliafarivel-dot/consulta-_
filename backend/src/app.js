@@ -22,6 +22,7 @@ const almacenesRoutes = require('./modules/almacenes/almacenes.routes');
 const almacenMedicamentosRoutes = require('./modules/almacen-medicamentos/almacen-medicamentos.routes');
 const empresasRoutes = require('./modules/empresas/empresas.routes');
 const planillasRoutes = require('./modules/planillas/planillas.routes');
+const cotizacionesRoutes = require('./modules/cotizaciones/cotizaciones.routes');
 const bajasRoutes = require('./modules/bajas/bajas.routes');
 const carnetsRoutes = require('./modules/carnets/carnets.routes');
 const personasRoutes = require('./modules/personas/personas.routes');
@@ -94,7 +95,9 @@ const lotesRoutes = require('./modules/lotes/lotes.routes');
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.corsOrigin }));
+app.use(cors({ origin: env.corsOrigin, exposedHeaders: ['X-Documento-UUID', 'Content-Disposition', 'X-Documento-Historico'] }));
+// Portal del Empleador: declaraciones en línea con adjuntos en base64 (límite ampliado solo en estas rutas).
+app.post(/^\/api\/portal-empleador\/(?:empresas\/\d+\/)?(?:declarar-en-linea|liquidacion\/previsualizar)\/?$/, express.json({ limit: '16mb' }));
 const jsonGeneral = express.json();
 app.use((req, res, next) => {
   if (req.method === 'POST' && /^\/api\/empresas\/[^/]+\/planilla-afiliacion\/?$/i.test(req.path)) return next();
@@ -102,7 +105,12 @@ app.use((req, res, next) => {
 });
 app.use(morgan('dev'));
 
+app.use(/^\/api\/(?:cotizaciones|portal-empleador|empresas\/\d+\/cotizaciones)(?:\/|$)/,
+  require('./modules/trazabilidad-documental/control-emision').controlarEmision);
+
 app.get('/api/health', (req, res) => res.json({ data: { ok: true } }));
+const documentos = require('./modules/trazabilidad-documental/documentos.routes');
+app.use('/api/verificar/documento', documentos.publica);
 
 app.use(contextoSolicitud);
 app.use(auditoria);
@@ -131,8 +139,13 @@ app.use('/api/almacenes', almacenesRoutes);
 app.use('/api/almacen-medicamentos', almacenMedicamentosRoutes);
 // Las planillas de una empresa cuelgan de ella; el router anidado va primero
 // para que /api/empresas/:empresaId/planillas no lo capture el de empresas.
+app.use('/api/empresas/:empresaId/cotizaciones', cotizacionesRoutes.porEmpresa);
 app.use('/api/empresas/:empresaId/planillas', planillasRoutes.porEmpresa);
 app.use('/api/empresas', empresasRoutes);
+app.use('/api/cotizaciones', cotizacionesRoutes.general);
+app.use('/api/cotizaciones/trazabilidad-documental', documentos.interna);
+app.use('/api/portal-empleador/trazabilidad-documental', documentos.portal);
+app.use('/api/portal-empleador', cotizacionesRoutes.portalEmpleador);
 app.use('/api/planillas', planillasRoutes.porId);
 app.use('/api/personas', personasRoutes);
 app.use('/api/afiliaciones', afiliacionesRoutes);
