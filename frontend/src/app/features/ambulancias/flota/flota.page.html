@@ -203,17 +203,11 @@
     <div class="back-link" (click)="volver()">
       <ion-icon name="chevron-back"></ion-icon> Volver
     </div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="car-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>Nueva Ambulancia</h2>
-        <p>Datos del vehículo y equipamiento</p>
-      </div>
-    </div>
-
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Datos de la ambulancia</h3>
+    <div class="fleet-form">
+      <header class="fleet-hero"><span class="fleet-icon"><ion-icon name="medkit-outline"></ion-icon></span><div><p>FLOTA Y AMBULANCIAS · REGISTRO</p><h1>Nueva ambulancia</h1><span>Identificación, capacidad y equipamiento de la unidad</span></div></header>
+      <div class="fleet-form-grid">
+      <section class="fleet-card">
+        <h2><span>1</span> Datos de la ambulancia</h2>
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Placa *</ion-label>
@@ -238,10 +232,10 @@
             </ion-select>
           </ion-item>
         </ion-list>
-      </div>
+      </section>
 
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Datos técnicos</h3>
+      <section class="fleet-card">
+        <h2><span>2</span> Datos técnicos</h2>
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Tipo</ion-label>
@@ -271,10 +265,10 @@
             <ion-input [(ngModel)]="form.amb_equipamiento" placeholder="Ej. Desfibrilador, Oxígeno, Camilla"></ion-input>
           </ion-item>
         </ion-list>
-      </div>
+      </section>
 
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Mantenimiento</h3>
+      <section class="fleet-card">
+        <h2><span>3</span> Fechas de mantenimiento</h2>
         <ion-list>
           <ion-item>
             <ion-label position="stacked">Fecha de adquisición</ion-label>
@@ -289,16 +283,15 @@
             <ion-input [(ngModel)]="form.amb_fecha_proximo_mantenimiento" type="date"></ion-input>
           </ion-item>
         </ion-list>
+      </section>
       </div>
 
-      <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+      <footer class="fleet-footer"><span><b>*</b> Campos obligatorios</span><div>
+        <ion-button fill="outline" color="medium" (click)="volver()">Cancelar</ion-button>
+        <ion-button class="fleet-submit" (click)="guardar()" [disabled]="guardando">
           <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Ambulancia
         </ion-button>
-        <ion-button expand="block" fill="outline" color="medium" (click)="volver()">
-          Cancelar
-        </ion-button>
-      </div>
+      </div></footer>
     </div>
   </ng-container>
 

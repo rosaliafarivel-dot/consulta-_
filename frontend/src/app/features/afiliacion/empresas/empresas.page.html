@@ -130,7 +130,8 @@
     </form>
 
     <p role="alert" *ngIf="seleccionada && errorAviso">{{ errorAviso }}</p>
-    <app-aviso-cotizacion *ngIf="seleccionada && avisoTardio" [empresa]="seleccionada" [tramites]="avisoTardio.tramites"></app-aviso-cotizacion>
+    <app-aviso-cotizacion *ngIf="seleccionada && avisoTardio" [empresa]="seleccionada"
+      [tramites]="avisoTardio.tramites" [adeudos]="avisoTardio.adeudos"></app-aviso-cotizacion>
     <ion-button *ngIf="seleccionada" fill="outline" routerLink="/subsidios/lotes" [queryParams]="{empresaId: seleccionada.mpr_id}">Lote de desvinculación</ion-button>
       <ion-button *ngIf="seleccionada && puedeConsultarPlanillaAfiliacion" fill="outline"
                 (click)="vista = 'planilla-afiliacion'" [disabled]="guardando">

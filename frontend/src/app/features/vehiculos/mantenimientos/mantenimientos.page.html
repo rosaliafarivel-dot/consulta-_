@@ -87,21 +87,16 @@
   <!-- ══════════════ DETALLE ══════════════ -->
   <ng-container *ngIf="vista === 'detalle' && detalle">
     <div class="back-link" (click)="volver()"><ion-icon name="chevron-back"></ion-icon> Volver</div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="build-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>{{ detalle.veh_placa }} · {{ etiquetaTipo(detalle.mtv_tipo) }}</h2>
-        <p>{{ detalle.veh_marca }} {{ detalle.veh_modelo }} — {{ detalle.tlv_nombre }}</p>
-      </div>
-      <span class="estado-badge" [ngClass]="detalle.mtv_estado === 'en_proceso' ? 'estado-warning' : 'estado-success'">{{ detalle.mtv_estado === 'en_proceso' ? 'En proceso' : 'Finalizado' }}</span>
-    </div>
+    <div class="mant-hero"><div class="mant-hero-icon"><ion-icon name="build-outline"></ion-icon></div><div class="mant-hero-copy"><small>FLOTA Y AMBULANCIAS · MANTENIMIENTO</small><h1>{{ detalle.veh_placa }} · {{ etiquetaTipo(detalle.mtv_tipo) }}</h1><p>{{ detalle.veh_marca }} {{ detalle.veh_modelo }} — {{ detalle.tlv_nombre }}</p></div><span class="estado-badge" [ngClass]="detalle.mtv_estado === 'en_proceso' ? 'estado-warning' : 'estado-success'">{{ detalle.mtv_estado === 'en_proceso' ? 'En proceso' : 'Finalizado' }}</span></div>
 
     <div class="detalle-body">
       <div class="aviso aviso-warning" *ngIf="detalle.mtv_prolongado">
         <ion-icon name="time"></ion-icon>Lleva {{ detalle.mtv_dias_abierto }} días abierto.
       </div>
 
-      <div class="detalle-seccion">
+      <div class="mant-steps"><span class="complete">Ingreso</span><span [class.current]="detalle.mtv_estado === 'en_proceso'" [class.complete]="detalle.mtv_estado === 'finalizado'">En proceso</span><span [class.complete]="detalle.mtv_estado === 'finalizado'">Finalizado</span></div>
+
+      <div class="detalle-seccion mant-section mant-data">
         <h3 class="detalle-seccion-titulo">Datos del mantenimiento</h3>
         <div class="detalle-fila"><span>Descripción</span><span>{{ detalle.mtv_descripcion }}</span></div>
         <div class="detalle-fila"><span>Ingreso</span><span>{{ detalle.mtv_fecha_ingreso | date:'dd/MM/yyyy HH:mm' }} · {{ detalle.mtv_kilometraje_ingreso | number:'1.0-0' }} km</span></div>
@@ -109,7 +104,7 @@
         <div class="detalle-fila"><span>Registrado por</span><span>{{ detalle.registrado_por || '—' }}</span></div>
       </div>
 
-      <div class="detalle-seccion">
+      <div class="detalle-seccion mant-section mant-parts-costs">
         <h3 class="detalle-seccion-titulo">Repuestos usados</h3>
         <p class="dato-secundario" *ngIf="detalle.repuestos.length === 0">Aún no se registraron repuestos.</p>
         <div class="lista-tabla" style="display:block; padding:0" *ngIf="detalle.repuestos.length > 0">
@@ -131,7 +126,7 @@
       </div>
 
       <!-- Registrar repuesto (sólo en proceso) -->
-      <div class="panel-accion" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'" style="margin: 0 0 16px">
+      <div class="panel-accion mant-action" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'">
         <h3>Registrar repuesto usado</h3>
         <ion-list>
           <ion-item>
@@ -152,7 +147,7 @@
       </div>
 
       <!-- Cerrar (sólo en proceso) -->
-      <div class="panel-accion" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'" style="margin: 0 0 16px">
+      <div class="panel-accion mant-action mant-close" *ngIf="puedeGestionar && detalle.mtv_estado === 'en_proceso'">
         <h3>Finalizar mantenimiento</h3>
         <ng-container *ngIf="!cerrando">
           <div class="panel-botones"><ion-button color="danger" fill="outline" (click)="cerrando = true">Finalizar...</ion-button></div>

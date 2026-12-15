@@ -182,3 +182,18 @@
   color: var(--ion-color-medium);
   margin: 0 0 12px;
 }
+
+.fleet-form { max-width: 1180px; margin: 0 auto; padding: 8px 20px 36px; color: var(--ion-text-color); }
+.fleet-hero { display:flex; align-items:center; gap:16px; padding:22px 24px; margin-bottom:18px; border-radius:16px; background:linear-gradient(110deg,var(--brand-primary-soft),var(--ion-item-background)); }
+.fleet-icon { width:52px;height:52px;display:grid;place-items:center;border-radius:14px;background:var(--brand-primary);color:#17120d;font-size:26px; }
+.fleet-hero p { margin:0 0 4px;color:var(--brand-primary);font-size:.72rem;font-weight:700;letter-spacing:.08em; }
+.fleet-hero h1 { margin:0;font-size:1.45rem;font-weight:750; }.fleet-hero span { color:var(--ion-color-medium);font-size:.9rem; }
+.fleet-form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.fleet-card { min-width:0;padding:18px;border:1px solid var(--ion-color-light-shade);border-radius:16px;background:var(--ion-item-background,var(--ion-background-color)); }
+.fleet-card:last-child { grid-column:1/-1; }
+.fleet-card h2 { display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:.95rem; }
+.fleet-card h2 span { width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--brand-primary);color:#18120c;font-size:.75rem; }
+.fleet-card ion-list { background:transparent; }.fleet-card ion-item { --background:transparent; }
+.fleet-footer { display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 4px; }.fleet-footer span { color:var(--ion-color-medium);font-size:.82rem; }.fleet-footer span b { color:var(--status-danger); }.fleet-footer>div { display:flex;gap:8px; }
+.fleet-submit { --background:var(--brand-primary);--color:#17120d;font-weight:700; }
+@media(max-width:700px){.fleet-form{padding:6px 12px 28px}.fleet-form-grid{grid-template-columns:1fr}.fleet-card:last-child{grid-column:auto}.fleet-footer{align-items:stretch;flex-direction:column}.fleet-footer>div{justify-content:flex-end}}

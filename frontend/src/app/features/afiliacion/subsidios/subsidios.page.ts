@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { SubsidiosService, LoteDesvinculacion, PersonaLote } from '../../../core/services/subsidios.service';
 import { Empresa } from '../../../core/models/persona.model';
-import { PadronService } from '../../../core/services/padron.service';
+import { AvisoCotizacion, PadronService } from '../../../core/services/padron.service';
 import { OpcionBuscable } from '../../../shared/components/select-buscable/select-buscable.component';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -43,6 +43,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   guardando = false;
   private consulta?: Subscription;
   private consultaCandidatos?: Subscription;
+  private consultaAviso?: Subscription;
   loteAbierto: LoteDesvinculacion | null = null;
   candidatos: PersonaLote[] = [];
   candidatosTotal = 0;
@@ -56,6 +57,9 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   empresas: OpcionBuscable[] = [];
   empleadores = new Map<number, Empresa>();
   fueraDePlazo = 0;
+  avisoTardio: AvisoCotizacion | null = null;
+  cargandoAviso = false;
+  errorAviso = '';
   cargandoEmpresas = false;
   errorEmpresas = false;
   serie = 'A';
@@ -90,6 +94,7 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.consulta?.unsubscribe();
     this.consultaCandidatos?.unsubscribe();
+    this.consultaAviso?.unsubscribe();
   }
 
   get filasFiltradas(): FilaSubsidio[] {
@@ -127,7 +132,11 @@ export class SubsidiosPage implements OnInit, OnDestroy {
 
   volverAlListado(): void {
     this.consultaCandidatos?.unsubscribe();
+    this.consultaAviso?.unsubscribe();
     this.loteAbierto = null;
+    this.avisoTardio = null;
+    this.cargandoAviso = false;
+    this.errorAviso = '';
     this.seleccionados.clear();
     this.revisionLote = '';
     this.listadoLotes?.nativeElement.focus();
@@ -228,8 +237,23 @@ export class SubsidiosPage implements OnInit, OnDestroy {
   }
 
   abrirLote(lote: LoteDesvinculacion): void {
+    this.consultaAviso?.unsubscribe();
     this.loteAbierto = lote;
     this.fueraDePlazo = lote.detalles.filter(d => d.fueraDePlazo).length;
+    this.avisoTardio = null;
+    this.errorAviso = '';
+    this.cargandoAviso = true;
+    this.consultaAviso = this.padron.avisoCotizacion(lote.empresaId).subscribe({
+      next: aviso => {
+        if (this.loteAbierto?.id === lote.id) { this.avisoTardio = aviso; this.cargandoAviso = false; }
+      },
+      error: () => {
+        if (this.loteAbierto?.id === lote.id) {
+          this.cargandoAviso = false;
+          this.errorAviso = 'No se pudieron consultar los saldos registrados por Cotizaciones.';
+        }
+      },
+    });
     this.candidatosPagina = 1;
     this.candidatosBusqueda = '';
     this.seleccionados.clear();

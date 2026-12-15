@@ -103,6 +103,20 @@ export class SalidasPage implements OnInit {
     return this.puedeGestionar || this.movimientos.some(m => m.tipo === 'ambulancia');
   }
 
+  get ambulanciaSeleccionada(): string {
+    const a = this.ambulanciasDisponibles.find(x => x.amb_id === this.formServicio.ambulanciaId);
+    return a ? `${a.amb_placa} · ${a.amb_marca} ${a.amb_modelo}` : '';
+  }
+
+  get personalSeleccionado(): string {
+    const p = this.personalAmbulancia.find(x => x.pam_id === this.formServicio.personalId);
+    return p ? `${p.pam_nombre} ${p.pam_apellido_paterno}` : '';
+  }
+
+  etiquetaTipoServicio(tipo: TipoServicioAmbulancia): string {
+    return ETIQUETAS_TIPO[tipo];
+  }
+
   get movimientos(): Movimiento[] {
     return this.movimientosBase
       .filter(m => !this.filtroResumen || (this.filtroResumen === 'finalizada' ? m.estado === 'finalizada' : m.estado === this.filtroResumen))

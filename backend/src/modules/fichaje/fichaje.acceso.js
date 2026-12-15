@@ -20,7 +20,10 @@ async function menusPermitidos(usuario) {
   if (!menus.some(m => clinicos[m.mns_ruta])) return menus;
   const permitidos = consulta ? await listarMenusDeModulo(consulta.mdl_id, usuario.rolId, usuario.rolCodigo) : [];
   const rutas = new Set(permitidos.map(m => m.mns_ruta));
-  return menus.filter(m => !clinicos[m.mns_ruta] || rutas.has(clinicos[m.mns_ruta]));
+  return menus.filter(m => !clinicos[m.mns_ruta] || rutas.has(clinicos[m.mns_ruta]) ||
+    // Enfermería tiene permiso específico de Fichaje para tomar signos; no
+    // debe depender del permiso de agenda/consulta externa para registrar.
+    (usuario.rolCodigo === 'enfermeria' && m.mns_ruta === '/fichaje/signos-vitales'));
 }
 
 function exigirSede(req) {

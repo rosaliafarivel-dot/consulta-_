@@ -102,80 +102,61 @@
 
   <!-- ══════════════════ NUEVO ══════════════════ -->
   <ng-container *ngIf="vista === 'nuevo'">
-    <div class="back-link" (click)="cancelar()">
-      <ion-icon name="chevron-back"></ion-icon> Volver
-    </div>
-    <div class="detalle-header">
-      <div class="detalle-header-icono"><ion-icon name="medkit-outline"></ion-icon></div>
-      <div class="detalle-header-texto">
-        <h2>Registrar Salida de Ambulancia</h2>
-        <p>Deja constancia real de a qué emergencia/traslado responde cada unidad</p>
-      </div>
-    </div>
-
-    <div class="detalle-body">
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Unidad</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Ambulancia disponible *</ion-label>
-            <ion-select [(ngModel)]="form.ambulanciaId" interface="action-sheet" placeholder="Seleccionar ambulancia">
-              <ion-select-option [value]="a.amb_id" *ngFor="let a of ambulanciasDisponibles">{{ a.amb_placa }} — {{ a.amb_marca }} {{ a.amb_modelo }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <div class="sin-resultados-inline" *ngIf="ambulanciasDisponibles.length === 0">
-            <ion-icon name="alert-circle-outline"></ion-icon> No hay ambulancias disponibles en este momento
-          </div>
-          <ion-item>
-            <ion-label position="stacked">Personal a bordo</ion-label>
-            <ion-select [(ngModel)]="form.personalId" interface="action-sheet" placeholder="Sin especificar">
+    <div class="service-form">
+      <button class="service-back" type="button" (click)="cancelar()"><ion-icon name="chevron-back"></ion-icon> Volver a Salidas y Entradas</button>
+      <header class="service-hero"><span class="service-hero-icon"><ion-icon name="medkit-outline"></ion-icon></span><div><h1>Servicio de ambulancia</h1><p>Registra una emergencia o traslado con los datos del paciente</p></div></header>
+      <div class="service-layout">
+        <div class="service-main">
+          <section class="service-card">
+            <h2><span>1</span> Tipo de servicio</h2>
+            <div class="service-type-grid">
+              <button type="button" *ngFor="let t of tipos" class="service-choice" [class.selected]="form.tipoServicio === t.valor" (click)="form.tipoServicio = t.valor">
+                <b>{{ t.etiqueta }}</b><small>{{ t.valor === 'emergencia' ? 'Atención inmediata' : t.valor === 'traslado_interhospitalario' ? 'Entre establecimientos' : t.valor === 'traslado_programado' ? 'Con cita previa' : 'Otro tipo de atención' }}</small>
+              </button>
+            </div>
+          </section>
+          <section class="service-card">
+            <h2><span>2</span> Unidad y tripulación</h2>
+            <label>Ambulancia disponible <b>*</b></label>
+            <div class="service-type-grid">
+              <button type="button" *ngFor="let a of ambulanciasDisponibles" class="service-choice" [class.selected]="form.ambulanciaId === a.amb_id" (click)="form.ambulanciaId = a.amb_id">
+                <b><i class="service-dot"></i>{{ a.amb_placa }}</b><small>{{ a.amb_tipo | titlecase }} · {{ a.amb_marca }} {{ a.amb_modelo }}</small>
+              </button>
+            </div>
+            <p class="service-empty" *ngIf="ambulanciasDisponibles.length === 0"><ion-icon name="alert-circle-outline"></ion-icon> No hay ambulancias disponibles en este momento.</p>
+            <label class="service-label-spaced">Personal a bordo</label>
+            <ion-select class="service-control" [(ngModel)]="form.personalId" interface="popover" placeholder="Sin especificar">
               <ion-select-option [value]="null">Sin especificar</ion-select-option>
               <ion-select-option [value]="p.pam_id" *ngFor="let p of personal">{{ p.pam_nombre }} {{ p.pam_apellido_paterno }} — {{ p.pam_tipo }}</ion-select-option>
             </ion-select>
-          </ion-item>
-        </ion-list>
+          </section>
+          <section class="service-card">
+            <h2><span>3</span> Datos del paciente</h2>
+            <div class="service-fields-grid">
+              <label class="service-field">Nombre del paciente <b>*</b><ion-input class="service-control" [(ngModel)]="form.paciente" placeholder="Nombre completo"></ion-input></label>
+              <label class="service-field">Documento de identidad<ion-input class="service-control" [(ngModel)]="form.ci" placeholder="Si se conoce" inputmode="numeric"></ion-input></label>
+            </div>
+          </section>
+          <section class="service-card">
+            <h2><span>4</span> Ruta y observaciones</h2>
+            <div class="service-route">
+              <label class="service-field">Origen <b>*</b><ion-input class="service-control" [(ngModel)]="form.origen" placeholder="Domicilio o establecimiento"></ion-input></label>
+              <label class="service-field">Destino <b>*</b><ion-input class="service-control" [(ngModel)]="form.destino" placeholder="Establecimiento de destino"></ion-input></label>
+            </div>
+            <label class="service-field service-observations">Observaciones<ion-textarea class="service-control" [(ngModel)]="form.observaciones" rows="3" placeholder="Estado del paciente, indicaciones o notas adicionales"></ion-textarea></label>
+          </section>
+        </div>
+        <aside class="service-summary service-card">
+          <h2>Resumen</h2>
+          <dl><div><dt>Tipo</dt><dd><span class="service-summary-badge">{{ etiquetaTipo(form.tipoServicio) }}</span></dd></div>
+            <div><dt>Unidad</dt><dd [class.muted]="!ambulanciaSeleccionada">{{ ambulanciaSeleccionada || 'Sin seleccionar' }}</dd></div>
+            <div><dt>Personal a bordo</dt><dd [class.muted]="!personalSeleccionado">{{ personalSeleccionado || 'Sin especificar' }}</dd></div>
+            <div><dt>Paciente</dt><dd [class.muted]="!form.paciente">{{ form.paciente || '—' }}<small *ngIf="form.ci">CI {{ form.ci }}</small></dd></div>
+            <div><dt>Ruta</dt><dd [class.muted]="!form.origen && !form.destino">{{ form.origen || 'Origen' }} → {{ form.destino || 'Destino' }}</dd></div>
+          </dl>
+        </aside>
       </div>
-
-      <div class="detalle-seccion">
-        <h3 class="detalle-seccion-titulo">Servicio</h3>
-        <ion-list>
-          <ion-item>
-            <ion-label position="stacked">Tipo de servicio *</ion-label>
-            <ion-select [(ngModel)]="form.tipoServicio" interface="action-sheet">
-              <ion-select-option *ngFor="let t of tipos" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
-            </ion-select>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Paciente *</ion-label>
-            <ion-input [(ngModel)]="form.paciente" placeholder="Nombre del paciente"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">CI</ion-label>
-            <ion-input [(ngModel)]="form.ci" placeholder="CI del paciente (si se conoce)"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Origen *</ion-label>
-            <ion-input [(ngModel)]="form.origen" placeholder="Ej: Domicilio, Av. Test 123"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Destino *</ion-label>
-            <ion-input [(ngModel)]="form.destino" placeholder="Ej: Hospital Central - Emergencias"></ion-input>
-          </ion-item>
-          <ion-item>
-            <ion-label position="stacked">Observaciones</ion-label>
-            <ion-textarea [(ngModel)]="form.observaciones" placeholder="Notas adicionales"></ion-textarea>
-          </ion-item>
-        </ion-list>
-      </div>
-
-      <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
-          <ion-icon slot="start" name="save-outline"></ion-icon>Registrar Salida
-        </ion-button>
-        <ion-button expand="block" fill="outline" color="medium" (click)="cancelar()">
-          Cancelar
-        </ion-button>
-      </div>
+      <footer class="service-footer"><span>Los campos con <b>*</b> son obligatorios</span><div><ion-button fill="outline" color="medium" (click)="cancelar()">Cancelar</ion-button><ion-button class="service-submit" (click)="guardar()" [disabled]="guardando || !form.ambulanciaId || !form.paciente.trim() || !form.origen.trim() || !form.destino.trim()"><ion-icon slot="start" name="save-outline"></ion-icon>{{ guardando ? 'Registrando…' : 'Registrar servicio' }}</ion-button></div></footer>
     </div>
   </ng-container>
 

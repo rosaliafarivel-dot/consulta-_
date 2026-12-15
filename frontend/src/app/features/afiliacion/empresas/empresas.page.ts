@@ -2,7 +2,7 @@ import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { AlertController } from '@ionic/angular';
 import { DetallePlanillaCotizacion, Empresa, PlanillaCotizacion } from '../../../core/models/persona.model';
 import { correoValido, requiereRepresentanteLegal } from '../../../core/utils/empresa.util';
-import { PadronService } from '../../../core/services/padron.service';
+import { AvisoCotizacion, PadronService } from '../../../core/services/padron.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -460,7 +460,7 @@ export class EmpresasPage implements OnInit {
     this.form = { ...e };
     this.vista = 'detalle';
   }
-  avisoTardio: { tramites: number } | null = null;
+  avisoTardio: AvisoCotizacion | null = null;
   errorAviso = '';
 
   abrirNuevo(): void {

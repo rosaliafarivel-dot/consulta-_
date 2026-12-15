@@ -91,6 +91,16 @@ export class ServiciosAmbulanciaPage implements OnInit {
     return Math.max(1, Math.ceil(this.filtrados.length / this.porPagina));
   }
 
+  get ambulanciaSeleccionada(): string {
+    const a = this.ambulanciasDisponibles.find(x => x.amb_id === this.form.ambulanciaId);
+    return a ? `${a.amb_placa} · ${a.amb_marca} ${a.amb_modelo}` : '';
+  }
+
+  get personalSeleccionado(): string {
+    const p = this.personal.find(x => x.pam_id === this.form.personalId);
+    return p ? `${p.pam_nombre} ${p.pam_apellido_paterno}` : '';
+  }
+
   etiquetaTipo(valor: TipoServicioAmbulancia): string {
     return this.tipos.find(t => t.valor === valor)?.etiqueta ?? valor;
   }

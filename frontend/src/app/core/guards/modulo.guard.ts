@@ -36,6 +36,8 @@ export class ModuloGuard implements CanActivateChild {
     return combineLatest([this.modulos.obtenerModulos(), this.modulos.obtenerModulosPorRol(rolId)]).pipe(
       take(1),
       map(([todos, propios]: [Modulo[], Modulo[]]) => {
+        const aliasFichaje = url === '/consulta-externa/fichaje' || url.startsWith('/consulta-externa/fichaje/');
+        if (aliasFichaje && propios.some(m => m.mdl_ruta === '/fichaje')) return true;
         const aplicables = todos.filter(m => m.mdl_ruta && cubre(normalizar(m.mdl_ruta), url));
         if (aplicables.length === 0) return true;
         const permitido = propios.some(m => aplicables.some(a => a.mdl_id === m.mdl_id));

@@ -81,7 +81,8 @@
       </div>
       <ng-container *ngIf="empleadores.get(borrador.empresaId) as empresa">
         <ng-container *ngTemplateOutlet="registroEmpleador; context: { $implicit: empresa }"></ng-container>
-        <app-aviso-cotizacion [empresa]="empresa" [tramites]="fueraDePlazo" [lote]="borrador.numero"></app-aviso-cotizacion>
+        <app-aviso-cotizacion [empresa]="empresa" [tramites]="fueraDePlazo" [lote]="borrador.numero"
+          [adeudos]="avisoTardio?.adeudos ?? []" [cargando]="cargandoAviso" [errorCarga]="errorAviso"></app-aviso-cotizacion>
       </ng-container>
       <p *ngIf="borrador.documentos?.[0]?.numeroDocumento as resolucion">Resolución ASUSS {{ resolucion }}</p>
       <ng-container *ngIf="borrador.estado === 'BORRADOR'">

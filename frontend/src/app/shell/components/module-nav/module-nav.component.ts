@@ -59,6 +59,7 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     // Si se ignora, todas quedan "activas" y parecen tarjetas seleccionadas.
     if (ruta.includes('?')) return urlCompleta === ruta;
     const url = (urlCompleta.split('?')[0] || '').replace(/\/+$/, '');
+    if (ruta === '/fichaje/signos-vitales' && url.startsWith('/consulta-externa/fichaje/signos-vitales')) return true;
     if (ruta === '/consulta-externa/fichaje/signos-vitales' && url === '/consulta-externa/signos-vitales') return true;
     if (ruta === '/consulta-externa/fichaje/consultorios' && url === '/consulta-externa/consulta') return true;
     if (ruta === '/reserva-fichas/agenda' && (url === '/fichaje/turnos' || url === '/fichaje/turnos/solicitudes')) return true;

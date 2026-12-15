@@ -136,7 +136,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private recalcularModulo(url: string): void {
     const limpia = (url.split('?')[0] || '').replace(/\/+$/, '');
-    const activo = this.modulos().find(m => this.coincide(limpia, m.mdl_ruta))
+    const esAliasFichaje = limpia === '/consulta-externa/fichaje' || limpia.startsWith('/consulta-externa/fichaje/');
+    const activo = (esAliasFichaje ? this.modulos().find(m => m.mdl_ruta === '/fichaje') : undefined)
+      ?? this.modulos().find(m => this.coincide(limpia, m.mdl_ruta))
       ?? (this.coincide(limpia, '/fichaje') ? this.modulos().find(m => m.mdl_ruta === '/reserva-fichas')
         ?? this.modulos().find(m => m.mdl_ruta === '/consulta-externa') : null)
       ?? null;

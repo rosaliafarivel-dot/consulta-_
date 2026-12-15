@@ -1,6 +1,7 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
 import { Empresa } from '../../../core/models/persona.model';
+import { AvisoCotizacion } from '../../../core/services/padron.service';
 import { imprimirDocumento } from '../../enfermeria/print-document';
 
 @Component({
@@ -8,24 +9,26 @@ import { imprimirDocumento } from '../../enfermeria/print-document';
   selector: 'app-aviso-cotizacion',
   imports: [SharedModule],
   template: `
-    <aside *ngIf="tramites > 0" aria-label="Aviso de presentación fuera de plazo">
+    <aside *ngIf="visible" aria-label="Aviso de cotizaciones">
       <article #nota>
-        <h3>Aviso de presentación fuera de plazo</h3>
+        <h3>Aviso de cotizaciones</h3>
         <p>{{ empresa.mpr_razon_social }} · NIT {{ empresa.mpr_nit }}<span *ngIf="lote"> · Lote {{ lote }}</span></p>
-        <p>{{ lote ? 'Desvinculaciones fuera de plazo en el lote' : 'Bajas presentadas fuera de plazo' }} · {{ tramites }}</p>
-        <p *ngIf="completo">Monto adeudado según liquidación {{ referencia.trim() }} · <strong>Bs {{ monto }}</strong></p>
-        <p *ngIf="!completo" role="status">Ingrese el monto y la referencia emitidos por Cotizaciones para preparar el aviso.</p>
+        <p *ngIf="tramites > 0">{{ lote ? 'Desvinculaciones fuera de plazo en el lote' : 'Bajas presentadas fuera de plazo' }}: <strong>{{ tramites }}</strong></p>
+        <p *ngIf="cargando" role="status">Consultando saldos registrados por Cotizaciones…</p>
+        <p *ngIf="errorCarga" role="alert">{{ errorCarga }}</p>
+        <p *ngIf="!cargando && !errorCarga && !adeudos.length">Cotizaciones no registra saldos adeudados para esta empresa.</p>
+        <table *ngIf="adeudos.length">
+          <thead><tr><th>Periodo</th><th>Estado</th><th>Vencimiento</th><th>Monto registrado (Bs)</th></tr></thead>
+          <tbody><tr *ngFor="let adeudo of adeudos">
+            <td>{{ adeudo.periodo }}</td><td>{{ etiquetaEstado(adeudo.estado) }}</td>
+            <td>{{ adeudo.fechaVencimiento | date:'dd/MM/yyyy':'UTC' }}</td>
+            <td>{{ adeudo.montoAdeudado | number:'1.2-2' }}</td>
+          </tr></tbody>
+        </table>
+        <p class="ayuda" *ngIf="adeudos.length">Montos oficiales registrados por Cotizaciones. Afiliaciones no calcula aportes ni mora.</p>
       </article>
-      <div>
-        <app-form-field label="Monto liquidado por Cotizaciones (Bs)">
-          <ion-input type="text" inputmode="decimal" maxlength="15" [(ngModel)]="monto"></ion-input>
-        </app-form-field>
-        <app-form-field label="Referencia de la liquidación">
-          <ion-input maxlength="160" [(ngModel)]="referencia"></ion-input>
-        </app-form-field>
-      </div>
-      <ion-button fill="outline" [disabled]="!completo" (click)="imprimir(nota)">Imprimir aviso al empleador</ion-button>
-      <ion-button *ngIf="empresa.mpr_correo_oficial" fill="outline" [disabled]="!completo"
+      <ion-button *ngIf="adeudos.length" fill="outline" (click)="imprimir(nota)">Imprimir aviso al empleador</ion-button>
+      <ion-button *ngIf="adeudos.length && empresa.mpr_correo_oficial" fill="outline"
                   (click)="prepararCorreo(nota)">Preparar correo al empleador</ion-button>
     </aside>
   `,
@@ -33,33 +36,35 @@ import { imprimirDocumento } from '../../enfermeria/print-document';
     aside { margin: 1rem 0; padding: 1rem; border: 1px solid var(--glass-border-soft);
       border-left: 3px solid var(--ion-color-warning); border-radius: 12px; background: var(--surface-raised); }
     h3 { margin-top: 0; }
-    div { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); margin-bottom: .75rem; }
+    table { width: 100%; border-collapse: collapse; margin: .75rem 0; }
+    th, td { padding: .55rem; border-bottom: 1px solid var(--glass-border-soft); text-align: left; }
+    th { color: var(--text-secondary); font-size: .82rem; }
+    td:last-child, th:last-child { text-align: right; }
+    .ayuda { color: var(--text-secondary); font-size: .85rem; }
   `],
 })
-export class AvisoCotizacionComponent implements OnChanges {
+export class AvisoCotizacionComponent {
   @Input({ required: true }) empresa!: Empresa;
   @Input({ required: true }) tramites = 0;
   @Input() lote = '';
-  monto = '';
-  referencia = '';
+  @Input() adeudos: AvisoCotizacion['adeudos'] = [];
+  @Input() cargando = false;
+  @Input() errorCarga = '';
 
-  ngOnChanges(): void {
-    this.monto = '';
-    this.referencia = '';
-  }
+  get visible(): boolean { return this.tramites > 0 || this.adeudos.length > 0 || this.cargando || !!this.errorCarga; }
 
-  get completo(): boolean {
-    return /^\d{1,12}([.,]\d{1,2})?$/.test(this.monto) && /[1-9]/.test(this.monto) && !!this.referencia?.trim();
+  etiquetaEstado(estado: string): string {
+    return ({ EN_MORA: 'En mora', EN_CONVENIO: 'En convenio', COACTIVO: 'Coactivo' } as Record<string, string>)[estado] ?? estado;
   }
 
   imprimir(nota: HTMLElement): void {
-    if (this.completo) imprimirDocumento('Aviso de presentación fuera de plazo', nota.outerHTML, 'portrait');
+    if (this.adeudos.length) imprimirDocumento('Aviso de cotizaciones adeudadas', nota.outerHTML, 'portrait');
   }
 
   prepararCorreo(nota: HTMLElement): void {
     const correo = this.empresa.mpr_correo_oficial?.trim();
-    if (!correo || !this.completo) return;
-    const asunto = 'INTEGRA · Aviso de cotizaciones por presentación fuera de plazo';
+    if (!correo || !this.adeudos.length) return;
+    const asunto = 'INTEGRA · Aviso de cotizaciones adeudadas';
     window.location.href = 'mailto:' + encodeURIComponent(correo) + '?subject=' +
       encodeURIComponent(asunto) + '&body=' + encodeURIComponent(nota.innerText);
   }

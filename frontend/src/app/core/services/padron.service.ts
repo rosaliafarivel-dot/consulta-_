@@ -37,6 +37,17 @@ export interface RegistroGrupoFamiliar {
   } & ({ personaId: number } | { persona: Record<string, string | null> }))[];
 }
 
+export interface AvisoCotizacion {
+  tramites: number;
+  adeudos: {
+    periodo: string;
+    estado: string;
+    montoAdeudado: string;
+    fechaVencimiento: string;
+    observaciones: string | null;
+  }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class PadronService {
 
@@ -302,7 +313,7 @@ export class PadronService {
   }
 
   avisoCotizacion(empresaId: number) {
-    return this.http.get<{data: {tramites: number}}>(
+    return this.http.get<{data: AvisoCotizacion}>(
       this.base + '/empresas/' + empresaId + '/cotizacion-tardia').pipe(map(r => r.data));
   }
 
