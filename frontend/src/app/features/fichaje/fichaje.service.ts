@@ -99,7 +99,7 @@ export class FichajeService {
     return this.http.put(`${this.base}/consultorios/${id}/borrador`, datos);
   }
 
-  solicitarExtra(datos: { personaId: number; planificacionId: number; hora: string; motivo: string }): Observable<unknown> {
+  solicitarExtra(datos: { personaId: number; planificacionId: number; hora: string; motivo: string; referenciaInterconsultaId?: number }): Observable<unknown> {
     return this.http.post(`${this.base}/turnos/extra`, datos);
   }
 

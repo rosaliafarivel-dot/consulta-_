@@ -122,6 +122,15 @@ ion-segment { margin: 0 var(--space-3) var(--space-2); }
   .wl-accion { display: none; }
 }
 
+// Asegura que la agenda no muestre simultáneamente la tarjeta móvil y la tabla.
+:host .worklist.vista-mobile { display: block !important; }
+:host .vista-table { display: none !important; }
+
+@media (min-width: 768px) {
+  :host .worklist.vista-mobile { display: none !important; }
+  :host .vista-table { display: block !important; }
+}
+
 @media (min-width: 768px) {
   .worklist-cabecera { margin: var(--space-4) var(--space-6); border-radius: var(--radius-xl); padding: var(--space-5) var(--space-6);
     .wc-titulo h1 { font-size: var(--fs-h3); }

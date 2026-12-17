@@ -1,9 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { Interconsulta } from '../models/clinico.model';
+import { Interconsulta, ReferenciaInterconsulta } from '../models/clinico.model';
 
 /**
  * Cachea interconsultas desde el backend y mantiene la caché local sincronizada
@@ -32,6 +32,14 @@ export class InterconsultaService {
 
   listarInterconsultas(): Observable<Interconsulta[]> {
     return this.asegurarCargado();
+  }
+
+  listarReferencias(personaId: number, especialidadIds: number[]): Observable<ReferenciaInterconsulta[]> {
+    const params = new HttpParams()
+      .set('personaId', String(personaId))
+      .set('especialidadIds', especialidadIds.join(','));
+    return this.http.get<{ data: ReferenciaInterconsulta[] }>(`${environment.apiUrl}/interconsultas/referencias`, { params })
+      .pipe(map(({ data }) => data));
   }
 
   crear(datos: Omit<Interconsulta, 'itc_id' | 'itc_estado' | 'itc_fecha_solicitud'>): Observable<Interconsulta> {

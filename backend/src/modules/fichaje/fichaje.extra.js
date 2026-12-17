@@ -13,6 +13,7 @@ const identificador = z.number().int().positive().safe();
 const solicitud = z.object({
   personaId: identificador, planificacionId: identificador,
   hora: z.string().regex(/^\d{2}:\d{2}$/), motivo: z.string().trim().min(3).max(400),
+  referenciaInterconsultaId: identificador.optional(),
 }).strict();
 
 function datos(esquema, entrada) {
@@ -22,7 +23,7 @@ function datos(esquema, entrada) {
 }
 
 const detalle = {
-  id: true, hora: true, estado: true, motivo: true, reservaId: true,
+  id: true, hora: true, estado: true, motivo: true, reservaId: true, referenciaInterconsultaId: true,
   persona: { select: { nombres: true, primerApellido: true } },
   planificacion: { select: { fecha: true, medico: { select: { nombre: true, apellidoPaterno: true } } } },
 };
@@ -39,17 +40,27 @@ for (const seccion of ['turnos', 'horarios']) {
 
 router.post('/turnos/extra', permiso('turnos'), asyncHandler(async (req, res) => {
   const entrada = datos(solicitud, req.body);
-  await reservas.personaConDerechos({ personaId: entrada.personaId });
-  const bloque = await prisma.planificacionMedica.findUnique({ where: { id: entrada.planificacionId } });
-  if (!bloque || bloque.estado !== 'activo' || bloque.fichajeCuposExtra < 1 ||
-      bloque.fecha.toISOString().slice(0, 10) < new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date()) ||
-      !generarHoras(bloque.horaInicio, bloque.horaFin, bloque.duracionCitaMinutos).includes(entrada.hora)) {
-    throw new ApiError(409, 'sin_cupo_extra', 'El bloque seleccionado no admite esa solicitud.');
-  }
   try {
-    const data = await prisma.fichajeSolicitudExtra.create({
-      data: { ...entrada, sedeId: req.fichajeSedeId, solicitadoPorId: Number(req.usuario.id) },
-      select: { id: true },
+    const data = await prisma.$transaction(async tx => {
+      await reservas.personaConDerechos({ personaId: entrada.personaId }, tx);
+      const bloque = await tx.planificacionMedica.findUnique({
+        where: { id: entrada.planificacionId }, include: { especialidad: true },
+      });
+      if (!bloque || bloque.estado !== 'activo' || bloque.fichajeCuposExtra < 1 ||
+          bloque.fecha.toISOString().slice(0, 10) < new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date()) ||
+          !generarHoras(bloque.horaInicio, bloque.horaFin, bloque.duracionCitaMinutos).includes(entrada.hora)) {
+        throw new ApiError(409, 'sin_cupo_extra', 'El bloque seleccionado no admite esa solicitud.');
+      }
+      const referenciaInterconsultaId = await reservas.validarHojaReferencia(
+        tx, entrada.referenciaInterconsultaId, entrada.personaId, bloque.especialidad
+      );
+      return tx.fichajeSolicitudExtra.create({
+        data: {
+          ...entrada, referenciaInterconsultaId,
+          sedeId: req.fichajeSedeId, solicitadoPorId: Number(req.usuario.id),
+        },
+        select: { id: true },
+      });
     });
     notificar(req.fichajeSedeId, 'turnos', 'horarios');
     res.status(201).json({ data });
@@ -75,7 +86,8 @@ router.patch('/horarios/extra/:id', permiso('horarios'), asyncHandler(async (req
       const reserva = await reservas.crear({
         personaId: actual.personaId, planificacionId: actual.planificacionId, hora: actual.hora,
         modalidad: 'presencial', observaciones: actual.motivo,
-      }, { transaccion: tx, cupoExtra: true });
+        referenciaInterconsultaId: actual.referenciaInterconsultaId,
+      }, { transaccion: tx, cupoExtra: true, solicitudExtraId: actual.id });
       await tx.fichajeSolicitudExtra.update({ where: { id }, data: { reservaId: reserva.rsr_id } });
     }
     return tx.fichajeSolicitudExtra.findUnique({ where: { id }, select: detalle });

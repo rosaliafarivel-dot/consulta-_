@@ -293,105 +293,122 @@
   </app-planilla-afiliacion>
   <!-- PLANILLAS DE COTIZACIÓN DE UNA EMPRESA -->
   <ng-container *ngIf="vista==='planillas' && empresaPlanillas">
-    <div class="back-link" (click)="volverDePlanillas()">
-      <ion-icon name="chevron-back"></ion-icon> Volver a empresas
-    </div>
-    <div class="page-header">
-      <div class="page-header-left">
-        <h1 class="page-titulo">Planillas de cotización</h1>
-        <p class="page-subtitulo">{{ empresaPlanillas.mpr_razon_social }} · NIT {{ empresaPlanillas.mpr_nit }}</p>
+    <button type="button" class="planillas-volver" (click)="volverDePlanillas()">
+      <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon> Volver a empresas
+    </button>
+    <header class="planillas-header">
+      <div class="planillas-identidad">
+        <h1>Planillas de cotización</h1>
+        <p><strong>{{ empresaPlanillas.mpr_razon_social }}</strong><span>· NIT {{ empresaPlanillas.mpr_nit }}</span></p>
       </div>
-      <div class="page-header-actions hide-on-mobile">
-        <ion-button (click)="nuevaPlanilla()">
-          <ion-icon slot="start" name="add-circle-outline"></ion-icon>Nueva planilla
-        </ion-button>
-      </div>
-    </div>
+      <ion-button class="planillas-nueva" (click)="nuevaPlanilla()">
+        <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>Nueva planilla
+      </ion-button>
+    </header>
 
     <div class="cargando-contenedor" *ngIf="cargandoPlanillas">
       <ion-spinner name="crescent"></ion-spinner><p>Cargando planillas...</p>
     </div>
 
-    <div class="sin-resultados" *ngIf="!cargandoPlanillas && planillas.length===0">
-      <ion-icon name="receipt-outline"></ion-icon>
-      <p>Esta empresa todavía no tiene planillas de cotización registradas</p>
-      <ion-button fill="outline" (click)="nuevaPlanilla()">
-        <ion-icon slot="start" name="add-circle-outline"></ion-icon>Registrar la primera
-      </ion-button>
-    </div>
+    <section class="planillas-resumen" *ngIf="!cargandoPlanillas" aria-label="Resumen de cotizaciones">
+      <article><strong>{{ planillas.length }}</strong><span>Planillas registradas</span></article>
+      <article><strong>{{ planillas.length ? ultimoPeriodoPlanilla : '—' }}</strong><span>Último período</span></article>
+      <article><strong>Bs {{ totalCotizadoPlanillas | number:'1.2-2' }}</strong><span>Total cotizado</span></article>
+    </section>
 
-    <div class="planilla-tarjeta" *ngFor="let p of planillas">
-      <div class="planilla-cabecera">
-        <div>
-          <h3>{{ nombreMes(p.plc_periodo_mes) }} {{ p.plc_periodo_gestion }}</h3>
-          <p>
-            Registrada el {{ p.plc_fecha_registro | date:'dd/MM/yyyy' }}
-            · {{ p.plc_numero_empleados }} empleado(s) declarado(s)
+    <ng-container *ngIf="!cargandoPlanillas && planillas.length">
+      <section class="planillas-registros" aria-label="Planillas registradas">
+        <div class="planilla-tarjeta" *ngFor="let p of planillas">
+          <div class="planilla-cabecera">
+            <div>
+              <h3>{{ nombreMes(p.plc_periodo_mes) }} {{ p.plc_periodo_gestion }}</h3>
+              <p>
+                Registrada el {{ p.plc_fecha_registro | date:'dd/MM/yyyy' }}
+                · {{ p.plc_numero_empleados }} empleado(s) declarado(s)
+              </p>
+            </div>
+            <div class="planilla-acciones">
+              <span class="planilla-total">Bs {{ p.plc_total_general | number:'1.2-2' }}</span>
+              <ion-button fill="clear" size="small" (click)="editarPlanilla(p)" aria-label="Editar planilla">
+                <ion-icon slot="icon-only" name="create-outline"></ion-icon>
+              </ion-button>
+              <ion-button fill="clear" size="small" color="danger" (click)="eliminarPlanilla(p)" aria-label="Eliminar planilla">
+                <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
+              </ion-button>
+            </div>
+          </div>
+
+          <!-- Un renglón por tipo de asegurado: de ahí que una planilla genere varios registros. -->
+          <div class="tabla-envoltorio">
+            <table class="planilla-detalle">
+              <thead>
+                <tr>
+                  <th>Tipo de asegurado</th>
+                  <th class="num">Titulares</th>
+                  <th class="num">Beneficiarios</th>
+                  <th class="num">Monto titulares</th>
+                  <th class="num">Monto beneficiarios</th>
+                  <th class="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let d of p.detalles">
+                  <td>{{ d.dpc_tipo_asegurado | titlecase }}</td>
+                  <td class="num">{{ d.dpc_cantidad_titulares }}</td>
+                  <td class="num">{{ d.dpc_cantidad_beneficiarios }}</td>
+                  <td class="num">{{ d.dpc_monto_titulares | number:'1.2-2' }}</td>
+                  <td class="num">{{ d.dpc_monto_beneficiarios | number:'1.2-2' }}</td>
+                  <td class="num">{{ d.dpc_monto_total | number:'1.2-2' }}</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>Total</td>
+                  <td class="num">{{ p.plc_total_titulares_declarados }}</td>
+                  <td class="num">{{ p.plc_total_beneficiarios_declarados }}</td>
+                  <td class="num">{{ p.plc_total_titulares | number:'1.2-2' }}</td>
+                  <td class="num">{{ p.plc_total_beneficiarios | number:'1.2-2' }}</td>
+                  <td class="num">{{ p.plc_total_general | number:'1.2-2' }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <!-- El número de empleados es un dato declarado aparte del detalle. -->
+          <p class="planilla-alerta" *ngIf="p.plc_total_titulares_declarados !== p.plc_numero_empleados">
+            <ion-icon name="alert-circle-outline"></ion-icon>
+            La cabecera declara {{ p.plc_numero_empleados }} empleado(s) y el detalle suma
+            {{ p.plc_total_titulares_declarados }} titular(es).
           </p>
         </div>
-        <div class="planilla-acciones">
-          <span class="planilla-total">Bs {{ p.plc_total_general | number:'1.2-2' }}</span>
-          <ion-button fill="clear" size="small" (click)="editarPlanilla(p)" aria-label="Editar planilla">
-            <ion-icon slot="icon-only" name="create-outline"></ion-icon>
-          </ion-button>
-          <ion-button fill="clear" size="small" color="danger" (click)="eliminarPlanilla(p)" aria-label="Eliminar planilla">
-            <ion-icon slot="icon-only" name="trash-outline"></ion-icon>
-          </ion-button>
-        </div>
-      </div>
+      </section>
+    </ng-container>
 
-      <!-- Un renglón por tipo de asegurado: de ahí que una planilla genere varios registros. -->
-      <div class="tabla-envoltorio">
-        <table class="planilla-detalle">
-          <thead>
-            <tr>
-              <th>Tipo de asegurado</th>
-              <th class="num">Titulares</th>
-              <th class="num">Beneficiarios</th>
-              <th class="num">Monto titulares</th>
-              <th class="num">Monto beneficiarios</th>
-              <th class="num">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let d of p.detalles">
-              <td>{{ d.dpc_tipo_asegurado | titlecase }}</td>
-              <td class="num">{{ d.dpc_cantidad_titulares }}</td>
-              <td class="num">{{ d.dpc_cantidad_beneficiarios }}</td>
-              <td class="num">{{ d.dpc_monto_titulares | number:'1.2-2' }}</td>
-              <td class="num">{{ d.dpc_monto_beneficiarios | number:'1.2-2' }}</td>
-              <td class="num">{{ d.dpc_monto_total | number:'1.2-2' }}</td>
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr>
-              <td>Total</td>
-              <td class="num">{{ p.plc_total_titulares_declarados }}</td>
-              <td class="num">{{ p.plc_total_beneficiarios_declarados }}</td>
-              <td class="num">{{ p.plc_total_titulares | number:'1.2-2' }}</td>
-              <td class="num">{{ p.plc_total_beneficiarios | number:'1.2-2' }}</td>
-              <td class="num">{{ p.plc_total_general | number:'1.2-2' }}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+    <section class="planillas-vacio" *ngIf="!cargandoPlanillas && planillas.length===0" aria-labelledby="sin-planillas-titulo">
+      <ion-icon class="planillas-vacio-icono" name="receipt-outline" aria-hidden="true"></ion-icon>
+      <h2 id="sin-planillas-titulo">Esta empresa todavía no tiene planillas de cotización registradas</h2>
+      <p>Crea la primera planilla para iniciar el historial de aportes de esta empresa.</p>
+      <ion-button fill="outline" class="planillas-primera" (click)="nuevaPlanilla()">
+        <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>Registrar la primera
+      </ion-button>
+    </section>
 
-      <!-- El número de empleados es un dato declarado aparte: si no cuadra con
-           los titulares del detalle, conviene que se vea. -->
-      <p class="planilla-alerta" *ngIf="p.plc_total_titulares_declarados !== p.plc_numero_empleados">
-        <ion-icon name="alert-circle-outline"></ion-icon>
-        La cabecera declara {{ p.plc_numero_empleados }} empleado(s) y el detalle suma
-        {{ p.plc_total_titulares_declarados }} titular(es).
-      </p>
-    </div>
+    <section class="planillas-como-funciona" *ngIf="!cargandoPlanillas && planillas.length===0" aria-labelledby="planillas-pasos-titulo">
+      <h2 id="planillas-pasos-titulo">Cómo funciona</h2>
+      <div class="planillas-pasos">
+        <article><span>1</span><div><strong>Elige el período</strong><small>Indica el mes y gestión de la planilla.</small></div></article>
+        <article><span>2</span><div><strong>Carga los datos</strong><small>Registra titulares, beneficiarios y sus montos.</small></div></article>
+        <article><span>3</span><div><strong>Revisa y guarda</strong><small>Comprueba los totales antes de registrar.</small></div></article>
+      </div>
+    </section>
   </ng-container>
 
   <!-- ALTA / EDICIÓN DE UNA PLANILLA -->
   <ng-container *ngIf="vista==='planilla-form' && empresaPlanillas">
-    <div class="back-link" (click)="volverAPlanillas()">
-      <ion-icon name="chevron-back"></ion-icon> Volver a las planillas
-    </div>
-    <div class="detalle-header">
+    <button type="button" class="planillas-volver" (click)="volverAPlanillas()">
+      <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon> Volver a las planillas
+    </button>
+    <div class="detalle-header planilla-form-header">
       <div class="detalle-header-icono"><ion-icon name="receipt-outline"></ion-icon></div>
       <div class="detalle-header-texto">
         <h2>{{ planillaEditada ? 'Editar planilla' : 'Nueva planilla de cotización' }}</h2>
@@ -399,7 +416,7 @@
       </div>
     </div>
 
-    <div class="detalle-body">
+    <div class="detalle-body planilla-form-body">
       <div class="detalle-seccion">
         <h3 class="detalle-seccion-titulo">Período declarado</h3>
         <ion-list>
@@ -471,7 +488,8 @@
       </div>
 
       <div class="botones-accion">
-        <ion-button expand="block" color="primary" (click)="guardarPlanilla()"
+        <ion-button fill="outline" (click)="volverAPlanillas()" [disabled]="guardando">Cancelar</ion-button>
+        <ion-button class="planillas-nueva" (click)="guardarPlanilla()"
                     [disabled]="guardando||!planillaFormValida">
           <ion-icon slot="start" name="save-outline"></ion-icon>
           {{ planillaEditada ? 'Guardar cambios' : 'Registrar planilla' }}

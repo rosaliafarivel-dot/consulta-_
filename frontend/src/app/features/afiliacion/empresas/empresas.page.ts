@@ -114,6 +114,20 @@ export class EmpresasPage implements OnInit {
   planillaEditada: PlanillaCotizacion | null = null;
   formPlanilla = this.formPlanillaVacio();
 
+  get ultimoPeriodoPlanilla(): string {
+    const ultima = this.planillas.reduce<PlanillaCotizacion | null>((actual, candidata) => {
+      if (!actual) return candidata;
+      const periodoActual = actual.plc_periodo_gestion * 100 + actual.plc_periodo_mes;
+      const periodoCandidato = candidata.plc_periodo_gestion * 100 + candidata.plc_periodo_mes;
+      return periodoCandidato > periodoActual ? candidata : actual;
+    }, null);
+    return ultima ? `${this.nombreMes(ultima.plc_periodo_mes)} ${ultima.plc_periodo_gestion}` : '—';
+  }
+
+  get totalCotizadoPlanillas(): number {
+    return this.planillas.reduce((total, p) => total + Number(p.plc_total_general ?? 0), 0);
+  }
+
   nombreMes(valor: number): string {
     return this.meses.find(m => m.valor === valor)?.nombre ?? String(valor);
   }

@@ -56,6 +56,11 @@ export interface Interconsulta {
   itc_respuesta?: string;
 }
 
+export interface ReferenciaInterconsulta extends Interconsulta {
+  itc_especialidad_nombre: string;
+  itc_medico_especialidad: string;
+}
+
 export interface ItemPrescripcion {
   tms_id: number;
   tms_prescripcion_id: number;

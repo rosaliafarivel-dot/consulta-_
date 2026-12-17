@@ -36,3 +36,13 @@ export function codigoEspecialidad(lista: Especialidad[], id: number | null): st
   }
   return codigo || null;
 }
+
+/** Las áreas de alta demanda o atención inmediata no requieren hoja de referencia. */
+export function requiereHojaReferencia(especialidad: Especialidad | null | undefined): boolean {
+  if (!especialidad) return false;
+  const nombre = clave(especialidad);
+  const codigo = String(especialidad.spc_codigo || '').trim().toUpperCase();
+  const codigosExentos = new Set(['ODO', 'PED', 'GIN', 'OBS', 'EME', 'EMER', 'EMERGENCIAS']);
+  const nombreExento = /(odontolog|pediatr|ginecolog|obstetric|emergenc)/.test(nombre);
+  return !codigosExentos.has(codigo) && !nombreExento;
+}

@@ -1014,6 +1014,7 @@ model Reserva {
   fichajeEstado      String?  @map("fichaje_estado")
   fichajeBorrador    Json?    @map("fichaje_borrador")
   fichajeExtra       Boolean  @default(false) @map("fichaje_extra")
+  referenciaInterconsultaId Int? @unique @map("rsr_referencia_interconsulta_id")
 
   persona                Persona                @relation(fields: [personaId], references: [id])
   medico                 Medico                 @relation(fields: [medicoId], references: [id])
@@ -1028,6 +1029,7 @@ model Reserva {
   planificacion          PlanificacionMedica?   @relation(fields: [planificacionId], references: [id], onDelete: Restrict)
   llamadosFichaje        FichajeLlamado[]
   solicitudExtra         FichajeSolicitudExtra?
+  referenciaInterconsulta Interconsulta? @relation("ReferenciaReserva", fields: [referenciaInterconsultaId], references: [id], onDelete: Restrict)
   prescripcionesFichaje  Prescripcion[]
   solicitudesLabFichaje  SolicitudLab[]
 
@@ -1062,6 +1064,7 @@ model FichajeSolicitudExtra {
   solicitadoPorId Int       @map("solicitado_por")
   resueltoPorId   Int?      @map("resuelto_por")
   reservaId       Int?      @unique @map("reserva_id")
+  referenciaInterconsultaId Int? @unique @map("referencia_interconsulta_id")
   hora            String
   motivo          String
   estado          String    @default("PENDIENTE")
@@ -1074,6 +1077,7 @@ model FichajeSolicitudExtra {
   solicitadoPor Usuario             @relation("FichajeSolicitante", fields: [solicitadoPorId], references: [id])
   resueltoPor   Usuario?            @relation("FichajeResolutor", fields: [resueltoPorId], references: [id])
   reserva       Reserva?            @relation(fields: [reservaId], references: [id])
+  referenciaInterconsulta Interconsulta? @relation("ReferenciaSolicitudExtra", fields: [referenciaInterconsultaId], references: [id], onDelete: Restrict)
 
   @@index([sedeId, estado, id], map: "fichaje_extra_sede_estado_idx")
   @@map("fichaje_solicitudes_extra")
@@ -1149,6 +1153,8 @@ model Interconsulta {
   paciente     Persona?     @relation(fields: [pacienteId], references: [id])
   especialidad Especialidad @relation(fields: [especialidadId], references: [id])
   medico       Medico?      @relation(fields: [medicoId], references: [id])
+  reservasReferidas Reserva[] @relation("ReferenciaReserva")
+  solicitudesExtraReferidas FichajeSolicitudExtra[] @relation("ReferenciaSolicitudExtra")
 
   @@map("interconsultas")
   @@index([sedeId], map: "sede_interconsultas_idx")

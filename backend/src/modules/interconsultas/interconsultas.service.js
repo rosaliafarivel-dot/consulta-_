@@ -7,6 +7,41 @@ async function listar() {
   return registros.map(mapInterconsulta);
 }
 
+function normalizarEspecialidad(valor) {
+  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function esMedicinaGeneralOFamiliar(especialidad) {
+  if (!especialidad) return false;
+  const codigo = normalizarEspecialidad(especialidad.codigo).replace(/[^a-z0-9]/g, '');
+  const nombre = normalizarEspecialidad(especialidad.nombre);
+  return ['mg', 'mf', 'medicinageneral', 'medicinafamiliar'].includes(codigo) || /\b(general|familiar)\b/.test(nombre);
+}
+
+async function listarReferencias(personaId, especialidadIds) {
+  const registros = await prisma.interconsulta.findMany({
+    where: {
+      pacienteId: Number(personaId),
+      especialidadId: { in: especialidadIds.map(Number) },
+      estado: { in: ['pendiente', 'aceptada'] },
+      reservasReferidas: { none: {} },
+      solicitudesExtraReferidas: { none: {} },
+    },
+    include: {
+      medico: { include: { especialidad: true } },
+      especialidad: true,
+    },
+    orderBy: [{ fechaSolicitud: 'desc' }, { id: 'desc' }],
+  });
+  return registros
+    .filter(i => esMedicinaGeneralOFamiliar(i.medico?.especialidad))
+    .map(i => ({
+      ...mapInterconsulta(i),
+      itc_especialidad_nombre: i.especialidad.nombre,
+      itc_medico_especialidad: i.medico.especialidad.nombre,
+    }));
+}
+
 /**
  * `usuarioId` es el usuario autenticado que registra la interconsulta — se
  * resuelve contra `Medico.usuarioId` para dejar un FK real (`medicoId`),
@@ -84,4 +119,4 @@ function mapInterconsulta(i) {
   };
 }
 
-module.exports = { listar, crear, actualizarGestion, mapInterconsulta };
+module.exports = { listar, listarReferencias, crear, actualizarGestion, mapInterconsulta };

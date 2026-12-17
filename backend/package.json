@@ -15,6 +15,7 @@
     "seed": "node seed/seed.js",
     "seed:ejemplo": "node seed/datos-ejemplo.js",
     "seed:personal-demo": "node seed/datos-demo-rrhh.js",
+    "reservas:demo": "node scripts/sembrar-reservas-demo.js",
     "rrhh:empleados:importar": "node scripts/importar-empleados-mysql.js",
     "rrhh:importar-sql": "node scripts/importar-modulo-personal-sql.js",
     "rrhh:menu": "node scripts/sincronizar-menu-rrhh.js",

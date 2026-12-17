@@ -8,6 +8,66 @@ const MODALIDADES = ['presencial', 'virtual'];
 
 const FECHA_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+function normalizarEspecialidad(valor) {
+  return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function requiereHojaReferencia(especialidad) {
+  if (!especialidad) return false;
+  const codigo = normalizarEspecialidad(especialidad.codigo).replace(/[^a-z0-9]/g, '');
+  const nombre = normalizarEspecialidad(especialidad.nombre);
+  const exentas = new Set(['odo', 'ped', 'gin', 'obs', 'eme', 'emergencia', 'emergencias']);
+  return !exentas.has(codigo) && !/(odontolog|pediatr|ginecolog|obstetric|emergenc)/.test(nombre);
+}
+
+function esMedicinaGeneralOFamiliar(especialidad) {
+  if (!especialidad) return false;
+  const codigo = normalizarEspecialidad(especialidad.codigo).replace(/[^a-z0-9]/g, '');
+  const nombre = normalizarEspecialidad(especialidad.nombre);
+  return ['mg', 'mf', 'medicinageneral', 'medicinafamiliar'].includes(codigo) || /\b(general|familiar)\b/.test(nombre);
+}
+
+async function validarHojaReferencia(tx, referenciaId, personaId, especialidadDestino, { solicitudExtraId } = {}) {
+  if (!requiereHojaReferencia(especialidadDestino)) return null;
+  const id = Number(referenciaId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new ApiError(400, 'referencia_requerida', 'Seleccione la hoja de referencia emitida por Medicina General o Familiar');
+  }
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('reserva_referencia'), ${id}::int)`;
+
+  const referencia = await tx.interconsulta.findUnique({
+    where: { id },
+    include: { medico: { include: { especialidad: true } } },
+  });
+  if (!referencia || referencia.pacienteId !== Number(personaId)) {
+    throw new ApiError(409, 'referencia_no_valida', 'La hoja de referencia no corresponde al paciente seleccionado');
+  }
+  if (normalizarEspecialidad(referencia.especialidad?.nombre) !== normalizarEspecialidad(especialidadDestino.nombre)) {
+    throw new ApiError(409, 'referencia_especialidad_invalida', 'La hoja de referencia corresponde a otra especialidad');
+  }
+  if (!['pendiente', 'aceptada'].includes(referencia.estado)) {
+    throw new ApiError(409, 'referencia_no_vigente', 'La hoja de referencia ya no está vigente');
+  }
+  if (!esMedicinaGeneralOFamiliar(referencia.medico?.especialidad)) {
+    throw new ApiError(409, 'referencia_emisor_invalido', 'La hoja debe ser emitida por un médico de Medicina General o Familiar');
+  }
+  const usada = await tx.reserva.findUnique({ where: { referenciaInterconsultaId: id }, select: { id: true } });
+  if (usada) {
+    throw new ApiError(409, 'referencia_ya_utilizada', 'Esta hoja de referencia ya se utilizó para otra reserva');
+  }
+  const solicitudUsada = await tx.fichajeSolicitudExtra.findFirst({
+    where: {
+      referenciaInterconsultaId: id,
+      ...(solicitudExtraId ? { id: { not: Number(solicitudExtraId) } } : {}),
+    },
+    select: { id: true },
+  });
+  if (solicitudUsada) {
+    throw new ApiError(409, 'referencia_ya_utilizada', 'Esta hoja de referencia ya está asociada a otra solicitud de ficha');
+  }
+  return id;
+}
+
 /**
  * Sin parámetros devuelve todas (comportamiento histórico). Con `desde`/`hasta`
  * (YYYY-MM-DD, ambos inclusive) devuelve solo ese rango: es lo que usa el
@@ -97,7 +157,7 @@ async function personaConDerechos({ personaId, ci }, cliente = prisma) {
  * caer dentro del rango planificado y alinear con la duración de cita del bloque, y
  * la modalidad (presencial/virtual) consume atómicamente su cupo correspondiente.
  */
-async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones, canal = 'ventanilla' }, opciones = {}) {
+async function crear({ personaId, ci, planificacionId, hora, modalidad, observaciones, referenciaInterconsultaId, canal = 'ventanilla' }, opciones = {}) {
   if (personaId !== undefined && (!Number.isSafeInteger(Number(personaId)) || Number(personaId) <= 0)) {
     throw new ApiError(400, 'datos_invalidos', 'El identificador del paciente no es válido');
   }
@@ -108,7 +168,10 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   const cliente = opciones.transaccion ?? prisma;
   const persona = await personaConDerechos({ personaId, ci }, cliente);
 
-  const bloque = await cliente.planificacionMedica.findUnique({ where: { id: Number(planificacionId) } });
+  const bloque = await cliente.planificacionMedica.findUnique({
+    where: { id: Number(planificacionId) },
+    include: { especialidad: true },
+  });
   if (!bloque || bloque.estado !== 'activo') {
     throw new ApiError(404, 'planificacion_no_encontrada', 'El bloque de planificación no existe o no está activo');
   }
@@ -128,6 +191,10 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
   const turno = planificacionesService.turnoDeHora(hora);
   const ejecutar = async (tx) => {
     await verificarFichaDiaria(tx, persona.id, bloque.fecha);
+    const referenciaValidada = await validarHojaReferencia(
+      tx, referenciaInterconsultaId, persona.id, bloque.especialidad,
+      { solicitudExtraId: opciones.solicitudExtraId }
+    );
     if (opciones.cupoExtra) {
       await sqlDeRegistro(tx, 'planificacionMedica', { id: bloque.id }, () =>
         tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('fichaje_extra'), ${bloque.id}::int)`
@@ -157,6 +224,7 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
         estado: 'confirmada',
         canal,
         observaciones: observaciones ?? '',
+        referenciaInterconsultaId: referenciaValidada,
         ...(opciones.cupoExtra ? { fichajeExtra: true } : {}),
       },
     });
@@ -167,6 +235,11 @@ async function crear({ personaId, ci, planificacionId, hora, modalidad, observac
     creada = opciones.transaccion ? await ejecutar(opciones.transaccion) : await prisma.$transaction(ejecutar);
   } catch (err) {
     if (err && err.code === 'P2002') {
+      const target = err.meta?.target;
+      if (String(target || '').includes('rsr_referencia_interconsulta_id') ||
+          String(target || '').includes('referenciaInterconsultaId')) {
+        throw new ApiError(409, 'referencia_ya_utilizada', 'Esta hoja de referencia ya se utilizó para otra reserva');
+      }
       throw new ApiError(409, 'horario_ocupado', 'Ese horario ya está reservado');
     }
     throw err;
@@ -329,6 +402,7 @@ function mapReserva(r) {
     rsr_motivo_no_asignada: r.motivoNoAsignada,
     rsr_fichaje_estado: r.fichajeEstado ?? null,
     rsr_fichaje_extra: Boolean(r.fichajeExtra),
+    rsr_referencia_interconsulta_id: r.referenciaInterconsultaId ?? null,
     // Solo cuando la consulta incluyó a la persona (ver `listar`).
     ...(r.persona ? {
       rsr_persona_nombre: [r.persona.nombres, r.persona.primerApellido, r.persona.segundoApellido].filter(Boolean).join(' '),
@@ -339,4 +413,4 @@ function mapReserva(r) {
   };
 }
 
-module.exports = { listar, crear, actualizarEstado, reprogramar, mapReserva, personaConDerechos };
+module.exports = { listar, crear, actualizarEstado, reprogramar, mapReserva, personaConDerechos, validarHojaReferencia };

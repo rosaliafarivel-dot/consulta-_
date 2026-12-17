@@ -8,9 +8,13 @@ import { ReservaService } from '../../../core/services/reserva.service';
 import { PlanificacionService } from '../../../core/services/planificacion.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Paciente } from '../../../core/models/persona.model';
+import { ReferenciaInterconsulta } from '../../../core/models/clinico.model';
 import { ToastService } from '../../../shared/services/toast.service';
 import { ETIQUETA_DOCUMENTO } from '../../afiliacion/estados-afiliacion';
 import { forkJoin, map, Observable, Subscription } from 'rxjs';
+import { InterconsultaService } from '../../../core/services/interconsulta.service';
+import { requiereHojaReferencia } from '../../../core/utils/especialidades.util';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: false,
@@ -25,6 +29,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   cargando = true;
 
   private consultaPersona = 0;
+  private consultaReferencias = 0;
   private peticionBusqueda?: Subscription;
   private temporizadorBusqueda?: ReturnType<typeof setTimeout>;
   private temporizadorCierre?: ReturnType<typeof setTimeout>;
@@ -36,6 +41,12 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
   coincidencias: Paciente[] = [];
   /** Mensaje visual inline cuando no se encuentra a la persona o el complemento no coincide. */
   mensajeNoEncontrado = '';
+  referencias: ReferenciaInterconsulta[] = [];
+  referenciaInterconsultaId: number | null = null;
+  cargandoReferencias = false;
+  errorReferencias = false;
+  readonly esDesarrollo = !environment.production;
+  cargandoPacienteDemo = false;
 
   /** Se llega aquí desde la agenda o desde el menú; determina a dónde se vuelve. */
   vieneDeAgenda = false;
@@ -69,6 +80,10 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     return this.router.url.startsWith('/fichaje/');
   }
 
+  get requiereReferenciaActual(): boolean {
+    return requiereHojaReferencia(this.especialidades.find(e => e.spc_id === this.form.especialidadId));
+  }
+
   constructor(
     private medicoService: MedicoService,
     private reservaService: ReservaService,
@@ -76,7 +91,8 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     private padron: PadronService,
     private toastService: ToastService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private interconsultaService: InterconsultaService
   ) {}
 
   ngOnInit(): void {
@@ -107,6 +123,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     if (this.temporizadorBusqueda) clearTimeout(this.temporizadorBusqueda);
     if (this.temporizadorCierre) clearTimeout(this.temporizadorCierre);
     this.consultaPersona++;
+    this.consultaReferencias++;
   }
 
   abrirLista(): void {
@@ -137,6 +154,7 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.coincidencias = [];
     this.mensajeNoEncontrado = '';
     this.personaEncontrada = null;
+    this.limpiarReferencias();
     this.buscandoPersona = true;
     this.temporizadorBusqueda = setTimeout(() => this.buscarPersona(), 180);
   }
@@ -185,12 +203,34 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
           return;
         }
         this.personaEncontrada = paciente;
+        this.cargarReferencias();
       },
       error: () => {
         if (consulta !== this.consultaPersona) return;
         this.buscandoPersona = false;
         this.mensajeNoEncontrado = 'No se pudo consultar a la persona seleccionada';
       },
+    });
+  }
+
+  /** Atajo exclusivo de desarrollo para revisar la reserva con referencias sintéticas DEMO. */
+  cargarPacienteDemo(): void {
+    if (this.cargandoPacienteDemo) return;
+    this.cargandoPacienteDemo = true;
+    this.padron.sugerenciasReserva('DEMO-REF-01').subscribe({
+      next: pacientes => {
+        const demo = pacientes.find(p => p.numeroDocumento === 'DEMO-REF-01');
+        this.cargandoPacienteDemo = false;
+        if (!demo) {
+          this.toastService.advertencia('No hay datos demo. En backend ejecuta: npm run reservas:demo');
+          return;
+        }
+        this.elegirPaciente(demo.id);
+      },
+      error: () => {
+        this.cargandoPacienteDemo = false;
+        this.toastService.error('No se pudo cargar el paciente de demostración.');
+      }
     });
   }
 
@@ -205,12 +245,14 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.personaEncontrada = null;
     this.coincidencias = [];
     this.mensajeNoEncontrado = '';
+    this.limpiarReferencias();
     this.form.especialidadId = null;
     this.reiniciarDisponibilidad();
   }
 
   onEspecialidadChange(): void {
     this.reiniciarDisponibilidad();
+    this.cargarReferencias();
     if (!this.form.especialidadId) return;
     const consulta = this.consultaDisponibilidad;
     const ids = this.gruposEspecialidad.get(this.form.especialidadId) ?? [this.form.especialidadId];
@@ -228,6 +270,35 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     }, error: () => {
       if (consulta === this.consultaDisponibilidad) this.toastService.error('No se pudo consultar la disponibilidad de la especialidad');
     }});
+  }
+
+  private limpiarReferencias(): void {
+    this.consultaReferencias++;
+    this.referencias = [];
+    this.referenciaInterconsultaId = null;
+    this.cargandoReferencias = false;
+    this.errorReferencias = false;
+  }
+
+  private cargarReferencias(): void {
+    this.limpiarReferencias();
+    if (!this.personaEncontrada || !this.form.especialidadId || !this.requiereReferenciaActual) return;
+
+    const consulta = this.consultaReferencias;
+    const ids = this.gruposEspecialidad.get(this.form.especialidadId) ?? [this.form.especialidadId];
+    this.cargandoReferencias = true;
+    this.interconsultaService.listarReferencias(this.personaEncontrada.id, ids).subscribe({
+      next: referencias => {
+        if (consulta !== this.consultaReferencias) return;
+        this.referencias = referencias;
+        this.cargandoReferencias = false;
+      },
+      error: () => {
+        if (consulta !== this.consultaReferencias) return;
+        this.cargandoReferencias = false;
+        this.errorReferencias = true;
+      }
+    });
   }
 
   seleccionarFecha(fecha: string): void {
@@ -272,6 +343,10 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
       this.toastService.advertencia('Completa todos los campos requeridos');
       return;
     }
+    if (this.requiereReferenciaActual && !this.referenciaInterconsultaId) {
+      this.toastService.advertencia('Seleccione la hoja de referencia emitida por Medicina General o Familiar.');
+      return;
+    }
     this.guardando = true;
     const datos = {
       personaId: this.personaEncontrada.id,
@@ -279,7 +354,8 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
       planificacionId: this.bloqueSeleccionado.pln_id,
       hora: this.form.hora,
       modalidad: this.form.modalidad,
-      observaciones: this.form.observaciones
+      observaciones: this.form.observaciones,
+      referenciaInterconsultaId: this.referenciaInterconsultaId
     };
     if (this.tipoCupo === 'extra' && datos.observaciones.trim().length < 3) {
       this.guardando = false;
@@ -288,7 +364,8 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     }
     const peticion: Observable<number | null> = this.tipoCupo === 'extra'
       ? this.fichaje.solicitarExtra({ personaId: datos.personaId, planificacionId: datos.planificacionId,
-          hora: datos.hora, motivo: datos.observaciones }).pipe(map(() => null))
+          hora: datos.hora, motivo: datos.observaciones,
+          referenciaInterconsultaId: datos.referenciaInterconsultaId ?? undefined }).pipe(map(() => null))
       : this.reservaService.crear(datos).pipe(map(reserva => reserva.rsr_id));
     peticion.subscribe({
       next: ficha => {
@@ -320,5 +397,6 @@ export class NuevaReservaPage implements OnInit, OnDestroy {
     this.form = { especialidadId: null, fecha: '', hora: '', modalidad: 'presencial', observaciones: '' };
     this.enviado = false;
     this.fichaCreada = null;
+    this.limpiarReferencias();
   }
 }

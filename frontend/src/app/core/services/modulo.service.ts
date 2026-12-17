@@ -88,15 +88,19 @@ export class ModuloService {
    * que le quitó. Sin excepciones, es exactamente lo que da el rol.
    */
   obtenerModulosPorRol(rolId: number): Observable<Modulo[]> {
+    const esEnfermeria = this.esRolEnfermeria();
     return combineLatest([this.obtenerModulos(), this.accesosDelUsuario()]).pipe(
-      map(([modulos, acceso]) => modulos
-        .filter(m =>
+      map(([modulos, acceso]) => {
+        const permitidos = modulos.filter(m =>
           (m.mdl_id === MODULO_INTEROPERABILIDAD.mdl_id && rolId === 1) ||
           acceso.permitidos.includes(m.mdl_id) ||
           (m.mdl_roles.includes(rolId) && !acceso.denegados.includes(m.mdl_id))
-        )
-        .sort((a, b) => a.mdl_orden - b.mdl_orden)
-      )
+        );
+        // Aunque existan permisos heredados o excepciones individuales, estos
+        // módulos de afiliación no corresponden al personal de Enfermería.
+        return (esEnfermeria ? permitidos.filter(m => !this.esModuloAfiliacionNoAplicable(m)) : permitidos)
+          .sort((a, b) => a.mdl_orden - b.mdl_orden);
+      })
     );
   }
 
@@ -119,9 +123,14 @@ export class ModuloService {
   obtenerMenusDeModulo(moduloId: number): Observable<ItemMenu[]> {
     const catalogo = this.http.get<{ data: ItemMenu[] }>(`${environment.apiUrl}/modulos/${moduloId}/menus`).pipe(
       map(({ data }) => {
-        const menus = data.filter(m => m.mns_activo && !(
+        let menus = data.filter(m => m.mns_activo && !(
           moduloId === 17 && (m.mns_ruta === '/configurar/interoperabilidad' || m.mns_nombre === 'Interoperabilidad')
         ));
+        if (moduloId === 27 && this.esRolEnfermeria()) {
+          menus = menus.map(m => m.mns_ruta === '/enfermeria/signos-vitales'
+            ? { ...m, mns_nombre: 'Registrar Signos Vitales' }
+            : m);
+        }
         if (moduloId === MODULO_INTEROPERABILIDAD.mdl_id) {
           const completo = MENUS_INTEROPERABILIDAD.every(seccion => menus.some(m => m.mns_ruta === seccion.mns_ruta));
           if (!completo) return MENUS_INTEROPERABILIDAD;
@@ -177,6 +186,18 @@ export class ModuloService {
       return [...agrupar(agenda, 'Reservas'),
         ...agrupar(config, 'Configuración'), ...agrupar(reportes, 'Seguimiento')];
     }));
+  }
+
+  private esRolEnfermeria(): boolean {
+    const codigo = this.auth.obtenerRolActual()?.rls_codigo?.trim().toLocaleLowerCase('es-BO');
+    return codigo === 'enfermeria' || codigo === 'enfermeria_exclusiva';
+  }
+
+  private esModuloAfiliacionNoAplicable(modulo: Modulo): boolean {
+    const ruta = modulo.mdl_ruta.replace(/\/+$/, '').toLocaleLowerCase('es-BO');
+    const nombre = modulo.mdl_nombre.trim().toLocaleLowerCase('es-BO');
+    return ['/subsidios', '/cotizaciones', '/mora'].includes(ruta)
+      || ['subsidios', 'cotizaciones', 'cotizaciones y mora', 'mora'].includes(nombre);
   }
 
   private accesosDelUsuario(): Observable<AccesosPropios> {

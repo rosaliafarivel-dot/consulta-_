@@ -18,32 +18,32 @@ export interface DatosRecetaPdf {
   items: ItemRecetaPdf[];
 }
 
-/**
- * Genera el PDF de una receta médica. El logo INTEGRA se dibuja como texto
- * estilizado (no hay asset de imagen del logo en el proyecto todavía);
- * reemplazar por doc.addImage() cuando exista un logo real en src/assets.
- */
+/** Genera recetas en PDF con la marca institucional vigente de Integra. */
 @Injectable({ providedIn: 'root' })
 export class PdfPrescripcionService {
 
-  generar(datos: DatosRecetaPdf): void {
+  async generar(datos: DatosRecetaPdf): Promise<void> {
     const doc = new jsPDF();
     const margenX = 15;
-    let y = 20;
+    let y = 34;
 
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.setTextColor(15, 98, 254);
-    doc.text('INTEGRA', margenX, y);
+    const logo = await this.cargarLogo();
+    if (logo) {
+      doc.addImage(logo, 'PNG', margenX, 8, 55, 10);
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.setTextColor(20, 50, 100);
+      doc.text('INTEGRA', margenX, 19);
+    }
 
-    doc.setFontSize(11);
+    doc.setFontSize(9);
     doc.setTextColor(90, 90, 90);
     doc.setFont('helvetica', 'normal');
-    doc.text('Sistema de Gestión en Salud', margenX, y + 6);
+    doc.text('Sistema de Gestión en Salud · Caja de Salud de Caminos y R.A.', margenX, 25);
 
-    y += 16;
     doc.setDrawColor(200, 200, 200);
-    doc.line(margenX, y, 195, y);
+    doc.line(margenX, 29, 195, 29);
 
     y += 10;
     doc.setFontSize(14);
@@ -86,5 +86,22 @@ export class PdfPrescripcionService {
     });
 
     doc.save(`receta-${datos.codigo}.pdf`);
+  }
+
+  private async cargarLogo(): Promise<string | null> {
+    try {
+      const url = new URL('assets/brand/integra-logo.png', document.baseURI).toString();
+      const respuesta = await fetch(url);
+      if (!respuesta.ok) return null;
+      const blob = await respuesta.blob();
+      const archivo = new FileReader();
+      return await new Promise(resolve => {
+        archivo.onload = () => resolve(typeof archivo.result === 'string' ? archivo.result : null);
+        archivo.onerror = () => resolve(null);
+        archivo.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
+    }
   }
 }

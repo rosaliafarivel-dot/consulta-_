@@ -41,6 +41,7 @@ export interface Reserva {
   rsr_persona_documento?: string | null;
   rsr_fichaje_estado?: 'ESPERA_SIGNOS' | 'ESPERA_CONSULTORIO' | 'EN_CONSULTA' | 'FINALIZADA' | null;
   rsr_fichaje_extra?: boolean;
+  rsr_referencia_interconsulta_id?: number | null;
 }
 
 /** Bloque de agenda planificado: médico + consultorio + rango horario, con cupos por modalidad. */

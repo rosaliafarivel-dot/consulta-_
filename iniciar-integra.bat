@@ -42,7 +42,7 @@ if not exist "%INTEGRA_ROOT%backend\.env" (
 )
 
 start "INTEGRA Backend" /D "%INTEGRA_ROOT%backend" cmd /k "npm run dev"
-start "INTEGRA Frontend" /D "%INTEGRA_ROOT%frontend" cmd /k "ionic serve"
+start "INTEGRA Frontend" /D "%INTEGRA_ROOT%frontend" cmd /k "set NODE_OPTIONS=--max-old-space-size=4096&& ionic serve"
 
 echo INTEGRA se esta iniciando. Revisa las ventanas del backend y frontend.
 endlocal

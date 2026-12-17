@@ -17,6 +17,7 @@ export interface DatosNuevaReserva {
   hora: string;
   modalidad: ModalidadCita;
   observaciones?: string;
+  referenciaInterconsultaId?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })

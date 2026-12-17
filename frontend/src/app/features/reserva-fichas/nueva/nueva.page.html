@@ -14,6 +14,11 @@
   <div class="form-panel">
     <div class="detalle-seccion">
       <h3 class="detalle-seccion-titulo">Datos del paciente</h3>
+      <ion-button *ngIf="esDesarrollo" size="small" fill="outline" (click)="cargarPacienteDemo()" [disabled]="cargandoPacienteDemo">
+        <ion-spinner *ngIf="cargandoPacienteDemo" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!cargandoPacienteDemo" name="flask-outline" slot="start"></ion-icon>
+        Usar paciente de demostración
+      </ion-button>
       <ng-container *ngIf="!personaEncontrada">
         <div class="busqueda-paciente">
           <ion-list>
@@ -81,6 +86,20 @@
             <ion-select-option *ngFor="let esp of especialidades" [value]="esp.spc_id">{{ esp.spc_nombre }}</ion-select-option>
           </ion-select>
         </ion-item>
+        <ion-item *ngIf="requiereReferenciaActual">
+          <ion-label position="stacked">Hoja de referencia de Medicina General/Familiar <ion-text color="danger">*</ion-text></ion-label>
+          <ion-select [(ngModel)]="referenciaInterconsultaId" placeholder="Seleccione la referencia emitida" interface="action-sheet"
+                      [disabled]="cargandoReferencias || errorReferencias || referencias.length === 0">
+            <ion-select-option *ngFor="let referencia of referencias" [value]="referencia.itc_id">
+              {{ referencia.itc_fecha_solicitud | date:'dd/MM/yyyy' }} · {{ referencia.itc_medico_solicitante }} · {{ referencia.itc_motivo }}
+            </ion-select-option>
+          </ion-select>
+          <ion-note *ngIf="cargandoReferencias" color="medium">Buscando hojas emitidas para este paciente y especialidad…</ion-note>
+          <ion-note *ngIf="!cargandoReferencias && errorReferencias" color="danger">No se pudo consultar las referencias disponibles.</ion-note>
+          <ion-note *ngIf="!cargandoReferencias && !errorReferencias && referencias.length === 0" color="warning">
+            No hay una hoja vigente emitida por Medicina General o Familiar para esta especialidad.
+          </ion-note>
+        </ion-item>
         <ion-item [disabled]="!form.especialidadId">
           <ion-label position="stacked">Fecha <ion-text color="danger">*</ion-text></ion-label>
           <div class="filtros-chips selector-dias">
@@ -134,7 +153,8 @@
     </div>
 
     <div class="botones-accion" *ngIf="personaEncontrada">
-      <ion-button expand="block" color="primary" (click)="guardar()" [disabled]="guardando">
+      <ion-button expand="block" color="primary" (click)="guardar()"
+                  [disabled]="guardando || (requiereReferenciaActual && (!referenciaInterconsultaId || cargandoReferencias || errorReferencias))">
         <ion-icon name="calendar-outline" slot="start"></ion-icon>
         {{ tipoCupo === 'extra' ? 'Solicitar cupo extraordinario' : 'Registrar reserva' }}
       </ion-button>

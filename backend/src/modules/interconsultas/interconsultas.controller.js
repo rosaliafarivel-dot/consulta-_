@@ -7,6 +7,18 @@ const listar = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
+const listarReferencias = asyncHandler(async (req, res) => {
+  const personaId = Number(req.query.personaId);
+  const especialidadIds = String(req.query.especialidadIds || req.query.especialidadId || '')
+    .split(',').map(valor => Number(valor.trim()));
+  if (!Number.isSafeInteger(personaId) || personaId <= 0 || !especialidadIds.length ||
+      especialidadIds.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new ApiError(400, 'datos_invalidos', 'personaId y especialidadIds válidos son requeridos');
+  }
+  const data = await service.listarReferencias(personaId, especialidadIds);
+  res.json({ data });
+});
+
 const crear = asyncHandler(async (req, res) => {
   const { itc_medico_solicitante, itc_especialidad_id, itc_motivo } = req.body || {};
   if (!itc_medico_solicitante || !itc_especialidad_id || !itc_motivo) {
@@ -25,4 +37,4 @@ const actualizarGestion = asyncHandler(async (req, res) => {
   res.json({ data });
 });
 
-module.exports = { listar, crear, actualizarGestion };
+module.exports = { listar, listarReferencias, crear, actualizarGestion };

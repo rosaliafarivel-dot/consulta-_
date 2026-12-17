@@ -5,6 +5,7 @@ const controller = require('./interconsultas.controller');
 const router = Router();
 
 router.get('/', authJwt, controller.listar);
+router.get('/referencias', authJwt, controller.listarReferencias);
 router.post('/', authJwt, controller.crear);
 router.patch('/:id/gestion', authJwt, controller.actualizarGestion);
 
