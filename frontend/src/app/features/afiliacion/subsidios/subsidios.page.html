@@ -8,17 +8,6 @@
 <ion-content>
   <app-page-scaffold titulo="Formularios y subsidios"
     subtitulo="Registra formularios físicos, prepara lotes de desvinculación y consulta reconocimientos de subsidios.">
-    <nav class="secciones" aria-label="Secciones de formularios y subsidios">
-      <button type="button" *ngFor="let opcion of vistas" [class.activa]="vista === opcion"
-              [attr.aria-pressed]="vista === opcion" [disabled]="guardando" [routerLink]="['/subsidios', opcion]">
-        {{ secciones[opcion].etiqueta }}
-      </button>
-      <button type="button" [disabled]="guardando" routerLink="/subsidios/incapacidades">
-        Incapacidades temporales
-      </button>
-      <button type="button" [disabled]="guardando" routerLink="/subsidios/reingreso">Reingreso</button>
-    </nav>
-
     <form class="panel formulario" *ngIf="vista === 'formularios'" #rango="ngForm"
           (ngSubmit)="rango.control.markAllAsTouched(); rango.valid && cargarRango()">
       <h2>Cargar formularios físicos</h2>

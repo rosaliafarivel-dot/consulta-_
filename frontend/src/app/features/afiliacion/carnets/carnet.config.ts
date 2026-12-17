@@ -15,6 +15,9 @@ export const REGIONAL_POR_DEFECTO = 'SIN REGIONAL';
 /** Identificación de la encargada en el pie de firma del reverso. */
 export const FIRMA_AFILIACIONES = { nombre: 'Celina Montaño Iturri', documento: 'CI 4890158 LP', cargo: 'Encargada de Afiliaciones' } as const;
 
+/** Jefe médico que figura en el carnet clásico enviado por la institución. */
+export const JEFE_MEDICO_POR_DEFECTO = 'Dr. Endhir Manuel Valle Larrea';
+
 /**
  * Teléfonos que se imprimen en el reverso. Son los del sistema anterior.
  *
@@ -64,8 +67,8 @@ export const LETRAS: Record<VarianteLetra, { etiqueta: number; valor: number }> 
   grande: { etiqueta: 8.5, valor: 8 },
 };
 
-/** Marco de la foto sobre el fondo del frente, en milímetros (medido sobre la imagen). */
-export const MARCO_FOTO = { x: 3.4, y: 15.2, ancho: 21.4, alto: 27.6, radio: 1.2 } as const;
+/** Marco de la foto a la derecha, como en el formato clásico del carnet. */
+export const MARCO_FOTO = { x: 62.2, y: 20.4, ancho: 18.8, alto: 18.6, radio: 0.6 } as const;
 
 /** Tamaño al que el navegador recorta y reduce la foto antes de subirla (mismo aspecto que el marco). */
 export const FOTO_SUBIDA = {
@@ -76,9 +79,11 @@ export const FOTO_SUBIDA = {
 
 /** Rutas de los recursos del carnet, relativas a la raíz de la aplicación. */
 export const RECURSOS_CARNET = {
+  fondoFrente: 'assets/carnet/carnet-frente.jpg',
+  fondoReverso: 'assets/carnet/carnet-reverso.jpg',
   frente: 'assets/carnet/credencial-anverso.svg',
   reverso: 'assets/carnet/credencial-reverso.svg',
-  fuenteRegular: 'assets/fonts/inter/inter-latin-400-normal.woff2',
-  fuenteSemibold: 'assets/fonts/inter/inter-latin-600-normal.woff2',
-  fuenteBold: 'assets/fonts/inter/inter-latin-700-normal.woff2',
+  fuenteRegular: 'assets/carnet/fonts/SairaExtraCondensed-Regular.ttf',
+  fuenteSemibold: 'assets/carnet/fonts/SairaExtraCondensed-SemiBold.ttf',
+  fuenteBold: 'assets/carnet/fonts/SairaExtraCondensed-Bold.ttf',
 } as const;

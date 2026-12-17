@@ -328,6 +328,28 @@ export class CarnetsPage implements OnInit, OnDestroy {
     return CONDICIONES.find(({ valor }) => valor === condicion)?.etiqueta ?? condicion;
   }
 
+  afiliacionesActivas(historial: KardexTitular): number {
+    return historial.afiliaciones.filter(afiliacion => afiliacion.estado === 'ACTIVA').length;
+  }
+
+  inicialesNombre(nombre: string): string {
+    const [apellidos = '', nombres = ''] = nombre.split(',');
+    const inicialApellido = apellidos.trim().split(/\s+/)[0]?.[0] ?? '';
+    const inicialNombre = nombres.trim().split(/\s+/)[0]?.[0] ?? '';
+    return `${inicialApellido}${inicialNombre}`.toLocaleUpperCase('es-BO') || 'AF';
+  }
+
+  async copiarMatricula(): Promise<void> {
+    const matricula = this.asegurado?.matricula?.trim();
+    if (!matricula) return;
+    try {
+      await navigator.clipboard.writeText(matricula);
+      await this.toast.exito('Matrícula copiada');
+    } catch {
+      await this.toast.advertencia('No se pudo copiar la matrícula en este navegador');
+    }
+  }
+
   // ── Abrir carnets ──────────────────────────────────────────────────
 
   generarCarnetAsegurado(): void {

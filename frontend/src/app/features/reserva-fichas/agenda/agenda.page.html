@@ -2,7 +2,7 @@
 <ng-container *ngIf="vista==='listado'">
   <div class="page-header">
     <div class="page-header-left">
-      <h1 class="page-titulo">{{ puedeRecibir ? 'Agenda y recepción' : 'Agenda médica' }}</h1>
+      <h1 class="page-titulo">{{ enFichaje ? 'Recepción de pacientes' : 'Agenda médica' }}</h1>
       <p class="page-subtitulo">{{ filtradas.length }} reserva(s) el {{ fechaFiltro | date:'dd/MM/yyyy' }}</p>
     </div>
     <div class="page-header-actions">
@@ -93,7 +93,7 @@
             <ion-badge [color]="colorEstado(r.rsr_estado)">{{ estadoVisible(r) }}</ion-badge>
           </td>
           <td class="td-acciones">
-            <ion-button *ngIf="admiteLlegada(r); else detalle" size="small" [disabled]="registrando !== null"
+            <ion-button *ngIf="enFichaje && admiteLlegada(r); else detalle" size="small" [disabled]="registrando !== null"
               (click)="$event.stopPropagation(); registrarLlegada(r)">Registrar llegada</ion-button>
             <ng-template #detalle><ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(r)">Ver detalle</ion-button></ng-template>
           </td>
@@ -143,10 +143,9 @@
       </div>
     </div>
     <div class="botones-accion" *ngIf="(seleccionada.rsr_estado === 'pendiente' || seleccionada.rsr_estado === 'confirmada') && seleccionada.rsr_fichaje_estado !== 'EN_CONSULTA'">
-      <ion-button *ngIf="admiteLlegada(seleccionada)" expand="block" [disabled]="registrando !== null" (click)="registrarLlegada(seleccionada)">Registrar llegada</ion-button>
+      <ion-button *ngIf="enFichaje && admiteLlegada(seleccionada)" expand="block" [disabled]="registrando !== null" (click)="registrarLlegada(seleccionada)">Registrar llegada</ion-button>
       <ion-button expand="block" *ngIf="seleccionada.rsr_estado === 'pendiente'" color="primary" (click)="cambiarEstado('confirmada')">Confirmar</ion-button>
       <ion-button expand="block" color="danger" (click)="cambiarEstado('cancelada')">Cancelar</ion-button>
-      <ion-button expand="block" *ngIf="!seleccionada.rsr_fichaje_estado" fill="outline" color="medium" (click)="cambiarEstado('atendida')">Marcar como atendida</ion-button>
       <ion-button expand="block" *ngIf="!seleccionada.rsr_fichaje_estado" fill="outline" color="dark" (click)="marcarNoAsistio()">Marcar como no asistió</ion-button>
     </div>
   </div>

@@ -1,14 +1,20 @@
-<ion-content>
+<ion-content (click)="cerrarMenu()">
   <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
-    <div class="barra" *ngIf="!nueva">
-      <ion-button fill="outline" (click)="verKardex = !verKardex; buscarKardex(null)">Kardex de bajas temporales</ion-button>
-      <ion-input type="month" aria-label="Mes del reporte de incapacidades" [(ngModel)]="periodoReporte"></ion-input>
-      <ion-button fill="outline" [disabled]="generandoReporte || !periodoReporte" (click)="descargarReporteMensual()">
-        {{ generandoReporte ? 'Generando reporte…' : 'Reporte mensual de incapacidades' }}
-      </ion-button>
-      <ion-button (click)="verKardex = false; abrirFormulario()">
-        <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nuevo certificado
-      </ion-button>
+    <div class="listado-toolbar" *ngIf="!nueva">
+      <div class="mes-selector" aria-label="Mes de certificados">
+        <ion-button class="mes-flecha" fill="clear" aria-label="Mes anterior" [disabled]="cargando" (click)="cambiarMes(-1)"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>
+        <strong>{{ mesEtiqueta }}</strong>
+        <ion-button class="mes-flecha" fill="clear" aria-label="Mes siguiente" [disabled]="cargando" (click)="cambiarMes(1)"><ion-icon name="chevron-forward-outline"></ion-icon></ion-button>
+      </div>
+      <div class="acciones-toolbar">
+        <ion-button class="boton-listado" fill="outline" (click)="verKardex = !verKardex; buscarKardex(null)">Kardex de bajas temporales</ion-button>
+        <ion-button class="boton-listado" fill="outline" [disabled]="generandoReporte || !periodoReporte" (click)="descargarReporteMensual()">
+          {{ generandoReporte ? 'Generando reporte…' : 'Reporte mensual de incapacidades' }}
+        </ion-button>
+        <ion-button class="boton-listado boton-listado-principal" fill="solid" (click)="verKardex = false; abrirFormulario()">
+          <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>Nuevo certificado
+        </ion-button>
+      </div>
     </div>
 
     <form class="panel formulario" *ngIf="correccion as certificado" (ngSubmit)="guardarCorreccion()">
@@ -147,6 +153,21 @@
       </div>
     </form>
 
+    <div class="resumen-estados" *ngIf="!nueva && !cargando && !errorListado" aria-label="Resumen de certificados del mes">
+      <button type="button" class="stat" [class.on]="filtroEstado === ''" [attr.aria-pressed]="filtroEstado === ''" (click)="seleccionarEstado('')">
+        <strong>{{ resumenMes.total }}</strong><span>Total</span>
+      </button>
+      <button type="button" class="stat" [class.on]="filtroEstado === 'EMITIDA'" [attr.aria-pressed]="filtroEstado === 'EMITIDA'" (click)="seleccionarEstado('EMITIDA')">
+        <strong>{{ resumenMes.emitidas }}</strong><span>Emitidas</span>
+      </button>
+      <button type="button" class="stat" [class.on]="filtroEstado === 'PRESENTADA'" [attr.aria-pressed]="filtroEstado === 'PRESENTADA'" (click)="seleccionarEstado('PRESENTADA')">
+        <strong>{{ resumenMes.presentadas }}</strong><span>Presentadas</span>
+      </button>
+      <button type="button" class="stat" [class.on]="filtroEstado === 'ANULADA'" [attr.aria-pressed]="filtroEstado === 'ANULADA'" (click)="seleccionarEstado('ANULADA')">
+        <strong>{{ resumenMes.anuladas }}</strong><span>Anuladas</span>
+      </button>
+    </div>
+
     <section class="panel listado" *ngIf="!nueva" aria-labelledby="certificados-cit">
       <div class="controles">
         <h2 id="certificados-cit">Certificados registrados</h2>
@@ -167,16 +188,17 @@
       </div>
       <ng-container *ngIf="!cargando && !errorListado">
         <ng-container *ngIf="filtradas as resultados">
-          <p class="estado" role="status" *ngIf="!resultados.length">
-            {{ lista.length ? 'No hay certificados que coincidan con los filtros.' : 'Aún no hay certificados registrados.' }}
+          <p class="estado vacio-listado" role="status" *ngIf="!resultados.length">
+            {{ certificadosMes.length ? 'No hay certificados que coincidan con los filtros.' : 'No hay certificados registrados en ' + mesEtiqueta + '.' }}
           </p>
           <ng-container *ngIf="resultados.length">
-            <div #tabla class="tabla-desplazamiento" role="region" tabindex="0" aria-label="Certificados de incapacidad temporal">
+            <div #tabla class="tabla-desplazamiento" role="region" tabindex="0" aria-label="Certificados de incapacidad temporal. Desplaza horizontalmente para ver todas las columnas.">
               <table>
                 <thead>
                   <tr>
                     <th scope="col">Certificado</th><th scope="col">Asegurado</th><th scope="col">Contingencia</th>
-                    <th scope="col">Reposo</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+                    <th scope="col">Reposo</th><th scope="col">Salario del empleado</th><th scope="col">Importe del subsidio</th>
+                    <th scope="col">Estado</th><th scope="col">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -187,23 +209,37 @@
                     <td class="reposo">{{ i.fechaInicio | date:'dd/MM/yyyy':'UTC' }} al {{ i.fechaFin | date:'dd/MM/yyyy':'UTC' }}
                       <small>{{ i.cantidadDias }} {{ i.cantidadDias === 1 ? 'día' : 'días' }}</small>
                     </td>
-                    <td><span class="etiqueta">{{ etiquetaEstado(i.estado) }}</span></td>
-                    <td>
-                      <div class="acciones" *ngIf="i.accionesPosibles.length; else sinAcciones">
-                        <ion-button *ngFor="let a of i.accionesPosibles" size="small" fill="outline"
-                                    [color]="a === 'anular' ? 'danger' : 'primary'" [disabled]="accionEnCurso"
-                                    (click)="ejecutar(i, a)">{{ etiqueta(a) }}</ion-button>
+                    <td class="monto">{{ formatearMonto(i.calculoVigente?.salarioBase) }}</td>
+                    <td class="monto">{{ formatearMonto(i.calculoVigente?.montoTotal) }}</td>
+                    <td><span class="etiqueta" [ngClass]="'estado-' + i.estado.toLowerCase()">{{ etiquetaEstado(i.estado) }}</span></td>
+                    <td class="acciones-celda">
+                      <div class="acciones" *ngIf="tieneMenu(i); else sinAcciones" (click)="$event.stopPropagation()">
+                        <button type="button" *ngIf="accionPrincipal(i) as principal" class="accion-principal"
+                          [disabled]="accionEnCurso" (click)="ejecutar(i, principal)">{{ etiqueta(principal) }}</button>
+                        <div class="menu-contenedor">
+                          <button type="button" class="boton-menu" [attr.aria-label]="'Más acciones para ' + i.numeroCertificado"
+                            [attr.aria-expanded]="menuAbiertoId === i.id" (click)="alternarMenu(i)">⋯</button>
+                          <div class="menu-acciones" *ngIf="menuAbiertoId === i.id">
+                            <button type="button" *ngFor="let a of accionesMenu(i)" [class.peligro]="a === 'anular'"
+                              [disabled]="accionEnCurso" (click)="ejecutar(i, a)">{{ etiqueta(a) }}</button>
+                            <button type="button" *ngIf="i.estado !== 'BORRADOR' && i.estado !== 'ANULADA'" (click)="imprimirCit(i); cerrarMenu()">Imprimir CIT</button>
+                            <button type="button" *ngIf="puedeCorregir && i.estado !== 'ANULADA'" [disabled]="guardando"
+                              (click)="abrirCorreccion(i)">Corregir con justificación</button>
+                          </div>
+                        </div>
                       </div>
-                      <ion-button *ngIf="i.estado !== 'BORRADOR' && i.estado !== 'ANULADA'" size="small" fill="outline" (click)="imprimirCit(i)">
-                        Imprimir CIT
-                      </ion-button>
-                      <ion-button *ngIf="puedeCorregir && i.estado !== 'ANULADA'" size="small" fill="outline"
-                        [disabled]="guardando" (click)="abrirCorreccion(i)">Corregir con justificación</ion-button>
                       <ng-template #sinAcciones>—</ng-template>
                     </td>
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="tabla-scroll-controls">
+              <span>Desplaza la tabla para ver todas las columnas</span>
+              <div>
+                <ion-button class="boton-desplazar" fill="outline" size="small" aria-label="Desplazar tabla a la izquierda" (click)="desplazarTabla(tabla, -520)"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>
+                <ion-button class="boton-desplazar" fill="outline" size="small" aria-label="Desplazar tabla a la derecha" (click)="desplazarTabla(tabla, 520)"><ion-icon name="chevron-forward-outline"></ion-icon></ion-button>
+              </div>
             </div>
             <app-paginador [pagina]="pagina" [total]="resultados.length" [porPagina]="porPagina"
                            (paginaCambio)="pagina = $event; tabla.scrollTop = 0"></app-paginador>

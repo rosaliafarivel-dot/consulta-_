@@ -1,8 +1,8 @@
 <ion-content>
 <div class="page-header">
   <div class="page-header-left">
-    <h1 class="page-titulo">Admisión</h1>
-    <p class="page-subtitulo">Solo se admiten pacientes con ficha registrada hoy en la especialidad elegida</p>
+    <h1 class="page-titulo">Admisión clínica</h1>
+    <p class="page-subtitulo">Consulta las fichas de hoy. Recepción registra la llegada; aquí se inicia la atención clínica.</p>
   </div>
 </div>
 
@@ -29,7 +29,7 @@
   <div class="vista-mobile" *ngIf="!cargandoFichas && fichasHoy.length > 0">
     <div class="card-item" *ngFor="let f of fichasHoy" [class.fila-deshabilitada]="!f.habilitada" (click)="seleccionarFicha(f)">
       <div class="card-item-inner">
-        <div class="card-item-badge" [ngClass]="f.habilitada ? 'badge-confirmada' : 'badge-atendida'">{{ f.habilitada ? 'Pendiente' : 'Admitido' }}</div>
+        <div class="card-item-badge" [ngClass]="f.habilitada ? 'badge-confirmada' : 'badge-atendida'">{{ f.estadoEtiqueta }}</div>
         <div class="card-item-main">
           <div class="card-item-icono">
             <ion-icon name="person-outline"></ion-icon>
@@ -68,7 +68,7 @@
           <td><span class="td-secondary">{{ f.ci }}</span></td>
           <td><span class="td-secondary">{{ f.tipo === 'titular' ? 'Titular' : 'Beneficiario' }}</span></td>
           <td>
-            <ion-badge [color]="f.habilitada ? 'warning' : 'medium'">{{ f.habilitada ? 'Pendiente' : 'Admitido' }}</ion-badge>
+            <ion-badge [color]="f.habilitada ? 'warning' : 'medium'">{{ f.estadoEtiqueta }}</ion-badge>
           </td>
         </tr>
       </tbody>
@@ -116,8 +116,8 @@
     </div>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" [disabled]="admitiendo || !persona.derechos.vigente" (click)="admitir()">
-        <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>{{ requiereSignosVitales() ? 'Admitir a consulta' : 'Admitir directamente a odontología' }}
+      <ion-button expand="block" color="primary" [disabled]="admitiendo || !persona.derechos.vigente || !!reservaHoy.rsr_fichaje_estado" (click)="admitir()">
+        <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>{{ requiereSignosVitales() ? 'Iniciar atención clínica' : 'Iniciar consulta odontológica' }}
       </ion-button>
       <ion-button expand="block" fill="outline" color="medium" (click)="nuevaBusqueda()">
         <ion-icon name="refresh-outline" slot="start"></ion-icon>Nueva búsqueda

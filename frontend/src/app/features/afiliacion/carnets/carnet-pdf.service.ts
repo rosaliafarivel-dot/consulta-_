@@ -1,8 +1,11 @@
 import { Injectable } from '@angular/core';
 import type { jsPDF } from 'jspdf';
-import { RECURSOS_CARNET, VarianteLetra } from './carnet.config';
+import {
+  CONTACTO_INSTITUCIONAL, FIRMA_AFILIACIONES, JEFE_MEDICO_POR_DEFECTO,
+  QR_CORRECCION, RECURSOS_CARNET, VarianteLetra,
+} from './carnet.config';
 import { construirPdf, FondoCarnet, RecursosPdf } from './carnet-pdf';
-import { DatosCarnet } from './carnet.util';
+import { DatosCarnet, matrizQr, tramosQr } from './carnet.util';
 
 interface PlantillasCarnet {
   frente: string;
@@ -42,18 +45,19 @@ export class CarnetPdfService {
         if (!respuesta.ok) throw new Error(`No se pudo cargar la fuente ${ruta} (${respuesta.status})`);
         return respuesta.arrayBuffer();
       };
-      const [frente, reverso, regular, semibold, bold] = await Promise.all([
+      const [frente, reverso, fondoFrente, fondoReverso, regular, semibold, bold] = await Promise.all([
         bajar(RECURSOS_CARNET.frente), bajar(RECURSOS_CARNET.reverso),
+        bajarFuente(RECURSOS_CARNET.fondoFrente), bajarFuente(RECURSOS_CARNET.fondoReverso),
         bajarFuente(RECURSOS_CARNET.fuenteRegular), bajarFuente(RECURSOS_CARNET.fuenteSemibold),
         bajarFuente(RECURSOS_CARNET.fuenteBold),
       ]);
-      const fuentes = `<style>@font-face{font-family:IntegraInter;src:url(data:font/woff2;base64,${aBase64(regular)}) format('woff2');font-weight:400}
-        @font-face{font-family:IntegraInter;src:url(data:font/woff2;base64,${aBase64(semibold)}) format('woff2');font-weight:600}
-        @font-face{font-family:IntegraInter;src:url(data:font/woff2;base64,${aBase64(bold)}) format('woff2');font-weight:700}</style>`;
-      const preparar = (svg: string) => svg
+      const fuentes = `<style>@font-face{font-family:IntegraSaira;src:url(data:font/ttf;base64,${aBase64(regular)}) format('truetype');font-weight:400}
+        @font-face{font-family:IntegraSaira;src:url(data:font/ttf;base64,${aBase64(semibold)}) format('truetype');font-weight:600}
+        @font-face{font-family:IntegraSaira;src:url(data:font/ttf;base64,${aBase64(bold)}) format('truetype');font-weight:700}</style>`;
+      const preparar = (svg: string, fondo: ArrayBuffer) => svg
         .replace('<defs>', `<defs>${fuentes}`)
-        .replace(/font-family="'(?:Montserrat|Source Sans 3)'"/g, 'font-family="IntegraInter, Arial, sans-serif"');
-      return { frente: preparar(frente), reverso: preparar(reverso) };
+        .replace('<!-- FONDO_CARNET -->', `<image x="0" y="0" width="856" height="540" preserveAspectRatio="none" href="data:image/jpeg;base64,${aBase64(fondo)}"/>`);
+      return { frente: preparar(frente, fondoFrente), reverso: preparar(reverso, fondoReverso) };
     })().catch(err => {
       this.plantillas = undefined;
       throw err;
@@ -85,37 +89,81 @@ export class CarnetPdfService {
   }
 
   private rellenar(svg: string, datos: DatosCarnet, lado: 'frente' | 'reverso', variante: VarianteLetra): string {
-    const apellidosTitular = datos.tipo === 'asegurado' ? datos.apellidos : datos.titularApellidos;
-    const nombresTitular = datos.tipo === 'asegurado' ? datos.nombres : datos.titularNombres;
-    const titular = [apellidosTitular, nombresTitular].filter(Boolean).join(' ').trim()
-      || (datos.tipo === 'asegurado' ? datos.nombreCompleto : (datos.titularNombre ?? datos.nombreCompleto));
+    const titular = datos.tipo === 'asegurado' ? datos.nombreCompleto : (datos.titularNombre ?? datos.nombreCompleto);
     const numero = datos.numeroEmision || datos.matricula || datos.documento || 'SIN NÚMERO';
+    const jefeConfigurado = datos.firmaRegional?.jefeMedico?.trim() ?? '';
+    const jefeMedico = !jefeConfigurado || /boris\s+h\.?\s+delgado\s+bernal/i.test(jefeConfigurado)
+      ? JEFE_MEDICO_POR_DEFECTO : jefeConfigurado;
     const escala = variante === 'grande' ? 1.12 : 1;
     const campos = lado === 'frente'
       ? [
-          ['TIPO_CARNET', datos.tipo === 'asegurado' ? 'ASEGURADO' : 'BENEFICIARIO', 220],
-          ['REGIONAL', this.texto(datos.regional, 'SIN REGIONAL'), 250],
-          ['DOCUMENTO', this.texto(datos.documento), 190],
-          ['APELLIDOS', this.texto(datos.apellidos || datos.nombreCompleto), 520],
-          ['NOMBRES', this.texto(datos.nombres, ''), 520],
+          ['TIPO_CARNET', this.texto(datos.rotulo), 220],
+          ['NOMBRE_COMPLETO', this.texto(datos.nombreCompleto), 560],
           ['MATRICULA', this.texto(datos.matricula), 520],
-          ['SANGRE', this.texto(datos.grupoSanguineo), 190],
-          ['EMPRESA', this.texto(datos.empresa, 'SIN EMPRESA'), 520],
+          ['DOCUMENTO', this.texto(datos.documento), 240],
+          ['REGIONAL', this.texto(datos.regional, 'SIN REGIONAL'), 290],
+          ['EMPRESA', this.texto(datos.empresa, 'SIN EMPRESA'), 570],
           ['PATRONAL', this.texto(datos.numeroPatronal), 240],
+          ['SANGRE', this.texto(datos.grupoSanguineo), 190],
           ['CONTACTO', this.texto(datos.telefonoReferencia), 280],
-          ['NUMERO', this.texto(`N.º ${numero}`), 150],
+          ['DIRECCION', this.texto(datos.direccion), 550],
+          ['CORREO', this.texto(datos.correo), 450],
+          ['EMITIDO', this.texto(datos.emitido), 200],
+          ['VALIDO', this.texto(datos.valido), 200],
+          ['FECHA_BAJA', this.texto(datos.fechaBaja), 190],
+          ['FECHA_CESANTIA', this.texto(datos.fechaCesantia), 210],
+          ['NUMERO', this.texto(`N°: ${numero}`), 150],
         ] as const
       : [
-          ['REGIONAL', this.texto(datos.regional, 'SIN REGIONAL'), 320],
           ['NOMBRE_TITULAR', this.texto(titular), 500],
           ['MATRICULA_TITULAR', this.texto(datos.tipo === 'asegurado' ? datos.matricula : datos.titularMatricula), 260],
+          ['NUMERO', this.texto(`N°: ${numero}`), 150],
+          ['ENCARGADO_AFILIACIONES', this.texto(`Lic. ${FIRMA_AFILIACIONES.nombre}`), 300],
+          ['JEFE_MEDICO', this.texto(jefeMedico), 300],
+          ['DOCUMENTO_ENCARGADO', this.texto(FIRMA_AFILIACIONES.documento), 180],
+          ['TELEFONO_FIJO', this.texto(CONTACTO_INSTITUCIONAL.telefonoFijo), 180],
         ] as const;
 
-    return campos.reduce((salida, [campo, valor, ancho]) => this.reemplazarCampo(salida, campo, valor, ancho, escala), svg);
+    let rellenado = campos.reduce((salida, [campo, valor, ancho]) => this.reemplazarCampo(salida, campo, valor, ancho, escala), svg);
+    if (lado === 'reverso') {
+      return rellenado.replace('<!-- QR_CARNET -->', this.marcarQr(datos));
+    }
+    if (!datos.fechaBaja && !datos.fechaCesantia) {
+      rellenado = rellenado
+        .replace(/<g id="FECHAS_BAJA_CESANTIA">[\s\S]*?<\/g>/, '')
+        .replace('<g id="CONTACTO_DIRECCION">', '<g id="CONTACTO_DIRECCION" transform="translate(0 -12)">');
+    }
+    return rellenado;
+  }
+
+  private marcarQr(datos: DatosCarnet): string {
+    if (!datos.qrTexto) return '';
+    const matriz = matrizQr(datos.qrTexto, QR_CORRECCION);
+    const x = 34;
+    const y = 60;
+    const tamano = 184;
+    const modulo = tamano / matriz.length;
+    const segmentos = tramosQr(matriz).map(tramo => {
+      const px = x + tramo.col * modulo;
+      const py = y + tramo.fila * modulo;
+      const ancho = tramo.largo * modulo;
+      return `M${px.toFixed(2)} ${py.toFixed(2)}h${ancho.toFixed(2)}v${modulo.toFixed(2)}H${px.toFixed(2)}z`;
+    }).join('');
+    return `<rect x="26" y="53" width="200" height="198" fill="#fff"/><path d="${segmentos}" fill="#111827"/>`;
   }
 
   private async rasterizar(svg: string, datos: DatosCarnet, lado: 'frente' | 'reverso', variante: VarianteLetra): Promise<string> {
-    const blob = new Blob([this.rellenar(svg, datos, lado, variante)], { type: 'image/svg+xml;charset=utf-8' });
+    const contenido = this.rellenar(svg, datos, lado, variante);
+    const firma = datos.firmaRegional?.firmaDataUrl?.trim() ?? '';
+    const firmaSegura = /^data:image\/(?:png|jpe?g|webp);base64,[a-z\d+/=]+$/i.test(firma) ? firma : '';
+    const jefeGuardado = datos.firmaRegional?.jefeMedico?.trim() ?? '';
+    const usaFirmaClasica = !jefeGuardado
+      || /boris\s+h\.?\s+delgado\s+bernal|endhir\s+manuel\s+valle\s+larrea/i.test(jefeGuardado);
+    const imagenFirma = !usaFirmaClasica
+      ? `<rect x="556" y="103" width="224" height="82" fill="#fff"/>${firmaSegura ? `<image x="562" y="106" width="210" height="72" preserveAspectRatio="xMidYMid meet" href="${firmaSegura}"/>` : ''}`
+      : '';
+    const conFirma = lado === 'reverso' ? contenido.replace('<!-- FIRMA_JEFE_MEDICO -->', imagenFirma) : contenido;
+    const blob = new Blob([conFirma], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     try {
       const imagen = await new Promise<HTMLImageElement>((resolve, reject) => {

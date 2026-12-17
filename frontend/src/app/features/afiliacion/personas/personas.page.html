@@ -234,6 +234,11 @@
 
           <div class="acciones-afiliacion" *ngIf="p.rol === 'TITULAR'">
             <ion-button size="small" fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ personaId: p.id }">Kardex de afiliados</ion-button>
+            <ion-button size="small" fill="outline" routerLink="/afiliacion/verificar-derechos"
+                        [queryParams]="{ personaId: p.id, imprimirInforme: 1 }">
+              <ion-icon slot="start" name="document-text-outline" aria-hidden="true"></ion-icon>
+              Informe de Vigencia de Derechos
+            </ion-button>
             <ion-button size="small" fill="outline" routerLink="/afiliacion/reportes" [queryParams]="{ titularId: p.id, origen: 'titular' }">Reporte familiar</ion-button>
             <ion-button size="small" fill="outline" (click)="cambiarEmpleador()">
               <ion-icon slot="start" name="swap-horizontal-outline"></ion-icon>Cambiar empleador

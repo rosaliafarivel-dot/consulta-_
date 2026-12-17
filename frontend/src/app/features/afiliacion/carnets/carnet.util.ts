@@ -31,6 +31,7 @@ export interface DatosCarnet {
   empresa: string | null;
   numeroPatronal: string | null;
   direccion: string | null;
+  correo?: string | null;
   /** Teléfono que el operador puede confirmar para este carnet. */
   telefonoReferencia: string | null;
   /** Solo en el carnet de beneficiario. */
@@ -139,6 +140,7 @@ function armar(
     empresa: empleador,
     numeroPatronal: afiliacion?.numeroPatronal ?? afiliacion?.empleador?.numeroPatronal ?? null,
     direccion: p.direccion?.trim() || null,
+    ...(p.correoContacto?.trim() ? { correo: p.correoContacto.trim() } : {}),
     telefonoReferencia: [c.telefonoEmergencia, p.telefonoMovil, p.telefono]
       .map(valor => valor?.trim() || '')
       .find(telefonoReferenciaValido) ?? null,

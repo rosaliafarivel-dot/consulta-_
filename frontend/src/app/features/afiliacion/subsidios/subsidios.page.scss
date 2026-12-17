@@ -8,32 +8,6 @@
   p { margin: 6px 0 0; color: var(--text-secondary); }
 }
 
-.secciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-
-  button {
-    padding: 9px 14px;
-    border: 1px solid var(--glass-border-soft);
-    border-radius: 12px;
-    background: var(--surface-raised);
-    color: var(--text-secondary);
-    cursor: pointer;
-  }
-
-  button:hover:not(:disabled), .activa {
-    color: var(--ion-color-primary);
-    border-color: var(--ion-color-primary);
-    background: rgba(var(--ion-color-primary-rgb), .09);
-  }
-
-  button:focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; }
-  button:disabled { cursor: default; }
-  .activa { font-weight: 600; }
-}
-
 .panel {
   min-width: 0;
   border: 1px solid var(--glass-border-soft);

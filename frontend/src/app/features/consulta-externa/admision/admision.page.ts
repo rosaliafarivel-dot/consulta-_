@@ -22,7 +22,8 @@ interface FichaHoy {
   ci: string;
   tipo: 'titular' | 'beneficiario';
   consultorioNombre: string;
-  /** Habilitada = aún no admitida (estado 'confirmada'); deshabilitada = ya admitida ('atendida'). */
+  estadoEtiqueta: string;
+  /** Solo las citas sin ingreso de Recepción y aún confirmadas pueden iniciar atención. */
   habilitada: boolean;
 }
 
@@ -83,6 +84,10 @@ export class AdmisionPage implements OnInit {
     this.cargarFichasHoy();
   }
 
+  ionViewWillEnter(): void {
+    if (this.especialidadId) this.cargarFichasHoy();
+  }
+
   nombreEspecialidad(id: number | null): string {
     return this.especialidades.find(e => e.spc_id === id)?.spc_nombre ?? '';
   }
@@ -91,7 +96,7 @@ export class AdmisionPage implements OnInit {
     return codigoEspecialidad(this.especialidades, this.reservaHoy?.rsr_especialidad_id ?? this.especialidadId) !== CODIGO_ESPECIALIDAD.ODONTOLOGIA;
   }
 
-  /** Carga el listado de fichas (reservas) de hoy para la especialidad elegida. */
+  /** Carga las fichas de hoy y hace visible si Recepción ya registró la llegada. */
   private cargarFichasHoy(): void {
     if (!this.especialidadId) {
       this.fichasHoy = [];
@@ -103,7 +108,7 @@ export class AdmisionPage implements OnInit {
         .filter(r =>
           mismaEspecialidad(this.especialidades, r.rsr_especialidad_id, this.especialidadId) &&
           r.rsr_fecha === this.fechaValidacion &&
-          !r.rsr_fichaje_estado && (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
+          (r.rsr_estado === 'confirmada' || r.rsr_estado === 'atendida')
         )
         .sort((a, b) => a.rsr_hora.localeCompare(b.rsr_hora))
       ),
@@ -135,8 +140,20 @@ export class AdmisionPage implements OnInit {
       ci: p.numeroDocumento ?? 'S/D',
       tipo: p.rol === 'BENEFICIARIO' ? 'beneficiario' : 'titular',
       consultorioNombre: this.consultoriosMapa.get(r.rsr_consultorio_id)?.cns_nombre ?? '—',
-      habilitada: r.rsr_estado === 'confirmada'
+      estadoEtiqueta: this.estadoFicha(r),
+      habilitada: r.rsr_estado === 'confirmada' && !r.rsr_fichaje_estado
     };
+  }
+
+  private estadoFicha(reserva: Reserva): string {
+    const estados: Record<string, string> = {
+      ESPERA_SIGNOS: 'Recibido en recepción · espera signos',
+      ESPERA_CONSULTORIO: 'Recibido · espera consultorio',
+      EN_CONSULTA: 'Atención en curso',
+      FINALIZADA: 'Atención finalizada',
+    };
+    if (reserva.rsr_fichaje_estado) return estados[reserva.rsr_fichaje_estado] ?? 'Llegada registrada';
+    return reserva.rsr_estado === 'atendida' ? 'Admisión registrada' : 'Pendiente de admisión';
   }
 
   /** Selecciona directamente una ficha del listado (equivalente a encontrarla por CI, sin tipear). */
@@ -151,11 +168,11 @@ export class AdmisionPage implements OnInit {
     if (!this.reservaHoy || !this.persona) return;
 
     const alert = await this.alertController.create({
-      header: 'Confirmar admisión',
-      message: `¿Confirma que desea admitir a ${this.persona.nombreCompleto} a consulta de ${this.nombreEspecialidad(this.especialidadId)} (${this.reservaHoy.rsr_hora})?`,
+      header: 'Iniciar atención clínica',
+      message: `¿Confirma el ingreso de ${this.persona.nombreCompleto} a consulta de ${this.nombreEspecialidad(this.especialidadId)} (${this.reservaHoy.rsr_hora})? La llegada se registra en Recepción.`,
       buttons: [
         { text: 'Cancelar', role: 'cancel' },
-        { text: 'Admitir', role: 'confirm' }
+        { text: 'Iniciar atención', role: 'confirm' }
       ]
     });
     await alert.present();

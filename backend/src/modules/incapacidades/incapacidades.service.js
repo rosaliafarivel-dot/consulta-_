@@ -11,7 +11,7 @@ const id = (v, campo = 'El identificador') => { const n = Number(v); if (!Number
 
 const include = {
   persona: { select: { id: true, nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
-  empresa: { select: { id: true, razonSocial: true, nit: true } },
+  empresa: { select: { id: true, razonSocial: true, nit: true, numeroPatronal: true } },
   medico: { select: { id: true, nombre: true, apellidoPaterno: true, apellidoMaterno: true, registroProfesional: true } },
   tipoContingencia: true, diagnostico: true, altaMedica: true,
   calculos: { where: { reemplazadoPorId: null }, orderBy: { id: 'desc' }, take: 1 },
@@ -21,7 +21,7 @@ function nombre(p) { return p ? `${[p.primerApellido, p.segundoApellido].filter(
 function mapear(c, restringido = false) {
   const salida = {
     id: c.id, numeroCertificado: c.numeroCertificado, numeroFormulario: c.numeroFormulario,
-    personaId: c.personaId, asegurado: c.persona ? { id: c.persona.id, nombreCompleto: nombre(c.persona), documento: c.persona.numeroDocumento, matricula: c.persona.matricula } : null,
+    personaId: c.personaId, asegurado: c.persona ? { id: c.persona.id, nombreCompleto: nombre(c.persona), nombres: c.persona.nombres, apellidoPaterno: c.persona.primerApellido, apellidoMaterno: c.persona.segundoApellido, documento: c.persona.numeroDocumento, matricula: c.persona.matricula } : null,
     tipoBaja: c.tipoBaja, etapaMaternidad: c.etapaMaternidad,
     empresa: c.empresa, medico: c.medico, contingencia: c.tipoContingencia,
     fechaEmision: c.fechaEmision, fechaInicio: c.fechaInicio, fechaFin: c.fechaFin, cantidadDias: c.cantidadDias,
@@ -110,7 +110,18 @@ async function listar(filtro = {}) {
   if (filtro.estado) where.estado = String(filtro.estado);
   if (filtro.personaId) where.personaId = id(filtro.personaId, 'La persona');
   if (filtro.empresaId) where.empresaId = id(filtro.empresaId, 'La empresa');
-  const filas = await prisma.certificadoIncapacidad.findMany({ where, include, orderBy: { id: 'desc' }, take: 200 });
+  const solicitaPeriodo = filtro.gestion !== undefined || filtro.mes !== undefined;
+  if (solicitaPeriodo) {
+    const gestion = Number(filtro.gestion), mes = Number(filtro.mes);
+    if (!/^\d{4}$/.test(String(filtro.gestion ?? '')) || !Number.isInteger(gestion) || gestion < 1900 || gestion > 2100 ||
+        !Number.isInteger(mes) || mes < 1 || mes > 12) {
+      throw new ApiError(400, 'periodo_invalido', 'Seleccione una gestión y un mes válidos');
+    }
+    where.fechaEmision = { gte: new Date(Date.UTC(gestion, mes - 1, 1)), lt: new Date(Date.UTC(gestion, mes, 1)) };
+  }
+  const filas = await prisma.certificadoIncapacidad.findMany({
+    where, include, orderBy: { id: 'desc' }, ...(solicitaPeriodo ? {} : { take: 200 }),
+  });
   return filas.map(mapear);
 }
 async function obtener(certificadoId, restringido = false) {

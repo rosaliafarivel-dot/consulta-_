@@ -162,68 +162,96 @@
     </ng-container>
   </ng-container>
 
-  <section class="carnet-wrapper" *ngIf="vista === 'kardex' && asegurado">
-    <div class="carnet-toolbar">
-      <ion-button fill="clear" (click)="volverBusqueda()">
-        <ion-icon name="chevron-back" slot="start"></ion-icon> Volver a la búsqueda
-      </ion-button>
+  <section class="carnet-wrapper kardex-page" *ngIf="vista === 'kardex' && asegurado">
+    <div class="kardex-volver">
+      <ion-button fill="clear" (click)="volverBusqueda()">‹ Volver a la búsqueda</ion-button>
     </div>
-    <h1 class="page-titulo">Kardex de afiliados</h1>
-    <h2 class="carnet-titulo">{{ asegurado.nombreCompleto }}</h2>
-    <p>Matrícula {{ asegurado.matricula || 'sin registrar' }}</p>
-    <div class="cargando-contenedor" *ngIf="cargandoKardex" role="status">
-      <ion-spinner name="crescent"></ion-spinner> Cargando kardex
+
+    <header class="kardex-perfil">
+      <div class="kardex-avatar" aria-hidden="true">{{ inicialesNombre(asegurado.nombreCompleto) }}</div>
+      <div class="kardex-identidad">
+        <span class="kardex-eyebrow">Kardex de afiliados</span>
+        <h1>{{ asegurado.nombreCompleto }}</h1>
+        <div class="kardex-matricula">
+          <span>Matrícula <strong>{{ asegurado.matricula || 'Sin registrar' }}</strong></span>
+          <button type="button" *ngIf="asegurado.matricula" (click)="copiarMatricula()">Copiar matrícula</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="kardex-cargando" *ngIf="cargandoKardex" role="status">
+      <ion-spinner name="crescent"></ion-spinner><span>Cargando historial del afiliado…</span>
     </div>
-    <div class="sin-resultados" *ngIf="errorKardex">
-      <p>No se pudo consultar el kardex.</p>
+    <div class="kardex-error" *ngIf="errorKardex" role="alert">
+      <p>No se pudo consultar el Kardex.</p>
       <ion-button size="small" fill="outline" (click)="cargarKardex()">Reintentar</ion-button>
     </div>
+
     <ng-container *ngIf="kardex as historial">
-      <h3 class="seccion-titulo">Afiliaciones</h3>
-      <ion-list *ngIf="historial.afiliaciones.length; else sinAfiliaciones">
-        <ion-item *ngFor="let a of historial.afiliaciones">
-          <ion-label>
-            <h4>{{ condicionLabel(a.condicion) }}<ng-container *ngIf="a.empleador"> · {{ a.empleador.razonSocial }}</ng-container></h4>
-            <p>{{ a.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ a.fechaFin ? (a.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }} · {{ a.estado }}</p>
+      <div class="kardex-resumen" aria-label="Resumen del historial">
+        <article class="kardex-stat">
+          <strong>{{ afiliacionesActivas(historial) }}</strong><span>Afiliaciones activas</span>
+        </article>
+        <article class="kardex-stat">
+          <strong>{{ historial.relaciones.length }}</strong><span>Relaciones familiares</span>
+        </article>
+        <article class="kardex-stat">
+          <strong>{{ historial.bajas.length }}</strong><span>Bajas del titular</span>
+        </article>
+        <article class="kardex-stat">
+          <strong>{{ historial.totales.titular }}</strong><span>Carnets del titular</span>
+        </article>
+      </div>
+
+      <section class="kardex-seccion" aria-labelledby="kardex-afiliaciones">
+        <h2 id="kardex-afiliaciones"><span>Afiliaciones</span><em>{{ historial.afiliaciones.length }}</em></h2>
+        <article class="kardex-item" *ngFor="let a of historial.afiliaciones">
+          <div class="kardex-item-info">
+            <h3><span class="kardex-tipo">{{ condicionLabel(a.condicion) }}</span>{{ a.empleador?.razonSocial || 'Sin empleador registrado' }}</h3>
+            <p>{{ a.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ a.fechaFin ? (a.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }}</p>
             <p *ngIf="a.regional">Regional {{ a.regional }}</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
-      <ng-template #sinAfiliaciones><p>Sin afiliaciones registradas.</p></ng-template>
+          </div>
+          <span class="kardex-estado" [class.kardex-estado--inactivo]="a.estado !== 'ACTIVA'">{{ a.estado }}</span>
+        </article>
+        <div class="kardex-vacio" *ngIf="!historial.afiliaciones.length">Sin afiliaciones registradas.</div>
+      </section>
 
-      <h3 class="seccion-titulo">Relaciones familiares</h3>
-      <ion-list *ngIf="historial.relaciones.length; else sinRelaciones">
-        <ion-item *ngFor="let r of historial.relaciones">
-          <ion-label>
-            <h4>{{ r.beneficiarioNombre }} · {{ relacionLabel(r.parentesco) }}</h4>
-            <p>{{ r.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ r.fechaFin ? (r.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }} · {{ r.estado }}</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
-      <ng-template #sinRelaciones><p>Sin vínculos registrados.</p></ng-template>
+      <section class="kardex-seccion" aria-labelledby="kardex-relaciones">
+        <h2 id="kardex-relaciones"><span>Relaciones familiares</span><em>{{ historial.relaciones.length }}</em></h2>
+        <article class="kardex-item" *ngFor="let r of historial.relaciones">
+          <div class="kardex-item-info">
+            <h3>{{ r.beneficiarioNombre }} <span class="kardex-tipo">{{ relacionLabel(r.parentesco) }}</span></h3>
+            <p>{{ r.fechaInicio | date:'dd/MM/yyyy':'UTC' }} a {{ r.fechaFin ? (r.fechaFin | date:'dd/MM/yyyy':'UTC') : 'la fecha' }}</p>
+          </div>
+          <span class="kardex-estado" [class.kardex-estado--inactivo]="r.estado !== 'VALIDADA'">{{ r.estado }}</span>
+        </article>
+        <div class="kardex-vacio" *ngIf="!historial.relaciones.length">Sin vínculos familiares registrados.</div>
+      </section>
 
-      <h3 class="seccion-titulo">Bajas del titular</h3>
-      <ion-list *ngIf="historial.bajas.length; else sinBajas">
-        <ion-item *ngFor="let baja of historial.bajas">
-          <ion-label>
-            <h4>{{ baja.fechaHechoGenerador | date:'dd/MM/yyyy':'UTC' }} · {{ baja.estado }}</h4>
-            <p>{{ baja.causal.split('_').join(' ') }}</p>
+      <section class="kardex-seccion" aria-labelledby="kardex-bajas">
+        <h2 id="kardex-bajas"><span>Bajas del titular</span><em>{{ historial.bajas.length }}</em></h2>
+        <article class="kardex-item" *ngFor="let baja of historial.bajas">
+          <div class="kardex-item-info">
+            <h3>{{ baja.causal.split('_').join(' ') }}</h3>
+            <p>{{ baja.fechaHechoGenerador | date:'dd/MM/yyyy':'UTC' }} · {{ baja.estado }}</p>
             <p *ngIf="baja.cesantiaHasta">Cesantía hasta {{ baja.cesantiaHasta | date:'dd/MM/yyyy':'UTC' }}</p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
-      <ng-template #sinBajas><p>Sin bajas registradas.</p></ng-template>
+          </div>
+          <span class="kardex-estado kardex-estado--inactivo">{{ baja.estado }}</span>
+        </article>
+        <div class="kardex-vacio" *ngIf="!historial.bajas.length"><span aria-hidden="true">✓</span>Sin bajas registradas.</div>
+      </section>
 
-      <h3 class="seccion-titulo">Carnets emitidos</h3>
-      <p>{{ conteos?.titular || 0 }} del titular · {{ conteos?.grupo || 0 }} en total para este grupo familiar</p>
-      <ion-list aria-label="Emisiones recientes" *ngIf="historial.emisiones.length">
-        <ion-item *ngFor="let emision of historial.emisiones">
-          <ion-label>
-            <h4>{{ numeroEmision(emision.gestion, emision.numero) }} · {{ emision.nombreCompleto }}</h4>
+      <section class="kardex-seccion" aria-labelledby="kardex-carnets">
+        <h2 id="kardex-carnets"><span>Carnets emitidos</span><em>{{ historial.emisiones.length }}</em></h2>
+        <p class="kardex-nota">{{ historial.totales.titular }} del titular · {{ historial.totales.grupo }} en total para este grupo familiar</p>
+        <article class="kardex-item" *ngFor="let emision of historial.emisiones">
+          <div class="kardex-item-info">
+            <h3>{{ numeroEmision(emision.gestion, emision.numero) }} · {{ emision.nombreCompleto }}</h3>
             <p>{{ emision.emitidoEn | date:'dd/MM/yyyy HH:mm' }}<ng-container *ngIf="emision.matricula"> · {{ emision.matricula }}</ng-container></p>
-          </ion-label>
-        </ion-item>
-      </ion-list>
+          </div>
+        </article>
+        <div class="kardex-vacio" *ngIf="!historial.emisiones.length">Sin carnets emitidos para este grupo familiar.</div>
+      </section>
     </ng-container>
   </section>
 

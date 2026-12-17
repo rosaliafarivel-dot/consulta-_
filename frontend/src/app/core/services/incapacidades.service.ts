@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, catchError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -8,8 +8,9 @@ export interface Incapacidad {
   id: number; numeroCertificado: string; numeroFormulario?: string | null; estado: string;
   fechaEmision?: string; fechaInicio: string; fechaFin: string; cantidadDias: number;
   tipoBaja?: string | null; etapaMaternidad?: string | null; tipoContingenciaId?: number; diagnosticoTexto?: string | null; observacion?: string | null;
-  asegurado?: { nombreCompleto: string; documento?: string | null; matricula?: string | null } | null;
-  empresa?: { razonSocial: string; nit?: string | null } | null;
+  asegurado?: { nombreCompleto: string; nombres?: string; apellidoPaterno?: string | null; apellidoMaterno?: string | null; documento?: string | null; matricula?: string | null } | null;
+  empresa?: { razonSocial: string; nit?: string | null; numeroPatronal?: string | null } | null;
+  calculoVigente?: { salarioBase?: number | string | null; montoTotal?: number | string | null } | null;
   medico?: { id: number; nombre: string; apellidoPaterno?: string | null; apellidoMaterno?: string | null; registroProfesional?: string | null } | null;
   contingencia?: { id: number; codigo: string; nombre: string } | null; accionesPosibles: string[];
 }
@@ -29,7 +30,11 @@ export class IncapacidadesService {
     return this.http.get<{ data: { id: number | null; razonSocial: string; origen: string } | null }>(
       `${this.base}/asegurados/${id}/empresa`).pipe(map(r => r.data));
   }
-  listar(): Observable<Incapacidad[]> { return this.http.get<{ data: Incapacidad[] }>(this.base).pipe(map(r => r.data)); }
+  listar(gestion?: number, mes?: number): Observable<Incapacidad[]> {
+    let params = new HttpParams();
+    if (gestion != null && mes != null) params = params.set('gestion', gestion).set('mes', mes);
+    return this.http.get<{ data: Incapacidad[] }>(this.base, { params }).pipe(map(r => r.data));
+  }
   reporteMensual(gestion: number, mes: number) {
     return this.http.get(this.base + '/reportes/mensual.xlsx', {
       params: { gestion, mes }, responseType: 'blob',

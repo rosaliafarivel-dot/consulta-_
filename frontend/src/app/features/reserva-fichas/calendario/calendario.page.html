@@ -187,7 +187,6 @@
             <ion-icon slot="start" name="calendar-outline"></ion-icon>Reprogramar
           </ion-button>
           <ion-button expand="block" color="primary" (click)="cambiarEstado('confirmada')" *ngIf="r.rsr_estado === 'pendiente'">Confirmar</ion-button>
-          <ion-button expand="block" color="success" (click)="cambiarEstado('atendida')" *ngIf="esReprogramable(r.rsr_estado)">Marcar como atendida</ion-button>
           <ion-button expand="block" fill="outline" color="dark" (click)="marcarNoAsistio()" *ngIf="esReprogramable(r.rsr_estado)">Marcar como no asistió</ion-button>
           <ion-button expand="block" fill="outline" color="danger" (click)="cambiarEstado('cancelada')" *ngIf="esReprogramable(r.rsr_estado)">Cancelar cita</ion-button>
         </div>

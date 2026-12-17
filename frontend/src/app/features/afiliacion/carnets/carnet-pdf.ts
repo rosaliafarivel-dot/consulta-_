@@ -38,19 +38,6 @@ function dibujarFoto(doc: Doc, dataUrl: string): void {
   doc.roundedRect(x, y, ancho, alto, radio, radio, 'S');
 }
 
-function dibujarFechas(doc: Doc, datos: DatosCarnet): void {
-  const texto = `Fecha de baja: ${datos.fechaBaja || '—'}   ·   Fecha de cesantía: ${datos.fechaCesantia || '—'}`;
-  let tam = 6;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(...AZUL);
-  doc.setFontSize(tam);
-  while (doc.getTextWidth(texto) > 79 && tam > 4.5) {
-    tam -= 0.25;
-    doc.setFontSize(tam);
-  }
-  doc.text(texto, ANCHO / 2, 30, { align: 'center' });
-}
-
 function marcarVistaPrevia(doc: Doc): void {
   doc.saveGraphicsState();
   doc.setGState(doc.GState({ opacity: 0.26 }));
@@ -84,7 +71,6 @@ export function construirPdf(
 
     doc.addPage([ANCHO, ALTO], 'landscape');
     doc.addImage(fondo?.reverso ?? recursos.fondoReverso, 'JPEG', 0, 0, ANCHO, ALTO);
-    dibujarFechas(doc, datos);
     if (vistaPrevia) marcarVistaPrevia(doc);
   });
 
