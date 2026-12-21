@@ -158,7 +158,26 @@ function variantesIdentificadorPatronal(valor) {
   const limpio = original.replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '');
   const sinGuiones = limpio.replace(/-/g, '');
   const conGuionesCsc = sinGuiones.replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3');
-  const candidatos = [...new Set([original, limpio, sinGuiones, conGuionesCsc].filter(Boolean))];
+  const extras = [];
+  const match4 = /^(\d{3})-(\d{2})-(\d{4})$/.exec(limpio) || /^(\d{3})(\d{2})(\d{4})$/.exec(sinGuiones);
+  if (match4) {
+    extras.push(`${match4[1]}-${match4[2]}-${match4[3]}`);
+    extras.push(`${match4[1]}${match4[2]}${match4[3]}`);
+    if (match4[3].startsWith('0')) {
+      const tres = match4[3].slice(1);
+      extras.push(`${match4[1]}-${match4[2]}-${tres}`);
+      extras.push(`${match4[1]}${match4[2]}${tres}`);
+    }
+  }
+  const match3 = /^(\d{3})-(\d{2})-(\d{3})$/.exec(limpio) || /^(\d{3})(\d{2})(\d{3})$/.exec(sinGuiones);
+  if (match3) {
+    extras.push(`${match3[1]}-${match3[2]}-${match3[3]}`);
+    extras.push(`${match3[1]}${match3[2]}${match3[3]}`);
+    const cuatro = `0${match3[3]}`;
+    extras.push(`${match3[1]}-${match3[2]}-${cuatro}`);
+    extras.push(`${match3[1]}${match3[2]}${cuatro}`);
+  }
+  const candidatos = [...new Set([original, limpio, sinGuiones, conGuionesCsc, ...extras].filter(Boolean))];
   return { original, limpio, sinGuiones, conGuionesCsc, candidatos };
 }
 
@@ -321,19 +340,63 @@ async function buscarEmpresaParaPortal({ numeroPatronal, nit } = {}) {
 
   if (!empresa && infoPatronal.sinGuiones && typeof prisma.empresa.findMany === 'function') {
     const conAcceso = await prisma.empresa.findMany({
-      where: { accesoPortal: { isNot: null } },
       include: { accesoPortal: true },
     });
-    const buscado = infoPatronal.sinGuiones.toUpperCase();
+    const candidatosUpper = new Set(infoPatronal.candidatos.map(c => variantesIdentificadorPatronal(c).sinGuiones.toUpperCase()));
     empresa = conAcceso.find(item => {
       const pEmpresa = variantesIdentificadorPatronal(item.numeroPatronal).sinGuiones.toUpperCase();
       const pAcceso = variantesIdentificadorPatronal(item.accesoPortal?.numeroPatronal).sinGuiones.toUpperCase();
       const nEmpresa = variantesIdentificadorPatronal(item.nit).sinGuiones.toUpperCase();
-      return buscado === pEmpresa || buscado === pAcceso || buscado === nEmpresa;
+      return candidatosUpper.has(pEmpresa) || candidatosUpper.has(pAcceso) || candidatosUpper.has(nEmpresa);
     }) || null;
   }
 
   return empresa;
+}
+
+async function registrarNuevoAcceso({ numeroPatronal, nit, contrasena } = {}) {
+  const infoPatronal = variantesIdentificadorPatronal(numeroPatronal);
+  const infoNit = variantesIdentificadorPatronal(nit);
+  if (!infoPatronal.original && !infoNit.original) {
+    falla('Indique el Número Patronal asignado en Afiliaciones o su NIT.', 400);
+  }
+  validarContrasenaNueva(contrasena);
+
+  const empresa = await buscarEmpresaParaPortal({ numeroPatronal, nit });
+  if (!empresa || !empresaVigente(empresa.estado)) {
+    falla('No se encontró una empresa activa con ese Número Patronal o NIT en Afiliaciones.', 404);
+  }
+  const nitEntrada = infoNit.sinGuiones;
+  const nitEmpresa = variantesIdentificadorPatronal(empresa.nit).sinGuiones;
+  if (nitEntrada && nitEmpresa && nitEmpresa !== nitEntrada) {
+    falla('El NIT ingresado no corresponde al Número Patronal indicado.', 400);
+  }
+  if (empresa.accesoPortal) {
+    falla('Esta empresa ya tiene una cuenta activa en el Portal. Ingrese con su contraseña o use «Recuperar contraseña».', 409);
+  }
+
+  const patronalFinal = empresa.numeroPatronal || infoPatronal.conGuionesCsc || infoPatronal.limpio;
+  const passwordHash = await bcrypt.hash(contrasena, 12);
+  const creado = await prisma.accesoPortal.create({
+    data: {
+      empresaId: empresa.id,
+      numeroPatronal: patronalFinal,
+      passwordHash,
+      debeCambiarPassword: false,
+      activo: true,
+      version: 1,
+    },
+  });
+
+  const [congelamiento, procesoCoactivo] = await Promise.all([
+    obtenerCongelamientoActivo(empresa.id),
+    obtenerProcesoCoactivoActivo(empresa.id),
+  ]);
+  return {
+    ok: true,
+    mensaje: 'Cuenta patronal activada correctamente.',
+    ...sesion({ ...creado, empresa, congelamiento, procesoCoactivo }),
+  };
 }
 
 function limpiarCodigosExpirados(ahora) {
@@ -496,6 +559,7 @@ function bloquearSiProcesoCoactivo(req, res, next) {
 
 module.exports = {
   autenticar,
+  registrarNuevoAcceso,
   solicitarRecuperacion,
   confirmarRecuperacion,
   identidad,

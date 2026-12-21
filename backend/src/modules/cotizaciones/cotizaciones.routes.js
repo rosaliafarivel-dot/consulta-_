@@ -247,6 +247,7 @@ portalEmpleador.get('/integracion-estado', (_req, res) => {
   });
 });
 portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmpleadorPortal);
+portalEmpleador.post('/registro-nuevo', acceso.limitarIntentos, controller.registrarNuevoAccesoPortal);
 portalEmpleador.post('/recuperar-password/solicitar', acceso.limitarIntentos, controller.solicitarRecuperacionPortal);
 portalEmpleador.post('/recuperar-password/confirmar', acceso.limitarIntentos, controller.confirmarRecuperacionPortal);
 const asyncPortal = require('../../middleware/async-handler');

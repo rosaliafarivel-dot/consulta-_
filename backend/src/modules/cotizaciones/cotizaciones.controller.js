@@ -46,6 +46,10 @@ const buscarPlanillaPorCutPropia = asyncHandler(async (req, res) => {
   res.json({ data: await service.buscarPlanillaPorCutPropia(codigo, req.portal.empresaId) });
 });
 
+const registrarNuevoAccesoPortal = asyncHandler(async (req, res) => {
+  res.status(201).json({ data: await service.registrarNuevoAccesoPortal(req.body || {}) });
+});
+
 const solicitarRecuperacionPortal = asyncHandler(async (req, res) => {
   res.json({ data: await service.solicitarRecuperacionPortal(req.body || {}) });
 });
@@ -419,6 +423,7 @@ module.exports = {
   listarSanciones,
   buscarPlanillaPorCut,
   buscarPlanillaPorCutPropia,
+  registrarNuevoAccesoPortal,
   solicitarRecuperacionPortal,
   confirmarRecuperacionPortal,
   cambiarPasswordPortal,

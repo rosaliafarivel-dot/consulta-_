@@ -380,6 +380,10 @@ async function cambiarPasswordPortal(body, token) {
   return require('../gestion-planillas/acceso-portal').cambiarPassword(body, token);
 }
 
+function registrarNuevoAccesoPortal(body) {
+  return require('../gestion-planillas/acceso-portal').registrarNuevoAcceso(body);
+}
+
 function solicitarRecuperacionPortal(body) {
   return require('../gestion-planillas/acceso-portal').solicitarRecuperacion(body);
 }
@@ -5052,6 +5056,7 @@ module.exports = {
   calcularLiquidacionNominaDigital,
   autenticarEmpleadorPortal,
   cambiarPasswordPortal,
+  registrarNuevoAccesoPortal,
   solicitarRecuperacionPortal,
   confirmarRecuperacionPortal,
   buscarPlanillaPorCut,
