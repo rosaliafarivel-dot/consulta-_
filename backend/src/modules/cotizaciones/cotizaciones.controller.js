@@ -41,6 +41,19 @@ const buscarPlanillaPorCut = asyncHandler(async (req, res) => {
   res.json({ data: await service.buscarPlanillaPorCut(codigo) });
 });
 
+const buscarPlanillaPorCutPropia = asyncHandler(async (req, res) => {
+  const codigo = req.params.codigo || req.query.cut || req.query.codigo;
+  res.json({ data: await service.buscarPlanillaPorCutPropia(codigo, req.portal.empresaId) });
+});
+
+const solicitarRecuperacionPortal = asyncHandler(async (req, res) => {
+  res.json({ data: await service.solicitarRecuperacionPortal(req.body || {}) });
+});
+
+const confirmarRecuperacionPortal = asyncHandler(async (req, res) => {
+  res.json({ data: await service.confirmarRecuperacionPortal(req.body || {}) });
+});
+
 const cambiarPasswordPortal = asyncHandler(async (req, res) => {
   res.json({ data: await service.cambiarPasswordPortal(req.body || {}, require('../gestion-planillas/acceso-portal').tokenDe(req)) });
 });
@@ -405,6 +418,9 @@ module.exports = {
   crearInformeCoactivo,
   listarSanciones,
   buscarPlanillaPorCut,
+  buscarPlanillaPorCutPropia,
+  solicitarRecuperacionPortal,
+  confirmarRecuperacionPortal,
   cambiarPasswordPortal,
   // Portal del Empleador
   autenticarEmpleadorPortal,

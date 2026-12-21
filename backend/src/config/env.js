@@ -13,7 +13,9 @@ module.exports = {
   databaseUrl: required('DATABASE_URL'),
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
-  corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4211',
+  corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:4211').includes(',')
+    ? process.env.CORS_ORIGIN.split(',').map(s => s.trim()).filter(Boolean)
+    : (process.env.CORS_ORIGIN || 'http://localhost:4211'),
   deepseek: {
     apiKey: process.env.DEEPSEEK_API_KEY || '',
     baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
