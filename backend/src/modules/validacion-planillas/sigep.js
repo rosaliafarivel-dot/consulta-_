@@ -355,7 +355,9 @@ function textoUnicoFila(fila, maxCol = 20) {
 }
 
 function parsearEstructuraProgramatica(texto) {
-  const limpio = String(texto || '').replace(/estructura\s+prog(?:\.|ram[aá]tica)?\s*:?/gi, ' ');
+  const limpio = String(texto || '')
+    .replace(/estructura\s+prog(?:\.|ram[aá]tica)?\s*:?/gi, ' ')
+    .replace(/act\s*\/\s*fuente\s*\/\s*org\.?\s*:?/gi, ' ');
   const mUe = /\bUE\s*[:=]\s*([^|\n/]+)/i.exec(limpio);
   const mProg = /\bProg(?:rama)?\s*[:=]\s*([^|\n/]+)/i.exec(limpio);
   const mProy = /\bProy(?:ecto)?\s*[:=]\s*([^|\n/]+)/i.exec(limpio);

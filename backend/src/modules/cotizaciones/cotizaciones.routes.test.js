@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
 
 jest.mock('../../config/prisma-client', () => ({
-  accesoPortal: { findUnique: jest.fn(), findFirst: jest.fn() },
+  accesoPortal: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn(), updateMany: jest.fn() },
   declaracionGestion: {
     findMany: jest.fn().mockResolvedValue([]),
     findUnique: jest.fn().mockResolvedValue(null),
@@ -717,6 +717,90 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
     prisma.matrizControlAportes.findMany.mockResolvedValueOnce([]);
     const histRes = await request(app).get('/api/portal-empleador/empresas/1/mis-declaraciones').set('Authorization', `Bearer ${tokenPortal}`);
     expect(histRes.status).toBe(200);
+  });
+
+  test('POST /api/portal-empleador/registro-nuevo activa cuenta por Número Patronal y rechaza si ya existe (409)', async () => {
+    const nuevaEmpresa = {
+      id: 77,
+      razonSocial: 'Nueva Empresa SRL',
+      nit: '7788990011',
+      numeroPatronal: '730-01-0077',
+      tipoEmpleador: 'PRIVADO',
+      estado: 'alta',
+      accesoPortal: null,
+    };
+    prisma.empresa.findFirst.mockResolvedValueOnce(nuevaEmpresa);
+    prisma.accesoPortal.create.mockResolvedValueOnce({
+      empresaId: 77,
+      numeroPatronal: '730-01-0077',
+      debeCambiarPassword: false,
+      activo: true,
+      version: 1,
+    });
+
+    const okRes = await request(app)
+      .post('/api/portal-empleador/registro-nuevo')
+      .send({ numeroPatronal: '730010077', contrasena: 'NuevaClave2026!' });
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.data.token).toBeDefined();
+    expect(okRes.body.data.empresa.numeroPatronal).toBe('730-01-0077');
+
+    prisma.empresa.findFirst.mockResolvedValueOnce({
+      ...nuevaEmpresa,
+      accesoPortal: { empresaId: 77, numeroPatronal: '730-01-0077', activo: true, version: 1 },
+    });
+    const dupRes = await request(app)
+      .post('/api/portal-empleador/registro-nuevo')
+      .send({ numeroPatronal: '730-01-0077', contrasena: 'NuevaClave2026!' });
+    expect(dupRes.status).toBe(409);
+  });
+
+  test('recuperación de contraseña valida correo de Afiliaciones y restablece clave con código', async () => {
+    const empConCorreo = {
+      id: 88,
+      razonSocial: 'Empresa Correo SRL',
+      nit: '8899001122',
+      numeroPatronal: '730-01-0088',
+      tipoEmpleador: 'PRIVADO',
+      estado: 'alta',
+      correoOficial: 'planillas@empresacorreo.bo',
+      correoRepresentante: null,
+      correoNotificaciones: null,
+      accesoPortal: { empresaId: 88, numeroPatronal: '730-01-0088', activo: true, version: 1 },
+    };
+
+    prisma.empresa.findFirst.mockResolvedValueOnce(empConCorreo);
+    const badMail = await request(app)
+      .post('/api/portal-empleador/recuperar-password/solicitar')
+      .send({ numeroPatronal: '730-01-0088', correo: 'otro@ajeno.bo' });
+    expect(badMail.status).toBe(403);
+
+    prisma.empresa.findFirst.mockResolvedValueOnce(empConCorreo);
+    const solRes = await request(app)
+      .post('/api/portal-empleador/recuperar-password/solicitar')
+      .send({ numeroPatronal: '730-01-0088', correo: 'PLANILLAS@empresacorreo.bo' });
+    expect(solRes.status).toBe(200);
+    expect(solRes.body.data.codigoPrueba).toMatch(/^\d{6}$/);
+
+    prisma.empresa.findFirst.mockResolvedValueOnce(empConCorreo);
+    prisma.accesoPortal.updateMany.mockResolvedValueOnce({ count: 1 });
+    prisma.accesoPortal.findUnique.mockResolvedValueOnce({
+      empresaId: 88,
+      numeroPatronal: '730-01-0088',
+      debeCambiarPassword: false,
+      activo: true,
+      version: 2,
+    });
+    const confRes = await request(app)
+      .post('/api/portal-empleador/recuperar-password/confirmar')
+      .send({
+        numeroPatronal: '730-01-0088',
+        correo: 'planillas@empresacorreo.bo',
+        codigo: solRes.body.data.codigoPrueba,
+        passwordNuevo: 'ClaveRecuperada2026!',
+      });
+    expect(confRes.status).toBe(200);
+    expect(confRes.body.data.token).toBeDefined();
   });
 
 });

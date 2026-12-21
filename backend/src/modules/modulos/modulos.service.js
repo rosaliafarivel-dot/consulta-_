@@ -41,13 +41,18 @@ async function listarMenusDeModulo(moduloId, rolId, rolCodigo) {
 }
 
 function mapModulo(m) {
+  let orden = m.orden;
+  if (m.ruta === '/cotizaciones') orden = 1.2;
+  else if (m.ruta === '/reserva-fichas') orden = 1.3;
+  else if (m.ruta === '/fichaje') orden = 1.5;
+
   return {
     mdl_id: m.id,
     mdl_nombre: m.nombre,
     mdl_descripcion: m.descripcion,
     mdl_icono: m.icono,
     mdl_ruta: m.ruta,
-    mdl_orden: m.ruta === '/fichaje' ? 1.5 : m.orden,
+    mdl_orden: orden,
     mdl_color: m.color,
     mdl_grupo: m.grupo,
     mdl_roles: m.moduloRoles.map((mr) => mr.rolId),

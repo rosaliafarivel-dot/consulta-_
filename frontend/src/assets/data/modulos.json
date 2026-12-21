@@ -17,6 +17,22 @@
       "mdl_activo": true
     },
     {
+      "mdl_id": 45,
+      "mdl_nombre": "Cotizaciones y Mora",
+      "mdl_descripcion": "Planillas de aportes, reportes de mora, convenios de pago y gestión documental",
+      "mdl_icono": "cash-outline",
+      "mdl_ruta": "/cotizaciones",
+      "mdl_orden": 2,
+      "mdl_color": "#0F766E",
+      "mdl_roles": [
+        1,
+        2,
+        6
+      ],
+      "mdl_grupo": "EMR",
+      "mdl_activo": true
+    },
+    {
       "mdl_id": 3,
       "mdl_nombre": "Reserva de Fichas",
       "mdl_descripcion": "Programación y reserva de citas médicas",
@@ -72,7 +88,7 @@
       "mdl_descripcion": "Hospitalización, camas y evolución clínica",
       "mdl_icono": "bed-outline",
       "mdl_ruta": "/internacion",
-      "mdl_orden": 6,
+      "mdl_orden": 7,
       "mdl_color": "#795548",
       "mdl_roles": [
         1,
@@ -88,7 +104,7 @@
       "mdl_descripcion": "Triaje y atención de urgencias",
       "mdl_icono": "alert-circle-outline",
       "mdl_ruta": "/emergencias",
-      "mdl_orden": 7,
+      "mdl_orden": 8,
       "mdl_color": "#F44336",
       "mdl_roles": [
         1,
@@ -104,7 +120,7 @@
       "mdl_descripcion": "Flota de ambulancias, personal y programación semanal de turnos",
       "mdl_icono": "car-outline",
       "mdl_ruta": "/ambulancias",
-      "mdl_orden": 8,
+      "mdl_orden": 9,
       "mdl_color": "#C62828",
       "mdl_roles": [
         1,
@@ -120,7 +136,7 @@
       "mdl_descripcion": "Programación y gestión quirúrgica",
       "mdl_icono": "cut-outline",
       "mdl_ruta": "/quirurgico",
-      "mdl_orden": 9,
+      "mdl_orden": 10,
       "mdl_color": "#FF5722",
       "mdl_roles": [
         1,
@@ -136,7 +152,7 @@
       "mdl_descripcion": "Unidad de Terapia Intensiva",
       "mdl_icono": "pulse-outline",
       "mdl_ruta": "/uti",
-      "mdl_orden": 10,
+      "mdl_orden": 11,
       "mdl_color": "#673AB7",
       "mdl_roles": [
         1,
@@ -152,7 +168,7 @@
       "mdl_descripcion": "Casos sociales de pacientes: valoración, seguimiento y derivación a redes de apoyo",
       "mdl_icono": "people-circle-outline",
       "mdl_ruta": "/trabajo-social",
-      "mdl_orden": 11,
+      "mdl_orden": 12,
       "mdl_color": "#5E35B1",
       "mdl_roles": [
         1,
@@ -352,7 +368,7 @@
       "mdl_descripcion": "Gestión unificada de vehículos, ambulancias, personal, servicios y rastreo GPS",
       "mdl_icono": "car-sport-outline",
       "mdl_ruta": "/vehiculos",
-      "mdl_orden": 8,
+      "mdl_orden": 9,
       "mdl_color": "#37474F",
       "mdl_roles": [
         1,
@@ -441,18 +457,6 @@
         2,
         6
       ],
-      "mdl_grupo": "EMR",
-      "mdl_activo": true
-    },
-    {
-      "mdl_id": 45,
-      "mdl_nombre": "Cotizaciones y Mora",
-      "mdl_descripcion": "Planillas de aportes, reportes de mora, convenios de pago y gestión documental",
-      "mdl_icono": "cash-outline",
-      "mdl_ruta": "/cotizaciones",
-      "mdl_orden": 6,
-      "mdl_color": "#0F766E",
-      "mdl_roles": [1],
       "mdl_grupo": "EMR",
       "mdl_activo": true
     }

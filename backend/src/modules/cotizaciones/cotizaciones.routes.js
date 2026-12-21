@@ -258,6 +258,61 @@ portalEmpleador.param('empresaId', (req, res, next) => acceso.limitarEmpresa(req
 portalEmpleador.post('/liquidacion/previsualizar', acceso.bloquearSiProcesoCoactivo, controller.previsualizarLiquidacionPortal);
 portalEmpleador.get('/eventos', asyncPortal((req, res) => require('../gestion-planillas/tiempo-real').emitir(req, res, async () => (await acceso.identidad(acceso.tokenDe(req))).empresaId)));
 portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data: { revision: await require('../gestion-planillas/tiempo-real').revision(req.portal.empresaId) } })));
+portalEmpleador.get('/notificaciones-notas', asyncPortal(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const prisma = require('../../config/prisma-client');
+  const empresaId = req.portal.empresaId;
+  const [avisos, cargos] = await Promise.all([
+    prisma.notaAviso.findMany({
+      where: { empresaId, estado: { not: 'ANULADA' } },
+      orderBy: [{ fechaEmision: 'desc' }, { id: 'desc' }],
+      take: 25,
+      select: {
+        id: true, numeroNota: true, fechaEmision: true, fechaVencimiento: true,
+        montoNotificado: true, estado: true, periodosDeudores: true, observaciones: true, creadoEn: true,
+      },
+    }),
+    prisma.notaCargo.findMany({
+      where: { empresaId, estado: { not: 'ANULADA' } },
+      orderBy: [{ fechaEmision: 'desc' }, { id: 'desc' }],
+      take: 25,
+      select: {
+        id: true, numeroNota: true, fechaEmision: true, periodoMora: true,
+        montoBase: true, recargo3Pct: true, totalConRecargo: true, estado: true, observaciones: true, creadoEn: true,
+      },
+    }),
+  ]);
+  const estadosPendientesAviso = new Set(['EMITIDA', 'NOTIFICADA', 'VENCIDA']);
+  const estadosPendientesCargo = new Set(['EMITIDA', 'NOTIFICADA', 'ESCALADA']);
+  const items = [
+    ...avisos.map(n => ({
+      tipo: 'NOTA_AVISO',
+      id: `aviso-${n.id}`,
+      numeroNota: n.numeroNota,
+      fechaEmision: n.fechaEmision,
+      fechaVencimiento: n.fechaVencimiento,
+      monto: Number(n.montoNotificado || 0),
+      estado: n.estado,
+      periodos: n.periodosDeudores || '',
+      observaciones: n.observaciones || '',
+      pendiente: estadosPendientesAviso.has(String(n.estado || '').toUpperCase()),
+    })),
+    ...cargos.map(n => ({
+      tipo: 'NOTA_CARGO',
+      id: `cargo-${n.id}`,
+      numeroNota: n.numeroNota,
+      fechaEmision: n.fechaEmision,
+      fechaVencimiento: null,
+      monto: Number(n.totalConRecargo || n.montoBase || 0),
+      estado: n.estado,
+      periodos: n.periodoMora || '',
+      observaciones: n.observaciones || '',
+      pendiente: estadosPendientesCargo.has(String(n.estado || '').toUpperCase()),
+    })),
+  ].sort((a, b) => new Date(b.fechaEmision).getTime() - new Date(a.fechaEmision).getTime());
+  const totalPendientes = items.filter(i => i.pendiente).length;
+  res.json({ data: { total: items.length, totalPendientes, items } });
+}));
 
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
@@ -304,6 +359,11 @@ portalEmpleador.get('/empresas/:empresaId/mis-declaraciones', controller.listarM
 portalEmpleador.get('/empresas/:empresaId/convenio-activo', controller.obtenerSenalConvenioPortal);
 portalEmpleador.post('/convenios/:id/cuotas/:cuotaId/documentos/orden-deposito', asyncPortal(async (req, res) => {
   const doc = await emitirConvenios().ordenCuota(req.params.id, req.params.cuotaId, req.body, { empresaPortalId: req.portal.empresaId });
+  registroDocumental().enviar(res, doc);
+}));
+portalEmpleador.get('/convenios/:id/cuotas/:cuotaId/documentos/orden-deposito', asyncPortal(async (req, res) => {
+  const datos = { fechaPago: req.query.fechaPago || req.query.fechaDeposito };
+  const doc = await emitirConvenios().ordenCuota(req.params.id, req.params.cuotaId, datos, { empresaPortalId: req.portal.empresaId });
   registroDocumental().enviar(res, doc);
 }));
 portalEmpleador.get('/empresas/:empresaId/habilitacion-convenio', controller.obtenerHabilitacionPlanillasEmpresa);

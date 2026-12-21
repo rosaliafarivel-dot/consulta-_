@@ -42,7 +42,8 @@ async function sustituirDocumentosPortal(tx, planillaId, motivo = 'Rectificació
 function urlPublica(uuid) {
   let url;
   try {
-    const base = process.env.DOCUMENTOS_URL_PUBLICA || (process.env.NODE_ENV !== 'production' && process.env.CORS_ORIGIN);
+    const corsBase = process.env.NODE_ENV !== 'production' && String(process.env.CORS_ORIGIN || '').split(',')[0].trim();
+    const base = process.env.DOCUMENTOS_URL_PUBLICA || corsBase;
     url = new URL(base);
   } catch {
     throw new ApiError(503, 'verificacion_sin_configurar', 'Configure la URL pública de verificación documental.');
