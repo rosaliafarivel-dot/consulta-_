@@ -231,7 +231,24 @@ const portalEmpleador = Router();
 const acceso = require('../gestion-planillas/acceso-portal');
 portalEmpleador.get('/sistema/referencia', controller.obtenerReferenciaAutoria);
 portalEmpleador.post('/sistema/referencia/alerta', acceso.limitarIntentos, controller.registrarAlertaAutoria);
+portalEmpleador.get('/integracion-estado', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    data: {
+      enabled: true,
+      configured: true,
+      connected: true,
+      mode: 'CONECTADO',
+      status: 'BACKEND_UNIFICADO',
+      remoteUrl: null,
+      message: 'Portal conectado directamente al backend unificado de INTEGRA.',
+      checkedAt: new Date().toISOString(),
+    },
+  });
+});
 portalEmpleador.post('/auth', acceso.limitarIntentos, controller.autenticarEmpleadorPortal);
+portalEmpleador.post('/recuperar-password/solicitar', acceso.limitarIntentos, controller.solicitarRecuperacionPortal);
+portalEmpleador.post('/recuperar-password/confirmar', acceso.limitarIntentos, controller.confirmarRecuperacionPortal);
 const asyncPortal = require('../../middleware/async-handler');
 portalEmpleador.get('/sesion', acceso.autenticarPeticion, (req, res) => res.json({ data: acceso.perfilEmpresa(req.portal) }));
 portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
@@ -243,6 +260,8 @@ portalEmpleador.get('/cambios', asyncPortal(async (req, res) => res.json({ data:
 
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
+portalEmpleador.get('/tramites/:codigo/planilla', controller.buscarPlanillaPorCutPropia);
+portalEmpleador.get('/planillas/buscar-cut/:codigo', controller.buscarPlanillaPorCutPropia);
 portalEmpleador.get('/tramites/:codigo/representante-pagador', asyncPortal(async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   res.json({ data: await require('../gestion-planillas/representante-pagador').consultar(req.portal.empresaId, req.params.codigo) });

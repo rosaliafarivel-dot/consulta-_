@@ -450,7 +450,7 @@
       "mdl_descripcion": "Planillas de aportes, reportes de mora, convenios de pago y gestión documental",
       "mdl_icono": "cash-outline",
       "mdl_ruta": "/cotizaciones",
-      "mdl_orden": 5,
+      "mdl_orden": 6,
       "mdl_color": "#0F766E",
       "mdl_roles": [1],
       "mdl_grupo": "EMR",

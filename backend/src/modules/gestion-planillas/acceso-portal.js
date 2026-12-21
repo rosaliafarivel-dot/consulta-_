@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../../config/prisma-client');
@@ -151,16 +152,69 @@ function sesion(a) {
   return { token: jwt.sign({ sub: `empleador-${e.id}`, empresaId: e.id, version: a.version, rolCodigo: 'PORTAL_EMPLEADOR' }, env.jwtSecret, { expiresIn: '8h', audience: 'portal-empleador' }),
     empresa, debeCambiarPassword, congelada, congelamiento, procesoCoactivo };
 }
+function variantesIdentificadorPatronal(valor) {
+  const original = typeof valor === 'string' ? valor.trim() : '';
+  if (!original) return { original: '', limpio: '', sinGuiones: '', conGuionesCsc: '', candidatos: [] };
+  const limpio = original.replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '');
+  const sinGuiones = limpio.replace(/-/g, '');
+  const conGuionesCsc = sinGuiones.replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3');
+  const candidatos = [...new Set([original, limpio, sinGuiones, conGuionesCsc].filter(Boolean))];
+  return { original, limpio, sinGuiones, conGuionesCsc, candidatos };
+}
+
 async function autenticar({ numeroPatronal, nit, contrasena } = {}) {
   if (typeof contrasena !== 'string' || !contrasena || Buffer.byteLength(contrasena) > 72) falla('Credenciales inválidas.', 401);
-  const patronal = typeof numeroPatronal === 'string' ? numeroPatronal.trim() : '';
-  const documento = typeof nit === 'string' ? nit.trim() : '';
-  if (!patronal && !documento) falla('Indique su número patronal o NIT.', 401);
-  let a = await prisma.accesoPortal.findFirst({ where: patronal ? { numeroPatronal: patronal } : { empresa: { nit: documento } }, include: { empresa: true } });
-  if (!a && patronal && !documento) a = await prisma.accesoPortal.findFirst({ where: { empresa: { nit: patronal } }, include: { empresa: true } });
-  const patronalConGuiones = patronal.replace(/^(\d{3})(\d{2})(\d{4})$/, '$1-$2-$3');
-  if (!a && patronalConGuiones !== patronal) {
-    a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: patronalConGuiones }, include: { empresa: true } });
+  const infoPatronal = variantesIdentificadorPatronal(numeroPatronal);
+  const infoNit = variantesIdentificadorPatronal(nit);
+  if (!infoPatronal.original && !infoNit.original) falla('Indique su número patronal o NIT.', 401);
+
+  let a = null;
+  const patronalBuscar = infoPatronal.original;
+  const documentoBuscar = infoNit.original;
+  if (patronalBuscar) {
+    a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: patronalBuscar }, include: { empresa: true } });
+    if (!a && infoPatronal.conGuionesCsc && infoPatronal.conGuionesCsc !== patronalBuscar) {
+      a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: infoPatronal.conGuionesCsc }, include: { empresa: true } });
+    }
+    if (!a && infoPatronal.sinGuiones && infoPatronal.sinGuiones !== patronalBuscar) {
+      a = await prisma.accesoPortal.findFirst({ where: { numeroPatronal: infoPatronal.sinGuiones }, include: { empresa: true } });
+    }
+    if (!a && !documentoBuscar) {
+      a = await prisma.accesoPortal.findFirst({ where: { empresa: { nit: patronalBuscar } }, include: { empresa: true } });
+    }
+  } else if (documentoBuscar) {
+    a = await prisma.accesoPortal.findFirst({ where: { empresa: { nit: documentoBuscar } }, include: { empresa: true } });
+  }
+
+  if (!a) {
+    const condiciones = [];
+    for (const candidato of infoPatronal.candidatos) {
+      condiciones.push({ numeroPatronal: { equals: candidato, mode: 'insensitive' } });
+      condiciones.push({ empresa: { numeroPatronal: { equals: candidato, mode: 'insensitive' } } });
+    }
+    const candidatosNit = [...new Set([
+      ...infoNit.candidatos,
+      ...(!infoNit.original ? [infoPatronal.original, infoPatronal.limpio, infoPatronal.sinGuiones] : []),
+    ].filter(Boolean))];
+    for (const doc of candidatosNit) {
+      condiciones.push({ empresa: { nit: doc } });
+    }
+    if (condiciones.length) {
+      a = await prisma.accesoPortal.findFirst({ where: { OR: condiciones }, include: { empresa: true } });
+    }
+  }
+  if (!a && infoPatronal.sinGuiones && typeof prisma.accesoPortal.findMany === 'function') {
+    const todosActivos = await prisma.accesoPortal.findMany({
+      where: { activo: true },
+      include: { empresa: true },
+    });
+    a = todosActivos.find(item => {
+      const pAcceso = variantesIdentificadorPatronal(item.numeroPatronal).sinGuiones.toUpperCase();
+      const pEmpresa = variantesIdentificadorPatronal(item.empresa?.numeroPatronal).sinGuiones.toUpperCase();
+      const nitEmpresa = variantesIdentificadorPatronal(item.empresa?.nit).sinGuiones.toUpperCase();
+      const buscado = infoPatronal.sinGuiones.toUpperCase();
+      return buscado === pAcceso || buscado === pEmpresa || buscado === nitEmpresa;
+    }) || null;
   }
   const claveValida = await bcrypt.compare(contrasena, a?.passwordHash || '');
   if (!a || !a.activo || !empresaVigente(a.empresa.estado) || !claveValida) falla('Credenciales inválidas o acceso patronal no habilitado.', 401);
@@ -194,6 +248,208 @@ async function cambiarPassword(body, token) {
   const cambio = await prisma.accesoPortal.updateMany({ where: { empresaId: a.empresaId, version: a.version }, data: { passwordHash, debeCambiarPassword: false, version: { increment: 1 } } });
   if (!cambio.count) falla('La credencial cambió. Inicie sesión nuevamente.', 409);
   return { ok: true, mensaje: 'Contraseña actualizada.', ...sesion({ ...a, passwordHash, debeCambiarPassword: false, version: a.version + 1 }) };
+}
+
+const CORREO_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EXPIRACION_RECUPERACION_MS = 15 * 60 * 1000;
+const codigosRecuperacion = new Map();
+
+function validarContrasenaNueva(clave) {
+  if (typeof clave !== 'string' || clave.length < 8 || Buffer.byteLength(clave) > 72) {
+    falla('La contraseña debe tener entre 8 y 72 caracteres.', 400);
+  }
+}
+
+function correosAfiliacionesDe(empresa) {
+  const candidatos = [empresa?.correoOficial, empresa?.correoRepresentante, empresa?.correoNotificaciones];
+  return [...new Set(
+    candidatos
+      .map(c => String(c || '').trim().toLowerCase())
+      .filter(c => CORREO_REGEX.test(c))
+  )];
+}
+
+function enmascararCorreo(correo) {
+  const [local, dominio] = String(correo || '').split('@');
+  if (!local || !dominio) return '***';
+  const visible = local.length <= 2 ? local[0] : `${local.slice(0, 2)}***`;
+  return `${visible}@${dominio}`;
+}
+
+async function enviarCorreoRecuperacion({ destinatario, asunto, mensaje }) {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    return { estado: 'SIMULADO' };
+  }
+  try {
+    const nodemailer = require('nodemailer');
+    const puerto = Number(process.env.SMTP_PORT || 587);
+    const transporte = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: puerto,
+      secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : puerto === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      connectionTimeout: 15000,
+    });
+    const remitente = process.env.SMTP_FROM || process.env.SMTP_USER || 'notificaciones@cscyra.local';
+    await transporte.sendMail({ from: remitente, to: destinatario, subject: asunto, text: mensaje });
+    return { estado: 'ENVIADO' };
+  } catch {
+    return { estado: 'FALLIDO' };
+  }
+}
+
+async function buscarEmpresaParaPortal({ numeroPatronal, nit } = {}) {
+  const infoPatronal = variantesIdentificadorPatronal(numeroPatronal);
+  const infoNit = variantesIdentificadorPatronal(nit);
+
+  const condiciones = [];
+  for (const candidato of infoPatronal.candidatos) {
+    condiciones.push({ numeroPatronal: { equals: candidato, mode: 'insensitive' } });
+    condiciones.push({ accesoPortal: { numeroPatronal: { equals: candidato, mode: 'insensitive' } } });
+  }
+  const candidatosNit = [...new Set([
+    ...infoNit.candidatos,
+    ...(!infoNit.original ? [infoPatronal.original, infoPatronal.limpio, infoPatronal.sinGuiones] : []),
+  ].filter(Boolean))];
+  for (const doc of candidatosNit) {
+    condiciones.push({ nit: doc });
+  }
+
+  let empresa = condiciones.length
+    ? await prisma.empresa.findFirst({ where: { OR: condiciones }, include: { accesoPortal: true } })
+    : null;
+
+  if (!empresa && infoPatronal.sinGuiones && typeof prisma.empresa.findMany === 'function') {
+    const conAcceso = await prisma.empresa.findMany({
+      where: { accesoPortal: { isNot: null } },
+      include: { accesoPortal: true },
+    });
+    const buscado = infoPatronal.sinGuiones.toUpperCase();
+    empresa = conAcceso.find(item => {
+      const pEmpresa = variantesIdentificadorPatronal(item.numeroPatronal).sinGuiones.toUpperCase();
+      const pAcceso = variantesIdentificadorPatronal(item.accesoPortal?.numeroPatronal).sinGuiones.toUpperCase();
+      const nEmpresa = variantesIdentificadorPatronal(item.nit).sinGuiones.toUpperCase();
+      return buscado === pEmpresa || buscado === pAcceso || buscado === nEmpresa;
+    }) || null;
+  }
+
+  return empresa;
+}
+
+function limpiarCodigosExpirados(ahora) {
+  for (const [empId, reg] of codigosRecuperacion) {
+    if (reg.expiresAt <= ahora) codigosRecuperacion.delete(empId);
+  }
+}
+
+async function solicitarRecuperacion({ numeroPatronal, nit, correo } = {}) {
+  const correoNorm = String(correo || '').trim().toLowerCase();
+  if (!CORREO_REGEX.test(correoNorm)) falla('Ingrese un correo electrónico válido.', 400);
+  if (!String(numeroPatronal || '').trim() && !String(nit || '').trim()) {
+    falla('Indique su Número Patronal o NIT.', 400);
+  }
+
+  const empresa = await buscarEmpresaParaPortal({ numeroPatronal, nit });
+  if (!empresa || !empresaVigente(empresa.estado)) {
+    falla('No se encontró una empresa activa con ese Número Patronal o NIT.', 404);
+  }
+  if (!empresa.accesoPortal) {
+    falla('Esta empresa aún no creó su contraseña en el Portal. Utilice la pestaña «Crear cuenta» con su Número Patronal.', 404);
+  }
+  if (!empresa.accesoPortal.activo) {
+    falla('El acceso al Portal de esta empresa se encuentra deshabilitado.', 403);
+  }
+
+  const correos = correosAfiliacionesDe(empresa);
+  if (!correos.length) {
+    falla('Esta empresa no tiene un correo electrónico registrado en Afiliaciones. Acuda a Ventanilla de Afiliaciones para registrar su correo.', 422);
+  }
+  if (!correos.includes(correoNorm)) {
+    falla('El correo ingresado no coincide con el correo registrado en Afiliaciones para esta empresa.', 403);
+  }
+
+  const ahora = Date.now();
+  limpiarCodigosExpirados(ahora);
+  const codigo = String(crypto.randomInt(100000, 1000000));
+  const hash = crypto.createHash('sha256').update(codigo).digest('hex');
+  codigosRecuperacion.set(empresa.id, {
+    hash,
+    version: empresa.accesoPortal.version,
+    correo: correoNorm,
+    expiresAt: ahora + EXPIRACION_RECUPERACION_MS,
+    intentos: 0,
+  });
+
+  const envio = await enviarCorreoRecuperacion({
+    destinatario: correoNorm,
+    asunto: `CSCyRA · Código de recuperación Portal del Empleador (${empresa.razonSocial})`,
+    mensaje: `Su código de verificación es: ${codigo} (válido por 15 minutos).`,
+  });
+
+  return {
+    ok: true,
+    enviadoPorCorreo: envio.estado === 'ENVIADO',
+    modo: envio.estado,
+    correoEnmascarado: enmascararCorreo(correoNorm),
+    expiraEnMinutos: 15,
+    mensaje: envio.estado === 'ENVIADO'
+      ? `Se envió un código de verificación de 6 dígitos a ${enmascararCorreo(correoNorm)}.`
+      : `Código de verificación generado para ${enmascararCorreo(correoNorm)} (servidor sin SMTP configurado; use el código de prueba mostrado).`,
+    ...(envio.estado !== 'ENVIADO' && process.env.NODE_ENV !== 'production' ? { codigoPrueba: codigo } : {}),
+  };
+}
+
+async function confirmarRecuperacion({ numeroPatronal, nit, correo, codigo, passwordNuevo } = {}) {
+  const correoNorm = String(correo || '').trim().toLowerCase();
+  const codigoLimpio = String(codigo || '').trim();
+  if (!CORREO_REGEX.test(correoNorm)) falla('Ingrese un correo electrónico válido.', 400);
+  if (!/^\d{6}$/.test(codigoLimpio)) falla('El código de verificación debe tener 6 dígitos.', 400);
+  validarContrasenaNueva(passwordNuevo);
+
+  const empresa = await buscarEmpresaParaPortal({ numeroPatronal, nit });
+  if (!empresa || !empresaVigente(empresa.estado) || !empresa.accesoPortal?.activo) {
+    falla('No se encontró un acceso activo al Portal para esta empresa.', 404);
+  }
+
+  const registro = codigosRecuperacion.get(empresa.id);
+  const ahora = Date.now();
+  if (!registro || registro.expiresAt <= ahora) {
+    codigosRecuperacion.delete(empresa.id);
+    falla('El código de verificación expiró o no fue solicitado. Solicite uno nuevo.', 400);
+  }
+  if (registro.correo !== correoNorm || registro.version !== empresa.accesoPortal.version) {
+    falla('El código no corresponde a la solicitud vigente.', 400);
+  }
+  registro.intentos += 1;
+  if (registro.intentos > 5) {
+    codigosRecuperacion.delete(empresa.id);
+    falla('Demasiados intentos incorrectos. Solicite un nuevo código de recuperación.', 429);
+  }
+
+  const hashEntrada = crypto.createHash('sha256').update(codigoLimpio).digest('hex');
+  const coincide = crypto.timingSafeEqual(Buffer.from(hashEntrada, 'utf8'), Buffer.from(registro.hash, 'utf8'));
+  if (!coincide) {
+    falla('El código de verificación es incorrecto.', 400);
+  }
+
+  const passwordHash = await bcrypt.hash(passwordNuevo, 12);
+  const cambio = await prisma.accesoPortal.updateMany({
+    where: { empresaId: empresa.id, version: empresa.accesoPortal.version },
+    data: { passwordHash, debeCambiarPassword: false, version: { increment: 1 } },
+  });
+  if (!cambio.count) falla('La credencial cambió. Solicite un nuevo código.', 409);
+
+  codigosRecuperacion.delete(empresa.id);
+  const actualizado = await prisma.accesoPortal.findUnique({ where: { empresaId: empresa.id } });
+  const [congelamiento, procesoCoactivo] = await Promise.all([
+    obtenerCongelamientoActivo(empresa.id),
+    obtenerProcesoCoactivoActivo(empresa.id),
+  ]);
+  return {
+    ok: true,
+    mensaje: 'Contraseña restablecida correctamente.',
+    ...sesion({ ...actualizado, empresa, congelamiento, procesoCoactivo }),
+  };
 }
 const tokenDe = req => /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1];
 const intentos = new Map();
@@ -240,6 +496,8 @@ function bloquearSiProcesoCoactivo(req, res, next) {
 
 module.exports = {
   autenticar,
+  solicitarRecuperacion,
+  confirmarRecuperacion,
   identidad,
   perfilEmpresa,
   cambiarPassword,

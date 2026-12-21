@@ -155,6 +155,20 @@ function crearMiddlewareSede(prisma) {
 
   return async (params, next) => {
     if (!solicitudActual() || esConsultaMatricula(params)) return next(params);
+    const urlSolicitud = String(solicitudActual().originalUrl || solicitudActual().url || solicitudActual().path || '').split('?')[0];
+    if (/^\/api\/(?:portal-empleador|cotizaciones|empresas\/\d+\/cotizaciones)(?:\/|$)/.test(urlSolicitud)) {
+      if (['EventoTrazabilidad', 'EventoAuditoria', 'AccesoApi'].includes(params.model) && params.action === 'create') {
+        const reqActual = solicitudActual();
+        const sedeEvento = Number.isSafeInteger(reqActual.sedeOperacionId) && reqActual.sedeOperacionId > 0
+          ? reqActual.sedeOperacionId
+          : (Number.isSafeInteger(reqActual.usuario?.establecimientoId) && reqActual.usuario.establecimientoId > 0
+            ? reqActual.usuario.establecimientoId
+            : null);
+        params.args = clonarConsulta(params.args || {});
+        params.args.data = { ...params.args.data, sedeId: sedeEvento };
+      }
+      return next(params);
+    }
     // Login/logout del principal sin sucursal operativa son auditoría global.
     // No inventar una sede ni convertir esta excepción en permiso de escritura
     // para ningún modelo de negocio.

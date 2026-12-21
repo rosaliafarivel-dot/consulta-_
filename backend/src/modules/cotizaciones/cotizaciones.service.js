@@ -380,6 +380,14 @@ async function cambiarPasswordPortal(body, token) {
   return require('../gestion-planillas/acceso-portal').cambiarPassword(body, token);
 }
 
+function solicitarRecuperacionPortal(body) {
+  return require('../gestion-planillas/acceso-portal').solicitarRecuperacion(body);
+}
+
+function confirmarRecuperacionPortal(body) {
+  return require('../gestion-planillas/acceso-portal').confirmarRecuperacion(body);
+}
+
 async function listarEmpresasDemoPortal() {
   try {
     const empresasDb = await prisma.empresa.findMany({
@@ -1329,6 +1337,29 @@ async function buscarPlanillaPorCut(codigoCut) {
     throw new ApiError(404, 'tramite_no_encontrado', `No se encontró ningún trámite con la referencia: "${cutLimpio}". Verifique el código.`);
   }
 
+  return mapPlanillaSalarios(planilla);
+}
+
+async function buscarPlanillaPorCutPropia(codigoCut, empresaId) {
+  const cutLimpio = String(codigoCut || '').trim();
+  const empId = enteroPositivo(empresaId, 'empresaId');
+  if (!cutLimpio) {
+    throw new ApiError(400, 'cut_requerido', 'Debe proporcionar un Código CUT o N° de trámite.');
+  }
+  const planilla = await prisma.planillaSalarios.findFirst({
+    where: {
+      empresaId: empId,
+      OR: [
+        { codigoTramite: { equals: cutLimpio, mode: 'insensitive' } },
+        { observaciones: { contains: cutLimpio, mode: 'insensitive' } },
+      ],
+    },
+    include: includePlanilla,
+    orderBy: { id: 'desc' },
+  });
+  if (!planilla) {
+    throw new ApiError(404, 'tramite_no_encontrado', `No se encontró ningún trámite con la referencia: "${cutLimpio}".`);
+  }
   return mapPlanillaSalarios(planilla);
 }
 
@@ -5021,7 +5052,10 @@ module.exports = {
   calcularLiquidacionNominaDigital,
   autenticarEmpleadorPortal,
   cambiarPasswordPortal,
+  solicitarRecuperacionPortal,
+  confirmarRecuperacionPortal,
   buscarPlanillaPorCut,
+  buscarPlanillaPorCutPropia,
   listarEmpresasDemoPortal,
   listarMisDeclaracionesPortal,
   obtenerSenalConvenioPortal,
