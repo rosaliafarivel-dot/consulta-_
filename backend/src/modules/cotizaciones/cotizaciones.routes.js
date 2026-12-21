@@ -314,6 +314,147 @@ portalEmpleador.get('/notificaciones-notas', asyncPortal(async (req, res) => {
   res.json({ data: { total: items.length, totalPendientes, items } });
 }));
 
+function calcularTiempoEnEmpresa(fechaIngreso) {
+  if (!fechaIngreso) return { texto: '—', dias: 0 };
+  const inicio = new Date(fechaIngreso);
+  if (Number.isNaN(inicio.getTime())) return { texto: '—', dias: 0 };
+  const ahora = new Date();
+  const hoyUtc = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()));
+  const inicioUtc = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), inicio.getUTCDate()));
+  if (inicioUtc > hoyUtc) return { texto: 'Próximo ingreso', dias: 0 };
+
+  const diasTotales = Math.floor((hoyUtc.getTime() - inicioUtc.getTime()) / 86400000);
+  let anios = hoyUtc.getUTCFullYear() - inicioUtc.getUTCFullYear();
+  let meses = hoyUtc.getUTCMonth() - inicioUtc.getUTCMonth();
+  let dias = hoyUtc.getUTCDate() - inicioUtc.getUTCDate();
+  if (dias < 0) {
+    meses -= 1;
+    const diasMesAnterior = new Date(Date.UTC(hoyUtc.getUTCFullYear(), hoyUtc.getUTCMonth(), 0)).getUTCDate();
+    dias += diasMesAnterior;
+  }
+  if (meses < 0) {
+    anios -= 1;
+    meses += 12;
+  }
+
+  const partes = [];
+  if (anios > 0) partes.push(`${anios} ${anios === 1 ? 'año' : 'años'}`);
+  if (meses > 0) partes.push(`${meses} ${meses === 1 ? 'mes' : 'meses'}`);
+  if (partes.length === 0) {
+    partes.push(dias <= 0 ? 'Hoy' : `${dias} ${dias === 1 ? 'día' : 'días'}`);
+  }
+  return { texto: partes.join(', '), dias: diasTotales };
+}
+
+portalEmpleador.get('/trabajadores', asyncPortal(async (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const prisma = require('../../config/prisma-client');
+  const empresaId = req.portal.empresaId;
+  const hoy = new Date();
+
+  const [afiliaciones, planillaPrevia] = await Promise.all([
+    prisma.afiliacion.findMany({
+      where: {
+        empleadorId: empresaId,
+        estado: { in: ['ACTIVA', 'ACTIVO'] },
+        condicion: { in: ['TRABAJADOR', 'RENTISTA', 'OTROS'] },
+        OR: [{ fechaFin: null }, { fechaFin: { gte: hoy } }],
+      },
+      select: {
+        id: true,
+        condicion: true,
+        estado: true,
+        cargo: true,
+        fechaInicio: true,
+        fechaIngresoTrabajo: true,
+        fechaFin: true,
+        persona: {
+          select: {
+            id: true,
+            tipoDocumento: true,
+            numeroDocumento: true,
+            complemento: true,
+            lugarExpedicion: true,
+            nombres: true,
+            primerApellido: true,
+            segundoApellido: true,
+          },
+        },
+      },
+      orderBy: [{ persona: { primerApellido: 'asc' } }, { persona: { nombres: 'asc' } }, { id: 'desc' }],
+    }),
+    prisma.planillaSalarios.findFirst({
+      where: { empresaId },
+      orderBy: [{ periodoGestion: 'desc' }, { periodoMes: 'desc' }],
+      select: {
+        detalles: {
+          select: { ciTrabajador: true, cargo: true },
+        },
+      },
+    }).catch(() => null),
+  ]);
+
+  const mapaCargoPrevio = new Map();
+  for (const det of planillaPrevia?.detalles || []) {
+    const ciKey = String(det.ciTrabajador || '').trim().toUpperCase();
+    const ciSoloNumero = ciKey.split(/\s+/)[0];
+    const cargo = String(det.cargo || '').trim();
+    if (cargo) {
+      if (ciKey) mapaCargoPrevio.set(ciKey, cargo);
+      if (ciSoloNumero && !mapaCargoPrevio.has(ciSoloNumero)) mapaCargoPrevio.set(ciSoloNumero, cargo);
+    }
+  }
+
+  const vistos = new Set();
+  const items = [];
+  for (const a of afiliaciones) {
+    const per = a.persona;
+    if (!per || vistos.has(per.id)) continue;
+    vistos.add(per.id);
+
+    const ciBase = String(per.numeroDocumento || '').trim();
+    const compl = per.complemento ? `-${String(per.complemento).trim()}` : '';
+    const exp = per.lugarExpedicion ? ` ${String(per.lugarExpedicion).trim()}` : '';
+    const carnet = `${ciBase}${compl}${exp}`.trim();
+    const nombreCompleto = [per.primerApellido, per.segundoApellido, per.nombres]
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+
+    const cargoFallback = mapaCargoPrevio.get(carnet.toUpperCase())
+      || mapaCargoPrevio.get(ciBase.toUpperCase())
+      || '';
+    const puesto = String(a.cargo || cargoFallback || '').trim() || 'Sin especificar';
+    const fechaRef = a.fechaIngresoTrabajo || a.fechaInicio || null;
+    const fechaIngreso = fechaRef ? new Date(fechaRef).toISOString().slice(0, 10) : null;
+    const tiempo = calcularTiempoEnEmpresa(fechaRef);
+
+    items.push({
+      id: a.id,
+      personaId: per.id,
+      puesto,
+      nombreCompleto,
+      carnet,
+      tipoDocumento: per.tipoDocumento || 'CI',
+      condicion: a.condicion || 'TRABAJADOR',
+      estado: a.estado || 'ACTIVA',
+      fechaIngreso,
+      tiempoEnEmpresa: tiempo.texto,
+      diasEnEmpresa: tiempo.dias,
+    });
+  }
+
+  res.json({
+    data: {
+      total: items.length,
+      items,
+      actualizadoEn: new Date().toISOString(),
+    },
+  });
+}));
+
 portalEmpleador.post('/cambiar-password', controller.cambiarPasswordPortal);
 portalEmpleador.get('/tramites/:codigo', asyncPortal(async (req, res) => res.json({ data: await require('../gestion-planillas/portal-integracion.service').consultaPropia(req.params.codigo, req.portal.empresaId) })));
 portalEmpleador.get('/tramites/:codigo/planilla', controller.buscarPlanillaPorCutPropia);
