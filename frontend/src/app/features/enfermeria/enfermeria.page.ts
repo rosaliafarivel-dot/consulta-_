@@ -1,12 +1,15 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { EnfermeriaService, PacienteEnfermeria } from './enfermeria.service';
+import { DeepseekService } from '../../core/services/deepseek.service';
+import { VozService } from '../../core/services/voz.service';
 import { ToastService } from '../../shared/services/toast.service';
 
 interface SeccionEnfermeria { id: string; titulo: string; recurso: string; }
 
 @Component({ standalone: false, selector: 'app-enfermeria', templateUrl: './enfermeria.page.html', styleUrls: ['./enfermeria.page.scss'] })
-export class EnfermeriaPage implements OnInit {
+export class EnfermeriaPage implements OnInit, OnDestroy {
   seccion = 'notas';
   pacienteId: number | null = null;
   pacientes: PacienteEnfermeria[] = [];
@@ -27,9 +30,14 @@ export class EnfermeriaPage implements OnInit {
   textoUsuario = '';
   cargando = false;
   enviando = false;
+  modoDictadoSignos: 'inactivo' | 'escuchando' | 'procesando' = 'inactivo';
+  camposFaltantesDictado: string[] = [];
+  transcripcionSignos = '';
   formularioAbierto = false;
   form: any = { verificacion: {} };
   private pacienteBusquedaId = 0;
+  private dictadoSubscription?: Subscription;
+  private interpretacionSubscription?: Subscription;
 
   private readonly secciones: Record<string, SeccionEnfermeria> = {
     notas: { id: 'notas', titulo: 'Notas de enfermería', recurso: 'notas' },
@@ -47,11 +55,18 @@ export class EnfermeriaPage implements OnInit {
   get requierePaciente(): boolean { return this.seccion !== 'turnos'; }
   get puedeMostrarFormulario(): boolean { return this.permiteCrear && (!this.requierePaciente || this.pacienteId !== null); }
 
-  constructor(private api: EnfermeriaService, private route: ActivatedRoute, private toast: ToastService) {}
+  constructor(
+    private api: EnfermeriaService,
+    private route: ActivatedRoute,
+    private deepseek: DeepseekService,
+    private voz: VozService,
+    private toast: ToastService
+  ) {}
 
   ngOnInit(): void {
     // Cada opción del menú tiene su propia ruta de sección y vista contextual.
     this.route.data.subscribe(data => {
+      this.cancelarDictadoSignos();
       this.seccion = data['seccion'] || 'notas';
       this.formularioAbierto = false;
       this.form = { verificacion: {} };
@@ -62,6 +77,73 @@ export class EnfermeriaPage implements OnInit {
       this.selectorPersonalAbierto = false;
       this.cargar();
     });
+  }
+
+  ngOnDestroy(): void {
+    this.cancelarDictadoSignos();
+  }
+
+  alternarDictadoSignos(): void {
+    if (this.modoDictadoSignos === 'escuchando') {
+      this.modoDictadoSignos = 'procesando';
+      this.voz.detener();
+      return;
+    }
+    if (this.modoDictadoSignos === 'procesando') return;
+    if (!this.voz.disponible) {
+      this.toast.error('Micrófono no disponible en este navegador.');
+      return;
+    }
+
+    this.camposFaltantesDictado = [];
+    this.transcripcionSignos = '';
+    this.modoDictadoSignos = 'escuchando';
+    this.dictadoSubscription = this.voz.iniciarEscucha('es-ES').subscribe({
+      next: texto => {
+        this.transcripcionSignos = texto;
+        this.modoDictadoSignos = 'procesando';
+        this.interpretacionSubscription = this.deepseek.extraerSignosVitales(texto, this.form).subscribe({
+          next: extraido => {
+            const parche: Record<string, number | string> = {};
+            (['peso', 'talla', 'temperatura', 'saturacion', 'frecuenciaCardiaca', 'frecuenciaRespiratoria'] as const)
+              .forEach(campo => {
+                const valor = extraido[campo];
+                if (valor && (this.form[campo] === '' || this.form[campo] == null)) {
+                  const numero = Number.parseFloat(String(valor).replace(',', '.'));
+                  if (Number.isFinite(numero)) parche[campo] = numero;
+                }
+              });
+            if (extraido.presionArterial && (this.form.presionArterial === '' || this.form.presionArterial == null)) {
+              parche['presionArterial'] = extraido.presionArterial;
+            }
+
+            Object.assign(this.form, parche);
+            this.camposFaltantesDictado = extraido.camposFaltantes ?? [];
+            this.modoDictadoSignos = 'inactivo';
+            const cantidad = Object.keys(parche).length;
+            if (cantidad) this.toast.exito(`${cantidad} dato(s) cargado(s) por dictado. Revisa los valores antes de guardar.`);
+            else this.toast.advertencia('No se reconocieron valores nuevos. Revisa el dictado e inténtalo otra vez.');
+          },
+          error: (err: Error) => {
+            this.modoDictadoSignos = 'inactivo';
+            this.toast.error(err.message || 'No se pudo interpretar el dictado.');
+          }
+        });
+      },
+      error: (err: unknown) => {
+        this.modoDictadoSignos = 'inactivo';
+        const mensaje = typeof err === 'string' ? err : 'No se pudo transcribir el audio.';
+        this.toast.error(mensaje);
+      }
+    });
+  }
+
+  private cancelarDictadoSignos(): void {
+    this.dictadoSubscription?.unsubscribe();
+    this.dictadoSubscription = undefined;
+    this.interpretacionSubscription?.unsubscribe();
+    this.interpretacionSubscription = undefined;
+    this.modoDictadoSignos = 'inactivo';
   }
 
   cambiarPaciente(): void { this.form = { verificacion: {} }; this.formularioAbierto = false; this.textoMedicamento = ''; this.cargar(); }

@@ -40,7 +40,27 @@
       <div *ngSwitchCase="'cuidados'"><ion-input label="Diagnóstico NANDA" label-placement="stacked" [(ngModel)]="form.diagnostico"></ion-input><ion-textarea label="Factores relacionados" label-placement="stacked" [(ngModel)]="form.factores"></ion-textarea><ion-textarea label="Resultados NOC (separa por línea)" label-placement="stacked" [(ngModel)]="form.resultadosNoc"></ion-textarea><ion-textarea label="Intervenciones NIC (separa por línea)" label-placement="stacked" [(ngModel)]="form.intervencionesNic"></ion-textarea></div>
       <div *ngSwitchCase="'balance'"><ion-select label="Tipo" [(ngModel)]="form.tipo"><ion-select-option value="ingreso">Ingreso</ion-select-option><ion-select-option value="egreso">Egreso</ion-select-option></ion-select><ion-input label="Vía / concepto" label-placement="stacked" [(ngModel)]="form.via"></ion-input><ion-input label="Volumen (ml)" type="number" label-placement="stacked" [(ngModel)]="form.volumenMl"></ion-input><ion-textarea label="Observación" label-placement="stacked" [(ngModel)]="form.observacion"></ion-textarea></div>
       <div *ngSwitchCase="'valoraciones'"><ion-select label="Escala" [(ngModel)]="form.escala"><ion-select-option value="Braden">Braden</ion-select-option><ion-select-option value="Morse">Morse</ion-select-option><ion-select-option value="Glasgow">Glasgow</ion-select-option><ion-select-option value="Dolor">Dolor</ion-select-option><ion-select-option value="General">General</ion-select-option></ion-select><ion-input label="Puntaje" type="number" label-placement="stacked" [(ngModel)]="form.puntaje"></ion-input><ion-input label="Nivel / resultado" label-placement="stacked" [(ngModel)]="form.nivel"></ion-input><ion-textarea label="Hallazgos y observaciones" label-placement="stacked" [(ngModel)]="form.observacion"></ion-textarea></div>
-      <div *ngSwitchCase="'signos-vitales'"><ion-input label="Presión arterial (mmHg)" placeholder="120/80" inputmode="numeric" label-placement="stacked" [(ngModel)]="form.presionArterial"></ion-input><ion-input label="Temperatura (°C)" type="number" step="0.1" placeholder="36.5" label-placement="stacked" [(ngModel)]="form.temperatura"></ion-input><ion-input label="Frecuencia cardiaca (lpm)" type="number" placeholder="80" label-placement="stacked" [(ngModel)]="form.frecuenciaCardiaca"></ion-input><ion-input label="Frecuencia respiratoria (rpm)" type="number" placeholder="16" label-placement="stacked" [(ngModel)]="form.frecuenciaRespiratoria"></ion-input><ion-input label="Saturación de oxígeno (%)" type="number" placeholder="98" label-placement="stacked" [(ngModel)]="form.saturacion"></ion-input><ion-input label="Peso (kg)" type="number" step="0.1" label-placement="stacked" [(ngModel)]="form.peso"></ion-input><ion-input label="Talla (cm)" type="number" label-placement="stacked" [(ngModel)]="form.talla"></ion-input><p class="selection-hint">Llena solo los signos que tomaste; el resto puede quedar vacío.</p></div>
+      <div *ngSwitchCase="'signos-vitales'">
+        <ion-input label="Presión arterial (mmHg)" placeholder="120/80" inputmode="numeric" label-placement="stacked" [(ngModel)]="form.presionArterial"></ion-input>
+        <ion-input label="Temperatura (°C)" type="number" step="0.1" placeholder="36.5" label-placement="stacked" [(ngModel)]="form.temperatura"></ion-input>
+        <ion-input label="Frecuencia cardiaca (lpm)" type="number" placeholder="80" label-placement="stacked" [(ngModel)]="form.frecuenciaCardiaca"></ion-input>
+        <ion-input label="Frecuencia respiratoria (rpm)" type="number" placeholder="16" label-placement="stacked" [(ngModel)]="form.frecuenciaRespiratoria"></ion-input>
+        <ion-input label="Saturación de oxígeno (%)" type="number" placeholder="98" label-placement="stacked" [(ngModel)]="form.saturacion"></ion-input>
+        <ion-input label="Peso (kg)" type="number" step="0.1" label-placement="stacked" [(ngModel)]="form.peso"></ion-input>
+        <ion-input label="Talla (cm)" type="number" label-placement="stacked" [(ngModel)]="form.talla"></ion-input>
+        <div class="vitales-dictado">
+          <ion-button fill="outline" color="tertiary" (click)="alternarDictadoSignos()" [disabled]="modoDictadoSignos === 'procesando' || enviando">
+            <ion-icon *ngIf="modoDictadoSignos === 'inactivo'" name="mic-outline" slot="start"></ion-icon>
+            <ion-icon *ngIf="modoDictadoSignos === 'escuchando'" name="stop-circle-outline" slot="start"></ion-icon>
+            <ion-spinner *ngIf="modoDictadoSignos === 'procesando'" name="crescent" slot="start"></ion-spinner>
+            {{ modoDictadoSignos === 'escuchando' ? 'Detener y completar' : modoDictadoSignos === 'procesando' ? 'Procesando dictado…' : 'Dictar signos vitales' }}
+          </ion-button>
+          <p class="selection-hint" *ngIf="modoDictadoSignos === 'escuchando'">Dicta las mediciones y pulsa “Detener y completar”.</p>
+          <p class="selection-hint" *ngIf="transcripcionSignos">Dictado: “{{ transcripcionSignos }}”</p>
+          <p class="selection-hint" *ngIf="camposFaltantesDictado.length">Sin datos dictados: {{ camposFaltantesDictado.join(', ') }}.</p>
+        </div>
+        <p class="selection-hint">Llena solo los signos que tomaste; el resto puede quedar vacío. Revisa los datos dictados antes de guardar.</p>
+      </div>
       <div *ngSwitchCase="'medicacion'">
         <ion-searchbar placeholder="Buscar medicamento o prescripción del paciente" [debounce]="200" (ionInput)="buscarMedicamento($event)"></ion-searchbar>
         <div class="table-scroll medication-picker" *ngIf="itemsRecetaFiltrados.length">

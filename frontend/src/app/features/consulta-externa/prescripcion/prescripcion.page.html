@@ -201,8 +201,10 @@
     </ng-container>
 
     <div class="botones-accion">
-      <ion-button expand="block" color="primary" [disabled]="items.length===0" (click)="emitir()">
-        <ion-icon name="document-text-outline" slot="start"></ion-icon>Emitir prescripción
+      <ion-button expand="block" color="primary" [disabled]="items.length===0 || emitiendo" (click)="emitir()">
+        <ion-spinner *ngIf="emitiendo" name="crescent" slot="start"></ion-spinner>
+        <ion-icon *ngIf="!emitiendo" name="document-text-outline" slot="start"></ion-icon>
+        {{ emitiendo ? 'Emitiendo prescripción…' : 'Emitir prescripción' }}
       </ion-button>
       <ion-button expand="block" fill="outline" color="medium" [disabled]="items.length===0" (click)="imprimir()">
         <ion-icon name="print-outline" slot="start"></ion-icon>Imprimir documento

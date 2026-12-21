@@ -51,6 +51,7 @@ export class PrescripcionPage implements OnInit {
   diagnosticos: Diagnostico[] = [];
   medicamentos: Medicamento[] = [];
   cargando = true;
+  emitiendo = false;
   emitida = false;
   codigoEmitido = '';
 
@@ -321,6 +322,8 @@ export class PrescripcionPage implements OnInit {
   }
 
   emitir(): void {
+    if (this.emitiendo || this.items.length === 0) return;
+    this.emitiendo = true;
     const paciente = this.pacienteContexto.pacienteActual;
     const usuario = this.authService.obtenerUsuarioActual();
     this.prescripcionService.emitirPrescripcion({
@@ -338,8 +341,16 @@ export class PrescripcionPage implements OnInit {
         itp_via: item.via
       }))
     }).subscribe(nueva => {
+      this.emitiendo = false;
       this.codigoEmitido = nueva.prs_codigo;
       this.emitida = true;
+    }, err => {
+      this.emitiendo = false;
+      const mensaje = err?.error?.error?.message
+        ?? (err?.status === 409
+          ? 'La receta entró en conflicto con otro registro. Actualiza la pantalla e inténtalo de nuevo.'
+          : 'No se pudo emitir la prescripción. Revisa los datos e inténtalo de nuevo.');
+      this.toastService.error(mensaje);
     });
   }
 
@@ -369,6 +380,7 @@ export class PrescripcionPage implements OnInit {
     this.dictadosPendientes = [];
     this.nuevoItem = { medicamentoId: null, nombreLibre: '', dosis: '', frecuencia: '', duracion: '', via: '' };
     this.esOtros = false;
+    this.emitiendo = false;
     this.emitida = false;
     this.codigoEmitido = '';
   }

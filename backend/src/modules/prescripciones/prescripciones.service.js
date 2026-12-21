@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma-client');
 const ApiError = require('../../utils/api-error');
 const hl7Service = require('../hl7/hl7.service');
+const { randomBytes } = require('node:crypto');
 
 async function listar({ pacienteId } = {}) {
   const registros = await prisma.prescripcion.findMany({
@@ -26,10 +27,23 @@ async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre,
 
   const creada = await prisma.$transaction(async (tx) => {
     const anio = new Date().getFullYear();
-    const total = await tx.prescripcion.count();
+    let correlativo = null;
+    if (!fichajeReservaId) {
+      // Serializa la asignación del correlativo. COUNT + 1 podía generar el
+      // mismo código si dos médicos emitían una receta al mismo tiempo.
+      // La función devuelve VOID; el SELECT exterior devuelve un entero para
+      // que Prisma pueda deserializar el resultado del bloqueo.
+      await tx.$queryRaw`SELECT 1 WHERE pg_advisory_xact_lock(hashtext('integra:prescripcion:correlativo'), 1) IS NULL`;
+      const [fila] = await tx.$queryRaw`
+        SELECT COALESCE(MAX(SPLIT_PART(prs_codigo, '-', 3)::bigint), 0) + 1 AS siguiente
+        FROM prescripciones
+        WHERE SPLIT_PART(prs_codigo, '-', 3) ~ '^[0-9]+$'
+      `;
+      correlativo = String(fila.siguiente).padStart(5, '0');
+    }
     const codigo = fichajeReservaId
-      ? `RX-${anio}-F-${Number(fichajeReservaId)}-${Date.now().toString(36).slice(-4).toUpperCase()}`
-      : `RX-${anio}-${String(total + 1).padStart(5, '0')}`;
+      ? `RX-${anio}-F-${Number(fichajeReservaId)}-${randomBytes(4).toString('hex').toUpperCase()}`
+      : `RX-${anio}-${correlativo}`;
 
     const prescripcion = await tx.prescripcion.create({
       data: {

@@ -23,7 +23,7 @@ export class EmpresasPage implements OnInit {
   errorCarga = false;
   modoUltimas = false;
   terminoBusqueda = '';
-  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' | 'planilla-afiliacion' = 'listado';
+  vista: 'listado' | 'detalle' | 'nuevo' | 'planillas' | 'planilla-form' = 'listado';
   seleccionada: Empresa | null = null;
   mostrandoDesafiliacion = false;
   causalDesafiliacion = '';
@@ -318,11 +318,6 @@ export class EmpresasPage implements OnInit {
   get puedePrepararDesafiliacion(): boolean {
     const rol = this.auth.obtenerRolActual()?.rls_codigo;
     return rol === 'admin' || rol === 'asuss';
-  }
-
-  get puedeConsultarPlanillaAfiliacion(): boolean {
-    const rol = this.auth.obtenerRolActual()?.rls_codigo;
-    return rol === 'admin' || rol === 'recepcionista';
   }
 
   ngOnInit(): void {
