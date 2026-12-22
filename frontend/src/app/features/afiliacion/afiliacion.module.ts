@@ -6,6 +6,7 @@ import { PersonasPage } from './personas/personas.page';
 import { RelacionesPage } from './relaciones/relaciones.page';
 import { AvisoCotizacionComponent } from './empresas/aviso-cotizacion.component';
 import { EmpresasPage } from './empresas/empresas.page';
+import { PlanillaAfiliacionComponent } from './empresas/planilla-afiliacion.component';
 import { VerificarDerechosPage } from './verificar-derechos/verificar-derechos.page';
 import { SaneamientoPage } from './saneamiento/saneamiento.page';
 import { CarnetsPage } from './carnets/carnets.page';
@@ -57,6 +58,6 @@ const routes: Routes = [
     PadronLegadoPage,
     ReportesAfiliacionPage
   ],
-  imports: [SharedModule, AvisoCotizacionComponent, EditorFotoCarnetComponent, BajasTemporalesComponent, RouterModule.forChild(routes)]
+  imports: [SharedModule, AvisoCotizacionComponent, PlanillaAfiliacionComponent, EditorFotoCarnetComponent, BajasTemporalesComponent, RouterModule.forChild(routes)]
 })
 export class AfiliacionModule {}

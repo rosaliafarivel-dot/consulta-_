@@ -128,6 +128,11 @@
     <app-aviso-cotizacion *ngIf="seleccionada && avisoTardio" [empresa]="seleccionada"
       [tramites]="avisoTardio.tramites" [adeudos]="avisoTardio.adeudos"></app-aviso-cotizacion>
     <ion-button *ngIf="seleccionada" fill="outline" routerLink="/subsidios/lotes" [queryParams]="{empresaId: seleccionada.mpr_id}">Lote de desvinculación</ion-button>
+      <ion-button *ngIf="seleccionada && puedeConsultarPlanillaAfiliacion" fill="outline"
+                (click)="vista = 'planilla-afiliacion'" [disabled]="guardando">
+      <ion-icon slot="start" name="document-text-outline"></ion-icon>Planilla digital de afiliación
+    </ion-button>
+
     <form class="empresa-formulario" #registroEmpresa="ngForm"
           (ngSubmit)="registroEmpresa.control.markAllAsTouched(); registroEmpresa.valid && guardar()">
       <section class="empresa-panel" aria-labelledby="datos-empresa-nueva">
@@ -278,6 +283,9 @@
       </div>
     </form>
   </div>
+  <app-planilla-afiliacion *ngIf="vista === 'planilla-afiliacion' && seleccionada"
+                           [empresa]="seleccionada" (volver)="vista = 'detalle'">
+  </app-planilla-afiliacion>
   <!-- PLANILLAS DE COTIZACIÓN DE UNA EMPRESA -->
   <ng-container *ngIf="vista==='planillas' && empresaPlanillas">
     <button type="button" class="planillas-volver" (click)="volverDePlanillas()">
