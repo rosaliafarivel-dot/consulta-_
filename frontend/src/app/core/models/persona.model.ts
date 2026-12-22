@@ -108,6 +108,7 @@ export interface Afiliacion {
   /** Salario bruto declarado. null = no declarado, que no es lo mismo que 0. */
   totalGanado?: number | null;
   cargo?: string | null;
+  modalidadContrato?: 'INDEFINIDO' | 'LABORAL_EVENTUAL' | null;
   regional?: string | null;
   fechaInicio: string;
   fechaIngresoTrabajo?: string | null;

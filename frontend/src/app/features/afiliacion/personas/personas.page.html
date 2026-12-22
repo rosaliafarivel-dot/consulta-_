@@ -186,6 +186,7 @@
         <div class="ficha-panel">
           <dl class="datos">
             <div><dt>Ocupación</dt><dd>{{ afiliacionVigente?.cargo || 'Sin dato' }}</dd></div>
+            <div *ngIf="afiliacionVigente?.modalidadContrato"><dt>Tipo de contrato</dt><dd>{{ afiliacionVigente?.modalidadContrato === 'LABORAL_EVENTUAL' ? 'Laboral eventual' : 'Indefinido' }}</dd></div>
             <div><dt>Fecha de ingreso al trabajo</dt><dd>{{ (afiliacionVigente?.fechaIngresoTrabajo || afiliacionVigente?.fechaInicio) | date:'dd/MM/yyyy':'UTC' }}</dd></div>
             <div><dt>Fecha de afiliación</dt><dd>{{ afiliacionVigente?.fechaInicio | date:'dd/MM/yyyy':'UTC' }}</dd></div>
             <div><dt>Estado</dt><dd>{{ afiliacionVigente?.estado || 'Sin afiliación vigente' }}</dd></div>
@@ -224,6 +225,7 @@
                 </div>
                 <div class="tramo-detalle">
                   {{ etiquetaCondicion[a.condicion] || (a.condicion | titlecase) }}<span *ngIf="a.condicionDetalle"> ({{ a.condicionDetalle }})</span><span *ngIf="a.cargo">, {{ a.cargo }}</span>
+                  <span *ngIf="a.modalidadContrato"> · {{ a.modalidadContrato === 'LABORAL_EVENTUAL' ? 'Laboral eventual' : 'Indefinido' }}</span>
                   <span *ngIf="a.numeroPatronal"> · patronal {{ a.numeroPatronal }}</span>
                   <span *ngIf="a.totalGanado != null"> · Bs {{ a.totalGanado | number:'1.2-2' }}</span>
                 </div>
@@ -320,20 +322,26 @@
     <app-section-card titulo="Identificación">
       <div class="form-grid">
         <app-form-field [error]="errorCampo('persona.tipoDocumento')" data-campo="persona.tipoDocumento" label="Tipo de documento" [required]="editandoId === null">
-          <ion-select [(ngModel)]="formPersona['tipoDocumento']" (ngModelChange)="consultarPlanilla()" interface="popover">
+          <ion-select [(ngModel)]="formPersona['tipoDocumento']" (ngModelChange)="alCambiarTipoDocumento()" interface="popover">
             <ion-select-option *ngFor="let t of tiposDocumento" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
           </ion-select>
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.numeroDocumento')" data-campo="persona.numeroDocumento" label="Número de documento" [required]="editandoId === null">
           <ion-input type="text" [inputmode]="formPersona['tipoDocumento'] === 'CI' ? 'numeric' : 'text'" [appMask]="formPersona['tipoDocumento'] === 'CI' ? 'ci' : 'mayusculas'" [(ngModel)]="formPersona['numeroDocumento']"
-                     (ngModelChange)="consultarPlanilla()"></ion-input>
+                     (ngModelChange)="alCambiarDocumento()"></ion-input>
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.complemento')" data-campo="persona.complemento" label="Complemento">
           <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['complemento']"
-                     (ngModelChange)="consultarPlanilla()"></ion-input>
+                     (ngModelChange)="alCambiarDocumento()"></ion-input>
         </app-form-field>
+
+        <p class="aviso-documento-registrado" *ngIf="mensajeDocumentoRegistrado" role="status" aria-live="polite">
+          <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+          {{ mensajeDocumentoRegistrado }}
+        </p>
+        <p class="aviso-documento-consulta" *ngIf="consultandoDocumento" role="status">Verificando si el carnet ya está registrado…</p>
 
         <app-form-field [error]="errorCampo('persona.lugarExpedicion')" data-campo="persona.lugarExpedicion" label="Lugar de expedición" [required]="editandoId === null">
           <ion-select [(ngModel)]="formPersona['lugarExpedicion']" interface="popover" placeholder="Seleccione">
@@ -405,7 +413,7 @@
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.nacionalidad')" data-campo="persona.nacionalidad" label="Nacionalidad" [required]="editandoId === null">
-          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nacionalidad']"></ion-input>
+          <ion-input type="text" appMask="letras" [(ngModel)]="formPersona['nacionalidad']" [readonly]="formPersona['tipoDocumento'] === 'CIE'"></ion-input>
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.telefono')" data-campo="persona.telefono" label="Teléfono">
@@ -422,7 +430,7 @@
         </app-form-field>
 
         <app-form-field label="Zona">
-          <ion-input type="text" maxlength="120" [(ngModel)]="formPersona['zona']"></ion-input>
+          <ion-input type="text" appMask="mayusculas" maxlength="120" [(ngModel)]="formPersona['zona']"></ion-input>
         </app-form-field>
 
         <!-- Era texto libre; es un dato clínico que se imprime en el carnet, así
@@ -518,18 +526,25 @@
         </app-form-field>
 
         <app-form-field [error]="errorCampo('afiliacion.numeroPatronal')" data-campo="afiliacion.numeroPatronal" label="Nro. patronal">
-          <ion-input type="text" [(ngModel)]="formAfiliacion['numeroPatronal']"></ion-input>
+          <ion-input type="text" inputmode="numeric" appMask="patronal" [(ngModel)]="formAfiliacion['numeroPatronal']"></ion-input>
         </app-form-field>
 
         <!-- Salario bruto. Se corrige sin abrir un período nuevo: el sueldo
              cambia sin que cambie la afiliación. -->
-        <app-form-field [error]="errorCampo('afiliacion.totalGanado')" data-campo="afiliacion.totalGanado" [label]="condicionEsRentista ? 'Monto de renta' : 'Total ganado (líquido)'" [hint]="condicionEsRentista ? 'Renta mensual en Bs' : 'Salario líquido en Bs'">
-          <ion-input type="number" inputmode="decimal" min="0" step="0.01"
+        <app-form-field [error]="errorCampo('afiliacion.totalGanado')" data-campo="afiliacion.totalGanado" [label]="condicionEsRentista ? 'Monto de renta' : 'Haber básico'" [hint]="condicionEsRentista ? 'Renta mensual en Bs' : 'Haber básico mensual en Bs'">
+          <ion-input type="text" inputmode="decimal" appMask="decimal"
                      [(ngModel)]="formAfiliacion['totalGanado']" placeholder="Ej. 4500.00"></ion-input>
         </app-form-field>
 
-        <app-form-field [error]="errorCampo('afiliacion.cargo')" data-campo="afiliacion.cargo" label="Cargo">
+        <app-form-field [error]="errorCampo('afiliacion.cargo')" data-campo="afiliacion.cargo" label="Cargo / Ocupación">
           <ion-input type="text" appMask="mayusculas" [(ngModel)]="formAfiliacion['cargo']"></ion-input>
+        </app-form-field>
+
+        <app-form-field label="Tipo de contrato o modalidad" *ngIf="condicionEsTrabajador">
+          <ion-select [(ngModel)]="formAfiliacion['modalidadContrato']" interface="popover" placeholder="Seleccione modalidad">
+            <ion-select-option value="INDEFINIDO">Indefinido</ion-select-option>
+            <ion-select-option value="LABORAL_EVENTUAL">Laboral eventual</ion-select-option>
+          </ion-select>
         </app-form-field>
 
         <app-form-field [error]="errorCampo('afiliacion.regional')" data-campo="afiliacion.regional" label="Regional">
@@ -628,7 +643,9 @@
               </ion-select>
             </app-form-field>
             <app-form-field label="Número de documento" [required]="true">
-              <ion-input type="text" [(ngModel)]="b.persona['numeroDocumento']"></ion-input>
+              <ion-input type="text" [inputmode]="b.persona['tipoDocumento'] === 'CI' ? 'numeric' : 'text'"
+                         [appMask]="b.persona['tipoDocumento'] === 'CI' ? 'ci' : 'mayusculas'"
+                         [(ngModel)]="b.persona['numeroDocumento']"></ion-input>
             </app-form-field>
             <app-form-field label="Complemento">
               <ion-input type="text" appMask="mayusculas" [(ngModel)]="b.persona['complemento']"></ion-input>
@@ -639,7 +656,7 @@
               </ion-select>
             </app-form-field>
             <app-form-field label="Teléfono móvil" [required]="true">
-              <ion-input type="tel" inputmode="numeric" [(ngModel)]="b.persona['telefonoMovil']"></ion-input>
+              <ion-input type="tel" inputmode="numeric" appMask="ci" [(ngModel)]="b.persona['telefonoMovil']"></ion-input>
             </app-form-field>
             <app-form-field label="Estado civil" [required]="true">
               <ion-select [(ngModel)]="b.persona['estadoCivil']" interface="popover" placeholder="Seleccione">
@@ -656,7 +673,7 @@
               <ion-input type="text" [(ngModel)]="b.persona['direccion']"></ion-input>
             </app-form-field>
             <app-form-field label="Zona">
-              <ion-input type="text" maxlength="120" [(ngModel)]="b.persona['zona']"></ion-input>
+              <ion-input type="text" appMask="mayusculas" maxlength="120" [(ngModel)]="b.persona['zona']"></ion-input>
             </app-form-field>
           </div>
           <p class="aviso-revalidacion" *ngIf="nombreInvalido(b.persona)">Use letras sin tilde, Ñ y espacios en nombres y apellidos.</p>
@@ -674,7 +691,7 @@
       Selecciona la sucursal de operación en la barra superior antes de guardar.
     </p>
     <div class="acciones-alta">
-      <ion-button (click)="guardarFormulario()" [disabled]="guardando || consultandoPlanilla">
+      <ion-button (click)="guardarFormulario()" [disabled]="guardando || consultandoPlanilla || consultandoDocumento">
         <ion-spinner name="crescent" slot="start" *ngIf="guardando"></ion-spinner>
         <ion-icon slot="start" name="save-outline" *ngIf="!guardando"></ion-icon>
         {{ editandoId ? 'Guardar cambios' : planillaSeleccionada?.personaId ? 'Continuar con la ficha existente' : 'Registrar' }}

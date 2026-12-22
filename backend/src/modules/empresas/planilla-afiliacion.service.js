@@ -85,7 +85,7 @@ function prepararCarga(filas) {
       ingresos.push({ ...ingreso, tipoDocumento: 'CI' });
       return { id: f?.id, nombre: f?.nombre, documento: f?.documento };
     }
-    if (f.campos.length !== 17 || f.campos.some(v => typeof v !== 'string' || v.length > 300)) {
+    if (![17, 22].includes(f.campos.length) || f.campos.some(v => typeof v !== 'string' || v.length > 300)) {
       throw new ApiError(400, 'campos_invalidos', 'Revise las columnas de la fila ' + (i+1));
     }
     const campos = f.campos.map(v => v.trim());
@@ -94,9 +94,20 @@ function prepararCarga(filas) {
     const comp = campos[2].toUpperCase();
     const id = [tipo,numero,comp].join(':');
     const nombre = campos.slice(4,7).filter(Boolean).join(' ');
+    const modalidad = campos.length === 22 ? campos[18].toUpperCase().replace(/\s+/g, '_') : '';
+    const salario = campos.length === 22 ? campos[19].replace(',', '.') : '';
+    const fechaLaboralInvalida = campos.length === 22 && [20, 21].some(indice => {
+      const valor = campos[indice];
+      if (!valor) return false;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return true;
+      const fecha = new Date(`${valor}T00:00:00.000Z`);
+      return !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== valor;
+    });
     if (!tipo || !(tipo === 'CI' ? /^\d{1,10}$/ : /^[A-Z0-9-]{1,40}$/).test(numero) ||
         !/^[A-Z0-9]{0,16}$/.test(comp) || !campos[4] || !campos[5] || nombre.length > 200 ||
-        !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre) || claves.has(id)) {
+        !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre) || claves.has(id) ||
+        (modalidad && !['INDEFINIDO', 'LABORAL_EVENTUAL'].includes(modalidad)) ||
+        (salario && !/^\d{1,12}(?:\.\d{1,2})?$/.test(salario)) || fechaLaboralInvalida) {
       throw new ApiError(400, 'fila_planilla_invalida', 'Documento o nombre inválido o repetido en la fila ' + (i+1));
     }
     claves.add(id);

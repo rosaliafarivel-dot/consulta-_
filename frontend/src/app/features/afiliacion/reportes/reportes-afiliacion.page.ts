@@ -6,7 +6,7 @@ import { Afiliacion, Paciente, PacienteBeneficiario, Pagina } from '../../../cor
 import { AuthService } from '../../../core/services/auth.service';
 import { IncapacidadesService } from '../../../core/services/incapacidades.service';
 import { PadronService, TablaCuadroAfiliacion } from '../../../core/services/padron.service';
-import { imprimirDocumento } from '../../enfermeria/print-document';
+import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 import { CONDICIONES, ETIQUETA_PARENTESCO, ETIQUETA_RELACION } from '../estados-afiliacion';
 
 interface ReporteFamiliar {
@@ -25,6 +25,7 @@ interface ReporteFamiliar {
 export class ReportesAfiliacionPage implements OnInit {
   @ViewChild('reporteImprimible', { read: ElementRef }) private reporteImprimible?: ElementRef<HTMLElement>;
 
+  readonly logoImpresion = new URL('assets/brand/integra-logo.png', document.baseURI).href;
   readonly parentescos = ETIQUETA_PARENTESCO;
   readonly estadosRelacion = ETIQUETA_RELACION;
   readonly puedeConsultarLegado: boolean;
@@ -211,7 +212,7 @@ export class ReportesAfiliacionPage implements OnInit {
 
   imprimir(): void {
     const reporte = this.reporteImprimible?.nativeElement;
-    if (reporte) imprimirDocumento('Reporte de grupo familiar', reporte.outerHTML, 'landscape');
+    if (reporte) imprimirDocumentoAfiliacion('Reporte de grupo familiar', reporte.outerHTML, 'landscape', '', { encabezadoEnContenido: true });
   }
 
   documento(persona: Paciente): string {

@@ -23,7 +23,13 @@ export class ReingresoPage implements OnInit, OnDestroy {
   fechaReingreso = '';
   observacion = '';
   guardando = false;
+  historialAfiliado: CertificadoReingreso[] = [];
+  totalHistorialAfiliado = 0;
+  paginaHistorialAfiliado = 1;
+  cargandoHistorialAfiliado = false;
+  errorHistorialAfiliado = '';
   private consulta?: Subscription;
+  private consultaHistorial?: Subscription;
 
   @ViewChild('formulario', { read: ElementRef })
   set enfocarFormulario(elemento: ElementRef<HTMLFormElement> | undefined) {
@@ -42,6 +48,7 @@ export class ReingresoPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.consulta?.unsubscribe();
+    this.consultaHistorial?.unsubscribe();
   }
 
   cargar(pagina = 1): void {
@@ -66,6 +73,29 @@ export class ReingresoPage implements OnInit, OnDestroy {
     this.seleccionado = certificado;
     this.fechaReingreso = '';
     this.observacion = '';
+    this.cargarHistorialAfiliado(1);
+  }
+
+  cargarHistorialAfiliado(pagina = 1): void {
+    const personaId = this.seleccionado?.personaId;
+    if (!personaId) return;
+    this.consultaHistorial?.unsubscribe();
+    this.historialAfiliado = [];
+    this.totalHistorialAfiliado = 0;
+    this.cargandoHistorialAfiliado = true;
+    this.errorHistorialAfiliado = '';
+    this.consultaHistorial = this.api.listar('', pagina, this.porPagina, false, personaId).subscribe({
+      next: respuesta => {
+        this.historialAfiliado = respuesta.items;
+        this.totalHistorialAfiliado = respuesta.total;
+        this.paginaHistorialAfiliado = respuesta.page;
+        this.cargandoHistorialAfiliado = false;
+      },
+      error: () => {
+        this.cargandoHistorialAfiliado = false;
+        this.errorHistorialAfiliado = 'No se pudo cargar el historial completo de incapacidades del afiliado.';
+      },
+    });
   }
 
   get fechaMinima(): string {

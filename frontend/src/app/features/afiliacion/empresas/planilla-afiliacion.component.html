@@ -17,7 +17,7 @@
            (change)="cargar($event)" hidden>
     <ion-button [disabled]="ocupado" (click)="archivoExcel.click()">Cargar planilla Excel</ion-button>
   </div>
-  <p>Completa una fila por persona en la plantilla de 17 columnas. También puedes cargar el formato anterior de ID, nombre y número de carnet. Al volver a esta empresa verás la última planilla guardada.</p>
+  <p>Completa una fila por trabajador en la plantilla vigente de afiliaciones. Incluye datos personales y laborales para recuperarlos al registrar al titular. También se aceptan planillas antiguas de 17 columnas y el formato anterior de ID, nombre y carnet.</p>
   <details class="guia-planilla">
     <summary>Guía de códigos para llenar la planilla</summary>
     <div class="guia-tabla">
@@ -56,6 +56,13 @@
         </tbody>
         <tbody>
           <tr><th scope="rowgroup" rowspan="1">Número de documento</th><td>Texto</td><td>Escríbelo como texto para conservar los ceros iniciales. Coloca el complemento en su propia columna.</td></tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" rowspan="5">Datos laborales</th><td>Texto / mayúsculas</td><td>Cargo u ocupación registrado para el trabajador.</td></tr>
+          <tr><td>Indefinido</td><td>Contrato sin plazo de término.</td></tr>
+          <tr><td>Laboral eventual</td><td>Contrato eventual; también se acepta EVENTUAL.</td></tr>
+          <tr><td>Monto numérico</td><td>Salario mensual en bolivianos, con hasta dos decimales.</td></tr>
+          <tr><td>Día/mes/año</td><td>Fecha de ingreso al trabajo y fecha de afiliación. Puede quedar vacía si no se conoce.</td></tr>
         </tbody>
       </table>
     </div>

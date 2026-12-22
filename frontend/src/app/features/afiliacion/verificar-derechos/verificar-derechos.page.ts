@@ -11,7 +11,7 @@ import {
   TIPOS_DOCUMENTO, TONO_AFILIACION, TONO_IDENTIDAD, TONO_RELACION,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
-import { imprimirDocumento } from '../../enfermeria/print-document';
+import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 
 /**
  * Verificación de derechos. Cubre tanto titulares como beneficiarios, porque
@@ -232,7 +232,7 @@ export class VerificarDerechosPage implements OnInit {
         const tipoAfiliado = paciente.rol === 'BENEFICIARIO' ? 'BENEFICIARIO' : 'TITULAR';
         const html = `<main class="document vigencia">
           <header class="report-head">
-            <div class="institution-mark"><img src="${new URL('assets/login/simbolo-caja.png', document.baseURI).href}" alt=""><strong>CAJA DE SALUD<br>DE CAMINOS</strong></div>
+            <div class="institution-mark"><img src="${new URL('assets/brand/integra-logo.png', document.baseURI).href}" alt="INTEGRA · Caja de Salud de Caminos y R.A."><span><strong>CAJA DE SALUD DE CAMINOS Y R.A.</strong><small>Sistema institucional INTEGRA · Afiliación</small></span></div>
             <h1>INFORME DE VIGENCIA<br>DE DERECHOS</h1>
             <div class="report-meta"><div><span>Fecha de informe</span><strong>${escapar(fecha(fechaInforme))}</strong></div><div><span>Código</span><strong>${escapar(folio)}</strong></div></div>
           </header>
@@ -253,7 +253,7 @@ export class VerificarDerechosPage implements OnInit {
           @page{size:A4 portrait;margin:12mm}
           .vigencia{font-family:Arial,Helvetica,sans-serif;color:#171717;font-size:10px}
           .report-head{display:grid;grid-template-columns:1fr 2fr 1.2fr;align-items:center;gap:8px;min-height:72px;padding-bottom:9px;border-bottom:1px solid #777}
-          .institution-mark{display:flex;align-items:center;gap:6px;font-size:8px;line-height:1.1}.institution-mark img{width:34px;height:42px;object-fit:contain}
+          .institution-mark{display:grid;justify-items:start;gap:4px;font-size:8px;line-height:1.1}.institution-mark img{width:112px;height:auto;object-fit:contain}.institution-mark span{display:grid;gap:2px}.institution-mark strong{font-size:7px}.institution-mark small{font-size:6px;color:#555}
           .report-head h1{font-size:17px;text-align:center;line-height:1.1;text-decoration:underline;margin:0}
           .report-meta{display:grid;gap:12px;font-size:9px}.report-meta div{display:flex;flex-direction:column;gap:3px}.report-meta strong{font-size:10px}
           .report-line{display:flex;justify-content:space-between;gap:12px;margin:13px 2px 10px;font-size:10px}
@@ -271,7 +271,7 @@ export class VerificarDerechosPage implements OnInit {
           .observation{margin-top:11px;border-top:1px solid #aaa;padding-top:6px;min-height:28px;font-size:9px}
           .signature-report{width:34%;margin:38px 0 0 auto;padding-top:6px;border-top:1px solid #555;text-align:center;font-size:8px;text-transform:uppercase}
         `;
-        imprimirDocumento('Informe de vigencia de derechos · ' + folio, html, 'portrait', estilos);
+        imprimirDocumentoAfiliacion('Informe de vigencia de derechos · ' + folio, html, 'portrait', estilos, { encabezadoEnContenido: true, margen: '12mm' });
         this.emitiendoInforme = false;
       },
       error: (respuesta) => {

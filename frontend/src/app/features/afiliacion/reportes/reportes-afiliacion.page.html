@@ -120,8 +120,11 @@
           </div>
 
           <article #reporteImprimible class="document">
-            <header class="document-head">
-              <span class="institution">INTEGRA</span>
+            <header class="document-head salida-encabezado">
+              <span class="salida-marca">
+                <img [src]="logoImpresion" alt="INTEGRA · Caja de Salud de Caminos y R.A.">
+                <span><strong>CAJA DE SALUD DE CAMINOS Y R.A.</strong><small>Sistema institucional INTEGRA · Afiliación</small></span>
+              </span>
               <h2>Reporte de grupo familiar</h2>
               <span class="brand">{{ r.fechaEmision | date:'dd/MM/yyyy' }}</span>
             </header>

@@ -8,6 +8,9 @@ import { sanearNombrePersona } from '../../core/utils/nombres-persona.util';
  * valor. Soporta:
  *   - 'ci': solo dígitos, máximo 10.
  *   - 'digitos': solo dígitos.
+ *   - 'seprec': dígitos con una barra opcional para el año de matrícula.
+ *   - 'patronal': números patronales separados por guiones.
+ *   - 'decimal': monto con hasta dos decimales.
  *   - 'bp': dígitos y una sola '/', autoinsertada tras 3 dígitos → NNN/NNN.
  *   - 'mayusculas': texto en mayúsculas, conservando tildes y ñ.
  *   - 'letras': sólo letras y espacios, en mayúsculas.
@@ -22,7 +25,7 @@ import { sanearNombrePersona } from '../../core/utils/nombres-persona.util';
   selector: '[appMask]'
 })
 export class MaskDirective {
-  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'mayusculas' | 'letras' | 'nombre-persona' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
+  @Input('appMask') tipo: 'ci' | 'digitos' | 'bp' | 'seprec' | 'patronal' | 'decimal' | 'mayusculas' | 'letras' | 'nombre-persona' | 'alfanumerico' | 'correo' | 'codigo-registro' = 'ci';
 
   constructor(
     private readonly el: ElementRef<HTMLElement>,
@@ -55,6 +58,9 @@ export class MaskDirective {
       case 'alfanumerico': return this.sanearAlfanumerico(bruto);
       case 'correo': return this.sanearCorreo(bruto);
       case 'digitos': return bruto.replace(/\D/g, '');
+      case 'seprec': return this.sanearSeprec(bruto);
+      case 'patronal': return bruto.replace(/[^\d-]/g, '').replace(/-{2,}/g, '-').slice(0, 30);
+      case 'decimal': return this.sanearDecimal(bruto);
       case 'codigo-registro': return bruto.replace(/[^\p{L}0-9./-]/gu, '');
       default: return this.sanearCi(bruto);
     }
@@ -62,6 +68,22 @@ export class MaskDirective {
 
   private sanearCi(bruto: string): string {
     return bruto.replace(/\D/g, '').slice(0, 10);
+  }
+
+  private sanearSeprec(bruto: string): string {
+    const limpio = bruto.replace(/[^\d/]/g, '');
+    const barra = limpio.indexOf('/');
+    if (barra < 0) return limpio.slice(0, 12);
+    const numero = limpio.slice(0, barra).slice(0, 12);
+    const gestion = limpio.slice(barra + 1).replace(/\//g, '').slice(0, 4);
+    return `${numero}/${gestion}`;
+  }
+
+  private sanearDecimal(bruto: string): string {
+    const limpio = bruto.replace(/[^\d.,]/g, '').replace(',', '.');
+    const punto = limpio.indexOf('.');
+    if (punto < 0) return limpio.slice(0, 15);
+    return `${limpio.slice(0, punto).slice(0, 12)}.${limpio.slice(punto + 1).replace(/\./g, '').slice(0, 2)}`;
   }
 
   private sanearBp(bruto: string): string {

@@ -14,9 +14,12 @@ export interface RegistroReingreso {
 
 export interface CertificadoReingreso {
   id: number;
+  personaId: number;
   numeroCertificado: string;
   fechaInicio: string;
   fechaFin: string;
+  estado: string;
+  contingencia: string;
   afiliado: string;
   documento: string | null;
   matricula: string | null;
@@ -30,10 +33,11 @@ export class ReingresoService {
 
   constructor(private http: HttpClient) {}
 
-  listar(q: string, page: number, limit: number, registrados: boolean) {
-    return this.http.get<{ data: Pagina<CertificadoReingreso> }>(`${this.base}/reingresos`, {
-      params: { q, page, limit, registrados },
-    }).pipe(map(respuesta => respuesta.data));
+  listar(q: string, page: number, limit: number, registrados: boolean, personaId?: number) {
+    const params: Record<string, string | number | boolean> = { q, page, limit, registrados };
+    if (personaId !== undefined) params['personaId'] = personaId;
+    return this.http.get<{ data: Pagina<CertificadoReingreso> }>(`${this.base}/reingresos`, { params })
+      .pipe(map(respuesta => respuesta.data));
   }
 
   registrar(certificadoId: number, fechaReingreso: string, observacion: string) {

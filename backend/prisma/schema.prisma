@@ -789,6 +789,7 @@ model Afiliacion {
   /// nuevo, porque el sueldo cambia sin que cambie la afiliaciÃ³n.
   totalGanado      Decimal?  @map("afl_total_ganado") @db.Decimal(14, 2)
   cargo            String?   @map("afl_cargo")
+  modalidadContrato String?  @map("afl_modalidad_contrato")
   regional         String?   @map("afl_regional")
   fechaInicio      DateTime  @map("afl_fecha_inicio") @db.Date
   fechaIngresoTrabajo DateTime? @map("afl_fecha_ingreso_trabajo") @db.Date

@@ -15,11 +15,18 @@ function enteroPositivo(valor, defecto, maximo) {
   return Number.isInteger(numero) && numero >= 1 ? Math.min(maximo, numero) : defecto;
 }
 
-async function listar({ q, page, limit, registrados } = {}) {
+async function listar({ q, page, limit, registrados, personaId } = {}) {
   const porPagina = enteroPositivo(limit, 20, MAX_PAGINA);
   const pagina = enteroPositivo(page, 1, Math.floor(2147483647 / porPagina));
   const termino = typeof q === 'string' ? q.trim() : '';
   const where = {};
+  if (personaId !== undefined && personaId !== '') {
+    const id = Number(personaId);
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+      throw new ApiError(400, 'persona_invalida', 'Indique una persona válida para consultar su historial');
+    }
+    where.personaId = id;
+  }
   if (registrados === 'true') where.reingresoLaboral = { isNot: null };
   if (termino) {
     const texto = { contains: termino, mode: 'insensitive' };
@@ -40,7 +47,8 @@ async function listar({ q, page, limit, registrados } = {}) {
     prisma.certificadoIncapacidad.findMany({
       where,
       select: {
-        id: true, numeroCertificado: true, fechaInicio: true, fechaFin: true,
+        id: true, personaId: true, numeroCertificado: true, fechaInicio: true, fechaFin: true, estado: true,
+        tipoContingencia: { select: { nombre: true } },
         persona: { select: { nombres: true, primerApellido: true, segundoApellido: true, numeroDocumento: true, matricula: true } },
         empresa: { select: { razonSocial: true } },
         reingresoLaboral: { select: DATOS_REGISTRO },
@@ -53,9 +61,12 @@ async function listar({ q, page, limit, registrados } = {}) {
 
   const items = filas.map(fila => ({
     id: fila.id,
+    personaId: fila.personaId,
     numeroCertificado: fila.numeroCertificado,
     fechaInicio: fila.fechaInicio,
     fechaFin: fila.fechaFin,
+    estado: fila.estado,
+    contingencia: fila.tipoContingencia.nombre,
     afiliado: nombreCompleto(fila.persona),
     documento: fila.persona.numeroDocumento,
     matricula: fila.persona.matricula,

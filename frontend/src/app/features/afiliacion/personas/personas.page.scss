@@ -1,5 +1,24 @@
 @use '../campos' as campos;
 
+.aviso-documento-registrado {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--status-danger, #dc534a);
+  font-size: var(--fs-caption, 13px);
+
+  ion-icon { flex: 0 0 auto; font-size: 18px; }
+}
+
+.aviso-documento-consulta {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-caption, 13px);
+}
+
 // ── Búsqueda y filtros ────────────────────────────────────────────
 
 .barra {

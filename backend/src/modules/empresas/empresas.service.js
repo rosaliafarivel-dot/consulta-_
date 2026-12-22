@@ -20,7 +20,13 @@ for (const { codigo } of actividadesEconomicas) {
 
 async function listar() {
   const registros = await prisma.empresa.findMany({ orderBy: { id: 'asc' }, include: includeCaeb });
-  return registros.map(mapEmpresa);
+  // Los registros antiguos sin ninguna identificación patronal quedan fuera
+  // del padrón operativo. Se conservan para proteger sus afiliaciones y su
+  // historial documental.
+  return registros
+    .filter(empresa => [empresa.numeroPatronal, empresa.nit, empresa.seprec]
+      .some(valor => String(valor ?? '').trim().length > 0))
+    .map(mapEmpresa);
 }
 
 async function afiliadosParaPlanilla(id, req) {
@@ -39,20 +45,30 @@ async function afiliadosParaPlanilla(id, req) {
     select: { id: true, tipoDocumento: true, nombres: true, primerApellido: true, segundoApellido: true,
       numeroDocumento: true, complemento: true, lugarExpedicion: true, fechaNacimiento: true,
       sexo: true, estadoCivil: true, nacionalidad: true, telefono: true, telefonoMovil: true,
-      domicilioZona: { select: { zona: true } }, direccion: true, grupoSanguineo: true, correoContacto: true },
+      domicilioZona: { select: { zona: true } }, direccion: true, grupoSanguineo: true, correoContacto: true,
+      afiliaciones: { where: { empleadorId: empresaId, fechaFin: null, estado: 'ACTIVA', ...alcance },
+        orderBy: { fechaInicio: 'desc' }, take: 1,
+        select: { cargo: true, modalidadContrato: true, totalGanado: true, fechaIngresoTrabajo: true, fechaInicio: true } } },
     orderBy: [{ primerApellido: 'asc' }, { segundoApellido: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
   });
-  return afiliados.map(persona => ({
-    id: String(persona.id),
-    campos: [persona.tipoDocumento, persona.numeroDocumento, persona.complemento, persona.lugarExpedicion,
-      persona.nombres, persona.primerApellido, persona.segundoApellido, persona.fechaNacimiento?.toISOString().slice(0,10),
-      persona.sexo, persona.estadoCivil, persona.nacionalidad, persona.telefono, persona.telefonoMovil,
-      persona.domicilioZona?.zona, persona.direccion, persona.grupoSanguineo, persona.correoContacto].map(v => v ?? ''),
-    nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
-    documento: persona.numeroDocumento
-      ? [persona.numeroDocumento, persona.complemento].filter(Boolean).join('-')
-      : '',
-  }));
+  return afiliados.map(persona => {
+    const afiliacion = persona.afiliaciones?.[0];
+    return {
+      id: String(persona.id),
+      campos: [persona.tipoDocumento, persona.numeroDocumento, persona.complemento, persona.lugarExpedicion,
+        persona.nombres, persona.primerApellido, persona.segundoApellido, persona.fechaNacimiento?.toISOString().slice(0,10),
+        persona.sexo, persona.estadoCivil, persona.nacionalidad, persona.telefono, persona.telefonoMovil,
+        persona.domicilioZona?.zona, persona.direccion, persona.grupoSanguineo, persona.correoContacto,
+        afiliacion?.cargo, afiliacion?.modalidadContrato,
+        afiliacion?.totalGanado === null || afiliacion?.totalGanado === undefined ? '' : String(afiliacion.totalGanado),
+        (afiliacion?.fechaIngresoTrabajo ?? afiliacion?.fechaInicio)?.toISOString().slice(0, 10),
+        afiliacion?.fechaInicio?.toISOString().slice(0, 10)].map(v => v ?? ''),
+      nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
+      documento: persona.numeroDocumento
+        ? [persona.numeroDocumento, persona.complemento].filter(Boolean).join('-')
+        : '',
+    };
+  });
 }
 
 function prefijoPatronal(sector, regional) {

@@ -51,7 +51,9 @@ export class ModuloService {
   obtenerModulos(): Observable<Modulo[]> {
     return this.permisosService.obtenerModulos().pipe(
       map(modulos => {
-        const activos = modulos.filter(m => m.mdl_activo);
+        const activos = modulos.filter(m => m.mdl_activo &&
+          m.mdl_ruta !== '/historia-clinica/solicitar-acceso' && m.mdl_nombre !== 'Solicitar Autorización'
+        );
         const interopExistente = activos.find(m =>
           m.mdl_id === MODULO_INTEROPERABILIDAD.mdl_id || m.mdl_ruta === MODULO_INTEROPERABILIDAD.mdl_ruta
         );

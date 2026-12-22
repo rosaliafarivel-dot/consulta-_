@@ -3,7 +3,7 @@ import { Component, DestroyRef, ElementRef, OnInit, ViewChild } from '@angular/c
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { SharedModule } from '../../../shared/shared.module';
-import { imprimirDocumento } from '../../enfermeria/print-document';
+import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 
 interface FilaBajas {
   regional: string;
@@ -93,6 +93,6 @@ export class BajasTemporalesComponent implements OnInit {
 
   imprimir(): void {
     const cuadro = this.cuadro?.nativeElement;
-    if (cuadro) imprimirDocumento('Baja temporal del empleador', cuadro.outerHTML, 'landscape', estilosImpresion);
+    if (cuadro) imprimirDocumentoAfiliacion('Baja temporal del empleador', cuadro.outerHTML, 'landscape', estilosImpresion);
   }
 }

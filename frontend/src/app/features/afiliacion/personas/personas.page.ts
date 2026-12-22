@@ -111,6 +111,7 @@ export class PersonasPage implements OnInit, OnDestroy {
   alCambiarCondicion(): void {
     if (!this.condicionPideDetalle) this.formAfiliacion['condicionDetalle'] = '';
     if (!this.condicionPideResolucion) this.formAfiliacion['nroResolucionAsuss'] = '';
+    if (!this.condicionEsTrabajador) this.formAfiliacion['modalidadContrato'] = '';
     // Empresa y número patronal son opcionales en otras condiciones; nunca
     // se descartan los datos que el usuario ya escribió.
   }
@@ -194,12 +195,52 @@ export class PersonasPage implements OnInit, OnDestroy {
   avisoMatricula = '';
   private readonly cambioMatricula = new Subject<string | null>();
   private readonly cambioPlanilla = new Subject<{ numeroDocumento: string; complemento: string; tipoDocumento: string } | null>();
+  private readonly cambioDocumento = new Subject<{ numeroDocumento: string; complemento: string; tipoDocumento: string } | null>();
   coincidenciasPlanilla: PersonaEnPlanilla[] = [];
   planillaSeleccionada: PersonaEnPlanilla | null = null;
   consultandoPlanilla = false;
+  consultandoDocumento = false;
+  documentoRegistrado: Paciente | null = null;
+  documentoRequiereComplemento = false;
   errorPlanilla = '';
   private camposDesdePlanilla: { destino: Record<string, string>; campo: string; valor: string; anterior: string }[] = [];
   private readonly finPagina = new Subject<void>();
+
+  get mensajeDocumentoRegistrado(): string {
+    if (this.documentoRequiereComplemento) return 'Ya hay carnets registrados con este número. Ingrese el complemento para identificar el carnet.';
+    if (this.documentoRegistrado) {
+      return `Este carnet ya está registrado en el padrón${this.documentoRegistrado.nombreCompleto ? ` a nombre de ${this.documentoRegistrado.nombreCompleto}` : ''}.`;
+    }
+    return '';
+  }
+
+  alCambiarTipoDocumento(): void {
+    if (this.formPersona['tipoDocumento'] === 'CIE') this.formPersona['nacionalidad'] = 'EXTRANJERA';
+    this.alCambiarDocumento();
+  }
+
+  alCambiarDocumento(): void {
+    this.consultarPlanilla();
+    this.consultarDocumentoRegistrado();
+  }
+
+  private consultarDocumentoRegistrado(): void {
+    const numeroDocumento = this.formPersona['numeroDocumento']?.trim().toUpperCase() || '';
+    const complemento = this.formPersona['complemento']?.trim().toUpperCase() || '';
+    const tipoDocumento = this.formPersona['tipoDocumento'] || 'CI';
+    const formatoValido = tipoDocumento === 'CI' ? /^\d{1,10}$/.test(numeroDocumento) : /^[A-Z0-9-]{1,40}$/.test(numeroDocumento);
+    if (!formatoValido || !/^[A-Z0-9]{0,16}$/.test(complemento)) {
+      this.consultandoDocumento = false;
+      this.documentoRegistrado = null;
+      this.documentoRequiereComplemento = false;
+      this.cambioDocumento.next(null);
+      return;
+    }
+    this.consultandoDocumento = true;
+    this.documentoRegistrado = null;
+    this.documentoRequiereComplemento = false;
+    this.cambioDocumento.next({ numeroDocumento, complemento, tipoDocumento });
+  }
 
   ngOnDestroy(): void {
     this.finPagina.next();
@@ -242,6 +283,25 @@ export class PersonasPage implements OnInit, OnDestroy {
       this.coincidenciasPlanilla = (filas ?? []).filter(fila =>
         this.editandoId === null || fila.personaId === this.editandoId);
       if (this.coincidenciasPlanilla.length === 1) this.aplicarPlanilla(this.coincidenciasPlanilla[0]);
+    });
+
+    this.cambioDocumento.pipe(
+      switchMap(documento => documento ? timer(350).pipe(
+        switchMap(() => this.padron.verificarDerechos(documento.numeroDocumento, documento.tipoDocumento, documento.complemento || undefined)),
+        catchError(() => of(null)),
+      ) : of(null)),
+      takeUntil(this.finPagina),
+    ).subscribe(resultado => {
+      this.consultandoDocumento = false;
+      this.documentoRegistrado = null;
+      this.documentoRequiereComplemento = false;
+      if (!resultado) return;
+      const actual = this.editandoId;
+      if (resultado.requiereComplemento) {
+        this.documentoRequiereComplemento = (resultado.coincidencias ?? []).some(persona => persona.id !== actual);
+      } else if (resultado.encontrado && resultado.paciente?.id !== actual) {
+        this.documentoRegistrado = resultado.paciente;
+      }
     });
 
     this.rolSeccion = this.route.snapshot.data['rol'] ?? '';
@@ -334,6 +394,10 @@ export class PersonasPage implements OnInit, OnDestroy {
   nueva(): void {
     this.resetearPlanilla();
     this.cambioMatricula.next(null);
+    this.cambioDocumento.next(null);
+    this.consultandoDocumento = false;
+    this.documentoRegistrado = null;
+    this.documentoRequiereComplemento = false;
     this.editandoId = null;
     this.seleccionado = null;
     this.afiliaciones = [];
@@ -361,11 +425,13 @@ export class PersonasPage implements OnInit, OnDestroy {
         this.afiliaciones = historial;
         this.editandoId = persona.id;
         this.formPersona = this.formularioDesde(persona);
+        if (this.formPersona['tipoDocumento'] === 'CIE') this.formPersona['nacionalidad'] = 'EXTRANJERA';
         this.formAfiliacion = this.afiliacionVigente
           ? this.afiliacionDesde(this.afiliacionVigente)
           : this.afiliacionVacia();
         this.beneficiariosEnFormulario = [];
         this.vista = 'formulario';
+        this.consultarDocumentoRegistrado();
         if (!this.afiliacionBloqueada) {
           if (fila && fila.personaId === persona.id) this.aplicarPlanilla(fila);
           else this.consultarPlanilla();
@@ -405,6 +471,10 @@ export class PersonasPage implements OnInit, OnDestroy {
   cancelarFormulario(): void {
     this.resetearPlanilla();
     this.cambioMatricula.next(null);
+    this.cambioDocumento.next(null);
+    this.consultandoDocumento = false;
+    this.documentoRegistrado = null;
+    this.documentoRequiereComplemento = false;
     this.vista = this.editandoId && this.seleccionado ? 'detalle' : 'listado';
     this.editandoId = null;
   }
@@ -426,7 +496,7 @@ export class PersonasPage implements OnInit, OnDestroy {
     this.limpiarCamposDesdePlanilla();
     this.planillaSeleccionada = fila;
 
-    if (fila.campos?.length === 17) {
+    if (fila.campos && fila.campos.length >= 17) {
       const [, , , expedicion, nombres, primerApellido, segundoApellido, fecha, sexo, civil,
         nacionalidad, telefono, telefonoMovil, zona, direccion, sangre, correoContacto] = fila.campos;
       const estados: Record<string,string> = { S:'SOLTERO', C:'CASADO', D:'DIVORCIADO', V:'VIUDO' };
@@ -447,8 +517,18 @@ export class PersonasPage implements OnInit, OnDestroy {
       this.completarDesdePlanilla(this.formAfiliacion, 'empleadorId', String(fila.empresa.id));
       this.completarDesdePlanilla(this.formAfiliacion, 'numeroPatronal', fila.empresa.numeroPatronal ?? '');
       this.completarDesdePlanilla(this.formAfiliacion, 'condicion', 'TRABAJADOR');
+      if (fila.campos?.length === 22) {
+        const [cargo, modalidad, salario, fechaIngreso, fechaAfiliacion] = fila.campos.slice(17);
+        this.completarDesdePlanilla(this.formAfiliacion, 'cargo', cargo, true);
+        this.completarDesdePlanilla(this.formAfiliacion, 'modalidadContrato', modalidad, true);
+        this.completarDesdePlanilla(this.formAfiliacion, 'totalGanado', salario, true);
+        this.completarDesdePlanilla(this.formAfiliacion, 'fechaIngresoTrabajo', fechaIngreso, true);
+        this.completarDesdePlanilla(this.formAfiliacion, 'fechaInicio', fechaAfiliacion, true);
+      }
     }
+    if (this.formPersona['tipoDocumento'] === 'CIE') this.formPersona['nacionalidad'] = 'EXTRANJERA';
     this.consultarMatriculaPrevia();
+    this.consultarDocumentoRegistrado();
   }
 
   abrirPersonaDePlanilla(fila: PersonaEnPlanilla): void {
@@ -483,9 +563,9 @@ export class PersonasPage implements OnInit, OnDestroy {
     return { nombres, primerApellido, segundoApellido };
   }
 
-  private completarDesdePlanilla(destino: Record<string, string>, campo: string, valor: string): void {
+  private completarDesdePlanilla(destino: Record<string, string>, campo: string, valor: string, reemplazar = false): void {
     const anterior = destino[campo] ?? '';
-    if (!valor || (anterior.trim() && !(campo === 'nacionalidad' && anterior === 'BOLIVIANA'))) return;
+    if (!valor || (!reemplazar && anterior.trim() && !(campo === 'nacionalidad' && anterior === 'BOLIVIANA'))) return;
     destino[campo] = valor;
     this.camposDesdePlanilla.push({ destino, campo, valor, anterior });
   }
@@ -511,7 +591,7 @@ export class PersonasPage implements OnInit, OnDestroy {
   }
 
   guardarFormulario(): void {
-    if (this.guardando || this.consultandoPlanilla) return;
+    if (this.guardando || this.consultandoPlanilla || this.consultandoDocumento) return;
     if (this.editandoId === null && this.planillaSeleccionada?.personaId) {
       this.abrirPersonaDePlanilla(this.planillaSeleccionada);
       return;
@@ -539,6 +619,7 @@ export class PersonasPage implements OnInit, OnDestroy {
         enteGestor: a['enteGestor'],
         numeroPatronal: a['numeroPatronal'],
         cargo: a['cargo'],
+        modalidadContrato: a['modalidadContrato'],
         regional: this.regionalEnteGestor,
         totalGanado: a['totalGanado'],
         fechaIngresoTrabajo: a['fechaIngresoTrabajo'],
@@ -643,13 +724,15 @@ export class PersonasPage implements OnInit, OnDestroy {
     const datos: Record<string, string | null> = {};
     Object.keys(form).forEach(clave => {
       const valor = String(form[clave] ?? '').trim();
-      datos[clave] = valor === '' ? null : valor;
+      datos[clave] = valor === '' ? null : clave === 'zona' ? valor.toLocaleUpperCase('es') : valor;
     });
     return datos;
   }
 
   private mensaje(err: unknown, alternativa = 'No se pudieron guardar los datos. Intente nuevamente.'): string {
     const respuesta = err as { error?: { error?: { message?: string }; message?: string } };
+    const cuerpo = err as { error?: { error?: { code?: string } } };
+    if (cuerpo?.error?.error?.code === 'persona_duplicada') return 'Este carnet ya está registrado en el padrón. Verifique el documento antes de continuar.';
     return respuesta?.error?.error?.message || respuesta?.error?.message  || alternativa;
   }
   get erroresRegistro(): Record<string, string> {
@@ -658,6 +741,8 @@ export class PersonasPage implements OnInit, OnDestroy {
     if (this.editandoId === null) {
       for (const campo of this.faltantesRegistro(p)) errores['persona.' + campo] = CAMPOS_REGISTRO[campo];
     }
+    if (this.documentoRegistrado) errores['persona.numeroDocumento'] = 'Este carnet ya está registrado en el padrón.';
+    if (this.documentoRequiereComplemento) errores['persona.numeroDocumento'] = 'Ingrese el complemento para identificar el carnet registrado.';
     if (!p['nombres']?.trim()) errores['persona.nombres'] = 'Ingrese los nombres.';
     if (!p['primerApellido']?.trim()) errores['persona.primerApellido'] = 'Ingrese el primer apellido.';
     if (!p['fechaNacimiento']) errores['persona.fechaNacimiento'] = 'Ingrese la fecha de nacimiento.';
@@ -724,6 +809,7 @@ export class PersonasPage implements OnInit, OnDestroy {
       numeroPatronal: a.numeroPatronal ?? '',
       totalGanado: a.totalGanado != null ? String(a.totalGanado) : '',
       cargo: a.cargo ?? '',
+      modalidadContrato: a.modalidadContrato ?? '',
       regional: a.regional ?? '',
       fechaInicio: (a.fechaInicio ?? '').slice(0, 10),
       fechaIngresoTrabajo: (a.fechaIngresoTrabajo ?? a.fechaInicio ?? '').slice(0, 10)
@@ -946,7 +1032,7 @@ export class PersonasPage implements OnInit, OnDestroy {
       telefono: p.telefono ?? '',
       telefonoMovil: p.telefonoMovil ?? '',
       direccion: p.direccion ?? '',
-      zona: p.zona ?? '',
+      zona: p.zona?.toLocaleUpperCase('es') ?? '',
       correoContacto: p.correoContacto ?? '',
       nombreContacto: p.nombreContacto ?? '',
       numeroContacto: p.numeroContacto ?? '',
@@ -967,7 +1053,7 @@ export class PersonasPage implements OnInit, OnDestroy {
   private afiliacionVacia(): Record<string, string> {
     return {
       enteGestor: this.auth.obtenerEstablecimientoOperacion()?.stb_ente_gestor || 'CNS', condicion: '', condicionDetalle: '', nroResolucionAsuss: '', empleadorId: '', numeroPatronal: '',
-      totalGanado: '', cargo: '', regional: this.regionalDeSesion ?? '',
+      totalGanado: '', cargo: '', modalidadContrato: '', regional: this.regionalDeSesion ?? '',
       fechaInicio: new Date().toISOString().slice(0, 10), fechaIngresoTrabajo: new Date().toISOString().slice(0, 10)
     };
   }

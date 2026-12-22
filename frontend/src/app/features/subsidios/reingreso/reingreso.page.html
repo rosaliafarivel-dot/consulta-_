@@ -12,6 +12,42 @@
           <ion-textarea name="observacion" rows="3" [(ngModel)]="observacion" [disabled]="guardando"></ion-textarea>
         </app-form-field>
       </div>
+
+      <section class="historial-afiliado" aria-labelledby="historial-afiliado-titulo">
+        <div class="historial-afiliado__encabezado">
+          <h3 id="historial-afiliado-titulo">Historial de incapacidades</h3>
+          <span>{{ totalHistorialAfiliado }} certificado(s)</span>
+        </div>
+        <app-loading-state *ngIf="cargandoHistorialAfiliado"></app-loading-state>
+        <p class="error" *ngIf="!cargandoHistorialAfiliado && errorHistorialAfiliado" role="alert">
+          {{ errorHistorialAfiliado }}
+          <ion-button type="button" size="small" fill="clear" (click)="cargarHistorialAfiliado(paginaHistorialAfiliado)">Reintentar</ion-button>
+        </p>
+        <app-empty-state *ngIf="!cargandoHistorialAfiliado && !errorHistorialAfiliado && !historialAfiliado.length"
+                         icono="document-text-outline" titulo="Sin historial de incapacidades"></app-empty-state>
+        <div class="historial-afiliado__lista" *ngIf="!cargandoHistorialAfiliado && historialAfiliado.length">
+          <article class="historial-afiliado__fila" *ngFor="let registro of historialAfiliado">
+            <div>
+              <strong>{{ registro.numeroCertificado }}</strong>
+              <span>{{ registro.contingencia }}</span>
+              <span>{{ registro.fechaInicio | date:'dd/MM/yyyy':'UTC' }} al {{ registro.fechaFin | date:'dd/MM/yyyy':'UTC' }}</span>
+            </div>
+            <span class="historial-afiliado__estado">{{ registro.estado }}</span>
+            <div class="historial-afiliado__reingreso">
+              <ng-container *ngIf="registro.reingreso; else sinReingreso">
+                Reingreso: {{ registro.reingreso.fechaReingreso | date:'dd/MM/yyyy':'UTC' }}
+                <span *ngIf="registro.reingreso.observacion">{{ registro.reingreso.observacion }}</span>
+                <small>Por {{ registro.reingreso.usuario }} · {{ registro.reingreso.registradoEn | date:'dd/MM/yyyy HH:mm' }}</small>
+              </ng-container>
+              <ng-template #sinReingreso>Sin reingreso registrado</ng-template>
+            </div>
+            <span class="historial-afiliado__seleccionado" *ngIf="registro.id === certificado.id">Certificado seleccionado</span>
+          </article>
+        </div>
+        <app-paginador *ngIf="!cargandoHistorialAfiliado && totalHistorialAfiliado > porPagina"
+                       [pagina]="paginaHistorialAfiliado" [total]="totalHistorialAfiliado" [porPagina]="porPagina"
+                       (paginaCambio)="cargarHistorialAfiliado($event)"></app-paginador>
+      </section>
       <div class="acciones">
         <ion-button type="submit" [disabled]="guardando || !fechaReingreso || fechaReingreso < fechaMinima">
           Guardar reingreso

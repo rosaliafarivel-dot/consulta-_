@@ -267,7 +267,7 @@
                          [(ngModel)]="form.mpr_nro_resolucion_asuss" placeholder="Ej. ASUSS/RA/0123/2026"></ion-input>
             </app-form-field>
             <app-form-field label="Matrícula SEPREC" hint="Correlativo numérico / año de registro">
-              <ion-input name="seprec" aria-label="Matrícula SEPREC"
+              <ion-input name="seprec" aria-label="Matrícula SEPREC" inputmode="numeric" appMask="seprec"
                          [(ngModel)]="form.mpr_seprec" placeholder="Ej. 57653/2026"></ion-input>
             </app-form-field>
           </div>

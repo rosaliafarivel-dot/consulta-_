@@ -3,7 +3,7 @@ import { AlertController } from '@ionic/angular';
 import { Subscription } from 'rxjs';
 import { CatalogoIncapacidad, Incapacidad, IncapacidadesService, OpcionCertificado } from '../../../core/services/incapacidades.service';
 import { ToastService } from '../../../shared/services/toast.service';
-import { imprimirDocumento } from '../../enfermeria/print-document';
+import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -338,7 +338,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       ? '' : new Intl.NumberFormat('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(valor));
     const html = `<main class="document cit">
       <header class="cit-head">
-        <div class="cit-brand"><img src="${new URL('assets/login/simbolo-caja.png', document.baseURI).href}" alt=""><strong>CAJA DE SALUD<br>DE CAMINOS Y R.A.</strong></div>
+        <div class="cit-brand"><img src="${new URL('assets/brand/integra-logo.png', document.baseURI).href}" alt="INTEGRA · Caja de Salud de Caminos y R.A."><span>Sistema institucional · Afiliación</span></div>
         <div class="cit-title"><strong>CAJA DE SALUD DE CAMINOS Y R.A.</strong><h1>CERTIFICADO DE INCAPACIDAD TEMPORAL<br>(C.I.T.)</h1></div>
         <div class="cit-number"><span>FORM. AF-04</span><strong>N.º ${escapar(item.numeroFormulario || item.numeroCertificado)}</strong><table><tbody><tr><th>PRIMERA BAJA</th><td>${check(item.tipoBaja === 'PRIMERA')}</td></tr><tr><th>BAJA CONTINUA</th><td>${check(item.tipoBaja === 'CONTINUA')}</td></tr></tbody></table></div>
       </header>
@@ -369,7 +369,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       @page{size:A4 portrait;margin:8mm}
       .cit{font-family:Arial,Helvetica,sans-serif;font-size:8px;color:#151515;line-height:1.2}
       .cit-head{display:grid;grid-template-columns:1fr 3.2fr 1.2fr;align-items:center;gap:5px;min-height:56px;margin-bottom:5px}
-      .cit-brand{display:flex;align-items:center;gap:3px;font-size:7px;line-height:1.1}.cit-brand img{width:27px;height:37px;object-fit:contain}
+      .cit-brand{display:grid;align-content:center;justify-items:start;gap:3px;font-size:6px;line-height:1.1}.cit-brand img{width:108px;height:auto;object-fit:contain}.cit-brand span{color:#555}
       .cit-title{text-align:center}.cit-title>strong{font-size:10px}.cit-title h1{font:700 14px Georgia,'Times New Roman',serif;margin:4px 0 0;line-height:1.1}
       .cit-number{display:grid;gap:3px;text-align:right}.cit-number>span{font-size:8px}.cit-number>strong{font-size:14px;color:#b22;font-weight:700}
       .cit-number table{border-collapse:collapse;text-align:left}.cit-number th,.cit-number td{border:1px solid #444;padding:2px 3px;font-size:7px}.cit-number td{width:22px}
@@ -390,7 +390,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       .copies{font-size:7px;margin:5px 2px 3px}.official-note{font-size:7px;line-height:1.25;font-weight:600;margin:0 2px}
       @media print{.cit{break-inside:avoid}.cit-main,.entity{break-inside:avoid}}
     `;
-    imprimirDocumento('Certificado de incapacidad temporal · ' + item.numeroCertificado, html, 'portrait', estilos);
+    imprimirDocumentoAfiliacion('Certificado de incapacidad temporal · ' + item.numeroCertificado, html, 'portrait', estilos, { encabezadoEnContenido: true, margen: '10mm' });
   }
 
   abrirCorreccion(item: Incapacidad): void {

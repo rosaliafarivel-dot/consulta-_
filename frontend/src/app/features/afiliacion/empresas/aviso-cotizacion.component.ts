@@ -2,7 +2,7 @@ import { Component, Input } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
 import { Empresa } from '../../../core/models/persona.model';
 import { AvisoCotizacion } from '../../../core/services/padron.service';
-import { imprimirDocumento } from '../../enfermeria/print-document';
+import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
 
 @Component({
   standalone: true,
@@ -58,7 +58,7 @@ export class AvisoCotizacionComponent {
   }
 
   imprimir(nota: HTMLElement): void {
-    if (this.adeudos.length) imprimirDocumento('Aviso de cotizaciones adeudadas', nota.outerHTML, 'portrait');
+    if (this.adeudos.length) imprimirDocumentoAfiliacion('Aviso de cotizaciones adeudadas', nota.outerHTML, 'portrait');
   }
 
   prepararCorreo(nota: HTMLElement): void {

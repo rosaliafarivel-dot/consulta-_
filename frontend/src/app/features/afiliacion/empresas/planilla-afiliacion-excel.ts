@@ -1,4 +1,4 @@
-import { CAMPOS_PLANILLA } from './planilla-campos';
+import { CAMPOS_PLANILLA, CAMPOS_PLANILLA_ANTERIOR } from './planilla-campos';
 import { EXPEDICIONES, TIPOS_DOCUMENTO } from '../estados-afiliacion';
 
 export interface FilaAfiliadoExcel {
@@ -32,9 +32,9 @@ function xmlSeguro(texto: string): string {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function filasXml(filas: readonly FilaAfiliadoExcel[]): string {
+function filasXml(filas: readonly FilaAfiliadoExcel[], camposDetalle: readonly string[]): string {
   const datos = filas.every(fila => !!fila.campos)
-    ? [CAMPOS_PLANILLA, ...filas.map(fila => fila.campos!)]
+    ? [camposDetalle, ...filas.map(fila => Array.from({ length: camposDetalle.length }, (_, i) => fila.campos?.[i] ?? ''))]
     : [COLUMNAS_AFILIACION, ...filas.map(fila => [fila.id, fila.nombre, fila.documento])];
   return datos.map((fila, indice) => {
     const renglon = indice + 1;
@@ -47,14 +47,18 @@ function filasXml(filas: readonly FilaAfiliadoExcel[]): string {
   }).join('');
 }
 
-/** Escribe las tres celdas como texto, también en filas nuevas de la plantilla. */
+/** Escribe las celdas como texto para conservar ceros iniciales y códigos. */
 export async function crearExcelAfiliacion(filas: readonly FilaAfiliadoExcel[]): Promise<Blob> {
   const { strToU8, zipSync } = await import('fflate');
+  const tieneDatosDetallados = !filas.length || filas.some(fila => !!fila.campos);
+  const camposDetalle = filas.find(fila => !!fila.campos)?.campos?.length === CAMPOS_PLANILLA_ANTERIOR.length
+    ? CAMPOS_PLANILLA_ANTERIOR : CAMPOS_PLANILLA;
+  const ultimaColumnaDetalle = camposDetalle.length === CAMPOS_PLANILLA_ANTERIOR.length ? 'Q' : 'V';
   const hoja = `<worksheet xmlns="${NS_HOJA}">
     <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
     <cols><col min="1" max="1" width="14" style="1" customWidth="1"/><col min="2" max="2" width="46" style="1" customWidth="1"/>
-    <col min="3" max="17" width="24" style="1" customWidth="1"/></cols>
-    <sheetData>${filasXml(filas)}</sheetData><autoFilter ref="A1:${filas.every(f => !!f.campos) ? "Q" : "C"}${filas.length + 1}"/>
+    <col min="3" max="${CAMPOS_PLANILLA.length}" width="24" style="1" customWidth="1"/></cols>
+    <sheetData>${filasXml(filas, camposDetalle)}</sheetData><autoFilter ref="A1:${tieneDatosDetallados ? ultimaColumnaDetalle : "C"}${filas.length + 1}"/>
   </worksheet>`;
   const estilos = `<styleSheet xmlns="${NS_HOJA}">
     <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
@@ -137,8 +141,14 @@ function buscarColumnas(celdas: Map<string, Celda>): string[] {
     ['NOMBRE', 'NOMBRECOMPLETO'],
     ['NUMERODECARNET', 'NRODECARNET', 'NCARNET', 'CARNET', 'CI', 'CEDULADEIDENTIDAD'],
   ];
-  const detallada = [...celdas.values()].some(c => nombreCanonico(c.texto) === 'DOCUMENTO');
-  return (detallada ? CAMPOS_PLANILLA.map(c => [nombreCanonico(c)]) : nombres).map(candidatos => {
+  const encabezados = [...celdas.values()].map(c => nombreCanonico(c.texto));
+  const detallada = encabezados.includes('DOCUMENTO');
+  const versionDetalle = detallada
+    ? [CAMPOS_PLANILLA, CAMPOS_PLANILLA_ANTERIOR].find(version =>
+      version.every(campo => encabezados.includes(nombreCanonico(campo))))
+    : undefined;
+  if (detallada && !versionDetalle) throw new Error('La planilla no corresponde al formato vigente de afiliaciones. Descarga la plantilla actualizada.');
+  return (detallada ? versionDetalle!.map(c => [nombreCanonico(c)]) : nombres).map(candidatos => {
     const coincidencias = [...celdas.entries()].filter(([, celda]) => candidatos.includes(nombreCanonico(celda.texto)));
     if (coincidencias.length !== 1) {
       if (detallada) throw new Error('Columna ausente o repetida: ' + candidatos[0]);
@@ -163,7 +173,7 @@ function revisarHoja(hoja: Document, textos: string[], calendario1904: boolean):
     if (valores.every(celda => !celda.texto.trim() && !celda.problema)) return;
     if (datos.length >= MAX_FILAS) throw new Error(`La planilla admite hasta ${MAX_FILAS.toLocaleString('es-BO')} filas`);
     const errores: string[] = [];
-    if (columnas.length === CAMPOS_PLANILLA.length) {
+    if (columnas.length === CAMPOS_PLANILLA.length || columnas.length === CAMPOS_PLANILLA_ANTERIOR.length) {
       const fila = Number(renglon.getAttribute('r')) || indice + 1;
       const campos = valores.map(c => c.texto.trim());
       valores.forEach((c, i) => { if (c.problema) errores.push(CAMPOS_PLANILLA[i] + ' ' + c.problema); });
@@ -182,9 +192,39 @@ function revisarHoja(hoja: Document, textos: string[], calendario1904: boolean):
       const nombre = campos.slice(4,7).filter(Boolean).join(' ');
       if (nombre.length > 200 || !/^[-\p{L}\p{M} ,.'’]+$/u.test(nombre)) errores.push('Revise el nombre');
       if (campos.some(v => v.length > 300)) errores.push('Un campo supera los 300 caracteres');
-      if (/^\d{1,5}$/.test(campos[7])) {
-        const base = calendario1904 ? Date.UTC(1904,0,1) : Date.UTC(1899,11,Number(campos[7]) < 60 ? 31 : 30);
-        campos[7] = new Date(base + Number(campos[7]) * 86400000).toISOString().slice(0,10);
+      for (const indiceFecha of [7, 20, 21]) {
+        if (campos[indiceFecha] && /^\d{1,5}$/.test(campos[indiceFecha])) {
+          const base = calendario1904 ? Date.UTC(1904,0,1) : Date.UTC(1899,11,Number(campos[indiceFecha]) < 60 ? 31 : 30);
+          campos[indiceFecha] = new Date(base + Number(campos[indiceFecha]) * 86400000).toISOString().slice(0,10);
+        }
+      }
+      if (columnas.length === CAMPOS_PLANILLA.length) {
+        const modalidad = nombreCanonico(campos[18]);
+        if (campos[18] && !['INDEFINIDO','LABORALEVENTUAL','EVENTUAL'].includes(modalidad)) {
+          errores.push('Tipo de contrato: use Indefinido o Laboral eventual');
+        }
+        if (campos[19] && !/^\d{1,12}(?:[.,]\d{1,2})?$/.test(campos[19])) errores.push('Salario mensual: escriba un monto numérico con hasta dos decimales');
+        for (const indiceFecha of [20, 21]) {
+          if (campos[indiceFecha] && !/^\d{4}-\d{2}-\d{2}$/.test(campos[indiceFecha]) &&
+              !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(campos[indiceFecha])) {
+            errores.push(`${CAMPOS_PLANILLA[indiceFecha]}: use día/mes/año`);
+          }
+        }
+        for (const indiceFecha of [20, 21]) {
+          const partes = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(campos[indiceFecha]);
+          if (partes) campos[indiceFecha] = `${partes[3]}-${partes[2].padStart(2,'0')}-${partes[1].padStart(2,'0')}`;
+          const valor = campos[indiceFecha];
+          if (valor && /^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+            const fecha = new Date(`${valor}T00:00:00.000Z`);
+            if (!Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== valor) {
+              errores.push(`${CAMPOS_PLANILLA[indiceFecha]}: revise que la fecha exista`);
+            }
+          }
+        }
+        const contratos: Record<string, string> = { LABORALEVENTUAL: 'LABORAL_EVENTUAL', EVENTUAL: 'LABORAL_EVENTUAL' };
+        if (contratos[modalidad]) campos[18] = contratos[modalidad];
+        else if (modalidad === 'INDEFINIDO') campos[18] = modalidad;
+        if (campos[19]) campos[19] = campos[19].replace(',', '.');
       }
       const documento = [campos[1],campos[2]].filter(Boolean).join('-').toUpperCase();
       const id = [tipo?.valor,campos[1],campos[2]].join(':').toUpperCase();
@@ -208,7 +248,7 @@ function revisarHoja(hoja: Document, textos: string[], calendario1904: boolean):
     datos.push({ fila, id, nombre, documento: carnet, errores });
   });
   if (!columnas) throw new Error('La hoja está vacía. Descarga la plantilla para ver los encabezados.');
-  if (columnas.length === CAMPOS_PLANILLA.length) {
+  if (columnas.length === CAMPOS_PLANILLA.length || columnas.length === CAMPOS_PLANILLA_ANTERIOR.length) {
     verificarDuplicados(datos, 'id', 'Documento');
     return datos;
   }

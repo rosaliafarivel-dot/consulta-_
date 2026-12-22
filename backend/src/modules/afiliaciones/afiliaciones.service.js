@@ -6,6 +6,7 @@ const { esClavePrimaria } = require('../../utils/conflicto-unico');
 const { normalizarRegional } = require('../../utils/regional-afiliacion');
 
 const CONDICIONES = ['TRABAJADOR', 'RENTISTA', 'DERECHOHABIENTE', 'OTROS', 'VOLUNTARIO', 'TRANSFERENCIA'];
+const MODALIDADES_CONTRATO = ['INDEFINIDO', 'LABORAL_EVENTUAL'];
 
 /** La única condición que pide explicar de qué se trata. */
 const CONDICION_CON_DETALLE = 'OTROS';
@@ -78,6 +79,13 @@ const mayusculas = (v) => {
   const limpio = texto(v);
   return limpio === null ? null : limpio.toUpperCase();
 };
+function modalidadContratoDesde(valor) {
+  const modalidad = texto(valor)?.toUpperCase() ?? null;
+  if (modalidad !== null && !MODALIDADES_CONTRATO.includes(modalidad)) {
+    throw new ApiError(400, 'modalidad_contrato_invalida', `modalidadContrato debe ser una de: ${MODALIDADES_CONTRATO.join(', ')}`);
+  }
+  return modalidad;
+}
 const diaAnterior = (fecha) => new Date(fecha.getTime() - 24 * 60 * 60 * 1000);
 
 function mapAfiliacion(a) {
@@ -100,6 +108,7 @@ function mapAfiliacion(a) {
       ? null
       : Number(Number(a.totalGanado).toFixed(2)),
     cargo: a.cargo,
+    modalidadContrato: a.modalidadContrato ?? null,
     regional: normalizarRegional(a.regional),
     fechaInicio: a.fechaInicio,
     fechaIngresoTrabajo: a.fechaIngresoTrabajo ?? a.fechaInicio,
@@ -151,9 +160,16 @@ function validar(d, { requierePersona = true } = {}) {
 
 /** El empleador es obligatorio para trabajador y opcional para las demás condiciones. */
 function datosLaboralesSegunCondicion(condicion, datos, anterior = {}) {
+  const numeroPatronal = datos.numeroPatronal === undefined
+    ? (anterior.numeroPatronal ?? null)
+    : texto(datos.numeroPatronal);
+  const conservaRegistroHistorico = anterior.numeroPatronal != null && numeroPatronal === anterior.numeroPatronal;
+  if (numeroPatronal !== null && !conservaRegistroHistorico && !/^\d+(?:-\d+)*$/.test(numeroPatronal)) {
+    throw new ApiError(400, 'numero_patronal_invalido', 'El número patronal solo puede contener números separados por guiones');
+  }
   return {
     empleadorId: datos.empleadorId === undefined ? (anterior.empleadorId ?? null) : (datos.empleadorId ? Number(datos.empleadorId) : null),
-    numeroPatronal: datos.numeroPatronal === undefined ? (anterior.numeroPatronal ?? null) : texto(datos.numeroPatronal),
+    numeroPatronal,
   };
 }
 
@@ -169,7 +185,7 @@ function datosIniciales(datos) {
     ...datosLaboralesSegunCondicion(datos.condicion, datos),
     condicion: datos.condicion, condicionDetalle: datoDeCondicion(datos.condicion, datos),
 
-    totalGanado: totalGanadoDesde(datos.totalGanado), cargo: mayusculas(datos.cargo), regional: normalizarRegional(mayusculas(datos.regional)),
+    totalGanado: totalGanadoDesde(datos.totalGanado), cargo: mayusculas(datos.cargo), modalidadContrato: modalidadContratoDesde(datos.modalidadContrato), regional: normalizarRegional(mayusculas(datos.regional)),
     fechaInicio, fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
     estado: 'ACTIVA', motivo: texto(datos.motivo),
   };
@@ -204,6 +220,7 @@ async function crear(datos, req, db = prisma) {
 
         totalGanado: totalGanadoDesde(datos.totalGanado),
         cargo: mayusculas(datos.cargo),
+        modalidadContrato: modalidadContratoDesde(datos.modalidadContrato),
         regional: normalizarRegional(mayusculas(datos.regional)),
         fechaInicio: soloFecha(datos.fechaInicio),
         fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
@@ -234,7 +251,7 @@ async function crear(datos, req, db = prisma) {
  * cambiarlos in situ borraría el historial que exige la normativa. Para ellos
  * están `cambiarEmpleador` y `desafiliar`.
  */
-const CAMPOS_CORREGIBLES = ['enteGestor', 'numeroPatronal', 'cargo', 'regional', 'condicionDetalle', 'totalGanado', 'nroResolucionAsuss', 'fechaIngresoTrabajo'];
+const CAMPOS_CORREGIBLES = ['enteGestor', 'numeroPatronal', 'cargo', 'modalidadContrato', 'regional', 'condicionDetalle', 'totalGanado', 'nroResolucionAsuss', 'fechaIngresoTrabajo'];
 
 /** Corrección de un dato mal tipeado en la afiliación vigente. */
 async function actualizar(id, datos, req, db = prisma) {
@@ -251,6 +268,7 @@ async function actualizar(id, datos, req, db = prisma) {
     if (campo === 'totalGanado') data[campo] = totalGanadoDesde(datos[campo]);
     else if (campo === 'regional') data[campo] = normalizarRegional(mayusculas(datos[campo]));
     else if (campo === 'cargo') data[campo] = mayusculas(datos[campo]);
+    else if (campo === 'modalidadContrato') data[campo] = modalidadContratoDesde(datos[campo]);
     else if (campo === 'fechaIngresoTrabajo') {
       const fecha = soloFecha(datos[campo]);
       if (!datos[campo] || !Number.isFinite(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== String(datos[campo]).slice(0, 10)) {
@@ -340,6 +358,7 @@ async function cambiarEmpleador(personaId, datos, req) {
         }),
         totalGanado: totalGanadoDesde(datos.totalGanado ?? vigenteActual.totalGanado),
         cargo: mayusculas(datos.cargo),
+        modalidadContrato: modalidadContratoDesde(datos.modalidadContrato ?? vigenteActual.modalidadContrato),
         regional: normalizarRegional(mayusculas(datos.regional)) ?? vigenteActual.regional,
         fechaInicio: inicioNuevo,
         fechaIngresoTrabajo: soloFecha(datos.fechaIngresoTrabajo || datos.fechaInicio),
