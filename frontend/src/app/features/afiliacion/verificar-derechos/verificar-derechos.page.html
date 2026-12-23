@@ -1,52 +1,52 @@
 <ion-content>
   <app-page-scaffold
     titulo="Vigencia de Derechos"
-    subtitulo="Consulta por documento. Cubre titulares y beneficiarios.">
+    subtitulo="Consulta de titulares y beneficiarios.">
+
+    <dl acciones class="contexto">
+      <div><dt>Usuario</dt><dd>{{ usuario }}</dd></div>
+      <div><dt>Regional</dt><dd>{{ sede }}</dd></div>
+      <div><dt>Fecha</dt><dd>{{ hoy | date:'dd/MM/yyyy' }}</dd></div>
+    </dl>
 
     <div class="vigencia-layout">
-      <app-section-card titulo="Consulta al padrón">
-        <div class="vigencia-panel">
-          <p class="consulta-intro">Ingrese el documento del asegurado para verificar su vigencia de derechos.</p>
+      <nav class="secciones" aria-label="Secciones de vigencia de derechos">
+        <a class="activa" routerLink="/afiliacion/verificar-derechos" aria-current="page">Consulta</a>
+        <a routerLink="/subsidios/incapacidades">Bajas médicas (CIT)</a>
+        <a routerLink="/afiliacion/reportes">Reportes</a>
+      </nav>
 
-          <div class="consulta-campos">
-            <app-form-field label="Tipo de documento">
-              <ion-select [(ngModel)]="tipoDocumento" interface="popover" placeholder="Seleccione">
-                <ion-select-option *ngFor="let t of tiposDocumento" [value]="t.valor">{{ t.etiqueta }}</ion-select-option>
-              </ion-select>
-            </app-form-field>
+      <form class="buscador" role="search" (ngSubmit)="buscar()">
+        <ion-input
+          name="termino"
+          type="search"
+          aria-label="Buscar por matrícula, C.I. o nombre"
+          placeholder="Matrícula, C.I. o nombre"
+          autocomplete="off"
+          [(ngModel)]="termino"></ion-input>
+        <ion-button type="submit" [disabled]="verificando || termino.trim().length < minimoBusqueda">
+          <ion-spinner name="crescent" slot="start" *ngIf="verificando"></ion-spinner>
+          {{ verificando ? 'Buscando…' : 'Buscar' }}
+        </ion-button>
+        <ion-button type="button" fill="outline" (click)="limpiar()" [disabled]="verificando">Limpiar</ion-button>
+      </form>
 
-            <app-form-field label="Número de documento" [required]="true">
-              <ion-input
-                type="text"
-                inputmode="numeric"
-                [(ngModel)]="numeroDocumento"
-                placeholder="Ej. 1234567"
-                (keyup.enter)="verificar()"></ion-input>
-            </app-form-field>
-
-            <app-form-field label="Complemento" hint="Sólo si el documento lo lleva">
-              <ion-input
-                type="text"
-                appMask="mayusculas"
-                [(ngModel)]="complemento"
-                placeholder="Ej. 1A"
-                (keyup.enter)="verificar()"></ion-input>
-            </app-form-field>
-          </div>
-
-          <div class="consulta-acciones">
-            <ion-button (click)="verificar()" [disabled]="verificando || !numeroDocumento.trim()">
-              <ion-spinner name="crescent" slot="start" *ngIf="verificando"></ion-spinner>
-              <ion-icon slot="start" name="shield-checkmark-outline" *ngIf="!verificando"></ion-icon>
-              {{ verificando ? 'Consultando…' : 'Verificar derechos' }}
-            </ion-button>
-            <ion-button fill="outline" color="medium" (click)="limpiar()" [disabled]="verificando">
-              <ion-icon slot="start" name="refresh-outline"></ion-icon>
-              Limpiar
-            </ion-button>
-          </div>
+      <section *ngIf="candidatos.length > 1" aria-label="Personas encontradas">
+        <div class="candidatos">
+          <button type="button" class="candidato" *ngFor="let c of candidatos"
+                  [class.candidato--elegido]="resultado?.paciente?.id === c.id"
+                  [attr.aria-pressed]="resultado?.paciente?.id === c.id"
+                  [disabled]="verificando"
+                  (click)="elegirPersona(c.id)">
+            <strong>{{ c.nombreCompleto }}</strong>
+            <span>{{ c.detalle }}</span>
+            <b *ngIf="c.vigente !== null" [class.ok]="c.vigente" [class.no]="!c.vigente">{{ c.vigente ? 'CON DERECHO' : 'SIN DERECHO' }}</b>
+          </button>
         </div>
-      </app-section-card>
+        <p class="ayuda" *ngIf="totalCandidatos > candidatos.length">
+          Se muestran {{ candidatos.length }} de {{ totalCandidatos }}. Escriba más datos para precisar la búsqueda.
+        </p>
+      </section>
 
       <app-empty-state
         *ngIf="error"
@@ -54,170 +54,143 @@
         titulo="Error de consulta"
         [subtitulo]="error"></app-empty-state>
 
+      <app-empty-state
+        *ngIf="sinResultados && !verificando"
+        icono="person-remove-outline"
+        titulo="No figura en el padrón"
+        subtitulo="No existe ninguna persona registrada con esos datos."></app-empty-state>
+
       <ng-container *ngIf="resultado && !verificando">
-        <app-section-card *ngIf="resultado.coincidencias?.length" titulo="Selecciona a la persona">
-          <ion-list class="coincidencias">
-            <ion-item *ngFor="let persona of resultado.coincidencias" [button]="true"
-                      (click)="elegirPersona(persona.id)">
-              <ion-label>
-                <h3>{{ persona.nombreCompleto }}</h3>
-                <p>{{ persona.tipoDocumento }} {{ persona.numeroDocumento }}{{ persona.complemento ? '-' + persona.complemento : ' (sin complemento)' }}</p>
-              </ion-label>
-            </ion-item>
-          </ion-list>
-        </app-section-card>
-
-        <app-empty-state
-          *ngIf="!resultado.encontrado && !resultado.requiereComplemento"
-          icono="person-remove-outline"
-          titulo="No figura en el padrón"
-          subtitulo="No existe ninguna persona registrada con ese documento."></app-empty-state>
-        <app-empty-state
-          *ngIf="resultado.requiereComplemento && !resultado.coincidencias?.length"
-          icono="people-outline"
-          titulo="Hay varias personas con ese documento"
-          [subtitulo]="resultado.derechos.motivo"></app-empty-state>
-
-        <ng-container *ngIf="resultado.encontrado && resultado.paciente as p">
+        <ng-container *ngIf="resultado.paciente as p">
           <section
             class="veredicto"
             role="status"
             [class.veredicto--ok]="resultado.derechos.vigente"
             [class.veredicto--no]="!resultado.derechos.vigente">
-            <ion-icon
-              class="veredicto-icono"
-              [name]="resultado.derechos.vigente ? 'checkmark-circle' : 'close-circle'"
-              aria-hidden="true"></ion-icon>
             <div class="veredicto-texto">
-              <h2>{{ resultado.derechos.vigente ? 'Derechos vigentes' : 'Sin derechos vigentes' }}</h2>
-              <p>{{ resultado.derechos.motivo }}</p>
+              <h2>
+                <ion-icon [name]="resultado.derechos.vigente ? 'checkmark-outline' : 'close-outline'" aria-hidden="true"></ion-icon>
+                {{ titulo }}
+              </h2>
+              <p class="veredicto-persona">
+                <strong>{{ p.nombreCompleto }}</strong> · {{ p.matricula || 'Sin matrícula' }} · {{ p.rol === 'BENEFICIARIO' ? 'Beneficiario' : p.rol === 'TITULAR' ? 'Titular' : 'Sin afiliación' }}<ng-container *ngIf="empresa"> · {{ empresa }}</ng-container><ng-container *ngIf="p.titularNombre"> · Titular: {{ p.titularNombre }}</ng-container>
+              </p>
+              <p class="veredicto-motivo">{{ resultado.derechos.motivo }} · Consulta: {{ fechaConsulta | date:'dd/MM/yyyy HH:mm' }}</p>
+              <p class="veredicto-aviso" *ngIf="tonoIdentidad !== 'success'">
+                <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+                {{ textoIdentidad }}: se informa, pero no suspende la atención.
+              </p>
             </div>
-            <dl class="veredicto-meta">
-              <div><dt>Matrícula</dt><dd>{{ p.matricula || '—' }}</dd></div>
-              <div><dt>Consulta</dt><dd>{{ fechaConsulta | date:'dd/MM/yyyy HH:mm' }}</dd></div>
-            </dl>
-            <ion-button class="veredicto-imprimir" [disabled]="emitiendoInforme" (click)="imprimirInforme()">
-              <ion-icon name="print-outline" slot="start"></ion-icon>
-              {{ emitiendoInforme ? 'Preparando informe…' : 'Imprimir informe' }}
-            </ion-button>
+            <div class="veredicto-acciones">
+              <ion-button fill="outline" [attr.aria-expanded]="verMas" (click)="verMas = !verMas">
+                <ion-icon [name]="verMas ? 'remove-outline' : 'add-outline'" slot="start" aria-hidden="true"></ion-icon>
+                {{ verMas ? 'Ocultar datos' : 'Ver más datos' }}
+              </ion-button>
+              <ion-button [disabled]="emitiendoInforme || cargandoBeneficiarios || errorBeneficiarios" (click)="imprimirInforme()">
+                <ion-icon name="print-outline" slot="start" aria-hidden="true"></ion-icon>
+                {{ emitiendoInforme ? 'Preparando…' : 'Imprimir constancia' }}
+              </ion-button>
+            </div>
           </section>
 
-          <div class="resultado-grid">
-            <aside class="panel ficha">
-              <div class="ficha-avatar" aria-hidden="true">{{ iniciales }}</div>
-              <h3 class="ficha-nombre">{{ p.nombreCompleto }}</h3>
-              <p class="ficha-doc">
-                {{ p.tipoDocumento }} {{ p.numeroDocumento || 'Sin documento' }}<span *ngIf="p.complemento">-{{ p.complemento }}</span>
-              </p>
+          <section class="panel detalle" *ngIf="verMas" aria-label="Más datos de la persona">
+            <div class="detalle-pestanas">
+              <button type="button" [class.activa]="detalle === 'personales'" [attr.aria-pressed]="detalle === 'personales'" (click)="detalle = 'personales'">Datos personales</button>
+              <button type="button" [class.activa]="detalle === 'afiliacion'" [attr.aria-pressed]="detalle === 'afiliacion'" (click)="detalle = 'afiliacion'">Afiliación</button>
+              <button type="button" [class.activa]="detalle === 'documentos'" [attr.aria-pressed]="detalle === 'documentos'" (click)="detalle = 'documentos'">Documentos y carnets</button>
+            </div>
 
-              <div class="ficha-chips">
-                <span class="chip chip--acento">{{ p.rol === 'BENEFICIARIO' ? 'BENEFICIARIO' : 'TITULAR' }}</span>
-                <span class="chip" *ngIf="p.grupoSanguineo">
-                  <ion-icon name="water-outline" aria-hidden="true"></ion-icon>{{ p.grupoSanguineo }}
-                </span>
+            <dl class="datos" *ngIf="detalle === 'personales'">
+              <div><dt>Documento</dt><dd>{{ p.tipoDocumento }} {{ p.numeroDocumento || 'Sin documento' }}{{ p.complemento ? '-' + p.complemento : '' }} {{ p.lugarExpedicion }}</dd></div>
+              <div><dt>Sexo</dt><dd>{{ p.sexo === 'M' ? 'Masculino' : 'Femenino' }}</dd></div>
+              <div><dt>F. nacimiento</dt><dd>{{ p.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</dd></div>
+              <div><dt>Edad</dt><dd>{{ p.edad }} años</dd></div>
+              <div><dt>Estado civil</dt><dd>{{ p.estadoCivil || '—' }}</dd></div>
+              <div><dt>Tipo de sangre</dt><dd>{{ p.grupoSanguineo || '—' }}</dd></div>
+              <div><dt>Nacionalidad</dt><dd>{{ p.nacionalidad || '—' }}</dd></div>
+              <div><dt>Teléfono</dt><dd>{{ p.telefonoMovil || p.telefono || '—' }}</dd></div>
+              <div><dt>Dirección</dt><dd>{{ p.direccion || '—' }}</dd></div>
+              <div><dt>Regional</dt><dd>{{ p.regional || '—' }}</dd></div>
+              <div><dt>Identidad</dt><dd>{{ textoIdentidad }}</dd></div>
+              <div *ngIf="resultado.derechos.estadoRelacion"><dt>Vínculo familiar</dt><dd>{{ parentescoLegible }} · {{ textoRelacion }}</dd></div>
+            </dl>
+
+            <dl class="datos" *ngIf="detalle === 'afiliacion'">
+              <div><dt>Estado</dt><dd>{{ textoAfiliacion }}</dd></div>
+              <div><dt>Ente gestor</dt><dd>{{ p.enteGestor || '—' }}</dd></div>
+              <div><dt>Ocupación</dt><dd>{{ p.afiliacionActual?.ocupacion || '—' }}</dd></div>
+              <div>
+                <dt>Salario</dt>
+                <dd class="salario">
+                  <span>{{ mostrarSalario ? (p.afiliacionActual?.salarioMensual != null ? ('Bs ' + (p.afiliacionActual?.salarioMensual | number:'1.2-2')) : 'Sin dato') : 'Bs ••••••' }}</span>
+                  <button
+                    type="button"
+                    class="icono-btn"
+                    [attr.aria-label]="mostrarSalario ? 'Ocultar salario' : 'Mostrar salario'"
+                    [attr.aria-pressed]="mostrarSalario"
+                    (click)="alternarSalario()">
+                    <ion-icon [name]="mostrarSalario ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon>
+                  </button>
+                </dd>
               </div>
+              <div><dt>N° patronal</dt><dd>{{ historial[0]?.numeroPatronal || historial[0]?.empleador?.numeroPatronal || '—' }}</dd></div>
+              <div><dt>Ingreso al trabajo</dt><dd>{{ (p.afiliacionActual?.fechaIngresoTrabajo | date:'dd/MM/yyyy':'UTC') || '—' }}</dd></div>
+              <div><dt>Fecha de afiliación</dt><dd>{{ (p.afiliacionActual?.fechaAfiliacion | date:'dd/MM/yyyy':'UTC') || '—' }}</dd></div>
+              <div><dt>Fecha de baja</dt><dd>{{ (p.afiliacionActual?.fechaBaja | date:'dd/MM/yyyy':'UTC') || '—' }}</dd></div>
+              <div><dt>Fecha de cesantía</dt><dd>{{ (p.afiliacionActual?.fechaCesantia | date:'dd/MM/yyyy':'UTC') || '—' }}</dd></div>
+              <div><dt>Observaciones</dt><dd>{{ p.afiliacionActual?.observacion || '—' }}</dd></div>
+            </dl>
 
-              <dl class="ficha-datos">
-                <div><dt>Edad</dt><dd>{{ p.edad }} años</dd></div>
-                <div><dt>Sexo</dt><dd>{{ p.sexo === 'M' ? 'Masculino' : 'Femenino' }}</dd></div>
-                <div><dt>Ente gestor</dt><dd>{{ p.enteGestor || 'Sin dato' }}</dd></div>
-                <div *ngIf="p.titularNombre"><dt>Titular</dt><dd>{{ p.titularNombre }}</dd></div>
-              </dl>
-            </aside>
-
-            <div class="detalle">
-              <app-section-card titulo="Afiliación">
-                <dl class="datos">
-                  <div><dt>Matrícula del asegurado</dt><dd>{{ p.matricula || 'Sin matrícula' }}</dd></div>
-                  <div><dt>Fecha de afiliación</dt><dd>{{ p.afiliacionActual?.fechaAfiliacion ? (p.afiliacionActual?.fechaAfiliacion | date:'dd/MM/yyyy':'UTC') : '—' }}</dd></div>
-                  <div><dt>Fecha de baja</dt><dd [class.vacio]="!p.afiliacionActual?.fechaBaja">{{ p.afiliacionActual?.fechaBaja ? (p.afiliacionActual?.fechaBaja | date:'dd/MM/yyyy':'UTC') : 'Sin baja' }}</dd></div>
-                  <div><dt>Observación</dt><dd [class.vacio]="!p.afiliacionActual?.observacion">{{ p.afiliacionActual?.observacion || 'Sin observaciones' }}</dd></div>
-                </dl>
-              </app-section-card>
-
-              <app-section-card titulo="Situación laboral">
-                <dl class="datos">
-                  <div class="span-2"><dt>Entidad empleadora</dt><dd>{{ p.empleador?.razonSocial || 'Sin dato' }}</dd></div>
-                  <div><dt>Ocupación</dt><dd>{{ p.afiliacionActual?.ocupacion || 'Sin dato' }}</dd></div>
-                  <div><dt>Fecha de ingreso al trabajo</dt><dd>{{ p.afiliacionActual?.fechaIngresoTrabajo ? (p.afiliacionActual?.fechaIngresoTrabajo | date:'dd/MM/yyyy':'UTC') : 'Sin dato' }}</dd></div>
-                  <div><dt>Fecha de cesantía</dt><dd [class.vacio]="!p.afiliacionActual?.fechaCesantia">{{ p.afiliacionActual?.fechaCesantia ? (p.afiliacionActual?.fechaCesantia | date:'dd/MM/yyyy':'UTC') : 'Sin cesantía' }}</dd></div>
-                  <div>
-                    <dt>Salario mensual</dt>
-                    <dd class="salario">
-                      <span>{{ mostrarSalario ? (p.afiliacionActual?.salarioMensual != null ? ('Bs ' + (p.afiliacionActual?.salarioMensual | number:'1.2-2')) : 'Sin dato') : 'Bs ••••••' }}</span>
-                      <button
-                        type="button"
-                        class="icono-btn"
-                        [attr.aria-label]="mostrarSalario ? 'Ocultar salario' : 'Mostrar salario'"
-                        [attr.aria-pressed]="mostrarSalario"
-                        (click)="alternarSalario()">
-                        <ion-icon [name]="mostrarSalario ? 'eye-off-outline' : 'eye-outline'" aria-hidden="true"></ion-icon>
-                      </button>
-                    </dd>
-                  </div>
-                </dl>
-              </app-section-card>
+            <div class="enlaces" *ngIf="detalle === 'documentos'">
+              <ion-button fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ personaId: p.id }">Kardex del afiliado</ion-button>
+              <ion-button fill="outline" routerLink="/afiliacion/carnets" [queryParams]="{ personaId: p.id }">Carnet</ion-button>
+              <ion-button *ngIf="p.rol === 'TITULAR'" fill="outline" routerLink="/afiliacion/reportes" [queryParams]="{ titularId: p.id }">Reporte familiar</ion-button>
+              <ion-button fill="outline" routerLink="/afiliacion/empresas">Empresas</ion-button>
             </div>
-          </div>
+          </section>
 
-          <app-section-card *ngIf="p.rol === 'TITULAR'" titulo="Beneficiarios">
-            <div class="beneficiarios-cabecera">
-              <span class="contador">{{ beneficiarios.length }}</span>
-              <span *ngIf="cargandoBeneficiarios" class="beneficiarios-cargando">
-                <ion-spinner name="crescent"></ion-spinner> Cargando beneficiarios…
-              </span>
-            </div>
-            <div class="tabla-scroll" role="region" aria-label="Beneficiarios del titular" tabindex="0">
-              <table class="tabla">
-                <thead>
-                  <tr>
-                    <th>Matrícula</th><th>Nombre</th><th>Parentesco</th><th>Fecha de nacimiento</th>
-                    <th>Observación</th><th>Extinción</th><th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let b of beneficiarios">
-                    <td data-label="Matrícula" class="mono">{{ b.matricula || '—' }}</td>
-                    <td data-label="Nombre" class="nombre">{{ b.nombreCompleto }}</td>
-                    <td data-label="Parentesco">{{ b.parentesco || '—' }}</td>
-                    <td data-label="Fecha de nacimiento" class="mono">{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td>
-                    <td data-label="Observación">{{ b.observacionRelacion || '—' }}</td>
-                    <td data-label="Extinción" class="mono">{{ b.fechaExtincion ? (b.fechaExtincion | date:'dd/MM/yyyy':'UTC') : '—' }}</td>
-                    <td data-label="Estado">{{ b.vencidoPorEdad ? 'Vencido por edad' : etiquetasRelacion[b.estadoRelacion] || b.estadoRelacion }}</td>
-                  </tr>
-                  <tr *ngIf="!beneficiarios.length && !cargandoBeneficiarios">
-                    <td colspan="7" class="tabla-vacia">Este titular no tiene beneficiarios registrados.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </app-section-card>
+          <ng-container *ngIf="p.rol === 'TITULAR'">
+            <p class="ayuda" *ngIf="cargandoBeneficiarios || cargandoHistorial" role="status">Cargando beneficiarios e historial…</p>
+            <p class="aviso-error" *ngIf="errorBeneficiarios" role="alert">No se pudieron cargar los beneficiarios. Vuelva a buscar a la persona.</p>
 
-          <app-section-card titulo="Verificaciones">
-            <ul class="verificaciones">
-              <li [class.verificacion--ok]="resultado.derechos.vigente" [class.verificacion--no]="!resultado.derechos.vigente">
-                <ion-icon [name]="resultado.derechos.vigente ? 'checkmark-circle' : 'close-circle'" aria-hidden="true"></ion-icon>
-                <div><strong>Vigencia de derechos</strong><span>{{ resultado.derechos.motivo }}</span></div>
-              </li>
-              <li
-                [class.verificacion--ok]="tonoIdentidad === 'success'"
-                [class.verificacion--warning]="tonoIdentidad === 'warning'"
-                [class.verificacion--no]="tonoIdentidad === 'danger'">
-                <ion-icon [name]="tonoIdentidad === 'success' ? 'checkmark-circle' : tonoIdentidad === 'warning' ? 'warning' : tonoIdentidad === 'danger' ? 'alert-circle' : 'ellipse'" aria-hidden="true"></ion-icon>
-                <div><strong>Identidad</strong><span>{{ textoIdentidad }}</span></div>
-              </li>
-              <li *ngIf="resultado.derechos.estadoRelacion"
-                  [class.verificacion--ok]="tonoRelacion === 'success'"
-                  [class.verificacion--warning]="tonoRelacion === 'warning'"
-                  [class.verificacion--no]="tonoRelacion === 'danger'">
-                <ion-icon [name]="tonoRelacion === 'success' ? 'checkmark-circle' : tonoRelacion === 'warning' ? 'warning' : tonoRelacion === 'danger' ? 'alert-circle' : 'ellipse'" aria-hidden="true"></ion-icon>
-                <div><strong>Vínculo familiar</strong><span>{{ textoRelacion }}</span></div>
-              </li>
-            </ul>
-            <p class="verificaciones-nota">
-              La identidad sin validar se informa, pero no suspende la atención; sí excluye a la persona del conteo de población validada que se reporta a la ASUSS.
-            </p>
-          </app-section-card>
+            <div class="grupos" *ngIf="!cargandoBeneficiarios && !errorBeneficiarios">
+              <section class="panel grupo grupo--ok">
+                <h3>Beneficiarios con derecho ({{ conDerecho.length }})</h3>
+                <ng-container *ngTemplateOutlet="tablaBeneficiarios; context: { $implicit: conDerecho, vacio: 'Sin beneficiarios con derecho.', etiqueta: 'Beneficiarios con derecho' }"></ng-container>
+              </section>
+              <section class="panel grupo grupo--no">
+                <h3>Beneficiarios con baja o sin derecho ({{ sinDerecho.length }})</h3>
+                <ng-container *ngTemplateOutlet="tablaBeneficiarios; context: { $implicit: sinDerecho, vacio: 'Sin beneficiarios con baja.', etiqueta: 'Beneficiarios con baja o sin derecho' }"></ng-container>
+              </section>
+            </div>
+
+            <section class="panel" *ngIf="!cargandoHistorial">
+              <h3>Historial de empleadores</h3>
+              <p class="aviso-error" *ngIf="errorHistorial" role="alert">No se pudo cargar el historial de empleadores.</p>
+              <div class="tabla-scroll" *ngIf="!errorHistorial" role="region" aria-label="Historial de empleadores" tabindex="0">
+                <table class="tabla">
+                  <thead>
+                    <tr>
+                      <th>Estado</th><th>Empleador</th><th>N° patronal</th><th>Ingreso al trabajo</th>
+                      <th>Afiliación CSC</th><th>Fecha de baja</th><th>Motivo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr *ngFor="let a of historial">
+                      <td data-label="Estado">{{ a.vigente ? a.estado : 'BAJA' }}</td>
+                      <td data-label="Empleador">{{ a.empleador?.razonSocial || '—' }}</td>
+                      <td data-label="N° patronal" class="mono">{{ a.numeroPatronal || a.empleador?.numeroPatronal || '—' }}</td>
+                      <td data-label="Ingreso al trabajo" class="mono">{{ (a.fechaIngresoTrabajo | date:'dd/MM/yyyy':'UTC') || '—' }}</td>
+                      <td data-label="Afiliación CSC" class="mono">{{ a.fechaInicio | date:'dd/MM/yyyy':'UTC' }}</td>
+                      <td data-label="Fecha de baja" class="mono">{{ (a.fechaFin | date:'dd/MM/yyyy':'UTC') || '—' }}</td>
+                      <td data-label="Motivo">{{ a.motivo || '—' }}</td>
+                    </tr>
+                    <tr *ngIf="!historial.length"><td colspan="7" class="tabla-vacia">Sin historial registrado.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </ng-container>
         </ng-container>
       </ng-container>
 
@@ -228,3 +201,25 @@
     </div>
   </app-page-scaffold>
 </ion-content>
+
+<ng-template #tablaBeneficiarios let-filas let-vacio="vacio" let-etiqueta="etiqueta">
+  <div class="tabla-scroll" role="region" [attr.aria-label]="etiqueta" tabindex="0">
+    <table class="tabla">
+      <thead>
+        <tr><th>Nombre · matrícula</th><th>Parentesco</th><th>F. nac.</th><th>Fecha ext.</th><th>Situación</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let b of filas">
+          <td data-label="Nombre · matrícula">{{ b.nombreCompleto }} · {{ b.matricula || 'Sin matrícula' }}</td>
+          <td data-label="Parentesco">{{ etiquetaParentesco(b) }}</td>
+          <td data-label="F. nac." class="mono">{{ b.fechaNacimiento | date:'dd/MM/yyyy':'UTC' }}</td>
+          <td data-label="Fecha ext." class="mono">{{ (b.fechaExtincion | date:'dd/MM/yyyy':'UTC') || '—' }}</td>
+          <td data-label="Situación">
+            {{ situacion(b) }}<small *ngIf="b.observacionRelacion">{{ b.observacionRelacion }}</small>
+          </td>
+        </tr>
+        <tr *ngIf="!filas.length"><td colspan="5" class="tabla-vacia">{{ vacio }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</ng-template>

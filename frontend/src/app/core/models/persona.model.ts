@@ -27,6 +27,8 @@ export interface Derechos {
   estadoIdentidad: EstadoIdentidad | null;
   estadoAfiliacion: EstadoAfiliacion | null;
   estadoRelacion?: EstadoRelacion | null;
+  /** Dado de baja, pero todavía cubierto por el período de cesantía. */
+  enCesantia?: boolean;
 }
 
 /** Vista aplanada que consume todo el código clínico. */

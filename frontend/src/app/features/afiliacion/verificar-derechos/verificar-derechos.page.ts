@@ -2,16 +2,35 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { BajasPage } from '../bajas/bajas.page';
 import { ActivatedRoute } from '@angular/router';
 import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
+import { AuthService } from '../../../core/services/auth.service';
 import { PadronService } from '../../../core/services/padron.service';
-import { PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
+import { Afiliacion, Paciente, PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
 import {
   ETIQUETA_AFILIACION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO, ETIQUETA_RELACION,
-  TIPOS_DOCUMENTO, TONO_AFILIACION, TONO_IDENTIDAD, TONO_RELACION,
+  TONO_IDENTIDAD,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
 import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
+import { MINIMO_BUSQUEDA, beneficiarioConDerecho, pareceDocumento, tituloVeredicto } from './verificar-derechos.util';
+
+/** Persona ofrecida cuando la búsqueda da varias. `vigente` es null si el servidor no lo informa. */
+interface Candidato {
+  id: number;
+  nombreCompleto: string;
+  detalle: string;
+  vigente: boolean | null;
+}
+
+/** Lo que devuelve una búsqueda: una persona ya resuelta o una lista para elegir. */
+interface Hallazgo {
+  resultado: ResultadoDerechos | null;
+  candidatos: Candidato[];
+  total: number;
+}
+
+const LIMITE_CANDIDATOS = 10;
 
 /**
  * Verificación de derechos. Cubre tanto titulares como beneficiarios, porque
@@ -25,12 +44,18 @@ import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
   styleUrls: ['./verificar-derechos.page.scss']
 })
 export class VerificarDerechosPage implements OnInit {
-  readonly tiposDocumento = TIPOS_DOCUMENTO;
-  readonly etiquetasRelacion = ETIQUETA_RELACION;
+  readonly minimoBusqueda = MINIMO_BUSQUEDA;
 
-  tipoDocumento = 'CI';
-  numeroDocumento = '';
-  complemento = '';
+  readonly usuario: string;
+  readonly sede: string;
+  hoy = new Date();
+
+  termino = '';
+  candidatos: Candidato[] = [];
+  totalCandidatos = 0;
+  sinResultados = false;
+  verMas = false;
+  detalle: 'personales' | 'afiliacion' | 'documentos' = 'personales';
   resultado: ResultadoDerechos | null = null;
   verificando = false;
   error = '';
@@ -39,14 +64,23 @@ export class VerificarDerechosPage implements OnInit {
   fechaConsulta: Date | null = null;
   mostrarSalario = false;
   beneficiarios: PacienteBeneficiario[] = [];
+  conDerecho: PacienteBeneficiario[] = [];
+  sinDerecho: PacienteBeneficiario[] = [];
   cargandoBeneficiarios = false;
+  errorBeneficiarios = false;
+  historial: Afiliacion[] = [];
+  cargandoHistorial = false;
+  errorHistorial = false;
   private consultaActual = 0;
 
   readonly abrirBajas: boolean;
   bajasInicializadas = false;
   private informeAutomaticoPendiente = false;
 
-  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router) {
+  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router, auth: AuthService) {
+    const usuario = auth.obtenerSesion()?.usuario;
+    this.usuario = [usuario?.srs_nombre, usuario?.srs_apellido].filter(Boolean).join(' ') || '—';
+    this.sede = auth.obtenerEstablecimientoOperacion()?.stb_nombre || '—';
     this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
     this.bajasInicializadas = this.abrirBajas;
   }
@@ -62,6 +96,7 @@ export class VerificarDerechosPage implements OnInit {
   @ViewChild(BajasPage) private bajas?: BajasPage;
 
   ionViewWillEnter(): void {
+    this.hoy = new Date();
     this.bajas?.actualizarAlVolver();
   }
 
@@ -75,58 +110,119 @@ export class VerificarDerechosPage implements OnInit {
     if (this.resultado?.paciente) this.elegirPersona(this.resultado.paciente.id);
   }
 
-  verificar(): void {
-    const documento = this.numeroDocumento.trim();
-    if (!documento) return;
-
-    this.resultado = null;
-    const complemento = this.complemento.trim().toUpperCase();
-    this.complemento = complemento;
-    this.consultar(this.padron.verificarDerechos(documento, this.tipoDocumento, complemento || undefined));
+  buscar(): void {
+    const termino = this.termino.trim();
+    if (termino.length < MINIMO_BUSQUEDA || this.verificando) return;
+    const porPadron = () => this.buscarEnPadron(termino);
+    this.consultar(pareceDocumento(termino) ? this.buscarPorDocumento(termino).pipe(
+      switchMap(hallazgo => hallazgo ? of(hallazgo) : porPadron())
+    ) : porPadron());
   }
 
+  /** Consulta exacta. Devuelve null si nadie tiene ese documento, para probar con la búsqueda general. */
+  private buscarPorDocumento(documento: string): Observable<Hallazgo | null> {
+    return this.padron.verificarDerechos(documento, 'AUTO').pipe(map(resultado => {
+      if (resultado.encontrado) return { resultado, candidatos: [], total: 1 };
+      const coincidencias = resultado.coincidencias ?? [];
+      if (!coincidencias.length) return null;
+      return {
+        resultado: null,
+        candidatos: coincidencias.map(c => ({
+          id: c.id, nombreCompleto: c.nombreCompleto, vigente: null,
+          detalle: `${c.tipoDocumento} ${c.numeroDocumento ?? ''}${c.complemento ? '-' + c.complemento : ' (sin complemento)'}`,
+        })),
+        total: coincidencias.length,
+      };
+    }));
+  }
+
+  private buscarEnPadron(q: string): Observable<Hallazgo> {
+    return this.padron.buscarPacientes({ q, limit: LIMITE_CANDIDATOS }).pipe(map(({ items, total }) => ({
+      resultado: total === 1 && items.length ? this.comoResultado(items[0]) : null,
+      candidatos: items.map(p => ({
+        id: p.id, nombreCompleto: p.nombreCompleto, vigente: p.derechos.vigente,
+        detalle: p.matricula || `${p.tipoDocumento} ${p.numeroDocumento ?? '—'}`,
+      })),
+      total,
+    })));
+  }
+
+  private comoResultado(paciente: Paciente): ResultadoDerechos {
+    return { encontrado: true, paciente, derechos: paciente.derechos };
+  }
+
+  /** Conserva la lista de candidatos, para poder pasar de uno a otro. */
   elegirPersona(id: number): void {
+    const { candidatos, totalCandidatos: total } = this;
     this.consultar(this.padron.obtenerPaciente(id).pipe(
-      map(paciente => ({ encontrado: true, paciente, derechos: paciente.derechos }))
+      map(paciente => ({ resultado: this.comoResultado(paciente), candidatos, total }))
     ));
   }
 
-  private consultar(consulta: Observable<ResultadoDerechos>): void {
+  private consultar(consulta: Observable<Hallazgo>): void {
     const idConsulta = ++this.consultaActual;
     this.verificando = true;
     this.error = '';
+    this.sinResultados = false;
     consulta.subscribe({
-      next: resultado => {
+      next: ({ resultado, candidatos, total }) => {
         if (idConsulta !== this.consultaActual) return;
+        this.vaciarPersona();
+        this.verificando = false;
+        this.candidatos = candidatos;
+        this.totalCandidatos = total;
+        this.sinResultados = !resultado && !candidatos.length;
         this.resultado = resultado;
         this.fechaConsulta = new Date();
-        this.mostrarSalario = false;
-        this.beneficiarios = [];
-        const titular = resultado.paciente;
-        if (titular?.rol === 'TITULAR') {
-          this.cargandoBeneficiarios = true;
-          this.padron.beneficiariosDe(titular.id, true).subscribe(filas => {
-            if (this.resultado?.paciente?.id === titular.id) {
-              this.beneficiarios = filas;
-              this.cargandoBeneficiarios = false;
-              this.completarInformeAutomatico(titular.id);
-            }
-          }, () => {
-            if (this.resultado?.paciente?.id === titular.id) {
-              this.cargandoBeneficiarios = false;
-              this.completarInformeAutomatico(titular.id);
-            }
-          });
-        } else {
-          this.cargandoBeneficiarios = false;
-          if (titular) this.completarInformeAutomatico(titular.id);
+        const paciente = resultado?.paciente;
+        if (paciente?.rol === 'TITULAR') {
+          this.cargarBeneficiarios(paciente.id, idConsulta);
+          this.cargarHistorial(paciente.id, idConsulta);
+        } else if (paciente) {
+          this.completarInformeAutomatico(paciente.id);
         }
-        this.verificando = false;
       },
       error: () => {
         if (idConsulta !== this.consultaActual) return;
+        this.vaciarPersona();
         this.error = 'No se pudo consultar el padrón. Intente nuevamente.';
         this.verificando = false;
+      },
+    });
+  }
+
+  private cargarBeneficiarios(titularId: number, idConsulta: number): void {
+    this.cargandoBeneficiarios = true;
+    this.padron.beneficiariosDe(titularId, true).subscribe({
+      next: filas => {
+        if (idConsulta !== this.consultaActual) return;
+        this.beneficiarios = filas;
+        this.conDerecho = filas.filter(beneficiarioConDerecho);
+        this.sinDerecho = filas.filter(b => !beneficiarioConDerecho(b));
+        this.cargandoBeneficiarios = false;
+        this.completarInformeAutomatico(titularId);
+      },
+      error: () => {
+        if (idConsulta !== this.consultaActual) return;
+        // Sin la lista no se imprime: la constancia diría que no tiene beneficiarios.
+        this.errorBeneficiarios = true;
+        this.cargandoBeneficiarios = false;
+      },
+    });
+  }
+
+  private cargarHistorial(personaId: number, idConsulta: number): void {
+    this.cargandoHistorial = true;
+    this.padron.historialAfiliaciones(personaId).subscribe({
+      next: filas => {
+        if (idConsulta !== this.consultaActual) return;
+        this.historial = filas;
+        this.cargandoHistorial = false;
+      },
+      error: () => {
+        if (idConsulta !== this.consultaActual) return;
+        this.errorHistorial = true;
+        this.cargandoHistorial = false;
       },
     });
   }
@@ -145,23 +241,49 @@ export class VerificarDerechosPage implements OnInit {
   limpiar(): void {
     this.consultaActual++;
     this.verificando = false;
-    this.numeroDocumento = '';
-    this.complemento = '';
+    this.termino = '';
+    this.candidatos = [];
+    this.totalCandidatos = 0;
+    this.sinResultados = false;
+    this.error = '';
+    this.verMas = false;
+    this.detalle = 'personales';
+    this.vaciarPersona();
+  }
+
+  private vaciarPersona(): void {
     this.resultado = null;
     this.fechaConsulta = null;
     this.mostrarSalario = false;
-    this.error = '';
     this.beneficiarios = [];
+    this.conDerecho = [];
+    this.sinDerecho = [];
     this.cargandoBeneficiarios = false;
+    this.errorBeneficiarios = false;
+    this.historial = [];
+    this.cargandoHistorial = false;
+    this.errorHistorial = false;
   }
 
   alternarSalario(): void {
     this.mostrarSalario = !this.mostrarSalario;
   }
 
-  get iniciales(): string {
-    const paciente = this.resultado?.paciente;
-    return `${paciente?.nombres?.trim().charAt(0) ?? ''}${paciente?.primerApellido?.trim().charAt(0) ?? ''}`.toUpperCase() || '•';
+  get titulo(): string {
+    return this.resultado ? tituloVeredicto(this.resultado) : '';
+  }
+
+  /** El servidor sólo informa el empleador vigente; el de una afiliación cerrada sale del historial. */
+  get empresa(): string {
+    return this.resultado?.paciente?.empleador?.razonSocial || this.historial[0]?.empleador?.razonSocial || '';
+  }
+
+  situacion(b: PacienteBeneficiario): string {
+    return b.vencidoPorEdad ? 'Vencido por edad' : ETIQUETA_RELACION[b.estadoRelacion] ?? b.estadoRelacion;
+  }
+
+  etiquetaParentesco(b: PacienteBeneficiario): string {
+    return b.parentesco ? ETIQUETA_PARENTESCO[b.parentesco] ?? b.parentesco : '—';
   }
 
   // El estado de identidad se muestra aparte del de afiliación a propósito: una
@@ -176,19 +298,9 @@ export class VerificarDerechosPage implements OnInit {
     return estado ? ETIQUETA_IDENTIDAD[estado] : 'Sin datos de identidad';
   }
 
-  get tonoAfiliacion(): TonoEstado {
-    const estado = this.resultado?.derechos.estadoAfiliacion;
-    return estado ? TONO_AFILIACION[estado] : 'neutral';
-  }
-
   get textoAfiliacion(): string {
     const estado = this.resultado?.derechos.estadoAfiliacion;
     return estado ? ETIQUETA_AFILIACION[estado] : 'Sin afiliación registrada';
-  }
-
-  get tonoRelacion(): TonoEstado {
-    const estado = this.resultado?.derechos.estadoRelacion;
-    return estado ? TONO_RELACION[estado] : 'neutral';
   }
 
   get textoRelacion(): string {
@@ -203,7 +315,7 @@ export class VerificarDerechosPage implements OnInit {
 
   imprimirInforme(): void {
     const paciente = this.resultado?.paciente;
-    if (!paciente || this.emitiendoInforme) return;
+    if (!paciente || this.emitiendoInforme || this.errorBeneficiarios) return;
     this.emitiendoInforme = true;
     this.padron.correlativoInformeVigencia().subscribe({
       next: folio => {
