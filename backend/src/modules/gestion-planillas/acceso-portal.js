@@ -135,11 +135,25 @@ function contextoEmpresa({ tipoEmpleador }) {
   return null;
 }
 
+function extraerNumeroDireccion(direccion) {
+  const texto = String(direccion || '').trim();
+  if (!texto) return '';
+  const conEtiqueta = /\b(?:N[°ºo]\.?|#|NUM\.?)\s*([0-9]+(?:-[A-Z0-9]+)?)\b/i.exec(texto);
+  if (conEtiqueta) return conEtiqueta[1];
+  const suelto = /\s([0-9]{2,5}(?:-[A-Z0-9]+)?)(?=[,\s]|$)/.exec(texto);
+  return suelto ? suelto[1] : '';
+}
+
 function perfilEmpresa(a) {
   const e = a.empresa;
   const { congelamiento, procesoCoactivo } = a;
+  const email = e.correoOficial || e.correoRepresentante || '';
+  const numeroDireccion = e.numeroDireccion || extraerNumeroDireccion(e.direccion);
   return { id: e.id, emp_id: e.id, razonSocial: e.razonSocial, nit: e.nit, numeroPatronal: a.numeroPatronal || e.numeroPatronal,
-      direccion: e.direccion, telefono: e.telefono, tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
+      direccion: e.direccion || '', numeroDireccion, zona: e.zona || '',
+      telefono: e.telefono || e.telefonoRepresentante || '', celularOficial: e.celularOficial || '',
+      email, correoOficial: email,
+      tipoEmpleador: e.tipoEmpleador, debeCambiarPassword: a.debeCambiarPassword,
       contextoEmpresa: contextoEmpresa(e),
       congelada: Boolean(congelamiento), congelamiento, procesoCoactivo,
       representanteLegal: e.representanteLegal || '' };
