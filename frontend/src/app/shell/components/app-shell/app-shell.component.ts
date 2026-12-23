@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
 import { Establecimiento } from '../../../core/models/medico.model';
 import { Modulo } from '../../../core/models/modulo.model';
+import { RUTA_VIGENCIA, moduloDeUrl } from '../../../core/utils/navegacion-modulos';
 import { esSedeLaPaz } from '../../../core/utils/regional-lapaz';
 
 /**
@@ -77,13 +78,12 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   /** true cuando hay un módulo activo con secciones y la pantalla es ancha. */
   get mostrarNavSeccion(): boolean {
-    return this.bp.esAncho() && this.mostrarNavModulo;
+    return this.bp.esAncho() && this.tieneSecciones;
   }
 
-  /** Módulos con navegación de secciones propia; Vigencia muestra aquí su sidebar. */
-  get mostrarNavModulo(): boolean {
-    const ruta = this.moduloActivo()?.mdl_ruta;
-    return ruta != null;
+  /** Cada módulo muestra sus secciones en el sidebar propio. */
+  get tieneSecciones(): boolean {
+    return this.moduloActivo() !== null;
   }
 
   get vistaPrincipal(): boolean {
@@ -119,9 +119,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     window.location.reload();
   }
 
-  get moduloPadron(): boolean {
+  get moduloAfiliacion(): boolean {
     const ruta = this.moduloActivo()?.mdl_ruta;
-    return ruta === '/afiliacion' || ruta === '/vigencia-derechos';
+    return ruta === '/afiliacion' || ruta === RUTA_VIGENCIA;
   }
 
   get moduloPorSede(): boolean {
@@ -145,7 +145,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     const limpia = (url.split('?')[0] || '').replace(/\/+$/, '');
     const esAliasFichaje = limpia === '/consulta-externa/fichaje' || limpia.startsWith('/consulta-externa/fichaje/');
     const activo = (esAliasFichaje ? this.modulos().find(m => m.mdl_ruta === '/fichaje') : undefined)
-      ?? this.modulos().find(m => this.coincide(limpia, m.mdl_ruta))
+      ?? moduloDeUrl(this.modulos(), limpia)
       ?? (this.coincide(limpia, '/fichaje') ? this.modulos().find(m => m.mdl_ruta === '/reserva-fichas')
         ?? this.modulos().find(m => m.mdl_ruta === '/consulta-externa') : null)
       ?? null;

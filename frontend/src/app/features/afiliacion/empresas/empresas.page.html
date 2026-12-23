@@ -178,9 +178,9 @@
           <app-form-field label="Descripción">
             <ion-textarea aria-label="Descripción del rubro patronal" [value]="descripcionRubro" [readonly]="true" [autoGrow]="true" rows="1"></ion-textarea>
           </app-form-field>
-          <app-form-field label="Dirección" [required]="!seleccionada" [control]="direccion.control">
-            <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección" [required]="!seleccionada"
-                       [(ngModel)]="form.mpr_direccion" placeholder="Dirección de la empresa"></ion-input>
+          <app-form-field label="Dirección: Calle/Av" [required]="!seleccionada" [control]="direccion.control">
+            <ion-input name="direccion" #direccion="ngModel" aria-label="Dirección: Calle/Av" [required]="!seleccionada"
+                       [(ngModel)]="form.mpr_direccion" placeholder="Calle o Avenida de la empresa"></ion-input>
           </app-form-field>
           <app-form-field label="Número">
             <ion-input name="numeroDireccion" aria-label="Número de dirección" [(ngModel)]="form.mpr_numero_direccion" placeholder="Ej. 125-B o S/N"></ion-input>

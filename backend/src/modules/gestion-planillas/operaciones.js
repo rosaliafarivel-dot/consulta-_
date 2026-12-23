@@ -442,12 +442,48 @@ async function decidir(id, body, usuario) {
       }
     }
     const decisiones = [];
+    const observacionPago = aprobar
+      ? (() => {
+        const refs = (financiera.pago.pagos || [])
+          .map(p => [p.banco, p.comprobante ? `Comp. ${p.comprobante}` : null, p.monto ? `Bs ${p.monto}` : null].filter(Boolean).join(' · '))
+          .filter(Boolean)
+          .join('; ');
+        return refs
+          ? `Conciliado y acreditado en revisión de operación (${refs}).`
+          : 'Conciliado y acreditado en revisión de operación.';
+      })()
+      : null;
     for (const [i, d] of ds.entries()) {
       const dec = await tx.decisionGestion.create({ data: { operacionId: id, declaracionId: d.id, claveOperacion: crypto.randomUUID(),
         tipo: body.tipo, motivo, usuarioId: u.id, funcionario: u.nombre, checklist: JSON.parse(JSON.stringify(checklists[i])) } });
       decisiones.push(dec);
+      if (aprobar) {
+        const prevPago = await tx.verificacionGestion.findFirst({
+          where: { declaracionId: d.id, tipo: 'PAGO', instancia: 'principal' },
+          orderBy: [{ secuencia: 'desc' }, { fecha: 'desc' }],
+          select: { secuencia: true },
+        });
+        await tx.verificacionGestion.create({
+          data: {
+            declaracionId: d.id,
+            tipo: 'PAGO',
+            instancia: 'principal',
+            secuencia: (prevPago?.secuencia ?? -1) + 1,
+            presentado: true,
+            retirado: false,
+            verificado: true,
+            inconsistencia: false,
+            faltante: false,
+            pago: financiera.pago,
+            observaciones: observacionPago,
+            usuarioId: u.id,
+            funcionario: u.nombre,
+            fecha: dec.fecha,
+          },
+        });
+      }
       await tx.declaracionGestion.update({ where: { id: d.id }, data: { estado: body.tipo, revision: { increment: 1 },
-        ...(aprobar && { fueraPlazo: reglas.situacion(d, financiera.pago).fueraPlazo }) } });
+        ...(aprobar && { pagoVerificado: financiera.pago, fueraPlazo: reglas.situacion(d, financiera.pago).fueraPlazo }) } });
       if (d.planillaId) await tx.planillaSalarios.update({ where: { id: d.planillaId }, data: { estado: body.tipo } });
       if (d.planillaId && !aprobar) await require('../trazabilidad-documental/documentos.service').sustituirDocumentosPortal(tx, d.planillaId, motivo);
     }

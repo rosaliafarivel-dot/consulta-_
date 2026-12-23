@@ -465,6 +465,7 @@ model Empresa {
   cortesMora                CorteMora[]
   congelamientosMora        CongelamientoMora[]
   accesoPortal              AccesoPortal?
+  cargaInicialAfiliacion    PortalCargaInicialAfiliacion?
 
   @@map("empresas")
 }
@@ -6463,6 +6464,24 @@ model PortalPlanillaValidacionEvento {
 
   @@index([borradorId, id], map: "portal_planilla_validacion_evento_idx")
   @@map("portal_planilla_validacion_evento")
+}
+
+model PortalCargaInicialAfiliacion {
+  id              Int      @id @default(autoincrement())
+  empresaId       Int      @unique @map("empresa_id")
+  numeroPatronal  String?  @map("numero_patronal")
+  tipoEmpleador   String   @map("tipo_empleador")
+  totalProcesados Int      @map("total_procesados")
+  totalCreados    Int      @map("total_creados")
+  totalVinculados Int      @map("total_vinculados")
+  nombreArchivo   String?  @map("nombre_archivo")
+  usuario         String?  @map("usuario")
+  metadatos       Json?    @map("metadatos")
+  completadoEn    DateTime @default(now()) @map("completado_en")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  @@map("portal_carga_inicial_afiliacion")
 }
 
 model SincronizacionPortal {

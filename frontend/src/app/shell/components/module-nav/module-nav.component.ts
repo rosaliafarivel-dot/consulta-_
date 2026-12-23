@@ -8,6 +8,7 @@ import { filter, takeUntil } from 'rxjs/operators';
 
 import { ModuloService } from '../../../core/services/modulo.service';
 import { ItemMenu } from '../../../core/models/modulo.model';
+import { RUTA_VIGENCIA } from '../../../core/utils/navegacion-modulos';
 
 export type OrientacionNav = 'horizontal' | 'vertical';
 
@@ -59,9 +60,9 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     // Si se ignora, todas quedan "activas" y parecen tarjetas seleccionadas.
     if (ruta.includes('?')) return urlCompleta === ruta;
     const url = (urlCompleta.split('?')[0] || '').replace(/\/+$/, '');
-    // La ruta raíz del módulo Vigencia no debe quedar activa junto con las
-    // secciones de CIT o Reportes, que viven debajo de la misma ruta.
-    if (ruta === '/vigencia-derechos') return url === ruta;
+    // La opción raíz de Vigencia solo queda activa en Consulta, no junto a
+    // CIT o Reportes, cuyas rutas cuelgan del mismo módulo.
+    if (ruta === RUTA_VIGENCIA) return url === ruta;
     if (ruta === '/fichaje/signos-vitales' && url.startsWith('/consulta-externa/fichaje/signos-vitales')) return true;
     if (ruta === '/consulta-externa/fichaje/signos-vitales' && url === '/consulta-externa/signos-vitales') return true;
     if (ruta === '/consulta-externa/fichaje/consultorios' && url === '/consulta-externa/consulta') return true;

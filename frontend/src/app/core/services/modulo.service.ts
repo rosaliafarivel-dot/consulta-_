@@ -7,6 +7,7 @@ import { AuthService } from './auth.service';
 import { PermisosService } from './permisos.service';
 import { Modulo, ItemMenu } from '../models/modulo.model';
 import { AccesosPropios } from '../models/usuario.model';
+import { ordenarNavegacion } from '../utils/navegacion-modulos';
 
 interface AccesosDeUsuario extends AccesosPropios {
   usuarioId: number;
@@ -108,11 +109,12 @@ export class ModuloService {
 
   // Agrupar solo la navegación. Los guardias y la matriz conservan ambos permisos.
   obtenerNavegacion(rolId: number): Observable<Modulo[]> {
-    return this.obtenerModulosPorRol(rolId).pipe(map(modulos =>
-      modulos.some(m => m.mdl_ruta === '/reserva-fichas' || m.mdl_ruta === '/consulta-externa')
+    return this.obtenerModulosPorRol(rolId).pipe(map(modulos => {
+      const visibles = modulos.some(m => m.mdl_ruta === '/reserva-fichas' || m.mdl_ruta === '/consulta-externa')
         ? modulos.filter(m => m.mdl_ruta !== '/fichaje')
-        : modulos
-    ));
+        : modulos;
+      return ordenarNavegacion(visibles);
+    }));
   }
 
   /** Vuelve a pedir las excepciones del usuario en sesión (tras editar sus propios permisos). */

@@ -85,6 +85,7 @@
             <td>{{ e.cantidadMesesMora }}</td>
             <td>
               <span *ngIf="e.estadoPrincipal as estado" class="estado" [attr.data-estado-mora]="estado">{{ nombresEstado[estado] }}</span>
+              <span *ngIf="badgeNotificacion(e) as badge" class="badge-notificacion" [attr.data-estado-notif]="badge.tipo">{{ badge.texto }}</span>
               <div class="estado-pildoras" *ngIf="pildorasDocumentosMora(e) as pildoras" [hidden]="!pildoras.length">
                 <span *ngFor="let p of pildoras" class="mini-pildora" [attr.data-estado-mora]="p.etapa" [attr.title]="p.titulo">{{ p.clave }} {{ p.cantidad }}</span>
               </div>

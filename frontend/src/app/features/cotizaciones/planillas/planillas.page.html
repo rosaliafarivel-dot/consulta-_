@@ -41,7 +41,7 @@
           </div>
         </section>
         <div class="acciones" *ngIf="puedeRevisar && d.estado === 'PENDIENTE' && ((!d.bloqueo && d.permisos.revisar && !d.pagoVerificado) || d.operacionAbiertaId)">
-          <button type="button" class="primario" [disabled]="guardando" (click)="iniciarIndividual(d)">{{ d.operacionAbiertaId ? 'Recuperar revisión abierta' : 'Revisar con pago consolidado' }}</button>
+          <button type="button" class="primario" [disabled]="guardando" (click)="iniciarIndividual(d)">{{ d.operacionAbiertaId ? etiquetaRevisionAbierta : 'Revisar con pago consolidado' }}</button>
         </div>
         <ng-container *ngTemplateOutlet="fichaDeclaracion; context: { $implicit: d }"></ng-container>
         <article class="panel" *ngIf="d.requisitos.length && !d.bloqueo && !d.operacionAbiertaId">

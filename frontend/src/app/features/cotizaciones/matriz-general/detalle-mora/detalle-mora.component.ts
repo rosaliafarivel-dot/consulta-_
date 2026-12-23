@@ -104,6 +104,36 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     return items;
   }
 
+  badgeNotificacion(e: EmpresaMora): { tipo: 'NOTIFICADO' | 'PENDIENTE' | 'INTERNO'; texto: string } | null {
+    if (e.estadoPrincipal === 'PROCESO_COACTIVO' || e.estadoPrincipal === 'CONGELAMIENTO') {
+      return { tipo: 'INTERNO', texto: 'Solo interno' };
+    }
+    if (e.estadoPrincipal === 'PLAN_DE_PAGOS') return null;
+    const notif = e.ultimaNotificacion;
+    const notificado = Boolean(
+      notif &&
+      ['ENVIADO', 'SIMULADO'].includes(notif.estado) &&
+      (notif.etapaAccion === e.estadoPrincipal || e.estadoPrincipal === 'MORA_INICIAL')
+    );
+    if (notificado && notif) {
+      const canales = notif.canales.length
+        ? notif.canales.map(c => this.nombreCanal(c)).join(', ')
+        : 'Registrado';
+      const fecha = this.formatearDiaMes(notif.fecha);
+      return { tipo: 'NOTIFICADO', texto: `✓ Notificado · ${canales}${fecha ? ' · ' + fecha : ''}` };
+    }
+    if (e.estadoPrincipal === 'NOTA_DE_AVISO' || e.estadoPrincipal === 'NOTA_DE_CARGO') {
+      return { tipo: 'PENDIENTE', texto: 'Pendiente de notificar' };
+    }
+    return null;
+  }
+
+  private formatearDiaMes(iso: string): string {
+    const fecha = new Date(iso);
+    if (Number.isNaN(fecha.getTime())) return '';
+    return new Intl.DateTimeFormat('es-BO', { timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit' }).format(fecha);
+  }
+
   ngOnInit(): void {
     this.cargar();
     this.route.queryParamMap.pipe(takeUntil(this.destruir)).subscribe(params => {
@@ -281,12 +311,17 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
     });
   }
 
+  private envioEnModal = false;
+
   cerrarNotificacion(): void {
+    const refrescar = this.envioEnModal;
+    this.envioEnModal = false;
     this.modalSub?.unsubscribe();
     this.empresaModal = null;
     this.vistaPrevia = null;
     this.historial = [];
     this.whatsappUrlDemo = null;
+    if (refrescar) this.cargar();
   }
 
   descargandoPdf = false;
@@ -320,6 +355,7 @@ export class DetalleMoraComponent implements OnInit, OnDestroy {
           this.avisoModal = 'La empresa ya fue notificada en esta etapa. Active "Forzar reenvío" si desea volver a enviar.';
         } else {
           this.avisoModal = `Notificación procesada (${enviadas} canal(es)).${omitidas ? ` ${omitidas} omitida(s) por duplicado.` : ''}`;
+          if (enviadas > 0) this.envioEnModal = true;
         }
         this.api.historialNotificaciones(empresaId).pipe(takeUntil(this.destruir)).subscribe({
           next: h => { this.historial = h; }

@@ -149,6 +149,12 @@ suite('Revisión correlativa y recibo único en PostgreSQL', () => {
     expect(await p.reciboGestion.count({ where: { operacionId: op.id } })).toBe(1);
     expect(await p.planillaSalarios.count({ where: { empresaId: idEmpresa, estado: 'APROBADA' } })).toBe(3);
     expect(await p.matrizControlAportes.count({ where: { empresaId: idEmpresa, estadoAporte: 'VIGENTE', montoAdeudado: '0.00' } })).toBe(3);
+    for (const d of ds.slice(0, 3)) {
+      const det = await gestion.detalle(d.id, usuario);
+      expect(det.pagoVerificado).toMatchObject({ monto: '300.03' });
+      expect(det.situacion.pago).not.toBe('Pago pendiente de acreditación');
+      expect(det.requisitos.every(r => !r.aplica || r.estadoRevision === 'ACEPTADO')).toBe(true);
+    }
     expect((await gestion.listar({ ambito: 'seguimiento', empresaId: idEmpresa }, usuario)).resumen)
       .toMatchObject({ registradas: 4, pendientes: 1, enRevision: 0, aprobadas: 3 });
     const pdf = await gestion.recuperarRecibo(ds[2].id, usuario);

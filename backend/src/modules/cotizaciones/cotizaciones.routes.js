@@ -254,6 +254,7 @@ const asyncPortal = require('../../middleware/async-handler');
 portalEmpleador.get('/sesion', acceso.autenticarPeticion, (req, res) => res.json({ data: acceso.perfilEmpresa(req.portal) }));
 portalEmpleador.use(acceso.autenticarPeticion, acceso.limitarEmpresa);
 portalEmpleador.use('/validacion-planillas', require('../validacion-planillas/routes'));
+portalEmpleador.use('/afiliacion-masiva', require('../afiliacion-masiva-portal/routes'));
 portalEmpleador.param('empresaId', (req, res, next) => acceso.limitarEmpresa(req, res, next));
 portalEmpleador.post('/liquidacion/previsualizar', acceso.bloquearSiProcesoCoactivo, controller.previsualizarLiquidacionPortal);
 portalEmpleador.get('/eventos', asyncPortal((req, res) => require('../gestion-planillas/tiempo-real').emitir(req, res, async () => (await acceso.identidad(acceso.tokenDe(req))).empresaId)));

@@ -64,8 +64,27 @@ async function previsualizar(payload, nomina, db = null) {
   const fechaAnteriorPago = desplazarFecha(fechaPago, -1);
   const hoy = hoyBolivia();
   const fechas = [fechaObligacionFormal, fechaAnteriorPago, hoy].sort();
+  const consultarFechas = () => {
+    if (Date.parse(fechas[2]) - Date.parse(fechas[0]) <= 3660 * 86400000) {
+      return UfvService.consultarRango(fechas[0], fechas[2]);
+    }
+    const unicas = [...new Set(fechas)];
+    return Promise.all(unicas.map(f => UfvService.consultarRango(f, f))).then(resultados => {
+      const porDia = new Map();
+      let ultimaFechaDisponible = null;
+      let falloProveedor = false;
+      for (const r of resultados) {
+        if (r.falloProveedor) falloProveedor = true;
+        if (r.ultimaFechaDisponible && (!ultimaFechaDisponible || r.ultimaFechaDisponible > ultimaFechaDisponible)) {
+          ultimaFechaDisponible = r.ultimaFechaDisponible;
+        }
+        for (const reg of (r.registros || [])) porDia.set(reg.fecha, reg);
+      }
+      return { registros: [...porDia.values()].sort((a, b) => a.fecha.localeCompare(b.fecha)), ultimaFechaDisponible, falloProveedor };
+    });
+  };
   const [datos, basePrevia] = await Promise.all([
-    UfvService.consultarRango(fechas[0], fechas[2]),
+    consultarFechas(),
     obtenerBaseUltimaPlanillaPresentada(payload.empresaId, gestion, mes, db),
   ]);
   const porFecha = new Map(datos.registros.map(r => [r.fecha, r]));

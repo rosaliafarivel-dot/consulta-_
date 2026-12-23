@@ -10,6 +10,7 @@
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:generate:sync": "prisma generate --schema prisma/sync-client.prisma",
+    "compilar:documentos": "node scripts/compilar-documentos.cjs",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "node seed/seed.js",

@@ -6,6 +6,7 @@ import { filter, takeUntil } from 'rxjs/operators';
 import { ModuloService } from '../../../core/services/modulo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Modulo } from '../../../core/models/modulo.model';
+import { moduloDeUrl } from '../../../core/utils/navegacion-modulos';
 
 /**
  * Tira horizontal de módulos con scroll (teléfono): reemplaza al nav-rail
@@ -55,7 +56,7 @@ export class ModuleTabBarComponent implements OnInit, OnDestroy {
     if (url.startsWith('/fichaje/') && !this.modulos().some(m => m.mdl_ruta === '/fichaje')) {
       return ruta === (this.modulos().some(m => m.mdl_ruta === '/reserva-fichas') ? '/reserva-fichas' : '/consulta-externa');
     }
-    return url === ruta || url.startsWith(ruta + '/');
+    return moduloDeUrl(this.modulos(), url)?.mdl_ruta === ruta;
   }
 
   /** true si el módulo en `indice` inicia un grupo distinto al anterior (asume la lista ya ordenada por mdl_orden). */
