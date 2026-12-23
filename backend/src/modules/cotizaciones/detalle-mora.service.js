@@ -74,7 +74,7 @@ const sinCambiosDeSaldo = (fila, anterior) => !fila.registraSaldoCero && !fila.d
   (!anterior || (!decimal(anterior.total).gt(0) && anterior.completo));
 
 async function cargarUfv(preparaciones, hoy) {
-  const fechas = preparaciones.flatMap(p => p.morosos.filter(m => m.p || m.anterior).map(m => m.vencimiento));
+  const fechas = preparaciones.flatMap(p => p.morosos.filter(m => m.p || m.anterior || (m.aporteReferencial !== null && m.aporteReferencial !== undefined)).map(m => m.vencimiento));
   return obtenerUfvOficial(fechas.length ? [...fechas, desplazarFecha(hoy, -1)] : []);
 }
 
