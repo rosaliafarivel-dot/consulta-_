@@ -76,7 +76,7 @@
       <small *ngIf="otraRevision">Hay una revisión abierta con otros periodos. Puede recuperarla para continuar o ajustar sus periodos.</small>
       <div class="paginacion">
         <button type="button" class="primario" [disabled]="seleccionando || !!otraRevision || !datos?.puedeRevisar" (click)="iniciarRevision()">{{ seleccionando ? 'Validando…' : 'Revisar ' + elegidos.length + (elegidos.length === 1 ? ' planilla' : ' planillas') }}</button>
-        <button type="button" *ngIf="otraRevision" [disabled]="seleccionando" (click)="iniciarRevision(true)">Recuperar revisión abierta</button>
+        <button type="button" *ngIf="otraRevision" [disabled]="seleccionando" (click)="iniciarRevision(true)">Continuar revisión documental</button>
         <button type="button" [disabled]="seleccionando" (click)="limpiarSeleccion()">Limpiar selección</button>
       </div>
     </section>
@@ -115,7 +115,12 @@
             <small *ngIf="historial || d.situacion.fueraPlazo" [class.mora]="d.situacion.fueraPlazo">{{ d.estado === 'BORRADOR' ? 'No presentada' : d.situacion.fueraPlazo ? 'Fuera del plazo' : 'Dentro del plazo' }}</small><small *ngIf="historial">{{ d.situacion.pago }}</small>
           </td>
           <td *ngIf="historial">{{ d.decision?.funcionario || 'Sin decisión registrada' }}<small *ngIf="d.decision">{{ d.decision.fecha | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></td>
-          <td><button type="button" class="abrir" (click)="abrir.emit(d.id)" [attr.aria-label]="'Abrir ' + (d.codigo || d.periodo) + ' en Búsqueda General de Declaratoria'">{{ consultaRevision ? 'Ver expediente' : 'Ir a declaración' }}</button></td>
+          <td>
+            <div class="acciones-fila">
+              <button type="button" class="abrir" [disabled]="seleccionando" (click)="irADeclaracion(d)" [attr.aria-label]="'Abrir ' + (d.codigo || d.periodo) + ' en Revisión documental'">{{ consultaRevision ? 'Ver expediente' : 'Ir a declaración' }}</button>
+              <button type="button" class="abrir secundario" *ngIf="!consultaRevision && d.estado === 'PENDIENTE' && datos.puedeRevisar" (click)="abrir.emit(d.id)">Ver expediente completo</button>
+            </div>
+          </td>
           </tr>
         </tbody>
         <tbody *ngIf="!datos.registros.length"><tr><td [attr.colspan]="historial ? 7 : seleccionDocumental && datos.puedeRevisar ? 9 : 8" class="vacio">No hay declaraciones que coincidan con los filtros.</td></tr></tbody>

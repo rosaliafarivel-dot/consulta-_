@@ -3,6 +3,52 @@
 .panel h2, .panel h3 { margin: 0 0 10px; }
 .panel h2 { font-size: 21px; }
 .panel h3 { font-size: 17px; }
+.resumen-documental { margin: 14px 0 18px; display: grid; gap: 10px; }
+.resumen-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.progreso { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.progreso li {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ref-neutral-700);
+  background: var(--ref-neutral-100);
+  border: 1px solid var(--ref-neutral-200);
+}
+.progreso [data-estado=ACEPTADO] { background: color-mix(in srgb, #10b981 12%, var(--ref-white)); color: #10b981; border-color: color-mix(in srgb, #10b981 35%, transparent); }
+.progreso [data-estado=RECHAZADO] { background: color-mix(in srgb, #ef4444 12%, var(--ref-white)); color: #ef4444; border-color: color-mix(in srgb, #ef4444 35%, transparent); }
+.insignia-porcentaje {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f97316;
+  background: color-mix(in srgb, #f97316 15%, transparent);
+  border: 1px solid color-mix(in srgb, #f97316 40%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.insignia-porcentaje.completo {
+  color: #10b981;
+  background: color-mix(in srgb, #10b981 15%, transparent);
+  border-color: color-mix(in srgb, #10b981 40%, transparent);
+}
+.avance-documental { display: flex; align-items: center; gap: 12px; }
+.barra-progreso {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ref-neutral-400) 25%, transparent);
+  border: 1px solid var(--ref-neutral-200);
+  overflow: hidden;
+}
+.barra-progreso-relleno {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f97316, #ea580c);
+  transition: width 260ms ease;
+}
+.avance-documental strong { flex: none; font-size: 13px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.avance-mensaje { margin: 0; font-size: 12px; color: var(--ref-neutral-600); }
+@media (prefers-reduced-motion: reduce) { .barra-progreso-relleno { transition: none; } }
 .barra-revision {
   position: sticky;
   inset-block-start: 0;

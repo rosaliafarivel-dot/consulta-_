@@ -1,4 +1,6 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { Prisma } = require('.prisma/integra-app-client');
 const { falla } = require('./reglas');
@@ -109,11 +111,27 @@ function periodosTexto(periodos) {
   }).join(', ').replace(/, ([^,]+)$/, ' Y $1');
 }
 
+const RUTA_LOGO = path.join(__dirname, 'plantillas', 'logo-cscra.png');
+const RUTA_LOGO_FALLBACK = path.resolve(__dirname, '../../../../frontend/src/assets/icon/logo-cscra.png');
+let logoBytesCache = null;
+function obtenerLogoBytes() {
+  if (logoBytesCache) return logoBytesCache;
+  for (const ruta of [RUTA_LOGO, RUTA_LOGO_FALLBACK]) {
+    if (fs.existsSync(ruta)) {
+      logoBytesCache = fs.readFileSync(ruta);
+      return logoBytesCache;
+    }
+  }
+  return null;
+}
+
 async function renderizar(tipo, datos, preliminar = false) {
   const oficial = tipo === 'RECIBO_INGRESO_OFICIAL';
   const pdf = await PDFDocument.create();
   const normal = await pdf.embedFont(StandardFonts.Helvetica);
   const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logoBytes = obtenerLogoBytes();
+  const logoImg = logoBytes ? await pdf.embedPng(logoBytes) : null;
   const color = rgb(0, 0, 0);
   const borde = rgb(0.55, 0.58, 0.62);
   const fondoSuave = rgb(0.95, 0.96, 0.97);
@@ -159,11 +177,19 @@ async function renderizar(tipo, datos, preliminar = false) {
     }
   };
   function cabecera() {
+    const inicioY = y;
     centro('CAJA DE SALUD DE CAMINOS Y R.A.', y, 12.5); y -= 17;
     if (!oficial) { centro('CONTROL DE EMPRESAS Y COTIZACIONES', y, 10); y -= 16; }
     centro(tipos[tipo].toUpperCase(), y, 14); y -= 17;
     if (oficial) { centro('(EXPRESADO EN BOLIVIANOS)', y, 8.5); y -= 15; }
     if (preliminar) { centro('BORRADOR · SIN VALIDEZ DOCUMENTAL', y, 9); y -= 15; }
+    if (logoImg) {
+      const altoEncabezado = Math.max(42, inicioY - y + 6);
+      const altoLogo = Math.min(44, altoEncabezado);
+      const anchoLogo = (logoImg.width / logoImg.height) * altoLogo;
+      const yLogo = y + 6 + (altoEncabezado - altoLogo) / 2;
+      pagina.drawImage(logoImg, { x: 46, y: yLogo, width: anchoLogo, height: altoLogo });
+    }
     pagina.drawLine({ start: { x: 46, y: y + 4 }, end: { x: 549, y: y + 4 }, thickness: 0.7, color: borde });
     y -= 10;
   }

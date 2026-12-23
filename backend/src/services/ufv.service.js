@@ -7,6 +7,8 @@ const BASE = 'https://www.bcb.gob.bo/librerias/indicadores/ufv/';
 // Excluye registros referenciales y cualquier dato legado sin procedencia verificada.
 const PREFIJO = 'BCB_VERIFICADO:';
 const FUENTES = { startsWith: PREFIJO + BASE };
+const FUENTES_CONSULTA = { OR: [{ fuente: FUENTES }, { fuente: 'BCB' }] };
+const MAX_RANGO_MS = 3650 * 86400000;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const sincronizaciones = new Map();
 const intentos = new Map();
@@ -85,14 +87,12 @@ async function sincronizarAnio(gestion) {
 }
 function mapRegistro(reg) {
   return { fecha: reg.fecha.toISOString().slice(0, 10), valor: Number(reg.valor),
-    fuente: 'Banco Central de Bolivia', url: reg.fuente.slice(PREFIJO.length), verificadoEn: reg.actualizadoEn?.toISOString() || null };
+    fuente: 'Banco Central de Bolivia',
+    url: reg.fuente.startsWith(PREFIJO) ? reg.fuente.slice(PREFIJO.length) : BASE,
+    verificadoEn: reg.actualizadoEn?.toISOString() || null };
 }
-async function consultarRango(desde, hasta) {
-  desde = fechaIso(desde); hasta = fechaIso(hasta);
-  if (desde > hasta || Date.parse(hasta) - Date.parse(desde) > 3660 * 86400000) {
-    throw new ApiError(400, 'rango_invalido', 'El rango de consulta debe ser de hasta diez años.');
-  }
-  const where = { fuente: FUENTES, fecha: { gte: new Date(desde), lte: new Date(hasta) } };
+async function consultarTramo(desde, hasta) {
+  const where = { ...FUENTES_CONSULTA, fecha: { gte: new Date(desde), lte: new Date(hasta) } };
   let registros = await prisma.cotizacionUfv.findMany({ where, orderBy: { fecha: 'asc' } });
   const esperados = Math.floor((Date.parse(hasta) - Date.parse(desde)) / 86400000) + 1;
   let falloProveedor = false;
@@ -106,7 +106,33 @@ async function consultarRango(desde, hasta) {
     falloProveedor = resultados.some(r => r.status === 'rejected');
     registros = await prisma.cotizacionUfv.findMany({ where, orderBy: { fecha: 'asc' } });
   }
-  const ultimo = await prisma.cotizacionUfv.findFirst({ where: { fuente: FUENTES }, orderBy: { fecha: 'desc' } });
+  return { registros, falloProveedor };
+}
+async function consultarRango(desde, hasta) {
+  desde = fechaIso(desde); hasta = fechaIso(hasta);
+  if (desde > hasta) {
+    throw new ApiError(400, 'rango_invalido', 'La fecha inicial no puede ser posterior a la fecha final.');
+  }
+  const inicioMs = Date.parse(desde);
+  const finMs = Date.parse(hasta);
+  let registros = [];
+  let falloProveedor = false;
+  if (finMs - inicioMs <= MAX_RANGO_MS) {
+    const tramo = await consultarTramo(desde, hasta);
+    registros = tramo.registros;
+    falloProveedor = tramo.falloProveedor;
+  } else {
+    const porFecha = new Map();
+    for (let cursorMs = inicioMs; cursorMs <= finMs; cursorMs += MAX_RANGO_MS + 86400000) {
+      const tDesde = new Date(cursorMs).toISOString().slice(0, 10);
+      const tHasta = new Date(Math.min(cursorMs + MAX_RANGO_MS, finMs)).toISOString().slice(0, 10);
+      const tramo = await consultarTramo(tDesde, tHasta);
+      if (tramo.falloProveedor) falloProveedor = true;
+      for (const reg of tramo.registros) porFecha.set(reg.fecha.toISOString().slice(0, 10), reg);
+    }
+    registros = [...porFecha.values()].sort((a, b) => a.fecha - b.fecha);
+  }
+  const ultimo = await prisma.cotizacionUfv.findFirst({ where: FUENTES_CONSULTA, orderBy: { fecha: 'desc' } });
   return { registros: registros.map(mapRegistro), ultimaFechaDisponible: ultimo?.fecha.toISOString().slice(0, 10) || null, falloProveedor };
 }
 async function obtenerUfv(fecha = hoyBolivia()) {

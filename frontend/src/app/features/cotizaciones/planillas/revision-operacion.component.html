@@ -47,6 +47,26 @@
 
   <article class="panel" *ngIf="op.estado !== 'CANCELADA'">
     <h3>Revisión documental</h3>
+    <div *ngIf="progresoDocumental as p" class="resumen-documental" aria-live="polite">
+      <div class="resumen-cabecera">
+        <ul class="progreso" aria-label="Progreso documental">
+          <li><strong>{{ p.total }}</strong> Documentos</li>
+          <li><strong>{{ p.revisados }}</strong> Revisados</li>
+          <li data-estado="ACEPTADO"><strong>{{ p.aceptados }}</strong> Aceptados</li>
+          <li data-estado="RECHAZADO"><strong>{{ p.rechazados }}</strong> Rechazados</li>
+          <li><strong>{{ p.pendientes }}</strong> Pendientes</li>
+        </ul>
+        <span class="insignia-porcentaje" [class.completo]="p.porcentaje === 100">{{ p.porcentaje }} % revisado</span>
+      </div>
+      <div class="avance-documental">
+        <div class="barra-progreso" role="progressbar" [attr.aria-valuenow]="p.porcentaje" aria-valuemin="0" aria-valuemax="100"
+          [attr.aria-label]="p.porcentaje + ' % revisado'">
+          <div class="barra-progreso-relleno" [style.width.%]="p.porcentaje"></div>
+        </div>
+        <strong>{{ p.porcentaje }} %</strong>
+      </div>
+      <p class="avance-mensaje">{{ p.pendientes === 0 && p.total > 0 ? '¡Ciclo de revisión documental completado (100 %)! Ya puede emitir la decisión.' : p.pendientes === 1 ? 'Falta 1 documento por revisar para completar el ciclo.' : 'Faltan ' + p.pendientes + ' documentos por revisar para completar el ciclo.' }}</p>
+    </div>
     <details class="grupo" *ngFor="let g of grupos; trackBy: idGrupo">
       <summary><strong>{{ g.nombre }}</strong><span>{{ contarAplicables(g) ? contarRevisados(g) + ' de ' + contarAplicables(g) + ' revisados' : 'No aplica' }}</span></summary>
       <ng-container *ngFor="let doc of g.documentos; trackBy: idDocumento">

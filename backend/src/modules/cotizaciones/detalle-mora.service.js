@@ -264,6 +264,7 @@ function filtrar(filas, { q, tipo, accion, principal } = {}) {
 
 async function consultar(query = {}, ahora = new Date()) {
   const fechaCorte = diaLocalBolivia(ahora);
+  await sincronizarEtapasSiCorresponde(ahora);
   const tipos = new Set();
   const distribucion = Object.fromEntries(PRIORIDAD.map(estado => [estado, 0]));
   const base = [];
@@ -565,7 +566,11 @@ async function avanzarEtapasEmpresa(empresaId, ahora = new Date(), { usuarioId =
   const feriados = mapaFeriados ?? await obtenerMapaFeriados();
   const empresa = await prisma.empresa.findUnique({ where: { id }, include: fuentes });
   if (!empresa) return { empresaId: id, avisos: 0, cargos: 0, informes: 0 };
-  const ufv = await cargarUfv([prepararPeriodos(empresa, hoy, feriados)], hoy);
+  const prepInicial = prepararPeriodos(empresa, hoy, feriados);
+  const ufv = await cargarUfv([prepInicial], hoy);
+  const filaInicial = construirEmpresa(empresa, prepInicial, ufv);
+  const hayHabilitados = filaInicial.detallePeriodos.some(p => !p.congelado && p.etapa !== 'PLAN_DE_PAGOS' && p.actuacion?.estado === 'HABILITADA');
+  if (!hayHabilitados) return { empresaId: id, avisos: 0, cargos: 0, informes: 0 };
   return prisma.$transaction(async tx => {
     await bloquearEmpresa(tx, id);
     const resumen = { empresaId: id, avisos: 0, cargos: 0, informes: 0 };
@@ -620,6 +625,25 @@ async function avanzarEtapasEmpresa(empresaId, ahora = new Date(), { usuarioId =
     }
     return resumen;
   });
+}
+
+const escalamientoEnCurso = new Map();
+async function sincronizarEtapasSiCorresponde(ahora = new Date()) {
+  if (typeof prisma.notaAviso?.create !== 'function' ||
+      typeof prisma.notaCargo?.create !== 'function' ||
+      typeof prisma.informeCoactivo?.create !== 'function') {
+    return null;
+  }
+  const claveDia = diaLocalBolivia(ahora);
+  if (escalamientoEnCurso.has(claveDia)) return escalamientoEnCurso.get(claveDia);
+  const tarea = avanzarEtapasAutomaticas(ahora).catch(error => {
+    console.error('[MORA] No se pudo sincronizar etapas automáticas:', error.message);
+    return null;
+  }).finally(() => {
+    escalamientoEnCurso.delete(claveDia);
+  });
+  escalamientoEnCurso.set(claveDia, tarea);
+  return tarea;
 }
 
 async function avanzarEtapasAutomaticas(ahora = new Date(), opciones = {}) {

@@ -218,6 +218,26 @@ export class SeguimientoPlanillasComponent implements OnInit, OnChanges, OnDestr
       },
     });
   }
+  irADeclaracion(d: DeclaracionGestion) {
+    if (this.consultaRevision || d.estado !== 'PENDIENTE' || !this.datos?.puedeRevisar || this.motivoBloqueo(d)) {
+      this.abrir.emit(d.id);
+      return;
+    }
+    if (this.seleccionando) return;
+    this.seleccionando = true;
+    this.errorSeleccion = '';
+    this.bloqueoSeleccion = null;
+    this.peticionSeleccion = this.api.iniciarOperacion([d.id]).pipe(takeUntil(this.destruir)).subscribe({
+      next: op => {
+        this.seleccionando = false;
+        this.abrirOperacion.emit(op.id);
+      },
+      error: () => {
+        this.seleccionando = false;
+        this.abrir.emit(d.id);
+      },
+    });
+  }
   irAlPendiente(b: BloqueoPeriodo) {
     this.bloqueoSeleccion = null;
     if (b.anterior.declaracionId) this.abrir.emit(b.anterior.declaracionId);

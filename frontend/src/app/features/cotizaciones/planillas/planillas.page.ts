@@ -505,6 +505,12 @@ export class PlanillasPage implements OnInit, OnDestroy {
     if (progreso.total) progreso.porcentaje = Math.floor(progreso.revisados * 100 / progreso.total);
     return progreso;
   }
+  get etiquetaRevisionAbierta() {
+    const p = this.progresoDocumental;
+    return p.revisados > 0
+      ? `Continuar revisión documental (${p.porcentaje}%)`
+      : 'Iniciar revisión documental';
+  }
   esComprobante(r: RequisitoGestion) { return r.tipo === 'PAGO' || r.tipo === 'PAGO_GESTORA'; }
   private normalizar(numero: string) { return numero.trim().replace(/[a-z]/g, letra => letra.toUpperCase()); }
   private repetidos(expediente?: DeclaracionGestion) {

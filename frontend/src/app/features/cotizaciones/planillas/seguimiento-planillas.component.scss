@@ -94,6 +94,8 @@ tr:hover td { background: var(--gestion-hover); }
 .grupo-institucion button, .abrir { border-color: transparent; color: var(--ref-blue-800); font-size: 13px; font-weight: 650; }
 .grupo-institucion button { margin-inline-start: auto; }
 .abrir { white-space: nowrap; }
+.acciones-fila { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.abrir.secundario { min-height: 32px; padding: 2px 8px; font-size: 12px; font-weight: 500; color: var(--ref-neutral-600); }
 .estado { display: inline-block; inline-size: max-content; max-inline-size: 155px; overflow-wrap: normal; padding: 3px 8px; border-radius: 999px; background: var(--ref-amber-050); color: var(--ref-amber-700); font-size: 12px; }
 .estado.resuelta { background: var(--ref-neutral-100); color: var(--ref-neutral-700); }
 .estado.aprobada { background: var(--ref-green-050); color: var(--ref-green-700); }

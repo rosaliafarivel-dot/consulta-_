@@ -259,6 +259,22 @@ export class RevisionOperacionComponent implements OnChanges, OnDestroy {
   estadoDe(doc: DocumentoOperacion) { return this.estadoDocumento(doc.r, doc.v, doc.d); }
   contarAplicables(g: GrupoDocumental) { return g.documentos.filter(doc => this.aplica(doc)).length; }
   contarRevisados(g: GrupoDocumental) { return g.documentos.filter(doc => this.aplica(doc) && this.estadoDe(doc) !== 'EN_REVISION').length; }
+  get progresoDocumental() {
+    const progreso = { total: 0, revisados: 0, aceptados: 0, rechazados: 0, pendientes: 0, porcentaje: 0 };
+    for (const g of this.grupos) {
+      for (const doc of g.documentos) {
+        if (!this.aplica(doc)) continue;
+        progreso.total++;
+        const estado = this.estadoDe(doc);
+        if (estado === 'ACEPTADO') progreso.aceptados++;
+        else if (estado === 'RECHAZADO') progreso.rechazados++;
+        else progreso.pendientes++;
+      }
+    }
+    progreso.revisados = progreso.aceptados + progreso.rechazados;
+    if (progreso.total) progreso.porcentaje = Math.floor((progreso.revisados * 100) / progreso.total);
+    return progreso;
+  }
   abrirRecibo(documento: ReciboGestion, excel = false) {
     const declaracionId = this.operacion?.periodos[0]?.id;
     if (declaracionId) (excel ? this.excel : this.recibo).emit({ declaracionId, documento });

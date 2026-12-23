@@ -1922,7 +1922,7 @@
     {
       "mns_id": 4501,
       "mns_modulo_id": 45,
-      "mns_nombre": "Planillas",
+      "mns_nombre": "Gestión de Planillas",
       "mns_icono": "document-text-outline",
       "mns_ruta": "/cotizaciones/planillas",
       "mns_padre_id": null,
