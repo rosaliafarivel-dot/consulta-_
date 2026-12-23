@@ -8,6 +8,7 @@ import { filter, takeUntil } from 'rxjs/operators';
 
 import { ModuloService } from '../../../core/services/modulo.service';
 import { ItemMenu } from '../../../core/models/modulo.model';
+import { RUTA_VIGENCIA } from '../../../core/utils/navegacion-modulos';
 
 export type OrientacionNav = 'horizontal' | 'vertical';
 
@@ -89,6 +90,7 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     }
     this.moduloService.obtenerMenusDeModulo(this.moduloId)
       .pipe(takeUntil(this.destruir$))
-      .subscribe(menus => this.secciones.set(menus));
+      // Vigencia de Derechos ya figura como módulo propio en el menú principal.
+      .subscribe(menus => this.secciones.set(menus.filter(m => m.mns_ruta !== RUTA_VIGENCIA)));
   }
 }

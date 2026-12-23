@@ -9,6 +9,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EstablecimientoService } from '../../../core/services/establecimiento.service';
 import { Establecimiento } from '../../../core/models/medico.model';
 import { Modulo } from '../../../core/models/modulo.model';
+import { RUTA_VIGENCIA, moduloDeUrl } from '../../../core/utils/navegacion-modulos';
 import { esSedeLaPaz } from '../../../core/utils/regional-lapaz';
 
 /**
@@ -77,7 +78,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   /** true cuando hay un módulo activo con secciones y la pantalla es ancha. */
   get mostrarNavSeccion(): boolean {
-    return this.bp.esAncho() && this.moduloActivo() !== null;
+    return this.bp.esAncho() && this.tieneSecciones;
+  }
+
+  /** Vigencia de Derechos trae sus propias pestañas: no lleva menú de secciones. */
+  get tieneSecciones(): boolean {
+    const activo = this.moduloActivo();
+    return activo !== null && activo.mdl_ruta !== RUTA_VIGENCIA;
   }
 
   get vistaPrincipal(): boolean {
@@ -114,7 +121,8 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   get moduloAfiliacion(): boolean {
-    return this.moduloActivo()?.mdl_ruta === '/afiliacion';
+    const ruta = this.moduloActivo()?.mdl_ruta;
+    return ruta === '/afiliacion' || ruta === RUTA_VIGENCIA;
   }
 
   get moduloPorSede(): boolean {
@@ -138,7 +146,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     const limpia = (url.split('?')[0] || '').replace(/\/+$/, '');
     const esAliasFichaje = limpia === '/consulta-externa/fichaje' || limpia.startsWith('/consulta-externa/fichaje/');
     const activo = (esAliasFichaje ? this.modulos().find(m => m.mdl_ruta === '/fichaje') : undefined)
-      ?? this.modulos().find(m => this.coincide(limpia, m.mdl_ruta))
+      ?? moduloDeUrl(this.modulos(), limpia)
       ?? (this.coincide(limpia, '/fichaje') ? this.modulos().find(m => m.mdl_ruta === '/reserva-fichas')
         ?? this.modulos().find(m => m.mdl_ruta === '/consulta-externa') : null)
       ?? null;

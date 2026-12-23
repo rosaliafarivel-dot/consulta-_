@@ -7,6 +7,7 @@ import { ModuloService } from '../../../core/services/modulo.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { Modulo } from '../../../core/models/modulo.model';
+import { moduloDeUrl } from '../../../core/utils/navegacion-modulos';
 import { GrupoModulos, agruparModulos, estadoInicialAcordeon } from '../../../core/utils/agrupar-modulos';
 
 const CLAVE_RAIL = 'integra_rail';
@@ -87,7 +88,8 @@ export class NavRailComponent implements OnInit, OnDestroy {
     if (url.startsWith('/fichaje/') && !this.modulos().some(m => m.mdl_ruta === '/fichaje')) {
       return ruta === (this.modulos().some(m => m.mdl_ruta === '/reserva-fichas') ? '/reserva-fichas' : '/consulta-externa');
     }
-    return url === ruta || url.startsWith(ruta + '/');
+    if (ruta === '/landing') return url === ruta || url.startsWith(ruta + '/');
+    return moduloDeUrl(this.modulos(), url)?.mdl_ruta === ruta;
   }
 
   ir(ruta: string): void {

@@ -5,6 +5,7 @@ import { filter, takeUntil } from 'rxjs/operators';
 
 import { ModuloService } from '../../../core/services/modulo.service';
 import { Modulo } from '../../../core/models/modulo.model';
+import { MODULO_VIGENCIA, moduloDeUrl } from '../../../core/utils/navegacion-modulos';
 
 export interface Miga {
   etiqueta: string;
@@ -59,7 +60,7 @@ export class BreadcrumbsComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const modulo = this.modulos.find(m => this.coincide(limpia, m.mdl_ruta));
+    const modulo = moduloDeUrl([...this.modulos, MODULO_VIGENCIA], limpia);
     if (modulo) {
       const hayHijo = limpia !== modulo.mdl_ruta;
       migas.push({ etiqueta: modulo.mdl_nombre, ruta: hayHijo ? modulo.mdl_ruta : null });
@@ -68,17 +69,13 @@ export class BreadcrumbsComponent implements OnInit, OnDestroy {
     // Sección actual = último segmento (si aporta más que el módulo).
     const rutaModulo = modulo?.mdl_ruta.replace(/^\//, '');
     const ultimo = segmentos[segmentos.length - 1];
-    if (ultimo && ultimo !== rutaModulo) {
+    if (ultimo && limpia !== modulo?.mdl_ruta && ultimo !== rutaModulo) {
       migas.push({ etiqueta: this.titular(ultimo), ruta: null });
     } else if (!modulo) {
       migas.push({ etiqueta: this.titular(ultimo), ruta: null });
     }
 
     this.migas.set(migas);
-  }
-
-  private coincide(url: string, ruta: string): boolean {
-    return url === ruta || url.startsWith(ruta + '/');
   }
 
   private titular(segmento: string): string {

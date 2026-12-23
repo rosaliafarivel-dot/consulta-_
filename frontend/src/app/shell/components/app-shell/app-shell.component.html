@@ -5,7 +5,7 @@
   <ng-container *ngIf="bp.esTelefono()">
     <app-module-tab-bar></app-module-tab-bar>
     <app-module-nav
-      *ngIf="moduloActivo() !== null"
+      *ngIf="tieneSecciones"
       class="shell__nav-telefono"
       [moduloId]="moduloActivo()!.mdl_id"
       orientacion="horizontal">
@@ -47,7 +47,7 @@
         </div>
         <small *ngIf="!errorSedes && moduloAfiliacion && esRegionalLaPaz">Las sedes de La Paz comparten el padrón. Sede de registro: {{ sedeVisible?.stb_nombre }}.</small>
         <small *ngIf="!errorSedes && moduloPorSede">{{ sedeOperacionId ? 'Los registros operativos corresponden a la sede seleccionada.' : 'Vista global de consulta. Selecciona una sede para ver sus registros por separado o guardar cambios.' }}</small>
-        <small *ngIf="errorSedes || (!(moduloAfiliacion && esRegionalLaPaz) && !moduloPorSede)">{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? (moduloActivo()?.mdl_ruta === '/afiliacion' ? 'Padrón y trámites de afiliación compartidos por regional; los registros conservan su sucursal de origen.' : 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.') : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
+        <small *ngIf="errorSedes || (!(moduloAfiliacion && esRegionalLaPaz) && !moduloPorSede)">{{ errorSedes ? 'No se pudieron cargar las sucursales. Recargue la página.' : (sedeOperacionId ? (moduloAfiliacion ? 'Padrón y trámites de afiliación compartidos por regional; los registros conservan su sucursal de origen.' : 'Consultando y guardando en la sucursal seleccionada. Cambiar de sucursal recarga la página.') : 'Vista global. Seleccione una sucursal para filtrar los datos y registrar o editar.') }}</small>
       </div>
 
       <!-- Tablet: nav de sección horizontal sobre el contenido -->
