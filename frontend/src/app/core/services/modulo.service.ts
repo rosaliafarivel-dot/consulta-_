@@ -1,12 +1,13 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, combineLatest, of } from 'rxjs';
-import { catchError, filter, finalize, map } from 'rxjs/operators';
+import { catchError, filter, finalize, map, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { PermisosService } from './permisos.service';
 import { Modulo, ItemMenu } from '../models/modulo.model';
 import { AccesosPropios } from '../models/usuario.model';
+import { RUTA_VIGENCIA, ordenarNavegacion } from '../utils/navegacion-modulos';
 
 interface AccesosDeUsuario extends AccesosPropios {
   usuarioId: number;
@@ -112,7 +113,19 @@ export class ModuloService {
       modulos.some(m => m.mdl_ruta === '/reserva-fichas' || m.mdl_ruta === '/consulta-externa')
         ? modulos.filter(m => m.mdl_ruta !== '/fichaje')
         : modulos
-    ));
+    ), switchMap(modulos => this.puedeVerVigencia(modulos).pipe(
+      map(conVigencia => ordenarNavegacion(modulos, conVigencia))
+    )));
+  }
+
+  /** El servidor filtra las secciones por rol: si no devuelve Vigencia, tampoco va en el menú principal. */
+  private puedeVerVigencia(modulos: Modulo[]): Observable<boolean> {
+    const afiliacion = modulos.find(m => m.mdl_ruta === '/afiliacion');
+    if (!afiliacion) return of(false);
+    return this.obtenerMenusDeModulo(afiliacion.mdl_id).pipe(
+      map(menus => menus.some(m => m.mns_ruta === RUTA_VIGENCIA)),
+      catchError(() => of(false))
+    );
   }
 
   /** Vuelve a pedir las excepciones del usuario en sesión (tras editar sus propios permisos). */
