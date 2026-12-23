@@ -404,18 +404,18 @@ async function main() {
   }
 
   console.log('\n=== Verificación automática con servicios reales del backend ===');
-  const moraConsulta = await detalleMora.consultar({ registradas: '1' });
+  // Se consulta cada empresa demo por ID para evitar barridos globales.
   const filasResumen = [];
   for (const { esc, emp } of creadas) {
     const sug = await obtenerPeriodosSugeridos(emp.id);
-    const mora = moraConsulta.empresas.find(e => e.empresaId === emp.id) || null;
+    const mora = await detalleMora.consultarEmpresa(emp.id);
     filasResumen.push({
       Patronal: esc.numeroPatronal,
       RazonSocial: esc.razonSocial,
       NIT: esc.nit,
       Clave: CLAVE_DEMO,
       PortalSugiere: `${sug.periodoSugerido?.label || '—'} (${sug.motivoSugerencia})`,
-      DetalleMora: mora ? `${mora.estadoPrincipal} · Bs ${Number(mora.montoDeuda).toFixed(2)}` : 'Sin mora',
+      DetalleMora: mora?.estadoPrincipal ? `${mora.estadoPrincipal} · Bs ${Number(mora.montoDeuda).toFixed(2)}` : 'Sin mora',
     });
   }
 

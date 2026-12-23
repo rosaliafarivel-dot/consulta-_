@@ -3,6 +3,7 @@ const detalleMora = require('./detalle-mora.service');
 
 function iniciarCortesMora() {
   const ejecutar = async () => {
+    if (process.env.MORA_ESCALAMIENTO_AUTO === '0') return;
     try {
       await detalleMora.avanzarEtapasAutomaticas();
       await detalleMora.actualizarTodas();
@@ -11,7 +12,7 @@ function iniciarCortesMora() {
     }
   };
   const tarea = cron.schedule('5 0 * * *', ejecutar, { timezone: 'America/La_Paz', noOverlap: true });
-  void ejecutar();
+  if (process.env.MORA_ESCALAMIENTO_AUTO !== '0') void ejecutar();
   return tarea;
 }
 

@@ -628,6 +628,7 @@ async function avanzarEtapasEmpresa(empresaId, ahora = new Date(), { usuarioId =
 }
 
 const escalamientoEnCurso = new Map();
+const diasSincronizados = new Set();
 async function sincronizarEtapasSiCorresponde(ahora = new Date()) {
   if (typeof prisma.notaAviso?.create !== 'function' ||
       typeof prisma.notaCargo?.create !== 'function' ||
@@ -635,8 +636,9 @@ async function sincronizarEtapasSiCorresponde(ahora = new Date()) {
     return null;
   }
   const claveDia = diaLocalBolivia(ahora);
+  if (process.env.MORA_ESCALAMIENTO_AUTO === '0' || diasSincronizados.has(claveDia)) return null;
   if (escalamientoEnCurso.has(claveDia)) return escalamientoEnCurso.get(claveDia);
-  const tarea = avanzarEtapasAutomaticas(ahora).catch(error => {
+  const tarea = avanzarEtapasAutomaticas(ahora).then(res => { diasSincronizados.add(claveDia); return res; }).catch(error => {
     console.error('[MORA] No se pudo sincronizar etapas automáticas:', error.message);
     return null;
   }).finally(() => {
