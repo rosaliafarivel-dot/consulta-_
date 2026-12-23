@@ -5,10 +5,10 @@ import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { PadronService } from '../../../core/services/padron.service';
-import { PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
+import { Afiliacion, Paciente, PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
 import {
-  ETIQUETA_AFILIACION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO, ETIQUETA_RELACION,
-  TIPOS_DOCUMENTO, TONO_AFILIACION, TONO_IDENTIDAD, TONO_RELACION,
+  ETIQUETA_AFILIACION, ETIQUETA_CONDICION, ETIQUETA_IDENTIDAD, ETIQUETA_PARENTESCO, ETIQUETA_RELACION,
+  TONO_AFILIACION, TONO_IDENTIDAD, TONO_RELACION,
 } from '../estados-afiliacion';
 import { TonoEstado } from '../../../shared/components/status-chip/status-chip.component';
 import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
@@ -25,12 +25,13 @@ import { imprimirDocumentoAfiliacion } from '../afiliacion-impresion';
   styleUrls: ['./verificar-derechos.page.scss']
 })
 export class VerificarDerechosPage implements OnInit {
-  readonly tiposDocumento = TIPOS_DOCUMENTO;
   readonly etiquetasRelacion = ETIQUETA_RELACION;
+  readonly etiquetasParentesco = ETIQUETA_PARENTESCO;
 
-  tipoDocumento = 'CI';
-  numeroDocumento = '';
-  complemento = '';
+  busqueda = '';
+  coincidenciasPadron: Paciente[] = [];
+  totalCoincidencias = 0;
+  consultaSinResultados = false;
   resultado: ResultadoDerechos | null = null;
   verificando = false;
   error = '';
@@ -38,8 +39,12 @@ export class VerificarDerechosPage implements OnInit {
   emitiendoInforme = false;
   fechaConsulta: Date | null = null;
   mostrarSalario = false;
+  mostrarMasDatos = false;
   beneficiarios: PacienteBeneficiario[] = [];
   cargandoBeneficiarios = false;
+  historialAfiliaciones: Afiliacion[] = [];
+  cargandoHistorialAfiliaciones = false;
+  errorHistorialAfiliaciones = '';
   private consultaActual = 0;
 
   readonly abrirBajas: boolean;
@@ -76,16 +81,45 @@ export class VerificarDerechosPage implements OnInit {
   }
 
   verificar(): void {
-    const documento = this.numeroDocumento.trim();
-    if (!documento) return;
-
+    const termino = this.busqueda.trim();
+    if (!termino) return;
+    const consultaId = ++this.consultaActual;
     this.resultado = null;
-    const complemento = this.complemento.trim().toUpperCase();
-    this.complemento = complemento;
-    this.consultar(this.padron.verificarDerechos(documento, this.tipoDocumento, complemento || undefined));
+    this.coincidenciasPadron = [];
+    this.totalCoincidencias = 0;
+    this.consultaSinResultados = false;
+    this.error = '';
+    this.beneficiarios = [];
+    this.historialAfiliaciones = [];
+    this.errorHistorialAfiliaciones = '';
+    this.verificando = true;
+    this.padron.buscarPacientes({ q: termino, page: 1, limit: 20 }).subscribe({
+      next: pagina => {
+        if (consultaId !== this.consultaActual) return;
+        this.totalCoincidencias = pagina.total;
+        if (!pagina.items.length) {
+          this.consultaSinResultados = true;
+          this.verificando = false;
+          return;
+        }
+        if (pagina.items.length === 1) {
+          this.elegirPersona(pagina.items[0].id);
+          return;
+        }
+        this.coincidenciasPadron = pagina.items;
+        this.verificando = false;
+      },
+      error: () => {
+        if (consultaId !== this.consultaActual) return;
+        this.error = 'No se pudo consultar el padrón. Intente nuevamente.';
+        this.verificando = false;
+      },
+    });
   }
 
   elegirPersona(id: number): void {
+    this.coincidenciasPadron = [];
+    this.consultaSinResultados = false;
     this.consultar(this.padron.obtenerPaciente(id).pipe(
       map(paciente => ({ encontrado: true, paciente, derechos: paciente.derechos }))
     ));
@@ -101,7 +135,10 @@ export class VerificarDerechosPage implements OnInit {
         this.resultado = resultado;
         this.fechaConsulta = new Date();
         this.mostrarSalario = false;
+        this.mostrarMasDatos = false;
         this.beneficiarios = [];
+        this.historialAfiliaciones = [];
+        this.errorHistorialAfiliaciones = '';
         const titular = resultado.paciente;
         if (titular?.rol === 'TITULAR') {
           this.cargandoBeneficiarios = true;
@@ -120,6 +157,21 @@ export class VerificarDerechosPage implements OnInit {
         } else {
           this.cargandoBeneficiarios = false;
           if (titular) this.completarInformeAutomatico(titular.id);
+        }
+        const personaConsultaId = titular?.id ?? null;
+        const idTitularAfiliacion = titular?.rol === 'TITULAR' ? titular.id : titular?.titularPersonaId ?? null;
+        this.cargandoHistorialAfiliaciones = idTitularAfiliacion !== null;
+        if (idTitularAfiliacion !== null) {
+          this.padron.historialAfiliaciones(idTitularAfiliacion).subscribe(historial => {
+            if (this.resultado?.paciente?.id !== personaConsultaId) return;
+            this.historialAfiliaciones = historial;
+            this.cargandoHistorialAfiliaciones = false;
+          }, () => {
+            if (this.resultado?.paciente?.id === personaConsultaId) {
+              this.cargandoHistorialAfiliaciones = false;
+              this.errorHistorialAfiliaciones = 'No se pudo cargar el historial de afiliación.';
+            }
+          });
         }
         this.verificando = false;
       },
@@ -145,18 +197,62 @@ export class VerificarDerechosPage implements OnInit {
   limpiar(): void {
     this.consultaActual++;
     this.verificando = false;
-    this.numeroDocumento = '';
-    this.complemento = '';
+    this.busqueda = '';
+    this.coincidenciasPadron = [];
+    this.totalCoincidencias = 0;
+    this.consultaSinResultados = false;
     this.resultado = null;
     this.fechaConsulta = null;
     this.mostrarSalario = false;
+    this.mostrarMasDatos = false;
     this.error = '';
     this.beneficiarios = [];
     this.cargandoBeneficiarios = false;
+    this.historialAfiliaciones = [];
+    this.cargandoHistorialAfiliaciones = false;
+    this.errorHistorialAfiliaciones = '';
+  }
+
+  get beneficiariosConDerecho(): PacienteBeneficiario[] {
+    return this.beneficiarios.filter(beneficiario => beneficiario.derechos.vigente);
+  }
+
+  get beneficiariosSinDerecho(): PacienteBeneficiario[] {
+    return this.beneficiarios.filter(beneficiario => !beneficiario.derechos.vigente);
+  }
+
+  get numeroPatronalActual(): string {
+    const actual = this.afiliacionPrincipal;
+    return actual?.numeroPatronal || actual?.empleador?.numeroPatronal || 'Sin dato';
+  }
+
+  get afiliacionPrincipal(): Afiliacion | null {
+    return this.historialAfiliaciones.find(afiliacion => afiliacion.vigente) ?? this.historialAfiliaciones[0] ?? null;
+  }
+
+  get empleadorActual(): string {
+    return this.resultado?.paciente?.empleador?.razonSocial || this.afiliacionPrincipal?.empleador?.razonSocial || 'Sin dato';
+  }
+
+  get condicionAfiliacionActual(): string {
+    const paciente = this.resultado?.paciente;
+    if (paciente?.rol === 'BENEFICIARIO') return 'Derechohabiente';
+    const condicion = paciente?.afiliacionActual?.condicion;
+    return condicion ? ETIQUETA_CONDICION[condicion] ?? condicion : 'Sin dato';
+  }
+
+  estadoAfiliacionLegible(afiliacion: Afiliacion): string {
+    if (afiliacion.vigente && afiliacion.estado === 'ACTIVA') return 'Activa';
+    if (afiliacion.estado === 'DESAFILIADA') return 'Baja';
+    return afiliacion.estado.replace(/_/g, ' ').toLocaleLowerCase('es').replace(/^./, letra => letra.toLocaleUpperCase('es'));
   }
 
   alternarSalario(): void {
     this.mostrarSalario = !this.mostrarSalario;
+  }
+
+  alternarMasDatos(): void {
+    this.mostrarMasDatos = !this.mostrarMasDatos;
   }
 
   get iniciales(): string {

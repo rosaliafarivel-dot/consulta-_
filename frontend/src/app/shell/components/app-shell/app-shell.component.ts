@@ -77,7 +77,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   /** true cuando hay un módulo activo con secciones y la pantalla es ancha. */
   get mostrarNavSeccion(): boolean {
-    return this.bp.esAncho() && this.moduloActivo() !== null;
+    return this.bp.esAncho() && this.mostrarNavModulo;
+  }
+
+  /** Módulos con navegación de secciones propia; Vigencia muestra aquí su sidebar. */
+  get mostrarNavModulo(): boolean {
+    const ruta = this.moduloActivo()?.mdl_ruta;
+    return ruta != null;
   }
 
   get vistaPrincipal(): boolean {
@@ -113,8 +119,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     window.location.reload();
   }
 
-  get moduloAfiliacion(): boolean {
-    return this.moduloActivo()?.mdl_ruta === '/afiliacion';
+  get moduloPadron(): boolean {
+    const ruta = this.moduloActivo()?.mdl_ruta;
+    return ruta === '/afiliacion' || ruta === '/vigencia-derechos';
   }
 
   get moduloPorSede(): boolean {

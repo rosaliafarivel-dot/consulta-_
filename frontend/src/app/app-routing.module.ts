@@ -26,6 +26,7 @@ const routes: Routes = [
       { path: 'perfil', loadChildren: () => import('./features/perfil/perfil.module').then(m => m.PerfilModule) },
       { path: 'seguridad', loadChildren: () => import('./features/seguridad/seguridad.module').then(m => m.SeguridadModule) },
       { path: 'afiliacion', loadChildren: () => import('./features/afiliacion/afiliacion.module').then(m => m.AfiliacionModule) },
+      { path: 'vigencia-derechos', loadChildren: () => import('./features/vigencia-derechos/vigencia-derechos.module').then(m => m.VigenciaDerechosModule) },
       { path: 'subsidios', loadChildren: () => import('./features/subsidios/subsidios.module').then(m => m.SubsidiosModule) },
       { path: 'fichaje', loadChildren: () => import('./features/fichaje/fichaje.module').then(m => m.FichajeModule) },
       { path: 'reserva-fichas', loadChildren: () => import('./features/reserva-fichas/reserva-fichas.module').then(m => m.ReservaFichasModule) },
