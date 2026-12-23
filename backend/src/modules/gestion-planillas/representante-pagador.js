@@ -18,41 +18,40 @@ function validar(valor, esquema = designacion) {
   return resultado.data;
 }
 
-async function candidatos(db, empresaId, planillas) {
-  const porPeriodo = planillas.map(({ periodo, detalles }) => {
-    const inicio = new Date(periodo + '-01T00:00:00Z');
-    const fin = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + 1, 0));
-    return { inicio, fin, documentos: new Set((detalles || []).map(t => clave(t.ciTrabajador))) };
+async function candidatos(db, empresaId) {
+  const hoy = new Date();
+  const afiliaciones = await db.afiliacion.findMany({
+    where: {
+      empleadorId: empresaId,
+      condicion: { in: ['TRABAJADOR', 'RENTISTA', 'OTROS'] },
+      estado: { in: ['ACTIVA', 'ACTIVO'] },
+      OR: [{ fechaFin: null }, { fechaFin: { gte: hoy } }],
+    },
+    select: {
+      persona: {
+        select: {
+          id: true,
+          nombres: true,
+          primerApellido: true,
+          segundoApellido: true,
+          numeroDocumento: true,
+          complemento: true,
+        },
+      },
+    },
   });
-  if (!porPeriodo.length) return [];
-  const afiliaciones = await db.afiliacion.findMany({ where: {
-    empleadorId: empresaId, condicion: { in: ['TRABAJADOR', 'RENTISTA', 'OTROS'] },
-    OR: porPeriodo.map(({ inicio, fin }) => ({ fechaInicio: { lte: fin }, OR: [
-      { estado: { in: ['ACTIVA', 'ACTIVO'] }, fechaFin: null },
-      { estado: { in: ['ACTIVA', 'ACTIVO', 'INACTIVA', 'DESAFILIADA'] }, fechaFin: { gte: inicio } },
-    ] })),
-  }, select: { fechaInicio: true, fechaFin: true, persona: { select: {
-    id: true, nombres: true, primerApellido: true, segundoApellido: true,
-    numeroDocumento: true, complemento: true, lugarExpedicion: true,
-  } } } });
   const opciones = new Map();
-  const porDocumento = new Map();
   for (const afiliacion of afiliaciones) {
     const persona = afiliacion.persona;
-    if (!persona.numeroDocumento) continue;
-    const documento = persona.numeroDocumento + (persona.complemento ? '-' + persona.complemento : '');
-    const claves = [clave(documento), clave([documento, persona.lugarExpedicion].filter(Boolean).join(' '))];
-    if (!porPeriodo.some(p => afiliacion.fechaInicio <= p.fin && (!afiliacion.fechaFin || afiliacion.fechaFin >= p.inicio)
-      && claves.some(ci => p.documentos.has(ci)))) continue;
-    const identidad = clave(documento);
-    const ids = porDocumento.get(identidad) || new Set();
-    ids.add(persona.id);
-    porDocumento.set(identidad, ids);
-    opciones.set(persona.id, { personaId: persona.id, nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
-      documento: persona.numeroDocumento, complemento: persona.complemento || null, identidad });
+    if (!persona || !persona.numeroDocumento || opciones.has(persona.id)) continue;
+    opciones.set(persona.id, {
+      personaId: persona.id,
+      nombre: [persona.nombres, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' '),
+      documento: persona.numeroDocumento,
+      complemento: persona.complemento || null,
+    });
   }
-  return [...opciones.values()].filter(o => porDocumento.get(o.identidad).size === 1)
-    .map(({ identidad, ...o }) => o).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return [...opciones.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
 async function guardar(db, empresaId, declaracionId, version, representante, planillas) {
