@@ -46,9 +46,6 @@ const LIMITE_CANDIDATOS = 10;
 export class VerificarDerechosPage implements OnInit {
   readonly minimoBusqueda = MINIMO_BUSQUEDA;
 
-  readonly usuario: string;
-  readonly sede: string;
-  hoy = new Date();
 
   termino = '';
   candidatos: Candidato[] = [];
@@ -78,9 +75,6 @@ export class VerificarDerechosPage implements OnInit {
   private informeAutomaticoPendiente = false;
 
   constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router, auth: AuthService) {
-    const usuario = auth.obtenerSesion()?.usuario;
-    this.usuario = [usuario?.srs_nombre, usuario?.srs_apellido].filter(Boolean).join(' ') || '—';
-    this.sede = auth.obtenerEstablecimientoOperacion()?.stb_nombre || '—';
     this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
     this.bajasInicializadas = this.abrirBajas;
   }
@@ -96,7 +90,6 @@ export class VerificarDerechosPage implements OnInit {
   @ViewChild(BajasPage) private bajas?: BajasPage;
 
   ionViewWillEnter(): void {
-    this.hoy = new Date();
     this.bajas?.actualizarAlVolver();
   }
 

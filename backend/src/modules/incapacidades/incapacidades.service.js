@@ -5,7 +5,7 @@ const { TRANSICIONES, soloFecha, diasInclusive, accionesPosibles } = require('..
 
 const clinico = ['admin', 'medico', 'enfermeria', 'asuss'];
 const tramite = [...clinico, 'recepcionista'];
-const codigosCertificado = ['RIESGO_PROFESIONAL', 'MATERNIDAD', 'ENFERMEDAD_COMUN'];
+const codigosCertificado = ['RIESGO_PROFESIONAL', 'MATERNIDAD', 'ENFERMEDAD_COMUN', 'RIESGO_EXTRAORDINARIO'];
 const actor = (req) => ({ id: req?.usuario?.id ?? null, rol: req?.usuario?.rolCodigo ?? null, nombre: req?.usuario?.nombre ?? 'Usuario del sistema', ip: req?.ip ?? null });
 const id = (v, campo = 'El identificador') => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, 'datos_invalidos', `${campo} no es válido`); return n; };
 
@@ -122,7 +122,12 @@ async function listar(filtro = {}) {
   const filas = await prisma.certificadoIncapacidad.findMany({
     where, include, orderBy: { id: 'desc' }, ...(solicitaPeriodo ? {} : { take: 200 }),
   });
-  return filas.map(mapear);
+  // Regional propietaria de cada certificado, para el encabezado impreso.
+  const sedes = [...new Set(filas.map(f => f.sedeId).filter(Boolean))];
+  const regionales = new Map((sedes.length ? await prisma.establecimiento.findMany({
+    where: { id: { in: sedes } }, select: { id: true, nombre: true },
+  }) : []).map(e => [e.id, e.nombre]));
+  return filas.map(mapear).map((c, i) => ({ ...c, regional: regionales.get(filas[i].sedeId) ?? null }));
 }
 async function obtener(certificadoId, restringido = false) {
   const fila = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) }, include });

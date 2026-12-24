@@ -3,13 +3,11 @@
     titulo="Vigencia de Derechos"
     subtitulo="Consulta de titulares y beneficiarios.">
 
-    <dl acciones class="contexto">
-      <div><dt>Usuario</dt><dd>{{ usuario }}</dd></div>
-      <div><dt>Regional</dt><dd>{{ sede }}</dd></div>
-      <div><dt>Fecha</dt><dd>{{ hoy | date:'dd/MM/yyyy' }}</dd></div>
-    </dl>
+    <app-vigencia-contexto acciones></app-vigencia-contexto>
 
     <div class="vigencia-layout">
+      <app-vigencia-pestanas></app-vigencia-pestanas>
+
       <form class="buscador" role="search" (ngSubmit)="buscar()">
         <ion-input
           name="termino"

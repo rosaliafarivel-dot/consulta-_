@@ -5,7 +5,7 @@ import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface Incapacidad {
-  id: number; numeroCertificado: string; numeroFormulario?: string | null; estado: string;
+  id: number; numeroCertificado: string; numeroFormulario?: string | null; estado: string; regional?: string | null;
   fechaEmision?: string; fechaInicio: string; fechaFin: string; cantidadDias: number;
   tipoBaja?: string | null; etapaMaternidad?: string | null; tipoContingenciaId?: number; diagnosticoTexto?: string | null; observacion?: string | null;
   asegurado?: { nombreCompleto: string; nombres?: string; apellidoPaterno?: string | null; apellidoMaterno?: string | null; documento?: string | null; matricula?: string | null } | null;
@@ -40,6 +40,16 @@ export class IncapacidadesService {
       params: { gestion, mes }, responseType: 'blob',
     });
   }
+  historial(filtro: FiltroHistorial, pagina: number) {
+    return this.http.get<{ data: HistorialActividad }>(`${this.base}/historial`, { params: { ...filtro, pagina } }).pipe(map(r => r.data));
+  }
+  historialUsuarios(filtro: FiltroHistorial) {
+    return this.http.get<{ data: UsuariosHistorial }>(`${this.base}/historial/usuarios`, { params: { ...filtro } }).pipe(map(r => r.data));
+  }
+  historialExcel(filtro: FiltroHistorial) {
+    return this.http.get(`${this.base}/historial.xlsx`, { params: { ...filtro }, responseType: 'blob' });
+  }
+  registrarImpresion(id: number) { return this.http.post(`${this.base}/${id}/impresion`, {}); }
   catalogo(): Observable<CatalogoIncapacidad> { return this.http.get<{ data: CatalogoIncapacidad }>(`${this.base}/catalogo`).pipe(map(r => r.data)); }
   contingencias() {
     return this.http.get<{ data: Pick<CatalogoIncapacidad, 'contingencias'> }>(`${this.base}/catalogo`, {
@@ -54,6 +64,14 @@ export class IncapacidadesService {
   corregirConJustificacion(id: number, datos: Record<string, unknown>): Observable<Incapacidad> {
     return this.http.patch<{data: Incapacidad}>(`${this.base}/${id}/correccion-justificada`, datos).pipe(map(r => r.data));
   }
+}
+export interface FiltroHistorial { desde: string; hasta: string; usuario: string; accion: string; }
+export interface UsuarioHistorial { usuario: string; rol: string | null; total: number; ultima: string; }
+export interface UsuariosHistorial { usuarios: UsuarioHistorial[]; acciones: Array<{ codigo: string; nombre: string }>; }
+export interface HistorialActividad {
+  total: number; porPagina: number;
+  filas: Array<{ id: string; fechaHora: string; usuario: string; rol: string | null; accion: string;
+    certificado: string | null; asegurado: string | null; detalle: string | null }>;
 }
 export type TipoSelector = 'empresa' | 'medico' | 'asegurado';
 export interface EmpresaAfiliacion { id: number; razonSocial: string; }

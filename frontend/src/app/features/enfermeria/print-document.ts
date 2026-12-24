@@ -1,8 +1,8 @@
-export function imprimirDocumento(titulo: string, cuerpo: string, orientacion: 'portrait' | 'landscape' | 'a3-landscape', estilos = ''): void {
+export function imprimirDocumento(titulo: string, cuerpo: string, orientacion: 'portrait' | 'landscape' | 'a3-landscape', estilos = ''): boolean {
   const ventana = window.open('', '_blank', 'width=1100,height=800');
   if (!ventana) {
     window.alert('El navegador bloqueó la hoja de impresión. Permite las ventanas emergentes para INTEGRA e inténtalo otra vez.');
-    return;
+    return false;
   }
   ventana.document.open();
   const pagina = orientacion === 'a3-landscape' ? 'A3 landscape' : `A4 ${orientacion}`;
@@ -12,6 +12,7 @@ export function imprimirDocumento(titulo: string, cuerpo: string, orientacion: '
   ventana.document.close();
   ventana.focus();
   setTimeout(() => ventana.print(), 300);
+  return true;
 }
 
 export function escaparImpresion(valor: unknown): string {
