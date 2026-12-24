@@ -73,6 +73,6 @@ export interface HistorialActividad {
   filas: Array<{ id: string; fechaHora: string; usuario: string; rol: string | null; accion: string;
     certificado: string | null; asegurado: string | null; detalle: string | null }>;
 }
-export type TipoSelector = 'empresa' | 'medico' | 'asegurado';
+export type TipoSelector = 'empresa' | 'medico' | 'asegurado' | 'diagnostico';
 export interface EmpresaAfiliacion { id: number; razonSocial: string; }
 export interface OpcionCertificado { id: number; nombre: string; detalle: string | null; empresas?: EmpresaAfiliacion[]; }

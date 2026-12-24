@@ -37,6 +37,8 @@ interface Integrante {
 export class CarnetsPage implements OnInit, OnDestroy {
   vista: 'busqueda' | 'carnet' | 'kardex' | 'bitacora' | 'firmas' = 'busqueda';
   soloKardex = false;
+  /** Se llegó desde Consulta de Vigencia de Derechos: «Volver» regresa allí y no a la búsqueda. */
+  desdeVigencia = false;
   readonly numeroEmision = formatearNumeroEmision;
   private parametros?: Subscription;
   private solicitud = 0;
@@ -110,6 +112,7 @@ export class CarnetsPage implements OnInit, OnDestroy {
     this.parametros = this.route.queryParamMap.subscribe(params => {
       const personaId = Number(params.get('personaId'));
       const titularId = Number(params.get('titularId'));
+      this.desdeVigencia = params.get('origen') === 'vigencia';
       this.volverBusqueda();
       this.limpiar();
       if (Number.isInteger(personaId) && personaId > 0) {

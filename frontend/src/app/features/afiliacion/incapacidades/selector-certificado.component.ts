@@ -11,7 +11,7 @@ import { IncapacidadesService, OpcionCertificado, TipoSelector } from '../../../
       min-height: 52px; padding: 0;
       --background: var(--surface-sunken); --border-radius: 12px; --box-shadow: none;
     }
-    :host([tipo="medico"]) ion-searchbar { --border-radius: 4px; }
+    :host([tipo="medico"]) ion-searchbar, :host([tipo="diagnostico"]) ion-searchbar { --border-radius: 4px; }
     small:empty { display: none; }
     .seleccion {
       display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
@@ -43,6 +43,10 @@ export class SelectorCertificadoComponent implements OnDestroy {
   @Input({ required: true }) etiqueta!: string;
   @Input({ required: true }) pista!: string;
   @Input() bloqueado = false;
+  /** Texto con el que empieza el buscador, por ejemplo al corregir. */
+  @Input() set inicial(valor: string) { this.termino = valor; }
+  /** Lo que se va escribiendo: el diagnóstico puede guardarse aunque no se elija de la lista. */
+  @Output() texto = new EventEmitter<string>();
   @Output() seleccion = new EventEmitter<OpcionCertificado | null>();
   termino = '';
   mensaje = '';
@@ -56,6 +60,7 @@ export class SelectorCertificadoComponent implements OnDestroy {
   buscar(valor: string): void {
     this.consulta?.unsubscribe();
     this.termino = valor;
+    this.texto.emit(valor);
     this.error = false;
     this.opciones = [];
     const q = valor.trim();
@@ -67,7 +72,8 @@ export class SelectorCertificadoComponent implements OnDestroy {
     this.consulta = timer(250).pipe(switchMap(() => this.api.buscarOpciones(this.tipo, q))).subscribe({
       next: opciones => {
         this.opciones = opciones;
-        this.mensaje = opciones.length ? '' : 'Sin coincidencias.';
+        this.mensaje = opciones.length ? '' : this.tipo === 'diagnostico'
+          ? 'Sin coincidencias en el CIE-10. Se guardará el texto que escribiste.' : 'Sin coincidencias.';
       },
       error: () => { this.error = true; this.mensaje = 'No se pudo completar la búsqueda.'; },
     });

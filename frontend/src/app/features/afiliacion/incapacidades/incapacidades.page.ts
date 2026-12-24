@@ -30,7 +30,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   puedeCorregir = false;
   correccion: Incapacidad | null = null;
   catalogoCorreccion: CatalogoIncapacidad | null = null;
-  formularioCorreccion = { fechaInicio: '', fechaFin: '', diagnosticoTexto: '', justificacion: '',
+  formularioCorreccion = { fechaInicio: '', fechaFin: '', diagnosticoId: null as number | null, diagnosticoTexto: '', justificacion: '',
     tipoContingenciaId: 0, etapaMaternidad: '', tipoBaja: '', medicoId: 0 };
   periodoReporte = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/La_Paz', year: 'numeric', month: '2-digit' })
     .format(new Date()).slice(0, 7);
@@ -405,38 +405,40 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       <p class="official-note"><strong>NOTA:</strong> El certificado de incapacidad temporal se constituye como documento oficial. Quedará nulo en caso de presentar tachaduras, borrones, enmiendas o correcciones.</p>
       </div>${this.qrCit(item)}</footer>
     </main>`;
-    // Media hoja apaisada, tipo receta: A5 (21 × 14,8 cm). El contenido no pasa de 14 cm para que entre también en media carta.
-    // El margen va dentro de la hoja (no en @page): así se respeta aunque la impresora o el navegador usen otro,
-    // y la vista previa muestra lo mismo que el papel.
+    // El certificado se adapta al papel elegido al imprimir: llena la hoja carta o A4 y también entra en media hoja
+    // (A5 o media carta). 1rem vale 1 cm en A5 y crece con el papel; el alto que sobra se reparte en el espacio para sellos.
+    // El margen va dentro de la hoja (no en @page): así se respeta aunque la impresora o el navegador usen otro.
     const estilos = `
-      @page{size:A5 landscape}
-      .cit{font-family:Arial,Helvetica,sans-serif;font-size:8.5px;color:#151515;line-height:1.2;padding:7mm 10mm 5mm}
-      .cit-head{display:grid;grid-template-columns:1fr 2fr 1.1fr;align-items:center;gap:3mm;margin-bottom:1.5mm}
-      .cit-brand{display:grid;justify-items:start;gap:2px;font-size:7.5px}.cit-brand img{width:112px;max-width:100%;height:auto;object-fit:contain}.cit-brand span{color:#555}
-      .cit-title{text-align:center}.cit-title>strong{font-size:9.5px}.cit-title h1{font:700 14px Georgia,'Times New Roman',serif;margin:3px 0 0;line-height:1.15}
-      .cit-number{display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:baseline;text-align:right}.cit-number>span{font-size:8px;text-align:left}.cit-regional{grid-column:1/-1;font-size:9.5px;color:#1d315d}.cit-number>strong{font-size:12.5px;color:#b22;font-weight:700;white-space:nowrap}
-      .cit-number table{grid-column:1/-1;border-collapse:collapse;text-align:left}.cit .cit-number th,.cit .cit-number td{border:1px solid #444;padding:1px 5px;font-size:7.5px}.cit .cit-number td{width:22px;padding:1px;text-align:center}.cit-number .check{margin:0}
-      .check{display:inline-flex;width:10px;height:10px;align-items:center;justify-content:center;border:1px solid #333;vertical-align:middle;font-size:8.5px;line-height:1;font-weight:700;margin-left:3px}.check.selected{background:#eee}
-      .cit table{border-collapse:collapse;table-layout:fixed;width:100%}.cit th,.cit td{border:1px solid #444;padding:.7mm 2mm;vertical-align:middle;overflow-wrap:anywhere}
-      .cit th{font-size:7.5px;text-transform:uppercase}.cit-identity th,.cit-employer th{text-align:left}
-      .cit-identity td,.cit-employer td{height:6.6mm;font-size:9.5px;line-height:1.1;text-transform:uppercase}
-      .cit-employer,.cit-main{margin-top:1.2mm}
+      @page{size:landscape}
+      html{--extra:0rem;font-size:10mm}
+      @media print{html{--extra:clamp(0rem,(100vh - 14.4rem)/2,1.5rem);font-size:min(100vw/21,100vh/14)}}
+      .cit{font-family:Arial,Helvetica,sans-serif;font-size:.225rem;color:#151515;line-height:1.2;padding:.7rem 1rem .5rem}
+      .cit-head{display:grid;grid-template-columns:1fr 2fr 1.1fr;align-items:center;gap:.3rem;margin-bottom:.15rem}
+      .cit-brand{display:grid;justify-items:start;gap:.053rem;font-size:.198rem}.cit-brand img{width:2.963rem;max-width:100%;height:auto;object-fit:contain}.cit-brand span{color:#555}
+      .cit-title{text-align:center}.cit-title>strong{font-size:.251rem}.cit-title h1{font:700 .37rem Georgia,'Times New Roman',serif;margin:.079rem 0 0;line-height:1.15}
+      .cit-number{display:grid;grid-template-columns:1fr auto;gap:.053rem .159rem;align-items:baseline;text-align:right}.cit-number>span{font-size:.212rem;text-align:left}.cit-regional{grid-column:1/-1;font-size:.251rem;color:#1d315d}.cit-number>strong{font-size:.331rem;color:#b22;font-weight:700;white-space:nowrap}
+      .cit-number table{grid-column:1/-1;border-collapse:collapse;text-align:left}.cit .cit-number th,.cit .cit-number td{border:1px solid #444;padding:.026rem .132rem;font-size:.198rem}.cit .cit-number td{width:.582rem;padding:.026rem;text-align:center}.cit-number .check{margin:0}
+      .check{display:inline-flex;width:.265rem;height:.265rem;align-items:center;justify-content:center;border:1px solid #333;vertical-align:middle;font-size:.225rem;line-height:1;font-weight:700;margin-left:.079rem}.check.selected{background:#eee}
+      .cit table{border-collapse:collapse;table-layout:fixed;width:100%}.cit th,.cit td{border:1px solid #444;padding:.07rem .2rem;vertical-align:middle;overflow-wrap:anywhere}
+      .cit th{font-size:.198rem;text-transform:uppercase}.cit-identity th,.cit-employer th{text-align:left}
+      .cit-identity td,.cit-employer td{height:.66rem;font-size:.251rem;line-height:1.1;text-transform:uppercase}
+      .cit-employer,.cit-main{margin-top:.12rem}
       .cit .cit-main>tbody>tr>td{padding:0;vertical-align:top}.cit .cit-left{width:64%}.cit .cit-right{width:36%}
       .cit-left table{border-style:hidden}.cit-left table+table{border-top:1px solid #444}
-      .contingencies td{text-align:center;font-size:8px;line-height:1.15}.cit .contingencies td{padding:.7mm 1mm}.contingencies th{text-align:left}.junto{white-space:nowrap}
-      .emission td,.emission th{height:5mm}.emission th{text-align:left;width:27%}.emission .days{text-align:center;width:27%;font-size:8px}.emission .days strong{display:block;font-size:13px;line-height:1.1}
-      .maternity th{text-align:left;width:44%}.maternity td{text-align:center;font-size:8px}
-      .medical-signatures{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #444}.medical-signatures>div{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0 2mm 1mm;text-align:center}.medical-signatures>div+div{border-left:1px solid #444}
-      .medical-signatures strong,.entity strong,.caja-signature strong{font-size:7px;line-height:1.2;text-transform:uppercase}
-      .medical-signatures small{font-size:8px}.signature-space{display:block;flex:none;width:88%;height:13.5mm;border-bottom:1px solid #777;margin-bottom:.6mm}
-      .cit-right h2{text-align:center;margin:0;padding:1mm 2mm;border-bottom:1px solid #444;font-size:8px;line-height:1.2}
-      .amount-field{display:flex;align-items:baseline;gap:4px;padding:1.6mm 2mm;border-bottom:1px solid #aaa}.amount-field b{flex:1;border-bottom:1px dotted #555;min-height:11px}
-      .caja-signature{display:flex;flex-direction:column;align-items:center;gap:1mm;padding:0 2mm;text-align:center}.caja-signature span{width:80%;height:15mm;border-bottom:1px solid #777}
-      .cit-foot{display:grid;grid-template-columns:minmax(0,1fr) 27mm;gap:3mm;align-items:end;margin-top:1.2mm}.cit-qr{width:29mm;height:29mm;margin:0 -2mm -2mm 0;justify-self:end}
-      .cit .entity th{text-align:center}.cit .entity td{height:17mm;vertical-align:top;text-align:center;padding:0 2mm .7mm}.entity .signature-space{width:92%;height:11mm;margin:0 auto .6mm}
-      .extraordinary-note{border:1.5px solid #b22;margin:1.2mm 0 0;padding:.8mm 2mm;font-size:8px;line-height:1.25}
-      .copies{font-size:7.5px;margin:1.2mm 0 .6mm}.official-note{font-size:7.5px;font-weight:600;margin:0}
-      @media screen{body{background:#e4e5e8;padding:20px}.cit{width:210mm;min-height:148mm;margin:0 auto;background:#fff;box-shadow:0 2px 14px #0003}}
+      .contingencies td{text-align:center;font-size:.212rem;line-height:1.15}.cit .contingencies td{padding:.07rem .1rem}.contingencies th{text-align:left}.junto{white-space:nowrap}
+      .emission td,.emission th{height:.5rem}.emission th{text-align:left;width:27%}.emission .days{text-align:center;width:27%;font-size:.212rem}.emission .days strong{display:block;font-size:.344rem;line-height:1.1}
+      .maternity th{text-align:left;width:44%}.maternity td{text-align:center;font-size:.212rem}
+      .medical-signatures{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #444}.medical-signatures>div{display:flex;flex-direction:column;align-items:center;gap:.026rem;padding:0 .2rem .1rem;text-align:center}.medical-signatures>div+div{border-left:1px solid #444}
+      .medical-signatures strong,.entity strong,.caja-signature strong{font-size:.185rem;line-height:1.2;text-transform:uppercase}
+      .medical-signatures small{font-size:.212rem}.signature-space{display:block;flex:none;width:88%;height:calc(1.35rem + var(--extra));border-bottom:1px solid #777;margin-bottom:.06rem}
+      .cit-right h2{text-align:center;margin:0;padding:.1rem .2rem;border-bottom:1px solid #444;font-size:.212rem;line-height:1.2}
+      .amount-field{display:flex;align-items:baseline;gap:.106rem;padding:.16rem .2rem;border-bottom:1px solid #aaa}.amount-field b{flex:1;border-bottom:1px dotted #555;min-height:.291rem}
+      .caja-signature{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:0 .2rem;text-align:center}.caja-signature span{width:80%;height:calc(1.5rem + var(--extra));border-bottom:1px solid #777}
+      .cit-foot{display:grid;grid-template-columns:minmax(0,1fr) 2.7rem;gap:.3rem;align-items:end;margin-top:.12rem}.cit-qr{width:2.9rem;height:2.9rem;margin:0 -.2rem -.2rem 0;justify-self:end}
+      .cit .entity th{text-align:center}.cit .entity td{height:1.7rem;vertical-align:top;text-align:center;padding:0 .2rem .07rem}.entity .signature-space{width:92%;height:calc(1.1rem + var(--extra));margin:0 auto .06rem}
+      .extraordinary-note{border:1.5px solid #b22;margin:.12rem 0 0;padding:.08rem .2rem;font-size:.212rem;line-height:1.25}
+      .copies{font-size:.198rem;margin:.12rem 0 .06rem}.official-note{font-size:.198rem;font-weight:600;margin:0}
+      @media screen{body{background:#e4e5e8;padding:20px}.cit{width:21rem;min-height:14.8rem;margin:0 auto;background:#fff;box-shadow:0 2px 14px #0003}}
       @media print{.cit,.cit-main,.entity{break-inside:avoid}}
     `;
     const abierto = imprimirDocumentoAfiliacion('Certificado de incapacidad temporal · ' + item.numeroCertificado, html, 'landscape', estilos, { encabezadoEnContenido: true, margen: '0' });
@@ -453,6 +455,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
     this.formularioCorreccion = {
       fechaInicio: item.fechaInicio.slice(0, 10),
       fechaFin: item.fechaFin.slice(0, 10),
+      diagnosticoId: null,
       diagnosticoTexto: item.diagnosticoTexto ?? '',
       justificacion: '',
       tipoContingenciaId: item.contingencia?.id ?? 0,
@@ -520,7 +523,7 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
       empresaId: null as number | null,
       fechaInicio: fecha,
       fechaFin: fecha,
-      tipoBaja: '', etapaMaternidad: '', diagnosticoTexto: '',
+      tipoBaja: '', etapaMaternidad: '', diagnosticoId: null as number | null, diagnosticoTexto: '',
       observacion: '',
     };
   }

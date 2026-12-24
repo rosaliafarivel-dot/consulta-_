@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 
 /** Pestañas comunes a las pantallas de Vigencia de Derechos. */
@@ -33,6 +35,24 @@ export class VigenciaPestanasComponent {
   constructor(auth: AuthService) {
     this.esAdmin = auth.obtenerRolActual()?.rls_codigo === 'admin';
   }
+}
+
+/** Regreso a la persona consultada. Solo aparece si se llegó desde Consulta (`origen=vigencia`). */
+@Component({
+  standalone: false,
+  selector: 'app-volver-vigencia',
+  template: `
+    <ion-button *ngIf="destino$ | async as destino" fill="clear" [disabled]="bloqueado"
+      routerLink="/vigencia-derechos" [queryParams]="destino">
+      <ion-icon name="chevron-back" slot="start" aria-hidden="true"></ion-icon>Volver a Vigencia de Derechos
+    </ion-button>`,
+})
+export class VolverVigenciaComponent {
+  @Input() bloqueado = false;
+  readonly destino$ = this.ruta.queryParamMap.pipe(map(params => params.get('origen') === 'vigencia'
+    ? { personaId: params.get('personaId'), detalle: 'documentos' } : null));
+
+  constructor(private ruta: ActivatedRoute) {}
 }
 
 /** Usuario, regional y fecha de trabajo. */

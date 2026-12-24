@@ -7,12 +7,13 @@ import { SelectorCertificadoComponent } from './incapacidades/selector-certifica
 import { ReportesAfiliacionPage } from './reportes/reportes-afiliacion.page';
 import { BajasTemporalesComponent } from './reportes/bajas-temporales.component';
 import { VerificarDerechosPage } from './verificar-derechos/verificar-derechos.page';
-import { VigenciaContextoComponent, VigenciaPestanasComponent } from './vigencia-encabezado.component';
+import { VigenciaContextoComponent, VigenciaPestanasComponent, VolverVigenciaComponent } from './vigencia-encabezado.component';
 
 @NgModule({
   declarations: [
     VigenciaContextoComponent,
     VigenciaPestanasComponent,
+    VolverVigenciaComponent,
     BajasPage,
     HistorialActividadPage,
     IncapacidadesPage,
@@ -25,7 +26,8 @@ import { VigenciaContextoComponent, VigenciaPestanasComponent } from './vigencia
     HistorialActividadPage,
     IncapacidadesPage,
     ReportesAfiliacionPage,
-    VerificarDerechosPage
+    VerificarDerechosPage,
+    VolverVigenciaComponent
   ]
 })
 export class VigenciaDerechosSharedModule {}

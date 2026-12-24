@@ -58,7 +58,8 @@
           <ion-input type="date" name="correccionFin" [(ngModel)]="formularioCorreccion.fechaFin" [min]="formularioCorreccion.fechaInicio" [disabled]="guardando"></ion-input>
         </app-form-field>
         <app-form-field label="Diagnóstico clínico">
-          <ion-input name="correccionDiagnostico" [(ngModel)]="formularioCorreccion.diagnosticoTexto" [disabled]="guardando"></ion-input>
+          <app-selector-certificado tipo="diagnostico" etiqueta="Diagnóstico" pista="Código CIE-10 o enfermedad" [inicial]="certificado.diagnosticoTexto ?? ''"
+              [bloqueado]="guardando" (texto)="formularioCorreccion.diagnosticoTexto = $event" (seleccion)="formularioCorreccion.diagnosticoId = $event?.id ?? null"></app-selector-certificado>
         </app-form-field>
         <app-form-field label="Justificación de la modificación" [required]="true">
           <ion-textarea name="correccionJustificacion" rows="3" minlength="10" maxlength="1000"
@@ -151,7 +152,8 @@
                        [(ngModel)]="form.fechaFin" [min]="form.fechaInicio" [disabled]="guardando"></ion-input>
           </app-form-field>
           <app-form-field label="Diagnóstico clínico">
-            <ion-input name="diagnostico" aria-label="Diagnóstico clínico" [(ngModel)]="form.diagnosticoTexto" [disabled]="guardando"></ion-input>
+            <app-selector-certificado tipo="diagnostico" etiqueta="Diagnóstico" pista="Código CIE-10 o enfermedad"
+              [bloqueado]="guardando" (texto)="form.diagnosticoTexto = $event" (seleccion)="form.diagnosticoId = $event?.id ?? null"></app-selector-certificado>
           </app-form-field>
         </div>
         <details class="opcional">

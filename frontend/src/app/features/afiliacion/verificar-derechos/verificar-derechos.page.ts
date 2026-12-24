@@ -80,10 +80,16 @@ export class VerificarDerechosPage implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.ruta.snapshot.queryParamMap.get('imprimirInforme') !== '1') return;
-    const personaId = Number(this.ruta.snapshot.queryParamMap.get('personaId'));
-    if (!Number.isInteger(personaId) || personaId <= 0) return;
-    this.informeAutomaticoPendiente = true;
+    const params = this.ruta.snapshot.queryParamMap;
+    const imprimir = params.get('imprimirInforme') === '1';
+    const regreso = params.get('detalle') === 'documentos'; // Vuelve de Kardex, Carnet, Reporte familiar o Empresas.
+    const personaId = Number(params.get('personaId'));
+    if (!(imprimir || regreso) || !Number.isInteger(personaId) || personaId <= 0) return;
+    this.informeAutomaticoPendiente = imprimir;
+    if (regreso) {
+      this.verMas = true;
+      this.detalle = 'documentos';
+    }
     this.elegirPersona(personaId);
   }
 
