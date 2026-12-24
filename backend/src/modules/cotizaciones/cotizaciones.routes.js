@@ -2,6 +2,7 @@ const { Router } = require('express');
 const multer = require('multer');
 const { autenticarCotizaciones, requireRole } = require('../cotizaciones/acceso-interno');
 const controller = require('./cotizaciones.controller');
+const service = require('./cotizaciones.service');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -485,8 +486,18 @@ for (const tipo of ['recibo', 'complementaria']) {
 }
 
 // * GET /api/portal-empleador/empresas/:empresaId/autogenerar-planilla (Modo Digital SIAT / Sin Excel)
-portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', acceso.bloquearSiProcesoCoactivo, controller.autogenerarPlanillaPortal);
-portalEmpleador.get('/autogenerar-planilla', acceso.bloquearSiProcesoCoactivo, controller.autogenerarPlanillaPortal);
+const permitirAutogenerarSiHabilitadoEndeudamiento = async (req, res, next) => {
+  try {
+    const empresaId = Number(req.portal?.empresaId || req.params?.empresaId);
+    if (empresaId > 0) {
+      const hab = await service.obtenerHabilitacionPlanillasEmpresa(empresaId);
+      if (hab?.habilitado) return next();
+    }
+  } catch (_) {}
+  return acceso.bloquearSiProcesoCoactivo(req, res, next);
+};
+portalEmpleador.get('/empresas/:empresaId/autogenerar-planilla', permitirAutogenerarSiHabilitadoEndeudamiento, controller.autogenerarPlanillaPortal);
+portalEmpleador.get('/autogenerar-planilla', permitirAutogenerarSiHabilitadoEndeudamiento, controller.autogenerarPlanillaPortal);
 
 // * POST /api/portal-empleador/empresas/:empresaId/declarar-en-linea (Grilla Web Interactiva)
 portalEmpleador.post('/empresas/:empresaId/declarar-en-linea', acceso.bloquearSiProcesoCoactivo, controller.declararPlanillaEnLineaPortal);

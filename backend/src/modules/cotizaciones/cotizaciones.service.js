@@ -2130,6 +2130,19 @@ async function crearConvenio(datos, req = null) {
         `La empresa debe subir primero todas sus planillas en mora (${periodosSinPlanilla.join(', ')}) antes de ingresar a un Plan de Pagos.`
       );
     }
+    const fisicas = datos.planillasFisicasVerificadas && typeof datos.planillasFisicasVerificadas === 'object'
+      ? datos.planillasFisicasVerificadas
+      : {};
+    const periodosSinCotejo = desglosePrevio.detallePeriodos
+      .filter(p => !fisicas[p.periodo])
+      .map(p => p.periodo);
+    if (periodosSinCotejo.length > 0) {
+      throw new ApiError(
+        409,
+        'cotejo_fisico_requerido',
+        `Debe marcar como "Verificada con Físico" todas las planillas adeudadas (${periodosSinCotejo.join(', ')}) antes de formalizar el convenio.`
+      );
+    }
   }
 
   // Desglose D.S. 25714 (si se envían los componentes individuales, se consolida el montoTotal)
@@ -2182,6 +2195,38 @@ async function crearConvenio(datos, req = null) {
     if (!verifComp.disponible) {
       throw new ApiError(409, 'comprobante_duplicado', verifComp.mensaje.replace(/^⚠\s*/, ''));
     }
+  }
+
+  // Validación estricta de Respaldo para Informe Técnico y Checklist de 8 Requisitos Documentales
+  const camposRespaldoObligatorios = [
+    ['numeroReciboOficial', 'Nº Recibo Oficial de Caja (30%)'],
+    ['fechaReciboOficial', 'Fecha Recibo Oficial de Caja'],
+    ['hojaRuta', 'Hoja de Ruta de Recepción'],
+    ['fechaHojaRuta', 'Fecha Hoja de Ruta'],
+    ['citeInformeTecnico', 'CITE Informe Técnico'],
+    ['matriculaSeprec', 'Matrícula de Comercio SEPREC'],
+    ['testimonioPoder', 'Poder Rep. Legal (Testimonio Nº)'],
+    ['testimonioConstitucion', 'Escritura Constitución (Testimonio Nº)'],
+  ];
+  const camposRespaldoFaltantes = camposRespaldoObligatorios
+    .filter(([key]) => !String(datos[key] || '').trim())
+    .map(([, label]) => label);
+  const requisitosValidos = Array.isArray(datos.requisitosPresentados)
+    ? datos.requisitosPresentados.map(r => String(r || '').trim()).filter(Boolean)
+    : [];
+  if (camposRespaldoFaltantes.length > 0 || requisitosValidos.length < 8) {
+    const partes = [];
+    if (camposRespaldoFaltantes.length > 0) {
+      partes.push(`campos obligatorios faltantes: ${camposRespaldoFaltantes.join(', ')}`);
+    }
+    if (requisitosValidos.length < 8) {
+      partes.push(`debe marcar los 8 requisitos documentales (recibidos: ${requisitosValidos.length}/8)`);
+    }
+    throw new ApiError(
+      400,
+      'requisitos_informe_incompletos',
+      `No se puede formalizar el convenio: ${partes.join('; ')}.`
+    );
   }
 
   const numeroCuotas = enteroPositivo(datos.numeroCuotas, 'numeroCuotas');
@@ -2864,6 +2909,41 @@ async function obtenerSenalConvenioPortal(empresaId, fechaPagoParam = null) {
     prisma.accesoPortal.findUnique({ where: { empresaId: empId } }).catch(() => null),
   ]);
 
+  const adeudadosEmpresa = await obtenerPeriodosAdeudadosEmpresa(empId);
+  const mapaAdeudados = new Map();
+  for (const p of planillasEmpresa) {
+    const estMatriz = p.matrizControl?.estadoAporte;
+    const esAdeudada =
+      ['EN_MORA', 'NOTA_AVISO', 'NOTA_CARGO', 'COACTIVO', 'INFORME_COACTIVO', 'PENDIENTE', 'PRE_LIQUIDADA', 'SALDO_PENDIENTE'].includes(estMatriz) ||
+      (p.estado !== 'APROBADA' && Number(p.totalAporte) > 0);
+    if (!esAdeudada) continue;
+    const clave = `${p.periodoGestion}-${String(p.periodoMes).padStart(2, '0')}`;
+    mapaAdeudados.set(clave, {
+      planillaId: p.id,
+      periodoGestion: p.periodoGestion,
+      periodoMes: p.periodoMes,
+      periodoTexto: `${NOMBRES_MESES[p.periodoMes - 1] || `Mes ${p.periodoMes}`} ${p.periodoGestion}`,
+      estado: estMatriz || p.estado,
+      totalAporte: aNumero(p.totalAporte),
+    });
+  }
+  for (const item of adeudadosEmpresa.periodos) {
+    const clave = `${item.periodoGestion}-${String(item.periodoMes).padStart(2, '0')}`;
+    if (!mapaAdeudados.has(clave)) {
+      mapaAdeudados.set(clave, {
+        planillaId: null,
+        periodoGestion: item.periodoGestion,
+        periodoMes: item.periodoMes,
+        periodoTexto: item.periodoTexto,
+        estado: item.estado,
+        totalAporte: item.montoAdeudado || 0,
+      });
+    }
+  }
+  const mesesAdeudados = Array.from(mapaAdeudados.values()).sort(
+    (a, b) => a.periodoGestion - b.periodoGestion || a.periodoMes - b.periodoMes
+  );
+
   if (!convenioVigente) {
     return {
       tieneConvenioActivo: false,
@@ -2875,7 +2955,7 @@ async function obtenerSenalConvenioPortal(empresaId, fechaPagoParam = null) {
       convenio: null,
       proximaCuota: null,
       ultimaPlanillaPresentada: null,
-      mesesAdeudados: [],
+      mesesAdeudados,
     };
   }
 
@@ -2938,23 +3018,6 @@ async function obtenerSenalConvenioPortal(empresaId, fechaPagoParam = null) {
   const periodoMes = ultimaPlanilla?.periodoMes || null;
   const periodoGestion = ultimaPlanilla?.periodoGestion || null;
   const nombreMes = periodoMes ? (NOMBRES_MESES[periodoMes - 1] || `Mes ${periodoMes}`) : '';
-
-  const mesesAdeudados = planillasEmpresa
-    .filter(p => {
-      const estMatriz = p.matrizControl?.estadoAporte;
-      if (['EN_MORA', 'PENDIENTE', 'COACTIVO', 'PRE_LIQUIDADA', 'SALDO_PENDIENTE'].includes(estMatriz)) {
-        return true;
-      }
-      return p.estado !== 'APROBADA' && Number(p.totalAporte) > 0;
-    })
-    .map(p => ({
-      planillaId: p.id,
-      periodoGestion: p.periodoGestion,
-      periodoMes: p.periodoMes,
-      periodoTexto: `${NOMBRES_MESES[p.periodoMes - 1] || `Mes ${p.periodoMes}`} ${p.periodoGestion}`,
-      estado: p.estado,
-      totalAporte: aNumero(p.totalAporte),
-    }));
 
   return {
     tieneConvenioActivo: true,
@@ -3422,9 +3485,11 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
   const planillaPorId = new Map(
     planillas.map((p) => [p.id, clavePeriodoMora(p.periodoGestion, p.periodoMes)])
   );
+  const fechaHoyIso = new Date().toISOString().slice(0, 10);
+  const fechaDocsMora = fechaReporteStr > fechaHoyIso ? fechaReporteStr : fechaHoyIso;
   const docsMora = indexarDocumentos(
     { notasAviso, notasCargo, informesCoactivos: informesCoactivosActivos },
-    fechaReporteStr,
+    fechaDocsMora,
     planillaPorId
   );
 
@@ -3448,8 +3513,18 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
       return a.id - b.id;
     });
 
+  // Para Tasación (Informe Coactivo), tomar siempre la última planilla APROBADA previa.
+  // Solo si la empresa no tuviera ninguna planilla APROBADA, usar la última oficial declarada previa.
+  const planillasAprobadas = planillasOficialesDeclaradas.filter(
+    (pl) => String(pl.estado || '').toUpperCase() === 'APROBADA'
+  );
   const obtenerPlanillaReferenciaTasacion = (gestionObj, mesObj) => {
     const indiceObj = Number(gestionObj) * 12 + Number(mesObj);
+    const aprobadasPrevias = planillasAprobadas.filter(
+      (pl) => Number(pl.periodoGestion) * 12 + Number(pl.periodoMes) < indiceObj
+    );
+    if (aprobadasPrevias.length > 0) return aprobadasPrevias.at(-1);
+    if (planillasAprobadas.length > 0) return planillasAprobadas.at(-1);
     const previas = planillasOficialesDeclaradas.filter(
       (pl) => Number(pl.periodoGestion) * 12 + Number(pl.periodoMes) < indiceObj
     );
@@ -3497,9 +3572,9 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
   const estaPeriodoVencidoParaConvenio = (gestion, mes, estadoCoactivo) => {
     if (estadoCoactivo?.enInformeCoactivo) return true;
     const fVenc = calcularVencimientoPorSector(gestion, mes);
-    const dRep = new Date(`${fechaReporteStr}T12:00:00Z`);
-    const dVenc = new Date(`${fVenc}T12:00:00Z`);
-    return dRep.getTime() > dVenc.getTime();
+    const fechaHoy = new Date().toISOString().slice(0, 10);
+    // Regla estricta de 30 días: si el vencimiento es hoy o posterior (0 días de mora), está en plazo y NO entra como deuda.
+    return fechaHoy > fVenc;
   };
 
   const periodosCubiertosPorPlanilla = new Set();
@@ -3589,6 +3664,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         fechaPresentacion: realmenteSubida ? (p.fechaPresentacion || p.presentadaEn || null) : null,
         enInformeCoactivo: estadoCoactivo.enInformeCoactivo,
         informeCoactivoNumero: estadoCoactivo.informeCoactivoNumero,
+        tipoCalculo: calculadoPorTasacion ? 'TASACION' : 'PLANILLA_DECLARADA',
         calculadoPorTasacion,
         habilitadoRegularizacion: !estadoCoactivo.enInformeCoactivo,
         estadoRegularizacion: calculadoPorTasacion
@@ -3678,6 +3754,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
         fechaPresentacion: null,
         enInformeCoactivo: estadoCoactivo.enInformeCoactivo,
         informeCoactivoNumero: estadoCoactivo.informeCoactivoNumero,
+        tipoCalculo: calculadoPorTasacion ? 'TASACION' : 'PLANILLA_DECLARADA',
         calculadoPorTasacion,
         habilitadoRegularizacion: !estadoCoactivo.enInformeCoactivo,
         estadoRegularizacion: calculadoPorTasacion
@@ -4766,10 +4843,177 @@ async function listarHabilitacionesPlanillasConvenio() {
   return Object.values(mapa);
 }
 
+async function obtenerPeriodosAdeudadosEmpresa(empresaId) {
+  const empId = enteroPositivo(empresaId, 'empresaId');
+  const ESTADOS_DEUDA = new Set([
+    'EN_MORA',
+    'NOTA_AVISO',
+    'NOTA_CARGO',
+    'COACTIVO',
+    'INFORME_COACTIVO',
+    'PENDIENTE',
+    'PRE_LIQUIDADA',
+    'SALDO_PENDIENTE',
+  ]);
+  const [empresaInfo, matrices, notasAviso, notasCargo, informesCoactivo, planillas] = await Promise.all([
+    prisma.empresa.findUnique({ where: { id: empId }, select: { sector: true } }),
+    prisma.matrizControlAportes.findMany({ where: { empresaId: empId } }),
+    prisma.notaAviso.findMany({ where: { empresaId: empId } }),
+    prisma.notaCargo.findMany({ where: { empresaId: empId } }),
+    prisma.informeCoactivo.findMany({ where: { empresaId: empId } }),
+    prisma.planillaSalarios.findMany({ where: { empresaId: empId } }),
+  ]);
+
+  const esMinera = String(empresaInfo?.sector || 'SERVICIOS').toUpperCase().includes('MINER');
+  const fechaHoyIso = new Date().toISOString().slice(0, 10);
+  const estaVencidoPorPlazo = (gestion, mes) => {
+    const mesesPlazo = esMinera ? 2 : 1;
+    const fVenc = new Date(Date.UTC(Number(gestion), Number(mes) + mesesPlazo, 0)).toISOString().slice(0, 10);
+    return fechaHoyIso > fVenc;
+  };
+
+  const pagados = new Set();
+  for (const m of matrices) {
+    const est = String(m.estadoAporte || '').toUpperCase();
+    if (['VIGENTE', 'PAGADO', 'PAGADA', 'REGULARIZADO'].includes(est)) {
+      pagados.add(`${m.periodoGestion}-${String(m.periodoMes).padStart(2, '0')}`);
+    }
+  }
+  for (const p of planillas) {
+    if (String(p.estado || '').toUpperCase() === 'APROBADA') {
+      pagados.add(`${p.periodoGestion}-${String(p.periodoMes).padStart(2, '0')}`);
+    }
+  }
+
+  const mapa = new Map();
+  const agregarPeriodo = (gestion, mes, estado, montoAdeudado = 0) => {
+    const g = Number(gestion);
+    const m = Number(mes);
+    if (!Number.isFinite(g) || !Number.isFinite(m) || m < 1 || m > 12) return;
+    const clave = `${g}-${String(m).padStart(2, '0')}`;
+    if (pagados.has(clave)) return;
+    const estUpper = String(estado || 'EN_MORA').toUpperCase();
+    // Regla estricta de 30 días: excluir períodos cuya fecha límite sea hoy o futura (diasMora === 0), salvo Informe Coactivo.
+    if (!['COACTIVO', 'INFORME_COACTIVO'].includes(estUpper) && !estaVencidoPorPlazo(g, m)) return;
+    const existente = mapa.get(clave);
+    if (!existente) {
+      mapa.set(clave, {
+        periodoGestion: g,
+        periodoMes: m,
+        periodoTexto: `${NOMBRES_MESES[m - 1] || `Mes ${m}`} ${g}`,
+        estado: String(estado || 'EN_MORA').toUpperCase(),
+        montoAdeudado: aNumero(montoAdeudado),
+      });
+    } else if (Number(montoAdeudado) > existente.montoAdeudado) {
+      existente.montoAdeudado = aNumero(montoAdeudado);
+    }
+  };
+
+  const parsearPeriodosTexto = (raw) => {
+    if (!raw) return [];
+    let lista = [];
+    if (Array.isArray(raw)) {
+      lista = raw;
+    } else if (typeof raw === 'string') {
+      const limpio = raw.trim();
+      if (limpio.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(limpio);
+          lista = Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          lista = [];
+        }
+      } else {
+        lista = limpio.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+      }
+    }
+    const resultado = [];
+    for (const item of lista) {
+      const txt = String(item || '').trim();
+      const matchIso = txt.match(/^(\d{4})-(\d{1,2})$/);
+      if (matchIso) {
+        resultado.push({ gestion: Number(matchIso[1]), mes: Number(matchIso[2]) });
+        continue;
+      }
+      const partes = txt.toLowerCase().split(/\s+/);
+      const mesIdx = NOMBRES_MESES.map(n => n.toLowerCase()).indexOf(partes[0]);
+      const gNum = Number(partes[1]);
+      if (mesIdx >= 0 && Number.isFinite(gNum)) {
+        resultado.push({ gestion: gNum, mes: mesIdx + 1 });
+      }
+    }
+    return resultado;
+  };
+
+  for (const m of matrices) {
+    const est = String(m.estadoAporte || '').toUpperCase();
+    if (ESTADOS_DEUDA.has(est)) {
+      agregarPeriodo(m.periodoGestion, m.periodoMes, est, m.montoAdeudado);
+    }
+  }
+  for (const na of notasAviso) {
+    const est = String(na.estado || '').toUpperCase();
+    if (['PAGADA', 'ANULADA', 'CERRADA'].includes(est)) continue;
+    for (const per of parsearPeriodosTexto(na.periodosDeudores)) {
+      agregarPeriodo(per.gestion, per.mes, 'NOTA_AVISO', na.montoNotificado);
+    }
+  }
+  for (const nc of notasCargo) {
+    const est = String(nc.estado || '').toUpperCase();
+    if (['PAGADA', 'ANULADA', 'CERRADA'].includes(est)) continue;
+    for (const per of parsearPeriodosTexto(nc.periodoMora)) {
+      agregarPeriodo(per.gestion, per.mes, 'NOTA_CARGO', nc.totalConRecargo || nc.montoBase);
+    }
+  }
+  for (const ic of informesCoactivo) {
+    const est = String(ic.estadoProceso || '').toUpperCase();
+    if (['PAGADO', 'ANULADO', 'CERRADO'].includes(est)) continue;
+    for (const per of parsearPeriodosTexto(ic.detallePeriodos)) {
+      agregarPeriodo(per.gestion, per.mes, 'COACTIVO', ic.montoCoactivo);
+    }
+  }
+  for (const p of planillas) {
+    if (String(p.estado || '').toUpperCase() !== 'APROBADA' && Number(p.totalAporte) > 0) {
+      agregarPeriodo(p.periodoGestion, p.periodoMes, p.estado, p.totalAporte);
+    }
+  }
+
+  const periodos = Array.from(mapa.values()).sort(
+    (a, b) => a.periodoGestion - b.periodoGestion || a.periodoMes - b.periodoMes
+  );
+  return {
+    periodos,
+    labels: periodos.map(p => p.periodoTexto),
+  };
+}
+
+function ordenarMesesCronologico(lista = []) {
+  const mesesNombresMin = NOMBRES_MESES.map(m => m.toLowerCase());
+  const mapa = new Map();
+  for (const texto of lista) {
+    const partes = String(texto || '').trim().toLowerCase().split(/\s+/);
+    const mIdx = mesesNombresMin.indexOf(partes[0]);
+    const gNum = Number(partes[1]);
+    if (mIdx < 0 || !Number.isFinite(gNum)) continue;
+    const clave = `${gNum}-${String(mIdx + 1).padStart(2, '0')}`;
+    if (!mapa.has(clave)) {
+      mapa.set(clave, {
+        gNum,
+        mNum: mIdx + 1,
+        label: `${NOMBRES_MESES[mIdx]} ${gNum}`,
+      });
+    }
+  }
+  return Array.from(mapa.values())
+    .sort((a, b) => a.gNum - b.gNum || a.mNum - b.mNum)
+    .map(item => item.label);
+}
+
 async function obtenerHabilitacionPlanillasEmpresa(empresaId) {
   const empId = enteroPositivo(empresaId, 'empresaId');
   const mapa = leerHabilitacionesPlanillasArchivo();
   const reg = mapa[String(empId)] || null;
+  const habilitado = Boolean(reg?.habilitado);
   const convenioVigente = await prisma.convenioPago.findFirst({
     where: { empresaId: empId, estado: { in: ['VIGENTE', 'PAGADO'] } },
     include: { cuotas: true },
@@ -4777,11 +5021,16 @@ async function obtenerHabilitacionPlanillasEmpresa(empresaId) {
   });
   const cuotas = convenioVigente?.cuotas || [];
   const todasPagadas = cuotas.length > 0 && cuotas.every(c => c.estado === 'PAGADA');
+  let mesesHabilitados = Array.isArray(reg?.mesesHabilitados) ? reg.mesesHabilitados : [];
+  if (habilitado) {
+    const adeudados = await obtenerPeriodosAdeudadosEmpresa(empId);
+    mesesHabilitados = ordenarMesesCronologico([...mesesHabilitados, ...adeudados.labels]);
+  }
   return {
     empresaId: empId,
-    habilitado: Boolean(reg?.habilitado),
+    habilitado,
     avisoAfiliacionesConfirmado: Boolean(reg?.avisoAfiliacionesConfirmado),
-    mesesHabilitados: reg?.mesesHabilitados || [],
+    mesesHabilitados,
     fechaHabilitacion: reg?.fechaHabilitacion || null,
     habilitadoPor: reg?.habilitadoPor || '',
     observaciones: reg?.observaciones || '',
@@ -4801,17 +5050,11 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
       'Debe confirmar primero que se indicó al empleador acudir a Afiliaciones para actualizar sus trabajadores/empleadores.'
     );
   }
-  const mesesFiltrados = [];
-  const mesesNombresMin = NOMBRES_MESES.map((m) => m.toLowerCase());
-  for (const texto of (Array.isArray(datos.mesesHabilitados) ? datos.mesesHabilitados : [])) {
-    const partes = String(texto || '').trim().toLowerCase().split(/\s+/);
-    const mIdx = mesesNombresMin.indexOf(partes[0]);
-    const gNum = Number(partes[1]);
-    if (mIdx >= 0 && Number.isFinite(gNum)) {
-      const checkCoac = await verificarPeriodoEnInformeCoactivo(empId, gNum, mIdx + 1);
-      if (checkCoac.enInformeCoactivo) continue;
-    }
-    mesesFiltrados.push(texto);
+  const solicitados = Array.isArray(datos.mesesHabilitados) ? datos.mesesHabilitados : [];
+  let mesesHabilitados = ordenarMesesCronologico(solicitados);
+  if (habilitado) {
+    const adeudados = await obtenerPeriodosAdeudadosEmpresa(empId);
+    mesesHabilitados = ordenarMesesCronologico([...mesesHabilitados, ...adeudados.labels]);
   }
 
   const mapa = leerHabilitacionesPlanillasArchivo();
@@ -4821,7 +5064,7 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
     nit: empresa.nit,
     habilitado,
     avisoAfiliacionesConfirmado: Boolean(datos.avisoAfiliacionesConfirmado),
-    mesesHabilitados: mesesFiltrados,
+    mesesHabilitados,
     cotBloqueado: true,
     fechaHabilitacion: habilitado ? new Date().toISOString() : null,
     habilitadoPor: req?.usuario?.nombre || req?.usuario?.usuario || 'Funcionario Cotizaciones',
@@ -4849,15 +5092,18 @@ async function subirPlanillaEndeudamientoPortal(empresaIdParam, payload = {}) {
     throw new ApiError(400, 'mes_invalido', 'El mes debe estar entre 1 y 12.');
   }
 
+  // Cuando el funcionario habilita planillas de endeudamiento para Plan de Pagos,
+  // se permite registrar los meses adeudados (incluidos los períodos en Informe Coactivo)
+  // sin generar FORM-COT-01 hasta cancelar el 100% de las cuotas.
   const checkCoactivo = await verificarPeriodoEnInformeCoactivo(empresaId, periodoGestion, periodoMes);
-  if (checkCoactivo.enInformeCoactivo) {
+  if (checkCoactivo.enInformeCoactivo && !hab?.habilitado) {
     const nombreMes = NOMBRES_MESES[periodoMes - 1] || `Mes ${periodoMes}`;
     throw new ApiError(
       409,
       'periodo_en_informe_coactivo',
       `El período ${nombreMes} ${periodoGestion} ya cuenta con Informe Coactivo${
         checkCoactivo.numeroInforme ? ` (${checkCoactivo.numeroInforme})` : ''
-      }. No se permite regularizar ni subir planillas retroactivas; en Convenios se liquida automáticamente por Tasación.`
+      }.`
     );
   }
 

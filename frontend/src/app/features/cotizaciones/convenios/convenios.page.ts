@@ -107,6 +107,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
     fechaPresentacion?: string | null;
     enInformeCoactivo?: boolean;
     informeCoactivoNumero?: string | null;
+    tipoCalculo?: 'PLANILLA_DECLARADA' | 'TASACION';
     calculadoPorTasacion?: boolean;
     habilitadoRegularizacion?: boolean;
     estadoRegularizacion?: 'TASACION_COACTIVO' | 'PLANILLA_REGULARIZADA' | 'PENDIENTE_REGULARIZAR';
@@ -276,17 +277,39 @@ export class ConveniosPage implements OnInit, OnDestroy {
   matriculaSeprec = '';
   testimonioPoder = '';
   testimonioConstitucion = '';
-  mostrarRequisitosInforme = false;
+  mostrarRequisitosInforme = true;
   requisitosInformeChecklist = [
-    { id: 'recibo30', label: 'Recibo Oficial de Caja original del 30% de la deuda', checked: true },
-    { id: 'nit', label: 'Fotocopia del NIT', checked: true },
-    { id: 'seprec', label: 'Certificado de Actualización de Matrícula de Comercio (SEPREC)', checked: true },
-    { id: 'ci_rep', label: 'Fotocopia de Cédula de Identidad del Representante Legal', checked: true },
-    { id: 'poder', label: 'Fotocopia de Poder a favor del Representante Legal (Testimonio)', checked: true },
-    { id: 'constitucion', label: 'Fotocopia de Escritura Pública de Constitución (Testimonio)', checked: true },
-    { id: 'croquis_dom', label: 'Fotocopia croquis Domicilio Fiscal', checked: true },
-    { id: 'croquis_rep', label: 'Fotocopia croquis Representante Legal', checked: true },
+    { id: 'recibo30', label: 'Recibo Oficial de Caja original del 30% de la deuda', checked: false },
+    { id: 'nit', label: 'Fotocopia del NIT', checked: false },
+    { id: 'seprec', label: 'Certificado de Actualización de Matrícula de Comercio (SEPREC)', checked: false },
+    { id: 'ci_rep', label: 'Fotocopia de Cédula de Identidad del Representante Legal', checked: false },
+    { id: 'poder', label: 'Fotocopia de Poder a favor del Representante Legal (Testimonio)', checked: false },
+    { id: 'constitucion', label: 'Fotocopia de Escritura Pública de Constitución (Testimonio)', checked: false },
+    { id: 'croquis_dom', label: 'Fotocopia croquis Domicilio Fiscal', checked: false },
+    { id: 'croquis_rep', label: 'Fotocopia croquis Representante Legal', checked: false },
   ];
+
+  get cantidadCamposRespaldoFaltantes(): number {
+    const obligatorios = [
+      this.numeroReciboOficial,
+      this.fechaReciboOficial,
+      this.hojaRuta,
+      this.fechaHojaRuta,
+      this.citeInformeTecnico,
+      this.matriculaSeprec,
+      this.testimonioPoder,
+      this.testimonioConstitucion,
+    ];
+    return obligatorios.filter(v => String(v || '').trim().length === 0).length;
+  }
+
+  get cantidadRequisitosDocumentalesFaltantes(): number {
+    return this.requisitosInformeChecklist.filter(r => !r.checked).length;
+  }
+
+  get requisitosInformeCompletos(): boolean {
+    return this.cantidadCamposRespaldoFaltantes === 0 && this.cantidadRequisitosDocumentalesFaltantes === 0;
+  }
   lugarFechaPie = '';
   observaciones = '';
 
@@ -1727,12 +1750,14 @@ export class ConveniosPage implements OnInit, OnDestroy {
     }
     const sigMes = new Date(Date.UTC(dBase.getUTCFullYear(), dBase.getUTCMonth() + 1, 1, 12, 0, 0));
     const ymMinimo = sigMes.toISOString().slice(0, 7);
-    if (!this.mesInicioCuotas || this.mesInicioCuotas < ymMinimo) {
+    if (!this.mesInicioCuotas) {
       this.mesInicioCuotas = ymMinimo;
     }
-    const [anioIni, mesIni] = this.mesInicioCuotas.split('-').map(Number);
-    const primeraHabil = this.ajustarADiaHabilBolivia(anioIni, (mesIni || 1) - 1, this.diaBasePagoMensual);
-    this.fechaPrimeraCuotaElegida = primeraHabil.fechaIso;
+    if (!this.fechaPrimeraCuotaElegida) {
+      const [anioIni, mesIni] = this.mesInicioCuotas.split('-').map(Number);
+      const primeraHabil = this.ajustarADiaHabilBolivia(anioIni, (mesIni || 1) - 1, this.diaBasePagoMensual);
+      this.fechaPrimeraCuotaElegida = primeraHabil.fechaIso;
+    }
   }
 
   alCambiarDiaBasePagoMensual(nuevoDia: number | string): void {
@@ -1751,41 +1776,55 @@ export class ConveniosPage implements OnInit, OnDestroy {
     }
     this.errorFechaCuotaRango = '';
     this.fechasPagoPersonalizadas = [];
-    this.sincronizarParametrosInicioCuotasDesdeReporte();
+    if (!this.fechaPrimeraCuotaElegida || !this.mesInicioCuotas) {
+      this.sincronizarParametrosInicioCuotasDesdeReporte();
+    }
     this.recalcularCuotas(false);
   }
 
-  alCambiarFechaPrimeraCuota(fechaStr: string, inputEl?: HTMLInputElement): void {
-    this.fechaPrimeraCuotaElegida = fechaStr;
-    if (!fechaStr || !/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) return;
-    const [anio, mes, diaElegido] = fechaStr.split('-').map(Number);
-    if (!anio || !mes || !diaElegido) return;
+  alCambiarFechaPrimeraCuota(fechaStr: string): void {
+    const limpio = String(fechaStr || '').trim();
+    this.fechaPrimeraCuotaElegida = limpio;
+    if (!limpio || !/^\d{4}-\d{2}-\d{2}$/.test(limpio)) {
+      return;
+    }
+    const [anio, mes, diaElegido] = limpio.split('-').map(Number);
+    if (!anio || anio < 1900 || anio > 2100 || !mes || mes < 1 || mes > 12 || !diaElegido || diaElegido < 1 || diaElegido > 31) {
+      return;
+    }
 
+    const claveIso = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(diaElegido).padStart(2, '0')}`;
+    const fechaLegible = `${String(diaElegido).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${anio}`;
+
+    // 1. Evaluar feriado nacional de Bolivia primero (sin desfase UTC)
+    const feriados = this.obtenerFeriadosBoliviaPorAnio(anio);
+    const nombreFeriado = feriados.get(claveIso);
+    if (nombreFeriado) {
+      this.diaBasePagoMensual = diaElegido;
+      this.errorFechaCuotaRango = `El ${fechaLegible} es feriado (${nombreFeriado}). Seleccione un día hábil entre el 1 y el 25.`;
+      return;
+    }
+
+    // 2. Evaluar fin de semana (sábado o domingo)
+    const fechaUtc = new Date(Date.UTC(anio, mes - 1, diaElegido, 12, 0, 0));
+    const dow = fechaUtc.getUTCDay();
+    if (dow === 0 || dow === 6) {
+      const nombreDia = dow === 0 ? 'domingo' : 'sábado';
+      this.diaBasePagoMensual = diaElegido;
+      this.errorFechaCuotaRango = `El ${fechaLegible} es ${nombreDia} (día inhábil). Seleccione un día hábil entre el 1 y el 25.`;
+      return;
+    }
+
+    // 3. Evaluar rango permitido (día 1 al 25)
     if (diaElegido < 1 || diaElegido > 25) {
       this.diaBasePagoMensual = diaElegido;
-      this.errorFechaCuotaRango = `⚠ No puede elegir el día ${diaElegido}. Solo se permite del 1 al 25 de cada mes (por febrero); elija otra fecha.`;
-      this.cuotasSimuladas = [];
+      this.errorFechaCuotaRango = 'La fecha de 1ª cuota debe estar entre el día 1 y el 25 del mes.';
       return;
     }
 
     this.errorFechaCuotaRango = '';
-    const diaBase = diaElegido;
-
-    const baseStr = this.fechaReporte || new Date().toISOString().slice(0, 10);
-    const dBase = new Date(`${baseStr}T12:00:00Z`);
-    const sigMes = new Date(Date.UTC(dBase.getUTCFullYear(), dBase.getUTCMonth() + 1, 1, 12, 0, 0));
-    const ymMinimo = sigMes.toISOString().slice(0, 7);
-    const ymElegido = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
-
-    this.mesInicioCuotas = ymElegido < ymMinimo ? ymMinimo : ymElegido;
-    this.diaBasePagoMensual = diaBase;
-
-    const [aFinal, mFinal] = this.mesInicioCuotas.split('-').map(Number);
-    const ajustada = this.ajustarADiaHabilBolivia(aFinal, mFinal - 1, diaBase);
-    this.fechaPrimeraCuotaElegida = ajustada.fechaIso;
-    if (inputEl && inputEl.value !== ajustada.fechaIso) {
-      inputEl.value = ajustada.fechaIso;
-    }
+    this.mesInicioCuotas = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
+    this.diaBasePagoMensual = diaElegido;
     this.fechasPagoPersonalizadas = [];
     this.recalcularCuotas(false);
   }
@@ -1807,7 +1846,9 @@ export class ConveniosPage implements OnInit, OnDestroy {
     const r = (Number(this.tasaInteresMensual) || 1.0) / 100; // 0.01 (1% mensual D.S. 25714)
     const ufv = Number(this.ufvReporte) > 0 ? Number(this.ufvReporte) : 2.5407;
 
-    this.sincronizarParametrosInicioCuotasDesdeReporte();
+    if (!this.fechaPrimeraCuotaElegida || !this.mesInicioCuotas) {
+      this.sincronizarParametrosInicioCuotasDesdeReporte();
+    }
 
     if (!conservarFechasPersonalizadas && this.fechasPagoPersonalizadas.length !== n) {
       this.fechasPagoPersonalizadas = [];
@@ -2159,6 +2200,16 @@ export class ConveniosPage implements OnInit, OnDestroy {
     );
   }
 
+  get cantidadPlanillasPendientesDeclarar(): number {
+    return this.detallePeriodosDeuda.filter(dp => !dp.planillaPresentada).length;
+  }
+
+  get cantidadPlanillasPendientesCotejo(): number {
+    return this.detallePeriodosDeuda.filter(
+      dp => Boolean(dp.planillaPresentada && !this.planillasFisicasVerificadas[dp.periodo])
+    ).length;
+  }
+
   toggleVerPlanillaMes(periodo: string): void {
     this.periodoPlanillaExpandido = this.periodoPlanillaExpandido === periodo ? null : periodo;
   }
@@ -2173,7 +2224,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
     const nuevoEstado = !this.planillasFisicasVerificadas[dp.periodo];
     this.planillasFisicasVerificadas[dp.periodo] = nuevoEstado;
     if (nuevoEstado) {
-      this.toast.exito(`Planilla de ${dp.periodo} cotejada con físico y marcada como CORRECTA.`);
+      this.toast.exito(`Planilla de ${dp.periodo} verificada con físico.`);
     }
   }
 
