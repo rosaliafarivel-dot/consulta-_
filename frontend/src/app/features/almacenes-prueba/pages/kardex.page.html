@@ -1,0 +1,40 @@
+<div class="alp-cabeza">
+  <div><h1>Kardex</h1><p>Historial de cada producto en la gestión {{ ctx.gestion }}.</p></div>
+  <button type="button" class="alp-boton" *ngIf="kardex" (click)="verGeneral()">Ver todas las partidas</button>
+</div>
+<form class="alp-filtros" (ngSubmit)="buscar()">
+  <label class="crece">Buscar producto<input name="q" type="search" [(ngModel)]="q" placeholder="Código, partida o nombre"></label><button type="submit" class="alp-boton principal">Buscar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <ng-container *ngIf="kardex as k">
+    <ng-container *ngIf="k.producto as p">
+      <section class="alp-tarjeta"><h2>{{ p.codigo }} · {{ p.nombre }}</h2>
+        <dl class="alp-datos">
+          <div><dt>Familia/Partida</dt><dd>{{ p.partida }}</dd></div><div><dt>Unidad</dt><dd>{{ p.unidad }}</dd></div><div><dt>Saldo inicial</dt><dd>{{ p.saldo_inicial | number:'1.0-3' }}</dd></div>
+          <div><dt>Entradas</dt><dd>{{ k.totales?.entradas | number:'1.0-3' }}</dd></div><div><dt>Salidas</dt><dd>{{ k.totales?.salidas | number:'1.0-3' }}</dd></div>
+          <div><dt>Existencia</dt><dd>{{ p.existencia | number:'1.0-3' }}</dd></div><div><dt>Valor (Bs)</dt><dd>{{ p.valor | number:'1.2-2' }}</dd></div>
+        </dl></section>
+      <app-empty-state *ngIf="!k.movimientos.length" icono="list-outline" titulo="Este producto no tiene movimientos en la gestión"></app-empty-state>
+      <app-alp-tabla-movimientos *ngIf="k.movimientos.length" [filas]="k.movimientos" [producto]="false"></app-alp-tabla-movimientos>
+    </ng-container>
+    <ng-container *ngIf="!k.producto">
+      <app-empty-state *ngIf="!k.coincidencias.length" icono="search-outline" titulo="No se encontró ningún producto"></app-empty-state>
+      <div class="alp-tabla" *ngIf="k.coincidencias.length"><table>
+        <thead><tr><th>Código</th><th>Producto</th><th>Familia/Partida</th><th class="num">Existencia</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let p of k.coincidencias"><td>{{ p.codigo }}</td><td>{{ p.nombre }}</td><td>{{ p.partida }}</td><td class="num">{{ p.existencia | number:'1.0-3' }}</td>
+          <td><div class="alp-acciones"><button type="button" class="alp-boton chico" (click)="abrir(p.id)">Ver Kardex</button></div></td></tr></tbody>
+      </table></div>
+    </ng-container>
+  </ng-container>
+  <ng-container *ngIf="general as g">
+    <app-empty-state *ngIf="!g.filas.length" icono="list-outline" titulo="Todavía no hay productos en esta gestión"></app-empty-state>
+    <div class="alp-tabla" *ngIf="g.filas.length"><table>
+      <thead><tr><th>Familia/Partida</th><th class="num">Cantidad inicial</th><th class="num">Inicial (Bs)</th><th class="num">Cantidad final</th><th class="num">Final (Bs)</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let f of g.filas"><td>{{ f.partida }}</td><td class="num">{{ f.inicial | number:'1.0-3' }}</td><td class="num">{{ f.inicial_bs | number:'1.2-2' }}</td><td class="num">{{ f.final | number:'1.0-3' }}</td><td class="num">{{ f.final_bs | number:'1.2-2' }}</td>
+        <td><div class="alp-acciones"><button type="button" class="alp-boton chico" (click)="verPartida(f.partida)">Ver productos</button></div></td></tr></tbody>
+      <tfoot><tr><td>Total</td><td class="num">{{ g.totales.inicial | number:'1.0-3' }}</td><td class="num">{{ g.totales.inicial_bs | number:'1.2-2' }}</td><td class="num">{{ g.totales.final | number:'1.0-3' }}</td><td class="num">{{ g.totales.final_bs | number:'1.2-2' }}</td><td></td></tr></tfoot>
+    </table></div>
+  </ng-container>
+</ng-container>

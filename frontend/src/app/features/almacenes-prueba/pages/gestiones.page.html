@@ -1,0 +1,16 @@
+<div class="alp-cabeza"><div><h1>Gestiones</h1><p>Cada año se cierra y su saldo pasa al siguiente. Solo se registra en la última gestión abierta.</p></div></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <form class="alp-tarjeta" *ngIf="!gestiones.length && ctx.permisos.admin" (ngSubmit)="iniciar()"><h2>Iniciar la primera gestión</h2>
+    <div class="alp-filtros"><label>Año<input name="anio" type="number" min="1900" max="2200" [(ngModel)]="anio" required></label><button type="submit" class="alp-boton principal" [disabled]="guardando">Iniciar</button></div></form>
+  <div class="alp-tabla" *ngIf="gestiones.length"><table>
+    <thead><tr><th>Año</th><th>Estado</th><th class="num">Productos</th><th class="num">Unidades</th><th class="num">Valor (Bs)</th><th>Cierre</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let g of gestiones"><td>{{ g.anio }}</td><td><app-status-chip [tono]="g.abierta ? 'success' : 'neutral'" [texto]="g.abierta ? 'Abierta' : 'Cerrada'"></app-status-chip></td>
+      <td class="num">{{ g.productos }}</td><td class="num">{{ g.unidades | number:'1.0-3' }}</td><td class="num">{{ g.valor | number:'1.2-2' }}</td>
+      <td>{{ g.cerrada_en ? (g.cerrada_en | date:'dd/MM/yyyy HH:mm') : '—' }}<small *ngIf="g.cerrada_por">{{ g.cerrada_por }}</small></td>
+      <td><div class="alp-acciones" *ngIf="ctx.permisos.admin && g.ultima">
+        <button type="button" class="alp-boton chico peligro" *ngIf="g.abierta" [disabled]="guardando" (click)="cerrar(g)">Cerrar gestión</button>
+        <button type="button" class="alp-boton chico" *ngIf="!g.abierta" [disabled]="guardando" (click)="abrir(g)">Abrir {{ g.anio + 1 }}</button></div></td></tr></tbody>
+  </table></div>
+</ng-container>

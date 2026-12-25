@@ -1,0 +1,8 @@
+<div class="alp-cabeza"><div><h1>Auditoría</h1><p>Últimas 500 acciones: quién hizo qué y cuándo.</p></div></div>
+<div class="alp-filtros"><label>Persona<select [(ngModel)]="usuario" (ngModelChange)="cargar()"><option value="">Todas</option><option *ngFor="let u of usuarios" [value]="u">{{ u }}</option></select></label></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<div class="alp-tabla" *ngIf="!cargando && !error"><table>
+  <thead><tr><th>Fecha</th><th>Persona</th><th>Acción</th></tr></thead>
+  <tbody><tr *ngFor="let r of registros"><td class="fecha">{{ r.fecha | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ r.usuario }}</td><td>{{ r.detalle }}</td></tr></tbody>
+</table></div>

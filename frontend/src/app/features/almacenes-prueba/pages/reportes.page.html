@@ -1,0 +1,23 @@
+<div class="alp-cabeza"><div><h1>Reportes</h1><p>{{ reporte?.titulo }} · Gestión {{ ctx.gestion }}</p></div>
+  <div class="alp-acciones"><button type="button" class="alp-boton" [disabled]="descargando || !reporte" (click)="exportar('excel')">Excel</button><button type="button" class="alp-boton" [disabled]="descargando || !reporte" (click)="exportar('pdf')">PDF</button></div></div>
+<form class="alp-filtros" (ngSubmit)="cargar()">
+  <label>Reporte<select name="tipo" [(ngModel)]="tipo" (ngModelChange)="cargar()"><option *ngFor="let t of tipos" [value]="t.id">{{ t.nombre }}</option></select></label>
+  <label *ngIf="usa('fechas')">Desde<input name="desde" type="date" [(ngModel)]="desde"></label>
+  <label *ngIf="usa('fechas')">Hasta<input name="hasta" type="date" [(ngModel)]="hasta"></label>
+  <label *ngIf="usa('partida')">Familia/Partida<select name="partida" [(ngModel)]="partida"><option value="">Todas</option><option *ngFor="let p of partidas" [value]="p">{{ p }}</option></select></label>
+  <label *ngIf="usa('codigo')">Código<input name="codigo" [(ngModel)]="codigo"></label>
+  <label *ngIf="usa('destino')">Destino<input name="destino" [(ngModel)]="destino"></label>
+  <button type="submit" class="alp-boton principal">Generar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="reporte as r"><ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!r.filas.length" icono="bar-chart-outline" titulo="No hay datos para este reporte"></app-empty-state>
+  <div class="alp-tabla" *ngIf="r.filas.length"><table>
+    <thead><tr><th *ngFor="let c of r.columnas" [class.num]="c.tipo !== 'texto'">{{ c.titulo }}</th></tr></thead>
+    <tbody><tr *ngFor="let f of r.filas | slice:0:maximo"><ng-container *ngTemplateOutlet="celdas; context: { $implicit: f }"></ng-container></tr></tbody>
+    <tfoot *ngIf="r.total"><tr><ng-container *ngTemplateOutlet="celdas; context: { $implicit: r.total }"></ng-container></tr></tfoot>
+  </table></div>
+  <p class="alp-nota" *ngIf="r.filas.length > maximo">Se muestran {{ maximo }} de {{ r.filas.length }} filas. El Excel y el PDF las incluyen todas.</p>
+  <ng-template #celdas let-f><td *ngFor="let v of f; let i = index" [class.num]="r.columnas[i].tipo !== 'texto'">{{ esNumero(v) ? (v | number:(r.columnas[i].tipo === 'dinero' ? '1.2-2' : '1.0-3')) : v }}</td></ng-template>
+</ng-container></ng-container>

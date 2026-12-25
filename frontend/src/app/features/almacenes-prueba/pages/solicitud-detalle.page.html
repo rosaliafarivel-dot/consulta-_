@@ -1,0 +1,41 @@
+<div class="alp-cabeza">
+  <div><h1>{{ s?.referencia || 'Solicitud' }}</h1><p *ngIf="s"><app-status-chip [tono]="tono(s.estado)" [texto]="s.estado_texto"></app-status-chip></p></div>
+  <div class="alp-acciones"><button type="button" class="alp-boton" *ngIf="s?.archivo" (click)="descargar()">Descargar Excel</button><a class="alp-boton" routerLink="/almacenes-prueba/solicitudes">Volver</a></div>
+</div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="s && !cargando && !error">
+  <ol class="alp-pasos" *ngIf="paso >= 0"><li *ngFor="let p of pasos; let i = index" [class.hecho]="i < paso" [class.actual]="i === paso" [attr.aria-current]="i === paso ? 'step' : null">{{ i + 1 }}. {{ p.texto }}</li></ol>
+
+  <section class="alp-tarjeta" *ngIf="s.atender || s.puede_corregir || s.puede_cancelar">
+    <h2>{{ s.atender ? 'Te toca atender esta solicitud' : s.puede_corregir ? 'Necesita tu corrección' : 'Tu solicitud está en trámite' }}</h2>
+    <div class="alp-campos">
+      <label class="ancho">Observación o motivo<textarea [(ngModel)]="observacion" maxlength="1000"></textarea></label>
+      <div class="alp-acciones ancho">
+        <ng-container *ngIf="aprueba">
+          <button type="button" class="alp-boton principal" [disabled]="guardando" (click)="accion('aprobar')">Aprobar</button>
+          <button type="button" class="alp-boton" [disabled]="guardando" (click)="accion('devolver')">Devolver para corregir</button>
+          <button type="button" class="alp-boton peligro" [disabled]="guardando" (click)="accion('rechazar')">Rechazar</button>
+        </ng-container>
+        <button type="button" class="alp-boton principal" *ngIf="s.atender && s.estado === 'verificacion_almacen'" [disabled]="guardando" (click)="accion('verificar')">Verificar existencias</button>
+        <button type="button" class="alp-boton principal" *ngIf="s.atender && s.estado === 'autorizada_entrega'" [disabled]="guardando" (click)="accion('entregar')">Registrar entrega</button>
+        <button type="button" class="alp-boton principal" *ngIf="s.puede_corregir && !correccion" (click)="corregir()">Corregir</button>
+        <button type="button" class="alp-boton peligro" *ngIf="s.puede_cancelar" [disabled]="guardando" (click)="accion('cancelar')">Cancelar solicitud</button>
+      </div>
+    </div>
+  </section>
+  <app-alp-pedido-form *ngIf="correccion && s.puede_corregir" [pedido]="correccion" [enviando]="guardando" textoEnviar="Reenviar corregida" (enviar)="reenviar($event)"></app-alp-pedido-form>
+
+  <section class="alp-tarjeta"><dl class="alp-datos">
+    <div><dt>Unidad solicitante</dt><dd>{{ s.area }}</dd></div><div><dt>Solicitante</dt><dd>{{ s.solicitante }}</dd></div>
+    <div><dt>Fecha</dt><dd>{{ s.fecha | date:'dd/MM/yyyy' }}</dd></div><div><dt>Gestión</dt><dd>{{ s.gestion }}</dd></div>
+  </dl></section>
+  <section class="alp-tarjeta"><h2>Productos</h2>
+    <div class="alp-tabla"><table>
+      <thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th class="num">Solicitada</th><th class="num">Disponible al verificar</th><th class="num">Entregada</th><th>Observación</th></tr></thead>
+      <tbody><tr *ngFor="let i of s.items"><td>{{ i.codigo }}</td><td>{{ i.nombre }}</td><td>{{ i.unidad }}</td><td class="num">{{ i.cantidad | number:'1.0-3' }}</td>
+        <td class="num">{{ i.verificada === null ? '—' : (i.verificada | number:'1.0-3') }}</td><td class="num">{{ i.entregada === null ? '—' : (i.entregada | number:'1.0-3') }}</td><td>{{ i.observacion || '—' }}</td></tr></tbody>
+    </table></div></section>
+  <section class="alp-tarjeta"><h2>Historial</h2>
+    <ul class="alp-historial"><li *ngFor="let e of s.eventos"><b>{{ e.observacion || e.accion }}</b><small>{{ e.usuario }} · {{ e.fecha | date:'dd/MM/yyyy HH:mm' }}</small></li></ul></section>
+</ng-container>

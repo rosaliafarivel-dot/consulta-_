@@ -1,0 +1,12 @@
+<div class="alp-cabeza"><div><h1>Importar productos</h1><p>Agrega muchos productos desde un Excel. Las existencias se registran después, con su lote, en Movimientos.</p></div><button type="button" class="alp-boton" (click)="formato()">Descargar formato</button></div>
+<section class="alp-tarjeta" *ngIf="ctx.editable"><div class="alp-campos"><label>Archivo Excel (.xls o .xlsx, hasta 10 MB)<input type="file" accept=".xls,.xlsx" [disabled]="guardando" (change)="elegir($event)"></label></div></section>
+<ng-container *ngIf="previa as p">
+  <div class="alp-cabeza"><p>{{ p.total - p.con_error }} listos para importar<ng-container *ngIf="p.con_error"> · {{ p.con_error }} con problemas, se omitirán</ng-container></p>
+    <button type="button" class="alp-boton principal" [disabled]="guardando || p.total === p.con_error" (click)="importar()">Importar {{ p.total - p.con_error }} productos</button></div>
+  <div class="alp-tabla"><table>
+    <thead><tr><th>Fila</th><th>Código</th><th>Producto</th><th>Unidad</th><th>Familia/Partida</th><th class="num">Precio (Bs)</th><th>Revisión</th></tr></thead>
+    <tbody><tr *ngFor="let f of p.filas"><td>{{ f.linea }}</td><td>{{ f.codigo }}</td><td>{{ f.nombre }}</td><td>{{ f.unidad }}</td><td>{{ f.partida }}</td><td class="num">{{ f.precio | number:'1.2-2' }}</td>
+      <td><app-status-chip [tono]="f.error ? 'danger' : 'success'" [texto]="f.error || 'Correcto'"></app-status-chip></td></tr></tbody>
+  </table></div>
+  <p class="alp-nota" *ngIf="p.total > p.filas.length">Se muestran las primeras {{ p.filas.length }} filas.</p>
+</ng-container>

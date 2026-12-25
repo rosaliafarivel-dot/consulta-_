@@ -1,0 +1,33 @@
+<div class="alp-cabeza">
+  <div><h1>Lotes y vencimientos</h1><p>Las salidas usan primero el lote que vence antes.</p></div>
+  <div class="alp-acciones">
+    <button type="button" class="alp-boton" [class.principal]="vista === 'lotes'" [attr.aria-pressed]="vista === 'lotes'" (click)="ver('lotes')">Lotes con existencia</button>
+    <button type="button" class="alp-boton" [class.principal]="vista === 'entregas'" [attr.aria-pressed]="vista === 'entregas'" (click)="ver('entregas')">Entregas por lote</button>
+  </div>
+</div>
+<form class="alp-filtros" (ngSubmit)="cargar()">
+  <label>{{ vista === 'lotes' ? 'Vence desde' : 'Entregado desde' }}<input name="desde" type="date" [(ngModel)]="desde"></label>
+  <label>Hasta<input name="hasta" type="date" [(ngModel)]="hasta"></label>
+  <label *ngIf="vista === 'entregas'">Quién entregó<select name="usuario" [(ngModel)]="usuario"><option value="">Todos</option><option value="-1">No registrado</option><option *ngFor="let u of usuarios" [value]="u.id">{{ u.nombre }}</option></select></label>
+  <button type="submit" class="alp-boton">Filtrar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <ng-container *ngIf="vista === 'lotes'">
+    <app-empty-state *ngIf="!lotes.length" icono="time-outline" titulo="No hay lotes con existencia en esas fechas"></app-empty-state>
+    <div class="alp-tabla" *ngIf="lotes.length"><table>
+      <thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th>Estado</th><th class="num">Cantidad</th><th>Unidad</th></tr></thead>
+      <tbody><tr *ngFor="let l of lotes"><td>{{ l.nombre }}<small>{{ l.codigo }}</small></td><td>{{ l.lote }}</td><td class="fecha">{{ l.fecha_vencimiento | date:'dd/MM/yyyy' }}</td>
+        <td><app-status-chip [tono]="tono(l)" [texto]="texto(l)"></app-status-chip></td><td class="num">{{ l.cantidad | number:'1.0-3' }}</td><td>{{ l.unidad }}</td></tr></tbody>
+    </table></div>
+  </ng-container>
+  <ng-container *ngIf="vista === 'entregas'">
+    <app-empty-state *ngIf="!entregas.length" icono="arrow-up-circle-outline" titulo="No hay entregas con esos filtros"></app-empty-state>
+    <div class="alp-tabla" *ngIf="entregas.length"><table>
+      <thead><tr><th>Fecha</th><th>Producto</th><th>Lote</th><th>Vence</th><th class="num">Cantidad</th><th>Destino</th><th>Entregó</th></tr></thead>
+      <tbody><tr *ngFor="let e of entregas"><td class="fecha">{{ e.fecha | date:'dd/MM/yyyy' }}</td><td>{{ e.nombre }}<small>{{ e.codigo }}</small></td><td>{{ e.lote }}</td><td class="fecha">{{ e.fecha_vencimiento | date:'dd/MM/yyyy' }}</td>
+        <td class="num">{{ e.cantidad | number:'1.0-3' }} {{ e.unidad }}</td><td>{{ e.destino || '—' }}</td><td>{{ e.usuario }}</td></tr></tbody>
+    </table></div>
+  </ng-container>
+</ng-container>

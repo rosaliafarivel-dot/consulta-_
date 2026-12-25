@@ -1,0 +1,17 @@
+<div class="alp-cabeza">
+  <div><h1>Solicitudes de materiales</h1><p>Pasan por jefatura médica, almacén, administración y jefatura antes de entregarse.</p></div>
+  <a class="alp-boton principal" *ngIf="ctx.permisos.solicitar && ctx.editable" routerLink="/almacenes-prueba/solicitudes/nueva">Nueva solicitud</a>
+</div>
+<p class="alp-nota" *ngIf="ctx.permisos.admin && !ctx.permisos.funcion">Como administrador ves todas. Para crear o aprobar, la persona necesita su función en Usuarios.</p>
+<div class="alp-filtros"><label>Mostrar<select [(ngModel)]="filtro"><option value="todas">Todas</option><option value="abiertas">En trámite</option><option value="atender">Me toca atender</option></select></label></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!visibles.length" icono="document-text-outline" titulo="No hay solicitudes para mostrar"></app-empty-state>
+  <div class="alp-tabla" *ngIf="visibles.length"><table>
+    <thead><tr><th>Número</th><th>Fecha</th><th>Unidad solicitante</th><th>Solicitante</th><th>Estado</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let s of visibles"><td class="fecha">{{ s.referencia }}</td><td class="fecha">{{ s.fecha | date:'dd/MM/yyyy' }}</td><td>{{ s.area }}</td><td>{{ s.solicitante }}</td>
+      <td><app-status-chip [tono]="tono(s.estado)" [texto]="s.estado_texto"></app-status-chip></td>
+      <td><div class="alp-acciones"><a class="alp-boton chico" [class.principal]="s.atender" [routerLink]="['/almacenes-prueba/solicitudes', s.id]">{{ s.atender ? 'Atender' : 'Ver' }}</a></div></td></tr></tbody>
+  </table></div>
+</ng-container>
