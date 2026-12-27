@@ -545,6 +545,27 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
 
   // ───────────────────────────────────────────────────────────────────────────
   describe('Convenios de Pago (CSC / DS 25714)', () => {
+    const RESPALDO_CONVENIO_VALIDO = {
+      numeroReciboOficial: 'RO-2026-0001',
+      fechaReciboOficial: '2026-05-01',
+      hojaRuta: 'HR-2026-100',
+      fechaHojaRuta: '2026-05-01',
+      citeInformeTecnico: 'CSC/COT/IT-001/2026',
+      matriculaSeprec: '123456789',
+      testimonioPoder: '123/2025',
+      testimonioConstitucion: '456/2020',
+      requisitosPresentados: [
+        'Nota de solicitud',
+        'Fotocopia NIT',
+        'Matrícula SEPREC',
+        'Testimonio de Poder',
+        'Escritura de Constitución',
+        'Cédula de Identidad Rep. Legal',
+        'Planillas adeudadas',
+        'Recibo Oficial 30%',
+      ],
+    };
+
     test('Rechaza convenio si la cuota inicial es menor al 30 % del monto adeudado', async () => {
       await expect(
         service.crearConvenio({
@@ -566,6 +587,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
           montoTotal: 10000,
           cuotaInicial: 3000,
           numeroCuotas: 72, // Más de 60
+          ...RESPALDO_CONVENIO_VALIDO,
         })
       ).rejects.toMatchObject({
         status: 400,
@@ -611,6 +633,7 @@ describe('Módulo de Cotizaciones y Control de Mora (CSC / ASUSS / DS 25714)', (
         cuotaInicial: 3000,
         numeroCuotas: 6,
         tasaInteresMensual: 1.0,
+        ...RESPALDO_CONVENIO_VALIDO,
       });
 
       expect(res.cvp_id).toBe(200);
