@@ -3485,7 +3485,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
   const planillaPorId = new Map(
     planillas.map((p) => [p.id, clavePeriodoMora(p.periodoGestion, p.periodoMes)])
   );
-  const fechaHoyIso = new Date().toISOString().slice(0, 10);
+  const fechaHoyIso = fechaHoyBolivia();
   const fechaDocsMora = fechaReporteStr > fechaHoyIso ? fechaReporteStr : fechaHoyIso;
   const docsMora = indexarDocumentos(
     { notasAviso, notasCargo, informesCoactivos: informesCoactivosActivos },
@@ -3572,7 +3572,7 @@ async function obtenerDesgloseDeudaConvenioEmpresa(empresaIdParam, fechaReporteP
   const estaPeriodoVencidoParaConvenio = (gestion, mes, estadoCoactivo) => {
     if (estadoCoactivo?.enInformeCoactivo) return true;
     const fVenc = calcularVencimientoPorSector(gestion, mes);
-    const fechaHoy = new Date().toISOString().slice(0, 10);
+    const fechaHoy = fechaHoyBolivia();
     // Regla estricta de 30 días: si el vencimiento es hoy o posterior (0 días de mora), está en plazo y NO entra como deuda.
     return fechaHoy > fVenc;
   };
@@ -4843,6 +4843,15 @@ async function listarHabilitacionesPlanillasConvenio() {
   return Object.values(mapa);
 }
 
+function fechaHoyBolivia(ahora = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/La_Paz',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(ahora);
+}
+
 async function obtenerPeriodosAdeudadosEmpresa(empresaId) {
   const empId = enteroPositivo(empresaId, 'empresaId');
   const ESTADOS_DEUDA = new Set([
@@ -4865,7 +4874,7 @@ async function obtenerPeriodosAdeudadosEmpresa(empresaId) {
   ]);
 
   const esMinera = String(empresaInfo?.sector || 'SERVICIOS').toUpperCase().includes('MINER');
-  const fechaHoyIso = new Date().toISOString().slice(0, 10);
+  const fechaHoyIso = fechaHoyBolivia();
   const estaVencidoPorPlazo = (gestion, mes) => {
     const mesesPlazo = esMinera ? 2 : 1;
     const fVenc = new Date(Date.UTC(Number(gestion), Number(mes) + mesesPlazo, 0)).toISOString().slice(0, 10);
