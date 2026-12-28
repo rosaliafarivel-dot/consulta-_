@@ -5,7 +5,7 @@ const { TRANSICIONES, soloFecha, diasInclusive, accionesPosibles } = require('..
 
 const clinico = ['admin', 'medico', 'enfermeria', 'asuss'];
 const tramite = [...clinico, 'recepcionista'];
-const codigosCertificado = ['RIESGO_PROFESIONAL', 'MATERNIDAD', 'ENFERMEDAD_COMUN'];
+const codigosCertificado = ['RIESGO_PROFESIONAL', 'MATERNIDAD', 'ENFERMEDAD_COMUN', 'RIESGO_EXTRAORDINARIO'];
 const actor = (req) => ({ id: req?.usuario?.id ?? null, rol: req?.usuario?.rolCodigo ?? null, nombre: req?.usuario?.nombre ?? 'Usuario del sistema', ip: req?.ip ?? null });
 const id = (v, campo = 'El identificador') => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, 'datos_invalidos', `${campo} no es válido`); return n; };
 
@@ -45,11 +45,32 @@ async function catalogo(soloContingencias = false) {
   return { contingencias, medicos, empresas };
 }
 
+const sinTildes = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Busca en el catálogo CIE-10 por código (con o sin punto) o por nombre, sin importar tildes ni mayúsculas. */
+async function buscarDiagnosticos(q, take) {
+  const palabras = sinTildes(q).split(/\s+/);
+  const catalogo = await prisma.diagnostico.findMany({ where: { activo: true }, orderBy: [{ codigoCie10: 'asc' }, { id: 'asc' }],
+    select: { id: true, codigoCie10: true, nombre: true } });
+  const unicos = [...new Map(catalogo.map(d => [d.codigoCie10, d]).reverse()).values()].reverse();
+  const textos = new Map(unicos.map(d => [d, sinTildes(`${d.codigoCie10} ${d.codigoCie10.replace('.', '')} ${d.nombre}`)]));
+  return unicos.filter(d => palabras.every(p => textos.get(d).includes(p)))
+    .sort((x, y) => textos.get(y).startsWith(palabras[0]) - textos.get(x).startsWith(palabras[0]))
+    .slice(0, take).map(d => ({ id: d.id, nombre: d.nombre, detalle: d.codigoCie10 }));
+}
+/** El texto guardado sale del catálogo cuando se eligió un código; si no, es lo que escribió la persona. */
+async function resolverDiagnostico(datos) {
+  if (!datos.diagnosticoId) return { diagnosticoId: null, diagnosticoTexto: String(datos.diagnosticoTexto ?? '').trim() || null };
+  const d = await prisma.diagnostico.findUnique({ where: { id: id(datos.diagnosticoId, 'El diagnóstico') } });
+  if (!d?.activo) throw new ApiError(400, 'diagnostico_invalido', 'Seleccione un diagnóstico de la lista CIE-10');
+  return { diagnosticoId: d.id, diagnosticoTexto: `${d.codigoCie10} · ${d.nombre}` };
+}
+
 async function buscarOpciones(tipo, valor) {
-  if (!['empresa', 'medico', 'asegurado'].includes(tipo)) throw new ApiError(400, 'tipo_invalido', 'Selector desconocido');
+  if (!['empresa', 'medico', 'asegurado', 'diagnostico'].includes(tipo)) throw new ApiError(400, 'tipo_invalido', 'Selector desconocido');
   const q = typeof valor === 'string' ? valor.trim().slice(0, 100) : '';
   if (q.length < 2) return [];
   const take = 8;
+  if (tipo === 'diagnostico') return buscarDiagnosticos(q, take);
   if (tipo === 'asegurado') {
     const personas = await require('../personas/personas.service').listar({ q, limit: take }, true);
     return personas.map(p => ({ id: p.id, nombre: nombre(p), detalle: [
@@ -122,7 +143,12 @@ async function listar(filtro = {}) {
   const filas = await prisma.certificadoIncapacidad.findMany({
     where, include, orderBy: { id: 'desc' }, ...(solicitaPeriodo ? {} : { take: 200 }),
   });
-  return filas.map(mapear);
+  // Regional propietaria de cada certificado, para el encabezado impreso.
+  const sedes = [...new Set(filas.map(f => f.sedeId).filter(Boolean))];
+  const regionales = new Map((sedes.length ? await prisma.establecimiento.findMany({
+    where: { id: { in: sedes } }, select: { id: true, nombre: true },
+  }) : []).map(e => [e.id, e.nombre]));
+  return filas.map(mapear).map((c, i) => ({ ...c, regional: regionales.get(filas[i].sedeId) ?? null }));
 }
 async function obtener(certificadoId, restringido = false) {
   const fila = await prisma.certificadoIncapacidad.findUnique({ where: { id: id(certificadoId) }, include });
@@ -140,12 +166,12 @@ async function crear(datos, req) {
   const maternidad = contingencia.codigo === 'MATERNIDAD';
   if (maternidad && !['PRENATAL','POSNATAL'].includes(datos.etapaMaternidad)) throw new ApiError(400,'etapa_invalida','Seleccione prenatal o posnatal');
   const empresaId = (await empresaRegistrada(personaId))?.id ?? null;
+  const diagnostico = await resolverDiagnostico(datos);
   const fechaEmision = datos.fechaEmision ? new Date(datos.fechaEmision) : new Date();
   const creado = await prisma.$transaction(async (tx) => {
     const certificado = await tx.certificadoIncapacidad.create({ data: {
       personaId, medicoId, empresaId, tipoContingenciaId, tipoBaja: datos.tipoBaja, etapaMaternidad: maternidad ? datos.etapaMaternidad : null,
-      diagnosticoId: datos.diagnosticoId ? id(datos.diagnosticoId, 'El diagnóstico') : null,
-      diagnosticoTexto: datos.diagnosticoTexto?.trim() || null,
+      ...diagnostico,
       fechaEmision, fechaInicio: inicio, fechaFin: fin, cantidadDias: dias,
       fechaPresentacionVigencia: datos.fechaPresentacionVigencia ? new Date(datos.fechaPresentacionVigencia) : null,
       observacion: datos.observacion?.trim() || null, usuarioRegistro: actor(req).id,
@@ -278,7 +304,7 @@ async function corregirConJustificacion(certificadoId, datos, req) {
     where: { id: certificadoIdValidado },
     select: { id: true, estado: true, actualizadoEn: true, tipoBaja: true, etapaMaternidad: true, cantidadDias: true,
       tipoContingenciaId: true, medicoId: true, fechaInicio: true, fechaFin: true,
-      diagnosticoTexto: true, observacion: true },
+      diagnosticoId: true, diagnosticoTexto: true, observacion: true },
   });
   if (!actual || actual.estado === 'ANULADA') throw new ApiError(409, 'certificado_no_editable', 'El certificado no está disponible para corrección');
   const inicio = datos.fechaInicio === undefined ? actual.fechaInicio : soloFecha(datos.fechaInicio);
@@ -298,10 +324,13 @@ async function corregirConJustificacion(certificadoId, datos, req) {
   if (datos.medicoId !== undefined && !await prisma.medico.findFirst({ where: { id: medicoId, estado: 'activo' }, select: { id: true } })) {
     throw new ApiError(400, 'medico_invalido', 'Seleccione un médico activo');
   }
-  const diagnosticoTexto = datos.diagnosticoTexto === undefined ? actual.diagnosticoTexto : String(datos.diagnosticoTexto ?? '').trim() || null;
+  const mismoTexto = !datos.diagnosticoId && (datos.diagnosticoTexto === undefined ||
+    (String(datos.diagnosticoTexto ?? '').trim() || null) === actual.diagnosticoTexto);
+  const diagnostico = mismoTexto
+    ? { diagnosticoId: actual.diagnosticoId, diagnosticoTexto: actual.diagnosticoTexto } : await resolverDiagnostico(datos);
   const observacion = datos.observacion === undefined ? actual.observacion : String(datos.observacion ?? '').trim() || null;
   const cambios = { tipoBaja, etapaMaternidad: etapa, tipoContingenciaId: contingenciaId, medicoId,
-    fechaInicio: inicio, fechaFin: fin, cantidadDias: dias, diagnosticoTexto, observacion };
+    fechaInicio: inicio, fechaFin: fin, cantidadDias: dias, ...diagnostico, observacion };
   return prisma.$transaction(async tx => {
     const actualizado = await tx.certificadoIncapacidad.updateMany({
       where: { id: actual.id, actualizadoEn: actual.actualizadoEn },

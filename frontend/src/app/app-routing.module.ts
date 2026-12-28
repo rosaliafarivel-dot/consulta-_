@@ -50,6 +50,7 @@ const routes: Routes = [
       { path: 'asuss', loadChildren: () => import('./features/asuss/asuss.module').then(m => m.AsussModule) },
       { path: 'almacenes', loadChildren: () => import('./features/almacenes/almacenes.module').then(m => m.AlmacenesModule) },
       { path: 'almacen-medicamentos', loadChildren: () => import('./features/almacen-medicamentos/almacen-medicamentos.module').then(m => m.AlmacenMedicamentosModule) },
+      { path: 'almacenes-prueba', loadChildren: () => import('./features/almacenes-prueba/almacenes-prueba.module').then(m => m.AlmacenesPruebaModule) },
       { path: 'cotizaciones', loadChildren: () => import('./features/cotizaciones/cotizaciones.module').then(m => m.CotizacionesModule) },
       { path: 'inventario-institucional', loadChildren: () => import('./features/inventario-institucional/inventario-institucional.module').then(m => m.InventarioInstitucionalModule) },
       { path: 'personal-salud', loadChildren: () => import('./features/personal-salud/personal-salud.module').then(m => m.PersonalSaludModule) },

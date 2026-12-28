@@ -1,0 +1,71 @@
+<ion-content>
+  <app-page-scaffold titulo="Historial de actividad" subtitulo="Haz clic en un usuario para ver lo que hizo. Solo lectura.">
+    <div class="historial">
+
+      <form class="filtros" (ngSubmit)="buscar()">
+        <label>Desde <input type="date" name="desde" [(ngModel)]="desde" [max]="hasta"></label>
+        <label>Hasta <input type="date" name="hasta" [(ngModel)]="hasta" [min]="desde"></label>
+        <label>Qué hizo
+          <select name="accion" [(ngModel)]="accion">
+            <option value="">Todo</option>
+            <option *ngFor="let a of resumen?.acciones" [value]="a.codigo">{{ a.nombre }}</option>
+          </select>
+        </label>
+        <label>Usuario <input type="search" name="usuario" placeholder="Escribe un nombre" autocomplete="off" [(ngModel)]="textoUsuario"></label>
+        <div class="botones">
+          <ion-button type="submit" [disabled]="cargando">Buscar</ion-button>
+          <ion-button type="button" fill="outline" [disabled]="cargando" (click)="limpiar()">Limpiar</ion-button>
+        </div>
+      </form>
+
+      <section class="panel" aria-label="Usuarios con actividad">
+        <div class="barra">
+          <p role="status">{{ cargando ? 'Cargando…' : error ? '' : visibles.length === 1 ? '1 usuario' : visibles.length + ' usuarios' }}</p>
+          <ion-button type="button" fill="outline" [disabled]="cargando || descargando || !!error || !resumen?.usuarios?.length" (click)="descargarExcel()">{{ descargando ? 'Generando…' : 'Excel de todos' }}</ion-button>
+        </div>
+
+        <div class="aviso" role="alert" *ngIf="error">{{ error }} <ion-button fill="clear" size="small" (click)="buscar()">Reintentar</ion-button></div>
+        <p class="aviso" *ngIf="!cargando && !error && resumen && !visibles.length">Ningún usuario tiene actividad con esos filtros.</p>
+
+        <ul class="usuarios" *ngIf="!error" [class.cargando]="cargando">
+          <li *ngFor="let u of visibles; trackBy: porUsuario; let i = index">
+            <button type="button" class="usuario" [class.abierto]="abierto === u.usuario" [disabled]="cargando"
+                    [attr.aria-expanded]="abierto === u.usuario" [attr.aria-controls]="'actividad-' + i" (click)="alternar(u.usuario)">
+              <span class="nombre"><strong>{{ u.usuario }}</strong><small *ngIf="u.rol">{{ u.rol }}</small></span>
+              <span class="cuenta">{{ u.total === 1 ? '1 acción' : u.total + ' acciones' }}<small>Última: {{ u.ultima | date:'dd/MM/yyyy HH:mm':'-0400' }}</small></span>
+              <ion-icon [name]="abierto === u.usuario ? 'chevron-up-outline' : 'chevron-down-outline'" aria-hidden="true"></ion-icon>
+            </button>
+
+            <div class="detalle" [id]="'actividad-' + i" [hidden]="abierto !== u.usuario">
+              <ng-container *ngIf="abierto === u.usuario">
+                <p class="aviso" role="status" *ngIf="cargandoDetalle && !detalle">Cargando…</p>
+                <div class="aviso" role="alert" *ngIf="errorDetalle">No se pudo cargar lo que hizo este usuario. <ion-button fill="clear" size="small" (click)="cargarDetalle()">Reintentar</ion-button></div>
+                <ng-container *ngIf="!errorDetalle && detalle as d">
+                  <div class="botones acciones">
+                    <ion-button type="button" fill="outline" size="small" [disabled]="cargandoDetalle || !d.filas.length" (click)="imprimir()">Imprimir</ion-button>
+                    <ion-button type="button" fill="outline" size="small" [disabled]="cargandoDetalle || descargando || !d.filas.length" (click)="descargarExcel(u.usuario)">Descargar Excel</ion-button>
+                  </div>
+                  <div class="tabla" role="region" tabindex="0" [attr.aria-label]="'Actividad de ' + u.usuario" [class.cargando]="cargandoDetalle">
+                    <table>
+                      <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Qué hizo</th><th scope="col">Certificado</th><th scope="col">Asegurado</th><th scope="col">Motivo</th></tr></thead>
+                      <tbody>
+                        <tr *ngFor="let f of d.filas">
+                          <td class="fecha">{{ f.fechaHora | date:'dd/MM/yyyy HH:mm':'-0400' }}</td>
+                          <td>{{ f.accion }}</td>
+                          <td>{{ f.certificado || '—' }}</td>
+                          <td>{{ f.asegurado || '—' }}</td>
+                          <td>{{ f.detalle || '—' }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <app-paginador [pagina]="pagina" [total]="d.total" [porPagina]="d.porPagina" (paginaCambio)="cargarDetalle($event)"></app-paginador>
+                </ng-container>
+              </ng-container>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </app-page-scaffold>
+</ion-content>

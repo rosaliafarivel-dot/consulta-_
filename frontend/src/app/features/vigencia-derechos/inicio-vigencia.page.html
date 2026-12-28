@@ -1,0 +1,21 @@
+<ion-content>
+  <app-page-scaffold
+    titulo="Vigencia de Derechos"
+    subtitulo="Panel de trabajo. Selecciona una sección para continuar.">
+
+    <app-vigencia-contexto acciones></app-vigencia-contexto>
+
+    <section class="dashboard" aria-label="Secciones de Vigencia de Derechos">
+      <a class="acceso" *ngFor="let acceso of accesos" [routerLink]="acceso.ruta">
+        <span class="acceso__icono" aria-hidden="true">
+          <ion-icon [name]="acceso.icono"></ion-icon>
+        </span>
+        <span class="acceso__contenido">
+          <strong>{{ acceso.titulo }}</strong>
+          <span>{{ acceso.descripcion }}</span>
+          <span class="acceso__accion">Abrir sección <ion-icon name="arrow-forward-outline" aria-hidden="true"></ion-icon></span>
+        </span>
+      </a>
+    </section>
+  </app-page-scaffold>
+</ion-content>

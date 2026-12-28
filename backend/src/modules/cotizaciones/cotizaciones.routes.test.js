@@ -425,6 +425,24 @@ describe('Cotizaciones API Routes End-to-End Express Integration', () => {
         montoTotal: 15000,
         cuotaInicial: 4500,
         numeroCuotas: 12,
+        numeroReciboOficial: 'RO-2026-0001',
+        fechaReciboOficial: '2026-03-01',
+        hojaRuta: 'HR-2026-100',
+        fechaHojaRuta: '2026-03-01',
+        citeInformeTecnico: 'CSC/COT/IT-001/2026',
+        matriculaSeprec: '123456789',
+        testimonioPoder: '123/2025',
+        testimonioConstitucion: '456/2020',
+        requisitosPresentados: [
+          'Nota de solicitud',
+          'Fotocopia NIT',
+          'Matrícula SEPREC',
+          'Testimonio de Poder',
+          'Escritura de Constitución',
+          'Cédula de Identidad Rep. Legal',
+          'Planillas adeudadas',
+          'Recibo Oficial 30%',
+        ],
       });
 
     expect(res.status).toBe(201);

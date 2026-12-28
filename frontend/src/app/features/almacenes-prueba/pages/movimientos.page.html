@@ -1,0 +1,31 @@
+<div class="alp-cabeza"><div><h1>Movimientos</h1><p>Entradas y salidas de productos. Quedan registradas en el Kardex.</p></div></div>
+<form class="alp-tarjeta" *ngIf="opera" (ngSubmit)="registrar()">
+  <div class="alp-campos">
+    <div class="alp-acciones ancho" role="group" aria-label="Tipo de movimiento">
+      <button type="button" class="alp-boton" [class.principal]="f.tipo === 'entrada'" [attr.aria-pressed]="f.tipo === 'entrada'" (click)="f.tipo = 'entrada'">Entrada</button>
+      <button type="button" class="alp-boton" [class.principal]="f.tipo === 'salida'" [attr.aria-pressed]="f.tipo === 'salida'" (click)="f.tipo = 'salida'">Salida</button>
+    </div>
+    <label>Producto<app-select-buscable name="producto" [(ngModel)]="f.producto_id" [opciones]="opciones" placeholder="Elegir producto" ariaLabel="Producto"></app-select-buscable></label>
+    <label>Cantidad<input name="cantidad" type="number" min="0.001" step="0.001" [(ngModel)]="f.cantidad" required><span *ngIf="elegido as p">Existencia actual: {{ p.existencia | number:'1.0-3' }} {{ p.unidad }}</span></label>
+    <label>Fecha<input name="fecha" type="date" [(ngModel)]="f.fecha" required></label>
+    <ng-container *ngIf="f.tipo === 'entrada'">
+      <label>Número de lote<input name="lote" [(ngModel)]="f.codigo_lote" maxlength="100" required></label>
+      <label>Vence el<input name="vence" type="date" [min]="ctx.hoy" [(ngModel)]="f.fecha_vencimiento" required></label>
+      <label>Proveedor<input name="proveedor" [(ngModel)]="f.proveedor" maxlength="160"></label>
+    </ng-container>
+    <label *ngIf="f.tipo === 'salida'">Destino<input name="destino" [(ngModel)]="f.destino" maxlength="120" placeholder="Área que recibe"></label>
+    <label>Referencia<input name="referencia" [(ngModel)]="f.referencia" maxlength="120" placeholder="Factura, nota…"></label>
+    <label class="ancho">Observación<input name="observacion" [(ngModel)]="f.observacion" maxlength="500"></label>
+    <div class="ancho"><button type="submit" class="alp-boton principal" [disabled]="guardando">Registrar {{ f.tipo }}</button></div>
+  </div>
+</form>
+<form class="alp-filtros" (ngSubmit)="cargar()">
+  <label class="crece">Buscar en los movimientos<input name="q" type="search" [(ngModel)]="q" placeholder="Código, producto o partida"></label><button type="submit" class="alp-boton">Buscar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!movimientos.length" icono="swap-horizontal-outline" titulo="No hay movimientos para mostrar"></app-empty-state>
+  <app-alp-tabla-movimientos *ngIf="movimientos.length" [filas]="movimientos"></app-alp-tabla-movimientos>
+  <p class="alp-nota" *ngIf="movimientos.length === 30">Se muestran los últimos 30. El historial completo está en Kardex y Reportes.</p>
+</ng-container>

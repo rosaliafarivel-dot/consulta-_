@@ -1,5 +1,5 @@
 import {
-  Component, Input, Output, EventEmitter,
+  Component, HostBinding, Input, Output, EventEmitter,
   OnChanges, OnInit, OnDestroy, SimpleChanges, signal
 } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 
 import { ModuloService } from '../../../core/services/modulo.service';
+import { ContadoresMenuService } from '../../../core/services/contadores-menu.service';
 import { ItemMenu } from '../../../core/models/modulo.model';
 import { RUTA_VIGENCIA } from '../../../core/utils/navegacion-modulos';
 
@@ -25,16 +26,27 @@ export type OrientacionNav = 'horizontal' | 'vertical';
 })
 export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
   @Input() moduloId: number | null = null;
+  @Input() moduloNombre = '';
+  @Input() moduloIcono = 'apps-outline';
   @Input() orientacion: OrientacionNav = 'vertical';
   /** Emite tras navegar a una sección (útil para cerrar el drawer). */
   @Output() seleccion = new EventEmitter<ItemMenu>();
 
   readonly secciones = signal<ItemMenu[]>([]);
   readonly urlActual = signal<string>('');
+  readonly colapsado = signal(false);
 
   private readonly destruir$ = new Subject<void>();
 
-  constructor(private moduloService: ModuloService, private router: Router) {}
+  readonly contadores = this.contadoresMenu.porRuta;
+
+  @HostBinding('class.mnav-host--vertical')
+  get hostVertical(): boolean { return this.orientacion === 'vertical'; }
+
+  @HostBinding('class.mnav-host--colapsado')
+  get hostColapsado(): boolean { return this.orientacion === 'vertical' && this.colapsado(); }
+
+  constructor(private moduloService: ModuloService, private router: Router, private contadoresMenu: ContadoresMenuService) {}
 
   ngOnInit(): void {
     this.urlActual.set(this.router.url);
@@ -45,6 +57,7 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnChanges(cambios: SimpleChanges): void {
     if (cambios['moduloId']) {
+      this.restaurarEstadoSidebar();
       this.cargar();
     }
   }
@@ -79,6 +92,17 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     this.seleccion.emit(item);
   }
 
+  alternarSidebar(): void {
+    if (this.orientacion !== 'vertical' || this.moduloId == null) return;
+    const nuevoEstado = !this.colapsado();
+    this.colapsado.set(nuevoEstado);
+    try {
+      localStorage.setItem(this.claveEstadoSidebar(this.moduloId), String(nuevoEstado));
+    } catch {
+      // El sidebar sigue funcionando si el navegador bloquea el almacenamiento local.
+    }
+  }
+
   esNuevoGrupo(indice: number): boolean {
     const actual = this.secciones()[indice];
     if (!actual?.mns_grupo) return false;
@@ -94,5 +118,21 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
     this.moduloService.obtenerMenusDeModulo(this.moduloId)
       .pipe(takeUntil(this.destruir$))
       .subscribe(menus => this.secciones.set(menus));
+  }
+
+  private restaurarEstadoSidebar(): void {
+    if (this.moduloId == null) {
+      this.colapsado.set(false);
+      return;
+    }
+    try {
+      this.colapsado.set(localStorage.getItem(this.claveEstadoSidebar(this.moduloId)) === 'true');
+    } catch {
+      this.colapsado.set(false);
+    }
+  }
+
+  private claveEstadoSidebar(moduloId: number): string {
+    return `integra_sidebar_modulo_${moduloId}`;
   }
 }

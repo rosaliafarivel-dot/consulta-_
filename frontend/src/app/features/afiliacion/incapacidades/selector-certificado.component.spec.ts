@@ -4,7 +4,7 @@ import { IncapacidadesService, OpcionCertificado, TipoSelector } from '../../../
 import { SelectorCertificadoComponent } from './selector-certificado.component';
 
 describe('Selección en un certificado de incapacidad', () => {
-  for (const tipo of ['empresa', 'asegurado', 'medico'] as TipoSelector[]) {
+  for (const tipo of ['empresa', 'asegurado', 'medico', 'diagnostico'] as TipoSelector[]) {
     it('consulta ' + tipo + ' al escribir y descarta respuestas anteriores', fakeAsync(() => {
       const api = jasmine.createSpyObj<IncapacidadesService>('api', ['buscarOpciones']);
       const primera = new Subject<OpcionCertificado[]>();

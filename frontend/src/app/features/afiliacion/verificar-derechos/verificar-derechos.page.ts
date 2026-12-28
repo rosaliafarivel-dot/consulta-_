@@ -1,10 +1,7 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
-import { BajasPage } from '../bajas/bajas.page';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
-import { AuthService } from '../../../core/services/auth.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Afiliacion, Paciente, PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
 import {
@@ -46,9 +43,6 @@ const LIMITE_CANDIDATOS = 10;
 export class VerificarDerechosPage implements OnInit {
   readonly minimoBusqueda = MINIMO_BUSQUEDA;
 
-  readonly usuario: string;
-  readonly sede: string;
-  hoy = new Date();
 
   termino = '';
   candidatos: Candidato[] = [];
@@ -73,41 +67,22 @@ export class VerificarDerechosPage implements OnInit {
   errorHistorial = false;
   private consultaActual = 0;
 
-  readonly abrirBajas: boolean;
-  bajasInicializadas = false;
   private informeAutomaticoPendiente = false;
 
-  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router, auth: AuthService) {
-    const usuario = auth.obtenerSesion()?.usuario;
-    this.usuario = [usuario?.srs_nombre, usuario?.srs_apellido].filter(Boolean).join(' ') || '—';
-    this.sede = auth.obtenerEstablecimientoOperacion()?.stb_nombre || '—';
-    this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
-    this.bajasInicializadas = this.abrirBajas;
-  }
+  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router) {}
 
   ngOnInit(): void {
-    if (this.ruta.snapshot.queryParamMap.get('imprimirInforme') !== '1') return;
-    const personaId = Number(this.ruta.snapshot.queryParamMap.get('personaId'));
-    if (!Number.isInteger(personaId) || personaId <= 0) return;
-    this.informeAutomaticoPendiente = true;
+    const params = this.ruta.snapshot.queryParamMap;
+    const imprimir = params.get('imprimirInforme') === '1';
+    const regreso = params.get('detalle') === 'documentos'; // Vuelve de Kardex, Carnet, Reporte familiar o Empresas.
+    const personaId = Number(params.get('personaId'));
+    if (!(imprimir || regreso) || !Number.isInteger(personaId) || personaId <= 0) return;
+    this.informeAutomaticoPendiente = imprimir;
+    if (regreso) {
+      this.verMas = true;
+      this.detalle = 'documentos';
+    }
     this.elegirPersona(personaId);
-  }
-
-  @ViewChild(BajasPage) private bajas?: BajasPage;
-
-  ionViewWillEnter(): void {
-    this.hoy = new Date();
-    this.bajas?.actualizarAlVolver();
-  }
-
-  mostrarBajas(abierto: boolean): void {
-    if (!abierto) return;
-    this.bajasInicializadas = true;
-    this.bajas?.actualizarAlVolver();
-  }
-
-  actualizarDerechos(): void {
-    if (this.resultado?.paciente) this.elegirPersona(this.resultado.paciente.id);
   }
 
   buscar(): void {

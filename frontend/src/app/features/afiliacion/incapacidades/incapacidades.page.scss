@@ -95,6 +95,22 @@
   --color: var(--ion-color-primary-contrast);
 }
 
+.aviso-extraordinario {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 3px solid var(--status-danger);
+  border-radius: 12px;
+  background: var(--status-danger-soft);
+  color: var(--text-primary);
+  line-height: 1.45;
+
+  ion-icon { flex: none; font-size: 24px; color: var(--status-danger); }
+  strong { display: block; }
+}
+
 .formulario {
   display: grid;
   gap: 16px;

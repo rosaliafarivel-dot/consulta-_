@@ -236,7 +236,7 @@
 
           <div class="acciones-afiliacion" *ngIf="p.rol === 'TITULAR'">
             <ion-button size="small" fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ personaId: p.id }">Kardex de afiliados</ion-button>
-            <ion-button size="small" fill="outline" routerLink="/vigencia-derechos"
+            <ion-button size="small" fill="outline" routerLink="/vigencia-derechos/consulta"
                         [queryParams]="{ personaId: p.id, imprimirInforme: 1 }">
               <ion-icon slot="start" name="document-text-outline" aria-hidden="true"></ion-icon>
               Informe de Vigencia de Derechos

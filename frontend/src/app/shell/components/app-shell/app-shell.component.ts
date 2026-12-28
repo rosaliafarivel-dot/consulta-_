@@ -81,7 +81,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     return this.bp.esAncho() && this.tieneSecciones;
   }
 
-  /** Cada módulo muestra sus secciones en el sidebar propio. */
+  /** Cada módulo con navegación registrada muestra su menú de secciones. */
   get tieneSecciones(): boolean {
     return this.moduloActivo() !== null;
   }

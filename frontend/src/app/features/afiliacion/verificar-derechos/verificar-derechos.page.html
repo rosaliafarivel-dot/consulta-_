@@ -1,13 +1,9 @@
 <ion-content>
   <app-page-scaffold
-    titulo="Vigencia de Derechos"
-    subtitulo="Consulta de titulares y beneficiarios.">
+    titulo="Consulta de derechos"
+    subtitulo="Consulta la vigencia de titulares y beneficiarios.">
 
-    <dl acciones class="contexto">
-      <div><dt>Usuario</dt><dd>{{ usuario }}</dd></div>
-      <div><dt>Regional</dt><dd>{{ sede }}</dd></div>
-      <div><dt>Fecha</dt><dd>{{ hoy | date:'dd/MM/yyyy' }}</dd></div>
-    </dl>
+    <app-vigencia-contexto acciones></app-vigencia-contexto>
 
     <div class="vigencia-layout">
       <form class="buscador" role="search" (ngSubmit)="buscar()">
@@ -136,10 +132,10 @@
             </dl>
 
             <div class="enlaces" *ngIf="detalle === 'documentos'">
-              <ion-button fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ personaId: p.id }">Kardex del afiliado</ion-button>
-              <ion-button fill="outline" routerLink="/afiliacion/carnets" [queryParams]="{ personaId: p.id }">Carnet</ion-button>
-              <ion-button *ngIf="p.rol === 'TITULAR'" fill="outline" routerLink="/vigencia-derechos/reportes" [queryParams]="{ titularId: p.id }">Reporte familiar</ion-button>
-              <ion-button fill="outline" routerLink="/afiliacion/empresas">Empresas</ion-button>
+              <ion-button fill="outline" routerLink="/afiliacion/kardex" [queryParams]="{ origen: 'vigencia', personaId: p.id }">Kardex del afiliado</ion-button>
+              <ion-button fill="outline" routerLink="/afiliacion/carnets" [queryParams]="{ origen: 'vigencia', personaId: p.id }">Carnet</ion-button>
+              <ion-button *ngIf="p.rol === 'TITULAR'" fill="outline" routerLink="/vigencia-derechos/reportes" [queryParams]="{ origen: 'vigencia', personaId: p.id, titularId: p.id }">Reporte familiar</ion-button>
+              <ion-button fill="outline" routerLink="/afiliacion/empresas" [queryParams]="{ origen: 'vigencia', personaId: p.id }">Empresas</ion-button>
             </div>
           </section>
 
@@ -188,10 +184,6 @@
         </ng-container>
       </ng-container>
 
-      <details class="gestion-bajas" #panelBajas [open]="abrirBajas" (toggle)="mostrarBajas(panelBajas.open)">
-        <summary>Gestionar bajas</summary>
-        <app-bajas *ngIf="bajasInicializadas" (derechosModificados)="actualizarDerechos()"></app-bajas>
-      </details>
     </div>
   </app-page-scaffold>
 </ion-content>

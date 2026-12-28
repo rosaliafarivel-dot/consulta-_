@@ -41,7 +41,7 @@ npm start
 
 ```powershell
 cd C:\Users\Ricardo\Documents\INTEGRA\frontend
-npm start
+ionic serve
 ```
 
 Para aplicar migraciones Prisma de forma explícita, desde `backend` ejecuta `npm run prisma:deploy`. El arranque normal no aplica migraciones automáticamente.

@@ -6,6 +6,7 @@
     </div>
 
     <div class="reportes">
+      <app-volver-vigencia></app-volver-vigencia>
       <app-section-card *ngIf="!desdeFichaTitular && vista === 'mensual'" titulo="Cuadro de afiliaciones">
         <div class="reporte-panel">
           <ion-select label="Tipo de reporte" [ngModel]="tipoCuadro" (ngModelChange)="tipoCuadro = $event; consultarTablas()" interface="popover">

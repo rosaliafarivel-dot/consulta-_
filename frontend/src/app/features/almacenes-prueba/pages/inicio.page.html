@@ -1,0 +1,43 @@
+<div class="alp-cabeza">
+  <div><h1>Almacenes Prueba</h1><p>Hola, {{ ctx.usuario }}<ng-container *ngIf="ctx.permisos.funcion_texto"> · {{ ctx.permisos.funcion_texto }}</ng-container></p></div>
+  <div class="alp-acciones" *ngIf="opera"><a class="alp-boton principal" routerLink="/almacenes-prueba/movimientos">Registrar movimiento</a></div>
+</div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<app-empty-state *ngIf="!cargando && !ctx.gestion" icono="calendar-outline" titulo="Todavía no hay una gestión" subtitulo="Un administrador debe iniciar el primer año en Gestiones."></app-empty-state>
+<ng-container *ngIf="datos && !cargando">
+  <div class="alp-kpis">
+    <app-stat-card [valor]="datos.resumen.productos" etiqueta="Productos" icono="cube-outline" tono="primary"></app-stat-card>
+    <app-stat-card [valor]="(datos.resumen.unidades | number:'1.0-3') ?? ''" etiqueta="Unidades en existencia" icono="layers-outline" tono="neutral"></app-stat-card>
+    <app-stat-card [valor]="(datos.resumen.valor | number:'1.2-2') ?? ''" etiqueta="Valor (Bs)" icono="cash-outline" tono="neutral"></app-stat-card>
+    <app-stat-card [valor]="datos.resumen.bajos" etiqueta="En mínimo o debajo" icono="trending-down-outline" tono="warning"></app-stat-card>
+  </div>
+  <div class="alp-dos">
+    <section class="alp-tarjeta">
+      <h2>Vencidos o por vencer en 90 días</h2>
+      <p class="alp-nota" *ngIf="!datos.por_vencer.length">Ningún lote vence pronto.</p>
+      <div class="alp-tabla" *ngIf="datos.por_vencer.length"><table>
+        <thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th class="num">Cantidad</th></tr></thead>
+        <tbody><tr *ngFor="let l of datos.por_vencer"><td>{{ l.nombre }}<small>{{ l.codigo }}</small></td><td>{{ l.lote }}</td>
+          <td class="fecha">{{ l.fecha_vencimiento | date:'dd/MM/yyyy' }}<small *ngIf="l.vencido">Vencido</small></td><td class="num">{{ l.cantidad | number:'1.0-3' }}</td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="alp-tarjeta">
+      <h2>Necesitan reposición</h2>
+      <p class="alp-nota" *ngIf="!datos.bajos.length">Ningún producto está en su mínimo. El mínimo se define en Productos.</p>
+      <div class="alp-tabla" *ngIf="datos.bajos.length"><table>
+        <thead><tr><th>Producto</th><th class="num">Existencia</th><th class="num">Mínimo</th></tr></thead>
+        <tbody><tr *ngFor="let p of datos.bajos"><td>{{ p.nombre }}<small>{{ p.codigo }}</small></td><td class="num">{{ p.existencia | number:'1.0-3' }}</td><td class="num">{{ p.stock_minimo | number:'1.0-3' }}</td></tr></tbody>
+      </table></div>
+    </section>
+  </div>
+  <section class="alp-tarjeta">
+    <h2>Últimos movimientos</h2>
+    <p class="alp-nota" *ngIf="!datos.recientes.length">Todavía no hay movimientos en esta gestión.</p>
+    <app-alp-tabla-movimientos *ngIf="datos.recientes.length" [filas]="datos.recientes"></app-alp-tabla-movimientos>
+  </section>
+  <section class="alp-tarjeta" *ngIf="datos.familias.length">
+    <h2>Familias con más productos</h2>
+    <dl class="alp-datos"><div *ngFor="let f of datos.familias"><dt>{{ f.familia }}</dt><dd>{{ f.cantidad }}</dd></div></dl>
+  </section>
+</ng-container>

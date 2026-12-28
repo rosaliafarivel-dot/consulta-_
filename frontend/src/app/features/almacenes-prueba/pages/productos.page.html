@@ -1,0 +1,46 @@
+<div class="alp-cabeza">
+  <div><h1>Productos</h1><p>{{ productos.length }} en la lista</p></div>
+  <button type="button" class="alp-boton principal" *ngIf="opera" (click)="nuevo()">Nuevo producto</button>
+</div>
+<form class="alp-tarjeta" *ngIf="editando as p" (ngSubmit)="guardarProducto()">
+  <h2>{{ p.id ? 'Editar producto' : 'Nuevo producto' }}</h2>
+  <div class="alp-campos">
+    <label>Código<input name="codigo" [(ngModel)]="p.codigo" maxlength="80" required></label>
+    <label>Producto<input name="nombre" [(ngModel)]="p.nombre" maxlength="180" required></label>
+    <label>Unidad<input name="unidad" [(ngModel)]="p.unidad" maxlength="40" required placeholder="Caja, unidad, litro…"></label>
+    <label>Familia/Partida<input name="partida" [(ngModel)]="p.partida" maxlength="80" required list="alp-partidas"></label>
+    <label>Precio unitario (Bs)<input name="precio" type="number" min="0" step="0.01" [(ngModel)]="p.precio"></label>
+    <datalist id="alp-partidas"><option *ngFor="let x of partidas" [value]="x"></option></datalist>
+    <div class="alp-acciones ancho"><button type="submit" class="alp-boton principal" [disabled]="guardando">Guardar</button><button type="button" class="alp-boton" (click)="editando = null">Cancelar</button></div>
+  </div>
+</form>
+<form class="alp-tarjeta" *ngIf="minimo as m" (ngSubmit)="guardarMinimo()">
+  <h2>Mínimo de reposición · {{ m.producto.nombre }}</h2>
+  <div class="alp-filtros">
+    <label>Avisar cuando queden<input name="minimo" type="number" min="0" step="0.001" [(ngModel)]="m.valor" placeholder="Vacío: sin aviso"></label>
+    <button type="submit" class="alp-boton principal" [disabled]="guardando">Guardar</button><button type="button" class="alp-boton" (click)="minimo = null">Cancelar</button>
+  </div>
+</form>
+<form class="alp-filtros" (ngSubmit)="cargar()">
+  <label class="crece">Buscar<input name="q" type="search" [(ngModel)]="q" placeholder="Código, producto o partida"></label>
+  <label>Familia/Partida<select name="partida" [(ngModel)]="partida" (ngModelChange)="cargar()"><option value="">Todas</option><option *ngFor="let x of partidas" [value]="x">{{ x }}</option></select></label>
+  <button type="submit" class="alp-boton">Buscar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!productos.length" icono="cube-outline" titulo="No hay productos con esa búsqueda"></app-empty-state>
+  <div class="alp-tabla" *ngIf="productos.length"><table>
+    <thead><tr><th>Código</th><th>Producto</th><th>Unidad</th><th>Familia/Partida</th><th class="num">Precio (Bs)</th><th class="num">Existencia</th><th class="num">Valor (Bs)</th><th class="num">Mínimo</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let p of productos">
+      <td>{{ p.codigo }}</td><td>{{ p.nombre }}</td><td>{{ p.unidad }}</td><td>{{ p.partida }}</td><td class="num">{{ p.precio | number:'1.2-2' }}</td>
+      <td class="num">{{ p.existencia | number:'1.0-3' }}</td><td class="num">{{ p.valor | number:'1.2-2' }}</td><td class="num">{{ p.stock_minimo === null ? '—' : (p.stock_minimo | number:'1.0-3') }}</td>
+      <td><div class="alp-acciones">
+        <a class="alp-boton chico" routerLink="/almacenes-prueba/kardex" [queryParams]="{ producto: p.id }">Kardex</a>
+        <button type="button" class="alp-boton chico" *ngIf="opera" (click)="editar(p)">Editar</button>
+        <button type="button" class="alp-boton chico" *ngIf="opera && ctx.permisos.admin" (click)="editarMinimo(p)">Mínimo</button>
+        <button type="button" class="alp-boton chico peligro" *ngIf="opera" [disabled]="guardando" (click)="eliminar(p)">Eliminar</button>
+      </div></td>
+    </tr></tbody>
+  </table></div>
+</ng-container>
