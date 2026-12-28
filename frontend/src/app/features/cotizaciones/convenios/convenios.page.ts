@@ -1,5 +1,5 @@
 import { AuthService } from '../../../core/services/auth.service';
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom, forkJoin } from 'rxjs';
@@ -57,7 +57,7 @@ export class ConveniosPage implements OnInit, OnDestroy {
   empresaSeleccionada: Empresa | null = null;
   cargandoEmpresas = false;
 
-  vista: 'listado' | 'nuevo-convenio' | 'habilitar-planillas' | 'coactiva' = 'habilitar-planillas';
+  vista: 'listado' | 'nuevo-convenio' | 'habilitar-planillas' | 'pasados-coactivo' | 'coactiva' = 'habilitar-planillas';
 
   // Filtros del listado
   filtroEmpresaId: number | 'todas' = 'todas';
@@ -188,12 +188,35 @@ export class ConveniosPage implements OnInit, OnDestroy {
     habilitado: boolean;
     avisoAfiliacionesConfirmado: boolean;
     mesesHabilitados: string[];
+    habilitadoEn?: string | null;
+    expiraEn?: string | null;
+    plazoVencido?: boolean;
     fechaHabilitacion: string | null;
     habilitadoPor: string;
     observaciones: string;
     cotBloqueado: boolean;
     todasCuotasPagadas: boolean;
   } | null = null;
+
+  get fechaVencimientoHabilitacionTexto(): string {
+    const expira = this.habilitacionEmpresaActual?.expiraEn;
+    if (!expira) return '';
+    const d = new Date(expira);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  get tiempoRestanteHabilitacion(): string {
+    const expira = this.habilitacionEmpresaActual?.expiraEn;
+    if (!expira) return '';
+    const diffMs = new Date(expira).getTime() - Date.now();
+    if (diffMs <= 0) return 'Vencido';
+    const totalMin = Math.floor(diffMs / 60000);
+    const horas = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    return `${horas}h ${mins}m restantes`;
+  }
   avisoAfiliacionesCheck = false;
   observacionesHabilitacion = '';
   guardandoHabilitacion = false;
@@ -875,6 +898,56 @@ export class ConveniosPage implements OnInit, OnDestroy {
     this.vista = 'coactiva';
     this.cargarTitulosCoactivos();
 
+  }
+
+  abrirPasadosCoactivo(): void {
+    this.vista = 'pasados-coactivo';
+    this.convenioSeleccionado = null;
+    this.cargarConvenios();
+    this.cargarTitulosCoactivos();
+  }
+
+  get conveniosPasadosACoactivo(): Array<{
+    convenio: ConvenioPago;
+    empresaNombre: string;
+    numeroPatronal: string;
+    numeroConvenio: string;
+    motivo: string;
+    fechaPase: string | Date | null;
+    saldoAdeudado: number;
+    informe: InformeProcesoCoactivo | null;
+  }> {
+    const estadosIncumplidos = new Set(['RESUELTO', 'INCUMPLIDO', 'RESCINDIDO', 'EN_COACTIVO', 'COACTIVO']);
+    return this.conveniosRegistrados
+      .filter(c => estadosIncumplidos.has(String(c.cvp_estado || '').toUpperCase()))
+      .map(c => {
+        const empresaId = Number(c.cvp_empresa_id);
+        const emp = this.empresas.find(e => Number(e.mpr_id) === empresaId);
+        const informe = this.informesCoactivos.find(inf => Number(inf.empresaId) === empresaId) || null;
+        const meta = c.metadataAmortizacion;
+        const motivoRaw = String(informe?.observaciones || c.observaciones || '').trim();
+        const motivo = motivoRaw && !motivoRaw.startsWith('{')
+          ? motivoRaw
+          : 'Incumplimiento de cuota vencida sin extensión o mes regular posterior en mora';
+        return {
+          convenio: c,
+          empresaNombre: emp?.mpr_razon_social || meta?.empresaNombre || this.obtenerNombreEmpresa(empresaId),
+          numeroPatronal: meta?.numeroPatronal || emp?.mpr_numero_patronal || '—',
+          numeroConvenio: c.cvp_numero_convenio,
+          motivo,
+          fechaPase: informe?.fechaEmision || c.cvp_fecha_suscripcion || null,
+          saldoAdeudado: Number(informe?.montoCoactivo ?? c.cvp_saldo_insoluto ?? 0),
+          informe,
+        };
+      });
+  }
+
+  verImprimirInformeLegal(fila: { convenio: ConvenioPago; informe: InformeProcesoCoactivo | null }): void {
+    if (fila.informe) {
+      this.imprimirInformeCoactivoPdf(fila.informe);
+      return;
+    }
+    this.imprimirInformeTecnicoPdf(fila.convenio);
   }
 
   precargarMontoCoactivaEmpresa(): void {
@@ -2342,6 +2415,13 @@ export class ConveniosPage implements OnInit, OnDestroy {
     this.pagoCuotaActualizadaBs = Number((cuotaUfv * ufvDep).toFixed(2));
     this.pagoDiferenciaUfvBs = Number((this.pagoCuotaActualizadaBs - Number(this.cuotaEnPago.totalCuota)).toFixed(2));
     this.pagoMonto = this.pagoCuotaActualizadaBs;
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarModalPagoCuotaConEscape(): void {
+    if (this.cuotaEnPago) {
+      this.cancelarPagoCuota();
+    }
   }
 
   cancelarPagoCuota(): void {

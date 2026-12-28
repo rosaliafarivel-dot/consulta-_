@@ -1,1 +1,16 @@
-{}
+{
+  "18": {
+    "empresaId": 18,
+    "empresaNombre": "Demo Coactivo Servicios S.A.",
+    "nit": "990010003",
+    "habilitado": true,
+    "avisoAfiliacionesConfirmado": true,
+    "mesesHabilitados": [
+      "Octubre 2026"
+    ],
+    "cotBloqueado": true,
+    "fechaHabilitacion": "2026-12-28T15:47:15.762Z",
+    "habilitadoPor": "Funcionario Cotizaciones",
+    "observaciones": ""
+  }
+}

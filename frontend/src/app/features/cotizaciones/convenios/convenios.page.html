@@ -31,59 +31,74 @@
         <ion-icon name="cash-outline"></ion-icon>
         Recepción de Pagos
       </button>
-      <button type="button" *ngIf="puedeCobrar" [attr.aria-current]="vista === 'coactiva' ? 'page' : null" (click)="abrirVistaCoactiva()"><ion-icon name="documents-outline"></ion-icon>Cobranza coactiva</button>
+      <button
+        type="button"
+        [attr.aria-current]="vista === 'pasados-coactivo' ? 'page' : null"
+        (click)="abrirPasadosCoactivo()">
+        <ion-icon name="warning-outline"></ion-icon>
+        Pasados a Informe Coactivo
+      </button>
     </nav>
   </div>
 
-  <section class="cobranza" *ngIf="vista === 'coactiva' && puedeCobrar">
-    <div class="cabecera-cobranza">
-      <h2>Cobranza coactiva</h2>
-      <button type="button" (click)="cargarTitulosCoactivos()" [disabled]="cargandoCoactiva">Actualizar</button>
-    </div>
-    <p>Seleccione una empresa para consultar sus documentos. En el detalle de cada período podrá revisar la deuda y emitir el documento que corresponda.</p>
-    <app-selector-empleador [empresas]="empresas" [resumen]="resumenMoraPorEmpresa" [todas]="true"
-      [seleccionado]="coactivaEmpresa?.mpr_id" [cargando]="cargandoEmpresas"
-      (seleccion)="coactivaEmpresa = $event" (limpiar)="coactivaEmpresa = null"></app-selector-empleador>
-    <a class="ir-periodos" routerLink="/cotizaciones/reportes-generales/detalle-mora"
-      [queryParams]="{ empresaId: coactivaEmpresa?.mpr_id, vista: 'periodos' }">
-      {{ coactivaEmpresa ? 'Revisar períodos y emitir documentos' : 'Abrir detalle de mora' }} →
-    </a>
-    <p role="alert" *ngIf="errorTitulos">{{ errorTitulos }}</p>
-    <p role="status" *ngIf="cargandoCoactiva">Consultando documentos…</p>
-    <ng-container *ngIf="!cargandoCoactiva && !errorTitulos">
-      <div *ngFor="let grupo of titulosVisibles; trackBy: identificarGrupo">
-        <h3>{{ grupo.titulo }} ({{ grupo.filas.length }})</h3>
-        <p *ngIf="!grupo.filas.length">Sin documentos registrados.</p>
-        <div class="tabla-titulos" *ngIf="grupo.filas.length">
-          <table>
-            <thead><tr><th>Documento y empresa</th><th>Emisión</th><th>Monto (Bs)</th><th>Estado</th><th>Acciones</th></tr></thead>
-            <tbody><tr *ngFor="let fila of grupo.filas; trackBy: identificarDocumento">
-              <td><strong>{{ fila.numero }}</strong><br>{{ obtenerNombreEmpresa(fila.empresaId) }}</td>
-              <td>{{ fila.fecha | date:'dd/MM/yyyy':'UTC' }}</td>
-              <td>{{ fila.monto | number:'1.2-2':'es' }}</td><td>{{ fila.estado }}</td>
-              <td>
-                <a routerLink="/cotizaciones/reportes-generales/detalle-mora" [queryParams]="{ empresaId: fila.empresaId, vista: 'notas' }">Ver detalle</a>
-                <ng-container *ngIf="fila.aviso as aviso">
-                  <button *ngIf="aviso.tieneArchivoFirmado" type="button" (click)="verPdfFirmadoNotaAviso(aviso)">Ver PDF</button>
-                  <ng-container *ngIf="!aviso.tieneArchivoFirmado">
-                    <button type="button" [disabled]="subiendoPdfId !== null" (click)="pdfAviso.click()">Adjuntar PDF firmado</button>
-                    <input hidden type="file" accept="application/pdf" #pdfAviso (change)="alSeleccionarPdfNotaAviso(aviso, $event)">
-                  </ng-container>
-                </ng-container>
-                <ng-container *ngIf="fila.cargo as cargo">
-                  <button *ngIf="cargo.tieneArchivoFirmado" type="button" (click)="verPdfFirmadoNotaCargo(cargo)">Ver PDF</button>
-                  <ng-container *ngIf="!cargo.tieneArchivoFirmado">
-                    <button type="button" [disabled]="subiendoPdfId !== null" (click)="pdfCargo.click()">Adjuntar PDF firmado</button>
-                    <input hidden type="file" accept="application/pdf" #pdfCargo (change)="alSeleccionarPdfNotaCargo(cargo, $event)">
-                  </ng-container>
-                </ng-container>
-              </td>
-            </tr></tbody>
-          </table>
+  <!-- ================================================== -->
+  <!-- VISTA 4: CONVENIOS PASADOS A INFORME COACTIVO      -->
+  <!-- ================================================== -->
+  <ng-container *ngIf="vista === 'pasados-coactivo'">
+    <div class="judicial-selector-card">
+      <div class="js-header" style="margin-bottom: 12px; gap: 10px; flex-wrap: wrap;">
+        <div>
+          <strong style="font-size: 16px; display: block;">Pasados a Informe Coactivo ({{ conveniosPasadosACoactivo.length }})</strong>
+          <small style="color: var(--text-secondary);">
+            Empresas cuyo Plan de Pagos se incumplió (cuota vencida sin extensión o mes regular posterior en mora) y pasaron automáticamente a Informe Coactivo. El pago de cuotas permanece bloqueado.
+          </small>
         </div>
+        <ion-button size="small" fill="outline" color="primary" (click)="abrirPasadosCoactivo()" [disabled]="cargandoCoactiva">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          Actualizar
+        </ion-button>
       </div>
-    </ng-container>
-  </section>
+
+      <div class="empty-state" *ngIf="conveniosPasadosACoactivo.length === 0" style="padding: 28px 16px;">
+        <ion-icon name="checkmark-circle-outline"></ion-icon>
+        <p>No hay empresas con Plan de Pagos incumplido ni derivadas a Informe Coactivo.</p>
+      </div>
+
+      <div class="table-responsive" *ngIf="conveniosPasadosACoactivo.length > 0">
+        <table class="custom-table compact-detail-table">
+          <thead>
+            <tr>
+              <th>Empresa / N° Patronal</th>
+              <th>N° de Convenio</th>
+              <th>Motivo del incumplimiento</th>
+              <th>Fecha de pase a Coactivo</th>
+              <th class="text-right">Saldo adeudado</th>
+              <th class="text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of conveniosPasadosACoactivo">
+              <td>
+                <strong>{{ fila.empresaNombre }}</strong>
+                <div style="font-size: 11.5px; color: var(--text-secondary);">N° Patronal: {{ fila.numeroPatronal }}</div>
+              </td>
+              <td><strong>{{ fila.numeroConvenio }}</strong></td>
+              <td>{{ fila.motivo }}</td>
+              <td>{{ fila.fechaPase ? (fila.fechaPase | date:'dd/MM/yyyy':'UTC') : '—' }}</td>
+              <td class="text-right"><strong>Bs {{ fila.saldoAdeudado | number:'1.2-2' }}</strong></td>
+              <td class="text-center">
+                <ion-button size="small" fill="outline" color="warning" (click)="verImprimirInformeLegal(fila)">
+                  <ion-icon slot="start" name="print-outline"></ion-icon>
+                  Ver / Imprimir Informe Legal
+                </ion-button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+
   <p class="aviso-carga" *ngIf="errorEmpresas || errorResumen" role="alert">{{ errorEmpresas || errorResumen }} <button type="button" (click)="cargarEmpresas(); cargarResumenMoraEmpresas()">Reintentar</button></p>
   <!-- ========================================== -->
   <!-- VISTA 1: LISTADO DE CONVENIOS Y ACCIONES  -->
@@ -402,8 +417,17 @@
         </div>
       </div>
 
-      <!-- Formulario de Registro de Pago de una Cuota con Actualización UFV (Ley 2434) -->
-      <div class="pago-cuota-box" *ngIf="cuotaEnPago && vistaDetalleConvenio === 'cuotas'">
+      <!-- Modal centrado: Registro de Pago de una Cuota con Actualización UFV (Ley 2434) -->
+      <div
+        *ngIf="cuotaEnPago && vistaDetalleConvenio === 'cuotas'"
+        role="dialog"
+        aria-modal="true"
+        style="position: fixed; inset: 0; z-index: 1250; background: rgba(15, 23, 42, 0.72); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto;"
+        (click)="cancelarPagoCuota()">
+        <div
+          class="pago-cuota-box"
+          style="width: min(860px, 96vw); max-height: 90vh; overflow-y: auto; margin: 0; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);"
+          (click)="$event.stopPropagation()">
         <div class="pago-cuota-header">
           <div>
             <h3>Registrar Pago y Actualización UFV — Cuota #{{ cuotaEnPago.numeroCuota }} (Ley 2434)</h3>
@@ -527,6 +551,7 @@
               Confirmar Pago de Cuota #{{ cuotaEnPago.numeroCuota }}
             </span>
           </ion-button>
+        </div>
         </div>
       </div>
 
@@ -824,7 +849,7 @@
       <div class="excel-sheet-header">
         <p class="esh-eyebrow">CONVENIOS / PLANILLAS DE ENDEUDAMIENTO</p>
         <h2 class="esh-title">Habilitar Planillas de Endeudamiento</h2>
-        <p class="esh-subtitle">Habilita al empleador para subir solo sus planillas en mora (con FORM-COT-01 bloqueado).</p>
+        <p class="esh-subtitle">Habilita al empleador por 24 horas para subir solo sus planillas en mora (con FORM-COT-01 bloqueado).</p>
       </div>
 
       <!-- Desplegable colapsable: Indicaciones para el empleador -->
@@ -857,14 +882,24 @@
       <div class="judicial-selector-card">
         <div class="js-header" style="margin-bottom: 10px;">
           <strong>1. Seleccionar Empresa en Mora</strong>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
             <span
               *ngIf="habilitacionEmpresaActual?.habilitado"
               style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--status-success) 16%, transparent); color: var(--status-success);">
               ✓ Empleador Habilitado · COT-01 Bloqueado
             </span>
             <span
-              *ngIf="empresaSeleccionada && !habilitacionEmpresaActual?.habilitado"
+              *ngIf="habilitacionEmpresaActual?.habilitado && fechaVencimientoHabilitacionTexto"
+              style="font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--status-warning) 16%, transparent); color: var(--status-warning);">
+              Plazo 24h: vence el {{ fechaVencimientoHabilitacionTexto }} · {{ tiempoRestanteHabilitacion }}
+            </span>
+            <span
+              *ngIf="empresaSeleccionada && habilitacionEmpresaActual?.plazoVencido"
+              style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--status-danger) 16%, transparent); color: var(--status-danger);">
+              Plazo vencido (24h)
+            </span>
+            <span
+              *ngIf="empresaSeleccionada && !habilitacionEmpresaActual?.habilitado && !habilitacionEmpresaActual?.plazoVencido"
               style="font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); color: var(--text-secondary);">
               Sin habilitar
             </span>
@@ -891,7 +926,7 @@
               [disabled]="guardandoHabilitacion || periodosEnMoraLista.length === 0"
               (click)="abrirModalHabilitarEmpleador()">
               <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
-              {{ habilitacionEmpresaActual?.habilitado ? 'Reconfirmar Habilitación' : 'Habilitar Empleador' }}
+              {{ (habilitacionEmpresaActual?.habilitado || habilitacionEmpresaActual?.plazoVencido) ? 'Reconfirmar Habilitación' : 'Habilitar Empleador' }}
             </ion-button>
             <ion-button
               *ngIf="habilitacionEmpresaActual?.habilitado"

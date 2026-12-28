@@ -5009,11 +5009,20 @@ function ordenarMesesCronologico(lista = []) {
     .map(item => item.label);
 }
 
+const PLAZO_HABILITACION_HORAS = 24;
+const PLAZO_HABILITACION_MS = PLAZO_HABILITACION_HORAS * 60 * 60 * 1000;
+
 async function obtenerHabilitacionPlanillasEmpresa(empresaId) {
   const empId = enteroPositivo(empresaId, 'empresaId');
   const mapa = leerHabilitacionesPlanillasArchivo();
   const reg = mapa[String(empId)] || null;
-  const habilitado = Boolean(reg?.habilitado);
+  const habilitadoGuardado = Boolean(reg?.habilitado);
+  const habilitadoEn = reg?.habilitadoEn || reg?.fechaHabilitacion || null;
+  const expiraEn = habilitadoGuardado
+    ? (reg?.expiraEn || (habilitadoEn ? new Date(new Date(habilitadoEn).getTime() + PLAZO_HABILITACION_MS).toISOString() : null))
+    : null;
+  const plazoVencido = Boolean(habilitadoGuardado && expiraEn && Date.now() > new Date(expiraEn).getTime());
+  const habilitado = Boolean(habilitadoGuardado && !plazoVencido);
   const convenioVigente = await prisma.convenioPago.findFirst({
     where: { empresaId: empId, estado: { in: ['VIGENTE', 'PAGADO'] } },
     include: { cuotas: true },
@@ -5031,7 +5040,10 @@ async function obtenerHabilitacionPlanillasEmpresa(empresaId) {
     habilitado,
     avisoAfiliacionesConfirmado: Boolean(reg?.avisoAfiliacionesConfirmado),
     mesesHabilitados,
-    fechaHabilitacion: reg?.fechaHabilitacion || null,
+    habilitadoEn,
+    expiraEn,
+    plazoVencido,
+    fechaHabilitacion: habilitadoEn,
     habilitadoPor: reg?.habilitadoPor || '',
     observaciones: reg?.observaciones || '',
     cotBloqueado: !todasPagadas,
@@ -5057,6 +5069,10 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
     mesesHabilitados = ordenarMesesCronologico([...mesesHabilitados, ...adeudados.labels]);
   }
 
+  const ahora = new Date();
+  const habilitadoEn = habilitado ? ahora.toISOString() : null;
+  const expiraEn = habilitado ? new Date(ahora.getTime() + PLAZO_HABILITACION_MS).toISOString() : null;
+
   const mapa = leerHabilitacionesPlanillasArchivo();
   const registro = {
     empresaId: empId,
@@ -5066,7 +5082,10 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
     avisoAfiliacionesConfirmado: Boolean(datos.avisoAfiliacionesConfirmado),
     mesesHabilitados,
     cotBloqueado: true,
-    fechaHabilitacion: habilitado ? new Date().toISOString() : null,
+    habilitadoEn,
+    expiraEn,
+    plazoVencido: false,
+    fechaHabilitacion: habilitadoEn,
     habilitadoPor: req?.usuario?.nombre || req?.usuario?.usuario || 'Funcionario Cotizaciones',
     observaciones: textoOpcional(datos.observaciones) || '',
   };
@@ -5078,6 +5097,13 @@ async function configurarHabilitacionPlanillasEmpresa(datos = {}, req = null) {
 async function subirPlanillaEndeudamientoPortal(empresaIdParam, payload = {}) {
   const empresaId = enteroPositivo(empresaIdParam, 'empresaId');
   const hab = await obtenerHabilitacionPlanillasEmpresa(empresaId);
+  if (hab?.plazoVencido) {
+    throw new ApiError(
+      403,
+      'plazo_habilitacion_vencido',
+      'El plazo de 24 horas para subir planillas de endeudamiento venció. Acuda nuevamente al funcionario de Cotizaciones para reconfirmar la habilitación.'
+    );
+  }
   if (!hab?.habilitado) {
     throw new ApiError(
       403,
