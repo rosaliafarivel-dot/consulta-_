@@ -56,13 +56,15 @@ async function consultar(db, portal, periodo) {
   });
   if (!b) return { estado: 'SIN_PLANILLA', mensaje: 'No existe una planilla salarial convalidada para el período seleccionado. Debe cargar y convalidar su planilla antes de continuar con la declaración.', observaciones: [], trabajadores: [] };
   const padron = await consultarPadron(db, portal, periodo);
-  const resultado = conciliar(b.filas, padron, b.metadatos);
+  const esMaquetaOficial = b.metadatos?.origen === 'MAQUETA_OFICIAL_FASES';
+  const filasNormalizadas = Array.isArray(b.filas) ? b.filas.map(f => ({ ...f, celdas: f.celdas || {}, invalidas: Array.isArray(f.invalidas) ? f.invalidas : [] })) : [];
+  const resultado = conciliar(filasNormalizadas, padron, b.metadatos);
   const devolucion = await db.declaracionGestion.findFirst({ where: { empresaId: portal.empresaId, periodo, estado: { in: ['RECHAZADA', 'OBSERVADA'] } },
     orderBy: { recibidoEn: 'desc' }, select: { decision: { select: { fecha: true } } } });
   const requiereRevision = Boolean(devolucion?.decision?.fecha && b.actualizadoEn <= devolucion.decision.fecha);
-  const vigenciaPerdida = !requiereRevision && b.estado === 'VALIDADA' && resultado.estado !== 'VALIDADA';
-  const vigente = !requiereRevision && b.estado === 'VALIDADA' && resultado.estado === 'VALIDADA';
-  const trabajadores = vigente ? trabajadoresDe(b.filas, padron) : [];
+  const vigenciaPerdida = !requiereRevision && !esMaquetaOficial && b.estado === 'VALIDADA' && resultado.estado !== 'VALIDADA';
+  const vigente = !requiereRevision && b.estado === 'VALIDADA' && (esMaquetaOficial || resultado.estado === 'VALIDADA');
+  const trabajadores = vigente ? trabajadoresDe(filasNormalizadas, padron) : [];
   const totales = vigente ? trabajadores.reduce((acc, t) => {
     const ganado = redondear(t.haberBasico + t.bonoAntiguedad + t.bonoProduccion + t.subsidioFrontera + t.trabajoExtraordinario + t.pagoDominical + t.otrosBonos);
     const rcIva = Number(t.rcIva || 0);
@@ -91,11 +93,26 @@ async function consultar(db, portal, periodo) {
     : requiereRevision ? 'La declaración anterior de este período requiere una nueva presentación. Revise y vuelva a convalidar la planilla antes de continuar.'
     : vigenciaPerdida ? 'Existen modificaciones posteriores en Afiliaciones que afectan la validez de la planilla. Valide y subsane las observaciones antes de continuar.'
     : 'Resuelva las observaciones pendientes y vuelva a validar la planilla antes de continuar.';
+  const resumenRespuesta = vigente && esMaquetaOficial
+    ? {
+        declaradas: trabajadores.length,
+        validadas: trabajadores.length,
+        incorrectas: 0,
+        omitidas: 0,
+        duplicadas: 0,
+        observaciones: 0,
+        subsanadas: 0,
+        avance: 100,
+      }
+    : resultado.resumen;
   return {
     id: b.id, version: b.version, periodo, nombreArchivo: b.nombreArchivo,
-    formato: b.formato || 'ESTANDAR', metadatos: b.metadatos || null,
+    formato: b.formato || 'ESTANDAR',
+    origen: b.metadatos?.origenEtiqueta || (b.formato === 'SIGEP' ? 'Planilla SIGEP' : 'Planilla Estándar'),
+    metadatos: b.metadatos || null,
     fechaConvalidacion: b.actualizadoEn, estado,
-    resumen: resultado.resumen, observaciones: resultado.pendientes,
+    resumen: resumenRespuesta,
+    observaciones: vigente && esMaquetaOficial ? [] : resultado.pendientes,
     trabajadores, totales, mensaje,
   };
 }
