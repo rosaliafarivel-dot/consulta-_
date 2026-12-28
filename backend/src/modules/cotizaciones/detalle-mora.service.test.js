@@ -202,7 +202,9 @@ test('programa la evaluación y liquidación diaria en Bolivia con escalamiento 
   const avanzar = jest.spyOn(servicio, 'avanzarEtapasAutomaticas').mockResolvedValue({ empresas: 0, avisos: 0, cargos: 0, informes: 0 });
   const consultar = jest.spyOn(servicio, 'actualizarTodas').mockResolvedValue([]);
   const agenda = jest.spyOn(require('node-cron'), 'schedule').mockImplementation((_, ejecutar) => ({ ejecutar }));
+  const prevAuto = process.env.MORA_ESCALAMIENTO_AUTO;
   try {
+    process.env.MORA_ESCALAMIENTO_AUTO = '1';
     const tarea = require('./mora.scheduler').iniciarCortesMora();
     expect(agenda).toHaveBeenCalledWith('5 0 * * *', expect.any(Function), { timezone: 'America/La_Paz', noOverlap: true });
     await Promise.resolve();
@@ -211,7 +213,16 @@ test('programa la evaluación y liquidación diaria en Bolivia con escalamiento 
     await tarea.ejecutar();
     expect(avanzar).toHaveBeenCalledTimes(2);
     expect(consultar).toHaveBeenCalledTimes(2);
+
+    process.env.MORA_ESCALAMIENTO_AUTO = '0';
+    const tareaPausada = require('./mora.scheduler').iniciarCortesMora();
+    await Promise.resolve();
+    await tareaPausada.ejecutar();
+    expect(avanzar).toHaveBeenCalledTimes(2);
+    expect(consultar).toHaveBeenCalledTimes(2);
   } finally {
+    if (prevAuto === undefined) delete process.env.MORA_ESCALAMIENTO_AUTO;
+    else process.env.MORA_ESCALAMIENTO_AUTO = prevAuto;
     avanzar.mockRestore();
     consultar.mockRestore();
     agenda.mockRestore();
