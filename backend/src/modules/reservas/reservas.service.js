@@ -14,6 +14,7 @@ function normalizarEspecialidad(valor) {
 
 function requiereHojaReferencia(especialidad) {
   if (!especialidad) return false;
+  if (esMedicinaGeneralOFamiliar(especialidad)) return false;
   const codigo = normalizarEspecialidad(especialidad.codigo).replace(/[^a-z0-9]/g, '');
   const nombre = normalizarEspecialidad(especialidad.nombre);
   const exentas = new Set(['odo', 'ped', 'gin', 'obs', 'eme', 'emergencia', 'emergencias']);
