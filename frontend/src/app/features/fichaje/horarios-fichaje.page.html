@@ -1,0 +1,11 @@
+<div class="fichaje-topbar">
+  <strong>Horarios Médicos y Cupos Extraordinarios</strong>
+  <div class="acciones">
+    <ion-button size="small" [fill]="vista === 'planificacion' ? 'solid' : 'outline'" (click)="vista = 'planificacion'">Bloques y horarios</ion-button>
+    <ion-button size="small" [fill]="vista === 'extra' ? 'solid' : 'outline'" (click)="vista = 'extra'">Cupos extraordinarios</ion-button>
+  </div>
+</div>
+<div class="fichaje-stage">
+  <app-planificacion *ngIf="vista === 'planificacion'"></app-planificacion>
+  <app-cupos-extra *ngIf="vista === 'extra'" [coordinacion]="true"></app-cupos-extra>
+</div>
