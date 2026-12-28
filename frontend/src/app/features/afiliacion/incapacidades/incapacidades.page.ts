@@ -54,6 +54,10 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
   get maternidad(): boolean {
     return this.catalogo?.contingencias.find(c => c.id === this.form.tipoContingenciaId)?.codigo === 'MATERNIDAD';
   }
+  get cotizacionesMinimasPrestacion(): number | null {
+    if (!this.form.tipoContingenciaId) return null;
+    return this.maternidad ? 4 : 2;
+  }
   get extraordinario(): boolean {
     return this.catalogo?.contingencias.find(c => c.id === this.form.tipoContingenciaId)?.codigo === 'RIESGO_EXTRAORDINARIO';
   }
@@ -333,11 +337,14 @@ export class IncapacidadesPage implements OnInit, OnDestroy {
     const fecha = momento.toLocaleDateString('es-BO', { ...zona, day: '2-digit', month: '2-digit', year: 'numeric' });
     const hora = momento.toLocaleTimeString('es-BO', { ...zona, hour: '2-digit', minute: '2-digit', hour12: false });
     const usuario = this.auth.obtenerSesion()?.usuario;
+    const medico = item.medico;
     return [
       'CAJA DE SALUD DE CAMINOS Y R.A.',
       `Certificado: ${item.numeroFormulario || item.numeroCertificado}`,
       `Asegurado: ${item.asegurado?.nombreCompleto || '—'}`,
       `Matrícula: ${item.asegurado?.matricula || '—'}`,
+      `Médico emisor: ${[medico?.nombre, medico?.apellidoPaterno, medico?.apellidoMaterno].filter(Boolean).join(' ') || '—'}`,
+      `Registro profesional: ${medico?.registroProfesional || '—'}`,
       `Generado por: ${[usuario?.srs_nombre, usuario?.srs_apellido].filter(Boolean).join(' ') || '—'}`,
       `Fecha: ${fecha}`,
       `Hora: ${hora}`,

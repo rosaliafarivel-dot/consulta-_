@@ -17,7 +17,7 @@ const ExcelJS = require('exceljs');
  * afiliación de su titular. Ver `personas/paciente.mapper.js`.
  */
 
-const ESTADOS = ['REGISTRADA', 'ANULADA'];
+const ESTADOS = ['PENDIENTE', 'REGISTRADA', 'ANULADA'];
 
 const soloFecha = (v) => new Date(`${String(v).slice(0, 10)}T00:00:00.000Z`);
 const texto = (v) => {
@@ -136,6 +136,126 @@ async function crear(datos, req) {
   return definicion.tipo === 'TITULAR'
     ? crearDeTitular({ datos, personaId, hecho, presentacion, documentos }, req)
     : crearDeBeneficiario({ datos, personaId, hecho, presentacion, documentos }, req);
+}
+
+/** Consulta Externa inicia una solicitud pendiente; Vigencia la valida. */
+async function solicitarValidacion(datos, req) {
+  const definicion = validar(datos);
+  if (definicion.tipo !== 'TITULAR') {
+    throw new ApiError(400, 'tipo_baja_invalido', 'La desvinculación laboral desde Consulta Externa solo aplica a titulares');
+  }
+  const personaId = Number(datos.personaId);
+  const persona = await prisma.persona.findUnique({ where: { id: personaId } });
+  if (!persona) throw new ApiError(404, 'persona_no_encontrada', 'La persona no existe');
+
+  const documentos = Array.isArray(datos.documentos) ? datos.documentos : [];
+  const faltantes = reglas.requisitosFaltantes(datos.causal, documentos.map((x) => x.tipoDocumento));
+  if (faltantes.length) {
+    throw new ApiError(400, 'requisitos_incompletos', `Faltan documentos obligatorios: ${faltantes.join(', ')}`);
+  }
+
+  const hecho = soloFecha(datos.fechaHechoGenerador);
+  const presentacion = datos.fechaPresentacion ? soloFecha(datos.fechaPresentacion) : soloFecha(new Date().toISOString());
+  let afiliacion = null;
+  let relacion = null;
+  if (definicion.tipo === 'TITULAR') {
+    afiliacion = await prisma.afiliacion.findFirst({ where: { personaId, fechaFin: null, estado: 'ACTIVA' } });
+    if (!afiliacion) throw new ApiError(409, 'sin_afiliacion_vigente', 'El titular no tiene una afiliación vigente para desvincular');
+    if (hecho < afiliacion.fechaInicio) throw new ApiError(400, 'fecha_invalida', 'La baja no puede ser anterior al inicio de la afiliación');
+  } else {
+    relacion = await prisma.relacionFamiliar.findFirst({ where: { beneficiarioPersonaId: personaId, fechaFin: null } });
+    if (!relacion) throw new ApiError(409, 'sin_relacion_vigente', 'La persona no figura como beneficiaria vigente');
+  }
+
+  const baja = await prisma.baja.create({ data: {
+    personaId,
+    tipo: definicion.tipo,
+    causal: datos.causal,
+    causalDetalle: texto(datos.causalDetalle),
+    fechaHechoGenerador: hecho,
+    fechaPresentacion: presentacion,
+    empresaId: afiliacion?.empleadorId ?? null,
+    afiliacionId: afiliacion?.id ?? null,
+    relacionId: relacion?.id ?? null,
+    mesesCotizados: datos.mesesCotizados === '' || datos.mesesCotizados === undefined || datos.mesesCotizados === null
+      ? null : Number(datos.mesesCotizados),
+    observacion: texto(datos.observacion),
+    estado: 'PENDIENTE',
+    usuarioId: req?.usuario?.id ?? null,
+    documentos: { create: documentos.map((d) => documentoDesde(d, personaId)) },
+  } });
+  return obtener(baja.id);
+}
+
+/** Aplica una baja pendiente luego de revisar sus respaldos en Vigencia. */
+async function validarSolicitud(id, req) {
+  const bajaId = Number(id);
+  if (!Number.isSafeInteger(bajaId) || bajaId < 1) throw new ApiError(400, 'baja_invalida', 'Identificador de baja inválido');
+  const aplicacion = await prisma.$transaction(async (tx) => {
+    const baja = await tx.baja.findUnique({ where: { id: bajaId }, include: { documentos: true } });
+    if (!baja) throw new ApiError(404, 'baja_no_encontrada', 'La solicitud de baja no existe');
+    if (baja.estado !== 'PENDIENTE') throw new ApiError(409, 'baja_no_pendiente', 'Sólo se puede validar una solicitud pendiente');
+    const faltantes = reglas.requisitosFaltantes(baja.causal, (baja.documentos ?? []).map((d) => d.tipoDocumento));
+    if (faltantes.length) throw new ApiError(409, 'requisitos_incompletos', `No se puede validar; faltan: ${faltantes.join(', ')}`);
+
+    const reclamada = await tx.baja.updateMany({ where: { id: bajaId, estado: 'PENDIENTE' }, data: { estado: 'REGISTRADA' } });
+    if (reclamada.count !== 1) throw new ApiError(409, 'baja_no_pendiente', 'La solicitud ya fue procesada por otro usuario');
+    if (baja.documentos.length) {
+      await tx.documentoRespaldo.updateMany({
+        where: { bajaId, estadoValidacion: 'PENDIENTE' },
+        data: { estadoValidacion: 'VALIDADO' },
+      });
+    }
+
+    if (baja.tipo === 'TITULAR') {
+      const afiliacion = baja.afiliacionId ? await tx.afiliacion.findUnique({ where: { id: baja.afiliacionId } }) : null;
+      if (!afiliacion || afiliacion.personaId !== baja.personaId || afiliacion.fechaFin || afiliacion.estado !== 'ACTIVA') {
+        throw new ApiError(409, 'afiliacion_cambio', 'La afiliación ya cambió; revise el caso antes de validar la baja');
+      }
+      if (baja.fechaHechoGenerador < afiliacion.fechaInicio) {
+        throw new ApiError(409, 'fecha_invalida', 'La fecha de baja es anterior al inicio de la afiliación');
+      }
+      const cesantiaHasta = reglas.calcularCesantia(baja.fechaHechoGenerador, baja.mesesCotizados);
+      const relaciones = await tx.relacionFamiliar.findMany({ where: { titularPersonaId: baja.personaId, fechaFin: null } });
+      await tx.afiliacion.update({ where: { id: afiliacion.id }, data: {
+        fechaFin: baja.fechaHechoGenerador, estado: 'DESAFILIADA', cesantiaHasta, motivo: motivoDesde(baja),
+      } });
+      await tx.baja.update({ where: { id: baja.id }, data: { cesantiaHasta } });
+      for (const relacion of relaciones) {
+        await tx.relacionFamiliar.update({ where: { id: relacion.id }, data: { fechaFin: baja.fechaHechoGenerador, estado: 'BAJA' } });
+        await tx.baja.create({ data: {
+          personaId: relacion.beneficiarioPersonaId, tipo: 'BENEFICIARIO', causal: 'ARRASTRE_TITULAR',
+          fechaHechoGenerador: baja.fechaHechoGenerador, fechaPresentacion: baja.fechaPresentacion,
+          relacionId: relacion.id, cesantiaHasta, bajaOrigenId: baja.id,
+          observacion: 'Baja por desvinculación del titular', usuarioId: req?.usuario?.id ?? null,
+        } });
+      }
+      return { afiliacionId: afiliacion.id, estadoAnteriorAfiliacion: afiliacion.estado };
+    }
+
+    const relacion = baja.relacionId ? await tx.relacionFamiliar.findUnique({ where: { id: baja.relacionId } }) : null;
+    if (!relacion || relacion.beneficiarioPersonaId !== baja.personaId || relacion.fechaFin) {
+      throw new ApiError(409, 'relacion_cambio', 'El vínculo familiar ya cambió; revise el caso antes de validar la baja');
+    }
+    await tx.relacionFamiliar.update({ where: { id: relacion.id }, data: { fechaFin: baja.fechaHechoGenerador, estado: 'BAJA' } });
+    return { relacionId: relacion.id, estadoAnteriorRelacion: relacion.estado };
+  });
+
+  await auditoria.registrar(req, {
+    operacion: 'VALIDACION', entidad: 'baja', entidadId: bajaId, campo: 'estado',
+    valorAnterior: 'PENDIENTE', valorNuevo: 'REGISTRADA', motivo: 'Solicitud validada en Vigencia de Derechos',
+  });
+  if (aplicacion.afiliacionId) await auditoria.registrar(req, {
+    operacion: 'DESAFILIACION', entidad: 'afiliacion', entidadId: aplicacion.afiliacionId,
+    campo: 'estado', valorAnterior: aplicacion.estadoAnteriorAfiliacion, valorNuevo: 'DESAFILIADA',
+    motivo: 'Solicitud de baja validada en Vigencia de Derechos',
+  });
+  if (aplicacion.relacionId) await auditoria.registrar(req, {
+    operacion: 'BAJA', entidad: 'relacion_familiar', entidadId: aplicacion.relacionId,
+    campo: 'estado', valorAnterior: aplicacion.estadoAnteriorRelacion, valorNuevo: 'BAJA',
+    motivo: 'Solicitud de baja validada en Vigencia de Derechos',
+  });
+  return obtener(bajaId);
 }
 
 /** Baja de titular: cierra su afiliación, fija cesantía y arrastra beneficiarios. */
@@ -300,19 +420,19 @@ async function anular(id, { motivo }, req) {
       data: { estado: 'ANULADA', observacion: texto(motivo) },
     });
 
-    if (baja.afiliacionId) {
+    if (baja.estado !== 'PENDIENTE' && baja.afiliacionId) {
       await tx.afiliacion.update({
         where: { id: baja.afiliacionId },
         data: { fechaFin: null, estado: 'ACTIVA', cesantiaHasta: null, motivo: `Baja anulada: ${texto(motivo)}` },
       });
     }
-    if (baja.relacionId) {
+    if (baja.estado !== 'PENDIENTE' && baja.relacionId) {
       await tx.relacionFamiliar.update({
         where: { id: baja.relacionId },
         data: { fechaFin: null, estado: 'VALIDADA' },
       });
     }
-    for (const arrastrada of baja.arrastradas) {
+    for (const arrastrada of (baja.estado === 'PENDIENTE' ? [] : baja.arrastradas)) {
       await tx.baja.update({
         where: { id: arrastrada.id },
         data: { estado: 'ANULADA', observacion: 'Anulada junto con la baja del titular' },
@@ -327,7 +447,7 @@ async function anular(id, { motivo }, req) {
   });
 
   await auditoria.registrar(req, {
-    operacion: 'ANULACION',
+    operacion: baja.estado === 'PENDIENTE' ? 'RECHAZO' : 'ANULACION',
     entidad: 'baja',
     entidadId: baja.id,
     campo: 'estado',
@@ -599,6 +719,6 @@ async function reporteCorrelativos({ gestion, mes, dia, tipo = 'todos' }) {
 }
 
 module.exports = {
-  reporteCorrelativos, listar, obtener, catalogo, crear, anular, vencimientos, prorrogarPorEstudios,
+  reporteCorrelativos, listar, obtener, catalogo, crear, solicitarValidacion, validarSolicitud, anular, vencimientos, prorrogarPorEstudios,
   mapBaja, ESTADOS,
 };

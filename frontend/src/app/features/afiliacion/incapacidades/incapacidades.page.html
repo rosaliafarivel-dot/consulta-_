@@ -122,6 +122,10 @@
               <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}{{ c.codigo === 'RIESGO_EXTRAORDINARIO' ? ' (REO)' : '' }}</ion-select-option>
             </ion-select>
           </app-form-field>
+          <p class="ayuda" *ngIf="cotizacionesMinimasPrestacion as minimo">
+            Para la prestación de servicios se requieren al menos {{ minimo }} cotizaciones
+            {{ maternidad ? 'en maternidad' : 'para esta contingencia' }}.
+          </p>
           <app-form-field *ngIf="maternidad" label="Etapa de maternidad" [required]="true">
             <ion-select name="etapa" aria-label="Etapa de maternidad" required [(ngModel)]="form.etapaMaternidad">
               <ion-select-option value="PRENATAL">Prenatal</ion-select-option><ion-select-option value="POSNATAL">Posnatal</ion-select-option>

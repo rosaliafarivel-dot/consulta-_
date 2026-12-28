@@ -193,6 +193,7 @@ function mapPaciente(persona) {
     telefono: persona.telefono,
     telefonoMovil: persona.telefonoMovil,
     direccion: persona.direccion,
+    numeroDireccion: persona.numeroDireccion ?? null,
     zona: persona.domicilioZona?.zona ?? null,
     correoContacto: persona.correoContacto,
     nombreContacto: persona.nombreContacto,
@@ -202,6 +203,9 @@ function mapPaciente(persona) {
     parentesco: relacion?.parentesco ?? null,
     titularPersonaId: relacion?.titularPersonaId ?? null,
     titularNombre: relacion?.titular ? nombreCompleto(relacion.titular) : null,
+    titularDireccion: relacion?.titular?.direccion ?? null,
+    titularNumeroDireccion: relacion?.titular?.numeroDireccion ?? null,
+    titularZona: relacion?.titular?.domicilioZona?.zona ?? null,
 
     regional: normalizarRegional(afiliacionPropia?.regional ?? afiliacionDelTitular?.regional ?? afiliacionCerrada?.regional),
     enteGestor: afiliacionPropia?.enteGestor ?? afiliacionCerrada?.enteGestor ?? afiliacionDelTitular?.enteGestor ?? null,
@@ -247,7 +251,12 @@ const INCLUDE_PACIENTE = {
     orderBy: { fechaInicio: 'desc' },
     take: 5,
     include: {
-      titular: { include: { afiliaciones: { orderBy: { fechaInicio: 'desc' }, take: 1 } } },
+      titular: {
+        include: {
+          domicilioZona: { select: { zona: true } },
+          afiliaciones: { orderBy: { fechaInicio: 'desc' }, take: 1 },
+        },
+      },
     },
   },
 };

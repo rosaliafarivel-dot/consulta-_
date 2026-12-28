@@ -27,6 +27,7 @@ import { DataService } from '../../../core/services/data.service';
 import { VacunacionService } from '../../../core/services/vacunacion.service';
 import { calcularImc, edadEnMeses, FilaLms } from '../../../core/utils/antropometria.util';
 import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
+import { AuthService } from '../../../core/services/auth.service';
 
 /** Fila del listado de pacientes admitidos hoy (esperando consulta médica). */
 interface PacienteAtendido {
@@ -57,6 +58,9 @@ export class ConsultaPage implements OnInit {
 
   get enFichaje(): boolean {
     return this.router.url.startsWith('/consulta-externa/fichaje/');
+  }
+  get puedeSolicitarDesvinculacion(): boolean {
+    return ['admin', 'medico'].includes(this.auth.obtenerRolActual()?.rls_codigo ?? '');
   }
   private avisoFaltantesEnviado = false;
 
@@ -118,6 +122,7 @@ export class ConsultaPage implements OnInit {
     private fichas: FichaEspecialidadService,
     private datos: DataService,
     private vacunacion: VacunacionService,
+    private auth: AuthService,
     private router: Router
   ) {}
 
@@ -601,6 +606,14 @@ export class ConsultaPage implements OnInit {
 
   continuarAPrescripcion(): void {
     this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios/prescripcion' : '/consulta-externa/prescripcion']);
+  }
+
+  /** Deriva la desvinculación laboral a su formulario desde la atención cerrada. */
+  registrarDesvinculacion(): void {
+    if (!this.guardado || !this.puedeSolicitarDesvinculacion || !this.paciente || this.paciente.rol !== 'TITULAR') return;
+    this.router.navigate(['/vigencia-derechos/bajas'], {
+      queryParams: { personaId: this.paciente.id, origen: 'consulta-externa' },
+    });
   }
 
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */

@@ -64,6 +64,7 @@ export interface Paciente {
   /** Celular, separado del fijo: es el que sirve para avisos y recordatorios. */
   telefonoMovil?: string | null;
   direccion?: string | null;
+  numeroDireccion?: string | null;
   zona?: string | null;
   correoContacto?: string | null;
   nombreContacto?: string | null;
@@ -74,6 +75,9 @@ export interface Paciente {
   parentesco?: Parentesco | null;
   titularPersonaId?: number | null;
   titularNombre?: string | null;
+  titularDireccion?: string | null;
+  titularNumeroDireccion?: string | null;
+  titularZona?: string | null;
 
   enteGestor?: string | null;
   regional?: string | null;
@@ -110,7 +114,19 @@ export interface Afiliacion {
   /** Salario bruto declarado. null = no declarado, que no es lo mismo que 0. */
   totalGanado?: number | null;
   cargo?: string | null;
-  modalidadContrato?: 'INDEFINIDO' | 'LABORAL_EVENTUAL' | null;
+  modalidadContrato?:
+    | 'INDEFINIDO'
+    | 'LABORAL_EVENTUAL'
+    | 'PLAZO_FIJO'
+    | 'OBRA_DETERMINADA'
+    | 'CONSULTOR_LINEA'
+    | 'CONSULTOR_PRODUCTO'
+    | 'SERVICIOS_PROFESIONALES'
+    | 'INTERINATO'
+    | 'PASANTIA'
+    | 'OTRO'
+    | string
+    | null;
   regional?: string | null;
   fechaInicio: string;
   fechaIngresoTrabajo?: string | null;

@@ -17,8 +17,12 @@ const obtener = asyncHandler(async (req, res) => {
   res.json({ data: await service.obtener(req.params.id) });
 });
 
-const crear = asyncHandler(async (req, res) => {
-  res.status(201).json({ data: await service.crear(req.body || {}, req) });
+const solicitarValidacion = asyncHandler(async (req, res) => {
+  res.status(201).json({ data: await service.solicitarValidacion(req.body || {}, req) });
+});
+
+const validarSolicitud = asyncHandler(async (req, res) => {
+  res.json({ data: await service.validarSolicitud(req.params.id, req) });
 });
 
 const anular = asyncHandler(async (req, res) => {
@@ -29,4 +33,4 @@ const prorrogar = asyncHandler(async (req, res) => {
   res.json({ data: await service.prorrogarPorEstudios(req.params.relacionId, req.body || {}, req) });
 });
 
-module.exports = { listar, catalogo, vencimientos, obtener, crear, anular, prorrogar };
+module.exports = { listar, catalogo, vencimientos, obtener, solicitarValidacion, validarSolicitud, anular, prorrogar };

@@ -63,6 +63,18 @@ export class PersonasPage implements OnInit, OnDestroy {
   readonly expediciones = EXPEDICIONES;
   readonly condiciones = CONDICIONES;
   readonly parentescos = PARENTESCOS;
+  readonly modalidadesContrato = [
+    { valor: 'INDEFINIDO', etiqueta: 'Indefinido' },
+    { valor: 'LABORAL_EVENTUAL', etiqueta: 'Laboral eventual' },
+    { valor: 'PLAZO_FIJO', etiqueta: 'Plazo fijo' },
+    { valor: 'OBRA_DETERMINADA', etiqueta: 'Obra o servicio determinado' },
+    { valor: 'CONSULTOR_LINEA', etiqueta: 'Consultor en línea' },
+    { valor: 'CONSULTOR_PRODUCTO', etiqueta: 'Consultor por producto' },
+    { valor: 'SERVICIOS_PROFESIONALES', etiqueta: 'Servicios profesionales' },
+    { valor: 'INTERINATO', etiqueta: 'Interinato' },
+    { valor: 'PASANTIA', etiqueta: 'Pasantía' },
+    { valor: 'OTRO', etiqueta: 'Otro' },
+  ];
   readonly etiquetasParentesco = ETIQUETA_PARENTESCO;
   beneficiariosEnFormulario: BeneficiarioEnFormulario[] = [];
   rolSeccion: '' | 'TITULAR' | 'BENEFICIARIO' = '';
@@ -118,6 +130,9 @@ export class PersonasPage implements OnInit, OnDestroy {
 
   get condicionEsTrabajador(): boolean { return this.formAfiliacion['condicion'] === 'TRABAJADOR'; }
   get condicionEsRentista(): boolean { return this.formAfiliacion['condicion'] === 'RENTISTA'; }
+  modalidadContratoEtiqueta(valor?: string | null): string {
+    return this.modalidadesContrato.find(opcion => opcion.valor === valor)?.etiqueta ?? valor ?? 'Sin dato';
+  }
   get condicionEsDerechohabiente(): boolean { return this.formAfiliacion['condicion'] === 'DERECHOHABIENTE'; }
 
   alCambiarEmpleador(valor: string | number | null): void {
@@ -670,8 +685,12 @@ export class PersonasPage implements OnInit, OnDestroy {
 
   agregarBeneficiario(): void {
     if (!this.permiteBeneficiarios) return;
+    const persona = this.formularioVacio();
+    persona['direccion'] = this.formPersona['direccion'] ?? '';
+    persona['numeroDireccion'] = this.formPersona['numeroDireccion'] ?? '';
+    persona['zona'] = this.formPersona['zona'] ?? '';
     this.beneficiariosEnFormulario.push({
-      modo: 'nuevo', persona: this.formularioVacio(), parentesco: '',
+      modo: 'nuevo', persona, parentesco: '',
       discapacidad: false, numeroCertificadoDiscapacidad: '', resolucionProcedencia: '',
       fechaInicio: this.formAfiliacion['fechaInicio'], consulta: '', resultados: [], existente: null
     });
@@ -1031,8 +1050,9 @@ export class PersonasPage implements OnInit, OnDestroy {
       estadoCivil: p.estadoCivil ?? '',
       telefono: p.telefono ?? '',
       telefonoMovil: p.telefonoMovil ?? '',
-      direccion: p.direccion ?? '',
-      zona: p.zona?.toLocaleUpperCase('es') ?? '',
+      direccion: (p.rol === 'BENEFICIARIO' ? p.titularDireccion : p.direccion) ?? p.direccion ?? '',
+      numeroDireccion: (p.rol === 'BENEFICIARIO' ? p.titularNumeroDireccion : p.numeroDireccion) ?? p.numeroDireccion ?? '',
+      zona: ((p.rol === 'BENEFICIARIO' ? p.titularZona : p.zona) ?? p.zona)?.toLocaleUpperCase('es') ?? '',
       correoContacto: p.correoContacto ?? '',
       nombreContacto: p.nombreContacto ?? '',
       numeroContacto: p.numeroContacto ?? '',
@@ -1045,7 +1065,7 @@ export class PersonasPage implements OnInit, OnDestroy {
       tipoDocumento: 'CI', numeroDocumento: '', complemento: '', lugarExpedicion: '',
       nombres: '', primerApellido: '', segundoApellido: '', fechaNacimiento: '',
       sexo: '', nacionalidad: 'BOLIVIANA', estadoCivil: '',
-      telefono: '', telefonoMovil: '', direccion: '', zona: '', grupoSanguineo: ''
+      telefono: '', telefonoMovil: '', direccion: '', numeroDireccion: '', zona: '', grupoSanguineo: ''
       ,correoContacto: '', nombreContacto: '', numeroContacto: ''
     };
   }

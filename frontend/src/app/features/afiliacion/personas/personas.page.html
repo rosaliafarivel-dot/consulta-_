@@ -162,9 +162,9 @@
               <dt>Teléfono móvil</dt>
               <dd class="dato-documento">{{ p.telefonoMovil }}</dd>
             </div>
-            <div *ngIf="p.direccion">
+            <div *ngIf="p.direccion || p.numeroDireccion">
               <dt>Dirección</dt>
-              <dd>{{ p.direccion }}</dd>
+              <dd>{{ p.direccion }}<span *ngIf="p.numeroDireccion"> · N.º {{ p.numeroDireccion }}</span></dd>
             </div>
             <div *ngIf="p.zona">
               <dt>Zona</dt>
@@ -186,7 +186,7 @@
         <div class="ficha-panel">
           <dl class="datos">
             <div><dt>Ocupación</dt><dd>{{ afiliacionVigente?.cargo || 'Sin dato' }}</dd></div>
-            <div *ngIf="afiliacionVigente?.modalidadContrato"><dt>Tipo de contrato</dt><dd>{{ afiliacionVigente?.modalidadContrato === 'LABORAL_EVENTUAL' ? 'Laboral eventual' : 'Indefinido' }}</dd></div>
+            <div *ngIf="afiliacionVigente?.modalidadContrato"><dt>Tipo de contrato</dt><dd>{{ modalidadContratoEtiqueta(afiliacionVigente?.modalidadContrato) }}</dd></div>
             <div><dt>Fecha de ingreso al trabajo</dt><dd>{{ (afiliacionVigente?.fechaIngresoTrabajo || afiliacionVigente?.fechaInicio) | date:'dd/MM/yyyy':'UTC' }}</dd></div>
             <div><dt>Fecha de afiliación</dt><dd>{{ afiliacionVigente?.fechaInicio | date:'dd/MM/yyyy':'UTC' }}</dd></div>
             <div><dt>Estado</dt><dd>{{ afiliacionVigente?.estado || 'Sin afiliación vigente' }}</dd></div>
@@ -225,7 +225,7 @@
                 </div>
                 <div class="tramo-detalle">
                   {{ etiquetaCondicion[a.condicion] || (a.condicion | titlecase) }}<span *ngIf="a.condicionDetalle"> ({{ a.condicionDetalle }})</span><span *ngIf="a.cargo">, {{ a.cargo }}</span>
-                  <span *ngIf="a.modalidadContrato"> · {{ a.modalidadContrato === 'LABORAL_EVENTUAL' ? 'Laboral eventual' : 'Indefinido' }}</span>
+                  <span *ngIf="a.modalidadContrato"> · {{ modalidadContratoEtiqueta(a.modalidadContrato) }}</span>
                   <span *ngIf="a.numeroPatronal"> · patronal {{ a.numeroPatronal }}</span>
                   <span *ngIf="a.totalGanado != null"> · Bs {{ a.totalGanado | number:'1.2-2' }}</span>
                 </div>
@@ -426,7 +426,11 @@
         </app-form-field>
 
         <app-form-field [error]="errorCampo('persona.direccion')" data-campo="persona.direccion" label="Dirección">
-          <ion-input type="text" appMask="alfanumerico" [(ngModel)]="formPersona['direccion']"></ion-input>
+          <ion-input type="text" appMask="mayusculas" maxlength="180" [(ngModel)]="formPersona['direccion']"></ion-input>
+        </app-form-field>
+
+        <app-form-field [error]="errorCampo('persona.numeroDireccion')" data-campo="persona.numeroDireccion" label="Número de domicilio">
+          <ion-input type="text" appMask="mayusculas" maxlength="20" [(ngModel)]="formPersona['numeroDireccion']"></ion-input>
         </app-form-field>
 
         <app-form-field label="Zona">
@@ -542,8 +546,7 @@
 
         <app-form-field label="Tipo de contrato o modalidad" *ngIf="condicionEsTrabajador">
           <ion-select [(ngModel)]="formAfiliacion['modalidadContrato']" interface="popover" placeholder="Seleccione modalidad">
-            <ion-select-option value="INDEFINIDO">Indefinido</ion-select-option>
-            <ion-select-option value="LABORAL_EVENTUAL">Laboral eventual</ion-select-option>
+            <ion-select-option *ngFor="let modalidad of modalidadesContrato" [value]="modalidad.valor">{{ modalidad.etiqueta }}</ion-select-option>
           </ion-select>
         </app-form-field>
 
@@ -671,6 +674,9 @@
             </app-form-field>
             <app-form-field label="Dirección">
               <ion-input type="text" [(ngModel)]="b.persona['direccion']"></ion-input>
+            </app-form-field>
+            <app-form-field label="Número de domicilio">
+              <ion-input type="text" appMask="mayusculas" maxlength="20" [(ngModel)]="b.persona['numeroDireccion']"></ion-input>
             </app-form-field>
             <app-form-field label="Zona">
               <ion-input type="text" appMask="mayusculas" maxlength="120" [(ngModel)]="b.persona['zona']"></ion-input>

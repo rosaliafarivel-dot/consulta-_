@@ -215,6 +215,11 @@
   color: var(--ion-color-primary);
 }
 
+.etiqueta-pendiente {
+  background: rgba(255, 164, 55, 0.16);
+  color: var(--ion-color-warning, #f0a333);
+}
+
 .etiqueta-atraso {
   background: rgba(244, 67, 54, 0.12);
   color: #C62828;
