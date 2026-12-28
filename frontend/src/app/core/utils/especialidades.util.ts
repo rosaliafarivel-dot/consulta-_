@@ -42,7 +42,7 @@ export function requiereHojaReferencia(especialidad: Especialidad | null | undef
   if (!especialidad) return false;
   const nombre = clave(especialidad);
   const codigo = String(especialidad.spc_codigo || '').trim().toUpperCase();
-  const codigosExentos = new Set(['ODO', 'PED', 'GIN', 'OBS', 'EME', 'EMER', 'EMERGENCIAS']);
-  const nombreExento = /(odontolog|pediatr|ginecolog|obstetric|emergenc)/.test(nombre);
+  const codigosExentos = new Set(['ODO', 'PED', 'GIN', 'OBS', 'EME', 'EMER', 'EMERGENCIAS', 'MG', 'MF', 'MGE9']);
+  const nombreExento = /(odontolog|pediatr|ginecolog|obstetric|emergenc|medicina\s+general|medicina\s+familiar|\b(general|familiar)\b)/.test(nombre);
   return !codigosExentos.has(codigo) && !nombreExento;
 }
