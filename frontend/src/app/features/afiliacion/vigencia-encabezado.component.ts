@@ -3,39 +3,25 @@ import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { AuthService } from '../../core/services/auth.service';
 
-/** Pestañas comunes a las pantallas de Vigencia de Derechos. */
+/** Acceso de retorno al dashboard desde una sección de Vigencia de Derechos. */
 @Component({
   standalone: false,
-  selector: 'app-vigencia-pestanas',
+  selector: 'app-vigencia-panel-link',
   styles: [`
-    nav { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border-subtle); }
     a {
-      display: flex; align-items: center; min-height: 44px; padding: 0 16px;
-      border-bottom: 3px solid transparent; color: var(--text-secondary);
-      font-weight: var(--fw-bold, 700); text-decoration: none;
+      display: inline-flex; align-items: center; gap: 7px; min-height: 38px;
+      color: var(--brand-primary); font-weight: var(--fw-bold, 700); text-decoration: none;
     }
     a:hover { color: var(--text-primary); }
-    a:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
-    a.activa { border-bottom-color: var(--brand-primary); color: var(--text-primary); }
+    a:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
     @media print { :host { display: none; } }
   `],
   template: `
-    <nav aria-label="Secciones de vigencia de derechos">
-      <a routerLink="/vigencia-derechos" routerLinkActive="activa" ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' }">Consulta</a>
-      <a routerLink="/vigencia-derechos/incapacidades" routerLinkActive="activa" ariaCurrentWhenActive="page">Bajas médicas (CIT)</a>
-      <a routerLink="/vigencia-derechos/reportes" routerLinkActive="activa" ariaCurrentWhenActive="page">Reportes</a>
-      <a *ngIf="esAdmin" routerLink="/vigencia-derechos/historial-de-actividad" routerLinkActive="activa" ariaCurrentWhenActive="page">Historial de actividad</a>
-    </nav>`,
+    <a routerLink="/vigencia-derechos" aria-label="Volver al panel de Vigencia de Derechos">
+      <ion-icon name="chevron-back-outline" aria-hidden="true"></ion-icon>Panel de Vigencia
+    </a>`,
 })
-export class VigenciaPestanasComponent {
-  /** El historial muestra lo que hace cada persona; el servidor también lo limita a administradores. */
-  readonly esAdmin: boolean;
-
-  constructor(auth: AuthService) {
-    this.esAdmin = auth.obtenerRolActual()?.rls_codigo === 'admin';
-  }
-}
+export class VigenciaPanelLinkComponent {}
 
 /** Regreso a la persona consultada. Solo aparece si se llegó desde Consulta (`origen=vigencia`). */
 @Component({
@@ -43,7 +29,7 @@ export class VigenciaPestanasComponent {
   selector: 'app-volver-vigencia',
   template: `
     <ion-button *ngIf="destino$ | async as destino" fill="clear" [disabled]="bloqueado"
-      routerLink="/vigencia-derechos" [queryParams]="destino">
+      routerLink="/vigencia-derechos/consulta" [queryParams]="destino">
       <ion-icon name="chevron-back" slot="start" aria-hidden="true"></ion-icon>Volver a Vigencia de Derechos
     </ion-button>`,
 })

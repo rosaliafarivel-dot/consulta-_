@@ -261,21 +261,6 @@ ion-button {
   .tabla-vacia { padding-block: 14px; color: var(--text-secondary); text-align: center; }
 }
 
-.gestion-bajas {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: var(--surface-raised);
-
-  summary {
-    padding: 13px 16px;
-    color: var(--text-primary);
-    cursor: pointer;
-    font-weight: var(--fw-semibold, 600);
-  }
-}
-
 @media (max-width: 960px) {
   .datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -315,8 +300,7 @@ ion-button {
   .buscador,
   .candidatos,
   .veredicto-acciones,
-  .icono-btn,
-  .gestion-bajas { display: none !important; }
+  .icono-btn { display: none !important; }
   .panel,
   .veredicto { border-color: #ccc !important; background: #fff !important; color: #111 !important; }
 }

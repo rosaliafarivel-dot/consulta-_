@@ -1,6 +1,5 @@
 <ion-content (click)="cerrarMenu()">
   <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
-    <app-vigencia-pestanas></app-vigencia-pestanas>
     <div class="listado-toolbar" *ngIf="!nueva">
       <div class="mes-selector" aria-label="Mes de certificados">
         <ion-button class="mes-flecha" fill="clear" aria-label="Mes anterior" [disabled]="cargando" (click)="cambiarMes(-1)"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>

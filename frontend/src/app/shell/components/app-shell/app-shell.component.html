@@ -8,6 +8,8 @@
       *ngIf="tieneSecciones"
       class="shell__nav-telefono"
       [moduloId]="moduloActivo()!.mdl_id"
+      [moduloNombre]="moduloActivo()!.mdl_nombre"
+      [moduloIcono]="moduloActivo()!.mdl_icono"
       orientacion="horizontal">
     </app-module-nav>
   </ng-container>
@@ -55,6 +57,8 @@
         *ngIf="mostrarNavSeccion && bp.esTablet()"
         class="shell__nav-tablet"
         [moduloId]="moduloActivo()!.mdl_id"
+        [moduloNombre]="moduloActivo()!.mdl_nombre"
+        [moduloIcono]="moduloActivo()!.mdl_icono"
         orientacion="horizontal">
       </app-module-nav>
 
@@ -64,6 +68,8 @@
           *ngIf="mostrarNavSeccion && bp.esEscritorio()"
           class="shell__nav-lateral"
           [moduloId]="moduloActivo()!.mdl_id"
+          [moduloNombre]="moduloActivo()!.mdl_nombre"
+          [moduloIcono]="moduloActivo()!.mdl_icono"
           orientacion="vertical">
         </app-module-nav>
 

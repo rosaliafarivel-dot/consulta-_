@@ -81,10 +81,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     return this.bp.esAncho() && this.tieneSecciones;
   }
 
-  /** Vigencia de Derechos trae sus propias pestañas: no lleva menú de secciones. */
+  /** Cada módulo con navegación registrada muestra su menú de secciones. */
   get tieneSecciones(): boolean {
-    const activo = this.moduloActivo();
-    return activo !== null && activo.mdl_ruta !== RUTA_VIGENCIA;
+    return this.moduloActivo() !== null;
   }
 
   get vistaPrincipal(): boolean {

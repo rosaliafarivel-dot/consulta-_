@@ -21,7 +21,7 @@ class PruebaModule {}
 describe('Volver a Vigencia de Derechos', () => {
   it('regresa a la persona consultada solo si se llegó desde Consulta', async () => {
     TestBed.configureTestingModule({ imports: [PruebaModule], providers: [provideRouter([
-      { path: 'vigencia-derechos', component: ConsultaComponent }, { path: '**', component: DestinoComponent },
+      { path: 'vigencia-derechos/consulta', component: ConsultaComponent }, { path: '**', component: DestinoComponent },
     ])] });
     const arnes = await RouterTestingHarness.create('/afiliacion/carnets?personaId=7');
     expect(arnes.routeNativeElement?.querySelector('ion-button')).toBeNull();
@@ -29,7 +29,7 @@ describe('Volver a Vigencia de Derechos', () => {
     arnes.detectChanges();
     arnes.routeNativeElement?.querySelector<HTMLElement>('ion-button')?.click();
     await arnes.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/vigencia-derechos?personaId=7&detalle=documentos');
+    expect(TestBed.inject(Router).url).toBe('/vigencia-derechos/consulta?personaId=7&detalle=documentos');
   });
 
   it('Consulta abre de nuevo a la persona en Documentos y carnets, sin imprimir', fakeAsync(() => {

@@ -1,10 +1,7 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
-import { BajasPage } from '../bajas/bajas.page';
-import { ActivatedRoute } from '@angular/router';
-import { Router } from '@angular/router';
+import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
-import { AuthService } from '../../../core/services/auth.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { Afiliacion, Paciente, PacienteBeneficiario, ResultadoDerechos } from '../../../core/models/persona.model';
 import {
@@ -70,14 +67,9 @@ export class VerificarDerechosPage implements OnInit {
   errorHistorial = false;
   private consultaActual = 0;
 
-  readonly abrirBajas: boolean;
-  bajasInicializadas = false;
   private informeAutomaticoPendiente = false;
 
-  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router, auth: AuthService) {
-    this.abrirBajas = ruta.snapshot.queryParamMap.get('gestion') === 'bajas';
-    this.bajasInicializadas = this.abrirBajas;
-  }
+  constructor(private padron: PadronService, private ruta: ActivatedRoute, private router: Router) {}
 
   ngOnInit(): void {
     const params = this.ruta.snapshot.queryParamMap;
@@ -91,22 +83,6 @@ export class VerificarDerechosPage implements OnInit {
       this.detalle = 'documentos';
     }
     this.elegirPersona(personaId);
-  }
-
-  @ViewChild(BajasPage) private bajas?: BajasPage;
-
-  ionViewWillEnter(): void {
-    this.bajas?.actualizarAlVolver();
-  }
-
-  mostrarBajas(abierto: boolean): void {
-    if (!abierto) return;
-    this.bajasInicializadas = true;
-    this.bajas?.actualizarAlVolver();
-  }
-
-  actualizarDerechos(): void {
-    if (this.resultado?.paciente) this.elegirPersona(this.resultado.paciente.id);
   }
 
   buscar(): void {

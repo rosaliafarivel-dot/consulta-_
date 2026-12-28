@@ -2,20 +2,41 @@
   class="mnav"
   [class.mnav--horizontal]="orientacion === 'horizontal'"
   [class.mnav--vertical]="orientacion === 'vertical'"
+  [class.mnav--colapsado]="orientacion === 'vertical' && colapsado()"
   aria-label="Secciones del módulo"
   *ngIf="secciones().length">
+  <div class="mnav__barra" *ngIf="orientacion === 'vertical'">
+    <div
+      class="mnav__identidad"
+      [attr.aria-label]="moduloNombre"
+      [attr.title]="moduloNombre">
+      <ion-icon [name]="moduloIcono || 'apps-outline'" aria-hidden="true"></ion-icon>
+      <span *ngIf="!colapsado()">{{ moduloNombre }}</span>
+    </div>
+    <button
+      type="button"
+      class="mnav__toggle"
+      [attr.aria-label]="colapsado() ? 'Mostrar sidebar del módulo' : 'Ocultar sidebar del módulo'"
+      [attr.title]="colapsado() ? 'Mostrar sidebar' : 'Ocultar sidebar'"
+      [attr.aria-expanded]="!colapsado()"
+      (click)="alternarSidebar()">
+      <ion-icon [name]="colapsado() ? 'chevron-forward-outline' : 'chevron-back-outline'" aria-hidden="true"></ion-icon>
+    </button>
+  </div>
   <ul class="mnav__lista">
     <li *ngFor="let s of secciones(); let i = index">
-      <p class="mnav__grupo-titulo" *ngIf="esNuevoGrupo(i)">{{ s.mns_grupo }}</p>
+      <p class="mnav__grupo-titulo" *ngIf="!colapsado() && esNuevoGrupo(i)">{{ s.mns_grupo }}</p>
       <button
         type="button"
         class="mnav__item"
         [class.mnav__item--activo]="esActivo(s.mns_ruta)"
         [attr.aria-current]="esActivo(s.mns_ruta) ? 'page' : null"
+        [attr.aria-label]="s.mns_nombre"
+        [attr.title]="colapsado() ? s.mns_nombre : null"
         (click)="ir(s)">
         <ion-icon class="mnav__icono" [name]="s.mns_icono" aria-hidden="true"></ion-icon>
-        <span class="mnav__label">{{ s.mns_nombre }}</span>
-        <span class="mnav__contador" *ngIf="contadores()[s.mns_ruta] as n" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>
+        <span class="mnav__label" *ngIf="!colapsado()">{{ s.mns_nombre }}</span>
+        <span class="mnav__contador" *ngIf="!colapsado() && contadores()[s.mns_ruta] as n" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>
       </button>
     </li>
   </ul>

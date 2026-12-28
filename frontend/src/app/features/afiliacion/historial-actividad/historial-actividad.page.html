@@ -1,7 +1,6 @@
 <ion-content>
   <app-page-scaffold titulo="Historial de actividad" subtitulo="Haz clic en un usuario para ver lo que hizo. Solo lectura.">
     <div class="historial">
-      <app-vigencia-pestanas></app-vigencia-pestanas>
 
       <form class="filtros" (ngSubmit)="buscar()">
         <label>Desde <input type="date" name="desde" [(ngModel)]="desde" [max]="hasta"></label>
