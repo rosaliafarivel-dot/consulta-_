@@ -1,0 +1,23 @@
+<div class="alp-cabeza"><div><h1>Productos vencidos</h1><p>Oficina Nacional indica qué hacer con cada lote y Almacenes informa cuando lo cumplió.</p></div></div>
+<form class="alp-tarjeta" *ngIf="abierto as v" (ngSubmit)="enviar()">
+  <h2>{{ v.disposicion ? 'Registrar cumplimiento' : 'Indicar qué hacer' }} · {{ v.nombre }} · lote {{ v.lote }}</h2>
+  <div class="alp-campos">
+    <p class="alp-nota ancho" *ngIf="v.disposicion as d">{{ d.texto }}: {{ d.instruccion }}</p>
+    <label *ngIf="!v.disposicion">Disposición<select name="disposicion" [(ngModel)]="disposicion" required><option value="" disabled>Elegir</option><option value="destruccion">Destrucción</option><option value="devolucion">Devolución</option><option value="resguardo">Mantener en resguardo</option><option value="otro">Otra instrucción</option></select></label>
+    <label class="ancho">{{ v.disposicion ? 'Informe de lo realizado' : 'Instrucción' }}<textarea name="observacion" [(ngModel)]="observacion" maxlength="2000" required></textarea></label>
+    <p class="alp-nota ancho">La destrucción y la devolución descuentan todo el lote cuando Almacenes registra el cumplimiento.</p>
+    <div class="alp-acciones ancho"><button type="submit" class="alp-boton principal" [disabled]="guardando">Guardar</button><button type="button" class="alp-boton" (click)="abierto = null">Cancelar</button></div>
+  </div>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!vencidos.length" icono="checkmark-circle-outline" titulo="No hay productos vencidos"></app-empty-state>
+  <div class="alp-tabla" *ngIf="vencidos.length"><table>
+    <thead><tr><th>Producto</th><th>Lote</th><th>Venció</th><th class="num">Queda</th><th>Disposición</th><th>Cumplimiento</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let v of vencidos"><td>{{ v.nombre }}<small>{{ v.codigo }}</small></td><td>{{ v.lote }}</td><td class="fecha">{{ v.fecha_vencimiento | date:'dd/MM/yyyy' }}<small>hace {{ v.dias_vencido }} días</small></td><td class="num">{{ v.cantidad | number:'1.0-3' }} {{ v.unidad }}</td>
+      <td><ng-container *ngIf="v.disposicion as d; else sin"><b>{{ d.texto }}</b><small>{{ d.instruccion }}</small><small>{{ d.creada_por }} · {{ d.creada_en | date:'dd/MM/yyyy' }}</small></ng-container><ng-template #sin>Sin indicación</ng-template></td>
+      <td><ng-container *ngIf="v.disposicion?.estado === 'completada'; else falta">{{ v.disposicion?.informe }}<small>{{ v.disposicion?.ejecutada_por }} · {{ v.disposicion?.ejecutada_en | date:'dd/MM/yyyy' }}<ng-container *ngIf="v.disposicion?.cantidad"> · {{ v.disposicion?.cantidad | number:'1.0-3' }} {{ v.unidad }}</ng-container></small></ng-container><ng-template #falta>{{ v.disposicion ? 'Pendiente' : '—' }}</ng-template></td>
+      <td><div class="alp-acciones"><button type="button" class="alp-boton chico" *ngIf="puede(v)" (click)="abrir(v)">{{ v.disposicion ? 'Registrar cumplimiento' : 'Indicar qué hacer' }}</button></div></td></tr></tbody>
+  </table></div>
+</ng-container>

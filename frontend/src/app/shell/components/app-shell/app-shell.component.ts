@@ -81,9 +81,10 @@ export class AppShellComponent implements OnInit, OnDestroy {
     return this.bp.esAncho() && this.tieneSecciones;
   }
 
-  /** Cada módulo muestra sus secciones en el sidebar propio. */
+  /** Vigencia de Derechos trae sus propias pestañas: no lleva menú de secciones. */
   get tieneSecciones(): boolean {
-    return this.moduloActivo() !== null;
+    const activo = this.moduloActivo();
+    return activo !== null && activo.mdl_ruta !== RUTA_VIGENCIA;
   }
 
   get vistaPrincipal(): boolean {

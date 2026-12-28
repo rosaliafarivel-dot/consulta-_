@@ -15,6 +15,7 @@
         (click)="ir(s)">
         <ion-icon class="mnav__icono" [name]="s.mns_icono" aria-hidden="true"></ion-icon>
         <span class="mnav__label">{{ s.mns_nombre }}</span>
+        <span class="mnav__contador" *ngIf="contadores()[s.mns_ruta] as n" [attr.aria-label]="n + ' pendientes'">{{ n }}</span>
       </button>
     </li>
   </ul>

@@ -10,7 +10,7 @@ export function imprimirDocumentoAfiliacion(
   orientacion: OrientacionImpresion = 'portrait',
   estilos = '',
   opciones: OpcionesImpresion = {},
-): void {
+): boolean {
   const margen = opciones.margen ?? '14mm';
   const logo = new URL('assets/brand/integra-logo.png', document.baseURI).href;
   const encabezado = `<header class="salida-afiliacion-head">
@@ -43,5 +43,5 @@ export function imprimirDocumentoAfiliacion(
     .salida-marca strong{font-size:8px;color:#1d315d}
     .salida-marca small{font-size:7px;color:#555}
   `;
-  imprimirDocumento(titulo, documento, orientacion, `${estilos}\n${estilosInstitucionales}`);
+  return imprimirDocumento(titulo, documento, orientacion, `${estilos}\n${estilosInstitucionales}`);
 }

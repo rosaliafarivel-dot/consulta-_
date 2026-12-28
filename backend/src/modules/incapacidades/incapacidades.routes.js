@@ -3,6 +3,7 @@ const asyncHandler = require('../../middleware/async-handler');
 const { authJwt, requireRole } = require('../../middleware/auth-jwt');
 const service = require('./incapacidades.service');
 const reingresos = require('./reingresos.service');
+const historial = require('./historial.service');
 const ApiError = require('../../utils/api-error');
 const { listarModulos } = require('../modulos/modulos.service');
 const { TRANSICIONES } = require('../../utils/incapacidad');
@@ -13,6 +14,23 @@ router.get('/reportes/mensual.xlsx', authJwt, asyncHandler(async (req, res) => {
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .attachment(`incapacidades-${req.query.gestion}-${String(req.query.mes).padStart(2, '0')}.xlsx`)
     .send(Buffer.from(archivo));
+}));
+
+// Muestra lo que hace cada persona: solo administradores, y cada uno lo de su sede.
+router.get('/historial.xlsx', authJwt, requireRole('admin'), asyncHandler(async (req, res) => {
+  const archivo = await historial.excel(req.query);
+  res.set('Cache-Control', 'private, no-store')
+    .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .attachment('historial-de-actividad.xlsx')
+    .send(Buffer.from(archivo));
+}));
+router.get('/historial/usuarios', authJwt, requireRole('admin'), asyncHandler(async (req, res) =>
+  res.set('Cache-Control', 'private, no-store').json({ data: await historial.listarUsuarios(req.query) })));
+router.get('/historial', authJwt, requireRole('admin'), asyncHandler(async (req, res) =>
+  res.set('Cache-Control', 'private, no-store').json({ data: await historial.listar(req.query) })));
+router.post('/:id/impresion', authJwt, asyncHandler(async (req, res) => {
+  await historial.registrarImpresion(req.params.id, req);
+  res.status(201).json({ data: { registrado: true } });
 }));
 
 const puedeGestionarReingresos = requireRole(...reingresos.ROLES_REINGRESO);

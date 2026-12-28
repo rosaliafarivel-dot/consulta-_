@@ -1,0 +1,36 @@
+<ion-content>
+  <div class="alp" *ngIf="contexto$ | async as c; else espera">
+    <header class="alp-marco">
+      <div class="alp-marco-fin">
+        <label class="alp-gestion" *ngIf="c.gestiones.length">Gestión
+          <select [ngModel]="c.gestion" (ngModelChange)="cambiarGestion($event)">
+            <option *ngFor="let g of c.gestiones" [ngValue]="g">{{ g }}</option>
+          </select>
+        </label>
+        <button type="button" class="alp-boton" [attr.aria-expanded]="verAvisos" (click)="verAvisos = !verAvisos">
+          <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>Avisos<b class="alp-cuenta" *ngIf="c.total_avisos">{{ c.total_avisos }}</b>
+        </button>
+      </div>
+    </header>
+
+    <section class="alp-tarjeta alp-avisos" *ngIf="verAvisos">
+      <p class="alp-nota" *ngIf="!c.avisos.length">No tienes avisos pendientes.</p>
+      <button type="button" *ngFor="let a of c.avisos" (click)="abrirAviso(a)"><b>{{ a.titulo }}</b><span>{{ a.detalle }}</span></button>
+    </section>
+
+    <p class="alp-aviso" *ngIf="c.gestion && !c.editable">La gestión {{ c.gestion }} solo se puede consultar: está cerrada o ya existe una más reciente.</p>
+
+    <app-empty-state *ngIf="!secciones(c).length" icono="lock-closed-outline" titulo="Todavía no tienes una función en Almacenes Prueba"
+      subtitulo="Pide a un administrador que te la asigne en Usuarios."></app-empty-state>
+    <app-empty-state *ngIf="secciones(c).length && sinPermiso(c)" icono="lock-closed-outline" titulo="Tu función no usa esta sección"
+      subtitulo="Elige otra opción del menú."></app-empty-state>
+    <router-outlet *ngIf="secciones(c).length && !sinPermiso(c)"></router-outlet>
+  </div>
+  <ng-template #espera>
+    <app-loading-state *ngIf="!error" texto="Abriendo el almacén…"></app-loading-state>
+    <div class="alp" *ngIf="error">
+      <app-empty-state icono="alert-circle-outline" titulo="No se pudo abrir el almacén" [subtitulo]="error"></app-empty-state>
+      <p class="alp-centro"><button type="button" class="alp-boton" (click)="iniciar()">Reintentar</button></p>
+    </div>
+  </ng-template>
+</ion-content>

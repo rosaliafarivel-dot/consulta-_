@@ -6610,3 +6610,235 @@ model MetadatoSistemaPortal {
 
   @@map("portal_metadatos_sistema")
 }
+
+// ── Almacenes Prueba ─────────────────────────────────────────────────────────
+// Traducción a INTEGRA del sistema de almacén de Jhosue Mita. Tablas propias (alp_):
+// no comparte existencias con Almacenes, Almacén de Medicamentos ni Inventario Institucional.
+
+model AlpGestion {
+  sedeId     Int?      @map("sede_establecimiento_id")
+  id         Int       @id @default(autoincrement()) @map("alg_id")
+  anio       Int       @map("alg_anio")
+  creadaEn   DateTime  @default(now()) @map("alg_creada_en")
+  cerradaEn  DateTime? @map("alg_cerrada_en")
+  cerradaPor String?   @map("alg_cerrada_por")
+
+  @@unique([sedeId, anio], map: "alp_gestiones_sede_anio_key")
+  @@map("alp_gestiones")
+}
+
+model AlpProducto {
+  sedeId      Int?     @map("sede_establecimiento_id")
+  id          Int      @id @default(autoincrement()) @map("alpr_id")
+  codigo      String   @map("alpr_codigo")
+  nombre      String   @map("alpr_nombre")
+  unidad      String   @map("alpr_unidad")
+  partida     String   @map("alpr_partida")
+  familia     String   @map("alpr_familia")
+  precio      Decimal  @default(0) @map("alpr_precio") @db.Decimal(14, 2)
+  stockMinimo Decimal? @map("alpr_stock_minimo") @db.Decimal(14, 3)
+  creadoEn    DateTime @default(now()) @map("alpr_creado_en")
+
+  existencias AlpExistencia[]
+  lotes       AlpLote[]
+  movimientos AlpMovimiento[]
+  solicitudItems AlpSolicitudItem[]
+
+  @@unique([sedeId, codigo], map: "alp_productos_sede_codigo_key")
+  @@index([partida], map: "alp_productos_partida_idx")
+  @@map("alp_productos")
+}
+
+/// Saldos de un producto en una gestión (año).
+model AlpExistencia {
+  sedeId         Int?    @map("sede_establecimiento_id")
+  id             Int     @id @default(autoincrement()) @map("ale_id")
+  productoId     Int     @map("ale_producto_id")
+  gestion        Int     @map("ale_gestion")
+  saldoInicial   Decimal @default(0) @map("ale_saldo_inicial") @db.Decimal(16, 3)
+  saldoInicialBs Decimal @default(0) @map("ale_saldo_inicial_bs") @db.Decimal(20, 6)
+  existencia     Decimal @default(0) @map("ale_existencia") @db.Decimal(16, 3)
+  valor          Decimal @default(0) @map("ale_valor") @db.Decimal(20, 6)
+
+  producto AlpProducto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@unique([productoId, gestion], map: "alp_existencias_producto_gestion_key")
+  @@index([sedeId, gestion], map: "alp_existencias_sede_gestion_idx")
+  @@map("alp_existencias")
+}
+
+model AlpLote {
+  sedeId           Int?     @map("sede_establecimiento_id")
+  id               Int      @id @default(autoincrement()) @map("alo_id")
+  productoId       Int      @map("alo_producto_id")
+  codigoLote       String   @map("alo_codigo")
+  fechaVencimiento DateTime @map("alo_fecha_vencimiento") @db.Date
+  cantidad         Decimal  @default(0) @map("alo_cantidad") @db.Decimal(16, 3)
+  creadoEn         DateTime @default(now()) @map("alo_creado_en")
+
+  producto    AlpProducto         @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  movimientos AlpMovimientoLote[]
+  disposicion AlpDisposicion?
+
+  @@unique([productoId, codigoLote], map: "alp_lotes_producto_codigo_key")
+  @@index([sedeId, fechaVencimiento], map: "alp_lotes_sede_vencimiento_idx")
+  @@map("alp_lotes")
+}
+
+model AlpMovimiento {
+  sedeId        Int?     @map("sede_establecimiento_id")
+  id            Int      @id @default(autoincrement()) @map("almv_id")
+  productoId    Int      @map("almv_producto_id")
+  gestion       Int      @map("almv_gestion")
+  tipo          String   @map("almv_tipo") // entrada | salida
+  cantidad      Decimal  @map("almv_cantidad") @db.Decimal(16, 3)
+  saldoAnterior Decimal  @map("almv_saldo_anterior") @db.Decimal(16, 3)
+  saldoNuevo    Decimal  @map("almv_saldo_nuevo") @db.Decimal(16, 3)
+  referencia    String   @default("") @map("almv_referencia")
+  observacion   String   @default("") @map("almv_observacion")
+  destino       String   @default("") @map("almv_destino")
+  proveedor     String   @default("") @map("almv_proveedor")
+  fecha         DateTime @map("almv_fecha") @db.Date
+  usuarioId     Int?     @map("almv_usuario_id")
+  usuario       String   @default("") @map("almv_usuario")
+  creadoEn      DateTime @default(now()) @map("almv_creado_en")
+
+  producto AlpProducto         @relation(fields: [productoId], references: [id])
+  lotes    AlpMovimientoLote[]
+
+  @@index([productoId, gestion, fecha, id], map: "alp_movimientos_kardex_idx")
+  @@index([sedeId, gestion], map: "alp_movimientos_sede_gestion_idx")
+  @@map("alp_movimientos")
+}
+
+model AlpMovimientoLote {
+  sedeId       Int?    @map("sede_establecimiento_id")
+  id           Int     @id @default(autoincrement()) @map("aml_id")
+  movimientoId Int     @map("aml_movimiento_id")
+  loteId       Int     @map("aml_lote_id")
+  cantidad     Decimal @map("aml_cantidad") @db.Decimal(16, 3)
+
+  movimiento AlpMovimiento @relation(fields: [movimientoId], references: [id], onDelete: Cascade)
+  lote       AlpLote       @relation(fields: [loteId], references: [id], onDelete: Restrict)
+
+  @@unique([movimientoId, loteId], map: "alp_movimiento_lotes_key")
+  @@map("alp_movimiento_lotes")
+}
+
+/// Pedido de materiales con aprobaciones. Estados: ver solicitudes.service.js.
+model AlpSolicitud {
+  sedeId         Int?     @map("sede_establecimiento_id")
+  id             Int      @id @default(autoincrement()) @map("als_id")
+  solicitanteId  Int?     @map("als_solicitante_id")
+  solicitante    String   @map("als_solicitante")
+  area           String   @map("als_area")
+  gestion        Int      @map("als_gestion")
+  fechaSolicitud DateTime @map("als_fecha_solicitud") @db.Date
+  justificacion  String   @map("als_justificacion")
+  estado         String   @map("als_estado")
+  creadaEn       DateTime @default(now()) @map("als_creada_en")
+  actualizadaEn  DateTime @updatedAt @map("als_actualizada_en")
+
+  items   AlpSolicitudItem[]
+  eventos AlpSolicitudEvento[]
+  archivo AlpSolicitudArchivo?
+
+  @@index([sedeId, estado], map: "alp_solicitudes_sede_estado_idx")
+  @@map("alp_solicitudes")
+}
+
+model AlpSolicitudItem {
+  sedeId             Int?     @map("sede_establecimiento_id")
+  id                 Int      @id @default(autoincrement()) @map("asi_id")
+  solicitudId        Int      @map("asi_solicitud_id")
+  productoId         Int      @map("asi_producto_id")
+  cantidadSolicitada Decimal  @map("asi_cantidad_solicitada") @db.Decimal(16, 3)
+  cantidadVerificada Decimal? @map("asi_cantidad_verificada") @db.Decimal(16, 3)
+  cantidadEntregada  Decimal? @map("asi_cantidad_entregada") @db.Decimal(16, 3)
+  observacion        String?  @map("asi_observacion")
+
+  solicitud AlpSolicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+  producto  AlpProducto  @relation(fields: [productoId], references: [id])
+
+  @@unique([solicitudId, productoId], map: "alp_solicitud_items_key")
+  @@map("alp_solicitud_items")
+}
+
+model AlpSolicitudEvento {
+  sedeId      Int?     @map("sede_establecimiento_id")
+  id          Int      @id @default(autoincrement()) @map("asv_id")
+  solicitudId Int      @map("asv_solicitud_id")
+  usuarioId   Int?     @map("asv_usuario_id")
+  usuario     String   @map("asv_usuario")
+  etapa       String   @map("asv_etapa")
+  accion      String   @map("asv_accion")
+  observacion String   @default("") @map("asv_observacion")
+  creadoEn    DateTime @default(now()) @map("asv_creado_en")
+
+  solicitud AlpSolicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+
+  @@index([solicitudId], map: "alp_solicitud_eventos_solicitud_idx")
+  @@map("alp_solicitud_eventos")
+}
+
+model AlpSolicitudArchivo {
+  sedeId      Int?     @map("sede_establecimiento_id")
+  id          Int      @id @default(autoincrement()) @map("asa_id")
+  solicitudId Int      @unique(map: "alp_solicitud_archivos_solicitud_key") @map("asa_solicitud_id")
+  nombre      String   @map("asa_nombre")
+  sha256      String   @map("asa_sha256")
+  contenido   Bytes    @map("asa_contenido")
+  cargadoEn   DateTime @default(now()) @map("asa_cargado_en")
+
+  solicitud AlpSolicitud @relation(fields: [solicitudId], references: [id], onDelete: Cascade)
+
+  @@map("alp_solicitud_archivos")
+}
+
+/// Qué hacer con un lote vencido: lo instruye Oficina Nacional y lo cumple Almacenes.
+model AlpDisposicion {
+  sedeId              Int?      @map("sede_establecimiento_id")
+  id                  Int       @id @default(autoincrement()) @map("ald_id")
+  loteId              Int       @unique(map: "alp_disposiciones_lote_key") @map("ald_lote_id")
+  estado              String    @default("pendiente_accion") @map("ald_estado") // pendiente_accion | completada
+  disposicion         String    @map("ald_disposicion") // destruccion | devolucion | resguardo | otro
+  observacionNacional String    @map("ald_observacion_nacional")
+  observacionAlmacen  String?   @map("ald_observacion_almacen")
+  cantidadEjecutada   Decimal?  @map("ald_cantidad_ejecutada") @db.Decimal(16, 3)
+  creadaPorId         Int?      @map("ald_creada_por_id")
+  creadaPor           String    @map("ald_creada_por")
+  creadaEn            DateTime  @default(now()) @map("ald_creada_en")
+  ejecutadaPorId      Int?      @map("ald_ejecutada_por_id")
+  ejecutadaPor        String?   @map("ald_ejecutada_por")
+  ejecutadaEn         DateTime? @map("ald_ejecutada_en")
+
+  lote AlpLote @relation(fields: [loteId], references: [id])
+
+  @@index([sedeId, estado], map: "alp_disposiciones_sede_estado_idx")
+  @@map("alp_disposiciones")
+}
+
+/// Función de una persona dentro de Almacenes Prueba en una sede.
+model AlpFuncion {
+  sedeId        Int?    @map("sede_establecimiento_id")
+  id            Int     @id @default(autoincrement()) @map("alf_id")
+  usuarioId     Int     @map("alf_usuario_id")
+  funcion       String? @map("alf_funcion")
+  puedeImportar Boolean @default(false) @map("alf_puede_importar")
+
+  @@unique([sedeId, usuarioId], map: "alp_funciones_sede_usuario_key")
+  @@map("alp_funciones")
+}
+
+model AlpAuditoria {
+  sedeId    Int?     @map("sede_establecimiento_id")
+  id        Int      @id @default(autoincrement()) @map("ala_id")
+  usuarioId Int?     @map("ala_usuario_id")
+  usuario   String   @map("ala_usuario")
+  accion    String   @map("ala_accion")
+  detalle   String   @map("ala_detalle")
+  creadoEn  DateTime @default(now()) @map("ala_creado_en")
+
+  @@index([sedeId, creadoEn], map: "alp_auditoria_sede_fecha_idx")
+  @@map("alp_auditoria")
+}

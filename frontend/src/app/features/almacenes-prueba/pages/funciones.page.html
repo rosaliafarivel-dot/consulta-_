@@ -1,0 +1,19 @@
+<div class="alp-cabeza"><div><h1>Usuarios</h1><p>Elige qué hace cada persona en este almacén. Al darle una función también verá el módulo en su menú.</p></div></div>
+<form class="alp-tarjeta" (ngSubmit)="agregar()">
+  <h2>Agregar persona</h2>
+  <div class="alp-filtros">
+    <label class="crece">Persona de INTEGRA<app-select-buscable name="persona" [(ngModel)]="nueva" [opciones]="disponibles" placeholder="Buscar por nombre o usuario" ariaLabel="Persona"></app-select-buscable></label>
+    <label>Función<select name="funcion" [(ngModel)]="funcionNueva"><option value="" disabled>Elegir</option><option *ngFor="let f of funciones" [value]="f.codigo">{{ f.nombre }}</option></select></label>
+    <button type="submit" class="alp-boton principal">Agregar</button>
+  </div>
+  <p class="alp-nota">«Todas las funciones» es para probar: esa persona puede pedir, aprobar y entregar sus propios pedidos.</p>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="alp-error" *ngIf="error && !cargando">{{ error }}</p>
+<div class="alp-tabla" *ngIf="!cargando && !error && visibles.length"><table>
+  <thead><tr><th>Persona</th><th>Rol en INTEGRA</th><th>Función en el almacén</th><th>Puede importar</th></tr></thead>
+  <tbody><tr *ngFor="let p of visibles"><td>{{ p.nombre }}<small>{{ p.usuario }}<ng-container *ngIf="p.cargo"> · {{ p.cargo }}</ng-container></small></td><td>{{ p.rol }}</td>
+    <td><select [ngModel]="p.funcion" (ngModelChange)="asignar(p, { funcion: $event })" [attr.aria-label]="'Función de ' + p.nombre"><option [ngValue]="null">Quitar del almacén</option><option *ngFor="let f of funciones" [ngValue]="f.codigo">{{ f.nombre }}</option></select></td>
+    <td><input type="checkbox" [disabled]="p.admin" [checked]="p.admin || p.puede_importar" (change)="asignar(p, { puede_importar: !p.puede_importar })" [attr.aria-label]="p.nombre + ' puede importar'"></td></tr></tbody>
+</table></div>
+<app-empty-state *ngIf="!cargando && !error && !visibles.length" icono="people-outline" titulo="Todavía no agregaste a nadie" subtitulo="Los administradores de INTEGRA entran igual, aunque no salgan aquí."></app-empty-state>

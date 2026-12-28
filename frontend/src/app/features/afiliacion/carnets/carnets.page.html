@@ -2,6 +2,7 @@
 
   <!-- ───── VISTA BÚSQUEDA ───── -->
   <ng-container *ngIf="vista === 'busqueda'">
+    <app-volver-vigencia></app-volver-vigencia>
     <div class="page-header">
       <div class="page-header-left">
         <h1 class="page-titulo">{{ soloKardex ? 'Kardex de afiliados' : 'Generación de Carnets' }}</h1>
@@ -164,7 +165,8 @@
 
   <section class="carnet-wrapper kardex-page" *ngIf="vista === 'kardex' && asegurado">
     <div class="kardex-volver">
-      <ion-button fill="clear" (click)="volverBusqueda()">‹ Volver a la búsqueda</ion-button>
+      <app-volver-vigencia></app-volver-vigencia>
+      <ion-button *ngIf="!desdeVigencia" fill="clear" (click)="volverBusqueda()">‹ Volver a la búsqueda</ion-button>
     </div>
 
     <header class="kardex-perfil">
@@ -266,7 +268,8 @@
   <ng-container *ngIf="vista === 'carnet'">
 
     <div class="carnet-toolbar">
-      <ion-button fill="clear" (click)="volverBusqueda()" [disabled]="generando || emitiendo || subiendoFoto">
+      <app-volver-vigencia [bloqueado]="generando || emitiendo || subiendoFoto"></app-volver-vigencia>
+      <ion-button *ngIf="!desdeVigencia" fill="clear" (click)="volverBusqueda()" [disabled]="generando || emitiendo || subiendoFoto">
         <ion-icon name="chevron-back" slot="start"></ion-icon> Volver
       </ion-button>
       <div class="carnet-acciones">
@@ -350,7 +353,7 @@
       <div class="sin-resultados" *ngIf="errorPdf && !generando">
         <ion-icon name="alert-circle-outline"></ion-icon>
         <p>{{ errorPdf }}</p>
-        <ion-button fill="outline" size="small" (click)="volverBusqueda()">Volver</ion-button>
+        <ion-button *ngIf="!desdeVigencia" fill="outline" size="small" (click)="volverBusqueda()">Volver</ion-button>
       </div>
 
       <div class="controles-visor" *ngIf="pdfUrl && !generando && !editandoFoto">

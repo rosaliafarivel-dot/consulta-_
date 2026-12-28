@@ -1,0 +1,31 @@
+<form class="alp-tarjeta" (ngSubmit)="mandar()">
+  <div class="alp-acciones" role="group" aria-label="Cómo hacer el pedido" style="margin-bottom: 16px">
+    <button type="button" class="alp-boton" [class.principal]="modo === 'formulario'" [attr.aria-pressed]="modo === 'formulario'" (click)="modo = 'formulario'">Llenar aquí</button>
+    <button type="button" class="alp-boton" [class.principal]="modo === 'excel'" [attr.aria-pressed]="modo === 'excel'" (click)="modo = 'excel'">Subir el Excel oficial</button>
+  </div>
+  <ng-container *ngIf="modo === 'formulario'">
+    <div class="alp-campos">
+      <label>Unidad solicitante<input name="area" [(ngModel)]="pedido.area" maxlength="191" required></label>
+      <label>Fecha de solicitud<input name="fecha" type="date" [max]="hoy" [(ngModel)]="pedido.fecha" required></label>
+    </div>
+    <div class="alp-tabla" style="margin: 16px 0"><table>
+      <thead><tr><th>N.º</th><th style="min-width: 260px">Producto</th><th style="min-width: 120px">Cantidad</th><th style="min-width: 180px">Observación</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let l of pedido.lineas; let i = index">
+        <td>{{ i + 1 }}</td>
+        <td><app-select-buscable [name]="'producto' + i" [(ngModel)]="l.producto_id" [opciones]="opciones" placeholder="Elegir producto" [ariaLabel]="'Producto ' + (i + 1)"></app-select-buscable></td>
+        <td><input [name]="'cantidad' + i" type="number" min="0.001" step="0.001" [(ngModel)]="l.cantidad" [attr.aria-label]="'Cantidad ' + (i + 1)"></td>
+        <td><input [name]="'observacion' + i" [(ngModel)]="l.observacion" maxlength="500" [attr.aria-label]="'Observación ' + (i + 1)"></td>
+        <td><button type="button" class="alp-boton chico" (click)="quitar(i)">Quitar</button></td>
+      </tr></tbody>
+    </table></div>
+  </ng-container>
+  <div class="alp-campos" *ngIf="modo === 'excel'" style="margin-bottom: 16px">
+    <p class="alp-nota ancho">Descarga el formato F-ALM-02-A, llena la unidad solicitante, la fecha y los productos, y súbelo.</p>
+    <div><button type="button" class="alp-boton" (click)="formato()">Descargar formato</button></div>
+    <label>Archivo lleno (.xls o .xlsx)<input type="file" accept=".xls,.xlsx" (change)="elegirArchivo($event)"></label>
+  </div>
+  <div class="alp-acciones">
+    <button type="submit" class="alp-boton principal" [disabled]="enviando">{{ enviando ? 'Enviando…' : textoEnviar }}</button>
+    <button type="button" class="alp-boton" *ngIf="modo === 'formulario' && pedido.lineas.length < maximo" (click)="agregar()">Agregar producto</button>
+  </div>
+</form>

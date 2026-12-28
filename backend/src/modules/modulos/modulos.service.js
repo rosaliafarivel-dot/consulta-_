@@ -46,6 +46,7 @@ function mapModulo(m) {
   else if (m.ruta === '/cotizaciones') orden = 1.2;
   else if (m.ruta === '/reserva-fichas') orden = 1.3;
   else if (m.ruta === '/fichaje') orden = 1.5;
+  else if (m.ruta === '/almacenes-prueba') orden = m.orden + 0.5; // justo debajo de Almacenes
 
   return {
     mdl_id: m.id,

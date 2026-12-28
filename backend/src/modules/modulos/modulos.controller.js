@@ -1,5 +1,6 @@
 const asyncHandler = require('../../middleware/async-handler');
 const service = require('./modulos.service');
+const { filtrarMenus } = require('../almacenes-prueba/acceso');
 const { ROL_ENFERMERIA_EXCLUSIVA } = require('../../middleware/enfermeria-exclusiva');
 
 const listar = asyncHandler(async (req, res) => {
@@ -13,8 +14,8 @@ const listar = asyncHandler(async (req, res) => {
 });
 
 const menusDeModulo = asyncHandler(async (req, res) => {
-  const data = await service.listarMenusDeModulo(req.params.id, req.usuario?.rolId, req.usuario?.rolCodigo);
-  res.json({ data });
+  const menus = await service.listarMenusDeModulo(req.params.id, req.usuario?.rolId, req.usuario?.rolCodigo);
+  res.json({ data: await filtrarMenus(menus, req.usuario) });
 });
 
 module.exports = { listar, menusDeModulo };

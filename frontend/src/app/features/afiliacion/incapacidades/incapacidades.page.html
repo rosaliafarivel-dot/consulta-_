@@ -1,5 +1,6 @@
 <ion-content (click)="cerrarMenu()">
   <app-page-scaffold titulo="Incapacidades temporales" subtitulo="Registra y consulta los certificados médicos y su estado.">
+    <app-vigencia-pestanas></app-vigencia-pestanas>
     <div class="listado-toolbar" *ngIf="!nueva">
       <div class="mes-selector" aria-label="Mes de certificados">
         <ion-button class="mes-flecha" fill="clear" aria-label="Mes anterior" [disabled]="cargando" (click)="cambiarMes(-1)"><ion-icon name="chevron-back-outline"></ion-icon></ion-button>
@@ -20,10 +21,17 @@
     <form class="panel formulario" *ngIf="correccion as certificado" (ngSubmit)="guardarCorreccion()">
       <h2>Corregir certificado {{ certificado.numeroCertificado }}</h2>
       <p class="ayuda">La justificación y los valores anteriores y nuevos se guardarán en el historial del certificado.</p>
+      <div role="status">
+        <p class="aviso-extraordinario" *ngIf="extraordinarioCorreccion">
+          <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+          <span><strong>{{ avisoReo.titulo }}</strong>
+            {{ avisoReo.detalle }}</span>
+        </p>
+      </div>
       <div class="campos">
         <app-form-field label="Contingencia">
           <ion-select name="correccionContingencia" interface="popover" [(ngModel)]="formularioCorreccion.tipoContingenciaId" [disabled]="guardando || !catalogoCorreccion">
-            <ion-select-option *ngFor="let opcion of catalogoCorreccion?.contingencias" [value]="opcion.id">{{ opcion.nombre }}</ion-select-option>
+            <ion-select-option *ngFor="let opcion of catalogoCorreccion?.contingencias" [value]="opcion.id">{{ opcion.nombre }}{{ opcion.codigo === 'RIESGO_EXTRAORDINARIO' ? ' (REO)' : '' }}</ion-select-option>
           </ion-select>
         </app-form-field>
         <app-form-field *ngIf="maternidadCorreccion" label="Etapa de maternidad">
@@ -50,7 +58,8 @@
           <ion-input type="date" name="correccionFin" [(ngModel)]="formularioCorreccion.fechaFin" [min]="formularioCorreccion.fechaInicio" [disabled]="guardando"></ion-input>
         </app-form-field>
         <app-form-field label="Diagnóstico clínico">
-          <ion-input name="correccionDiagnostico" [(ngModel)]="formularioCorreccion.diagnosticoTexto" [disabled]="guardando"></ion-input>
+          <app-selector-certificado tipo="diagnostico" etiqueta="Diagnóstico" pista="Código CIE-10 o enfermedad" [inicial]="certificado.diagnosticoTexto ?? ''"
+              [bloqueado]="guardando" (texto)="formularioCorreccion.diagnosticoTexto = $event" (seleccion)="formularioCorreccion.diagnosticoId = $event?.id ?? null"></app-selector-certificado>
         </app-form-field>
         <app-form-field label="Justificación de la modificación" [required]="true">
           <ion-textarea name="correccionJustificacion" rows="3" minlength="10" maxlength="1000"
@@ -99,12 +108,19 @@
           <ion-button size="small" fill="outline" type="button" (click)="cargarCatalogo()">Reintentar</ion-button>
         </div>
         <p class="ayuda" *ngIf="!catalogo && !errorCatalogo" role="status">Cargando contingencias…</p>
+        <div role="status">
+          <p class="aviso-extraordinario" *ngIf="extraordinario">
+            <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+            <span><strong>{{ avisoReo.titulo }}</strong>
+              {{ avisoReo.detalle }}</span>
+          </p>
+        </div>
         <div class="campos">
           <app-form-field label="Contingencia" [required]="true" [control]="contingencia.control">
             <ion-select name="contingencia" #contingencia="ngModel" aria-label="Contingencia" required
                         interface="popover" placeholder="Selecciona una contingencia" [(ngModel)]="form.tipoContingenciaId"
                         [disabled]="!catalogo || guardando">
-              <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}</ion-select-option>
+              <ion-select-option *ngFor="let c of catalogo?.contingencias" [value]="c.id">{{ c.nombre }}{{ c.codigo === 'RIESGO_EXTRAORDINARIO' ? ' (REO)' : '' }}</ion-select-option>
             </ion-select>
           </app-form-field>
           <app-form-field *ngIf="maternidad" label="Etapa de maternidad" [required]="true">
@@ -136,7 +152,8 @@
                        [(ngModel)]="form.fechaFin" [min]="form.fechaInicio" [disabled]="guardando"></ion-input>
           </app-form-field>
           <app-form-field label="Diagnóstico clínico">
-            <ion-input name="diagnostico" aria-label="Diagnóstico clínico" [(ngModel)]="form.diagnosticoTexto" [disabled]="guardando"></ion-input>
+            <app-selector-certificado tipo="diagnostico" etiqueta="Diagnóstico" pista="Código CIE-10 o enfermedad"
+              [bloqueado]="guardando" (texto)="form.diagnosticoTexto = $event" (seleccion)="form.diagnosticoId = $event?.id ?? null"></app-selector-certificado>
           </app-form-field>
         </div>
         <details class="opcional">

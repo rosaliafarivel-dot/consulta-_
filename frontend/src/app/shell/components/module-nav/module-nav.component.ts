@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { filter, takeUntil } from 'rxjs/operators';
 
 import { ModuloService } from '../../../core/services/modulo.service';
+import { ContadoresMenuService } from '../../../core/services/contadores-menu.service';
 import { ItemMenu } from '../../../core/models/modulo.model';
 import { RUTA_VIGENCIA } from '../../../core/utils/navegacion-modulos';
 
@@ -34,7 +35,9 @@ export class ModuleNavComponent implements OnInit, OnChanges, OnDestroy {
 
   private readonly destruir$ = new Subject<void>();
 
-  constructor(private moduloService: ModuloService, private router: Router) {}
+  readonly contadores = this.contadoresMenu.porRuta;
+
+  constructor(private moduloService: ModuloService, private router: Router, private contadoresMenu: ContadoresMenuService) {}
 
   ngOnInit(): void {
     this.urlActual.set(this.router.url);
