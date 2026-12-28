@@ -1174,6 +1174,8 @@ model Prescripcion {
   fecha            DateTime @default(now()) @map("prs_fecha") @db.Date
   estado           String   @default("emitida") @map("prs_estado")
   fichajeReservaId Int?     @map("fichaje_reserva_id")
+  reservaId        Int?     @map("prs_reserva_id")
+  notaConsultaId   Int?     @map("prs_nota_consulta_id")
 
   paciente       Persona?           @relation(fields: [pacienteId], references: [id])
   diagnostico    Diagnostico?       @relation(fields: [diagnosticoId], references: [id])
@@ -1183,6 +1185,7 @@ model Prescripcion {
   @@map("prescripciones")
   @@index([sedeId], map: "sede_prescripciones_idx")
   @@index([fichajeReservaId], map: "prescripciones_fichaje_reserva_idx")
+  @@index([reservaId], map: "prescripciones_reserva_idx")
 }
 
 model ItemPrescripcion {
@@ -1194,8 +1197,10 @@ model ItemPrescripcion {
   medicamentoNombre String @map("itp_medicamento_nombre")
   dosis             String @map("itp_dosis")
   frecuencia        String @map("itp_frecuencia")
-  duracion          String @map("itp_duracion")
-  via               String @map("itp_via")
+  duracion          String  @map("itp_duracion")
+  via               String  @map("itp_via")
+  cantidadTotal     String? @map("itp_cantidad_total")
+  indicaciones      String? @map("itp_indicaciones")
 
   prescripcion     Prescripcion                @relation(fields: [prescripcionId], references: [id], onDelete: Cascade)
   medicamento      Medicamento?                @relation(fields: [medicamentoId], references: [id])
@@ -2473,6 +2478,7 @@ model NotaConsulta {
   diagnosticoId   Int?    @map("ntc_diagnostico_id")
   diagnosticoTipo String? @map("ntc_diagnostico_tipo") // definitivo | presuntivo
   indicaciones    String? @map("ntc_indicaciones")
+  observaciones   String? @map("ntc_observaciones")
 
   peso                   Float?  @map("ntc_peso")
   talla                  Float?  @map("ntc_talla")

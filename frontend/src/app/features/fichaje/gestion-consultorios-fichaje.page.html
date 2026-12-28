@@ -1,0 +1,33 @@
+<section class="fichaje-ocupacion">
+  <div class="encabezado" style="margin-bottom: .5rem;">
+    <div>
+      <strong>Consultorios actualmente en atención (EN_CONSULTA)</strong>
+      <span *ngIf="!ocupados.length" style="margin-left: .5rem; opacity: .75;">Todos los consultorios están libres.</span>
+    </div>
+    <div class="acciones" *ngIf="indicadores as ind" style="font-size: .85rem;">
+      <span>Inasistencias hoy: <strong>{{ ind.inasistencias }}</strong></span>
+      <span>· Ocupación del día: <strong>{{ (ind.tasaOcupacion * 100) | number:'1.0-0' }}%</strong></span>
+      <span>· Atendidas hoy: <strong>{{ ind.citasAtendidas }}</strong></span>
+    </div>
+  </div>
+  <div class="ocupacion-grid" *ngIf="ocupados.length">
+    <article class="fichaje-panel turno" *ngFor="let item of ocupados" style="margin-block: 0;">
+      <div>
+        <strong>Consultorio #{{ item.consultorioId }} · Ficha #{{ item.reservaId }}</strong>
+        <p>{{ item.paciente }}</p>
+        <p style="opacity: .8;">Dr. {{ item.profesional }}</p>
+      </div>
+      <ion-button
+        size="small"
+        fill="outline"
+        color="warning"
+        [disabled]="liberandoId !== null"
+        (click)="liberar(item)">
+        Liberar
+      </ion-button>
+    </article>
+  </div>
+</section>
+<div class="fichaje-stage">
+  <app-consultorios></app-consultorios>
+</div>
