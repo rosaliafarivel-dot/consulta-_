@@ -1,0 +1,17 @@
+<div class="mdt-cabeza"><div><h1>Empresas</h1><p>Empresas registradas en INTEGRA. Se agregan o corrigen en Afiliación.</p></div></div>
+<form class="mdt-filtros" (ngSubmit)="cargar()">
+  <label class="crece">Buscar<input name="q" type="search" [(ngModel)]="q" placeholder="Nombre, NIT o número patronal"></label>
+  <label>Estado<select name="estado" [(ngModel)]="estado" (ngModelChange)="cargar()"><option value="">Todos</option><option value="alta">De alta</option><option value="baja">De baja</option><option value="baja_temporal">Baja temporal</option></select></label>
+  <button type="submit" class="mdt-boton">Buscar</button>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!filas.length" icono="business-outline" titulo="No hay empresas con esa búsqueda"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="filas.length"><table>
+    <thead><tr><th>Empresa</th><th>NIT</th><th>Nro. patronal</th><th>Teléfono</th><th>Estado</th></tr></thead>
+    <tbody><tr *ngFor="let e of filas"><td>{{ e.nombre }}</td><td class="fecha">{{ e.nit }}</td><td class="fecha">{{ e.patronal || '—' }}</td><td>{{ e.telefono || '—' }}</td>
+      <td><span class="mdt-marca" [class.aviso]="e.estado === 'baja_temporal'" [class.peligro]="e.estado === 'baja'">{{ estados[e.estado] || e.estado }}</span></td></tr></tbody>
+  </table></div>
+  <p class="mdt-paginas" *ngIf="total > filas.length">Se muestran {{ filas.length }} de {{ total }}. Usa el buscador para encontrar las demás.</p>
+</ng-container>

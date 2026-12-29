@@ -1,0 +1,8 @@
+<div class="mdt-cabeza"><div><h1>Aux. Enfermería</h1><p>Personal de enfermería de INTEGRA en esta sucursal.</p></div></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<app-empty-state *ngIf="!cargando && !error && !filas.length" icono="heart-outline" titulo="Esta sucursal no tiene personal de enfermería registrado" subtitulo="Al registrarlo en INTEGRA aparecerá aquí."></app-empty-state>
+<div class="mdt-tabla" *ngIf="!cargando && !error && filas.length"><table>
+  <thead><tr><th>Nombre</th><th>Categoría</th><th>Área</th><th>Matrícula</th></tr></thead>
+  <tbody><tr *ngFor="let e of filas"><td>{{ e.nombre }}</td><td>{{ e.categoria }}</td><td>{{ e.area }}</td><td>{{ e.matricula || '—' }}</td></tr></tbody>
+</table></div>

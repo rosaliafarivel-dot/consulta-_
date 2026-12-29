@@ -1,0 +1,34 @@
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && x as d">
+  <div class="mdt-cabeza"><div><h1>{{ d.paciente.nombre }}</h1><p>{{ d.paciente.tipo_texto }}. {{ d.paciente.edad }} años, {{ d.paciente.sexo === 'F' ? 'femenino' : 'masculino' }}, {{ d.paciente.empresa }}.</p></div>
+    <div class="mdt-acciones"><a class="mdt-boton" *ngIf="ctx.permisos.revisar" routerLink="/medicina-trabajo/revision">Revisión médica</a><a class="mdt-boton" routerLink="/medicina-trabajo/historial">Historial</a><button type="button" class="mdt-boton" *ngIf="d.guardado" (click)="imprimir()">Imprimir</button></div></div>
+  <p class="mdt-exito" *ngIf="d.guardado"><span>{{ d.documento.finalizado ? 'Revisión finalizada' : 'Documento guardado' }} por {{ d.documento.medico }}.</span></p>
+  <p class="mdt-aviso" *ngIf="!d.editable">{{ d.motivo_bloqueo }}</p>
+
+  <section class="mdt-tarjeta" *ngIf="d.signos as s"><h2>Signos vitales</h2><dl class="mdt-datos">
+    <div *ngFor="let v of signos(s)"><dt>{{ v.etiqueta }}</dt><dd>{{ v.valor }} <span class="mdt-marca" *ngIf="v.nivel !== 'normal'" [class.aviso]="v.nivel === 'regular'" [class.peligro]="v.nivel === 'critico'">{{ v.nivel === 'critico' ? 'Crítico' : 'Atención' }}</span><small class="mdt-nota" *ngIf="v.texto"><br>{{ v.texto }}</small></dd></div>
+    <div *ngIf="s.observaciones"><dt>Observaciones de enfermería</dt><dd>{{ s.observaciones }}</dd></div></dl></section>
+  <section class="mdt-tarjeta"><h2>Laboratorio y rayos X</h2><p class="mdt-nota" *ngIf="!informes.length">Todavía no hay informes.</p>
+    <details *ngFor="let i of informes"><summary>{{ i.nombre }}{{ i.informe.codigo ? ' ' + i.informe.codigo : '' }}, {{ i.informe.fecha_estudio | date:'dd/MM/yyyy' }} <span class="mdt-marca" [class.info]="!i.informe.recibido">{{ i.informe.sin_informe ? 'Recibido sin detalle' : i.informe.recibido ? 'Recibido' : 'Enviado' }}</span></summary>
+      <ng-container *ngIf="!i.informe.sin_informe"><dl class="mdt-datos"><ng-container *ngFor="let f of i.campos"><div *ngIf="f.valor"><dt>{{ f.etiqueta }}</dt><dd>{{ f.valor }} <span class="mdt-marca aviso" *ngIf="f.fuera">{{ f.fuera }}</span></dd></div></ng-container></dl><button type="button" class="mdt-boton chico" (click)="imprimirInforme(i.clase)">Imprimir informe</button></ng-container></details></section>
+
+  <form (ngSubmit)="enviar(false)"><fieldset class="mdt-limpio" [disabled]="!d.editable">
+    <section class="mdt-tarjeta"><div class="mdt-campos"><label>Fecha del examen *<input type="date" name="fecha_examen" [min]="d.paciente.fecha_solicitud" [max]="ctx.hoy" [(ngModel)]="d.documento.fecha_examen" required></label>
+      <label *ngIf="d.conclusiones.length">Conclusión *<select name="conclusion" [(ngModel)]="d.documento.conclusion" required><option *ngFor="let k of d.conclusiones" [value]="k[0]">{{ k[1] }}</option></select></label></div></section>
+    <section class="mdt-tarjeta"><h2>{{ incap ? 'Antecedentes laborales' : 'Record laboral' }}</h2>
+      <div class="mdt-tabla" *ngIf="d.documento.laborales.length"><table><thead><tr><th *ngFor="let k of d.laboral.columnas">{{ k[1] }}</th><th *ngFor="let r of d.laboral.riesgos">{{ r[1] }}</th><th></th></tr></thead>
+        <tbody><tr *ngFor="let l of d.documento.laborales; let i = index"><td *ngFor="let k of d.laboral.columnas"><input class="mayus" [name]="k[0] + i" [(ngModel)]="l[k[0]]" [attr.maxlength]="k[2]" [attr.aria-label]="k[1]"></td>
+          <td *ngFor="let r of d.laboral.riesgos" class="mdt-centro"><input type="checkbox" [name]="r[0] + i" [(ngModel)]="l[r[0]]" [attr.aria-label]="'Riesgo ' + r[1]"></td><td><button type="button" class="mdt-boton chico" (click)="d.documento.laborales.splice(i, 1)">Quitar</button></td></tr></tbody></table></div><br *ngIf="d.documento.laborales.length">
+      <button type="button" class="mdt-boton chico" (click)="d.documento.laborales.push({})">Agregar trabajo</button></section>
+    <app-mdt-campos [secciones]="d.secciones" [datos]="d.documento.datos"></app-mdt-campos>
+    <section class="mdt-tarjeta"><h2>Diagnósticos (CIE-10)</h2>
+      <ol *ngIf="d.documento.diagnosticos.length"><li *ngFor="let g of d.documento.diagnosticos; let i = index"><b>{{ g.codigo ? g.codigo + ' ' : '' }}</b>{{ g.descripcion }}
+        <div class="mdt-acciones"><input class="mayus mdt-obs" [name]="'obs' + i" [(ngModel)]="g.observacion" maxlength="1000" placeholder="Observación" [attr.aria-label]="'Observación de ' + g.descripcion"><button type="button" class="mdt-boton chico" (click)="d.documento.diagnosticos.splice(i, 1)">Quitar</button></div></li></ol>
+      <label *ngIf="d.editable">Agregar diagnóstico<input name="cie" [(ngModel)]="q" (ngModelChange)="buscar()" (keydown.enter)="$event.preventDefault()" placeholder="Código o nombre" maxlength="300" autocomplete="off"></label>
+      <div class="mdt-opciones" *ngIf="q.trim().length > 1"><button type="button" *ngFor="let o of encontrados" (click)="agregar({ id: o.id, codigo: o.detalle, descripcion: o.nombre })"><b>{{ o.detalle }}</b>{{ o.nombre }}</button>
+        <button type="button" (click)="agregar({ id: null, codigo: '', descripcion: q.trim().toUpperCase() })"><b>Agregar como texto</b>«{{ q.trim().toUpperCase() }}», sin código</button></div></section>
+    <div class="mdt-acciones" *ngIf="d.editable"><button type="submit" class="mdt-boton" [class.principal]="!incap" [disabled]="guardando">{{ incap ? 'Guardar sin finalizar' : 'Guardar certificado' }}</button>
+      <button type="button" class="mdt-boton principal" *ngIf="incap" [disabled]="guardando" (click)="finalizar()">Finalizar revisión</button></div>
+  </fieldset></form>
+</ng-container>

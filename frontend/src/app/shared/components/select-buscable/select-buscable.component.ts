@@ -35,6 +35,8 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
   @Input() textoVacio: string | null = null;
   @Input() maxVisibles: number | null = 50;
   @Input() mostrarEtiquetasCompletas = false;
+  /** Busca palabra por palabra y muestra primero lo que empieza con lo escrito. Para catálogos como el CIE-10. */
+  @Input() porPalabras = false;
   @Input() disabled = false;
   @Input() ariaLabel = '';
   @Output() cambio = new EventEmitter<any>();
@@ -147,13 +149,25 @@ export class SelectBuscableComponent implements ControlValueAccessor, OnChanges,
     if (this.textoVacio !== null && (!q || quitarAcentos(this.textoVacio).includes(q))) lista.push({ valor: null, etiqueta: this.textoVacio });
     let coincidencias = 0;
     this.hayMas = false;
-    for (const o of this.opciones) {
-      if (q && !quitarAcentos(`${o.etiqueta} ${o.detalle ?? ''}`).includes(q)) continue;
+    for (const o of this.porPalabras && q ? this.ordenadasPorPalabras(q) : this.opciones) {
+      if (q && !this.porPalabras && !quitarAcentos(`${o.etiqueta} ${o.detalle ?? ''}`).includes(q)) continue;
       if (this.maxVisibles !== null && coincidencias >= this.maxVisibles) { this.hayMas = true; break; }
       lista.push(o);
       coincidencias++;
     }
     this.visibles = lista;
+  }
+
+  private ordenadasPorPalabras(q: string): OpcionBuscable[] {
+    const palabras = q.split(/\s+/);
+    const primero: OpcionBuscable[] = [], despues: OpcionBuscable[] = [];
+    for (const o of this.opciones) {
+      const texto = quitarAcentos(`${o.etiqueta} ${o.detalle ?? ''}`);
+      if (!palabras.every(p => texto.includes(p))) continue;
+      const separado = ` ${texto.replace(/[^a-z0-9.]+/g, ' ')}`;
+      (palabras.every(p => separado.includes(` ${p}`)) ? primero : despues).push(o);
+    }
+    return [...primero, ...despues];
   }
 
   // ── Posición del panel ──

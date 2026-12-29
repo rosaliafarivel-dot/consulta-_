@@ -1,0 +1,8 @@
+<div class="mdt-cabeza"><div><h1>Configuración</h1><p>Direcciones, teléfonos y horarios que salen impresos en las boletas de esta sucursal. Lo que quede vacío no se imprime.</p></div></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<form *ngIf="!cargando && !error && c as v" (ngSubmit)="enviar()">
+  <section class="mdt-tarjeta" *ngFor="let g of grupos"><h2>{{ g.titulo }}</h2><div class="mdt-campos">
+    <label *ngFor="let k of g.campos">{{ k[1] }}<input [name]="k[0]" [(ngModel)]="v[k[0]]" maxlength="200"></label></div></section>
+  <button type="submit" class="mdt-boton principal" [disabled]="guardando">Guardar</button>
+</form>

@@ -30,6 +30,12 @@ export interface Diagnostico {
   dgn_activo: boolean;
 }
 
+/** Diagnósticos como opciones de <app-select-buscable>, ordenados por código. */
+export function opcionesDiagnostico(lista: Diagnostico[]): { valor: number; etiqueta: string }[] {
+  return [...lista].sort((a, b) => a.dgn_codigo_cie10.localeCompare(b.dgn_codigo_cie10))
+    .map(d => ({ valor: d.dgn_id, etiqueta: `${d.dgn_codigo_cie10} — ${d.dgn_nombre}` }));
+}
+
 export interface Prescripcion {
   prs_id: number;
   prs_historia_id: number;

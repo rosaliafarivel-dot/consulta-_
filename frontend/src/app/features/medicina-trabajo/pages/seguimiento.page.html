@@ -1,0 +1,14 @@
+<div class="mdt-cabeza"><div><h1>Seguimiento de trámites</h1><p>Busca a una persona para ver en qué paso está cada uno de sus trámites.</p></div></div>
+<form class="mdt-filtros" (ngSubmit)="buscar()"><label class="crece">Persona<input name="q" type="search" [(ngModel)]="q" placeholder="Apellidos, nombres, matrícula o recibo"></label><button type="submit" class="mdt-boton principal" [disabled]="q.trim().length < 2">Buscar</button></form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error && buscado">
+  <ng-container *ngIf="!persona"><app-empty-state *ngIf="!personas.length" icono="search-outline" titulo="No se encontró a nadie con esa búsqueda"></app-empty-state>
+    <div class="mdt-tabla" *ngIf="personas.length"><table><thead><tr><th>Persona</th><th>Empresa</th><th>Último trámite</th><th class="num">Trámites</th><th></th></tr></thead>
+      <tbody><tr *ngFor="let p of personas"><td>{{ p.nombre }}</td><td>{{ p.empresa }}</td><td class="fecha">{{ p.ultima | date:'dd/MM/yyyy' }}</td><td class="num">{{ p.tramites }}</td><td><button type="button" class="mdt-boton chico" (click)="ver(p)" [attr.aria-label]="'Ver trámites de ' + p.nombre">Ver trámites</button></td></tr></tbody></table></div></ng-container>
+  <ng-container *ngIf="persona as p"><div class="mdt-cabeza"><h2>{{ p.nombre }}</h2><button type="button" class="mdt-boton chico" *ngIf="personas.length > 1" (click)="persona = null">Volver a la búsqueda</button></div>
+    <section class="mdt-tarjeta" *ngFor="let t of tramites"><div class="mdt-cabeza"><div><h2>{{ t.tipo_texto }} N° {{ t.id }}</h2><span class="mdt-marca" [ngClass]="t.estado[1]">{{ t.estado[0] }}</span> {{ t.estado[2] }}</div>
+        <div class="mdt-acciones"><a class="mdt-boton chico" [routerLink]="enlace(t)">Ver trámite</a><a class="mdt-boton chico" *ngIf="t.con_documento && ctx.permisos.clinico" [routerLink]="['/medicina-trabajo/certificado', t.id]">Ver documento</a></div></div>
+      <dl class="mdt-datos"><div><dt>Empresa</dt><dd>{{ t.empresa }}</dd></div><div><dt>{{ t.tipo === 'INCAP' ? 'Recepción' : 'Solicitud' }}</dt><dd>{{ t.fecha_solicitud | date:'dd/MM/yyyy' }}</dd></div><div *ngIf="t.fecha_programada"><dt>Laboratorio y rayos X</dt><dd>{{ t.fecha_programada | date:'dd/MM/yyyy' }}</dd></div>
+        <div><dt>Informe de laboratorio</dt><dd>{{ t.estado_laboratorio }}</dd></div><div><dt>Informe de rayos X</dt><dd>{{ t.estado_rayos_x }}</dd></div><div><dt>Signos vitales</dt><dd>{{ t.con_signos ? 'Registrados' : 'Pendientes' }}</dd></div><div><dt>Revisión médica</dt><dd>{{ (t.fecha_revision | date:'dd/MM/yyyy') || '—' }}</dd></div><div><dt>Médico</dt><dd>{{ t.medico }}</dd></div></dl></section></ng-container>
+</ng-container>

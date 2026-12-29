@@ -1,0 +1,14 @@
+<div class="mdt-cabeza"><div><h1>Evaluación de incapacidades</h1><p>{{ lista.total }} {{ lista.total === 1 ? 'trámite' : 'trámites' }}</p></div><a class="mdt-boton principal" *ngIf="ctx.permisos.programar" routerLink="/medicina-trabajo/incapacidades/nuevo">Nueva recepción</a></div>
+<form class="mdt-filtros" (ngSubmit)="irA(1)"><label class="crece">Paciente<input name="q" type="search" [(ngModel)]="filtros['q']" placeholder="Nombre o matrícula"></label>
+  <label>Solicitud<select name="solicitud" [(ngModel)]="filtros['solicitud']"><option value="">Todas</option><option value="INVALIDEZ">Incapacidades</option><option value="PUESTO">Puesto de trabajo</option></select></label>
+  <label>Estado<select name="estado" [(ngModel)]="filtros['estado']"><option value="">Todos</option><option value="sin_cita">Sin cita</option><option value="con_cita">Con cita</option><option value="revisados">Revisados</option><option value="anulados">Anulados</option></select></label>
+  <label>Recibido desde<input name="desde" type="date" [(ngModel)]="filtros['desde']"></label><label>Hasta<input name="hasta" type="date" [(ngModel)]="filtros['hasta']"></label>
+  <div class="mdt-acciones"><button type="submit" class="mdt-boton">Buscar</button><button type="button" class="mdt-boton" (click)="limpiar()">Limpiar</button></div></form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error"><app-empty-state *ngIf="!lista.filas.length" icono="folder-open-outline" titulo="No hay trámites para mostrar"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="lista.filas.length"><table><thead><tr><th>Paciente</th><th>Solicitud</th><th>Recepción</th><th>Médico</th><th>Cita</th><th>Estado</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let x of lista.filas" [class.anulado]="x.anulado"><td>{{ x.nombre }}<small>{{ x.matricula }}, {{ x.empresa }}</small></td><td>{{ x.tipo_texto }}</td><td class="fecha">{{ x.fecha_recepcion | date:'dd/MM/yyyy' }}</td><td>{{ x.derivado }}</td>
+      <td class="fecha"><ng-container *ngIf="x.cita as c; else sin">{{ c.fecha | date:'dd/MM/yyyy' }}<small>Fichas {{ c.desde }} a {{ c.hasta }}</small></ng-container><ng-template #sin>—</ng-template></td>
+      <td><span class="mdt-marca" [ngClass]="estado(x)[1]">{{ estado(x)[0] }}</span></td><td><a class="mdt-boton chico" [routerLink]="['/medicina-trabajo/incapacidades', x.id]" [attr.aria-label]="'Ver trámite de ' + x.nombre">Ver</a></td></tr></tbody></table></div>
+  <app-mdt-paginas [lista]="lista" (ir)="irA($event)"></app-mdt-paginas></ng-container>

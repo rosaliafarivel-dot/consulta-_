@@ -43,6 +43,7 @@ async function listarMenusDeModulo(moduloId, rolId, rolCodigo) {
 function mapModulo(m) {
   let orden = m.orden;
   if (m.ruta === '/vigencia-derechos') orden = 1.25;
+  else if (m.ruta === '/medicina-trabajo') orden = 1.26; // justo debajo de Vigencia de Derechos
   else if (m.ruta === '/cotizaciones') orden = 1.2;
   else if (m.ruta === '/reserva-fichas') orden = 1.3;
   else if (m.ruta === '/fichaje') orden = 1.5;

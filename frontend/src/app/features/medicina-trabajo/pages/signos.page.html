@@ -1,0 +1,26 @@
+<div class="mdt-cabeza"><div><h1>Signos vitales</h1><p>Pacientes con ficha para hoy, {{ ctx.hoy | date:'dd/MM/yyyy' }}.</p></div><button type="button" class="mdt-boton" (click)="cargar()">Actualizar</button></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <p class="mdt-aviso" *ngIf="avisos.length"><b>Fuera de rango en {{ avisosDe }}:</b> {{ avisos.join(', ') }}.</p>
+  <form class="mdt-tarjeta" *ngIf="abierto as t" (ngSubmit)="guardarSignos()"><h2>{{ t.paciente.nombre }}</h2>
+    <p class="mdt-nota">{{ t.paciente.tipo_texto }}, {{ t.paciente.edad }} años, {{ t.paciente.empresa }}. Ficha {{ t.ficha }} con {{ t.medico }}.</p><br>
+    <ng-container *ngIf="!derivando"><div class="mdt-campos">
+      <label *ngFor="let m of medidas">{{ m.etiqueta }} *<input type="number" [name]="m.clave" [step]="m.paso" [min]="m.min" [max]="m.max" [(ngModel)]="f[m.clave]" required></label>
+      <label>IMC<input [value]="imc" readonly tabindex="-1"></label>
+      <label>Estado civil<select name="estado_civil" [(ngModel)]="f['estado_civil']"><option value="">Sin dato</option><option *ngFor="let e of estadosCiviles" [value]="e[0]">{{ e[1] }}</option></select></label>
+      <label>{{ t.paciente.tipo === 'PRE' ? 'Cargo al que postula' : 'Cargo' }}<input class="mayus" name="cargo" [(ngModel)]="f['cargo']" maxlength="200"></label>
+      <label class="ancho">Observaciones<textarea class="mayus" name="observaciones" [(ngModel)]="f['observaciones']" maxlength="1000"></textarea></label></div><br>
+      <div class="mdt-acciones"><button type="submit" class="mdt-boton principal" [disabled]="guardando">Guardar signos</button><button type="button" class="mdt-boton" *ngIf="!t.signos && !t.completado" (click)="derivando = true">No necesita consulta</button><button type="button" class="mdt-boton" (click)="abierto = null">Cancelar</button></div></ng-container>
+    <ng-container *ngIf="derivando"><p>El trámite pasa a Registro administrativo y el médico no lo atiende.</p><label>Observación *<textarea class="mayus" name="observacion" [(ngModel)]="observacion" maxlength="300"></textarea></label><br>
+      <div class="mdt-acciones"><button type="button" class="mdt-boton principal" [disabled]="guardando || !observacion.trim()" (click)="derivar()">Derivar a Registro administrativo</button><button type="button" class="mdt-boton" (click)="derivando = false">Volver</button></div></ng-container>
+  </form>
+  <app-mdt-pestanas [opciones]="[['espera', 'En espera', grupos.espera.length], ['atendidos', 'Con signos', grupos.atendidos.length], ['ausentes', 'No se presentaron', grupos.ausentes.length]]" [(activa)]="grupo"></app-mdt-pestanas>
+  <app-empty-state *ngIf="!grupos[grupo].length" icono="pulse-outline" titulo="No hay pacientes en esta lista"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="grupos[grupo].length"><table>
+    <thead><tr><th class="num">Ficha</th><th>Paciente</th><th>Examen</th><th>Médico</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let t of grupos[grupo]"><td class="num">{{ t.ficha }}{{ t.ultima_ficha !== t.ficha ? '-' + t.ultima_ficha : '' }}</td><td>{{ t.paciente.nombre }}<small>{{ t.paciente.edad }} años, {{ t.paciente.empresa }}</small></td><td>{{ t.paciente.tipo_texto }}</td><td>{{ t.medico }}</td>
+      <td class="mdt-acciones"><span class="mdt-marca aviso" *ngIf="t.derivado">Derivado</span><button type="button" class="mdt-boton chico" *ngIf="!t.derivado" (click)="abrir(t)">{{ t.signos ? 'Corregir signos' : 'Tomar signos' }}</button>
+        <button type="button" class="mdt-boton chico" *ngIf="!t.signos && !t.derivado && ctx.permisos.fichas" [disabled]="guardando" (click)="ausente(t)">{{ t.ausente ? 'Sí se presentó' : 'No se presentó' }}</button></td></tr></tbody>
+  </table></div>
+</ng-container>

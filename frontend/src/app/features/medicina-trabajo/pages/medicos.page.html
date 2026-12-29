@@ -1,0 +1,14 @@
+<div class="mdt-cabeza"><div><h1>Médicos</h1><p>Médicos de INTEGRA en esta sucursal. {{ atienden }} atienden en Medicina del Trabajo.<ng-container *ngIf="ctx.permisos.admin"> La cuenta es el usuario con el que cada médico entra a INTEGRA; también se ve en Personal de Salud.</ng-container></p></div></div>
+<div class="mdt-filtros"><label class="crece">Buscar<input type="search" [(ngModel)]="q" placeholder="Nombre, especialidad o matrícula"></label></div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!visibles.length" icono="person-outline" titulo="No hay médicos para mostrar" subtitulo="Se registran en Personal de Salud."></app-empty-state>
+  <div class="mdt-tabla" *ngIf="visibles.length"><table>
+    <thead><tr><th>Médico</th><th>Especialidad</th><th>Matrícula</th><th>Atiende aquí como</th><th>Consultorio</th><th *ngIf="ctx.permisos.admin">Cuenta con la que entra</th></tr></thead>
+    <tbody><tr *ngFor="let m of visibles"><td>{{ m.nombre }}</td><td>{{ m.especialidad }}</td><td>{{ m.matricula || '—' }}</td>
+      <td><select [disabled]="!ctx.permisos.admin" [ngModel]="m.tipo" (ngModelChange)="asignar(m, { tipo: $event })" [attr.aria-label]="'Tipo de atención de ' + m.nombre"><option [ngValue]="null">No atiende</option><option *ngFor="let t of tipos" [ngValue]="t.codigo">{{ t.nombre }}</option></select></td>
+      <td class="corto"><input type="number" min="1" max="999" [disabled]="!ctx.permisos.admin || !m.tipo" [ngModel]="m.consultorio" [ngModelOptions]="{ updateOn: 'blur' }" (ngModelChange)="asignar(m, { consultorio: $event })" [attr.aria-label]="'Consultorio de ' + m.nombre"></td>
+      <td class="ancho-cuenta" *ngIf="ctx.permisos.admin"><app-select-buscable [ngModel]="m.cuenta_id" (ngModelChange)="asignarCuenta(m, $event)" [opciones]="cuentas" textoVacio="Sin cuenta" placeholder="Cuenta no disponible" placeholderBusqueda="Usuario, nombre o rol" [ariaLabel]="'Cuenta de ' + m.nombre"></app-select-buscable></td></tr></tbody>
+  </table></div>
+</ng-container>

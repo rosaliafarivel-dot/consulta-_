@@ -1,0 +1,22 @@
+<div class="mdt-cabeza"><div><h1>Bloqueo de fichas</h1><p>Las fichas bloqueadas no se pueden dar a pacientes.</p></div></div>
+<div class="mdt-filtros">
+  <label class="crece">Médico<select [(ngModel)]="medico" (ngModelChange)="elegidas = []; cargar()"><option [ngValue]="null" disabled>Elegir</option><option *ngFor="let m of medicos" [ngValue]="m.id">{{ m.nombre }}</option></select></label>
+  <label>Fecha<input type="date" [min]="ctx.hoy" [(ngModel)]="fecha" (ngModelChange)="elegidas = []; cargar()"></label>
+</div>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <form class="mdt-tarjeta" *ngIf="fichas.length" (ngSubmit)="bloquear()"><h2>Elige las fichas</h2>
+    <div class="mdt-fichas"><button type="button" *ngFor="let f of fichas" [ngClass]="f.estado" [class.elegida]="elegidas.includes(f.ficha)" [attr.aria-pressed]="elegidas.includes(f.ficha)" [disabled]="f.estado !== 'libre'" [title]="f.detalle" (click)="marcar(f.ficha)"><b>{{ f.ficha }}</b><small>{{ f.detalle || 'Libre' }}</small></button></div><br>
+    <button type="button" class="mdt-boton chico" (click)="todas()">Elegir todas las libres</button>
+    <div class="mdt-campos"><label class="ancho">Motivo del bloqueo *<input class="mayus" name="motivo" [(ngModel)]="motivo" maxlength="300" required></label></div><br>
+    <button type="submit" class="mdt-boton principal" [disabled]="guardando || !elegidas.length">Bloquear {{ elegidas.length || '' }} {{ elegidas.length === 1 ? 'ficha' : 'fichas' }}</button>
+  </form>
+  <h2>Bloqueos vigentes</h2>
+  <app-empty-state *ngIf="!bloqueos.length" icono="lock-open-outline" titulo="No hay fichas bloqueadas desde hoy"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="bloqueos.length"><table>
+    <thead><tr><th>Fecha</th><th>Médico</th><th class="num">Ficha</th><th>Motivo</th><th>Bloqueada por</th><th></th></tr></thead>
+    <tbody><tr *ngFor="let b of bloqueos"><td class="fecha">{{ b.fecha | date:'dd/MM/yyyy' }}</td><td>{{ b.medico }}</td><td class="num">{{ b.ficha }}</td><td>{{ b.motivo }}</td><td>{{ b.por }}</td>
+      <td><button type="button" class="mdt-boton chico" [disabled]="guardando" (click)="desbloquear(b.id)" [attr.aria-label]="'Desbloquear la ficha ' + b.ficha + ' de ' + b.medico">Desbloquear</button></td></tr></tbody>
+  </table></div>
+</ng-container>

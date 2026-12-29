@@ -109,11 +109,8 @@
       <ion-list>
         <ion-item>
           <ion-label position="stacked">Diagnóstico CIE-10</ion-label>
-          <ion-select [(ngModel)]="diagnosticoId" placeholder="Seleccionar diagnóstico" interface="action-sheet">
-            <ion-select-option *ngFor="let d of diagnosticos" [value]="d.dgn_id">
-              {{ d.dgn_codigo_cie10 }} — {{ d.dgn_nombre }}
-            </ion-select-option>
-          </ion-select>
+          <app-select-buscable [(ngModel)]="diagnosticoId" [opciones]="diagnosticosOpc" [porPalabras]="true" [mostrarEtiquetasCompletas]="true"
+            placeholder="Seleccionar diagnóstico" placeholderBusqueda="Código o nombre del diagnóstico" ariaLabel="Diagnóstico CIE-10"></app-select-buscable>
         </ion-item>
       </ion-list>
     </app-section-card>

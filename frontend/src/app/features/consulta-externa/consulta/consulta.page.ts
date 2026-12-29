@@ -4,7 +4,7 @@ import { FichajeService } from '../../fichaje/fichaje.service';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap, take } from 'rxjs/operators';
-import { Diagnostico } from '../../../core/models/clinico.model';
+import { Diagnostico, opcionesDiagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
 import { Paciente } from '../../../core/models/persona.model';
 import { Reserva } from '../../../core/models/reserva.model';
@@ -46,6 +46,7 @@ interface PacienteAtendido {
 })
 export class ConsultaPage implements OnInit {
   diagnosticos: Diagnostico[] = [];
+  diagnosticosOpc: ReturnType<typeof opcionesDiagnostico> = [];
   cargando = true;
   guardado = false;
 
@@ -132,6 +133,7 @@ export class ConsultaPage implements OnInit {
 
     this.clinicoService.listarDiagnosticos().subscribe(lista => {
       this.diagnosticos = lista;
+      this.diagnosticosOpc = opcionesDiagnostico(lista);
       this.cargando = false;
     });
   }

@@ -138,6 +138,7 @@ app.use('/api/medicamentos', medicamentosRoutes);
 app.use('/api/almacenes', almacenesRoutes);
 app.use('/api/almacen-medicamentos', almacenMedicamentosRoutes);
 app.use('/api/almacenes-prueba', require('./modules/almacenes-prueba/almacenes-prueba.routes'));
+app.use('/api/medicina-trabajo', require('./modules/medicina-trabajo/medicina-trabajo.routes'));
 // Las planillas de una empresa cuelgan de ella; el router anidado va primero
 // para que /api/empresas/:empresaId/planillas no lo capture el de empresas.
 app.use('/api/empresas/:empresaId/cotizaciones', cotizacionesRoutes.porEmpresa);

@@ -1,0 +1,21 @@
+<div class="mdt-cabeza"><div><h1>{{ rx ? 'Informes de rayos X' : 'Informes de laboratorio' }}</h1><p>{{ lista.total }} {{ lista.total === 1 ? 'paciente' : 'pacientes' }}</p></div><a class="mdt-boton" [routerLink]="[base, 'listado']">Listado por fechas</a></div>
+<app-mdt-pestanas [opciones]="[['pendientes', 'Pendientes'], ['concluidos', 'Concluidos']]" [activa]="$any(filtros['estado'])" (activaChange)="cambiar($event)"></app-mdt-pestanas>
+<form class="mdt-filtros" (ngSubmit)="irA(1)">
+  <label class="crece">Paciente<input name="q" type="search" [(ngModel)]="filtros['q']" [placeholder]="rx ? 'Nombre, matrícula o recibo' : 'Nombre, matrícula, recibo o código'"></label>
+  <label>Examen<select name="tipo" [(ngModel)]="filtros['tipo']"><option value="">Todos</option><option value="PRE">Preocupacional</option><option value="POST">Postocupacional</option><option value="CONTROL">Control periódico</option><option value="INCAP">Incapacidad</option></select></label>
+  <label>{{ filtros['estado'] === 'concluidos' ? 'Estudio desde' : 'Programado desde' }}<input name="desde" type="date" [(ngModel)]="filtros['desde']"></label><label>Hasta<input name="hasta" type="date" [(ngModel)]="filtros['hasta']"></label>
+  <div class="mdt-acciones"><button type="submit" class="mdt-boton">Buscar</button><button type="button" class="mdt-boton" (click)="limpiar()">Limpiar</button></div>
+</form>
+<app-loading-state *ngIf="cargando"></app-loading-state>
+<p class="mdt-error" *ngIf="error && !cargando">{{ error }}</p>
+<ng-container *ngIf="!cargando && !error">
+  <app-empty-state *ngIf="!lista.filas.length" icono="flask-outline" titulo="No hay pacientes en esta lista"></app-empty-state>
+  <div class="mdt-tabla" *ngIf="lista.filas.length"><table>
+    <thead><tr><th>Paciente</th><th>Examen</th><th>Programado</th><th *ngFor="let c of clases">{{ c[1] }}</th></tr></thead>
+    <tbody><tr *ngFor="let x of lista.filas"><td>{{ x.nombre }}<small>{{ x.edad }} años, {{ x.empresa }}</small></td><td>{{ x.tipo_texto }}<small *ngIf="x.posible_embarazo">Posible embarazo</small></td><td class="fecha">{{ (x.fecha_programada | date:'dd/MM/yyyy') || '—' }}</td>
+      <td *ngFor="let c of clases"><div class="mdt-acciones" *ngIf="x.informes[c[0]] as i; else falta"><span class="mdt-marca" [class.info]="!i.recibido">{{ i.recibido ? 'Recibido' : 'Enviado' }}{{ i.codigo ? ' ' + i.codigo : '' }}</span>
+          <a class="mdt-boton chico" *ngIf="!i.sin_informe" [routerLink]="[base, x.id, c[0]]">{{ i.recibido ? 'Ver' : 'Corregir' }}</a><button type="button" class="mdt-boton chico" *ngIf="!i.sin_informe" (click)="imprimir(x.id, c[0])">Imprimir</button></div>
+        <ng-template #falta><a class="mdt-boton chico principal" [routerLink]="[base, x.id, c[0]]">Llenar</a></ng-template></td></tr></tbody>
+  </table></div>
+  <app-mdt-paginas [lista]="lista" (ir)="irA($event)"></app-mdt-paginas>
+</ng-container>

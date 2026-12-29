@@ -53,8 +53,10 @@ async function buscarDiagnosticos(q, take) {
     select: { id: true, codigoCie10: true, nombre: true } });
   const unicos = [...new Map(catalogo.map(d => [d.codigoCie10, d]).reverse()).values()].reverse();
   const textos = new Map(unicos.map(d => [d, sinTildes(`${d.codigoCie10} ${d.codigoCie10.replace('.', '')} ${d.nombre}`)]));
+  // Primero el código, luego las palabras que empiezan con lo escrito y al final las que solo lo contienen.
+  const cercania = (texto) => (texto.startsWith(palabras[0]) ? 2 : palabras.every(p => ` ${texto.replace(/[^a-z0-9.]+/g, ' ')}`.includes(` ${p}`)) ? 1 : 0);
   return unicos.filter(d => palabras.every(p => textos.get(d).includes(p)))
-    .sort((x, y) => textos.get(y).startsWith(palabras[0]) - textos.get(x).startsWith(palabras[0]))
+    .sort((x, y) => cercania(textos.get(y)) - cercania(textos.get(x)))
     .slice(0, take).map(d => ({ id: d.id, nombre: d.nombre, detalle: d.codigoCie10 }));
 }
 /** El texto guardado sale del catálogo cuando se eligió un código; si no, es lo que escribió la persona. */
