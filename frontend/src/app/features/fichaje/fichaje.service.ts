@@ -86,6 +86,15 @@ export class FichajeService {
     return this.http.post(`${this.base}/${seccion}/${id}/llamar`, {});
   }
 
+  llamarEnTv(reservaId: number, destino: string): Observable<{ id: number; reservaId: number; destino: string; creadoEn: string }> {
+    return this.http
+      .post<{ data: { id: number; reservaId: number; destino: string; creadoEn: string } }>(
+        `${this.base}/llamados/consulta-externa/${reservaId}`,
+        { destino }
+      )
+      .pipe(map(({ data }) => data));
+  }
+
   iniciar(id: number): Observable<unknown> {
     return this.http.post(`${this.base}/consultorios/${id}/iniciar`, {});
   }

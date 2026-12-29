@@ -210,6 +210,30 @@ async function guardarConsulta(contexto, entrada, borrador) {
   });
 }
 
+async function llamarDesdeConsultaExterna({ id, sedeId, usuario }, body = {}) {
+  const reserva = await prisma.reserva.findFirst({
+    where: { id, sedeId },
+    select: {
+      id: true,
+      consultorio: { select: { nombre: true } },
+    },
+  });
+  if (!reserva) {
+    throw new ApiError(404, 'reserva_no_encontrada', 'La reserva no existe en esta sede.');
+  }
+  const destinoRaw = typeof body?.destino === 'string' ? body.destino.trim() : '';
+  const destino = (destinoRaw || reserva.consultorio?.nombre || 'Consulta Externa').slice(0, 140);
+  return prisma.fichajeLlamado.create({
+    data: {
+      sedeId,
+      reservaId: reserva.id,
+      usuarioId: Number(usuario.id),
+      destino,
+    },
+    select: { id: true, reservaId: true, destino: true, creadoEn: true },
+  });
+}
+
 async function tablero(sedeId) {
   const ahora = new Date();
   const desde = new Date(hoy().getTime() + 4 * 3600000);
@@ -226,5 +250,5 @@ async function tablero(sedeId) {
 }
 
 module.exports = {
-  registrarLlegada, cola, llamar, iniciar, guardarSignos, obtenerBorrador, guardarConsulta, tablero, ocupacion, liberarConsultorio,
+  registrarLlegada, cola, llamar, llamarDesdeConsultaExterna, iniciar, guardarSignos, obtenerBorrador, guardarConsulta, tablero, ocupacion, liberarConsultorio,
 };

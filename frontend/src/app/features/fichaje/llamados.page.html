@@ -1,14 +1,17 @@
 <ion-content>
-  <section class="fichaje tablero">
+  <section class="fichaje tablero" (click)="desbloquearAudioSiBloqueado()">
     <header class="encabezado">
       <div><h1>Llamado de pacientes</h1><p *ngIf="sede">{{ sede }}</p></div>
       <div class="acciones">
         <button *ngIf="sonidoDisponible" type="button" class="aviso-sonoro"
-          aria-label="Avisos sonoros" [attr.aria-pressed]="sonido" (click)="alternarSonido()">
+          aria-label="Activar sonido y voz" [attr.aria-pressed]="sonido" (click)="alternarSonido($event)">
           <ion-icon [name]="sonido ? 'volume-high-outline' : 'volume-mute-outline'" aria-hidden="true"></ion-icon>
-          {{ sonido ? 'Silenciar avisos' : 'Activar avisos sonoros' }}
+          {{ sonido ? 'Sonido y voz activos' : 'Activar sonido y voz' }}
         </button>
-        <ion-button *ngIf="pantallaCompletaDisponible" fill="outline" (click)="alternarPantallaCompleta()">Pantalla completa</ion-button>
+        <ion-button *ngIf="sonidoDisponible && sonido" fill="outline" size="small" (click)="probarSonido($event)">
+          Probar sonido
+        </ion-button>
+        <ion-button *ngIf="pantallaCompletaDisponible" fill="outline" (click)="alternarPantallaCompleta($event)">Pantalla completa</ion-button>
       </div>
     </header>
     <p *ngIf="cargando" role="status">Cargando llamados…</p>
@@ -17,14 +20,14 @@
     <div *ngIf="llamados[0] as actual" class="fichaje-panel llamado-actual" aria-live="polite">
       <span>Llamado actual</span>
       <strong>Ficha {{ actual.reservaId }}</strong>
-      <p>{{ actual.destino }}</p>
+      <p>{{ formatearDestino(actual) }}</p>
     </div>
     <div *ngIf="llamados.length > 1">
       <h2>Llamados anteriores</h2>
       <ol class="historial">
         <li class="fichaje-panel" *ngFor="let llamado of llamados.slice(1)">
           <strong>Ficha {{ llamado.reservaId }}</strong>
-          <span>{{ llamado.destino }}</span>
+          <span>{{ formatearDestino(llamado) }}</span>
         </li>
       </ol>
     </div>

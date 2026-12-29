@@ -2,7 +2,7 @@ const { Router } = require('express');
 const { authJwt } = require('../../middleware/auth-jwt');
 const asyncHandler = require('../../middleware/async-handler');
 const ApiError = require('../../utils/api-error');
-const { menusPermitidos, permiso } = require('./fichaje.acceso');
+const { menusPermitidos, exigirSede, permiso } = require('./fichaje.acceso');
 const service = require('./fichaje.service');
 const { notificar } = require('./fichaje.socket');
 
@@ -22,6 +22,17 @@ router.post('/turnos/:id/llegada', permiso('turnos'),
 
 router.get('/llamados', permiso('llamados'), asyncHandler(async (req, res) => {
   res.json({ data: await service.tablero(req.fichajeSedeId) });
+}));
+
+router.post('/llamados/consulta-externa/:id', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) {
+    throw new ApiError(400, 'reserva_invalida', 'Identificador de turno inválido.');
+  }
+  const sedeId = exigirSede(req);
+  const data = await service.llamarDesdeConsultaExterna({ id, sedeId, usuario: req.usuario }, req.body);
+  notificar(sedeId, 'llamados', 'signos-vitales', 'consultorios');
+  res.json({ data });
 }));
 
 for (const seccion of ['signos-vitales', 'consultorios']) {

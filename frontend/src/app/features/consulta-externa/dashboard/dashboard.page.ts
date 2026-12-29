@@ -11,6 +11,7 @@ import { PacienteContextoService } from '../../../core/services/paciente-context
 import { Especialidad, Medico } from '../../../core/models/medico.model';
 import { ProductividadService, IndicadoresPeriodo } from '../../../core/services/productividad.service';
 import { InterconsultaService } from '../../../core/services/interconsulta.service';
+import { FichajeService } from '../../fichaje/fichaje.service';
 import { Interconsulta } from '../../../core/models/clinico.model';
 import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../../../core/models/reserva.model';
 import { Paciente } from '../../../core/models/persona.model';
@@ -55,6 +56,8 @@ export class DashboardPage implements OnDestroy {
   private readonly destruir$ = new Subject<void>();
   derivacionesDm11: Interconsulta[] = [];
   generandoDm11 = false;
+  llamadosTv = new Set<number>();
+  llamandoId: number | null = null;
   private filas: FilaWorklist[] = [];
 
   constructor(
@@ -64,6 +67,7 @@ export class DashboardPage implements OnDestroy {
     private contexto: PacienteContextoService,
     private productividadSrv: ProductividadService,
     private interconsultaSrv: InterconsultaService,
+    private fichajeSrv: FichajeService,
     private alertController: AlertController,
     private toastService: ToastService,
     private router: Router,
@@ -269,5 +273,30 @@ export class DashboardPage implements OnDestroy {
 
   irADetalleDerivaciones(): void {
     void this.router.navigate(['/consulta-externa/interconsultas']);
+  }
+
+  abrirPantallaTv(): void {
+    window.open('/fichaje/llamados', '_blank', 'noopener');
+  }
+
+  llamarEnTv(fila: FilaWorklist): void {
+    const reservaId = fila.reserva.rsr_id;
+    if (!reservaId || this.llamandoId === reservaId) return;
+    this.llamandoId = reservaId;
+    const estadoFichaje = fila.reserva.rsr_fichaje_estado;
+    const destino = estadoFichaje === 'ESPERA_SIGNOS'
+      ? `Signos Vitales · ${fila.nombre}`
+      : `Consultorio · ${fila.especialidad} · ${fila.medico} · ${fila.nombre}`;
+    this.fichajeSrv.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoId = null;
+        this.llamadosTv.add(reservaId);
+        this.toastService.exito(`${fila.nombre} llamado en Pantalla TV.`);
+      },
+      error: err => {
+        this.llamandoId = null;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
+    });
   }
 }

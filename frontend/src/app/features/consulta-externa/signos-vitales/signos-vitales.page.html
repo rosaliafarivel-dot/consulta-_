@@ -85,7 +85,13 @@
 </ng-container>
 
 <ng-container *ngIf="vista === 'formulario'">
-<div class="back-link" (click)="volverAlListado()"><ion-icon name="chevron-back"></ion-icon> Volver al listado</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 16px;">
+  <div class="back-link" (click)="volverAlListado()"><ion-icon name="chevron-back"></ion-icon> Volver al listado</div>
+  <ion-button *ngIf="paciente?.reservaId" fill="outline" size="small" color="primary" [disabled]="llamandoTv" (click)="llamarPacienteEnTv()">
+    <ion-icon [name]="llamadoTv ? 'volume-high-outline' : 'tv-outline'" slot="start"></ion-icon>
+    {{ llamadoTv ? 'Rellamar en TV' : 'Llamar en TV' }}
+  </ion-button>
+</div>
 
 <div class="voz-alerta" *ngIf="!paciente">
   <ion-icon name="alert-circle-outline" color="warning"></ion-icon>

@@ -63,6 +63,8 @@ export class ConsultaPage implements OnInit {
   private readonly recargarLista$ = new Subject<void>();
   guardandoFichaje = false;
   cargandoBorrador = false;
+  llamandoTv = false;
+  llamadoTv = false;
 
   get enFichaje(): boolean {
     return this.router.url.startsWith('/consulta-externa/fichaje/');
@@ -659,5 +661,24 @@ export class ConsultaPage implements OnInit {
   finalizarAtencion(): void {
     this.pacienteContexto.limpiar();
     this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios' : '/consulta-externa/dashboard']);
+  }
+
+  llamarPacienteEnTv(): void {
+    const reservaId = this.paciente?.reservaId;
+    if (!reservaId || this.llamandoTv) return;
+    this.llamandoTv = true;
+    const esp = this.especialidades.find(e => e.spc_id === this.especialidadId)?.spc_nombre || 'Consulta Externa';
+    const destino = `Consultorio · ${esp} · ${this.paciente?.nombreCompleto ?? 'Paciente'}`;
+    this.fichaje.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoTv = false;
+        this.llamadoTv = true;
+        this.toastService.exito(`${this.paciente?.nombreCompleto ?? 'Paciente'} llamado a Consultorio en TV.`);
+      },
+      error: err => {
+        this.llamandoTv = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
+    });
   }
 }

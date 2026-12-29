@@ -76,6 +76,8 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   glucemia: number | null = null;
   riesgo: 'BAJO' | 'MEDIO' | 'ALTO' | null = null;
   observaciones = '';
+  llamandoTv = false;
+  llamadoTv = false;
 
   get enFichaje(): boolean {
     return this.router.url.startsWith('/consulta-externa/fichaje/');
@@ -493,6 +495,24 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
         }
       },
       error: () => {}
+    });
+  }
+
+  llamarPacienteEnTv(): void {
+    const reservaId = this.paciente?.reservaId;
+    if (!reservaId || this.llamandoTv) return;
+    this.llamandoTv = true;
+    const destino = `Signos Vitales · ${this.paciente?.nombreCompleto ?? 'Paciente'}`;
+    this.fichaje.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoTv = false;
+        this.llamadoTv = true;
+        this.toast.exito(`${this.paciente?.nombreCompleto ?? 'Paciente'} llamado a Signos Vitales en TV.`);
+      },
+      error: err => {
+        this.llamandoTv = false;
+        this.toast.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
     });
   }
 }

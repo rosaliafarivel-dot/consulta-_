@@ -8,6 +8,10 @@
     </div>
   </div>
   <div class="wc-contadores">
+    <ion-button fill="outline" size="small" color="primary" (click)="abrirPantallaTv()" title="Abrir Pantalla de llamado (TV) en una pestaña nueva">
+      <ion-icon name="tv-outline" slot="start"></ion-icon>
+      Pantalla TV
+    </ion-button>
     <div class="wc-stat">
       <span class="wc-num">{{ totalPendientes }}</span>
       <span class="wc-lbl">En espera</span>
@@ -74,6 +78,16 @@
       </p>
     </div>
     <ion-button
+      *ngIf="f.reserva.rsr_fichaje_estado !== 'FINALIZADA'"
+      fill="clear"
+      color="primary"
+      class="wl-accion"
+      [disabled]="llamandoId === f.reserva.rsr_id"
+      (click)="llamarEnTv(f); $event.stopPropagation()">
+      <ion-icon [name]="llamadosTv.has(f.reserva.rsr_id) ? 'volume-high-outline' : 'tv-outline'" slot="start"></ion-icon>
+      {{ llamadosTv.has(f.reserva.rsr_id) ? 'Rellamar' : 'Llamar en TV' }}
+    </ion-button>
+    <ion-button
       *ngIf="!f.reserva.rsr_fichaje_estado && puedeMarcarInasistencia(f.estado)"
       fill="clear"
       color="medium"
@@ -118,6 +132,16 @@
           </ion-badge>
         </td>
         <td class="td-acciones">
+          <ion-button
+            *ngIf="f.reserva.rsr_fichaje_estado !== 'FINALIZADA'"
+            fill="clear"
+            size="small"
+            color="primary"
+            [disabled]="llamandoId === f.reserva.rsr_id"
+            (click)="llamarEnTv(f); $event.stopPropagation()">
+            <ion-icon [name]="llamadosTv.has(f.reserva.rsr_id) ? 'volume-high-outline' : 'tv-outline'" slot="start"></ion-icon>
+            {{ llamadosTv.has(f.reserva.rsr_id) ? 'Rellamar' : 'Llamar en TV' }}
+          </ion-button>
           <ion-button
             *ngIf="!f.reserva.rsr_fichaje_estado && puedeMarcarInasistencia(f.estado)"
             fill="clear"
