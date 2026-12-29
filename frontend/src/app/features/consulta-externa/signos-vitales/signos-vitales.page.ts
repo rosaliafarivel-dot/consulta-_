@@ -67,10 +67,17 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
   modoVoz: 'inactivo' | 'escuchando' | 'procesando' = 'inactivo';
   camposFaltantes: string[] = [];
   private readonly fichaje = inject(FichajeService);
+  // [PREVIEW cbc7d79] Estado reactivo y sincronización de presión (aditivo)
+  private recargarLista$ = new Subject<void>();
+  private catalogosCargados = false;
+  presionSistolica: number | null = null;
+  presionDiastolica: number | null = null;
   guardandoFichaje = false;
   glucemia: number | null = null;
   riesgo: 'BAJO' | 'MEDIO' | 'ALTO' | null = null;
   observaciones = '';
+  llamandoTv = false;
+  llamadoTv = false;
 
   get enFichaje(): boolean {
     return this.router.url.startsWith('/consulta-externa/fichaje/');
@@ -441,6 +448,8 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
 
   private reiniciarFormulario(): void {
     this.form.reset({ presionArterial: '' });
+    this.presionSistolica = null;
+    this.presionDiastolica = null;
     this.glucemia = null;
     this.riesgo = null;
     this.observaciones = '';
@@ -448,5 +457,62 @@ export class SignosVitalesPage implements OnInit, OnDestroy {
     this.guardado = false;
     this.camposFaltantes = [];
     this.modoVoz = 'inactivo';
+  }
+
+  // [PREVIEW cbc7d79] Sincronización de vista, presión y precarga por reserva (aditivo)
+  protected sincronizarVistaInicial(): void {
+    this.paciente = this.pacienteContexto.pacienteActual;
+    this.vista = this.paciente ? 'formulario' : 'listado';
+    if (!this.catalogosCargados && this.especialidades.length > 0) {
+      this.catalogosCargados = true;
+    }
+  }
+
+  protected sincronizarPresion(): void {
+    if (this.presionSistolica && this.presionDiastolica) {
+      const compuesta = `${this.presionSistolica}/${this.presionDiastolica}`;
+      if (this.form.controls['presionArterial'].value !== compuesta) {
+        this.form.controls['presionArterial'].setValue(compuesta);
+      }
+    }
+  }
+
+  protected precargarSignosDeReserva(reservaId: number | null): void {
+    if (!reservaId || !this.paciente?.id) return;
+    this.clinicoService.listarNotasConsulta({ reservaId, pacienteId: this.paciente.id }).pipe(takeUntil(this.destruir$)).subscribe({
+      next: notas => {
+        const previa = notas.find(n => n.reservaId === reservaId);
+        if (previa) {
+          this.form.patchValue({
+            peso: previa.peso ?? null,
+            talla: previa.talla ?? null,
+            temperatura: previa.temperatura ?? null,
+            presionArterial: previa.presionArterial ?? '',
+            saturacion: previa.saturacion ?? null,
+            frecuenciaCardiaca: previa.frecuenciaCardiaca ?? null,
+            frecuenciaRespiratoria: previa.frecuenciaRespiratoria ?? null,
+          });
+        }
+      },
+      error: () => {}
+    });
+  }
+
+  llamarPacienteEnTv(): void {
+    const reservaId = this.paciente?.reservaId;
+    if (!reservaId || this.llamandoTv) return;
+    this.llamandoTv = true;
+    const destino = `Signos Vitales · ${this.paciente?.nombreCompleto ?? 'Paciente'}`;
+    this.fichaje.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoTv = false;
+        this.llamadoTv = true;
+        this.toast.exito(`${this.paciente?.nombreCompleto ?? 'Paciente'} llamado a Signos Vitales en TV.`);
+      },
+      error: err => {
+        this.llamandoTv = false;
+        this.toast.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
+    });
   }
 }

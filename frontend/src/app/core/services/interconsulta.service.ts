@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -40,6 +40,27 @@ export class InterconsultaService {
       .set('especialidadIds', especialidadIds.join(','));
     return this.http.get<{ data: ReferenciaInterconsulta[] }>(`${environment.apiUrl}/interconsultas/referencias`, { params })
       .pipe(map(({ data }) => data));
+  }
+
+  /** Fuerza recarga desde backend (útil cuando otra vista emite un Form. DM-11 o transferencia). */
+  recargarInterconsultas(): Observable<Interconsulta[]> {
+    this.cargado = true;
+    return this.http.get<{ data: Interconsulta[] }>(`${environment.apiUrl}/interconsultas`).pipe(
+      map(({ data }) => data),
+      tap(data => this._interconsultas.next(data)),
+      catchError(err => {
+        this.cargado = false;
+        throw err;
+      })
+    );
+  }
+
+  descargarHojaDerivacionPdf(interconsultaId: number): Observable<HttpResponse<Blob>> {
+    return this.http.post(
+      `${environment.apiUrl}/interconsultas/${interconsultaId}/documentos/derivacion`,
+      {},
+      { observe: 'response', responseType: 'blob' }
+    );
   }
 
   crear(datos: Omit<Interconsulta, 'itc_id' | 'itc_estado' | 'itc_fecha_solicitud'>): Observable<Interconsulta> {

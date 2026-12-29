@@ -3,9 +3,25 @@ const ApiError = require('../../utils/api-error');
 const hl7Service = require('../hl7/hl7.service');
 const { randomBytes } = require('node:crypto');
 
-async function listar({ pacienteId } = {}) {
+async function listar({ pacienteId, reservaId, reservaIds } = {}) {
+  const where = {};
+  if (pacienteId != null && String(pacienteId).trim() !== '') {
+    const pid = Number(pacienteId);
+    if (Number.isSafeInteger(pid) && pid > 0) where.pacienteId = pid;
+  }
+  if (reservaId != null && String(reservaId).trim() !== '') {
+    const rid = Number(reservaId);
+    if (Number.isSafeInteger(rid) && rid > 0) where.reservaId = rid;
+  }
+  if (reservaIds) {
+    const lista = (Array.isArray(reservaIds) ? reservaIds : String(reservaIds).split(','))
+      .map((v) => Number(String(v).trim()))
+      .filter((n) => Number.isSafeInteger(n) && n > 0);
+    if (lista.length === 0) return [];
+    where.reservaId = { in: lista };
+  }
   const registros = await prisma.prescripcion.findMany({
-    where: pacienteId ? { pacienteId: Number(pacienteId) } : undefined,
+    where: Object.keys(where).length ? where : undefined,
     include: { items: true },
     orderBy: { id: 'asc' },
   });
@@ -20,7 +36,7 @@ async function buscarPorCodigo(codigo) {
   return registro ? mapPrescripcion(registro) : null;
 }
 
-async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre, prs_diagnostico_id, prs_items, fichajeReservaId }) {
+async function emitir({ prs_paciente_id, prs_reserva_id, prs_nota_consulta_id, prs_paciente_nombre, prs_medico_nombre, prs_diagnostico_id, prs_items, fichajeReservaId }) {
   if (!Array.isArray(prs_items) || prs_items.length === 0) {
     throw new ApiError(400, 'datos_invalidos', 'La prescripción debe tener al menos un ítem');
   }
@@ -49,6 +65,8 @@ async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre,
       data: {
         codigo,
         pacienteId: prs_paciente_id ?? null,
+        reservaId: prs_reserva_id != null ? Number(prs_reserva_id) : null,
+        notaConsultaId: prs_nota_consulta_id != null ? Number(prs_nota_consulta_id) : null,
         pacienteNombre: prs_paciente_nombre,
         medicoNombre: prs_medico_nombre,
         diagnosticoId: prs_diagnostico_id ?? null,
@@ -63,6 +81,8 @@ async function emitir({ prs_paciente_id, prs_paciente_nombre, prs_medico_nombre,
             frecuencia: item.itp_frecuencia,
             duracion: item.itp_duracion,
             via: item.itp_via,
+            cantidadTotal: item.itp_cantidad_total ? String(item.itp_cantidad_total).trim() : null,
+            indicaciones: item.itp_indicaciones ? String(item.itp_indicaciones).trim() : null,
           })),
         },
       },
@@ -137,6 +157,8 @@ function mapPrescripcion(p) {
     prs_id: p.id,
     prs_codigo: p.codigo,
     prs_paciente_id: p.pacienteId,
+    prs_reserva_id: p.reservaId ?? null,
+    prs_nota_consulta_id: p.notaConsultaId ?? null,
     prs_paciente_nombre: p.pacienteNombre,
     prs_medico_nombre: p.medicoNombre,
     prs_diagnostico_id: p.diagnosticoId,
@@ -149,6 +171,8 @@ function mapPrescripcion(p) {
       itp_frecuencia: item.frecuencia,
       itp_duracion: item.duracion,
       itp_via: item.via,
+      itp_cantidad_total: item.cantidadTotal ?? null,
+      itp_indicaciones: item.indicaciones ?? null,
     })),
   };
 }

@@ -93,9 +93,15 @@
             <ion-badge [color]="colorEstado(r.rsr_estado)">{{ estadoVisible(r) }}</ion-badge>
           </td>
           <td class="td-acciones">
-            <ion-button *ngIf="enFichaje && admiteLlegada(r); else detalle" size="small" [disabled]="registrando !== null"
+            <ion-button *ngIf="enFichaje && admiteLlegada(r); else accionesAgenda" size="small" [disabled]="registrando !== null"
               (click)="$event.stopPropagation(); registrarLlegada(r)">Registrar llegada</ion-button>
-            <ng-template #detalle><ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(r)">Ver detalle</ion-button></ng-template>
+            <ng-template #accionesAgenda>
+              <ion-button *ngIf="!enFichaje && r.rsr_estado === 'confirmada'" size="small" color="primary" [disabled]="registrando !== null"
+                (click)="$event.stopPropagation(); pasarAConsultaExterna(r)">
+                <ion-icon slot="start" name="medkit-outline"></ion-icon>Pasar a Consulta Externa
+              </ion-button>
+              <ion-button size="small" fill="clear" (click)="$event.stopPropagation(); verDetalle(r)">Ver detalle</ion-button>
+            </ng-template>
           </td>
         </tr>
       </tbody>
@@ -144,6 +150,9 @@
     </div>
     <div class="botones-accion" *ngIf="(seleccionada.rsr_estado === 'pendiente' || seleccionada.rsr_estado === 'confirmada') && seleccionada.rsr_fichaje_estado !== 'EN_CONSULTA'">
       <ion-button *ngIf="enFichaje && admiteLlegada(seleccionada)" expand="block" [disabled]="registrando !== null" (click)="registrarLlegada(seleccionada)">Registrar llegada</ion-button>
+      <ion-button *ngIf="!enFichaje && seleccionada.rsr_estado === 'confirmada'" expand="block" color="primary" [disabled]="registrando !== null" (click)="pasarAConsultaExterna(seleccionada)">
+        <ion-icon slot="start" name="medkit-outline"></ion-icon>Pasar a Consulta Externa (Signos Vitales)
+      </ion-button>
       <ion-button expand="block" *ngIf="seleccionada.rsr_estado === 'pendiente'" color="primary" (click)="cambiarEstado('confirmada')">Confirmar</ion-button>
       <ion-button expand="block" color="danger" (click)="cambiarEstado('cancelada')">Cancelar</ion-button>
       <ion-button expand="block" *ngIf="!seleccionada.rsr_fichaje_estado" fill="outline" color="dark" (click)="marcarNoAsistio()">Marcar como no asistió</ion-button>

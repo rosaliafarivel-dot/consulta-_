@@ -45,6 +45,7 @@
           <th>Motivo</th>
           <th>Fecha</th>
           <th>Estado</th>
+          <th>DM-11</th>
         </tr>
       </thead>
       <tbody>
@@ -60,6 +61,12 @@
           <td><span class="td-secondary">{{ ic.itc_motivo }}</span></td>
           <td><span class="td-principal">{{ ic.itc_fecha_solicitud | date:'dd/MM/yyyy' }}</span></td>
           <td><ion-badge [color]="colorEstado(ic.itc_estado)">{{ etiquetaEstado(ic.itc_estado) }}</ion-badge></td>
+          <td>
+            <ion-button size="small" fill="outline" color="primary" [disabled]="generandoDm11"
+              (click)="$event.stopPropagation(); descargarDm11(ic.itc_id)">
+              <ion-icon slot="start" name="document-text-outline"></ion-icon>DM-11
+            </ion-button>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -238,6 +245,9 @@
       <ion-button expand="block" color="primary" (click)="guardarGestion()">
         <ion-icon slot="start" name="save-outline"></ion-icon>Guardar cambios
       </ion-button>
+      <ion-button expand="block" fill="outline" color="secondary" [disabled]="generandoDm11" (click)="descargarDm11(seleccionada.itc_id)">
+        <ion-icon slot="start" name="document-text-outline"></ion-icon>Ver / Imprimir Form. DM-11 (PDF)
+      </ion-button>
     </div>
   </div>
 </ng-container>
@@ -289,6 +299,26 @@
           <ion-item>
             <ion-label position="stacked">Motivo de la interconsulta *</ion-label>
             <ion-textarea [(ngModel)]="form.motivo" rows="4" autoGrow placeholder="Descripción del motivo..."></ion-textarea>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-label>
+              <p class="dato-lbl">Motivos normativos (DM-11)</p>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+                <ion-chip *ngFor="let m of motivosNormativos" outline="true" (click)="aplicarMotivoNormativo(m)">
+                  <ion-label>{{ m }}</ion-label>
+                </ion-chip>
+              </div>
+            </ion-label>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-label>
+              <p class="dato-lbl">Documentos adjuntos (DM-11)</p>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">
+                <ion-chip *ngFor="let c of chipsDocumentos" [color]="documentosSeleccionados.has(c) ? 'primary' : 'medium'" (click)="toggleChipDocumento(c)">
+                  <ion-label>{{ c }}</ion-label>
+                </ion-chip>
+              </div>
+            </ion-label>
           </ion-item>
           <ion-item>
             <ion-label>Marcar como urgente</ion-label>

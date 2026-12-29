@@ -1,7 +1,8 @@
 import { Component, OnDestroy } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
-import { combineLatest, forkJoin, of, Subscription } from 'rxjs';
+import { BehaviorSubject, combineLatest, forkJoin, of, Subject, Subscription } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
@@ -9,6 +10,9 @@ import { MedicoService } from '../../../core/services/medico.service';
 import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
 import { Especialidad, Medico } from '../../../core/models/medico.model';
 import { ProductividadService, IndicadoresPeriodo } from '../../../core/services/productividad.service';
+import { InterconsultaService } from '../../../core/services/interconsulta.service';
+import { FichajeService } from '../../fichaje/fichaje.service';
+import { Interconsulta } from '../../../core/models/clinico.model';
 import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../../../core/models/reserva.model';
 import { Paciente } from '../../../core/models/persona.model';
 import { ToastService } from '../../../shared/services/toast.service';
@@ -45,6 +49,15 @@ export class DashboardPage implements OnDestroy {
   filtro: Filtro = 'pendientes';
   indicadoresDia: IndicadoresPeriodo | null = null;
   readonly opcionesMotivoInasistencia = OPCIONES_MOTIVO_INASISTENCIA;
+  // [PREVIEW cbc7d79] Fecha local, refresco reactivo y métricas (aditivo)
+  readonly fechaHoy = this.fechaLocalHoy();
+  soloFechaSeleccionada = true;
+  private readonly recargar$ = new BehaviorSubject<void>(undefined);
+  private readonly destruir$ = new Subject<void>();
+  derivacionesDm11: Interconsulta[] = [];
+  generandoDm11 = false;
+  llamadosTv = new Set<number>();
+  llamandoId: number | null = null;
   private filas: FilaWorklist[] = [];
 
   constructor(
@@ -53,15 +66,28 @@ export class DashboardPage implements OnDestroy {
     private medicoSrv: MedicoService,
     private contexto: PacienteContextoService,
     private productividadSrv: ProductividadService,
+    private interconsultaSrv: InterconsultaService,
+    private fichajeSrv: FichajeService,
     private alertController: AlertController,
     private toastService: ToastService,
-    private router: Router
+    private router: Router,
+    private sanitizer: DomSanitizer
   ) {}
+
+  protected fechaLocalHoy(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
+  }
+
+  protected recalcularMetricas(): void {
+    this.recargar$.next(undefined);
+  }
 
   ionViewWillEnter(): void {
     this.listado?.unsubscribe();
     this.jornada = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/La_Paz' }).format(new Date());
     this.cargando = true;
+    this.interconsultaSrv.listarInterconsultas().pipe(catchError(() => of([] as Interconsulta[])))
+      .subscribe(lista => this.derivacionesDm11 = lista);
     this.listado = combineLatest({
       reservas: this.reservaSrv.reservasEnRango(this.jornada, this.jornada),
       especialidades: this.medicoSrv.listarEspecialidades(),
@@ -221,6 +247,56 @@ export class DashboardPage implements OnDestroy {
     this.reservaSrv.actualizarEstado(fila.reserva.rsr_id, 'no_asistio', { motivoInasistencia: motivo }).subscribe({
       next: () => this.ionViewWillEnter(),
       error: err => this.toastService.error(err?.error?.error?.message ?? 'No se pudo registrar la inasistencia.')
+    });
+  }
+
+  abrirPdfDm11(interconsultaId: number): void {
+    if (this.generandoDm11) return;
+    this.generandoDm11 = true;
+    this.interconsultaSrv.descargarHojaDerivacionPdf(interconsultaId).subscribe({
+      next: resp => {
+        this.generandoDm11 = false;
+        const blob = resp.body;
+        if (!blob) {
+          this.toastService.error('No se recibió el PDF del Form. DM-11.');
+          return;
+        }
+        window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+        this.toastService.exito('Form. DM-11 generado correctamente.');
+      },
+      error: err => {
+        this.generandoDm11 = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo generar el PDF DM-11.');
+      }
+    });
+  }
+
+  irADetalleDerivaciones(): void {
+    void this.router.navigate(['/consulta-externa/interconsultas']);
+  }
+
+  abrirPantallaTv(): void {
+    window.open('/fichaje/llamados', '_blank', 'noopener');
+  }
+
+  llamarEnTv(fila: FilaWorklist): void {
+    const reservaId = fila.reserva.rsr_id;
+    if (!reservaId || this.llamandoId === reservaId) return;
+    this.llamandoId = reservaId;
+    const estadoFichaje = fila.reserva.rsr_fichaje_estado;
+    const destino = estadoFichaje === 'ESPERA_SIGNOS'
+      ? `Signos Vitales · ${fila.nombre}`
+      : `Consultorio · ${fila.especialidad} · ${fila.medico} · ${fila.nombre}`;
+    this.fichajeSrv.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoId = null;
+        this.llamadosTv.add(reservaId);
+        this.toastService.exito(`${fila.nombre} llamado en Pantalla TV.`);
+      },
+      error: err => {
+        this.llamandoId = null;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
     });
   }
 }

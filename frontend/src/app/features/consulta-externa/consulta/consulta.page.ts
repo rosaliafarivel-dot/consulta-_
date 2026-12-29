@@ -1,8 +1,8 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FichajeService } from '../../fichaje/fichaje.service';
 import { Router } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Subject, forkJoin, of } from 'rxjs';
 import { catchError, map, switchMap, take } from 'rxjs/operators';
 import { Diagnostico, opcionesDiagnostico } from '../../../core/models/clinico.model';
 import { Especialidad, Consultorio } from '../../../core/models/medico.model';
@@ -17,6 +17,9 @@ import { PacienteContextoService, PacienteContexto } from '../../../core/service
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { PrescripcionService } from '../../../core/services/prescripcion.service';
+import { LaboratorioService } from '../../../core/services/laboratorio.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
 import { FichaEspecialidadService } from '../../../core/services/ficha-especialidad.service';
 import {
   DatosFicha, FichaGinecologica, FichaObstetrica, FichaOdontologica,
@@ -54,8 +57,14 @@ export class ConsultaPage implements OnInit {
   procesandoVoz = false;
   camposFaltantes: string[] = [];
   private readonly fichaje = inject(FichajeService);
+  private readonly destroyRef = inject(DestroyRef);
+  private catalogosCargados = false;
+  private pacienteContextoClave: string | null = null;
+  private readonly recargarLista$ = new Subject<void>();
   guardandoFichaje = false;
   cargandoBorrador = false;
+  llamandoTv = false;
+  llamadoTv = false;
 
   get enFichaje(): boolean {
     return this.router.url.startsWith('/consulta-externa/fichaje/');
@@ -124,8 +133,25 @@ export class ConsultaPage implements OnInit {
     private datos: DataService,
     private vacunacion: VacunacionService,
     private auth: AuthService,
+    private prescripcionService: PrescripcionService,
+    private labService: LaboratorioService,
+    private consultaExternaSrv: ConsultaExternaService,
     private router: Router
   ) {}
+
+  // [PREVIEW cbc7d79] Sincronización de vista inicial (aditivo)
+  protected sincronizarVistaInicial(): void {
+    const ctx = this.pacienteContexto.pacienteActual;
+    const claveActual = ctx ? `${ctx.id}-${ctx.reservaId ?? 'sin'}` : null;
+    if (claveActual !== this.pacienteContextoClave) {
+      this.pacienteContextoClave = claveActual;
+      this.paciente = ctx;
+      this.vista = ctx ? 'formulario' : 'listado';
+    }
+    if (!this.catalogosCargados && this.especialidades.length > 0) {
+      this.catalogosCargados = true;
+    }
+  }
 
   ngOnInit(): void {
     this.medicoService.listarEspecialidades().pipe(take(1)).subscribe(lista => {
@@ -618,9 +644,41 @@ export class ConsultaPage implements OnInit {
     });
   }
 
+  solicitarLaboratorio(): void {
+    const ruta = this.enFichaje
+      ? '/consulta-externa/fichaje/consultorios/laboratorio'
+      : '/consulta-externa/laboratorio';
+    this.router.navigate([ruta], {
+      queryParams: {
+        nuevo: '1',
+        pacienteId: this.paciente?.id ?? undefined,
+        reservaId: this.paciente?.reservaId ?? undefined,
+      }
+    });
+  }
+
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */
   finalizarAtencion(): void {
     this.pacienteContexto.limpiar();
     this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios' : '/consulta-externa/dashboard']);
+  }
+
+  llamarPacienteEnTv(): void {
+    const reservaId = this.paciente?.reservaId;
+    if (!reservaId || this.llamandoTv) return;
+    this.llamandoTv = true;
+    const esp = this.especialidades.find(e => e.spc_id === this.especialidadId)?.spc_nombre || 'Consulta Externa';
+    const destino = `Consultorio · ${esp} · ${this.paciente?.nombreCompleto ?? 'Paciente'}`;
+    this.fichaje.llamarEnTv(reservaId, destino).subscribe({
+      next: () => {
+        this.llamandoTv = false;
+        this.llamadoTv = true;
+        this.toastService.exito(`${this.paciente?.nombreCompleto ?? 'Paciente'} llamado a Consultorio en TV.`);
+      },
+      error: err => {
+        this.llamandoTv = false;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo enviar el llamado a Pantalla TV.');
+      }
+    });
   }
 }

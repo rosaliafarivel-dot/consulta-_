@@ -37,6 +37,13 @@ export interface SolicitudExtra {
   planificacion: { fecha: string; medico: { nombre: string; apellidoPaterno: string } };
 }
 
+export interface OcupacionConsultorio {
+  reservaId?: number;
+  consultorioId: number;
+  profesional: string;
+  paciente?: string;
+}
+
 type NotaGuardada = NotaConsulta & { id: number; fecha: string };
 
 @Injectable({ providedIn: 'root' })
@@ -65,8 +72,8 @@ export class FichajeService {
     return this.get<{ sede: string; llamados: LlamadoFichaje[] }>('llamados');
   }
 
-  ocupacion(): Observable<{ consultorioId: number; profesional: string }[]> {
-    return this.get<{ consultorioId: number; profesional: string }[]>('gestion-consultorios/ocupacion');
+  ocupacion(): Observable<OcupacionConsultorio[]> {
+    return this.get<OcupacionConsultorio[]>('gestion-consultorios/ocupacion');
   }
 
   liberarConsultorio(consultorioId: number): Observable<{ consultorioId: number; liberados: number }> {
@@ -77,6 +84,15 @@ export class FichajeService {
 
   llamar(seccion: string, id: number): Observable<unknown> {
     return this.http.post(`${this.base}/${seccion}/${id}/llamar`, {});
+  }
+
+  llamarEnTv(reservaId: number, destino: string): Observable<{ id: number; reservaId: number; destino: string; creadoEn: string }> {
+    return this.http
+      .post<{ data: { id: number; reservaId: number; destino: string; creadoEn: string } }>(
+        `${this.base}/llamados/consulta-externa/${reservaId}`,
+        { destino }
+      )
+      .pipe(map(({ data }) => data));
   }
 
   iniciar(id: number): Observable<unknown> {
