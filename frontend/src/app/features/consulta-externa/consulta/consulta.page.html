@@ -198,6 +198,9 @@
         [disabled]="!form.subjetivo || (!form.diagnosticoId && (!enFichaje || !form.analisis)) || guardandoFichaje || cargandoBorrador">
         <ion-icon name="save-outline" slot="start"></ion-icon>{{ enFichaje ? 'Finalizar consulta' : 'Guardar consulta' }}
       </ion-button>
+      <ion-button *ngIf="paciente" expand="block" fill="outline" color="primary" (click)="solicitarLaboratorio()">
+        <ion-icon name="flask-outline" slot="start"></ion-icon>Solicitar laboratorio
+      </ion-button>
     </div>
   </div>
 </ng-container>
@@ -210,7 +213,9 @@
     <ion-button expand="block" color="primary" (click)="continuarAPrescripcion()">
       <ion-icon name="arrow-forward-outline" slot="start"></ion-icon>Continuar a Prescripción
     </ion-button>
-    <ion-button *ngIf="enFichaje" expand="block" fill="outline" routerLink="/consulta-externa/fichaje/consultorios/laboratorio">Solicitar laboratorio</ion-button>
+    <ion-button expand="block" fill="outline" (click)="solicitarLaboratorio()">
+      <ion-icon name="flask-outline" slot="start"></ion-icon>Solicitar laboratorio
+    </ion-button>
     <ion-button *ngIf="enFichaje" expand="block" fill="outline" routerLink="/consulta-externa/fichaje/consultorios/interconsultas">Solicitar interconsulta</ion-button>
     <ion-button expand="block" fill="outline" (click)="finalizarAtencion()">
       <ion-icon name="checkmark-done-outline" slot="start"></ion-icon>{{ enFichaje ? 'Volver a la cola' : 'Finalizar atención' }}

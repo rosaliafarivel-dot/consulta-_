@@ -603,6 +603,19 @@ export class ConsultaPage implements OnInit {
     this.router.navigate([this.enFichaje ? '/consulta-externa/fichaje/consultorios/prescripcion' : '/consulta-externa/prescripcion']);
   }
 
+  solicitarLaboratorio(): void {
+    const ruta = this.enFichaje
+      ? '/consulta-externa/fichaje/consultorios/laboratorio'
+      : '/consulta-externa/laboratorio';
+    this.router.navigate([ruta], {
+      queryParams: {
+        nuevo: '1',
+        pacienteId: this.paciente?.id ?? undefined,
+        reservaId: this.paciente?.reservaId ?? undefined,
+      }
+    });
+  }
+
   /** Termina la atención: limpia el paciente en contexto y vuelve al worklist. */
   finalizarAtencion(): void {
     this.pacienteContexto.limpiar();

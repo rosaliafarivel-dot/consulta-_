@@ -1,9 +1,12 @@
 <ion-content>
   <app-page-scaffold titulo="Laboratorio clínico" subtitulo="Consulta y registra solicitudes de estudios.">
     <ng-container *ngIf="vista === 'listado'; else nuevaSolicitud">
-      <div class="acciones">
+      <div class="acciones" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
         <ion-button (click)="abrirNuevo()">
           <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>Nueva solicitud
+        </ion-button>
+        <ion-button *ngIf="pacienteContextoActual?.reservaId" fill="outline" color="primary" (click)="volverAConsulta()">
+          <ion-icon slot="start" name="arrow-back-outline" aria-hidden="true"></ion-icon>Volver a Consulta Médica
         </ion-button>
       </div>
 
@@ -72,9 +75,14 @@
     </ng-container>
 
     <ng-template #nuevaSolicitud>
-      <ion-button class="volver" fill="clear" (click)="volver()" [disabled]="enviando">
-        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a solicitudes
-      </ion-button>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <ion-button class="volver" fill="clear" (click)="volver()" [disabled]="enviando">
+          <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>Volver a solicitudes
+        </ion-button>
+        <ion-button *ngIf="pacienteContextoActual?.reservaId" size="small" fill="outline" color="primary" (click)="volverAConsulta()" [disabled]="enviando">
+          <ion-icon slot="start" name="arrow-back-outline" aria-hidden="true"></ion-icon>Volver a Consulta Médica
+        </ion-button>
+      </div>
 
       <form class="formulario" (ngSubmit)="enviar()">
         <header class="panel encabezado">

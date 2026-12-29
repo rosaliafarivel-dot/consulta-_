@@ -6,6 +6,9 @@ import { Reserva, MotivoInasistencia, OPCIONES_MOTIVO_INASISTENCIA } from '../..
 import { Medico, Especialidad } from '../../../core/models/medico.model';
 import { ReservaService } from '../../../core/services/reserva.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { PadronService } from '../../../core/services/padron.service';
+import { PacienteContextoService } from '../../../core/services/paciente-contexto.service';
+import { codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastService } from '../../../shared/services/toast.service';
 
@@ -49,6 +52,8 @@ export class AgendaPage implements OnInit, OnDestroy {
   constructor(
     private reservaService: ReservaService,
     private medicoService: MedicoService,
+    private padronService: PadronService,
+    private pacienteContexto: PacienteContextoService,
     private router: Router,
     private route: ActivatedRoute,
     private alertController: AlertController,
@@ -233,6 +238,28 @@ export class AgendaPage implements OnInit, OnDestroy {
   verDetalle(r: Reserva): void {
     this.seleccionada = r;
     this.vista = 'detalle';
+  }
+
+  pasarAConsultaExterna(r: Reserva): void {
+    if (this.registrando !== null || r.rsr_estado !== 'confirmada') return;
+    this.registrando = r.rsr_id;
+    this.padronService.obtenerPaciente(r.rsr_persona_id).subscribe({
+      next: paciente => {
+        this.registrando = null;
+        this.pacienteContexto.establecerDesdePaciente(
+          paciente,
+          r.rsr_id,
+          codigoEspecialidad(this.especialidades, r.rsr_especialidad_id),
+          r.rsr_fecha
+        );
+        this.toastService.exito(`Ficha N.º ${r.rsr_id} lista en Signos Vitales.`);
+        void this.router.navigate(['/consulta-externa/signos-vitales']);
+      },
+      error: err => {
+        this.registrando = null;
+        this.toastService.error(err?.error?.error?.message ?? 'No se pudo cargar el paciente para Consulta Externa.');
+      }
+    });
   }
 
   abrirNuevaReserva(): void {
