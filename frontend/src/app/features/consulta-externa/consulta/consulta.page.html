@@ -213,7 +213,9 @@
     <ion-button expand="block" fill="outline" (click)="solicitarLaboratorio()">
       <ion-icon name="flask-outline" slot="start"></ion-icon>Solicitar laboratorio
     </ion-button>
-    <ion-button *ngIf="enFichaje" expand="block" fill="outline" routerLink="/consulta-externa/fichaje/consultorios/interconsultas">Solicitar interconsulta</ion-button>
+    <ion-button expand="block" fill="outline" [routerLink]="enFichaje ? '/consulta-externa/fichaje/consultorios/interconsultas' : '/consulta-externa/interconsultas'" [queryParams]="{ nuevo: '1' }">
+      <ion-icon name="document-text-outline" slot="start"></ion-icon>Solicitar interconsulta / DM-11
+    </ion-button>
     <ion-button *ngIf="paciente?.rol === 'TITULAR' && puedeSolicitarDesvinculacion" expand="block" fill="outline" (click)="registrarDesvinculacion()">
       <ion-icon name="person-remove-outline" slot="start"></ion-icon>Registrar desvinculación laboral
     </ion-button>

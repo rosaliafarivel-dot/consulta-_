@@ -1,5 +1,6 @@
 import { especialidadesUnicas, mismaEspecialidad, codigoEspecialidad } from '../../../core/utils/especialidades.util';
 import { Component, OnInit } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { AlertController } from '@ionic/angular';
 import { forkJoin, of } from 'rxjs';
@@ -11,6 +12,8 @@ import { PacienteContextoService } from '../../../core/services/paciente-context
 import { ReservaService } from '../../../core/services/reserva.service';
 import { PadronService } from '../../../core/services/padron.service';
 import { MedicoService } from '../../../core/services/medico.service';
+import { ConsultaExternaService } from '../../../core/services/consulta-externa.service';
+import { InterconsultaService } from '../../../core/services/interconsulta.service';
 import { ToastService } from '../../../shared/services/toast.service';
 import { CODIGO_ESPECIALIDAD } from '../../../core/constants/especialidades.constants';
 
@@ -59,14 +62,22 @@ export class AdmisionPage implements OnInit {
   admitiendo = false;
   admitido = false;
 
+  // [PREVIEW cbc7d79] Filtro de rol afiliado / desafiliados y bajas (aditivo)
+  filtroRolAfiliado: 'TODOS' | 'TITULAR' | 'BENEFICIARIO' | 'DESAFILIADOS' = 'TODOS';
+  sinCoberturaAtendidos: Paciente[] = [];
+  bajasPreview: unknown[] = [];
+
   constructor(
     private medicoService: MedicoService,
     private padron: PadronService,
     private contexto: PacienteContextoService,
     private reservaService: ReservaService,
+    private consultaExternaSrv: ConsultaExternaService,
+    private interconsultaService: InterconsultaService,
     private toastService: ToastService,
     private alertController: AlertController,
-    private router: Router
+    private router: Router,
+    private sanitizer: DomSanitizer
   ) {}
 
   ngOnInit(): void {

@@ -363,18 +363,24 @@ function renderizarBoletaInternaHtml({ ic, paciente, origen, carpeta, logoUrl })
 </html>`;
 }
 
-async function hojaDerivacion(interconsultaId, usuario = null) {
+async function hojaDerivacion(interconsultaId, usuario = null, opciones = {}) {
   const id = Number(interconsultaId);
   if (!Number.isSafeInteger(id) || id < 1) {
     throw new ApiError(400, 'identificador_invalido', 'Identificador de derivación inválido.');
   }
 
-  const ic = await prisma.interconsulta.findUnique({
+  const icBase = await prisma.interconsulta.findUnique({
     where: { id },
     include: {
       especialidad: true,
-      consultorExterno: true,
-      paciente: {
+    },
+  });
+  if (!icBase) {
+    throw new ApiError(404, 'interconsulta_no_encontrada', 'La interconsulta o derivación no existe.');
+  }
+  const pacienteRegistro = icBase.pacienteId
+    ? await prisma.persona.findUnique({
+        where: { id: icBase.pacienteId },
         include: {
           ...INCLUDE_PACIENTE,
           relacionComoBeneficiario: {
@@ -386,21 +392,20 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
             },
           },
         },
-      },
-    },
-  });
-  if (!ic) {
-    throw new ApiError(404, 'interconsulta_no_encontrada', 'La interconsulta o derivación no existe.');
-  }
+      })
+    : null;
+  const ic = { ...icBase, paciente: pacienteRegistro };
 
   const origen = ic.especialidadOrigenId
     ? await prisma.especialidad.findUnique({ where: { id: ic.especialidadOrigenId } })
     : null;
-  const carpeta = ic.carpetaGarantiaId
-    ? await prisma.carpetaGarantiaCarnet.findUnique({ where: { id: ic.carpetaGarantiaId } })
-    : ic.pacienteId
-      ? await prisma.carpetaGarantiaCarnet.findFirst({ where: { personaId: ic.pacienteId }, orderBy: { id: 'desc' } })
-      : null;
+  const carpeta = prisma.carpetaGarantiaCarnet
+    ? (ic.carpetaGarantiaId
+        ? await prisma.carpetaGarantiaCarnet.findUnique({ where: { id: ic.carpetaGarantiaId } })
+        : ic.pacienteId
+          ? await prisma.carpetaGarantiaCarnet.findFirst({ where: { personaId: ic.pacienteId }, orderBy: { id: 'desc' } })
+          : null)
+    : null;
 
   const paciente = ic.paciente ? mapPaciente(ic.paciente) : null;
   const pacienteNombreDm11 = nombreFormatoDm11(ic.paciente, ic.pacienteNombre);
@@ -434,6 +439,20 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
     estado: ic.estado,
   };
 
+  const renderizar = async () => htmlPdf(
+    esTransferencia
+      ? renderizarTransferenciaHtml({ ic, paciente, titularMatricula, titularNombre, origen, carpeta, ultimaNota, logoUrl })
+      : esExterna
+        ? renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatricula, titularNombre, titularEmpresa, origen, carpeta, logoUrl })
+        : renderizarBoletaInternaHtml({ ic, paciente, origen, carpeta, logoUrl })
+  );
+  const nombre = `${esTransferencia ? 'Transferencia' : esExterna ? 'Form_DM11' : 'Interconsulta'}_${codigo}.pdf`;
+
+  if (opciones.directo) {
+    const buffer = await renderizar();
+    return { buffer, nombre, directo: true };
+  }
+
   return sqlDeRegistro(prisma, 'interconsulta', { id: ic.id }, () => registro.emitir({
     origen: 'CONSULTA_EXTERNA_DERIVACION',
     referencia: String(ic.id),
@@ -448,14 +467,8 @@ async function hojaDerivacion(interconsultaId, usuario = null) {
     revision: registro.revisionDe(snapshot),
     versionPlantilla: esExterna ? '3' : '1',
     usuarioId: usuario?.id ?? null,
-    nombre: `${esTransferencia ? 'Transferencia' : esExterna ? 'Form_DM11' : 'Interconsulta'}_${codigo}.pdf`,
-    renderizar: async () => htmlPdf(
-      esTransferencia
-        ? renderizarTransferenciaHtml({ ic, paciente, titularMatricula, titularNombre, origen, carpeta, ultimaNota, logoUrl })
-        : esExterna
-          ? renderizarFormDm11Html({ ic, paciente, pacienteNombreDm11, titularMatricula, titularNombre, titularEmpresa, origen, carpeta, logoUrl })
-          : renderizarBoletaInternaHtml({ ic, paciente, origen, carpeta, logoUrl })
-    ),
+    nombre,
+    renderizar,
   }));
 }
 
