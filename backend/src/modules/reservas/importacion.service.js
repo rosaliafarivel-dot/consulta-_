@@ -72,7 +72,7 @@ const HEADERS_MEDICOS = [
   'ESPECIALIDAD*', 'CONSULTORIO_HABITUAL', 'TELEFONO', 'CORREO', 'ESTADO*',
 ];
 const HEADERS_HORARIOS = [
-  'NUMERO_CONSULTORIO*', 'ESPECIALIDAD*', 'CI_MEDICO*', 'NOMBRE_MEDICO',
+  'NUMERO_CONSULTORIO*', 'ESPECIALIDAD*', 'NOMBRE_MEDICO*', 'CI_MEDICO*',
   'DIAS*', 'TURNO*', 'HORA_INICIO*', 'HORA_FIN*', 'DURACION_MIN*',
   'FICHAS_PRESENCIALES*', 'FICHAS_VIRTUALES*', 'CUPOS_MAX',
   'VIGENTE_DESDE*', 'VIGENTE_HASTA*',
@@ -139,6 +139,7 @@ function textoCelda(cell) {
   if (typeof v === 'object') {
     if (v instanceof Date) return '';
     if (v.result !== undefined && v.result !== null) return String(v.result).trim();
+    if (v.formula !== undefined || v.sharedFormula !== undefined) return '';
     if (Array.isArray(v.richText)) return v.richText.map(r => r.text || '').join('').trim();
     if (v.text !== undefined) return String(v.text).trim();
   }
@@ -429,7 +430,7 @@ async function generarPlantillaMedicosConsultorios(sedeId) {
 }
 
 async function generarPlantillaHorarios(sedeId) {
-  const { sede, especialidades, consultorios, medicos } = await cargarCatalogosSede(sedeId);
+  const { sede, especialidades, espNombrePorId, consultorios, medicos } = await cargarCatalogosSede(sedeId);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'INTEGRA';
   wb.created = new Date();
@@ -438,7 +439,7 @@ async function generarPlantillaHorarios(sedeId) {
   // 1. Horarios (vacía desde fila 4, sin alerta bloqueante de mayúsculas, 2 canales: PRESENCIALES y VIRTUALES)
   const wsHor = construirHojaInstitucional(
     wb, 'Horarios', 'CARGA MASIVA DE HORARIOS DE MÉDICOS Y CONSULTORIOS', sede.nombre,
-    HEADERS_HORARIOS, [24, 28, 15, 28, 22, 13, 14, 14, 18, 22, 20, 14, 16, 16]
+    HEADERS_HORARIOS, [24, 28, 30, 16, 22, 13, 14, 14, 18, 22, 20, 14, 16, 16]
   );
 
   const conMax = Math.max(consultorios.length + 1, 2);
@@ -463,6 +464,20 @@ async function generarPlantillaHorarios(sedeId) {
       errorTitle: 'ESPECIALIDAD INVÁLIDA',
       error: 'SELECCIONE UNA ESPECIALIDAD DEL CATÁLOGO OFICIAL.',
       formulae: [`Catalogos_BD!$B$2:$B$${espMax}`],
+    };
+    wsHor.getCell(r, 3).dataValidation = {
+      type: 'list',
+      allowBlank: true,
+      errorStyle: 'stop',
+      showErrorMessage: true,
+      errorTitle: 'MÉDICO NO VÁLIDO',
+      error: 'Seleccione un médico registrado en la especialidad elegida.',
+      formulae: [`=INDIRECT(VLOOKUP(B${r},MAPA_ESP_MEDICOS,2,FALSE))`],
+    };
+    const cCi = wsHor.getCell(r, 4);
+    cCi.numFmt = '@';
+    cCi.value = {
+      formula: `IF(C${r}="","",IFERROR(VLOOKUP(C${r},CATALOGO_MEDICOS_CI,2,FALSE),""))`,
     };
     wsHor.getCell(r, 6).dataValidation = {
       type: 'list',
@@ -511,7 +526,9 @@ async function generarPlantillaHorarios(sedeId) {
     '6. DESGLOSE DE CUPOS (SOLO 2 CANALES): FICHAS_PRESENCIALES* Y FICHAS_VIRTUALES* (ENTEROS >= 0).',
     '   EJEMPLO: 8 PRESENCIALES + 4 VIRTUALES = 12 CUPOS EN CUPOS_MAX (SUMA AUTOMÁTICA).',
     '   LA SUMA NO PUEDE SUPERAR EL MÁXIMO SEGÚN (HORA_FIN - HORA_INICIO) / DURACION_MIN*.',
-    '7. FORMATO DE VIGENTE_DESDE* Y VIGENTE_HASTA*: YYYY-MM-DD (EJ. 2027-01-04).',
+    '7. EN CADA FILA, PRIMERO ELIJA ESPECIALIDAD* Y LUEGO SELECCIONE EL MÉDICO EN NOMBRE_MEDICO* (DESPLEGABLE).',
+    '   CI_MEDICO* SE COMPLETA AUTOMÁTICAMENTE CON SOLO EL NÚMERO DE CI/CARNET.',
+    '8. FORMATO DE VIGENTE_DESDE* Y VIGENTE_HASTA*: YYYY-MM-DD (EJ. 2027-01-04).',
   ];
   instLineas.forEach((linea, idx) => {
     const c = wsInst.getCell(idx + 1, 1);
@@ -527,29 +544,84 @@ async function generarPlantillaHorarios(sedeId) {
 
   // 3. Catalogos_BD oculta y filtrada solo a la sede de la sesión
   const wsCat = wb.addWorksheet('Catalogos_BD', { state: 'hidden' });
-  const catHeaders = ['NUMEROS_CONSULTORIO', 'ESPECIALIDADES_ACTIVAS', 'CI_MEDICO', 'NOMBRE_MEDICO'];
+  const catHeaders = ['NUMEROS_CONSULTORIO', 'ESPECIALIDADES_ACTIVAS', 'NOMBRE_COMPLETO', 'CI'];
   catHeaders.forEach((h, idx) => {
     const cell = wsCat.getCell(1, idx + 1);
     cell.value = h;
     cell.font = { name: FUENTE_EXCEL, size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E9A' } };
   });
+  const nombreCompletoMed = m => mayus(`${m.apellidoPaterno} ${m.apellidoMaterno || ''} ${m.nombre}`);
   const maxCat = Math.max(consultorios.length, especialidades.length, medicos.length, 1);
   for (let i = 0; i < maxCat; i++) {
     const m = medicos[i];
-    const vals = [
-      consultorios[i]?.numero ? mayus(consultorios[i].numero) : '',
-      especialidades[i]?.nombre ? mayus(especialidades[i].nombre) : '',
-      m?.ci ? mayus(m.ci) : '',
-      m ? mayus(`${m.apellidoPaterno} ${m.apellidoMaterno || ''}, ${m.nombre}`.replace(/\s+,/, ',')) : '',
-    ];
-    vals.forEach((v, idx) => {
-      const c = wsCat.getCell(i + 2, idx + 1);
-      c.value = v;
-      c.font = { name: FUENTE_EXCEL, size: 10 };
-    });
+    const cNum = wsCat.getCell(i + 2, 1);
+    cNum.value = consultorios[i]?.numero ? mayus(consultorios[i].numero) : '';
+    cNum.font = { name: FUENTE_EXCEL, size: 10 };
+
+    const cEsp = wsCat.getCell(i + 2, 2);
+    cEsp.value = especialidades[i]?.nombre ? mayus(especialidades[i].nombre) : '';
+    cEsp.font = { name: FUENTE_EXCEL, size: 10 };
+
+    const cNom = wsCat.getCell(i + 2, 3);
+    cNom.value = m ? nombreCompletoMed(m) : '';
+    cNom.font = { name: FUENTE_EXCEL, size: 10 };
+
+    const cCiCat = wsCat.getCell(i + 2, 4);
+    cCiCat.numFmt = '@';
+    cCiCat.value = m?.ci ? mayus(m.ci) : '';
+    cCiCat.font = { name: FUENTE_EXCEL, size: 10 };
   }
-  wsCat.columns = [{ width: 22 }, { width: 28 }, { width: 15 }, { width: 34 }];
+
+  wb.definedNames.add(`'Catalogos_BD'!$C$2:$D$${Math.max(medicos.length + 1, 2)}`, 'CATALOGO_MEDICOS_CI');
+  // Tabla auxiliar de mapeo (F: ESPECIALIDAD, G: RANGO_MEDICOS) + Named Range por especialidad
+  const mapHeaders = ['ESPECIALIDAD_MAPA', 'RANGO_MEDICOS'];
+  mapHeaders.forEach((h, idx) => {
+    const cell = wsCat.getCell(1, 6 + idx);
+    cell.value = h;
+    cell.font = { name: FUENTE_EXCEL, size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1B5E9A' } };
+  });
+
+  especialidades.forEach((e, idx) => {
+    const n = idx + 1;
+    const espMayus = mayus(e.nombre);
+    const rangeName = `MED_ESP_${n}`;
+    const targetCol = 8 + n; // empieza en columna I (9)
+    const targetLetra = colLetra(targetCol);
+
+    wsCat.getCell(n + 1, 6).value = espMayus;
+    wsCat.getCell(n + 1, 6).font = { name: FUENTE_EXCEL, size: 10 };
+    wsCat.getCell(n + 1, 7).value = rangeName;
+    wsCat.getCell(n + 1, 7).font = { name: FUENTE_EXCEL, size: 10 };
+
+    const hMed = wsCat.getCell(1, targetCol);
+    hMed.value = rangeName;
+    hMed.font = { name: FUENTE_EXCEL, size: 10, bold: true };
+
+    const claveEsp = normKey(e.nombre);
+    const medDeEsp = medicos.filter(m => espNombrePorId.get(m.especialidadId) === claveEsp);
+    if (medDeEsp.length === 0) {
+      const c = wsCat.getCell(2, targetCol);
+      c.value = 'SIN MEDICOS REGISTRADOS';
+      c.font = { name: FUENTE_EXCEL, size: 10 };
+      wb.definedNames.add(`'Catalogos_BD'!$${targetLetra}$2:$${targetLetra}$2`, rangeName);
+    } else {
+      medDeEsp.forEach((m, mi) => {
+        const c = wsCat.getCell(mi + 2, targetCol);
+        c.value = nombreCompletoMed(m);
+        c.font = { name: FUENTE_EXCEL, size: 10 };
+      });
+      const lastMedRow = medDeEsp.length + 1;
+      wb.definedNames.add(`'Catalogos_BD'!$${targetLetra}$2:$${targetLetra}$${lastMedRow}`, rangeName);
+    }
+  });
+
+  if (especialidades.length > 0) {
+    wb.definedNames.add(`'Catalogos_BD'!$F$2:$G$${especialidades.length + 1}`, 'MAPA_ESP_MEDICOS');
+  }
+
+  wsCat.columns = [{ width: 22 }, { width: 28 }, { width: 15 }, { width: 34 }, { width: 6 }, { width: 28 }, { width: 16 }];
   await wsCat.protect('integra-catalogo', { selectLockedCells: true, selectUnlockedCells: true });
 
   return wb.xlsx.writeBuffer();
@@ -809,6 +881,7 @@ async function procesarHorarios(buffer, { dryRun = true, sedeId } = {}) {
   const espPorNombre = new Map(especialidades.map(e => [normKey(e.nombre), e]));
   const consPorNum = new Map(consultorios.map(c => [normKey(c.numero), c]));
   const medPorCi = new Map(medicos.map(m => [normKey(m.ci), m]));
+  const medPorNombre = new Map(medicos.map(m => [normKey(`${m.apellidoPaterno} ${m.apellidoMaterno || ''} ${m.nombre}`), m]));
 
   const bloquesExistentesDb = await prisma.planificacionMedica.findMany({
     where: { estado: 'activo', establecimientoId: sede.id },
@@ -829,15 +902,16 @@ async function procesarHorarios(buffer, { dryRun = true, sedeId } = {}) {
     const row = ws.getRow(num);
     const conOrig = textoCelda(row.getCell(1));
     const espOrig = textoCelda(row.getCell(2));
-    const ciOrig = textoCelda(row.getCell(3));
-    const nomOrig = textoCelda(row.getCell(4));
+    const nomOrig = textoCelda(row.getCell(3));
+    const ciOrig = textoCelda(row.getCell(4));
     const diasOrig = textoCelda(row.getCell(5));
     const turnoOrig = textoCelda(row.getCell(6));
 
     const conRaw = mayus(conOrig);
     const espRaw = mayus(espOrig);
-    const ciRaw = mayus(ciOrig);
     const nomRef = mayus(nomOrig);
+    const ciInput = mayus(ciOrig);
+    const ciRaw = ciInput.includes(' - ') ? ciInput.split(' - ')[0].trim() : ciInput;
     const diasRaw = mayus(diasOrig);
     const turnoRaw = mayus(turnoOrig);
     const horaIni = horaCelda(row.getCell(7));
@@ -849,8 +923,8 @@ async function procesarHorarios(buffer, { dryRun = true, sedeId } = {}) {
     const desde = fechaCelda(row.getCell(13));
     const hasta = fechaCelda(row.getCell(14));
 
-    // Ignorar filas vacías que solo contienen la fórmula automática en CUPOS_MAX
-    if (!conRaw && !espRaw && !ciRaw && !diasRaw && !turnoRaw && !horaIni && !horaFin && !presTxt && !virtTxt && !desde && !hasta) continue;
+    // Ignorar filas vacías que solo contienen fórmulas automáticas en CI_MEDICO* o CUPOS_MAX
+    if (!conRaw && !espRaw && !nomRef && !ciRaw && !diasRaw && !turnoRaw && !horaIni && !horaFin && !presTxt && !virtTxt && !desde && !hasta) continue;
 
     const errores = [];
     const consultorio = consPorNum.get(normKey(conRaw));
@@ -859,11 +933,16 @@ async function procesarHorarios(buffer, { dryRun = true, sedeId } = {}) {
     const esp = espPorNombre.get(normKey(espRaw));
     if (!esp) errores.push(`ESPECIALIDAD NO VÁLIDA EN CATÁLOGO: "${espRaw}"`);
 
-    const medico = medPorCi.get(normKey(ciRaw));
-    if (!medico) {
-      errores.push(`CI_MEDICO "${ciRaw}" NO PERTENECE A SU SEDE (${mayus(sede.nombre)})`);
+    const sinMedicos = nomRef === 'SIN MEDICOS REGISTRADOS' || ciInput === 'SIN MEDICOS REGISTRADOS';
+    const medico = sinMedicos
+      ? null
+      : (ciRaw ? medPorCi.get(normKey(ciRaw)) : null) || (nomRef ? medPorNombre.get(normKey(nomRef)) : null);
+    if (sinMedicos) {
+      errores.push(`NO HAY MÉDICOS REGISTRADOS PARA LA ESPECIALIDAD "${espRaw}" EN SU SEDE (${mayus(sede.nombre)})`);
+    } else if (!medico) {
+      errores.push(`MÉDICO/CI "${ciRaw || nomRef}" NO PERTENECE A SU SEDE (${mayus(sede.nombre)})`);
     } else if (esp && espNombrePorId.get(medico.especialidadId) !== normKey(esp.nombre)) {
-      errores.push(`EL MÉDICO CI ${ciRaw} NO PERTENECE A LA ESPECIALIDAD "${espRaw}"`);
+      errores.push(`EL MÉDICO CI ${medico.ci} NO PERTENECE A LA ESPECIALIDAD "${espRaw}"`);
     }
 
     const { dias, invalidos } = parseDias(diasRaw);
@@ -984,7 +1063,7 @@ async function procesarHorarios(buffer, { dryRun = true, sedeId } = {}) {
     filas.push({
       hoja: 'Horarios',
       fila: num,
-      clave: `${conRaw} · ${ciRaw || nomRef}`,
+      clave: `${conRaw} · ${medico?.ci || ciRaw || nomRef}`,
       detalle: `${espRaw} · ${diasRaw} · ${horaIni}-${horaFin} (${desde} A ${hasta})`,
       presenciales: presOk ? presNum : null,
       virtuales: virtOk ? virtNum : null,
